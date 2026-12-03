@@ -1,0 +1,12 @@
+/.openai/
+/exports/
+/backups/
+/node_modules/
+.DS_Store
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.sqlite*
+训练记录-*.csv
