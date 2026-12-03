@@ -1,0 +1,1404 @@
+(() => {
+  const storageKey = 'gym-map-training-v1';
+  const profileKey = 'gym-map-selected-trainee';
+  const self = { id: 'self', name: '我' };
+  const weightTypes = {
+    total: { name: '重量', field: '重量（kg）', increment: 2.5 },
+    plates: { name: '单侧挂片', field: '每侧（kg）', increment: 2.5 },
+    dumbbell: { name: '每只哑铃', field: '每只（kg）', increment: 1 },
+    assisted: { name: '助力重量', field: '助力（kg）', increment: 2.5 },
+    bar: { name: '空杆' },
+    body: { name: '自重' },
+  };
+  const presets = [
+    { id: 'preset:bench-press', name: '平板杠铃卧推' },
+    { id: 'preset:chest-supported-row', name: '胸托划船' },
+    { id: 'preset:machine-chest-press', name: '坐姿器械推胸' },
+    { id: 'preset:machine-curl', name: '器械弯举' },
+    { id: 'preset:machine-lateral-raise', name: '器械侧平举' },
+    { id: 'preset:leg-press', name: '倒蹬' },
+    { id: 'preset:barbell-curl', name: '杠铃弯举' },
+    { id: 'preset:hammer-curl', name: '哑铃锤式弯举', mode: 'dumbbell' },
+    { id: 'preset:dumbbell-extension', name: '哑铃颈后臂屈伸', mode: 'dumbbell' },
+    { id: 'preset:dumbbell-shoulder-press', name: '坐姿哑铃推肩', mode: 'dumbbell' },
+    { id: 'preset:dumbbell-curl', name: '哑铃弯举', mode: 'dumbbell' },
+    { id: 'preset:dumbbell-bench-press', name: '平板哑铃卧推', mode: 'dumbbell' },
+    { id: 'preset:dumbbell-incline-press', name: '上斜哑铃卧推', mode: 'dumbbell' },
+    { id: 'preset:dumbbell-row', name: '单臂哑铃划船', mode: 'dumbbell', perSide: true },
+    { id: 'preset:dumbbell-lateral-raise', name: '哑铃侧平举', mode: 'dumbbell' },
+    { id: 'preset:goblet-squat', name: '哑铃高脚杯深蹲', mode: 'dumbbell' },
+    { id: 'preset:dumbbell-romanian-deadlift', name: '哑铃罗马尼亚硬拉', mode: 'dumbbell' },
+    { id: 'preset:leg-extension', name: '坐姿腿屈伸', mode: 'total' },
+    { id: 'preset:pec-deck-fly', name: '器械夹胸', mode: 'total' },
+    { id: 'preset:machine-reverse-fly', name: '反向飞鸟', mode: 'total' },
+    { id: 'preset:barbell-row', name: '杠铃俯身划船' },
+    { id: 'preset:barbell-overhead-press', name: '杠铃推举' },
+    { id: 'preset:cable-fly', name: '飞鸟夹胸' },
+    { id: 'preset:lat-pulldown', name: '高位下拉' },
+    { id: 'preset:seated-cable-row', name: '坐姿绳索划船' },
+    { id: 'preset:cable-lateral-raise', name: '绳索侧平举' },
+    { id: 'preset:triceps-pushdown', name: '绳索下压' },
+    { id: 'preset:face-pull', name: '绳索面拉' },
+    { id: 'preset:pull-up', name: '引体向上', mode: 'body' },
+    { id: 'preset:assisted-pull-up', name: '辅助引体向上', mode: 'assisted' },
+    { id: 'preset:assisted-dip', name: '辅助双杠臂屈伸', mode: 'assisted' },
+    { id: 'preset:hip-adduction', name: '坐姿髋内收' },
+    { id: 'preset:hip-abduction', name: '坐姿髋外展' },
+    { id: 'preset:smith-squat', name: '史密斯深蹲', mode: 'plates' },
+    { id: 'preset:smith-bench-press', name: '史密斯卧推', mode: 'plates' },
+    { id: 'preset:smith-romanian-deadlift', name: '史密斯罗马尼亚硬拉', mode: 'plates' },
+  ];
+  const presetsById = new Map(presets.map(move => [move.id, move]));
+  const presetsByName = new Map(presets.map(move => [move.name, move]));
+
+  function equipmentMovement(record) {
+    return {
+      id: `equipment:${record.id}`, name: record.actionName ?? record.name,
+      code: record.code ?? record.displayCode, mode: record.weightMode,
+      isStation: Boolean(record.suggestedMoves?.length) || presetsByName.has(record.actionName),
+    };
+  }
+
+  function getSuggestedMoves(record) {
+    if (record.actionName) return [presetsByName.get(record.actionName) ?? equipmentMovement(record)];
+    return (record.suggestedMoves ?? [])
+      .map(key => presetsById.get(`preset:${key}`))
+      .filter(Boolean);
+  }
+
+  function localDate(date = new Date()) {
+    return [
+      date.getFullYear(),
+      String(date.getMonth() + 1).padStart(2, '0'),
+      String(date.getDate()).padStart(2, '0'),
+    ].join('-');
+  }
+
+  function dateLabel(date) {
+    const [year, month, day] = date.split('-').map(Number);
+    return year === new Date().getFullYear()
+      ? `${month} 月 ${day} 日`
+      : `${year} 年 ${month} 月 ${day} 日`;
+  }
+
+  function newId() {
+    return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  }
+
+  function emptyData() {
+    return { profiles: [self], movements: [], sets: [], activities: [], correctionBackups: [] };
+  }
+
+  function readData(aliases) {
+    const raw = localStorage.getItem(storageKey);
+    if (!raw) return emptyData();
+    const data = JSON.parse(raw);
+    if (!Array.isArray(data.profiles) || !Array.isArray(data.movements) || !Array.isArray(data.sets)) {
+      throw new Error('无法读取此浏览器中的训练记录');
+    }
+    if (data.activities === undefined) data.activities = [];
+    if (!Array.isArray(data.activities)) throw new Error('无法读取只记动作的训练记录');
+    if (data.correctionBackups === undefined) data.correctionBackups = [];
+    if (!Array.isArray(data.correctionBackups)) throw new Error('无法读取训练记录的更正备份');
+    for (const entry of [...data.sets, ...data.activities]) {
+      const alias = aliases.get(entry.movementId);
+      if (!alias) continue;
+      entry.equipmentId ??= entry.movementId.slice('equipment:'.length);
+      entry.movementId = alias;
+    }
+    for (const backup of data.correctionBackups) {
+      backup.movementId = aliases.get(backup.movementId) ?? backup.movementId;
+    }
+    return data;
+  }
+
+  function weightText(set) {
+    const type = weightTypes[set.mode];
+    if (type.field && set.weight == null) return set.mode === 'total' ? '重量未记' : `${type.name}未记`;
+    if (set.mode === 'total') return `${set.weight} kg`;
+    return type.field ? `${type.name} ${set.weight} kg` : type.name;
+  }
+
+  function setText(set) {
+    const reps = set.reps === null ? '次数未记' : `${set.reps} 次${set.perSide ? '／每侧' : ''}`;
+    const complete = set.reps !== null && (!weightTypes[set.mode].field || set.weight != null);
+    return `${weightText(set)}${complete ? ' × ' : ' · '}${reps}`;
+  }
+
+  function node(tag, className, content) {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    if (content !== undefined) element.textContent = content;
+    return element;
+  }
+
+  function csvCell(value) {
+    let field = String(value ?? '');
+    if (typeof value === 'string' && /^[\s]*[=+\-@\t\r]/.test(field)) field = "'" + field;
+    return '"' + field.replaceAll('"', '""') + '"';
+  }
+
+  function mount({ equipment, element = document.getElementById('journal') }) {
+    const points = new Map(equipment.map(point => [point.id, point]));
+    const linkedMoves = new Map(equipment.map(point => [point.id, getSuggestedMoves(point)]));
+    const items = equipment.map(equipmentMovement);
+    const aliases = new Map();
+    for (const point of equipment) {
+      const shared = presetsByName.get(point.actionName);
+      if (shared) aliases.set(`equipment:${point.id}`, shared.id);
+    }
+    const drafts = new Map();
+    let data = emptyData();
+    let profileId = self.id;
+    let day = localDate();
+    let followsToday = true;
+    let backfillDay = '';
+    let movementId = '';
+    let sourceId = '';
+    let pickerPoint = null;
+    let historyMove = '';
+    let correction = null;
+    let pane = 'log';
+    let selectedSet = null;
+    let lastSaved = null;
+    let deleteId = null;
+    let statusTimer;
+    let pending = false;
+
+    element.innerHTML = `
+      <div class="journal-toolbar">
+        <nav class="journal-tabs" aria-label="训练记录">
+          <button id="journal-show-log" type="button" aria-pressed="true" aria-controls="journal-log">记训练</button>
+          <button id="journal-show-history" type="button" aria-pressed="false" aria-controls="journal-history-panel">历史记录</button>
+        </nav>
+        <div class="journal-profile">
+          <select id="journal-profile" aria-label="训练人"></select>
+          <button class="journal-quiet" type="button" id="journal-add-profile" aria-label="添加训练人" title="添加训练人" aria-expanded="false" aria-controls="journal-profile-form">＋</button>
+        </div>
+        <form class="journal-inline-form" id="journal-profile-form" hidden>
+          <label for="journal-profile-name">训练人姓名</label>
+          <input type="text" id="journal-profile-name" maxlength="24" placeholder="例如搭档的名字" required>
+          <button class="journal-quiet" type="submit" id="journal-save-profile">添加训练人</button>
+          <p class="journal-feedback" id="journal-profile-feedback" role="status"></p>
+        </form>
+      </div>
+      <section id="journal-log" class="journal-log" aria-labelledby="journal-heading">
+        <div class="journal-day-head">
+          <div>
+            <h2 id="journal-heading">今天训练</h2>
+            <p id="journal-log-date" class="journal-history-meta"></p>
+          </div>
+          <div class="journal-log-actions">
+            <button class="journal-quiet" id="journal-return-today" type="button" hidden>回到今天</button>
+            <button class="journal-quiet" id="journal-open-picker" type="button" aria-haspopup="dialog">＋ 选择动作</button>
+          </div>
+        </div>
+        <div id="journal-day-moves" class="journal-day-moves" aria-label="当天已练动作" hidden></div>
+        <section id="journal-entry" class="journal-card journal-entry" aria-labelledby="journal-entry-heading" hidden>
+          <div class="journal-card-head">
+            <div>
+              <h3 id="journal-entry-heading" tabindex="-1"></h3>
+              <p class="journal-history-meta" id="journal-source-label" hidden></p>
+              <p class="journal-history-meta" id="journal-edit-label" hidden></p>
+            </div>
+            <span class="journal-badge" id="journal-active-count"></span>
+          </div>
+          <section class="journal-last" id="journal-last" aria-label="上次训练"></section>
+          <form class="journal-form" id="journal-set-form" hidden>
+            <div class="journal-setup">
+              <div class="journal-mode-row" id="journal-source-row" hidden>
+                <label for="journal-source">器材</label>
+                <select id="journal-source"></select>
+              </div>
+              <div class="journal-mode-row">
+                <label for="journal-mode">重量记法</label>
+                <select id="journal-mode">
+                  <option value="total">器械/总重</option>
+                  <option value="plates">每边挂片</option>
+                  <option value="dumbbell">每只哑铃</option>
+                  <option value="assisted">助力重量</option>
+                  <option value="bar">空杆</option>
+                  <option value="body">自重</option>
+                </select>
+              </div>
+            </div>
+            <div class="journal-weights">
+              <div class="journal-field" id="journal-weight-field">
+                <label for="journal-weight"><span id="journal-weight-label">重量（kg）</span> <small>可留空</small></label>
+                <div class="journal-plusminus">
+                  <button type="button" aria-label="减轻重量" data-adjust="weight" data-direction="-1">−</button>
+                  <input id="journal-weight" type="number" min="0" max="2000" step="0.01" inputmode="decimal" placeholder="—">
+                  <button type="button" aria-label="增加重量" data-adjust="weight" data-direction="1">+</button>
+                </div>
+              </div>
+              <div class="journal-field">
+                <label for="journal-reps"><span id="journal-reps-label">次数</span> <small>可留空</small></label>
+                <div class="journal-plusminus">
+                  <button type="button" aria-label="减少次数" data-adjust="reps" data-direction="-1">−</button>
+                  <input id="journal-reps" type="number" min="1" max="999" step="1" inputmode="numeric" placeholder="—">
+                  <button type="button" aria-label="增加次数" data-adjust="reps" data-direction="1">+</button>
+                </div>
+              </div>
+            </div>
+            <div class="journal-actions journal-entry-actions">
+              <button class="journal-primary" id="journal-save-set" type="submit">完成第 1 组</button>
+              <button class="journal-quiet" id="journal-cancel-edit" type="button" hidden>取消编辑</button>
+            </div>
+            <p class="journal-history-meta" id="journal-value-origin" hidden></p>
+            <button class="journal-quiet journal-mark-action" id="journal-mark-action" type="button" hidden>只记练过，组数待补</button>
+            <div class="journal-save-feedback">
+              <p class="journal-feedback" id="journal-feedback" role="status" aria-live="polite"></p>
+              <button class="journal-quiet" id="journal-undo" type="button" hidden>撤销上一组</button>
+            </div>
+          </form>
+          <section id="journal-completed" class="journal-completed" aria-label="这个动作已完成的组" hidden></section>
+        </section>
+        <p id="journal-empty-log" class="journal-empty">选一个动作，就能开始记组。</p>
+      </section>
+      <section id="journal-history-panel" class="journal-card journal-history" aria-labelledby="journal-history-heading" hidden>
+        <div class="journal-card-head">
+          <div>
+            <h2 id="journal-history-heading" tabindex="-1">历史记录</h2>
+            <p class="journal-history-meta" id="journal-summary"></p>
+          </div>
+          <button class="journal-quiet" id="journal-backfill" type="button">补记这一天</button>
+        </div>
+        <div class="journal-history-filters">
+          <input type="date" id="journal-date" aria-label="查看哪一天的训练">
+          <select id="journal-history-date" aria-label="跳到有记录的日期" hidden></select>
+          <select id="journal-history-movement" aria-label="按动作筛选历史" hidden></select>
+        </div>
+        <div id="journal-history"></div>
+        <div class="journal-actions journal-export">
+          <button class="journal-quiet" type="button" id="journal-copy-day">复制当天记录</button>
+          <button class="journal-quiet" type="button" id="journal-export-day">导出当天 CSV</button>
+          <button class="journal-quiet" type="button" id="journal-export-all">导出此人全部日期 CSV</button>
+        </div>
+        <p class="journal-feedback" role="status" id="journal-export-feedback" aria-live="polite"></p>
+        <div class="journal-field" id="journal-copy-fallback" hidden>
+          <label for="journal-copy-text">可手动复制当天记录</label>
+          <textarea id="journal-copy-text" rows="5" readonly></textarea>
+        </div>
+      </section>
+      <dialog class="journal-picker" id="journal-picker" aria-labelledby="journal-picker-heading">
+        <div class="journal-picker-head">
+          <h2 id="journal-picker-heading">选择动作</h2>
+          <button class="journal-quiet" id="journal-close-picker" type="button" aria-label="关闭动作列表">关闭</button>
+        </div>
+        <input id="journal-movement-search" type="search" placeholder="搜索动作或器械" aria-label="搜索动作或器械">
+        <div class="journal-picker-list" id="journal-picker-list"></div>
+        <div class="journal-picker-footer">
+          <button class="journal-quiet" id="journal-add-movement" type="button" aria-expanded="false" aria-controls="journal-movement-form">＋ 自定义动作</button>
+          <form class="journal-inline-form" id="journal-movement-form" hidden>
+            <label for="journal-movement-name">动作名称</label>
+            <input type="text" id="journal-movement-name" maxlength="48" placeholder="例如上斜哑铃卧推" required>
+            <button class="journal-quiet" type="submit" id="journal-save-movement">使用此动作</button>
+            <p class="journal-feedback" id="journal-movement-feedback" role="status"></p>
+          </form>
+        </div>
+      </dialog>
+      <dialog class="journal-picker journal-correction" id="journal-correction" aria-labelledby="journal-correction-title">
+        <div class="journal-picker-head">
+          <h2 id="journal-correction-title">更正记录</h2>
+          <button class="journal-quiet" id="journal-close-correction" type="button">关闭</button>
+        </div>
+        <p class="journal-history-meta" id="journal-correction-original"></p>
+        <form class="journal-form" id="journal-correction-form">
+          <div class="journal-field">
+            <label for="journal-correction-profile">训练人</label>
+            <select id="journal-correction-profile" required></select>
+          </div>
+          <div class="journal-field">
+            <label for="journal-correction-date">训练日期</label>
+            <input type="date" id="journal-correction-date" required>
+          </div>
+          <div class="journal-field">
+            <label for="journal-correction-move">动作</label>
+            <select id="journal-correction-move" required></select>
+          </div>
+          <div class="journal-field">
+            <label for="journal-correction-point">器材点位</label>
+            <select id="journal-correction-point"></select>
+          </div>
+          <div class="journal-field" id="journal-correction-handling-row" hidden>
+            <label for="journal-correction-handling">怎么处理原有组数和重量</label>
+            <select id="journal-correction-handling" aria-describedby="journal-correction-handling-note">
+              <option value="keep">保留原组数据</option>
+              <option value="archive">只保留已练动作</option>
+              <option value="reweigh">保留组数和次数，重量待补</option>
+            </select>
+            <p class="journal-history-meta" id="journal-correction-handling-note"></p>
+          </div>
+          <button class="journal-primary" id="journal-save-correction" type="submit">保存更正</button>
+          <p class="journal-feedback" id="journal-correction-feedback" role="status" aria-live="polite"></p>
+        </form>
+      </dialog>
+      <p class="journal-device-note">训练记录保存在此浏览器</p>`;
+
+    const get = name => element.querySelector('#journal-' + name);
+    const controls = Object.fromEntries([
+      'profile', 'date', 'mode', 'weight', 'reps', 'last', 'history', 'feedback',
+      'save-set', 'entry-heading', 'cancel-edit', 'set-form', 'profile-form', 'profile-name',
+      'add-profile', 'movement-form', 'movement-name', 'add-movement', 'history-date',
+      'summary', 'active-count', 'weight-field', 'weight-label', 'copy-day', 'export-day',
+      'export-all', 'export-feedback', 'copy-fallback', 'copy-text',
+      'log', 'log-date', 'day-moves', 'entry', 'empty-log', 'edit-label', 'completed', 'undo',
+      'history-panel', 'show-log', 'show-history', 'open-picker', 'picker', 'picker-list', 'movement-search',
+      'source-label', 'source-row', 'source', 'value-origin', 'return-today', 'reps-label', 'mark-action',
+      'history-movement', 'correction', 'correction-form', 'correction-profile', 'correction-date',
+      'correction-move', 'correction-point', 'correction-handling', 'correction-feedback',
+    ].map(name => [name, get(name)]));
+
+    const person = () => data.profiles.find(profile => profile.id === profileId) ?? self;
+    const personSets = () => data.sets.filter(set => set.profileId === profileId);
+    const personActivities = () => data.activities.filter(entry => entry.profileId === profileId);
+    const personEntries = () => [...personSets(), ...personActivities()];
+    const todaySets = () => personSets().filter(set => set.day === day);
+    const activeSets = () => todaySets().filter(set => set.movementId === movementId);
+    const movement = id => [...presets, ...items, ...data.movements].find(item => item.id === (aliases.get(id) ?? id));
+    const movementName = set => movement(set.movementId)?.name ?? set.movementName;
+    const pointIdOf = entry => entry.equipmentId
+      ?? (entry.movementId.startsWith('equipment:') ? entry.movementId.slice('equipment:'.length) : '');
+    const pointOf = entry => points.get(pointIdOf(entry));
+    const priorSets = () => personSets().filter(set => set.movementId === movementId && set.day < day);
+    const samePoint = set => pointIdOf(set) === sourceId;
+    const comparable = set => samePoint(set) && set.mode === controls.mode.value;
+    const nextComparableIndex = () => activeSets().filter(comparable).length;
+    function lastDaySets(sets) {
+      const lastDay = sets.reduce((latest, set) => set.day > latest ? set.day : latest, '');
+      return sets.filter(set => set.day === lastDay);
+    }
+
+    const matchesDayMove = (entry, target) => entry.day === target.day
+      && entry.profileId === target.profileId && entry.movementId === target.movementId;
+
+    function removeRedundantActivity(next, target) {
+      next.activities = next.activities.filter(entry => !matchesDayMove(entry, target));
+    }
+
+    function feedback(message, error = false, target = controls.feedback) {
+      const formFeedback = target === controls.feedback;
+      if (formFeedback) clearTimeout(statusTimer);
+      target.textContent = message;
+      target.dataset.state = message ? (error ? 'error' : 'success') : '';
+      if (formFeedback && !error && message) {
+        statusTimer = setTimeout(() => { target.textContent = ''; }, 4000);
+      }
+    }
+
+    function refresh() {
+      try {
+        data = readData(aliases);
+      } catch {
+        feedback('无法读取浏览器中的训练记录。请检查浏览器存储设置。', true);
+      }
+    }
+
+    async function persist(change, errorTarget = controls.feedback) {
+      if (pending) return false;
+      pending = true;
+      controls['save-set'].disabled = true;
+      const write = () => {
+        const next = readData(aliases);
+        change(next);
+        localStorage.setItem(storageKey, JSON.stringify(next));
+        data = next;
+      };
+      try {
+        if (navigator.locks?.request) await navigator.locks.request(storageKey, write);
+        else write();
+        return true;
+      } catch (error) {
+        feedback(error instanceof JournalError ? error.message : '未能保存。请检查浏览器存储设置后重试。', true, errorTarget);
+        return false;
+      } finally {
+        pending = false;
+        controls['save-set'].disabled = false;
+      }
+    }
+
+    function appendOption(select, id, name) {
+      const option = node('option', null, name);
+      option.value = id;
+      select.append(option);
+    }
+
+    function renderOptions() {
+      controls.profile.replaceChildren();
+      for (const profile of data.profiles) appendOption(controls.profile, profile.id, profile.name);
+      controls.profile.value = profileId;
+    }
+
+    function selectProfile(id) {
+      profileId = id;
+      try { sessionStorage.setItem(profileKey, id); } catch { /* Selection still works in this page. */ }
+    }
+
+    function renderPicker() {
+      const query = controls['movement-search'].value.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+      const recentSets = personEntries().reverse().sort((first, second) => second.day.localeCompare(first.day));
+      const recentIds = [...new Set(recentSets.map(set => set.movementId))];
+      const performed = new Set(recentIds);
+      const recent = recentIds.map(movement).filter(Boolean).slice(0, 6);
+      const seen = new Set();
+      const list = controls['picker-list'];
+      list.replaceChildren();
+      const groups = pickerPoint ? [['此处常用动作', linkedMoves.get(pickerPoint.id)]] : [
+        ['最近练过', recent],
+        ['常用动作', presets],
+        ['自定义动作', data.movements],
+        ['地图器械', items.filter(item => !item.isStation)],
+        ['旧点位记录', items.filter(item => item.isStation && !aliases.has(item.id) && performed.has(item.id))],
+      ];
+      for (const [label, group] of groups) {
+        const matches = group.filter(item => !seen.has(item.id)
+          && `${item.name}${item.code ?? ''}`.normalize('NFKC').toLowerCase().replace(/\s+/g, '').includes(query));
+        if (!matches.length) continue;
+        const section = node('section', 'journal-picker-group');
+        section.append(node('h3', null, label));
+        for (const item of matches) {
+          seen.add(item.id);
+          const choice = node('button', 'journal-picker-choice', item.name);
+          choice.type = 'button';
+          choice.dataset.movementId = item.id;
+          if (item.code) choice.append(node('small', null, item.code));
+          if (pickerPoint) {
+            const practiced = performed.has(item.id);
+            const status = node('small', practiced ? 'journal-move-practiced' : 'journal-move-unpracticed', practiced ? '练过' : '未练过');
+            choice.append(status);
+          }
+          section.append(choice);
+        }
+        list.append(section);
+      }
+      if (!list.children.length) list.append(node('p', 'journal-empty', '没有找到动作，可以自定义一个。'));
+    }
+
+    function openPicker() {
+      get('picker-heading').textContent = pickerPoint ? `${pickerPoint.name} · 选择动作` : '选择动作';
+      controls['movement-search'].value = '';
+      renderPicker();
+      controls.picker.showModal();
+    }
+
+    function chooseMovement(id, pointId) {
+      movementId = id;
+      const lastToday = todaySets().findLast(set => set.movementId === id);
+      sourceId = pointId ?? pointIdOf(lastToday ?? { movementId: id });
+      if (controls.picker.open) controls.picker.close();
+      resetChoice();
+      controls['entry-heading'].focus({ preventScroll: true });
+    }
+
+    function updateWeightMode() {
+      const type = weightTypes[controls.mode.value];
+      controls['weight-field'].hidden = !type.field;
+      controls.weight.disabled = !type.field;
+      controls['weight-label'].textContent = type.field ?? '';
+      if (!type.field) controls.weight.value = '';
+    }
+
+    function showValueOrigin(message = '') {
+      controls['value-origin'].textContent = message;
+      controls['value-origin'].hidden = !message;
+    }
+
+    function populate(set, mode = movement(movementId)?.mode ?? 'total', origin = '') {
+      controls.mode.value = set?.mode ?? mode;
+      controls.weight.value = set?.weight ?? '';
+      controls.reps.value = set?.reps ?? '';
+      updateWeightMode();
+      showValueOrigin(origin);
+    }
+
+    function draftKey() {
+      return JSON.stringify([profileId, day, movementId, sourceId, selectedSet?.id]);
+    }
+
+    function rememberDraft(origin = '') {
+      drafts.set(draftKey(), {
+        mode: controls.mode.value, weight: controls.weight.value, reps: controls.reps.value,
+      });
+      showValueOrigin(origin);
+    }
+
+    function restoreDraft() {
+      const draft = drafts.get(draftKey());
+      if (draft) populate(draft, draft.mode, '已恢复未保存的输入');
+    }
+
+    function suggestSet() {
+      const previous = priorSets();
+      const inUse = activeSets().filter(samePoint).at(-1);
+      const mode = inUse?.mode ?? movement(movementId)?.mode ?? lastDaySets(previous.filter(samePoint)).at(-1)?.mode ?? 'total';
+      controls.mode.value = mode;
+      const sameDay = activeSets().filter(comparable);
+      const previousDay = lastDaySets(previous.filter(comparable));
+      const previousSet = previousDay[sameDay.length];
+      const sameDaySet = sameDay.at(-1);
+      populate(previousSet ?? sameDaySet, mode, previousSet ? '已填入上次对应组的数值'
+        : sameDaySet ? '已填入今天上一组的数值' : '');
+    }
+
+    function renderLast() {
+      const past = priorSets();
+      const comparableSets = lastDaySets(past.filter(comparable));
+      const previous = comparableSets.length ? comparableSets : lastDaySets(past);
+      controls.last.replaceChildren();
+      controls.last.hidden = previous.length === 0 || Boolean(selectedSet);
+      if (controls.last.hidden) return;
+      const canReuse = comparableSets.length > 0;
+      const nextIndex = nextComparableIndex();
+      const reference = canReuse ? previous[nextIndex] : null;
+      const title = !canReuse ? (sourceId ? '历史参考 · 器材或重量记法不同' : '历史参考 · 未选择器材')
+        : reference ? `上次第 ${nextIndex + 1} 组` : `上次完成 ${previous.length} 组`;
+      const heading = node('h4', null, title);
+      const preview = node('div', 'journal-last-preview');
+      const content = node('div');
+      const origin = pointOf(reference ?? previous[0]);
+      const dateAndPoint = `${dateLabel(previous[0].day)} · ${origin ? `${origin.code} ${origin.name}` : '未标点位'}`;
+      content.append(heading, node('p', 'journal-last-value', reference ? setText(reference) : setText(previous[0])),
+        node('p', 'journal-last-origin', dateAndPoint));
+      const reuse = (set, label, disclosure) => {
+        const use = node('button', 'journal-quiet', '沿用');
+        use.type = 'button';
+        use.setAttribute('aria-label', label);
+        use.addEventListener('click', () => {
+          populate(set);
+          rememberDraft('已沿用上次所选组的数值');
+          if (disclosure) disclosure.open = false;
+          feedback('已填入，可以按这组实际重量和次数调整。');
+        });
+        return use;
+      };
+      preview.append(content);
+      if (reference) {
+        const use = reuse(reference, `沿用上次第 ${nextIndex + 1} 组`);
+        use.id = 'journal-last-use';
+        preview.append(use);
+      }
+      controls.last.append(preview);
+      if (previous.length === 1 && reference) return;
+
+      const disclosure = node('details', 'journal-last-details');
+      disclosure.append(node('summary', null, '查看上次各组'));
+      const list = node('ol', 'journal-set-list journal-previous-list');
+      previous.forEach((set, index) => {
+        const row = node('li', 'journal-set');
+        const origin = pointOf(set);
+        const source = canReuse ? '' : ` · ${origin?.code ?? '未标点位'}`;
+        row.append(node('span', null, `第 ${index + 1} 组 · ${setText(set)}${source}`));
+        if (canReuse) row.append(reuse(set, `沿用上次第 ${index + 1} 组`, disclosure));
+        list.append(row);
+      });
+      disclosure.append(list);
+      controls.last.append(disclosure);
+    }
+
+    function groupSets(sets) {
+      const groups = new Map();
+      for (const set of sets) {
+        if (!groups.has(set.movementId)) groups.set(set.movementId, []);
+        groups.get(set.movementId).push(set);
+      }
+      return groups;
+    }
+
+    function dayGroups() {
+      const groups = new Map();
+      for (const [id, sets] of groupSets(todaySets())) groups.set(id, { sets, sample: sets[0] });
+      for (const mark of personActivities().filter(entry => entry.day === day)) {
+        if (!groups.has(mark.movementId)) groups.set(mark.movementId, { sets: [], sample: mark });
+      }
+      return groups;
+    }
+
+    function visibleHistoryGroups() {
+      return [...dayGroups()].filter(([id]) => !historyMove || historyMove === id);
+    }
+
+    function rowButton(label, attribute, id) {
+      const button = node('button', 'journal-quiet', label);
+      button.type = 'button';
+      button.dataset[attribute] = id;
+      return button;
+    }
+
+    function movementPoints(id) {
+      const possible = new Map();
+      for (const [pointId, moves] of linkedMoves) {
+        if (moves.some(move => move.id === id)) possible.set(pointId, points.get(pointId));
+      }
+      const point = pointOf({ movementId: id });
+      if (point) possible.set(point.id, point);
+      return possible;
+    }
+
+    function renderSource() {
+      const possible = movementPoints(movementId);
+      const point = points.get(sourceId);
+      if (point) possible.set(point.id, point);
+      const latestAtPoint = lastDaySets(priorSets()).findLast(set => pointOf(set));
+      const recentPoint = latestAtPoint ? pointIdOf(latestAtPoint) : '';
+      if (recentPoint) possible.set(recentPoint, points.get(recentPoint));
+      const select = controls.source;
+      controls['source-row'].hidden = Boolean(selectedSet) || !possible.size;
+      controls['source-label'].hidden = !point || !controls['source-row'].hidden;
+      controls['source-label'].textContent = point ? `${point.code} · ${point.name}` : '';
+      select.replaceChildren();
+      appendOption(select, '', '未选器材');
+      for (const [id, place] of possible) {
+        appendOption(select, id, `${place.code} · ${place.name}${id === recentPoint ? '（上次）' : ''}`);
+      }
+      select.value = point?.id ?? '';
+    }
+
+    function renderLog() {
+      const sets = todaySets();
+      const groups = dayGroups();
+      const item = movement(movementId);
+      const active = activeSets();
+      const backfill = day !== localDate();
+      get('heading').textContent = backfill ? '补记训练' : '今天训练';
+      controls['log-date'].textContent = `${backfill ? '补记 · ' : ''}${dateLabel(day)} · ${groups.size} 个动作 · ${sets.length} 组`;
+      controls['return-today'].hidden = !backfill;
+      controls['day-moves'].replaceChildren();
+      controls['day-moves'].hidden = !groups.size;
+      for (const [id, group] of groups) {
+        const count = group.sets.length ? `${group.sets.length} 组` : '已练';
+        const jump = rowButton(`${movementName(group.sample)} · ${count}`, 'resumeMove', id);
+        jump.setAttribute('aria-pressed', String(movementId === id));
+        controls['day-moves'].append(jump);
+      }
+      controls['empty-log'].hidden = Boolean(item);
+      controls.entry.hidden = !item;
+      controls['set-form'].hidden = !item;
+      controls['entry-heading'].textContent = item?.name ?? '';
+      renderSource();
+      controls['reps-label'].textContent = item?.perSide ? '每侧次数' : '次数';
+      controls['mark-action'].hidden = day > localDate() || Boolean(selectedSet) || groups.has(movementId);
+      controls['active-count'].textContent = `已完成 ${active.length} 组`;
+      controls['edit-label'].hidden = !selectedSet;
+      controls['edit-label'].textContent = selectedSet ? `正在编辑第 ${active.findIndex(set => set.id === selectedSet.id) + 1} 组` : '';
+      controls.undo.hidden = !lastSaved || !active.some(set => set.id === lastSaved.id && set.updatedAt === lastSaved.updatedAt);
+      updateSaveLabel();
+      renderLast();
+
+      const completed = controls.completed;
+      completed.replaceChildren();
+      completed.hidden = !active.length;
+      if (!active.length) return;
+      completed.append(node('h4', null, '本次已完成'));
+      const list = node('ol', 'journal-set-list');
+      active.forEach((set, index) => {
+        const row = node('li', 'journal-set');
+        row.append(node('span', null, `第 ${index + 1} 组 · ${setText(set)}`));
+        const editButton = rowButton('编辑', 'edit', set.id);
+        editButton.setAttribute('aria-label', `编辑第 ${index + 1} 组`);
+        row.append(editButton);
+        list.append(row);
+      });
+      completed.append(list);
+    }
+
+    function renderHistory() {
+      const entries = personEntries();
+      const availableMoves = new Map(entries.map(entry => [entry.movementId, movementName(entry)]));
+      if (!availableMoves.has(historyMove)) historyMove = '';
+      controls['history-movement'].replaceChildren();
+      appendOption(controls['history-movement'], '', '全部动作');
+      for (const [id, name] of availableMoves) appendOption(controls['history-movement'], id, name);
+      controls['history-movement'].value = historyMove;
+      controls['history-movement'].hidden = !availableMoves.size;
+      const visibleGroups = visibleHistoryGroups();
+      const count = visibleGroups.reduce((total, [, group]) => total + group.sets.length, 0);
+      const setCount = !count && visibleGroups.length ? '组数待补' : `${count} 组`;
+      controls.summary.textContent = `${dateLabel(day)} · ${person().name} · ${visibleGroups.length} 个动作 · ${setCount}`;
+      controls.history.replaceChildren();
+      if (!visibleGroups.length) {
+        const empty = historyMove ? '这一天没有这个动作的记录。' : '这一天还没有记录。';
+        controls.history.append(node('p', 'journal-empty', empty));
+      }
+      for (const [id, group] of visibleGroups) {
+        const section = node('section', 'journal-history-group');
+        const heading = node('div', 'journal-history-group-head');
+        const suffix = group.sets.length ? `${group.sets.length} 组` : '已练 · 组数待补';
+        heading.append(node('h3', null, `${movementName(group.sample)} · ${suffix}`),
+          rowButton('更正记录', 'correctMovement', id));
+        section.append(heading);
+        if (group.sets.length) {
+          const list = node('ol', 'journal-set-list');
+          group.sets.forEach((set, index) => {
+            const row = node('li', 'journal-set');
+            const point = pointOf(set);
+            row.append(node('span', null, `第 ${index + 1} 组 · ${setText(set)}${point ? ` · ${point.code}` : ''}`));
+            const actions = node('div', 'journal-actions journal-set-actions');
+            if (deleteId === set.id) {
+              actions.append(rowButton('确认删除', 'confirmDelete', set.id), rowButton('取消', 'cancelDelete', set.id));
+            } else {
+              actions.append(rowButton('编辑', 'edit', set.id), rowButton('删除', 'delete', set.id));
+            }
+            row.append(actions);
+            list.append(row);
+          });
+          section.append(list);
+        } else {
+          const mark = group.sample;
+          if (mark.note) section.append(node('p', 'journal-history-meta', mark.note));
+          const actions = node('div', 'journal-actions');
+          if (deleteId === mark.id) {
+            actions.append(rowButton('确认删除', 'confirmDelete', mark.id), rowButton('取消', 'cancelDelete', mark.id));
+          } else {
+            actions.append(rowButton('删除补记', 'delete', mark.id));
+          }
+          section.append(actions);
+        }
+        for (const backup of data.correctionBackups.filter(entry => matchesDayMove(entry, group.sample))) {
+          const details = node('details', 'journal-correction-backup');
+          details.append(node('summary', null, '查看更正前的输入（待核）'));
+          const original = backup.sets[0];
+          const profile = data.profiles.find(entry => entry.id === original.profileId);
+          details.append(node('p', null, `${dateLabel(original.day)} · ${profile?.name ?? ''} · ${original.movementName}`));
+          const list = node('ol', 'journal-set-list');
+          backup.sets.forEach((set, index) => {
+            list.append(node('li', 'journal-set', `第 ${index + 1} 组 · ${setText(set)}`));
+          });
+          details.append(list);
+          section.append(details);
+        }
+        controls.history.append(section);
+      }
+      const dates = [...new Set(entries.map(entry => entry.day))].sort().reverse();
+      controls['history-date'].replaceChildren();
+      appendOption(controls['history-date'], '', '最近训练日');
+      for (const date of dates) appendOption(controls['history-date'], date, dateLabel(date));
+      controls['history-date'].value = '';
+      controls['history-date'].hidden = !dates.length;
+      controls['copy-day'].disabled = !visibleGroups.length;
+      controls['export-day'].disabled = !visibleGroups.length;
+      controls['export-all'].disabled = !entries.length;
+      controls['copy-day'].textContent = historyMove ? '复制筛选结果' : '复制当天记录';
+      controls['export-day'].textContent = historyMove ? '导出筛选结果 CSV' : '导出当天 CSV';
+      get('backfill').disabled = day > localDate();
+    }
+
+    function render() {
+      controls.date.max = localDate();
+      controls.date.value = day;
+      renderOptions();
+      renderLog();
+      renderHistory();
+    }
+
+    function showPane(next) {
+      if (pane === next) return;
+      pane = next;
+      const logging = pane === 'log';
+      controls['show-log'].setAttribute('aria-pressed', String(logging));
+      controls['show-history'].setAttribute('aria-pressed', String(!logging));
+      controls.log.hidden = !logging;
+      controls['history-panel'].hidden = logging;
+      element.scrollTop = 0;
+    }
+
+    function stopEditing() {
+      selectedSet = null;
+      updateSaveLabel();
+      controls['cancel-edit'].hidden = true;
+    }
+
+    function updateSaveLabel() {
+      controls['save-set'].textContent = selectedSet ? `为${person().name}保存修改` : `为${person().name}完成第 ${activeSets().length + 1} 组`;
+    }
+
+    function resetChoice() {
+      deleteId = null;
+      lastSaved = null;
+      stopEditing();
+      suggestSet();
+      restoreDraft();
+      feedback('');
+      feedback('', false, controls['export-feedback']);
+      controls['copy-fallback'].hidden = true;
+      render();
+    }
+
+    function changeDate(value, follow = !value) {
+      followsToday = follow;
+      day = value || localDate();
+      resetChoice();
+    }
+
+    function updateToday() {
+      const today = localDate();
+      if (!followsToday || selectedSet || day === today) return false;
+      day = today;
+      resetChoice();
+      return true;
+    }
+
+    function edit(set) {
+      selectedSet = set;
+      movementId = set.movementId;
+      sourceId = pointIdOf(set);
+      deleteId = null;
+      lastSaved = null;
+      showPane('log');
+      populate(set);
+      restoreDraft();
+      render();
+      controls['cancel-edit'].hidden = false;
+      feedback('');
+      controls['entry-heading'].scrollIntoView({ block: 'nearest' });
+      (controls.weight.disabled ? controls.reps : controls.weight).focus({ preventScroll: true });
+    }
+
+    function toggleForm(form, button, field, show) {
+      form.hidden = !show;
+      button.setAttribute('aria-expanded', String(show));
+      if (show) field.focus();
+    }
+
+    function renderCorrectionPoints() {
+      const id = controls['correction-move'].value;
+      const select = controls['correction-point'];
+      const isSameMovement = id === correction.original.movementId;
+      const possible = movementPoints(id);
+      if (isSameMovement) {
+        for (const pointId of correction.pointIds) {
+          if (points.has(pointId)) possible.set(pointId, points.get(pointId));
+        }
+      }
+      select.replaceChildren();
+      appendOption(select, '', '未标点位');
+      if (isSameMovement && correction.pointIds.size > 1) {
+        appendOption(select, 'keep', '保留各组原点位');
+      }
+      for (const [pointId, point] of possible) appendOption(select, pointId, `${point.code} · ${point.name}`);
+      if (isSameMovement) {
+        select.value = correction.pointIds.size > 1 ? 'keep' : [...correction.pointIds][0] ?? '';
+      } else {
+        select.value = possible.size === 1 ? [...possible.keys()][0] : '';
+      }
+      renderCorrectionHandling();
+    }
+
+    function correctionHandling() {
+      const id = controls['correction-move'].value;
+      const pointId = controls['correction-point'].value;
+      const item = movement(id);
+      const movementChanged = id !== correction.original.movementId;
+      const changed = movementChanged || (pointId !== 'keep' && correction.sets.some(set => pointIdOf(set) !== pointId));
+      const expectedMode = item?.mode ?? points.get(pointId)?.weightMode;
+      const perSide = Boolean(item?.perSide);
+      const sameReps = !movementChanged || correction.sets.every(set => set.reps === null || Boolean(set.perSide) === perSide);
+      const sameWeight = correction.sets.every(set => expectedMode ? set.mode === expectedMode
+        : !movementChanged || ['total', 'plates', 'bar'].includes(set.mode));
+      return { changed, keep: !changed || (sameReps && sameWeight), reweigh: sameReps,
+        mode: expectedMode ?? (movementChanged ? 'total' : correction.sets[0]?.mode) ?? 'total', perSide };
+    }
+
+    function renderCorrectionHandling() {
+      if (!correction.sets.length) return;
+      const handling = correctionHandling();
+      const select = controls['correction-handling'];
+      select.querySelector('[value="keep"]').disabled = !handling.keep;
+      select.querySelector('[value="keep"]').textContent = handling.changed ? '已核对，保留原组数据' : '保留原组数据';
+      select.querySelector('[value="reweigh"]').disabled = !handling.reweigh;
+      select.querySelector('[value="reweigh"]').textContent = weightTypes[handling.mode].field
+        ? '保留组数和次数，重量待补' : '保留组数和次数，按新动作记法';
+      select.value = handling.changed ? 'archive' : 'keep';
+      get('correction-handling-note').textContent = handling.changed
+        ? '换动作或器材后，请核对重量记法。原组可存入更正备份。' : '';
+    }
+
+    function openCorrection(id) {
+      const original = { day, profileId, movementId: id };
+      const entries = personEntries().filter(entry => matchesDayMove(entry, original));
+      if (!entries.length) return;
+      correction = {
+        original,
+        versions: new Map(entries.map(entry => [entry.id, entry.updatedAt])),
+        pointIds: new Set(entries.map(pointIdOf)),
+        sets: dayGroups().get(id).sets,
+      };
+      const groups = correction.sets.length;
+      const scope = groups ? `${groups} 组` : '已练 · 组数待补';
+      get('correction-original').textContent = `${person().name} · ${dateLabel(day)} · ${movementName(entries[0])} · ${scope}`;
+      get('correction-handling-row').hidden = !groups;
+      controls['correction-handling'].value = 'keep';
+      controls['correction-profile'].replaceChildren();
+      for (const profile of data.profiles) appendOption(controls['correction-profile'], profile.id, profile.name);
+      controls['correction-profile'].value = profileId;
+      controls['correction-date'].max = localDate();
+      controls['correction-date'].value = day;
+      controls['correction-move'].replaceChildren();
+      for (const item of [...presets, ...data.movements, ...items.filter(item => !aliases.has(item.id))]) {
+        appendOption(controls['correction-move'], item.id, item.code ? `${item.code} · ${item.name}` : item.name);
+      }
+      if (!movement(id)) appendOption(controls['correction-move'], id, movementName(entries[0]));
+      controls['correction-move'].value = id;
+      renderCorrectionPoints();
+      feedback('', false, controls['correction-feedback']);
+      controls.correction.showModal();
+    }
+
+    get('close-correction').addEventListener('click', () => controls.correction.close());
+    controls.correction.addEventListener('close', () => { correction = null; });
+    controls['correction-move'].addEventListener('change', renderCorrectionPoints);
+    controls['correction-point'].addEventListener('change', renderCorrectionHandling);
+    controls['correction-form'].addEventListener('submit', async event => {
+      event.preventDefault();
+      if (!correction) return;
+      const { original, versions } = correction;
+      const destination = {
+        day: controls['correction-date'].value,
+        profileId: controls['correction-profile'].value,
+        movementId: controls['correction-move'].value,
+      };
+      const pointId = controls['correction-point'].value;
+      const choice = correction.sets.length ? controls['correction-handling'].value : 'keep';
+      const handling = correctionHandling();
+      if (!destination.day || destination.day > localDate()) {
+        feedback('训练日期不能晚于今天。', true, controls['correction-feedback']);
+        return;
+      }
+      if (correction.sets.length && ((choice === 'keep' && !handling.keep) || (choice === 'reweigh' && !handling.reweigh) || !choice)) {
+        feedback('请选择原组数据的处理方式。', true, controls['correction-feedback']);
+        return;
+      }
+      const updatedAt = newId();
+      const saveButton = get('save-correction');
+      saveButton.disabled = true;
+      const saved = await persist(next => {
+        const entries = [...next.sets, ...next.activities].filter(entry => matchesDayMove(entry, original));
+        if (entries.length !== versions.size || entries.some(entry => !versions.has(entry.id) || versions.get(entry.id) !== entry.updatedAt)) {
+          throw new JournalError('原记录已变化，请关闭后重新打开。');
+        }
+        const name = movement(destination.movementId)?.name ?? entries[0].movementName;
+        const backups = next.correctionBackups.filter(backup => matchesDayMove(backup, original));
+        for (const backup of backups) Object.assign(backup, destination);
+        const originalSets = next.sets.filter(set => matchesDayMove(set, original));
+        if (choice !== 'keep' && originalSets.length) {
+          next.correctionBackups.push({ ...destination, sets: originalSets.map(set => ({ ...set })) });
+        }
+        if (choice === 'archive') {
+          next.sets = next.sets.filter(set => !matchesDayMove(set, original));
+          removeRedundantActivity(next, original);
+          if (!next.activities.some(entry => matchesDayMove(entry, destination))) {
+            next.activities.push({
+              ...destination, movementName: name, id: newId(), updatedAt,
+              equipmentId: pointId === 'keep' ? pointIdOf(originalSets[0]) : pointId,
+            });
+          }
+          return;
+        }
+        for (const entry of entries) {
+          const equipmentId = pointId === 'keep' ? pointIdOf(entry) : pointId;
+          Object.assign(entry, destination, { movementName: name, equipmentId, updatedAt });
+        }
+        if (choice === 'reweigh') {
+          for (const set of originalSets) {
+            Object.assign(set, { mode: handling.mode, weight: null, perSide: handling.perSide });
+          }
+        }
+        const first = next.activities.find(entry => matchesDayMove(entry, destination));
+        next.activities = next.activities.filter(entry => !matchesDayMove(entry, destination) || entry === first);
+      }, controls['correction-feedback']);
+      saveButton.disabled = false;
+      if (!saved) return;
+      controls.correction.close();
+      selectProfile(destination.profileId);
+      movementId = destination.movementId;
+      if (historyMove) historyMove = movementId;
+      sourceId = pointId === 'keep' ? '' : pointId;
+      changeDate(destination.day, false);
+      feedback('已更正训练记录。', false, controls['export-feedback']);
+      get('history-heading').focus({ preventScroll: true });
+    });
+
+    controls['add-profile'].addEventListener('click', () => toggleForm(
+      controls['profile-form'], controls['add-profile'], controls['profile-name'], controls['profile-form'].hidden,
+    ));
+    controls['add-movement'].addEventListener('click', () => toggleForm(
+      controls['movement-form'], controls['add-movement'], controls['movement-name'], controls['movement-form'].hidden,
+    ));
+    controls['open-picker'].addEventListener('click', () => {
+      pickerPoint = null;
+      openPicker();
+    });
+    get('close-picker').addEventListener('click', () => controls.picker.close());
+    controls.picker.addEventListener('close', () => {
+      toggleForm(controls['movement-form'], controls['add-movement'], controls['movement-name'], false);
+      feedback('', false, get('movement-feedback'));
+    });
+    controls['movement-search'].addEventListener('input', renderPicker);
+    controls['movement-search'].addEventListener('keydown', event => {
+      if (event.key === 'Enter' && !event.isComposing) {
+        event.preventDefault();
+        controls['picker-list'].querySelector('button[data-movement-id]')?.click();
+      }
+    });
+    controls['picker-list'].addEventListener('click', event => {
+      const button = event.target.closest('button[data-movement-id]');
+      if (button) chooseMovement(button.dataset.movementId, pickerPoint?.id);
+    });
+    controls['day-moves'].addEventListener('click', event => {
+      const button = event.target.closest('button[data-resume-move]');
+      if (!button) return;
+      const id = button.dataset.resumeMove;
+      const group = dayGroups().get(id);
+      if (group) chooseMovement(id, pointIdOf(group.sets.at(-1) ?? group.sample));
+    });
+    controls['completed'].addEventListener('click', event => {
+      const id = event.target.closest('button[data-edit]')?.dataset.edit;
+      const set = activeSets().find(entry => entry.id === id);
+      if (set) edit(set);
+    });
+    controls['show-log'].addEventListener('click', () => {
+      if (pane === 'log') return;
+      showPane('log');
+      changeDate(backfillDay || localDate(), !backfillDay);
+    });
+    controls['return-today'].addEventListener('click', () => {
+      backfillDay = '';
+      changeDate(localDate(), true);
+    });
+    controls['show-history'].addEventListener('click', () => {
+      if (pane === 'history') return;
+      const latestDay = personEntries().reduce((latest, set) => set.day > latest ? set.day : latest, '');
+      const destination = followsToday && !dayGroups().size ? latestDay || day : day;
+      showPane('history');
+      changeDate(destination, false);
+    });
+    get('backfill').addEventListener('click', () => {
+      if (day > localDate()) return;
+      backfillDay = day < localDate() ? day : '';
+      followsToday = !backfillDay;
+      showPane('log');
+      resetChoice();
+      controls['open-picker'].focus();
+    });
+    controls['profile-form'].addEventListener('submit', async event => {
+      event.preventDefault();
+      const name = controls['profile-name'].value.trim();
+      if (!name) return;
+      const profile = { id: newId(), name };
+      const saved = await persist(next => {
+        if (next.profiles.some(existing => existing.name === name)) throw new JournalError('这个训练人已存在。');
+        next.profiles.push(profile);
+      }, get('profile-feedback'));
+      if (!saved) return;
+      selectProfile(profile.id);
+      controls['profile-form'].reset();
+      feedback('', false, get('profile-feedback'));
+      toggleForm(controls['profile-form'], controls['add-profile'], controls['profile-name'], false);
+      resetChoice();
+      controls.profile.focus();
+    });
+    controls['movement-form'].addEventListener('submit', async event => {
+      event.preventDefault();
+      const name = controls['movement-name'].value.trim();
+      if (!name) return;
+      const item = { id: `custom:${newId()}`, name };
+      const saved = await persist(next => {
+        if ([...presets, ...items, ...next.movements].some(existing => existing.name === name)) {
+          throw new JournalError('这个动作已在列表中。');
+        }
+        next.movements.push(item);
+      }, get('movement-feedback'));
+      if (!saved) return;
+      controls['movement-form'].reset();
+      chooseMovement(item.id, pickerPoint?.id);
+    });
+    controls.profile.addEventListener('change', () => {
+      selectProfile(controls.profile.value);
+      historyMove = '';
+      resetChoice();
+    });
+    controls.date.addEventListener('change', () => {
+      if (controls.date.value > localDate()) {
+        controls.date.value = day;
+        feedback('训练日期不能晚于今天。', true, controls['export-feedback']);
+        return;
+      }
+      changeDate(controls.date.value, false);
+    });
+    controls['history-date'].addEventListener('change', () => {
+      if (controls['history-date'].value) changeDate(controls['history-date'].value, false);
+    });
+    controls['history-movement'].addEventListener('change', () => {
+      historyMove = controls['history-movement'].value;
+      controls['copy-fallback'].hidden = true;
+      feedback('', false, controls['export-feedback']);
+      renderHistory();
+    });
+    controls.source.addEventListener('change', () => {
+      sourceId = controls.source.value;
+      resetChoice();
+      controls.source.focus({ preventScroll: true });
+    });
+    controls.mode.addEventListener('change', () => {
+      controls.weight.value = '';
+      updateWeightMode();
+      rememberDraft();
+      renderLast();
+    });
+    controls.weight.addEventListener('input', () => rememberDraft());
+    controls.reps.addEventListener('input', () => rememberDraft());
+    controls['cancel-edit'].addEventListener('click', resetChoice);
+    controls['mark-action'].addEventListener('click', async () => {
+      const item = movement(movementId);
+      if (!item || day > localDate()) return;
+      const entry = {
+        id: newId(), day, profileId, movementId, movementName: item.name,
+        equipmentId: sourceId, updatedAt: newId(),
+      };
+      const saved = await persist(next => {
+        if ([...next.sets, ...next.activities].some(existing => matchesDayMove(existing, entry))) {
+          throw new JournalError('这一天已记录这个动作。');
+        }
+        next.activities.push(entry);
+      });
+      if (!saved) return;
+      render();
+      feedback('已补记这个动作，组数待补。');
+    });
+    controls['set-form'].addEventListener('click', event => {
+      const button = event.target.closest('[data-adjust]');
+      if (!button) return;
+      const field = button.dataset.adjust;
+      const input = controls[field];
+      const step = field === 'reps' ? 1 : weightTypes[controls.mode.value].increment;
+      const change = Number(button.dataset.direction) * step;
+      const value = Number(input.value) + change;
+      input.value = Math.min(Number(input.max), Math.max(Number(input.min), Math.round(value * 100) / 100));
+      rememberDraft();
+    });
+    controls['set-form'].addEventListener('submit', async event => {
+      event.preventDefault();
+      if (updateToday()) {
+        feedback('日期已切换到今天，请核对后再保存。', true);
+        return;
+      }
+      if (day > localDate()) {
+        feedback('训练日期不能晚于今天。', true);
+        return;
+      }
+      const oldSet = selectedSet;
+      const mode = controls.mode.value;
+      const item = movement(movementId);
+      if (!item) return;
+      const key = draftKey();
+      const set = {
+        id: oldSet?.id ?? newId(), day, profileId, movementId, movementName: item.name, mode,
+        weight: weightTypes[mode].field && controls.weight.value ? controls.weight.valueAsNumber : null,
+        reps: controls.reps.value ? controls.reps.valueAsNumber : null,
+        equipmentId: sourceId, perSide: Boolean(item.perSide),
+        updatedAt: newId(),
+      };
+      if ((set.weight !== null && !Number.isFinite(set.weight))
+          || (set.reps !== null && !Number.isInteger(set.reps))) return;
+      if (weightTypes[mode].field && set.weight === null && set.reps === null && !oldSet) {
+        feedback('重量或次数填一项就能保存。都不确定时，可以只记练过。', true);
+        return;
+      }
+      const saved = await persist(next => {
+        if (!oldSet) {
+          next.sets.push(set);
+          return;
+        }
+        const index = next.sets.findIndex(entry => entry.id === oldSet.id && entry.updatedAt === oldSet.updatedAt);
+        if (index < 0) throw new JournalError('这组记录已在其他页面更改，请重新打开后编辑。');
+        next.sets[index] = set;
+      });
+      if (!saved) return;
+      drafts.delete(key);
+      if (profileId !== set.profileId || day !== set.day || movementId !== set.movementId || sourceId !== set.equipmentId) {
+        render();
+        return;
+      }
+      stopEditing();
+      lastSaved = oldSet ? null : set;
+      suggestSet();
+      render();
+      feedback(oldSet ? '✓ 修改已保存' : `✓ 第 ${activeSets().length} 组已保存`);
+    });
+
+    controls.undo.addEventListener('click', async () => {
+      const set = lastSaved;
+      if (!set) return;
+      const saved = await deleteSet(set);
+      if (!saved) return;
+      resetChoice();
+      feedback('已撤销上一组。');
+      controls['save-set'].focus({ preventScroll: true });
+    });
+
+    function deleteSet(set, errorTarget) {
+      return persist(next => {
+        const index = next.sets.findIndex(entry => entry.id === set.id && entry.updatedAt === set.updatedAt);
+        if (index < 0) throw new JournalError('这组记录已在其他页面更改，请重新查看。');
+        next.sets.splice(index, 1);
+      }, errorTarget);
+    }
+
+    controls.history.addEventListener('click', async event => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      if (button.dataset.correctMovement) {
+        openCorrection(button.dataset.correctMovement);
+        return;
+      }
+      const id = button.dataset.edit ?? button.dataset.delete ?? button.dataset.confirmDelete ?? button.dataset.cancelDelete;
+      const set = todaySets().find(entry => entry.id === id);
+      const mark = !set && personActivities().find(entry => entry.day === day && entry.id === id);
+      if (!set && !mark) return;
+      if (button.dataset.edit) {
+        if (set) edit(set);
+      } else if (button.dataset.confirmDelete) {
+        const saved = set ? await deleteSet(set, controls['export-feedback']) : await persist(next => {
+          const index = next.activities.findIndex(entry => entry.id === mark.id && entry.updatedAt === mark.updatedAt);
+          if (index < 0) throw new JournalError('这笔补记已在其他页面更改，请重新查看。');
+          next.activities.splice(index, 1);
+        }, controls['export-feedback']);
+        if (!saved) return;
+        if (selectedSet?.id === id) {
+          stopEditing();
+          suggestSet();
+        }
+        deleteId = null;
+        render();
+        feedback(set ? '已删除这一组' : '已删除这笔补记', false, controls['export-feedback']);
+      } else {
+        deleteId = button.dataset.delete ? id : null;
+        renderHistory();
+        controls.history.querySelector(deleteId ? '[data-confirm-delete]' : `[data-delete="${id}"]`)?.focus();
+      }
+    });
+
+    function exportCsv(allDays) {
+      const groups = visibleHistoryGroups();
+      const sets = allDays ? personSets().sort((first, second) => first.day.localeCompare(second.day))
+        : groups.flatMap(([, group]) => group.sets);
+      const groupKey = entry => `${entry.day}|${entry.movementId}`;
+      const included = new Set(sets.map(groupKey));
+      const marks = allDays ? personActivities().filter(entry => {
+        const key = groupKey(entry);
+        if (included.has(key)) return false;
+        included.add(key);
+        return true;
+      })
+        : groups.filter(([, group]) => !group.sets.length).map(([, group]) => group.sample);
+      if (!sets.length && !marks.length) return;
+      const counts = new Map();
+      const rows = [['日期', '训练人', '动作', '组次', '计重方式', '公斤', '次数', '器械编号', '次数记法', '状态']];
+      for (const set of sets) {
+        const group = groupKey(set);
+        const number = (counts.get(group) ?? 0) + 1;
+        counts.set(group, number);
+        rows.push([
+          set.day, person().name, movementName(set), number, weightTypes[set.mode].name,
+          set.weight, set.reps, pointOf(set)?.code ?? '', set.perSide ? '每侧' : '', '',
+        ]);
+      }
+      for (const mark of marks) {
+        const status = ['已练，组数待补', mark.note].filter(Boolean).join(' · ');
+        rows.push([mark.day, person().name, movementName(mark), '', '', '', '', pointOf(mark)?.code ?? '', '', status]);
+      }
+      const csv = '\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\r\n');
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      const link = node('a');
+      link.href = url;
+      link.download = allDays ? '训练记录-全部日期.csv' : `训练记录-${day}${historyMove ? '-筛选' : ''}.csv`;
+      element.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      feedback('已生成 CSV 文件', false, controls['export-feedback']);
+    }
+
+    controls['export-day'].addEventListener('click', () => exportCsv(false));
+    controls['export-all'].addEventListener('click', () => exportCsv(true));
+    controls['copy-day'].addEventListener('click', async () => {
+      const groups = visibleHistoryGroups();
+      if (!groups.length) return;
+      const recap = [day + ' · ' + person().name + '的训练记录'];
+      for (const [, group] of groups) {
+        const title = movementName(group.sample);
+        if (group.sets.length) {
+          const sets = group.sets.map((set, index) => `第 ${index + 1} 组 ${setText(set)}`).join('\n');
+          recap.push(`${title}（${group.sets.length} 组）\n${sets}`);
+        } else {
+          recap.push(`${title}（已练，组数待补）${group.sample.note ? `\n${group.sample.note}` : ''}`);
+        }
+      }
+      const value = recap.join('\n\n');
+      try {
+        await navigator.clipboard.writeText(value);
+        controls['copy-fallback'].hidden = true;
+        feedback('已复制，可以直接粘贴到聊天', false, controls['export-feedback']);
+      } catch {
+        controls['copy-text'].value = value;
+        controls['copy-fallback'].hidden = false;
+        controls['copy-text'].focus();
+        controls['copy-text'].select();
+        feedback('请复制下方文字', false, controls['export-feedback']);
+      }
+    });
+
+    window.addEventListener('storage', event => {
+      if (event.key !== storageKey && event.key !== null) return;
+      refresh();
+      render();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') updateToday();
+    });
+    refresh();
+    try {
+      const savedProfile = sessionStorage.getItem(profileKey);
+      if (data.profiles.some(profile => profile.id === savedProfile)) profileId = savedProfile;
+    } catch { /* This page can still use the default selection. */ }
+    const recentSet = todaySets().at(-1);
+    if (recentSet) {
+      movementId = recentSet.movementId;
+      sourceId = pointIdOf(recentSet);
+    }
+    suggestSet();
+    render();
+
+    return {
+      open(record, moveId) {
+        refresh();
+        if (record) {
+          const moves = linkedMoves.get(record.id) ?? [];
+          pickerPoint = moves.length ? record : null;
+          showPane('log');
+          day = backfillDay || localDate();
+          followsToday = !backfillDay;
+          sourceId = record.id;
+          movementId = moves.some(move => move.id === moveId) ? moveId
+            : moves.length === 1 ? moves[0].id : moves.length > 1 ? '' : `equipment:${record.id}`;
+          resetChoice();
+          element.scrollTop = 0;
+          if (!movementId && pickerPoint) openPicker();
+          else controls['entry-heading'].focus({ preventScroll: true });
+        } else {
+          pickerPoint = null;
+          updateToday();
+          render();
+        }
+      },
+    };
+  }
+
+  class JournalError extends Error {}
+
+  let journal;
+  window.GymJournal = {
+    getSuggestedMoves,
+    mount(options) { journal = mount(options); },
+    open(record, moveId) { journal?.open(record, moveId); },
+  };
+})();
