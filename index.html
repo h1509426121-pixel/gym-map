@@ -1,0 +1,4334 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#f5f5f7">
+  <title>二楼健身房 · 地图与训练</title>
+  <style>
+:root {
+  color-scheme: light;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  color: #1d1d1f;
+  background: #f5f5f7;
+  --surface: #fff;
+  --soft: #f1f2f5;
+  --muted: #626670;
+  --line: #dfe1e7;
+  --accent: #005ac8;
+  --accent-hover: #004ca9;
+  --tint: #e9f2ff;
+  --danger: #aa2733;
+  --radius: 20px;
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button:disabled { cursor: default; opacity: .5; }
+button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+[hidden] { display: none !important; }
+.app {
+  max-width: 74rem;
+  height: 100vh;
+  height: 100dvh;
+  margin-inline: auto;
+  padding: env(safe-area-inset-top, 0px) calc(16px + var(--safe-right)) env(safe-area-inset-bottom, 0px) calc(16px + var(--safe-left));
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 14px;
+}
+.header {
+  display: grid;
+  gap: 14px;
+  padding-top: 17px;
+}
+h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-weight: 720; letter-spacing: -.055em; }
+.view-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 13px;
+  background: #e9eaf0;
+}
+.view-switch button {
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: #525661;
+  font-size: .9375rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.view-switch button[aria-pressed="true"] {
+  background: var(--surface);
+  color: #1d1d1f;
+  border-color: #dedfe5;
+  box-shadow: 0 1px 3px #161d2a12;
+}
+.main { min-width: 0; min-height: 0; }
+.map-panel {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 9px;
+  padding-bottom: 14px;
+}
+.map-search { position: relative; z-index: 2; min-width: 0; display: grid; gap: 7px; }
+.search { position: relative; min-width: 0; }
+.search-icon { position: absolute; top: 13px; left: 13px; color: var(--muted); pointer-events: none; }
+#search {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  padding: 8px 12px 8px 41px;
+  background: var(--surface);
+}
+#search::placeholder { color: var(--muted); opacity: 1; }
+.category-filters { display: flex; min-width: 0; gap: 7px; overflow-x: auto; scrollbar-width: none; padding: 2px 1px 3px; }
+.category-filters::-webkit-scrollbar { display: none; }
+.category-filters button {
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid #dedfe6;
+  border-radius: 999px;
+  padding: 0 12px;
+  background: var(--surface);
+  color: #505562;
+  font-size: .875rem;
+  font-weight: 650;
+}
+.category-filters button:focus-visible { outline-offset: -3px; }
+.category-filters button[aria-pressed="true"] { color: var(--accent); background: var(--tint); border-color: #b7d4f4; }
+#search-results {
+  position: absolute;
+  top: calc(100% + 2px);
+  inset-inline: 0;
+  max-height: min(45dvh, 385px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: 5px;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 10px 34px #18203820;
+}
+.result {
+  width: 100%;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 9px;
+  text-align: start;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+}
+.result:focus-visible { outline-offset: -3px; }
+.result:hover, .result:focus-visible { background: var(--soft); }
+.result-id { flex: 0 0 4em; font-weight: 680; color: var(--accent); white-space: nowrap; }
+.result-name { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.result small { flex: none; color: var(--muted); font-size: .75rem; }
+.result .result-status { color: #815200; }
+.no-results { padding: 13px; color: var(--muted); }
+.map-card {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  min-height: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--surface);
+}
+.stage { min-width: 0; min-height: 0; overflow: hidden; background: #171b20; }
+#map { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; cursor: grab; }
+#map:active, #map:active .equipment { cursor: grabbing; }
+#map-selection { pointer-events: none; }
+.selection-outline { fill: #ffdb80; fill-opacity: .09; stroke: #ffdb80; stroke-width: 2.5px; vector-effect: non-scaling-stroke; }
+.map-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-width: 0;
+  gap: 4px;
+  padding: 3px 9px 3px 12px;
+}
+.map-control-buttons { display: flex; align-items: center; flex: none; }
+.map-hint { margin: 0; color: var(--muted); font-size: .75rem; }
+.map-control-buttons button, #close-details {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  gap: 5px;
+  background: transparent;
+  border: 0;
+  border-radius: 11px;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.map-control-buttons button:hover, #close-details:hover { background: var(--tint); }
+#zoom-in, #zoom-out { font-size: 1.25rem; }
+#reset-map { font-size: .875rem; padding: 0 7px; }
+#details {
+  min-width: 0;
+  max-height: min(42dvh, 240px);
+  overflow: auto;
+  padding: 13px 13px 14px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+.details-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.details-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+#details-id { color: var(--accent); font-size: .875rem; font-weight: 680; }
+#details-name-status { padding: 2px 6px; border-radius: 5px; background: #fff1d9; color: #734900; font-size: .8125rem; }
+#details-title { margin: 4px 0 0; overflow-wrap: anywhere; font-size: 1.25rem; line-height: 1.3; }
+#close-details { background: var(--soft); color: var(--muted); }
+.training { display: flex; flex-wrap: wrap; gap: 3px 9px; margin: 7px 0 11px; font-size: .875rem; }
+.training dt { color: var(--muted); }
+.training dd { margin: 0; overflow-wrap: anywhere; }
+.primary-button, .journal-primary {
+  min-height: 46px;
+  padding: 9px 14px;
+  color: #fff;
+  background: var(--accent);
+  border-radius: 12px;
+  border: 1px solid transparent;
+  font-weight: 680;
+}
+.primary-button:not(:disabled):hover, .journal-primary:not(:disabled):hover { background: var(--accent-hover); }
+.primary-button:active, .journal-primary:active { transform: scale(.984); }
+#record-equipment { width: 100%; }
+.details-moves { display: flex; flex-wrap: wrap; gap: 7px; }
+.details-moves button { flex: 1 0 8rem; }
+@media (min-width: 42rem) {
+  .app { gap: 18px; padding-inline: calc(25px + var(--safe-left)) calc(25px + var(--safe-right)); }
+  .header { padding-top: 25px; grid-template-columns: 1fr 16rem; align-items: center; }
+  .map-panel { padding-bottom: 22px; }
+  .map-search { grid-template-columns: minmax(15rem, 21rem) minmax(0, 1fr); align-items: center; }
+  #search-results { max-width: 34rem; }
+  #details { padding: 15px 20px; }
+  #record-equipment { width: auto; min-width: 9rem; }
+}
+@media (max-height: 460px) and (orientation: landscape) {
+  .app { height: auto; min-height: 100dvh; }
+  .map-panel { min-height: 365px; }
+}
+
+.journal {
+  height: 100%;
+  max-width: 65rem;
+  margin-inline: auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 1px 20px;
+  scrollbar-width: thin;
+}
+.journal h2, .journal h3, .journal h4, .journal p { margin: 0; }
+.journal h2 { font-size: clamp(1.15rem, 5.5vw, 1.6rem); font-weight: 720; letter-spacing: -.035em; }
+.journal h3 { font-size: 1rem; font-weight: 700; }
+.journal h4 { font-size: .875rem; font-weight: 660; }
+.journal-device-note { padding: 4px; color: var(--muted); font-size: .75rem; }
+.journal-card {
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  margin-bottom: 10px;
+}
+.journal-card-head, .journal-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.journal-card-head { justify-content: space-between; margin-bottom: 10px; }
+.journal-form { display: grid; min-width: 0; gap: 9px; }
+.journal-field { display: grid; gap: 5px; min-width: 0; font-size: .875rem; color: var(--muted); }
+.journal-field label { font-weight: 630; }
+.journal-field label small { font-size: .75rem; font-weight: 450; margin-left: 2px; }
+.journal input, .journal select, .journal textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 7px 9px;
+  color: #1d1d1f;
+  font-size: 1rem;
+}
+.journal select {
+  appearance: none;
+  padding-right: 24px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23626670' stroke-width='1.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+}
+.journal input[type="date"] { appearance: none; font-size: .875rem; padding-inline: 5px; }
+.journal input[type="number"] { appearance: textfield; font-variant-numeric: tabular-nums; }
+.journal input[type="number"]::-webkit-inner-spin-button, .journal input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; }
+.journal textarea { display: block; resize: vertical; }
+.journal-inline-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px; margin-block: 7px 3px; }
+.journal-inline-form label { grid-column: 1 / -1; color: var(--muted); font-size: .875rem; }
+.journal-inline-form .journal-feedback { grid-column: 1 / -1; }
+.journal-last { margin-top: 9px; padding: 8px 10px; border-radius: 11px; background: var(--soft); }
+.journal-last-preview { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.journal-last-preview p { font-size: .8125rem; color: var(--muted); }
+.journal-last-preview .journal-quiet { flex: none; background: var(--surface); padding-inline: 8px; }
+.journal-last-details { margin-top: 4px; }
+.journal-last summary { cursor: pointer; color: #3e424a; font-size: .875rem; line-height: 1.45; }
+.journal-form { margin-top: 10px; }
+.journal-weights { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr)); gap: 9px; }
+.journal-plusminus {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  min-width: 0;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  align-items: center;
+}
+.journal-plusminus input {
+  padding: 0 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: center;
+  font-size: 1.125rem;
+  font-weight: 690;
+}
+.journal-plusminus button, .journal-quiet {
+  min-height: 44px;
+  padding: 7px 11px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--soft);
+  color: var(--accent);
+  font-weight: 650;
+  font-size: .875rem;
+}
+.journal-plusminus button { padding: 0; background: transparent; font-size: 1.15rem; }
+.journal-quiet:hover, .journal-plusminus button:hover { background: var(--tint); }
+.journal-entry-actions .journal-primary { flex: 1; }
+.journal-empty, .journal-feedback { font-size: .875rem; line-height: 1.5; color: var(--muted); }
+.journal-feedback:empty { display: none; }
+.journal-feedback[data-state="success"] { color: #23663d; }
+.journal-feedback[data-state="error"] { color: var(--danger); }
+.journal-set-list { list-style: none; margin: 0; padding: 0; }
+.journal-set {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1px 6px;
+  min-width: 0;
+  border-top: 1px solid var(--line);
+  padding: 2px 0;
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
+}
+.journal-set:first-child { border-top: 0; }
+.journal-set .journal-actions { gap: 2px; }
+.journal-set .journal-quiet { background: transparent; padding-inline: 7px; }
+.journal-set .journal-quiet:hover { background: var(--tint); }
+.journal-set [data-confirm-delete] { color: var(--danger); }
+.journal-badge { color: var(--accent); background: var(--tint); padding: 4px 8px; border-radius: 999px; font-size: .8125rem; }
+.journal-history-meta { color: var(--muted); font-size: .8125rem; margin-top: 4px !important; }
+.journal-history h3 { padding-block: 1px 4px; }
+.journal-history-group + .journal-history-group { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
+.journal-history-group-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.journal-history-group-head button { flex: none; }
+.journal-export { margin-top: 10px; }
+.journal-export .journal-quiet { padding-inline: 8px; }
+.journal-export + .journal-feedback:not(:empty), .journal-history .journal-field { margin-top: 8px; }
+.journal-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 13px;
+}
+.journal-toolbar form { grid-column: 1 / -1; }
+.journal-tabs { display: flex; min-width: 0; gap: 3px; padding: 3px; border-radius: 11px; background: var(--soft); }
+.journal-tabs button {
+  flex: 1 1 auto;
+  min-height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: .875rem;
+  font-weight: 650;
+  white-space: nowrap;
+  padding-inline: 5px;
+}
+.journal-tabs button[aria-pressed="true"] { color: #1d1d1f; background: var(--surface); box-shadow: 0 1px 3px #17213818; }
+.journal-profile { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 3px; min-width: 0; }
+.journal-profile button { width: 44px; padding: 0; }
+.journal-day-head, .journal-picker-head { display: flex; align-items: center; justify-content: space-between; gap: 9px; }
+.journal-day-head { margin: 0 0 10px; padding: 0 3px; }
+.journal-day-head button { color: var(--accent); background: var(--tint); flex: none; }
+.journal-log-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.journal-day-moves { display: flex; gap: 6px; margin: 0 0 9px; padding: 3px; overflow-x: auto; scrollbar-width: thin; }
+.journal-day-moves button { white-space: nowrap; background: var(--surface); border-color: var(--line); }
+.journal-day-moves button[aria-pressed="true"] { background: var(--tint); border-color: #b7d4f4; }
+.journal-entry h3 { font-size: 1.25rem; }
+.journal-entry .journal-card-head { flex-wrap: nowrap; }
+.journal-entry .journal-badge { flex: none; }
+.journal-mark-action { justify-self: start; }
+.journal-mode-row { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 9px; }
+.journal-mode-row label { color: var(--muted); font-size: .875rem; }
+.journal-mode-row select { justify-self: end; width: auto; max-width: 100%; font-size: .875rem; }
+.journal-setup:has(#journal-source-row:not([hidden])) { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.journal-setup:has(#journal-source-row:not([hidden])) .journal-mode-row { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+.journal-setup:has(#journal-source-row:not([hidden])) select { width: 100%; text-overflow: ellipsis; }
+.journal-save-feedback { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 5px; }
+.journal-save-feedback:has(.journal-feedback:empty):has(button[hidden]) { display: none; }
+.journal-completed { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+.journal-history-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 11px; }
+.journal-history-filters:has(#journal-history-date[hidden]) { grid-template-columns: 1fr; }
+#journal-history-movement { grid-column: 1 / -1; }
+#journal-empty-log { padding: 18px 13px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.journal-picker {
+  width: min(100% - 24px, 33rem);
+  max-height: min(80dvh, 40rem);
+  margin: auto;
+  border: 1px solid var(--line);
+  border-radius: 19px;
+  padding: 13px;
+  color: #1d1d1f;
+  background: var(--surface);
+  box-shadow: 0 22px 64px #10182938;
+}
+.journal-picker[open] { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 8px; }
+.journal-picker::backdrop { background: #131a2c60; }
+.journal-picker-list { overflow: auto; min-height: 0; }
+.journal-picker-group + .journal-picker-group { margin-top: 10px; }
+.journal-picker-group h3 { padding: 6px 8px; color: var(--muted); font-size: .8125rem; }
+.journal-picker-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: start;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: #fff;
+}
+.journal-picker-choice:focus-visible, .journal-picker-choice:hover { background: var(--tint); outline-offset: -2px; }
+.journal-picker-choice small { flex: none; color: var(--muted); }
+.journal-picker-choice .journal-move-practiced { color: #23663d; }
+.journal-correction[open] { grid-template-rows: auto auto minmax(0, 1fr); }
+.journal-correction form { margin: 0; overflow: auto; padding: 3px; }
+.journal-correction .journal-history-meta:empty { display: none; }
+.journal-correction-backup { margin-top: 8px; color: var(--muted); font-size: .8125rem; }
+.journal-correction-backup summary { min-height: 36px; cursor: pointer; }
+.journal-picker-footer { border-top: 1px solid var(--line); padding-top: 8px; }
+@media (max-width: 41.99rem) {
+  .journal-picker { margin: auto 12px 10px; padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-height: 700px) and (orientation: portrait) {
+  .app { gap: 10px; }
+  .header { gap: 10px; padding-top: 12px; }
+  .journal-card { padding: 11px; }
+  .journal-form { gap: 7px; }
+  .journal-card-head { margin-bottom: 8px; }
+}
+@media (min-width: 42rem) {
+  .journal { max-width: 42rem; }
+  .journal-toolbar { grid-template-columns: minmax(0, 16rem) minmax(0, 10rem); justify-content: space-between; }
+  .journal-card { padding: 16px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .primary-button, .journal-primary { transition: transform .12s ease-out, background-color .12s ease-out; }
+}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <h1>二楼健身房</h1>
+      <nav class="view-switch" aria-label="健身房功能">
+        <button id="view-map" type="button" aria-controls="map-panel" aria-pressed="true">器械地图</button>
+        <button id="view-journal" type="button" aria-controls="journal" aria-pressed="false">训练记录</button>
+      </nav>
+    </header>
+    <main class="main">
+      <section id="map-panel" class="map-panel" aria-label="器械地图">
+        <div class="map-search">
+          <form class="search" id="search-form" role="search" autocomplete="off">
+            <svg class="search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></svg>
+            <input id="search" type="search" placeholder="搜索器械、部位或编号" aria-label="搜索器械、部位或编号" aria-controls="search-results" enterkeyhint="search">
+          </form>
+          <div id="category-filters" class="category-filters" aria-label="按部位查找"></div>
+          <ul id="search-results" aria-label="搜索结果" hidden></ul>
+        </div>
+        <div class="map-card">
+          <div class="stage">
+            <svg id="map" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="二楼健身房地图">
+              <g id="map-world">
+                <g id="floor-plan">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1145" role="img" aria-label="二楼健身房示意图">
+<title>二楼健身房 V13.0 导出版 · A–G编号</title>
+<style>text{font-family:Arial,"PingFang SC","Microsoft YaHei",sans-serif;fill:#edf2f5} .equipment{cursor:pointer}.equipment:focus rect,.equipment.selected rect{stroke:#f3ca70;stroke-width:5}</style>
+<rect width="1920" height="1145" rx="8" fill="#171b20"/>
+<g id="architecture">
+<path d="M30 65 V820 H500" stroke="#9299a3" stroke-width="10" fill="none"/>
+<text x="110" y="844" font-size="15" text-anchor="middle" style="fill:#edf2f5">W02 底部实体墙</text>
+<text x="49" y="440" transform="rotate(-90 49 440)" text-anchor="middle" font-size="16">W01 最左侧实体墙</text>
+<path d="M30 65 H230 M625 65 H935 M985 65 H1295 M1345 65 H1820" stroke="#62a9dc" stroke-width="10" fill="none"/>
+<path d="M230 65 H355 M575 65 H625 M935 65 V89 H985 V65 M1295 65 V89 H1345 V65" stroke="#9299a3" stroke-width="8" fill="none"/>
+<path d="M355 65 H575 M355 36 H575" stroke="#a595d5" stroke-width="8" fill="none"/>
+<text x="465" y="24" font-size="16" text-anchor="middle" style="fill:#a595d5">M02 顶部斜面镜</text>
+<text x="465" y="88" font-size="16" text-anchor="middle" style="fill:#a595d5">M01 镜墙</text>
+<text x="130" y="48" font-size="18" text-anchor="middle" style="fill:#62a9dc">WIN01 窗户</text>
+<text x="780" y="48" font-size="18" text-anchor="middle" style="fill:#62a9dc">WIN02 落地窗</text>
+<text x="1140" y="48" font-size="18" text-anchor="middle" style="fill:#62a9dc">WIN03 落地窗</text>
+<text x="1582" y="48" font-size="18" text-anchor="middle" style="fill:#62a9dc">WIN04 落地窗</text>
+<path d="M710 56 V74" stroke="#416b83" stroke-width="4" fill="none"/>
+<path d="M820 56 V74" stroke="#416b83" stroke-width="4" fill="none"/>
+<path d="M1080 56 V74" stroke="#416b83" stroke-width="4" fill="none"/>
+<path d="M1190 56 V74" stroke="#416b83" stroke-width="4" fill="none"/>
+<path d="M1450 56 V74" stroke="#416b83" stroke-width="4" fill="none"/>
+<path d="M1560 56 V74" stroke="#416b83" stroke-width="4" fill="none"/>
+<path d="M1670 56 V74" stroke="#416b83" stroke-width="4" fill="none"/>
+<path d="M1760 56 V74" stroke="#416b83" stroke-width="4" fill="none"/>
+<rect x="580" y="61" width="40" height="33" rx="4" fill="#45494e" stroke="#9299a3" stroke-width="2"/>
+<rect x="575" y="104" width="50" height="31" rx="4" fill="#492c30" stroke="#b64d4d" stroke-width="2"/>
+<text x="600" y="125" font-size="15" text-anchor="middle" style="fill:#edf2f5">FH01</text>
+<path d="M600 138 V441" stroke="#896c42" stroke-width="1.5" fill="none" stroke-dasharray="5 6"/>
+<rect x="935" y="104" width="50" height="31" rx="4" fill="#492c30" stroke="#b64d4d" stroke-width="2"/>
+<text x="960" y="125" font-size="15" text-anchor="middle" style="fill:#edf2f5">FH02</text>
+<path d="M960 138 V441" stroke="#896c42" stroke-width="1.5" fill="none" stroke-dasharray="5 6"/>
+<rect x="1295" y="104" width="50" height="31" rx="4" fill="#492c30" stroke="#b64d4d" stroke-width="2"/>
+<text x="1320" y="125" font-size="15" text-anchor="middle" style="fill:#edf2f5">FH03</text>
+<path d="M1320 138 V441" stroke="#896c42" stroke-width="1.5" fill="none" stroke-dasharray="5 6"/>
+<text x="990" y="122" font-size="12" text-anchor="start" style="fill:#edf2f5">遥控器盒</text>
+<text x="1320" y="43" font-size="13" text-anchor="middle" style="fill:#9299a3">W03 墙垛</text>
+<rect x="1820" y="65" width="62" height="72" rx="4" fill="#45494e" stroke="#9299a3" stroke-width="2"/>
+<text x="1851" y="95" font-size="15" text-anchor="middle" style="fill:#edf2f5">W04</text>
+<text x="1851" y="116" font-size="13" text-anchor="middle" style="fill:#edf2f5">墙垛</text>
+<path d="M1882 65 H1890 V155" stroke="#c28b40" stroke-width="4" fill="none" stroke-dasharray="6 5"/>
+<path d="M1890 155 V470 H1872 V510 H1890 V820" stroke="#9299a3" stroke-width="9" fill="none"/>
+<path d="M1890 820 V1080" stroke="#c28b40" stroke-width="5" fill="none" stroke-dasharray="6 5"/>
+<text x="1908" y="330" transform="rotate(90 1908 330)" font-size="16" text-anchor="middle">W05 实体墙</text>
+<text x="1860" y="499" font-size="12" text-anchor="end" style="fill:#edf2f5">W06</text>
+<text x="1875" y="847" font-size="12" text-anchor="end" style="fill:#c28b40">W07 待核</text>
+<rect x="1850" y="151" width="32" height="39" rx="4" fill="#50565e" stroke="#9299a3" stroke-width="2"/>
+<text x="1866" y="167" font-size="9" text-anchor="middle" style="fill:#edf2f5">BIN01</text>
+<text x="1866" y="181" font-size="10" text-anchor="middle" style="fill:#edf2f5">垃圾桶</text>
+<rect x="206" y="475" width="28" height="64" rx="4" fill="#757e88" stroke="#aab1b8" stroke-width="2"/>
+<text x="220" y="514" font-size="20" text-anchor="middle" style="fill:#edf2f5">1</text>
+<text x="220" y="459" font-size="12" text-anchor="middle" style="fill:#edf2f5">蓝毛巾</text>
+<rect x="586" y="475" width="28" height="64" rx="4" fill="#757e88" stroke="#aab1b8" stroke-width="2"/>
+<text x="600" y="514" font-size="20" text-anchor="middle" style="fill:#edf2f5">2</text>
+<text x="600" y="459" font-size="12" text-anchor="middle" style="fill:#edf2f5">②号柱</text>
+<rect x="946" y="475" width="28" height="64" rx="4" fill="#757e88" stroke="#aab1b8" stroke-width="2"/>
+<text x="960" y="514" font-size="20" text-anchor="middle" style="fill:#edf2f5">3</text>
+<text x="960" y="459" font-size="12" text-anchor="middle" style="fill:#edf2f5">臀桥旁</text>
+<rect x="1306" y="475" width="28" height="64" rx="4" fill="#757e88" stroke="#aab1b8" stroke-width="2"/>
+<text x="1320" y="514" font-size="20" text-anchor="middle" style="fill:#edf2f5">4</text>
+<text x="1320" y="459" font-size="12" text-anchor="middle" style="fill:#edf2f5">紫毛巾</text>
+<rect x="1862" y="425" width="24" height="25" rx="4" fill="#42474e" stroke="#9299a3" stroke-width="2"/>
+<text x="1874" y="442" font-size="8" text-anchor="middle" style="fill:#edf2f5">ELE01</text>
+<rect x="1862" y="457" width="24" height="25" rx="4" fill="#42474e" stroke="#9299a3" stroke-width="2"/>
+<text x="1874" y="474" font-size="8" text-anchor="middle" style="fill:#edf2f5">ELE02</text>
+<path d="M500 820 H900" stroke="#62a9dc" stroke-width="6" fill="none"/>
+<rect x="500" y="830" width="400" height="95" rx="4" fill="#24272a" stroke="#c28b40" stroke-width="2" stroke-dasharray="6 5"/>
+<path d="M508 838 V917" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M524 838 V917" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M540 838 V917" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M556 838 V917" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M572 838 V917" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M588 838 V917" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M604 838 V917" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M620 838 V917" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M636 838 V917" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M652 838 V917" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M668 838 V917" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M684 838 V917" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M700 838 V917" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M716 838 V917" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M732 838 V917" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M748 838 V917" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M764 838 V917" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M780 838 V917" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M796 838 V917" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M812 838 V917" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M828 838 V917" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M844 838 V917" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M860 838 V917" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M876 838 V917" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M892 838 V917" stroke="#535a62" stroke-width="1" fill="none"/>
+<rect x="590" y="861.5" width="220" height="32" rx="4" fill="#30363e" stroke="#555d66" stroke-width="1"/>
+<text x="700" y="883.5" font-size="16" text-anchor="middle" style="fill:#edf2f5">ST01 楼梯开口</text>
+<rect x="500" y="940" width="400" height="140" rx="4" fill="#24272a" stroke="#c28b40" stroke-width="2" stroke-dasharray="6 5"/>
+<path d="M508 948 V1072" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M524 948 V1072" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M540 948 V1072" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M556 948 V1072" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M572 948 V1072" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M588 948 V1072" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M604 948 V1072" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M620 948 V1072" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M636 948 V1072" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M652 948 V1072" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M668 948 V1072" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M684 948 V1072" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M700 948 V1072" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M716 948 V1072" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M732 948 V1072" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M748 948 V1072" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M764 948 V1072" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M780 948 V1072" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M796 948 V1072" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M812 948 V1072" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M828 948 V1072" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M844 948 V1072" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M860 948 V1072" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M876 948 V1072" stroke="#535a62" stroke-width="1" fill="none"/>
+<path d="M892 948 V1072" stroke="#535a62" stroke-width="1" fill="none"/>
+<rect x="590" y="994.0" width="220" height="32" rx="4" fill="#30363e" stroke="#555d66" stroke-width="1"/>
+<text x="700" y="1016.0" font-size="16" text-anchor="middle" style="fill:#edf2f5">下层梯段投影（待核）</text>
+<path d="M915 838 V912 M908 904 L915 912 L922 904 M938 912 V838 M931 846 L938 838 L945 846" stroke="#37896c" stroke-width="2.5" fill="none"/>
+<text x="950" y="871" font-size="13" text-anchor="start" style="fill:#63b697">上下楼口</text>
+<path d="M900 940 V1080" stroke="#62a9dc" stroke-width="5" fill="none" stroke-dasharray="7 4"/>
+<path d="M900 1080 H1035" stroke="#9299a3" stroke-width="9" fill="none"/>
+<text x="966" y="1103" font-size="13" text-anchor="middle" style="fill:#edf2f5">W08 实体墙</text>
+<path d="M1035 1080 H1875 M1035 1098 H1875" stroke="#a595d5" stroke-width="8" fill="none"/>
+<text x="1455" y="1121" font-size="17" text-anchor="middle" style="fill:#a595d5">M03 大镜墙 / M04 顶部斜面镜</text>
+<circle cx="1878" cy="1070" r="6" fill="#9299a3"/>
+<text x="1867" y="1061" font-size="11" text-anchor="end" style="fill:#edf2f5">监控／音箱</text>
+</g>
+<g id="eq-09" class="equipment" data-code="A01" data-legacy="09" tabindex="0" role="button" aria-label="A01 腹部举腿机"><title>A01 腹部举腿机（原09）</title>
+<rect x="57.5" y="155.0" width="105.0" height="110.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
+<text x="110.0" y="202.0" font-size="22" text-anchor="middle" style="fill:#edf2f5">A01</text>
+<text x="110.0" y="226.0" font-size="14" text-anchor="middle" style="fill:#edf2f5">腹部举腿机</text>
+</g>
+<g id="eq-08" class="equipment" data-code="A02" data-legacy="08" tabindex="0" role="button" aria-label="A02 胸托划船机"><title>A02 胸托划船机（原08）</title>
+<rect x="360.0" y="155.0" width="100.0" height="110.0" rx="4" fill="#362d20" stroke="#c28b40" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="410.0" y="202.0" font-size="22" text-anchor="middle" style="fill:#edf2f5">A02</text>
+<text x="410.0" y="226.0" font-size="13" text-anchor="middle" style="fill:#edf2f5">胸托划船机?</text>
+</g>
+<g id="eq-07" class="equipment" data-code="A03" data-legacy="07" tabindex="0" role="button" aria-label="A03 二头弯举机"><title>A03 二头弯举机（原07）</title>
+<rect x="482.5" y="155.0" width="95.0" height="110.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
+<text x="530.0" y="202.0" font-size="22" text-anchor="middle" style="fill:#edf2f5">A03</text>
+<text x="530.0" y="226.0" font-size="14" text-anchor="middle" style="fill:#edf2f5">二头弯举机</text>
+</g>
+<g id="eq-10" class="equipment" data-code="A04" data-legacy="10" tabindex="0" role="button" aria-label="A04 红色推胸机"><title>A04 红色推胸机（原10）</title>
+<rect x="55.0" y="300.0" width="110.0" height="110.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
+<path d="M63.0 309.0 H157.0" stroke="#ce5046" stroke-width="5" fill="none"/>
+<text x="110.0" y="347.0" font-size="22" text-anchor="middle" style="fill:#edf2f5">A04</text>
+<text x="110.0" y="371.0" font-size="14" text-anchor="middle" style="fill:#edf2f5">红色推胸机</text>
+</g>
+<g id="eq-10b" class="equipment" data-code="A05" data-legacy="10B" tabindex="0" role="button" aria-label="A05 红色挂片式胸托划船机"><title>A05 红色挂片式胸托划船机（原10B）</title>
+<rect x="255.0" y="300.0" width="110.0" height="110.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
+<path d="M263.0 309.0 H357.0" stroke="#ce5046" stroke-width="5" fill="none"/>
+<text x="310.0" y="347.0" font-size="22" text-anchor="middle" style="fill:#edf2f5">A05</text>
+<text x="310.0" y="371.0" font-size="14" text-anchor="middle" style="fill:#edf2f5">红色胸托划船</text>
+</g>
+<g id="eq-11" class="equipment" data-code="A06" data-legacy="11" tabindex="0" role="button" aria-label="A06 推肩机"><title>A06 推肩机（原11）</title>
+<rect x="377.5" y="300.0" width="105.0" height="110.0" rx="4" fill="#362d20" stroke="#c28b40" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="430.0" y="347.0" font-size="22" text-anchor="middle" style="fill:#edf2f5">A06</text>
+<text x="430.0" y="371.0" font-size="14" text-anchor="middle" style="fill:#edf2f5">推肩机?</text>
+</g>
+<g id="eq-41" class="equipment" data-code="A07" data-legacy="41" tabindex="0" role="button" aria-label="A07 俯卧腿弯举机"><title>A07 俯卧腿弯举机（原41）</title>
+<rect x="55.0" y="450.0" width="110.0" height="115.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
+<text x="110.0" y="499.5" font-size="22" text-anchor="middle" style="fill:#edf2f5">A07</text>
+<text x="110.0" y="523.5" font-size="14" text-anchor="middle" style="fill:#edf2f5">俯卧腿弯举</text>
+</g>
+<g id="eq-42" class="equipment" data-code="A08" data-legacy="42" tabindex="0" role="button" aria-label="A08 胸托划船机"><title>A08 胸托划船机（原42）</title>
+<rect x="257.5" y="450.0" width="105.0" height="115.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
+<text x="310.0" y="499.5" font-size="22" text-anchor="middle" style="fill:#edf2f5">A08</text>
+<text x="310.0" y="523.5" font-size="14" text-anchor="middle" style="fill:#edf2f5">胸托划船机</text>
+</g>
+<g id="eq-43" class="equipment" data-code="A09" data-legacy="43" tabindex="0" role="button" aria-label="A09 坐姿推胸机"><title>A09 坐姿推胸机（原43）</title>
+<rect x="377.5" y="450.0" width="105.0" height="115.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
+<text x="430.0" y="499.5" font-size="22" text-anchor="middle" style="fill:#edf2f5">A09</text>
+<text x="430.0" y="523.5" font-size="14" text-anchor="middle" style="fill:#edf2f5">坐姿推胸机</text>
+</g>
+<g id="eq-02" class="equipment" data-code="A10" data-legacy="02" tabindex="0" role="button" aria-label="A10 过顶臂屈伸机"><title>A10 过顶臂屈伸机（原02）</title>
+<rect x="500.0" y="450.0" width="80.0" height="115.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
+<text x="540.0" y="499.5" font-size="22" text-anchor="middle" style="fill:#edf2f5">A10</text>
+<text x="540.0" y="523.5" font-size="13" text-anchor="middle" style="fill:#edf2f5">过顶臂屈伸</text>
+</g>
+<g id="eq-12" class="equipment" data-code="B01" data-legacy="12" tabindex="0" role="button" aria-label="B01 提踵机"><title>B01 提踵机（原12）</title>
+<rect x="630.0" y="155.0" width="90.0" height="115.0" rx="4" fill="#362d20" stroke="#c28b40" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="675.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#edf2f5">B01</text>
+<text x="675.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#edf2f5">提踵机?</text>
+</g>
+<g id="eq-03" class="equipment" data-code="B02" data-legacy="03" tabindex="0" role="button" aria-label="B02 综合训练器"><title>B02 综合训练器（原03）</title>
+<rect x="627.0" y="450.0" width="306.0" height="155.0" rx="4" fill="#1c2826" stroke="#4ba98a" stroke-width="2"/>
+<text x="780.0" y="469" font-size="16" text-anchor="middle" style="fill:#4ba98a">B02 综合训练器</text>
+<rect x="728" y="480" width="58" height="45" rx="4" fill="#535b62" stroke="#9299a3" stroke-width="2"/>
+<text x="757" y="508" font-size="12" text-anchor="middle" style="fill:#edf2f5">配重塔</text>
+<path d="M709 502 H728 M786 502 H823 M757 525 V550" stroke="#4ba98a" stroke-width="3" fill="none"/>
+</g>
+<g id="eq-03b" class="equipment" data-code="B02-1" data-legacy="03B" tabindex="0" role="button" aria-label="B02-1 坐姿绳索划船"><title>B02-1 坐姿绳索划船（原03B）</title>
+<rect x="633.0" y="480.0" width="76.0" height="43.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
+<text x="671.0" y="497.0" font-size="12" text-anchor="middle" style="fill:#edf2f5">B02-1</text>
+<text x="671.0" y="513.0" font-size="12" text-anchor="middle" style="fill:#edf2f5">划船</text>
+</g>
+<g id="eq-03a-1" class="equipment" data-code="B02-2" data-legacy="03A-1" tabindex="0" role="button" aria-label="B02-2 高位下拉（楼梯侧）"><title>B02-2 高位下拉（楼梯侧）（原03A-1）</title>
+<rect x="715.0" y="550.0" width="84.0" height="43.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
+<text x="757.0" y="567.0" font-size="12" text-anchor="middle" style="fill:#edf2f5">B02-2</text>
+<text x="757.0" y="583.0" font-size="12" text-anchor="middle" style="fill:#edf2f5">下拉</text>
+</g>
+<g id="eq-03a-2" class="equipment" data-code="B02-3" data-legacy="03A-2" tabindex="0" role="button" aria-label="B02-3 高位下拉（③柱侧）"><title>B02-3 高位下拉（③柱侧）（原03A-2）</title>
+<rect x="822.5" y="480.0" width="103.0" height="43.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
+<text x="874.0" y="497.0" font-size="12" text-anchor="middle" style="fill:#edf2f5">B02-3</text>
+<text x="874.0" y="513.0" font-size="12" text-anchor="middle" style="fill:#edf2f5">下拉</text>
+</g>
+<g id="eq-03d" class="equipment" data-code="B02-4" data-legacy="03D" tabindex="0" role="button" aria-label="B02-4 双端绳索及引体向上"><title>B02-4 双端绳索及引体向上（原03D）</title>
+<rect x="738.0" y="155.0" width="38.0" height="292.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
+<path d="M757 165 V480" stroke="#4ba98a" stroke-width="4" fill="none"/>
+<rect x="731" y="165" width="52" height="25" rx="4" fill="#296b53" stroke="#4ba98a" stroke-width="2"/>
+<text x="757" y="182" font-size="11" text-anchor="middle" style="fill:#edf2f5">绳索端</text>
+<rect x="731" y="412" width="52" height="25" rx="4" fill="#296b53" stroke="#4ba98a" stroke-width="2"/>
+<text x="757" y="429" font-size="11" text-anchor="middle" style="fill:#edf2f5">绳索端</text>
+<rect x="719" y="286" width="76" height="50" rx="4" fill="#296b53" stroke="#4ba98a" stroke-width="2"/>
+<text x="757" y="306" font-size="15" text-anchor="middle" style="fill:#edf2f5">B02-4</text>
+<text x="757" y="324" font-size="12" text-anchor="middle" style="fill:#edf2f5">引体向上</text>
+</g>
+<g id="eq-13" class="equipment" data-code="B03" data-legacy="13" tabindex="0" role="button" aria-label="B03 胸托划船机"><title>B03 胸托划船机（原13）</title>
+<rect x="782.5" y="155.0" width="85.0" height="115.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
+<text x="825.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#edf2f5">B03</text>
+<text x="825.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#edf2f5">胸托划船机</text>
+</g>
+<g id="eq-14" class="equipment" data-code="B04" data-legacy="14" tabindex="0" role="button" aria-label="B04 辅助引体向上机"><title>B04 辅助引体向上机（原14）</title>
+<rect x="878.0" y="155.0" width="80.0" height="115.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
+<text x="918.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#edf2f5">B04</text>
+<text x="918.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#edf2f5">辅助引体</text>
+</g>
+<g id="eq-15" class="equipment" data-code="B05" data-legacy="15" tabindex="0" role="button" aria-label="B05 坐姿腿屈伸机"><title>B05 坐姿腿屈伸机（原15）</title>
+<rect x="1005.0" y="155.0" width="110.0" height="115.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
+<text x="1060.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#edf2f5">B05</text>
+<text x="1060.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#edf2f5">坐姿腿屈伸机</text>
+</g>
+<g id="eq-17" class="equipment" data-code="B06" data-legacy="17" tabindex="0" role="button" aria-label="B06 坐姿推胸机"><title>B06 坐姿推胸机（原17）</title>
+<rect x="1127.5" y="155.0" width="105.0" height="115.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
+<text x="1180.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#edf2f5">B06</text>
+<text x="1180.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#edf2f5">坐姿推胸机</text>
+</g>
+<g id="eq-21" class="equipment" data-code="B07" data-legacy="21" tabindex="0" role="button" aria-label="B07 髋内收外展机"><title>B07 髋内收外展机（原21）</title>
+<rect x="1243.0" y="155.0" width="90.0" height="115.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
+<text x="1288.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#edf2f5">B07</text>
+<text x="1288.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#edf2f5">髋内收外展</text>
+</g>
+<g id="eq-22" class="equipment" data-code="C01" data-legacy="22" tabindex="0" role="button" aria-label="C01 分动下拉机"><title>C01 分动下拉机（原22）</title>
+<rect x="1347.5" y="155.0" width="125.0" height="115.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
+<text x="1410.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#edf2f5">C01</text>
+<text x="1410.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#edf2f5">分动下拉机</text>
+</g>
+<g id="eq-24" class="equipment" data-code="C02" data-legacy="24" tabindex="0" role="button" aria-label="C02 宽握下拉机"><title>C02 宽握下拉机（原24）</title>
+<rect x="1562.5" y="155.0" width="125.0" height="115.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
+<text x="1625.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#edf2f5">C02</text>
+<text x="1625.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#edf2f5">宽握下拉机</text>
+</g>
+<g id="eq-25" class="equipment" data-code="C03" data-legacy="25" tabindex="0" role="button" aria-label="C03 T杠划船机"><title>C03 T杠划船机（原25）</title>
+<rect x="1750.0" y="155.0" width="100.0" height="115.0" rx="4" fill="#362d20" stroke="#c28b40" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1800.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#edf2f5">C03</text>
+<text x="1800.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#edf2f5">T杠划船?</text>
+</g>
+<g id="eq-23" class="equipment" data-code="C04" data-legacy="23" tabindex="0" role="button" aria-label="C04 前置下拉机"><title>C04 前置下拉机（原23）</title>
+<rect x="1347.5" y="450.0" width="125.0" height="125.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
+<text x="1410.0" y="504.5" font-size="22" text-anchor="middle" style="fill:#edf2f5">C04</text>
+<text x="1410.0" y="528.5" font-size="14" text-anchor="middle" style="fill:#edf2f5">前置下拉机</text>
+</g>
+<g id="eq-26" class="equipment" data-code="C05" data-legacy="26" tabindex="0" role="button" aria-label="C05 臀部推蹬机"><title>C05 臀部推蹬机（原26）</title>
+<rect x="1547.5" y="420.0" width="155.0" height="155.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
+<text x="1625.0" y="489.5" font-size="22" text-anchor="middle" style="fill:#edf2f5">C05</text>
+<text x="1625.0" y="513.5" font-size="14" text-anchor="middle" style="fill:#edf2f5">臀部推蹬机</text>
+</g>
+<g id="eq-27" class="equipment" data-code="C06" data-legacy="27" tabindex="0" role="button" aria-label="C06 绳索划船机"><title>C06 绳索划船机（原27）</title>
+<rect x="1745.0" y="410.0" width="110.0" height="165.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
+<text x="1800.0" y="484.5" font-size="22" text-anchor="middle" style="fill:#edf2f5">C06</text>
+<text x="1800.0" y="508.5" font-size="14" text-anchor="middle" style="fill:#edf2f5">绳索划船机</text>
+</g>
+<g id="eq-20" class="equipment" data-code="D01" data-legacy="20" tabindex="0" role="button" aria-label="D01 独立龙门架"><title>D01 独立龙门架（原20）</title>
+<rect x="255.0" y="680.0" width="110.0" height="120.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
+<text x="310.0" y="732.0" font-size="22" text-anchor="middle" style="fill:#edf2f5">D01</text>
+<text x="310.0" y="756.0" font-size="14" text-anchor="middle" style="fill:#edf2f5">独立龙门架</text>
+</g>
+<g id="eq-01" class="equipment" data-code="D02" data-legacy="01" tabindex="0" role="button" aria-label="D02 分动下拉机"><title>D02 分动下拉机（原01）</title>
+<rect x="380.0" y="680.0" width="100.0" height="120.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
+<text x="430.0" y="732.0" font-size="22" text-anchor="middle" style="fill:#edf2f5">D02</text>
+<text x="430.0" y="756.0" font-size="14" text-anchor="middle" style="fill:#edf2f5">分动下拉机</text>
+</g>
+<g id="eq-04" class="equipment" data-code="D03" data-legacy="04" tabindex="0" role="button" aria-label="D03 站姿侧平举机"><title>D03 站姿侧平举机（原04）</title>
+<rect x="502.5" y="680.0" width="115.0" height="120.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
+<text x="560.0" y="732.0" font-size="22" text-anchor="middle" style="fill:#edf2f5">D03</text>
+<text x="560.0" y="756.0" font-size="14" text-anchor="middle" style="fill:#edf2f5">站姿侧平举</text>
+</g>
+<g id="eq-05" class="equipment" data-code="D04" data-legacy="05" tabindex="0" role="button" aria-label="D04 蝴蝶夹胸／反向飞鸟机"><title>D04 蝴蝶夹胸／反向飞鸟机（原05）</title>
+<rect x="630.0" y="680.0" width="120.0" height="120.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
+<text x="690.0" y="732.0" font-size="22" text-anchor="middle" style="fill:#edf2f5">D04</text>
+<text x="690.0" y="756.0" font-size="14" text-anchor="middle" style="fill:#edf2f5">夹胸／飞鸟</text>
+</g>
+<g id="eq-06" class="equipment" data-code="D05" data-legacy="06" tabindex="0" role="button" aria-label="D05 坐姿侧平举机"><title>D05 坐姿侧平举机（原06）</title>
+<rect x="767.5" y="680.0" width="115.0" height="120.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
+<text x="825.0" y="732.0" font-size="22" text-anchor="middle" style="fill:#edf2f5">D05</text>
+<text x="825.0" y="756.0" font-size="14" text-anchor="middle" style="fill:#edf2f5">坐姿侧平举</text>
+</g>
+<g id="eq-38" class="equipment" data-code="E01" data-legacy="38" tabindex="0" role="button" aria-label="E01 腰带深蹲机"><title>E01 腰带深蹲机（原38）</title>
+<rect x="917.5" y="625.0" width="85.0" height="165.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
+<text x="960.0" y="699.5" font-size="22" text-anchor="middle" style="fill:#edf2f5">E01</text>
+<text x="960.0" y="723.5" font-size="14" text-anchor="middle" style="fill:#edf2f5">腰带深蹲机</text>
+</g>
+<g id="eq-16" class="equipment" data-code="E02" data-legacy="16" tabindex="0" role="button" aria-label="E02 臀桥机"><title>E02 臀桥机（原16）</title>
+<rect x="995.0" y="450.0" width="130.0" height="120.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
+<text x="1060.0" y="502.0" font-size="22" text-anchor="middle" style="fill:#edf2f5">E02</text>
+<text x="1060.0" y="526.0" font-size="14" text-anchor="middle" style="fill:#edf2f5">臀桥机</text>
+</g>
+<g id="eq-18" class="equipment" data-code="E03" data-legacy="18" tabindex="0" role="button" aria-label="E03 臀部深蹲机"><title>E03 臀部深蹲机</title>
+<rect x="1137.5" y="450.0" width="105.0" height="120.0" rx="4" fill="#183425" stroke="#58a477" stroke-width="2"/>
+<text x="1190.0" y="502.0" font-size="22" text-anchor="middle" style="fill:#edf2f5">E03</text>
+<text x="1190.0" y="526.0" font-size="14" text-anchor="middle" style="fill:#edf2f5">臀部深蹲机</text>
+</g>
+<g id="eq-37" class="equipment" data-code="E04" data-legacy="37" tabindex="0" role="button" aria-label="E04 哈克深蹲机"><title>E04 哈克深蹲机（原37）</title>
+<rect x="1007.5" y="625.0" width="105.0" height="145.0" rx="4" fill="#362d20" stroke="#c28b40" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1060.0" y="689.5" font-size="22" text-anchor="middle" style="fill:#edf2f5">E04</text>
+<text x="1060.0" y="713.5" font-size="14" text-anchor="middle" style="fill:#edf2f5">哈克深蹲机?</text>
+</g>
+<g id="eq-35" class="equipment" data-code="E05" data-legacy="35" tabindex="0" role="button" aria-label="E05 挂片夹胸机"><title>E05 挂片夹胸机（原35）</title>
+<rect x="1135.0" y="625.0" width="110.0" height="130.0" rx="4" fill="#362d20" stroke="#c28b40" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1190.0" y="682.0" font-size="22" text-anchor="middle" style="fill:#edf2f5">E05</text>
+<text x="1190.0" y="706.0" font-size="14" text-anchor="middle" style="fill:#edf2f5">挂片夹胸机?</text>
+</g>
+<g id="eq-34" class="equipment" data-code="E06" data-legacy="34" tabindex="0" role="button" aria-label="E06 坐姿推举机"><title>E06 坐姿推举机（原34）</title>
+<rect x="1265.0" y="625.0" width="110.0" height="130.0" rx="4" fill="#362d20" stroke="#c28b40" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1320.0" y="682.0" font-size="22" text-anchor="middle" style="fill:#edf2f5">E06</text>
+<text x="1320.0" y="706.0" font-size="14" text-anchor="middle" style="fill:#edf2f5">坐姿推举机?</text>
+</g>
+<g id="eq-29" class="equipment" data-code="F01" data-legacy="29" tabindex="0" role="button" aria-label="F01 室内侧杠铃卧推架"><title>F01 室内侧杠铃卧推架（原29）</title>
+<rect x="1407.5" y="625.0" width="165.0" height="140.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
+<text x="1490.0" y="650.0" font-size="24" text-anchor="middle" style="fill:#edf2f5">F01</text>
+<path d="M1424.5 680.0 H1555.5" stroke="#9299a3" stroke-width="5" fill="none"/>
+<rect x="1477.0" y="661.0" width="26" height="70" rx="4" fill="#9299a3" stroke="#9299a3" stroke-width="0"/>
+<text x="1490.0" y="753.0" font-size="14" text-anchor="middle" style="fill:#edf2f5">卧推架</text>
+</g>
+<g id="eq-28" class="equipment" data-code="F02" data-legacy="28" tabindex="0" role="button" aria-label="F02 靠墙侧杠铃卧推架"><title>F02 靠墙侧杠铃卧推架（原28）</title>
+<rect x="1677.5" y="625.0" width="165.0" height="140.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
+<text x="1760.0" y="650.0" font-size="24" text-anchor="middle" style="fill:#edf2f5">F02</text>
+<path d="M1694.5 680.0 H1825.5" stroke="#9299a3" stroke-width="5" fill="none"/>
+<rect x="1747.0" y="661.0" width="26" height="70" rx="4" fill="#9299a3" stroke="#9299a3" stroke-width="0"/>
+<text x="1760.0" y="753.0" font-size="14" text-anchor="middle" style="fill:#edf2f5">卧推架</text>
+</g>
+<g id="eq-r01" class="equipment" data-code="F03" data-legacy="R01" tabindex="0" role="button" aria-label="F03 竖式杠铃杆收纳架"><title>F03 竖式杠铃杆收纳架（原R01）</title>
+<rect x="1598.0" y="648.0" width="54.0" height="95.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
+<text x="1625.0" y="666.0" font-size="15" text-anchor="middle" style="fill:#edf2f5">F03</text>
+<circle cx="1611.0" cy="681.0" r="5" fill="#9299a3"/>
+<circle cx="1625.0" cy="681.0" r="5" fill="#9299a3"/>
+<circle cx="1639.0" cy="681.0" r="5" fill="#9299a3"/>
+<circle cx="1611.0" cy="696.0" r="5" fill="#9299a3"/>
+<circle cx="1625.0" cy="696.0" r="5" fill="#9299a3"/>
+<circle cx="1639.0" cy="696.0" r="5" fill="#9299a3"/>
+<text x="1625.0" y="718.0" font-size="11" text-anchor="middle" style="fill:#edf2f5">杠铃杆</text>
+<text x="1625.0" y="732.0" font-size="11" text-anchor="middle" style="fill:#edf2f5">收纳架</text>
+</g>
+<g id="eq-36" class="equipment" data-code="G01" data-legacy="36" tabindex="0" role="button" aria-label="G01 坐姿二头弯举机"><title>G01 坐姿二头弯举机（原36）</title>
+<rect x="916.0" y="949.0" width="108.0" height="115.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="970.0" y="998.5" font-size="22" text-anchor="middle" style="fill:#edf2f5">G01</text>
+<text x="970.0" y="1022.5" font-size="14" text-anchor="middle" style="fill:#edf2f5">二头弯举机</text>
+</g>
+<g id="eq-31" class="equipment" data-code="G02" data-legacy="31" tabindex="0" role="button" aria-label="G02 哑铃区（两组）"><title>G02 哑铃区（两组）（原31）</title>
+<rect x="1038" y="985.0" width="182" height="79.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
+<rect x="1046" y="995.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1046" y="1018.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1046" y="1041.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1067" y="995.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1067" y="1018.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1067" y="1041.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1088" y="995.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1088" y="1018.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1088" y="1041.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1109" y="995.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1109" y="1018.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1109" y="1041.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1130" y="995.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1130" y="1018.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1130" y="1041.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1151" y="995.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1151" y="1018.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1151" y="1041.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1172" y="995.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1172" y="1018.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1172" y="1041.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1193" y="995.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1193" y="1018.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1193" y="1041.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1227" y="985.0" width="182" height="79.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
+<rect x="1235" y="995.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1235" y="1018.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1235" y="1041.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1256" y="995.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1256" y="1018.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1256" y="1041.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1277" y="995.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1277" y="1018.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1277" y="1041.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1298" y="995.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1298" y="1018.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1298" y="1041.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1319" y="995.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1319" y="1018.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1319" y="1041.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1340" y="995.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1340" y="1018.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1340" y="1041.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1361" y="995.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1361" y="1018.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1361" y="1041.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1382" y="995.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1382" y="1018.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<rect x="1382" y="1041.0" width="17" height="10" rx="4" fill="#838d96" stroke="#838d96" stroke-width="0"/>
+<text x="1223.5" y="975.0" font-size="16" text-anchor="middle" style="fill:#4ba98a">G02 哑铃区（两组）</text>
+</g>
+<g id="eq-33a" class="equipment" data-code="G03" data-legacy="33A" tabindex="0" role="button" aria-label="G03 平板训练凳"><title>G03 平板训练凳（原33A）</title>
+<rect x="1052.0" y="828.0" width="76.0" height="120.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1090.0" y="880.0" font-size="18" text-anchor="middle" style="fill:#edf2f5">G03</text>
+<text x="1090.0" y="904.0" font-size="12" text-anchor="middle" style="fill:#edf2f5">平板训练凳</text>
+</g>
+<g id="eq-33b" class="equipment" data-code="G04" data-legacy="33B" tabindex="0" role="button" aria-label="G04 牧师凳"><title>G04 牧师凳（原33B）</title>
+<rect x="1172.0" y="828.0" width="76.0" height="120.0" rx="4" fill="#362d20" stroke="#c28b40" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1210.0" y="880.0" font-size="18" text-anchor="middle" style="fill:#edf2f5">G04</text>
+<text x="1210.0" y="904.0" font-size="14" text-anchor="middle" style="fill:#edf2f5">牧师凳?</text>
+</g>
+<g id="eq-33c" class="equipment" data-code="G05" data-legacy="33C" tabindex="0" role="button" aria-label="G05 可调节训练凳"><title>G05 可调节训练凳（原33C）</title>
+<rect x="1292.0" y="828.0" width="76.0" height="120.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1330.0" y="880.0" font-size="18" text-anchor="middle" style="fill:#edf2f5">G05</text>
+<text x="1330.0" y="904.0" font-size="10" text-anchor="middle" style="fill:#edf2f5">可调节训练凳</text>
+</g>
+<g id="eq-32" class="equipment" data-code="G06" data-legacy="32" tabindex="0" role="button" aria-label="G06 固定重量杠铃区"><title>G06 固定重量杠铃区（原32）</title>
+<rect x="1422.0" y="969.0" width="69.0" height="95.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
+<text x="1456.5" y="1008.5" font-size="18" text-anchor="middle" style="fill:#edf2f5">G06</text>
+<text x="1456.5" y="1032.5" font-size="11" text-anchor="middle" style="fill:#edf2f5">固定杠铃区</text>
+</g>
+<g id="eq-30b" class="equipment" data-code="G07" data-legacy="30B" tabindex="0" role="button" aria-label="G07 史密斯综合训练架"><title>G07 史密斯综合训练架（原30B）</title>
+<rect x="1505.0" y="920.0" width="165.0" height="144.0" rx="4" fill="#20362f" stroke="#c29b63" stroke-width="2"/>
+<text x="1587.5" y="945.0" font-size="24" text-anchor="middle" style="fill:#edf2f5">G07</text>
+<path d="M1522.0 975.0 H1653.0" stroke="#9299a3" stroke-width="5" fill="none"/>
+<path d="M1525.0 968.0 V1020.0 H1650.0 V968.0" stroke="#9299a3" stroke-width="4" fill="none"/>
+<text x="1587.5" y="1052.0" font-size="14" text-anchor="middle" style="fill:#edf2f5">史密斯综合架</text>
+</g>
+<g id="eq-30a" class="equipment" data-code="G08" data-legacy="30A" tabindex="0" role="button" aria-label="G08 史密斯综合训练架"><title>G08 史密斯综合训练架（原30A）</title>
+<rect x="1685.0" y="920.0" width="165.0" height="144.0" rx="4" fill="#20362f" stroke="#c29b63" stroke-width="2"/>
+<text x="1767.5" y="945.0" font-size="24" text-anchor="middle" style="fill:#edf2f5">G08</text>
+<path d="M1702.0 975.0 H1833.0" stroke="#9299a3" stroke-width="5" fill="none"/>
+<path d="M1705.0 968.0 V1020.0 H1830.0 V968.0" stroke="#9299a3" stroke-width="4" fill="none"/>
+<text x="1767.5" y="1052.0" font-size="14" text-anchor="middle" style="fill:#edf2f5">史密斯综合架</text>
+</g>
+<text x="1625" y="837" font-size="19" text-anchor="middle" style="fill:#aab2bd">自由重量训练通道</text>
+<text x="160" y="622" font-size="16" text-anchor="middle" style="fill:#aab2bd">训练通道</text>
+<text x="460" y="622" font-size="16" text-anchor="middle" style="fill:#aab2bd">训练通道</text>
+<text x="1210" y="811" font-size="15" text-anchor="middle" style="fill:#63b697">三把独立训练凳（可移动）</text>
+<text x="1625" y="609" font-size="13" text-anchor="middle" style="fill:#63b697">26（C05）与F03居中</text>
+<text x="1811" y="346" font-size="13" text-anchor="start" style="fill:#63b697">C03↔C06</text>
+<path d="M1800 275 V404" stroke="#37896c" stroke-width="2" fill="none" stroke-dasharray="5 4"/>
+<text x="960" y="1140" font-size="14" text-anchor="middle" style="fill:#aab2bd">V13.0 导出版 · A–G编号 · 非实测比例 · 绿色：沿用识别  黄色虚线：待核</text>
+</svg>
+                </g>
+                <g id="map-selection" aria-hidden="true"></g>
+              </g>
+            </svg>
+          </div>
+          <div class="map-controls" id="map-controls">
+            <p class="map-hint">双指缩放 · 拖动地图</p>
+            <div class="map-control-buttons">
+              <button id="zoom-out" type="button" aria-label="缩小地图">−</button>
+              <button id="zoom-in" type="button" aria-label="放大地图">+</button>
+              <button id="reset-map" type="button">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg>
+                全图
+              </button>
+            </div>
+          </div>
+          <section id="details" aria-labelledby="details-title" aria-live="polite" hidden>
+            <div class="details-heading">
+              <div>
+                <div class="details-meta">
+                  <span id="details-id"></span>
+                  <span id="details-name-status" hidden>名称待核</span>
+                </div>
+                <h2 id="details-title" tabindex="-1"></h2>
+              </div>
+              <button id="close-details" type="button" aria-label="关闭器械详情">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+              </button>
+            </div>
+            <dl class="training"><dt id="details-training-label">训练部位</dt><dd id="details-muscles"></dd></dl>
+            <dl class="training" id="details-actions" hidden>
+              <dt>常用动作</dt><dd id="details-action-summary"></dd>
+            </dl>
+            <div class="details-moves" id="details-moves" aria-label="在这台器材上记录动作" hidden></div>
+            <button class="primary-button" id="record-equipment" type="button">记录训练</button>
+          </section>
+        </div>
+      </section>
+      <section id="journal" class="journal" aria-label="训练记录" hidden></section>
+    </main>
+  </div>
+  <!-- 器械数据和定位边界在此维护。id、displayCode 对应原图的 id、data-code。 -->
+  <script type="application/json" id="equipment-data">
+{
+  "version": "V13.0-export / A–G",
+  "floor": 2,
+  "viewBox": [
+    0,
+    0,
+    1920,
+    1145
+  ],
+  "note": "源于聊天V13.0示意坐标和A–G编号方案，非实测。少量重叠修正。训练肌群为一般用途参考，不是厂家验证。",
+  "equipment": [
+    {
+      "id": "eq-09",
+      "displayCode": "A01",
+      "legacyCodes": [
+        "09"
+      ],
+      "name": "腹部举腿机",
+      "actionName": "器械举腿",
+      "primaryMuscles": [
+        "腹直肌",
+        "髋屈肌"
+      ],
+      "muscleNote": "腹直肌、髋屈肌",
+      "floor": 2,
+      "zone": "A",
+      "category": "machine",
+      "nameStatus": "沿用此前识别",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 57.5,
+        "y": 155.0,
+        "width": 105.0,
+        "height": 110.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-08",
+      "displayCode": "A02",
+      "legacyCodes": [
+        "08"
+      ],
+      "name": "胸托划船机",
+      "actionName": "胸托划船",
+      "primaryMuscles": [
+        "背阔肌",
+        "中背部"
+      ],
+      "muscleNote": "背阔肌、中背部",
+      "floor": 2,
+      "zone": "A",
+      "category": "machine",
+      "nameStatus": "待核",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 360.0,
+        "y": 155.0,
+        "width": 100.0,
+        "height": 110.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-07",
+      "displayCode": "A03",
+      "legacyCodes": [
+        "07"
+      ],
+      "name": "二头弯举机",
+      "actionName": "器械弯举",
+      "primaryMuscles": [
+        "肱二头肌"
+      ],
+      "muscleNote": "肱二头肌",
+      "floor": 2,
+      "zone": "A",
+      "category": "machine",
+      "nameStatus": "沿用此前识别",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 482.5,
+        "y": 155.0,
+        "width": 95.0,
+        "height": 110.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-10",
+      "displayCode": "A04",
+      "legacyCodes": [
+        "10"
+      ],
+      "name": "红色推胸机",
+      "actionName": "坐姿器械推胸",
+      "primaryMuscles": [
+        "胸大肌",
+        "肱三头肌"
+      ],
+      "muscleNote": "胸大肌、肱三头肌",
+      "floor": 2,
+      "zone": "A",
+      "category": "machine",
+      "nameStatus": "沿用此前识别",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 55.0,
+        "y": 300.0,
+        "width": 110.0,
+        "height": 110.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-10b",
+      "displayCode": "A05",
+      "legacyCodes": [
+        "10B"
+      ],
+      "name": "红色挂片式胸托划船机",
+      "actionName": "胸托划船",
+      "primaryMuscles": [
+        "背阔肌",
+        "菱形肌",
+        "斜方肌中部"
+      ],
+      "muscleNote": "中上背（背阔肌、菱形肌、斜方肌中部）",
+      "floor": 2,
+      "zone": "A",
+      "category": "machine",
+      "nameStatus": "根据照片识别",
+      "modelStatus": "疑似 Panatta Super Power Row（1FW102），铭牌待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 255.0,
+        "y": 300.0,
+        "width": 110.0,
+        "height": 110.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-11",
+      "displayCode": "A06",
+      "legacyCodes": [
+        "11"
+      ],
+      "name": "推肩机",
+      "actionName": "器械推肩",
+      "primaryMuscles": [
+        "三角肌",
+        "肱三头肌（暂定）"
+      ],
+      "muscleNote": "三角肌、肱三头肌（暂定）",
+      "floor": 2,
+      "zone": "A",
+      "category": "machine",
+      "nameStatus": "待核",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 377.5,
+        "y": 300.0,
+        "width": 105.0,
+        "height": 110.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-41",
+      "displayCode": "A07",
+      "legacyCodes": [
+        "41"
+      ],
+      "name": "俯卧腿弯举机",
+      "actionName": "俯卧腿弯举",
+      "primaryMuscles": [
+        "腘绳肌"
+      ],
+      "muscleNote": "腘绳肌",
+      "floor": 2,
+      "zone": "A",
+      "category": "machine",
+      "nameStatus": "沿用此前识别",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 55.0,
+        "y": 450.0,
+        "width": 110.0,
+        "height": 115.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-42",
+      "displayCode": "A08",
+      "legacyCodes": [
+        "42"
+      ],
+      "name": "胸托划船机",
+      "actionName": "胸托划船",
+      "primaryMuscles": [
+        "背阔肌",
+        "中背部"
+      ],
+      "muscleNote": "背阔肌、中背部",
+      "floor": 2,
+      "zone": "A",
+      "category": "machine",
+      "nameStatus": "沿用此前识别",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 257.5,
+        "y": 450.0,
+        "width": 105.0,
+        "height": 115.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-43",
+      "displayCode": "A09",
+      "legacyCodes": [
+        "43"
+      ],
+      "name": "坐姿推胸机",
+      "actionName": "坐姿器械推胸",
+      "primaryMuscles": [
+        "胸大肌",
+        "肱三头肌"
+      ],
+      "muscleNote": "胸大肌、肱三头肌",
+      "floor": 2,
+      "zone": "A",
+      "category": "machine",
+      "nameStatus": "沿用此前识别",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 377.5,
+        "y": 450.0,
+        "width": 105.0,
+        "height": 115.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-02",
+      "displayCode": "A10",
+      "legacyCodes": [
+        "02"
+      ],
+      "name": "过顶臂屈伸机",
+      "actionName": "器械过顶臂屈伸",
+      "primaryMuscles": [
+        "肱三头肌"
+      ],
+      "muscleNote": "肱三头肌",
+      "floor": 2,
+      "zone": "A",
+      "category": "machine",
+      "nameStatus": "沿用此前识别",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 500.0,
+        "y": 450.0,
+        "width": 80.0,
+        "height": 115.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-12",
+      "displayCode": "B01",
+      "legacyCodes": [
+        "12"
+      ],
+      "name": "提踵机",
+      "actionName": "器械提踵",
+      "primaryMuscles": [
+        "小腿肌群（暂定）"
+      ],
+      "muscleNote": "小腿肌群（暂定）",
+      "floor": 2,
+      "zone": "B",
+      "category": "machine",
+      "nameStatus": "待核",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 630.0,
+        "y": 155.0,
+        "width": 90.0,
+        "height": 115.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-03",
+      "displayCode": "B02",
+      "legacyCodes": [
+        "03"
+      ],
+      "name": "综合训练器",
+      "suggestedMoves": [
+        "lat-pulldown",
+        "seated-cable-row",
+        "cable-lateral-raise",
+        "pull-up"
+      ],
+      "primaryMuscles": [
+        "多肌群"
+      ],
+      "muscleNote": "多肌群",
+      "floor": 2,
+      "zone": "B",
+      "category": "machine",
+      "nameStatus": "沿用此前识别",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 627.0,
+        "y": 450.0,
+        "width": 306.0,
+        "height": 155.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-03b",
+      "displayCode": "B02-1",
+      "legacyCodes": [
+        "03B"
+      ],
+      "name": "坐姿绳索划船",
+      "suggestedMoves": [
+        "seated-cable-row"
+      ],
+      "primaryMuscles": [
+        "背阔肌",
+        "中背部"
+      ],
+      "muscleNote": "背阔肌、中背部",
+      "floor": 2,
+      "zone": "B",
+      "category": "station",
+      "nameStatus": "沿用此前识别",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 633.0,
+        "y": 480.0,
+        "width": 76.0,
+        "height": 43.0
+      },
+      "parentId": "eq-03",
+      "photoPaths": []
+    },
+    {
+      "id": "eq-03a-1",
+      "displayCode": "B02-2",
+      "legacyCodes": [
+        "03A-1"
+      ],
+      "name": "高位下拉（楼梯侧）",
+      "suggestedMoves": [
+        "lat-pulldown"
+      ],
+      "primaryMuscles": [
+        "背阔肌",
+        "肱二头肌"
+      ],
+      "muscleNote": "背阔肌、肱二头肌",
+      "floor": 2,
+      "zone": "B",
+      "category": "station",
+      "nameStatus": "沿用此前识别",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 715.0,
+        "y": 550.0,
+        "width": 84.0,
+        "height": 43.0
+      },
+      "parentId": "eq-03",
+      "photoPaths": []
+    },
+    {
+      "id": "eq-03a-2",
+      "displayCode": "B02-3",
+      "legacyCodes": [
+        "03A-2"
+      ],
+      "name": "高位下拉（③柱侧）",
+      "suggestedMoves": [
+        "lat-pulldown"
+      ],
+      "primaryMuscles": [
+        "背阔肌",
+        "肱二头肌"
+      ],
+      "muscleNote": "背阔肌、肱二头肌",
+      "floor": 2,
+      "zone": "B",
+      "category": "station",
+      "nameStatus": "沿用此前识别",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 822.5,
+        "y": 480.0,
+        "width": 103.0,
+        "height": 43.0
+      },
+      "parentId": "eq-03",
+      "photoPaths": []
+    },
+    {
+      "id": "eq-03d",
+      "displayCode": "B02-4",
+      "legacyCodes": [
+        "03D"
+      ],
+      "name": "双端绳索及引体向上",
+      "suggestedMoves": [
+        "cable-fly",
+        "cable-lateral-raise",
+        "pull-up",
+        "triceps-pushdown"
+      ],
+      "primaryMuscles": [
+        "多肌群"
+      ],
+      "muscleNote": "多肌群",
+      "floor": 2,
+      "zone": "B",
+      "category": "station",
+      "nameStatus": "沿用此前识别",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 738.0,
+        "y": 155.0,
+        "width": 38.0,
+        "height": 292.0
+      },
+      "parentId": "eq-03",
+      "photoPaths": []
+    },
+    {
+      "id": "eq-13",
+      "displayCode": "B03",
+      "legacyCodes": [
+        "13"
+      ],
+      "name": "胸托划船机",
+      "actionName": "胸托划船",
+      "primaryMuscles": [
+        "背阔肌",
+        "中背部"
+      ],
+      "muscleNote": "背阔肌、中背部",
+      "floor": 2,
+      "zone": "B",
+      "category": "machine",
+      "nameStatus": "沿用此前识别",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 782.5,
+        "y": 155.0,
+        "width": 85.0,
+        "height": 115.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-14",
+      "displayCode": "B04",
+      "legacyCodes": [
+        "14"
+      ],
+      "name": "辅助引体向上机",
+      "suggestedMoves": [
+        "assisted-pull-up",
+        "assisted-dip"
+      ],
+      "weightMode": "assisted",
+      "primaryMuscles": [
+        "背阔肌",
+        "肱二头肌"
+      ],
+      "muscleNote": "背阔肌、肱二头肌",
+      "floor": 2,
+      "zone": "B",
+      "category": "machine",
+      "nameStatus": "沿用此前识别",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 878.0,
+        "y": 155.0,
+        "width": 80.0,
+        "height": 115.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-15",
+      "displayCode": "B05",
+      "legacyCodes": [
+        "15"
+      ],
+      "name": "坐姿腿屈伸机",
+      "suggestedMoves": ["leg-extension"],
+      "primaryMuscles": [
+        "股四头肌"
+      ],
+      "muscleNote": "股四头肌",
+      "floor": 2,
+      "zone": "B",
+      "category": "machine",
+      "nameStatus": "沿用此前识别",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 1005.0,
+        "y": 155.0,
+        "width": 110.0,
+        "height": 115.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-17",
+      "displayCode": "B06",
+      "legacyCodes": [
+        "17"
+      ],
+      "name": "坐姿推胸机",
+      "actionName": "坐姿器械推胸",
+      "primaryMuscles": [
+        "胸大肌",
+        "肱三头肌"
+      ],
+      "muscleNote": "胸大肌、肱三头肌",
+      "floor": 2,
+      "zone": "B",
+      "category": "machine",
+      "nameStatus": "沿用此前识别",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 1127.5,
+        "y": 155.0,
+        "width": 105.0,
+        "height": 115.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-21",
+      "displayCode": "B07",
+      "legacyCodes": [
+        "21"
+      ],
+      "name": "髋内收外展机",
+      "suggestedMoves": [
+        "hip-adduction",
+        "hip-abduction"
+      ],
+      "primaryMuscles": [
+        "髋内收肌",
+        "臀中肌"
+      ],
+      "muscleNote": "髋内收肌、臀中肌",
+      "floor": 2,
+      "zone": "B",
+      "category": "machine",
+      "nameStatus": "沿用此前识别",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 1243.0,
+        "y": 155.0,
+        "width": 90.0,
+        "height": 115.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-22",
+      "displayCode": "C01",
+      "legacyCodes": [
+        "22"
+      ],
+      "name": "分动下拉机",
+      "suggestedMoves": [
+        "lat-pulldown"
+      ],
+      "primaryMuscles": [
+        "背阔肌",
+        "肱二头肌"
+      ],
+      "muscleNote": "背阔肌、肱二头肌",
+      "floor": 2,
+      "zone": "C",
+      "category": "machine",
+      "nameStatus": "沿用此前识别",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 1347.5,
+        "y": 155.0,
+        "width": 125.0,
+        "height": 115.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-24",
+      "displayCode": "C02",
+      "legacyCodes": [
+        "24"
+      ],
+      "name": "宽握下拉机",
+      "actionName": "宽握高位下拉",
+      "primaryMuscles": [
+        "背阔肌",
+        "肱二头肌"
+      ],
+      "muscleNote": "背阔肌、肱二头肌",
+      "floor": 2,
+      "zone": "C",
+      "category": "machine",
+      "nameStatus": "沿用此前识别",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 1562.5,
+        "y": 155.0,
+        "width": 125.0,
+        "height": 115.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-25",
+      "displayCode": "C03",
+      "legacyCodes": [
+        "25"
+      ],
+      "name": "T杠划船机",
+      "actionName": "T 杠划船",
+      "primaryMuscles": [
+        "背阔肌",
+        "中背部"
+      ],
+      "muscleNote": "背阔肌、中背部",
+      "floor": 2,
+      "zone": "C",
+      "category": "machine",
+      "nameStatus": "待核",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 1750.0,
+        "y": 155.0,
+        "width": 100.0,
+        "height": 115.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-23",
+      "displayCode": "C04",
+      "legacyCodes": [
+        "23"
+      ],
+      "name": "前置下拉机",
+      "suggestedMoves": [
+        "lat-pulldown"
+      ],
+      "primaryMuscles": [
+        "背阔肌",
+        "肱二头肌"
+      ],
+      "muscleNote": "背阔肌、肱二头肌",
+      "floor": 2,
+      "zone": "C",
+      "category": "machine",
+      "nameStatus": "沿用此前识别",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 1347.5,
+        "y": 450.0,
+        "width": 125.0,
+        "height": 125.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-26",
+      "displayCode": "C05",
+      "legacyCodes": [
+        "26"
+      ],
+      "name": "臀部推蹬机",
+      "actionName": "器械臀部推蹬",
+      "primaryMuscles": [
+        "臀大肌",
+        "股四头肌"
+      ],
+      "muscleNote": "臀大肌、股四头肌",
+      "floor": 2,
+      "zone": "C",
+      "category": "machine",
+      "nameStatus": "沿用此前识别",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 1547.5,
+        "y": 420.0,
+        "width": 155.0,
+        "height": 155.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-27",
+      "displayCode": "C06",
+      "legacyCodes": [
+        "27"
+      ],
+      "name": "绳索划船机",
+      "suggestedMoves": [
+        "seated-cable-row"
+      ],
+      "primaryMuscles": [
+        "背阔肌",
+        "中背部"
+      ],
+      "muscleNote": "背阔肌、中背部",
+      "floor": 2,
+      "zone": "C",
+      "category": "machine",
+      "nameStatus": "沿用此前识别",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 1745.0,
+        "y": 410.0,
+        "width": 110.0,
+        "height": 165.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-20",
+      "displayCode": "D01",
+      "legacyCodes": [
+        "20"
+      ],
+      "name": "独立龙门架",
+      "suggestedMoves": [
+        "cable-fly",
+        "cable-lateral-raise",
+        "triceps-pushdown",
+        "face-pull"
+      ],
+      "primaryMuscles": [
+        "多肌群"
+      ],
+      "muscleNote": "多肌群",
+      "floor": 2,
+      "zone": "D",
+      "category": "machine",
+      "nameStatus": "沿用此前识别",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 255.0,
+        "y": 680.0,
+        "width": 110.0,
+        "height": 120.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-01",
+      "displayCode": "D02",
+      "legacyCodes": [
+        "01"
+      ],
+      "name": "分动下拉机",
+      "suggestedMoves": [
+        "lat-pulldown"
+      ],
+      "primaryMuscles": [
+        "背阔肌",
+        "肱二头肌"
+      ],
+      "muscleNote": "背阔肌、肱二头肌",
+      "floor": 2,
+      "zone": "D",
+      "category": "machine",
+      "nameStatus": "沿用此前识别",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 380.0,
+        "y": 680.0,
+        "width": 100.0,
+        "height": 120.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-04",
+      "displayCode": "D03",
+      "legacyCodes": [
+        "04"
+      ],
+      "name": "站姿侧平举机",
+      "actionName": "器械侧平举",
+      "primaryMuscles": [
+        "三角肌中束"
+      ],
+      "muscleNote": "三角肌中束",
+      "floor": 2,
+      "zone": "D",
+      "category": "machine",
+      "nameStatus": "沿用此前识别",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 502.5,
+        "y": 680.0,
+        "width": 115.0,
+        "height": 120.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-05",
+      "displayCode": "D04",
+      "legacyCodes": [
+        "05"
+      ],
+      "name": "蝴蝶夹胸／反向飞鸟机",
+      "suggestedMoves": ["pec-deck-fly", "machine-reverse-fly"],
+      "primaryMuscles": [
+        "胸大肌",
+        "三角肌后束"
+      ],
+      "muscleNote": "胸大肌、三角肌后束",
+      "floor": 2,
+      "zone": "D",
+      "category": "machine",
+      "nameStatus": "沿用此前识别",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 630.0,
+        "y": 680.0,
+        "width": 120.0,
+        "height": 120.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-06",
+      "displayCode": "D05",
+      "legacyCodes": [
+        "06"
+      ],
+      "name": "坐姿侧平举机",
+      "actionName": "器械侧平举",
+      "primaryMuscles": [
+        "三角肌中束"
+      ],
+      "muscleNote": "三角肌中束",
+      "floor": 2,
+      "zone": "D",
+      "category": "machine",
+      "nameStatus": "沿用此前识别",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 767.5,
+        "y": 680.0,
+        "width": 115.0,
+        "height": 120.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-38",
+      "displayCode": "E01",
+      "legacyCodes": [
+        "38"
+      ],
+      "name": "腰带深蹲机",
+      "actionName": "腰带深蹲",
+      "primaryMuscles": [
+        "股四头肌",
+        "臀大肌"
+      ],
+      "muscleNote": "股四头肌、臀大肌",
+      "floor": 2,
+      "zone": "E",
+      "category": "machine",
+      "nameStatus": "沿用此前识别",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 917.5,
+        "y": 625.0,
+        "width": 85.0,
+        "height": 165.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-16",
+      "displayCode": "E02",
+      "legacyCodes": [
+        "16"
+      ],
+      "name": "臀桥机",
+      "actionName": "器械臀桥",
+      "primaryMuscles": [
+        "臀大肌"
+      ],
+      "muscleNote": "臀大肌",
+      "floor": 2,
+      "zone": "E",
+      "category": "machine",
+      "nameStatus": "沿用此前识别",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 995.0,
+        "y": 450.0,
+        "width": 130.0,
+        "height": 120.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-18",
+      "displayCode": "E03",
+      "legacyCodes": [
+        "18"
+      ],
+      "name": "臀部深蹲机",
+      "actionName": "臀部深蹲",
+      "primaryMuscles": [
+        "臀大肌"
+      ],
+      "muscleNote": "臀大肌为主，股四头肌协同",
+      "floor": 2,
+      "zone": "E",
+      "category": "machine",
+      "nameStatus": "已确认",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 1137.5,
+        "y": 450.0,
+        "width": 105.0,
+        "height": 120.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-37",
+      "displayCode": "E04",
+      "legacyCodes": [
+        "37"
+      ],
+      "name": "哈克深蹲机",
+      "actionName": "哈克深蹲",
+      "primaryMuscles": [
+        "股四头肌",
+        "臀大肌（暂定）"
+      ],
+      "muscleNote": "股四头肌、臀大肌（暂定）",
+      "floor": 2,
+      "zone": "E",
+      "category": "machine",
+      "nameStatus": "待核",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 1007.5,
+        "y": 625.0,
+        "width": 105.0,
+        "height": 145.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-35",
+      "displayCode": "E05",
+      "legacyCodes": [
+        "35"
+      ],
+      "name": "挂片夹胸机",
+      "suggestedMoves": [
+        "pec-deck-fly"
+      ],
+      "primaryMuscles": [
+        "胸大肌（暂定）"
+      ],
+      "muscleNote": "胸大肌（暂定）",
+      "floor": 2,
+      "zone": "E",
+      "category": "machine",
+      "nameStatus": "待核",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 1135.0,
+        "y": 625.0,
+        "width": 110.0,
+        "height": 130.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-34",
+      "displayCode": "E06",
+      "legacyCodes": [
+        "34"
+      ],
+      "name": "坐姿推举机",
+      "primaryMuscles": [],
+      "muscleNote": "待核",
+      "floor": 2,
+      "zone": "E",
+      "category": "machine",
+      "nameStatus": "待核",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 1265.0,
+        "y": 625.0,
+        "width": 110.0,
+        "height": 130.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-29",
+      "displayCode": "F01",
+      "legacyCodes": [
+        "29"
+      ],
+      "name": "室内侧杠铃卧推架",
+      "actionName": "平板杠铃卧推",
+      "primaryMuscles": [
+        "胸大肌",
+        "肱三头肌"
+      ],
+      "muscleNote": "胸大肌、肱三头肌",
+      "floor": 2,
+      "zone": "F",
+      "category": "machine",
+      "nameStatus": "沿用此前识别",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 1407.5,
+        "y": 625.0,
+        "width": 165.0,
+        "height": 140.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-28",
+      "displayCode": "F02",
+      "legacyCodes": [
+        "28"
+      ],
+      "name": "靠墙侧杠铃卧推架",
+      "actionName": "平板杠铃卧推",
+      "primaryMuscles": [
+        "胸大肌",
+        "肱三头肌"
+      ],
+      "muscleNote": "胸大肌、肱三头肌",
+      "floor": 2,
+      "zone": "F",
+      "category": "machine",
+      "nameStatus": "沿用此前识别",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 1677.5,
+        "y": 625.0,
+        "width": 165.0,
+        "height": 140.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-r01",
+      "displayCode": "F03",
+      "legacyCodes": [
+        "R01"
+      ],
+      "name": "竖式杠铃杆收纳架",
+      "primaryMuscles": [],
+      "muscleNote": "不适用",
+      "floor": 2,
+      "zone": "F",
+      "category": "storage",
+      "nameStatus": "沿用此前识别",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 1598.0,
+        "y": 648.0,
+        "width": 54.0,
+        "height": 95.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-36",
+      "displayCode": "G01",
+      "legacyCodes": [
+        "36"
+      ],
+      "name": "坐姿二头弯举机",
+      "actionName": "器械弯举",
+      "primaryMuscles": [
+        "肱二头肌"
+      ],
+      "muscleNote": "肱二头肌",
+      "floor": 2,
+      "zone": "G",
+      "category": "machine",
+      "nameStatus": "沿用此前识别",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 916.0,
+        "y": 949.0,
+        "width": 108.0,
+        "height": 115.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-31",
+      "displayCode": "G02",
+      "legacyCodes": [
+        "31"
+      ],
+      "name": "哑铃区（两组）",
+      "primaryMuscles": [],
+      "muscleNote": "",
+      "suggestedMoves": ["dumbbell-shoulder-press", "dumbbell-curl", "hammer-curl", "dumbbell-extension", "dumbbell-bench-press", "dumbbell-incline-press", "dumbbell-row", "dumbbell-lateral-raise", "goblet-squat", "dumbbell-romanian-deadlift"],
+      "floor": 2,
+      "zone": "G",
+      "category": "free_weight_station",
+      "nameStatus": "沿用此前识别",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 1038.0,
+        "y": 985.0,
+        "width": 371.0,
+        "height": 79.0
+      },
+      "parentId": null,
+      "photoPaths": [],
+      "quantity": 2,
+      "subBounds": [
+        {
+          "x": 1038,
+          "y": 985,
+          "width": 182,
+          "height": 79
+        },
+        {
+          "x": 1227,
+          "y": 985,
+          "width": 182,
+          "height": 79
+        }
+      ]
+    },
+    {
+      "id": "eq-33a",
+      "displayCode": "G03",
+      "legacyCodes": [
+        "33A"
+      ],
+      "name": "平板训练凳",
+      "primaryMuscles": [],
+      "muscleNote": "",
+      "suggestedMoves": ["dumbbell-bench-press"],
+      "floor": 2,
+      "zone": "G",
+      "category": "movable_bench",
+      "nameStatus": "沿用此前识别",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 1052.0,
+        "y": 828.0,
+        "width": 76.0,
+        "height": 120.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-33b",
+      "displayCode": "G04",
+      "legacyCodes": [
+        "33B"
+      ],
+      "name": "牧师凳",
+      "actionName": "牧师凳弯举",
+      "primaryMuscles": [
+        "肱二头肌（暂定）"
+      ],
+      "muscleNote": "肱二头肌（暂定）",
+      "floor": 2,
+      "zone": "G",
+      "category": "movable_bench",
+      "nameStatus": "待核",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 1172.0,
+        "y": 828.0,
+        "width": 76.0,
+        "height": 120.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-33c",
+      "displayCode": "G05",
+      "legacyCodes": [
+        "33C"
+      ],
+      "name": "可调节训练凳",
+      "primaryMuscles": [],
+      "muscleNote": "",
+      "suggestedMoves": ["dumbbell-shoulder-press", "dumbbell-bench-press"],
+      "floor": 2,
+      "zone": "G",
+      "category": "movable_bench",
+      "nameStatus": "沿用此前识别",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 1292.0,
+        "y": 828.0,
+        "width": 76.0,
+        "height": 120.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-32",
+      "displayCode": "G06",
+      "legacyCodes": [
+        "32"
+      ],
+      "name": "固定重量杠铃区",
+      "primaryMuscles": [],
+      "muscleNote": "",
+      "suggestedMoves": ["barbell-curl", "barbell-row", "barbell-overhead-press"],
+      "floor": 2,
+      "zone": "G",
+      "category": "free_weight_station",
+      "nameStatus": "沿用此前识别",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 1422.0,
+        "y": 969.0,
+        "width": 69.0,
+        "height": 95.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-30b",
+      "displayCode": "G07",
+      "legacyCodes": [
+        "30B"
+      ],
+      "name": "史密斯综合训练架",
+      "suggestedMoves": [
+        "smith-squat",
+        "smith-bench-press",
+        "smith-romanian-deadlift"
+      ],
+      "primaryMuscles": [
+        "多肌群"
+      ],
+      "muscleNote": "多肌群",
+      "floor": 2,
+      "zone": "G",
+      "category": "machine",
+      "nameStatus": "沿用此前识别",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 1505.0,
+        "y": 920.0,
+        "width": 165.0,
+        "height": 144.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    },
+    {
+      "id": "eq-30a",
+      "displayCode": "G08",
+      "legacyCodes": [
+        "30A"
+      ],
+      "name": "史密斯综合训练架",
+      "suggestedMoves": [
+        "smith-squat",
+        "smith-bench-press",
+        "smith-romanian-deadlift"
+      ],
+      "primaryMuscles": [
+        "多肌群"
+      ],
+      "muscleNote": "多肌群",
+      "floor": 2,
+      "zone": "G",
+      "category": "machine",
+      "nameStatus": "沿用此前识别",
+      "modelStatus": "待核",
+      "locationStatus": "示意位置，未实测",
+      "bounds": {
+        "x": 1685.0,
+        "y": 920.0,
+        "width": 165.0,
+        "height": 144.0
+      },
+      "parentId": null,
+      "photoPaths": []
+    }
+  ],
+  "pending": [
+    {
+      "legacyCode": "19",
+      "note": "可能与18重复，保留待核记录，不单独绘制。"
+    },
+    {
+      "note": "早期记录其余未定位柱体，不虚构坐标。"
+    }
+  ]
+}
+  </script>
+  <script>
+(() => {
+  'use strict';
+
+  // The order in each group follows the agreed numbering. Append future entries
+  // to their group so the displayed codes of existing equipment stay stable.
+  const groups = {
+    胸: ['A04', 'A09', 'D04', 'B06', 'E05', 'F01', 'F02'],
+    背: ['A08', 'A02', 'D02', 'B02-1', 'B02-2', 'B03', 'B02-3', 'B04', 'C01', 'C04', 'C02', 'C03', 'C06', 'A05'],
+    肩: ['A06', 'D03', 'D05'],
+    腿: ['A07', 'B01', 'E01', 'B05', 'E04'],
+    臀: ['E02', 'E03', 'B07', 'C05'],
+    腹: ['A01'],
+    臂: ['A03', 'A10', 'G01', 'G04'],
+    综合: ['D01', 'B02-4', 'B02', 'G07', 'G08'],
+    自由: ['G03', 'G05', 'G06', 'G02'],
+  };
+
+  const categoryNames = {
+    胸: '胸部',
+    背: '背部',
+    肩: '肩部',
+    腿: '腿部',
+    臀: '臀部',
+    腹: '腹部',
+    臂: '手臂',
+    综合: '综合训练',
+    自由: '自由重量',
+    收纳: '收纳设施',
+    待核: '用途待核',
+  };
+
+  const secondaryCategories = {
+    'B02-4': ['背'],
+    B07: ['腿'],
+    C05: ['腿'],
+    D04: ['肩'],
+    E01: ['臀'],
+    E03: ['腿'],
+    E04: ['臀'],
+  };
+
+  // Keep the existing numbers in these groups after their first entries move.
+  const numbering = new Map([
+    ['E06', { category: '待核', code: '待核02' }],
+    ['F03', { category: '收纳', code: '收纳02' }],
+  ]);
+  for (const [category, previousCodes] of Object.entries(groups)) {
+    previousCodes.forEach((previousCode, index) => {
+      numbering.set(previousCode, { category, code: category + String(index + 1).padStart(2, '0') });
+    });
+  }
+
+  function annotate(record) {
+    const { displayCode } = record;
+    const { code, category } = numbering.get(displayCode) ?? { code: displayCode, category: '待核' };
+    const categories = [category, ...(secondaryCategories[displayCode] ?? [])];
+    const searchTerms = categories.flatMap(term => [term, categoryNames[term]]);
+    return { ...record, code, category, searchTerms };
+  }
+
+  function labelSvg(group, record) {
+    const { code, displayCode, name, nameStatus } = record;
+    const status = nameStatus === '待核' ? '，名称待核' : '';
+    const label = `${code} ${name}${status}`;
+    group.setAttribute('aria-label', label);
+    for (const child of group.children) {
+      if (child.localName === 'title') {
+        child.textContent = label;
+      } else if (child.localName === 'text') {
+        const text = child.textContent;
+        if (text === displayCode || text.startsWith(`${displayCode} `)) {
+          child.textContent = code + text.slice(displayCode.length);
+        }
+      }
+    }
+  }
+
+  function labelFloor(floorPlan) {
+    for (const label of floorPlan.querySelectorAll('text, title')) {
+      if (label.closest('.equipment')) continue;
+      const text = label.textContent;
+      const updated = text
+        .replace('A–G编号', '按训练部位编号')
+        .replace('26（C05）', 'C05')
+        .replace(/\b[A-G]\d{2}(?:-\d+)?\b/g, previousCode => numbering.get(previousCode)?.code ?? previousCode);
+      if (updated !== text) label.textContent = updated;
+    }
+  }
+
+  window.GymCatalog = { annotate, labelSvg, labelFloor };
+})();
+  </script>
+  <script>
+(() => {
+  const storageKey = 'gym-map-training-v1';
+  const profileKey = 'gym-map-selected-trainee';
+  const self = { id: 'self', name: '我' };
+  const weightTypes = {
+    total: { name: '重量', field: '重量（kg）', increment: 2.5 },
+    plates: { name: '单侧挂片', field: '每侧（kg）', increment: 2.5 },
+    dumbbell: { name: '每只哑铃', field: '每只（kg）', increment: 1 },
+    assisted: { name: '助力重量', field: '助力（kg）', increment: 2.5 },
+    bar: { name: '空杆' },
+    body: { name: '自重' },
+  };
+  const presets = [
+    { id: 'preset:bench-press', name: '平板杠铃卧推' },
+    { id: 'preset:chest-supported-row', name: '胸托划船' },
+    { id: 'preset:machine-chest-press', name: '坐姿器械推胸' },
+    { id: 'preset:machine-curl', name: '器械弯举' },
+    { id: 'preset:machine-lateral-raise', name: '器械侧平举' },
+    { id: 'preset:leg-press', name: '倒蹬' },
+    { id: 'preset:barbell-curl', name: '杠铃弯举' },
+    { id: 'preset:hammer-curl', name: '哑铃锤式弯举', mode: 'dumbbell' },
+    { id: 'preset:dumbbell-extension', name: '哑铃颈后臂屈伸', mode: 'dumbbell' },
+    { id: 'preset:dumbbell-shoulder-press', name: '坐姿哑铃推肩', mode: 'dumbbell' },
+    { id: 'preset:dumbbell-curl', name: '哑铃弯举', mode: 'dumbbell' },
+    { id: 'preset:dumbbell-bench-press', name: '平板哑铃卧推', mode: 'dumbbell' },
+    { id: 'preset:dumbbell-incline-press', name: '上斜哑铃卧推', mode: 'dumbbell' },
+    { id: 'preset:dumbbell-row', name: '单臂哑铃划船', mode: 'dumbbell', perSide: true },
+    { id: 'preset:dumbbell-lateral-raise', name: '哑铃侧平举', mode: 'dumbbell' },
+    { id: 'preset:goblet-squat', name: '哑铃高脚杯深蹲', mode: 'dumbbell' },
+    { id: 'preset:dumbbell-romanian-deadlift', name: '哑铃罗马尼亚硬拉', mode: 'dumbbell' },
+    { id: 'preset:leg-extension', name: '坐姿腿屈伸', mode: 'total' },
+    { id: 'preset:pec-deck-fly', name: '器械夹胸', mode: 'total' },
+    { id: 'preset:machine-reverse-fly', name: '反向飞鸟', mode: 'total' },
+    { id: 'preset:barbell-row', name: '杠铃俯身划船' },
+    { id: 'preset:barbell-overhead-press', name: '杠铃推举' },
+    { id: 'preset:cable-fly', name: '飞鸟夹胸' },
+    { id: 'preset:lat-pulldown', name: '高位下拉' },
+    { id: 'preset:seated-cable-row', name: '坐姿绳索划船' },
+    { id: 'preset:cable-lateral-raise', name: '绳索侧平举' },
+    { id: 'preset:triceps-pushdown', name: '绳索下压' },
+    { id: 'preset:face-pull', name: '绳索面拉' },
+    { id: 'preset:pull-up', name: '引体向上', mode: 'body' },
+    { id: 'preset:assisted-pull-up', name: '辅助引体向上', mode: 'assisted' },
+    { id: 'preset:assisted-dip', name: '辅助双杠臂屈伸', mode: 'assisted' },
+    { id: 'preset:hip-adduction', name: '坐姿髋内收' },
+    { id: 'preset:hip-abduction', name: '坐姿髋外展' },
+    { id: 'preset:smith-squat', name: '史密斯深蹲', mode: 'plates' },
+    { id: 'preset:smith-bench-press', name: '史密斯卧推', mode: 'plates' },
+    { id: 'preset:smith-romanian-deadlift', name: '史密斯罗马尼亚硬拉', mode: 'plates' },
+  ];
+  const presetsById = new Map(presets.map(move => [move.id, move]));
+  const presetsByName = new Map(presets.map(move => [move.name, move]));
+
+  function equipmentMovement(record) {
+    return {
+      id: `equipment:${record.id}`, name: record.actionName ?? record.name,
+      code: record.code ?? record.displayCode, mode: record.weightMode,
+      isStation: Boolean(record.suggestedMoves?.length) || presetsByName.has(record.actionName),
+    };
+  }
+
+  function getSuggestedMoves(record) {
+    if (record.actionName) return [presetsByName.get(record.actionName) ?? equipmentMovement(record)];
+    return (record.suggestedMoves ?? [])
+      .map(key => presetsById.get(`preset:${key}`))
+      .filter(Boolean);
+  }
+
+  function localDate(date = new Date()) {
+    return [
+      date.getFullYear(),
+      String(date.getMonth() + 1).padStart(2, '0'),
+      String(date.getDate()).padStart(2, '0'),
+    ].join('-');
+  }
+
+  function dateLabel(date) {
+    const [year, month, day] = date.split('-').map(Number);
+    return year === new Date().getFullYear()
+      ? `${month} 月 ${day} 日`
+      : `${year} 年 ${month} 月 ${day} 日`;
+  }
+
+  function newId() {
+    return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  }
+
+  function emptyData() {
+    return { profiles: [self], movements: [], sets: [], activities: [], correctionBackups: [] };
+  }
+
+  function readData(aliases) {
+    const raw = localStorage.getItem(storageKey);
+    if (!raw) return emptyData();
+    const data = JSON.parse(raw);
+    if (!Array.isArray(data.profiles) || !Array.isArray(data.movements) || !Array.isArray(data.sets)) {
+      throw new Error('无法读取此浏览器中的训练记录');
+    }
+    if (data.activities === undefined) data.activities = [];
+    if (!Array.isArray(data.activities)) throw new Error('无法读取只记动作的训练记录');
+    if (data.correctionBackups === undefined) data.correctionBackups = [];
+    if (!Array.isArray(data.correctionBackups)) throw new Error('无法读取训练记录的更正备份');
+    for (const entry of [...data.sets, ...data.activities]) {
+      const alias = aliases.get(entry.movementId);
+      if (!alias) continue;
+      entry.equipmentId ??= entry.movementId.slice('equipment:'.length);
+      entry.movementId = alias;
+    }
+    for (const backup of data.correctionBackups) {
+      backup.movementId = aliases.get(backup.movementId) ?? backup.movementId;
+    }
+    return data;
+  }
+
+  function weightText(set) {
+    const type = weightTypes[set.mode];
+    if (type.field && set.weight == null) return set.mode === 'total' ? '重量未记' : `${type.name}未记`;
+    if (set.mode === 'total') return `${set.weight} kg`;
+    return type.field ? `${type.name} ${set.weight} kg` : type.name;
+  }
+
+  function setText(set) {
+    const reps = set.reps === null ? '次数未记' : `${set.reps} 次${set.perSide ? '／每侧' : ''}`;
+    const complete = set.reps !== null && (!weightTypes[set.mode].field || set.weight != null);
+    return `${weightText(set)}${complete ? ' × ' : ' · '}${reps}`;
+  }
+
+  function node(tag, className, content) {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    if (content !== undefined) element.textContent = content;
+    return element;
+  }
+
+  function csvCell(value) {
+    let field = String(value ?? '');
+    if (typeof value === 'string' && /^[\s]*[=+\-@\t\r]/.test(field)) field = "'" + field;
+    return '"' + field.replaceAll('"', '""') + '"';
+  }
+
+  function mount({ equipment, element = document.getElementById('journal') }) {
+    const points = new Map(equipment.map(point => [point.id, point]));
+    const linkedMoves = new Map(equipment.map(point => [point.id, getSuggestedMoves(point)]));
+    const items = equipment.map(equipmentMovement);
+    const aliases = new Map();
+    for (const point of equipment) {
+      const shared = presetsByName.get(point.actionName);
+      if (shared) aliases.set(`equipment:${point.id}`, shared.id);
+    }
+    const drafts = new Map();
+    let data = emptyData();
+    let profileId = self.id;
+    let day = localDate();
+    let followsToday = true;
+    let backfillDay = '';
+    let movementId = '';
+    let sourceId = '';
+    let pickerPoint = null;
+    let historyMove = '';
+    let correction = null;
+    let pane = 'log';
+    let selectedSet = null;
+    let lastSaved = null;
+    let deleteId = null;
+    let statusTimer;
+    let pending = false;
+
+    element.innerHTML = `
+      <div class="journal-toolbar">
+        <nav class="journal-tabs" aria-label="训练记录">
+          <button id="journal-show-log" type="button" aria-pressed="true" aria-controls="journal-log">记训练</button>
+          <button id="journal-show-history" type="button" aria-pressed="false" aria-controls="journal-history-panel">历史记录</button>
+        </nav>
+        <div class="journal-profile">
+          <select id="journal-profile" aria-label="训练人"></select>
+          <button class="journal-quiet" type="button" id="journal-add-profile" aria-label="添加训练人" title="添加训练人" aria-expanded="false" aria-controls="journal-profile-form">＋</button>
+        </div>
+        <form class="journal-inline-form" id="journal-profile-form" hidden>
+          <label for="journal-profile-name">训练人姓名</label>
+          <input type="text" id="journal-profile-name" maxlength="24" placeholder="例如搭档的名字" required>
+          <button class="journal-quiet" type="submit" id="journal-save-profile">添加训练人</button>
+          <p class="journal-feedback" id="journal-profile-feedback" role="status"></p>
+        </form>
+      </div>
+      <section id="journal-log" class="journal-log" aria-labelledby="journal-heading">
+        <div class="journal-day-head">
+          <div>
+            <h2 id="journal-heading">今天训练</h2>
+            <p id="journal-log-date" class="journal-history-meta"></p>
+          </div>
+          <div class="journal-log-actions">
+            <button class="journal-quiet" id="journal-return-today" type="button" hidden>回到今天</button>
+            <button class="journal-quiet" id="journal-open-picker" type="button" aria-haspopup="dialog">＋ 选择动作</button>
+          </div>
+        </div>
+        <div id="journal-day-moves" class="journal-day-moves" aria-label="当天已练动作" hidden></div>
+        <section id="journal-entry" class="journal-card journal-entry" aria-labelledby="journal-entry-heading" hidden>
+          <div class="journal-card-head">
+            <div>
+              <h3 id="journal-entry-heading" tabindex="-1"></h3>
+              <p class="journal-history-meta" id="journal-source-label" hidden></p>
+              <p class="journal-history-meta" id="journal-edit-label" hidden></p>
+            </div>
+            <span class="journal-badge" id="journal-active-count"></span>
+          </div>
+          <section class="journal-last" id="journal-last" aria-label="上次训练"></section>
+          <form class="journal-form" id="journal-set-form" hidden>
+            <div class="journal-setup">
+              <div class="journal-mode-row" id="journal-source-row" hidden>
+                <label for="journal-source">器材</label>
+                <select id="journal-source"></select>
+              </div>
+              <div class="journal-mode-row">
+                <label for="journal-mode">重量记法</label>
+                <select id="journal-mode">
+                  <option value="total">器械/总重</option>
+                  <option value="plates">每边挂片</option>
+                  <option value="dumbbell">每只哑铃</option>
+                  <option value="assisted">助力重量</option>
+                  <option value="bar">空杆</option>
+                  <option value="body">自重</option>
+                </select>
+              </div>
+            </div>
+            <div class="journal-weights">
+              <div class="journal-field" id="journal-weight-field">
+                <label for="journal-weight"><span id="journal-weight-label">重量（kg）</span> <small>可留空</small></label>
+                <div class="journal-plusminus">
+                  <button type="button" aria-label="减轻重量" data-adjust="weight" data-direction="-1">−</button>
+                  <input id="journal-weight" type="number" min="0" max="2000" step="0.01" inputmode="decimal" placeholder="—">
+                  <button type="button" aria-label="增加重量" data-adjust="weight" data-direction="1">+</button>
+                </div>
+              </div>
+              <div class="journal-field">
+                <label for="journal-reps"><span id="journal-reps-label">次数</span> <small>可留空</small></label>
+                <div class="journal-plusminus">
+                  <button type="button" aria-label="减少次数" data-adjust="reps" data-direction="-1">−</button>
+                  <input id="journal-reps" type="number" min="1" max="999" step="1" inputmode="numeric" placeholder="—">
+                  <button type="button" aria-label="增加次数" data-adjust="reps" data-direction="1">+</button>
+                </div>
+              </div>
+            </div>
+            <div class="journal-actions journal-entry-actions">
+              <button class="journal-primary" id="journal-save-set" type="submit">完成第 1 组</button>
+              <button class="journal-quiet" id="journal-cancel-edit" type="button" hidden>取消编辑</button>
+            </div>
+            <p class="journal-history-meta" id="journal-value-origin" hidden></p>
+            <button class="journal-quiet journal-mark-action" id="journal-mark-action" type="button" hidden>只记练过，组数待补</button>
+            <div class="journal-save-feedback">
+              <p class="journal-feedback" id="journal-feedback" role="status" aria-live="polite"></p>
+              <button class="journal-quiet" id="journal-undo" type="button" hidden>撤销上一组</button>
+            </div>
+          </form>
+          <section id="journal-completed" class="journal-completed" aria-label="这个动作已完成的组" hidden></section>
+        </section>
+        <p id="journal-empty-log" class="journal-empty">选一个动作，就能开始记组。</p>
+      </section>
+      <section id="journal-history-panel" class="journal-card journal-history" aria-labelledby="journal-history-heading" hidden>
+        <div class="journal-card-head">
+          <div>
+            <h2 id="journal-history-heading" tabindex="-1">历史记录</h2>
+            <p class="journal-history-meta" id="journal-summary"></p>
+          </div>
+          <button class="journal-quiet" id="journal-backfill" type="button">补记这一天</button>
+        </div>
+        <div class="journal-history-filters">
+          <input type="date" id="journal-date" aria-label="查看哪一天的训练">
+          <select id="journal-history-date" aria-label="跳到有记录的日期" hidden></select>
+          <select id="journal-history-movement" aria-label="按动作筛选历史" hidden></select>
+        </div>
+        <div id="journal-history"></div>
+        <div class="journal-actions journal-export">
+          <button class="journal-quiet" type="button" id="journal-copy-day">复制当天记录</button>
+          <button class="journal-quiet" type="button" id="journal-export-day">导出当天 CSV</button>
+          <button class="journal-quiet" type="button" id="journal-export-all">导出此人全部日期 CSV</button>
+        </div>
+        <p class="journal-feedback" role="status" id="journal-export-feedback" aria-live="polite"></p>
+        <div class="journal-field" id="journal-copy-fallback" hidden>
+          <label for="journal-copy-text">可手动复制当天记录</label>
+          <textarea id="journal-copy-text" rows="5" readonly></textarea>
+        </div>
+      </section>
+      <dialog class="journal-picker" id="journal-picker" aria-labelledby="journal-picker-heading">
+        <div class="journal-picker-head">
+          <h2 id="journal-picker-heading">选择动作</h2>
+          <button class="journal-quiet" id="journal-close-picker" type="button" aria-label="关闭动作列表">关闭</button>
+        </div>
+        <input id="journal-movement-search" type="search" placeholder="搜索动作或器械" aria-label="搜索动作或器械">
+        <div class="journal-picker-list" id="journal-picker-list"></div>
+        <div class="journal-picker-footer">
+          <button class="journal-quiet" id="journal-add-movement" type="button" aria-expanded="false" aria-controls="journal-movement-form">＋ 自定义动作</button>
+          <form class="journal-inline-form" id="journal-movement-form" hidden>
+            <label for="journal-movement-name">动作名称</label>
+            <input type="text" id="journal-movement-name" maxlength="48" placeholder="例如上斜哑铃卧推" required>
+            <button class="journal-quiet" type="submit" id="journal-save-movement">使用此动作</button>
+            <p class="journal-feedback" id="journal-movement-feedback" role="status"></p>
+          </form>
+        </div>
+      </dialog>
+      <dialog class="journal-picker journal-correction" id="journal-correction" aria-labelledby="journal-correction-title">
+        <div class="journal-picker-head">
+          <h2 id="journal-correction-title">更正记录</h2>
+          <button class="journal-quiet" id="journal-close-correction" type="button">关闭</button>
+        </div>
+        <p class="journal-history-meta" id="journal-correction-original"></p>
+        <form class="journal-form" id="journal-correction-form">
+          <div class="journal-field">
+            <label for="journal-correction-profile">训练人</label>
+            <select id="journal-correction-profile" required></select>
+          </div>
+          <div class="journal-field">
+            <label for="journal-correction-date">训练日期</label>
+            <input type="date" id="journal-correction-date" required>
+          </div>
+          <div class="journal-field">
+            <label for="journal-correction-move">动作</label>
+            <select id="journal-correction-move" required></select>
+          </div>
+          <div class="journal-field">
+            <label for="journal-correction-point">器材点位</label>
+            <select id="journal-correction-point"></select>
+          </div>
+          <div class="journal-field" id="journal-correction-handling-row" hidden>
+            <label for="journal-correction-handling">怎么处理原有组数和重量</label>
+            <select id="journal-correction-handling" aria-describedby="journal-correction-handling-note">
+              <option value="keep">保留原组数据</option>
+              <option value="archive">只保留已练动作</option>
+              <option value="reweigh">保留组数和次数，重量待补</option>
+            </select>
+            <p class="journal-history-meta" id="journal-correction-handling-note"></p>
+          </div>
+          <button class="journal-primary" id="journal-save-correction" type="submit">保存更正</button>
+          <p class="journal-feedback" id="journal-correction-feedback" role="status" aria-live="polite"></p>
+        </form>
+      </dialog>
+      <p class="journal-device-note">训练记录保存在此浏览器</p>`;
+
+    const get = name => element.querySelector('#journal-' + name);
+    const controls = Object.fromEntries([
+      'profile', 'date', 'mode', 'weight', 'reps', 'last', 'history', 'feedback',
+      'save-set', 'entry-heading', 'cancel-edit', 'set-form', 'profile-form', 'profile-name',
+      'add-profile', 'movement-form', 'movement-name', 'add-movement', 'history-date',
+      'summary', 'active-count', 'weight-field', 'weight-label', 'copy-day', 'export-day',
+      'export-all', 'export-feedback', 'copy-fallback', 'copy-text',
+      'log', 'log-date', 'day-moves', 'entry', 'empty-log', 'edit-label', 'completed', 'undo',
+      'history-panel', 'show-log', 'show-history', 'open-picker', 'picker', 'picker-list', 'movement-search',
+      'source-label', 'source-row', 'source', 'value-origin', 'return-today', 'reps-label', 'mark-action',
+      'history-movement', 'correction', 'correction-form', 'correction-profile', 'correction-date',
+      'correction-move', 'correction-point', 'correction-handling', 'correction-feedback',
+    ].map(name => [name, get(name)]));
+
+    const person = () => data.profiles.find(profile => profile.id === profileId) ?? self;
+    const personSets = () => data.sets.filter(set => set.profileId === profileId);
+    const personActivities = () => data.activities.filter(entry => entry.profileId === profileId);
+    const personEntries = () => [...personSets(), ...personActivities()];
+    const todaySets = () => personSets().filter(set => set.day === day);
+    const activeSets = () => todaySets().filter(set => set.movementId === movementId);
+    const movement = id => [...presets, ...items, ...data.movements].find(item => item.id === (aliases.get(id) ?? id));
+    const movementName = set => movement(set.movementId)?.name ?? set.movementName;
+    const pointIdOf = entry => entry.equipmentId
+      ?? (entry.movementId.startsWith('equipment:') ? entry.movementId.slice('equipment:'.length) : '');
+    const pointOf = entry => points.get(pointIdOf(entry));
+    const priorSets = () => personSets().filter(set => set.movementId === movementId && set.day < day);
+    const samePoint = set => pointIdOf(set) === sourceId;
+    const comparable = set => samePoint(set) && set.mode === controls.mode.value;
+    const nextComparableIndex = () => activeSets().filter(comparable).length;
+    function lastDaySets(sets) {
+      const lastDay = sets.reduce((latest, set) => set.day > latest ? set.day : latest, '');
+      return sets.filter(set => set.day === lastDay);
+    }
+
+    const matchesDayMove = (entry, target) => entry.day === target.day
+      && entry.profileId === target.profileId && entry.movementId === target.movementId;
+
+    function removeRedundantActivity(next, target) {
+      next.activities = next.activities.filter(entry => !matchesDayMove(entry, target));
+    }
+
+    function feedback(message, error = false, target = controls.feedback) {
+      const formFeedback = target === controls.feedback;
+      if (formFeedback) clearTimeout(statusTimer);
+      target.textContent = message;
+      target.dataset.state = message ? (error ? 'error' : 'success') : '';
+      if (formFeedback && !error && message) {
+        statusTimer = setTimeout(() => { target.textContent = ''; }, 4000);
+      }
+    }
+
+    function refresh() {
+      try {
+        data = readData(aliases);
+      } catch {
+        feedback('无法读取浏览器中的训练记录。请检查浏览器存储设置。', true);
+      }
+    }
+
+    async function persist(change, errorTarget = controls.feedback) {
+      if (pending) return false;
+      pending = true;
+      controls['save-set'].disabled = true;
+      const write = () => {
+        const next = readData(aliases);
+        change(next);
+        localStorage.setItem(storageKey, JSON.stringify(next));
+        data = next;
+      };
+      try {
+        if (navigator.locks?.request) await navigator.locks.request(storageKey, write);
+        else write();
+        return true;
+      } catch (error) {
+        feedback(error instanceof JournalError ? error.message : '未能保存。请检查浏览器存储设置后重试。', true, errorTarget);
+        return false;
+      } finally {
+        pending = false;
+        controls['save-set'].disabled = false;
+      }
+    }
+
+    function appendOption(select, id, name) {
+      const option = node('option', null, name);
+      option.value = id;
+      select.append(option);
+    }
+
+    function renderOptions() {
+      controls.profile.replaceChildren();
+      for (const profile of data.profiles) appendOption(controls.profile, profile.id, profile.name);
+      controls.profile.value = profileId;
+    }
+
+    function selectProfile(id) {
+      profileId = id;
+      try { sessionStorage.setItem(profileKey, id); } catch { /* Selection still works in this page. */ }
+    }
+
+    function renderPicker() {
+      const query = controls['movement-search'].value.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+      const recentSets = personEntries().reverse().sort((first, second) => second.day.localeCompare(first.day));
+      const recentIds = [...new Set(recentSets.map(set => set.movementId))];
+      const performed = new Set(recentIds);
+      const recent = recentIds.map(movement).filter(Boolean).slice(0, 6);
+      const seen = new Set();
+      const list = controls['picker-list'];
+      list.replaceChildren();
+      const groups = pickerPoint ? [['此处常用动作', linkedMoves.get(pickerPoint.id)]] : [
+        ['最近练过', recent],
+        ['常用动作', presets],
+        ['自定义动作', data.movements],
+        ['地图器械', items.filter(item => !item.isStation)],
+        ['旧点位记录', items.filter(item => item.isStation && !aliases.has(item.id) && performed.has(item.id))],
+      ];
+      for (const [label, group] of groups) {
+        const matches = group.filter(item => !seen.has(item.id)
+          && `${item.name}${item.code ?? ''}`.normalize('NFKC').toLowerCase().replace(/\s+/g, '').includes(query));
+        if (!matches.length) continue;
+        const section = node('section', 'journal-picker-group');
+        section.append(node('h3', null, label));
+        for (const item of matches) {
+          seen.add(item.id);
+          const choice = node('button', 'journal-picker-choice', item.name);
+          choice.type = 'button';
+          choice.dataset.movementId = item.id;
+          if (item.code) choice.append(node('small', null, item.code));
+          if (pickerPoint) {
+            const practiced = performed.has(item.id);
+            const status = node('small', practiced ? 'journal-move-practiced' : 'journal-move-unpracticed', practiced ? '练过' : '未练过');
+            choice.append(status);
+          }
+          section.append(choice);
+        }
+        list.append(section);
+      }
+      if (!list.children.length) list.append(node('p', 'journal-empty', '没有找到动作，可以自定义一个。'));
+    }
+
+    function openPicker() {
+      get('picker-heading').textContent = pickerPoint ? `${pickerPoint.name} · 选择动作` : '选择动作';
+      controls['movement-search'].value = '';
+      renderPicker();
+      controls.picker.showModal();
+    }
+
+    function chooseMovement(id, pointId) {
+      movementId = id;
+      const lastToday = todaySets().findLast(set => set.movementId === id);
+      sourceId = pointId ?? pointIdOf(lastToday ?? { movementId: id });
+      if (controls.picker.open) controls.picker.close();
+      resetChoice();
+      controls['entry-heading'].focus({ preventScroll: true });
+    }
+
+    function updateWeightMode() {
+      const type = weightTypes[controls.mode.value];
+      controls['weight-field'].hidden = !type.field;
+      controls.weight.disabled = !type.field;
+      controls['weight-label'].textContent = type.field ?? '';
+      if (!type.field) controls.weight.value = '';
+    }
+
+    function showValueOrigin(message = '') {
+      controls['value-origin'].textContent = message;
+      controls['value-origin'].hidden = !message;
+    }
+
+    function populate(set, mode = movement(movementId)?.mode ?? 'total', origin = '') {
+      controls.mode.value = set?.mode ?? mode;
+      controls.weight.value = set?.weight ?? '';
+      controls.reps.value = set?.reps ?? '';
+      updateWeightMode();
+      showValueOrigin(origin);
+    }
+
+    function draftKey() {
+      return JSON.stringify([profileId, day, movementId, sourceId, selectedSet?.id]);
+    }
+
+    function rememberDraft(origin = '') {
+      drafts.set(draftKey(), {
+        mode: controls.mode.value, weight: controls.weight.value, reps: controls.reps.value,
+      });
+      showValueOrigin(origin);
+    }
+
+    function restoreDraft() {
+      const draft = drafts.get(draftKey());
+      if (draft) populate(draft, draft.mode, '已恢复未保存的输入');
+    }
+
+    function suggestSet() {
+      const previous = priorSets();
+      const inUse = activeSets().filter(samePoint).at(-1);
+      const mode = inUse?.mode ?? movement(movementId)?.mode ?? lastDaySets(previous.filter(samePoint)).at(-1)?.mode ?? 'total';
+      controls.mode.value = mode;
+      const sameDay = activeSets().filter(comparable);
+      const previousDay = lastDaySets(previous.filter(comparable));
+      const previousSet = previousDay[sameDay.length];
+      const sameDaySet = sameDay.at(-1);
+      populate(previousSet ?? sameDaySet, mode, previousSet ? '已填入上次对应组的数值'
+        : sameDaySet ? '已填入今天上一组的数值' : '');
+    }
+
+    function renderLast() {
+      const past = priorSets();
+      const comparableSets = lastDaySets(past.filter(comparable));
+      const previous = comparableSets.length ? comparableSets : lastDaySets(past);
+      controls.last.replaceChildren();
+      controls.last.hidden = previous.length === 0 || Boolean(selectedSet);
+      if (controls.last.hidden) return;
+      const canReuse = comparableSets.length > 0;
+      const nextIndex = nextComparableIndex();
+      const reference = canReuse ? previous[nextIndex] : null;
+      const title = !canReuse ? (sourceId ? '历史参考 · 器材或重量记法不同' : '历史参考 · 未选择器材')
+        : reference ? `上次第 ${nextIndex + 1} 组` : `上次完成 ${previous.length} 组`;
+      const heading = node('h4', null, title);
+      const preview = node('div', 'journal-last-preview');
+      const content = node('div');
+      const origin = pointOf(reference ?? previous[0]);
+      const dateAndPoint = `${dateLabel(previous[0].day)} · ${origin ? `${origin.code} ${origin.name}` : '未标点位'}`;
+      content.append(heading, node('p', 'journal-last-value', reference ? setText(reference) : setText(previous[0])),
+        node('p', 'journal-last-origin', dateAndPoint));
+      const reuse = (set, label, disclosure) => {
+        const use = node('button', 'journal-quiet', '沿用');
+        use.type = 'button';
+        use.setAttribute('aria-label', label);
+        use.addEventListener('click', () => {
+          populate(set);
+          rememberDraft('已沿用上次所选组的数值');
+          if (disclosure) disclosure.open = false;
+          feedback('已填入，可以按这组实际重量和次数调整。');
+        });
+        return use;
+      };
+      preview.append(content);
+      if (reference) {
+        const use = reuse(reference, `沿用上次第 ${nextIndex + 1} 组`);
+        use.id = 'journal-last-use';
+        preview.append(use);
+      }
+      controls.last.append(preview);
+      if (previous.length === 1 && reference) return;
+
+      const disclosure = node('details', 'journal-last-details');
+      disclosure.append(node('summary', null, '查看上次各组'));
+      const list = node('ol', 'journal-set-list journal-previous-list');
+      previous.forEach((set, index) => {
+        const row = node('li', 'journal-set');
+        const origin = pointOf(set);
+        const source = canReuse ? '' : ` · ${origin?.code ?? '未标点位'}`;
+        row.append(node('span', null, `第 ${index + 1} 组 · ${setText(set)}${source}`));
+        if (canReuse) row.append(reuse(set, `沿用上次第 ${index + 1} 组`, disclosure));
+        list.append(row);
+      });
+      disclosure.append(list);
+      controls.last.append(disclosure);
+    }
+
+    function groupSets(sets) {
+      const groups = new Map();
+      for (const set of sets) {
+        if (!groups.has(set.movementId)) groups.set(set.movementId, []);
+        groups.get(set.movementId).push(set);
+      }
+      return groups;
+    }
+
+    function dayGroups() {
+      const groups = new Map();
+      for (const [id, sets] of groupSets(todaySets())) groups.set(id, { sets, sample: sets[0] });
+      for (const mark of personActivities().filter(entry => entry.day === day)) {
+        if (!groups.has(mark.movementId)) groups.set(mark.movementId, { sets: [], sample: mark });
+      }
+      return groups;
+    }
+
+    function visibleHistoryGroups() {
+      return [...dayGroups()].filter(([id]) => !historyMove || historyMove === id);
+    }
+
+    function rowButton(label, attribute, id) {
+      const button = node('button', 'journal-quiet', label);
+      button.type = 'button';
+      button.dataset[attribute] = id;
+      return button;
+    }
+
+    function movementPoints(id) {
+      const possible = new Map();
+      for (const [pointId, moves] of linkedMoves) {
+        if (moves.some(move => move.id === id)) possible.set(pointId, points.get(pointId));
+      }
+      const point = pointOf({ movementId: id });
+      if (point) possible.set(point.id, point);
+      return possible;
+    }
+
+    function renderSource() {
+      const possible = movementPoints(movementId);
+      const point = points.get(sourceId);
+      if (point) possible.set(point.id, point);
+      const latestAtPoint = lastDaySets(priorSets()).findLast(set => pointOf(set));
+      const recentPoint = latestAtPoint ? pointIdOf(latestAtPoint) : '';
+      if (recentPoint) possible.set(recentPoint, points.get(recentPoint));
+      const select = controls.source;
+      controls['source-row'].hidden = Boolean(selectedSet) || !possible.size;
+      controls['source-label'].hidden = !point || !controls['source-row'].hidden;
+      controls['source-label'].textContent = point ? `${point.code} · ${point.name}` : '';
+      select.replaceChildren();
+      appendOption(select, '', '未选器材');
+      for (const [id, place] of possible) {
+        appendOption(select, id, `${place.code} · ${place.name}${id === recentPoint ? '（上次）' : ''}`);
+      }
+      select.value = point?.id ?? '';
+    }
+
+    function renderLog() {
+      const sets = todaySets();
+      const groups = dayGroups();
+      const item = movement(movementId);
+      const active = activeSets();
+      const backfill = day !== localDate();
+      get('heading').textContent = backfill ? '补记训练' : '今天训练';
+      controls['log-date'].textContent = `${backfill ? '补记 · ' : ''}${dateLabel(day)} · ${groups.size} 个动作 · ${sets.length} 组`;
+      controls['return-today'].hidden = !backfill;
+      controls['day-moves'].replaceChildren();
+      controls['day-moves'].hidden = !groups.size;
+      for (const [id, group] of groups) {
+        const count = group.sets.length ? `${group.sets.length} 组` : '已练';
+        const jump = rowButton(`${movementName(group.sample)} · ${count}`, 'resumeMove', id);
+        jump.setAttribute('aria-pressed', String(movementId === id));
+        controls['day-moves'].append(jump);
+      }
+      controls['empty-log'].hidden = Boolean(item);
+      controls.entry.hidden = !item;
+      controls['set-form'].hidden = !item;
+      controls['entry-heading'].textContent = item?.name ?? '';
+      renderSource();
+      controls['reps-label'].textContent = item?.perSide ? '每侧次数' : '次数';
+      controls['mark-action'].hidden = day > localDate() || Boolean(selectedSet) || groups.has(movementId);
+      controls['active-count'].textContent = `已完成 ${active.length} 组`;
+      controls['edit-label'].hidden = !selectedSet;
+      controls['edit-label'].textContent = selectedSet ? `正在编辑第 ${active.findIndex(set => set.id === selectedSet.id) + 1} 组` : '';
+      controls.undo.hidden = !lastSaved || !active.some(set => set.id === lastSaved.id && set.updatedAt === lastSaved.updatedAt);
+      updateSaveLabel();
+      renderLast();
+
+      const completed = controls.completed;
+      completed.replaceChildren();
+      completed.hidden = !active.length;
+      if (!active.length) return;
+      completed.append(node('h4', null, '本次已完成'));
+      const list = node('ol', 'journal-set-list');
+      active.forEach((set, index) => {
+        const row = node('li', 'journal-set');
+        row.append(node('span', null, `第 ${index + 1} 组 · ${setText(set)}`));
+        const editButton = rowButton('编辑', 'edit', set.id);
+        editButton.setAttribute('aria-label', `编辑第 ${index + 1} 组`);
+        row.append(editButton);
+        list.append(row);
+      });
+      completed.append(list);
+    }
+
+    function renderHistory() {
+      const entries = personEntries();
+      const availableMoves = new Map(entries.map(entry => [entry.movementId, movementName(entry)]));
+      if (!availableMoves.has(historyMove)) historyMove = '';
+      controls['history-movement'].replaceChildren();
+      appendOption(controls['history-movement'], '', '全部动作');
+      for (const [id, name] of availableMoves) appendOption(controls['history-movement'], id, name);
+      controls['history-movement'].value = historyMove;
+      controls['history-movement'].hidden = !availableMoves.size;
+      const visibleGroups = visibleHistoryGroups();
+      const count = visibleGroups.reduce((total, [, group]) => total + group.sets.length, 0);
+      const setCount = !count && visibleGroups.length ? '组数待补' : `${count} 组`;
+      controls.summary.textContent = `${dateLabel(day)} · ${person().name} · ${visibleGroups.length} 个动作 · ${setCount}`;
+      controls.history.replaceChildren();
+      if (!visibleGroups.length) {
+        const empty = historyMove ? '这一天没有这个动作的记录。' : '这一天还没有记录。';
+        controls.history.append(node('p', 'journal-empty', empty));
+      }
+      for (const [id, group] of visibleGroups) {
+        const section = node('section', 'journal-history-group');
+        const heading = node('div', 'journal-history-group-head');
+        const suffix = group.sets.length ? `${group.sets.length} 组` : '已练 · 组数待补';
+        heading.append(node('h3', null, `${movementName(group.sample)} · ${suffix}`),
+          rowButton('更正记录', 'correctMovement', id));
+        section.append(heading);
+        if (group.sets.length) {
+          const list = node('ol', 'journal-set-list');
+          group.sets.forEach((set, index) => {
+            const row = node('li', 'journal-set');
+            const point = pointOf(set);
+            row.append(node('span', null, `第 ${index + 1} 组 · ${setText(set)}${point ? ` · ${point.code}` : ''}`));
+            const actions = node('div', 'journal-actions journal-set-actions');
+            if (deleteId === set.id) {
+              actions.append(rowButton('确认删除', 'confirmDelete', set.id), rowButton('取消', 'cancelDelete', set.id));
+            } else {
+              actions.append(rowButton('编辑', 'edit', set.id), rowButton('删除', 'delete', set.id));
+            }
+            row.append(actions);
+            list.append(row);
+          });
+          section.append(list);
+        } else {
+          const mark = group.sample;
+          if (mark.note) section.append(node('p', 'journal-history-meta', mark.note));
+          const actions = node('div', 'journal-actions');
+          if (deleteId === mark.id) {
+            actions.append(rowButton('确认删除', 'confirmDelete', mark.id), rowButton('取消', 'cancelDelete', mark.id));
+          } else {
+            actions.append(rowButton('删除补记', 'delete', mark.id));
+          }
+          section.append(actions);
+        }
+        for (const backup of data.correctionBackups.filter(entry => matchesDayMove(entry, group.sample))) {
+          const details = node('details', 'journal-correction-backup');
+          details.append(node('summary', null, '查看更正前的输入（待核）'));
+          const original = backup.sets[0];
+          const profile = data.profiles.find(entry => entry.id === original.profileId);
+          details.append(node('p', null, `${dateLabel(original.day)} · ${profile?.name ?? ''} · ${original.movementName}`));
+          const list = node('ol', 'journal-set-list');
+          backup.sets.forEach((set, index) => {
+            list.append(node('li', 'journal-set', `第 ${index + 1} 组 · ${setText(set)}`));
+          });
+          details.append(list);
+          section.append(details);
+        }
+        controls.history.append(section);
+      }
+      const dates = [...new Set(entries.map(entry => entry.day))].sort().reverse();
+      controls['history-date'].replaceChildren();
+      appendOption(controls['history-date'], '', '最近训练日');
+      for (const date of dates) appendOption(controls['history-date'], date, dateLabel(date));
+      controls['history-date'].value = '';
+      controls['history-date'].hidden = !dates.length;
+      controls['copy-day'].disabled = !visibleGroups.length;
+      controls['export-day'].disabled = !visibleGroups.length;
+      controls['export-all'].disabled = !entries.length;
+      controls['copy-day'].textContent = historyMove ? '复制筛选结果' : '复制当天记录';
+      controls['export-day'].textContent = historyMove ? '导出筛选结果 CSV' : '导出当天 CSV';
+      get('backfill').disabled = day > localDate();
+    }
+
+    function render() {
+      controls.date.max = localDate();
+      controls.date.value = day;
+      renderOptions();
+      renderLog();
+      renderHistory();
+    }
+
+    function showPane(next) {
+      if (pane === next) return;
+      pane = next;
+      const logging = pane === 'log';
+      controls['show-log'].setAttribute('aria-pressed', String(logging));
+      controls['show-history'].setAttribute('aria-pressed', String(!logging));
+      controls.log.hidden = !logging;
+      controls['history-panel'].hidden = logging;
+      element.scrollTop = 0;
+    }
+
+    function stopEditing() {
+      selectedSet = null;
+      updateSaveLabel();
+      controls['cancel-edit'].hidden = true;
+    }
+
+    function updateSaveLabel() {
+      controls['save-set'].textContent = selectedSet ? `为${person().name}保存修改` : `为${person().name}完成第 ${activeSets().length + 1} 组`;
+    }
+
+    function resetChoice() {
+      deleteId = null;
+      lastSaved = null;
+      stopEditing();
+      suggestSet();
+      restoreDraft();
+      feedback('');
+      feedback('', false, controls['export-feedback']);
+      controls['copy-fallback'].hidden = true;
+      render();
+    }
+
+    function changeDate(value, follow = !value) {
+      followsToday = follow;
+      day = value || localDate();
+      resetChoice();
+    }
+
+    function updateToday() {
+      const today = localDate();
+      if (!followsToday || selectedSet || day === today) return false;
+      day = today;
+      resetChoice();
+      return true;
+    }
+
+    function edit(set) {
+      selectedSet = set;
+      movementId = set.movementId;
+      sourceId = pointIdOf(set);
+      deleteId = null;
+      lastSaved = null;
+      showPane('log');
+      populate(set);
+      restoreDraft();
+      render();
+      controls['cancel-edit'].hidden = false;
+      feedback('');
+      controls['entry-heading'].scrollIntoView({ block: 'nearest' });
+      (controls.weight.disabled ? controls.reps : controls.weight).focus({ preventScroll: true });
+    }
+
+    function toggleForm(form, button, field, show) {
+      form.hidden = !show;
+      button.setAttribute('aria-expanded', String(show));
+      if (show) field.focus();
+    }
+
+    function renderCorrectionPoints() {
+      const id = controls['correction-move'].value;
+      const select = controls['correction-point'];
+      const isSameMovement = id === correction.original.movementId;
+      const possible = movementPoints(id);
+      if (isSameMovement) {
+        for (const pointId of correction.pointIds) {
+          if (points.has(pointId)) possible.set(pointId, points.get(pointId));
+        }
+      }
+      select.replaceChildren();
+      appendOption(select, '', '未标点位');
+      if (isSameMovement && correction.pointIds.size > 1) {
+        appendOption(select, 'keep', '保留各组原点位');
+      }
+      for (const [pointId, point] of possible) appendOption(select, pointId, `${point.code} · ${point.name}`);
+      if (isSameMovement) {
+        select.value = correction.pointIds.size > 1 ? 'keep' : [...correction.pointIds][0] ?? '';
+      } else {
+        select.value = possible.size === 1 ? [...possible.keys()][0] : '';
+      }
+      renderCorrectionHandling();
+    }
+
+    function correctionHandling() {
+      const id = controls['correction-move'].value;
+      const pointId = controls['correction-point'].value;
+      const item = movement(id);
+      const movementChanged = id !== correction.original.movementId;
+      const changed = movementChanged || (pointId !== 'keep' && correction.sets.some(set => pointIdOf(set) !== pointId));
+      const expectedMode = item?.mode ?? points.get(pointId)?.weightMode;
+      const perSide = Boolean(item?.perSide);
+      const sameReps = !movementChanged || correction.sets.every(set => set.reps === null || Boolean(set.perSide) === perSide);
+      const sameWeight = correction.sets.every(set => expectedMode ? set.mode === expectedMode
+        : !movementChanged || ['total', 'plates', 'bar'].includes(set.mode));
+      return { changed, keep: !changed || (sameReps && sameWeight), reweigh: sameReps,
+        mode: expectedMode ?? (movementChanged ? 'total' : correction.sets[0]?.mode) ?? 'total', perSide };
+    }
+
+    function renderCorrectionHandling() {
+      if (!correction.sets.length) return;
+      const handling = correctionHandling();
+      const select = controls['correction-handling'];
+      select.querySelector('[value="keep"]').disabled = !handling.keep;
+      select.querySelector('[value="keep"]').textContent = handling.changed ? '已核对，保留原组数据' : '保留原组数据';
+      select.querySelector('[value="reweigh"]').disabled = !handling.reweigh;
+      select.querySelector('[value="reweigh"]').textContent = weightTypes[handling.mode].field
+        ? '保留组数和次数，重量待补' : '保留组数和次数，按新动作记法';
+      select.value = handling.changed ? 'archive' : 'keep';
+      get('correction-handling-note').textContent = handling.changed
+        ? '换动作或器材后，请核对重量记法。原组可存入更正备份。' : '';
+    }
+
+    function openCorrection(id) {
+      const original = { day, profileId, movementId: id };
+      const entries = personEntries().filter(entry => matchesDayMove(entry, original));
+      if (!entries.length) return;
+      correction = {
+        original,
+        versions: new Map(entries.map(entry => [entry.id, entry.updatedAt])),
+        pointIds: new Set(entries.map(pointIdOf)),
+        sets: dayGroups().get(id).sets,
+      };
+      const groups = correction.sets.length;
+      const scope = groups ? `${groups} 组` : '已练 · 组数待补';
+      get('correction-original').textContent = `${person().name} · ${dateLabel(day)} · ${movementName(entries[0])} · ${scope}`;
+      get('correction-handling-row').hidden = !groups;
+      controls['correction-handling'].value = 'keep';
+      controls['correction-profile'].replaceChildren();
+      for (const profile of data.profiles) appendOption(controls['correction-profile'], profile.id, profile.name);
+      controls['correction-profile'].value = profileId;
+      controls['correction-date'].max = localDate();
+      controls['correction-date'].value = day;
+      controls['correction-move'].replaceChildren();
+      for (const item of [...presets, ...data.movements, ...items.filter(item => !aliases.has(item.id))]) {
+        appendOption(controls['correction-move'], item.id, item.code ? `${item.code} · ${item.name}` : item.name);
+      }
+      if (!movement(id)) appendOption(controls['correction-move'], id, movementName(entries[0]));
+      controls['correction-move'].value = id;
+      renderCorrectionPoints();
+      feedback('', false, controls['correction-feedback']);
+      controls.correction.showModal();
+    }
+
+    get('close-correction').addEventListener('click', () => controls.correction.close());
+    controls.correction.addEventListener('close', () => { correction = null; });
+    controls['correction-move'].addEventListener('change', renderCorrectionPoints);
+    controls['correction-point'].addEventListener('change', renderCorrectionHandling);
+    controls['correction-form'].addEventListener('submit', async event => {
+      event.preventDefault();
+      if (!correction) return;
+      const { original, versions } = correction;
+      const destination = {
+        day: controls['correction-date'].value,
+        profileId: controls['correction-profile'].value,
+        movementId: controls['correction-move'].value,
+      };
+      const pointId = controls['correction-point'].value;
+      const choice = correction.sets.length ? controls['correction-handling'].value : 'keep';
+      const handling = correctionHandling();
+      if (!destination.day || destination.day > localDate()) {
+        feedback('训练日期不能晚于今天。', true, controls['correction-feedback']);
+        return;
+      }
+      if (correction.sets.length && ((choice === 'keep' && !handling.keep) || (choice === 'reweigh' && !handling.reweigh) || !choice)) {
+        feedback('请选择原组数据的处理方式。', true, controls['correction-feedback']);
+        return;
+      }
+      const updatedAt = newId();
+      const saveButton = get('save-correction');
+      saveButton.disabled = true;
+      const saved = await persist(next => {
+        const entries = [...next.sets, ...next.activities].filter(entry => matchesDayMove(entry, original));
+        if (entries.length !== versions.size || entries.some(entry => !versions.has(entry.id) || versions.get(entry.id) !== entry.updatedAt)) {
+          throw new JournalError('原记录已变化，请关闭后重新打开。');
+        }
+        const name = movement(destination.movementId)?.name ?? entries[0].movementName;
+        const backups = next.correctionBackups.filter(backup => matchesDayMove(backup, original));
+        for (const backup of backups) Object.assign(backup, destination);
+        const originalSets = next.sets.filter(set => matchesDayMove(set, original));
+        if (choice !== 'keep' && originalSets.length) {
+          next.correctionBackups.push({ ...destination, sets: originalSets.map(set => ({ ...set })) });
+        }
+        if (choice === 'archive') {
+          next.sets = next.sets.filter(set => !matchesDayMove(set, original));
+          removeRedundantActivity(next, original);
+          if (!next.activities.some(entry => matchesDayMove(entry, destination))) {
+            next.activities.push({
+              ...destination, movementName: name, id: newId(), updatedAt,
+              equipmentId: pointId === 'keep' ? pointIdOf(originalSets[0]) : pointId,
+            });
+          }
+          return;
+        }
+        for (const entry of entries) {
+          const equipmentId = pointId === 'keep' ? pointIdOf(entry) : pointId;
+          Object.assign(entry, destination, { movementName: name, equipmentId, updatedAt });
+        }
+        if (choice === 'reweigh') {
+          for (const set of originalSets) {
+            Object.assign(set, { mode: handling.mode, weight: null, perSide: handling.perSide });
+          }
+        }
+        const first = next.activities.find(entry => matchesDayMove(entry, destination));
+        next.activities = next.activities.filter(entry => !matchesDayMove(entry, destination) || entry === first);
+      }, controls['correction-feedback']);
+      saveButton.disabled = false;
+      if (!saved) return;
+      controls.correction.close();
+      selectProfile(destination.profileId);
+      movementId = destination.movementId;
+      if (historyMove) historyMove = movementId;
+      sourceId = pointId === 'keep' ? '' : pointId;
+      changeDate(destination.day, false);
+      feedback('已更正训练记录。', false, controls['export-feedback']);
+      get('history-heading').focus({ preventScroll: true });
+    });
+
+    controls['add-profile'].addEventListener('click', () => toggleForm(
+      controls['profile-form'], controls['add-profile'], controls['profile-name'], controls['profile-form'].hidden,
+    ));
+    controls['add-movement'].addEventListener('click', () => toggleForm(
+      controls['movement-form'], controls['add-movement'], controls['movement-name'], controls['movement-form'].hidden,
+    ));
+    controls['open-picker'].addEventListener('click', () => {
+      pickerPoint = null;
+      openPicker();
+    });
+    get('close-picker').addEventListener('click', () => controls.picker.close());
+    controls.picker.addEventListener('close', () => {
+      toggleForm(controls['movement-form'], controls['add-movement'], controls['movement-name'], false);
+      feedback('', false, get('movement-feedback'));
+    });
+    controls['movement-search'].addEventListener('input', renderPicker);
+    controls['movement-search'].addEventListener('keydown', event => {
+      if (event.key === 'Enter' && !event.isComposing) {
+        event.preventDefault();
+        controls['picker-list'].querySelector('button[data-movement-id]')?.click();
+      }
+    });
+    controls['picker-list'].addEventListener('click', event => {
+      const button = event.target.closest('button[data-movement-id]');
+      if (button) chooseMovement(button.dataset.movementId, pickerPoint?.id);
+    });
+    controls['day-moves'].addEventListener('click', event => {
+      const button = event.target.closest('button[data-resume-move]');
+      if (!button) return;
+      const id = button.dataset.resumeMove;
+      const group = dayGroups().get(id);
+      if (group) chooseMovement(id, pointIdOf(group.sets.at(-1) ?? group.sample));
+    });
+    controls['completed'].addEventListener('click', event => {
+      const id = event.target.closest('button[data-edit]')?.dataset.edit;
+      const set = activeSets().find(entry => entry.id === id);
+      if (set) edit(set);
+    });
+    controls['show-log'].addEventListener('click', () => {
+      if (pane === 'log') return;
+      showPane('log');
+      changeDate(backfillDay || localDate(), !backfillDay);
+    });
+    controls['return-today'].addEventListener('click', () => {
+      backfillDay = '';
+      changeDate(localDate(), true);
+    });
+    controls['show-history'].addEventListener('click', () => {
+      if (pane === 'history') return;
+      const latestDay = personEntries().reduce((latest, set) => set.day > latest ? set.day : latest, '');
+      const destination = followsToday && !dayGroups().size ? latestDay || day : day;
+      showPane('history');
+      changeDate(destination, false);
+    });
+    get('backfill').addEventListener('click', () => {
+      if (day > localDate()) return;
+      backfillDay = day < localDate() ? day : '';
+      followsToday = !backfillDay;
+      showPane('log');
+      resetChoice();
+      controls['open-picker'].focus();
+    });
+    controls['profile-form'].addEventListener('submit', async event => {
+      event.preventDefault();
+      const name = controls['profile-name'].value.trim();
+      if (!name) return;
+      const profile = { id: newId(), name };
+      const saved = await persist(next => {
+        if (next.profiles.some(existing => existing.name === name)) throw new JournalError('这个训练人已存在。');
+        next.profiles.push(profile);
+      }, get('profile-feedback'));
+      if (!saved) return;
+      selectProfile(profile.id);
+      controls['profile-form'].reset();
+      feedback('', false, get('profile-feedback'));
+      toggleForm(controls['profile-form'], controls['add-profile'], controls['profile-name'], false);
+      resetChoice();
+      controls.profile.focus();
+    });
+    controls['movement-form'].addEventListener('submit', async event => {
+      event.preventDefault();
+      const name = controls['movement-name'].value.trim();
+      if (!name) return;
+      const item = { id: `custom:${newId()}`, name };
+      const saved = await persist(next => {
+        if ([...presets, ...items, ...next.movements].some(existing => existing.name === name)) {
+          throw new JournalError('这个动作已在列表中。');
+        }
+        next.movements.push(item);
+      }, get('movement-feedback'));
+      if (!saved) return;
+      controls['movement-form'].reset();
+      chooseMovement(item.id, pickerPoint?.id);
+    });
+    controls.profile.addEventListener('change', () => {
+      selectProfile(controls.profile.value);
+      historyMove = '';
+      resetChoice();
+    });
+    controls.date.addEventListener('change', () => {
+      if (controls.date.value > localDate()) {
+        controls.date.value = day;
+        feedback('训练日期不能晚于今天。', true, controls['export-feedback']);
+        return;
+      }
+      changeDate(controls.date.value, false);
+    });
+    controls['history-date'].addEventListener('change', () => {
+      if (controls['history-date'].value) changeDate(controls['history-date'].value, false);
+    });
+    controls['history-movement'].addEventListener('change', () => {
+      historyMove = controls['history-movement'].value;
+      controls['copy-fallback'].hidden = true;
+      feedback('', false, controls['export-feedback']);
+      renderHistory();
+    });
+    controls.source.addEventListener('change', () => {
+      sourceId = controls.source.value;
+      resetChoice();
+      controls.source.focus({ preventScroll: true });
+    });
+    controls.mode.addEventListener('change', () => {
+      controls.weight.value = '';
+      updateWeightMode();
+      rememberDraft();
+      renderLast();
+    });
+    controls.weight.addEventListener('input', () => rememberDraft());
+    controls.reps.addEventListener('input', () => rememberDraft());
+    controls['cancel-edit'].addEventListener('click', resetChoice);
+    controls['mark-action'].addEventListener('click', async () => {
+      const item = movement(movementId);
+      if (!item || day > localDate()) return;
+      const entry = {
+        id: newId(), day, profileId, movementId, movementName: item.name,
+        equipmentId: sourceId, updatedAt: newId(),
+      };
+      const saved = await persist(next => {
+        if ([...next.sets, ...next.activities].some(existing => matchesDayMove(existing, entry))) {
+          throw new JournalError('这一天已记录这个动作。');
+        }
+        next.activities.push(entry);
+      });
+      if (!saved) return;
+      render();
+      feedback('已补记这个动作，组数待补。');
+    });
+    controls['set-form'].addEventListener('click', event => {
+      const button = event.target.closest('[data-adjust]');
+      if (!button) return;
+      const field = button.dataset.adjust;
+      const input = controls[field];
+      const step = field === 'reps' ? 1 : weightTypes[controls.mode.value].increment;
+      const change = Number(button.dataset.direction) * step;
+      const value = Number(input.value) + change;
+      input.value = Math.min(Number(input.max), Math.max(Number(input.min), Math.round(value * 100) / 100));
+      rememberDraft();
+    });
+    controls['set-form'].addEventListener('submit', async event => {
+      event.preventDefault();
+      if (updateToday()) {
+        feedback('日期已切换到今天，请核对后再保存。', true);
+        return;
+      }
+      if (day > localDate()) {
+        feedback('训练日期不能晚于今天。', true);
+        return;
+      }
+      const oldSet = selectedSet;
+      const mode = controls.mode.value;
+      const item = movement(movementId);
+      if (!item) return;
+      const key = draftKey();
+      const set = {
+        id: oldSet?.id ?? newId(), day, profileId, movementId, movementName: item.name, mode,
+        weight: weightTypes[mode].field && controls.weight.value ? controls.weight.valueAsNumber : null,
+        reps: controls.reps.value ? controls.reps.valueAsNumber : null,
+        equipmentId: sourceId, perSide: Boolean(item.perSide),
+        updatedAt: newId(),
+      };
+      if ((set.weight !== null && !Number.isFinite(set.weight))
+          || (set.reps !== null && !Number.isInteger(set.reps))) return;
+      if (weightTypes[mode].field && set.weight === null && set.reps === null && !oldSet) {
+        feedback('重量或次数填一项就能保存。都不确定时，可以只记练过。', true);
+        return;
+      }
+      const saved = await persist(next => {
+        if (!oldSet) {
+          next.sets.push(set);
+          return;
+        }
+        const index = next.sets.findIndex(entry => entry.id === oldSet.id && entry.updatedAt === oldSet.updatedAt);
+        if (index < 0) throw new JournalError('这组记录已在其他页面更改，请重新打开后编辑。');
+        next.sets[index] = set;
+      });
+      if (!saved) return;
+      drafts.delete(key);
+      if (profileId !== set.profileId || day !== set.day || movementId !== set.movementId || sourceId !== set.equipmentId) {
+        render();
+        return;
+      }
+      stopEditing();
+      lastSaved = oldSet ? null : set;
+      suggestSet();
+      render();
+      feedback(oldSet ? '✓ 修改已保存' : `✓ 第 ${activeSets().length} 组已保存`);
+    });
+
+    controls.undo.addEventListener('click', async () => {
+      const set = lastSaved;
+      if (!set) return;
+      const saved = await deleteSet(set);
+      if (!saved) return;
+      resetChoice();
+      feedback('已撤销上一组。');
+      controls['save-set'].focus({ preventScroll: true });
+    });
+
+    function deleteSet(set, errorTarget) {
+      return persist(next => {
+        const index = next.sets.findIndex(entry => entry.id === set.id && entry.updatedAt === set.updatedAt);
+        if (index < 0) throw new JournalError('这组记录已在其他页面更改，请重新查看。');
+        next.sets.splice(index, 1);
+      }, errorTarget);
+    }
+
+    controls.history.addEventListener('click', async event => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      if (button.dataset.correctMovement) {
+        openCorrection(button.dataset.correctMovement);
+        return;
+      }
+      const id = button.dataset.edit ?? button.dataset.delete ?? button.dataset.confirmDelete ?? button.dataset.cancelDelete;
+      const set = todaySets().find(entry => entry.id === id);
+      const mark = !set && personActivities().find(entry => entry.day === day && entry.id === id);
+      if (!set && !mark) return;
+      if (button.dataset.edit) {
+        if (set) edit(set);
+      } else if (button.dataset.confirmDelete) {
+        const saved = set ? await deleteSet(set, controls['export-feedback']) : await persist(next => {
+          const index = next.activities.findIndex(entry => entry.id === mark.id && entry.updatedAt === mark.updatedAt);
+          if (index < 0) throw new JournalError('这笔补记已在其他页面更改，请重新查看。');
+          next.activities.splice(index, 1);
+        }, controls['export-feedback']);
+        if (!saved) return;
+        if (selectedSet?.id === id) {
+          stopEditing();
+          suggestSet();
+        }
+        deleteId = null;
+        render();
+        feedback(set ? '已删除这一组' : '已删除这笔补记', false, controls['export-feedback']);
+      } else {
+        deleteId = button.dataset.delete ? id : null;
+        renderHistory();
+        controls.history.querySelector(deleteId ? '[data-confirm-delete]' : `[data-delete="${id}"]`)?.focus();
+      }
+    });
+
+    function exportCsv(allDays) {
+      const groups = visibleHistoryGroups();
+      const sets = allDays ? personSets().sort((first, second) => first.day.localeCompare(second.day))
+        : groups.flatMap(([, group]) => group.sets);
+      const groupKey = entry => `${entry.day}|${entry.movementId}`;
+      const included = new Set(sets.map(groupKey));
+      const marks = allDays ? personActivities().filter(entry => {
+        const key = groupKey(entry);
+        if (included.has(key)) return false;
+        included.add(key);
+        return true;
+      })
+        : groups.filter(([, group]) => !group.sets.length).map(([, group]) => group.sample);
+      if (!sets.length && !marks.length) return;
+      const counts = new Map();
+      const rows = [['日期', '训练人', '动作', '组次', '计重方式', '公斤', '次数', '器械编号', '次数记法', '状态']];
+      for (const set of sets) {
+        const group = groupKey(set);
+        const number = (counts.get(group) ?? 0) + 1;
+        counts.set(group, number);
+        rows.push([
+          set.day, person().name, movementName(set), number, weightTypes[set.mode].name,
+          set.weight, set.reps, pointOf(set)?.code ?? '', set.perSide ? '每侧' : '', '',
+        ]);
+      }
+      for (const mark of marks) {
+        const status = ['已练，组数待补', mark.note].filter(Boolean).join(' · ');
+        rows.push([mark.day, person().name, movementName(mark), '', '', '', '', pointOf(mark)?.code ?? '', '', status]);
+      }
+      const csv = '\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\r\n');
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      const link = node('a');
+      link.href = url;
+      link.download = allDays ? '训练记录-全部日期.csv' : `训练记录-${day}${historyMove ? '-筛选' : ''}.csv`;
+      element.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      feedback('已生成 CSV 文件', false, controls['export-feedback']);
+    }
+
+    controls['export-day'].addEventListener('click', () => exportCsv(false));
+    controls['export-all'].addEventListener('click', () => exportCsv(true));
+    controls['copy-day'].addEventListener('click', async () => {
+      const groups = visibleHistoryGroups();
+      if (!groups.length) return;
+      const recap = [day + ' · ' + person().name + '的训练记录'];
+      for (const [, group] of groups) {
+        const title = movementName(group.sample);
+        if (group.sets.length) {
+          const sets = group.sets.map((set, index) => `第 ${index + 1} 组 ${setText(set)}`).join('\n');
+          recap.push(`${title}（${group.sets.length} 组）\n${sets}`);
+        } else {
+          recap.push(`${title}（已练，组数待补）${group.sample.note ? `\n${group.sample.note}` : ''}`);
+        }
+      }
+      const value = recap.join('\n\n');
+      try {
+        await navigator.clipboard.writeText(value);
+        controls['copy-fallback'].hidden = true;
+        feedback('已复制，可以直接粘贴到聊天', false, controls['export-feedback']);
+      } catch {
+        controls['copy-text'].value = value;
+        controls['copy-fallback'].hidden = false;
+        controls['copy-text'].focus();
+        controls['copy-text'].select();
+        feedback('请复制下方文字', false, controls['export-feedback']);
+      }
+    });
+
+    window.addEventListener('storage', event => {
+      if (event.key !== storageKey && event.key !== null) return;
+      refresh();
+      render();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') updateToday();
+    });
+    refresh();
+    try {
+      const savedProfile = sessionStorage.getItem(profileKey);
+      if (data.profiles.some(profile => profile.id === savedProfile)) profileId = savedProfile;
+    } catch { /* This page can still use the default selection. */ }
+    const recentSet = todaySets().at(-1);
+    if (recentSet) {
+      movementId = recentSet.movementId;
+      sourceId = pointIdOf(recentSet);
+    }
+    suggestSet();
+    render();
+
+    return {
+      open(record, moveId) {
+        refresh();
+        if (record) {
+          const moves = linkedMoves.get(record.id) ?? [];
+          pickerPoint = moves.length ? record : null;
+          showPane('log');
+          day = backfillDay || localDate();
+          followsToday = !backfillDay;
+          sourceId = record.id;
+          movementId = moves.some(move => move.id === moveId) ? moveId
+            : moves.length === 1 ? moves[0].id : moves.length > 1 ? '' : `equipment:${record.id}`;
+          resetChoice();
+          element.scrollTop = 0;
+          if (!movementId && pickerPoint) openPicker();
+          else controls['entry-heading'].focus({ preventScroll: true });
+        } else {
+          pickerPoint = null;
+          updateToday();
+          render();
+        }
+      },
+    };
+  }
+
+  class JournalError extends Error {}
+
+  let journal;
+  window.GymJournal = {
+    getSuggestedMoves,
+    mount(options) { journal = mount(options); },
+    open(record, moveId) { journal?.open(record, moveId); },
+  };
+})();
+  </script>
+  <script>
+(() => {
+  'use strict';
+
+  const byId = id => document.getElementById(id);
+  const svg = byId('map');
+  const world = byId('map-world');
+  const floorPlan = document.querySelector('#floor-plan > svg');
+  const selection = byId('map-selection');
+  const search = byId('search');
+  const searchForm = byId('search-form');
+  const searchResults = byId('search-results');
+  const details = byId('details');
+  const reset = byId('reset-map');
+  const data = JSON.parse(byId('equipment-data').textContent);
+  const equipment = data.equipment.map(GymCatalog.annotate);
+  const equipmentById = new Map(equipment.map(item => [item.id, item]));
+  const categories = ['胸', '背', '肩', '腿', '臀', '腹', '臂', '综合', '自由', '收纳', '待核'];
+  const categoryFilters = byId('category-filters');
+  const mapPanel = byId('map-panel');
+  const journal = byId('journal');
+  const equipmentSelector = '.equipment[data-code]';
+  const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+  const normalize = value => value.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+  let selectedGroup = null;
+  let activeCategory = '';
+
+  function createCamera() {
+    const { x: left, y: top, width, height } = floorPlan.viewBox.baseVal;
+    const maxZoom = 20;
+    let zoom = 1;
+    let x = left + width / 2;
+    let y = top + height / 2;
+    let frame = 0;
+
+    function viewport() {
+      const rect = svg.getBoundingClientRect();
+      const gutter = Math.min(52, rect.height / 4);
+      const fit = Math.max(.001, Math.min((rect.width - 28) / width, (rect.height - gutter * 2) / height));
+      return { width: rect.width, height: rect.height, fit };
+    }
+
+    function render() {
+      frame = 0;
+      const size = viewport();
+      const scale = size.fit * zoom;
+      world.setAttribute('transform', `matrix(${scale} 0 0 ${scale} ${size.width / 2 - x * scale} ${size.height / 2 - y * scale})`);
+    }
+
+    function scheduleRender() {
+      if (!frame) frame = requestAnimationFrame(render);
+    }
+
+    function constrain(size) {
+      const scale = size.fit * zoom;
+      const visibleMargin = 30;
+      x = clamp(x, left - Math.max(0, size.width / 2 - visibleMargin) / scale,
+        left + width + Math.max(0, size.width / 2 - visibleMargin) / scale);
+      y = clamp(y, top - Math.max(0, size.height / 2 - visibleMargin) / scale,
+        top + height + Math.max(0, size.height / 2 - visibleMargin) / scale);
+    }
+
+    new ResizeObserver(scheduleRender).observe(svg);
+    return {
+      isReady: () => svg.clientWidth > 0 && svg.clientHeight > 0,
+      toLocal(clientX, clientY) {
+        const rect = svg.getBoundingClientRect();
+        return { x: clientX - rect.left, y: clientY - rect.top };
+      },
+      panBy(dx, dy) {
+        const size = viewport();
+        x -= dx / (size.fit * zoom);
+        y -= dy / (size.fit * zoom);
+        constrain(size);
+        scheduleRender();
+      },
+      zoomBetween(from, to, factor) {
+        const size = viewport();
+        const next = clamp(zoom * factor, 1, maxZoom);
+        x += (from.x - size.width / 2) / (size.fit * zoom) - (to.x - size.width / 2) / (size.fit * next);
+        y += (from.y - size.height / 2) / (size.fit * zoom) - (to.y - size.height / 2) / (size.fit * next);
+        zoom = next;
+        constrain(size);
+        scheduleRender();
+      },
+      zoomBy(factor) {
+        const size = viewport();
+        const center = { x: size.width / 2, y: size.height / 2 };
+        this.zoomBetween(center, center, factor);
+      },
+      focus(bounds) {
+        const size = viewport();
+        const fitTarget = Math.min(size.width * .76 / bounds.width, size.height * .76 / bounds.height) / size.fit;
+        zoom = clamp(Math.min(fitTarget, Math.max(zoom, 4)), 1, maxZoom);
+        x = bounds.x + bounds.width / 2;
+        y = bounds.y + bounds.height / 2;
+        scheduleRender();
+      },
+      reset() {
+        zoom = 1;
+        x = left + width / 2;
+        y = top + height / 2;
+        scheduleRender();
+      }
+    };
+  }
+
+  function svgElement(tag, attributes) {
+    const element = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+    return element;
+  }
+
+  function deselect() {
+    if (!selectedGroup) return;
+    selectedGroup.classList.remove('is-selected');
+    selectedGroup.setAttribute('aria-pressed', 'false');
+    selectedGroup = null;
+    selection.replaceChildren();
+  }
+
+  function showItem(item) {
+    deselect();
+    selectedGroup = byId(item.id);
+    selectedGroup.classList.add('is-selected');
+    selectedGroup.setAttribute('aria-pressed', 'true');
+    for (const bounds of item.subBounds || [item.bounds]) {
+      selection.append(svgElement('rect', { ...bounds, rx: 4, class: 'selection-outline' }));
+    }
+    byId('details-id').textContent = `编号 ${item.code}`;
+    byId('details-title').textContent = item.name;
+    byId('details-name-status').hidden = item.nameStatus !== '待核';
+    const suggestedMoves = GymJournal.getSuggestedMoves(item);
+    const storage = item.category === '收纳';
+    const descriptionLabel = byId('details-training-label');
+    const description = byId('details-muscles');
+    descriptionLabel.textContent = storage ? '用途' : '训练部位';
+    description.textContent = storage ? '存放空杠'
+      : item.muscleNote || item.primaryMuscles.join('、') || '按所选动作而定';
+    byId('details-actions').hidden = storage;
+    const actionNames = suggestedMoves.slice(0, 4).map(move => move.name).join('、');
+    byId('details-action-summary').textContent = suggestedMoves.length > 4
+      ? `${actionNames}等 ${suggestedMoves.length} 个`
+      : actionNames || '待核';
+    const moveButtons = byId('details-moves');
+    moveButtons.replaceChildren();
+    moveButtons.hidden = suggestedMoves.length !== 2;
+    if (!moveButtons.hidden) {
+      for (const move of suggestedMoves) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'primary-button';
+        button.dataset.moveId = move.id;
+        button.textContent = move.name;
+        moveButtons.append(button);
+      }
+    }
+    const recordButton = byId('record-equipment');
+    recordButton.hidden = storage || !moveButtons.hidden;
+    recordButton.textContent = suggestedMoves.length === 1 ? `记录${suggestedMoves[0].name}`
+      : suggestedMoves.length > 2 ? `选择动作（${suggestedMoves.length}）` : '记录训练';
+    details.hidden = false;
+  }
+
+  function findEquipment(query) {
+    const key = normalize(query);
+    if (!key) return [];
+    const exact = [];
+    const partial = [];
+    for (const item of equipment) {
+        const aliases = [item.code, item.name].map(normalize);
+      const context = [...item.searchTerms, ...item.primaryMuscles, item.muscleNote || ''].map(normalize);
+      if (aliases.includes(key)) exact.push(item);
+      else if (aliases.concat(context).some(term => term.includes(key))) partial.push(item);
+    }
+    return exact.concat(partial);
+  }
+
+  function showSearchResults() {
+    const matches = activeCategory
+      ? equipment.filter(item => item.searchTerms.includes(activeCategory))
+        .sort((first, second) => Number(second.category === activeCategory) - Number(first.category === activeCategory)
+          || first.code.localeCompare(second.code, 'zh-CN'))
+      : findEquipment(search.value);
+    searchResults.replaceChildren();
+    searchResults.hidden = !activeCategory && !normalize(search.value);
+    if (searchResults.hidden) return;
+    if (!matches.length) {
+      const row = document.createElement('li');
+      row.className = 'no-results';
+      row.textContent = '未找到匹配的器械';
+      searchResults.append(row);
+      return;
+    }
+    for (const item of matches) {
+      const row = document.createElement('li');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'result';
+      button.dataset.equipmentId = item.id;
+      const number = document.createElement('span');
+      number.className = 'result-id';
+      number.textContent = item.code;
+      const name = document.createElement('span');
+      name.className = 'result-name';
+      name.textContent = item.name;
+        button.append(number, name);
+        if (item.nameStatus === '待核') {
+          const status = document.createElement('small');
+          status.className = 'result-status';
+          status.textContent = '名称待核';
+          button.append(status);
+        }
+      row.append(button);
+      searchResults.append(row);
+    }
+  }
+
+  function attachMapGestures(svg, camera, onTap) {
+    const pointers = new Map();
+    const tapTolerance = 7;
+    let canTap = false;
+
+    function localPoint(event) {
+      return camera.toLocal(event.clientX, event.clientY);
+    }
+
+    function distance(first, second) {
+      return Math.hypot(first.x - second.x, first.y - second.y);
+    }
+
+    function midpoint(first, second) {
+      return { x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 };
+    }
+
+    function movePointer(event) {
+      const pointer = pointers.get(event.pointerId);
+      if (!pointer || !camera.isReady()) return;
+
+      const previous = pointer.point;
+      const next = localPoint(event);
+      if (previous.x === next.x && previous.y === next.y) return;
+
+      if (pointers.size > 1) {
+        const [first, second] = pointers.values();
+        const from = midpoint(first.point, second.point);
+        const startDistance = Math.max(1, distance(first.point, second.point));
+        pointer.point = next;
+        if (pointer === first || pointer === second) {
+          const to = midpoint(first.point, second.point);
+          const endDistance = Math.max(1, distance(first.point, second.point));
+          camera.zoomBetween(from, to, endDistance / startDistance);
+        }
+        return;
+      }
+
+      pointer.point = next;
+      if (canTap && distance(pointer.start, next) < tapTolerance) return;
+      const from = canTap ? pointer.start : previous;
+      canTap = false;
+      camera.panBy(next.x - from.x, next.y - from.y);
+    }
+
+    svg.addEventListener('pointerdown', event => {
+      if (event.button !== 0 || !camera.isReady()) return;
+
+      const point = localPoint(event);
+      canTap = pointers.size === 0;
+      pointers.set(event.pointerId, { point, start: point, target: event.target });
+      try {
+        svg.setPointerCapture(event.pointerId);
+      } catch (error) {
+        if (error.name !== 'NotFoundError') throw error;
+      }
+    });
+
+    svg.addEventListener('pointermove', movePointer);
+    svg.addEventListener('pointerup', event => {
+      const pointer = pointers.get(event.pointerId);
+      if (!pointer) return;
+      movePointer(event);
+      pointers.delete(event.pointerId);
+      if (canTap && camera.isReady()) onTap(pointer.target);
+    });
+
+    function cancelPointer(event) {
+      if (pointers.delete(event.pointerId)) canTap = false;
+    }
+
+    svg.addEventListener('pointercancel', cancelPointer);
+    svg.addEventListener('lostpointercapture', cancelPointer);
+
+    svg.addEventListener('wheel', event => {
+      if (!camera.isReady() || event.deltaY === 0) return;
+      event.preventDefault();
+      let pixels = event.deltaY;
+      if (event.deltaMode === 1) pixels *= 16;
+      if (event.deltaMode === 2) pixels *= svg.clientHeight;
+      const step = Math.max(-160, Math.min(160, pixels));
+      const point = localPoint(event);
+      camera.zoomBetween(point, point, Math.exp(-step * 0.002));
+    }, { passive: false });
+  }
+
+  const { x, y, width, height } = floorPlan.viewBox.baseVal;
+  for (const [key, value] of Object.entries({ x, y, width, height })) {
+    floorPlan.setAttribute(key, value);
+  }
+  floorPlan.setAttribute('role', 'group');
+  for (const item of equipment) {
+    const group = byId(item.id);
+    group.setAttribute('aria-pressed', 'false');
+    GymCatalog.labelSvg(group, item);
+  }
+  GymCatalog.labelFloor(floorPlan);
+  const camera = createCamera();
+  camera.reset();
+
+  for (const category of categories) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.category = category;
+    button.textContent = category;
+    button.setAttribute('aria-pressed', 'false');
+    categoryFilters.append(button);
+  }
+
+  function chooseCategory(category) {
+    activeCategory = category;
+    for (const button of categoryFilters.children) {
+      button.setAttribute('aria-pressed', String(button.dataset.category === category));
+    }
+  }
+
+  function locate(item) {
+    searchResults.hidden = true;
+    if (activeCategory) chooseCategory('');
+    search.blur();
+    showItem(item);
+    camera.focus(item.bounds);
+    byId('details-title').focus({ preventScroll: true });
+  }
+
+  function activateEquipment(target) {
+    const group = target.closest(equipmentSelector);
+    const item = group && equipmentById.get(group.id);
+    if (item) showItem(item);
+  }
+
+  attachMapGestures(svg, camera, activateEquipment);
+  svg.addEventListener('click', event => {
+    if (event.detail === 0) activateEquipment(event.target);
+  });
+  svg.addEventListener('keydown', event => {
+    if (event.target.matches(equipmentSelector) && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      activateEquipment(event.target);
+    }
+  });
+  search.addEventListener('input', event => {
+    if (activeCategory) chooseCategory('');
+    if (!event.isComposing) showSearchResults();
+  });
+  search.addEventListener('compositionend', showSearchResults);
+  search.addEventListener('focus', showSearchResults);
+  searchForm.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !event.isComposing) searchResults.hidden = true;
+  });
+  searchForm.addEventListener('submit', event => {
+    event.preventDefault();
+    const [item] = findEquipment(search.value);
+    if (item) locate(item);
+    else showSearchResults();
+  });
+  searchResults.addEventListener('click', event => {
+    const result = event.target.closest('.result');
+    if (result) locate(equipmentById.get(result.dataset.equipmentId));
+  });
+  categoryFilters.addEventListener('click', event => {
+    const button = event.target.closest('button[data-category]');
+    if (!button) return;
+    chooseCategory(button.dataset.category === activeCategory ? '' : button.dataset.category);
+    search.value = '';
+    showSearchResults();
+  });
+  document.addEventListener('pointerdown', event => {
+    if (!searchForm.contains(event.target) && !categoryFilters.contains(event.target) && !searchResults.contains(event.target)) {
+      searchResults.hidden = true;
+      if (activeCategory) chooseCategory('');
+    }
+  });
+  byId('close-details').addEventListener('click', () => {
+    details.hidden = true;
+    selectedGroup?.focus({ preventScroll: true });
+  });
+  byId('zoom-in').addEventListener('click', () => camera.zoomBy(1.5));
+  byId('zoom-out').addEventListener('click', () => camera.zoomBy(1 / 1.5));
+  reset.addEventListener('click', () => {
+    details.hidden = true;
+    searchResults.hidden = true;
+    search.value = '';
+    chooseCategory('');
+    deselect();
+    camera.reset();
+  });
+
+  GymJournal.mount({ equipment: equipment.filter(item => item.category !== '收纳'), element: journal });
+  function setView(showJournal, item, moveId) {
+    byId('view-map').setAttribute('aria-pressed', String(!showJournal));
+    byId('view-journal').setAttribute('aria-pressed', String(showJournal));
+    searchResults.hidden = true;
+    mapPanel.hidden = showJournal;
+    journal.hidden = !showJournal;
+    if (showJournal) GymJournal.open(item, moveId);
+  }
+  byId('view-map').addEventListener('click', () => setView(false));
+  byId('view-journal').addEventListener('click', () => setView(true));
+  byId('record-equipment').addEventListener('click', () => {
+    if (selectedGroup) setView(true, equipmentById.get(selectedGroup.id));
+  });
+  byId('details-moves').addEventListener('click', event => {
+    const button = event.target.closest('button[data-move-id]');
+    if (button && selectedGroup) setView(true, equipmentById.get(selectedGroup.id), button.dataset.moveId);
+  });
+})();
+  </script>
+</body>
+</html>
