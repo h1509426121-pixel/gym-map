@@ -334,6 +334,7 @@
   camera.reset();
 
   for (const category of categories) {
+    if (!equipment.some(item => item.category === category)) continue;
     const button = document.createElement('button');
     button.type = 'button';
     button.dataset.category = category;

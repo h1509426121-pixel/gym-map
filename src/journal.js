@@ -216,7 +216,7 @@
   function setText(set) {
     const reps = set.reps === null ? '次数未记' : `${set.reps} 次${set.perSide ? '／每侧' : ''}`;
     const complete = set.reps !== null && (!weightTypes[set.mode].field || set.weight != null);
-    return `${weightText(set)}${complete ? ' × ' : ' · '}${reps}`;
+    return [`${weightText(set)}${complete ? ' × ' : ' · '}${reps}`, set.note].filter(Boolean).join(' · ');
   }
 
   function node(tag, className, content) {
@@ -1310,6 +1310,7 @@
         equipmentId: sourceId, perSide: Boolean(item.perSide),
         updatedAt: newId(),
       };
+      if (oldSet?.note) set.note = oldSet.note;
       if ((set.weight !== null && !Number.isFinite(set.weight))
           || (set.reps !== null && !Number.isInteger(set.reps))) return;
       if (weightTypes[mode].field && set.weight === null && set.reps === null && !oldSet) {
@@ -1412,7 +1413,7 @@
         counts.set(group, number);
         rows.push([
           set.day, person().name, movementName(set), number, weightTypes[set.mode].name,
-          set.weight, set.reps, pointOf(set)?.code ?? '', set.perSide ? '每侧' : '', '',
+          set.weight, set.reps, pointOf(set)?.code ?? '', set.perSide ? '每侧' : '', set.note,
         ]);
       }
       for (const mark of marks) {

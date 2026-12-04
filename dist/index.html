@@ -831,10 +831,10 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 <text x="1190.0" y="682.0" font-size="22" text-anchor="middle" style="fill:#edf2f5">E05</text>
 <text x="1190.0" y="706.0" font-size="14" text-anchor="middle" style="fill:#edf2f5">挂片夹胸机</text>
 </g>
-<g id="eq-34" class="equipment" data-code="E06" data-legacy="34" tabindex="0" role="button" aria-label="E06 坐姿推举机"><title>E06 坐姿推举机（原34）</title>
+<g id="eq-34" class="equipment" data-code="E06" data-legacy="34" tabindex="0" role="button" aria-label="E06 坐姿推胸机"><title>E06 坐姿推胸机（原34）</title>
 <rect x="1265.0" y="625.0" width="110.0" height="130.0" rx="4" fill="#362d20" stroke="#c28b40" stroke-width="2" stroke-dasharray="6 4"/>
 <text x="1320.0" y="682.0" font-size="22" text-anchor="middle" style="fill:#edf2f5">E06</text>
-<text x="1320.0" y="706.0" font-size="14" text-anchor="middle" style="fill:#edf2f5">坐姿推举机</text>
+<text x="1320.0" y="706.0" font-size="14" text-anchor="middle" style="fill:#edf2f5">坐姿推胸机</text>
 </g>
 <g id="eq-29" class="equipment" data-code="F01" data-legacy="29" tabindex="0" role="button" aria-label="F01 室内侧杠铃卧推架"><title>F01 室内侧杠铃卧推架（原29）</title>
 <rect x="1407.5" y="625.0" width="165.0" height="140.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
@@ -2096,13 +2096,17 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       "legacyCodes": [
         "34"
       ],
-      "name": "坐姿推举机",
-      "primaryMuscles": [],
-      "muscleNote": "胸或肩推举（现场核对后确认）",
+      "name": "坐姿推胸机",
+      "actionName": "坐姿器械推胸",
+      "primaryMuscles": [
+        "胸大肌",
+        "肱三头肌"
+      ],
+      "muscleNote": "胸大肌、肱三头肌",
       "floor": 2,
       "zone": "E",
       "category": "machine",
-      "nameStatus": "待核",
+      "nameStatus": "已确认",
       "modelStatus": "待核",
       "locationStatus": "示意位置，未实测",
       "bounds": {
@@ -2482,7 +2486,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
   // The order in each group follows the agreed numbering. Append future entries
   // to their group so the displayed codes of existing equipment stay stable.
   const groups = {
-    胸: ['A04', 'A09', 'D04', 'B06', 'E05', 'F01', 'F02'],
+    胸: ['A04', 'A09', 'D04', 'B06', 'E05', 'F01', 'F02', 'E06'],
     背: ['A08', 'A02', 'D02', 'B02-1', 'B02-2', 'B03', 'B02-3', 'B04', 'C01', 'C04', 'C02', 'C03', 'C06', 'A05'],
     肩: ['A06', 'D03', 'D05'],
     腿: ['A07', 'B01', 'E01', 'B05', 'E04'],
@@ -2492,7 +2496,6 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
     综合: ['D01', 'B02-4', 'B02', 'G07', 'G08'],
     自由: ['G03', 'G05', 'G06', 'G02'],
     收纳: ['F03'],
-    待核: ['E06'],
   };
 
   const categoryNames = {
@@ -2773,7 +2776,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
   function setText(set) {
     const reps = set.reps === null ? '次数未记' : `${set.reps} 次${set.perSide ? '／每侧' : ''}`;
     const complete = set.reps !== null && (!weightTypes[set.mode].field || set.weight != null);
-    return `${weightText(set)}${complete ? ' × ' : ' · '}${reps}`;
+    return [`${weightText(set)}${complete ? ' × ' : ' · '}${reps}`, set.note].filter(Boolean).join(' · ');
   }
 
   function node(tag, className, content) {
@@ -3867,6 +3870,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
         equipmentId: sourceId, perSide: Boolean(item.perSide),
         updatedAt: newId(),
       };
+      if (oldSet?.note) set.note = oldSet.note;
       if ((set.weight !== null && !Number.isFinite(set.weight))
           || (set.reps !== null && !Number.isInteger(set.reps))) return;
       if (weightTypes[mode].field && set.weight === null && set.reps === null && !oldSet) {
@@ -3969,7 +3973,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
         counts.set(group, number);
         rows.push([
           set.day, person().name, movementName(set), number, weightTypes[set.mode].name,
-          set.weight, set.reps, pointOf(set)?.code ?? '', set.perSide ? '每侧' : '', '',
+          set.weight, set.reps, pointOf(set)?.code ?? '', set.perSide ? '每侧' : '', set.note,
         ]);
       }
       for (const mark of marks) {
@@ -4614,6 +4618,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
   camera.reset();
 
   for (const category of categories) {
+    if (!equipment.some(item => item.category === category)) continue;
     const button = document.createElement('button');
     button.type = 'button';
     button.dataset.category = category;

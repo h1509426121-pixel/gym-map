@@ -325,10 +325,10 @@
 <text x="1190.0" y="682.0" font-size="22" text-anchor="middle" style="fill:#edf2f5">E05</text>
 <text x="1190.0" y="706.0" font-size="14" text-anchor="middle" style="fill:#edf2f5">挂片夹胸机</text>
 </g>
-<g id="eq-34" class="equipment" data-code="E06" data-legacy="34" tabindex="0" role="button" aria-label="E06 坐姿推举机"><title>E06 坐姿推举机（原34）</title>
+<g id="eq-34" class="equipment" data-code="E06" data-legacy="34" tabindex="0" role="button" aria-label="E06 坐姿推胸机"><title>E06 坐姿推胸机（原34）</title>
 <rect x="1265.0" y="625.0" width="110.0" height="130.0" rx="4" fill="#362d20" stroke="#c28b40" stroke-width="2" stroke-dasharray="6 4"/>
 <text x="1320.0" y="682.0" font-size="22" text-anchor="middle" style="fill:#edf2f5">E06</text>
-<text x="1320.0" y="706.0" font-size="14" text-anchor="middle" style="fill:#edf2f5">坐姿推举机</text>
+<text x="1320.0" y="706.0" font-size="14" text-anchor="middle" style="fill:#edf2f5">坐姿推胸机</text>
 </g>
 <g id="eq-29" class="equipment" data-code="F01" data-legacy="29" tabindex="0" role="button" aria-label="F01 室内侧杠铃卧推架"><title>F01 室内侧杠铃卧推架（原29）</title>
 <rect x="1407.5" y="625.0" width="165.0" height="140.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>

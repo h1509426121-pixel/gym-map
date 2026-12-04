@@ -1090,13 +1090,17 @@
       "legacyCodes": [
         "34"
       ],
-      "name": "坐姿推举机",
-      "primaryMuscles": [],
-      "muscleNote": "胸或肩推举（现场核对后确认）",
+      "name": "坐姿推胸机",
+      "actionName": "坐姿器械推胸",
+      "primaryMuscles": [
+        "胸大肌",
+        "肱三头肌"
+      ],
+      "muscleNote": "胸大肌、肱三头肌",
       "floor": 2,
       "zone": "E",
       "category": "machine",
-      "nameStatus": "待核",
+      "nameStatus": "已确认",
       "modelStatus": "待核",
       "locationStatus": "示意位置，未实测",
       "bounds": {

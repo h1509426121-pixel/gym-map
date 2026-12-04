@@ -4,7 +4,7 @@
   // The order in each group follows the agreed numbering. Append future entries
   // to their group so the displayed codes of existing equipment stay stable.
   const groups = {
-    胸: ['A04', 'A09', 'D04', 'B06', 'E05', 'F01', 'F02'],
+    胸: ['A04', 'A09', 'D04', 'B06', 'E05', 'F01', 'F02', 'E06'],
     背: ['A08', 'A02', 'D02', 'B02-1', 'B02-2', 'B03', 'B02-3', 'B04', 'C01', 'C04', 'C02', 'C03', 'C06', 'A05'],
     肩: ['A06', 'D03', 'D05'],
     腿: ['A07', 'B01', 'E01', 'B05', 'E04'],
@@ -14,7 +14,6 @@
     综合: ['D01', 'B02-4', 'B02', 'G07', 'G08'],
     自由: ['G03', 'G05', 'G06', 'G02'],
     收纳: ['F03'],
-    待核: ['E06'],
   };
 
   const categoryNames = {
