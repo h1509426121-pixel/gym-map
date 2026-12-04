@@ -444,8 +444,6 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 .journal-sync-status[data-state="error"] { color: var(--danger); }
 .journal-sync-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
 .journal-sync-actions .journal-quiet { min-height: 36px; padding: 5px 10px; font-size: .8125rem; }
-.journal-sync-form-extra { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
-.journal-sync-form-extra .journal-quiet { min-height: 36px; padding: 5px 10px; color: var(--danger); font-size: .8125rem; }
 @media (max-width: 41.99rem) {
   .journal-picker { margin: auto 12px 10px; padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
 }

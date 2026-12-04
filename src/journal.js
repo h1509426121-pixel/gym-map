@@ -4,7 +4,8 @@
   const syncConfig = {
     url: 'https://imamiqvdqyhhxbzabnao.supabase.co',
     publishableKey: 'sb_publishable_fHXqlbBUM2WFbl2mHdja6w_AqmoT0bW',
-    passcodeKey: 'gym-map-sync-passcode-v1',
+    defaultPasscode: 'gym-frj3sy',
+    connectedKey: 'gym-map-sync-connected-v1',
     seqKey: 'gym-map-sync-seq-v1',
     queueKey: 'gym-map-sync-queue-v1',
     pollMs: 4000,
@@ -279,19 +280,9 @@
         <div class="journal-sync-row">
           <p class="journal-sync-status" id="journal-sync-status" role="status"></p>
           <div class="journal-sync-actions">
-            <button class="journal-quiet" type="button" id="journal-sync-now" hidden>立即同步</button>
-            <button class="journal-quiet" type="button" id="journal-sync-toggle" aria-expanded="false" aria-controls="journal-sync-form">开启云端同步</button>
+            <button class="journal-quiet" type="button" id="journal-sync-now">立即同步</button>
           </div>
         </div>
-        <form class="journal-inline-form" id="journal-sync-form" hidden>
-          <label for="journal-sync-passcode">团队口令（你和同事输入同一个口令即可同步保存与删除）</label>
-          <input type="text" id="journal-sync-passcode" maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="输入团队口令" required>
-          <button class="journal-quiet" type="submit" id="journal-sync-connect">连接云端</button>
-          <div class="journal-sync-form-extra">
-            <button class="journal-quiet" type="button" id="journal-sync-disconnect" hidden>退出云端同步</button>
-          </div>
-          <p class="journal-feedback" id="journal-sync-feedback" role="status"></p>
-        </form>
       </section>
       <section id="journal-log" class="journal-log" aria-labelledby="journal-heading">
         <div class="journal-day-head">
@@ -444,7 +435,7 @@
           <p class="journal-feedback" id="journal-correction-feedback" role="status" aria-live="polite"></p>
         </form>
       </dialog>
-      <p class="journal-device-note" id="journal-device-note">训练记录保存在此浏览器；输入团队口令后可多设备云端同步</p>`;
+      <p class="journal-device-note" id="journal-device-note">训练记录自动云端同步，并保留当前浏览器本地缓存</p>`;
 
     const get = name => element.querySelector('#journal-' + name);
     const controls = Object.fromEntries([
@@ -458,8 +449,7 @@
       'source-label', 'source-row', 'source', 'value-origin', 'return-today', 'reps-label', 'mark-action',
       'history-movement', 'correction', 'correction-form', 'correction-profile', 'correction-date',
       'correction-move', 'correction-point', 'correction-handling', 'correction-feedback',
-      'sync-status', 'sync-now', 'sync-toggle', 'sync-form', 'sync-passcode', 'sync-connect',
-      'sync-disconnect', 'sync-feedback', 'device-note',
+      'sync-status', 'sync-now', 'device-note',
     ].map(name => [name, get(name)]));
 
     const person = () => data.profiles.find(profile => profile.id === profileId) ?? self;
@@ -524,7 +514,7 @@
       try {
         if (navigator.locks?.request) await navigator.locks.request(storageKey, write);
         else write();
-        if (diffOps.length && readSyncPasscode()) {
+        if (diffOps.length) {
           enqueueSyncOps(diffOps);
           void syncNow({ interactive: true });
         }
@@ -1476,8 +1466,8 @@
     let syncState = 'idle';
     let syncTimeLabel = '';
 
-    const readSyncPasscode = () => {
-      try { return localStorage.getItem(syncConfig.passcodeKey) || ''; } catch { return ''; }
+    const readSyncConnected = () => {
+      try { return Boolean(localStorage.getItem(syncConfig.connectedKey)); } catch { return false; }
     };
     const readLastSeq = () => Number(readStorageJson(syncConfig.seqKey, 0)) || 0;
     const readSyncQueue = () => {
@@ -1491,21 +1481,9 @@
     }
 
     function updateSyncUi(interactiveError = false) {
-      const passcode = readSyncPasscode();
       const pendingCount = queueCount();
-      controls['sync-now'].hidden = !passcode;
-      controls['sync-disconnect'].hidden = !passcode;
-      controls['sync-toggle'].textContent = passcode ? '口令' : '开启云端同步';
-      controls['sync-passcode'].placeholder = passcode ? '已连接；可输入新口令验证' : '输入团队口令';
       controls['sync-status'].dataset.state = '';
-      if (!passcode) {
-        controls['sync-status'].textContent = '仅保存在当前手机浏览器';
-        return;
-      }
-      if (syncState === 'invalid') {
-        controls['sync-status'].textContent = '口令已失效，请重新验证';
-        controls['sync-status'].dataset.state = 'error';
-      } else if (syncState === 'offline') {
+      if (syncState === 'offline') {
         controls['sync-status'].textContent = pendingCount ? `离线 · 待同步 ${pendingCount} 项` : '离线 · 已保存在本机';
         if (interactiveError) controls['sync-status'].dataset.state = 'error';
       } else if (syncState === 'syncing') {
@@ -1514,7 +1492,7 @@
         controls['sync-status'].textContent = syncTimeLabel ? `✓ 云端已同步 · ${syncTimeLabel}` : '✓ 云端已同步';
         controls['sync-status'].dataset.state = 'success';
       } else {
-        controls['sync-status'].textContent = pendingCount ? `待同步 ${pendingCount} 项` : '已开启云端同步';
+        controls['sync-status'].textContent = pendingCount ? `待同步 ${pendingCount} 项` : '正在连接云端同步…';
       }
     }
 
@@ -1623,32 +1601,31 @@
     }
 
     async function performSync(interactive) {
-      const passcode = readSyncPasscode();
-      if (!passcode) {
-        syncState = 'idle';
-        updateSyncUi();
-        return;
-      }
-      if (syncState === 'invalid' && !interactive) return;
+      const passcode = syncConfig.defaultPasscode;
       if (interactive || queueCount() > 0 || syncState === 'idle') {
         syncState = 'syncing';
         updateSyncUi();
       }
       try {
-        await flushSyncQueue(passcode);
-        const res = await gymRpc('gym_pull', { p_since_seq: readLastSeq() }, passcode);
-        await mergeRemoteResult(res, false);
+        if (!readSyncConnected() && readLastSeq() === 0) {
+          const initial = await gymRpc('gym_pull', { p_since_seq: 0 }, passcode);
+          await mergeRemoteResult(initial, true);
+          writeStorageValue(syncConfig.connectedKey, '1');
+        }
+        if (queueCount() > 0) {
+          await flushSyncQueue(passcode);
+          const after = await gymRpc('gym_pull', { p_since_seq: readLastSeq() }, passcode);
+          await mergeRemoteResult(after, false);
+        } else if (readSyncConnected() || readLastSeq() > 0) {
+          const res = await gymRpc('gym_pull', { p_since_seq: readLastSeq() }, passcode);
+          await mergeRemoteResult(res, false);
+        }
         syncState = 'synced';
         syncTimeLabel = formatSyncClock();
         updateSyncUi();
-      } catch (error) {
-        if (error?.code === '42501' || error?.status === 401 || error?.message === 'INVALID_PASSCODE') {
-          syncState = 'invalid';
-          updateSyncUi(true);
-        } else {
-          syncState = 'offline';
-          updateSyncUi(interactive);
-        }
+      } catch {
+        syncState = 'offline';
+        updateSyncUi(interactive);
       }
     }
 
@@ -1672,49 +1649,10 @@
       return syncInFlight;
     }
 
-    controls['sync-toggle'].addEventListener('click', () => {
-      feedback('', false, controls['sync-feedback']);
-      toggleForm(controls['sync-form'], controls['sync-toggle'], controls['sync-passcode'], controls['sync-form'].hidden);
-    });
     controls['sync-now'].addEventListener('click', () => { void syncNow({ interactive: true }); });
-    controls['sync-disconnect'].addEventListener('click', () => {
-      writeStorageValue(syncConfig.passcodeKey, null);
-      writeStorageValue(syncConfig.seqKey, null);
-      writeStorageValue(syncConfig.queueKey, null);
-      syncState = 'idle';
-      syncTimeLabel = '';
-      controls['sync-form'].reset();
-      feedback('', false, controls['sync-feedback']);
-      toggleForm(controls['sync-form'], controls['sync-toggle'], controls['sync-passcode'], false);
-      updateSyncUi();
-    });
-    controls['sync-form'].addEventListener('submit', async event => {
-      event.preventDefault();
-      const passcode = controls['sync-passcode'].value.trim();
-      if (!passcode) return;
-      controls['sync-connect'].disabled = true;
-      feedback('正在验证口令并拉取记录…', false, controls['sync-feedback']);
-      try {
-        const res = await gymRpc('gym_pull', { p_since_seq: 0 }, passcode);
-        const switching = readSyncPasscode() !== passcode;
-        writeStorageValue(syncConfig.passcodeKey, passcode);
-        if (switching) writeStorageValue(syncConfig.seqKey, 0);
-        await mergeRemoteResult(res, true);
-        controls['sync-form'].reset();
-        feedback('', false, controls['sync-feedback']);
-        toggleForm(controls['sync-form'], controls['sync-toggle'], controls['sync-passcode'], false);
-        syncState = 'idle';
-        await syncNow({ interactive: true });
-      } catch (error) {
-        const invalid = error?.code === '42501' || error?.status === 401 || error?.message === 'INVALID_PASSCODE';
-        feedback(invalid ? '口令不对，请核对后重试。' : '连接云端失败，请检查网络后重试。', true, controls['sync-feedback']);
-      } finally {
-        controls['sync-connect'].disabled = false;
-      }
-    });
 
     window.addEventListener('storage', event => {
-      if (event.key === syncConfig.passcodeKey || event.key === syncConfig.queueKey) updateSyncUi();
+      if (event.key === syncConfig.queueKey || event.key === syncConfig.connectedKey) updateSyncUi();
       if (event.key !== storageKey && event.key !== null) return;
       refresh();
       render();
@@ -1728,7 +1666,7 @@
       }
     });
     setInterval(() => {
-      if (document.visibilityState === 'visible' && readSyncPasscode()) void syncNow();
+      if (document.visibilityState === 'visible') void syncNow();
     }, syncConfig.pollMs);
     refresh();
     try {
@@ -1743,7 +1681,7 @@
     suggestSet();
     render();
     updateSyncUi();
-    if (readSyncPasscode()) void syncNow();
+    void syncNow();
 
     return {
       open(record, moveId) {
@@ -1766,7 +1704,7 @@
           updateToday();
           render();
         }
-        if (readSyncPasscode()) void syncNow();
+        void syncNow();
       },
     };
   }
