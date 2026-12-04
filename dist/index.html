@@ -439,6 +439,21 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 .journal-correction-backup { margin-top: 8px; color: var(--muted); font-size: .8125rem; }
 .journal-correction-backup summary { min-height: 36px; cursor: pointer; }
 .journal-picker-footer { border-top: 1px solid var(--line); padding-top: 8px; }
+.journal-sync {
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  margin-bottom: 11px;
+}
+.journal-sync-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.journal-sync-status { font-size: .8125rem; color: var(--muted); }
+.journal-sync-status[data-state="success"] { color: #23663d; }
+.journal-sync-status[data-state="error"] { color: var(--danger); }
+.journal-sync-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.journal-sync-actions .journal-quiet { min-height: 36px; padding: 5px 10px; font-size: .8125rem; }
+.journal-sync-form-extra { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
+.journal-sync-form-extra .journal-quiet { min-height: 36px; padding: 5px 10px; color: var(--danger); font-size: .8125rem; }
 @media (max-width: 41.99rem) {
   .journal-picker { margin: auto 12px 10px; padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
 }
@@ -2502,6 +2517,15 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 (() => {
   const storageKey = 'gym-map-training-v1';
   const profileKey = 'gym-map-selected-trainee';
+  const syncConfig = {
+    url: 'https://imamiqvdqyhhxbzabnao.supabase.co',
+    publishableKey: 'sb_publishable_fHXqlbBUM2WFbl2mHdja6w_AqmoT0bW',
+    passcodeKey: 'gym-map-sync-passcode-v1',
+    seqKey: 'gym-map-sync-seq-v1',
+    queueKey: 'gym-map-sync-queue-v1',
+    pollMs: 4000,
+    timeoutMs: 10000,
+  };
   const self = { id: 'self', name: '我' };
   const weightTypes = {
     total: { name: '重量', field: '重量（kg）', increment: 2.5 },
@@ -2590,10 +2614,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
     return { profiles: [self], movements: [], sets: [], activities: [], correctionBackups: [] };
   }
 
-  function readData(aliases) {
-    const raw = localStorage.getItem(storageKey);
-    if (!raw) return emptyData();
-    const data = JSON.parse(raw);
+  function normalizeData(data, aliases) {
     if (!Array.isArray(data.profiles) || !Array.isArray(data.movements) || !Array.isArray(data.sets)) {
       throw new Error('无法读取此浏览器中的训练记录');
     }
@@ -2601,6 +2622,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
     if (!Array.isArray(data.activities)) throw new Error('无法读取只记动作的训练记录');
     if (data.correctionBackups === undefined) data.correctionBackups = [];
     if (!Array.isArray(data.correctionBackups)) throw new Error('无法读取训练记录的更正备份');
+    if (!data.profiles.some(profile => profile.id === self.id)) data.profiles.unshift(self);
     for (const entry of [...data.sets, ...data.activities]) {
       const alias = aliases.get(entry.movementId);
       if (!alias) continue;
@@ -2611,6 +2633,92 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       backup.movementId = aliases.get(backup.movementId) ?? backup.movementId;
     }
     return data;
+  }
+
+  function readData(aliases) {
+    const raw = localStorage.getItem(storageKey);
+    if (!raw) return emptyData();
+    return normalizeData(JSON.parse(raw), aliases);
+  }
+
+  function backupItemId(backup) {
+    return backup.id ?? `${backup.day}|${backup.profileId}|${backup.movementId}|${backup.sets?.[0]?.id ?? ''}|${backup.sets?.length ?? 0}`;
+  }
+
+  function snapshotItems(source) {
+    const map = new Map();
+    const put = (kind, itemId, payload) => {
+      map.set(`${kind}:${itemId}`, { kind, item_id: itemId, payload, serialized: JSON.stringify(payload) });
+    };
+    for (const profile of source.profiles) {
+      if (profile.id !== self.id) put('profile', profile.id, profile);
+    }
+    for (const item of source.movements) put('movement', item.id, item);
+    for (const set of source.sets) put('set', set.id, set);
+    for (const activity of source.activities) put('activity', activity.id, activity);
+    for (const backup of source.correctionBackups) put('backup', backupItemId(backup), backup);
+    return map;
+  }
+
+  function diffSnapshots(before, after) {
+    const ops = [];
+    for (const [key, next] of after) {
+      const prev = before.get(key);
+      if (!prev || prev.serialized !== next.serialized) {
+        ops.push({ kind: next.kind, item_id: next.item_id, deleted: false, payload: next.payload });
+      }
+    }
+    for (const [key, prev] of before) {
+      if (!after.has(key)) {
+        ops.push({ kind: prev.kind, item_id: prev.item_id, deleted: true });
+      }
+    }
+    return ops;
+  }
+
+  function readStorageJson(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  function writeStorageValue(key, value) {
+    try {
+      if (value == null) localStorage.removeItem(key);
+      else localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
+    } catch { /* Ignore storage quota or private mode restrictions. */ }
+  }
+
+  async function gymRpc(name, body, passcode) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), syncConfig.timeoutMs);
+    try {
+      const response = await fetch(`${syncConfig.url}/rest/v1/rpc/${name}`, {
+        method: 'POST',
+        headers: {
+          apikey: syncConfig.publishableKey,
+          'Content-Type': 'application/json',
+          'x-gym-passcode': passcode,
+        },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      });
+      const text = await response.text();
+      let payload = null;
+      try { payload = text ? JSON.parse(text) : null; } catch { payload = null; }
+      if (!response.ok) {
+        const error = new Error(payload?.message || `HTTP ${response.status}`);
+        error.code = payload?.code || '';
+        error.status = response.status;
+        throw error;
+      }
+      return payload;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   function weightText(set) {
@@ -2683,6 +2791,24 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
           <p class="journal-feedback" id="journal-profile-feedback" role="status"></p>
         </form>
       </div>
+      <section class="journal-sync" id="journal-sync" aria-label="云端同步">
+        <div class="journal-sync-row">
+          <p class="journal-sync-status" id="journal-sync-status" role="status"></p>
+          <div class="journal-sync-actions">
+            <button class="journal-quiet" type="button" id="journal-sync-now" hidden>立即同步</button>
+            <button class="journal-quiet" type="button" id="journal-sync-toggle" aria-expanded="false" aria-controls="journal-sync-form">开启云端同步</button>
+          </div>
+        </div>
+        <form class="journal-inline-form" id="journal-sync-form" hidden>
+          <label for="journal-sync-passcode">团队口令（你和同事输入同一个口令即可同步保存与删除）</label>
+          <input type="text" id="journal-sync-passcode" maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="输入团队口令" required>
+          <button class="journal-quiet" type="submit" id="journal-sync-connect">连接云端</button>
+          <div class="journal-sync-form-extra">
+            <button class="journal-quiet" type="button" id="journal-sync-disconnect" hidden>退出云端同步</button>
+          </div>
+          <p class="journal-feedback" id="journal-sync-feedback" role="status"></p>
+        </form>
+      </section>
       <section id="journal-log" class="journal-log" aria-labelledby="journal-heading">
         <div class="journal-day-head">
           <div>
@@ -2834,7 +2960,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
           <p class="journal-feedback" id="journal-correction-feedback" role="status" aria-live="polite"></p>
         </form>
       </dialog>
-      <p class="journal-device-note">训练记录保存在此浏览器</p>`;
+      <p class="journal-device-note" id="journal-device-note">训练记录保存在此浏览器；输入团队口令后可多设备云端同步</p>`;
 
     const get = name => element.querySelector('#journal-' + name);
     const controls = Object.fromEntries([
@@ -2848,6 +2974,8 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       'source-label', 'source-row', 'source', 'value-origin', 'return-today', 'reps-label', 'mark-action',
       'history-movement', 'correction', 'correction-form', 'correction-profile', 'correction-date',
       'correction-move', 'correction-point', 'correction-handling', 'correction-feedback',
+      'sync-status', 'sync-now', 'sync-toggle', 'sync-form', 'sync-passcode', 'sync-connect',
+      'sync-disconnect', 'sync-feedback', 'device-note',
     ].map(name => [name, get(name)]));
 
     const person = () => data.profiles.find(profile => profile.id === profileId) ?? self;
@@ -2899,15 +3027,23 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       if (pending) return false;
       pending = true;
       controls['save-set'].disabled = true;
+      let diffOps = [];
       const write = () => {
         const next = readData(aliases);
+        const before = snapshotItems(next);
         change(next);
+        const after = snapshotItems(next);
+        diffOps = diffSnapshots(before, after);
         localStorage.setItem(storageKey, JSON.stringify(next));
         data = next;
       };
       try {
         if (navigator.locks?.request) await navigator.locks.request(storageKey, write);
         else write();
+        if (diffOps.length && readSyncPasscode()) {
+          enqueueSyncOps(diffOps);
+          void syncNow({ interactive: true });
+        }
         return true;
       } catch (error) {
         feedback(error instanceof JournalError ? error.message : '未能保存。请检查浏览器存储设置后重试。', true, errorTarget);
@@ -2925,6 +3061,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
     }
 
     function renderOptions() {
+      if (!data.profiles.some(profile => profile.id === profileId)) profileId = self.id;
       controls.profile.replaceChildren();
       for (const profile of data.profiles) appendOption(controls.profile, profile.id, profile.name);
       controls.profile.value = profileId;
@@ -3481,7 +3618,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
         for (const backup of backups) Object.assign(backup, destination);
         const originalSets = next.sets.filter(set => matchesDayMove(set, original));
         if (choice !== 'keep' && originalSets.length) {
-          next.correctionBackups.push({ ...destination, sets: originalSets.map(set => ({ ...set })) });
+          next.correctionBackups.push({ id: newId(), ...destination, sets: originalSets.map(set => ({ ...set })) });
         }
         if (choice === 'archive') {
           next.sets = next.sets.filter(set => !matchesDayMove(set, original));
@@ -3848,14 +3985,267 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       }
     });
 
+    let opCounter = 0;
+    let syncInFlight = null;
+    let rerunSync = false;
+    let rerunInteractive = false;
+    let syncState = 'idle';
+    let syncTimeLabel = '';
+
+    const readSyncPasscode = () => {
+      try { return localStorage.getItem(syncConfig.passcodeKey) || ''; } catch { return ''; }
+    };
+    const readLastSeq = () => Number(readStorageJson(syncConfig.seqKey, 0)) || 0;
+    const readSyncQueue = () => {
+      const stored = readStorageJson(syncConfig.queueKey, {});
+      return stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {};
+    };
+    const queueCount = () => Object.keys(readSyncQueue()).length;
+
+    function formatSyncClock(date = new Date()) {
+      return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+    }
+
+    function updateSyncUi(interactiveError = false) {
+      const passcode = readSyncPasscode();
+      const pendingCount = queueCount();
+      controls['sync-now'].hidden = !passcode;
+      controls['sync-disconnect'].hidden = !passcode;
+      controls['sync-toggle'].textContent = passcode ? '口令' : '开启云端同步';
+      controls['sync-passcode'].placeholder = passcode ? '已连接；可输入新口令验证' : '输入团队口令';
+      controls['sync-status'].dataset.state = '';
+      if (!passcode) {
+        controls['sync-status'].textContent = '仅保存在当前手机浏览器';
+        return;
+      }
+      if (syncState === 'invalid') {
+        controls['sync-status'].textContent = '口令已失效，请重新验证';
+        controls['sync-status'].dataset.state = 'error';
+      } else if (syncState === 'offline') {
+        controls['sync-status'].textContent = pendingCount ? `离线 · 待同步 ${pendingCount} 项` : '离线 · 已保存在本机';
+        if (interactiveError) controls['sync-status'].dataset.state = 'error';
+      } else if (syncState === 'syncing') {
+        controls['sync-status'].textContent = pendingCount ? `正在同步 ${pendingCount} 项…` : '正在同步…';
+      } else if (syncState === 'synced') {
+        controls['sync-status'].textContent = syncTimeLabel ? `✓ 云端已同步 · ${syncTimeLabel}` : '✓ 云端已同步';
+        controls['sync-status'].dataset.state = 'success';
+      } else {
+        controls['sync-status'].textContent = pendingCount ? `待同步 ${pendingCount} 项` : '已开启云端同步';
+      }
+    }
+
+    function enqueueSyncOps(ops) {
+      if (!ops.length) return;
+      const queue = readSyncQueue();
+      for (const op of ops) {
+        queue[`${op.kind}:${op.item_id}`] = { ...op, ver: `${Date.now()}-${++opCounter}` };
+      }
+      writeStorageValue(syncConfig.queueKey, queue);
+      updateSyncUi();
+    }
+
+    function applyItemsToData(target, remoteItems, skipKeys) {
+      const maps = {
+        profile: new Map(target.profiles.filter(profile => profile.id !== self.id).map(profile => [profile.id, profile])),
+        movement: new Map(target.movements.map(item => [item.id, item])),
+        set: new Map(target.sets.map(set => [set.id, set])),
+        activity: new Map(target.activities.map(entry => [entry.id, entry])),
+        backup: new Map(target.correctionBackups.map(backup => [backupItemId(backup), backup])),
+      };
+      let changed = false;
+      for (const item of remoteItems) {
+        const key = `${item.kind}:${item.item_id}`;
+        if (skipKeys.has(key)) continue;
+        const map = maps[item.kind];
+        if (!map) continue;
+        if (item.deleted) {
+          if (map.delete(item.item_id)) changed = true;
+        } else if (item.payload && typeof item.payload === 'object') {
+          const nextValue = item.kind === 'backup' && !item.payload.id
+            ? { id: item.item_id, ...item.payload }
+            : item.payload;
+          const prev = map.get(item.item_id);
+          if (!prev || JSON.stringify(prev) !== JSON.stringify(nextValue)) {
+            map.set(item.item_id, nextValue);
+            changed = true;
+          }
+        }
+      }
+      if (!changed) return false;
+      target.profiles = [self, ...maps.profile.values()];
+      target.movements = [...maps.movement.values()];
+      target.sets = [...maps.set.values()];
+      target.activities = [...maps.activity.values()];
+      target.correctionBackups = [...maps.backup.values()];
+      normalizeData(target, aliases);
+      return true;
+    }
+
+    async function flushSyncQueue(passcode) {
+      while (true) {
+        const queue = readSyncQueue();
+        const entries = Object.entries(queue);
+        if (!entries.length) break;
+        const batch = entries.slice(0, 200);
+        const payloadOps = batch.map(([, op]) => ({
+          kind: op.kind,
+          item_id: op.item_id,
+          deleted: Boolean(op.deleted),
+          payload: op.deleted ? {} : op.payload,
+        }));
+        await gymRpc('gym_push', { p_ops: payloadOps }, passcode);
+        const latestQueue = readSyncQueue();
+        for (const [key, sentOp] of batch) {
+          if (latestQueue[key]?.ver === sentOp.ver) delete latestQueue[key];
+        }
+        writeStorageValue(syncConfig.queueKey, latestQueue);
+      }
+    }
+
+    async function mergeRemoteResult(res, mergeLocalUnsynced = false) {
+      const remoteItems = Array.isArray(res?.items) ? res.items : [];
+      const serverSeq = Number(res?.server_seq ?? 0) || 0;
+      let changed = false;
+      const runMerge = () => {
+        const next = readData(aliases);
+        const queue = readSyncQueue();
+        if (mergeLocalUnsynced) {
+          const remoteKeys = new Set(remoteItems.filter(item => !item.deleted).map(item => `${item.kind}:${item.item_id}`));
+          const uploadOps = [];
+          for (const [key, entry] of snapshotItems(next)) {
+            if (!remoteKeys.has(key) && !queue[key]) {
+              uploadOps.push({ kind: entry.kind, item_id: entry.item_id, deleted: false, payload: entry.payload });
+            }
+          }
+          if (uploadOps.length) enqueueSyncOps(uploadOps);
+        }
+        const skipKeys = new Set(Object.keys(readSyncQueue()));
+        if (applyItemsToData(next, remoteItems, skipKeys)) {
+          localStorage.setItem(storageKey, JSON.stringify(next));
+          data = next;
+          changed = true;
+        }
+      };
+      if (navigator.locks?.request) await navigator.locks.request(storageKey, runMerge);
+      else runMerge();
+      if (serverSeq > readLastSeq()) writeStorageValue(syncConfig.seqKey, serverSeq);
+      if (changed) {
+        if (selectedSet && !data.sets.some(entry => entry.id === selectedSet.id)) {
+          stopEditing();
+          feedback('这组记录已被另一台设备删除。', true);
+        }
+        render();
+      }
+    }
+
+    async function performSync(interactive) {
+      const passcode = readSyncPasscode();
+      if (!passcode) {
+        syncState = 'idle';
+        updateSyncUi();
+        return;
+      }
+      if (syncState === 'invalid' && !interactive) return;
+      if (interactive || queueCount() > 0 || syncState === 'idle') {
+        syncState = 'syncing';
+        updateSyncUi();
+      }
+      try {
+        await flushSyncQueue(passcode);
+        const res = await gymRpc('gym_pull', { p_since_seq: readLastSeq() }, passcode);
+        await mergeRemoteResult(res, false);
+        syncState = 'synced';
+        syncTimeLabel = formatSyncClock();
+        updateSyncUi();
+      } catch (error) {
+        if (error?.code === '42501' || error?.status === 401 || error?.message === 'INVALID_PASSCODE') {
+          syncState = 'invalid';
+          updateSyncUi(true);
+        } else {
+          syncState = 'offline';
+          updateSyncUi(interactive);
+        }
+      }
+    }
+
+    function syncNow({ interactive = false } = {}) {
+      if (syncInFlight) {
+        rerunSync = true;
+        rerunInteractive = rerunInteractive || interactive;
+        return syncInFlight;
+      }
+      syncInFlight = (async () => {
+        let nextInteractive = interactive;
+        do {
+          rerunSync = false;
+          rerunInteractive = false;
+          await performSync(nextInteractive);
+          nextInteractive = rerunInteractive;
+        } while (rerunSync);
+      })().finally(() => {
+        syncInFlight = null;
+      });
+      return syncInFlight;
+    }
+
+    controls['sync-toggle'].addEventListener('click', () => {
+      feedback('', false, controls['sync-feedback']);
+      toggleForm(controls['sync-form'], controls['sync-toggle'], controls['sync-passcode'], controls['sync-form'].hidden);
+    });
+    controls['sync-now'].addEventListener('click', () => { void syncNow({ interactive: true }); });
+    controls['sync-disconnect'].addEventListener('click', () => {
+      writeStorageValue(syncConfig.passcodeKey, null);
+      writeStorageValue(syncConfig.seqKey, null);
+      writeStorageValue(syncConfig.queueKey, null);
+      syncState = 'idle';
+      syncTimeLabel = '';
+      controls['sync-form'].reset();
+      feedback('', false, controls['sync-feedback']);
+      toggleForm(controls['sync-form'], controls['sync-toggle'], controls['sync-passcode'], false);
+      updateSyncUi();
+    });
+    controls['sync-form'].addEventListener('submit', async event => {
+      event.preventDefault();
+      const passcode = controls['sync-passcode'].value.trim();
+      if (!passcode) return;
+      controls['sync-connect'].disabled = true;
+      feedback('正在验证口令并拉取记录…', false, controls['sync-feedback']);
+      try {
+        const res = await gymRpc('gym_pull', { p_since_seq: 0 }, passcode);
+        const switching = readSyncPasscode() !== passcode;
+        writeStorageValue(syncConfig.passcodeKey, passcode);
+        if (switching) writeStorageValue(syncConfig.seqKey, 0);
+        await mergeRemoteResult(res, true);
+        controls['sync-form'].reset();
+        feedback('', false, controls['sync-feedback']);
+        toggleForm(controls['sync-form'], controls['sync-toggle'], controls['sync-passcode'], false);
+        syncState = 'idle';
+        await syncNow({ interactive: true });
+      } catch (error) {
+        const invalid = error?.code === '42501' || error?.status === 401 || error?.message === 'INVALID_PASSCODE';
+        feedback(invalid ? '口令不对，请核对后重试。' : '连接云端失败，请检查网络后重试。', true, controls['sync-feedback']);
+      } finally {
+        controls['sync-connect'].disabled = false;
+      }
+    });
+
     window.addEventListener('storage', event => {
+      if (event.key === syncConfig.passcodeKey || event.key === syncConfig.queueKey) updateSyncUi();
       if (event.key !== storageKey && event.key !== null) return;
       refresh();
       render();
     });
+    window.addEventListener('online', () => { void syncNow(); });
+    window.addEventListener('focus', () => { void syncNow(); });
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') updateToday();
+      if (document.visibilityState === 'visible') {
+        updateToday();
+        void syncNow();
+      }
     });
+    setInterval(() => {
+      if (document.visibilityState === 'visible' && readSyncPasscode()) void syncNow();
+    }, syncConfig.pollMs);
     refresh();
     try {
       const savedProfile = sessionStorage.getItem(profileKey);
@@ -3868,6 +4258,8 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
     }
     suggestSet();
     render();
+    updateSyncUi();
+    if (readSyncPasscode()) void syncNow();
 
     return {
       open(record, moveId) {
@@ -3890,6 +4282,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
           updateToday();
           render();
         }
+        if (readSyncPasscode()) void syncNow();
       },
     };
   }
