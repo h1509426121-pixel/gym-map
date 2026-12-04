@@ -6,6 +6,7 @@
   const world = byId('map-world');
   const floorPlan = document.querySelector('#floor-plan > svg');
   const selection = byId('map-selection');
+  const categoryOutline = byId('map-category-outline');
   const search = byId('search');
   const searchForm = byId('search-form');
   const searchResults = byId('search-results');
@@ -14,6 +15,7 @@
   const data = JSON.parse(byId('equipment-data').textContent);
   const equipment = data.equipment.map(GymCatalog.annotate);
   const equipmentById = new Map(equipment.map(item => [item.id, item]));
+  const movesFor = new Map(equipment.map(item => [item.id, GymJournal.getSuggestedMoves(item)]));
   const categories = ['胸', '背', '肩', '腿', '臀', '腹', '臂', '综合', '自由', '收纳', '待核'];
   const categoryFilters = byId('category-filters');
   const mapPanel = byId('map-panel');
@@ -23,6 +25,10 @@
   const normalize = value => value.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
   let selectedGroup = null;
   let activeCategory = '';
+  let selectedMoveId = '';
+  let mapRecordDay = '';
+  const matchesCategory = (item, category) => item.category === category
+    || movesFor.get(item.id).some(move => GymCatalog.movements[move.name]?.[0] === category);
 
   function createCamera() {
     const { x: left, y: top, width, height } = floorPlan.viewBox.baseVal;
@@ -128,37 +134,59 @@
     }
     byId('details-id').textContent = `编号 ${item.code}`;
     byId('details-title').textContent = item.name;
+    byId('details-location').textContent = GymCatalog.location(item);
     byId('details-name-status').hidden = item.nameStatus !== '待核';
-    const suggestedMoves = GymJournal.getSuggestedMoves(item);
+    const suggestedMoves = movesFor.get(item.id);
     const storage = item.category === '收纳';
     const descriptionLabel = byId('details-training-label');
     const description = byId('details-muscles');
     descriptionLabel.textContent = storage ? '用途' : '训练部位';
     description.textContent = storage ? '存放空杠'
       : item.muscleNote || item.primaryMuscles.join('、') || '按所选动作而定';
-    byId('details-actions').hidden = storage;
-    const actionNames = suggestedMoves.slice(0, 4).map(move => move.name).join('、');
-    byId('details-action-summary').textContent = suggestedMoves.length > 4
-      ? `${actionNames}等 ${suggestedMoves.length} 个`
-      : actionNames || '待核';
+    byId('details-actions').hidden = storage || suggestedMoves.length > 0;
+    byId('details-action-summary').textContent = '动作待补';
     const moveButtons = byId('details-moves');
     moveButtons.replaceChildren();
-    moveButtons.hidden = suggestedMoves.length !== 2;
-    if (!moveButtons.hidden) {
-      for (const move of suggestedMoves) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'primary-button';
-        button.dataset.moveId = move.id;
-        button.textContent = move.name;
-        moveButtons.append(button);
-      }
+    moveButtons.hidden = storage || suggestedMoves.length < 2;
+    for (const move of suggestedMoves) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'journal-quiet';
+      button.dataset.moveId = move.id;
+      button.textContent = move.name;
+      moveButtons.append(button);
     }
-    const recordButton = byId('record-equipment');
-    recordButton.hidden = storage || !moveButtons.hidden;
-    recordButton.textContent = suggestedMoves.length === 1 ? `记录${suggestedMoves[0].name}`
-      : suggestedMoves.length > 2 ? `选择动作（${suggestedMoves.length}）` : '记录训练';
+    const defaultMove = suggestedMoves.find(move => GymCatalog.movements[move.name]?.[0] === activeCategory)
+      ?? suggestedMoves[0];
+    showMove(item, defaultMove?.id);
     details.hidden = false;
+    details.querySelector('.details-content').scrollTop = 0;
+  }
+
+  function showMove(item, moveId) {
+    const move = movesFor.get(item.id).find(candidate => candidate.id === moveId);
+    selectedMoveId = move?.id ?? '';
+    for (const button of byId('details-moves').children) {
+      button.setAttribute('aria-pressed', String(button.dataset.moveId === selectedMoveId));
+    }
+    const guide = byId('details-guide');
+    const storage = item.category === '收纳';
+    guide.replaceChildren();
+    guide.hidden = storage || !move;
+    const instructions = move && GymCatalog.movements[move.name];
+    const rows = instructions
+      ? [['调整', instructions[1]], ['发力', instructions[2]], ['留意', instructions[3]]]
+      : [['动作说明', '待补充']];
+    for (const [label, value] of rows) {
+      const term = document.createElement('dt');
+      const description = document.createElement('dd');
+      term.textContent = label;
+      description.textContent = value;
+      guide.append(term, description);
+    }
+    const record = byId('record-equipment');
+    record.hidden = storage;
+    record.textContent = move ? `记录${move.name}` : '记录训练';
   }
 
   function findEquipment(query) {
@@ -204,6 +232,10 @@
     const name = document.createElement('span');
     name.className = 'result-name';
     name.textContent = item.name;
+    const location = document.createElement('span');
+    location.className = 'result-location';
+    location.textContent = GymCatalog.location(item);
+    name.append(location);
     button.append(number, name);
     if (item.nameStatus === '待核') {
       const status = document.createElement('small');
@@ -211,17 +243,29 @@
       status.textContent = '名称待核';
       button.append(status);
     }
+    if (activeCategory && item.category !== activeCategory) {
+      const related = document.createElement('small');
+      related.textContent = '也可练';
+      button.append(related);
+    }
     row.append(button);
     searchResults.append(row);
   }
 
-  function showSearchResults() {
+  function hideSearchResults() {
+    searchResults.hidden = true;
+    byId('map-filter-list').setAttribute('aria-expanded', 'false');
+  }
+
+  function showSearchResults(showCategory = false) {
     searchResults.replaceChildren();
-    searchResults.hidden = !activeCategory && !normalize(search.value);
-    if (searchResults.hidden) return;
-    const matches = activeCategory
-      ? equipment.filter(item => item.category === activeCategory)
-        .sort((first, second) => first.code.localeCompare(second.code, 'zh-CN', { numeric: true }))
+    if (!showCategory && !normalize(search.value)) return hideSearchResults();
+    searchResults.hidden = false;
+    byId('map-filter-list').setAttribute('aria-expanded', String(showCategory));
+    const matches = showCategory
+      ? equipment.filter(item => matchesCategory(item, activeCategory))
+        .sort((first, second) => Number(second.category === activeCategory) - Number(first.category === activeCategory)
+          || first.code.localeCompare(second.code, 'zh-CN', { numeric: true }))
       : findEquipment(search.value);
     if (!matches.length) {
       const row = document.createElement('li');
@@ -334,7 +378,7 @@
   camera.reset();
 
   for (const category of categories) {
-    if (!equipment.some(item => item.category === category)) continue;
+    if (!equipment.some(item => matchesCategory(item, category))) continue;
     const button = document.createElement('button');
     button.type = 'button';
     button.dataset.category = category;
@@ -345,14 +389,34 @@
 
   function chooseCategory(category) {
     activeCategory = category;
+    let relatedCount = 0;
+    let primaryCount = 0;
+    const outlines = document.createDocumentFragment();
     for (const button of categoryFilters.children) {
       button.setAttribute('aria-pressed', String(button.dataset.category === category));
     }
+    for (const item of equipment) {
+      const group = byId(item.id);
+      const match = category && matchesCategory(item, category);
+      const related = match && item.category !== category;
+      group.classList.toggle('category-match', Boolean(match));
+      group.classList.toggle('category-related', Boolean(related));
+      group.classList.toggle('category-muted', Boolean(category && !match));
+      if (!match) continue;
+      if (related) relatedCount++;
+      else primaryCount++;
+      for (const bounds of item.subBounds || [item.bounds]) {
+        outlines.append(svgElement('rect', { ...bounds, rx: 4, class: related ? 'category-outline related-outline' : 'category-outline' }));
+      }
+    }
+    categoryOutline.replaceChildren(outlines);
+    byId('map-filter-summary').hidden = !category;
+    byId('map-filter-count').textContent = category
+      ? `${GymCatalog.categoryNames[category]} ${primaryCount} 个点位${relatedCount ? ` · ${relatedCount} 个也可练` : ''}` : '';
   }
 
   function locate(item) {
-    searchResults.hidden = true;
-    if (activeCategory) chooseCategory('');
+    hideSearchResults();
     search.blur();
     showItem(item);
     camera.focus(item.bounds);
@@ -362,7 +426,10 @@
   function activateEquipment(target) {
     const group = target.closest(equipmentSelector);
     const item = group && equipmentById.get(group.id);
-    if (item) showItem(item);
+    if (item) {
+      hideSearchResults();
+      showItem(item);
+    }
   }
 
   attachMapGestures(svg, camera, activateEquipment);
@@ -379,15 +446,15 @@
     if (activeCategory) chooseCategory('');
     if (!event.isComposing) showSearchResults();
   });
-  search.addEventListener('compositionend', showSearchResults);
-  search.addEventListener('focus', showSearchResults);
+  search.addEventListener('compositionend', () => showSearchResults());
+  search.addEventListener('focus', () => showSearchResults());
   searchForm.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && !event.isComposing) searchResults.hidden = true;
+    if (event.key === 'Escape' && !event.isComposing) hideSearchResults();
   });
   searchForm.addEventListener('submit', event => {
     event.preventDefault();
-    const [item] = findEquipment(search.value);
-    if (item) locate(item);
+    const matches = findEquipment(search.value);
+    if (matches.length === 1) locate(matches[0]);
     else showSearchResults();
   });
   searchResults.addEventListener('click', event => {
@@ -399,45 +466,90 @@
     if (!button) return;
     chooseCategory(button.dataset.category === activeCategory ? '' : button.dataset.category);
     search.value = '';
-    showSearchResults();
+    hideSearchResults();
+    details.hidden = true;
+    deselect();
+    if (activeCategory) camera.reset();
+  });
+  const filterList = byId('map-filter-list');
+  filterList.addEventListener('click', () => {
+    if (searchResults.hidden) showSearchResults(true);
+    else hideSearchResults();
+  });
+  searchResults.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    const fromFilter = filterList.getAttribute('aria-expanded') === 'true';
+    hideSearchResults();
+    (fromFilter ? filterList : search).focus();
   });
   document.addEventListener('pointerdown', event => {
-    if (!searchForm.contains(event.target) && !categoryFilters.contains(event.target) && !searchResults.contains(event.target)) {
-      searchResults.hidden = true;
-      if (activeCategory) chooseCategory('');
-    }
+    if (!searchForm.contains(event.target) && !searchResults.contains(event.target)
+        && !filterList.contains(event.target)) hideSearchResults();
   });
   byId('close-details').addEventListener('click', () => {
     details.hidden = true;
     selectedGroup?.focus({ preventScroll: true });
+    deselect();
   });
   byId('zoom-in').addEventListener('click', () => camera.zoomBy(1.5));
   byId('zoom-out').addEventListener('click', () => camera.zoomBy(1 / 1.5));
   reset.addEventListener('click', () => {
     details.hidden = true;
-    searchResults.hidden = true;
-    search.value = '';
-    chooseCategory('');
+    hideSearchResults();
     deselect();
     camera.reset();
   });
 
   GymJournal.mount({ equipment: equipment.filter(item => item.category !== '收纳'), element: journal });
-  function setView(showJournal, item, moveId) {
+  function setMapRecordDay(day = '') {
+    mapRecordDay = day;
+    byId('map-backfill').hidden = !day;
+    byId('map-backfill-date').textContent = day ? `为 ${day} 补记 · 请选择器械` : '';
+  }
+
+  function setView(showJournal, item, moveId, recordDay) {
     byId('view-map').setAttribute('aria-pressed', String(!showJournal));
     byId('view-journal').setAttribute('aria-pressed', String(showJournal));
-    searchResults.hidden = true;
+    hideSearchResults();
     mapPanel.hidden = showJournal;
     journal.hidden = !showJournal;
-    if (showJournal) GymJournal.open(item, moveId);
+    if (showJournal) GymJournal.open(item, moveId, recordDay);
   }
-  byId('view-map').addEventListener('click', () => setView(false));
-  byId('view-journal').addEventListener('click', () => setView(true));
+  byId('view-map').addEventListener('click', () => {
+    setMapRecordDay();
+    setView(false);
+  });
+  byId('view-journal').addEventListener('click', () => {
+    setMapRecordDay();
+    setView(true);
+  });
+  byId('map-cancel-backfill').addEventListener('click', () => {
+    setMapRecordDay();
+    search.focus();
+  });
+  journal.addEventListener('pick-equipment', event => {
+    setMapRecordDay(event.detail.day);
+    deselect();
+    details.hidden = true;
+    setView(false);
+    search.focus({ preventScroll: true });
+  });
+  journal.addEventListener('locate-equipment', event => {
+    const item = equipmentById.get(event.detail.id);
+    if (!item) return;
+    setMapRecordDay();
+    chooseCategory('');
+    setView(false);
+    locate(item);
+  });
   byId('record-equipment').addEventListener('click', () => {
-    if (selectedGroup) setView(true, equipmentById.get(selectedGroup.id));
+    if (!selectedGroup) return;
+    const recordDay = mapRecordDay;
+    setMapRecordDay();
+    setView(true, equipmentById.get(selectedGroup.id), selectedMoveId, recordDay);
   });
   byId('details-moves').addEventListener('click', event => {
     const button = event.target.closest('button[data-move-id]');
-    if (button && selectedGroup) setView(true, equipmentById.get(selectedGroup.id), button.dataset.moveId);
+    if (button && selectedGroup) showMove(equipmentById.get(selectedGroup.id), button.dataset.moveId);
   });
 })();

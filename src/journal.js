@@ -243,7 +243,8 @@
     }
     const drafts = new Map();
     let data = emptyData();
-    let profileId = self.id;
+    let profileId = '';
+    let viewingArchived = false;
     let day = localDate();
     let followsToday = true;
     let backfillDay = '';
@@ -251,11 +252,15 @@
     let sourceId = '';
     let pickerPoint = null;
     let historyMove = '';
+    let historyDay = '';
+    let calendarMonth = '';
     let correction = null;
     let pane = 'log';
     let selectedSet = null;
     let lastSaved = null;
     let deleteId = null;
+    let profileEditId = '';
+    let deleteProfileId = '';
     let statusTimer;
     let pending = false;
 
@@ -266,16 +271,24 @@
           <button id="journal-show-history" type="button" aria-pressed="false" aria-controls="journal-history-panel">历史记录</button>
         </nav>
         <div class="journal-profile">
-          <select id="journal-profile" aria-label="训练人"></select>
-          <button class="journal-quiet" type="button" id="journal-add-profile" aria-label="添加训练人" title="添加训练人" aria-expanded="false" aria-controls="journal-profile-form">＋</button>
+          <div id="journal-profile" class="journal-profile-choices" role="group" aria-label="训练人"></div>
+          <button class="journal-quiet" type="button" id="journal-manage-profiles" aria-label="管理训练人" aria-haspopup="dialog">管理</button>
         </div>
-        <form class="journal-inline-form" id="journal-profile-form" hidden>
-          <label for="journal-profile-name">训练人姓名</label>
-          <input type="text" id="journal-profile-name" maxlength="24" placeholder="例如搭档的名字" required>
-          <button class="journal-quiet" type="submit" id="journal-save-profile">添加训练人</button>
-          <p class="journal-feedback" id="journal-profile-feedback" role="status"></p>
-        </form>
       </div>
+      <dialog class="journal-picker journal-profile-manager" id="journal-profile-manager" aria-labelledby="journal-profile-manager-title">
+        <div class="journal-picker-head">
+          <h2 id="journal-profile-manager-title">训练人</h2>
+          <button class="journal-quiet" type="button" id="journal-close-profiles">关闭</button>
+        </div>
+        <div id="journal-profile-list"></div>
+        <form class="journal-inline-form" id="journal-profile-form">
+          <label for="journal-profile-name">训练人姓名</label>
+          <input type="text" id="journal-profile-name" maxlength="24" required>
+          <button class="journal-quiet" type="submit" id="journal-save-profile">添加训练人</button>
+          <button class="journal-quiet" type="button" id="journal-cancel-profile-rename" hidden>取消改名</button>
+        </form>
+        <p class="journal-feedback" id="journal-profile-feedback" role="status"></p>
+      </dialog>
       <section class="journal-sync" id="journal-sync" aria-label="云端同步">
         <div class="journal-sync-row">
           <p class="journal-sync-status" id="journal-sync-status" role="status"></p>
@@ -292,6 +305,7 @@
           </div>
           <div class="journal-log-actions">
             <button class="journal-quiet" id="journal-return-today" type="button" hidden>回到今天</button>
+            <button class="journal-quiet" id="journal-pick-map" type="button" hidden>从地图选器械</button>
             <button class="journal-quiet" id="journal-open-picker" type="button" aria-haspopup="dialog">＋ 选择动作</button>
           </div>
         </div>
@@ -343,6 +357,7 @@
               </div>
             </div>
             <div class="journal-actions journal-entry-actions">
+              <p class="journal-record-context" id="journal-record-context"></p>
               <button class="journal-primary" id="journal-save-set" type="submit">完成第 1 组</button>
               <button class="journal-quiet" id="journal-cancel-edit" type="button" hidden>取消编辑</button>
             </div>
@@ -361,13 +376,25 @@
         <div class="journal-card-head">
           <div>
             <h2 id="journal-history-heading" tabindex="-1">历史记录</h2>
-            <p class="journal-history-meta" id="journal-summary"></p>
           </div>
+        </div>
+        <section class="journal-calendar" aria-label="训练月历">
+          <div class="journal-calendar-head">
+            <button class="journal-quiet" id="journal-calendar-prev" type="button" aria-label="上个月">‹</button>
+            <div class="journal-calendar-selects">
+              <select id="journal-calendar-year" aria-label="训练年份"></select>
+              <select id="journal-calendar-month" aria-label="训练月份"></select>
+            </div>
+            <button class="journal-quiet" id="journal-calendar-next" type="button" aria-label="下个月">›</button>
+          </div>
+          <div id="journal-calendar-days" class="journal-calendar-days" role="group" aria-label="按日查看训练记录"></div>
+          <p class="journal-calendar-legend"><span>● 有组记录</span><span>○ 组数待补</span><span>灰色 · 无记录</span></p>
+        </section>
+        <div class="journal-card-head journal-history-day">
+          <p class="journal-history-meta" id="journal-summary" aria-live="polite"></p>
           <button class="journal-quiet" id="journal-backfill" type="button">补记这一天</button>
         </div>
         <div class="journal-history-filters">
-          <input type="date" id="journal-date" aria-label="查看哪一天的训练">
-          <select id="journal-history-date" aria-label="跳到有记录的日期" hidden></select>
           <select id="journal-history-movement" aria-label="按动作筛选历史" hidden></select>
         </div>
         <div id="journal-history"></div>
@@ -382,6 +409,13 @@
           <textarea id="journal-copy-text" rows="5" readonly></textarea>
         </div>
       </section>
+      <dialog class="journal-picker journal-trend" id="journal-trend" aria-labelledby="journal-trend-title">
+        <div class="journal-picker-head">
+          <h2 id="journal-trend-title"></h2>
+          <button class="journal-quiet" id="journal-close-trend" type="button">关闭</button>
+        </div>
+        <div id="journal-trend-content" class="journal-trend-content"></div>
+      </dialog>
       <dialog class="journal-picker" id="journal-picker" aria-labelledby="journal-picker-heading">
         <div class="journal-picker-head">
           <h2 id="journal-picker-heading">选择动作</h2>
@@ -439,9 +473,9 @@
 
     const get = name => element.querySelector('#journal-' + name);
     const controls = Object.fromEntries([
-      'profile', 'date', 'mode', 'weight', 'reps', 'last', 'history', 'feedback',
+      'profile', 'mode', 'weight', 'reps', 'last', 'history', 'feedback',
       'save-set', 'entry-heading', 'cancel-edit', 'set-form', 'profile-form', 'profile-name',
-      'add-profile', 'movement-form', 'movement-name', 'add-movement', 'history-date',
+      'movement-form', 'movement-name', 'add-movement',
       'summary', 'active-count', 'weight-field', 'weight-label', 'copy-day', 'export-day',
       'export-all', 'export-feedback', 'copy-fallback', 'copy-text',
       'log', 'log-date', 'day-moves', 'entry', 'empty-log', 'edit-label', 'completed', 'undo',
@@ -452,7 +486,9 @@
       'sync-status', 'sync-now', 'device-note',
     ].map(name => [name, get(name)]));
 
-    const person = () => data.profiles.find(profile => profile.id === profileId) ?? self;
+    const activeProfiles = (source = data) => source.profiles.filter(profile => profile.id !== self.id && !profile.archived);
+    const person = () => data.profiles.find(profile => profile.id === profileId);
+    const canRecord = () => Boolean(person() && !viewingArchived && activeProfiles().some(profile => profile.id === profileId));
     const personSets = () => data.sets.filter(set => set.profileId === profileId);
     const personActivities = () => data.activities.filter(entry => entry.profileId === profileId);
     const personEntries = () => [...personSets(), ...personActivities()];
@@ -534,16 +570,78 @@
       select.append(option);
     }
 
+    function ensureSelectedProfile() {
+      const selected = person();
+      const profiles = activeProfiles();
+      if (!selected || (!viewingArchived && !profiles.some(profile => profile.id === profileId))) {
+        viewingArchived = false;
+        const fallback = profiles[0]?.id ?? '';
+        if (fallback === profileId) return false;
+        profileId = fallback;
+        return true;
+      }
+      return false;
+    }
+
     function renderOptions() {
-      if (!data.profiles.some(profile => profile.id === profileId)) profileId = self.id;
-      controls.profile.replaceChildren();
-      for (const profile of data.profiles) appendOption(controls.profile, profile.id, profile.name);
-      controls.profile.value = profileId;
+      const profiles = activeProfiles();
+      const focusedId = controls.profile.contains(document.activeElement) && document.activeElement.dataset.profileId;
+      const buttons = profiles.map(profile => {
+        const button = rowButton(profile.name, 'profileId', profile.id);
+        button.setAttribute('aria-pressed', String(profile.id === profileId));
+        return button;
+      });
+      controls.profile.replaceChildren(...buttons);
+      if (!buttons.length) controls.profile.append(node('span', 'journal-history-meta', '暂无训练人'));
+      buttons.find(button => button.dataset.profileId === focusedId)?.focus({ preventScroll: true });
     }
 
     function selectProfile(id) {
+      viewingArchived = false;
       profileId = id;
       try { localStorage.setItem(profileKey, id); } catch { /* Selection still works in this page. */ }
+    }
+
+    function profileHasHistory(source, id) {
+      return source.sets.some(entry => entry.profileId === id)
+        || source.activities.some(entry => entry.profileId === id)
+        || source.correctionBackups.some(entry => entry.profileId === id
+          || entry.sets?.some(set => set.profileId === id));
+    }
+
+    function renderProfileManager() {
+      const list = get('profile-list');
+      list.replaceChildren();
+      for (const profile of data.profiles) {
+        const legacy = profile.id === self.id;
+        const hasHistory = profileHasHistory(data, profile.id);
+        if (legacy && !hasHistory) continue;
+        const row = node('div', 'journal-profile-row');
+        row.append(node('strong', null, legacy ? '我（旧记录）' : profile.name + (profile.archived ? '（已归档）' : '')));
+        const actions = node('div', 'journal-actions');
+        if (legacy || profile.archived) {
+          if (hasHistory) actions.append(rowButton('查看历史', 'viewProfile', profile.id));
+          if (!legacy) actions.append(rowButton('恢复', 'toggleProfile', profile.id));
+        } else {
+          actions.append(rowButton('改名', 'renameProfile', profile.id));
+          if (deleteProfileId === profile.id) {
+            actions.append(rowButton('确认删除', 'deleteProfile', profile.id), rowButton('取消', 'cancelProfile', profile.id));
+          } else {
+            actions.append(hasHistory
+              ? rowButton('归档', 'toggleProfile', profile.id)
+              : rowButton('删除', 'confirmProfile', profile.id));
+          }
+        }
+        row.append(actions);
+        list.append(row);
+      }
+    }
+
+    function changeProfileForm(id = '') {
+      profileEditId = id;
+      controls['profile-name'].value = data.profiles.find(profile => profile.id === id)?.name ?? '';
+      get('save-profile').textContent = id ? '保存姓名' : '添加训练人';
+      get('cancel-profile-rename').hidden = !id;
     }
 
     function renderPicker() {
@@ -730,6 +828,103 @@
       return [...dayGroups()].filter(([id]) => !historyMove || historyMove === id);
     }
 
+    function latestHistoryDate() {
+      return personEntries().reduce((latest, entry) => entry.day > latest ? entry.day : latest, '') || localDate();
+    }
+
+    function shiftCalendarMonth(month, offset) {
+      const [year, number] = month.split('-').map(Number);
+      return localDate(new Date(year, number - 1 + offset, 1)).slice(0, 7);
+    }
+
+    function renderCalendar(entries) {
+      const today = localDate();
+      const month = calendarMonth || day.slice(0, 7);
+      const [year, number] = month.split('-').map(Number);
+      const [currentYear, currentMonth] = today.split('-').map(Number);
+      const startYear = entries.reduce((earliest, entry) => Math.min(earliest, Number(entry.day.slice(0, 4)) || earliest),
+        Math.min(currentYear - 2, year));
+      const yearControl = get('calendar-year');
+      const monthControl = get('calendar-month');
+      yearControl.replaceChildren();
+      for (let option = currentYear; option >= startYear; option--) appendOption(yearControl, String(option), `${option} 年`);
+      yearControl.value = String(year);
+      monthControl.replaceChildren();
+      const lastMonth = year === currentYear ? currentMonth : 12;
+      for (let option = 1; option <= lastMonth; option++) appendOption(monthControl, String(option), `${option} 月`);
+      monthControl.value = String(number);
+      get('calendar-next').disabled = month >= today.slice(0, 7);
+      const recorded = new Map();
+      for (const entry of entries) {
+        if (entry.day.startsWith(month) && !recorded.has(entry.day)) {
+          recorded.set(entry.day, 'pending');
+        }
+      }
+      for (const set of personSets()) {
+        if (set.day.startsWith(month)) recorded.set(set.day, 'recorded');
+      }
+      const days = get('calendar-days');
+      const focusedDay = days.contains(document.activeElement) && document.activeElement.dataset.calendarDay;
+      days.replaceChildren();
+      for (const weekday of '一二三四五六日') days.append(node('span', 'calendar-weekday', weekday));
+      const start = (new Date(year, number - 1, 1).getDay() + 6) % 7;
+      const count = new Date(year, number, 0).getDate();
+      const tabDay = day.startsWith(month) ? day : today.startsWith(month) ? today : month + '-01';
+      for (let index = 0; index < start; index++) days.append(node('span'));
+      for (let index = 1; index <= count; index++) {
+        const date = month + '-' + String(index).padStart(2, '0');
+        const status = recorded.get(date);
+        const button = rowButton(String(index), 'calendarDay', date);
+        button.className = 'calendar-day';
+        button.dataset.status = status ?? 'empty';
+        button.disabled = date > today;
+        button.tabIndex = date === tabDay ? 0 : -1;
+        button.setAttribute('aria-pressed', String(date === day));
+        const label = status === 'recorded' ? '有组记录' : status === 'pending' ? '组数待补' : '无记录';
+        button.setAttribute('aria-label', `${dateLabel(date)}，${date === today ? '今天，' : ''}${label}`);
+        if (status) button.append(node('span', 'calendar-marker', status === 'recorded' ? '●' : '○'));
+        button.querySelector('.calendar-marker')?.setAttribute('aria-hidden', 'true');
+        days.append(button);
+      }
+      if (focusedDay) days.querySelector(`[data-calendar-day="${focusedDay}"]`)?.focus({ preventScroll: true });
+    }
+
+    function setCalendarMonth(month) {
+      if (!/^\d{4}-\d{2}$/.test(month) || month > localDate().slice(0, 7)) return;
+      calendarMonth = month;
+      renderCalendar(personEntries());
+    }
+
+    get('calendar-prev').addEventListener('click', () => setCalendarMonth(shiftCalendarMonth(calendarMonth, -1)));
+    get('calendar-next').addEventListener('click', () => setCalendarMonth(shiftCalendarMonth(calendarMonth, 1)));
+    const changeCalendarSelection = () => {
+      const latest = localDate().slice(0, 7);
+      const month = get('calendar-year').value + '-' + get('calendar-month').value.padStart(2, '0');
+      setCalendarMonth(month > latest ? latest : month);
+    };
+    get('calendar-year').addEventListener('change', changeCalendarSelection);
+    get('calendar-month').addEventListener('change', changeCalendarSelection);
+    const daysControl = get('calendar-days');
+    daysControl.addEventListener('click', event => {
+      const button = event.target.closest('button[data-calendar-day]');
+      if (button) changeDate(button.dataset.calendarDay, false);
+    });
+    daysControl.addEventListener('keydown', event => {
+      const offsets = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+      const date = event.target.dataset.calendarDay;
+      if (!date || !(event.key in offsets)) return;
+      event.preventDefault();
+      const [year, month, dayOfMonth] = date.split('-').map(Number);
+      const next = localDate(new Date(year, month - 1, dayOfMonth + offsets[event.key]));
+      if (next > localDate()) return;
+      if (!next.startsWith(calendarMonth)) setCalendarMonth(next.slice(0, 7));
+      const button = daysControl.querySelector(`[data-calendar-day="${next}"]`);
+      if (!button) return;
+      daysControl.querySelector('[tabindex="0"]')?.setAttribute('tabindex', '-1');
+      button.tabIndex = 0;
+      button.focus();
+    });
+
     function rowButton(label, attribute, id) {
       const button = node('button', 'journal-quiet', label);
       button.type = 'button';
@@ -772,9 +967,12 @@
       const item = movement(movementId);
       const active = activeSets();
       const backfill = day !== localDate();
+      const writable = canRecord();
       get('heading').textContent = backfill ? '补记训练' : '今天训练';
       controls['log-date'].textContent = `${backfill ? '补记 · ' : ''}${dateLabel(day)} · ${groups.size} 个动作 · ${sets.length} 组`;
       controls['return-today'].hidden = !backfill;
+      get('pick-map').hidden = !backfill || !writable || Boolean(selectedSet);
+      controls['open-picker'].disabled = !writable;
       controls['day-moves'].replaceChildren();
       controls['day-moves'].hidden = !groups.size;
       for (const [id, group] of groups) {
@@ -783,9 +981,10 @@
         jump.setAttribute('aria-pressed', String(movementId === id));
         controls['day-moves'].append(jump);
       }
-      controls['empty-log'].hidden = Boolean(item);
-      controls.entry.hidden = !item;
-      controls['set-form'].hidden = !item;
+      controls['empty-log'].hidden = Boolean(item) && writable;
+      controls['empty-log'].textContent = writable ? '选一个动作，就能开始记组。' : '请先选择或添加训练人。';
+      controls.entry.hidden = !item || !writable;
+      controls['set-form'].hidden = !item || !writable;
       controls['entry-heading'].textContent = item?.name ?? '';
       renderSource();
       controls['reps-label'].textContent = item?.perSide ? '每侧次数' : '次数';
@@ -816,6 +1015,7 @@
 
     function renderHistory() {
       const entries = personEntries();
+      if (pane === 'history') renderCalendar(entries);
       const availableMoves = new Map(entries.map(entry => [entry.movementId, movementName(entry)]));
       if (!availableMoves.has(historyMove)) historyMove = '';
       controls['history-movement'].replaceChildren();
@@ -826,7 +1026,7 @@
       const visibleGroups = visibleHistoryGroups();
       const count = visibleGroups.reduce((total, [, group]) => total + group.sets.length, 0);
       const setCount = !count && visibleGroups.length ? '组数待补' : `${count} 组`;
-      controls.summary.textContent = `${dateLabel(day)} · ${person().name} · ${visibleGroups.length} 个动作 · ${setCount}`;
+      controls.summary.textContent = `${dateLabel(day)} · ${person()?.name ?? '未选训练人'} · ${visibleGroups.length} 个动作 · ${setCount}${historyMove ? ' · 当前筛选' : ''}`;
       controls.history.replaceChildren();
       if (!visibleGroups.length) {
         const empty = historyMove ? '这一天没有这个动作的记录。' : '这一天还没有记录。';
@@ -836,9 +1036,12 @@
         const section = node('section', 'journal-history-group');
         const heading = node('div', 'journal-history-group-head');
         const suffix = group.sets.length ? `${group.sets.length} 组` : '已练 · 组数待补';
-        heading.append(node('h3', null, `${movementName(group.sample)} · ${suffix}`),
-          rowButton('更正记录', 'correctMovement', id));
+        const groupActions = node('div', 'journal-actions');
+        groupActions.append(rowButton('看趋势', 'showTrend', id), rowButton('更正记录', 'correctMovement', id));
+        heading.append(node('h3', null, `${movementName(group.sample)} · ${suffix}`), groupActions);
         section.append(heading);
+        const recordedPoints = new Set((group.sets.length ? group.sets : [group.sample]).map(pointOf).filter(Boolean));
+        for (const point of recordedPoints) section.append(rowButton(`地图定位 ${point.code}`, 'locatePoint', point.id));
         if (group.sets.length) {
           const list = node('ol', 'journal-set-list');
           group.sets.forEach((set, index) => {
@@ -851,7 +1054,7 @@
             } else {
               actions.append(rowButton('编辑', 'edit', set.id), rowButton('删除', 'delete', set.id));
             }
-            row.append(actions);
+            if (canRecord()) row.append(actions);
             list.append(row);
           });
           section.append(list);
@@ -864,7 +1067,7 @@
           } else {
             actions.append(rowButton('删除补记', 'delete', mark.id));
           }
-          section.append(actions);
+          if (canRecord()) section.append(actions);
         }
         for (const backup of data.correctionBackups.filter(entry => matchesDayMove(entry, group.sample))) {
           const details = node('details', 'journal-correction-backup');
@@ -881,23 +1084,27 @@
         }
         controls.history.append(section);
       }
-      const dates = [...new Set(entries.map(entry => entry.day))].sort().reverse();
-      controls['history-date'].replaceChildren();
-      appendOption(controls['history-date'], '', '最近训练日');
-      for (const date of dates) appendOption(controls['history-date'], date, dateLabel(date));
-      controls['history-date'].value = '';
-      controls['history-date'].hidden = !dates.length;
       controls['copy-day'].disabled = !visibleGroups.length;
       controls['export-day'].disabled = !visibleGroups.length;
       controls['export-all'].disabled = !entries.length;
       controls['copy-day'].textContent = historyMove ? '复制筛选结果' : '复制当天记录';
       controls['export-day'].textContent = historyMove ? '导出筛选结果 CSV' : '导出当天 CSV';
-      get('backfill').disabled = day > localDate();
+      get('backfill').disabled = !canRecord() || day > localDate();
     }
 
     function render() {
-      controls.date.max = localDate();
-      controls.date.value = day;
+      const firstHistory = pane === 'history' && !profileId;
+      if (ensureSelectedProfile()) {
+        selectedSet = null;
+        lastSaved = null;
+        if (firstHistory && profileId) {
+          day = latestHistoryDate();
+          historyDay = day;
+          calendarMonth = day.slice(0, 7);
+        }
+        suggestSet();
+        restoreDraft();
+      }
       renderOptions();
       renderLog();
       renderHistory();
@@ -921,12 +1128,18 @@
     }
 
     function updateSaveLabel() {
-      controls['save-set'].textContent = selectedSet ? `为${person().name}保存修改` : `为${person().name}完成第 ${activeSets().length + 1} 组`;
+      const name = person()?.name ?? '训练人';
+      const date = day === localDate() ? '今天' : dateLabel(day);
+      const point = points.get(sourceId);
+      get('record-context').textContent = [name, date, point?.code ?? '未标器械'].join(' · ');
+      const action = selectedSet ? '保存修改' : `保存第 ${activeSets().length + 1} 组`;
+      controls['save-set'].textContent = `为${name}${day === localDate() ? '' : `补记 ${date} `}${action}`;
     }
 
     function resetChoice() {
       deleteId = null;
       lastSaved = null;
+      ensureSelectedProfile();
       stopEditing();
       suggestSet();
       restoreDraft();
@@ -939,6 +1152,10 @@
     function changeDate(value, follow = !value) {
       followsToday = follow;
       day = value || localDate();
+      if (pane === 'history') {
+        historyDay = day;
+        calendarMonth = day.slice(0, 7);
+      }
       resetChoice();
     }
 
@@ -1041,8 +1258,8 @@
       get('correction-handling-row').hidden = !groups;
       controls['correction-handling'].value = 'keep';
       controls['correction-profile'].replaceChildren();
-      for (const profile of data.profiles) appendOption(controls['correction-profile'], profile.id, profile.name);
-      controls['correction-profile'].value = profileId;
+      for (const profile of activeProfiles()) appendOption(controls['correction-profile'], profile.id, profile.name);
+      controls['correction-profile'].value = canRecord() ? profileId : '';
       controls['correction-date'].max = localDate();
       controls['correction-date'].value = day;
       controls['correction-move'].replaceChildren();
@@ -1084,6 +1301,9 @@
       const saveButton = get('save-correction');
       saveButton.disabled = true;
       const saved = await persist(next => {
+        if (!activeProfiles(next).some(profile => profile.id === destination.profileId)) {
+          throw new JournalError('请选择有效的训练人。');
+        }
         const entries = [...next.sets, ...next.activities].filter(entry => matchesDayMove(entry, original));
         if (entries.length !== versions.size || entries.some(entry => !versions.has(entry.id) || versions.get(entry.id) !== entry.updatedAt)) {
           throw new JournalError('原记录已变化，请关闭后重新打开。');
@@ -1130,9 +1350,58 @@
       get('history-heading').focus({ preventScroll: true });
     });
 
-    controls['add-profile'].addEventListener('click', () => toggleForm(
-      controls['profile-form'], controls['add-profile'], controls['profile-name'], controls['profile-form'].hidden,
-    ));
+    get('manage-profiles').addEventListener('click', () => {
+      changeProfileForm();
+      deleteProfileId = '';
+      renderProfileManager();
+      feedback('', false, get('profile-feedback'));
+      get('profile-manager').showModal();
+    });
+    get('close-profiles').addEventListener('click', () => get('profile-manager').close());
+    get('cancel-profile-rename').addEventListener('click', () => changeProfileForm());
+    get('profile-list').addEventListener('click', async event => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      const { renameProfile, viewProfile, confirmProfile, cancelProfile, deleteProfile, toggleProfile } = button.dataset;
+      if (renameProfile) {
+        changeProfileForm(renameProfile);
+        controls['profile-name'].focus();
+        return;
+      }
+      if (viewProfile) {
+        get('profile-manager').close();
+        viewingArchived = true;
+        profileId = viewProfile;
+        historyMove = '';
+        showPane('history');
+        changeDate(latestHistoryDate(), false);
+        return;
+      }
+      if (confirmProfile || cancelProfile) {
+        deleteProfileId = confirmProfile ?? '';
+        renderProfileManager();
+        get('profile-list').querySelector(confirmProfile ? '[data-delete-profile]' : '[data-confirm-profile]')?.focus();
+        return;
+      }
+      const targetId = deleteProfile ?? toggleProfile;
+      if (!targetId) return;
+      const saved = await persist(next => {
+        const profile = next.profiles.find(entry => entry.id === targetId && entry.id !== self.id);
+        if (!profile) throw new JournalError('此档案已变动，请重新查看。');
+        if (deleteProfile) {
+          if (profileHasHistory(next, targetId)) throw new JournalError('此档案已有训练记录，请使用归档。');
+          next.profiles.splice(next.profiles.indexOf(profile), 1);
+        } else {
+          profile.archived = !profile.archived;
+        }
+      }, get('profile-feedback'));
+      if (!saved) return;
+      if (profileEditId === targetId) changeProfileForm();
+      deleteProfileId = '';
+      renderProfileManager();
+      resetChoice();
+      feedback(deleteProfile ? '已删除空档案。' : '档案状态已更新。', false, get('profile-feedback'));
+    });
     controls['add-movement'].addEventListener('click', () => toggleForm(
       controls['movement-form'], controls['add-movement'], controls['movement-name'], controls['movement-form'].hidden,
     ));
@@ -1170,6 +1439,7 @@
     });
     controls['show-log'].addEventListener('click', () => {
       if (pane === 'log') return;
+      if (viewingArchived) selectProfile(activeProfiles()[0]?.id ?? '');
       showPane('log');
       changeDate(backfillDay || localDate(), !backfillDay);
     });
@@ -1177,15 +1447,18 @@
       backfillDay = '';
       changeDate(localDate(), true);
     });
+    get('pick-map').addEventListener('click', () => {
+      if (!canRecord() || day >= localDate()) return;
+      element.dispatchEvent(new CustomEvent('pick-equipment', { detail: { day } }));
+    });
     controls['show-history'].addEventListener('click', () => {
       if (pane === 'history') return;
-      const latestDay = personEntries().reduce((latest, set) => set.day > latest ? set.day : latest, '');
-      const destination = followsToday && !dayGroups().size ? latestDay || day : day;
+      const destination = historyDay || latestHistoryDate();
       showPane('history');
       changeDate(destination, false);
     });
     get('backfill').addEventListener('click', () => {
-      if (day > localDate()) return;
+      if (!canRecord() || day > localDate()) return;
       backfillDay = day < localDate() ? day : '';
       followsToday = !backfillDay;
       showPane('log');
@@ -1196,18 +1469,22 @@
       event.preventDefault();
       const name = controls['profile-name'].value.trim();
       if (!name) return;
-      const profile = { id: newId(), name };
+      const editId = profileEditId;
+      const id = editId || newId();
       const saved = await persist(next => {
-        if (next.profiles.some(existing => existing.name === name)) throw new JournalError('这个训练人已存在。');
-        next.profiles.push(profile);
+        if (next.profiles.some(existing => existing.id !== id && existing.name === name)) throw new JournalError('这个训练人已存在。');
+        if (editId) {
+          const profile = activeProfiles(next).find(existing => existing.id === id);
+          if (!profile) throw new JournalError('此档案已变动，请重新查看。');
+          profile.name = name;
+        } else next.profiles.push({ id, name });
       }, get('profile-feedback'));
       if (!saved) return;
-      selectProfile(profile.id);
-      controls['profile-form'].reset();
-      feedback('', false, get('profile-feedback'));
-      toggleForm(controls['profile-form'], controls['add-profile'], controls['profile-name'], false);
+      if (!editId) selectProfile(id);
+      changeProfileForm();
+      renderProfileManager();
       resetChoice();
-      controls.profile.focus();
+      feedback(editId ? '姓名已更新。' : '训练人已添加。', false, get('profile-feedback'));
     });
     controls['movement-form'].addEventListener('submit', async event => {
       event.preventDefault();
@@ -1224,21 +1501,12 @@
       controls['movement-form'].reset();
       chooseMovement(item.id, pickerPoint?.id);
     });
-    controls.profile.addEventListener('change', () => {
-      selectProfile(controls.profile.value);
+    controls.profile.addEventListener('click', event => {
+      const button = event.target.closest('button[data-profile-id]');
+      if (!button || button.dataset.profileId === profileId) return;
+      selectProfile(button.dataset.profileId);
       historyMove = '';
       resetChoice();
-    });
-    controls.date.addEventListener('change', () => {
-      if (controls.date.value > localDate()) {
-        controls.date.value = day;
-        feedback('训练日期不能晚于今天。', true, controls['export-feedback']);
-        return;
-      }
-      changeDate(controls.date.value, false);
-    });
-    controls['history-date'].addEventListener('change', () => {
-      if (controls['history-date'].value) changeDate(controls['history-date'].value, false);
     });
     controls['history-movement'].addEventListener('change', () => {
       historyMove = controls['history-movement'].value;
@@ -1262,12 +1530,15 @@
     controls['cancel-edit'].addEventListener('click', resetChoice);
     controls['mark-action'].addEventListener('click', async () => {
       const item = movement(movementId);
-      if (!item || day > localDate()) return;
+      if (!item || !canRecord() || day > localDate()) return;
       const entry = {
         id: newId(), day, profileId, movementId, movementName: item.name,
         equipmentId: sourceId, updatedAt: newId(),
       };
       const saved = await persist(next => {
+        if (!activeProfiles(next).some(profile => profile.id === entry.profileId)) {
+          throw new JournalError('训练人已归档或移除，请重新选择。');
+        }
         if ([...next.sets, ...next.activities].some(existing => matchesDayMove(existing, entry))) {
           throw new JournalError('这一天已记录这个动作。');
         }
@@ -1301,7 +1572,7 @@
       const oldSet = selectedSet;
       const mode = controls.mode.value;
       const item = movement(movementId);
-      if (!item) return;
+      if (!item || !canRecord()) return;
       const key = draftKey();
       const set = {
         id: oldSet?.id ?? newId(), day, profileId, movementId, movementName: item.name, mode,
@@ -1318,6 +1589,9 @@
         return;
       }
       const saved = await persist(next => {
+        if (!activeProfiles(next).some(profile => profile.id === set.profileId)) {
+          throw new JournalError('训练人已归档或移除，请重新选择。');
+        }
         if (!oldSet) {
           next.sets.push(set);
           return;
@@ -1357,9 +1631,135 @@
       }, errorTarget);
     }
 
+    function trendSeries(movementId) {
+      const series = new Map();
+      for (const set of personSets()) {
+        if (set.movementId !== movementId || !weightTypes[set.mode]?.field || !Number.isFinite(set.weight)
+            || /估计|待确认|待核/.test(set.note ?? '')) continue;
+        const point = pointOf(set);
+        const key = JSON.stringify([pointIdOf(set), set.mode, set.reps ?? null, Boolean(set.perSide)]);
+        if (!series.has(key)) series.set(key, { point, mode: set.mode, reps: set.reps, perSide: set.perSide, days: new Map() });
+        const days = series.get(key).days;
+        const previous = days.get(set.day);
+        if (!previous || (set.mode === 'assisted' ? set.weight < previous.weight : set.weight > previous.weight)) {
+          days.set(set.day, set);
+        }
+      }
+      return [...series.values()].map(group => ({
+        ...group,
+        records: [...group.days.values()].sort((first, second) => first.day.localeCompare(second.day)),
+        comparable: Boolean(group.point && Number.isInteger(group.reps)),
+      })).sort((first, second) => Number(second.comparable) - Number(first.comparable)
+        || second.records.length - first.records.length
+        || second.records.at(-1).day.localeCompare(first.records.at(-1).day));
+    }
+
+    function drawTrend(records) {
+      const canvas = node('canvas', 'journal-trend-chart');
+      canvas.width = 600;
+      canvas.height = 214;
+      canvas.setAttribute('aria-hidden', 'true');
+      const context = canvas.getContext('2d');
+      if (!context) return canvas;
+      const times = records.map(set => Date.parse(set.day));
+      const span = times.at(-1) - times[0];
+      const weights = records.map(set => set.weight);
+      const low = Math.min(...weights);
+      const high = Math.max(...weights);
+      const minimum = low === high ? Math.max(0, low - 1) : low;
+      const maximum = low === high ? high + 1 : high;
+      const coordinates = weights.map((weight, index) => [
+        span ? 76 + (times[index] - times[0]) / span * 497 : 324,
+        157 - (weight - minimum) / (maximum - minimum) * 125,
+      ]);
+      context.strokeStyle = '#dfe1e7';
+      context.fillStyle = '#526774';
+      context.font = '20px system-ui';
+      context.textAlign = 'right';
+      for (const [y, weight] of [[32, maximum], [157, minimum]]) {
+        context.beginPath();
+        context.moveTo(76, y);
+        context.lineTo(573, y);
+        context.stroke();
+        context.fillText(String(Number(weight.toFixed(2))), 65, y + 7);
+      }
+      context.fillText('kg', 65, 17);
+      context.textAlign = 'center';
+      const axisDate = date => date.slice(5).replace('-', '/');
+      context.fillText(axisDate(records[0].day), coordinates[0][0], 195);
+      if (span) context.fillText(axisDate(records.at(-1).day), 563, 195);
+      context.strokeStyle = '#005ac8';
+      context.fillStyle = '#005ac8';
+      context.lineWidth = 4;
+      context.beginPath();
+      coordinates.forEach(([x, y], index) => index ? context.lineTo(x, y) : context.moveTo(x, y));
+      context.stroke();
+      for (const [x, y] of coordinates) {
+        context.beginPath();
+        context.arc(x, y, 5, 0, Math.PI * 2);
+        context.fill();
+      }
+      return canvas;
+    }
+
+    function showTrend(id) {
+      const sample = personEntries().find(entry => entry.movementId === id);
+      if (!sample) return;
+      const modal = get('trend');
+      const content = get('trend-content');
+      get('trend-title').textContent = `${movementName(sample)} · 重量趋势`;
+      content.replaceChildren();
+      const series = trendSeries(id);
+      if (!series.length) {
+        content.append(node('p', 'journal-empty', '暂无可绘制的重量记录。待补和估算值可在当天明细查看。'));
+        modal.showModal();
+        return;
+      }
+      const filter = node('select');
+      filter.setAttribute('aria-label', '选择器械、重量记法和次数');
+      const plot = node('div');
+      series.forEach((group, index) => {
+        const reps = group.reps == null ? '次数未记' : `${group.reps} 次${group.perSide ? '／每侧' : ''}`;
+        appendOption(filter, String(index), `${group.point?.code ?? '未标器械'} · ${weightTypes[group.mode].name} · ${reps}`);
+      });
+      const renderSeries = () => {
+        const { records, comparable, reps, mode } = series[Number(filter.value)];
+        const recent = records.at(-1);
+        const previous = records.at(-2);
+        let summary = '可比较记录不足。';
+        if (previous && comparable) {
+          const delta = Number((recent.weight - previous.weight).toFixed(2));
+          summary = delta === 0 ? `同样做 ${reps} 次，${weightTypes[mode].name}与上次相同。`
+            : `同样做 ${reps} 次，${weightTypes[mode].name}比上次${delta > 0 ? '多' : '少'} ${Math.abs(delta)} kg。`;
+        } else if (!comparable) {
+          summary = '器械或次数未标注，曲线仅供查看记录。';
+        }
+        const caption = mode === 'assisted' ? '每日最低助力 · 同次数下助力越低越难' : '每日最高记录重量';
+        plot.replaceChildren(node('p', 'journal-trend-summary', summary), node('p', 'journal-history-meta', caption), drawTrend(records));
+        const list = node('ul', 'journal-set-list');
+        for (const set of [...records].reverse()) {
+          list.append(node('li', 'journal-set', `${dateLabel(set.day)} · ${setText(set)}`));
+        }
+        plot.append(list);
+      };
+      filter.addEventListener('change', renderSeries);
+      content.append(filter, plot);
+      renderSeries();
+      modal.showModal();
+    }
+    get('close-trend').addEventListener('click', () => get('trend').close());
+
     controls.history.addEventListener('click', async event => {
       const button = event.target.closest('button');
       if (!button) return;
+      if (button.dataset.showTrend) {
+        showTrend(button.dataset.showTrend);
+        return;
+      }
+      if (button.dataset.locatePoint) {
+        element.dispatchEvent(new CustomEvent('locate-equipment', { detail: { id: button.dataset.locatePoint } }));
+        return;
+      }
       if (button.dataset.correctMovement) {
         openCorrection(button.dataset.correctMovement);
         return;
@@ -1367,7 +1767,7 @@
       const id = button.dataset.edit ?? button.dataset.delete ?? button.dataset.confirmDelete ?? button.dataset.cancelDelete;
       const set = todaySets().find(entry => entry.id === id);
       const mark = !set && personActivities().find(entry => entry.day === day && entry.id === id);
-      if (!set && !mark) return;
+      if ((!set && !mark) || !canRecord()) return;
       if (button.dataset.edit) {
         if (set) edit(set);
       } else if (button.dataset.confirmDelete) {
@@ -1675,6 +2075,7 @@
       const savedProfile = localStorage.getItem(profileKey) ?? sessionStorage.getItem(profileKey);
       if (data.profiles.some(profile => profile.id === savedProfile)) profileId = savedProfile;
     } catch { /* This page can still use the default selection. */ }
+    ensureSelectedProfile();
     const recentSet = todaySets().at(-1);
     if (recentSet) {
       movementId = recentSet.movementId;
@@ -1686,12 +2087,14 @@
     void syncNow();
 
     return {
-      open(record, moveId) {
+      open(record, moveId, recordDay) {
         refresh();
         if (record) {
+          if (viewingArchived) selectProfile(activeProfiles()[0]?.id ?? '');
           const moves = linkedMoves.get(record.id) ?? [];
           pickerPoint = moves.length ? record : null;
           showPane('log');
+          backfillDay = recordDay && recordDay < localDate() ? recordDay : '';
           day = backfillDay || localDate();
           followsToday = !backfillDay;
           sourceId = record.id;
@@ -1699,7 +2102,7 @@
             : moves.length === 1 ? moves[0].id : moves.length > 1 ? '' : `equipment:${record.id}`;
           resetChoice();
           element.scrollTop = 0;
-          if (!movementId && pickerPoint) openPicker();
+          if (!movementId && pickerPoint && canRecord()) openPicker();
           else controls['entry-heading'].focus({ preventScroll: true });
         } else {
           pickerPoint = null;
@@ -1717,6 +2120,6 @@
   window.GymJournal = {
     getSuggestedMoves,
     mount(options) { journal = mount(options); },
-    open(record, moveId) { journal?.open(record, moveId); },
+    open(record, moveId, recordDay) { journal?.open(record, moveId, recordDay); },
   };
 })();
