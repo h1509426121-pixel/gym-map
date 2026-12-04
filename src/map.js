@@ -167,7 +167,6 @@
     const key = tokens.join('');
     const exact = [];
     const primaryCat = [];
-    const secondaryCat = [];
     const partial = [];
     for (const item of equipment) {
       const aliases = [item.code, item.displayCode, ...(item.legacyCodes ?? []), item.name].map(normalize);
@@ -184,18 +183,16 @@
       else if (tokens.every(token => context.includes(token))) {
         if (tokens.length === 1 && (normalize(item.category) === key || normalize(item.code).startsWith(key))) {
           primaryCat.push(item);
-        } else if (tokens.length === 1 && item.searchTerms.map(normalize).includes(key)) {
-          secondaryCat.push(item);
         } else {
           partial.push(item);
         }
       }
     }
     const byCode = (first, second) => first.code.localeCompare(second.code, 'zh-CN', { numeric: true });
-    return exact.concat(primaryCat.sort(byCode), secondaryCat.sort(byCode), partial);
+    return exact.concat(primaryCat.sort(byCode), partial);
   }
 
-  function appendResultItem(item, secondaryCategory = '') {
+  function appendResultItem(item) {
     const row = document.createElement('li');
     const button = document.createElement('button');
     button.type = 'button';
@@ -208,12 +205,6 @@
     name.className = 'result-name';
     name.textContent = item.name;
     button.append(number, name);
-    if (secondaryCategory) {
-      const tag = document.createElement('small');
-      tag.className = 'result-secondary';
-      tag.textContent = `兼练${secondaryCategory}`;
-      button.append(tag);
-    }
     if (item.nameStatus === '待核') {
       const status = document.createElement('small');
       status.className = 'result-status';
@@ -228,28 +219,10 @@
     searchResults.replaceChildren();
     searchResults.hidden = !activeCategory && !normalize(search.value);
     if (searchResults.hidden) return;
-    if (activeCategory) {
-      const byCode = (first, second) => first.code.localeCompare(second.code, 'zh-CN', { numeric: true });
-      const primary = equipment.filter(item => item.category === activeCategory).sort(byCode);
-      const secondary = equipment.filter(item => item.category !== activeCategory && item.searchTerms.includes(activeCategory)).sort(byCode);
-      if (!primary.length && !secondary.length) {
-        const row = document.createElement('li');
-        row.className = 'no-results';
-        row.textContent = '未找到匹配的器械';
-        searchResults.append(row);
-        return;
-      }
-      for (const item of primary) appendResultItem(item);
-      if (secondary.length) {
-        const divider = document.createElement('li');
-        divider.className = 'results-divider';
-        divider.textContent = `也可练${GymCatalog.categoryNames?.[activeCategory] ?? activeCategory}（其他编号器械）`;
-        searchResults.append(divider);
-        for (const item of secondary) appendResultItem(item, activeCategory);
-      }
-      return;
-    }
-    const matches = findEquipment(search.value);
+    const matches = activeCategory
+      ? equipment.filter(item => item.category === activeCategory)
+        .sort((first, second) => first.code.localeCompare(second.code, 'zh-CN', { numeric: true }))
+      : findEquipment(search.value);
     if (!matches.length) {
       const row = document.createElement('li');
       row.className = 'no-results';

@@ -31,25 +31,6 @@
     待核: '用途待核',
   };
 
-  const secondaryCategories = {
-    B02: ['背', '肩'],
-    'B02-4': ['胸', '背', '肩', '臂'],
-    B04: ['胸', '臂'],
-    B07: ['腿'],
-    C05: ['腿'],
-    D01: ['胸', '肩', '臂'],
-    D04: ['肩'],
-    E01: ['臀'],
-    E03: ['腿'],
-    E04: ['臀'],
-    G02: ['胸', '背', '肩', '腿', '臀', '臂'],
-    G03: ['胸'],
-    G05: ['胸', '肩'],
-    G06: ['背', '肩', '臂'],
-    G07: ['胸', '腿', '臀'],
-    G08: ['胸', '腿', '臀'],
-  };
-
   const numbering = new Map();
   for (const [category, previousCodes] of Object.entries(groups)) {
     previousCodes.forEach((previousCode, index) => {
@@ -60,9 +41,8 @@
   function annotate(record) {
     const { displayCode } = record;
     const { code, category } = numbering.get(displayCode) ?? { code: displayCode, category: '待核' };
-    const categories = [category, ...(secondaryCategories[displayCode] ?? [])];
-    const searchTerms = categories.flatMap(term => [term, categoryNames[term]]);
-    return { ...record, code, category, secondaryCategories: secondaryCategories[displayCode] ?? [], searchTerms };
+    const searchTerms = [category, categoryNames[category]].filter(Boolean);
+    return { ...record, code, category, searchTerms };
   }
 
   function labelSvg(group, record) {

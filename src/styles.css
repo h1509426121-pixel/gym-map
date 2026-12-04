@@ -132,15 +132,6 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 .result-name { min-width: 0; flex: 1; overflow-wrap: anywhere; }
 .result small { flex: none; color: var(--muted); font-size: .75rem; }
 .result .result-status { color: #815200; }
-.result .result-secondary { padding: 2px 6px; border-radius: 999px; background: var(--tint); color: var(--accent); font-weight: 600; }
-.results-divider {
-  padding: 8px 9px 4px;
-  margin-top: 4px;
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  font-size: .75rem;
-  font-weight: 650;
-}
 .no-results { padding: 13px; color: var(--muted); }
 .map-card {
   display: grid;
