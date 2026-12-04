@@ -138,13 +138,9 @@
     byId('details-name-status').hidden = item.nameStatus !== '待核';
     const suggestedMoves = movesFor.get(item.id);
     const storage = item.category === '收纳';
-    const descriptionLabel = byId('details-training-label');
-    const description = byId('details-muscles');
-    descriptionLabel.textContent = storage ? '用途' : '训练部位';
-    description.textContent = storage ? '存放空杠'
-      : item.muscleNote || item.primaryMuscles.join('、') || '按所选动作而定';
-    byId('details-actions').hidden = storage || suggestedMoves.length > 0;
-    byId('details-action-summary').textContent = '动作待补';
+    byId('details-usage').hidden = !storage;
+    byId('details-muscles').textContent = item.muscleNote || item.primaryMuscles.join('、') || '按所选动作而定';
+    byId('details-more').open = false;
     const moveButtons = byId('details-moves');
     moveButtons.replaceChildren();
     moveButtons.hidden = storage || suggestedMoves.length < 2;
@@ -171,12 +167,14 @@
     }
     const guide = byId('details-guide');
     const storage = item.category === '收纳';
-    guide.replaceChildren();
-    guide.hidden = storage || !move;
     const instructions = move && GymCatalog.movements[move.name];
-    const rows = instructions
-      ? [['调整', instructions[1]], ['发力', instructions[2]], ['留意', instructions[3]]]
-      : [['动作说明', '待补充']];
+    byId('details-cue').hidden = storage;
+    byId('details-action-summary').textContent = move?.name ?? '动作待补';
+    byId('details-cue-text').textContent = instructions?.[2] ?? '';
+    byId('details-more').hidden = storage;
+    guide.replaceChildren();
+    guide.hidden = !instructions;
+    const rows = instructions ? [['调整', instructions[1]], ['留意', instructions[3]]] : [];
     for (const [label, value] of rows) {
       const term = document.createElement('dt');
       const description = document.createElement('dd');

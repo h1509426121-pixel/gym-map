@@ -212,8 +212,8 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 .primary-button:not(:disabled):hover, .journal-primary:not(:disabled):hover { background: var(--accent-hover); }
 .primary-button:active, .journal-primary:active { transform: scale(.984); }
 #record-equipment { margin: 0 13px 11px; }
-.details-moves { display: flex; flex-wrap: wrap; gap: 7px; }
-.details-moves button { flex: 1 0 8rem; }
+.details-moves { display: flex; gap: 7px; margin-block: 7px 3px; overflow-x: auto; }
+.details-moves button { flex: 0 0 auto; white-space: nowrap; }
 @media (min-width: 42rem) {
   .app { gap: 18px; padding-inline: calc(25px + var(--safe-left)) calc(25px + var(--safe-right)); }
   .header { padding-top: 25px; grid-template-columns: 1fr 16rem; align-items: center; }
@@ -224,16 +224,28 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 }
 @media (max-height: 460px) and (orientation: landscape) {
   .app { height: auto; min-height: 100dvh; }
+  .app:has(.journal:not([hidden])) { height: 100dvh; min-height: 0; }
+  .app:has(.journal:not([hidden])) .header {
+    grid-template-columns: minmax(0, 1fr) minmax(12rem, 1fr);
+    align-items: center;
+  }
   .map-panel { min-height: 365px; }
 }
 
 .journal {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
   height: 100%;
   max-width: 65rem;
   margin-inline: auto;
+  min-width: 0;
+  padding-bottom: var(--journal-keyboard-offset, 0px);
+  overflow: hidden;
+}
+.journal-scroll {
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 0 1px 20px;
+  padding: 0 1px 12px;
   scrollbar-width: thin;
 }
 .journal h2, .journal h3, .journal h4, .journal p { margin: 0; }
@@ -326,6 +338,8 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 .journal-quiet:hover, .journal-plusminus button:hover { background: var(--tint); }
 .journal-quiet:disabled { opacity: .74; color: #6e7380; border-color: var(--line); }
 .journal-entry-actions .journal-primary { flex: 1; }
+.journal-entry-dock { display: grid; gap: 7px; }
+#journal-actions-slot:empty { display: none; }
 .journal-empty, .journal-feedback { font-size: .875rem; line-height: 1.5; color: var(--muted); }
 .journal-feedback:empty { display: none; }
 .journal-feedback[data-state="success"] { color: #23663d; }
@@ -443,24 +457,35 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 .journal-correction-backup summary { min-height: 36px; cursor: pointer; }
 .journal-picker-footer { border-top: 1px solid var(--line); padding-top: 8px; }
 .journal-sync {
-  padding: 9px 12px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--surface);
-  margin-bottom: 11px;
+  padding: 0 3px;
+  margin-bottom: 7px;
 }
-.journal-sync-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.journal-sync[data-state="error"] {
+  padding: 6px 9px;
+  border: 1px solid #ebd3af;
+  border-radius: 12px;
+  background: #fff8ed;
+}
+.journal-sync-row { display: flex; align-items: center; gap: 5px 9px; flex-wrap: wrap; }
 .journal-sync-status { font-size: .8125rem; color: var(--muted); }
-.journal-sync-status[data-state="success"] { color: #23663d; }
 .journal-sync-status[data-state="error"] { color: var(--danger); }
-.journal-sync-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
-.journal-sync-actions .journal-quiet { min-height: 36px; padding: 5px 10px; font-size: .8125rem; }
+.journal-sync-actions .journal-quiet { min-height: 34px; padding: 2px 8px; font-size: .8125rem; background: transparent; }
+.journal-sync[data-state="error"] .journal-sync-actions { margin-left: auto; }
+.journal-sync[data-state="error"] .journal-sync-actions .journal-quiet { min-height: 44px; background: var(--surface); }
 @media (max-width: 41.99rem) {
   .category-filters { flex-wrap: wrap; gap: 5px; overflow: visible; padding: 1px 0 2px; }
   .category-filters button { min-width: 38px; min-height: 36px; padding: 0 10px; font-size: .8125rem; }
   .journal-export { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
   #journal-export-all { grid-column: 1 / -1; }
   .journal-picker { margin: auto auto 10px; padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .journal > .journal-entry-dock {
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    border-radius: 16px 16px 0 0;
+    background: var(--surface);
+  }
+  .journal-entry-dock .journal-save-feedback .journal-quiet { min-height: 34px; padding-block: 4px; }
+  .journal-scroll { scroll-padding-block: 6px; }
 }
 @media (max-height: 700px) and (orientation: portrait) {
   .app { gap: 10px; }
@@ -513,6 +538,10 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
   line-height: 1.35;
 }
 .details-content { overflow: auto; padding: 11px 13px 8px; }
+.details-cue { display: grid; gap: 3px; margin: 8px 0 0; font-size: .875rem; line-height: 1.45; color: #263544; }
+.details-cue span:empty { display: none; }
+.details-more { margin-top: 3px; font-size: .875rem; }
+.details-more summary { display: list-item; width: fit-content; min-height: 44px; align-content: center; cursor: pointer; color: var(--accent); font-weight: 650; }
 .details-guide {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -529,7 +558,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
   border-color: #b7d4f4;
   color: var(--accent);
 }
-.journal-record-context { flex-basis: 100%; color: var(--muted); font-size: .8125rem; }
+.journal-record-context { color: var(--muted); font-size: .8125rem; }
 .journal-profile { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .journal-profile-choices { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
 .journal-profile-choices button {
@@ -1131,12 +1160,19 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
                 </button>
               </div>
-              <dl class="training"><dt id="details-training-label">训练部位</dt><dd id="details-muscles"></dd></dl>
-              <dl class="training" id="details-actions" hidden>
-                <dt>常用动作</dt><dd id="details-action-summary"></dd>
-              </dl>
+              <dl class="training" id="details-usage" hidden><dt>用途</dt><dd>存放空杠</dd></dl>
               <div class="details-moves" id="details-moves" role="group" aria-label="选择这台器械的动作" hidden></div>
-              <dl id="details-guide" class="details-guide" hidden></dl>
+              <p class="details-cue" id="details-cue" hidden>
+                <strong id="details-action-summary"></strong>
+                <span id="details-cue-text"></span>
+              </p>
+              <details class="details-more" id="details-more">
+                <summary>调整与注意事项</summary>
+                <dl class="details-guide">
+                  <dt>训练部位</dt><dd id="details-muscles"></dd>
+                </dl>
+                <dl id="details-guide" class="details-guide" hidden></dl>
+              </details>
             </div>
             <button class="primary-button" id="record-equipment" type="button">记录训练</button>
           </section>
@@ -3395,17 +3431,21 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
                 </div>
               </div>
             </div>
-            <div class="journal-actions journal-entry-actions">
-              <p class="journal-record-context" id="journal-record-context"></p>
-              <button class="journal-primary" id="journal-save-set" type="submit">完成第 1 组</button>
-              <button class="journal-quiet" id="journal-cancel-edit" type="button" hidden>取消编辑</button>
+            <div id="journal-actions-slot">
+              <div id="journal-entry-dock" class="journal-entry-dock" hidden>
+                <p class="journal-record-context" id="journal-record-context"></p>
+                <div class="journal-actions journal-entry-actions">
+                  <button class="journal-primary" id="journal-save-set" type="submit" form="journal-set-form">完成第 1 组</button>
+                  <button class="journal-quiet" id="journal-cancel-edit" type="button" hidden>取消编辑</button>
+                </div>
+                <div class="journal-save-feedback">
+                  <p class="journal-feedback" id="journal-feedback" role="status" aria-live="polite"></p>
+                  <button class="journal-quiet" id="journal-undo" type="button" hidden>撤销上一组</button>
+                </div>
+              </div>
             </div>
             <p class="journal-history-meta" id="journal-value-origin" hidden></p>
             <button class="journal-quiet journal-mark-action" id="journal-mark-action" type="button" hidden>只记练过，组数待补</button>
-            <div class="journal-save-feedback">
-              <p class="journal-feedback" id="journal-feedback" role="status" aria-live="polite"></p>
-              <button class="journal-quiet" id="journal-undo" type="button" hidden>撤销上一组</button>
-            </div>
           </form>
           <section id="journal-completed" class="journal-completed" aria-label="这个动作已完成的组" hidden></section>
         </section>
@@ -3511,6 +3551,11 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       </dialog>
       <p class="journal-device-note" id="journal-device-note">训练记录自动云端同步，并保留当前浏览器本地缓存</p>`;
 
+    const scroll = node('div', 'journal-scroll');
+    scroll.id = 'journal-scroll';
+    scroll.append(...element.childNodes);
+    element.append(scroll);
+
     const get = name => element.querySelector('#journal-' + name);
     const controls = Object.fromEntries([
       'profile', 'mode', 'weight', 'reps', 'last', 'history', 'feedback',
@@ -3525,10 +3570,36 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       'correction-move', 'correction-point', 'correction-handling', 'correction-feedback',
       'sync-status', 'sync-now', 'device-note',
     ].map(name => [name, get(name)]));
+    const dock = get('entry-dock');
+    const compact = window.matchMedia('(max-width: 41.99rem)');
+
+    function updateKeyboardInset() {
+      const viewport = window.visualViewport;
+      const input = document.activeElement;
+      const editing = input === controls.weight || input === controls.reps;
+      const obstructed = compact.matches && editing && viewport?.scale === 1
+        ? element.getBoundingClientRect().bottom - viewport.height - viewport.offsetTop : 0;
+      // iOS can resize only the visual viewport when its keyboard opens.
+      element.style.setProperty('--journal-keyboard-offset', obstructed > 80 ? `${obstructed}px` : '0px');
+    }
+
+    function placeRecordActions() {
+      const destination = compact.matches ? element : get('actions-slot');
+      if (dock.parentElement !== destination) destination.append(dock);
+      updateKeyboardInset();
+    }
+
+    placeRecordActions();
+    compact.addEventListener('change', placeRecordActions);
+    window.visualViewport?.addEventListener('resize', updateKeyboardInset);
+    window.visualViewport?.addEventListener('scroll', updateKeyboardInset);
+    element.addEventListener('focusin', updateKeyboardInset);
+    element.addEventListener('focusout', () => requestAnimationFrame(updateKeyboardInset));
 
     const activeProfiles = (source = data) => source.profiles.filter(profile => profile.id !== self.id && !profile.archived);
     const person = () => data.profiles.find(profile => profile.id === profileId);
     const canRecord = () => Boolean(person() && !viewingArchived && activeProfiles().some(profile => profile.id === profileId));
+    const updateDock = () => { dock.hidden = pane !== 'log' || controls.entry.hidden; };
     const measurements = GymMeasurements.mount({
       element: get('measurements'), person, canRecord, localDate, dateLabel, drawChart: drawTrend,
     });
@@ -4023,6 +4094,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       controls['empty-log'].textContent = writable ? '选一个动作，就能开始记组。' : '请先选择或添加训练人。';
       controls.entry.hidden = !item || !writable;
       controls['set-form'].hidden = !item || !writable;
+      updateDock();
       controls['entry-heading'].textContent = item?.name ?? '';
       renderSource();
       controls['reps-label'].textContent = item?.perSide ? '每侧次数' : '次数';
@@ -4161,7 +4233,8 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
         get('show-' + key).setAttribute('aria-pressed', String(pane === key));
         get(panel).hidden = pane !== key;
       }
-      element.scrollTop = 0;
+      updateDock();
+      scroll.scrollTop = 0;
     }
 
     function stopEditing() {
@@ -4912,22 +4985,26 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 
     function updateSyncUi() {
       const pendingCount = queueCount();
+      const status = controls['sync-status'];
       const detail = get('sync-detail');
+      get('sync').dataset.state = syncState;
       detail.hidden = syncState !== 'error' || !syncErrors.length;
-      detail.textContent = detail.hidden ? '' : syncErrors.join(' · ');
-      controls['sync-status'].dataset.state = '';
+      const explanation = detail.hidden ? '' : syncErrors.join(' · ');
+      if (detail.textContent !== explanation) detail.textContent = explanation;
+      let message;
+      status.dataset.state = '';
       if (syncState === 'error') {
-        controls['sync-status'].textContent = pendingCount ? `待上传 ${pendingCount} 项 · 已保存在此浏览器`
+        message = pendingCount ? `待上传 ${pendingCount} 项 · 已保存在此浏览器`
           : '云端同步暂未完成';
-        controls['sync-status'].dataset.state = 'error';
+        status.dataset.state = 'error';
       } else if (syncState === 'syncing') {
-        controls['sync-status'].textContent = pendingCount ? `正在同步 ${pendingCount} 项…` : '正在同步…';
+        message = pendingCount ? `正在同步 ${pendingCount} 项…` : '正在同步…';
       } else if (syncState === 'synced' && !pendingCount) {
-        controls['sync-status'].textContent = syncTimeLabel ? `✓ 云端已同步 · ${syncTimeLabel}` : '✓ 云端已同步';
-        controls['sync-status'].dataset.state = 'success';
+        message = syncTimeLabel ? `云端已同步 · ${syncTimeLabel}` : '云端已同步';
       } else {
-        controls['sync-status'].textContent = pendingCount ? `待同步 ${pendingCount} 项` : '正在连接云端同步…';
+        message = pendingCount ? `待同步 ${pendingCount} 项` : '正在连接云端同步…';
       }
+      if (status.textContent !== message) status.textContent = message;
     }
 
     function enqueueSyncOps(ops) {
@@ -5164,7 +5241,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
           movementId = moves.some(move => move.id === moveId) ? moveId
             : moves.length === 1 ? moves[0].id : moves.length > 1 ? '' : `equipment:${record.id}`;
           resetChoice();
-          element.scrollTop = 0;
+          scroll.scrollTop = 0;
           if (!movementId && pickerPoint && canRecord()) openPicker();
           else controls['entry-heading'].focus({ preventScroll: true });
         } else {
@@ -5328,13 +5405,9 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
     byId('details-name-status').hidden = item.nameStatus !== '待核';
     const suggestedMoves = movesFor.get(item.id);
     const storage = item.category === '收纳';
-    const descriptionLabel = byId('details-training-label');
-    const description = byId('details-muscles');
-    descriptionLabel.textContent = storage ? '用途' : '训练部位';
-    description.textContent = storage ? '存放空杠'
-      : item.muscleNote || item.primaryMuscles.join('、') || '按所选动作而定';
-    byId('details-actions').hidden = storage || suggestedMoves.length > 0;
-    byId('details-action-summary').textContent = '动作待补';
+    byId('details-usage').hidden = !storage;
+    byId('details-muscles').textContent = item.muscleNote || item.primaryMuscles.join('、') || '按所选动作而定';
+    byId('details-more').open = false;
     const moveButtons = byId('details-moves');
     moveButtons.replaceChildren();
     moveButtons.hidden = storage || suggestedMoves.length < 2;
@@ -5361,12 +5434,14 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
     }
     const guide = byId('details-guide');
     const storage = item.category === '收纳';
-    guide.replaceChildren();
-    guide.hidden = storage || !move;
     const instructions = move && GymCatalog.movements[move.name];
-    const rows = instructions
-      ? [['调整', instructions[1]], ['发力', instructions[2]], ['留意', instructions[3]]]
-      : [['动作说明', '待补充']];
+    byId('details-cue').hidden = storage;
+    byId('details-action-summary').textContent = move?.name ?? '动作待补';
+    byId('details-cue-text').textContent = instructions?.[2] ?? '';
+    byId('details-more').hidden = storage;
+    guide.replaceChildren();
+    guide.hidden = !instructions;
+    const rows = instructions ? [['调整', instructions[1]], ['留意', instructions[3]]] : [];
     for (const [label, value] of rows) {
       const term = document.createElement('dt');
       const description = document.createElement('dd');

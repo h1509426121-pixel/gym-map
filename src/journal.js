@@ -358,17 +358,21 @@
                 </div>
               </div>
             </div>
-            <div class="journal-actions journal-entry-actions">
-              <p class="journal-record-context" id="journal-record-context"></p>
-              <button class="journal-primary" id="journal-save-set" type="submit">完成第 1 组</button>
-              <button class="journal-quiet" id="journal-cancel-edit" type="button" hidden>取消编辑</button>
+            <div id="journal-actions-slot">
+              <div id="journal-entry-dock" class="journal-entry-dock" hidden>
+                <p class="journal-record-context" id="journal-record-context"></p>
+                <div class="journal-actions journal-entry-actions">
+                  <button class="journal-primary" id="journal-save-set" type="submit" form="journal-set-form">完成第 1 组</button>
+                  <button class="journal-quiet" id="journal-cancel-edit" type="button" hidden>取消编辑</button>
+                </div>
+                <div class="journal-save-feedback">
+                  <p class="journal-feedback" id="journal-feedback" role="status" aria-live="polite"></p>
+                  <button class="journal-quiet" id="journal-undo" type="button" hidden>撤销上一组</button>
+                </div>
+              </div>
             </div>
             <p class="journal-history-meta" id="journal-value-origin" hidden></p>
             <button class="journal-quiet journal-mark-action" id="journal-mark-action" type="button" hidden>只记练过，组数待补</button>
-            <div class="journal-save-feedback">
-              <p class="journal-feedback" id="journal-feedback" role="status" aria-live="polite"></p>
-              <button class="journal-quiet" id="journal-undo" type="button" hidden>撤销上一组</button>
-            </div>
           </form>
           <section id="journal-completed" class="journal-completed" aria-label="这个动作已完成的组" hidden></section>
         </section>
@@ -474,6 +478,11 @@
       </dialog>
       <p class="journal-device-note" id="journal-device-note">训练记录自动云端同步，并保留当前浏览器本地缓存</p>`;
 
+    const scroll = node('div', 'journal-scroll');
+    scroll.id = 'journal-scroll';
+    scroll.append(...element.childNodes);
+    element.append(scroll);
+
     const get = name => element.querySelector('#journal-' + name);
     const controls = Object.fromEntries([
       'profile', 'mode', 'weight', 'reps', 'last', 'history', 'feedback',
@@ -488,10 +497,36 @@
       'correction-move', 'correction-point', 'correction-handling', 'correction-feedback',
       'sync-status', 'sync-now', 'device-note',
     ].map(name => [name, get(name)]));
+    const dock = get('entry-dock');
+    const compact = window.matchMedia('(max-width: 41.99rem)');
+
+    function updateKeyboardInset() {
+      const viewport = window.visualViewport;
+      const input = document.activeElement;
+      const editing = input === controls.weight || input === controls.reps;
+      const obstructed = compact.matches && editing && viewport?.scale === 1
+        ? element.getBoundingClientRect().bottom - viewport.height - viewport.offsetTop : 0;
+      // iOS can resize only the visual viewport when its keyboard opens.
+      element.style.setProperty('--journal-keyboard-offset', obstructed > 80 ? `${obstructed}px` : '0px');
+    }
+
+    function placeRecordActions() {
+      const destination = compact.matches ? element : get('actions-slot');
+      if (dock.parentElement !== destination) destination.append(dock);
+      updateKeyboardInset();
+    }
+
+    placeRecordActions();
+    compact.addEventListener('change', placeRecordActions);
+    window.visualViewport?.addEventListener('resize', updateKeyboardInset);
+    window.visualViewport?.addEventListener('scroll', updateKeyboardInset);
+    element.addEventListener('focusin', updateKeyboardInset);
+    element.addEventListener('focusout', () => requestAnimationFrame(updateKeyboardInset));
 
     const activeProfiles = (source = data) => source.profiles.filter(profile => profile.id !== self.id && !profile.archived);
     const person = () => data.profiles.find(profile => profile.id === profileId);
     const canRecord = () => Boolean(person() && !viewingArchived && activeProfiles().some(profile => profile.id === profileId));
+    const updateDock = () => { dock.hidden = pane !== 'log' || controls.entry.hidden; };
     const measurements = GymMeasurements.mount({
       element: get('measurements'), person, canRecord, localDate, dateLabel, drawChart: drawTrend,
     });
@@ -986,6 +1021,7 @@
       controls['empty-log'].textContent = writable ? '选一个动作，就能开始记组。' : '请先选择或添加训练人。';
       controls.entry.hidden = !item || !writable;
       controls['set-form'].hidden = !item || !writable;
+      updateDock();
       controls['entry-heading'].textContent = item?.name ?? '';
       renderSource();
       controls['reps-label'].textContent = item?.perSide ? '每侧次数' : '次数';
@@ -1124,7 +1160,8 @@
         get('show-' + key).setAttribute('aria-pressed', String(pane === key));
         get(panel).hidden = pane !== key;
       }
-      element.scrollTop = 0;
+      updateDock();
+      scroll.scrollTop = 0;
     }
 
     function stopEditing() {
@@ -1875,22 +1912,26 @@
 
     function updateSyncUi() {
       const pendingCount = queueCount();
+      const status = controls['sync-status'];
       const detail = get('sync-detail');
+      get('sync').dataset.state = syncState;
       detail.hidden = syncState !== 'error' || !syncErrors.length;
-      detail.textContent = detail.hidden ? '' : syncErrors.join(' · ');
-      controls['sync-status'].dataset.state = '';
+      const explanation = detail.hidden ? '' : syncErrors.join(' · ');
+      if (detail.textContent !== explanation) detail.textContent = explanation;
+      let message;
+      status.dataset.state = '';
       if (syncState === 'error') {
-        controls['sync-status'].textContent = pendingCount ? `待上传 ${pendingCount} 项 · 已保存在此浏览器`
+        message = pendingCount ? `待上传 ${pendingCount} 项 · 已保存在此浏览器`
           : '云端同步暂未完成';
-        controls['sync-status'].dataset.state = 'error';
+        status.dataset.state = 'error';
       } else if (syncState === 'syncing') {
-        controls['sync-status'].textContent = pendingCount ? `正在同步 ${pendingCount} 项…` : '正在同步…';
+        message = pendingCount ? `正在同步 ${pendingCount} 项…` : '正在同步…';
       } else if (syncState === 'synced' && !pendingCount) {
-        controls['sync-status'].textContent = syncTimeLabel ? `✓ 云端已同步 · ${syncTimeLabel}` : '✓ 云端已同步';
-        controls['sync-status'].dataset.state = 'success';
+        message = syncTimeLabel ? `云端已同步 · ${syncTimeLabel}` : '云端已同步';
       } else {
-        controls['sync-status'].textContent = pendingCount ? `待同步 ${pendingCount} 项` : '正在连接云端同步…';
+        message = pendingCount ? `待同步 ${pendingCount} 项` : '正在连接云端同步…';
       }
+      if (status.textContent !== message) status.textContent = message;
     }
 
     function enqueueSyncOps(ops) {
@@ -2127,7 +2168,7 @@
           movementId = moves.some(move => move.id === moveId) ? moveId
             : moves.length === 1 ? moves[0].id : moves.length > 1 ? '' : `equipment:${record.id}`;
           resetChoice();
-          element.scrollTop = 0;
+          scroll.scrollTop = 0;
           if (!movementId && pickerPoint && canRecord()) openPicker();
           else controls['entry-heading'].focus({ preventScroll: true });
         } else {

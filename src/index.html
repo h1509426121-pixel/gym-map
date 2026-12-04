@@ -74,12 +74,19 @@
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
                 </button>
               </div>
-              <dl class="training"><dt id="details-training-label">训练部位</dt><dd id="details-muscles"></dd></dl>
-              <dl class="training" id="details-actions" hidden>
-                <dt>常用动作</dt><dd id="details-action-summary"></dd>
-              </dl>
+              <dl class="training" id="details-usage" hidden><dt>用途</dt><dd>存放空杠</dd></dl>
               <div class="details-moves" id="details-moves" role="group" aria-label="选择这台器械的动作" hidden></div>
-              <dl id="details-guide" class="details-guide" hidden></dl>
+              <p class="details-cue" id="details-cue" hidden>
+                <strong id="details-action-summary"></strong>
+                <span id="details-cue-text"></span>
+              </p>
+              <details class="details-more" id="details-more">
+                <summary>调整与注意事项</summary>
+                <dl class="details-guide">
+                  <dt>训练部位</dt><dd id="details-muscles"></dd>
+                </dl>
+                <dl id="details-guide" class="details-guide" hidden></dl>
+              </details>
             </div>
             <button class="primary-button" id="record-equipment" type="button">记录训练</button>
           </section>
