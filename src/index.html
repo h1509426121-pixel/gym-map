@@ -65,6 +65,8 @@
                 <div>
                   <div class="details-meta">
                     <span id="details-id"></span>
+                    <span id="details-scope" hidden></span>
+                    <span id="details-progress" hidden></span>
                     <span id="details-name-status" hidden>名称待核</span>
                   </div>
                   <h2 id="details-title" tabindex="-1"></h2>
@@ -86,9 +88,16 @@
                   <dt>训练部位</dt><dd id="details-muscles"></dd>
                 </dl>
                 <dl id="details-guide" class="details-guide" hidden></dl>
+                <dl id="details-other-moves" class="details-guide" hidden>
+                  <dt>其它部位</dt><dd id="details-other-moves-text"></dd>
+                </dl>
               </details>
             </div>
-            <button class="primary-button" id="record-equipment" type="button">记录训练</button>
+            <div class="details-footer">
+              <button class="details-nav" id="details-prev" type="button" aria-label="上一台器械" hidden>‹</button>
+              <button class="primary-button" id="record-equipment" type="button">记录训练</button>
+              <button class="details-nav" id="details-next" type="button" aria-label="下一台器械" hidden>›</button>
+            </div>
           </section>
         </div>
       </section>

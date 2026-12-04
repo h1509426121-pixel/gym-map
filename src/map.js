@@ -27,8 +27,40 @@
   let activeCategory = '';
   let selectedMoveId = '';
   let mapRecordDay = '';
+  const byCode = (first, second) => first.code.localeCompare(second.code, 'zh-CN', { numeric: true });
+  const categoryLookup = new Map();
+  for (const cat of categories) {
+    categoryLookup.set(normalize(cat), cat);
+    if (GymCatalog.categoryNames[cat]) categoryLookup.set(normalize(GymCatalog.categoryNames[cat]), cat);
+  }
   const matchesCategory = (item, category) => item.category === category
     || movesFor.get(item.id).some(move => GymCatalog.movements[move.name]?.[0] === category);
+  const categoryQueue = category => equipment
+    .filter(item => matchesCategory(item, category))
+    .sort((first, second) => Number(second.category === category) - Number(first.category === category) || byCode(first, second));
+
+  function categoryMovesFor(item, category = activeCategory) {
+    const allMoves = movesFor.get(item.id);
+    if (!category) return { visible: allMoves, other: [] };
+    const matching = allMoves.filter(move => GymCatalog.movements[move.name]?.[0] === category);
+    if (!matching.length) return { visible: allMoves, other: [] };
+    return {
+      visible: matching,
+      other: allMoves.filter(move => GymCatalog.movements[move.name]?.[0] !== category),
+    };
+  }
+
+  function browseContext(item) {
+    if (activeCategory) {
+      const items = categoryQueue(activeCategory);
+      if (items.some(entry => entry.id === item.id)) return { label: activeCategory, items };
+    }
+    if (normalize(search.value)) {
+      const items = findEquipment(search.value);
+      if (items.some(entry => entry.id === item.id)) return { label: '搜索', items };
+    }
+    return { label: '全部', items: equipment.slice().sort(byCode) };
+  }
 
   function createCamera() {
     const { x: left, y: top, width, height } = floorPlan.viewBox.baseVal;
@@ -124,7 +156,22 @@
     selection.replaceChildren();
   }
 
-  function showItem(item) {
+  function updateDetailsPager(item) {
+    const { label, items } = browseContext(item);
+    const index = items.findIndex(entry => entry.id === item.id);
+    const multiple = items.length > 1 && index >= 0;
+    const progress = byId('details-progress');
+    progress.hidden = !multiple;
+    progress.textContent = multiple ? `${label} ${index + 1} / ${items.length}` : '';
+    const prev = byId('details-prev');
+    const next = byId('details-next');
+    prev.hidden = !multiple;
+    next.hidden = !multiple;
+    prev.disabled = index <= 0;
+    next.disabled = index < 0 || index >= items.length - 1;
+  }
+
+  function showItem(item, slideDirection = 0) {
     deselect();
     selectedGroup = byId(item.id);
     selectedGroup.classList.add('is-selected');
@@ -133,18 +180,28 @@
       selection.append(svgElement('rect', { ...bounds, rx: 4, class: 'selection-outline' }));
     }
     byId('details-id').textContent = `编号 ${item.code}`;
+    const scope = byId('details-scope');
+    scope.hidden = !(activeCategory && item.category !== activeCategory);
+    scope.textContent = scope.hidden ? '' : '也可练';
     byId('details-title').textContent = item.name;
     byId('details-location').textContent = GymCatalog.location(item);
     byId('details-name-status').hidden = item.nameStatus !== '待核';
-    const suggestedMoves = movesFor.get(item.id);
     const storage = item.category === '收纳';
+    const { visible, other } = categoryMovesFor(item);
     byId('details-usage').hidden = !storage;
     byId('details-muscles').textContent = item.muscleNote || item.primaryMuscles.join('、') || '按所选动作而定';
     byId('details-more').open = false;
+    const otherSection = byId('details-other-moves');
+    otherSection.hidden = storage || !other.length;
+    if (!otherSection.hidden) {
+      byId('details-other-moves-text').textContent = other
+        .map(move => `${move.name}（${GymCatalog.movements[move.name]?.[0] ?? '其它'}）`)
+        .join('、');
+    }
     const moveButtons = byId('details-moves');
     moveButtons.replaceChildren();
-    moveButtons.hidden = storage || suggestedMoves.length < 2;
-    for (const move of suggestedMoves) {
+    moveButtons.hidden = storage || visible.length < 2;
+    for (const move of visible) {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'journal-quiet';
@@ -152,11 +209,29 @@
       button.textContent = move.name;
       moveButtons.append(button);
     }
-    const defaultMove = suggestedMoves.find(move => GymCatalog.movements[move.name]?.[0] === activeCategory)
-      ?? suggestedMoves[0];
-    showMove(item, defaultMove?.id);
+    showMove(item, visible[0]?.id);
+    updateDetailsPager(item);
     details.hidden = false;
-    details.querySelector('.details-content').scrollTop = 0;
+    const content = details.querySelector('.details-content');
+    content.scrollTop = 0;
+    if (slideDirection && window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches) {
+      content.animate?.(
+        [{ transform: `translateX(${slideDirection * 32}px)`, opacity: .72 }, { transform: 'translateX(0)', opacity: 1 }],
+        { duration: 180, easing: 'cubic-bezier(.22, 1, .36, 1)' },
+      );
+    }
+  }
+
+  function stepEquipment(delta) {
+    if (!selectedGroup) return;
+    const current = equipmentById.get(selectedGroup.id);
+    if (!current) return;
+    const { items } = browseContext(current);
+    const index = items.findIndex(entry => entry.id === current.id);
+    const target = items[index + delta];
+    if (!target) return;
+    showItem(target, delta);
+    camera.focus(target.bounds);
   }
 
   function showMove(item, moveId) {
@@ -191,6 +266,9 @@
     const tokens = query.normalize('NFKC').toLowerCase().trim().split(/\s+/).filter(Boolean);
     if (!tokens.length) return [];
     const key = tokens.join('');
+    if (tokens.length === 1 && categoryLookup.has(key)) {
+      return categoryQueue(categoryLookup.get(key));
+    }
     const exact = [];
     const primaryCat = [];
     const partial = [];
@@ -215,7 +293,6 @@
         }
       }
     }
-    const byCode = (first, second) => first.code.localeCompare(second.code, 'zh-CN', { numeric: true });
     return exact.concat(primaryCat.sort(byCode), partial);
   }
 
@@ -260,12 +337,9 @@
     searchResults.replaceChildren();
     if (!showCategory && !normalize(search.value)) return hideSearchResults();
     searchResults.hidden = false;
+    searchResults.scrollTop = 0;
     byId('map-filter-list').setAttribute('aria-expanded', String(showCategory));
-    const matches = showCategory
-      ? equipment.filter(item => matchesCategory(item, activeCategory))
-        .sort((first, second) => Number(second.category === activeCategory) - Number(first.category === activeCategory)
-          || first.code.localeCompare(second.code, 'zh-CN', { numeric: true }))
-      : findEquipment(search.value);
+    const matches = showCategory ? categoryQueue(activeCategory) : findEquipment(search.value);
     if (!matches.length) {
       const row = document.createElement('li');
       row.className = 'no-results';
@@ -541,6 +615,66 @@
     setView(false);
     locate(item);
   });
+  byId('details-prev').addEventListener('click', () => stepEquipment(-1));
+  byId('details-next').addEventListener('click', () => stepEquipment(1));
+  details.addEventListener('keydown', event => {
+    if (event.key === 'ArrowLeft') stepEquipment(-1);
+    else if (event.key === 'ArrowRight') stepEquipment(1);
+  });
+
+  (() => {
+    const content = details.querySelector('.details-content');
+    let swipe = null;
+    let suppressClick = false;
+    content.addEventListener('click', event => {
+      if (!suppressClick) return;
+      suppressClick = false;
+      event.preventDefault();
+      event.stopPropagation();
+    }, true);
+    content.addEventListener('pointerdown', event => {
+      if (event.pointerType === 'mouse' || event.button > 0) return;
+      const movesBar = event.target.closest('.details-moves');
+      if (movesBar && movesBar.scrollWidth > movesBar.clientWidth) return;
+      swipe = { id: event.pointerId, startX: event.clientX, startY: event.clientY, dx: 0, locked: '' };
+    });
+    content.addEventListener('pointermove', event => {
+      if (!swipe || event.pointerId !== swipe.id) return;
+      const dx = event.clientX - swipe.startX;
+      const dy = event.clientY - swipe.startY;
+      if (!swipe.locked) {
+        if (Math.hypot(dx, dy) < 10) return;
+        if (Math.abs(dx) <= Math.abs(dy) * 1.25) { swipe = null; return; }
+        swipe.locked = 'x';
+        content.style.userSelect = 'none';
+        try { content.setPointerCapture(event.pointerId); } catch {}
+      }
+      swipe.dx = dx;
+      const current = selectedGroup && equipmentById.get(selectedGroup.id);
+      const { items } = current ? browseContext(current) : { items: [] };
+      const index = current ? items.findIndex(entry => entry.id === current.id) : -1;
+      const atEdge = (dx > 0 && index <= 0) || (dx < 0 && index >= items.length - 1);
+      content.style.transition = 'none';
+      content.style.transform = `translateX(${Math.round(dx * (atEdge ? 0.2 : 0.45))}px)`;
+    });
+    const finishSwipe = event => {
+      if (!swipe || event.pointerId !== swipe.id) return;
+      const { dx, locked } = swipe;
+      swipe = null;
+      content.style.transition = '';
+      content.style.transform = '';
+      content.style.userSelect = '';
+      if (locked !== 'x') return;
+      suppressClick = true;
+      setTimeout(() => { suppressClick = false; }, 60);
+      const threshold = Math.min(72, Math.max(40, details.clientWidth * 0.18));
+      if (dx <= -threshold) stepEquipment(1);
+      else if (dx >= threshold) stepEquipment(-1);
+    };
+    window.addEventListener('pointerup', finishSwipe);
+    window.addEventListener('pointercancel', finishSwipe);
+  })();
+
   byId('record-equipment').addEventListener('click', () => {
     if (!selectedGroup) return;
     const recordDay = mapRecordDay;
