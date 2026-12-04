@@ -543,7 +543,7 @@
 
     function selectProfile(id) {
       profileId = id;
-      try { sessionStorage.setItem(profileKey, id); } catch { /* Selection still works in this page. */ }
+      try { localStorage.setItem(profileKey, id); } catch { /* Selection still works in this page. */ }
     }
 
     function renderPicker() {
@@ -615,7 +615,7 @@
       controls['value-origin'].hidden = !message;
     }
 
-    function populate(set, mode = movement(movementId)?.mode ?? 'total', origin = '') {
+    function populate(set, mode = points.get(sourceId)?.weightMode ?? movement(movementId)?.mode ?? 'total', origin = '') {
       controls.mode.value = set?.mode ?? mode;
       controls.weight.value = set?.weight ?? '';
       controls.reps.value = set?.reps ?? '';
@@ -642,7 +642,8 @@
     function suggestSet() {
       const previous = priorSets();
       const inUse = activeSets().filter(samePoint).at(-1);
-      const mode = inUse?.mode ?? movement(movementId)?.mode ?? lastDaySets(previous.filter(samePoint)).at(-1)?.mode ?? 'total';
+      const pointMode = points.get(sourceId)?.weightMode;
+      const mode = inUse?.mode ?? pointMode ?? movement(movementId)?.mode ?? lastDaySets(previous.filter(samePoint)).at(-1)?.mode ?? 'total';
       controls.mode.value = mode;
       const sameDay = activeSets().filter(comparable);
       const previousDay = lastDaySets(previous.filter(comparable));
@@ -1670,7 +1671,7 @@
     }, syncConfig.pollMs);
     refresh();
     try {
-      const savedProfile = sessionStorage.getItem(profileKey);
+      const savedProfile = localStorage.getItem(profileKey) ?? sessionStorage.getItem(profileKey);
       if (data.profiles.some(profile => profile.id === savedProfile)) profileId = savedProfile;
     } catch { /* This page can still use the default selection. */ }
     const recentSet = todaySets().at(-1);

@@ -34,8 +34,8 @@
 
     function viewport() {
       const rect = svg.getBoundingClientRect();
-      const gutter = Math.min(52, rect.height / 4);
-      const fit = Math.max(.001, Math.min((rect.width - 28) / width, (rect.height - gutter * 2) / height));
+      const gutter = Math.min(20, rect.height / 8);
+      const fit = Math.max(.001, Math.min((rect.width - 12) / width, (rect.height - gutter * 2) / height));
       return { width: rect.width, height: rect.height, fit };
     }
 
@@ -162,28 +162,94 @@
   }
 
   function findEquipment(query) {
-    const key = normalize(query);
-    if (!key) return [];
+    const tokens = query.normalize('NFKC').toLowerCase().trim().split(/\s+/).filter(Boolean);
+    if (!tokens.length) return [];
+    const key = tokens.join('');
     const exact = [];
+    const primaryCat = [];
+    const secondaryCat = [];
     const partial = [];
     for (const item of equipment) {
-        const aliases = [item.code, item.name].map(normalize);
-      const context = [...item.searchTerms, ...item.primaryMuscles, item.muscleNote || ''].map(normalize);
-      if (aliases.includes(key)) exact.push(item);
-      else if (aliases.concat(context).some(term => term.includes(key))) partial.push(item);
+      const aliases = [item.code, item.displayCode, ...(item.legacyCodes ?? []), item.name].map(normalize);
+      const moveNames = GymJournal.getSuggestedMoves(item).map(move => move.name);
+      const context = [
+        ...aliases,
+        ...item.searchTerms,
+        ...item.primaryMuscles,
+        item.muscleNote || '',
+        item.actionName || '',
+        ...moveNames,
+      ].map(normalize).join(' ');
+      if (tokens.length === 1 && aliases.includes(key)) exact.push(item);
+      else if (tokens.every(token => context.includes(token))) {
+        if (tokens.length === 1 && (normalize(item.category) === key || normalize(item.code).startsWith(key))) {
+          primaryCat.push(item);
+        } else if (tokens.length === 1 && item.searchTerms.map(normalize).includes(key)) {
+          secondaryCat.push(item);
+        } else {
+          partial.push(item);
+        }
+      }
     }
-    return exact.concat(partial);
+    const byCode = (first, second) => first.code.localeCompare(second.code, 'zh-CN', { numeric: true });
+    return exact.concat(primaryCat.sort(byCode), secondaryCat.sort(byCode), partial);
+  }
+
+  function appendResultItem(item, secondaryCategory = '') {
+    const row = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'result';
+    button.dataset.equipmentId = item.id;
+    const number = document.createElement('span');
+    number.className = 'result-id';
+    number.textContent = item.code;
+    const name = document.createElement('span');
+    name.className = 'result-name';
+    name.textContent = item.name;
+    button.append(number, name);
+    if (secondaryCategory) {
+      const tag = document.createElement('small');
+      tag.className = 'result-secondary';
+      tag.textContent = `兼练${secondaryCategory}`;
+      button.append(tag);
+    }
+    if (item.nameStatus === '待核') {
+      const status = document.createElement('small');
+      status.className = 'result-status';
+      status.textContent = '名称待核';
+      button.append(status);
+    }
+    row.append(button);
+    searchResults.append(row);
   }
 
   function showSearchResults() {
-    const matches = activeCategory
-      ? equipment.filter(item => item.searchTerms.includes(activeCategory))
-        .sort((first, second) => Number(second.category === activeCategory) - Number(first.category === activeCategory)
-          || first.code.localeCompare(second.code, 'zh-CN'))
-      : findEquipment(search.value);
     searchResults.replaceChildren();
     searchResults.hidden = !activeCategory && !normalize(search.value);
     if (searchResults.hidden) return;
+    if (activeCategory) {
+      const byCode = (first, second) => first.code.localeCompare(second.code, 'zh-CN', { numeric: true });
+      const primary = equipment.filter(item => item.category === activeCategory).sort(byCode);
+      const secondary = equipment.filter(item => item.category !== activeCategory && item.searchTerms.includes(activeCategory)).sort(byCode);
+      if (!primary.length && !secondary.length) {
+        const row = document.createElement('li');
+        row.className = 'no-results';
+        row.textContent = '未找到匹配的器械';
+        searchResults.append(row);
+        return;
+      }
+      for (const item of primary) appendResultItem(item);
+      if (secondary.length) {
+        const divider = document.createElement('li');
+        divider.className = 'results-divider';
+        divider.textContent = `也可练${GymCatalog.categoryNames?.[activeCategory] ?? activeCategory}（其他编号器械）`;
+        searchResults.append(divider);
+        for (const item of secondary) appendResultItem(item, activeCategory);
+      }
+      return;
+    }
+    const matches = findEquipment(search.value);
     if (!matches.length) {
       const row = document.createElement('li');
       row.className = 'no-results';
@@ -191,28 +257,7 @@
       searchResults.append(row);
       return;
     }
-    for (const item of matches) {
-      const row = document.createElement('li');
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'result';
-      button.dataset.equipmentId = item.id;
-      const number = document.createElement('span');
-      number.className = 'result-id';
-      number.textContent = item.code;
-      const name = document.createElement('span');
-      name.className = 'result-name';
-      name.textContent = item.name;
-        button.append(number, name);
-        if (item.nameStatus === '待核') {
-          const status = document.createElement('small');
-          status.className = 'result-status';
-          status.textContent = '名称待核';
-          button.append(status);
-        }
-      row.append(button);
-      searchResults.append(row);
-    }
+    for (const item of matches) appendResultItem(item);
   }
 
   function attachMapGestures(svg, camera, onTap) {

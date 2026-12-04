@@ -13,6 +13,8 @@
     臂: ['A03', 'A10', 'G01', 'G04'],
     综合: ['D01', 'B02-4', 'B02', 'G07', 'G08'],
     自由: ['G03', 'G05', 'G06', 'G02'],
+    收纳: ['F03'],
+    待核: ['E06'],
   };
 
   const categoryNames = {
@@ -30,20 +32,25 @@
   };
 
   const secondaryCategories = {
-    'B02-4': ['背'],
+    B02: ['背', '肩'],
+    'B02-4': ['胸', '背', '肩', '臂'],
+    B04: ['胸', '臂'],
     B07: ['腿'],
     C05: ['腿'],
+    D01: ['胸', '肩', '臂'],
     D04: ['肩'],
     E01: ['臀'],
     E03: ['腿'],
     E04: ['臀'],
+    G02: ['胸', '背', '肩', '腿', '臀', '臂'],
+    G03: ['胸'],
+    G05: ['胸', '肩'],
+    G06: ['背', '肩', '臂'],
+    G07: ['胸', '腿', '臀'],
+    G08: ['胸', '腿', '臀'],
   };
 
-  // Keep the existing numbers in these groups after their first entries move.
-  const numbering = new Map([
-    ['E06', { category: '待核', code: '待核02' }],
-    ['F03', { category: '收纳', code: '收纳02' }],
-  ]);
+  const numbering = new Map();
   for (const [category, previousCodes] of Object.entries(groups)) {
     previousCodes.forEach((previousCode, index) => {
       numbering.set(previousCode, { category, code: category + String(index + 1).padStart(2, '0') });
@@ -55,7 +62,7 @@
     const { code, category } = numbering.get(displayCode) ?? { code: displayCode, category: '待核' };
     const categories = [category, ...(secondaryCategories[displayCode] ?? [])];
     const searchTerms = categories.flatMap(term => [term, categoryNames[term]]);
-    return { ...record, code, category, searchTerms };
+    return { ...record, code, category, secondaryCategories: secondaryCategories[displayCode] ?? [], searchTerms };
   }
 
   function labelSvg(group, record) {
@@ -81,11 +88,10 @@
       const text = label.textContent;
       const updated = text
         .replace('A–G编号', '按训练部位编号')
-        .replace('26（C05）', 'C05')
         .replace(/\b[A-G]\d{2}(?:-\d+)?\b/g, previousCode => numbering.get(previousCode)?.code ?? previousCode);
       if (updated !== text) label.textContent = updated;
     }
   }
 
-  window.GymCatalog = { annotate, labelSvg, labelFloor };
+  window.GymCatalog = { annotate, labelSvg, labelFloor, categoryNames };
 })();
