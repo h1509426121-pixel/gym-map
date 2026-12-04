@@ -247,7 +247,6 @@
     let viewingArchived = false;
     let day = localDate();
     let followsToday = true;
-    let backfillDay = '';
     let movementId = '';
     let sourceId = '';
     let pickerPoint = null;
@@ -260,7 +259,6 @@
     let lastSaved = null;
     let deleteId = null;
     let profileEditId = '';
-    let deleteProfileId = '';
     let statusTimer;
     let pending = false;
 
@@ -269,6 +267,7 @@
         <nav class="journal-tabs" aria-label="训练记录">
           <button id="journal-show-log" type="button" aria-pressed="true" aria-controls="journal-log">记训练</button>
           <button id="journal-show-history" type="button" aria-pressed="false" aria-controls="journal-history-panel">历史记录</button>
+          <button id="journal-show-measurements" type="button" aria-pressed="false" aria-controls="journal-measurements">三围</button>
         </nav>
         <div class="journal-profile">
           <div id="journal-profile" class="journal-profile-choices" role="group" aria-label="训练人"></div>
@@ -291,7 +290,10 @@
       </dialog>
       <section class="journal-sync" id="journal-sync" aria-label="云端同步">
         <div class="journal-sync-row">
-          <p class="journal-sync-status" id="journal-sync-status" role="status"></p>
+          <div>
+            <p class="journal-sync-status" id="journal-sync-status" role="status"></p>
+            <p class="journal-history-meta" id="journal-sync-detail" hidden></p>
+          </div>
           <div class="journal-sync-actions">
             <button class="journal-quiet" type="button" id="journal-sync-now">立即同步</button>
           </div>
@@ -409,6 +411,7 @@
           <textarea id="journal-copy-text" rows="5" readonly></textarea>
         </div>
       </section>
+      <section id="journal-measurements" aria-labelledby="journal-measurements-title" hidden></section>
       <dialog class="journal-picker journal-trend" id="journal-trend" aria-labelledby="journal-trend-title">
         <div class="journal-picker-head">
           <h2 id="journal-trend-title"></h2>
@@ -489,6 +492,9 @@
     const activeProfiles = (source = data) => source.profiles.filter(profile => profile.id !== self.id && !profile.archived);
     const person = () => data.profiles.find(profile => profile.id === profileId);
     const canRecord = () => Boolean(person() && !viewingArchived && activeProfiles().some(profile => profile.id === profileId));
+    const measurements = GymMeasurements.mount({
+      element: get('measurements'), person, canRecord, localDate, dateLabel, drawChart: drawTrend,
+    });
     const personSets = () => data.sets.filter(set => set.profileId === profileId);
     const personActivities = () => data.activities.filter(entry => entry.profileId === profileId);
     const personEntries = () => [...personSets(), ...personActivities()];
@@ -546,14 +552,12 @@
         diffOps = diffSnapshots(before, after);
         localStorage.setItem(storageKey, JSON.stringify(next));
         data = next;
+        if (diffOps.length) enqueueSyncOps(diffOps);
       };
       try {
         if (navigator.locks?.request) await navigator.locks.request(storageKey, write);
         else write();
-        if (diffOps.length) {
-          enqueueSyncOps(diffOps);
-          void syncNow({ interactive: true });
-        }
+        if (diffOps.length) void syncNow({ interactive: true });
         return true;
       } catch (error) {
         feedback(error instanceof JournalError ? error.message : '未能保存。请检查浏览器存储设置后重试。', true, errorTarget);
@@ -620,17 +624,11 @@
         row.append(node('strong', null, legacy ? '我（旧记录）' : profile.name + (profile.archived ? '（已归档）' : '')));
         const actions = node('div', 'journal-actions');
         if (legacy || profile.archived) {
-          if (hasHistory) actions.append(rowButton('查看历史', 'viewProfile', profile.id));
+          actions.append(rowButton('查看历史', 'viewProfile', profile.id));
           if (!legacy) actions.append(rowButton('恢复', 'toggleProfile', profile.id));
         } else {
           actions.append(rowButton('改名', 'renameProfile', profile.id));
-          if (deleteProfileId === profile.id) {
-            actions.append(rowButton('确认删除', 'deleteProfile', profile.id), rowButton('取消', 'cancelProfile', profile.id));
-          } else {
-            actions.append(hasHistory
-              ? rowButton('归档', 'toggleProfile', profile.id)
-              : rowButton('删除', 'confirmProfile', profile.id));
-          }
+          actions.append(rowButton('归档', 'toggleProfile', profile.id));
         }
         row.append(actions);
         list.append(row);
@@ -820,11 +818,14 @@
       for (const [id, sets] of groupSets(todaySets())) groups.set(id, { sets, sample: sets[0] });
       for (const mark of personActivities().filter(entry => entry.day === day)) {
         if (!groups.has(mark.movementId)) groups.set(mark.movementId, { sets: [], sample: mark });
+        const group = groups.get(mark.movementId);
+        (group.marks ??= []).push(mark);
       }
       return groups;
     }
 
     function visibleHistoryGroups() {
+      if (calendarMonth && !day.startsWith(calendarMonth)) return [];
       return [...dayGroups()].filter(([id]) => !historyMove || historyMove === id);
     }
 
@@ -892,7 +893,7 @@
     function setCalendarMonth(month) {
       if (!/^\d{4}-\d{2}$/.test(month) || month > localDate().slice(0, 7)) return;
       calendarMonth = month;
-      renderCalendar(personEntries());
+      renderHistory();
     }
 
     get('calendar-prev').addEventListener('click', () => setCalendarMonth(shiftCalendarMonth(calendarMonth, -1)));
@@ -1026,9 +1027,12 @@
       const visibleGroups = visibleHistoryGroups();
       const count = visibleGroups.reduce((total, [, group]) => total + group.sets.length, 0);
       const setCount = !count && visibleGroups.length ? '组数待补' : `${count} 组`;
-      controls.summary.textContent = `${dateLabel(day)} · ${person()?.name ?? '未选训练人'} · ${visibleGroups.length} 个动作 · ${setCount}${historyMove ? ' · 当前筛选' : ''}`;
+      const dateSelected = !calendarMonth || day.startsWith(calendarMonth);
+      controls.summary.textContent = dateSelected
+        ? `${dateLabel(day)} · ${person()?.name ?? '未选训练人'} · ${visibleGroups.length} 个动作 · ${setCount}${historyMove ? ' · 当前筛选' : ''}`
+        : '请选择日期';
       controls.history.replaceChildren();
-      if (!visibleGroups.length) {
+      if (dateSelected && !visibleGroups.length) {
         const empty = historyMove ? '这一天没有这个动作的记录。' : '这一天还没有记录。';
         controls.history.append(node('p', 'journal-empty', empty));
       }
@@ -1040,7 +1044,8 @@
         groupActions.append(rowButton('看趋势', 'showTrend', id), rowButton('更正记录', 'correctMovement', id));
         heading.append(node('h3', null, `${movementName(group.sample)} · ${suffix}`), groupActions);
         section.append(heading);
-        const recordedPoints = new Set((group.sets.length ? group.sets : [group.sample]).map(pointOf).filter(Boolean));
+        const marks = group.marks ?? [];
+        const recordedPoints = new Set([...group.sets, ...marks].map(pointOf).filter(Boolean));
         for (const point of recordedPoints) section.append(rowButton(`地图定位 ${point.code}`, 'locatePoint', point.id));
         if (group.sets.length) {
           const list = node('ol', 'journal-set-list');
@@ -1058,9 +1063,10 @@
             list.append(row);
           });
           section.append(list);
-        } else {
-          const mark = group.sample;
-          if (mark.note) section.append(node('p', 'journal-history-meta', mark.note));
+        }
+        for (const mark of marks) {
+          if (!mark.note && group.sets.length) continue;
+          if (mark.note) section.append(node('p', 'journal-history-meta', group.sets.length ? `补记备注 · ${mark.note}` : mark.note));
           const actions = node('div', 'journal-actions');
           if (deleteId === mark.id) {
             actions.append(rowButton('确认删除', 'confirmDelete', mark.id), rowButton('取消', 'cancelDelete', mark.id));
@@ -1089,7 +1095,7 @@
       controls['export-all'].disabled = !entries.length;
       controls['copy-day'].textContent = historyMove ? '复制筛选结果' : '复制当天记录';
       controls['export-day'].textContent = historyMove ? '导出筛选结果 CSV' : '导出当天 CSV';
-      get('backfill').disabled = !canRecord() || day > localDate();
+      get('backfill').disabled = !dateSelected || !canRecord() || day > localDate();
     }
 
     function render() {
@@ -1108,16 +1114,16 @@
       renderOptions();
       renderLog();
       renderHistory();
+      measurements.render();
     }
 
     function showPane(next) {
       if (pane === next) return;
       pane = next;
-      const logging = pane === 'log';
-      controls['show-log'].setAttribute('aria-pressed', String(logging));
-      controls['show-history'].setAttribute('aria-pressed', String(!logging));
-      controls.log.hidden = !logging;
-      controls['history-panel'].hidden = logging;
+      for (const [key, panel] of [['log', 'log'], ['history', 'history-panel'], ['measurements', 'measurements']]) {
+        get('show-' + key).setAttribute('aria-pressed', String(pane === key));
+        get(panel).hidden = pane !== key;
+      }
       element.scrollTop = 0;
     }
 
@@ -1352,7 +1358,6 @@
 
     get('manage-profiles').addEventListener('click', () => {
       changeProfileForm();
-      deleteProfileId = '';
       renderProfileManager();
       feedback('', false, get('profile-feedback'));
       get('profile-manager').showModal();
@@ -1362,7 +1367,7 @@
     get('profile-list').addEventListener('click', async event => {
       const button = event.target.closest('button');
       if (!button) return;
-      const { renameProfile, viewProfile, confirmProfile, cancelProfile, deleteProfile, toggleProfile } = button.dataset;
+      const { renameProfile, viewProfile, toggleProfile } = button.dataset;
       if (renameProfile) {
         changeProfileForm(renameProfile);
         controls['profile-name'].focus();
@@ -1377,30 +1382,17 @@
         changeDate(latestHistoryDate(), false);
         return;
       }
-      if (confirmProfile || cancelProfile) {
-        deleteProfileId = confirmProfile ?? '';
-        renderProfileManager();
-        get('profile-list').querySelector(confirmProfile ? '[data-delete-profile]' : '[data-confirm-profile]')?.focus();
-        return;
-      }
-      const targetId = deleteProfile ?? toggleProfile;
-      if (!targetId) return;
+      if (!toggleProfile) return;
       const saved = await persist(next => {
-        const profile = next.profiles.find(entry => entry.id === targetId && entry.id !== self.id);
+        const profile = next.profiles.find(entry => entry.id === toggleProfile && entry.id !== self.id);
         if (!profile) throw new JournalError('此档案已变动，请重新查看。');
-        if (deleteProfile) {
-          if (profileHasHistory(next, targetId)) throw new JournalError('此档案已有训练记录，请使用归档。');
-          next.profiles.splice(next.profiles.indexOf(profile), 1);
-        } else {
-          profile.archived = !profile.archived;
-        }
+        profile.archived = !profile.archived;
       }, get('profile-feedback'));
       if (!saved) return;
-      if (profileEditId === targetId) changeProfileForm();
-      deleteProfileId = '';
+      if (profileEditId === toggleProfile) changeProfileForm();
       renderProfileManager();
       resetChoice();
-      feedback(deleteProfile ? '已删除空档案。' : '档案状态已更新。', false, get('profile-feedback'));
+      feedback('档案状态已更新。', false, get('profile-feedback'));
     });
     controls['add-movement'].addEventListener('click', () => toggleForm(
       controls['movement-form'], controls['add-movement'], controls['movement-name'], controls['movement-form'].hidden,
@@ -1438,13 +1430,12 @@
       if (set) edit(set);
     });
     controls['show-log'].addEventListener('click', () => {
-      if (pane === 'log') return;
+      if (pane === 'log' && followsToday && !selectedSet) return;
       if (viewingArchived) selectProfile(activeProfiles()[0]?.id ?? '');
       showPane('log');
-      changeDate(backfillDay || localDate(), !backfillDay);
+      changeDate(localDate(), true);
     });
     controls['return-today'].addEventListener('click', () => {
-      backfillDay = '';
       changeDate(localDate(), true);
     });
     get('pick-map').addEventListener('click', () => {
@@ -1457,10 +1448,14 @@
       showPane('history');
       changeDate(destination, false);
     });
+    get('show-measurements').addEventListener('click', () => {
+      if (pane === 'measurements') return;
+      showPane('measurements');
+      measurements.render();
+    });
     get('backfill').addEventListener('click', () => {
-      if (!canRecord() || day > localDate()) return;
-      backfillDay = day < localDate() ? day : '';
-      followsToday = !backfillDay;
+      if (!canRecord() || !day.startsWith(calendarMonth) || day > localDate()) return;
+      followsToday = day === localDate();
       showPane('log');
       resetChoice();
       controls['open-picker'].focus();
@@ -1654,7 +1649,7 @@
         || second.records.at(-1).day.localeCompare(first.records.at(-1).day));
     }
 
-    function drawTrend(records) {
+    function drawTrend(records, { unit = 'kg', value = set => set.weight } = {}) {
       const canvas = node('canvas', 'journal-trend-chart');
       canvas.width = 600;
       canvas.height = 214;
@@ -1663,7 +1658,7 @@
       if (!context) return canvas;
       const times = records.map(set => Date.parse(set.day));
       const span = times.at(-1) - times[0];
-      const weights = records.map(set => set.weight);
+      const weights = records.map(value);
       const low = Math.min(...weights);
       const high = Math.max(...weights);
       const minimum = low === high ? Math.max(0, low - 1) : low;
@@ -1683,7 +1678,7 @@
         context.stroke();
         context.fillText(String(Number(weight.toFixed(2))), 65, y + 7);
       }
-      context.fillText('kg', 65, 17);
+      context.fillText(unit, 65, 17);
       context.textAlign = 'center';
       const axisDate = date => date.slice(5).replace('-', '/');
       context.fillText(axisDate(records[0].day), coordinates[0][0], 195);
@@ -1797,13 +1792,8 @@
         : groups.flatMap(([, group]) => group.sets);
       const groupKey = entry => `${entry.day}|${entry.movementId}`;
       const included = new Set(sets.map(groupKey));
-      const marks = allDays ? personActivities().filter(entry => {
-        const key = groupKey(entry);
-        if (included.has(key)) return false;
-        included.add(key);
-        return true;
-      })
-        : groups.filter(([, group]) => !group.sets.length).map(([, group]) => group.sample);
+      const marks = (allDays ? personActivities() : groups.flatMap(([, group]) => group.marks ?? []))
+        .filter(mark => mark.note || !included.has(groupKey(mark)));
       if (!sets.length && !marks.length) return;
       const counts = new Map();
       const rows = [['日期', '训练人', '动作', '组次', '计重方式', '公斤', '次数', '器械编号', '次数记法', '状态']];
@@ -1817,7 +1807,7 @@
         ]);
       }
       for (const mark of marks) {
-        const status = ['已练，组数待补', mark.note].filter(Boolean).join(' · ');
+        const status = [included.has(groupKey(mark)) ? '补记备注' : '已练，组数待补', mark.note].filter(Boolean).join(' · ');
         rows.push([mark.day, person().name, movementName(mark), '', '', '', '', pointOf(mark)?.code ?? '', '', status]);
       }
       const csv = '\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\r\n');
@@ -1840,11 +1830,12 @@
       const recap = [day + ' · ' + person().name + '的训练记录'];
       for (const [, group] of groups) {
         const title = movementName(group.sample);
+        const notes = (group.marks ?? []).map(mark => mark.note).filter(Boolean);
         if (group.sets.length) {
           const sets = group.sets.map((set, index) => `第 ${index + 1} 组 ${setText(set)}`).join('\n');
-          recap.push(`${title}（${group.sets.length} 组）\n${sets}`);
+          recap.push([`${title}（${group.sets.length} 组）`, sets, ...notes.map(note => `补记备注 · ${note}`)].join('\n'));
         } else {
-          recap.push(`${title}（已练，组数待补）${group.sample.note ? `\n${group.sample.note}` : ''}`);
+          recap.push([`${title}（已练，组数待补）`, ...notes].join('\n'));
         }
       }
       const value = recap.join('\n\n');
@@ -1861,12 +1852,12 @@
       }
     });
 
-    let opCounter = 0;
     let syncInFlight = null;
     let rerunSync = false;
     let rerunInteractive = false;
     let syncState = 'idle';
     let syncTimeLabel = '';
+    let syncErrors = [];
 
     const readSyncConnected = () => {
       try { return Boolean(localStorage.getItem(syncConfig.connectedKey)); } catch { return false; }
@@ -1882,15 +1873,19 @@
       return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
     }
 
-    function updateSyncUi(interactiveError = false) {
+    function updateSyncUi() {
       const pendingCount = queueCount();
+      const detail = get('sync-detail');
+      detail.hidden = syncState !== 'error' || !syncErrors.length;
+      detail.textContent = detail.hidden ? '' : syncErrors.join(' · ');
       controls['sync-status'].dataset.state = '';
-      if (syncState === 'offline') {
-        controls['sync-status'].textContent = pendingCount ? `离线 · 待同步 ${pendingCount} 项` : '离线 · 已保存在本机';
-        if (interactiveError) controls['sync-status'].dataset.state = 'error';
+      if (syncState === 'error') {
+        controls['sync-status'].textContent = pendingCount ? `待上传 ${pendingCount} 项 · 已保存在此浏览器`
+          : '云端同步暂未完成';
+        controls['sync-status'].dataset.state = 'error';
       } else if (syncState === 'syncing') {
         controls['sync-status'].textContent = pendingCount ? `正在同步 ${pendingCount} 项…` : '正在同步…';
-      } else if (syncState === 'synced') {
+      } else if (syncState === 'synced' && !pendingCount) {
         controls['sync-status'].textContent = syncTimeLabel ? `✓ 云端已同步 · ${syncTimeLabel}` : '✓ 云端已同步';
         controls['sync-status'].dataset.state = 'success';
       } else {
@@ -1902,7 +1897,7 @@
       if (!ops.length) return;
       const queue = readSyncQueue();
       for (const op of ops) {
-        queue[`${op.kind}:${op.item_id}`] = { ...op, ver: `${Date.now()}-${++opCounter}` };
+        queue[`${op.kind}:${op.item_id}`] = { ...op, ver: newId() };
       }
       writeStorageValue(syncConfig.queueKey, queue);
       updateSyncUi();
@@ -1958,17 +1953,24 @@
           payload: op.deleted ? {} : op.payload,
         }));
         await gymRpc('gym_push', { p_ops: payloadOps }, passcode);
-        const latestQueue = readSyncQueue();
-        for (const [key, sentOp] of batch) {
-          if (latestQueue[key]?.ver === sentOp.ver) delete latestQueue[key];
-        }
-        writeStorageValue(syncConfig.queueKey, latestQueue);
+        const acknowledge = () => {
+          const latestQueue = readSyncQueue();
+          for (const [key, sentOp] of batch) {
+            if (latestQueue[key]?.ver === sentOp.ver) delete latestQueue[key];
+          }
+          localStorage.setItem(syncConfig.queueKey, JSON.stringify(latestQueue));
+        };
+        if (navigator.locks?.request) await navigator.locks.request(storageKey, acknowledge);
+        else acknowledge();
       }
     }
 
     async function mergeRemoteResult(res, mergeLocalUnsynced = false) {
-      const remoteItems = Array.isArray(res?.items) ? res.items : [];
-      const serverSeq = Number(res?.server_seq ?? 0) || 0;
+      const remoteItems = res?.items;
+      const serverSeq = Number(res?.server_seq);
+      if (!Array.isArray(remoteItems) || res.server_seq == null || !Number.isSafeInteger(serverSeq) || serverSeq < 0) {
+        throw new JournalError('云端返回的数据格式有误。');
+      }
       let changed = false;
       const runMerge = () => {
         const next = readData(aliases);
@@ -2002,33 +2004,57 @@
       }
     }
 
+    function syncError(phase, error) {
+      if (error.status === 401 || error.status === 403) return `${phase}被拒绝（HTTP ${error.status}）`;
+      if (error.status) return `${phase}失败（HTTP ${error.status}）`;
+      if (error.name === 'AbortError') return `${phase}超时`;
+      if (error instanceof JournalError) return error.message;
+      if (error instanceof DOMException) return '浏览器存储暂不可用';
+      return `${phase}失败，暂时无法连接云端`;
+    }
+
     async function performSync(interactive) {
       const passcode = syncConfig.defaultPasscode;
-      if (interactive || queueCount() > 0 || syncState === 'idle') {
+      const hasPending = queueCount() > 0;
+      if (interactive || (hasPending && syncState !== 'error') || syncState === 'idle') {
         syncState = 'syncing';
         updateSyncUi();
       }
-      try {
-        if (!readSyncConnected() && readLastSeq() === 0) {
+      const errors = [];
+      const firstSync = !readSyncConnected() && readLastSeq() === 0;
+      if (firstSync) {
+        try {
           const initial = await gymRpc('gym_pull', { p_since_seq: 0 }, passcode);
           await mergeRemoteResult(initial, true);
           writeStorageValue(syncConfig.connectedKey, '1');
+        } catch (error) {
+          errors.push(syncError('读取', error));
         }
-        if (queueCount() > 0) {
-          await flushSyncQueue(passcode);
-          const after = await gymRpc('gym_pull', { p_since_seq: readLastSeq() }, passcode);
-          await mergeRemoteResult(after, false);
-        } else if (readSyncConnected() || readLastSeq() > 0) {
-          const res = await gymRpc('gym_pull', { p_since_seq: readLastSeq() }, passcode);
-          await mergeRemoteResult(res, false);
-        }
-        syncState = 'synced';
-        syncTimeLabel = formatSyncClock();
-        updateSyncUi();
-      } catch {
-        syncState = 'offline';
-        updateSyncUi(interactive);
       }
+      if (!errors.length) {
+        const attemptedUpload = queueCount() > 0;
+        if (attemptedUpload) {
+          try {
+            await flushSyncQueue(passcode);
+          } catch (error) {
+            errors.push(syncError('上传', error));
+          }
+        }
+        if (!firstSync || attemptedUpload) {
+          try {
+            const response = await gymRpc('gym_pull', { p_since_seq: readLastSeq() }, passcode);
+            await mergeRemoteResult(response);
+          } catch (error) {
+            errors.push(syncError('读取', error));
+          }
+        }
+      }
+      syncErrors = errors;
+      syncState = errors.length ? 'error' : 'synced';
+      if (!errors.length) {
+        syncTimeLabel = formatSyncClock();
+      }
+      updateSyncUi();
     }
 
     function syncNow({ interactive = false } = {}) {
@@ -2094,9 +2120,9 @@
           const moves = linkedMoves.get(record.id) ?? [];
           pickerPoint = moves.length ? record : null;
           showPane('log');
-          backfillDay = recordDay && recordDay < localDate() ? recordDay : '';
-          day = backfillDay || localDate();
-          followsToday = !backfillDay;
+          const today = localDate();
+          day = recordDay && recordDay < today ? recordDay : today;
+          followsToday = day === today;
           sourceId = record.id;
           movementId = moves.some(move => move.id === moveId) ? moveId
             : moves.length === 1 ? moves[0].id : moves.length > 1 ? '' : `equipment:${record.id}`;
@@ -2106,8 +2132,8 @@
           else controls['entry-heading'].focus({ preventScroll: true });
         } else {
           pickerPoint = null;
-          updateToday();
-          render();
+          if (pane === 'log' && !followsToday) changeDate(localDate(), true);
+          else if (!updateToday()) render();
         }
         void syncNow();
       },

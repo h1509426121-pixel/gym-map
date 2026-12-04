@@ -136,7 +136,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 .no-results { padding: 13px; color: var(--muted); }
 .map-card {
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto auto;
+  grid-template-rows: minmax(100px, 1fr) auto minmax(0, auto);
   min-height: 0;
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -581,3 +581,17 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 .journal-history-day { margin-top: 11px; }
 .journal-trend-summary { padding: 9px 0 4px; font-weight: 650; }
 .journal-trend-chart { display: block; width: 100%; max-width: 600px; height: auto; margin: 6px 0; background: #fcfdfd; border-radius: 9px; }
+.measure-values { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.measure-metrics button[aria-pressed="true"] { border-color: #b7d4f4; background: var(--tint); color: var(--accent); }
+.measure-chart { padding-bottom: 12px; }
+.measure-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1px 8px;
+  border-top: 1px solid var(--line);
+  padding: 7px 0;
+}
+.measure-row .journal-history-meta { grid-column: 1; }
+.measure-row .journal-actions { grid-column: 2; grid-row: 1 / span 2; }
+.measure-entry > .journal-feedback { margin-top: 7px; }

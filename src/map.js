@@ -205,6 +205,7 @@
         ...item.primaryMuscles,
         item.muscleNote || '',
         item.actionName || '',
+        GymCatalog.location(item),
         ...moveNames,
       ].map(normalize).join(' ');
       if (tokens.length === 1 && aliases.includes(key)) exact.push(item);

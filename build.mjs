@@ -6,6 +6,7 @@ const sources = {
   '<!-- EQUIPMENT -->': 'equipment.json',
   '/* STYLES */': 'src/styles.css',
   '/* CATALOG */': 'src/map-catalog.js',
+  '/* MEASUREMENTS */': 'src/measurements.js',
   '/* JOURNAL */': 'src/journal.js',
   '/* MAP */': 'src/map.js',
 };
