@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1145" role="img" aria-label="二楼健身房示意图">
-<title>二楼健身房 V13.0 导出版 · A–G编号</title>
+<title>二楼健身房 · 按训练部位编号</title>
 <style>text{font-family:Arial,"PingFang SC","Microsoft YaHei",sans-serif;fill:#edf2f5} .equipment{cursor:pointer}.equipment:focus rect,.equipment.selected rect{stroke:#f3ca70;stroke-width:5}</style>
 <rect width="1920" height="1145" rx="8" fill="#171b20"/>
 <g id="architecture">
@@ -43,7 +43,7 @@
 <path d="M1890 820 V1080" stroke="#c28b40" stroke-width="5" fill="none" stroke-dasharray="6 5"/>
 <text x="1908" y="330" transform="rotate(90 1908 330)" font-size="16" text-anchor="middle">W05 实体墙</text>
 <text x="1860" y="499" font-size="12" text-anchor="end" style="fill:#edf2f5">W06</text>
-<text x="1875" y="847" font-size="12" text-anchor="end" style="fill:#c28b40">W07 待核</text>
+<text x="1875" y="847" font-size="12" text-anchor="end" style="fill:#c28b40">W07</text>
 <rect x="1850" y="151" width="32" height="39" rx="4" fill="#50565e" stroke="#9299a3" stroke-width="2"/>
 <text x="1866" y="167" font-size="9" text-anchor="middle" style="fill:#edf2f5">BIN01</text>
 <text x="1866" y="181" font-size="10" text-anchor="middle" style="fill:#edf2f5">垃圾桶</text>
@@ -119,7 +119,7 @@
 <path d="M876 948 V1072" stroke="#535a62" stroke-width="1" fill="none"/>
 <path d="M892 948 V1072" stroke="#535a62" stroke-width="1" fill="none"/>
 <rect x="590" y="994.0" width="220" height="32" rx="4" fill="#30363e" stroke="#555d66" stroke-width="1"/>
-<text x="700" y="1016.0" font-size="16" text-anchor="middle" style="fill:#edf2f5">下层梯段投影（待核）</text>
+<text x="700" y="1016.0" font-size="16" text-anchor="middle" style="fill:#edf2f5">下层楼梯投影</text>
 <path d="M915 838 V912 M908 904 L915 912 L922 904 M938 912 V838 M931 846 L938 838 L945 846" stroke="#37896c" stroke-width="2.5" fill="none"/>
 <text x="950" y="871" font-size="13" text-anchor="start" style="fill:#63b697">上下楼口</text>
 <path d="M900 940 V1080" stroke="#62a9dc" stroke-width="5" fill="none" stroke-dasharray="7 4"/>
@@ -138,7 +138,7 @@
 <g id="eq-08" class="equipment" data-code="A02" data-legacy="08" tabindex="0" role="button" aria-label="A02 胸托划船机"><title>A02 胸托划船机（原08）</title>
 <rect x="360.0" y="155.0" width="100.0" height="110.0" rx="4" fill="#362d20" stroke="#c28b40" stroke-width="2" stroke-dasharray="6 4"/>
 <text x="410.0" y="202.0" font-size="22" text-anchor="middle" style="fill:#edf2f5">A02</text>
-<text x="410.0" y="226.0" font-size="13" text-anchor="middle" style="fill:#edf2f5">胸托划船机?</text>
+<text x="410.0" y="226.0" font-size="13" text-anchor="middle" style="fill:#edf2f5">胸托划船机</text>
 </g>
 <g id="eq-07" class="equipment" data-code="A03" data-legacy="07" tabindex="0" role="button" aria-label="A03 二头弯举机"><title>A03 二头弯举机（原07）</title>
 <rect x="482.5" y="155.0" width="95.0" height="110.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
@@ -160,7 +160,7 @@
 <g id="eq-11" class="equipment" data-code="A06" data-legacy="11" tabindex="0" role="button" aria-label="A06 推肩机"><title>A06 推肩机（原11）</title>
 <rect x="377.5" y="300.0" width="105.0" height="110.0" rx="4" fill="#362d20" stroke="#c28b40" stroke-width="2" stroke-dasharray="6 4"/>
 <text x="430.0" y="347.0" font-size="22" text-anchor="middle" style="fill:#edf2f5">A06</text>
-<text x="430.0" y="371.0" font-size="14" text-anchor="middle" style="fill:#edf2f5">推肩机?</text>
+<text x="430.0" y="371.0" font-size="14" text-anchor="middle" style="fill:#edf2f5">推肩机</text>
 </g>
 <g id="eq-41" class="equipment" data-code="A07" data-legacy="41" tabindex="0" role="button" aria-label="A07 俯卧腿弯举机"><title>A07 俯卧腿弯举机（原41）</title>
 <rect x="55.0" y="450.0" width="110.0" height="115.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
@@ -185,7 +185,7 @@
 <g id="eq-12" class="equipment" data-code="B01" data-legacy="12" tabindex="0" role="button" aria-label="B01 提踵机"><title>B01 提踵机（原12）</title>
 <rect x="630.0" y="155.0" width="90.0" height="115.0" rx="4" fill="#362d20" stroke="#c28b40" stroke-width="2" stroke-dasharray="6 4"/>
 <text x="675.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#edf2f5">B01</text>
-<text x="675.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#edf2f5">提踵机?</text>
+<text x="675.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#edf2f5">提踵机</text>
 </g>
 <g id="eq-03" class="equipment" data-code="B02" data-legacy="03" tabindex="0" role="button" aria-label="B02 综合训练器"><title>B02 综合训练器（原03）</title>
 <rect x="627.0" y="450.0" width="306.0" height="155.0" rx="4" fill="#1c2826" stroke="#4ba98a" stroke-width="2"/>
@@ -211,11 +211,11 @@
 </g>
 <g id="eq-03d" class="equipment" data-code="B02-4" data-legacy="03D" tabindex="0" role="button" aria-label="B02-4 双端绳索及引体向上"><title>B02-4 双端绳索及引体向上（原03D）</title>
 <rect x="738.0" y="155.0" width="38.0" height="292.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
-<path d="M757 165 V480" stroke="#4ba98a" stroke-width="4" fill="none"/>
+<path d="M757 165 V450" stroke="#4ba98a" stroke-width="4" fill="none"/>
 <rect x="731" y="165" width="52" height="25" rx="4" fill="#296b53" stroke="#4ba98a" stroke-width="2"/>
 <text x="757" y="182" font-size="11" text-anchor="middle" style="fill:#edf2f5">绳索端</text>
-<rect x="731" y="412" width="52" height="25" rx="4" fill="#296b53" stroke="#4ba98a" stroke-width="2"/>
-<text x="757" y="429" font-size="11" text-anchor="middle" style="fill:#edf2f5">绳索端</text>
+<rect x="731" y="404" width="52" height="25" rx="4" fill="#296b53" stroke="#4ba98a" stroke-width="2"/>
+<text x="757" y="421" font-size="11" text-anchor="middle" style="fill:#edf2f5">绳索端</text>
 <rect x="719" y="286" width="76" height="50" rx="4" fill="#296b53" stroke="#4ba98a" stroke-width="2"/>
 <text x="757" y="306" font-size="15" text-anchor="middle" style="fill:#edf2f5">B02-4</text>
 <text x="757" y="324" font-size="12" text-anchor="middle" style="fill:#edf2f5">引体向上</text>
@@ -258,7 +258,7 @@
 <g id="eq-25" class="equipment" data-code="C03" data-legacy="25" tabindex="0" role="button" aria-label="C03 T杠划船机"><title>C03 T杠划船机（原25）</title>
 <rect x="1750.0" y="155.0" width="100.0" height="115.0" rx="4" fill="#362d20" stroke="#c28b40" stroke-width="2" stroke-dasharray="6 4"/>
 <text x="1800.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#edf2f5">C03</text>
-<text x="1800.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#edf2f5">T杠划船?</text>
+<text x="1800.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#edf2f5">T杠划船</text>
 </g>
 <g id="eq-23" class="equipment" data-code="C04" data-legacy="23" tabindex="0" role="button" aria-label="C04 前置下拉机"><title>C04 前置下拉机（原23）</title>
 <rect x="1347.5" y="450.0" width="125.0" height="125.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
@@ -318,17 +318,17 @@
 <g id="eq-37" class="equipment" data-code="E04" data-legacy="37" tabindex="0" role="button" aria-label="E04 哈克深蹲机"><title>E04 哈克深蹲机（原37）</title>
 <rect x="1007.5" y="625.0" width="105.0" height="145.0" rx="4" fill="#362d20" stroke="#c28b40" stroke-width="2" stroke-dasharray="6 4"/>
 <text x="1060.0" y="689.5" font-size="22" text-anchor="middle" style="fill:#edf2f5">E04</text>
-<text x="1060.0" y="713.5" font-size="14" text-anchor="middle" style="fill:#edf2f5">哈克深蹲机?</text>
+<text x="1060.0" y="713.5" font-size="14" text-anchor="middle" style="fill:#edf2f5">哈克深蹲机</text>
 </g>
 <g id="eq-35" class="equipment" data-code="E05" data-legacy="35" tabindex="0" role="button" aria-label="E05 挂片夹胸机"><title>E05 挂片夹胸机（原35）</title>
 <rect x="1135.0" y="625.0" width="110.0" height="130.0" rx="4" fill="#362d20" stroke="#c28b40" stroke-width="2" stroke-dasharray="6 4"/>
 <text x="1190.0" y="682.0" font-size="22" text-anchor="middle" style="fill:#edf2f5">E05</text>
-<text x="1190.0" y="706.0" font-size="14" text-anchor="middle" style="fill:#edf2f5">挂片夹胸机?</text>
+<text x="1190.0" y="706.0" font-size="14" text-anchor="middle" style="fill:#edf2f5">挂片夹胸机</text>
 </g>
 <g id="eq-34" class="equipment" data-code="E06" data-legacy="34" tabindex="0" role="button" aria-label="E06 坐姿推举机"><title>E06 坐姿推举机（原34）</title>
 <rect x="1265.0" y="625.0" width="110.0" height="130.0" rx="4" fill="#362d20" stroke="#c28b40" stroke-width="2" stroke-dasharray="6 4"/>
 <text x="1320.0" y="682.0" font-size="22" text-anchor="middle" style="fill:#edf2f5">E06</text>
-<text x="1320.0" y="706.0" font-size="14" text-anchor="middle" style="fill:#edf2f5">坐姿推举机?</text>
+<text x="1320.0" y="706.0" font-size="14" text-anchor="middle" style="fill:#edf2f5">坐姿推举机</text>
 </g>
 <g id="eq-29" class="equipment" data-code="F01" data-legacy="29" tabindex="0" role="button" aria-label="F01 室内侧杠铃卧推架"><title>F01 室内侧杠铃卧推架（原29）</title>
 <rect x="1407.5" y="625.0" width="165.0" height="140.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2"/>
@@ -422,7 +422,7 @@
 <g id="eq-33b" class="equipment" data-code="G04" data-legacy="33B" tabindex="0" role="button" aria-label="G04 牧师凳"><title>G04 牧师凳（原33B）</title>
 <rect x="1172.0" y="828.0" width="76.0" height="120.0" rx="4" fill="#362d20" stroke="#c28b40" stroke-width="2" stroke-dasharray="6 4"/>
 <text x="1210.0" y="880.0" font-size="18" text-anchor="middle" style="fill:#edf2f5">G04</text>
-<text x="1210.0" y="904.0" font-size="14" text-anchor="middle" style="fill:#edf2f5">牧师凳?</text>
+<text x="1210.0" y="904.0" font-size="14" text-anchor="middle" style="fill:#edf2f5">牧师凳</text>
 </g>
 <g id="eq-33c" class="equipment" data-code="G05" data-legacy="33C" tabindex="0" role="button" aria-label="G05 可调节训练凳"><title>G05 可调节训练凳（原33C）</title>
 <rect x="1292.0" y="828.0" width="76.0" height="120.0" rx="4" fill="#20362f" stroke="#4ba98a" stroke-width="2" stroke-dasharray="6 4"/>
@@ -452,8 +452,6 @@
 <text x="160" y="622" font-size="16" text-anchor="middle" style="fill:#aab2bd">训练通道</text>
 <text x="460" y="622" font-size="16" text-anchor="middle" style="fill:#aab2bd">训练通道</text>
 <text x="1210" y="811" font-size="15" text-anchor="middle" style="fill:#63b697">三把独立训练凳（可移动）</text>
-<text x="1625" y="609" font-size="13" text-anchor="middle" style="fill:#63b697">26（C05）与F03居中</text>
-<text x="1811" y="346" font-size="13" text-anchor="start" style="fill:#63b697">C03↔C06</text>
 <path d="M1800 275 V404" stroke="#37896c" stroke-width="2" fill="none" stroke-dasharray="5 4"/>
-<text x="960" y="1140" font-size="14" text-anchor="middle" style="fill:#aab2bd">V13.0 导出版 · A–G编号 · 非实测比例 · 绿色：沿用识别  黄色虚线：待核</text>
+<text x="960" y="1140" font-size="14" text-anchor="middle" style="fill:#aab2bd">二楼健身房 · 按训练部位编号（绿框：常规器械  黄框：名称或位置待核）</text>
 </svg>

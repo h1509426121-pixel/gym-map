@@ -30,9 +30,9 @@
       "locationStatus": "示意位置，未实测",
       "bounds": {
         "x": 57.5,
-        "y": 155.0,
-        "width": 105.0,
-        "height": 110.0
+        "y": 155,
+        "width": 105,
+        "height": 110
       },
       "parentId": null,
       "photoPaths": []
@@ -57,10 +57,10 @@
       "modelStatus": "待核",
       "locationStatus": "示意位置，未实测",
       "bounds": {
-        "x": 360.0,
-        "y": 155.0,
-        "width": 100.0,
-        "height": 110.0
+        "x": 360,
+        "y": 155,
+        "width": 100,
+        "height": 110
       },
       "parentId": null,
       "photoPaths": []
@@ -85,9 +85,9 @@
       "locationStatus": "示意位置，未实测",
       "bounds": {
         "x": 482.5,
-        "y": 155.0,
-        "width": 95.0,
-        "height": 110.0
+        "y": 155,
+        "width": 95,
+        "height": 110
       },
       "parentId": null,
       "photoPaths": []
@@ -112,10 +112,10 @@
       "modelStatus": "待核",
       "locationStatus": "示意位置，未实测",
       "bounds": {
-        "x": 55.0,
-        "y": 300.0,
-        "width": 110.0,
-        "height": 110.0
+        "x": 55,
+        "y": 300,
+        "width": 110,
+        "height": 110
       },
       "parentId": null,
       "photoPaths": []
@@ -141,13 +141,14 @@
       "modelStatus": "疑似 Panatta Super Power Row（1FW102），铭牌待核",
       "locationStatus": "示意位置，未实测",
       "bounds": {
-        "x": 255.0,
-        "y": 300.0,
-        "width": 110.0,
-        "height": 110.0
+        "x": 255,
+        "y": 300,
+        "width": 110,
+        "height": 110
       },
       "parentId": null,
-      "photoPaths": []
+      "photoPaths": [],
+      "weightMode": "plates"
     },
     {
       "id": "eq-11",
@@ -170,9 +171,9 @@
       "locationStatus": "示意位置，未实测",
       "bounds": {
         "x": 377.5,
-        "y": 300.0,
-        "width": 105.0,
-        "height": 110.0
+        "y": 300,
+        "width": 105,
+        "height": 110
       },
       "parentId": null,
       "photoPaths": []
@@ -196,10 +197,10 @@
       "modelStatus": "待核",
       "locationStatus": "示意位置，未实测",
       "bounds": {
-        "x": 55.0,
-        "y": 450.0,
-        "width": 110.0,
-        "height": 115.0
+        "x": 55,
+        "y": 450,
+        "width": 110,
+        "height": 115
       },
       "parentId": null,
       "photoPaths": []
@@ -225,9 +226,9 @@
       "locationStatus": "示意位置，未实测",
       "bounds": {
         "x": 257.5,
-        "y": 450.0,
-        "width": 105.0,
-        "height": 115.0
+        "y": 450,
+        "width": 105,
+        "height": 115
       },
       "parentId": null,
       "photoPaths": []
@@ -253,9 +254,9 @@
       "locationStatus": "示意位置，未实测",
       "bounds": {
         "x": 377.5,
-        "y": 450.0,
-        "width": 105.0,
-        "height": 115.0
+        "y": 450,
+        "width": 105,
+        "height": 115
       },
       "parentId": null,
       "photoPaths": []
@@ -279,10 +280,10 @@
       "modelStatus": "待核",
       "locationStatus": "示意位置，未实测",
       "bounds": {
-        "x": 500.0,
-        "y": 450.0,
-        "width": 80.0,
-        "height": 115.0
+        "x": 500,
+        "y": 450,
+        "width": 80,
+        "height": 115
       },
       "parentId": null,
       "photoPaths": []
@@ -306,10 +307,10 @@
       "modelStatus": "待核",
       "locationStatus": "示意位置，未实测",
       "bounds": {
-        "x": 630.0,
-        "y": 155.0,
-        "width": 90.0,
-        "height": 115.0
+        "x": 630,
+        "y": 155,
+        "width": 90,
+        "height": 115
       },
       "parentId": null,
       "photoPaths": []
@@ -338,10 +339,10 @@
       "modelStatus": "待核",
       "locationStatus": "示意位置，未实测",
       "bounds": {
-        "x": 627.0,
-        "y": 450.0,
-        "width": 306.0,
-        "height": 155.0
+        "x": 627,
+        "y": 450,
+        "width": 306,
+        "height": 155
       },
       "parentId": null,
       "photoPaths": []
@@ -368,10 +369,10 @@
       "modelStatus": "待核",
       "locationStatus": "示意位置，未实测",
       "bounds": {
-        "x": 633.0,
-        "y": 480.0,
-        "width": 76.0,
-        "height": 43.0
+        "x": 633,
+        "y": 480,
+        "width": 76,
+        "height": 43
       },
       "parentId": "eq-03",
       "photoPaths": []
@@ -398,10 +399,10 @@
       "modelStatus": "待核",
       "locationStatus": "示意位置，未实测",
       "bounds": {
-        "x": 715.0,
-        "y": 550.0,
-        "width": 84.0,
-        "height": 43.0
+        "x": 715,
+        "y": 550,
+        "width": 84,
+        "height": 43
       },
       "parentId": "eq-03",
       "photoPaths": []
@@ -429,9 +430,9 @@
       "locationStatus": "示意位置，未实测",
       "bounds": {
         "x": 822.5,
-        "y": 480.0,
-        "width": 103.0,
-        "height": 43.0
+        "y": 480,
+        "width": 103,
+        "height": 43
       },
       "parentId": "eq-03",
       "photoPaths": []
@@ -460,10 +461,10 @@
       "modelStatus": "待核",
       "locationStatus": "示意位置，未实测",
       "bounds": {
-        "x": 738.0,
-        "y": 155.0,
-        "width": 38.0,
-        "height": 292.0
+        "x": 738,
+        "y": 155,
+        "width": 38,
+        "height": 292
       },
       "parentId": "eq-03",
       "photoPaths": []
@@ -489,9 +490,9 @@
       "locationStatus": "示意位置，未实测",
       "bounds": {
         "x": 782.5,
-        "y": 155.0,
-        "width": 85.0,
-        "height": 115.0
+        "y": 155,
+        "width": 85,
+        "height": 115
       },
       "parentId": null,
       "photoPaths": []
@@ -520,10 +521,10 @@
       "modelStatus": "待核",
       "locationStatus": "示意位置，未实测",
       "bounds": {
-        "x": 878.0,
-        "y": 155.0,
-        "width": 80.0,
-        "height": 115.0
+        "x": 878,
+        "y": 155,
+        "width": 80,
+        "height": 115
       },
       "parentId": null,
       "photoPaths": []
@@ -535,7 +536,9 @@
         "15"
       ],
       "name": "坐姿腿屈伸机",
-      "suggestedMoves": ["leg-extension"],
+      "suggestedMoves": [
+        "leg-extension"
+      ],
       "primaryMuscles": [
         "股四头肌"
       ],
@@ -547,10 +550,10 @@
       "modelStatus": "待核",
       "locationStatus": "示意位置，未实测",
       "bounds": {
-        "x": 1005.0,
-        "y": 155.0,
-        "width": 110.0,
-        "height": 115.0
+        "x": 1005,
+        "y": 155,
+        "width": 110,
+        "height": 115
       },
       "parentId": null,
       "photoPaths": []
@@ -576,9 +579,9 @@
       "locationStatus": "示意位置，未实测",
       "bounds": {
         "x": 1127.5,
-        "y": 155.0,
-        "width": 105.0,
-        "height": 115.0
+        "y": 155,
+        "width": 105,
+        "height": 115
       },
       "parentId": null,
       "photoPaths": []
@@ -606,10 +609,10 @@
       "modelStatus": "待核",
       "locationStatus": "示意位置，未实测",
       "bounds": {
-        "x": 1243.0,
-        "y": 155.0,
-        "width": 90.0,
-        "height": 115.0
+        "x": 1243,
+        "y": 155,
+        "width": 90,
+        "height": 115
       },
       "parentId": null,
       "photoPaths": []
@@ -637,9 +640,9 @@
       "locationStatus": "示意位置，未实测",
       "bounds": {
         "x": 1347.5,
-        "y": 155.0,
-        "width": 125.0,
-        "height": 115.0
+        "y": 155,
+        "width": 125,
+        "height": 115
       },
       "parentId": null,
       "photoPaths": []
@@ -665,9 +668,9 @@
       "locationStatus": "示意位置，未实测",
       "bounds": {
         "x": 1562.5,
-        "y": 155.0,
-        "width": 125.0,
-        "height": 115.0
+        "y": 155,
+        "width": 125,
+        "height": 115
       },
       "parentId": null,
       "photoPaths": []
@@ -692,13 +695,14 @@
       "modelStatus": "待核",
       "locationStatus": "示意位置，未实测",
       "bounds": {
-        "x": 1750.0,
-        "y": 155.0,
-        "width": 100.0,
-        "height": 115.0
+        "x": 1750,
+        "y": 155,
+        "width": 100,
+        "height": 115
       },
       "parentId": null,
-      "photoPaths": []
+      "photoPaths": [],
+      "weightMode": "plates"
     },
     {
       "id": "eq-23",
@@ -723,9 +727,9 @@
       "locationStatus": "示意位置，未实测",
       "bounds": {
         "x": 1347.5,
-        "y": 450.0,
-        "width": 125.0,
-        "height": 125.0
+        "y": 450,
+        "width": 125,
+        "height": 125
       },
       "parentId": null,
       "photoPaths": []
@@ -751,12 +755,13 @@
       "locationStatus": "示意位置，未实测",
       "bounds": {
         "x": 1547.5,
-        "y": 420.0,
-        "width": 155.0,
-        "height": 155.0
+        "y": 420,
+        "width": 155,
+        "height": 155
       },
       "parentId": null,
-      "photoPaths": []
+      "photoPaths": [],
+      "weightMode": "plates"
     },
     {
       "id": "eq-27",
@@ -780,10 +785,10 @@
       "modelStatus": "待核",
       "locationStatus": "示意位置，未实测",
       "bounds": {
-        "x": 1745.0,
-        "y": 410.0,
-        "width": 110.0,
-        "height": 165.0
+        "x": 1745,
+        "y": 410,
+        "width": 110,
+        "height": 165
       },
       "parentId": null,
       "photoPaths": []
@@ -812,10 +817,10 @@
       "modelStatus": "待核",
       "locationStatus": "示意位置，未实测",
       "bounds": {
-        "x": 255.0,
-        "y": 680.0,
-        "width": 110.0,
-        "height": 120.0
+        "x": 255,
+        "y": 680,
+        "width": 110,
+        "height": 120
       },
       "parentId": null,
       "photoPaths": []
@@ -842,10 +847,10 @@
       "modelStatus": "待核",
       "locationStatus": "示意位置，未实测",
       "bounds": {
-        "x": 380.0,
-        "y": 680.0,
-        "width": 100.0,
-        "height": 120.0
+        "x": 380,
+        "y": 680,
+        "width": 100,
+        "height": 120
       },
       "parentId": null,
       "photoPaths": []
@@ -870,9 +875,9 @@
       "locationStatus": "示意位置，未实测",
       "bounds": {
         "x": 502.5,
-        "y": 680.0,
-        "width": 115.0,
-        "height": 120.0
+        "y": 680,
+        "width": 115,
+        "height": 120
       },
       "parentId": null,
       "photoPaths": []
@@ -884,7 +889,10 @@
         "05"
       ],
       "name": "蝴蝶夹胸／反向飞鸟机",
-      "suggestedMoves": ["pec-deck-fly", "machine-reverse-fly"],
+      "suggestedMoves": [
+        "pec-deck-fly",
+        "machine-reverse-fly"
+      ],
       "primaryMuscles": [
         "胸大肌",
         "三角肌后束"
@@ -897,10 +905,10 @@
       "modelStatus": "待核",
       "locationStatus": "示意位置，未实测",
       "bounds": {
-        "x": 630.0,
-        "y": 680.0,
-        "width": 120.0,
-        "height": 120.0
+        "x": 630,
+        "y": 680,
+        "width": 120,
+        "height": 120
       },
       "parentId": null,
       "photoPaths": []
@@ -925,9 +933,9 @@
       "locationStatus": "示意位置，未实测",
       "bounds": {
         "x": 767.5,
-        "y": 680.0,
-        "width": 115.0,
-        "height": 120.0
+        "y": 680,
+        "width": 115,
+        "height": 120
       },
       "parentId": null,
       "photoPaths": []
@@ -953,12 +961,13 @@
       "locationStatus": "示意位置，未实测",
       "bounds": {
         "x": 917.5,
-        "y": 625.0,
-        "width": 85.0,
-        "height": 165.0
+        "y": 625,
+        "width": 85,
+        "height": 165
       },
       "parentId": null,
-      "photoPaths": []
+      "photoPaths": [],
+      "weightMode": "plates"
     },
     {
       "id": "eq-16",
@@ -979,13 +988,14 @@
       "modelStatus": "待核",
       "locationStatus": "示意位置，未实测",
       "bounds": {
-        "x": 995.0,
-        "y": 450.0,
-        "width": 130.0,
-        "height": 120.0
+        "x": 995,
+        "y": 450,
+        "width": 130,
+        "height": 120
       },
       "parentId": null,
-      "photoPaths": []
+      "photoPaths": [],
+      "weightMode": "plates"
     },
     {
       "id": "eq-18",
@@ -1007,12 +1017,13 @@
       "locationStatus": "示意位置，未实测",
       "bounds": {
         "x": 1137.5,
-        "y": 450.0,
-        "width": 105.0,
-        "height": 120.0
+        "y": 450,
+        "width": 105,
+        "height": 120
       },
       "parentId": null,
-      "photoPaths": []
+      "photoPaths": [],
+      "weightMode": "plates"
     },
     {
       "id": "eq-37",
@@ -1035,12 +1046,13 @@
       "locationStatus": "示意位置，未实测",
       "bounds": {
         "x": 1007.5,
-        "y": 625.0,
-        "width": 105.0,
-        "height": 145.0
+        "y": 625,
+        "width": 105,
+        "height": 145
       },
       "parentId": null,
-      "photoPaths": []
+      "photoPaths": [],
+      "weightMode": "plates"
     },
     {
       "id": "eq-35",
@@ -1063,13 +1075,14 @@
       "modelStatus": "待核",
       "locationStatus": "示意位置，未实测",
       "bounds": {
-        "x": 1135.0,
-        "y": 625.0,
-        "width": 110.0,
-        "height": 130.0
+        "x": 1135,
+        "y": 625,
+        "width": 110,
+        "height": 130
       },
       "parentId": null,
-      "photoPaths": []
+      "photoPaths": [],
+      "weightMode": "plates"
     },
     {
       "id": "eq-34",
@@ -1079,7 +1092,7 @@
       ],
       "name": "坐姿推举机",
       "primaryMuscles": [],
-      "muscleNote": "待核",
+      "muscleNote": "胸或肩推举（现场核对后确认）",
       "floor": 2,
       "zone": "E",
       "category": "machine",
@@ -1087,10 +1100,10 @@
       "modelStatus": "待核",
       "locationStatus": "示意位置，未实测",
       "bounds": {
-        "x": 1265.0,
-        "y": 625.0,
-        "width": 110.0,
-        "height": 130.0
+        "x": 1265,
+        "y": 625,
+        "width": 110,
+        "height": 130
       },
       "parentId": null,
       "photoPaths": []
@@ -1116,9 +1129,9 @@
       "locationStatus": "示意位置，未实测",
       "bounds": {
         "x": 1407.5,
-        "y": 625.0,
-        "width": 165.0,
-        "height": 140.0
+        "y": 625,
+        "width": 165,
+        "height": 140
       },
       "parentId": null,
       "photoPaths": []
@@ -1144,9 +1157,9 @@
       "locationStatus": "示意位置，未实测",
       "bounds": {
         "x": 1677.5,
-        "y": 625.0,
-        "width": 165.0,
-        "height": 140.0
+        "y": 625,
+        "width": 165,
+        "height": 140
       },
       "parentId": null,
       "photoPaths": []
@@ -1167,10 +1180,10 @@
       "modelStatus": "待核",
       "locationStatus": "示意位置，未实测",
       "bounds": {
-        "x": 1598.0,
-        "y": 648.0,
-        "width": 54.0,
-        "height": 95.0
+        "x": 1598,
+        "y": 648,
+        "width": 54,
+        "height": 95
       },
       "parentId": null,
       "photoPaths": []
@@ -1194,10 +1207,10 @@
       "modelStatus": "待核",
       "locationStatus": "示意位置，未实测",
       "bounds": {
-        "x": 916.0,
-        "y": 949.0,
-        "width": 108.0,
-        "height": 115.0
+        "x": 916,
+        "y": 949,
+        "width": 108,
+        "height": 115
       },
       "parentId": null,
       "photoPaths": []
@@ -1209,9 +1222,28 @@
         "31"
       ],
       "name": "哑铃区（两组）",
-      "primaryMuscles": [],
-      "muscleNote": "",
-      "suggestedMoves": ["dumbbell-shoulder-press", "dumbbell-curl", "hammer-curl", "dumbbell-extension", "dumbbell-bench-press", "dumbbell-incline-press", "dumbbell-row", "dumbbell-lateral-raise", "goblet-squat", "dumbbell-romanian-deadlift"],
+      "primaryMuscles": [
+        "胸大肌",
+        "三角肌",
+        "背阔肌",
+        "肱二头肌",
+        "肱三头肌",
+        "股四头肌",
+        "腘绳肌"
+      ],
+      "muscleNote": "全身多肌群（胸、肩、背、臂、腿、臀）",
+      "suggestedMoves": [
+        "dumbbell-shoulder-press",
+        "dumbbell-curl",
+        "hammer-curl",
+        "dumbbell-extension",
+        "dumbbell-bench-press",
+        "dumbbell-incline-press",
+        "dumbbell-row",
+        "dumbbell-lateral-raise",
+        "goblet-squat",
+        "dumbbell-romanian-deadlift"
+      ],
       "floor": 2,
       "zone": "G",
       "category": "free_weight_station",
@@ -1219,10 +1251,10 @@
       "modelStatus": "待核",
       "locationStatus": "示意位置，未实测",
       "bounds": {
-        "x": 1038.0,
-        "y": 985.0,
-        "width": 371.0,
-        "height": 79.0
+        "x": 1038,
+        "y": 985,
+        "width": 371,
+        "height": 79
       },
       "parentId": null,
       "photoPaths": [],
@@ -1249,9 +1281,14 @@
         "33A"
       ],
       "name": "平板训练凳",
-      "primaryMuscles": [],
-      "muscleNote": "",
-      "suggestedMoves": ["dumbbell-bench-press"],
+      "primaryMuscles": [
+        "胸大肌",
+        "肱三头肌"
+      ],
+      "muscleNote": "胸大肌为主（配合哑铃卧推等）",
+      "suggestedMoves": [
+        "dumbbell-bench-press"
+      ],
       "floor": 2,
       "zone": "G",
       "category": "movable_bench",
@@ -1259,10 +1296,10 @@
       "modelStatus": "待核",
       "locationStatus": "示意位置，未实测",
       "bounds": {
-        "x": 1052.0,
-        "y": 828.0,
-        "width": 76.0,
-        "height": 120.0
+        "x": 1052,
+        "y": 828,
+        "width": 76,
+        "height": 120
       },
       "parentId": null,
       "photoPaths": []
@@ -1286,10 +1323,10 @@
       "modelStatus": "待核",
       "locationStatus": "示意位置，未实测",
       "bounds": {
-        "x": 1172.0,
-        "y": 828.0,
-        "width": 76.0,
-        "height": 120.0
+        "x": 1172,
+        "y": 828,
+        "width": 76,
+        "height": 120
       },
       "parentId": null,
       "photoPaths": []
@@ -1301,9 +1338,15 @@
         "33C"
       ],
       "name": "可调节训练凳",
-      "primaryMuscles": [],
-      "muscleNote": "",
-      "suggestedMoves": ["dumbbell-shoulder-press", "dumbbell-bench-press"],
+      "primaryMuscles": [
+        "胸大肌",
+        "三角肌"
+      ],
+      "muscleNote": "胸大肌、三角肌（配合上斜卧推、坐姿推肩等）",
+      "suggestedMoves": [
+        "dumbbell-shoulder-press",
+        "dumbbell-bench-press"
+      ],
       "floor": 2,
       "zone": "G",
       "category": "movable_bench",
@@ -1311,10 +1354,10 @@
       "modelStatus": "待核",
       "locationStatus": "示意位置，未实测",
       "bounds": {
-        "x": 1292.0,
-        "y": 828.0,
-        "width": 76.0,
-        "height": 120.0
+        "x": 1292,
+        "y": 828,
+        "width": 76,
+        "height": 120
       },
       "parentId": null,
       "photoPaths": []
@@ -1326,9 +1369,17 @@
         "32"
       ],
       "name": "固定重量杠铃区",
-      "primaryMuscles": [],
-      "muscleNote": "",
-      "suggestedMoves": ["barbell-curl", "barbell-row", "barbell-overhead-press"],
+      "primaryMuscles": [
+        "肱二头肌",
+        "背阔肌",
+        "三角肌"
+      ],
+      "muscleNote": "多肌群（臂、背、肩）",
+      "suggestedMoves": [
+        "barbell-curl",
+        "barbell-row",
+        "barbell-overhead-press"
+      ],
       "floor": 2,
       "zone": "G",
       "category": "free_weight_station",
@@ -1336,10 +1387,10 @@
       "modelStatus": "待核",
       "locationStatus": "示意位置，未实测",
       "bounds": {
-        "x": 1422.0,
-        "y": 969.0,
-        "width": 69.0,
-        "height": 95.0
+        "x": 1422,
+        "y": 969,
+        "width": 69,
+        "height": 95
       },
       "parentId": null,
       "photoPaths": []
@@ -1367,10 +1418,10 @@
       "modelStatus": "待核",
       "locationStatus": "示意位置，未实测",
       "bounds": {
-        "x": 1505.0,
-        "y": 920.0,
-        "width": 165.0,
-        "height": 144.0
+        "x": 1505,
+        "y": 920,
+        "width": 165,
+        "height": 144
       },
       "parentId": null,
       "photoPaths": []
@@ -1398,10 +1449,10 @@
       "modelStatus": "待核",
       "locationStatus": "示意位置，未实测",
       "bounds": {
-        "x": 1685.0,
-        "y": 920.0,
-        "width": 165.0,
-        "height": 144.0
+        "x": 1685,
+        "y": 920,
+        "width": 165,
+        "height": 144
       },
       "parentId": null,
       "photoPaths": []
