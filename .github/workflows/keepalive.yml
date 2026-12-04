@@ -1,1 +1,15 @@
-tmp
+name: Keep Supabase Active
+
+on:
+  schedule:
+    - cron: '0 3 */5 * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase Data API
+        run: |
+          curl -fsS "https://imamiqvdqyhhxbzabnao.supabase.co/rest/v1/gym_items?select=seq&limit=1" \
+            -H "apikey: sb_publishable_fHXqlbBUM2WFbl2mHdja6w_AqmoT0bW" >/dev/null
