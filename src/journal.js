@@ -372,7 +372,6 @@
               </div>
             </div>
             <p class="journal-history-meta" id="journal-value-origin" hidden></p>
-            <button class="journal-quiet journal-mark-action" id="journal-mark-action" type="button" hidden>只记练过，组数待补</button>
           </form>
           <section id="journal-completed" class="journal-completed" aria-label="这个动作已完成的组" hidden></section>
         </section>
@@ -394,7 +393,7 @@
             <button class="journal-quiet" id="journal-calendar-next" type="button" aria-label="下个月">›</button>
           </div>
           <div id="journal-calendar-days" class="journal-calendar-days" role="group" aria-label="按日查看训练记录"></div>
-          <p class="journal-calendar-legend"><span>● 有组记录</span><span>○ 组数待补</span><span>灰色 · 无记录</span></p>
+          <p class="journal-calendar-legend"><span>● 有组记录</span><span>灰色 · 无记录</span></p>
         </section>
         <div class="journal-card-head journal-history-day">
           <p class="journal-history-meta" id="journal-summary" aria-live="polite"></p>
@@ -467,7 +466,6 @@
             <label for="journal-correction-handling">怎么处理原有组数和重量</label>
             <select id="journal-correction-handling" aria-describedby="journal-correction-handling-note">
               <option value="keep">保留原组数据</option>
-              <option value="archive">只保留已练动作</option>
               <option value="reweigh">保留组数和次数，重量待补</option>
             </select>
             <p class="journal-history-meta" id="journal-correction-handling-note"></p>
@@ -492,7 +490,7 @@
       'export-all', 'export-feedback', 'copy-fallback', 'copy-text',
       'log', 'log-date', 'day-moves', 'entry', 'empty-log', 'edit-label', 'completed', 'undo',
       'history-panel', 'show-log', 'show-history', 'open-picker', 'picker', 'picker-list', 'movement-search',
-      'source-label', 'source-row', 'source', 'value-origin', 'return-today', 'reps-label', 'mark-action',
+      'source-label', 'source-row', 'source', 'value-origin', 'return-today', 'reps-label',
       'history-movement', 'correction', 'correction-form', 'correction-profile', 'correction-date',
       'correction-move', 'correction-point', 'correction-handling', 'correction-feedback',
       'sync-status', 'sync-now', 'device-note',
@@ -531,8 +529,7 @@
       element: get('measurements'), person, canRecord, localDate, dateLabel, drawChart: drawTrend,
     });
     const personSets = () => data.sets.filter(set => set.profileId === profileId);
-    const personActivities = () => data.activities.filter(entry => entry.profileId === profileId);
-    const personEntries = () => [...personSets(), ...personActivities()];
+    const personEntries = personSets;
     const todaySets = () => personSets().filter(set => set.day === day);
     const activeSets = () => todaySets().filter(set => set.movementId === movementId);
     const movement = id => [...presets, ...items, ...data.movements].find(item => item.id === (aliases.get(id) ?? id));
@@ -551,10 +548,6 @@
 
     const matchesDayMove = (entry, target) => entry.day === target.day
       && entry.profileId === target.profileId && entry.movementId === target.movementId;
-
-    function removeRedundantActivity(next, target) {
-      next.activities = next.activities.filter(entry => !matchesDayMove(entry, target));
-    }
 
     function feedback(message, error = false, target = controls.feedback) {
       const formFeedback = target === controls.feedback;
@@ -851,11 +844,6 @@
     function dayGroups() {
       const groups = new Map();
       for (const [id, sets] of groupSets(todaySets())) groups.set(id, { sets, sample: sets[0] });
-      for (const mark of personActivities().filter(entry => entry.day === day)) {
-        if (!groups.has(mark.movementId)) groups.set(mark.movementId, { sets: [], sample: mark });
-        const group = groups.get(mark.movementId);
-        (group.marks ??= []).push(mark);
-      }
       return groups;
     }
 
@@ -890,15 +878,7 @@
       for (let option = 1; option <= lastMonth; option++) appendOption(monthControl, String(option), `${option} 月`);
       monthControl.value = String(number);
       get('calendar-next').disabled = month >= today.slice(0, 7);
-      const recorded = new Map();
-      for (const entry of entries) {
-        if (entry.day.startsWith(month) && !recorded.has(entry.day)) {
-          recorded.set(entry.day, 'pending');
-        }
-      }
-      for (const set of personSets()) {
-        if (set.day.startsWith(month)) recorded.set(set.day, 'recorded');
-      }
+      const recorded = new Set(entries.filter(entry => entry.day.startsWith(month)).map(entry => entry.day));
       const days = get('calendar-days');
       const focusedDay = days.contains(document.activeElement) && document.activeElement.dataset.calendarDay;
       days.replaceChildren();
@@ -909,17 +889,20 @@
       for (let index = 0; index < start; index++) days.append(node('span'));
       for (let index = 1; index <= count; index++) {
         const date = month + '-' + String(index).padStart(2, '0');
-        const status = recorded.get(date);
+        const hasSets = recorded.has(date);
         const button = rowButton(String(index), 'calendarDay', date);
         button.className = 'calendar-day';
-        button.dataset.status = status ?? 'empty';
+        button.dataset.status = hasSets ? 'recorded' : 'empty';
         button.disabled = date > today;
         button.tabIndex = date === tabDay ? 0 : -1;
         button.setAttribute('aria-pressed', String(date === day));
-        const label = status === 'recorded' ? '有组记录' : status === 'pending' ? '组数待补' : '无记录';
+        const label = hasSets ? '有组记录' : '无记录';
         button.setAttribute('aria-label', `${dateLabel(date)}，${date === today ? '今天，' : ''}${label}`);
-        if (status) button.append(node('span', 'calendar-marker', status === 'recorded' ? '●' : '○'));
-        button.querySelector('.calendar-marker')?.setAttribute('aria-hidden', 'true');
+        if (hasSets) {
+          const marker = node('span', 'calendar-marker', '●');
+          marker.setAttribute('aria-hidden', 'true');
+          button.append(marker);
+        }
         days.append(button);
       }
       if (focusedDay) days.querySelector(`[data-calendar-day="${focusedDay}"]`)?.focus({ preventScroll: true });
@@ -1012,8 +995,7 @@
       controls['day-moves'].replaceChildren();
       controls['day-moves'].hidden = !groups.size;
       for (const [id, group] of groups) {
-        const count = group.sets.length ? `${group.sets.length} 组` : '已练';
-        const jump = rowButton(`${movementName(group.sample)} · ${count}`, 'resumeMove', id);
+        const jump = rowButton(`${movementName(group.sample)} · ${group.sets.length} 组`, 'resumeMove', id);
         jump.setAttribute('aria-pressed', String(movementId === id));
         controls['day-moves'].append(jump);
       }
@@ -1025,7 +1007,6 @@
       controls['entry-heading'].textContent = item?.name ?? '';
       renderSource();
       controls['reps-label'].textContent = item?.perSide ? '每侧次数' : '次数';
-      controls['mark-action'].hidden = day > localDate() || Boolean(selectedSet) || groups.has(movementId);
       controls['active-count'].textContent = `已完成 ${active.length} 组`;
       controls['edit-label'].hidden = !selectedSet;
       controls['edit-label'].textContent = selectedSet ? `正在编辑第 ${active.findIndex(set => set.id === selectedSet.id) + 1} 组` : '';
@@ -1062,10 +1043,9 @@
       controls['history-movement'].hidden = !availableMoves.size;
       const visibleGroups = visibleHistoryGroups();
       const count = visibleGroups.reduce((total, [, group]) => total + group.sets.length, 0);
-      const setCount = !count && visibleGroups.length ? '组数待补' : `${count} 组`;
       const dateSelected = !calendarMonth || day.startsWith(calendarMonth);
       controls.summary.textContent = dateSelected
-        ? `${dateLabel(day)} · ${person()?.name ?? '未选训练人'} · ${visibleGroups.length} 个动作 · ${setCount}${historyMove ? ' · 当前筛选' : ''}`
+        ? `${dateLabel(day)} · ${person()?.name ?? '未选训练人'} · ${visibleGroups.length} 个动作 · ${count} 组${historyMove ? ' · 当前筛选' : ''}`
         : '请选择日期';
       controls.history.replaceChildren();
       if (dateSelected && !visibleGroups.length) {
@@ -1075,13 +1055,11 @@
       for (const [id, group] of visibleGroups) {
         const section = node('section', 'journal-history-group');
         const heading = node('div', 'journal-history-group-head');
-        const suffix = group.sets.length ? `${group.sets.length} 组` : '已练 · 组数待补';
         const groupActions = node('div', 'journal-actions');
         groupActions.append(rowButton('看趋势', 'showTrend', id), rowButton('更正记录', 'correctMovement', id));
-        heading.append(node('h3', null, `${movementName(group.sample)} · ${suffix}`), groupActions);
+        heading.append(node('h3', null, `${movementName(group.sample)} · ${group.sets.length} 组`), groupActions);
         section.append(heading);
-        const marks = group.marks ?? [];
-        const recordedPoints = new Set([...group.sets, ...marks].map(pointOf).filter(Boolean));
+        const recordedPoints = new Set(group.sets.map(pointOf).filter(Boolean));
         for (const point of recordedPoints) section.append(rowButton(`地图定位 ${point.code}`, 'locatePoint', point.id));
         if (group.sets.length) {
           const list = node('ol', 'journal-set-list');
@@ -1099,17 +1077,6 @@
             list.append(row);
           });
           section.append(list);
-        }
-        for (const mark of marks) {
-          if (!mark.note && group.sets.length) continue;
-          if (mark.note) section.append(node('p', 'journal-history-meta', group.sets.length ? `补记备注 · ${mark.note}` : mark.note));
-          const actions = node('div', 'journal-actions');
-          if (deleteId === mark.id) {
-            actions.append(rowButton('确认删除', 'confirmDelete', mark.id), rowButton('取消', 'cancelDelete', mark.id));
-          } else {
-            actions.append(rowButton('删除补记', 'delete', mark.id));
-          }
-          if (canRecord()) section.append(actions);
         }
         for (const backup of data.correctionBackups.filter(entry => matchesDayMove(entry, group.sample))) {
           const details = node('details', 'journal-correction-backup');
@@ -1280,7 +1247,7 @@
       select.querySelector('[value="reweigh"]').disabled = !handling.reweigh;
       select.querySelector('[value="reweigh"]').textContent = weightTypes[handling.mode].field
         ? '保留组数和次数，重量待补' : '保留组数和次数，按新动作记法';
-      select.value = handling.changed ? 'archive' : 'keep';
+      select.value = handling.keep ? 'keep' : handling.reweigh ? 'reweigh' : '';
       get('correction-handling-note').textContent = handling.changed
         ? '换动作或器材后，请核对重量记法。原组可存入更正备份。' : '';
     }
@@ -1296,8 +1263,7 @@
         sets: dayGroups().get(id).sets,
       };
       const groups = correction.sets.length;
-      const scope = groups ? `${groups} 组` : '已练 · 组数待补';
-      get('correction-original').textContent = `${person().name} · ${dateLabel(day)} · ${movementName(entries[0])} · ${scope}`;
+      get('correction-original').textContent = `${person().name} · ${dateLabel(day)} · ${movementName(entries[0])} · ${groups} 组`;
       get('correction-handling-row').hidden = !groups;
       controls['correction-handling'].value = 'keep';
       controls['correction-profile'].replaceChildren();
@@ -1347,39 +1313,25 @@
         if (!activeProfiles(next).some(profile => profile.id === destination.profileId)) {
           throw new JournalError('请选择有效的训练人。');
         }
-        const entries = [...next.sets, ...next.activities].filter(entry => matchesDayMove(entry, original));
+        const entries = next.sets.filter(entry => matchesDayMove(entry, original));
         if (entries.length !== versions.size || entries.some(entry => !versions.has(entry.id) || versions.get(entry.id) !== entry.updatedAt)) {
           throw new JournalError('原记录已变化，请关闭后重新打开。');
         }
         const name = movement(destination.movementId)?.name ?? entries[0].movementName;
         const backups = next.correctionBackups.filter(backup => matchesDayMove(backup, original));
         for (const backup of backups) Object.assign(backup, destination);
-        const originalSets = next.sets.filter(set => matchesDayMove(set, original));
-        if (choice !== 'keep' && originalSets.length) {
-          next.correctionBackups.push({ id: newId(), ...destination, sets: originalSets.map(set => ({ ...set })) });
-        }
-        if (choice === 'archive') {
-          next.sets = next.sets.filter(set => !matchesDayMove(set, original));
-          removeRedundantActivity(next, original);
-          if (!next.activities.some(entry => matchesDayMove(entry, destination))) {
-            next.activities.push({
-              ...destination, movementName: name, id: newId(), updatedAt,
-              equipmentId: pointId === 'keep' ? pointIdOf(originalSets[0]) : pointId,
-            });
-          }
-          return;
+        if (choice !== 'keep' && entries.length) {
+          next.correctionBackups.push({ id: newId(), ...destination, sets: entries.map(set => ({ ...set })) });
         }
         for (const entry of entries) {
           const equipmentId = pointId === 'keep' ? pointIdOf(entry) : pointId;
           Object.assign(entry, destination, { movementName: name, equipmentId, updatedAt });
         }
         if (choice === 'reweigh') {
-          for (const set of originalSets) {
+          for (const set of entries) {
             Object.assign(set, { mode: handling.mode, weight: null, perSide: handling.perSide });
           }
         }
-        const first = next.activities.find(entry => matchesDayMove(entry, destination));
-        next.activities = next.activities.filter(entry => !matchesDayMove(entry, destination) || entry === first);
       }, controls['correction-feedback']);
       saveButton.disabled = false;
       if (!saved) return;
@@ -1560,26 +1512,6 @@
     controls.weight.addEventListener('input', () => rememberDraft());
     controls.reps.addEventListener('input', () => rememberDraft());
     controls['cancel-edit'].addEventListener('click', resetChoice);
-    controls['mark-action'].addEventListener('click', async () => {
-      const item = movement(movementId);
-      if (!item || !canRecord() || day > localDate()) return;
-      const entry = {
-        id: newId(), day, profileId, movementId, movementName: item.name,
-        equipmentId: sourceId, updatedAt: newId(),
-      };
-      const saved = await persist(next => {
-        if (!activeProfiles(next).some(profile => profile.id === entry.profileId)) {
-          throw new JournalError('训练人已归档或移除，请重新选择。');
-        }
-        if ([...next.sets, ...next.activities].some(existing => matchesDayMove(existing, entry))) {
-          throw new JournalError('这一天已记录这个动作。');
-        }
-        next.activities.push(entry);
-      });
-      if (!saved) return;
-      render();
-      feedback('已补记这个动作，组数待补。');
-    });
     controls['set-form'].addEventListener('click', event => {
       const button = event.target.closest('[data-adjust]');
       if (!button) return;
@@ -1617,7 +1549,7 @@
       if ((set.weight !== null && !Number.isFinite(set.weight))
           || (set.reps !== null && !Number.isInteger(set.reps))) return;
       if (weightTypes[mode].field && set.weight === null && set.reps === null && !oldSet) {
-        feedback('重量或次数填一项就能保存。都不确定时，可以只记练过。', true);
+        feedback('重量或次数填一项就能保存。', true);
         return;
       }
       const saved = await persist(next => {
@@ -1798,16 +1730,11 @@
       }
       const id = button.dataset.edit ?? button.dataset.delete ?? button.dataset.confirmDelete ?? button.dataset.cancelDelete;
       const set = todaySets().find(entry => entry.id === id);
-      const mark = !set && personActivities().find(entry => entry.day === day && entry.id === id);
-      if ((!set && !mark) || !canRecord()) return;
+      if (!set || !canRecord()) return;
       if (button.dataset.edit) {
-        if (set) edit(set);
+        edit(set);
       } else if (button.dataset.confirmDelete) {
-        const saved = set ? await deleteSet(set, controls['export-feedback']) : await persist(next => {
-          const index = next.activities.findIndex(entry => entry.id === mark.id && entry.updatedAt === mark.updatedAt);
-          if (index < 0) throw new JournalError('这笔补记已在其他页面更改，请重新查看。');
-          next.activities.splice(index, 1);
-        }, controls['export-feedback']);
+        const saved = await deleteSet(set, controls['export-feedback']);
         if (!saved) return;
         if (selectedSet?.id === id) {
           stopEditing();
@@ -1815,7 +1742,7 @@
         }
         deleteId = null;
         render();
-        feedback(set ? '已删除这一组' : '已删除这笔补记', false, controls['export-feedback']);
+        feedback('已删除这一组', false, controls['export-feedback']);
       } else {
         deleteId = button.dataset.delete ? id : null;
         renderHistory();
@@ -1827,11 +1754,8 @@
       const groups = visibleHistoryGroups();
       const sets = allDays ? personSets().sort((first, second) => first.day.localeCompare(second.day))
         : groups.flatMap(([, group]) => group.sets);
+      if (!sets.length) return;
       const groupKey = entry => `${entry.day}|${entry.movementId}`;
-      const included = new Set(sets.map(groupKey));
-      const marks = (allDays ? personActivities() : groups.flatMap(([, group]) => group.marks ?? []))
-        .filter(mark => mark.note || !included.has(groupKey(mark)));
-      if (!sets.length && !marks.length) return;
       const counts = new Map();
       const rows = [['日期', '训练人', '动作', '组次', '计重方式', '公斤', '次数', '器械编号', '次数记法', '状态']];
       for (const set of sets) {
@@ -1842,10 +1766,6 @@
           set.day, person().name, movementName(set), number, weightTypes[set.mode].name,
           set.weight, set.reps, pointOf(set)?.code ?? '', set.perSide ? '每侧' : '', set.note,
         ]);
-      }
-      for (const mark of marks) {
-        const status = [included.has(groupKey(mark)) ? '补记备注' : '已练，组数待补', mark.note].filter(Boolean).join(' · ');
-        rows.push([mark.day, person().name, movementName(mark), '', '', '', '', pointOf(mark)?.code ?? '', '', status]);
       }
       const csv = '\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\r\n');
       const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -1867,13 +1787,8 @@
       const recap = [day + ' · ' + person().name + '的训练记录'];
       for (const [, group] of groups) {
         const title = movementName(group.sample);
-        const notes = (group.marks ?? []).map(mark => mark.note).filter(Boolean);
-        if (group.sets.length) {
-          const sets = group.sets.map((set, index) => `第 ${index + 1} 组 ${setText(set)}`).join('\n');
-          recap.push([`${title}（${group.sets.length} 组）`, sets, ...notes.map(note => `补记备注 · ${note}`)].join('\n'));
-        } else {
-          recap.push([`${title}（已练，组数待补）`, ...notes].join('\n'));
-        }
+        const sets = group.sets.map((set, index) => `第 ${index + 1} 组 ${setText(set)}`).join('\n');
+        recap.push(`${title}（${group.sets.length} 组）\n${sets}`);
       }
       const value = recap.join('\n\n');
       try {
@@ -1986,7 +1901,7 @@
         const queue = readSyncQueue();
         const entries = Object.entries(queue);
         if (!entries.length) break;
-        const batch = entries.slice(0, 200);
+        const batch = entries.slice(0, 20);
         const payloadOps = batch.map(([, op]) => ({
           kind: op.kind,
           item_id: op.item_id,

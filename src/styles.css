@@ -395,7 +395,6 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 .journal-entry h3 { font-size: 1.25rem; }
 .journal-entry .journal-card-head { flex-wrap: nowrap; }
 .journal-entry .journal-badge { flex: none; }
-.journal-mark-action { justify-self: start; }
 .journal-mode-row { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 9px; }
 .journal-mode-row label { color: var(--muted); font-size: .875rem; }
 .journal-mode-row select { justify-self: end; width: auto; max-width: 100%; font-size: .875rem; }
@@ -600,13 +599,11 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
   font-variant-numeric: tabular-nums;
 }
 .calendar-day[data-status="recorded"] { color: #005ac8; background: var(--tint); font-weight: 700; }
-.calendar-day[data-status="pending"] { color: #795323; background: #fff3df; font-weight: 700; }
 .calendar-day[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .calendar-day:focus-visible { outline-offset: -2px; }
 .calendar-marker { position: absolute; inset: auto 0 2px; font-size: .625rem; }
 .journal-calendar-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; padding-top: 8px; font-size: .75rem; color: var(--muted); }
 .journal-calendar-legend span:first-child { color: var(--accent); }
-.journal-calendar-legend span:nth-child(2) { color: #795323; }
 .journal-history-day { margin-top: 11px; }
 .journal-trend-summary { padding: 9px 0 4px; font-weight: 650; }
 .journal-trend-chart { display: block; width: 100%; max-width: 600px; height: auto; margin: 6px 0; background: #fcfdfd; border-radius: 9px; }
