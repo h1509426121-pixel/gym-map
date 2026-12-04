@@ -511,9 +511,11 @@
       "weightMode": "assisted",
       "primaryMuscles": [
         "背阔肌",
-        "肱二头肌"
+        "肱二头肌",
+        "胸大肌",
+        "肱三头肌"
       ],
-      "muscleNote": "背阔肌、肱二头肌",
+      "muscleNote": "背阔肌、肱二头肌（辅助引体）；胸大肌、肱三头肌（臂屈伸）",
       "floor": 2,
       "zone": "B",
       "category": "machine",
@@ -1349,7 +1351,8 @@
       "muscleNote": "胸大肌、三角肌（配合上斜卧推、坐姿推肩等）",
       "suggestedMoves": [
         "dumbbell-shoulder-press",
-        "dumbbell-bench-press"
+        "dumbbell-bench-press",
+        "dumbbell-incline-press"
       ],
       "floor": 2,
       "zone": "G",
