@@ -292,18 +292,22 @@
     const contextKey=(id=profileId,date=journalDate)=>JSON.stringify(['training-context',id,date]);
     const undoKey=(id=profileId,date=journalDate)=>JSON.stringify(['undo',id,date]);
     function saveTrainingContext(){
-      if(pane==='log'&&profileId&&journalDate===localDate()&&movementId&&canRecord())writeConvenience(contextKey(),{movementId,sourceId});
+      if(pane==='log'&&profileId&&journalDate===localDate()&&movementId&&canRecord())writeConvenience(contextKey(),{movementId,sourceId,active:true});
     }
     function restoreTrainingContext({fallback=null}={}){
       const v=readConvenience()[contextKey()];
-      const recent=todaySets().at(-1);
-      const choice=v&&movement(v.movementId)?v:recent?{movementId:recent.movementId,sourceId:pointIdOf(recent)}:fallback;
+      const choice=v?.active!==false&&v&&movement(v.movementId)?v:fallback;
       movementId=choice&&movement(choice.movementId)?choice.movementId:'';
       sourceId=movementId&&points.has(choice?.sourceId)?choice.sourceId:'';
     }
+    function finishRecording(){
+      if(savingSet||savingSport||pendingCount)return false;
+      if(journalDate===localDate()&&profileId)writeConvenience(contextKey(),{active:false});
+      movementId='';sourceId='';selectedSet=null;recordContext=null;backfillMode=false;journalDate=localDate();residentIds=[];clearSportForm();resetChoice();scroll.scrollTop=0;return true;
+    }
     function restoreUndo(){
       const info=readConvenience()[undoKey()];
-      lastSaved=info&&todaySets().find(s=>s.id===info.id&&s.updatedAt===info.updatedAt&&s.movementId===movementId)||null;
+      lastSaved=info&&todaySets().find(s=>s.id===info.id&&s.updatedAt===info.updatedAt)||null;
     }
     let data = emptyData();
     let profileId = '';
@@ -608,7 +612,7 @@
           <p class="journal-feedback" id="journal-correction-feedback" role="status" aria-live="polite"></p>
         </form>
       </dialog>
-      <p class="journal-device-note" id="journal-device-note">训练记录自动云端同步，并保留当前浏览器本地缓存</p>
+      <p class="journal-device-note" id="journal-device-note" hidden></p>
       <footer class="journal-person-dock" id="journal-person-dock" aria-label="训练人">
         <div id="journal-profile" class="journal-profile-choices" role="group" aria-label="选择训练人"></div>
         <button class="journal-quiet journal-people-manage" type="button" id="journal-manage-profiles" aria-label="添加或管理训练人" aria-haspopup="dialog">＋<span>管理</span></button>
@@ -635,7 +639,29 @@
     ].map(name => [name, get(name)]));
     const dock = get('entry-dock');
     const personDock = get('person-dock');
-    document.querySelector('.app').append(personDock);
+    const app=document.querySelector('.app');
+    app.append(document.querySelector('.view-switch'),personDock);
+    const avatar=document.getElementById('easy-person-avatar');
+    const peopleDialog=document.createElement('dialog');
+    peopleDialog.className='journal-picker easy-person-picker';
+    peopleDialog.id='journal-person-switcher';
+    peopleDialog.setAttribute('aria-label','切换训练人');
+    peopleDialog.innerHTML='<div class="journal-picker-head"><h2>切换训练人</h2><button type="button" class="journal-quiet" data-close-people>关闭</button></div><div id="journal-person-list" class="easy-person-list"></div><button type="button" class="journal-quiet" data-manage-people>添加或管理训练人</button>';
+    document.body.append(peopleDialog);
+    let residentIds=[],recentPeople=[];try{const saved=readConvenience()['recent-people'];if(Array.isArray(saved))recentPeople=saved.filter(v=>typeof v==='string').slice(0,30);}catch{}
+    function showPeople(){if(savingSet||savingSport||pendingCount)return;renderPeopleList();if(!peopleDialog.open)peopleDialog.showModal();}
+    function renderPeopleList(){
+      const list=get('person-list');list.replaceChildren();
+      const profiles=activeProfiles().slice().sort((a,b)=>{const rank=p=>p.id===profileId?-1:(recentPeople.indexOf(p.id)<0?100:recentPeople.indexOf(p.id));return rank(a)-rank(b);});
+      for(const p of profiles){const button=rowButton(p.name,'choosePerson',p.id);button.setAttribute('aria-pressed',String(p.id===profileId));list.append(button);}
+    }
+    peopleDialog.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-close-people'))peopleDialog.close();else if(b.hasAttribute('data-manage-people')){peopleDialog.close();get('manage-profiles').click();}else if(b.dataset.choosePerson&&(b.dataset.choosePerson===profileId||switchTrainingPerson(b.dataset.choosePerson)))peopleDialog.close();});
+    let pressTimer=null,longPressed=false;
+    avatar.addEventListener('pointerdown',e=>{if(e.button!==0)return;longPressed=false;pressTimer=setTimeout(()=>{longPressed=true;showPeople();},500);});
+    for(const type of ['pointerup','pointercancel','pointerleave'])avatar.addEventListener(type,()=>{clearTimeout(pressTimer);pressTimer=null;});
+    avatar.addEventListener('contextmenu',e=>{e.preventDefault();clearTimeout(pressTimer);longPressed=true;showPeople();});
+    avatar.addEventListener('click',()=>{if(longPressed){longPressed=false;return;}if(savingSet||savingSport||pendingCount)return;const profiles=activeProfiles();if(profiles.length===2&&!viewingArchived){switchTrainingPerson(profiles.find(p=>p.id!==profileId).id);}else showPeople();});
+    document.getElementById('easy-finish-recording').addEventListener('click',finishRecording);
     document.body.append(get('profile-manager'));
     document.getElementById('easy-settings-scroll')?.prepend(get('sync'));
     const compact = window.matchMedia('(max-width: 41.99rem)');
@@ -1359,7 +1385,15 @@
 
     function renderOptions() {
       const profiles = activeProfiles();
-      const signature = JSON.stringify([profileId, viewingArchived, profiles.map(p => [p.id,p.name])]);
+      avatar.textContent=person()?.name??'＋';
+      avatar.setAttribute('aria-label','当前训练人 '+(person()?.name??'未选择')+'，点击切换，长按显示名单');
+      if(peopleDialog.open)renderPeopleList();
+      const activeIds=new Set(profiles.map(p=>p.id));
+      residentIds=residentIds.filter(id=>activeIds.has(id));
+      if(!residentIds.length&&profileId&&activeIds.has(profileId))residentIds.push(profileId);
+      for(const id of [...recentPeople,...profiles.map(p=>p.id)])if(residentIds.length<2&&activeIds.has(id)&&!residentIds.includes(id))residentIds.push(id);
+      if(profileId&&activeIds.has(profileId)&&!residentIds.includes(profileId))residentIds[Math.min(1,residentIds.length)]=profileId;
+      const signature = JSON.stringify([profileId, viewingArchived, residentIds, profiles.map(p => [p.id,p.name])]);
       if (controls.profile.dataset.signature === signature) return;
       controls.profile.dataset.signature = signature;
       controls.profile.replaceChildren();
@@ -1367,26 +1401,17 @@
         controls.profile.append(node('span', 'journal-history-meta', '请添加训练人'));
       } else if (profiles.length === 1 && !viewingArchived) {
         controls.profile.append(node('span','journal-single-person',profiles[0].name));
-      } else if (profiles.length <= 3 && !viewingArchived) {
-        for (const profile of profiles) {
-          const button = rowButton(profile.name, 'profileId', profile.id);
-          button.title = profile.name;
-          button.setAttribute('aria-pressed', String(profile.id === profileId));
-          controls.profile.append(button);
-        }
       } else {
-        const select = node('select', 'journal-person-select');
-        select.setAttribute('aria-label', '当前训练人，点击切换');
-        if (viewingArchived) appendOption(select, '', (person()?.name ?? '旧记录') + '（归档）');
-        for (const profile of profiles) appendOption(select, profile.id, profile.name);
-        select.value = viewingArchived ? '' : profileId;
-        controls.profile.append(select);
+        const resident=profiles.length<=2?profiles:residentIds.map(id=>profiles.find(p=>p.id===id)).filter(Boolean);
+        for(const profile of resident){const button=rowButton(profile.name,'profileId',profile.id);button.title=profile.name;button.setAttribute('aria-pressed',String(profile.id===profileId));controls.profile.append(button);}
+        if(profiles.length>2||viewingArchived){const more=node('button','journal-quiet','更多');more.type='button';more.setAttribute('aria-haspopup','dialog');more.addEventListener('click',showPeople);controls.profile.append(more);}
       }
     }
 
     function selectProfile(id) {
       viewingArchived = false;
       profileId = id;
+      recentPeople=[id,...recentPeople.filter(x=>x!==id)].slice(0,30);writeConvenience('recent-people',recentPeople);
       try { localStorage.setItem(profileKey, id); } catch { /* Selection still works in this page. */ }
     }
 
@@ -2086,7 +2111,7 @@
       element.dataset.recording=String(Boolean(item&&writable));
       controls['edit-label'].hidden = !selectedSet;
       controls['edit-label'].textContent = selectedSet ? `正在编辑第 ${active.findIndex(set => set.id === selectedSet.id) + 1} 组` : '';
-      controls.undo.hidden = Boolean(selectedSet)||!lastSaved || !active.some(set => set.id === lastSaved.id && set.updatedAt === lastSaved.updatedAt);
+      controls.undo.hidden = Boolean(selectedSet)||!lastSaved || !todaySets().some(set => set.id === lastSaved.id && set.updatedAt === lastSaved.updatedAt);
       updateSaveLabel();
       renderLast();
 
@@ -2295,7 +2320,7 @@
     function showPane(next) {
       if (pane === next || savingSet || savingSport) return;
       saveTrainingContext();
-      if(pane==='log'){journalDate=localDate();backfillMode=false;selectedSet=null;recordContext=null;clearSportForm();}
+      if(pane==='log'){if(journalDate===localDate()&&profileId)writeConvenience(contextKey(),{active:false});journalDate=localDate();backfillMode=false;selectedSet=null;recordContext=null;movementId='';sourceId='';residentIds=[];clearSportForm();}
       pane = next;
       if(next==='health')health.resetDate();
       element.dataset.pane=pane;
@@ -2610,11 +2635,11 @@
       if (viewingArchived) selectProfile(activeProfiles()[0]?.id ?? '');
       showPane('log');
       journalDate=localDate();backfillMode=false;
-      restoreTrainingContext();
+      movementId='';sourceId='';
       resetChoice();
     });
     controls['return-today'].addEventListener('click', () => {
-      if(savingSet||savingSport)return;journalDate=localDate();backfillMode=false;restoreTrainingContext();resetChoice();
+      finishRecording();
     });
     get('exit-backfill').addEventListener('click',()=>controls['return-today'].click());
     get('pick-map').addEventListener('click', () => {
@@ -2831,12 +2856,12 @@
     });
     function switchTrainingPerson(id) {
       if (!id || id === profileId || savingSet || savingSport || pendingCount || !activeProfiles().some(p => p.id === id)) return false;
-      const keepEntry = pane === 'log' && !controls.entry.hidden;
+      const keepEntry = !element.hidden&&pane === 'log' && !controls.entry.hidden;
       saveTrainingContext();
       const shared=keepEntry?{movementId,sourceId}:null;
       selectProfile(id);
       historyMove = '';
-      if(pane==='log'){if(shared){movementId=shared.movementId;sourceId=shared.sourceId;}else restoreTrainingContext();}
+      if(pane==='log'){if(shared){movementId=shared.movementId;sourceId=shared.sourceId;}else{movementId='';sourceId='';}}
       else if(pane==='history'){historyDate=latestHistoryDate();calendarMonth=historyDate.slice(0,7);}
       resetChoice();
       if (keepEntry) revealEntry();
@@ -3629,7 +3654,7 @@
       diagnostic(){return {queue:queueCount(),sync:syncState,lastSyncSuccess:lastSyncSuccess||null,failures:syncFailures,records:{profiles:data.profiles.length,sets:data.sets.length,sports:data.sports.length,bodyStats:data.bodyStats.length},schema:1};},
       updateBlocked() {
         // No automatic reload during writes, edits, unsaved training input, health/measurement entry or active rest.
-        if(savingSet||savingSport||pendingCount||selectedSet||sportContext||health.hasDrafts()||measurements.hasDrafts())return true;
+        if(savingSet||savingSport||pendingCount||selectedSet||sportContext||(!element.hidden&&pane==='log'&&movementId)||backfillMode||health.hasDrafts()||measurements.hasDrafts())return true;
         // Health and measurement drafts are checked above; a clean form need not block updates.
         if(drafts.has(draftKey()))return true;
         if(get('machine-settings').open)return true;
@@ -3652,6 +3677,8 @@
         }else if(s.pane==='log'){journalDate=localDate();backfillMode=false;resetChoice();}
         render();requestAnimationFrame(()=>{scroll.scrollTop=Number(s.scroll)||0;});
       },
+      finishRecording,
+      writing(){return Boolean(savingSet||savingSport||pendingCount);},
       open(record, moveId, recordDay) {
         if(savingSet||savingSport)return;refresh();
         if (record) {
@@ -3688,6 +3715,8 @@
     getSuggestedMoves,
     mount(options) { journal = mount(options); },
     open(record, moveId, recordDay) { journal?.open(record, moveId, recordDay); },
+    finishRecording(){return journal?.finishRecording()??false;},
+    writing(){return journal?.writing()??false;},
     updateBlocked(){return journal?.updateBlocked()??true;},
     diagnostic(){return journal?.diagnostic()??null;},
     equipmentContext(pointId,moveId){return journal?.equipmentContext(pointId,moveId)??null;},

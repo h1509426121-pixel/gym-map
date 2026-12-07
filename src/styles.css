@@ -1295,3 +1295,28 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
  .journal[data-recording="true"] .plan-next-compact{min-height:48px;font-size:.78rem;background:var(--soft);color:var(--ink)}
  .journal-weights{scroll-margin-block:10px}
 }
+
+/* App shell: one footer owner at a time. */
+.app>.view-switch{width:100%;max-width:65rem;margin-inline:auto;border-top:1px solid var(--line);border-bottom:0;padding:4px 0 0;grid-template-columns:repeat(5,minmax(0,1fr));align-self:end}
+.app>.view-switch button{min-height:48px}
+.easy-page-heading{min-width:0;flex:1}
+.easy-page-subtitle{font-size:.75rem;line-height:1.3;color:var(--muted);margin:0 0 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.easy-title-row h1#easy-page-title{font-size:clamp(1.5rem,6.5vw,2rem);line-height:1.13;letter-spacing:-.035em;overflow-wrap:anywhere}
+.easy-person-avatar{border:0;border-radius:24px;background:var(--tint);color:var(--accent);min-width:48px;max-width:100px;height:48px;padding:0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:750}
+.easy-person-list{display:grid;gap:6px;overflow:auto;min-height:0}
+.easy-person-list button{min-height:48px;text-align:left;overflow-wrap:anywhere}
+.easy-person-list button[aria-pressed=true]{background:var(--tint);color:var(--accent)}
+#easy-finish-recording{min-height:48px;font-weight:700;color:var(--accent)}
+.app[data-recording=true] .easy-header-actions #easy-sync-summary,.app[data-recording=true] .easy-header-actions #easy-open-settings{display:none}
+.app[data-recording=true] .journal-day-head{padding-block:2px;margin-block:0}
+.app[data-recording=true] .journal-day-head h2{display:none}
+.app[data-recording=true] .journal-plan-banner{padding:5px 8px;gap:3px}
+.app[data-recording=true] .plan-banner-head{display:none}
+.app[data-recording=true] .plan-today-progress{margin:0;gap:3px}
+.app[data-recording=true] .plan-today-progress progress{height:4px}
+.app[data-recording=true] .journal-day-moves{margin:0 0 4px}
+.app[data-recording=true] .journal-plan-banner .plan-today-details{margin:0}
+.app[data-recording=true] .journal-person-dock{min-height:48px;padding-block:3px}
+.app[data-recording=true] .journal-people-manage{display:none}
+.app[data-recording=true] .journal-device-note{display:none}
+@media(max-width:41.99rem){.app[data-recording=true] .journal-entry{padding:8px}.app[data-recording=true] .journal-entry-dock{gap:2px;padding:4px}.app[data-recording=true]:has(>.journal-person-dock.keyboard-active){grid-template-rows:auto minmax(0,1fr)}.app[data-recording=true]:has(>.journal-person-dock.keyboard-active):has(.easy-update-notice:not([hidden])){grid-template-rows:auto auto minmax(0,1fr)}}
