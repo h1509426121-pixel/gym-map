@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f6f7fa">
-  <meta name="easy-pro-version" content="2.2.0">
+  <meta name="easy-pro-version" content="2.3.0">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -1133,6 +1133,11 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 .journal-tabs button[aria-pressed="true"]{background:var(--surface);color:var(--accent)}
 @media(max-width:360px){.app{padding-inline:10px}.journal-log-actions .journal-quiet{font-size:.73rem;padding-inline:7px}}
 @media(max-height:460px) and (orientation:landscape){.view-switch button{min-height:44px;gap:1px}.view-switch button svg{width:18px;height:18px}}
+
+/* Update notice occupies its own row and never overlays input or the person dock. */
+.app:has(.easy-update-notice:not([hidden])){grid-template-rows:auto auto minmax(0,1fr)}
+.easy-update-notice{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:9px;background:var(--tint);color:var(--accent);font-size:.77rem;line-height:1.35}
+.easy-update-notice button{min-height:36px;border:0;background:var(--surface);color:var(--accent);border-radius:7px;padding:5px 10px;font-weight:700;white-space:nowrap}
   </style>
 </head>
 <body>
@@ -1147,6 +1152,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
         <button id="view-map" type="button" aria-controls="map-panel" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15"/></svg><span>地图</span></button>
       </nav>
     </header>
+    <div id="easy-update-notice" class="easy-update-notice" role="status" hidden><span id="easy-update-message"></span><button type="button" id="easy-update-action">更新</button></div>
     <main class="main">
       <section id="map-panel" class="map-panel" aria-label="器械地图">
         <div class="map-search">
@@ -1697,7 +1703,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
   </div>
   <dialog id="easy-settings-dialog" class="journal-picker easy-app-settings" aria-labelledby="easy-settings-title">
     <div class="journal-picker-head"><h2 id="easy-settings-title">Easy Pro 设置</h2><button type="button" class="journal-quiet" id="easy-close-settings">关闭</button></div>
-    <section class="journal-card"><h3>软件版本</h3><p id="easy-version-label" class="journal-history-meta"></p><p id="easy-offline-label" class="journal-history-meta"></p><button type="button" class="journal-quiet" id="easy-check-update">检查在线版本</button><button type="button" class="journal-quiet" id="easy-reload" hidden>重新加载软件</button><p id="easy-version-status" role="status"></p></section>
+    <section class="journal-card"><h3>软件版本</h3><p class="journal-history-meta">启动及返回前台立即检查，前台每30秒检查；后台暂停，安全时自动更新。</p><p id="easy-version-label" class="journal-history-meta"></p><p id="easy-offline-label" class="journal-history-meta"></p><button type="button" class="journal-quiet" id="easy-check-update">检查在线版本</button><button type="button" class="journal-quiet" id="easy-reload" hidden>重新加载软件</button><p id="easy-version-status" role="status"></p></section>
     <section class="journal-card"><h3>训练偏好</h3><label for="easy-theme">界面外观</label><select id="easy-theme"><option value="light">浅色</option><option value="dark">深色</option><option value="system">跟随系统</option></select><br><label for="easy-rest-duration">组间休息计时（本机）</label><select id="easy-rest-duration"><option value="0">关闭自动计时</option><option value="60">60 秒</option><option value="90">90 秒</option><option value="120">120 秒</option><option value="180">180 秒</option></select><p class="journal-history-meta">每位训练人拥有独立倒计时；保存新的一组后自动开始。</p></section>
     <section class="journal-card"><h3>本机数据备份</h3><p class="journal-history-meta">包含当前设备的训练缓存、身体、健康、器械记忆及待同步记录。复制或保存到你自己的文件夹。备份不代表云端已经完整同步，暂不提供整库自动覆盖恢复。</p><div class="journal-actions"><button id="easy-backup-copy" type="button" class="journal-quiet">复制 JSON 备份</button><button id="easy-backup-download" type="button" class="journal-quiet">保存 JSON 文件</button></div><p id="easy-backup-status" role="status" class="journal-history-meta"></p><textarea id="easy-backup-text" aria-label="可手动复制的备份文本" rows="5" readonly hidden></textarea></section>
   </dialog>
@@ -3730,7 +3736,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
     window.addEventListener('storage', event => {
       if (event.key === storageKey && !element.hidden) render();
     });
-    return { render, setDay: selectDay };
+    return { render, setDay: selectDay, hasDrafts: () => dirty || saving || Boolean(deleteDay) };
   }
 
   window.GymMeasurements = { mount, fields };
@@ -5738,7 +5744,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
           state=load();loadDay();history();message('已补充 '+added+' 天，跳过 '+skipped+' 天。个人目标和收藏未改动。');
         }catch(e){if(active===id){state=load();loadDay();history();message('导入停止：'+(e?.message||'读取失败')+'；已补充 '+added+' 天，原记录未主动覆盖。',true);}}
       });
-      return {render};
+      return {render, hasDrafts:()=>manualDrafts.size>0||foodDrafts.size>0};
     })();
 
     const measurements = GymMeasurements.mount({
@@ -8071,6 +8077,31 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
     void syncNow();
 
     return {
+      updateBlocked() {
+        // No automatic reload during writes, edits, unsaved training input, health/measurement entry or active rest.
+        if(savingSet||savingSport||pendingCount||selectedSet||sportContext||health.hasDrafts()||measurements.hasDrafts())return true;
+        if(pane==='health'||pane==='measurements')return true;
+        if(drafts.has(draftKey()))return true;
+        if(get('machine-settings').open)return true;
+        if(Object.entries(readConvenience()).some(([key,value])=>key.startsWith('["rest",')&&Number.isFinite(value?.until)&&value.until>Date.now()))return true;
+        return false;
+      },
+      captureUpdateState() {saveTrainingContext();return {pane,day,historyDay,calendarMonth,historyMove,reportRange:get('report-range').value,reportStart:get('report-start').value,reportEnd:get('report-end').value,scroll:scroll.scrollTop};},
+      restoreUpdateState(s) {
+        if(!s||!['log','history','plan','measurements','health'].includes(s.pane))return;
+        showPane(s.pane);
+        if(s.pane==='history'){
+          historyMove=typeof s.historyMove==='string'?s.historyMove:'';
+          const validDay=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&x<=localDate();
+          if(validDay(s.historyDay)){historyDay=s.historyDay;day=historyDay;followsToday=false;}
+          if(/^\d{4}-\d{2}$/.test(s.calendarMonth||''))calendarMonth=s.calendarMonth;
+          if(['week','previous','30','all','custom'].includes(s.reportRange)){
+            get('report-range').value=s.reportRange;get('report-custom').hidden=s.reportRange!=='custom';
+            get('report-start').value=s.reportStart||'';get('report-end').value=s.reportEnd||'';
+          }
+        }else if(s.pane==='log'&&typeof s.day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s.day)&&s.day<localDate()){day=s.day;followsToday=false;resetChoice();}
+        render();requestAnimationFrame(()=>{scroll.scrollTop=Number(s.scroll)||0;});
+      },
       open(record, moveId, recordDay) {
         refresh();
         if (record) {
@@ -8107,6 +8138,9 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
     getSuggestedMoves,
     mount(options) { journal = mount(options); },
     open(record, moveId, recordDay) { journal?.open(record, moveId, recordDay); },
+    updateBlocked(){return journal?.updateBlocked()??true;},
+    captureUpdateState(){return journal?.captureUpdateState();},
+    restoreUpdateState(s){journal?.restoreUpdateState(s);},
   };
 })();
   </script>
@@ -8789,6 +8823,12 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
     if (button && selectedGroup) showMove(equipmentById.get(selectedGroup.id), button.dataset.moveId);
   });
   setView(true,undefined,undefined,undefined,'log');
+  window.EasyProUpdateView={
+    capture(){return {map:journal.hidden,journal:GymJournal.captureUpdateState()};},
+    restore(s){if(!s)return;if(s.map)setView(false);else GymJournal.restoreUpdateState(s.journal);updateNavigation();},
+    blocked(){return journal.hidden||GymJournal.updateBlocked();}
+  };
+  try{const raw=sessionStorage.getItem('easy-pro-update-view');if(raw){sessionStorage.removeItem('easy-pro-update-view');window.EasyProUpdateView.restore(JSON.parse(raw));}}catch{}
 })();
   </script>
   <script>
@@ -8803,20 +8843,79 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
     $('easy-offline-label').textContent=(navigator.onLine?'网络在线':'网络离线')+' · '+(controlled?'离线页面缓存已启用':'离线启动尚未确认');
   }
   $('easy-version-label').textContent='当前网页版本 '+version;
-  let lastCheck=0,checking=false;
-  async function checkInBackground(){
-    if(checking||!navigator.onLine||document.visibilityState!=='visible'||Date.now()-lastCheck<300000)return;
-    checking=true;lastCheck=Date.now();
-    try{const r=await fetch(new URL('version.json',location.href),{cache:'no-store',signal:AbortSignal.timeout(8000)});if(!r.ok)return;const info=await r.json();if(typeof info.version==='string'&&info.version!==version){$('easy-open-settings').dataset.update='true';$('easy-open-settings').setAttribute('aria-label','设置：有新版本');$('easy-version-status').textContent='发现在线版本 '+info.version+'，可在训练结束后更新。';$('easy-reload').hidden=false;}}catch{}finally{checking=false;}
+  const interval=30000;
+  let checking=false,checkingPage=false,available='',lastInteraction=Date.now(),lastChecked=0,pollTimer=null;
+  let extraDirty=false;
+  // Other health inputs (goal/sleep detail) are not covered by the training draft store.
+  document.addEventListener('input',e=>{
+    lastInteraction=Date.now();
+    const id=e.target?.id||'';
+    if(e.target?.closest('#journal-health')&&!id.startsWith('health-log-')&&!e.target.closest('#health-food-form')&&id!=='health-sleep-hours')extraDirty=true;
+  },true);
+  for(const event of ['pointerdown','keydown','touchstart','scroll'])document.addEventListener(event,()=>{lastInteraction=Date.now();},{capture:true,passive:true});
+  function notice(message,action=true){$('easy-update-message').textContent=message;$('easy-update-notice').hidden=false;$('easy-update-action').hidden=!action;}
+  function clearNotice(){$('easy-update-notice').hidden=true;delete $('easy-open-settings').dataset.update;$('easy-open-settings').setAttribute('aria-label','软件设置与版本');}
+  function safeToReload(){
+    const active=document.activeElement;
+    return document.visibilityState==='visible'&&navigator.onLine!==false&&!extraDirty&&
+      !document.querySelector('dialog[open]')&&!active?.matches('input,textarea,select,[contenteditable="true"]')&&
+      !window.EasyProUpdateView?.blocked()&&Date.now()-lastInteraction>=3000;
   }
-  window.addEventListener('online',checkInBackground);document.addEventListener('visibilitychange',checkInBackground);setTimeout(checkInBackground,2000);setInterval(checkInBackground,300000);
+  const validVersion=v=>typeof v==='string'&&/^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/.test(v);
+  function noCacheUrl(file){const u=new URL(file,location.href);u.searchParams.set('_ep',String(Date.now()));return u;}
+  function recentlyAttempted(target){try{const v=JSON.parse(sessionStorage.getItem('easy-pro-update-attempt')||'null');return v?.target===target&&Date.now()-v.time<120000;}catch{return true;}}
+  async function applyUpdate(manual=false){
+    const target=available;
+    if(!target||checkingPage||navigator.onLine===false||document.visibilityState!=='visible')return;
+    if(!manual&&(!safeToReload()||recentlyAttempted(target)))return;
+    checkingPage=true;
+    try{
+      // A Pages rollout can expose version.json before index.html; confirm both agree.
+      const res=await fetch(noCacheUrl('index.html'),{cache:'no-store',signal:AbortSignal.timeout(8000)});
+      if(!res.ok)throw Error('page');
+      const doc=new DOMParser().parseFromString(await res.text(),'text/html');
+      if(doc.querySelector('meta[name="easy-pro-version"]')?.content!==target)throw Error('deployment');
+      if(available!==target||(!manual&&!safeToReload()))return;
+      if(manual&&!confirm('更新将重新加载页面，请确认当前输入已保存。继续？'))return;
+      const snapshot=window.EasyProUpdateView?.capture();
+      sessionStorage.setItem('easy-pro-update-view',JSON.stringify(snapshot||null));
+      sessionStorage.setItem('easy-pro-update-attempt',JSON.stringify({target,time:Date.now()}));
+      notice('正在载入新版…',false);
+      const url=new URL(location.href);url.searchParams.set('epv',target);location.replace(url.href);
+    }catch{notice('新版已发现，网页尚未就绪，将稍后重试。');}
+    finally{checkingPage=false;}
+  }
+  async function checkVersion(manual=false){
+    if(checking||navigator.onLine===false||document.visibilityState!=='visible')return;
+    if(!manual&&Date.now()-lastChecked<1000)return;
+    checking=true;lastChecked=Date.now();const status=$('easy-version-status'),button=$('easy-check-update');
+    if(manual){button.disabled=true;status.textContent='正在检查…';}
+    try{
+      const r=await fetch(noCacheUrl('version.json'),{cache:'no-store',signal:AbortSignal.timeout(8000)});
+      if(!r.ok)throw Error('version');const info=await r.json();if(!validVersion(info.version))throw Error('version');
+      if(info.version===version){available='';clearNotice();$('easy-reload').hidden=true;if(manual)status.textContent='已经是当前在线版本';return;}
+      available=info.version;$('easy-open-settings').dataset.update='true';$('easy-open-settings').setAttribute('aria-label','设置：有新版本');
+      status.textContent='发现在线版本 '+available+'，保存输入后可更新。';$('easy-reload').hidden=false;
+      notice('新版 '+available+' 已就绪 · 空闲时自动更新');
+      if(!manual)void applyUpdate();
+    }catch{if(manual)status.textContent='暂时无法检查在线版本，当前功能不受影响。';}
+    finally{checking=false;button.disabled=false;}
+  }
+  function startPolling(){if(pollTimer)clearInterval(pollTimer);pollTimer=null;if(document.visibilityState!=='visible')return;void checkVersion();pollTimer=setInterval(()=>void checkVersion(),interval);}
+  document.addEventListener('visibilitychange',startPolling);
+  window.addEventListener('online',()=>void checkVersion());
+  window.addEventListener('pageshow',()=>void checkVersion());
+  window.addEventListener('focus',()=>void checkVersion());
+  startPolling();
+  setInterval(()=>{if(available&&safeToReload())void applyUpdate();},3000);
+  $('easy-update-action').addEventListener('click',()=>void applyUpdate(true));
   $('easy-open-settings').addEventListener('click',()=>{const s=readPrefs().restSeconds??90;$('easy-rest-duration').value=String([0,60,90,120,180].includes(s)?s:90);showConnectivity();dialog.showModal();});
   $('easy-close-settings').addEventListener('click',()=>dialog.close());
   const theme=$('easy-theme');theme.value=document.documentElement.dataset.theme||'light';theme.addEventListener('change',()=>{document.documentElement.dataset.theme=theme.value;try{localStorage.setItem('easy-pro-theme',theme.value);}catch{}});
 
   $('easy-rest-duration').addEventListener('change',()=>{try{const p=readPrefs(),seconds=Number($('easy-rest-duration').value);p.restSeconds=seconds;if(seconds===0){for(const k of Object.keys(p))if(k.startsWith('["rest",'))delete p[k];}localStorage.setItem(key,JSON.stringify(p));}catch{$('easy-version-status').textContent='设置未保存，请检查本机存储。';}});
-  $('easy-check-update').addEventListener('click',async()=>{const status=$('easy-version-status'),button=$('easy-check-update');button.disabled=true;status.textContent='正在检查…';$('easy-reload').hidden=true;try{const r=await fetch(new URL('version.json',location.href),{cache:'no-store',signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error('version');const info=await r.json();if(typeof info.version!=='string')throw Error('version');if(info.version===version)status.textContent='已经是当前在线版本';else{status.textContent='在线版本 '+info.version+'，可在组间或训练结束后更新。';$('easy-reload').hidden=false;}}catch{status.textContent='暂时无法检查在线版本，请稍后重试。';}finally{button.disabled=false;}});
-  $('easy-reload').addEventListener('click',()=>{if(confirm('重新加载页面？请先保存正在输入的训练或健康记录。'))location.reload();});
+  $('easy-check-update').addEventListener('click',()=>void checkVersion(true));
+  $('easy-reload').addEventListener('click',()=>void applyUpdate(true));
   function backupText(){
     const allowed=new Set(['gym-map-training-v1','gym-map-measurements-v1','gym-map-measurements-legacy-backup-v2','gym-map-measurements-migrated-v1','gym-map-health-local-v1','gym-map-selected-trainee','gym-map-sync-queue-v1','easy-pro-training-drafts-v1',key]);
     const values={};
