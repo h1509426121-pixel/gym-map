@@ -3411,7 +3411,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
   const sharedOverview = {
     title: '双人协同 V3.0 · 为什么这样调整',
     paragraphs: [
-      '上周何共完成 59 组、玉完成 57 组，总训练量不低但分配不够均衡——胸、肩与手臂重复偏多，而臀腿、核心和小腿刺激明显不足。',
+      '2026 年 11 月 30 日至 12 月 4 日，按当时登记统计何 59 组、玉 57 组（含热身及部分未完整登记的组），训练量不低但分配不够均衡——胸、肩与手臂重复偏多，而臀腿、核心和小腿刺激明显不足。',
       '新方案采用上下肢四分化（固定周一、二、四、五，约 75% 共同器械轮换、单次 45–55 分钟）：主要肌群每周稳定获得 2 次训练刺激，同类训练间隔 72–96 小时，留出充分恢复窗口。',
       '前两周每人控制在 36 个正式组/周，重在动作标准、留约 3 次余力；恢复良好再逐步加至 40–48 组。核心逻辑是用高价值训练取代低效重复，在稳步恢复中持续进步，而不是一味追求练得多、练得累。',
     ],
@@ -3429,7 +3429,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
   };
 
   const personalFocus = {
-    he: '何专项：以减脂保肌、提高力量、改善心肺耐力和全身均衡发展为主，保留每周两次卧推，兼顾长期 100kg 卧推目标。考虑近期腰部不适，优先使用有支撑的器械，暂缓大重量硬拉。每日蛋白质目标 130–150g，睡眠目标 7.5–8 小时，逐步增加日常步数。',
+    he: '何专项：以减脂保肌、提高力量、改善心肺耐力和全身均衡发展为主，保留每周两次卧推，兼顾长期 100kg 卧推目标。考虑近期腰部不适，优先使用有支撑的器械，暂缓大重量硬拉。营养、睡眠及步数目标参考健康页个人设置，并结合实际恢复调整。',
     yu: '玉专项：暂以臀腿塑形、全身力量和体态改善为主，保留每周两次臀腿刺激，根据实际力量选择合适重量，不盲目跟随何的训练负荷。',
     balanced: '双人协同：周内四分化上下肢交替，周三与周末完全自由；保持留余力原则并做好恢复与步数活动。',
   };
@@ -4174,6 +4174,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
   const storageKey = 'gym-map-training-v1';
   const measurementsKey = 'gym-map-measurements-v1';
   const measurementsMigratedKey = 'gym-map-measurements-migrated-v1';
+  const legacyBackupKey = 'gym-map-measurements-legacy-backup-v2';
   const profileKey = 'gym-map-selected-trainee';
   const sportPresets = ['羽毛球', '网球', '普拉提', '跑步', '游泳', '瑜伽', '骑行', '爬坡'];
   const sportIntensityLabels = { light: '轻松', medium: '中等', high: '高强度' };
@@ -4393,7 +4394,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
         body: serialized,
         signal: controller.signal,
       };
-      if (keepalive && serialized.length < 60000) fetchOptions.keepalive = true;
+      if (keepalive && new TextEncoder().encode(serialized).byteLength < 60000) fetchOptions.keepalive = true;
       const response = await fetch(`${syncConfig.url}/rest/v1/rpc/${name}`, fetchOptions);
       const text = await response.text();
       let payload = null;
@@ -4811,14 +4812,14 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       if (sport.note) parts.push(sport.note);
       return parts.join(' · ');
     };
-    const mirrorMeasurements = source => writeStorageValue(measurementsKey, source.bodyStats);
+    const mirrorMeasurements = source => { if (localStorage.getItem(measurementsMigratedKey)) writeStorageValue(measurementsKey, source.bodyStats); };
     const bodyKeys = ['weight', 'bodyFat', 'chest', 'waist', 'hips'];
     const sameBodyValues = (first, second) => bodyKeys.every(key => (first?.[key] ?? null) === (second?.[key] ?? null));
 
     async function saveBodyEntry(targetProfileId, targetDay, values, expected) {
       const targetFeedback = get('measurements')?.querySelector('#measure-feedback') ?? controls.feedback;
       return persist(next => {
-        if (person()?.id !== targetProfileId || !canRecord()) throw new JournalError('训练人已切换，请核对后重试。');
+        if (!activeProfiles(next).some(p => p.id === targetProfileId)) throw new JournalError('训练人已归档，请核对后重试。');
         const index = next.bodyStats.findIndex(item => item.profileId === targetProfileId && item.day === targetDay);
         const current = index >= 0 ? next.bodyStats[index] : null;
         if (!sameBodyValues(current, expected)) {
@@ -4919,7 +4920,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
         </section>
         <section class="journal-card health-card">
           <div class="journal-card-head"><h3>每日记录</h3><input id="health-day" aria-label="记录日期" type="date"></div>
-          <p class="journal-history-meta" id="health-day-note"></p>
+          <div class="journal-card-head"><p class="journal-history-meta" id="health-day-note"></p><button type="button" class="journal-quiet" id="health-reload">重新读取</button></div>
           <div class="health-water"><div><span class="journal-history-meta">快捷饮水</span><div id="health-water-count" class="health-water-count">未记录</div></div><div class="health-water-actions">
             <button type="button" data-water="100" class="journal-quiet">＋100</button><button type="button" data-water="250" class="journal-quiet">＋250</button><button type="button" data-water="500" class="journal-quiet">＋500</button><button type="button" data-water="555" class="journal-quiet">＋555</button><button type="button" id="health-undo" class="journal-quiet">撤销</button></div></div>
           <form id="health-log" class="health-fields">
@@ -4933,14 +4934,36 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       const safe = n => typeof n === 'number' && Number.isFinite(n);
       const fmt = n => Math.round(n*10)/10 + '';
       function load() {
-        try { const raw = localStorage.getItem(key); const parsed = raw ? JSON.parse(raw) : {}; if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') throw Error(); storageOk = true; return parsed; }
+        try {
+          const raw=localStorage.getItem(key),parsed=raw?JSON.parse(raw):{};
+          if(!parsed||Array.isArray(parsed)||typeof parsed!=='object')throw Error();
+          for(let i=0;i<localStorage.length;i++){
+            const k=localStorage.key(i);if(!k?.startsWith(key+':'))continue;
+            const [kind,encoded,date]=k.slice(key.length+1).split(':'),id=decodeURIComponent(encoded||'');
+            if(!id||!['profile','day'].includes(kind))continue;
+            const v=JSON.parse(localStorage.getItem(k));
+            if(!Object.prototype.hasOwnProperty.call(parsed,id))Object.defineProperty(parsed,id,{value:{profile:null,records:{}},enumerable:true,writable:true,configurable:true});
+            const entry=parsed[id];entry.records??={};
+            if(kind==='profile')entry.profile=v;
+            else if(/^\d{4}-\d{2}-\d{2}$/.test(date||'')){if(v===null)delete entry.records[date];else entry.records[date]=v;}
+          }
+          storageOk=true;return parsed;
+        }
         catch { storageOk = false; return {}; }
       }
       function message(s, error=false) { el('error').textContent=s; el('error').dataset.state=error?'error':'success'; }
-      function save() { if (!storageOk) {message('本地记录无法读取，已暂停写入以保护原数据。',true);return false;} try { localStorage.setItem(key,JSON.stringify(state)); return true; } catch {message('保存失败，请检查浏览器存储空间。',true);return false;} }
+      function savePart(kind,expected,value,date){
+        if(!storageOk){message('本地记录无法读取，已暂停写入以保护原数据。',true);return false;}
+        try{
+          const latest=load();if(!storageOk)throw Error();
+          const existing=kind==='profile'?latest[active]?.profile:(latest[active]?.records||{})[date];
+          if(JSON.stringify(existing??null)!==JSON.stringify(expected??null)){message('这项记录已在另一页面修改，请先重新读取。',true);return false;}
+          const itemKey=key+':'+kind+':'+encodeURIComponent(active)+(kind==='day'?':'+date:'');
+          localStorage.setItem(itemKey,JSON.stringify(value??null));state=load();return storageOk;
+        }catch{message('保存失败，请检查浏览器存储空间。',true);return false;}
+      }
       function profile() { return state[active]?.profile || null; }
       function records() { return state[active]?.records || {}; }
-      function slot() { if (!Object.prototype.hasOwnProperty.call(state,active)) state[active]={profile:null,records:{}}; return state[active]; }
       function weightInfo(p) {
         if (!p) return {value:null,label:'请先完成个人目标设置'};
         const rows = data.bodyStats.filter(b=>b.profileId===active && safe(b.weight)&&b.weight>=30&&b.weight<=250&&b.day<=localDate()).sort((a,b)=>b.day.localeCompare(a.day));
@@ -4966,7 +4989,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
         el('weight-source').textContent=info.value==null?'暂无有效体重，请填写参考体重或先记录身体数据。':info.label+' · '+fmt(info.value)+' kg';
         current=calculate(profile(),info.value);
         const saved=records()[selectedDay];
-        const target=selectedDay===localDate()?current:(saved?.target??null);
+        const target=saved?.target??(selectedDay===localDate()?current:null);
         const summary=el('summary');summary.replaceChildren();
         if(!current){summary.append(node('p','journal-history-meta','完成个人目标设置后，将自动计算每日营养。'));}else{
           const dataRows=[['热量',current.energy,'kcal'],['蛋白质',current.protein,'g'],['碳水',current.carb,'g'],['脂肪',current.fat,'g'],['饮水',current.water,'ml'],['睡眠','7–9','小时']];
@@ -4979,7 +5002,8 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       function loadDay() {const row=records()[selectedDay]?.values||{};for(const [id] of metrics)el('log-'+id).value=safe(row[id])?String(row[id]):'';waterUndo=null;el('day-note').textContent=selectedDay===localDate()?'今天 · 数据留空可稍后补录':'历史记录 · 保留原目标快照';updateWater();renderTargets();}
       function history() {
         const target=el('history');target.replaceChildren();
-        const dates=Object.keys(records()).filter(d=>d<=localDate()).sort().reverse().slice(0,7);
+        const start=new Date(localDate()+'T12:00:00');start.setDate(start.getDate()-6);
+        const dates=Object.keys(records()).filter(d=>d>=localDate(start)&&d<=localDate()).sort().reverse();
         if(!dates.length){target.append(node('p','journal-history-meta','还没有健康记录'));return;}
         for(const d of dates){const row=records()[d].values||{};const b=node('button','journal-quiet health-history-row');b.type='button';b.append(node('strong',null,d),node('span','journal-history-meta',[safe(row.energy)?row.energy+' kcal':'',safe(row.protein)?row.protein+'g 蛋白':'',safe(row.water)?row.water+'ml 水':'',safe(row.sleep)?row.sleep+'h 睡眠':''].filter(Boolean).join(' · ')||'其他指标'));b.addEventListener('click',()=>{selectedDay=d;el('day').value=d;loadDay();});target.append(b);}
       }
@@ -4988,19 +5012,20 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
         root.hidden=false;
         const id=person().id;
         if(id!==active){active=id;state=load();selectedDay=localDate();el('day').max=localDate();el('day').value=selectedDay;el('person').textContent=person().name+' · 独立档案';fillSettings();loadDay();history();if(!storageOk)message('本地记录无法读取，已暂停写入。',true);else message('');}
-        else {el('day').max=localDate();renderTargets();}
+        else {el('day').max=localDate();el('person').textContent=person().name+' · 独立档案';renderTargets();}
       }
       el('profile').addEventListener('submit',e=>{
         e.preventDefault();if(!active||!canRecord()||!storageOk)return;
         const p={height:el('height').valueAsNumber,sex:el('sex').value,weight:el('weight').value===''?null:el('weight').valueAsNumber,weightMode:el('weight-mode').value,activity:Number(el('activity').value),goal:el('goal').value,steps:el('steps-goal').valueAsNumber,extraWater:el('extra-water').valueAsNumber,adult:el('adult').checked};
         if(!calculate(p,weightInfo(p).value)){message('请补齐有效身体参数；当前组合不适用时请调整目标。',true);return;}
-        const entry=slot(), previous=entry.profile;entry.profile=p;if(!save()){entry.profile=previous;return;}el('settings').open=false;renderTargets();message('个人目标已保存。');
+        if(!savePart('profile',profile(),p))return;el('settings').open=false;renderTargets();message('个人目标已保存。');
       });
-      function persistValues(values){if(!active||!canRecord()||!storageOk)return false;const rec=slot().records;const old=rec[selectedDay];if(!Object.keys(values).length)delete rec[selectedDay];else rec[selectedDay]={values,target:selectedDay===localDate()?current:(old?.target??null)};if(!save()){if(old)rec[selectedDay]=old;else delete rec[selectedDay];return false;}history();return true;}
+      function persistValues(values){if(!active||!canRecord()||!storageOk)return false;const old=records()[selectedDay];const next=Object.keys(values).length?{values,target:old?.target??(selectedDay===localDate()?current:null)}:null;if(!savePart('day',old,next,selectedDay))return false;history();renderTargets();return true;}
       el('log').addEventListener('submit',e=>{e.preventDefault();const values={};for(const [id] of metrics){const input=el('log-'+id);if(input.value!==''&&safe(input.valueAsNumber))values[id]=input.valueAsNumber;}if(persistValues(values)){waterUndo=null;updateWater();message('当天健康记录已保存。');}});
       root.querySelectorAll('[data-water]').forEach(b=>b.addEventListener('click',()=>{const field=el('log-water'),prev=field.value,prior=records()[selectedDay]?.values||{};const base=prev===''?0:field.valueAsNumber;if(!safe(base)||base<0||base+Number(b.dataset.water)>10000){message('请检查饮水记录。',true);return;}const next=base+Number(b.dataset.water);if(persistValues({...prior,water:next})){waterUndo={previous:prior.water??null,field:prev};field.value=next;updateWater();message('饮水已记录。');}}));
       el('undo').addEventListener('click',()=>{if(!waterUndo)return;const values={...(records()[selectedDay]?.values||{})};if(waterUndo.previous==null)delete values.water;else values.water=waterUndo.previous;if(persistValues(values)){el('log-water').value=waterUndo.field;waterUndo=null;updateWater();message('已撤销上次快捷饮水。');}});
       el('log-water').addEventListener('input',()=>{waterUndo=null;updateWater();});
+      el('reload').addEventListener('click',()=>{state=load();fillSettings();loadDay();history();message(storageOk?'已读取本机最新记录。':'读取失败，已保护原记录。',!storageOk);});
       el('day').addEventListener('change',()=>{const d=el('day').value;if(!d||d>localDate()){el('day').value=selectedDay;return;}selectedDay=d;loadDay();});
       el('export').addEventListener('click',()=>{if(!active||!canRecord()||!storageOk)return;const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify({version:1,profile:profile(),records:records()},null,2)],{type:'application/json'}));a.href=url;a.download='health-'+localDate()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
       return {render};
@@ -5100,10 +5125,10 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
           change(next);
           const after = snapshotItems(next);
           diffOps = diffSnapshots(before, after);
-          localStorage.setItem(storageKey, JSON.stringify(next));
+          commitLocal(next, diffOps);
           mirrorMeasurements(next);
           data = next;
-          if (diffOps.length) enqueueSyncOps(diffOps);
+          updateSyncUi();
         };
         try {
           if (navigator.locks?.request) await navigator.locks.request(storageKey, write);
@@ -6240,19 +6265,21 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       }
       const intensity = get('sport-intensity').value || 'medium';
       const note = get('sport-note').value.trim();
-      const targetId = editingSport?.id ?? `sport:${newId()}`;
-      const wasEditing = Boolean(editingSport);
+      const originalSport = editingSport;
+      const targetId = originalSport?.id ?? `sport:${newId()}`;
+      const targetProfile = profileId, targetDate = day;
+      const wasEditing = Boolean(originalSport);
       const updatedAt = newId();
       get('save-sport').disabled = true;
       const saved = await persist(next => {
-        if (!activeProfiles(next).some(profile => profile.id === profileId)) {
+        if (!activeProfiles(next).some(profile => profile.id === targetProfile)) {
           throw new JournalError('训练人已变动，请刷新后重试。');
         }
         const entry = {
           entryType: 'sport',
           id: targetId,
-          profileId,
-          day,
+          profileId: targetProfile,
+          day: targetDate,
           sportName,
           durationMinutes,
           intensity,
@@ -6260,11 +6287,13 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
           updatedAt,
         };
         const idx = next.sports.findIndex(item => item.id === targetId);
+        if (wasEditing && (idx < 0 || next.sports[idx].updatedAt !== originalSport.updatedAt)) throw new JournalError('这条运动已被修改或删除，请重新查看后操作。');
         if (idx >= 0) next.sports[idx] = entry;
         else next.sports.push(entry);
       }, get('sport-feedback'));
       get('save-sport').disabled = false;
       if (!saved) return;
+      if (profileId !== targetProfile || day !== targetDate) { render(); return; }
       editingSport = null;
       get('sport-entry').hidden = true;
       get('cancel-sport-edit').hidden = true;
@@ -6282,6 +6311,8 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
         openSportForm('', sport);
       } else if (confirmDeleteSport) {
         const saved = await persist(next => {
+          const current = next.sports.find(item => item.id === id);
+          if (!current || current.updatedAt !== sport.updatedAt) throw new JournalError('这条运动已变更，请重新查看。');
           next.sports = next.sports.filter(item => item.id !== id);
         });
         if (!saved) return;
@@ -6753,11 +6784,23 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       try { return Boolean(localStorage.getItem(syncConfig.connectedKey)); } catch { return false; }
     };
     const readLastSeq = () => Number(readStorageJson(syncConfig.seqKey, 0)) || 0;
-    const readSyncQueue = () => {
-      const stored = readStorageJson(syncConfig.queueKey, {});
-      return stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {};
-    };
-    const queueCount = () => Object.keys(readSyncQueue()).length;
+    function readLegacyQueue() {
+      const raw=localStorage.getItem(syncConfig.queueKey), q=raw===null?{}:JSON.parse(raw);
+      if(!q||typeof q!=='object'||Array.isArray(q))throw new JournalError('同步队列格式异常，已暂停写入。');
+      return q;
+    }
+    function readSyncQueue(source=readData(aliases)){
+      const q=source._syncOutbox??{};
+      if(!q||typeof q!=='object'||Array.isArray(q))throw new JournalError('本地同步队列格式异常。');
+      return {...readLegacyQueue(),...q};
+    }
+    const queueCount=()=>{try{return Object.keys(readSyncQueue()).length;}catch{return 0;}};
+    function commitLocal(next,ops=[],queue=readSyncQueue(next)){
+      const q={...queue};
+      for(const op of ops)q[`${op.kind}:${op.item_id}`]={...op,ver:newId()};
+      next._syncOutbox=q;
+      localStorage.setItem(storageKey,JSON.stringify(next));
+    }
 
     function formatSyncClock(date = new Date()) {
       return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
@@ -6785,16 +6828,6 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
         message = pendingCount ? `待同步 ${pendingCount} 项` : '正在连接云端同步…';
       }
       if (status.textContent !== message) status.textContent = message;
-    }
-
-    function enqueueSyncOps(ops) {
-      if (!ops.length) return;
-      const queue = readSyncQueue();
-      for (const op of ops) {
-        queue[`${op.kind}:${op.item_id}`] = { ...op, ver: newId() };
-      }
-      writeStorageValue(syncConfig.queueKey, queue);
-      updateSyncUi();
     }
 
     function applyItemsToData(target, remoteItems, skipKeys) {
@@ -6846,28 +6879,32 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       return true;
     }
 
-    async function flushSyncQueue(passcode) {
-      while (true) {
-        const queue = readSyncQueue();
-        const entries = Object.entries(queue);
-        if (!entries.length) break;
-        const batch = entries.slice(0, 20);
-        const payloadOps = batch.map(([, op]) => ({
-          kind: op.kind,
-          item_id: op.item_id,
-          deleted: Boolean(op.deleted),
-          payload: op.deleted ? {} : op.payload,
-        }));
-        await gymRpc('gym_push', { p_ops: payloadOps }, passcode, { keepalive: true });
-        const acknowledge = () => {
-          const latestQueue = readSyncQueue();
-          for (const [key, sentOp] of batch) {
-            if (latestQueue[key]?.ver === sentOp.ver) delete latestQueue[key];
+    function makeBatch(entries){
+      const batch=[],payloadOps=[];
+      for(const entry of entries.slice(0,20)){
+        const op=entry[1],payload={kind:op.kind,item_id:op.item_id,deleted:!!op.deleted,payload:op.deleted?{}:op.payload};
+        if(batch.length&&new TextEncoder().encode(JSON.stringify({p_ops:[...payloadOps,payload]})).byteLength>=60000)break;
+        batch.push(entry);payloadOps.push(payload);
+      }
+      return {batch,payloadOps};
+    }
+    async function flushSyncQueue(passcode){
+      while(true){
+        const entries=Object.entries(readSyncQueue());
+        if(!entries.length)break;
+        const legacyBefore=readLegacyQueue(),{batch,payloadOps}=makeBatch(entries);
+        await gymRpc('gym_push',{p_ops:payloadOps},passcode,{keepalive:true});
+        const acknowledge=()=>{
+          const next=readData(aliases),latest=readSyncQueue(next),legacy=readLegacyQueue();
+          commitLocal(next,[],latest);
+          for(const [key,sent] of batch){
+            if(latest[key]?.ver===sent.ver)delete latest[key];
+            if(legacy[key]&&JSON.stringify(legacy[key])===JSON.stringify(legacyBefore[key]))delete legacy[key];
           }
-          localStorage.setItem(syncConfig.queueKey, JSON.stringify(latestQueue));
+          localStorage.setItem(syncConfig.queueKey,JSON.stringify(legacy));
+          commitLocal(next,[],latest);data=next;
         };
-        if (navigator.locks?.request) await navigator.locks.request(storageKey, acknowledge);
-        else acknowledge();
+        if(navigator.locks?.request)await navigator.locks.request(storageKey,acknowledge);else acknowledge();
       }
     }
 
@@ -6879,29 +6916,29 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       }
       let changed = false;
       const runMerge = () => {
+        if (serverSeq < readLastSeq()) return;
         const next = readData(aliases);
-        const queue = readSyncQueue();
+        const queue = readSyncQueue(next);
+        const uploadOps = [];
         if (mergeLocalUnsynced) {
-          const remoteKeys = new Set(remoteItems.filter(item => !item.deleted).map(item => `${item.kind}:${item.item_id}`));
-          const uploadOps = [];
+          const remoteKeys = new Set(remoteItems.map(item => `${item.kind}:${item.item_id}`));
           for (const [key, entry] of snapshotItems(next)) {
             if (!remoteKeys.has(key) && !queue[key]) {
               uploadOps.push({ kind: entry.kind, item_id: entry.item_id, deleted: false, payload: entry.payload });
             }
           }
-          if (uploadOps.length) enqueueSyncOps(uploadOps);
         }
-        const skipKeys = new Set(Object.keys(readSyncQueue()));
-        if (applyItemsToData(next, remoteItems, skipKeys)) {
-          localStorage.setItem(storageKey, JSON.stringify(next));
+        const skipKeys = new Set([...Object.keys(queue), ...uploadOps.map(op => `${op.kind}:${op.item_id}`)]);
+        changed = applyItemsToData(next, remoteItems, skipKeys);
+        if (changed || uploadOps.length) {
+          commitLocal(next, uploadOps, queue);
           mirrorMeasurements(next);
           data = next;
-          changed = true;
         }
+        if (serverSeq > readLastSeq()) localStorage.setItem(syncConfig.seqKey, String(serverSeq));
       };
       if (navigator.locks?.request) await navigator.locks.request(storageKey, runMerge);
       else runMerge();
-      if (serverSeq > readLastSeq()) writeStorageValue(syncConfig.seqKey, serverSeq);
       if (changed) {
         if (selectedSet && !data.sets.some(entry => entry.id === selectedSet.id)) {
           stopEditing();
@@ -6917,49 +6954,35 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       }
     }
 
-    async function backfillLegacyMeasurements() {
-      if (localStorage.getItem(measurementsMigratedKey)) return;
-      let migrated = 0;
-      const runMigration = () => {
-        if (localStorage.getItem(measurementsMigratedKey)) return;
-        try {
-          const localBody = readStorageJson(measurementsKey, []);
-          if (Array.isArray(localBody) && localBody.length) {
-            const next = readData(aliases);
-            const before = snapshotItems(next);
-            for (const item of localBody) {
-              if (!item?.profileId || !item?.day) continue;
-              if (next.bodyStats.some(entry => entry.profileId === item.profileId && entry.day === item.day)) continue;
-              const entry = {
-                entryType: 'body',
-                id: `body:${item.profileId}:${item.day}`,
-                profileId: item.profileId,
-                day: item.day,
-                weight: item.weight ?? null,
-                bodyFat: item.bodyFat ?? null,
-                chest: item.chest ?? null,
-                waist: item.waist ?? null,
-                hips: item.hips ?? null,
-                updatedAt: newId(),
-              };
-              if (bodyKeys.some(key => entry[key] != null)) {
-                next.bodyStats.push(entry);
-                migrated++;
-              }
-            }
-            if (migrated) {
-              localStorage.setItem(storageKey, JSON.stringify(next));
-              mirrorMeasurements(next);
-              enqueueSyncOps(diffSnapshots(before, snapshotItems(next)));
-              data = next;
-            }
-          }
-          writeStorageValue(measurementsMigratedKey, '1');
-        } catch { /* Keep local measurements untouched if unreadable. */ }
+    function preserveLegacyMeasurements(){
+      if(localStorage.getItem(measurementsMigratedKey)||localStorage.getItem(legacyBackupKey)!==null)return;
+      const raw=localStorage.getItem(measurementsKey)??'[]';
+      if(!Array.isArray(JSON.parse(raw)))throw new JournalError('旧身体记录格式异常，原数据已保留。');
+      localStorage.setItem(legacyBackupKey,raw);
+    }
+    async function backfillLegacyMeasurements(remoteItems){
+      if(localStorage.getItem(measurementsMigratedKey))return;
+      if(!Array.isArray(remoteItems))throw new JournalError('尚未完整读取云端，暂缓旧记录迁移。');
+      const known=new Set(remoteItems.filter(item=>item.kind==='activity').map(item=>item.item_id));
+      let migrated=0;
+      const run=()=>{
+        if(localStorage.getItem(measurementsMigratedKey))return;
+        const rows=JSON.parse(localStorage.getItem(legacyBackupKey)??'[]');
+        if(!Array.isArray(rows))throw new JournalError('旧身体记录备份格式异常。');
+        const next=readData(aliases),before=snapshotItems(next);
+        for(const item of rows){
+          if(!item?.profileId||!/^\d{4}-\d{2}-\d{2}$/.test(item.day??''))continue;
+          if(!next.profiles.some(p=>p.id===item.profileId))continue;
+          const id=`body:${item.profileId}:${item.day}`;
+          if(known.has(id)||next.bodyStats.some(e=>e.profileId===item.profileId&&e.day===item.day))continue;
+          const entry={entryType:'body',id,profileId:item.profileId,day:item.day,updatedAt:newId()};
+          for(const k of bodyKeys)entry[k]=Number.isFinite(item[k])&&item[k]>0?item[k]:null;
+          if(bodyKeys.some(k=>entry[k]!=null)){next.bodyStats.push(entry);migrated++;}
+        }
+        if(migrated){commitLocal(next,diffSnapshots(before,snapshotItems(next)));data=next;}
       };
-      if (navigator.locks?.request) await navigator.locks.request(storageKey, runMigration);
-      else runMigration();
-      if (migrated) render();
+      if(navigator.locks?.request)await navigator.locks.request(storageKey,run);else run();
+      if(migrated)render();
     }
 
     function syncError(phase, error) {
@@ -6971,57 +6994,39 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       return `${phase}失败，暂时无法连接云端`;
     }
 
-    async function performSync(interactive) {
-      const passcode = syncConfig.defaultPasscode;
-      const hasPending = queueCount() > 0;
-      if (interactive || (hasPending && syncState !== 'error') || syncState === 'idle') {
-        syncState = 'syncing';
-        updateSyncUi();
-      }
-      const errors = [];
-      const firstSync = !readSyncConnected() && readLastSeq() === 0;
-      let pulledPreMigration = false;
-      if (firstSync) {
-        try {
-          const initial = await gymRpc('gym_pull', { p_since_seq: 0 }, passcode);
-          await mergeRemoteResult(initial, true);
-          writeStorageValue(syncConfig.connectedKey, '1');
-        } catch (error) {
-          errors.push(syncError('读取', error));
+    async function performSync(interactive){
+      const passcode=syncConfig.defaultPasscode,hasPending=queueCount()>0;
+      if(interactive||(hasPending&&syncState!=='error')||syncState==='idle'){syncState='syncing';updateSyncUi();}
+      const errors=[];
+      let migrationNeeded=false,full=null;
+      try{
+        migrationNeeded=!localStorage.getItem(measurementsMigratedKey);
+        const first=!readSyncConnected()&&readLastSeq()===0;
+        if(migrationNeeded)preserveLegacyMeasurements();
+        if(first||migrationNeeded){
+          full=await gymRpc('gym_pull',{p_since_seq:0},passcode);
+          await mergeRemoteResult(full,first);
+          localStorage.setItem(syncConfig.connectedKey,'1');
         }
-      } else if (!localStorage.getItem(measurementsMigratedKey)) {
-        try {
-          const preResponse = await gymRpc('gym_pull', { p_since_seq: readLastSeq() }, passcode);
-          await mergeRemoteResult(preResponse);
-          pulledPreMigration = true;
-        } catch (error) {
-          errors.push(syncError('读取', error));
-        }
-      }
-      if (!errors.length) {
-        await backfillLegacyMeasurements();
-        const attemptedUpload = queueCount() > 0;
-        if (attemptedUpload) {
-          try {
-            await flushSyncQueue(passcode);
-          } catch (error) {
-            errors.push(syncError('上传', error));
+        if(migrationNeeded)await backfillLegacyMeasurements(full?.items);
+      }catch(error){errors.push(syncError('读取或迁移',error));}
+      if(!errors.length){
+        const attempted=queueCount()>0;
+        try{
+          readSyncQueue();
+          if(attempted)await flushSyncQueue(passcode);
+          if(migrationNeeded){
+            const finish=()=>{if(Object.keys(readSyncQueue()).length)return;localStorage.setItem(measurementsMigratedKey,'1');mirrorMeasurements(readData(aliases));};
+            if(navigator.locks?.request)await navigator.locks.request(storageKey,finish);else finish();
           }
-        }
-        if ((!firstSync && !pulledPreMigration) || attemptedUpload) {
-          try {
-            const response = await gymRpc('gym_pull', { p_since_seq: readLastSeq() }, passcode);
-            await mergeRemoteResult(response);
-          } catch (error) {
-            errors.push(syncError('读取', error));
-          }
+        }catch(error){errors.push(syncError('上传',error));}
+        if(!full||attempted){
+          try{const response=await gymRpc('gym_pull',{p_since_seq:readLastSeq()},passcode);await mergeRemoteResult(response);}
+          catch(error){errors.push(syncError('读取',error));}
         }
       }
-      syncErrors = errors;
-      syncState = errors.length ? 'error' : 'synced';
-      if (!errors.length) {
-        syncTimeLabel = formatSyncClock();
-      }
+      syncErrors=errors;syncState=errors.length?'error':'synced';
+      if(!errors.length)syncTimeLabel=formatSyncClock();
       updateSyncUi();
     }
 
@@ -7036,7 +7041,8 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
         do {
           rerunSync = false;
           rerunInteractive = false;
-          await performSync(nextInteractive);
+          if (navigator.locks?.request) await navigator.locks.request(storageKey + ':network', () => performSync(nextInteractive));
+          else await performSync(nextInteractive);
           nextInteractive = rerunInteractive;
         } while (rerunSync);
       })().finally(() => {
