@@ -249,7 +249,7 @@
   function setText(set) {
     const reps = set.reps === null ? '次数未记' : `${set.reps} 次${set.perSide ? '／每侧' : ''}`;
     const complete = set.reps !== null && (!weightTypes[set.mode].field || set.weight != null);
-    return [`${weightText(set)}${complete ? ' × ' : ' · '}${reps}`, set.note].filter(Boolean).join(' · ');
+    return [`${weightText(set)}${complete ? ' × ' : ' · '}${reps}`,set.setType==='warmup'?'热身组':set.setType==='work'?'正式组':'',Number.isInteger(set.rir)?'RIR '+set.rir:'',set.note].filter(Boolean).join(' · ');
   }
 
   function node(tag, className, content) {
@@ -444,6 +444,7 @@
                 </div>
               </div>
             </div>
+            <details class="journal-set-extras"><summary>组类型与剩余次数（可选）</summary><div class="health-fields"><label>组类型<select id="journal-set-type"><option value="work">正式组</option><option value="warmup">热身组</option><option value="unknown">未分类</option></select></label><label>剩余次数（RIR）<input id="journal-rir" type="number" min="0" max="10" step="1" inputmode="numeric" placeholder="未记录"></label></div></details>
             <div id="journal-actions-slot">
               <div id="journal-entry-dock" class="journal-entry-dock" hidden>
                 <p class="journal-record-context" id="journal-record-context"></p>
@@ -641,7 +642,7 @@
       return parts.join(' · ');
     };
     const mirrorMeasurements = source => { if (localStorage.getItem(measurementsMigratedKey)) writeStorageValue(measurementsKey, source.bodyStats); };
-    const bodyKeys = ['weight', 'bodyFat', 'chest', 'waist', 'hips'];
+    const bodyKeys = ['weight', 'bodyFat','skeletalMuscle', 'chest', 'waist', 'hips'];
     const sameBodyValues = (first, second) => bodyKeys.every(key => (first?.[key] ?? null) === (second?.[key] ?? null));
 
     async function saveBodyEntry(targetProfileId, targetDay, values, expected) {
@@ -705,7 +706,7 @@
           .filter(s => s.profileId === targetProfileId && s.day === date)
           .map(s => s.sportName);
         const bodyLogged = data.bodyStats.some(b => b.profileId === targetProfileId && b.day === date);
-        progress[dow] = { setCount: setsOnDay.length, moveCount, sportNames, bodyLogged };
+        progress[dow] = { setCount: setsOnDay.length, formalCount:setsOnDay.filter(s=>s.setType==='work').length, warmupCount:setsOnDay.filter(s=>s.setType==='warmup').length, unknownCount:setsOnDay.filter(s=>!['work','warmup'].includes(s.setType)).length, moveCount, sportNames, bodyLogged };
       }
       return progress;
     }
@@ -856,7 +857,8 @@
         }
         for(const [id,,unit] of metrics){const r=rangeFor(id,target);el('target-'+id).textContent=r&&r.every(safe)?'参考 '+(r[0]===r[1]?fmt(r[0]):fmt(r[0])+'–'+fmt(r[1]))+' '+unit:'';}
         const d=selectedDay||localDate(),plan=GymPlans.getDayPlan(person(),customDaysFor(active),GymPlans.weekdayNumber(d)),sets=data.sets.filter(x=>x.profileId===active&&x.day===d),sports=data.sports.filter(x=>x.profileId===active&&x.day===d);
-        el('activity-today').textContent=plan.title+' · '+(sets.length?'已登记 '+sets.length+' 组':'暂无训练登记')+' · '+(safe(v.steps)?fmt(v.steps)+' 步':'步数未记录')+(sports.length?' · '+sports.map(x=>x.sportName).join('、'):'');
+        const formal=sets.filter(s=>s.setType==='work').length,warm=sets.filter(s=>s.setType==='warmup').length,unknown=sets.length-formal-warm;
+        el('activity-today').textContent=plan.title+' · '+(sets.length?'已登记 '+sets.length+' 组（正式 '+formal+' / 热身 '+warm+(unknown?' / 未分类 '+unknown:'')+'）':'暂无训练登记')+' · '+(safe(v.steps)?fmt(v.steps)+' 步':'步数未记录')+(sports.length?' · '+sports.map(x=>x.sportName).join('、'):'');
         let advice='先记录实际饮食、饮水或睡眠；数据不足，暂不评估。';
         if(safe(v.sleep)&&v.sleep<7)advice='已记录睡眠 '+fmt(v.sleep)+' 小时，训练可适当降低负荷，优先恢复。';
         else if(target&&safe(v.protein)&&v.protein<target.proteinLow)advice='已登记蛋白质距参考下限约 '+fmt(target.proteinLow-v.protein)+' g；结合剩余餐食安排。';
@@ -892,7 +894,7 @@
           let prev=null;for(let i=0;i<28;i++){if(safe(window[i].value))add('circle',{cx:x(i),cy:y(window[i].value),r:2.4,fill:'var(--muted)'});const w=window.slice(i-6,i+1).map(q=>q.value);if(i<6||w.length!==7||!w.every(safe)){prev=null;continue;}const p={x:x(i),y:y(w.reduce((s,z)=>s+z,0)/7)};if(prev)add('line',{x1:prev.x,y1:prev.y,x2:p.x,y2:p.y,stroke:'var(--accent)','stroke-width':2});add('circle',{cx:p.x,cy:p.y,r:2,fill:'var(--accent)'});prev=p;}
           add('text',{x:30,y:109,fill:'var(--muted)','font-size':10}).textContent=window[0].day.slice(5);add('text',{x:310,y:109,'text-anchor':'end',fill:'var(--muted)','font-size':10}).textContent=window[27].day.slice(5);trend.append(svg,node('p','journal-history-meta','灰点：实测；蓝线：连续7日均值；缺失不连线。'));
         }
-        for(const [id,label,unit] of [['bodyFat','体脂率','%'],['waist','腰围','cm']]){const values=all.filter(x=>x.day>=window[0].day&&safe(x[id]));trend.append(node('p','health-review-line',label+' · '+(values.length?fmt(values.at(-1)[id])+unit+'（'+values.at(-1).day+'）'+(values.length>1?'；首末差 '+fmt(values.at(-1)[id]-values[0][id])+unit:''):'未记录')));}
+        for(const [id,label,unit] of [['bodyFat','体脂率','%'],['skeletalMuscle','骨骼肌量','kg'],['waist','腰围','cm']]){const values=all.filter(x=>x.day>=window[0].day&&safe(x[id]));trend.append(node('p','health-review-line',label+' · '+(values.length?fmt(values.at(-1)[id])+unit+'（'+values.at(-1).day+'）'+(values.length>1?'；首末差 '+fmt(values.at(-1)[id]-values[0][id])+unit:''):'未记录')));}
       }
       function updateWater() { const raw=el('log-water').value;el('water-count').textContent=raw===''?'未记录':raw+' ml';el('undo').disabled=!waterUndo; }
       function loadDay() {const row=records()[selectedDay]?.values||{};for(const [id] of metrics)el('log-'+id).value=safe(row[id])?String(row[id]):'';waterUndo=null;mealUndo=null;resetFood();const sd=dayRow()?.sleepDetails;el('bed').value=sd?.bed||'';el('wake').value=sd?.wake||'';el('awake').value=sd?.awake??0;renderMeals();renderSleep();el('day-note').textContent=selectedDay===localDate()?'今天 · 数据留空可稍后补录':'历史记录 · 保留原目标快照';updateWater();renderTargets();}
@@ -1276,6 +1278,9 @@
       controls.mode.value = set?.mode ?? mode;
       controls.weight.value = set?.weight ?? '';
       controls.reps.value = set?.reps ?? '';
+      const restoring=origin==='已恢复未保存的输入';
+      get('set-type').value=selectedSet||restoring?(set?.setType??'unknown'):'work';
+      get('rir').value=selectedSet||restoring?(set?.rir??''):'';
       updateWeightMode();
       showValueOrigin(origin);
     }
@@ -1286,7 +1291,7 @@
 
     function rememberDraft(origin = '') {
       drafts.set(draftKey(), {
-        mode: controls.mode.value, weight: controls.weight.value, reps: controls.reps.value,
+        mode: controls.mode.value, weight: controls.weight.value, reps: controls.reps.value, setType:get('set-type').value, rir:get('rir').value,
       });
       showValueOrigin(origin);
     }
@@ -2393,6 +2398,7 @@
     });
     controls.weight.addEventListener('input', () => rememberDraft());
     controls.reps.addEventListener('input', () => rememberDraft());
+    get('set-type').addEventListener('change',()=>rememberDraft());get('rir').addEventListener('input',()=>rememberDraft());
     controls['cancel-edit'].addEventListener('click', resetChoice);
     controls['set-form'].addEventListener('click', event => {
       const button = event.target.closest('[data-adjust]');
@@ -2425,11 +2431,12 @@
         weight: weightTypes[mode].field && controls.weight.value ? controls.weight.valueAsNumber : null,
         reps: controls.reps.value ? controls.reps.valueAsNumber : null,
         equipmentId: sourceId, perSide: Boolean(item.perSide),
+        setType:get('set-type').value,rir:get('rir').value===''?null:get('rir').valueAsNumber,
         updatedAt: newId(),
       };
       if (oldSet?.note) set.note = oldSet.note;
       if ((set.weight !== null && !Number.isFinite(set.weight))
-          || (set.reps !== null && !Number.isInteger(set.reps))) return;
+          || (set.reps !== null && !Number.isInteger(set.reps)) || (set.rir!==null&&(!Number.isInteger(set.rir)||set.rir<0||set.rir>10))) return;
       if (weightTypes[mode].field && set.weight === null && set.reps === null && !oldSet) {
         feedback('重量或次数填一项就能保存。', true);
         return;
@@ -2481,7 +2488,7 @@
       const series = new Map();
       for (const set of personSets()) {
         if (set.movementId !== movementId || !weightTypes[set.mode]?.field || !Number.isFinite(set.weight)
-            || /估计|待确认|待核/.test(set.note ?? '')) continue;
+            || set.setType==='warmup' || /估计|待确认|待核/.test(set.note ?? '')) continue;
         const point = pointOf(set);
         const key = JSON.stringify([pointIdOf(set), set.mode, set.reps ?? null, Boolean(set.perSide)]);
         if (!series.has(key)) series.set(key, { point, mode: set.mode, reps: set.reps, perSide: set.perSide, days: new Map() });
@@ -2500,7 +2507,7 @@
         || second.records.at(-1).day.localeCompare(first.records.at(-1).day));
     }
 
-    function drawTrend(records, { unit = 'kg', value = set => set.weight } = {}) {
+    function drawTrend(records, { unit = 'kg', value = set => set.weight, connectMissing=true } = {}) {
       const canvas = node('canvas', 'journal-trend-chart');
       canvas.width = 600;
       canvas.height = 214;
@@ -2538,7 +2545,7 @@
       context.fillStyle = '#005ac8';
       context.lineWidth = 4;
       context.beginPath();
-      coordinates.forEach(([x, y], index) => index ? context.lineTo(x, y) : context.moveTo(x, y));
+      coordinates.forEach(([x,y],index)=>index&&(connectMissing||times[index]-times[index-1]<=86400000)?context.lineTo(x,y):context.moveTo(x,y));
       context.stroke();
       for (const [x, y] of coordinates) {
         context.beginPath();
@@ -2686,14 +2693,14 @@
       if (!sets.length && !sports.length) return;
       const groupKey = entry => `${entry.day}|${entry.movementId}`;
       const counts = new Map();
-      const rows = [['日期', '训练人', '动作', '组次', '计重方式', '公斤', '次数', '器械编号', '次数记法', '状态']];
+      const rows = [['日期', '训练人', '动作', '组次', '计重方式', '公斤', '次数', '器械编号', '次数记法', '状态','组类型','RIR']];
       for (const set of sets) {
         const group = groupKey(set);
         const number = (counts.get(group) ?? 0) + 1;
         counts.set(group, number);
         rows.push([
           set.day, person().name, movementName(set), number, weightTypes[set.mode].name,
-          set.weight, set.reps, pointOf(set)?.code ?? '', set.perSide ? '每侧' : '', set.note,
+          set.weight, set.reps, pointOf(set)?.code ?? '', set.perSide ? '每侧' : '', set.note,set.setType==='work'?'正式':set.setType==='warmup'?'热身':'未分类',set.rir,
         ]);
       }
       for (const sport of sports) {
@@ -2707,7 +2714,7 @@
           sport.durationMinutes != null ? `${sport.durationMinutes}分钟` : '',
           '',
           '',
-          sport.note ?? '',
+          sport.note ?? '', '', '',
         ]);
       }
       const csv = '\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\r\n');
