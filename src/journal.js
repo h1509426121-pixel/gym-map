@@ -786,7 +786,7 @@
           <form id="health-sleep-form" class="health-fields"><label>入睡<input id="health-bed" type="time" required></label><label>起床<input id="health-wake" type="time" required></label><label>夜间清醒（分钟）<input id="health-awake" type="number" min="0" max="600" step="1" value="0" required></label><button type="submit" class="journal-primary">计算并保存</button></form>
           <p class="journal-history-meta">按起床日期登记，自动处理跨午夜；也可在每日汇总直接填写时长。</p></details><p class="journal-history-meta" id="health-sleep-details"></p></section>
         <section class="journal-card health-card"><div class="journal-card-head"><h3>趋势与14天复盘</h3><button type="button" id="health-body-link" class="journal-quiet">身体数据</button></div><div id="health-review"></div><div id="health-trend"></div><p class="journal-history-meta">体脂秤存在测量误差。缺失不补零；改变热量策略或训练量需要本人确认。</p><p class="journal-history-meta">异常胸痛、头晕、心悸或气短时停止训练并及时就医。</p></section>
-        <section class="journal-card health-card"><div class="journal-card-head"><h3>近7天记录</h3><button type="button" class="journal-quiet" id="health-export">导出备份</button></div><div id="health-history"></div><p class="journal-history-meta">仅保存于当前浏览器，尚未接入云端；不同训练人按档案分别保存，但共享设备并非私人登录隔离。</p></section>`;
+        <section class="journal-card health-card"><div class="journal-card-head"><h3>近7天记录</h3><div class="journal-actions"><button type="button" class="journal-quiet" id="health-export">导出备份</button><button type="button" class="journal-quiet" id="health-import">导入备份</button><input type="file" id="health-import-file" accept=".json,application/json" hidden></div></div><div id="health-history"></div><p class="journal-history-meta">健康记录暂存本机。换手机或清理浏览器前，请导出备份；导入仅补充缺失记录，不覆盖现有日期。</p></section>`;
       let active = '', selectedDay = '', state = {}, current = null, storageOk = true, waterUndo = null, lastToday='', mealUndo=null, editingFood=null;
       const manualDrafts=new Map();
       const manualKey=()=>JSON.stringify([active,selectedDay]);
@@ -883,14 +883,40 @@
         const box=el('review');box.replaceChildren();const days=Array.from({length:14},(_,i)=>shiftDate(localDate(),-i)),recent=days.map(d=>records()[d]?.values||{});
         const average=id=>{const v=recent.map(r=>r[id]).filter(safe);return {n:v.length,mean:v.length?v.reduce((s,x)=>s+x,0)/v.length:null};};
         for(const [id,label,unit] of [['sleep','睡眠均值','小时'],['energy','登记热量均值','kcal'],['protein','登记蛋白均值','g'],['steps','步数均值','步']]){const z=average(id);box.append(node('p','health-review-line',label+' · '+(z.n?fmt(z.mean)+' '+unit:'—')+'（'+z.n+'/14 天）'));}
-        const start=shiftDate(localDate(),-6),aerobic=data.sports.filter(s=>s.profileId===active&&s.day>=start&&s.day<=localDate()&&s.intensity==='medium'&&safe(s.durationMinutes)&&/跑步|游泳|骑行|爬坡|羽毛球|网球|快走|有氧|椭圆|划船/.test(s.sportName)).reduce((s,x)=>s+x.durationMinutes,0);
-        box.append(node('p','health-review-line','近7日已登记中等强度有氧 '+aerobic+' 分钟 · 长期参考 150 分钟（仅计明确登记的活动）'));
+        const start=shiftDate(localDate(),-6),aerobicEntries=data.sports.filter(s=>s.profileId===active&&s.day>=start&&s.day<=localDate()&&['medium','high'].includes(s.intensity)&&safe(s.durationMinutes)&&/跑步|游泳|骑行|爬坡|羽毛球|网球|快走|有氧|椭圆|划船/.test(s.sportName));
+        const aerobic=aerobicEntries.reduce((s,x)=>s+x.durationMinutes*(x.intensity==='high'?2:1),0);
+        box.append(node('p','health-review-line','近7日中等强度等效有氧 · '+(aerobicEntries.length?fmt(aerobic)+' 分钟':'暂无符合条件的登记')+'；长期参考 150 分钟（高强度按2倍时长折算）'));
         const all=data.bodyStats.filter(x=>x.profileId===active&&x.day<=localDate()).sort((a,b)=>a.day.localeCompare(b.day));
         const weightMap=new Map(all.filter(x=>safe(x.weight)).map(x=>[x.day,x.weight]));
         const window=Array.from({length:28},(_,i)=>{const d=shiftDate(localDate(),i-27);return {day:d,value:weightMap.get(d)??null};});
         const last=window.slice(-7).map(x=>x.value).filter(safe),before=window.slice(-14,-7).map(x=>x.value).filter(safe);
-        let advice='暂不调整策略：连续记录两周，补齐晨重、饮食、睡眠。';
-        if(last.length>=4&&before.length>=4&&average('energy').n>=10&&average('sleep').n>=7){const delta=last.reduce((s,x)=>s+x,0)/last.length-before.reduce((s,x)=>s+x,0)/before.length;advice='两段7日已记录体重均值差 '+(delta>=0?'+':'')+fmt(delta)+' kg；结合腰围、同器械力量表现及恢复复核，不自动调整热量。';}
+        const reviewStart=shiftDate(localDate(),-13),split=shiftDate(localDate(),-6);
+        const waist=all.filter(x=>x.day>=reviewStart&&safe(x.waist));
+        const waistOld=waist.filter(x=>x.day<split),waistNew=waist.filter(x=>x.day>=split);
+        const waistDelta=waistOld.length&&waistNew.length?waistNew.at(-1).waist-waistOld.at(-1).waist:null;
+        box.append(node('p','health-review-line','两周腰围对比 · '+(safe(waistDelta)?(waistDelta>=0?'+':'')+fmt(waistDelta)+' cm（各周最近实测）':'数据不足')));
+        const comparable=new Map();
+        for(const s of data.sets){
+          if(s.profileId!==active||s.day<reviewStart||s.day>localDate()||s.setType!=='work'||!safe(s.weight)||!Number.isInteger(s.reps)||!s.equipmentId||s.mode==='assisted'||/估计|待确认|待核/.test(s.note??''))continue;
+          const k=JSON.stringify([s.movementId,s.equipmentId,s.mode,s.reps,!!s.perSide]);
+          const g=comparable.get(k)||{name:s.movementName||s.movementId,old:null,recent:null};
+          const period=s.day<split?'old':'recent';
+          if(g[period]===null||s.weight>g[period])g[period]=s.weight;
+          comparable.set(k,g);
+        }
+        const paired=[...comparable.values()].filter(g=>g.old!==null&&g.recent!==null),up=paired.filter(g=>g.recent>g.old).length,down=paired.filter(g=>g.recent<g.old).length;
+        box.append(node('p','health-review-line','可比较力量表现 · '+(paired.length?paired.length+' 个同器械/次数组合，提高 '+up+'、持平 '+(paired.length-up-down)+'、下降 '+down:'数据不足（仅计明确正式组）')));
+        let advice='暂不调整策略：继续记录两周体重、饮食与睡眠。';
+        if(last.length>=4&&before.length>=4&&average('energy').n>=10&&average('sleep').n>=7){
+          const delta=last.reduce((s,x)=>s+x,0)/last.length-before.reduce((s,x)=>s+x,0)/before.length;
+          const sleep=average('sleep').mean;
+          advice='两段7日已记录体重均值差 '+(delta>=0?'+':'')+fmt(delta)+' kg。';
+          if(sleep<7)advice+='睡眠均值偏短，优先改善恢复，不急于加量或减少热量。';
+          else if(safe(waistDelta)&&waistDelta<0&&paired.length&&down===0&&profile()?.goal==='cut')advice+='腰围下降且可比较力量未下降，可考虑维持当前减脂策略。';
+          else if(paired.length&&down>up)advice+='部分同条件力量下降，先核对恢复和实际训练负荷。';
+          else advice+='结合腰围、同条件力量与恢复复核；数据不足时维持策略。';
+          advice+=' 不自动改变目标。';
+        }
         box.append(node('p','health-advice',advice));
         const trend=el('trend');trend.replaceChildren(node('h4',null,'体重 · 近28天（kg）'));
         const v=window.map(x=>x.value).filter(safe);
@@ -1018,7 +1044,47 @@
       el('prev').addEventListener('click',()=>chooseHealthDate(shiftDate(selectedDay,-1)));el('next').addEventListener('click',()=>chooseHealthDate(shiftDate(selectedDay,1)));el('today').addEventListener('click',()=>chooseHealthDate(localDate()));
       el('body-link').addEventListener('click',()=>{showPane('measurements');measurements.render();});
       el('day').addEventListener('change',()=>{const d=el('day').value;if(!d||d>localDate()){el('day').value=selectedDay;return;}selectedDay=d;loadDay();});
-      el('export').addEventListener('click',()=>{if(!active||!canRecord()||!storageOk)return;const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify({version:2,profile:profile(),records:records(),library:library()},null,2)],{type:'application/json'}));a.href=url;a.download='health-'+localDate()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+      function validateHealthBackup(b){
+        const obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+        if(!obj(b)||![1,2,3].includes(b.version)||!obj(b.records)||Object.keys(b.records).length>10000)throw Error('不支持的健康备份格式');
+        for(const [date,row] of Object.entries(b.records)){
+          if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date>localDate()||!obj(row)||!obj(row.values))throw Error('备份日期或记录格式异常');
+          const d=new Date(date+'T12:00:00');if(!Number.isFinite(d.getTime())||localDate(d)!==date)throw Error('无效日期');
+          for(const [id,v] of Object.entries(row.values)){const m=metrics.find(x=>x[0]===id);if(!m||!safe(v)||v<0||v>m[3])throw Error('备份指标异常：'+id);}
+          if(row.target!=null&&!obj(row.target))throw Error('备份目标格式异常');
+          if(row.meals!=null){
+            if(!Array.isArray(row.meals)||row.meals.length>1000)throw Error('餐食格式异常');
+            const seen=new Set();for(const f of row.meals){if(!obj(f)||typeof f.id!=='string'||seen.has(f.id)||typeof f.name!=='string'||!f.name.trim()||f.name.length>80||!['100g','portion','bottle','scoop'].includes(f.unit)||!['早餐','午餐','晚餐','加餐'].includes(f.meal)||!safe(f.quantity)||f.quantity<=0||f.quantity>3000||!obj(f.base)||macros.some(([id,,,max])=>!safe(f.base[id])||f.base[id]<0||f.base[id]>max))throw Error('餐食内容异常');seen.add(f.id);}
+            const total=totalMeals(row.meals);for(const [id] of macros)if(row.meals.length&&(!safe(row.values[id])||row.values[id]+.11<total[id]))throw Error('餐食与总量不一致');
+          }
+          if(row.sleepDetails!=null&&(!obj(row.sleepDetails)||!/^\d{2}:\d{2}$/.test(row.sleepDetails.bed)||!/^\d{2}:\d{2}$/.test(row.sleepDetails.wake)||!safe(row.sleepDetails.awake)||row.sleepDetails.awake<0||row.sleepDetails.awake>600))throw Error('睡眠明细异常');
+        }
+        return b;
+      }
+      el('export').addEventListener('click',()=>{if(!active||!canRecord()||!storageOk)return;const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify({version:3,profileId:active,profileName:person()?.name,profile:profile(),records:records(),library:library()},null,2)],{type:'application/json'}));a.href=url;a.download='health-'+localDate()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+      el('import').addEventListener('click',()=>el('import-file').click());
+      el('import-file').addEventListener('change',async()=>{
+        const file=el('import-file').files?.[0],id=active;el('import-file').value='';if(!file||!id||!canRecord())return;
+        let added=0,skipped=0;
+        try{
+          if(file.size>5000000)throw Error('备份超过5MB');
+          const b=validateHealthBackup(JSON.parse(await file.text()));
+          if(active!==id||person()?.id!==id)throw Error('训练人已切换，请重新导入');
+          if(b.profileId&&b.profileId!==id)throw Error('备份属于另一档案，不能导入');
+          if(!confirm((b.profileId?'':'旧备份没有档案ID，请确认归属。')+'导入到 '+person().name+'？只补充未存在的日期；不会覆盖已有或已删除记录。'))return;
+          const run=()=>{
+            if(active!==id||person()?.id!==id||!canRecord())throw Error('档案已切换');
+            const latest=load();if(!storageOk)throw Error('本地记录不可读');
+            for(const [date,row] of Object.entries(b.records)){
+              const k=key+':day:'+encodeURIComponent(id)+':'+date;
+              if(Object.prototype.hasOwnProperty.call(latest[id]?.records||{},date)||localStorage.getItem(k)!==null){skipped++;continue;}
+              localStorage.setItem(k,JSON.stringify(row));added++;
+            }
+          };
+          if(navigator.locks?.request)await navigator.locks.request(key+':import:'+id,run);else run();
+          state=load();loadDay();history();message('已补充 '+added+' 天，跳过 '+skipped+' 天。个人目标和收藏未改动。');
+        }catch(e){if(active===id){state=load();loadDay();history();message('导入停止：'+(e?.message||'读取失败')+'；已补充 '+added+' 天，原记录未主动覆盖。',true);}}
+      });
       return {render};
     })();
 
