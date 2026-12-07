@@ -1,0 +1,57 @@
+name: Health sync compatibility check
+on:
+  push:
+    branches: [health-sync-validation-20261207]
+    paths: ['.github/workflows/health-sync-check.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify existing RPC with isolated synthetic record
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import crypto from 'node:crypto';
+          const source=fs.readFileSync('src/journal.js','utf8');
+          const cfg=k=>source.match(new RegExp('\\b'+k+":\\s*['\"]([^'\"]+)['\"]"))?.[1];
+          const url=cfg('url'),key=cfg('publishableKey'),pass=cfg('defaultPasscode');
+          if(!url||!key||!pass)throw Error('Config not recognized');
+          const rpc=async(name,body)=>{
+            const r=await fetch(url+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:key,'Content-Type':'application/json','x-gym-passcode':pass},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
+            if(!r.ok)throw Error(name+' HTTP '+r.status);
+            return r.json();
+          };
+          const initial=await rpc('gym_pull',{p_since_seq:0});
+          if(!Array.isArray(initial?.items)||!Number.isSafeInteger(Number(initial.server_seq)))throw Error('Unexpected pull contract');
+          console.log('PASS: pull contract');
+          const id='health-sync-probe:'+crypto.randomUUID();
+          const payload={id,entryType:'healthSyncProbe',synthetic:true};
+          let attempted=false;
+          try{
+            attempted=true;
+            await rpc('gym_push',{p_ops:[{kind:'backup',item_id:id,deleted:false,payload}]});
+            const pulled=await rpc('gym_pull',{p_since_seq:Number(initial.server_seq)});
+            const found=pulled.items?.find(x=>x.kind==='backup'&&x.item_id===id&&!x.deleted);
+            if(!found||found.payload?.entryType!=='healthSyncProbe')throw Error('Backup payload roundtrip not supported');
+            console.log('PASS: synthetic backup-kind payload roundtrip');
+            await rpc('gym_push',{p_ops:[{kind:'backup',item_id:id,deleted:false,payload}]});
+            const repeated=await rpc('gym_pull',{p_since_seq:0});
+            if(repeated.items.filter(x=>x.kind==='backup'&&x.item_id===id&&!x.deleted).length!==1)throw Error('Retry did not converge');
+            console.log('PASS: repeat same ID converges to one record');
+          }finally{
+            if(attempted){
+              await rpc('gym_push',{p_ops:[{kind:'backup',item_id:id,deleted:true,payload:{}}]});
+              const final=await rpc('gym_pull',{p_since_seq:0});
+              if(final.items?.some(x=>x.kind==='backup'&&x.item_id===id&&!x.deleted))throw Error('Probe cleanup not confirmed');
+              console.log('PASS: synthetic record cleanup');
+            }
+          }
+          NODE
