@@ -857,3 +857,41 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
   .map-card .details-nav{color:var(--ink)}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+/* Daily-use simplification: primary destinations and progressive disclosure. */
+.view-switch{grid-template-columns:repeat(3,minmax(0,1fr));box-shadow:none}
+.view-switch button[aria-pressed="true"],.journal-tabs button[aria-pressed="true"]{box-shadow:none}
+.header{gap:8px;padding-top:10px}
+.header h1{font-size:clamp(1.25rem,5vw,1.75rem);letter-spacing:-.035em}
+.journal-toolbar{gap:8px}
+.journal[data-pane="health"] .journal-tabs{display:none}
+.journal[data-pane="health"] .journal-toolbar{justify-content:flex-start}
+.journal-sync:not([data-state="error"]){padding-block:0;margin-block:0;border:0;background:transparent}
+.journal-sync:not([data-state="error"]) .journal-sync-status{font-size:.75rem}
+.journal-set-type-row{margin-top:8px}
+.health-card{padding:14px;margin-bottom:10px}
+.health-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+.health-metric{padding:10px 0;gap:3px}
+.health-number{font-size:clamp(1.55rem,6vw,2.15rem)}
+.health-card .health-compact-detail,.health-card .health-advanced{padding:0;margin:6px 0;border-bottom:0}
+.health-card .health-compact-detail>summary,.health-card .health-advanced>summary{font-weight:550;color:var(--muted);min-height:44px}
+.health-card .health-secondary-metrics{padding:0 0 6px}
+.health-card .health-add-food{padding:0;border:0;margin:10px 0 0}
+.health-card .health-add-food>summary{justify-content:center;min-height:46px;background:var(--accent);color:#fff;border-radius:10px;padding:8px}
+.health-card .health-add-food>summary::before{display:none}
+.health-card .health-water{border:0;padding-bottom:0}
+.health-water-actions{gap:6px}
+.health-water-actions button{min-width:52px;min-height:44px}
+.health-recent-chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.health-food-chip{min-height:44px;max-width:100%;overflow-wrap:anywhere}
+.health-inline-form{margin-top:10px;display:grid;gap:4px}
+.health-inline-form label{font-size:.85rem;color:var(--muted)}
+.health-inline-form>div{display:flex;gap:8px}
+.health-inline-form input{flex:1;min-width:0;min-height:44px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);padding:8px 10px;font:inherit}
+.health-inline-form button{min-height:44px;flex-shrink:0}
+.health-toast{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:60;max-width:min(90vw,32rem);width:max-content;padding:10px 14px;border-radius:10px;background:var(--ink);color:var(--surface);font-size:.85rem;line-height:1.5;pointer-events:none;box-shadow:0 3px 12px #0002}
+.health-toast[data-state="error"]{border:1px solid var(--danger)}
+#health-sleep-details:empty{display:none}
+.health-more>details:last-child{margin-bottom:0}
+@media(prefers-color-scheme:dark){.health-card .health-add-food>summary{background:#2461b9;color:white}}
+@media(min-width:720px){.health-card{padding:18px}.header h1{font-size:1.6rem}}
