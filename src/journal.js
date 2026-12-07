@@ -180,12 +180,12 @@
     for (const [key, next] of after) {
       const prev = before.get(key);
       if (!prev || prev.serialized !== next.serialized) {
-        ops.push({ kind: next.kind, item_id: next.item_id, deleted: false, payload: next.payload });
+        ops.push({ kind: next.kind, item_id: next.item_id, deleted: false, payload: next.payload, base:prev?.payload??null });
       }
     }
     for (const [key, prev] of before) {
       if (!after.has(key)) {
-        ops.push({ kind: prev.kind, item_id: prev.item_id, deleted: true });
+        ops.push({ kind: prev.kind, item_id: prev.item_id, deleted: true, base:prev.payload });
       }
     }
     return ops;
@@ -335,7 +335,7 @@
           <div class="journal-sync-actions">
             <button class="journal-quiet" type="button" id="journal-sync-now">立即同步</button>
           </div>
-        </div>
+        </div><details id="journal-sync-conflicts" hidden><summary id="journal-sync-conflict-title">同步冲突</summary><div id="journal-sync-conflict-list"></div></details>
       </section>
       <section id="journal-log" class="journal-log" aria-labelledby="journal-heading">
         <div class="journal-day-head">
@@ -2957,9 +2957,52 @@
     const queueCount=()=>{try{return Object.keys(readSyncQueue()).length;}catch{return 0;}};
     function commitLocal(next,ops=[],queue=readSyncQueue(next)){
       const q={...queue};
-      for(const op of ops)q[`${op.kind}:${op.item_id}`]={...op,ver:newId()};
+      for(const op of ops){const k=`${op.kind}:${op.item_id}`,prior=q[k];q[k]={...op,...(prior&&Object.prototype.hasOwnProperty.call(prior,'base')?{base:prior.base}:{}),ver:newId()};}
       next._syncOutbox=q;
       localStorage.setItem(storageKey,JSON.stringify(next));
+    }
+
+    function canonicalSync(v){return v&&typeof v==='object'?(Array.isArray(v)?v.map(canonicalSync):Object.fromEntries(Object.keys(v).filter(k=>v[k]!==undefined).sort().map(k=>[k,canonicalSync(v[k])]))):v;}
+    const syncEqual=(a,b)=>JSON.stringify(canonicalSync(a??null))===JSON.stringify(canonicalSync(b??null));
+    const syncOwn=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+    function pendingConflictRows(source){
+      const audits=source.correctionBackups.filter(b=>b?.entryType==='syncAuditV1');
+      const resolved=new Set(source.correctionBackups.filter(b=>b?.entryType==='syncResolutionV1').map(b=>b.auditId));
+      const current=snapshotItems(source),groups=new Map(),out=new Map();
+      for(const a of audits){
+        if(resolved.has(a.id))continue;
+        if(a.blocked)out.set(a.id,a);
+        const k=JSON.stringify([a.itemKind,a.itemId,canonicalSync(a.base??null)]);
+        if(!groups.has(k))groups.set(k,[]);groups.get(k).push(a);
+      }
+      for(const group of groups.values()){
+        if(group.length<2)continue;
+        const latest=current.get(group[0].itemKind+':'+group[0].itemId)?.payload??null;
+        if(!group.some(a=>syncEqual(a.proposed,latest)))continue;
+        for(const a of group)if(!syncEqual(a.proposed,latest))out.set(a.id,a);
+      }return [...out.values()];
+    }
+    function renderSyncConflicts(){
+      const details=get('sync-conflicts'),list=get('sync-conflict-list'),rows=pendingConflictRows(data);
+      details.hidden=!rows.length;get('sync-conflict-title').textContent='需要核对的同步修改 · '+rows.length;
+      list.replaceChildren();
+      for(const audit of rows.slice(0,30)){
+        const wrap=node('div','health-review-line'),latest=snapshotItems(data).get(audit.itemKind+':'+audit.itemId)?.payload??null;
+        const describe=v=>v===null?'删除记录':JSON.stringify(v);
+        wrap.append(node('strong',null,'记录 '+audit.itemId),node('p','journal-history-meta','保留版本：'+describe(audit.proposed)),node('p','journal-history-meta','当前版本：'+describe(latest)));
+        const buttons=node('div','journal-actions');
+        for(const [label,use] of [['采用保留版本',true],['保留当前版本',false]]){
+          const btn=node('button','journal-quiet',label);btn.type='button';btn.addEventListener('click',async()=>{
+            if(!confirm(label+'？原修改历史会继续保留。'))return;
+            await persist(next=>{
+              const current=snapshotItems(next).get(audit.itemKind+':'+audit.itemId)?.payload??null;
+              if(!syncEqual(current,latest))throw new JournalError('记录已变化，请重新核对。');
+              if(use)applyItemsToData(next,[{kind:audit.itemKind,item_id:audit.itemId,deleted:audit.proposed===null,payload:audit.proposed??{}}],new Set());
+              next.correctionBackups.push({id:'sync-resolution:'+audit.id,entryType:'syncResolutionV1',auditId:audit.id});
+            });render();renderSyncConflicts();
+          });buttons.append(btn);
+        }wrap.append(buttons);list.append(wrap);
+      }
     }
 
     function formatSyncClock(date = new Date()) {
@@ -2988,6 +3031,7 @@
         message = pendingCount ? `待同步 ${pendingCount} 项` : '正在连接云端同步…';
       }
       if (status.textContent !== message) status.textContent = message;
+      renderSyncConflicts();
     }
 
     function applyItemsToData(target, remoteItems, skipKeys) {
@@ -3052,19 +3096,51 @@
       while(true){
         const entries=Object.entries(readSyncQueue());
         if(!entries.length)break;
-        const legacyBefore=readLegacyQueue(),{batch,payloadOps}=makeBatch(entries);
-        await gymRpc('gym_push',{p_ops:payloadOps},passcode,{keepalive:true});
+        const legacyBefore=readLegacyQueue(),{batch}=makeBatch(entries);
+        // Read before overwriting: different devices may have modified the same item.
+        const full=await gymRpc('gym_pull',{p_since_seq:0},passcode);
+        if(!Array.isArray(full?.items))throw new JournalError('云端核对失败，待上传记录已保留。');
+        const remote=new Map(full.items.map(x=>[x.kind+':'+x.item_id,x]));
+        const uploads=[],audits=[],blocked=new Set(),acknowledged=new Map();
+        for(const [key,op] of batch){
+          const observed=remote.get(key),actual=observed&&!observed.deleted?observed.payload:null,desired=op.deleted?null:op.payload;
+          if(syncEqual(actual,desired)){acknowledged.set(key,desired);continue;}
+          const baseKnown=syncOwn(op,'base'),isBackup=op.kind==='backup';
+          const conflict=!isBackup&&(baseKnown?!syncEqual(actual,op.base)||(!op.deleted&&op.base===null&&observed?.deleted):!!observed);
+          const protect=!isBackup&&(conflict||op.deleted||op.base!=null||op.item_id.startsWith('body:')||op.item_id.startsWith('plan:'));
+          if(protect){
+            const ver=op.ver||newId(),id=(conflict?'sync-conflict:':'sync-audit:')+ver;
+            const existing=remote.get('backup:'+id);
+            if(!existing||existing.deleted)audits.push({kind:'backup',item_id:id,deleted:false,payload:{id,entryType:'syncAuditV1',itemKind:op.kind,itemId:op.item_id,base:op.base??null,proposed:desired,observed:actual,blocked:conflict,createdAt:new Date().toISOString()}});
+          }
+          if(conflict){blocked.add(key);continue;}
+          uploads.push({kind:op.kind,item_id:op.item_id,deleted:!!op.deleted,payload:op.deleted?{}:op.payload});acknowledged.set(key,desired);
+        }
+        // Archive every disputed or overwritten version before touching live records.
+        if(audits.length){for(const op of audits)await gymRpc('gym_push',{p_ops:[op]},passcode,{keepalive:true});}
+        if(uploads.length)await gymRpc('gym_push',{p_ops:uploads},passcode,{keepalive:true});
+        const confirmPull=await gymRpc('gym_pull',{p_since_seq:0},passcode);
+        if(!Array.isArray(confirmPull?.items))throw new JournalError('未收到同步确认，待上传记录保留。');
+        const confirmed=new Map(confirmPull.items.map(x=>[x.kind+':'+x.item_id,x]));
+        for(const op of audits){const item=confirmed.get('backup:'+op.item_id);if(!item||item.deleted||!syncEqual(item.payload,op.payload))throw new JournalError('修改备份未确认，待上传记录保留。');}
         const acknowledge=()=>{
           const next=readData(aliases),latest=readSyncQueue(next),legacy=readLegacyQueue();
           commitLocal(next,[],latest);
           for(const [key,sent] of batch){
-            if(latest[key]?.ver===sent.ver)delete latest[key];
+            const current=latest[key];
+            if(current?.ver===sent.ver)delete latest[key];
+            else if(current&&acknowledged.has(key)&&!blocked.has(key)&&syncEqual(current.base,sent.base)){current.base=acknowledged.get(key);}
             if(legacy[key]&&JSON.stringify(legacy[key])===JSON.stringify(legacyBefore[key]))delete legacy[key];
           }
+          // Merge server values only after removing the acknowledged queue versions.
+          const skip=new Set(Object.keys(latest));
+          applyItemsToData(next,confirmPull.items,skip);
           localStorage.setItem(syncConfig.queueKey,JSON.stringify(legacy));
-          commitLocal(next,[],latest);data=next;
+          commitLocal(next,[],latest);mirrorMeasurements(next);data=next;
+          if(Number.isSafeInteger(Number(confirmPull.server_seq))&&Number(confirmPull.server_seq)>readLastSeq())localStorage.setItem(syncConfig.seqKey,String(confirmPull.server_seq));
         };
         if(navigator.locks?.request)await navigator.locks.request(storageKey,acknowledge);else acknowledge();
+        render();
       }
     }
 
