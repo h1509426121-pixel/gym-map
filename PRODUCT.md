@@ -27,3 +27,4 @@ Three primary tabs: data, training, nutrition. PWA back uses a single history gu
 
 ## 3.8.1 UI contract
 Use EasyInteraction.choices for all single-select form fields; the actual select remains the source of truth, with dynamic options and accessible custom dialog. No native popup styling as the default. Keep ordinary pan-y and map-specific zoom; retain system accessibility font scaling. Every selected tab has a visible static fallback. Ensure scroll-end visibility, no clipped labels, and cancel multi-pointer gestures. Verify mobile navigation and input behavior; don't equate Pages delivery with passing regression.
+All business confirm/prompt paths use asynchronous EasyInteraction.confirm/prompt; verify record context after modal interactions. Native keyboard and date controls remain supported. Accessibility, Android real-device behavior and full visual regression require runtime verification; source syntax alone is not acceptance.
