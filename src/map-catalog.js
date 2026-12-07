@@ -137,5 +137,94 @@
     }
   }
 
-  window.GymCatalog = { annotate, labelSvg, labelFloor, categoryNames, movements, location };
+  function animateSlide(element, direction, axis = 'x') {
+    if (!element || !direction || !window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches) return;
+    const shift = direction * 28;
+    const from = axis === 'y' ? `translateY(${shift}px)` : `translateX(${shift}px)`;
+    element.animate?.([{ transform: from, opacity: .72 }, { transform: 'none', opacity: 1 }],
+      { duration: 180, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+  }
+
+  function attachSwipe(target, {
+    surface = target,
+    ySurface = surface,
+    canStart,
+    canHorizontal,
+    canVertical,
+    onHorizontal,
+    onVertical,
+  } = {}) {
+    if (!target) return;
+    let swipe = null;
+    let suppressClick = false;
+    target.addEventListener('click', event => {
+      if (!suppressClick) return;
+      suppressClick = false;
+      event.preventDefault();
+      event.stopPropagation();
+    }, true);
+    target.addEventListener('pointerdown', event => {
+      if (event.pointerType === 'mouse' || event.button > 0) return;
+      if (event.target.closest('input, select, textarea')) return;
+      if (canStart && !canStart(event)) return;
+      swipe = {
+        id: event.pointerId, startX: event.clientX, startY: event.clientY,
+        startTarget: event.target, dx: 0, dy: 0, locked: '',
+      };
+    });
+    target.addEventListener('pointermove', event => {
+      if (!swipe || event.pointerId !== swipe.id) return;
+      const dx = event.clientX - swipe.startX;
+      const dy = event.clientY - swipe.startY;
+      if (!swipe.locked) {
+        if (Math.hypot(dx, dy) < 10) return;
+        if (onHorizontal && Math.abs(dx) > Math.abs(dy) * 1.25) {
+          swipe.locked = 'x';
+        } else if (onVertical && dy > 0 && Math.abs(dy) > Math.abs(dx) * 1.25
+            && (!canVertical || canVertical(dy, swipe.startTarget))) {
+          swipe.locked = 'y';
+        } else {
+          swipe = null;
+          return;
+        }
+        surface.style.userSelect = 'none';
+        try { target.setPointerCapture(event.pointerId); } catch {}
+      }
+      swipe.dx = dx;
+      swipe.dy = dy;
+      if (swipe.locked === 'x') {
+        const active = !canHorizontal || canHorizontal(dx);
+        surface.style.transition = 'none';
+        surface.style.transform = `translateX(${Math.round(dx * (active ? 0.45 : 0.2))}px)`;
+      } else {
+        ySurface.style.transition = 'none';
+        ySurface.style.transform = `translateY(${Math.max(0, Math.round(dy * 0.72))}px)`;
+      }
+    });
+    const finishSwipe = event => {
+      if (!swipe || event.pointerId !== swipe.id) return;
+      const { dx, dy, locked } = swipe;
+      swipe = null;
+      surface.style.transition = '';
+      surface.style.transform = '';
+      surface.style.userSelect = '';
+      ySurface.style.transition = '';
+      ySurface.style.transform = '';
+      if (!locked) return;
+      suppressClick = true;
+      setTimeout(() => { suppressClick = false; }, 60);
+      if (locked === 'x') {
+        const threshold = Math.min(72, Math.max(40, target.clientWidth * 0.16));
+        if (dx <= -threshold) onHorizontal(1);
+        else if (dx >= threshold) onHorizontal(-1);
+      } else if (locked === 'y') {
+        const threshold = Math.min(88, Math.max(52, ySurface.clientHeight * 0.2));
+        if (dy >= threshold) onVertical();
+      }
+    };
+    window.addEventListener('pointerup', finishSwipe);
+    window.addEventListener('pointercancel', finishSwipe);
+  }
+
+  window.GymCatalog = { annotate, labelSvg, labelFloor, categoryNames, movements, location, attachSwipe, animateSlide };
 })();

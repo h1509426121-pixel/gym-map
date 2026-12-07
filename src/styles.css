@@ -177,11 +177,19 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 #details {
   min-width: 0;
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   max-height: min(46dvh, 320px);
   overflow: hidden;
   border-top: 1px solid var(--line);
   background: var(--surface);
+}
+.details-grabber {
+  width: 36px;
+  height: 4px;
+  margin: 7px auto 0;
+  border-radius: 999px;
+  background: #d2d6df;
+  touch-action: none;
 }
 .details-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .details-heading > div { flex: 1; min-width: 0; }
@@ -556,7 +564,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
   font-size: .75rem;
   line-height: 1.35;
 }
-.details-content { overflow: auto; padding: 11px 13px 8px; touch-action: pan-y; }
+.details-content { overflow: auto; padding: 7px 13px 8px; touch-action: pan-y; }
 .details-cue { display: grid; gap: 3px; margin: 8px 0 0; font-size: .875rem; line-height: 1.45; color: #263544; }
 .details-cue span:empty { display: none; }
 .details-more { margin-top: 3px; font-size: .875rem; }
@@ -632,7 +640,10 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 .calendar-marker { position: absolute; inset: auto 0 2px; font-size: .625rem; }
 .journal-calendar-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; padding-top: 8px; font-size: .75rem; color: var(--muted); }
 .journal-calendar-legend span:first-child { color: var(--accent); }
+.journal-calendar, #journal-history, .journal-trend-content, .measure-chart, .journal-entry .journal-card-head { touch-action: pan-y; }
 .journal-history-day { margin-top: 11px; }
+.journal-history-day .journal-actions { margin-left: auto; }
+.journal-step { min-width: 40px; padding: 6px 10px; font-size: 1.15rem; line-height: 1; }
 .journal-trend-summary { padding: 9px 0 4px; font-weight: 650; }
 .journal-trend-chart { display: block; width: 100%; max-width: 600px; height: auto; margin: 6px 0; background: #fcfdfd; border-radius: 9px; }
 .measure-values { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }

@@ -397,7 +397,11 @@
         </section>
         <div class="journal-card-head journal-history-day">
           <p class="journal-history-meta" id="journal-summary" aria-live="polite"></p>
-          <button class="journal-quiet" id="journal-backfill" type="button">补记这一天</button>
+          <div class="journal-actions">
+            <button class="journal-quiet journal-step" id="journal-history-prev" type="button" aria-label="上一次训练日">‹</button>
+            <button class="journal-quiet journal-step" id="journal-history-next" type="button" aria-label="下一次训练日">›</button>
+            <button class="journal-quiet" id="journal-backfill" type="button">补记这一天</button>
+          </div>
         </div>
         <div class="journal-history-filters">
           <select id="journal-history-movement" aria-label="按动作筛选历史" hidden></select>
@@ -908,14 +912,62 @@
       if (focusedDay) days.querySelector(`[data-calendar-day="${focusedDay}"]`)?.focus({ preventScroll: true });
     }
 
-    function setCalendarMonth(month) {
+    function setCalendarMonth(month, slideDir = 0) {
       if (!/^\d{4}-\d{2}$/.test(month) || month > localDate().slice(0, 7)) return;
       calendarMonth = month;
       renderHistory();
+      GymCatalog.animateSlide?.(get('calendar-days'), slideDir);
     }
 
-    get('calendar-prev').addEventListener('click', () => setCalendarMonth(shiftCalendarMonth(calendarMonth, -1)));
-    get('calendar-next').addEventListener('click', () => setCalendarMonth(shiftCalendarMonth(calendarMonth, 1)));
+    function historyDays() {
+      return [...new Set(personEntries()
+        .filter(entry => !historyMove || entry.movementId === historyMove)
+        .map(entry => entry.day))].sort();
+    }
+
+    function adjacentHistoryDay(delta) {
+      const list = historyDays();
+      return delta < 0 ? list.findLast(date => date < day) : list.find(date => date > day);
+    }
+
+    function stepHistoryDay(delta) {
+      const target = adjacentHistoryDay(delta);
+      if (!target) return;
+      changeDate(target, false);
+      GymCatalog.animateSlide?.(controls.history, delta);
+    }
+
+    get('calendar-prev').addEventListener('click', () => setCalendarMonth(shiftCalendarMonth(calendarMonth, -1), -1));
+    get('calendar-next').addEventListener('click', () => setCalendarMonth(shiftCalendarMonth(calendarMonth, 1), 1));
+    get('history-prev').addEventListener('click', () => stepHistoryDay(-1));
+    get('history-next').addEventListener('click', () => stepHistoryDay(1));
+    GymCatalog.attachSwipe?.(element.querySelector('.journal-calendar'), {
+      surface: get('calendar-days'),
+      canHorizontal: dx => dx > 0 || calendarMonth < localDate().slice(0, 7),
+      onHorizontal: delta => setCalendarMonth(shiftCalendarMonth(calendarMonth, delta), delta),
+    });
+    GymCatalog.attachSwipe?.(controls.history, {
+      canStart: event => !event.target.closest('button, summary'),
+      canHorizontal: dx => Boolean(adjacentHistoryDay(dx < 0 ? 1 : -1)),
+      onHorizontal: stepHistoryDay,
+    });
+    GymCatalog.attachSwipe?.(controls.entry.querySelector('.journal-card-head'), {
+      surface: controls.entry,
+      canHorizontal(dx) {
+        const ids = [...dayGroups().keys()];
+        const index = ids.indexOf(movementId);
+        return (dx < 0 && index >= 0 && index < ids.length - 1) || (dx > 0 && index > 0);
+      },
+      onHorizontal(delta) {
+        const groups = dayGroups();
+        const ids = [...groups.keys()];
+        const nextId = ids[ids.indexOf(movementId) + delta];
+        const group = nextId && groups.get(nextId);
+        if (!group) return;
+        chooseMovement(nextId, pointIdOf(group.sets.at(-1) ?? group.sample));
+        GymCatalog.animateSlide?.(controls.entry, delta);
+      },
+    });
     const changeCalendarSelection = () => {
       const latest = localDate().slice(0, 7);
       const month = get('calendar-year').value + '-' + get('calendar-month').value.padStart(2, '0');
@@ -1098,6 +1150,8 @@
       controls['export-all'].disabled = !entries.length;
       controls['copy-day'].textContent = historyMove ? '复制筛选结果' : '复制当天记录';
       controls['export-day'].textContent = historyMove ? '导出筛选结果 CSV' : '导出当天 CSV';
+      get('history-prev').disabled = !adjacentHistoryDay(-1);
+      get('history-next').disabled = !adjacentHistoryDay(1);
       get('backfill').disabled = !dateSelected || !canRecord() || day > localDate();
     }
 
@@ -1666,6 +1720,8 @@
       return canvas;
     }
 
+    let trendStep = null;
+
     function showTrend(id) {
       const sample = personEntries().find(entry => entry.movementId === id);
       if (!sample) return;
@@ -1673,6 +1729,7 @@
       const content = get('trend-content');
       get('trend-title').textContent = `${movementName(sample)} · 重量趋势`;
       content.replaceChildren();
+      trendStep = null;
       const series = trendSeries(id);
       if (!series.length) {
         content.append(node('p', 'journal-empty', '暂无可绘制的重量记录。待补和估算值可在当天明细查看。'));
@@ -1707,11 +1764,29 @@
         plot.append(list);
       };
       filter.addEventListener('change', renderSeries);
+      trendStep = {
+        can(dx) {
+          const index = Number(filter.value);
+          return (dx < 0 && index < series.length - 1) || (dx > 0 && index > 0);
+        },
+        step(delta) {
+          const nextIndex = Number(filter.value) + delta;
+          if (nextIndex < 0 || nextIndex >= series.length) return;
+          filter.value = String(nextIndex);
+          renderSeries();
+          GymCatalog.animateSlide?.(plot, delta);
+        },
+      };
       content.append(filter, plot);
       renderSeries();
       modal.showModal();
     }
     get('close-trend').addEventListener('click', () => get('trend').close());
+    get('trend').addEventListener('close', () => { trendStep = null; });
+    GymCatalog.attachSwipe?.(get('trend-content'), {
+      canHorizontal: dx => trendStep?.can(dx) ?? false,
+      onHorizontal: delta => trendStep?.step(delta),
+    });
 
     controls.history.addEventListener('click', async event => {
       const button = event.target.closest('button');

@@ -221,6 +221,20 @@
         render();
       }
     });
+    GymCatalog.attachSwipe?.(get('chart'), {
+      canHorizontal(dx) {
+        const idx = fields.findIndex(([key]) => key === metric);
+        return (dx < 0 && idx < fields.length - 1) || (dx > 0 && idx > 0);
+      },
+      onHorizontal(delta) {
+        const idx = fields.findIndex(([key]) => key === metric);
+        const next = fields[idx + delta]?.[0];
+        if (!next) return;
+        metric = next;
+        render();
+        GymCatalog.animateSlide?.(get('chart'), delta);
+      },
+    });
     get('list').addEventListener('click', event => {
       const button = event.target.closest('[data-action]');
       if (!button || !canRecord()) return;

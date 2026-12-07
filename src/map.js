@@ -214,12 +214,7 @@
     details.hidden = false;
     const content = details.querySelector('.details-content');
     content.scrollTop = 0;
-    if (slideDirection && window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches) {
-      content.animate?.(
-        [{ transform: `translateX(${slideDirection * 32}px)`, opacity: .72 }, { transform: 'translateX(0)', opacity: 1 }],
-        { duration: 180, easing: 'cubic-bezier(.22, 1, .36, 1)' },
-      );
-    }
+    GymCatalog.animateSlide?.(content, slideDirection);
   }
 
   function stepEquipment(delta) {
@@ -559,11 +554,12 @@
     if (!searchForm.contains(event.target) && !searchResults.contains(event.target)
         && !filterList.contains(event.target)) hideSearchResults();
   });
-  byId('close-details').addEventListener('click', () => {
+  function closeDetails() {
     details.hidden = true;
     selectedGroup?.focus({ preventScroll: true });
     deselect();
-  });
+  }
+  byId('close-details').addEventListener('click', closeDetails);
   byId('zoom-in').addEventListener('click', () => camera.zoomBy(1.5));
   byId('zoom-out').addEventListener('click', () => camera.zoomBy(1 / 1.5));
   reset.addEventListener('click', () => {
@@ -624,55 +620,24 @@
 
   (() => {
     const content = details.querySelector('.details-content');
-    let swipe = null;
-    let suppressClick = false;
-    content.addEventListener('click', event => {
-      if (!suppressClick) return;
-      suppressClick = false;
-      event.preventDefault();
-      event.stopPropagation();
-    }, true);
-    content.addEventListener('pointerdown', event => {
-      if (event.pointerType === 'mouse' || event.button > 0) return;
-      const movesBar = event.target.closest('.details-moves');
-      if (movesBar && movesBar.scrollWidth > movesBar.clientWidth) return;
-      swipe = { id: event.pointerId, startX: event.clientX, startY: event.clientY, dx: 0, locked: '' };
+    GymCatalog.attachSwipe?.(details, {
+      surface: content,
+      ySurface: details,
+      canStart(event) {
+        if (event.target.closest('.details-footer')) return false;
+        const movesBar = event.target.closest('.details-moves');
+        return !(movesBar && movesBar.scrollWidth > movesBar.clientWidth);
+      },
+      canHorizontal(dx) {
+        const current = selectedGroup && equipmentById.get(selectedGroup.id);
+        const { items } = current ? browseContext(current) : { items: [] };
+        const index = current ? items.findIndex(entry => entry.id === current.id) : -1;
+        return (dx > 0 && index > 0) || (dx < 0 && index >= 0 && index < items.length - 1);
+      },
+      canVertical: (_dy, startTarget) => Boolean(startTarget.closest('.details-grabber')) || content.scrollTop <= 1,
+      onHorizontal: stepEquipment,
+      onVertical: closeDetails,
     });
-    content.addEventListener('pointermove', event => {
-      if (!swipe || event.pointerId !== swipe.id) return;
-      const dx = event.clientX - swipe.startX;
-      const dy = event.clientY - swipe.startY;
-      if (!swipe.locked) {
-        if (Math.hypot(dx, dy) < 10) return;
-        if (Math.abs(dx) <= Math.abs(dy) * 1.25) { swipe = null; return; }
-        swipe.locked = 'x';
-        content.style.userSelect = 'none';
-        try { content.setPointerCapture(event.pointerId); } catch {}
-      }
-      swipe.dx = dx;
-      const current = selectedGroup && equipmentById.get(selectedGroup.id);
-      const { items } = current ? browseContext(current) : { items: [] };
-      const index = current ? items.findIndex(entry => entry.id === current.id) : -1;
-      const atEdge = (dx > 0 && index <= 0) || (dx < 0 && index >= items.length - 1);
-      content.style.transition = 'none';
-      content.style.transform = `translateX(${Math.round(dx * (atEdge ? 0.2 : 0.45))}px)`;
-    });
-    const finishSwipe = event => {
-      if (!swipe || event.pointerId !== swipe.id) return;
-      const { dx, locked } = swipe;
-      swipe = null;
-      content.style.transition = '';
-      content.style.transform = '';
-      content.style.userSelect = '';
-      if (locked !== 'x') return;
-      suppressClick = true;
-      setTimeout(() => { suppressClick = false; }, 60);
-      const threshold = Math.min(72, Math.max(40, details.clientWidth * 0.18));
-      if (dx <= -threshold) stepEquipment(1);
-      else if (dx >= threshold) stepEquipment(-1);
-    };
-    window.addEventListener('pointerup', finishSwipe);
-    window.addEventListener('pointercancel', finishSwipe);
   })();
 
   byId('record-equipment').addEventListener('click', () => {
