@@ -453,7 +453,7 @@
             <div id="plan-edit-moves" class="plan-edit-moves"></div>
           </div>
           <div class="journal-actions">
-            <button class="journal-primary" type="submit" id="plan-save-day">保存并同步此天计划</button>
+            <button class="journal-primary" type="submit" id="plan-save-day">保存此天计划</button><button class="journal-quiet" type="button" id="plan-reset-day">恢复当天推荐</button>
           </div>
           <p class="journal-feedback" id="plan-editor-feedback" role="status"></p>
         </form>
@@ -462,6 +462,7 @@
     const get = id => element.querySelector('#' + id);
     let selectedWeekday = weekdayNumber(localDate());
     let editingMoves = [];
+    let editorContext=null;
     let saving = false;
 
     function node(tag, className, text) {
@@ -545,6 +546,7 @@
       if (!profile || !canRecord()) return;
       const customDays = readCustomDays(profile.id);
       const dayPlan = getDayPlan(profile, customDays, selectedWeekday);
+      editorContext={profileId:profile.id,weekday:selectedWeekday,expected:JSON.stringify(customDays?.[selectedWeekday]??null)};
       get('plan-editor-title').textContent = `${profile.name} · 编辑${dayNames[selectedWeekday]}计划`;
       get('plan-edit-title').value = dayPlan.title;
       get('plan-edit-category').value = categoryOptions.includes(dayPlan.category) ? dayPlan.category : '综合';
@@ -657,7 +659,7 @@
         quickBox.append(btn);
       }
 
-      get('plan-overview-meta').textContent = `${profile?.name ?? '当前训练人'} · ${week.isCustom ? '已按天微调并同步云端' : 'V3.0 双人协同模板（可按天修改）'}`;
+      get('plan-overview-meta').textContent = `${profile?.name ?? '当前训练人'} · ${week.isCustom ? '已按天微调' : 'V3.0 双人协同模板（可按天修改）'}`;
       get('plan-reset-template').hidden = !week.isCustom || !canRecord();
       const overview = get('plan-overview-list');
       overview.replaceChildren();
@@ -760,7 +762,9 @@
         moves: isFreeDay ? [] : editingMoves.map(m => ({ ...m, target: m.target.trim() })),
         isFreeDay,
       };
-      const ok = await saveCustomDay(profile.id, selectedWeekday, dayPayload, get('plan-editor-feedback'));
+      const ctx=editorContext;
+      const ok=ctx&&profile.id===ctx.profileId?await saveCustomDay(ctx.profileId,ctx.weekday,dayPayload,get('plan-editor-feedback'),ctx.expected):false;
+      if(!ctx||profile.id!==ctx.profileId)get('plan-editor-feedback').textContent='训练人已切换，请重新打开编辑。';
       saving = false;
       get('plan-save-day').disabled = false;
       if (ok) {
@@ -768,12 +772,17 @@
         render();
       }
     });
+    get('plan-reset-day').addEventListener('click',async()=>{
+      const ctx=editorContext,profile=person();if(!ctx||!profile||profile.id!==ctx.profileId||!canRecord()||saving)return;
+      if(!confirm('恢复这一天的推荐计划？其他日期不变。'))return;
+      saving=true;try{const ok=await saveCustomDay(ctx.profileId,ctx.weekday,null,get('plan-editor-feedback'),ctx.expected);if(ok){get('plan-editor').close();render();}}finally{saving=false;}
+    });
     get('plan-reset-template').addEventListener('click', async () => {
       const profile = person();
       if (!profile || !canRecord() || saving) return;
-      saving = true;
-      await resetCustomPlan(profile.id);
-      saving = false;
+      if(!confirm('恢复当前训练人的整周推荐计划？不会删除训练历史。'))return;
+      const expected=JSON.stringify(readCustomDays(profile.id));
+      saving=true;try{await resetCustomPlan(profile.id,expected);}finally{saving=false;}
       render();
     });
 
