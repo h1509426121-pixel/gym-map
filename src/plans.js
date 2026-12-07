@@ -26,9 +26,9 @@
   const sharedOverview = {
     title: '计划说明',
     paragraphs: [
-      '2026 年 11 月 30 日至 12 月 4 日，按当时登记统计何 59 组、玉 57 组（含热身及部分未完整登记的组），训练量不低但分配不够均衡——胸、肩与手臂重复偏多，而臀腿、核心和小腿刺激明显不足。',
+      '按实际记录评估训练分配，避免重复训练相同肌群，兼顾全身力量与恢复。',
       '新方案在周一、二、四、五交替安排上下肢训练，主要动作模式每周练两次，同类训练间隔约 72 小时。每周计划约 75% 正式组可共同轮换，单次目标 45–55 分钟；周三和周末自由安排。',
-      '何：结合历史体测与卧推表现，保留两次卧推进阶，补足臀腿、核心和小腿，并关注饮食、睡眠及心肺恢复。玉：暂加强臀腿、兼顾全身力量；重量独立选择，目标可按个人意愿调整。',
+      '共同训练可轮换器械，各自选择适合的负荷，个人计划按实际需要调整。',
       '先用两周每人 36 个正式组建立适应，重视动作标准、保留约 3 次余力；恢复良好且确有需要时再逐步增至 40–48 组。减少低价值重复，把时间留给更需要训练的肌群，在恢复充分的前提下进步。',
     ],
     rules: [
@@ -37,7 +37,7 @@
       '前两周每组保留约 3 次余力，不主动追求力竭。',
       '所有正式组均能标准完成目标次数上限且仍有余力时，再小幅增加重量。',
       '睡眠不足、明显疲劳或肌肉酸痛影响动作时，适当减少组数或重量。',
-      '每次记录动作、重量、次数、剩余次数及训练耗时。',
+      '每次按实际情况记录动作、重量及次数，其他运动按需补充。',
       '身体状态允许时，利用剩余时间进行 10–15 分钟轻至中等强度有氧。',
       '每两周根据力量进步、肌肉恢复和身体反馈调整训练量。',
     ],
@@ -45,8 +45,8 @@
   };
 
   const personalFocus = {
-    he: '何专项：以减脂保肌、提高力量、改善心肺耐力和全身均衡发展为主，保留每周两次卧推，兼顾长期 100kg 卧推目标。营养、睡眠及步数目标参考健康页个人设置，并结合实际恢复调整。',
-    yu: '玉专项：暂以臀腿塑形、全身力量和体态改善为主，保留每周两次臀腿刺激，根据实际力量选择合适重量，不盲目跟随何的训练负荷。',
+    he: '力量进阶：兼顾卧推、下肢、核心和全身均衡。',
+    yu: '臀腿与全身均衡：按实际能力选择负荷，兼顾恢复。',
     balanced: '双人协同：周内四分化上下肢交替，周三与周末完全自由；保持留余力原则并做好恢复与步数活动。',
   };
 
@@ -486,7 +486,9 @@
       </dialog>`;
 
     const get = id => element.querySelector('#' + id);
-    let selectedWeekday = weekdayNumber(localDate());
+    let lastPlanToday=localDate();
+    let selectedWeekday = weekdayNumber(lastPlanToday);
+    let followToday=true;
     let editingMoves = [];
     let editorContext=null;
     let saving = false;
@@ -502,6 +504,7 @@
       const next = selectedWeekday + delta;
       if (next < 1 || next > 7) return;
       selectedWeekday = next;
+      followToday=selectedWeekday===weekdayNumber(localDate());
       render();
       GymCatalog.animateSlide?.(get('plan-day-body'), delta);
     }
@@ -612,6 +615,7 @@
       const profile = person();
       const todayIso = localDate();
       const todayDow = weekdayNumber(todayIso);
+      if(todayIso!==lastPlanToday){if(followToday)selectedWeekday=todayDow;lastPlanToday=todayIso;}
       const weekDates = currentWeekDates(todayIso, localDate);
       const customDays = profile ? readCustomDays(profile.id) : null;
       const week = getWeekPlan(profile, customDays);
@@ -710,6 +714,7 @@
       const next = Number(btn.dataset.weekday);
       const delta = next > selectedWeekday ? 1 : next < selectedWeekday ? -1 : 0;
       selectedWeekday = next;
+      followToday=selectedWeekday===weekdayNumber(localDate());
       render();
       GymCatalog.animateSlide?.(get('plan-day-body'), delta);
     });
@@ -717,6 +722,7 @@
       const btn = event.target.closest('[data-weekday]');
       if (!btn) return;
       selectedWeekday = Number(btn.dataset.weekday);
+      followToday=selectedWeekday===weekdayNumber(localDate());
       render();
       get('plan-day-title').focus({ preventScroll: true });
     });
@@ -817,7 +823,7 @@
       render();
     });
 
-    return { render };
+    return { render, capture(){return {selectedWeekday,followToday};},restore(s){if(!s)return;followToday=s.followToday!==false;selectedWeekday=followToday?weekdayNumber(localDate()):Math.max(1,Math.min(7,Number(s.selectedWeekday)||weekdayNumber(localDate())));render();} };
   }
 
   window.GymPlans = { mount, getDayPlan, weekdayNumber, currentWeekDates, dayNames, profileTemplateKey, localDate, shortDate, displayTitle, targetSets, formatTarget };
