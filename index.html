@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f6f7fa">
-  <meta name="easy-pro-version" content="2.3.0">
+  <meta name="easy-pro-version" content="2.4.0">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -8835,12 +8835,14 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 (() => {
   const $=id=>document.getElementById(id);
   const version=document.querySelector('meta[name="easy-pro-version"]')?.content||'unknown';
+  // Once a requested version has loaded, subsequent launches use the fast cached path.
+  try{const u=new URL(location.href);if(u.searchParams.get('epv')===version){u.searchParams.delete('epv');history.replaceState(history.state,'',u.href);}}catch{}
   const key='easy-pro-convenience-v1';
   const dialog=$('easy-settings-dialog');
   const readPrefs=()=>{try{const p=JSON.parse(localStorage.getItem(key)||'{}');return p&&typeof p==='object'&&!Array.isArray(p)?p:{};}catch{return {};}};
   function showConnectivity(){
     const controlled=!!navigator.serviceWorker?.controller;
-    $('easy-offline-label').textContent=(navigator.onLine?'网络在线':'网络离线')+' · '+(controlled?'离线页面缓存已启用':'离线启动尚未确认');
+    $('easy-offline-label').textContent=(navigator.onLine?'网络在线':'网络离线')+' · '+(controlled?'快速启动缓存已启用':'离线启动尚未确认');
   }
   $('easy-version-label').textContent='当前网页版本 '+version;
   const interval=30000;
