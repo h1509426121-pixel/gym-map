@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#173353">
-  <meta name="easy-pro-version" content="2.1.0">
+  <meta name="theme-color" content="#f6f7fa">
+  <meta name="easy-pro-version" content="2.2.0">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -12,6 +12,7 @@
   <meta name="apple-mobile-web-app-title" content="Easy Pro">
   <meta name="application-name" content="Easy Pro">
   <title>Easy Pro</title>
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("easy-pro-theme")||"light"}catch{document.documentElement.dataset.theme="light"}</script>
   <style>
 /* STYLES */
   </style>
@@ -19,13 +20,13 @@
 <body>
   <div class="app">
     <header class="header">
-      <div class="easy-title-row"><h1>Easy Pro</h1><button type="button" id="easy-open-settings" class="easy-settings-button" aria-label="软件设置与版本">⚙ <span>设置</span></button></div>
+      <div class="easy-title-row"><h1>Easy Pro</h1><button type="button" id="easy-open-settings" class="easy-settings-button" aria-label="软件设置与版本"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg><span>设置</span></button></div>
       <nav class="view-switch" aria-label="健身房功能">
-        <button id="view-journal" type="button" aria-controls="journal" aria-pressed="false">今日</button>
-        <button id="view-plan" type="button" aria-controls="journal" aria-pressed="false">计划</button>
-        <button id="view-data" type="button" aria-controls="journal" aria-pressed="false">数据</button>
-        <button id="view-health" type="button" aria-controls="journal" aria-pressed="false">健康</button>
-        <button id="view-map" type="button" aria-controls="map-panel" aria-pressed="true">地图</button>
+        <button id="view-journal" type="button" aria-controls="journal" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="9" width="4" height="6" rx="1"/><rect x="17" y="9" width="4" height="6" rx="1"/><path d="M7 12h10M2 12h1m18 0h1M8 7v10m8-10v10"/></svg><span>今日</span></button>
+        <button id="view-plan" type="button" aria-controls="journal" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4m8-4v4M4 10h16m-11 5h2m3 0h2"/></svg><span>计划</span></button>
+        <button id="view-data" type="button" aria-controls="journal" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V4m0 16h16M8 16v-4m5 4V7m5 9v-6"/></svg><span>数据</span></button>
+        <button id="view-health" type="button" aria-controls="journal" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 9c0 5-8 10-8 10S4 14 4 9a4 4 0 0 1 8-1 4 4 0 0 1 8 1Z"/><path d="M5 12h4l2-3 2 5 2-2h4"/></svg><span>健康</span></button>
+        <button id="view-map" type="button" aria-controls="map-panel" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15"/></svg><span>地图</span></button>
       </nav>
     </header>
     <main class="main">
@@ -118,7 +119,7 @@
   <dialog id="easy-settings-dialog" class="journal-picker easy-app-settings" aria-labelledby="easy-settings-title">
     <div class="journal-picker-head"><h2 id="easy-settings-title">Easy Pro 设置</h2><button type="button" class="journal-quiet" id="easy-close-settings">关闭</button></div>
     <section class="journal-card"><h3>软件版本</h3><p id="easy-version-label" class="journal-history-meta"></p><p id="easy-offline-label" class="journal-history-meta"></p><button type="button" class="journal-quiet" id="easy-check-update">检查在线版本</button><button type="button" class="journal-quiet" id="easy-reload" hidden>重新加载软件</button><p id="easy-version-status" role="status"></p></section>
-    <section class="journal-card"><h3>训练偏好</h3><label for="easy-rest-duration">组间休息计时（本机）</label><select id="easy-rest-duration"><option value="0">关闭自动计时</option><option value="60">60 秒</option><option value="90">90 秒</option><option value="120">120 秒</option><option value="180">180 秒</option></select><p class="journal-history-meta">每位训练人拥有独立倒计时；保存新的一组后自动开始。</p></section>
+    <section class="journal-card"><h3>训练偏好</h3><label for="easy-theme">界面外观</label><select id="easy-theme"><option value="light">浅色</option><option value="dark">深色</option><option value="system">跟随系统</option></select><br><label for="easy-rest-duration">组间休息计时（本机）</label><select id="easy-rest-duration"><option value="0">关闭自动计时</option><option value="60">60 秒</option><option value="90">90 秒</option><option value="120">120 秒</option><option value="180">180 秒</option></select><p class="journal-history-meta">每位训练人拥有独立倒计时；保存新的一组后自动开始。</p></section>
     <section class="journal-card"><h3>本机数据备份</h3><p class="journal-history-meta">包含当前设备的训练缓存、身体、健康、器械记忆及待同步记录。复制或保存到你自己的文件夹。备份不代表云端已经完整同步，暂不提供整库自动覆盖恢复。</p><div class="journal-actions"><button id="easy-backup-copy" type="button" class="journal-quiet">复制 JSON 备份</button><button id="easy-backup-download" type="button" class="journal-quiet">保存 JSON 文件</button></div><p id="easy-backup-status" role="status" class="journal-history-meta"></p><textarea id="easy-backup-text" aria-label="可手动复制的备份文本" rows="5" readonly hidden></textarea></section>
   </dialog>
   <!-- 器械数据和定位边界在此维护。id、displayCode 对应原图的 id、data-code。 -->

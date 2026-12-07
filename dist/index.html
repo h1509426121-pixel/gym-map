@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#173353">
-  <meta name="easy-pro-version" content="2.1.0">
+  <meta name="theme-color" content="#f6f7fa">
+  <meta name="easy-pro-version" content="2.2.0">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -12,6 +12,7 @@
   <meta name="apple-mobile-web-app-title" content="Easy Pro">
   <meta name="application-name" content="Easy Pro">
   <title>Easy Pro</title>
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("easy-pro-theme")||"light"}catch{document.documentElement.dataset.theme="light"}</script>
   <style>
 :root {
   color-scheme: light;
@@ -857,7 +858,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 @media(max-width:380px){.health-card{padding:12px}.health-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.health-date-line{gap:4px}.health-date-line button{padding-inline:8px}.health-meal-row{align-items:flex-start}}
 @media(min-width:720px){.health-card{padding:20px}.health-fields{column-gap:16px}.health-summary{grid-template-columns:repeat(3,minmax(0,1fr));gap:0 24px}}
 @media(prefers-color-scheme:dark){
-  :root{color-scheme:dark;--ink:#eff0f3;--app-bg:#141517;--surface:#202226;--soft:#2a2d32;--muted:#b8bcc5;--line:#40444d;--accent:#92baff;--accent-hover:#a6c7ff;--tint:#28394e;--danger:#ff929e;--map-floor:#fcfdfd}
+  :root:not([data-theme="light"]){color-scheme:dark;--ink:#eff0f3;--app-bg:#141517;--surface:#202226;--soft:#2a2d32;--muted:#b8bcc5;--line:#40444d;--accent:#92baff;--accent-hover:#a6c7ff;--tint:#28394e;--danger:#ff929e;--map-floor:#fcfdfd}
   .view-switch,.journal-tabs{background:var(--soft)}
   .view-switch button,.category-filters button,.journal-last summary,.details-cue,.details-guide,.calendar-day,.plan-week-tab{color:var(--ink)}
   .journal-primary,.primary-button{background:#2461b9;color:#fff}
@@ -1070,18 +1071,80 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 .easy-settings-button[data-update="true"]::after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#de9a32;margin-left:4px;vertical-align:middle}
 .journal[data-recording="true"][data-pane="log"] .journal-day-moves{max-height:60px;overflow:auto}
 .easy-muscle-row{grid-template-columns:76px minmax(0,1fr) 44px}
+
+/* 2.2: a restrained, phone-first design system. */
+:root,:root[data-theme="light"]{color-scheme:light;--ink:#192334;--app-bg:#f5f7fa;--surface:#fff;--soft:#eef2f6;--muted:#627084;--line:#e1e7ef;--accent:#2456a5;--accent-hover:#194485;--tint:#e8f0ff;--danger:#ad3545;--radius:14px}
+:root[data-theme="dark"]{color-scheme:dark;--ink:#eaf0f8;--app-bg:#121820;--surface:#1b2531;--soft:#243140;--muted:#a9b7c9;--line:#304054;--accent:#9bbcff;--accent-hover:#bdd2ff;--tint:#263c60;--danger:#ff9ba6}
+@media(prefers-color-scheme:dark){:root[data-theme="system"]{color-scheme:dark;--ink:#eaf0f8;--app-bg:#121820;--surface:#1b2531;--soft:#243140;--muted:#a9b7c9;--line:#304054;--accent:#9bbcff;--accent-hover:#bdd2ff;--tint:#263c60;--danger:#ff9ba6}}
+.app{padding-inline:calc(14px + var(--safe-left)) calc(14px + var(--safe-right));gap:10px}
+.header{gap:7px;padding-top:6px}
+.header h1{font-size:1.55rem;line-height:1.2;letter-spacing:-.045em;font-weight:780}
+.easy-title-row{min-height:42px}
+.easy-settings-button{display:flex;align-items:center;gap:5px;border:0;background:transparent;color:var(--muted);padding:6px 8px}
+.view-switch{padding:2px 0 5px;gap:2px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent}
+.view-switch button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:48px;font-size:.72rem;font-weight:600;border:0;border-radius:10px;color:var(--muted);background:transparent;padding:3px}
+.view-switch button svg{width:21px;height:21px}
+.view-switch button[aria-pressed="true"]{background:var(--tint);color:var(--accent);box-shadow:none;border:0;font-weight:750}
+.journal-scroll{padding:0 0 10px;scrollbar-width:none}
+.journal-sync:not([data-state="error"]){margin:0 0 4px;padding:0 2px}
+.journal-sync-row{justify-content:space-between;gap:4px}
+.journal-sync:not([data-state="error"]) .journal-sync-status{font-size:.68rem;letter-spacing:0}
+.journal-sync:not([data-state="error"]) .journal-sync-actions .journal-quiet{min-height:32px;font-size:.7rem;color:var(--muted)}
+.journal-day-head{padding:0;margin:0 0 9px;gap:8px}
+.journal h2{font-size:1.55rem;letter-spacing:-.04em;line-height:1.2;font-weight:760}
+.journal-history-meta{font-size:.76rem;line-height:1.45}
+.journal-log-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px;justify-content:flex-start}
+.journal-log-actions .journal-quiet{flex:1 1 auto;min-height:40px;padding:6px 9px;font-size:.77rem;background:var(--soft);color:var(--ink);border:0;font-weight:600;border-radius:9px}
+#journal-open-picker{background:#2456a5;color:#fff;flex:1.2 1 auto;font-weight:700;order:-1}
+#journal-return-today{order:-2}
+.journal-card,.journal-plan-banner{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 8px #14243a05}
+.journal-plan-banner{padding:12px;margin-bottom:10px}
+.plan-banner-head{gap:8px;align-items:center}
+.plan-banner-title{font-size:.93rem;line-height:1.4;font-weight:740;min-width:0;flex:1}
+.plan-banner-head>.journal-quiet{flex:none;min-height:36px;white-space:nowrap;font-size:.74rem;background:transparent;color:var(--accent);padding:4px 6px;border:0}
+.plan-today-progress{display:grid;grid-template-columns:1fr;gap:7px;margin-block:10px 4px}
+.plan-today-progress progress{width:100%;height:7px;accent-color:var(--accent);border:0;border-radius:9px;overflow:hidden}
+.easy-progress-note{font-size:.68rem;color:var(--muted)}
+.plan-move-row{gap:4px}
+.plan-move-row .plan-move-tile{min-height:55px;padding:8px 3px;gap:7px;color:var(--ink);background:transparent}
+.plan-move-mark{font-size:.95rem;width:18px;color:var(--muted)}
+.plan-move-label strong{font-size:.91rem;font-weight:650;color:var(--ink)}
+.plan-move-label small{font-size:.72rem;color:var(--muted)}
+.plan-move-label .easy-equipment-code{font-size:.67rem}
+.plan-move-count{font-size:.8rem;font-weight:650}
+.plan-alternate{font-size:.7rem;min-height:38px;padding:4px 6px;color:var(--accent);background:var(--soft)}
+.journal-primary,.primary-button,.plan-next-move{background:#2456a5;color:#fff;border:0;border-radius:10px;box-shadow:none;font-weight:700}
+.journal-primary:not(:disabled):hover,.primary-button:not(:disabled):hover{background:#194485}
+.journal-day-moves{margin:0 0 8px;padding:1px 0;gap:5px;scrollbar-width:none}
+.journal-day-moves button{min-height:34px;padding:5px 8px;font-size:.73rem;border:0;background:var(--soft);color:var(--muted);border-radius:8px}
+.journal-day-moves button[aria-pressed="true"]{background:var(--tint);color:var(--accent)}
+.journal-entry .journal-last{border:0;background:var(--soft);border-radius:10px}
+.journal-plusminus{background:var(--soft);border:0;border-radius:10px}
+.journal-plusminus input{font-size:1.55rem;font-weight:740;min-width:0}
+.journal-person-dock{background:var(--surface);border:0;border-top:1px solid var(--line);border-radius:0;padding:7px 0 6px;gap:6px}
+.journal-person-dock .journal-profile-choices button{min-height:47px;border-radius:10px;border:0;background:var(--soft);color:var(--muted);font-size:1.12rem}
+.journal-person-dock .journal-profile-choices button[aria-pressed="true"]{background:#2456a5;color:#fff}
+.journal-person-dock .journal-people-manage{min-height:47px;background:transparent;color:var(--muted);border:0}
+.journal> .journal-entry-dock{border:0;border-top:1px solid var(--line);background:var(--surface);padding:8px 7px;border-radius:10px 10px 0 0}
+.journal[data-recording="true"][data-pane="log"] .journal-day-head{margin-bottom:5px}
+.journal[data-recording="true"][data-pane="log"] .journal-day-moves{max-height:42px}
+.journal[data-recording="true"][data-pane="log"] .journal-plan-banner{padding:8px 10px}
+.journal-tabs{border:0;background:var(--soft)}
+.journal-tabs button[aria-pressed="true"]{background:var(--surface);color:var(--accent)}
+@media(max-width:360px){.app{padding-inline:10px}.journal-log-actions .journal-quiet{font-size:.73rem;padding-inline:7px}}
+@media(max-height:460px) and (orientation:landscape){.view-switch button{min-height:44px;gap:1px}.view-switch button svg{width:18px;height:18px}}
   </style>
 </head>
 <body>
   <div class="app">
     <header class="header">
-      <div class="easy-title-row"><h1>Easy Pro</h1><button type="button" id="easy-open-settings" class="easy-settings-button" aria-label="软件设置与版本">⚙ <span>设置</span></button></div>
+      <div class="easy-title-row"><h1>Easy Pro</h1><button type="button" id="easy-open-settings" class="easy-settings-button" aria-label="软件设置与版本"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg><span>设置</span></button></div>
       <nav class="view-switch" aria-label="健身房功能">
-        <button id="view-journal" type="button" aria-controls="journal" aria-pressed="false">今日</button>
-        <button id="view-plan" type="button" aria-controls="journal" aria-pressed="false">计划</button>
-        <button id="view-data" type="button" aria-controls="journal" aria-pressed="false">数据</button>
-        <button id="view-health" type="button" aria-controls="journal" aria-pressed="false">健康</button>
-        <button id="view-map" type="button" aria-controls="map-panel" aria-pressed="true">地图</button>
+        <button id="view-journal" type="button" aria-controls="journal" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="9" width="4" height="6" rx="1"/><rect x="17" y="9" width="4" height="6" rx="1"/><path d="M7 12h10M2 12h1m18 0h1M8 7v10m8-10v10"/></svg><span>今日</span></button>
+        <button id="view-plan" type="button" aria-controls="journal" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4m8-4v4M4 10h16m-11 5h2m3 0h2"/></svg><span>计划</span></button>
+        <button id="view-data" type="button" aria-controls="journal" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V4m0 16h16M8 16v-4m5 4V7m5 9v-6"/></svg><span>数据</span></button>
+        <button id="view-health" type="button" aria-controls="journal" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 9c0 5-8 10-8 10S4 14 4 9a4 4 0 0 1 8-1 4 4 0 0 1 8 1Z"/><path d="M5 12h4l2-3 2 5 2-2h4"/></svg><span>健康</span></button>
+        <button id="view-map" type="button" aria-controls="map-panel" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15"/></svg><span>地图</span></button>
       </nav>
     </header>
     <main class="main">
@@ -1635,7 +1698,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
   <dialog id="easy-settings-dialog" class="journal-picker easy-app-settings" aria-labelledby="easy-settings-title">
     <div class="journal-picker-head"><h2 id="easy-settings-title">Easy Pro 设置</h2><button type="button" class="journal-quiet" id="easy-close-settings">关闭</button></div>
     <section class="journal-card"><h3>软件版本</h3><p id="easy-version-label" class="journal-history-meta"></p><p id="easy-offline-label" class="journal-history-meta"></p><button type="button" class="journal-quiet" id="easy-check-update">检查在线版本</button><button type="button" class="journal-quiet" id="easy-reload" hidden>重新加载软件</button><p id="easy-version-status" role="status"></p></section>
-    <section class="journal-card"><h3>训练偏好</h3><label for="easy-rest-duration">组间休息计时（本机）</label><select id="easy-rest-duration"><option value="0">关闭自动计时</option><option value="60">60 秒</option><option value="90">90 秒</option><option value="120">120 秒</option><option value="180">180 秒</option></select><p class="journal-history-meta">每位训练人拥有独立倒计时；保存新的一组后自动开始。</p></section>
+    <section class="journal-card"><h3>训练偏好</h3><label for="easy-theme">界面外观</label><select id="easy-theme"><option value="light">浅色</option><option value="dark">深色</option><option value="system">跟随系统</option></select><br><label for="easy-rest-duration">组间休息计时（本机）</label><select id="easy-rest-duration"><option value="0">关闭自动计时</option><option value="60">60 秒</option><option value="90">90 秒</option><option value="120">120 秒</option><option value="180">180 秒</option></select><p class="journal-history-meta">每位训练人拥有独立倒计时；保存新的一组后自动开始。</p></section>
     <section class="journal-card"><h3>本机数据备份</h3><p class="journal-history-meta">包含当前设备的训练缓存、身体、健康、器械记忆及待同步记录。复制或保存到你自己的文件夹。备份不代表云端已经完整同步，暂不提供整库自动覆盖恢复。</p><div class="journal-actions"><button id="easy-backup-copy" type="button" class="journal-quiet">复制 JSON 备份</button><button id="easy-backup-download" type="button" class="journal-quiet">保存 JSON 文件</button></div><p id="easy-backup-status" role="status" class="journal-history-meta"></p><textarea id="easy-backup-text" aria-label="可手动复制的备份文本" rows="5" readonly hidden></textarea></section>
   </dialog>
   <!-- 器械数据和定位边界在此维护。id、displayCode 对应原图的 id、data-code。 -->
@@ -4893,7 +4956,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
             <button class="journal-quiet" id="journal-pick-map" type="button" hidden>从地图选器械</button>
             <button class="journal-quiet" id="journal-open-sport" type="button">＋ 其它运动</button>
             <button class="journal-quiet" id="journal-quick-body" type="button">记身体数据</button>
-            <button class="journal-quiet" id="journal-open-picker" type="button" aria-haspopup="dialog">＋ 记训练</button>
+            <button class="journal-quiet" id="journal-open-picker" type="button" aria-haspopup="dialog">＋ 添加动作</button>
           </div>
         </div>
         <div id="journal-day-moves" class="journal-day-moves" aria-label="当天已练动作" hidden></div>
@@ -6392,9 +6455,9 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       banner.hidden = false;
       const head = node('div', 'plan-banner-head');
       const dayTag = day === localDate() ? '今日' : dayPlan.dayName;
-      const prefix = dayPlan.isFreeDay ? dayTag : `${dayTag}计划`;
+      const prefix = dayPlan.isFreeDay ? dayTag : '训练计划';
       head.append(node('span', 'plan-banner-title', `${prefix}（${dayPlan.dayName}）：${dayPlan.title}`));
-      const openBtn = node('button', 'journal-quiet', '周计划');
+      const openBtn = node('button', 'journal-quiet', '查看计划');
       openBtn.type = 'button';
       openBtn.dataset.openPlan = '1';
       head.append(openBtn);
@@ -6411,7 +6474,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
           const total=moves.reduce((n,x)=>n+x.planned,0),done=moves.reduce((n,x)=>n+Math.min(x.done,x.planned),0);
           const bar=node('div','plan-today-progress');
           bar.append(node('span','journal-history-meta','已登记 '+moves.reduce((n,x)=>n+x.done,0)+' 组 · 目标参考 '+total+' 组'));
-          const p=node('progress');p.max=total;p.value=done;p.setAttribute('aria-label','今日计划组数登记参考，含未区分热身的记录');bar.append(p);banner.append(bar);banner.append(node('p','journal-history-meta','登记进度，不代表有效训练组或实际完成。'));
+          const p=node('progress');p.max=total;p.value=done;p.setAttribute('aria-label','今日计划组数登记参考，含未区分热身的记录');bar.append(p);banner.append(bar);const note=node('p','journal-history-meta easy-progress-note','登记进度 · 含未分类组');banner.append(note);
         }
         const next=moves.find(x=>x.planned!==null&&x.done<x.planned);
         const makeMove=x=>{
@@ -6423,7 +6486,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
           const check=node('span','plan-move-mark',complete?'•':'○');check.setAttribute('aria-hidden','true');
           const label=node('span','plan-move-label');label.append(node('strong',null,x.move.name),node('small',null,String(x.move.target??'')+(x.move.group==='solo'?' · 个人':' · 轮换')));
           const point=planPointFor(x.move.id,x.move.pointId);
-          label.append(node('small',null,point ? (point.code ?? point.displayCode ?? point.name) : '直接记录'));
+          if(point)label.append(node('small','easy-equipment-code',point.code ?? point.displayCode ?? point.name));
           btn.append(check,label,node('span','plan-move-count',x.planned!==null?x.done+' / '+x.planned:'查看'));
           if(complete){btn.setAttribute('aria-label',x.move.name+'，记录组数达到参考目标，'+x.done+'组');}
           row.append(btn);
@@ -6486,7 +6549,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       const durationNote=span>0?' · 记录跨度 '+span+' 分钟':'';
       controls['log-date'].textContent = `${backfill ? '补记 · ' : ''}${dateLabel(day)} · ${groups.size} 个动作 · ${sets.length} 组${sportNote}${durationNote}`;
       controls['return-today'].hidden = !backfill;
-      get('pick-map').hidden = !writable || Boolean(selectedSet);
+      get('pick-map').hidden = !backfill || !writable || Boolean(selectedSet);
       get('open-sport').disabled = !writable;
       get('quick-body').disabled = !writable;
       controls['open-picker'].disabled = !writable;
@@ -8749,6 +8812,8 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
   window.addEventListener('online',checkInBackground);document.addEventListener('visibilitychange',checkInBackground);setTimeout(checkInBackground,2000);setInterval(checkInBackground,300000);
   $('easy-open-settings').addEventListener('click',()=>{const s=readPrefs().restSeconds??90;$('easy-rest-duration').value=String([0,60,90,120,180].includes(s)?s:90);showConnectivity();dialog.showModal();});
   $('easy-close-settings').addEventListener('click',()=>dialog.close());
+  const theme=$('easy-theme');theme.value=document.documentElement.dataset.theme||'light';theme.addEventListener('change',()=>{document.documentElement.dataset.theme=theme.value;try{localStorage.setItem('easy-pro-theme',theme.value);}catch{}});
+
   $('easy-rest-duration').addEventListener('change',()=>{try{const p=readPrefs(),seconds=Number($('easy-rest-duration').value);p.restSeconds=seconds;if(seconds===0){for(const k of Object.keys(p))if(k.startsWith('["rest",'))delete p[k];}localStorage.setItem(key,JSON.stringify(p));}catch{$('easy-version-status').textContent='设置未保存，请检查本机存储。';}});
   $('easy-check-update').addEventListener('click',async()=>{const status=$('easy-version-status'),button=$('easy-check-update');button.disabled=true;status.textContent='正在检查…';$('easy-reload').hidden=true;try{const r=await fetch(new URL('version.json',location.href),{cache:'no-store',signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error('version');const info=await r.json();if(typeof info.version!=='string')throw Error('version');if(info.version===version)status.textContent='已经是当前在线版本';else{status.textContent='在线版本 '+info.version+'，可在组间或训练结束后更新。';$('easy-reload').hidden=false;}}catch{status.textContent='暂时无法检查在线版本，请稍后重试。';}finally{button.disabled=false;}});
   $('easy-reload').addEventListener('click',()=>{if(confirm('重新加载页面？请先保存正在输入的训练或健康记录。'))location.reload();});

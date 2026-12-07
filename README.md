@@ -9,3 +9,6 @@
 ## 修改源码
 
 页面源码位于 `src/`，器械资料和地图分别在 `equipment.json` 和 `floorplan.svg`。修改后运行 `node build.mjs` 生成可离线打开的 `dist/index.html`。
+
+## Release checklist (required)
+GitHub Pages currently serves the root of the `gh-pages` branch, NOT the `main` source branch. After tests pass and main is updated, publish the exact blobs under main/dist into the root of gh-pages (preserve .nojekyll). Verify index.html, manifest.webmanifest, sw.js and version.json blob SHAs match before reporting deployment. Do not claim the APK has updated until the public version.json and the phone confirm it. Native APK changes require a separate build and compatible signing key.

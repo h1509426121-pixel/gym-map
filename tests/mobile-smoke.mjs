@@ -29,6 +29,9 @@ try{
  await el('view-journal').waitFor({state:'visible'});
  await page.locator('#journal-profile button[data-profile-id="fixture-a"]').waitFor({state:'visible'});
  assert.equal(await el('view-journal').getAttribute('aria-pressed'),'true');
+ assert.equal(await page.locator('h1').textContent(),'Easy Pro');
+ assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
+ assert.equal(await page.locator('.view-switch button').count(),5);
  await el('journal-open-picker').click();
  await el('journal-movement-search').fill('平板杠铃卧推');
  await page.locator('#journal-picker-list button[data-movement-id]').first().click();
@@ -82,6 +85,9 @@ try{
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
  await el('easy-open-settings').click();
  await el('easy-settings-dialog').waitFor({state:'visible'});
+ await el('easy-theme').selectOption('dark');
+ assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
+ await el('easy-theme').selectOption('light');
  await el('easy-rest-duration').selectOption('0');
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('easy-pro-convenience-v1')).restSeconds),0);
  await el('easy-check-update').click();

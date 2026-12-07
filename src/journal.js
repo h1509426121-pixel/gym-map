@@ -379,7 +379,7 @@
             <button class="journal-quiet" id="journal-pick-map" type="button" hidden>从地图选器械</button>
             <button class="journal-quiet" id="journal-open-sport" type="button">＋ 其它运动</button>
             <button class="journal-quiet" id="journal-quick-body" type="button">记身体数据</button>
-            <button class="journal-quiet" id="journal-open-picker" type="button" aria-haspopup="dialog">＋ 记训练</button>
+            <button class="journal-quiet" id="journal-open-picker" type="button" aria-haspopup="dialog">＋ 添加动作</button>
           </div>
         </div>
         <div id="journal-day-moves" class="journal-day-moves" aria-label="当天已练动作" hidden></div>
@@ -1878,9 +1878,9 @@
       banner.hidden = false;
       const head = node('div', 'plan-banner-head');
       const dayTag = day === localDate() ? '今日' : dayPlan.dayName;
-      const prefix = dayPlan.isFreeDay ? dayTag : `${dayTag}计划`;
+      const prefix = dayPlan.isFreeDay ? dayTag : '训练计划';
       head.append(node('span', 'plan-banner-title', `${prefix}（${dayPlan.dayName}）：${dayPlan.title}`));
-      const openBtn = node('button', 'journal-quiet', '周计划');
+      const openBtn = node('button', 'journal-quiet', '查看计划');
       openBtn.type = 'button';
       openBtn.dataset.openPlan = '1';
       head.append(openBtn);
@@ -1897,7 +1897,7 @@
           const total=moves.reduce((n,x)=>n+x.planned,0),done=moves.reduce((n,x)=>n+Math.min(x.done,x.planned),0);
           const bar=node('div','plan-today-progress');
           bar.append(node('span','journal-history-meta','已登记 '+moves.reduce((n,x)=>n+x.done,0)+' 组 · 目标参考 '+total+' 组'));
-          const p=node('progress');p.max=total;p.value=done;p.setAttribute('aria-label','今日计划组数登记参考，含未区分热身的记录');bar.append(p);banner.append(bar);banner.append(node('p','journal-history-meta','登记进度，不代表有效训练组或实际完成。'));
+          const p=node('progress');p.max=total;p.value=done;p.setAttribute('aria-label','今日计划组数登记参考，含未区分热身的记录');bar.append(p);banner.append(bar);const note=node('p','journal-history-meta easy-progress-note','登记进度 · 含未分类组');banner.append(note);
         }
         const next=moves.find(x=>x.planned!==null&&x.done<x.planned);
         const makeMove=x=>{
@@ -1909,7 +1909,7 @@
           const check=node('span','plan-move-mark',complete?'•':'○');check.setAttribute('aria-hidden','true');
           const label=node('span','plan-move-label');label.append(node('strong',null,x.move.name),node('small',null,String(x.move.target??'')+(x.move.group==='solo'?' · 个人':' · 轮换')));
           const point=planPointFor(x.move.id,x.move.pointId);
-          label.append(node('small',null,point ? (point.code ?? point.displayCode ?? point.name) : '直接记录'));
+          if(point)label.append(node('small','easy-equipment-code',point.code ?? point.displayCode ?? point.name));
           btn.append(check,label,node('span','plan-move-count',x.planned!==null?x.done+' / '+x.planned:'查看'));
           if(complete){btn.setAttribute('aria-label',x.move.name+'，记录组数达到参考目标，'+x.done+'组');}
           row.append(btn);
@@ -1972,7 +1972,7 @@
       const durationNote=span>0?' · 记录跨度 '+span+' 分钟':'';
       controls['log-date'].textContent = `${backfill ? '补记 · ' : ''}${dateLabel(day)} · ${groups.size} 个动作 · ${sets.length} 组${sportNote}${durationNote}`;
       controls['return-today'].hidden = !backfill;
-      get('pick-map').hidden = !writable || Boolean(selectedSet);
+      get('pick-map').hidden = !backfill || !writable || Boolean(selectedSet);
       get('open-sport').disabled = !writable;
       get('quick-body').disabled = !writable;
       controls['open-picker'].disabled = !writable;
