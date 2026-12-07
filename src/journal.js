@@ -278,12 +278,32 @@
       const shared = presetsByName.get(point.actionName);
       if (shared) aliases.set(`equipment:${point.id}`, shared.id);
     }
-    const drafts = new Map();
+    const draftStorageKey='easy-pro-training-drafts-v1';
+    function loadDrafts(){try{const entries=JSON.parse(localStorage.getItem(draftStorageKey)||'[]');return new Map(Array.isArray(entries)?entries.filter(x=>Array.isArray(x)&&typeof x[0]==='string'&&x[1]&&typeof x[1]==='object').slice(-150):[]);}catch{return new Map();}}
+    const drafts = loadDrafts();
+    function persistDrafts(){try{localStorage.setItem(draftStorageKey,JSON.stringify([...drafts].slice(-150)));}catch{/* Current session draft remains available. */}}
+    function dropDraft(key){drafts.delete(key);persistDrafts();}
     const convenienceKey='easy-pro-convenience-v1';
     function readConvenience(){try{const v=JSON.parse(localStorage.getItem(convenienceKey)||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{};}catch{return {};}}
     function writeConvenience(key,value){try{const v=readConvenience();if(value===null)delete v[key];else v[key]=value;localStorage.setItem(convenienceKey,JSON.stringify(v));return true;}catch{return false;}}
     const setupKey=()=>JSON.stringify(['setup',profileId,sourceId]);
     const timerKey=()=>JSON.stringify(['rest',profileId,day]);
+    const contextKey=(id=profileId,date=day)=>JSON.stringify(['training-context',id,date]);
+    const undoKey=(id=profileId,date=day)=>JSON.stringify(['undo',id,date]);
+    function saveTrainingContext(){
+      if(pane==='log'&&profileId&&day===localDate()&&movementId&&canRecord())writeConvenience(contextKey(),{movementId,sourceId});
+    }
+    function restoreTrainingContext({fallback=null}={}){
+      const v=readConvenience()[contextKey()];
+      const recent=todaySets().at(-1);
+      const choice=v&&movement(v.movementId)?v:recent?{movementId:recent.movementId,sourceId:pointIdOf(recent)}:fallback;
+      movementId=choice&&movement(choice.movementId)?choice.movementId:'';
+      sourceId=movementId&&points.has(choice?.sourceId)?choice.sourceId:'';
+    }
+    function restoreUndo(){
+      const info=readConvenience()[undoKey()];
+      lastSaved=info&&todaySets().find(s=>s.id===info.id&&s.updatedAt===info.updatedAt&&s.movementId===movementId)||null;
+    }
     let data = emptyData();
     let profileId = '';
     let viewingArchived = false;
@@ -485,7 +505,7 @@
             <h2 id="journal-history-heading" tabindex="-1">历史记录</h2>
           </div>
         </div>
-        <details class="journal-card easy-week" id="journal-week-report" open><summary>本周训练报告</summary><div id="journal-week-report-content"></div><button id="journal-week-copy" type="button" class="journal-quiet">复制周报给 GPT</button><textarea id="journal-week-text" readonly rows="5" hidden aria-label="周报文本"></textarea></details>
+        <details class="journal-card easy-week" id="journal-week-report" open><summary>训练报告</summary><div class="easy-report-filters"><label for="journal-report-range">时间范围</label><select id="journal-report-range"><option value="week">本周</option><option value="previous">上周</option><option value="30">近30天</option><option value="all">全部</option><option value="custom">自选日期</option></select><div id="journal-report-custom" hidden><label>开始<input type="date" id="journal-report-start"></label><label>结束<input type="date" id="journal-report-end"></label></div></div><div id="journal-week-report-content"></div><button id="journal-week-copy" type="button" class="journal-quiet">复制周报给 GPT</button><textarea id="journal-week-text" readonly rows="5" hidden aria-label="周报文本"></textarea></details>
         <section class="journal-calendar" aria-label="训练月历">
           <div class="journal-calendar-head">
             <button class="journal-quiet" id="journal-calendar-prev" type="button" aria-label="上个月">‹</button>
@@ -1483,9 +1503,11 @@
     }
 
     function rememberDraft(origin = '') {
-      drafts.set(draftKey(), {
+      const key=draftKey();drafts.delete(key);
+      drafts.set(key, {
         mode: controls.mode.value, weight: controls.weight.value, reps: controls.reps.value, rir:get('rir').value,
       });
+      persistDrafts();
       showValueOrigin(origin);
     }
 
@@ -1773,7 +1795,7 @@
     });
     function renderRest(){
       const root=get('rest'), t=readConvenience()[timerKey()];
-      root.hidden=pane!=='log'||day!==localDate()||!canRecord()||!t||!Number.isFinite(t.until)||readConvenience().restSeconds===0;
+      root.hidden=pane!=='log'||day!==localDate()||!canRecord()||!t||!Number.isFinite(t.until)||Date.now()>t.until+30000||readConvenience().restSeconds===0;
       if(root.hidden)return;
       const remaining=Math.max(0,Math.ceil((t.until-Date.now())/1000));
       get('rest-clock').textContent=remaining?'休息 '+Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0'):'休息计时结束 · 按状态开始下一组';
@@ -1875,7 +1897,7 @@
           const total=moves.reduce((n,x)=>n+x.planned,0),done=moves.reduce((n,x)=>n+Math.min(x.done,x.planned),0);
           const bar=node('div','plan-today-progress');
           bar.append(node('span','journal-history-meta','已登记 '+moves.reduce((n,x)=>n+x.done,0)+' 组 · 目标参考 '+total+' 组'));
-          const p=node('progress');p.max=total;p.value=done;p.setAttribute('aria-label','今日计划组数记录参考，含未区分热身的记录');bar.append(p);banner.append(bar);banner.append(node('p','journal-history-meta','组数含热身，仅供记录进度参考。'));
+          const p=node('progress');p.max=total;p.value=done;p.setAttribute('aria-label','今日计划组数登记参考，含未区分热身的记录');bar.append(p);banner.append(bar);banner.append(node('p','journal-history-meta','登记进度，不代表有效训练组或实际完成。'));
         }
         const next=moves.find(x=>x.planned!==null&&x.done<x.planned);
         const makeMove=x=>{
@@ -1977,9 +1999,10 @@
       controls.reps.placeholder = timed ? '秒' : '12';
       for(const b of controls['set-form'].querySelectorAll('[data-adjust="reps"]'))b.setAttribute('aria-label',(b.dataset.direction==='1'?'增加':'减少')+(timed?'5秒':'次数'));
       controls['active-count'].textContent = '已记录 '+active.length+' 组';
+      element.dataset.recording=String(Boolean(item&&writable));
       controls['edit-label'].hidden = !selectedSet;
       controls['edit-label'].textContent = selectedSet ? `正在编辑第 ${active.findIndex(set => set.id === selectedSet.id) + 1} 组` : '';
-      controls.undo.hidden = !lastSaved || !active.some(set => set.id === lastSaved.id && set.updatedAt === lastSaved.updatedAt);
+      controls.undo.hidden = Boolean(selectedSet)||!lastSaved || !active.some(set => set.id === lastSaved.id && set.updatedAt === lastSaved.updatedAt);
       updateSaveLabel();
       renderLast();
 
@@ -2000,8 +2023,20 @@
       completed.append(list);
     }
 
+    const primaryMuscles={
+      '坐姿腿弯举':'腘绳肌','俯卧腿弯举':'腘绳肌','坐姿腿屈伸':'股四头肌','倒蹬':'股四头肌','哈克深蹲':'股四头肌','腰带深蹲':'股四头肌','史密斯深蹲':'股四头肌','哑铃高脚杯深蹲':'股四头肌','器械提踵':'小腿','坐姿髋内收':'大腿内收肌','坐姿髋外展':'臀部外展肌','器械臀桥':'臀大肌','器械臀部推蹬':'臀大肌','臀部深蹲':'臀大肌','哑铃罗马尼亚硬拉':'腘绳肌','史密斯罗马尼亚硬拉':'腘绳肌','器械侧平举':'肩中束','绳索侧平举':'肩中束','哑铃侧平举':'肩中束','反向飞鸟':'肩后束','绳索面拉':'肩后束','器械推肩':'肩前束','坐姿哑铃推肩':'肩前束','杠铃推举':'肩前束','高位下拉':'背阔肌','宽握高位下拉':'背阔肌','引体向上':'背阔肌','辅助引体向上':'背阔肌','胸托划船':'上背部','坐姿绳索划船':'上背部','T 杠划船':'上背部','杠铃俯身划船':'上背部','单臂哑铃划船':'背部','器械弯举':'肘屈肌','杠铃弯举':'肘屈肌','哑铃弯举':'肘屈肌','哑铃锤式弯举':'肘屈肌','牧师凳弯举':'肘屈肌','绳索下压':'肱三头肌','器械过顶臂屈伸':'肱三头肌','哑铃颈后臂屈伸':'肱三头肌','死虫式':'核心','平板支撑':'核心','鸟狗式':'核心','核心训练':'核心','器械举腿':'核心'};
+    function reportRange(){
+      const now=localDate(),dates=GymPlans.currentWeekDates(now,localDate),choice=get('report-range').value;
+      const shift=(d,n)=>{const [y,m,day]=d.split('-').map(Number);return localDate(new Date(y,m-1,day+n));};
+      if(choice==='previous')return {start:shift(dates[1],-7),last:shift(dates[1],-1)};
+      if(choice==='30')return {start:shift(now,-29),last:now};
+      if(choice==='all')return {start:[...personSets(),...personSports()].reduce((d,s)=>s.day<d?s.day:d,now),last:now};
+      if(choice==='custom'){const start=get('report-start').value,last=get('report-end').value;if(!start||!last||start>last||last>now)return null;return {start,last};}
+      return {start:dates[1],last:now};
+    }
     function makeWeekReport(){
-      const end=localDate(), dates=GymPlans.currentWeekDates(end,localDate), start=dates[1], last=dates[7];
+      const range=reportRange();if(!range)return null;
+      const {start,last}=range;
       const all=personSets(), sets=all.filter(s=>s.day>=start&&s.day<=last);
       const sports=personSports().filter(s=>s.day>=start&&s.day<=last);
       const days=new Set([...sets,...sports].map(x=>x.day)).size;
@@ -2015,17 +2050,18 @@
       for(const s of sets){
         if(s.setType==='warmup'){warm++;continue;}
         if(s.setType==='work')formal++;else unknown++;
-        const category=GymCatalog.movements[movementName(s)]?.[0]||'未分类';
+        const name=movementName(s);const category=primaryMuscles[name]||GymCatalog.categoryNames[GymCatalog.movements[name]?.[0]]||'未分类';
         counts.set(category,(counts.get(category)||0)+1);
       }
       const improvements=[...current].filter(([k,s])=>old.has(k)&&better(s,old.get(k))).map(([k,s])=>({name:movementName(s),mode:weightTypes[s.mode].name,from:old.get(k).weight,to:s.weight,reps:s.reps,point:pointOf(s)?.code||'',assisted:s.mode==='assisted'}));
       const cats=[...counts].sort((a,b)=>b[1]-a[1]);
       const rawRows=sets.slice().sort((a,b)=>a.day.localeCompare(b.day)).map(s=>s.day+' · '+movementName(s)+' · '+(pointOf(s)?.code||'未标器械')+' · '+setText(s)+' · '+(s.setType==='work'?'正式':s.setType==='warmup'?'热身':'未分类'));
-      const lines=[(person()?.name||'未选训练人')+' · 本周 '+start+' 至 '+last,'运动登记 '+days+' 天 · 力量 '+sets.length+' 组 · 其他运动 '+sports.length+' 项','正式 '+formal+' · 未分类 '+unknown+' · 热身 '+warm,'肌群主分类（正式+未分类，不含已标热身）：'+(cats.map(([k,n])=>(GymCatalog.categoryNames[k]||k)+' '+n+'组').join('、')||'暂无'), '同器械、同计重、同次数历史改善：'+(improvements.map(x=>x.name+' '+x.point+' '+x.mode+' '+x.from+'→'+x.to+'kg × '+x.reps).join('；')||'暂无可比改善'),'','逐组原始记录：',...rawRows,'','其它运动：',...sports.slice().sort((a,b)=>a.day.localeCompare(b.day)).map(s=>s.day+' · '+sportText(s))];
+      const lines=[(person()?.name||'未选训练人')+' · 训练报告 '+start+' 至 '+last,'运动登记 '+days+' 天 · 力量 '+sets.length+' 组 · 其他运动 '+sports.length+' 项','正式 '+formal+' · 未分类 '+unknown+' · 热身 '+warm,'主要训练肌群（单组只计一次，含未分类组，不含已标热身）：'+(cats.map(([k,n])=>(GymCatalog.categoryNames[k]||k)+' '+n+'组').join('、')||'暂无'), '同器械、同计重、同次数历史改善：'+(improvements.map(x=>x.name+' '+x.point+' '+x.mode+' '+x.from+'→'+x.to+'kg × '+x.reps).join('；')||'暂无可比改善'),'','逐组原始记录：',...rawRows,'','其它运动：',...sports.slice().sort((a,b)=>a.day.localeCompare(b.day)).map(s=>s.day+' · '+sportText(s))];
       return {lines,days,sets,formal,unknown,warm,cats,improvements,start,last};
     }
     function renderWeekReport(){
       const box=get('week-report-content'),r=makeWeekReport();box.replaceChildren();
+      if(!r){box.append(node('p','journal-history-meta','请选择有效日期范围，结束日期不能晚于今天。'));get('week-copy').disabled=true;return;}
       box.append(node('p','journal-history-meta',r.start+' — '+r.last+' · '+(person()?.name||'未选训练人')));
       const grid=node('div','easy-week-grid');
       for(const [label,value] of [['运动登记日',r.days+' 天'],['力量登记',r.sets.length+' 组'],['可比重量改善',r.improvements.length+' 项']]){const b=node('div','easy-week-stat');b.append(node('span','journal-history-meta',label),node('strong',null,value));grid.append(b);}box.append(grid);
@@ -2034,7 +2070,9 @@
       if(r.improvements.length){box.append(node('h4',null,'同条件历史改善'));for(const x of r.improvements)box.append(node('p','journal-history-meta',x.name+' '+x.point+' · '+x.mode+' '+x.from+' → '+x.to+'kg × '+x.reps+(x.assisted?'（助力降低）':'')));}
       get('week-copy').disabled=!person();if(get('week-text').dataset.profile!==profileId){get('week-text').hidden=true;get('week-text').dataset.profile=profileId;}
     }
-    get('week-copy').addEventListener('click',async()=>{const value=makeWeekReport().lines.join('\n');try{await navigator.clipboard.writeText(value);get('week-copy').textContent='已复制周报';setTimeout(()=>{get('week-copy').textContent='复制周报给 GPT';},1800);}catch{const area=get('week-text');area.value=value;area.hidden=false;area.focus();area.select();}});
+    get('report-range').addEventListener('change',()=>{const custom=get('report-range').value==='custom';get('report-custom').hidden=!custom;if(custom){get('report-start').value||=GymPlans.currentWeekDates(localDate(),localDate)[1];get('report-end').value||=localDate();}get('week-text').hidden=true;renderWeekReport();});
+    for(const id of ['report-start','report-end']){get(id).max=localDate();get(id).addEventListener('change',()=>{get('week-text').hidden=true;renderWeekReport();});}
+    get('week-copy').addEventListener('click',async()=>{const report=makeWeekReport();if(!report)return;const value=report.lines.join('\n');try{await navigator.clipboard.writeText(value);get('week-copy').textContent='已复制周报';setTimeout(()=>{get('week-copy').textContent='复制周报给 GPT';},1800);}catch{const area=get('week-text');area.value=value;area.hidden=false;area.focus();area.select();}});
     function renderHistory() {
       const entries = personEntries();
       const sports = personSports();
@@ -2166,6 +2204,7 @@
 
     function showPane(next) {
       if (pane === next) return;
+      saveTrainingContext();
       pane = next;
       element.dataset.pane=pane;
       for (const [key, panel] of [['log', 'log'], ['plan', 'plan-panel'], ['history', 'history-panel'], ['measurements', 'measurements'], ['health', 'health']]) {
@@ -2198,8 +2237,10 @@
       lastSaved = null;
       ensureSelectedProfile();
       stopEditing();
+      restoreUndo();
       suggestSet();
       restoreDraft();
+      saveTrainingContext();
       feedback('');
       feedback('', false, controls['export-feedback']);
       controls['copy-fallback'].hidden = true;
@@ -2220,6 +2261,7 @@
       const today = localDate();
       if (!followsToday || selectedSet || day === today) return false;
       day = today;
+      if(pane==='log')restoreTrainingContext();
       resetChoice();
       return true;
     }
@@ -2466,14 +2508,15 @@
       if (set) edit(set);
     });
     controls['show-log'].addEventListener('click', () => {
-      if(pane==='log')return;
-      const keepDate=pane==='health'||pane==='measurements';
+      if(pane==='log'&&day===localDate()&&!viewingArchived)return;
       if (viewingArchived) selectProfile(activeProfiles()[0]?.id ?? '');
       showPane('log');
-      if(keepDate)render();else changeDate(localDate(),true);
+      day=localDate();followsToday=true;
+      restoreTrainingContext();
+      resetChoice();
     });
     controls['return-today'].addEventListener('click', () => {
-      changeDate(localDate(), true);
+      day=localDate();followsToday=true;restoreTrainingContext();resetChoice();
     });
     get('pick-map').addEventListener('click', () => {
       if (!canRecord() || day > localDate()) return;
@@ -2482,6 +2525,7 @@
     controls['show-history'].addEventListener('click', () => {
       if (pane === 'history') return;
       const destination = historyDay || latestHistoryDate();
+      saveTrainingContext();
       showPane('history');
       changeDate(destination, false);
     });
@@ -2689,8 +2733,12 @@
     function switchTrainingPerson(id) {
       if (!id || id === profileId || savingSet || savingSport || pendingCount || !activeProfiles().some(p => p.id === id)) return false;
       const keepEntry = pane === 'log' && !controls.entry.hidden;
+      saveTrainingContext();
+      const shared=keepEntry?{movementId,sourceId}:null;
       selectProfile(id);
       historyMove = '';
+      if(pane==='log'){restoreTrainingContext({fallback:shared});}
+      else if(pane==='history'){day=latestHistoryDate();historyDay=day;calendarMonth=day.slice(0,7);}
       resetChoice();
       if (keepEntry) revealEntry();
       else scroll.scrollTop = 0;
@@ -2808,7 +2856,9 @@
         controls['save-set'].disabled = pendingCount > 0;
       }
       if (!saved) return;
-      drafts.delete(key);
+      dropDraft(key);
+      if(!oldSet)writeConvenience(undoKey(set.profileId,set.day),{id:set.id,updatedAt:set.updatedAt});
+      else if(readConvenience()[undoKey(set.profileId,set.day)]?.id===set.id)writeConvenience(undoKey(set.profileId,set.day),null);
       if (profileId !== set.profileId || day !== set.day || movementId !== set.movementId || sourceId !== set.equipmentId) {
         render();
         return;
@@ -2827,6 +2877,7 @@
       const saved = await deleteSet(set);
       if (!saved) return;
       if(readConvenience()[timerKey()]?.setId===set.id)writeConvenience(timerKey(),null);
+      if(readConvenience()[undoKey(set.profileId,set.day)]?.id===set.id)writeConvenience(undoKey(set.profileId,set.day),null);
       resetChoice();
       feedback('已撤销上一组。');
       controls['save-set'].focus({ preventScroll: true });
@@ -3293,7 +3344,7 @@
       if (changed) {
         if (selectedSet && !data.sets.some(entry => entry.id === selectedSet.id)) {
           const obsoleteDraft = draftKey();
-          drafts.delete(obsoleteDraft);
+          dropDraft(obsoleteDraft);
           stopEditing();
           suggestSet();
           restoreDraft();
@@ -3434,12 +3485,10 @@
       if (data.profiles.some(profile => profile.id === savedProfile)) profileId = savedProfile;
     } catch { /* This page can still use the default selection. */ }
     ensureSelectedProfile();
-    const recentSet = todaySets().at(-1);
-    if (recentSet) {
-      movementId = recentSet.movementId;
-      sourceId = pointIdOf(recentSet);
-    }
+    restoreTrainingContext();
+    restoreUndo();
     suggestSet();
+    restoreDraft();
     render();
     updateSyncUi();
     void syncNow();

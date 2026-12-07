@@ -618,9 +618,9 @@
       strip.replaceChildren();
       for (let w = 1; w <= 7; w++) {
         const prog = progressByDow[w];
-        const done = Boolean(prog && (prog.setCount || prog.sportNames?.length || prog.bodyLogged));
+        const done = Boolean(prog && (prog.setCount || prog.sportNames?.length));
         const dayItem = week.days[w];
-        const subText = w === todayDow ? '今天' : (done ? '✓' : (dayItem.isFreeDay ? '自由' : dayItem.category));
+        const subText = w === todayDow ? '今天' : (done ? '已记' : (dayItem.isFreeDay ? '自由' : dayItem.category));
         const btn = node('button', 'plan-week-tab');
         btn.type = 'button';
         btn.setAttribute('role', 'tab');

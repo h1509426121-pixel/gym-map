@@ -1046,3 +1046,12 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 .easy-settings-button span{font-size:.8rem}.easy-app-settings{max-width:min(34rem,calc(100% - 22px));max-height:min(85dvh,760px);overflow:auto;color:var(--ink);background:var(--surface);border:1px solid var(--line)}
 .easy-app-settings .journal-card{margin-top:10px;padding:12px}.easy-app-settings h3{margin:0 0 8px}.easy-app-settings p{margin:8px 0}.easy-app-settings select{min-height:44px;max-width:100%;margin:8px 0;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
 .easy-app-settings textarea{width:100%;min-width:0;margin-top:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+
+/* 2.1: compact, explicit report filters and nonintrusive update indicator */
+.easy-report-filters{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-block:6px 10px;font-size:.84rem}
+.easy-report-filters select,.easy-report-filters input{min-width:0;max-width:100%;min-height:44px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;color:var(--ink);background:var(--surface)}
+#journal-report-custom:not([hidden]){flex:1 1 100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#journal-report-custom label{display:grid;gap:3px;min-width:0}
+.easy-settings-button[data-update="true"]::after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#de9a32;margin-left:4px;vertical-align:middle}
+.journal[data-recording="true"][data-pane="log"] .journal-day-moves{max-height:60px;overflow:auto}
+.easy-muscle-row{grid-template-columns:76px minmax(0,1fr) 44px}
