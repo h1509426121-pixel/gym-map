@@ -1773,7 +1773,7 @@
     });
     function renderRest(){
       const root=get('rest'), t=readConvenience()[timerKey()];
-      root.hidden=pane!=='log'||day!==localDate()||!canRecord()||!t||!Number.isFinite(t.until);
+      root.hidden=pane!=='log'||day!==localDate()||!canRecord()||!t||!Number.isFinite(t.until)||readConvenience().restSeconds===0;
       if(root.hidden)return;
       const remaining=Math.max(0,Math.ceil((t.until-Date.now())/1000));
       get('rest-clock').textContent=remaining?'休息 '+Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0'):'休息计时结束 · 按状态开始下一组';
@@ -1945,7 +1945,10 @@
       const writable = canRecord();
       get('heading').textContent = backfill ? '补记训练' : '今天训练';
       const sportNote = sportsToday.length ? ` · ${sportsToday.length} 项其它运动` : '';
-      controls['log-date'].textContent = `${backfill ? '补记 · ' : ''}${dateLabel(day)} · ${groups.size} 个动作 · ${sets.length} 组${sportNote}`;
+      const timestamps=sets.map(s=>Date.parse(s.recordedAt||'')).filter(Number.isFinite).sort((a,b)=>a-b);
+      const span=timestamps.length>1?Math.round((timestamps.at(-1)-timestamps[0])/60000):0;
+      const durationNote=span>0?' · 记录跨度 '+span+' 分钟':'';
+      controls['log-date'].textContent = `${backfill ? '补记 · ' : ''}${dateLabel(day)} · ${groups.size} 个动作 · ${sets.length} 组${sportNote}${durationNote}`;
       controls['return-today'].hidden = !backfill;
       get('pick-map').hidden = !writable || Boolean(selectedSet);
       get('open-sport').disabled = !writable;
@@ -2017,7 +2020,8 @@
       }
       const improvements=[...current].filter(([k,s])=>old.has(k)&&better(s,old.get(k))).map(([k,s])=>({name:movementName(s),mode:weightTypes[s.mode].name,from:old.get(k).weight,to:s.weight,reps:s.reps,point:pointOf(s)?.code||'',assisted:s.mode==='assisted'}));
       const cats=[...counts].sort((a,b)=>b[1]-a[1]);
-      const lines=[(person()?.name||'未选训练人')+' · 本周 '+start+' 至 '+last,'运动登记 '+days+' 天 · 力量 '+sets.length+' 组 · 其他运动 '+sports.length+' 项','正式 '+formal+' · 未分类 '+unknown+' · 热身 '+warm,'肌群主分类（正式+未分类，不含已标热身）：'+(cats.map(([k,n])=>(GymCatalog.categoryNames[k]||k)+' '+n+'组').join('、')||'暂无'), '同器械、同计重、同次数历史改善：'+(improvements.map(x=>x.name+' '+x.point+' '+x.mode+' '+x.from+'→'+x.to+'kg × '+x.reps).join('；')||'暂无可比改善')];
+      const rawRows=sets.slice().sort((a,b)=>a.day.localeCompare(b.day)).map(s=>s.day+' · '+movementName(s)+' · '+(pointOf(s)?.code||'未标器械')+' · '+setText(s)+' · '+(s.setType==='work'?'正式':s.setType==='warmup'?'热身':'未分类'));
+      const lines=[(person()?.name||'未选训练人')+' · 本周 '+start+' 至 '+last,'运动登记 '+days+' 天 · 力量 '+sets.length+' 组 · 其他运动 '+sports.length+' 项','正式 '+formal+' · 未分类 '+unknown+' · 热身 '+warm,'肌群主分类（正式+未分类，不含已标热身）：'+(cats.map(([k,n])=>(GymCatalog.categoryNames[k]||k)+' '+n+'组').join('、')||'暂无'), '同器械、同计重、同次数历史改善：'+(improvements.map(x=>x.name+' '+x.point+' '+x.mode+' '+x.from+'→'+x.to+'kg × '+x.reps).join('；')||'暂无可比改善'),'','逐组原始记录：',...rawRows,'','其它运动：',...sports.slice().sort((a,b)=>a.day.localeCompare(b.day)).map(s=>s.day+' · '+sportText(s))];
       return {lines,days,sets,formal,unknown,warm,cats,improvements,start,last};
     }
     function renderWeekReport(){
@@ -2028,7 +2032,7 @@
       box.append(node('p','journal-history-meta','正式 '+r.formal+' · 未分类 '+r.unknown+' · 热身 '+r.warm+'（未分类不等同有效组）'));
       for(const [category,n] of r.cats){const row=node('div','easy-muscle-row');const bar=node('progress');bar.max=Math.max(1,r.formal+r.unknown);bar.value=n;bar.setAttribute('aria-label',category+'记录组数');row.append(node('span',null,GymCatalog.categoryNames[category]||category),bar,node('span',null,n+'组'));box.append(row);}
       if(r.improvements.length){box.append(node('h4',null,'同条件历史改善'));for(const x of r.improvements)box.append(node('p','journal-history-meta',x.name+' '+x.point+' · '+x.mode+' '+x.from+' → '+x.to+'kg × '+x.reps+(x.assisted?'（助力降低）':'')));}
-      get('week-copy').disabled=!person();get('week-text').hidden=true;
+      get('week-copy').disabled=!person();if(get('week-text').dataset.profile!==profileId){get('week-text').hidden=true;get('week-text').dataset.profile=profileId;}
     }
     get('week-copy').addEventListener('click',async()=>{const value=makeWeekReport().lines.join('\n');try{await navigator.clipboard.writeText(value);get('week-copy').textContent='已复制周报';setTimeout(()=>{get('week-copy').textContent='复制周报给 GPT';},1800);}catch{const area=get('week-text');area.value=value;area.hidden=false;area.focus();area.select();}});
     function renderHistory() {
@@ -2764,6 +2768,8 @@
         setType:oldSet?.setType ?? 'unknown',rir:get('rir').value===''?null:get('rir').valueAsNumber,
         updatedAt: newId(),
       };
+      if(oldSet?.recordedAt)set.recordedAt=oldSet.recordedAt;
+      else if(!oldSet&&day===localDate())set.recordedAt=new Date().toISOString();
       if (oldSet?.note) set.note = oldSet.note;
       if (!oldSet && weightTypes[mode].field && set.weight === null) {
         feedback('请填写本组实际重量；空杆或自重请选择对应计重方式。', true);
@@ -2809,7 +2815,7 @@
       }
       stopEditing();
       lastSaved = oldSet ? null : set;
-      if(!oldSet&&set.day===localDate())writeConvenience(timerKey(),{until:Date.now()+90000,setId:set.id});
+      if(!oldSet&&set.day===localDate()){const seconds=readConvenience().restSeconds??90;if(seconds>0)writeConvenience(timerKey(),{until:Date.now()+seconds*1000,setId:set.id});else writeConvenience(timerKey(),null);}
       suggestSet(set.mode);
       render();
       feedback(oldSet ? '✓ 修改已保存' : `✓ 第 ${activeSets().length} 组已保存 · 肌肉到账`);

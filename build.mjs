@@ -10,6 +10,7 @@ const sources = {
   '/* PLANS */': 'src/plans.js',
   '/* JOURNAL */': 'src/journal.js',
   '/* MAP */': 'src/map.js',
+  '/* APP SETTINGS */': 'src/app-settings.js',
 };
 
 let page = read('src/index.html');

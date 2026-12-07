@@ -6,7 +6,7 @@ let browser;
 try{
  for(let i=0;i<30;i++){try{if((await fetch('http://127.0.0.1:8765/')).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
  browser=await chromium.launch({headless:true});
- const context=await browser.newContext({viewport:{width:360,height:800},isMobile:true,deviceScaleFactor:2,hasTouch:true});
+ const context=await browser.newContext({viewport:{width:360,height:800},isMobile:true,deviceScaleFactor:2,hasTouch:true,serviceWorkers:'block'});
  // Never access the live data service. All network requests outside the fixture origin are blocked.
  await context.route('**/*',route=>{
   const url=new URL(route.request().url());
@@ -58,6 +58,24 @@ try{
  await el('view-journal').click();
  await el('journal-log').waitFor({state:'visible'});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+ await el('easy-open-settings').click();
+ await el('easy-settings-dialog').waitFor({state:'visible'});
+ await el('easy-rest-duration').selectOption('0');
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('easy-pro-convenience-v1')).restSeconds),0);
+ await el('easy-check-update').click();
+ await page.waitForFunction(()=>document.querySelector('#easy-version-status').textContent.includes('当前在线版本'));
+ await el('easy-close-settings').click();
+ await el('journal-rest').waitFor({state:'hidden'});
  assert.deepEqual(errors,[]);
  console.log('Mobile flow passed: boot, recording, default reps, per-user timer and records, week report, body, plan, health, map, navigation and overflow.');
+ // Separate no-data context for offline shell verification. External requests are never allowed.
+ const offline=await browser.newContext({viewport:{width:360,height:800},serviceWorkers:'allow'});
+ await offline.route('**/*',route=>{const u=new URL(route.request().url());if(u.origin==='http://127.0.0.1:8765')return route.continue();if(u.pathname.endsWith('/rpc/gym_pull'))return route.fulfill({json:{items:[],server_seq:0}});return route.abort();});
+ const p=await offline.newPage();await p.goto('http://127.0.0.1:8765/');
+ await p.waitForFunction(()=>!!navigator.serviceWorker.controller,{},{timeout:30000});
+ await offline.setOffline(true);await p.reload();
+ assert.equal(await p.locator('#view-journal').getAttribute('aria-pressed'),'true');
+ await p.locator('#easy-open-settings').click();
+ assert.match(await p.locator('#easy-offline-label').textContent(),/网络离线/);
+ console.log('Offline cached shell reload passed.');
 }finally{await browser?.close();server.kill();}
