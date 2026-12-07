@@ -297,6 +297,8 @@
     let lastSaved = null;
     let deleteId = null;
     let editingSport = null;
+    let sportContext = null;
+    let savingSport = false;
     let sportDeleteId = null;
     let profileEditId = '';
     let statusTimer;
@@ -1414,8 +1416,8 @@
     }
 
     function chooseMovement(id, pointId) {
-      movementId = id;
-      const lastToday = todaySets().findLast(set => set.movementId === id);
+      movementId = aliases.get(id) ?? id;
+      const lastToday = todaySets().findLast(set => set.movementId === movementId);
       sourceId = pointId ?? (lastToday ? pointIdOf(lastToday) : planPointFor(id)?.id ?? pointIdOf({ movementId: id }));
       if (controls.picker.open) controls.picker.close();
       resetChoice();
@@ -1464,7 +1466,7 @@
 
     function suggestSet(preferredMode) {
       const previous=priorSets(),inUse=activeSets().filter(samePoint).at(-1);
-      const mode=preferredMode??inUse?.mode??points.get(sourceId)?.weightMode??movement(movementId)?.mode??lastDaySets(previous.filter(samePoint)).at(-1)?.mode??'total';
+      const mode=preferredMode??inUse?.mode??lastDaySets(previous.filter(samePoint)).at(-1)?.mode??points.get(sourceId)?.weightMode??movement(movementId)?.mode??'total';
       controls.mode.value=mode;
       const sameDay=activeSets().filter(comparable),prev=lastDaySets(previous.filter(comparable));
       const sample=sameDay.at(-1)??prev[sameDay.length]??prev.at(-1);
@@ -1744,8 +1746,9 @@
     }
 
     function openSportForm(prefillName = '', sportToEdit = null) {
-      if (!canRecord()) return;
+      if (!canRecord() || savingSport) return;
       editingSport = sportToEdit;
+      sportContext = { profileId, day };
       sportDeleteId = null;
       const box = get('sport-entry');
       box.hidden = false;
@@ -1766,17 +1769,28 @@
       get('sport-name').focus({ preventScroll: true });
     }
 
-    function closeSportForm() {
+    function clearSportForm() {
       editingSport = null;
+      sportContext = null;
+      sportDeleteId = null;
       get('sport-entry').hidden = true;
       get('cancel-sport-edit').hidden = true;
       feedback('', false, get('sport-feedback'));
+    }
+
+    function closeSportForm() {
+      if (savingSport) return;
+      clearSportForm();
       renderLog();
     }
 
     function renderPlanBanner() {
       const banner = get('plan-banner');
       if (!banner) return;
+      const expanded = banner.querySelector('.plan-today-details')?.open ?? false;
+      const viewKey = JSON.stringify([profileId,day]);
+      const keepExpanded = banner.dataset.viewKey === viewKey && expanded;
+      banner.dataset.viewKey = viewKey;
       banner.replaceChildren();
       const profile = person();
       if (!profile || !canRecord()) {
@@ -1799,7 +1813,7 @@
         const moves=dayPlan.moves.map(move=>{
           const target=String(move.target??'').match(/(\d+)\s*组/);
           const planned=target?Number(target[1]):null;
-          const done=todaySets().filter(set=>(set.movementId===move.id||set.movementId===move.altId)&&Number.isInteger(set.reps)&&set.reps>0).length;
+          const done=todaySets().filter(set=>(set.movementId===(aliases.get(move.id)??move.id)||set.movementId===(aliases.get(move.altId)??move.altId))&&Number.isInteger(set.reps)&&set.reps>0).length;
           return {move,planned,done};
         });
         const known=moves.every(x=>x.planned!==null&&x.planned>0);
@@ -1828,7 +1842,7 @@
         };
         if(movementId){
           if(next&&next.move.id!==movementId&&next.move.altId!==movementId){const shortcut=node('button','journal-primary plan-next-move','下一项建议 · '+next.move.name);shortcut.type='button';shortcut.dataset.planMove=next.move.id;if(next.move.pointId)shortcut.dataset.planPoint=next.move.pointId;banner.append(shortcut);}
-          const details=node('details','plan-today-details');details.append(node('summary',null,'全部今日动作'));const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));details.append(list);banner.append(details);
+          const details=node('details','plan-today-details');details.open=keepExpanded;details.append(node('summary',null,'全部今日动作'));const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));details.append(list);banner.append(details);
         }else{const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));banner.append(list);if(next){const b=node('button','journal-primary plan-next-move','开始训练 · '+next.move.name);b.type='button';b.dataset.planMove=next.move.id;if(next.move.pointId)b.dataset.planPoint=next.move.pointId;banner.append(b);}}
       } else if(dayPlan.isFreeDay){banner.append(node('p','journal-history-meta','今天自由安排，休息或自主运动均可。'));}
     }
@@ -2047,6 +2061,7 @@
         suggestSet();
         restoreDraft();
       }
+      if (sportContext && (sportContext.profileId !== profileId || sportContext.day !== day || !canRecord())) clearSportForm();
       renderOptions();
       renderLog();
       renderHistory();
@@ -2096,6 +2111,7 @@
     }
 
     function resetChoice() {
+      if (sportContext && (sportContext.profileId !== profileId || sportContext.day !== day)) clearSportForm();
       deleteId = null;
       lastSaved = null;
       ensureSelectedProfile();
@@ -2431,7 +2447,15 @@
     });
     get('sport-form').addEventListener('submit', async event => {
       event.preventDefault();
-      if (!canRecord()) return;
+      if (savingSport || pendingCount || !canRecord()) return;
+      if (!sportContext || sportContext.profileId !== profileId || sportContext.day !== day || (editingSport && (editingSport.profileId !== profileId || editingSport.day !== day))) {
+        clearSportForm();
+        renderLog();
+        feedback('训练人或日期已切换，请重新填写其它运动。', true);
+        return;
+      }
+      if (updateToday()) { feedback('日期已切换到今天，请重新填写。', true); return; }
+      if (day > localDate()) { feedback('不能记录未来日期。', true, get('sport-feedback')); return; }
       const sportName = get('sport-name').value.trim();
       if (!sportName) {
         feedback('请填写或选择运动项目。', true, get('sport-feedback'));
@@ -2454,8 +2478,10 @@
       const targetProfile = profileId, targetDate = day;
       const wasEditing = Boolean(originalSport);
       const updatedAt = newId();
+      savingSport = true;
       get('save-sport').disabled = true;
-      const saved = await persist(next => {
+      let saved;
+      try { saved = await persist(next => {
         if (!activeProfiles(next).some(profile => profile.id === targetProfile)) {
           throw new JournalError('训练人已变动，请刷新后重试。');
         }
@@ -2474,13 +2500,13 @@
         if (wasEditing && (idx < 0 || next.sports[idx].updatedAt !== originalSport.updatedAt)) throw new JournalError('这条运动已被修改或删除，请重新查看后操作。');
         if (idx >= 0) next.sports[idx] = entry;
         else next.sports.push(entry);
-      }, get('sport-feedback'));
-      get('save-sport').disabled = false;
+      }, get('sport-feedback')); } finally {
+        savingSport = false;
+        get('save-sport').disabled = false;
+      }
       if (!saved) return;
       if (profileId !== targetProfile || day !== targetDate) { render(); return; }
-      editingSport = null;
-      get('sport-entry').hidden = true;
-      get('cancel-sport-edit').hidden = true;
+      clearSportForm();
       render();
       feedback(wasEditing ? '已修改其它运动记录。' : `已记入${sportName}。`);
     });
@@ -3167,13 +3193,15 @@
       else runMerge();
       if (changed) {
         if (selectedSet && !data.sets.some(entry => entry.id === selectedSet.id)) {
+          const obsoleteDraft = draftKey();
+          drafts.delete(obsoleteDraft);
           stopEditing();
+          suggestSet();
+          restoreDraft();
           feedback('这组记录已被另一台设备删除。', true);
         }
         if (editingSport && !data.sports.some(entry => entry.id === editingSport.id)) {
-          editingSport = null;
-          get('sport-entry').hidden = true;
-          get('cancel-sport-edit').hidden = true;
+          clearSportForm();
           feedback('这条其它运动已被另一台设备删除。', true);
         }
         render();
