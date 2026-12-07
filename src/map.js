@@ -584,7 +584,7 @@
 
   function updateNavigation() {
     const pane=journal.dataset.pane, visible=!journal.hidden;
-    const recording=visible&&pane==='log'&&!byId('journal-entry').hidden;
+    const recording=visible&&pane==='log'&&(!byId('journal-entry').hidden||!byId('journal-sport-entry').hidden);
     const app=document.querySelector('.app');app.dataset.recording=String(recording);
     document.querySelector('.view-switch').hidden=recording;
     byId('journal-person-dock').hidden=!recording;
@@ -601,6 +601,7 @@
   let mapOrigin=null;const mapPointers=new Set();
   function setView(showJournal, item, moveId, recordDay, destination) {
     if(GymJournal.writing())return;
+    if(showJournal&&destination&&!item&&!journal.hidden&&journal.dataset.pane===destination)return;
     if(!showJournal&&!journal.hidden){mapOrigin=GymJournal.captureUpdateState();if(journal.dataset.pane==='log'&&!byId('journal-entry').hidden)GymJournal.finishRecording();}
     hideSearchResults();
     mapPanel.hidden=showJournal;
@@ -627,8 +628,8 @@
   });
   const primaryIds=['view-data','view-journal','view-health'];
   const primaryIndex=()=>{const p=journal.dataset.pane;return p==='health'?2:['history','measurements'].includes(p)?0:1;};
-  GymCatalog.attachSwipe?.(document.querySelector('.main'),{surface:journal,canStart:e=>!journal.hidden&&document.querySelector('.app').dataset.recording!=='true'&&!GymJournal.writing()&&!document.querySelector('dialog[open]')&&!e.target.closest('input,textarea,select,[contenteditable],.journal-calendar,.journal-history-day,.plan-week-strip,.health-date-line,.journal-trend-content,.measure-chart,.details-moves,.journal-entry,.journal-sport-entry')&&!document.activeElement?.matches('input,textarea,select,[contenteditable]'),canHorizontal:dx=>primaryIndex()+(dx<0?1:-1)>=0&&primaryIndex()+(dx<0?1:-1)<3,onHorizontal:delta=>{const next=primaryIndex()+delta;if(next>=0&&next<3){byId(primaryIds[next]).click();GymCatalog.animateSlide?.(journal,delta);}}});
-  svg.addEventListener('pointerdown',e=>mapPointers.add(e.pointerId));for(const ev of ['pointerup','pointercancel'])window.addEventListener(ev,e=>mapPointers.delete(e.pointerId));
+  GymCatalog.attachSwipe?.(document.querySelector('.main'),{surface:journal,canStart:e=>!journal.hidden&&document.querySelector('.app').dataset.recording!=='true'&&!GymJournal.writing()&&!document.querySelector('dialog[open]')&&!e.target.closest('button,a,summary,input,textarea,select,[contenteditable],.journal-calendar,.journal-history-day,.plan-week-strip,.health-date-line,.journal-trend-content,.measure-chart,.details-moves,.journal-entry,.journal-sport-entry')&&!document.activeElement?.matches('input,textarea,select,[contenteditable]'),canHorizontal:dx=>primaryIndex()+(dx<0?1:-1)>=0&&primaryIndex()+(dx<0?1:-1)<3,onHorizontal:delta=>{const next=primaryIndex()+delta;if(next>=0&&next<3){byId(primaryIds[next]).click();GymCatalog.animateSlide?.(journal,delta);}}});
+  svg.addEventListener('pointerdown',e=>mapPointers.add(e.pointerId));for(const ev of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(ev,e=>mapPointers.delete(e.pointerId),true);window.addEventListener('blur',()=>mapPointers.clear());document.addEventListener('visibilitychange',()=>{if(document.hidden)mapPointers.clear();});
   byId('view-plan').addEventListener('click',()=>{setMapRecordDay();setView(true,undefined,undefined,undefined,'plan');});
   byId('view-data').addEventListener('click',()=>{setMapRecordDay();setView(true,undefined,undefined,undefined,'history');});
   byId('view-health').addEventListener('click',()=>{

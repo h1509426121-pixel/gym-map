@@ -879,7 +879,7 @@
       const healthInsights=get('health-insights');healthInsights.append(el('sleep-card'),el('review-details'));
       el('settings').closest('.health-card').after(el('food-card'),el('water-card'));
       const nutritionSettings=node('details','ep-nutrition-settings');nutritionSettings.id='health-nutrition-settings';nutritionSettings.append(node('summary',null,'营养设置'),el('settings'),el('manual-details'));root.append(nutritionSettings);
-      el('food-library').prepend(el('recent-chips'));
+      el('food-library').querySelector('summary').after(el('recent-chips'));
       let active = '', healthDate = localDate(), state = {}, current = null, storageOk = true, waterUndo = null, lastToday='', mealUndo=null, editingFood=null;
       const healthDraftKey='easy-pro-health-drafts-v1';
       let savedDrafts={};try{savedDrafts=JSON.parse(localStorage.getItem(healthDraftKey)||'{}')||{};}catch{}
@@ -2070,7 +2070,7 @@
       const backfill=backfillMode;
       const writable = canRecord();
       get('heading').textContent = backfill ? '补记训练' : '今天训练';
-      get('heading').classList.toggle('ep-visually-hidden',!backfill);
+      get('heading').hidden=!backfill;
       const sportNote = sportsToday.length ? ` · ${sportsToday.length} 项其它运动` : '';
       const timestamps=sets.map(s=>Date.parse(s.recordedAt||'')).filter(Number.isFinite).sort((a,b)=>a-b);
       const span=timestamps.length>1?Math.round((timestamps.at(-1)-timestamps[0])/60000):0;
@@ -2285,7 +2285,7 @@
       controls['export-day'].textContent = historyMove ? '导出筛选结果 CSV' : '导出当天 CSV';
       get('history-prev').disabled = !adjacentHistoryDay(-1);
       get('history-next').disabled = !adjacentHistoryDay(1);
-      get('backfill').disabled = !dateSelected || !canRecord() || historyDate > localDate();
+      get('backfill').disabled = !dateSelected || !canRecord() || historyDate > localDate();get('backfill').textContent=count||sportsOnDay.length?'添加记录':'补记这一天';
     }
 
     function render() {

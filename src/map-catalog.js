@@ -164,7 +164,8 @@
       event.stopPropagation();
     }, true);
     target.addEventListener('pointerdown', event => {
-      if (event.pointerType === 'mouse' || event.button > 0 || event.isPrimary===false) return;
+      if(event.isPrimary===false){if(swipe)finishSwipe({pointerId:swipe.id,type:'pointercancel'});return;}
+      if (event.pointerType === 'mouse' || event.button > 0) return;
       if (event.target.closest('input, select, textarea')) return;
       if (canStart && !canStart(event)) return;
       swipe = {
@@ -226,7 +227,7 @@
     window.addEventListener('pointerup', finishSwipe);
     window.addEventListener('pointercancel', finishSwipe);
     target.addEventListener('lostpointercapture',e=>{if(swipe?.id===e.pointerId)finishSwipe({pointerId:e.pointerId,type:'pointercancel'});});
-    window.addEventListener('blur',()=>{if(swipe)finishSwipe({pointerId:swipe.id,type:'pointercancel'});});
+    window.addEventListener('blur',()=>{if(swipe)finishSwipe({pointerId:swipe.id,type:'pointercancel'});});document.addEventListener('visibilitychange',()=>{if(document.hidden&&swipe)finishSwipe({pointerId:swipe.id,type:'pointercancel'});});
   }
 
   window.GymCatalog = { annotate, labelSvg, labelFloor, categoryNames, movements, location, attachSwipe, animateSlide };

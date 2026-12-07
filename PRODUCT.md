@@ -24,3 +24,6 @@ Keep three tabs, shared-device editing, original record IDs and schema 1. New ex
 
 ## 3.8.0
 Three primary tabs: data, training, nutrition. PWA back uses a single history guard; retain record drafts and map origin. Plan completion reflects valid registered sets against current target, including alternatives; no forced extras. Shared defaults with rare goal-specific substitutions; explicit day overrides remain. Archived/legacy cleanup requires explicit selection/confirmation by ID; active people are protected. Haptics optional, only after successful local write. Health cloud sync remains deferred. No schema changes.
+
+## 3.8.1 UI contract
+Use EasyInteraction.choices for all single-select form fields; the actual select remains the source of truth, with dynamic options and accessible custom dialog. No native popup styling as the default. Keep ordinary pan-y and map-specific zoom; retain system accessibility font scaling. Every selected tab has a visible static fallback. Ensure scroll-end visibility, no clipped labels, and cancel multi-pointer gestures. Verify mobile navigation and input behavior; don't equate Pages delivery with passing regression.
