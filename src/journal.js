@@ -44,6 +44,7 @@
     { id: 'preset:goblet-squat', name: '哑铃高脚杯深蹲', mode: 'dumbbell' },
     { id: 'preset:dumbbell-romanian-deadlift', name: '哑铃罗马尼亚硬拉', mode: 'dumbbell' },
     { id: 'preset:leg-extension', name: '坐姿腿屈伸', mode: 'total' },
+    { id: 'preset:seated-leg-curl', name: '坐姿腿弯举', mode: 'total' },
     { id: 'preset:pec-deck-fly', name: '器械夹胸', mode: 'total' },
     { id: 'preset:machine-reverse-fly', name: '反向飞鸟', mode: 'total' },
     { id: 'preset:barbell-row', name: '杠铃俯身划船' },
@@ -1450,7 +1451,12 @@
       controls.mode.value=mode;
       const sameDay=activeSets().filter(comparable),prev=lastDaySets(previous.filter(comparable));
       const sample=sameDay.at(-1)??prev[sameDay.length]??prev.at(-1);
-      populate(sample,mode,sameDay.length?'已填入今天上一组的数值':sample?'已填入上次训练参考':'');
+      const timed = Boolean(movement(movementId)?.timed);
+      populate(sample,mode,sameDay.length?'已填入今天上一组的参考值':sample?'已填入上次训练参考':'');
+      if (!timed) {
+        controls.reps.value = '12';
+        showValueOrigin(sample ? '重量沿用训练参考，次数默认 12 次，可修改' : '次数默认 12 次，可修改');
+      }
     }
 
     function renderLast() {
