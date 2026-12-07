@@ -9,8 +9,8 @@ jobs:
   regression:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
       - name: Verify source syntax and generated page
@@ -19,6 +19,11 @@ jobs:
           node build.mjs
           git diff --exit-code -- dist/index.html dist/version.json
           node --test tests/*.test.mjs
+      - name: Verify release metadata and workflow configuration
+        run: |
+          python3 -m unittest discover -s tests -p 'test_release_checks.py'
+          python3 ops/release_checks.py web dist
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 -color .github/workflows/android-release.yml .github/workflows/publish-pages.yml
       - name: Install browser test runner
         run: |
           npm install --no-save --package-lock=false playwright@1.51.1
