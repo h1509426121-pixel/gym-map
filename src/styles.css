@@ -971,3 +971,21 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 @media(prefers-color-scheme:dark){.plan-move-tile[data-complete="true"] .plan-move-mark{color:#99d6b4}}
 @media(min-width:720px){.journal-tabs{flex:1 1 18rem;max-width:26rem}.plan-move-label small{font-size:.8rem}}
 @media(max-width:360px){.journal-tabs button{font-size:.75rem}.plan-move-label strong{font-size:.86rem}.plan-alternate{padding-inline:6px}}
+
+/* Phone-first training controls: preserve finger targets and readable numeric inputs. */
+.journal-dock-context{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
+.journal-dock-context .journal-record-context{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.35}
+.journal-dock-switch{flex:none;min-height:44px;max-width:45%;overflow-wrap:anywhere;padding-inline:10px}
+.journal-plusminus input{min-width:0}
+.journal-entry-dock .journal-primary{min-height:48px}
+@media(max-width:41.99rem){
+  .journal-weights{grid-template-columns:repeat(auto-fit,minmax(min(8.5rem,100%),1fr))}
+  .journal-scroll{scroll-padding-block:10px}
+  .journal-entry-dock .journal-save-feedback .journal-quiet{min-height:44px}
+  .journal-plusminus button{touch-action:manipulation}
+  .journal-entry-actions button{touch-action:manipulation}
+}
+@media(max-width:350px){
+  .app{padding-left:calc(10px + var(--safe-left));padding-right:calc(10px + var(--safe-right))}
+  .journal-weights{grid-template-columns:1fr}
+}
