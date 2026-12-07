@@ -308,10 +308,6 @@
 
     element.innerHTML = `
       <div class="journal-toolbar">
-        <div class="journal-profile">
-          <div id="journal-profile" class="journal-profile-choices" role="group" aria-label="训练人"></div>
-          <button class="journal-quiet" type="button" id="journal-manage-profiles" aria-label="管理训练人" aria-haspopup="dialog">管理</button>
-        </div>
         <nav class="journal-tabs" aria-label="训练记录">
           <button id="journal-show-log" type="button" aria-pressed="true" aria-controls="journal-log">记训练</button>
           <button id="journal-show-plan" type="button" aria-pressed="false" aria-controls="journal-plan-panel">周计划</button>
@@ -457,7 +453,7 @@
             <details class="journal-set-extras"><summary>剩余次数 RIR（选填）</summary><div class="journal-field"><label for="journal-rir">还能做几次</label><input id="journal-rir" type="number" min="0" max="10" step="1" inputmode="numeric" placeholder="未记录"></div></details>
             <div id="journal-actions-slot">
               <div id="journal-entry-dock" class="journal-entry-dock" hidden>
-                <div class="journal-dock-context"><p class="journal-record-context" id="journal-record-context"></p><div class="journal-dock-people" id="journal-dock-switch" role="group" aria-label="切换训练人" hidden></div></div>
+                <p class="journal-record-context" id="journal-record-context"></p>
                 <div class="journal-actions journal-entry-actions">
                   <button class="journal-primary" id="journal-save-set" type="submit" form="journal-set-form">完成第 1 组</button>
                   <button class="journal-quiet" id="journal-cancel-edit" type="button" hidden>取消编辑</button>
@@ -577,7 +573,11 @@
           <p class="journal-feedback" id="journal-correction-feedback" role="status" aria-live="polite"></p>
         </form>
       </dialog>
-      <p class="journal-device-note" id="journal-device-note">训练记录自动云端同步，并保留当前浏览器本地缓存</p>`;
+      <p class="journal-device-note" id="journal-device-note">训练记录自动云端同步，并保留当前浏览器本地缓存</p>
+      <footer class="journal-person-dock" id="journal-person-dock" aria-label="训练人">
+        <div id="journal-profile" class="journal-profile-choices" role="group" aria-label="选择训练人"></div>
+        <button class="journal-quiet journal-people-manage" type="button" id="journal-manage-profiles" aria-label="添加或管理训练人" aria-haspopup="dialog">＋<span>管理</span></button>
+      </footer> `;
 
     const scroll = node('div', 'journal-scroll');
     scroll.id = 'journal-scroll';
@@ -599,6 +599,8 @@
       'sync-status', 'sync-now', 'device-note',
     ].map(name => [name, get(name)]));
     const dock = get('entry-dock');
+    const personDock = get('person-dock');
+    element.append(personDock);
     const compact = window.matchMedia('(max-width: 41.99rem)');
 
     function updateKeyboardInset() {
@@ -613,7 +615,10 @@
 
     function placeRecordActions() {
       const destination = compact.matches ? element : get('actions-slot');
-      if (dock.parentElement !== destination) destination.append(dock);
+      if (dock.parentElement !== destination) {
+        if (destination === element) element.insertBefore(dock, personDock);
+        else destination.append(dock);
+      }
       updateKeyboardInset();
     }
 
@@ -1276,15 +1281,27 @@
 
     function renderOptions() {
       const profiles = activeProfiles();
-      const focusedId = controls.profile.contains(document.activeElement) && document.activeElement.dataset.profileId;
-      const buttons = profiles.map(profile => {
-        const button = rowButton(profile.name, 'profileId', profile.id);
-        button.setAttribute('aria-pressed', String(profile.id === profileId));
-        return button;
-      });
-      controls.profile.replaceChildren(...buttons);
-      if (!buttons.length) controls.profile.append(node('span', 'journal-history-meta', '暂无训练人'));
-      buttons.find(button => button.dataset.profileId === focusedId)?.focus({ preventScroll: true });
+      const signature = JSON.stringify([profileId, viewingArchived, profiles.map(p => [p.id,p.name])]);
+      if (controls.profile.dataset.signature === signature) return;
+      controls.profile.dataset.signature = signature;
+      controls.profile.replaceChildren();
+      if (!profiles.length) {
+        controls.profile.append(node('span', 'journal-history-meta', '请添加训练人'));
+      } else if (profiles.length <= 3 && !viewingArchived) {
+        for (const profile of profiles) {
+          const button = rowButton(profile.name, 'profileId', profile.id);
+          button.title = profile.name;
+          button.setAttribute('aria-pressed', String(profile.id === profileId));
+          controls.profile.append(button);
+        }
+      } else {
+        const select = node('select', 'journal-person-select');
+        select.setAttribute('aria-label', '当前训练人，点击切换');
+        if (viewingArchived) appendOption(select, '', (person()?.name ?? '旧记录') + '（归档）');
+        for (const profile of profiles) appendOption(select, profile.id, profile.name);
+        select.value = viewingArchived ? '' : profileId;
+        controls.profile.append(select);
+      }
     }
 
     function selectProfile(id) {
@@ -2094,18 +2111,6 @@
       const date = day === localDate() ? '今天' : dateLabel(day);
       const point = points.get(sourceId);
       get('record-context').textContent = [name, date, point?.code ?? '未标器械'].join(' · ');
-      const profiles = activeProfiles();
-      const quickSwitch = get('dock-switch');
-      quickSwitch.hidden = profiles.length < 2 || !canRecord() || Boolean(selectedSet);
-      const signature = JSON.stringify([profileId, profiles.map(p => [p.id,p.name])]);
-      if (quickSwitch.dataset.signature !== signature) {
-        quickSwitch.dataset.signature = signature;
-        quickSwitch.replaceChildren(...profiles.map(profile => {
-          const button = rowButton(profile.name, 'profileId', profile.id);
-          button.setAttribute('aria-pressed', String(profile.id === profileId));
-          return button;
-        }));
-      }
       const action = selectedSet ? '保存修改' : `保存第 ${activeSets().length + 1} 组`;
       controls['save-set'].textContent = `为${name}${day === localDate() ? '' : `补记 ${date} `}${action}`;
     }
@@ -2600,20 +2605,24 @@
       controls['movement-form'].reset();
       chooseMovement(item.id, pickerPoint?.id);
     });
-    get('dock-switch').addEventListener('click', event => {
-      const id = event.target.closest('button[data-profile-id]')?.dataset.profileId;
-      if (!id || id === profileId || savingSet || pendingCount || selectedSet || !activeProfiles().some(p => p.id === id)) return;
+    function switchTrainingPerson(id) {
+      if (!id || id === profileId || savingSet || savingSport || pendingCount || !activeProfiles().some(p => p.id === id)) return false;
+      const keepEntry = pane === 'log' && !controls.entry.hidden;
       selectProfile(id);
       historyMove = '';
       resetChoice();
-      revealEntry();
-    });
+      if (keepEntry) revealEntry();
+      else scroll.scrollTop = 0;
+      return true;
+    }
     controls.profile.addEventListener('click', event => {
       const button = event.target.closest('button[data-profile-id]');
-      if (!button || button.dataset.profileId === profileId || savingSet || pendingCount || !activeProfiles().some(p => p.id === button.dataset.profileId)) return;
-      selectProfile(button.dataset.profileId);
-      historyMove = '';
-      resetChoice();
+      if (button) switchTrainingPerson(button.dataset.profileId);
+    });
+    controls.profile.addEventListener('change', event => {
+      if (event.target.matches('.journal-person-select') && !switchTrainingPerson(event.target.value)) {
+        event.target.value = viewingArchived ? '' : profileId;
+      }
     });
     controls['history-movement'].addEventListener('change', () => {
       historyMove = controls['history-movement'].value;
