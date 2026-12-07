@@ -7,6 +7,7 @@ const sources = {
   '/* STYLES */': 'src/styles.css',
   '/* CATALOG */': 'src/map-catalog.js',
   '/* MEASUREMENTS */': 'src/measurements.js',
+  '/* PLANS */': 'src/plans.js',
   '/* JOURNAL */': 'src/journal.js',
   '/* MAP */': 'src/map.js',
 };
