@@ -10,7 +10,7 @@
 </style>
 </head>
 <body><main>
-<header><a href="./">← 返回健身网站</a><span class="tag">独立测试 · V02</span></header>
+<header><a href="./">← 返回健身网站</a><span class="tag">独立测试 · V03</span></header>
 <section class="intro"><small>CHATGPT 维护验证 / 02</small><h1>每日健康目标</h1><p class="muted">修改身体参数，即时查看估算结果。以下是匿名演示数据，不连接正式记录。</p></section>
 <div class="layout">
 <section class="panel" aria-labelledby="profile"><h2 id="profile">身体参数</h2>
@@ -18,7 +18,7 @@
 <label>体重（kg）<input id="weight" type="number" min="30" max="250" step="0.1" value="70" required></label>
 <label>身高（cm）<input id="height" type="number" min="120" max="220" step="0.1" value="175" required></label>
 <label>性别（代谢公式）<select id="sex"><option value="m">男</option><option value="f">女</option></select></label>
-<label>年龄（选填）<input id="age" type="number" min="18" max="100" step="1" placeholder="留空按30岁估算"></label>
+
 <label class="full">活动水平<select id="activity"><option value="1.2">久坐、很少运动</option><option value="1.45" selected>久坐工作＋规律健身</option><option value="1.6">日常活动较多＋规律健身</option><option value="1.75">高活动量</option></select></label>
 <label class="full">健身目标<select id="goal"><option value="0">维持塑形</option><option value="-200">减脂保肌</option><option value="150">增肌增重</option></select></label>
 <label class="full" style="display:flex;align-items:center;gap:8px"><input id="adult" type="checkbox" checked style="width:18px;min-height:18px">普通健康成年人（仅演示）</label>
@@ -33,10 +33,10 @@
 <div class="metric"><small>基础代谢（估算）</small><div><span class="number" id="bmr">—</span><span class="unit">kcal</span></div></div>
 <div class="metric"><small>基础饮水参考</small><div><span class="number" id="waterTarget">—</span><span class="unit">ml</span></div></div>
 <div class="metric"><small>睡眠参考</small><div><span class="number">7–9</span><span class="unit">小时</span></div></div>
-</div><details><summary>计算规则及适用条件</summary><p>采用 Mifflin-St Jeor 公式估算基础代谢，乘活动系数后按目标调整。蛋白质按体重×1.8g，脂肪按热量30%，碳水按剩余热量换算。饮水参考不包含额外出汗补充。年龄缺失按30岁估算。仅供普通健康成年人参考，不作为医疗或个体营养处方。</p></details></section>
+</div><details><summary>计算规则及适用条件</summary><p>采用 Mifflin-St Jeor 公式估算基础代谢，乘活动系数后按目标调整。蛋白质按体重×1.8g，脂肪按热量30%，碳水按剩余热量换算。饮水参考不包含额外出汗补充。采用固定成人代谢参数估算。仅供普通健康成年人参考，不作为医疗或个体营养处方。</p></details></section>
 </div>
 <section class="panel water"><h2>快捷记录 · 饮水演示</h2><div><span id="waterCount" class="number">0</span><span class="unit">ml</span></div><small id="waterHint">本次会话演示，刷新即清空。</small><div class="progress" aria-hidden="true"><span id="bar"></span></div><div class="actions"><button data-add="100">＋100 ml</button><button data-add="250">＋250 ml</button><button data-add="500">＋500 ml</button><button id="undo">撤销</button></div></section>
-<footer class="footer muted">测试标识：CGPT-20261207-PAGES-02 · 不保存、不上传个人数据，不修改正式网站或数据库。</footer>
+<footer class="footer muted">测试标识：CGPT-20261207-PAGES-03 · 不保存、不上传个人数据，不修改正式网站或数据库。</footer>
 </main>
 <script>
 (function(){
@@ -48,12 +48,12 @@ const fmt=n=>Math.round(n).toLocaleString("zh-CN");
 function compute(w,h,a,s,act,goal){const b=10*w+6.25*h-5*a+(s==="m"?5:-161);const k=Math.round((b*act+goal)/50)*50;const p=Math.round(w*1.8);const f=Math.round(k*.3/9);const c=Math.round((k-p*4-f*9)/4);return {b,k,p,f,c};}
 function water(){const sum=history.reduce((a,b)=>a+b,0);$("waterCount").textContent=fmt(sum);$("bar").style.width=target?Math.min(100,100*sum/target)+"%":"0%";$("waterHint").textContent=target?"基础参考 "+fmt(target)+" ml；额外需求视运动与环境调整。":"请先确认适用的成人档案。";$("undo").disabled=!history.length;}
 function refresh(){
- const w=$("weight").valueAsNumber,h=$("height").valueAsNumber,age=$("age").value===""?30:$("age").valueAsNumber,s=$("sex").value;
+ const w=$("weight").valueAsNumber,h=$("height").valueAsNumber,age=30,s=$("sex").value;
  const valid=$("adult").checked&&form.checkValidity()&&Number.isFinite(w)&&Number.isFinite(h)&&Number.isFinite(age);
  if(!valid){["cal","protein","carb","fat","bmr","waterTarget","proteinRange"].forEach(id=>$(id).textContent="—");target=0;$("status").textContent="请确认适用条件，并输入有效参数。";water();return;}
  const r=compute(w,h,age,s,Number($("activity").value),Number($("goal").value));
  if(r.c<0||r.k<=0){["cal","protein","carb","fat","bmr","waterTarget","proteinRange"].forEach(id=>$(id).textContent="—");target=0;$("status").textContent="当前参数组合不适合此简化模型。";water();return;}
- $("cal").textContent=fmt(r.k);$("protein").textContent=fmt(r.p);$("proteinRange").textContent=fmt(w*1.6)+"–"+fmt(w*2)+" g 参考范围";$("carb").textContent=fmt(r.c);$("fat").textContent=fmt(r.f);$("bmr").textContent=fmt(r.b);target=s==="m"?1700:1500;$("waterTarget").textContent=fmt(target);$("status").textContent=$("age").value===""?"年龄未填，暂按30岁估算。":"已按当前档案即时更新。";water();
+ $("cal").textContent=fmt(r.k);$("protein").textContent=fmt(r.p);$("proteinRange").textContent=fmt(w*1.6)+"–"+fmt(w*2)+" g 参考范围";$("carb").textContent=fmt(r.c);$("fat").textContent=fmt(r.f);$("bmr").textContent=fmt(r.b);target=s==="m"?1700:1500;$("waterTarget").textContent=fmt(target);$("status").textContent="已按当前档案即时更新，热量为模型估算。";water();
 }
 form.addEventListener("input",refresh);form.addEventListener("change",refresh);form.addEventListener("reset",()=>setTimeout(refresh,0));
 document.querySelectorAll("[data-add]").forEach(b=>b.addEventListener("click",()=>{history.push(Number(b.dataset.add));water();}));$("undo").addEventListener("click",()=>{history.pop();water();});
