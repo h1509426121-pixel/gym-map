@@ -8,3 +8,6 @@ Second batch: one global person footer including map; settings becomes full-scre
 3.3.2 candidate: page title and local date/context replace the persistent product wordmark. Browse footer and recording footer are mutually exclusive. Header identity supports tap/long press; keep current training person visible in the form. Backfill has explicit amber notice. Validate real keyboard/insets and both themes before release.
 
 3.3.3: remove the rest timer and RIR controls rather than merely disabling them. Keep one save action, no forced finish; use Return for exiting recording. Keep historical fields intact, remove unsolicited health advice from daily view.
+
+## 3.5.0 theme and density
+Pantone 2027 Aqua Splash (14-4812) and WGSN/Coloro 2026 Transformative Teal (092-37-14): #85CED1 and #0F5C63 are third-party screen approximations, not official spot-color conversions. Aqua selection, dark teal action; maintain contrast in both themes. Three tabs, 44px normal controls, 48px primary. Health totals beside the relevant record, no duplicate overview. Preserve existing backup mechanisms. Sources: https://www.pantone.com/color-of-the-year/2027 ; https://coloro.com/key-colors ; https://pantonecolors.co/pantone/14-4812/ ; https://freecolorpickeronline.com/transformative-teal/ .

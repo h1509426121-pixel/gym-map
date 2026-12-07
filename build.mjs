@@ -28,4 +28,9 @@ renameSync(temporary, target);
 
 const version=page.match(/<meta name="easy-pro-version" content="([^"]+)"/)?.[1];
 if(!/^\d+\.\d+\.\d+$/.test(version||''))throw Error('Invalid app version');
+const swFile=new URL('dist/sw.js',import.meta.url),sw=readFileSync(swFile,'utf8');
+const swMarker=/\bVERSION='\d+\.\d+\.\d+'/g;
+if((sw.match(swMarker)||[]).length!==1)throw Error('Expected one service worker version');
+const swNext=sw.replace(swMarker,`VERSION='${version}'`);if(swNext!==sw)writeFileSync(swFile,swNext);
+
 writeFileSync(new URL('dist/version.json',import.meta.url),JSON.stringify({version,channel:'stable',schema:1,sha256:createHash('sha256').update(page+'\n','utf8').digest('hex')},null,2)+'\n');
