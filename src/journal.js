@@ -1167,9 +1167,9 @@
         showPane('measurements');
         measurements.render();
       },
-      pointForMove: planPointFor,
+      pointForMove: (id, pointId) => planPointFor(id, pointId, localDate()),
       onLocateMove(moveId, pointId) {
-        locatePlanMove(moveId, pointId);
+        locatePlanMove(moveId, pointId, localDate());
       },
       onShowMapCategory(category) {
         element.dispatchEvent(new CustomEvent('filter-muscle', { detail: { category } }));
@@ -1374,7 +1374,7 @@
     }
 
     // Use the existing equipment catalogue; never guess a location from a name.
-    function planPointFor(id, preferredPoint = '') {
+    function planPointFor(id, preferredPoint = '', recordDay = day) {
       const canonical = aliases.get(id) ?? id;
       const candidates = [...points.values()].filter(point =>
         (linkedMoves.get(point.id) ?? []).some(move => move.id === canonical));
@@ -1384,17 +1384,17 @@
       const direct = id.startsWith('equipment:') ? id.slice('equipment:'.length) : '';
       if (allowed.has(direct)) return points.get(direct);
       const latest = personSets().filter(set =>
-        set.day <= day && (aliases.get(set.movementId) ?? set.movementId) === canonical &&
+        set.day <= recordDay && (aliases.get(set.movementId) ?? set.movementId) === canonical &&
         allowed.has(pointIdOf(set))).at(-1);
       if (latest) return points.get(pointIdOf(latest));
       return candidates.find(point => (linkedMoves.get(point.id) ?? []).length === 1) ?? candidates[0];
     }
 
-    function locatePlanMove(id, preferredPoint = '') {
-      const point = planPointFor(id, preferredPoint);
+    function locatePlanMove(id, preferredPoint = '', recordDay = day) {
+      const point = planPointFor(id, preferredPoint, recordDay);
       if (!point) return false;
       element.dispatchEvent(new CustomEvent('locate-equipment', {
-        detail: { id: point.id, moveId: aliases.get(id) ?? id, day: day === localDate() ? '' : day }
+        detail: { id: point.id, moveId: aliases.get(id) ?? id, day: recordDay === localDate() ? '' : recordDay }
       }));
       return true;
     }
@@ -1817,9 +1817,9 @@
           return row;
         };
         if(movementId){
-          if(next&&next.move.id!==movementId&&next.move.altId!==movementId){const shortcut=node('button','journal-primary plan-next-move','继续训练 · '+next.move.name);shortcut.type='button';shortcut.dataset.planMove=next.move.id;banner.append(shortcut);}
+          if(next&&next.move.id!==movementId&&next.move.altId!==movementId){const shortcut=node('button','journal-primary plan-next-move','继续训练 · '+next.move.name);shortcut.type='button';shortcut.dataset.planMove=next.move.id;if(next.move.pointId)shortcut.dataset.planPoint=next.move.pointId;banner.append(shortcut);}
           const details=node('details','plan-today-details');details.append(node('summary',null,'全部今日动作'));const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));details.append(list);banner.append(details);
-        }else{const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));banner.append(list);if(next){const b=node('button','journal-primary plan-next-move','开始训练 · '+next.move.name);b.type='button';b.dataset.planMove=next.move.id;banner.append(b);}}
+        }else{const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));banner.append(list);if(next){const b=node('button','journal-primary plan-next-move','开始训练 · '+next.move.name);b.type='button';b.dataset.planMove=next.move.id;if(next.move.pointId)b.dataset.planPoint=next.move.pointId;banner.append(b);}}
       } else if(dayPlan.isFreeDay){banner.append(node('p','journal-history-meta','今天自由安排，休息或自主运动均可。'));}
     }
 
