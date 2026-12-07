@@ -1161,7 +1161,7 @@
           state=load();loadDay();history();message('已补充 '+added+' 天，跳过 '+skipped+' 天。个人目标和收藏未改动。');
         }catch(e){if(active===id){state=load();loadDay();history();message('导入停止：'+(e?.message||'读取失败')+'；已补充 '+added+' 天，原记录未主动覆盖。',true);}}
       });
-      return {render};
+      return {render, hasDrafts:()=>manualDrafts.size>0||foodDrafts.size>0};
     })();
 
     const measurements = GymMeasurements.mount({
@@ -3494,6 +3494,31 @@
     void syncNow();
 
     return {
+      updateBlocked() {
+        // No automatic reload during writes, edits, unsaved training input, health/measurement entry or active rest.
+        if(savingSet||savingSport||pendingCount||selectedSet||sportContext||health.hasDrafts()||measurements.hasDrafts())return true;
+        if(pane==='health'||pane==='measurements')return true;
+        if(drafts.has(draftKey()))return true;
+        if(get('machine-settings').open)return true;
+        if(Object.entries(readConvenience()).some(([key,value])=>key.startsWith('["rest",')&&Number.isFinite(value?.until)&&value.until>Date.now()))return true;
+        return false;
+      },
+      captureUpdateState() {saveTrainingContext();return {pane,day,historyDay,calendarMonth,historyMove,reportRange:get('report-range').value,reportStart:get('report-start').value,reportEnd:get('report-end').value,scroll:scroll.scrollTop};},
+      restoreUpdateState(s) {
+        if(!s||!['log','history','plan','measurements','health'].includes(s.pane))return;
+        showPane(s.pane);
+        if(s.pane==='history'){
+          historyMove=typeof s.historyMove==='string'?s.historyMove:'';
+          const validDay=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&x<=localDate();
+          if(validDay(s.historyDay)){historyDay=s.historyDay;day=historyDay;followsToday=false;}
+          if(/^\d{4}-\d{2}$/.test(s.calendarMonth||''))calendarMonth=s.calendarMonth;
+          if(['week','previous','30','all','custom'].includes(s.reportRange)){
+            get('report-range').value=s.reportRange;get('report-custom').hidden=s.reportRange!=='custom';
+            get('report-start').value=s.reportStart||'';get('report-end').value=s.reportEnd||'';
+          }
+        }else if(s.pane==='log'&&typeof s.day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s.day)&&s.day<localDate()){day=s.day;followsToday=false;resetChoice();}
+        render();requestAnimationFrame(()=>{scroll.scrollTop=Number(s.scroll)||0;});
+      },
       open(record, moveId, recordDay) {
         refresh();
         if (record) {
@@ -3530,5 +3555,8 @@
     getSuggestedMoves,
     mount(options) { journal = mount(options); },
     open(record, moveId, recordDay) { journal?.open(record, moveId, recordDay); },
+    updateBlocked(){return journal?.updateBlocked()??true;},
+    captureUpdateState(){return journal?.captureUpdateState();},
+    restoreUpdateState(s){journal?.restoreUpdateState(s);},
   };
 })();

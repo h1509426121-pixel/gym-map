@@ -1117,3 +1117,8 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 .journal-tabs button[aria-pressed="true"]{background:var(--surface);color:var(--accent)}
 @media(max-width:360px){.app{padding-inline:10px}.journal-log-actions .journal-quiet{font-size:.73rem;padding-inline:7px}}
 @media(max-height:460px) and (orientation:landscape){.view-switch button{min-height:44px;gap:1px}.view-switch button svg{width:18px;height:18px}}
+
+/* Update notice occupies its own row and never overlays input or the person dock. */
+.app:has(.easy-update-notice:not([hidden])){grid-template-rows:auto auto minmax(0,1fr)}
+.easy-update-notice{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:9px;background:var(--tint);color:var(--accent);font-size:.77rem;line-height:1.35}
+.easy-update-notice button{min-height:36px;border:0;background:var(--surface);color:var(--accent);border-radius:7px;padding:5px 10px;font-weight:700;white-space:nowrap}

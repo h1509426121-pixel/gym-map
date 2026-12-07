@@ -314,7 +314,7 @@
     window.addEventListener('storage', event => {
       if (event.key === storageKey && !element.hidden) render();
     });
-    return { render, setDay: selectDay };
+    return { render, setDay: selectDay, hasDrafts: () => dirty || saving || Boolean(deleteDay) };
   }
 
   window.GymMeasurements = { mount, fields };

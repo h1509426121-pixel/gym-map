@@ -12,3 +12,5 @@
 
 ## Release checklist (required)
 GitHub Pages currently serves the root of the `gh-pages` branch, NOT the `main` source branch. After tests pass and main is updated, publish the exact blobs under main/dist into the root of gh-pages (preserve .nojekyll). Verify index.html, manifest.webmanifest, sw.js and version.json blob SHAs match before reporting deployment. Do not claim the APK has updated until the public version.json and the phone confirm it. Native APK changes require a separate build and compatible signing key.
+
+2.3 update checks run on startup/resume and every 30 seconds while visible. Automatic reload requires safe idle state; pending edits, timer, forms, map/health entry defer reload. A matching page version is verified before reload; a per-session retry limit prevents loops. Manual update remains available.

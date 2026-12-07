@@ -94,6 +94,25 @@ try{
  await page.waitForFunction(()=>document.querySelector('#easy-version-status').textContent.includes('当前在线版本'));
  await el('easy-close-settings').click();
  await el('journal-rest').waitFor({state:'hidden'});
+ // An available update must not reload an unsaved training draft.
+ let versionRequests=0;
+ await page.route('**/version.json?*',route=>{versionRequests++;return route.fulfill({json:{version:'2.3.1'}});});
+ await page.waitForTimeout(1100);
+ await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+ await el('easy-update-notice').waitFor({state:'visible'});
+ assert.equal(await el('journal-reps').inputValue(),'9');
+ assert.equal(await page.locator('meta[name="easy-pro-version"]').getAttribute('content'),'2.3.0');
+ assert.ok(versionRequests>0);
+ // Present both matching version.json and matching HTML in the simulated rollout.
+ const nextHtml=(await (await fetch('http://127.0.0.1:8765/index.html')).text()).replace('name="easy-pro-version" content="2.3.0"','name="easy-pro-version" content="2.3.1"');
+ await page.route('**/index.html?_ep=*',route=>route.fulfill({contentType:'text/html',body:nextHtml}));
+ await page.route('**/?epv=2.3.1',route=>route.fulfill({contentType:'text/html',body:nextHtml}));
+ await el('journal-save-set').click();
+ await page.waitForFunction(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sets.length===2);
+ await page.waitForFunction(()=>document.querySelector('meta[name="easy-pro-version"]').content==='2.3.1',{},{timeout:20000});
+ assert.equal(await el('journal-active-count').textContent(),'已记录 2 组');
+ assert.match(await el('journal-entry-heading').textContent(),/卧推/);
+ assert.equal(await page.locator('#journal-profile button[data-profile-id="fixture-a"]').getAttribute('aria-pressed'),'true');
  assert.deepEqual(errors,[]);
  console.log('Mobile flow passed: boot, recording, default reps, per-user timer and records, week report, body, plan, health, map, navigation and overflow.');
  // Separate no-data context for offline shell verification. External requests are never allowed.

@@ -1,5 +1,5 @@
 // Cache only the public, static application shell, never API calls or personal records.
-const CACHE='easy-pro-shell-2.2.0';
+const CACHE='easy-pro-shell-2.3.0';
 const ROOT=new URL('./',self.registration.scope);
 const SHELL=new URL('index.html',ROOT).href;
 const ASSETS=['index.html','manifest.webmanifest','gym-icon-192.svg','gym-icon-512.svg'].map(p=>new URL(p,ROOT).href);

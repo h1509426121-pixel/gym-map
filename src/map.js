@@ -676,4 +676,10 @@
     if (button && selectedGroup) showMove(equipmentById.get(selectedGroup.id), button.dataset.moveId);
   });
   setView(true,undefined,undefined,undefined,'log');
+  window.EasyProUpdateView={
+    capture(){return {map:journal.hidden,journal:GymJournal.captureUpdateState()};},
+    restore(s){if(!s)return;if(s.map)setView(false);else GymJournal.restoreUpdateState(s.journal);updateNavigation();},
+    blocked(){return journal.hidden||GymJournal.updateBlocked();}
+  };
+  try{const raw=sessionStorage.getItem('easy-pro-update-view');if(raw){sessionStorage.removeItem('easy-pro-update-view');window.EasyProUpdateView.restore(JSON.parse(raw));}}catch{}
 })();
