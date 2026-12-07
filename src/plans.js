@@ -15,6 +15,8 @@
   }
 
   function profileTemplateKey(profile) {
+    if (['he','yu','balanced'].includes(profile?.planTemplate)) return profile.planTemplate;
+    // Legacy profiles keep their existing template until explicitly edited.
     const name = profile?.name?.trim() ?? '';
     if (name.includes('玉')) return 'yu';
     if (name.includes('何')) return 'he';
@@ -830,5 +832,5 @@
     return { render };
   }
 
-  window.GymPlans = { mount, getDayPlan, weekdayNumber, currentWeekDates, dayNames };
+  window.GymPlans = { mount, getDayPlan, weekdayNumber, currentWeekDates, dayNames, profileTemplateKey };
 })();

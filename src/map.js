@@ -577,10 +577,8 @@
   }
 
   function updateNavigation() {
-    const health=!journal.hidden&&journal.dataset.pane==='health';
-    byId('view-map').setAttribute('aria-pressed',String(journal.hidden));
-    byId('view-journal').setAttribute('aria-pressed',String(!journal.hidden&&!health));
-    byId('view-health').setAttribute('aria-pressed',String(health));
+    const pane=journal.dataset.pane, visible=!journal.hidden;
+    for(const [id,selected] of [['view-map',!visible],['view-journal',visible&&pane==='log'],['view-plan',visible&&pane==='plan'],['view-data',visible&&['history','measurements'].includes(pane)],['view-health',visible&&pane==='health']]) byId(id).setAttribute('aria-pressed',String(selected));
   }
   function setView(showJournal, item, moveId, recordDay, destination) {
     hideSearchResults();
@@ -601,6 +599,8 @@
     setMapRecordDay();
     setView(true,undefined,undefined,undefined,'log');
   });
+  byId('view-plan').addEventListener('click',()=>{setMapRecordDay();setView(true,undefined,undefined,undefined,'plan');});
+  byId('view-data').addEventListener('click',()=>{setMapRecordDay();setView(true,undefined,undefined,undefined,'history');});
   byId('view-health').addEventListener('click',()=>{
     setMapRecordDay();
     setView(true,undefined,undefined,undefined,'health');

@@ -1,0 +1,21 @@
+name: Easy Pro regression checks
+on:
+  push:
+    branches: [main, easy-pro-v2-experience]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify source syntax and generated page
+        run: |
+          for f in src/*.js; do node --check "$f"; done
+          node build.mjs
+          git diff --exit-code -- dist/index.html
+          node --test tests/*.test.mjs

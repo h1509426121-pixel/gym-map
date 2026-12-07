@@ -13,7 +13,7 @@
     connectedKey: 'gym-map-sync-connected-v1',
     seqKey: 'gym-map-sync-seq-v1',
     queueKey: 'gym-map-sync-queue-v1',
-    pollMs: 4000,
+    pollMs: 15000,
     timeoutMs: 10000,
   };
   const self = { id: 'self', name: '我' };
@@ -279,6 +279,11 @@
       if (shared) aliases.set(`equipment:${point.id}`, shared.id);
     }
     const drafts = new Map();
+    const convenienceKey='easy-pro-convenience-v1';
+    function readConvenience(){try{const v=JSON.parse(localStorage.getItem(convenienceKey)||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{};}catch{return {};}}
+    function writeConvenience(key,value){try{const v=readConvenience();if(value===null)delete v[key];else v[key]=value;localStorage.setItem(convenienceKey,JSON.stringify(v));return true;}catch{return false;}}
+    const setupKey=()=>JSON.stringify(['setup',profileId,sourceId]);
+    const timerKey=()=>JSON.stringify(['rest',profileId,day]);
     let data = emptyData();
     let profileId = '';
     let viewingArchived = false;
@@ -325,6 +330,8 @@
         <form class="journal-inline-form" id="journal-profile-form">
           <label for="journal-profile-name">训练人姓名</label>
           <input type="text" id="journal-profile-name" maxlength="24" required>
+          <label for="journal-profile-template">基础训练计划</label>
+          <select id="journal-profile-template"><option value="balanced">通用均衡</option><option value="he">力量与卧推进阶</option><option value="yu">臀腿与全身均衡</option></select>
           <button class="journal-quiet" type="submit" id="journal-save-profile">添加训练人</button>
           <button class="journal-quiet" type="button" id="journal-cancel-profile-rename" hidden>取消改名</button>
         </form>
@@ -431,6 +438,7 @@
                 </select>
               </div>
             </div>
+            <details id="journal-machine-settings" class="journal-machine-settings" hidden><summary id="journal-machine-summary">器械个人设置</summary><div class="easy-settings-grid"><label>座椅<input id="journal-seat" maxlength="32" placeholder="档位或位置"></label><label>靠背 / 其他<input id="journal-backrest" maxlength="64" placeholder="靠背、握距等"></label><button id="journal-save-machine" type="button" class="journal-quiet">保存设置</button><span class="journal-history-meta" id="journal-machine-feedback" role="status">本机记忆 · 按人员及器械区分</span></div></details>
             <div class="journal-weights">
               <div class="journal-field" id="journal-weight-field">
                 <label for="journal-weight"><span id="journal-weight-label">重量（kg）</span></label>
@@ -454,6 +462,7 @@
             <div id="journal-actions-slot">
               <div id="journal-entry-dock" class="journal-entry-dock" hidden>
                 <p class="journal-record-context" id="journal-record-context"></p>
+                <div class="easy-rest" id="journal-rest" hidden><span id="journal-rest-clock"></span><button class="journal-quiet" type="button" id="journal-rest-stop">停止</button></div>
                 <div class="journal-actions journal-entry-actions">
                   <button class="journal-primary" id="journal-save-set" type="submit" form="journal-set-form">完成第 1 组</button>
                   <button class="journal-quiet" id="journal-cancel-edit" type="button" hidden>取消编辑</button>
@@ -476,6 +485,7 @@
             <h2 id="journal-history-heading" tabindex="-1">历史记录</h2>
           </div>
         </div>
+        <details class="journal-card easy-week" id="journal-week-report" open><summary>本周训练报告</summary><div id="journal-week-report-content"></div><button id="journal-week-copy" type="button" class="journal-quiet">复制周报给 GPT</button><textarea id="journal-week-text" readonly rows="5" hidden aria-label="周报文本"></textarea></details>
         <section class="journal-calendar" aria-label="训练月历">
           <div class="journal-calendar-head">
             <button class="journal-quiet" id="journal-calendar-prev" type="button" aria-label="上个月">‹</button>
@@ -1334,7 +1344,7 @@
           actions.append(rowButton('查看历史', 'viewProfile', profile.id));
           if (!legacy) actions.append(rowButton('恢复', 'toggleProfile', profile.id));
         } else {
-          actions.append(rowButton('改名', 'renameProfile', profile.id));
+          actions.append(rowButton('编辑档案', 'renameProfile', profile.id));
           actions.append(rowButton('归档', 'toggleProfile', profile.id));
         }
         row.append(actions);
@@ -1344,8 +1354,10 @@
 
     function changeProfileForm(id = '') {
       profileEditId = id;
-      controls['profile-name'].value = data.profiles.find(profile => profile.id === id)?.name ?? '';
-      get('save-profile').textContent = id ? '保存姓名' : '添加训练人';
+      const profile = data.profiles.find(profile => profile.id === id);
+      controls['profile-name'].value = profile?.name ?? '';
+      get('profile-template').value = profile ? GymPlans.profileTemplateKey(profile) : 'balanced';
+      get('save-profile').textContent = id ? '保存档案' : '添加训练人';
       get('cancel-profile-rename').hidden = !id;
     }
 
@@ -1744,6 +1756,30 @@
       return possible;
     }
 
+    function renderMachineSettings(){
+      const panel=get('machine-settings'), key=setupKey();
+      panel.hidden=!sourceId||!points.has(sourceId)||!canRecord();
+      if(panel.hidden)return;
+      const v=readConvenience()[key]||{};
+      if(panel.dataset.key!==key){panel.dataset.key=key;panel.open=false;get('seat').value=v.seat||'';get('backrest').value=v.backrest||'';get('machine-feedback').textContent='本机记忆 · 按人员及器械区分';}
+      get('machine-summary').textContent=[v.seat?'座椅 '+v.seat:'',v.backrest?'靠背 / 其他 '+v.backrest:''].filter(Boolean).join(' · ')||'器械个人设置';
+    }
+    get('save-machine').addEventListener('click',()=>{
+      if(!canRecord()||!sourceId||get('machine-settings').dataset.key!==setupKey())return;
+      const seat=get('seat').value.trim(),backrest=get('backrest').value.trim();
+      const ok=writeConvenience(setupKey(),seat||backrest?{seat,backrest}:null);
+      get('machine-feedback').textContent=ok?'设置已保存到此设备':'保存失败，请检查本机存储';
+      if(ok)renderMachineSettings();
+    });
+    function renderRest(){
+      const root=get('rest'), t=readConvenience()[timerKey()];
+      root.hidden=pane!=='log'||day!==localDate()||!canRecord()||!t||!Number.isFinite(t.until);
+      if(root.hidden)return;
+      const remaining=Math.max(0,Math.ceil((t.until-Date.now())/1000));
+      get('rest-clock').textContent=remaining?'休息 '+Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0'):'休息计时结束 · 按状态开始下一组';
+    }
+    get('rest-stop').addEventListener('click',()=>{writeConvenience(timerKey(),null);renderRest();});
+    setInterval(()=>{if(document.visibilityState==='visible')renderRest();},1000);
     function renderSource() {
       const possible = movementPoints(movementId);
       const point = points.get(sourceId);
@@ -1851,10 +1887,11 @@
           const check=node('span','plan-move-mark',complete?'•':'○');check.setAttribute('aria-hidden','true');
           const label=node('span','plan-move-label');label.append(node('strong',null,x.move.name),node('small',null,String(x.move.target??'')+(x.move.group==='solo'?' · 个人':' · 轮换')));
           const point=planPointFor(x.move.id,x.move.pointId);
-          label.append(node('small',null,point ? '定位 · '+(point.code ?? point.displayCode ?? point.name) : '直接记录'));
+          label.append(node('small',null,point ? (point.code ?? point.displayCode ?? point.name) : '直接记录'));
           btn.append(check,label,node('span','plan-move-count',x.planned!==null?x.done+' / '+x.planned:'查看'));
           if(complete){btn.setAttribute('aria-label',x.move.name+'，记录组数达到参考目标，'+x.done+'组');}
           row.append(btn);
+          if(point){const map=node('button','journal-quiet plan-alternate','地图');map.type='button';map.dataset.locateToday=x.move.id;map.dataset.locatePoint=point.id;map.setAttribute('aria-label','在地图查看'+x.move.name);row.append(map);}
           if(x.move.altId){const alt=node('button','journal-quiet plan-alternate',x.move.altName||'替代动作');alt.type='button';alt.dataset.planMove=x.move.altId;row.append(alt);}
           return row;
         };
@@ -1910,7 +1947,7 @@
       const sportNote = sportsToday.length ? ` · ${sportsToday.length} 项其它运动` : '';
       controls['log-date'].textContent = `${backfill ? '补记 · ' : ''}${dateLabel(day)} · ${groups.size} 个动作 · ${sets.length} 组${sportNote}`;
       controls['return-today'].hidden = !backfill;
-      get('pick-map').hidden = !backfill || !writable || Boolean(selectedSet);
+      get('pick-map').hidden = !writable || Boolean(selectedSet);
       get('open-sport').disabled = !writable;
       get('quick-body').disabled = !writable;
       controls['open-picker'].disabled = !writable;
@@ -1930,6 +1967,8 @@
       updateDock();
       controls['entry-heading'].textContent = item?.name ?? '';
       renderSource();
+      renderMachineSettings();
+      renderRest();
       const timed=Boolean(item?.timed);
       controls['reps-label'].textContent = timed?'持续时长（秒）':item?.perSide?'每侧次数':'次数';
       controls.reps.placeholder = timed ? '秒' : '12';
@@ -1958,10 +1997,44 @@
       completed.append(list);
     }
 
+    function makeWeekReport(){
+      const end=localDate(), dates=GymPlans.currentWeekDates(end,localDate), start=dates[1], last=dates[7];
+      const all=personSets(), sets=all.filter(s=>s.day>=start&&s.day<=last);
+      const sports=personSports().filter(s=>s.day>=start&&s.day<=last);
+      const days=new Set([...sets,...sports].map(x=>x.day)).size;
+      const counts=new Map();
+      let warm=0,formal=0,unknown=0;
+      const eligible=s=>s.setType!=='warmup'&&Number.isFinite(s.weight)&&Number.isInteger(s.reps)&&s.reps>0&&pointIdOf(s)&&weightTypes[s.mode]?.field&&!/估计|待确认|待核/.test(s.note||'');
+      const key=s=>JSON.stringify([s.movementId,pointIdOf(s),s.mode,s.reps,!!s.perSide]);
+      const better=(s,b)=>!b||(s.mode==='assisted'?s.weight<b.weight:s.weight>b.weight);
+      const old=new Map(),current=new Map();
+      for(const s of all){if(!eligible(s)||s.day>last)continue;const k=key(s),map=s.day<start?old:current;if(better(s,map.get(k)))map.set(k,s);}
+      for(const s of sets){
+        if(s.setType==='warmup'){warm++;continue;}
+        if(s.setType==='work')formal++;else unknown++;
+        const category=GymCatalog.movements[movementName(s)]?.[0]||'未分类';
+        counts.set(category,(counts.get(category)||0)+1);
+      }
+      const improvements=[...current].filter(([k,s])=>old.has(k)&&better(s,old.get(k))).map(([k,s])=>({name:movementName(s),mode:weightTypes[s.mode].name,from:old.get(k).weight,to:s.weight,reps:s.reps,point:pointOf(s)?.code||'',assisted:s.mode==='assisted'}));
+      const cats=[...counts].sort((a,b)=>b[1]-a[1]);
+      const lines=[(person()?.name||'未选训练人')+' · 本周 '+start+' 至 '+last,'运动登记 '+days+' 天 · 力量 '+sets.length+' 组 · 其他运动 '+sports.length+' 项','正式 '+formal+' · 未分类 '+unknown+' · 热身 '+warm,'肌群主分类（正式+未分类，不含已标热身）：'+(cats.map(([k,n])=>(GymCatalog.categoryNames[k]||k)+' '+n+'组').join('、')||'暂无'), '同器械、同计重、同次数历史改善：'+(improvements.map(x=>x.name+' '+x.point+' '+x.mode+' '+x.from+'→'+x.to+'kg × '+x.reps).join('；')||'暂无可比改善')];
+      return {lines,days,sets,formal,unknown,warm,cats,improvements,start,last};
+    }
+    function renderWeekReport(){
+      const box=get('week-report-content'),r=makeWeekReport();box.replaceChildren();
+      box.append(node('p','journal-history-meta',r.start+' — '+r.last+' · '+(person()?.name||'未选训练人')));
+      const grid=node('div','easy-week-grid');
+      for(const [label,value] of [['运动登记日',r.days+' 天'],['力量登记',r.sets.length+' 组'],['可比重量改善',r.improvements.length+' 项']]){const b=node('div','easy-week-stat');b.append(node('span','journal-history-meta',label),node('strong',null,value));grid.append(b);}box.append(grid);
+      box.append(node('p','journal-history-meta','正式 '+r.formal+' · 未分类 '+r.unknown+' · 热身 '+r.warm+'（未分类不等同有效组）'));
+      for(const [category,n] of r.cats){const row=node('div','easy-muscle-row');const bar=node('progress');bar.max=Math.max(1,r.formal+r.unknown);bar.value=n;bar.setAttribute('aria-label',category+'记录组数');row.append(node('span',null,GymCatalog.categoryNames[category]||category),bar,node('span',null,n+'组'));box.append(row);}
+      if(r.improvements.length){box.append(node('h4',null,'同条件历史改善'));for(const x of r.improvements)box.append(node('p','journal-history-meta',x.name+' '+x.point+' · '+x.mode+' '+x.from+' → '+x.to+'kg × '+x.reps+(x.assisted?'（助力降低）':'')));}
+      get('week-copy').disabled=!person();get('week-text').hidden=true;
+    }
+    get('week-copy').addEventListener('click',async()=>{const value=makeWeekReport().lines.join('\n');try{await navigator.clipboard.writeText(value);get('week-copy').textContent='已复制周报';setTimeout(()=>{get('week-copy').textContent='复制周报给 GPT';},1800);}catch{const area=get('week-text');area.value=value;area.hidden=false;area.focus();area.select();}});
     function renderHistory() {
       const entries = personEntries();
       const sports = personSports();
-      if (pane === 'history') renderCalendar(entries, sports);
+      if (pane === 'history') {renderCalendar(entries, sports);renderWeekReport();}
       const availableMoves = new Map(entries.map(entry => [entry.movementId, movementName(entry)]));
       if (!availableMoves.has(historyMove)) historyMove = '';
       controls['history-movement'].replaceChildren();
@@ -2399,8 +2472,8 @@
       changeDate(localDate(), true);
     });
     get('pick-map').addEventListener('click', () => {
-      if (!canRecord() || day >= localDate()) return;
-      element.dispatchEvent(new CustomEvent('pick-equipment', { detail: { day } }));
+      if (!canRecord() || day > localDate()) return;
+      element.dispatchEvent(new CustomEvent('pick-equipment', { detail: { day: day===localDate()?'':day } }));
     });
     controls['show-history'].addEventListener('click', () => {
       if (pane === 'history') return;
@@ -2546,10 +2619,12 @@
         plans.render();
         return;
       }
+      const locateBtn=event.target.closest('[data-locate-today]');
+      if(locateBtn){locatePlanMove(locateBtn.dataset.locateToday,locateBtn.dataset.locatePoint);return;}
       const moveBtn = event.target.closest('[data-plan-move]');
       if (moveBtn) {
         const id=moveBtn.dataset.planMove,point=moveBtn.dataset.planPoint || '';
-        if (!locatePlanMove(id,point)) chooseMovement(id,point || undefined);
+        chooseMovement(id,planPointFor(id,point)?.id || undefined);
         return;
       }
       const sportBtn = event.target.closest('[data-plan-sport]');
@@ -2574,6 +2649,7 @@
       const name = controls['profile-name'].value.trim();
       if (!name) return;
       const editId = profileEditId;
+      const template = get('profile-template').value;
       const id = editId || newId();
       const saved = await persist(next => {
         if (next.profiles.some(existing => existing.id !== id && existing.name === name)) throw new JournalError('这个训练人已存在。');
@@ -2581,14 +2657,15 @@
           const profile = activeProfiles(next).find(existing => existing.id === id);
           if (!profile) throw new JournalError('此档案已变动，请重新查看。');
           profile.name = name;
-        } else next.profiles.push({ id, name });
+          profile.planTemplate = template;
+        } else next.profiles.push({ id, name, planTemplate: template });
       }, get('profile-feedback'));
       if (!saved) return;
       if (!editId) selectProfile(id);
       changeProfileForm();
       renderProfileManager();
       resetChoice();
-      feedback(editId ? '姓名已更新。' : '训练人已添加。', false, get('profile-feedback'));
+      feedback(editId ? '档案已更新。' : '训练人已添加。', false, get('profile-feedback'));
     });
     controls['movement-form'].addEventListener('submit', async event => {
       event.preventDefault();
@@ -2732,9 +2809,10 @@
       }
       stopEditing();
       lastSaved = oldSet ? null : set;
+      if(!oldSet&&set.day===localDate())writeConvenience(timerKey(),{until:Date.now()+90000,setId:set.id});
       suggestSet(set.mode);
       render();
-      feedback(oldSet ? '✓ 修改已保存' : `✓ 第 ${activeSets().length} 组已保存`);
+      feedback(oldSet ? '✓ 修改已保存' : `✓ 第 ${activeSets().length} 组已保存 · 肌肉到账`);
     });
 
     controls.undo.addEventListener('click', async () => {
@@ -2742,6 +2820,7 @@
       if (!set) return;
       const saved = await deleteSet(set);
       if (!saved) return;
+      if(readConvenience()[timerKey()]?.setId===set.id)writeConvenience(timerKey(),null);
       resetChoice();
       feedback('已撤销上一组。');
       controls['save-set'].focus({ preventScroll: true });
@@ -3341,7 +3420,7 @@
       }
     });
     setInterval(() => {
-      if (document.visibilityState === 'visible') void syncNow();
+      if (document.visibilityState === 'visible' && navigator.onLine !== false) void syncNow();
     }, syncConfig.pollMs);
     refresh();
     try {
