@@ -73,7 +73,7 @@ try{
  assert.equal(await el('journal-mode-options').getAttribute('open'),null);
  if(await el('journal-weight').isEnabled())await el('journal-weight').fill('25');
  await el('journal-save-set').click();
- await page.waitForFunction(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sets.length===1);
+ await page.waitForFunction(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sets.length===1,{}, {timeout:8000}).catch(async error=>{throw Error('first save failed: '+JSON.stringify({feedback:await el('journal-feedback').textContent(),input:await el('journal-weight').inputValue(),reps:await el('journal-reps').inputValue(),errors})+' '+error.message);});
  await el('journal-rest').waitFor({state:'visible'});
  await choosePerson(page,'fixture-b');
  assert.equal(await el('journal-reps').inputValue(),'12');

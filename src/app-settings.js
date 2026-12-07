@@ -80,7 +80,7 @@
   $('easy-close-settings').addEventListener('click',()=>dialog.close());
   const theme=$('easy-theme');theme.value=document.documentElement.dataset.theme||'light';theme.addEventListener('change',()=>{document.documentElement.dataset.theme=theme.value;try{localStorage.setItem('easy-pro-theme',theme.value);}catch{}});
 
-  $('easy-rest-duration').addEventListener('change',()=>{try{const p=readPrefs(),seconds=Number($('easy-rest-duration').value);p.restSeconds=seconds;if(seconds===0){for(const k of Object.keys(p))if(k.startsWith('["rest",'))delete p[k];}localStorage.setItem(key,JSON.stringify(p));}catch{$('easy-version-status').textContent='设置未保存，请检查本机存储。';}});
+  $('easy-rest-duration').addEventListener('change',()=>{try{const p=readPrefs(),seconds=Number($('easy-rest-duration').value);p.restSeconds=seconds;if(seconds===0){for(const k of Object.keys(p))if(k.startsWith('["rest",'))delete p[k];}localStorage.setItem(key,JSON.stringify(p));window.dispatchEvent(new Event('easy-rest-preference'));}catch{$('easy-version-status').textContent='设置未保存，请检查本机存储。';}});
   $('easy-check-update').addEventListener('click',()=>void checkVersion(true));
   $('easy-reload').addEventListener('click',()=>void applyUpdate(true));
   function backupText(){
@@ -152,7 +152,7 @@
     const dk='easy-pro-training-drafts-v1';
     if(own(values,dk)){
       const source=incoming(dk),current=readJson(dk)??[];if(!Array.isArray(source)||!Array.isArray(current))throw Error('草稿格式有误');
-      const merged=new Map(current);for(const row of source){if(!Array.isArray(row)||row.length!==2||!safeKey(row[0])||!object(row[1]))continue;if(merged.has(row[0])){skipped++;continue;}if(merged.size>=150){skipped++;continue;}const d=row[1];merged.set(row[0],Object.fromEntries(['mode','weight','reps','rir'].filter(k=>typeof d[k]==='string'&&d[k].length<=80).map(k=>[k,d[k]])));draftCount++;}
+      const merged=new Map(current);for(const row of source){if(!Array.isArray(row)||row.length!==2||!safeKey(row[0])||!object(row[1]))continue;if(merged.has(row[0])){skipped++;continue;}const d=row[1];merged.set(row[0],Object.fromEntries(['mode','weight','reps','rir'].filter(k=>typeof d[k]==='string'&&d[k].length<=80).map(k=>[k,d[k]])));draftCount++;}
       if(draftCount)changes.set(dk,JSON.stringify([...merged]));
     }
     const md='easy-pro-measure-drafts-v1';

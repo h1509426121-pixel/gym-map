@@ -651,7 +651,7 @@
       const progressLine = formatProgressText(progressByDow[selectedWeekday]);
       const progBox = get('plan-day-progress');
       progBox.hidden = !progressLine;
-      progBox.textContent = progressLine ? `本周${dayNames[selectedWeekday]}已打卡：${progressLine}` : '';
+      progBox.textContent = progressLine ? `本周${dayNames[selectedWeekday]}已有登记：${progressLine}` : '';
 
       const movesBox = get('plan-moves-list');
       movesBox.replaceChildren();
