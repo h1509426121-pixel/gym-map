@@ -80,6 +80,9 @@
   $('easy-close-settings').addEventListener('click',()=>dialog.close());
   const theme=$('easy-theme');theme.value=document.documentElement.dataset.theme||'light';theme.addEventListener('change',()=>{document.documentElement.dataset.theme=theme.value;try{localStorage.setItem('easy-pro-theme',theme.value);}catch{}});
 
+  window.EasyInteraction.choices(theme);
+  const haptic=$('easy-haptic');haptic.checked=true;try{haptic.checked=localStorage.getItem('easy-pro-haptic')!=='off';}catch{}if(typeof navigator.vibrate!=='function'){haptic.disabled=true;$('easy-haptic-note').textContent='当前浏览器不支持震动，其余功能正常。';}haptic.addEventListener('change',()=>{try{localStorage.setItem('easy-pro-haptic',haptic.checked?'on':'off');}catch{}});
+  window.EasyInteraction.segment($('easy-training-tabs'));
   $('easy-check-update').addEventListener('click',()=>void checkVersion(true));
   $('easy-reload').addEventListener('click',()=>void applyUpdate(true));
   function backupText(){

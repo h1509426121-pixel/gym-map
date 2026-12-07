@@ -589,9 +589,9 @@
     document.querySelector('.view-switch').hidden=recording;
     byId('journal-person-dock').hidden=!recording;
     byId('easy-person-avatar').hidden=recording;byId('easy-person-menu').hidden=recording;
-    byId('easy-finish-recording').hidden=!recording;
+    byId('easy-finish-recording').hidden=true;
     const training=visible&&['log','plan'].includes(pane);const titles={log:'训练',plan:'训练',history:'数据',measurements:'数据',health:'营养'};
-    byId('easy-training-tabs').hidden=!training||recording;byId('easy-training-today').setAttribute('aria-pressed',String(training&&pane==='log'));byId('view-map').hidden=!training||recording;byId('easy-map-back').hidden=visible;
+    byId('easy-training-tabs').hidden=!training||recording;byId('easy-training-today').setAttribute('aria-pressed',String(training&&pane==='log'));byId('view-map').hidden=!training||recording;byId('easy-map-back').hidden=visible&&!recording&&pane!=='measurements';
     app.dataset.primary=training?'training':visible?pane==='health'?'health':'data':'map';
     byId('easy-page-title').textContent=recording?'训练中':visible?titles[pane]||'今天':'器械地图';
     const iso=GymPlans.localDate(),date=GymPlans.shortDate(iso)+' · '+GymPlans.dayNames[GymPlans.weekdayNumber(iso)];
@@ -606,6 +606,7 @@
     mapPanel.hidden=showJournal;
     journal.hidden=!showJournal;
     if(showJournal){
+      if(!item)mapOrigin=null;
       GymJournal.open(item,moveId,recordDay);
       if(destination)byId('journal-show-'+destination).click();
     }
@@ -617,14 +618,15 @@
     setMapRecordDay();
     setView(false);
   });
-  byId('easy-map-back').addEventListener('click',()=>{if(GymJournal.writing())return;const origin=mapOrigin;mapOrigin=null;setMapRecordDay();setView(true,undefined,undefined,undefined,origin?.pane||'log');if(origin)GymJournal.restoreUpdateState(origin);});
+  function returnFromMap(){const origin=mapOrigin;mapOrigin=null;setMapRecordDay();closeDetails();setView(true,undefined,undefined,undefined,origin?.pane||'log');if(origin)GymJournal.restoreUpdateState(origin);}
+  byId('easy-map-back').addEventListener('click',()=>window.EasyProBack?.());
   byId('easy-training-today').addEventListener('click',()=>{setMapRecordDay();setView(true,undefined,undefined,undefined,'log');});
   byId('view-journal').addEventListener('click', () => {
     setMapRecordDay();
     setView(true,undefined,undefined,undefined,'log');
   });
-  const primaryIds=['view-journal','view-data','view-health'];
-  const primaryIndex=()=>{const p=journal.dataset.pane;return p==='health'?2:['history','measurements'].includes(p)?1:0;};
+  const primaryIds=['view-data','view-journal','view-health'];
+  const primaryIndex=()=>{const p=journal.dataset.pane;return p==='health'?2:['history','measurements'].includes(p)?0:1;};
   GymCatalog.attachSwipe?.(document.querySelector('.main'),{surface:journal,canStart:e=>!journal.hidden&&document.querySelector('.app').dataset.recording!=='true'&&!GymJournal.writing()&&!document.querySelector('dialog[open]')&&!e.target.closest('input,textarea,select,[contenteditable],.journal-calendar,.journal-history-day,.plan-week-strip,.health-date-line,.journal-trend-content,.measure-chart,.details-moves,.journal-entry,.journal-sport-entry')&&!document.activeElement?.matches('input,textarea,select,[contenteditable]'),canHorizontal:dx=>primaryIndex()+(dx<0?1:-1)>=0&&primaryIndex()+(dx<0?1:-1)<3,onHorizontal:delta=>{const next=primaryIndex()+delta;if(next>=0&&next<3){byId(primaryIds[next]).click();GymCatalog.animateSlide?.(journal,delta);}}});
   svg.addEventListener('pointerdown',e=>mapPointers.add(e.pointerId));for(const ev of ['pointerup','pointercancel'])window.addEventListener(ev,e=>mapPointers.delete(e.pointerId));
   byId('view-plan').addEventListener('click',()=>{setMapRecordDay();setView(true,undefined,undefined,undefined,'plan');});
@@ -707,8 +709,11 @@
   let lastBack=0;const openedDialogs=[];
   function syncDialogs(){for(let i=openedDialogs.length-1;i>=0;i--)if(!openedDialogs[i].open)openedDialogs.splice(i,1);for(const d of document.querySelectorAll('dialog[open]'))if(!openedDialogs.includes(d))openedDialogs.push(d);}
   new MutationObserver(syncDialogs).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open'],childList:true});
-  window.EasyProBack=()=>{syncDialogs();if(GymJournal.writing())return true;const top=openedDialogs.at(-1);if(top){top.close();lastBack=0;return true;}if(!journal.hidden&&journal.dataset.pane==='log'&&!byId('journal-entry').hidden){GymJournal.finishRecording();lastBack=0;return true;}if(journal.hidden&&!details.hidden){closeDetails();lastBack=0;return true;}if(journal.hidden){byId('easy-map-back').click();lastBack=0;return true;}if(journal.dataset.pane!=='log'){byId('view-journal').click();lastBack=0;return true;}if(Date.now()-lastBack<1800)return false;lastBack=Date.now();const toast=document.createElement('div');toast.className='health-toast';toast.setAttribute('role','status');toast.textContent='再按一次退出';document.body.append(toast);setTimeout(()=>toast.remove(),1700);return true;};
+  window.EasyProBack=()=>{syncDialogs();if(GymJournal.writing())return true;const active=document.activeElement;if(active?.matches('input:not([type=checkbox]):not([type=radio]),textarea,[contenteditable=true]')){active.blur();lastBack=0;return true;}const top=openedDialogs.at(-1);if(top){top.close();lastBack=0;return true;}if(!journal.hidden&&journal.dataset.pane==='log'&&(!byId('journal-entry').hidden||!byId('journal-sport-entry').hidden)){GymJournal.finishRecording();if(mapOrigin){const origin=mapOrigin;mapOrigin=null;GymJournal.restoreUpdateState(origin);}lastBack=0;return true;}if(journal.hidden&&!searchResults.hidden){hideSearchResults();lastBack=0;return true;}if(journal.hidden&&!details.hidden){closeDetails();lastBack=0;return true;}if(journal.hidden){returnFromMap();lastBack=0;return true;}if(journal.dataset.pane==='measurements'){byId('view-data').click();lastBack=0;return true;}if(journal.dataset.pane!=='log'){byId('view-journal').click();lastBack=0;return true;}if(Date.now()-lastBack<1800)return false;lastBack=Date.now();const toast=document.createElement('div');toast.className='health-toast';toast.setAttribute('role','status');toast.textContent='再按一次退出';document.body.append(toast);setTimeout(()=>toast.remove(),1700);return true;};
   document.addEventListener('backbutton',()=>{if(!window.EasyProBack())navigator.app?.exitApp?.();});
+  function armBack(){try{if(!history.state?.epBackGuard)history.pushState({...history.state,epBackGuard:true},'',location.href);}catch{}}
+  document.addEventListener('pointerdown',armBack,{once:true,capture:true});document.addEventListener('keydown',armBack,{once:true,capture:true});
+  window.addEventListener('popstate',()=>{if(history.state?.epBackGuard)return;if(window.EasyProBack())armBack();else history.back();});
   setView(true,undefined,undefined,undefined,'log');
   window.EasyProUpdateView={
     capture(){return {map:journal.hidden,journal:GymJournal.captureUpdateState()};},

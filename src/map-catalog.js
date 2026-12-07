@@ -142,7 +142,7 @@
     const shift = direction * 28;
     const from = axis === 'y' ? `translateY(${shift}px)` : `translateX(${shift}px)`;
     element.animate?.([{ transform: from, opacity: .72 }, { transform: 'none', opacity: 1 }],
-      { duration: 180, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+      { duration: 220, easing: 'cubic-bezier(.22, 1, .36, 1)' });
   }
 
   function attachSwipe(target, {
