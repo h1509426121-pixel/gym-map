@@ -3,7 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#f5f5f7">
+  <meta name="theme-color" content="#173353">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
+  <link rel="apple-touch-icon" href="./gym-icon-192.svg">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="健身房">
   <title>二楼健身房 · 地图与训练</title>
   <style>
 :root {
@@ -1018,6 +1023,20 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
   .journal-dock-context{flex-direction:row;align-items:center}
   .journal-dock-people{flex:1}
 }
+
+/* One fixed person bar, independent of the scrolling content and recording actions. */
+.journal{grid-template-rows:minmax(0,1fr) auto auto}
+.journal-person-dock{display:flex;align-items:stretch;gap:8px;min-width:0;padding:7px 8px;border:1px solid var(--line);border-radius:13px 13px 0 0;background:var(--surface)}
+.journal-person-dock .journal-profile-choices{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(56px,100%),1fr));gap:6px;min-width:0;align-items:stretch}
+.journal-person-dock .journal-profile-choices button{min-height:54px;font-size:1.15rem;min-width:0;max-width:none;padding:6px 5px}
+.journal-person-dock .journal-person-select{min-height:54px;font-size:1.1rem;font-weight:700;border-color:var(--accent);background-color:var(--tint);color:var(--accent)}
+.journal-person-dock .journal-people-manage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;flex:none;width:52px;min-height:54px;font-size:1.25rem;line-height:1;padding:5px}
+.journal-people-manage span{font-size:.7rem;font-weight:600;line-height:1.15}
+.journal > .journal-entry-dock{border-radius:12px 12px 0 0}
+.journal-entry-dock:not([hidden]) + .journal-person-dock{border-top:0;border-radius:0}
+@media(min-width:42rem){.journal{grid-template-rows:minmax(0,1fr) auto}}
+@media(max-height:500px) and (orientation:landscape){.journal-person-dock .journal-profile-choices button,.journal-person-dock .journal-person-select,.journal-person-dock .journal-people-manage{min-height:44px}}
+@media(display-mode:standalone){.app{padding-top:max(6px,env(safe-area-inset-top,0px))}.header{padding-top:6px}}
   </style>
 </head>
 <body>
@@ -4760,10 +4779,6 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 
     element.innerHTML = `
       <div class="journal-toolbar">
-        <div class="journal-profile">
-          <div id="journal-profile" class="journal-profile-choices" role="group" aria-label="训练人"></div>
-          <button class="journal-quiet" type="button" id="journal-manage-profiles" aria-label="管理训练人" aria-haspopup="dialog">管理</button>
-        </div>
         <nav class="journal-tabs" aria-label="训练记录">
           <button id="journal-show-log" type="button" aria-pressed="true" aria-controls="journal-log">记训练</button>
           <button id="journal-show-plan" type="button" aria-pressed="false" aria-controls="journal-plan-panel">周计划</button>
@@ -4909,7 +4924,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
             <details class="journal-set-extras"><summary>剩余次数 RIR（选填）</summary><div class="journal-field"><label for="journal-rir">还能做几次</label><input id="journal-rir" type="number" min="0" max="10" step="1" inputmode="numeric" placeholder="未记录"></div></details>
             <div id="journal-actions-slot">
               <div id="journal-entry-dock" class="journal-entry-dock" hidden>
-                <div class="journal-dock-context"><p class="journal-record-context" id="journal-record-context"></p><div class="journal-dock-people" id="journal-dock-switch" role="group" aria-label="切换训练人" hidden></div></div>
+                <p class="journal-record-context" id="journal-record-context"></p>
                 <div class="journal-actions journal-entry-actions">
                   <button class="journal-primary" id="journal-save-set" type="submit" form="journal-set-form">完成第 1 组</button>
                   <button class="journal-quiet" id="journal-cancel-edit" type="button" hidden>取消编辑</button>
@@ -5029,7 +5044,11 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
           <p class="journal-feedback" id="journal-correction-feedback" role="status" aria-live="polite"></p>
         </form>
       </dialog>
-      <p class="journal-device-note" id="journal-device-note">训练记录自动云端同步，并保留当前浏览器本地缓存</p>`;
+      <p class="journal-device-note" id="journal-device-note">训练记录自动云端同步，并保留当前浏览器本地缓存</p>
+      <footer class="journal-person-dock" id="journal-person-dock" aria-label="训练人">
+        <div id="journal-profile" class="journal-profile-choices" role="group" aria-label="选择训练人"></div>
+        <button class="journal-quiet journal-people-manage" type="button" id="journal-manage-profiles" aria-label="添加或管理训练人" aria-haspopup="dialog">＋<span>管理</span></button>
+      </footer> `;
 
     const scroll = node('div', 'journal-scroll');
     scroll.id = 'journal-scroll';
@@ -5051,6 +5070,8 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       'sync-status', 'sync-now', 'device-note',
     ].map(name => [name, get(name)]));
     const dock = get('entry-dock');
+    const personDock = get('person-dock');
+    element.append(personDock);
     const compact = window.matchMedia('(max-width: 41.99rem)');
 
     function updateKeyboardInset() {
@@ -5065,7 +5086,10 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 
     function placeRecordActions() {
       const destination = compact.matches ? element : get('actions-slot');
-      if (dock.parentElement !== destination) destination.append(dock);
+      if (dock.parentElement !== destination) {
+        if (destination === element) element.insertBefore(dock, personDock);
+        else destination.append(dock);
+      }
       updateKeyboardInset();
     }
 
@@ -5728,15 +5752,27 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 
     function renderOptions() {
       const profiles = activeProfiles();
-      const focusedId = controls.profile.contains(document.activeElement) && document.activeElement.dataset.profileId;
-      const buttons = profiles.map(profile => {
-        const button = rowButton(profile.name, 'profileId', profile.id);
-        button.setAttribute('aria-pressed', String(profile.id === profileId));
-        return button;
-      });
-      controls.profile.replaceChildren(...buttons);
-      if (!buttons.length) controls.profile.append(node('span', 'journal-history-meta', '暂无训练人'));
-      buttons.find(button => button.dataset.profileId === focusedId)?.focus({ preventScroll: true });
+      const signature = JSON.stringify([profileId, viewingArchived, profiles.map(p => [p.id,p.name])]);
+      if (controls.profile.dataset.signature === signature) return;
+      controls.profile.dataset.signature = signature;
+      controls.profile.replaceChildren();
+      if (!profiles.length) {
+        controls.profile.append(node('span', 'journal-history-meta', '请添加训练人'));
+      } else if (profiles.length <= 3 && !viewingArchived) {
+        for (const profile of profiles) {
+          const button = rowButton(profile.name, 'profileId', profile.id);
+          button.title = profile.name;
+          button.setAttribute('aria-pressed', String(profile.id === profileId));
+          controls.profile.append(button);
+        }
+      } else {
+        const select = node('select', 'journal-person-select');
+        select.setAttribute('aria-label', '当前训练人，点击切换');
+        if (viewingArchived) appendOption(select, '', (person()?.name ?? '旧记录') + '（归档）');
+        for (const profile of profiles) appendOption(select, profile.id, profile.name);
+        select.value = viewingArchived ? '' : profileId;
+        controls.profile.append(select);
+      }
     }
 
     function selectProfile(id) {
@@ -6546,18 +6582,6 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       const date = day === localDate() ? '今天' : dateLabel(day);
       const point = points.get(sourceId);
       get('record-context').textContent = [name, date, point?.code ?? '未标器械'].join(' · ');
-      const profiles = activeProfiles();
-      const quickSwitch = get('dock-switch');
-      quickSwitch.hidden = profiles.length < 2 || !canRecord() || Boolean(selectedSet);
-      const signature = JSON.stringify([profileId, profiles.map(p => [p.id,p.name])]);
-      if (quickSwitch.dataset.signature !== signature) {
-        quickSwitch.dataset.signature = signature;
-        quickSwitch.replaceChildren(...profiles.map(profile => {
-          const button = rowButton(profile.name, 'profileId', profile.id);
-          button.setAttribute('aria-pressed', String(profile.id === profileId));
-          return button;
-        }));
-      }
       const action = selectedSet ? '保存修改' : `保存第 ${activeSets().length + 1} 组`;
       controls['save-set'].textContent = `为${name}${day === localDate() ? '' : `补记 ${date} `}${action}`;
     }
@@ -7052,20 +7076,24 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       controls['movement-form'].reset();
       chooseMovement(item.id, pickerPoint?.id);
     });
-    get('dock-switch').addEventListener('click', event => {
-      const id = event.target.closest('button[data-profile-id]')?.dataset.profileId;
-      if (!id || id === profileId || savingSet || pendingCount || selectedSet || !activeProfiles().some(p => p.id === id)) return;
+    function switchTrainingPerson(id) {
+      if (!id || id === profileId || savingSet || savingSport || pendingCount || !activeProfiles().some(p => p.id === id)) return false;
+      const keepEntry = pane === 'log' && !controls.entry.hidden;
       selectProfile(id);
       historyMove = '';
       resetChoice();
-      revealEntry();
-    });
+      if (keepEntry) revealEntry();
+      else scroll.scrollTop = 0;
+      return true;
+    }
     controls.profile.addEventListener('click', event => {
       const button = event.target.closest('button[data-profile-id]');
-      if (!button || button.dataset.profileId === profileId || savingSet || pendingCount || !activeProfiles().some(p => p.id === button.dataset.profileId)) return;
-      selectProfile(button.dataset.profileId);
-      historyMove = '';
-      resetChoice();
+      if (button) switchTrainingPerson(button.dataset.profileId);
+    });
+    controls.profile.addEventListener('change', event => {
+      if (event.target.matches('.journal-person-select') && !switchTrainingPerson(event.target.value)) {
+        event.target.value = viewingArchived ? '' : profileId;
+      }
     });
     controls['history-movement'].addEventListener('change', () => {
       historyMove = controls['history-movement'].value;
