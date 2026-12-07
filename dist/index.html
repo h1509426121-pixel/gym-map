@@ -185,11 +185,19 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 #details {
   min-width: 0;
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   max-height: min(46dvh, 320px);
   overflow: hidden;
   border-top: 1px solid var(--line);
   background: var(--surface);
+}
+.details-grabber {
+  width: 36px;
+  height: 4px;
+  margin: 7px auto 0;
+  border-radius: 999px;
+  background: #d2d6df;
+  touch-action: none;
 }
 .details-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .details-heading > div { flex: 1; min-width: 0; }
@@ -564,7 +572,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
   font-size: .75rem;
   line-height: 1.35;
 }
-.details-content { overflow: auto; padding: 11px 13px 8px; touch-action: pan-y; }
+.details-content { overflow: auto; padding: 7px 13px 8px; touch-action: pan-y; }
 .details-cue { display: grid; gap: 3px; margin: 8px 0 0; font-size: .875rem; line-height: 1.45; color: #263544; }
 .details-cue span:empty { display: none; }
 .details-more { margin-top: 3px; font-size: .875rem; }
@@ -640,7 +648,10 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 .calendar-marker { position: absolute; inset: auto 0 2px; font-size: .625rem; }
 .journal-calendar-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; padding-top: 8px; font-size: .75rem; color: var(--muted); }
 .journal-calendar-legend span:first-child { color: var(--accent); }
+.journal-calendar, #journal-history, .journal-trend-content, .measure-chart, .journal-entry .journal-card-head { touch-action: pan-y; }
 .journal-history-day { margin-top: 11px; }
+.journal-history-day .journal-actions { margin-left: auto; }
+.journal-step { min-width: 40px; padding: 6px 10px; font-size: 1.15rem; line-height: 1; }
 .journal-trend-summary { padding: 9px 0 4px; font-weight: 650; }
 .journal-trend-chart { display: block; width: 100%; max-width: 600px; height: auto; margin: 6px 0; background: #fcfdfd; border-radius: 9px; }
 .measure-values { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -1171,6 +1182,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
             </div>
           </div>
           <section id="details" aria-labelledby="details-title" aria-live="polite" hidden>
+            <div class="details-grabber" aria-hidden="true"></div>
             <div class="details-content">
               <div class="details-heading">
                 <div>
@@ -2835,7 +2847,96 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
     }
   }
 
-  window.GymCatalog = { annotate, labelSvg, labelFloor, categoryNames, movements, location };
+  function animateSlide(element, direction, axis = 'x') {
+    if (!element || !direction || !window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches) return;
+    const shift = direction * 28;
+    const from = axis === 'y' ? `translateY(${shift}px)` : `translateX(${shift}px)`;
+    element.animate?.([{ transform: from, opacity: .72 }, { transform: 'none', opacity: 1 }],
+      { duration: 180, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+  }
+
+  function attachSwipe(target, {
+    surface = target,
+    ySurface = surface,
+    canStart,
+    canHorizontal,
+    canVertical,
+    onHorizontal,
+    onVertical,
+  } = {}) {
+    if (!target) return;
+    let swipe = null;
+    let suppressClick = false;
+    target.addEventListener('click', event => {
+      if (!suppressClick) return;
+      suppressClick = false;
+      event.preventDefault();
+      event.stopPropagation();
+    }, true);
+    target.addEventListener('pointerdown', event => {
+      if (event.pointerType === 'mouse' || event.button > 0) return;
+      if (event.target.closest('input, select, textarea')) return;
+      if (canStart && !canStart(event)) return;
+      swipe = {
+        id: event.pointerId, startX: event.clientX, startY: event.clientY,
+        startTarget: event.target, dx: 0, dy: 0, locked: '',
+      };
+    });
+    target.addEventListener('pointermove', event => {
+      if (!swipe || event.pointerId !== swipe.id) return;
+      const dx = event.clientX - swipe.startX;
+      const dy = event.clientY - swipe.startY;
+      if (!swipe.locked) {
+        if (Math.hypot(dx, dy) < 10) return;
+        if (onHorizontal && Math.abs(dx) > Math.abs(dy) * 1.25) {
+          swipe.locked = 'x';
+        } else if (onVertical && dy > 0 && Math.abs(dy) > Math.abs(dx) * 1.25
+            && (!canVertical || canVertical(dy, swipe.startTarget))) {
+          swipe.locked = 'y';
+        } else {
+          swipe = null;
+          return;
+        }
+        surface.style.userSelect = 'none';
+        try { target.setPointerCapture(event.pointerId); } catch {}
+      }
+      swipe.dx = dx;
+      swipe.dy = dy;
+      if (swipe.locked === 'x') {
+        const active = !canHorizontal || canHorizontal(dx);
+        surface.style.transition = 'none';
+        surface.style.transform = `translateX(${Math.round(dx * (active ? 0.45 : 0.2))}px)`;
+      } else {
+        ySurface.style.transition = 'none';
+        ySurface.style.transform = `translateY(${Math.max(0, Math.round(dy * 0.72))}px)`;
+      }
+    });
+    const finishSwipe = event => {
+      if (!swipe || event.pointerId !== swipe.id) return;
+      const { dx, dy, locked } = swipe;
+      swipe = null;
+      surface.style.transition = '';
+      surface.style.transform = '';
+      surface.style.userSelect = '';
+      ySurface.style.transition = '';
+      ySurface.style.transform = '';
+      if (!locked) return;
+      suppressClick = true;
+      setTimeout(() => { suppressClick = false; }, 60);
+      if (locked === 'x') {
+        const threshold = Math.min(72, Math.max(40, target.clientWidth * 0.16));
+        if (dx <= -threshold) onHorizontal(1);
+        else if (dx >= threshold) onHorizontal(-1);
+      } else if (locked === 'y') {
+        const threshold = Math.min(88, Math.max(52, ySurface.clientHeight * 0.2));
+        if (dy >= threshold) onVertical();
+      }
+    };
+    window.addEventListener('pointerup', finishSwipe);
+    window.addEventListener('pointercancel', finishSwipe);
+  }
+
+  window.GymCatalog = { annotate, labelSvg, labelFloor, categoryNames, movements, location, attachSwipe, animateSlide };
 })();
   </script>
   <script>
@@ -3061,6 +3162,20 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
         metric = button.dataset.metric;
         render();
       }
+    });
+    GymCatalog.attachSwipe?.(get('chart'), {
+      canHorizontal(dx) {
+        const idx = fields.findIndex(([key]) => key === metric);
+        return (dx < 0 && idx < fields.length - 1) || (dx > 0 && idx > 0);
+      },
+      onHorizontal(delta) {
+        const idx = fields.findIndex(([key]) => key === metric);
+        const next = fields[idx + delta]?.[0];
+        if (!next) return;
+        metric = next;
+        render();
+        GymCatalog.animateSlide?.(get('chart'), delta);
+      },
     });
     get('list').addEventListener('click', event => {
       const button = event.target.closest('[data-action]');
@@ -3507,7 +3622,11 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
         </section>
         <div class="journal-card-head journal-history-day">
           <p class="journal-history-meta" id="journal-summary" aria-live="polite"></p>
-          <button class="journal-quiet" id="journal-backfill" type="button">补记这一天</button>
+          <div class="journal-actions">
+            <button class="journal-quiet journal-step" id="journal-history-prev" type="button" aria-label="上一次训练日">‹</button>
+            <button class="journal-quiet journal-step" id="journal-history-next" type="button" aria-label="下一次训练日">›</button>
+            <button class="journal-quiet" id="journal-backfill" type="button">补记这一天</button>
+          </div>
         </div>
         <div class="journal-history-filters">
           <select id="journal-history-movement" aria-label="按动作筛选历史" hidden></select>
@@ -4018,14 +4137,62 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       if (focusedDay) days.querySelector(`[data-calendar-day="${focusedDay}"]`)?.focus({ preventScroll: true });
     }
 
-    function setCalendarMonth(month) {
+    function setCalendarMonth(month, slideDir = 0) {
       if (!/^\d{4}-\d{2}$/.test(month) || month > localDate().slice(0, 7)) return;
       calendarMonth = month;
       renderHistory();
+      GymCatalog.animateSlide?.(get('calendar-days'), slideDir);
     }
 
-    get('calendar-prev').addEventListener('click', () => setCalendarMonth(shiftCalendarMonth(calendarMonth, -1)));
-    get('calendar-next').addEventListener('click', () => setCalendarMonth(shiftCalendarMonth(calendarMonth, 1)));
+    function historyDays() {
+      return [...new Set(personEntries()
+        .filter(entry => !historyMove || entry.movementId === historyMove)
+        .map(entry => entry.day))].sort();
+    }
+
+    function adjacentHistoryDay(delta) {
+      const list = historyDays();
+      return delta < 0 ? list.findLast(date => date < day) : list.find(date => date > day);
+    }
+
+    function stepHistoryDay(delta) {
+      const target = adjacentHistoryDay(delta);
+      if (!target) return;
+      changeDate(target, false);
+      GymCatalog.animateSlide?.(controls.history, delta);
+    }
+
+    get('calendar-prev').addEventListener('click', () => setCalendarMonth(shiftCalendarMonth(calendarMonth, -1), -1));
+    get('calendar-next').addEventListener('click', () => setCalendarMonth(shiftCalendarMonth(calendarMonth, 1), 1));
+    get('history-prev').addEventListener('click', () => stepHistoryDay(-1));
+    get('history-next').addEventListener('click', () => stepHistoryDay(1));
+    GymCatalog.attachSwipe?.(element.querySelector('.journal-calendar'), {
+      surface: get('calendar-days'),
+      canHorizontal: dx => dx > 0 || calendarMonth < localDate().slice(0, 7),
+      onHorizontal: delta => setCalendarMonth(shiftCalendarMonth(calendarMonth, delta), delta),
+    });
+    GymCatalog.attachSwipe?.(controls.history, {
+      canStart: event => !event.target.closest('button, summary'),
+      canHorizontal: dx => Boolean(adjacentHistoryDay(dx < 0 ? 1 : -1)),
+      onHorizontal: stepHistoryDay,
+    });
+    GymCatalog.attachSwipe?.(controls.entry.querySelector('.journal-card-head'), {
+      surface: controls.entry,
+      canHorizontal(dx) {
+        const ids = [...dayGroups().keys()];
+        const index = ids.indexOf(movementId);
+        return (dx < 0 && index >= 0 && index < ids.length - 1) || (dx > 0 && index > 0);
+      },
+      onHorizontal(delta) {
+        const groups = dayGroups();
+        const ids = [...groups.keys()];
+        const nextId = ids[ids.indexOf(movementId) + delta];
+        const group = nextId && groups.get(nextId);
+        if (!group) return;
+        chooseMovement(nextId, pointIdOf(group.sets.at(-1) ?? group.sample));
+        GymCatalog.animateSlide?.(controls.entry, delta);
+      },
+    });
     const changeCalendarSelection = () => {
       const latest = localDate().slice(0, 7);
       const month = get('calendar-year').value + '-' + get('calendar-month').value.padStart(2, '0');
@@ -4208,6 +4375,8 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       controls['export-all'].disabled = !entries.length;
       controls['copy-day'].textContent = historyMove ? '复制筛选结果' : '复制当天记录';
       controls['export-day'].textContent = historyMove ? '导出筛选结果 CSV' : '导出当天 CSV';
+      get('history-prev').disabled = !adjacentHistoryDay(-1);
+      get('history-next').disabled = !adjacentHistoryDay(1);
       get('backfill').disabled = !dateSelected || !canRecord() || day > localDate();
     }
 
@@ -4776,6 +4945,8 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       return canvas;
     }
 
+    let trendStep = null;
+
     function showTrend(id) {
       const sample = personEntries().find(entry => entry.movementId === id);
       if (!sample) return;
@@ -4783,6 +4954,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       const content = get('trend-content');
       get('trend-title').textContent = `${movementName(sample)} · 重量趋势`;
       content.replaceChildren();
+      trendStep = null;
       const series = trendSeries(id);
       if (!series.length) {
         content.append(node('p', 'journal-empty', '暂无可绘制的重量记录。待补和估算值可在当天明细查看。'));
@@ -4817,11 +4989,29 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
         plot.append(list);
       };
       filter.addEventListener('change', renderSeries);
+      trendStep = {
+        can(dx) {
+          const index = Number(filter.value);
+          return (dx < 0 && index < series.length - 1) || (dx > 0 && index > 0);
+        },
+        step(delta) {
+          const nextIndex = Number(filter.value) + delta;
+          if (nextIndex < 0 || nextIndex >= series.length) return;
+          filter.value = String(nextIndex);
+          renderSeries();
+          GymCatalog.animateSlide?.(plot, delta);
+        },
+      };
       content.append(filter, plot);
       renderSeries();
       modal.showModal();
     }
     get('close-trend').addEventListener('click', () => get('trend').close());
+    get('trend').addEventListener('close', () => { trendStep = null; });
+    GymCatalog.attachSwipe?.(get('trend-content'), {
+      canHorizontal: dx => trendStep?.can(dx) ?? false,
+      onHorizontal: delta => trendStep?.step(delta),
+    });
 
     controls.history.addEventListener('click', async event => {
       const button = event.target.closest('button');
@@ -5433,12 +5623,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
     details.hidden = false;
     const content = details.querySelector('.details-content');
     content.scrollTop = 0;
-    if (slideDirection && window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches) {
-      content.animate?.(
-        [{ transform: `translateX(${slideDirection * 32}px)`, opacity: .72 }, { transform: 'translateX(0)', opacity: 1 }],
-        { duration: 180, easing: 'cubic-bezier(.22, 1, .36, 1)' },
-      );
-    }
+    GymCatalog.animateSlide?.(content, slideDirection);
   }
 
   function stepEquipment(delta) {
@@ -5778,11 +5963,12 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
     if (!searchForm.contains(event.target) && !searchResults.contains(event.target)
         && !filterList.contains(event.target)) hideSearchResults();
   });
-  byId('close-details').addEventListener('click', () => {
+  function closeDetails() {
     details.hidden = true;
     selectedGroup?.focus({ preventScroll: true });
     deselect();
-  });
+  }
+  byId('close-details').addEventListener('click', closeDetails);
   byId('zoom-in').addEventListener('click', () => camera.zoomBy(1.5));
   byId('zoom-out').addEventListener('click', () => camera.zoomBy(1 / 1.5));
   reset.addEventListener('click', () => {
@@ -5843,55 +6029,24 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 
   (() => {
     const content = details.querySelector('.details-content');
-    let swipe = null;
-    let suppressClick = false;
-    content.addEventListener('click', event => {
-      if (!suppressClick) return;
-      suppressClick = false;
-      event.preventDefault();
-      event.stopPropagation();
-    }, true);
-    content.addEventListener('pointerdown', event => {
-      if (event.pointerType === 'mouse' || event.button > 0) return;
-      const movesBar = event.target.closest('.details-moves');
-      if (movesBar && movesBar.scrollWidth > movesBar.clientWidth) return;
-      swipe = { id: event.pointerId, startX: event.clientX, startY: event.clientY, dx: 0, locked: '' };
+    GymCatalog.attachSwipe?.(details, {
+      surface: content,
+      ySurface: details,
+      canStart(event) {
+        if (event.target.closest('.details-footer')) return false;
+        const movesBar = event.target.closest('.details-moves');
+        return !(movesBar && movesBar.scrollWidth > movesBar.clientWidth);
+      },
+      canHorizontal(dx) {
+        const current = selectedGroup && equipmentById.get(selectedGroup.id);
+        const { items } = current ? browseContext(current) : { items: [] };
+        const index = current ? items.findIndex(entry => entry.id === current.id) : -1;
+        return (dx > 0 && index > 0) || (dx < 0 && index >= 0 && index < items.length - 1);
+      },
+      canVertical: (_dy, startTarget) => Boolean(startTarget.closest('.details-grabber')) || content.scrollTop <= 1,
+      onHorizontal: stepEquipment,
+      onVertical: closeDetails,
     });
-    content.addEventListener('pointermove', event => {
-      if (!swipe || event.pointerId !== swipe.id) return;
-      const dx = event.clientX - swipe.startX;
-      const dy = event.clientY - swipe.startY;
-      if (!swipe.locked) {
-        if (Math.hypot(dx, dy) < 10) return;
-        if (Math.abs(dx) <= Math.abs(dy) * 1.25) { swipe = null; return; }
-        swipe.locked = 'x';
-        content.style.userSelect = 'none';
-        try { content.setPointerCapture(event.pointerId); } catch {}
-      }
-      swipe.dx = dx;
-      const current = selectedGroup && equipmentById.get(selectedGroup.id);
-      const { items } = current ? browseContext(current) : { items: [] };
-      const index = current ? items.findIndex(entry => entry.id === current.id) : -1;
-      const atEdge = (dx > 0 && index <= 0) || (dx < 0 && index >= items.length - 1);
-      content.style.transition = 'none';
-      content.style.transform = `translateX(${Math.round(dx * (atEdge ? 0.2 : 0.45))}px)`;
-    });
-    const finishSwipe = event => {
-      if (!swipe || event.pointerId !== swipe.id) return;
-      const { dx, locked } = swipe;
-      swipe = null;
-      content.style.transition = '';
-      content.style.transform = '';
-      content.style.userSelect = '';
-      if (locked !== 'x') return;
-      suppressClick = true;
-      setTimeout(() => { suppressClick = false; }, 60);
-      const threshold = Math.min(72, Math.max(40, details.clientWidth * 0.18));
-      if (dx <= -threshold) stepEquipment(1);
-      else if (dx >= threshold) stepEquipment(-1);
-    };
-    window.addEventListener('pointerup', finishSwipe);
-    window.addEventListener('pointercancel', finishSwipe);
   })();
 
   byId('record-equipment').addEventListener('click', () => {
