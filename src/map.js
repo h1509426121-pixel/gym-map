@@ -576,21 +576,34 @@
     byId('map-backfill-date').textContent = day ? `为 ${day} 补记 · 请选择器械` : '';
   }
 
-  function setView(showJournal, item, moveId, recordDay) {
-    byId('view-map').setAttribute('aria-pressed', String(!showJournal));
-    byId('view-journal').setAttribute('aria-pressed', String(showJournal));
-    hideSearchResults();
-    mapPanel.hidden = showJournal;
-    journal.hidden = !showJournal;
-    if (showJournal) GymJournal.open(item, moveId, recordDay);
+  function updateNavigation() {
+    const health=!journal.hidden&&journal.dataset.pane==='health';
+    byId('view-map').setAttribute('aria-pressed',String(journal.hidden));
+    byId('view-journal').setAttribute('aria-pressed',String(!journal.hidden&&!health));
+    byId('view-health').setAttribute('aria-pressed',String(health));
   }
+  function setView(showJournal, item, moveId, recordDay, destination) {
+    hideSearchResults();
+    mapPanel.hidden=showJournal;
+    journal.hidden=!showJournal;
+    if(showJournal){
+      GymJournal.open(item,moveId,recordDay);
+      if(destination)byId('journal-show-'+destination).click();
+    }
+    updateNavigation();
+  }
+  journal.addEventListener('journal-pane',updateNavigation);
   byId('view-map').addEventListener('click', () => {
     setMapRecordDay();
     setView(false);
   });
   byId('view-journal').addEventListener('click', () => {
     setMapRecordDay();
-    setView(true);
+    setView(true,undefined,undefined,undefined,'log');
+  });
+  byId('view-health').addEventListener('click',()=>{
+    setMapRecordDay();
+    setView(true,undefined,undefined,undefined,'health');
   });
   byId('map-cancel-backfill').addEventListener('click', () => {
     setMapRecordDay();
@@ -659,4 +672,5 @@
     const button = event.target.closest('button[data-move-id]');
     if (button && selectedGroup) showMove(equipmentById.get(selectedGroup.id), button.dataset.moveId);
   });
+  setView(true,undefined,undefined,undefined,'log');
 })();
