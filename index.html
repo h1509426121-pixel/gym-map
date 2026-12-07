@@ -4985,6 +4985,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       }
       function render() {
         if(!person()||!canRecord()){root.hidden=true;return;}
+        root.hidden=false;
         const id=person().id;
         if(id!==active){active=id;state=load();selectedDay=localDate();el('day').max=localDate();el('day').value=selectedDay;el('person').textContent=person().name+' · 独立档案';fillSettings();loadDay();history();if(!storageOk)message('本地记录无法读取，已暂停写入。',true);else message('');}
         else {el('day').max=localDate();renderTargets();}
