@@ -28,6 +28,13 @@ def web(dist):
     require(('name="easy-pro-version" content="'+v+'"').encode() in page,"HTML version mismatch")
     require(("const VERSION='"+v+"'").encode() in sw,"Service worker version mismatch")
     return m
+def web_forward(dist):
+    expected=web(dist)
+    with urllib.request.urlopen(SITE+"version.json?epverify="+str(time.time_ns()),timeout=15) as response:
+        previous=json.load(response)
+    old,new=version_code(previous["version"]),version_code(expected["version"])
+    require(new>=old,"Public version is newer; refuse stale deployment")
+    require(new>old or previous["sha256"]==expected["sha256"],"Bump web version when HTML changes")
 def public(dist):
     expected=web(dist); dist=Path(dist)
     for attempt in range(12):
@@ -41,12 +48,12 @@ def public(dist):
             print("Waiting for exact public deployment:",str(error))
             if attempt<11: time.sleep(5)
     raise ValueError("Public web not verified")
-def prepare(config, dist, output, native_sha, web_sha, public_release):
+def prepare(config, dist, output, native_sha, web_sha):
     root=ET.parse(config).getroot()
     v=root.attrib["version"]; code=int(root.attrib["android-versionCode"])
     require(root.attrib["id"]==PACKAGE,"Unexpected package")
     require(code==version_code(v),"versionCode must match semver")
-    require(code>MIN_RELEASE_CODE or public_release=="false","Increase native versionCode before public release")
+    require(code>MIN_RELEASE_CODE,"Increase native versionCode before public release")
     sha_ref(native_sha);sha_ref(web_sha);m=web(dist)
     meta=dict(package=PACKAGE,androidVersion=v,versionCode=code,nativeSource=native_sha,webSource=web_sha,webVersion=m["version"],webSha256=m["sha256"])
     write(output,meta)
@@ -67,14 +74,32 @@ def signed(meta_path,unsigned_path,apk_path,cert_path,output):
     require(zip_payload(unsigned_path)==zip_payload(apk_path),"Signing changed APK payload")
     m.update(certificateSha256=CERT,apkSha256=digest(Path(apk_path).read_bytes()),apkFile=Path(apk_path).name)
     write(output,m)
+def new_version(meta_path,tags_path):
+    m=load(meta_path); code=m["versionCode"]
+    require(code>MIN_RELEASE_CODE and code==version_code(m["androidVersion"]),"Version already distributed or invalid")
+    for tag in Path(tags_path).read_text().splitlines():
+        if tag.startswith("android-v"):
+            require(version_code(tag[9:])<code,"Existing Android tag/release has same or higher version")
+
+def environments(sign_path,release_path,sign_branches,release_branches):
+    for path,branch_path in ((sign_path,sign_branches),(release_path,release_branches)):
+        env=load(path); policy=env.get("deployment_branch_policy") or {}
+        require(policy.get("custom_branch_policies") and not policy.get("protected_branches"),"Configure main-only deployment branch policy")
+        pages=load(branch_path)
+        rules=[r for page in pages for r in page.get("branch_policies",[])]
+        require(len(rules)==1 and rules[0].get("name")=="main" and rules[0].get("type","branch")=="branch","Environment must allow only main")
+    sign=load(sign_path); release=load(release_path)
+    require(not any(r.get("type") in ("required_reviewers","wait_timer") and (r.get("reviewers") or r.get("wait_timer")) for r in sign.get("protection_rules",[])),"Remove redundant signing approval/wait; review only the finished APK")
+    reviewers=[r for r in release.get("protection_rules",[]) if r.get("type")=="required_reviewers" and r.get("reviewers")]
+    require(reviewers,"Configure native GitHub required reviewer before building")
+    require(not any(r.get("prevent_self_review") for r in reviewers),"Solo maintainer must be able to approve the tested artifact")
+
 def publish(meta_path,apk_path,version,code,native_sha,tags_path):
     m=load(meta_path); code=int(code)
     require(code>MIN_RELEASE_CODE and code==version_code(version),"Version already distributed or invalid")
     require((m["androidVersion"],m["versionCode"],m["nativeSource"],m["package"])==(version,code,native_sha,PACKAGE),"Release metadata mismatch")
     require(m["certificateSha256"]==CERT and m["apkFile"]==Path(apk_path).name and m["apkSha256"]==digest(Path(apk_path).read_bytes()),"APK certificate/bytes mismatch")
-    for tag in Path(tags_path).read_text().splitlines():
-        if tag.startswith("android-v"):
-            require(version_code(tag[9:])<code,"Existing Android release has same or higher version")
+    new_version(meta_path,tags_path)
 if __name__=="__main__":
-    commands={"web":web,"public":public,"prepare":prepare,"apk":apk,"signed":signed,"publish":publish}
+    commands={"web":web,"web_forward":web_forward,"public":public,"prepare":prepare,"apk":apk,"signed":signed,"publish":publish,"new_version":new_version,"environments":environments}
     commands[sys.argv[1]](*sys.argv[2:])

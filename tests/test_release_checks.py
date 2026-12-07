@@ -39,4 +39,18 @@ class ReleaseChecks(unittest.TestCase):
             with self.assertRaises(ValueError):r.publish(m,apk,"3.1.2","30102",sha,tags)
             tags.write_text("");apk.write_bytes(b"tampered")
             with self.assertRaises(ValueError):r.publish(m,apk,"3.1.2","30102",sha,tags)
+    def test_environments_require_single_review_and_main(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d); s=p/"sign.json"; rls=p/"release.json"; rules=p/"rules.json"
+            policy=dict(custom_branch_policies=True,protected_branches=False)
+            r.write(s,dict(deployment_branch_policy=policy,protection_rules=[]))
+            review=dict(type="required_reviewers",reviewers=[{"type":"User"}],prevent_self_review=False)
+            r.write(rls,dict(deployment_branch_policy=policy,protection_rules=[review]))
+            r.write(rules,[dict(branch_policies=[dict(name="main",type="branch")])])
+            r.environments(s,rls,rules,rules)
+            r.write(rls,dict(deployment_branch_policy=policy,protection_rules=[]))
+            with self.assertRaises(ValueError):r.environments(s,rls,rules,rules)
+            r.write(rls,dict(deployment_branch_policy=policy,protection_rules=[review]))
+            r.write(rules,[dict(branch_policies=[dict(name="*",type="branch")])])
+            with self.assertRaises(ValueError):r.environments(s,rls,rules,rules)
 if __name__=="__main__":unittest.main()
