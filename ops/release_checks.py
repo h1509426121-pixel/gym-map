@@ -28,18 +28,32 @@ def web(dist):
     require(('name="easy-pro-version" content="'+v+'"').encode() in page,"HTML version mismatch")
     require(("const VERSION='"+v+"'").encode() in sw,"Service worker version mismatch")
     return m
+WEB_FILES = ('version.json','index.html','sw.js','manifest.webmanifest','gym-icon-192.svg','gym-icon-512.svg')
+def web_compare(dist, baseline):
+    expected, previous = web(dist), web(baseline)
+    old,new = version_code(previous['version']),version_code(expected['version'])
+    require(new>=old,'Candidate version older than base')
+    if new==old:
+        for name in WEB_FILES:
+            require((Path(dist)/name).read_bytes()==(Path(baseline)/name).read_bytes(), 'Bump web version when '+name+' changes')
+    print('Candidate version validated:', expected['version'])
+def remote_file(filename):
+    with urllib.request.urlopen(SITE+filename+'?epverify='+str(time.time_ns()),timeout=15) as response:
+        return response.read()
 def web_forward(dist):
     expected=web(dist)
-    with urllib.request.urlopen(SITE+"version.json?epverify="+str(time.time_ns()),timeout=15) as response:
-        previous=json.load(response)
+    previous=json.loads(remote_file('version.json'))
     old,new=version_code(previous["version"]),version_code(expected["version"])
     require(new>=old,"Public version is newer; refuse stale deployment")
-    require(new>old or previous["sha256"]==expected["sha256"],"Bump web version when HTML changes")
+    require(new>old or previous['sha256']==expected['sha256'],'Bump web version when HTML changes')
+    if new==old:
+        for name in WEB_FILES:
+            require(remote_file(name)==(Path(dist)/name).read_bytes(),'Bump web version when public '+name+' changes')
 def public(dist):
     expected=web(dist); dist=Path(dist)
     for attempt in range(12):
         try:
-            for filename in ("version.json","index.html","sw.js"):
+            for filename in WEB_FILES:
                 with urllib.request.urlopen(SITE+filename+"?epverify="+str(time.time_ns()),timeout=12) as response:
                     remote=response.read()
                 require(remote==(dist/filename).read_bytes(),"Public "+filename+" mismatch")
@@ -101,5 +115,5 @@ def publish(meta_path,apk_path,version,code,native_sha,tags_path):
     require(m["certificateSha256"]==CERT and m["apkFile"]==Path(apk_path).name and m["apkSha256"]==digest(Path(apk_path).read_bytes()),"APK certificate/bytes mismatch")
     new_version(meta_path,tags_path)
 if __name__=="__main__":
-    commands={"web":web,"web_forward":web_forward,"public":public,"prepare":prepare,"apk":apk,"signed":signed,"publish":publish,"new_version":new_version,"environments":environments}
+    commands={"web":web,"web_compare":web_compare,"web_forward":web_forward,"public":public,"prepare":prepare,"apk":apk,"signed":signed,"publish":publish,"new_version":new_version,"environments":environments}
     commands[sys.argv[1]](*sys.argv[2:])

@@ -16,6 +16,22 @@ class ReleaseChecks(unittest.TestCase):
             self.assertEqual(r.web(p)["version"],"3.2.3")
             (p/"index.html").write_bytes(page+b"!")
             with self.assertRaises(ValueError):r.web(p)
+    def test_web_compare_requires_version_bump_for_worker_or_asset(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d); a=root/'a'; b=root/'b'; a.mkdir(); b.mkdir()
+            def fixture(p,v):
+                page=('<meta name="easy-pro-version" content="'+v+'">').encode()
+                (p/'index.html').write_bytes(page)
+                (p/'sw.js').write_text("const VERSION='"+v+"'")
+                r.write(p/'version.json',dict(version=v,channel='stable',schema=1,sha256=r.digest(page)))
+                for name in r.WEB_FILES[3:]: (p/name).write_text('same')
+            fixture(a,'3.3.3'); fixture(b,'3.3.3'); r.web_compare(a,b)
+            (a/'sw.js').write_text("const VERSION='3.3.3'; // changed")
+            with self.assertRaises(ValueError): r.web_compare(a,b)
+            fixture(a,'3.3.3'); (a/'gym-icon-192.svg').write_text('changed')
+            with self.assertRaises(ValueError): r.web_compare(a,b)
+            fixture(a,'3.3.4'); r.web_compare(a,b)
+            with self.assertRaises(ValueError): r.web_compare(b,a)
     def test_signed_payload(self):
         with tempfile.TemporaryDirectory() as d:
             p=Path(d); u=p/"unsigned.apk"; s=p/"signed.apk"; m=p/"meta.json"; c=p/"cert.txt"
