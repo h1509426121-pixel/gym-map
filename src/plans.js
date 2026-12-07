@@ -366,6 +366,8 @@
     onOpenSport,
     onOpenBody,
     onShowMapCategory,
+    pointForMove,
+    onLocateMove,
   }) {
     element.innerHTML = `
       <section class="journal-card plan-insight" id="plan-insight" aria-labelledby="plan-insight-title">
@@ -489,7 +491,7 @@
       return parts.join(' · ');
     }
 
-    function appendMoveCard(container, move) {
+    function appendMoveCard(container, move, isToday = false) {
       const card = node('div', 'plan-move-item');
       const info = node('div', 'plan-move-info');
       info.append(node('strong', null, move.name));
@@ -497,6 +499,14 @@
       card.append(info);
       if (canRecord()) {
         const actions = node('div', 'plan-move-btns');
+        const point = isToday ? pointForMove?.(move.id, move.pointId) : null;
+        if (point) {
+          const locate = node('button', 'journal-quiet', '定位 · ' + (point.code ?? point.displayCode ?? point.name));
+          locate.type = 'button';
+          locate.dataset.locateMove = move.id;
+          if (move.pointId) locate.dataset.locatePoint = move.pointId;
+          actions.append(locate);
+        }
         if (move.altId) {
           const alt = node('button', 'journal-quiet', move.altName || '切换备选');
           alt.type = 'button';
@@ -627,12 +637,12 @@
         const soloMoves = active.moves.filter(m => m.group === 'solo');
         if (sharedMoves.length) {
           movesBox.append(node('p', 'plan-group-label', '共同轮换（组间交替用同一台或相邻器械）'));
-          for (const move of sharedMoves) appendMoveCard(movesBox, move);
+          for (const move of sharedMoves) appendMoveCard(movesBox, move, isToday);
         }
         if (soloMoves.length) {
           const soloTitle = `${profile?.name ?? '当前训练人'}独立收尾`;
           movesBox.append(node('p', 'plan-group-label', soloTitle));
-          for (const move of soloMoves) appendMoveCard(movesBox, move);
+          for (const move of soloMoves) appendMoveCard(movesBox, move, isToday);
         }
       }
 
@@ -707,6 +717,11 @@
       if (dayItem && !dayItem.isFreeDay && dayItem.category !== '休息') onShowMapCategory(dayItem.category);
     });
     get('plan-day-body').addEventListener('click', event => {
+      const locateBtn = event.target.closest('[data-locate-move]');
+      if (locateBtn) {
+        onLocateMove?.(locateBtn.dataset.locateMove, locateBtn.dataset.locatePoint || '');
+        return;
+      }
       const moveBtn = event.target.closest('[data-start-move]');
       if (moveBtn) {
         onStartMove(moveBtn.dataset.startMove, moveBtn.dataset.startPoint || '');
