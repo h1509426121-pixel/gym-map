@@ -3942,6 +3942,8 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
     onOpenSport,
     onOpenBody,
     onShowMapCategory,
+    pointForMove,
+    onLocateMove,
   }) {
     element.innerHTML = `
       <section class="journal-card plan-insight" id="plan-insight" aria-labelledby="plan-insight-title">
@@ -4065,7 +4067,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       return parts.join(' · ');
     }
 
-    function appendMoveCard(container, move) {
+    function appendMoveCard(container, move, isToday = false) {
       const card = node('div', 'plan-move-item');
       const info = node('div', 'plan-move-info');
       info.append(node('strong', null, move.name));
@@ -4073,6 +4075,14 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       card.append(info);
       if (canRecord()) {
         const actions = node('div', 'plan-move-btns');
+        const point = isToday ? pointForMove?.(move.id, move.pointId) : null;
+        if (point) {
+          const locate = node('button', 'journal-quiet', '定位 · ' + (point.code ?? point.displayCode ?? point.name));
+          locate.type = 'button';
+          locate.dataset.locateMove = move.id;
+          if (move.pointId) locate.dataset.locatePoint = move.pointId;
+          actions.append(locate);
+        }
         if (move.altId) {
           const alt = node('button', 'journal-quiet', move.altName || '切换备选');
           alt.type = 'button';
@@ -4203,12 +4213,12 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
         const soloMoves = active.moves.filter(m => m.group === 'solo');
         if (sharedMoves.length) {
           movesBox.append(node('p', 'plan-group-label', '共同轮换（组间交替用同一台或相邻器械）'));
-          for (const move of sharedMoves) appendMoveCard(movesBox, move);
+          for (const move of sharedMoves) appendMoveCard(movesBox, move, isToday);
         }
         if (soloMoves.length) {
           const soloTitle = `${profile?.name ?? '当前训练人'}独立收尾`;
           movesBox.append(node('p', 'plan-group-label', soloTitle));
-          for (const move of soloMoves) appendMoveCard(movesBox, move);
+          for (const move of soloMoves) appendMoveCard(movesBox, move, isToday);
         }
       }
 
@@ -4283,6 +4293,11 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       if (dayItem && !dayItem.isFreeDay && dayItem.category !== '休息') onShowMapCategory(dayItem.category);
     });
     get('plan-day-body').addEventListener('click', event => {
+      const locateBtn = event.target.closest('[data-locate-move]');
+      if (locateBtn) {
+        onLocateMove?.(locateBtn.dataset.locateMove, locateBtn.dataset.locatePoint || '');
+        return;
+      }
       const moveBtn = event.target.closest('[data-start-move]');
       if (moveBtn) {
         onStartMove(moveBtn.dataset.startMove, moveBtn.dataset.startPoint || '');
@@ -5538,6 +5553,10 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
         showPane('measurements');
         measurements.render();
       },
+      pointForMove: (id, pointId) => planPointFor(id, pointId, localDate()),
+      onLocateMove(moveId, pointId) {
+        locatePlanMove(moveId, pointId, localDate());
+      },
       onShowMapCategory(category) {
         element.dispatchEvent(new CustomEvent('filter-muscle', { detail: { category } }));
       },
@@ -5738,6 +5757,32 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       controls['movement-search'].value = '';
       renderPicker();
       controls.picker.showModal();
+    }
+
+    // Use the existing equipment catalogue; never guess a location from a name.
+    function planPointFor(id, preferredPoint = '', recordDay = day) {
+      const canonical = aliases.get(id) ?? id;
+      const candidates = [...points.values()].filter(point =>
+        (linkedMoves.get(point.id) ?? []).some(move => move.id === canonical));
+      if (!candidates.length) return null;
+      const allowed = new Set(candidates.map(point => point.id));
+      if (allowed.has(preferredPoint)) return points.get(preferredPoint);
+      const direct = id.startsWith('equipment:') ? id.slice('equipment:'.length) : '';
+      if (allowed.has(direct)) return points.get(direct);
+      const latest = personSets().filter(set =>
+        set.day <= recordDay && (aliases.get(set.movementId) ?? set.movementId) === canonical &&
+        allowed.has(pointIdOf(set))).at(-1);
+      if (latest) return points.get(pointIdOf(latest));
+      return candidates.find(point => (linkedMoves.get(point.id) ?? []).length === 1) ?? candidates[0];
+    }
+
+    function locatePlanMove(id, preferredPoint = '', recordDay = day) {
+      const point = planPointFor(id, preferredPoint, recordDay);
+      if (!point) return false;
+      element.dispatchEvent(new CustomEvent('locate-equipment', {
+        detail: { id: point.id, moveId: aliases.get(id) ?? id, day: recordDay === localDate() ? '' : recordDay }
+      }));
+      return true;
     }
 
     function chooseMovement(id, pointId) {
@@ -6143,10 +6188,14 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
         const next=moves.find(x=>x.planned!==null&&x.done<x.planned);
         const makeMove=x=>{
           const row=node('div','plan-move-row'),btn=node('button','journal-quiet plan-move-tile');
-          btn.type='button';btn.dataset.planMove=x.move.id;btn.setAttribute('aria-pressed',String(movementId===x.move.id||movementId===x.move.altId));
+          btn.type='button';btn.dataset.planMove=x.move.id;
+          if(x.move.pointId)btn.dataset.planPoint=x.move.pointId;
+          btn.setAttribute('aria-pressed',String(movementId===x.move.id||movementId===x.move.altId));
           const complete=x.planned!==null&&x.done>=x.planned;
           const check=node('span','plan-move-mark',complete?'✓':'○');check.setAttribute('aria-hidden','true');
           const label=node('span','plan-move-label');label.append(node('strong',null,x.move.name),node('small',null,String(x.move.target??'')+(x.move.group==='solo'?' · 个人':' · 轮换')));
+          const point=planPointFor(x.move.id,x.move.pointId);
+          label.append(node('small',null,point ? '定位 · '+(point.code ?? point.displayCode ?? point.name) : '直接记录'));
           btn.append(check,label,node('span','plan-move-count',x.planned!==null?x.done+' / '+x.planned:'查看'));
           if(complete){btn.dataset.complete='true';btn.setAttribute('aria-label',x.move.name+'，已达计划，'+x.done+'组');}
           row.append(btn);
@@ -6154,9 +6203,9 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
           return row;
         };
         if(movementId){
-          if(next&&next.move.id!==movementId&&next.move.altId!==movementId){const shortcut=node('button','journal-primary plan-next-move','继续训练 · '+next.move.name);shortcut.type='button';shortcut.dataset.planMove=next.move.id;banner.append(shortcut);}
+          if(next&&next.move.id!==movementId&&next.move.altId!==movementId){const shortcut=node('button','journal-primary plan-next-move','继续训练 · '+next.move.name);shortcut.type='button';shortcut.dataset.planMove=next.move.id;if(next.move.pointId)shortcut.dataset.planPoint=next.move.pointId;banner.append(shortcut);}
           const details=node('details','plan-today-details');details.append(node('summary',null,'全部今日动作'));const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));details.append(list);banner.append(details);
-        }else{const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));banner.append(list);if(next){const b=node('button','journal-primary plan-next-move','开始训练 · '+next.move.name);b.type='button';b.dataset.planMove=next.move.id;banner.append(b);}}
+        }else{const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));banner.append(list);if(next){const b=node('button','journal-primary plan-next-move','开始训练 · '+next.move.name);b.type='button';b.dataset.planMove=next.move.id;if(next.move.pointId)b.dataset.planPoint=next.move.pointId;banner.append(b);}}
       } else if(dayPlan.isFreeDay){banner.append(node('p','journal-history-meta','今天自由安排，休息或自主运动均可。'));}
     }
 
@@ -6833,7 +6882,8 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       }
       const moveBtn = event.target.closest('[data-plan-move]');
       if (moveBtn) {
-        chooseMovement(moveBtn.dataset.planMove);
+        const id=moveBtn.dataset.planMove,point=moveBtn.dataset.planPoint || '';
+        if (!locatePlanMove(id,point)) chooseMovement(id,point || undefined);
         return;
       }
       const sportBtn = event.target.closest('[data-plan-sport]');
@@ -8264,10 +8314,13 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
   journal.addEventListener('locate-equipment', event => {
     const item = equipmentById.get(event.detail.id);
     if (!item) return;
-    setMapRecordDay();
+    setMapRecordDay(event.detail.day || '');
     chooseCategory('');
     setView(false);
     locate(item);
+    if (event.detail.moveId && movesFor.get(item.id).some(move => move.id === event.detail.moveId)) {
+      showMove(item, event.detail.moveId);
+    }
   });
   journal.addEventListener('filter-muscle', event => {
     const category = event.detail?.category ?? '';
