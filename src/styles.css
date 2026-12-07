@@ -895,3 +895,28 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 .health-more>details:last-child{margin-bottom:0}
 @media(prefers-color-scheme:dark){.health-card .health-add-food>summary{background:#2461b9;color:white}}
 @media(min-width:720px){.health-card{padding:18px}.header h1{font-size:1.6rem}}
+
+/* Daily actions remain visible and easy to operate with one hand. */
+.journal-type-switch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:3px;background:var(--soft);border-radius:10px;flex:1;min-width:0}
+.journal-type-switch button{min-height:44px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--muted);font-size:.85rem;font-weight:600;white-space:nowrap}
+.journal-type-switch button[aria-pressed="true"]{background:var(--surface);border-color:var(--line);color:var(--ink)}
+.journal-repeat-set{min-height:44px;text-align:left;width:100%;white-space:normal;overflow-wrap:anywhere}
+.plan-today-progress{display:flex;gap:12px;align-items:center;margin:8px 0}
+.plan-today-progress>span{flex-shrink:0;font-variant-numeric:tabular-nums}
+.plan-today-progress progress{width:100%;height:6px;accent-color:var(--accent)}
+.plan-today-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px}
+.plan-move-tile{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:3px;padding:8px 10px;min-height:54px;white-space:normal;min-width:0;overflow-wrap:anywhere}
+.plan-move-tile strong{font-size:.875rem;color:var(--ink)}
+.plan-move-tile small{font-size:.72rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.plan-move-tile[data-complete="true"]{background:var(--surface);border-color:var(--line)}
+.plan-move-tile[data-complete="true"] strong::after{content:" · 已达计划";font-size:.7rem;color:var(--muted);font-weight:500}
+.plan-move-tile[aria-pressed="true"]{border-color:var(--accent)}
+.plan-next-move{min-height:44px;margin-top:5px}
+.plan-today-details summary{cursor:pointer;min-height:38px;padding:8px 0;color:var(--muted);font-size:.82rem}
+.health-quick-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px}
+.health-quick-nav button{min-height:44px;padding-inline:4px;white-space:nowrap;font-size:.85rem}
+#health-water-card,#health-food-card,#health-sleep-card{scroll-margin-top:8px}
+#health-food-preview{font-variant-numeric:tabular-nums}
+#health-food-nutrition{margin:0}
+#health-food-nutrition>.health-fields{margin-top:4px}
+@media(max-width:360px){.plan-today-grid{grid-template-columns:1fr}.journal-type-switch button{font-size:.75rem}.health-quick-nav{grid-template-columns:repeat(2,minmax(0,1fr))}}
