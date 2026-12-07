@@ -2,6 +2,7 @@
   const storageKey = 'gym-map-training-v1';
   const measurementsKey = 'gym-map-measurements-v1';
   const measurementsMigratedKey = 'gym-map-measurements-migrated-v1';
+  const legacyBackupKey = 'gym-map-measurements-legacy-backup-v2';
   const profileKey = 'gym-map-selected-trainee';
   const sportPresets = ['羽毛球', '网球', '普拉提', '跑步', '游泳', '瑜伽', '骑行', '爬坡'];
   const sportIntensityLabels = { light: '轻松', medium: '中等', high: '高强度' };
@@ -221,7 +222,7 @@
         body: serialized,
         signal: controller.signal,
       };
-      if (keepalive && serialized.length < 60000) fetchOptions.keepalive = true;
+      if (keepalive && new TextEncoder().encode(serialized).byteLength < 60000) fetchOptions.keepalive = true;
       const response = await fetch(`${syncConfig.url}/rest/v1/rpc/${name}`, fetchOptions);
       const text = await response.text();
       let payload = null;
@@ -639,7 +640,7 @@
       if (sport.note) parts.push(sport.note);
       return parts.join(' · ');
     };
-    const mirrorMeasurements = source => writeStorageValue(measurementsKey, source.bodyStats);
+    const mirrorMeasurements = source => { if (localStorage.getItem(measurementsMigratedKey)) writeStorageValue(measurementsKey, source.bodyStats); };
     const bodyKeys = ['weight', 'bodyFat', 'chest', 'waist', 'hips'];
     const sameBodyValues = (first, second) => bodyKeys.every(key => (first?.[key] ?? null) === (second?.[key] ?? null));
 
@@ -928,10 +929,10 @@
           change(next);
           const after = snapshotItems(next);
           diffOps = diffSnapshots(before, after);
-          localStorage.setItem(storageKey, JSON.stringify(next));
+          commitLocal(next, diffOps);
           mirrorMeasurements(next);
           data = next;
-          if (diffOps.length) enqueueSyncOps(diffOps);
+          updateSyncUi();
         };
         try {
           if (navigator.locks?.request) await navigator.locks.request(storageKey, write);
@@ -2581,11 +2582,23 @@
       try { return Boolean(localStorage.getItem(syncConfig.connectedKey)); } catch { return false; }
     };
     const readLastSeq = () => Number(readStorageJson(syncConfig.seqKey, 0)) || 0;
-    const readSyncQueue = () => {
-      const stored = readStorageJson(syncConfig.queueKey, {});
-      return stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {};
-    };
-    const queueCount = () => Object.keys(readSyncQueue()).length;
+    function readLegacyQueue() {
+      const raw=localStorage.getItem(syncConfig.queueKey), q=raw===null?{}:JSON.parse(raw);
+      if(!q||typeof q!=='object'||Array.isArray(q))throw new JournalError('同步队列格式异常，已暂停写入。');
+      return q;
+    }
+    function readSyncQueue(source=readData(aliases)){
+      const q=source._syncOutbox??{};
+      if(!q||typeof q!=='object'||Array.isArray(q))throw new JournalError('本地同步队列格式异常。');
+      return {...readLegacyQueue(),...q};
+    }
+    const queueCount=()=>{try{return Object.keys(readSyncQueue()).length;}catch{return 0;}};
+    function commitLocal(next,ops=[],queue=readSyncQueue(next)){
+      const q={...queue};
+      for(const op of ops)q[`${op.kind}:${op.item_id}`]={...op,ver:newId()};
+      next._syncOutbox=q;
+      localStorage.setItem(storageKey,JSON.stringify(next));
+    }
 
     function formatSyncClock(date = new Date()) {
       return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
@@ -2613,16 +2626,6 @@
         message = pendingCount ? `待同步 ${pendingCount} 项` : '正在连接云端同步…';
       }
       if (status.textContent !== message) status.textContent = message;
-    }
-
-    function enqueueSyncOps(ops) {
-      if (!ops.length) return;
-      const queue = readSyncQueue();
-      for (const op of ops) {
-        queue[`${op.kind}:${op.item_id}`] = { ...op, ver: newId() };
-      }
-      writeStorageValue(syncConfig.queueKey, queue);
-      updateSyncUi();
     }
 
     function applyItemsToData(target, remoteItems, skipKeys) {
@@ -2674,28 +2677,32 @@
       return true;
     }
 
-    async function flushSyncQueue(passcode) {
-      while (true) {
-        const queue = readSyncQueue();
-        const entries = Object.entries(queue);
-        if (!entries.length) break;
-        const batch = entries.slice(0, 20);
-        const payloadOps = batch.map(([, op]) => ({
-          kind: op.kind,
-          item_id: op.item_id,
-          deleted: Boolean(op.deleted),
-          payload: op.deleted ? {} : op.payload,
-        }));
-        await gymRpc('gym_push', { p_ops: payloadOps }, passcode, { keepalive: true });
-        const acknowledge = () => {
-          const latestQueue = readSyncQueue();
-          for (const [key, sentOp] of batch) {
-            if (latestQueue[key]?.ver === sentOp.ver) delete latestQueue[key];
+    function makeBatch(entries){
+      const batch=[],payloadOps=[];
+      for(const entry of entries.slice(0,20)){
+        const op=entry[1],payload={kind:op.kind,item_id:op.item_id,deleted:!!op.deleted,payload:op.deleted?{}:op.payload};
+        if(batch.length&&new TextEncoder().encode(JSON.stringify({p_ops:[...payloadOps,payload]})).byteLength>=60000)break;
+        batch.push(entry);payloadOps.push(payload);
+      }
+      return {batch,payloadOps};
+    }
+    async function flushSyncQueue(passcode){
+      while(true){
+        const entries=Object.entries(readSyncQueue());
+        if(!entries.length)break;
+        const legacyBefore=readLegacyQueue(),{batch,payloadOps}=makeBatch(entries);
+        await gymRpc('gym_push',{p_ops:payloadOps},passcode,{keepalive:true});
+        const acknowledge=()=>{
+          const next=readData(aliases),latest=readSyncQueue(next),legacy=readLegacyQueue();
+          commitLocal(next,[],latest);
+          for(const [key,sent] of batch){
+            if(latest[key]?.ver===sent.ver)delete latest[key];
+            if(legacy[key]&&JSON.stringify(legacy[key])===JSON.stringify(legacyBefore[key]))delete legacy[key];
           }
-          localStorage.setItem(syncConfig.queueKey, JSON.stringify(latestQueue));
+          localStorage.setItem(syncConfig.queueKey,JSON.stringify(legacy));
+          commitLocal(next,[],latest);data=next;
         };
-        if (navigator.locks?.request) await navigator.locks.request(storageKey, acknowledge);
-        else acknowledge();
+        if(navigator.locks?.request)await navigator.locks.request(storageKey,acknowledge);else acknowledge();
       }
     }
 
@@ -2707,29 +2714,29 @@
       }
       let changed = false;
       const runMerge = () => {
+        if (serverSeq < readLastSeq()) return;
         const next = readData(aliases);
-        const queue = readSyncQueue();
+        const queue = readSyncQueue(next);
+        const uploadOps = [];
         if (mergeLocalUnsynced) {
-          const remoteKeys = new Set(remoteItems.filter(item => !item.deleted).map(item => `${item.kind}:${item.item_id}`));
-          const uploadOps = [];
+          const remoteKeys = new Set(remoteItems.map(item => `${item.kind}:${item.item_id}`));
           for (const [key, entry] of snapshotItems(next)) {
             if (!remoteKeys.has(key) && !queue[key]) {
               uploadOps.push({ kind: entry.kind, item_id: entry.item_id, deleted: false, payload: entry.payload });
             }
           }
-          if (uploadOps.length) enqueueSyncOps(uploadOps);
         }
-        const skipKeys = new Set(Object.keys(readSyncQueue()));
-        if (applyItemsToData(next, remoteItems, skipKeys)) {
-          localStorage.setItem(storageKey, JSON.stringify(next));
+        const skipKeys = new Set([...Object.keys(queue), ...uploadOps.map(op => `${op.kind}:${op.item_id}`)]);
+        changed = applyItemsToData(next, remoteItems, skipKeys);
+        if (changed || uploadOps.length) {
+          commitLocal(next, uploadOps, queue);
           mirrorMeasurements(next);
           data = next;
-          changed = true;
         }
+        if (serverSeq > readLastSeq()) localStorage.setItem(syncConfig.seqKey, String(serverSeq));
       };
       if (navigator.locks?.request) await navigator.locks.request(storageKey, runMerge);
       else runMerge();
-      if (serverSeq > readLastSeq()) writeStorageValue(syncConfig.seqKey, serverSeq);
       if (changed) {
         if (selectedSet && !data.sets.some(entry => entry.id === selectedSet.id)) {
           stopEditing();
@@ -2745,49 +2752,35 @@
       }
     }
 
-    async function backfillLegacyMeasurements() {
-      if (localStorage.getItem(measurementsMigratedKey)) return;
-      let migrated = 0;
-      const runMigration = () => {
-        if (localStorage.getItem(measurementsMigratedKey)) return;
-        try {
-          const localBody = readStorageJson(measurementsKey, []);
-          if (Array.isArray(localBody) && localBody.length) {
-            const next = readData(aliases);
-            const before = snapshotItems(next);
-            for (const item of localBody) {
-              if (!item?.profileId || !item?.day) continue;
-              if (next.bodyStats.some(entry => entry.profileId === item.profileId && entry.day === item.day)) continue;
-              const entry = {
-                entryType: 'body',
-                id: `body:${item.profileId}:${item.day}`,
-                profileId: item.profileId,
-                day: item.day,
-                weight: item.weight ?? null,
-                bodyFat: item.bodyFat ?? null,
-                chest: item.chest ?? null,
-                waist: item.waist ?? null,
-                hips: item.hips ?? null,
-                updatedAt: newId(),
-              };
-              if (bodyKeys.some(key => entry[key] != null)) {
-                next.bodyStats.push(entry);
-                migrated++;
-              }
-            }
-            if (migrated) {
-              localStorage.setItem(storageKey, JSON.stringify(next));
-              mirrorMeasurements(next);
-              enqueueSyncOps(diffSnapshots(before, snapshotItems(next)));
-              data = next;
-            }
-          }
-          writeStorageValue(measurementsMigratedKey, '1');
-        } catch { /* Keep local measurements untouched if unreadable. */ }
+    function preserveLegacyMeasurements(){
+      if(localStorage.getItem(measurementsMigratedKey)||localStorage.getItem(legacyBackupKey)!==null)return;
+      const raw=localStorage.getItem(measurementsKey)??'[]';
+      if(!Array.isArray(JSON.parse(raw)))throw new JournalError('旧身体记录格式异常，原数据已保留。');
+      localStorage.setItem(legacyBackupKey,raw);
+    }
+    async function backfillLegacyMeasurements(remoteItems){
+      if(localStorage.getItem(measurementsMigratedKey))return;
+      if(!Array.isArray(remoteItems))throw new JournalError('尚未完整读取云端，暂缓旧记录迁移。');
+      const known=new Set(remoteItems.filter(item=>item.kind==='activity').map(item=>item.item_id));
+      let migrated=0;
+      const run=()=>{
+        if(localStorage.getItem(measurementsMigratedKey))return;
+        const rows=JSON.parse(localStorage.getItem(legacyBackupKey)??'[]');
+        if(!Array.isArray(rows))throw new JournalError('旧身体记录备份格式异常。');
+        const next=readData(aliases),before=snapshotItems(next);
+        for(const item of rows){
+          if(!item?.profileId||!/^\d{4}-\d{2}-\d{2}$/.test(item.day??''))continue;
+          if(!next.profiles.some(p=>p.id===item.profileId))continue;
+          const id=`body:${item.profileId}:${item.day}`;
+          if(known.has(id)||next.bodyStats.some(e=>e.profileId===item.profileId&&e.day===item.day))continue;
+          const entry={entryType:'body',id,profileId:item.profileId,day:item.day,updatedAt:newId()};
+          for(const k of bodyKeys)entry[k]=Number.isFinite(item[k])&&item[k]>0?item[k]:null;
+          if(bodyKeys.some(k=>entry[k]!=null)){next.bodyStats.push(entry);migrated++;}
+        }
+        if(migrated){commitLocal(next,diffSnapshots(before,snapshotItems(next)));data=next;}
       };
-      if (navigator.locks?.request) await navigator.locks.request(storageKey, runMigration);
-      else runMigration();
-      if (migrated) render();
+      if(navigator.locks?.request)await navigator.locks.request(storageKey,run);else run();
+      if(migrated)render();
     }
 
     function syncError(phase, error) {
@@ -2799,57 +2792,39 @@
       return `${phase}失败，暂时无法连接云端`;
     }
 
-    async function performSync(interactive) {
-      const passcode = syncConfig.defaultPasscode;
-      const hasPending = queueCount() > 0;
-      if (interactive || (hasPending && syncState !== 'error') || syncState === 'idle') {
-        syncState = 'syncing';
-        updateSyncUi();
-      }
-      const errors = [];
-      const firstSync = !readSyncConnected() && readLastSeq() === 0;
-      let pulledPreMigration = false;
-      if (firstSync) {
-        try {
-          const initial = await gymRpc('gym_pull', { p_since_seq: 0 }, passcode);
-          await mergeRemoteResult(initial, true);
-          writeStorageValue(syncConfig.connectedKey, '1');
-        } catch (error) {
-          errors.push(syncError('读取', error));
+    async function performSync(interactive){
+      const passcode=syncConfig.defaultPasscode,hasPending=queueCount()>0;
+      if(interactive||(hasPending&&syncState!=='error')||syncState==='idle'){syncState='syncing';updateSyncUi();}
+      const errors=[];
+      let migrationNeeded=false,full=null;
+      try{
+        migrationNeeded=!localStorage.getItem(measurementsMigratedKey);
+        const first=!readSyncConnected()&&readLastSeq()===0;
+        if(migrationNeeded)preserveLegacyMeasurements();
+        if(first||migrationNeeded){
+          full=await gymRpc('gym_pull',{p_since_seq:0},passcode);
+          await mergeRemoteResult(full,first);
+          localStorage.setItem(syncConfig.connectedKey,'1');
         }
-      } else if (!localStorage.getItem(measurementsMigratedKey)) {
-        try {
-          const preResponse = await gymRpc('gym_pull', { p_since_seq: readLastSeq() }, passcode);
-          await mergeRemoteResult(preResponse);
-          pulledPreMigration = true;
-        } catch (error) {
-          errors.push(syncError('读取', error));
-        }
-      }
-      if (!errors.length) {
-        await backfillLegacyMeasurements();
-        const attemptedUpload = queueCount() > 0;
-        if (attemptedUpload) {
-          try {
-            await flushSyncQueue(passcode);
-          } catch (error) {
-            errors.push(syncError('上传', error));
+        if(migrationNeeded)await backfillLegacyMeasurements(full?.items);
+      }catch(error){errors.push(syncError('读取或迁移',error));}
+      if(!errors.length){
+        const attempted=queueCount()>0;
+        try{
+          readSyncQueue();
+          if(attempted)await flushSyncQueue(passcode);
+          if(migrationNeeded){
+            const finish=()=>{if(Object.keys(readSyncQueue()).length)return;localStorage.setItem(measurementsMigratedKey,'1');mirrorMeasurements(readData(aliases));};
+            if(navigator.locks?.request)await navigator.locks.request(storageKey,finish);else finish();
           }
-        }
-        if ((!firstSync && !pulledPreMigration) || attemptedUpload) {
-          try {
-            const response = await gymRpc('gym_pull', { p_since_seq: readLastSeq() }, passcode);
-            await mergeRemoteResult(response);
-          } catch (error) {
-            errors.push(syncError('读取', error));
-          }
+        }catch(error){errors.push(syncError('上传',error));}
+        if(!full||attempted){
+          try{const response=await gymRpc('gym_pull',{p_since_seq:readLastSeq()},passcode);await mergeRemoteResult(response);}
+          catch(error){errors.push(syncError('读取',error));}
         }
       }
-      syncErrors = errors;
-      syncState = errors.length ? 'error' : 'synced';
-      if (!errors.length) {
-        syncTimeLabel = formatSyncClock();
-      }
+      syncErrors=errors;syncState=errors.length?'error':'synced';
+      if(!errors.length)syncTimeLabel=formatSyncClock();
       updateSyncUi();
     }
 
@@ -2864,7 +2839,8 @@
         do {
           rerunSync = false;
           rerunInteractive = false;
-          await performSync(nextInteractive);
+          if (navigator.locks?.request) await navigator.locks.request(storageKey + ':network', () => performSync(nextInteractive));
+          else await performSync(nextInteractive);
           nextInteractive = rerunInteractive;
         } while (rerunSync);
       })().finally(() => {
