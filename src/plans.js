@@ -57,7 +57,7 @@
           note: '周一下肢共同轮换前 3 项，随后独立练提踵与平板支撑（共 9 正式组）。',
           moves: [
             { id: 'preset:leg-press', name: '倒蹬', target: '2 组 × 10–12 次', group: 'shared' },
-            { id: 'equipment:eq-41', name: '俯卧腿弯举', target: '2 组 × 10–15 次', group: 'shared' },
+            { id: 'preset:seated-leg-curl', name: '坐姿腿弯举', target: '2 组 × 10–15 次', group: 'shared' },
             { id: 'equipment:eq-16', name: '器械臀桥', target: '2 组 × 10–15 次', group: 'shared' },
             { id: 'equipment:eq-12', name: '提踵', target: '2 组 × 12–15 次', group: 'solo' },
             { id: 'preset:plank', name: '平板支撑', target: '1 组 × 30–45 秒', group: 'solo' },
@@ -89,7 +89,7 @@
           note: '同周一间隔 72 小时再次刺激下肢后链与臀部，收尾提踵与鸟狗式稳固核心与腰部（共 9 组）。',
           moves: [
             { id: 'preset:leg-press', name: '倒蹬', target: '2 组 × 10–12 次', group: 'shared' },
-            { id: 'equipment:eq-41', name: '俯卧腿弯举', target: '2 组 × 10–15 次', group: 'shared' },
+            { id: 'preset:seated-leg-curl', name: '坐姿腿弯举', target: '2 组 × 10–15 次', group: 'shared' },
             { id: 'equipment:eq-16', name: '器械臀桥', target: '2 组 × 10–15 次', group: 'shared' },
             { id: 'equipment:eq-12', name: '提踵', target: '1 组 × 12–15 次', group: 'solo' },
             { id: 'preset:bird-dog', name: '鸟狗式', target: '2 组 × 每侧 10 次', group: 'solo' },
@@ -133,7 +133,7 @@
           note: '周一下肢共同轮换前 3 项，随后专练坐姿髋外展与核心训练（共 9 正式组，按自身实力选重量）。',
           moves: [
             { id: 'preset:leg-press', name: '倒蹬', target: '2 组 × 10–12 次', group: 'shared' },
-            { id: 'equipment:eq-41', name: '俯卧腿弯举', target: '2 组 × 10–15 次', group: 'shared' },
+            { id: 'preset:seated-leg-curl', name: '坐姿腿弯举', target: '2 组 × 10–15 次', group: 'shared' },
             { id: 'equipment:eq-16', name: '器械臀桥', target: '2 组 × 10–15 次', group: 'shared' },
             { id: 'preset:hip-abduction', name: '坐姿髋外展', target: '2 组 × 12–15 次', group: 'solo' },
             {
@@ -171,7 +171,7 @@
           note: '周一间隔 72 小时迎来每周第二次臀腿刺激，最后补坐姿腿屈伸与核心稳定训练（共 9 组）。',
           moves: [
             { id: 'preset:leg-press', name: '倒蹬', target: '2 组 × 10–12 次', group: 'shared' },
-            { id: 'equipment:eq-41', name: '俯卧腿弯举', target: '2 组 × 10–15 次', group: 'shared' },
+            { id: 'preset:seated-leg-curl', name: '坐姿腿弯举', target: '2 组 × 10–15 次', group: 'shared' },
             { id: 'equipment:eq-16', name: '器械臀桥', target: '2 组 × 10–15 次', group: 'shared' },
             { id: 'preset:leg-extension', name: '坐姿腿屈伸', target: '2 组 × 10–15 次', group: 'solo' },
             { id: 'preset:core-training', name: '核心训练', target: '1 组 × 10–15 次', group: 'solo' },
@@ -215,10 +215,10 @@
         1: {
           title: '下肢A：臀腿＋核心',
           category: '腿',
-          note: '倒蹬、俯卧腿弯举、器械臀桥配核心（共 8–9 正式组）。',
+          note: '倒蹬、坐姿腿弯举、器械臀桥配核心（共 8–9 正式组）。',
           moves: [
             { id: 'preset:leg-press', name: '倒蹬', target: '2 组 × 10–12 次', group: 'shared' },
-            { id: 'equipment:eq-41', name: '俯卧腿弯举', target: '2 组 × 10–15 次', group: 'shared' },
+            { id: 'preset:seated-leg-curl', name: '坐姿腿弯举', target: '2 组 × 10–15 次', group: 'shared' },
             { id: 'equipment:eq-16', name: '器械臀桥', target: '2 组 × 10–15 次', group: 'shared' },
             { id: 'preset:core-training', name: '核心训练', target: '2 组 × 10–15 次', group: 'solo' },
           ],
@@ -248,7 +248,7 @@
           note: '与周一间隔 72 小时再次刺激下肢与核心。',
           moves: [
             { id: 'preset:leg-press', name: '倒蹬', target: '2 组 × 10–12 次', group: 'shared' },
-            { id: 'equipment:eq-41', name: '俯卧腿弯举', target: '2 组 × 10–15 次', group: 'shared' },
+            { id: 'preset:seated-leg-curl', name: '坐姿腿弯举', target: '2 组 × 10–15 次', group: 'shared' },
             { id: 'equipment:eq-16', name: '器械臀桥', target: '2 组 × 10–15 次', group: 'shared' },
             { id: 'preset:core-training', name: '核心训练', target: '2 组 × 10–15 次', group: 'solo' },
           ],
@@ -333,6 +333,23 @@
           customCount++;
         }
       }
+    }
+    // Upgrade existing custom plans without changing their other exercises or targets.
+    for (const day of Object.values(days)) {
+      day.note = String(day.note ?? '').replaceAll('俯卧腿弯举', '坐姿腿弯举');
+      day.moves = day.moves.map(move => {
+        const next = { ...move };
+        if (next.id === 'equipment:eq-41' || next.name === '俯卧腿弯举' || next.name === '俯卧腿弯举机') {
+          next.id = 'preset:seated-leg-curl';
+          next.name = '坐姿腿弯举';
+          delete next.pointId;
+        }
+        if (next.altId === 'equipment:eq-41' || next.altName === '俯卧腿弯举') {
+          next.altId = 'preset:seated-leg-curl';
+          next.altName = '坐姿腿弯举';
+        }
+        return next;
+      });
     }
     return {
       isCustom: customCount > 0,
