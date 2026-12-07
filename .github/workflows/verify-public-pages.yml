@@ -1,0 +1,26 @@
+name: Verify public Easy Pro release
+on:
+  push:
+    branches: [gh-pages]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify actual deployed website
+        env:
+          SITE: https://h1509426121-pixel.github.io/gym-map/
+        run: |
+          set -eu
+          python3 -c 'import hashlib,json; from pathlib import Path; m=json.loads(Path("version.json").read_text()); assert m["sha256"]==hashlib.sha256(Path("index.html").read_bytes()).hexdigest(); print("Expected version",m["version"])'
+          for i in $(seq 1 12); do
+            suffix="$(date +%s)"
+            if curl -fsS --max-time 8 "${SITE}version.json?verify=$suffix" -o /tmp/ep-version && curl -fsS --max-time 8 "${SITE}index.html?verify=$suffix" -o /tmp/ep-page && python3 -c 'import hashlib,json; from pathlib import Path; expected=json.loads(Path("version.json").read_text()); actual=json.loads(Path("/tmp/ep-version").read_text()); assert actual==expected; assert hashlib.sha256(Path("/tmp/ep-page").read_bytes()).hexdigest()==expected["sha256"]; print("Public deployment verified:",actual["version"])'; then exit 0; fi
+            sleep 8
+          done
+          echo "Public release not verified; inspect repository Pages source and deployment permissions."
+          exit 1
