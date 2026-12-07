@@ -2,3 +2,5 @@
 Native HTML/CSS/JS only. Semantic theme aliases in src/styles.css; 44 CSS px high-frequency targets, 48px save; visible focus, tabular numbers, reduced motion. Settings fixed header with normal-flow scrolling cards. Map stage respects 1920:1145 drawing. Verify 320/360/390/430, landscape, large text and real OPPO; do not claim blanket WCAG compliance before rendered checks. Legacy component colors not fully migrated.
 
 Second batch: one global person footer including map; settings becomes full-screen on phones; plan and history actions use progressive disclosure. Retain unique IDs and existing event handlers.
+
+3.3.1: soft neutral filled fields with subtle boundaries, strong focus ring (not blanket WCAG claim); all disclosures trailing linear chevron; slider settings icon; one primary CTA at a time; consistent week category captions, separate today/recorded indicators; map category single horizontal row and flexible canvas without SVG distortion. Shared historical equipment code appears once; mixed points retain per-row IDs. Preserve data exports, remove GPT-specific report copy entirely.

@@ -41,7 +41,7 @@ async function geometry(page,width,height,desc){
  const result=await page.evaluate(()=>{
   const app=document.querySelector('.app'), main=document.querySelector('.main'), footer=document.querySelector('#journal-person-dock');
   const f=footer.getBoundingClientRect(),m=main.getBoundingClientRect(),a=app.getBoundingClientRect();
-  const ids=['journal','map-panel','journal-person-dock','journal-profile','easy-settings-dialog','journal-sync','journal-plan-panel','journal-health','journal-history-panel'];
+  const ids=['journal','map-panel','journal-person-dock','journal-profile','easy-settings-dialog','journal-sync','journal-plan-panel','journal-health','journal-history-panel','health-sleep-card','health-water-card','health-food-card'];
   return {scroll:document.documentElement.scrollWidth,inner:innerWidth,footer:[f.left,f.top,f.right,f.bottom],main:[m.top,m.bottom],app:[a.top,a.bottom],dups:ids.filter(id=>document.querySelectorAll('#'+id).length!==1)};
  });
  assert.ok(result.scroll<=result.inner+1,desc+' horizontal overflow '+JSON.stringify(result));
@@ -72,6 +72,7 @@ async function settings(page,shot){
   return {overlap:cards.some((c,i)=>i>0&&c.getBoundingClientRect().top<cards[i-1].getBoundingClientRect().bottom-1),headOverlap:head.bottom>bounds.top+1,scroll:s.scrollHeight>s.clientHeight};
  });
  assert.equal(result.overlap,false);assert.equal(result.headOverlap,false);assert.equal(result.scroll,true);
+ const aligned=await page.locator('.easy-pref-row select').evaluateAll(rows=>rows.map(x=>Math.round(x.getBoundingClientRect().right)));assert.equal(aligned.length,2);assert.equal(aligned[0],aligned[1]);
  if(shot){await page.locator('#easy-settings-scroll').evaluate(s=>s.scrollTop=0);await page.screenshot({path:shot});}
  await page.locator('#easy-close-settings').click();
 }
@@ -89,6 +90,12 @@ try{
    for(const view of views){
     await switchView(page,view);
     await geometry(page,width,height,width+' '+theme+' '+view);
+    assert.equal(await page.locator('#journal-week-copy,#journal-week-text').count(),0);
+    if(view==='map'){const q=await page.locator('#category-filters').evaluate(el=>({wrap:getComputedStyle(el).flexWrap,rows:new Set([...el.children].map(x=>Math.round(x.getBoundingClientRect().top))).size}));assert.deepEqual(q,{wrap:'nowrap',rows:1});const stage=await page.locator('.map-card .stage').boundingBox();assert.ok(stage&&stage.height>=110);}
+    if(view==='health'){assert.equal(await page.locator('#health-summary .health-metric small').filter({hasText:/^未记录$/}).count(),0);}
+    if(view==='journal'){assert.equal(await page.locator('#journal-empty-log').isVisible(),false);}
+    if(view==='plan'){assert.equal(await page.locator('.plan-week-sub').filter({hasText:/^(今天|已记)$/}).count(),0);}
+    const markers=await page.locator('details>summary:visible').evaluateAll(rows=>rows.map(x=>getComputedStyle(x).listStyleType));assert.ok(markers.every(x=>x==='none'));
     if(width===390)await page.screenshot({path:OUT+'/after-'+theme+'-'+view+'.png'});
    }
    await settings(page,width===390?OUT+'/after-'+theme+'-settings.png':null);
