@@ -39,7 +39,7 @@
       const doc=new DOMParser().parseFromString(new TextDecoder().decode(bytes),'text/html');
       if(doc.querySelector('meta[name="easy-pro-version"]')?.content!==target)throw Error('deployment');
       if(available!==target||(!manual&&!safeToReload()))return;
-      if(manual&&!confirm('更新将重新加载页面，请确认当前输入已保存。继续？'))return;
+      if(manual&&!await window.EasyInteraction.confirm('更新将重新加载页面，请确认当前输入已保存。继续？'))return;
       const snapshot=window.EasyProUpdateView?.capture();
       sessionStorage.setItem('easy-pro-update-view',JSON.stringify(snapshot||null));
       sessionStorage.setItem('easy-pro-update-attempt',JSON.stringify({target,time:Date.now()}));
@@ -175,14 +175,14 @@
     try{
       const source=restoreSource;await verifyBackup(source);if(restoreSource!==source)return;const p=planRestore(source),before=new Map();
       if(!p.changes.size){$('easy-restore-status').textContent=describeRestore(p);$('easy-restore-apply').hidden=true;return;}
-      if(!confirm('仅恢复缺失的本机项目？请先保存正在编辑的内容。'))return;
+      if(!await window.EasyInteraction.confirm('仅恢复缺失的本机项目？请先保存正在编辑的内容。'))return;
       try{for(const [k,v] of p.changes){before.set(k,localStorage.getItem(k));localStorage.setItem(k,v);}}
       catch(e){for(const [k,v] of before){try{if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}catch{}}throw Error('存储空间不足或写入失败，请保留原备份');}
       $('easy-restore-status').textContent='已补充 '+p.changes.size+' 个存储项目。'+describeRestore(p);
       $('easy-restore-apply').hidden=true;$('easy-restore-reload').hidden=false;restoreSource=null;
     }catch(e){$('easy-restore-status').textContent='恢复未完成：'+e.message;}
   });
-  $('easy-restore-reload').addEventListener('click',()=>{if(confirm('确认已保存当前输入，再重新加载？'))location.reload();});
+  $('easy-restore-reload').addEventListener('click',async()=>{if(await window.EasyInteraction.confirm('确认已保存当前输入，再重新加载？'))location.reload();});
   $('easy-restore-pending').addEventListener('click',async()=>{
     try{const b=await verifyBackup(restoreSource),d=JSON.parse(b.values['gym-map-training-v1']||'{}'),q=JSON.parse(b.values['gym-map-sync-queue-v1']||'{}');const pending={...q,...d._syncOutbox};const current=JSON.parse(localStorage.getItem('gym-map-training-v1')||'{}'),sets=new Map((current.sets||[]).map(s=>[s.id,s]));const rows=Object.entries(pending).map(([k,op])=>({key:k,kind:op.kind,item_id:op.item_id,deleted:!!op.deleted,localComparison:op.kind==='set'?(sets.has(op.item_id)?'当前本机存在同ID':'当前本机无同ID，仍需核对云端'):'需核对',payload:op.deleted?null:op.payload}));revealBackup(JSON.stringify({format:'easy-pro-pending-review',createdAt:new Date().toISOString(),warning:'对账材料，不是恢复文件；未核实云端，不要批量上传',rows},null,2));$('easy-restore-status').textContent='已生成本机对账材料，可复制留存；没有发送或覆盖任何云端记录。';}catch(e){$('easy-restore-status').textContent='对账材料生成失败：'+e.message;}
   });
@@ -223,7 +223,7 @@
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void createSnapshot();});
   window.addEventListener('easy-storage-warning',()=>{$('easy-backup-status').textContent='草稿未能写入本机存储，请保留当前页面并尽快备份。';});
   const trashPanel=$('easy-trash-panel');
-  function renderTrash(){const list=$('easy-trash-list');list.replaceChildren();const rows=window.GymJournal?.trashList()||[];if(!rows.length){list.textContent='暂无可恢复训练组';return;}for(const x of rows){const item=document.createElement('div'),label=document.createElement('p'),btn=document.createElement('button');item.className='easy-trash-row';label.textContent=x.day+' · '+x.person+' · '+x.name+' · '+(x.weight??'—')+' kg × '+(x.reps??'—');btn.type='button';btn.className='journal-quiet';btn.textContent='恢复';btn.addEventListener('click',async()=>{if(!confirm('恢复此训练组为一条新记录？'))return;btn.disabled=true;const ok=await window.GymJournal.restoreTrash(x.id);$('easy-trash-status').textContent=ok?'已恢复并进入正常同步队列。':'无法恢复，请核对原人员和动作。';renderTrash();});item.append(label,btn);list.append(item);}}
+  function renderTrash(){const list=$('easy-trash-list');list.replaceChildren();const rows=window.GymJournal?.trashList()||[];if(!rows.length){list.textContent='暂无可恢复训练组';return;}for(const x of rows){const item=document.createElement('div'),label=document.createElement('p'),btn=document.createElement('button');item.className='easy-trash-row';label.textContent=x.day+' · '+x.person+' · '+x.name+' · '+(x.weight??'—')+' kg × '+(x.reps??'—');btn.type='button';btn.className='journal-quiet';btn.textContent='恢复';btn.addEventListener('click',async()=>{if(!await window.EasyInteraction.confirm('恢复此训练组为一条新记录？'))return;btn.disabled=true;const ok=await window.GymJournal.restoreTrash(x.id);$('easy-trash-status').textContent=ok?'已恢复并进入正常同步队列。':'无法恢复，请核对原人员和动作。';renderTrash();});item.append(label,btn);list.append(item);}}
   trashPanel.addEventListener('toggle',()=>{if(trashPanel.open)renderTrash();});
   const diagPanel=$('easy-diagnostic-panel');
   async function diagnostic(){
@@ -241,7 +241,7 @@
   $('easy-diagnostic-refresh').addEventListener('click',()=>void diagnostic());
   $('easy-diagnostic-copy').addEventListener('click',async()=>{const report=await diagnostic();try{await navigator.clipboard.writeText(JSON.stringify(report,null,2));$('easy-diagnostic-status').textContent='已复制诊断报告';}catch{$('easy-diagnostic-status').textContent='复制不可用，请长按选择诊断报告。';}});
   $('easy-persist').addEventListener('click',async()=>{try{const ok=await navigator.storage?.persist();$('easy-diagnostic-status').textContent=ok?'已获得持久存储许可，仍需独立备份。':'系统未授予持久存储，仍可正常使用。';await diagnostic();}catch{$('easy-diagnostic-status').textContent='当前运行环境不支持此功能。';}});
-  $('easy-recover').addEventListener('click',()=>{if(!navigator.serviceWorker?.controller){$('easy-diagnostic-status').textContent='恢复服务尚未就绪；请先备份数据。';return;}if(!confirm('恢复程序不会清理个人数据。请先保存输入，继续？'))return;const url=new URL(location.href);url.searchParams.delete('epv');url.searchParams.set('eprecover','1');location.replace(url.href);});
+  $('easy-recover').addEventListener('click',async()=>{if(!navigator.serviceWorker?.controller){$('easy-diagnostic-status').textContent='恢复服务尚未就绪；请先备份数据。';return;}if(!await window.EasyInteraction.confirm('恢复程序不会清理个人数据。请先保存输入，继续？'))return;const url=new URL(location.href);url.searchParams.delete('epv');url.searchParams.set('eprecover','1');location.replace(url.href);});
   window.addEventListener('online',showConnectivity);window.addEventListener('offline',showConnectivity);
   if('serviceWorker' in navigator&&location.protocol!=='file:'){
     navigator.serviceWorker.register('./sw.js').then(showConnectivity).catch(showConnectivity);

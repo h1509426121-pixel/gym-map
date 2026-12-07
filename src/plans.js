@@ -804,13 +804,13 @@
     });
     get('plan-reset-day').addEventListener('click',async()=>{
       const ctx=editorContext,profile=person();if(!ctx||!profile||profile.id!==ctx.profileId||!canRecord()||saving)return;
-      if(!confirm('恢复这一天的推荐计划？其他日期不变。'))return;
+      if(!await window.EasyInteraction.confirm('恢复这一天的推荐计划？其他日期不变。'))return;
       saving=true;try{const ok=await saveCustomDay(ctx.profileId,ctx.weekday,null,get('plan-editor-feedback'),ctx.expected);if(ok){get('plan-editor').close();render();}}finally{saving=false;}
     });
     get('plan-reset-template').addEventListener('click', async () => {
       const profile = person();
       if (!profile || !canRecord() || saving) return;
-      if(!confirm('恢复当前训练人的整周推荐计划？不会删除训练历史。'))return;
+      if(!await window.EasyInteraction.confirm('恢复当前训练人的整周推荐计划？不会删除训练历史。'))return;
       const expected=JSON.stringify(readCustomDays(profile.id));
       saving=true;try{await resetCustomPlan(profile.id,expected);}finally{saving=false;}
       render();

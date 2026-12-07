@@ -137,7 +137,7 @@ try{
  await el('measure-save').click();
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).bodyStats.some(x=>x.profileId==='fixture-a'&&x.weight===71.2));
  assert.match(await el('measure-feedback').textContent(),/本机/);
- await leaveEntry(page);await el('view-plan').click();
+ await leaveEntry(page);await el('view-journal').click();await el('view-plan').click();
  await el('journal-plan-panel').waitFor({state:'visible'});
  await leaveEntry(page);await el('view-health').click();
  await el('journal-health').waitFor({state:'visible'});

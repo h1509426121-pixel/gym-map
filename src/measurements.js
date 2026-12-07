@@ -247,7 +247,7 @@
       if (date.value && date.value <= localDate()) selectDay(date.value);
       render();
     });
-    get('discard').addEventListener('click',()=>{if(!dirty||!confirm('放弃当前未保存的身体数据？'))return;clearDraft(currentProfile,draftDay);selectDay(draftDay);render();});
+    get('discard').addEventListener('click',async()=>{if(!dirty||!await window.EasyInteraction.confirm('放弃当前未保存的身体数据？'))return;clearDraft(currentProfile,draftDay);selectDay(draftDay);render();});
     get('today').addEventListener('click', () => {
       selectDay(localDate());
       render();
