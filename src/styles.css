@@ -1128,3 +1128,10 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 #easy-diagnostic-panel summary{cursor:pointer;font-weight:700;padding:8px 0;min-height:40px}.easy-diagnostic-report{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 monospace;max-height:45vh;overflow:auto;background:var(--soft);padding:10px;border-radius:10px;color:var(--ink)}
 
 #easy-snapshot-panel summary,#easy-trash-panel summary{cursor:pointer;font-weight:700;padding:8px 0;min-height:40px}#easy-snapshot-list{width:100%;margin:8px 0}.easy-trash-row{display:flex;gap:8px;align-items:center;border-top:1px solid var(--line);padding:8px 0}.easy-trash-row p{flex:1;margin:0;overflow-wrap:anywhere;font-size:.82rem}.easy-trash-row button{flex:none}
+
+/* Keep recording controls compact when equipment defines how to weigh. */
+.journal-mode-options[hidden]{display:none!important}
+.journal-setup:has(#journal-source-row:not([hidden])):has(.journal-mode-options[hidden]){grid-template-columns:minmax(0,1fr)}
+.journal-mode-options{min-width:0;color:var(--muted);font-size:.875rem}
+.journal-mode-options summary{cursor:pointer;padding:8px 0}
+.journal-mode-options .journal-mode-row{margin-top:6px}
