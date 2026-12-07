@@ -508,19 +508,20 @@
       return parts.join(' · ');
     }
 
-    function appendMoveCard(container, move, isToday = false) {
+    function appendMoveCard(container, move, recordDate) {
       const card = node('div', 'plan-move-item');
       const info = node('div', 'plan-move-info');
       info.append(node('strong', null, move.name));
       if (move.target) info.append(node('p', 'journal-history-meta', move.target));
       card.append(info);
-      if (canRecord()) {
+      if (canRecord() && recordDate <= localDate()) {
         const actions = node('div', 'plan-move-btns');
-        const point = isToday ? pointForMove?.(move.id, move.pointId) : null;
+        const point = pointForMove?.(move.id, move.pointId, recordDate);
         if (point) {
           const locate = node('button', 'journal-quiet', '定位 · ' + (point.code ?? point.displayCode ?? point.name));
           locate.type = 'button';
           locate.dataset.locateMove = move.id;
+          locate.dataset.recordDate = recordDate;
           if (move.pointId) locate.dataset.locatePoint = move.pointId;
           actions.append(locate);
         }
@@ -528,11 +529,13 @@
           const alt = node('button', 'journal-quiet', move.altName || '切换备选');
           alt.type = 'button';
           alt.dataset.startMove = move.altId;
+          alt.dataset.recordDate = recordDate;
           actions.append(alt);
         }
         const btn = node('button', 'journal-quiet', '去记这组');
         btn.type = 'button';
         btn.dataset.startMove = move.id;
+        btn.dataset.recordDate = recordDate;
         if (move.pointId) btn.dataset.startPoint = move.pointId;
         actions.append(btn);
         card.append(actions);
@@ -654,25 +657,29 @@
         const soloMoves = active.moves.filter(m => m.group === 'solo');
         if (sharedMoves.length) {
           movesBox.append(node('p', 'plan-group-label', '共同轮换（组间交替用同一台或相邻器械）'));
-          for (const move of sharedMoves) appendMoveCard(movesBox, move, isToday);
+          for (const move of sharedMoves) appendMoveCard(movesBox, move, activeDate);
         }
         if (soloMoves.length) {
           const soloTitle = `${profile?.name ?? '当前训练人'}独立收尾`;
           movesBox.append(node('p', 'plan-group-label', soloTitle));
-          for (const move of soloMoves) appendMoveCard(movesBox, move, isToday);
+          for (const move of soloMoves) appendMoveCard(movesBox, move, activeDate);
         }
       }
 
       const quickBox = get('plan-quick-actions');
       quickBox.replaceChildren();
-      if (active.isFreeDay || !active.moves.length) {
+      if (activeDate > localDate()) {
+        quickBox.append(node('p', 'journal-history-meta', '未来计划可提前查看，训练当天再记录。'));
+      } else if (active.isFreeDay || !active.moves.length) {
         if (canRecord()) {
           const b1 = node('button', 'journal-quiet', '＋ 记训练');
           b1.type = 'button';
           b1.dataset.openLog = '1';
+          b1.dataset.recordDate = activeDate;
           const b2 = node('button', 'journal-quiet', '＋ 其它运动');
           b2.type = 'button';
           b2.dataset.startSport = '';
+          b2.dataset.recordDate = activeDate;
           quickBox.append(b1, b2);
         }
         const b3 = node('button', 'journal-quiet', '记身体数据');
@@ -683,6 +690,7 @@
         const btn = node('button', 'journal-quiet', '＋ 补充其它运动 / 练后有氧');
         btn.type = 'button';
         btn.dataset.startSport = '';
+        btn.dataset.recordDate = activeDate;
         quickBox.append(btn);
       }
 
@@ -736,21 +744,22 @@
     get('plan-day-body').addEventListener('click', event => {
       const locateBtn = event.target.closest('[data-locate-move]');
       if (locateBtn) {
-        onLocateMove?.(locateBtn.dataset.locateMove, locateBtn.dataset.locatePoint || '');
+        onLocateMove?.(locateBtn.dataset.locateMove, locateBtn.dataset.locatePoint || '', locateBtn.dataset.recordDate);
         return;
       }
       const moveBtn = event.target.closest('[data-start-move]');
       if (moveBtn) {
-        onStartMove(moveBtn.dataset.startMove, moveBtn.dataset.startPoint || '');
+        onStartMove(moveBtn.dataset.startMove, moveBtn.dataset.startPoint || '', moveBtn.dataset.recordDate);
         return;
       }
-      if (event.target.closest('[data-open-log]')) {
-        onOpenLog();
+      const openLogBtn = event.target.closest('[data-open-log]');
+      if (openLogBtn) {
+        onOpenLog(openLogBtn.dataset.recordDate);
         return;
       }
       const sportBtn = event.target.closest('[data-start-sport]');
       if (sportBtn) {
-        onOpenSport(sportBtn.dataset.startSport);
+        onOpenSport(sportBtn.dataset.startSport, sportBtn.dataset.recordDate);
         return;
       }
       if (event.target.closest('[data-open-body]')) {
