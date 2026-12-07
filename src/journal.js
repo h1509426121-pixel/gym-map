@@ -647,7 +647,7 @@
     async function saveBodyEntry(targetProfileId, targetDay, values, expected) {
       const targetFeedback = get('measurements')?.querySelector('#measure-feedback') ?? controls.feedback;
       return persist(next => {
-        if (person()?.id !== targetProfileId || !canRecord()) throw new JournalError('训练人已切换，请核对后重试。');
+        if (!activeProfiles(next).some(p => p.id === targetProfileId)) throw new JournalError('训练人已归档，请核对后重试。');
         const index = next.bodyStats.findIndex(item => item.profileId === targetProfileId && item.day === targetDay);
         const current = index >= 0 ? next.bodyStats[index] : null;
         if (!sameBodyValues(current, expected)) {
@@ -748,7 +748,7 @@
         </section>
         <section class="journal-card health-card">
           <div class="journal-card-head"><h3>每日记录</h3><input id="health-day" aria-label="记录日期" type="date"></div>
-          <p class="journal-history-meta" id="health-day-note"></p>
+          <div class="journal-card-head"><p class="journal-history-meta" id="health-day-note"></p><button type="button" class="journal-quiet" id="health-reload">重新读取</button></div>
           <div class="health-water"><div><span class="journal-history-meta">快捷饮水</span><div id="health-water-count" class="health-water-count">未记录</div></div><div class="health-water-actions">
             <button type="button" data-water="100" class="journal-quiet">＋100</button><button type="button" data-water="250" class="journal-quiet">＋250</button><button type="button" data-water="500" class="journal-quiet">＋500</button><button type="button" data-water="555" class="journal-quiet">＋555</button><button type="button" id="health-undo" class="journal-quiet">撤销</button></div></div>
           <form id="health-log" class="health-fields">
@@ -762,14 +762,36 @@
       const safe = n => typeof n === 'number' && Number.isFinite(n);
       const fmt = n => Math.round(n*10)/10 + '';
       function load() {
-        try { const raw = localStorage.getItem(key); const parsed = raw ? JSON.parse(raw) : {}; if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') throw Error(); storageOk = true; return parsed; }
+        try {
+          const raw=localStorage.getItem(key),parsed=raw?JSON.parse(raw):{};
+          if(!parsed||Array.isArray(parsed)||typeof parsed!=='object')throw Error();
+          for(let i=0;i<localStorage.length;i++){
+            const k=localStorage.key(i);if(!k?.startsWith(key+':'))continue;
+            const [kind,encoded,date]=k.slice(key.length+1).split(':'),id=decodeURIComponent(encoded||'');
+            if(!id||!['profile','day'].includes(kind))continue;
+            const v=JSON.parse(localStorage.getItem(k));
+            if(!Object.prototype.hasOwnProperty.call(parsed,id))Object.defineProperty(parsed,id,{value:{profile:null,records:{}},enumerable:true,writable:true,configurable:true});
+            const entry=parsed[id];entry.records??={};
+            if(kind==='profile')entry.profile=v;
+            else if(/^\d{4}-\d{2}-\d{2}$/.test(date||'')){if(v===null)delete entry.records[date];else entry.records[date]=v;}
+          }
+          storageOk=true;return parsed;
+        }
         catch { storageOk = false; return {}; }
       }
       function message(s, error=false) { el('error').textContent=s; el('error').dataset.state=error?'error':'success'; }
-      function save() { if (!storageOk) {message('本地记录无法读取，已暂停写入以保护原数据。',true);return false;} try { localStorage.setItem(key,JSON.stringify(state)); return true; } catch {message('保存失败，请检查浏览器存储空间。',true);return false;} }
+      function savePart(kind,expected,value,date){
+        if(!storageOk){message('本地记录无法读取，已暂停写入以保护原数据。',true);return false;}
+        try{
+          const latest=load();if(!storageOk)throw Error();
+          const existing=kind==='profile'?latest[active]?.profile:(latest[active]?.records||{})[date];
+          if(JSON.stringify(existing??null)!==JSON.stringify(expected??null)){message('这项记录已在另一页面修改，请先重新读取。',true);return false;}
+          const itemKey=key+':'+kind+':'+encodeURIComponent(active)+(kind==='day'?':'+date:'');
+          localStorage.setItem(itemKey,JSON.stringify(value??null));state=load();return storageOk;
+        }catch{message('保存失败，请检查浏览器存储空间。',true);return false;}
+      }
       function profile() { return state[active]?.profile || null; }
       function records() { return state[active]?.records || {}; }
-      function slot() { if (!Object.prototype.hasOwnProperty.call(state,active)) state[active]={profile:null,records:{}}; return state[active]; }
       function weightInfo(p) {
         if (!p) return {value:null,label:'请先完成个人目标设置'};
         const rows = data.bodyStats.filter(b=>b.profileId===active && safe(b.weight)&&b.weight>=30&&b.weight<=250&&b.day<=localDate()).sort((a,b)=>b.day.localeCompare(a.day));
@@ -795,7 +817,7 @@
         el('weight-source').textContent=info.value==null?'暂无有效体重，请填写参考体重或先记录身体数据。':info.label+' · '+fmt(info.value)+' kg';
         current=calculate(profile(),info.value);
         const saved=records()[selectedDay];
-        const target=selectedDay===localDate()?current:(saved?.target??null);
+        const target=saved?.target??(selectedDay===localDate()?current:null);
         const summary=el('summary');summary.replaceChildren();
         if(!current){summary.append(node('p','journal-history-meta','完成个人目标设置后，将自动计算每日营养。'));}else{
           const dataRows=[['热量',current.energy,'kcal'],['蛋白质',current.protein,'g'],['碳水',current.carb,'g'],['脂肪',current.fat,'g'],['饮水',current.water,'ml'],['睡眠','7–9','小时']];
@@ -808,7 +830,8 @@
       function loadDay() {const row=records()[selectedDay]?.values||{};for(const [id] of metrics)el('log-'+id).value=safe(row[id])?String(row[id]):'';waterUndo=null;el('day-note').textContent=selectedDay===localDate()?'今天 · 数据留空可稍后补录':'历史记录 · 保留原目标快照';updateWater();renderTargets();}
       function history() {
         const target=el('history');target.replaceChildren();
-        const dates=Object.keys(records()).filter(d=>d<=localDate()).sort().reverse().slice(0,7);
+        const start=new Date(localDate()+'T12:00:00');start.setDate(start.getDate()-6);
+        const dates=Object.keys(records()).filter(d=>d>=localDate(start)&&d<=localDate()).sort().reverse();
         if(!dates.length){target.append(node('p','journal-history-meta','还没有健康记录'));return;}
         for(const d of dates){const row=records()[d].values||{};const b=node('button','journal-quiet health-history-row');b.type='button';b.append(node('strong',null,d),node('span','journal-history-meta',[safe(row.energy)?row.energy+' kcal':'',safe(row.protein)?row.protein+'g 蛋白':'',safe(row.water)?row.water+'ml 水':'',safe(row.sleep)?row.sleep+'h 睡眠':''].filter(Boolean).join(' · ')||'其他指标'));b.addEventListener('click',()=>{selectedDay=d;el('day').value=d;loadDay();});target.append(b);}
       }
@@ -817,19 +840,20 @@
         root.hidden=false;
         const id=person().id;
         if(id!==active){active=id;state=load();selectedDay=localDate();el('day').max=localDate();el('day').value=selectedDay;el('person').textContent=person().name+' · 独立档案';fillSettings();loadDay();history();if(!storageOk)message('本地记录无法读取，已暂停写入。',true);else message('');}
-        else {el('day').max=localDate();renderTargets();}
+        else {el('day').max=localDate();el('person').textContent=person().name+' · 独立档案';renderTargets();}
       }
       el('profile').addEventListener('submit',e=>{
         e.preventDefault();if(!active||!canRecord()||!storageOk)return;
         const p={height:el('height').valueAsNumber,sex:el('sex').value,weight:el('weight').value===''?null:el('weight').valueAsNumber,weightMode:el('weight-mode').value,activity:Number(el('activity').value),goal:el('goal').value,steps:el('steps-goal').valueAsNumber,extraWater:el('extra-water').valueAsNumber,adult:el('adult').checked};
         if(!calculate(p,weightInfo(p).value)){message('请补齐有效身体参数；当前组合不适用时请调整目标。',true);return;}
-        const entry=slot(), previous=entry.profile;entry.profile=p;if(!save()){entry.profile=previous;return;}el('settings').open=false;renderTargets();message('个人目标已保存。');
+        if(!savePart('profile',profile(),p))return;el('settings').open=false;renderTargets();message('个人目标已保存。');
       });
-      function persistValues(values){if(!active||!canRecord()||!storageOk)return false;const rec=slot().records;const old=rec[selectedDay];if(!Object.keys(values).length)delete rec[selectedDay];else rec[selectedDay]={values,target:selectedDay===localDate()?current:(old?.target??null)};if(!save()){if(old)rec[selectedDay]=old;else delete rec[selectedDay];return false;}history();return true;}
+      function persistValues(values){if(!active||!canRecord()||!storageOk)return false;const old=records()[selectedDay];const next=Object.keys(values).length?{values,target:old?.target??(selectedDay===localDate()?current:null)}:null;if(!savePart('day',old,next,selectedDay))return false;history();renderTargets();return true;}
       el('log').addEventListener('submit',e=>{e.preventDefault();const values={};for(const [id] of metrics){const input=el('log-'+id);if(input.value!==''&&safe(input.valueAsNumber))values[id]=input.valueAsNumber;}if(persistValues(values)){waterUndo=null;updateWater();message('当天健康记录已保存。');}});
       root.querySelectorAll('[data-water]').forEach(b=>b.addEventListener('click',()=>{const field=el('log-water'),prev=field.value,prior=records()[selectedDay]?.values||{};const base=prev===''?0:field.valueAsNumber;if(!safe(base)||base<0||base+Number(b.dataset.water)>10000){message('请检查饮水记录。',true);return;}const next=base+Number(b.dataset.water);if(persistValues({...prior,water:next})){waterUndo={previous:prior.water??null,field:prev};field.value=next;updateWater();message('饮水已记录。');}}));
       el('undo').addEventListener('click',()=>{if(!waterUndo)return;const values={...(records()[selectedDay]?.values||{})};if(waterUndo.previous==null)delete values.water;else values.water=waterUndo.previous;if(persistValues(values)){el('log-water').value=waterUndo.field;waterUndo=null;updateWater();message('已撤销上次快捷饮水。');}});
       el('log-water').addEventListener('input',()=>{waterUndo=null;updateWater();});
+      el('reload').addEventListener('click',()=>{state=load();fillSettings();loadDay();history();message(storageOk?'已读取本机最新记录。':'读取失败，已保护原记录。',!storageOk);});
       el('day').addEventListener('change',()=>{const d=el('day').value;if(!d||d>localDate()){el('day').value=selectedDay;return;}selectedDay=d;loadDay();});
       el('export').addEventListener('click',()=>{if(!active||!canRecord()||!storageOk)return;const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify({version:1,profile:profile(),records:records()},null,2)],{type:'application/json'}));a.href=url;a.download='health-'+localDate()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
       return {render};
@@ -2069,19 +2093,21 @@
       }
       const intensity = get('sport-intensity').value || 'medium';
       const note = get('sport-note').value.trim();
-      const targetId = editingSport?.id ?? `sport:${newId()}`;
-      const wasEditing = Boolean(editingSport);
+      const originalSport = editingSport;
+      const targetId = originalSport?.id ?? `sport:${newId()}`;
+      const targetProfile = profileId, targetDate = day;
+      const wasEditing = Boolean(originalSport);
       const updatedAt = newId();
       get('save-sport').disabled = true;
       const saved = await persist(next => {
-        if (!activeProfiles(next).some(profile => profile.id === profileId)) {
+        if (!activeProfiles(next).some(profile => profile.id === targetProfile)) {
           throw new JournalError('训练人已变动，请刷新后重试。');
         }
         const entry = {
           entryType: 'sport',
           id: targetId,
-          profileId,
-          day,
+          profileId: targetProfile,
+          day: targetDate,
           sportName,
           durationMinutes,
           intensity,
@@ -2089,11 +2115,13 @@
           updatedAt,
         };
         const idx = next.sports.findIndex(item => item.id === targetId);
+        if (wasEditing && (idx < 0 || next.sports[idx].updatedAt !== originalSport.updatedAt)) throw new JournalError('这条运动已被修改或删除，请重新查看后操作。');
         if (idx >= 0) next.sports[idx] = entry;
         else next.sports.push(entry);
       }, get('sport-feedback'));
       get('save-sport').disabled = false;
       if (!saved) return;
+      if (profileId !== targetProfile || day !== targetDate) { render(); return; }
       editingSport = null;
       get('sport-entry').hidden = true;
       get('cancel-sport-edit').hidden = true;
@@ -2111,6 +2139,8 @@
         openSportForm('', sport);
       } else if (confirmDeleteSport) {
         const saved = await persist(next => {
+          const current = next.sports.find(item => item.id === id);
+          if (!current || current.updatedAt !== sport.updatedAt) throw new JournalError('这条运动已变更，请重新查看。');
           next.sports = next.sports.filter(item => item.id !== id);
         });
         if (!saved) return;
