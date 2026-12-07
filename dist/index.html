@@ -905,7 +905,8 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 @media(min-width:720px){.health-card{padding:18px}.header h1{font-size:1.6rem}}
 
 /* Daily actions remain visible and easy to operate with one hand. */
-.journal-type-switch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:3px;background:var(--soft);border-radius:10px;flex:1;min-width:0}
+.journal-type-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:3px;background:var(--soft);border-radius:10px;flex:1;min-width:0}
+.journal-type-switch:has([data-set-kind="unknown"]:not([hidden])){grid-template-columns:repeat(3,minmax(0,1fr))}
 .journal-type-switch button{min-height:44px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--muted);font-size:.85rem;font-weight:600;white-space:nowrap}
 .journal-type-switch button[aria-pressed="true"]{background:var(--surface);border-color:var(--line);color:var(--ink)}
 .journal-repeat-set{min-height:44px;text-align:left;width:100%;white-space:normal;overflow-wrap:anywhere}
@@ -4835,7 +4836,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
                 </div>
               </div>
             </div>
-            <div class="journal-mode-row journal-set-type-row"><label for="journal-set-type">组类型</label><div class="journal-type-switch" id="journal-type-switch" role="group" aria-label="组类型"><button type="button" data-set-kind="work" aria-pressed="true">正式组</button><button type="button" data-set-kind="warmup" aria-pressed="false">热身组</button><button type="button" data-set-kind="unknown" aria-pressed="false">未分类</button></div><select id="journal-set-type" hidden aria-label="组类型"><option value="work">正式组</option><option value="warmup">热身组</option><option value="unknown">未分类</option></select></div>
+            <div class="journal-mode-row journal-set-type-row"><label for="journal-set-type">组类型</label><div class="journal-type-switch" id="journal-type-switch" role="group" aria-label="组类型"><button type="button" data-set-kind="work" aria-pressed="true">正式组</button><button type="button" data-set-kind="warmup" aria-pressed="false">热身组</button><button type="button" data-set-kind="unknown" aria-pressed="false" hidden>未分类（旧记录）</button></div><select id="journal-set-type" hidden aria-label="组类型"><option value="work">正式组</option><option value="warmup">热身组</option><option value="unknown">未分类</option></select></div>
             <button type="button" class="journal-quiet journal-repeat-set" id="journal-repeat-set" hidden>沿用今天上一组</button>
             <details class="journal-set-extras"><summary>剩余次数 RIR（选填）</summary><div class="journal-field"><label for="journal-rir">还能做几次</label><input id="journal-rir" type="number" min="0" max="10" step="1" inputmode="numeric" placeholder="未记录"></div></details>
             <div id="journal-actions-slot">
@@ -5812,7 +5813,10 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       controls.weight.value = set?.weight ?? '';
       controls.reps.value = set?.reps ?? '';
       const restoring=origin==='已恢复未保存的输入';
-      get('set-type').value=selectedSet||restoring?(set?.setType??'unknown'):'work';
+      const savedKind = set?.setType;
+      get('set-type').value = selectedSet
+        ? (savedKind === 'work' || savedKind === 'warmup' ? savedKind : 'unknown')
+        : (restoring && savedKind === 'warmup' ? 'warmup' : 'work');
       get('rir').value=selectedSet||restoring?(set?.rir??''):'';
       updateSetKindUi();
       updateWeightMode();
@@ -5836,8 +5840,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
     }
 
     function suggestSet(preferredType,preferredMode) {
-      const latest=activeSets().filter(samePoint).at(-1);
-      const type=preferredType??(latest?.setType==='warmup'?'warmup':'work');
+      const type = preferredType === 'warmup' ? 'warmup' : 'work';
       const match=s=>type==='warmup'?s.setType==='warmup':type==='unknown'?(!s.setType||s.setType==='unknown'):s.setType==='work';
       const previous=priorSets().filter(match),inUse=activeSets().filter(samePoint).filter(match).at(-1);
       const mode=preferredMode??inUse?.mode??points.get(sourceId)?.weightMode??movement(movementId)?.mode??lastDaySets(previous.filter(samePoint)).at(-1)?.mode??'total';
@@ -5850,7 +5853,10 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 
     function updateSetKindUi(){
       const type=get('set-type').value;
-      for(const b of get('type-switch').querySelectorAll('[data-set-kind]'))b.setAttribute('aria-pressed',String(b.dataset.setKind===type));
+      for (const b of get('type-switch').querySelectorAll('[data-set-kind]')) {
+        if (b.dataset.setKind === 'unknown') b.hidden = !selectedSet || (selectedSet.setType === 'work' || selectedSet.setType === 'warmup');
+        b.setAttribute('aria-pressed', String(b.dataset.setKind === type));
+      }
     }
     function renderLast() {
       updateSetKindUi();updateSaveLabel();
@@ -6455,8 +6461,8 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       const date = day === localDate() ? '今天' : dateLabel(day);
       const point = points.get(sourceId);
       get('record-context').textContent = [name, date, point?.code ?? '未标器械'].join(' · ');
-      const type=get('set-type').value,kind=type==='warmup'?'热身组':type==='work'?'正式组':'未分类组';
-      const action = selectedSet ? '保存修改' : `保存${kind} ${activeSets().filter(sameSetType).length + 1}`;
+      const type=get('set-type').value,kind=type==='warmup'?'热身组':'正式组';
+      const action = selectedSet ? '保存修改' : `保存第 ${activeSets().filter(sameSetType).length + 1} ${kind}`;
       controls['save-set'].textContent = `为${name}${day === localDate() ? '' : `补记 ${date} `}${action}`;
     }
 
@@ -7000,7 +7006,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
         weight: weightTypes[mode].field && controls.weight.value ? controls.weight.valueAsNumber : null,
         reps: controls.reps.value ? controls.reps.valueAsNumber : null,
         equipmentId: sourceId, perSide: Boolean(item.perSide),
-        setType:get('set-type').value,rir:get('rir').value===''?null:get('rir').valueAsNumber,
+        setType:oldSet ? get('set-type').value : (get('set-type').value==='warmup'?'warmup':'work'),rir:get('rir').value===''?null:get('rir').valueAsNumber,
         updatedAt: newId(),
       };
       if (oldSet?.note) set.note = oldSet.note;
@@ -7030,7 +7036,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       }
       stopEditing();
       lastSaved = oldSet ? null : set;
-      suggestSet(set.setType,set.mode);
+      suggestSet('work',set.mode);
       render();
       feedback(oldSet ? '✓ 修改已保存' : `✓ 第 ${activeSets().length} 组已保存`);
     });
