@@ -4,6 +4,7 @@ on:
     branches:
       - easy-pro-android
       - easy-pro-android-stage01-versioning
+      - feat/easy-pro-3.3-polish-android
 permissions:
   contents: read
 jobs:
@@ -35,7 +36,7 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/icon-env"
           "$RUNNER_TEMP/icon-env/bin/pip" install Pillow==11.3.0
           "$RUNNER_TEMP/icon-env/bin/python" -c "from PIL import Image; import os; Image.open('android-app/icon.webp').convert('RGB').resize((512,512),Image.Resampling.LANCZOS).save(os.environ['RUNNER_TEMP']+'/easy-pro/res/icon.png')"
-          "$RUNNER_TEMP/icon-env/bin/python" -c "from PIL import Image,ImageDraw; import os; p=os.environ['RUNNER_TEMP']+'/easy-pro/res/'; icon=Image.open(p+'icon.png').convert('RGBA').resize((144,144),Image.Resampling.LANCZOS); mask=Image.new('L',icon.size); ImageDraw.Draw(mask).rounded_rectangle((0,0,143,143),radius=32,fill=255); icon.putalpha(mask); canvas=Image.new('RGBA',(512,512),(0,0,0,0)); canvas.alpha_composite(icon,(184,184)); canvas.save(p+'splash.png')"
+          "$RUNNER_TEMP/icon-env/bin/python" -c "from PIL import Image,ImageDraw; import os; p=os.environ['RUNNER_TEMP']+'/easy-pro/res/'; icon=Image.open(p+'icon.png').convert('RGBA').resize((144,144),Image.Resampling.LANCZOS); mask=Image.new('L',(576,576)); ImageDraw.Draw(mask).rounded_rectangle((0,0,575,575),radius=128,fill=255); icon.putalpha(mask.resize(icon.size,Image.Resampling.LANCZOS)); canvas=Image.new('RGBA',(512,512),(0,0,0,0)); canvas.alpha_composite(icon,(184,184)); canvas.save(p+'splash.png')"
       - name: Build unsigned non-debuggable native validation APK
         working-directory: ${{ runner.temp }}/easy-pro
         run: |

@@ -132,7 +132,7 @@ public class MainActivity extends CordovaActivity {
         getOnBackPressedDispatcher().addCallback(this,new OnBackPressedCallback(true){
             @Override public void handleOnBackPressed(){
                 if(view==null || view.getUrl()==null || !isShell(Uri.parse(view.getUrl()))){moveTaskToBack(true);return;}
-                view.evaluateJavascript("(function(){const d=Array.from(document.querySelectorAll('dialog[open]')).pop();if(d){d.close();return true;}if(document.querySelector('#view-journal')?.getAttribute('aria-pressed')!=='true'){document.querySelector('#view-journal')?.click();return true;}return false;})()",value->{if(!"true".equals(value))moveTaskToBack(true);});
+                view.evaluateJavascript("(function(){if(typeof window.EasyProBack==='function')return window.EasyProBack();const d=Array.from(document.querySelectorAll('dialog[open]')).pop();if(d){d.close();return true;}if(document.querySelector('#view-journal')?.getAttribute('aria-pressed')!=='true'){document.querySelector('#view-journal')?.click();return true;}return false;})()",value->{if(!"true".equals(value))moveTaskToBack(true);});
             }
         });
         loadUrl(launchUrl);
