@@ -1,6 +1,11 @@
 package io.github.h1509426121pixel.easypro;
 
 import android.os.Bundle;
+import android.os.Build;
+import android.view.View;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import android.graphics.Color;
 import android.net.Uri;
 import android.net.ConnectivityManager;
@@ -29,6 +34,7 @@ public class MainActivity extends CordovaActivity {
     private final AtomicBoolean fallbackUsed=new AtomicBoolean(false);
     private SystemWebView view;
     private boolean firstInstall;
+    private View shellRoot;
 
     private static boolean isShell(Uri u) {
         return u!=null && "https".equals(u.getScheme()) && HOST.equals(u.getHost()) &&
@@ -49,16 +55,46 @@ public class MainActivity extends CordovaActivity {
                 getAssets().open("www/bootstrap/index.html"));
         }catch(IOException e){return null;}
     }
+    private void applyShellTheme(boolean dark) {
+        int background=dark?Color.rgb(21,23,26):Color.rgb(245,247,250);
+        if(shellRoot!=null)shellRoot.setBackgroundColor(background);
+        view.setBackgroundColor(background);
+        WindowCompat.getInsetsController(getWindow(),view).setAppearanceLightStatusBars(!dark);
+        WindowCompat.getInsetsController(getWindow(),view).setAppearanceLightNavigationBars(!dark);
+    }
+    private void refreshShellTheme() {
+        if(view==null||!isShell(Uri.parse(view.getUrl()==null?"":view.getUrl())))return;
+        view.evaluateJavascript("(document.documentElement.dataset.theme==='dark'||(document.documentElement.dataset.theme==='system'&&matchMedia('(prefers-color-scheme: dark)').matches))",value->{
+            if("true".equals(value)||"false".equals(value))applyShellTheme("true".equals(value));
+        });
+    }
+    @Override public void onResume() {
+        super.onResume();
+        refreshShellTheme();
+    }
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         firstInstall=!getPreferences(MODE_PRIVATE).getBoolean("ep_booted",false);
         init();
         view=(SystemWebView)appView.getView();
-        view.setBackgroundColor(Color.rgb(245,247,250));
-        getWindow().setStatusBarColor(Color.rgb(245,247,250));
-        getWindow().setNavigationBarColor(Color.rgb(245,247,250));
-        WindowCompat.getInsetsController(getWindow(),view).setAppearanceLightStatusBars(true);
-        WindowCompat.getInsetsController(getWindow(),view).setAppearanceLightNavigationBars(true);
+        // Edge-to-edge window, with one native owner of system-bar and cutout insets.
+        // Forward IME and other inset types; zero only the types already handled.
+        WindowCompat.setDecorFitsSystemWindows(getWindow(),false);
+        getWindow().setStatusBarColor(Color.TRANSPARENT);
+        getWindow().setNavigationBarColor(Color.TRANSPARENT);
+        if(Build.VERSION.SDK_INT>=29){
+            getWindow().setStatusBarContrastEnforced(false);
+            getWindow().setNavigationBarContrastEnforced(false);
+        }
+        shellRoot=(View)view.getParent();
+        ViewCompat.setOnApplyWindowInsetsListener(shellRoot,(v,insets)->{
+            int types=WindowInsetsCompat.Type.systemBars()|WindowInsetsCompat.Type.displayCutout();
+            Insets safe=insets.getInsets(types);
+            v.setPadding(safe.left,safe.top,safe.right,safe.bottom);
+            return new WindowInsetsCompat.Builder(insets).setInsets(types,Insets.NONE).build();
+        });
+        ViewCompat.requestApplyInsets(shellRoot);
+        applyShellTheme(false);
         view.setWebViewClient(new SystemWebViewClient((SystemWebViewEngine)appView.getEngine()){
             @Override public WebResourceResponse shouldInterceptRequest(WebView web, WebResourceRequest req) {
                 Uri u=req.getUrl();
@@ -76,7 +112,10 @@ public class MainActivity extends CordovaActivity {
             }
             @Override public void onPageFinished(WebView web,String url){
                 super.onPageFinished(web,url);
-                if(isShell(Uri.parse(url)))getPreferences(MODE_PRIVATE).edit().putBoolean("ep_booted",true).apply();
+                if(isShell(Uri.parse(url))){
+                    getPreferences(MODE_PRIVATE).edit().putBoolean("ep_booted",true).apply();
+                    refreshShellTheme();
+                }
             }
             @Override public void onReceivedError(WebView web,WebResourceRequest req,WebResourceError error){
                 int code=error.getErrorCode();
