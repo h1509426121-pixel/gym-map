@@ -1,8 +1,10 @@
 :root {
   color-scheme: light;
+  --ink: #22242a;
+  --app-bg: #f5f6f8;
   font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
-  color: #1d1d1f;
-  background: #f5f5f7;
+  color: var(--ink);
+  background: var(--app-bg);
   --surface: #fff;
   --map-floor: #fcfdfd;
   --soft: #f1f2f5;
@@ -12,7 +14,7 @@
   --accent-hover: #004ca9;
   --tint: #e9f2ff;
   --danger: #aa2733;
-  --radius: 20px;
+  --radius: 16px;
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
 }
@@ -59,7 +61,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 }
 .view-switch button[aria-pressed="true"] {
   background: var(--surface);
-  color: #1d1d1f;
+  color: var(--ink);
   border-color: #dedfe5;
   box-shadow: 0 1px 3px #161d2a12;
 }
@@ -233,7 +235,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--soft);
-  color: #1d1d1f;
+  color: var(--ink);
   font-size: 1.35rem;
   line-height: 1;
 }
@@ -307,7 +309,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 7px 9px;
-  color: #1d1d1f;
+  color: var(--ink);
   font-size: 1rem;
 }
 .journal select {
@@ -420,7 +422,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
   white-space: nowrap;
   padding-inline: 5px;
 }
-.journal-tabs button[aria-pressed="true"] { color: #1d1d1f; background: var(--surface); box-shadow: 0 1px 3px #17213818; }
+.journal-tabs button[aria-pressed="true"] { color: var(--ink); background: var(--surface); box-shadow: 0 1px 3px #17213818; }
 .journal-day-head, .journal-picker-head { display: flex; align-items: center; justify-content: space-between; gap: 9px; }
 .journal-day-head { flex-wrap: wrap; margin: 0 0 10px; padding: 0 3px; }
 .journal-day-head > div:first-child { flex: 1 1 13rem; min-width: 0; }
@@ -459,7 +461,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
   border: 1px solid var(--line);
   border-radius: 19px;
   padding: 13px;
-  color: #1d1d1f;
+  color: var(--ink);
   background: var(--surface);
   box-shadow: 0 22px 64px #10182938;
 }
@@ -763,7 +765,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
   border-radius: 10px;
   background: var(--soft);
   text-align: left;
-  color: #1d1d1f;
+  color: var(--ink);
 }
 .plan-overview-row[aria-pressed="true"] { border-color: #b7d4f4; background: var(--tint); }
 .plan-overview-day { font-weight: 700; font-size: .875rem; color: var(--accent); white-space: nowrap; }
@@ -778,8 +780,80 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 .plan-edit-move-row strong { font-size: .8125rem; }
 .plan-edit-move-row input { min-height: 36px; font-size: .875rem; background: var(--surface); }
 .plan-edit-move-row button { min-height: 36px; padding: 4px 8px; }
-.plan-check-label { display: flex; align-items: center; gap: 7px; font-size: .875rem; color: #1d1d1f; align-self: end; min-height: 44px; }
+.plan-check-label { display: flex; align-items: center; gap: 7px; font-size: .875rem; color: var(--ink); align-self: end; min-height: 44px; }
 .plan-check-label input { width: 18px; min-height: 18px; flex: none; }
 
 .journal-tabs{max-width:26rem}
 .health-card{margin-bottom:12px}.health-card details{margin:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:12px 0}.health-card summary{cursor:pointer;font-weight:650;min-height:32px}.health-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}.health-fields label{display:grid;gap:4px;min-width:0;font-size:.85rem}.health-fields input:not([type=checkbox]),.health-fields select,.health-card input[type=date]{width:100%;min-width:0;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:inherit}.health-wide{grid-column:1/-1}.health-fields .health-check{display:flex;align-items:center;gap:8px}.health-check input{width:18px;height:18px;flex:none}.health-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 16px}.health-metric{display:grid;align-content:start;gap:3px;padding:12px 0;border-bottom:1px solid var(--line);min-width:0}.health-number{font-size:clamp(1.35rem,4vw,1.9rem);letter-spacing:-.04em;font-variant-numeric:tabular-nums;line-height:1.2}.health-field-target{font-size:.75rem;color:var(--muted);min-height:1em}.health-water{padding:12px 0;border-bottom:1px solid var(--line)}.health-water-count{font-size:1.35rem;font-weight:650;font-variant-numeric:tabular-nums}.health-water-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.health-water-actions button{min-height:44px;flex:1}.health-history-row{width:100%;display:flex;justify-content:space-between;gap:10px;align-items:center;text-align:left;border-bottom:1px solid var(--line);border-radius:0;padding:10px 0;min-height:44px}.health-card .journal-card-head input[type=date]{width:auto;max-width:55%}.health-card h3{margin:0}.health-card p{margin-block:8px}.health-card #health-error:empty{display:none}@media(max-width:420px){.journal-tabs button{font-size:.79rem;padding-inline:3px}.health-summary{gap:6px 10px}.health-card .journal-card-head{flex-wrap:wrap}}
+
+/* Unified product language: compact hierarchy, one accent, restrained surfaces. */
+.journal-card{border-radius:var(--radius);box-shadow:none}
+.journal-card-head h2,.journal-card-head h3{letter-spacing:-.018em;font-weight:670}
+.journal-tabs button,.journal-quiet,.journal-primary{font-weight:600}
+.journal-set-extras{margin:8px 0;color:var(--muted);font-size:.85rem}
+.journal-set-extras summary{cursor:pointer;min-height:36px;display:flex;align-items:center}
+.journal-set-extras summary::before{content:"›";margin-right:8px}
+.journal-set-extras[open] summary::before{transform:rotate(90deg)}
+.plan-insight{border-color:var(--line)}
+.plan-insight-copy{font-size:.875rem;line-height:1.65;gap:8px;color:var(--muted)}
+.plan-insight h3{font-size:1rem;color:var(--ink)}
+.plan-banner-title,.plan-focus-text{color:var(--ink)}
+.plan-rules-body,.plan-day-note{color:var(--muted)}
+#journal-health{max-width:58rem;margin-inline:auto;width:100%}
+.health-card{padding:16px;margin-bottom:12px}
+.health-card h2{font-size:1.22rem;margin:0}
+.health-card h3{font-size:1rem;letter-spacing:-.015em}
+.health-card h4{font-size:.875rem;margin:12px 0 4px}
+.health-card details{margin:12px 0;padding:8px 0}
+.health-card summary{min-height:44px;line-height:1.4;display:flex;align-items:center;font-size:.9rem}
+.health-card summary::before{content:"›";margin-right:8px;color:var(--muted)}
+.health-card details[open]>summary::before{transform:rotate(90deg)}
+.health-fields{gap:12px}
+.health-fields label{font-weight:550;color:var(--muted)}
+.health-fields input:not([type=checkbox]),.health-fields select,.health-card input[type=date]{color:var(--ink);font-size:.95rem;border-radius:9px;min-height:44px}
+.health-date-line{display:flex;gap:8px;align-items:center;margin:12px 0 4px}
+.health-date-line input[type=date]{flex:1;min-width:0;width:auto}
+.health-date-line button{min-width:44px;min-height:44px}
+.health-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 12px}
+.health-metric{padding:14px 0;gap:4px;border-bottom:1px solid var(--line)}
+.health-number{font-size:clamp(1.35rem,4vw,2rem);font-weight:650;line-height:1.1;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:-.035em}
+.health-status{font-size:.75rem;color:var(--muted);line-height:1.45;overflow-wrap:anywhere}
+.health-advice{border-left:2px solid var(--accent);padding:8px 12px;background:var(--soft);border-radius:0 8px 8px 0;font-size:.875rem;line-height:1.55;color:var(--ink)}
+.health-progress{width:100%;height:7px;margin:8px 0;accent-color:var(--accent);border:0;overflow:hidden;border-radius:8px;background:var(--soft)}
+.health-progress::-webkit-progress-bar{background:var(--soft);border-radius:8px}
+.health-progress::-webkit-progress-value{background:var(--accent);border-radius:8px}
+.health-progress::-moz-progress-bar{background:var(--accent);border-radius:8px}
+.health-water{padding-top:8px}
+.health-water-actions{gap:8px}
+.health-meal-heading{padding-top:8px;color:var(--muted)}
+.health-meal-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.health-meal-row>div:first-child{min-width:0;overflow-wrap:anywhere}
+.health-meal-row strong{font-size:.9rem}
+.health-meal-row .journal-actions{flex-shrink:0;gap:4px}
+.health-meal-row button{min-height:44px;padding-inline:10px}
+.health-meal-row p{margin:3px 0}
+.health-review-line{font-size:.875rem;line-height:1.55;padding:5px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.health-chart{display:block;width:100%;max-width:480px;height:auto;margin:8px auto}
+.health-history-row{font-size:.85rem}
+.health-history-row>span{flex:1;text-align:right;overflow-wrap:anywhere}
+#health-delete-day{margin-top:12px;color:var(--danger)}
+#health-reload,#health-food-reset,#health-undo-meal{min-height:44px}
+#health-basis{font-size:.78rem;line-height:1.5}
+@media(max-width:380px){.health-card{padding:12px}.health-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.health-date-line{gap:4px}.health-date-line button{padding-inline:8px}.health-meal-row{align-items:flex-start}}
+@media(min-width:720px){.health-card{padding:20px}.health-fields{column-gap:16px}.health-summary{grid-template-columns:repeat(3,minmax(0,1fr));gap:0 24px}}
+@media(prefers-color-scheme:dark){
+  :root{color-scheme:dark;--ink:#eff0f3;--app-bg:#141517;--surface:#202226;--soft:#2a2d32;--muted:#b8bcc5;--line:#40444d;--accent:#92baff;--accent-hover:#a6c7ff;--tint:#28394e;--danger:#ff929e;--map-floor:#fcfdfd}
+  .view-switch,.journal-tabs{background:var(--soft)}
+  .view-switch button,.category-filters button,.journal-last summary,.details-cue,.details-guide,.calendar-day,.plan-week-tab{color:var(--ink)}
+  .journal-primary,.primary-button{background:#2461b9;color:#fff}
+  .journal-primary:not(:disabled):hover,.primary-button:not(:disabled):hover{background:#1f55a6}
+  .journal-picker-choice,.map-backfill button{background:var(--surface)}
+  .journal-feedback[data-state="success"],.journal-picker-choice .journal-move-practiced,.journal-history-sports h3,.plan-week-tab[data-done="true"] .plan-week-sub{color:#99d6b4}
+  .journal-day-sports,.journal-plan-banner,.plan-day-progress{background:var(--soft);border-color:var(--line);color:var(--ink)}
+  .calendar-day[data-status="recorded"],.calendar-day[data-status="both"]{color:var(--accent)}
+  .calendar-day[data-status="sport"],.plan-overview-tag.is-done{background:#253d32;color:#b6e6ca}
+  .plan-safety-note{color:#f4b4a4}
+  .map-card,.journal-trend-chart{background:#fcfdfd}
+  .map-card .details-nav{color:var(--ink)}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
