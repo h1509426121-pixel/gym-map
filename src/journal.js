@@ -742,7 +742,7 @@
           <div class="journal-card-head"><div><h2 id="journal-health-title">每日健康</h2><p class="journal-history-meta" id="health-person"></p></div><span class="journal-badge">健康仅本机</span></div>
           <div class="health-date-line"><button type="button" class="journal-quiet" id="health-prev" aria-label="上一天">‹</button><input id="health-day" aria-label="健康记录日期" type="date"><button type="button" class="journal-quiet" id="health-next" aria-label="下一天">›</button><button type="button" class="journal-quiet" id="health-today">今天</button></div>
           <div id="health-summary" class="health-summary" aria-live="polite"></div>
-          <details class="health-compact-detail"><summary>碳水与脂肪详情</summary><div id="health-macros-extra" class="health-summary health-secondary-metrics"></div></details>
+          <div id="health-macros-extra" class="health-summary health-secondary-metrics" aria-label="其他营养指标"></div>
           <p id="health-action" class="health-advice"></p><p id="health-activity-today" class="journal-history-meta"></p>
           <div class="health-quick-nav" aria-label="快速记录"><button type="button" class="journal-quiet" data-health-jump="water-card">记饮水</button><button type="button" class="journal-quiet" data-health-jump="food-card">记饮食</button><button type="button" class="journal-quiet" data-health-jump="sleep-card">记睡眠</button><button type="button" class="journal-quiet" id="health-quick-body">记身体</button></div>
           <p id="health-error" class="journal-feedback" role="status"></p><div id="health-toast" class="health-toast" aria-hidden="true" hidden></div>
@@ -762,7 +762,7 @@
               <label class="health-wide health-check"><input id="health-adult" type="checkbox" required>确认适用于一般健康成年人的参考算法</label>
               <button class="journal-primary health-wide" type="submit">保存个人目标</button>
             </form>
-            <p id="health-basis" class="journal-history-meta"></p><p class="journal-history-meta">热量为成人模型估算。特殊健康状况、妊娠及哺乳期不适用。</p>
+            <p id="health-basis" class="journal-history-meta"></p><button type="button" class="journal-quiet" id="health-apply-today" hidden>将今日目标更新为当前设置</button><p class="journal-history-meta">热量为成人模型估算。特殊健康状况、妊娠及哺乳期不适用。</p>
           </details>
         </section>
         <section class="journal-card health-card" id="health-water-card">
@@ -801,7 +801,7 @@
           <details class="health-compact-detail"><summary>最近7天记录</summary><div id="health-history"></div></details>
           <details class="health-compact-detail"><summary>备份与恢复</summary><div class="journal-actions"><button type="button" class="journal-quiet" id="health-reload">重新读取</button><button type="button" class="journal-quiet" id="health-export">导出备份</button><button type="button" class="journal-quiet" id="health-import">导入备份</button><input type="file" id="health-import-file" accept=".json,application/json" hidden></div><p class="journal-history-meta">健康记录暂存本机。换手机或清理浏览器前，请导出备份；导入仅补充缺失日期，不覆盖已有记录。</p></details></section>`;
       let active = '', selectedDay = '', state = {}, current = null, storageOk = true, waterUndo = null, lastToday='', mealUndo=null, editingFood=null;
-      const manualDrafts=new Map();
+      const manualDrafts=new Map(),foodDrafts=new Map();
       const manualKey=()=>JSON.stringify([active,selectedDay]);
       function rememberManual(id){if(!active||!selectedDay)return;const draft=manualDrafts.get(manualKey())||{};draft[id]=el('log-'+id).value;manualDrafts.set(manualKey(),draft);}
       function forgetManual(id){const k=manualKey(),draft=manualDrafts.get(k);if(!draft)return;delete draft[id];if(!Object.keys(draft).length)manualDrafts.delete(k);}
@@ -872,12 +872,14 @@
       function rangeFor(id,t){if(!t)return null;if(id==='protein')return [t.proteinLow,t.proteinHigh];if(id==='sleep')return [7,9];if(['energy','carb','fat'].includes(id))return [Math.round(t[id]*.9),Math.round(t[id]*1.1)];if(id==='vegetables')return [300,500];if(id==='fruit')return [200,350];if(id==='fiber')return [25,30];return safe(t[id])?[t[id],t[id]]:null;}
       function renderTargets(){
         const info=weightInfo(profile());current=calculate(profile(),info.value);
+        const todayRow=records()[localDate()];el('apply-today').hidden=!(current&&todayRow&&JSON.stringify(todayRow.target??null)!==JSON.stringify(current));
         el('weight-source').textContent=info.value==null?'请先填写参考体重或记录身体数据。':info.label+' · '+fmt(info.value)+' kg';
         el('basis').textContent=current?'当前依据：BMI '+fmt(current.bmi)+' · 基础代谢约 '+current.bmr+' kcal · 维持约 '+current.maintenance+' kcal · 目标 '+current.energy+' kcal。固定成人参数与活动系数估算。':'完善档案后自动计算目标。';
         const saved=records()[selectedDay],target=saved?.target??(selectedDay===localDate()?current:null),v=saved?.values||{},summary=el('summary'),extra=el('macros-extra');summary.replaceChildren();extra.replaceChildren();
         for(const [id,label,unit] of metrics.slice(0,6)){
           const value=v[id],r=rangeFor(id,target),item=node('div','health-metric');
-          item.append(node('span','journal-history-meta',label),node('strong','health-number',safe(value)?fmt(value):'—'),node('small','journal-history-meta',safe(value)?unit+' · 已记录':'未记录'));
+          item.dataset.metric=id;
+          item.append(node('span','journal-history-meta',label),node('strong','health-number',safe(value)?fmt(value):'—'),node('small','journal-history-meta',safe(value)?unit:'未记录'));
           if(r&&r.every(safe)){item.append(node('small','journal-history-meta','参考 '+(r[0]===r[1]?fmt(r[0]):fmt(r[0])+'–'+fmt(r[1]))+' '+unit));
             if(safe(value))item.append(node('small','health-status',value<r[0]?'距参考下限 '+fmt(r[0]-value)+' '+unit:value>r[1]?(id==='water'?'已达基础参考':'超出参考范围'):'在参考范围内'));
           }else item.append(node('small','journal-history-meta','无当日目标'));(['carb','fat'].includes(id)?extra:summary).append(item);
@@ -949,27 +951,28 @@
         }
         for(const [id,label,unit] of [['bodyFat','体脂率','%'],['skeletalMuscle','骨骼肌量','kg'],['waist','腰围','cm']]){const values=all.filter(x=>x.day>=window[0].day&&safe(x[id]));trend.append(node('p','health-review-line',label+' · '+(values.length?fmt(values.at(-1)[id])+unit+'（'+values.at(-1).day+'）'+(values.length>1?'；首末差 '+fmt(values.at(-1)[id]-values[0][id])+unit:''):'未记录')));}
       }
-      function updateWater() { const raw=el('log-water').value;el('water-count').textContent=raw===''?'未记录':raw+' ml';el('undo').disabled=!waterUndo; }
-      function loadDay() {const row=records()[selectedDay]?.values||{};for(const [id] of metrics)el('log-'+id).value=safe(row[id])?String(row[id]):'';const draft=manualDrafts.get(manualKey());if(draft){for(const [id,value] of Object.entries(draft))el('log-'+id).value=value;el('manual-details').open=true;}waterUndo=null;mealUndo=null;el('sleep-hours').value=el('log-sleep').value;resetFood();const sd=dayRow()?.sleepDetails;el('bed').value=sd?.bed||'';el('wake').value=sd?.wake||'';el('awake').value=sd?.awake??0;renderMeals();renderSleep();el('day-note').textContent=selectedDay===localDate()?'今天 · 数据留空可稍后补录':'历史记录 · 保留原目标快照';updateWater();renderTargets();}
+      function updateWater() { const raw=el('log-water').value,saved=dayRow()?.values?.water;el('water-count').textContent=raw===''?'未记录':raw+' ml'+(safe(saved)&&Number(raw)===saved?'':' · 未保存');el('undo').disabled=!waterUndo;el('undo').hidden=!waterUndo; }
+      function loadDay() {const row=records()[selectedDay]?.values||{};for(const [id] of metrics)el('log-'+id).value=safe(row[id])?String(row[id]):'';const draft=manualDrafts.get(manualKey());if(draft){for(const [id,value] of Object.entries(draft))el('log-'+id).value=value;el('manual-details').open=true;}waterUndo=null;mealUndo=null;el('sleep-hours').value=el('log-sleep').value;resetFood(false);restoreFood();const sd=dayRow()?.sleepDetails;el('bed').value=sd?.bed||'';el('wake').value=sd?.wake||'';el('awake').value=sd?.awake??0;renderMeals();renderSleep();el('day-note').textContent=selectedDay===localDate()?'今天 · 数据留空可稍后补录':'历史记录 · 保留原目标快照';updateWater();renderTargets();}
       function history() {
         const target=el('history');target.replaceChildren();
         const start=new Date(localDate()+'T12:00:00');start.setDate(start.getDate()-6);
         const dates=Array.from({length:7},(_,i)=>shiftDate(localDate(),-i));
-        for(const d of dates){const row=records()[d]?.values||{};const b=node('button','journal-quiet health-history-row');b.type='button';b.append(node('strong',null,d),node('span','journal-history-meta',[safe(row.energy)?row.energy+' kcal':'',safe(row.protein)?row.protein+'g 蛋白':'',safe(row.water)?row.water+'ml 水':'',safe(row.sleep)?row.sleep+'h 睡眠':''].filter(Boolean).join(' · ')||(Object.keys(row).length?'已记其他指标':'未记录')));b.addEventListener('click',()=>{selectedDay=d;el('day').value=d;loadDay();});target.append(b);}
+        for(const d of dates){const row=records()[d]?.values||{};const b=node('button','journal-quiet health-history-row');b.type='button';b.append(node('strong',null,d),node('span','journal-history-meta',[safe(row.energy)?row.energy+' kcal':'',safe(row.protein)?row.protein+'g 蛋白':'',safe(row.water)?row.water+'ml 水':'',safe(row.sleep)?row.sleep+'h 睡眠':''].filter(Boolean).join(' · ')||(Object.keys(row).length?'已记其他指标':'未记录')));b.addEventListener('click',()=>chooseHealthDate(d));target.append(b);}
       }
       function render() {
         if(!person()||!canRecord()){root.hidden=true;return;}
         root.hidden=false;
         const id=person().id;
-        if(id!==active){active=id;state=load();selectedDay=localDate();lastToday=selectedDay;el('day').max=localDate();el('day').value=selectedDay;el('person').textContent=person().name+' · 独立档案';fillSettings();loadDay();history();if(!storageOk)message('本地记录无法读取，已暂停写入。',true);else message('');}
-        else {el('day').max=localDate();el('person').textContent=person().name+' · 独立档案';if(lastToday!==localDate()&&selectedDay===lastToday){selectedDay=localDate();el('day').value=selectedDay;loadDay();history();}lastToday=localDate();renderTargets();}
+        if(id!==active){active=id;state=load();selectedDay=day;lastToday=localDate();el('day').max=localDate();el('day').value=selectedDay;el('person').textContent=person().name+' · 独立档案';fillSettings();loadDay();history();if(!storageOk)message('本地记录无法读取，已暂停写入。',true);else message('');}
+        else {el('day').max=localDate();el('person').textContent=person().name+' · 独立档案';if(selectedDay!==day){selectedDay=day;el('day').value=selectedDay;loadDay();history();}lastToday=localDate();renderTargets();}
       }
       el('profile').addEventListener('submit',e=>{
         e.preventDefault();if(!active||!canRecord()||!storageOk)return;
         const p={height:el('height').valueAsNumber,sex:el('sex').value,weight:el('weight').value===''?null:el('weight').valueAsNumber,weightMode:el('weight-mode').value,activity:Number(el('activity').value),goal:el('goal').value,steps:el('steps-goal').valueAsNumber,extraWater:el('extra-water').valueAsNumber,energyOffset:el('offset').value===''?null:el('offset').valueAsNumber,fatPercent:el('fat-percent').valueAsNumber,adult:el('adult').checked};
         if(!calculate(p,weightInfo(p).value)){message('请补齐有效身体参数；当前组合不适用时请调整目标。',true);return;}
-        if(!savePart('profile',profile(),p))return;el('settings').open=false;renderTargets();message('个人目标已保存。');
+        if(!savePart('profile',profile(),p))return;renderTargets();const existing=records()[localDate()];el('settings').open=!!existing;message(existing?'个人目标已保存；今日原目标仍保留，可选择更新今日目标。':'个人目标已保存。');
       });
+      el('apply-today').addEventListener('click',()=>{const date=localDate(),old=records()[date];if(!old||!current||!confirm('更新今天的目标？实际记录不变，之前日期不受影响。'))return;if(savePart('day',old,{...old,target:current},date)){renderTargets();history();message('今日参考目标已更新。');}});
       function persistValues(values,extras={}){
         if(!active||!canRecord()||!storageOk)return false;
         const old=dayRow(), next={...old,...extras,values,target:old?.target??(selectedDay===localDate()?current:null)};
@@ -1021,10 +1024,14 @@
         if(!safe(q)||q<=0||!Object.values(base).every(n=>safe(n)&&n>=0)){el('food-preview').textContent='填写实际份量和营养数据后，自动计算本次摄入。';return;}
         const v=totalMeals([{unit:el('food-unit').value,quantity:q,base}]);el('food-preview').textContent='本次约 '+fmt(v.energy)+' kcal · 蛋白 '+fmt(v.protein)+' g · 碳水 '+fmt(v.carb)+' g · 脂肪 '+fmt(v.fat)+' g';
       }
-      function resetFood(){editingFood=null;el('food-form').reset();el('food-save').textContent='添加并累计';el('food-nutrition').open=true;quantityLabel();previewFood();}
+      const foodFields=['food-name','food-meal','food-unit','food-source','food-quantity',...macros.map(([id])=>'food-'+id)];
+      function suggestedMeal(){if(selectedDay!==localDate())return '早餐';const h=new Date().getHours();return h<10?'早餐':h<14?'午餐':h<17?'加餐':h<21?'晚餐':'加餐';}
+      function rememberFood(){if(!active||!selectedDay)return;foodDrafts.set(manualKey(),{editingFood,fields:Object.fromEntries(foodFields.map(k=>[k,el(k).value])),nutrition:el('food-nutrition').open});}
+      function restoreFood(){const d=foodDrafts.get(manualKey());el('food-details').open=!!d;if(!d)return;editingFood=d.editingFood;for(const [k,v] of Object.entries(d.fields))el(k).value=v;el('food-nutrition').open=d.nutrition;el('food-save').textContent=editingFood?'保存修改':'添加并累计';quantityLabel();previewFood();}
+      function resetFood(clear=true){if(clear)foodDrafts.delete(manualKey());editingFood=null;el('food-form').reset();el('food-meal').value=suggestedMeal();el('food-save').textContent='添加并累计';el('food-nutrition').open=true;quantityLabel();previewFood();}
       function fillFood(f,edit=false){
-        editingFood=edit?f.id:null;el('food-name').value=f.name;el('food-meal').value=f.meal;el('food-unit').value=f.unit;el('food-source').value=f.source;el('food-quantity').value=f.quantity;
-        for(const [id] of macros)el('food-'+id).value=f.base[id];quantityLabel();el('food-nutrition').open=false;previewFood();el('food-save').textContent=edit?'保存修改':'添加并累计';el('food-details').open=true;
+        editingFood=edit?f.id:null;el('food-name').value=f.name;el('food-meal').value=edit||selectedDay!==localDate()?f.meal:suggestedMeal();el('food-unit').value=f.unit;el('food-source').value=f.source;el('food-quantity').value=f.quantity;
+        for(const [id] of macros)el('food-'+id).value=f.base[id];quantityLabel();el('food-nutrition').open=false;previewFood();el('food-save').textContent=edit?'保存修改':'添加并累计';el('food-details').open=true;rememberFood();
       }
       function renderMeals(){
         const list=el('meals');list.replaceChildren();
@@ -1046,10 +1053,11 @@
         el('undo-meal').disabled=!mealUndo;el('undo-meal').hidden=!mealUndo;
       }
       function renderSleep(){const row=dayRow(),d=row?.sleepDetails,s=row?.values?.sleep;el('sleep-details').textContent=d?'入睡 '+d.bed+' · 起床 '+d.wake+' · 清醒 '+d.awake+' 分钟':safe(s)?'已记录 '+fmt(s)+' 小时':'';}
-      el('food-unit').addEventListener('change',()=>{quantityLabel();el('food-quantity').value=el('food-unit').value==='100g'?'100':'1';previewFood();});el('food-reset').addEventListener('click',resetFood);
-      el('food-form').addEventListener('input',previewFood);
+      el('food-unit').addEventListener('change',()=>{quantityLabel();el('food-quantity').value=el('food-unit').value==='100g'?'100':'1';previewFood();rememberFood();});el('food-reset').addEventListener('click',()=>resetFood());
+      el('food-form').addEventListener('input',()=>{previewFood();rememberFood();});
+      el('food-form').addEventListener('change',rememberFood);
       el('food-form').addEventListener('invalid',e=>{if(e.target.closest('#health-food-nutrition'))el('food-nutrition').open=true;},true);
-      root.querySelectorAll('[data-health-jump]').forEach(btn=>btn.addEventListener('click',()=>el(btn.dataset.healthJump).scrollIntoView({block:'start',behavior:'auto'})));
+      root.querySelectorAll('[data-health-jump]').forEach(btn=>btn.addEventListener('click',()=>{const id=btn.dataset.healthJump;el(id).scrollIntoView({block:'start',behavior:'auto'});if(id==='food-card'){el('food-details').open=true;el('food-name').focus({preventScroll:true});}if(id==='sleep-card')el('sleep-hours').focus({preventScroll:true});}));
       el('quick-body').addEventListener('click',()=>{showPane('measurements');measurements.render();});
       el('recent').addEventListener('change',()=>{if(el('recent').value!==''){const f=recentFoods()[Number(el('recent').value)];if(f)fillFood(f);}});
       el('food-form').addEventListener('submit',e=>{
@@ -1068,13 +1076,13 @@
         const sleep=Math.round(duration/6)/10,values={...(dayRow()?.values||{}),sleep};
         if(persistValues(values,{sleepDetails:{bed,wake,awake}})){forgetManual('sleep');el('log-sleep').value=sleep;el('sleep-hours').value=String(sleep);waterUndo=null;mealUndo=null;renderMeals();message('睡眠已保存。');}
       });
-      el('delete-day').addEventListener('click',()=>{if(!dayRow()||!confirm('仅删除 '+selectedDay+' 的健康记录？训练与身体数据不受影响。'))return;if(savePart('day',dayRow(),null,selectedDay)){manualDrafts.delete(manualKey());loadDay();history();message('当天健康记录已删除。');}});
+      el('delete-day').addEventListener('click',()=>{if(!dayRow()||!confirm('仅删除 '+selectedDay+' 的健康记录？训练与身体数据不受影响。'))return;if(savePart('day',dayRow(),null,selectedDay)){manualDrafts.delete(manualKey());foodDrafts.delete(manualKey());loadDay();history();message('当天健康记录已删除。');}});
 
-      el('reload').addEventListener('click',()=>{if(manualDrafts.has(manualKey())&&!confirm('重新读取将放弃当前日期尚未保存的汇总输入。继续？'))return;manualDrafts.delete(manualKey());state=load();fillSettings();loadDay();history();message(storageOk?'已读取本机最新记录。':'读取失败，已保护原记录。',!storageOk);});
-      function chooseHealthDate(d){if(d>localDate())return;selectedDay=d;el('day').value=d;loadDay();}
+      el('reload').addEventListener('click',()=>{if((manualDrafts.has(manualKey())||foodDrafts.has(manualKey()))&&!confirm('重新读取将放弃当前日期尚未保存的汇总及餐食输入。继续？'))return;manualDrafts.delete(manualKey());foodDrafts.delete(manualKey());state=load();fillSettings();loadDay();history();message(storageOk?'已读取本机最新记录。':'读取失败，已保护原记录。',!storageOk);});
+      function chooseHealthDate(d){if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||d>localDate())return;changeDate(d,d===localDate());}
       el('prev').addEventListener('click',()=>chooseHealthDate(shiftDate(selectedDay,-1)));el('next').addEventListener('click',()=>chooseHealthDate(shiftDate(selectedDay,1)));el('today').addEventListener('click',()=>chooseHealthDate(localDate()));
       el('body-link').addEventListener('click',()=>{showPane('measurements');measurements.render();});
-      el('day').addEventListener('change',()=>{const d=el('day').value;if(!d||d>localDate()){el('day').value=selectedDay;return;}selectedDay=d;loadDay();});
+      el('day').addEventListener('change',()=>{const d=el('day').value;if(!d||d>localDate()){el('day').value=selectedDay;return;}chooseHealthDate(d);});
       function validateHealthBackup(b){
         const obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
         if(!obj(b)||![1,2,3].includes(b.version)||!obj(b.records)||Object.keys(b.records).length>10000)throw Error('不支持的健康备份格式');
@@ -2305,10 +2313,11 @@
       if (set) edit(set);
     });
     controls['show-log'].addEventListener('click', () => {
-      if (pane === 'log' && followsToday && !selectedSet) return;
+      if(pane==='log')return;
+      const keepDate=pane==='health'||pane==='measurements';
       if (viewingArchived) selectProfile(activeProfiles()[0]?.id ?? '');
       showPane('log');
-      changeDate(localDate(), true);
+      if(keepDate)render();else changeDate(localDate(),true);
     });
     controls['return-today'].addEventListener('click', () => {
       changeDate(localDate(), true);
@@ -3245,8 +3254,7 @@
           else controls['entry-heading'].focus({ preventScroll: true });
         } else {
           pickerPoint = null;
-          if (pane === 'log' && !followsToday) changeDate(localDate(), true);
-          else if (!updateToday()) render();
+          if (!updateToday()) render();
         }
         void syncNow();
       },
