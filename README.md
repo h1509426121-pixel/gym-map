@@ -30,3 +30,4 @@ Seven bounded IndexedDB shadow snapshots, at most hourly when changed (manual fo
 
 ## 3.2.1 recording simplification candidate
 Explicit equipment/movement weighing mode is selected automatically before historical defaults; ambiguous/custom modes are folded into optional settings, and historic edits or incompatible saved drafts remain editable without converting values. No record schema or cloud change. Browser regression coverage added; release and device verification required.
+- Leg02 / eq-12 uses per-side plates based on the owner's screenshot; remaining unverified machine modes are not inferred from names. Historical group classification is retained in exports but removed from the main report UI; no false work-set designation. Invalid imported draft modes fall back safely. Smoke test now covers two explicit modes and the next-version simulation.
