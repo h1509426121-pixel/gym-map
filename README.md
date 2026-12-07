@@ -27,3 +27,6 @@ Recovery transitions are serialized. A pending candidate is promoted only by a m
 
 ## 3.2 local data safety
 Seven bounded IndexedDB shadow snapshots, at most hourly when changed (manual force available); retained within the same device, not independent cloud backup. Portable JSON now has a deterministic SHA-256 checksum; legacy JSON remains supported. Verify before preview/apply, never overwrite existing health keys or replay pending cloud operations. Pending review export contains local reconciliation details only. Health drafts persist per person/date. Local individual set deletion/undo keeps 30-day recovery records; restoring creates a fresh set ID and queues normal sync. No changes to Supabase production authorization, schema or cloud conflict policy. Canonical records still use legacy localStorage schema 1; migration to transactional authoritative IndexedDB requires a separate, reversible data-access refactor.
+
+## 3.2.1 recording simplification candidate
+Explicit equipment/movement weighing mode is selected automatically before historical defaults; ambiguous/custom modes are folded into optional settings, and historic edits or incompatible saved drafts remain editable without converting values. No record schema or cloud change. Browser regression coverage added; release and device verification required.
