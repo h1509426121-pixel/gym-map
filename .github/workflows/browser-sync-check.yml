@@ -1,0 +1,20 @@
+name: Browser sync regression
+on:
+  push:
+    branches: [health-sync-validation-20261207]
+    paths: ['.github/workflows/browser-sync-check.yml','tests/health-sync-browser.mjs','src/journal.js']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node build.mjs
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium webkit
+      - run: node tests/health-sync-browser.mjs
