@@ -5,11 +5,6 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
-    inputs:
-      rollback_commit:
-        description: "Optional previously tested main commit SHA (40 hex characters)"
-        required: false
-        type: string
 permissions:
   contents: read
 concurrency:
@@ -17,38 +12,39 @@ concurrency:
   cancel-in-progress: false
 jobs:
   prepare:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
+    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-24.04
     outputs:
-      version: ${{ steps.prepare.outputs.version }}
+      sha: ${{ steps.prepare.outputs.sha }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: ${{ github.event.workflow_run.head_sha || inputs.rollback_commit || github.sha }}
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - name: Check main ancestry and validate exact build
+      - name: Verify exact current main build
         id: prepare
-        env:
-          EVENT: ${{ github.event_name }}
-          REQUESTED: ${{ inputs.rollback_commit }}
         run: |
-          set -eu
-          if [ -n "$REQUESTED" ]; then
-            [[ "$REQUESTED" =~ ^[0-9a-f]{40}$ ]]
-            git merge-base --is-ancestor HEAD origin/main
-          else
-            test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
-          fi
+          set -euo pipefail
+          git fetch origin main
+          test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
           for f in src/*.js; do node --check "$f"; done
           node build.mjs
           git diff --exit-code -- dist/index.html dist/version.json
           node --test tests/*.test.mjs
-          node -e 'const v=require("./dist/version.json").version; if(!/^\d+\.\d+\.\d+$/.test(v))process.exit(1); console.log("version="+v)' >> "$GITHUB_OUTPUT"
+          python3 ops/release_checks.py web dist
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           touch dist/.nojekyll
-      - uses: actions/upload-pages-artifact@v3
+      - name: Repeat browser regression for manual runs
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1
+          npx playwright install --with-deps chromium
+          node tests/mobile-smoke.mjs
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
         with:
           path: dist
   deploy:
@@ -62,17 +58,16 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
-      - name: Verify public version and HTML
-        env:
-          SITE: ${{ steps.deployment.outputs.page_url }}
-          EXPECTED: ${{ needs.prepare.outputs.version }}
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Prevent stale release
         run: |
-          set -eu
-          for i in $(seq 1 12); do
-            suffix="$(date +%s)"
-            if curl -fsS --max-time 8 "${SITE%/}/version.json?verify=$suffix" -o /tmp/ep-version && curl -fsS --max-time 8 "${SITE%/}/index.html?verify=$suffix" -o /tmp/ep-page && python3 -c 'import os,json,hashlib; from pathlib import Path; v=os.environ["EXPECTED"]; manifest=json.loads(Path("/tmp/ep-version").read_text()); assert manifest["version"]==v; assert manifest.get("sha256")==hashlib.sha256(Path("/tmp/ep-page").read_bytes()).hexdigest(); assert ("name="+chr(34)+"easy-pro-version"+chr(34)+" content="+chr(34)+v+chr(34)) in Path("/tmp/ep-page").read_text()'; then exit 0; fi
-            sleep 5
-          done
-          exit 1
+          git fetch origin main
+          test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+      - id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
+      - name: Verify exact public manifest, HTML and service worker
+        run: python3 ops/release_checks.py public dist

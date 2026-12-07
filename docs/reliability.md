@@ -12,3 +12,6 @@ Schema 1 legacy localStorage is authoritative; immutable record IDs and existing
 6. Independent backup: source repository and versioned artifacts plus encrypted DB backups outside primary host. Do not store personal data, access credentials or private signing keys in the public repository.
 ## Incident
 Do not uninstall or clear app data. Use settings diagnostic and local JSON export; if business UI fails, use safe mode backup. Recover only compatible program version; if sync fails, keep pending queue and reconcile before restoring anything. If public version mismatch, use deployment logs and exact previous source commit; republish fixed code under a new version.
+
+## Approved stage 01 workflow
+See docs/release-automation.md. Existing signing and Pages procedures are replaced only once the owner configures protected environments and exact public verification succeeds. Native source validation may still build unsigned APKs. No independent users until Auth/RLS isolation. Later schema and synchronization design follows the approved UUID, soft-delete and LWW timestamp rules; no migration in this stage.
