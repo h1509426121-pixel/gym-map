@@ -1,9 +1,9 @@
 // Cache the static app shell only. Personal data and API calls are never cached here.
-const CACHE='easy-pro-shell-2.4.0';
+const CACHE='easy-pro-shell-3.0.0';
 const ROOT=new URL('./',self.registration.scope);
 const SHELL=new URL('index.html',ROOT).href;
 const ASSETS=['index.html','manifest.webmanifest','gym-icon-192.svg','gym-icon-512.svg'].map(p=>new URL(p,ROOT).href);
-const VERSION='2.4.0';
+const VERSION='3.0.0';
 async function pageVersion(response){
   if(!response?.ok||!response.headers.get('content-type')?.includes('text/html'))return '';
   const html=await response.clone().text();

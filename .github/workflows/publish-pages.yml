@@ -1,0 +1,78 @@
+name: Publish verified Easy Pro
+on:
+  workflow_run:
+    workflows: ["Easy Pro regression checks"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      rollback_commit:
+        description: "Optional previously tested main commit SHA (40 hex characters)"
+        required: false
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: easy-pro-pages
+  cancel-in-progress: false
+jobs:
+  prepare:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || inputs.rollback_commit || github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check main ancestry and validate exact build
+        id: prepare
+        env:
+          EVENT: ${{ github.event_name }}
+          REQUESTED: ${{ inputs.rollback_commit }}
+        run: |
+          set -eu
+          if [ -n "$REQUESTED" ]; then
+            [[ "$REQUESTED" =~ ^[0-9a-f]{40}$ ]]
+            git merge-base --is-ancestor HEAD origin/main
+          else
+            test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+          fi
+          for f in src/*.js; do node --check "$f"; done
+          node build.mjs
+          git diff --exit-code -- dist/index.html
+          node --test tests/*.test.mjs
+          node -e 'const v=require("./dist/version.json").version; if(!/^\d+\.\d+\.\d+$/.test(v))process.exit(1); console.log("version="+v)' >> "$GITHUB_OUTPUT"
+          touch dist/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+      contents: read
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Verify public version and HTML
+        env:
+          SITE: ${{ steps.deployment.outputs.page_url }}
+          EXPECTED: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -eu
+          for i in $(seq 1 12); do
+            suffix="$(date +%s)"
+            if curl -fsS --max-time 8 "${SITE%/}/version.json?verify=$suffix" -o /tmp/ep-version && curl -fsS --max-time 8 "${SITE%/}/index.html?verify=$suffix" -o /tmp/ep-page && python3 -c 'import os,json; from pathlib import Path; v=os.environ["EXPECTED"]; assert json.loads(Path("/tmp/ep-version").read_text())["version"]==v; assert ("name="+chr(34)+"easy-pro-version"+chr(34)+" content="+chr(34)+v+chr(34)) in Path("/tmp/ep-page").read_text()'; then exit 0; fi
+            sleep 5
+          done
+          exit 1

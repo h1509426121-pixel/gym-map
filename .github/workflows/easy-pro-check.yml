@@ -1,7 +1,7 @@
 name: Easy Pro regression checks
 on:
   push:
-    branches: [main, easy-pro-v2-experience, easy-pro-v2-1, easy-pro-v2-2-ui, easy-pro-v2-3-update, easy-pro-v2-4-startup]
+    branches: [main, easy-pro-v2-experience, easy-pro-v2-1, easy-pro-v2-2-ui, easy-pro-v2-3-update, easy-pro-v2-4-startup, easy-pro-v3-stable]
   pull_request:
 permissions:
   contents: read
