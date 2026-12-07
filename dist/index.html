@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f6f7fa">
-  <meta name="easy-pro-version" content="3.2.0">
+  <meta name="easy-pro-version" content="3.2.1">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -1154,6 +1154,13 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 #easy-diagnostic-panel summary{cursor:pointer;font-weight:700;padding:8px 0;min-height:40px}.easy-diagnostic-report{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 monospace;max-height:45vh;overflow:auto;background:var(--soft);padding:10px;border-radius:10px;color:var(--ink)}
 
 #easy-snapshot-panel summary,#easy-trash-panel summary{cursor:pointer;font-weight:700;padding:8px 0;min-height:40px}#easy-snapshot-list{width:100%;margin:8px 0}.easy-trash-row{display:flex;gap:8px;align-items:center;border-top:1px solid var(--line);padding:8px 0}.easy-trash-row p{flex:1;margin:0;overflow-wrap:anywhere;font-size:.82rem}.easy-trash-row button{flex:none}
+
+/* Keep recording controls compact when equipment defines how to weigh. */
+.journal-mode-options[hidden]{display:none!important}
+.journal-setup:has(#journal-source-row:not([hidden])):has(.journal-mode-options[hidden]){grid-template-columns:minmax(0,1fr)}
+.journal-mode-options{min-width:0;color:var(--muted);font-size:.875rem}
+.journal-mode-options summary{cursor:pointer;padding:8px 0}
+.journal-mode-options .journal-mode-row{margin-top:6px}
   </style>
 </head>
 <body>
@@ -5048,7 +5055,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
                 <label for="journal-source">器材</label>
                 <select id="journal-source"></select>
               </div>
-              <div class="journal-mode-row">
+              <details class="journal-mode-options" id="journal-mode-options"><summary>计重设置</summary><div class="journal-mode-row">
                 <label for="journal-mode">重量记法</label>
                 <select id="journal-mode">
                   <option value="total">器械/总重</option>
@@ -5058,7 +5065,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
                   <option value="bar">空杆</option>
                   <option value="body">自重</option>
                 </select>
-              </div>
+              </div></details>
             </div>
             <details id="journal-machine-settings" class="journal-machine-settings" hidden><summary id="journal-machine-summary">器械个人设置</summary><div class="easy-settings-grid"><label>座椅<input id="journal-seat" maxlength="32" placeholder="档位或位置"></label><label>靠背 / 其他<input id="journal-backrest" maxlength="64" placeholder="靠背、握距等"></label><button id="journal-save-machine" type="button" class="journal-quiet">保存设置</button><span class="journal-history-meta" id="journal-machine-feedback" role="status">本机记忆 · 按人员及器械区分</span></div></details>
             <div class="journal-weights">
@@ -6090,12 +6097,24 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       revealEntry();
     }
 
+    // Explicit equipment rules take precedence; mixed stations can use movement rules.
+    // Unknown physical equipment is not guessed from its name or silently reinterpreted.
+    function configuredWeightMode() {
+      const point = points.get(sourceId), item = movement(movementId);
+      return point?.weightMode ?? item?.mode ?? null;
+    }
+
     function updateWeightMode() {
       const type = weightTypes[controls.mode.value];
       controls['weight-field'].hidden = !type.field;
       controls.weight.disabled = !type.field;
       controls['weight-label'].textContent = type.field ?? '';
       if (!type.field) controls.weight.value = '';
+      const configured = configuredWeightMode();
+      const barAlternative = configured === 'plates' && /杠铃|史密斯/.test(movement(movementId)?.name ?? '');
+      const options = get('mode-options');
+      options.hidden = Boolean(configured && configured === controls.mode.value && !barAlternative && !selectedSet);
+      options.open = Boolean(selectedSet || (configured && configured !== controls.mode.value));
     }
 
     function showValueOrigin(message = '') {
@@ -6133,7 +6152,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 
     function suggestSet(preferredMode) {
       const previous=priorSets(),inUse=activeSets().filter(samePoint).at(-1);
-      const mode=preferredMode??inUse?.mode??lastDaySets(previous.filter(samePoint)).at(-1)?.mode??points.get(sourceId)?.weightMode??movement(movementId)?.mode??'total';
+      const mode=configuredWeightMode()??preferredMode??inUse?.mode??lastDaySets(previous.filter(samePoint)).at(-1)?.mode??'total';
       controls.mode.value=mode;
       const sameDay=activeSets().filter(comparable),prev=lastDaySets(previous.filter(comparable));
       const sample=sameDay.at(-1)??prev[sameDay.length]??prev.at(-1);
