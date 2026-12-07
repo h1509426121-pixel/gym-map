@@ -19,3 +19,9 @@ jobs:
           node build.mjs
           git diff --exit-code -- dist/index.html
           node --test tests/*.test.mjs
+      - name: Install browser test runner
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1
+          npx playwright install --with-deps chromium
+      - name: Simulated mobile recording and navigation
+        run: node tests/mobile-smoke.mjs
