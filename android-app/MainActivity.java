@@ -63,9 +63,11 @@ public class MainActivity extends CordovaActivity {
             @Override public WebResourceResponse shouldInterceptRequest(WebView web, WebResourceRequest req) {
                 Uri u=req.getUrl();
                 if(req.isForMainFrame() && "GET".equals(req.getMethod()) && isShell(u)) {
+                    // Let a previously installed WebView serve its latest service-worker cache even when offline.
+                    // Bundled HTML is last resort after transport failure, not the normal offline path.
                     boolean initial=firstNavigation.getAndSet(false);
                     boolean forceFallback="1".equals(u.getQueryParameter("epfallback"));
-                    if(u.getQueryParameter("epv")==null && (forceFallback || (initial && (firstInstall || !hasNetwork())))){
+                    if(u.getQueryParameter("epv")==null && (forceFallback || (initial && firstInstall))){
                         WebResourceResponse local=bundled();
                         if(local!=null)return local;
                     }
