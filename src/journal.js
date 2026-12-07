@@ -436,7 +436,7 @@
           <div class="journal-card-head">
             <div>
               <h3 id="journal-entry-heading" tabindex="-1"></h3>
-              <p class="journal-history-meta" id="journal-source-label" hidden></p>
+              <button type="button" class="journal-quiet journal-history-meta" id="journal-source-label" hidden></button>
               <p class="journal-history-meta" id="journal-edit-label" hidden></p>
             </div>
             <span class="journal-badge" id="journal-active-count"></span>
@@ -1418,7 +1418,7 @@
 
     function renderPicker() {
       const query = controls['movement-search'].value.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
-      const recentSets = personEntries().reverse().sort((first, second) => second.day.localeCompare(first.day));
+      const recentSets = personEntries().slice().reverse().sort((first, second) => second.day.localeCompare(first.day));
       const recentIds = [...new Set(recentSets.map(set => set.movementId))];
       const performed = new Set(recentIds);
       const recent = recentIds.map(movement).filter(Boolean).slice(0, 6);
@@ -1871,6 +1871,8 @@
       controls['source-row'].hidden = Boolean(selectedSet) || !possible.size || Boolean(point && possible.size===1);
       controls['source-label'].hidden = !point || !controls['source-row'].hidden;
       controls['source-label'].textContent = point ? `${point.code} · ${point.name}` : '';
+      controls['source-label'].disabled=Boolean(selectedSet);
+      controls['source-label'].setAttribute('aria-label',point?`当前器材 ${point.code} ${point.name}，更换器材`:'器材');
       const signature=JSON.stringify([point?.id??'',recentPoint,[...possible].map(([id,p])=>[id,p.code,p.name])]);
       if(select.dataset.signature!==signature){
         select.dataset.signature=signature;
@@ -2822,6 +2824,7 @@
       feedback('', false, controls['export-feedback']);
       renderHistory();
     });
+    controls['source-label'].addEventListener('click',()=>{if(selectedSet)return;controls['source-label'].hidden=true;controls['source-row'].hidden=false;controls.source.focus({preventScroll:true});});
     controls.source.addEventListener('change', () => {
       sourceId = controls.source.value;
       resetChoice();
@@ -3170,7 +3173,7 @@
 
     function exportCsv(allDays) {
       const groups = visibleHistoryGroups();
-      const sets = allDays ? personSets().sort((first, second) => first.day.localeCompare(second.day))
+      const sets = allDays ? personSets().slice().sort((first, second) => first.day.localeCompare(second.day))
         : groups.flatMap(([, group]) => group.sets);
       const sports = allDays
         ? personSports().sort((first, second) => first.day.localeCompare(second.day))
