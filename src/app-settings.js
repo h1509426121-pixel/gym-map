@@ -15,7 +15,7 @@
   let checking=false,checkingPage=false,available='',availableHash='',lastInteraction=Date.now(),lastChecked=0,pollTimer=null,updateFailures=0,nextApplyAt=0,lastCheckResult='未检查',blockedTarget='';
   for(const event of ['pointerdown','keydown','touchstart','scroll'])document.addEventListener(event,()=>{lastInteraction=Date.now();},{capture:true,passive:true});
   function notice(message,action=true){$('easy-update-message').textContent=message;$('easy-update-notice').hidden=false;$('easy-update-action').hidden=!action;}
-  function clearNotice(){$('easy-update-notice').hidden=true;delete $('easy-open-settings').dataset.update;$('easy-open-settings').setAttribute('aria-label','软件设置与版本');}
+  function clearNotice(){$('easy-update-notice').hidden=true;delete $('easy-person-menu').dataset.update;delete $('easy-open-settings').dataset.update;$('easy-open-settings').setAttribute('aria-label','软件设置与版本');}
   function safeToReload(){
     const active=document.activeElement;
     return document.visibilityState==='visible'&&navigator.onLine!==false&&
@@ -62,7 +62,7 @@
       if(available!==info.version){updateFailures=0;nextApplyAt=0;}available=info.version;availableHash=info.sha256||'';$('easy-open-settings').dataset.update='true';$('easy-open-settings').setAttribute('aria-label','设置：有新版本');
       status.textContent='发现在线版本 '+available+'，保存输入后可更新。';$('easy-reload').hidden=false;
       blockedTarget='';try{const c=await caches.open('easy-pro-recovery-v1'),r=await c.match(new URL('_ep-state',location.href).href),s=await r?.json();blockedTarget=s?.blocked||'';}catch{}
-      if(blockedTarget===available){notice('新版 '+available+' 曾恢复失败 · 暂停自动更新');}else notice('新版 '+available+' 已就绪 · 空闲时自动更新');
+      if(blockedTarget===available){notice('新版 '+available+' 曾恢复失败 · 暂停自动更新');}else {$('easy-update-notice').hidden=true;$('easy-person-menu').dataset.update='true';}
       if(!manual)void applyUpdate();
     }catch{lastCheckResult='检查失败';status.textContent='暂时无法检查在线版本，当前功能不受影响。';}
     finally{checking=false;button.disabled=false;}

@@ -1409,3 +1409,86 @@ button:active:not(:disabled){filter:brightness(.94)}button,summary{-webkit-tap-h
 .easy-training-tabs button[aria-pressed=true],.journal-tabs button[aria-pressed=true]{background:var(--surface);color:var(--accent-link)}
 .easy-week-stat{background:var(--soft)}
 .map-backfill button{background:var(--surface)}
+
+/* Easy Pro 3.7.0 — shared component system. Single rhythm, no nested card chrome. */
+:root{
+ --ep-page-gutter:16px;--ep-gap-xs:4px;--ep-gap-sm:8px;--ep-gap-md:12px;--ep-gap-lg:16px;--ep-gap-section:24px;
+ --ep-title-size:1.5rem;--ep-section-size:1.0625rem;--ep-body-size:.9375rem;--ep-meta-size:.8125rem;--ep-small-size:.75rem;
+ --ep-control-radius:8px;--ep-action-radius:12px;--ep-tap:44px;--ep-list-line:var(--border-strong);
+}
+.app{padding-inline:calc(var(--ep-page-gutter) + var(--safe-left)) calc(var(--ep-page-gutter) + var(--safe-right));gap:var(--ep-gap-sm)}
+.header{gap:var(--ep-gap-sm);padding-top:8px}.easy-title-row{min-height:64px;align-items:center}
+.easy-page-heading{display:grid;grid-template-rows:minmax(16px,auto) auto;gap:2px}
+.easy-page-subtitle{font-size:var(--ep-meta-size);line-height:1.35;margin:0}
+.easy-page-subtitle:empty{display:block;visibility:hidden}
+.easy-title-row h1#easy-page-title{font-size:var(--ep-title-size);font-weight:700;line-height:1.2;margin:0;letter-spacing:0}
+.easy-header-actions{gap:0;align-items:center}.easy-person-avatar{min-width:44px;height:44px;font-size:1rem;font-weight:600}
+.easy-person-menu{position:relative}.easy-person-menu[data-update=true]::after{content:"";position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%;background:var(--accent-primary)}
+.easy-training-tabs,.journal-tabs{width:100%;max-width:none;border:0;border-radius:var(--ep-action-radius);padding:3px;gap:4px;background:var(--soft)}
+.easy-training-tabs button,.journal-tabs button{font-size:var(--ep-body-size);font-weight:500;min-height:var(--ep-tap);border-radius:var(--ep-control-radius);border:0}
+.easy-training-tabs button[aria-pressed=true],.journal-tabs button[aria-pressed=true]{font-weight:600;background:var(--surface);color:var(--accent-link)}
+.journal-scroll{padding:0 0 var(--ep-gap-lg);scroll-padding-block:var(--ep-gap-lg);min-width:0;scrollbar-width:none}
+.journal-card,.journal-plan-banner,.health-card{box-shadow:none}
+#journal-history-panel,#journal-plan-banner,#journal-health>.health-card,#journal-health>.health-more,#journal-measurements>.journal-card{border:0;background:transparent;padding-inline:0;border-radius:0}
+#journal-history-panel{padding-block:0}
+#journal-history-panel>.journal-card-head:has(>.journal-history-heading),#journal-history-panel>.journal-card-head:has(#journal-history-heading){display:none}
+.journal h2,.journal h3,.health-card h3,.plan-banner-title{font-size:var(--ep-section-size);line-height:1.4;font-weight:600;letter-spacing:0;color:var(--ink)}
+.journal-history-meta,.plan-move-label small,.journal-history-group .ep-list-count{font-size:var(--ep-meta-size);font-weight:400;line-height:1.45;color:var(--muted)}
+.journal-day-head{display:flex;flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--ep-gap-sm);padding:0;margin:0 0 var(--ep-gap-sm)}
+.journal-day-head>div:first-child{flex:1 1 120px;min-width:0}.journal-day-head .journal-log-actions{flex:0 1 auto;justify-content:flex-end}
+.app[data-primary=training][data-recording=false] #journal-open-picker{width:auto;flex:none;border:0;background:transparent;padding-inline:4px;font-size:var(--ep-body-size);font-weight:500;min-height:var(--ep-tap)}
+.ep-text-action{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.ep-plus{display:inline-block;position:relative;width:16px;height:16px;flex:0 0 16px;color:inherit}
+.ep-plus::before,.ep-plus::after{content:"";position:absolute;background:currentColor;border-radius:1px;top:7px;left:2px;width:12px;height:2px}
+.ep-plus::after{transform:rotate(90deg)}
+#journal-plan-banner{padding-block:8px 0;gap:8px;margin:0 0 var(--ep-gap-lg)}
+.plan-banner-head{margin:0;min-height:0}.plan-today-progress{display:flex;flex-direction:column;align-items:stretch;gap:6px;margin:4px 0 8px}
+.plan-today-progress progress{height:4px}.plan-today-grid{margin:0;gap:0}
+.plan-move-row{display:grid;grid-template-columns:minmax(0,1fr);gap:0;align-items:center;padding:0;border:0;border-bottom:1px solid var(--ep-list-line);min-width:0}
+.plan-move-row:first-child{border-top:1px solid var(--ep-list-line)}
+.plan-move-row .plan-move-tile,.plan-move-row:not(:has(>.plan-point-link)) .plan-move-tile{display:grid;grid-template-columns:minmax(0,1fr) minmax(44px,auto) 16px;align-items:center;column-gap:8px;grid-column:1/-1;width:100%;min-width:0;min-height:60px;padding:10px 0;flex:none;border:0;border-radius:var(--ep-control-radius);background:transparent}
+.plan-move-row .plan-move-tile[aria-pressed=true]{background:var(--accent-soft)}
+.plan-move-label{min-width:0;gap:3px}.plan-move-label strong,.plan-move-info strong{font-size:var(--ep-body-size);font-weight:600;line-height:1.45;overflow-wrap:anywhere}
+.plan-move-count{min-width:44px;text-align:right;font-size:var(--ep-meta-size);font-weight:500;white-space:nowrap;max-width:none;justify-self:end}
+.plan-move-mark,.plan-move-row .ep-chevron{justify-self:center;margin:0}.plan-move-mark{width:12px}
+.ep-move-secondary{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:-4px;padding:0 0 2px}
+.ep-move-secondary .plan-alternate{min-height:44px;max-width:100%;border:0;background:transparent;padding:0 8px 0 0;text-align:left;color:var(--accent-link);font-size:var(--ep-meta-size);font-weight:500}
+.plan-next-move{margin-top:var(--ep-gap-lg);min-height:48px;border-radius:var(--ep-action-radius);font-weight:600;font-size:var(--ep-body-size)}
+.app[data-recording=true] #journal-plan-banner{padding:4px 0;margin-bottom:8px}
+.app[data-recording=true] .plan-next-compact{margin-top:4px}
+#journal-data-overview{gap:8px;margin:0 0 12px}.easy-week-stat{border:0;border-radius:var(--ep-control-radius);padding:12px;gap:4px;min-width:0;text-align:left;color:var(--ink);background:var(--soft)}
+.easy-week-stat strong{font-size:1.25rem;font-weight:650}.ep-stat-link{position:relative;min-height:44px;font:inherit;display:grid}
+.ep-stat-link::after{content:"";position:absolute;right:10px;top:14px;width:7px;height:7px;border-top:1.7px solid var(--muted);border-right:1.7px solid var(--muted);transform:rotate(45deg)}
+#journal-week-report,#journal-health-insights,#journal-calendar-wrap,#journal-history-panel>.journal-export-panel{border:0;border-bottom:1px solid var(--ep-list-line);padding:0;margin:0;border-radius:0;background:transparent}
+#journal-week-report>summary,#journal-health-insights>summary,#journal-calendar-wrap>summary,#journal-history-panel>.journal-export-panel>summary,.ep-nutrition-settings>summary{font-size:var(--ep-body-size);font-weight:550;min-height:52px;padding:4px 0}
+#journal-history-panel .journal-history-day{margin:16px 0 8px;gap:8px}
+#journal-history-panel .journal-history-day>.journal-actions{gap:4px}
+#journal-history-panel .journal-history-filters{margin-block:8px 0}
+.history-fold-title{min-height:52px;padding:8px 0;font-size:var(--ep-body-size);font-weight:550;gap:8px}
+.ep-list-name{flex:1;min-width:0;overflow-wrap:anywhere}.ep-list-count{flex:none;text-align:right;margin-left:auto}
+#journal-history .history-fold{border-bottom:1px solid var(--ep-list-line)}
+#journal-health-insights .health-card{padding:0;border:0;border-bottom:1px solid var(--ep-list-line);border-radius:0}
+#journal-health-insights .health-compact-detail{margin:4px 0}
+#journal-health>.health-card{padding-block:8px 0;margin:0 0 20px}
+#journal-health>.health-card:has(#health-day){padding-block:0;margin-bottom:12px}
+#journal-health>.health-more:not(:has(>details:not([hidden]))){display:none}
+.health-card .journal-card-head{margin-bottom:8px}.health-card .health-add-food{margin:8px 0 0}
+.health-card .health-add-food>summary{background:transparent;border:0;border-radius:var(--ep-control-radius);color:var(--accent-link);font-size:var(--ep-body-size);font-weight:500;min-height:44px;padding:4px 0;justify-content:space-between}
+.health-meal-head{min-height:56px;border-top:1px solid var(--ep-list-line);gap:8px}
+.ep-meal-label{display:grid;gap:2px;min-width:0}.ep-meal-label .health-meal-heading{font-size:var(--ep-body-size);font-weight:550;color:var(--ink);margin:0;padding:0}
+.health-meal-head .ep-meal-add{display:grid;place-items:center;border:0;background:transparent;border-radius:var(--ep-control-radius);padding:0;color:var(--accent-link);width:44px;height:44px;min-height:44px}
+.health-water-count{font-size:1.5rem;font-weight:650;line-height:1.35}.health-water-actions{gap:6px;flex-wrap:wrap}
+.health-water-actions button{font-size:var(--ep-body-size);min-height:44px;border-radius:var(--ep-control-radius)}
+#health-custom-water:not([hidden]){order:-1;background:var(--accent-soft);color:var(--accent-link)}
+.ep-nutrition-settings{border-top:1px solid var(--ep-list-line);border-bottom:1px solid var(--ep-list-line);margin-bottom:16px}
+.ep-nutrition-settings>details{padding:0;margin:0;border:0;border-top:1px solid var(--ep-list-line);border-radius:0;background:transparent}
+.ep-nutrition-settings>details>summary{font-size:var(--ep-body-size);font-weight:500;min-height:44px;padding:4px 0}
+.journal-quiet,.journal select,.journal input:not([type=checkbox]):not([type=radio]),.journal textarea{border-radius:var(--ep-control-radius)}
+.journal-primary,.primary-button{border-radius:var(--ep-action-radius);font-weight:600;min-height:48px}
+button:disabled{opacity:.55;cursor:default;filter:none}
+.app>.view-switch{border-top:1px solid var(--ep-list-line);gap:4px;padding-top:4px}
+.app>.view-switch button{font-size:var(--ep-small-size);font-weight:500;min-height:48px;gap:3px}
+.app>.view-switch button[aria-pressed=true]{font-weight:600}.app>.view-switch svg{width:22px;height:22px}
+@media(max-width:360px){:root{--ep-page-gutter:12px}.easy-title-row{min-height:60px}.plan-move-row .plan-move-tile{column-gap:5px}.ep-move-secondary{gap:4px}}
+@media(min-width:720px){.app{padding-inline:calc(24px + var(--safe-left)) calc(24px + var(--safe-right))}}
+@media(max-height:500px) and (orientation:landscape){.easy-title-row{min-height:48px}.easy-page-heading{grid-template-rows:auto auto}}

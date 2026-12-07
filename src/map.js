@@ -595,7 +595,7 @@
     app.dataset.primary=training?'training':visible?pane==='health'?'health':'data':'map';
     byId('easy-page-title').textContent=recording?'训练中':visible?titles[pane]||'今天':'器械地图';
     const iso=GymPlans.localDate(),date=GymPlans.shortDate(iso)+' · '+GymPlans.dayNames[GymPlans.weekdayNumber(iso)];
-    byId('easy-page-subtitle').textContent=recording?byId('journal-record-context').textContent:!visible?'健身房 · 二楼':pane==='log'?date:'';
+    byId('easy-page-subtitle').textContent=recording?byId('journal-record-context').textContent:!visible?'健身房 · 二楼':training?date:'';
     for(const [id,selected] of [['view-map',!visible],['view-journal',training],['view-plan',visible&&pane==='plan'],['view-data',visible&&['history','measurements'].includes(pane)],['view-health',visible&&pane==='health']]) byId(id).setAttribute('aria-pressed',String(selected));
   }
   let mapOrigin=null;const mapPointers=new Set();
