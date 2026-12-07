@@ -1381,13 +1381,14 @@
 
     // Use the existing equipment catalogue; never guess a location from a name.
     function planPointFor(id, preferredPoint = '', recordDay = day) {
+      if (!id) return null;
       const canonical = aliases.get(id) ?? id;
       const candidates = [...points.values()].filter(point =>
         (linkedMoves.get(point.id) ?? []).some(move => move.id === canonical));
       if (!candidates.length) return null;
       const allowed = new Set(candidates.map(point => point.id));
       if (allowed.has(preferredPoint)) return points.get(preferredPoint);
-      const direct = id.startsWith('equipment:') ? id.slice('equipment:'.length) : '';
+      const direct = typeof id === 'string' && id.startsWith('equipment:') ? id.slice('equipment:'.length) : '';
       if (allowed.has(direct)) return points.get(direct);
       const latest = lastDaySets(personSets().filter(set =>
         set.day <= recordDay && (aliases.get(set.movementId) ?? set.movementId) === canonical &&
@@ -1813,7 +1814,7 @@
         const moves=dayPlan.moves.map(move=>{
           const target=String(move.target??'').match(/(\d+)\s*组/);
           const planned=target?Number(target[1]):null;
-          const done=todaySets().filter(set=>(set.movementId===(aliases.get(move.id)??move.id)||set.movementId===(aliases.get(move.altId)??move.altId))&&Number.isInteger(set.reps)&&set.reps>0).length;
+          const done=todaySets().filter(set=>(set.movementId===(aliases.get(move.id)??move.id)||set.movementId===(aliases.get(move.altId)??move.altId))&&Number.isInteger(set.reps)&&set.reps>0&&(!weightTypes[set.mode]?.field||Number.isFinite(set.weight))).length;
           return {move,planned,done};
         });
         const known=moves.every(x=>x.planned!==null&&x.planned>0);
@@ -1828,7 +1829,7 @@
           const row=node('div','plan-move-row'),btn=node('button','journal-quiet plan-move-tile');
           btn.type='button';btn.dataset.planMove=x.move.id;
           if(x.move.pointId)btn.dataset.planPoint=x.move.pointId;
-          btn.setAttribute('aria-pressed',String(movementId===x.move.id||movementId===x.move.altId));
+          btn.setAttribute('aria-pressed',String(movementId===(aliases.get(x.move.id)??x.move.id)||movementId===(aliases.get(x.move.altId)??x.move.altId)));
           const complete=x.planned!==null&&x.done>=x.planned;
           const check=node('span','plan-move-mark',complete?'•':'○');check.setAttribute('aria-hidden','true');
           const label=node('span','plan-move-label');label.append(node('strong',null,x.move.name),node('small',null,String(x.move.target??'')+(x.move.group==='solo'?' · 个人':' · 轮换')));
@@ -2051,8 +2052,7 @@
       if (ensureSelectedProfile()) {
         selectedSet = null;
         lastSaved = null;
-        editingSport = null;
-        sportDeleteId = null;
+        clearSportForm();
         if (firstHistory && profileId) {
           day = latestHistoryDate();
           historyDay = day;
@@ -2661,6 +2661,11 @@
         return;
       }
       const oldSet = selectedSet;
+      if (oldSet && (oldSet.profileId !== profileId || oldSet.day !== day || oldSet.movementId !== movementId)) {
+        resetChoice();
+        feedback('训练人、日期或动作已切换，请重新打开该组编辑。', true);
+        return;
+      }
       const mode = controls.mode.value;
       const item = movement(movementId);
       if (!item || !canRecord()) return;
