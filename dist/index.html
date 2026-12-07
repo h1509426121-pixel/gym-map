@@ -2031,6 +2031,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
         "12"
       ],
       "name": "提踵机",
+      "weightMode": "plates",
       "actionName": "器械提踵",
       "primaryMuscles": [
         "小腿肌群（暂定）"
@@ -6123,7 +6124,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
     }
 
     function populate(set, mode = points.get(sourceId)?.weightMode ?? movement(movementId)?.mode ?? 'total', origin = '') {
-      controls.mode.value = set?.mode ?? mode;
+      controls.mode.value = Object.hasOwn(weightTypes,set?.mode) ? set.mode : Object.hasOwn(weightTypes,mode) ? mode : 'total';
       controls.weight.value = set?.weight ?? '';
       controls.reps.value = set?.reps ?? '';
       const restoring=origin==='已恢复未保存的输入';
@@ -6699,7 +6700,8 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       box.append(node('p','journal-history-meta',r.start+' — '+r.last+' · '+(person()?.name||'未选训练人')));
       const grid=node('div','easy-week-grid');
       for(const [label,value] of [['运动登记日',r.days+' 天'],['力量登记',r.sets.length+' 组'],['可比重量改善',r.improvements.length+' 项']]){const b=node('div','easy-week-stat');b.append(node('span','journal-history-meta',label),node('strong',null,value));grid.append(b);}box.append(grid);
-      box.append(node('p','journal-history-meta','正式 '+r.formal+' · 未分类 '+r.unknown+' · 热身 '+r.warm+'（未分类不等同有效组）'));
+      // Show recorded groups without requiring an artificial warm-up/work classification.
+      // Legacy types remain intact in exports and analysis semantics.
       for(const [category,n] of r.cats){const row=node('div','easy-muscle-row');const bar=node('progress');bar.max=Math.max(1,r.formal+r.unknown);bar.value=n;bar.setAttribute('aria-label',category+'记录组数');row.append(node('span',null,GymCatalog.categoryNames[category]||category),bar,node('span',null,n+'组'));box.append(row);}
       if(r.improvements.length){box.append(node('h4',null,'同条件历史改善'));for(const x of r.improvements)box.append(node('p','journal-history-meta',x.name+' '+x.point+' · '+x.mode+' '+x.from+' → '+x.to+'kg × '+x.reps+(x.assisted?'（助力降低）':'')));}
       get('week-copy').disabled=!person();if(get('week-text').dataset.profile!==profileId){get('week-text').hidden=true;get('week-text').dataset.profile=profileId;}
@@ -7502,7 +7504,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       if(!oldSet&&set.day===localDate()){const seconds=readConvenience().restSeconds??90;if(seconds>0)writeConvenience(timerKey(),{until:Date.now()+seconds*1000,setId:set.id});else writeConvenience(timerKey(),null);}
       suggestSet(set.mode);
       render();
-      feedback(oldSet ? '✓ 修改已保存' : `✓ 第 ${activeSets().length} 组已保存 · 肌肉到账`);
+      feedback(oldSet ? '✓ 修改已保存' : `✓ 第 ${activeSets().length} 组已保存`);
     });
 
     controls.undo.addEventListener('click', async () => {
