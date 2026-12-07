@@ -920,3 +920,53 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 #health-food-nutrition{margin:0}
 #health-food-nutrition>.health-fields{margin-top:4px}
 @media(max-width:360px){.plan-today-grid{grid-template-columns:1fr}.journal-type-switch button{font-size:.75rem}.health-quick-nav{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Shared daily-use visual system: one list, one main action, restrained hierarchy. */
+.app{gap:8px}
+.header{gap:8px}
+.view-switch{border:1px solid var(--line);border-radius:12px;background:var(--soft)}
+.view-switch button[aria-pressed="true"]{border-color:var(--line)}
+.journal-toolbar{align-items:center;padding-block:2px;gap:8px}
+.journal-tabs{border:1px solid var(--line);max-width:none;flex:1 1 100%}
+.journal-tabs button{min-height:44px}
+.journal-profile-choices button,.journal-profile>.journal-quiet{min-height:44px}
+.journal-sync:not([data-state="error"]) .journal-sync-actions .journal-quiet{min-height:40px}
+.journal-day-head{gap:8px}
+.journal-log-actions{gap:6px}
+.journal-log-actions .journal-quiet{min-height:44px}
+.plan-today-grid{display:flex;flex-direction:column;gap:0;margin-top:6px}
+.plan-move-row{display:flex;align-items:center;gap:6px;border-top:1px solid var(--line);min-width:0}
+.plan-move-row:last-child{border-bottom:1px solid var(--line)}
+.plan-move-row .plan-move-tile{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:9px;min-height:54px;flex:1;min-width:0;padding:8px 2px;border:0;border-radius:6px;background:transparent}
+.plan-move-row .plan-move-tile[aria-pressed="true"]{background:var(--tint)}
+.plan-move-mark{width:22px;text-align:center;flex:none;color:var(--muted);font-size:1.05rem}
+.plan-move-tile[data-complete="true"] .plan-move-mark{color:#28704a}
+.plan-move-tile[data-complete="true"] strong::after{content:none}
+.plan-move-label{display:grid;gap:3px;flex:1;min-width:0;text-align:left}
+.plan-move-label strong{font-size:.95rem;line-height:1.35}
+.plan-move-label small{font-size:.75rem;line-height:1.4;overflow-wrap:anywhere}
+.plan-move-count{font-size:.82rem;font-variant-numeric:tabular-nums;color:var(--muted);flex:none;white-space:nowrap}
+.plan-alternate{min-height:44px;max-width:38%;font-size:.76rem;line-height:1.3;white-space:normal;flex:none}
+.plan-next-move{width:100%;min-height:46px;margin-top:10px}
+.plan-today-details summary{min-height:44px}
+.journal-set-type-row .journal-type-switch{gap:3px}
+.journal-entry .journal-last{background:var(--soft);border:1px solid var(--line);box-shadow:none}
+.journal-plusminus input{font-variant-numeric:tabular-nums;font-weight:650}
+.journal-plusminus button{min-width:44px;min-height:44px}
+.health-card{border-radius:12px;margin-bottom:8px}
+.health-summary{gap:0 16px}
+.health-secondary-metrics{border-top:1px solid var(--line);margin-top:4px}
+.health-secondary-metrics .health-number{font-size:1.25rem;letter-spacing:-.02em}
+.health-metric small{line-height:1.35}
+.health-metric .health-status{font-size:.76rem}
+.health-quick-nav{gap:6px;margin-top:8px}
+.health-quick-nav button{min-height:44px;border:1px solid var(--line);background:var(--surface)}
+.health-card #health-action{font-size:.85rem;border-left-width:2px}
+.health-card #health-activity-today{font-size:.8rem;line-height:1.5}
+.health-meal-row .journal-actions button{min-height:44px}
+.health-toast{max-width:calc(100vw - 24px)}
+#health-water-card .health-water-count{font-size:1.5rem;letter-spacing:-.025em}
+#health-undo{flex:0 1 auto}
+@media(prefers-color-scheme:dark){.plan-move-tile[data-complete="true"] .plan-move-mark{color:#99d6b4}}
+@media(min-width:720px){.journal-tabs{flex:1 1 18rem;max-width:26rem}.plan-move-label small{font-size:.8rem}}
+@media(max-width:360px){.journal-tabs button{font-size:.75rem}.plan-move-label strong{font-size:.86rem}.plan-alternate{padding-inline:6px}}
