@@ -619,10 +619,13 @@
   journal.addEventListener('locate-equipment', event => {
     const item = equipmentById.get(event.detail.id);
     if (!item) return;
-    setMapRecordDay();
+    setMapRecordDay(event.detail.day || '');
     chooseCategory('');
     setView(false);
     locate(item);
+    if (event.detail.moveId && movesFor.get(item.id).some(move => move.id === event.detail.moveId)) {
+      showMove(item, event.detail.moveId);
+    }
   });
   journal.addEventListener('filter-muscle', event => {
     const category = event.detail?.category ?? '';
