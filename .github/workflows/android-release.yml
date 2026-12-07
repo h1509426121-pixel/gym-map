@@ -149,6 +149,7 @@ jobs:
     environment: android-release
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -178,7 +179,8 @@ jobs:
           gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name' > "$RUNNER_TEMP/tags.txt"
           python3 "$GITHUB_WORKSPACE/ops/release_checks.py" publish release.json "$apk" "$VERSION" "$VERSION_CODE" "$NATIVE_SHA" "$RUNNER_TEMP/tags.txt"
           # Draft first; verify the tag and server-downloaded bytes before making public.
-          gh release create "$tag" "$apk" release.json SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$NATIVE_SHA" --draft --title "Easy Pro Android $VERSION" --notes "Original signing certificate verified. Physical device review approved. Native source: $NATIVE_SHA. See release.json and SHA256SUMS.txt."
+          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$NATIVE_SHA" >/dev/null
+          gh release create "$tag" "$apk" release.json SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "Easy Pro Android $VERSION" --notes "Original signing certificate verified. Physical device review approved. Native source: $NATIVE_SHA. See release.json and SHA256SUMS.txt."
           actual="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq '.object.sha')"
           test "$actual" = "$NATIVE_SHA"
           gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/ep-remote"
