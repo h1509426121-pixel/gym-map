@@ -3,6 +3,7 @@
   const fields = [
     { key: 'weight', label: '体重', unit: 'kg', group: 'body', min: 1, max: 300 },
     { key: 'bodyFat', label: '体脂率', unit: '%', group: 'body', min: 1, max: 70 },
+    { key: 'skeletalMuscle', label: '骨骼肌量', unit: 'kg', group: 'body', min: 1, max: 120 },
     { key: 'chest', label: '胸围', unit: 'cm', group: 'girth', min: 1, max: 300 },
     { key: 'waist', label: '腰围', unit: 'cm', group: 'girth', min: 1, max: 300 },
     { key: 'hips', label: '臀围', unit: 'cm', group: 'girth', min: 1, max: 300 },
@@ -189,7 +190,7 @@
         plot.append(
           node('p', 'journal-trend-summary', `${activeField.label} ${latest[activeField.key]} ${activeField.unit} · ${difference}`),
           node('p', 'journal-history-meta', `最近测量 · ${dateLabel(latest.day)}`),
-          drawChart(readings, { unit: activeField.unit, value: item => item[activeField.key] }),
+          drawChart(readings, { unit: activeField.unit, value: item => item[activeField.key], connectMissing: false }),
         );
       } else {
         plot.append(node('p', 'journal-empty', `暂无${activeField.label}记录。`));
@@ -250,7 +251,7 @@
         }
         values[field.key] = Math.round(parsed * 10) / 10;
       }
-      if (fields.every(field => values[field.key] === null)) return message('请至少填写体重、体脂率或三围中的一项。', true);
+      if (fields.every(field => values[field.key] === null)) return message('请至少填写一项身体数据。', true);
       void write(date.value, values, baseline);
     });
     element.querySelector('.measure-metrics').addEventListener('click', event => {
