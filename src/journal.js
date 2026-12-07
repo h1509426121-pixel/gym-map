@@ -411,8 +411,9 @@
                 </div>
               </div>
               <div class="journal-field">
-                <label for="journal-sport-intensity">体感强度</label>
+                <label for="journal-sport-intensity">体感强度 <small>选填</small></label>
                 <select id="journal-sport-intensity">
+                  <option value="">未记录</option>
                   <option value="medium">中等</option>
                   <option value="light">轻松</option>
                   <option value="high">高强度</option>
@@ -788,6 +789,7 @@
           <details id="health-settings"><summary>个人目标设置</summary>
             <form id="health-profile" class="health-fields">
               <label>身高（cm）<input id="health-height" type="number" min="120" max="230" step="0.1" inputmode="decimal" required></label>
+              <label>出生年份<input id="health-birth-year" type="number" min="1900" max="2100" step="1" inputmode="numeric" placeholder="用于估算年龄" required></label>
               <label>性别（代谢公式）<select id="health-sex" required><option value="">请选择</option><option value="m">男</option><option value="f">女</option></select></label>
               <label>参考体重（kg）<input id="health-weight" type="number" min="30" max="250" step="0.1" inputmode="decimal" placeholder="无身体记录时填写"></label>
               <label>体重来源<select id="health-weight-mode"><option value="auto">优先同步身体记录</option><option value="manual">使用手动参考体重</option></select></label>
@@ -905,20 +907,24 @@
       }
       function calculate(p,w) {
         if(!p || !p.adult || !safe(w)||w<30||w>250||!safe(p.height)||p.height<120||p.height>230||!['m','f'].includes(p.sex)||![1.2,1.45,1.6,1.75].includes(p.activity)||!['maintain','cut','gain'].includes(p.goal))return null;
-        const bmr=10*w+6.25*p.height-5*30+(p.sex==='m'?5:-161);
+        const age=Number(localDate().slice(0,4))-p.birthYear;
+        if(!Number.isInteger(p.birthYear)||age<18||age>100)return null;
+        const bmr=10*w+6.25*p.height-5*age+(p.sex==='m'?5:-161);
         const offset=safe(p.energyOffset)&&p.energyOffset>=-500&&p.energyOffset<=500?p.energyOffset:({maintain:0,cut:-200,gain:150}[p.goal]);
         const ratio=safe(p.fatPercent)&&p.fatPercent>=20&&p.fatPercent<=35?p.fatPercent/100:.30;
         const energy=Math.round((bmr*p.activity+offset)/50)*50;
         const protein=Math.round(w*1.8),fat=Math.round(energy*ratio/9),carb=Math.round((energy-4*protein-9*fat)/4);
         if(energy<1200||carb<0)return null;
-        return {modelVersion:2,energy,protein,carb,fat,bmi:Math.round(w/(p.height/100)**2*10)/10,maintenance:Math.round(bmr*p.activity),bmr:Math.round(bmr),water:(p.sex==='m'?1700:1500)+(p.extraWater||0),sleep:8,steps:p.steps||4000,vegetables:400,fruit:250,fiber:28,w:Math.round(w*10)/10,proteinLow:Math.round(w*1.6),proteinHigh:Math.round(w*2)};
+        return {modelVersion:3,ageEstimate:age,energy,protein,carb,fat,bmi:Math.round(w/(p.height/100)**2*10)/10,maintenance:Math.round(bmr*p.activity),bmr:Math.round(bmr),water:(p.sex==='m'?1700:1500)+(p.extraWater||0),sleep:8,steps:p.steps||4000,vegetables:400,fruit:250,fiber:28,w:Math.round(w*10)/10,proteinLow:Math.round(w*1.6),proteinHigh:Math.round(w*2)};
       }
       function fillSettings() {
-        const name=person()?.name?.trim();const seed=['何','何斯腾'].includes(name)?{height:180.5,sex:'m',weight:73.95,goal:'cut'}:name==='玉'?{height:166,sex:'f',weight:60,goal:'maintain'}:{};
-        const p=profile()||seed;
-        for(const [id,val] of Object.entries({height:p.height??'',sex:p.sex??'',weight:p.weight??'','weight-mode':p.weightMode||'auto',activity:p.activity||1.45,goal:p.goal||'maintain','steps-goal':p.steps||4000,'extra-water':p.extraWater??0,offset:p.energyOffset??'','fat-percent':p.fatPercent??30})) el(id).value=String(val);
+        // Never infer private measurements or sex from a person's name.
+        const p=profile()||{};
+        el('birth-year').max=String(Number(localDate().slice(0,4))-18);
+        el('birth-year').min=String(Number(localDate().slice(0,4))-100);
+        for(const [id,val] of Object.entries({height:p.height??'', 'birth-year':p.birthYear??'',sex:p.sex??'',weight:p.weight??'','weight-mode':p.weightMode||'auto',activity:p.activity||1.45,goal:p.goal||'maintain','steps-goal':p.steps||4000,'extra-water':p.extraWater??0,offset:p.energyOffset??'','fat-percent':p.fatPercent??30})) el(id).value=String(val);
         el('adult').checked=!!p.adult;
-        el('settings').open=!profile();
+        el('settings').open=false;
       }
       function shiftDate(d,n){const t=new Date(d+'T12:00:00');t.setDate(t.getDate()+n);return localDate(t);}
       function rangeFor(id,t){if(!t)return null;if(id==='protein')return [t.proteinLow,t.proteinHigh];if(id==='sleep')return [7,9];if(['energy','carb','fat'].includes(id))return [Math.round(t[id]*.9),Math.round(t[id]*1.1)];if(id==='vegetables')return [300,500];if(id==='fruit')return [200,350];if(id==='fiber')return [25,30];return safe(t[id])?[t[id],t[id]]:null;}
@@ -926,7 +932,7 @@
         const info=weightInfo(profile());current=calculate(profile(),info.value);
         const todayRow=records()[localDate()];el('apply-today').hidden=!(current&&todayRow&&JSON.stringify(todayRow.target??null)!==JSON.stringify(current));
         el('weight-source').textContent=info.value==null?'请先填写参考体重或记录身体数据。':info.label+' · '+fmt(info.value)+' kg';
-        el('basis').textContent=current?'当前依据：BMI '+fmt(current.bmi)+' · 基础代谢约 '+current.bmr+' kcal · 维持约 '+current.maintenance+' kcal · 目标 '+current.energy+' kcal。固定成人参数与活动系数估算。':'完善档案后自动计算目标。';
+        el('basis').textContent=current?'当前依据：BMI '+fmt(current.bmi)+' · 基础代谢约 '+current.bmr+' kcal · 维持约 '+current.maintenance+' kcal · 目标 '+current.energy+' kcal。按出生年份估算年龄 '+current.ageEstimate+' 岁（生日误差最多1岁）及活动系数。':'可直接记录；按需填写出生年份等资料，计算个人参考目标。';
         const saved=records()[selectedDay],target=saved?.target??(selectedDay===localDate()?current:null),v=saved?.values||{},summary=el('summary'),extra=el('macros-extra');summary.replaceChildren();extra.replaceChildren();
         for(const [id,label,unit] of metrics.slice(0,6)){
           const value=v[id],r=rangeFor(id,target),item=node('div','health-metric');
@@ -1019,7 +1025,7 @@
       }
       el('profile').addEventListener('submit',e=>{
         e.preventDefault();if(!active||!canRecord()||!storageOk)return;
-        const p={height:el('height').valueAsNumber,sex:el('sex').value,weight:el('weight').value===''?null:el('weight').valueAsNumber,weightMode:el('weight-mode').value,activity:Number(el('activity').value),goal:el('goal').value,steps:el('steps-goal').valueAsNumber,extraWater:el('extra-water').valueAsNumber,energyOffset:el('offset').value===''?null:el('offset').valueAsNumber,fatPercent:el('fat-percent').valueAsNumber,adult:el('adult').checked};
+        const p={height:el('height').valueAsNumber,birthYear:el('birth-year').valueAsNumber,sex:el('sex').value,weight:el('weight').value===''?null:el('weight').valueAsNumber,weightMode:el('weight-mode').value,activity:Number(el('activity').value),goal:el('goal').value,steps:el('steps-goal').valueAsNumber,extraWater:el('extra-water').valueAsNumber,energyOffset:el('offset').value===''?null:el('offset').valueAsNumber,fatPercent:el('fat-percent').valueAsNumber,adult:el('adult').checked};
         if(!calculate(p,weightInfo(p).value)){message('请补齐有效身体参数；当前组合不适用时请调整目标。',true);return;}
         if(!savePart('profile',profile(),p))return;profileDrafts.delete(active);renderTargets();const existing=records()[localDate()];el('settings').open=!!existing;message(existing?'个人目标已保存；今日原目标仍保留，可选择更新今日目标。':'个人目标已保存。');
       });
@@ -1231,16 +1237,31 @@
         element.dispatchEvent(new CustomEvent('filter-muscle', { detail: { category } }));
       },
     });
-    const personSets = () => data.sets.filter(set => set.profileId === profileId);
+    // Rebuild indexes only when the authoritative in-memory snapshot changes.
+    let indexedSets=null,setIndex=null,indexedMoves=null,moveIndex=null;
+    const emptyList=Object.freeze([]);
+    function indexedTraining(){
+      if(indexedSets!==data.sets){
+        const people=new Map(),days=new Map(),moves=new Map();
+        const push=(map,k,v)=>{let a=map.get(k);if(!a){a=[];map.set(k,a);}a.push(v);};
+        for(const set of data.sets){push(people,set.profileId,set);push(days,JSON.stringify([set.profileId,set.day]),set);push(moves,JSON.stringify([set.profileId,set.movementId]),set);}
+        setIndex={people,days,moves};indexedSets=data.sets;
+      }
+      return setIndex;
+    }
+    const personSets = () => indexedTraining().people.get(profileId)??emptyList;
     const personEntries = personSets;
-    const todaySets = () => personSets().filter(set => set.day === day);
+    const todaySets = () => indexedTraining().days.get(JSON.stringify([profileId,day]))??emptyList;
     const activeSets = () => todaySets().filter(set => set.movementId === movementId);
-    const movement = id => [...presets, ...items, ...data.movements].find(item => item.id === (aliases.get(id) ?? id));
+    const movement = id => {
+      if(indexedMoves!==data.movements){moveIndex=new Map();for(const item of [...presets,...items,...data.movements])if(!moveIndex.has(item.id))moveIndex.set(item.id,item);indexedMoves=data.movements;}
+      return moveIndex.get(aliases.get(id)??id);
+    };
     const movementName = set => movement(set.movementId)?.name ?? set.movementName;
     const pointIdOf = entry => entry.equipmentId
       ?? (entry.movementId.startsWith('equipment:') ? entry.movementId.slice('equipment:'.length) : '');
     const pointOf = entry => points.get(pointIdOf(entry));
-    const priorSets = () => personSets().filter(set => set.movementId === movementId && set.day < day);
+    const priorSets = () => (indexedTraining().moves.get(JSON.stringify([profileId,movementId]))??emptyList).filter(set=>set.day<day);
     const samePoint = set => pointIdOf(set) === sourceId;
     const comparable = set => samePoint(set) && set.mode === controls.mode.value;
     const nextComparableIndex = () => activeSets().filter(comparable).length;
@@ -1289,7 +1310,7 @@
         try {
           if (navigator.locks?.request) await navigator.locks.request(storageKey, write);
           else write();
-          if (diffOps.length) void syncNow({ interactive: true });
+          if (diffOps.length) void syncNow();
           return true;
         } catch (error) {
           feedback(error instanceof JournalError ? error.message : '未能保存。请检查浏览器存储设置后重试。', true, errorTarget);
@@ -1457,7 +1478,7 @@
         set.day <= recordDay && (aliases.get(set.movementId) ?? set.movementId) === canonical &&
         allowed.has(pointIdOf(set)))).at(-1);
       if (latest) return points.get(pointIdOf(latest));
-      return candidates.find(point => (linkedMoves.get(point.id) ?? []).length === 1) ?? candidates[0];
+      return candidates.length===1?candidates[0]:null;
     }
 
     function locatePlanMove(id, preferredPoint = '', recordDay = day) {
@@ -1491,9 +1512,11 @@
 
     // Explicit equipment rules take precedence; mixed stations can use movement rules.
     // Unknown physical equipment is not guessed from its name or silently reinterpreted.
+    const modePreferenceKey=()=>JSON.stringify(['weighing',sourceId,movementId]);
+    function fixedWeightMode(){return points.get(sourceId)?.weightMode??movement(movementId)?.mode??null;}
     function configuredWeightMode() {
-      const point = points.get(sourceId), item = movement(movementId);
-      return point?.weightMode ?? item?.mode ?? null;
+      const fixed=fixedWeightMode(),saved=sourceId?readConvenience()[modePreferenceKey()]:null;
+      return fixed??(Object.hasOwn(weightTypes,saved)?saved:null);
     }
 
     function updateWeightMode() {
@@ -1505,7 +1528,7 @@
       const configured = configuredWeightMode();
       const barAlternative = configured === 'plates' && /杠铃|史密斯/.test(movement(movementId)?.name ?? '');
       const options = get('mode-options');
-      options.hidden = Boolean(configured && configured === controls.mode.value && !barAlternative && !selectedSet);
+      options.hidden = Boolean(fixedWeightMode() && configured === controls.mode.value && !barAlternative && !selectedSet);
       options.open = Boolean(selectedSet || (configured && configured !== controls.mode.value));
     }
 
@@ -1844,7 +1867,8 @@
       const recentPoint = latestAtPoint ? pointIdOf(latestAtPoint) : '';
       if (recentPoint) possible.set(recentPoint, points.get(recentPoint));
       const select = controls.source;
-      controls['source-row'].hidden = Boolean(selectedSet) || !possible.size;
+      // A single already-selected machine needs no dropdown; map/plan remain optional.
+      controls['source-row'].hidden = Boolean(selectedSet) || !possible.size || Boolean(point && possible.size===1);
       controls['source-label'].hidden = !point || !controls['source-row'].hidden;
       controls['source-label'].textContent = point ? `${point.code} · ${point.name}` : '';
       const signature=JSON.stringify([point?.id??'',recentPoint,[...possible].map(([id,p])=>[id,p.code,p.name])]);
@@ -1871,7 +1895,7 @@
       const nameValue = sportToEdit?.sportName ?? prefillName ?? '';
       get('sport-name').value = nameValue;
       get('sport-duration').value = sportToEdit?.durationMinutes ?? '';
-      get('sport-intensity').value = sportToEdit?.intensity ?? 'medium';
+      get('sport-intensity').value = sportToEdit?.intensity ?? '';
       get('sport-note').value = sportToEdit?.note ?? '';
       get('save-sport').textContent = sportToEdit ? '保存修改' : '保存其它运动';
       get('cancel-sport-edit').hidden = !sportToEdit;
@@ -1880,7 +1904,7 @@
         chip.setAttribute('aria-pressed', String(chip.dataset.sportPreset === nameValue));
       }
       controls['empty-log'].hidden = true;
-      get('sport-name').focus({ preventScroll: true });
+      // Preset chips are the normal entry path; don't open the keyboard uninvited.
     }
 
     function clearSportForm() {
@@ -1935,7 +1959,7 @@
           const total=moves.reduce((n,x)=>n+x.planned,0),done=moves.reduce((n,x)=>n+Math.min(x.done,x.planned),0);
           const bar=node('div','plan-today-progress');
           bar.append(node('span','journal-history-meta','已登记 '+moves.reduce((n,x)=>n+x.done,0)+' 组 · 目标参考 '+total+' 组'));
-          const p=node('progress');p.max=total;p.value=done;p.setAttribute('aria-label','今日计划组数登记参考，含未区分热身的记录');bar.append(p);banner.append(bar);const note=node('p','journal-history-meta easy-progress-note','登记进度 · 含未分类组');banner.append(note);
+          const p=node('progress');p.max=total;p.value=done;p.setAttribute('aria-label','今日计划组数登记参考，含未区分热身的记录');bar.append(p);banner.append(bar);
         }
         const next=moves.find(x=>x.planned!==null&&x.done<x.planned);
         const makeMove=x=>{
@@ -2636,7 +2660,7 @@
         }
         durationMinutes = parsed;
       }
-      const intensity = get('sport-intensity').value || 'medium';
+      const intensity = get('sport-intensity').value || null;
       const note = get('sport-note').value.trim();
       const originalSport = editingSport;
       const targetId = originalSport?.id ?? `sport:${newId()}`;
@@ -2805,6 +2829,9 @@
     });
     controls.mode.addEventListener('change', () => {
       controls.weight.value = '';
+      if(!selectedSet&&sourceId&&!fixedWeightMode()&&Object.hasOwn(weightTypes,controls.mode.value)){
+        if(!writeConvenience(modePreferenceKey(),controls.mode.value))feedback('计重偏好未能记忆，请检查存储。',true);
+      }
       updateWeightMode();
       rememberDraft();
       renderLast();
@@ -3495,6 +3522,7 @@
           if (navigator.locks?.request) await navigator.locks.request(storageKey + ':network', () => performSync(nextInteractive));
           else await performSync(nextInteractive);
           nextInteractive = rerunInteractive;
+          if(!nextInteractive&&Date.now()<nextSyncAt)break;
         } while (rerunSync);
       })().finally(() => {
         syncInFlight = null;
