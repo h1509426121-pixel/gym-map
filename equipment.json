@@ -295,6 +295,7 @@
         "12"
       ],
       "name": "提踵机",
+      "weightMode": "plates",
       "actionName": "器械提踵",
       "primaryMuscles": [
         "小腿肌群（暂定）"
