@@ -979,6 +979,24 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 @media(prefers-color-scheme:dark){.plan-move-tile[data-complete="true"] .plan-move-mark{color:#99d6b4}}
 @media(min-width:720px){.journal-tabs{flex:1 1 18rem;max-width:26rem}.plan-move-label small{font-size:.8rem}}
 @media(max-width:360px){.journal-tabs button{font-size:.75rem}.plan-move-label strong{font-size:.86rem}.plan-alternate{padding-inline:6px}}
+
+/* Phone-first training controls: preserve finger targets and readable numeric inputs. */
+.journal-dock-context{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
+.journal-dock-context .journal-record-context{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.35}
+.journal-dock-switch{flex:none;min-height:44px;max-width:45%;overflow-wrap:anywhere;padding-inline:10px}
+.journal-plusminus input{min-width:0}
+.journal-entry-dock .journal-primary{min-height:48px}
+@media(max-width:41.99rem){
+  .journal-weights{grid-template-columns:repeat(auto-fit,minmax(min(8.5rem,100%),1fr))}
+  .journal-scroll{scroll-padding-block:10px}
+  .journal-entry-dock .journal-save-feedback .journal-quiet{min-height:44px}
+  .journal-plusminus button{touch-action:manipulation}
+  .journal-entry-actions button{touch-action:manipulation}
+}
+@media(max-width:350px){
+  .app{padding-left:calc(10px + var(--safe-left));padding-right:calc(10px + var(--safe-right))}
+  .journal-weights{grid-template-columns:1fr}
+}
   </style>
 </head>
 <body>
@@ -4085,19 +4103,20 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       return parts.join(' · ');
     }
 
-    function appendMoveCard(container, move, isToday = false) {
+    function appendMoveCard(container, move, recordDate) {
       const card = node('div', 'plan-move-item');
       const info = node('div', 'plan-move-info');
       info.append(node('strong', null, move.name));
       if (move.target) info.append(node('p', 'journal-history-meta', move.target));
       card.append(info);
-      if (canRecord()) {
+      if (canRecord() && recordDate <= localDate()) {
         const actions = node('div', 'plan-move-btns');
-        const point = isToday ? pointForMove?.(move.id, move.pointId) : null;
+        const point = pointForMove?.(move.id, move.pointId, recordDate);
         if (point) {
           const locate = node('button', 'journal-quiet', '定位 · ' + (point.code ?? point.displayCode ?? point.name));
           locate.type = 'button';
           locate.dataset.locateMove = move.id;
+          locate.dataset.recordDate = recordDate;
           if (move.pointId) locate.dataset.locatePoint = move.pointId;
           actions.append(locate);
         }
@@ -4105,11 +4124,13 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
           const alt = node('button', 'journal-quiet', move.altName || '切换备选');
           alt.type = 'button';
           alt.dataset.startMove = move.altId;
+          alt.dataset.recordDate = recordDate;
           actions.append(alt);
         }
         const btn = node('button', 'journal-quiet', '去记这组');
         btn.type = 'button';
         btn.dataset.startMove = move.id;
+        btn.dataset.recordDate = recordDate;
         if (move.pointId) btn.dataset.startPoint = move.pointId;
         actions.append(btn);
         card.append(actions);
@@ -4231,25 +4252,29 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
         const soloMoves = active.moves.filter(m => m.group === 'solo');
         if (sharedMoves.length) {
           movesBox.append(node('p', 'plan-group-label', '共同轮换（组间交替用同一台或相邻器械）'));
-          for (const move of sharedMoves) appendMoveCard(movesBox, move, isToday);
+          for (const move of sharedMoves) appendMoveCard(movesBox, move, activeDate);
         }
         if (soloMoves.length) {
           const soloTitle = `${profile?.name ?? '当前训练人'}独立收尾`;
           movesBox.append(node('p', 'plan-group-label', soloTitle));
-          for (const move of soloMoves) appendMoveCard(movesBox, move, isToday);
+          for (const move of soloMoves) appendMoveCard(movesBox, move, activeDate);
         }
       }
 
       const quickBox = get('plan-quick-actions');
       quickBox.replaceChildren();
-      if (active.isFreeDay || !active.moves.length) {
+      if (activeDate > localDate()) {
+        quickBox.append(node('p', 'journal-history-meta', '未来计划可提前查看，训练当天再记录。'));
+      } else if (active.isFreeDay || !active.moves.length) {
         if (canRecord()) {
           const b1 = node('button', 'journal-quiet', '＋ 记训练');
           b1.type = 'button';
           b1.dataset.openLog = '1';
+          b1.dataset.recordDate = activeDate;
           const b2 = node('button', 'journal-quiet', '＋ 其它运动');
           b2.type = 'button';
           b2.dataset.startSport = '';
+          b2.dataset.recordDate = activeDate;
           quickBox.append(b1, b2);
         }
         const b3 = node('button', 'journal-quiet', '记身体数据');
@@ -4260,6 +4285,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
         const btn = node('button', 'journal-quiet', '＋ 补充其它运动 / 练后有氧');
         btn.type = 'button';
         btn.dataset.startSport = '';
+        btn.dataset.recordDate = activeDate;
         quickBox.append(btn);
       }
 
@@ -4313,21 +4339,22 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
     get('plan-day-body').addEventListener('click', event => {
       const locateBtn = event.target.closest('[data-locate-move]');
       if (locateBtn) {
-        onLocateMove?.(locateBtn.dataset.locateMove, locateBtn.dataset.locatePoint || '');
+        onLocateMove?.(locateBtn.dataset.locateMove, locateBtn.dataset.locatePoint || '', locateBtn.dataset.recordDate);
         return;
       }
       const moveBtn = event.target.closest('[data-start-move]');
       if (moveBtn) {
-        onStartMove(moveBtn.dataset.startMove, moveBtn.dataset.startPoint || '');
+        onStartMove(moveBtn.dataset.startMove, moveBtn.dataset.startPoint || '', moveBtn.dataset.recordDate);
         return;
       }
-      if (event.target.closest('[data-open-log]')) {
-        onOpenLog();
+      const openLogBtn = event.target.closest('[data-open-log]');
+      if (openLogBtn) {
+        onOpenLog(openLogBtn.dataset.recordDate);
         return;
       }
       const sportBtn = event.target.closest('[data-start-sport]');
       if (sportBtn) {
-        onOpenSport(sportBtn.dataset.startSport);
+        onOpenSport(sportBtn.dataset.startSport, sportBtn.dataset.recordDate);
         return;
       }
       if (event.target.closest('[data-open-body]')) {
@@ -4705,6 +4732,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
     let profileEditId = '';
     let statusTimer;
     let pendingCount = 0;
+    let savingSet = false;
     let persistQueue = Promise.resolve();
 
     element.innerHTML = `
@@ -4838,7 +4866,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
             </div>
             <div class="journal-weights">
               <div class="journal-field" id="journal-weight-field">
-                <label for="journal-weight"><span id="journal-weight-label">重量（kg）</span> <small>可留空</small></label>
+                <label for="journal-weight"><span id="journal-weight-label">重量（kg）</span></label>
                 <div class="journal-plusminus">
                   <button type="button" aria-label="减轻重量" data-adjust="weight" data-direction="-1">−</button>
                   <input id="journal-weight" type="number" min="0" max="2000" step="0.01" inputmode="decimal" placeholder="—">
@@ -4846,7 +4874,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
                 </div>
               </div>
               <div class="journal-field">
-                <label for="journal-reps"><span id="journal-reps-label">次数</span> <small>可留空</small></label>
+                <label for="journal-reps"><span id="journal-reps-label">次数</span></label>
                 <div class="journal-plusminus">
                   <button type="button" aria-label="减少次数" data-adjust="reps" data-direction="-1">−</button>
                   <input id="journal-reps" type="number" min="1" max="999" step="1" inputmode="numeric" placeholder="—">
@@ -4858,7 +4886,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
             <details class="journal-set-extras"><summary>剩余次数 RIR（选填）</summary><div class="journal-field"><label for="journal-rir">还能做几次</label><input id="journal-rir" type="number" min="0" max="10" step="1" inputmode="numeric" placeholder="未记录"></div></details>
             <div id="journal-actions-slot">
               <div id="journal-entry-dock" class="journal-entry-dock" hidden>
-                <p class="journal-record-context" id="journal-record-context"></p>
+                <div class="journal-dock-context"><p class="journal-record-context" id="journal-record-context"></p><button class="journal-quiet journal-dock-switch" type="button" id="journal-dock-switch" hidden></button></div>
                 <div class="journal-actions journal-entry-actions">
                   <button class="journal-primary" id="journal-save-set" type="submit" form="journal-set-form">完成第 1 组</button>
                   <button class="journal-quiet" id="journal-cancel-edit" type="button" hidden>取消编辑</button>
@@ -5005,8 +5033,8 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
     function updateKeyboardInset() {
       const viewport = window.visualViewport;
       const input = document.activeElement;
-      const editing = input === controls.weight || input === controls.reps;
-      const obstructed = compact.matches && editing && viewport?.scale === 1
+      const editing = Boolean(input && element.contains(input) && input.matches('input:not([type=checkbox]):not([type=radio]), textarea, [contenteditable=true]'));
+      const obstructed = compact.matches && editing && !element.hidden && viewport?.scale === 1
         ? element.getBoundingClientRect().bottom - viewport.height - viewport.offsetTop : 0;
       // iOS can resize only the visual viewport when its keyboard opens.
       element.style.setProperty('--journal-keyboard-offset', obstructed > 80 ? `${obstructed}px` : '0px');
@@ -5551,28 +5579,33 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       saveCustomDay,
       resetCustomPlan,
       weekProgress: weekProgressFor,
-      onStartMove(moveId, pointId) {
+      onStartMove(moveId, pointId, recordDate = localDate()) {
+        if (recordDate > localDate()) return;
         showPane('log');
+        day = recordDate;
         followsToday = day === localDate();
         chooseMovement(moveId, pointId || undefined);
       },
-      onOpenLog() {
+      onOpenLog(recordDate = localDate()) {
+        if (recordDate > localDate()) return;
         showPane('log');
-        followsToday = day === localDate();
+        changeDate(recordDate, recordDate === localDate());
         pickerPoint = null;
         if (canRecord()) openPicker();
       },
-      onOpenSport(suggestedName) {
+      onOpenSport(suggestedName, recordDate = localDate()) {
+        if (recordDate > localDate()) return;
         showPane('log');
+        changeDate(recordDate, recordDate === localDate());
         openSportForm(suggestedName);
       },
       onOpenBody() {
         showPane('measurements');
         measurements.render();
       },
-      pointForMove: (id, pointId) => planPointFor(id, pointId, localDate()),
-      onLocateMove(moveId, pointId) {
-        locatePlanMove(moveId, pointId, localDate());
+      pointForMove: (id, pointId, recordDate = localDate()) => planPointFor(id, pointId, recordDate),
+      onLocateMove(moveId, pointId, recordDate = localDate()) {
+        if (recordDate <= localDate()) locatePlanMove(moveId, pointId, recordDate);
       },
       onShowMapCategory(category) {
         element.dispatchEvent(new CustomEvent('filter-muscle', { detail: { category } }));
@@ -5643,7 +5676,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
           return false;
         } finally {
           pendingCount--;
-          controls['save-set'].disabled = pendingCount > 0;
+          controls['save-set'].disabled = pendingCount > 0 || savingSet;
         }
       };
       const result = persistQueue.then(run, run);
@@ -5785,9 +5818,9 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       if (allowed.has(preferredPoint)) return points.get(preferredPoint);
       const direct = id.startsWith('equipment:') ? id.slice('equipment:'.length) : '';
       if (allowed.has(direct)) return points.get(direct);
-      const latest = personSets().filter(set =>
+      const latest = lastDaySets(personSets().filter(set =>
         set.day <= recordDay && (aliases.get(set.movementId) ?? set.movementId) === canonical &&
-        allowed.has(pointIdOf(set))).at(-1);
+        allowed.has(pointIdOf(set)))).at(-1);
       if (latest) return points.get(pointIdOf(latest));
       return candidates.find(point => (linkedMoves.get(point.id) ?? []).length === 1) ?? candidates[0];
     }
@@ -5801,13 +5834,24 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       return true;
     }
 
+    function revealEntry() {
+      if (!compact.matches || controls.entry.hidden || element.hidden || pane !== 'log') return;
+      requestAnimationFrame(() => {
+        if (element.hidden || controls.entry.hidden || pane !== 'log') return;
+        const viewport = scroll.getBoundingClientRect();
+        const entry = controls.entry.getBoundingClientRect();
+        scroll.scrollTop += entry.top - viewport.top - 8;
+      });
+    }
+
     function chooseMovement(id, pointId) {
       movementId = id;
       const lastToday = todaySets().findLast(set => set.movementId === id);
-      sourceId = pointId ?? pointIdOf(lastToday ?? { movementId: id });
+      sourceId = pointId ?? (lastToday ? pointIdOf(lastToday) : planPointFor(id)?.id ?? pointIdOf({ movementId: id }));
       if (controls.picker.open) controls.picker.close();
       resetChoice();
       controls['entry-heading'].focus({ preventScroll: true });
+      revealEntry();
     }
 
     function updateWeightMode() {
@@ -6203,12 +6247,12 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
           if(x.move.pointId)btn.dataset.planPoint=x.move.pointId;
           btn.setAttribute('aria-pressed',String(movementId===x.move.id||movementId===x.move.altId));
           const complete=x.planned!==null&&x.done>=x.planned;
-          const check=node('span','plan-move-mark',complete?'✓':'○');check.setAttribute('aria-hidden','true');
+          const check=node('span','plan-move-mark',complete?'•':'○');check.setAttribute('aria-hidden','true');
           const label=node('span','plan-move-label');label.append(node('strong',null,x.move.name),node('small',null,String(x.move.target??'')+(x.move.group==='solo'?' · 个人':' · 轮换')));
           const point=planPointFor(x.move.id,x.move.pointId);
           label.append(node('small',null,point ? '定位 · '+(point.code ?? point.displayCode ?? point.name) : '直接记录'));
           btn.append(check,label,node('span','plan-move-count',x.planned!==null?x.done+' / '+x.planned:'查看'));
-          if(complete){btn.dataset.complete='true';btn.setAttribute('aria-label',x.move.name+'，记录组数达到参考目标，'+x.done+'组');}
+          if(complete){btn.setAttribute('aria-label',x.move.name+'，记录组数达到参考目标，'+x.done+'组');}
           row.append(btn);
           if(x.move.altId){const alt=node('button','journal-quiet plan-alternate',x.move.altName||'替代动作');alt.type='button';alt.dataset.planMove=x.move.altId;row.append(alt);}
           return row;
@@ -6287,6 +6331,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       renderSource();
       const timed=Boolean(item?.timed);
       controls['reps-label'].textContent = timed?'持续时长（秒）':item?.perSide?'每侧次数':'次数';
+      controls.reps.placeholder = timed ? '秒' : '12';
       for(const b of controls['set-form'].querySelectorAll('[data-adjust="reps"]'))b.setAttribute('aria-label',(b.dataset.direction==='1'?'增加':'减少')+(timed?'5秒':'次数'));
       controls['active-count'].textContent = '已记录 '+active.length+' 组';
       controls['edit-label'].hidden = !selectedSet;
@@ -6465,6 +6510,12 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       const date = day === localDate() ? '今天' : dateLabel(day);
       const point = points.get(sourceId);
       get('record-context').textContent = [name, date, point?.code ?? '未标器械'].join(' · ');
+      const otherProfiles = activeProfiles().filter(p => p.id !== profileId);
+      const quickSwitch = get('dock-switch');
+      const other = otherProfiles.length === 1 && canRecord() && !selectedSet ? otherProfiles[0] : null;
+      quickSwitch.hidden = !other;
+      quickSwitch.dataset.profileId = other?.id ?? '';
+      quickSwitch.textContent = other ? '切到' + other.name : '';
       const action = selectedSet ? '保存修改' : `保存第 ${activeSets().length + 1} 组`;
       controls['save-set'].textContent = `为${name}${day === localDate() ? '' : `补记 ${date} `}${action}`;
     }
@@ -6948,6 +6999,14 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       controls['movement-form'].reset();
       chooseMovement(item.id, pickerPoint?.id);
     });
+    get('dock-switch').addEventListener('click', () => {
+      const id = get('dock-switch').dataset.profileId;
+      if (savingSet || pendingCount || selectedSet || !activeProfiles().some(p => p.id === id)) return;
+      selectProfile(id);
+      historyMove = '';
+      resetChoice();
+      revealEntry();
+    });
     controls.profile.addEventListener('click', event => {
       const button = event.target.closest('button[data-profile-id]');
       if (!button || button.dataset.profileId === profileId) return;
@@ -6983,6 +7042,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       const field = button.dataset.adjust;
       const input = controls[field];
       const step = field === 'reps' ? (movement(movementId)?.timed?5:1) : weightTypes[controls.mode.value].increment;
+      if (input.disabled || !Number.isFinite(step)) return;
       const change = Number(button.dataset.direction) * step;
       const value = Number(input.value) + change;
       input.value = Math.min(Number(input.max), Math.max(Number(input.min), Math.round(value * 100) / 100));
@@ -6990,6 +7050,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
     });
     controls['set-form'].addEventListener('submit', async event => {
       event.preventDefault();
+      if (savingSet || pendingCount > 0) return;
       if (updateToday()) {
         feedback('日期已切换到今天，请核对后再保存。', true);
         return;
@@ -7012,13 +7073,27 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
         updatedAt: newId(),
       };
       if (oldSet?.note) set.note = oldSet.note;
+      if (!oldSet && weightTypes[mode].field && set.weight === null) {
+        feedback('请填写本组实际重量；空杆或自重请选择对应计重方式。', true);
+        controls.weight.focus({ preventScroll: true });
+        return;
+      }
+      if (!oldSet && set.reps === null) {
+        feedback(item.timed ? '请填写实际持续秒数。' : '请填写实际次数（默认12次）。', true);
+        controls.reps.focus({ preventScroll: true });
+        return;
+      }
       if ((set.weight !== null && !Number.isFinite(set.weight))
           || (set.reps !== null && !Number.isInteger(set.reps)) || (set.rir!==null&&(!Number.isInteger(set.rir)||set.rir<0||set.rir>10))) return;
       if (set.weight === null && set.reps === null && !oldSet) {
         feedback(item.timed?'请填写实际持续秒数。':weightTypes[mode].field?'重量或次数至少填一项。':'请填写实际次数。', true);
         return;
       }
-      const saved = await persist(next => {
+      savingSet = true;
+      controls['save-set'].disabled = true;
+      let saved;
+      try {
+        saved = await persist(next => {
         if (!activeProfiles(next).some(profile => profile.id === set.profileId)) {
           throw new JournalError('训练人已归档或移除，请重新选择。');
         }
@@ -7029,7 +7104,11 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
         const index = next.sets.findIndex(entry => entry.id === oldSet.id && entry.updatedAt === oldSet.updatedAt);
         if (index < 0) throw new JournalError('这组记录已在其他页面更改，请重新打开后编辑。');
         next.sets[index] = set;
-      });
+        });
+      } finally {
+        savingSet = false;
+        controls['save-set'].disabled = pendingCount > 0;
+      }
       if (!saved) return;
       drafts.delete(key);
       if (profileId !== set.profileId || day !== set.day || movementId !== set.movementId || sourceId !== set.equipmentId) {
@@ -7680,7 +7759,10 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
           resetChoice();
           scroll.scrollTop = 0;
           if (!movementId && pickerPoint && canRecord()) openPicker();
-          else controls['entry-heading'].focus({ preventScroll: true });
+          else {
+            controls['entry-heading'].focus({ preventScroll: true });
+            revealEntry();
+          }
         } else {
           pickerPoint = null;
           if (!updateToday()) render();
