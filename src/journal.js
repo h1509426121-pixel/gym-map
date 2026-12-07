@@ -1175,7 +1175,7 @@
     const priorSets = () => personSets().filter(set => set.movementId === movementId && set.day < day);
     const samePoint = set => pointIdOf(set) === sourceId;
     const comparable = set => samePoint(set) && set.mode === controls.mode.value;
-    const sameSetType=set=>get('set-type').value==='warmup'?set.setType==='warmup':set.setType!=='warmup';
+    const sameSetType=set=>{const type=get('set-type').value;return type==='unknown'?(!set.setType||set.setType==='unknown'):set.setType===type;};
     const nextComparableIndex = () => activeSets().filter(comparable).filter(sameSetType).length;
     function lastDaySets(sets) {
       const lastDay = sets.reduce((latest, set) => set.day > latest ? set.day : latest, '');
@@ -1411,18 +1411,17 @@
       if (draft) populate(draft, draft.mode, '已恢复未保存的输入');
     }
 
-    function suggestSet() {
-      const previous = priorSets().filter(s=>s.setType!=='warmup');
-      const inUse = activeSets().filter(samePoint).filter(s=>s.setType!=='warmup').at(-1);
-      const pointMode = points.get(sourceId)?.weightMode;
-      const mode = inUse?.mode ?? pointMode ?? movement(movementId)?.mode ?? lastDaySets(previous.filter(samePoint)).at(-1)?.mode ?? 'total';
-      controls.mode.value = mode;
-      const sameDay = activeSets().filter(comparable).filter(s=>s.setType!=='warmup');
-      const previousDay = lastDaySets(previous.filter(comparable));
-      const previousSet = previousDay[sameDay.length];
-      const sameDaySet = sameDay.at(-1);
-      populate(previousSet ?? sameDaySet, mode, previousSet ? '已填入上次对应组的数值'
-        : sameDaySet ? '已填入今天上一组的数值' : '');
+    function suggestSet(preferredType,preferredMode) {
+      const latest=activeSets().filter(samePoint).at(-1);
+      const type=preferredType??(latest?.setType==='warmup'?'warmup':'work');
+      const match=s=>type==='warmup'?s.setType==='warmup':type==='unknown'?(!s.setType||s.setType==='unknown'):s.setType==='work';
+      const previous=priorSets().filter(match),inUse=activeSets().filter(samePoint).filter(match).at(-1);
+      const mode=preferredMode??inUse?.mode??points.get(sourceId)?.weightMode??movement(movementId)?.mode??lastDaySets(previous.filter(samePoint)).at(-1)?.mode??'total';
+      controls.mode.value=mode;
+      const sameDay=activeSets().filter(comparable).filter(match),prev=lastDaySets(previous.filter(comparable));
+      const sample=sameDay.at(-1)??prev[sameDay.length]??prev.at(-1);
+      populate(sample,mode,sameDay.length?'已填入今天上一组的数值':sample?'已填入上次训练参考':'');
+      get('set-type').value=type;updateSetKindUi();
     }
 
     function updateSetKindUi(){
@@ -1430,7 +1429,7 @@
       for(const b of get('type-switch').querySelectorAll('[data-set-kind]'))b.setAttribute('aria-pressed',String(b.dataset.setKind===type));
     }
     function renderLast() {
-      updateSetKindUi();
+      updateSetKindUi();updateSaveLabel();
       const repeat=get('repeat-set');
       const last=activeSets().filter(comparable).filter(sameSetType).at(-1);
       repeat.hidden=!last||Boolean(selectedSet);
@@ -1752,7 +1751,7 @@
         const moves=dayPlan.moves.map(move=>{
           const target=String(move.target??'').match(/(\d+)\s*组/);
           const planned=target?Number(target[1]):null;
-          const done=todaySets().filter(set=>set.movementId===move.id&&set.setType==='work').length;
+          const done=todaySets().filter(set=>(set.movementId===move.id||set.movementId===move.altId)&&set.setType==='work'&&Number.isInteger(set.reps)&&set.reps>0).length;
           return {move,planned,done};
         });
         const known=moves.every(x=>x.planned!==null&&x.planned>0);
@@ -1764,27 +1763,22 @@
         }
         const next=moves.find(x=>x.planned!==null&&x.done<x.planned);
         const makeMove=x=>{
-          const btn=node('button','journal-quiet plan-move-tile');
-          btn.type='button';btn.dataset.planMove=x.move.id;btn.setAttribute('aria-pressed',String(movementId===x.move.id));
-          btn.append(node('strong',null,x.move.name),node('small',null,(x.planned!==null?x.done+' / '+x.planned+' 组 · ':'')+String(x.move.target??'')+(x.move.group==='solo'?' · 个人':' · 轮换')));
-          if(x.planned!==null&&x.done>=x.planned)btn.dataset.complete='true';
-          return btn;
+          const row=node('div','plan-move-row'),btn=node('button','journal-quiet plan-move-tile');
+          btn.type='button';btn.dataset.planMove=x.move.id;btn.setAttribute('aria-pressed',String(movementId===x.move.id||movementId===x.move.altId));
+          const complete=x.planned!==null&&x.done>=x.planned;
+          const check=node('span','plan-move-mark',complete?'✓':'○');check.setAttribute('aria-hidden','true');
+          const label=node('span','plan-move-label');label.append(node('strong',null,x.move.name),node('small',null,String(x.move.target??'')+(x.move.group==='solo'?' · 个人':' · 轮换')));
+          btn.append(check,label,node('span','plan-move-count',x.planned!==null?x.done+' / '+x.planned:'查看'));
+          if(complete){btn.dataset.complete='true';btn.setAttribute('aria-label',x.move.name+'，已达计划，'+x.done+'组');}
+          row.append(btn);
+          if(x.move.altId){const alt=node('button','journal-quiet plan-alternate',x.move.altName||'替代动作');alt.type='button';alt.dataset.planMove=x.move.altId;row.append(alt);}
+          return row;
         };
         if(movementId){
-          if(next&&next.move.id!==movementId){const shortcut=node('button','journal-quiet plan-next-move','下一项 · '+next.move.name);shortcut.type='button';shortcut.dataset.planMove=next.move.id;banner.append(shortcut);}
+          if(next&&next.move.id!==movementId&&next.move.altId!==movementId){const shortcut=node('button','journal-primary plan-next-move','继续训练 · '+next.move.name);shortcut.type='button';shortcut.dataset.planMove=next.move.id;banner.append(shortcut);}
           const details=node('details','plan-today-details');details.append(node('summary',null,'全部今日动作'));const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));details.append(list);banner.append(details);
-        }else{const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));banner.append(list);}
-      } else if (dayPlan.isFreeDay && get('sport-entry').hidden) {
-        const chips = node('div', 'plan-banner-chips');
-        const sportBtn = node('button', 'journal-quiet', '＋ 其它运动');
-        sportBtn.type = 'button';
-        sportBtn.dataset.planSport = '';
-        const bodyBtn = node('button', 'journal-quiet', '记身体数据');
-        bodyBtn.type = 'button';
-        bodyBtn.dataset.planBody = '1';
-        chips.append(sportBtn, bodyBtn);
-        banner.append(chips);
-      }
+        }else{const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));banner.append(list);if(next){const b=node('button','journal-primary plan-next-move','开始训练 · '+next.move.name);b.type='button';b.dataset.planMove=next.move.id;banner.append(b);}}
+      } else if(dayPlan.isFreeDay){banner.append(node('p','journal-history-meta','今天自由安排，休息或自主运动均可。'));}
     }
 
     function renderDaySports() {
@@ -1855,7 +1849,8 @@
       const timed=Boolean(item?.timed);
       controls['reps-label'].textContent = timed?'持续时长（秒）':item?.perSide?'每侧次数':'次数';
       for(const b of controls['set-form'].querySelectorAll('[data-adjust="reps"]'))b.setAttribute('aria-label',(b.dataset.direction==='1'?'增加':'减少')+(timed?'5秒':'次数'));
-      controls['active-count'].textContent = `已完成 ${active.length} 组`;
+      const work=active.filter(s=>s.setType==='work').length,warm=active.filter(s=>s.setType==='warmup').length;
+      controls['active-count'].textContent = '正式 '+work+' · 热身 '+warm+(active.length-work-warm?' · 未分类 '+(active.length-work-warm):'');
       controls['edit-label'].hidden = !selectedSet;
       controls['edit-label'].textContent = selectedSet ? `正在编辑第 ${active.findIndex(set => set.id === selectedSet.id) + 1} 组` : '';
       controls.undo.hidden = !lastSaved || !active.some(set => set.id === lastSaved.id && set.updatedAt === lastSaved.updatedAt);
@@ -2032,7 +2027,8 @@
       const date = day === localDate() ? '今天' : dateLabel(day);
       const point = points.get(sourceId);
       get('record-context').textContent = [name, date, point?.code ?? '未标器械'].join(' · ');
-      const action = selectedSet ? '保存修改' : `保存第 ${activeSets().length + 1} 组`;
+      const type=get('set-type').value,kind=type==='warmup'?'热身组':type==='work'?'正式组':'未分类组';
+      const action = selectedSet ? '保存修改' : `保存${kind} ${activeSets().filter(sameSetType).length + 1}`;
       controls['save-set'].textContent = `为${name}${day === localDate() ? '' : `补记 ${date} `}${action}`;
     }
 
@@ -2580,8 +2576,8 @@
       if (oldSet?.note) set.note = oldSet.note;
       if ((set.weight !== null && !Number.isFinite(set.weight))
           || (set.reps !== null && !Number.isInteger(set.reps)) || (set.rir!==null&&(!Number.isInteger(set.rir)||set.rir<0||set.rir>10))) return;
-      if (weightTypes[mode].field && set.weight === null && set.reps === null && !oldSet) {
-        feedback('重量或次数填一项就能保存。', true);
+      if (set.weight === null && set.reps === null && !oldSet) {
+        feedback(item.timed?'请填写实际持续秒数。':weightTypes[mode].field?'重量或次数至少填一项。':'请填写实际次数。', true);
         return;
       }
       const saved = await persist(next => {
@@ -2604,7 +2600,7 @@
       }
       stopEditing();
       lastSaved = oldSet ? null : set;
-      suggestSet();
+      suggestSet(set.setType,set.mode);
       render();
       feedback(oldSet ? '✓ 修改已保存' : `✓ 第 ${activeSets().length} 组已保存`);
     });
@@ -2705,9 +2701,17 @@
       if (!sample) return;
       const modal = get('trend');
       const content = get('trend-content');
-      get('trend-title').textContent = `${movementName(sample)} · 重量趋势`;
+      const timed=timedSet(sample);
+      get('trend-title').textContent = movementName(sample)+(timed?' · 时长趋势':' · 重量趋势');
       content.replaceChildren();
       trendStep = null;
+      if(timed){
+        const days=new Map();for(const s of personEntries())if(s.movementId===id&&s.setType==='work'&&Number.isInteger(s.reps)&&s.reps>0&&!/估计|待确认|待核/.test(s.note??'')){if(!days.has(s.day)||days.get(s.day).reps<s.reps)days.set(s.day,s);}
+        const rows=[...days.values()].sort((a,b)=>a.day.localeCompare(b.day));
+        if(!rows.length)content.append(node('p','journal-empty','暂无明确正式组的时长记录。'));
+        else{content.append(node('p','journal-trend-summary','最近 '+rows.at(-1).reps+' 秒 · 每日最长正式组'),drawTrend(rows,{unit:'秒',value:s=>s.reps,connectMissing:false}));const list=node('ul','journal-set-list');for(const s of [...rows].reverse())list.append(node('li','journal-set',dateLabel(s.day)+' · '+setText(s)));content.append(list);}
+        modal.showModal();return;
+      }
       const series = trendSeries(id);
       if (!series.length) {
         content.append(node('p', 'journal-empty', '暂无可绘制的重量记录。待补和估算值可在当天明细查看。'));
@@ -2947,15 +2951,15 @@
       let message;
       status.dataset.state = '';
       if (syncState === 'error') {
-        message = pendingCount ? `待上传 ${pendingCount} 项 · 已保存在此浏览器`
-          : '云端同步暂未完成';
+        message = pendingCount ? `训练与体测待上传 ${pendingCount} 项 · 已保存在此浏览器`
+          : '训练与体测同步暂未完成';
         status.dataset.state = 'error';
       } else if (syncState === 'syncing') {
-        message = pendingCount ? `正在同步 ${pendingCount} 项…` : '正在同步…';
+        message = pendingCount ? `训练与体测同步 ${pendingCount} 项…` : '训练与体测同步中…';
       } else if (syncState === 'synced' && !pendingCount) {
-        message = syncTimeLabel ? `云端已同步 · ${syncTimeLabel}` : '云端已同步';
+        message = syncTimeLabel ? `训练与体测云端已同步 · ${syncTimeLabel}` : '训练与体测云端已同步';
       } else {
-        message = pendingCount ? `待同步 ${pendingCount} 项` : '正在连接云端同步…';
+        message = pendingCount ? `训练与体测待同步 ${pendingCount} 项` : '正在连接训练与体测云端…';
       }
       if (status.textContent !== message) status.textContent = message;
     }
