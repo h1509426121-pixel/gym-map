@@ -6,3 +6,5 @@ Second batch: one global person footer including map; settings becomes full-scre
 3.3.1: soft neutral filled fields with subtle boundaries, strong focus ring (not blanket WCAG claim); all disclosures trailing linear chevron; slider settings icon; one primary CTA at a time; consistent week category captions, separate today/recorded indicators; map category single horizontal row and flexible canvas without SVG distortion. Shared historical equipment code appears once; mixed points retain per-row IDs. Preserve data exports, remove GPT-specific report copy entirely.
 
 3.3.2 candidate: page title and local date/context replace the persistent product wordmark. Browse footer and recording footer are mutually exclusive. Header identity supports tap/long press; keep current training person visible in the form. Backfill has explicit amber notice. Validate real keyboard/insets and both themes before release.
+
+3.3.3: remove the rest timer and RIR controls rather than merely disabling them. Keep one save action, no forced finish; use Return for exiting recording. Keep historical fields intact, remove unsolicited health advice from daily view.

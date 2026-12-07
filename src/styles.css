@@ -1033,9 +1033,6 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 .journal:not([data-pane="history"]):not([data-pane="measurements"]) .journal-toolbar{display:none}
 .journal[data-pane="history"] .journal-tabs button:not(#journal-show-history):not(#journal-show-measurements),.journal[data-pane="measurements"] .journal-tabs button:not(#journal-show-history):not(#journal-show-measurements){display:none}
 .journal[data-pane="history"] .journal-tabs,.journal[data-pane="measurements"] .journal-tabs{max-width:none}
-.easy-rest{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.85rem;font-weight:650;color:var(--accent)}
-.easy-rest[hidden]{display:none}
-.easy-rest button{min-height:32px;padding-block:3px}
 .journal-machine-settings{padding:6px 0;color:var(--muted);font-size:.85rem}.journal-machine-settings summary{cursor:pointer;min-height:36px;display:flex;align-items:center}
 .easy-settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px 0}.easy-settings-grid label{display:grid;gap:4px;min-width:0}.easy-settings-grid input{min-width:0;width:100%;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:6px;background:var(--surface);color:var(--ink)}
 .easy-week{margin-bottom:12px}.easy-week summary{cursor:pointer;font-weight:700;min-height:42px;padding:9px 0}.easy-week-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}.easy-week-stat{background:var(--soft);padding:9px;border-radius:10px;display:grid;gap:4px}.easy-week-stat strong{font-size:1.15rem;font-variant-numeric:tabular-nums}.easy-muscle-row{display:grid;grid-template-columns:68px minmax(0,1fr) 45px;gap:8px;align-items:center;font-size:.83rem;margin-block:6px}.easy-muscle-row progress{width:100%;accent-color:var(--accent)}.easy-week textarea{width:100%;min-width:0;margin-top:8px}.easy-week #journal-week-copy{margin-top:8px}
@@ -1161,7 +1158,7 @@ body{font-variant-numeric:tabular-nums}
 .journal-single-person{display:flex;align-items:center;justify-content:center;min-height:48px;background:var(--profile-active-bg);color:var(--profile-active-text);border-radius:10px;font-weight:700;overflow-wrap:anywhere}
 .journal-person-dock .journal-profile-choices button{white-space:normal;overflow-wrap:anywhere;font-size:1rem;min-height:48px}
 .journal-person-dock .journal-people-manage,.journal-person-dock .journal-person-select{min-height:48px}
-.journal-log-actions .journal-quiet,.plan-banner-head>.journal-quiet,.plan-alternate,.journal-day-moves button,.easy-rest button{min-height:44px}
+.journal-log-actions .journal-quiet,.plan-banner-head>.journal-quiet,.plan-alternate,.journal-day-moves button{min-height:44px}
 .plan-today-progress progress{height:4px}.plan-move-tile .plan-move-mark{color:var(--muted)}.plan-move-tile[data-complete="true"] .plan-move-mark{color:var(--color-success)}
 .journal input:not([type=checkbox]):not([type=radio]),.journal select,.journal textarea,#search{border-color:var(--control-border)}
 .journal-plusminus input{border:0!important}
@@ -1285,7 +1282,6 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
 .journal-backfill-warning button{min-height:48px;color:inherit;background:transparent}
 .journal-dock-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
 .journal-dock-meta .journal-record-context{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.journal-dock-meta .easy-rest{flex:none;gap:4px;font-size:.72rem}
 @media(max-width:41.99rem){
  .journal{min-height:0;grid-template-rows:minmax(0,1fr) auto}
  .journal-scroll{min-height:0;padding-bottom:12px;scroll-padding-bottom:12px}

@@ -255,7 +255,7 @@
     const timed=timedSet(set);
     const reps = set.reps == null ? (timed?'时长未记':'次数未记') : `${set.reps} ${timed?'秒':'次'}${!timed&&set.perSide ? '／每侧' : ''}`;
     const complete = set.reps !== null && (!weightTypes[set.mode].field || set.weight != null);
-    return [`${weightText(set)}${complete ? ' × ' : ' · '}${reps}`,Number.isInteger(set.rir)?'RIR '+set.rir:'',set.note].filter(Boolean).join(' · ');
+    return [`${weightText(set)}${complete ? ' × ' : ' · '}${reps}`,set.note].filter(Boolean).join(' · ');
   }
 
   function node(tag, className, content) {
@@ -289,7 +289,6 @@
     function readConvenience(){try{const v=JSON.parse(localStorage.getItem(convenienceKey)||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{};}catch{return {};}}
     function writeConvenience(key,value){try{const v=readConvenience();if(value===null)delete v[key];else v[key]=value;localStorage.setItem(convenienceKey,JSON.stringify(v));return true;}catch{return false;}}
     const setupKey=()=>JSON.stringify(['setup',profileId,sourceId]);
-    const timerKey=()=>JSON.stringify(['rest',profileId,journalDate]);
     const contextKey=(id=profileId,date=journalDate)=>JSON.stringify(['training-context',id,date]);
     const undoKey=(id=profileId,date=journalDate)=>JSON.stringify(['undo',id,date]);
     function saveTrainingContext(){
@@ -488,12 +487,11 @@
               </div>
             </div>
             <button type="button" class="journal-quiet journal-repeat-set" id="journal-repeat-set" hidden>沿用今天上一组</button>
-            <details class="journal-set-extras"><summary>剩余次数 RIR（选填）</summary><div class="journal-field"><label for="journal-rir">还能做几次</label><input id="journal-rir" type="number" min="0" max="10" step="1" inputmode="numeric" placeholder="未记录"></div></details>
             <div id="journal-actions-slot">
               <div id="journal-entry-dock" class="journal-entry-dock" hidden>
                  <div class="journal-dock-meta">
                 <p class="journal-record-context" id="journal-record-context"></p>
-                <div class="easy-rest" id="journal-rest" hidden><span id="journal-rest-clock"></span><button class="journal-quiet" type="button" id="journal-rest-stop">停止</button></div></div>
+                </div>
                 <div class="journal-actions journal-entry-actions">
                   <button class="journal-primary" id="journal-save-set" type="submit" form="journal-set-form">完成第 1 组</button>
                   <button class="journal-quiet" id="journal-cancel-edit" type="button" hidden>取消编辑</button>
@@ -698,7 +696,7 @@
     const activeProfiles = (source = data) => source.profiles.filter(profile => profile.id !== self.id && !profile.archived);
     const person = () => data.profiles.find(profile => profile.id === profileId);
     const canRecord = () => Boolean(storageReadable&&person() && !viewingArchived && activeProfiles().some(profile => profile.id === profileId));
-    const updateDock = () => { dock.hidden = pane !== 'log' || controls.entry.hidden; if(dock.hidden){clearTimeout(restTick);restTick=0;} };
+    const updateDock = () => { dock.hidden = pane !== 'log' || controls.entry.hidden; };
     const personSports = () => data.sports.filter(sport => sport.profileId === profileId);
     const sportsForDate = date => personSports().filter(sport => sport.day === date);
     const todaySports = () => sportsForDate(journalDate);
@@ -819,7 +817,7 @@
           <div class="health-date-line"><button type="button" class="journal-quiet" id="health-prev" aria-label="上一天">‹</button><input id="health-day" aria-label="健康记录日期" type="date"><button type="button" class="journal-quiet" id="health-next" aria-label="下一天">›</button><button type="button" class="journal-quiet" id="health-today">今天</button></div>
           <div id="health-summary" class="health-summary" aria-live="polite"></div>
           <div id="health-macros-extra" class="health-summary health-secondary-metrics" aria-label="其他营养指标"></div>
-          <p id="health-action" class="health-advice"></p><p id="health-activity-today" class="journal-history-meta"></p>
+          <p id="health-activity-today" class="journal-history-meta"></p>
           <p class="journal-history-meta health-summary-note">— 表示未记录；点击指标进入录入。</p><div class="health-quick-nav" aria-label="身体记录"><button type="button" class="journal-quiet" id="health-quick-body">记身体数据<span class="ep-chevron" aria-hidden="true"></span></button></div>
           <p id="health-error" class="journal-feedback" role="status"></p><div id="health-toast" class="health-toast" aria-hidden="true" hidden></div>
           <details id="health-settings"><summary>个人目标设置</summary>
@@ -869,7 +867,7 @@
           <p class="journal-history-meta">按起床日期登记，自动处理跨午夜。</p></details><p class="journal-history-meta" id="health-sleep-details"></p></section>
         <section class="journal-card health-card health-more"><h3>更多</h3>
           <details id="health-manual-details"><summary>手动汇总、步数及其他指标</summary><form id="health-log" class="health-fields">
-            ${metrics.map(([id,label,unit,max,step]) => '<label>'+label+'（'+unit+'）<input id="health-log-'+id+'" type="number" min="0" max="'+max+'" step="'+step+'" inputmode="decimal" placeholder="未记录"><span class="health-field-target" id="health-target-'+id+'"></span></label>').join('')}
+            ${metrics.map(([id,label,unit,max,step]) => (id==='trainingMinutes'?'<label hidden style="display:none">':'<label>')+label+'（'+unit+'）<input id="health-log-'+id+'" type="number" min="0" max="'+max+'" step="'+step+'" inputmode="decimal" placeholder="未记录"><span class="health-field-target" id="health-target-'+id+'"></span></label>').join('')}
             <button class="journal-primary health-wide" type="submit">保存当天记录</button>
           </form>
           <p class="journal-history-meta">留空表示未记录，而非零摄入。手动填写的是全天已登记总量，包含下方餐食，不要重复加算。</p>
@@ -976,19 +974,11 @@
           item.dataset.metric=id;
           item.append(node('span','journal-history-meta',label),node('strong','health-number',safe(value)?fmt(value):'—'));if(safe(value))item.append(node('small','journal-history-meta',unit));
           if(r&&r.every(safe)){item.append(node('small','journal-history-meta','参考 '+(r[0]===r[1]?fmt(r[0]):fmt(r[0])+'–'+fmt(r[1]))+' '+unit));
-            if(safe(value))item.append(node('small','health-status',value<r[0]?'距参考下限 '+fmt(r[0]-value)+' '+unit:value>r[1]?(id==='water'?'已达基础参考':'超出参考范围'):'在参考范围内'));
           }else if(target)item.append(node('small','journal-history-meta','无当日目标'));(['carb','fat'].includes(id)?extra:summary).append(item);
         }
         for(const [id,,unit] of metrics){const r=rangeFor(id,target);el('target-'+id).textContent=r&&r.every(safe)?'参考 '+(r[0]===r[1]?fmt(r[0]):fmt(r[0])+'–'+fmt(r[1]))+' '+unit:'';}
         const d=healthDate||localDate(),plan=GymPlans.getDayPlan(person(),customDaysFor(active),GymPlans.weekdayNumber(d)),sets=data.sets.filter(x=>x.profileId===active&&x.day===d),sports=data.sports.filter(x=>x.profileId===active&&x.day===d);
         el('activity-today').textContent=(d===localDate()?'今日计划：':'按当前周计划参考：')+plan.title+' · '+(sets.length?'已登记 '+sets.length+' 组':'暂无训练登记')+' · '+(safe(v.steps)?fmt(v.steps)+' 步':'步数未记录')+(sports.length?' · '+sports.map(x=>x.sportName).join('、'):'');
-        let advice='先记录实际饮食、饮水或睡眠；数据不足，暂不评估。';
-        if(safe(v.sleep)&&v.sleep<7)advice='已记录睡眠 '+fmt(v.sleep)+' 小时，训练可适当降低负荷，优先恢复。';
-        else if(target&&safe(v.protein)&&v.protein<target.proteinLow)advice='已登记蛋白质距参考下限约 '+fmt(target.proteinLow-v.protein)+' g；结合剩余餐食安排。';
-        else if(target&&safe(v.water)&&v.water<target.water)advice='已登记饮水距基础参考 '+fmt(target.water-v.water)+' ml；按口渴和活动分次补充。';
-        else if(target&&safe(v.energy)&&v.energy>target.energy*1.1)advice='登记热量高于参考范围，先核对份量，不因单日波动调整策略。';
-        else if(safe(v.sleep)&&safe(v.protein)&&safe(v.water))advice='主要指标已登记，结合身体感受和长期趋势判断。';
-        el('action').textContent=d===localDate()?advice:'历史记录 · '+(safe(v.sleep)&&v.sleep<7?'当日睡眠低于参考范围。':'仅展示当日已登记数据。');
         const pg=el('water-progress');pg.hidden=!target||!safe(v.water);pg.max=target?.water||100;pg.value=Math.min(v.water||0,pg.max);
         el('next').disabled=d>=localDate();
         renderReview();
@@ -1585,8 +1575,6 @@
       controls.mode.value = Object.hasOwn(weightTypes,set?.mode) ? set.mode : Object.hasOwn(weightTypes,mode) ? mode : 'total';
       controls.weight.value = set?.weight ?? '';
       controls.reps.value = set?.reps ?? '';
-      const restoring=origin==='已恢复未保存的输入';
-      get('rir').value=selectedSet||restoring?(set?.rir??''):'';
       updateWeightMode();
       showValueOrigin(origin);
     }
@@ -1599,7 +1587,7 @@
 
     function rememberDraft(origin = '') {
       if(!recordContext||savingSet||!recordContext.exerciseId)return;const key=draftKey();
-      const next={mode:controls.mode.value,weight:controls.weight.value,reps:controls.reps.value,rir:get('rir').value};
+      const next={mode:controls.mode.value,weight:controls.weight.value,reps:controls.reps.value};
       const before=drafts.get(key);if(!before||Object.keys(next).some(k=>next[k]!==before[k])){drafts.set(key,next);persistDrafts();}
       showValueOrigin(origin);
       renderRepeatSet();
@@ -1894,20 +1882,6 @@
       get('machine-feedback').textContent=ok?'设置已保存到此设备':'保存失败，请检查本机存储';
       if(ok)renderMachineSettings();
     });
-    let restTick=0;
-    function renderRest(){
-      clearTimeout(restTick);restTick=0;
-      const root=get('rest');
-      if(element.hidden||pane!=='log'||journalDate!==localDate()||!canRecord()||!movementId||document.visibilityState!=='visible'){root.hidden=true;return;}
-      const prefs=readConvenience(),t=prefs[timerKey()];
-      root.hidden=!t||!Number.isFinite(t.until)||Date.now()>t.until+30000||prefs.restSeconds===0;
-      if(root.hidden)return;
-      const remaining=Math.max(0,Math.ceil((t.until-Date.now())/1000));
-      get('rest-clock').textContent=remaining?'休息 '+Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0'):'休息计时结束';restTick=setTimeout(renderRest,remaining?1000:Math.max(50,t.until+30001-Date.now()));
-    }
-    get('rest-stop').addEventListener('click',()=>{writeConvenience(timerKey(),null);renderRest();});
-    document.addEventListener('visibilitychange',renderRest);
-    window.addEventListener('easy-rest-preference',renderRest);
     function renderSource() {
       const possible = movementPoints(movementId);
       const point = points.get(sourceId);
@@ -2107,7 +2081,6 @@
       controls['entry-heading'].textContent = item?.name ?? '';
       renderSource();
       renderMachineSettings();
-      renderRest();
       const timed=Boolean(item?.timed);
       controls['reps-label'].textContent = timed?'持续时长（秒）':item?.perSide?'每侧次数':'次数';
       controls.reps.placeholder = timed ? '秒' : '12';
@@ -2906,7 +2879,6 @@
     });
     controls.weight.addEventListener('input', () => rememberDraft());
     controls.reps.addEventListener('input', () => rememberDraft());
-    get('rir').addEventListener('input',()=>rememberDraft());
     get('repeat-set').addEventListener('click',()=>{const last=activeSets().filter(comparable).at(-1);if(!last||selectedSet)return;populate(last);rememberDraft('已填入今天上一组的数值');renderLast();feedback('已沿用上一组，请核对实际表现后保存。');});
     controls['cancel-edit'].addEventListener('click',()=>{if(!savingSet){if(backfillMode){journalDate=localDate();backfillMode=false;restoreTrainingContext();}resetChoice();}});
     controls['set-form'].addEventListener('click', event => {
@@ -2948,7 +2920,7 @@
         weight: weightTypes[mode].field && controls.weight.value ? controls.weight.valueAsNumber : null,
         reps: controls.reps.value ? controls.reps.valueAsNumber : null,
         equipmentId:ctx.equipmentId,perSide:Boolean(item.perSide),
-        setType:oldSet?.setType ?? 'unknown',rir:get('rir').value===''?null:get('rir').valueAsNumber,
+        setType:oldSet?.setType ?? 'unknown',rir:oldSet?.rir??null,
         updatedAt: newId(),
       };
       if(oldSet?.recordedAt)set.recordedAt=oldSet.recordedAt;
@@ -2994,7 +2966,6 @@
       }
       stopEditing();
       lastSaved = oldSet ? null : set;
-      if(!oldSet&&set.day===localDate()){const seconds=readConvenience().restSeconds??90;if(seconds>0)writeConvenience(timerKey(),{until:Date.now()+seconds*1000,setId:set.id});else writeConvenience(timerKey(),null);}
       suggestSet(set.mode);
       render();revealEntry();
       feedback(oldSet ? '✓ 修改已保存' : `✓ 第 ${activeSets().length} 组已保存`);
@@ -3005,7 +2976,6 @@
       if (!set||savingSet||savingSport||pendingCount) return;
       const saved = await deleteSet(set);
       if (!saved) return;
-      if(readConvenience()[timerKey()]?.setId===set.id)writeConvenience(timerKey(),null);
       if(readConvenience()[undoKey(set.profileId,set.day)]?.id===set.id)writeConvenience(undoKey(set.profileId,set.day),null);
       resetChoice();
       feedback('已撤销上一组。');
