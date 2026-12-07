@@ -304,6 +304,7 @@
           <button id="journal-show-plan" type="button" aria-pressed="false" aria-controls="journal-plan-panel">周计划</button>
           <button id="journal-show-history" type="button" aria-pressed="false" aria-controls="journal-history-panel">历史</button>
           <button id="journal-show-measurements" type="button" aria-pressed="false" aria-controls="journal-measurements">身体</button>
+          <button id="journal-show-health" type="button" aria-pressed="false" aria-controls="journal-health">健康</button>
         </nav>
         <div class="journal-profile">
           <div id="journal-profile" class="journal-profile-choices" role="group" aria-label="训练人"></div>
@@ -504,6 +505,7 @@
       </section>
       <section id="journal-plan-panel" aria-labelledby="plan-day-title" hidden></section>
       <section id="journal-measurements" aria-labelledby="journal-measurements-title" hidden></section>
+      <section id="journal-health" aria-labelledby="journal-health-title" hidden></section>
       <dialog class="journal-picker journal-trend" id="journal-trend" aria-labelledby="journal-trend-title">
         <div class="journal-picker-head">
           <h2 id="journal-trend-title"></h2>
@@ -706,6 +708,131 @@
       }
       return progress;
     }
+
+
+    // Health v1: local-only, independent of training sync.
+    const health = (() => {
+      const root = get('health');
+      const key = 'gym-map-health-local-v1';
+      const metrics = [
+        ['energy','热量','kcal',10000,1],['protein','蛋白质','g',1000,1],
+        ['carb','碳水','g',1500,1],['fat','脂肪','g',1000,1],
+        ['water','饮水','ml',10000,1],['sleep','睡眠','小时',24,0.1],
+        ['steps','步数','步',100000,1],['vegetables','蔬菜','g',5000,1],
+        ['fruit','水果','g',5000,1],['fiber','膳食纤维','g',150,0.1]
+      ];
+      const el = id => root.querySelector('#health-' + id);
+      root.innerHTML = `
+        <section class="journal-card health-card">
+          <div class="journal-card-head"><div><h2 id="journal-health-title">每日健康</h2><p class="journal-history-meta" id="health-person"></p></div><span class="journal-badge">本机记录</span></div>
+          <p class="journal-history-meta">根据身体数据与目标估算每日营养；记录实际完成情况。</p>
+          <p id="health-error" class="journal-feedback" role="status"></p>
+          <details id="health-settings"><summary>个人目标设置</summary>
+            <form id="health-profile" class="health-fields">
+              <label>身高（cm）<input id="health-height" type="number" min="120" max="230" step="0.1" inputmode="decimal" required></label>
+              <label>性别（代谢公式）<select id="health-sex" required><option value="">请选择</option><option value="m">男</option><option value="f">女</option></select></label>
+              <label>参考体重（kg）<input id="health-weight" type="number" min="30" max="250" step="0.1" inputmode="decimal" placeholder="无身体记录时填写"></label>
+              <label>体重来源<select id="health-weight-mode"><option value="auto">优先同步身体记录</option><option value="manual">使用手动参考体重</option></select></label>
+              <p id="health-weight-source" class="journal-history-meta health-wide"></p>
+              <label class="health-wide">日常活动<select id="health-activity"><option value="1.2">久坐、很少运动</option><option value="1.45">久坐工作＋规律健身</option><option value="1.6">日常活动较多＋规律健身</option><option value="1.75">高活动量</option></select></label>
+              <label class="health-wide">当前目标<select id="health-goal"><option value="maintain">维持塑形</option><option value="cut">减脂保肌</option><option value="gain">增肌增重</option></select></label>
+              <label>步数目标<input id="health-steps-goal" type="number" min="1000" max="30000" step="100" inputmode="numeric" value="4000" required></label>
+              <label>额外饮水（ml）<input id="health-extra-water" type="number" min="0" max="2000" step="50" inputmode="numeric" value="0" required></label>
+              <label class="health-wide health-check"><input id="health-adult" type="checkbox" required>确认适用于一般健康成年人的参考算法</label>
+              <button class="journal-primary health-wide" type="submit">保存个人目标</button>
+            </form>
+            <p class="journal-history-meta">热量采用固定成人代谢参数估算，非实测消耗；活动系数和目标热量可按实际趋势调整。特殊健康状况、妊娠及哺乳期不适用。</p>
+          </details>
+          <div id="health-summary" class="health-summary" aria-live="polite"></div>
+        </section>
+        <section class="journal-card health-card">
+          <div class="journal-card-head"><h3>每日记录</h3><input id="health-day" aria-label="记录日期" type="date"></div>
+          <p class="journal-history-meta" id="health-day-note"></p>
+          <div class="health-water"><div><span class="journal-history-meta">快捷饮水</span><div id="health-water-count" class="health-water-count">未记录</div></div><div class="health-water-actions">
+            <button type="button" data-water="100" class="journal-quiet">＋100</button><button type="button" data-water="250" class="journal-quiet">＋250</button><button type="button" data-water="500" class="journal-quiet">＋500</button><button type="button" data-water="555" class="journal-quiet">＋555</button><button type="button" id="health-undo" class="journal-quiet">撤销</button></div></div>
+          <form id="health-log" class="health-fields">
+            ${metrics.map(([id,label,unit,max,step]) => '<label>'+label+'（'+unit+'）<input id="health-log-'+id+'" type="number" min="0" max="'+max+'" step="'+step+'" inputmode="decimal" placeholder="未记录"><span class="health-field-target" id="health-target-'+id+'"></span></label>').join('')}
+            <button class="journal-primary health-wide" type="submit">保存当天记录</button>
+          </form>
+          <p class="journal-history-meta">留空表示未记录，并非零摄入。当前版本支持每日汇总手动登记；饮水快捷登记即时保存。</p>
+        </section>
+        <section class="journal-card health-card"><div class="journal-card-head"><h3>近7天记录</h3><button type="button" class="journal-quiet" id="health-export">导出备份</button></div><div id="health-history"></div><p class="journal-history-meta">仅保存于当前浏览器，尚未接入云端；不同训练人按档案分别保存，但共享设备并非私人登录隔离。</p></section>`;
+      let active = '', selectedDay = '', state = {}, current = null, storageOk = true, waterUndo = null;
+      const safe = n => typeof n === 'number' && Number.isFinite(n);
+      const fmt = n => Math.round(n*10)/10 + '';
+      function load() {
+        try { const raw = localStorage.getItem(key); const parsed = raw ? JSON.parse(raw) : {}; if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') throw Error(); storageOk = true; return parsed; }
+        catch { storageOk = false; return {}; }
+      }
+      function message(s, error=false) { el('error').textContent=s; el('error').dataset.state=error?'error':'success'; }
+      function save() { if (!storageOk) {message('本地记录无法读取，已暂停写入以保护原数据。',true);return false;} try { localStorage.setItem(key,JSON.stringify(state)); return true; } catch {message('保存失败，请检查浏览器存储空间。',true);return false;} }
+      function profile() { return state[active]?.profile || null; }
+      function records() { return state[active]?.records || {}; }
+      function slot() { if (!Object.prototype.hasOwnProperty.call(state,active)) state[active]={profile:null,records:{}}; return state[active]; }
+      function weightInfo(p) {
+        if (!p) return {value:null,label:'请先完成个人目标设置'};
+        const rows = data.bodyStats.filter(b=>b.profileId===active && safe(b.weight)&&b.weight>=30&&b.weight<=250&&b.day<=localDate()).sort((a,b)=>b.day.localeCompare(a.day));
+        if(p.weightMode!=='manual' && rows.length){const today=new Date(localDate()+'T12:00:00');today.setDate(today.getDate()-6);const recent=rows.filter(b=>b.day>=localDate(today));if(recent.length>=7){return {value:recent.reduce((a,b)=>a+b.weight,0)/recent.length,label:'近7日体重平均值'};}return {value:rows[0].weight,label:'身体记录 · '+rows[0].day};}
+        return {value:safe(p.weight)?p.weight:null,label:'手动参考体重'};
+      }
+      function calculate(p,w) {
+        if(!p || !p.adult || !safe(w)||w<30||w>250||!safe(p.height)||p.height<120||p.height>230||!['m','f'].includes(p.sex)||![1.2,1.45,1.6,1.75].includes(p.activity)||!['maintain','cut','gain'].includes(p.goal))return null;
+        const bmr=10*w+6.25*p.height-5*30+(p.sex==='m'?5:-161);
+        const energy=Math.round((bmr*p.activity+({maintain:0,cut:-200,gain:150}[p.goal]))/50)*50;
+        const protein=Math.round(w*1.8),fat=Math.round(energy*.3/9),carb=Math.round((energy-4*protein-9*fat)/4);
+        if(energy<1200||carb<0)return null;
+        return {energy,protein,carb,fat,bmr:Math.round(bmr),water:(p.sex==='m'?1700:1500)+(p.extraWater||0),sleep:8,steps:p.steps||4000,vegetables:400,fruit:250,fiber:28,w:Math.round(w*10)/10,proteinLow:Math.round(w*1.6),proteinHigh:Math.round(w*2)};
+      }
+      function fillSettings() {
+        const p=profile()||{};
+        for(const [id,val] of Object.entries({height:p.height??'',sex:p.sex??'',weight:p.weight??'','weight-mode':p.weightMode||'auto',activity:p.activity||1.45,goal:p.goal||'maintain','steps-goal':p.steps||4000,'extra-water':p.extraWater??0})) el(id).value=String(val);
+        el('adult').checked=!!p.adult;
+        el('settings').open=!profile();
+      }
+      function renderTargets() {
+        const info=weightInfo(profile());
+        el('weight-source').textContent=info.value==null?'暂无有效体重，请填写参考体重或先记录身体数据。':info.label+' · '+fmt(info.value)+' kg';
+        current=calculate(profile(),info.value);
+        const saved=records()[selectedDay];
+        const target=selectedDay===localDate()?current:(saved?.target??null);
+        const summary=el('summary');summary.replaceChildren();
+        if(!current){summary.append(node('p','journal-history-meta','完成个人目标设置后，将自动计算每日营养。'));}else{
+          const dataRows=[['热量',current.energy,'kcal'],['蛋白质',current.protein,'g'],['碳水',current.carb,'g'],['脂肪',current.fat,'g'],['饮水',current.water,'ml'],['睡眠','7–9','小时']];
+          for(const [name,value,unit] of dataRows){const item=node('div','health-metric');item.append(node('span','journal-history-meta',name),node('strong','health-number',String(value)),node('small','journal-history-meta',unit));summary.append(item);}
+          const desc=node('p','journal-history-meta health-wide','参考体重 '+fmt(current.w)+' kg · 蛋白质范围 '+current.proteinLow+'–'+current.proteinHigh+' g · 热量为初始估算');summary.append(desc);
+        }
+        for(const [id,,unit] of metrics){let label='';if(target){label=id==='sleep'?'参考 7–9 小时':id==='protein'?'参考 '+target.proteinLow+'–'+target.proteinHigh+' g':id==='vegetables'?'参考 300–500 g':id==='fruit'?'参考 200–350 g':id==='fiber'?'参考 25–30 g':'参考 '+fmt(target[id])+' '+unit;}el('target-'+id).textContent=label;}
+      }
+      function updateWater() { const raw=el('log-water').value;el('water-count').textContent=raw===''?'未记录':raw+' ml';el('undo').disabled=!waterUndo; }
+      function loadDay() {const row=records()[selectedDay]?.values||{};for(const [id] of metrics)el('log-'+id).value=safe(row[id])?String(row[id]):'';waterUndo=null;el('day-note').textContent=selectedDay===localDate()?'今天 · 数据留空可稍后补录':'历史记录 · 保留原目标快照';updateWater();renderTargets();}
+      function history() {
+        const target=el('history');target.replaceChildren();
+        const dates=Object.keys(records()).filter(d=>d<=localDate()).sort().reverse().slice(0,7);
+        if(!dates.length){target.append(node('p','journal-history-meta','还没有健康记录'));return;}
+        for(const d of dates){const row=records()[d].values||{};const b=node('button','journal-quiet health-history-row');b.type='button';b.append(node('strong',null,d),node('span','journal-history-meta',[safe(row.energy)?row.energy+' kcal':'',safe(row.protein)?row.protein+'g 蛋白':'',safe(row.water)?row.water+'ml 水':'',safe(row.sleep)?row.sleep+'h 睡眠':''].filter(Boolean).join(' · ')||'其他指标'));b.addEventListener('click',()=>{selectedDay=d;el('day').value=d;loadDay();});target.append(b);}
+      }
+      function render() {
+        if(!person()||!canRecord()){root.hidden=true;return;}
+        root.hidden=false;
+        const id=person().id;
+        if(id!==active){active=id;state=load();selectedDay=localDate();el('day').max=localDate();el('day').value=selectedDay;el('person').textContent=person().name+' · 独立档案';fillSettings();loadDay();history();if(!storageOk)message('本地记录无法读取，已暂停写入。',true);else message('');}
+        else {el('day').max=localDate();renderTargets();}
+      }
+      el('profile').addEventListener('submit',e=>{
+        e.preventDefault();if(!active||!canRecord()||!storageOk)return;
+        const p={height:el('height').valueAsNumber,sex:el('sex').value,weight:el('weight').value===''?null:el('weight').valueAsNumber,weightMode:el('weight-mode').value,activity:Number(el('activity').value),goal:el('goal').value,steps:el('steps-goal').valueAsNumber,extraWater:el('extra-water').valueAsNumber,adult:el('adult').checked};
+        if(!calculate(p,weightInfo(p).value)){message('请补齐有效身体参数；当前组合不适用时请调整目标。',true);return;}
+        const entry=slot(), previous=entry.profile;entry.profile=p;if(!save()){entry.profile=previous;return;}el('settings').open=false;renderTargets();message('个人目标已保存。');
+      });
+      function persistValues(values){if(!active||!canRecord()||!storageOk)return false;const rec=slot().records;const old=rec[selectedDay];if(!Object.keys(values).length)delete rec[selectedDay];else rec[selectedDay]={values,target:selectedDay===localDate()?current:(old?.target??null)};if(!save()){if(old)rec[selectedDay]=old;else delete rec[selectedDay];return false;}history();return true;}
+      el('log').addEventListener('submit',e=>{e.preventDefault();const values={};for(const [id] of metrics){const input=el('log-'+id);if(input.value!==''&&safe(input.valueAsNumber))values[id]=input.valueAsNumber;}if(persistValues(values)){waterUndo=null;updateWater();message('当天健康记录已保存。');}});
+      root.querySelectorAll('[data-water]').forEach(b=>b.addEventListener('click',()=>{const field=el('log-water'),prev=field.value,prior=records()[selectedDay]?.values||{};const base=prev===''?0:field.valueAsNumber;if(!safe(base)||base<0||base+Number(b.dataset.water)>10000){message('请检查饮水记录。',true);return;}const next=base+Number(b.dataset.water);if(persistValues({...prior,water:next})){waterUndo={previous:prior.water??null,field:prev};field.value=next;updateWater();message('饮水已记录。');}}));
+      el('undo').addEventListener('click',()=>{if(!waterUndo)return;const values={...(records()[selectedDay]?.values||{})};if(waterUndo.previous==null)delete values.water;else values.water=waterUndo.previous;if(persistValues(values)){el('log-water').value=waterUndo.field;waterUndo=null;updateWater();message('已撤销上次快捷饮水。');}});
+      el('log-water').addEventListener('input',()=>{waterUndo=null;updateWater();});
+      el('day').addEventListener('change',()=>{const d=el('day').value;if(!d||d>localDate()){el('day').value=selectedDay;return;}selectedDay=d;loadDay();});
+      el('export').addEventListener('click',()=>{if(!active||!canRecord()||!storageOk)return;const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify({version:1,profile:profile(),records:records()},null,2)],{type:'application/json'}));a.href=url;a.download='health-'+localDate()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+      return {render};
+    })();
 
     const measurements = GymMeasurements.mount({
       element: get('measurements'),
@@ -1560,12 +1687,13 @@
       renderHistory();
       plans.render();
       measurements.render();
+      if (pane === 'health') health.render();
     }
 
     function showPane(next) {
       if (pane === next) return;
       pane = next;
-      for (const [key, panel] of [['log', 'log'], ['plan', 'plan-panel'], ['history', 'history-panel'], ['measurements', 'measurements']]) {
+      for (const [key, panel] of [['log', 'log'], ['plan', 'plan-panel'], ['history', 'history-panel'], ['measurements', 'measurements'], ['health', 'health']]) {
         get('show-' + key).setAttribute('aria-pressed', String(pane === key));
         get(panel).hidden = pane !== key;
       }
@@ -1888,6 +2016,10 @@
       if (pane === 'measurements') return;
       showPane('measurements');
       measurements.render();
+    });
+    get('show-health').addEventListener('click', () => {
+      showPane('health');
+      health.render();
     });
     get('open-sport').addEventListener('click', () => openSportForm());
     get('close-sport').addEventListener('click', closeSportForm);
