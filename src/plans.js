@@ -54,13 +54,13 @@
         1: {
           title: '下肢A：臀腿＋核心',
           category: '腿',
-          note: '周一下肢共同轮换前 3 项，随后独立补提踵与死虫式核心（共 9 正式组）。',
+          note: '周一下肢共同轮换前 3 项，随后独立练提踵与平板支撑（共 9 正式组）。',
           moves: [
             { id: 'preset:leg-press', name: '倒蹬', target: '2 组 × 10–12 次', group: 'shared' },
             { id: 'equipment:eq-41', name: '俯卧腿弯举', target: '2 组 × 10–15 次', group: 'shared' },
             { id: 'equipment:eq-16', name: '器械臀桥', target: '2 组 × 10–15 次', group: 'shared' },
             { id: 'equipment:eq-12', name: '提踵', target: '2 组 × 12–15 次', group: 'solo' },
-            { id: 'preset:dead-bug', name: '死虫式', target: '1 组 × 每侧 10 次', group: 'solo' },
+            { id: 'preset:plank', name: '平板支撑', target: '1 组 × 30–45 秒', group: 'solo' },
           ],
           isFreeDay: false,
         },
