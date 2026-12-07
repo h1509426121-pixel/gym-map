@@ -37,6 +37,7 @@ try{
  await page.locator('#journal-picker-list button[data-movement-id]').first().click();
  await el('journal-set-form').waitFor({state:'visible'});
  assert.equal(await el('journal-reps').inputValue(),'12');
+ assert.equal(await el('journal-mode-options').getAttribute('open'),null);
  if(await el('journal-weight').isEnabled())await el('journal-weight').fill('25');
  await el('journal-save-set').click();
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sets.length===1);
@@ -61,6 +62,13 @@ try{
  assert.match(await el('journal-entry-heading').textContent(),/卧推/);
  assert.equal(await el('journal-reps').inputValue(),'9');
  await el('journal-undo').waitFor({state:'visible'});
+ // An explicitly typed dumbbell movement should not require a weighing-method choice.
+ await el('journal-open-picker').click();
+ await el('journal-movement-search').fill('哑铃锤式弯举');
+ await page.locator('#journal-picker-list button[data-movement-id]').first().click();
+ assert.equal(await el('journal-mode').inputValue(),'dumbbell');
+ assert.equal(await el('journal-mode-options').isVisible(),false);
+ assert.equal(await el('journal-weight-label').textContent(),'每只（kg）');
  await el('view-data').click();
  await el('journal-week-report-content').waitFor({state:'visible'});
  assert.match(await el('journal-week-report-content').textContent(),/1 组/);
