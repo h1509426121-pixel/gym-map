@@ -455,7 +455,7 @@
             <details class="journal-set-extras"><summary>剩余次数 RIR（选填）</summary><div class="journal-field"><label for="journal-rir">还能做几次</label><input id="journal-rir" type="number" min="0" max="10" step="1" inputmode="numeric" placeholder="未记录"></div></details>
             <div id="journal-actions-slot">
               <div id="journal-entry-dock" class="journal-entry-dock" hidden>
-                <p class="journal-record-context" id="journal-record-context"></p>
+                <div class="journal-dock-context"><p class="journal-record-context" id="journal-record-context"></p><button class="journal-quiet journal-dock-switch" type="button" id="journal-dock-switch" hidden></button></div>
                 <div class="journal-actions journal-entry-actions">
                   <button class="journal-primary" id="journal-save-set" type="submit" form="journal-set-form">完成第 1 组</button>
                   <button class="journal-quiet" id="journal-cancel-edit" type="button" hidden>取消编辑</button>
@@ -2074,6 +2074,12 @@
       const date = day === localDate() ? '今天' : dateLabel(day);
       const point = points.get(sourceId);
       get('record-context').textContent = [name, date, point?.code ?? '未标器械'].join(' · ');
+      const otherProfiles = activeProfiles().filter(p => p.id !== profileId);
+      const quickSwitch = get('dock-switch');
+      const other = otherProfiles.length === 1 && canRecord() && !selectedSet ? otherProfiles[0] : null;
+      quickSwitch.hidden = !other;
+      quickSwitch.dataset.profileId = other?.id ?? '';
+      quickSwitch.textContent = other ? '切到' + other.name : '';
       const action = selectedSet ? '保存修改' : `保存第 ${activeSets().length + 1} 组`;
       controls['save-set'].textContent = `为${name}${day === localDate() ? '' : `补记 ${date} `}${action}`;
     }
@@ -2556,6 +2562,14 @@
       if (!saved) return;
       controls['movement-form'].reset();
       chooseMovement(item.id, pickerPoint?.id);
+    });
+    get('dock-switch').addEventListener('click', () => {
+      const id = get('dock-switch').dataset.profileId;
+      if (savingSet || pendingCount || selectedSet || !activeProfiles().some(p => p.id === id)) return;
+      selectProfile(id);
+      historyMove = '';
+      resetChoice();
+      revealEntry();
     });
     controls.profile.addEventListener('click', event => {
       const button = event.target.closest('button[data-profile-id]');
