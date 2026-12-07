@@ -306,6 +306,10 @@
 
     element.innerHTML = `
       <div class="journal-toolbar">
+        <div class="journal-profile">
+          <div id="journal-profile" class="journal-profile-choices" role="group" aria-label="训练人"></div>
+          <button class="journal-quiet" type="button" id="journal-manage-profiles" aria-label="管理训练人" aria-haspopup="dialog">管理</button>
+        </div>
         <nav class="journal-tabs" aria-label="训练记录">
           <button id="journal-show-log" type="button" aria-pressed="true" aria-controls="journal-log">记训练</button>
           <button id="journal-show-plan" type="button" aria-pressed="false" aria-controls="journal-plan-panel">周计划</button>
@@ -313,10 +317,6 @@
           <button id="journal-show-measurements" type="button" aria-pressed="false" aria-controls="journal-measurements">身体</button>
           <button id="journal-show-health" type="button" aria-pressed="false" aria-controls="journal-health" hidden>健康</button>
         </nav>
-        <div class="journal-profile">
-          <div id="journal-profile" class="journal-profile-choices" role="group" aria-label="训练人"></div>
-          <button class="journal-quiet" type="button" id="journal-manage-profiles" aria-label="管理训练人" aria-haspopup="dialog">管理</button>
-        </div>
       </div>
       <dialog class="journal-picker journal-profile-manager" id="journal-profile-manager" aria-labelledby="journal-profile-manager-title">
         <div class="journal-picker-head">
@@ -455,7 +455,7 @@
             <details class="journal-set-extras"><summary>剩余次数 RIR（选填）</summary><div class="journal-field"><label for="journal-rir">还能做几次</label><input id="journal-rir" type="number" min="0" max="10" step="1" inputmode="numeric" placeholder="未记录"></div></details>
             <div id="journal-actions-slot">
               <div id="journal-entry-dock" class="journal-entry-dock" hidden>
-                <div class="journal-dock-context"><p class="journal-record-context" id="journal-record-context"></p><button class="journal-quiet journal-dock-switch" type="button" id="journal-dock-switch" hidden></button></div>
+                <div class="journal-dock-context"><p class="journal-record-context" id="journal-record-context"></p><div class="journal-dock-people" id="journal-dock-switch" role="group" aria-label="切换训练人" hidden></div></div>
                 <div class="journal-actions journal-entry-actions">
                   <button class="journal-primary" id="journal-save-set" type="submit" form="journal-set-form">完成第 1 组</button>
                   <button class="journal-quiet" id="journal-cancel-edit" type="button" hidden>取消编辑</button>
@@ -2079,12 +2079,18 @@
       const date = day === localDate() ? '今天' : dateLabel(day);
       const point = points.get(sourceId);
       get('record-context').textContent = [name, date, point?.code ?? '未标器械'].join(' · ');
-      const otherProfiles = activeProfiles().filter(p => p.id !== profileId);
+      const profiles = activeProfiles();
       const quickSwitch = get('dock-switch');
-      const other = otherProfiles.length === 1 && canRecord() && !selectedSet ? otherProfiles[0] : null;
-      quickSwitch.hidden = !other;
-      quickSwitch.dataset.profileId = other?.id ?? '';
-      quickSwitch.textContent = other ? '切到' + other.name : '';
+      quickSwitch.hidden = profiles.length < 2 || !canRecord() || Boolean(selectedSet);
+      const signature = JSON.stringify([profileId, profiles.map(p => [p.id,p.name])]);
+      if (quickSwitch.dataset.signature !== signature) {
+        quickSwitch.dataset.signature = signature;
+        quickSwitch.replaceChildren(...profiles.map(profile => {
+          const button = rowButton(profile.name, 'profileId', profile.id);
+          button.setAttribute('aria-pressed', String(profile.id === profileId));
+          return button;
+        }));
+      }
       const action = selectedSet ? '保存修改' : `保存第 ${activeSets().length + 1} 组`;
       controls['save-set'].textContent = `为${name}${day === localDate() ? '' : `补记 ${date} `}${action}`;
     }
@@ -2568,9 +2574,9 @@
       controls['movement-form'].reset();
       chooseMovement(item.id, pickerPoint?.id);
     });
-    get('dock-switch').addEventListener('click', () => {
-      const id = get('dock-switch').dataset.profileId;
-      if (savingSet || pendingCount || selectedSet || !activeProfiles().some(p => p.id === id)) return;
+    get('dock-switch').addEventListener('click', event => {
+      const id = event.target.closest('button[data-profile-id]')?.dataset.profileId;
+      if (!id || id === profileId || savingSet || pendingCount || selectedSet || !activeProfiles().some(p => p.id === id)) return;
       selectProfile(id);
       historyMove = '';
       resetChoice();
@@ -2578,7 +2584,7 @@
     });
     controls.profile.addEventListener('click', event => {
       const button = event.target.closest('button[data-profile-id]');
-      if (!button || button.dataset.profileId === profileId) return;
+      if (!button || button.dataset.profileId === profileId || savingSet || pendingCount || !activeProfiles().some(p => p.id === button.dataset.profileId)) return;
       selectProfile(button.dataset.profileId);
       historyMove = '';
       resetChoice();
