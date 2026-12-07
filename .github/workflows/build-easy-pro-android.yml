@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - easy-pro-android
+      - easy-pro-android-insets-20261207
 permissions:
   contents: read
 jobs:
@@ -45,14 +46,14 @@ jobs:
           cordova build android --release -- --packageType=apk
           # Cordova prepare may replace assets; verify the bootstrap really made it into the APK.
           mkdir -p "$GITHUB_WORKSPACE/apk-output"
-          cp platforms/android/app/build/outputs/apk/release/app-release-unsigned.apk "$GITHUB_WORKSPACE/apk-output/Easy-Pro-v3.1.0-unsigned.apk"
+          cp platforms/android/app/build/outputs/apk/release/app-release-unsigned.apk "$GITHUB_WORKSPACE/apk-output/Easy-Pro-v3.1.1-unsigned.apk"
           python3 -c 'import zipfile; z=zipfile.ZipFile("platforms/android/app/build/outputs/apk/release/app-release-unsigned.apk"); assert b"3.1.0" in z.read("assets/www/bootstrap/index.html")'
           cp "$ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar" "$GITHUB_WORKSPACE/apk-output/apksigner.jar"
-          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$GITHUB_WORKSPACE/apk-output/Easy-Pro-v3.1.0-unsigned.apk"
-          ! "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$GITHUB_WORKSPACE/apk-output/Easy-Pro-v3.1.0-unsigned.apk" | grep -q application-debuggable
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$GITHUB_WORKSPACE/apk-output/Easy-Pro-v3.1.0-unsigned.apk" | head -15
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$GITHUB_WORKSPACE/apk-output/Easy-Pro-v3.1.1-unsigned.apk"
+          ! "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$GITHUB_WORKSPACE/apk-output/Easy-Pro-v3.1.1-unsigned.apk" | grep -q application-debuggable
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$GITHUB_WORKSPACE/apk-output/Easy-Pro-v3.1.1-unsigned.apk" | head -15
           cd "$GITHUB_WORKSPACE/apk-output"
-          sha256sum Easy-Pro-v3.1.0-unsigned.apk > SHA256SUMS.txt
+          sha256sum Easy-Pro-v3.1.1-unsigned.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: Easy-Pro-Release-Unsigned-And-Signer
