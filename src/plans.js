@@ -485,7 +485,7 @@
     function formatProgressText(progress) {
       if (!progress) return '';
       const parts = [];
-      if (progress.setCount) parts.push(`已登记 ${progress.moveCount} 个动作 · 正式 ${progress.formalCount??0} 组${progress.warmupCount?` / 热身 ${progress.warmupCount} 组`:''}${progress.unknownCount?` / 未分类 ${progress.unknownCount} 组`:''}`);
+      if (progress.setCount) parts.push(`已登记 ${progress.moveCount} 个动作 · ${progress.setCount} 组`);
       if (progress.sportNames?.length) parts.push(progress.sportNames.join('、'));
       if (progress.bodyLogged) parts.push('已记身体数据');
       return parts.join(' · ');
