@@ -38,3 +38,6 @@ Suppress redundant auto-fill hints and hide repeat when fields already match a c
 ## 3.2.3 recording accuracy candidate
 Optional nutrition settings estimate age from birth year (up to one year error); no name-based health seed, no rewriting saved targets. Body drafts persist per person/date with original baseline and non-overwrite backup; correct local vs cloud status. Avoid ambiguous machine guesses; remember explicitly selected weighing method per point/action. Optional sport intensity; no forced keyboard. Indexed read paths and sync backoff respected. Existing personal plans, authoritative schema and cloud unchanged. Tests and public verification required.
 Indexed arrays remain in insertion order; history sorting copies them. The compact equipment label reopens the selector when the user wants to record without that point.
+
+## 3.3.0 Scheme C candidate (not released)
+Settings flow, compact top sync, semantic theme foundation, bounded map, health dates and draft cleanup, same-session rep inheritance, progress and save labels, compact health entries. Schema and cloud unchanged. See docs/scheme-c-3.3.md.

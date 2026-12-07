@@ -26,7 +26,7 @@
             <h2 id="journal-measurements-title" tabindex="-1">身体数据</h2>
             <p class="journal-history-meta" id="measure-person"></p>
           </div>
-          <span class="journal-badge" id="measure-sync-badge">${writeEntry ? '云端同步 · 本地缓存' : '仅保存在此浏览器'}</span>
+          <span class="journal-badge" id="measure-sync-badge">${writeEntry ? '本机保存 · 训练与体测同步见顶部' : '仅保存在此浏览器'}</span>
         </div>
         <form class="journal-form" id="measure-form">
           <div class="journal-field">

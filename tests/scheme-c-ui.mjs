@@ -1,0 +1,171 @@
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {mkdir,writeFile} from 'node:fs/promises';
+
+const ROOT='http://127.0.0.1:8765', BASE='http://127.0.0.1:8766', OUT='test-artifacts/scheme-c';
+const legacy={id:'legacy-set',day:'2020-01-01',profileId:'fixture-a',movementId:'preset:bench-press',movementName:'平板杠铃卧推',mode:'total',weight:20,reps:null,equipmentId:'',perSide:false,setType:'unknown',updatedAt:'legacy-revision',extraLegacyField:'preserve'};
+const fixture={profiles:[{id:'self',name:'我'},{id:'fixture-a',name:'测试甲',planTemplate:'he'},{id:'fixture-b',name:'测试乙',planTemplate:'yu'}],movements:[],sets:[legacy],activities:[],sports:[],bodyStats:[],plans:[],correctionBackups:[]};
+const servers=[];
+let browser;
+const checks=[];
+const log=(message)=>{checks.push(message);console.log(message);};
+async function serve(dir,port){
+ const proc=spawn('python3',['-m','http.server',String(port),'--bind','127.0.0.1','--directory',dir],{stdio:'ignore'});
+ servers.push(proc);
+ for(let i=0;i<40;i++){try{if((await fetch('http://127.0.0.1:'+port+'/')).ok)return;}catch{}await new Promise(r=>setTimeout(r,150));}
+ throw Error('Fixture server failed');
+}
+async function context(origin,width,height,options={}){
+ const ctx=await browser.newContext({viewport:{width,height},isMobile:true,deviceScaleFactor:1,hasTouch:true,serviceWorkers:'block',...options});
+ await ctx.route('**/*',route=>{
+  const u=new URL(route.request().url());
+  if(u.origin===origin)return route.continue();
+  if(u.pathname.endsWith('/rpc/gym_pull'))return route.fulfill({json:{items:[],server_seq:0}});
+  if(u.pathname.endsWith('/rpc/gym_push'))return route.fulfill({json:{ok:true}});
+  return route.abort();
+ });
+ await ctx.addInitScript(data=>{
+  if(localStorage.getItem('gym-map-training-v1'))return;
+  localStorage.setItem('gym-map-training-v1',JSON.stringify(data));
+  localStorage.setItem('gym-map-selected-trainee','fixture-a');
+  localStorage.setItem('gym-map-sync-connected-v1','1');
+  localStorage.setItem('gym-map-measurements-migrated-v1','1');
+ },fixture);
+ return ctx;
+}
+const views=['journal','plan','data','health','map'];
+async function ready(page,origin){await page.goto(origin+'/');await page.waitForFunction(()=>window.EasyBoot?.readyState===true);await page.locator('#view-journal').waitFor({state:'visible'});}
+async function switchView(page,id){await page.locator('#view-'+id).click();assert.equal(await page.locator('#view-'+id).getAttribute('aria-pressed'),'true');}
+async function geometry(page,width,height,desc){
+ const result=await page.evaluate(()=>{
+  const app=document.querySelector('.app'), main=document.querySelector('.main'), footer=document.querySelector('#journal-person-dock');
+  const f=footer.getBoundingClientRect(),m=main.getBoundingClientRect(),a=app.getBoundingClientRect();
+  const ids=['journal','map-panel','journal-person-dock','journal-profile','easy-settings-dialog','journal-sync','journal-plan-panel','journal-health','journal-history-panel'];
+  return {scroll:document.documentElement.scrollWidth,inner:innerWidth,footer:[f.left,f.top,f.right,f.bottom],main:[m.top,m.bottom],app:[a.top,a.bottom],dups:ids.filter(id=>document.querySelectorAll('#'+id).length!==1)};
+ });
+ assert.ok(result.scroll<=result.inner+1,desc+' horizontal overflow '+JSON.stringify(result));
+ assert.deepEqual(result.dups,[],desc+' duplicate roots');
+ assert.ok(result.footer[0]>=-1&&result.footer[2]<=width+1,desc+' footer clipped');
+ assert.ok(result.footer[3]<=height+2,desc+' footer below viewport '+JSON.stringify(result));
+ assert.ok(result.main[1]<=result.footer[1]+2,desc+' footer overlaps main');
+}
+async function contrast(page){
+ const pairs=[['--text-primary','--bg-surface-1',4.5],['--text-secondary','--bg-surface-1',4.5],['--text-tertiary','--bg-surface-2',4.5],['--accent-on-primary','--accent-primary',4.5],['--profile-active-text','--profile-active-bg',4.5],['--color-success','--bg-surface-1',4.5],['--color-warning','--bg-surface-1',4.5],['--control-border','--bg-surface-1',3]];
+ const ratios=await page.evaluate(pairs=>{
+  const cs=getComputedStyle(document.documentElement),lum=hex=>{let h=hex.trim().replace('#','');if(h.length===3)h=h.split('').map(x=>x+x).join('');const rgb=h.match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]};
+  return pairs.map(([a,b,min])=>{const x=lum(cs.getPropertyValue(a)),y=lum(cs.getPropertyValue(b));return {a,b,min,ratio:(Math.max(x,y)+.05)/(Math.min(x,y)+.05)}});
+ },pairs);
+ for(const pair of ratios)assert.ok(pair.ratio>=pair.min,JSON.stringify(pair));
+ return ratios;
+}
+async function settings(page,shot){
+ await page.locator('#easy-open-settings').click();
+ const dialog=page.locator('#easy-settings-dialog');
+ await dialog.waitFor({state:'visible'});
+ for(const id of ['easy-diagnostic-panel','easy-trash-panel','easy-snapshot-panel','easy-restore-panel']){
+  const detail=page.locator('#'+id);if(await detail.getAttribute('open')===null)await detail.locator('summary').click();
+ }
+ const result=await page.locator('#easy-settings-scroll').evaluate(s=>{
+  const cards=[...s.querySelectorAll(':scope>.journal-card')],head=document.querySelector('#easy-settings-dialog .journal-picker-head').getBoundingClientRect();
+  const bounds=s.getBoundingClientRect();
+  return {overlap:cards.some((c,i)=>i>0&&c.getBoundingClientRect().top<cards[i-1].getBoundingClientRect().bottom-1),headOverlap:head.bottom>bounds.top+1,scroll:s.scrollHeight>s.clientHeight};
+ });
+ assert.equal(result.overlap,false);assert.equal(result.headOverlap,false);assert.equal(result.scroll,true);
+ if(shot){await page.locator('#easy-settings-scroll').evaluate(s=>s.scrollTop=0);await page.screenshot({path:shot});}
+ await page.locator('#easy-close-settings').click();
+}
+try{
+ await mkdir(OUT,{recursive:true});
+ await serve('dist',8765);
+ browser=await chromium.launch({headless:true});
+ for(const [width,height] of [[320,640],[360,800],[390,844],[430,932]]){
+  const ctx=await context(ROOT,width,height);const page=await ctx.newPage();const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await ready(page,ROOT);
+  for(const theme of ['light','dark']){
+   await page.evaluate(theme=>{document.documentElement.dataset.theme=theme;localStorage.setItem('easy-pro-theme',theme)},theme);
+   const ratios=await contrast(page);
+   for(const view of views){
+    await switchView(page,view);
+    await geometry(page,width,height,width+' '+theme+' '+view);
+    if(width===390)await page.screenshot({path:OUT+'/after-'+theme+'-'+view+'.png'});
+   }
+   await settings(page,width===390?OUT+'/after-'+theme+'-settings.png':null);
+   log(width+'px '+theme+': five views, footer, unique roots, settings, '+ratios.length+' contrast pairs passed');
+  }
+  await page.emulateMedia({colorScheme:'dark'});await page.evaluate(()=>document.documentElement.dataset.theme='system');
+  await contrast(page);assert.deepEqual(errors,[]);
+  await ctx.close();
+ }
+ // Separate stateful fixture: old missing reps must survive new records and person/date switches.
+ const ctx=await context(ROOT,390,844);const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await ready(page,ROOT);
+ const el=id=>page.locator('#'+id);
+ await el('journal-open-picker').click();await el('journal-movement-search').fill('平板杠铃卧推');
+ await page.locator('#journal-picker-list button[data-movement-id]').first().click();
+ assert.equal(await el('journal-reps').inputValue(),'12');
+ if(await el('journal-weight').isEnabled())await el('journal-weight').fill('25');
+ await el('journal-reps').fill('9');
+ for(let i=1;i<=4;i++){
+  await el('journal-save-set').click();
+  await page.waitForFunction(n=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sets.filter(x=>x.id!=='legacy-set').length===n,i);
+  assert.equal(await el('journal-reps').inputValue(),'9');
+ }
+ const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sets);
+ assert.deepEqual(saved.find(x=>x.id==='legacy-set'),legacy);
+ assert.equal(new Set(saved.map(x=>x.id)).size,5);assert.equal(saved.filter(x=>x.id!=='legacy-set'&&x.profileId==='fixture-a'&&x.reps===9).length,4);
+ await page.screenshot({path:OUT+'/after-recording.png'});
+ await switchView(page,'map');
+ await page.locator('#journal-profile button[data-profile-id="fixture-b"]').click();
+ assert.equal(await page.locator('#journal-profile button[data-profile-id="fixture-b"]').getAttribute('aria-pressed'),'true');
+ await el('search').fill('器械提踵');
+ await page.locator('#search-results button[data-equipment-id]').first().click();
+ assert.match(await el('details-record-context').textContent(),/测试乙/);
+ await page.locator('#journal-profile button[data-profile-id="fixture-a"]').click();
+ assert.match(await el('details-record-context').textContent(),/测试甲/);
+ await switchView(page,'health');
+ await el('health-day').fill('2020-01-02');await el('health-day').dispatchEvent('change');
+ await page.locator('[data-water="100"]').click();
+ const waterKey='gym-map-health-local-v1:day:fixture-a:2020-01-02';
+ assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).values.water,waterKey),100);
+ assert.match(await el('health-day-note').textContent(),/2020-01-02/);
+ await el('health-water-pref').locator('..').locator('summary').click();
+ await el('health-water-capacity').fill('350');
+ await el('health-water-pref').locator('button[type="submit"]').click();
+ assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).values.water,waterKey),100);
+ await el('health-custom-water').click();
+ assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).values.water,waterKey),450);
+ await el('health-undo').click();
+ assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).values.water,waterKey),100);
+ await page.locator('#journal-profile button[data-profile-id="fixture-b"]').click();
+ assert.equal(await el('health-custom-water').isVisible(),false);
+ assert.equal(await page.evaluate(()=>localStorage.getItem('gym-map-health-local-v1:day:fixture-b:2020-01-02')),null);
+ await page.locator('#journal-profile button[data-profile-id="fixture-a"]').click();
+ assert.equal(await el('health-custom-water').isVisible(),true);
+ await page.reload();await switchView(page,'health');
+ await el('health-day').fill('2020-01-02');await el('health-day').dispatchEvent('change');
+ assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).values.water,waterKey),100);
+ assert.equal(await el('health-custom-water').isVisible(),true);
+ await switchView(page,'data');
+ // Legacy and current rows retain access to actions and exports.
+ await page.locator('.journal-history-row-menu').first().locator('summary').click();
+ assert.ok(await page.locator('.journal-history-row-menu[open] [data-edit]').first().isVisible());
+ await page.locator('.journal-export-panel summary').click();assert.equal(await el('journal-export-all').isVisible(),true);
+ assert.deepEqual(errors,[]);await ctx.close();
+ log('Four explicit saves, inherited reps, original legacy row unchanged, map person context, historical water preference/undo and restart, history actions passed.');
+ if(process.env.EP_BASELINE_DIST){
+  await serve(process.env.EP_BASELINE_DIST,8766);
+  const before=await context(BASE,390,844);const page=await before.newPage();await ready(page,BASE);
+  for(const theme of ['light','dark']){
+   await page.evaluate(theme=>{document.documentElement.dataset.theme=theme},theme);
+   for(const view of views){await switchView(page,view);await page.screenshot({path:OUT+'/before-'+theme+'-'+view+'.png'});}
+   await page.locator('#easy-open-settings').click();
+   await page.screenshot({path:OUT+'/before-'+theme+'-settings.png'});
+   await page.locator('#easy-close-settings').click();
+  }
+  await before.close();log('Baseline comparison screenshots captured (synthetic fixture).');
+ }
+ await writeFile(OUT+'/results.json',JSON.stringify({status:'passed',checks},null,2)+'\n');
+}catch(error){await writeFile(OUT+'/results.json',JSON.stringify({status:'failed',checks,error:String(error)},null,2)+'\n');throw error;}
+finally{await browser?.close();for(const p of servers)p.kill();}

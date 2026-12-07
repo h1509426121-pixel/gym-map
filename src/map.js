@@ -182,7 +182,7 @@
     byId('details-id').textContent = `编号 ${item.code}`;
     const scope = byId('details-scope');
     scope.hidden = !(activeCategory && item.category !== activeCategory);
-    scope.textContent = scope.hidden ? '' : '也可练';
+    scope.textContent = scope.hidden ? '' : '关联动作';
     byId('details-title').textContent = item.name;
     byId('details-location').textContent = GymCatalog.location(item);
     byId('details-name-status').hidden = item.nameStatus !== '待核';
@@ -255,8 +255,14 @@
     const record = byId('record-equipment');
     record.hidden = storage;
     record.textContent = move ? `记录${move.name}` : '记录训练';
+    renderRecordContext(item,selectedMoveId);
   }
 
+  function renderRecordContext(item,moveId){
+    const target=byId('details-record-context'), context=GymJournal.equipmentContext(item.id,moveId);
+    target.hidden=!context||item.category==='收纳';
+    if(context)target.textContent=[context.personName,context.mode,context.last].filter(Boolean).join(' · ');
+  }
   function findEquipment(query) {
     const tokens = query.normalize('NFKC').toLowerCase().trim().split(/\s+/).filter(Boolean);
     if (!tokens.length) return [];
@@ -316,7 +322,7 @@
     }
     if (activeCategory && item.category !== activeCategory) {
       const related = document.createElement('small');
-      related.textContent = '也可练';
+      related.textContent = '关联动作';
       button.append(related);
     }
     row.append(button);
@@ -480,7 +486,7 @@
     categoryOutline.replaceChildren(outlines);
     byId('map-filter-summary').hidden = !category;
     byId('map-filter-count').textContent = category
-      ? `${GymCatalog.categoryNames[category]} ${primaryCount} 个点位${relatedCount ? ` · ${relatedCount} 个也可练` : ''}` : '';
+      ? `${GymCatalog.categoryNames[category]} ${primaryCount+relatedCount} 个相关点位${relatedCount ? `（含 ${relatedCount} 个关联点位）` : ''}` : '';
   }
 
   function locate(item) {
@@ -591,6 +597,7 @@
     updateNavigation();
   }
   journal.addEventListener('journal-pane',updateNavigation);
+  journal.addEventListener('journal-context',()=>{if(selectedGroup&&!details.hidden)renderRecordContext(equipmentById.get(selectedGroup.id),selectedMoveId);});
   byId('view-map').addEventListener('click', () => {
     setMapRecordDay();
     setView(false);
