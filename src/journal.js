@@ -1535,6 +1535,7 @@
       });
       persistDrafts();
       showValueOrigin(origin);
+      renderRepeatSet();
     }
 
     function restoreDraft() {
@@ -1549,19 +1550,24 @@
       const sameDay=activeSets().filter(comparable),prev=lastDaySets(previous.filter(comparable));
       const sample=sameDay.at(-1)??prev[sameDay.length]??prev.at(-1);
       const timed = Boolean(movement(movementId)?.timed);
-      populate(sample,mode,sameDay.length?'已填入今天上一组的参考值':sample?'已填入上次训练参考':'');
-      if (!timed) {
-        controls.reps.value = '12';
-        showValueOrigin(sample ? '重量沿用训练参考，次数默认 12 次，可修改' : '次数默认 12 次，可修改');
-      }
+      populate(sample,mode);
+      if (!timed) controls.reps.value = '12';
+    }
+
+    function renderRepeatSet() {
+      const repeat=get('repeat-set');
+      const last=activeSets().filter(comparable).at(-1);
+      const weighted=Boolean(weightTypes[controls.mode.value]?.field);
+      const complete=last&&last.reps!=null&&(!weighted||last.weight!=null);
+      const same=complete&&controls.reps.value!==''&&Number(controls.reps.value)===last.reps
+        &&(!weighted||(controls.weight.value!==''&&Number(controls.weight.value)===last.weight));
+      repeat.hidden=!complete||Boolean(selectedSet)||same;
+      if(last)repeat.textContent='沿用上一组 · '+setText(last);
     }
 
     function renderLast() {
       updateSaveLabel();
-      const repeat=get('repeat-set');
-      const last=activeSets().filter(comparable).at(-1);
-      repeat.hidden=!last||Boolean(selectedSet);
-      if(last)repeat.textContent='沿用上一组 · '+setText(last);
+      renderRepeatSet();
       const past = priorSets();
       const comparableSets = lastDaySets(past.filter(comparable));
       const previous = comparableSets.length ? comparableSets : lastDaySets(past);
@@ -1820,8 +1826,10 @@
       if(ok)renderMachineSettings();
     });
     function renderRest(){
-      const root=get('rest'), t=readConvenience()[timerKey()];
-      root.hidden=pane!=='log'||day!==localDate()||!canRecord()||!t||!Number.isFinite(t.until)||Date.now()>t.until+30000||readConvenience().restSeconds===0;
+      const root=get('rest');
+      if(pane!=='log'||day!==localDate()||!canRecord()){root.hidden=true;return;}
+      const prefs=readConvenience(),t=prefs[timerKey()];
+      root.hidden=!t||!Number.isFinite(t.until)||Date.now()>t.until+30000||prefs.restSeconds===0;
       if(root.hidden)return;
       const remaining=Math.max(0,Math.ceil((t.until-Date.now())/1000));
       get('rest-clock').textContent=remaining?'休息 '+Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0'):'休息计时结束 · 按状态开始下一组';
@@ -1839,10 +1847,14 @@
       controls['source-row'].hidden = Boolean(selectedSet) || !possible.size;
       controls['source-label'].hidden = !point || !controls['source-row'].hidden;
       controls['source-label'].textContent = point ? `${point.code} · ${point.name}` : '';
-      select.replaceChildren();
-      appendOption(select, '', '未选器材');
-      for (const [id, place] of possible) {
-        appendOption(select, id, `${place.code} · ${place.name}${id === recentPoint ? '（上次）' : ''}`);
+      const signature=JSON.stringify([point?.id??'',recentPoint,[...possible].map(([id,p])=>[id,p.code,p.name])]);
+      if(select.dataset.signature!==signature){
+        select.dataset.signature=signature;
+        select.replaceChildren();
+        appendOption(select, '', '未选器材');
+        for (const [id, place] of possible) {
+          appendOption(select, id, `${place.code} · ${place.name}${id === recentPoint ? '（上次）' : ''}`);
+        }
       }
       select.value = point?.id ?? '';
     }
@@ -2060,7 +2072,7 @@
       if(choice==='custom'){const start=get('report-start').value,last=get('report-end').value;if(!start||!last||start>last||last>now)return null;return {start,last};}
       return {start:dates[1],last:now};
     }
-    function makeWeekReport(){
+    function makeWeekReport({includeRaw=false}={}){
       const range=reportRange();if(!range)return null;
       const {start,last}=range;
       const all=personSets(), sets=all.filter(s=>s.day>=start&&s.day<=last);
@@ -2081,8 +2093,8 @@
       }
       const improvements=[...current].filter(([k,s])=>old.has(k)&&better(s,old.get(k))).map(([k,s])=>({name:movementName(s),mode:weightTypes[s.mode].name,from:old.get(k).weight,to:s.weight,reps:s.reps,point:pointOf(s)?.code||'',assisted:s.mode==='assisted'}));
       const cats=[...counts].sort((a,b)=>b[1]-a[1]);
-      const rawRows=sets.slice().sort((a,b)=>a.day.localeCompare(b.day)).map(s=>s.day+' · '+movementName(s)+' · '+(pointOf(s)?.code||'未标器械')+' · '+setText(s)+' · '+(s.setType==='work'?'正式':s.setType==='warmup'?'热身':'未分类'));
-      const lines=[(person()?.name||'未选训练人')+' · 训练报告 '+start+' 至 '+last,'运动登记 '+days+' 天 · 力量 '+sets.length+' 组 · 其他运动 '+sports.length+' 项','正式 '+formal+' · 未分类 '+unknown+' · 热身 '+warm,'主要训练肌群（单组只计一次，含未分类组，不含已标热身）：'+(cats.map(([k,n])=>(GymCatalog.categoryNames[k]||k)+' '+n+'组').join('、')||'暂无'), '同器械、同计重、同次数历史改善：'+(improvements.map(x=>x.name+' '+x.point+' '+x.mode+' '+x.from+'→'+x.to+'kg × '+x.reps).join('；')||'暂无可比改善'),'','逐组原始记录：',...rawRows,'','其它运动：',...sports.slice().sort((a,b)=>a.day.localeCompare(b.day)).map(s=>s.day+' · '+sportText(s))];
+      const rawRows=includeRaw?sets.slice().sort((a,b)=>a.day.localeCompare(b.day)).map(s=>s.day+' · '+movementName(s)+' · '+(pointOf(s)?.code||'未标器械')+' · '+setText(s)+' · '+(s.setType==='work'?'正式':s.setType==='warmup'?'热身':'未分类')):[];
+      const lines=includeRaw?[(person()?.name||'未选训练人')+' · 训练报告 '+start+' 至 '+last,'运动登记 '+days+' 天 · 力量 '+sets.length+' 组 · 其他运动 '+sports.length+' 项','正式 '+formal+' · 未分类 '+unknown+' · 热身 '+warm,'主要训练肌群（单组只计一次，含未分类组，不含已标热身）：'+(cats.map(([k,n])=>(GymCatalog.categoryNames[k]||k)+' '+n+'组').join('、')||'暂无'), '同器械、同计重、同次数历史改善：'+(improvements.map(x=>x.name+' '+x.point+' '+x.mode+' '+x.from+'→'+x.to+'kg × '+x.reps).join('；')||'暂无可比改善'),'','逐组原始记录：',...rawRows,'','其它运动：',...sports.slice().sort((a,b)=>a.day.localeCompare(b.day)).map(s=>s.day+' · '+sportText(s))]:[];
       return {lines,days,sets,formal,unknown,warm,cats,improvements,start,last};
     }
     function renderWeekReport(){
@@ -2099,7 +2111,7 @@
     }
     get('report-range').addEventListener('change',()=>{const custom=get('report-range').value==='custom';get('report-custom').hidden=!custom;if(custom){get('report-start').value||=GymPlans.currentWeekDates(localDate(),localDate)[1];get('report-end').value||=localDate();}get('week-text').hidden=true;renderWeekReport();});
     for(const id of ['report-start','report-end']){get(id).max=localDate();get(id).addEventListener('change',()=>{get('week-text').hidden=true;renderWeekReport();});}
-    get('week-copy').addEventListener('click',async()=>{const report=makeWeekReport();if(!report)return;const value=report.lines.join('\n');try{await navigator.clipboard.writeText(value);get('week-copy').textContent='已复制周报';setTimeout(()=>{get('week-copy').textContent='复制周报给 GPT';},1800);}catch{const area=get('week-text');area.value=value;area.hidden=false;area.focus();area.select();}});
+    get('week-copy').addEventListener('click',async()=>{const report=makeWeekReport({includeRaw:true});if(!report)return;const value=report.lines.join('\n');try{await navigator.clipboard.writeText(value);get('week-copy').textContent='已复制周报';setTimeout(()=>{get('week-copy').textContent='复制周报给 GPT';},1800);}catch{const area=get('week-text');area.value=value;area.hidden=false;area.focus();area.select();}});
     function renderHistory() {
       const entries = personEntries();
       const sports = personSports();
@@ -2223,9 +2235,9 @@
       if (sportContext && (sportContext.profileId !== profileId || sportContext.day !== day || !canRecord())) clearSportForm();
       renderOptions();
       renderLog();
-      renderHistory();
-      plans.render();
-      measurements.render();
+      if (pane === 'history') renderHistory();
+      if (pane === 'plan') plans.render();
+      if (pane === 'measurements') measurements.render();
       if (pane === 'health') health.render();
     }
 
