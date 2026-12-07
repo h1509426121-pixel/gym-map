@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f3f5f9">
-  <meta name="easy-pro-version" content="3.8.0">
+  <meta name="easy-pro-version" content="3.8.1">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -30,10 +30,24 @@ window.EasyInteraction=(()=>{
  function vibrate(ms=15){try{if(localStorage.getItem('easy-pro-haptic')!=='off'&&document.visibilityState==='visible'&&navigator.vibrate)navigator.vibrate(ms);}catch{}}
  function success(el,ms=15){vibrate(ms);animate(el,[{opacity:.7,transform:'scale(.98)'},{opacity:1,transform:'none'}],150);}
  function number(el,d=1){animate(el,[{transform:'translateY('+(-d*3)+'px)',opacity:.7},{transform:'none',opacity:1}],120);}
- function sync(select){const box=select?.nextElementSibling;if(!box?.classList.contains('ep-choice-group'))return;for(const b of box.children){b.setAttribute('aria-pressed',String(b.dataset.value===select.value));b.disabled=select.disabled;}}
- function choices(select){if(!select||select.dataset.epChoice)return;select.dataset.epChoice='true';const box=document.createElement('div');box.className='ep-choice-group';box.setAttribute('role','group');box.setAttribute('aria-label',select.labels?.[0]?.textContent||'选择');for(const opt of select.options){const b=document.createElement('button');b.type='button';b.dataset.value=opt.value;b.textContent=opt.textContent;b.addEventListener('click',()=>{select.value=opt.value;select.dispatchEvent(new Event('change',{bubbles:true}));sync(select);});box.append(b);}select.hidden=true;select.after(box);select.addEventListener('change',()=>sync(select));sync(select);}
- function segment(nav){if(!nav)return;let last=null;function update(){const b=nav.querySelector(':scope > button[aria-pressed=true]:not([hidden])');if(!b||!nav.clientWidth)return;nav.style.setProperty('--ep-segment-x',b.offsetLeft+'px');nav.style.setProperty('--ep-segment-y',b.offsetTop+'px');nav.style.setProperty('--ep-segment-w',b.offsetWidth+'px');nav.style.setProperty('--ep-segment-h',b.offsetHeight+'px');if(last&&last!==b)nav.classList.add('ep-segment-ready');nav.classList.add('ep-segment');last=b;}new MutationObserver(update).observe(nav,{attributes:true,subtree:true,attributeFilter:['aria-pressed','hidden']});window.addEventListener('resize',update);requestAnimationFrame(update);}
- return {animate,number,vibrate,success,choices,sync,segment,reduced};
+
+ const proxies=new WeakMap();let sheet=null,activeSelect=null,opener=null,queued=false;
+ const make=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!=null)el.textContent=txt;return el;};
+ function labelFor(s){return s.getAttribute('aria-label')||s.labels?.[0]?.textContent?.trim()||'请选择';}
+ function sync(s){const p=proxies.get(s);if(!p)return;const t=s.selectedOptions[0]?.textContent?.trim()||'请选择';if(p.text.textContent!==t)p.text.textContent=t;const label=labelFor(s)+'：'+t;if(p.button.getAttribute('aria-label')!==label)p.button.setAttribute('aria-label',label);const disabled=s.disabled||!s.options.length;if(p.button.disabled!==disabled)p.button.disabled=disabled;const hidden=s.hidden||getComputedStyle(s).display==='none';if(p.button.hidden!==hidden)p.button.hidden=hidden;}
+ function choices(s){if(!(s instanceof HTMLSelectElement)||s.multiple||proxies.has(s))return;const b=make('button','ep-select-trigger'),text=make('span','ep-select-text');b.type='button';b.setAttribute('aria-haspopup','dialog');b.append(text,make('span','ep-select-chevron'));s.after(b);s.classList.add('ep-native-select');s.tabIndex=-1;proxies.set(s,{button:b,text});b.addEventListener('click',()=>openChoice(s,b));s.addEventListener('change',()=>sync(s));s.addEventListener('click',e=>{e.preventDefault();if(!b.hidden&&!b.disabled)openChoice(s,b);});for(const label of s.labels||[]){label.addEventListener('click',e=>{if(e.target===label){e.preventDefault();if(!b.hidden&&!b.disabled)openChoice(s,b);}});}s.addEventListener('focus',()=>{if(!b.hidden&&!b.disabled)b.focus({preventScroll:true});});s.addEventListener('invalid',()=>{if(!b.hidden&&!b.disabled)b.focus({preventScroll:true});});sync(s);}
+ function openChoice(s,b){if(s.disabled||s.hidden||!s.isConnected)return;if(!sheet){const d=make('dialog','ep-choice-dialog');d.setAttribute('aria-labelledby','ep-choice-title');const head=make('div','ep-dialog-head'),title=make('h2',null,'请选择');title.id='ep-choice-title';const close=make('button','ep-icon-button','×');close.type='button';close.setAttribute('aria-label','关闭选择');head.append(title,close);const search=make('input','ep-choice-search');search.type='search';search.placeholder='搜索选项';search.setAttribute('aria-label','搜索选项');const list=make('div','ep-choice-list');d.append(head,search,list);document.body.append(d);sheet={d,title,search,list};close.addEventListener('click',()=>d.close());search.addEventListener('input',renderOptions);d.addEventListener('close',()=>{activeSelect=null;const prior=opener;opener=null;if(prior?.isConnected&&!prior.hidden)prior.focus({preventScroll:true});});d.addEventListener('click',e=>{if(e.target===d){const q=d.getBoundingClientRect();if(e.clientX<q.left||e.clientX>q.right||e.clientY<q.top||e.clientY>q.bottom)d.close();}});}
+ activeSelect=s;opener=b;sheet.title.textContent=labelFor(s);sheet.search.value='';sheet.search.hidden=s.options.length<9;renderOptions();if(!sheet.d.open)sheet.d.showModal();sheet.list.scrollTop=0;sheet.list.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});}
+ function renderOptions(){const s=activeSelect;if(!s||!sheet)return;const term=sheet.search.value.trim().toLocaleLowerCase();sheet.list.replaceChildren();for(const opt of s.options){if(opt.hidden||!opt.textContent.toLocaleLowerCase().includes(term))continue;const b=make('button','ep-choice-option');b.type='button';b.disabled=opt.disabled||opt.parentElement?.disabled===true;b.setAttribute('aria-pressed',String(opt.selected));b.append(make('span',null,opt.textContent.trim()),make('span','ep-choice-check',opt.selected?'✓':''));b.addEventListener('click',()=>{if(!s.isConnected||s.disabled||!Array.from(s.options).includes(opt))return sheet.d.close();s.selectedIndex=opt.index;sheet.d.close();s.dispatchEvent(new Event('input',{bubbles:true}));s.dispatchEvent(new Event('change',{bubbles:true}));sync(s);});sheet.list.append(b);}if(!sheet.list.childElementCount)sheet.list.append(make('p','ep-choice-empty','没有匹配选项'));}
+ function refresh(){queued=false;document.querySelectorAll('select:not([multiple])').forEach(s=>{choices(s);sync(s);});if(activeSelect&&(!activeSelect.isConnected||activeSelect.hidden||activeSelect.disabled))sheet?.d.close();}
+ function queue(){if(!queued){queued=true;requestAnimationFrame(refresh);}}
+ function install(){refresh();new MutationObserver(records=>{if(records.some(r=>r.type==='attributes'||[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches?.('select,option,optgroup')||n.querySelector?.('select')))))queue();}).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','disabled','selected']});for(const type of ['click','change','input','focusin','reset','journal-context','journal-pane'])document.addEventListener(type,queue,true);}
+ document.addEventListener('DOMContentLoaded',install,{once:true});
+ function segment(nav){if(!nav)return;nav.classList.remove('ep-segment','ep-segment-ready');}
+
+ let questionBusy=false;
+ function ask(message,initial=null){if(questionBusy)return Promise.resolve(initial===null?false:null);questionBusy=true;return new Promise(resolve=>{const d=make('dialog','ep-question-dialog');d.setAttribute('aria-labelledby','ep-question-title');const h=make('h2',null,initial===null?'请确认':'输入名称');h.id='ep-question-title';const text=make('p',null,message),input=make('input','ep-choice-search');input.value=initial??'';input.hidden=initial===null;input.setAttribute('aria-label',message);const actions=make('div','ep-question-actions'),cancel=make('button','journal-quiet','取消'),ok=make('button','journal-primary',/永久删除|仅删除/.test(message)?'删除':'确认');cancel.type=ok.type='button';if(/永久删除|仅删除/.test(message))ok.classList.add('ep-danger-confirm');actions.append(cancel,ok);d.append(h,text,input,actions);document.body.append(d);let answer=initial===null?false:null;cancel.addEventListener('click',()=>d.close());ok.addEventListener('click',()=>{answer=initial===null?true:input.value;d.close();});input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ok.click();}});d.addEventListener('close',()=>{questionBusy=false;d.remove();resolve(answer);},{once:true});try{d.showModal();cancel.focus({preventScroll:true});}catch{d.remove();questionBusy=false;resolve(answer);}});}
+ return {animate,number,vibrate,success,choices,sync,segment,reduced,refresh,confirm:message=>ask(message),prompt:(message,initial)=>ask(message,initial??'')};
 })();
 </script>
   <style>
@@ -1421,7 +1435,7 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
 .app>.view-switch{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.app>.view-switch button{font-size:.75rem;min-height:48px}
 .easy-training-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--soft);border-radius:var(--ep-radius);padding:3px}.easy-training-tabs button{border:0;border-radius:9px;background:transparent;min-height:44px;color:var(--muted);font-size:.875rem;font-weight:600}.easy-training-tabs button[aria-pressed=true]{background:var(--surface);color:var(--accent)}
 #view-map{display:flex;align-items:center;justify-content:center;gap:4px;min-width:44px;min-height:44px;border:0;background:transparent;color:var(--accent);font-size:.75rem;padding:4px}#view-map svg{width:20px;height:20px}#easy-map-back{min-height:44px;white-space:nowrap}.app[data-primary=training] .journal-toolbar{display:none}.app[data-primary=training] .journal-day-head{padding-top:0}
-.main,.journal-scroll,.plan-week-strip,.journal-history-day,.health-date-line{touch-action:pan-y pinch-zoom}.journal-calendar,.journal-trend-content,.measure-chart{touch-action:pan-y}.app[data-primary=map] .main{touch-action:auto}#map{touch-action:none}
+.main,.journal-scroll,.plan-week-strip,.journal-history-day,.health-date-line{touch-action:pan-y}.journal-calendar,.journal-trend-content,.measure-chart{touch-action:pan-y}.app[data-primary=map] .main{touch-action:auto}#map{touch-action:none}
 .easy-title-row h1#easy-page-title{font-size:var(--ep-title);letter-spacing:0;font-weight:700}.journal h2{font-size:var(--ep-panel);letter-spacing:0;font-weight:650}.journal h3{font-size:1rem;font-weight:650}.journal-history-meta{font-size:var(--ep-secondary);font-weight:400}.journal-card,.journal-plan-banner{border-radius:var(--ep-radius)}.plan-move-label strong,.plan-move-info strong{font-size:var(--ep-text);font-weight:600}.plan-week-char{font-size:.8125rem;font-weight:650;letter-spacing:0} .plan-week-sub{font-size:.8125rem;white-space:normal;overflow-wrap:anywhere;line-height:1.2}.plan-week-tab{gap:3px;min-height:54px;padding-inline:1px}.plan-week-recorded{position:absolute;right:-4px;top:-2px;width:4px;height:4px}.plan-week-char::after{content:none!important}
 .history-fold{padding:8px 0;border-bottom:1px solid var(--line)}.history-fold-title,.measure-row-title{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;font-weight:650;gap:6px;list-style:none} .history-fold-title::after,.measure-row-title::after{content:'';color:var(--muted);font-size:inherit}.history-fold[open]>.history-fold-title::after,.measure-row[open]>.measure-row-title::after{transform:rotate(135deg)}.history-fold-title::-webkit-details-marker,.measure-row-title::-webkit-details-marker{display:none}.history-fold .journal-history-group-head{align-items:center}.history-fold .journal-set-list{margin-top:4px}.history-fold .journal-history-row-menu>summary{font-size:.875rem}.history-fold .journal-actions button{min-height:44px}.measure-row{display:block}.measure-row>.journal-actions{margin-top:6px}.plan-edit-move-row{grid-template-columns:62px minmax(0,1fr) auto}.plan-edit-move-row strong{grid-column:1/-1}.plan-edit-move-row input{min-width:0;width:100%}
 button:active:not(:disabled){filter:brightness(.94)}button,summary{-webkit-tap-highlight-color:transparent}input,select,textarea{max-width:100%}.health-metric[data-empty=true]{min-height:44px}.health-more>details{margin-block:4px}.health-more>details>summary{min-height:44px}.plan-note-panel>summary{min-height:44px}
@@ -1561,6 +1575,33 @@ progress::-webkit-progress-value{transition:width 200ms var(--ep-ease)}progress:
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 
 #easy-finish-recording{min-width:44px;flex:0 0 44px}.easy-title-row:has(#easy-finish-recording:not([hidden])){gap:0}
+
+/* 3.8.1 — shared interaction boundary */
+html,body{overscroll-behavior:none;max-width:100%;background:var(--bg-canvas);-webkit-text-size-adjust:100%}
+.app,.main,.journal,.journal-scroll{min-width:0;min-height:0}
+.app,.main{overflow:hidden}.journal-scroll{overflow-x:hidden;overflow-y:auto;padding-bottom:24px;scroll-padding-bottom:24px}
+.main,.journal-scroll,.header,.view-switch,dialog{touch-action:pan-y}
+button,summary,.ep-select-trigger{touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#map{touch-action:none;-webkit-touch-callout:none}.app[data-primary=map] .main{touch-action:pan-y}
+.journal-day-head{min-height:44px;align-items:center;isolation:isolate}.journal-day-head>div:first-child{min-height:24px;display:block;overflow:visible}#journal-log-date{position:relative;display:block;clip-path:none;line-height:1.5;margin:0!important;overflow:visible;overflow-wrap:anywhere}
+.easy-training-tabs button[aria-pressed=true],.journal-tabs button[aria-pressed=true]{background:var(--surface)!important;color:var(--accent-link);font-weight:600}.ep-segment::before{display:none}
+#journal-plan-banner{padding-bottom:8px;overflow:visible}.plan-next-move{min-height:48px;flex-shrink:0;margin-bottom:12px}
+.ep-move-secondary{grid-column:1/-1;margin-top:-8px;gap:4px;padding-bottom:0}.ep-move-secondary .plan-alternate{min-height:44px;padding-inline:4px}
+.ep-native-select{position:absolute!important;inline-size:1px!important;block-size:1px!important;min-inline-size:0!important;min-block-size:0!important;max-inline-size:1px!important;padding:0!important;margin:0!important;opacity:0!important;clip-path:inset(50%)!important;pointer-events:none!important;border:0!important}
+.ep-select-trigger{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;width:100%;min-height:44px;padding:9px 12px;border:1px solid var(--border-subtle);border-radius:var(--ep-control-radius);background:var(--soft);color:var(--ink);text-align:left;white-space:normal}
+.ep-select-text{min-width:0;overflow-wrap:anywhere;line-height:1.45}.ep-select-chevron{flex:0 0 8px;width:8px;height:8px;border-right:1.6px solid var(--muted);border-bottom:1.6px solid var(--muted);transform:rotate(45deg);margin-right:4px}
+.ep-choice-dialog{position:fixed;inset:auto 0 max(8px,env(safe-area-inset-bottom,0px));width:min(calc(100% - 24px),32rem);max-width:none;max-height:min(78dvh,650px);margin:auto;padding:16px;overflow:hidden;border:1px solid var(--border-subtle);border-radius:16px;background:var(--surface);color:var(--ink)}
+.ep-choice-dialog[open]{display:flex;flex-direction:column;gap:8px}.ep-choice-dialog::backdrop{background:var(--overlay)}
+.ep-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}.ep-dialog-head h2{font-size:1.125rem;margin:0;overflow-wrap:anywhere}
+.ep-choice-search{width:100%;min-height:44px;border:0;border-radius:8px;background:var(--soft);padding:8px 12px;flex:none;color:var(--ink)}
+.ep-choice-list{overflow:auto;min-height:0;overscroll-behavior:contain;touch-action:pan-y}.ep-choice-option{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:48px;text-align:left;padding:10px 8px;border:0;border-bottom:1px solid var(--border-subtle);background:transparent;color:var(--ink);white-space:normal;line-height:1.5}.ep-choice-option>span:first-child{min-width:0;overflow-wrap:anywhere}.ep-choice-option[aria-pressed=true]{color:var(--accent-link);background:var(--accent-soft);border-radius:8px}.ep-choice-check{flex:none;width:24px;text-align:center;font-weight:700}.ep-choice-empty{padding:12px;color:var(--muted)}
+.journal-picker[open],.easy-app-settings[open]{max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 16px);overscroll-behavior:contain}
+@media(max-height:500px){.ep-choice-dialog{max-height:90dvh}.journal-scroll{padding-bottom:32px}}
+
+.ep-question-dialog{width:min(calc(100% - 32px),28rem);max-width:none;max-height:85dvh;overflow:auto;border:1px solid var(--border-subtle);border-radius:16px;background:var(--surface);color:var(--ink);padding:20px}.ep-question-dialog h2{margin:0 0 12px;font-size:1.125rem}.ep-question-dialog p{line-height:1.6;overflow-wrap:anywhere;margin:0 0 16px}.ep-question-dialog::backdrop{background:var(--overlay)}.ep-question-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.ep-question-actions button{min-height:44px}.ep-danger-confirm{background:var(--color-danger)!important;color:#fff!important}
+
+/* Preserve local horizontal scrollers while preventing whole-page pinch zoom. */
+html,body{touch-action:pan-x pan-y}.ep-choice-dialog,.ep-question-dialog{touch-action:pan-y}.ep-native-select:focus{outline:none!important}
   </style>
 </head>
 <body>
@@ -3783,7 +3824,8 @@ progress::-webkit-progress-value{transition:width 200ms var(--ep-ease)}progress:
       event.stopPropagation();
     }, true);
     target.addEventListener('pointerdown', event => {
-      if (event.pointerType === 'mouse' || event.button > 0 || event.isPrimary===false) return;
+      if(event.isPrimary===false){if(swipe)finishSwipe({pointerId:swipe.id,type:'pointercancel'});return;}
+      if (event.pointerType === 'mouse' || event.button > 0) return;
       if (event.target.closest('input, select, textarea')) return;
       if (canStart && !canStart(event)) return;
       swipe = {
@@ -3845,7 +3887,7 @@ progress::-webkit-progress-value{transition:width 200ms var(--ep-ease)}progress:
     window.addEventListener('pointerup', finishSwipe);
     window.addEventListener('pointercancel', finishSwipe);
     target.addEventListener('lostpointercapture',e=>{if(swipe?.id===e.pointerId)finishSwipe({pointerId:e.pointerId,type:'pointercancel'});});
-    window.addEventListener('blur',()=>{if(swipe)finishSwipe({pointerId:swipe.id,type:'pointercancel'});});
+    window.addEventListener('blur',()=>{if(swipe)finishSwipe({pointerId:swipe.id,type:'pointercancel'});});document.addEventListener('visibilitychange',()=>{if(document.hidden&&swipe)finishSwipe({pointerId:swipe.id,type:'pointercancel'});});
   }
 
   window.GymCatalog = { annotate, labelSvg, labelFloor, categoryNames, movements, location, attachSwipe, animateSlide };
@@ -4101,7 +4143,7 @@ progress::-webkit-progress-value{transition:width 200ms var(--ep-ease)}progress:
       if (date.value && date.value <= localDate()) selectDay(date.value);
       render();
     });
-    get('discard').addEventListener('click',()=>{if(!dirty||!confirm('放弃当前未保存的身体数据？'))return;clearDraft(currentProfile,draftDay);selectDay(draftDay);render();});
+    get('discard').addEventListener('click',async()=>{if(!dirty||!await window.EasyInteraction.confirm('放弃当前未保存的身体数据？'))return;clearDraft(currentProfile,draftDay);selectDay(draftDay);render();});
     get('today').addEventListener('click', () => {
       selectDay(localDate());
       render();
@@ -4999,13 +5041,13 @@ progress::-webkit-progress-value{transition:width 200ms var(--ep-ease)}progress:
     });
     get('plan-reset-day').addEventListener('click',async()=>{
       const ctx=editorContext,profile=person();if(!ctx||!profile||profile.id!==ctx.profileId||!canRecord()||saving)return;
-      if(!confirm('恢复这一天的推荐计划？其他日期不变。'))return;
+      if(!await window.EasyInteraction.confirm('恢复这一天的推荐计划？其他日期不变。'))return;
       saving=true;try{const ok=await saveCustomDay(ctx.profileId,ctx.weekday,null,get('plan-editor-feedback'),ctx.expected);if(ok){get('plan-editor').close();render();}}finally{saving=false;}
     });
     get('plan-reset-template').addEventListener('click', async () => {
       const profile = person();
       if (!profile || !canRecord() || saving) return;
-      if(!confirm('恢复当前训练人的整周推荐计划？不会删除训练历史。'))return;
+      if(!await window.EasyInteraction.confirm('恢复当前训练人的整周推荐计划？不会删除训练历史。'))return;
       const expected=JSON.stringify(readCustomDays(profile.id));
       saving=true;try{await resetCustomPlan(profile.id,expected);}finally{saving=false;}
       render();
@@ -5929,7 +5971,7 @@ progress::-webkit-progress-value{transition:width 200ms var(--ep-ease)}progress:
       const healthInsights=get('health-insights');healthInsights.append(el('sleep-card'),el('review-details'));
       el('settings').closest('.health-card').after(el('food-card'),el('water-card'));
       const nutritionSettings=node('details','ep-nutrition-settings');nutritionSettings.id='health-nutrition-settings';nutritionSettings.append(node('summary',null,'营养设置'),el('settings'),el('manual-details'));root.append(nutritionSettings);
-      el('food-library').prepend(el('recent-chips'));
+      el('food-library').querySelector('summary').after(el('recent-chips'));
       let active = '', healthDate = localDate(), state = {}, current = null, storageOk = true, waterUndo = null, lastToday='', mealUndo=null, editingFood=null;
       const healthDraftKey='easy-pro-health-drafts-v1';
       let savedDrafts={};try{savedDrafts=JSON.parse(localStorage.getItem(healthDraftKey)||'{}')||{};}catch{}
@@ -6117,7 +6159,7 @@ progress::-webkit-progress-value{transition:width 200ms var(--ep-ease)}progress:
         if(!calculate(p,weightInfo(p).value)){message('请补齐有效身体参数；当前组合不适用时请调整目标。',true);return;}
         if(!savePart('profile',profile(),p))return;profileDrafts.delete(active);renderTargets();const existing=records()[localDate()];el('settings').open=!!existing;message(existing?'个人目标已保存；今日原目标仍保留，可选择更新今日目标。':'个人目标已保存。');
       });
-      el('apply-today').addEventListener('click',()=>{const date=localDate(),old=records()[date];if(!old||!current||!confirm('更新今天的目标？实际记录不变，之前日期不受影响。'))return;if(savePart('day',old,{...old,target:current},date)){renderTargets();history();message('今日参考目标已更新。');}});
+      el('apply-today').addEventListener('click',async()=>{const date=localDate(),old=records()[date];if(!old||!current||!await window.EasyInteraction.confirm('更新今天的目标？实际记录不变，之前日期不受影响。'))return;if(savePart('day',old,{...old,target:current},date)){renderTargets();history();message('今日参考目标已更新。');}});
       function persistValues(values,extras={}){
         if(!active||!canRecord()||!storageOk)return false;
         const old=dayRow(), next={...old,...extras,values,target:old?.target??(healthDate===localDate()?current:null)};
@@ -6142,9 +6184,10 @@ progress::-webkit-progress-value{transition:width 200ms var(--ep-ease)}progress:
         for(const f of items){const multiplier=f.unit==='100g'?f.quantity/100:f.quantity;for(const [id] of macros)totals[id]+=f.base[id]*multiplier;}
         return Object.fromEntries(Object.entries(totals).map(([k,v])=>[k,Math.round(v*10)/10]));
       }
-      function updateMeals(list){
-        const old=dayRow(), before=totalMeals(meals()), after=totalMeals(list),values={...(old?.values||{})};
-        if(!meals().length&&list.length&&macros.some(([id])=>safe(values[id])&&values[id]>0)&&!confirm('当天已有手动营养汇总。本次餐食会额外累计；若汇总已包含这餐，请取消并先调整汇总，避免重复计算。继续添加？'))return false;
+      async function updateMeals(list){
+        const actor=active,date=healthDate,old=dayRow(), before=totalMeals(meals()), after=totalMeals(list),values={...(old?.values||{})};
+        if(!meals().length&&list.length&&macros.some(([id])=>safe(values[id])&&values[id]>0)&&!await window.EasyInteraction.confirm('当天已有手动营养汇总。本次餐食会额外累计；若汇总已包含这餐，请取消并先调整汇总，避免重复计算。继续添加？'))return false;
+        if(active!==actor||healthDate!==date||JSON.stringify(dayRow())!==JSON.stringify(old))return false;
         for(const [id] of macros){
           const input=el('log-'+id),saved=values[id];
           if(input.value!==String(saved??'')&&!(safe(saved)&&input.valueAsNumber===saved)){message('先保存或重新读取未保存的营养汇总，再修改餐食。',true);return false;}
@@ -6181,11 +6224,11 @@ progress::-webkit-progress-value{transition:width 200ms var(--ep-ease)}progress:
       function renderMeals(){
         const list=el('meals');list.replaceChildren();
         for(const meal of ['早餐','午餐','晚餐','加餐']){
-          const group=meals().filter(f=>f.meal===meal),head=node('div','health-meal-head');const mealLabel=node('div','ep-meal-label');mealLabel.append(node('h4','health-meal-heading',meal),node('small','journal-history-meta',group.length?fmt(totalMeals(group).energy)+' kcal':'未记录'));head.append(mealLabel);const add=node('button','journal-quiet ep-meal-add');add.append(node('span','ep-plus'));add.type='button';add.setAttribute('aria-label','记录'+meal);add.addEventListener('click',()=>{if(editingFood&&!confirm('当前正在编辑餐食，是否放弃未保存的修改？'))return;if(editingFood||!foodDrafts.has(manualKey()))resetFood();el('food-meal').value=meal;el('food-details').open=true;rememberFood();el('food-name').focus();});head.append(add);list.append(head);
+          const group=meals().filter(f=>f.meal===meal),head=node('div','health-meal-head');const mealLabel=node('div','ep-meal-label');mealLabel.append(node('h4','health-meal-heading',meal),node('small','journal-history-meta',group.length?fmt(totalMeals(group).energy)+' kcal':'未记录'));head.append(mealLabel);const add=node('button','journal-quiet ep-meal-add');add.append(node('span','ep-plus'));add.type='button';add.setAttribute('aria-label','记录'+meal);add.addEventListener('click',async()=>{if(editingFood&&!await window.EasyInteraction.confirm('当前正在编辑餐食，是否放弃未保存的修改？'))return;if(editingFood||!foodDrafts.has(manualKey()))resetFood();el('food-meal').value=meal;el('food-details').open=true;rememberFood();el('food-name').focus();});head.append(add);list.append(head);
           for(const f of group){
             const wrap=node('div','health-meal-row'),left=node('div'),actions=node('div','journal-actions');
             left.append(node('strong',null,f.name),node('p','journal-history-meta',fmt(f.quantity)+' '+({'100g':'g',portion:'份',bottle:'瓶',scoop:'勺'}[f.unit]||'份')+' · '+fmt(totalMeals([f]).energy)+' kcal · '+(f.source==='estimate'?'估算':'标签')));
-            for(const [label,fn] of [['编辑',()=>fillFood(f,true)],['删除',()=>{if(updateMeals(meals().filter(x=>x.id!==f.id)))message('餐食已删除，可撤销。');}]]){
+            for(const [label,fn] of [['编辑',()=>fillFood(f,true)],['删除',async()=>{if(await updateMeals(meals().filter(x=>x.id!==f.id)))message('餐食已删除，可撤销。');}]]){
               const btn=node('button','journal-quiet',label);btn.type='button';btn.addEventListener('click',fn);actions.append(btn);
             }wrap.append(left,actions);list.append(wrap);
           }
@@ -6204,25 +6247,25 @@ progress::-webkit-progress-value{transition:width 200ms var(--ep-ease)}progress:
       root.addEventListener('click',e=>{const btn=e.target.closest('[data-health-jump]');if(!btn||!root.contains(btn))return;const id=btn.dataset.healthJump;el(id)?.scrollIntoView({block:'start',behavior:'auto'});if(id==='food-card')el('food-details').open=true;if(id==='sleep-card')el('sleep-card').open=true;});
       el('quick-body').addEventListener('click',()=>{showPane('measurements');measurements.render();});
       el('recent').addEventListener('change',()=>{if(el('recent').value!==''){const f=recentFoods()[Number(el('recent').value)];if(f)fillFood(f);}});
-      el('food-form').addEventListener('submit',e=>{
+      el('food-form').addEventListener('submit',async e=>{
         e.preventDefault();const base=Object.fromEntries(macros.map(([id])=>[id,el('food-'+id).valueAsNumber]));
         const f={id:editingFood||newId(),name:el('food-name').value.trim(),meal:el('food-meal').value,source:el('food-source').value,unit:el('food-unit').value,quantity:el('food-quantity').valueAsNumber,base};
         if(!f.name||!safe(f.quantity)||f.quantity<=0||!Object.values(base).every(n=>safe(n)&&n>=0)){message('请检查食物名称、份量及营养标签。',true);return;}
         const list=meals();if(editingFood&&!list.some(x=>x.id===editingFood)){message('该餐食已不存在。',true);return;}
-        if(updateMeals(editingFood?list.map(x=>x.id===editingFood?f:x):[...list,f])){resetFood();el('food-details').open=false;window.EasyInteraction.success(el('summary'),15);message('餐食已保存并累计。');}
+        if(await updateMeals(editingFood?list.map(x=>x.id===editingFood?f:x):[...list,f])){resetFood();el('food-details').open=false;window.EasyInteraction.success(el('summary'),15);message('餐食已保存并累计。');}
       });
-      el('copy-meals').addEventListener('click',()=>{const prev=records()[shiftDate(healthDate,-1)]?.meals||[];if(!prev.length){message('昨日没有餐食记录。');return;}if(meals().length&&!confirm('将昨日餐食追加到当天？'))return;if(updateMeals([...meals(),...prev.map(f=>({...f,id:newId()}))]))message('昨日餐食已复制。');});
-      el('save-favorite').addEventListener('click',()=>{if(!meals().length){message('先登记餐食。');return;}const old=library(),name=prompt('收藏组合名称','常用餐食');if(!name?.trim())return;const favorites=[...(old?.favorites||[]),{name:name.trim().slice(0,80),meals:meals()}].slice(-30);if(savePart('library',old,{favorites})){renderMeals();message('组合已收藏。');}});
-      el('use-favorite').addEventListener('click',()=>{if(el('favorite').value==='')return;const f=library()?.favorites?.[Number(el('favorite').value)];if(f&&updateMeals([...meals(),...f.meals.map(x=>({...x,id:newId()}))]))message('收藏组合已添加。');});
+      el('copy-meals').addEventListener('click',async()=>{const prev=records()[shiftDate(healthDate,-1)]?.meals||[];if(!prev.length){message('昨日没有餐食记录。');return;}if(meals().length&&!await window.EasyInteraction.confirm('将昨日餐食追加到当天？'))return;if(await updateMeals([...meals(),...prev.map(f=>({...f,id:newId()}))]))message('昨日餐食已复制。');});
+      el('save-favorite').addEventListener('click',async()=>{if(!meals().length){message('先登记餐食。');return;}const old=library(),name=await window.EasyInteraction.prompt('收藏组合名称','常用餐食');if(!name?.trim())return;const favorites=[...(old?.favorites||[]),{name:name.trim().slice(0,80),meals:meals()}].slice(-30);if(savePart('library',old,{favorites})){renderMeals();message('组合已收藏。');}});
+      el('use-favorite').addEventListener('click',async()=>{if(el('favorite').value==='')return;const f=library()?.favorites?.[Number(el('favorite').value)];if(f&&await updateMeals([...meals(),...f.meals.map(x=>({...x,id:newId()}))]))message('收藏组合已添加。');});
       el('undo-meal').addEventListener('click',()=>{if(!mealUndo)return;if(JSON.stringify(dayRow())!==JSON.stringify(mealUndo.expected)){message('当天已有后续修改，不能整体撤销。',true);return;}if(savePart('day',dayRow(),mealUndo.previous,healthDate)){loadDay();history();message('已撤销餐食操作。');}});
       el('sleep-form').addEventListener('submit',e=>{e.preventDefault();const bed=el('bed').value,wake=el('wake').value,awake=el('awake').valueAsNumber,toMin=s=>{const [h,m]=s.split(':').map(Number);return h*60+m;};const duration=(toMin(wake)-toMin(bed)+1440)%1440-awake;
         if(!safe(duration)||duration<=0){message('请核对入睡、起床及清醒时间。',true);return;}
         const sleep=Math.round(duration/6)/10,values={...(dayRow()?.values||{}),sleep};
         if(persistValues(values,{sleepDetails:{bed,wake,awake}})){sleepDrafts.delete(manualKey());forgetManual('sleep');el('log-sleep').value=sleep;el('sleep-hours').value=String(sleep);waterUndo=null;mealUndo=null;renderMeals();message(healthDate+' 睡眠已保存。');}
       });
-      el('delete-day').addEventListener('click',()=>{if(!dayRow()||!confirm('仅删除 '+healthDate+' 的健康记录？训练与身体数据不受影响。'))return;if(savePart('day',dayRow(),null,healthDate)){manualDrafts.delete(manualKey());foodDrafts.delete(manualKey());sleepDrafts.delete(manualKey());loadDay();history();message('当天健康记录已删除。');}});
+      el('delete-day').addEventListener('click',async()=>{if(!dayRow()||!await window.EasyInteraction.confirm('仅删除 '+healthDate+' 的健康记录？训练与身体数据不受影响。'))return;if(savePart('day',dayRow(),null,healthDate)){manualDrafts.delete(manualKey());foodDrafts.delete(manualKey());sleepDrafts.delete(manualKey());loadDay();history();message('当天健康记录已删除。');}});
 
-      el('reload').addEventListener('click',()=>{if((manualDrafts.has(manualKey())||foodDrafts.has(manualKey())||profileDrafts.has(active)||sleepDrafts.has(manualKey()))&&!confirm('重新读取将放弃当前未保存的健康输入。继续？'))return;manualDrafts.delete(manualKey());foodDrafts.delete(manualKey());profileDrafts.delete(active);sleepDrafts.delete(manualKey());state=load();fillSettings();loadDay();history();message(storageOk?'已读取本机最新记录。':'读取失败，已保护原记录。',!storageOk);});
+      el('reload').addEventListener('click',async()=>{if((manualDrafts.has(manualKey())||foodDrafts.has(manualKey())||profileDrafts.has(active)||sleepDrafts.has(manualKey()))&&!await window.EasyInteraction.confirm('重新读取将放弃当前未保存的健康输入。继续？'))return;manualDrafts.delete(manualKey());foodDrafts.delete(manualKey());profileDrafts.delete(active);sleepDrafts.delete(manualKey());state=load();fillSettings();loadDay();history();message(storageOk?'已读取本机最新记录。':'读取失败，已保护原记录。',!storageOk);});
       const healthViews=new Map();
       function chooseHealthDate(d){if(!GymRecordCore.validDate(d)||d>localDate())return;healthDate=d;if(active)healthViews.set(active,d);el('day').value=d;loadDay();history();}
       GymCatalog.attachSwipe?.(root.querySelector('.health-date-line'),{canStart:e=>!e.target.closest('input'),canHorizontal:dx=>dx>0||healthDate<localDate(),onHorizontal:delta=>chooseHealthDate(shiftDate(healthDate,delta))});
@@ -6257,7 +6300,7 @@ progress::-webkit-progress-value{transition:width 200ms var(--ep-ease)}progress:
           const b=validateHealthBackup(JSON.parse(await file.text()));
           if(active!==id||person()?.id!==id)throw Error('训练人已切换，请重新导入');
           if(b.profileId&&b.profileId!==id)throw Error('备份属于另一档案，不能导入');
-          if(!confirm((b.profileId?'':'旧备份没有档案ID，请确认归属。')+'导入到 '+person().name+'？只补充未存在的日期；不会覆盖已有或已删除记录。'))return;
+          if(!await window.EasyInteraction.confirm((b.profileId?'':'旧备份没有档案ID，请确认归属。')+'导入到 '+person().name+'？只补充未存在的日期；不会覆盖已有或已删除记录。'))return;
           const run=()=>{
             if(active!==id||person()?.id!==id||!canRecord())throw Error('档案已切换');
             const latest=load();if(!storageOk)throw Error('本地记录不可读');
@@ -7120,7 +7163,7 @@ progress::-webkit-progress-value{transition:width 200ms var(--ep-ease)}progress:
       const backfill=backfillMode;
       const writable = canRecord();
       get('heading').textContent = backfill ? '补记训练' : '今天训练';
-      get('heading').classList.toggle('ep-visually-hidden',!backfill);
+      get('heading').hidden=!backfill;
       const sportNote = sportsToday.length ? ` · ${sportsToday.length} 项其它运动` : '';
       const timestamps=sets.map(s=>Date.parse(s.recordedAt||'')).filter(Number.isFinite).sort((a,b)=>a-b);
       const span=timestamps.length>1?Math.round((timestamps.at(-1)-timestamps[0])/60000):0;
@@ -7335,7 +7378,7 @@ progress::-webkit-progress-value{transition:width 200ms var(--ep-ease)}progress:
       controls['export-day'].textContent = historyMove ? '导出筛选结果 CSV' : '导出当天 CSV';
       get('history-prev').disabled = !adjacentHistoryDay(-1);
       get('history-next').disabled = !adjacentHistoryDay(1);
-      get('backfill').disabled = !dateSelected || !canRecord() || historyDate > localDate();
+      get('backfill').disabled = !dateSelected || !canRecord() || historyDate > localDate();get('backfill').textContent=count||sportsOnDay.length?'添加记录':'补记这一天';
     }
 
     function render() {
@@ -7617,7 +7660,7 @@ progress::-webkit-progress-value{transition:width 200ms var(--ep-ease)}progress:
     async function deleteInactive(ids){
       const chosen=new Set(ids.filter(id=>id===self.id||data.profiles.some(p=>p.id===id&&p.archived)));if(!chosen.size||savingSet||savingSport||pendingCount)return;
       const names=data.profiles.filter(p=>chosen.has(p.id)).map(p=>p.id===self.id?'我（旧记录）':p.name+'（已归档）');
-      if(!confirm('永久删除 '+names.join('、')+' 的关联训练、体测、计划及本机健康记录？现用档案不受影响。云端删除将通过原同步机制提交。'))return;
+      if(!await window.EasyInteraction.confirm('永久删除 '+names.join('、')+' 的关联训练、体测、计划及本机健康记录？现用档案不受影响。云端删除将通过原同步机制提交。'))return;
       const owns=x=>chosen.has(x?.profileId);
       const saved=await persist(next=>{for(const id of chosen){if(id!==self.id&&!next.profiles.some(p=>p.id===id&&p.archived))throw new JournalError('档案状态已变化，未执行删除。');}next.profiles=next.profiles.filter(p=>p.id===self.id||!chosen.has(p.id));for(const k of ['sets','activities','sports','bodyStats','plans'])next[k]=next[k].filter(x=>!owns(x));next.correctionBackups=next.correctionBackups.filter(x=>!owns(x)&&!x.sets?.some(owns));if(Array.isArray(next._localTrash))next._localTrash=next._localTrash.filter(x=>!owns(x.set));},get('profile-feedback'));if(!saved)return;
       const localOK=health.purge(chosen);for(const key of drafts.keys()){try{const parts=JSON.parse(key);if(Array.isArray(parts)&&chosen.has(parts[0]))drafts.delete(key);}catch{}}persistDrafts();viewingArchived=false;ensureSelectedProfile();changeProfileForm();renderProfileManager();resetChoice();feedback(localOK?'旧档案已清理；云端以同步状态为准。':'训练档案已清理；部分本机健康数据未能清理，请检查存储。',!localOK,get('profile-feedback'));
@@ -9372,7 +9415,7 @@ progress::-webkit-progress-value{transition:width 200ms var(--ep-ease)}progress:
 
   function updateNavigation() {
     const pane=journal.dataset.pane, visible=!journal.hidden;
-    const recording=visible&&pane==='log'&&!byId('journal-entry').hidden;
+    const recording=visible&&pane==='log'&&(!byId('journal-entry').hidden||!byId('journal-sport-entry').hidden);
     const app=document.querySelector('.app');app.dataset.recording=String(recording);
     document.querySelector('.view-switch').hidden=recording;
     byId('journal-person-dock').hidden=!recording;
@@ -9389,6 +9432,7 @@ progress::-webkit-progress-value{transition:width 200ms var(--ep-ease)}progress:
   let mapOrigin=null;const mapPointers=new Set();
   function setView(showJournal, item, moveId, recordDay, destination) {
     if(GymJournal.writing())return;
+    if(showJournal&&destination&&!item&&!journal.hidden&&journal.dataset.pane===destination)return;
     if(!showJournal&&!journal.hidden){mapOrigin=GymJournal.captureUpdateState();if(journal.dataset.pane==='log'&&!byId('journal-entry').hidden)GymJournal.finishRecording();}
     hideSearchResults();
     mapPanel.hidden=showJournal;
@@ -9415,8 +9459,8 @@ progress::-webkit-progress-value{transition:width 200ms var(--ep-ease)}progress:
   });
   const primaryIds=['view-data','view-journal','view-health'];
   const primaryIndex=()=>{const p=journal.dataset.pane;return p==='health'?2:['history','measurements'].includes(p)?0:1;};
-  GymCatalog.attachSwipe?.(document.querySelector('.main'),{surface:journal,canStart:e=>!journal.hidden&&document.querySelector('.app').dataset.recording!=='true'&&!GymJournal.writing()&&!document.querySelector('dialog[open]')&&!e.target.closest('input,textarea,select,[contenteditable],.journal-calendar,.journal-history-day,.plan-week-strip,.health-date-line,.journal-trend-content,.measure-chart,.details-moves,.journal-entry,.journal-sport-entry')&&!document.activeElement?.matches('input,textarea,select,[contenteditable]'),canHorizontal:dx=>primaryIndex()+(dx<0?1:-1)>=0&&primaryIndex()+(dx<0?1:-1)<3,onHorizontal:delta=>{const next=primaryIndex()+delta;if(next>=0&&next<3){byId(primaryIds[next]).click();GymCatalog.animateSlide?.(journal,delta);}}});
-  svg.addEventListener('pointerdown',e=>mapPointers.add(e.pointerId));for(const ev of ['pointerup','pointercancel'])window.addEventListener(ev,e=>mapPointers.delete(e.pointerId));
+  GymCatalog.attachSwipe?.(document.querySelector('.main'),{surface:journal,canStart:e=>!journal.hidden&&document.querySelector('.app').dataset.recording!=='true'&&!GymJournal.writing()&&!document.querySelector('dialog[open]')&&!e.target.closest('button,a,summary,input,textarea,select,[contenteditable],.journal-calendar,.journal-history-day,.plan-week-strip,.health-date-line,.journal-trend-content,.measure-chart,.details-moves,.journal-entry,.journal-sport-entry')&&!document.activeElement?.matches('input,textarea,select,[contenteditable]'),canHorizontal:dx=>primaryIndex()+(dx<0?1:-1)>=0&&primaryIndex()+(dx<0?1:-1)<3,onHorizontal:delta=>{const next=primaryIndex()+delta;if(next>=0&&next<3){byId(primaryIds[next]).click();GymCatalog.animateSlide?.(journal,delta);}}});
+  svg.addEventListener('pointerdown',e=>mapPointers.add(e.pointerId));for(const ev of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(ev,e=>mapPointers.delete(e.pointerId),true);window.addEventListener('blur',()=>mapPointers.clear());document.addEventListener('visibilitychange',()=>{if(document.hidden)mapPointers.clear();});
   byId('view-plan').addEventListener('click',()=>{setMapRecordDay();setView(true,undefined,undefined,undefined,'plan');});
   byId('view-data').addEventListener('click',()=>{setMapRecordDay();setView(true,undefined,undefined,undefined,'history');});
   byId('view-health').addEventListener('click',()=>{
@@ -9553,7 +9597,7 @@ progress::-webkit-progress-value{transition:width 200ms var(--ep-ease)}progress:
       const doc=new DOMParser().parseFromString(new TextDecoder().decode(bytes),'text/html');
       if(doc.querySelector('meta[name="easy-pro-version"]')?.content!==target)throw Error('deployment');
       if(available!==target||(!manual&&!safeToReload()))return;
-      if(manual&&!confirm('更新将重新加载页面，请确认当前输入已保存。继续？'))return;
+      if(manual&&!await window.EasyInteraction.confirm('更新将重新加载页面，请确认当前输入已保存。继续？'))return;
       const snapshot=window.EasyProUpdateView?.capture();
       sessionStorage.setItem('easy-pro-update-view',JSON.stringify(snapshot||null));
       sessionStorage.setItem('easy-pro-update-attempt',JSON.stringify({target,time:Date.now()}));
@@ -9689,14 +9733,14 @@ progress::-webkit-progress-value{transition:width 200ms var(--ep-ease)}progress:
     try{
       const source=restoreSource;await verifyBackup(source);if(restoreSource!==source)return;const p=planRestore(source),before=new Map();
       if(!p.changes.size){$('easy-restore-status').textContent=describeRestore(p);$('easy-restore-apply').hidden=true;return;}
-      if(!confirm('仅恢复缺失的本机项目？请先保存正在编辑的内容。'))return;
+      if(!await window.EasyInteraction.confirm('仅恢复缺失的本机项目？请先保存正在编辑的内容。'))return;
       try{for(const [k,v] of p.changes){before.set(k,localStorage.getItem(k));localStorage.setItem(k,v);}}
       catch(e){for(const [k,v] of before){try{if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}catch{}}throw Error('存储空间不足或写入失败，请保留原备份');}
       $('easy-restore-status').textContent='已补充 '+p.changes.size+' 个存储项目。'+describeRestore(p);
       $('easy-restore-apply').hidden=true;$('easy-restore-reload').hidden=false;restoreSource=null;
     }catch(e){$('easy-restore-status').textContent='恢复未完成：'+e.message;}
   });
-  $('easy-restore-reload').addEventListener('click',()=>{if(confirm('确认已保存当前输入，再重新加载？'))location.reload();});
+  $('easy-restore-reload').addEventListener('click',async()=>{if(await window.EasyInteraction.confirm('确认已保存当前输入，再重新加载？'))location.reload();});
   $('easy-restore-pending').addEventListener('click',async()=>{
     try{const b=await verifyBackup(restoreSource),d=JSON.parse(b.values['gym-map-training-v1']||'{}'),q=JSON.parse(b.values['gym-map-sync-queue-v1']||'{}');const pending={...q,...d._syncOutbox};const current=JSON.parse(localStorage.getItem('gym-map-training-v1')||'{}'),sets=new Map((current.sets||[]).map(s=>[s.id,s]));const rows=Object.entries(pending).map(([k,op])=>({key:k,kind:op.kind,item_id:op.item_id,deleted:!!op.deleted,localComparison:op.kind==='set'?(sets.has(op.item_id)?'当前本机存在同ID':'当前本机无同ID，仍需核对云端'):'需核对',payload:op.deleted?null:op.payload}));revealBackup(JSON.stringify({format:'easy-pro-pending-review',createdAt:new Date().toISOString(),warning:'对账材料，不是恢复文件；未核实云端，不要批量上传',rows},null,2));$('easy-restore-status').textContent='已生成本机对账材料，可复制留存；没有发送或覆盖任何云端记录。';}catch(e){$('easy-restore-status').textContent='对账材料生成失败：'+e.message;}
   });
@@ -9737,7 +9781,7 @@ progress::-webkit-progress-value{transition:width 200ms var(--ep-ease)}progress:
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void createSnapshot();});
   window.addEventListener('easy-storage-warning',()=>{$('easy-backup-status').textContent='草稿未能写入本机存储，请保留当前页面并尽快备份。';});
   const trashPanel=$('easy-trash-panel');
-  function renderTrash(){const list=$('easy-trash-list');list.replaceChildren();const rows=window.GymJournal?.trashList()||[];if(!rows.length){list.textContent='暂无可恢复训练组';return;}for(const x of rows){const item=document.createElement('div'),label=document.createElement('p'),btn=document.createElement('button');item.className='easy-trash-row';label.textContent=x.day+' · '+x.person+' · '+x.name+' · '+(x.weight??'—')+' kg × '+(x.reps??'—');btn.type='button';btn.className='journal-quiet';btn.textContent='恢复';btn.addEventListener('click',async()=>{if(!confirm('恢复此训练组为一条新记录？'))return;btn.disabled=true;const ok=await window.GymJournal.restoreTrash(x.id);$('easy-trash-status').textContent=ok?'已恢复并进入正常同步队列。':'无法恢复，请核对原人员和动作。';renderTrash();});item.append(label,btn);list.append(item);}}
+  function renderTrash(){const list=$('easy-trash-list');list.replaceChildren();const rows=window.GymJournal?.trashList()||[];if(!rows.length){list.textContent='暂无可恢复训练组';return;}for(const x of rows){const item=document.createElement('div'),label=document.createElement('p'),btn=document.createElement('button');item.className='easy-trash-row';label.textContent=x.day+' · '+x.person+' · '+x.name+' · '+(x.weight??'—')+' kg × '+(x.reps??'—');btn.type='button';btn.className='journal-quiet';btn.textContent='恢复';btn.addEventListener('click',async()=>{if(!await window.EasyInteraction.confirm('恢复此训练组为一条新记录？'))return;btn.disabled=true;const ok=await window.GymJournal.restoreTrash(x.id);$('easy-trash-status').textContent=ok?'已恢复并进入正常同步队列。':'无法恢复，请核对原人员和动作。';renderTrash();});item.append(label,btn);list.append(item);}}
   trashPanel.addEventListener('toggle',()=>{if(trashPanel.open)renderTrash();});
   const diagPanel=$('easy-diagnostic-panel');
   async function diagnostic(){
@@ -9755,7 +9799,7 @@ progress::-webkit-progress-value{transition:width 200ms var(--ep-ease)}progress:
   $('easy-diagnostic-refresh').addEventListener('click',()=>void diagnostic());
   $('easy-diagnostic-copy').addEventListener('click',async()=>{const report=await diagnostic();try{await navigator.clipboard.writeText(JSON.stringify(report,null,2));$('easy-diagnostic-status').textContent='已复制诊断报告';}catch{$('easy-diagnostic-status').textContent='复制不可用，请长按选择诊断报告。';}});
   $('easy-persist').addEventListener('click',async()=>{try{const ok=await navigator.storage?.persist();$('easy-diagnostic-status').textContent=ok?'已获得持久存储许可，仍需独立备份。':'系统未授予持久存储，仍可正常使用。';await diagnostic();}catch{$('easy-diagnostic-status').textContent='当前运行环境不支持此功能。';}});
-  $('easy-recover').addEventListener('click',()=>{if(!navigator.serviceWorker?.controller){$('easy-diagnostic-status').textContent='恢复服务尚未就绪；请先备份数据。';return;}if(!confirm('恢复程序不会清理个人数据。请先保存输入，继续？'))return;const url=new URL(location.href);url.searchParams.delete('epv');url.searchParams.set('eprecover','1');location.replace(url.href);});
+  $('easy-recover').addEventListener('click',async()=>{if(!navigator.serviceWorker?.controller){$('easy-diagnostic-status').textContent='恢复服务尚未就绪；请先备份数据。';return;}if(!await window.EasyInteraction.confirm('恢复程序不会清理个人数据。请先保存输入，继续？'))return;const url=new URL(location.href);url.searchParams.delete('epv');url.searchParams.set('eprecover','1');location.replace(url.href);});
   window.addEventListener('online',showConnectivity);window.addEventListener('offline',showConnectivity);
   if('serviceWorker' in navigator&&location.protocol!=='file:'){
     navigator.serviceWorker.register('./sw.js').then(showConnectivity).catch(showConnectivity);
