@@ -613,6 +613,7 @@
       const progressByDow = profile ? weekProgress(profile.id, weekDates) : {};
 
       get('plan-focus-text').textContent = week.focusText;
+      get('plan-insight').hidden=profileTemplateKey(profile)==='balanced';
 
       const strip = get('plan-week-strip');
       strip.replaceChildren();
@@ -696,7 +697,7 @@
         quickBox.append(btn);
       }
 
-      get('plan-overview-meta').textContent = `${profile?.name ?? '当前训练人'} · ${week.isCustom ? '已按天微调' : 'V3.0 双人协同模板（可按天修改）'}`;
+      get('plan-overview-meta').textContent = `${profile?.name ?? '当前训练人'} · ${week.isCustom ? '已按天微调' : (profileTemplateKey(profile)==='balanced'?'通用模板（可按天修改）':'个人模板（可按天修改）')}`;
       get('plan-reset-template').hidden = !week.isCustom || !canRecord();
       const overview = get('plan-overview-list');
       overview.replaceChildren();

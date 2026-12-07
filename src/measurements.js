@@ -37,6 +37,7 @@
           <div class="measure-values">${girthFields.map(fieldHtml).join('')}</div>
           <div class="journal-actions">
             <button class="journal-primary" id="measure-save" type="submit">保存身体数据</button>
+            <button class="journal-quiet" id="measure-discard" type="button" hidden>放弃草稿</button>
             <button class="journal-quiet" id="measure-today" type="button" hidden>回到今天</button>
           </div>
         </form>
@@ -65,6 +66,14 @@
     let dirty = false;
     let deleteDay = '';
     let saving = false;
+    const draftStorage='easy-pro-measure-drafts-v1';
+    let draftDay='';
+    const drafts=new Map();
+    try{const rows=JSON.parse(localStorage.getItem(draftStorage)||'[]');if(Array.isArray(rows))for(const row of rows)if(Array.isArray(row)&&row.length===2&&typeof row[0]==='string'&&row[1]&&typeof row[1]==='object')drafts.set(row[0],row[1]);}catch{}
+    const draftId=(id=currentProfile,day=draftDay)=>JSON.stringify([id,day]);
+    function persistDrafts(){try{localStorage.setItem(draftStorage,JSON.stringify([...drafts]));}catch{window.dispatchEvent(new Event('easy-storage-warning'));message('身体草稿暂存在当前页面，无法写入本机。',true);}}
+    function clearDraft(id,day){if(drafts.delete(draftId(id,day)))persistDrafts();}
+    function rememberDraft(){if(!currentProfile||!draftDay)return;drafts.set(draftId(),{baseline,values:Object.fromEntries([...fieldsById].map(([k,v])=>[k,v.value]))});persistDrafts();}
 
     function node(tag, className, text) {
       const item = document.createElement(tag);
@@ -92,11 +101,13 @@
     function syncInputsFromRecord(record) {
       baseline = record;
       dirty = false;
+      get('discard').hidden=true;
       for (const [key, input] of fieldsById) input.value = valueFor(baseline, key) ?? '';
       get('save').textContent = baseline ? '保存修改' : '保存身体数据';
     }
 
     function selectDay(day) {
+      draftDay=day;
       date.value = day;
       date.max = localDate();
       get('today').hidden = day === date.max;
@@ -104,7 +115,12 @@
       try {
         const match = read().find(item => item.profileId === currentProfile && item.day === day) ?? null;
         syncInputsFromRecord(match);
-        message('');
+        const d=drafts.get(draftId());
+        if(d&&d.values&&typeof d.values==='object'){
+          baseline=d.baseline??null;dirty=true;get('discard').hidden=false;
+          for(const [k,input] of fieldsById)if(typeof d.values[k]==='string')input.value=d.values[k];
+          message('已恢复未保存的身体数据。');
+        }else message('');
       } catch {
         syncInputsFromRecord(null);
         message('当前浏览器的身体数据无法读取。', true);
@@ -136,10 +152,11 @@
           if (navigator.locks?.request) await navigator.locks.request(storageKey, update);
           else update();
         }
-        if (currentProfile === profileId) {
+        if(values)clearDraft(profileId,day);
+        if (currentProfile === profileId && draftDay===day) {
           selectDay(day);
           render();
-          message(values ? (writeEntry ? '身体数据已保存并同步。' : '身体数据已保存在此浏览器。') : '已删除这一天的身体数据。');
+          message(values ? (writeEntry ? '身体数据已保存在本机，云端后台同步。' : '身体数据已保存在此浏览器。') : '已删除这一天的身体数据。');
         }
       } catch (error) {
         message(error instanceof DOMException ? '保存失败，请检查浏览器存储设置。' : error.message, true);
@@ -224,12 +241,13 @@
     }
 
     form.addEventListener('input', event => {
-      if (fieldsById.has(event.target.id?.replace('measure-', ''))) dirty = true;
+      if (fieldsById.has(event.target.id?.replace('measure-', ''))){dirty=true;get('discard').hidden=false;rememberDraft();}
     });
     date.addEventListener('change', () => {
       if (date.value && date.value <= localDate()) selectDay(date.value);
       render();
     });
+    get('discard').addEventListener('click',()=>{if(!dirty||!confirm('放弃当前未保存的身体数据？'))return;clearDraft(currentProfile,draftDay);selectDay(draftDay);render();});
     get('today').addEventListener('click', () => {
       selectDay(localDate());
       render();

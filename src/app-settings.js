@@ -84,7 +84,7 @@
   $('easy-check-update').addEventListener('click',()=>void checkVersion(true));
   $('easy-reload').addEventListener('click',()=>void applyUpdate(true));
   function backupText(){
-    const allowed=new Set(['gym-map-training-v1','gym-map-measurements-v1','gym-map-measurements-legacy-backup-v2','gym-map-measurements-migrated-v1','gym-map-health-local-v1','gym-map-selected-trainee','gym-map-sync-queue-v1','gym-map-sync-seq-v1','gym-map-sync-connected-v1','easy-pro-training-drafts-v1','easy-pro-health-drafts-v1','easy-pro-theme',key]);
+    const allowed=new Set(['gym-map-training-v1','gym-map-measurements-v1','gym-map-measurements-legacy-backup-v2','gym-map-measurements-migrated-v1','gym-map-health-local-v1','gym-map-selected-trainee','gym-map-sync-queue-v1','gym-map-sync-seq-v1','gym-map-sync-connected-v1','easy-pro-training-drafts-v1','easy-pro-measure-drafts-v1','easy-pro-health-drafts-v1','easy-pro-theme',key]);
     const values={};
     for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&(allowed.has(k)||k.startsWith('gym-map-health-local-v1:')))values[k]=localStorage.getItem(k);}
     return JSON.stringify({format:'easy-pro-device-backup',version:1,appVersion:version,createdAt:new Date().toISOString(),values},null,2);
@@ -142,6 +142,7 @@
       for(const [k,v] of Object.entries(source)){
         if(k==='restSeconds'){if(!own(current,k)&&[0,60,90,120,180].includes(v)){merged[k]=v;settingsCount++;}else skipped++;continue;}
         let parts;try{parts=JSON.parse(k);}catch{continue;}
+        if(Array.isArray(parts)&&parts[0]==='weighing'&&parts.length===3&&parts.slice(1).every(safeKey)&&['total','plates','dumbbell','assisted','bar','body'].includes(v)){if(!own(current,k)){merged[k]=v;settingsCount++;}else skipped++;continue;}
         if(!Array.isArray(parts)||parts[0]!=='setup'||parts.length!==3||!parts.slice(1).every(safeKey)||!object(v))continue;
         if(own(current,k)){skipped++;continue;}
         merged[k]={seat:typeof v.seat==='string'?v.seat.slice(0,32):'',backrest:typeof v.backrest==='string'?v.backrest.slice(0,64):''};settingsCount++;
@@ -154,6 +155,8 @@
       const merged=new Map(current);for(const row of source){if(!Array.isArray(row)||row.length!==2||!safeKey(row[0])||!object(row[1]))continue;if(merged.has(row[0])){skipped++;continue;}if(merged.size>=150){skipped++;continue;}const d=row[1];merged.set(row[0],Object.fromEntries(['mode','weight','reps','rir'].filter(k=>typeof d[k]==='string'&&d[k].length<=80).map(k=>[k,d[k]])));draftCount++;}
       if(draftCount)changes.set(dk,JSON.stringify([...merged]));
     }
+    const md='easy-pro-measure-drafts-v1';
+    if(own(values,md)){const source=incoming(md),current=readJson(md)??[];if(!Array.isArray(source)||!Array.isArray(current))throw Error('身体草稿格式有误');const merged=new Map(current);let added=0;for(const row of source){if(!Array.isArray(row)||row.length!==2||!safeKey(row[0])||!object(row[1])||!object(row[1].values)||JSON.stringify(row[1]).length>6000||merged.has(row[0]))continue;merged.set(row[0],row[1]);added++;}if(added){changes.set(md,JSON.stringify([...merged]));draftCount+=added;}}
     const hd='easy-pro-health-drafts-v1';
     if(own(values,hd)){const source=incoming(hd),current=readJson(hd)??{},merged={...current};if(!object(source)||!object(current))throw Error('健康草稿格式有误');let added=0;for(const group of ['manual','food','profile','sleep']){const rows=source[group],present=current[group]??[];if(!Array.isArray(rows)||!Array.isArray(present))continue;const map=new Map(present);for(const row of rows){if(!Array.isArray(row)||row.length!==2||!safeKey(row[0])||!row[1]||typeof row[1]!=='object'||JSON.stringify(row[1]).length>6000)continue;if(map.has(row[0])){skipped++;continue;}if(map.size>=40){skipped++;continue;}map.set(row[0],row[1]);added++;}merged[group]=[...map];}if(added){changes.set(hd,JSON.stringify(merged));draftCount+=added;}}
     if(own(values,'easy-pro-theme')&&['light','dark','system'].includes(values['easy-pro-theme'])&&localStorage.getItem('easy-pro-theme')===null)changes.set('easy-pro-theme',values['easy-pro-theme']);

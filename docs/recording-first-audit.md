@@ -13,3 +13,6 @@ Goal: lower repeated physical effort, decision effort, latency and risk; a featu
 
 ## Acceptance gates
 For each change: count taps and required fields on a real training task; ensure current action/person/date/unit remain visible; preserve old records exactly; run isolated browser smoke, syntax/build checks and failure cases; validate current and next version release manifests; test phone keyboard/cutout and same-signature upgrade separately. Record actual test results, not assumed performance. Keep source and release origin stable.
+
+## 3.2.3 candidate
+Implemented age estimate and no name-based health seed, local measurement drafts, truthful save status, no guessed ambiguous point, one-time weighing preference, optional sport intensity, reduced hidden plan clutter, snapshot-indexed reads, and noninteractive sync backoff. Known legacy plan fallback remains to protect existing plans; independent profile/identity migration requires authorized IDs. Unknown physical machine metadata, canonical transactional migration, full cross-device backup, real auth and OPPO checks remain separate gates. No external project code copied; patterns assessed from Lift, Setlog, and local-first tracker public READMEs.

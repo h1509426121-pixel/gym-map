@@ -34,3 +34,7 @@ Explicit equipment/movement weighing mode is selected automatically before histo
 
 ## 3.2.2 recording efficiency candidate
 Suppress redundant auto-fill hints and hide repeat when fields already match a complete previous set; reveal it again when values differ. Do not convert, duplicate, or auto-save a set. Retain equipment options instead of rebuilding unchanged DOM, read rest settings once per visible timer refresh, defer hidden history rendering and raw report export construction. Regression adds dynamic repeat checks. No data schema, account or cloud changes.
+
+## 3.2.3 recording accuracy candidate
+Optional nutrition settings estimate age from birth year (up to one year error); no name-based health seed, no rewriting saved targets. Body drafts persist per person/date with original baseline and non-overwrite backup; correct local vs cloud status. Avoid ambiguous machine guesses; remember explicitly selected weighing method per point/action. Optional sport intensity; no forced keyboard. Indexed read paths and sync backoff respected. Existing personal plans, authoritative schema and cloud unchanged. Tests and public verification required.
+Indexed arrays remain in insertion order; history sorting copies them. The compact equipment label reopens the selector when the user wants to record without that point.
