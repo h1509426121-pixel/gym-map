@@ -301,6 +301,7 @@
     let profileEditId = '';
     let statusTimer;
     let pendingCount = 0;
+    let savingSet = false;
     let persistQueue = Promise.resolve();
 
     element.innerHTML = `
@@ -601,8 +602,8 @@
     function updateKeyboardInset() {
       const viewport = window.visualViewport;
       const input = document.activeElement;
-      const editing = input === controls.weight || input === controls.reps;
-      const obstructed = compact.matches && editing && viewport?.scale === 1
+      const editing = Boolean(input && element.contains(input) && input.matches('input:not([type=checkbox]):not([type=radio]), textarea, [contenteditable=true]'));
+      const obstructed = compact.matches && editing && !element.hidden && viewport?.scale === 1
         ? element.getBoundingClientRect().bottom - viewport.height - viewport.offsetTop : 0;
       // iOS can resize only the visual viewport when its keyboard opens.
       element.style.setProperty('--journal-keyboard-offset', obstructed > 80 ? `${obstructed}px` : '0px');
@@ -1239,7 +1240,7 @@
           return false;
         } finally {
           pendingCount--;
-          controls['save-set'].disabled = pendingCount > 0;
+          controls['save-set'].disabled = pendingCount > 0 || savingSet;
         }
       };
       const result = persistQueue.then(run, run);
@@ -1381,9 +1382,9 @@
       if (allowed.has(preferredPoint)) return points.get(preferredPoint);
       const direct = id.startsWith('equipment:') ? id.slice('equipment:'.length) : '';
       if (allowed.has(direct)) return points.get(direct);
-      const latest = personSets().filter(set =>
+      const latest = lastDaySets(personSets().filter(set =>
         set.day <= recordDay && (aliases.get(set.movementId) ?? set.movementId) === canonical &&
-        allowed.has(pointIdOf(set))).at(-1);
+        allowed.has(pointIdOf(set)))).at(-1);
       if (latest) return points.get(pointIdOf(latest));
       return candidates.find(point => (linkedMoves.get(point.id) ?? []).length === 1) ?? candidates[0];
     }
@@ -1397,13 +1398,24 @@
       return true;
     }
 
+    function revealEntry() {
+      if (!compact.matches || controls.entry.hidden || element.hidden || pane !== 'log') return;
+      requestAnimationFrame(() => {
+        if (element.hidden || controls.entry.hidden || pane !== 'log') return;
+        const viewport = scroll.getBoundingClientRect();
+        const entry = controls.entry.getBoundingClientRect();
+        scroll.scrollTop += entry.top - viewport.top - 8;
+      });
+    }
+
     function chooseMovement(id, pointId) {
       movementId = id;
       const lastToday = todaySets().findLast(set => set.movementId === id);
-      sourceId = pointId ?? pointIdOf(lastToday ?? { movementId: id });
+      sourceId = pointId ?? (lastToday ? pointIdOf(lastToday) : planPointFor(id)?.id ?? pointIdOf({ movementId: id }));
       if (controls.picker.open) controls.picker.close();
       resetChoice();
       controls['entry-heading'].focus({ preventScroll: true });
+      revealEntry();
     }
 
     function updateWeightMode() {
@@ -1799,12 +1811,12 @@
           if(x.move.pointId)btn.dataset.planPoint=x.move.pointId;
           btn.setAttribute('aria-pressed',String(movementId===x.move.id||movementId===x.move.altId));
           const complete=x.planned!==null&&x.done>=x.planned;
-          const check=node('span','plan-move-mark',complete?'✓':'○');check.setAttribute('aria-hidden','true');
+          const check=node('span','plan-move-mark',complete?'•':'○');check.setAttribute('aria-hidden','true');
           const label=node('span','plan-move-label');label.append(node('strong',null,x.move.name),node('small',null,String(x.move.target??'')+(x.move.group==='solo'?' · 个人':' · 轮换')));
           const point=planPointFor(x.move.id,x.move.pointId);
           label.append(node('small',null,point ? '定位 · '+(point.code ?? point.displayCode ?? point.name) : '直接记录'));
           btn.append(check,label,node('span','plan-move-count',x.planned!==null?x.done+' / '+x.planned:'查看'));
-          if(complete){btn.dataset.complete='true';btn.setAttribute('aria-label',x.move.name+'，记录组数达到参考目标，'+x.done+'组');}
+          if(complete){btn.setAttribute('aria-label',x.move.name+'，记录组数达到参考目标，'+x.done+'组');}
           row.append(btn);
           if(x.move.altId){const alt=node('button','journal-quiet plan-alternate',x.move.altName||'替代动作');alt.type='button';alt.dataset.planMove=x.move.altId;row.append(alt);}
           return row;
@@ -2579,6 +2591,7 @@
       const field = button.dataset.adjust;
       const input = controls[field];
       const step = field === 'reps' ? (movement(movementId)?.timed?5:1) : weightTypes[controls.mode.value].increment;
+      if (input.disabled || !Number.isFinite(step)) return;
       const change = Number(button.dataset.direction) * step;
       const value = Number(input.value) + change;
       input.value = Math.min(Number(input.max), Math.max(Number(input.min), Math.round(value * 100) / 100));
@@ -2586,6 +2599,7 @@
     });
     controls['set-form'].addEventListener('submit', async event => {
       event.preventDefault();
+      if (savingSet || pendingCount > 0) return;
       if (updateToday()) {
         feedback('日期已切换到今天，请核对后再保存。', true);
         return;
@@ -2608,13 +2622,27 @@
         updatedAt: newId(),
       };
       if (oldSet?.note) set.note = oldSet.note;
+      if (!oldSet && weightTypes[mode].field && set.weight === null) {
+        feedback('请填写本组实际重量；空杆或自重请选择对应计重方式。', true);
+        controls.weight.focus({ preventScroll: true });
+        return;
+      }
+      if (!oldSet && set.reps === null) {
+        feedback(item.timed ? '请填写实际持续秒数。' : '请填写实际次数（默认12次）。', true);
+        controls.reps.focus({ preventScroll: true });
+        return;
+      }
       if ((set.weight !== null && !Number.isFinite(set.weight))
           || (set.reps !== null && !Number.isInteger(set.reps)) || (set.rir!==null&&(!Number.isInteger(set.rir)||set.rir<0||set.rir>10))) return;
       if (set.weight === null && set.reps === null && !oldSet) {
         feedback(item.timed?'请填写实际持续秒数。':weightTypes[mode].field?'重量或次数至少填一项。':'请填写实际次数。', true);
         return;
       }
-      const saved = await persist(next => {
+      savingSet = true;
+      controls['save-set'].disabled = true;
+      let saved;
+      try {
+        saved = await persist(next => {
         if (!activeProfiles(next).some(profile => profile.id === set.profileId)) {
           throw new JournalError('训练人已归档或移除，请重新选择。');
         }
@@ -2625,7 +2653,11 @@
         const index = next.sets.findIndex(entry => entry.id === oldSet.id && entry.updatedAt === oldSet.updatedAt);
         if (index < 0) throw new JournalError('这组记录已在其他页面更改，请重新打开后编辑。');
         next.sets[index] = set;
-      });
+        });
+      } finally {
+        savingSet = false;
+        controls['save-set'].disabled = pendingCount > 0;
+      }
       if (!saved) return;
       drafts.delete(key);
       if (profileId !== set.profileId || day !== set.day || movementId !== set.movementId || sourceId !== set.equipmentId) {
@@ -3276,7 +3308,10 @@
           resetChoice();
           scroll.scrollTop = 0;
           if (!movementId && pickerPoint && canRecord()) openPicker();
-          else controls['entry-heading'].focus({ preventScroll: true });
+          else {
+            controls['entry-heading'].focus({ preventScroll: true });
+            revealEntry();
+          }
         } else {
           pickerPoint = null;
           if (!updateToday()) render();
