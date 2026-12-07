@@ -95,6 +95,8 @@ jobs:
       - name: Verify every public release asset
         run: |
           python3 ops/release_checks.py public dist
-          echo '### Web release verified' >> "$GITHUB_STEP_SUMMARY"
-          echo "Source: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
-          echo 'All six public release files match the tested build.' >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo '### Web release verified'
+            echo "Source: $GITHUB_SHA"
+            echo 'All six public release files match the tested build.'
+          } >> "$GITHUB_STEP_SUMMARY"
