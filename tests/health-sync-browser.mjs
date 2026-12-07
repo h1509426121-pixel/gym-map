@@ -57,7 +57,7 @@ try{
  offline.add('A');offline.add('B');
  async function sleep(p,h){if(!(await p.locator('#health-manual-details').evaluate(e=>e.open)))await p.locator('#health-manual-details summary').click();await p.locator('#health-log-sleep').fill(String(h));await p.locator('#health-log button[type=submit]').click();}
  await sleep(a,6);await sleep(bp,8);offline.delete('A');offline.delete('B');await sync(a);await sync(bp);await sync(a);
- await until(async()=>!(await a.locator('#health-conflicts').getAttribute('hidden')),'conflict not shown');
+ await until(async()=>(await a.locator('#health-conflicts').getAttribute('hidden'))===null,'conflict not shown');
  assert.ok([6,8].includes(Number(await value(a,'sleep'))));
  await a.locator('#health-conflicts summary').click();await a.locator('#health-conflict-list button').filter({hasText:'保留当前版本'}).first().click();await sync(a);await sync(bp);
  await until(async()=>await bp.locator('#health-conflicts').getAttribute('hidden')!==null,'resolution not synced');
