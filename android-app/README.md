@@ -3,3 +3,6 @@ Build produces an unsigned non-debuggable APK and official Android SDK apksigner
 
 ## 3.1.1 edge-to-edge candidate
 Opt in to Cordova edge-to-edge, transparent system bars and native safe-area padding; forward IME insets and zero only the handled system-bar/cutout dimensions to avoid duplicate padding. Keep original package, origin, key and bundled 3.1.0 fallback. Theme bar contrast is refreshed on page load/resume; immediate manual theme changes and all OPPO cutout/keyboard/navigation modes require physical validation. Unsigned candidate only; do not distribute or uninstall existing app. No data migration.
+
+## 3.1.1 signed release status
+The tested native source was fast-forwarded to the official Android branch after successful CI. The signed APK was verified offline using the original certificate: all 404 non-signature ZIP entries match the tested build and the previous 3.1.0 certificate matches. See release-3.1.1.json for the SHA-256 and provenance. The signed APK has been delivered through ChatGPT; no signed GitHub release asset exists yet. Physical OPPO validation remains pending. Install over the original app, never uninstall to upgrade. Keep signing material offline and never publish it.

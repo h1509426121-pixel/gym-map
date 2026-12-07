@@ -1,0 +1,14 @@
+{
+  "androidVersion": "3.1.1",
+  "versionCode": 30101,
+  "package": "io.github.h1509426121pixel.easypro",
+  "webVersionAtRelease": "3.2.3",
+  "sourceCommit": "f92b9444efc8fb2bbdf5448decd137c9e6ce01b9",
+  "buildRun": 47851462046,
+  "file": "Easy-Pro-v3.1.1-release.apk",
+  "sha256": "681f26e29963fea08905bd5f0bde69ea5534bbd216da266e8ec77b90923cf07a",
+  "certificateSha256": "8229a079ed6115b5bdd0dce11aa17310bd2b36bb0c576609de4014f275253f7a",
+  "verified": "apksigner verify; previous 3.1.0 certificate matches; all 404 non-META-INF ZIP entry digests match tested unsigned artifact",
+  "distribution": "Signed APK delivered in ChatGPT; GitHub Release asset not uploaded",
+  "deviceValidation": "pending OPPO physical device"
+}
