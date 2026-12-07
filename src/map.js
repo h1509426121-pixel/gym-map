@@ -611,6 +611,15 @@
     setView(false);
     locate(item);
   });
+  journal.addEventListener('filter-muscle', event => {
+    const category = event.detail?.category ?? '';
+    setMapRecordDay();
+    deselect();
+    details.hidden = true;
+    chooseCategory(category);
+    setView(false);
+    camera.reset();
+  });
   byId('details-prev').addEventListener('click', () => stepEquipment(-1));
   byId('details-next').addEventListener('click', () => stepEquipment(1));
   details.addEventListener('keydown', event => {

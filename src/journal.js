@@ -1,6 +1,10 @@
 (() => {
   const storageKey = 'gym-map-training-v1';
+  const measurementsKey = 'gym-map-measurements-v1';
+  const measurementsMigratedKey = 'gym-map-measurements-migrated-v1';
   const profileKey = 'gym-map-selected-trainee';
+  const sportPresets = ['羽毛球', '网球', '普拉提', '跑步', '游泳', '瑜伽', '骑行', '爬坡'];
+  const sportIntensityLabels = { light: '轻松', medium: '中等', high: '高强度' };
   const syncConfig = {
     url: 'https://imamiqvdqyhhxbzabnao.supabase.co',
     publishableKey: 'sb_publishable_fHXqlbBUM2WFbl2mHdja6w_AqmoT0bW',
@@ -96,7 +100,10 @@
   }
 
   function emptyData() {
-    return { profiles: [self], movements: [], sets: [], activities: [], correctionBackups: [] };
+    return {
+      profiles: [self], movements: [], sets: [], activities: [],
+      sports: [], bodyStats: [], plans: [], correctionBackups: [],
+    };
   }
 
   function normalizeData(data, aliases) {
@@ -105,6 +112,12 @@
     }
     if (data.activities === undefined) data.activities = [];
     if (!Array.isArray(data.activities)) throw new Error('无法读取只记动作的训练记录');
+    if (data.sports === undefined) data.sports = [];
+    if (!Array.isArray(data.sports)) throw new Error('无法读取其它运动记录');
+    if (data.bodyStats === undefined) data.bodyStats = [];
+    if (!Array.isArray(data.bodyStats)) throw new Error('无法读取身体数据记录');
+    if (data.plans === undefined) data.plans = [];
+    if (!Array.isArray(data.plans)) throw new Error('无法读取周训练计划');
     if (data.correctionBackups === undefined) data.correctionBackups = [];
     if (!Array.isArray(data.correctionBackups)) throw new Error('无法读取训练记录的更正备份');
     if (!data.profiles.some(profile => profile.id === self.id)) data.profiles.unshift(self);
@@ -130,6 +143,10 @@
     return backup.id ?? `${backup.day}|${backup.profileId}|${backup.movementId}|${backup.sets?.[0]?.id ?? ''}|${backup.sets?.length ?? 0}`;
   }
 
+  const sportItemId = sport => (sport.id.startsWith('sport:') ? sport.id : `sport:${sport.id}`);
+  const bodyItemId = stat => `body:${stat.profileId}:${stat.day}`;
+  const planItemId = plan => `plan:${plan.profileId}`;
+
   function snapshotItems(source) {
     const map = new Map();
     const put = (kind, itemId, payload) => {
@@ -141,6 +158,9 @@
     for (const item of source.movements) put('movement', item.id, item);
     for (const set of source.sets) put('set', set.id, set);
     for (const activity of source.activities) put('activity', activity.id, activity);
+    for (const sport of source.sports) put('activity', sportItemId(sport), { ...sport, entryType: 'sport' });
+    for (const stat of source.bodyStats) put('activity', bodyItemId(stat), { ...stat, entryType: 'body' });
+    for (const plan of source.plans) put('activity', planItemId(plan), { ...plan, entryType: 'plan' });
     for (const backup of source.correctionBackups) put('backup', backupItemId(backup), backup);
     return map;
   }
@@ -258,6 +278,8 @@
     let selectedSet = null;
     let lastSaved = null;
     let deleteId = null;
+    let editingSport = null;
+    let sportDeleteId = null;
     let profileEditId = '';
     let statusTimer;
     let pending = false;
@@ -266,8 +288,9 @@
       <div class="journal-toolbar">
         <nav class="journal-tabs" aria-label="训练记录">
           <button id="journal-show-log" type="button" aria-pressed="true" aria-controls="journal-log">记训练</button>
-          <button id="journal-show-history" type="button" aria-pressed="false" aria-controls="journal-history-panel">历史记录</button>
-          <button id="journal-show-measurements" type="button" aria-pressed="false" aria-controls="journal-measurements">三围</button>
+          <button id="journal-show-plan" type="button" aria-pressed="false" aria-controls="journal-plan-panel">周计划</button>
+          <button id="journal-show-history" type="button" aria-pressed="false" aria-controls="journal-history-panel">历史</button>
+          <button id="journal-show-measurements" type="button" aria-pressed="false" aria-controls="journal-measurements">身体</button>
         </nav>
         <div class="journal-profile">
           <div id="journal-profile" class="journal-profile-choices" role="group" aria-label="训练人"></div>
@@ -308,10 +331,58 @@
           <div class="journal-log-actions">
             <button class="journal-quiet" id="journal-return-today" type="button" hidden>回到今天</button>
             <button class="journal-quiet" id="journal-pick-map" type="button" hidden>从地图选器械</button>
+            <button class="journal-quiet" id="journal-open-sport" type="button">＋ 其它运动</button>
             <button class="journal-quiet" id="journal-open-picker" type="button" aria-haspopup="dialog">＋ 选择动作</button>
           </div>
         </div>
         <div id="journal-day-moves" class="journal-day-moves" aria-label="当天已练动作" hidden></div>
+        <section id="journal-plan-banner" class="journal-plan-banner" aria-label="当天训练计划" hidden></section>
+        <section id="journal-sport-entry" class="journal-card journal-sport-entry" aria-labelledby="journal-sport-heading" hidden>
+          <div class="journal-card-head">
+            <div>
+              <h3 id="journal-sport-heading" tabindex="-1">记录其它运动</h3>
+              <p class="journal-history-meta" id="journal-sport-context"></p>
+            </div>
+            <button class="journal-quiet" type="button" id="journal-close-sport">收起</button>
+          </div>
+          <div class="journal-sport-presets" id="journal-sport-presets" role="group" aria-label="常用其它运动">
+            ${sportPresets.map(name => `<button class="journal-quiet" type="button" data-sport-preset="${name}">${name}</button>`).join('')}
+          </div>
+          <form class="journal-form" id="journal-sport-form">
+            <div class="journal-field">
+              <label for="journal-sport-name">运动项目</label>
+              <input type="text" id="journal-sport-name" maxlength="32" placeholder="如：羽毛球、网球、普拉提" required>
+            </div>
+            <div class="measure-body-grid">
+              <div class="journal-field">
+                <label for="journal-sport-duration">时长（分钟） <small>可留空</small></label>
+                <div class="journal-plusminus">
+                  <button type="button" data-sport-adjust="-10" aria-label="减少 10 分钟">−</button>
+                  <input type="number" id="journal-sport-duration" min="1" max="600" step="1" inputmode="numeric" placeholder="60">
+                  <button type="button" data-sport-adjust="10" aria-label="增加 10 分钟">＋</button>
+                </div>
+              </div>
+              <div class="journal-field">
+                <label for="journal-sport-intensity">体感强度</label>
+                <select id="journal-sport-intensity">
+                  <option value="medium">中等</option>
+                  <option value="light">轻松</option>
+                  <option value="high">高强度</option>
+                </select>
+              </div>
+            </div>
+            <div class="journal-field">
+              <label for="journal-sport-note">备注 <small>可选</small></label>
+              <input type="text" id="journal-sport-note" maxlength="80" placeholder="例如：双打 2 小时 / 核心垫上拉伸">
+            </div>
+            <div class="journal-actions">
+              <button class="journal-primary" id="journal-save-sport" type="submit">保存其它运动</button>
+              <button class="journal-quiet" id="journal-cancel-sport-edit" type="button" hidden>取消编辑</button>
+            </div>
+            <p class="journal-feedback" id="journal-sport-feedback" role="status" aria-live="polite"></p>
+          </form>
+        </section>
+        <section id="journal-day-sports" class="journal-card journal-day-sports" aria-label="当天其它运动记录" hidden></section>
         <section id="journal-entry" class="journal-card journal-entry" aria-labelledby="journal-entry-heading" hidden>
           <div class="journal-card-head">
             <div>
@@ -393,7 +464,7 @@
             <button class="journal-quiet" id="journal-calendar-next" type="button" aria-label="下个月">›</button>
           </div>
           <div id="journal-calendar-days" class="journal-calendar-days" role="group" aria-label="按日查看训练记录"></div>
-          <p class="journal-calendar-legend"><span>● 有组记录</span><span>灰色 · 无记录</span></p>
+          <p class="journal-calendar-legend"><span>● 力量训练</span><span class="legend-sport">◆ 其它运动</span><span>灰 · 无记录</span></p>
         </section>
         <div class="journal-card-head journal-history-day">
           <p class="journal-history-meta" id="journal-summary" aria-live="polite"></p>
@@ -418,6 +489,7 @@
           <textarea id="journal-copy-text" rows="5" readonly></textarea>
         </div>
       </section>
+      <section id="journal-plan-panel" aria-labelledby="plan-day-title" hidden></section>
       <section id="journal-measurements" aria-labelledby="journal-measurements-title" hidden></section>
       <dialog class="journal-picker journal-trend" id="journal-trend" aria-labelledby="journal-trend-title">
         <div class="journal-picker-head">
@@ -529,8 +601,111 @@
     const person = () => data.profiles.find(profile => profile.id === profileId);
     const canRecord = () => Boolean(person() && !viewingArchived && activeProfiles().some(profile => profile.id === profileId));
     const updateDock = () => { dock.hidden = pane !== 'log' || controls.entry.hidden; };
+    const personSports = () => data.sports.filter(sport => sport.profileId === profileId);
+    const todaySports = () => personSports().filter(sport => sport.day === day);
+    const customPlanFor = id => data.plans.find(plan => plan.profileId === id) ?? null;
+    const sportText = sport => {
+      const parts = [sport.sportName];
+      if (sport.durationMinutes != null) parts.push(`${sport.durationMinutes} 分钟`);
+      if (sport.intensity && sportIntensityLabels[sport.intensity]) parts.push(sportIntensityLabels[sport.intensity]);
+      if (sport.note) parts.push(sport.note);
+      return parts.join(' · ');
+    };
+    const mirrorMeasurements = source => writeStorageValue(measurementsKey, source.bodyStats);
+    const bodyKeys = ['weight', 'bodyFat', 'chest', 'waist', 'hips'];
+    const sameBodyValues = (first, second) => bodyKeys.every(key => (first?.[key] ?? null) === (second?.[key] ?? null));
+
+    async function saveBodyEntry(targetProfileId, targetDay, values, expected) {
+      const targetFeedback = get('measurements')?.querySelector('#measure-feedback') ?? controls.feedback;
+      return persist(next => {
+        if (person()?.id !== targetProfileId || !canRecord()) throw new JournalError('训练人已切换，请核对后重试。');
+        const index = next.bodyStats.findIndex(item => item.profileId === targetProfileId && item.day === targetDay);
+        const current = index >= 0 ? next.bodyStats[index] : null;
+        if (!sameBodyValues(current, expected)) {
+          throw new JournalError('当天记录已在其他设备或标签页更改，请重新选择日期后再保存。');
+        }
+        if (index >= 0) next.bodyStats.splice(index, 1);
+        if (values) {
+          next.bodyStats.push({
+            entryType: 'body',
+            id: `body:${targetProfileId}:${targetDay}`,
+            profileId: targetProfileId,
+            day: targetDay,
+            ...values,
+            updatedAt: newId(),
+          });
+        }
+      }, targetFeedback);
+    }
+
+    async function saveCustomPlan(targetProfileId, days, targetFeedback = controls.feedback) {
+      return persist(next => {
+        if (!activeProfiles(next).some(profile => profile.id === targetProfileId)) {
+          throw new JournalError('请选择有效的训练人。');
+        }
+        next.plans = next.plans.filter(plan => plan.profileId !== targetProfileId);
+        if (days) {
+          next.plans.push({
+            entryType: 'plan',
+            id: `plan:${targetProfileId}`,
+            profileId: targetProfileId,
+            days,
+            updatedAt: newId(),
+          });
+        }
+      }, targetFeedback);
+    }
+
+    function weekProgressFor(targetProfileId, weekDates) {
+      const progress = {};
+      for (const [dow, date] of Object.entries(weekDates)) {
+        const setsOnDay = data.sets.filter(s => s.profileId === targetProfileId && s.day === date);
+        const moveCount = new Set(setsOnDay.map(s => s.movementId)).size;
+        const sportNames = data.sports
+          .filter(s => s.profileId === targetProfileId && s.day === date)
+          .map(s => s.sportName);
+        const bodyLogged = data.bodyStats.some(b => b.profileId === targetProfileId && b.day === date);
+        progress[dow] = { setCount: setsOnDay.length, moveCount, sportNames, bodyLogged };
+      }
+      return progress;
+    }
+
     const measurements = GymMeasurements.mount({
-      element: get('measurements'), person, canRecord, localDate, dateLabel, drawChart: drawTrend,
+      element: get('measurements'),
+      person,
+      canRecord,
+      localDate,
+      dateLabel,
+      drawChart: drawTrend,
+      readAll: () => data.bodyStats,
+      writeEntry: saveBodyEntry,
+    });
+    const plans = GymPlans.mount({
+      element: get('plan-panel'),
+      person,
+      canRecord,
+      localDate,
+      dateLabel,
+      allMovements: () => [...presets, ...data.movements, ...items.filter(item => !aliases.has(item.id))],
+      readCustomPlan: customPlanFor,
+      saveCustomPlan,
+      weekProgress: weekProgressFor,
+      onStartMove(moveId, pointId) {
+        showPane('log');
+        followsToday = day === localDate();
+        chooseMovement(moveId, pointId || undefined);
+      },
+      onOpenSport(suggestedName) {
+        showPane('log');
+        openSportForm(suggestedName);
+      },
+      onOpenBody() {
+        showPane('measurements');
+        measurements.render();
+      },
+      onShowMapCategory(category) {
+        element.dispatchEvent(new CustomEvent('filter-muscle', { detail: { category } }));
+      },
     });
     const personSets = () => data.sets.filter(set => set.profileId === profileId);
     const personEntries = personSets;
@@ -583,6 +758,7 @@
         const after = snapshotItems(next);
         diffOps = diffSnapshots(before, after);
         localStorage.setItem(storageKey, JSON.stringify(next));
+        mirrorMeasurements(next);
         data = next;
         if (diffOps.length) enqueueSyncOps(diffOps);
       };
@@ -641,6 +817,9 @@
     function profileHasHistory(source, id) {
       return source.sets.some(entry => entry.profileId === id)
         || source.activities.some(entry => entry.profileId === id)
+        || source.sports.some(entry => entry.profileId === id)
+        || source.bodyStats.some(entry => entry.profileId === id)
+        || source.plans.some(entry => entry.profileId === id)
         || source.correctionBackups.some(entry => entry.profileId === id
           || entry.sets?.some(set => set.profileId === id));
     }
@@ -857,7 +1036,9 @@
     }
 
     function latestHistoryDate() {
-      return personEntries().reduce((latest, entry) => entry.day > latest ? entry.day : latest, '') || localDate();
+      const latestSet = personEntries().reduce((latest, entry) => entry.day > latest ? entry.day : latest, '');
+      const latestSport = personSports().reduce((latest, entry) => entry.day > latest ? entry.day : latest, '');
+      return (latestSport > latestSet ? latestSport : latestSet) || localDate();
     }
 
     function shiftCalendarMonth(month, offset) {
@@ -865,12 +1046,12 @@
       return localDate(new Date(year, number - 1 + offset, 1)).slice(0, 7);
     }
 
-    function renderCalendar(entries) {
+    function renderCalendar(entries, sports = []) {
       const today = localDate();
       const month = calendarMonth || day.slice(0, 7);
       const [year, number] = month.split('-').map(Number);
       const [currentYear, currentMonth] = today.split('-').map(Number);
-      const startYear = entries.reduce((earliest, entry) => Math.min(earliest, Number(entry.day.slice(0, 4)) || earliest),
+      const startYear = [...entries, ...sports].reduce((earliest, entry) => Math.min(earliest, Number(entry.day.slice(0, 4)) || earliest),
         Math.min(currentYear - 2, year));
       const yearControl = get('calendar-year');
       const monthControl = get('calendar-month');
@@ -882,7 +1063,8 @@
       for (let option = 1; option <= lastMonth; option++) appendOption(monthControl, String(option), `${option} 月`);
       monthControl.value = String(number);
       get('calendar-next').disabled = month >= today.slice(0, 7);
-      const recorded = new Set(entries.filter(entry => entry.day.startsWith(month)).map(entry => entry.day));
+      const recordedSets = new Set(entries.filter(entry => entry.day.startsWith(month)).map(entry => entry.day));
+      const recordedSports = new Set(sports.filter(entry => entry.day.startsWith(month)).map(entry => entry.day));
       const days = get('calendar-days');
       const focusedDay = days.contains(document.activeElement) && document.activeElement.dataset.calendarDay;
       days.replaceChildren();
@@ -893,17 +1075,23 @@
       for (let index = 0; index < start; index++) days.append(node('span'));
       for (let index = 1; index <= count; index++) {
         const date = month + '-' + String(index).padStart(2, '0');
-        const hasSets = recorded.has(date);
+        const hasSets = recordedSets.has(date);
+        const hasSports = recordedSports.has(date);
+        const status = hasSets && hasSports ? 'both' : hasSets ? 'recorded' : hasSports ? 'sport' : 'empty';
         const button = rowButton(String(index), 'calendarDay', date);
         button.className = 'calendar-day';
-        button.dataset.status = hasSets ? 'recorded' : 'empty';
+        button.dataset.status = status;
         button.disabled = date > today;
         button.tabIndex = date === tabDay ? 0 : -1;
         button.setAttribute('aria-pressed', String(date === day));
-        const label = hasSets ? '有组记录' : '无记录';
+        const label = status === 'both' ? '有力量和其它运动'
+          : status === 'recorded' ? '有组记录'
+          : status === 'sport' ? '有其它运动'
+          : '无记录';
         button.setAttribute('aria-label', `${dateLabel(date)}，${date === today ? '今天，' : ''}${label}`);
-        if (hasSets) {
-          const marker = node('span', 'calendar-marker', '●');
+        if (status !== 'empty') {
+          const markerText = status === 'both' ? '●◆' : status === 'recorded' ? '●' : '◆';
+          const marker = node('span', 'calendar-marker', markerText);
           marker.setAttribute('aria-hidden', 'true');
           button.append(marker);
         }
@@ -920,9 +1108,11 @@
     }
 
     function historyDays() {
-      return [...new Set(personEntries()
+      const setDays = personEntries()
         .filter(entry => !historyMove || entry.movementId === historyMove)
-        .map(entry => entry.day))].sort();
+        .map(entry => entry.day);
+      const sportDays = historyMove ? [] : personSports().map(entry => entry.day);
+      return [...new Set([...setDays, ...sportDays])].sort();
     }
 
     function adjacentHistoryDay(delta) {
@@ -1032,17 +1222,123 @@
       select.value = point?.id ?? '';
     }
 
+    function openSportForm(prefillName = '', sportToEdit = null) {
+      if (!canRecord()) return;
+      editingSport = sportToEdit;
+      sportDeleteId = null;
+      const box = get('sport-entry');
+      box.hidden = false;
+      get('sport-heading').textContent = sportToEdit ? '编辑其它运动' : '记录其它运动';
+      get('sport-context').textContent = `${person()?.name ?? ''} · ${day === localDate() ? '今天' : dateLabel(day)}`;
+      const nameValue = sportToEdit?.sportName ?? prefillName ?? '';
+      get('sport-name').value = nameValue;
+      get('sport-duration').value = sportToEdit?.durationMinutes ?? '';
+      get('sport-intensity').value = sportToEdit?.intensity ?? 'medium';
+      get('sport-note').value = sportToEdit?.note ?? '';
+      get('save-sport').textContent = sportToEdit ? '保存修改' : '保存其它运动';
+      get('cancel-sport-edit').hidden = !sportToEdit;
+      feedback('', false, get('sport-feedback'));
+      for (const chip of get('sport-presets').querySelectorAll('[data-sport-preset]')) {
+        chip.setAttribute('aria-pressed', String(chip.dataset.sportPreset === nameValue));
+      }
+      controls['empty-log'].hidden = true;
+      get('sport-name').focus({ preventScroll: true });
+    }
+
+    function closeSportForm() {
+      editingSport = null;
+      get('sport-entry').hidden = true;
+      get('cancel-sport-edit').hidden = true;
+      feedback('', false, get('sport-feedback'));
+      renderLog();
+    }
+
+    function renderPlanBanner() {
+      const banner = get('plan-banner');
+      if (!banner) return;
+      banner.replaceChildren();
+      const profile = person();
+      if (!profile || !canRecord()) {
+        banner.hidden = true;
+        return;
+      }
+      const dow = GymPlans.weekdayNumber(day);
+      const dayPlan = GymPlans.getDayPlan(profile, customPlanFor(profile.id), dow);
+      banner.hidden = false;
+      const head = node('div', 'plan-banner-head');
+      const dayTag = day === localDate() ? '今日' : dayPlan.dayName;
+      head.append(node('span', 'plan-banner-title', `${dayTag}计划（${dayPlan.dayName}）：${dayPlan.title}`));
+      const openBtn = node('button', 'journal-quiet', '周计划');
+      openBtn.type = 'button';
+      openBtn.dataset.openPlan = '1';
+      head.append(openBtn);
+      banner.append(head);
+      if (!movementId && dayPlan.moves?.length) {
+        const chips = node('div', 'plan-banner-chips');
+        for (const move of dayPlan.moves) {
+          const btn = node('button', 'journal-quiet', `练 ${move.name}`);
+          btn.type = 'button';
+          btn.dataset.planMove = move.id;
+          chips.append(btn);
+        }
+        banner.append(chips);
+      } else if (dayPlan.sportSuggestion && !todaySports().length) {
+        const chips = node('div', 'plan-banner-chips');
+        const btn = node('button', 'journal-quiet', `记 ${dayPlan.sportSuggestion}`);
+        btn.type = 'button';
+        btn.dataset.planSport = dayPlan.sportSuggestion;
+        chips.append(btn);
+        banner.append(chips);
+      }
+    }
+
+    function renderDaySports() {
+      const box = get('day-sports');
+      const sports = todaySports();
+      box.replaceChildren();
+      box.hidden = !sports.length;
+      if (!sports.length) return;
+      const head = node('div', 'journal-card-head');
+      head.append(node('h3', null, '其它运动'), node('span', 'journal-badge', `${sports.length} 项`));
+      box.append(head);
+      const list = node('ul', 'journal-set-list');
+      for (const sport of sports) {
+        const row = node('li', 'journal-set');
+        row.append(node('span', null, sportText(sport)));
+        if (canRecord()) {
+          const actions = node('div', 'journal-actions journal-set-actions');
+          if (sportDeleteId === sport.id) {
+            actions.append(
+              rowButton('确认删除', 'confirmDeleteSport', sport.id),
+              rowButton('取消', 'cancelDeleteSport', sport.id),
+            );
+          } else {
+            actions.append(
+              rowButton('编辑', 'editSport', sport.id),
+              rowButton('删除', 'deleteSport', sport.id),
+            );
+          }
+          row.append(actions);
+        }
+        list.append(row);
+      }
+      box.append(list);
+    }
+
     function renderLog() {
       const sets = todaySets();
+      const sportsToday = todaySports();
       const groups = dayGroups();
       const item = movement(movementId);
       const active = activeSets();
       const backfill = day !== localDate();
       const writable = canRecord();
       get('heading').textContent = backfill ? '补记训练' : '今天训练';
-      controls['log-date'].textContent = `${backfill ? '补记 · ' : ''}${dateLabel(day)} · ${groups.size} 个动作 · ${sets.length} 组`;
+      const sportNote = sportsToday.length ? ` · ${sportsToday.length} 项其它运动` : '';
+      controls['log-date'].textContent = `${backfill ? '补记 · ' : ''}${dateLabel(day)} · ${groups.size} 个动作 · ${sets.length} 组${sportNote}`;
       controls['return-today'].hidden = !backfill;
       get('pick-map').hidden = !backfill || !writable || Boolean(selectedSet);
+      get('open-sport').disabled = !writable;
       controls['open-picker'].disabled = !writable;
       controls['day-moves'].replaceChildren();
       controls['day-moves'].hidden = !groups.size;
@@ -1051,8 +1347,10 @@
         jump.setAttribute('aria-pressed', String(movementId === id));
         controls['day-moves'].append(jump);
       }
-      controls['empty-log'].hidden = Boolean(item) && writable;
-      controls['empty-log'].textContent = writable ? '选一个动作，就能开始记组。' : '请先选择或添加训练人。';
+      renderPlanBanner();
+      renderDaySports();
+      controls['empty-log'].hidden = (Boolean(item) || !get('sport-entry').hidden || sportsToday.length > 0) && writable;
+      controls['empty-log'].textContent = writable ? '选一个动作或点“＋ 其它运动”，就能开始记今天训练。' : '请先选择或添加训练人。';
       controls.entry.hidden = !item || !writable;
       controls['set-form'].hidden = !item || !writable;
       updateDock();
@@ -1085,7 +1383,8 @@
 
     function renderHistory() {
       const entries = personEntries();
-      if (pane === 'history') renderCalendar(entries);
+      const sports = personSports();
+      if (pane === 'history') renderCalendar(entries, sports);
       const availableMoves = new Map(entries.map(entry => [entry.movementId, movementName(entry)]));
       if (!availableMoves.has(historyMove)) historyMove = '';
       controls['history-movement'].replaceChildren();
@@ -1094,13 +1393,15 @@
       controls['history-movement'].value = historyMove;
       controls['history-movement'].hidden = !availableMoves.size;
       const visibleGroups = visibleHistoryGroups();
-      const count = visibleGroups.reduce((total, [, group]) => total + group.sets.length, 0);
       const dateSelected = !calendarMonth || day.startsWith(calendarMonth);
+      const sportsOnDay = dateSelected && !historyMove ? todaySports() : [];
+      const count = visibleGroups.reduce((total, [, group]) => total + group.sets.length, 0);
+      const sportSummary = sportsOnDay.length ? ` · ${sportsOnDay.length} 项其它运动` : '';
       controls.summary.textContent = dateSelected
-        ? `${dateLabel(day)} · ${person()?.name ?? '未选训练人'} · ${visibleGroups.length} 个动作 · ${count} 组${historyMove ? ' · 当前筛选' : ''}`
+        ? `${dateLabel(day)} · ${person()?.name ?? '未选训练人'} · ${visibleGroups.length} 个动作 · ${count} 组${sportSummary}${historyMove ? ' · 当前筛选' : ''}`
         : '请选择日期';
       controls.history.replaceChildren();
-      if (dateSelected && !visibleGroups.length) {
+      if (dateSelected && !visibleGroups.length && !sportsOnDay.length) {
         const empty = historyMove ? '这一天没有这个动作的记录。' : '这一天还没有记录。';
         controls.history.append(node('p', 'journal-empty', empty));
       }
@@ -1145,9 +1446,40 @@
         }
         controls.history.append(section);
       }
-      controls['copy-day'].disabled = !visibleGroups.length;
-      controls['export-day'].disabled = !visibleGroups.length;
-      controls['export-all'].disabled = !entries.length;
+      if (sportsOnDay.length) {
+        const section = node('section', 'journal-history-group journal-history-sports');
+        const heading = node('div', 'journal-history-group-head');
+        heading.append(node('h3', null, `其它运动 · ${sportsOnDay.length} 项`));
+        section.append(heading);
+        const list = node('ul', 'journal-set-list');
+        for (const sport of sportsOnDay) {
+          const row = node('li', 'journal-set');
+          row.append(node('span', null, sportText(sport)));
+          if (canRecord()) {
+            const actions = node('div', 'journal-actions journal-set-actions');
+            if (sportDeleteId === sport.id) {
+              actions.append(
+                rowButton('确认删除', 'confirmDeleteSport', sport.id),
+                rowButton('取消', 'cancelDeleteSport', sport.id),
+              );
+            } else {
+              actions.append(
+                rowButton('编辑', 'editSport', sport.id),
+                rowButton('删除', 'deleteSport', sport.id),
+              );
+            }
+            row.append(actions);
+          }
+          list.append(row);
+        }
+        section.append(list);
+        controls.history.append(section);
+      }
+      const hasDayContent = visibleGroups.length > 0 || sportsOnDay.length > 0;
+      const hasAnyContent = entries.length > 0 || sports.length > 0;
+      controls['copy-day'].disabled = !hasDayContent;
+      controls['export-day'].disabled = !hasDayContent;
+      controls['export-all'].disabled = !hasAnyContent;
       controls['copy-day'].textContent = historyMove ? '复制筛选结果' : '复制当天记录';
       controls['export-day'].textContent = historyMove ? '导出筛选结果 CSV' : '导出当天 CSV';
       get('history-prev').disabled = !adjacentHistoryDay(-1);
@@ -1160,6 +1492,8 @@
       if (ensureSelectedProfile()) {
         selectedSet = null;
         lastSaved = null;
+        editingSport = null;
+        sportDeleteId = null;
         if (firstHistory && profileId) {
           day = latestHistoryDate();
           historyDay = day;
@@ -1171,13 +1505,14 @@
       renderOptions();
       renderLog();
       renderHistory();
+      plans.render();
       measurements.render();
     }
 
     function showPane(next) {
       if (pane === next) return;
       pane = next;
-      for (const [key, panel] of [['log', 'log'], ['history', 'history-panel'], ['measurements', 'measurements']]) {
+      for (const [key, panel] of [['log', 'log'], ['plan', 'plan-panel'], ['history', 'history-panel'], ['measurements', 'measurements']]) {
         get('show-' + key).setAttribute('aria-pressed', String(pane === key));
         get(panel).hidden = pane !== key;
       }
@@ -1491,10 +1826,130 @@
       showPane('history');
       changeDate(destination, false);
     });
+    get('show-plan').addEventListener('click', () => {
+      if (pane === 'plan') return;
+      showPane('plan');
+      plans.render();
+    });
     get('show-measurements').addEventListener('click', () => {
       if (pane === 'measurements') return;
       showPane('measurements');
       measurements.render();
+    });
+    get('open-sport').addEventListener('click', () => openSportForm());
+    get('close-sport').addEventListener('click', closeSportForm);
+    get('cancel-sport-edit').addEventListener('click', closeSportForm);
+    get('sport-presets').addEventListener('click', event => {
+      const btn = event.target.closest('[data-sport-preset]');
+      if (!btn) return;
+      const name = btn.dataset.sportPreset;
+      get('sport-name').value = name;
+      for (const chip of get('sport-presets').querySelectorAll('[data-sport-preset]')) {
+        chip.setAttribute('aria-pressed', String(chip === btn));
+      }
+    });
+    get('sport-name').addEventListener('input', () => {
+      const current = get('sport-name').value.trim();
+      for (const chip of get('sport-presets').querySelectorAll('[data-sport-preset]')) {
+        chip.setAttribute('aria-pressed', String(chip.dataset.sportPreset === current));
+      }
+    });
+    get('sport-form').addEventListener('click', event => {
+      const adjustBtn = event.target.closest('[data-sport-adjust]');
+      if (!adjustBtn) return;
+      const input = get('sport-duration');
+      const current = Number(input.value) || 0;
+      const delta = Number(adjustBtn.dataset.sportAdjust);
+      const nextValue = Math.min(600, Math.max(5, current ? current + delta : (delta > 0 ? 30 : 20)));
+      input.value = String(nextValue);
+    });
+    get('sport-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      if (!canRecord()) return;
+      const sportName = get('sport-name').value.trim();
+      if (!sportName) {
+        feedback('请填写或选择运动项目。', true, get('sport-feedback'));
+        return;
+      }
+      const durationRaw = get('sport-duration').value.trim();
+      let durationMinutes = null;
+      if (durationRaw) {
+        const parsed = Math.round(Number(durationRaw));
+        if (!Number.isFinite(parsed) || parsed < 1 || parsed > 600) {
+          feedback('时长请输入 1～600 分钟。', true, get('sport-feedback'));
+          return;
+        }
+        durationMinutes = parsed;
+      }
+      const intensity = get('sport-intensity').value || 'medium';
+      const note = get('sport-note').value.trim();
+      const targetId = editingSport?.id ?? newId();
+      const wasEditing = Boolean(editingSport);
+      const updatedAt = newId();
+      get('save-sport').disabled = true;
+      const saved = await persist(next => {
+        if (!activeProfiles(next).some(profile => profile.id === profileId)) {
+          throw new JournalError('训练人已变动，请刷新后重试。');
+        }
+        const entry = {
+          entryType: 'sport',
+          id: targetId,
+          profileId,
+          day,
+          sportName,
+          durationMinutes,
+          intensity,
+          note,
+          updatedAt,
+        };
+        const idx = next.sports.findIndex(item => item.id === targetId);
+        if (idx >= 0) next.sports[idx] = entry;
+        else next.sports.push(entry);
+      }, get('sport-feedback'));
+      get('save-sport').disabled = false;
+      if (!saved) return;
+      editingSport = null;
+      get('sport-entry').hidden = true;
+      get('cancel-sport-edit').hidden = true;
+      render();
+      feedback(wasEditing ? '已修改其它运动记录。' : `已记入${sportName}。`);
+    });
+    get('day-sports').addEventListener('click', async event => {
+      const btn = event.target.closest('button');
+      if (!btn || !canRecord()) return;
+      const { editSport, deleteSport, confirmDeleteSport, cancelDeleteSport } = btn.dataset;
+      const id = editSport ?? deleteSport ?? confirmDeleteSport ?? cancelDeleteSport;
+      const sport = todaySports().find(item => item.id === id);
+      if (!sport) return;
+      if (editSport) {
+        openSportForm('', sport);
+      } else if (confirmDeleteSport) {
+        const saved = await persist(next => {
+          next.sports = next.sports.filter(item => item.id !== id);
+        });
+        if (!saved) return;
+        if (editingSport?.id === id) editingSport = null;
+        sportDeleteId = null;
+        render();
+        feedback('已删除这条其它运动记录。');
+      } else {
+        sportDeleteId = deleteSport ? id : null;
+        renderLog();
+      }
+    });
+    get('plan-banner').addEventListener('click', event => {
+      if (event.target.closest('[data-open-plan]')) {
+        showPane('plan');
+        plans.render();
+        return;
+      }
+      const moveBtn = event.target.closest('[data-plan-move]');
+      if (moveBtn) {
+        chooseMovement(moveBtn.dataset.planMove);
+        return;
+      }
+      const sportBtn = event.target.closest('[data-plan-sport]');
+      if (sportBtn) openSportForm(sportBtn.dataset.planSport);
     });
     get('backfill').addEventListener('click', () => {
       if (!canRecord() || !day.startsWith(calendarMonth) || day > localDate()) return;
@@ -1803,6 +2258,29 @@
         openCorrection(button.dataset.correctMovement);
         return;
       }
+      const sportId = button.dataset.editSport ?? button.dataset.deleteSport ?? button.dataset.confirmDeleteSport ?? button.dataset.cancelDeleteSport;
+      if (sportId) {
+        const sport = todaySports().find(entry => entry.id === sportId);
+        if (!sport || !canRecord()) return;
+        if (button.dataset.editSport) {
+          followsToday = day === localDate();
+          showPane('log');
+          openSportForm('', sport);
+        } else if (button.dataset.confirmDeleteSport) {
+          const saved = await persist(next => {
+            next.sports = next.sports.filter(entry => entry.id !== sportId);
+          }, controls['export-feedback']);
+          if (!saved) return;
+          if (editingSport?.id === sportId) editingSport = null;
+          sportDeleteId = null;
+          render();
+          feedback('已删除这条其它运动记录', false, controls['export-feedback']);
+        } else {
+          sportDeleteId = button.dataset.deleteSport ? sportId : null;
+          renderHistory();
+        }
+        return;
+      }
       const id = button.dataset.edit ?? button.dataset.delete ?? button.dataset.confirmDelete ?? button.dataset.cancelDelete;
       const set = todaySets().find(entry => entry.id === id);
       if (!set || !canRecord()) return;
@@ -1829,7 +2307,10 @@
       const groups = visibleHistoryGroups();
       const sets = allDays ? personSets().sort((first, second) => first.day.localeCompare(second.day))
         : groups.flatMap(([, group]) => group.sets);
-      if (!sets.length) return;
+      const sports = allDays
+        ? personSports().sort((first, second) => first.day.localeCompare(second.day))
+        : (historyMove ? [] : todaySports());
+      if (!sets.length && !sports.length) return;
       const groupKey = entry => `${entry.day}|${entry.movementId}`;
       const counts = new Map();
       const rows = [['日期', '训练人', '动作', '组次', '计重方式', '公斤', '次数', '器械编号', '次数记法', '状态']];
@@ -1840,6 +2321,20 @@
         rows.push([
           set.day, person().name, movementName(set), number, weightTypes[set.mode].name,
           set.weight, set.reps, pointOf(set)?.code ?? '', set.perSide ? '每侧' : '', set.note,
+        ]);
+      }
+      for (const sport of sports) {
+        rows.push([
+          sport.day,
+          person().name,
+          sport.sportName,
+          '其它运动',
+          sportIntensityLabels[sport.intensity] ?? '',
+          '',
+          sport.durationMinutes != null ? `${sport.durationMinutes}分钟` : '',
+          '',
+          '',
+          sport.note ?? '',
         ]);
       }
       const csv = '\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\r\n');
@@ -1858,12 +2353,16 @@
     controls['export-all'].addEventListener('click', () => exportCsv(true));
     controls['copy-day'].addEventListener('click', async () => {
       const groups = visibleHistoryGroups();
-      if (!groups.length) return;
+      const sportsOnDay = historyMove ? [] : todaySports();
+      if (!groups.length && !sportsOnDay.length) return;
       const recap = [day + ' · ' + person().name + '的训练记录'];
       for (const [, group] of groups) {
         const title = movementName(group.sample);
         const sets = group.sets.map((set, index) => `第 ${index + 1} 组 ${setText(set)}`).join('\n');
         recap.push(`${title}（${group.sets.length} 组）\n${sets}`);
+      }
+      if (sportsOnDay.length) {
+        recap.push(`其它运动（${sportsOnDay.length} 项）\n` + sportsOnDay.map(sportText).join('\n'));
       }
       const value = recap.join('\n\n');
       try {
@@ -1940,13 +2439,22 @@
         movement: new Map(target.movements.map(item => [item.id, item])),
         set: new Map(target.sets.map(set => [set.id, set])),
         activity: new Map(target.activities.map(entry => [entry.id, entry])),
+        sport: new Map(target.sports.map(entry => [sportItemId(entry), entry])),
+        body: new Map(target.bodyStats.map(entry => [bodyItemId(entry), entry])),
+        plan: new Map(target.plans.map(entry => [planItemId(entry), entry])),
         backup: new Map(target.correctionBackups.map(backup => [backupItemId(backup), backup])),
       };
       let changed = false;
       for (const item of remoteItems) {
         const key = `${item.kind}:${item.item_id}`;
         if (skipKeys.has(key)) continue;
-        const map = maps[item.kind];
+        const mapKey = item.kind === 'activity'
+          ? (item.item_id.startsWith('sport:') || item.payload?.entryType === 'sport' ? 'sport'
+            : item.item_id.startsWith('body:') || item.payload?.entryType === 'body' ? 'body'
+            : item.item_id.startsWith('plan:') || item.payload?.entryType === 'plan' ? 'plan'
+            : 'activity')
+          : item.kind;
+        const map = maps[mapKey];
         if (!map) continue;
         if (item.deleted) {
           if (map.delete(item.item_id)) changed = true;
@@ -1966,6 +2474,9 @@
       target.movements = [...maps.movement.values()];
       target.sets = [...maps.set.values()];
       target.activities = [...maps.activity.values()];
+      target.sports = [...maps.sport.values()];
+      target.bodyStats = [...maps.body.values()];
+      target.plans = [...maps.plan.values()];
       target.correctionBackups = [...maps.backup.values()];
       normalizeData(target, aliases);
       return true;
@@ -2019,6 +2530,7 @@
         const skipKeys = new Set(Object.keys(readSyncQueue()));
         if (applyItemsToData(next, remoteItems, skipKeys)) {
           localStorage.setItem(storageKey, JSON.stringify(next));
+          mirrorMeasurements(next);
           data = next;
           changed = true;
         }
@@ -2128,6 +2640,41 @@
       if (document.visibilityState === 'visible') void syncNow();
     }, syncConfig.pollMs);
     refresh();
+    if (!localStorage.getItem(measurementsMigratedKey)) {
+      try {
+        const localBody = readStorageJson(measurementsKey, []);
+        if (Array.isArray(localBody) && localBody.length) {
+          const before = snapshotItems(data);
+          let migrated = 0;
+          for (const item of localBody) {
+            if (!item?.profileId || !item?.day) continue;
+            if (data.bodyStats.some(entry => entry.profileId === item.profileId && entry.day === item.day)) continue;
+            const entry = {
+              entryType: 'body',
+              id: `body:${item.profileId}:${item.day}`,
+              profileId: item.profileId,
+              day: item.day,
+              weight: item.weight ?? null,
+              bodyFat: item.bodyFat ?? null,
+              chest: item.chest ?? null,
+              waist: item.waist ?? null,
+              hips: item.hips ?? null,
+              updatedAt: newId(),
+            };
+            if (bodyKeys.some(key => entry[key] != null)) {
+              data.bodyStats.push(entry);
+              migrated++;
+            }
+          }
+          if (migrated) {
+            localStorage.setItem(storageKey, JSON.stringify(data));
+            mirrorMeasurements(data);
+            enqueueSyncOps(diffSnapshots(before, snapshotItems(data)));
+          }
+        }
+        writeStorageValue(measurementsMigratedKey, '1');
+      } catch { /* Keep local measurements untouched if unreadable. */ }
+    }
     try {
       const savedProfile = localStorage.getItem(profileKey) ?? sessionStorage.getItem(profileKey);
       if (data.profiles.some(profile => profile.id === savedProfile)) profileId = savedProfile;

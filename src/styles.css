@@ -407,7 +407,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
   gap: 8px;
   margin-bottom: 13px;
 }
-.journal-tabs { display: flex; flex: 1 1 8rem; max-width: 16rem; min-width: 0; gap: 3px; padding: 3px; border-radius: 11px; background: var(--soft); }
+.journal-tabs { display: flex; flex: 1 1 14rem; max-width: 21rem; min-width: 0; gap: 3px; padding: 3px; border-radius: 11px; background: var(--soft); }
 .journal-tabs button {
   flex: 1 1 auto;
   min-height: 44px;
@@ -422,9 +422,16 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 }
 .journal-tabs button[aria-pressed="true"] { color: #1d1d1f; background: var(--surface); box-shadow: 0 1px 3px #17213818; }
 .journal-day-head, .journal-picker-head { display: flex; align-items: center; justify-content: space-between; gap: 9px; }
-.journal-day-head { margin: 0 0 10px; padding: 0 3px; }
+.journal-day-head { flex-wrap: wrap; margin: 0 0 10px; padding: 0 3px; }
+.journal-day-head > div:first-child { flex: 1 1 13rem; min-width: 0; }
 .journal-day-head button { color: var(--accent); background: var(--tint); flex: none; }
-.journal-log-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.journal-log-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+@media (max-width: 41.99rem) {
+  .journal-day-head { flex-direction: column; align-items: stretch; gap: 8px; }
+  .journal-day-head > div:first-child { flex: none; }
+  .journal-log-actions { justify-content: flex-start; }
+  .journal-log-actions button { min-height: 40px; padding: 6px 11px; }
+}
 .journal-day-moves { display: flex; gap: 6px; margin: 0 0 9px; padding: 3px; overflow-x: auto; scrollbar-width: thin; }
 .journal-day-moves button { white-space: nowrap; background: var(--surface); border-color: var(--line); }
 .journal-day-moves button[aria-pressed="true"] { background: var(--tint); border-color: #b7d4f4; }
@@ -634,20 +641,23 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
   color: #656b75;
   font-variant-numeric: tabular-nums;
 }
-.calendar-day[data-status="recorded"] { color: #005ac8; background: var(--tint); font-weight: 700; }
+.calendar-day[data-status="recorded"], .calendar-day[data-status="both"] { color: #005ac8; background: var(--tint); font-weight: 700; }
+.calendar-day[data-status="sport"] { color: #196b4b; background: #e8f6ef; font-weight: 700; }
 .calendar-day[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .calendar-day:focus-visible { outline-offset: -2px; }
 .calendar-marker { position: absolute; inset: auto 0 2px; font-size: .625rem; }
 .journal-calendar-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; padding-top: 8px; font-size: .75rem; color: var(--muted); }
 .journal-calendar-legend span:first-child { color: var(--accent); }
-.journal-calendar, #journal-history, .journal-trend-content, .measure-chart, .journal-entry .journal-card-head { touch-action: pan-y; }
+.journal-calendar-legend .legend-sport { color: #196b4b; }
+.journal-calendar, #journal-history, .journal-trend-content, .measure-chart, .journal-entry .journal-card-head, .plan-day-body { touch-action: pan-y; }
 .journal-history-day { margin-top: 11px; }
 .journal-history-day .journal-actions { margin-left: auto; }
 .journal-step { min-width: 40px; padding: 6px 10px; font-size: 1.15rem; line-height: 1; }
 .journal-trend-summary { padding: 9px 0 4px; font-weight: 650; }
 .journal-trend-chart { display: block; width: 100%; max-width: 600px; height: auto; margin: 6px 0; background: #fcfdfd; border-radius: 9px; }
+.measure-body-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .measure-values { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.measure-metrics button[aria-pressed="true"] { border-color: #b7d4f4; background: var(--tint); color: var(--accent); }
+.measure-metrics button[aria-pressed="true"], .journal-sport-presets button[aria-pressed="true"] { border-color: #b7d4f4; background: var(--tint); color: var(--accent); }
 .measure-chart { padding-bottom: 12px; }
 .measure-row {
   display: grid;
@@ -660,3 +670,101 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 .measure-row .journal-history-meta { grid-column: 1; }
 .measure-row .journal-actions { grid-column: 2; grid-row: 1 / span 2; }
 .measure-entry > .journal-feedback { margin-top: 7px; }
+
+.journal-sport-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.journal-sport-presets button { min-height: 36px; padding: 5px 10px; }
+.journal-day-sports { border-color: #cde3d7; background: #fafdfb; }
+.journal-history-sports h3 { color: #196b4b; }
+
+.journal-plan-banner {
+  margin-bottom: 10px;
+  padding: 9px 11px;
+  border: 1px solid #d5e4f6;
+  border-radius: var(--radius);
+  background: #f5f9fe;
+  display: grid;
+  gap: 7px;
+}
+.plan-banner-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.plan-banner-title { font-size: .875rem; font-weight: 660; color: #1d3654; }
+.plan-banner-head button, .plan-banner-chips button { min-height: 34px; padding: 4px 9px; background: var(--surface); border-color: var(--line); }
+.plan-banner-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.plan-insight summary { cursor: pointer; font-weight: 660; font-size: .9375rem; color: #1d3654; }
+.plan-insight-list { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 5px; font-size: .8125rem; line-height: 1.5; color: #364556; }
+.plan-week-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-bottom: 12px; }
+.plan-week-tab {
+  min-height: 52px;
+  padding: 5px 2px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--soft);
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  color: #2f3a48;
+}
+.plan-week-tab[data-today="true"] { border-color: #9dc2ed; }
+.plan-week-tab[aria-selected="true"] { background: var(--tint); border-color: var(--accent); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.plan-week-char { font-size: .9375rem; font-weight: 700; line-height: 1.1; }
+.plan-week-sub { font-size: .6875rem; color: var(--muted); white-space: nowrap; }
+.plan-week-tab[aria-selected="true"] .plan-week-sub { color: var(--accent); }
+.plan-week-tab[data-done="true"] .plan-week-sub { color: #196b4b; font-weight: 700; }
+.plan-day-head { margin-bottom: 6px; }
+.plan-day-note { font-size: .875rem; line-height: 1.5; color: #364556; margin-bottom: 8px; }
+.plan-day-progress {
+  margin-bottom: 9px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: #eaf7f0;
+  color: #196b4b;
+  font-size: .8125rem;
+  font-weight: 620;
+}
+.plan-moves-list { display: grid; gap: 7px; }
+.plan-move-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+}
+.plan-move-info { min-width: 0; }
+.plan-move-info strong { font-size: .9375rem; }
+.plan-move-item button { flex: none; background: var(--surface); border-color: var(--line); min-height: 38px; padding: 5px 10px; }
+.plan-quick-actions { margin-top: 10px; }
+.plan-quick-actions .journal-primary { width: 100%; }
+.plan-overview-list { display: grid; gap: 6px; }
+.plan-overview-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--soft);
+  text-align: left;
+  color: #1d1d1f;
+}
+.plan-overview-row[aria-pressed="true"] { border-color: #b7d4f4; background: var(--tint); }
+.plan-overview-day { font-weight: 700; font-size: .875rem; color: var(--accent); white-space: nowrap; }
+.plan-overview-title { font-size: .875rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plan-overview-tag { font-size: .75rem; padding: 2px 7px; border-radius: 999px; background: var(--surface); color: var(--muted); white-space: nowrap; }
+.plan-overview-tag.is-done { background: #e8f6ef; color: #196b4b; font-weight: 650; }
+.journal-plan-dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; }
+.journal-plan-dialog form { overflow: auto; padding-right: 2px; }
+.plan-add-move-row { margin: 0; }
+.plan-edit-moves { display: grid; gap: 6px; }
+.plan-edit-move-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 9px; background: var(--soft); }
+.plan-edit-move-row strong { font-size: .8125rem; }
+.plan-edit-move-row input { min-height: 36px; font-size: .875rem; background: var(--surface); }
+.plan-edit-move-row button { min-height: 36px; padding: 4px 8px; }
+.plan-check-label { display: flex; align-items: center; gap: 7px; font-size: .875rem; color: #1d1d1f; align-self: end; min-height: 44px; }
+.plan-check-label input { width: 18px; min-height: 18px; flex: none; }

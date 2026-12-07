@@ -1,50 +1,54 @@
 (() => {
   const storageKey = 'gym-map-measurements-v1';
   const fields = [
-    ['chest', '胸围'],
-    ['waist', '腰围'],
-    ['hips', '臀围'],
+    { key: 'weight', label: '体重', unit: 'kg', group: 'body', min: 1, max: 300 },
+    { key: 'bodyFat', label: '体脂率', unit: '%', group: 'body', min: 1, max: 70 },
+    { key: 'chest', label: '胸围', unit: 'cm', group: 'girth', min: 1, max: 300 },
+    { key: 'waist', label: '腰围', unit: 'cm', group: 'girth', min: 1, max: 300 },
+    { key: 'hips', label: '臀围', unit: 'cm', group: 'girth', min: 1, max: 300 },
   ];
   const valueFor = (entry, key) => entry?.[key] ?? null;
 
-  function mount({ element, person, canRecord, localDate, dateLabel, drawChart }) {
+  function mount({ element, person, canRecord, localDate, dateLabel, drawChart, readAll, writeEntry }) {
+    const bodyFields = fields.filter(field => field.group === 'body');
+    const girthFields = fields.filter(field => field.group === 'girth');
+    const fieldHtml = field => `
+      <div class="journal-field">
+        <label for="measure-${field.key}">${field.label}（${field.unit}）</label>
+        <input id="measure-${field.key}" type="number" min="${field.min}" max="${field.max}" step="0.1" inputmode="decimal" placeholder="—">
+      </div>`;
+
     element.innerHTML = `
       <section class="journal-card measure-entry">
         <div class="journal-card-head">
           <div>
-            <h2 id="journal-measurements-title" tabindex="-1">三围</h2>
+            <h2 id="journal-measurements-title" tabindex="-1">身体数据</h2>
             <p class="journal-history-meta" id="measure-person"></p>
           </div>
-          <span class="journal-badge">仅保存在此浏览器</span>
+          <span class="journal-badge" id="measure-sync-badge">${writeEntry ? '云端同步 · 本地缓存' : '仅保存在此浏览器'}</span>
         </div>
         <form class="journal-form" id="measure-form">
           <div class="journal-field">
             <label for="measure-date">测量日期</label>
             <input id="measure-date" type="date" required>
           </div>
-          <div class="measure-values">
-            ${fields.map(([id, name]) => `
-              <div class="journal-field">
-                <label for="measure-${id}">${name}（cm）</label>
-                <input id="measure-${id}" type="number" min="0.1" max="999.9" step="0.1" inputmode="decimal" placeholder="—">
-              </div>
-            `).join('')}
-          </div>
+          <div class="measure-body-grid">${bodyFields.map(fieldHtml).join('')}</div>
+          <div class="measure-values">${girthFields.map(fieldHtml).join('')}</div>
           <div class="journal-actions">
-            <button class="journal-primary" id="measure-save" type="submit">保存三围</button>
+            <button class="journal-primary" id="measure-save" type="submit">保存身体数据</button>
             <button class="journal-quiet" id="measure-today" type="button" hidden>回到今天</button>
           </div>
         </form>
         <p class="journal-feedback" id="measure-feedback" role="status"></p>
       </section>
       <section class="journal-card measure-history">
-        <div class="journal-card-head"><h3>三围变化</h3></div>
-        <div class="measure-metrics journal-actions" role="group" aria-label="选择围度">
-          ${fields.map(([id, name]) => `<button class="journal-quiet" type="button" data-metric="${id}" aria-pressed="false">${name}</button>`).join('')}
+        <div class="journal-card-head"><h3>变化趋势</h3></div>
+        <div class="measure-metrics journal-actions" role="group" aria-label="选择身体指标">
+          ${fields.map(field => `<button class="journal-quiet" type="button" data-metric="${field.key}" aria-pressed="false">${field.label}</button>`).join('')}
         </div>
         <div id="measure-chart" class="measure-chart"></div>
         <div class="journal-card-head">
-          <h3>测量记录</h3>
+          <h3>历史记录</h3>
           <button class="journal-quiet" id="measure-export" type="button">导出 CSV</button>
         </div>
         <div id="measure-list"></div>
@@ -53,10 +57,11 @@
     const get = id => element.querySelector('#measure-' + id);
     const form = get('form');
     const date = get('date');
-    const fieldsById = new Map(fields.map(([key]) => [key, get(key)]));
+    const fieldsById = new Map(fields.map(field => [field.key, get(field.key)]));
     let currentProfile = '';
-    let metric = 'chest';
+    let metric = 'weight';
     let baseline = null;
+    let dirty = false;
     let deleteDay = '';
     let saving = false;
 
@@ -73,13 +78,21 @@
     }
 
     function read() {
+      if (readAll) return readAll();
       const records = JSON.parse(localStorage.getItem(storageKey) ?? '[]');
-      if (!Array.isArray(records)) throw new Error('三围数据无法读取。');
+      if (!Array.isArray(records)) throw new Error('身体数据无法读取。');
       return records;
     }
 
     function sameValues(first, second) {
-      return fields.every(([key]) => valueFor(first, key) === valueFor(second, key));
+      return fields.every(field => valueFor(first, field.key) === valueFor(second, field.key));
+    }
+
+    function syncInputsFromRecord(record) {
+      baseline = record;
+      dirty = false;
+      for (const [key, input] of fieldsById) input.value = valueFor(baseline, key) ?? '';
+      get('save').textContent = baseline ? '保存修改' : '保存身体数据';
     }
 
     function selectDay(day) {
@@ -88,20 +101,18 @@
       get('today').hidden = day === date.max;
       deleteDay = '';
       try {
-        baseline = read().find(item => item.profileId === currentProfile && item.day === day) ?? null;
-        for (const [key, field] of fieldsById) field.value = valueFor(baseline, key) ?? '';
-        get('save').textContent = baseline ? '保存修改' : '保存三围';
+        const match = read().find(item => item.profileId === currentProfile && item.day === day) ?? null;
+        syncInputsFromRecord(match);
         message('');
       } catch {
-        baseline = null;
-        for (const field of fieldsById.values()) field.value = '';
-        message('当前浏览器的三围记录无法读取。', true);
+        syncInputsFromRecord(null);
+        message('当前浏览器的身体数据无法读取。', true);
       }
     }
 
     function updateRecords(records, profileId, day, values, expected) {
       const current = records.find(item => item.profileId === profileId && item.day === day) ?? null;
-      if (!sameValues(current, expected)) throw new Error('当天记录已在另一标签页更改，请重新选择日期后再保存。');
+      if (!sameValues(current, expected)) throw new Error('当天记录已在其他设备或标签页更改，请重新选择日期后再保存。');
       const remaining = records.filter(item => item !== current);
       if (values) remaining.push({ ...values, profileId, day });
       localStorage.setItem(storageKey, JSON.stringify(remaining));
@@ -113,16 +124,21 @@
       saving = true;
       get('save').disabled = true;
       try {
-        const update = () => {
-          if (person()?.id !== profileId || !canRecord()) throw new Error('训练人已切换，请核对后重试。');
-          updateRecords(read(), profileId, day, values, expected);
-        };
-        if (navigator.locks?.request) await navigator.locks.request(storageKey, update);
-        else update();
+        if (writeEntry) {
+          const ok = await writeEntry(profileId, day, values, expected);
+          if (!ok) return;
+        } else {
+          const update = () => {
+            if (person()?.id !== profileId || !canRecord()) throw new Error('训练人已切换，请核对后重试。');
+            updateRecords(read(), profileId, day, values, expected);
+          };
+          if (navigator.locks?.request) await navigator.locks.request(storageKey, update);
+          else update();
+        }
         if (currentProfile === profileId) {
           selectDay(day);
           render();
-          message(values ? '三围已保存在此浏览器。' : '已删除这一天的三围。');
+          message(values ? (writeEntry ? '身体数据已保存并同步。' : '身体数据已保存在此浏览器。') : '已删除这一天的身体数据。');
         }
       } catch (error) {
         message(error instanceof DOMException ? '保存失败，请检查浏览器存储设置。' : error.message, true);
@@ -143,8 +159,10 @@
       const profileId = profile?.id ?? '';
       if (profileId !== currentProfile || !date.value) {
         currentProfile = profileId;
-        metric = 'chest';
         selectDay(localDate());
+      } else if (!dirty) {
+        const latestMatch = read().find(item => item.profileId === currentProfile && item.day === date.value) ?? null;
+        if (!sameValues(latestMatch, baseline)) syncInputsFromRecord(latestMatch);
       }
       get('person').textContent = profile?.name ?? '请先选择训练人';
       form.hidden = !canRecord();
@@ -153,36 +171,38 @@
       try {
         records = profileRecords();
       } catch {
-        message('无法读取当前浏览器的三围记录。', true);
+        message('无法读取身体数据记录。', true);
       }
       get('export').disabled = !records.length;
       const plot = get('chart');
       plot.replaceChildren();
-      const readings = records.filter(item => item[metric] != null).slice().reverse();
-      const name = fields.find(([key]) => key === metric)[1];
+      const activeField = fields.find(field => field.key === metric) ?? fields[0];
+      const readings = records.filter(item => item[activeField.key] != null).slice().reverse();
       const latest = readings.at(-1);
       for (const button of element.querySelectorAll('[data-metric]')) {
-        button.setAttribute('aria-pressed', String(button.dataset.metric === metric));
+        button.setAttribute('aria-pressed', String(button.dataset.metric === activeField.key));
       }
       if (latest) {
         const previous = readings.at(-2);
-        const change = previous ? Number((latest[metric] - previous[metric]).toFixed(1)) : null;
-        const difference = change === null ? '首次记录' : `较上次 ${change > 0 ? '+' : ''}${change} cm`;
-        plot.append(node('p', 'journal-trend-summary', `${name} ${latest[metric]} cm · ${difference}`),
+        const change = previous ? Number((latest[activeField.key] - previous[activeField.key]).toFixed(1)) : null;
+        const difference = change === null ? '首次记录' : `较上次 ${change > 0 ? '+' : ''}${change} ${activeField.unit}`;
+        plot.append(
+          node('p', 'journal-trend-summary', `${activeField.label} ${latest[activeField.key]} ${activeField.unit} · ${difference}`),
           node('p', 'journal-history-meta', `最近测量 · ${dateLabel(latest.day)}`),
-          drawChart(readings, { unit: 'cm', value: item => item[metric] }));
+          drawChart(readings, { unit: activeField.unit, value: item => item[activeField.key] }),
+        );
       } else {
-        plot.append(node('p', 'journal-empty', `暂无${name}记录。`));
+        plot.append(node('p', 'journal-empty', `暂无${activeField.label}记录。`));
       }
 
       const list = get('list');
       list.replaceChildren();
-      if (!records.length) list.append(node('p', 'journal-empty', '还没有三围记录。可先填一项。'));
+      if (!records.length) list.append(node('p', 'journal-empty', '还没有身体数据记录。可先填体重或任意一项。'));
       for (const record of records) {
         const row = node('div', 'measure-row');
         row.append(node('strong', null, dateLabel(record.day)));
-        const values = fields.filter(([key]) => record[key] != null)
-          .map(([key, label]) => `${label} ${record[key]} cm`);
+        const values = fields.filter(field => record[field.key] != null)
+          .map(field => `${field.label} ${record[field.key]} ${field.unit}`);
         row.append(node('span', 'journal-history-meta', values.join(' · ')));
         if (canRecord()) {
           const actions = node('div', 'journal-actions');
@@ -202,16 +222,35 @@
       }
     }
 
+    form.addEventListener('input', event => {
+      if (fieldsById.has(event.target.id?.replace('measure-', ''))) dirty = true;
+    });
     date.addEventListener('change', () => {
       if (date.value && date.value <= localDate()) selectDay(date.value);
       render();
     });
-    get('today').addEventListener('click', () => selectDay(localDate()));
+    get('today').addEventListener('click', () => {
+      selectDay(localDate());
+      render();
+    });
     form.addEventListener('submit', event => {
       event.preventDefault();
       if (!date.value || date.value > localDate()) return;
-      const values = Object.fromEntries([...fieldsById].map(([key, field]) => [key, field.value ? field.valueAsNumber : null]));
-      if (fields.every(([key]) => values[key] === null)) return message('请至少填写一项围度。', true);
+      const values = {};
+      for (const field of fields) {
+        const input = fieldsById.get(field.key);
+        const text = input.value.trim();
+        if (!text) {
+          values[field.key] = null;
+          continue;
+        }
+        const parsed = Number(text);
+        if (!Number.isFinite(parsed) || parsed < field.min || parsed > field.max) {
+          return message(`${field.label}范围应在 ${field.min}～${field.max} ${field.unit} 之间。`, true);
+        }
+        values[field.key] = Math.round(parsed * 10) / 10;
+      }
+      if (fields.every(field => values[field.key] === null)) return message('请至少填写体重、体脂率或三围中的一项。', true);
       void write(date.value, values, baseline);
     });
     element.querySelector('.measure-metrics').addEventListener('click', event => {
@@ -223,12 +262,12 @@
     });
     GymCatalog.attachSwipe?.(get('chart'), {
       canHorizontal(dx) {
-        const idx = fields.findIndex(([key]) => key === metric);
+        const idx = fields.findIndex(field => field.key === metric);
         return (dx < 0 && idx < fields.length - 1) || (dx > 0 && idx > 0);
       },
       onHorizontal(delta) {
-        const idx = fields.findIndex(([key]) => key === metric);
-        const next = fields[idx + delta]?.[0];
+        const idx = fields.findIndex(field => field.key === metric);
+        const next = fields[idx + delta]?.key;
         if (!next) return;
         metric = next;
         render();
@@ -247,7 +286,7 @@
           const record = profileRecords().find(item => item.day === day);
           if (record) void write(day, null, record);
         } catch {
-          message('无法读取三围记录，请重试。', true);
+          message('无法读取身体数据记录，请重试。', true);
         }
       } else {
         deleteDay = action === 'delete' ? day : '';
@@ -256,26 +295,26 @@
     });
     get('export').addEventListener('click', () => {
       try {
-        const rows = [['日期', ...fields.map(([, label]) => label + '（cm）')]];
-        for (const item of profileRecords()) rows.push([item.day, ...fields.map(([key]) => item[key] ?? '')]);
+        const rows = [['日期', ...fields.map(field => `${field.label}（${field.unit}）`)]];
+        for (const item of profileRecords()) rows.push([item.day, ...fields.map(field => item[field.key] ?? '')]);
         const content = '\uFEFF' + rows.map(row => row.join(',')).join('\r\n');
         const url = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' }));
         const link = node('a');
         link.href = url;
-        link.download = '三围记录.csv';
+        link.download = '身体数据记录.csv';
         element.append(link);
         link.click();
         link.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       } catch {
-        message('无法导出三围记录。', true);
+        message('无法导出身体数据记录。', true);
       }
     });
     window.addEventListener('storage', event => {
       if (event.key === storageKey && !element.hidden) render();
     });
-    return { render };
+    return { render, setDay: selectDay };
   }
 
-  window.GymMeasurements = { mount };
+  window.GymMeasurements = { mount, fields };
 })();
