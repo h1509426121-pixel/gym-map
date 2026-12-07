@@ -717,7 +717,7 @@
     }
 
 
-    // Health v2: local-only, independent of training sync.
+    // Health v3: durable per-field operation log over existing cloud backup RPC.
     const health = (() => {
       const root = get('health');
       const key = 'gym-map-health-local-v1';
@@ -732,11 +732,11 @@
       const el = id => root.querySelector('#health-' + id);
       root.innerHTML = `
         <section class="journal-card health-card">
-          <div class="journal-card-head"><div><h2 id="journal-health-title">每日健康</h2><p class="journal-history-meta" id="health-person"></p></div><span class="journal-badge">本机记录</span></div>
+          <div class="journal-card-head"><div><h2 id="journal-health-title">每日健康</h2><p class="journal-history-meta" id="health-person"></p></div><span class="journal-badge" id="health-sync-label" role="status">准备同步</span></div>
           <div class="health-date-line"><button type="button" class="journal-quiet" id="health-prev" aria-label="上一天">‹</button><input id="health-day" aria-label="健康记录日期" type="date"><button type="button" class="journal-quiet" id="health-next" aria-label="下一天">›</button><button type="button" class="journal-quiet" id="health-today">今天</button></div>
           <div id="health-summary" class="health-summary" aria-live="polite"></div>
           <p id="health-action" class="health-advice"></p><p id="health-activity-today" class="journal-history-meta"></p>
-          <p id="health-error" class="journal-feedback" role="status"></p>
+          <p id="health-error" class="journal-feedback" role="status"></p><details id="health-conflicts" hidden><summary id="health-conflicts-title">需要核对的修改</summary><div id="health-conflict-list"></div></details>
           <details id="health-settings"><summary>个人目标设置</summary>
             <form id="health-profile" class="health-fields">
               <label>身高（cm）<input id="health-height" type="number" min="120" max="230" step="0.1" inputmode="decimal" required></label>
@@ -786,7 +786,7 @@
           <form id="health-sleep-form" class="health-fields"><label>入睡<input id="health-bed" type="time" required></label><label>起床<input id="health-wake" type="time" required></label><label>夜间清醒（分钟）<input id="health-awake" type="number" min="0" max="600" step="1" value="0" required></label><button type="submit" class="journal-primary">计算并保存</button></form>
           <p class="journal-history-meta">按起床日期登记，自动处理跨午夜；也可在每日汇总直接填写时长。</p></details><p class="journal-history-meta" id="health-sleep-details"></p></section>
         <section class="journal-card health-card"><div class="journal-card-head"><h3>趋势与14天复盘</h3><button type="button" id="health-body-link" class="journal-quiet">身体数据</button></div><div id="health-review"></div><div id="health-trend"></div><p class="journal-history-meta">体脂秤存在测量误差。缺失不补零；改变热量策略或训练量需要本人确认。</p><p class="journal-history-meta">异常胸痛、头晕、心悸或气短时停止训练并及时就医。</p></section>
-        <section class="journal-card health-card"><div class="journal-card-head"><h3>近7天记录</h3><div class="journal-actions"><button type="button" class="journal-quiet" id="health-export">导出备份</button><button type="button" class="journal-quiet" id="health-import">导入备份</button><input type="file" id="health-import-file" accept=".json,application/json" hidden></div></div><div id="health-history"></div><p class="journal-history-meta">健康记录暂存本机。换手机或清理浏览器前，请导出备份；导入仅补充缺失记录，不覆盖现有日期。</p></section>`;
+        <section class="journal-card health-card"><div class="journal-card-head"><h3>近7天记录</h3><div class="journal-actions"><button type="button" class="journal-quiet" id="health-export">导出备份</button><button type="button" class="journal-quiet" id="health-import">导入备份</button><input type="file" id="health-import-file" accept=".json,application/json" hidden></div></div><div id="health-history"></div><p class="journal-history-meta">健康记录使用现有共享云端；断网时保留待上传操作，建议定期导出备份。导入仅补充缺失日期。</p></section>`;
       let active = '', selectedDay = '', state = {}, current = null, storageOk = true, waterUndo = null, lastToday='', mealUndo=null, editingFood=null;
       const manualDrafts=new Map();
       const manualKey=()=>JSON.stringify([active,selectedDay]);
@@ -794,7 +794,7 @@
       function forgetManual(id){const k=manualKey(),draft=manualDrafts.get(k);if(!draft)return;delete draft[id];if(!Object.keys(draft).length)manualDrafts.delete(k);}
       const safe = n => typeof n === 'number' && Number.isFinite(n);
       const fmt = n => Math.round(n*10)/10 + '';
-      function load() {
+      function loadLegacy() {
         try {
           const raw=localStorage.getItem(key),parsed=raw?JSON.parse(raw):{};
           if(!parsed||Array.isArray(parsed)||typeof parsed!=='object')throw Error();
@@ -814,15 +814,110 @@
         catch { storageOk = false; return {}; }
       }
       function message(s, error=false) { el('error').textContent=s; el('error').dataset.state=error?'error':'success'; }
-      function savePart(kind,expected,value,date){
+
+      const eventPrefix=key+':event:',migrationKey=key+':event-migrated-v1',cloudKey=key+':cloud-ready-v1';
+      let cloudStatus='准备同步',conflictRows=[],eventFields=new Map();
+      const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+      const canonical=v=>v&&typeof v==='object'?(Array.isArray(v)?v.map(canonical):Object.fromEntries(Object.keys(v).filter(k=>v[k]!==undefined).sort().map(k=>[k,canonical(v[k])]))):v;
+      const equal=(a,b)=>JSON.stringify(canonical(a??null))===JSON.stringify(canonical(b??null));
+      const scopeKey=(owner,scope,date)=>JSON.stringify([owner,scope,date||'']);
+      function flat(scope,value){
+        const out=Object.create(null);if(!value)return out;
+        if(scope==='day'){
+          const items=Array.isArray(value.meals)?value.meals:[],totals=totalMeals(items);
+          for(const [k,v] of Object.entries(value.values||{})){if(!safe(v))continue;if(macros.some(([id])=>id===k)&&items.length){const rem=Math.round((v-totals[k])*10)/10;if(rem>0)out['v:'+k]=rem;}else out['v:'+k]=v;}
+          for(const f of items)if(typeof f.id==='string')out['m:'+f.id]=f;
+          if(value.target!=null)out.target=value.target;if(value.sleepDetails!=null)out.sleepDetails=value.sleepDetails;
+        }else if(scope==='profile'){for(const [k,v] of Object.entries(value))if(!['__proto__','constructor','prototype'].includes(k)&&v!==undefined)out['p:'+k]=v;}
+        else if(scope==='library'){for(const f of value.favorites||[])out['f:'+(f.id||JSON.stringify([f.name,(f.meals||[]).map(m=>m.id)]))]=f;}
+        return out;
+      }
+      function unpack(scope,fields){
+        if(scope==='profile'){const p=Object.fromEntries(Object.entries(fields).filter(([k])=>k.startsWith('p:')).map(([k,v])=>[k.slice(2),v]));return Object.keys(p).length?p:null;}
+        if(scope==='library'){const favorites=Object.entries(fields).filter(([k])=>k.startsWith('f:')).map(([,v])=>v);return favorites.length?{favorites}:null;}
+        const values=Object.fromEntries(Object.entries(fields).filter(([k])=>k.startsWith('v:')).map(([k,v])=>[k.slice(2),v])),meals=Object.entries(fields).filter(([k])=>k.startsWith('m:')).map(([,v])=>v);
+        if(meals.length){const totals=totalMeals(meals);for(const [id] of macros)values[id]=Math.round(((values[id]||0)+totals[id])*10)/10;}
+        if(!Object.keys(values).length&&!meals.length)return null;
+        return {values,target:fields.target??null,...(meals.length?{meals}:{}),...(fields.sleepDetails?{sleepDetails:fields.sleepDetails}:{})};
+      }
+      function validEvent(e){return e&&e.entryType==='healthEventV1'&&typeof e.id==='string'&&e.id.startsWith('health-event:')&&typeof e.owner==='string'&&['profile','day','library'].includes(e.scope)&&(e.scope!=='day'||/^\d{4}-\d{2}-\d{2}$/.test(e.date||''))&&Number.isSafeInteger(e.clock)&&e.clock>=0&&Array.isArray(e.changes)&&e.changes.length<=20000&&e.changes.every(c=>c&&typeof c.key==='string'&&Array.isArray(c.before)&&c.before.length<=1&&Array.isArray(c.after)&&c.after.length<=1&&(c.delta===undefined||(c.key==='v:water'&&safe(c.delta))));}
+      function localEvents(){const out=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k?.startsWith(eventPrefix)){const e=JSON.parse(localStorage.getItem(k));if(!validEvent(e))throw Error('本地健康操作格式异常');out.push(e);}}return out;}
+      function remoteEvents(){return readData(aliases).correctionBackups.filter(e=>e?.entryType==='healthEventV1').map(e=>{if(!validEvent(e))throw Error('云端健康操作格式异常');return e;});}
+      function collectEvents(){const map=new Map();for(const e of [...remoteEvents(),...localEvents()]){const old=map.get(e.id);if(old&&!equal(old,e))throw Error('健康操作ID冲突');map.set(e.id,e);}return [...map.values()].sort((a,b)=>a.clock-b.clock||(a.id<b.id?-1:a.id>b.id?1:0));}
+      function reduceEvents(events){
+        const groups=new Map(),conflicts=new Map(),resolved=new Set();
+        for(const e of events){
+          const sk=scopeKey(e.owner,e.scope,e.date);let g=groups.get(sk);if(!g){g={owner:e.owner,scope:e.scope,date:e.date,fields:Object.create(null),touched:new Set()};groups.set(sk,g);}
+          for(const c of e.changes){
+            const current=own(g.fields,c.key)?[g.fields[c.key]]:[];
+            if(e.seed&&g.touched.has(c.key)){if(!equal(current,c.after))conflicts.set(e.id+'|'+c.key,{id:e.id+'|'+c.key,owner:e.owner,scope:e.scope,date:e.date,key:c.key,alternative:c.after,current});continue;}
+            if(c.delta!==undefined){
+              const value=(safe(current[0])?current[0]:0)+c.delta;
+              if(value<0||value>10000){conflicts.set(e.id+'|'+c.key,{id:e.id+'|'+c.key,owner:e.owner,scope:e.scope,date:e.date,key:c.key,alternative:c.after,current});continue;}
+              if(value===0&&!c.after.length)delete g.fields[c.key];else g.fields[c.key]=value;
+            }else{
+              if(!e.seed&&!equal(current,c.before)&&!equal(current,c.after))conflicts.set(e.id+'|'+c.key,{id:e.id+'|'+c.key,owner:e.owner,scope:e.scope,date:e.date,key:c.key,alternative:current,current:c.after});
+              if(c.after.length)g.fields[c.key]=c.after[0];else delete g.fields[c.key];
+            }g.touched.add(c.key);
+          }for(const id of e.resolves||[])resolved.add(id);
+        }
+        const result=Object.create(null);for(const g of groups.values()){const item=result[g.owner]??(result[g.owner]={profile:null,records:Object.create(null),library:null});const v=unpack(g.scope,g.fields);if(g.scope==='day'){if(v)item.records[g.date]=v;}else item[g.scope]=v;}
+        return {result,groups,conflicts:[...conflicts.values()].filter(x=>!resolved.has(x.id))};
+      }
+      function changesFor(scope,before,after,waterDelta){
+        const a=flat(scope,before),b=flat(scope,after),out=[];
+        for(const k of new Set([...Object.keys(a),...Object.keys(b)])){const left=own(a,k)?[a[k]]:[],right=own(b,k)?[b[k]]:[];if(equal(left,right))continue;const c={key:k,before:left,after:right};if(k==='v:water'&&safe(waterDelta))c.delta=waterDelta;out.push(c);}return out;
+      }
+      function appendEvent(owner,scope,date,changes,{seed=false,resolves=[]}={}){
+        if(!changes.length&&!resolves.length)return;
+        const clock=seed?0:collectEvents().reduce((n,e)=>Math.max(n,e.clock),0)+1;
+        const e={id:'health-event:'+newId(),entryType:'healthEventV1',owner,scope,date:scope==='day'?date:'',clock,seed,changes,resolves,createdAt:new Date().toISOString()};
+        if(!validEvent(e))throw Error('健康操作异常');localStorage.setItem(eventPrefix+e.id,JSON.stringify(e));return e;
+      }
+      function migrateLegacy(){
+        if(localStorage.getItem(migrationKey))return;
+        const old=loadLegacy();if(!storageOk)throw Error('旧健康记录无法读取，原记录保留');
+        for(const [id,item] of Object.entries(old)){
+          if(item.profile)appendEvent(id,'profile','',changesFor('profile',null,item.profile),{seed:true});
+          if(item.library)appendEvent(id,'library','',changesFor('library',null,item.library),{seed:true});
+          for(const [date,v] of Object.entries(item.records||{}))if(v)appendEvent(id,'day',date,changesFor('day',null,v),{seed:true});
+        }localStorage.setItem(migrationKey,'1');
+      }
+      function load(){try{migrateLegacy();const z=reduceEvents(collectEvents());eventFields=z.groups;conflictRows=z.conflicts;storageOk=true;return z.result;}catch{storageOk=false;return {};}}
+      function updateCloudBadge(){const badge=el('sync-label');try{const seen=new Set(remoteEvents().map(e=>e.id)),n=localEvents().filter(e=>!seen.has(e.id)).length;badge.textContent=n?'待同步 '+n+' 项':cloudStatus;}catch{badge.textContent='记录读取异常';}}
+      function renderConflicts(){
+        const list=el('conflict-list'),details=el('conflicts');list.replaceChildren();const rows=conflictRows.filter(c=>c.owner===active);details.hidden=!rows.length;el('conflicts-title').textContent='需要核对的修改 · '+rows.length;
+        for(const c of rows.slice(0,30)){
+          const wrap=node('div','health-review-line'),label=c.key.startsWith('v:')?(metrics.find(m=>m[0]===c.key.slice(2))?.[1]||c.key):c.key.startsWith('m:')?'餐食':c.key.startsWith('p:')?'个人档案':c.key.startsWith('f:')?'收藏组合':'记录详情';
+          wrap.append(node('strong',null,(c.date||'档案')+' · '+label),node('p','journal-history-meta','保留的另一版本：'+(c.alternative.length?JSON.stringify(c.alternative[0]):'删除')));
+          const buttons=node('div','journal-actions');for(const [label,use] of [['采用另一版本',true],['保留当前版本',false]]){const btn=node('button','journal-quiet',label);btn.type='button';btn.addEventListener('click',()=>{
+            if(person()?.id!==active||!canRecord())return;const latest=load();if(!storageOk)return;const conflict=conflictRows.find(x=>x.id===c.id);if(!conflict){state=latest;loadDay();return;}const g=eventFields.get(scopeKey(c.owner,c.scope,c.date)),before=g&&own(g.fields,c.key)?[g.fields[c.key]]:[];
+            try{appendEvent(c.owner,c.scope,c.date,use?[{key:c.key,before,after:c.alternative}]:[],{resolves:[c.id]});state=load();fillSettings();loadDay();history();updateCloudBadge();void syncNow();message('已保留所选版本，历史操作仍保留。');}catch{message('未能保存冲突处理，请重试。',true);}
+          });buttons.append(btn);}wrap.append(buttons);list.append(wrap);
+        }
+      }
+      function savePart(kind,expected,value,date,waterDelta){
         if(!storageOk||!active||person()?.id!==active||!canRecord()){message('当前无法保存，请重新读取档案。',true);return false;}
+        try{const latest=load();if(!storageOk)throw Error();const existing=kind==='profile'?latest[active]?.profile:kind==='library'?latest[active]?.library:latest[active]?.records?.[date];if(!equal(existing,expected)){message('记录已更新，请重新读取后保存。',true);return false;}appendEvent(active,kind,date,changesFor(kind,existing,value,waterDelta));state=load();if(!storageOk)throw Error();renderConflicts();updateCloudBadge();void syncNow();return true;}
+        catch{message('保存失败，请检查浏览器存储空间后重试。',true);return false;}
+      }
+      function refreshCloudView(){
+        updateCloudBadge();if(!active||person()?.id!==active||root.hidden)return;
+        const latest=load();if(!storageOk)return;
+        if(!equal(latest[active],state[active])){if(manualDrafts.has(manualKey())||el('food-details').open||el('settings').open){message('记录有更新，请重新读取后保存。',true);}else{state=latest;fillSettings();loadDay();history();}}else renderConflicts();
+      }
+      async function syncHealth(passcode){
         try{
-          const latest=load();if(!storageOk)throw Error();
-          const existing=kind==='profile'?latest[active]?.profile:kind==='library'?latest[active]?.library:(latest[active]?.records||{})[date];
-          if(JSON.stringify(existing??null)!==JSON.stringify(expected??null)){message('这项记录已在另一页面修改，请先重新读取。',true);return false;}
-          const itemKey=key+':'+kind+':'+encodeURIComponent(active)+(kind==='day'?':'+date:'');
-          localStorage.setItem(itemKey,JSON.stringify(value??null));state=load();return storageOk;
-        }catch{message('保存失败，请检查浏览器存储空间。',true);return false;}
+          if(!localStorage.getItem(cloudKey)){const full=await gymRpc('gym_pull',{p_since_seq:0},passcode);await mergeRemoteResult(full,false);localStorage.setItem(cloudKey,'1');}
+          migrateLegacy();
+          const ack=()=>{const remote=new Map(remoteEvents().map(e=>[e.id,e]));for(const e of localEvents())if(remote.has(e.id)){if(!equal(remote.get(e.id),e))throw Error('健康操作ID冲突');localStorage.removeItem(eventPrefix+e.id);}};
+          ack();let entries=localEvents();
+          while(entries.length){const ops=[],ids=[];for(const e of entries.slice(0,20)){const op={kind:'backup',item_id:e.id,deleted:false,payload:e};if(ops.length&&new TextEncoder().encode(JSON.stringify({p_ops:[...ops,op]})).byteLength>=60000)break;ops.push(op);ids.push(e.id);}
+            await gymRpc('gym_push',{p_ops:ops},passcode,{keepalive:true});
+            const response=await gymRpc('gym_pull',{p_since_seq:readLastSeq()},passcode);await mergeRemoteResult(response,false);
+            ack();const remaining=new Set(localEvents().map(e=>e.id));if(ids.some(id=>remaining.has(id)))throw Error('健康同步未收到确认');entries=localEvents();
+          }cloudStatus='健康已同步';
+        }catch(e){cloudStatus='健康同步待重试';throw e;}finally{refreshCloudView();}
       }
       function profile() { return state[active]?.profile || null; }
       function records() { return state[active]?.records || {}; }
@@ -932,7 +1027,7 @@
         for(const [id,label,unit] of [['bodyFat','体脂率','%'],['skeletalMuscle','骨骼肌量','kg'],['waist','腰围','cm']]){const values=all.filter(x=>x.day>=window[0].day&&safe(x[id]));trend.append(node('p','health-review-line',label+' · '+(values.length?fmt(values.at(-1)[id])+unit+'（'+values.at(-1).day+'）'+(values.length>1?'；首末差 '+fmt(values.at(-1)[id]-values[0][id])+unit:''):'未记录')));}
       }
       function updateWater() { const raw=el('log-water').value;el('water-count').textContent=raw===''?'未记录':raw+' ml';el('undo').disabled=!waterUndo; }
-      function loadDay() {const row=records()[selectedDay]?.values||{};for(const [id] of metrics)el('log-'+id).value=safe(row[id])?String(row[id]):'';const draft=manualDrafts.get(manualKey());if(draft){for(const [id,value] of Object.entries(draft))el('log-'+id).value=value;el('manual-details').open=true;}waterUndo=null;mealUndo=null;resetFood();const sd=dayRow()?.sleepDetails;el('bed').value=sd?.bed||'';el('wake').value=sd?.wake||'';el('awake').value=sd?.awake??0;renderMeals();renderSleep();el('day-note').textContent=selectedDay===localDate()?'今天 · 数据留空可稍后补录':'历史记录 · 保留原目标快照';updateWater();renderTargets();}
+      function loadDay() {const row=records()[selectedDay]?.values||{};for(const [id] of metrics)el('log-'+id).value=safe(row[id])?String(row[id]):'';const draft=manualDrafts.get(manualKey());if(draft){for(const [id,value] of Object.entries(draft))el('log-'+id).value=value;el('manual-details').open=true;}waterUndo=null;mealUndo=null;resetFood();const sd=dayRow()?.sleepDetails;el('bed').value=sd?.bed||'';el('wake').value=sd?.wake||'';el('awake').value=sd?.awake??0;renderMeals();renderSleep();renderConflicts();updateCloudBadge();el('day-note').textContent=selectedDay===localDate()?'今天 · 数据留空可稍后补录':'历史记录 · 保留原目标快照';updateWater();renderTargets();}
       function history() {
         const target=el('history');target.replaceChildren();
         const start=new Date(localDate()+'T12:00:00');start.setDate(start.getDate()-6);
@@ -952,10 +1047,10 @@
         if(!calculate(p,weightInfo(p).value)){message('请补齐有效身体参数；当前组合不适用时请调整目标。',true);return;}
         if(!savePart('profile',profile(),p))return;el('settings').open=false;renderTargets();message('个人目标已保存。');
       });
-      function persistValues(values,extras={}){
+      function persistValues(values,extras={},waterDelta){
         if(!active||!canRecord()||!storageOk)return false;
         const old=dayRow(), next={...old,...extras,values,target:old?.target??(selectedDay===localDate()?current:null)};
-        if(!savePart('day',old,Object.keys(values).length||next.meals?.length?next:null,selectedDay))return false;
+        if(!savePart('day',old,Object.keys(values).length||next.meals?.length?next:null,selectedDay,waterDelta))return false;
         history();renderTargets();renderSleep();return true;
       }
       el('log').addEventListener('submit',e=>{e.preventDefault();const values={},totals=totalMeals(meals());for(const [id] of metrics){const input=el('log-'+id);if(input.value!==''&&safe(input.valueAsNumber))values[id]=input.valueAsNumber;}
@@ -963,8 +1058,8 @@
         const details=values.sleep===dayRow()?.values?.sleep?dayRow()?.sleepDetails:null;
         if(persistValues(values,{sleepDetails:details})){manualDrafts.delete(manualKey());waterUndo=null;mealUndo=null;for(const [id] of macros)el('log-'+id).value=safe(values[id])?values[id]:'';updateWater();renderMeals();message('当天健康记录已保存。');}
       });
-      root.querySelectorAll('[data-water]').forEach(b=>b.addEventListener('click',()=>{const field=el('log-water'),prev=field.value,prior=records()[selectedDay]?.values||{};const base=prev===''?0:field.valueAsNumber;if(!safe(base)||base<0||base+Number(b.dataset.water)>10000){message('请检查饮水记录。',true);return;}const next=base+Number(b.dataset.water);if(persistValues({...prior,water:next})){forgetManual('water');waterUndo={previous:prior.water??null,field:prev};mealUndo=null;field.value=next;updateWater();renderMeals();message('饮水已记录。');}}));
-      el('undo').addEventListener('click',()=>{if(!waterUndo)return;const values={...(records()[selectedDay]?.values||{})};if(waterUndo.previous==null)delete values.water;else values.water=waterUndo.previous;if(persistValues(values)){el('log-water').value=waterUndo.field;const restored=values.water==null?'':String(values.water);if(String(waterUndo.field)!==restored)rememberManual('water');else forgetManual('water');waterUndo=null;updateWater();message('已撤销上次快捷饮水。');}});
+      root.querySelectorAll('[data-water]').forEach(b=>b.addEventListener('click',()=>{const field=el('log-water'),prev=field.value,prior=records()[selectedDay]?.values||{};const base=prev===''?0:field.valueAsNumber;if(!safe(base)||base<0||base+Number(b.dataset.water)>10000){message('请检查饮水记录。',true);return;}const next=base+Number(b.dataset.water);const delta=(prev===''&&prior.water==null||safe(prior.water)&&Number(prev)===prior.water)?Number(b.dataset.water):undefined;if(persistValues({...prior,water:next},{},delta)){forgetManual('water');waterUndo={previous:prior.water??null,field:prev,delta};mealUndo=null;field.value=next;updateWater();renderMeals();message('饮水已记录。');}}));
+      el('undo').addEventListener('click',()=>{if(!waterUndo)return;const values={...(records()[selectedDay]?.values||{})};if(waterUndo.previous==null)delete values.water;else values.water=waterUndo.previous;if(persistValues(values,{},safe(waterUndo.delta)?-waterUndo.delta:undefined)){el('log-water').value=waterUndo.field;const restored=values.water==null?'':String(values.water);if(String(waterUndo.field)!==restored)rememberManual('water');else forgetManual('water');waterUndo=null;updateWater();message('已撤销上次快捷饮水。');}});
       for(const [id] of metrics)el('log-'+id).addEventListener('input',()=>rememberManual(id));
       el('log-water').addEventListener('input',()=>{waterUndo=null;updateWater();});
 
@@ -1029,7 +1124,7 @@
         if(updateMeals(editingFood?list.map(x=>x.id===editingFood?f:x):[...list,f])){resetFood();el('food-details').open=false;message('餐食已保存并累计。');}
       });
       el('copy-meals').addEventListener('click',()=>{const prev=records()[shiftDate(selectedDay,-1)]?.meals||[];if(!prev.length){message('昨日没有餐食记录。');return;}if(meals().length&&!confirm('将昨日餐食追加到当天？'))return;if(updateMeals([...meals(),...prev.map(f=>({...f,id:newId()}))]))message('昨日餐食已复制。');});
-      el('save-favorite').addEventListener('click',()=>{if(!meals().length){message('先登记餐食。');return;}const old=library(),name=prompt('收藏组合名称','常用餐食');if(!name?.trim())return;const favorites=[...(old?.favorites||[]),{name:name.trim().slice(0,80),meals:meals()}].slice(-30);if(savePart('library',old,{favorites})){renderMeals();message('组合已收藏。');}});
+      el('save-favorite').addEventListener('click',()=>{if(!meals().length){message('先登记餐食。');return;}const old=library(),name=prompt('收藏组合名称','常用餐食');if(!name?.trim())return;const favorites=[...(old?.favorites||[]),{id:newId(),name:name.trim().slice(0,80),meals:meals()}].slice(-30);if(savePart('library',old,{favorites})){renderMeals();message('组合已收藏。');}});
       el('use-favorite').addEventListener('click',()=>{if(el('favorite').value==='')return;const f=library()?.favorites?.[Number(el('favorite').value)];if(f&&updateMeals([...meals(),...f.meals.map(x=>({...x,id:newId()}))]))message('收藏组合已添加。');});
       el('undo-meal').addEventListener('click',()=>{if(!mealUndo)return;if(JSON.stringify(dayRow())!==JSON.stringify(mealUndo.expected)){message('当天已有后续修改，不能整体撤销。',true);return;}if(savePart('day',dayRow(),mealUndo.previous,selectedDay)){loadDay();history();message('已撤销餐食操作。');}});
       el('sleep-form').addEventListener('submit',e=>{e.preventDefault();const bed=el('bed').value,wake=el('wake').value,awake=el('awake').valueAsNumber,toMin=s=>{const [h,m]=s.split(':').map(Number);return h*60+m;};const duration=(toMin(wake)-toMin(bed)+1440)%1440-awake;
@@ -1077,15 +1172,15 @@
             const latest=load();if(!storageOk)throw Error('本地记录不可读');
             for(const [date,row] of Object.entries(b.records)){
               const k=key+':day:'+encodeURIComponent(id)+':'+date;
-              if(Object.prototype.hasOwnProperty.call(latest[id]?.records||{},date)||localStorage.getItem(k)!==null){skipped++;continue;}
-              localStorage.setItem(k,JSON.stringify(row));added++;
+              if(Object.prototype.hasOwnProperty.call(latest[id]?.records||{},date)||localStorage.getItem(k)!==null||eventFields.has(scopeKey(id,'day',date))){skipped++;continue;}
+              appendEvent(id,'day',date,changesFor('day',null,row));added++;
             }
           };
           if(navigator.locks?.request)await navigator.locks.request(key+':import:'+id,run);else run();
-          state=load();loadDay();history();message('已补充 '+added+' 天，跳过 '+skipped+' 天。个人目标和收藏未改动。');
+          state=load();loadDay();history();void syncNow();message('已补充 '+added+' 天，跳过 '+skipped+' 天。个人目标和收藏未改动。');
         }catch(e){if(active===id){state=load();loadDay();history();message('导入停止：'+(e?.message||'读取失败')+'；已补充 '+added+' 天，原记录未主动覆盖。',true);}}
       });
-      return {render};
+      return {render,syncHealth,hasPending:()=>{try{return localEvents().length>0;}catch{return false;}},refreshStorage:refreshCloudView};
     })();
 
     const measurements = GymMeasurements.mount({
@@ -3090,6 +3185,7 @@
           catch(error){errors.push(syncError('读取',error));}
         }
       }
+      try{await health.syncHealth(passcode);}catch(error){errors.push(syncError('健康同步',error));}
       syncErrors=errors;syncState=errors.length?'error':'synced';
       if(!errors.length)syncTimeLabel=formatSyncClock();
       updateSyncUi();
@@ -3120,6 +3216,7 @@
 
     window.addEventListener('storage', event => {
       if (event.key === syncConfig.queueKey || event.key === syncConfig.connectedKey) updateSyncUi();
+      if(event.key?.startsWith('gym-map-health-local-v1:event:')){health.refreshStorage();return;}
       if (event.key !== storageKey && event.key !== null) return;
       refresh();
       render();
@@ -3127,13 +3224,13 @@
     window.addEventListener('online', () => { void syncNow(); });
     window.addEventListener('focus', () => { void syncNow(); });
     window.addEventListener('pagehide', () => {
-      if (queueCount() > 0) void syncNow();
+      if (queueCount() > 0 || health.hasPending()) void syncNow();
     });
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
         updateToday();
         void syncNow();
-      } else if (queueCount() > 0) {
+      } else if (queueCount() > 0 || health.hasPending()) {
         void syncNow();
       }
     });
