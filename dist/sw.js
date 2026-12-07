@@ -1,5 +1,5 @@
 // Static shell only. Never cache personal data or API requests.
-const VERSION='3.1.0',PREFIX='easy-pro-shell-',CACHE=PREFIX+VERSION,META='easy-pro-recovery-v1';
+const VERSION='3.2.0',PREFIX='easy-pro-shell-',CACHE=PREFIX+VERSION,META='easy-pro-recovery-v1';
 const ROOT=new URL('./',self.registration.scope),SHELL=new URL('index.html',ROOT).href,STATE=new URL('_ep-state',ROOT).href;
 const ASSETS=['manifest.webmanifest','gym-icon-192.svg','gym-icon-512.svg'].map(p=>new URL(p,ROOT).href);
 const valid=v=>typeof v==='string'&&/^\d+\.\d+\.\d+$/.test(v);

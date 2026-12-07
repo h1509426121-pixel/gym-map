@@ -282,7 +282,7 @@
     const draftStorageKey='easy-pro-training-drafts-v1';
     function loadDrafts(){try{const entries=JSON.parse(localStorage.getItem(draftStorageKey)||'[]');return new Map(Array.isArray(entries)?entries.filter(x=>Array.isArray(x)&&typeof x[0]==='string'&&x[1]&&typeof x[1]==='object').slice(-150):[]);}catch{return new Map();}}
     const drafts = loadDrafts();
-    function persistDrafts(){try{localStorage.setItem(draftStorageKey,JSON.stringify([...drafts].slice(-150)));}catch{/* Current session draft remains available. */}}
+    function persistDrafts(){try{localStorage.setItem(draftStorageKey,JSON.stringify([...drafts].slice(-150)));}catch{window.dispatchEvent(new Event('easy-storage-warning'));/* Current session draft remains available. */}}
     function dropDraft(key){drafts.delete(key);persistDrafts();}
     const convenienceKey='easy-pro-convenience-v1';
     function readConvenience(){try{const v=JSON.parse(localStorage.getItem(convenienceKey)||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{};}catch{return {};}}
@@ -840,9 +840,19 @@
           <details class="health-compact-detail"><summary>最近7天记录</summary><div id="health-history"></div></details>
           <details class="health-compact-detail"><summary>备份与恢复</summary><div class="journal-actions"><button type="button" class="journal-quiet" id="health-reload">重新读取</button><button type="button" class="journal-quiet" id="health-export">导出备份</button><button type="button" class="journal-quiet" id="health-import">导入备份</button><input type="file" id="health-import-file" accept=".json,application/json" hidden></div><p class="journal-history-meta">健康记录暂存本机。换手机或清理浏览器前，请导出备份；导入仅补充缺失日期，不覆盖已有记录。</p></details></section>`;
       let active = '', selectedDay = '', state = {}, current = null, storageOk = true, waterUndo = null, lastToday='', mealUndo=null, editingFood=null;
-      const manualDrafts=new Map(),foodDrafts=new Map(),profileDrafts=new Map(),sleepDrafts=new Map();
+      const healthDraftKey='easy-pro-health-drafts-v1';
+      let savedDrafts={};try{savedDrafts=JSON.parse(localStorage.getItem(healthDraftKey)||'{}')||{};}catch{}
+      let draftMaps=null;
+      function persistHealthDrafts(){if(!draftMaps)return;try{localStorage.setItem(healthDraftKey,JSON.stringify(Object.fromEntries(Object.entries(draftMaps).map(([k,v])=>[k,[...v].slice(-40)]))));}catch{window.dispatchEvent(new Event('easy-storage-warning'));}}
+      class HealthDraftMap extends Map {
+        constructor(name){super();const rows=savedDrafts[name];if(Array.isArray(rows))for(const row of rows.slice(-40))if(Array.isArray(row)&&typeof row[0]==='string'&&row[1]&&typeof row[1]==='object')super.set(row[0],row[1]);}
+        set(k,v){super.set(k,v);persistHealthDrafts();return this;}
+        delete(k){const changed=super.delete(k);if(changed)persistHealthDrafts();return changed;}
+      }
+      const manualDrafts=new HealthDraftMap('manual'),foodDrafts=new HealthDraftMap('food'),profileDrafts=new HealthDraftMap('profile'),sleepDrafts=new HealthDraftMap('sleep');
+      draftMaps={manual:manualDrafts,food:foodDrafts,profile:profileDrafts,sleep:sleepDrafts};
       const captureFields=form=>Array.from(form.querySelectorAll('input,select,textarea')).filter(x=>x.id).map(x=>[x.id,x.type==='checkbox'?x.checked:x.value]);
-      const restoreFields=fields=>{for(const [id,v] of fields||[]){const x=document.getElementById(id);if(x){if(x.type==='checkbox')x.checked=Boolean(v);else x.value=String(v);}}};
+      const restoreFields=fields=>{if(!Array.isArray(fields))return;for(const row of fields){if(!Array.isArray(row)||typeof row[0]!=='string'||!row[0].startsWith('health-'))continue;const [id,v]=row,x=document.getElementById(id);if(x?.matches('#health-profile input,#health-profile select,#health-sleep-form input')){if(x.type==='checkbox')x.checked=Boolean(v);else x.value=String(v);}}};
       for(const ev of ['input','change']){el('profile').addEventListener(ev,()=>{if(active)profileDrafts.set(active,captureFields(el('profile')));});el('sleep-form').addEventListener(ev,()=>{if(active&&selectedDay)sleepDrafts.set(manualKey(),captureFields(el('sleep-form')));});}
       const manualKey=()=>JSON.stringify([active,selectedDay]);
       function rememberManual(id){if(!active||!selectedDay)return;const draft=manualDrafts.get(manualKey())||{};draft[id]=el('log-'+id).value;manualDrafts.set(manualKey(),draft);}
@@ -2891,6 +2901,8 @@
       return persist(next => {
         const index = next.sets.findIndex(entry => entry.id === set.id && entry.updatedAt === set.updatedAt);
         if (index < 0) throw new JournalError('这组记录已在其他页面更改，请重新查看。');
+        const deleted=next.sets[index];
+        next._localTrash=[...(Array.isArray(next._localTrash)?next._localTrash:[]).filter(x=>x?.set?.id!==deleted.id),{id:newId(),deletedAt:Date.now(),set:deleted}].filter(x=>Number.isFinite(x?.deletedAt)&&Date.now()-x.deletedAt<30*86400000).slice(-200);
         next.sets.splice(index, 1);
       }, errorTarget);
     }
@@ -3205,6 +3217,7 @@
       const q={...queue};
       for(const op of ops)q[`${op.kind}:${op.item_id}`]={...op,ver:newId()};
       next._schemaVersion=1;
+      if(Array.isArray(next._localTrash))next._localTrash=next._localTrash.filter(x=>Number.isFinite(x?.deletedAt)&&Date.now()-x.deletedAt<30*86400000).slice(-200);
       next._syncOutbox=q;
       localStorage.setItem(storageKey,JSON.stringify(next));
     }
@@ -3503,6 +3516,8 @@
     void syncNow();
 
     return {
+      trashList(){return (Array.isArray(data._localTrash)?data._localTrash:[]).filter(x=>x?.set&&Date.now()-x.deletedAt<30*86400000).map(x=>({id:x.id,day:x.set.day,name:x.set.movementName||movement(x.set.movementId)?.name||'训练组',person:data.profiles.find(p=>p.id===x.set.profileId)?.name||'未找到人员',weight:x.set.weight,reps:x.set.reps,deletedAt:x.deletedAt})).reverse();},
+      async restoreTrash(id){const ok=await persist(next=>{const entries=Array.isArray(next._localTrash)?next._localTrash:[];const entry=entries.find(x=>x.id===id);if(!entry||Date.now()-entry.deletedAt>=30*86400000)throw new JournalError('该记录已恢复或超过保留期');const s=entry.set;if(!activeProfiles(next).some(p=>p.id===s.profileId))throw new JournalError('原训练人不可用，请先恢复人员档案');if(next.sets.some(x=>x.id===s.id))throw new JournalError('原训练组已经存在，不重复恢复');if(!movement(s.movementId))throw new JournalError('原训练动作不可用，请先核对动作');next.sets.push({...s,id:newId(),updatedAt:newId()});next._localTrash=entries.filter(x=>x.id!==id);});if(ok)render();return ok;},
       diagnostic(){return {queue:queueCount(),sync:syncState,lastSyncSuccess:lastSyncSuccess||null,failures:syncFailures,records:{profiles:data.profiles.length,sets:data.sets.length,sports:data.sports.length,bodyStats:data.bodyStats.length},schema:1};},
       updateBlocked() {
         // No automatic reload during writes, edits, unsaved training input, health/measurement entry or active rest.
@@ -3567,6 +3582,8 @@
     open(record, moveId, recordDay) { journal?.open(record, moveId, recordDay); },
     updateBlocked(){return journal?.updateBlocked()??true;},
     diagnostic(){return journal?.diagnostic()??null;},
+    trashList(){return journal?.trashList()??[];},
+    restoreTrash(id){return journal?.restoreTrash(id)??Promise.resolve(false);},
     captureUpdateState(){return journal?.captureUpdateState();},
     restoreUpdateState(s){journal?.restoreUpdateState(s);},
   };
