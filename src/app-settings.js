@@ -12,7 +12,6 @@
     $('easy-offline-label').textContent=(navigator.onLine?'网络在线':'网络离线')+' · '+(controlled?'快速启动缓存已启用':'离线启动尚未确认');
   }
   $('easy-version-label').textContent='当前网页版本 '+version;
-  const interval=30000;
   let checking=false,checkingPage=false,available='',availableHash='',lastInteraction=Date.now(),lastChecked=0,pollTimer=null,updateFailures=0,nextApplyAt=0,lastCheckResult='未检查',blockedTarget='';
   for(const event of ['pointerdown','keydown','touchstart','scroll'])document.addEventListener(event,()=>{lastInteraction=Date.now();},{capture:true,passive:true});
   function notice(message,action=true){$('easy-update-message').textContent=message;$('easy-update-notice').hidden=false;$('easy-update-action').hidden=!action;}
@@ -68,7 +67,7 @@
     }catch{lastCheckResult='检查失败';status.textContent='暂时无法检查在线版本，当前功能不受影响。';}
     finally{checking=false;button.disabled=false;}
   }
-  function startPolling(){if(pollTimer)clearInterval(pollTimer);pollTimer=null;if(document.visibilityState!=='visible')return;void checkVersion();pollTimer=setInterval(()=>void checkVersion(),interval);}
+  function startPolling(){if(pollTimer)clearInterval(pollTimer);pollTimer=null;if(document.visibilityState!=='visible')return;void checkVersion();}
   document.addEventListener('visibilitychange',startPolling);
   window.addEventListener('online',()=>void checkVersion());
   window.addEventListener('pageshow',()=>void checkVersion());

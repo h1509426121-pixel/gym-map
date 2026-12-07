@@ -1279,3 +1279,19 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
 .health-metric-action{align-content:start;gap:3px;padding:12px 4px}
 @media(max-width:360px){.easy-header-actions{gap:3px}.easy-settings-button{padding-inline:5px}.easy-pref-row{gap:6px}.plan-move-row .plan-move-tile{gap:6px}}
 @media(max-height:500px) and (orientation:landscape){.map-panel{overflow:auto;grid-template-rows:auto minmax(180px,1fr)}.map-card .stage{max-height:none}}
+
+/* Recording context and compact controls. The dock consumes layout space. */
+.journal-backfill-warning{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;margin-bottom:8px;border:1px solid #b7791f;border-radius:8px;background:#fff1cc;color:#754000;font-size:.85rem}
+.journal-backfill-warning button{min-height:48px;color:inherit;background:transparent}
+.journal-dock-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
+.journal-dock-meta .journal-record-context{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.journal-dock-meta .easy-rest{flex:none;gap:4px;font-size:.72rem}
+@media(max-width:41.99rem){
+ .journal{min-height:0;grid-template-rows:minmax(0,1fr) auto}
+ .journal-scroll{min-height:0;padding-bottom:12px;scroll-padding-bottom:12px}
+ .journal> .journal-entry-dock{padding:5px 4px;gap:3px}
+ .app>.journal-person-dock.keyboard-active{display:none}
+ .app:has(>.journal-person-dock.keyboard-active){grid-template-rows:auto minmax(0,1fr)}
+ .journal[data-recording="true"] .plan-next-compact{min-height:48px;font-size:.78rem;background:var(--soft);color:var(--ink)}
+ .journal-weights{scroll-margin-block:10px}
+}

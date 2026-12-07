@@ -533,7 +533,7 @@
           alt.dataset.recordDate = recordDate;
           actions.append(alt);
         }
-        const btn = node('button', 'journal-quiet plan-record-action', '去记这组');
+        const btn = node('button', 'journal-quiet plan-record-action', recordDate<localDate()?'补记这一天':'去记这组');
         btn.type = 'button';
         btn.dataset.startMove = move.id;
         btn.dataset.recordDate = recordDate;

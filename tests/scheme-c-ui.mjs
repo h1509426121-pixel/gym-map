@@ -131,7 +131,8 @@ try{
  assert.match(await el('details-record-context').textContent(),/测试乙/);
  await page.locator('#journal-profile button[data-profile-id="fixture-a"]').click();
  assert.match(await el('details-record-context').textContent(),/测试甲/);
- await switchView(page,'health');
+ await switchView(page,'data');await page.locator('#journal-calendar-days [data-calendar-day="2020-01-01"]').click();
+ await switchView(page,'health');assert.equal(await el('health-day').inputValue(),await page.evaluate(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}));
  await el('health-day').fill('2020-01-02');await el('health-day').dispatchEvent('change');
  await page.locator('[data-water="100"]').click();
  const waterKey='gym-map-health-local-v1:day:fixture-a:2020-01-02';
