@@ -6,3 +6,6 @@ Opt in to Cordova edge-to-edge, transparent system bars and native safe-area pad
 
 ## 3.1.1 signed release status
 The tested native source was fast-forwarded to the official Android branch after successful CI. The signed APK was verified offline using the original certificate: all 404 non-signature ZIP entries match the tested build and the previous 3.1.0 certificate matches. See release-3.1.1.json for the SHA-256 and provenance. The signed APK has been delivered through ChatGPT; no signed GitHub release asset exists yet. Physical OPPO validation remains pending. Install over the original app, never uninstall to upgrade. Keep signing material offline and never publish it.
+
+## Stage 01 / next native version 3.1.2
+Only the version metadata and unsigned validation workflow changed; native runtime unchanged. 3.1.1 is the last signed APK already distributed. 3.1.2 (30102) is reserved for the first signed GitHub Release; the branch's unsigned native validation artifact is not a release and still uses its historical bootstrap fixture. The official main workflow `android-release.yml` instead builds against exact current public web bytes, signs with the original certificate, and publishes only after OPPO review. See main `docs/release-automation.md`. No signing credentials in this branch or its artifacts.

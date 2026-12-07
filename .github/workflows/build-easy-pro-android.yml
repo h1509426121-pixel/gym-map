@@ -3,7 +3,7 @@ on:
   push:
     branches:
       - easy-pro-android
-      - easy-pro-android-insets-20261207
+      - easy-pro-android-stage01-versioning
 permissions:
   contents: read
 jobs:
@@ -30,12 +30,13 @@ jobs:
           npm install -g cordova@13.0.0
           cordova create "$RUNNER_TEMP/easy-pro" io.github.h1509426121pixel.easypro "Easy Pro"
           cp android-app/config.xml "$RUNNER_TEMP/easy-pro/config.xml"
+          python3 -c 'import xml.etree.ElementTree as ET; root=ET.parse("android-app/config.xml").getroot(); v=root.attrib["version"]; print("EP_NATIVE_VERSION="+v)' >> "$GITHUB_ENV"
           mkdir -p "$RUNNER_TEMP/easy-pro/res"
           python3 -m venv "$RUNNER_TEMP/icon-env"
           "$RUNNER_TEMP/icon-env/bin/pip" install Pillow==11.3.0
           "$RUNNER_TEMP/icon-env/bin/python" -c "from PIL import Image; import os; Image.open('android-app/icon.webp').convert('RGB').resize((512,512),Image.Resampling.LANCZOS).save(os.environ['RUNNER_TEMP']+'/easy-pro/res/icon.png')"
           "$RUNNER_TEMP/icon-env/bin/python" -c "from PIL import Image,ImageDraw; import os; p=os.environ['RUNNER_TEMP']+'/easy-pro/res/'; icon=Image.open(p+'icon.png').convert('RGBA').resize((144,144),Image.Resampling.LANCZOS); mask=Image.new('L',icon.size); ImageDraw.Draw(mask).rounded_rectangle((0,0,143,143),radius=32,fill=255); icon.putalpha(mask); canvas=Image.new('RGBA',(512,512),(0,0,0,0)); canvas.alpha_composite(icon,(184,184)); canvas.save(p+'splash.png')"
-      - name: Build unsigned non-debuggable release
+      - name: Build unsigned non-debuggable native validation APK
         working-directory: ${{ runner.temp }}/easy-pro
         run: |
           cordova platform add android@14.0.1 --nosave
@@ -46,17 +47,17 @@ jobs:
           cordova build android --release -- --packageType=apk
           # Cordova prepare may replace assets; verify the bootstrap really made it into the APK.
           mkdir -p "$GITHUB_WORKSPACE/apk-output"
-          cp platforms/android/app/build/outputs/apk/release/app-release-unsigned.apk "$GITHUB_WORKSPACE/apk-output/Easy-Pro-v3.1.1-unsigned.apk"
+          cp platforms/android/app/build/outputs/apk/release/app-release-unsigned.apk "$GITHUB_WORKSPACE/apk-output/Easy-Pro-v$EP_NATIVE_VERSION-unsigned.apk"
           python3 -c 'import zipfile; z=zipfile.ZipFile("platforms/android/app/build/outputs/apk/release/app-release-unsigned.apk"); assert b"3.1.0" in z.read("assets/www/bootstrap/index.html")'
-          cp "$ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar" "$GITHUB_WORKSPACE/apk-output/apksigner.jar"
-          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$GITHUB_WORKSPACE/apk-output/Easy-Pro-v3.1.1-unsigned.apk"
-          ! "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$GITHUB_WORKSPACE/apk-output/Easy-Pro-v3.1.1-unsigned.apk" | grep -q application-debuggable
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$GITHUB_WORKSPACE/apk-output/Easy-Pro-v3.1.1-unsigned.apk" | head -15
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$GITHUB_WORKSPACE/apk-output/Easy-Pro-v$EP_NATIVE_VERSION-unsigned.apk"
+          ! "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$GITHUB_WORKSPACE/apk-output/Easy-Pro-v$EP_NATIVE_VERSION-unsigned.apk" | grep -q application-debuggable
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$GITHUB_WORKSPACE/apk-output/Easy-Pro-v$EP_NATIVE_VERSION-unsigned.apk" > "$RUNNER_TEMP/native-badging.txt"
+          python3 -c 'import os,re,xml.etree.ElementTree as ET; from pathlib import Path; c=ET.parse(Path(os.environ["GITHUB_WORKSPACE"])/"android-app/config.xml").getroot(); s=(Path(os.environ["RUNNER_TEMP"])/"native-badging.txt").read_text(); q=re.search(r"^package: name=\x27([^\x27]+)\x27 versionCode=\x27([^\x27]+)\x27 versionName=\x27([^\x27]+)\x27",s,re.M); assert q and q.groups()==(c.attrib["id"],c.attrib["android-versionCode"],c.attrib["version"]); print("Native validation version",c.attrib["version"])'
           cd "$GITHUB_WORKSPACE/apk-output"
-          sha256sum Easy-Pro-v3.1.1-unsigned.apk > SHA256SUMS.txt
+          sha256sum "Easy-Pro-v$EP_NATIVE_VERSION-unsigned.apk" > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Easy-Pro-Release-Unsigned-And-Signer
+          name: Easy-Pro-Native-Validation-Unsigned
           path: apk-output/
           if-no-files-found: error
           retention-days: 90
