@@ -63,6 +63,7 @@
     { id: 'preset:smith-bench-press', name: '史密斯卧推', mode: 'plates' },
     { id: 'preset:smith-romanian-deadlift', name: '史密斯罗马尼亚硬拉', mode: 'plates' },
     { id: 'preset:dead-bug', name: '死虫式', mode: 'body', perSide: true },
+    { id: 'preset:plank', name: '平板支撑', mode: 'body', timed: true },
     { id: 'preset:bird-dog', name: '鸟狗式', mode: 'body', perSide: true },
     { id: 'preset:core-training', name: '核心训练', mode: 'body' },
   ];
@@ -246,8 +247,10 @@
     return type.field ? `${type.name} ${set.weight} kg` : type.name;
   }
 
+  const timedSet = set => set.movementId === 'preset:plank';
   function setText(set) {
-    const reps = set.reps === null ? '次数未记' : `${set.reps} 次${set.perSide ? '／每侧' : ''}`;
+    const timed=timedSet(set);
+    const reps = set.reps == null ? (timed?'时长未记':'次数未记') : `${set.reps} ${timed?'秒':'次'}${!timed&&set.perSide ? '／每侧' : ''}`;
     const complete = set.reps !== null && (!weightTypes[set.mode].field || set.weight != null);
     return [`${weightText(set)}${complete ? ' × ' : ' · '}${reps}`,set.setType==='warmup'?'热身组':set.setType==='work'?'正式组':'',Number.isInteger(set.rir)?'RIR '+set.rir:'',set.note].filter(Boolean).join(' · ');
   }
@@ -1849,7 +1852,9 @@
       updateDock();
       controls['entry-heading'].textContent = item?.name ?? '';
       renderSource();
-      controls['reps-label'].textContent = item?.perSide ? '每侧次数' : '次数';
+      const timed=Boolean(item?.timed);
+      controls['reps-label'].textContent = timed?'持续时长（秒）':item?.perSide?'每侧次数':'次数';
+      for(const b of controls['set-form'].querySelectorAll('[data-adjust="reps"]'))b.setAttribute('aria-label',(b.dataset.direction==='1'?'增加':'减少')+(timed?'5秒':'次数'));
       controls['active-count'].textContent = `已完成 ${active.length} 组`;
       controls['edit-label'].hidden = !selectedSet;
       controls['edit-label'].textContent = selectedSet ? `正在编辑第 ${active.findIndex(set => set.id === selectedSet.id) + 1} 组` : '';
@@ -2116,7 +2121,7 @@
       const changed = movementChanged || (pointId !== 'keep' && correction.sets.some(set => pointIdOf(set) !== pointId));
       const expectedMode = item?.mode ?? points.get(pointId)?.weightMode;
       const perSide = Boolean(item?.perSide);
-      const sameReps = !movementChanged || correction.sets.every(set => set.reps === null || Boolean(set.perSide) === perSide);
+      const sameReps = !movementChanged || correction.sets.every(set => set.reps == null || (Boolean(set.perSide) === perSide && timedSet(set)===Boolean(item?.timed)));
       const sameWeight = correction.sets.every(set => expectedMode ? set.mode === expectedMode
         : !movementChanged || ['total', 'plates', 'bar'].includes(set.mode));
       return { changed, keep: !changed || (sameReps && sameWeight), reweigh: sameReps,
@@ -2543,7 +2548,7 @@
       if (!button) return;
       const field = button.dataset.adjust;
       const input = controls[field];
-      const step = field === 'reps' ? 1 : weightTypes[controls.mode.value].increment;
+      const step = field === 'reps' ? (movement(movementId)?.timed?5:1) : weightTypes[controls.mode.value].increment;
       const change = Number(button.dataset.direction) * step;
       const value = Number(input.value) + change;
       input.value = Math.min(Number(input.max), Math.max(Number(input.min), Math.round(value * 100) / 100));
@@ -2833,14 +2838,14 @@
       if (!sets.length && !sports.length) return;
       const groupKey = entry => `${entry.day}|${entry.movementId}`;
       const counts = new Map();
-      const rows = [['日期', '训练人', '动作', '组次', '计重方式', '公斤', '次数', '器械编号', '次数记法', '状态','组类型','RIR']];
+      const rows = [['日期', '训练人', '动作', '组次', '计重方式', '公斤', '次数或时长', '器械编号', '次数记法或单位', '状态','组类型','RIR']];
       for (const set of sets) {
         const group = groupKey(set);
         const number = (counts.get(group) ?? 0) + 1;
         counts.set(group, number);
         rows.push([
           set.day, person().name, movementName(set), number, weightTypes[set.mode].name,
-          set.weight, set.reps, pointOf(set)?.code ?? '', set.perSide ? '每侧' : '', set.note,set.setType==='work'?'正式':set.setType==='warmup'?'热身':'未分类',set.rir,
+          set.weight, set.reps, pointOf(set)?.code ?? '', timedSet(set)?'秒':set.perSide?'每侧':'次', set.note,set.setType==='work'?'正式':set.setType==='warmup'?'热身':'未分类',set.rir,
         ]);
       }
       for (const sport of sports) {
