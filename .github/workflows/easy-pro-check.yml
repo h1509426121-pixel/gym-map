@@ -1,7 +1,7 @@
 name: Easy Pro regression checks
 on:
   push:
-    branches: [main, easy-pro-v2-experience, easy-pro-v2-1, easy-pro-v2-2-ui, easy-pro-v2-3-update, easy-pro-v2-4-startup, easy-pro-v3-stable]
+    branches: [main, easy-pro-v2-experience, easy-pro-v2-1, easy-pro-v2-2-ui, easy-pro-v2-3-update, easy-pro-v2-4-startup, easy-pro-v3-stable, easy-pro-v3-1-reliability]
   pull_request:
 permissions:
   contents: read
@@ -17,7 +17,7 @@ jobs:
         run: |
           for f in src/*.js; do node --check "$f"; done
           node build.mjs
-          git diff --exit-code -- dist/index.html
+          git diff --exit-code -- dist/index.html dist/version.json
           node --test tests/*.test.mjs
       - name: Install browser test runner
         run: |

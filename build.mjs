@@ -1,4 +1,5 @@
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import {createHash} from 'node:crypto';
 
 const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8').trimEnd();
 const sources = {
@@ -23,3 +24,7 @@ const target = new URL('dist/index.html', import.meta.url);
 const temporary = new URL('dist/.index.html.tmp', import.meta.url);
 writeFileSync(temporary, page + '\n');
 renameSync(temporary, target);
+
+const version=page.match(/<meta name="easy-pro-version" content="([^"]+)"/)?.[1];
+if(!/^\d+\.\d+\.\d+$/.test(version||''))throw Error('Invalid app version');
+writeFileSync(new URL('dist/version.json',import.meta.url),JSON.stringify({version,channel:'stable',schema:1,sha256:createHash('sha256').update(page+'\n','utf8').digest('hex')},null,2)+'\n');

@@ -1,4 +1,6 @@
 {
-  "version": "3.0.0",
-  "channel": "stable"
+  "version": "3.1.0",
+  "channel": "stable",
+  "schema": 1,
+  "sha256": "5aaaec80a7aa49b1b348fd0f25d92367530780a042977e9e1dcccfe5b9b65342"
 }

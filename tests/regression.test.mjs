@@ -2,6 +2,7 @@ import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import {createHash} from 'node:crypto';
 const html=readFileSync('dist/index.html','utf8');
 test('compiled JS parses and HTML ids are unique',()=>{
  const ids=[...html.matchAll(/\bid="([A-Za-z][\w-]*)"/g)].map(x=>x[1]);
@@ -19,3 +20,5 @@ test('new explicit plan types override names',()=>{
 test('existing storage and sync protocol remain compatible',()=>{
  for(const s of ['gym-map-training-v1','gym-map-health-local-v1','gym_push','gym_pull','_syncOutbox','journal-profile','journal-save-set'])assert.ok(html.includes(s),s);
 });
+
+test('manifest matches exact page bytes and schema',()=>{const m=JSON.parse(readFileSync('dist/version.json','utf8'));assert.equal(m.schema,1);assert.equal(m.sha256,createHash('sha256').update(html,'utf8').digest('hex'));assert.ok(html.includes('name="easy-pro-version" content="'+m.version+'"'));});

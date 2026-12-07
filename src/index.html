@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f6f7fa">
-  <meta name="easy-pro-version" content="3.0.0">
+  <meta name="easy-pro-version" content="3.1.0">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -13,6 +13,16 @@
   <meta name="application-name" content="Easy Pro">
   <title>Easy Pro</title>
   <script>try{document.documentElement.dataset.theme=localStorage.getItem("easy-pro-theme")||"light"}catch{document.documentElement.dataset.theme="light"}</script>
+  <script>
+  // Independent early watchdog: business scripts must acknowledge successful initialization.
+  (()=>{let ready=false;const started=performance.now();window.EasyBoot={ready(){ready=true;window.EasyBoot.ms=Math.round(performance.now()-started);},get readyState(){return ready;}};
+  setTimeout(()=>{if(ready)return;const u=new URL(location.href);if(navigator.serviceWorker?.controller&&!u.searchParams.has('eprecover')){u.searchParams.delete('epv');u.searchParams.set('eprecover','1');location.replace(u.href);return;}
+  const p=document.createElement('section');p.style.cssText='position:fixed;inset:0;z-index:99999;background:#f5f7fa;color:#192334;padding:24px;font:16px system-ui;overflow:auto';const title=document.createElement('h2');title.textContent='Easy Pro 安全模式';p.append(title);
+  const message=document.createElement('p');message.textContent='核心页面未完成启动。不要清除应用数据，可先复制本机备份。';p.append(message);
+  const b=document.createElement('button');b.textContent='显示本机备份';b.onclick=()=>{try{const values={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&/^(gym-map-|easy-pro-)/.test(k)&&!k.includes('diagnostic'))values[k]=localStorage.getItem(k);}const area=document.createElement('textarea');area.style.cssText='width:100%;height:45vh';area.readOnly=true;area.value=JSON.stringify({format:'easy-pro-device-backup',version:1,values});p.append(area);area.select();}catch{message.textContent='存储不可读取，请勿卸载应用。';}};p.append(b);
+  const reload=document.createElement('button');reload.textContent='重试';reload.onclick=()=>{const next=new URL(location.href);next.searchParams.delete('eprecover');next.searchParams.delete('epv');location.replace(next.href);};p.append(reload);document.body.append(p);
+  },10000);})();
+  </script>
   <style>
 /* STYLES */
   </style>
@@ -121,6 +131,7 @@
     <div class="journal-picker-head"><h2 id="easy-settings-title">Easy Pro 设置</h2><button type="button" class="journal-quiet" id="easy-close-settings">关闭</button></div>
     <section class="journal-card"><h3>软件版本</h3><p class="journal-history-meta">启动及返回前台立即检查，前台每30秒检查；后台暂停，安全时自动更新。</p><p id="easy-version-label" class="journal-history-meta"></p><p id="easy-offline-label" class="journal-history-meta"></p><button type="button" class="journal-quiet" id="easy-check-update">检查在线版本</button><button type="button" class="journal-quiet" id="easy-reload" hidden>重新加载软件</button><p id="easy-version-status" role="status"></p></section>
     <section class="journal-card"><h3>训练偏好</h3><label for="easy-theme">界面外观</label><select id="easy-theme"><option value="light">浅色</option><option value="dark">深色</option><option value="system">跟随系统</option></select><br><label for="easy-rest-duration">组间休息计时（本机）</label><select id="easy-rest-duration"><option value="0">关闭自动计时</option><option value="60">60 秒</option><option value="90">90 秒</option><option value="120">120 秒</option><option value="180">180 秒</option></select><p class="journal-history-meta">每位训练人拥有独立倒计时；保存新的一组后自动开始。</p></section>
+    <section class="journal-card"><details id="easy-diagnostic-panel"><summary>系统诊断与恢复</summary><p class="journal-history-meta">报告仅包含技术状态，不包含训练明细、姓名、访问口令或密钥。</p><pre id="easy-diagnostic-report" class="easy-diagnostic-report"></pre><div class="journal-actions"><button type="button" class="journal-quiet" id="easy-diagnostic-refresh">刷新诊断</button><button type="button" class="journal-quiet" id="easy-diagnostic-copy">复制报告</button><button type="button" class="journal-quiet" id="easy-recover">恢复最近稳定程序</button><button type="button" class="journal-quiet" id="easy-persist">申请持久存储</button></div><p id="easy-diagnostic-status" role="status" class="journal-history-meta"></p></details></section>
     <section class="journal-card"><h3>本机数据备份</h3><p class="journal-history-meta">包含当前设备的训练缓存、身体、健康、器械记忆及待同步记录。复制或保存到你自己的文件夹。备份不代表云端已经完整同步。换机时先确认训练云端同步，再恢复本机健康、器械设置和草稿；恢复只补充缺失项目，保留已有数据。</p><div class="journal-actions"><button id="easy-backup-copy" type="button" class="journal-quiet">复制 JSON 备份</button><button id="easy-backup-download" type="button" class="journal-quiet">保存 JSON 文件</button></div><p id="easy-backup-status" role="status" class="journal-history-meta"></p><details id="easy-restore-panel"><summary>从备份恢复本机数据</summary><p class="journal-history-meta">不会覆盖现有记录，也不会自动上传旧训练记录或重放删除操作。请保留原始备份，供核对未同步训练。</p><label for="easy-restore-input">粘贴备份 JSON</label><textarea id="easy-restore-input" rows="5" placeholder="粘贴复制的备份"></textarea><label for="easy-restore-file">或选择备份文件</label><input id="easy-restore-file" type="file" accept=".json,application/json"><button class="journal-quiet" id="easy-restore-preview" type="button">检查可恢复项目</button><p id="easy-restore-status" role="status" class="journal-history-meta"></p><button class="journal-primary" id="easy-restore-apply" type="button" hidden>仅补充缺失项目</button><button class="journal-quiet" id="easy-restore-reload" type="button" hidden>重新加载查看数据</button></details><textarea id="easy-backup-text" aria-label="可手动复制的备份文本" rows="5" readonly hidden></textarea></section>
   </dialog>
   <!-- 器械数据和定位边界在此维护。id、displayCode 对应原图的 id、data-code。 -->
