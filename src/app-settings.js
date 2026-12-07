@@ -57,7 +57,7 @@
     try{
       const r=await fetch(noCacheUrl('version.json'),{cache:'no-store',signal:AbortSignal.timeout(8000)});
       if(!r.ok)throw Error('version');const info=await r.json();if(!validVersion(info.version))throw Error('version');
-      lastCheckResult='成功';if(info.version===version){available='';availableHash='';updateFailures=0;nextApplyAt=0;clearNotice();$('easy-reload').hidden=true;if(manual)status.textContent='已经是当前在线版本';return;}
+      lastCheckResult='成功';if(info.version===version){available='';availableHash='';updateFailures=0;nextApplyAt=0;clearNotice();$('easy-reload').hidden=true;status.textContent='已是当前在线版本';return;}
       if(info.schema!==undefined&&info.schema!==1){lastCheckResult='数据结构不兼容';return;}
       if(info.sha256!==undefined&&!/^[a-f0-9]{64}$/.test(info.sha256)){lastCheckResult='清单格式异常';return;}
       if(available!==info.version){updateFailures=0;nextApplyAt=0;}available=info.version;availableHash=info.sha256||'';$('easy-open-settings').dataset.update='true';$('easy-open-settings').setAttribute('aria-label','设置：有新版本');
@@ -65,7 +65,7 @@
       blockedTarget='';try{const c=await caches.open('easy-pro-recovery-v1'),r=await c.match(new URL('_ep-state',location.href).href),s=await r?.json();blockedTarget=s?.blocked||'';}catch{}
       if(blockedTarget===available){notice('新版 '+available+' 曾恢复失败 · 暂停自动更新');}else notice('新版 '+available+' 已就绪 · 空闲时自动更新');
       if(!manual)void applyUpdate();
-    }catch{lastCheckResult='检查失败';if(manual)status.textContent='暂时无法检查在线版本，当前功能不受影响。';}
+    }catch{lastCheckResult='检查失败';status.textContent='暂时无法检查在线版本，当前功能不受影响。';}
     finally{checking=false;button.disabled=false;}
   }
   function startPolling(){if(pollTimer)clearInterval(pollTimer);pollTimer=null;if(document.visibilityState!=='visible')return;void checkVersion();pollTimer=setInterval(()=>void checkVersion(),interval);}
@@ -76,7 +76,8 @@
   startPolling();
   setInterval(()=>{if(available&&safeToReload())void applyUpdate();},3000);
   $('easy-update-action').addEventListener('click',()=>void applyUpdate(true));
-  $('easy-open-settings').addEventListener('click',()=>{const s=readPrefs().restSeconds??90;$('easy-rest-duration').value=String([0,60,90,120,180].includes(s)?s:90);showConnectivity();dialog.showModal();});
+  $('easy-open-settings').addEventListener('click',()=>{const s=readPrefs().restSeconds??90;$('easy-rest-duration').value=String([0,60,90,120,180].includes(s)?s:90);showConnectivity();dialog.showModal();$('easy-settings-scroll').scrollTop=0;});
+  $('easy-sync-summary').addEventListener('click',()=>{$('easy-open-settings').click();$('journal-sync')?.scrollIntoView({block:'start'});});
   $('easy-close-settings').addEventListener('click',()=>dialog.close());
   const theme=$('easy-theme');theme.value=document.documentElement.dataset.theme||'light';theme.addEventListener('change',()=>{document.documentElement.dataset.theme=theme.value;try{localStorage.setItem('easy-pro-theme',theme.value);}catch{}});
 

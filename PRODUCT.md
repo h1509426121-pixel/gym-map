@@ -1,0 +1,2 @@
+# Scheme C 3.3 product
+Keep schema 1, IDs, raw history, backups, outbox and map. Save only with explicit intent. Drafts by person/day/movement/equipment. New strength reps 12; inherit valid same-session reps. Comparable history weight only. Local health distinct from training/body sync. Related point counts not live availability. No independent users before Auth/RLS; no DB, Dexie or health cloud changes in this UI candidate.
