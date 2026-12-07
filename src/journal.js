@@ -447,7 +447,7 @@
                 <label for="journal-source">器材</label>
                 <select id="journal-source"></select>
               </div>
-              <div class="journal-mode-row">
+              <details class="journal-mode-options" id="journal-mode-options"><summary>计重设置</summary><div class="journal-mode-row">
                 <label for="journal-mode">重量记法</label>
                 <select id="journal-mode">
                   <option value="total">器械/总重</option>
@@ -457,7 +457,7 @@
                   <option value="bar">空杆</option>
                   <option value="body">自重</option>
                 </select>
-              </div>
+              </div></details>
             </div>
             <details id="journal-machine-settings" class="journal-machine-settings" hidden><summary id="journal-machine-summary">器械个人设置</summary><div class="easy-settings-grid"><label>座椅<input id="journal-seat" maxlength="32" placeholder="档位或位置"></label><label>靠背 / 其他<input id="journal-backrest" maxlength="64" placeholder="靠背、握距等"></label><button id="journal-save-machine" type="button" class="journal-quiet">保存设置</button><span class="journal-history-meta" id="journal-machine-feedback" role="status">本机记忆 · 按人员及器械区分</span></div></details>
             <div class="journal-weights">
@@ -1489,12 +1489,24 @@
       revealEntry();
     }
 
+    // Explicit equipment rules take precedence; mixed stations can use movement rules.
+    // Unknown physical equipment is not guessed from its name or silently reinterpreted.
+    function configuredWeightMode() {
+      const point = points.get(sourceId), item = movement(movementId);
+      return point?.weightMode ?? item?.mode ?? null;
+    }
+
     function updateWeightMode() {
       const type = weightTypes[controls.mode.value];
       controls['weight-field'].hidden = !type.field;
       controls.weight.disabled = !type.field;
       controls['weight-label'].textContent = type.field ?? '';
       if (!type.field) controls.weight.value = '';
+      const configured = configuredWeightMode();
+      const barAlternative = configured === 'plates' && /杠铃|史密斯/.test(movement(movementId)?.name ?? '');
+      const options = get('mode-options');
+      options.hidden = Boolean(configured && configured === controls.mode.value && !barAlternative && !selectedSet);
+      options.open = Boolean(selectedSet || (configured && configured !== controls.mode.value));
     }
 
     function showValueOrigin(message = '') {
@@ -1532,7 +1544,7 @@
 
     function suggestSet(preferredMode) {
       const previous=priorSets(),inUse=activeSets().filter(samePoint).at(-1);
-      const mode=preferredMode??inUse?.mode??lastDaySets(previous.filter(samePoint)).at(-1)?.mode??points.get(sourceId)?.weightMode??movement(movementId)?.mode??'total';
+      const mode=configuredWeightMode()??preferredMode??inUse?.mode??lastDaySets(previous.filter(samePoint)).at(-1)?.mode??'total';
       controls.mode.value=mode;
       const sameDay=activeSets().filter(comparable),prev=lastDaySets(previous.filter(comparable));
       const sample=sameDay.at(-1)??prev[sameDay.length]??prev.at(-1);
