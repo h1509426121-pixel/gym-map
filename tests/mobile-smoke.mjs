@@ -208,7 +208,7 @@ try{
  // Individual undo is reversible via the local 30-day trash.
  await el('journal-undo').waitFor({state:'visible'});await el('journal-undo').click();
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sets.length===1);
- await el('easy-open-settings').click();await el('easy-trash-panel').locator('summary').click();
+ await leaveEntry(page);await el('easy-open-settings').click();await el('easy-trash-panel').locator('summary').click();
  await el('easy-trash-list').getByRole('button',{name:'恢复'}).waitFor();
  page.once('dialog',d=>d.accept());await el('easy-trash-list').getByRole('button',{name:'恢复'}).click();
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sets.length===2);
