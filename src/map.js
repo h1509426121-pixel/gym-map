@@ -255,8 +255,14 @@
     const record = byId('record-equipment');
     record.hidden = storage;
     record.textContent = move ? `记录${move.name}` : '记录训练';
+    renderRecordContext(item,selectedMoveId);
   }
 
+  function renderRecordContext(item,moveId){
+    const target=byId('details-record-context'), context=GymJournal.equipmentContext(item.id,moveId);
+    target.hidden=!context||item.category==='收纳';
+    if(context)target.textContent=[context.personName,context.mode,context.last].filter(Boolean).join(' · ');
+  }
   function findEquipment(query) {
     const tokens = query.normalize('NFKC').toLowerCase().trim().split(/\s+/).filter(Boolean);
     if (!tokens.length) return [];
@@ -591,6 +597,7 @@
     updateNavigation();
   }
   journal.addEventListener('journal-pane',updateNavigation);
+  journal.addEventListener('journal-context',()=>{if(selectedGroup&&!details.hidden)renderRecordContext(equipmentById.get(selectedGroup.id),selectedMoveId);});
   byId('view-map').addEventListener('click', () => {
     setMapRecordDay();
     setView(false);

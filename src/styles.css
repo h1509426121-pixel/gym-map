@@ -1182,3 +1182,24 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 @media(max-width:360px){.app{padding-inline:calc(12px + var(--safe-left)) calc(12px + var(--safe-right))}.easy-title-row h1{font-size:1.4rem}.easy-header-actions{gap:0}.easy-sync-summary{font-size:.7rem}.easy-settings-button{padding-inline:4px}.health-date-line{flex-wrap:wrap}}
 @media(max-height:500px) and (orientation:landscape){.map-panel{min-height:0}.map-card .stage{max-height:46dvh}.easy-app-settings[open]{height:90dvh;max-height:90dvh}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+/* Scheme C second batch: shared person footer and progressive disclosure. */
+.app{grid-template-rows:auto minmax(0,1fr) auto}
+.app:has(.easy-update-notice:not([hidden])){grid-template-rows:auto auto minmax(0,1fr) auto}
+.app>.journal-person-dock{width:100%;max-width:65rem;margin-inline:auto;min-height:56px}
+.journal{grid-template-rows:minmax(0,1fr) auto}
+.journal-person-dock select{width:100%;min-width:0;border:1px solid var(--control-border);border-radius:10px;padding:6px;background:var(--tint);color:var(--ink)}
+.journal-profile-manager input,.journal-profile-manager select{width:100%;min-width:0;min-height:44px;padding:8px;border:1px solid var(--control-border);border-radius:10px;background:var(--surface);color:var(--ink)}
+.journal-profile-manager .journal-inline-form{grid-template-columns:minmax(0,1fr)}
+.journal-profile-manager .journal-profile-row{overflow-wrap:anywhere}
+.journal-history-entry{display:block}.journal-history-row-menu{width:100%;min-width:0}
+.journal-history-row-menu summary,.journal-history-more summary,.journal-export-panel summary,.plan-insight>summary,.plan-overview-card>summary{cursor:pointer;min-height:44px;padding:10px 4px;line-height:1.4;color:var(--ink);font-weight:650;overflow-wrap:anywhere}
+.journal-history-row-menu summary{font-weight:500}.journal-history-row-menu .journal-actions{justify-content:flex-end}
+.journal-history-row-menu button,.journal-history-more button,.journal-export-panel button{min-height:44px}
+.journal-history-more summary{font-size:.8rem;color:var(--accent)}
+.journal-history-group-head{flex-wrap:wrap}.journal-history-group-head h3{min-width:0;overflow-wrap:anywhere}
+.plan-insight-copy{margin-top:8px}.plan-overview-card>summary{margin-bottom:6px}
+.map-record-context{margin:6px 0;color:var(--muted);overflow-wrap:anywhere}
+#search-results{position:static;max-width:none;max-height:220px;overflow:auto}
+.map-panel .details-grabber{display:none}
+@media(max-width:40rem){.easy-app-settings[open]{width:100%;max-width:none;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0;padding:calc(12px + env(safe-area-inset-top,0px)) calc(12px + var(--safe-right)) calc(8px + env(safe-area-inset-bottom,0px)) calc(12px + var(--safe-left))}}
+@media(max-height:500px) and (orientation:landscape){.app>.journal-person-dock{min-height:48px}.journal-person-dock .journal-profile-choices button,.journal-person-dock .journal-person-select,.journal-person-dock .journal-people-manage{min-height:44px}}

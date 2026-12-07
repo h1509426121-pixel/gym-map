@@ -389,8 +389,8 @@
     onLocateMove,
   }) {
     element.innerHTML = `
-      <section class="journal-card plan-insight" id="plan-insight" aria-labelledby="plan-insight-title">
-        <h3 id="plan-insight-title">${sharedOverview.title}</h3>
+      <details class="journal-card plan-insight" id="plan-insight" aria-labelledby="plan-insight-title">
+        <summary id="plan-insight-title">${sharedOverview.title}</summary>
         <div id="plan-insight-copy" class="plan-insight-copy">
           ${sharedOverview.paragraphs.map(text => `<p>${text}</p>`).join('')}
         </div>
@@ -404,7 +404,7 @@
             <p class="plan-safety-note">${sharedOverview.safetyNotice}</p>
           </div>
         </details>
-      </section>
+      </details>
       <section class="journal-card plan-day-card" aria-labelledby="plan-day-title">
         <div class="plan-week-strip" id="plan-week-strip" role="tablist" aria-label="选择星期"></div>
         <div id="plan-day-body" class="plan-day-body">
@@ -424,16 +424,15 @@
           <div id="plan-quick-actions" class="plan-free-actions"></div>
         </div>
       </section>
-      <section class="journal-card plan-overview-card" aria-labelledby="plan-overview-heading">
-        <div class="journal-card-head">
+      <details class="journal-card plan-overview-card" aria-labelledby="plan-overview-heading">
+        <summary id="plan-overview-heading">周一到周日一览</summary><div class="journal-card-head">
           <div>
-            <h3 id="plan-overview-heading">周一到周日一览</h3>
             <p class="journal-history-meta" id="plan-overview-meta"></p>
           </div>
           <button class="journal-quiet" type="button" id="plan-reset-template" hidden>恢复 V3.0 推荐模板</button>
         </div>
         <div id="plan-overview-list" class="plan-overview-list"></div>
-      </section>
+      </details>
       <dialog class="journal-picker journal-plan-dialog" id="plan-editor" aria-labelledby="plan-editor-title">
         <div class="journal-picker-head">
           <h2 id="plan-editor-title">编辑当天计划</h2>
