@@ -1352,3 +1352,19 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
 .map-card .stage{height:auto;aspect-ratio:1920/1145;max-height:55dvh;min-height:110px}
 .map-controls{min-height:44px;justify-content:flex-end}
 @media(max-height:500px) and (orientation:landscape){.map-card .stage{max-height:50dvh}}
+
+/* 3.3.5 — one person menu, one calendar source, compact daily information. */
+.easy-page-subtitle:empty{display:none}
+.easy-person-menu{border:0;background:transparent;color:var(--muted);min-width:44px;min-height:44px;padding:8px;display:grid;place-items:center}
+.easy-person-menu[hidden]{display:none!important}
+.easy-header-actions{gap:0}
+.easy-person-picker #easy-open-settings,.easy-person-picker [data-manage-people]{min-height:44px;width:100%;text-align:left;justify-content:flex-start}
+.easy-person-picker #easy-open-settings[data-update=true]::after{content:' · 有新版本';color:var(--accent)}
+#health-person[hidden]{display:none!important}
+.health-metric[data-empty=true]{min-height:48px;padding-block:5px}
+.health-metric[data-empty=true] .health-number{font-size:1rem}
+.history-weight-mode{margin:0 0 3px;font-size:.76rem}
+.plan-overview-card{padding-block:6px}
+.plan-move-info p{margin:2px 0}
+#health-legacy-backup{margin-block:8px}
+#health-legacy-backup>summary{min-height:44px;padding-block:10px;cursor:pointer}

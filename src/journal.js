@@ -87,11 +87,7 @@
   }
 
   function localDate(date = new Date()) {
-    return [
-      date.getFullYear(),
-      String(date.getMonth() + 1).padStart(2, '0'),
-      String(date.getDate()).padStart(2, '0'),
-    ].join('-');
+    return GymPlans.localDate(date);
   }
 
   function dateLabel(date) {
@@ -251,11 +247,11 @@
   }
 
   const timedSet = set => set.movementId === 'preset:plank';
-  function setText(set) {
+  function setText(set, compactMode = false) {
     const timed=timedSet(set);
     const reps = set.reps == null ? (timed?'时长未记':'次数未记') : `${set.reps} ${timed?'秒':'次'}${!timed&&set.perSide ? '／每侧' : ''}`;
     const complete = set.reps !== null && (!weightTypes[set.mode].field || set.weight != null);
-    return [`${weightText(set)}${complete ? ' × ' : ' · '}${reps}`,set.note].filter(Boolean).join(' · ');
+    return [`${compactMode&&weightTypes[set.mode].field&&set.weight!=null ? `${set.weight} kg` : weightText(set)}${complete ? ' × ' : ' · '}${reps}`,set.note].filter(Boolean).join(' · ');
   }
 
   function node(tag, className, content) {
@@ -647,7 +643,7 @@
     peopleDialog.className='journal-picker easy-person-picker';
     peopleDialog.id='journal-person-switcher';
     peopleDialog.setAttribute('aria-label','切换训练人');
-    peopleDialog.innerHTML='<div class="journal-picker-head"><h2>切换训练人</h2><button type="button" class="journal-quiet" data-close-people>关闭</button></div><div id="journal-person-list" class="easy-person-list"></div><button type="button" class="journal-quiet" data-manage-people>添加或管理训练人</button>';
+    peopleDialog.innerHTML='<div class="journal-picker-head"><h2>切换训练人</h2><button type="button" class="journal-quiet" data-close-people>关闭</button></div><div id="journal-person-list" class="easy-person-list"></div><button type="button" class="journal-quiet" data-manage-people>管理训练人</button><button type="button" id="easy-open-settings" class="journal-quiet" aria-label="软件设置与版本">软件设置</button>';
     document.body.append(peopleDialog);
     let residentIds=[],recentPeople=[];try{const saved=readConvenience()['recent-people'];if(Array.isArray(saved))recentPeople=saved.filter(v=>typeof v==='string').slice(0,30);}catch{}
     function showPeople(){if(savingSet||savingSport||pendingCount)return;renderPeopleList();if(!peopleDialog.open)peopleDialog.showModal();}
@@ -656,7 +652,8 @@
       const profiles=activeProfiles().slice().sort((a,b)=>{const rank=p=>p.id===profileId?-1:(recentPeople.indexOf(p.id)<0?100:recentPeople.indexOf(p.id));return rank(a)-rank(b);});
       for(const p of profiles){const button=rowButton(p.name,'choosePerson',p.id);button.setAttribute('aria-pressed',String(p.id===profileId));list.append(button);}
     }
-    peopleDialog.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-close-people'))peopleDialog.close();else if(b.hasAttribute('data-manage-people')){peopleDialog.close();get('manage-profiles').click();}else if(b.dataset.choosePerson&&(b.dataset.choosePerson===profileId||switchTrainingPerson(b.dataset.choosePerson)))peopleDialog.close();});
+    peopleDialog.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-close-people'))peopleDialog.close();else if(b.id==='easy-open-settings'){peopleDialog.close();}else if(b.hasAttribute('data-manage-people')){peopleDialog.close();get('manage-profiles').click();}else if(b.dataset.choosePerson&&(b.dataset.choosePerson===profileId||switchTrainingPerson(b.dataset.choosePerson)))peopleDialog.close();});
+    document.getElementById('easy-person-menu').addEventListener('click',showPeople);
     let pressTimer=null,longPressed=false;
     avatar.addEventListener('pointerdown',e=>{if(e.button!==0)return;longPressed=false;pressTimer=setTimeout(()=>{longPressed=true;showPeople();},500);});
     for(const type of ['pointerup','pointercancel','pointerleave'])avatar.addEventListener(type,()=>{clearTimeout(pressTimer);pressTimer=null;});
@@ -811,10 +808,10 @@
         ['fruit','水果','g',5000,1],['fiber','膳食纤维','g',150,0.1]
       ];
       const macros=metrics.slice(0,4);
-      const el = id => root.querySelector('#health-' + id);
+      const el = id => root.querySelector('#health-' + id)||document.getElementById('health-'+id);
       root.innerHTML = `
         <section class="journal-card health-card">
-          <div class="journal-card-head"><div><h2 id="journal-health-title" class="ep-visually-hidden">健康</h2><p class="journal-history-meta" id="health-person"></p></div><span class="journal-badge">健康仅本机</span></div>
+          <div class="journal-card-head"><div><h2 id="journal-health-title" class="ep-visually-hidden">健康</h2><p class="journal-history-meta" id="health-person" hidden></p></div><span class="journal-badge">健康仅本机</span></div>
           <div class="health-date-line"><button type="button" class="journal-quiet" id="health-prev" aria-label="上一天">‹</button><input id="health-day" aria-label="健康记录日期" type="date"><button type="button" class="journal-quiet" id="health-next" aria-label="下一天">›</button><button type="button" class="journal-quiet" id="health-today">今天</button></div>
           <div id="health-summary" class="health-summary" aria-live="polite"></div>
           
@@ -866,7 +863,7 @@
         <details class="journal-card health-card" id="health-sleep-card"><summary>睡眠（可选补录）</summary><form id="health-quick-sleep" class="health-inline-form"><label for="health-sleep-hours">实际时长（小时）</label><div><input id="health-sleep-hours" type="number" min="0" max="24" step="0.1" inputmode="decimal" placeholder="如 7.5" required><button class="journal-primary" type="submit">保存</button></div></form><details class="health-compact-detail"><summary hidden>按入睡和起床时间计算</summary>
           <form id="health-sleep-form" hidden class="health-fields"><label>入睡<input id="health-bed" type="time" required></label><label>起床<input id="health-wake" type="time" required></label><label>夜间清醒（分钟）<input id="health-awake" type="number" min="0" max="600" step="1" value="0" required></label><button type="submit" class="journal-primary">计算并保存</button></form>
           </details><p class="journal-history-meta" id="health-sleep-details"></p></details>
-        <section class="journal-card health-card health-more"><h3>更多</h3>
+        <section class="journal-card health-card health-more"><h3>记录管理</h3>
           <details id="health-manual-details"><summary>管理当天记录</summary><form id="health-log" hidden class="health-fields">
             ${metrics.map(([id,label,unit,max,step]) => (id==='trainingMinutes'?'<label hidden style="display:none">':'<label>')+label+'（'+unit+'）<input id="health-log-'+id+'" type="number" min="0" max="'+max+'" step="'+step+'" inputmode="decimal" placeholder="未记录"><span class="health-field-target" id="health-target-'+id+'"></span></label>').join('')}
             <button class="journal-primary health-wide" type="submit">保存当天记录</button>
@@ -875,7 +872,8 @@
           <button type="button" class="journal-quiet" id="health-delete-day">删除当天健康记录</button></details>
           <details class="health-compact-detail"><summary>身体趋势与14天复盘</summary><button type="button" id="health-body-link" class="journal-quiet">记录身体数据</button><div id="health-review"></div><div id="health-trend"></div><p class="journal-history-meta">体脂秤存在测量误差。缺失不补零；改变热量策略或训练量需要本人确认。</p><p class="journal-history-meta">异常胸痛、头晕、心悸或气短时停止训练并及时就医。</p></details>
           <details class="health-compact-detail"><summary>最近7天记录</summary><div id="health-history"></div></details>
-          <details class="health-compact-detail"><summary>旧版健康备份兼容</summary><div class="journal-actions"><button type="button" class="journal-quiet" id="health-reload">重新读取</button><button type="button" class="journal-quiet" id="health-export">导出备份</button><button type="button" class="journal-quiet" id="health-import">导入备份</button><input type="file" id="health-import-file" accept=".json,application/json" hidden></div><p class="journal-history-meta">健康记录暂存本机。换手机或清理浏览器前，请导出备份；导入仅补充缺失日期，不覆盖已有记录。</p></details></section>`;
+          <details class="health-compact-detail" id="health-legacy-backup"><summary>旧版健康备份兼容</summary><div class="journal-actions"><button type="button" class="journal-quiet" id="health-reload">重新读取</button><button type="button" class="journal-quiet" id="health-export">导出备份</button><button type="button" class="journal-quiet" id="health-import">导入备份</button><input type="file" id="health-import-file" accept=".json,application/json" hidden></div><p class="journal-history-meta">健康记录暂存本机。换手机或清理浏览器前，请导出备份；导入仅补充缺失日期，不覆盖已有记录。</p></details></section>`;
+      const legacyBackup=el('legacy-backup');document.getElementById('easy-restore-panel').before(legacyBackup);
       let active = '', healthDate = localDate(), state = {}, current = null, storageOk = true, waterUndo = null, lastToday='', mealUndo=null, editingFood=null;
       const healthDraftKey='easy-pro-health-drafts-v1';
       let savedDrafts={};try{savedDrafts=JSON.parse(localStorage.getItem(healthDraftKey)||'{}')||{};}catch{}
@@ -972,7 +970,7 @@
         for(const [id,label,unit] of metrics.slice(0,6)){
           const value=v[id],r=rangeFor(id,target),item=node('button','health-metric health-metric-action');
           item.type='button';item.dataset.healthJump=id==='water'?'water-card':id==='sleep'?'sleep-card':'food-card';
-          item.dataset.metric=id;
+          item.dataset.metric=id;item.dataset.empty=String(!safe(value));
           item.append(node('span','journal-history-meta',label),node('strong','health-number',safe(value)?fmt(value):'—'));if(safe(value))item.append(node('small','journal-history-meta',unit));
           if(r&&r.every(safe)){item.append(node('small','journal-history-meta','参考 '+(r[0]===r[1]?fmt(r[0]):fmt(r[0])+'–'+fmt(r[1]))+' '+unit));
           }else if(target)item.append(node('small','journal-history-meta','无当日目标'));(['carb','fat'].includes(id)?extra:summary).append(item);
@@ -1379,7 +1377,7 @@
     function renderOptions() {
       const profiles = activeProfiles();
       avatar.textContent=person()?.name??'＋';
-      avatar.setAttribute('aria-label','当前训练人 '+(person()?.name??'未选择')+'，点击切换，长按显示名单');
+      avatar.setAttribute('aria-label','当前训练人 '+(person()?.name??'未选择')+'，点击快速切换，长按打开人员与设置');
       if(peopleDialog.open)renderPeopleList();
       const activeIds=new Set(profiles.map(p=>p.id));
       residentIds=residentIds.filter(id=>activeIds.has(id));
@@ -1966,8 +1964,7 @@
       const dayPlan = GymPlans.getDayPlan(profile, customDaysFor(profile.id), dow);
       banner.hidden = false;
       const head = node('div', 'plan-banner-head');
-      const dayTag = journalDate === localDate() ? '今日' : dayPlan.dayName;
-      head.append(node('span', 'plan-banner-title', dayPlan.title));
+      head.append(node('span', 'plan-banner-title', GymPlans.displayTitle(dayPlan.title)));
       const openBtn = node('button', 'journal-quiet', '查看计划');
       openBtn.type = 'button';
       openBtn.dataset.openPlan = '1';
@@ -1995,7 +1992,7 @@
           btn.setAttribute('aria-pressed',String(movementId===(aliases.get(x.move.id)??x.move.id)||movementId===(aliases.get(x.move.altId)??x.move.altId)));
           const complete=x.planned!==null&&x.done>=x.planned;
           const check=node('span','plan-move-mark',complete?'✓':'');check.setAttribute('aria-hidden','true');
-          const label=node('span','plan-move-label');label.append(node('strong',null,x.move.name),node('small',null,String(x.move.target??'')+(x.move.group==='solo'?' · 个人':'')));
+          const label=node('span','plan-move-label');label.append(node('strong',null,x.move.name),node('small',null,String(x.move.target??'')));
           const point=planPointFor(x.move.id,x.move.pointId);
           
           btn.append(label,node('span','plan-move-count',x.planned!==null?x.done+' / '+x.planned:'查看'),check);if(!complete)check.classList.add('ep-chevron');
@@ -2175,7 +2172,7 @@
       const count = visibleGroups.reduce((total, [, group]) => total + group.sets.length, 0);
       const sportSummary = sportsOnDay.length ? ` · ${sportsOnDay.length} 项其它运动` : '';
       controls.summary.textContent = dateSelected
-        ? `${dateLabel(historyDate)} · ${person()?.name ?? '未选训练人'} · ${visibleGroups.length} 个动作 · ${count} 组${sportSummary}${historyMove ? ' · 当前筛选' : ''}`
+        ? `${dateLabel(historyDate)} · ${visibleGroups.length} 个动作 · ${count} 组${sportSummary}${historyMove ? ' · 当前筛选' : ''}`
         : '请选择日期';
       controls.history.replaceChildren();
       if (dateSelected && !visibleGroups.length && !sportsOnDay.length) {
@@ -2191,17 +2188,19 @@
         const recordedPoints = new Set(group.sets.map(pointOf).filter(Boolean));
         const pointIds=new Set(group.sets.map(s=>pointOf(s)?.id??''));
         const sharedPoint=recordedPoints.size===1&&pointIds.size===1;
+        const modes=new Set(group.sets.filter(s=>weightTypes[s.mode]?.field).map(s=>s.mode));const sharedMode=modes.size===1&&[...modes][0]!=='total'&&group.sets.every(s=>!weightTypes[s.mode]?.field||s.mode===[...modes][0]);
         const pointActions=node('div','history-point-actions');
         for (const point of recordedPoints){const b=rowButton(point.code,'locatePoint',point.id);b.classList.add('history-point-link');b.setAttribute('aria-label','地图定位 '+point.code);pointActions.append(b);}
         if(recordedPoints.size)heading.append(pointActions);
         section.append(heading);
+        if(sharedMode)section.append(node('p','journal-history-meta history-weight-mode',weightTypes[[...modes][0]].name+'（kg）'));
         if (group.sets.length) {
           const list = node('ol', 'journal-set-list');
           group.sets.forEach((set, index) => {
             const row = node('li', 'journal-set');
             const point = pointOf(set);
             row.classList.add('journal-history-entry');
-            const label=`第 ${index + 1} 组 · ${setText(set)}${point&&!sharedPoint ? ` · ${point.code}` : (!point&&recordedPoints.size?' · 未标器械':'')}`;
+            const label=`第 ${index + 1} 组 · ${setText(set,sharedMode)}${point&&!sharedPoint ? ` · ${point.code}` : (!point&&recordedPoints.size?' · 未标器械':'')}`;
             const detail=node('details','journal-history-row-menu');detail.open=deleteId===set.id;
             detail.append(node('summary',null,label));
             const actions = node('div', 'journal-actions journal-set-actions');

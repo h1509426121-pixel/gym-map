@@ -1,5 +1,6 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
+async function openSettings(page){const b=page.locator('#easy-open-settings');if(!await b.isVisible())await page.locator('#easy-person-menu').click();await b.click();}
 async function choosePerson(page,id){const b=page.locator('#journal-profile button[data-profile-id="'+id+'"]');if(await b.isVisible()){await b.click();return;}if(await b.getAttribute('aria-pressed')==='true')return;await page.locator('#easy-person-avatar').click();assert.equal(await b.getAttribute('aria-pressed'),'true');}
 async function leaveEntry(page){const finish=page.locator('#easy-finish-recording');if(await finish.isVisible())await finish.click();}
 
@@ -63,7 +64,7 @@ async function contrast(page){
  return ratios;
 }
 async function settings(page,shot){
- await page.locator('#easy-open-settings').click();
+ await openSettings(page);
  const dialog=page.locator('#easy-settings-dialog');
  await dialog.waitFor({state:'visible'});
  for(const id of ['easy-diagnostic-panel','easy-trash-panel','easy-snapshot-panel','easy-restore-panel']){
@@ -192,7 +193,7 @@ try{
   for(const theme of ['light','dark']){
    await page.evaluate(theme=>{document.documentElement.dataset.theme=theme},theme);
    for(const view of views){await switchView(page,view);await page.screenshot({path:OUT+'/before-'+theme+'-'+view+'.png'});}
-   await page.locator('#easy-open-settings').click();
+   await openSettings(page);
    await page.screenshot({path:OUT+'/before-'+theme+'-settings.png'});
    await page.locator('#easy-close-settings').click();
   }

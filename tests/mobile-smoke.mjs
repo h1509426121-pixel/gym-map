@@ -1,5 +1,6 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
+async function openSettings(page){const b=page.locator('#easy-open-settings');if(!await b.isVisible())await page.locator('#easy-person-menu').click();await b.click();}
 async function choosePerson(page,id){const b=page.locator('#journal-profile button[data-profile-id="'+id+'"]');if(await b.isVisible()){await b.click();return;}if(await b.getAttribute('aria-pressed')==='true')return;await page.locator('#easy-person-avatar').click();assert.equal(await b.getAttribute('aria-pressed'),'true');}
 async function leaveEntry(page){const finish=page.locator('#easy-finish-recording');if(await finish.isVisible())await finish.click();}
 
@@ -39,8 +40,11 @@ try{
  assert.equal(await page.locator('h1').textContent(),'今天');
  assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
  assert.equal(await page.locator('.view-switch button').count(),5);
+ assert.equal(await el('easy-open-settings').isVisible(),false);
+ assert.equal(await el('easy-person-menu').isVisible(),true);
+ assert.equal(await el('easy-page-subtitle').textContent(),await page.evaluate(()=>{const d=GymPlans.localDate();return GymPlans.shortDate(d)+' · '+GymPlans.dayNames[GymPlans.weekdayNumber(d)];}));
  // Scheme C: settings cards are in document flow, including expanded sections.
- await el('easy-open-settings').click();
+ await openSettings(page);
  await el('easy-settings-dialog').waitFor({state:'visible'});
  await el('easy-diagnostic-panel').locator('summary').click();
  await el('easy-trash-panel').locator('summary').click();
@@ -150,7 +154,7 @@ try{
  await leaveEntry(page);await el('view-journal').click();
  await el('journal-log').waitFor({state:'visible'});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
- await el('easy-open-settings').click();
+ await openSettings(page);
  await el('easy-settings-dialog').waitFor({state:'visible'});
  await el('easy-theme').selectOption('dark');
  assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
@@ -213,7 +217,7 @@ try{
  // Individual undo is reversible via the local 30-day trash.
  await el('journal-undo').waitFor({state:'visible'});await el('journal-undo').click();
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sets.length===1);
- await leaveEntry(page);await el('easy-open-settings').click();await el('easy-trash-panel').locator('summary').click();
+ await leaveEntry(page);await openSettings(page);await el('easy-trash-panel').locator('summary').click();
  await el('easy-trash-list').getByRole('button',{name:'恢复'}).waitFor();
  page.once('dialog',d=>d.accept());await el('easy-trash-list').getByRole('button',{name:'恢复'}).click();
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sets.length===2);
@@ -258,7 +262,7 @@ try{
  await p.waitForFunction(async v=>{try{const c=await caches.open('easy-pro-recovery-v1');return (await (await c.match(new URL('_ep-state',location.href).href)).json()).good===v;}catch{return false;}},currentVersion);
  await offline.setOffline(true);await p.reload();
  assert.equal(await p.locator('#view-journal').getAttribute('aria-pressed'),'true');
- await p.locator('#easy-open-settings').click();
+ await openSettings(p);
  assert.match(await p.locator('#easy-offline-label').textContent(),/网络离线/);
  console.log('Offline cached shell reload passed.');
 }finally{await browser?.close();server.kill();}

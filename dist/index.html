@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f6f7fa">
-  <meta name="easy-pro-version" content="3.3.4">
+  <meta name="easy-pro-version" content="3.3.5">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -1378,12 +1378,28 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
 .map-card .stage{height:auto;aspect-ratio:1920/1145;max-height:55dvh;min-height:110px}
 .map-controls{min-height:44px;justify-content:flex-end}
 @media(max-height:500px) and (orientation:landscape){.map-card .stage{max-height:50dvh}}
+
+/* 3.3.5 — one person menu, one calendar source, compact daily information. */
+.easy-page-subtitle:empty{display:none}
+.easy-person-menu{border:0;background:transparent;color:var(--muted);min-width:44px;min-height:44px;padding:8px;display:grid;place-items:center}
+.easy-person-menu[hidden]{display:none!important}
+.easy-header-actions{gap:0}
+.easy-person-picker #easy-open-settings,.easy-person-picker [data-manage-people]{min-height:44px;width:100%;text-align:left;justify-content:flex-start}
+.easy-person-picker #easy-open-settings[data-update=true]::after{content:' · 有新版本';color:var(--accent)}
+#health-person[hidden]{display:none!important}
+.health-metric[data-empty=true]{min-height:48px;padding-block:5px}
+.health-metric[data-empty=true] .health-number{font-size:1rem}
+.history-weight-mode{margin:0 0 3px;font-size:.76rem}
+.plan-overview-card{padding-block:6px}
+.plan-move-info p{margin:2px 0}
+#health-legacy-backup{margin-block:8px}
+#health-legacy-backup>summary{min-height:44px;padding-block:10px;cursor:pointer}
   </style>
 </head>
 <body>
   <div class="app">
     <header class="header">
-      <div class="easy-title-row"><div class="easy-page-heading"><p id="easy-page-subtitle" class="easy-page-subtitle"></p><h1 id="easy-page-title">今天</h1></div><div class="easy-header-actions"><button type="button" id="easy-person-avatar" class="easy-person-avatar" aria-label="切换训练人">＋</button><button type="button" id="easy-finish-recording" class="journal-quiet" hidden>返回</button><button type="button" id="easy-sync-summary" class="easy-sync-summary" aria-label="训练与体测同步详情">同步未确认</button><button type="button" id="easy-open-settings" class="easy-settings-button" aria-label="软件设置与版本"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8" cy="7" r="2" fill="var(--surface)"/><circle cx="15" cy="12" r="2" fill="var(--surface)"/><circle cx="10" cy="17" r="2" fill="var(--surface)"/></svg><span>设置</span></button></div></div>
+      <div class="easy-title-row"><div class="easy-page-heading"><p id="easy-page-subtitle" class="easy-page-subtitle"></p><h1 id="easy-page-title">今天</h1></div><div class="easy-header-actions"><button type="button" id="easy-person-avatar" class="easy-person-avatar" aria-label="切换训练人">＋</button><button type="button" id="easy-finish-recording" class="journal-quiet" hidden>返回</button><button type="button" id="easy-sync-summary" class="easy-sync-summary" aria-label="训练与体测同步详情">同步未确认</button><button type="button" id="easy-person-menu" class="easy-person-menu" aria-label="人员与设置菜单" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button></div></div>
       <nav class="view-switch" aria-label="健身房功能">
         <button id="view-journal" type="button" aria-controls="journal" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="9" width="4" height="6" rx="1"/><rect x="17" y="9" width="4" height="6" rx="1"/><path d="M7 12h10M2 12h1m18 0h1M8 7v10m8-10v10"/></svg><span>今日</span></button>
         <button id="view-plan" type="button" aria-controls="journal" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4m8-4v4M4 10h16m-11 5h2m3 0h2"/></svg><span>计划</span></button>
@@ -1945,10 +1961,10 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
     <div class="journal-picker-head"><h2 id="easy-settings-title">Easy Pro 设置</h2><button type="button" class="journal-quiet" id="easy-close-settings">关闭</button></div>
     <div class="easy-settings-scroll" id="easy-settings-scroll">
     <section class="journal-card"><h3>关于 Easy Pro</h3><p id="easy-version-label" class="easy-version-main"></p><p id="easy-offline-label" class="journal-history-meta"></p><p id="easy-version-status" class="journal-history-meta" role="status"></p><div class="journal-actions"><button type="button" class="journal-quiet" id="easy-check-update">检查在线版本</button><button type="button" class="journal-quiet" id="easy-reload" hidden>重新加载软件</button></div></section>
-    <section class="journal-card"><h3>训练偏好</h3><div class="easy-pref-row"><label for="easy-theme">界面外观</label><select id="easy-theme"><option value="light">浅色</option><option value="dark">深色</option><option value="system">跟随系统</option></select></div></section>
+    <section class="journal-card"><h3>外观</h3><div class="easy-pref-row"><label for="easy-theme">界面外观</label><select id="easy-theme"><option value="light">浅色</option><option value="dark">深色</option><option value="system">跟随系统</option></select></div></section>
     <section class="journal-card"><details id="easy-diagnostic-panel"><summary>系统诊断与恢复</summary><p class="journal-history-meta">报告仅包含技术状态，不包含训练明细、姓名、访问口令或密钥。</p><pre id="easy-diagnostic-report" class="easy-diagnostic-report"></pre><div class="journal-actions"><button type="button" class="journal-quiet" id="easy-diagnostic-refresh">刷新诊断</button><button type="button" class="journal-quiet" id="easy-diagnostic-copy">复制报告</button><button type="button" class="journal-quiet" id="easy-recover">恢复最近稳定程序</button><button type="button" class="journal-quiet" id="easy-persist">申请持久存储</button></div><p id="easy-diagnostic-status" role="status" class="journal-history-meta"></p></details></section>
     <section class="journal-card"><details id="easy-trash-panel"><summary>训练组回收站（本机30天）</summary><p class="journal-history-meta">仅包含本设备单独删除或撤销的训练组。恢复将新建一条记录，不覆盖云端原记录。跨设备删除及批量纠正不在此回收站内。</p><div id="easy-trash-list"></div><p id="easy-trash-status" class="journal-history-meta" role="status"></p></details></section>
-    <section class="journal-card"><h3>备份与恢复</h3><p class="journal-history-meta">建议定期保存到设备外部。</p><div class="journal-actions"><details class="easy-advanced-copy"><summary>高级导出</summary><button id="easy-backup-copy" type="button" class="journal-quiet">复制备份文本</button></details><button id="easy-backup-download" type="button" class="journal-quiet">导出备份文件</button></div><p id="easy-backup-status" role="status" class="journal-history-meta"></p><details><summary>备份范围与换机说明</summary><p class="journal-history-meta">包含本机训练缓存、体测、健康、器械记忆、草稿及待同步记录。备份不代表云端已同步。换机先确认训练同步，再恢复本机数据；恢复只补充缺失项目。</p></details><details id="easy-snapshot-panel"><summary>本机自动快照</summary><p class="journal-history-meta">在此设备的独立 IndexedDB 中保留最近7份有变化的本机备份；卸载或清理应用数据仍可能丢失，请另外保存 JSON 文件。</p><p id="easy-snapshot-status" role="status" class="journal-history-meta"></p><label for="easy-snapshot-list">快照</label><select id="easy-snapshot-list"></select><button type="button" class="journal-quiet" id="easy-snapshot-create">立即生成快照</button><button type="button" class="journal-quiet" id="easy-snapshot-restore">读取到恢复预览</button><button type="button" class="journal-quiet" id="easy-snapshot-copy">复制快照</button></details><details id="easy-restore-panel"><summary>从备份恢复本机数据</summary><p class="journal-history-meta">不会覆盖现有记录，也不会自动上传旧训练记录或重放删除操作。请保留原始备份，供核对未同步训练。</p><label for="easy-restore-input">粘贴备份 JSON</label><textarea id="easy-restore-input" rows="5" placeholder="粘贴复制的备份"></textarea><label for="easy-restore-file">或选择备份文件</label><input id="easy-restore-file" type="file" accept=".json,application/json"><button class="journal-quiet" id="easy-restore-preview" type="button">检查可恢复项目</button><p id="easy-restore-status" role="status" class="journal-history-meta"></p><button class="journal-primary" id="easy-restore-apply" type="button" hidden>仅补充缺失项目</button><button class="journal-quiet" id="easy-restore-pending" type="button" hidden>查看待同步训练对账材料</button><button class="journal-quiet" id="easy-restore-reload" type="button" hidden>重新加载查看数据</button></details><textarea id="easy-backup-text" aria-label="可手动复制的备份文本" rows="5" readonly hidden></textarea></section>
+    <section class="journal-card"><h3>备份与恢复</h3><p class="journal-history-meta">本机数据请定期备份。</p><div class="journal-actions"><details class="easy-advanced-copy"><summary>高级导出</summary><button id="easy-backup-copy" type="button" class="journal-quiet">复制备份文本</button></details><button id="easy-backup-download" type="button" class="journal-quiet">导出备份文件</button></div><p id="easy-backup-status" role="status" class="journal-history-meta"></p><details><summary>备份范围与换机说明</summary><p class="journal-history-meta">包含本机训练缓存、体测、健康、器械记忆、草稿及待同步记录。备份不代表云端已同步。换机先确认训练同步，再恢复本机数据；恢复只补充缺失项目。</p></details><details id="easy-snapshot-panel"><summary>本机自动快照</summary><p class="journal-history-meta">在此设备的独立 IndexedDB 中保留最近7份有变化的本机备份；卸载或清理应用数据仍可能丢失，请另外导出备份文件。</p><p id="easy-snapshot-status" role="status" class="journal-history-meta"></p><label for="easy-snapshot-list">快照</label><select id="easy-snapshot-list"></select><button type="button" class="journal-quiet" id="easy-snapshot-create">立即生成快照</button><button type="button" class="journal-quiet" id="easy-snapshot-restore">读取到恢复预览</button><button type="button" class="journal-quiet" id="easy-snapshot-copy">复制快照</button></details><details id="easy-restore-panel"><summary>从备份恢复本机数据</summary><p class="journal-history-meta">不会覆盖现有记录，也不会自动上传旧训练记录或重放删除操作。请保留原始备份，供核对未同步训练。</p><label for="easy-restore-input">粘贴备份文本</label><textarea id="easy-restore-input" rows="5" placeholder="粘贴复制的备份"></textarea><label for="easy-restore-file">或选择备份文件</label><input id="easy-restore-file" type="file" accept=".json,application/json"><button class="journal-quiet" id="easy-restore-preview" type="button">检查可恢复项目</button><p id="easy-restore-status" role="status" class="journal-history-meta"></p><button class="journal-primary" id="easy-restore-apply" type="button" hidden>仅补充缺失项目</button><button class="journal-quiet" id="easy-restore-pending" type="button" hidden>查看待同步训练对账材料</button><button class="journal-quiet" id="easy-restore-reload" type="button" hidden>重新加载查看数据</button></details><textarea id="easy-backup-text" aria-label="可手动复制的备份文本" rows="5" readonly hidden></textarea></section>
     </div>
   </dialog>
   <!-- 器械数据和定位边界在此维护。id、displayCode 对应原图的 id、data-code。 -->
@@ -4294,6 +4310,9 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
     },
   };
 
+  function localDate(date = new Date()) {return [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');}
+  function shortDate(iso){const [,m,d]=iso.split('-').map(Number);return `${m}月${d}日`;}
+  function displayTitle(title){return String(title??'').replace(/^上肢[AB]：|^下肢[AB]：/,'').replace(/^周[一二三四五六日]自由日（不设计划）$|^周末自由日（不设计划）$/,'自由安排');}
   function weekdayNumber(isoDay) {
     const [year, month, date] = isoDay.split('-').map(Number);
     const jsDay = new Date(year, month - 1, date).getDay();
@@ -4423,7 +4442,7 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
             </div>
             <div class="journal-actions">
               <button class="journal-quiet" type="button" id="plan-map-category" hidden>看地图器械</button>
-              <button class="journal-quiet" type="button" id="plan-edit-day">编辑</button>
+              <button class="journal-quiet" type="button" id="plan-edit-day">编辑计划</button>
             </div>
           </div>
           <details class="plan-note-panel"><summary>训练提示</summary><p class="plan-day-note" id="plan-day-note"></p></details>
@@ -4433,7 +4452,7 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
         </div>
       </section>
       <details class="journal-card plan-overview-card" aria-labelledby="plan-overview-heading">
-        <summary id="plan-overview-heading">计划管理</summary><div class="journal-card-head">
+        <summary id="plan-overview-heading">模板管理</summary><div class="journal-card-head">
           <div>
             <p class="journal-history-meta" id="plan-overview-meta"></p>
           </div>
@@ -4645,8 +4664,8 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
       const active = week.days[selectedWeekday];
       const activeDate = weekDates[selectedWeekday];
       const isToday = selectedWeekday === todayDow;
-      get('plan-day-meta').textContent = `${dayNames[selectedWeekday]} · ${dateLabel(activeDate)}${isToday ? ' · 今天' : ''}`;
-      get('plan-day-title').textContent = active.title;
+      get('plan-day-meta').textContent = `${GymPlans.shortDate(activeDate)}${isToday ? ' · 今天' : ''}`;
+      get('plan-day-title').textContent = displayTitle(active.title);
       get('plan-day-note').textContent = active.note ?? '';
       get('plan-day-note').closest('details').hidden = !active.note;
 
@@ -4671,7 +4690,7 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
           for (const move of sharedMoves) appendMoveCard(movesBox, move, activeDate);
         }
         if (soloMoves.length) {
-          const soloTitle = `${profile?.name ?? '当前训练人'}个人训练`;
+          const soloTitle = '个人加练';
           movesBox.append(node('p', 'plan-group-label', soloTitle));
           for (const move of soloMoves) appendMoveCard(movesBox, move, activeDate);
         }
@@ -4821,7 +4840,7 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
     return { render };
   }
 
-  window.GymPlans = { mount, getDayPlan, weekdayNumber, currentWeekDates, dayNames, profileTemplateKey };
+  window.GymPlans = { mount, getDayPlan, weekdayNumber, currentWeekDates, dayNames, profileTemplateKey, localDate, shortDate, displayTitle };
 })();
   </script>
   <script>
@@ -4944,11 +4963,7 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
   }
 
   function localDate(date = new Date()) {
-    return [
-      date.getFullYear(),
-      String(date.getMonth() + 1).padStart(2, '0'),
-      String(date.getDate()).padStart(2, '0'),
-    ].join('-');
+    return GymPlans.localDate(date);
   }
 
   function dateLabel(date) {
@@ -5108,11 +5123,11 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
   }
 
   const timedSet = set => set.movementId === 'preset:plank';
-  function setText(set) {
+  function setText(set, compactMode = false) {
     const timed=timedSet(set);
     const reps = set.reps == null ? (timed?'时长未记':'次数未记') : `${set.reps} ${timed?'秒':'次'}${!timed&&set.perSide ? '／每侧' : ''}`;
     const complete = set.reps !== null && (!weightTypes[set.mode].field || set.weight != null);
-    return [`${weightText(set)}${complete ? ' × ' : ' · '}${reps}`,set.note].filter(Boolean).join(' · ');
+    return [`${compactMode&&weightTypes[set.mode].field&&set.weight!=null ? `${set.weight} kg` : weightText(set)}${complete ? ' × ' : ' · '}${reps}`,set.note].filter(Boolean).join(' · ');
   }
 
   function node(tag, className, content) {
@@ -5504,7 +5519,7 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
     peopleDialog.className='journal-picker easy-person-picker';
     peopleDialog.id='journal-person-switcher';
     peopleDialog.setAttribute('aria-label','切换训练人');
-    peopleDialog.innerHTML='<div class="journal-picker-head"><h2>切换训练人</h2><button type="button" class="journal-quiet" data-close-people>关闭</button></div><div id="journal-person-list" class="easy-person-list"></div><button type="button" class="journal-quiet" data-manage-people>添加或管理训练人</button>';
+    peopleDialog.innerHTML='<div class="journal-picker-head"><h2>切换训练人</h2><button type="button" class="journal-quiet" data-close-people>关闭</button></div><div id="journal-person-list" class="easy-person-list"></div><button type="button" class="journal-quiet" data-manage-people>管理训练人</button><button type="button" id="easy-open-settings" class="journal-quiet" aria-label="软件设置与版本">软件设置</button>';
     document.body.append(peopleDialog);
     let residentIds=[],recentPeople=[];try{const saved=readConvenience()['recent-people'];if(Array.isArray(saved))recentPeople=saved.filter(v=>typeof v==='string').slice(0,30);}catch{}
     function showPeople(){if(savingSet||savingSport||pendingCount)return;renderPeopleList();if(!peopleDialog.open)peopleDialog.showModal();}
@@ -5513,7 +5528,8 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
       const profiles=activeProfiles().slice().sort((a,b)=>{const rank=p=>p.id===profileId?-1:(recentPeople.indexOf(p.id)<0?100:recentPeople.indexOf(p.id));return rank(a)-rank(b);});
       for(const p of profiles){const button=rowButton(p.name,'choosePerson',p.id);button.setAttribute('aria-pressed',String(p.id===profileId));list.append(button);}
     }
-    peopleDialog.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-close-people'))peopleDialog.close();else if(b.hasAttribute('data-manage-people')){peopleDialog.close();get('manage-profiles').click();}else if(b.dataset.choosePerson&&(b.dataset.choosePerson===profileId||switchTrainingPerson(b.dataset.choosePerson)))peopleDialog.close();});
+    peopleDialog.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-close-people'))peopleDialog.close();else if(b.id==='easy-open-settings'){peopleDialog.close();}else if(b.hasAttribute('data-manage-people')){peopleDialog.close();get('manage-profiles').click();}else if(b.dataset.choosePerson&&(b.dataset.choosePerson===profileId||switchTrainingPerson(b.dataset.choosePerson)))peopleDialog.close();});
+    document.getElementById('easy-person-menu').addEventListener('click',showPeople);
     let pressTimer=null,longPressed=false;
     avatar.addEventListener('pointerdown',e=>{if(e.button!==0)return;longPressed=false;pressTimer=setTimeout(()=>{longPressed=true;showPeople();},500);});
     for(const type of ['pointerup','pointercancel','pointerleave'])avatar.addEventListener(type,()=>{clearTimeout(pressTimer);pressTimer=null;});
@@ -5668,10 +5684,10 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
         ['fruit','水果','g',5000,1],['fiber','膳食纤维','g',150,0.1]
       ];
       const macros=metrics.slice(0,4);
-      const el = id => root.querySelector('#health-' + id);
+      const el = id => root.querySelector('#health-' + id)||document.getElementById('health-'+id);
       root.innerHTML = `
         <section class="journal-card health-card">
-          <div class="journal-card-head"><div><h2 id="journal-health-title" class="ep-visually-hidden">健康</h2><p class="journal-history-meta" id="health-person"></p></div><span class="journal-badge">健康仅本机</span></div>
+          <div class="journal-card-head"><div><h2 id="journal-health-title" class="ep-visually-hidden">健康</h2><p class="journal-history-meta" id="health-person" hidden></p></div><span class="journal-badge">健康仅本机</span></div>
           <div class="health-date-line"><button type="button" class="journal-quiet" id="health-prev" aria-label="上一天">‹</button><input id="health-day" aria-label="健康记录日期" type="date"><button type="button" class="journal-quiet" id="health-next" aria-label="下一天">›</button><button type="button" class="journal-quiet" id="health-today">今天</button></div>
           <div id="health-summary" class="health-summary" aria-live="polite"></div>
           
@@ -5723,7 +5739,7 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
         <details class="journal-card health-card" id="health-sleep-card"><summary>睡眠（可选补录）</summary><form id="health-quick-sleep" class="health-inline-form"><label for="health-sleep-hours">实际时长（小时）</label><div><input id="health-sleep-hours" type="number" min="0" max="24" step="0.1" inputmode="decimal" placeholder="如 7.5" required><button class="journal-primary" type="submit">保存</button></div></form><details class="health-compact-detail"><summary hidden>按入睡和起床时间计算</summary>
           <form id="health-sleep-form" hidden class="health-fields"><label>入睡<input id="health-bed" type="time" required></label><label>起床<input id="health-wake" type="time" required></label><label>夜间清醒（分钟）<input id="health-awake" type="number" min="0" max="600" step="1" value="0" required></label><button type="submit" class="journal-primary">计算并保存</button></form>
           </details><p class="journal-history-meta" id="health-sleep-details"></p></details>
-        <section class="journal-card health-card health-more"><h3>更多</h3>
+        <section class="journal-card health-card health-more"><h3>记录管理</h3>
           <details id="health-manual-details"><summary>管理当天记录</summary><form id="health-log" hidden class="health-fields">
             ${metrics.map(([id,label,unit,max,step]) => (id==='trainingMinutes'?'<label hidden style="display:none">':'<label>')+label+'（'+unit+'）<input id="health-log-'+id+'" type="number" min="0" max="'+max+'" step="'+step+'" inputmode="decimal" placeholder="未记录"><span class="health-field-target" id="health-target-'+id+'"></span></label>').join('')}
             <button class="journal-primary health-wide" type="submit">保存当天记录</button>
@@ -5732,7 +5748,8 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
           <button type="button" class="journal-quiet" id="health-delete-day">删除当天健康记录</button></details>
           <details class="health-compact-detail"><summary>身体趋势与14天复盘</summary><button type="button" id="health-body-link" class="journal-quiet">记录身体数据</button><div id="health-review"></div><div id="health-trend"></div><p class="journal-history-meta">体脂秤存在测量误差。缺失不补零；改变热量策略或训练量需要本人确认。</p><p class="journal-history-meta">异常胸痛、头晕、心悸或气短时停止训练并及时就医。</p></details>
           <details class="health-compact-detail"><summary>最近7天记录</summary><div id="health-history"></div></details>
-          <details class="health-compact-detail"><summary>旧版健康备份兼容</summary><div class="journal-actions"><button type="button" class="journal-quiet" id="health-reload">重新读取</button><button type="button" class="journal-quiet" id="health-export">导出备份</button><button type="button" class="journal-quiet" id="health-import">导入备份</button><input type="file" id="health-import-file" accept=".json,application/json" hidden></div><p class="journal-history-meta">健康记录暂存本机。换手机或清理浏览器前，请导出备份；导入仅补充缺失日期，不覆盖已有记录。</p></details></section>`;
+          <details class="health-compact-detail" id="health-legacy-backup"><summary>旧版健康备份兼容</summary><div class="journal-actions"><button type="button" class="journal-quiet" id="health-reload">重新读取</button><button type="button" class="journal-quiet" id="health-export">导出备份</button><button type="button" class="journal-quiet" id="health-import">导入备份</button><input type="file" id="health-import-file" accept=".json,application/json" hidden></div><p class="journal-history-meta">健康记录暂存本机。换手机或清理浏览器前，请导出备份；导入仅补充缺失日期，不覆盖已有记录。</p></details></section>`;
+      const legacyBackup=el('legacy-backup');document.getElementById('easy-restore-panel').before(legacyBackup);
       let active = '', healthDate = localDate(), state = {}, current = null, storageOk = true, waterUndo = null, lastToday='', mealUndo=null, editingFood=null;
       const healthDraftKey='easy-pro-health-drafts-v1';
       let savedDrafts={};try{savedDrafts=JSON.parse(localStorage.getItem(healthDraftKey)||'{}')||{};}catch{}
@@ -5829,7 +5846,7 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
         for(const [id,label,unit] of metrics.slice(0,6)){
           const value=v[id],r=rangeFor(id,target),item=node('button','health-metric health-metric-action');
           item.type='button';item.dataset.healthJump=id==='water'?'water-card':id==='sleep'?'sleep-card':'food-card';
-          item.dataset.metric=id;
+          item.dataset.metric=id;item.dataset.empty=String(!safe(value));
           item.append(node('span','journal-history-meta',label),node('strong','health-number',safe(value)?fmt(value):'—'));if(safe(value))item.append(node('small','journal-history-meta',unit));
           if(r&&r.every(safe)){item.append(node('small','journal-history-meta','参考 '+(r[0]===r[1]?fmt(r[0]):fmt(r[0])+'–'+fmt(r[1]))+' '+unit));
           }else if(target)item.append(node('small','journal-history-meta','无当日目标'));(['carb','fat'].includes(id)?extra:summary).append(item);
@@ -6236,7 +6253,7 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
     function renderOptions() {
       const profiles = activeProfiles();
       avatar.textContent=person()?.name??'＋';
-      avatar.setAttribute('aria-label','当前训练人 '+(person()?.name??'未选择')+'，点击切换，长按显示名单');
+      avatar.setAttribute('aria-label','当前训练人 '+(person()?.name??'未选择')+'，点击快速切换，长按打开人员与设置');
       if(peopleDialog.open)renderPeopleList();
       const activeIds=new Set(profiles.map(p=>p.id));
       residentIds=residentIds.filter(id=>activeIds.has(id));
@@ -6823,8 +6840,7 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
       const dayPlan = GymPlans.getDayPlan(profile, customDaysFor(profile.id), dow);
       banner.hidden = false;
       const head = node('div', 'plan-banner-head');
-      const dayTag = journalDate === localDate() ? '今日' : dayPlan.dayName;
-      head.append(node('span', 'plan-banner-title', dayPlan.title));
+      head.append(node('span', 'plan-banner-title', GymPlans.displayTitle(dayPlan.title)));
       const openBtn = node('button', 'journal-quiet', '查看计划');
       openBtn.type = 'button';
       openBtn.dataset.openPlan = '1';
@@ -6852,7 +6868,7 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
           btn.setAttribute('aria-pressed',String(movementId===(aliases.get(x.move.id)??x.move.id)||movementId===(aliases.get(x.move.altId)??x.move.altId)));
           const complete=x.planned!==null&&x.done>=x.planned;
           const check=node('span','plan-move-mark',complete?'✓':'');check.setAttribute('aria-hidden','true');
-          const label=node('span','plan-move-label');label.append(node('strong',null,x.move.name),node('small',null,String(x.move.target??'')+(x.move.group==='solo'?' · 个人':'')));
+          const label=node('span','plan-move-label');label.append(node('strong',null,x.move.name),node('small',null,String(x.move.target??'')));
           const point=planPointFor(x.move.id,x.move.pointId);
           
           btn.append(label,node('span','plan-move-count',x.planned!==null?x.done+' / '+x.planned:'查看'),check);if(!complete)check.classList.add('ep-chevron');
@@ -7032,7 +7048,7 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
       const count = visibleGroups.reduce((total, [, group]) => total + group.sets.length, 0);
       const sportSummary = sportsOnDay.length ? ` · ${sportsOnDay.length} 项其它运动` : '';
       controls.summary.textContent = dateSelected
-        ? `${dateLabel(historyDate)} · ${person()?.name ?? '未选训练人'} · ${visibleGroups.length} 个动作 · ${count} 组${sportSummary}${historyMove ? ' · 当前筛选' : ''}`
+        ? `${dateLabel(historyDate)} · ${visibleGroups.length} 个动作 · ${count} 组${sportSummary}${historyMove ? ' · 当前筛选' : ''}`
         : '请选择日期';
       controls.history.replaceChildren();
       if (dateSelected && !visibleGroups.length && !sportsOnDay.length) {
@@ -7048,17 +7064,19 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
         const recordedPoints = new Set(group.sets.map(pointOf).filter(Boolean));
         const pointIds=new Set(group.sets.map(s=>pointOf(s)?.id??''));
         const sharedPoint=recordedPoints.size===1&&pointIds.size===1;
+        const modes=new Set(group.sets.filter(s=>weightTypes[s.mode]?.field).map(s=>s.mode));const sharedMode=modes.size===1&&[...modes][0]!=='total'&&group.sets.every(s=>!weightTypes[s.mode]?.field||s.mode===[...modes][0]);
         const pointActions=node('div','history-point-actions');
         for (const point of recordedPoints){const b=rowButton(point.code,'locatePoint',point.id);b.classList.add('history-point-link');b.setAttribute('aria-label','地图定位 '+point.code);pointActions.append(b);}
         if(recordedPoints.size)heading.append(pointActions);
         section.append(heading);
+        if(sharedMode)section.append(node('p','journal-history-meta history-weight-mode',weightTypes[[...modes][0]].name+'（kg）'));
         if (group.sets.length) {
           const list = node('ol', 'journal-set-list');
           group.sets.forEach((set, index) => {
             const row = node('li', 'journal-set');
             const point = pointOf(set);
             row.classList.add('journal-history-entry');
-            const label=`第 ${index + 1} 组 · ${setText(set)}${point&&!sharedPoint ? ` · ${point.code}` : (!point&&recordedPoints.size?' · 未标器械':'')}`;
+            const label=`第 ${index + 1} 组 · ${setText(set,sharedMode)}${point&&!sharedPoint ? ` · ${point.code}` : (!point&&recordedPoints.size?' · 未标器械':'')}`;
             const detail=node('details','journal-history-row-menu');detail.open=deleteId===set.id;
             detail.append(node('summary',null,label));
             const actions = node('div', 'journal-actions journal-set-actions');
@@ -9145,12 +9163,12 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
     const app=document.querySelector('.app');app.dataset.recording=String(recording);
     document.querySelector('.view-switch').hidden=recording;
     byId('journal-person-dock').hidden=!recording;
-    byId('easy-person-avatar').hidden=recording;
+    byId('easy-person-avatar').hidden=recording;byId('easy-person-menu').hidden=recording;
     byId('easy-finish-recording').hidden=!recording;
     const titles={log:'今天',plan:'计划',history:'数据',measurements:'数据',health:'健康'};
     byId('easy-page-title').textContent=recording?'训练中':visible?titles[pane]||'今天':'器械地图';
-    const now=new Date(),date=now.toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'long'});
-    byId('easy-page-subtitle').textContent=recording?byId('journal-record-context').textContent:!visible?'健身房 · 二楼':pane==='log'?date:pane==='plan'?'本周训练':pane==='health'?'每日健康':'训练与体测';
+    const iso=GymPlans.localDate(),date=GymPlans.shortDate(iso)+' · '+GymPlans.dayNames[GymPlans.weekdayNumber(iso)];
+    byId('easy-page-subtitle').textContent=recording?byId('journal-record-context').textContent:!visible?'健身房 · 二楼':pane==='log'?date:'';
     for(const [id,selected] of [['view-map',!visible],['view-journal',visible&&pane==='log'],['view-plan',visible&&pane==='plan'],['view-data',visible&&['history','measurements'].includes(pane)],['view-health',visible&&pane==='health']]) byId(id).setAttribute('aria-pressed',String(selected));
   }
   function setView(showJournal, item, moveId, recordDay, destination) {
@@ -9344,7 +9362,7 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
   startPolling();
   setInterval(()=>{if(available&&safeToReload())void applyUpdate();},3000);
   $('easy-update-action').addEventListener('click',()=>void applyUpdate(true));
-  $('easy-open-settings').addEventListener('click',()=>{showConnectivity();dialog.showModal();$('easy-settings-scroll').scrollTop=0;});
+  $('easy-open-settings').addEventListener('click',()=>{$('journal-person-switcher')?.close();showConnectivity();if(!dialog.open)dialog.showModal();$('easy-settings-scroll').scrollTop=0;});
   $('easy-sync-summary').addEventListener('click',()=>{$('easy-open-settings').click();$('journal-sync')?.scrollIntoView({block:'start'});});
   $('easy-close-settings').addEventListener('click',()=>dialog.close());
   const theme=$('easy-theme');theme.value=document.documentElement.dataset.theme||'light';theme.addEventListener('change',()=>{document.documentElement.dataset.theme=theme.value;try{localStorage.setItem('easy-pro-theme',theme.value);}catch{}});

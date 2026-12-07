@@ -286,6 +286,9 @@
     },
   };
 
+  function localDate(date = new Date()) {return [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');}
+  function shortDate(iso){const [,m,d]=iso.split('-').map(Number);return `${m}月${d}日`;}
+  function displayTitle(title){return String(title??'').replace(/^上肢[AB]：|^下肢[AB]：/,'').replace(/^周[一二三四五六日]自由日（不设计划）$|^周末自由日（不设计划）$/,'自由安排');}
   function weekdayNumber(isoDay) {
     const [year, month, date] = isoDay.split('-').map(Number);
     const jsDay = new Date(year, month - 1, date).getDay();
@@ -415,7 +418,7 @@
             </div>
             <div class="journal-actions">
               <button class="journal-quiet" type="button" id="plan-map-category" hidden>看地图器械</button>
-              <button class="journal-quiet" type="button" id="plan-edit-day">编辑</button>
+              <button class="journal-quiet" type="button" id="plan-edit-day">编辑计划</button>
             </div>
           </div>
           <details class="plan-note-panel"><summary>训练提示</summary><p class="plan-day-note" id="plan-day-note"></p></details>
@@ -425,7 +428,7 @@
         </div>
       </section>
       <details class="journal-card plan-overview-card" aria-labelledby="plan-overview-heading">
-        <summary id="plan-overview-heading">计划管理</summary><div class="journal-card-head">
+        <summary id="plan-overview-heading">模板管理</summary><div class="journal-card-head">
           <div>
             <p class="journal-history-meta" id="plan-overview-meta"></p>
           </div>
@@ -637,8 +640,8 @@
       const active = week.days[selectedWeekday];
       const activeDate = weekDates[selectedWeekday];
       const isToday = selectedWeekday === todayDow;
-      get('plan-day-meta').textContent = `${dayNames[selectedWeekday]} · ${dateLabel(activeDate)}${isToday ? ' · 今天' : ''}`;
-      get('plan-day-title').textContent = active.title;
+      get('plan-day-meta').textContent = `${GymPlans.shortDate(activeDate)}${isToday ? ' · 今天' : ''}`;
+      get('plan-day-title').textContent = displayTitle(active.title);
       get('plan-day-note').textContent = active.note ?? '';
       get('plan-day-note').closest('details').hidden = !active.note;
 
@@ -663,7 +666,7 @@
           for (const move of sharedMoves) appendMoveCard(movesBox, move, activeDate);
         }
         if (soloMoves.length) {
-          const soloTitle = `${profile?.name ?? '当前训练人'}个人训练`;
+          const soloTitle = '个人加练';
           movesBox.append(node('p', 'plan-group-label', soloTitle));
           for (const move of soloMoves) appendMoveCard(movesBox, move, activeDate);
         }
@@ -813,5 +816,5 @@
     return { render };
   }
 
-  window.GymPlans = { mount, getDayPlan, weekdayNumber, currentWeekDates, dayNames, profileTemplateKey };
+  window.GymPlans = { mount, getDayPlan, weekdayNumber, currentWeekDates, dayNames, profileTemplateKey, localDate, shortDate, displayTitle };
 })();

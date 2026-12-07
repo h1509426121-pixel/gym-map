@@ -588,12 +588,12 @@
     const app=document.querySelector('.app');app.dataset.recording=String(recording);
     document.querySelector('.view-switch').hidden=recording;
     byId('journal-person-dock').hidden=!recording;
-    byId('easy-person-avatar').hidden=recording;
+    byId('easy-person-avatar').hidden=recording;byId('easy-person-menu').hidden=recording;
     byId('easy-finish-recording').hidden=!recording;
     const titles={log:'今天',plan:'计划',history:'数据',measurements:'数据',health:'健康'};
     byId('easy-page-title').textContent=recording?'训练中':visible?titles[pane]||'今天':'器械地图';
-    const now=new Date(),date=now.toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'long'});
-    byId('easy-page-subtitle').textContent=recording?byId('journal-record-context').textContent:!visible?'健身房 · 二楼':pane==='log'?date:pane==='plan'?'本周训练':pane==='health'?'每日健康':'训练与体测';
+    const iso=GymPlans.localDate(),date=GymPlans.shortDate(iso)+' · '+GymPlans.dayNames[GymPlans.weekdayNumber(iso)];
+    byId('easy-page-subtitle').textContent=recording?byId('journal-record-context').textContent:!visible?'健身房 · 二楼':pane==='log'?date:'';
     for(const [id,selected] of [['view-map',!visible],['view-journal',visible&&pane==='log'],['view-plan',visible&&pane==='plan'],['view-data',visible&&['history','measurements'].includes(pane)],['view-health',visible&&pane==='health']]) byId(id).setAttribute('aria-pressed',String(selected));
   }
   function setView(showJournal, item, moveId, recordDay, destination) {
