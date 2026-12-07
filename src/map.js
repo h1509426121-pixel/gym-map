@@ -72,7 +72,7 @@
 
     function viewport() {
       const rect = svg.getBoundingClientRect();
-      const gutter = Math.min(20, rect.height / 8);
+      const gutter = Math.min(8, rect.height / 16);
       const fit = Math.max(.001, Math.min((rect.width - 12) / width, (rect.height - gutter * 2) / height));
       return { width: rect.width, height: rect.height, fit };
     }

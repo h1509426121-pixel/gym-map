@@ -507,7 +507,7 @@
             <h2 id="journal-history-heading" tabindex="-1">历史记录</h2>
           </div>
         </div>
-        <details class="journal-card easy-week" id="journal-week-report" open><summary>训练报告</summary><div class="easy-report-filters"><label for="journal-report-range">时间范围</label><select id="journal-report-range"><option value="week">本周</option><option value="previous">上周</option><option value="30">近30天</option><option value="all">全部</option><option value="custom">自选日期</option></select><div id="journal-report-custom" hidden><label>开始<input type="date" id="journal-report-start"></label><label>结束<input type="date" id="journal-report-end"></label></div></div><div id="journal-week-report-content"></div><button id="journal-week-copy" type="button" class="journal-quiet">复制周报给 GPT</button><textarea id="journal-week-text" readonly rows="5" hidden aria-label="周报文本"></textarea></details>
+        <details class="journal-card easy-week" id="journal-week-report" open><summary>训练报告</summary><div class="easy-report-filters"><label for="journal-report-range">时间范围</label><select id="journal-report-range"><option value="week">本周</option><option value="previous">上周</option><option value="30">近30天</option><option value="all">全部</option><option value="custom">自选日期</option></select><div id="journal-report-custom" hidden><label>开始<input type="date" id="journal-report-start"></label><label>结束<input type="date" id="journal-report-end"></label></div></div><div id="journal-week-report-content"></div></details>
         <section class="journal-calendar" aria-label="训练月历">
           <div class="journal-calendar-head">
             <button class="journal-quiet" id="journal-calendar-prev" type="button" aria-label="上个月">‹</button>
@@ -786,7 +786,7 @@
           <div id="health-summary" class="health-summary" aria-live="polite"></div>
           <div id="health-macros-extra" class="health-summary health-secondary-metrics" aria-label="其他营养指标"></div>
           <p id="health-action" class="health-advice"></p><p id="health-activity-today" class="journal-history-meta"></p>
-          <div class="health-quick-nav" aria-label="身体记录"><button type="button" class="journal-quiet" id="health-quick-body">记身体数据</button></div><p class="journal-history-meta">— 表示未记录；点击摘要可前往相应录入区。</p>
+          <p class="journal-history-meta health-summary-note">— 表示未记录；点击指标进入录入。</p><div class="health-quick-nav" aria-label="身体记录"><button type="button" class="journal-quiet" id="health-quick-body">记身体数据<span class="ep-chevron" aria-hidden="true"></span></button></div>
           <p id="health-error" class="journal-feedback" role="status"></p><div id="health-toast" class="health-toast" aria-hidden="true" hidden></div>
           <details id="health-settings"><summary>个人目标设置</summary>
             <form id="health-profile" class="health-fields">
@@ -940,7 +940,7 @@
           const value=v[id],r=rangeFor(id,target),item=node('button','health-metric health-metric-action');
           item.type='button';item.dataset.healthJump=id==='water'?'water-card':id==='sleep'?'sleep-card':'food-card';
           item.dataset.metric=id;
-          item.append(node('span','journal-history-meta',label),node('strong','health-number',safe(value)?fmt(value):'—'),node('small','journal-history-meta',safe(value)?unit:'未记录'));
+          item.append(node('span','journal-history-meta',label),node('strong','health-number',safe(value)?fmt(value):'—'));if(safe(value))item.append(node('small','journal-history-meta',unit));
           if(r&&r.every(safe)){item.append(node('small','journal-history-meta','参考 '+(r[0]===r[1]?fmt(r[0]):fmt(r[0])+'–'+fmt(r[1]))+' '+unit));
             if(safe(value))item.append(node('small','health-status',value<r[0]?'距参考下限 '+fmt(r[0]-value)+' '+unit:value>r[1]?(id==='water'?'已达基础参考':'超出参考范围'):'在参考范围内'));
           }else if(target)item.append(node('small','journal-history-meta','无当日目标'));(['carb','fat'].includes(id)?extra:summary).append(item);
@@ -1979,15 +1979,15 @@
           if(x.move.pointId)btn.dataset.planPoint=x.move.pointId;
           btn.setAttribute('aria-pressed',String(movementId===(aliases.get(x.move.id)??x.move.id)||movementId===(aliases.get(x.move.altId)??x.move.altId)));
           const complete=x.planned!==null&&x.done>=x.planned;
-          const check=node('span','plan-move-mark',complete?'✓':'›');check.setAttribute('aria-hidden','true');
+          const check=node('span','plan-move-mark',complete?'✓':'');check.setAttribute('aria-hidden','true');
           const label=node('span','plan-move-label');label.append(node('strong',null,x.move.name),node('small',null,String(x.move.target??'')+(x.move.group==='solo'?' · 个人':' · 轮换')));
           const point=planPointFor(x.move.id,x.move.pointId);
           if(point)label.append(node('small','easy-equipment-code',point.code ?? point.displayCode ?? point.name));
-          btn.append(check,label,node('span','plan-move-count',x.planned!==null?x.done+' / '+x.planned:'查看'));
+          btn.append(label,node('span','plan-move-count',x.planned!==null?x.done+' / '+x.planned:'查看'),check);if(!complete)check.classList.add('ep-chevron');
           if(complete){btn.setAttribute('aria-label',x.move.name+'，记录组数达到参考目标，'+x.done+'组');}
           row.append(btn);
           if(point){const map=node('button','journal-quiet plan-alternate','地图');map.type='button';map.dataset.locateToday=x.move.id;map.dataset.locatePoint=point.id;map.setAttribute('aria-label','在地图查看'+x.move.name);row.append(map);}
-          if(x.move.altId){const alt=node('button','journal-quiet plan-alternate',x.move.altName||'替代动作');alt.type='button';alt.dataset.planMove=x.move.altId;row.append(alt);}
+          if(x.move.altId){const alt=node('button','journal-quiet plan-alternate plan-alt-action','备选 · '+(x.move.altName||'替代动作'));alt.type='button';alt.dataset.planMove=x.move.altId;row.append(alt);}
           return row;
         };
         if(movementId){
@@ -2058,8 +2058,8 @@
       }
       renderPlanBanner();
       renderDaySports();
-      controls['empty-log'].hidden = (Boolean(item) || !get('sport-entry').hidden || sportsToday.length > 0) && writable;
-      controls['empty-log'].textContent = writable ? '选一个动作或点“＋ 其它运动”，就能开始记今天训练。' : '请先选择或添加训练人。';
+      controls['empty-log'].hidden = writable;
+      controls['empty-log'].textContent = '请先添加训练人。';
       controls.entry.hidden = !item || !writable;
       controls['set-form'].hidden = !item || !writable;
       updateDock();
@@ -2107,7 +2107,7 @@
       if(choice==='custom'){const start=get('report-start').value,last=get('report-end').value;if(!start||!last||start>last||last>now)return null;return {start,last};}
       return {start:dates[1],last:now};
     }
-    function makeWeekReport({includeRaw=false}={}){
+    function makeWeekReport(){
       const range=reportRange();if(!range)return null;
       const {start,last}=range;
       const all=personSets(), sets=all.filter(s=>s.day>=start&&s.day<=last);
@@ -2128,13 +2128,11 @@
       }
       const improvements=[...current].filter(([k,s])=>old.has(k)&&better(s,old.get(k))).map(([k,s])=>({name:movementName(s),mode:weightTypes[s.mode].name,from:old.get(k).weight,to:s.weight,reps:s.reps,point:pointOf(s)?.code||'',assisted:s.mode==='assisted'}));
       const cats=[...counts].sort((a,b)=>b[1]-a[1]);
-      const rawRows=includeRaw?sets.slice().sort((a,b)=>a.day.localeCompare(b.day)).map(s=>s.day+' · '+movementName(s)+' · '+(pointOf(s)?.code||'未标器械')+' · '+setText(s)+' · '+(s.setType==='work'?'正式':s.setType==='warmup'?'热身':'未分类')):[];
-      const lines=includeRaw?[(person()?.name||'未选训练人')+' · 训练报告 '+start+' 至 '+last,'运动登记 '+days+' 天 · 力量 '+sets.length+' 组 · 其他运动 '+sports.length+' 项','正式 '+formal+' · 未分类 '+unknown+' · 热身 '+warm,'主要训练肌群（单组只计一次，含未分类组，不含已标热身）：'+(cats.map(([k,n])=>(GymCatalog.categoryNames[k]||k)+' '+n+'组').join('、')||'暂无'), '同器械、同计重、同次数历史改善：'+(improvements.map(x=>x.name+' '+x.point+' '+x.mode+' '+x.from+'→'+x.to+'kg × '+x.reps).join('；')||'暂无可比改善'),'','逐组原始记录：',...rawRows,'','其它运动：',...sports.slice().sort((a,b)=>a.day.localeCompare(b.day)).map(s=>s.day+' · '+sportText(s))]:[];
-      return {lines,days,sets,formal,unknown,warm,cats,improvements,start,last};
+      return {days,sets,formal,unknown,warm,cats,improvements,start,last};
     }
     function renderWeekReport(){
       const box=get('week-report-content'),r=makeWeekReport();box.replaceChildren();
-      if(!r){box.append(node('p','journal-history-meta','请选择有效日期范围，结束日期不能晚于今天。'));get('week-copy').disabled=true;return;}
+      if(!r){box.append(node('p','journal-history-meta','请选择有效日期范围，结束日期不能晚于今天。'));return;}
       box.append(node('p','journal-history-meta',r.start+' — '+r.last+' · '+(person()?.name||'未选训练人')));
       const grid=node('div','easy-week-grid');
       for(const [label,value] of [['运动登记日',r.days+' 天'],['力量登记',r.sets.length+' 组'],['可比重量改善',r.improvements.length+' 项']]){const b=node('div','easy-week-stat');b.append(node('span','journal-history-meta',label),node('strong',null,value));grid.append(b);}box.append(grid);
@@ -2142,11 +2140,9 @@
       // Legacy types remain intact in exports and analysis semantics.
       for(const [category,n] of r.cats){const row=node('div','easy-muscle-row');const bar=node('progress');bar.max=Math.max(1,r.formal+r.unknown);bar.value=n;bar.setAttribute('aria-label',category+'记录组数');row.append(node('span',null,GymCatalog.categoryNames[category]||category),bar,node('span',null,n+'组'));box.append(row);}
       if(r.improvements.length){box.append(node('h4',null,'同条件历史改善'));for(const x of r.improvements)box.append(node('p','journal-history-meta',x.name+' '+x.point+' · '+x.mode+' '+x.from+' → '+x.to+'kg × '+x.reps+(x.assisted?'（助力降低）':'')));}
-      get('week-copy').disabled=!person();if(get('week-text').dataset.profile!==profileId){get('week-text').hidden=true;get('week-text').dataset.profile=profileId;}
     }
-    get('report-range').addEventListener('change',()=>{const custom=get('report-range').value==='custom';get('report-custom').hidden=!custom;if(custom){get('report-start').value||=GymPlans.currentWeekDates(localDate(),localDate)[1];get('report-end').value||=localDate();}get('week-text').hidden=true;renderWeekReport();});
-    for(const id of ['report-start','report-end']){get(id).max=localDate();get(id).addEventListener('change',()=>{get('week-text').hidden=true;renderWeekReport();});}
-    get('week-copy').addEventListener('click',async()=>{const report=makeWeekReport({includeRaw:true});if(!report)return;const value=report.lines.join('\n');try{await navigator.clipboard.writeText(value);get('week-copy').textContent='已复制周报';setTimeout(()=>{get('week-copy').textContent='复制周报给 GPT';},1800);}catch{const area=get('week-text');area.value=value;area.hidden=false;area.focus();area.select();}});
+    get('report-range').addEventListener('change',()=>{const custom=get('report-range').value==='custom';get('report-custom').hidden=!custom;if(custom){get('report-start').value||=GymPlans.currentWeekDates(localDate(),localDate)[1];get('report-end').value||=localDate();}renderWeekReport();});
+    for(const id of ['report-start','report-end']){get(id).max=localDate();get(id).addEventListener('change',()=>{renderWeekReport();});}
     function renderHistory() {
       const entries = personEntries();
       const sports = personSports();
@@ -2178,16 +2174,20 @@
         groupActions.append(rowButton('看趋势', 'showTrend', id));
         const more=node('details','journal-history-more');more.append(node('summary',null,'更多'),rowButton('更正记录','correctMovement',id));groupActions.append(more);
         heading.append(node('h3', null, `${movementName(group.sample)} · ${group.sets.length} 组`), groupActions);
-        section.append(heading);
         const recordedPoints = new Set(group.sets.map(pointOf).filter(Boolean));
-        for (const point of recordedPoints) section.append(rowButton(`地图定位 ${point.code}`, 'locatePoint', point.id));
+        const pointIds=new Set(group.sets.map(s=>pointOf(s)?.id??''));
+        const sharedPoint=recordedPoints.size===1&&pointIds.size===1;
+        const pointActions=node('div','history-point-actions');
+        for (const point of recordedPoints){const b=rowButton(point.code,'locatePoint',point.id);b.classList.add('history-point-link');b.setAttribute('aria-label','地图定位 '+point.code);pointActions.append(b);}
+        if(recordedPoints.size)heading.insertBefore(pointActions,groupActions);
+        section.append(heading);
         if (group.sets.length) {
           const list = node('ol', 'journal-set-list');
           group.sets.forEach((set, index) => {
             const row = node('li', 'journal-set');
             const point = pointOf(set);
             row.classList.add('journal-history-entry');
-            const label=`第 ${index + 1} 组 · ${setText(set)}${point ? ` · ${point.code}` : ''}`;
+            const label=`第 ${index + 1} 组 · ${setText(set)}${point&&!sharedPoint ? ` · ${point.code}` : (!point&&recordedPoints.size?' · 未标器械':'')}`;
             const detail=node('details','journal-history-row-menu');detail.open=deleteId===set.id;
             detail.append(node('summary',null,label));
             const actions = node('div', 'journal-actions journal-set-actions');

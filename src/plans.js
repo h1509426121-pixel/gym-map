@@ -527,13 +527,13 @@
           actions.append(locate);
         }
         if (move.altId) {
-          const alt = node('button', 'journal-quiet', move.altName || '切换备选');
+          const alt = node('button', 'journal-quiet plan-alt-action', '备选 · '+(move.altName || '切换备选'));
           alt.type = 'button';
           alt.dataset.startMove = move.altId;
           alt.dataset.recordDate = recordDate;
           actions.append(alt);
         }
-        const btn = node('button', 'journal-quiet', '去记这组');
+        const btn = node('button', 'journal-quiet plan-record-action', '去记这组');
         btn.type = 'button';
         btn.dataset.startMove = move.id;
         btn.dataset.recordDate = recordDate;
@@ -620,7 +620,7 @@
         const prog = progressByDow[w];
         const done = Boolean(prog && (prog.setCount || prog.sportNames?.length));
         const dayItem = week.days[w];
-        const subText = w === todayDow ? '今天' : (done ? '已记' : (dayItem.isFreeDay ? '自由' : dayItem.category));
+        const subText = dayItem.isFreeDay ? '自由' : dayItem.category;
         const btn = node('button', 'plan-week-tab');
         btn.type = 'button';
         btn.setAttribute('role', 'tab');
@@ -628,7 +628,8 @@
         btn.setAttribute('aria-selected', String(w === selectedWeekday));
         btn.dataset.today = String(w === todayDow);
         btn.dataset.done = String(done);
-        btn.append(node('span', 'plan-week-char', shortDayNames[w]));
+        btn.setAttribute('aria-label',dayNames[w]+'，'+subText+(w===todayDow?'，今天':'')+(done?'，已有记录':''));
+        const dayLabel=node('span','plan-week-char',shortDayNames[w]);if(done)dayLabel.append(node('span','plan-week-recorded',''));btn.append(dayLabel);
         btn.append(node('small', 'plan-week-sub', subText));
         strip.append(btn);
       }

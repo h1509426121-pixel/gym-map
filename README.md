@@ -41,3 +41,6 @@ Indexed arrays remain in insertion order; history sorting copies them. The compa
 
 ## 3.3.0 Scheme C candidate (not released)
 Settings flow, compact top sync, semantic theme foundation, bounded map, health dates and draft cleanup, same-session rep inheritance, progress and save labels, compact health entries. Schema and cloud unchanged. See docs/scheme-c-3.3.md.
+
+## 3.3.1 visual refinement
+Responds to owner review of 3.3.0: softened controls, trailing chevrons, settings alignment/version/backup hierarchy, single-primary training action and full-width movement labels, map canvas and one-row filters, consistent week labels, history equipment deduplication, concise health summary and full-width body entry. Removed GPT weekly-copy UI and code; standard CSV and backups remain. Schema 1 unchanged. See docs/visual-polish-3.3.1.md.

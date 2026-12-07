@@ -1203,3 +1203,79 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .map-panel .details-grabber{display:none}
 @media(max-width:40rem){.easy-app-settings[open]{width:100%;max-width:none;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0;padding:calc(12px + env(safe-area-inset-top,0px)) calc(12px + var(--safe-right)) calc(8px + env(safe-area-inset-bottom,0px)) calc(12px + var(--safe-left))}}
 @media(max-height:500px) and (orientation:landscape){.app>.journal-person-dock{min-height:48px}.journal-person-dock .journal-profile-choices button,.journal-person-dock .journal-person-select,.journal-person-dock .journal-people-manage{min-height:44px}}
+/* 3.3.1 visual polish: one control language, no native disclosure markers. */
+:root{--field-surface:var(--bg-surface-2);--field-line:var(--border-subtle)}
+#search,.journal input:not([type=checkbox]):not([type=radio]),.journal select,.journal textarea,.easy-settings-scroll input:not([type=checkbox]):not([type=radio]),.easy-settings-scroll select,.easy-settings-scroll textarea,.journal-person-dock select,.journal-profile-manager input,.journal-profile-manager select{
+ background:var(--field-surface);border:1px solid var(--field-line);color:var(--ink);border-radius:10px;
+}
+#search:focus,.journal input:not([type=checkbox]):not([type=radio]):focus,.journal select:focus,.journal textarea:focus,.easy-settings-scroll input:focus,.easy-settings-scroll select:focus,.easy-settings-scroll textarea:focus,.journal-person-dock select:focus,.journal-profile-manager input:focus,.journal-profile-manager select:focus{
+ border-color:var(--focus-ring);outline:2px solid var(--focus-ring);outline-offset:1px;
+}
+.journal .journal-plusminus input{background:transparent;border:0!important}
+.journal-plusminus input:focus{outline-offset:-2px}
+details>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;cursor:pointer}
+details>summary::-webkit-details-marker{display:none}
+details>summary::marker{content:""}
+details>summary::before,.health-card summary::before,.journal-set-extras summary::before{content:none!important;display:none!important}
+details>summary::after,.ep-chevron{content:"";display:inline-block;width:9px;height:9px;border-right:1.7px solid currentColor;border-top:1.7px solid currentColor;transform:rotate(45deg);flex:0 0 9px;margin-inline:2px 5px;color:var(--muted)}
+details[open]>summary::after{transform:rotate(135deg)}
+.health-card .health-add-food>summary{justify-content:space-between}.health-card .health-add-food>summary::after{color:inherit}
+.easy-header-actions{gap:8px}.easy-settings-button{min-height:44px;border:1px solid var(--border-subtle);background:var(--surface);border-radius:10px;padding:7px 9px;gap:6px;color:var(--ink)}
+.easy-settings-button svg{flex:none}.easy-sync-summary{padding:4px 5px}
+#journal-open-picker{background:var(--accent-soft);color:var(--accent-link);border:1px solid transparent}
+.journal[data-recording="true"] .plan-next-move{background:var(--accent-soft);color:var(--accent-link)}
+.plan-today-progress progress,.easy-muscle-row progress,.health-progress{appearance:none;-webkit-appearance:none;background:var(--bg-surface-3);border:0;border-radius:999px;overflow:hidden}
+.plan-today-progress progress{height:5px}
+progress::-webkit-progress-bar{background:var(--bg-surface-3);border-radius:999px}
+progress::-webkit-progress-value{background:var(--accent-primary);border-radius:999px}
+progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px}
+.plan-move-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;padding:4px 0}
+.plan-move-row .plan-move-tile{grid-column:1/-1;padding:8px 2px;gap:10px;min-height:48px;width:100%}
+.plan-move-label{min-width:0}.plan-move-label small{overflow-wrap:normal;word-break:normal}
+.plan-move-mark{flex:none;width:12px;margin-left:2px;text-align:center}
+.plan-move-mark.ep-chevron{width:9px;height:9px}
+.plan-move-row>.plan-alternate{grid-column:auto;justify-self:start;min-height:44px;font-size:.78rem;padding:5px 10px;max-width:100%;white-space:normal;text-align:left;overflow-wrap:anywhere}
+.plan-move-row>.plan-alt-action{grid-column:1/-1;justify-self:stretch;text-align:left}
+.plan-move-row:has(>.plan-alternate:not(.plan-alt-action))>.plan-alt-action{grid-column:2;grid-row:2;justify-self:end}
+.easy-pref-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(104px,42%);gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border-subtle)}
+.easy-pref-row select{width:100%;min-width:0;min-height:44px;padding:8px;color:var(--ink);font-size:.88rem}
+.easy-pref-row label{font-size:.9rem;line-height:1.4}
+.easy-version-main{font-size:1.12rem;font-weight:750;color:var(--ink);margin:8px 0 4px}
+#easy-version-status{font-size:.8rem;color:var(--muted)}
+.easy-settings-scroll>.journal-card>details{margin-top:8px}
+.easy-settings-scroll>.journal-card>details>summary{font-size:.9rem}
+.easy-settings-scroll .journal-actions{flex-wrap:wrap}
+.map-panel{display:grid;grid-template-rows:auto minmax(0,1fr);gap:8px;padding-bottom:0;overflow:hidden}
+.map-search{margin:0;min-height:0;gap:6px}
+.category-filters{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;gap:6px;scrollbar-width:none;min-width:0}
+.category-filters button{flex:0 0 auto;min-height:44px;padding-inline:11px;white-space:nowrap}
+.map-card{display:grid;grid-template-rows:minmax(110px,1fr) auto minmax(0,auto);height:100%;min-height:0}
+.map-card .stage{height:100%;width:100%;min-height:110px;max-height:none;aspect-ratio:auto}
+.map-card #details{max-height:min(34dvh,300px);overflow:auto;overscroll-behavior:contain}
+#search-results{max-height:min(25dvh,180px)}
+.plan-week-tab{position:relative;min-width:0;gap:4px}
+.plan-week-char{position:relative;display:inline-flex;align-items:center;gap:3px}
+.plan-week-recorded{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--color-success)}
+.plan-week-tab[data-today="true"] .plan-week-char::after{content:"";position:absolute;bottom:-4px;left:0;right:0;height:2px;border-radius:2px;background:var(--accent-primary)}
+.plan-week-tab[data-done="true"] .plan-week-sub{color:var(--muted);font-weight:500}
+.plan-week-tab[aria-selected="true"] .plan-week-sub{color:var(--accent-link)}
+.plan-group-label{margin:18px 0 0;line-height:1.4;font-size:.82rem;font-weight:650}
+.plan-move-item{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:10px 12px}
+.plan-move-info{min-width:0}
+.plan-move-btns{display:flex;justify-content:flex-start;flex-wrap:wrap;gap:5px;width:100%;min-width:0}
+.plan-move-item button{min-height:44px;white-space:normal;max-width:100%;font-size:.78rem}
+.plan-move-item .plan-record-action{margin-left:auto;background:var(--accent-soft);color:var(--accent-link);border:0}
+.journal-history-group-head{display:flex;gap:6px 8px;align-items:center;flex-wrap:wrap}
+.journal-history-group-head h3{flex:1 1 130px;margin:0}
+.history-point-actions{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.history-point-actions .history-point-link{background:transparent;border:0;color:var(--accent-link);font-size:.8rem;min-height:44px;padding:4px 6px}
+.journal-history-group-head>.journal-actions{margin-left:auto;flex:none;gap:5px}
+.journal-history-more summary{min-height:44px;padding:4px 2px}
+.journal-history-row-menu summary{padding:6px 4px;min-height:44px;font-weight:500}
+.journal-history-entry{padding:0 0}
+.health-summary-note{margin-top:8px}
+.health-quick-nav{display:block;margin-top:10px}
+.health-quick-nav button{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left;min-height:44px;background:var(--soft);border:0}
+.health-metric-action{align-content:start;gap:3px;padding:12px 4px}
+@media(max-width:360px){.easy-header-actions{gap:3px}.easy-settings-button{padding-inline:5px}.easy-pref-row{gap:6px}.plan-move-row .plan-move-tile{gap:6px}}
+@media(max-height:500px) and (orientation:landscape){.map-panel{overflow:auto;grid-template-rows:auto minmax(180px,1fr)}.map-card .stage{max-height:none}}
