@@ -620,13 +620,13 @@
     const updateDock = () => { dock.hidden = pane !== 'log' || controls.entry.hidden; };
     const personSports = () => data.sports.filter(sport => sport.profileId === profileId);
     const todaySports = () => personSports().filter(sport => sport.day === day);
-    function customDaysFor(id) {
+    function customDaysFor(id,source=data) {
       const days = {};
-      for (const plan of data.plans) {
+      for (const plan of source.plans) {
         if (plan.profileId !== id) continue;
         if (plan.entryType !== 'planDay' && plan.days) Object.assign(days, plan.days);
       }
-      for (const plan of data.plans) {
+      for (const plan of source.plans) {
         if (plan.profileId !== id) continue;
         if ((plan.entryType === 'planDay' || plan.weekday != null) && plan.dayPlan) {
           days[String(plan.weekday)] = plan.dayPlan;
@@ -668,31 +668,36 @@
       }, targetFeedback);
     }
 
-    async function saveCustomDay(targetProfileId, weekday, dayPlan, targetFeedback = controls.feedback) {
+    async function saveCustomDay(targetProfileId, weekday, dayPlan, targetFeedback = controls.feedback, expected) {
       return persist(next => {
         if (!activeProfiles(next).some(profile => profile.id === targetProfileId)) {
           throw new JournalError('请选择有效的训练人。');
         }
+        if(expected!==undefined&&JSON.stringify(customDaysFor(targetProfileId,next)?.[weekday]??null)!==expected)throw new JournalError('当天计划已更新，请重新打开编辑。');
         const itemId = `plan:${targetProfileId}:${weekday}`;
+        const legacy=next.plans.some(plan=>plan.profileId===targetProfileId&&plan.entryType!=='planDay'&&plan.days?.[weekday]);
+        // A normal per-day template overrides an older bundled plan without touching other weekdays.
+        const chosen=dayPlan??(legacy?GymPlans.getDayPlan(next.profiles.find(p=>p.id===targetProfileId),null,weekday):null);
         next.plans = next.plans.filter(plan => planItemId(plan) !== itemId);
-        if (dayPlan) {
+        if (chosen) {
           next.plans.push({
             entryType: 'planDay',
             id: itemId,
             profileId: targetProfileId,
             weekday: Number(weekday),
-            dayPlan,
+            dayPlan:chosen,
             updatedAt: newId(),
           });
         }
       }, targetFeedback);
     }
 
-    async function resetCustomPlan(targetProfileId) {
+    async function resetCustomPlan(targetProfileId,expected) {
       return persist(next => {
         if (!activeProfiles(next).some(profile => profile.id === targetProfileId)) {
           throw new JournalError('请选择有效的训练人。');
         }
+        if(expected!==undefined&&JSON.stringify(customDaysFor(targetProfileId,next))!==expected)throw new JournalError('周计划已更新，请核对后再恢复。');
         next.plans = next.plans.filter(plan => plan.profileId !== targetProfileId);
       });
     }
