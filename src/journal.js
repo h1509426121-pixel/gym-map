@@ -1167,6 +1167,10 @@
         showPane('measurements');
         measurements.render();
       },
+      pointForMove: planPointFor,
+      onLocateMove(moveId, pointId) {
+        locatePlanMove(moveId, pointId);
+      },
       onShowMapCategory(category) {
         element.dispatchEvent(new CustomEvent('filter-muscle', { detail: { category } }));
       },
@@ -1367,6 +1371,32 @@
       controls['movement-search'].value = '';
       renderPicker();
       controls.picker.showModal();
+    }
+
+    // Use the existing equipment catalogue; never guess a location from a name.
+    function planPointFor(id, preferredPoint = '') {
+      const canonical = aliases.get(id) ?? id;
+      const candidates = [...points.values()].filter(point =>
+        (linkedMoves.get(point.id) ?? []).some(move => move.id === canonical));
+      if (!candidates.length) return null;
+      const allowed = new Set(candidates.map(point => point.id));
+      if (allowed.has(preferredPoint)) return points.get(preferredPoint);
+      const direct = id.startsWith('equipment:') ? id.slice('equipment:'.length) : '';
+      if (allowed.has(direct)) return points.get(direct);
+      const latest = personSets().filter(set =>
+        set.day <= day && (aliases.get(set.movementId) ?? set.movementId) === canonical &&
+        allowed.has(pointIdOf(set))).at(-1);
+      if (latest) return points.get(pointIdOf(latest));
+      return candidates.find(point => (linkedMoves.get(point.id) ?? []).length === 1) ?? candidates[0];
+    }
+
+    function locatePlanMove(id, preferredPoint = '') {
+      const point = planPointFor(id, preferredPoint);
+      if (!point) return false;
+      element.dispatchEvent(new CustomEvent('locate-equipment', {
+        detail: { id: point.id, moveId: aliases.get(id) ?? id, day: day === localDate() ? '' : day }
+      }));
+      return true;
     }
 
     function chooseMovement(id, pointId) {
@@ -1772,10 +1802,14 @@
         const next=moves.find(x=>x.planned!==null&&x.done<x.planned);
         const makeMove=x=>{
           const row=node('div','plan-move-row'),btn=node('button','journal-quiet plan-move-tile');
-          btn.type='button';btn.dataset.planMove=x.move.id;btn.setAttribute('aria-pressed',String(movementId===x.move.id||movementId===x.move.altId));
+          btn.type='button';btn.dataset.planMove=x.move.id;
+          if(x.move.pointId)btn.dataset.planPoint=x.move.pointId;
+          btn.setAttribute('aria-pressed',String(movementId===x.move.id||movementId===x.move.altId));
           const complete=x.planned!==null&&x.done>=x.planned;
           const check=node('span','plan-move-mark',complete?'✓':'○');check.setAttribute('aria-hidden','true');
           const label=node('span','plan-move-label');label.append(node('strong',null,x.move.name),node('small',null,String(x.move.target??'')+(x.move.group==='solo'?' · 个人':' · 轮换')));
+          const point=planPointFor(x.move.id,x.move.pointId);
+          label.append(node('small',null,point ? '定位 · '+(point.code ?? point.displayCode ?? point.name) : '直接记录'));
           btn.append(check,label,node('span','plan-move-count',x.planned!==null?x.done+' / '+x.planned:'查看'));
           if(complete){btn.dataset.complete='true';btn.setAttribute('aria-label',x.move.name+'，已达计划，'+x.done+'组');}
           row.append(btn);
@@ -2462,7 +2496,8 @@
       }
       const moveBtn = event.target.closest('[data-plan-move]');
       if (moveBtn) {
-        chooseMovement(moveBtn.dataset.planMove);
+        const id=moveBtn.dataset.planMove,point=moveBtn.dataset.planPoint || '';
+        if (!locatePlanMove(id,point)) chooseMovement(id,point || undefined);
         return;
       }
       const sportBtn = event.target.closest('[data-plan-sport]');
