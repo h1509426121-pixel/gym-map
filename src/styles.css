@@ -897,7 +897,8 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 @media(min-width:720px){.health-card{padding:18px}.header h1{font-size:1.6rem}}
 
 /* Daily actions remain visible and easy to operate with one hand. */
-.journal-type-switch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:3px;background:var(--soft);border-radius:10px;flex:1;min-width:0}
+.journal-type-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:3px;background:var(--soft);border-radius:10px;flex:1;min-width:0}
+.journal-type-switch:has([data-set-kind="unknown"]:not([hidden])){grid-template-columns:repeat(3,minmax(0,1fr))}
 .journal-type-switch button{min-height:44px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--muted);font-size:.85rem;font-weight:600;white-space:nowrap}
 .journal-type-switch button[aria-pressed="true"]{background:var(--surface);border-color:var(--line);color:var(--ink)}
 .journal-repeat-set{min-height:44px;text-align:left;width:100%;white-space:normal;overflow-wrap:anywhere}
