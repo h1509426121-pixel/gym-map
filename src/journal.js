@@ -1148,28 +1148,33 @@
       saveCustomDay,
       resetCustomPlan,
       weekProgress: weekProgressFor,
-      onStartMove(moveId, pointId) {
+      onStartMove(moveId, pointId, recordDate = localDate()) {
+        if (recordDate > localDate()) return;
         showPane('log');
+        day = recordDate;
         followsToday = day === localDate();
         chooseMovement(moveId, pointId || undefined);
       },
-      onOpenLog() {
+      onOpenLog(recordDate = localDate()) {
+        if (recordDate > localDate()) return;
         showPane('log');
-        followsToday = day === localDate();
+        changeDate(recordDate, recordDate === localDate());
         pickerPoint = null;
         if (canRecord()) openPicker();
       },
-      onOpenSport(suggestedName) {
+      onOpenSport(suggestedName, recordDate = localDate()) {
+        if (recordDate > localDate()) return;
         showPane('log');
+        changeDate(recordDate, recordDate === localDate());
         openSportForm(suggestedName);
       },
       onOpenBody() {
         showPane('measurements');
         measurements.render();
       },
-      pointForMove: (id, pointId) => planPointFor(id, pointId, localDate()),
-      onLocateMove(moveId, pointId) {
-        locatePlanMove(moveId, pointId, localDate());
+      pointForMove: (id, pointId, recordDate = localDate()) => planPointFor(id, pointId, recordDate),
+      onLocateMove(moveId, pointId, recordDate = localDate()) {
+        if (recordDate <= localDate()) locatePlanMove(moveId, pointId, recordDate);
       },
       onShowMapCategory(category) {
         element.dispatchEvent(new CustomEvent('filter-muscle', { detail: { category } }));
