@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f6f7fa">
-  <meta name="easy-pro-version" content="3.2.3">
+  <meta name="easy-pro-version" content="3.3.0">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -1161,12 +1161,80 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 .journal-mode-options{min-width:0;color:var(--muted);font-size:.875rem}
 .journal-mode-options summary{cursor:pointer;padding:8px 0}
 .journal-mode-options .journal-mode-row{margin-top:6px}
+/* 3.3 Scheme C: semantic surfaces and normal-flow shell. */
+:root,:root[data-theme="light"]{color-scheme:light;--bg-canvas:#f5f7fa;--bg-surface-1:#fff;--bg-surface-2:#eef2f6;--bg-surface-3:#e2e8f0;--text-primary:#192334;--text-secondary:#5c6b7f;--text-tertiary:#59687b;--accent-primary:#2456a5;--accent-primary-active:#194485;--accent-on-primary:#fff;--accent-soft:#e8f0ff;--accent-link:#2456a5;--profile-active-bg:#192334;--profile-active-text:#fff;--color-success:#076c46;--color-warning:#985000;--color-danger:#ad3545;--border-subtle:#e5e9ef;--border-strong:#d5dce5;--control-border:#78879b;--focus-ring:#2456a5;--disabled-bg:#e2e8f0;--disabled-text:#5c6b7f;--overlay:#19233470;--color-success-bg:#e7f5ed;--color-warning-bg:#fff2df;--color-danger-bg:#fff0f2}
+:root[data-theme="dark"]{color-scheme:dark;--bg-canvas:#0e131a;--bg-surface-1:#161d27;--bg-surface-2:#1f2937;--bg-surface-3:#2a3647;--text-primary:#f1f5f9;--text-secondary:#a1afc1;--text-tertiary:#a1afc1;--accent-primary:#4c8bf5;--accent-primary-active:#6298f5;--accent-on-primary:#0e131a;--accent-soft:#23354f;--accent-link:#92baff;--profile-active-bg:#e2e8f0;--profile-active-text:#0f172a;--color-success:#10b981;--color-warning:#f59e0b;--color-danger:#f87171;--border-subtle:#2a3647;--border-strong:#435369;--control-border:#8494a9;--focus-ring:#92baff;--disabled-bg:#2a3647;--disabled-text:#a1afc1;--overlay:#0009;--color-success-bg:#173c34;--color-warning-bg:#3a2b18;--color-danger-bg:#3a2028}
+@media(prefers-color-scheme:dark){:root[data-theme="system"]{color-scheme:dark;--bg-canvas:#0e131a;--bg-surface-1:#161d27;--bg-surface-2:#1f2937;--bg-surface-3:#2a3647;--text-primary:#f1f5f9;--text-secondary:#a1afc1;--text-tertiary:#a1afc1;--accent-primary:#4c8bf5;--accent-primary-active:#6298f5;--accent-on-primary:#0e131a;--accent-soft:#23354f;--accent-link:#92baff;--profile-active-bg:#e2e8f0;--profile-active-text:#0f172a;--color-success:#10b981;--color-warning:#f59e0b;--color-danger:#f87171;--border-subtle:#2a3647;--border-strong:#435369;--control-border:#8494a9;--focus-ring:#92baff;--disabled-bg:#2a3647;--disabled-text:#a1afc1;--overlay:#0009;--color-success-bg:#173c34;--color-warning-bg:#3a2b18;--color-danger-bg:#3a2028}}
+:root,:root[data-theme="light"],:root[data-theme="dark"],:root[data-theme="system"]{
+--ink:var(--text-primary);--app-bg:var(--bg-canvas);--surface:var(--bg-surface-1);--soft:var(--bg-surface-2);--muted:var(--text-secondary);--line:var(--border-strong);--accent:var(--accent-link);--accent-hover:var(--accent-primary-active);--tint:var(--accent-soft);--danger:var(--color-danger)}
+body{font-variant-numeric:tabular-nums}
+.easy-title-row{min-width:0;gap:6px}.easy-title-row h1{font-size:1.5rem;flex:none}
+.easy-header-actions{display:flex;align-items:center;justify-content:flex-end;gap:4px;min-width:0}
+.easy-settings-button,.easy-sync-summary{min-height:44px}
+.easy-sync-summary{min-width:0;max-width:100%;border:0;background:transparent;color:var(--muted);font-size:.75rem;padding:4px 6px;overflow-wrap:anywhere}
+.easy-sync-summary[data-state="synced"]{color:var(--color-success)}.easy-sync-summary[data-state="error"],.easy-sync-summary[data-state="offline"]{color:var(--color-warning)}
+.easy-app-settings[open]{display:grid;grid-template-rows:auto minmax(0,1fr);gap:8px;overflow:hidden;max-height:min(90dvh,760px);height:min(90dvh,760px);padding:12px}
+.easy-app-settings .journal-picker-head{min-width:0;flex-shrink:0}
+.easy-settings-scroll{min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;display:block;padding:0 2px 12px}
+.easy-settings-scroll>.journal-card{display:block;position:static;height:auto;min-height:0;margin:0 0 12px;overflow-wrap:anywhere}
+.easy-settings-scroll .journal-sync{margin:0 0 12px;padding:12px;background:var(--soft);border-radius:10px}
+.easy-settings-scroll summary,.easy-settings-scroll button{min-height:44px}
+.easy-settings-scroll pre{max-height:none;overflow-wrap:anywhere}.easy-settings-scroll input,.easy-settings-scroll select,.easy-settings-scroll textarea{max-width:100%;border-color:var(--control-border)}
+.easy-app-settings::backdrop{background:var(--overlay)}
+.journal-primary,.primary-button,.plan-next-move,#journal-open-picker,.health-card .health-add-food>summary{background:var(--accent-primary);color:var(--accent-on-primary)}
+.journal-primary:not(:disabled):hover,.primary-button:not(:disabled):hover{background:var(--accent-primary-active);color:var(--accent-on-primary)}
+.journal-person-dock .journal-profile-choices button[aria-pressed="true"],.journal-dock-people button[aria-pressed="true"]{background:var(--profile-active-bg);color:var(--profile-active-text);border-color:var(--profile-active-bg)}
+.journal-single-person{display:flex;align-items:center;justify-content:center;min-height:48px;background:var(--profile-active-bg);color:var(--profile-active-text);border-radius:10px;font-weight:700;overflow-wrap:anywhere}
+.journal-person-dock .journal-profile-choices button{white-space:normal;overflow-wrap:anywhere;font-size:1rem;min-height:48px}
+.journal-person-dock .journal-people-manage,.journal-person-dock .journal-person-select{min-height:48px}
+.journal-log-actions .journal-quiet,.plan-banner-head>.journal-quiet,.plan-alternate,.journal-day-moves button,.easy-rest button{min-height:44px}
+.plan-today-progress progress{height:4px}.plan-move-tile .plan-move-mark{color:var(--muted)}.plan-move-tile[data-complete="true"] .plan-move-mark{color:var(--color-success)}
+.journal input:not([type=checkbox]):not([type=radio]),.journal select,.journal textarea,#search{border-color:var(--control-border)}
+.journal-plusminus input{border:0!important}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,textarea:focus-visible{outline-color:var(--focus-ring)}
+.journal-primary:active,.primary-button:active{transform:none}
+.journal-card,.journal-plan-banner{box-shadow:none;border-color:var(--border-subtle)}
+.journal-feedback[data-state="success"]{color:var(--color-success)}.journal-history-meta{color:var(--text-secondary)}
+.health-metric-action{display:grid;min-width:0;min-height:44px;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;color:var(--ink);padding:10px 4px;overflow-wrap:anywhere}
+.health-metric-action:active{background:var(--tint)}.health-metric-action .health-number{color:var(--ink)}
+.health-quick-nav{display:flex;justify-content:flex-start}.health-quick-nav button{padding-inline:12px}
+.map-panel{height:100%;min-height:0;display:block;overflow-y:auto;overscroll-behavior:contain;padding-bottom:12px}
+.map-search{margin-bottom:8px}.map-card{display:block;min-width:0}.map-card .stage{width:100%;height:auto;aspect-ratio:1920/1145;max-height:52dvh;min-height:120px}
+.map-controls{min-height:48px}.map-card #details{position:static;max-height:none;overflow:visible}
+.journal-scroll{min-height:0;min-width:0;overflow-x:hidden}
+.journal[data-recording="true"][data-pane="log"] .journal-day-moves{max-height:none;overflow-x:auto;overflow-y:hidden}
+#journal-save-set{white-space:normal;overflow-wrap:anywhere;min-height:48px}
+.journal-device-note{display:none}
+@media(max-width:360px){.app{padding-inline:calc(12px + var(--safe-left)) calc(12px + var(--safe-right))}.easy-title-row h1{font-size:1.4rem}.easy-header-actions{gap:0}.easy-sync-summary{font-size:.7rem}.easy-settings-button{padding-inline:4px}.health-date-line{flex-wrap:wrap}}
+@media(max-height:500px) and (orientation:landscape){.map-panel{min-height:0}.map-card .stage{max-height:46dvh}.easy-app-settings[open]{height:90dvh;max-height:90dvh}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+/* Scheme C second batch: shared person footer and progressive disclosure. */
+.app{grid-template-rows:auto minmax(0,1fr) auto}
+.app:has(.easy-update-notice:not([hidden])){grid-template-rows:auto auto minmax(0,1fr) auto}
+.app>.journal-person-dock{width:100%;max-width:65rem;margin-inline:auto;min-height:56px}
+.journal{grid-template-rows:minmax(0,1fr) auto}
+.journal-person-dock select{width:100%;min-width:0;border:1px solid var(--control-border);border-radius:10px;padding:6px;background:var(--tint);color:var(--ink)}
+.journal-profile-manager input,.journal-profile-manager select{width:100%;min-width:0;min-height:44px;padding:8px;border:1px solid var(--control-border);border-radius:10px;background:var(--surface);color:var(--ink)}
+.journal-profile-manager .journal-inline-form{grid-template-columns:minmax(0,1fr)}
+.journal-profile-manager .journal-profile-row{overflow-wrap:anywhere}
+.journal-history-entry{display:block}.journal-history-row-menu{width:100%;min-width:0}
+.journal-history-row-menu summary,.journal-history-more summary,.journal-export-panel summary,.plan-insight>summary,.plan-overview-card>summary{cursor:pointer;min-height:44px;padding:10px 4px;line-height:1.4;color:var(--ink);font-weight:650;overflow-wrap:anywhere}
+.journal-history-row-menu summary{font-weight:500}.journal-history-row-menu .journal-actions{justify-content:flex-end}
+.journal-history-row-menu button,.journal-history-more button,.journal-export-panel button{min-height:44px}
+.journal-history-more summary{font-size:.8rem;color:var(--accent)}
+.journal-history-group-head{flex-wrap:wrap}.journal-history-group-head h3{min-width:0;overflow-wrap:anywhere}
+.plan-insight-copy{margin-top:8px}.plan-overview-card>summary{margin-bottom:6px}
+.map-record-context{margin:6px 0;color:var(--muted);overflow-wrap:anywhere}
+#search-results{position:static;max-width:none;max-height:220px;overflow:auto}
+.map-panel .details-grabber{display:none}
+@media(max-width:40rem){.easy-app-settings[open]{width:100%;max-width:none;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0;padding:calc(12px + env(safe-area-inset-top,0px)) calc(12px + var(--safe-right)) calc(8px + env(safe-area-inset-bottom,0px)) calc(12px + var(--safe-left))}}
+@media(max-height:500px) and (orientation:landscape){.app>.journal-person-dock{min-height:48px}.journal-person-dock .journal-profile-choices button,.journal-person-dock .journal-person-select,.journal-person-dock .journal-people-manage{min-height:44px}}
   </style>
 </head>
 <body>
   <div class="app">
     <header class="header">
-      <div class="easy-title-row"><h1>Easy Pro</h1><button type="button" id="easy-open-settings" class="easy-settings-button" aria-label="软件设置与版本"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg><span>设置</span></button></div>
+      <div class="easy-title-row"><h1>Easy Pro</h1><div class="easy-header-actions"><button type="button" id="easy-sync-summary" class="easy-sync-summary" aria-label="训练与体测同步详情">同步未确认</button><button type="button" id="easy-open-settings" class="easy-settings-button" aria-label="软件设置与版本"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg><span>设置</span></button></div></div>
       <nav class="view-switch" aria-label="健身房功能">
         <button id="view-journal" type="button" aria-controls="journal" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="9" width="4" height="6" rx="1"/><rect x="17" y="9" width="4" height="6" rx="1"/><path d="M7 12h10M2 12h1m18 0h1M8 7v10m8-10v10"/></svg><span>今日</span></button>
         <button id="view-plan" type="button" aria-controls="journal" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4m8-4v4M4 10h16m-11 5h2m3 0h2"/></svg><span>计划</span></button>
@@ -1690,7 +1758,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
                     <span id="details-name-status" hidden>名称待核</span>
                   </div>
                   <h2 id="details-title" tabindex="-1"></h2>
-                  <p id="details-location" class="map-location"></p>
+                  <p id="details-location" class="map-location"></p><p id="details-record-context" class="map-record-context journal-history-meta" hidden></p>
                 </div>
                 <button id="close-details" type="button" aria-label="关闭器械详情">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
@@ -1726,11 +1794,13 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
   </div>
   <dialog id="easy-settings-dialog" class="journal-picker easy-app-settings" aria-labelledby="easy-settings-title">
     <div class="journal-picker-head"><h2 id="easy-settings-title">Easy Pro 设置</h2><button type="button" class="journal-quiet" id="easy-close-settings">关闭</button></div>
-    <section class="journal-card"><h3>软件版本</h3><p class="journal-history-meta">启动及返回前台立即检查，前台每30秒检查；后台暂停，安全时自动更新。</p><p id="easy-version-label" class="journal-history-meta"></p><p id="easy-offline-label" class="journal-history-meta"></p><button type="button" class="journal-quiet" id="easy-check-update">检查在线版本</button><button type="button" class="journal-quiet" id="easy-reload" hidden>重新加载软件</button><p id="easy-version-status" role="status"></p></section>
+    <div class="easy-settings-scroll" id="easy-settings-scroll">
+    <section class="journal-card"><h3>软件版本</h3><details><summary>更新机制</summary><p class="journal-history-meta">启动及返回前台检查，前台定期检查；后台暂停，安全时自动更新。</p></details><p id="easy-version-label" class="journal-history-meta"></p><p id="easy-offline-label" class="journal-history-meta"></p><button type="button" class="journal-quiet" id="easy-check-update">检查在线版本</button><button type="button" class="journal-quiet" id="easy-reload" hidden>重新加载软件</button><p id="easy-version-status" role="status"></p></section>
     <section class="journal-card"><h3>训练偏好</h3><label for="easy-theme">界面外观</label><select id="easy-theme"><option value="light">浅色</option><option value="dark">深色</option><option value="system">跟随系统</option></select><br><label for="easy-rest-duration">组间休息计时（本机）</label><select id="easy-rest-duration"><option value="0">关闭自动计时</option><option value="60">60 秒</option><option value="90">90 秒</option><option value="120">120 秒</option><option value="180">180 秒</option></select><p class="journal-history-meta">每位训练人拥有独立倒计时；保存新的一组后自动开始。</p></section>
     <section class="journal-card"><details id="easy-diagnostic-panel"><summary>系统诊断与恢复</summary><p class="journal-history-meta">报告仅包含技术状态，不包含训练明细、姓名、访问口令或密钥。</p><pre id="easy-diagnostic-report" class="easy-diagnostic-report"></pre><div class="journal-actions"><button type="button" class="journal-quiet" id="easy-diagnostic-refresh">刷新诊断</button><button type="button" class="journal-quiet" id="easy-diagnostic-copy">复制报告</button><button type="button" class="journal-quiet" id="easy-recover">恢复最近稳定程序</button><button type="button" class="journal-quiet" id="easy-persist">申请持久存储</button></div><p id="easy-diagnostic-status" role="status" class="journal-history-meta"></p></details></section>
     <section class="journal-card"><details id="easy-trash-panel"><summary>训练组回收站（本机30天）</summary><p class="journal-history-meta">仅包含本设备单独删除或撤销的训练组。恢复将新建一条记录，不覆盖云端原记录。跨设备删除及批量纠正不在此回收站内。</p><div id="easy-trash-list"></div><p id="easy-trash-status" class="journal-history-meta" role="status"></p></details></section>
     <section class="journal-card"><h3>本机数据备份</h3><p class="journal-history-meta">包含当前设备的训练缓存、身体、健康、器械记忆及待同步记录。复制或保存到你自己的文件夹。备份不代表云端已经完整同步。换机时先确认训练云端同步，再恢复本机健康、器械设置和草稿；恢复只补充缺失项目，保留已有数据。</p><div class="journal-actions"><button id="easy-backup-copy" type="button" class="journal-quiet">复制 JSON 备份</button><button id="easy-backup-download" type="button" class="journal-quiet">保存 JSON 文件</button></div><p id="easy-backup-status" role="status" class="journal-history-meta"></p><details id="easy-snapshot-panel"><summary>本机自动快照</summary><p class="journal-history-meta">在此设备的独立 IndexedDB 中保留最近7份有变化的本机备份；卸载或清理应用数据仍可能丢失，请另外保存 JSON 文件。</p><p id="easy-snapshot-status" role="status" class="journal-history-meta"></p><label for="easy-snapshot-list">快照</label><select id="easy-snapshot-list"></select><button type="button" class="journal-quiet" id="easy-snapshot-create">立即生成快照</button><button type="button" class="journal-quiet" id="easy-snapshot-restore">读取到恢复预览</button><button type="button" class="journal-quiet" id="easy-snapshot-copy">复制快照</button></details><details id="easy-restore-panel"><summary>从备份恢复本机数据</summary><p class="journal-history-meta">不会覆盖现有记录，也不会自动上传旧训练记录或重放删除操作。请保留原始备份，供核对未同步训练。</p><label for="easy-restore-input">粘贴备份 JSON</label><textarea id="easy-restore-input" rows="5" placeholder="粘贴复制的备份"></textarea><label for="easy-restore-file">或选择备份文件</label><input id="easy-restore-file" type="file" accept=".json,application/json"><button class="journal-quiet" id="easy-restore-preview" type="button">检查可恢复项目</button><p id="easy-restore-status" role="status" class="journal-history-meta"></p><button class="journal-primary" id="easy-restore-apply" type="button" hidden>仅补充缺失项目</button><button class="journal-quiet" id="easy-restore-pending" type="button" hidden>查看待同步训练对账材料</button><button class="journal-quiet" id="easy-restore-reload" type="button" hidden>重新加载查看数据</button></details><textarea id="easy-backup-text" aria-label="可手动复制的备份文本" rows="5" readonly hidden></textarea></section>
+    </div>
   </dialog>
   <!-- 器械数据和定位边界在此维护。id、displayCode 对应原图的 id、data-code。 -->
   <script type="application/json" id="equipment-data">
@@ -3474,7 +3544,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
             <h2 id="journal-measurements-title" tabindex="-1">身体数据</h2>
             <p class="journal-history-meta" id="measure-person"></p>
           </div>
-          <span class="journal-badge" id="measure-sync-badge">${writeEntry ? '云端同步 · 本地缓存' : '仅保存在此浏览器'}</span>
+          <span class="journal-badge" id="measure-sync-badge">${writeEntry ? '本机保存 · 训练与体测同步见顶部' : '仅保存在此浏览器'}</span>
         </div>
         <form class="journal-form" id="measure-form">
           <div class="journal-field">
@@ -4178,8 +4248,8 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
     onLocateMove,
   }) {
     element.innerHTML = `
-      <section class="journal-card plan-insight" id="plan-insight" aria-labelledby="plan-insight-title">
-        <h3 id="plan-insight-title">${sharedOverview.title}</h3>
+      <details class="journal-card plan-insight" id="plan-insight" aria-labelledby="plan-insight-title">
+        <summary id="plan-insight-title">${sharedOverview.title}</summary>
         <div id="plan-insight-copy" class="plan-insight-copy">
           ${sharedOverview.paragraphs.map(text => `<p>${text}</p>`).join('')}
         </div>
@@ -4193,7 +4263,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
             <p class="plan-safety-note">${sharedOverview.safetyNotice}</p>
           </div>
         </details>
-      </section>
+      </details>
       <section class="journal-card plan-day-card" aria-labelledby="plan-day-title">
         <div class="plan-week-strip" id="plan-week-strip" role="tablist" aria-label="选择星期"></div>
         <div id="plan-day-body" class="plan-day-body">
@@ -4213,16 +4283,15 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
           <div id="plan-quick-actions" class="plan-free-actions"></div>
         </div>
       </section>
-      <section class="journal-card plan-overview-card" aria-labelledby="plan-overview-heading">
-        <div class="journal-card-head">
+      <details class="journal-card plan-overview-card" aria-labelledby="plan-overview-heading">
+        <summary id="plan-overview-heading">周一到周日一览</summary><div class="journal-card-head">
           <div>
-            <h3 id="plan-overview-heading">周一到周日一览</h3>
             <p class="journal-history-meta" id="plan-overview-meta"></p>
           </div>
           <button class="journal-quiet" type="button" id="plan-reset-template" hidden>恢复 V3.0 推荐模板</button>
         </div>
         <div id="plan-overview-list" class="plan-overview-list"></div>
-      </section>
+      </details>
       <dialog class="journal-picker journal-plan-dialog" id="plan-editor" aria-labelledby="plan-editor-title">
         <div class="journal-picker-head">
           <h2 id="plan-editor-title">编辑当天计划</h2>
@@ -4990,7 +5059,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
         <div class="journal-sync-row">
           <div>
             <p class="journal-sync-status" id="journal-sync-status" role="status"></p>
-            <p class="journal-history-meta" id="journal-sync-detail" hidden></p>
+            <p class="journal-history-meta" id="journal-sync-detail" hidden></p><p class="journal-history-meta">训练与体测同步 · 健康仅本机</p>
           </div>
           <div class="journal-sync-actions">
             <button class="journal-quiet" type="button" id="journal-sync-now">立即同步</button>
@@ -5160,11 +5229,11 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
           <select id="journal-history-movement" aria-label="按动作筛选历史" hidden></select>
         </div>
         <div id="journal-history"></div>
-        <div class="journal-actions journal-export">
+        <details class="journal-export-panel"><summary>导出 / 分享</summary><div class="journal-actions journal-export">
           <button class="journal-quiet" type="button" id="journal-copy-day">复制当天记录</button>
           <button class="journal-quiet" type="button" id="journal-export-day">导出当天 CSV</button>
           <button class="journal-quiet" type="button" id="journal-export-all">导出此人全部日期 CSV</button>
-        </div>
+        </div></details>
         <p class="journal-feedback" role="status" id="journal-export-feedback" aria-live="polite"></p>
         <div class="journal-field" id="journal-copy-fallback" hidden>
           <label for="journal-copy-text">可手动复制当天记录</label>
@@ -5244,7 +5313,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
     scroll.append(...element.childNodes);
     element.append(scroll);
 
-    const get = name => element.querySelector('#journal-' + name);
+    const get = name => element.querySelector('#journal-' + name) ?? document.getElementById('journal-'+name);
     const controls = Object.fromEntries([
       'profile', 'mode', 'weight', 'reps', 'last', 'history', 'feedback',
       'save-set', 'entry-heading', 'cancel-edit', 'set-form', 'profile-form', 'profile-name',
@@ -5260,7 +5329,9 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
     ].map(name => [name, get(name)]));
     const dock = get('entry-dock');
     const personDock = get('person-dock');
-    element.append(personDock);
+    document.querySelector('.app').append(personDock);
+    document.body.append(get('profile-manager'));
+    document.getElementById('easy-settings-scroll')?.prepend(get('sync'));
     const compact = window.matchMedia('(max-width: 41.99rem)');
 
     function updateKeyboardInset() {
@@ -5276,7 +5347,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
     function placeRecordActions() {
       const destination = compact.matches ? element : get('actions-slot');
       if (dock.parentElement !== destination) {
-        if (destination === element) element.insertBefore(dock, personDock);
+        if (destination === element) element.append(dock);
         else destination.append(dock);
       }
       updateKeyboardInset();
@@ -5412,7 +5483,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
           <div id="health-summary" class="health-summary" aria-live="polite"></div>
           <div id="health-macros-extra" class="health-summary health-secondary-metrics" aria-label="其他营养指标"></div>
           <p id="health-action" class="health-advice"></p><p id="health-activity-today" class="journal-history-meta"></p>
-          <div class="health-quick-nav" aria-label="快速记录"><button type="button" class="journal-quiet" data-health-jump="water-card">记饮水</button><button type="button" class="journal-quiet" data-health-jump="food-card">记饮食</button><button type="button" class="journal-quiet" data-health-jump="sleep-card">记睡眠</button><button type="button" class="journal-quiet" id="health-quick-body">记身体</button></div>
+          <div class="health-quick-nav" aria-label="身体记录"><button type="button" class="journal-quiet" id="health-quick-body">记身体数据</button></div><p class="journal-history-meta">— 表示未记录；点击摘要可前往相应录入区。</p>
           <p id="health-error" class="journal-feedback" role="status"></p><div id="health-toast" class="health-toast" aria-hidden="true" hidden></div>
           <details id="health-settings"><summary>个人目标设置</summary>
             <form id="health-profile" class="health-fields">
@@ -5437,7 +5508,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
         <section class="journal-card health-card" id="health-water-card">
           <div class="journal-card-head"><h3>饮水</h3><span class="journal-history-meta" id="health-day-note"></span></div>
           <div class="health-water"><div><div id="health-water-count" class="health-water-count">未记录</div><progress id="health-water-progress" class="health-progress" max="100" value="0" aria-label="基础饮水参考进度" hidden></progress></div><div class="health-water-actions">
-            <button type="button" data-water="100" class="journal-quiet">＋100</button><button type="button" data-water="250" class="journal-quiet">＋250</button><button type="button" data-water="500" class="journal-quiet">＋500</button><button type="button" data-water="555" class="journal-quiet">＋555</button><button type="button" id="health-undo" class="journal-quiet">撤销</button></div></div>
+            <button type="button" data-water="100" class="journal-quiet">＋100</button><button type="button" data-water="250" class="journal-quiet">＋250</button><button type="button" data-water="500" class="journal-quiet">＋500</button><button type="button" data-water="555" class="journal-quiet">＋555</button><button type="button" id="health-custom-water" data-water="0" class="journal-quiet" hidden></button><button type="button" id="health-undo" class="journal-quiet">撤销</button></div></div><details class="health-compact-detail"><summary>常用杯量</summary><form id="health-water-pref" class="health-inline-form"><label for="health-water-capacity">容量（ml）</label><div><input id="health-water-capacity" type="number" min="1" max="2000" step="1" inputmode="numeric" placeholder="例如 350"><button type="submit" class="journal-quiet">记住容量</button></div><p class="journal-history-meta">仅保存个人快捷容量，不添加饮水记录。留空清除。</p></form></details>
 
         </section>
         <section class="journal-card health-card" id="health-food-card">
@@ -5486,7 +5557,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       for(const ev of ['input','change']){el('profile').addEventListener(ev,()=>{if(active)profileDrafts.set(active,captureFields(el('profile')));});el('sleep-form').addEventListener(ev,()=>{if(active&&selectedDay)sleepDrafts.set(manualKey(),captureFields(el('sleep-form')));});}
       const manualKey=()=>JSON.stringify([active,selectedDay]);
       function rememberManual(id){if(!active||!selectedDay)return;const draft=manualDrafts.get(manualKey())||{};draft[id]=el('log-'+id).value;manualDrafts.set(manualKey(),draft);}
-      function forgetManual(id){const k=manualKey(),draft=manualDrafts.get(k);if(!draft)return;delete draft[id];if(!Object.keys(draft).length)manualDrafts.delete(k);}
+      function forgetManual(id){const k=manualKey(),draft=manualDrafts.get(k);if(!draft)return;const next={...draft};delete next[id];if(!Object.keys(next).length)manualDrafts.delete(k);else manualDrafts.set(k,next);}
       const safe = n => typeof n === 'number' && Number.isFinite(n);
       const fmt = n => Math.round(n*10)/10 + '';
       function load() {
@@ -5563,12 +5634,13 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
         el('basis').textContent=current?'当前依据：BMI '+fmt(current.bmi)+' · 基础代谢约 '+current.bmr+' kcal · 维持约 '+current.maintenance+' kcal · 目标 '+current.energy+' kcal。按出生年份估算年龄 '+current.ageEstimate+' 岁（生日误差最多1岁）及活动系数。':'可直接记录；按需填写出生年份等资料，计算个人参考目标。';
         const saved=records()[selectedDay],target=saved?.target??(selectedDay===localDate()?current:null),v=saved?.values||{},summary=el('summary'),extra=el('macros-extra');summary.replaceChildren();extra.replaceChildren();
         for(const [id,label,unit] of metrics.slice(0,6)){
-          const value=v[id],r=rangeFor(id,target),item=node('div','health-metric');
+          const value=v[id],r=rangeFor(id,target),item=node('button','health-metric health-metric-action');
+          item.type='button';item.dataset.healthJump=id==='water'?'water-card':id==='sleep'?'sleep-card':'food-card';
           item.dataset.metric=id;
           item.append(node('span','journal-history-meta',label),node('strong','health-number',safe(value)?fmt(value):'—'),node('small','journal-history-meta',safe(value)?unit:'未记录'));
           if(r&&r.every(safe)){item.append(node('small','journal-history-meta','参考 '+(r[0]===r[1]?fmt(r[0]):fmt(r[0])+'–'+fmt(r[1]))+' '+unit));
             if(safe(value))item.append(node('small','health-status',value<r[0]?'距参考下限 '+fmt(r[0]-value)+' '+unit:value>r[1]?(id==='water'?'已达基础参考':'超出参考范围'):'在参考范围内'));
-          }else item.append(node('small','journal-history-meta','无当日目标'));(['carb','fat'].includes(id)?extra:summary).append(item);
+          }else if(target)item.append(node('small','journal-history-meta','无当日目标'));(['carb','fat'].includes(id)?extra:summary).append(item);
         }
         for(const [id,,unit] of metrics){const r=rangeFor(id,target);el('target-'+id).textContent=r&&r.every(safe)?'参考 '+(r[0]===r[1]?fmt(r[0]):fmt(r[0])+'–'+fmt(r[1]))+' '+unit:'';}
         const d=selectedDay||localDate(),plan=GymPlans.getDayPlan(person(),customDaysFor(active),GymPlans.weekdayNumber(d)),sets=data.sets.filter(x=>x.profileId===active&&x.day===d),sports=data.sports.filter(x=>x.profileId===active&&x.day===d);
@@ -5636,8 +5708,11 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
         }
         for(const [id,label,unit] of [['bodyFat','体脂率','%'],['skeletalMuscle','骨骼肌量','kg'],['waist','腰围','cm']]){const values=all.filter(x=>x.day>=window[0].day&&safe(x[id]));trend.append(node('p','health-review-line',label+' · '+(values.length?fmt(values.at(-1)[id])+unit+'（'+values.at(-1).day+'）'+(values.length>1?'；首末差 '+fmt(values.at(-1)[id]-values[0][id])+unit:''):'未记录')));}
       }
+      const waterPrefKey=()=>JSON.stringify(['water-capacity',active]);
+      function renderWaterPref(){const amount=readConvenience()[waterPrefKey()],button=el('custom-water');const valid=Number.isInteger(amount)&&amount>=1&&amount<=2000;button.hidden=!valid||[100,250,500,555].includes(amount);button.dataset.water=valid?String(amount):'0';button.textContent=valid?'＋'+amount:'';el('water-capacity').value=valid?String(amount):'';}
+      el('water-pref').addEventListener('submit',e=>{e.preventDefault();if(!active||person()?.id!==active||!canRecord())return;const field=el('water-capacity'),amount=field.value===''?null:field.valueAsNumber;if(amount!==null&&(!Number.isInteger(amount)||amount<1||amount>2000))return;if(writeConvenience(waterPrefKey(),amount)){renderWaterPref();message('常用容量已记住，尚未记录饮水。');}else message('容量设置未保存。',true);});
       function updateWater() { const raw=el('log-water').value,saved=dayRow()?.values?.water;el('water-count').textContent=raw===''?'未记录':raw+' ml'+(safe(saved)&&Number(raw)===saved?'':' · 未保存');el('undo').disabled=!waterUndo;el('undo').hidden=!waterUndo; }
-      function loadDay() {const row=records()[selectedDay]?.values||{};for(const [id] of metrics)el('log-'+id).value=safe(row[id])?String(row[id]):'';const draft=manualDrafts.get(manualKey());if(draft){for(const [id,value] of Object.entries(draft))el('log-'+id).value=value;el('manual-details').open=true;}waterUndo=null;mealUndo=null;el('sleep-hours').value=el('log-sleep').value;resetFood(false);restoreFood();const sd=dayRow()?.sleepDetails;el('bed').value=sd?.bed||'';el('wake').value=sd?.wake||'';el('awake').value=sd?.awake??0;restoreFields(sleepDrafts.get(manualKey()));renderMeals();renderSleep();el('day-note').textContent=selectedDay===localDate()?'今天 · 数据留空可稍后补录':'历史记录 · 保留原目标快照';updateWater();renderTargets();}
+      function loadDay() {const row=records()[selectedDay]?.values||{};for(const [id] of metrics)el('log-'+id).value=safe(row[id])?String(row[id]):'';const draft=manualDrafts.get(manualKey());if(draft){for(const [id,value] of Object.entries(draft))el('log-'+id).value=value;el('manual-details').open=true;}waterUndo=null;mealUndo=null;el('sleep-hours').value=el('log-sleep').value;resetFood(false);restoreFood();const sd=dayRow()?.sleepDetails;el('bed').value=sd?.bed||'';el('wake').value=sd?.wake||'';el('awake').value=sd?.awake??0;restoreFields(sleepDrafts.get(manualKey()));renderMeals();renderSleep();el('day-note').textContent=selectedDay===localDate()?'今天 · 数据留空可稍后补录':selectedDay+' · 历史补录';renderWaterPref();updateWater();renderTargets();}
       function history() {
         const target=el('history');target.replaceChildren();
         const start=new Date(localDate()+'T12:00:00');start.setDate(start.getDate()-6);
@@ -5667,14 +5742,14 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       el('log').addEventListener('submit',e=>{e.preventDefault();const values={},totals=totalMeals(meals());for(const [id] of metrics){const input=el('log-'+id);if(input.value!==''&&safe(input.valueAsNumber))values[id]=input.valueAsNumber;}
         for(const [id] of macros){if(meals().length){if(values[id]==null)values[id]=totals[id];if(values[id]+.11<totals[id]){message('当天总量不能低于已登记餐食，请先修改餐食。',true);return;}}}
         const details=values.sleep===dayRow()?.values?.sleep?dayRow()?.sleepDetails:null;
-        if(persistValues(values,{sleepDetails:details})){manualDrafts.delete(manualKey());waterUndo=null;mealUndo=null;for(const [id] of macros)el('log-'+id).value=safe(values[id])?values[id]:'';el('sleep-hours').value=el('log-sleep').value;updateWater();renderMeals();message('当天健康记录已保存。');}
+        if(persistValues(values,{sleepDetails:details})){manualDrafts.delete(manualKey());waterUndo=null;mealUndo=null;for(const [id] of macros)el('log-'+id).value=safe(values[id])?values[id]:'';el('sleep-hours').value=el('log-sleep').value;updateWater();renderMeals();message(selectedDay+' 健康记录已保存。');}
       });
-      root.querySelectorAll('[data-water]').forEach(b=>b.addEventListener('click',()=>{const field=el('log-water'),prev=field.value,prior=records()[selectedDay]?.values||{};const base=prev===''?0:field.valueAsNumber;if(!safe(base)||base<0||base+Number(b.dataset.water)>10000){message('请检查饮水记录。',true);return;}const next=base+Number(b.dataset.water);if(persistValues({...prior,water:next})){forgetManual('water');waterUndo={previous:prior.water??null,field:prev};mealUndo=null;field.value=next;updateWater();renderMeals();message('饮水已记录。');}}));
+      root.querySelectorAll('[data-water]').forEach(b=>b.addEventListener('click',()=>{if(b.hidden)return;const field=el('log-water'),prev=field.value,prior=records()[selectedDay]?.values||{};const base=prev===''?0:field.valueAsNumber;if(!safe(base)||base<0||base+Number(b.dataset.water)>10000){message('请检查饮水记录。',true);return;}const next=base+Number(b.dataset.water);if(persistValues({...prior,water:next})){forgetManual('water');waterUndo={previous:prior.water??null,field:prev};mealUndo=null;field.value=next;updateWater();renderMeals();message(selectedDay+' 饮水已记录。');}}));
       el('undo').addEventListener('click',()=>{if(!waterUndo)return;const values={...(records()[selectedDay]?.values||{})};if(waterUndo.previous==null)delete values.water;else values.water=waterUndo.previous;if(persistValues(values)){el('log-water').value=waterUndo.field;const restored=values.water==null?'':String(values.water);if(String(waterUndo.field)!==restored)rememberManual('water');else forgetManual('water');waterUndo=null;updateWater();message('已撤销上次快捷饮水。');}});
       for(const [id] of metrics)el('log-'+id).addEventListener('input',()=>rememberManual(id));
       el('log-sleep').addEventListener('input',()=>{el('sleep-hours').value=el('log-sleep').value;});
       el('sleep-hours').addEventListener('input',()=>{el('log-sleep').value=el('sleep-hours').value;rememberManual('sleep');});
-      el('quick-sleep').addEventListener('submit',e=>{e.preventDefault();const sleep=el('sleep-hours').valueAsNumber;if(!safe(sleep)||sleep<0||sleep>24){message('请填写有效睡眠时长。',true);return;}const prev=dayRow();if(persistValues({...prev?.values,sleep},{sleepDetails:prev?.values?.sleep===sleep?prev?.sleepDetails:null})){forgetManual('sleep');el('log-sleep').value=String(sleep);waterUndo=null;mealUndo=null;updateWater();renderMeals();message('睡眠已保存。');}});
+      el('quick-sleep').addEventListener('submit',e=>{e.preventDefault();const sleep=el('sleep-hours').valueAsNumber;if(!safe(sleep)||sleep<0||sleep>24){message('请填写有效睡眠时长。',true);return;}const prev=dayRow();if(persistValues({...prev?.values,sleep},{sleepDetails:prev?.values?.sleep===sleep?prev?.sleepDetails:null})){forgetManual('sleep');el('log-sleep').value=String(sleep);waterUndo=null;mealUndo=null;updateWater();renderMeals();message(selectedDay+' 睡眠已保存。');}});
       el('log-water').addEventListener('input',()=>{waterUndo=null;updateWater();});
 
       function totalMeals(items){
@@ -5742,7 +5817,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       el('food-form').addEventListener('input',()=>{previewFood();rememberFood();});
       el('food-form').addEventListener('change',rememberFood);
       el('food-form').addEventListener('invalid',e=>{if(e.target.closest('#health-food-nutrition'))el('food-nutrition').open=true;},true);
-      root.querySelectorAll('[data-health-jump]').forEach(btn=>btn.addEventListener('click',()=>{const id=btn.dataset.healthJump;el(id).scrollIntoView({block:'start',behavior:'auto'});if(id==='food-card'){el('food-details').open=true;el('food-name').focus({preventScroll:true});}if(id==='sleep-card')el('sleep-hours').focus({preventScroll:true});}));
+      root.addEventListener('click',e=>{const btn=e.target.closest('[data-health-jump]');if(!btn||!root.contains(btn))return;const id=btn.dataset.healthJump;el(id)?.scrollIntoView({block:'start',behavior:'auto'});if(id==='food-card')el('food-details').open=true;});
       el('quick-body').addEventListener('click',()=>{showPane('measurements');measurements.render();});
       el('recent').addEventListener('change',()=>{if(el('recent').value!==''){const f=recentFoods()[Number(el('recent').value)];if(f)fillFood(f);}});
       el('food-form').addEventListener('submit',e=>{
@@ -5759,7 +5834,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       el('sleep-form').addEventListener('submit',e=>{e.preventDefault();const bed=el('bed').value,wake=el('wake').value,awake=el('awake').valueAsNumber,toMin=s=>{const [h,m]=s.split(':').map(Number);return h*60+m;};const duration=(toMin(wake)-toMin(bed)+1440)%1440-awake;
         if(!safe(duration)||duration<=0){message('请核对入睡、起床及清醒时间。',true);return;}
         const sleep=Math.round(duration/6)/10,values={...(dayRow()?.values||{}),sleep};
-        if(persistValues(values,{sleepDetails:{bed,wake,awake}})){sleepDrafts.delete(manualKey());forgetManual('sleep');el('log-sleep').value=sleep;el('sleep-hours').value=String(sleep);waterUndo=null;mealUndo=null;renderMeals();message('睡眠已保存。');}
+        if(persistValues(values,{sleepDetails:{bed,wake,awake}})){sleepDrafts.delete(manualKey());forgetManual('sleep');el('log-sleep').value=sleep;el('sleep-hours').value=String(sleep);waterUndo=null;mealUndo=null;renderMeals();message(selectedDay+' 睡眠已保存。');}
       });
       el('delete-day').addEventListener('click',()=>{if(!dayRow()||!confirm('仅删除 '+selectedDay+' 的健康记录？训练与身体数据不受影响。'))return;if(savePart('day',dayRow(),null,selectedDay)){manualDrafts.delete(manualKey());foodDrafts.delete(manualKey());sleepDrafts.delete(manualKey());loadDay();history();message('当天健康记录已删除。');}});
 
@@ -5980,6 +6055,8 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       controls.profile.replaceChildren();
       if (!profiles.length) {
         controls.profile.append(node('span', 'journal-history-meta', '请添加训练人'));
+      } else if (profiles.length === 1 && !viewingArchived) {
+        controls.profile.append(node('span','journal-single-person',profiles[0].name));
       } else if (profiles.length <= 3 && !viewingArchived) {
         for (const profile of profiles) {
           const button = rowButton(profile.name, 'profileId', profile.id);
@@ -6199,10 +6276,10 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       const mode=configuredWeightMode()??preferredMode??inUse?.mode??lastDaySets(previous.filter(samePoint)).at(-1)?.mode??'total';
       controls.mode.value=mode;
       const sameDay=activeSets().filter(comparable),prev=lastDaySets(previous.filter(comparable));
-      const sample=sameDay.at(-1)??prev[sameDay.length]??prev.at(-1);
+      const sample=sameDay.at(-1)??prev.at(-1);
       const timed = Boolean(movement(movementId)?.timed);
       populate(sample,mode);
-      if (!timed) controls.reps.value = '12';
+      if (!timed) controls.reps.value = String(Number.isInteger(sameDay.at(-1)?.reps)&&sameDay.at(-1).reps>0?sameDay.at(-1).reps:12);
     }
 
     function renderRepeatSet() {
@@ -6212,6 +6289,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       const complete=last&&last.reps!=null&&(!weighted||last.weight!=null);
       const same=complete&&controls.reps.value!==''&&Number(controls.reps.value)===last.reps
         &&(!weighted||(controls.weight.value!==''&&Number(controls.weight.value)===last.weight));
+      updateSaveLabel();
       repeat.hidden=!complete||Boolean(selectedSet)||same;
       if(last)repeat.textContent='沿用上一组 · '+setText(last);
     }
@@ -6588,7 +6666,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
         if(known){
           const total=moves.reduce((n,x)=>n+x.planned,0),done=moves.reduce((n,x)=>n+Math.min(x.done,x.planned),0);
           const bar=node('div','plan-today-progress');
-          bar.append(node('span','journal-history-meta','已登记 '+moves.reduce((n,x)=>n+x.done,0)+' 组 · 目标参考 '+total+' 组'));
+          bar.append(node('span','journal-history-meta','计划进度 '+done+' / '+total+' 组'+(moves.reduce((n,x)=>n+x.done,0)>done?' · 超额 '+(moves.reduce((n,x)=>n+x.done,0)-done)+' 组':'')));
           const p=node('progress');p.max=total;p.value=done;p.setAttribute('aria-label','今日计划组数登记参考，含未区分热身的记录');bar.append(p);banner.append(bar);
         }
         const next=moves.find(x=>x.planned!==null&&x.done<x.planned);
@@ -6598,7 +6676,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
           if(x.move.pointId)btn.dataset.planPoint=x.move.pointId;
           btn.setAttribute('aria-pressed',String(movementId===(aliases.get(x.move.id)??x.move.id)||movementId===(aliases.get(x.move.altId)??x.move.altId)));
           const complete=x.planned!==null&&x.done>=x.planned;
-          const check=node('span','plan-move-mark',complete?'•':'○');check.setAttribute('aria-hidden','true');
+          const check=node('span','plan-move-mark',complete?'✓':'›');check.setAttribute('aria-hidden','true');
           const label=node('span','plan-move-label');label.append(node('strong',null,x.move.name),node('small',null,String(x.move.target??'')+(x.move.group==='solo'?' · 个人':' · 轮换')));
           const point=planPointFor(x.move.id,x.move.pointId);
           if(point)label.append(node('small','easy-equipment-code',point.code ?? point.displayCode ?? point.name));
@@ -6794,7 +6872,8 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
         const section = node('section', 'journal-history-group');
         const heading = node('div', 'journal-history-group-head');
         const groupActions = node('div', 'journal-actions');
-        groupActions.append(rowButton('看趋势', 'showTrend', id), rowButton('更正记录', 'correctMovement', id));
+        groupActions.append(rowButton('看趋势', 'showTrend', id));
+        const more=node('details','journal-history-more');more.append(node('summary',null,'更多'),rowButton('更正记录','correctMovement',id));groupActions.append(more);
         heading.append(node('h3', null, `${movementName(group.sample)} · ${group.sets.length} 组`), groupActions);
         section.append(heading);
         const recordedPoints = new Set(group.sets.map(pointOf).filter(Boolean));
@@ -6804,14 +6883,17 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
           group.sets.forEach((set, index) => {
             const row = node('li', 'journal-set');
             const point = pointOf(set);
-            row.append(node('span', null, `第 ${index + 1} 组 · ${setText(set)}${point ? ` · ${point.code}` : ''}`));
+            row.classList.add('journal-history-entry');
+            const label=`第 ${index + 1} 组 · ${setText(set)}${point ? ` · ${point.code}` : ''}`;
+            const detail=node('details','journal-history-row-menu');detail.open=deleteId===set.id;
+            detail.append(node('summary',null,label));
             const actions = node('div', 'journal-actions journal-set-actions');
             if (deleteId === set.id) {
               actions.append(rowButton('确认删除', 'confirmDelete', set.id), rowButton('取消', 'cancelDelete', set.id));
             } else {
               actions.append(rowButton('编辑', 'edit', set.id), rowButton('删除', 'delete', set.id));
             }
-            if (canRecord()) row.append(actions);
+            if (canRecord()){detail.append(actions);row.append(detail);}else row.append(node('span',null,label));
             list.append(row);
           });
           section.append(list);
@@ -6893,6 +6975,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       if (pane === 'plan') plans.render();
       if (pane === 'measurements') measurements.render();
       if (pane === 'health') health.render();
+      element.dispatchEvent(new CustomEvent('journal-context'));
     }
 
     function showPane(next) {
@@ -6921,7 +7004,10 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       const point = points.get(sourceId);
       get('record-context').textContent = [name, date, point?.code ?? '未标器械'].join(' · ');
       const action = selectedSet ? '保存修改' : `保存第 ${activeSets().length + 1} 组`;
-      controls['save-set'].textContent = `为${name}${day === localDate() ? '' : `补记 ${date} `}${action}`;
+      const type=weightTypes[controls.mode.value],w=controls.weight.value,reps=controls.reps.value;
+      const values=type&&reps!==''&&(!type.field||w!=='')?setText({movementId,mode:controls.mode.value,weight:type.field?Number(w):null,reps:Number(reps),perSide:Boolean(movement(movementId)?.perSide)}):'';
+      controls['save-set'].textContent = `${action}${values?' · '+values:''}`;
+      controls['save-set'].setAttribute('aria-label',`为${name} ${date} ${action}${values?' · '+values:''}`);
     }
 
     function resetChoice() {
@@ -6953,6 +7039,8 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
     function updateToday() {
       const today = localDate();
       if (!followsToday || selectedSet || day === today) return false;
+      // Do not silently reassign an in-progress session across midnight.
+      if(pane==='log'&&(movementId||sportContext)){followsToday=false;render();return false;}
       day = today;
       if(pane==='log')restoreTrainingContext();
       resetChoice();
@@ -7151,6 +7239,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
         historyMove = '';
         showPane('history');
         changeDate(latestHistoryDate(), false);
+        if(element.hidden)document.getElementById('view-data')?.click();
         return;
       }
       if (!toggleProfile) return;
@@ -7201,7 +7290,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       if (set) edit(set);
     });
     controls['show-log'].addEventListener('click', () => {
-      if(pane==='log'&&day===localDate()&&!viewingArchived)return;
+      if(pane==='log'&&!viewingArchived)return;
       if (viewingArchived) selectProfile(activeProfiles()[0]?.id ?? '');
       showPane('log');
       day=localDate();followsToday=true;
@@ -7795,7 +7884,8 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       } else {
         deleteId = button.dataset.delete ? id : null;
         renderHistory();
-        controls.history.querySelector(deleteId ? '[data-confirm-delete]' : `[data-delete="${id}"]`)?.focus();
+        const focus=controls.history.querySelector(deleteId ? '[data-confirm-delete]' : `[data-delete="${id}"]`);
+        const menu=focus?.closest('details');if(menu)menu.open=true;focus?.focus();
       }
     });
 
@@ -7919,7 +8009,9 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       if (detail.textContent !== explanation) detail.textContent = explanation;
       let message;
       status.dataset.state = '';
-      if(pendingCount<0){status.textContent='同步队列无法读取 · 已保护原数据，请备份';status.dataset.state='error';return;}
+      const badge=document.getElementById('easy-sync-summary');
+      const badgeState=(label,state)=>{if(badge){badge.textContent=label;badge.dataset.state=state;badge.setAttribute('aria-label',label+'，查看训练与体测同步详情');}};
+      if(pendingCount<0){status.textContent='同步队列无法读取 · 已保护原数据，请备份';status.dataset.state='error';badgeState('同步异常','error');return;}
       if (syncState === 'error') {
         message = pendingCount ? `训练与体测待上传 ${pendingCount} 项 · 已保存在此浏览器`
           : '训练与体测同步暂未完成';
@@ -7932,6 +8024,11 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
         message = pendingCount ? `训练与体测待同步 ${pendingCount} 项` : '正在连接训练与体测云端…';
       }
       if (status.textContent !== message) status.textContent = message;
+      if(navigator.onLine===false)badgeState(pendingCount?'离线待同步 '+pendingCount:'离线','offline');
+      else if(syncState==='error')badgeState(pendingCount?'待同步 '+pendingCount:'同步失败','error');
+      else if(syncState==='syncing')badgeState('同步中','syncing');
+      else if(syncState==='synced'&&!pendingCount)badgeState('训练已同步','synced');
+      else badgeState(pendingCount?'待同步 '+pendingCount:'同步未确认','pending');
     }
 
     function applyItemsToData(target, remoteItems, skipKeys) {
@@ -8169,7 +8266,8 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       refresh();
       render();
     });
-    window.addEventListener('online', () => { nextSyncAt=0;void syncNow(); });
+    window.addEventListener('online', () => { nextSyncAt=0;updateSyncUi();void syncNow(); });
+    window.addEventListener('offline', updateSyncUi);
     window.addEventListener('focus', () => { void syncNow(); });
     window.addEventListener('pagehide', () => {
       if (queueCount() > 0) void syncNow();
@@ -8202,6 +8300,14 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
     return {
       trashList(){return (Array.isArray(data._localTrash)?data._localTrash:[]).filter(x=>x?.set&&Date.now()-x.deletedAt<30*86400000).map(x=>({id:x.id,day:x.set.day,name:x.set.movementName||movement(x.set.movementId)?.name||'训练组',person:data.profiles.find(p=>p.id===x.set.profileId)?.name||'未找到人员',weight:x.set.weight,reps:x.set.reps,deletedAt:x.deletedAt})).reverse();},
       async restoreTrash(id){const ok=await persist(next=>{const entries=Array.isArray(next._localTrash)?next._localTrash:[];const entry=entries.find(x=>x.id===id);if(!entry||Date.now()-entry.deletedAt>=30*86400000)throw new JournalError('该记录已恢复或超过保留期');const s=entry.set;if(!activeProfiles(next).some(p=>p.id===s.profileId))throw new JournalError('原训练人不可用，请先恢复人员档案');if(next.sets.some(x=>x.id===s.id))throw new JournalError('原训练组已经存在，不重复恢复');if(!movement(s.movementId))throw new JournalError('原训练动作不可用，请先核对动作');next.sets.push({...s,id:newId(),updatedAt:newId()});next._localTrash=entries.filter(x=>x.id!==id);});if(ok)render();return ok;},
+      equipmentContext(pointId,moveId){
+        const personName=person()?.name||'未选训练人';
+        const id=aliases.get(moveId)??moveId;
+        const point=points.get(pointId), mode=point?.weightMode??movement(id)?.mode??null;
+        const entries=personSets().filter(s=>pointIdOf(s)===pointId&&(!id||s.movementId===id)&&(!mode||s.mode===mode));
+        const last=entries.reduce((best,s)=>!best||s.day>=best.day?s:best,null);
+        return {personName,mode:mode?weightTypes[mode]?.name:'计重方式待确认',last:last?dateLabel(last.day)+' · '+setText(last):'暂无同器械兼容记录'};
+      },
       diagnostic(){return {queue:queueCount(),sync:syncState,lastSyncSuccess:lastSyncSuccess||null,failures:syncFailures,records:{profiles:data.profiles.length,sets:data.sets.length,sports:data.sports.length,bodyStats:data.bodyStats.length},schema:1};},
       updateBlocked() {
         // No automatic reload during writes, edits, unsaved training input, health/measurement entry or active rest.
@@ -8266,6 +8372,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
     open(record, moveId, recordDay) { journal?.open(record, moveId, recordDay); },
     updateBlocked(){return journal?.updateBlocked()??true;},
     diagnostic(){return journal?.diagnostic()??null;},
+    equipmentContext(pointId,moveId){return journal?.equipmentContext(pointId,moveId)??null;},
     trashList(){return journal?.trashList()??[];},
     restoreTrash(id){return journal?.restoreTrash(id)??Promise.resolve(false);},
     captureUpdateState(){return journal?.captureUpdateState();},
@@ -8458,7 +8565,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
     byId('details-id').textContent = `编号 ${item.code}`;
     const scope = byId('details-scope');
     scope.hidden = !(activeCategory && item.category !== activeCategory);
-    scope.textContent = scope.hidden ? '' : '也可练';
+    scope.textContent = scope.hidden ? '' : '关联动作';
     byId('details-title').textContent = item.name;
     byId('details-location').textContent = GymCatalog.location(item);
     byId('details-name-status').hidden = item.nameStatus !== '待核';
@@ -8531,8 +8638,14 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
     const record = byId('record-equipment');
     record.hidden = storage;
     record.textContent = move ? `记录${move.name}` : '记录训练';
+    renderRecordContext(item,selectedMoveId);
   }
 
+  function renderRecordContext(item,moveId){
+    const target=byId('details-record-context'), context=GymJournal.equipmentContext(item.id,moveId);
+    target.hidden=!context||item.category==='收纳';
+    if(context)target.textContent=[context.personName,context.mode,context.last].filter(Boolean).join(' · ');
+  }
   function findEquipment(query) {
     const tokens = query.normalize('NFKC').toLowerCase().trim().split(/\s+/).filter(Boolean);
     if (!tokens.length) return [];
@@ -8592,7 +8705,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
     }
     if (activeCategory && item.category !== activeCategory) {
       const related = document.createElement('small');
-      related.textContent = '也可练';
+      related.textContent = '关联动作';
       button.append(related);
     }
     row.append(button);
@@ -8756,7 +8869,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
     categoryOutline.replaceChildren(outlines);
     byId('map-filter-summary').hidden = !category;
     byId('map-filter-count').textContent = category
-      ? `${GymCatalog.categoryNames[category]} ${primaryCount} 个点位${relatedCount ? ` · ${relatedCount} 个也可练` : ''}` : '';
+      ? `${GymCatalog.categoryNames[category]} ${primaryCount+relatedCount} 个相关点位${relatedCount ? `（含 ${relatedCount} 个关联点位）` : ''}` : '';
   }
 
   function locate(item) {
@@ -8867,6 +8980,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
     updateNavigation();
   }
   journal.addEventListener('journal-pane',updateNavigation);
+  journal.addEventListener('journal-context',()=>{if(selectedGroup&&!details.hidden)renderRecordContext(equipmentById.get(selectedGroup.id),selectedMoveId);});
   byId('view-map').addEventListener('click', () => {
     setMapRecordDay();
     setView(false);
@@ -9020,7 +9134,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
     try{
       const r=await fetch(noCacheUrl('version.json'),{cache:'no-store',signal:AbortSignal.timeout(8000)});
       if(!r.ok)throw Error('version');const info=await r.json();if(!validVersion(info.version))throw Error('version');
-      lastCheckResult='成功';if(info.version===version){available='';availableHash='';updateFailures=0;nextApplyAt=0;clearNotice();$('easy-reload').hidden=true;if(manual)status.textContent='已经是当前在线版本';return;}
+      lastCheckResult='成功';if(info.version===version){available='';availableHash='';updateFailures=0;nextApplyAt=0;clearNotice();$('easy-reload').hidden=true;status.textContent='已是当前在线版本';return;}
       if(info.schema!==undefined&&info.schema!==1){lastCheckResult='数据结构不兼容';return;}
       if(info.sha256!==undefined&&!/^[a-f0-9]{64}$/.test(info.sha256)){lastCheckResult='清单格式异常';return;}
       if(available!==info.version){updateFailures=0;nextApplyAt=0;}available=info.version;availableHash=info.sha256||'';$('easy-open-settings').dataset.update='true';$('easy-open-settings').setAttribute('aria-label','设置：有新版本');
@@ -9028,7 +9142,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
       blockedTarget='';try{const c=await caches.open('easy-pro-recovery-v1'),r=await c.match(new URL('_ep-state',location.href).href),s=await r?.json();blockedTarget=s?.blocked||'';}catch{}
       if(blockedTarget===available){notice('新版 '+available+' 曾恢复失败 · 暂停自动更新');}else notice('新版 '+available+' 已就绪 · 空闲时自动更新');
       if(!manual)void applyUpdate();
-    }catch{lastCheckResult='检查失败';if(manual)status.textContent='暂时无法检查在线版本，当前功能不受影响。';}
+    }catch{lastCheckResult='检查失败';status.textContent='暂时无法检查在线版本，当前功能不受影响。';}
     finally{checking=false;button.disabled=false;}
   }
   function startPolling(){if(pollTimer)clearInterval(pollTimer);pollTimer=null;if(document.visibilityState!=='visible')return;void checkVersion();pollTimer=setInterval(()=>void checkVersion(),interval);}
@@ -9039,7 +9153,8 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
   startPolling();
   setInterval(()=>{if(available&&safeToReload())void applyUpdate();},3000);
   $('easy-update-action').addEventListener('click',()=>void applyUpdate(true));
-  $('easy-open-settings').addEventListener('click',()=>{const s=readPrefs().restSeconds??90;$('easy-rest-duration').value=String([0,60,90,120,180].includes(s)?s:90);showConnectivity();dialog.showModal();});
+  $('easy-open-settings').addEventListener('click',()=>{const s=readPrefs().restSeconds??90;$('easy-rest-duration').value=String([0,60,90,120,180].includes(s)?s:90);showConnectivity();dialog.showModal();$('easy-settings-scroll').scrollTop=0;});
+  $('easy-sync-summary').addEventListener('click',()=>{$('easy-open-settings').click();$('journal-sync')?.scrollIntoView({block:'start'});});
   $('easy-close-settings').addEventListener('click',()=>dialog.close());
   const theme=$('easy-theme');theme.value=document.documentElement.dataset.theme||'light';theme.addEventListener('change',()=>{document.documentElement.dataset.theme=theme.value;try{localStorage.setItem('easy-pro-theme',theme.value);}catch{}});
 
