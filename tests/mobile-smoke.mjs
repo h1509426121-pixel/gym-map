@@ -96,20 +96,20 @@ try{
  await el('journal-rest').waitFor({state:'hidden'});
  // An available update must not reload an unsaved training draft.
  let versionRequests=0;
- await page.route('**/version.json?*',route=>{versionRequests++;return route.fulfill({json:{version:'2.3.1'}});});
+ await page.route('**/version.json?*',route=>{versionRequests++;return route.fulfill({json:{version:'2.4.1'}});});
  await page.waitForTimeout(1100);
  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
  await el('easy-update-notice').waitFor({state:'visible'});
  assert.equal(await el('journal-reps').inputValue(),'9');
- assert.equal(await page.locator('meta[name="easy-pro-version"]').getAttribute('content'),'2.3.0');
+ assert.equal(await page.locator('meta[name="easy-pro-version"]').getAttribute('content'),'2.4.0');
  assert.ok(versionRequests>0);
  // Present both matching version.json and matching HTML in the simulated rollout.
- const nextHtml=(await (await fetch('http://127.0.0.1:8765/index.html')).text()).replace('name="easy-pro-version" content="2.3.0"','name="easy-pro-version" content="2.3.1"');
+ const nextHtml=(await (await fetch('http://127.0.0.1:8765/index.html')).text()).replace('name="easy-pro-version" content="2.4.0"','name="easy-pro-version" content="2.4.1"');
  await page.route('**/index.html?_ep=*',route=>route.fulfill({contentType:'text/html',body:nextHtml}));
- await page.route('**/?epv=2.3.1',route=>route.fulfill({contentType:'text/html',body:nextHtml}));
+ await page.route('**/?epv=2.4.1',route=>route.fulfill({contentType:'text/html',body:nextHtml}));
  await el('journal-save-set').click();
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sets.length===2);
- await page.waitForFunction(()=>document.querySelector('meta[name="easy-pro-version"]').content==='2.3.1',{},{timeout:20000});
+ await page.waitForFunction(()=>document.querySelector('meta[name="easy-pro-version"]').content==='2.4.1',{},{timeout:20000});
  assert.equal(await el('journal-active-count').textContent(),'已记录 2 组');
  assert.match(await el('journal-entry-heading').textContent(),/卧推/);
  assert.equal(await page.locator('#journal-profile button[data-profile-id="fixture-a"]').getAttribute('aria-pressed'),'true');
@@ -120,6 +120,23 @@ try{
  await offline.route('**/*',route=>{const u=new URL(route.request().url());if(u.origin==='http://127.0.0.1:8765')return route.continue();if(u.pathname.endsWith('/rpc/gym_pull'))return route.fulfill({json:{items:[],server_seq:0}});return route.abort();});
  const p=await offline.newPage();await p.goto('http://127.0.0.1:8765/');
  await p.waitForFunction(()=>!!navigator.serviceWorker.controller,{},{timeout:30000});
+ // Prove cache-first while online by inserting a distinct cached shell and reloading.
+ const original=await p.evaluate(async()=>{
+   const c=await caches.open('easy-pro-shell-2.4.0'),url=new URL('index.html',location.href).href;
+   const response=await c.match(url),html=await response.text();
+   await c.put(url,new Response(html.replace('<title>Easy Pro</title>','<title>Easy Pro cached startup</title>'),{headers:{'Content-Type':'text/html'}}));
+   return html;
+ });
+ await p.reload();
+ assert.equal(await p.title(),'Easy Pro cached startup');
+ // Explicit update with matching version must use network, not the marked cache.
+ await p.goto('http://127.0.0.1:8765/?epv=2.4.0');
+ assert.equal(await p.title(),'Easy Pro');
+ assert.equal(new URL(p.url()).searchParams.has('epv'),false);
+ // Mismatching rollout must keep a working old page.
+ await p.goto('http://127.0.0.1:8765/?epv=9.9.9');
+ assert.equal(await p.locator('meta[name="easy-pro-version"]').getAttribute('content'),'2.4.0');
+ await p.goto('http://127.0.0.1:8765/');
  await offline.setOffline(true);await p.reload();
  assert.equal(await p.locator('#view-journal').getAttribute('aria-pressed'),'true');
  await p.locator('#easy-open-settings').click();

@@ -1,12 +1,14 @@
 (() => {
   const $=id=>document.getElementById(id);
   const version=document.querySelector('meta[name="easy-pro-version"]')?.content||'unknown';
+  // Once a requested version has loaded, subsequent launches use the fast cached path.
+  try{const u=new URL(location.href);if(u.searchParams.get('epv')===version){u.searchParams.delete('epv');history.replaceState(history.state,'',u.href);}}catch{}
   const key='easy-pro-convenience-v1';
   const dialog=$('easy-settings-dialog');
   const readPrefs=()=>{try{const p=JSON.parse(localStorage.getItem(key)||'{}');return p&&typeof p==='object'&&!Array.isArray(p)?p:{};}catch{return {};}};
   function showConnectivity(){
     const controlled=!!navigator.serviceWorker?.controller;
-    $('easy-offline-label').textContent=(navigator.onLine?'网络在线':'网络离线')+' · '+(controlled?'离线页面缓存已启用':'离线启动尚未确认');
+    $('easy-offline-label').textContent=(navigator.onLine?'网络在线':'网络离线')+' · '+(controlled?'快速启动缓存已启用':'离线启动尚未确认');
   }
   $('easy-version-label').textContent='当前网页版本 '+version;
   const interval=30000;
