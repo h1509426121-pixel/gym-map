@@ -1,12 +1,6 @@
 name: Easy Pro Android signed release
 on:
   workflow_dispatch:
-    inputs:
-      publish:
-        description: Publish after signed candidate and physical OPPO approval (requires configured android-release environment)
-        type: boolean
-        default: false
-        required: true
 permissions:
   contents: read
 concurrency:
@@ -17,6 +11,9 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
     outputs:
       version: ${{ steps.meta.outputs.version }}
       version_code: ${{ steps.meta.outputs.version_code }}
@@ -31,14 +28,23 @@ jobs:
           ref: easy-pro-android
           path: native
           persist-credentials: false
-      - name: Validate native version and exact deployed web fallback
+      - name: Check release setup and version before installing build dependencies
         id: meta
         env:
-          PUBLIC_RELEASE: ${{ inputs.publish }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/ep-unsigned"
-          python3 ops/release_checks.py prepare native/android-app/config.xml dist "$RUNNER_TEMP/ep-unsigned/release.json" "$(git -C native rev-parse HEAD)" "$GITHUB_SHA" "$PUBLIC_RELEASE"
+          python3 ops/release_checks.py prepare native/android-app/config.xml dist "$RUNNER_TEMP/ep-unsigned/release.json" "$(git -C native rev-parse HEAD)" "$GITHUB_SHA"
+          gh api "repos/$GITHUB_REPOSITORY/environments/android-signing" > "$RUNNER_TEMP/signing-env.json"
+          gh api "repos/$GITHUB_REPOSITORY/environments/android-release" > "$RUNNER_TEMP/release-env.json"
+          for name in android-signing android-release; do
+            gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/environments/$name/deployment-branch-policies?per_page=100" > "$RUNNER_TEMP/$name-branches.json"
+          done
+          python3 ops/release_checks.py environments "$RUNNER_TEMP/signing-env.json" "$RUNNER_TEMP/release-env.json" "$RUNNER_TEMP/android-signing-branches.json" "$RUNNER_TEMP/android-release-branches.json"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/tags?per_page=100" --jq '.[].name' > "$RUNNER_TEMP/tags.txt"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name' >> "$RUNNER_TEMP/tags.txt"
+          python3 ops/release_checks.py new_version "$RUNNER_TEMP/ep-unsigned/release.json" "$RUNNER_TEMP/tags.txt"
           python3 ops/release_checks.py public dist
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -92,6 +98,15 @@ jobs:
     timeout-minutes: 15
     environment: android-signing
     steps:
+      - name: Check signing credentials before setup
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ]; then
+            echo "::error::Configure the two existing-key Secrets in android-signing."
+            exit 1
+          fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ github.sha }}
@@ -142,7 +157,7 @@ jobs:
         run: |
           echo 'Download signed-android from this run; install over the old APK, never uninstall. Check cold/warm start, offline restart, top/bottom insets, keyboard, back, theme, existing records and one save/undo. Approve android-release only if the exact APK passes.' >> "$GITHUB_STEP_SUMMARY"
   publish:
-    if: inputs.publish && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main'
     needs: [build, sign]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -162,21 +177,17 @@ jobs:
       - name: Publish exact approved signed artifact; never overwrite an existing release
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_ENABLED: ${{ vars.ANDROID_RELEASE_ENABLED }}
           VERSION: ${{ needs.build.outputs.version }}
           VERSION_CODE: ${{ needs.build.outputs.version_code }}
           NATIVE_SHA: ${{ needs.build.outputs.native_sha }}
         run: |
           set -euo pipefail
-          test "$RELEASE_ENABLED" = true
-          # Fail closed if the protected environment is missing its reviewer rule.
-          gh api "repos/$GITHUB_REPOSITORY/environments/android-release" > "$RUNNER_TEMP/environment.json"
-          python3 -c 'import json,sys; e=json.load(open(sys.argv[1])); assert any(r.get("type")=="required_reviewers" and r.get("reviewers") for r in e.get("protection_rules",[])), "Required reviewers must be configured"' "$RUNNER_TEMP/environment.json"
           cd "$RUNNER_TEMP/ep-signed"
           sha256sum -c SHA256SUMS.txt
           tag="android-v$VERSION"
           apk="Easy-Pro-v$VERSION-release.apk"
-          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name' > "$RUNNER_TEMP/tags.txt"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/tags?per_page=100" --jq '.[].name' > "$RUNNER_TEMP/tags.txt"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name' >> "$RUNNER_TEMP/tags.txt"
           python3 "$GITHUB_WORKSPACE/ops/release_checks.py" publish release.json "$apk" "$VERSION" "$VERSION_CODE" "$NATIVE_SHA" "$RUNNER_TEMP/tags.txt"
           # Draft first; verify the tag and server-downloaded bytes before making public.
           gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$NATIVE_SHA" >/dev/null

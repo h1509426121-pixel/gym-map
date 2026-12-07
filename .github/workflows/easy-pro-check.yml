@@ -1,15 +1,21 @@
 name: Easy Pro regression checks
 on:
   push:
-    branches: [main, easy-pro-v2-experience, easy-pro-v2-1, easy-pro-v2-2-ui, easy-pro-v2-3-update, easy-pro-v2-4-startup, easy-pro-v3-stable, easy-pro-v3-1-reliability, easy-pro-v3-2-data-safety]
+    branches: [main]
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: easy-pro-web-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
 jobs:
   regression:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
@@ -23,10 +29,44 @@ jobs:
         run: |
           python3 -m unittest discover -s tests -p 'test_release_checks.py'
           python3 ops/release_checks.py web dist
-          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 -color .github/workflows/android-release.yml .github/workflows/publish-pages.yml
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 -color .github/workflows/android-release.yml .github/workflows/easy-pro-check.yml
       - name: Install browser test runner
         run: |
           npm install --no-save --package-lock=false playwright@1.51.1
           npx playwright install --with-deps chromium
       - name: Simulated mobile recording and navigation
         run: node tests/mobile-smoke.mjs
+      - name: Prepare exact tested web build
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: touch dist/.nojekyll
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          path: dist
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: regression
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+      contents: read
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Reject stale deployment and version reuse
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+          python3 ops/release_checks.py web_forward dist
+      - id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
+      - name: Verify exact public manifest, HTML and service worker
+        run: python3 ops/release_checks.py public dist
