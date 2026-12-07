@@ -690,8 +690,19 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 .plan-banner-head button, .plan-banner-chips button { min-height: 34px; padding: 4px 9px; background: var(--surface); border-color: var(--line); }
 .plan-banner-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 
-.plan-insight summary { cursor: pointer; font-weight: 660; font-size: .9375rem; color: #1d3654; }
-.plan-insight-list { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 5px; font-size: .8125rem; line-height: 1.5; color: #364556; }
+.plan-insight h3 { font-size: 1rem; color: #1d3654; margin-bottom: 6px; }
+.plan-insight-copy { display: grid; gap: 6px; font-size: .8125rem; line-height: 1.55; color: #364556; }
+.plan-rules-details { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 6px; }
+.plan-rules-details summary { cursor: pointer; min-height: 36px; display: flex; align-items: center; font-weight: 640; font-size: .8125rem; color: var(--accent); }
+.plan-rules-body { display: grid; gap: 8px; padding-top: 6px; font-size: .8125rem; line-height: 1.5; color: #364556; }
+.plan-focus-text { padding: 7px 9px; border-radius: 9px; background: var(--soft); color: #1d3654; font-weight: 550; }
+.plan-rules-list { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.plan-safety-note { font-size: .75rem; color: #8c3d2d; }
+.plan-group-label { font-size: .75rem; font-weight: 660; color: var(--muted); margin-top: 4px; }
+.plan-move-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; flex: none; }
+.plan-free-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.plan-free-actions button { flex: 1 1 auto; }
+.plan-add-move-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; align-items: center; }
 .plan-week-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-bottom: 12px; }
 .plan-week-tab {
   min-height: 52px;
@@ -725,6 +736,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 .plan-moves-list { display: grid; gap: 7px; }
 .plan-move-item {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -733,7 +745,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
   background: var(--soft);
   border: 1px solid var(--line);
 }
-.plan-move-info { min-width: 0; }
+.plan-move-info { flex: 1 1 11rem; min-width: 0; }
 .plan-move-info strong { font-size: .9375rem; }
 .plan-move-item button { flex: none; background: var(--surface); border-color: var(--line); min-height: 38px; padding: 5px 10px; }
 .plan-quick-actions { margin-top: 10px; }
@@ -762,7 +774,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 .journal-plan-dialog form { overflow: auto; padding-right: 2px; }
 .plan-add-move-row { margin: 0; }
 .plan-edit-moves { display: grid; gap: 6px; }
-.plan-edit-move-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 9px; background: var(--soft); }
+.plan-edit-move-row { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr) auto; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 9px; background: var(--soft); }
 .plan-edit-move-row strong { font-size: .8125rem; }
 .plan-edit-move-row input { min-height: 36px; font-size: .875rem; background: var(--surface); }
 .plan-edit-move-row button { min-height: 36px; padding: 4px 8px; }

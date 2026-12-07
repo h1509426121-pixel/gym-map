@@ -61,6 +61,9 @@
     { id: 'preset:smith-squat', name: '史密斯深蹲', mode: 'plates' },
     { id: 'preset:smith-bench-press', name: '史密斯卧推', mode: 'plates' },
     { id: 'preset:smith-romanian-deadlift', name: '史密斯罗马尼亚硬拉', mode: 'plates' },
+    { id: 'preset:dead-bug', name: '死虫式', mode: 'body', perSide: true },
+    { id: 'preset:bird-dog', name: '鸟狗式', mode: 'body', perSide: true },
+    { id: 'preset:core-training', name: '核心训练', mode: 'body' },
   ];
   const presetsById = new Map(presets.map(move => [move.id, move]));
   const presetsByName = new Map(presets.map(move => [move.name, move]));
@@ -145,7 +148,10 @@
 
   const sportItemId = sport => (sport.id.startsWith('sport:') ? sport.id : `sport:${sport.id}`);
   const bodyItemId = stat => `body:${stat.profileId}:${stat.day}`;
-  const planItemId = plan => `plan:${plan.profileId}`;
+  const planItemId = plan => {
+    if (plan.entryType === 'planDay' || plan.weekday != null) return `plan:${plan.profileId}:${plan.weekday}`;
+    return plan.id?.startsWith('plan:') ? plan.id : `plan:${plan.profileId}`;
+  };
 
   function snapshotItems(source) {
     const map = new Map();
@@ -160,7 +166,10 @@
     for (const activity of source.activities) put('activity', activity.id, activity);
     for (const sport of source.sports) put('activity', sportItemId(sport), { ...sport, entryType: 'sport' });
     for (const stat of source.bodyStats) put('activity', bodyItemId(stat), { ...stat, entryType: 'body' });
-    for (const plan of source.plans) put('activity', planItemId(plan), { ...plan, entryType: 'plan' });
+    for (const plan of source.plans) {
+      const entryType = plan.entryType === 'planDay' || plan.weekday != null ? 'planDay' : 'plan';
+      put('activity', planItemId(plan), { ...plan, entryType });
+    }
     for (const backup of source.correctionBackups) put('backup', backupItemId(backup), backup);
     return map;
   }
@@ -197,20 +206,23 @@
     } catch { /* Ignore storage quota or private mode restrictions. */ }
   }
 
-  async function gymRpc(name, body, passcode) {
+  async function gymRpc(name, body, passcode, { keepalive = false } = {}) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), syncConfig.timeoutMs);
+    const serialized = JSON.stringify(body);
     try {
-      const response = await fetch(`${syncConfig.url}/rest/v1/rpc/${name}`, {
+      const fetchOptions = {
         method: 'POST',
         headers: {
           apikey: syncConfig.publishableKey,
           'Content-Type': 'application/json',
           'x-gym-passcode': passcode,
         },
-        body: JSON.stringify(body),
+        body: serialized,
         signal: controller.signal,
-      });
+      };
+      if (keepalive && serialized.length < 60000) fetchOptions.keepalive = true;
+      const response = await fetch(`${syncConfig.url}/rest/v1/rpc/${name}`, fetchOptions);
       const text = await response.text();
       let payload = null;
       try { payload = text ? JSON.parse(text) : null; } catch { payload = null; }
@@ -282,7 +294,8 @@
     let sportDeleteId = null;
     let profileEditId = '';
     let statusTimer;
-    let pending = false;
+    let pendingCount = 0;
+    let persistQueue = Promise.resolve();
 
     element.innerHTML = `
       <div class="journal-toolbar">
@@ -603,7 +616,20 @@
     const updateDock = () => { dock.hidden = pane !== 'log' || controls.entry.hidden; };
     const personSports = () => data.sports.filter(sport => sport.profileId === profileId);
     const todaySports = () => personSports().filter(sport => sport.day === day);
-    const customPlanFor = id => data.plans.find(plan => plan.profileId === id) ?? null;
+    function customDaysFor(id) {
+      const days = {};
+      for (const plan of data.plans) {
+        if (plan.profileId !== id) continue;
+        if (plan.entryType !== 'planDay' && plan.days) Object.assign(days, plan.days);
+      }
+      for (const plan of data.plans) {
+        if (plan.profileId !== id) continue;
+        if ((plan.entryType === 'planDay' || plan.weekday != null) && plan.dayPlan) {
+          days[String(plan.weekday)] = plan.dayPlan;
+        }
+      }
+      return Object.keys(days).length ? days : null;
+    }
     const sportText = sport => {
       const parts = [sport.sportName];
       if (sport.durationMinutes != null) parts.push(`${sport.durationMinutes} 分钟`);
@@ -638,22 +664,33 @@
       }, targetFeedback);
     }
 
-    async function saveCustomPlan(targetProfileId, days, targetFeedback = controls.feedback) {
+    async function saveCustomDay(targetProfileId, weekday, dayPlan, targetFeedback = controls.feedback) {
+      return persist(next => {
+        if (!activeProfiles(next).some(profile => profile.id === targetProfileId)) {
+          throw new JournalError('请选择有效的训练人。');
+        }
+        const itemId = `plan:${targetProfileId}:${weekday}`;
+        next.plans = next.plans.filter(plan => planItemId(plan) !== itemId);
+        if (dayPlan) {
+          next.plans.push({
+            entryType: 'planDay',
+            id: itemId,
+            profileId: targetProfileId,
+            weekday: Number(weekday),
+            dayPlan,
+            updatedAt: newId(),
+          });
+        }
+      }, targetFeedback);
+    }
+
+    async function resetCustomPlan(targetProfileId) {
       return persist(next => {
         if (!activeProfiles(next).some(profile => profile.id === targetProfileId)) {
           throw new JournalError('请选择有效的训练人。');
         }
         next.plans = next.plans.filter(plan => plan.profileId !== targetProfileId);
-        if (days) {
-          next.plans.push({
-            entryType: 'plan',
-            id: `plan:${targetProfileId}`,
-            profileId: targetProfileId,
-            days,
-            updatedAt: newId(),
-          });
-        }
-      }, targetFeedback);
+      });
     }
 
     function weekProgressFor(targetProfileId, weekDates) {
@@ -687,13 +724,20 @@
       localDate,
       dateLabel,
       allMovements: () => [...presets, ...data.movements, ...items.filter(item => !aliases.has(item.id))],
-      readCustomPlan: customPlanFor,
-      saveCustomPlan,
+      readCustomDays: customDaysFor,
+      saveCustomDay,
+      resetCustomPlan,
       weekProgress: weekProgressFor,
       onStartMove(moveId, pointId) {
         showPane('log');
         followsToday = day === localDate();
         chooseMovement(moveId, pointId || undefined);
+      },
+      onOpenLog() {
+        showPane('log');
+        followsToday = day === localDate();
+        pickerPoint = null;
+        if (canRecord()) openPicker();
       },
       onOpenSport(suggestedName) {
         showPane('log');
@@ -746,34 +790,38 @@
       }
     }
 
-    async function persist(change, errorTarget = controls.feedback) {
-      if (pending) return false;
-      pending = true;
-      controls['save-set'].disabled = true;
-      let diffOps = [];
-      const write = () => {
-        const next = readData(aliases);
-        const before = snapshotItems(next);
-        change(next);
-        const after = snapshotItems(next);
-        diffOps = diffSnapshots(before, after);
-        localStorage.setItem(storageKey, JSON.stringify(next));
-        mirrorMeasurements(next);
-        data = next;
-        if (diffOps.length) enqueueSyncOps(diffOps);
+    function persist(change, errorTarget = controls.feedback) {
+      const run = async () => {
+        pendingCount++;
+        controls['save-set'].disabled = true;
+        let diffOps = [];
+        const write = () => {
+          const next = readData(aliases);
+          const before = snapshotItems(next);
+          change(next);
+          const after = snapshotItems(next);
+          diffOps = diffSnapshots(before, after);
+          localStorage.setItem(storageKey, JSON.stringify(next));
+          mirrorMeasurements(next);
+          data = next;
+          if (diffOps.length) enqueueSyncOps(diffOps);
+        };
+        try {
+          if (navigator.locks?.request) await navigator.locks.request(storageKey, write);
+          else write();
+          if (diffOps.length) void syncNow({ interactive: true });
+          return true;
+        } catch (error) {
+          feedback(error instanceof JournalError ? error.message : '未能保存。请检查浏览器存储设置后重试。', true, errorTarget);
+          return false;
+        } finally {
+          pendingCount--;
+          controls['save-set'].disabled = pendingCount > 0;
+        }
       };
-      try {
-        if (navigator.locks?.request) await navigator.locks.request(storageKey, write);
-        else write();
-        if (diffOps.length) void syncNow({ interactive: true });
-        return true;
-      } catch (error) {
-        feedback(error instanceof JournalError ? error.message : '未能保存。请检查浏览器存储设置后重试。', true, errorTarget);
-        return false;
-      } finally {
-        pending = false;
-        controls['save-set'].disabled = false;
-      }
+      const result = persistQueue.then(run, run);
+      persistQueue = result.catch(() => false);
+      return result;
     }
 
     function appendOption(select, id, name) {
@@ -1263,31 +1311,36 @@
         return;
       }
       const dow = GymPlans.weekdayNumber(day);
-      const dayPlan = GymPlans.getDayPlan(profile, customPlanFor(profile.id), dow);
+      const dayPlan = GymPlans.getDayPlan(profile, customDaysFor(profile.id), dow);
       banner.hidden = false;
       const head = node('div', 'plan-banner-head');
       const dayTag = day === localDate() ? '今日' : dayPlan.dayName;
-      head.append(node('span', 'plan-banner-title', `${dayTag}计划（${dayPlan.dayName}）：${dayPlan.title}`));
+      const prefix = dayPlan.isFreeDay ? dayTag : `${dayTag}计划`;
+      head.append(node('span', 'plan-banner-title', `${prefix}（${dayPlan.dayName}）：${dayPlan.title}`));
       const openBtn = node('button', 'journal-quiet', '周计划');
       openBtn.type = 'button';
       openBtn.dataset.openPlan = '1';
       head.append(openBtn);
       banner.append(head);
-      if (!movementId && dayPlan.moves?.length) {
+      if (!movementId && !dayPlan.isFreeDay && dayPlan.moves?.length) {
         const chips = node('div', 'plan-banner-chips');
         for (const move of dayPlan.moves) {
-          const btn = node('button', 'journal-quiet', `练 ${move.name}`);
+          const prefixTag = move.group === 'solo' ? '专 · ' : '';
+          const btn = node('button', 'journal-quiet', `${prefixTag}${move.name}`);
           btn.type = 'button';
           btn.dataset.planMove = move.id;
           chips.append(btn);
         }
         banner.append(chips);
-      } else if (dayPlan.sportSuggestion && !todaySports().length) {
+      } else if (dayPlan.isFreeDay && get('sport-entry').hidden) {
         const chips = node('div', 'plan-banner-chips');
-        const btn = node('button', 'journal-quiet', `记 ${dayPlan.sportSuggestion}`);
-        btn.type = 'button';
-        btn.dataset.planSport = dayPlan.sportSuggestion;
-        chips.append(btn);
+        const sportBtn = node('button', 'journal-quiet', '＋ 其它运动');
+        sportBtn.type = 'button';
+        sportBtn.dataset.planSport = '';
+        const bodyBtn = node('button', 'journal-quiet', '记身体数据');
+        bodyBtn.type = 'button';
+        bodyBtn.dataset.planBody = '1';
+        chips.append(sportBtn, bodyBtn);
         banner.append(chips);
       }
     }
@@ -1883,7 +1936,7 @@
       }
       const intensity = get('sport-intensity').value || 'medium';
       const note = get('sport-note').value.trim();
-      const targetId = editingSport?.id ?? newId();
+      const targetId = editingSport?.id ?? `sport:${newId()}`;
       const wasEditing = Boolean(editingSport);
       const updatedAt = newId();
       get('save-sport').disabled = true;
@@ -1949,7 +2002,14 @@
         return;
       }
       const sportBtn = event.target.closest('[data-plan-sport]');
-      if (sportBtn) openSportForm(sportBtn.dataset.planSport);
+      if (sportBtn) {
+        openSportForm(sportBtn.dataset.planSport);
+        return;
+      }
+      if (event.target.closest('[data-plan-body]')) {
+        showPane('measurements');
+        measurements.render();
+      }
     });
     get('backfill').addEventListener('click', () => {
       if (!canRecord() || !day.startsWith(calendarMonth) || day > localDate()) return;
@@ -2451,7 +2511,7 @@
         const mapKey = item.kind === 'activity'
           ? (item.item_id.startsWith('sport:') || item.payload?.entryType === 'sport' ? 'sport'
             : item.item_id.startsWith('body:') || item.payload?.entryType === 'body' ? 'body'
-            : item.item_id.startsWith('plan:') || item.payload?.entryType === 'plan' ? 'plan'
+            : item.item_id.startsWith('plan:') || item.payload?.entryType === 'plan' || item.payload?.entryType === 'planDay' ? 'plan'
             : 'activity')
           : item.kind;
         const map = maps[mapKey];
@@ -2494,7 +2554,7 @@
           deleted: Boolean(op.deleted),
           payload: op.deleted ? {} : op.payload,
         }));
-        await gymRpc('gym_push', { p_ops: payloadOps }, passcode);
+        await gymRpc('gym_push', { p_ops: payloadOps }, passcode, { keepalive: true });
         const acknowledge = () => {
           const latestQueue = readSyncQueue();
           for (const [key, sentOp] of batch) {
@@ -2543,8 +2603,59 @@
           stopEditing();
           feedback('这组记录已被另一台设备删除。', true);
         }
+        if (editingSport && !data.sports.some(entry => entry.id === editingSport.id)) {
+          editingSport = null;
+          get('sport-entry').hidden = true;
+          get('cancel-sport-edit').hidden = true;
+          feedback('这条其它运动已被另一台设备删除。', true);
+        }
         render();
       }
+    }
+
+    async function backfillLegacyMeasurements() {
+      if (localStorage.getItem(measurementsMigratedKey)) return;
+      let migrated = 0;
+      const runMigration = () => {
+        if (localStorage.getItem(measurementsMigratedKey)) return;
+        try {
+          const localBody = readStorageJson(measurementsKey, []);
+          if (Array.isArray(localBody) && localBody.length) {
+            const next = readData(aliases);
+            const before = snapshotItems(next);
+            for (const item of localBody) {
+              if (!item?.profileId || !item?.day) continue;
+              if (next.bodyStats.some(entry => entry.profileId === item.profileId && entry.day === item.day)) continue;
+              const entry = {
+                entryType: 'body',
+                id: `body:${item.profileId}:${item.day}`,
+                profileId: item.profileId,
+                day: item.day,
+                weight: item.weight ?? null,
+                bodyFat: item.bodyFat ?? null,
+                chest: item.chest ?? null,
+                waist: item.waist ?? null,
+                hips: item.hips ?? null,
+                updatedAt: newId(),
+              };
+              if (bodyKeys.some(key => entry[key] != null)) {
+                next.bodyStats.push(entry);
+                migrated++;
+              }
+            }
+            if (migrated) {
+              localStorage.setItem(storageKey, JSON.stringify(next));
+              mirrorMeasurements(next);
+              enqueueSyncOps(diffSnapshots(before, snapshotItems(next)));
+              data = next;
+            }
+          }
+          writeStorageValue(measurementsMigratedKey, '1');
+        } catch { /* Keep local measurements untouched if unreadable. */ }
+      };
+      if (navigator.locks?.request) await navigator.locks.request(storageKey, runMigration);
+      else runMigration();
+      if (migrated) render();
     }
 
     function syncError(phase, error) {
@@ -2565,6 +2676,7 @@
       }
       const errors = [];
       const firstSync = !readSyncConnected() && readLastSeq() === 0;
+      let pulledPreMigration = false;
       if (firstSync) {
         try {
           const initial = await gymRpc('gym_pull', { p_since_seq: 0 }, passcode);
@@ -2573,8 +2685,17 @@
         } catch (error) {
           errors.push(syncError('读取', error));
         }
+      } else if (!localStorage.getItem(measurementsMigratedKey)) {
+        try {
+          const preResponse = await gymRpc('gym_pull', { p_since_seq: readLastSeq() }, passcode);
+          await mergeRemoteResult(preResponse);
+          pulledPreMigration = true;
+        } catch (error) {
+          errors.push(syncError('读取', error));
+        }
       }
       if (!errors.length) {
+        await backfillLegacyMeasurements();
         const attemptedUpload = queueCount() > 0;
         if (attemptedUpload) {
           try {
@@ -2583,7 +2704,7 @@
             errors.push(syncError('上传', error));
           }
         }
-        if (!firstSync || attemptedUpload) {
+        if ((!firstSync && !pulledPreMigration) || attemptedUpload) {
           try {
             const response = await gymRpc('gym_pull', { p_since_seq: readLastSeq() }, passcode);
             await mergeRemoteResult(response);
@@ -2630,9 +2751,14 @@
     });
     window.addEventListener('online', () => { void syncNow(); });
     window.addEventListener('focus', () => { void syncNow(); });
+    window.addEventListener('pagehide', () => {
+      if (queueCount() > 0) void syncNow();
+    });
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
         updateToday();
+        void syncNow();
+      } else if (queueCount() > 0) {
         void syncNow();
       }
     });
@@ -2640,41 +2766,6 @@
       if (document.visibilityState === 'visible') void syncNow();
     }, syncConfig.pollMs);
     refresh();
-    if (!localStorage.getItem(measurementsMigratedKey)) {
-      try {
-        const localBody = readStorageJson(measurementsKey, []);
-        if (Array.isArray(localBody) && localBody.length) {
-          const before = snapshotItems(data);
-          let migrated = 0;
-          for (const item of localBody) {
-            if (!item?.profileId || !item?.day) continue;
-            if (data.bodyStats.some(entry => entry.profileId === item.profileId && entry.day === item.day)) continue;
-            const entry = {
-              entryType: 'body',
-              id: `body:${item.profileId}:${item.day}`,
-              profileId: item.profileId,
-              day: item.day,
-              weight: item.weight ?? null,
-              bodyFat: item.bodyFat ?? null,
-              chest: item.chest ?? null,
-              waist: item.waist ?? null,
-              hips: item.hips ?? null,
-              updatedAt: newId(),
-            };
-            if (bodyKeys.some(key => entry[key] != null)) {
-              data.bodyStats.push(entry);
-              migrated++;
-            }
-          }
-          if (migrated) {
-            localStorage.setItem(storageKey, JSON.stringify(data));
-            mirrorMeasurements(data);
-            enqueueSyncOps(diffSnapshots(before, snapshotItems(data)));
-          }
-        }
-        writeStorageValue(measurementsMigratedKey, '1');
-      } catch { /* Keep local measurements untouched if unreadable. */ }
-    }
     try {
       const savedProfile = localStorage.getItem(profileKey) ?? sessionStorage.getItem(profileKey);
       if (data.profiles.some(profile => profile.id === savedProfile)) profileId = savedProfile;
