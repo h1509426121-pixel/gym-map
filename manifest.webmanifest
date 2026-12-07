@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "二楼健身房",
-  "short_name": "健身房",
+  "name": "Easy Pro",
+  "short_name": "Easy Pro",
   "description": "个人训练记录、器械地图与健康数据",
   "start_url": "./",
   "scope": "./",
