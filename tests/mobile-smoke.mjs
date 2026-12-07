@@ -50,7 +50,7 @@ try{
  await el('easy-restore-panel').locator('summary').click();
  await el('easy-close-settings').click();
  assert.equal(await el('journal-sync').count(),1);
- assert.equal(await el('easy-sync-summary').isVisible(),true);
+ assert.equal(await el('easy-sync-summary').isVisible(),(await el('easy-sync-summary').getAttribute('data-state'))!=='synced');
 
  // An explicitly typed dumbbell movement should not require a weighing-method choice.
  await el('journal-open-picker').click();
@@ -105,6 +105,7 @@ try{
  assert.equal(await el('journal-reps').inputValue(),'9');
  await el('journal-undo').waitFor({state:'visible'});
  await leaveEntry(page);await el('view-data').click();
+ if(await el('journal-week-report').getAttribute('open')===null)await el('journal-week-report').locator('summary').click();
  await el('journal-week-report-content').waitFor({state:'visible'});
  assert.match(await el('journal-week-report-content').textContent(),/1 组/);
  await el('journal-report-range').selectOption('previous');

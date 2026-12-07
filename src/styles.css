@@ -1316,3 +1316,39 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
 .app[data-recording=true] .journal-people-manage{display:none}
 .app[data-recording=true] .journal-device-note{display:none}
 @media(max-width:41.99rem){.app[data-recording=true] .journal-entry{padding:8px}.app[data-recording=true] .journal-entry-dock{gap:2px;padding:4px}.app[data-recording=true]:has(>.journal-person-dock.keyboard-active){grid-template-rows:auto minmax(0,1fr)}.app[data-recording=true]:has(>.journal-person-dock.keyboard-active):has(.easy-update-notice:not([hidden])){grid-template-rows:auto auto minmax(0,1fr)}}
+
+/* 3.3.4 — fewer primary actions, preserve data and recovery paths. */
+.ep-visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important;border:0!important}
+.easy-sync-summary[data-state="synced"]{display:none!important}
+.easy-settings-button{border:0;background:transparent;min-width:44px;justify-content:center;padding:8px}
+.easy-settings-button span{display:none}
+#easy-offline-label,#journal-quick-body,.health-quick-nav[hidden],#health-activity-today[hidden],#health-copy-meals[hidden],#health-log[hidden],#health-sleep-form[hidden],#plan-insight[hidden],#plan-map-category[hidden]{display:none!important}
+#health-sleep-card>details:has(#health-sleep-form){display:none!important}
+#health-settings label[hidden]{display:none!important}
+.plan-banner-head{align-items:center}
+.plan-move-row{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 6px;padding:2px 0}
+.plan-move-row .plan-move-tile{grid-column:1;min-height:48px}
+.plan-move-row:not(:has(>.plan-point-link)) .plan-move-tile{grid-column:1/-1}
+.plan-move-row>.plan-point-link{grid-column:2;grid-row:1;min-width:44px;min-height:44px;background:transparent;border:0;padding:4px 5px;color:var(--accent-link)}
+.plan-move-row>.plan-alt-action{grid-column:1/-1!important;grid-row:auto!important;justify-self:start!important;background:transparent}
+.plan-move-item{grid-template-columns:minmax(0,1fr) auto;align-items:center;background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:6px 0;gap:6px}
+.plan-move-item .plan-move-btns{width:auto;justify-content:flex-end}
+.plan-move-item .plan-move-btns button{background:transparent;border:0;padding:4px 6px;color:var(--accent-link)}
+.plan-move-item:has(.plan-alt-action){grid-template-columns:minmax(0,1fr)}
+.plan-group-label{margin:10px 0 0}
+.plan-note-panel{margin:4px 0}
+.plan-note-panel>summary{font-size:.8rem;color:var(--muted);min-height:44px}
+.plan-free-actions:empty{display:none}
+.history-action-menu{flex:1 1 130px;min-width:0}
+.history-action-menu>summary{font-weight:650;overflow-wrap:anywhere;min-height:44px}
+.journal-history-group-head{align-items:flex-start}
+.journal-history-group-head>.history-point-actions{margin-left:auto}
+.journal-history-entry .journal-history-row-menu>summary{min-height:44px;font-size:.86rem;line-height:1.25}
+#health-food-details #health-food-library{margin:6px 0}
+#health-food-details #health-macros-extra{margin:8px 0}
+#health-sleep-card>summary{min-height:44px}
+.map-panel{display:block;overflow:auto}
+.map-card{height:auto;grid-template-rows:auto auto auto;margin-top:8px}
+.map-card .stage{height:auto;aspect-ratio:1920/1145;max-height:55dvh;min-height:110px}
+.map-controls{min-height:44px;justify-content:flex-end}
+@media(max-height:500px) and (orientation:landscape){.map-card .stage{max-height:50dvh}}

@@ -389,7 +389,7 @@
     onLocateMove,
   }) {
     element.innerHTML = `
-      <details class="journal-card plan-insight" id="plan-insight" aria-labelledby="plan-insight-title">
+      <details class="journal-card plan-insight" id="plan-insight" hidden aria-labelledby="plan-insight-title">
         <summary id="plan-insight-title">${sharedOverview.title}</summary>
         <div id="plan-insight-copy" class="plan-insight-copy">
           ${sharedOverview.paragraphs.map(text => `<p>${text}</p>`).join('')}
@@ -418,7 +418,7 @@
               <button class="journal-quiet" type="button" id="plan-edit-day">编辑</button>
             </div>
           </div>
-          <p class="plan-day-note" id="plan-day-note"></p>
+          <details class="plan-note-panel"><summary>训练提示</summary><p class="plan-day-note" id="plan-day-note"></p></details>
           <div id="plan-day-progress" class="plan-day-progress" hidden></div>
           <div id="plan-moves-list" class="plan-moves-list"></div>
           <div id="plan-quick-actions" class="plan-free-actions"></div>
@@ -519,7 +519,7 @@
         const actions = node('div', 'plan-move-btns');
         const point = pointForMove?.(move.id, move.pointId, recordDate);
         if (point) {
-          const locate = node('button', 'journal-quiet', '定位 · ' + (point.code ?? point.displayCode ?? point.name));
+          const locate = node('button', 'journal-quiet', (point.code ?? point.displayCode ?? point.name));
           locate.type = 'button';
           locate.dataset.locateMove = move.id;
           locate.dataset.recordDate = recordDate;
@@ -538,8 +538,8 @@
         btn.dataset.startMove = move.id;
         btn.dataset.recordDate = recordDate;
         if (move.pointId) btn.dataset.startPoint = move.pointId;
-        actions.append(btn);
-        card.append(actions);
+        if(recordDate<localDate())actions.append(btn);
+        if(actions.childElementCount)card.append(actions);
       }
       container.append(card);
     }
@@ -640,11 +640,11 @@
       get('plan-day-meta').textContent = `${dayNames[selectedWeekday]} · ${dateLabel(activeDate)}${isToday ? ' · 今天' : ''}`;
       get('plan-day-title').textContent = active.title;
       get('plan-day-note').textContent = active.note ?? '';
-      get('plan-day-note').hidden = !active.note;
+      get('plan-day-note').closest('details').hidden = !active.note;
 
       const mapBtn = get('plan-map-category');
       const mappable = !active.isFreeDay && active.category && active.category !== '休息';
-      mapBtn.hidden = !mappable;
+      mapBtn.hidden = true;
       if (mappable) mapBtn.textContent = `地图高亮·${active.category}`;
       get('plan-edit-day').disabled = !canRecord();
 
@@ -659,11 +659,11 @@
         const sharedMoves = active.moves.filter(m => m.group !== 'solo');
         const soloMoves = active.moves.filter(m => m.group === 'solo');
         if (sharedMoves.length) {
-          movesBox.append(node('p', 'plan-group-label', '共同轮换（组间交替用同一台或相邻器械）'));
+          movesBox.append(node('p', 'plan-group-label', '共同训练'));
           for (const move of sharedMoves) appendMoveCard(movesBox, move, activeDate);
         }
         if (soloMoves.length) {
-          const soloTitle = `${profile?.name ?? '当前训练人'}独立收尾`;
+          const soloTitle = `${profile?.name ?? '当前训练人'}个人训练`;
           movesBox.append(node('p', 'plan-group-label', soloTitle));
           for (const move of soloMoves) appendMoveCard(movesBox, move, activeDate);
         }
@@ -671,9 +671,7 @@
 
       const quickBox = get('plan-quick-actions');
       quickBox.replaceChildren();
-      if (activeDate > localDate()) {
-        quickBox.append(node('p', 'journal-history-meta', '未来计划可提前查看，训练当天再记录。'));
-      } else if (active.isFreeDay || !active.moves.length) {
+      if (activeDate < localDate() && (active.isFreeDay || !active.moves.length)) {
         if (canRecord()) {
           const b1 = node('button', 'journal-quiet', '＋ 记训练');
           b1.type = 'button';
@@ -685,12 +683,8 @@
           b2.dataset.recordDate = activeDate;
           quickBox.append(b1, b2);
         }
-        const b3 = node('button', 'journal-quiet', '记身体数据');
-        b3.type = 'button';
-        b3.dataset.openBody = '1';
-        quickBox.append(b3);
-      } else if (canRecord()) {
-        const btn = node('button', 'journal-quiet', '＋ 补充其它运动 / 练后有氧');
+      } else if (activeDate < localDate() && canRecord()) {
+        const btn = node('button', 'journal-quiet', '补记其他运动');
         btn.type = 'button';
         btn.dataset.startSport = '';
         btn.dataset.recordDate = activeDate;
