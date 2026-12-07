@@ -2,9 +2,9 @@
   const $=id=>document.getElementById(id);
   const version=document.querySelector('meta[name="easy-pro-version"]')?.content||'unknown';
   // Once a requested version has loaded, subsequent launches use the fast cached path.
-  try{const u=new URL(location.href);if(u.searchParams.get('epv')===version||u.searchParams.has('epfallback')){if(u.searchParams.get('epv')===version)u.searchParams.delete('epv');u.searchParams.delete('epfallback');history.replaceState(history.state,'',u.href);}}catch{}
+  try{const u=new URL(location.href);if(u.searchParams.get('epv')===version||u.searchParams.has('epfallback')){if(u.searchParams.get('epv')===version){u.searchParams.delete('epv');u.searchParams.delete('epforce');}u.searchParams.delete('epfallback');history.replaceState(history.state,'',u.href);}}catch{}
   const key='easy-pro-convenience-v1';
-  try{const u=new URL(location.href);if(u.searchParams.has('eprecover')){sessionStorage.setItem('easy-pro-recovery-hold','1');u.searchParams.delete('eprecover');history.replaceState(history.state,'',u.href);}}catch{}
+  try{const u=new URL(location.href);if(u.searchParams.has('eprecover')){u.searchParams.delete('eprecover');history.replaceState(history.state,'',u.href);}}catch{}
   const dialog=$('easy-settings-dialog');
   const readPrefs=()=>{try{const p=JSON.parse(localStorage.getItem(key)||'{}');return p&&typeof p==='object'&&!Array.isArray(p)?p:{};}catch{return {};}};
   function showConnectivity(){
@@ -13,7 +13,7 @@
   }
   $('easy-version-label').textContent='当前网页版本 '+version;
   const interval=30000;
-  let checking=false,checkingPage=false,available='',availableHash='',lastInteraction=Date.now(),lastChecked=0,pollTimer=null,updateFailures=0,nextApplyAt=0,lastCheckResult='未检查';
+  let checking=false,checkingPage=false,available='',availableHash='',lastInteraction=Date.now(),lastChecked=0,pollTimer=null,updateFailures=0,nextApplyAt=0,lastCheckResult='未检查',blockedTarget='';
   for(const event of ['pointerdown','keydown','touchstart','scroll'])document.addEventListener(event,()=>{lastInteraction=Date.now();},{capture:true,passive:true});
   function notice(message,action=true){$('easy-update-message').textContent=message;$('easy-update-notice').hidden=false;$('easy-update-action').hidden=!action;}
   function clearNotice(){$('easy-update-notice').hidden=true;delete $('easy-open-settings').dataset.update;$('easy-open-settings').setAttribute('aria-label','软件设置与版本');}
@@ -29,7 +29,7 @@
   async function applyUpdate(manual=false){
     const target=available;
     if(!target||checkingPage||navigator.onLine===false||document.visibilityState!=='visible'||(!manual&&Date.now()<nextApplyAt))return;
-    if(!manual&&(!safeToReload()||recentlyAttempted(target)||sessionStorage.getItem('easy-pro-recovery-hold')==='1'))return;
+    if(!manual&&(!safeToReload()||recentlyAttempted(target)||blockedTarget===target))return;
     checkingPage=true;
     try{
       // A Pages rollout can expose version.json before index.html; confirm both agree.
@@ -45,7 +45,7 @@
       sessionStorage.setItem('easy-pro-update-view',JSON.stringify(snapshot||null));
       sessionStorage.setItem('easy-pro-update-attempt',JSON.stringify({target,time:Date.now()}));
       notice('正在载入新版…',false);
-      const url=new URL(location.href);url.searchParams.set('epv',target);location.replace(url.href);
+      const url=new URL(location.href);url.searchParams.delete('eprecover');url.searchParams.set('epv',target);if(manual)url.searchParams.set('epforce','1');location.replace(url.href);
     }catch{updateFailures++;nextApplyAt=Date.now()+Math.min(120000,3000*2**Math.min(updateFailures,5));notice('新版尚未通过校验，保留当前版本。');}
     finally{checkingPage=false;}
   }
@@ -62,7 +62,8 @@
       if(info.sha256!==undefined&&!/^[a-f0-9]{64}$/.test(info.sha256)){lastCheckResult='清单格式异常';return;}
       if(available!==info.version){updateFailures=0;nextApplyAt=0;}available=info.version;availableHash=info.sha256||'';$('easy-open-settings').dataset.update='true';$('easy-open-settings').setAttribute('aria-label','设置：有新版本');
       status.textContent='发现在线版本 '+available+'，保存输入后可更新。';$('easy-reload').hidden=false;
-      notice('新版 '+available+' 已就绪 · 空闲时自动更新');
+      blockedTarget='';try{const c=await caches.open('easy-pro-recovery-v1'),r=await c.match(new URL('_ep-state',location.href).href),s=await r?.json();blockedTarget=s?.blocked||'';}catch{}
+      if(blockedTarget===available){notice('新版 '+available+' 曾恢复失败 · 暂停自动更新');}else notice('新版 '+available+' 已就绪 · 空闲时自动更新');
       if(!manual)void applyUpdate();
     }catch{lastCheckResult='检查失败';if(manual)status.textContent='暂时无法检查在线版本，当前功能不受影响。';}
     finally{checking=false;button.disabled=false;}

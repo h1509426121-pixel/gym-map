@@ -158,10 +158,17 @@ try{
  assert.equal(await p.locator('meta[name="easy-pro-version"]').getAttribute('content'),'3.1.0');
  await p.goto('http://127.0.0.1:8765/');
  // Simulate a previous stable cache and prove explicit recovery does not clear data.
- await p.evaluate(async()=>{const c=await caches.open('easy-pro-shell-3.0.0'),current=await caches.open('easy-pro-shell-3.1.0'),url=new URL('index.html',location.href).href,html=await (await current.match(url)).text();await c.put(url,new Response(html.replace('name="easy-pro-version" content="3.1.0"','name="easy-pro-version" content="3.0.0"'),{headers:{'Content-Type':'text/html'}}));const m=await caches.open('easy-pro-recovery-v1');await m.put(new URL('_ep-state',location.href).href,new Response(JSON.stringify({good:'3.1.0',previous:'3.0.0'})));localStorage.setItem('ep-test-sentinel','keep');});
- await p.goto('http://127.0.0.1:8765/?eprecover=1');
+ await p.evaluate(async()=>{const c=await caches.open('easy-pro-shell-3.0.0'),current=await caches.open('easy-pro-shell-3.1.0'),url=new URL('index.html',location.href).href,html=await (await current.match(url)).text();await c.put(url,new Response(html.replace('name="easy-pro-version" content="3.1.0"','name="easy-pro-version" content="3.0.0"'),{headers:{'Content-Type':'text/html'}}));const m=await caches.open('easy-pro-recovery-v1');await m.put(new URL('_ep-state',location.href).href,new Response(JSON.stringify({good:'3.1.0',previous:'3.0.0',pending:null})));localStorage.setItem('ep-test-sentinel','keep');});
+ await p.goto('http://127.0.0.1:8765/?eprecover=1',{waitUntil:'domcontentloaded'});
  assert.equal(await p.locator('meta[name="easy-pro-version"]').getAttribute('content'),'3.0.0');
  assert.equal(await p.evaluate(()=>localStorage.getItem('ep-test-sentinel')),'keep');
+ // A second recovery without any usable previous shell enters independent safe mode.
+ await p.goto('http://127.0.0.1:8765/?eprecover=3.0.0');
+ assert.equal(await p.title(),'Easy Pro 安全模式');
+ await p.locator('#backup').click();assert.match(await p.locator('#out').inputValue(),/easy-pro-device-backup/);
+ // Repair through explicitly retried verified network release.
+ await p.locator('#retry').click();await p.waitForFunction(()=>document.querySelector('meta[name="easy-pro-version"]')?.content==='3.1.0');
+ await p.waitForFunction(async()=>{try{const c=await caches.open('easy-pro-recovery-v1');return (await (await c.match(new URL('_ep-state',location.href).href)).json()).good==='3.1.0';}catch{return false;}});
  await offline.setOffline(true);await p.reload();
  assert.equal(await p.locator('#view-journal').getAttribute('aria-pressed'),'true');
  await p.locator('#easy-open-settings').click();
