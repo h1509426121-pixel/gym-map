@@ -27,7 +27,7 @@
     title: '计划说明',
     paragraphs: [
       '按实际记录评估训练分配，避免重复训练相同肌群，兼顾全身力量与恢复。',
-      '新方案在周一、二、四、五交替安排上下肢训练，主要动作模式每周练两次，同类训练间隔约 72 小时。每周计划约 75% 正式组可共同轮换，单次目标 45–55 分钟；周三和周末自由安排。',
+      '新方案在周一、二、四、五交替安排上下肢训练，主要动作模式每周练两次，同类训练间隔约 72 小时。绝大多数计划组共同轮换，单次目标 45–55 分钟；周三和周末自由安排。',
       '共同训练可轮换器械，各自选择适合的负荷，个人计划按实际需要调整。',
       '先用两周每人 36 个正式组建立适应，重视动作标准、保留约 3 次余力；恢复良好且确有需要时再逐步增至 40–48 组。减少低价值重复，把时间留给更需要训练的肌群，在恢复充分的前提下进步。',
     ],
@@ -331,7 +331,10 @@
 
   function getWeekPlan(profile, customDays) {
     const { template, focusText } = getTemplate(profile);
-    const days = cloneDays(template.days);
+    const days = cloneDays(templates.he.days);
+    for(const day of Object.values(days)){day.moves=day.moves.map(move=>({...move,group:'shared'}));if(!day.isFreeDay)day.note='按清单共同训练，各自记录实际重量与次数；按身体状态调整。';}
+    if(profileTemplateKey(profile)==='yu'){const day=days[4];day.moves=day.moves.map(move=>move.id==='equipment:eq-12'?{id:'preset:hip-abduction',name:'坐姿髋外展',target:'1 组 × 12–15 次',group:'solo'}:move);day.note='共同训练为主；按臀腿目标将提踵换为坐姿髋外展。';}
+    for(const w of [2,5])days[w].moves=days[w].moves.map(move=>move.id==='preset:bench-press'?{...move,altId:'preset:machine-chest-press',altName:'器械推胸'}:move);
     let customCount = 0;
     if (customDays && typeof customDays === 'object') {
       for (let w = 1; w <= 7; w++) {
@@ -518,13 +521,14 @@
       return parts.join(' · ');
     }
 
-    function appendMoveCard(container, move, recordDate) {
+    function planStatus(day,progress){const rows=progress?.validSets||[],used=new Set();const moves=day.moves.map(move=>{const target=targetSets(move);const matches=rows.filter(s=>!used.has(s.id)&&[move.id,move.altId].includes(s.movementId));const done=target==null?matches.length:Math.min(matches.length,target);matches.slice(0,done).forEach(s=>used.add(s.id));return {move,target,done,complete:target!=null&&done>=target};});return {moves,complete:!day.isFreeDay&&moves.length>0&&moves.every(x=>x.complete),started:Boolean(progress?.setCount||progress?.sportNames?.length)};}
+    function appendMoveCard(container, move, recordDate, status) {
       const card = node('div', 'plan-move-item');
       const info = node('div', 'plan-move-info');
       info.append(node('strong', null, move.name));
-      if (move.target||move.targetSets) info.append(node('p', 'journal-history-meta', formatTarget(move)));
+      if (move.target||move.targetSets) info.append(node('p', 'journal-history-meta', formatTarget(move)));if(move.group==='solo')info.append(node('small','journal-history-meta','个人专项'));if(status?.target!=null)info.append(node('small','ep-plan-count',status.done+' / '+status.target+' 组'));
       card.append(info);
-      if (canRecord() && recordDate <= localDate()) {
+      if(status?.complete){card.dataset.complete='true';const check=node('span','ep-plan-check','✓ 已完成');check.setAttribute('aria-label','已完成参考组数');card.append(check);}else if (canRecord() && recordDate <= localDate()) {
         const actions = node('div', 'plan-move-btns');
         const point = pointForMove?.(move.id, move.pointId, recordDate);
         if (point) {
@@ -542,12 +546,12 @@
           alt.dataset.recordDate = recordDate;
           actions.append(alt);
         }
-        const btn = node('button', 'journal-quiet plan-record-action', recordDate<localDate()?'补记这一天':'去记这组');
+        const btn = node('button', 'journal-quiet plan-record-action', recordDate<localDate()?'补记':'记录');
         btn.type = 'button';
         btn.dataset.startMove = move.id;
         btn.dataset.recordDate = recordDate;
         if (move.pointId) btn.dataset.startPoint = move.pointId;
-        if(recordDate<localDate())actions.append(btn);
+        actions.append(btn);
         if(actions.childElementCount)card.append(actions);
       }
       container.append(card);
@@ -628,8 +632,7 @@
       strip.replaceChildren();
       for (let w = 1; w <= 7; w++) {
         const prog = progressByDow[w];
-        const done = Boolean(prog && (prog.setCount || prog.sportNames?.length));
-        const dayItem = week.days[w];
+        const dayItem = week.days[w];const status=planStatus(dayItem,prog),done=status.complete;
         const subText = muscleLabel(dayItem);
         const btn = node('button', 'plan-week-tab');
         btn.type = 'button';
@@ -637,9 +640,9 @@
         btn.dataset.weekday = String(w);
         btn.setAttribute('aria-selected', String(w === selectedWeekday));
         btn.dataset.today = String(w === todayDow);
-        btn.dataset.done = String(done);
-        btn.setAttribute('aria-label',dayNames[w]+'，'+subText+(w===todayDow?'，今天':'')+(done?'，已有记录':''));
-        const dayLabel=node('span','plan-week-char',dayNames[w]);if(done)dayLabel.append(node('span','plan-week-recorded',''));btn.append(dayLabel);
+        btn.dataset.done = String(done);btn.dataset.status=done?'complete':dayItem.isFreeDay?'free':status.started?'partial':'pending';
+        btn.setAttribute('aria-label',dayNames[w]+'，'+subText+(w===todayDow?'，今天':'')+(done?'，已完成':dayItem.isFreeDay?'，自由日':status.started?'，已有记录':'，未开始'));
+        const dayLabel=node('span','plan-week-char',dayNames[w]);if(done)dayLabel.append(node('span','plan-week-recorded','✓'));else if(status.started&&!dayItem.isFreeDay)dayLabel.append(node('span','plan-week-recorded',''));btn.append(dayLabel);
         btn.append(node('small', 'plan-week-sub', subText));
         strip.append(btn);
       }
@@ -658,25 +661,15 @@
       if (mappable) mapBtn.textContent = `地图高亮·${active.category}`;
       get('plan-edit-day').disabled = !canRecord();
 
-      const progressLine = formatProgressText(progressByDow[selectedWeekday]);
+      const status=planStatus(active,progressByDow[selectedWeekday]);const progressLine=status.complete?'✓ 计划已完成':formatProgressText(progressByDow[selectedWeekday]);
       const progBox = get('plan-day-progress');
       progBox.hidden = !progressLine;
-      progBox.textContent = progressLine ? `本周${dayNames[selectedWeekday]}已有登记：${progressLine}` : '';
+      progBox.textContent=status.complete?'✓ 计划已完成':progressLine?`已登记：${progressLine}`:'';progBox.dataset.complete=String(status.complete);
 
       const movesBox = get('plan-moves-list');
       movesBox.replaceChildren();
       if (!active.isFreeDay && active.moves.length) {
-        const sharedMoves = active.moves.filter(m => m.group !== 'solo');
-        const soloMoves = active.moves.filter(m => m.group === 'solo');
-        if (sharedMoves.length) {
-          movesBox.append(node('p', 'plan-group-label', '共同训练'));
-          for (const move of sharedMoves) appendMoveCard(movesBox, move, activeDate);
-        }
-        if (soloMoves.length) {
-          const soloTitle = '个人加练';
-          movesBox.append(node('p', 'plan-group-label', soloTitle));
-          for (const move of soloMoves) appendMoveCard(movesBox, move, activeDate);
-        }
+        for(const item of status.moves)appendMoveCard(movesBox,item.move,activeDate,item);
       }
 
       const quickBox = get('plan-quick-actions');
@@ -693,7 +686,7 @@
           b2.dataset.recordDate = activeDate;
           quickBox.append(b1, b2);
         }
-      } else if (activeDate < localDate() && canRecord()) {
+      } else if (activeDate < localDate() && canRecord() && !status.complete) {
         const btn = node('button', 'journal-quiet', '补记其他运动');
         btn.type = 'button';
         btn.dataset.startSport = '';
