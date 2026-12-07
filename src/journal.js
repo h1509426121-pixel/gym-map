@@ -435,7 +435,7 @@
             </div>
             <div class="journal-weights">
               <div class="journal-field" id="journal-weight-field">
-                <label for="journal-weight"><span id="journal-weight-label">重量（kg）</span> <small>可留空</small></label>
+                <label for="journal-weight"><span id="journal-weight-label">重量（kg）</span></label>
                 <div class="journal-plusminus">
                   <button type="button" aria-label="减轻重量" data-adjust="weight" data-direction="-1">−</button>
                   <input id="journal-weight" type="number" min="0" max="2000" step="0.01" inputmode="decimal" placeholder="—">
@@ -443,7 +443,7 @@
                 </div>
               </div>
               <div class="journal-field">
-                <label for="journal-reps"><span id="journal-reps-label">次数</span> <small>可留空</small></label>
+                <label for="journal-reps"><span id="journal-reps-label">次数</span></label>
                 <div class="journal-plusminus">
                   <button type="button" aria-label="减少次数" data-adjust="reps" data-direction="-1">−</button>
                   <input id="journal-reps" type="number" min="1" max="999" step="1" inputmode="numeric" placeholder="—">
@@ -1895,6 +1895,7 @@
       renderSource();
       const timed=Boolean(item?.timed);
       controls['reps-label'].textContent = timed?'持续时长（秒）':item?.perSide?'每侧次数':'次数';
+      controls.reps.placeholder = timed ? '秒' : '12';
       for(const b of controls['set-form'].querySelectorAll('[data-adjust="reps"]'))b.setAttribute('aria-label',(b.dataset.direction==='1'?'增加':'减少')+(timed?'5秒':'次数'));
       controls['active-count'].textContent = '已记录 '+active.length+' 组';
       controls['edit-label'].hidden = !selectedSet;
