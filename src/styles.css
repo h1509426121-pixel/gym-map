@@ -1520,3 +1520,5 @@ progress::-webkit-progress-value{transition:width 200ms var(--ep-ease)}progress:
 .map-card .stage{max-height:65dvh;min-height:min(38dvh,240px)}.map-controls button{min-height:44px;min-width:44px;border-radius:8px}
 @supports(interpolate-size:allow-keywords){details{interpolate-size:allow-keywords}details::details-content{block-size:0;overflow:clip;transition:block-size 180ms var(--ep-ease),content-visibility 180ms allow-discrete}details[open]::details-content{block-size:auto}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+#easy-finish-recording{min-width:44px;flex:0 0 44px}.easy-title-row:has(#easy-finish-recording:not([hidden])){gap:0}

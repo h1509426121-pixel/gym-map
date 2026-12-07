@@ -296,10 +296,11 @@
       movementId=choice&&movement(choice.movementId)?choice.movementId:'';
       sourceId=movementId&&points.has(choice?.sourceId)?choice.sourceId:'';
     }
+    let recordReturn=null;
     function finishRecording(){
       if(savingSet||savingSport||pendingCount)return false;
       if(journalDate===localDate()&&profileId)writeConvenience(contextKey(),{active:false});
-      movementId='';sourceId='';selectedSet=null;recordContext=null;backfillMode=false;journalDate=localDate();residentIds=[];clearSportForm();resetChoice();scroll.scrollTop=0;return true;
+      const origin=recordReturn;recordReturn=null;movementId='';sourceId='';selectedSet=null;recordContext=null;backfillMode=false;journalDate=localDate();residentIds=[];clearSportForm();if(origin?.profileId===profileId&&origin.pane!=='log')showPane(origin.pane);resetChoice();const pos=origin?.profileId===profileId?origin.scroll:0;requestAnimationFrame(()=>{scroll.scrollTop=pos||0;});return true;
     }
     function restoreUndo(){
       const info=readConvenience()[undoKey()];
@@ -660,7 +661,7 @@
     for(const type of ['pointerup','pointercancel','pointerleave'])avatar.addEventListener(type,()=>{clearTimeout(pressTimer);pressTimer=null;});
     avatar.addEventListener('contextmenu',e=>{e.preventDefault();clearTimeout(pressTimer);longPressed=true;showPeople();});
     avatar.addEventListener('click',()=>{if(longPressed){longPressed=false;return;}if(savingSet||savingSport||pendingCount)return;const profiles=activeProfiles();if(profiles.length===2&&!viewingArchived){switchTrainingPerson(profiles.find(p=>p.id!==profileId).id);}else showPeople();});
-    document.getElementById('easy-finish-recording').addEventListener('click',finishRecording);
+    document.getElementById('easy-finish-recording').addEventListener('click',()=>window.EasyProBack?.());
     document.body.append(get('profile-manager'));
     document.getElementById('easy-settings-scroll')?.prepend(get('sync'));
     const compact = window.matchMedia('(max-width: 41.99rem)');
@@ -1246,7 +1247,7 @@
       weekProgress: weekProgressFor,
       onStartMove(moveId, pointId, recordDate = localDate()) {
         if (recordDate > localDate()) return;
-        showPane('log');
+        recordReturn={profileId,pane,scroll:scroll.scrollTop};showPane('log');
         journalDate = recordDate;
         backfillMode = journalDate < localDate();
         chooseMovement(moveId, pointId || undefined);
@@ -1544,7 +1545,7 @@
 
     function chooseMovement(id, pointId) {
       if(savingSet||savingSport||pendingCount)return;
-      movementId = aliases.get(id) ?? id;
+      if(!movementId&&!recordReturn)recordReturn={profileId,pane,scroll:scroll.scrollTop};movementId = aliases.get(id) ?? id;
       const lastToday = todaySets().findLast(set => set.movementId === movementId);
       sourceId = pointId ?? (lastToday ? pointIdOf(lastToday) : planPointFor(id)?.id ?? pointIdOf({ movementId: id }));
       if (controls.picker.open) controls.picker.close();
@@ -1966,9 +1967,9 @@
     function renderPlanBanner() {
       const banner = get('plan-banner');
       if (!banner) return;
-      const expanded = banner.querySelector('.plan-today-details')?.open ?? false;
+      const expanded = banner.querySelector('.plan-today-details')?.open ?? false;const priorProgress=banner.querySelector('progress')?.value;
       const viewKey = JSON.stringify([profileId,journalDate]);
-      const keepExpanded = banner.dataset.viewKey === viewKey && expanded;
+      const sameView=banner.dataset.viewKey===viewKey;const keepExpanded = sameView && expanded;
       banner.dataset.viewKey = viewKey;
       banner.replaceChildren();
       const profile = person();
@@ -1999,7 +2000,7 @@
           const total=moves.reduce((n,x)=>n+x.planned,0),done=moves.reduce((n,x)=>n+Math.min(x.done,x.planned),0);
           const bar=node('div','plan-today-progress');
           bar.append(node('span','journal-history-meta',done+' / '+total+' 计划组'));
-          const p=node('progress');p.max=total;p.value=done;p.setAttribute('aria-label','今日计划组数登记参考，含未区分热身的记录');bar.append(p);banner.append(bar);
+          const p=node('progress');p.max=total;p.value=done;if(sameView&&Number.isFinite(priorProgress)&&priorProgress!==done&&!window.EasyInteraction.reduced()){const start=performance.now(),from=priorProgress;const tick=now=>{if(!p.isConnected)return;const t=Math.min(1,(now-start)/200);p.value=from+(done-from)*(1-(1-t)**3);if(t<1)requestAnimationFrame(tick);};p.value=from;requestAnimationFrame(tick);}p.setAttribute('aria-label','今日计划组数登记参考，含未区分热身的记录');bar.append(p);banner.append(bar);
         }
         const next=moves.find(x=>x.planned!==null&&x.done<x.planned);
         const makeMove=x=>{

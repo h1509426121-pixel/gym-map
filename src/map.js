@@ -589,9 +589,9 @@
     document.querySelector('.view-switch').hidden=recording;
     byId('journal-person-dock').hidden=!recording;
     byId('easy-person-avatar').hidden=recording;byId('easy-person-menu').hidden=recording;
-    byId('easy-finish-recording').hidden=true;
+    byId('easy-finish-recording').hidden=!recording;
     const training=visible&&['log','plan'].includes(pane);const titles={log:'训练',plan:'训练',history:'数据',measurements:'数据',health:'营养'};
-    byId('easy-training-tabs').hidden=!training||recording;byId('easy-training-today').setAttribute('aria-pressed',String(training&&pane==='log'));byId('view-map').hidden=!training||recording;byId('easy-map-back').hidden=visible&&!recording&&pane!=='measurements';
+    byId('easy-training-tabs').hidden=!training||recording;byId('easy-training-today').setAttribute('aria-pressed',String(training&&pane==='log'));byId('view-map').hidden=!training||recording;byId('easy-map-back').hidden=visible&&pane!=='measurements';
     app.dataset.primary=training?'training':visible?pane==='health'?'health':'data':'map';
     byId('easy-page-title').textContent=recording?'训练中':visible?titles[pane]||'今天':'器械地图';
     const iso=GymPlans.localDate(),date=GymPlans.shortDate(iso)+' · '+GymPlans.dayNames[GymPlans.weekdayNumber(iso)];
