@@ -215,7 +215,7 @@ try{
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('gym-map-training-v1'))._localTrash.length),0);
  await el('easy-close-settings').click();
  assert.deepEqual(errors,[]);
- console.log('Mobile flow passed: boot, recording, default reps, per-user timer and records, week report, body, plan, health, map, navigation and overflow.');
+ console.log('Mobile flow passed: boot, recording, default reps, per-user records, removed timer controls, week report, body, plan, health, map, navigation and overflow.');
  // Separate no-data context for offline shell verification. External requests are never allowed.
  const offline=await browser.newContext({viewport:{width:360,height:800},serviceWorkers:'allow'});
  await offline.route('**/*',route=>{const u=new URL(route.request().url());if(u.origin==='http://127.0.0.1:8765')return route.continue();if(u.pathname.endsWith('/rpc/gym_pull'))return route.fulfill({json:{items:[],server_seq:0}});return route.abort();});

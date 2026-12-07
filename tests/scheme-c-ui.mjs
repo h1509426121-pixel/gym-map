@@ -75,7 +75,11 @@ async function settings(page,shot){
   return {overlap:cards.some((c,i)=>i>0&&c.getBoundingClientRect().top<cards[i-1].getBoundingClientRect().bottom-1),headOverlap:head.bottom>bounds.top+1,scroll:s.scrollHeight>s.clientHeight};
  });
  assert.equal(result.overlap,false);assert.equal(result.headOverlap,false);assert.equal(result.scroll,true);
- const aligned=await page.locator('.easy-pref-row select').evaluateAll(rows=>rows.map(x=>Math.round(x.getBoundingClientRect().right)));assert.equal(aligned.length,2);assert.equal(aligned[0],aligned[1]);
+ // The timer was intentionally removed in 3.3.3; verify the remaining theme control and layout.
+ assert.deepEqual(await page.locator('.easy-pref-row select').evaluateAll(rows=>rows.map(x=>x.id)),['easy-theme']);
+ assert.equal(await page.locator('#easy-rest-duration,#journal-rest,#journal-rir').count(),0);
+ const themeBounds=await page.locator('#easy-theme').evaluate(el=>{const r=el.getBoundingClientRect(),p=el.closest('.easy-pref-row').getBoundingClientRect();return {width:r.width,inside:r.left>=p.left-1&&r.right<=p.right+1};});
+ assert.ok(themeBounds.width>0&&themeBounds.inside,'theme selector must fit its settings row');
  if(shot){await page.locator('#easy-settings-scroll').evaluate(s=>s.scrollTop=0);await page.screenshot({path:shot});}
  await page.locator('#easy-close-settings').click();
 }
