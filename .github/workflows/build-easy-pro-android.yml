@@ -33,17 +33,18 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/icon-env"
           "$RUNNER_TEMP/icon-env/bin/pip" install Pillow==11.3.0
           "$RUNNER_TEMP/icon-env/bin/python" -c "from PIL import Image; import os; Image.open('android-app/icon.webp').convert('RGB').resize((512,512),Image.Resampling.LANCZOS).save(os.environ['RUNNER_TEMP']+'/easy-pro/res/icon.png')"
+          "$RUNNER_TEMP/icon-env/bin/python" -c "from PIL import Image,ImageDraw; import os; p=os.environ['RUNNER_TEMP']+'/easy-pro/res/'; icon=Image.open(p+'icon.png').convert('RGBA').resize((176,176),Image.Resampling.LANCZOS); mask=Image.new('L',icon.size); ImageDraw.Draw(mask).rounded_rectangle((0,0,175,175),radius=38,fill=255); icon.putalpha(mask); canvas=Image.new('RGBA',(512,512),(0,0,0,0)); canvas.alpha_composite(icon,(168,168)); canvas.save(p+'splash.png')"
       - name: Build signed debug APK
         working-directory: ${{ runner.temp }}/easy-pro
         run: |
           cordova platform add android@14.0.1 --nosave
           cordova build android --debug -- --packageType=apk
           mkdir -p "$GITHUB_WORKSPACE/apk-output"
-          cp platforms/android/app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/apk-output/Easy-Pro-v1.0.0.apk"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$GITHUB_WORKSPACE/apk-output/Easy-Pro-v1.0.0.apk"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$GITHUB_WORKSPACE/apk-output/Easy-Pro-v1.0.0.apk" | head -15
+          cp platforms/android/app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/apk-output/Easy-Pro-v1.1.0.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$GITHUB_WORKSPACE/apk-output/Easy-Pro-v1.1.0.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$GITHUB_WORKSPACE/apk-output/Easy-Pro-v1.1.0.apk" | head -15
           cd "$GITHUB_WORKSPACE/apk-output"
-          sha256sum Easy-Pro-v1.0.0.apk > SHA256SUMS.txt
+          sha256sum Easy-Pro-v1.1.0.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: Easy-Pro-Android-APK
