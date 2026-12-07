@@ -252,7 +252,7 @@
     const timed=timedSet(set);
     const reps = set.reps == null ? (timed?'时长未记':'次数未记') : `${set.reps} ${timed?'秒':'次'}${!timed&&set.perSide ? '／每侧' : ''}`;
     const complete = set.reps !== null && (!weightTypes[set.mode].field || set.weight != null);
-    return [`${weightText(set)}${complete ? ' × ' : ' · '}${reps}`,set.setType==='warmup'?'热身组':set.setType==='work'?'正式组':'',Number.isInteger(set.rir)?'RIR '+set.rir:'',set.note].filter(Boolean).join(' · ');
+    return [`${weightText(set)}${complete ? ' × ' : ' · '}${reps}`,Number.isInteger(set.rir)?'RIR '+set.rir:'',set.note].filter(Boolean).join(' · ');
   }
 
   function node(tag, className, content) {
@@ -449,7 +449,6 @@
                 </div>
               </div>
             </div>
-            <div class="journal-mode-row journal-set-type-row"><label for="journal-set-type">组类型</label><div class="journal-type-switch" id="journal-type-switch" role="group" aria-label="组类型"><button type="button" data-set-kind="work" aria-pressed="true">正式组</button><button type="button" data-set-kind="warmup" aria-pressed="false">热身组</button><button type="button" data-set-kind="unknown" aria-pressed="false" hidden>未分类（旧记录）</button></div><select id="journal-set-type" hidden aria-label="组类型"><option value="work">正式组</option><option value="warmup">热身组</option><option value="unknown">未分类</option></select></div>
             <button type="button" class="journal-quiet journal-repeat-set" id="journal-repeat-set" hidden>沿用今天上一组</button>
             <details class="journal-set-extras"><summary>剩余次数 RIR（选填）</summary><div class="journal-field"><label for="journal-rir">还能做几次</label><input id="journal-rir" type="number" min="0" max="10" step="1" inputmode="numeric" placeholder="未记录"></div></details>
             <div id="journal-actions-slot">
@@ -886,8 +885,7 @@
         }
         for(const [id,,unit] of metrics){const r=rangeFor(id,target);el('target-'+id).textContent=r&&r.every(safe)?'参考 '+(r[0]===r[1]?fmt(r[0]):fmt(r[0])+'–'+fmt(r[1]))+' '+unit:'';}
         const d=selectedDay||localDate(),plan=GymPlans.getDayPlan(person(),customDaysFor(active),GymPlans.weekdayNumber(d)),sets=data.sets.filter(x=>x.profileId===active&&x.day===d),sports=data.sports.filter(x=>x.profileId===active&&x.day===d);
-        const formal=sets.filter(s=>s.setType==='work').length,warm=sets.filter(s=>s.setType==='warmup').length,unknown=sets.length-formal-warm;
-        el('activity-today').textContent=(d===localDate()?'今日计划：':'按当前周计划参考：')+plan.title+' · '+(sets.length?'已登记 '+sets.length+' 组（正式 '+formal+' / 热身 '+warm+(unknown?' / 未分类 '+unknown:'')+'）':'暂无训练登记')+' · '+(safe(v.steps)?fmt(v.steps)+' 步':'步数未记录')+(sports.length?' · '+sports.map(x=>x.sportName).join('、'):'');
+        el('activity-today').textContent=(d===localDate()?'今日计划：':'按当前周计划参考：')+plan.title+' · '+(sets.length?'已登记 '+sets.length+' 组':'暂无训练登记')+' · '+(safe(v.steps)?fmt(v.steps)+' 步':'步数未记录')+(sports.length?' · '+sports.map(x=>x.sportName).join('、'):'');
         let advice='先记录实际饮食、饮水或睡眠；数据不足，暂不评估。';
         if(safe(v.sleep)&&v.sleep<7)advice='已记录睡眠 '+fmt(v.sleep)+' 小时，训练可适当降低负荷，优先恢复。';
         else if(target&&safe(v.protein)&&v.protein<target.proteinLow)advice='已登记蛋白质距参考下限约 '+fmt(target.proteinLow-v.protein)+' g；结合剩余餐食安排。';
@@ -917,7 +915,7 @@
         box.append(node('p','health-review-line','两周腰围对比 · '+(safe(waistDelta)?(waistDelta>=0?'+':'')+fmt(waistDelta)+' cm（各周最近实测）':'数据不足')));
         const comparable=new Map();
         for(const s of data.sets){
-          if(s.profileId!==active||s.day<reviewStart||s.day>localDate()||s.setType!=='work'||!safe(s.weight)||!Number.isInteger(s.reps)||!s.equipmentId||s.mode==='assisted'||/估计|待确认|待核/.test(s.note??''))continue;
+          if(s.profileId!==active||s.day<reviewStart||s.day>localDate()||s.setType==='warmup'||!safe(s.weight)||!Number.isInteger(s.reps)||!s.equipmentId||s.mode==='assisted'||/估计|待确认|待核/.test(s.note??''))continue;
           const k=JSON.stringify([s.movementId,s.equipmentId,s.mode,s.reps,!!s.perSide]);
           const g=comparable.get(k)||{name:s.movementName||s.movementId,old:null,recent:null};
           const period=s.day<split?'old':'recent';
@@ -925,7 +923,7 @@
           comparable.set(k,g);
         }
         const paired=[...comparable.values()].filter(g=>g.old!==null&&g.recent!==null),up=paired.filter(g=>g.recent>g.old).length,down=paired.filter(g=>g.recent<g.old).length;
-        box.append(node('p','health-review-line','可比较力量表现 · '+(paired.length?paired.length+' 个同器械/次数组合，提高 '+up+'、持平 '+(paired.length-up-down)+'、下降 '+down:'数据不足（仅计明确正式组）')));
+        box.append(node('p','health-review-line','可比较力量表现 · '+(paired.length?paired.length+' 个同器械/次数组合，提高 '+up+'、持平 '+(paired.length-up-down)+'、下降 '+down:'数据不足')));
         let advice='暂不调整策略：继续记录两周体重、饮食与睡眠。';
         if(last.length>=4&&before.length>=4&&average('energy').n>=10&&average('sleep').n>=7){
           const delta=last.reduce((s,x)=>s+x,0)/last.length-before.reduce((s,x)=>s+x,0)/before.length;
@@ -1187,8 +1185,7 @@
     const priorSets = () => personSets().filter(set => set.movementId === movementId && set.day < day);
     const samePoint = set => pointIdOf(set) === sourceId;
     const comparable = set => samePoint(set) && set.mode === controls.mode.value;
-    const sameSetType=set=>{const type=get('set-type').value;return type==='unknown'?(!set.setType||set.setType==='unknown'):set.setType===type;};
-    const nextComparableIndex = () => activeSets().filter(comparable).filter(sameSetType).length;
+    const nextComparableIndex = () => activeSets().filter(comparable).length;
     function lastDaySets(sets) {
       const lastDay = sets.reduce((latest, set) => set.day > latest ? set.day : latest, '');
       return sets.filter(set => set.day === lastDay);
@@ -1426,12 +1423,7 @@
       controls.weight.value = set?.weight ?? '';
       controls.reps.value = set?.reps ?? '';
       const restoring=origin==='已恢复未保存的输入';
-      const savedKind = set?.setType;
-      get('set-type').value = selectedSet
-        ? (savedKind === 'work' || savedKind === 'warmup' ? savedKind : 'unknown')
-        : (restoring && savedKind === 'warmup' ? 'warmup' : 'work');
       get('rir').value=selectedSet||restoring?(set?.rir??''):'';
-      updateSetKindUi();
       updateWeightMode();
       showValueOrigin(origin);
     }
@@ -1442,7 +1434,7 @@
 
     function rememberDraft(origin = '') {
       drafts.set(draftKey(), {
-        mode: controls.mode.value, weight: controls.weight.value, reps: controls.reps.value, setType:get('set-type').value, rir:get('rir').value,
+        mode: controls.mode.value, weight: controls.weight.value, reps: controls.reps.value, rir:get('rir').value,
       });
       showValueOrigin(origin);
     }
@@ -1452,32 +1444,22 @@
       if (draft) populate(draft, draft.mode, '已恢复未保存的输入');
     }
 
-    function suggestSet(preferredType,preferredMode) {
-      const type = preferredType === 'warmup' ? 'warmup' : 'work';
-      const match=s=>type==='warmup'?s.setType==='warmup':type==='unknown'?(!s.setType||s.setType==='unknown'):s.setType==='work';
-      const previous=priorSets().filter(match),inUse=activeSets().filter(samePoint).filter(match).at(-1);
+    function suggestSet(preferredMode) {
+      const previous=priorSets(),inUse=activeSets().filter(samePoint).at(-1);
       const mode=preferredMode??inUse?.mode??points.get(sourceId)?.weightMode??movement(movementId)?.mode??lastDaySets(previous.filter(samePoint)).at(-1)?.mode??'total';
       controls.mode.value=mode;
-      const sameDay=activeSets().filter(comparable).filter(match),prev=lastDaySets(previous.filter(comparable));
+      const sameDay=activeSets().filter(comparable),prev=lastDaySets(previous.filter(comparable));
       const sample=sameDay.at(-1)??prev[sameDay.length]??prev.at(-1);
       populate(sample,mode,sameDay.length?'已填入今天上一组的数值':sample?'已填入上次训练参考':'');
-      get('set-type').value=type;updateSetKindUi();
     }
 
-    function updateSetKindUi(){
-      const type=get('set-type').value;
-      for (const b of get('type-switch').querySelectorAll('[data-set-kind]')) {
-        if (b.dataset.setKind === 'unknown') b.hidden = !selectedSet || (selectedSet.setType === 'work' || selectedSet.setType === 'warmup');
-        b.setAttribute('aria-pressed', String(b.dataset.setKind === type));
-      }
-    }
     function renderLast() {
-      updateSetKindUi();updateSaveLabel();
+      updateSaveLabel();
       const repeat=get('repeat-set');
-      const last=activeSets().filter(comparable).filter(sameSetType).at(-1);
+      const last=activeSets().filter(comparable).at(-1);
       repeat.hidden=!last||Boolean(selectedSet);
       if(last)repeat.textContent='沿用上一组 · '+setText(last);
-      const past = priorSets().filter(sameSetType);
+      const past = priorSets();
       const comparableSets = lastDaySets(past.filter(comparable));
       const previous = comparableSets.length ? comparableSets : lastDaySets(past);
       controls.last.replaceChildren();
@@ -1500,7 +1482,7 @@
         use.type = 'button';
         use.setAttribute('aria-label', label);
         use.addEventListener('click', () => {
-          const type=get('set-type').value;populate(set);get('set-type').value=type;
+          populate(set);
           rememberDraft('已沿用上次所选组的数值');
           if (disclosure) disclosure.open = false;
           feedback('已填入，可以按这组实际重量和次数调整。');
@@ -1794,15 +1776,15 @@
         const moves=dayPlan.moves.map(move=>{
           const target=String(move.target??'').match(/(\d+)\s*组/);
           const planned=target?Number(target[1]):null;
-          const done=todaySets().filter(set=>(set.movementId===move.id||set.movementId===move.altId)&&set.setType==='work'&&Number.isInteger(set.reps)&&set.reps>0).length;
+          const done=todaySets().filter(set=>(set.movementId===move.id||set.movementId===move.altId)&&set.setType!=='warmup'&&Number.isInteger(set.reps)&&set.reps>0).length;
           return {move,planned,done};
         });
         const known=moves.every(x=>x.planned!==null&&x.planned>0);
         if(known){
           const total=moves.reduce((n,x)=>n+x.planned,0),done=moves.reduce((n,x)=>n+Math.min(x.done,x.planned),0);
           const bar=node('div','plan-today-progress');
-          bar.append(node('span','journal-history-meta','计划正式组 '+done+' / '+total));
-          const p=node('progress');p.max=total;p.value=done;p.setAttribute('aria-label','今日计划正式组进度');bar.append(p);banner.append(bar);
+          bar.append(node('span','journal-history-meta','已登记组数参考 '+done+' / '+total));
+          const p=node('progress');p.max=total;p.value=done;p.setAttribute('aria-label','今日计划组数记录参考，含未区分热身的记录');bar.append(p);banner.append(bar);
         }
         const next=moves.find(x=>x.planned!==null&&x.done<x.planned);
         const makeMove=x=>{
@@ -1816,7 +1798,7 @@
           const point=planPointFor(x.move.id,x.move.pointId);
           label.append(node('small',null,point ? '定位 · '+(point.code ?? point.displayCode ?? point.name) : '直接记录'));
           btn.append(check,label,node('span','plan-move-count',x.planned!==null?x.done+' / '+x.planned:'查看'));
-          if(complete){btn.dataset.complete='true';btn.setAttribute('aria-label',x.move.name+'，已达计划，'+x.done+'组');}
+          if(complete){btn.dataset.complete='true';btn.setAttribute('aria-label',x.move.name+'，记录组数达到参考目标，'+x.done+'组');}
           row.append(btn);
           if(x.move.altId){const alt=node('button','journal-quiet plan-alternate',x.move.altName||'替代动作');alt.type='button';alt.dataset.planMove=x.move.altId;row.append(alt);}
           return row;
@@ -1896,8 +1878,7 @@
       const timed=Boolean(item?.timed);
       controls['reps-label'].textContent = timed?'持续时长（秒）':item?.perSide?'每侧次数':'次数';
       for(const b of controls['set-form'].querySelectorAll('[data-adjust="reps"]'))b.setAttribute('aria-label',(b.dataset.direction==='1'?'增加':'减少')+(timed?'5秒':'次数'));
-      const work=active.filter(s=>s.setType==='work').length,warm=active.filter(s=>s.setType==='warmup').length;
-      controls['active-count'].textContent = '正式 '+work+' · 热身 '+warm+(active.length-work-warm?' · 未分类 '+(active.length-work-warm):'');
+      controls['active-count'].textContent = '已记录 '+active.length+' 组';
       controls['edit-label'].hidden = !selectedSet;
       controls['edit-label'].textContent = selectedSet ? `正在编辑第 ${active.findIndex(set => set.id === selectedSet.id) + 1} 组` : '';
       controls.undo.hidden = !lastSaved || !active.some(set => set.id === lastSaved.id && set.updatedAt === lastSaved.updatedAt);
@@ -2074,8 +2055,7 @@
       const date = day === localDate() ? '今天' : dateLabel(day);
       const point = points.get(sourceId);
       get('record-context').textContent = [name, date, point?.code ?? '未标器械'].join(' · ');
-      const type=get('set-type').value,kind=type==='warmup'?'热身组':'正式组';
-      const action = selectedSet ? '保存修改' : `保存第 ${activeSets().filter(sameSetType).length + 1} ${kind}`;
+      const action = selectedSet ? '保存修改' : `保存第 ${activeSets().length + 1} 组`;
       controls['save-set'].textContent = `为${name}${day === localDate() ? '' : `补记 ${date} `}${action}`;
     }
 
@@ -2584,9 +2564,8 @@
     });
     controls.weight.addEventListener('input', () => rememberDraft());
     controls.reps.addEventListener('input', () => rememberDraft());
-    get('set-type').addEventListener('change',()=>{rememberDraft();renderLast();});get('rir').addEventListener('input',()=>rememberDraft());
-    get('type-switch').addEventListener('click',e=>{const b=e.target.closest('[data-set-kind]');if(!b)return;get('set-type').value=b.dataset.setKind;updateSetKindUi();rememberDraft();renderLast();});
-    get('repeat-set').addEventListener('click',()=>{const last=activeSets().filter(comparable).filter(sameSetType).at(-1);if(!last||selectedSet)return;const type=get('set-type').value;populate(last);get('set-type').value=type;updateSetKindUi();rememberDraft('已填入今天上一组的数值');renderLast();feedback('已沿用上一组，请核对实际表现后保存。');});
+    get('rir').addEventListener('input',()=>rememberDraft());
+    get('repeat-set').addEventListener('click',()=>{const last=activeSets().filter(comparable).at(-1);if(!last||selectedSet)return;populate(last);rememberDraft('已填入今天上一组的数值');renderLast();feedback('已沿用上一组，请核对实际表现后保存。');});
     controls['cancel-edit'].addEventListener('click', resetChoice);
     controls['set-form'].addEventListener('click', event => {
       const button = event.target.closest('[data-adjust]');
@@ -2619,7 +2598,7 @@
         weight: weightTypes[mode].field && controls.weight.value ? controls.weight.valueAsNumber : null,
         reps: controls.reps.value ? controls.reps.valueAsNumber : null,
         equipmentId: sourceId, perSide: Boolean(item.perSide),
-        setType:oldSet ? get('set-type').value : (get('set-type').value==='warmup'?'warmup':'work'),rir:get('rir').value===''?null:get('rir').valueAsNumber,
+        setType:oldSet?.setType ?? 'unknown',rir:get('rir').value===''?null:get('rir').valueAsNumber,
         updatedAt: newId(),
       };
       if (oldSet?.note) set.note = oldSet.note;
@@ -2649,7 +2628,7 @@
       }
       stopEditing();
       lastSaved = oldSet ? null : set;
-      suggestSet('work',set.mode);
+      suggestSet(set.mode);
       render();
       feedback(oldSet ? '✓ 修改已保存' : `✓ 第 ${activeSets().length} 组已保存`);
     });
@@ -2755,10 +2734,10 @@
       content.replaceChildren();
       trendStep = null;
       if(timed){
-        const days=new Map();for(const s of personEntries())if(s.movementId===id&&s.setType==='work'&&Number.isInteger(s.reps)&&s.reps>0&&!/估计|待确认|待核/.test(s.note??'')){if(!days.has(s.day)||days.get(s.day).reps<s.reps)days.set(s.day,s);}
+        const days=new Map();for(const s of personEntries())if(s.movementId===id&&s.setType!=='warmup'&&Number.isInteger(s.reps)&&s.reps>0&&!/估计|待确认|待核/.test(s.note??'')){if(!days.has(s.day)||days.get(s.day).reps<s.reps)days.set(s.day,s);}
         const rows=[...days.values()].sort((a,b)=>a.day.localeCompare(b.day));
-        if(!rows.length)content.append(node('p','journal-empty','暂无明确正式组的时长记录。'));
-        else{content.append(node('p','journal-trend-summary','最近 '+rows.at(-1).reps+' 秒 · 每日最长正式组'),drawTrend(rows,{unit:'秒',value:s=>s.reps,connectMissing:false}));const list=node('ul','journal-set-list');for(const s of [...rows].reverse())list.append(node('li','journal-set',dateLabel(s.day)+' · '+setText(s)));content.append(list);}
+        if(!rows.length)content.append(node('p','journal-empty','暂无可用的时长记录。'));
+        else{content.append(node('p','journal-trend-summary','最近 '+rows.at(-1).reps+' 秒 · 每日最长记录'),drawTrend(rows,{unit:'秒',value:s=>s.reps,connectMissing:false}));const list=node('ul','journal-set-list');for(const s of [...rows].reverse())list.append(node('li','journal-set',dateLabel(s.day)+' · '+setText(s)));content.append(list);}
         modal.showModal();return;
       }
       const series = trendSeries(id);
@@ -2898,7 +2877,7 @@
         counts.set(group, number);
         rows.push([
           set.day, person().name, movementName(set), number, weightTypes[set.mode].name,
-          set.weight, set.reps, pointOf(set)?.code ?? '', timedSet(set)?'秒':set.perSide?'每侧':'次', set.note,set.setType==='work'?'正式':set.setType==='warmup'?'热身':'未分类',set.rir,
+          set.weight, set.reps, pointOf(set)?.code ?? '', timedSet(set)?'秒':set.perSide?'每侧':'次', set.note,set.setType==='work'?'正式':set.setType==='warmup'?'热身':'',set.rir,
         ]);
       }
       for (const sport of sports) {
