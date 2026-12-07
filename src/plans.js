@@ -25,8 +25,9 @@
     title: '双人协同 V3.0 · 为什么这样调整',
     paragraphs: [
       '2026 年 11 月 30 日至 12 月 4 日，按当时登记统计何 59 组、玉 57 组（含热身及部分未完整登记的组），训练量不低但分配不够均衡——胸、肩与手臂重复偏多，而臀腿、核心和小腿刺激明显不足。',
-      '新方案采用上下肢四分化（固定周一、二、四、五，约 75% 共同器械轮换、单次 45–55 分钟）：主要肌群每周稳定获得 2 次训练刺激，同类训练间隔 72–96 小时，留出充分恢复窗口。',
-      '前两周每人控制在 36 个正式组/周，重在动作标准、留约 3 次余力；恢复良好再逐步加至 40–48 组。核心逻辑是用高价值训练取代低效重复，在稳步恢复中持续进步，而不是一味追求练得多、练得累。',
+      '新方案在周一、二、四、五交替安排上下肢训练，主要动作模式每周练两次，同类训练间隔约 72 小时。每周计划约 75% 正式组可共同轮换，单次目标 45–55 分钟；周三和周末自由安排。',
+      '何：结合历史体测、卧推表现和近期腰部不适，保留两次卧推进阶，补足臀腿、核心和小腿，并关注饮食、睡眠及心肺恢复。玉：暂加强臀腿、兼顾全身力量；重量独立选择，目标可按个人意愿调整。',
+      '先用两周每人 36 个正式组建立适应，重视动作标准、保留约 3 次余力；恢复良好且确有需要时再逐步增至 40–48 组。减少低价值重复，把时间留给更需要训练的肌群，在恢复充分的前提下进步。',
     ],
     rules: [
       '每次训练前热身 5–8 分钟，热身组不计入正式训练组。',
@@ -145,7 +146,7 @@
         2: {
           title: '上肢A：胸部＋背部',
           category: '胸',
-          note: '与何轮换推拉，卧推如偏重随时切到坐姿器械推胸；收尾 1 组绳索下压紧致大臂后侧（共 9 组）。',
+          note: '与何轮换推拉，卧推如偏重随时切到坐姿器械推胸；收尾 1 组绳索下压训练肱三头肌（共 9 组）。',
           moves: [
             {
               id: 'preset:bench-press', name: '平板杠铃卧推', target: '3 组 × 8–12 次（可改器械推胸）',
@@ -167,7 +168,7 @@
         4: {
           title: '下肢B：臀腿后链＋核心',
           category: '臀',
-          note: '周一间隔 72 小时迎来每周第二次臀腿刺激，最后补坐姿腿屈伸与核心收紧腰腹（共 9 组）。',
+          note: '周一间隔 72 小时迎来每周第二次臀腿刺激，最后补坐姿腿屈伸与核心稳定训练（共 9 组）。',
           moves: [
             { id: 'preset:leg-press', name: '倒蹬', target: '2 组 × 10–12 次', group: 'shared' },
             { id: 'equipment:eq-41', name: '俯卧腿弯举', target: '2 组 × 10–15 次', group: 'shared' },
@@ -180,7 +181,7 @@
         5: {
           title: '上肢B：胸背＋肩部＋手臂',
           category: '肩',
-          note: '共同轮换推拉与侧平举，随后用反向飞鸟改善体态并用绳索下压紧致大臂后侧（共 9 组）。',
+          note: '共同轮换推拉与侧平举，随后用反向飞鸟训练肩后束，再用绳索下压训练肱三头肌（共 9 组）。',
           moves: [
             {
               id: 'preset:bench-press', name: '平板杠铃卧推', target: '3 组 × 8–12 次（可改器械推胸）',
@@ -481,7 +482,7 @@
     function formatProgressText(progress) {
       if (!progress) return '';
       const parts = [];
-      if (progress.setCount) parts.push(`已完成 ${progress.moveCount} 动作 ${progress.setCount} 组`);
+      if (progress.setCount) parts.push(`已登记 ${progress.moveCount} 个动作 · 正式 ${progress.formalCount??0} 组${progress.warmupCount?` / 热身 ${progress.warmupCount} 组`:''}${progress.unknownCount?` / 未分类 ${progress.unknownCount} 组`:''}`);
       if (progress.sportNames?.length) parts.push(progress.sportNames.join('、'));
       if (progress.bodyLogged) parts.push('已记身体数据');
       return parts.join(' · ');
