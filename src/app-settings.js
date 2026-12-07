@@ -67,7 +67,7 @@
     }catch{lastCheckResult='检查失败';status.textContent='暂时无法检查在线版本，当前功能不受影响。';}
     finally{checking=false;button.disabled=false;}
   }
-  function startPolling(){if(pollTimer)clearInterval(pollTimer);pollTimer=null;if(document.visibilityState!=='visible')return;void checkVersion();}
+  function startPolling(){if(pollTimer)clearInterval(pollTimer);pollTimer=null;if(document.visibilityState!=='visible')return;void checkVersion();pollTimer=setInterval(()=>void checkVersion(),45000);}
   document.addEventListener('visibilitychange',startPolling);
   window.addEventListener('online',()=>void checkVersion());
   window.addEventListener('pageshow',()=>void checkVersion());

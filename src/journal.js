@@ -818,7 +818,7 @@
           <p id="health-activity-today" class="journal-history-meta" hidden></p>
           <div class="health-quick-nav" aria-label="身体记录" hidden><button type="button" class="journal-quiet" id="health-quick-body">记身体数据<span class="ep-chevron" aria-hidden="true"></span></button></div>
           <p id="health-error" class="journal-feedback" role="status"></p><div id="health-toast" class="health-toast" aria-hidden="true" hidden></div>
-          <details id="health-settings"><summary>个人目标设置</summary>
+          <details id="health-settings"><summary>个人目标</summary>
             <form id="health-profile" class="health-fields">
               <label>身高（cm）<input id="health-height" type="number" min="120" max="230" step="0.1" inputmode="decimal" required></label>
               <label>出生年份<input id="health-birth-year" type="number" min="1900" max="2100" step="1" inputmode="numeric" placeholder="用于估算年龄" required></label>
@@ -864,14 +864,14 @@
           <form id="health-sleep-form" hidden class="health-fields"><label>入睡<input id="health-bed" type="time" required></label><label>起床<input id="health-wake" type="time" required></label><label>夜间清醒（分钟）<input id="health-awake" type="number" min="0" max="600" step="1" value="0" required></label><button type="submit" class="journal-primary">计算并保存</button></form>
           </details><p class="journal-history-meta" id="health-sleep-details"></p></details>
         <section class="journal-card health-card health-more"><h3>记录管理</h3>
-          <details id="health-manual-details"><summary>管理当天记录</summary><form id="health-log" hidden class="health-fields">
+          <details id="health-manual-details"><summary>管理当天记录</summary><form id="health-log" class="health-fields">
             ${metrics.map(([id,label,unit,max,step]) => (id==='trainingMinutes'?'<label hidden style="display:none">':'<label>')+label+'（'+unit+'）<input id="health-log-'+id+'" type="number" min="0" max="'+max+'" step="'+step+'" inputmode="decimal" placeholder="未记录"><span class="health-field-target" id="health-target-'+id+'"></span></label>').join('')}
             <button class="journal-primary health-wide" type="submit">保存当天记录</button>
           </form>
           
           <button type="button" class="journal-quiet" id="health-delete-day">删除当天健康记录</button></details>
-          <details class="health-compact-detail"><summary>身体趋势与14天复盘</summary><button type="button" id="health-body-link" class="journal-quiet">记录身体数据</button><div id="health-review"></div><div id="health-trend"></div><p class="journal-history-meta">体脂秤存在测量误差。缺失不补零；改变热量策略或训练量需要本人确认。</p><p class="journal-history-meta">异常胸痛、头晕、心悸或气短时停止训练并及时就医。</p></details>
-          <details class="health-compact-detail"><summary>最近7天记录</summary><div id="health-history"></div></details>
+          <details class="health-compact-detail"><summary>身体数据与复盘</summary><button type="button" id="health-body-link" class="journal-quiet">记录身体数据</button><div id="health-review"></div><div id="health-trend"></div><p class="journal-history-meta">体脂秤存在测量误差。缺失不补零；改变热量策略或训练量需要本人确认。</p><p class="journal-history-meta">异常胸痛、头晕、心悸或气短时停止训练并及时就医。</p></details>
+          <details class="health-compact-detail" hidden><summary>最近7天记录</summary><div id="health-history"></div></details>
           <details class="health-compact-detail" id="health-legacy-backup"><summary>旧版健康备份兼容</summary><div class="journal-actions"><button type="button" class="journal-quiet" id="health-reload">重新读取</button><button type="button" class="journal-quiet" id="health-export">导出备份</button><button type="button" class="journal-quiet" id="health-import">导入备份</button><input type="file" id="health-import-file" accept=".json,application/json" hidden></div><p class="journal-history-meta">健康记录暂存本机。换手机或清理浏览器前，请导出备份；导入仅补充缺失日期，不覆盖已有记录。</p></details></section>`;
       const legacyBackup=el('legacy-backup');document.getElementById('easy-restore-panel').before(legacyBackup);
       let active = '', healthDate = localDate(), state = {}, current = null, storageOk = true, waterUndo = null, lastToday='', mealUndo=null, editingFood=null;
@@ -1038,7 +1038,7 @@
       function renderWaterPref(){const amount=readConvenience()[waterPrefKey()],button=el('custom-water');const valid=Number.isInteger(amount)&&amount>=1&&amount<=2000;button.hidden=!valid||[100,250,500,555].includes(amount);button.dataset.water=valid?String(amount):'0';button.textContent=valid?'＋'+amount:'';el('water-capacity').value=valid?String(amount):'';}
       el('water-pref').addEventListener('submit',e=>{e.preventDefault();if(!active||person()?.id!==active||!canRecord())return;const field=el('water-capacity'),amount=field.value===''?null:field.valueAsNumber;if(amount!==null&&(!Number.isInteger(amount)||amount<1||amount>2000))return;if(writeConvenience(waterPrefKey(),amount)){renderWaterPref();message('常用容量已记住，尚未记录饮水。');}else message('容量设置未保存。',true);});
       function updateWater() { const raw=el('log-water').value,saved=dayRow()?.values?.water;el('water-count').textContent=raw===''?'未记录':raw+' ml'+(safe(saved)&&Number(raw)===saved?'':' · 未保存');el('undo').disabled=!waterUndo;el('undo').hidden=!waterUndo; }
-      function loadDay() {const row=records()[healthDate]?.values||{};for(const [id] of metrics)el('log-'+id).value=safe(row[id])?String(row[id]):'';const draft=manualDrafts.get(manualKey());if(draft){for(const [id,value] of Object.entries(draft))el('log-'+id).value=value;el('manual-details').open=true;}waterUndo=null;mealUndo=null;el('sleep-hours').value=el('log-sleep').value;resetFood(false);restoreFood();const sd=dayRow()?.sleepDetails;el('bed').value=sd?.bed||'';el('wake').value=sd?.wake||'';el('awake').value=sd?.awake??0;restoreFields(sleepDrafts.get(manualKey()));renderMeals();renderSleep();el('day-note').textContent=healthDate===localDate()?'今天 · 数据留空可稍后补录':healthDate+' · 历史补录';renderWaterPref();updateWater();renderTargets();}
+      function loadDay() {const row=records()[healthDate]?.values||{};for(const [id] of metrics)el('log-'+id).value=safe(row[id])?String(row[id]):'';const draft=manualDrafts.get(manualKey());if(draft){for(const [id,value] of Object.entries(draft))el('log-'+id).value=value;el('manual-details').open=true;}waterUndo=null;mealUndo=null;el('sleep-hours').value=el('log-sleep').value;resetFood(false);restoreFood();const sd=dayRow()?.sleepDetails;el('bed').value=sd?.bed||'';el('wake').value=sd?.wake||'';el('awake').value=sd?.awake??0;restoreFields(sleepDrafts.get(manualKey()));renderMeals();renderSleep();el('day-note').textContent=healthDate===localDate()?'':healthDate+' · 历史补录';renderWaterPref();updateWater();renderTargets();}
       function history() {
         const target=el('history');target.replaceChildren();
         const start=new Date(localDate()+'T12:00:00');start.setDate(start.getDate()-6);
@@ -1049,7 +1049,7 @@
         if(!person()||!canRecord()){root.hidden=true;return;}
         root.hidden=false;
         const id=person().id;
-        if(id!==active){active=id;state=load();lastToday=localDate();el('day').max=localDate();el('day').value=healthDate;el('person').textContent=person().name+' · 独立档案';fillSettings();restoreFields(profileDrafts.get(active));loadDay();history();if(!storageOk)message('本地记录无法读取，已暂停写入。',true);else message('');}
+        if(id!==active){if(active)healthViews.set(active,healthDate);active=id;healthDate=healthViews.get(id)||localDate();state=load();lastToday=localDate();el('day').max=localDate();el('day').value=healthDate;el('person').textContent=person().name+' · 独立档案';fillSettings();restoreFields(profileDrafts.get(active));loadDay();history();if(!storageOk)message('本地记录无法读取，已暂停写入。',true);else message('');}
         else {el('day').max=localDate();el('person').textContent=person().name+' · 独立档案';if(healthDate===lastToday&&lastToday!==localDate()){healthDate=localDate();el('day').value=healthDate;loadDay();history();}lastToday=localDate();renderTargets();}
       }
       el('profile').addEventListener('submit',e=>{
@@ -1165,7 +1165,9 @@
       el('delete-day').addEventListener('click',()=>{if(!dayRow()||!confirm('仅删除 '+healthDate+' 的健康记录？训练与身体数据不受影响。'))return;if(savePart('day',dayRow(),null,healthDate)){manualDrafts.delete(manualKey());foodDrafts.delete(manualKey());sleepDrafts.delete(manualKey());loadDay();history();message('当天健康记录已删除。');}});
 
       el('reload').addEventListener('click',()=>{if((manualDrafts.has(manualKey())||foodDrafts.has(manualKey())||profileDrafts.has(active)||sleepDrafts.has(manualKey()))&&!confirm('重新读取将放弃当前未保存的健康输入。继续？'))return;manualDrafts.delete(manualKey());foodDrafts.delete(manualKey());profileDrafts.delete(active);sleepDrafts.delete(manualKey());state=load();fillSettings();loadDay();history();message(storageOk?'已读取本机最新记录。':'读取失败，已保护原记录。',!storageOk);});
-      function chooseHealthDate(d){if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||d>localDate())return;healthDate=d;el('day').value=d;loadDay();history();}
+      const healthViews=new Map();
+      function chooseHealthDate(d){if(!GymRecordCore.validDate(d)||d>localDate())return;healthDate=d;if(active)healthViews.set(active,d);el('day').value=d;loadDay();history();}
+      GymCatalog.attachSwipe?.(root.querySelector('.health-date-line'),{canStart:e=>!e.target.closest('input'),canHorizontal:dx=>dx>0||healthDate<localDate(),onHorizontal:delta=>chooseHealthDate(shiftDate(healthDate,delta))});
       el('prev').addEventListener('click',()=>chooseHealthDate(shiftDate(healthDate,-1)));el('next').addEventListener('click',()=>chooseHealthDate(shiftDate(healthDate,1)));el('today').addEventListener('click',()=>chooseHealthDate(localDate()));
       el('body-link').addEventListener('click',()=>{showPane('measurements');measurements.render();});
       el('day').addEventListener('change',()=>{const d=el('day').value;if(!d||d>localDate()){el('day').value=healthDate;return;}chooseHealthDate(d);});
@@ -1606,7 +1608,7 @@
       const sample=sameDay.at(-1)??prev.at(-1);
       const timed = Boolean(movement(movementId)?.timed);
       populate(sample,mode);
-      if (!timed) controls.reps.value = String(Number.isInteger(sameDay.at(-1)?.reps)&&sameDay.at(-1).reps>0?sameDay.at(-1).reps:12);
+      if (!timed) controls.reps.value = '12';
     }
 
     function renderRepeatSet() {
@@ -1799,7 +1801,7 @@
       canHorizontal: dx => dx > 0 || calendarMonth < localDate().slice(0, 7),
       onHorizontal: delta => setCalendarMonth(shiftCalendarMonth(calendarMonth, delta), delta),
     });
-    GymCatalog.attachSwipe?.(controls.history, {
+    GymCatalog.attachSwipe?.(element.querySelector('.journal-history-day'), {
       canStart: event => !event.target.closest('button, summary'),
       canHorizontal: dx => Boolean(adjacentHistoryDay(dx < 0 ? 1 : -1)),
       onHorizontal: stepHistoryDay,
@@ -1971,17 +1973,17 @@
       head.append(openBtn);
       banner.append(head);
       if (!dayPlan.isFreeDay && dayPlan.moves?.length) {
+        const allocated=new Set();
         const moves=dayPlan.moves.map(move=>{
-          const target=String(move.target??'').match(/(\d+)\s*组/);
-          const planned=target?Number(target[1]):null;
-          const done=todaySets().filter(set=>(set.movementId===(aliases.get(move.id)??move.id)||set.movementId===(aliases.get(move.altId)??move.altId))&&Number.isInteger(set.reps)&&set.reps>0&&(!weightTypes[set.mode]?.field||Number.isFinite(set.weight))).length;
-          return {move,planned,done};
+          const planned=GymPlans.targetSets(move);
+          const matching=todaySets().filter(set=>!allocated.has(set.id)&&((set.movementId===(aliases.get(move.id)??move.id)||set.movementId===(aliases.get(move.altId)??move.altId))&&Number.isInteger(set.reps)&&set.reps>0&&(!weightTypes[set.mode]?.field||Number.isFinite(set.weight))));const accepted=matching.slice(0,planned??matching.length);accepted.forEach(s=>allocated.add(s.id));
+          return {move,planned,done:accepted.length};
         });
         const known=moves.every(x=>x.planned!==null&&x.planned>0);
         if(known){
           const total=moves.reduce((n,x)=>n+x.planned,0),done=moves.reduce((n,x)=>n+Math.min(x.done,x.planned),0);
           const bar=node('div','plan-today-progress');
-          bar.append(node('span','journal-history-meta',done+' / '+total+' 组'+(moves.reduce((n,x)=>n+x.done,0)>done?' · 超额 '+(moves.reduce((n,x)=>n+x.done,0)-done)+' 组':'')));
+          bar.append(node('span','journal-history-meta',done+' / '+total+' 计划组'));
           const p=node('progress');p.max=total;p.value=done;p.setAttribute('aria-label','今日计划组数登记参考，含未区分热身的记录');bar.append(p);banner.append(bar);
         }
         const next=moves.find(x=>x.planned!==null&&x.done<x.planned);
@@ -1992,7 +1994,7 @@
           btn.setAttribute('aria-pressed',String(movementId===(aliases.get(x.move.id)??x.move.id)||movementId===(aliases.get(x.move.altId)??x.move.altId)));
           const complete=x.planned!==null&&x.done>=x.planned;
           const check=node('span','plan-move-mark',complete?'✓':'');check.setAttribute('aria-hidden','true');
-          const label=node('span','plan-move-label');label.append(node('strong',null,x.move.name),node('small',null,String(x.move.target??'')));
+          const label=node('span','plan-move-label');label.append(node('strong',null,x.move.name),node('small',null,GymPlans.formatTarget(x.move)));
           const point=planPointFor(x.move.id,x.move.pointId);
           
           btn.append(label,node('span','plan-move-count',x.planned!==null?x.done+' / '+x.planned:'查看'),check);if(!complete)check.classList.add('ep-chevron');
@@ -2174,17 +2176,19 @@
       controls.summary.textContent = dateSelected
         ? `${dateLabel(historyDate)} · ${visibleGroups.length} 个动作 · ${count} 组${sportSummary}${historyMove ? ' · 当前筛选' : ''}`
         : '请选择日期';
+      const openGroups=new Set([...controls.history.querySelectorAll('details[data-history-group][open]')].map(d=>d.dataset.historyGroup));
       controls.history.replaceChildren();
       if (dateSelected && !visibleGroups.length && !sportsOnDay.length) {
         const empty = historyMove ? '这一天没有这个动作的记录。' : '这一天还没有记录。';
         controls.history.append(node('p', 'journal-empty', empty));
       }
       for (const [id, group] of visibleGroups) {
-        const section = node('section', 'journal-history-group');
+        const section = node('details', 'journal-history-group history-fold');section.dataset.historyGroup=id;section.open=openGroups.has(id)||group.sets.some(s=>s.id===deleteId);
+        section.append(node('summary','history-fold-title',`${movementName(group.sample)} · ${group.sets.length} 组`));
         const heading = node('div', 'journal-history-group-head');
-        const groupActions = node('details', 'journal-history-more history-action-menu');
+        const groupActions = node('div', 'history-action-menu');
         const actionList=node('div','journal-actions');actionList.append(rowButton('看趋势','showTrend',id),rowButton('更正记录','correctMovement',id));
-        groupActions.append(node('summary',null,`${movementName(group.sample)} · ${group.sets.length} 组`),actionList);heading.append(groupActions);
+        groupActions.append(actionList);heading.append(groupActions);
         const recordedPoints = new Set(group.sets.map(pointOf).filter(Boolean));
         const pointIds=new Set(group.sets.map(s=>pointOf(s)?.id??''));
         const sharedPoint=recordedPoints.size===1&&pointIds.size===1;
@@ -2294,19 +2298,21 @@
       element.dispatchEvent(new CustomEvent('journal-context'));
     }
 
+    const viewPositions=new Map(),historyViews=new Map();
+    const positionKey=(id=profileId,p=pane)=>JSON.stringify([id,p]);
     function showPane(next) {
       if (pane === next || savingSet || savingSport || pendingCount) return;
+      viewPositions.set(positionKey(),scroll.scrollTop);
       saveTrainingContext();
       if(pane==='log'){if(journalDate===localDate()&&profileId)writeConvenience(contextKey(),{active:false});journalDate=localDate();backfillMode=false;selectedSet=null;recordContext=null;movementId='';sourceId='';residentIds=[];clearSportForm();}
       pane = next;
-      if(next==='health')health.resetDate();
       element.dataset.pane=pane;
       for (const [key, panel] of [['log', 'log'], ['plan', 'plan-panel'], ['history', 'history-panel'], ['measurements', 'measurements'], ['health', 'health']]) {
         get('show-' + key).setAttribute('aria-pressed', String(pane === key));
         get(panel).hidden = pane !== key;
       }
       updateDock();
-      scroll.scrollTop = 0;
+      const pos=viewPositions.get(positionKey())||0;requestAnimationFrame(()=>{if(pane===next)scroll.scrollTop=pos;});
       element.dispatchEvent(new CustomEvent('journal-pane'));
     }
 
@@ -2835,15 +2841,15 @@
     function switchTrainingPerson(id) {
       if (!id || id === profileId || savingSet || savingSport || pendingCount || !activeProfiles().some(p => p.id === id)) return false;
       const keepEntry = !element.hidden&&pane === 'log' && !controls.entry.hidden;
+      viewPositions.set(positionKey(),scroll.scrollTop);historyViews.set(profileId,{historyDate,calendarMonth,historyMove});
       saveTrainingContext();
       const shared=keepEntry?{movementId,sourceId}:null;
       selectProfile(id);
-      historyMove = '';
+      const historyView=historyViews.get(profileId);historyMove=historyView?.historyMove||'';historyDate=historyView?.historyDate||latestHistoryDate();calendarMonth=historyView?.calendarMonth||historyDate.slice(0,7);
       if(pane==='log'){if(shared){movementId=shared.movementId;sourceId=shared.sourceId;}else{movementId='';sourceId='';}}
-      else if(pane==='history'){historyDate=latestHistoryDate();calendarMonth=historyDate.slice(0,7);}
       resetChoice();
       if (keepEntry) revealEntry();
-      else scroll.scrollTop = 0;
+      else {const pos=viewPositions.get(positionKey())||0;requestAnimationFrame(()=>{scroll.scrollTop=pos;});}
       return true;
     }
     controls.profile.addEventListener('click', event => {
@@ -3627,7 +3633,6 @@
         // Health and measurement drafts are checked above; a clean form need not block updates.
         if(drafts.has(draftKey()))return true;
         if(get('machine-settings').open)return true;
-        if(Object.entries(readConvenience()).some(([key,value])=>key.startsWith('["rest",')&&Number.isFinite(value?.until)&&value.until>Date.now()))return true;
         return false;
       },
       captureUpdateState() {saveTrainingContext();return {pane,historyDate,calendarMonth,historyMove,reportRange:get('report-range').value,reportStart:get('report-start').value,reportEnd:get('report-end').value,scroll:scroll.scrollTop};},

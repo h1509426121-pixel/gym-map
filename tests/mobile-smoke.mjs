@@ -37,9 +37,9 @@ try{
  await el('view-journal').waitFor({state:'visible'});
  await el('easy-person-avatar').waitFor({state:'visible'});
  assert.equal(await el('view-journal').getAttribute('aria-pressed'),'true');
- assert.equal(await page.locator('h1').textContent(),'今天');
+ assert.equal(await page.locator('h1').textContent(),'训练');
  assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
- assert.equal(await page.locator('.view-switch button').count(),5);
+ assert.equal(await page.locator('.view-switch button').count(),3);
  assert.equal(await el('easy-open-settings').isVisible(),false);
  assert.equal(await el('easy-person-menu').isVisible(),true);
  assert.equal(await el('easy-page-subtitle').textContent(),await page.evaluate(()=>{const d=GymPlans.localDate();return GymPlans.shortDate(d)+' · '+GymPlans.dayNames[GymPlans.weekdayNumber(d)];}));
@@ -149,7 +149,7 @@ try{
  await el('health-profile').locator('button[type="submit"]').click();
  await page.waitForFunction(()=>document.querySelector('#health-basis').textContent.includes('40 岁'));
  assert.match(await el('health-basis').textContent(),/基础代谢约 1642 kcal/);
- await leaveEntry(page);await el('view-map').click();
+ await leaveEntry(page);await el('view-journal').click();await el('view-map').click();
  await el('map-panel').waitFor({state:'visible'});
  await leaveEntry(page);await el('view-journal').click();
  await el('journal-log').waitFor({state:'visible'});

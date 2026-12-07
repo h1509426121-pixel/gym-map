@@ -164,7 +164,7 @@
       event.stopPropagation();
     }, true);
     target.addEventListener('pointerdown', event => {
-      if (event.pointerType === 'mouse' || event.button > 0) return;
+      if (event.pointerType === 'mouse' || event.button > 0 || event.isPrimary===false) return;
       if (event.target.closest('input, select, textarea')) return;
       if (canStart && !canStart(event)) return;
       swipe = {
@@ -210,11 +210,12 @@
       surface.style.userSelect = '';
       ySurface.style.transition = '';
       ySurface.style.transform = '';
-      if (!locked) return;
+      if (!locked || event.type==='pointercancel') return;
       suppressClick = true;
       setTimeout(() => { suppressClick = false; }, 60);
       if (locked === 'x') {
         const threshold = Math.min(72, Math.max(40, target.clientWidth * 0.16));
+        if(canHorizontal&&!canHorizontal(dx))return;
         if (dx <= -threshold) onHorizontal(1);
         else if (dx >= threshold) onHorizontal(-1);
       } else if (locked === 'y') {

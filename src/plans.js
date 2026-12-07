@@ -24,7 +24,7 @@
   }
 
   const sharedOverview = {
-    title: '双人协同 V3.0 · 为什么这样调整',
+    title: '计划说明',
     paragraphs: [
       '2026 年 11 月 30 日至 12 月 4 日，按当时登记统计何 59 组、玉 57 组（含热身及部分未完整登记的组），训练量不低但分配不够均衡——胸、肩与手臂重复偏多，而臀腿、核心和小腿刺激明显不足。',
       '新方案在周一、二、四、五交替安排上下肢训练，主要动作模式每周练两次，同类训练间隔约 72 小时。每周计划约 75% 正式组可共同轮换，单次目标 45–55 分钟；周三和周末自由安排。',
@@ -314,6 +314,9 @@
     };
   }
 
+  function targetSets(move){const n=move?.targetSets;if(Number.isInteger(n)&&n>0&&n<=99)return n;const m=String(move?.target??'').match(/^(\d+)\s*组/);return m&&Number(m[1])>0&&Number(m[1])<=99?Number(m[1]):null;}
+  function formatTarget(move){const n=targetSets(move),s=String(move?.target??'');return n==null?s:/^\d+\s*组/.test(s)?s.replace(/^\d+\s*组/,n+' 组'):n+' 组'+(s?' · '+s:'');}
+  function muscleLabel(day){if(day.isFreeDay)return '自由';const title=String(day.title??'');const groups=[['胸','胸'],['背','背'],['肩','肩'],['手臂','臂'],['臀','臀'],['腿','腿'],['核心','腹']].filter(([word])=>title.includes(word)).map(([,short])=>short);return groups.length>3?groups.slice(0,2).join('')+'+':groups.length?groups.join(''):day.category;}
   function sanitizeOverride(override, fallback) {
     const free = override.isFreeDay !== undefined ? Boolean(override.isFreeDay)
       : (override.category === '休息' && !(override.moves?.length));
@@ -343,7 +346,7 @@
     for (const day of Object.values(days)) {
       day.note = String(day.note ?? '').replaceAll('俯卧腿弯举', '坐姿腿弯举');
       day.moves = day.moves.map(move => {
-        const next = { ...move };
+        const next = { ...move, targetSets:targetSets(move) };
         if (next.id === 'equipment:eq-41' || next.name === '俯卧腿弯举' || next.name === '俯卧腿弯举机') {
           next.id = 'preset:seated-leg-curl';
           next.name = '坐姿腿弯举';
@@ -432,7 +435,7 @@
           <div>
             <p class="journal-history-meta" id="plan-overview-meta"></p>
           </div>
-          <button class="journal-quiet" type="button" id="plan-reset-template" hidden>恢复 V3.0 推荐模板</button>
+          <button class="journal-quiet" type="button" id="plan-reset-template" hidden>恢复默认计划</button>
         </div>
         <div id="plan-overview-list" class="plan-overview-list" hidden></div>
       </details>
@@ -516,7 +519,7 @@
       const card = node('div', 'plan-move-item');
       const info = node('div', 'plan-move-info');
       info.append(node('strong', null, move.name));
-      if (move.target) info.append(node('p', 'journal-history-meta', move.target));
+      if (move.target||move.targetSets) info.append(node('p', 'journal-history-meta', formatTarget(move)));
       card.append(info);
       if (canRecord() && recordDate <= localDate()) {
         const actions = node('div', 'plan-move-btns');
@@ -570,7 +573,7 @@
         const del = node('button', 'journal-quiet', '移除');
         del.type = 'button';
         del.dataset.removeMoveIdx = String(idx);
-        row.append(target, del);
+        const count=node('input');count.type='number';count.min='1';count.max='99';count.step='1';count.value=targetSets(move)??'';count.placeholder='组数';count.setAttribute('aria-label',move.name+'目标组数');count.dataset.editSetsIdx=String(idx);target.setAttribute('aria-label',move.name+'训练目标说明');row.append(count,target, del);
         container.append(row);
       });
     }
@@ -623,7 +626,7 @@
         const prog = progressByDow[w];
         const done = Boolean(prog && (prog.setCount || prog.sportNames?.length));
         const dayItem = week.days[w];
-        const subText = dayItem.isFreeDay ? '自由' : dayItem.category;
+        const subText = muscleLabel(dayItem);
         const btn = node('button', 'plan-week-tab');
         btn.type = 'button';
         btn.setAttribute('role', 'tab');
@@ -632,7 +635,7 @@
         btn.dataset.today = String(w === todayDow);
         btn.dataset.done = String(done);
         btn.setAttribute('aria-label',dayNames[w]+'，'+subText+(w===todayDow?'，今天':'')+(done?'，已有记录':''));
-        const dayLabel=node('span','plan-week-char',shortDayNames[w]);if(done)dayLabel.append(node('span','plan-week-recorded',''));btn.append(dayLabel);
+        const dayLabel=node('span','plan-week-char',dayNames[w]);if(done)dayLabel.append(node('span','plan-week-recorded',''));btn.append(dayLabel);
         btn.append(node('small', 'plan-week-sub', subText));
         strip.append(btn);
       }
@@ -717,8 +720,8 @@
       render();
       get('plan-day-title').focus({ preventScroll: true });
     });
-    GymCatalog.attachSwipe?.(get('plan-day-body'), {
-      canStart: event => !event.target.closest('button, a, input, select'),
+    GymCatalog.attachSwipe?.(get('plan-week-strip'), {
+      canStart: event => !event.target.closest('a, input, select'),
       canHorizontal: dx => (dx < 0 && selectedWeekday < 7) || (dx > 0 && selectedWeekday > 1),
       onHorizontal: stepDay,
     });
@@ -761,10 +764,11 @@
       const group = get('plan-edit-add-group').value || 'shared';
       const item = allMovements().find(entry => entry.id === id);
       if (!item) return;
-      editingMoves.push({ id: item.id, name: item.name, target: '2 组 × 10–12 次', group });
+      editingMoves.push({ id: item.id, name: item.name, target: '2 组 × 10–12 次', targetSets:2, group });
       renderEditMoves();
     });
     get('plan-edit-moves').addEventListener('input', event => {
+      const si=event.target.dataset.editSetsIdx;if(si!=null&&editingMoves[si]){editingMoves[si].targetSets=event.target.value===''?null:event.target.valueAsNumber;return;}
       const idx = event.target.dataset.editMoveIdx;
       if (idx != null && editingMoves[idx]) editingMoves[idx].target = event.target.value;
     });
@@ -786,7 +790,7 @@
         title: get('plan-edit-title').value.trim(),
         category: isFreeDay ? '休息' : get('plan-edit-category').value,
         note: get('plan-edit-note').value.trim(),
-        moves: isFreeDay ? [] : editingMoves.map(m => ({ ...m, target: m.target.trim() })),
+        moves: isFreeDay ? [] : editingMoves.map(m => ({ ...m, targetSets:targetSets(m),target:formatTarget(m).trim() })),
         isFreeDay,
       };
       const ctx=editorContext;
@@ -816,5 +820,5 @@
     return { render };
   }
 
-  window.GymPlans = { mount, getDayPlan, weekdayNumber, currentWeekDates, dayNames, profileTemplateKey, localDate, shortDate, displayTitle };
+  window.GymPlans = { mount, getDayPlan, weekdayNumber, currentWeekDates, dayNames, profileTemplateKey, localDate, shortDate, displayTitle, targetSets, formatTarget };
 })();

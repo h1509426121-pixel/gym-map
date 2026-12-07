@@ -24,9 +24,9 @@
         <div class="journal-card-head">
           <div>
             <h2 id="journal-measurements-title" tabindex="-1">身体数据</h2>
-            <p class="journal-history-meta" id="measure-person"></p>
+            <p class="journal-history-meta" id="measure-person" hidden></p>
           </div>
-          <span class="journal-badge" id="measure-sync-badge">${writeEntry ? '本机保存 · 训练与体测同步见顶部' : '仅保存在此浏览器'}</span>
+          <span class="journal-badge" id="measure-sync-badge">${writeEntry ? '本机保存 · 同步详情见设置' : '仅保存在此浏览器'}</span>
         </div>
         <form class="journal-form" id="measure-form">
           <div class="journal-field">
@@ -217,8 +217,8 @@
       list.replaceChildren();
       if (!records.length) list.append(node('p', 'journal-empty', '还没有身体数据记录。可先填体重或任意一项。'));
       for (const record of records) {
-        const row = node('div', 'measure-row');
-        row.append(node('strong', null, dateLabel(record.day)));
+        const row = node('details', 'measure-row');row.open=deleteDay===record.day;
+        row.append(node('summary', 'measure-row-title', dateLabel(record.day)));
         const values = fields.filter(field => record[field.key] != null)
           .map(field => `${field.label} ${record[field.key]} ${field.unit}`);
         row.append(node('span', 'journal-history-meta', values.join(' · ')));
