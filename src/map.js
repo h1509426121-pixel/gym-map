@@ -584,9 +584,21 @@
 
   function updateNavigation() {
     const pane=journal.dataset.pane, visible=!journal.hidden;
+    const recording=visible&&pane==='log'&&!byId('journal-entry').hidden;
+    const app=document.querySelector('.app');app.dataset.recording=String(recording);
+    document.querySelector('.view-switch').hidden=recording;
+    byId('journal-person-dock').hidden=!recording;
+    byId('easy-person-avatar').hidden=recording;
+    byId('easy-finish-recording').hidden=!recording;
+    const titles={log:'今天',plan:'计划',history:'数据',measurements:'数据',health:'健康'};
+    byId('easy-page-title').textContent=recording?'训练中':visible?titles[pane]||'今天':'器械地图';
+    const now=new Date(),date=now.toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'long'});
+    byId('easy-page-subtitle').textContent=recording?byId('journal-record-context').textContent:!visible?'健身房 · 二楼':pane==='log'?date:pane==='plan'?'本周训练':pane==='health'?'每日健康':'训练与体测';
     for(const [id,selected] of [['view-map',!visible],['view-journal',visible&&pane==='log'],['view-plan',visible&&pane==='plan'],['view-data',visible&&['history','measurements'].includes(pane)],['view-health',visible&&pane==='health']]) byId(id).setAttribute('aria-pressed',String(selected));
   }
   function setView(showJournal, item, moveId, recordDay, destination) {
+    if(GymJournal.writing())return;
+    if(!showJournal&&!journal.hidden&&journal.dataset.pane==='log'&&!byId('journal-entry').hidden)GymJournal.finishRecording();
     hideSearchResults();
     mapPanel.hidden=showJournal;
     journal.hidden=!showJournal;
@@ -597,7 +609,7 @@
     updateNavigation();
   }
   journal.addEventListener('journal-pane',updateNavigation);
-  journal.addEventListener('journal-context',()=>{if(selectedGroup&&!details.hidden)renderRecordContext(equipmentById.get(selectedGroup.id),selectedMoveId);});
+  journal.addEventListener('journal-context',()=>{updateNavigation();if(selectedGroup&&!details.hidden)renderRecordContext(equipmentById.get(selectedGroup.id),selectedMoveId);});
   byId('view-map').addEventListener('click', () => {
     setMapRecordDay();
     setView(false);
@@ -682,6 +694,12 @@
     const button = event.target.closest('button[data-move-id]');
     if (button && selectedGroup) showMove(equipmentById.get(selectedGroup.id), button.dataset.moveId);
   });
+  // The native shell can invoke the same single-step handler in a future signed APK.
+  let lastBack=0;const openedDialogs=[];
+  function syncDialogs(){for(let i=openedDialogs.length-1;i>=0;i--)if(!openedDialogs[i].open)openedDialogs.splice(i,1);for(const d of document.querySelectorAll('dialog[open]'))if(!openedDialogs.includes(d))openedDialogs.push(d);}
+  new MutationObserver(syncDialogs).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open'],childList:true});
+  window.EasyProBack=()=>{syncDialogs();if(GymJournal.writing())return true;const top=openedDialogs.at(-1);if(top){top.close();lastBack=0;return true;}if(!journal.hidden&&journal.dataset.pane==='log'&&!byId('journal-entry').hidden){GymJournal.finishRecording();lastBack=0;return true;}if(journal.hidden&&!details.hidden){closeDetails();lastBack=0;return true;}if(journal.hidden||journal.dataset.pane!=='log'){byId('view-journal').click();lastBack=0;return true;}if(Date.now()-lastBack<1800)return false;lastBack=Date.now();const toast=document.createElement('div');toast.className='health-toast';toast.setAttribute('role','status');toast.textContent='再按一次退出';document.body.append(toast);setTimeout(()=>toast.remove(),1700);return true;};
+  document.addEventListener('backbutton',()=>{if(!window.EasyProBack())navigator.app?.exitApp?.();});
   setView(true,undefined,undefined,undefined,'log');
   window.EasyProUpdateView={
     capture(){return {map:journal.hidden,journal:GymJournal.captureUpdateState()};},

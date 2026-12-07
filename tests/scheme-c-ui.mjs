@@ -1,5 +1,8 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
+async function choosePerson(page,id){const b=page.locator('#journal-profile button[data-profile-id="'+id+'"]');if(await b.isVisible()){await b.click();return;}if(await b.getAttribute('aria-pressed')==='true')return;await page.locator('#easy-person-avatar').click();assert.equal(await b.getAttribute('aria-pressed'),'true');}
+async function leaveEntry(page){const finish=page.locator('#easy-finish-recording');if(await finish.isVisible())await finish.click();}
+
 import {spawn} from 'node:child_process';
 import {mkdir,writeFile} from 'node:fs/promises';
 
@@ -36,10 +39,10 @@ async function context(origin,width,height,options={}){
 }
 const views=['journal','plan','data','health','map'];
 async function ready(page,origin){await page.goto(origin+'/');await page.waitForFunction(()=>window.EasyBoot?.readyState===true);await page.locator('#view-journal').waitFor({state:'visible'});}
-async function switchView(page,id){await page.locator('#view-'+id).click();assert.equal(await page.locator('#view-'+id).getAttribute('aria-pressed'),'true');}
+async function switchView(page,id){await leaveEntry(page);await page.locator('#view-'+id).click();assert.equal(await page.locator('#view-'+id).getAttribute('aria-pressed'),'true');}
 async function geometry(page,width,height,desc){
  const result=await page.evaluate(()=>{
-  const app=document.querySelector('.app'), main=document.querySelector('.main'), footer=document.querySelector('#journal-person-dock');
+  const app=document.querySelector('.app'), main=document.querySelector('.main'), footer=document.querySelector('.app[data-recording=true] #journal-person-dock')||document.querySelector('.app>.view-switch')||document.querySelector('#journal-person-dock');
   const f=footer.getBoundingClientRect(),m=main.getBoundingClientRect(),a=app.getBoundingClientRect();
   const ids=['journal','map-panel','journal-person-dock','journal-profile','easy-settings-dialog','journal-sync','journal-plan-panel','journal-health','journal-history-panel','health-sleep-card','health-water-card','health-food-card'];
   return {scroll:document.documentElement.scrollWidth,inner:innerWidth,footer:[f.left,f.top,f.right,f.bottom],main:[m.top,m.bottom],app:[a.top,a.bottom],dups:ids.filter(id=>document.querySelectorAll('#'+id).length!==1)};
@@ -124,14 +127,15 @@ try{
  assert.equal(new Set(saved.map(x=>x.id)).size,5);assert.equal(saved.filter(x=>x.id!=='legacy-set'&&x.profileId==='fixture-a'&&x.reps===9).length,4);
  await page.screenshot({path:OUT+'/after-recording.png'});
  await switchView(page,'map');
- await page.locator('#journal-profile button[data-profile-id="fixture-b"]').click();
+ await choosePerson(page,'fixture-b');
  assert.equal(await page.locator('#journal-profile button[data-profile-id="fixture-b"]').getAttribute('aria-pressed'),'true');
  await el('search').fill('器械提踵');
  await page.locator('#search-results button[data-equipment-id]').first().click();
  assert.match(await el('details-record-context').textContent(),/测试乙/);
- await page.locator('#journal-profile button[data-profile-id="fixture-a"]').click();
+ await choosePerson(page,'fixture-a');
  assert.match(await el('details-record-context').textContent(),/测试甲/);
- await switchView(page,'health');
+ await switchView(page,'data');await el('journal-calendar-year').selectOption('2020');await el('journal-calendar-month').selectOption('1');await page.locator('#journal-calendar-days [data-calendar-day="2020-01-01"]').click();
+ await switchView(page,'health');assert.equal(await el('health-day').inputValue(),await page.evaluate(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}));
  await el('health-day').fill('2020-01-02');await el('health-day').dispatchEvent('change');
  await page.locator('[data-water="100"]').click();
  const waterKey='gym-map-health-local-v1:day:fixture-a:2020-01-02';
@@ -145,10 +149,10 @@ try{
  assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).values.water,waterKey),450);
  await el('health-undo').click();
  assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).values.water,waterKey),100);
- await page.locator('#journal-profile button[data-profile-id="fixture-b"]').click();
+ await choosePerson(page,'fixture-b');
  assert.equal(await el('health-custom-water').isVisible(),false);
  assert.equal(await page.evaluate(()=>localStorage.getItem('gym-map-health-local-v1:day:fixture-b:2020-01-02')),null);
- await page.locator('#journal-profile button[data-profile-id="fixture-a"]').click();
+ await choosePerson(page,'fixture-a');
  assert.equal(await el('health-custom-water').isVisible(),true);
  await page.reload();await switchView(page,'health');
  await el('health-day').fill('2020-01-02');await el('health-day').dispatchEvent('change');
@@ -161,6 +165,23 @@ try{
  await page.locator('.journal-export-panel summary').click();assert.equal(await el('journal-export-all').isVisible(),true);
  assert.deepEqual(errors,[]);await ctx.close();
  log('Four explicit saves, inherited reps, original legacy row unchanged, map person context, historical water preference/undo and restart, history actions passed.');
+
+ // The training controls must not occlude the actual inputs at phone heights.
+ for(const [width,height] of [[360,740],[390,844]]){
+  const ctx=await context(ROOT,width,height),page=await ctx.newPage();await ready(page,ROOT);
+  const el=id=>page.locator('#'+id);
+  await el('journal-open-picker').click();await el('journal-movement-search').fill('平板杠铃卧推');await page.locator('#journal-picker-list button[data-movement-id]').first().click();
+  assert.equal(await el('view-journal').isVisible(),false);
+  await el('journal-weight').fill('25');await el('journal-reps').fill('9');await el('journal-reps').blur();
+  for(let i=0;i<2;i++){
+   await el('journal-weight').scrollIntoViewIfNeeded();await el('journal-reps').scrollIntoViewIfNeeded();
+   const result=await page.evaluate(()=>{const r=id=>document.getElementById(id).getBoundingClientRect();const w=r('journal-weight'),n=r('journal-reps'),s=r('journal-save-set'),clip=r('journal-scroll');return {fits:[w,n].every(b=>b.top>=clip.top-1&&b.bottom<=clip.bottom+1&&b.bottom<=s.top+1),save:s.top>=0&&s.bottom<=innerHeight+1};});
+   assert.equal(result.fits,true,JSON.stringify(result));assert.equal(result.save,true);
+   await page.screenshot({path:OUT+'/p0-recording-'+width+'x'+height+'-set-'+i+'.png'});
+   await el('journal-save-set').click();await page.waitForFunction(n=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sets.filter(s=>s.id!=='legacy-set').length===n,i+1);
+  }
+  await leaveEntry(page);assert.equal(await el('view-journal').isVisible(),true);await page.reload();assert.equal(await el('journal-set-form').isVisible(),false);await ctx.close();
+ }
  if(process.env.EP_BASELINE_DIST){
   await serve(process.env.EP_BASELINE_DIST,8766);
   const before=await context(BASE,390,844);const page=await before.newPage();await ready(page,BASE);

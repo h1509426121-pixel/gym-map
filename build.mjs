@@ -9,6 +9,7 @@ const sources = {
   '/* CATALOG */': 'src/map-catalog.js',
   '/* MEASUREMENTS */': 'src/measurements.js',
   '/* PLANS */': 'src/plans.js',
+  '/* RECORD CORE */': 'src/record-core.js',
   '/* JOURNAL */': 'src/journal.js',
   '/* MAP */': 'src/map.js',
   '/* APP SETTINGS */': 'src/app-settings.js',

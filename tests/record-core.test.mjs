@@ -1,0 +1,13 @@
+import {readFileSync} from 'node:fs';
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+const scope={window:{}};vm.runInNewContext(readFileSync('src/record-core.js','utf8'),scope);
+const core=scope.window.GymRecordCore;
+const ctx=core.context('a','2026-12-08','normal','bench','machine');
+const row={id:'set-1',day:'2026-12-08',profileId:'a',movementId:'bench',equipmentId:'machine',weight:25,reps:12,rir:null,updatedAt:'v1'};
+test('context and data validation',()=>{assert.ok(Object.isFrozen(ctx));assert.equal(core.recordError(ctx,row,'2026-12-08',{weighted:true}),'');for(const changed of [{profileId:'b'},{equipmentId:'other'},{day:'2026-12-07'},{weight:-1},{reps:0}])assert.ok(core.recordError(ctx,{...row,...changed},'2026-12-08',{weighted:true}));assert.ok(core.recordError(ctx,row,'2026-12-09',{weighted:true}));});
+test('calendar dates',()=>{assert.equal(core.validDate('2024-02-29'),true);for(const x of ['2026-02-29','2026-04-31','2026-00-01','2026-12-00'])assert.equal(core.validDate(x),false);});
+test('draft isolation and retention',()=>{const variants=[core.context('b',ctx.localDate,'normal','bench','machine'),core.context('a','2026-12-07','backfill','bench','machine'),core.context('a',ctx.localDate,'normal','row','machine'),core.context('a',ctx.localDate,'normal','bench','other'),core.context('a',ctx.localDate,'normal','bench','machine','old')];assert.equal(new Set([ctx,...variants].map(core.draftKey)).size,6);assert.equal(core.readDraftRows(Array.from({length:301},(_,i)=>[String(i),{weight:'25'}])).size,301);});
+test('precise operations and stale edit conflict',()=>{const next={sets:[]};assert.equal(core.writeSet(next,row,null),true);assert.equal(core.writeSet(next,row,null),false);const updated={...row,reps:9,updatedAt:'v2'};assert.equal(core.writeSet(next,updated,{...row,updatedAt:'wrong'}),false);assert.equal(core.writeSet(next,updated,row),true);assert.equal(core.setOperation(updated).payload.reps,9);assert.equal(core.setOperation(updated,true).deleted,true);});
+test('synthetic 10k/50k/100k mutations; not end-to-end storage',()=>{for(const n of [10000,50000,100000]){const state={sets:Array.from({length:n},(_,i)=>({...row,id:'fixture-'+i}))};const last=state.sets.at(-1),start=performance.now();assert.equal(core.writeSet(state,{...last,reps:9,updatedAt:'v2'},last),true);assert.equal(core.writeSet(state,row,null),true);console.log(n+' rows: exact edit and insert '+(performance.now()-start).toFixed(2)+' ms');assert.equal(state.sets.length,n+1);}});

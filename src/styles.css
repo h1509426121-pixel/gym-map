@@ -1279,3 +1279,44 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
 .health-metric-action{align-content:start;gap:3px;padding:12px 4px}
 @media(max-width:360px){.easy-header-actions{gap:3px}.easy-settings-button{padding-inline:5px}.easy-pref-row{gap:6px}.plan-move-row .plan-move-tile{gap:6px}}
 @media(max-height:500px) and (orientation:landscape){.map-panel{overflow:auto;grid-template-rows:auto minmax(180px,1fr)}.map-card .stage{max-height:none}}
+
+/* Recording context and compact controls. The dock consumes layout space. */
+.journal-backfill-warning{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;margin-bottom:8px;border:1px solid #b7791f;border-radius:8px;background:#fff1cc;color:#754000;font-size:.85rem}
+.journal-backfill-warning button{min-height:48px;color:inherit;background:transparent}
+.journal-dock-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
+.journal-dock-meta .journal-record-context{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.journal-dock-meta .easy-rest{flex:none;gap:4px;font-size:.72rem}
+@media(max-width:41.99rem){
+ .journal{min-height:0;grid-template-rows:minmax(0,1fr) auto}
+ .journal-scroll{min-height:0;padding-bottom:12px;scroll-padding-bottom:12px}
+ .journal> .journal-entry-dock{padding:5px 4px;gap:3px}
+ .app>.journal-person-dock.keyboard-active{display:none}
+ .app:has(>.journal-person-dock.keyboard-active){grid-template-rows:auto minmax(0,1fr)}
+ .journal[data-recording="true"] .plan-next-compact{min-height:48px;font-size:.78rem;background:var(--soft);color:var(--ink)}
+ .journal-weights{scroll-margin-block:10px}
+}
+
+/* App shell: one footer owner at a time. */
+.app>.view-switch{width:100%;max-width:65rem;margin-inline:auto;border-top:1px solid var(--line);border-bottom:0;padding:4px 0 0;grid-template-columns:repeat(5,minmax(0,1fr));align-self:end}
+.app>.view-switch button{min-height:48px}
+.easy-page-heading{min-width:0;flex:1}
+.easy-page-subtitle{font-size:.75rem;line-height:1.3;color:var(--muted);margin:0 0 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.easy-title-row h1#easy-page-title{font-size:clamp(1.5rem,6.5vw,2rem);line-height:1.13;letter-spacing:-.035em;overflow-wrap:anywhere}
+.easy-person-avatar{border:0;border-radius:24px;background:var(--tint);color:var(--accent);min-width:48px;max-width:100px;height:48px;padding:0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:750}
+.easy-person-list{display:grid;gap:6px;overflow:auto;min-height:0}
+.easy-person-list button{min-height:48px;text-align:left;overflow-wrap:anywhere}
+.easy-person-list button[aria-pressed=true]{background:var(--tint);color:var(--accent)}
+#easy-finish-recording{min-height:48px;font-weight:700;color:var(--accent)}
+.app[data-recording=true] .easy-header-actions #easy-sync-summary,.app[data-recording=true] .easy-header-actions #easy-open-settings{display:none}
+.app[data-recording=true] .journal-day-head{padding-block:2px;margin-block:0}
+.app[data-recording=true] .journal-day-head h2{display:none}
+.app[data-recording=true] .journal-plan-banner{padding:5px 8px;gap:3px}
+.app[data-recording=true] .plan-banner-head{display:none}
+.app[data-recording=true] .plan-today-progress{margin:0;gap:3px}
+.app[data-recording=true] .plan-today-progress progress{height:4px}
+.app[data-recording=true] .journal-day-moves{margin:0 0 4px}
+.app[data-recording=true] .journal-plan-banner .plan-today-details{margin:0}
+.app[data-recording=true] .journal-person-dock{min-height:48px;padding-block:3px}
+.app[data-recording=true] .journal-people-manage{display:none}
+.app[data-recording=true] .journal-device-note{display:none}
+@media(max-width:41.99rem){.app[data-recording=true] .journal-entry{padding:8px}.app[data-recording=true] .journal-entry-dock{gap:2px;padding:4px}.app[data-recording=true]:has(>.journal-person-dock.keyboard-active){grid-template-rows:auto minmax(0,1fr)}.app[data-recording=true]:has(>.journal-person-dock.keyboard-active):has(.easy-update-notice:not([hidden])){grid-template-rows:auto auto minmax(0,1fr)}}

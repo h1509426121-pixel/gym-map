@@ -425,13 +425,13 @@
         </div>
       </section>
       <details class="journal-card plan-overview-card" aria-labelledby="plan-overview-heading">
-        <summary id="plan-overview-heading">周一到周日一览</summary><div class="journal-card-head">
+        <summary id="plan-overview-heading">计划管理</summary><div class="journal-card-head">
           <div>
             <p class="journal-history-meta" id="plan-overview-meta"></p>
           </div>
           <button class="journal-quiet" type="button" id="plan-reset-template" hidden>恢复 V3.0 推荐模板</button>
         </div>
-        <div id="plan-overview-list" class="plan-overview-list"></div>
+        <div id="plan-overview-list" class="plan-overview-list" hidden></div>
       </details>
       <dialog class="journal-picker journal-plan-dialog" id="plan-editor" aria-labelledby="plan-editor-title">
         <div class="journal-picker-head">
@@ -533,7 +533,7 @@
           alt.dataset.recordDate = recordDate;
           actions.append(alt);
         }
-        const btn = node('button', 'journal-quiet plan-record-action', '去记这组');
+        const btn = node('button', 'journal-quiet plan-record-action', recordDate<localDate()?'补记这一天':'去记这组');
         btn.type = 'button';
         btn.dataset.startMove = move.id;
         btn.dataset.recordDate = recordDate;
@@ -651,7 +651,7 @@
       const progressLine = formatProgressText(progressByDow[selectedWeekday]);
       const progBox = get('plan-day-progress');
       progBox.hidden = !progressLine;
-      progBox.textContent = progressLine ? `本周${dayNames[selectedWeekday]}已打卡：${progressLine}` : '';
+      progBox.textContent = progressLine ? `本周${dayNames[selectedWeekday]}已有登记：${progressLine}` : '';
 
       const movesBox = get('plan-moves-list');
       movesBox.replaceChildren();
@@ -701,21 +701,7 @@
       get('plan-reset-template').hidden = !week.isCustom || !canRecord();
       const overview = get('plan-overview-list');
       overview.replaceChildren();
-      for (let w = 1; w <= 7; w++) {
-        const row = node('button', 'plan-overview-row');
-        row.type = 'button';
-        row.dataset.weekday = String(w);
-        row.setAttribute('aria-pressed', String(w === selectedWeekday));
-        const prog = progressByDow[w];
-        const done = Boolean(prog && (prog.setCount || prog.sportNames?.length || prog.bodyLogged));
-        const dayItem = week.days[w];
-        const left = node('span', 'plan-overview-day', `${dayNames[w]}${w === todayDow ? '·今' : ''}`);
-        const middle = node('span', 'plan-overview-title', dayItem.title);
-        const rightText = done ? '✓ 已打卡' : (dayItem.isFreeDay ? '自由' : dayItem.category);
-        const right = node('span', done ? 'plan-overview-tag is-done' : 'plan-overview-tag', rightText);
-        row.append(left, middle, right);
-        overview.append(row);
-      }
+
     }
 
     get('plan-week-strip').addEventListener('click', event => {
