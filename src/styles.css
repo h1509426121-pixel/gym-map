@@ -269,7 +269,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
   max-width: 65rem;
   margin-inline: auto;
   min-width: 0;
-  padding-bottom: var(--journal-keyboard-offset, 0px);
+  padding-bottom: 0;
   overflow: hidden;
 }
 .journal-scroll {
@@ -1602,7 +1602,7 @@ html,body{touch-action:pan-x pan-y}.ep-choice-dialog,.ep-question-dialog{touch-a
 .ep-question-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
 .ep-question-actions button{white-space:normal;overflow-wrap:anywhere}
 @media(max-width:360px){.easy-header-actions #easy-sync-summary{max-width:6.5em}.journal-day-head{grid-template-columns:minmax(0,1fr) auto}.journal-day-head:has(#journal-return-today:not([hidden])){grid-template-columns:minmax(0,1fr)}}
-@media(max-height:500px){.app:has(.journal:not([hidden])){overflow-y:auto;min-height:0;height:100dvh}.app:has(.journal:not([hidden]))>.main{flex-basis:140px;min-height:140px}.journal>.journal-entry-dock{max-height:45dvh;overflow-y:auto}.ep-choice-dialog[open]{max-height:85dvh}.ep-choice-list{min-height:44px}}
+@media(max-height:500px){.journal>.journal-entry-dock{max-height:45dvh;overflow-y:auto}.ep-choice-list{min-height:44px}}
 
 /* 3.8.4 — common reading and action alignment. */
 :root{font-variant-numeric:tabular-nums}
@@ -1621,3 +1621,17 @@ html,body{touch-action:pan-x pan-y}.ep-choice-dialog,.ep-question-dialog{touch-a
 .plan-week-tab{align-content:center}
 .plan-free-actions{justify-content:flex-end}
 .plan-free-actions button{flex:0 1 auto;min-height:44px}
+
+/* 3.8.7 — one viewport, one content scroll owner. Do not reintroduce shell scroll or keyboard padding. */
+html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+.app,.app:has(.journal:not([hidden])){position:fixed;inset-inline:0;top:var(--ep-viewport-top,0px);bottom:auto;height:100dvh;height:var(--ep-viewport-height,100dvh);min-height:0;max-height:none;overflow:hidden;overflow:clip}
+.app>.main,.journal{min-height:0;min-block-size:0;overflow:hidden;overflow:clip}
+.app>.main{flex:1 1 0}
+.journal{height:100%;padding-bottom:0}
+.journal>.journal-scroll,.map-panel,.easy-settings-scroll,.ep-choice-list{overflow-y:auto;overscroll-behavior-y:contain;min-height:0}
+.journal>.journal-scroll{flex:1 1 0;overflow-x:hidden}
+.app[data-keyboard=true]>.view-switch,.app[data-keyboard=true]>.journal-person-dock{display:none}
+.app[data-keyboard=true]>.header .easy-training-tabs{display:none}
+.journal>.journal-entry-dock{max-height:45%;overflow-y:auto;overscroll-behavior:contain}
+dialog[open].journal-picker,dialog[open].easy-app-settings,dialog[open].ep-choice-dialog,dialog[open].ep-question-dialog{max-height:calc(var(--ep-viewport-height,100dvh) - 16px);overscroll-behavior:contain}
+@media(max-height:500px){.app{gap:4px}.app>.header{gap:2px;padding-block:0}.easy-title-row{min-height:44px}.app>.view-switch{padding-top:0}.app>.main{min-height:0;flex:1 1 0}}

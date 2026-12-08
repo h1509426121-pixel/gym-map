@@ -76,7 +76,7 @@
   setInterval(()=>{if(available&&safeToReload())void applyUpdate();},3000);
   $('easy-update-action').addEventListener('click',()=>void applyUpdate(true));
   $('easy-open-settings').addEventListener('click',()=>{$('journal-person-switcher')?.close();showConnectivity();if(!dialog.open)dialog.showModal();$('easy-settings-scroll').scrollTop=0;});
-  $('easy-sync-summary').addEventListener('click',()=>{$('easy-open-settings').click();$('journal-sync')?.scrollIntoView({block:'start'});});
+  $('easy-sync-summary').addEventListener('click',()=>{$('easy-open-settings').click();window.EasyViewport.reveal($('journal-sync'),$('easy-settings-scroll'),'start');});
   $('easy-close-settings').addEventListener('click',()=>dialog.close());
   const theme=$('easy-theme');theme.value=document.documentElement.dataset.theme||'light';theme.addEventListener('change',()=>{document.documentElement.dataset.theme=theme.value;try{localStorage.setItem('easy-pro-theme',theme.value);}catch{}});
 
@@ -95,7 +95,7 @@
   const canonicalValues=v=>JSON.stringify(Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])));
   async function checkedBackup(){const b=JSON.parse(backupText());b.schema=1;b.sha256=await hashText(canonicalValues(b.values));return JSON.stringify(b,null,2);}
   async function verifyBackup(text){if(typeof text!=='string'||text.length>12000000)throw Error('备份过大或格式不正确');const b=JSON.parse(text);if(!b||b.format!=='easy-pro-device-backup'||b.version!==1||!b.values||typeof b.values!=='object'||Array.isArray(b.values))throw Error('不是受支持的 Easy Pro 备份');if(b.schema!==undefined&&b.schema!==1)throw Error('备份数据结构版本不兼容');if(b.sha256!==undefined&&(!/^[a-f0-9]{64}$/.test(b.sha256)||await hashText(canonicalValues(b.values))!==b.sha256))throw Error('备份完整性校验失败，请使用原始文件');return b;}
-  function revealBackup(text){const a=$('easy-backup-text');a.value=text;a.hidden=false;a.focus();a.select();}
+  function revealBackup(text){const a=$('easy-backup-text');a.value=text;a.hidden=false;window.EasyViewport.focus(a);a.select();}
   $('easy-backup-copy').addEventListener('click',async()=>{try{const text=await checkedBackup();try{await navigator.clipboard.writeText(text);try{localStorage.setItem('easy-pro-last-backup',new Date().toISOString());}catch{}$('easy-backup-status').textContent='本机备份已复制，请保存到自己的文件。';}catch{revealBackup(text);$('easy-backup-status').textContent='请长按复制下方文本。';}}catch{$('easy-backup-status').textContent='读取本机数据失败。';}});
   $('easy-backup-download').addEventListener('click',async()=>{try{const text=await checkedBackup(),url=URL.createObjectURL(new Blob([text],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='Easy-Pro-backup-'+new Date().toISOString().slice(0,10)+'.json';dialog.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);revealBackup(text);$('easy-backup-status').textContent='已发起文件保存；若手机未出现下载，可复制下方文本。';}catch{$('easy-backup-status').textContent='生成备份失败。';}});
   // Non-destructive device-only restore. Never import cloud sequence, tombstones or sync queues.

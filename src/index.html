@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f3f5f9">
-  <meta name="easy-pro-version" content="3.8.6">
+  <meta name="easy-pro-version" content="3.8.7">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -24,6 +24,48 @@
   },10000);})();
   </script>
 <script>
+// Single viewport owner. Never scroll the document, app shell, main or journal wrapper.
+window.EasyViewport=(()=>{
+ const scrollers='.journal-scroll,.map-panel,.easy-settings-scroll,.ep-choice-list,#details,.journal-picker,.ep-question-dialog,.ep-choice-dialog';
+ const editable='input:not([type]),input[type=text],input[type=number],input[type=search],input[type=email],input[type=tel],input[type=url],input[type=password],textarea,[contenteditable=true]';
+ let app=null,queued=false,lastWidth=0,restHeight=0,lastHeight=0,lastTop=0,lastInput=null;
+ function ownerFor(target){return target?.closest(scrollers)||null;}
+ function reveal(target,owner=ownerFor(target),align='nearest'){
+  if(!target||!owner||!owner.matches(scrollers)||!owner.contains(target)||!target.getClientRects().length||!owner.clientHeight)return false;
+  const p=owner.getBoundingClientRect(),r=target.getBoundingClientRect(),pad=12,top=p.top+owner.clientTop+pad,bottom=p.top+owner.clientTop+owner.clientHeight-pad;
+  let delta=align==='start'||r.height>bottom-top?r.top-top:r.top<top?r.top-top:r.bottom>bottom?r.bottom-bottom:0;
+  const next=Math.max(0,Math.min(owner.scrollHeight-owner.clientHeight,owner.scrollTop+delta));
+  if(Math.abs(next-owner.scrollTop)>.5)owner.scrollTop=next;
+  return true;
+ }
+ function focus(target,{scroll=true}={}){
+  if(!target||!target.getClientRects().length)return;
+  target.focus({preventScroll:true});if(scroll)reveal(target);
+ }
+ function update(){
+  queued=false;if(!app)return;
+  const vv=window.visualViewport,normal=!vv||Math.abs(vv.scale-1)<.02;
+  const width=window.innerWidth,height=normal?(vv?.height||window.innerHeight):window.innerHeight,top=normal?Math.max(0,vv?.offsetTop||0):0;
+  const input=document.activeElement,editing=!!input?.matches(editable)&&!!input.getClientRects().length;
+  const changedWidth=Math.abs(width-lastWidth)>40;if(changedWidth||!restHeight)restHeight=Math.max(window.innerHeight,height);
+  if(!editing)restHeight=Math.max(window.innerHeight,height);
+  const keyboard=normal&&editing&&!changedWidth&&Math.max(restHeight-height,window.innerHeight-height)>80;
+  const changed=Math.abs(height-lastHeight)>.5||Math.abs(top-lastTop)>.5||input!==lastInput||changedWidth;
+  lastWidth=width;lastHeight=height;lastTop=top;lastInput=input;
+  const root=document.documentElement;
+  if(normal){root.style.setProperty('--ep-viewport-height',Math.round(height)+'px');root.style.setProperty('--ep-viewport-top',Math.round(top)+'px');}
+  else{root.style.removeProperty('--ep-viewport-height');root.style.removeProperty('--ep-viewport-top');}
+  app.dataset.keyboard=String(keyboard);
+  document.getElementById('journal-person-dock')?.classList.toggle('keyboard-active',keyboard);
+  if(editing&&changed&&normal)requestAnimationFrame(()=>{if(document.activeElement===input)reveal(input);});
+ }
+ function schedule(){if(!queued){queued=true;requestAnimationFrame(update);}}
+ function install(){app=document.querySelector('.app');if(!app)return;update();window.addEventListener('resize',schedule);window.addEventListener('orientationchange',()=>{restHeight=0;schedule();});window.visualViewport?.addEventListener('resize',schedule);window.visualViewport?.addEventListener('scroll',schedule);document.addEventListener('focusin',schedule);document.addEventListener('focusout',schedule);document.addEventListener('visibilitychange',schedule);}
+ document.addEventListener('DOMContentLoaded',install,{once:true});
+ return {reveal,focus,schedule};
+})();
+</script>
+<script>
 window.EasyInteraction=(()=>{
  const reduced=()=>!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,running=new WeakMap();
  function animate(el,frames,ms=150){if(!el||reduced()||!el.animate)return;running.get(el)?.cancel();running.set(el,el.animate(frames,{duration:ms,easing:'cubic-bezier(.2,.75,.3,1)'}));}
@@ -37,7 +79,7 @@ window.EasyInteraction=(()=>{
  function sync(s){const p=proxies.get(s);if(!p)return;const t=s.selectedOptions[0]?.textContent?.trim()||'请选择';if(p.text.textContent!==t)p.text.textContent=t;const label=labelFor(s)+'：'+t;if(p.button.getAttribute('aria-label')!==label)p.button.setAttribute('aria-label',label);const disabled=s.disabled||!s.options.length;if(p.button.disabled!==disabled)p.button.disabled=disabled;const hidden=s.hidden||getComputedStyle(s).display==='none';if(p.button.hidden!==hidden)p.button.hidden=hidden;}
  function choices(s){if(!(s instanceof HTMLSelectElement)||s.multiple||proxies.has(s))return;const b=make('button','ep-select-trigger'),text=make('span','ep-select-text');b.type='button';b.setAttribute('aria-haspopup','dialog');b.append(text,make('span','ep-select-chevron'));s.after(b);s.classList.add('ep-native-select');s.tabIndex=-1;proxies.set(s,{button:b,text});b.addEventListener('click',()=>openChoice(s,b));s.addEventListener('change',()=>sync(s));s.addEventListener('click',e=>{e.preventDefault();if(!b.hidden&&!b.disabled)openChoice(s,b);});for(const label of s.labels||[]){label.addEventListener('click',e=>{if(e.target===label){e.preventDefault();if(!b.hidden&&!b.disabled)openChoice(s,b);}});}s.addEventListener('focus',()=>{if(!b.hidden&&!b.disabled)b.focus({preventScroll:true});});s.addEventListener('invalid',()=>{if(!b.hidden&&!b.disabled)b.focus({preventScroll:true});});sync(s);}
  function openChoice(s,b){if(s.disabled||s.hidden||!s.isConnected)return;if(!sheet){const d=make('dialog','ep-choice-dialog');d.setAttribute('aria-labelledby','ep-choice-title');const head=make('div','ep-dialog-head'),title=make('h2',null,'请选择');title.id='ep-choice-title';const close=make('button','ep-icon-button','×');close.type='button';close.setAttribute('aria-label','关闭选择');head.append(title,close);const search=make('input','ep-choice-search');search.type='search';search.placeholder='搜索选项';search.setAttribute('aria-label','搜索选项');const list=make('div','ep-choice-list');d.append(head,search,list);document.body.append(d);sheet={d,title,search,list};close.addEventListener('click',()=>d.close());search.addEventListener('input',renderOptions);d.addEventListener('close',()=>{activeSelect=null;const prior=opener;opener=null;if(prior?.isConnected&&!prior.hidden)prior.focus({preventScroll:true});});d.addEventListener('click',e=>{if(e.target===d){const q=d.getBoundingClientRect();if(e.clientX<q.left||e.clientX>q.right||e.clientY<q.top||e.clientY>q.bottom)d.close();}});}
- activeSelect=s;opener=b;sheet.title.textContent=labelFor(s);sheet.search.value='';sheet.search.hidden=s.options.length<9;renderOptions();if(!sheet.d.open)sheet.d.showModal();sheet.list.scrollTop=0;sheet.list.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});}
+ activeSelect=s;opener=b;sheet.title.textContent=labelFor(s);sheet.search.value='';sheet.search.hidden=s.options.length<9;renderOptions();if(!sheet.d.open)sheet.d.showModal();sheet.list.scrollTop=0;window.EasyViewport.reveal(sheet.list.querySelector('[aria-pressed=true]'),sheet.list);}
  function renderOptions(){const s=activeSelect;if(!s||!sheet)return;const term=sheet.search.value.trim().toLocaleLowerCase();sheet.list.replaceChildren();for(const opt of s.options){if(opt.hidden||!opt.textContent.toLocaleLowerCase().includes(term))continue;const b=make('button','ep-choice-option');b.type='button';b.disabled=opt.disabled||opt.parentElement?.disabled===true;b.setAttribute('aria-pressed',String(opt.selected));b.append(make('span',null,opt.textContent.trim()),make('span','ep-choice-check',opt.selected?'✓':''));b.addEventListener('click',()=>{if(!s.isConnected||s.disabled||!Array.from(s.options).includes(opt))return sheet.d.close();s.selectedIndex=opt.index;sheet.d.close();s.dispatchEvent(new Event('input',{bubbles:true}));s.dispatchEvent(new Event('change',{bubbles:true}));sync(s);});sheet.list.append(b);}if(!sheet.list.childElementCount)sheet.list.append(make('p','ep-choice-empty','没有匹配选项'));}
  function refresh(){queued=false;document.querySelectorAll('select:not([multiple])').forEach(s=>{choices(s);sync(s);});if(activeSelect&&(!activeSelect.isConnected||activeSelect.hidden||activeSelect.disabled))sheet?.d.close();}
  function queue(){if(!queued){queued=true;requestAnimationFrame(refresh);}}

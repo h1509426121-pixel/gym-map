@@ -670,31 +670,17 @@
     document.getElementById('easy-settings-scroll')?.prepend(get('sync'));
     const compact = window.matchMedia('(max-width: 41.99rem)');
 
-    function updateKeyboardInset() {
-      const viewport = window.visualViewport;
-      const input = document.activeElement;
-      const editing = Boolean(input && element.contains(input) && input.matches('input:not([type=checkbox]):not([type=radio]), textarea, [contenteditable=true]'));
-      const obstructed = compact.matches && editing && !element.hidden && viewport?.scale === 1
-        ? element.getBoundingClientRect().bottom - viewport.height - viewport.offsetTop : 0;
-      personDock.classList.toggle('keyboard-active',Boolean(compact.matches&&editing&&obstructed>80));
-      element.style.setProperty('--journal-keyboard-offset', obstructed > 80 ? `${obstructed}px` : '0px');
-    }
-
     function placeRecordActions() {
       const destination = compact.matches ? element : get('actions-slot');
       if (dock.parentElement !== destination) {
         if (destination === element) element.append(dock);
         else destination.append(dock);
       }
-      updateKeyboardInset();
+      window.EasyViewport.schedule();
     }
 
     placeRecordActions();
     compact.addEventListener('change', placeRecordActions);
-    window.visualViewport?.addEventListener('resize', updateKeyboardInset);
-    window.visualViewport?.addEventListener('scroll', updateKeyboardInset);
-    element.addEventListener('focusin', updateKeyboardInset);
-    element.addEventListener('focusout', () => requestAnimationFrame(updateKeyboardInset));
     controls['save-set'].addEventListener('pointerdown',e=>{if(document.activeElement?.matches('input,textarea')&&personDock.classList.contains('keyboard-active'))e.preventDefault();});
 
     const activeProfiles = (source = data) => source.profiles.filter(profile => profile.id !== self.id && !profile.archived);
@@ -1133,7 +1119,7 @@
       function renderMeals(){
         const list=el('meals');list.replaceChildren();
         for(const meal of ['早餐','午餐','晚餐','加餐']){
-          const group=meals().filter(f=>f.meal===meal),head=node('div','health-meal-head');const mealLabel=node('div','ep-meal-label');mealLabel.append(node('h4','health-meal-heading',meal),node('small','journal-history-meta',group.length?fmt(totalMeals(group).energy)+' kcal':'未记录'));head.append(mealLabel);const add=node('button','journal-quiet ep-meal-add');add.append(node('span','ep-plus'));add.type='button';add.setAttribute('aria-label','记录'+meal);add.addEventListener('click',async()=>{if(editingFood&&!await window.EasyInteraction.confirm('当前正在编辑餐食，是否放弃未保存的修改？'))return;if(editingFood||!foodDrafts.has(manualKey()))resetFood();el('food-meal').value=meal;el('food-details').open=true;rememberFood();el('food-name').focus();});head.append(add);list.append(head);
+          const group=meals().filter(f=>f.meal===meal),head=node('div','health-meal-head');const mealLabel=node('div','ep-meal-label');mealLabel.append(node('h4','health-meal-heading',meal),node('small','journal-history-meta',group.length?fmt(totalMeals(group).energy)+' kcal':'未记录'));head.append(mealLabel);const add=node('button','journal-quiet ep-meal-add');add.append(node('span','ep-plus'));add.type='button';add.setAttribute('aria-label','记录'+meal);add.addEventListener('click',async()=>{if(editingFood&&!await window.EasyInteraction.confirm('当前正在编辑餐食，是否放弃未保存的修改？'))return;if(editingFood||!foodDrafts.has(manualKey()))resetFood();el('food-meal').value=meal;el('food-details').open=true;rememberFood();window.EasyViewport.focus(el('food-name'));});head.append(add);list.append(head);
           for(const f of group){
             const wrap=node('div','health-meal-row'),left=node('div'),actions=node('div','journal-actions');
             left.append(node('strong',null,f.name),node('p','journal-history-meta',fmt(f.quantity)+' '+({'100g':'g',portion:'份',bottle:'瓶',scoop:'勺'}[f.unit]||'份')+' · '+fmt(totalMeals([f]).energy)+' kcal · '+(f.source==='estimate'?'估算':'标签')));
@@ -1145,7 +1131,7 @@
         el('copy-meals').hidden=!(records()[shiftDate(healthDate,-1)]?.meals?.length);
         const recent=el('recent');recent.replaceChildren(new Option('选择食物',''));recentFoods().forEach((f,i)=>recent.add(new Option(f.name+' · '+({'100g':'每100g',portion:'每份',bottle:'每瓶',scoop:'每勺'}[f.unit]||''),String(i))));
         const fav=el('favorite');fav.replaceChildren(new Option('选择组合',''));(library()?.favorites||[]).forEach((f,i)=>fav.add(new Option(f.name,String(i))));
-        const chips=el('recent-chips');chips.replaceChildren();for(const f of recentFoods().slice(0,4)){const btn=node('button','journal-quiet health-food-chip',f.name+' · '+fmt(f.quantity)+({'100g':'g',portion:'份',bottle:'瓶',scoop:'勺'}[f.unit]||''));btn.type='button';btn.addEventListener('click',()=>{fillFood(f);el('food-quantity').focus();});chips.append(btn);}chips.hidden=!chips.children.length;
+        const chips=el('recent-chips');chips.replaceChildren();for(const f of recentFoods().slice(0,4)){const btn=node('button','journal-quiet health-food-chip',f.name+' · '+fmt(f.quantity)+({'100g':'g',portion:'份',bottle:'瓶',scoop:'勺'}[f.unit]||''));btn.type='button';btn.addEventListener('click',()=>{fillFood(f);window.EasyViewport.focus(el('food-quantity'));});chips.append(btn);}chips.hidden=!chips.children.length;
         el('undo-meal').disabled=!mealUndo;el('undo-meal').hidden=!mealUndo;
       }
       function renderSleep(){const row=dayRow(),d=row?.sleepDetails,s=row?.values?.sleep;el('sleep-details').textContent=d?'入睡 '+d.bed+' · 起床 '+d.wake+' · 清醒 '+d.awake+' 分钟':safe(s)?'已记录 '+fmt(s)+' 小时':'';}
@@ -1153,7 +1139,17 @@
       el('food-form').addEventListener('input',()=>{previewFood();rememberFood();});
       el('food-form').addEventListener('change',rememberFood);
       el('food-form').addEventListener('invalid',e=>{if(e.target.closest('#health-food-nutrition'))el('food-nutrition').open=true;},true);
-      root.addEventListener('click',e=>{const btn=e.target.closest('[data-health-jump]');if(!btn||!root.contains(btn))return;const id=btn.dataset.healthJump;el(id)?.scrollIntoView({block:'start',behavior:'auto'});if(id==='food-card')el('food-details').open=true;if(id==='sleep-card')el('sleep-card').open=true;});
+      root.addEventListener('click',e=>{
+        const btn=e.target.closest('[data-health-jump]');if(!btn||!root.contains(btn))return;
+        const id=btn.dataset.healthJump;
+        if(id==='food-card'){
+          const detail=el('food-details');detail.open=true;
+          // Open first, then reveal only the actual entry in the journal scroller. No keyboard on metric tap.
+          window.EasyViewport.reveal(detail.querySelector(':scope > summary'),scroll);
+        }else if(id==='sleep-card'){
+          const detail=el('sleep-card');detail.open=true;window.EasyViewport.reveal(detail.querySelector(':scope > summary'),scroll);
+        }else window.EasyViewport.reveal(el(id),scroll);
+      });
       el('quick-body').addEventListener('click',()=>{showPane('measurements');measurements.render();});
       el('recent').addEventListener('change',()=>{if(el('recent').value!==''){const f=recentFoods()[Number(el('recent').value)];if(f)fillFood(f);}});
       el('food-form').addEventListener('submit',async e=>{
@@ -1860,7 +1856,7 @@
       if (!button) return;
       daysControl.querySelector('[tabindex="0"]')?.setAttribute('tabindex', '-1');
       button.tabIndex = 0;
-      button.focus();
+      window.EasyViewport.focus(button);
     });
 
     function rowButton(label, attribute, id) {
@@ -2401,14 +2397,14 @@
       render();
       controls['cancel-edit'].hidden = false;
       feedback('');
-      controls['entry-heading'].scrollIntoView({ block: 'nearest' });
-      (controls.weight.disabled ? controls.reps : controls.weight).focus({ preventScroll: true });
+      window.EasyViewport.reveal(controls['entry-heading'],scroll);
+      window.EasyViewport.focus(controls.weight.disabled ? controls.reps : controls.weight);
     }
 
     function toggleForm(form, button, field, show) {
       form.hidden = !show;
       button.setAttribute('aria-expanded', String(show));
-      if (show) field.focus();
+      if (show) window.EasyViewport.focus(field);
     }
 
     function renderCorrectionPoints() {
@@ -2565,7 +2561,7 @@
     });
     get('close-profiles').addEventListener('click', () => get('profile-manager').close());
     get('cancel-profile-rename').addEventListener('click', () => changeProfileForm());
-    get('add-profile').addEventListener('click',()=>{changeProfileForm('',true);controls['profile-name'].focus();});
+    get('add-profile').addEventListener('click',()=>{changeProfileForm('',true);window.EasyViewport.focus(controls['profile-name']);});
     async function deleteInactive(ids){
       const chosen=new Set(ids.filter(id=>id===self.id||data.profiles.some(p=>p.id===id&&p.archived)));if(!chosen.size||savingSet||savingSport||pendingCount)return;
       const names=data.profiles.filter(p=>chosen.has(p.id)).map(p=>p.id===self.id?'我（旧记录）':p.name+'（已归档）');
@@ -2581,7 +2577,7 @@
       const { renameProfile, viewProfile, toggleProfile, deleteProfile } = button.dataset;if(deleteProfile){await deleteInactive([deleteProfile]);return;}
       if (renameProfile) {
         changeProfileForm(renameProfile);
-        controls['profile-name'].focus();
+        window.EasyViewport.focus(controls['profile-name']);
         return;
       }
       if (viewProfile) {
@@ -2826,7 +2822,7 @@
       const target=historyDate;
       showPane('log');journalDate=target;backfillMode=target<localDate();
       resetChoice();
-      controls['open-picker'].focus();
+      window.EasyViewport.focus(controls['open-picker']);
     });
     controls['profile-form'].addEventListener('submit', async event => {
       event.preventDefault();
@@ -3236,7 +3232,7 @@
         deleteId = button.dataset.delete ? id : null;
         renderHistory();
         const focus=controls.history.querySelector(deleteId ? '[data-confirm-delete]' : `[data-delete="${id}"]`);
-        const menu=focus?.closest('details');if(menu)menu.open=true;focus?.focus();
+        const menu=focus?.closest('details');if(menu)menu.open=true;window.EasyViewport.focus(focus);
       }
     });
 
@@ -3309,7 +3305,7 @@
       } catch {
         controls['copy-text'].value = value;
         controls['copy-fallback'].hidden = false;
-        controls['copy-text'].focus();
+        window.EasyViewport.focus(controls['copy-text']);
         controls['copy-text'].select();
         feedback('请复制下方文字', false, controls['export-feedback']);
       }

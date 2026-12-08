@@ -117,6 +117,38 @@ try{
   await checked(width+'px runtime errors',()=>assert.deepEqual(errors,[]));
   await ctx.close();
  }
+ // Dynamic viewport contract: real metric/foldout/select clicks; no document, shell or main scrolling.
+ for(const [width,height] of [[320,640],[360,800],[390,844],[430,932],[360,480]]){
+  await checked('viewport ownership '+width+'x'+height,async()=>{
+   const ctx=await context(ROOT,width,height),page=await ctx.newPage();page.setDefaultTimeout(10000);const errors=[];page.on('pageerror',e=>errors.push(e.message));
+   try{
+    await ready(page,ROOT);await switchView(page,'health');
+    const snapshot=()=>page.evaluate(()=>{const q=s=>document.querySelector(s),r=s=>{const b=q(s).getBoundingClientRect();return [b.top,b.bottom,b.height]};return {root:[window.scrollY,document.documentElement.scrollTop,document.body.scrollTop,q('.app').scrollTop,q('.main').scrollTop,q('.journal').scrollTop],app:r('.app'),header:r('.header'),footer:r('.app>.view-switch'),content:r('#journal-scroll'),scroll:q('#journal-scroll').scrollTop,max:q('#journal-scroll').scrollHeight-q('#journal-scroll').clientHeight,keyboard:q('.app').dataset.keyboard,viewport:visualViewport.height,top:visualViewport.offsetTop};});
+    const stable=async label=>{await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));const s=await snapshot();assert.ok(s.root.every(x=>Math.abs(x)<=1),label+' root moved '+JSON.stringify(s));assert.ok(Math.abs(s.app[0]-s.top)<=2&&Math.abs(s.app[2]-s.viewport)<=2,label+' shell outside viewport '+JSON.stringify(s));assert.ok(s.content[2]>20,label+' content collapsed '+JSON.stringify(s));assert.ok(s.scroll>=0&&s.scroll<=s.max+1,label+' scroll exceeds bounds');if(s.keyboard!=='true'){assert.ok(s.footer[2]>0&&s.footer[1]<=s.app[1]+1&&s.app[1]-s.footer[1]<24,label+' footer missing '+JSON.stringify(s));assert.ok(s.content[1]<=s.footer[0]+1,label+' content overlaps footer');}return s;};
+    const before=await stable('initial');
+    for(const metric of ['energy','protein','carb','fat']){
+     await page.locator('#health-summary [data-metric="'+metric+'"]').click();
+     assert.equal(await page.locator('#health-food-details').evaluate(d=>d.open),true);
+     const after=await stable(metric);assert.ok(Math.abs(after.header[0]-before.header[0])<=1&&Math.abs(after.footer[0]-before.footer[0])<=1,metric+' chrome moved');
+     const visible=await page.locator('#health-food-details > summary').evaluate(e=>{const r=e.getBoundingClientRect(),s=document.querySelector('#journal-scroll').getBoundingClientRect();return r.bottom>s.top&&r.top<s.bottom;});assert.equal(visible,true,metric+' entry not visible');
+    }
+    await selectValue(page,'health-food-unit','portion');await stable('choice dialog closed');
+    await page.locator('#health-food-name').fill('测试餐食');await page.locator('#health-food-protein').fill('12');
+    await stable('input focus');
+    if(height>=640){
+     await page.setViewportSize({width,height:Math.max(360,height-300)});await stable('keyboard-sized viewport');
+     await page.locator('#health-food-protein').blur();await page.setViewportSize({width,height});await stable('viewport restored');
+    }else await page.locator('#health-food-protein').blur();
+    assert.equal(await page.locator('#health-food-name').inputValue(),'测试餐食');assert.equal(await page.locator('#health-food-protein').inputValue(),'12');
+    await page.locator('#health-food-details > summary').click();await stable('foldout closed');
+    await page.locator('#journal-scroll').evaluate(e=>e.scrollTop=e.scrollHeight);const end=await stable('bottom');assert.ok(Math.abs(end.scroll-end.max)<=1,'last content unreachable');
+    await switchView(page,'data');await stable('data');
+    await switchView(page,'journal');await stable('training');
+    assert.deepEqual(errors,[]);
+    if(width===390)await page.screenshot({path:OUT+'/viewport-contract-390.png'});
+   }finally{await ctx.close();}
+  });
+ }
  // Separate stateful fixture: old missing reps must survive new records and person/date switches.
  await checked('stateful recording/data compatibility',async()=>{
  const ctx=await context(ROOT,390,844);const page=await ctx.newPage();page.setDefaultTimeout(10000);const errors=[];page.on('pageerror',e=>errors.push(e.message));

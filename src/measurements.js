@@ -299,7 +299,7 @@
       const { action, day } = button.dataset;
       if (action === 'edit') {
         selectDay(day);
-        date.focus();
+        window.EasyViewport.focus(date);
       } else if (action === 'confirm') {
         try {
           const record = profileRecords().find(item => item.day === day);

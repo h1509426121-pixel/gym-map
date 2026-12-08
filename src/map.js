@@ -554,7 +554,7 @@
     if (event.key !== 'Escape') return;
     const fromFilter = filterList.getAttribute('aria-expanded') === 'true';
     hideSearchResults();
-    (fromFilter ? filterList : search).focus();
+    window.EasyViewport.focus(fromFilter ? filterList : search);
   });
   document.addEventListener('pointerdown', event => {
     if (!searchForm.contains(event.target) && !searchResults.contains(event.target)
@@ -643,7 +643,7 @@
   });
   byId('map-cancel-backfill').addEventListener('click', () => {
     setMapRecordDay();
-    search.focus();
+    window.EasyViewport.focus(search);
   });
   journal.addEventListener('pick-equipment', event => {
     setMapRecordDay(event.detail.day);
