@@ -413,29 +413,32 @@
               <label for="journal-sport-name">运动项目</label>
               <input type="text" id="journal-sport-name" maxlength="32" placeholder="如：羽毛球、网球、普拉提" required>
             </div>
-            <div class="measure-body-grid">
-              <div class="journal-field">
-                <label for="journal-sport-duration">时长（分钟） <small>可留空</small></label>
-                <div class="journal-plusminus">
-                  <button type="button" data-sport-adjust="-10" aria-label="减少 10 分钟">−</button>
-                  <input type="number" id="journal-sport-duration" min="1" max="600" step="1" inputmode="numeric" placeholder="60">
-                  <button type="button" data-sport-adjust="10" aria-label="增加 10 分钟">＋</button>
+            <div class="journal-field">
+              <label for="journal-sport-duration">时长（分钟） <small>选填</small></label>
+              <div class="journal-plusminus">
+                <button type="button" data-sport-adjust="-10" aria-label="减少 10 分钟">−</button>
+                <input type="number" id="journal-sport-duration" min="1" max="600" step="1" inputmode="numeric" placeholder="60">
+                <button type="button" data-sport-adjust="10" aria-label="增加 10 分钟">＋</button>
+              </div>
+            </div>
+            <details class="journal-compact-more" id="journal-sport-more">
+              <summary>更多</summary>
+              <div class="journal-form">
+                <div class="journal-field">
+                  <label for="journal-sport-intensity">体感强度 <small>选填</small></label>
+                  <select id="journal-sport-intensity">
+                    <option value="">未记录</option>
+                    <option value="medium">中等</option>
+                    <option value="light">轻松</option>
+                    <option value="high">高强度</option>
+                  </select>
+                </div>
+                <div class="journal-field">
+                  <label for="journal-sport-note">备注 <small>选填</small></label>
+                  <input type="text" id="journal-sport-note" maxlength="80" placeholder="例如：双打 2 小时 / 核心垫上拉伸">
                 </div>
               </div>
-              <div class="journal-field">
-                <label for="journal-sport-intensity">体感强度 <small>选填</small></label>
-                <select id="journal-sport-intensity">
-                  <option value="">未记录</option>
-                  <option value="medium">中等</option>
-                  <option value="light">轻松</option>
-                  <option value="high">高强度</option>
-                </select>
-              </div>
-            </div>
-            <div class="journal-field">
-              <label for="journal-sport-note">备注 <small>可选</small></label>
-              <input type="text" id="journal-sport-note" maxlength="80" placeholder="例如：双打 2 小时 / 核心垫上拉伸">
-            </div>
+            </details>
             <div class="journal-actions">
               <button class="journal-primary" id="journal-save-sport" type="submit">保存其它运动</button>
               <button class="journal-quiet" id="journal-cancel-sport-edit" type="button" hidden>取消编辑</button>
@@ -539,7 +542,7 @@
           <div class="journal-actions">
             <button class="journal-quiet journal-step" id="journal-history-prev" type="button" aria-label="上一次训练日">‹</button>
             <button class="journal-quiet journal-step" id="journal-history-next" type="button" aria-label="下一次训练日">›</button>
-            <button class="journal-quiet" id="journal-backfill" type="button">补记这一天</button>
+            <button class="journal-quiet" id="journal-backfill" type="button" aria-label="补记这一天">＋ 记录</button>
           </div>
         </div>
         <div class="journal-history-filters">
@@ -863,30 +866,30 @@
         <section class="journal-card health-card" id="health-water-card">
           <div class="journal-card-head"><h3>饮水</h3><span class="journal-history-meta" id="health-day-note"></span></div>
           <div class="health-water"><div><div id="health-water-count" class="health-water-count">未记录</div><progress id="health-water-progress" class="health-progress" max="100" value="0" aria-label="基础饮水参考进度" hidden></progress></div><div class="health-water-actions">
-            <button type="button" data-water="100" class="journal-quiet">＋100</button><button type="button" data-water="250" class="journal-quiet">＋250</button><button type="button" data-water="500" class="journal-quiet">＋500</button><button type="button" data-water="555" class="journal-quiet">＋555</button><button type="button" id="health-custom-water" data-water="0" class="journal-quiet" hidden></button><button type="button" id="health-undo" class="journal-quiet">撤销</button></div></div><details class="health-compact-detail"><summary>常用杯量（ml）</summary><form id="health-water-pref" class="health-inline-form"><label for="health-water-capacity">容量（ml）</label><div><input id="health-water-capacity" type="number" min="1" max="2000" step="1" inputmode="numeric" placeholder="例如 350"><button type="submit" class="journal-quiet">记住容量</button></div><p class="journal-history-meta">仅保存个人快捷容量，不添加饮水记录。留空清除。</p></form></details>
+            <button type="button" id="health-water-primary" data-water="555" class="journal-quiet">＋555 ml</button><button type="button" id="health-custom-water" data-water="0" class="journal-quiet" hidden></button><button type="button" id="health-undo" class="journal-quiet" hidden>撤销</button></div></div><details class="health-compact-detail" id="health-water-more"><summary>其他容量</summary><div class="health-water-actions health-water-presets"><button type="button" data-water="100" class="journal-quiet">＋100</button><button type="button" data-water="250" class="journal-quiet">＋250</button><button type="button" data-water="500" class="journal-quiet">＋500</button><button type="button" data-water="555" class="journal-quiet">＋555</button></div><form id="health-water-pref" class="health-inline-form"><label for="health-water-capacity">常用杯量（ml）</label><div><input id="health-water-capacity" type="number" min="1" max="2000" step="1" inputmode="numeric" placeholder="例如 350"><button type="submit" class="journal-quiet">记住</button></div></form></details>
 
         </section>
         <section class="journal-card health-card" id="health-food-card">
           <div class="journal-card-head"><h3>每日饮食</h3></div>
-          <div id="health-summary" class="health-summary" aria-live="polite"></div><div id="health-recent-chips" class="health-recent-chips" aria-label="最近常吃"></div>
+          <div id="health-summary" class="health-summary" aria-live="polite"></div><div id="health-recent-chips" class="health-recent-chips" aria-label="常吃"></div>
           <div id="health-meals"></div><button type="button" class="journal-quiet" id="health-undo-meal" disabled hidden>撤销餐食修改</button>
           
-          <details id="health-food-details" class="health-add-food"><summary><span class="ep-text-action"><span aria-hidden="true" class="ep-plus"></span>记录饮食 / 复用</span></summary><div id="health-macros-extra" class="health-summary health-secondary-metrics" aria-label="其他营养指标"></div><details class="health-compact-detail" id="health-food-library"><summary>常用饮食与复用</summary><div class="health-fields"><button type="button" class="journal-quiet health-wide" id="health-copy-meals" hidden>复用昨日饮食</button><label>最近食物<select id="health-recent"><option value="">选择食物</option></select></label><label>收藏组合<select id="health-favorite"><option value="">选择组合</option></select></label><button type="button" class="journal-quiet" id="health-use-favorite">添加收藏组合</button><button type="button" class="journal-quiet" id="health-save-favorite">收藏当天组合</button></div></details><form id="health-food-form" class="health-fields">
-            <label class="health-wide">食物或餐食名称<input id="health-food-name" maxlength="80" placeholder="如牛奶、外卖鸡腿饭" required></label>
+          <details id="health-food-details" class="health-add-food"><summary><span class="ep-text-action"><span aria-hidden="true" class="ep-plus"></span>＋ 其他食物</span></summary><div id="health-macros-extra" class="health-summary health-secondary-metrics" aria-label="其他营养指标"></div><details class="health-compact-detail" id="health-food-library"><summary>常用组合与昨日复用</summary><div class="health-fields"><button type="button" class="journal-quiet health-wide" id="health-copy-meals" hidden>复用昨日饮食</button><label>最近食物<select id="health-recent"><option value="">选择食物</option></select></label><label>收藏组合<select id="health-favorite"><option value="">选择组合</option></select></label><button type="button" class="journal-quiet" id="health-use-favorite">添加收藏组合</button><button type="button" class="journal-quiet" id="health-save-favorite">收藏当天组合</button></div></details><form id="health-food-form" class="health-fields">
+            <label class="health-wide">名称<input id="health-food-name" maxlength="80" placeholder="如牛奶、鸡腿饭" required></label>
             <label>餐次<select id="health-food-meal"><option>早餐</option><option>午餐</option><option>晚餐</option><option>加餐</option></select></label>
-            <label>营养标示基准<select id="health-food-unit"><option value="100g">每100克</option><option value="portion">每份</option><option value="bottle">每瓶</option><option value="scoop">每勺</option></select></label>
+            <label>计量基准<select id="health-food-unit"><option value="100g">每100克</option><option value="portion">每份</option><option value="bottle">每瓶</option><option value="scoop">每勺</option></select></label>
             <label><span id="health-food-quantity-label">实际克数</span><input id="health-food-quantity" type="number" min=".1" max="3000" step=".1" value="100" required inputmode="decimal"></label>
-            <details id="health-food-nutrition" class="health-wide health-compact-detail" open><summary>营养数据</summary><div class="health-fields"><label class="health-wide">数据来源<select id="health-food-source"><option value="label">包装营养标签</option><option value="estimate">手动估算</option></select></label>
+            <details id="health-food-nutrition" class="health-wide health-compact-detail" open><summary>营养数据</summary><div class="health-fields"><label class="health-wide">来源<select id="health-food-source"><option value="label">包装营养标签</option><option value="estimate">手动估算</option></select></label>
             ${macros.map(([id,label,unit,max])=>'<label>基准'+label+'（'+unit+'）<input id="health-food-'+id+'" type="number" min="0" max="'+max+'" step="any" inputmode="decimal"></label>').join('')}</div></details>
             <p id="health-food-preview" class="health-wide health-advice" aria-live="polite"></p>
-            <button class="journal-primary" type="submit" id="health-food-save">添加并累计</button><button class="journal-quiet" type="button" id="health-food-reset">清空输入</button>
+            <button class="journal-primary" type="submit" id="health-food-save">添加</button><button class="journal-quiet" type="button" id="health-food-reset">清空</button>
           </form></details>
         </section>
-        <details class="journal-card health-card" id="health-sleep-card"><summary>睡眠（可选补录）</summary><form id="health-quick-sleep" class="health-inline-form"><label for="health-sleep-hours">实际时长（小时）</label><div><input id="health-sleep-hours" type="number" min="0" max="24" step="0.1" inputmode="decimal" placeholder="如 7.5" required><button class="journal-primary" type="submit">保存</button></div></form><details class="health-compact-detail"><summary hidden>按入睡和起床时间计算</summary>
+        <details class="journal-card health-card" id="health-sleep-card"><summary id="health-sleep-summary">睡眠</summary><form id="health-quick-sleep" class="health-inline-form"><label for="health-sleep-hours">时长（小时）</label><div><input id="health-sleep-hours" type="number" min="0" max="24" step="0.1" inputmode="decimal" placeholder="如 7.5" required><button class="journal-primary" type="submit">保存</button></div></form><details class="health-compact-detail"><summary hidden>按入睡和起床时间计算</summary>
           <form id="health-sleep-form" hidden class="health-fields"><label>入睡<input id="health-bed" type="time" required></label><label>起床<input id="health-wake" type="time" required></label><label>夜间清醒（分钟）<input id="health-awake" type="number" min="0" max="600" step="1" value="0" required></label><button type="submit" class="journal-primary">计算并保存</button></form>
           </details><p class="journal-history-meta" id="health-sleep-details"></p></details>
         <section class="journal-card health-card health-more">
-          <details id="health-manual-details"><summary>高级补录与更正</summary><form id="health-log" class="health-fields">
+          <details id="health-manual-details"><summary>独立补充记录</summary><p class="journal-history-meta">与餐食分开累计，仅补充未逐餐记录的营养总量。</p><form id="health-log" class="health-fields">
             ${metrics.map(([id,label,unit,max,step]) => (id==='trainingMinutes'?'<label hidden style="display:none">':'<label>')+label+'（'+unit+'）<input id="health-log-'+id+'" type="number" min="0" max="'+max+'" step="'+step+'" inputmode="decimal" placeholder="未记录"><span class="health-field-target" id="health-target-'+id+'"></span></label>').join('')}
             <button class="journal-primary health-wide" type="submit">保存当天记录</button>
           </form>
@@ -899,7 +902,6 @@
       const healthInsights=get('health-insights');healthInsights.append(el('sleep-card'),el('review-details'));
       el('settings').closest('.health-card').after(el('food-card'),el('water-card'));
       const nutritionSettings=node('details','ep-nutrition-settings');nutritionSettings.id='health-nutrition-settings';nutritionSettings.append(node('summary',null,'营养设置'),el('settings'),el('manual-details'));root.append(nutritionSettings);
-      el('food-library').querySelector('summary').after(el('recent-chips'));
       let active = '', healthDate = localDate(), state = {}, current = null, storageOk = true, waterUndo = null, lastToday='', mealUndo=null, editingFood=null;
       const waterUndos=new Map(),mealUndos=new Map();let quantityByUnit={},lastFoodUnit='100g';
       const healthDraftKey='easy-pro-health-drafts-v1';
@@ -1066,7 +1068,7 @@
         for(const [id,label,unit] of [['bodyFat','体脂率','%'],['skeletalMuscle','骨骼肌量','kg'],['waist','腰围','cm']]){const values=all.filter(x=>x.day>=window[0].day&&safe(x[id]));trend.append(node('p','health-review-line',label+' · '+(values.length?fmt(values.at(-1)[id])+unit+'（'+values.at(-1).day+'）'+(values.length>1?'；首末差 '+fmt(values.at(-1)[id]-values[0][id])+unit:''):'未记录')));}
       }
       const waterPrefKey=()=>JSON.stringify(['water-capacity',active]);
-      function renderWaterPref(){const amount=readConvenience()[waterPrefKey()],button=el('custom-water');const valid=Number.isInteger(amount)&&amount>=1&&amount<=2000;button.hidden=!valid||[100,250,500,555].includes(amount);button.dataset.water=valid?String(amount):'0';button.textContent=valid?'＋'+amount:'';el('water-capacity').value=valid?String(amount):'';}
+      function renderWaterPref(){const amount=readConvenience()[waterPrefKey()],button=el('custom-water'),primary=el('water-primary');const valid=Number.isInteger(amount)&&amount>=1&&amount<=2000;const showCustom=valid&&![100,250,500,555].includes(amount);button.hidden=!showCustom;button.dataset.water=valid?String(amount):'0';button.textContent=valid?'＋'+amount+' ml':'';if(primary)primary.hidden=showCustom;el('water-capacity').value=valid?String(amount):'';}
       el('water-pref').addEventListener('submit',e=>{e.preventDefault();if(!active||person()?.id!==active||!canRecord())return;const field=el('water-capacity'),amount=field.value===''?null:field.valueAsNumber;if(amount!==null&&(!Number.isInteger(amount)||amount<1||amount>2000))return;if(writeConvenience(waterPrefKey(),amount)){renderWaterPref();message('常用容量已记住，尚未记录饮水。');}else message('容量设置未保存。',true);});
       function updateWater() { const raw=el('log-water').value,saved=dayRow()?.values?.water;el('water-count').textContent=raw===''?'— ml':raw+' ml'+(safe(saved)&&Number(raw)===saved?'':' · 未保存');el('undo').disabled=!waterUndo;el('undo').hidden=!waterUndo; }
       function loadDay() {const row=records()[healthDate]?.values||{};for(const [id] of metrics)el('log-'+id).value=safe(row[id])?String(row[id]):'';const draft=manualDrafts.get(manualKey());if(draft){for(const [id,value] of Object.entries(draft))el('log-'+id).value=value;el('manual-details').open=true;el('nutrition-settings').open=true;}waterUndo=waterUndos.get(manualKey())||null;mealUndo=mealUndos.get(manualKey())||null;el('sleep-hours').value=el('log-sleep').value;resetFood(false);restoreFood();const sd=dayRow()?.sleepDetails;el('bed').value=sd?.bed||'';el('wake').value=sd?.wake||'';el('awake').value=sd?.awake??0;restoreFields(sleepDrafts.get(manualKey()));renderMeals();renderSleep();el('day-note').textContent=healthDate===localDate()?'':healthDate+' · 历史补录';renderWaterPref();updateWater();renderTargets();}
@@ -1140,14 +1142,14 @@
       const foodFields=['food-name','food-meal','food-unit','food-source','food-quantity',...macros.map(([id])=>'food-'+id)];
       function suggestedMeal(){if(healthDate!==localDate())return '早餐';const h=new Date().getHours();return h<10?'早餐':h<14?'午餐':h<17?'加餐':h<21?'晚餐':'加餐';}
       function rememberFood(){if(!active||!healthDate)return;foodDrafts.set(manualKey(),{editingFood,fields:Object.fromEntries(foodFields.map(k=>[k,el(k).value])),nutrition:el('food-nutrition').open,quantityByUnit:{...quantityByUnit,[el('food-unit').value]:el('food-quantity').value}});}
-      function restoreFood(){const d=foodDrafts.get(manualKey());el('food-details').open=!!d;if(!d)return;editingFood=d.editingFood;for(const [k,v] of Object.entries(d.fields))el(k).value=v;el('food-nutrition').open=d.nutrition;lastFoodUnit=el('food-unit').value;quantityByUnit={...(d.quantityByUnit||{}),[lastFoodUnit]:el('food-quantity').value};el('food-save').textContent=editingFood?'保存修改':'添加并累计';quantityLabel();previewFood();}
-      function resetFood(clear=true){if(clear)foodDrafts.delete(manualKey());editingFood=null;el('food-form').reset();lastFoodUnit=el('food-unit').value;quantityByUnit={[lastFoodUnit]:el('food-quantity').value};el('food-meal').value=suggestedMeal();el('food-save').textContent='添加并累计';el('food-nutrition').open=true;quantityLabel();previewFood();}
+      function restoreFood(){const d=foodDrafts.get(manualKey());el('food-details').open=!!d;if(!d)return;editingFood=d.editingFood;for(const [k,v] of Object.entries(d.fields))el(k).value=v;el('food-nutrition').open=d.nutrition;lastFoodUnit=el('food-unit').value;quantityByUnit={...(d.quantityByUnit||{}),[lastFoodUnit]:el('food-quantity').value};el('food-save').textContent=editingFood?'保存修改':'添加';quantityLabel();previewFood();}
+      function resetFood(clear=true){if(clear)foodDrafts.delete(manualKey());editingFood=null;el('food-form').reset();lastFoodUnit=el('food-unit').value;quantityByUnit={[lastFoodUnit]:el('food-quantity').value};el('food-meal').value=suggestedMeal();el('food-save').textContent='添加';el('food-nutrition').open=true;quantityLabel();previewFood();}
       async function fillFood(f,edit=false){
         const actor=active,date=healthDate,key=manualKey(),draft=JSON.stringify(foodDrafts.get(key)??null);
         if(foodDrafts.has(key)&&!await window.EasyInteraction.confirm('替换当前未保存的餐食输入？取消可继续原草稿。'))return false;
         if(active!==actor||healthDate!==date||JSON.stringify(foodDrafts.get(key)??null)!==draft)return false;
         editingFood=edit?f.id:null;el('food-name').value=f.name;el('food-meal').value=edit?f.meal:el('food-details').open&&foodDrafts.has(manualKey())?el('food-meal').value:healthDate!==localDate()?f.meal:suggestedMeal();el('food-unit').value=f.unit;el('food-source').value=f.source;el('food-quantity').value=f.quantity;
-        lastFoodUnit=f.unit;quantityByUnit={[f.unit]:String(f.quantity)};for(const [id] of macros)el('food-'+id).value=f.base[id]??'';quantityLabel();el('food-nutrition').open=false;previewFood();el('food-save').textContent=edit?'保存修改':'添加并累计';el('food-details').open=true;rememberFood();return true;
+        lastFoodUnit=f.unit;quantityByUnit={[f.unit]:String(f.quantity)};for(const [id] of macros)el('food-'+id).value=f.base[id]??'';quantityLabel();el('food-nutrition').open=false;previewFood();el('food-save').textContent=edit?'保存修改':'添加';el('food-details').open=true;rememberFood();return true;
       }
       function renderMeals(){
         const list=el('meals');list.replaceChildren();
@@ -1164,10 +1166,10 @@
         el('copy-meals').hidden=!(records()[shiftDate(healthDate,-1)]?.meals?.length);
         const recent=el('recent');recent.replaceChildren(new Option('选择食物',''));recentFoods().forEach((f,i)=>recent.add(new Option(f.name+' · '+({'100g':'每100g',portion:'每份',bottle:'每瓶',scoop:'每勺'}[f.unit]||''),String(i))));
         const fav=el('favorite');fav.replaceChildren(new Option('选择组合',''));(library()?.favorites||[]).forEach((f,i)=>fav.add(new Option(f.name,String(i))));
-        const chips=el('recent-chips');chips.replaceChildren();for(const f of recentFoods().slice(0,4)){const btn=node('button','journal-quiet health-food-chip',f.name+' · '+fmt(f.quantity)+({'100g':'g',portion:'份',bottle:'瓶',scoop:'勺'}[f.unit]||''));btn.type='button';btn.addEventListener('click',async()=>{if(await fillFood(f))window.EasyViewport.focus(el('food-quantity'));});chips.append(btn);}chips.hidden=!chips.children.length;
+        const chips=el('recent-chips');chips.replaceChildren();const topFoods=recentFoods().slice(0,4);if(topFoods.length){chips.append(node('span','journal-history-meta ep-chips-label','常吃'));for(const f of topFoods){const btn=node('button','journal-quiet health-food-chip',f.name+' ＋');btn.type='button';btn.setAttribute('aria-label','添加 '+f.name);btn.addEventListener('click',async()=>{if(await fillFood(f))window.EasyViewport.focus(el('food-quantity'));});chips.append(btn);}}chips.hidden=!topFoods.length;
         el('undo-meal').disabled=!mealUndo;el('undo-meal').hidden=!mealUndo;
       }
-      function renderSleep(){const row=dayRow(),d=row?.sleepDetails,s=row?.values?.sleep;el('sleep-details').textContent=d?'入睡 '+d.bed+' · 起床 '+d.wake+' · 清醒 '+d.awake+' 分钟':safe(s)?'已记录 '+fmt(s)+' 小时':'';}
+      function renderSleep(){const row=dayRow(),d=row?.sleepDetails,s=row?.values?.sleep;el('sleep-summary').textContent=safe(s)?'睡眠 '+fmt(s)+'h':'睡眠';el('sleep-details').textContent=d?'入睡 '+d.bed+' · 起床 '+d.wake+' · 清醒 '+d.awake+' 分钟':'';}
       el('food-unit').addEventListener('change',()=>{const next=el('food-unit').value;quantityByUnit[lastFoodUnit]=el('food-quantity').value;lastFoodUnit=next;el('food-quantity').value=quantityByUnit[next]??'';quantityLabel();previewFood();rememberFood();});el('food-reset').addEventListener('click',async()=>{const key=manualKey(),draft=JSON.stringify(foodDrafts.get(key)??null);if(foodDrafts.has(key)&&!await window.EasyInteraction.confirm('清空当前未保存的餐食输入？'))return;if(manualKey()===key&&JSON.stringify(foodDrafts.get(key)??null)===draft)resetFood();});
       el('food-form').addEventListener('input',()=>{previewFood();rememberFood();});
       el('food-form').addEventListener('change',rememberFood);
@@ -1624,7 +1626,11 @@
       const sample=sameDay.at(-1)??prev.at(-1);
       const timed = Boolean(movement(movementId)?.timed);
       populate(sample,mode);
-      if (!timed) {const last=sameDay.findLast(s=>Number.isInteger(s.reps)&&s.reps>=1&&s.reps<=999);controls.reps.value=String(last?.reps??12);}
+      if (!timed) {
+        const last=sameDay.findLast(s=>Number.isInteger(s.reps)&&s.reps>=1&&s.reps<=999)?.reps
+          ?? (Number.isInteger(sample?.reps)&&sample.reps>=1&&sample.reps<=999 ? sample.reps : 12);
+        controls.reps.value=String(last);
+      }
     }
 
     function renderRepeatSet() {
@@ -1651,14 +1657,14 @@
       const canReuse = comparableSets.length > 0;
       const nextIndex = nextComparableIndex();
       const reference = canReuse ? previous[nextIndex] : null;
-      const title = !canReuse ? (sourceId ? '历史参考 · 器材或重量记法不同' : '历史参考 · 未选择器材')
+      const title = !canReuse ? (sourceId ? '器材或计重方式不同' : '未选择器材')
         : reference ? `上次第 ${nextIndex + 1} 组` : `上次完成 ${previous.length} 组`;
       const heading = node('h4', null, title);
       const preview = node('div', 'journal-last-preview');
       const content = node('div');
       const origin = pointOf(reference ?? previous[0]);
-      const dateAndPoint = `${dateLabel(previous[0].day)} · ${origin ? `${origin.code} ${origin.name}` : '未标点位'}`;
-      content.append(heading, node('p', 'journal-last-value', reference ? setText(reference) : setText(previous[0])),
+      const dateAndPoint = `${dateLabel(previous[0].day)}${!canReuse && origin ? ` · ${origin.code}` : ''}`;
+      content.append(heading, node('p', 'journal-last-value', reference ? setText(reference) : setText(previous.at(-1))),
         node('p', 'journal-last-origin', dateAndPoint));
       const reuse = (set, label, disclosure) => {
         const use = node('button', 'journal-quiet', '沿用');
@@ -1668,21 +1674,16 @@
           populate(set);
           rememberDraft('已沿用上次所选组的数值');
           if (disclosure) disclosure.open = false;
-          feedback('已填入，可以按这组实际重量和次数调整。');
+          feedback('已填入，可按实际调整。');
         });
         return use;
       };
       preview.append(content);
-      if (reference) {
-        const use = reuse(reference, `沿用上次第 ${nextIndex + 1} 组`);
-        use.id = 'journal-last-use';
-        preview.append(use);
-      }
       controls.last.append(preview);
       if (previous.length === 1 && reference) return;
 
       const disclosure = node('details', 'journal-last-details');
-      disclosure.append(node('summary', null, '查看上次各组'));
+      disclosure.append(node('summary', null, `查看全部（${previous.length} 组）`));
       const list = node('ol', 'journal-set-list journal-previous-list');
       previous.forEach((set, index) => {
         const row = node('li', 'journal-set');
@@ -1962,6 +1963,7 @@
       const defaults={'sport-name':sportToEdit?.sportName??prefillName??'','sport-duration':sportToEdit?.durationMinutes??'','sport-intensity':sportToEdit?.intensity??'','sport-note':sportToEdit?.note??''};
       const draft=drafts.get(GymRecordCore.sportDraftKey(ctx));
       for(const id of sportFields)get(id).value=typeof draft?.[id]==='string'?draft[id]:defaults[id];
+      const sportMore=get('sport-more');if(sportMore)sportMore.open=Boolean(get('sport-intensity').value||get('sport-note').value);
       const nameValue=get('sport-name').value;
       get('cancel-sport-edit').hidden = !sportToEdit;
       feedback(draft?'已恢复未保存的其它运动输入':'', false, get('sport-feedback'));
@@ -2008,12 +2010,17 @@
       const status=GymPlans.planStatus(day,progress,canonicalExercise);
       const match=status.moves.find(x=>canonicalExercise(x.move.id)===canonical)||status.moves.find(x=>x.move.altId&&canonicalExercise(x.move.altId)===canonical);
       if(match)return {id:canonicalExercise(match.move.id),target:match.target??3,done:match.done,actual:match.actual};
-      const saved=readConvenience()[dailyTargetKey(profileId,journalDate,canonical)],target=Number.isInteger(saved)&&saved>0&&saved<=99?saved:3;
-      return {id:canonical,target,done:progress.validSets.filter(s=>canonicalExercise(s.movementId)===canonical).length};
+      const saved=readConvenience()[dailyTargetKey(profileId,journalDate,canonical)];
+      if(Number.isInteger(saved)&&saved>0&&saved<=99){
+        return {id:canonical,target:saved,done:progress.validSets.filter(s=>canonicalExercise(s.movementId)===canonical).length};
+      }
+      return null;
     }
     function addDailyGroup(id,point,open=false){
       if(isSaving()||!canRecord()||journalDate!==localDate()||backfillMode||!movement(id))return;
-      const goal=activeGoal(id),target=Math.min(99,Math.max(goal.target,goal.done)+1);
+      const goal=activeGoal(id);
+      if(!goal)return;
+      const target=Math.min(99,Math.max(goal.target,goal.done)+1);
       if(target<=goal.target)return;
       if(!writeConvenience(dailyTargetKey(profileId,journalDate,goal.id),target)){feedback('加组目标未能保存。',true);return;}
       if(open)chooseMovement(id,point||undefined);else renderLog();
@@ -2043,14 +2050,16 @@
       const key=JSON.stringify(['warmup-v1',profileId,journalDate]),done=readConvenience()[key]===true;
       if(box.dataset.key!==key){box.dataset.key=key;box.open=false;}
       box.dataset.done=String(done);
-      get('warmup-summary').textContent=done?'✓ 已完成':'热身';
+      get('warmup-summary').textContent='热身';
       const rows=warmupTemplates[kind].map(([move,dose])=>{const li=node('li','ep-warmup-row');li.append(node('span',null,move),node('small',null,dose));return li;});
       get('warmup-list').replaceChildren(...rows);
       const doneBtn=get('warmup-done');
-      doneBtn.textContent=done?'已完成':'完成';doneBtn.setAttribute('aria-pressed',String(done));doneBtn.onclick=e=>{
+      doneBtn.textContent=done?'✓ 已完成':'完成';doneBtn.setAttribute('aria-pressed',String(done));doneBtn.onclick=e=>{
         e.preventDefault();e.stopPropagation();
         if(isSaving()||!canRecord()||journalDate!==localDate()||box.dataset.key!==key)return;
-        if(!writeConvenience(key,done?null:true)){feedback('热身打卡未能保存。',true);return;}
+        const nextDone=!done;
+        if(!writeConvenience(key,nextDone?true:null)){feedback('热身打卡未能保存。',true);return;}
+        if(nextDone)box.open=false;
         renderWarmup(executionPlan());
       };
     }
@@ -2081,8 +2090,8 @@
       const plannedIds=new Set(plannedMoves.flatMap(m=>[m.id,m.altId].filter(Boolean).map(id=>aliases.get(id)??id)));
       const extras=[...dayGroups()].filter(([id])=>!plannedIds.has(aliases.get(id)??id));
       const appendExtras=list=>{for(const [id,group] of extras){
-        const row=node('div','plan-move-row'),btn=rowButton('', 'resumeMove',id),goal=activeGoal(id);row.dataset.complete=String(goal.done>=goal.target);
-        btn.classList.add('plan-move-tile');btn.setAttribute('aria-pressed',String(id===movementId));const label=node('span','plan-move-label');label.append(node('strong',null,movementName(group.sample)),node('small',null,'计划外 · 已记录 '+group.sets.length+' 组'));btn.append(label,node('span','plan-move-count',goal.done+' / '+goal.target),node('span',goal.done>=goal.target?'plan-move-mark':'ep-chevron',goal.done>=goal.target?'✓':''));row.append(btn);
+        const row=node('div','plan-move-row'),btn=rowButton('', 'resumeMove',id),goal=activeGoal(id),complete=Boolean(goal&&goal.done>=goal.target);row.dataset.complete=String(complete);
+        btn.classList.add('plan-move-tile');btn.setAttribute('aria-pressed',String(id===movementId));const label=node('span','plan-move-label');label.append(node('strong',null,movementName(group.sample)),node('small',null,'加练'));btn.append(label,node('span','plan-move-count',goal?`${goal.done} / ${goal.target}`:`${group.sets.length} 组`),node('span',complete?'plan-move-mark':'ep-chevron',complete?'✓':''));row.append(btn);
         list.append(row);
       }};
       const sortRows=list=>{const rows=[...list.children];rows.sort((a,b)=>Number(a.dataset.complete==='true')-Number(b.dataset.complete==='true'));list.append(...rows);};
@@ -2171,7 +2180,8 @@
       get('heading').hidden=!backfill;
       const sportNote = sportsToday.length ? ` · ${sportsToday.length} 项其它运动` : '';
       const hasRecords=Boolean(sets.length||sportsToday.length);
-      controls['log-date'].hidden=!hasRecords&&!backfill;
+      const activeDayPlan=writable?executionPlan():null,hasPlannedList=Boolean(activeDayPlan&&!activeDayPlan.isFreeDay&&activeDayPlan.moves?.length);
+      controls['log-date'].hidden=(!hasRecords&&!backfill)||(!backfill&&hasPlannedList&&!sportsToday.length);
       controls['log-date'].textContent = hasRecords ? `${backfill ? dateLabel(journalDate)+' · ' : ''}${groups.size} 个动作 · ${sets.length} 组${sportNote}` : (backfill ? dateLabel(journalDate) : '');
       controls['return-today'].hidden=!backfill;get('backfill-warning').hidden=!backfill;get('backfill-date').textContent=journalDate;
       get('pick-map').hidden = !backfill || !writable || Boolean(selectedSet);
@@ -2460,10 +2470,10 @@
       const date = journalDate === localDate() ? '今天' : dateLabel(journalDate);
       const point = points.get(sourceId);
       const label=[name,date,point?.code??'未标器械'].join(' · ');get('record-context').textContent=label;get('form-context').textContent=label;
-      const action = selectedSet ? '保存修改' : `保存第 ${activeSets().length + 1} 组`;
+      const action = selectedSet ? '保存修改' : `完成第 ${activeSets().length + 1} 组`;
       const type=weightTypes[controls.mode.value],w=controls.weight.value,reps=controls.reps.value;
       const values=type&&reps!==''&&(!type.field||w!=='')?setText({movementId,mode:controls.mode.value,weight:type.field?Number(w):null,reps:Number(reps),perSide:Boolean(movement(movementId)?.perSide)}):'';
-      controls['save-set'].textContent=backfillMode?(selectedSet?'修改 '+dateLabel(journalDate)+' · 保存':'补记到 '+dateLabel(journalDate)+' · 保存'):`${action}${values?' · '+values:''}`;
+      controls['save-set'].textContent=backfillMode?(selectedSet?'保存修改':'补记到 '+dateLabel(journalDate)):action;
       controls['save-set'].setAttribute('aria-label',backfillMode?controls['save-set'].textContent:`为${name} ${date} ${action}${values?' · '+values:''}`);
     }
 
