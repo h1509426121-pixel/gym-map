@@ -296,6 +296,39 @@ try{
   }finally{await ctx.close();}
  });
 
+ // Exercise the new daily-only plan and real map action using isolated fixtures.
+ for(const [width,height] of [[360,740],[390,844]]){
+  await checked('today execution '+width+'x'+height,async()=>{
+   const ctx=await context(ROOT,width,height),page=await ctx.newPage();page.setDefaultTimeout(10000);
+   const el=id=>page.locator('#'+id);
+   try{
+    await ready(page,ROOT);await switchView(page,'plan');await page.locator('#plan-week-strip [data-weekday="1"]').click();
+    assert.equal(await el('plan-moves-list').locator('button').count(),0,'weekly plan must be read-only');
+    assert.equal(await el('plan-map-category').count(),0);assert.equal(await el('view-map').isVisible(),false);
+    await el('plan-apply-today').click();await el('journal-log').waitFor({state:'visible'});
+    await el('journal-warmup').waitFor({state:'visible'});assert.equal(await el('journal-warmup').evaluate(d=>d.open),true);
+    await el('journal-warmup-done').click();assert.equal(await el('journal-warmup').evaluate(d=>d.open),false);assert.match(await el('journal-warmup-summary').textContent(),/已完成/);
+    const locate=page.locator('#journal-plan-banner [data-locate-today]').first(),point=await locate.getAttribute('data-locate-point');
+    await locate.click();await el('map-panel').waitFor({state:'visible'});assert.equal(await page.locator('#map .is-selected').getAttribute('id'),point);
+    await el('view-journal').click();await el('journal-log').waitFor({state:'visible'});assert.equal(await el('journal-set-form').isVisible(),false);assert.equal(await el('journal-warmup').evaluate(d=>d.open),false);
+    const move=page.locator('#journal-plan-banner [data-plan-move="preset:leg-press"]').first();assert.match(await move.textContent(),/0 \/ 3/);
+    await move.click();assert.equal(await el('journal-active-goal').textContent(),'目标 3 组');
+    for(let i=1;i<=3;i++){
+     if(await el('journal-weight').isEnabled())await el('journal-weight').fill('25');
+     await el('journal-reps').fill('12');await el('journal-save-set').click();
+     await page.waitForFunction(n=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sets.filter(x=>x.id!=='legacy-set').length===n,i);
+    }
+    await el('journal-add-one').click();assert.equal(await el('journal-active-goal').textContent(),'目标 4 组');
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sets.length),4,'raising target must not invent a set');
+    if(await el('journal-weight').isEnabled())await el('journal-weight').fill('25');
+    await el('journal-reps').fill('12');await el('journal-save-set').click();
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sets.length===5);
+    await leaveEntry(page);
+    assert.equal(await page.locator('#journal-plan-banner [data-plan-move="preset:leg-press"]').first().evaluate(e=>e.parentElement.dataset.complete),'true');
+    const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')));assert.deepEqual(saved.sets.find(x=>x.id==='legacy-set'),legacy);assert.equal(saved.plans.length,0,'day application must not overwrite weekly plan');
+   }finally{await ctx.close();}
+  });
+ }
  // The training controls must not occlude the actual inputs at phone heights.
  for(const [width,height] of [[360,740],[390,844]]){
   await checked('recording geometry '+width+'x'+height,async()=>{

@@ -12,3 +12,13 @@ test('augmenting path finds feasible alternate allocation',()=>{const d=day({id:
 test('unknown targets cannot consume sets needed by known targets; raw invalid sets preserved',()=>{const d=day({id:'a',altId:'b'},{id:'b',targetSets:2});const p=progress([row('one','b'),row('two','b'),row('invalid','b',null)]);const s=plans.planStatus(d,p);assert.equal(s.moves[0].done,0);assert.equal(s.moves[1].done,2);assert.equal(s.moves[1].actual,3);assert.equal(p.setCount,3);assert.equal(p.validSets.length,2);});
 test('duplicate IDs never count twice, free days never require completion',()=>{const r=row('same','a');const s=plans.planStatus(day({id:'a',targetSets:2}),progress([r,r]));assert.equal(s.complete,false);assert.equal(s.moves[0].done,1);assert.equal(plans.planStatus({isFreeDay:true,moves:[{id:'a',targetSets:1}]},progress([r])).complete,false);});
 test('navigation is derived from business state rather than DOM',()=>{for(const pane of ['log','plan','history','measurements','health']){const n=core.navigationModel({pane,view:'journal',recording:true});assert.equal(n.recording,pane==='log');assert.equal(n.back,pane==='measurements');}const map=core.navigationModel({pane:'log',view:'map',recording:true});assert.equal(map.recording,false);assert.equal(map.back,true);assert.equal(map.primary,'map');});
+
+test('new default targets are three, explicit custom targets and earlier reference defaults are preserved',()=>{
+ const actor={id:'a',planTemplate:'he'},now=plans.getWeekPlan(actor,null),old=plans.getWeekPlan(actor,null,{legacyDefaults:true});
+ assert.equal(now.days[1].moves[0].targetSets,3);assert.equal(old.days[1].moves[0].targetSets,2);
+ assert.equal(now.days[1].moves.find(m=>m.id==='preset:plank').targetSets,1);
+ const custom={1:{...old.days[1],moves:[{id:'preset:leg-press',name:'倒蹬',target:'5 组 × 10 次',targetSets:5}]}};
+ assert.equal(plans.getWeekPlan(actor,custom).days[1].moves[0].targetSets,5);
+ assert.equal(plans.resolveDayPlan(actor,null,'2020-01-06','2026-12-08').moves[0].targetSets,2);
+ assert.equal(plans.planStatus(now.days[1],progress([row('one','preset:leg-press'),row('two','preset:leg-press'),row('three','preset:leg-press')])).moves[0].complete,true);
+});
