@@ -712,7 +712,7 @@
   byId('close-details').addEventListener('click', closeDetails);
   byId('zoom-in').addEventListener('click', () => camera.zoomBy(1.5));
   byId('zoom-out').addEventListener('click', () => camera.zoomBy(1 / 1.5));
-  reset.addEventListener('click', () => {if(!details.hidden)closeDetails();camera.reset();});
+  reset.addEventListener('click', () => camera.reset());
 
   function setMapRecordDay(day = '') {
     mapRecordDay = day;
