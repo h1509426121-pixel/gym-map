@@ -1,17 +1,19 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
+import {parseFocus,selectedCheck} from './ui-focus.mjs';
 import {openSettings,choosePerson,leaveEntry,expand,selectValue,confirmQuestion} from './ui-driver.mjs';
 
 import {spawn} from 'node:child_process';
 import {mkdir,writeFile} from 'node:fs/promises';
 
-const ROOT='http://127.0.0.1:8765', BASE='http://127.0.0.1:8766', OUT='test-artifacts/scheme-c';
+const focus=parseFocus(process.argv.slice(2));
+const ROOT='http://127.0.0.1:8765', BASE='http://127.0.0.1:8766', OUT=focus?'test-artifacts/scheme-c-focused':'test-artifacts/scheme-c';
 const legacy={id:'legacy-set',day:'2020-01-01',profileId:'fixture-a',movementId:'preset:bench-press',movementName:'平板杠铃卧推',mode:'total',weight:20,reps:null,equipmentId:'',perSide:false,setType:'unknown',updatedAt:'legacy-revision',extraLegacyField:'preserve'};
 const fixture={profiles:[{id:'self',name:'我'},{id:'fixture-a',name:'测试甲',planTemplate:'he'},{id:'fixture-b',name:'测试乙',planTemplate:'yu'}],movements:[],sets:[legacy],activities:[],sports:[],bodyStats:[],plans:[],correctionBackups:[]};
 const servers=[];
 let browser;
-const checks=[],failures=[];
-async function checked(label,fn){try{await fn();}catch(e){const message=label+': '+String(e);failures.push(message);console.error(message);}}
+const checks=[],failures=[],executed=[],skipped=[];
+async function checked(label,fn){if(!selectedCheck(label,focus)){skipped.push(label);return;}const t=performance.now();try{await fn();}catch(e){const message=label+': '+String(e);failures.push(message);console.error(message);}finally{executed.push({label,seconds:Number(((performance.now()-t)/1000).toFixed(3))});}}
 const log=(message)=>{checks.push(message);console.log(message);};
 async function serve(dir,port){
  const proc=spawn('python3',['-m','http.server',String(port),'--bind','127.0.0.1','--directory',dir],{stdio:'ignore'});
@@ -113,7 +115,7 @@ try{
  await mkdir(OUT,{recursive:true});
  await serve('dist',8765);
  browser=await chromium.launch({headless:true});
- for(const [width,height] of [[320,640],[360,740],[360,800],[390,844],[430,932]]){
+ for(const [width,height] of (focus?[[390,844]]:[[320,640],[360,740],[360,800],[390,844],[430,932]])){
   const ctx=await context(ROOT,width,height);const page=await ctx.newPage();const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.setDefaultTimeout(10000);await ready(page,ROOT);
@@ -569,7 +571,7 @@ try{
    }finally{await ctx.close();}
   });
  }
- if(process.env.EP_BASELINE_DIST){
+ if(!focus&&process.env.EP_BASELINE_DIST){
   await serve(process.env.EP_BASELINE_DIST,8766);
   const before=await context(BASE,390,844);const page=await before.newPage();await ready(page,BASE);
   for(const theme of ['light','dark']){
@@ -581,7 +583,8 @@ try{
   }
   await before.close();log('Baseline comparison screenshots captured (synthetic fixture).');
  }
+ assert.ok(executed.length>0,'No selected browser checks executed');
  assert.deepEqual(failures,[],failures.join('\n'));
- await writeFile(OUT+'/results.json',JSON.stringify({status:'passed',checks,failures},null,2)+'\n');
-}catch(error){await writeFile(OUT+'/results.json',JSON.stringify({status:'failed',checks,failures,error:String(error)},null,2)+'\n');throw error;}
+ await writeFile(OUT+'/results.json',JSON.stringify({status:'passed',mode:focus?'focused':'full',groups:focus?[...focus]:null,executed,skipped,checks,failures},null,2)+'\n');
+}catch(error){await writeFile(OUT+'/results.json',JSON.stringify({status:'failed',mode:focus?'focused':'full',groups:focus?[...focus]:null,executed,skipped,checks,failures,error:String(error)},null,2)+'\n');throw error;}
 finally{await browser?.close();for(const p of servers)p.kill();}

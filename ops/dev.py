@@ -160,12 +160,68 @@ FOCUSED = {
     "release": ("tests/test_release_pr.py", "tests/test_release_dev.py"),
 }
 
-def focused_plan(root, task):
+# Advisory first-read paths; the route's remaining files are dependency candidates, not required input.
+PRIMARY = {
+    "typography": ("src/typography.css", "src/styles/typography-roles.css", "src/typography.js"),
+    "icons": ("src/icons.js", "src/styles/icons.css", "src/index.html"),
+    "map": ("src/map.js", "src/map-catalog.js", "src/styles/feature-layout.css"),
+    "training": ("src/journal/daily-execution.js", "src/journal/recording-input.js", "src/record-core.js"),
+    "plan": ("src/plans.js", "src/journal/daily-execution.js", "src/styles/journal-base.css"),
+    "nutrition": ("src/journal/nutrition.js", "src/styles/journal-base.css", "src/record-core.js"),
+    "data": ("src/journal/history-report.js", "src/journal/trend.js", "src/measurements.js"),
+    "layout": ("src/styles/viewport.css", "src/styles/shared-components.css", "src/styles/feature-layout.css"),
+    "settings": ("src/app-settings.js", "src/journal/profile-picker.js", "src/styles/shared-components.css"),
+    "development": ("ops/dev.py", "AGENTS.md", "docs/development/routes.json"),
+    "release": ("ops/release_pr.py", "docs/release-automation.md", "ops/pages_release.py"),
+}
+BROWSER_DOMAINS = frozenset(("typography","icons","map","training","plan","nutrition","data","layout","settings"))
+
+def task_context(root, task, literals=()):
+    scope = routing(root, task)
+    needles = list(dict.fromkeys(literals))
+    require(len(needles) <= 4 and all(0 < len(x.strip()) <= 160 for x in needles), "Use up to four short exact identifiers or labels.")
+    candidates = list(dict.fromkeys(scope["files"]))
+    if not candidates:
+        candidates = [str(p.relative_to(root)) for p in sorted((root / "src").rglob("*")) if p.is_file()]
+    def readable(name):
+        p = root / name
+        return p.is_file() and not PROTECTED.search(name) and p.resolve().is_relative_to(root.resolve())
+    candidates = [p for p in candidates if readable(p)]
+    primary = list(dict.fromkeys(p for domain in scope["domains"] for p in PRIMARY.get(domain, ()) if p in candidates))
+    matches = []
+    # Search exact user identifiers locally; only return paths/line numbers, never source or private values.
+    for name in candidates:
+        if not needles:
+            break
+        p = root / name
+        for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+            for i, literal in enumerate(needles):
+                if literal.casefold() in line.casefold():
+                    matches.append({"path": name, "line": n, "query_index": i})
+                    if len(matches) >= 40:
+                        break
+            if len(matches) >= 40:
+                break
+        if len(matches) >= 40:
+            break
+    exact = list(dict.fromkeys(x["path"] for x in matches))
+    first = list(dict.fromkeys(exact + primary + candidates))[:(8 if scope["mode"] == "global" else 4)]
+    sizes = {p: (root / p).stat().st_size for p in candidates}
+    return {"mode": scope["mode"], "domains": scope["domains"], "first_read": [{"path": p, "bytes": sizes[p]} for p in first],
+            "exact_locations": matches, "more_if_needed": [p for p in candidates if p not in first],
+            "contracts": scope["docs"], "test_plan": focused_plan(root, task)["commands"],
+            "initial_source_bytes": sum(sizes[p] for p in first), "candidate_source_bytes": sum(sizes.values()),
+            "note": "First reads are advisory, not a complete dependency analysis. Inspect actual imports, closure callers and CSS cascade before editing."}
+
+def focused_plan(root, task, browser=False):
     scope = routing(root, task)
     domains = scope["domains"]
     # Unknown or cross-system scope cannot honestly be called a targeted pass.
     if scope["mode"] in ("global", "protected") or not domains or any(d not in FOCUSED for d in domains):
-        return {"mode": "fast-full", "domains": domains, "commands": [["bash", "ops/preflight.sh", "--fast"]], "release_verified": False}
+        commands = [["bash", "ops/preflight.sh", "--fast"]]
+        if browser:
+            commands += [["node", "tests/mobile-smoke.mjs"], ["node", "tests/scheme-c-ui.mjs"]]
+        return {"mode": "fast-full", "domains": domains, "commands": commands, "release_verified": False}
     files = list(dict.fromkeys(p for d in domains for p in FOCUSED[d]))
     js = [p for p in files if p.endswith(".mjs")]
     py = [p for p in files if p.endswith(".py")]
@@ -178,17 +234,40 @@ def focused_plan(root, task):
         commands += [["node", "build.mjs"], ["node", "--test", *js]]
     for name in py:
         commands.append([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", Path(name).name])
+    if browser:
+        if all(d in BROWSER_DOMAINS for d in domains):
+            commands.append(["node", "tests/scheme-c-ui.mjs", "--focus", ",".join(domains)])
+        else:
+            if not js:
+                commands.append(["node", "build.mjs"])
+            commands += [["node", "tests/mobile-smoke.mjs"], ["node", "tests/scheme-c-ui.mjs"]]
     return {"mode": "focused", "domains": domains, "commands": commands, "release_verified": False}
 
-def focused_test(root, task, plan_only=False):
-    plan = focused_plan(root, task)
+def focused_test(root, task, plan_only=False, browser=False):
+    plan = focused_plan(root, task, browser)
     print(json.dumps(plan, ensure_ascii=False, indent=2), flush=True)
     if plan_only:
         return
     t0 = time.monotonic()
-    for command in plan["commands"]:
-        run(root, *command, capture=False)
-    print("ITERATION_CHECK_PASSED", round(time.monotonic() - t0, 2), "seconds; complete PR CI still required. Browser visual behavior not verified by unit tests.")
+    timings = []
+    passed = False
+    try:
+        for command in plan["commands"]:
+            start = time.monotonic()
+            ok = False
+            try:
+                run(root, *command, capture=False)
+                ok = True
+            finally:
+                timings.append({"command": command[:3], "seconds": round(time.monotonic()-start, 3), "passed": ok})
+        passed = True
+    finally:
+        elapsed = round(time.monotonic() - t0, 3)
+        if (root / STATE).is_file():
+            state = get_state(root)
+            state["iteration_runs"] = (state.get("iteration_runs", []) + [{"mode": plan["mode"], "domains": plan["domains"], "browser": browser, "seconds": elapsed, "passed": passed, "steps": timings}])[-30:]
+            write_state(root, state)
+        print("ITERATION_CHECK_" + ("PASSED" if passed else "FAILED"), elapsed, "seconds; complete PR CI still required.", flush=True)
 
 def status(root):
     s = read_json(root, STATE) if (root / STATE).is_file() else {}
@@ -296,7 +375,8 @@ def main():
     a = sub.add_parser("locate"); a.add_argument("literal"); a.add_argument("--task", default="")
     a = sub.add_parser("start"); a.add_argument("slug"); a.add_argument("--task", required=True)
     sub.add_parser("status")
-    a = sub.add_parser("test"); a.add_argument("--task", required=True); a.add_argument("--plan", action="store_true", help="show selected test commands without running them")
+    a = sub.add_parser("context"); a.add_argument("--task", required=True); a.add_argument("--find", action="append", default=[])
+    a = sub.add_parser("test"); a.add_argument("--task", required=True); a.add_argument("--plan", action="store_true", help="show selected test commands without running them"); a.add_argument("--browser", action="store_true", help="run scoped browser checks with installed Playwright")
     a = sub.add_parser("finish"); a.add_argument("--message", required=True); a.add_argument("--allow", action="append", default=[]); a.add_argument("--publish", action="store_true"); a.add_argument("--full-local", action="store_true", help="run complete local browser regression even for a small change")
     a = sub.add_parser("resume"); a.add_argument("--publish", action="store_true")
     args = p.parse_args()
@@ -306,7 +386,8 @@ def main():
         elif args.cmd == "locate": print("\n".join(locate(root, args.literal, args.task)))
         elif args.cmd == "start": start(root, args.slug, args.task)
         elif args.cmd == "status": print(json.dumps(status(root), ensure_ascii=False, indent=2))
-        elif args.cmd == "test": focused_test(root, args.task, args.plan)
+        elif args.cmd == "context": print(json.dumps(task_context(root, args.task, args.find), ensure_ascii=False, indent=2))
+        elif args.cmd == "test": focused_test(root, args.task, args.plan, args.browser)
         elif args.cmd == "finish": finish(root, args.message, args.allow, args.publish, args.full_local)
         elif args.cmd == "resume": resume(root, get_state(root), args.publish)
     except (ValueError, KeyError, OSError, subprocess.SubprocessError) as exc:
