@@ -3780,19 +3780,36 @@
         if(isSaving()||ctx.profileId!==profileId||!movement(ctx.moveId)||ctx.journalDate>localDate()||(!ctx.day&&ctx.journalDate!==localDate()))return false;
         journalDate=ctx.journalDate;backfillMode=journalDate<localDate();showPane('log');chooseMovement(ctx.moveId,ctx.id||'');return true;
       },
-      switchContext(moveId,pointId){
-        const id=canonicalExercise(moveId),day=executionPlan();
+      switchContext(moveId,pointId,date=journalDate){
+        if(!movement(canonicalExercise(moveId))||!GymRecordCore.validDate(date)||date>localDate()||!canRecord())return null;
+        const id=canonicalExercise(moveId),day=executionPlan(profileId,date);
         const planned=(day.isFreeDay?[]:day.moves||[]).find(m=>canonicalExercise(m.id)===id||m.altId&&canonicalExercise(m.altId)===id);
         const alternatives=planned?[canonicalExercise(planned.id),planned.altId&&canonicalExercise(planned.altId)].filter(x=>x&&x!==id):[];
-        return {id:pointId,moveId:id,alternatives,profileId,journalDate};
+        return {id:pointId,moveId:id,alternatives,profileId,journalDate:date};
       },
-      equipmentContext(pointId,moveId){
+      mapSuggestions(){
+        if(!canRecord())return {title:'',items:[]};
+        const date=localDate(),day=executionPlan(profileId,date),status=GymPlans.planStatus(day,progressFor(profileId,date),canonicalExercise);
+        const pending=status.moves.filter(x=>x.target==null||x.done<x.target).map(x=>{
+          const point=planPointFor(x.move.id,x.move.pointId,date,{fallbackFirst:true});
+          return point?{id:point.id,moveId:canonicalExercise(x.move.id),name:x.move.name,code:point.code,progress:x.target==null?'':x.actual+'/'+x.target}:null;
+        }).filter(Boolean).slice(0,4);
+        if(pending.length)return {title:'今日待练',items:pending};
+        const seen=new Set(),recent=[];
+        for(const set of [...personSets()].filter(s=>s.day<=date).sort((a,b)=>b.day.localeCompare(a.day)).slice(0,250)){
+          const id=pointIdOf(set),point=points.get(id),move=movement(set.movementId);
+          if(!point||!move||seen.has(id)||!(linkedMoves.get(id)||[]).some(m=>m.id===move.id))continue;
+          seen.add(id);recent.push({id,moveId:move.id,name:move.name,code:point.code,progress:''});if(recent.length===3)break;
+        }
+        return {title:'最近使用',items:recent};
+      },
+      equipmentContext(pointId,moveId,recordDay=journalDate){
         const personName=person()?.name||'未选训练人';
         const id=aliases.get(moveId)??moveId;
         const point=points.get(pointId), fixed=point?.weightMode??movement(id)?.mode??null;
         const saved=fixed?null:readConvenience()[JSON.stringify(['weighing',pointId,id])];
         const mode=fixed??(Object.hasOwn(weightTypes,saved)?saved:null);
-        const entries=personSets().filter(s=>pointIdOf(s)===pointId&&(!id||s.movementId===id)&&(!mode||s.mode===mode));
+        const entries=personSets().filter(s=>s.day<=recordDay&&pointIdOf(s)===pointId&&(!id||s.movementId===id)&&(!mode||s.mode===mode));
         const last=entries.reduce((best,s)=>!best||s.day>=best.day?s:best,null);
         return {personId:profileId,personName,modeConfirmed:Boolean(mode),mode:mode?weightTypes[mode]?.name:'计重方式待确认',last:last?dateLabel(last.day)+' · '+setText(last):'',lastValue:last?setText(last):''};
       },
@@ -3890,8 +3907,9 @@
     updateBlocked(){return journal?.updateBlocked()??true;},
     diagnostic(){return journal?.diagnostic()??null;},
     resumeSwitch(ctx){return journal?.resumeSwitch(ctx)??false;},
-    switchContext(moveId,pointId){return journal?.switchContext(moveId,pointId)??null;},
-    equipmentContext(pointId,moveId){return journal?.equipmentContext(pointId,moveId)??null;},
+    switchContext(moveId,pointId,date){return journal?.switchContext(moveId,pointId,date)??null;},
+    mapSuggestions(){return journal?.mapSuggestions()??{title:'',items:[]};},
+    equipmentContext(pointId,moveId,recordDay){return journal?.equipmentContext(pointId,moveId,recordDay)??null;},
     trashList(){return journal?.trashList()??[];},
     restoreTrash(id){return journal?.restoreTrash(id)??Promise.resolve(false);},
     captureUpdateState(){return journal?.captureUpdateState();},

@@ -385,13 +385,21 @@ try{
      assert.equal(await page.locator('#map-panel').isVisible(),false,'header back exits selected equipment map in one tap');
      assert.equal(await page.locator('#details').evaluate(e=>e.hidden),true,'map detail cleared on exit');
      await page.locator('#view-map').click();
+     await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+     const cameraBefore=await page.locator('#map-world').getAttribute('transform');
      await page.locator('#map-filter-toggle').click();
+     await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+     assert.equal(await page.locator('#map-world').getAttribute('transform'),cameraBefore,'category popup must not resize the map');
      await page.locator('#easy-map-back').click();
      assert.equal(await page.locator('#map-panel').isVisible(),false,'header back exits even with filter panel open');
      await page.locator('#view-journal').click();
      await page.locator('#journal-plan-banner [data-plan-move="preset:seated-leg-curl"]').click();
      await page.locator('#journal-source-label').click();await page.locator('#map-panel').waitFor({state:'visible'});
      assert.ok(await page.locator('#map .ep-switch-same').count()>0,'mapped action highlighted');
+     const unrelated=page.locator('#map .ep-switch-muted').first();
+     await unrelated.evaluate(e=>e.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:0})));
+     assert.equal(await page.locator('#map-panel').isVisible(),true,'unrelated station never changes training');
+     assert.equal(await page.locator('#record-equipment').isVisible(),false,'unrelated station has no replacement action');
      await page.locator('#easy-map-back').click();await page.locator('#journal-set-form').waitFor({state:'visible'});
      assert.match(await page.locator('#journal-source-label').textContent(),/腿04/);
      assert.equal(await page.locator('#journal-active-count').textContent(),'0/4 组');
@@ -500,7 +508,6 @@ try{
 
     // Horizontal touch swipe on .details-heading steps to the next machine cleanly when multiple items exist.
     await el('map-filter-toggle').click();await page.locator('#category-filters button[data-category]').nth(1).click();
-    await el('map-filter-list').click();
     await page.locator('#search-results button[data-equipment-id]').first().click();
     await el('details-next').waitFor({state:'visible'});
     assert.equal(await el('details-next').isEnabled(),true);
