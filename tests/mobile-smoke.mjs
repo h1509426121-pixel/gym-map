@@ -41,7 +41,7 @@ try{
  assert.equal(await page.locator('.view-switch button').count(),3);
  assert.equal(await el('easy-open-settings').isVisible(),false);
  assert.equal(await el('easy-person-menu').isVisible(),true);
- assert.equal(await el('easy-page-subtitle').textContent(),await page.evaluate(()=>{const d=GymPlans.localDate();return GymPlans.shortDate(d)+' · '+GymPlans.dayNames[GymPlans.weekdayNumber(d)];}));
+ assert.equal(await el('easy-page-subtitle').textContent(),await page.evaluate(()=>{const plans=window.GymPlans,d=plans.localDate();return plans.shortDate(d)+' · '+plans.dayNames[plans.weekdayNumber(d)];}));
  // Scheme C: settings cards are in document flow, including expanded sections.
  await openSettings(page);
  await el('easy-settings-dialog').waitFor({state:'visible'});
