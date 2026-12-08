@@ -621,6 +621,9 @@
     scroll.id = 'journal-scroll';
     scroll.append(...element.childNodes);
     element.append(scroll);
+    const planStartDock = node('div', 'ep-plan-start-dock');
+    planStartDock.hidden = true;
+    element.append(planStartDock);
 
     const get = name => element.querySelector('#journal-' + name) ?? document.getElementById('journal-'+name);
     const controls = Object.fromEntries([
@@ -696,7 +699,7 @@
     const activeProfiles = (source = data) => source.profiles.filter(profile => profile.id !== self.id && !profile.archived);
     const person = () => data.profiles.find(profile => profile.id === profileId);
     const canRecord = () => Boolean(storageReadable&&person() && !viewingArchived && activeProfiles().some(profile => profile.id === profileId));
-    const updateDock = () => { dock.hidden = pane !== 'log' || controls.entry.hidden; };
+    const updateDock = () => { dock.hidden = pane !== 'log' || controls.entry.hidden; planStartDock.hidden = pane !== 'log' || !dock.hidden || !planStartDock.childElementCount; };
     const personSports = () => data.sports.filter(sport => sport.profileId === profileId);
     const sportsForDate = date => personSports().filter(sport => sport.day === date);
     const todaySports = () => sportsForDate(journalDate);
@@ -1973,6 +1976,8 @@
       const sameView=banner.dataset.viewKey===viewKey;const keepExpanded = sameView && expanded;
       banner.dataset.viewKey = viewKey;
       banner.replaceChildren();
+      planStartDock.replaceChildren();
+      planStartDock.hidden = true;
       const profile = person();
       if (!profile || !canRecord()) {
         banner.hidden = true;
@@ -2025,7 +2030,7 @@
         if(movementId){
           if(next&&next.move.id!==movementId&&next.move.altId!==movementId){const shortcut=node('button','journal-quiet plan-next-move plan-next-compact','下一项建议 · '+next.move.name);shortcut.type='button';shortcut.dataset.planMove=next.move.id;if(next.move.pointId)shortcut.dataset.planPoint=next.move.pointId;banner.append(shortcut);}
           const details=node('details','plan-today-details');details.open=keepExpanded;details.append(node('summary',null,'全部今日动作'));const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));appendExtras(list);details.append(list);banner.append(details);
-        }else{const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));appendExtras(list);banner.append(list);if(next){const b=node('button','journal-primary plan-next-move','开始训练');b.type='button';b.dataset.planMove=next.move.id;if(next.move.pointId)b.dataset.planPoint=next.move.pointId;banner.append(b);}}
+        }else{const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));appendExtras(list);banner.append(list);if(next){const b=node('button','journal-primary plan-next-move','开始训练');b.type='button';b.dataset.planMove=next.move.id;if(next.move.pointId)b.dataset.planPoint=next.move.pointId;b.addEventListener('click',()=>chooseMovement(next.move.id,planPointFor(next.move.id,next.move.pointId||'')?.id||undefined));planStartDock.append(b);}}
       } else {banner.append(node('p','journal-history-meta',extras.length?'自由训练 · 已记录动作':'自由训练，按需添加运动。'));const list=node('div','plan-today-grid');appendExtras(list);banner.append(list);}
     }
 
@@ -2076,7 +2081,9 @@
       const timestamps=sets.map(s=>Date.parse(s.recordedAt||'')).filter(Number.isFinite).sort((a,b)=>a-b);
       const span=timestamps.length>1?Math.round((timestamps.at(-1)-timestamps[0])/60000):0;
       const durationNote=span>0?' · 记录跨度 '+span+' 分钟':'';
-      controls['log-date'].textContent = `${backfill ? dateLabel(journalDate)+' · ' : ''}${sets.length||sportsToday.length?groups.size+' 个动作 · '+sets.length+' 组'+sportNote+durationNote:'尚未开始'}`;
+      const hasRecords=Boolean(sets.length||sportsToday.length);
+      controls['log-date'].hidden=!hasRecords&&!backfill;
+      controls['log-date'].textContent = hasRecords ? `${backfill ? dateLabel(journalDate)+' · ' : ''}${groups.size} 个动作 · ${sets.length} 组${sportNote}${durationNote}` : (backfill ? dateLabel(journalDate) : '');
       controls['return-today'].hidden=!backfill;get('backfill-warning').hidden=!backfill;get('backfill-date').textContent=journalDate;
       get('pick-map').hidden = !backfill || !writable || Boolean(selectedSet);
       get('open-sport').disabled = !writable;

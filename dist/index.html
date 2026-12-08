@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f3f5f9">
-  <meta name="easy-pro-version" content="3.8.1">
+  <meta name="easy-pro-version" content="3.8.2">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -1583,7 +1583,7 @@ html,body{overscroll-behavior:none;max-width:100%;background:var(--bg-canvas);-w
 .main,.journal-scroll,.header,.view-switch,dialog{touch-action:pan-y}
 button,summary,.ep-select-trigger{touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #map{touch-action:none;-webkit-touch-callout:none}.app[data-primary=map] .main{touch-action:pan-y}
-.journal-day-head{min-height:44px;align-items:center;isolation:isolate}.journal-day-head>div:first-child{min-height:24px;display:block;overflow:visible}#journal-log-date{position:relative;display:block;clip-path:none;line-height:1.5;margin:0!important;overflow:visible;overflow-wrap:anywhere}
+/* The day summary and its action are ordinary flow content, not isolated paint layers. */
 .easy-training-tabs button[aria-pressed=true],.journal-tabs button[aria-pressed=true]{background:var(--surface)!important;color:var(--accent-link);font-weight:600}.ep-segment::before{display:none}
 #journal-plan-banner{padding-bottom:8px;overflow:visible}.plan-next-move{min-height:48px;flex-shrink:0;margin-bottom:12px}
 .ep-move-secondary{grid-column:1/-1;margin-top:-8px;gap:4px;padding-bottom:0}.ep-move-secondary .plan-alternate{min-height:44px;padding-inline:4px}
@@ -1602,6 +1602,18 @@ button,summary,.ep-select-trigger{touch-action:manipulation;user-select:none;-we
 
 /* Preserve local horizontal scrollers while preventing whole-page pinch zoom. */
 html,body{touch-action:pan-x pan-y}.ep-choice-dialog,.ep-question-dialog{touch-action:pan-y}.ep-native-select:focus{outline:none!important}
+
+/* 3.8.2 — training screen: one scroll region and mutually exclusive action docks. */
+.journal{grid-template-rows:minmax(0,1fr) auto auto;min-block-size:0}
+.journal-scroll{min-block-size:0;min-inline-size:0;overflow-y:auto;overflow-x:hidden;scroll-padding-block:12px;padding-block:4px 12px}
+.journal-day-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;min-height:44px;margin:0 0 8px;isolation:auto}
+.journal-day-head>div:first-child{min-width:0;min-height:0;overflow:visible}
+#journal-log-date{position:static;display:block;line-height:1.55;margin:0!important;white-space:normal;overflow-wrap:anywhere;overflow:visible}
+.journal-day-head .journal-log-actions{min-width:0;justify-content:flex-end}
+.ep-plan-start-dock{min-width:0;display:grid;grid-template-columns:minmax(0,1fr);padding:8px 0;background:var(--bg-canvas);align-self:end}
+.ep-plan-start-dock .plan-next-move{display:block;box-sizing:border-box;min-height:48px;width:100%;margin:0;padding:12px 16px;border-radius:var(--ep-action-radius);line-height:1.4}
+.journal[data-recording=true] .ep-plan-start-dock{display:none}
+@media(max-width:360px){.journal-day-head{grid-template-columns:minmax(0,1fr) auto}.journal-day-head:has(#journal-return-today:not([hidden])){grid-template-columns:minmax(0,1fr)}}
   </style>
 </head>
 <body>
@@ -5713,6 +5725,9 @@ html,body{touch-action:pan-x pan-y}.ep-choice-dialog,.ep-question-dialog{touch-a
     scroll.id = 'journal-scroll';
     scroll.append(...element.childNodes);
     element.append(scroll);
+    const planStartDock = node('div', 'ep-plan-start-dock');
+    planStartDock.hidden = true;
+    element.append(planStartDock);
 
     const get = name => element.querySelector('#journal-' + name) ?? document.getElementById('journal-'+name);
     const controls = Object.fromEntries([
@@ -5788,7 +5803,7 @@ html,body{touch-action:pan-x pan-y}.ep-choice-dialog,.ep-question-dialog{touch-a
     const activeProfiles = (source = data) => source.profiles.filter(profile => profile.id !== self.id && !profile.archived);
     const person = () => data.profiles.find(profile => profile.id === profileId);
     const canRecord = () => Boolean(storageReadable&&person() && !viewingArchived && activeProfiles().some(profile => profile.id === profileId));
-    const updateDock = () => { dock.hidden = pane !== 'log' || controls.entry.hidden; };
+    const updateDock = () => { dock.hidden = pane !== 'log' || controls.entry.hidden; planStartDock.hidden = pane !== 'log' || !dock.hidden || !planStartDock.childElementCount; };
     const personSports = () => data.sports.filter(sport => sport.profileId === profileId);
     const sportsForDate = date => personSports().filter(sport => sport.day === date);
     const todaySports = () => sportsForDate(journalDate);
@@ -7065,6 +7080,8 @@ html,body{touch-action:pan-x pan-y}.ep-choice-dialog,.ep-question-dialog{touch-a
       const sameView=banner.dataset.viewKey===viewKey;const keepExpanded = sameView && expanded;
       banner.dataset.viewKey = viewKey;
       banner.replaceChildren();
+      planStartDock.replaceChildren();
+      planStartDock.hidden = true;
       const profile = person();
       if (!profile || !canRecord()) {
         banner.hidden = true;
@@ -7117,7 +7134,7 @@ html,body{touch-action:pan-x pan-y}.ep-choice-dialog,.ep-question-dialog{touch-a
         if(movementId){
           if(next&&next.move.id!==movementId&&next.move.altId!==movementId){const shortcut=node('button','journal-quiet plan-next-move plan-next-compact','下一项建议 · '+next.move.name);shortcut.type='button';shortcut.dataset.planMove=next.move.id;if(next.move.pointId)shortcut.dataset.planPoint=next.move.pointId;banner.append(shortcut);}
           const details=node('details','plan-today-details');details.open=keepExpanded;details.append(node('summary',null,'全部今日动作'));const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));appendExtras(list);details.append(list);banner.append(details);
-        }else{const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));appendExtras(list);banner.append(list);if(next){const b=node('button','journal-primary plan-next-move','开始训练');b.type='button';b.dataset.planMove=next.move.id;if(next.move.pointId)b.dataset.planPoint=next.move.pointId;banner.append(b);}}
+        }else{const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));appendExtras(list);banner.append(list);if(next){const b=node('button','journal-primary plan-next-move','开始训练');b.type='button';b.dataset.planMove=next.move.id;if(next.move.pointId)b.dataset.planPoint=next.move.pointId;b.addEventListener('click',()=>chooseMovement(next.move.id,planPointFor(next.move.id,next.move.pointId||'')?.id||undefined));planStartDock.append(b);}}
       } else {banner.append(node('p','journal-history-meta',extras.length?'自由训练 · 已记录动作':'自由训练，按需添加运动。'));const list=node('div','plan-today-grid');appendExtras(list);banner.append(list);}
     }
 
@@ -7168,7 +7185,9 @@ html,body{touch-action:pan-x pan-y}.ep-choice-dialog,.ep-question-dialog{touch-a
       const timestamps=sets.map(s=>Date.parse(s.recordedAt||'')).filter(Number.isFinite).sort((a,b)=>a-b);
       const span=timestamps.length>1?Math.round((timestamps.at(-1)-timestamps[0])/60000):0;
       const durationNote=span>0?' · 记录跨度 '+span+' 分钟':'';
-      controls['log-date'].textContent = `${backfill ? dateLabel(journalDate)+' · ' : ''}${sets.length||sportsToday.length?groups.size+' 个动作 · '+sets.length+' 组'+sportNote+durationNote:'尚未开始'}`;
+      const hasRecords=Boolean(sets.length||sportsToday.length);
+      controls['log-date'].hidden=!hasRecords&&!backfill;
+      controls['log-date'].textContent = hasRecords ? `${backfill ? dateLabel(journalDate)+' · ' : ''}${groups.size} 个动作 · ${sets.length} 组${sportNote}${durationNote}` : (backfill ? dateLabel(journalDate) : '');
       controls['return-today'].hidden=!backfill;get('backfill-warning').hidden=!backfill;get('backfill-date').textContent=journalDate;
       get('pick-map').hidden = !backfill || !writable || Boolean(selectedSet);
       get('open-sport').disabled = !writable;
