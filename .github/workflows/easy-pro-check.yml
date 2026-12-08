@@ -28,7 +28,7 @@ jobs:
           node --test tests/*.test.mjs
       - name: Verify release metadata and workflow configuration
         run: |
-          python3 -m unittest discover -s tests -p 'test_release_checks.py'
+          python3 -m unittest discover -s tests -p 'test_release*.py'
           python3 ops/release_checks.py web dist
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 -color .github/workflows/android-release.yml .github/workflows/easy-pro-check.yml
       - name: Cache pinned browser and npm downloads
@@ -71,37 +71,17 @@ jobs:
           path: test-artifacts/
           if-no-files-found: warn
           retention-days: 30
-      - name: Prepare exact tested web build
+      - name: Prepare immutable release receipt
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        run: touch dist/.nojekyll
-      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        with:
-          path: dist
-  deploy:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: regression
-    runs-on: ubuntu-24.04
-    permissions:
-      pages: write
-      id-token: write
-      contents: read
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Reject stale deployment and version reuse
         run: |
-          set -euo pipefail
-          git fetch origin main
-          test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
-          python3 ops/release_checks.py web_forward dist
-      - id: deployment
-        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
-      - name: Verify exact public manifest, HTML and service worker
-        run: python3 ops/release_checks.py public dist
+          python3 ops/pages_release.py receipt dist "$GITHUB_SHA" "$GITHUB_RUN_ID" "$RUNNER_TEMP/pages-receipt.json"
+          cat "$RUNNER_TEMP/pages-receipt.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          name: tested-web-release
+          path: |
+            dist/
+            ${{ runner.temp }}/pages-receipt.json
+          if-no-files-found: error
+          retention-days: 30
