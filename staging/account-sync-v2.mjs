@@ -23,7 +23,7 @@ function readState(storage,key,owner){
     validateItem(row);if(k!==keyOf(row.kind,row.item_id)||!integer(row.seq)||row.seq===0)throw fail('CACHE_UNREADABLE');
   }
   for(const [k,op] of Object.entries(s.pending)){
-    validateItem(op);if(k!==keyOf(op.kind,op.item_id)||!integer(op.expected_seq))throw fail('CACHE_UNREADABLE');
+    validateItem(op);if(k!==keyOf(op.kind,op.item_id)||!integer(op.expected_seq)||(op.attempted!==undefined&&typeof op.attempted!=='boolean'))throw fail('CACHE_UNREADABLE');
   }
   return s;
 }
@@ -74,6 +74,10 @@ export function createAccountCache({owner,storage,transport,locks=globalThis.nav
     inspect:()=>locked(()=>snapshot(load())),
     stage:item=>locked(()=>{
       validateItem(item);const s=load(),k=keyOf(item.kind,item.item_id),existing=s.pending[k],base=s.rows[k];
+      // A timed-out request may have committed on the server. Keep its exact
+      // operation until the server acknowledges an idempotent retry; never
+      // cancel an uncertain create or overwrite its original revision.
+      if(existing?.attempted)throw fail('SYNC_PENDING_RETRY');
       if(item.deleted&&!base&&!existing)throw fail('UNKNOWN_DELETE');
       if(item.deleted&&!base&&existing){delete s.pending[k];save(s);return snapshot(s);}
       s.pending[k]={kind:item.kind,item_id:item.item_id,deleted:item.deleted,payload:item.deleted?{}:clone(item.payload),expected_seq:existing?.expected_seq??base?.seq??0};
@@ -102,7 +106,12 @@ export function createAccountCache({owner,storage,transport,locks=globalThis.nav
     push:()=>locked(async()=>{
       const s=load(),ops=Object.values(s.pending).slice(0,100);
       if(!ops.length)return snapshot(s);
-      const r=await transport(owner,'easy_v2_push',{p_ops:clone(ops)});check();
+      // Persist delivery uncertainty BEFORE dispatch, including across reloads.
+      // An unsuccessful persistence must prevent the outbound request.
+      for(const op of ops)op.attempted=true;
+      save(s);
+      const wireOps=ops.map(({attempted,...op})=>op);
+      const r=await transport(owner,'easy_v2_push',{p_ops:clone(wireOps)});check();
       if(r?.owner_id!==owner||!Array.isArray(r.applied)||r.applied.length!==ops.length)throw fail('INVALID_PUSH');
       const ack=new Map();
       for(const a of r.applied){
