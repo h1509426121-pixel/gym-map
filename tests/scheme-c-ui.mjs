@@ -446,10 +446,17 @@ try{
 
     // Real touch drag vertically inside details-content must scroll natively and NEVER close #details.
     const cdp=await ctx.newCDPSession(page);
-    const touchSwipe=async(x1,y1,x2,y2,steps=6)=>{
-     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x1,y:y1,id:1}]});
-     for(let s=1;s<=steps;s++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x1+(x2-x1)*s/steps,y:y1+(y2-y1)*s/steps,id:1}]});
+    let touchSeq=1;
+    const touchSwipe=async(x1,y1,x2,y2,steps=8)=>{
+     const id=touchSeq++;
+     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x1,y:y1,id}]});
+     await page.waitForTimeout(30);
+     for(let s=1;s<=steps;s++){
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:Math.round(x1+(x2-x1)*s/steps),y:Math.round(y1+(y2-y1)*s/steps),id}]});
+      await page.waitForTimeout(20);
+     }
      await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+     await page.waitForTimeout(40);
     };
     const cBox=await page.locator('#details .details-content').boundingBox();
     const yStart=Math.round(cBox.y+Math.min(30,cBox.height*.25)), yEnd=Math.round(cBox.y+Math.min(cBox.height-15,110));
@@ -466,9 +473,12 @@ try{
     await page.locator('#category-filters button[data-category]').nth(1).click();
     await el('map-filter-list').click();
     await page.locator('#search-results button[data-equipment-id]').first().click();
+    await el('details-next').waitFor({state:'visible'});
+    assert.equal(await el('details-next').isEnabled(),true);
     const beforeId=await page.locator('#map .is-selected').getAttribute('id');
     const hBox=await page.locator('#details .details-heading > div').boundingBox();
-    await touchSwipe(Math.round(hBox.x+hBox.width-20),Math.round(hBox.y+20),Math.round(hBox.x+10),Math.round(hBox.y+20));
+    const hY=Math.round(hBox.y+Math.min(20,hBox.height/2));
+    await touchSwipe(Math.round(hBox.x+hBox.width-12),hY,Math.round(hBox.x+12),hY);
     await page.waitForFunction(id=>document.querySelector('#map .is-selected')?.id!==id,beforeId);
     const afterId=await page.locator('#map .is-selected').getAttribute('id');
     assert.notEqual(afterId,beforeId,'horizontal touch swipe on heading must step equipment');
