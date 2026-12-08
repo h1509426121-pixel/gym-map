@@ -114,10 +114,33 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  publish:
-    name: Authorized Pages promotion
+  release_config:
+    name: Pages authorization preflight
     needs: regression
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    outputs:
+      configured: ${{ steps.authorization.outputs.configured }}
+    steps:
+      - name: Check publication authorization without printing credentials
+        id: authorization
+        env:
+          PAGES_RELEASE_TOKEN: ${{ secrets.PAGES_RELEASE_TOKEN }}
+        run: |
+          if [ -z "$PAGES_RELEASE_TOKEN" ]; then
+            echo 'configured=false' >> "$GITHUB_OUTPUT"
+            echo '::warning::PAGES_RELEASE_TOKEN missing; no automatic deployment will run.'
+            echo '### Build verified; automatic publication unavailable' >> "$GITHUB_STEP_SUMMARY"
+            echo 'Configure PAGES_RELEASE_TOKEN or use the authorized connector. This run is not proof of publication.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'configured=true' >> "$GITHUB_OUTPUT"
+          fi
+  publish:
+    name: Authorized Pages promotion
+    needs: [regression, release_config]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.release_config.outputs.configured == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -133,8 +156,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "$GH_TOKEN" ]; then
-            echo "::warning::PAGES_RELEASE_TOKEN missing; automatic Pages promotion not enabled."
-            echo 'Automatic promotion not enabled. Use authorized connector promotion.' >> "$GITHUB_STEP_SUMMARY"
-            exit 0
+            echo "::error::Publication authorization disappeared after preflight."
+            exit 1
           fi
           python3 ops/pages_release.py promote "$GITHUB_RUN_ID" --publish --after-regression
