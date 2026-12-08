@@ -22,7 +22,7 @@ jobs:
           node-version: '22'
       - name: Verify source syntax and generated page
         run: |
-          for f in src/*.js; do node --check "$f"; done
+          for f in src/*.js tests/*.mjs; do node --check "$f"; done
           node build.mjs
           git diff --exit-code -- dist/index.html dist/version.json
           node --test tests/*.test.mjs
@@ -31,25 +31,44 @@ jobs:
           python3 -m unittest discover -s tests -p 'test_release_checks.py'
           python3 ops/release_checks.py web dist
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 -color .github/workflows/android-release.yml .github/workflows/easy-pro-check.yml
+      - name: Cache pinned browser and npm downloads
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/.npm
+          key: easy-pro-${{ runner.os }}-${{ runner.arch }}-playwright-1.51.1-shell-v1
       - name: Install browser test runner
         id: browser_setup
         run: |
           npm install --no-save --package-lock=false playwright@1.51.1
-          npx playwright install --with-deps chromium
-      - name: Simulated mobile recording and navigation
-        run: node tests/mobile-smoke.mjs
-      - name: Scheme C layout and data acceptance (synthetic records only)
-        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
+          npx playwright install --with-deps --only-shell chromium
+      - name: Independent mobile and visual/data regressions (parallel)
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/ep-baseline"
+          mkdir -p "$RUNNER_TEMP/ep-baseline" test-artifacts/scheme-c
           git archive 8d2e3355cb0593794ba47ff626efcdfa7d4b9c48 dist | tar -x -C "$RUNNER_TEMP/ep-baseline"
-          EP_BASELINE_DIST="$RUNNER_TEMP/ep-baseline/dist" node tests/scheme-c-ui.mjs
+          node tests/mobile-smoke.mjs >test-artifacts/mobile-smoke.log 2>&1 &
+          mobile_pid=$!
+          EP_BASELINE_DIST="$RUNNER_TEMP/ep-baseline/dist" node tests/scheme-c-ui.mjs >test-artifacts/scheme-c/visual.log 2>&1 &
+          visual_pid=$!
+          mobile=0
+          visual=0
+          wait "$mobile_pid" || mobile=$?
+          wait "$visual_pid" || visual=$?
+          echo "::group::Mobile recording and navigation"
+          cat test-artifacts/mobile-smoke.log
+          echo "::endgroup::"
+          echo "::group::Visual and data compatibility"
+          cat test-artifacts/scheme-c/visual.log
+          echo "::endgroup::"
+          echo "Mobile exit: $mobile; visual exit: $visual"
+          test "$mobile" -eq 0 && test "$visual" -eq 0
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always() && steps.browser_setup.outcome == 'success'
         with:
           name: scheme-c-ui-evidence
-          path: test-artifacts/scheme-c/
+          path: test-artifacts/
           if-no-files-found: warn
           retention-days: 30
       - name: Prepare exact tested web build

@@ -1,16 +1,14 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-async function openSettings(page){const b=page.locator('#easy-open-settings');if(!await b.isVisible())await page.locator('#easy-person-menu').click();await b.click();}
-async function choosePerson(page,id){const b=page.locator('#journal-profile button[data-profile-id="'+id+'"]');if(await b.isVisible()){await b.click();return;}if(await b.getAttribute('aria-pressed')==='true')return;await page.locator('#easy-person-avatar').click();assert.equal(await b.getAttribute('aria-pressed'),'true');}
-async function leaveEntry(page){const finish=page.locator('#easy-finish-recording');if(await finish.isVisible())await finish.click();}
+import {openSettings,choosePerson,leaveEntry,expand,selectValue,confirmQuestion} from './ui-driver.mjs';
 
 import {spawn} from 'node:child_process';
-const server=spawn('python3',['-m','http.server','8765','--bind','127.0.0.1','--directory','dist'],{stdio:'ignore'});
+const server=spawn('python3',['-m','http.server','8764','--bind','127.0.0.1','--directory','dist'],{stdio:'ignore'});
 let browser;
 try{
- for(let i=0;i<30;i++){try{if((await fetch('http://127.0.0.1:8765/')).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
- const releaseHtml=await (await fetch('http://127.0.0.1:8765/index.html')).text();
+ for(let i=0;i<30;i++){try{if((await fetch('http://127.0.0.1:8764/')).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+ const releaseHtml=await (await fetch('http://127.0.0.1:8764/index.html')).text();
  const currentVersion=releaseHtml.match(/<meta name="easy-pro-version" content="([^"]+)"/)?.[1];
  assert.match(currentVersion??'',/^\d+\.\d+\.\d+$/);
  const [major,minor,patch]=currentVersion.split('.').map(Number),nextVersion=`${major}.${minor}.${patch+1}`;
@@ -19,7 +17,7 @@ try{
  // Never access the live data service. All network requests outside the fixture origin are blocked.
  await context.route('**/*',route=>{
   const url=new URL(route.request().url());
-  if(url.origin==='http://127.0.0.1:8765')return route.continue();
+  if(url.origin==='http://127.0.0.1:8764')return route.continue();
   if(url.pathname.endsWith('/rpc/gym_pull'))return route.fulfill({json:{items:[],server_seq:0}});
   if(url.pathname.endsWith('/rpc/gym_push'))return route.fulfill({json:{ok:true}});
   return route.abort();
@@ -33,7 +31,7 @@ try{
  });
  const page=await context.newPage();
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('http://127.0.0.1:8765/');
+ await page.goto('http://127.0.0.1:8764/');
  const el=id=>page.locator('#'+id);
  await el('view-journal').waitFor({state:'visible'});
  await el('easy-person-avatar').waitFor({state:'visible'});
@@ -117,13 +115,13 @@ try{
  if(await el('journal-week-report').getAttribute('open')===null)await el('journal-week-report').locator('summary').click();
  await el('journal-week-report-content').waitFor({state:'visible'});
  assert.match(await el('journal-week-report-content').textContent(),/1 组/);
- await el('journal-report-range').selectOption('previous');
+ await selectValue(page,'journal-report-range','previous');
  assert.match(await el('journal-week-report-content').textContent(),/0 组/);
- await el('journal-report-range').selectOption('custom');
+ await selectValue(page,'journal-report-range','custom');
  await el('journal-report-start').fill('2000-01-01');
  await el('journal-report-end').fill('2000-01-02');
  assert.match(await el('journal-week-report-content').textContent(),/0 组/);
- await el('journal-report-range').selectOption('all');
+ await selectValue(page,'journal-report-range','all');
  assert.match(await el('journal-week-report-content').textContent(),/1 组/);
  await el('journal-show-measurements').click();
  await el('journal-measurements').waitFor({state:'visible'});
@@ -149,7 +147,7 @@ try{
  if(await nutritionSettings.getAttribute('open')===null)await nutritionSettings.locator(':scope > summary').click();
  await el('health-settings').locator(':scope > summary').click();
  await el('health-height').waitFor({state:'visible'});
- await el('health-height').fill('180');await el('health-birth-year').fill(String(new Date().getFullYear()-40));await el('health-sex').selectOption('m');await el('health-adult').check();
+ await el('health-height').fill('180');await el('health-birth-year').fill(String(new Date().getFullYear()-40));await selectValue(page,'health-sex','m');await el('health-adult').check();
  await el('health-profile').locator('button[type="submit"]').click();
  await page.waitForFunction(()=>document.querySelector('#health-basis').textContent.includes('40 岁'));
  assert.match(await el('health-basis').textContent(),/基础代谢约 1642 kcal/);
@@ -160,9 +158,9 @@ try{
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
  await openSettings(page);
  await el('easy-settings-dialog').waitFor({state:'visible'});
- await el('easy-theme').selectOption('dark');
+ await selectValue(page,'easy-theme','dark');
  assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
- await el('easy-theme').selectOption('light');
+ await selectValue(page,'easy-theme','light');
  assert.equal(await el('easy-rest-duration').count(),0);
  await el('easy-check-update').click();
  await page.waitForFunction(()=>document.querySelector('#easy-version-status').textContent.includes('当前在线版本'));
@@ -176,7 +174,7 @@ try{
  await el('easy-restore-preview').click();
  assert.match(await el('easy-restore-status').textContent(),/健康 1 项/);
  await el('easy-restore-apply').click();
- await page.locator('.ep-question-dialog[open]').getByRole('button',{name:'确认',exact:true}).click();
+ await confirmQuestion(page);
  await el('easy-restore-reload').waitFor({state:'visible'});
  assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).values.water,healthDay),100);
  assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).values.water,bk+':day:fixture-a:2020-01-02'),200);
@@ -228,7 +226,7 @@ try{
  await leaveEntry(page);await openSettings(page);await el('easy-trash-panel').locator('summary').click();
  await el('easy-trash-list').getByRole('button',{name:'恢复'}).waitFor();
  await el('easy-trash-list').getByRole('button',{name:'恢复'}).click();
- await page.locator('.ep-question-dialog[open]').getByRole('button',{name:'确认',exact:true}).click();
+ await confirmQuestion(page);
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sets.length===2);
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('gym-map-training-v1'))._localTrash.length),0);
  await el('easy-close-settings').click();
@@ -236,8 +234,8 @@ try{
  console.log('Mobile flow passed: boot, recording, default reps, per-user records, removed timer controls, week report, body, plan, health, map, navigation and overflow.');
  // Separate no-data context for offline shell verification. External requests are never allowed.
  const offline=await browser.newContext({viewport:{width:360,height:800},serviceWorkers:'allow'});
- await offline.route('**/*',route=>{const u=new URL(route.request().url());if(u.origin==='http://127.0.0.1:8765')return route.continue();if(u.pathname.endsWith('/rpc/gym_pull'))return route.fulfill({json:{items:[],server_seq:0}});return route.abort();});
- const p=await offline.newPage();await p.goto('http://127.0.0.1:8765/');
+ await offline.route('**/*',route=>{const u=new URL(route.request().url());if(u.origin==='http://127.0.0.1:8764')return route.continue();if(u.pathname.endsWith('/rpc/gym_pull'))return route.fulfill({json:{items:[],server_seq:0}});return route.abort();});
+ const p=await offline.newPage();await p.goto('http://127.0.0.1:8764/');
  await p.waitForFunction(()=>!!navigator.serviceWorker.controller,{},{timeout:30000});
  // Prove cache-first while online by inserting a distinct cached shell and reloading.
  await p.waitForFunction(async v=>{try{const c=await caches.open('easy-pro-recovery-v1');const r=await c.match(new URL('_ep-state',location.href).href);return (await r?.json())?.good===v;}catch{return false;}},currentVersion);
@@ -250,20 +248,20 @@ try{
  await p.reload();
  assert.equal(await p.title(),'Easy Pro cached startup');
  // Explicit update with matching version must use network, not the marked cache.
- await p.goto(`http://127.0.0.1:8765/?epv=${currentVersion}`);
+ await p.goto(`http://127.0.0.1:8764/?epv=${currentVersion}`);
  assert.equal(await p.title(),'Easy Pro');
  assert.equal(new URL(p.url()).searchParams.has('epv'),false);
  // Mismatching rollout must keep a working old page.
- await p.goto('http://127.0.0.1:8765/?epv=9.9.9');
+ await p.goto('http://127.0.0.1:8764/?epv=9.9.9');
  assert.equal(await p.locator('meta[name="easy-pro-version"]').getAttribute('content'),currentVersion);
- await p.goto('http://127.0.0.1:8765/');
+ await p.goto('http://127.0.0.1:8764/');
  // Simulate a previous stable cache and prove explicit recovery does not clear data.
  await p.evaluate(async v=>{const c=await caches.open('easy-pro-shell-3.0.0'),current=await caches.open('easy-pro-shell-'+v),url=new URL('index.html',location.href).href,html=await (await current.match(url)).text();await c.put(url,new Response(html.replace(`name="easy-pro-version" content="${v}"`,'name="easy-pro-version" content="3.0.0"'),{headers:{'Content-Type':'text/html'}}));const m=await caches.open('easy-pro-recovery-v1');await m.put(new URL('_ep-state',location.href).href,new Response(JSON.stringify({good:v,previous:'3.0.0',pending:null})));localStorage.setItem('ep-test-sentinel','keep');},currentVersion);
- await p.goto('http://127.0.0.1:8765/?eprecover=1',{waitUntil:'domcontentloaded'});
+ await p.goto('http://127.0.0.1:8764/?eprecover=1',{waitUntil:'domcontentloaded'});
  assert.equal(await p.locator('meta[name="easy-pro-version"]').getAttribute('content'),'3.0.0');
  assert.equal(await p.evaluate(()=>localStorage.getItem('ep-test-sentinel')),'keep');
  // A second recovery without any usable previous shell enters independent safe mode.
- await p.goto('http://127.0.0.1:8765/?eprecover=3.0.0');
+ await p.goto('http://127.0.0.1:8764/?eprecover=3.0.0');
  assert.equal(await p.title(),'Easy Pro 安全模式');
  await p.locator('#backup').click();assert.match(await p.locator('#out').inputValue(),/easy-pro-device-backup/);
  // Repair through explicitly retried verified network release.

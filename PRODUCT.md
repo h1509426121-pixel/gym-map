@@ -43,3 +43,6 @@ Daily and weekly status use the same raw/valid projection and indexed day querie
 
 ## 3.8.6 — release integrity and semantic colors
 Centralize effective theme tokens, keep brand blue decorative and use higher-contrast semantic action colors. Explicit and system dark share the same token values. Retain every release gate; mobile and visual browser checks report independently, aggregate visual failures across viewport/theme groups and archive evidence on main too. No training, storage, account or database change. Real-device acceptance and official Pages delivery remain unverified until successful.
+
+## 3.8.6 — component-aware release regression follow-up
+Use one browser test driver for visible select dialogs, foldouts, person switching and confirmation. Historical calendar tests open the foldout and choose actual options. Avoid forced hidden controls; verify the underlying selected value after real interaction. Run mobile and visual/data suites concurrently on separate loopback origins with synthetic records, retain both reports and require both to pass before publishing. Cache pinned browser/npm downloads and install Chromium headless shell only. No change to the 3.8.6 web artifact, records or data schema. Deployment and real-device acceptance still require verification.

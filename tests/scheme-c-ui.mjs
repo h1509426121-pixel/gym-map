@@ -1,8 +1,6 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
-async function openSettings(page){const b=page.locator('#easy-open-settings');if(!await b.isVisible())await page.locator('#easy-person-menu').click();await b.click();}
-async function choosePerson(page,id){const b=page.locator('#journal-profile button[data-profile-id="'+id+'"]');if(await b.isVisible()){await b.click();return;}if(await b.getAttribute('aria-pressed')==='true')return;await page.locator('#easy-person-avatar').click();assert.equal(await b.getAttribute('aria-pressed'),'true');}
-async function leaveEntry(page){const finish=page.locator('#easy-finish-recording');if(await finish.isVisible())await finish.click();}
+import {openSettings,choosePerson,leaveEntry,expand,selectValue,confirmQuestion} from './ui-driver.mjs';
 
 import {spawn} from 'node:child_process';
 import {mkdir,writeFile} from 'node:fs/promises';
@@ -121,7 +119,7 @@ try{
  }
  // Separate stateful fixture: old missing reps must survive new records and person/date switches.
  await checked('stateful recording/data compatibility',async()=>{
- const ctx=await context(ROOT,390,844);const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const ctx=await context(ROOT,390,844);const page=await ctx.newPage();page.setDefaultTimeout(10000);const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await ready(page,ROOT);
  const el=id=>page.locator('#'+id);
  await el('journal-open-picker').click();await el('journal-movement-search').fill('平板杠铃卧推');
@@ -146,7 +144,7 @@ try{
  assert.match(await el('details-record-context').textContent(),/测试乙/);
  await choosePerson(page,'fixture-a');
  assert.match(await el('details-record-context').textContent(),/测试甲/);
- await switchView(page,'data');await el('journal-calendar-year').selectOption('2020');await el('journal-calendar-month').selectOption('1');await page.locator('#journal-calendar-days [data-calendar-day="2020-01-01"]').click();
+ await switchView(page,'data');await expand(page,'#journal-calendar-wrap');await selectValue(page,'journal-calendar-year','2020');await selectValue(page,'journal-calendar-month','1');await page.locator('#journal-calendar-days [data-calendar-day="2020-01-01"]').click();
  await switchView(page,'health');assert.equal(await el('health-day').inputValue(),await page.evaluate(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}));
  await el('health-day').fill('2020-01-02');await el('health-day').dispatchEvent('change');
  await page.locator('[data-water="100"]').click();
@@ -172,8 +170,8 @@ try{
  assert.equal(await el('health-custom-water').isVisible(),true);
  await switchView(page,'data');
  // Legacy and current rows retain access to actions and exports.
- const firstGroup=page.locator('.history-fold').first();if(await firstGroup.count()&&await firstGroup.getAttribute('open')===null)await firstGroup.locator(':scope > summary').click();
- await page.locator('.journal-history-row-menu').first().locator('summary').click();
+ const firstGroup=page.locator('details[data-history-group]').first();if(await firstGroup.count()&&await firstGroup.getAttribute('open')===null)await firstGroup.locator(':scope > summary').click();
+ await firstGroup.locator('.journal-history-row-menu').first().locator(':scope > summary').click();
  assert.ok(await page.locator('.journal-history-row-menu[open] [data-edit]').first().isVisible());
  await page.locator('.journal-export-panel summary').click();assert.equal(await el('journal-export-all').isVisible(),true);
  assert.deepEqual(errors,[]);await ctx.close();
