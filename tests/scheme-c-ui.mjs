@@ -306,7 +306,7 @@ try{
     assert.equal(await el('plan-moves-list').locator('button').count(),0,'weekly plan must be read-only');
     assert.equal(await el('plan-map-category').count(),0);assert.equal(await el('view-map').isVisible(),false);
     await el('plan-apply-today').click();await el('journal-log').waitFor({state:'visible'});
-    await el('journal-warmup').waitFor({state:'visible'});assert.equal(await el('journal-warmup').evaluate(d=>d.open),true);
+    await el('journal-warmup').waitFor({state:'visible'});assert.equal(await el('journal-warmup').evaluate(d=>d.open),false);
     await el('journal-warmup-done').click();assert.equal(await el('journal-warmup').evaluate(d=>d.open),false);assert.match(await el('journal-warmup-summary').textContent(),/已完成/);
     const locate=page.locator('#journal-plan-banner [data-locate-today]').first(),point=await locate.getAttribute('data-locate-point');
     await locate.click();await el('map-panel').waitFor({state:'visible'});assert.equal(await page.locator('#map .is-selected').getAttribute('id'),point);
