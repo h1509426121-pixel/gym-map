@@ -1,0 +1,11 @@
+import {readFileSync} from 'node:fs';
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+const scope={window:{}};for(const f of ['plans','record-core'])vm.runInNewContext(readFileSync('src/'+f+'.js','utf8'),scope);
+const p=scope.window.GymPlans,c=scope.window.GymRecordCore;
+const day={moves:[{id:'bench',name:'平板杠铃卧推',targetSets:3},{id:'press',name:'坐姿器械推胸',targetSets:2}]};
+const row=(id,movementId,extra={})=>({id,movementId,mode:'total',weight:20,reps:12,...extra});
+const status=rows=>p.planStatus(day,c.trainingProgress(rows,[],false,()=>true));
+test('explicit substitute fulfills exactly one original plan; legacy retains own action',()=>{const rows=[row('a','bench'),row('b','press',{planMoveId:'bench'}),row('c','press',{planMoveId:'bench'}),row('d','press'),row('e','press',{planMoveId:null})];const s=status(rows);assert.equal(s.moves[0].done,3);assert.equal(s.moves[1].done,1);assert.equal(s.complete,false);assert.equal(s.moves[0].actual,3);assert.equal(s.moves[1].actual,1);assert.equal(status([...rows,row('f','press')]).complete,true);assert.equal(status([row('x','press',{planMoveId:'missing'})]).moves[1].done,0);});
+test('curated alternatives are not simply a common body part',()=>{assert.equal(p.smartCompatible(day.moves[0],day.moves[1]),true);assert.equal(p.smartCompatible(day.moves[0],{id:'fly',name:'器械夹胸'}),false);assert.equal(p.smartCompatible({id:'curl',name:'坐姿腿弯举'},{id:'other',name:'俯卧腿弯举'}),true);assert.equal(p.smartCompatible({id:'curl',name:'坐姿腿弯举'},{id:'squat',name:'哈克深蹲'}),false);});

@@ -433,13 +433,32 @@
   // One allocation per recorded set. Exact matches first; augmenting paths then
   // maximize fulfilled known targets without stealing a set from another action.
   // Unknown targets receive only otherwise unallocated valid records.
+  // Conservative movement families, not body-part equivalence.
+  const smartFamilies=[
+    ['平板杠铃卧推','坐姿器械推胸','平板哑铃卧推','史密斯卧推'],
+    ['高位下拉','宽握高位下拉','辅助引体向上','引体向上'],
+    ['胸托划船','坐姿绳索划船','T 杠划船'],
+    ['器械夹胸','飞鸟夹胸'],
+    ['哈克深蹲','倒蹬','腰带深蹲','史密斯深蹲','哑铃高脚杯深蹲'],
+    ['坐姿腿弯举','俯卧腿弯举'],
+    ['器械侧平举','哑铃侧平举','绳索侧平举'],
+    ['器械推肩','坐姿哑铃推肩'],
+    ['反向飞鸟','绳索面拉'],
+    ['器械弯举','杠铃弯举','哑铃弯举','牧师凳弯举']
+  ];
+  function smartCompatible(target,actual,canonical=id=>id,nameFor=()=>null){
+    if(!target||!actual)return false;
+    if(canonical(target.id)===canonical(actual.id)||target.altId&&canonical(target.altId)===canonical(actual.id))return true;
+    const a=nameFor(target.id)||target.name,b=nameFor(actual.id)||actual.name;
+    return Boolean(a&&b&&smartFamilies.some(group=>group.includes(a)&&group.includes(b)));
+  }
   function planStatus(day,progress,canonical=id=>id){
     const unique=rows=>[...new Map((rows||[]).filter(s=>s?.id).map(s=>[s.id,s])).values()];
     const rows=unique(progress?.validSets),allRows=unique([...(progress?.allSets||rows),...rows]);
     const moves=(day.isFreeDay?[]:(day.moves||[])).map(move=>({move,target:targetSets(move),done:0,actual:0,validActual:0,complete:false}));
     const exact=moves.map(x=>canonical(x.move.id));
     const alt=moves.map(x=>x.move.altId?canonical(x.move.altId):null);
-    const match=(i,s)=>{const id=canonical(s.movementId);return id===exact[i]||(alt[i]!==null&&id===alt[i]);};
+    const match=(i,s)=>{if(Object.hasOwn(s,'planMoveId'))return typeof s.planMoveId==='string'&&canonical(s.planMoveId)===exact[i];const id=canonical(s.movementId);return id===exact[i]||(alt[i]!==null&&id===alt[i]);};
     const slots=[],owners=new Map(),assigned=new Map();
     for(let i=0;i<moves.length;i++)if(moves[i].target!==null){
       for(let k=0;k<moves[i].target;k++)slots.push(i);
@@ -447,7 +466,7 @@
     const claim=(slot,row)=>{assigned.set(slot,row);owners.set(row.id,slot);};
     // Prefer exact matches initially. Reassign only when necessary to fill more targets.
     for(let slot=0;slot<slots.length;slot++){
-      const row=rows.find(s=>!owners.has(s.id)&&canonical(s.movementId)===exact[slots[slot]]);
+      const row=rows.find(s=>!owners.has(s.id)&&match(slots[slot],s)&&(Object.hasOwn(s,'planMoveId')||canonical(s.movementId)===exact[slots[slot]]));
       if(row)claim(slot,row);
     }
     function augment(slot,seen){
@@ -465,7 +484,7 @@
     const validIds=new Set(rows.map(s=>s.id));
     for(const row of allRows){
       let i=allocated.get(row.id);
-      if(i===undefined){i=exact.findIndex(id=>id===canonical(row.movementId));if(i<0)i=moves.findIndex((_,k)=>match(k,row));}
+      if(i===undefined){i=moves.findIndex((_,k)=>match(k,row)&&exact[k]===canonical(row.movementId));if(i<0)i=moves.findIndex((_,k)=>match(k,row));}
       if(i>=0&&i!==undefined){moves[i].actual++;if(validIds.has(row.id))moves[i].validActual++;}
     }
     for(const x of moves)x.complete=x.target!==null&&x.done>=x.target;
@@ -842,5 +861,5 @@
     return { render, capture(){return {selectedWeekday,followToday};},restore(s){if(!s)return;followToday=s.followToday!==false;selectedWeekday=followToday?weekdayNumber(localDate()):Math.max(1,Math.min(7,Number(s.selectedWeekday)||weekdayNumber(localDate())));render();} };
   }
 
-  window.GymPlans = { mount, getDayPlan, weekdayNumber, currentWeekDates, dayNames, profileTemplateKey, localDate, shortDate, displayTitle, targetSets, formatTarget, planStatus, getWeekPlan, recordPlanTransition, resolveDayPlan };
+  window.GymPlans = { smartCompatible, mount, getDayPlan, weekdayNumber, currentWeekDates, dayNames, profileTemplateKey, localDate, shortDate, displayTitle, targetSets, formatTarget, planStatus, getWeekPlan, recordPlanTransition, resolveDayPlan };
 })();

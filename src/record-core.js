@@ -4,8 +4,8 @@
     const [y,m,d]=value.split('-').map(Number);
     return y>=1000&&m>=1&&m<=12&&d>=1&&d<=[31,y%4===0&&(y%100!==0||y%400===0)?29:28,31,30,31,30,31,31,30,31,30,31][m-1];
   }
-  function context(actorId,localDate,mode,exerciseId,equipmentId,editingSetId=null,editingRevision=null){
-    return Object.freeze({actorId,localDate,mode,exerciseId,equipmentId,editingSetId,editingRevision});
+  function context(actorId,localDate,mode,exerciseId,equipmentId,editingSetId=null,editingRevision=null,planMoveId=undefined){
+    return Object.freeze({actorId,localDate,mode,exerciseId,equipmentId,editingSetId,editingRevision,...(planMoveId===undefined?{}:{planMoveId})});
   }
   function draftKey(c){return c?JSON.stringify([c.actorId,c.localDate,c.exerciseId,c.equipmentId,c.editingSetId]):'';}
   function recordError(c,set,today,{weighted,editing}){
@@ -52,7 +52,7 @@
   }
   function readDraftRows(rows){return new Map(Array.isArray(rows)?rows.filter(x=>Array.isArray(x)&&typeof x[0]==='string'&&x[1]&&typeof x[1]==='object'):[]);}
   function trainingProgress(sets,sports,bodyLogged,weighted,canonical=id=>id){
-    const allSets=sets.map(s=>({id:s.id,movementId:canonical(s.movementId),reps:s.reps,weight:s.weight,mode:s.mode,setType:s.setType}));
+    const allSets=sets.map(s=>({id:s.id,movementId:canonical(s.movementId),reps:s.reps,weight:s.weight,mode:s.mode,setType:s.setType,...(Object.hasOwn(s,'planMoveId')?{planMoveId:s.planMoveId}:{})}));
     return {allSets,validSets:allSets.filter(s=>['total','plates','dumbbell','assisted','bar','body'].includes(s.mode)&&Number.isInteger(s.reps)&&s.reps>0&&s.reps<=999&&(!weighted(s.mode)||(Number.isFinite(s.weight)&&s.weight>=0&&s.weight<=2000))),setCount:allSets.length,
       formalCount:allSets.filter(s=>s.setType==='work').length,warmupCount:allSets.filter(s=>s.setType==='warmup').length,unknownCount:allSets.filter(s=>!['work','warmup'].includes(s.setType)).length,
       moveCount:new Set(allSets.map(s=>s.movementId)).size,sportNames:sports.map(s=>s.sportName),bodyLogged:Boolean(bodyLogged)};
@@ -126,7 +126,7 @@
       if(kg>0||reps>0){const unit=set.mode==='plates'?' kg/侧':set.mode==='dumbbell'?' kg/只':' kg';out.push({kind:'record',key:key(JSON.stringify(['record',canonical(set.movementId),set.equipmentId,set.mode,set.weight,set.reps,Boolean(set.perSide)])),message:kg>0?'✦ 同次数重量新高 · +'+kg+unit:'✦ 同重量次数新高 · +'+reps+' 次'});}
     }
     const prior=before?.moves||[];
-    for(const [i,x] of (after?.moves||[]).entries())if(x.complete&&!prior[i]?.complete&&x.target!==null&&(canonical(x.move.id)===canonical(set.movementId)||(x.move.altId&&canonical(x.move.altId)===canonical(set.movementId))))out.push({kind:'move',key:key('move:'+canonical(x.move.id)),message:'✓ 动作完成 · '+x.done+'/'+x.target+' 组'});
+    for(const [i,x] of (after?.moves||[]).entries())if(x.complete&&!prior[i]?.complete&&x.target!==null&&(Object.hasOwn(set,'planMoveId')?typeof set.planMoveId==='string'&&canonical(x.move.id)===canonical(set.planMoveId):canonical(x.move.id)===canonical(set.movementId)||(x.move.altId&&canonical(x.move.altId)===canonical(set.movementId))))out.push({kind:'move',key:key('move:'+canonical(x.move.id)),message:'✓ 动作完成 · '+x.done+'/'+x.target+' 组'});
     return out;
   }
   window.GymRecordCore=Object.freeze({delightMilestones,sportContext,sportDraftKey,sportContextError,writeSport,shouldSyncPassively,validDate,context,draftKey,recordError,setOperation,writeSet,readDraftRows,trainingProgress,navigationModel,mealProjection,mealChange,manualNutrition,sameContext,isPlanVersion,planEntryType});
