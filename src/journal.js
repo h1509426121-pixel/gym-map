@@ -2299,8 +2299,8 @@
         const pending=status.moves.filter(x=>x.target==null||x.done<x.target).map(x=>{
           const point=planPointFor(x.move.id,x.move.pointId,date,{fallbackFirst:true});
           return point?{id:point.id,moveId:canonicalExercise(x.move.id),name:x.move.name,code:point.code,progress:x.target==null?'':x.actual+'/'+x.target}:null;
-        }).filter(Boolean).slice(0,4);
-        if(pending.length)return {title:'今日待练',items:pending};
+        }).filter(Boolean);
+        if(pending.length)return {title:'今日待练',items:pending.slice(0,4),pendingIds:[...new Set(pending.map(p=>p.id))]};
         const seen=new Set(),recent=[];
         for(const set of [...personSets()].filter(s=>s.day<=date).sort((a,b)=>b.day.localeCompare(a.day)).slice(0,250)){
           const id=pointIdOf(set),point=points.get(id),move=movement(set.movementId);
