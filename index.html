@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f3f5f9">
-  <meta name="easy-pro-version" content="3.8.29">
+  <meta name="easy-pro-version" content="3.8.30">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -23,6 +23,79 @@
   const reload=document.createElement('button');reload.textContent='重试';reload.onclick=()=>{const next=new URL(location.href);next.searchParams.delete('eprecover');next.searchParams.delete('epv');location.replace(next.href);};p.append(reload);document.body.append(p);
   },10000);})();
   </script>
+<script>/* Local subset of Lucide 0.456.0 (https://github.com/lucide-icons/lucide/tree/0.456.0/icons).
+ * Only training is an Easy Pro original approved-design candidate.
+ * ISC License
+ * 
+ * Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022.
+ * 
+ * Permission to use, copy, modify, and/or distribute this software for any
+ * purpose with or without fee is hereby granted, provided that the above
+ * copyright notice and this permission notice appear in all copies.
+ * 
+ * THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+ * WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+ * MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ * ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+ * WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ * ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+ * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+ * 
+ */
+(function(root){
+  'use strict';
+  const paths=Object.freeze({
+  "utensils": "<path d=\"M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2\" /><path d=\"M7 2v20\" /><path d=\"M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7\" />",
+  "chart-no-axes-column-increasing": "<line x1=\"12\" x2=\"12\" y1=\"20\" y2=\"10\" /><line x1=\"18\" x2=\"18\" y1=\"20\" y2=\"4\" /><line x1=\"6\" x2=\"6\" y1=\"20\" y2=\"16\" />",
+  "chevron-left": "<path d=\"m15 18-6-6 6-6\" />",
+  "chevron-right": "<path d=\"m9 18 6-6-6-6\" />",
+  "chevron-down": "<path d=\"m6 9 6 6 6-6\" />",
+  "x": "<path d=\"M18 6 6 18\" /><path d=\"m6 6 12 12\" />",
+  "search": "<circle cx=\"11\" cy=\"11\" r=\"8\" /><path d=\"m21 21-4.3-4.3\" />",
+  "map": "<path d=\"M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z\" /><path d=\"M15 5.764v15\" /><path d=\"M9 3.236v15\" />",
+  "map-pin": "<path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\" /><circle cx=\"12\" cy=\"10\" r=\"3\" />",
+  "list-filter": "<path d=\"M3 6h18\" /><path d=\"M7 12h10\" /><path d=\"M10 18h4\" />",
+  "plus": "<path d=\"M5 12h14\" /><path d=\"M12 5v14\" />",
+  "minus": "<path d=\"M5 12h14\" />",
+  "arrow-left-right": "<path d=\"M8 3 4 7l4 4\" /><path d=\"M4 7h16\" /><path d=\"m16 21 4-4-4-4\" /><path d=\"M20 17H4\" />",
+  "check": "<path d=\"M20 6 9 17l-5-5\" />",
+  "circle-minus": "<circle cx=\"12\" cy=\"12\" r=\"10\" /><path d=\"M8 12h8\" />",
+  "ellipsis": "<circle cx=\"12\" cy=\"12\" r=\"1\" /><circle cx=\"19\" cy=\"12\" r=\"1\" /><circle cx=\"5\" cy=\"12\" r=\"1\" />",
+  "scan": "<path d=\"M3 7V5a2 2 0 0 1 2-2h2\" /><path d=\"M17 3h2a2 2 0 0 1 2 2v2\" /><path d=\"M21 17v2a2 2 0 0 1-2 2h-2\" /><path d=\"M7 21H5a2 2 0 0 1-2-2v-2\" />",
+  "pencil": "<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\" /><path d=\"m15 5 4 4\" />",
+  "trash-2": "<path d=\"M3 6h18\" /><path d=\"M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6\" /><path d=\"M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2\" /><line x1=\"10\" x2=\"10\" y1=\"11\" y2=\"17\" /><line x1=\"14\" x2=\"14\" y1=\"11\" y2=\"17\" />",
+  "undo-2": "<path d=\"M9 14 4 9l5-5\" /><path d=\"M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11\" />",
+  "calendar": "<path d=\"M8 2v4\" /><path d=\"M16 2v4\" /><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\" /><path d=\"M3 10h18\" />",
+  "settings": "<path d=\"M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z\" /><circle cx=\"12\" cy=\"12\" r=\"3\" />",
+  "grip-vertical": "<circle cx=\"9\" cy=\"12\" r=\"1\" /><circle cx=\"9\" cy=\"5\" r=\"1\" /><circle cx=\"9\" cy=\"19\" r=\"1\" /><circle cx=\"15\" cy=\"12\" r=\"1\" /><circle cx=\"15\" cy=\"5\" r=\"1\" /><circle cx=\"15\" cy=\"19\" r=\"1\" />",
+  "download": "<path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\" /><polyline points=\"7 10 12 15 17 10\" /><line x1=\"12\" x2=\"12\" y1=\"15\" y2=\"3\" />",
+  "refresh-cw": "<path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\" /><path d=\"M21 3v5h-5\" /><path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\" /><path d=\"M8 16H3v5\" />",
+  "circle-alert": "<circle cx=\"12\" cy=\"12\" r=\"10\" /><line x1=\"12\" x2=\"12\" y1=\"8\" y2=\"12\" /><line x1=\"12\" x2=\"12.01\" y1=\"16\" y2=\"16\" />",
+  "cloud-off": "<path d=\"m2 2 20 20\" /><path d=\"M5.782 5.782A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.307-.193\" /><path d=\"M21.532 16.5A4.5 4.5 0 0 0 17.5 10h-1.79A7.008 7.008 0 0 0 10 5.07\" />",
+  "lock": "<rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\" /><path d=\"M7 11V7a5 5 0 0 1 10 0v4\" />",
+  "info": "<circle cx=\"12\" cy=\"12\" r=\"10\" /><path d=\"M12 16v-4\" /><path d=\"M12 8h.01\" />",
+  "training": "<rect x=\"4\" y=\"5.5\" width=\"4\" height=\"13\" rx=\"1.7\" /><rect x=\"16\" y=\"5.5\" width=\"4\" height=\"13\" rx=\"1.7\" /><path d=\"M8 12h8M2 12h2M20 12h2\" />"
+});
+  const sizes=Object.freeze({detail:16,action:20,nav:24});
+  const attrs='viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+  function shape(name){if(!Object.hasOwn(paths,name))throw Error('Unregistered icon: '+name);return paths[name];}
+  function markup(name,size='action',extra=''){
+    if(!Object.hasOwn(sizes,size)||!/^(?:search-icon)?$/.test(extra))throw Error('Invalid icon variant');
+    return '<svg class="ep-icon'+(extra?' '+extra:'')+'" data-ep-icon="'+name+'" data-size="'+size+'" '+attrs+' aria-hidden="true" focusable="false">'+shape(name)+'</svg>';
+  }
+  function node(name,size='action'){const t=document.createElement('template');t.innerHTML=markup(name,size);return t.content.firstElementChild;}
+  function set(target,name,size='action'){target.replaceChildren(node(name,size));}
+  function mask(name){return 'url("data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" '+attrs.replace('currentColor','black')+'>'+shape(name)+'</svg>')+'")';}
+  function expand(page){return page.replace(/@@icon:([a-z0-9-]+):(detail|action|nav)(?::(search-icon))?@@/g,(_,name,size,extra)=>markup(name,size,extra||''));}
+  function reference(){
+    const labels={'utensils':'营养','training':'训练','chart-no-axes-column-increasing':'数据'};
+    const nav=['utensils','training','chart-no-axes-column-increasing'].map(name=>'<div class="nav-item'+(name==='training'?' active':'')+'">'+markup(name,'nav')+'<span>'+labels[name]+'</span></div>').join('');
+    const rows=Object.keys(paths).map(name=>'<tr><th scope="row">'+name+'</th>'+Object.keys(sizes).map(size=>'<td>'+markup(name,size)+'</td>').join('')+'</tr>').join('');
+    return '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Easy Pro 图标验收</title><style>*{box-sizing:border-box}body{font:14px system-ui;margin:16px;color:#192334;background:#f3f5f9}main{max-width:850px;margin:auto}section{padding:16px;margin:16px 0;border-radius:12px;background:#fff;color:#192334}.dark{background:#161d27;color:#f1f5f9}.nav{display:flex;justify-content:space-around;gap:8px;padding:12px 0}.nav-item{display:grid;justify-items:center;gap:5px;color:#5c6b7f;flex:1}.nav-item.active{color:#3156c9}.dark .nav-item{color:#a1afc1}.dark .nav-item.active{color:#a4baff}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{padding:10px 2px;text-align:center;border-bottom:1px solid #8883}th:first-child{width:45%;overflow-wrap:anywhere;text-align:left}.ep-icon{display:inline-block;vertical-align:middle}'+Object.entries(sizes).map(([size,px])=>'.ep-icon[data-size="'+size+'"]{width:'+px+'px;height:'+px+'px}').join('')+'</style><main><h1>Easy Pro 图标验收</h1><p>Lucide 0.456.0 · 唯一自定义 training · 按实际 CSS 尺寸显示。光学审核不等于自动化测试。</p>'+['light','dark'].map(theme=>'<section class="'+theme+'"><h2>'+theme+'</h2><div class="nav">'+nav+'</div><table><thead><tr><th>Icon</th><th>16 px</th><th>20 px</th><th>24 px</th></tr></thead><tbody>'+rows+'</tbody></table></section>').join('')+'</main></html>\n';
+  }
+  const api=Object.freeze({version:'0.456.0',paths,sizes,markup,node,set,mask,expand,reference});
+  if(typeof module==='object'&&module.exports)module.exports=api;else root.EasyIcons=api;
+})(typeof window==='object'?window:globalThis);</script>
 <script>
 // Single viewport owner. Never scroll the document, app shell, main or journal wrapper.
 window.EasyViewport=(()=>{
@@ -121,10 +194,10 @@ window.EasyInteraction=(()=>{
  const make=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!=null)el.textContent=txt;return el;};
  function labelFor(s){return s.getAttribute('aria-label')||s.labels?.[0]?.textContent?.trim()||'请选择';}
  function sync(s){const p=proxies.get(s);if(!p)return;const t=s.selectedOptions[0]?.textContent?.trim()||'请选择';if(p.text.textContent!==t)p.text.textContent=t;const label=labelFor(s)+'：'+t;if(p.button.getAttribute('aria-label')!==label)p.button.setAttribute('aria-label',label);const disabled=s.disabled||!s.options.length;if(p.button.disabled!==disabled)p.button.disabled=disabled;const hidden=s.hidden||getComputedStyle(s).display==='none';if(p.button.hidden!==hidden)p.button.hidden=hidden;}
- function choices(s){if(!(s instanceof HTMLSelectElement)||s.multiple||proxies.has(s))return;const b=make('button','ep-select-trigger'),text=make('span','ep-select-text');b.type='button';b.setAttribute('aria-haspopup','dialog');b.append(text,make('span','ep-select-chevron'));s.after(b);s.classList.add('ep-native-select');s.tabIndex=-1;proxies.set(s,{button:b,text});b.addEventListener('click',()=>openChoice(s,b));s.addEventListener('change',()=>sync(s));s.addEventListener('click',e=>{e.preventDefault();if(!b.hidden&&!b.disabled)openChoice(s,b);});for(const label of s.labels||[]){label.addEventListener('click',e=>{if(e.target===label){e.preventDefault();if(!b.hidden&&!b.disabled)openChoice(s,b);}});}s.addEventListener('focus',()=>{if(!b.hidden&&!b.disabled)b.focus({preventScroll:true});});s.addEventListener('invalid',()=>{if(!b.hidden&&!b.disabled)b.focus({preventScroll:true});});sync(s);}
- function openChoice(s,b){if(s.disabled||s.hidden||!s.isConnected)return;if(!sheet){const d=make('dialog','ep-choice-dialog');d.setAttribute('aria-labelledby','ep-choice-title');const head=make('div','ep-dialog-head'),title=make('h2',null,'请选择');title.id='ep-choice-title';const close=make('button','ep-icon-button','×');close.type='button';close.setAttribute('aria-label','关闭选择');head.append(title,close);const search=make('input','ep-choice-search');search.type='search';search.placeholder='搜索选项';search.setAttribute('aria-label','搜索选项');const list=make('div','ep-choice-list');d.append(head,search,list);document.body.append(d);sheet={d,title,search,list};close.addEventListener('click',()=>d.close());search.addEventListener('input',renderOptions);d.addEventListener('close',()=>{activeSelect=null;const prior=opener;opener=null;if(prior?.isConnected&&!prior.hidden)prior.focus({preventScroll:true});});d.addEventListener('click',e=>{if(e.target===d){const q=d.getBoundingClientRect();if(e.clientX<q.left||e.clientX>q.right||e.clientY<q.top||e.clientY>q.bottom)d.close();}});}
+ function choices(s){if(!(s instanceof HTMLSelectElement)||s.multiple||proxies.has(s))return;const b=make('button','ep-select-trigger'),text=make('span','ep-select-text');b.type='button';b.setAttribute('aria-haspopup','dialog');b.append(text,window.EasyIcons.node('chevron-down','detail'));s.after(b);s.classList.add('ep-native-select');s.tabIndex=-1;proxies.set(s,{button:b,text});b.addEventListener('click',()=>openChoice(s,b));s.addEventListener('change',()=>sync(s));s.addEventListener('click',e=>{e.preventDefault();if(!b.hidden&&!b.disabled)openChoice(s,b);});for(const label of s.labels||[]){label.addEventListener('click',e=>{if(e.target===label){e.preventDefault();if(!b.hidden&&!b.disabled)openChoice(s,b);}});}s.addEventListener('focus',()=>{if(!b.hidden&&!b.disabled)b.focus({preventScroll:true});});s.addEventListener('invalid',()=>{if(!b.hidden&&!b.disabled)b.focus({preventScroll:true});});sync(s);}
+ function openChoice(s,b){if(s.disabled||s.hidden||!s.isConnected)return;if(!sheet){const d=make('dialog','ep-choice-dialog');d.setAttribute('aria-labelledby','ep-choice-title');const head=make('div','ep-dialog-head'),title=make('h2',null,'请选择');title.id='ep-choice-title';const close=make('button','ep-icon-button');window.EasyIcons.set(close,'x');close.type='button';close.setAttribute('aria-label','关闭选择');head.append(title,close);const search=make('input','ep-choice-search');search.type='search';search.placeholder='搜索选项';search.setAttribute('aria-label','搜索选项');const list=make('div','ep-choice-list');d.append(head,search,list);document.body.append(d);sheet={d,title,search,list};close.addEventListener('click',()=>d.close());search.addEventListener('input',renderOptions);d.addEventListener('close',()=>{activeSelect=null;const prior=opener;opener=null;if(prior?.isConnected&&!prior.hidden)prior.focus({preventScroll:true});});d.addEventListener('click',e=>{if(e.target===d){const q=d.getBoundingClientRect();if(e.clientX<q.left||e.clientX>q.right||e.clientY<q.top||e.clientY>q.bottom)d.close();}});}
  activeSelect=s;opener=b;sheet.title.textContent=labelFor(s);sheet.search.value='';sheet.search.hidden=s.options.length<9;renderOptions();if(!sheet.d.open)sheet.d.showModal();sheet.list.scrollTop=0;window.EasyViewport.reveal(sheet.list.querySelector('[aria-pressed=true]'),sheet.list);}
- function renderOptions(){const s=activeSelect;if(!s||!sheet)return;const term=sheet.search.value.trim().toLocaleLowerCase();sheet.list.replaceChildren();for(const opt of s.options){if(opt.hidden||!opt.textContent.toLocaleLowerCase().includes(term))continue;const b=make('button','ep-choice-option');b.type='button';b.disabled=opt.disabled||opt.parentElement?.disabled===true;b.setAttribute('aria-pressed',String(opt.selected));b.append(make('span',null,opt.textContent.trim()),make('span','ep-choice-check',opt.selected?'✓':''));b.addEventListener('click',()=>{if(!s.isConnected||s.disabled||!Array.from(s.options).includes(opt))return sheet.d.close();s.selectedIndex=opt.index;sheet.d.close();s.dispatchEvent(new Event('input',{bubbles:true}));s.dispatchEvent(new Event('change',{bubbles:true}));sync(s);});sheet.list.append(b);}if(!sheet.list.childElementCount)sheet.list.append(make('p','ep-choice-empty','没有匹配选项'));}
+ function renderOptions(){const s=activeSelect;if(!s||!sheet)return;const term=sheet.search.value.trim().toLocaleLowerCase();sheet.list.replaceChildren();for(const opt of s.options){if(opt.hidden||!opt.textContent.toLocaleLowerCase().includes(term))continue;const b=make('button','ep-choice-option');b.type='button';b.disabled=opt.disabled||opt.parentElement?.disabled===true;b.setAttribute('aria-pressed',String(opt.selected));b.append(make('span',null,opt.textContent.trim()));if(opt.selected)b.append(window.EasyIcons.node('check','detail'));b.addEventListener('click',()=>{if(!s.isConnected||s.disabled||!Array.from(s.options).includes(opt))return sheet.d.close();s.selectedIndex=opt.index;sheet.d.close();s.dispatchEvent(new Event('input',{bubbles:true}));s.dispatchEvent(new Event('change',{bubbles:true}));sync(s);});sheet.list.append(b);}if(!sheet.list.childElementCount)sheet.list.append(make('p','ep-choice-empty','没有匹配选项'));}
  function refresh(){queued=false;document.querySelectorAll('select:not([multiple])').forEach(s=>{choices(s);sync(s);});if(activeSelect&&(!activeSelect.isConnected||activeSelect.hidden||activeSelect.disabled))sheet?.d.close();}
  function queue(){if(!queued){queued=true;requestAnimationFrame(refresh);}}
  function install(){refresh();new MutationObserver(records=>{if(records.some(r=>r.type==='attributes'||[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches?.('select,option,optgroup')||n.querySelector?.('select')))))queue();}).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','disabled','selected']});for(const type of ['click','change','input','focusin','reset','journal-context','journal-pane'])document.addEventListener(type,queue,true);}
@@ -917,8 +990,6 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 .journal-tabs button,.journal-quiet,.journal-primary{font-weight:600}
 .journal-set-extras{margin:8px 0;color:var(--muted);font-size:.85rem}
 .journal-set-extras summary{cursor:pointer;min-height:36px;display:flex;align-items:center}
-.journal-set-extras summary::before{content:"›";margin-right:8px}
-.journal-set-extras[open] summary::before{transform:rotate(90deg)}
 .plan-insight{border-color:var(--line)}
 .plan-insight-copy{font-size:.875rem;line-height:1.65;gap:8px;color:var(--muted)}
 .plan-insight h3{font-size:1rem;color:var(--ink)}
@@ -931,8 +1002,6 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 .health-card h4{font-size:.875rem;margin:12px 0 4px}
 .health-card details{margin:12px 0;padding:8px 0}
 .health-card summary{min-height:44px;line-height:1.4;display:flex;align-items:center;font-size:.9rem}
-.health-card summary::before{content:"›";margin-right:8px;color:var(--muted)}
-.health-card details[open]>summary::before{transform:rotate(90deg)}
 .health-fields{gap:12px}
 .health-fields label{font-weight:550;color:var(--muted)}
 .health-fields input:not([type=checkbox]),.health-fields select,.health-card input[type=date]{color:var(--ink);font-size:.95rem;border-radius:9px;min-height:44px}
@@ -1064,8 +1133,6 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 .plan-move-row:last-child{border-bottom:1px solid var(--line)}
 .plan-move-row .plan-move-tile{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:9px;min-height:54px;flex:1;min-width:0;padding:8px 2px;border:0;border-radius:6px;background:transparent}
 .plan-move-row .plan-move-tile[aria-pressed="true"]{background:var(--tint)}
-.plan-move-mark{width:22px;text-align:center;flex:none;color:var(--muted);font-size:1.05rem}
-.plan-move-tile[data-complete="true"] .plan-move-mark{color:#28704a}
 .plan-move-tile[data-complete="true"] strong::after{content:none}
 .plan-move-label{display:grid;gap:3px;flex:1;min-width:0;text-align:left}
 .plan-move-label strong{font-size:.95rem;line-height:1.35}
@@ -1090,7 +1157,6 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 .health-toast{max-width:calc(100vw - 24px)}
 #health-water-card .health-water-count{font-size:1.5rem;letter-spacing:-.025em}
 #health-undo{flex:0 1 auto}
-@media(prefers-color-scheme:dark){.plan-move-tile[data-complete="true"] .plan-move-mark{color:#99d6b4}}
 @media(min-width:720px){.journal-tabs{flex:1 1 18rem;max-width:26rem}.plan-move-label small{font-size:.8rem}}
 @media(max-width:360px){.journal-tabs button{font-size:.75rem}.plan-move-label strong{font-size:.86rem}.plan-alternate{padding-inline:6px}}
 
@@ -1185,7 +1251,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 .easy-settings-button{display:flex;align-items:center;gap:5px;border:0;background:transparent;color:var(--muted);padding:6px 8px}
 .view-switch{padding:2px 0 5px;gap:2px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent}
 .view-switch button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:48px;font-size:.72rem;font-weight:600;border:0;border-radius:10px;color:var(--muted);background:transparent;padding:3px}
-.view-switch button svg{width:21px;height:21px}
+
 .view-switch button[aria-pressed="true"]{background:var(--tint);color:var(--accent);box-shadow:none;border:0;font-weight:750}
 .journal-scroll{padding:0 0 10px;scrollbar-width:none}
 .journal-sync:not([data-state="error"]){margin:0 0 4px;padding:0 2px}
@@ -1209,7 +1275,6 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 .easy-progress-note{font-size:.68rem;color:var(--muted)}
 .plan-move-row{gap:4px}
 .plan-move-row .plan-move-tile{min-height:55px;padding:8px 3px;gap:7px;color:var(--ink);background:transparent}
-.plan-move-mark{font-size:.95rem;width:18px;color:var(--muted)}
 .plan-move-label strong{font-size:.91rem;font-weight:650;color:var(--ink)}
 .plan-move-label small{font-size:.72rem;color:var(--muted)}
 .plan-move-label .easy-equipment-code{font-size:.67rem}
@@ -1229,7 +1294,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 .journal-tabs{border:0;background:var(--soft)}
 .journal-tabs button[aria-pressed="true"]{background:var(--surface);color:var(--accent)}
 @media(max-width:360px){.app{padding-inline:10px}.journal-log-actions .journal-quiet{font-size:.73rem;padding-inline:7px}}
-@media(max-height:460px) and (orientation:landscape){.view-switch button{min-height:44px;gap:1px}.view-switch button svg{width:18px;height:18px}}
+@media(max-height:460px) and (orientation:landscape){.view-switch button{min-height:44px;gap:1px}}
 
 /* Update notice occupies its own row and never overlays input or the person dock. */
 .app:has(.easy-update-notice:not([hidden])){grid-template-rows:auto auto minmax(0,1fr)}
@@ -1274,7 +1339,7 @@ body{font-variant-numeric:tabular-nums}
 .journal-person-dock .journal-profile-choices button{white-space:normal;overflow-wrap:anywhere;font-size:1rem;min-height:48px}
 .journal-person-dock .journal-people-manage,.journal-person-dock .journal-person-select{min-height:48px}
 .journal-log-actions .journal-quiet,.plan-banner-head>.journal-quiet,.plan-alternate{min-height:44px}
-.plan-today-progress progress{height:4px}.plan-move-tile .plan-move-mark{color:var(--muted)}.plan-move-tile[data-complete="true"] .plan-move-mark{color:var(--color-success)}
+.plan-today-progress progress{height:4px}
 .journal input:not([type=checkbox]):not([type=radio]),.journal select,.journal textarea,#search{border-color:var(--control-border)}
 .journal-plusminus input{border:0!important}
 button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,textarea:focus-visible{outline-color:var(--focus-ring)}
@@ -1322,8 +1387,10 @@ details>summary{list-style:none;display:flex;align-items:center;justify-content:
 details>summary::-webkit-details-marker{display:none}
 details>summary::marker{content:""}
 details>summary::before,.health-card summary::before,.journal-set-extras summary::before{content:none!important;display:none!important}
-details>summary::after,.ep-chevron{content:"";display:inline-block;width:9px;height:9px;border-right:1.7px solid currentColor;border-top:1.7px solid currentColor;transform:rotate(45deg);flex:0 0 9px;margin-inline:2px 5px;color:var(--muted)}
-details[open]>summary::after{transform:rotate(135deg)}
+:root{--ep-mask-chevron-right:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m9%2018%206-6-6-6%22%20%2F%3E%3C%2Fsvg%3E");--ep-mask-chevron-down:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m6%209%206%206%206-6%22%20%2F%3E%3C%2Fsvg%3E")}
+details>summary::after{content:"";display:inline-block;width:var(--ep-icon-detail);height:var(--ep-icon-detail);flex:0 0 var(--ep-icon-detail);margin-inline:2px 5px;color:var(--muted);background:currentColor;mask:var(--ep-mask-chevron-right) center/contain no-repeat}
+details[open]>summary::after{mask-image:var(--ep-mask-chevron-down);transform:none}
+
 .health-card .health-add-food>summary{justify-content:space-between}.health-card .health-add-food>summary::after{color:inherit}
 .easy-header-actions{gap:8px}.easy-settings-button{min-height:44px;border:1px solid var(--border-subtle);background:var(--surface);border-radius:10px;padding:7px 9px;gap:6px;color:var(--ink)}
 .easy-settings-button svg{flex:none}.easy-sync-summary{padding:4px 5px}
@@ -1336,8 +1403,6 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
 .plan-move-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;padding:4px 0}
 .plan-move-row .plan-move-tile{grid-column:1/-1;padding:8px 2px;gap:10px;min-height:48px;width:100%}
 .plan-move-label{min-width:0}.plan-move-label small{overflow-wrap:normal;word-break:normal}
-.plan-move-mark{flex:none;width:12px;margin-left:2px;text-align:center}
-.plan-move-mark.ep-chevron{width:9px;height:9px}
 .plan-move-row>.plan-alternate{grid-column:auto;justify-self:start;min-height:44px;font-size:.78rem;padding:5px 10px;max-width:100%;white-space:normal;text-align:left;overflow-wrap:anywhere}
 .plan-move-row>.plan-alt-action{grid-column:1/-1;justify-self:stretch;text-align:left}
 .plan-move-row:has(>.plan-alternate:not(.plan-alt-action))>.plan-alt-action{grid-column:2;grid-row:2;justify-self:end}
@@ -1465,10 +1530,10 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
 /* Geometry and type tokens are owned by the shared component root below. */
 .app>.view-switch{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.app>.view-switch button{font-size:.75rem;min-height:48px}
 .easy-training-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--soft);border-radius:var(--ep-action-radius);padding:3px}.easy-training-tabs button{border:0;border-radius:9px;background:transparent;min-height:44px;color:var(--muted);font-size:.875rem;font-weight:600}.easy-training-tabs button[aria-pressed=true]{background:var(--surface);color:var(--accent)}
-#view-map{display:flex;align-items:center;justify-content:center;gap:4px;min-width:44px;min-height:44px;border:0;background:transparent;color:var(--accent);font-size:.75rem;padding:4px}#view-map svg{width:20px;height:20px}#easy-map-back{min-height:44px;white-space:nowrap}.app[data-primary=training] .journal-toolbar{display:none}.app[data-primary=training] .journal-day-head{padding-top:0}
+#view-map{display:flex;align-items:center;justify-content:center;gap:4px;min-width:44px;min-height:44px;border:0;background:transparent;color:var(--accent);font-size:.75rem;padding:4px}#easy-map-back{min-height:44px;white-space:nowrap}.app[data-primary=training] .journal-toolbar{display:none}.app[data-primary=training] .journal-day-head{padding-top:0}
 .main,.journal-scroll,.plan-week-strip,.journal-history-day,.health-date-line{touch-action:pan-y pinch-zoom}.journal-calendar,.journal-trend-content,.measure-chart{touch-action:pan-y pinch-zoom}.app[data-primary=map] .main{touch-action:auto}#map{touch-action:none}
 .easy-title-row h1#easy-page-title{font-size:var(--ep-title-size);letter-spacing:0;font-weight:700}.journal h2{font-size:var(--ep-section-size);letter-spacing:0;font-weight:650}.journal h3{font-size:1rem;font-weight:650}.journal-history-meta{font-size:var(--ep-meta-size);font-weight:400}.journal-card,.journal-plan-banner{border-radius:var(--ep-action-radius)}.plan-move-label strong,.plan-move-info strong{font-size:var(--ep-body-size);font-weight:600}
-.history-fold{padding:8px 0;border-bottom:1px solid var(--line)}.history-fold-title,.measure-row-title{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;font-weight:650;gap:6px;list-style:none} .history-fold-title::after,.measure-row-title::after{content:'';color:var(--muted);font-size:inherit}.history-fold[open]>.history-fold-title::after,.measure-row[open]>.measure-row-title::after{transform:rotate(135deg)}.history-fold-title::-webkit-details-marker,.measure-row-title::-webkit-details-marker{display:none}.history-fold .journal-history-group-head{align-items:center}.history-fold .journal-set-list{margin-top:4px}.history-fold .journal-history-row-menu>summary{font-size:.875rem}.history-fold .journal-actions button{min-height:44px}.measure-row{display:block}.measure-row>.journal-actions{margin-top:6px}.plan-edit-move-row{grid-template-columns:62px minmax(0,1fr) auto}.plan-edit-move-row strong{grid-column:1/-1}.plan-edit-move-row input{min-width:0;width:100%}
+.history-fold{padding:8px 0;border-bottom:1px solid var(--line)}.history-fold-title,.measure-row-title{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;font-weight:650;gap:6px;list-style:none} .history-fold-title::after,.measure-row-title::after{content:'';color:var(--muted);font-size:inherit}.history-fold-title::-webkit-details-marker,.measure-row-title::-webkit-details-marker{display:none}.history-fold .journal-history-group-head{align-items:center}.history-fold .journal-set-list{margin-top:4px}.history-fold .journal-history-row-menu>summary{font-size:.875rem}.history-fold .journal-actions button{min-height:44px}.measure-row{display:block}.measure-row>.journal-actions{margin-top:6px}.plan-edit-move-row{grid-template-columns:62px minmax(0,1fr) auto}.plan-edit-move-row strong{grid-column:1/-1}.plan-edit-move-row input{min-width:0;width:100%}
 button:active:not(:disabled){filter:brightness(.94)}button,summary{-webkit-tap-highlight-color:transparent}input,select,textarea{max-width:100%}.health-metric[data-empty=true]{min-height:44px}.health-more>details{margin-block:4px}.health-more>details>summary{min-height:44px}.plan-note-panel>summary{min-height:44px}
 @media(max-width:360px){.easy-header-actions{gap:0}#view-map span{font-size:.7rem}.easy-person-avatar{max-width:68px} .plan-week-char{font-size:.8125rem}.plan-week-sub{font-size:.75rem}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
@@ -1523,26 +1588,23 @@ html,body,.app,.header,.app>.view-switch{background:var(--bg-canvas)}.app>.view-
 .journal-day-head>div:first-child{flex:1 1 120px;min-width:0}.journal-day-head .journal-log-actions{flex:0 1 auto;justify-content:flex-end}
 .app[data-primary=training][data-recording=false] #journal-open-picker{width:auto;flex:none;border:0;background:transparent;padding-inline:4px;font-size:var(--ep-body-size);font-weight:500;min-height:var(--ep-tap)}
 .ep-text-action{display:inline-flex;align-items:center;justify-content:center;gap:6px}
-.ep-plus{display:inline-block;position:relative;width:16px;height:16px;flex:0 0 16px;color:inherit}
-.ep-plus::before,.ep-plus::after{content:"";position:absolute;background:currentColor;border-radius:1px;top:7px;left:2px;width:12px;height:2px}
-.ep-plus::after{transform:rotate(90deg)}
 #journal-plan-banner{padding-block:8px 0;gap:8px;margin:0 0 var(--ep-gap-lg)}
 .plan-banner-head{margin:0;min-height:0}.plan-today-progress{display:flex;flex-direction:column;align-items:stretch;gap:6px;margin:4px 0 8px}
 .plan-today-progress progress{height:4px}.plan-today-grid{margin:0;gap:0}
 .plan-move-row{display:grid;grid-template-columns:minmax(0,1fr);gap:0;align-items:center;padding:0;border:0;border-bottom:1px solid var(--ep-list-line);min-width:0}
 .plan-move-row:first-child{border-top:1px solid var(--ep-list-line)}
-.plan-move-row .plan-move-tile,.plan-move-row:not(:has(>.plan-point-link)) .plan-move-tile{display:grid;grid-template-columns:minmax(0,1fr) minmax(44px,auto) 16px;align-items:center;column-gap:8px;grid-column:1/-1;width:100%;min-width:0;min-height:60px;padding:10px 0;flex:none;border:0;border-radius:var(--ep-control-radius);background:transparent}
+.plan-move-row .plan-move-tile,.plan-move-row:not(:has(>.plan-point-link)) .plan-move-tile{display:grid;grid-template-columns:minmax(0,1fr) minmax(44px,auto);align-items:center;column-gap:8px;grid-column:1/-1;width:100%;min-width:0;min-height:60px;padding:10px 0;flex:none;border:0;border-radius:var(--ep-control-radius);background:transparent}
 .plan-move-row .plan-move-tile[aria-pressed=true]{background:var(--accent-soft)}
 .plan-move-label{min-width:0;gap:3px}.plan-move-label strong,.plan-move-info strong{font-size:var(--ep-body-size);font-weight:600;line-height:1.45;overflow-wrap:anywhere}
 .plan-move-count{min-width:44px;text-align:right;font-size:var(--ep-meta-size);font-weight:500;white-space:nowrap;max-width:none;justify-self:end}
-.plan-move-mark,.plan-move-row .ep-chevron{justify-self:center;margin:0}.plan-move-mark{width:12px}
+
 .ep-move-secondary{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:0;padding:0 0 2px}
 .ep-move-secondary .plan-alternate{min-height:44px;max-width:100%;border:0;background:transparent;padding:0 8px 0 0;text-align:left;color:var(--accent-link);font-size:var(--ep-meta-size);font-weight:500}
 .app[data-recording=true] #journal-plan-banner{padding:4px 0;margin-bottom:8px}
 .app[data-recording=true] .plan-next-compact{margin-top:4px}
 #journal-data-overview{gap:8px;margin:0 0 12px}.easy-week-stat{border:0;border-radius:var(--ep-control-radius);padding:12px;gap:4px;min-width:0;text-align:left;color:var(--ink);background:var(--soft)}
 .easy-week-stat strong{font-size:1.25rem;font-weight:650}.ep-stat-link{position:relative;min-height:44px;font:inherit;display:grid}
-.ep-stat-link::after{content:"";position:absolute;right:10px;top:14px;width:7px;height:7px;border-top:1.7px solid var(--muted);border-right:1.7px solid var(--muted);transform:rotate(45deg)}
+.ep-stat-link::after{content:"";position:absolute;right:10px;top:12px;width:var(--ep-icon-detail);height:var(--ep-icon-detail);color:var(--muted);background:currentColor;mask:var(--ep-mask-chevron-right) center/contain no-repeat}
 #journal-week-report,#journal-health-insights,#journal-calendar-wrap,#journal-history-panel>.journal-export-panel{border:0;border-bottom:1px solid var(--ep-list-line);padding:0;margin:0;border-radius:0;background:transparent}
 #journal-week-report>summary,#journal-health-insights>summary,#journal-calendar-wrap>summary,#journal-history-panel>.journal-export-panel>summary,.ep-nutrition-settings>summary{font-size:var(--ep-body-size);font-weight:550;min-height:52px;padding:4px 0}
 #journal-history-panel .journal-history-day{margin:16px 0 8px;gap:8px}
@@ -1572,7 +1634,7 @@ html,body,.app,.header,.app>.view-switch{background:var(--bg-canvas)}.app>.view-
 button:disabled{opacity:.55;cursor:default;filter:none}
 .app>.view-switch{border-top:1px solid var(--ep-list-line);gap:4px;padding-top:4px}
 .app>.view-switch button{font-size:var(--ep-small-size);font-weight:500;min-height:48px;gap:3px}
-.app>.view-switch button[aria-pressed=true]{font-weight:600}.app>.view-switch svg{width:22px;height:22px}
+.app>.view-switch button[aria-pressed=true]{font-weight:600}
 @media(max-width:360px){:root{--ep-page-gutter:12px}.easy-title-row{min-height:60px}.plan-move-row .plan-move-tile{column-gap:5px}.ep-move-secondary{gap:4px}}
 @media(min-width:720px){.app{padding-inline:calc(24px + var(--safe-left)) calc(24px + var(--safe-right))}}
 @media(max-height:500px) and (orientation:landscape){.easy-title-row{min-height:48px}.easy-page-heading{grid-template-rows:auto auto}}
@@ -1591,7 +1653,7 @@ button:active:not(:disabled){transform:scale(.98)}
 .ep-choice-group button[aria-pressed=true]::after{content:'✓';margin-left:8px}
 .journal-profile-manager #journal-profile-form{margin-top:12px;gap:8px}.ep-add-person{width:100%;min-height:44px;margin-block:8px;border:0;background:transparent;color:var(--accent-link)}
 .ep-person-identity{display:flex;align-items:center;gap:10px;min-width:0;overflow-wrap:anywhere}.ep-profile-avatar{display:grid;place-items:center;min-width:40px;height:40px;background:var(--accent-soft);color:var(--accent-link);border-radius:50%;font-size:1rem}
-.journal-profile-row{padding:8px 0;gap:8px;border-bottom:1px solid var(--border-subtle);flex-wrap:wrap}.ep-person-actions>summary{min-width:44px;justify-content:center;font-size:1.4rem}.ep-person-actions>summary::after{display:none}.ep-person-actions[open] .journal-actions{display:grid;gap:4px}.ep-delete-action{color:var(--color-danger)!important}
+.journal-profile-row{padding:8px 0;gap:8px;border-bottom:1px solid var(--border-subtle);flex-wrap:wrap}.ep-person-actions>summary{min-width:44px;justify-content:center;font-size:1.4rem}.ep-person-actions>summary::after,.ep-food-menu>summary::after{display:none;content:none}.ep-person-actions[open] .journal-actions{display:grid;gap:4px}.ep-delete-action{color:var(--color-danger)!important}
 #journal-inactive-profiles{border-top:1px solid var(--border-strong);margin-block:8px}.journal-picker::backdrop,.easy-app-settings::backdrop{background:var(--overlay)}
 #journal-profile-template[hidden],#easy-theme[hidden]{display:none!important}.easy-pref-row:has(.ep-choice-group){grid-template-columns:1fr}.easy-pref-row:has(#easy-haptic){grid-template-columns:1fr auto}#easy-haptic,#easy-delight{appearance:none;position:relative;width:42px;height:26px;min-height:26px;border:1px solid var(--control-border);border-radius:20px;background:var(--soft);margin:0;cursor:pointer}#easy-haptic:checked,#easy-delight:checked{background:var(--accent-primary);border-color:var(--accent-primary)}#easy-haptic::after,#easy-delight::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--ink)}#easy-haptic:checked::after,#easy-delight:checked::after{left:19px;background:var(--accent-on-primary)}#easy-haptic:disabled{opacity:.5}
 .ep-segment{position:relative;isolation:isolate}.ep-segment::before{content:'';position:absolute;z-index:-1;left:0;top:0;transform:translate(var(--ep-segment-x),var(--ep-segment-y));width:var(--ep-segment-w);height:var(--ep-segment-h);background:var(--surface);border-radius:8px;pointer-events:none}.ep-segment-ready::before{transition:transform var(--ep-normal) var(--ep-ease),width var(--ep-normal),height var(--ep-normal)}.easy-training-tabs.ep-segment button[aria-pressed=true]{background:transparent}
@@ -1620,12 +1682,12 @@ button,summary,.ep-select-trigger{touch-action:manipulation;user-select:none;-we
 .ep-move-secondary{grid-column:1/-1;margin-top:0;gap:4px;padding-bottom:0}.ep-move-secondary .plan-alternate{min-height:44px;padding-inline:4px}
 .ep-native-select{position:absolute!important;inline-size:1px!important;block-size:1px!important;min-inline-size:0!important;min-block-size:0!important;max-inline-size:1px!important;padding:0!important;margin:0!important;opacity:0!important;clip-path:inset(50%)!important;pointer-events:none!important;border:0!important}
 .ep-select-trigger{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;width:100%;min-height:44px;padding:9px 12px;border:1px solid var(--border-subtle);border-radius:var(--ep-control-radius);background:var(--soft);color:var(--ink);text-align:left;white-space:normal}
-.ep-select-text{min-width:0;overflow-wrap:anywhere;line-height:1.45}.ep-select-chevron{flex:0 0 8px;width:8px;height:8px;border-right:1.6px solid var(--muted);border-bottom:1.6px solid var(--muted);transform:rotate(45deg);margin-right:4px}
+.ep-select-text{min-width:0;overflow-wrap:anywhere;line-height:1.45}.ep-select-trigger>.ep-icon{color:var(--muted)}
 .ep-choice-dialog{position:fixed;inset:auto 0 max(8px,env(safe-area-inset-bottom,0px));width:min(calc(100% - 24px),32rem);max-width:none;max-height:min(78dvh,650px);margin:auto;padding:16px;overflow:hidden;border:1px solid var(--border-subtle);border-radius:16px;background:var(--surface);color:var(--ink)}
 .ep-choice-dialog[open]{display:flex;flex-direction:column;gap:8px}.ep-choice-dialog::backdrop{background:var(--overlay)}
 .ep-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}.ep-dialog-head h2{font-size:1.125rem;margin:0;overflow-wrap:anywhere}
 .ep-choice-search{width:100%;min-height:44px;border:0;border-radius:8px;background:var(--soft);padding:8px 12px;flex:none;color:var(--ink)}
-.ep-choice-list{overflow:auto;min-height:0;overscroll-behavior:contain;touch-action:pan-y pinch-zoom}.ep-choice-option{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:48px;text-align:left;padding:10px 8px;border:0;border-bottom:1px solid var(--border-subtle);background:transparent;color:var(--ink);white-space:normal;line-height:1.5}.ep-choice-option>span:first-child{min-width:0;overflow-wrap:anywhere}.ep-choice-option[aria-pressed=true]{color:var(--accent-link);background:var(--accent-soft);border-radius:8px}.ep-choice-check{flex:none;width:24px;text-align:center;font-weight:700}.ep-choice-empty{padding:12px;color:var(--muted)}
+.ep-choice-list{overflow:auto;min-height:0;overscroll-behavior:contain;touch-action:pan-y pinch-zoom}.ep-choice-option{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:48px;text-align:left;padding:10px 8px;border:0;border-bottom:1px solid var(--border-subtle);background:transparent;color:var(--ink);white-space:normal;line-height:1.5}.ep-choice-option>span:first-child{min-width:0;overflow-wrap:anywhere}.ep-choice-option[aria-pressed=true]{color:var(--accent-link);background:var(--accent-soft);border-radius:8px}.ep-choice-empty{padding:12px;color:var(--muted)}
 .journal-picker[open],.easy-app-settings[open]{max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 16px);overscroll-behavior:contain}
 @media(max-height:500px){.ep-choice-dialog{max-height:90dvh}.journal-scroll{padding-bottom:32px}}
 
@@ -1666,7 +1728,7 @@ html,body{touch-action:pan-x pan-y pinch-zoom}.ep-choice-dialog,.ep-question-dia
 .journal-day-head .journal-log-actions{flex-wrap:wrap}
 .journal-day-head:has(#journal-return-today:not([hidden])){grid-template-columns:minmax(0,1fr)}
 .journal-day-head:has(#journal-return-today:not([hidden])) .journal-log-actions{justify-content:flex-start}
-.plan-move-row .plan-move-tile{min-width:0;grid-template-columns:minmax(0,1fr) auto 16px}
+.plan-move-row .plan-move-tile{min-width:0;grid-template-columns:minmax(0,1fr) auto}
 .plan-move-count{max-width:8em;white-space:normal;overflow-wrap:anywhere}
 .journal-picker-head{flex-wrap:wrap;min-width:0}
 .journal-picker-head h2{min-width:0;flex:1 1 100px;overflow-wrap:anywhere;line-height:1.4}
@@ -1766,7 +1828,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 .journal-entry{padding-bottom:16px}
 .ep-today-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:2px}
 .journal-day-head:not(:has(#journal-today-title:not([hidden]))):not(:has(#journal-log-date:not([hidden]))):not(:has(#journal-heading:not([hidden]))){margin:0}
-#journal-source-label{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left;padding:2px 0;min-height:var(--ep-tap)}
+#journal-source-label{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left;padding:2px 0;min-height:var(--ep-tap);display:inline-flex;align-items:center;gap:4px}
 .plan-more-actions>summary,.journal-compact-more>summary,.plan-add-more>summary,.measure-more>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--muted);font-size:var(--ep-meta-size);font-weight:600}
 .plan-more-actions>button{width:100%;min-height:44px;margin-top:4px}
 .measure-metric-select{min-height:var(--ep-tap);padding:6px 10px;border-radius:var(--ep-control-radius);border:1px solid var(--line);background:var(--surface);color:inherit;font-size:var(--ep-body-size)}
@@ -1834,17 +1896,29 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 /* Overview labels remain readable; inactive stations retain geometry and hit targets. */
 #map[data-detail-level=overview] .equipment.ep-switch-muted text{opacity:0}
 #map[data-detail-level=overview] #floor-plan text.ep-map-structure{opacity:0}
+
+/* One icon system: all interface glyph sizes are declared here. */
+:root{--ep-icon-detail:16px;--ep-icon-action:20px;--ep-icon-nav:24px}
+.ep-icon{display:inline-block;width:var(--ep-icon-action);height:var(--ep-icon-action);flex:none;vertical-align:middle;pointer-events:none}
+.ep-icon[data-size=detail]{width:var(--ep-icon-detail);height:var(--ep-icon-detail)}
+.ep-icon[data-size=nav]{width:var(--ep-icon-nav);height:var(--ep-icon-nav)}
+#easy-close-settings,#journal-calendar-prev,#journal-calendar-next,#health-prev,#health-next,.journal-step{min-width:var(--ep-tap);min-height:var(--ep-tap);display:inline-flex;align-items:center;justify-content:center}
+#journal-source-label:disabled{color:var(--muted)}
+.plan-move-row .plan-move-tile:has(>.ep-icon[data-ep-icon=check]){grid-template-columns:minmax(0,1fr) auto var(--ep-icon-detail)}
+.plan-move-tile>.ep-icon[data-ep-icon=check]{color:var(--color-success);justify-self:center}
+.ep-choice-option>.ep-icon{color:var(--accent-link)}
+.ep-food-menu>summary,.ep-person-actions>summary{min-width:var(--ep-tap);min-height:var(--ep-tap);display:grid;place-items:center}
   </style>
 </head>
 <body>
   <div class="app">
     <header class="header">
-      <div class="easy-title-row"><button id="easy-map-back" type="button" class="ep-icon-button" hidden aria-label="返回上一级"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><button type="button" id="easy-finish-recording" class="ep-icon-button" hidden aria-label="返回上一级"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><div class="easy-page-heading"><p id="easy-page-subtitle" class="easy-page-subtitle"></p><h1 id="easy-page-title">训练</h1></div><div class="easy-header-actions"><button id="view-map" type="button" aria-controls="map-panel" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15"/></svg><span>地图</span></button><button type="button" id="easy-person-avatar" class="easy-person-avatar" aria-label="切换训练人">＋</button><button type="button" id="easy-sync-summary" class="easy-sync-summary" aria-label="训练与体测同步详情">同步未确认</button><button type="button" id="easy-person-menu" class="easy-person-menu" aria-label="人员与设置菜单" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button></div></div>
+      <div class="easy-title-row"><button id="easy-map-back" type="button" class="ep-icon-button" hidden aria-label="返回上一级"><svg class="ep-icon" data-ep-icon="chevron-left" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6" /></svg></button><button type="button" id="easy-finish-recording" class="ep-icon-button" hidden aria-label="返回上一级"><svg class="ep-icon" data-ep-icon="chevron-left" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6" /></svg></button><div class="easy-page-heading"><p id="easy-page-subtitle" class="easy-page-subtitle"></p><h1 id="easy-page-title">训练</h1></div><div class="easy-header-actions"><button id="view-map" type="button" aria-controls="map-panel" aria-pressed="true"><svg class="ep-icon" data-ep-icon="map" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z" /><path d="M15 5.764v15" /><path d="M9 3.236v15" /></svg><span>地图</span></button><button type="button" id="easy-person-avatar" class="easy-person-avatar" aria-label="切换训练人"><svg class="ep-icon" data-ep-icon="plus" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14" /><path d="M12 5v14" /></svg></button><button type="button" id="easy-sync-summary" class="easy-sync-summary" aria-label="训练与体测同步详情">同步未确认</button><button type="button" id="easy-person-menu" class="easy-person-menu" aria-label="人员与设置菜单" aria-haspopup="dialog"><svg class="ep-icon" data-ep-icon="chevron-down" data-size="detail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg></button></div></div>
       <nav id="easy-training-tabs" class="easy-training-tabs" aria-label="训练页面"><button type="button" id="easy-training-today" aria-pressed="true">今日训练</button><button id="view-plan" type="button" aria-controls="journal" aria-pressed="false"><span>每周计划</span></button></nav>
       <nav class="view-switch" aria-label="健身房功能">
-        <button id="view-health" type="button" aria-controls="journal" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v18M20 3c-3 2-5 5-5 9h5M20 3v18"/></svg><span>营养</span></button>
-        <button id="view-journal" type="button" aria-controls="journal" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="9" width="4" height="6" rx="1"/><rect x="17" y="9" width="4" height="6" rx="1"/><path d="M7 12h10M2 12h1m18 0h1M8 7v10m8-10v10"/></svg><span>训练</span></button>
-        <button id="view-data" type="button" aria-controls="journal" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V4m0 16h16M8 16v-4m5 4V7m5 9v-6"/></svg><span>数据</span></button>
+        <button id="view-health" type="button" aria-controls="journal" aria-pressed="false"><svg class="ep-icon" data-ep-icon="utensils" data-size="nav" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" /><path d="M7 2v20" /><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" /></svg><span>营养</span></button>
+        <button id="view-journal" type="button" aria-controls="journal" aria-pressed="false"><svg class="ep-icon" data-ep-icon="training" data-size="nav" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="5.5" width="4" height="13" rx="1.7" /><rect x="16" y="5.5" width="4" height="13" rx="1.7" /><path d="M8 12h8M2 12h2M20 12h2" /></svg><span>训练</span></button>
+        <button id="view-data" type="button" aria-controls="journal" aria-pressed="false"><svg class="ep-icon" data-ep-icon="chart-no-axes-column-increasing" data-size="nav" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><line x1="12" x2="12" y1="20" y2="10" /><line x1="18" x2="18" y1="20" y2="4" /><line x1="6" x2="6" y1="20" y2="16" /></svg><span>数据</span></button>
       </nav>
     </header>
     <div id="easy-update-notice" class="easy-update-notice" role="status" hidden><span id="easy-update-message"></span><button type="button" id="easy-update-action">更新</button></div>
@@ -1852,10 +1926,10 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       <section id="map-panel" class="map-panel" aria-label="器械地图">
         <div class="map-search">
           <form class="search" id="search-form" role="search" autocomplete="off">
-            <svg class="search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></svg>
+            <svg class="ep-icon search-icon" data-ep-icon="search" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
             <input id="search" type="search" placeholder="搜索器械或动作" aria-label="搜索器械、部位或编号" aria-controls="search-results" enterkeyhint="search">
           </form>
-          <button id="map-filter-toggle" class="journal-quiet ep-icon-button" type="button" aria-label="按部位查找或浏览全部器械" aria-controls="category-filters" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg></button>
+          <button id="map-filter-toggle" class="journal-quiet ep-icon-button" type="button" aria-label="按部位查找或浏览全部器械" aria-controls="category-filters" aria-expanded="false"><svg class="ep-icon" data-ep-icon="list-filter" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h18" /><path d="M7 12h10" /><path d="M10 18h4" /></svg></button>
           <div id="category-filters" class="category-filters" aria-label="按部位查找" hidden></div>
           <div id="map-filter-summary" class="map-info-row" hidden>
             <span id="map-filter-count" role="status"></span>
@@ -2341,10 +2415,10 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
           <div class="map-controls" id="map-controls">
             
             <div class="map-control-buttons">
-              <button id="zoom-out" type="button" aria-label="缩小地图">−</button>
-              <button id="zoom-in" type="button" aria-label="放大地图">+</button>
+              <button id="zoom-out" type="button" aria-label="缩小地图"><svg class="ep-icon" data-ep-icon="minus" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14" /></svg></button>
+              <button id="zoom-in" type="button" aria-label="放大地图"><svg class="ep-icon" data-ep-icon="plus" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14" /><path d="M12 5v14" /></svg></button>
               <button id="reset-map" type="button" aria-label="全图">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg>
+                <svg class="ep-icon" data-ep-icon="scan" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 7V5a2 2 0 0 1 2-2h2" /><path d="M17 3h2a2 2 0 0 1 2 2v2" /><path d="M21 17v2a2 2 0 0 1-2 2h-2" /><path d="M7 21H5a2 2 0 0 1-2-2v-2" /></svg>
               </button>
             </div>
           </div>
@@ -2361,7 +2435,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
                   <p id="details-record-context" class="map-record-context journal-history-meta" hidden></p>
                 </div>
                 <button id="close-details" type="button" aria-label="关闭器械详情">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+                  <svg class="ep-icon" data-ep-icon="x" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
                 </button>
               </div>
               <p id="details-switch-note" class="journal-history-meta" role="status" hidden></p>
@@ -2383,9 +2457,9 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
               </details>
             </div>
             <div class="details-footer">
-              <button class="details-nav" id="details-prev" type="button" aria-label="上一台器械" hidden>‹</button>
+              <button class="details-nav" id="details-prev" type="button" aria-label="上一台器械" hidden><svg class="ep-icon" data-ep-icon="chevron-left" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6" /></svg></button>
               <button class="primary-button" id="record-equipment" type="button">记录训练</button>
-              <button class="details-nav" id="details-next" type="button" aria-label="下一台器械" hidden>›</button>
+              <button class="details-nav" id="details-next" type="button" aria-label="下一台器械" hidden><svg class="ep-icon" data-ep-icon="chevron-right" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6" /></svg></button>
             </div>
           </section>
         </div>
@@ -2394,7 +2468,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
     </main>
   </div>
   <dialog id="easy-settings-dialog" class="journal-picker easy-app-settings" aria-labelledby="easy-settings-title">
-    <div class="journal-picker-head"><h2 id="easy-settings-title">设置</h2><button type="button" class="journal-quiet" id="easy-close-settings" aria-label="关闭设置">×</button></div>
+    <div class="journal-picker-head"><h2 id="easy-settings-title">设置</h2><button type="button" class="journal-quiet" id="easy-close-settings" aria-label="关闭设置"><svg class="ep-icon" data-ep-icon="x" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg></button></div>
     <div class="easy-settings-scroll" id="easy-settings-scroll">
     <section class="journal-card"><h3>外观</h3><div class="easy-pref-row"><label for="easy-theme">主题</label><select id="easy-theme"><option value="light">浅色</option><option value="dark">深色</option><option value="system">跟随系统</option></select></div><div class="easy-pref-row"><label for="easy-haptic">震动反馈</label><input id="easy-haptic" type="checkbox" role="switch" aria-label="记录成功时轻震"></div><p class="journal-history-meta" id="easy-haptic-note" hidden></p><div class="easy-pref-row ep-delight-pref"><label for="easy-delight">庆祝动效</label><input id="easy-delight" type="checkbox" role="switch" checked aria-label="庆祝动效"></div></section>
     <section class="journal-card"><details id="easy-diagnostic-panel"><summary>诊断与恢复</summary><p class="journal-history-meta">报告仅包含技术状态，不包含训练明细、姓名、访问口令或密钥。</p><pre id="easy-diagnostic-report" class="easy-diagnostic-report"></pre><div class="journal-actions"><button type="button" class="journal-quiet" id="easy-diagnostic-refresh">刷新</button><button type="button" class="journal-quiet" id="easy-diagnostic-copy">复制报告</button><button type="button" class="journal-quiet" id="easy-recover">恢复稳定版</button><button type="button" class="journal-quiet" id="easy-persist">申请持久存储</button></div><p id="easy-diagnostic-status" role="status" class="journal-history-meta"></p></details></section>
@@ -5124,7 +5198,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
         target.placeholder = '次数或说明';
         target.value = targetSets(move)!=null?String(move.target??'').replace(/^\d+\s*组\s*[×xX·]?\s*/,''):String(move.target??'');
         target.dataset.editMoveIdx = String(idx);
-        const del = node('button', 'ep-icon-button', '×');del.setAttribute('aria-label','移除'+move.name);
+        const del = node('button', 'ep-icon-button');window.EasyIcons.set(del,'circle-minus');del.classList.add('ep-delete-action');del.setAttribute('aria-label','移除'+move.name);
         del.type = 'button';
         del.dataset.removeMoveIdx = String(idx);
         const count=node('input');count.type='number';count.min='1';count.max='99';count.step='1';count.value=targetSets(move)??'';count.placeholder='组数';count.setAttribute('aria-label',move.name+'目标组数');count.dataset.editSetsIdx=String(idx);target.setAttribute('aria-label',move.name+'训练目标说明');row.append(count,target, del);
@@ -5813,9 +5887,9 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       <dialog class="journal-picker journal-profile-manager" id="journal-profile-manager" aria-labelledby="journal-profile-manager-title">
         <div class="journal-picker-head">
           <h2 id="journal-profile-manager-title">训练人</h2>
-          <button class="ep-icon-button" type="button" id="journal-close-profiles" aria-label="关闭">×</button>
+          <button class="ep-icon-button" type="button" id="journal-close-profiles" aria-label="关闭"><svg class="ep-icon" data-ep-icon="x" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg></button>
         </div>
-        <div id="journal-profile-list"></div><button type="button" class="journal-quiet ep-add-person" id="journal-add-profile">＋ 添加训练人</button><details id="journal-inactive-profiles" hidden><summary>旧档案与归档人员</summary><div id="journal-inactive-list"></div><button type="button" class="journal-quiet ep-delete-action" id="journal-clean-inactive">清理旧档案及记录</button></details>
+        <div id="journal-profile-list"></div><button type="button" class="journal-quiet ep-add-person" id="journal-add-profile"><svg class="ep-icon" data-ep-icon="plus" data-size="detail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14" /><path d="M12 5v14" /></svg>添加训练人</button><details id="journal-inactive-profiles" hidden><summary>旧档案与归档人员</summary><div id="journal-inactive-list"></div><button type="button" class="journal-quiet ep-delete-action" id="journal-clean-inactive">清理旧档案及记录</button></details>
         <form class="journal-inline-form" id="journal-profile-form" hidden>
           <label for="journal-profile-name">姓名</label>
           <input type="text" id="journal-profile-name" maxlength="24" required>
@@ -5852,7 +5926,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
           </div>
         </div>
         <section id="journal-plan-banner" class="journal-plan-banner" aria-label="当天训练计划" hidden></section>
-        <div class="ep-extra-action"><button class="journal-quiet ep-text-action" id="journal-open-picker" type="button" aria-haspopup="dialog"><span aria-hidden="true" class="ep-plus"></span>添加动作</button><details class="ep-warmup" id="journal-warmup" hidden><summary class="ep-warmup-bar" id="journal-warmup-summary">热身建议</summary><ul id="journal-warmup-list" class="ep-warmup-list"></ul></details></div>
+        <div class="ep-extra-action"><button class="journal-quiet ep-text-action" id="journal-open-picker" type="button" aria-haspopup="dialog"><svg class="ep-icon" data-ep-icon="plus" data-size="detail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14" /><path d="M12 5v14" /></svg>添加动作</button><details class="ep-warmup" id="journal-warmup" hidden><summary class="ep-warmup-bar" id="journal-warmup-summary">热身建议</summary><ul id="journal-warmup-list" class="ep-warmup-list"></ul></details></div>
         <section id="journal-sport-entry" class="journal-card journal-sport-entry" aria-labelledby="journal-sport-heading" hidden>
           <div class="journal-card-head">
             <div>
@@ -5872,9 +5946,9 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
             <div class="journal-field">
               <label for="journal-sport-duration">时长（分钟） <small>选填</small></label>
               <div class="journal-plusminus">
-                <button type="button" data-sport-adjust="-10" aria-label="减少 10 分钟">−</button>
+                <button type="button" data-sport-adjust="-10" aria-label="减少 10 分钟"><svg class="ep-icon" data-ep-icon="minus" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14" /></svg></button>
                 <input type="number" id="journal-sport-duration" min="1" max="600" step="1" inputmode="numeric" placeholder="60">
-                <button type="button" data-sport-adjust="10" aria-label="增加 10 分钟">＋</button>
+                <button type="button" data-sport-adjust="10" aria-label="增加 10 分钟"><svg class="ep-icon" data-ep-icon="plus" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14" /><path d="M12 5v14" /></svg></button>
               </div>
             </div>
             <details class="journal-compact-more" id="journal-sport-more">
@@ -5911,7 +5985,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
               <button type="button" class="journal-quiet ep-alt-switch" id="journal-alt-switch" hidden></button>
               <p class="journal-history-meta" id="journal-edit-label" hidden></p>
             </div>
-            <div class="ep-active-goal"><span class="journal-badge" id="journal-active-count"></span><button type="button" class="journal-quiet" id="journal-add-one" hidden>＋ 加一组</button></div>
+            <div class="ep-active-goal"><span class="journal-badge" id="journal-active-count"></span><button type="button" class="journal-quiet" id="journal-add-one" hidden><svg class="ep-icon" data-ep-icon="plus" data-size="detail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14" /><path d="M12 5v14" /></svg>加一组</button></div>
           </div>
           <section class="journal-last" id="journal-last" aria-label="上次训练"></section>
           <form class="journal-form" id="journal-set-form" hidden>
@@ -5932,17 +6006,17 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
               <div class="journal-field" id="journal-weight-field">
                 <label for="journal-weight"><span id="journal-weight-label">重量（kg）</span></label>
                 <div class="journal-plusminus">
-                  <button type="button" aria-label="减轻重量" data-adjust="weight" data-direction="-1">−</button>
+                  <button type="button" aria-label="减轻重量" data-adjust="weight" data-direction="-1"><svg class="ep-icon" data-ep-icon="minus" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14" /></svg></button>
                   <input id="journal-weight" type="number" min="0" max="2000" step="0.01" inputmode="decimal" placeholder="—">
-                  <button type="button" aria-label="增加重量" data-adjust="weight" data-direction="1">+</button>
+                  <button type="button" aria-label="增加重量" data-adjust="weight" data-direction="1"><svg class="ep-icon" data-ep-icon="plus" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14" /><path d="M12 5v14" /></svg></button>
                 </div>
               </div>
               <div class="journal-field">
                 <label for="journal-reps"><span id="journal-reps-label">次数</span></label>
                 <div class="journal-plusminus">
-                  <button type="button" aria-label="减少次数" data-adjust="reps" data-direction="-1">−</button>
+                  <button type="button" aria-label="减少次数" data-adjust="reps" data-direction="-1"><svg class="ep-icon" data-ep-icon="minus" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14" /></svg></button>
                   <input id="journal-reps" type="number" min="1" max="999" step="1" inputmode="numeric" placeholder="—">
-                  <button type="button" aria-label="增加次数" data-adjust="reps" data-direction="1">+</button>
+                  <button type="button" aria-label="增加次数" data-adjust="reps" data-direction="1"><svg class="ep-icon" data-ep-icon="plus" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14" /><path d="M12 5v14" /></svg></button>
                 </div>
               </div>
             </div>
@@ -5979,12 +6053,12 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
         <details class="journal-card" id="journal-health-insights"><summary>健康趋势</summary><div id="health-data-date-row" class="health-date-line"><label for="health-data-date">补录日期</label><input type="date" id="health-data-date"><button id="health-data-today" class="journal-quiet" type="button">今天</button></div><p id="health-data-feedback" class="journal-history-meta" role="status"></p></details>
         <details class="journal-calendar-wrap" id="journal-calendar-wrap"><summary>训练日历</summary><section class="journal-calendar" aria-label="训练月历">
           <div class="journal-calendar-head">
-            <button class="journal-quiet" id="journal-calendar-prev" type="button" aria-label="上个月">‹</button>
+            <button class="journal-quiet" id="journal-calendar-prev" type="button" aria-label="上个月"><svg class="ep-icon" data-ep-icon="chevron-left" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6" /></svg></button>
             <div class="journal-calendar-selects">
               <select id="journal-calendar-year" aria-label="训练年份"></select>
               <select id="journal-calendar-month" aria-label="训练月份"></select>
             </div>
-            <button class="journal-quiet" id="journal-calendar-next" type="button" aria-label="下个月">›</button>
+            <button class="journal-quiet" id="journal-calendar-next" type="button" aria-label="下个月"><svg class="ep-icon" data-ep-icon="chevron-right" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6" /></svg></button>
           </div>
           <div id="journal-calendar-days" class="journal-calendar-days" role="group" aria-label="按日查看训练记录"></div>
           <p class="journal-calendar-legend"><span>● 力量训练</span><span class="legend-sport">◆ 其它运动</span><span>灰 · 无记录</span></p>
@@ -5992,9 +6066,9 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
         <div class="journal-card-head journal-history-day">
           <p class="journal-history-meta" id="journal-summary" aria-live="polite"></p>
           <div class="journal-actions">
-            <button class="journal-quiet journal-step" id="journal-history-prev" type="button" aria-label="上一次训练日">‹</button>
-            <button class="journal-quiet journal-step" id="journal-history-next" type="button" aria-label="下一次训练日">›</button>
-            <button class="journal-quiet" id="journal-backfill" type="button" aria-label="补记这一天">＋ 记录</button>
+            <button class="journal-quiet journal-step" id="journal-history-prev" type="button" aria-label="上一次训练日"><svg class="ep-icon" data-ep-icon="chevron-left" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6" /></svg></button>
+            <button class="journal-quiet journal-step" id="journal-history-next" type="button" aria-label="下一次训练日"><svg class="ep-icon" data-ep-icon="chevron-right" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6" /></svg></button>
+            <button class="journal-quiet" id="journal-backfill" type="button" aria-label="补记这一天"><svg class="ep-icon" data-ep-icon="plus" data-size="detail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14" /><path d="M12 5v14" /></svg>记录</button>
           </div>
         </div>
         <div class="journal-history-filters">
@@ -6027,11 +6101,11 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
           <h2 id="journal-picker-heading">选择动作</h2>
           <button class="journal-quiet" id="journal-close-picker" type="button" aria-label="关闭动作列表">关闭</button>
         </div>
-        <button class="journal-quiet" id="journal-open-sport" type="button">＋ 其它运动</button>
+        <button class="journal-quiet" id="journal-open-sport" type="button"><svg class="ep-icon" data-ep-icon="plus" data-size="detail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14" /><path d="M12 5v14" /></svg>其它运动</button>
         <input id="journal-movement-search" type="search" placeholder="搜索动作或器械" aria-label="搜索动作或器械">
         <div class="journal-picker-list" id="journal-picker-list"></div>
         <div class="journal-picker-footer">
-          <button class="journal-quiet" id="journal-add-movement" type="button" aria-expanded="false" aria-controls="journal-movement-form">＋ 自定义动作</button>
+          <button class="journal-quiet" id="journal-add-movement" type="button" aria-expanded="false" aria-controls="journal-movement-form"><svg class="ep-icon" data-ep-icon="plus" data-size="detail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14" /><path d="M12 5v14" /></svg>自定义动作</button>
           <form class="journal-inline-form" id="journal-movement-form" hidden>
             <label for="journal-movement-name">动作名称</label>
             <input type="text" id="journal-movement-name" maxlength="48" placeholder="例如上斜哑铃卧推" required>
@@ -6077,7 +6151,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       </dialog>
       <footer class="journal-person-dock" id="journal-person-dock" aria-label="训练人">
         <div id="journal-profile" class="journal-profile-choices" role="group" aria-label="选择训练人"></div>
-        <button class="journal-quiet journal-people-manage" type="button" id="journal-manage-profiles" aria-label="添加或管理训练人" aria-haspopup="dialog">＋<span>管理</span></button>
+        <button class="journal-quiet journal-people-manage" type="button" id="journal-manage-profiles" aria-label="添加或管理训练人" aria-haspopup="dialog"><svg class="ep-icon" data-ep-icon="plus" data-size="detail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14" /><path d="M12 5v14" /></svg><span>管理</span></button>
       </footer> `;
 
     const scroll = node('div', 'journal-scroll');
@@ -6110,7 +6184,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
     peopleDialog.className='journal-picker easy-person-picker';
     peopleDialog.id='journal-person-switcher';
     peopleDialog.setAttribute('aria-label','切换训练人');
-    peopleDialog.innerHTML='<div class="journal-picker-head"><h2>训练人</h2><button type="button" class="ep-icon-button" data-close-people aria-label="关闭">×</button></div><div id="journal-person-list" class="easy-person-list"></div><button type="button" class="ep-text-action" data-manage-people>管理训练人</button><button type="button" id="easy-open-settings" class="ep-text-action" aria-label="软件设置与版本">设置</button>';
+    peopleDialog.innerHTML='<div class="journal-picker-head"><h2>训练人</h2><button type="button" class="ep-icon-button" data-close-people aria-label="关闭"><svg class="ep-icon" data-ep-icon="x" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg></button></div><div id="journal-person-list" class="easy-person-list"></div><button type="button" class="ep-text-action" data-manage-people>管理训练人</button><button type="button" id="easy-open-settings" class="ep-text-action" aria-label="软件设置与版本">设置</button>';
     document.body.append(peopleDialog);
     let residentIds=[],recentPeople=[];try{const saved=readConvenience()['recent-people'];if(Array.isArray(saved))recentPeople=saved.filter(v=>typeof v==='string').slice(0,30);}catch{}
     function showPeople(){if(savingSet||savingSport||pendingCount)return;renderPeopleList();if(!peopleDialog.open)peopleDialog.showModal();}
@@ -6284,11 +6358,11 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       root.innerHTML = `
         <section class="journal-card health-card">
           <div class="journal-card-head"><div><h2 id="journal-health-title" class="ep-visually-hidden">营养</h2><p class="journal-history-meta" id="health-person" hidden></p></div><span class="journal-badge">健康仅本机</span></div>
-          <div class="health-date-line"><button type="button" class="journal-quiet" id="health-prev" aria-label="上一天">‹</button><input id="health-day" aria-label="健康记录日期" type="date"><button type="button" class="journal-quiet" id="health-next" aria-label="下一天">›</button><button type="button" class="journal-quiet" id="health-today">今天</button></div>
+          <div class="health-date-line"><button type="button" class="journal-quiet" id="health-prev" aria-label="上一天"><svg class="ep-icon" data-ep-icon="chevron-left" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6" /></svg></button><input id="health-day" aria-label="健康记录日期" type="date"><button type="button" class="journal-quiet" id="health-next" aria-label="下一天"><svg class="ep-icon" data-ep-icon="chevron-right" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6" /></svg></button><button type="button" class="journal-quiet" id="health-today">今天</button></div>
           
           
           <p id="health-activity-today" class="journal-history-meta" hidden></p>
-          <div class="health-quick-nav" aria-label="身体记录" hidden><button type="button" class="journal-quiet" id="health-quick-body">记身体数据<span class="ep-chevron" aria-hidden="true"></span></button></div>
+          <div class="health-quick-nav" aria-label="身体记录" hidden><button type="button" class="journal-quiet" id="health-quick-body">记身体数据<svg class="ep-icon" data-ep-icon="chevron-right" data-size="detail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6" /></svg></button></div>
           <p id="health-error" class="journal-feedback" role="status"></p><div id="health-toast" class="health-toast" aria-hidden="true" hidden></div>
           <details id="health-settings"><summary>个人目标</summary>
             <form id="health-profile" class="health-fields">
@@ -6321,7 +6395,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
           <div id="health-summary" class="health-summary" aria-live="polite"></div><div id="health-recent-chips" class="health-recent-chips" aria-label="常吃"></div>
           <div id="health-meals"></div><button type="button" class="journal-quiet" id="health-undo-meal" disabled hidden >撤销</button>
           
-          <details id="health-food-details" class="health-add-food"><summary><span class="ep-text-action"><span aria-hidden="true" class="ep-plus"></span>添加食物</span></summary><div id="health-macros-extra" class="health-summary health-secondary-metrics" aria-label="其他营养指标"></div><details class="health-compact-detail" id="health-food-library"><summary>常用食物与组合</summary><div class="health-fields"><button type="button" class="journal-quiet health-wide" id="health-copy-meals" hidden>复用昨日饮食</button><label>最近食物<select id="health-recent"><option value="">选择食物</option></select></label><label>收藏组合<select id="health-favorite"><option value="">选择组合</option></select></label><button type="button" class="journal-quiet" id="health-use-favorite">添加收藏组合</button><button type="button" class="journal-quiet" id="health-save-favorite">收藏当天组合</button></div></details><form id="health-food-form" class="health-fields">
+          <details id="health-food-details" class="health-add-food"><summary><span class="ep-text-action"><svg class="ep-icon" data-ep-icon="plus" data-size="detail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14" /><path d="M12 5v14" /></svg>添加食物</span></summary><div id="health-macros-extra" class="health-summary health-secondary-metrics" aria-label="其他营养指标"></div><details class="health-compact-detail" id="health-food-library"><summary>常用食物与组合</summary><div class="health-fields"><button type="button" class="journal-quiet health-wide" id="health-copy-meals" hidden>复用昨日饮食</button><label>最近食物<select id="health-recent"><option value="">选择食物</option></select></label><label>收藏组合<select id="health-favorite"><option value="">选择组合</option></select></label><button type="button" class="journal-quiet" id="health-use-favorite">添加收藏组合</button><button type="button" class="journal-quiet" id="health-save-favorite">收藏当天组合</button></div></details><form id="health-food-form" class="health-fields">
             <label class="health-wide">名称<input id="health-food-name" maxlength="80" placeholder="如牛奶、鸡腿饭" required></label>
             <label>餐次<select id="health-food-meal"><option>早餐</option><option>午餐</option><option>晚餐</option><option>加餐</option></select></label>
             <label>计量单位<select id="health-food-unit"><option value="100g">每100克</option><option value="portion">每份</option><option value="bottle">每瓶</option><option value="scoop">每勺</option></select></label>
@@ -6601,13 +6675,13 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       function renderMeals(){
         const list=el('meals');list.replaceChildren();
         for(const meal of ['早餐','午餐','晚餐','加餐']){
-          const group=meals().filter(f=>f.meal===meal),head=node('div','health-meal-head');const mealLabel=node('div','ep-meal-label');mealLabel.append(node('h4','health-meal-heading',meal));if(group.length)mealLabel.append(node('small','journal-history-meta',fmt(totalMeals(group).energy)+' kcal'));head.append(mealLabel);const add=node('button','journal-quiet ep-meal-add');add.append(node('span','ep-plus'));add.type='button';add.setAttribute('aria-label','记录'+meal);add.addEventListener('click',async()=>{const key=manualKey(),draft=JSON.stringify(foodDrafts.get(key)??null);if(editingFood&&!await window.EasyInteraction.confirm('当前正在编辑餐食，是否放弃未保存的修改？'))return;if(manualKey()!==key||JSON.stringify(foodDrafts.get(key)??null)!==draft)return;if(editingFood||!foodDrafts.has(key))resetFood();el('food-meal').value=meal;el('food-details').open=true;rememberFood();window.EasyViewport.focus(el('food-name'));});head.append(add);list.append(head);
+          const group=meals().filter(f=>f.meal===meal),head=node('div','health-meal-head');const mealLabel=node('div','ep-meal-label');mealLabel.append(node('h4','health-meal-heading',meal));if(group.length)mealLabel.append(node('small','journal-history-meta',fmt(totalMeals(group).energy)+' kcal'));head.append(mealLabel);const add=node('button','journal-quiet ep-meal-add');add.append(window.EasyIcons.node('plus'));add.type='button';add.setAttribute('aria-label','记录'+meal);add.addEventListener('click',async()=>{const key=manualKey(),draft=JSON.stringify(foodDrafts.get(key)??null);if(editingFood&&!await window.EasyInteraction.confirm('当前正在编辑餐食，是否放弃未保存的修改？'))return;if(manualKey()!==key||JSON.stringify(foodDrafts.get(key)??null)!==draft)return;if(editingFood||!foodDrafts.has(key))resetFood();el('food-meal').value=meal;el('food-details').open=true;rememberFood();window.EasyViewport.focus(el('food-name'));});head.append(add);list.append(head);
           for(const f of group){
             const wrap=node('div','health-meal-row'),left=node('div'),actions=node('div','journal-actions');
             left.append(node('strong',null,f.name),node('p','journal-history-meta',fmt(f.quantity)+' '+({'100g':'g',portion:'份',bottle:'瓶',scoop:'勺'}[f.unit]||'份')+' · '+fmt(totalMeals([f]).energy)+' kcal'+(f.source==='estimate'?' · 估算':'')));
             for(const [label,fn] of [['编辑',()=>fillFood(f,true)],['删除',async()=>{if(await updateMeals(meals().filter(x=>x.id!==f.id)))message('餐食已删除，可撤销。');}]]){
               const btn=node('button','journal-quiet',label);btn.type='button';btn.addEventListener('click',fn);actions.append(btn);
-            }const menu=node('details','ep-food-menu');const summary=node('summary',null,'⋯');summary.setAttribute('aria-label','管理 '+f.name);menu.append(summary,actions);wrap.append(left,menu);list.append(wrap);
+            }const menu=node('details','ep-food-menu');const summary=node('summary');summary.append(window.EasyIcons.node('ellipsis'));summary.setAttribute('aria-label','管理 '+f.name);menu.append(summary,actions);wrap.append(left,menu);list.append(wrap);
           }
         }
         el('copy-meals').hidden=!(records()[shiftDate(healthDate,-1)]?.meals?.length);
@@ -6844,7 +6918,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 
     function renderOptions() {
       const profiles = activeProfiles();
-      avatar.textContent=person()?.name??'＋';
+      if(person())avatar.textContent=person().name;else window.EasyIcons.set(avatar,'plus');
       avatar.setAttribute('aria-label','当前训练人 '+(person()?.name??'未选择')+'，点击快速切换，长按打开人员与设置');
       if(peopleDialog.open)renderPeopleList();
       const activeIds=new Set(profiles.map(p=>p.id));
@@ -6901,7 +6975,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
           actions.append(rowButton('编辑', 'renameProfile', profile.id));
           actions.append(rowButton('归档', 'toggleProfile', profile.id));
         }
-        if(legacy||profile.archived){row.append(actions);inactive.append(row);inactiveCount++;}else{const menu=node('details','ep-person-actions'),summary=node('summary',null,'⋯');summary.setAttribute('aria-label','管理 '+profile.name);menu.append(summary,actions);row.append(menu);list.append(row);}
+        if(legacy||profile.archived){row.append(actions);inactive.append(row);inactiveCount++;}else{const menu=node('details','ep-person-actions'),summary=node('summary');summary.append(window.EasyIcons.node('ellipsis'));summary.setAttribute('aria-label','管理 '+profile.name);menu.append(summary,actions);row.append(menu);list.append(row);}
       }
       get('inactive-profiles').hidden=!inactiveCount;
     }
@@ -7375,7 +7449,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       const recentPoint = latestAtPoint ? pointIdOf(latestAtPoint) : '';
       if (recentPoint) possible.set(recentPoint, points.get(recentPoint));
       controls['source-label'].hidden = selectedSet ? !point : !possible.size;
-      controls['source-label'].textContent = point ? `${point.code} ↔` : '选择器械';
+      controls['source-label'].textContent = point ? point.code : '选择器械';if(point&&!selectedSet)controls['source-label'].append(window.EasyIcons.node('arrow-left-right','detail'));
       controls['source-label'].disabled=Boolean(selectedSet);
       controls['source-label'].setAttribute('aria-label',point?`当前器材 ${point.code} ${point.name}，更换器材`:'在地图选择器械');
     }
@@ -7528,7 +7602,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       const extras=[...dayGroups()].filter(([id])=>!plannedIds.has(aliases.get(id)??id));
       const appendExtras=list=>{for(const [id,group] of extras){
         const row=node('div','plan-move-row'),btn=rowButton('', 'resumeMove',id),goal=activeGoal(id),complete=Boolean(goal&&goal.done>=goal.target);row.dataset.complete=String(complete);
-        btn.classList.add('plan-move-tile');btn.setAttribute('aria-pressed',String(id===movementId));const label=node('span','plan-move-label');label.append(node('strong',null,movementName(group.sample)),node('small',null,'加练'));btn.append(label,node('span','plan-move-count',goal?`${goal.actual}/${goal.target}`:`${group.sets.length} 组`),node('span','plan-move-mark',complete?'✓':''));row.append(btn);
+        btn.classList.add('plan-move-tile');btn.setAttribute('aria-pressed',String(id===movementId));const label=node('span','plan-move-label');label.append(node('strong',null,movementName(group.sample)),node('small',null,'加练'));btn.append(label,node('span','plan-move-count',goal?`${goal.actual}/${goal.target}`:`${group.sets.length} 组`),...(complete?[window.EasyIcons.node('check','detail')]:[]));row.append(btn);
         list.append(row);
       }};
       if (plannedMoves.length) {
@@ -7553,14 +7627,14 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
           if(x.move.pointId)btn.dataset.planPoint=x.move.pointId;
           btn.setAttribute('aria-pressed',String(movementId===(aliases.get(x.move.id)??x.move.id)||movementId===(aliases.get(x.move.altId)??x.move.altId)));
           const complete=x.planned!==null&&x.done>=x.planned;row.dataset.complete=String(complete);
-          const check=node('span','plan-move-mark',complete?'✓':'');check.setAttribute('aria-hidden','true');
+          const check=complete?window.EasyIcons.node('check','detail'):null;
           const label=node('span','plan-move-label');let target=GymPlans.formatTarget(x.move);if(x.planned!==null)target=target.replace(/^\d+\s*组\s*[×xX·]?\s*/,'');if(x.move.altId)target=target.replace(/（可改[^（）]+）|\(可改[^()]+\)/g,'').trim();label.append(node('strong',null,x.move.name));if(target)label.append(node('small',null,target));
           const point=planPointFor(x.move.id,x.move.pointId,journalDate,{fallbackFirst:true});
           
-          btn.append(label,node('span','plan-move-count',x.planned!==null?x.actual+'/'+x.planned:x.actual+' 组'),check);
+          btn.append(label,node('span','plan-move-count',x.planned!==null?x.actual+'/'+x.planned:x.actual+' 组'));if(check)btn.append(check);
           if(complete){btn.setAttribute('aria-label',x.move.name+'，记录组数达到参考目标，'+x.actual+'组');}
           row.append(btn);
-          if(point){const map=node('button','journal-quiet plan-alternate plan-point-link');map.type='button';map.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>';map.dataset.locateToday=x.move.id;map.dataset.locatePoint=point.id;map.setAttribute('aria-label','在地图查看'+x.move.name);map.title=point.code??point.name;row.append(map);}
+          if(point){const map=node('button','journal-quiet plan-alternate plan-point-link');map.type='button';window.EasyIcons.set(map,'map-pin');map.dataset.locateToday=x.move.id;map.dataset.locatePoint=point.id;map.setAttribute('aria-label','在地图查看'+x.move.name);map.title=point.code??point.name;row.append(map);}
           return row;
         };
         if(movementId){
