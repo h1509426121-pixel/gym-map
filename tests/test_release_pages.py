@@ -1,4 +1,5 @@
 import importlib.util,json,unittest
+from unittest.mock import patch
 from pathlib import Path
 spec=importlib.util.spec_from_file_location("pages",Path(__file__).resolve().parents[1]/"ops/pages_release.py")
 p=importlib.util.module_from_spec(spec);spec.loader.exec_module(p)
@@ -29,4 +30,14 @@ class PagesRelease(unittest.TestCase):
         for change in (dict(conclusion="failure"),dict(head_sha="b"*40),dict(event="pull_request"),dict(path="other"),dict(status="in_progress")):
             with self.assertRaises(ValueError):p.validate_run({**run,**change},jobs,s)
         with self.assertRaises(ValueError):p.validate_run(run,[dict(name="regression",conclusion="failure")],s)
+    def test_in_run_promotion_requires_exact_workflow_attempt(self):
+        s="a"*40
+        run=dict(id=42,run_attempt=2,head_sha=s,head_branch="main",path=p.WORKFLOW,event="push",status="in_progress")
+        jobs=[dict(name="regression",status="completed",conclusion="success"),dict(name="Authorized Pages promotion",status="in_progress",conclusion=None)]
+        env=dict(GITHUB_ACTIONS="true",GITHUB_REF="refs/heads/main",GITHUB_SHA=s,GITHUB_RUN_ID="42",GITHUB_RUN_ATTEMPT="2")
+        with patch.dict(p.os.environ,env,clear=True):
+            p.validate_run(run,jobs,s,True)
+            with self.assertRaises(ValueError):p.validate_run({**run,"run_attempt":1},jobs,s,True)
+            with self.assertRaises(ValueError):p.validate_run(run,[{**jobs[0],"conclusion":"failure"},jobs[1]],s,True)
+        with self.assertRaises(ValueError):p.validate_run(run,jobs,s,True)
 if __name__=="__main__":unittest.main()

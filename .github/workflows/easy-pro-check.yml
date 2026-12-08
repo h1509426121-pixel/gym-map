@@ -6,6 +6,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
+  pull-requests: read
 concurrency:
   group: easy-pro-web-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
@@ -20,18 +22,28 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
+      - name: Check exact tested PR tree on main
+        id: proof
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 ops/pr_regression_proof.py
       - name: Verify source syntax and generated page
         run: |
           for f in src/*.js tests/*.mjs; do node --check "$f"; done
           node build.mjs
           git diff --exit-code -- dist/index.html dist/version.json
-          node --test tests/*.test.mjs
+      - name: Unit regression
+        if: steps.proof.outputs.reuse != 'true'
+        run: node --test tests/*.test.mjs
       - name: Verify release metadata and workflow configuration
+        if: steps.proof.outputs.reuse != 'true'
         run: |
           python3 -m unittest discover -s tests -p 'test_release*.py'
           python3 ops/release_checks.py web dist
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 -color .github/workflows/android-release.yml .github/workflows/easy-pro-check.yml
       - name: Cache pinned browser and npm downloads
+        if: steps.proof.outputs.reuse != 'true'
         uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684
         with:
           path: |
@@ -39,11 +51,13 @@ jobs:
             ~/.npm
           key: easy-pro-${{ runner.os }}-${{ runner.arch }}-playwright-1.51.1-shell-v1
       - name: Install browser test runner
+        if: steps.proof.outputs.reuse != 'true'
         id: browser_setup
         run: |
           npm install --no-save --package-lock=false playwright@1.51.1
           npx playwright install --with-deps --only-shell chromium
       - name: Independent mobile and visual/data regressions (parallel)
+        if: steps.proof.outputs.reuse != 'true'
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/ep-baseline" test-artifacts/scheme-c
@@ -71,6 +85,20 @@ jobs:
           path: test-artifacts/
           if-no-files-found: warn
           retention-days: 30
+      - name: Record exact tested PR tree
+        if: github.event_name == 'pull_request'
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python3 -c 'import json,os,subprocess; e=os.environ; print(json.dumps(dict(tree=subprocess.check_output(["git","rev-parse","HEAD^{tree}"],text=True).strip(),pr=int(e["PR_NUMBER"]),head=e["PR_HEAD"],run=int(e["GITHUB_RUN_ID"]),attempt=int(e["GITHUB_RUN_ATTEMPT"]),repository=e["GITHUB_REPOSITORY"])))' > "$RUNNER_TEMP/pr-tree.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: github.event_name == 'pull_request'
+        with:
+          name: pr-regression-tree-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/pr-tree.json
+          if-no-files-found: error
+          retention-days: 7
       - name: Prepare immutable release receipt
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: |
@@ -85,3 +113,28 @@ jobs:
             ${{ runner.temp }}/pages-receipt.json
           if-no-files-found: error
           retention-days: 30
+
+  publish:
+    name: Authorized Pages promotion
+    needs: regression
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Promote verified main through canonical branch path
+        env:
+          GH_TOKEN: ${{ secrets.PAGES_RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::PAGES_RELEASE_TOKEN missing; automatic Pages promotion not enabled."
+            echo 'Automatic promotion not enabled. Use authorized connector promotion.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python3 ops/pages_release.py promote "$GITHUB_RUN_ID" --publish --after-regression
