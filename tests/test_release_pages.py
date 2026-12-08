@@ -30,6 +30,17 @@ class PagesRelease(unittest.TestCase):
         for change in (dict(conclusion="failure"),dict(head_sha="b"*40),dict(event="pull_request"),dict(path="other"),dict(status="in_progress")):
             with self.assertRaises(ValueError):p.validate_run({**run,**change},jobs,s)
         with self.assertRaises(ValueError):p.validate_run(run,[dict(name="regression",conclusion="failure")],s)
+    def test_api_failure_reports_status_without_credentials(self):
+        for status,expected in (("401","invalid or expired"),("403","permission"),("404","resource unavailable")):
+            error=p.subprocess.CalledProcessError(1,["gh"],stderr="gh: sensitive response marker (HTTP "+status+")")
+            with patch.object(p.subprocess,"run",side_effect=error):
+                with self.assertRaises(ValueError) as ctx:p.api("git/ref/heads/main")
+                self.assertIn(expected,str(ctx.exception))
+                self.assertIn("HTTP "+status,str(ctx.exception))
+                self.assertNotIn("sensitive response marker",str(ctx.exception))
+        error=p.subprocess.CalledProcessError(1,["gh"],stderr="sensitive response marker")
+        with patch.object(p.subprocess,"run",side_effect=error):
+            with self.assertRaisesRegex(ValueError,"HTTP unknown"):p.api("git/ref/heads/main")
     def test_missing_authorization_allows_only_verified_manual_fallback(self):
         s="a"*40
         run=dict(head_sha=s,head_branch="main",path=p.WORKFLOW,event="push",status="completed",conclusion="success")

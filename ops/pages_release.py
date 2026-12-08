@@ -63,7 +63,21 @@ def validate_forward(previous,candidate):
 def api(path,method="GET",body=None):
     cmd=["gh","api","--method",method,"repos/"+REPO+"/"+path]
     if body is not None: cmd+=["--input","-"]
-    result=subprocess.run(cmd,input=None if body is None else json.dumps(body),text=True,capture_output=True,check=True)
+    try:
+        result=subprocess.run(cmd,input=None if body is None else json.dumps(body),text=True,capture_output=True,check=True)
+    except subprocess.CalledProcessError as exc:
+        # Print only a recognized HTTP status and fixed guidance, never stderr,
+        # response bodies, headers, environment values or credentials.
+        match=re.search(r"\bHTTP ([1-5][0-9]{2})\b",exc.stderr or "")
+        status=match.group(1) if match else None
+        guidance={
+            "401":"invalid or expired token; verify the stored token",
+            "403":"permission, policy or rate-limit restriction; verify repository access and token permissions",
+            "404":"resource unavailable to this identity; verify repository selection and permissions",
+            "422":"request rejected; inspect current branch or workflow state",
+            "429":"rate limit; do not repeatedly retry",
+        }.get(status,"check GitHub API availability and token configuration")
+        raise ValueError(f"GitHub API {method} failed (HTTP {status or 'unknown'}): {guidance}") from None
     return json.loads(result.stdout) if result.stdout.strip() else None
 
 def head(branch):
