@@ -1641,3 +1641,14 @@ dialog[open].journal-picker,dialog[open].easy-app-settings,dialog[open].ep-choic
 .journal>.journal-backfill-warning strong{min-width:0;overflow-wrap:anywhere}
 .journal>.journal-backfill-warning button{flex:none}
 .journal>.journal-entry-dock{scroll-padding-block:8px;overscroll-behavior:contain}
+
+/* Fullscreen mobile settings own the entire visual viewport. Unlike floating
+   pickers, their safe area is internal padding, not an external height deduction. */
+@media(max-width:40rem){
+ dialog[open].easy-app-settings{
+  position:fixed;inset:var(--ep-viewport-top,0px) 0 auto;
+  width:100%;max-width:none;height:var(--ep-viewport-height,100dvh);max-height:var(--ep-viewport-height,100dvh);
+  margin:0;border:0;border-radius:0;overflow:hidden;
+ }
+ .easy-app-settings>.easy-settings-scroll{overflow-y:auto;overflow-x:hidden;min-height:0;overscroll-behavior:contain}
+}

@@ -66,6 +66,10 @@ async function settings(page,shot){
  await openSettings(page);
  const dialog=page.locator('#easy-settings-dialog');
  await dialog.waitFor({state:'visible'});
+ await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+ const frame=await dialog.evaluate(d=>{const r=d.getBoundingClientRect(),v=visualViewport;return {mobile:matchMedia('(max-width:40rem)').matches,top:r.top,bottom:r.bottom,viewportTop:v.offsetTop,viewportBottom:v.offsetTop+v.height,left:r.left,right:r.right,width:innerWidth};});
+ if(frame.mobile){assert.ok(Math.abs(frame.top-frame.viewportTop)<=2&&Math.abs(frame.bottom-frame.viewportBottom)<=2,'fullscreen settings exposes underlying page: '+JSON.stringify(frame));assert.ok(Math.abs(frame.left)<=2&&Math.abs(frame.right-frame.width)<=2,'settings horizontal gap');}
+
  for(const id of ['easy-diagnostic-panel','easy-trash-panel','easy-snapshot-panel','easy-restore-panel']){
   const detail=page.locator('#'+id);if(await detail.getAttribute('open')===null)await detail.locator('summary').click();
  }
@@ -87,7 +91,7 @@ try{
  await mkdir(OUT,{recursive:true});
  await serve('dist',8765);
  browser=await chromium.launch({headless:true});
- for(const [width,height] of [[320,640],[360,800],[390,844],[430,932]]){
+ for(const [width,height] of [[320,640],[360,740],[360,800],[390,844],[430,932]]){
   const ctx=await context(ROOT,width,height);const page=await ctx.newPage();const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.setDefaultTimeout(10000);await ready(page,ROOT);
