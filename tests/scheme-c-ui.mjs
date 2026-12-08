@@ -329,6 +329,34 @@ try{
    }finally{await ctx.close();}
   });
  }
+ // Verify the dated shared plan and actual leg04 mapping in a browser without altering fixture history.
+ for(const [width,height] of [[360,740],[390,844]]){
+  await checked('confirmed joint schedule '+width+'x'+height,async()=>{
+   const ctx=await context(ROOT,width,height),page=await ctx.newPage();
+   try{
+    await page.clock.setFixedTime(new Date(2026,11,8,12));
+    await ready(page,ROOT);await switchView(page,'journal');
+    for(const actor of ['fixture-a','fixture-b']){
+     await choosePerson(page,actor);await switchView(page,'plan');
+     for(const [day,groups,names] of [['2',[4,4,3,3],['平板杠铃卧推','高位下拉','胸托划船','器械夹胸']],['4',[4,4,4,3],['哈克深蹲','坐姿腿弯举','器械臀桥','坐姿髋外展']],['5',[4,4,3,3],['平板杠铃卧推','坐姿绳索划船','器械侧平举','反向飞鸟']]]){
+      await page.locator('#plan-week-strip [data-weekday="'+day+'"]').click();
+      const rows=page.locator('#plan-moves-list .plan-move-item');assert.equal(await rows.count(),4);
+      for(let i=0;i<4;i++){assert.equal(await rows.nth(i).locator('strong').textContent(),names[i]);assert.ok((await rows.nth(i).textContent()).includes(groups[i]+' 组'));}
+     }
+     await page.locator('#plan-week-strip [data-weekday="4"]').click();
+     await page.locator('#plan-apply-today').click();
+     const locate=page.locator('#journal-plan-banner [data-locate-today="preset:seated-leg-curl"]');
+     assert.equal(await locate.getAttribute('data-locate-point'),'eq-15');
+     await locate.click();await page.locator('#map-panel').waitFor({state:'visible'});
+     assert.equal(await page.locator('#map .is-selected').getAttribute('id'),'eq-15');
+     assert.match(await page.locator('#details-title').textContent(),/坐姿腿弯举/);
+     await page.locator('#view-journal').click();await page.locator('[data-clear-applied]').click();
+    }
+    const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')));
+    assert.deepEqual(saved.sets,[legacy]);assert.equal(saved.plans.length,0);
+   }finally{await ctx.close();}
+  });
+ }
  // The training controls must not occlude the actual inputs at phone heights.
  for(const [width,height] of [[360,740],[390,844]]){
   await checked('recording geometry '+width+'x'+height,async()=>{

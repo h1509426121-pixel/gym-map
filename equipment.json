@@ -538,18 +538,18 @@
       "legacyCodes": [
         "15"
       ],
-      "name": "坐姿腿屈伸机",
+      "name": "坐姿腿弯举机",
       "suggestedMoves": [
-        "leg-extension"
+        "seated-leg-curl"
       ],
       "primaryMuscles": [
-        "股四头肌"
+        "腘绳肌"
       ],
-      "muscleNote": "股四头肌",
+      "muscleNote": "腘绳肌",
       "floor": 2,
       "zone": "B",
       "category": "machine",
-      "nameStatus": "沿用此前识别",
+      "nameStatus": "现场确认",
       "modelStatus": "待核",
       "locationStatus": "示意位置，未实测",
       "bounds": {

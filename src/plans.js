@@ -331,13 +331,43 @@
 
   const standardGroupsFrom='2026-12-08';
   const specialGroupMoves=new Set(['preset:plank','preset:bird-dog','preset:dead-bug']);
-  function getWeekPlan(profile, customDays, {legacyDefaults=false}={}) {
+  // Owner-confirmed joint training schedule for Dec 8–13 only.
+  // Earlier dates and other profiles retain their existing reference plans.
+  // A saved custom day remains authoritative; this is a dated template, not a data migration.
+  const jointWeekStart='2026-12-08', jointWeekEnd='2026-12-13';
+  const jointMove=(id,name,pointId,targetSets,reps)=>({id,name,pointId,targetSets,target:targetSets+' 组 × '+reps+' 次',group:'shared'});
+  const jointBench=()=>({...jointMove('preset:bench-press','平板杠铃卧推','eq-29',4,'8–12'),altId:'preset:machine-chest-press',altName:'坐姿器械推胸'});
+  function confirmedJointWeek(){
+    const note='两人轮换同一器械，各自选重量，保留 1–3 次余力；热身不作为正式组数目标。';
+    return {
+      2:{title:'上肢A：胸背',category:'胸',note,isFreeDay:false,moves:[
+        jointBench(),
+        jointMove('preset:lat-pulldown','高位下拉','eq-03a-2',4,'10–12'),
+        jointMove('preset:chest-supported-row','胸托划船','eq-42',3,'10–12'),
+        jointMove('preset:pec-deck-fly','器械夹胸','eq-05',3,'12–15'),
+      ]},
+      4:{title:'下肢B：臀腿',category:'腿',note,isFreeDay:false,moves:[
+        jointMove('equipment:eq-37','哈克深蹲','eq-37',4,'8–12'),
+        jointMove('preset:seated-leg-curl','坐姿腿弯举','eq-15',4,'10–12'),
+        jointMove('equipment:eq-16','器械臀桥','eq-16',4,'10–12'),
+        jointMove('preset:hip-abduction','坐姿髋外展','eq-21',3,'12–15'),
+      ]},
+      5:{title:'上肢B：胸背肩',category:'胸',note,isFreeDay:false,moves:[
+        jointBench(),
+        jointMove('preset:seated-cable-row','坐姿绳索划船','eq-03b',4,'10–12'),
+        jointMove('preset:machine-lateral-raise','器械侧平举','eq-06',3,'12–15'),
+        jointMove('preset:machine-reverse-fly','反向飞鸟','eq-05',3,'12–15'),
+      ]},
+    };
+  }
+  function getWeekPlan(profile, customDays, {legacyDefaults=false,date=localDate()}={}) {
     const { template, focusText } = getTemplate(profile);
     const days = cloneDays(templates.he.days);
     for(const day of Object.values(days)){day.moves=day.moves.map(move=>({...move,group:'shared'}));if(!day.isFreeDay)day.note='按清单共同训练，各自记录实际重量与次数；按身体状态调整。';}
     if(profileTemplateKey(profile)==='yu'){const day=days[4];day.moves=day.moves.map(move=>move.id==='equipment:eq-12'?{id:'preset:hip-abduction',name:'坐姿髋外展',target:'1 组 × 12–15 次',group:'solo'}:move);day.note='共同训练为主；按臀腿目标将提踵换为坐姿髋外展。';}
     for(const w of [2,5])days[w].moves=days[w].moves.map(move=>move.id==='preset:bench-press'?{...move,altId:'preset:machine-chest-press',altName:'器械推胸'}:move);
     if(!legacyDefaults)for(const day of Object.values(days))day.moves=day.moves.map(move=>specialGroupMoves.has(move.id)?move:{...move,targetSets:3,target:formatTarget({...move,targetSets:3})});
+    if(!legacyDefaults&&date>=jointWeekStart&&date<=jointWeekEnd&&['he','yu'].includes(profileTemplateKey(profile)))Object.assign(days,confirmedJointWeek());
     let customCount = 0;
     if (customDays && typeof customDays === 'object') {
       for (let w = 1; w <= 7; w++) {
@@ -393,7 +423,7 @@
   }
   function resolveDayPlan(profile,customDays,date,today=localDate()){
     const weekday=weekdayNumber(date);
-    const current=getDayPlan(profile,customDays,weekday,{legacyDefaults:date<today&&date<standardGroupsFrom});
+    const current=getDayPlan(profile,customDays,weekday,{date,legacyDefaults:date<today&&date<standardGroupsFrom});
     if(date>=today)return current;
     const versions=Array.isArray(profile?.planVersions)?profile.planVersions:[];
     const chosen=versions.filter(v=>v?.from<=date&&v.days?.[weekday]).sort((a,b)=>b.from.localeCompare(a.from))[0];
