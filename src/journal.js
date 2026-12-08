@@ -678,7 +678,6 @@
     for(const type of ['pointerup','pointercancel','pointerleave'])avatar.addEventListener(type,()=>{clearTimeout(pressTimer);pressTimer=null;});
     avatar.addEventListener('contextmenu',e=>{e.preventDefault();clearTimeout(pressTimer);longPressed=true;showPeople();});
     avatar.addEventListener('click',()=>{if(longPressed){longPressed=false;return;}if(savingSet||savingSport||pendingCount)return;const profiles=activeProfiles();if(profiles.length===2&&!viewingArchived){switchTrainingPerson(profiles.find(p=>p.id!==profileId).id);}else showPeople();});
-    document.getElementById('easy-finish-recording').addEventListener('click',()=>window.EasyProBack?.());
     document.body.append(get('profile-manager'));
     document.getElementById('easy-settings-scroll')?.prepend(get('sync'));
     const compact = window.matchMedia('(max-width: 41.99rem)');
@@ -1254,7 +1253,7 @@
           state=load();loadDay();history();message('已补充 '+added+' 天，跳过 '+skipped+' 天。个人目标和收藏未改动。');
         }catch(e){if(active===id){state=load();loadDay();history();message('导入停止：'+(e?.message||'读取失败')+'；已补充 '+added+' 天，原记录未主动覆盖。',true);}}
       });
-      return {render,purge(ids){try{const raw=localStorage.getItem(key);if(raw){const all=JSON.parse(raw);if(!all||typeof all!=='object'||Array.isArray(all))throw Error();for(const id of ids)delete all[id];localStorage.setItem(key,JSON.stringify(all));}for(const k of Object.keys(localStorage)){if(!k.startsWith(key+':'))continue;const encoded=k.slice(key.length+1).split(':')[1];if(ids.has(decodeURIComponent(encoded||'')))localStorage.removeItem(k);}for(const [kind,d] of Object.entries(draftMaps)){for(const k of d.keys()){let id=k;if(kind!=='profile'){try{id=JSON.parse(k)[0];}catch{continue;}}if(ids.has(id))d.delete(k);}}state=load();return storageOk;}catch{return false;}}, resetDate(){healthDate=localDate();if(active){el('day').value=healthDate;loadDay();history();}}, hasDrafts:()=>manualDrafts.size>0||foodDrafts.size>0||profileDrafts.size>0||sleepDrafts.size>0};
+      return {render,captureDate:()=>healthDate,restoreDate:chooseHealthDate,purge(ids){try{const raw=localStorage.getItem(key);if(raw){const all=JSON.parse(raw);if(!all||typeof all!=='object'||Array.isArray(all))throw Error();for(const id of ids)delete all[id];localStorage.setItem(key,JSON.stringify(all));}for(const k of Object.keys(localStorage)){if(!k.startsWith(key+':'))continue;const encoded=k.slice(key.length+1).split(':')[1];if(ids.has(decodeURIComponent(encoded||'')))localStorage.removeItem(k);}for(const [kind,d] of Object.entries(draftMaps)){for(const k of d.keys()){let id=k;if(kind!=='profile'){try{id=JSON.parse(k)[0];}catch{continue;}}if(ids.has(id))d.delete(k);}}state=load();return storageOk;}catch{return false;}}, resetDate(){healthDate=localDate();if(active){el('day').value=healthDate;loadDay();history();}}, hasDrafts:()=>manualDrafts.size>0||foodDrafts.size>0||profileDrafts.size>0||sleepDrafts.size>0};
     })();
 
     const measurements = GymMeasurements.mount({
@@ -2459,10 +2458,13 @@
     }
 
     const viewPositions=new Map(),historyViews=new Map();
+    let measurementOrigin=null;
     const positionKey=(id=profileId,p=pane)=>JSON.stringify([id,p]);
     function showPane(next) {
       if (pane === next || savingSet || savingSport || pendingCount) return;
       viewPositions.set(positionKey(),scroll.scrollTop);
+      if(next==='measurements')measurementOrigin={profileId,pane,healthDate:health.captureDate(),scroll:scroll.scrollTop};
+      else if(pane==='measurements')measurementOrigin=null;
       saveTrainingContext();
       if(pane==='log'){if(journalDate===localDate()&&profileId)writeConvenience(contextKey(),{active:false});journalDate=localDate();backfillMode=false;selectedSet=null;recordContext=null;recordReturn=null;movementId='';sourceId='';residentIds=[];clearSportForm();}
       get('backfill-warning').hidden=true;
@@ -3026,11 +3028,14 @@
     });
     function switchTrainingPerson(id) {
       if (!id || id === profileId || savingSet || savingSport || pendingCount || !activeProfiles().some(p => p.id === id)) return false;
-      const keepEntry = !element.hidden&&pane === 'log' && !controls.entry.hidden;
+      const wasBackfill=backfillMode;
+      const keepEntry = !wasBackfill&&!element.hidden&&pane === 'log' && !controls.entry.hidden;
       viewPositions.set(positionKey(),scroll.scrollTop);historyViews.set(profileId,{historyDate,calendarMonth,historyMove});
       saveTrainingContext();
       const shared=keepEntry?{movementId,sourceId}:null;
       selectProfile(id);
+      recordReturn=null;measurementOrigin=null;
+      if(wasBackfill){journalDate=localDate();backfillMode=false;recordContext=null;selectedSet=null;residentIds=[];clearSportForm();}
       const historyView=historyViews.get(profileId);historyMove=historyView?.historyMove||'';historyDate=historyView?.historyDate||latestHistoryDate();calendarMonth=historyView?.calendarMonth||historyDate.slice(0,7);
       if(pane==='log'){if(shared){movementId=shared.movementId;sourceId=shared.sourceId;}else{movementId='';sourceId='';}}
       resetChoice();
@@ -3863,9 +3868,18 @@
         if(get('machine-settings').open)return true;
         return false;
       },
-      captureUpdateState() {saveTrainingContext();return {profileId,journalDate,backfillMode,pane,plan:plans.capture?.(),historyDate,calendarMonth,historyMove,reportRange:get('report-range').value,reportStart:get('report-start').value,reportEnd:get('report-end').value,scroll:scroll.scrollTop};},
+      captureUpdateState() {saveTrainingContext();return {profileId,journalDate,backfillMode,pane,plan:plans.capture?.(),historyDate,calendarMonth,historyMove,healthDate:health.captureDate(),measurementDate:measurements.captureDate(),measurementOrigin,reportRange:get('report-range').value,reportStart:get('report-start').value,reportEnd:get('report-end').value,scroll:scroll.scrollTop};},
+      returnFromMeasurements(){
+        if(isSaving()||pane!=='measurements')return false;
+        const origin=measurementOrigin;measurementOrigin=null;
+        const next=origin?.profileId===profileId&&['log','plan','health','history'].includes(origin.pane)?origin.pane:'history';
+        showPane(next);render();
+        if(next==='health'&&origin?.healthDate)health.restoreDate(origin.healthDate);
+        if(origin?.profileId===profileId)requestAnimationFrame(()=>{if(pane===next)scroll.scrollTop=origin.scroll||0;});
+        return true;
+      },
       restoreUpdateState(s) {
-        if(!s||!['log','history','plan','measurements','health'].includes(s.pane))return;
+        if(isSaving()||!s||!['log','history','plan','measurements','health'].includes(s.pane))return;
         showPane(s.pane);if(s.profileId&&s.profileId!==profileId){render();return;}
         if(s.pane==='history'){
           historyMove=typeof s.historyMove==='string'?s.historyMove:'';
@@ -3876,8 +3890,17 @@
             get('report-range').value=s.reportRange;get('report-custom').hidden=s.reportRange!=='custom';
             get('report-start').value=s.reportStart||'';get('report-end').value=s.reportEnd||'';
           }
-        }else if(s.pane==='plan'){plans.restore?.(s.plan);}else if(s.pane==='log'){journalDate=localDate();backfillMode=false;recordReturn=null;resetChoice();}
-        render();requestAnimationFrame(()=>{scroll.scrollTop=Number(s.scroll)||0;});
+        }else if(s.pane==='plan'){plans.restore?.(s.plan);}else if(s.pane==='log'){
+          backfillMode=Boolean(s.backfillMode&&GymRecordCore.validDate(s.journalDate)&&s.journalDate<localDate());
+          journalDate=backfillMode?s.journalDate:localDate();recordReturn=null;movementId='';sourceId='';resetChoice();
+        }
+        render();
+        if(s.pane==='health'&&s.healthDate)health.restoreDate(s.healthDate);
+        if(s.pane==='measurements'){
+          if(GymRecordCore.validDate(s.measurementDate)&&s.measurementDate<=localDate())measurements.setDay(s.measurementDate);
+          measurementOrigin=s.measurementOrigin?.profileId===profileId?s.measurementOrigin:null;
+        }
+        const key=positionKey();requestAnimationFrame(()=>{if(positionKey()===key)scroll.scrollTop=Number(s.scroll)||0;});
       },
       finishRecording,
       navigationState(){
@@ -3936,5 +3959,6 @@
     restoreTrash(id){return journal?.restoreTrash(id)??Promise.resolve(false);},
     captureUpdateState(){return journal?.captureUpdateState();},
     restoreUpdateState(s){journal?.restoreUpdateState(s);},
+    returnFromMeasurements(){return journal?.returnFromMeasurements()??false;},
   };
 })();

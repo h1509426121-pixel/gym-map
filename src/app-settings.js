@@ -40,6 +40,7 @@
       if(doc.querySelector('meta[name="easy-pro-version"]')?.content!==target)throw Error('deployment');
       if(available!==target||(!manual&&!safeToReload()))return;
       if(manual&&!await window.EasyInteraction.confirm('更新将重新加载页面，请确认当前输入已保存。继续？'))return;
+      if(available!==target||document.visibilityState!=='visible'||navigator.onLine===false||window.EasyProUpdateView?.blocked()){notice('请先结束训练记录或保存当前输入，再更新。');return;}
       const snapshot=window.EasyProUpdateView?.capture();
       sessionStorage.setItem('easy-pro-update-view',JSON.stringify(snapshot||null));
       sessionStorage.setItem('easy-pro-update-attempt',JSON.stringify({target,time:Date.now()}));

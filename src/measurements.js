@@ -267,7 +267,7 @@
       if (date.value && date.value <= localDate()) selectDay(date.value);
       render();
     });
-    get('discard').addEventListener('click',async()=>{if(!dirty||!await window.EasyInteraction.confirm('放弃当前未保存的身体数据？'))return;clearDraft(currentProfile,draftDay);selectDay(draftDay);render();});
+    get('discard').addEventListener('click',async()=>{const id=currentProfile,day=draftDay,key=draftId(),before=JSON.stringify(drafts.get(key));if(!dirty||!await window.EasyInteraction.confirm('放弃当前未保存的身体数据？'))return;if(currentProfile!==id||draftDay!==day||JSON.stringify(drafts.get(key))!==before)return;clearDraft(id,day);selectDay(day);render();});
     get('today').addEventListener('click', () => {
       selectDay(localDate());
       render();
@@ -351,7 +351,7 @@
     window.addEventListener('storage', event => {
       if (event.key === storageKey && !element.hidden) render();
     });
-    return { render, setDay: selectDay, hasDrafts: () => dirty || saving || Boolean(deleteDay) };
+    return { render, setDay: selectDay, captureDate:()=>draftDay, hasDrafts: () => dirty || saving || Boolean(deleteDay) };
   }
 
   window.GymMeasurements = { mount, fields };

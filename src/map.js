@@ -104,6 +104,8 @@
 
     new ResizeObserver(scheduleRender).observe(svg);
     return {
+      capture: () => ({x,y,zoom}),
+      restore(s) { if(!s||![s.x,s.y,s.zoom].every(Number.isFinite))return; x=s.x;y=s.y;zoom=clamp(s.zoom,1,maxZoom);constrain(viewport());scheduleRender(); },
       isReady: () => svg.clientWidth > 0 && svg.clientHeight > 0,
       toLocal(clientX, clientY) {
         const rect = svg.getBoundingClientRect();
@@ -617,7 +619,10 @@
     for(const [id,selected] of [['view-map',!visible],['view-journal',training],['view-plan',visible&&pane==='plan'],['view-data',visible&&['history','measurements'].includes(pane)],['view-health',visible&&pane==='health']]) byId(id).setAttribute('aria-pressed',String(selected));
   }
   let mapOrigin=null;const mapPointers=new Set();
-  function setView(showJournal, item, moveId, recordDay, destination) {
+  function clearMapTransient() {
+    hideSearchResults();setFilters(false);details.hidden=true;deselect();selectedMoveId='';search.value='';chooseCategory('');camera.reset();
+  }
+  function setView(showJournal, item, moveId, recordDay, destination, restoreState) {
     if(GymJournal.writing())return;
     if(showJournal&&destination&&!item&&activeView==='journal'&&GymJournal.navigationState().pane===destination&&!(destination==='log'&&GymJournal.navigationState().backfillMode))return;
     if(!showJournal&&activeView==='journal'){mapOrigin=GymJournal.captureUpdateState();if(GymJournal.navigationState().recording||GymJournal.navigationState().backfillMode)GymJournal.finishRecording();}
@@ -626,21 +631,36 @@
     mapPanel.hidden=showJournal;
     journal.hidden=!showJournal;
     if(showJournal){
-      clearSwitch();
+      clearSwitch();clearMapTransient();
       if(!item)mapOrigin=null;
-      GymJournal.open(item,moveId,recordDay);
-      if(destination)byId('journal-show-'+destination).click();
+      if(restoreState)GymJournal.restoreUpdateState(restoreState);
+      else {GymJournal.open(item,moveId,recordDay);if(destination)byId('journal-show-'+destination).click();}
     }
     updateNavigation();
   }
   journal.addEventListener('journal-pane',updateNavigation);
-  journal.addEventListener('journal-context',()=>{if(switchContext&&switchContext.profileId!==GymJournal.navigationState().profileId){clearSwitch();setMapRecordDay();}updateNavigation();if(selectedGroup&&!details.hidden)renderRecordContext(equipmentById.get(selectedGroup.id),selectedMoveId);});
+  journal.addEventListener('journal-context',()=>{const actor=GymJournal.navigationState().profileId;if(activeView==='map'&&mapOrigin&&mapOrigin.profileId!==actor){const scoped=Boolean(switchContext||mapRecordDay);mapOrigin={pane:mapOrigin.pane,profileId:actor};clearSwitch();setMapRecordDay();if(scoped)clearMapTransient();}else if(switchContext&&switchContext.profileId!==actor){clearSwitch();setMapRecordDay();clearMapTransient();}updateNavigation();if(selectedGroup&&!details.hidden)renderRecordContext(equipmentById.get(selectedGroup.id),selectedMoveId);});
   byId('view-map').addEventListener('click', () => {
     clearSwitch();setFilters(false);setMapRecordDay();
     setView(false);
   });
-  function returnFromMap(){const origin=mapOrigin,previous=switchReturn;mapOrigin=null;clearSwitch();setMapRecordDay();closeDetails();if(previous){setView(true,undefined,undefined,undefined,'log');GymJournal.resumeSwitch(previous);return;}setView(true,undefined,undefined,undefined,origin?.pane||'log');if(origin)GymJournal.restoreUpdateState(origin);}
-  byId('easy-map-back').addEventListener('click',()=>window.EasyProBack?.());
+  function returnFromMap(){
+    if(GymJournal.writing()||activeView!=='map')return false;
+    const origin=mapOrigin,previous=switchReturn;mapOrigin=null;clearSwitch();setMapRecordDay();
+    if(previous){setView(true,undefined,undefined,undefined,'log');GymJournal.resumeSwitch(previous);}
+    else if(origin)setView(true,undefined,undefined,undefined,undefined,origin);
+    else setView(true,undefined,undefined,undefined,'log');
+    lastBack=0;return true;
+  }
+  function finishActiveRecording(){
+    if(GymJournal.writing()||!currentNavigation().recording)return false;
+    const origin=mapOrigin;mapOrigin=null;
+    if(!GymJournal.finishRecording())return false;
+    if(origin&&origin.profileId===GymJournal.navigationState().profileId)GymJournal.restoreUpdateState(origin);
+    lastBack=0;return true;
+  }
+  byId('easy-map-back').addEventListener('click',returnFromMap);
+  byId('easy-finish-recording').addEventListener('click',finishActiveRecording);
   byId('easy-training-today').addEventListener('click',()=>{setMapRecordDay();setView(true,undefined,undefined,undefined,'log');});
   byId('view-journal').addEventListener('click', () => {
     setMapRecordDay();
@@ -730,15 +750,30 @@
   let lastBack=0;const openedDialogs=[];
   function syncDialogs(){for(let i=openedDialogs.length-1;i>=0;i--)if(!openedDialogs[i].open)openedDialogs.splice(i,1);for(const d of document.querySelectorAll('dialog[open]'))if(!openedDialogs.includes(d))openedDialogs.push(d);}
   new MutationObserver(syncDialogs).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open'],childList:true});
-  window.EasyProBack=()=>{syncDialogs();if(GymJournal.writing())return true;const active=document.activeElement;if(active?.matches('input:not([type=checkbox]):not([type=radio]),textarea,[contenteditable=true]')){active.blur();lastBack=0;return true;}const top=openedDialogs.at(-1);if(top){top.close();lastBack=0;return true;}if(currentNavigation().recording){GymJournal.finishRecording();if(mapOrigin){const origin=mapOrigin;mapOrigin=null;GymJournal.restoreUpdateState(origin);}lastBack=0;return true;}if(journal.hidden&&!searchResults.hidden){hideSearchResults();lastBack=0;return true;}if(journal.hidden&&!details.hidden){closeDetails();lastBack=0;return true;}if(journal.hidden){returnFromMap();lastBack=0;return true;}if(GymJournal.navigationState().pane==='measurements'){setView(true,undefined,undefined,undefined,'history');lastBack=0;return true;}if(GymJournal.navigationState().pane!=='log'){byId('view-journal').click();lastBack=0;return true;}if(Date.now()-lastBack<1800)return false;lastBack=Date.now();const toast=document.createElement('div');toast.className='health-toast';toast.setAttribute('role','status');toast.textContent='再按一次退出';document.body.append(toast);setTimeout(()=>toast.remove(),1700);return true;};
+  window.EasyProBack=()=>{syncDialogs();if(GymJournal.writing())return true;const active=document.activeElement;if(active?.matches('input:not([type=checkbox]):not([type=radio]),textarea,[contenteditable=true]')){active.blur();lastBack=0;return true;}const top=openedDialogs.at(-1);if(top){top.close();lastBack=0;return true;}if(currentNavigation().recording){finishActiveRecording();return true;}if(journal.hidden&&!searchResults.hidden){hideSearchResults();lastBack=0;return true;}if(journal.hidden&&!categoryFilters.hidden){setFilters(false);lastBack=0;return true;}if(journal.hidden&&!details.hidden){closeDetails();lastBack=0;return true;}if(journal.hidden){returnFromMap();return true;}if(GymJournal.navigationState().pane==='measurements'){GymJournal.returnFromMeasurements();lastBack=0;return true;}if(GymJournal.navigationState().pane!=='log'){byId('view-journal').click();lastBack=0;return true;}if(Date.now()-lastBack<1800)return false;lastBack=Date.now();const toast=document.createElement('div');toast.className='health-toast';toast.setAttribute('role','status');toast.textContent='再按一次退出';document.body.append(toast);setTimeout(()=>toast.remove(),1700);return true;};
   document.addEventListener('backbutton',()=>{if(!window.EasyProBack())navigator.app?.exitApp?.();});
   function armBack(){try{if(!history.state?.epBackGuard)history.pushState({...history.state,epBackGuard:true},'',location.href);}catch{}}
   document.addEventListener('pointerdown',armBack,{once:true,capture:true});document.addEventListener('keydown',armBack,{once:true,capture:true});
   window.addEventListener('popstate',()=>{if(history.state?.epBackGuard)return;if(window.EasyProBack())armBack();else history.back();});
   setView(true,undefined,undefined,undefined,'log');
   window.EasyProUpdateView={
-    capture(){return {map:activeView==='map',journal:GymJournal.captureUpdateState()};},
-    restore(s){if(!s)return;if(s.map)setView(false);else GymJournal.restoreUpdateState(s.journal);updateNavigation();},
+    capture(){return {map:activeView==='map',journal:GymJournal.captureUpdateState(),mapOrigin,mapRecordDay,switchReturn,switchContext,category:activeCategory,search:search.value,selectedId:details.hidden?'':selectedGroup?.id,selectedMoveId,camera:camera.capture()};},
+    restore(s){
+      if(!s)return;
+      if(s.map){
+        setView(false);const actor=GymJournal.navigationState().profileId;
+        if(s.mapOrigin?.profileId===actor)mapOrigin=s.mapOrigin;
+        if(s.journal?.profileId===actor){
+          setMapRecordDay(s.mapRecordDay&&s.mapRecordDay<GymPlans.localDate()?s.mapRecordDay:'');
+          if(typeof s.category==='string'&&categories.includes(s.category))chooseCategory(s.category);
+          if(typeof s.search==='string')search.value=s.search;
+          if(s.switchContext?.profileId===actor&&Array.isArray(s.switchContext.alternatives)){switchReturn=s.switchReturn?.profileId===actor?s.switchReturn:null;highlightSwitch(s.switchContext);}
+          const item=equipmentById.get(s.selectedId);if(item){showItem(item);if(movesFor.get(item.id).some(x=>x.id===s.selectedMoveId))showMove(item,s.selectedMoveId);}
+          camera.restore(s.camera);
+        }
+      }else GymJournal.restoreUpdateState(s.journal);
+      updateNavigation();
+    },
     blocked(){return mapPointers.size>0||GymJournal.updateBlocked();}
   };
   try{const raw=sessionStorage.getItem('easy-pro-update-view');if(raw){sessionStorage.removeItem('easy-pro-update-view');window.EasyProUpdateView.restore(JSON.parse(raw));}}catch{}
