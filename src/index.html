@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f3f5f9">
-  <meta name="easy-pro-version" content="3.8.20">
+  <meta name="easy-pro-version" content="3.8.21">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -26,7 +26,7 @@
 <script>
 // Single viewport owner. Never scroll the document, app shell, main or journal wrapper.
 window.EasyViewport=(()=>{
- const scrollers='.journal-scroll,.journal-entry-dock,.map-panel,.easy-settings-scroll,.ep-choice-list,.journal-picker-list,.easy-person-list,.journal-trend-content,.journal-correction>form,.journal-plan-dialog>form,#details,.journal-picker,.ep-question-dialog,.ep-choice-dialog';
+ const scrollers='.journal-scroll,.journal-entry-dock,.map-panel,.easy-settings-scroll,.ep-choice-list,.journal-picker-list,.easy-person-list,.journal-trend-content,.journal-correction>form,.journal-plan-dialog>form,.details-content,.journal-picker,.ep-question-dialog,.ep-choice-dialog';
  const editable='input:not([type]),input[type=text],input[type=number],input[type=search],input[type=email],input[type=tel],input[type=url],input[type=password],textarea,[contenteditable=true]';
  let app=null,queued=false,lastWidth=0,restHeight=0,lastHeight=0,lastTop=0,lastInput=null;
  function ownerFor(target){
@@ -142,7 +142,6 @@ window.EasyInteraction=(()=>{
                 <g id="map-selection" aria-hidden="true"></g>
               </g>
             </svg>
-          </div>
           <div class="map-controls" id="map-controls">
             
             <div class="map-control-buttons">
@@ -154,15 +153,14 @@ window.EasyInteraction=(()=>{
               </button>
             </div>
           </div>
+          </div>
           <section id="details" aria-labelledby="details-title" aria-live="polite" hidden>
-            <div class="details-grabber" aria-hidden="true"></div>
-            <div class="details-content">
+            <div class="details-content" tabindex="0" role="region" aria-label="器械详情内容">
               <div class="details-heading">
                 <div>
                   <div class="details-meta">
                     <span id="details-id"></span>
                     <span id="details-scope" hidden></span>
-                    <span id="details-progress" hidden></span>
                     <span id="details-name-status" hidden>名称待核</span>
                   </div>
                   <h2 id="details-title" tabindex="-1"></h2>
@@ -174,12 +172,12 @@ window.EasyInteraction=(()=>{
               </div>
               <dl class="training" id="details-usage" hidden><dt>用途</dt><dd>存放空杠</dd></dl>
               <div class="details-moves" id="details-moves" role="group" aria-label="选择这台器械的动作" hidden></div>
-              <p class="details-cue" id="details-cue" hidden>
-                <strong id="details-action-summary"></strong>
-                <span id="details-cue-text"></span>
-              </p>
               <details class="details-more" id="details-more">
-                <summary>调整与注意事项</summary>
+                <summary>动作指导</summary>
+                <p class="details-cue" id="details-cue" hidden>
+                  <strong id="details-action-summary"></strong>
+                  <span id="details-cue-text"></span>
+                </p>
                 <dl class="details-guide">
                   <dt>训练部位</dt><dd id="details-muscles"></dd>
                 </dl>

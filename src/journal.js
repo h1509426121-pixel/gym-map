@@ -1475,32 +1475,43 @@
       const recentIds = [...new Set(recentSets.map(set => set.movementId))];
       const performed = new Set(recentIds);
       const recent = recentIds.map(movement).filter(Boolean).slice(0, 6);
-      const seen = new Set();
+      const seenIds = new Set();
+      const seenNames = new Set();
       const list = controls['picker-list'];
       list.replaceChildren();
-      const groups = pickerPoint ? [['此处常用动作', linkedMoves.get(pickerPoint.id)]] : [
-        ['最近练过', recent],
-        ['常用动作', presets],
-        ['自定义动作', data.movements],
-        ['地图器械', items.filter(item => !item.isStation)],
-        ['旧点位记录', items.filter(item => item.isStation && !aliases.has(item.id) && performed.has(item.id))],
-      ];
+      const equipmentMoves = items.filter(item => !item.isStation);
+      const legacyStations = items.filter(item => item.isStation && !aliases.has(item.id) && performed.has(item.id));
+      const groups = pickerPoint
+        ? [['此处常用动作', linkedMoves.get(pickerPoint.id) ?? []]]
+        : query
+          ? [['搜索结果', [...recent, ...data.movements, ...presets, ...equipmentMoves, ...legacyStations]]]
+          : [
+              ['最近练过', recent],
+              ['自定义动作', data.movements],
+              ['常用动作', presets],
+            ];
       for (const [label, group] of groups) {
-        const matches = group.filter(item => !seen.has(item.id)
-          && `${item.name}${item.code ?? ''}`.normalize('NFKC').toLowerCase().replace(/\s+/g, '').includes(query));
+        const matches = [];
+        for (const item of group) {
+          const canonicalId = aliases.get(item.id) ?? item.id;
+          const nameKey = item.name.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+          if (seenIds.has(canonicalId) || (nameKey && seenNames.has(nameKey))) continue;
+          const searchable = `${item.name}${item.code ?? ''}`.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+          if (!searchable.includes(query)) continue;
+          seenIds.add(canonicalId);
+          if (nameKey) seenNames.add(nameKey);
+          matches.push(item);
+        }
         if (!matches.length) continue;
         const section = node('section', 'journal-picker-group');
         section.append(node('h3', null, label));
         for (const item of matches) {
-          seen.add(item.id);
           const choice = node('button', 'journal-picker-choice', item.name);
           choice.type = 'button';
           choice.dataset.movementId = item.id;
-          if (item.code) choice.append(node('small', null, item.code));
-          if (pickerPoint) {
-            const practiced = performed.has(item.id);
-            const status = node('small', practiced ? 'journal-move-practiced' : 'journal-move-unpracticed', practiced ? '练过' : '未练过');
-            choice.append(status);
+          if (!pickerPoint) {
+            const code = item.code ?? planPointFor(item.id)?.code;
+            if (code) choice.append(node('small', null, code));
           }
           section.append(choice);
         }
@@ -1528,11 +1539,18 @@
       if (allowed.has(preferredPoint)) return points.get(preferredPoint);
       const direct = typeof id === 'string' && id.startsWith('equipment:') ? id.slice('equipment:'.length) : '';
       if (allowed.has(direct)) return points.get(direct);
+      const moveMode = movement(canonical)?.mode;
+      const compatible = moveMode ? candidates.filter(point => !point.weightMode || point.weightMode === moveMode) : candidates;
+      const pool = compatible.length ? compatible : candidates;
+      const poolAllowed = new Set(pool.map(point => point.id));
       const latest = lastDaySets(personSets().filter(set =>
         set.day <= recordDay && (aliases.get(set.movementId) ?? set.movementId) === canonical &&
-        allowed.has(pointIdOf(set)))).at(-1);
+        poolAllowed.has(pointIdOf(set)))).at(-1)
+        ?? lastDaySets(personSets().filter(set =>
+          set.day <= recordDay && (aliases.get(set.movementId) ?? set.movementId) === canonical &&
+          allowed.has(pointIdOf(set)))).at(-1);
       if (latest) return points.get(pointIdOf(latest));
-      return candidates.length===1||fallbackFirst?candidates[0]:null;
+      return pool.length===1||fallbackFirst?pool[0]:null;
     }
 
     function locatePlanMove(id, preferredPoint = '', recordDay = journalDate) {
@@ -1925,7 +1943,8 @@
         select.dataset.signature=signature;
         select.replaceChildren();
         appendOption(select, '', '未选器材');
-        for (const [id, place] of possible) {
+        const ordered=[...possible].sort(([a],[b])=>a===recentPoint?-1:b===recentPoint?1:0);
+        for (const [id, place] of ordered) {
           appendOption(select, id, `${place.code} · ${place.name}${id === recentPoint ? '（上次）' : ''}`);
         }
       }
@@ -3808,10 +3827,12 @@
       equipmentContext(pointId,moveId){
         const personName=person()?.name||'未选训练人';
         const id=aliases.get(moveId)??moveId;
-        const point=points.get(pointId), mode=point?.weightMode??movement(id)?.mode??null;
+        const point=points.get(pointId), fixed=point?.weightMode??movement(id)?.mode??null;
+        const saved=fixed?null:readConvenience()[JSON.stringify(['weighing',pointId,id])];
+        const mode=fixed??(Object.hasOwn(weightTypes,saved)?saved:null);
         const entries=personSets().filter(s=>pointIdOf(s)===pointId&&(!id||s.movementId===id)&&(!mode||s.mode===mode));
         const last=entries.reduce((best,s)=>!best||s.day>=best.day?s:best,null);
-        return {personName,mode:mode?weightTypes[mode]?.name:'计重方式待确认',last:last?dateLabel(last.day)+' · '+setText(last):'暂无同器械兼容记录'};
+        return {personId:profileId,personName,modeConfirmed:Boolean(mode),mode:mode?weightTypes[mode]?.name:'计重方式待确认',last:last?dateLabel(last.day)+' · '+setText(last):''};
       },
       diagnostic(){return {queue:queueCount(),sync:syncState,lastSyncSuccess:lastSyncSuccess||null,failures:syncFailures,records:{profiles:data.profiles.length,sets:data.sets.length,sports:data.sports.length,bodyStats:data.bodyStats.length},schema:1};},
       updateBlocked() {

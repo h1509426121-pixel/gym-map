@@ -27,3 +27,26 @@ Pantone 2027 Aqua Splash (14-4812) and WGSN/Coloro 2026 Transformative Teal (092
   - Weekly plan: auto-infer main muscle category from title/moves unless overridden, default rotation to shared, keep concise action verbs (`编辑`, `保存`, `恢复默认`, `用于今天`, `自由日`), and omit generic/resting boilerplate notes.
   - Nutrition: keep one quick-add water button (`＋555 ml` or saved personal cup), surface frequent foods directly on `#health-food-card`, collapse saved nutrition bases, distinguish `独立补充记录`, and show sleep as `睡眠 X.Xh`.
   - Body measurements: show core metrics (`体重`, `体脂率`) by default, fold secondary metrics into `更多身体指标`, replace 6 trend buttons with a remembered single metric `<select>`, and keep save confirmation concise (`已保存`).
+
+## 3.8.21 — Map details single scroll owner & 15 permanent design rules
+- **Equipment map layout & gestures**: `.details-content` is the sole vertical scroll owner inside `#details`; `.details-footer #record-equipment` stays pinned (`>= 48px` height); `.map-controls` floats inside `.map-card .stage`; horizontal swipe attaches strictly to `.details-heading` (never `.details-content`); landscape (`orientation: landscape` and `max-height: 500px`) splits `.stage` and `#details` side by side.
+- **Equipment details (`#details`)**: remove `#details-progress` browse index and redundant person name / confirmed weighing mode from `#details-record-context`; show unconfirmed mode (`计重方式待确认`) when needed and real `上次 ...` records; keep `#details-more` collapsed by default.
+- **Movement picker (`#journal-picker`)**: default view shows `最近练过`, user-defined `自定义动作` (when present), and `常用动作` without raw equipment dumps; searches render one unified `搜索结果` group deduplicated by canonical ID and movement name; remove `练过`/`未练过` noise tags; prefer compatible machines cleanly.
+
+### 15 Permanent Design Rules (Mandatory for all future features)
+1. **已知不问**：系统知道的信息不重复询问。
+2. **重复不留**：同一信息只展示一次。
+3. **低频不占**：低频功能不占用高频空间。
+4. **无用不建**：无实际价值的功能不增加。
+5. **习惯记忆**：已知用户偏好自动复用。
+6. **操作最短**：减少完成真实任务所需步骤。
+7. **正常安静**：正常状态不反复提示。
+8. **异常明确**：错误信息准确、可处理。
+9. **布局稳定**：内容不遮挡、不跳动、不裁切。
+10. **手势独立**：滚动、缩放、切换不得冲突。
+11. **底层统一**：不允许长期依赖临时补丁。
+12. **安全不减**：简化界面不得降低数据可靠性。
+13. **记录真实**：禁止自动编造训练、营养和体测数据。
+14. **触控可靠**：不得为了视觉紧凑而缩小必要触控区域。
+15. **可访问性**：保留合理字体、对比度、焦点及无障碍语义。
+

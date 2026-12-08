@@ -157,12 +157,9 @@
   }
 
   function updateDetailsPager(item) {
-    const { label, items } = browseContext(item);
+    const { items } = browseContext(item);
     const index = items.findIndex(entry => entry.id === item.id);
     const multiple = items.length > 1 && index >= 0;
-    const progress = byId('details-progress');
-    progress.hidden = !multiple;
-    progress.textContent = multiple ? `${label} ${index + 1} / ${items.length}` : '';
     const prev = byId('details-prev');
     const next = byId('details-next');
     prev.hidden = !multiple;
@@ -239,7 +236,9 @@
     const storage = item.category === '收纳';
     const instructions = move && GymCatalog.movements[move.name];
     byId('details-cue').hidden = storage;
-    byId('details-action-summary').textContent = move?.name ?? '动作待补';
+    const actionSummary = byId('details-action-summary');
+    actionSummary.textContent = move?.name ?? '动作待补';
+    actionSummary.hidden = Boolean(move && (move.name === item.name || !byId('details-moves').hidden));
     byId('details-cue-text').textContent = instructions?.[2] ?? '';
     byId('details-more').hidden = storage;
     guide.replaceChildren();
@@ -254,14 +253,17 @@
     }
     const record = byId('record-equipment');
     record.hidden = storage;
-    record.textContent = move ? `记录${move.name}` : '记录训练';
+    record.textContent = '记录训练';
+    record.setAttribute('aria-label', move ? `记录${move.name}` : '记录训练');
     renderRecordContext(item,selectedMoveId);
   }
 
   function renderRecordContext(item,moveId){
     const target=byId('details-record-context'), context=GymJournal.equipmentContext(item.id,moveId);
-    target.hidden=!context||item.category==='收纳';
-    if(context)target.textContent=[context.personName,context.mode,context.last].filter(Boolean).join(' · ');
+    target.dataset.profileId=context?.personId||'';
+    const parts=context?[context.modeConfirmed?'':context.mode,context.last?`上次 ${context.last}`:''].filter(Boolean):[];
+    target.hidden=!parts.length||item.category==='收纳';
+    target.textContent=parts.join(' · ');
   }
   function findEquipment(query) {
     const tokens = query.normalize('NFKC').toLowerCase().trim().split(/\s+/).filter(Boolean);
@@ -682,13 +684,11 @@
 
   (() => {
     const content = details.querySelector('.details-content');
-    GymCatalog.attachSwipe?.(details, {
+    const heading = details.querySelector('.details-heading');
+    GymCatalog.attachSwipe?.(heading, {
       surface: content,
-      ySurface: details,
       canStart(event) {
-        if (event.target.closest('.details-footer')) return false;
-        const movesBar = event.target.closest('.details-moves');
-        return !(movesBar && movesBar.scrollWidth > movesBar.clientWidth);
+        return !event.target.closest('button,a,summary,input,textarea,select,[contenteditable]');
       },
       canHorizontal(dx) {
         const current = selectedGroup && equipmentById.get(selectedGroup.id);
@@ -696,9 +696,7 @@
         const index = current ? items.findIndex(entry => entry.id === current.id) : -1;
         return (dx > 0 && index > 0) || (dx < 0 && index >= 0 && index < items.length - 1);
       },
-      canVertical: (_dy, startTarget) => Boolean(startTarget.closest('.details-grabber')) || content.scrollTop <= 1,
       onHorizontal: stepEquipment,
-      onVertical: closeDetails,
     });
   })();
 
