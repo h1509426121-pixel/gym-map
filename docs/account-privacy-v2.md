@@ -1,6 +1,6 @@
 # Easy Pro 账户与隐私升级：发布门禁
 
-状态：开发分支，不能合并或部署。当前项目旧 RPC 和数据库真实结构尚未读取；旧共享口令已在公开源码出现，应由项目管理员立即限制旧接口、轮换凭据。只删前端口令无法撤销访问。必要时先暂停云端同步并保留本地队列，不清除应用数据。
+状态：开发分支；账户基础、私有同步、认领映射和激活数据库门禁已经部署至现有 Supabase，私有同步双账户数据库模拟测试已通过。完整前端尚未接入，不可正式切换。旧共享入口仍开放，必须在完成真实账户绑定、迁移及验证后关闭。
 
 ## 最终产品决定（覆盖旧短信方案）
 邀请制、手机号+密码、自动续期。手机号是线下核实的账户标识，不是实名认证或找回凭证。禁用公众注册、匿名登录、短信和邮件依赖；不发送 OTP、不充值。密码至少12字符、支持粘贴和密码管理器，服务器遵守同一长度及尝试频率规则。管理员专用操作必须有已验证的 TOTP AAL2 和近期再认证；恢复渠道提前离线验证。
@@ -36,3 +36,6 @@ https://supabase.com/docs/guides/auth/passwords
 https://supabase.com/docs/guides/auth/sessions
 https://supabase.com/docs/guides/auth/auth-mfa
 https://supabase.com/docs/reference/javascript/auth-admin-createuser
+
+## 本轮客户端隔离适配器
+`staging/account-sync-v2.mjs`：独立 UUID 缓存命名空间、同一键原子保存业务快照/待传队列/游标、Web Locks 跨标签写入互斥、绑定当前已验证 token 的 RPC、校验响应 owner、保留冲突待传项、退出前检查待传记录。旧业务缓存不自动归入新账户。该模块独立测试，尚未挂载现有 journal、健康、体测、草稿、备份等主程序；Web Locks 不可用时安全拒绝而非退回旧共享存储。首次激活 Edge Function 部署被安全检查拦截，真实账户尚未建立。后续切换门禁不变。
