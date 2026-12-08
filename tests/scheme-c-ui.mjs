@@ -149,6 +149,32 @@ try{
    }finally{await ctx.close();}
   });
  }
+ await checked('nutrition unknown/zero, quantity and independent undo',async()=>{
+  const ctx=await context(ROOT,390,844);const page=await ctx.newPage();page.setDefaultTimeout(10000);const el=id=>page.locator('#'+id);
+  try{
+   await ready(page,ROOT);await switchView(page,'health');
+   const date=await el('health-day').inputValue(),key='gym-map-health-local-v1:day:fixture-a:'+date;
+   const stored=()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+   await page.locator('[data-water="250"]').click();
+   await page.locator('[data-metric="energy"]').first().click();
+   await el('health-food-name').fill('测试食品');
+   await el('health-food-quantity').fill('135');
+   await selectValue(page,'health-food-unit','portion');
+   assert.equal(await el('health-food-quantity').inputValue(),'');
+   await el('health-food-quantity').fill('2');
+   await selectValue(page,'health-food-unit','100g');
+   assert.equal(await el('health-food-quantity').inputValue(),'135');
+   await selectValue(page,'health-food-unit','portion');
+   assert.equal(await el('health-food-quantity').inputValue(),'2');
+   await el('health-food-energy').fill('100');await el('health-food-carb').fill('0');
+   await el('health-food-save').click();await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k))?.meals?.length===1,key);
+   let data=await stored();assert.equal(data.values.energy,200);assert.equal(data.values.carb,0);assert.equal(data.values.protein,undefined);assert.equal(data.meals[0].base.protein,null);
+   await el('health-undo').click();data=await stored();assert.equal(data.values.water,undefined);assert.equal(data.meals.length,1);
+   await page.locator('[data-water="100"]').click();await el('health-undo-meal').click();data=await stored();assert.equal(data.values.water,100);assert.equal(data.meals.length,0);assert.equal(data.values.energy,undefined);
+   await page.locator('#health-summary [data-metric="protein"]').click();await el('health-food-name').fill('保留草稿');
+   await el('health-food-reset').click();await page.locator('.ep-question-dialog[open] .ep-question-actions .journal-quiet').click();assert.equal(await el('health-food-name').inputValue(),'保留草稿');
+  }finally{await ctx.close();}
+ });
  // Separate stateful fixture: old missing reps must survive new records and person/date switches.
  await checked('stateful recording/data compatibility',async()=>{
  const ctx=await context(ROOT,390,844);const page=await ctx.newPage();page.setDefaultTimeout(10000);const errors=[];page.on('pageerror',e=>errors.push(e.message));

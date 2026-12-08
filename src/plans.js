@@ -446,6 +446,7 @@
     dateLabel,
     allMovements,
     readCustomDays,
+    readPlanProfile = ()=>person(),
     saveCustomDay,
     resetCustomPlan,
     weekProgress,
@@ -677,7 +678,7 @@
 
     function render() {
       if (element.hidden) return;
-      const profile = person();
+      const profile = person()?readPlanProfile(person().id):null;
       const todayIso = localDate();
       const todayDow = weekdayNumber(todayIso);
       if(todayIso!==lastPlanToday){if(followToday)selectedWeekday=todayDow;lastPlanToday=todayIso;}
