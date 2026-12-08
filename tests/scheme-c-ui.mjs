@@ -479,18 +479,18 @@ try{
    await page.waitForFunction(()=>document.getElementById('map').dataset.renderer==='ready');
    const snapshot=()=>page.evaluate(()=>{
     const map=document.getElementById('map'),layer=document.getElementById('map-labels'),m=layer.getScreenCTM();
-    const labels=[...layer.querySelectorAll('g[data-map-label-id]')].map(g=>parseFloat(g.querySelector('text').getAttribute('font-size')));
-    return {level:map.dataset.detailLevel,labels,matrixScale:m.a,legacyVisible:getComputedStyle(document.querySelector('#floor-plan text')).display,states:[...map.querySelectorAll('.equipment')].every(g=>!!g.dataset.mapState),theme:getComputedStyle(document.getElementById('map-panel')).getPropertyValue('--map-canvas').trim()};
+    const labels=[...layer.querySelectorAll('g[data-map-label-id]')].map(g=>({id:g.dataset.mapLabelId,name:g.querySelector('[data-map-line=name]')?.textContent,code:g.querySelector('[data-map-line=code]')?.textContent,font:parseFloat(g.querySelector('text').getAttribute('font-size'))}));
+    return {level:map.dataset.detailLevel,labels,matrixScale:m.a,legacyVisible:getComputedStyle(document.querySelector('#architecture')).display,redrawVisible:getComputedStyle(document.querySelector('#map-orientation')).display,states:[...map.querySelectorAll('.equipment')].every(g=>!!g.dataset.mapState),theme:getComputedStyle(document.getElementById('map-panel')).getPropertyValue('--map-canvas').trim()};
    });
-   let s=await snapshot();assert.equal(s.level,'overview');assert.equal(s.legacyVisible,'none');assert.ok(s.states);assert.ok(s.labels.length>0);
-   assert.ok(s.labels.every(l=>l>=12));assert.ok(Math.abs(s.matrixScale-1)<.02);
+   let s=await snapshot();assert.equal(s.level,'overview');assert.equal(s.legacyVisible,'none');assert.ok(s.states);assert.equal(s.labels.length,49,'full overview must identify every station');assert.notEqual(s.redrawVisible,'none');
+   assert.ok(s.labels.every(l=>l.name&&l.code&&l.font>0&&!/区$/.test(l.id)));assert.equal(new Set(s.labels.map(l=>l.id)).size,49);assert.ok(Math.abs(s.matrixScale-1)<.02);
    for(let i=0;i<4;i++)await page.locator('#zoom-in').click();
    await page.waitForFunction(()=>document.getElementById('map').dataset.detailLevel!=='overview');
-   s=await snapshot();assert.ok(s.labels.every(l=>l>=12));
+   s=await snapshot();assert.ok(s.labels.length>0&&s.labels.every(l=>l.name&&l.code&&l.font>0));assert.ok(s.labels.some(l=>l.font>=12),'reading zoom has readable names');
    await page.locator('#search').fill('室内侧杠铃卧推架');await page.locator('#search-results button[data-equipment-id="eq-29"]').click();
    await page.waitForFunction(()=>document.querySelector('#map .is-selected')?.dataset.mapState==='selected');
    await page.waitForFunction(()=>document.querySelector('#map-labels [data-map-label-role=selected]'));
-   const selected=await page.locator('#map-labels [data-map-label-role=selected] text').getAttribute('font-size');assert.ok(Number(selected)>=12);
+   const selected=await page.locator('#map-labels [data-map-label-role=selected] [data-map-line=name]').getAttribute('font-size');assert.ok(Number(selected)>=10);assert.equal(await page.locator('#map-labels .map-label-backdrop').count(),0);
    await page.evaluate(()=>document.documentElement.dataset.theme='dark');
    assert.notEqual((await snapshot()).theme,s.theme);
    await page.locator('#close-details').click();

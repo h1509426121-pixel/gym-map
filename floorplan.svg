@@ -3,6 +3,7 @@
 <style>
   .floorplan-drawing text { font-family: var(--ep-font-family, system-ui), "PingFang SC", sans-serif; fill: var(--map-ink, #1b343c); }
   .equipment { cursor: pointer; }
+  .ep-map-redraw { display:none; }
   .floorplan-drawing [data-map-text-role="code"] { font-weight: var(--ep-weight-semibold, 600); font-variant-numeric: tabular-nums; }
   .floorplan-drawing [data-map-text-role="area"] { font-weight: var(--ep-weight-semibold, 600); }
   .equipment:focus-visible > rect { stroke: var(--map-focus, #005ac8); stroke-width: 5; }
@@ -135,6 +136,18 @@
 <text data-map-text-role="structure" x="1455" y="1121" font-size="17" text-anchor="middle" style="fill:var(--map-mirror, #765ba1)">M03 大镜墙 / M04 顶部斜面镜</text>
 <circle cx="1878" cy="1070" r="6" fill="var(--map-wall, #6b8190)"/>
 <text data-map-text-role="auxiliary" x="1867" y="1061" font-size="11" text-anchor="end" style="fill:var(--map-ink, #1b343c)">监控／音箱</text>
+</g>
+<g id="map-orientation" class="ep-map-redraw" aria-hidden="true" fill="none" stroke-width="3">
+<path d="M30 65 V820 H500 M30 65 H1820 M1882 65 H1890 V155 M1890 155 V470 H1872 V510 H1890 V1080 M900 1080 H1875"/>
+<rect x="206" y="475" width="28" height="64" rx="4"/>
+<rect x="586" y="475" width="28" height="64" rx="4"/>
+<rect x="946" y="475" width="28" height="64" rx="4"/>
+<rect x="1306" y="475" width="28" height="64" rx="4"/>
+<rect x="500" y="830" width="400" height="95" rx="5"/>
+<rect x="500" y="940" width="400" height="140" rx="5"/>
+<path d="M525 855 H875 M525 875 H875 M525 895 H875 M525 965 H875 M525 990 H875 M525 1015 H875 M525 1040 H875"/>
+<path d="M915 838 V912 M908 904 L915 912 L922 904 M938 912 V838 M931 846 L938 838 L945 846" stroke-width="4"/>
+<text data-map-text-role="structure" x="700" y="907" font-size="25" stroke="none" text-anchor="middle">楼梯</text>
 </g>
 <g id="eq-09" class="equipment" data-code="A01" data-legacy="09" tabindex="0" role="button" aria-label="A01 腹部举腿机"><title>A01 腹部举腿机（原09）</title>
 <rect x="57.5" y="155.0" width="105.0" height="110.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
@@ -393,7 +406,7 @@
 <rect x="1193" y="995.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
 <rect x="1193" y="1018.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
 <rect x="1193" y="1041.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
-<rect x="1227" y="985.0" width="182" height="79.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<rect data-map-footprint="true" x="1227" y="985.0" width="182" height="79.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
 <rect x="1235" y="995.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
 <rect x="1235" y="1018.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
 <rect x="1235" y="1041.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
