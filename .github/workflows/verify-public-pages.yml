@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - name: Verify actual deployed website
         env:
           SITE: https://h1509426121-pixel.github.io/gym-map/
@@ -19,7 +19,7 @@ jobs:
           python3 -c 'import hashlib,json; from pathlib import Path; m=json.loads(Path("version.json").read_text()); assert m["sha256"]==hashlib.sha256(Path("index.html").read_bytes()).hexdigest(); print("Expected version",m["version"])'
           for i in $(seq 1 12); do
             suffix="$(date +%s)"
-            if curl -fsS --max-time 8 "${SITE}version.json?verify=$suffix" -o /tmp/ep-version && curl -fsS --max-time 8 "${SITE}index.html?verify=$suffix" -o /tmp/ep-page && python3 -c 'import hashlib,json; from pathlib import Path; expected=json.loads(Path("version.json").read_text()); actual=json.loads(Path("/tmp/ep-version").read_text()); assert actual==expected; assert hashlib.sha256(Path("/tmp/ep-page").read_bytes()).hexdigest()==expected["sha256"]; print("Public deployment verified:",actual["version"])'; then exit 0; fi
+            if curl -fsS --max-time 8 "${SITE}version.json?verify=$suffix" -o /tmp/ep-version && curl -fsS --max-time 8 "${SITE}index.html?verify=$suffix" -o /tmp/ep-page && curl -fsS --max-time 8 "${SITE}sw.js?verify=$suffix" -o /tmp/ep-sw && cmp version.json /tmp/ep-version && cmp sw.js /tmp/ep-sw && python3 -c 'import hashlib,json; from pathlib import Path; expected=json.loads(Path("version.json").read_text()); actual=json.loads(Path("/tmp/ep-version").read_text()); assert actual==expected; assert hashlib.sha256(Path("/tmp/ep-page").read_bytes()).hexdigest()==expected["sha256"]; print("Public deployment verified:",actual["version"])'; then exit 0; fi
             sleep 8
           done
           echo "Public release not verified; inspect repository Pages source and deployment permissions."
