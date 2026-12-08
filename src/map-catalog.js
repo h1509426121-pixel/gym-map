@@ -90,6 +90,10 @@
     'eq-34': '地图右下区域',
   };
 
+  // Display only: source names, IDs, aliases and search terms remain unchanged.
+  function displayName(record) {
+    return record.name.replace(/（(?:[①②③④⑤⑥⑦⑧⑨⑩]?柱侧|室内侧|靠墙侧|楼梯侧)）$/u, "");
+  }
   function location(record) {
     const area = stationHints[record.id] ?? (record.zone ? `${record.zone} 区` : '');
     const legacy = record.legacyCodes?.length ? `原编号 ${record.legacyCodes.join('／')}` : '';
@@ -135,6 +139,7 @@
         .replace('A–G编号', '按训练部位编号')
         .replace(/\b[A-G]\d{2}(?:-\d+)?\b/g, previousCode => numbering.get(previousCode)?.code ?? previousCode);
       if (updated !== text) label.textContent = updated;
+      if(label.localName==='text'&&/^(?:配重塔|绳索端|配重|空杠|按训练部位编号)/.test(updated))label.classList.add('ep-map-structure');
     }
   }
 
@@ -231,5 +236,5 @@
     window.addEventListener('blur',()=>{if(swipe)finishSwipe({pointerId:swipe.id,type:'pointercancel'});});document.addEventListener('visibilitychange',()=>{if(document.hidden&&swipe)finishSwipe({pointerId:swipe.id,type:'pointercancel'});});
   }
 
-  window.GymCatalog = { annotate, labelSvg, labelFloor, categoryNames, movements, location, attachSwipe, animateSlide };
+  window.GymCatalog = { displayName, annotate, labelSvg, labelFloor, categoryNames, movements, location, attachSwipe, animateSlide };
 })();

@@ -61,3 +61,8 @@ Pantone 2027 Aqua Splash (14-4812) and WGSN/Coloro 2026 Transformative Teal (092
 
 ## 3.8.24 candidate — contextual equipment switch, phase 1
 Keep existing recording form and map. Selected equipment label opens contextual map; same action and existing explicit plan alternative are highlighted, other points remain selectable. Unambiguous map selection enters the existing form; multi-action station uses existing choices. Cancel returns to original equipment. No inferred new cross-action credit, no schema or backend changes. Broader curated substitution/explicit per-set plan attribution remains pending. Verify on physical device before release.
+
+## 3.8.25 — Global information hierarchy
+- Keep raw equipment names, IDs, aliases, history, exports and units untouched. Display-only names remove redundant location suffixes; source-code search remains. Collapse category filters behind one accessible control; contextual map uses compact labeled legend and full overview, preserves ordinary detail browsing and original recording form.
+- Show one plan progress count; actual surplus remains visible. Do not replace explicit save or hide unknown, incompatible, historical, offline, destructive or failure states. Normal input-origin feedback expires; no duplicated next-action CTA. Food rows group actions under one menu; empty meal subtitles are absent; estimated values remain marked.
+- Use one visible owner for each fact, concise contextual labels, no empty reserved blocks, same data meaning across pages; retain full accessible labels and warnings. No data/schema/backend changes. Remaining: verify mobile layout, physical device, all edge cases; broader alternate movement attribution unchanged.

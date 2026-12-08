@@ -30,12 +30,12 @@
         </div>
         <form class="journal-form" id="measure-form">
           <div class="journal-field">
-            <label for="measure-date">测量日期</label>
+            <label for="measure-date">日期</label>
             <input id="measure-date" type="date" required>
           </div>
           <div class="measure-body-grid">${coreFields.map(fieldHtml).join('')}</div>
           <details class="measure-more" id="measure-more">
-            <summary>更多身体指标</summary>
+            <summary>更多指标</summary>
             <div class="measure-values">${extraFields.map(fieldHtml).join('')}</div>
           </details>
           <div class="journal-actions">
@@ -48,14 +48,14 @@
       </section>
       <section class="journal-card measure-history">
         <div class="journal-card-head">
-          <h3>变化趋势</h3>
+          <h3>趋势</h3>
           <select id="measure-metric-select" class="measure-metric-select" aria-label="选择身体指标">
             ${fields.map(field => `<option value="${field.key}">${field.label}</option>`).join('')}
           </select>
         </div>
         <div id="measure-chart" class="measure-chart"></div>
         <div class="journal-card-head">
-          <h3>历史记录</h3>
+          <h3>历史</h3>
           <button class="journal-quiet" id="measure-export" type="button">导出</button>
         </div>
         <div id="measure-list"></div>
@@ -235,7 +235,7 @@
 
       const list = get('list');
       list.replaceChildren();
-      if (!records.length) list.append(node('p', 'journal-empty', '还没有身体数据记录。可先填体重或任意一项。'));
+      if (!records.length) list.append(node('p', 'journal-empty', '暂无身体记录'));
       for (const record of records) {
         const row = node('details', 'measure-row');row.open=deleteDay===record.day;
         row.append(node('summary', 'measure-row-title', dateLabel(record.day)));

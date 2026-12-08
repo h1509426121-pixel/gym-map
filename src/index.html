@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f3f5f9">
-  <meta name="easy-pro-version" content="3.8.24">
+  <meta name="easy-pro-version" content="3.8.25">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -157,9 +157,10 @@ window.EasyInteraction=(()=>{
         <div class="map-search">
           <form class="search" id="search-form" role="search" autocomplete="off">
             <svg class="search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></svg>
-            <input id="search" type="search" placeholder="搜索器械、部位或编号" aria-label="搜索器械、部位或编号" aria-controls="search-results" enterkeyhint="search">
+            <input id="search" type="search" placeholder="搜索器械" aria-label="搜索器械、部位或编号" aria-controls="search-results" enterkeyhint="search">
           </form>
-          <div id="category-filters" class="category-filters" aria-label="按部位查找"></div>
+          <button id="map-filter-toggle" class="journal-quiet ep-icon-button" type="button" aria-label="按部位筛选" aria-controls="category-filters" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg></button>
+          <div id="category-filters" class="category-filters" aria-label="按部位查找" hidden></div>
           <div id="map-filter-summary" class="map-info-row" hidden>
             <span id="map-filter-count" role="status"></span>
             <button id="map-filter-list" class="journal-quiet" type="button" aria-controls="search-results" aria-expanded="false">查看列表</button>
@@ -186,9 +187,8 @@ window.EasyInteraction=(()=>{
             <div class="map-control-buttons">
               <button id="zoom-out" type="button" aria-label="缩小地图">−</button>
               <button id="zoom-in" type="button" aria-label="放大地图">+</button>
-              <button id="reset-map" type="button">
+              <button id="reset-map" type="button" aria-label="全图">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg>
-                全图
               </button>
             </div>
           </div>
@@ -198,12 +198,11 @@ window.EasyInteraction=(()=>{
               <div class="details-heading">
                 <div>
                   <div class="details-meta">
-                    <span id="details-id"></span>
+                    <h2 id="details-title" tabindex="-1"></h2><span id="details-id"></span>
                     <span id="details-scope" hidden></span>
                     <span id="details-name-status" hidden>名称待核</span>
                   </div>
-                  <h2 id="details-title" tabindex="-1"></h2>
-                  <p id="details-location" class="map-location"></p><p id="details-record-context" class="map-record-context journal-history-meta" hidden></p>
+                  <p id="details-location" class="map-location" hidden></p><p id="details-record-context" class="map-record-context journal-history-meta" hidden></p>
                 </div>
                 <button id="close-details" type="button" aria-label="关闭器械详情">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
@@ -238,13 +237,13 @@ window.EasyInteraction=(()=>{
     </main>
   </div>
   <dialog id="easy-settings-dialog" class="journal-picker easy-app-settings" aria-labelledby="easy-settings-title">
-    <div class="journal-picker-head"><h2 id="easy-settings-title">Easy Pro 设置</h2><button type="button" class="journal-quiet" id="easy-close-settings">关闭</button></div>
+    <div class="journal-picker-head"><h2 id="easy-settings-title">设置</h2><button type="button" class="journal-quiet" id="easy-close-settings">关闭</button></div>
     <div class="easy-settings-scroll" id="easy-settings-scroll">
-    <section class="journal-card"><h3>关于 Easy Pro</h3><p id="easy-version-label" class="easy-version-main"></p><p id="easy-offline-label" class="journal-history-meta"></p><p id="easy-version-status" class="journal-history-meta" role="status"></p><div class="journal-actions"><button type="button" class="journal-quiet" id="easy-check-update">检查在线版本</button><button type="button" class="journal-quiet" id="easy-reload" hidden>重新加载软件</button></div></section>
-    <section class="journal-card"><h3>外观</h3><div class="easy-pref-row"><label for="easy-theme">界面外观</label><select id="easy-theme"><option value="light">浅色</option><option value="dark">深色</option><option value="system">跟随系统</option></select></div><div class="easy-pref-row"><label for="easy-haptic">触觉反馈</label><input id="easy-haptic" type="checkbox" aria-label="记录成功时轻震"></div><p class="journal-history-meta" id="easy-haptic-note">仅关键记录成功时轻震。</p><div class="easy-pref-row ep-delight-pref"><label for="easy-delight">庆祝动效</label><input id="easy-delight" type="checkbox" checked aria-label="庆祝动效"></div></section>
-    <section class="journal-card"><details id="easy-diagnostic-panel"><summary>系统诊断与恢复</summary><p class="journal-history-meta">报告仅包含技术状态，不包含训练明细、姓名、访问口令或密钥。</p><pre id="easy-diagnostic-report" class="easy-diagnostic-report"></pre><div class="journal-actions"><button type="button" class="journal-quiet" id="easy-diagnostic-refresh">刷新诊断</button><button type="button" class="journal-quiet" id="easy-diagnostic-copy">复制报告</button><button type="button" class="journal-quiet" id="easy-recover">恢复最近稳定程序</button><button type="button" class="journal-quiet" id="easy-persist">申请持久存储</button></div><p id="easy-diagnostic-status" role="status" class="journal-history-meta"></p></details></section>
-    <section class="journal-card"><details id="easy-trash-panel"><summary>训练组回收站（本机30天）</summary><p class="journal-history-meta">仅包含本设备单独删除或撤销的训练组。恢复将新建一条记录，不覆盖云端原记录。跨设备删除及批量纠正不在此回收站内。</p><div id="easy-trash-list"></div><p id="easy-trash-status" class="journal-history-meta" role="status"></p></details></section>
-    <section class="journal-card"><h3>备份与恢复</h3><p class="journal-history-meta">本机数据请定期备份。</p><div class="journal-actions"><details class="easy-advanced-copy"><summary>高级导出</summary><button id="easy-backup-copy" type="button" class="journal-quiet">复制备份文本</button></details><button id="easy-backup-download" type="button" class="journal-quiet">导出备份文件</button></div><p id="easy-backup-status" role="status" class="journal-history-meta"></p><details><summary>备份范围与换机说明</summary><p class="journal-history-meta">包含本机训练缓存、体测、健康、器械记忆、草稿及待同步记录。备份不代表云端已同步。换机先确认训练同步，再恢复本机数据；恢复只补充缺失项目。</p></details><details id="easy-snapshot-panel"><summary>本机自动快照</summary><p class="journal-history-meta">在此设备的独立 IndexedDB 中保留最近7份有变化的本机备份；卸载或清理应用数据仍可能丢失，请另外导出备份文件。</p><p id="easy-snapshot-status" role="status" class="journal-history-meta"></p><label for="easy-snapshot-list">快照</label><select id="easy-snapshot-list"></select><button type="button" class="journal-quiet" id="easy-snapshot-create">立即生成快照</button><button type="button" class="journal-quiet" id="easy-snapshot-restore">读取到恢复预览</button><button type="button" class="journal-quiet" id="easy-snapshot-copy">复制快照</button></details><details id="easy-restore-panel"><summary>从备份恢复本机数据</summary><p class="journal-history-meta">不会覆盖现有记录，也不会自动上传旧训练记录或重放删除操作。请保留原始备份，供核对未同步训练。</p><label for="easy-restore-input">粘贴备份文本</label><textarea id="easy-restore-input" rows="5" placeholder="粘贴复制的备份"></textarea><label for="easy-restore-file">或选择备份文件</label><input id="easy-restore-file" type="file" accept=".json,application/json"><button class="journal-quiet" id="easy-restore-preview" type="button">检查可恢复项目</button><p id="easy-restore-status" role="status" class="journal-history-meta"></p><button class="journal-primary" id="easy-restore-apply" type="button" hidden>仅补充缺失项目</button><button class="journal-quiet" id="easy-restore-pending" type="button" hidden>查看待同步训练对账材料</button><button class="journal-quiet" id="easy-restore-reload" type="button" hidden>重新加载查看数据</button></details><textarea id="easy-backup-text" aria-label="可手动复制的备份文本" rows="5" readonly hidden></textarea></section>
+    <section class="journal-card"><h3>关于</h3><p id="easy-version-label" class="easy-version-main"></p><p id="easy-offline-label" class="journal-history-meta"></p><p id="easy-version-status" class="journal-history-meta" role="status"></p><div class="journal-actions"><button type="button" class="journal-quiet" id="easy-check-update">检查更新</button><button type="button" class="journal-quiet" id="easy-reload" hidden>更新</button></div></section>
+    <section class="journal-card"><h3>外观</h3><div class="easy-pref-row"><label for="easy-theme">主题</label><select id="easy-theme"><option value="light">浅色</option><option value="dark">深色</option><option value="system">跟随系统</option></select></div><div class="easy-pref-row"><label for="easy-haptic">震动反馈</label><input id="easy-haptic" type="checkbox" aria-label="记录成功时轻震"></div><p class="journal-history-meta" id="easy-haptic-note">仅关键记录成功时轻震。</p><div class="easy-pref-row ep-delight-pref"><label for="easy-delight">庆祝动效</label><input id="easy-delight" type="checkbox" checked aria-label="庆祝动效"></div></section>
+    <section class="journal-card"><details id="easy-diagnostic-panel"><summary>诊断与恢复</summary><p class="journal-history-meta">报告仅包含技术状态，不包含训练明细、姓名、访问口令或密钥。</p><pre id="easy-diagnostic-report" class="easy-diagnostic-report"></pre><div class="journal-actions"><button type="button" class="journal-quiet" id="easy-diagnostic-refresh">刷新</button><button type="button" class="journal-quiet" id="easy-diagnostic-copy">复制报告</button><button type="button" class="journal-quiet" id="easy-recover">恢复稳定版</button><button type="button" class="journal-quiet" id="easy-persist">申请持久存储</button></div><p id="easy-diagnostic-status" role="status" class="journal-history-meta"></p></details></section>
+    <section class="journal-card"><details id="easy-trash-panel"><summary>回收站（本机30天）</summary><p class="journal-history-meta">仅包含本设备单独删除或撤销的训练组。恢复将新建一条记录，不覆盖云端原记录。跨设备删除及批量纠正不在此回收站内。</p><div id="easy-trash-list"></div><p id="easy-trash-status" class="journal-history-meta" role="status"></p></details></section>
+    <section class="journal-card"><h3>备份与恢复</h3><div class="journal-actions"><details class="easy-advanced-copy"><summary>高级导出</summary><button id="easy-backup-copy" type="button" class="journal-quiet">复制备份</button></details><button id="easy-backup-download" type="button" class="journal-quiet">导出备份</button></div><p id="easy-backup-status" role="status" class="journal-history-meta"></p><details><summary>备份范围与换机说明</summary><p class="journal-history-meta">包含本机训练缓存、体测、健康、器械记忆、草稿及待同步记录。备份不代表云端已同步。换机先确认训练同步，再恢复本机数据；恢复只补充缺失项目。</p></details><details id="easy-snapshot-panel"><summary>本机快照</summary><p class="journal-history-meta">在此设备的独立 IndexedDB 中保留最近7份有变化的本机备份；卸载或清理应用数据仍可能丢失，请另外导出备份文件。</p><p id="easy-snapshot-status" role="status" class="journal-history-meta"></p><label for="easy-snapshot-list">快照</label><select id="easy-snapshot-list"></select><button type="button" class="journal-quiet" id="easy-snapshot-create">新建快照</button><button type="button" class="journal-quiet" id="easy-snapshot-restore">预览恢复</button><button type="button" class="journal-quiet" id="easy-snapshot-copy">复制快照</button></details><details id="easy-restore-panel"><summary>恢复本机备份</summary><p class="journal-history-meta">不会覆盖现有记录，也不会自动上传旧训练记录或重放删除操作。请保留原始备份，供核对未同步训练。</p><label for="easy-restore-input">粘贴备份文本</label><textarea id="easy-restore-input" rows="5"></textarea><label for="easy-restore-file">或选择备份文件</label><input id="easy-restore-file" type="file" accept=".json,application/json"><button class="journal-quiet" id="easy-restore-preview" type="button">检查备份</button><p id="easy-restore-status" role="status" class="journal-history-meta"></p><button class="journal-primary" id="easy-restore-apply" type="button" hidden>仅补充缺失项目</button><button class="journal-quiet" id="easy-restore-pending" type="button" hidden>查看待同步训练对账材料</button><button class="journal-quiet" id="easy-restore-reload" type="button" hidden>重新加载</button></details><textarea id="easy-backup-text" aria-label="可手动复制的备份文本" rows="5" readonly hidden></textarea></section>
     </div>
   </dialog>
   <!-- 器械数据和定位边界在此维护。id、displayCode 对应原图的 id、data-code。 -->

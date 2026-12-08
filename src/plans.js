@@ -513,7 +513,7 @@
         <form class="journal-form" id="plan-editor-form">
           <div class="measure-body-grid">
             <div class="journal-field">
-              <label for="plan-edit-title">今日主题</label>
+              <label for="plan-edit-title">训练主题</label>
               <input id="plan-edit-title" type="text" maxlength="32" required>
             </div>
             <div class="journal-field">
@@ -524,7 +524,7 @@
             </div>
           </div>
           <div class="journal-field">
-            <label for="plan-edit-note">说明提示 <small>选填</small></label>
+            <label for="plan-edit-note">备注 <small>选填</small></label>
             <textarea id="plan-edit-note" rows="2" maxlength="160"></textarea>
           </div>
           <label class="plan-check-label">
@@ -532,12 +532,12 @@
           </label>
           <div id="plan-edit-moves-section" class="journal-form">
             <div class="journal-field">
-              <label for="plan-edit-add-move">添加计划动作</label>
+              <label for="plan-edit-add-move">添加动作</label>
               <div class="plan-add-move-grid">
                 <select id="plan-edit-add-move"></select>
                 <button class="journal-quiet" type="button" id="plan-edit-add-btn">添加</button>
               </div>
-              <details class="plan-add-more"><summary>轮换方式（默认共同轮换）</summary>
+              <details class="plan-add-more"><summary>轮换方式</summary>
                 <select id="plan-edit-add-group" aria-label="轮换方式">
                   <option value="shared">共同轮换</option>
                   <option value="solo">个人独立</option>
@@ -556,7 +556,7 @@
               ${sharedOverview.paragraphs.map(text => `<p>${text}</p>`).join('')}
             </div>
             <details class="plan-rules-details">
-              <summary>查看个人重点、8 条统一训练规则与安全提示</summary>
+              <summary>训练规则与安全提示</summary>
               <div class="plan-rules-body">
                 <p class="plan-focus-text" id="plan-focus-text"></p>
                 <ol class="plan-rules-list">
@@ -636,17 +636,17 @@
       container.replaceChildren();
       if (free) return;
       if (!editingMoves.length) {
-        container.append(node('p', 'journal-empty', '尚未添加动作，可从上方选择或直接保存为自由日。'));
+        container.append(node('p', 'journal-empty', '暂无动作'));
         return;
       }
       editingMoves.forEach((move, idx) => {
         const row = node('div', 'plan-edit-move-row');
         const tag = move.group === 'solo' ? '个人' : '共同';
-        row.append(node('strong', null, `[${tag}] ${move.name}`));
+        row.append(node('strong', null, move.group==='solo'?`个人 · ${move.name}`:move.name));
         const target = node('input');
         target.type = 'text';
         target.maxLength = 40;
-        target.placeholder = '目标组数/次数';
+        target.placeholder = '次数或说明';
         target.value = move.target ?? '';
         target.dataset.editMoveIdx = String(idx);
         const del = node('button', 'journal-quiet', '移除');
@@ -663,7 +663,7 @@
       const customDays = readCustomDays(profile.id);
       const dayPlan = getDayPlan(profile, customDays, selectedWeekday);
       editorContext={profileId:profile.id,weekday:selectedWeekday,expected:JSON.stringify(customDays?.[selectedWeekday]??null)};
-      get('plan-editor-title').textContent = `${profile.name} · 编辑${dayNames[selectedWeekday]}每周计划（今天起生效）`;
+      get('plan-editor-title').textContent = `${profile.name} · 编辑${dayNames[selectedWeekday]}（今天起生效）`;
       get('plan-edit-title').value = dayPlan.title;
       categoryManual = false;
       get('plan-edit-category').value = categoryOptions.includes(dayPlan.category) ? dayPlan.category : '综合';
@@ -737,7 +737,7 @@
       if (!active.isFreeDay && active.moves.length) {
         for(const move of active.moves)appendMoveCard(movesBox,move,activeDate);
       } else {
-        movesBox.append(node('p', 'journal-history-meta', '自由日 · 无计划动作'));
+        movesBox.append(node('p', 'journal-history-meta', '自由日'));
       }
 
       const quickBox = get('plan-quick-actions');

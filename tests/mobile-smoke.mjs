@@ -88,9 +88,9 @@ try{
  await choosePerson(page,'fixture-b');
  assert.equal(await el('journal-reps').inputValue(),'12');
  assert.equal(await el('journal-rest').count(),0);
- assert.equal(await el('journal-active-count').textContent(),'已记录 0 组');
+ assert.match(await el('journal-active-count').textContent(),/^(?:已记录 0 组|0\/\d+ 组)$/);
  await choosePerson(page,'fixture-a');
- assert.equal(await el('journal-active-count').textContent(),'已记录 1 组');
+ assert.match(await el('journal-active-count').textContent(),/^(?:已记录 1 组|1\/\d+ 组)$/);
  assert.equal(await el('journal-repeat-set').isVisible(),false);
  assert.equal(await el('journal-value-origin').isVisible(),false);
  await el('journal-reps').fill('9');
@@ -221,7 +221,7 @@ try{
  assert.equal(await page.locator('meta[name="easy-pro-version"]').getAttribute('content'),currentVersion);await leaveEntry(page);
  await page.waitForFunction(v=>document.querySelector('meta[name="easy-pro-version"]').content===v,nextVersion,{timeout:20000});
  await el('journal-open-picker').click();await el('journal-movement-search').fill('平板杠铃卧推');await page.locator('#journal-picker-list button[data-movement-id]').first().click();
- assert.equal(await el('journal-active-count').textContent(),'已记录 2 组');
+ assert.match(await el('journal-active-count').textContent(),/^(?:已记录 2 组|2\/\d+ 组)$/);
  assert.match(await el('journal-entry-heading').textContent(),/卧推/);
  assert.equal(await page.locator('#journal-profile button[data-profile-id="fixture-a"]').getAttribute('aria-pressed'),'true');
  // Individual undo is reversible via the local 30-day trash.
