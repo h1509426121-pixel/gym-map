@@ -2026,7 +2026,7 @@
       if(box.dataset.key!==key){box.dataset.key=key;box.open=false;}
       box.dataset.done=String(done);
       get('warmup-summary').textContent=done?'✓ 已完成热身':'先热身';
-      get('warmup-hint').textContent=day.isFreeDay?'自由日 · 按需热身':([lower?'臀腿':null,upper?'肩胛与上肢':null,core?'核心':null].filter(Boolean).join('、')||'全身关节')+' · 5 分钟';
+      get('warmup-hint').textContent=day.isFreeDay?'自由日 · 按需热身':([lower?'臀腿':null,upper?'肩胛与上肢':null,core?'核心':null].filter(Boolean).join('、')||'全身关节');
       const tips=['轻松走路或骑车 3–5 分钟'];
       if(lower)tips.push('徒手蹲、髋铰链各 8–10 次');
       if(upper)tips.push('肩绕环、肩胛收缩各 8–10 次');
@@ -2062,7 +2062,7 @@
       renderWarmup(dayPlan);
       banner.hidden = false;
       if(dayPlan.appliedSource&&!movementId&&!backfillMode){const b=node('button','journal-quiet ep-applied-plan','已应用 '+GymPlans.dayNames[GymPlans.weekdayNumber(dayPlan.appliedSource)]+'课表 · 恢复今日原课表');b.type='button';b.dataset.clearApplied='1';banner.append(b);}
-      const title=get('today-title');title.textContent=GymPlans.displayTitle(dayPlan.title);title.hidden=Boolean(movementId||backfillMode);
+      const title=get('today-title');title.textContent=GymPlans.displayTitle(dayPlan.title);title.hidden=Boolean(movementId||backfillMode||(plannedMoves.length));
       if(backfillMode&&!movementId){const head=node('div','plan-banner-head');head.append(node('span','plan-banner-title',title.textContent));banner.append(head);}
       const plannedMoves=dayPlan.isFreeDay?[]:(dayPlan.moves||[]);
       const plannedIds=new Set(plannedMoves.flatMap(m=>[m.id,m.altId].filter(Boolean).map(id=>aliases.get(id)??id)));
@@ -2081,9 +2081,15 @@
         if(known){
           const total=moves.reduce((n,x)=>n+x.planned,0),done=moves.reduce((n,x)=>n+Math.min(x.done,x.planned),0);
           const bar=node('div','plan-today-progress');
-          bar.append(node('span','journal-history-meta',(status.complete?'✓ 计划已完成 · ':'')+done+' / '+total+' 计划组'));
-          const p=node('progress');p.max=total;p.value=done;if(sameView&&Number.isFinite(priorProgress)&&priorProgress!==done&&!window.EasyInteraction.reduced()){const start=performance.now(),from=priorProgress;const tick=now=>{if(!p.isConnected)return;const t=Math.min(1,(now-start)/200);p.value=from+(done-from)*(1-(1-t)**3);if(t<1)requestAnimationFrame(tick);};p.value=from;requestAnimationFrame(tick);}p.setAttribute('aria-label','今日计划组数登记参考，含未区分热身的记录');bar.append(p);banner.append(bar);
-        }
+          if(!movementId&&!backfillMode){
+            const headRow=node('div','ep-today-head');
+            headRow.append(node('strong','plan-banner-title',title.textContent),node('span','journal-history-meta',(status.complete?'✓ 已完成 · ':'')+done+' / '+total+' 组'));
+            bar.append(headRow);
+          }else{
+            bar.append(node('span','journal-history-meta',(status.complete?'✓ 已完成 · ':'')+done+' / '+total+' 组'));
+          }
+          const p=node('progress');p.max=total;p.value=done;if(sameView&&Number.isFinite(priorProgress)&&priorProgress!==done&&!window.EasyInteraction.reduced()){const start=performance.now(),from=priorProgress;const tick=now=>{if(!p.isConnected)return;const t=Math.min(1,(now-start)/200);p.value=from+(done-from)*(1-(1-t)**3);if(t<1)requestAnimationFrame(tick);};p.value=from;requestAnimationFrame(tick);}p.setAttribute('aria-label','今日组数进度');bar.append(p);banner.append(bar);
+        }else if(!movementId&&!backfillMode){title.hidden=false;}
         const next=moves.find(x=>x.planned!==null&&x.done<x.planned);
         const makeMove=x=>{
           const row=node('div','plan-move-row'),btn=node('button','journal-quiet plan-move-tile');
@@ -2105,7 +2111,7 @@
         if(movementId){
           if(next&&next.move.id!==movementId&&next.move.altId!==movementId){const shortcut=node('button','journal-quiet plan-next-move plan-next-compact','下一项建议 · '+next.move.name);shortcut.type='button';shortcut.dataset.planMove=next.move.id;if(next.move.pointId)shortcut.dataset.planPoint=next.move.pointId;banner.append(shortcut);}
           const details=node('details','plan-today-details');details.open=keepExpanded;details.append(node('summary',null,'全部今日动作'));const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));appendExtras(list);sortRows(list);details.append(list);banner.append(details);
-        }else{const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));appendExtras(list);sortRows(list);banner.append(list);if(next){const b=node('button','journal-primary plan-next-move',status.started?'继续训练':'开始训练');b.type='button';b.dataset.planMove=next.move.id;if(next.move.pointId)b.dataset.planPoint=next.move.pointId;b.addEventListener('click',()=>chooseMovement(next.move.id,planPointFor(next.move.id,next.move.pointId||'')?.id||undefined));planStartDock.append(b);}}
+        }else{const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));appendExtras(list);sortRows(list);banner.append(list);}
       } else {banner.append(node('p','journal-history-meta',extras.length?'自由训练 · 已记录动作':'自由训练，按需添加运动。'));const list=node('div','plan-today-grid');appendExtras(list);sortRows(list);banner.append(list);}
     }
 

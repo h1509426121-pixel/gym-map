@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f3f5f9">
-  <meta name="easy-pro-version" content="3.8.18">
+  <meta name="easy-pro-version" content="3.8.19">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -1791,6 +1791,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 .journal-entry .journal-setup>.journal-mode-options>summary{min-height:48px;display:flex;align-items:center;justify-content:space-between}
 .journal-entry .journal-setup select{flex:1;min-width:0;max-width:65%;min-height:38px;border:0;background:transparent;text-align:right;text-align-last:right;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
 .journal-entry{padding-bottom:16px}
+.ep-today-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:2px}
 .ep-extra-action #journal-open-picker{min-height:44px;color:var(--accent-link);background:transparent}
 .plan-move-row[data-complete=true] .plan-move-tile{color:var(--muted)}
 .plan-move-row[data-complete=true] .plan-move-label small{color:var(--muted)}
@@ -4925,6 +4926,23 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
     onApplyToday,
   }) {
     element.innerHTML = `
+      <section class="journal-card plan-day-card" aria-labelledby="plan-day-title">
+        <div class="plan-week-strip" id="plan-week-strip" role="tablist" aria-label="选择星期"></div>
+        <div id="plan-day-body" class="plan-day-body">
+          <div class="journal-card-head plan-day-head">
+            <div>
+              <p class="journal-history-meta" id="plan-day-meta"></p>
+              <h2 id="plan-day-title" tabindex="-1"></h2>
+            </div>
+            <div class="journal-actions">
+              <button class="journal-quiet" type="button" id="plan-edit-day">编辑每周计划</button>
+            </div>
+          </div>
+          <div id="plan-moves-list" class="plan-moves-list"></div>
+          <div id="plan-quick-actions" class="plan-free-actions"></div>
+          <details class="plan-note-panel"><summary>训练提示</summary><p class="plan-day-note" id="plan-day-note"></p></details>
+        </div>
+      </section>
       <details class="journal-card plan-insight" id="plan-insight" hidden aria-labelledby="plan-insight-title">
         <summary id="plan-insight-title">${sharedOverview.title}</summary>
         <div id="plan-insight-copy" class="plan-insight-copy">
@@ -4941,24 +4959,6 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
           </div>
         </details>
       </details>
-      <section class="journal-card plan-day-card" aria-labelledby="plan-day-title">
-        <div class="plan-week-strip" id="plan-week-strip" role="tablist" aria-label="选择星期"></div>
-        <div id="plan-day-body" class="plan-day-body">
-          <div class="journal-card-head plan-day-head">
-            <div>
-              <p class="journal-history-meta" id="plan-day-meta"></p>
-              <h2 id="plan-day-title" tabindex="-1"></h2>
-            </div>
-            <div class="journal-actions">
-              <button class="journal-quiet" type="button" id="plan-edit-day">编辑每周计划</button>
-            </div>
-          </div>
-          <details class="plan-note-panel"><summary>训练提示</summary><p class="plan-day-note" id="plan-day-note"></p></details>
-          <div id="plan-day-progress" class="plan-day-progress" hidden></div>
-          <div id="plan-moves-list" class="plan-moves-list"></div>
-          <div id="plan-quick-actions" class="plan-free-actions"></div>
-        </div>
-      </section>
       <details class="journal-card plan-overview-card" aria-labelledby="plan-overview-heading">
         <summary id="plan-overview-heading">模板管理</summary><div class="journal-card-head">
           <div>
@@ -5053,9 +5053,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       info.append(node('strong',null,move.name));
       if(move.target||move.targetSets)info.append(node('p','journal-history-meta',formatTarget(move)));
       if(move.altId)info.append(node('small','journal-history-meta','备选 · '+(move.altName||'替代动作')));
-      if(status?.target!=null&&recordDate<=localDate())info.append(node('small','ep-plan-count',status.done+' / '+status.target+' 组'));
       card.append(info);
-      if(status?.complete){card.dataset.complete='true';card.append(node('span','ep-plan-check','✓ 已完成'));}
       container.append(card);
     }
 
@@ -5158,11 +5156,6 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       get('plan-day-note').closest('details').hidden = !active.note;
 
       get('plan-edit-day').disabled = !canRecord();
-
-      const status=planStatus(active,progressByDow[selectedWeekday],canonicalMove);const progressLine=status.complete?'✓ 计划已完成':formatProgressText(progressByDow[selectedWeekday]);
-      const progBox = get('plan-day-progress');
-      progBox.hidden = !progressLine;
-      progBox.textContent=status.complete?'✓ 计划已完成':progressLine?progressLine:'';progBox.dataset.complete=String(status.complete);
 
       const movesBox = get('plan-moves-list');
       movesBox.replaceChildren();
@@ -7425,7 +7418,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       if(box.dataset.key!==key){box.dataset.key=key;box.open=false;}
       box.dataset.done=String(done);
       get('warmup-summary').textContent=done?'✓ 已完成热身':'先热身';
-      get('warmup-hint').textContent=day.isFreeDay?'自由日 · 按需热身':([lower?'臀腿':null,upper?'肩胛与上肢':null,core?'核心':null].filter(Boolean).join('、')||'全身关节')+' · 5 分钟';
+      get('warmup-hint').textContent=day.isFreeDay?'自由日 · 按需热身':([lower?'臀腿':null,upper?'肩胛与上肢':null,core?'核心':null].filter(Boolean).join('、')||'全身关节');
       const tips=['轻松走路或骑车 3–5 分钟'];
       if(lower)tips.push('徒手蹲、髋铰链各 8–10 次');
       if(upper)tips.push('肩绕环、肩胛收缩各 8–10 次');
@@ -7461,7 +7454,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       renderWarmup(dayPlan);
       banner.hidden = false;
       if(dayPlan.appliedSource&&!movementId&&!backfillMode){const b=node('button','journal-quiet ep-applied-plan','已应用 '+GymPlans.dayNames[GymPlans.weekdayNumber(dayPlan.appliedSource)]+'课表 · 恢复今日原课表');b.type='button';b.dataset.clearApplied='1';banner.append(b);}
-      const title=get('today-title');title.textContent=GymPlans.displayTitle(dayPlan.title);title.hidden=Boolean(movementId||backfillMode);
+      const title=get('today-title');title.textContent=GymPlans.displayTitle(dayPlan.title);title.hidden=Boolean(movementId||backfillMode||(plannedMoves.length));
       if(backfillMode&&!movementId){const head=node('div','plan-banner-head');head.append(node('span','plan-banner-title',title.textContent));banner.append(head);}
       const plannedMoves=dayPlan.isFreeDay?[]:(dayPlan.moves||[]);
       const plannedIds=new Set(plannedMoves.flatMap(m=>[m.id,m.altId].filter(Boolean).map(id=>aliases.get(id)??id)));
@@ -7480,9 +7473,15 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
         if(known){
           const total=moves.reduce((n,x)=>n+x.planned,0),done=moves.reduce((n,x)=>n+Math.min(x.done,x.planned),0);
           const bar=node('div','plan-today-progress');
-          bar.append(node('span','journal-history-meta',(status.complete?'✓ 计划已完成 · ':'')+done+' / '+total+' 计划组'));
-          const p=node('progress');p.max=total;p.value=done;if(sameView&&Number.isFinite(priorProgress)&&priorProgress!==done&&!window.EasyInteraction.reduced()){const start=performance.now(),from=priorProgress;const tick=now=>{if(!p.isConnected)return;const t=Math.min(1,(now-start)/200);p.value=from+(done-from)*(1-(1-t)**3);if(t<1)requestAnimationFrame(tick);};p.value=from;requestAnimationFrame(tick);}p.setAttribute('aria-label','今日计划组数登记参考，含未区分热身的记录');bar.append(p);banner.append(bar);
-        }
+          if(!movementId&&!backfillMode){
+            const headRow=node('div','ep-today-head');
+            headRow.append(node('strong','plan-banner-title',title.textContent),node('span','journal-history-meta',(status.complete?'✓ 已完成 · ':'')+done+' / '+total+' 组'));
+            bar.append(headRow);
+          }else{
+            bar.append(node('span','journal-history-meta',(status.complete?'✓ 已完成 · ':'')+done+' / '+total+' 组'));
+          }
+          const p=node('progress');p.max=total;p.value=done;if(sameView&&Number.isFinite(priorProgress)&&priorProgress!==done&&!window.EasyInteraction.reduced()){const start=performance.now(),from=priorProgress;const tick=now=>{if(!p.isConnected)return;const t=Math.min(1,(now-start)/200);p.value=from+(done-from)*(1-(1-t)**3);if(t<1)requestAnimationFrame(tick);};p.value=from;requestAnimationFrame(tick);}p.setAttribute('aria-label','今日组数进度');bar.append(p);banner.append(bar);
+        }else if(!movementId&&!backfillMode){title.hidden=false;}
         const next=moves.find(x=>x.planned!==null&&x.done<x.planned);
         const makeMove=x=>{
           const row=node('div','plan-move-row'),btn=node('button','journal-quiet plan-move-tile');
@@ -7504,7 +7503,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
         if(movementId){
           if(next&&next.move.id!==movementId&&next.move.altId!==movementId){const shortcut=node('button','journal-quiet plan-next-move plan-next-compact','下一项建议 · '+next.move.name);shortcut.type='button';shortcut.dataset.planMove=next.move.id;if(next.move.pointId)shortcut.dataset.planPoint=next.move.pointId;banner.append(shortcut);}
           const details=node('details','plan-today-details');details.open=keepExpanded;details.append(node('summary',null,'全部今日动作'));const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));appendExtras(list);sortRows(list);details.append(list);banner.append(details);
-        }else{const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));appendExtras(list);sortRows(list);banner.append(list);if(next){const b=node('button','journal-primary plan-next-move',status.started?'继续训练':'开始训练');b.type='button';b.dataset.planMove=next.move.id;if(next.move.pointId)b.dataset.planPoint=next.move.pointId;b.addEventListener('click',()=>chooseMovement(next.move.id,planPointFor(next.move.id,next.move.pointId||'')?.id||undefined));planStartDock.append(b);}}
+        }else{const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));appendExtras(list);sortRows(list);banner.append(list);}
       } else {banner.append(node('p','journal-history-meta',extras.length?'自由训练 · 已记录动作':'自由训练，按需添加运动。'));const list=node('div','plan-today-grid');appendExtras(list);sortRows(list);banner.append(list);}
     }
 
@@ -9903,8 +9902,9 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
     setView(true,undefined,undefined,undefined,'log');
   });
   const primaryIds=[...document.querySelectorAll('.view-switch > button')].map(b=>b.id);
-  const primaryIndex=()=>primaryIds.indexOf(currentNavigation().selectedTab);
-  GymCatalog.attachSwipe?.(document.querySelector('.main'),{surface:journal,canStart:e=>!journal.hidden&&document.querySelector('.app').dataset.recording!=='true'&&!GymJournal.writing()&&!document.querySelector('dialog[open]')&&!e.target.closest('button,a,summary,input,textarea,select,[contenteditable],.journal-calendar,.journal-history-day,.plan-week-strip,.health-date-line,.journal-trend-content,.measure-chart,.details-moves,.journal-entry,.journal-sport-entry')&&!document.activeElement?.matches('input,textarea,select,[contenteditable]'),canHorizontal:dx=>primaryIndex()+(dx<0?1:-1)>=0&&primaryIndex()+(dx<0?1:-1)<3,onHorizontal:delta=>{const next=primaryIndex()+delta;if(next>=0&&next<3){byId(primaryIds[next]).click();GymCatalog.animateSlide?.(journal,delta);}}});
+  const swipeOrder=()=>{const nav=currentNavigation();if(nav.training)return ['view-health','easy-training-today','view-plan','view-data'];return primaryIds;};
+  const swipeIndex=()=>{const nav=currentNavigation();if(nav.training)return nav.pane==='plan'?2:1;return primaryIds.indexOf(nav.selectedTab);};
+  GymCatalog.attachSwipe?.(document.querySelector('.main'),{surface:journal,canStart:e=>!journal.hidden&&document.querySelector('.app').dataset.recording!=='true'&&!GymJournal.writing()&&!document.querySelector('dialog[open]')&&!e.target.closest('button,a,summary,input,textarea,select,[contenteditable],.journal-calendar,.journal-history-day,.plan-week-strip,.health-date-line,.journal-trend-content,.measure-chart,.details-moves,.journal-entry,.journal-sport-entry')&&!document.activeElement?.matches('input,textarea,select,[contenteditable]'),canHorizontal:dx=>{const order=swipeOrder(),idx=swipeIndex(),next=idx+(dx<0?1:-1);return next>=0&&next<order.length;},onHorizontal:delta=>{const order=swipeOrder(),next=swipeIndex()+delta;if(next>=0&&next<order.length){byId(order[next]).click();GymCatalog.animateSlide?.(journal,delta);}}});
   svg.addEventListener('pointerdown',e=>mapPointers.add(e.pointerId));for(const ev of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(ev,e=>mapPointers.delete(e.pointerId),true);window.addEventListener('blur',()=>mapPointers.clear());document.addEventListener('visibilitychange',()=>{if(document.hidden)mapPointers.clear();});
   byId('view-plan').addEventListener('click',()=>{setMapRecordDay();setView(true,undefined,undefined,undefined,'plan');});
   byId('view-data').addEventListener('click',()=>{if(activeView==='journal'&&['history','measurements'].includes(GymJournal.navigationState().pane))return;setMapRecordDay();setView(true,undefined,undefined,undefined,'history');});

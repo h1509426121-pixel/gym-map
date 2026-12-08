@@ -488,6 +488,23 @@
     onApplyToday,
   }) {
     element.innerHTML = `
+      <section class="journal-card plan-day-card" aria-labelledby="plan-day-title">
+        <div class="plan-week-strip" id="plan-week-strip" role="tablist" aria-label="选择星期"></div>
+        <div id="plan-day-body" class="plan-day-body">
+          <div class="journal-card-head plan-day-head">
+            <div>
+              <p class="journal-history-meta" id="plan-day-meta"></p>
+              <h2 id="plan-day-title" tabindex="-1"></h2>
+            </div>
+            <div class="journal-actions">
+              <button class="journal-quiet" type="button" id="plan-edit-day">编辑每周计划</button>
+            </div>
+          </div>
+          <div id="plan-moves-list" class="plan-moves-list"></div>
+          <div id="plan-quick-actions" class="plan-free-actions"></div>
+          <details class="plan-note-panel"><summary>训练提示</summary><p class="plan-day-note" id="plan-day-note"></p></details>
+        </div>
+      </section>
       <details class="journal-card plan-insight" id="plan-insight" hidden aria-labelledby="plan-insight-title">
         <summary id="plan-insight-title">${sharedOverview.title}</summary>
         <div id="plan-insight-copy" class="plan-insight-copy">
@@ -504,24 +521,6 @@
           </div>
         </details>
       </details>
-      <section class="journal-card plan-day-card" aria-labelledby="plan-day-title">
-        <div class="plan-week-strip" id="plan-week-strip" role="tablist" aria-label="选择星期"></div>
-        <div id="plan-day-body" class="plan-day-body">
-          <div class="journal-card-head plan-day-head">
-            <div>
-              <p class="journal-history-meta" id="plan-day-meta"></p>
-              <h2 id="plan-day-title" tabindex="-1"></h2>
-            </div>
-            <div class="journal-actions">
-              <button class="journal-quiet" type="button" id="plan-edit-day">编辑每周计划</button>
-            </div>
-          </div>
-          <details class="plan-note-panel"><summary>训练提示</summary><p class="plan-day-note" id="plan-day-note"></p></details>
-          <div id="plan-day-progress" class="plan-day-progress" hidden></div>
-          <div id="plan-moves-list" class="plan-moves-list"></div>
-          <div id="plan-quick-actions" class="plan-free-actions"></div>
-        </div>
-      </section>
       <details class="journal-card plan-overview-card" aria-labelledby="plan-overview-heading">
         <summary id="plan-overview-heading">模板管理</summary><div class="journal-card-head">
           <div>
@@ -616,9 +615,7 @@
       info.append(node('strong',null,move.name));
       if(move.target||move.targetSets)info.append(node('p','journal-history-meta',formatTarget(move)));
       if(move.altId)info.append(node('small','journal-history-meta','备选 · '+(move.altName||'替代动作')));
-      if(status?.target!=null&&recordDate<=localDate())info.append(node('small','ep-plan-count',status.done+' / '+status.target+' 组'));
       card.append(info);
-      if(status?.complete){card.dataset.complete='true';card.append(node('span','ep-plan-check','✓ 已完成'));}
       container.append(card);
     }
 
@@ -721,11 +718,6 @@
       get('plan-day-note').closest('details').hidden = !active.note;
 
       get('plan-edit-day').disabled = !canRecord();
-
-      const status=planStatus(active,progressByDow[selectedWeekday],canonicalMove);const progressLine=status.complete?'✓ 计划已完成':formatProgressText(progressByDow[selectedWeekday]);
-      const progBox = get('plan-day-progress');
-      progBox.hidden = !progressLine;
-      progBox.textContent=status.complete?'✓ 计划已完成':progressLine?progressLine:'';progBox.dataset.complete=String(status.complete);
 
       const movesBox = get('plan-moves-list');
       movesBox.replaceChildren();
