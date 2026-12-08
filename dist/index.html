@@ -10132,7 +10132,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
     updateNavigation();
   }
   journal.addEventListener('journal-pane',updateNavigation);
-  journal.addEventListener('journal-context',()=>{const actor=GymJournal.navigationState().profileId;if(activeView==='map'&&mapOrigin&&mapOrigin.profileId!==actor){mapOrigin={pane:mapOrigin.pane,profileId:actor};clearSwitch();setMapRecordDay();clearMapTransient();}else if(switchContext&&switchContext.profileId!==actor){clearSwitch();setMapRecordDay();clearMapTransient();}updateNavigation();if(selectedGroup&&!details.hidden)renderRecordContext(equipmentById.get(selectedGroup.id),selectedMoveId);});
+  journal.addEventListener('journal-context',()=>{const actor=GymJournal.navigationState().profileId;if(activeView==='map'&&mapOrigin&&mapOrigin.profileId!==actor){const scoped=Boolean(switchContext||mapRecordDay);mapOrigin={pane:mapOrigin.pane,profileId:actor};clearSwitch();setMapRecordDay();if(scoped)clearMapTransient();}else if(switchContext&&switchContext.profileId!==actor){clearSwitch();setMapRecordDay();clearMapTransient();}updateNavigation();if(selectedGroup&&!details.hidden)renderRecordContext(equipmentById.get(selectedGroup.id),selectedMoveId);});
   byId('view-map').addEventListener('click', () => {
     clearSwitch();setFilters(false);setMapRecordDay();
     setView(false);
