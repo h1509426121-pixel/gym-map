@@ -127,7 +127,7 @@ try{
     const stable=async label=>{await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));const s=await snapshot();assert.ok(s.root.every(x=>Math.abs(x)<=1),label+' root moved '+JSON.stringify(s));assert.ok(Math.abs(s.app[0]-s.top)<=2&&Math.abs(s.app[2]-s.viewport)<=2,label+' shell outside viewport '+JSON.stringify(s));assert.ok(s.content[2]>20,label+' content collapsed '+JSON.stringify(s));assert.ok(s.scroll>=0&&s.scroll<=s.max+1,label+' scroll exceeds bounds');if(s.keyboard!=='true'){assert.ok(s.footer[2]>0&&s.footer[1]<=s.app[1]+1&&s.app[1]-s.footer[1]<24,label+' footer missing '+JSON.stringify(s));assert.ok(s.content[1]<=s.footer[0]+1,label+' content overlaps footer');}return s;};
     const before=await stable('initial');
     const zoom=await page.evaluate(()=>({body:getComputedStyle(document.body).touchAction,main:getComputedStyle(document.querySelector('.main')).touchAction,scroll:getComputedStyle(document.querySelector('.journal-scroll')).touchAction,meta:document.querySelector('meta[name=viewport]').content}));
-    assert.ok([zoom.body,zoom.main,zoom.scroll].every(x=>x.includes('pinch-zoom')||x==='auto'),'accessibility pinch zoom blocked');assert.ok(!/user-scalable=no|maximum-scale=1(?:,|$)/.test(zoom.meta));
+    assert.ok([zoom.body,zoom.main,zoom.scroll].every(x=>x.includes('pinch-zoom')||x==='auto'||x==='manipulation'),'accessibility pinch zoom blocked: '+JSON.stringify(zoom));assert.ok(!/user-scalable=no|maximum-scale=1(?:,|$)/.test(zoom.meta));
     for(const metric of ['energy','protein','carb','fat']){
      await page.locator('#health-summary [data-metric="'+metric+'"]').click();
      assert.equal(await page.locator('#health-food-details').evaluate(d=>d.open),true);
