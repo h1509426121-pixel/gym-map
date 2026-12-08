@@ -2,12 +2,12 @@
   "files": {
     "gym-icon-192.svg": "53a8195d1f701797a8867e6231cbfaddcf12ffbf0ee3a273687be7cc4793c459",
     "gym-icon-512.svg": "12953e67db7ebb53fddb5f4d099656efcf65f509576535bf79f61dd596584774",
-    "index.html": "ed382080e6b32006ca83a3cb9e68548873eccb9ebdc52f2993c4ca2f07ee30a4",
+    "index.html": "fde461222b748767e3d3e36b579b851ff1710327b95b61ed306c99b7bd2495b6",
     "manifest.webmanifest": "38fbf477f18fd28ed447fffb43c6c9b550bcf6f69e88ad3f46a833fced57eb5c",
-    "sw.js": "8043f13ef6a2cda092b603b3d11d6e5ce46976f7a883f75af40b9aaef600d869",
-    "version.json": "ff5095ee6e968139977a8add6983cc04fb367d432f8a1356d687818a84dec8f9"
+    "sw.js": "ac215161f8fec9266a8757c4bfbd17c4cd15166be59a2c7b737e7351c5a73bfa",
+    "version.json": "2af21709be4194b0d41a0649b436a77d0b81b8da013dcebb1f40c3a7b1d7d9df"
   },
-  "run_id": 48019537935,
-  "source": "757535e7b0a5a6a87b195b4765b63ffa184d9813",
-  "version": "3.8.11"
+  "run_id": 48021948694,
+  "source": "370c41d019aba5ea4512fd684c8d9f6e637c8e25",
+  "version": "3.8.12"
 }
