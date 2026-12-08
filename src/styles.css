@@ -68,10 +68,13 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 .main { min-width: 0; min-height: 0; }
 .map-panel {
   height: 100%;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: 9px;
-  padding-bottom: 14px;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+  overflow: hidden;
 }
 .map-search { position: relative; z-index: 2; min-width: 0; display: grid; gap: 7px; }
 .search { position: relative; min-width: 0; }
@@ -137,26 +140,43 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 .result .result-status { color: #815200; }
 .no-results { padding: 13px; color: var(--muted); }
 .map-card {
+  flex: 1 1 0;
   display: grid;
-  grid-template-rows: minmax(100px, 1fr) auto minmax(0, auto);
+  grid-template-rows: minmax(0, 1fr);
   min-height: 0;
+  min-width: 0;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   overflow: hidden;
   background: var(--surface);
 }
-.stage { min-width: 0; min-height: 0; overflow: hidden; background: var(--map-floor); }
+.map-card:has(> #details:not([hidden])) {
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1.2fr);
+}
+.map-card .stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--map-floor);
+}
 #map { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; cursor: grab; }
 #map:active, #map:active .equipment { cursor: grabbing; }
 #map-selection { pointer-events: none; }
 .selection-outline { fill: var(--accent); fill-opacity: .08; stroke: var(--accent); stroke-width: 2.5px; vector-effect: non-scaling-stroke; }
 .map-controls {
+  position: absolute;
+  inset-inline-end: 6px;
+  inset-block-end: 6px;
   display: flex;
-  justify-content: space-between;
   align-items: center;
   min-width: 0;
-  gap: 4px;
-  padding: 3px 9px 3px 12px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
 }
 .map-control-buttons { display: flex; align-items: center; flex: none; }
 .map-hint { margin: 0; color: var(--muted); font-size: .75rem; }
@@ -178,36 +198,19 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 #reset-map { font-size: .875rem; padding: 0 7px; }
 #details {
   min-width: 0;
+  min-height: 0;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  max-height: min(46dvh, 320px);
+  grid-template-rows: minmax(0, 1fr) auto;
   overflow: hidden;
   border-top: 1px solid var(--line);
   background: var(--surface);
 }
-.details-grabber {
-  width: 36px;
-  height: 4px;
-  margin: 7px auto 0;
-  border-radius: 999px;
-  background: #d2d6df;
-  touch-action: none;
-}
+.details-heading { touch-action: pan-y pinch-zoom; }
 .details-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .details-heading > div { flex: 1; min-width: 0; }
 .details-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 #details-id { color: var(--accent); font-size: .875rem; font-weight: 680; }
 #details-scope { padding: 2px 6px; border-radius: 5px; background: var(--tint); color: var(--accent); font-size: .75rem; font-weight: 600; }
-#details-progress {
-  margin-left: auto;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--soft);
-  color: var(--muted);
-  font-size: .75rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
 #details-name-status { padding: 2px 6px; border-radius: 5px; background: #fff1d9; color: #734900; font-size: .8125rem; }
 #details-title { margin: 4px 0 0; overflow-wrap: anywhere; font-size: 1.25rem; line-height: 1.3; }
 #close-details { background: var(--soft); color: var(--muted); }
@@ -225,7 +228,21 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 }
 .primary-button:not(:disabled):hover, .journal-primary:not(:disabled):hover { background: var(--accent-hover); }
 .primary-button:active, .journal-primary:active { transform: scale(.984); }
-.details-footer { display: flex; align-items: center; gap: 8px; margin: 0 13px 11px; }
+.details-footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 6px 10px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+.details-footer #record-equipment {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 48px;
+}
 #record-equipment { flex: 1; min-width: 0; }
 .details-nav {
   flex: none;
@@ -246,11 +263,8 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 @media (min-width: 42rem) {
   .app { gap: 18px; padding-inline: calc(25px + var(--safe-left)) calc(25px + var(--safe-right)); }
   .header { padding-top: 25px; grid-template-columns: 1fr 16rem; align-items: center; }
-  .map-panel { padding-bottom: 22px; }
   .map-search { grid-template-columns: minmax(15rem, 21rem) minmax(0, 1fr); align-items: center; }
   #search-results { max-width: 21rem; }
-  .details-footer { justify-self: start; }
-  #record-equipment { flex: 0 1 auto; min-width: 13rem; }
 }
 @media (max-height: 460px) and (orientation: landscape) {
   .app { height: auto; min-height: 100dvh; }
@@ -259,7 +273,6 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
     grid-template-columns: minmax(0, 1fr) minmax(12rem, 1fr);
     align-items: center;
   }
-  .map-panel { min-height: 365px; }
 }
 
 .journal {
@@ -485,7 +498,6 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 }
 .journal-picker-choice:focus-visible, .journal-picker-choice:hover { background: var(--tint); outline-offset: -2px; }
 .journal-picker-choice small { flex: none; color: var(--muted); }
-.journal-picker-choice .journal-move-practiced { color: #23663d; }
 .journal-correction[open] { grid-template-rows: auto auto minmax(0, 1fr); }
 .journal-correction form { margin: 0; overflow: auto; padding: 3px; }
 .journal-correction .journal-history-meta:empty { display: none; }
@@ -573,7 +585,16 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
   font-size: .75rem;
   line-height: 1.35;
 }
-.details-content { overflow: auto; padding: 7px 13px 8px; touch-action:pan-y pinch-zoom; }
+.details-content {
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y pinch-zoom;
+  padding: 8px 12px;
+  scroll-padding-block: 8px;
+}
 .details-cue { display: grid; gap: 3px; margin: 8px 0 0; font-size: .875rem; line-height: 1.45; color: #263544; }
 .details-cue span:empty { display: none; }
 .details-more { margin-top: 3px; font-size: .875rem; }
@@ -750,28 +771,6 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 .plan-move-info { flex: 1 1 11rem; min-width: 0; }
 .plan-move-info strong { font-size: .9375rem; }
 .plan-move-item button { flex: none; background: var(--surface); border-color: var(--line); min-height: 38px; padding: 5px 10px; }
-.plan-quick-actions { margin-top: 10px; }
-.plan-quick-actions .journal-primary { width: 100%; }
-.plan-overview-list { display: grid; gap: 6px; }
-.plan-overview-row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 9px;
-  width: 100%;
-  min-height: 44px;
-  padding: 7px 10px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--soft);
-  text-align: left;
-  color: var(--ink);
-}
-.plan-overview-row[aria-pressed="true"] { border-color: #dbe5ff; background: var(--tint); }
-.plan-overview-day { font-weight: 700; font-size: .875rem; color: var(--accent); white-space: nowrap; }
-.plan-overview-title { font-size: .875rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.plan-overview-tag { font-size: .75rem; padding: 2px 7px; border-radius: 999px; background: var(--surface); color: var(--muted); white-space: nowrap; }
-.plan-overview-tag.is-done { background: #e8f6ef; color: #196b4b; font-weight: 650; }
 .journal-plan-dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; }
 .journal-plan-dialog form { overflow: auto; padding-right: 2px; }
 .plan-add-move-row { margin: 0; }
@@ -848,10 +847,10 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
   .journal-primary,.primary-button{background:#2461b9;color:#fff}
   .journal-primary:not(:disabled):hover,.primary-button:not(:disabled):hover{background:#1f55a6}
   .journal-picker-choice,.map-backfill button{background:var(--surface)}
-  .journal-feedback[data-state="success"],.journal-picker-choice .journal-move-practiced,.journal-history-sports h3,.plan-week-tab[data-done="true"] .plan-week-sub{color:#99d6b4}
+  .journal-feedback[data-state="success"],.journal-history-sports h3,.plan-week-tab[data-done="true"] .plan-week-sub{color:#99d6b4}
   .journal-day-sports,.journal-plan-banner,.plan-day-progress{background:var(--soft);border-color:var(--line);color:var(--ink)}
   .calendar-day[data-status="recorded"],.calendar-day[data-status="both"]{color:var(--accent)}
-  .calendar-day[data-status="sport"],.plan-overview-tag.is-done{background:#253d32;color:#b6e6ca}
+  .calendar-day[data-status="sport"]{background:#253d32;color:#b6e6ca}
   .plan-safety-note{color:#f4b4a4}
   .map-card,.journal-trend-chart{background:#f3f5f9}
   .map-card .details-nav{color:var(--ink)}
@@ -1035,7 +1034,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 .journal[data-pane="history"] .journal-tabs,.journal[data-pane="measurements"] .journal-tabs{max-width:none}
 .journal-machine-settings{padding:6px 0;color:var(--muted);font-size:.85rem}.journal-machine-settings summary{cursor:pointer;min-height:36px;display:flex;align-items:center}
 .easy-settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px 0}.easy-settings-grid label{display:grid;gap:4px;min-width:0}.easy-settings-grid input{min-width:0;width:100%;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:6px;background:var(--surface);color:var(--ink)}
-.easy-week{margin-bottom:12px}.easy-week summary{cursor:pointer;font-weight:700;min-height:42px;padding:9px 0}.easy-week-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}.easy-week-stat{background:var(--soft);padding:9px;border-radius:10px;display:grid;gap:4px}.easy-week-stat strong{font-size:1.15rem;font-variant-numeric:tabular-nums}.easy-muscle-row{display:grid;grid-template-columns:68px minmax(0,1fr) 45px;gap:8px;align-items:center;font-size:.83rem;margin-block:6px}.easy-muscle-row progress{width:100%;accent-color:var(--accent)}.easy-week textarea{width:100%;min-width:0;margin-top:8px}.easy-week #journal-week-copy{margin-top:8px}
+.easy-week{margin-bottom:12px}.easy-week summary{cursor:pointer;font-weight:700;min-height:42px;padding:9px 0}.easy-week-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}.easy-week-stat{background:var(--soft);padding:9px;border-radius:10px;display:grid;gap:4px}.easy-week-stat strong{font-size:1.15rem;font-variant-numeric:tabular-nums}.easy-muscle-row{display:grid;grid-template-columns:68px minmax(0,1fr) 45px;gap:8px;align-items:center;font-size:.83rem;margin-block:6px}.easy-muscle-row progress{width:100%;accent-color:var(--accent)}.easy-week textarea{width:100%;min-width:0;margin-top:8px}
 @media(max-width:360px){.view-switch button{font-size:.78rem}.easy-week-stat{padding:7px}.easy-week-stat strong{font-size:1rem}}
 
 .easy-title-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -1169,15 +1168,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .health-metric-action{display:grid;min-width:0;min-height:44px;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;color:var(--ink);padding:10px 4px;overflow-wrap:anywhere}
 .health-metric-action:active{background:var(--tint)}.health-metric-action .health-number{color:var(--ink)}
 .health-quick-nav{display:flex;justify-content:flex-start}.health-quick-nav button{padding-inline:12px}
-.map-panel{height:100%;min-height:0;display:block;overflow-y:auto;overscroll-behavior:contain;padding-bottom:12px}
-.map-search{margin-bottom:8px}.map-card{display:block;min-width:0}.map-card .stage{width:100%;height:auto;aspect-ratio:1920/1145;max-height:52dvh;min-height:120px}
-.map-controls{min-height:48px}.map-card #details{position:static;max-height:none;overflow:visible}
 .journal-scroll{min-height:0;min-width:0;overflow-x:hidden}
 .journal[data-recording="true"][data-pane="log"] .journal-day-moves{max-height:none;overflow-x:auto;overflow-y:hidden}
 #journal-save-set{white-space:normal;overflow-wrap:anywhere;min-height:48px}
 .journal-device-note{display:none}
 @media(max-width:360px){.app{padding-inline:calc(12px + var(--safe-left)) calc(12px + var(--safe-right))}.easy-title-row h1{font-size:1.4rem}.easy-header-actions{gap:0}.easy-sync-summary{font-size:.7rem}.easy-settings-button{padding-inline:4px}.health-date-line{flex-wrap:wrap}}
-@media(max-height:500px) and (orientation:landscape){.map-panel{min-height:0}.map-card .stage{max-height:46dvh}.easy-app-settings[open]{height:90dvh;max-height:90dvh}}
+@media(max-height:500px) and (orientation:landscape){.easy-app-settings[open]{height:90dvh;max-height:90dvh}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 /* Scheme C second batch: shared person footer and progressive disclosure. */
 .app{grid-template-rows:auto minmax(0,1fr) auto}
@@ -1189,15 +1185,14 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .journal-profile-manager .journal-inline-form{grid-template-columns:minmax(0,1fr)}
 .journal-profile-manager .journal-profile-row{overflow-wrap:anywhere}
 .journal-history-entry{display:block}.journal-history-row-menu{width:100%;min-width:0}
-.journal-history-row-menu summary,.journal-history-more summary,.journal-export-panel summary,.plan-insight>summary,.plan-overview-card>summary{cursor:pointer;min-height:44px;padding:10px 4px;line-height:1.4;color:var(--ink);font-weight:650;overflow-wrap:anywhere}
+.journal-history-row-menu summary,.journal-history-more summary,.journal-export-panel summary,.plan-insight>summary{cursor:pointer;min-height:44px;padding:10px 4px;line-height:1.4;color:var(--ink);font-weight:650;overflow-wrap:anywhere}
 .journal-history-row-menu summary{font-weight:500}.journal-history-row-menu .journal-actions{justify-content:flex-end}
 .journal-history-row-menu button,.journal-history-more button,.journal-export-panel button{min-height:44px}
 .journal-history-more summary{font-size:.8rem;color:var(--accent)}
 .journal-history-group-head{flex-wrap:wrap}.journal-history-group-head h3{min-width:0;overflow-wrap:anywhere}
-.plan-insight-copy{margin-top:8px}.plan-overview-card>summary{margin-bottom:6px}
+.plan-insight-copy{margin-top:8px}
 .map-record-context{margin:6px 0;color:var(--muted);overflow-wrap:anywhere}
 #search-results{position:static;max-width:none;max-height:220px;overflow:auto}
-.map-panel .details-grabber{display:none}
 @media(max-width:40rem){.easy-app-settings[open]{width:100%;max-width:none;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0;padding:calc(12px + env(safe-area-inset-top,0px)) calc(12px + var(--safe-right)) calc(8px + env(safe-area-inset-bottom,0px)) calc(12px + var(--safe-left))}}
 @media(max-height:500px) and (orientation:landscape){.app>.journal-person-dock{min-height:48px}.journal-person-dock .journal-profile-choices button,.journal-person-dock .journal-person-select,.journal-person-dock .journal-people-manage{min-height:44px}}
 /* 3.3.1 visual polish: one control language, no native disclosure markers. */
@@ -1242,13 +1237,9 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
 .easy-settings-scroll>.journal-card>details{margin-top:8px}
 .easy-settings-scroll>.journal-card>details>summary{font-size:.9rem}
 .easy-settings-scroll .journal-actions{flex-wrap:wrap}
-.map-panel{display:grid;grid-template-rows:auto minmax(0,1fr);gap:8px;padding-bottom:0;overflow:hidden}
-.map-search{margin:0;min-height:0;gap:6px}
+.map-search{margin:0;min-height:0;gap:6px;flex:0 0 auto}
 .category-filters{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;gap:6px;scrollbar-width:none;min-width:0}
 .category-filters button{flex:0 0 auto;min-height:44px;padding-inline:11px;white-space:nowrap}
-.map-card{display:grid;grid-template-rows:minmax(110px,1fr) auto minmax(0,auto);height:100%;min-height:0}
-.map-card .stage{height:100%;width:100%;min-height:110px;max-height:none;aspect-ratio:auto}
-.map-card #details{max-height:min(34dvh,300px);overflow:auto;overscroll-behavior:contain}
 #search-results{max-height:min(25dvh,180px)}
 .plan-week-tab{position:relative;min-width:0;gap:4px}
 .plan-week-char{position:relative;display:inline-flex;align-items:center;gap:3px}
@@ -1275,7 +1266,6 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
 .health-quick-nav button{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left;min-height:44px;background:var(--soft);border:0}
 .health-metric-action{align-content:start;gap:3px;padding:12px 4px}
 @media(max-width:360px){.easy-header-actions{gap:3px}.easy-settings-button{padding-inline:5px}.easy-pref-row{gap:6px}.plan-move-row .plan-move-tile{gap:6px}}
-@media(max-height:500px) and (orientation:landscape){.map-panel{overflow:auto;grid-template-rows:auto minmax(180px,1fr)}.map-card .stage{max-height:none}}
 
 /* Recording context and compact controls. The dock consumes layout space. */
 .journal-backfill-warning{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;margin-bottom:8px;border:1px solid #b7791f;border-radius:8px;background:#fff1cc;color:#754000;font-size:.85rem}
@@ -1347,11 +1337,6 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
 #health-food-details #health-food-library{margin:6px 0}
 #health-food-details #health-macros-extra{margin:8px 0}
 #health-sleep-card>summary{min-height:44px}
-.map-panel{display:block;overflow:auto}
-.map-card{height:auto;grid-template-rows:auto auto auto;margin-top:8px}
-.map-card .stage{height:auto;aspect-ratio:1920/1145;max-height:55dvh;min-height:110px}
-.map-controls{min-height:44px;justify-content:flex-end}
-@media(max-height:500px) and (orientation:landscape){.map-card .stage{max-height:50dvh}}
 
 /* 3.3.5 — one person menu, one calendar source, compact daily information. */
 .easy-page-subtitle:empty{display:none}
@@ -1364,7 +1349,6 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
 .health-metric[data-empty=true]{min-height:48px;padding-block:5px}
 .health-metric[data-empty=true] .health-number{font-size:1rem}
 .history-weight-mode{margin:0 0 3px;font-size:.76rem}
-.plan-overview-card{padding-block:6px}
 .plan-move-info p{margin:2px 0}
 #health-legacy-backup{margin-block:8px}
 #health-legacy-backup>summary{min-height:44px;padding-block:10px;cursor:pointer}
@@ -1517,7 +1501,7 @@ button:active:not(:disabled){transform:scale(.98)}
 progress::-webkit-progress-value{transition:width 200ms var(--ep-ease)}progress::-moz-progress-bar{transition:width 200ms var(--ep-ease)}
 .journal-plusminus button[data-adjust]{touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .category-filters button{transition:background-color 150ms,color 150ms,border-color 150ms}
-.map-card .stage{max-height:65dvh;min-height:min(38dvh,240px)}.map-controls button{min-height:44px;min-width:44px;border-radius:8px}
+.map-controls button{min-height:44px;min-width:44px;border-radius:8px}
 /* Native details expansion: no animated clipping of readable content. */
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 
@@ -1628,7 +1612,7 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:no
 .app>.main,.journal{min-height:0;min-block-size:0;overflow:hidden;overflow:clip}
 .app>.main{flex:1 1 0}
 .journal{height:100%;padding-bottom:0}
-.journal>.journal-scroll,.map-panel,.easy-settings-scroll,.ep-choice-list{overflow-y:auto;overscroll-behavior-y:contain;min-height:0}
+.journal>.journal-scroll,.easy-settings-scroll,.ep-choice-list{overflow-y:auto;overscroll-behavior-y:contain;min-height:0}
 .journal>.journal-scroll{flex:1 1 0;overflow-x:hidden}
 .app[data-keyboard=true]>.view-switch,.app[data-keyboard=true]>.journal-person-dock{display:none}
 .app[data-keyboard=true]>.header .easy-training-tabs{display:none}
@@ -1713,3 +1697,18 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 .ep-active-goal button{min-height:44px;color:var(--accent-link);background:transparent;border:0}
 .ep-applied-plan{min-height:44px;text-align:left;color:var(--accent-link);overflow-wrap:anywhere}
 #plan-apply-today{min-height:48px;width:100%}
+
+/* Map: responsive split; the detail body alone owns vertical scrolling. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .map-card:has(> #details:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .map-card:has(> #details:not([hidden])) #details {
+    border-top: 0;
+    border-inline-start: 1px solid var(--line);
+  }
+}
+@media (max-height: 340px) {
+  .map-panel:has(#details:not([hidden])) .map-search { display: none; }
+}

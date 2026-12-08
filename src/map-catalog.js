@@ -227,7 +227,7 @@
     };
     window.addEventListener('pointerup', finishSwipe);
     window.addEventListener('pointercancel', finishSwipe);
-    target.addEventListener('lostpointercapture',e=>{if(swipe?.id===e.pointerId)finishSwipe({pointerId:e.pointerId,type:'pointercancel'});});
+    target.addEventListener('lostpointercapture',e=>{if(e.target===target&&swipe?.id===e.pointerId)finishSwipe({pointerId:e.pointerId,type:'pointercancel'});});
     window.addEventListener('blur',()=>{if(swipe)finishSwipe({pointerId:swipe.id,type:'pointercancel'});});document.addEventListener('visibilitychange',()=>{if(document.hidden&&swipe)finishSwipe({pointerId:swipe.id,type:'pointercancel'});});
   }
 

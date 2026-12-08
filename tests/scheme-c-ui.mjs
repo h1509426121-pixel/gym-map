@@ -226,9 +226,11 @@ try{
  assert.equal(await page.locator('#journal-profile button[data-profile-id="fixture-b"]').getAttribute('aria-pressed'),'true');
  await el('search').fill('器械提踵');
  await page.locator('#search-results button[data-equipment-id]').first().click();
- assert.match(await el('details-record-context').textContent(),/测试乙/);
+ assert.equal(await el('details-record-context').getAttribute('data-profile-id'),'fixture-b');
+ assert.equal(await el('details-record-context').isVisible(),false);
  await choosePerson(page,'fixture-a');
- assert.match(await el('details-record-context').textContent(),/测试甲/);
+ assert.equal(await el('details-record-context').getAttribute('data-profile-id'),'fixture-a');
+ assert.equal(await el('details-record-context').isVisible(),false);
  await switchView(page,'data');await expand(page,'#journal-calendar-wrap');await selectValue(page,'journal-calendar-year','2020');await selectValue(page,'journal-calendar-month','1');await page.locator('#journal-calendar-days [data-calendar-day="2020-01-01"]').click();
  await switchView(page,'health');assert.equal(await el('health-day').inputValue(),await page.evaluate(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}));
  await el('health-day').fill('2020-01-02');await el('health-day').dispatchEvent('change');
@@ -391,6 +393,106 @@ try{
    await el('journal-save-set').click();await page.waitForFunction(n=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sets.filter(s=>s.id!=='legacy-set').length===n,i+1);
   }
   await leaveEntry(page);assert.equal(await el('view-journal').isVisible(),true);await page.reload();assert.equal(await el('journal-set-form').isVisible(),false);await ctx.close();
+  });
+ }
+ // Verify map/details single scroll owner, landscape split, pinned footer CTA, touch independence and unified picker.
+ for(const [width,height] of [[320,568],[360,740],[740,360]]){
+  await checked('map details layout & picker '+width+'x'+height,async()=>{
+   const ctx=await context(ROOT,width,height),page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+   const el=id=>page.locator('#'+id);
+   try{
+    await ready(page,ROOT);
+    await el('journal-open-picker').click();
+    assert.deepEqual(await page.locator('#journal-picker-list .journal-picker-group h3').allTextContents(),['最近练过','常用动作']);
+    assert.equal(await page.locator('.journal-move-practiced,.journal-move-unpracticed').count(),0);
+    await el('journal-movement-search').fill('平板杠铃卧推');
+    assert.deepEqual(await page.locator('#journal-picker-list .journal-picker-group h3').allTextContents(),['搜索结果']);
+    assert.equal(await page.locator('#journal-picker-list button[data-movement-id]').filter({hasText:'平板杠铃卧推'}).count(),1);
+    await el('journal-close-picker').click();
+
+    await switchView(page,'map');
+    assert.equal(await page.locator('.details-grabber,#details-progress').count(),0);
+    const controlsInStage=await page.evaluate(()=>{const s=document.querySelector('.map-card .stage').getBoundingClientRect(),c=document.getElementById('map-controls').getBoundingClientRect();return c.left>=s.left-1&&c.right<=s.right+1&&c.top>=s.top-1&&c.bottom<=s.bottom+1;});
+    assert.equal(controlsInStage,true,'map-controls must float inside stage');
+
+    await el('search').fill('室内侧杠铃卧推架');
+    await page.locator('#search-results button[data-equipment-id="eq-29"]').click();
+    assert.match(await el('details-record-context').textContent(),/计重方式待确认/);
+    assert.doesNotMatch(await el('details-record-context').textContent(),/测试甲/);
+
+    await el('search').fill('综合训练器');
+    await page.locator('#search-results button[data-equipment-id="eq-03"]').click();
+    assert.equal(await el('details-more').evaluate(d=>d.open),false);
+    await el('details-more').locator(':scope > summary').click();
+    const layout=await page.evaluate(()=>{
+     const stage=document.querySelector('.map-card .stage').getBoundingClientRect();
+     const det=document.getElementById('details').getBoundingClientRect();
+     const content=document.querySelector('#details .details-content');
+     const heading=document.querySelector('#details .details-heading');
+     const rec=document.getElementById('record-equipment').getBoundingClientRect();
+     content.scrollTop=content.scrollHeight;
+     const overflow=content.scrollHeight>content.clientHeight+1;
+     const atBottom=!overflow||Math.abs(content.scrollTop-(content.scrollHeight-content.clientHeight))<=2;
+     return {stage,det,rec,atBottom,overflow,contentTouch:getComputedStyle(content).touchAction,headingTouch:getComputedStyle(heading).touchAction,rootScroll:document.documentElement.scrollTop};
+    });
+    assert.equal(layout.atBottom,true,'details-content must scroll cleanly to bottom');
+    if(width<=320||height<=500)assert.equal(layout.overflow,true,'expanded guide must scroll on compact viewports');
+    assert.equal(layout.rootScroll,0);
+    assert.ok(layout.contentTouch.includes('pan-y')&&layout.headingTouch.includes('pan-y'));
+    assert.ok(layout.rec.height>=48&&layout.rec.top>=0&&layout.rec.bottom<=height+1,'record CTA clipped '+JSON.stringify(layout.rec));
+    if(width>height&&height<=500){
+     assert.ok(layout.det.left>=layout.stage.right-2&&layout.stage.height>=140&&layout.det.height>=140,'landscape must split side by side');
+    }
+
+    // Real touch drag vertically inside details-content must scroll natively and NEVER close #details.
+    const cdp=await ctx.newCDPSession(page);
+    let touchSeq=1;
+    const touchSwipe=async(x1,y1,x2,y2,steps=8)=>{
+     const id=touchSeq++;
+     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x1,y:y1,id}]});
+     await page.waitForTimeout(30);
+     for(let s=1;s<=steps;s++){
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:Math.round(x1+(x2-x1)*s/steps),y:Math.round(y1+(y2-y1)*s/steps),id}]});
+      await page.waitForTimeout(20);
+     }
+     await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+     await page.waitForTimeout(40);
+    };
+    const cBox=await page.locator('#details .details-content').boundingBox();
+    const yStart=Math.round(cBox.y+Math.min(30,cBox.height*.25)), yEnd=Math.round(cBox.y+Math.min(cBox.height-15,110));
+    await touchSwipe(Math.round(cBox.x+cBox.width/2),yStart,Math.round(cBox.x+cBox.width/2),yEnd);
+    assert.equal(await el('details').isVisible(),true);
+
+    // Direct entry from machine details after choosing action, then return to map.
+    await el('record-equipment').click();
+    await el('journal-set-form').waitFor({state:'visible'});
+    await leaveEntry(page);
+    await switchView(page,'map');
+
+    // Horizontal touch swipe on .details-heading steps to the next machine cleanly when multiple items exist.
+    await page.locator('#category-filters button[data-category]').nth(1).click();
+    await el('map-filter-list').click();
+    await page.locator('#search-results button[data-equipment-id]').first().click();
+    await el('details-next').waitFor({state:'visible'});
+    assert.equal(await el('details-next').isEnabled(),true);
+    const beforeId=await page.locator('#map .is-selected').getAttribute('id');
+    const hBox=await page.locator('#details .details-heading > div').boundingBox();
+    const hY=Math.round(hBox.y+Math.min(20,hBox.height/2));
+    await page.evaluate(()=>{
+     window.__epSwipeLog=[];
+     const h=document.querySelector('#details .details-heading');
+     for(const ev of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture','touchstart','touchmove','touchend','touchcancel']){
+      h.addEventListener(ev,e=>window.__epSwipeLog.push({t:ev,pt:e.pointerType||'',p:e.isPrimary,id:e.pointerId||0,x:Math.round(e.clientX||e.touches?.[0]?.clientX||0),y:Math.round(e.clientY||e.touches?.[0]?.clientY||0),tgt:e.target.id||e.target.className}),true);
+     }
+    });
+    await touchSwipe(Math.round(hBox.x+hBox.width-12),hY,Math.round(hBox.x+12),hY);
+    const afterId=await page.locator('#map .is-selected').getAttribute('id');
+    if(afterId===beforeId){
+     const dbg=await page.evaluate(()=>({before:document.querySelector('#map .is-selected')?.id,nextDisabled:document.getElementById('details-next')?.disabled,log:window.__epSwipeLog}));
+     assert.notEqual(afterId,beforeId,'horizontal touch swipe on heading did not step: '+JSON.stringify(dbg));
+    }
+    assert.equal(errors.length,0);
+   }finally{await ctx.close();}
   });
  }
  if(process.env.EP_BASELINE_DIST){
