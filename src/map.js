@@ -502,7 +502,8 @@
   function openSmartMap(ctx){
     if(GymJournal.writing()||!ctx)return;
     clearSmart();setMapRecordDay();search.value='';hideSearchResults();search.blur();chooseCategory('');smart=ctx;setView(false);paintSmart();camera.reset();
-    const item=equipmentById.get(ctx.pointId);if(item){showItem(item);if(movesFor.get(item.id).some(m=>m.id===ctx.moveId))showMove(item,ctx.moveId);}else{details.hidden=true;deselect();}
+    const item=equipmentById.get(ctx.pointId);if(item){showItem(item);if(movesFor.get(item.id).some(m=>m.id===ctx.moveId))showMove(item,ctx.moveId);details.hidden=true;}else{details.hidden=true;deselect();}
+    camera.reset();
   }
   function chooseSmart(item,moveId){
     const session=smart;if(!session||GymJournal.writing()||!item||item.category==='收纳')return;
