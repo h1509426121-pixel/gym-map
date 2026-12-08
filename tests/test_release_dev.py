@@ -109,5 +109,27 @@ class DevelopmentContract(unittest.TestCase):
                 dev.focused_test(ROOT, "字体")
             self.assertEqual(run.call_count, 1)
 
+    def test_task_context_is_bounded_and_exact(self):
+        result = dev.task_context(ROOT, "字体", ["--ep-title-size"])
+        self.assertEqual(result["mode"], "local")
+        self.assertLessEqual(len(result["first_read"]), 4)
+        self.assertTrue(any(x["path"] == "src/typography.css" for x in result["exact_locations"]))
+        self.assertLess(result["initial_source_bytes"], result["candidate_source_bytes"])
+        self.assertTrue(all("text" not in x for x in result["exact_locations"]))
+    def test_browser_focus_explicit_and_safe_fallback(self):
+        plan = dev.focused_plan(ROOT, "营养", browser=True)
+        self.assertIn(["node", "tests/scheme-c-ui.mjs", "--focus", "nutrition"], plan["commands"])
+        self.assertNotIn(["node", "tests/mobile-smoke.mjs"], plan["commands"])
+        self.assertFalse(plan["release_verified"])
+        protected = dev.focused_plan(ROOT, "数据库迁移", browser=True)
+        self.assertIn(["node", "tests/mobile-smoke.mjs"], protected["commands"])
+        self.assertIn(["node", "tests/scheme-c-ui.mjs"], protected["commands"])
+        self.assertNotIn("--focus", str(protected["commands"]))
+    def test_context_unknown_scope_remains_advisory(self):
+        result = dev.task_context(ROOT, "unknown task")
+        self.assertEqual(result["mode"], "scoped")
+        self.assertLessEqual(len(result["first_read"]), 4)
+        self.assertEqual(result["test_plan"], [["bash", "ops/preflight.sh", "--fast"]])
+
 if __name__ == "__main__":
     unittest.main()
