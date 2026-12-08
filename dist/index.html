@@ -5319,7 +5319,9 @@ dialog[open].journal-picker,dialog[open].easy-app-settings,dialog[open].ep-choic
   }
   // The frozen date context and expected field revision are checked after asynchronous UI.
   function sameContext(a,b){return JSON.stringify(a)===JSON.stringify(b);}
-  window.GymRecordCore=Object.freeze({validDate,context,draftKey,recordError,setOperation,writeSet,readDraftRows,trainingProgress,navigationModel,mealProjection,mealChange,manualNutrition,sameContext});
+  function isPlanVersion(p){return Boolean(p?.version&&validDate(p.version.from)&&p.version.days&&p.id==='plan:'+p.profileId+':revision:'+p.version.from);}
+  function planEntryType(p){return isPlanVersion(p)?'planVersion':p.entryType==='planDay'||p.weekday!=null?'planDay':'plan';}
+  window.GymRecordCore=Object.freeze({validDate,context,draftKey,recordError,setOperation,writeSet,readDraftRows,trainingProgress,navigationModel,mealProjection,mealChange,manualNutrition,sameContext,isPlanVersion,planEntryType});
 })();
 (() => {
   const storageKey = 'gym-map-training-v1';
@@ -5491,7 +5493,7 @@ dialog[open].journal-picker,dialog[open].easy-app-settings,dialog[open].ep-choic
     for (const sport of source.sports) put('activity', sportItemId(sport), { ...sport, entryType: 'sport' });
     for (const stat of source.bodyStats) put('activity', bodyItemId(stat), { ...stat, entryType: 'body' });
     for (const plan of source.plans) {
-      const entryType = plan.entryType === 'planDay' || plan.weekday != null ? 'planDay' : 'plan';
+      const entryType = GymRecordCore.planEntryType(plan);
       put('activity', planItemId(plan), { ...plan, entryType });
     }
     for (const backup of source.correctionBackups) put('backup', backupItemId(backup), backup);
@@ -6018,7 +6020,7 @@ dialog[open].journal-picker,dialog[open].easy-app-settings,dialog[open].ep-choic
       const days = {};
       for (const plan of source.plans) {
         if (plan.profileId !== id) continue;
-        if (plan.entryType !== 'planDay' && plan.days) Object.assign(days, plan.days);
+        if (!GymRecordCore.isPlanVersion(plan) && plan.entryType !== 'planDay' && plan.days) Object.assign(days, plan.days);
       }
       for (const plan of source.plans) {
         if (plan.profileId !== id) continue;
@@ -6032,13 +6034,13 @@ dialog[open].journal-picker,dialog[open].easy-app-settings,dialog[open].ep-choic
     function planProfile(id,source=data){
       const actor=source.profiles.find(p=>p.id===id);if(!actor)return null;
       const versions=new Map((Array.isArray(actor.planVersions)?actor.planVersions:[]).map(v=>[v.from,v]));
-      for(const p of source.plans)if(p.profileId===id&&p.entryType==='planVersion'&&p.version?.from)versions.set(p.version.from,p.version);
+      for(const p of source.plans)if(p.profileId===id&&GymRecordCore.isPlanVersion(p))versions.set(p.version.from,p.version);
       return {...actor,planVersions:[...versions.values()]};
     }
     function savePlanTransition(source,id,before,after,today){
       const actor=planProfile(id,source);
       if(!GymPlans.recordPlanTransition(actor,before,after,today))return;
-      const byId=new Map(source.plans.filter(p=>p.profileId===id&&p.entryType==='planVersion').map(p=>[p.id,p]));
+      const byId=new Map(source.plans.filter(p=>p.profileId===id&&GymRecordCore.isPlanVersion(p)).map(p=>[p.id,p]));
       for(const version of actor.planVersions){
         const key='plan:'+id+':revision:'+version.from,prev=byId.get(key);
         if(prev&&JSON.stringify(prev.version)===JSON.stringify(version))continue;
@@ -6114,7 +6116,7 @@ dialog[open].journal-picker,dialog[open].easy-app-settings,dialog[open].ep-choic
         }
         if(expected!==undefined&&JSON.stringify(customDaysFor(targetProfileId,next))!==expected)throw new JournalError('周计划已更新，请核对后再恢复。');
         const actor=next.profiles.find(p=>p.id===targetProfileId),before=GymPlans.getWeekPlan(actor,customDaysFor(targetProfileId,next)).days;
-        next.plans = next.plans.filter(plan => plan.profileId !== targetProfileId||plan.entryType==='planVersion');
+        next.plans = next.plans.filter(plan => plan.profileId !== targetProfileId||GymRecordCore.isPlanVersion(plan));
         savePlanTransition(next,targetProfileId,before,GymPlans.getWeekPlan(actor,customDaysFor(targetProfileId,next)).days,localDate());
       });
     }

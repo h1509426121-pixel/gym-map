@@ -168,7 +168,7 @@
     for (const sport of source.sports) put('activity', sportItemId(sport), { ...sport, entryType: 'sport' });
     for (const stat of source.bodyStats) put('activity', bodyItemId(stat), { ...stat, entryType: 'body' });
     for (const plan of source.plans) {
-      const entryType = plan.entryType === 'planDay' || plan.weekday != null ? 'planDay' : 'plan';
+      const entryType = GymRecordCore.planEntryType(plan);
       put('activity', planItemId(plan), { ...plan, entryType });
     }
     for (const backup of source.correctionBackups) put('backup', backupItemId(backup), backup);
@@ -695,7 +695,7 @@
       const days = {};
       for (const plan of source.plans) {
         if (plan.profileId !== id) continue;
-        if (plan.entryType !== 'planDay' && plan.days) Object.assign(days, plan.days);
+        if (!GymRecordCore.isPlanVersion(plan) && plan.entryType !== 'planDay' && plan.days) Object.assign(days, plan.days);
       }
       for (const plan of source.plans) {
         if (plan.profileId !== id) continue;
@@ -709,13 +709,13 @@
     function planProfile(id,source=data){
       const actor=source.profiles.find(p=>p.id===id);if(!actor)return null;
       const versions=new Map((Array.isArray(actor.planVersions)?actor.planVersions:[]).map(v=>[v.from,v]));
-      for(const p of source.plans)if(p.profileId===id&&p.entryType==='planVersion'&&p.version?.from)versions.set(p.version.from,p.version);
+      for(const p of source.plans)if(p.profileId===id&&GymRecordCore.isPlanVersion(p))versions.set(p.version.from,p.version);
       return {...actor,planVersions:[...versions.values()]};
     }
     function savePlanTransition(source,id,before,after,today){
       const actor=planProfile(id,source);
       if(!GymPlans.recordPlanTransition(actor,before,after,today))return;
-      const byId=new Map(source.plans.filter(p=>p.profileId===id&&p.entryType==='planVersion').map(p=>[p.id,p]));
+      const byId=new Map(source.plans.filter(p=>p.profileId===id&&GymRecordCore.isPlanVersion(p)).map(p=>[p.id,p]));
       for(const version of actor.planVersions){
         const key='plan:'+id+':revision:'+version.from,prev=byId.get(key);
         if(prev&&JSON.stringify(prev.version)===JSON.stringify(version))continue;
@@ -791,7 +791,7 @@
         }
         if(expected!==undefined&&JSON.stringify(customDaysFor(targetProfileId,next))!==expected)throw new JournalError('周计划已更新，请核对后再恢复。');
         const actor=next.profiles.find(p=>p.id===targetProfileId),before=GymPlans.getWeekPlan(actor,customDaysFor(targetProfileId,next)).days;
-        next.plans = next.plans.filter(plan => plan.profileId !== targetProfileId||plan.entryType==='planVersion');
+        next.plans = next.plans.filter(plan => plan.profileId !== targetProfileId||GymRecordCore.isPlanVersion(plan));
         savePlanTransition(next,targetProfileId,before,GymPlans.getWeekPlan(actor,customDaysFor(targetProfileId,next)).days,localDate());
       });
     }

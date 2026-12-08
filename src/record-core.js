@@ -83,5 +83,7 @@
   }
   // The frozen date context and expected field revision are checked after asynchronous UI.
   function sameContext(a,b){return JSON.stringify(a)===JSON.stringify(b);}
-  window.GymRecordCore=Object.freeze({validDate,context,draftKey,recordError,setOperation,writeSet,readDraftRows,trainingProgress,navigationModel,mealProjection,mealChange,manualNutrition,sameContext});
+  function isPlanVersion(p){return Boolean(p?.version&&validDate(p.version.from)&&p.version.days&&p.id==='plan:'+p.profileId+':revision:'+p.version.from);}
+  function planEntryType(p){return isPlanVersion(p)?'planVersion':p.entryType==='planDay'||p.weekday!=null?'planDay':'plan';}
+  window.GymRecordCore=Object.freeze({validDate,context,draftKey,recordError,setOperation,writeSet,readDraftRows,trainingProgress,navigationModel,mealProjection,mealChange,manualNutrition,sameContext,isPlanVersion,planEntryType});
 })();
