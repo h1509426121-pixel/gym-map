@@ -22,3 +22,24 @@ test('new default targets are three, explicit custom targets and earlier referen
  assert.equal(plans.resolveDayPlan(actor,null,'2020-01-06','2026-12-08').moves[0].targetSets,2);
  assert.equal(plans.planStatus(now.days[1],progress([row('one','preset:leg-press'),row('two','preset:leg-press'),row('three','preset:leg-press')])).moves[0].complete,true);
 });
+
+test('confirmed joint week is dated, identical for both templates, and keeps custom plans and history intact',()=>{
+ const a={id:'a',planTemplate:'he'},b={id:'b',planTemplate:'yu'},tot=d=>d.moves.reduce((n,m)=>n+plans.targetSets(m),0),dates=['2026-12-08','2026-12-10','2026-12-11'];
+ for(const [i,date] of dates.entries()){
+  const x=plans.resolveDayPlan(a,null,date,'2026-12-08'),y=plans.resolveDayPlan(b,null,date,'2026-12-08');
+  assert.deepEqual(x.moves,y.moves);assert.equal(x.moves.length,4);assert.equal(tot(x),[14,15,14][i]);
+  assert.ok(x.moves.every(m=>m.pointId&&m.targetSets>=3&&m.targetSets<=4));
+ }
+ assert.equal(plans.resolveDayPlan(a,null,dates[0],dates[0]).moves[0].id,'preset:bench-press');
+ assert.equal(plans.resolveDayPlan(a,null,dates[1],dates[0]).moves[1].pointId,'eq-15');
+ assert.equal(plans.resolveDayPlan(a,null,dates[1],dates[0]).moves[1].id,'preset:seated-leg-curl');
+ const original=plans.getDayPlan(a,null,1,{date:'2026-12-07',legacyDefaults:true});
+ assert.deepEqual(plans.resolveDayPlan(a,null,'2026-12-07','2026-12-08').moves,original.moves);
+ const future=plans.resolveDayPlan(a,null,'2026-12-15','2026-12-15');assert.equal(future.moves[0].targetSets,3);
+ const custom={2:{...plans.getDayPlan(a,null,2,{date:'2026-12-08'}),moves:[{id:'preset:bench-press',targetSets:5}]}};
+ assert.equal(plans.resolveDayPlan(a,custom,dates[0],dates[0]).moves[0].targetSets,5);
+ const archived={...a,planVersions:[{from:'2026-12-01',basis:'effective',days:{2:{...original,moves:[{id:'preset:leg-press',targetSets:2}]}}}]};
+ assert.equal(plans.resolveDayPlan(archived,null,'2026-12-01','2026-12-08').moves[0].targetSets,2);
+ const eq=JSON.parse(readFileSync('equipment.json','utf8')).equipment.find(m=>m.id==='eq-15');
+ assert.equal(eq.name,'坐姿腿弯举机');assert.deepEqual(eq.suggestedMoves,['seated-leg-curl']);
+});

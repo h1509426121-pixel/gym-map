@@ -235,10 +235,10 @@
 <text x="918.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#1b343c">B04</text>
 <text x="918.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#1b343c">辅助引体</text>
 </g>
-<g id="eq-15" class="equipment" data-code="B05" data-legacy="15" tabindex="0" role="button" aria-label="B05 坐姿腿屈伸机"><title>B05 坐姿腿屈伸机（原15）</title>
+<g id="eq-15" class="equipment" data-code="B05" data-legacy="15" tabindex="0" role="button" aria-label="B05 坐姿腿弯举机"><title>B05 坐姿腿弯举机（原15）</title>
 <rect x="1005.0" y="155.0" width="110.0" height="115.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
 <text x="1060.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#1b343c">B05</text>
-<text x="1060.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#1b343c">坐姿腿屈伸机</text>
+<text x="1060.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#1b343c">坐姿腿弯举机</text>
 </g>
 <g id="eq-17" class="equipment" data-code="B06" data-legacy="17" tabindex="0" role="button" aria-label="B06 坐姿推胸机"><title>B06 坐姿推胸机（原17）</title>
 <rect x="1127.5" y="155.0" width="105.0" height="115.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
