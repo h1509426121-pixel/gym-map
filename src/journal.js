@@ -1517,7 +1517,7 @@
     }
 
     // Use the existing equipment catalogue; never guess a location from a name.
-    function planPointFor(id, preferredPoint = '', recordDay = journalDate) {
+    function planPointFor(id, preferredPoint = '', recordDay = journalDate, { fallbackFirst = false } = {}) {
       if (!id) return null;
       const canonical = aliases.get(id) ?? id;
       const candidates = [...points.values()].filter(point =>
@@ -1531,11 +1531,11 @@
         set.day <= recordDay && (aliases.get(set.movementId) ?? set.movementId) === canonical &&
         allowed.has(pointIdOf(set)))).at(-1);
       if (latest) return points.get(pointIdOf(latest));
-      return candidates.length===1?candidates[0]:null;
+      return candidates.length===1||fallbackFirst?candidates[0]:null;
     }
 
     function locatePlanMove(id, preferredPoint = '', recordDay = journalDate) {
-      const point = planPointFor(id, preferredPoint, recordDay);
+      const point = planPointFor(id, preferredPoint, recordDay, { fallbackFirst: true });
       if (!point) return false;
       element.dispatchEvent(new CustomEvent('locate-equipment', {
         detail: { id: point.id, moveId: aliases.get(id) ?? id, day: recordDay === localDate() ? '' : recordDay }
@@ -2008,13 +2008,13 @@
       const day=executionPlan(),progress=progressFor(profileId,journalDate),canonical=canonicalExercise(id);
       const status=GymPlans.planStatus(day,progress,canonicalExercise);
       const match=status.moves.find(x=>canonicalExercise(x.move.id)===canonical)||status.moves.find(x=>x.move.altId&&canonicalExercise(x.move.altId)===canonical);
-      if(match)return {id:canonicalExercise(match.move.id),target:match.target??3,done:match.done,validActual:match.validActual};
+      if(match)return {id:canonicalExercise(match.move.id),target:match.target??3,done:match.done,actual:match.actual};
       const saved=readConvenience()[dailyTargetKey(profileId,journalDate,canonical)],target=Number.isInteger(saved)&&saved>0&&saved<=99?saved:3;
       return {id:canonical,target,done:progress.validSets.filter(s=>canonicalExercise(s.movementId)===canonical).length};
     }
     function addDailyGroup(id,point,open=false){
       if(isSaving()||!canRecord()||journalDate!==localDate()||backfillMode||!movement(id))return;
-      const goal=activeGoal(id),target=Math.min(99,Math.max(goal.target,goal.validActual??goal.done)+1);
+      const goal=activeGoal(id),target=Math.min(99,Math.max(goal.target,goal.done)+1);
       if(target<=goal.target)return;
       if(!writeConvenience(dailyTargetKey(profileId,journalDate,goal.id),target)){feedback('加组目标未能保存。',true);return;}
       if(open)chooseMovement(id,point||undefined);else renderLog();
@@ -2023,7 +2023,7 @@
       const box=get('warmup');box.hidden=Boolean(backfillMode||journalDate!==localDate()||movementId||sportContext||!canRecord());if(box.hidden)return;
       const descriptor=[day.title,day.category,...(day.moves||[]).map(m=>m.name)].join(' ');
       const lower=/臀|腿|倒蹬|提踵|深蹲|硬拉/.test(descriptor),upper=/胸|背|肩|臂|卧推|划船|下拉/.test(descriptor),core=/核心|腹|平板支撑|鸟狗/.test(descriptor);
-      const key=JSON.stringify(['warmup-v1',profileId,journalDate,day.category,(day.moves||[]).map(m=>m.id)]),done=readConvenience()[key]===true;
+      const key=JSON.stringify(['warmup-v1',profileId,journalDate]),done=readConvenience()[key]===true;
       if(box.dataset.key!==key){box.dataset.key=key;box.open=!done;}
       get('warmup-summary').textContent=done?'✓ 今日热身已完成':'今日动态热身';
       get('warmup-hint').textContent=day.isFreeDay?'自由日 · 如有训练，按需热身':'重点激活：'+([lower?'臀腿':null,upper?'肩胛与上肢':null,core?'核心':null].filter(Boolean).join('、')||'全身关节');
@@ -2035,7 +2035,7 @@
       tips.push('首个力量动作从轻重量逐步热身，不计入强制任务');
       get('warmup-list').replaceChildren(...tips.map(t=>node('li',null,t)));
       get('warmup-done').textContent=done?'取消热身打卡':'完成热身';get('warmup-done').onclick=()=>{
-        if(isSaving()||!canRecord()||journalDate!==localDate()||box.dataset.key!==key||JSON.stringify(executionPlan().moves.map(m=>m.id))!==JSON.stringify((day.moves||[]).map(m=>m.id)))return;
+        if(isSaving()||!canRecord()||journalDate!==localDate()||box.dataset.key!==key)return;
         if(!writeConvenience(key,done?null:true)){feedback('热身打卡未能保存。',true);return;}
         renderWarmup(executionPlan());box.open=done;
       };
@@ -2092,7 +2092,7 @@
           const complete=x.planned!==null&&x.done>=x.planned;row.dataset.complete=String(complete);
           const check=node('span','plan-move-mark',complete?'✓':'');check.setAttribute('aria-hidden','true');
           const label=node('span','plan-move-label');let target=GymPlans.formatTarget(x.move);if(x.planned!==null)target=target.replace(/^\d+\s*组\s*[×xX·]?\s*/,'');if(x.move.altId)target=target.replace(/（可改[^（）]+）|\(可改[^()]+\)/g,'').trim();label.append(node('strong',null,x.move.name));if(target)label.append(node('small',null,target));if(x.actual!==x.done)label.append(node('small',null,'实记 '+x.actual+' 组'));
-          const point=planPointFor(x.move.id,x.move.pointId);
+          const point=planPointFor(x.move.id,x.move.pointId,journalDate,{fallbackFirst:true});
           
           btn.append(label,node('span','plan-move-count',x.planned!==null?x.done+' / '+x.planned:x.actual+' 组'),check);if(!complete)check.classList.add('ep-chevron');
           if(complete){btn.setAttribute('aria-label',x.move.name+'，记录组数达到参考目标，'+x.done+'组');}

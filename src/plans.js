@@ -735,7 +735,7 @@
 
       const quickBox = get('plan-quick-actions');
       quickBox.replaceChildren();
-      if(canRecord()){
+      if(canRecord()&&selectedWeekday!==todayDow){
         const apply=node('button','journal-primary','应用'+dayNames[selectedWeekday]+'当前课表到今日');apply.type='button';apply.id='plan-apply-today';
         const actorId=profile?.id, today=localDate(), day=cloneDay(getDayPlan(profile,customDays,selectedWeekday));
         apply.addEventListener('click',()=>onApplyToday?.({actorId,today,sourceDate:activeDate,day}));
