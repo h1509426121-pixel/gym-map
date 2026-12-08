@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: easy-pro-public-verification
   cancel-in-progress: true
@@ -41,7 +42,8 @@ jobs:
           legacy=r["source"]=="90a5bc4f5ab0cfcf89d60cc853bc409a0c655f28" and r["run_id"]==47983146291 and m["sha256"]=="4238f038db386bdbecae391be990aacb59122a74a0e25e79dcc858c76bd17780"
           assert run["status"]=="completed" and (run["conclusion"]=="success" or legacy)
           assert any(j["name"]=="regression" and j["conclusion"]=="success" for j in jobs)
-          tree=api("git/trees/"+r["source"]+"?recursive=1")
+          source_tree=api("git/commits/"+r["source"])["tree"]["sha"]
+          tree=api("git/trees/"+source_tree+"?recursive=1")
           assert not tree.get("truncated")
           expected={x["path"]:x["sha"] for x in tree["tree"] if x["type"]=="blob"}
           for n in files:
