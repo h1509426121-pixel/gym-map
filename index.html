@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f3f5f9">
-  <meta name="easy-pro-version" content="3.8.24">
+  <meta name="easy-pro-version" content="3.8.25">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -1871,6 +1871,26 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 .equipment.ep-switch-alt:not(.is-selected){filter:drop-shadow(0 0 4px #25876a)}
 
 .equipment.ep-switch-current{filter:drop-shadow(0 0 7px #3156c9)}
+
+/* 3.8.25: display density is independent of the source records. */
+.map-search{grid-template-columns:minmax(0,1fr) 44px;align-items:center}
+#map-filter-toggle{min-width:44px;min-height:44px;display:grid;place-items:center}
+#map-filter-toggle[data-active=true]{color:var(--accent-link);background:var(--accent-soft)}
+#category-filters{grid-column:1/-1}
+#category-filters[hidden]{display:none!important}
+#map-filter-count{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ep-map-legend{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.ep-map-legend:before{content:'';width:9px;height:9px;border-radius:50%;background:#3156c9}
+.ep-map-legend.alt:before{background:#25876a}
+.details-meta{align-items:baseline;gap:6px 10px}#details-title{margin:0}#details-id{font-size:var(--ep-meta-size);white-space:nowrap}
+#details-location[hidden],#easy-page-subtitle[hidden],#journal-active-goal[hidden]{display:none!important}
+@media(orientation:portrait){.map-card:has(>#details:not([hidden])){grid-template-rows:minmax(0,1fr) minmax(0,auto)}.map-card:has(#details-more[open]){grid-template-rows:minmax(0,1fr) minmax(0,1fr)}#details{max-height:45dvh}.map-panel[data-switching=true] #details{max-height:38dvh}}
+.ep-food-menu{flex:none;position:relative}.ep-food-menu>summary{list-style:none;min-width:44px;min-height:44px;display:grid;place-items:center;cursor:pointer}.ep-food-menu>summary::-webkit-details-marker{display:none}.health-meal-row .ep-food-menu{margin:0;padding:0;border:0}.ep-food-menu[open] .journal-actions{display:flex;flex-wrap:wrap;justify-content:flex-end}
+#journal-machine-feedback:empty,#journal-feedback:empty,#health-day-note:empty{display:none}
+
+/* Overview labels remain readable; inactive stations retain geometry and hit targets. */
+#map[data-detail-level=overview] .equipment.ep-switch-muted text{opacity:0}
+#map[data-detail-level=overview] #floor-plan text.ep-map-structure{opacity:0}
   </style>
 </head>
 <body>
@@ -1890,9 +1910,10 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
         <div class="map-search">
           <form class="search" id="search-form" role="search" autocomplete="off">
             <svg class="search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></svg>
-            <input id="search" type="search" placeholder="搜索器械、部位或编号" aria-label="搜索器械、部位或编号" aria-controls="search-results" enterkeyhint="search">
+            <input id="search" type="search" placeholder="搜索器械" aria-label="搜索器械、部位或编号" aria-controls="search-results" enterkeyhint="search">
           </form>
-          <div id="category-filters" class="category-filters" aria-label="按部位查找"></div>
+          <button id="map-filter-toggle" class="journal-quiet ep-icon-button" type="button" aria-label="按部位筛选" aria-controls="category-filters" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg></button>
+          <div id="category-filters" class="category-filters" aria-label="按部位查找" hidden></div>
           <div id="map-filter-summary" class="map-info-row" hidden>
             <span id="map-filter-count" role="status"></span>
             <button id="map-filter-list" class="journal-quiet" type="button" aria-controls="search-results" aria-expanded="false">查看列表</button>
@@ -2380,9 +2401,8 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
             <div class="map-control-buttons">
               <button id="zoom-out" type="button" aria-label="缩小地图">−</button>
               <button id="zoom-in" type="button" aria-label="放大地图">+</button>
-              <button id="reset-map" type="button">
+              <button id="reset-map" type="button" aria-label="全图">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg>
-                全图
               </button>
             </div>
           </div>
@@ -2392,12 +2412,11 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
               <div class="details-heading">
                 <div>
                   <div class="details-meta">
-                    <span id="details-id"></span>
+                    <h2 id="details-title" tabindex="-1"></h2><span id="details-id"></span>
                     <span id="details-scope" hidden></span>
                     <span id="details-name-status" hidden>名称待核</span>
                   </div>
-                  <h2 id="details-title" tabindex="-1"></h2>
-                  <p id="details-location" class="map-location"></p><p id="details-record-context" class="map-record-context journal-history-meta" hidden></p>
+                  <p id="details-location" class="map-location" hidden></p><p id="details-record-context" class="map-record-context journal-history-meta" hidden></p>
                 </div>
                 <button id="close-details" type="button" aria-label="关闭器械详情">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
@@ -2432,13 +2451,13 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
     </main>
   </div>
   <dialog id="easy-settings-dialog" class="journal-picker easy-app-settings" aria-labelledby="easy-settings-title">
-    <div class="journal-picker-head"><h2 id="easy-settings-title">Easy Pro 设置</h2><button type="button" class="journal-quiet" id="easy-close-settings">关闭</button></div>
+    <div class="journal-picker-head"><h2 id="easy-settings-title">设置</h2><button type="button" class="journal-quiet" id="easy-close-settings">关闭</button></div>
     <div class="easy-settings-scroll" id="easy-settings-scroll">
-    <section class="journal-card"><h3>关于 Easy Pro</h3><p id="easy-version-label" class="easy-version-main"></p><p id="easy-offline-label" class="journal-history-meta"></p><p id="easy-version-status" class="journal-history-meta" role="status"></p><div class="journal-actions"><button type="button" class="journal-quiet" id="easy-check-update">检查在线版本</button><button type="button" class="journal-quiet" id="easy-reload" hidden>重新加载软件</button></div></section>
-    <section class="journal-card"><h3>外观</h3><div class="easy-pref-row"><label for="easy-theme">界面外观</label><select id="easy-theme"><option value="light">浅色</option><option value="dark">深色</option><option value="system">跟随系统</option></select></div><div class="easy-pref-row"><label for="easy-haptic">触觉反馈</label><input id="easy-haptic" type="checkbox" aria-label="记录成功时轻震"></div><p class="journal-history-meta" id="easy-haptic-note">仅关键记录成功时轻震。</p><div class="easy-pref-row ep-delight-pref"><label for="easy-delight">庆祝动效</label><input id="easy-delight" type="checkbox" checked aria-label="庆祝动效"></div></section>
-    <section class="journal-card"><details id="easy-diagnostic-panel"><summary>系统诊断与恢复</summary><p class="journal-history-meta">报告仅包含技术状态，不包含训练明细、姓名、访问口令或密钥。</p><pre id="easy-diagnostic-report" class="easy-diagnostic-report"></pre><div class="journal-actions"><button type="button" class="journal-quiet" id="easy-diagnostic-refresh">刷新诊断</button><button type="button" class="journal-quiet" id="easy-diagnostic-copy">复制报告</button><button type="button" class="journal-quiet" id="easy-recover">恢复最近稳定程序</button><button type="button" class="journal-quiet" id="easy-persist">申请持久存储</button></div><p id="easy-diagnostic-status" role="status" class="journal-history-meta"></p></details></section>
-    <section class="journal-card"><details id="easy-trash-panel"><summary>训练组回收站（本机30天）</summary><p class="journal-history-meta">仅包含本设备单独删除或撤销的训练组。恢复将新建一条记录，不覆盖云端原记录。跨设备删除及批量纠正不在此回收站内。</p><div id="easy-trash-list"></div><p id="easy-trash-status" class="journal-history-meta" role="status"></p></details></section>
-    <section class="journal-card"><h3>备份与恢复</h3><p class="journal-history-meta">本机数据请定期备份。</p><div class="journal-actions"><details class="easy-advanced-copy"><summary>高级导出</summary><button id="easy-backup-copy" type="button" class="journal-quiet">复制备份文本</button></details><button id="easy-backup-download" type="button" class="journal-quiet">导出备份文件</button></div><p id="easy-backup-status" role="status" class="journal-history-meta"></p><details><summary>备份范围与换机说明</summary><p class="journal-history-meta">包含本机训练缓存、体测、健康、器械记忆、草稿及待同步记录。备份不代表云端已同步。换机先确认训练同步，再恢复本机数据；恢复只补充缺失项目。</p></details><details id="easy-snapshot-panel"><summary>本机自动快照</summary><p class="journal-history-meta">在此设备的独立 IndexedDB 中保留最近7份有变化的本机备份；卸载或清理应用数据仍可能丢失，请另外导出备份文件。</p><p id="easy-snapshot-status" role="status" class="journal-history-meta"></p><label for="easy-snapshot-list">快照</label><select id="easy-snapshot-list"></select><button type="button" class="journal-quiet" id="easy-snapshot-create">立即生成快照</button><button type="button" class="journal-quiet" id="easy-snapshot-restore">读取到恢复预览</button><button type="button" class="journal-quiet" id="easy-snapshot-copy">复制快照</button></details><details id="easy-restore-panel"><summary>从备份恢复本机数据</summary><p class="journal-history-meta">不会覆盖现有记录，也不会自动上传旧训练记录或重放删除操作。请保留原始备份，供核对未同步训练。</p><label for="easy-restore-input">粘贴备份文本</label><textarea id="easy-restore-input" rows="5" placeholder="粘贴复制的备份"></textarea><label for="easy-restore-file">或选择备份文件</label><input id="easy-restore-file" type="file" accept=".json,application/json"><button class="journal-quiet" id="easy-restore-preview" type="button">检查可恢复项目</button><p id="easy-restore-status" role="status" class="journal-history-meta"></p><button class="journal-primary" id="easy-restore-apply" type="button" hidden>仅补充缺失项目</button><button class="journal-quiet" id="easy-restore-pending" type="button" hidden>查看待同步训练对账材料</button><button class="journal-quiet" id="easy-restore-reload" type="button" hidden>重新加载查看数据</button></details><textarea id="easy-backup-text" aria-label="可手动复制的备份文本" rows="5" readonly hidden></textarea></section>
+    <section class="journal-card"><h3>关于</h3><p id="easy-version-label" class="easy-version-main"></p><p id="easy-offline-label" class="journal-history-meta"></p><p id="easy-version-status" class="journal-history-meta" role="status"></p><div class="journal-actions"><button type="button" class="journal-quiet" id="easy-check-update">检查更新</button><button type="button" class="journal-quiet" id="easy-reload" hidden>更新</button></div></section>
+    <section class="journal-card"><h3>外观</h3><div class="easy-pref-row"><label for="easy-theme">主题</label><select id="easy-theme"><option value="light">浅色</option><option value="dark">深色</option><option value="system">跟随系统</option></select></div><div class="easy-pref-row"><label for="easy-haptic">震动反馈</label><input id="easy-haptic" type="checkbox" aria-label="记录成功时轻震"></div><p class="journal-history-meta" id="easy-haptic-note">仅关键记录成功时轻震。</p><div class="easy-pref-row ep-delight-pref"><label for="easy-delight">庆祝动效</label><input id="easy-delight" type="checkbox" checked aria-label="庆祝动效"></div></section>
+    <section class="journal-card"><details id="easy-diagnostic-panel"><summary>诊断与恢复</summary><p class="journal-history-meta">报告仅包含技术状态，不包含训练明细、姓名、访问口令或密钥。</p><pre id="easy-diagnostic-report" class="easy-diagnostic-report"></pre><div class="journal-actions"><button type="button" class="journal-quiet" id="easy-diagnostic-refresh">刷新</button><button type="button" class="journal-quiet" id="easy-diagnostic-copy">复制报告</button><button type="button" class="journal-quiet" id="easy-recover">恢复稳定版</button><button type="button" class="journal-quiet" id="easy-persist">申请持久存储</button></div><p id="easy-diagnostic-status" role="status" class="journal-history-meta"></p></details></section>
+    <section class="journal-card"><details id="easy-trash-panel"><summary>回收站（本机30天）</summary><p class="journal-history-meta">仅包含本设备单独删除或撤销的训练组。恢复将新建一条记录，不覆盖云端原记录。跨设备删除及批量纠正不在此回收站内。</p><div id="easy-trash-list"></div><p id="easy-trash-status" class="journal-history-meta" role="status"></p></details></section>
+    <section class="journal-card"><h3>备份与恢复</h3><div class="journal-actions"><details class="easy-advanced-copy"><summary>高级导出</summary><button id="easy-backup-copy" type="button" class="journal-quiet">复制备份</button></details><button id="easy-backup-download" type="button" class="journal-quiet">导出备份</button></div><p id="easy-backup-status" role="status" class="journal-history-meta"></p><details><summary>备份范围与换机说明</summary><p class="journal-history-meta">包含本机训练缓存、体测、健康、器械记忆、草稿及待同步记录。备份不代表云端已同步。换机先确认训练同步，再恢复本机数据；恢复只补充缺失项目。</p></details><details id="easy-snapshot-panel"><summary>本机快照</summary><p class="journal-history-meta">在此设备的独立 IndexedDB 中保留最近7份有变化的本机备份；卸载或清理应用数据仍可能丢失，请另外导出备份文件。</p><p id="easy-snapshot-status" role="status" class="journal-history-meta"></p><label for="easy-snapshot-list">快照</label><select id="easy-snapshot-list"></select><button type="button" class="journal-quiet" id="easy-snapshot-create">新建快照</button><button type="button" class="journal-quiet" id="easy-snapshot-restore">预览恢复</button><button type="button" class="journal-quiet" id="easy-snapshot-copy">复制快照</button></details><details id="easy-restore-panel"><summary>恢复本机备份</summary><p class="journal-history-meta">不会覆盖现有记录，也不会自动上传旧训练记录或重放删除操作。请保留原始备份，供核对未同步训练。</p><label for="easy-restore-input">粘贴备份文本</label><textarea id="easy-restore-input" rows="5"></textarea><label for="easy-restore-file">或选择备份文件</label><input id="easy-restore-file" type="file" accept=".json,application/json"><button class="journal-quiet" id="easy-restore-preview" type="button">检查备份</button><p id="easy-restore-status" role="status" class="journal-history-meta"></p><button class="journal-primary" id="easy-restore-apply" type="button" hidden>仅补充缺失项目</button><button class="journal-quiet" id="easy-restore-pending" type="button" hidden>查看待同步训练对账材料</button><button class="journal-quiet" id="easy-restore-reload" type="button" hidden>重新加载</button></details><textarea id="easy-backup-text" aria-label="可手动复制的备份文本" rows="5" readonly hidden></textarea></section>
     </div>
   </dialog>
   <!-- 器械数据和定位边界在此维护。id、displayCode 对应原图的 id、data-code。 -->
@@ -4015,6 +4034,10 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
     'eq-34': '地图右下区域',
   };
 
+  // Display only: source names, IDs, aliases and search terms remain unchanged.
+  function displayName(record) {
+    return record.name.replace(/（(?:[①②③④⑤⑥⑦⑧⑨⑩]?柱侧|室内侧|靠墙侧|楼梯侧)）$/u, "");
+  }
   function location(record) {
     const area = stationHints[record.id] ?? (record.zone ? `${record.zone} 区` : '');
     const legacy = record.legacyCodes?.length ? `原编号 ${record.legacyCodes.join('／')}` : '';
@@ -4060,6 +4083,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
         .replace('A–G编号', '按训练部位编号')
         .replace(/\b[A-G]\d{2}(?:-\d+)?\b/g, previousCode => numbering.get(previousCode)?.code ?? previousCode);
       if (updated !== text) label.textContent = updated;
+      if(label.localName==='text'&&/^(?:配重塔|绳索端|配重|空杠|按训练部位编号)/.test(updated))label.classList.add('ep-map-structure');
     }
   }
 
@@ -4156,7 +4180,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
     window.addEventListener('blur',()=>{if(swipe)finishSwipe({pointerId:swipe.id,type:'pointercancel'});});document.addEventListener('visibilitychange',()=>{if(document.hidden&&swipe)finishSwipe({pointerId:swipe.id,type:'pointercancel'});});
   }
 
-  window.GymCatalog = { annotate, labelSvg, labelFloor, categoryNames, movements, location, attachSwipe, animateSlide };
+  window.GymCatalog = { displayName, annotate, labelSvg, labelFloor, categoryNames, movements, location, attachSwipe, animateSlide };
 })();
   </script>
   <script>
@@ -4192,12 +4216,12 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
         </div>
         <form class="journal-form" id="measure-form">
           <div class="journal-field">
-            <label for="measure-date">测量日期</label>
+            <label for="measure-date">日期</label>
             <input id="measure-date" type="date" required>
           </div>
           <div class="measure-body-grid">${coreFields.map(fieldHtml).join('')}</div>
           <details class="measure-more" id="measure-more">
-            <summary>更多身体指标</summary>
+            <summary>更多指标</summary>
             <div class="measure-values">${extraFields.map(fieldHtml).join('')}</div>
           </details>
           <div class="journal-actions">
@@ -4210,14 +4234,14 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       </section>
       <section class="journal-card measure-history">
         <div class="journal-card-head">
-          <h3>变化趋势</h3>
+          <h3>趋势</h3>
           <select id="measure-metric-select" class="measure-metric-select" aria-label="选择身体指标">
             ${fields.map(field => `<option value="${field.key}">${field.label}</option>`).join('')}
           </select>
         </div>
         <div id="measure-chart" class="measure-chart"></div>
         <div class="journal-card-head">
-          <h3>历史记录</h3>
+          <h3>历史</h3>
           <button class="journal-quiet" id="measure-export" type="button">导出</button>
         </div>
         <div id="measure-list"></div>
@@ -4397,7 +4421,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 
       const list = get('list');
       list.replaceChildren();
-      if (!records.length) list.append(node('p', 'journal-empty', '还没有身体数据记录。可先填体重或任意一项。'));
+      if (!records.length) list.append(node('p', 'journal-empty', '暂无身体记录'));
       for (const record of records) {
         const row = node('details', 'measure-row');row.open=deleteDay===record.day;
         row.append(node('summary', 'measure-row-title', dateLabel(record.day)));
@@ -5035,7 +5059,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
         <form class="journal-form" id="plan-editor-form">
           <div class="measure-body-grid">
             <div class="journal-field">
-              <label for="plan-edit-title">今日主题</label>
+              <label for="plan-edit-title">训练主题</label>
               <input id="plan-edit-title" type="text" maxlength="32" required>
             </div>
             <div class="journal-field">
@@ -5046,7 +5070,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
             </div>
           </div>
           <div class="journal-field">
-            <label for="plan-edit-note">说明提示 <small>选填</small></label>
+            <label for="plan-edit-note">备注 <small>选填</small></label>
             <textarea id="plan-edit-note" rows="2" maxlength="160"></textarea>
           </div>
           <label class="plan-check-label">
@@ -5054,12 +5078,12 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
           </label>
           <div id="plan-edit-moves-section" class="journal-form">
             <div class="journal-field">
-              <label for="plan-edit-add-move">添加计划动作</label>
+              <label for="plan-edit-add-move">添加动作</label>
               <div class="plan-add-move-grid">
                 <select id="plan-edit-add-move"></select>
                 <button class="journal-quiet" type="button" id="plan-edit-add-btn">添加</button>
               </div>
-              <details class="plan-add-more"><summary>轮换方式（默认共同轮换）</summary>
+              <details class="plan-add-more"><summary>轮换方式</summary>
                 <select id="plan-edit-add-group" aria-label="轮换方式">
                   <option value="shared">共同轮换</option>
                   <option value="solo">个人独立</option>
@@ -5078,7 +5102,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
               ${sharedOverview.paragraphs.map(text => `<p>${text}</p>`).join('')}
             </div>
             <details class="plan-rules-details">
-              <summary>查看个人重点、8 条统一训练规则与安全提示</summary>
+              <summary>训练规则与安全提示</summary>
               <div class="plan-rules-body">
                 <p class="plan-focus-text" id="plan-focus-text"></p>
                 <ol class="plan-rules-list">
@@ -5158,17 +5182,17 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       container.replaceChildren();
       if (free) return;
       if (!editingMoves.length) {
-        container.append(node('p', 'journal-empty', '尚未添加动作，可从上方选择或直接保存为自由日。'));
+        container.append(node('p', 'journal-empty', '暂无动作'));
         return;
       }
       editingMoves.forEach((move, idx) => {
         const row = node('div', 'plan-edit-move-row');
         const tag = move.group === 'solo' ? '个人' : '共同';
-        row.append(node('strong', null, `[${tag}] ${move.name}`));
+        row.append(node('strong', null, move.group==='solo'?`个人 · ${move.name}`:move.name));
         const target = node('input');
         target.type = 'text';
         target.maxLength = 40;
-        target.placeholder = '目标组数/次数';
+        target.placeholder = '次数或说明';
         target.value = move.target ?? '';
         target.dataset.editMoveIdx = String(idx);
         const del = node('button', 'journal-quiet', '移除');
@@ -5185,7 +5209,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       const customDays = readCustomDays(profile.id);
       const dayPlan = getDayPlan(profile, customDays, selectedWeekday);
       editorContext={profileId:profile.id,weekday:selectedWeekday,expected:JSON.stringify(customDays?.[selectedWeekday]??null)};
-      get('plan-editor-title').textContent = `${profile.name} · 编辑${dayNames[selectedWeekday]}每周计划（今天起生效）`;
+      get('plan-editor-title').textContent = `${profile.name} · 编辑${dayNames[selectedWeekday]}（今天起生效）`;
       get('plan-edit-title').value = dayPlan.title;
       categoryManual = false;
       get('plan-edit-category').value = categoryOptions.includes(dayPlan.category) ? dayPlan.category : '综合';
@@ -5259,7 +5283,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       if (!active.isFreeDay && active.moves.length) {
         for(const move of active.moves)appendMoveCard(movesBox,move,activeDate);
       } else {
-        movesBox.append(node('p', 'journal-history-meta', '自由日 · 无计划动作'));
+        movesBox.append(node('p', 'journal-history-meta', '自由日'));
       }
 
       const quickBox = get('plan-quick-actions');
@@ -5858,9 +5882,9 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
         </div>
         <div id="journal-profile-list"></div><button type="button" class="journal-quiet ep-add-person" id="journal-add-profile">＋ 添加训练人</button><details id="journal-inactive-profiles" hidden><summary>旧档案与归档人员</summary><div id="journal-inactive-list"></div><button type="button" class="journal-quiet ep-delete-action" id="journal-clean-inactive">清理旧档案及记录</button></details>
         <form class="journal-inline-form" id="journal-profile-form" hidden>
-          <label for="journal-profile-name">训练人姓名</label>
+          <label for="journal-profile-name">姓名</label>
           <input type="text" id="journal-profile-name" maxlength="24" required>
-          <label for="journal-profile-template">基础训练计划</label>
+          <label for="journal-profile-template">训练模板</label>
           <select id="journal-profile-template"><option value="balanced">通用均衡</option><option value="he">力量与卧推进阶</option><option value="yu">臀腿与全身均衡</option></select>
           <button class="journal-quiet" type="submit" id="journal-save-profile">添加训练人</button>
           <button class="journal-quiet" type="button" id="journal-cancel-profile-rename" hidden>取消改名</button>
@@ -5967,8 +5991,8 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
                 <label for="journal-source">器材</label>
                 <select id="journal-source"></select>
               </div>
-              <details class="journal-mode-options" id="journal-mode-options"><summary>计重设置</summary><div class="journal-mode-row">
-                <label for="journal-mode">重量记法</label>
+              <details class="journal-mode-options" id="journal-mode-options"><summary>计重方式</summary><div class="journal-mode-row">
+                <label for="journal-mode" class="ep-visually-hidden">计重方式</label>
                 <select id="journal-mode">
                   <option value="total">器械/总重</option>
                   <option value="plates">每边挂片</option>
@@ -6028,7 +6052,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
         </div>
         <div id="journal-data-overview" class="easy-week-grid" aria-label="本周训练与最新体重"></div><details class="journal-card easy-week" id="journal-week-report"><summary>训练趋势</summary><div class="easy-report-filters"><label for="journal-report-range">时间范围</label><select id="journal-report-range"><option value="week">本周</option><option value="previous">上周</option><option value="30">近30天</option><option value="all">全部</option><option value="custom">自选日期</option></select><div id="journal-report-custom" hidden><label>开始<input type="date" id="journal-report-start"></label><label>结束<input type="date" id="journal-report-end"></label></div></div><div id="journal-week-report-content"></div></details>
         <details class="journal-card" id="journal-health-insights"><summary>健康趋势</summary><div id="health-data-date-row" class="health-date-line"><label for="health-data-date">补录日期</label><input type="date" id="health-data-date"><button id="health-data-today" class="journal-quiet" type="button">今天</button></div><p id="health-data-feedback" class="journal-history-meta" role="status"></p></details>
-        <details class="journal-calendar-wrap" id="journal-calendar-wrap"><summary>历史训练 · 日历</summary><section class="journal-calendar" aria-label="训练月历">
+        <details class="journal-calendar-wrap" id="journal-calendar-wrap"><summary>训练日历</summary><section class="journal-calendar" aria-label="训练月历">
           <div class="journal-calendar-head">
             <button class="journal-quiet" id="journal-calendar-prev" type="button" aria-label="上个月">‹</button>
             <div class="journal-calendar-selects">
@@ -6165,7 +6189,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
     peopleDialog.className='journal-picker easy-person-picker';
     peopleDialog.id='journal-person-switcher';
     peopleDialog.setAttribute('aria-label','切换训练人');
-    peopleDialog.innerHTML='<div class="journal-picker-head"><h2>切换训练人</h2><button type="button" class="journal-quiet" data-close-people>关闭</button></div><div id="journal-person-list" class="easy-person-list"></div><button type="button" class="journal-quiet" data-manage-people>管理训练人</button><button type="button" id="easy-open-settings" class="journal-quiet" aria-label="软件设置与版本">软件设置</button>';
+    peopleDialog.innerHTML='<div class="journal-picker-head"><h2>训练人</h2><button type="button" class="journal-quiet" data-close-people>关闭</button></div><div id="journal-person-list" class="easy-person-list"></div><button type="button" class="journal-quiet" data-manage-people>管理训练人</button><button type="button" id="easy-open-settings" class="journal-quiet" aria-label="软件设置与版本">软件设置</button>';
     document.body.append(peopleDialog);
     let residentIds=[],recentPeople=[];try{const saved=readConvenience()['recent-people'];if(Array.isArray(saved))recentPeople=saved.filter(v=>typeof v==='string').slice(0,30);}catch{}
     function showPeople(){if(savingSet||savingSport||pendingCount)return;renderPeopleList();if(!peopleDialog.open)peopleDialog.showModal();}
@@ -6346,7 +6370,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
           <p id="health-activity-today" class="journal-history-meta" hidden></p>
           <div class="health-quick-nav" aria-label="身体记录" hidden><button type="button" class="journal-quiet" id="health-quick-body">记身体数据<span class="ep-chevron" aria-hidden="true"></span></button></div>
           <p id="health-error" class="journal-feedback" role="status"></p><div id="health-toast" class="health-toast" aria-hidden="true" hidden></div>
-          <details id="health-settings"><summary>营养与个人目标</summary>
+          <details id="health-settings"><summary>个人目标</summary>
             <form id="health-profile" class="health-fields">
               <label>身高（cm）<input id="health-height" type="number" min="120" max="230" step="0.1" inputmode="decimal" required></label>
               <label>出生年份<input id="health-birth-year" type="number" min="1900" max="2100" step="1" inputmode="numeric" placeholder="用于估算年龄" required></label>
@@ -6356,7 +6380,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
               <p id="health-weight-source" class="journal-history-meta health-wide"></p>
               <label class="health-wide">日常活动<select id="health-activity"><option value="1.2">久坐、很少运动</option><option value="1.45">久坐工作＋规律健身</option><option value="1.6">日常活动较多＋规律健身</option><option value="1.75">高活动量</option></select></label>
               <label class="health-wide">当前目标<select id="health-goal"><option value="maintain">维持塑形</option><option value="cut">减脂保肌</option><option value="gain">增肌增重</option></select></label>
-              <details class="health-wide health-advanced"><summary>高级目标设置</summary><div class="health-fields">
+              <details class="health-wide health-advanced"><summary>高级设置</summary><div class="health-fields">
               <label hidden>步数目标<input id="health-steps-goal" type="number" min="1000" max="30000" step="100" inputmode="numeric" value="4000" required></label>
               <label>热量调整（kcal）<input id="health-offset" type="number" min="-500" max="500" step="50" placeholder="按目标默认"></label><label>脂肪供能比例（%）<input id="health-fat-percent" type="number" min="20" max="35" step="1" value="30" required></label><label>额外饮水（ml）<input id="health-extra-water" type="number" min="0" max="2000" step="50" inputmode="numeric" value="0" required></label>
               </div></details>
@@ -6369,20 +6393,20 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
         <section class="journal-card health-card" id="health-water-card">
           <div class="journal-card-head"><h3>饮水</h3><span class="journal-history-meta" id="health-day-note"></span></div>
           <div class="health-water"><div><div id="health-water-count" class="health-water-count">未记录</div><progress id="health-water-progress" class="health-progress" max="100" value="0" aria-label="基础饮水参考进度" hidden></progress></div><div class="health-water-actions">
-            <button type="button" id="health-water-primary" data-water="555" class="journal-quiet">＋555 ml</button><button type="button" id="health-custom-water" data-water="0" class="journal-quiet" hidden></button><button type="button" id="health-undo" class="journal-quiet" hidden>撤销</button></div></div><details class="health-compact-detail" id="health-water-more"><summary>其他容量</summary><div class="health-water-actions health-water-presets"><button type="button" data-water="100" class="journal-quiet">＋100</button><button type="button" data-water="250" class="journal-quiet">＋250</button><button type="button" data-water="500" class="journal-quiet">＋500</button><button type="button" data-water="555" class="journal-quiet">＋555</button></div><form id="health-water-pref" class="health-inline-form"><label for="health-water-capacity">常用杯量（ml）</label><div><input id="health-water-capacity" type="number" min="1" max="2000" step="1" inputmode="numeric" placeholder="例如 350"><button type="submit" class="journal-quiet">记住</button></div></form></details>
+            <button type="button" id="health-water-primary" data-water="555" class="journal-quiet">＋555 ml</button><button type="button" id="health-custom-water" data-water="0" class="journal-quiet" hidden></button><button type="button" id="health-undo" class="journal-quiet" hidden>撤销</button></div></div><details class="health-compact-detail" id="health-water-more"><summary>其他容量</summary><div class="health-water-actions health-water-presets"><button type="button" data-water="100" class="journal-quiet">＋100</button><button type="button" data-water="250" class="journal-quiet">＋250</button><button type="button" data-water="500" class="journal-quiet">＋500</button><button type="button" data-water="555" class="journal-quiet">＋555</button></div><form id="health-water-pref" class="health-inline-form"><label for="health-water-capacity">常用杯量（ml）</label><div><input id="health-water-capacity" type="number" min="1" max="2000" step="1" inputmode="numeric" placeholder="例如 350"><button type="submit" class="journal-quiet">保存</button></div></form></details>
 
         </section>
         <section class="journal-card health-card" id="health-food-card">
-          <div class="journal-card-head"><h3>每日饮食</h3></div>
+          <div class="journal-card-head"><h3>饮食</h3></div>
           <div id="health-summary" class="health-summary" aria-live="polite"></div><div id="health-recent-chips" class="health-recent-chips" aria-label="常吃"></div>
-          <div id="health-meals"></div><button type="button" class="journal-quiet" id="health-undo-meal" disabled hidden>撤销餐食修改</button>
+          <div id="health-meals"></div><button type="button" class="journal-quiet" id="health-undo-meal" disabled hidden >撤销</button>
           
-          <details id="health-food-details" class="health-add-food"><summary><span class="ep-text-action"><span aria-hidden="true" class="ep-plus"></span>＋ 其他食物</span></summary><div id="health-macros-extra" class="health-summary health-secondary-metrics" aria-label="其他营养指标"></div><details class="health-compact-detail" id="health-food-library"><summary>常用组合与昨日复用</summary><div class="health-fields"><button type="button" class="journal-quiet health-wide" id="health-copy-meals" hidden>复用昨日饮食</button><label>最近食物<select id="health-recent"><option value="">选择食物</option></select></label><label>收藏组合<select id="health-favorite"><option value="">选择组合</option></select></label><button type="button" class="journal-quiet" id="health-use-favorite">添加收藏组合</button><button type="button" class="journal-quiet" id="health-save-favorite">收藏当天组合</button></div></details><form id="health-food-form" class="health-fields">
+          <details id="health-food-details" class="health-add-food"><summary><span class="ep-text-action"><span aria-hidden="true" class="ep-plus"></span>添加食物</span></summary><div id="health-macros-extra" class="health-summary health-secondary-metrics" aria-label="其他营养指标"></div><details class="health-compact-detail" id="health-food-library"><summary>常用食物与组合</summary><div class="health-fields"><button type="button" class="journal-quiet health-wide" id="health-copy-meals" hidden>复用昨日饮食</button><label>最近食物<select id="health-recent"><option value="">选择食物</option></select></label><label>收藏组合<select id="health-favorite"><option value="">选择组合</option></select></label><button type="button" class="journal-quiet" id="health-use-favorite">添加收藏组合</button><button type="button" class="journal-quiet" id="health-save-favorite">收藏当天组合</button></div></details><form id="health-food-form" class="health-fields">
             <label class="health-wide">名称<input id="health-food-name" maxlength="80" placeholder="如牛奶、鸡腿饭" required></label>
             <label>餐次<select id="health-food-meal"><option>早餐</option><option>午餐</option><option>晚餐</option><option>加餐</option></select></label>
-            <label>计量基准<select id="health-food-unit"><option value="100g">每100克</option><option value="portion">每份</option><option value="bottle">每瓶</option><option value="scoop">每勺</option></select></label>
+            <label>计量单位<select id="health-food-unit"><option value="100g">每100克</option><option value="portion">每份</option><option value="bottle">每瓶</option><option value="scoop">每勺</option></select></label>
             <label><span id="health-food-quantity-label">实际克数</span><input id="health-food-quantity" type="number" min=".1" max="3000" step=".1" value="100" required inputmode="decimal"></label>
-            <details id="health-food-nutrition" class="health-wide health-compact-detail" open><summary>营养数据</summary><div class="health-fields"><label class="health-wide">来源<select id="health-food-source"><option value="label">包装营养标签</option><option value="estimate">手动估算</option></select></label>
+            <details id="health-food-nutrition" class="health-wide health-compact-detail" open><summary>营养数据</summary><div class="health-fields"><label class="health-wide">来源<select id="health-food-source"><option value="label">营养标签</option><option value="estimate">手动估算</option></select></label>
             ${macros.map(([id,label,unit,max])=>'<label>基准'+label+'（'+unit+'）<input id="health-food-'+id+'" type="number" min="0" max="'+max+'" step="any" inputmode="decimal"></label>').join('')}</div></details>
             <p id="health-food-preview" class="health-wide health-advice" aria-live="polite"></p>
             <button class="journal-primary" type="submit" id="health-food-save">添加</button><button class="journal-quiet" type="button" id="health-food-reset">清空</button>
@@ -6392,13 +6416,13 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
           <form id="health-sleep-form" hidden class="health-fields"><label>入睡<input id="health-bed" type="time" required></label><label>起床<input id="health-wake" type="time" required></label><label>夜间清醒（分钟）<input id="health-awake" type="number" min="0" max="600" step="1" value="0" required></label><button type="submit" class="journal-primary">计算并保存</button></form>
           </details><p class="journal-history-meta" id="health-sleep-details"></p></details>
         <section class="journal-card health-card health-more">
-          <details id="health-manual-details"><summary>独立补充记录</summary><p class="journal-history-meta">与餐食分开累计，仅补充未逐餐记录的营养总量。</p><form id="health-log" class="health-fields">
+          <details id="health-manual-details"><summary>补记营养</summary><p class="journal-history-meta">与餐食分开累计，仅补充未逐餐记录的营养总量。</p><form id="health-log" class="health-fields">
             ${metrics.map(([id,label,unit,max,step]) => (id==='trainingMinutes'?'<label hidden style="display:none">':'<label>')+label+'（'+unit+'）<input id="health-log-'+id+'" type="number" min="0" max="'+max+'" step="'+step+'" inputmode="decimal" placeholder="未记录"><span class="health-field-target" id="health-target-'+id+'"></span></label>').join('')}
             <button class="journal-primary health-wide" type="submit">保存当天记录</button>
           </form>
           
           <button type="button" class="journal-quiet" id="health-delete-day">删除当天健康记录</button></details>
-          <details class="health-compact-detail" id="health-review-details"><summary>健康趋势与复盘</summary><button type="button" id="health-body-link" class="journal-quiet" hidden>记录身体数据</button><div id="health-review"></div><div id="health-trend"></div><p class="journal-history-meta">体脂秤存在测量误差。缺失不补零；改变热量策略或训练量需要本人确认。</p><p class="journal-history-meta">异常胸痛、头晕、心悸或气短时停止训练并及时就医。</p></details>
+          <details class="health-compact-detail" id="health-review-details"><summary>健康趋势</summary><button type="button" id="health-body-link" class="journal-quiet" hidden>记录身体数据</button><div id="health-review"></div><div id="health-trend"></div><p class="journal-history-meta">体脂秤存在测量误差。缺失不补零；改变热量策略或训练量需要本人确认。</p><p class="journal-history-meta">异常胸痛、头晕、心悸或气短时停止训练并及时就医。</p></details>
           <details class="health-compact-detail" hidden><summary>最近7天记录</summary><div id="health-history"></div></details>
           <details class="health-compact-detail" id="health-legacy-backup"><summary>旧版健康备份兼容</summary><div class="journal-actions"><button type="button" class="journal-quiet" id="health-reload">重新读取</button><button type="button" class="journal-quiet" id="health-export">导出备份</button><button type="button" class="journal-quiet" id="health-import">导入备份</button><input type="file" id="health-import-file" accept=".json,application/json" hidden></div><p class="journal-history-meta">健康记录暂存本机。换手机或清理浏览器前，请导出备份；导入仅补充缺失日期，不覆盖已有记录。</p></details></section>`;
       const legacyBackup=el('legacy-backup');document.getElementById('easy-restore-panel').before(legacyBackup);
@@ -6513,7 +6537,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
         if(focusMetric)summary.querySelector('[data-metric="'+focusMetric+'"]')?.focus({preventScroll:true});
         for(const [id,,unit] of metrics){const r=rangeFor(id,target);el('target-'+id).textContent=r&&r.every(safe)?'参考 '+(r[0]===r[1]?fmt(r[0]):fmt(r[0])+'–'+fmt(r[1]))+' '+unit:'';}
         const d=healthDate||localDate(),plan=GymPlans.resolveDayPlan(planProfile(active),customDaysFor(active),d),sets=data.sets.filter(x=>x.profileId===active&&x.day===d),sports=data.sports.filter(x=>x.profileId===active&&x.day===d);
-        el('activity-today').textContent=(d===localDate()?'今日计划：':'按当前周计划参考：')+plan.title+' · '+(sets.length?'已登记 '+sets.length+' 组':'暂无训练登记')+' · '+(safe(v.steps)?fmt(v.steps)+' 步':'步数未记录')+(sports.length?' · '+sports.map(x=>x.sportName).join('、'):'');
+        el('activity-today').hidden=true;el('activity-today').textContent=(d===localDate()?'今日计划：':'按当前周计划参考：')+plan.title+' · '+(sets.length?'已登记 '+sets.length+' 组':'暂无训练登记')+' · '+(safe(v.steps)?fmt(v.steps)+' 步':'步数未记录')+(sports.length?' · '+sports.map(x=>x.sportName).join('、'):'');
         const pg=el('water-progress');pg.hidden=!target||!safe(v.water);pg.max=target?.water||100;pg.value=Math.min(v.water||0,pg.max);
         el('next').disabled=d>=localDate();el('data-date').max=localDate();el('data-date').value=d;
         renderReview();
@@ -6572,7 +6596,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       }
       const waterPrefKey=()=>JSON.stringify(['water-capacity',active]);
       function renderWaterPref(){const amount=readConvenience()[waterPrefKey()],button=el('custom-water'),primary=el('water-primary');const valid=Number.isInteger(amount)&&amount>=1&&amount<=2000;const showCustom=valid&&![100,250,500,555].includes(amount);button.hidden=!showCustom;button.dataset.water=valid?String(amount):'0';button.textContent=valid?'＋'+amount+' ml':'';if(primary)primary.hidden=showCustom;el('water-capacity').value=valid?String(amount):'';}
-      el('water-pref').addEventListener('submit',e=>{e.preventDefault();if(!active||person()?.id!==active||!canRecord())return;const field=el('water-capacity'),amount=field.value===''?null:field.valueAsNumber;if(amount!==null&&(!Number.isInteger(amount)||amount<1||amount>2000))return;if(writeConvenience(waterPrefKey(),amount)){renderWaterPref();message('常用容量已记住，尚未记录饮水。');}else message('容量设置未保存。',true);});
+      el('water-pref').addEventListener('submit',e=>{e.preventDefault();if(!active||person()?.id!==active||!canRecord())return;const field=el('water-capacity'),amount=field.value===''?null:field.valueAsNumber;if(amount!==null&&(!Number.isInteger(amount)||amount<1||amount>2000))return;if(writeConvenience(waterPrefKey(),amount)){renderWaterPref();message('容量已保存（未记饮水）');}else message('容量设置未保存。',true);});
       function updateWater() { const raw=el('log-water').value,saved=dayRow()?.values?.water;el('water-count').textContent=raw===''?'— ml':raw+' ml'+(safe(saved)&&Number(raw)===saved?'':' · 未保存');el('undo').disabled=!waterUndo;el('undo').hidden=!waterUndo; }
       function loadDay() {const row=records()[healthDate]?.values||{};for(const [id] of metrics)el('log-'+id).value=safe(row[id])?String(row[id]):'';const draft=manualDrafts.get(manualKey());if(draft){for(const [id,value] of Object.entries(draft))el('log-'+id).value=value;el('manual-details').open=true;el('nutrition-settings').open=true;}waterUndo=waterUndos.get(manualKey())||null;mealUndo=mealUndos.get(manualKey())||null;el('sleep-hours').value=el('log-sleep').value;resetFood(false);restoreFood();const sd=dayRow()?.sleepDetails;el('bed').value=sd?.bed||'';el('wake').value=sd?.wake||'';el('awake').value=sd?.awake??0;restoreFields(sleepDrafts.get(manualKey()));renderMeals();renderSleep();el('day-note').textContent=healthDate===localDate()?'':healthDate+' · 历史补录';renderWaterPref();updateWater();renderTargets();}
       function history() {
@@ -6636,7 +6660,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
           const k=JSON.stringify([f.name,f.unit,f.base,f.source]);if(!map.has(k))map.set(k,f);if(map.size>=30)return [...map.values()];
         }return [...map.values()];
       }
-      function quantityLabel(){el('food-quantity-label').textContent=({'100g':'实际克数',portion:'实际份数',bottle:'实际瓶数',scoop:'实际勺数'})[el('food-unit').value];}
+      function quantityLabel(){el('food-quantity-label').textContent=({'100g':'克数',portion:'份数',bottle:'瓶数',scoop:'勺数'})[el('food-unit').value];}
       function previewFood(){
         const q=el('food-quantity').valueAsNumber,base=Object.fromEntries(macros.map(([id])=>[id,el('food-'+id).valueAsNumber]));
         if(!safe(q)||q<=0){el('food-preview').textContent='填写实际份量后自动计算；不知道的营养值可以留空。';return;}
@@ -6657,19 +6681,19 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       function renderMeals(){
         const list=el('meals');list.replaceChildren();
         for(const meal of ['早餐','午餐','晚餐','加餐']){
-          const group=meals().filter(f=>f.meal===meal),head=node('div','health-meal-head');const mealLabel=node('div','ep-meal-label');mealLabel.append(node('h4','health-meal-heading',meal),node('small','journal-history-meta',group.length?fmt(totalMeals(group).energy)+' kcal':'未记录'));head.append(mealLabel);const add=node('button','journal-quiet ep-meal-add');add.append(node('span','ep-plus'));add.type='button';add.setAttribute('aria-label','记录'+meal);add.addEventListener('click',async()=>{const key=manualKey(),draft=JSON.stringify(foodDrafts.get(key)??null);if(editingFood&&!await window.EasyInteraction.confirm('当前正在编辑餐食，是否放弃未保存的修改？'))return;if(manualKey()!==key||JSON.stringify(foodDrafts.get(key)??null)!==draft)return;if(editingFood||!foodDrafts.has(key))resetFood();el('food-meal').value=meal;el('food-details').open=true;rememberFood();window.EasyViewport.focus(el('food-name'));});head.append(add);list.append(head);
+          const group=meals().filter(f=>f.meal===meal),head=node('div','health-meal-head');const mealLabel=node('div','ep-meal-label');mealLabel.append(node('h4','health-meal-heading',meal));if(group.length)mealLabel.append(node('small','journal-history-meta',fmt(totalMeals(group).energy)+' kcal'));head.append(mealLabel);const add=node('button','journal-quiet ep-meal-add');add.append(node('span','ep-plus'));add.type='button';add.setAttribute('aria-label','记录'+meal);add.addEventListener('click',async()=>{const key=manualKey(),draft=JSON.stringify(foodDrafts.get(key)??null);if(editingFood&&!await window.EasyInteraction.confirm('当前正在编辑餐食，是否放弃未保存的修改？'))return;if(manualKey()!==key||JSON.stringify(foodDrafts.get(key)??null)!==draft)return;if(editingFood||!foodDrafts.has(key))resetFood();el('food-meal').value=meal;el('food-details').open=true;rememberFood();window.EasyViewport.focus(el('food-name'));});head.append(add);list.append(head);
           for(const f of group){
             const wrap=node('div','health-meal-row'),left=node('div'),actions=node('div','journal-actions');
-            left.append(node('strong',null,f.name),node('p','journal-history-meta',fmt(f.quantity)+' '+({'100g':'g',portion:'份',bottle:'瓶',scoop:'勺'}[f.unit]||'份')+' · '+fmt(totalMeals([f]).energy)+' kcal · '+(f.source==='estimate'?'估算':'标签')));
+            left.append(node('strong',null,f.name),node('p','journal-history-meta',fmt(f.quantity)+' '+({'100g':'g',portion:'份',bottle:'瓶',scoop:'勺'}[f.unit]||'份')+' · '+fmt(totalMeals([f]).energy)+' kcal'+(f.source==='estimate'?' · 估算':'')));
             for(const [label,fn] of [['编辑',()=>fillFood(f,true)],['删除',async()=>{if(await updateMeals(meals().filter(x=>x.id!==f.id)))message('餐食已删除，可撤销。');}]]){
               const btn=node('button','journal-quiet',label);btn.type='button';btn.addEventListener('click',fn);actions.append(btn);
-            }wrap.append(left,actions);list.append(wrap);
+            }const menu=node('details','ep-food-menu');const summary=node('summary',null,'⋯');summary.setAttribute('aria-label','管理 '+f.name);menu.append(summary,actions);wrap.append(left,menu);list.append(wrap);
           }
         }
         el('copy-meals').hidden=!(records()[shiftDate(healthDate,-1)]?.meals?.length);
         const recent=el('recent');recent.replaceChildren(new Option('选择食物',''));recentFoods().forEach((f,i)=>recent.add(new Option(f.name+' · '+({'100g':'每100g',portion:'每份',bottle:'每瓶',scoop:'每勺'}[f.unit]||''),String(i))));
         const fav=el('favorite');fav.replaceChildren(new Option('选择组合',''));(library()?.favorites||[]).forEach((f,i)=>fav.add(new Option(f.name,String(i))));
-        const chips=el('recent-chips');chips.replaceChildren();const topFoods=recentFoods().slice(0,4);if(topFoods.length){chips.append(node('span','journal-history-meta ep-chips-label','常吃'));for(const f of topFoods){const btn=node('button','journal-quiet health-food-chip',f.name+' ＋');btn.type='button';btn.setAttribute('aria-label','添加 '+f.name);btn.addEventListener('click',async()=>{if(await fillFood(f))window.EasyViewport.focus(el('food-quantity'));});chips.append(btn);}}chips.hidden=!topFoods.length;
+        const chips=el('recent-chips');chips.replaceChildren();const topFoods=recentFoods().slice(0,4);if(topFoods.length){for(const f of topFoods){const btn=node('button','journal-quiet health-food-chip',f.name);btn.type='button';btn.setAttribute('aria-label','添加 '+f.name);btn.addEventListener('click',async()=>{if(await fillFood(f))window.EasyViewport.focus(el('food-quantity'));});chips.append(btn);}}chips.hidden=!topFoods.length;
         el('undo-meal').disabled=!mealUndo;el('undo-meal').hidden=!mealUndo;
       }
       function renderSleep(){const row=dayRow(),d=row?.sleepDetails,s=row?.values?.sleep;el('sleep-summary').textContent=safe(s)?'睡眠 '+fmt(s)+'h':'睡眠';el('sleep-details').textContent=d?'入睡 '+d.bed+' · 起床 '+d.wake+' · 清醒 '+d.awake+' 分钟':'';}
@@ -6955,7 +6979,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
           actions.append(rowButton('查看历史', 'viewProfile', profile.id));
           if (!legacy) actions.append(rowButton('恢复', 'toggleProfile', profile.id));const del=rowButton('删除','deleteProfile',profile.id);del.classList.add('ep-delete-action');actions.append(del);
         } else {
-          actions.append(rowButton('编辑档案', 'renameProfile', profile.id));
+          actions.append(rowButton('编辑', 'renameProfile', profile.id));
           actions.append(rowButton('归档', 'toggleProfile', profile.id));
         }
         if(legacy||profile.archived){row.append(actions);inactive.append(row);inactiveCount++;}else{const menu=node('details','ep-person-actions'),summary=node('summary',null,'⋯');summary.setAttribute('aria-label','管理 '+profile.name);menu.append(summary,actions);row.append(menu);list.append(row);}
@@ -6968,7 +6992,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       const profile = data.profiles.find(profile => profile.id === id);
       controls['profile-name'].value = profile?.name ?? '';
       get('profile-template').value = profile ? GymPlans.profileTemplateKey(profile) : 'balanced';window.EasyInteraction.choices(get('profile-template'));window.EasyInteraction.sync(get('profile-template'));controls['profile-form'].hidden=!(show||id);get('add-profile').hidden=show||Boolean(id);
-      get('save-profile').textContent = id ? '保存档案' : '添加训练人';
+      get('save-profile').textContent = id ? '保存' : '添加';
       get('cancel-profile-rename').hidden = !(show||id);get('cancel-profile-rename').textContent='取消';
     }
 
@@ -6985,11 +7009,11 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       const equipmentMoves = items.filter(item => !item.isStation);
       const legacyStations = items.filter(item => item.isStation && !aliases.has(item.id) && performed.has(item.id));
       const groups = pickerPoint
-        ? [['此处常用动作', linkedMoves.get(pickerPoint.id) ?? []]]
+        ? [['可用动作', linkedMoves.get(pickerPoint.id) ?? []]]
         : query
           ? [['搜索结果', [...recent, ...data.movements, ...presets, ...equipmentMoves, ...legacyStations]]]
           : [
-              ['最近练过', recent],
+              ['最近', recent],
               ['自定义动作', data.movements],
               ['常用动作', presets],
             ];
@@ -7007,7 +7031,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
         }
         if (!matches.length) continue;
         const section = node('section', 'journal-picker-group');
-        section.append(node('h3', null, label));
+        if(!query)section.append(node('h3', null, label));
         for (const item of matches) {
           const choice = node('button', 'journal-picker-choice', item.name);
           choice.type = 'button';
@@ -7020,7 +7044,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
         }
         list.append(section);
       }
-      if (!list.children.length) list.append(node('p', 'journal-empty', '没有找到动作，可以自定义一个。'));
+      if (!list.children.length) list.append(node('p', 'journal-empty', '无匹配动作'));
     }
 
     function openPicker() {
@@ -7106,9 +7130,10 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       options.open = Boolean(selectedSet || (configured && configured !== controls.mode.value));
     }
 
+    let valueOriginTimer;
     function showValueOrigin(message = '') {
       controls['value-origin'].textContent = message;
-      controls['value-origin'].hidden = !message;
+      controls['value-origin'].hidden = !message;clearTimeout(valueOriginTimer);if(message)valueOriginTimer=setTimeout(()=>{controls['value-origin'].hidden=true;},1800);
     }
 
     function populate(set, mode = points.get(sourceId)?.weightMode ?? movement(movementId)?.mode ?? 'total', origin = '') {
@@ -7204,7 +7229,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       if (previous.length === 1 && reference) return;
 
       const disclosure = node('details', 'journal-last-details');
-      disclosure.append(node('summary', null, `查看全部（${previous.length} 组）`));
+      disclosure.append(node('summary', null, `全部 ${previous.length} 组`));
       const list = node('ol', 'journal-set-list journal-previous-list');
       previous.forEach((set, index) => {
         const row = node('li', 'journal-set');
@@ -7415,8 +7440,8 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       const v=readConvenience()[key]||{},stepKey=machineStepKey();
       get('weight-step-row').hidden=!weightTypes[controls.mode.value]?.field;
       if(panel.dataset.stepKey!==stepKey){panel.dataset.stepKey=stepKey;get('weight-step').value=machineWeightStep()??'';}
-      if(panel.dataset.key!==key){panel.dataset.key=key;panel.open=false;get('seat').value=v.seat||'';get('backrest').value=v.backrest||'';get('machine-feedback').textContent='本机记忆 · 按人员及器械区分';}
-      get('machine-summary').textContent=[v.seat?'座椅 '+v.seat:'',v.backrest?'靠背 / 其他 '+v.backrest:''].filter(Boolean).join(' · ')||'器械个人设置';
+      if(panel.dataset.key!==key){panel.dataset.key=key;panel.open=false;get('seat').value=v.seat||'';get('backrest').value=v.backrest||'';get('machine-feedback').textContent='';}
+      get('machine-summary').textContent=[v.seat?'座椅 '+v.seat:'',v.backrest?'靠背 / 其他 '+v.backrest:''].filter(Boolean).join(' · ')||'器械设置';
     }
     get('save-machine').addEventListener('click',()=>{
       if(!canRecord()||!sourceId||get('machine-settings').dataset.key!==setupKey())return;
@@ -7438,7 +7463,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       // A single already-selected machine needs no dropdown; map/plan remain optional.
       controls['source-row'].hidden = true;
       controls['source-label'].hidden = selectedSet ? !point : !possible.size;
-      controls['source-label'].textContent = point ? `${point.code} · ${point.name} · 地图切换` : '选择器械 · 地图';
+      controls['source-label'].textContent = point ? `${point.code} · 切换` : '选择器械';
       controls['source-label'].disabled=Boolean(selectedSet);
       controls['source-label'].setAttribute('aria-label',point?`当前器材 ${point.code} ${point.name}，更换器材`:'在地图选择器械');
       const signature=JSON.stringify([point?.id??'',recentPoint,[...possible].map(([id,p])=>[id,p.code,p.name])]);
@@ -7534,7 +7559,8 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       if(match)return {id:canonicalExercise(match.move.id),target:match.target??3,done:match.done,actual:match.actual};
       const saved=readConvenience()[dailyTargetKey(profileId,journalDate,canonical)];
       if(Number.isInteger(saved)&&saved>0&&saved<=99){
-        return {id:canonical,target:saved,done:progress.validSets.filter(s=>canonicalExercise(s.movementId)===canonical).length};
+        const actual=progress.validSets.filter(s=>canonicalExercise(s.movementId)===canonical).length;
+        return {id:canonical,target:saved,done:Math.min(saved,actual),actual};
       }
       return null;
     }
@@ -7651,10 +7677,10 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
           return row;
         };
         if(movementId){
-          if(next&&next.move.id!==movementId&&next.move.altId!==movementId){const shortcut=node('button','journal-quiet plan-next-move plan-next-compact','下一项建议 · '+next.move.name);shortcut.type='button';shortcut.dataset.planMove=next.move.id;if(next.move.pointId)shortcut.dataset.planPoint=next.move.pointId;banner.append(shortcut);}
-          const details=node('details','plan-today-details');details.open=keepExpanded;details.append(node('summary',null,'全部今日动作'));const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));appendExtras(list);sortRows(list);details.append(list);banner.append(details);
+          // The map and existing today list are the only action-switch entries.
+          const details=node('details','plan-today-details');details.open=keepExpanded;details.append(node('summary',null,'今日动作'));const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));appendExtras(list);sortRows(list);details.append(list);banner.append(details);
         }else{const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));appendExtras(list);sortRows(list);banner.append(list);}
-      } else {banner.append(node('p','journal-history-meta',extras.length?'自由训练 · 已记录动作':'自由训练，按需添加运动。'));const list=node('div','plan-today-grid');appendExtras(list);sortRows(list);banner.append(list);}
+      } else {banner.append(node('p','journal-history-meta',extras.length?'自由训练 · 已记录动作':'自由训练'));const list=node('div','plan-today-grid');appendExtras(list);sortRows(list);banner.append(list);}
     }
 
     function renderDaySports() {
@@ -7727,7 +7753,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       controls.reps.placeholder = timed ? '秒' : '12';
       for(const b of controls['set-form'].querySelectorAll('[data-adjust="reps"]'))b.setAttribute('aria-label',(b.dataset.direction==='1'?'增加':'减少')+(timed?'5秒':'次数'));
       controls['active-count'].textContent = '已记录 '+active.length+' 组';
-      const goal=item&&writable?activeGoal(movementId):null;get('active-goal').textContent=goal&&!backfillMode?'目标 '+goal.target+' 组':'';get('add-one').hidden=!goal||backfillMode||Boolean(selectedSet)||goal.done<goal.target||goal.target>=99;
+      const goal=item&&writable?activeGoal(movementId):null;const showGoal=goal&&!backfillMode;get('active-goal').hidden=!showGoal||!(goal.actual>goal.done);get('active-goal').textContent=showGoal&&goal.actual>goal.done?'实记 '+goal.actual+' 组':'';if(showGoal)controls['active-count'].textContent=goal.done+'/'+goal.target+' 组';get('add-one').hidden=!goal||backfillMode||Boolean(selectedSet)||goal.done<goal.target||goal.target>=99;
       const altBtn = get('alt-switch');
       if (altBtn) {
         let altTarget = null;
@@ -7756,7 +7782,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       completed.replaceChildren();
       completed.hidden = !active.length;
       if (!active.length) return;
-      completed.append(node('h4', null, '本次已完成'));
+      completed.append(node('h4', null, '本次记录'));
       const list = node('ol', 'journal-set-list');
       active.forEach((set, index) => {
         const row = node('li', 'journal-set');
@@ -7840,7 +7866,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       const openGroups=new Set([...controls.history.querySelectorAll('details[data-history-group][open]')].map(d=>d.dataset.historyGroup));
       controls.history.replaceChildren();
       if (dateSelected && !visibleGroups.length && !sportsOnDay.length) {
-        const empty = historyMove ? '这一天没有这个动作的记录。' : '这一天还没有记录。';
+        const empty = historyMove ? '暂无匹配记录' : '暂无记录';
         controls.history.append(node('p', 'journal-empty', empty));
       }
       for (const [id, group] of visibleGroups) {
@@ -7848,7 +7874,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
         const title=node('summary','history-fold-title');title.append(node('span','ep-list-name',movementName(group.sample)),node('span','ep-list-count',group.sets.length+' 组'));section.append(title);
         const heading = node('div', 'journal-history-group-head');
         const groupActions = node('div', 'history-action-menu');
-        const actionList=node('div','journal-actions');actionList.append(rowButton('看趋势','showTrend',id),rowButton('更正记录','correctMovement',id));
+        const actionList=node('div','journal-actions');actionList.append(rowButton('趋势','showTrend',id),rowButton('更正','correctMovement',id));
         groupActions.append(actionList);heading.append(groupActions);
         const recordedPoints = new Set(group.sets.map(pointOf).filter(Boolean));
         const pointIds=new Set(group.sets.map(s=>pointOf(s)?.id??''));
@@ -7881,7 +7907,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
         }
         for (const backup of data.correctionBackups.filter(entry => matchesDayMove(entry, group.sample))) {
           const details = node('details', 'journal-correction-backup');
-          details.append(node('summary', null, '查看更正前的输入（待核）'));
+          details.append(node('summary', null, '原始记录（待核）'));
           const original = backup.sets[0];
           const profile = data.profiles.find(entry => entry.id === original.profileId);
           details.append(node('p', null, `${dateLabel(original.day)} · ${profile?.name ?? ''} · ${original.movementName}`));
@@ -7991,7 +8017,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       const name = person()?.name ?? '训练人';
       const date = journalDate === localDate() ? '今天' : dateLabel(journalDate);
       const point = points.get(sourceId);
-      const label=[name,date,point?.code??'未标器械'].join(' · ');get('record-context').textContent=label;get('form-context').textContent=label;
+      const label=[name,date,point?.code].filter(Boolean).join(' · ');get('record-context').textContent=label;get('form-context').textContent=label;
       const action = selectedSet ? '保存修改' : `完成第 ${activeSets().length + 1} 组`;
       const type=weightTypes[controls.mode.value],w=controls.weight.value,reps=controls.reps.value;
       const values=type&&reps!==''&&(!type.field||w!=='')?setText({movementId,mode:controls.mode.value,weight:type.field?Number(w):null,reps:Number(reps),perSide:Boolean(movement(movementId)?.perSide)}):'';
@@ -8684,7 +8710,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       if (!saved) return;
       if(readConvenience()[undoKey(set.profileId,set.day)]?.id===set.id)writeConvenience(undoKey(set.profileId,set.day),null);
       resetChoice();
-      window.EasyInteraction.vibrate(10);feedback('已撤销上一组。');
+      window.EasyInteraction.vibrate(10);feedback('已撤销');
       controls['save-set'].focus({ preventScroll: true });
     });
 
@@ -8783,7 +8809,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       if(timed){
         const days=new Map();for(const s of personEntries())if(s.movementId===id&&s.setType!=='warmup'&&Number.isInteger(s.reps)&&s.reps>0&&!/估计|待确认|待核/.test(s.note??'')){if(!days.has(s.day)||days.get(s.day).reps<s.reps)days.set(s.day,s);}
         const rows=[...days.values()].sort((a,b)=>a.day.localeCompare(b.day));
-        if(!rows.length)content.append(node('p','journal-empty','暂无可用的时长记录。'));
+        if(!rows.length)content.append(node('p','journal-empty','暂无时长记录'));
         else{content.append(node('p','journal-trend-summary','最近 '+rows.at(-1).reps+' 秒 · 每日最长记录'),drawTrend(rows,{unit:'秒',value:s=>s.reps,connectMissing:false}));const list=node('ul','journal-set-list');for(const s of [...rows].reverse())list.append(node('li','journal-set',dateLabel(s.day)+' · '+setText(s)));content.append(list);}
         modal.showModal();return;
       }
@@ -8899,7 +8925,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
         }
         deleteId = null;
         render();
-        feedback('已删除这一组', false, controls['export-feedback']);
+        feedback('已删除', false, controls['export-feedback']);
       } else {
         deleteId = button.dataset.delete ? id : null;
         renderHistory();
@@ -8951,7 +8977,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
-      feedback('已生成 CSV 文件', false, controls['export-feedback']);
+      feedback('已导出', false, controls['export-feedback']);
     }
 
     controls['export-day'].addEventListener('click', () => exportCsv(false));
@@ -8973,7 +8999,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       try {
         await navigator.clipboard.writeText(value);
         controls['copy-fallback'].hidden = true;
-        feedback('已复制，可以直接粘贴到聊天', false, controls['export-feedback']);
+        feedback('已复制', false, controls['export-feedback']);
       } catch {
         controls['copy-text'].value = value;
         controls['copy-fallback'].hidden = false;
@@ -9036,7 +9062,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
           : '训练与体测同步暂未完成';
         status.dataset.state = 'error';
       } else if (syncState === 'syncing') {
-        message = pendingCount ? `训练与体测同步 ${pendingCount} 项…` : '训练与体测同步中…';
+        message = pendingCount ? `训练与体测同步 ${pendingCount} 项…` : '同步中…';
       } else if (syncState === 'synced' && !pendingCount) {
         message = syncTimeLabel ? `训练与体测云端已同步 · ${syncTimeLabel}` : '训练与体测云端已同步';
       } else {
@@ -9046,7 +9072,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       if(navigator.onLine===false)badgeState(pendingCount?'离线待同步 '+pendingCount:'离线','offline');
       else if(syncState==='error')badgeState(pendingCount?'待同步 '+pendingCount:'同步失败','error');
       else if(syncState==='syncing')badgeState('同步中','syncing');
-      else if(syncState==='synced'&&!pendingCount)badgeState('训练已同步','synced');
+      else if(syncState==='synced'&&!pendingCount)badgeState('已同步','synced');
       else badgeState(pendingCount?'待同步 '+pendingCount:'同步未确认','pending');
     }
 
@@ -9353,7 +9379,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
         const mode=fixed??(Object.hasOwn(weightTypes,saved)?saved:null);
         const entries=personSets().filter(s=>pointIdOf(s)===pointId&&(!id||s.movementId===id)&&(!mode||s.mode===mode));
         const last=entries.reduce((best,s)=>!best||s.day>=best.day?s:best,null);
-        return {personId:profileId,personName,modeConfirmed:Boolean(mode),mode:mode?weightTypes[mode]?.name:'计重方式待确认',last:last?dateLabel(last.day)+' · '+setText(last):''};
+        return {personId:profileId,personName,modeConfirmed:Boolean(mode),mode:mode?weightTypes[mode]?.name:'计重方式待确认',last:last?dateLabel(last.day)+' · '+setText(last):'',lastValue:last?setText(last):''};
       },
       diagnostic(){return {queue:queueCount(),sync:syncState,lastSyncSuccess:lastSyncSuccess||null,failures:syncFailures,records:{profiles:data.profiles.length,sets:data.sets.length,sports:data.sports.length,bodyStats:data.bodyStats.length},schema:1};},
       updateBlocked() {
@@ -9471,8 +9497,8 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
   let selectedMoveId = '';
   let mapRecordDay = '';
   let switchContext=null, switchReturn=null;
-  function clearSwitch(){const had=Boolean(switchContext);switchContext=null;switchReturn=null;for(const item of equipment)byId(item.id).classList.remove('ep-switch-current','ep-switch-same','ep-switch-alt','ep-switch-muted');if(had)chooseCategory(activeCategory);}
-  function highlightSwitch(ctx){switchContext=ctx;if(!ctx)return;for(const item of equipment){const ids=movesFor.get(item.id).map(x=>x.id),same=ids.includes(ctx.moveId),alt=!same&&ids.some(id=>ctx.alternatives.includes(id));const g=byId(item.id);g.classList.toggle('ep-switch-current',item.id===ctx.id);g.classList.toggle('ep-switch-same',same);g.classList.toggle('ep-switch-alt',alt);g.classList.toggle('ep-switch-muted',!same&&!alt);}byId('map-filter-summary').hidden=false;byId('map-filter-count').textContent='蓝色：同动作 · 绿色：计划备选 · 其他器械仍可选';}
+  function clearSwitch(){const had=Boolean(switchContext);switchContext=null;switchReturn=null;delete mapPanel.dataset.switching;for(const item of equipment)byId(item.id).classList.remove('ep-switch-current','ep-switch-same','ep-switch-alt','ep-switch-muted');if(had)chooseCategory(activeCategory);}
+  function highlightSwitch(ctx){switchContext=ctx;if(!ctx)return;for(const item of equipment){const ids=movesFor.get(item.id).map(x=>x.id),same=ids.includes(ctx.moveId),alt=!same&&ids.some(id=>ctx.alternatives.includes(id));const g=byId(item.id);g.classList.toggle('ep-switch-current',item.id===ctx.id);g.classList.toggle('ep-switch-same',same);g.classList.toggle('ep-switch-alt',alt);g.classList.toggle('ep-switch-muted',!same&&!alt);}byId('map-filter-summary').hidden=false;byId('map-filter-count').textContent='';for(const [cls,label] of [['same','同动作'],['alt','备选']]){const legend=document.createElement('span');legend.className='ep-map-legend '+cls;legend.textContent=label;byId('map-filter-count').append(legend);}mapPanel.dataset.switching='true';}
   function selectSwitch(item,moveId){if(GymJournal.writing())return;const day=mapRecordDay;clearSwitch();setMapRecordDay();closeDetails();setView(true,item,moveId,day);}
   const byCode = (first, second) => first.code.localeCompare(second.code, 'zh-CN', { numeric: true });
   const categoryLookup = new Map();
@@ -9529,6 +9555,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       const size = viewport();
       const scale = size.fit * zoom;
       world.setAttribute('transform', `matrix(${scale} 0 0 ${scale} ${size.width / 2 - x * scale} ${size.height / 2 - y * scale})`);
+      svg.dataset.detailLevel=zoom>=2.5?'near':'overview';
     }
 
     function scheduleRender() {
@@ -9609,8 +9636,8 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
     const multiple = items.length > 1 && index >= 0;
     const prev = byId('details-prev');
     const next = byId('details-next');
-    prev.hidden = !multiple;
-    next.hidden = !multiple;
+    prev.hidden = !multiple || Boolean(switchContext);
+    next.hidden = !multiple || Boolean(switchContext);
     prev.disabled = index <= 0;
     next.disabled = index < 0 || index >= items.length - 1;
   }
@@ -9623,12 +9650,12 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
     for (const bounds of item.subBounds || [item.bounds]) {
       selection.append(svgElement('rect', { ...bounds, rx: 4, class: 'selection-outline' }));
     }
-    byId('details-id').textContent = `编号 ${item.code}`;
+    byId('details-id').textContent = item.code;
     const scope = byId('details-scope');
-    scope.hidden = !(activeCategory && item.category !== activeCategory);
+    scope.hidden = true;
     scope.textContent = scope.hidden ? '' : '关联动作';
-    byId('details-title').textContent = item.name;
-    byId('details-location').textContent = GymCatalog.location(item);
+    byId('details-title').textContent = GymCatalog.displayName(item);
+    byId('details-location').textContent = '';
     byId('details-name-status').hidden = item.nameStatus !== '待核';
     const storage = item.category === '收纳';
     const { visible, other } = categoryMovesFor(item);
@@ -9685,9 +9712,9 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
     byId('details-cue').hidden = storage;
     const actionSummary = byId('details-action-summary');
     actionSummary.textContent = move?.name ?? '动作待补';
-    actionSummary.hidden = Boolean(move && (move.name === item.name || !byId('details-moves').hidden));
+    actionSummary.hidden = Boolean(move && (move.name === GymCatalog.displayName(item) || !byId('details-moves').hidden));
     byId('details-cue-text').textContent = instructions?.[2] ?? '';
-    byId('details-more').hidden = storage;
+    byId('details-more').hidden = storage || Boolean(switchContext);
     guide.replaceChildren();
     guide.hidden = !instructions;
     const rows = instructions ? [['调整', instructions[1]], ['留意', instructions[3]]] : [];
@@ -9708,7 +9735,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
   function renderRecordContext(item,moveId){
     const target=byId('details-record-context'), context=GymJournal.equipmentContext(item.id,moveId);
     target.dataset.profileId=context?.personId||'';
-    const parts=context?[context.modeConfirmed?'':context.mode,context.last?`上次 ${context.last}`:''].filter(Boolean):[];
+    const parts=context?.lastValue?[`上次 ${context.lastValue}`]:[];
     target.hidden=!parts.length||item.category==='收纳';
     target.textContent=parts.join(' · ');
   }
@@ -9757,11 +9784,11 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
     number.textContent = item.code;
     const name = document.createElement('span');
     name.className = 'result-name';
-    name.textContent = item.name;
+    name.textContent = GymCatalog.displayName(item);
     const location = document.createElement('span');
     location.className = 'result-location';
     location.textContent = GymCatalog.location(item);
-    name.append(location);
+    // The map and stable visible code already identify the location.
     button.append(number, name);
     if (item.nameStatus === '待核') {
       const status = document.createElement('small');
@@ -9771,8 +9798,8 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
     }
     if (activeCategory && item.category !== activeCategory) {
       const related = document.createElement('small');
-      related.textContent = '关联动作';
-      button.append(related);
+      related.textContent = '关联动作'; // keep classification in the accessible description only
+      button.setAttribute('aria-description',related.textContent);
     }
     row.append(button);
     searchResults.append(row);
@@ -9789,11 +9816,11 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
     searchResults.hidden = false;
     searchResults.scrollTop = 0;
     byId('map-filter-list').setAttribute('aria-expanded', String(showCategory));
-    const matches = showCategory ? categoryQueue(activeCategory) : findEquipment(search.value);
+    const matches = showCategory ? (activeCategory?categoryQueue(activeCategory):switchContext?equipment.filter(item=>movesFor.get(item.id).some(move=>move.id===switchContext.moveId||switchContext.alternatives.includes(move.id))).sort(byCode):equipment.slice().sort(byCode)) : findEquipment(search.value);
     if (!matches.length) {
       const row = document.createElement('li');
       row.className = 'no-results';
-      row.textContent = '未找到匹配的器械';
+      row.textContent = '无搜索结果';
       searchResults.append(row);
       return;
     }
@@ -9910,6 +9937,9 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
     categoryFilters.append(button);
   }
 
+  const filterToggle=byId('map-filter-toggle');
+  function setFilters(open){categoryFilters.hidden=!open;filterToggle.setAttribute('aria-expanded',String(open));}
+  filterToggle.addEventListener('click',()=>setFilters(categoryFilters.hidden));
   function chooseCategory(category) {
     activeCategory = category;
     let relatedCount = 0;
@@ -9935,7 +9965,9 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
     categoryOutline.replaceChildren(outlines);
     byId('map-filter-summary').hidden = !category;
     byId('map-filter-count').textContent = category
-      ? `${GymCatalog.categoryNames[category]} ${primaryCount+relatedCount} 个相关点位${relatedCount ? `（含 ${relatedCount} 个关联点位）` : ''}` : '';
+      ? `${GymCatalog.categoryNames[category]} · ${primaryCount+relatedCount} 台` : '';
+    filterToggle.dataset.active=String(Boolean(category));
+    if(switchContext)highlightSwitch(switchContext);
   }
 
   function locate(item) {
@@ -9978,17 +10010,17 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
   searchForm.addEventListener('submit', event => {
     event.preventDefault();
     const matches = findEquipment(search.value);
-    if (matches.length === 1) locate(matches[0]);
+    if (matches.length === 1) {if(switchContext){activateEquipment(byId(matches[0].id));}else locate(matches[0]);}
     else showSearchResults();
   });
   searchResults.addEventListener('click', event => {
     const result = event.target.closest('.result');
-    if (result) locate(equipmentById.get(result.dataset.equipmentId));
+    if(result){const item=equipmentById.get(result.dataset.equipmentId);if(switchContext){activateEquipment(byId(item.id));}else locate(item);}
   });
   categoryFilters.addEventListener('click', event => {
     const button = event.target.closest('button[data-category]');
     if (!button) return;
-    chooseCategory(button.dataset.category === activeCategory ? '' : button.dataset.category);
+    chooseCategory(button.dataset.category === activeCategory ? '' : button.dataset.category);setFilters(false);
     search.value = '';
     hideSearchResults();
     details.hidden = true;
@@ -10039,7 +10071,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
     return {...journalState,...GymRecordCore.navigationModel({...journalState,view:activeView})};
   }
   function updateNavigation() {
-    const {pane,visible,recording,training,primary,title,back,context}=currentNavigation();
+    const {pane,visible,recording,training,primary,title,back,backfillMode,journalDate}=currentNavigation();
     const app=document.querySelector('.app');app.dataset.recording=String(recording);
     document.querySelector('.view-switch').hidden=recording;
     byId('journal-person-dock').hidden=!recording;
@@ -10049,7 +10081,8 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
     app.dataset.primary=primary;
     byId('easy-page-title').textContent=title;
     const iso=GymPlans.localDate(),date=GymPlans.shortDate(iso)+' · '+GymPlans.dayNames[GymPlans.weekdayNumber(iso)];
-    byId('easy-page-subtitle').textContent=recording?context:!visible?'健身房 · 二楼':training?date:'';
+    byId('easy-page-subtitle').textContent=recording?(backfillMode?journalDate:''):!visible?'':training?date:'';
+    byId('easy-page-subtitle').hidden=!byId('easy-page-subtitle').textContent;
     for(const [id,selected] of [['view-map',!visible],['view-journal',training],['view-plan',visible&&pane==='plan'],['view-data',visible&&['history','measurements'].includes(pane)],['view-health',visible&&pane==='health']]) byId(id).setAttribute('aria-pressed',String(selected));
   }
   let mapOrigin=null;const mapPointers=new Set();
@@ -10072,7 +10105,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
   journal.addEventListener('journal-pane',updateNavigation);
   journal.addEventListener('journal-context',()=>{if(switchContext&&switchContext.profileId!==GymJournal.navigationState().profileId){clearSwitch();setMapRecordDay();}updateNavigation();if(selectedGroup&&!details.hidden)renderRecordContext(equipmentById.get(selectedGroup.id),selectedMoveId);});
   byId('view-map').addEventListener('click', () => {
-    clearSwitch();setMapRecordDay();
+    clearSwitch();setFilters(false);setMapRecordDay();
     setView(false);
   });
   function returnFromMap(){const origin=mapOrigin,previous=switchReturn;mapOrigin=null;clearSwitch();setMapRecordDay();closeDetails();if(previous){setView(true,undefined,undefined,undefined,'log');GymJournal.resumeSwitch(previous);return;}setView(true,undefined,undefined,undefined,origin?.pane||'log');if(origin)GymJournal.restoreUpdateState(origin);}
@@ -10104,7 +10137,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
     setView(false);
     search.focus({ preventScroll: true });
   });
-  journal.addEventListener('switch-equipment',event=>{const {id,moveId,day}=event.detail,ctx=GymJournal.switchContext(moveId,id);if(!ctx||GymJournal.writing())return;setMapRecordDay(day);chooseCategory('');setView(false);switchReturn={...ctx,day};highlightSwitch(ctx);deselect();details.hidden=true;camera.reset();});
+  journal.addEventListener('switch-equipment',event=>{const {id,moveId,day}=event.detail,ctx=GymJournal.switchContext(moveId,id);if(!ctx||GymJournal.writing())return;setMapRecordDay(day);chooseCategory('');setFilters(false);setView(false);switchReturn={...ctx,day};highlightSwitch(ctx);deselect();details.hidden=true;camera.reset();});
   journal.addEventListener('locate-equipment', event => {
     const item = equipmentById.get(event.detail.id);
     if (!item) return;
@@ -10113,7 +10146,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
     chooseCategory('');
     setView(false);
     highlightSwitch(ctx);
-    locate(item);
+    hideSearchResults();showItem(item);camera.reset();
     if (event.detail.moveId && movesFor.get(item.id).some(move => move.id === event.detail.moveId)) {
       showMove(item, event.detail.moveId);
     }
@@ -10194,7 +10227,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
     const controlled=!!navigator.serviceWorker?.controller;
     $('easy-offline-label').textContent=(navigator.onLine?'网络在线':'网络离线')+' · '+(controlled?'快速启动缓存已启用':'离线启动尚未确认');
   }
-  $('easy-version-label').textContent='当前网页版本 '+version;
+  $('easy-version-label').textContent='V'+version;
   let checking=false,checkingPage=false,available='',availableHash='',lastInteraction=Date.now(),lastChecked=0,pollTimer=null,updateFailures=0,nextApplyAt=0,lastCheckResult='未检查',blockedTarget='';
   for(const event of ['pointerdown','keydown','touchstart','scroll'])document.addEventListener(event,()=>{lastInteraction=Date.now();},{capture:true,passive:true});
   function notice(message,action=true){$('easy-update-message').textContent=message;$('easy-update-notice').hidden=false;$('easy-update-action').hidden=!action;}
