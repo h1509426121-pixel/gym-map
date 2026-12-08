@@ -121,6 +121,26 @@ try{
   await checked(width+'px runtime errors',()=>assert.deepEqual(errors,[]));
   await ctx.close();
  }
+ // Real modal entry points at narrow phone and keyboard-sized viewports.
+ for(const [width,height] of [[360,740],[390,844]]){
+  await checked('modal viewport contract '+width+'x'+height,async()=>{
+   const ctx=await context(ROOT,width,height),page=await ctx.newPage();page.setDefaultTimeout(10000);const errors=[];page.on('pageerror',e=>errors.push(e.message));const el=id=>page.locator('#'+id);
+   const check=async(id)=>{await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));const frame=await el(id).evaluate(d=>{const r=d.getBoundingClientRect(),v=visualViewport;return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,topLimit:v.offsetTop,bottomLimit:v.offsetTop+v.height,width:innerWidth,open:d.open,root:document.documentElement.scrollTop};});assert.ok(frame.open&&frame.top>=frame.topLimit-2&&frame.bottom<=frame.bottomLimit+2&&frame.left>=-2&&frame.right<=frame.width+2&&frame.root===0,id+' outside viewport '+JSON.stringify(frame));};
+   const focusCheck=async(id,modal,owner)=>{await el(id).focus();await page.setViewportSize({width,height:360});await check(modal);const visible=await el(id).evaluate((e,o)=>{const a=e.getBoundingClientRect(),b=document.querySelector(o).getBoundingClientRect(),d=e.closest('dialog').getBoundingClientRect();return a.top>=Math.max(b.top,d.top)-2&&a.bottom<=Math.min(b.bottom,d.bottom)+2;},owner);assert.equal(visible,true,id+' hidden in keyboard viewport');await el(id).blur();await page.setViewportSize({width,height});await check(modal);};
+   try{
+    await ready(page,ROOT);
+    await el('journal-open-picker').click();await check('journal-picker');await focusCheck('journal-movement-search','journal-picker','#journal-picker');
+    await el('journal-add-movement').click();await focusCheck('journal-movement-name','journal-picker','#journal-picker');await el('journal-close-picker').click();
+    await el('easy-person-menu').click();await check('journal-person-switcher');await page.locator('[data-manage-people]').click();await check('journal-profile-manager');
+    await el('journal-add-profile').click();await focusCheck('journal-profile-name','journal-profile-manager','#journal-profile-manager');await el('journal-close-profiles').click();
+    await switchView(page,'plan');await el('plan-edit-day').click();await check('plan-editor');await focusCheck('plan-edit-note','plan-editor','#plan-editor-form');
+    await page.locator('#plan-edit-category + .ep-select-trigger').click();await page.setViewportSize({width,height:360});await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+    const choice=await page.locator('.ep-choice-dialog[open]').evaluate(d=>{const r=d.getBoundingClientRect();return r.top>=visualViewport.offsetTop-2&&r.bottom<=visualViewport.offsetTop+visualViewport.height+2;});assert.equal(choice,true,'choice sheet clips keyboard viewport');await page.locator('.ep-choice-dialog[open] [aria-label="关闭选择"]').click();await page.setViewportSize({width,height});await el('plan-close-editor').click();
+    await switchView(page,'data');await expand(page,'#journal-calendar-wrap');await selectValue(page,'journal-calendar-year','2020');await selectValue(page,'journal-calendar-month','1');await page.locator('#journal-calendar-days [data-calendar-day="2020-01-01"]').click();
+    await expand(page,'#journal-history details[data-history-group]');await page.locator('[data-correct-movement]').click();await check('journal-correction');await page.setViewportSize({width,height:360});await check('journal-correction');await el('journal-save-correction').scrollIntoViewIfNeeded();await check('journal-correction');await el('journal-close-correction').click();await page.setViewportSize({width,height});assert.deepEqual(errors,[]);
+   }finally{await ctx.close();}
+  });
+ }
  // Dynamic viewport contract: real metric/foldout/select clicks; no document, shell or main scrolling.
  for(const [width,height] of [[320,640],[360,740],[360,800],[390,844],[430,932],[360,480]]){
   await checked('viewport ownership '+width+'x'+height,async()=>{

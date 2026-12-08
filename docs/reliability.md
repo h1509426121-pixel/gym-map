@@ -23,3 +23,6 @@ See docs/release-automation.md. Existing signing and Pages procedures are replac
 
 ## 3.8.13 settings viewport maintenance hotfix
 User screenshot on 3.8.12 shows the underlying bottom navigation through the settings backdrop. The shared dialog height cap subtracts 16px from a mobile fullscreen dialog. Scope the fullscreen rule to settings, use the same EasyViewport dimensions and retain internal safe-area padding and a single settings scroller. Floating dialogs and desktop settings remain unchanged. Add exact viewport boundary checks at 360x740 and other phone sizes in light/dark themes. No business, database or subsequent roadmap-stage changes. Local sandbox clone unavailable previously; gate on full PR CI and public verification.
+
+## 3.8.14 modal viewport maintenance
+Keep fullscreen settings separate from floating dialogs. Anchor floating modals to the shared visual viewport with safe-area margins and bounded height; bottom choice sheet stays within the available viewport. Correct five-row movement picker grid, give profile management one scroll owner, and register actual correction/plan forms and dialog lists with EasyViewport. Add real modal entry, reduced viewport and focused-input geometry regression (360x740, 390x844). No data/schema or later-stage change. Local clone DNS unavailable; PR CI is the gate.
