@@ -103,7 +103,7 @@ try{
     await switchView(page,view);
     await geometry(page,width,height,width+' '+theme+' '+view);
     assert.equal(await page.locator('#journal-week-copy,#journal-week-text').count(),0);
-    if(view==='map'){assert.equal(await page.locator('#category-filters').isVisible(),false);await page.locator('#map-filter-toggle').click();const q=await page.locator('#category-filters').evaluate(el=>({wrap:getComputedStyle(el).flexWrap,rows:new Set([...el.children].map(x=>Math.round(x.getBoundingClientRect().top))).size}));assert.deepEqual(q,{wrap:'nowrap',rows:1});await page.locator('#map-filter-toggle').click();const stage=await page.locator('.map-card .stage').boundingBox();assert.ok(stage&&stage.height>=110);}
+    if(view==='map'){assert.equal(await page.locator('#category-filters').isVisible(),false);await page.locator('#map-filter-toggle').click();const q=await page.locator('#category-filters').evaluate(el=>({display:getComputedStyle(el).display,rows:new Set([...el.children].map(x=>Math.round(x.getBoundingClientRect().top))).size,overflow:el.scrollWidth>el.clientWidth+1}));assert.equal(q.display,'grid');assert.ok(q.rows>1);assert.equal(q.overflow,false);await page.locator('#map-filter-toggle').click();const stage=await page.locator('.map-card .stage').boundingBox();assert.ok(stage&&stage.height>=110);}
     if(view==='health'){assert.equal(await page.locator('#health-summary .health-metric small').filter({hasText:/^未记录$/}).count(),0);}
     if(view==='journal'){assert.equal(await page.locator('#journal-empty-log').isVisible(),false);}
     if(view==='plan'){assert.equal(await page.locator('.plan-week-sub').filter({hasText:/^(今天|已记)$/}).count(),0);}
@@ -316,7 +316,7 @@ try{
     assert.equal(await el('journal-plan-panel').locator('.ep-plan-count').count(),0,'weekly plan must not show live execution counts');
     assert.equal(await page.locator('.plan-overview-card').count(),0,'standalone template card must be removed');
     assert.equal(await page.locator('#plan-editor #plan-insight').count(),1,'rules belong inside plan editor');assert.equal(await page.locator('.plan-week-recorded,#plan-edit-add-btn').count(),0,'weekly status and second add action are retired');
-    assert.equal(await el('plan-map-category').count(),0);assert.equal(await el('view-map').isVisible(),false);
+    assert.equal(await el('plan-map-category').count(),0);assert.equal(await el('view-map').isVisible(),true);
     await page.locator('.plan-more-actions > summary').click();
     await el('plan-apply-today').click();await el('journal-log').waitFor({state:'visible'});
     assert.equal(await page.locator('.plan-next-move,.ep-plan-start-dock,#journal-source-row,#journal-day-moves,#journal-active-goal,#journal-device-note').count(),0,'retired controls must not remain in DOM');
@@ -331,7 +331,7 @@ try{
     const locate=page.locator('#journal-plan-banner [data-locate-today]').first(),point=await locate.getAttribute('data-locate-point');
     await locate.click();await el('map-panel').waitFor({state:'visible'});assert.equal(await page.locator('#map .is-selected').getAttribute('id'),point);
     await el('view-journal').click();await el('journal-log').waitFor({state:'visible'});assert.equal(await el('journal-set-form').isVisible(),false);assert.equal(await el('journal-warmup').evaluate(d=>d.open),false);
-    const move=page.locator('#journal-plan-banner [data-plan-move="preset:leg-press"]').first();assert.match(await move.textContent(),/0 \/ 3/);
+    const move=page.locator('#journal-plan-banner [data-plan-move="preset:leg-press"]').first();assert.match(await move.textContent(),/0\/3/);
     await move.click();assert.equal(await el('journal-active-count').textContent(),'0/3 组');
     assert.equal(await el('journal-save-set').textContent(),'完成第 1 组');
     assert.equal(await el('journal-source-label').isVisible(),false,'legacy movement without mapped equipment must not invent a station');
@@ -378,6 +378,9 @@ try{
      await locate.click();await page.locator('#map-panel').waitFor({state:'visible'});
      assert.equal(await page.locator('#map .is-selected').getAttribute('id'),'eq-15');
      assert.match(await page.locator('#details-title').textContent(),/坐姿腿弯举/);
+     await page.locator('#reset-map').click();
+     assert.equal(await page.locator('#details').isVisible(),true,'fit map must not dismiss selection');
+     assert.equal(await page.locator('#map .is-selected').getAttribute('id'),'eq-15');
      await page.locator('#easy-map-back').click();
      assert.equal(await page.locator('#map-panel').isVisible(),false,'header back exits selected equipment map in one tap');
      assert.equal(await page.locator('#details').evaluate(e=>e.hidden),true,'map detail cleared on exit');
