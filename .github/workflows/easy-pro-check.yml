@@ -10,10 +10,12 @@ permissions:
   pull-requests: read
 concurrency:
   group: easy-pro-web-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
-  cancel-in-progress: false
+  # Supersede only obsolete PR checks; never interrupt main publication.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   regression:
     runs-on: ubuntu-24.04
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -53,9 +55,21 @@ jobs:
       - name: Install browser test runner
         if: steps.proof.outputs.reuse != 'true'
         id: browser_setup
+        timeout-minutes: 6
+        env:
+          PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT: '30000'
         run: |
-          npm install --no-save --package-lock=false playwright@1.51.1
-          npx playwright install --with-deps --only-shell chromium
+          set -euo pipefail
+          timeout --kill-after=10s 90s npm install --no-save --package-lock=false --prefer-offline --no-audit --no-fund --fetch-retries=1 --fetch-timeout=20000 playwright@1.51.1
+          timeout --kill-after=10s 90s npx playwright install --only-shell chromium
+          launch_browser() {
+            timeout --kill-after=5s 20s node --input-type=module -e 'import { chromium } from "playwright"; const browser=await chromium.launch({headless:true}); try {const page=await browser.newPage(); await page.goto("about:blank");} finally {await browser.close();}'
+          }
+          if ! launch_browser; then
+            echo "::warning::Cached browser could not launch; installing OS dependencies once."
+            timeout --kill-after=10s 120s npx playwright install --with-deps --only-shell chromium
+            launch_browser
+          fi
       - name: Independent mobile and visual/data regressions (parallel)
         if: steps.proof.outputs.reuse != 'true'
         run: |
