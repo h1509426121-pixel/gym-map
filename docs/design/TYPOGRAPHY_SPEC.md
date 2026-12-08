@@ -1,4 +1,4 @@
-# Easy Pro Typography Specification · 3.8.31
+# Easy Pro Typography Specification · 3.8.32
 
 ## References
 - Apple HIG Typography: https://developer.apple.com/design/human-interface-guidelines/typography — hierarchy, legibility, system fonts, scalable text.
@@ -18,3 +18,6 @@ Use semantic variables for CSS font-size, font-weight, line-height, letter-spaci
 
 ## Acceptance
 Build automatically runs scripts/check-typography.mjs against src/styles.css. It rejects raw declarations and undefined typography tokens; it does not prove visual quality or WCAG conformance. Inspect training, map, nutrition, data, settings, dialogs in light/dark iOS/Android at 320/360/390/430 CSS px, 200% text enlargement and WCAG text spacing overrides; verify contrast (4.5:1 normal text, 3:1 large text), long Chinese names, mixed numbers and units. Map/chart two-dimensional reflow exceptions do not extend to controls. Do not claim visual accessibility signoff until tested.
+
+## Semantic roles (3.8.32)
+The role registry in typography-roles.json binds high-frequency selectors to size, weight, leading and tracking; old competing typography declarations are migrated out of those selectors. Base scale remains stable. A separate 20 CSS px detail-heading role avoids coupling titles to metrics. These are local engineering choices, not Apple size mandates. Recovery screens remain independent by design. Browser regression does not establish native Dynamic Type support or full WCAG AA conformance.
