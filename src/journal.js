@@ -290,19 +290,20 @@
     const contextKey=(id=profileId,date=journalDate)=>JSON.stringify(['training-context',id,date]);
     const undoKey=(id=profileId,date=journalDate)=>JSON.stringify(['undo',id,date]);
     function saveTrainingContext(){
-      if(pane==='log'&&profileId&&journalDate===localDate()&&movementId&&canRecord()){const key=contextKey(),old=readConvenience()[key];if(old?.movementId!==movementId||old?.sourceId!==sourceId||old?.active!==true)writeConvenience(key,{movementId,sourceId,active:true});}
+      if(pane==='log'&&profileId&&journalDate===localDate()&&movementId&&canRecord()){const key=contextKey(),old=readConvenience()[key],binding=currentPlanBinding();const value={movementId,sourceId,active:true,...(binding===undefined?{}:{planMoveId:binding})};if(JSON.stringify(old)!==JSON.stringify(value))writeConvenience(key,value);}
     }
     function restoreTrainingContext({fallback=null}={}){
       const v=readConvenience()[contextKey()];
       const choice=v?.active!==false&&v&&movement(v.movementId)?v:fallback;
       movementId=choice&&movement(choice.movementId)?choice.movementId:'';
       sourceId=movementId&&points.has(choice?.sourceId)?choice.sourceId:'';
+      setPlanLink(choice&&Object.hasOwn(choice,'planMoveId')?choice.planMoveId:undefined);
     }
     let recordReturn=null;
     function finishRecording(){
       if(savingSet||savingSport||pendingCount)return false;
       if(journalDate===localDate()&&profileId)writeConvenience(contextKey(),{active:false});
-      const origin=backfillMode?null:recordReturn;recordReturn=null;movementId='';sourceId='';selectedSet=null;recordContext=null;backfillMode=false;journalDate=localDate();residentIds=[];clearSportForm();if(origin?.profileId===profileId&&origin.pane!=='log')showPane(origin.pane);resetChoice();const pos=origin?.profileId===profileId?origin.scroll:0;requestAnimationFrame(()=>{scroll.scrollTop=pos||0;});return true;
+      const origin=backfillMode?null:recordReturn;recordReturn=null;movementId='';sourceId='';selectedSet=null;recordContext=null;planLink=null;backfillMode=false;journalDate=localDate();residentIds=[];clearSportForm();if(origin?.profileId===profileId&&origin.pane!=='log')showPane(origin.pane);resetChoice();const pos=origin?.profileId===profileId?origin.scroll:0;requestAnimationFrame(()=>{scroll.scrollTop=pos||0;});return true;
     }
     function restoreUndo(){
       const info=readConvenience()[undoKey()];
@@ -315,6 +316,7 @@
     let journalDate = localDate();
     let backfillMode = false;
     let recordContext = null;
+    let planLink=null; // actor/day/actual action/point scoped.
     let movementId = '';
     let sourceId = '';
     let pickerPoint = null;
@@ -1570,11 +1572,12 @@
       });
     }
 
-    function chooseMovement(id, pointId) {
+    function chooseMovement(id, pointId, planId=undefined) {
       if(savingSet||savingSport||pendingCount)return;
       if(!movementId&&!recordReturn)recordReturn={profileId,pane,scroll:scroll.scrollTop};movementId = aliases.get(id) ?? id;
       const lastToday = todaySets().findLast(set => set.movementId === movementId);
       sourceId = pointId ?? (lastToday ? pointIdOf(lastToday) : planPointFor(id)?.id ?? pointIdOf({ movementId: id }));
+      setPlanLink(planId);
       if (controls.picker.open) controls.picker.close();
       resetChoice();
       controls['entry-heading'].focus({ preventScroll: true });
@@ -1616,7 +1619,7 @@
       showValueOrigin(origin);
     }
 
-    function freezeRecordContext(){recordContext=GymRecordCore.context(profileId,journalDate,backfillMode?'backfill':'normal',movementId,sourceId,selectedSet?.id||null,selectedSet?.updatedAt||null);return recordContext;}
+    function freezeRecordContext(){recordContext=GymRecordCore.context(profileId,journalDate,backfillMode?'backfill':'normal',movementId,sourceId,selectedSet?.id||null,selectedSet?.updatedAt||null,currentPlanBinding());return recordContext;}
     function draftKey(ctx=recordContext) {
       // Preserve the established composite encoding for backward-compatible drafts.
       return GymRecordCore.draftKey(ctx);
@@ -1933,9 +1936,10 @@
       if (recentPoint) possible.set(recentPoint, points.get(recentPoint));
       const select = controls.source;
       // A single already-selected machine needs no dropdown; map/plan remain optional.
-      controls['source-row'].hidden = Boolean(selectedSet) || !possible.size || Boolean(point && possible.size===1);
-      controls['source-label'].hidden = !point || !controls['source-row'].hidden;
-      controls['source-label'].textContent = point ? `${point.code} · ${point.name}` : '';
+      const smart=!selectedSet&&!backfillMode&&journalDate===localDate()&&Boolean(movementId);
+      controls['source-row'].hidden = Boolean(selectedSet) || smart || !possible.size || Boolean(point && possible.size===1);
+      controls['source-label'].hidden = smart?false:!point || !controls['source-row'].hidden;
+      controls['source-label'].textContent = smart?(point?point.code+' · '+point.name+' · 切换':'选择器械 · 地图'):point?point.code+' · '+point.name:'';
       controls['source-label'].disabled=Boolean(selectedSet);
       controls['source-label'].setAttribute('aria-label',point?`当前器材 ${point.code} ${point.name}，更换器材`:'器材');
       const signature=JSON.stringify([point?.id??'',recentPoint,[...possible].map(([id,p])=>[id,p.code,p.name])]);
@@ -2024,10 +2028,47 @@
         return Number.isInteger(target)&&target>0&&target<=99?{...move,targetSets:target}:{...move};
       }),appliedSource:applied?.sourceDate||null};
     }
+    function setPlanLink(planId){planLink=planId===undefined?null:{actor:profileId,day:journalDate,move:movementId,point:sourceId,planId};}
+    function currentPlanBinding(){return !selectedSet&&!backfillMode&&planLink&&planLink.actor===profileId&&planLink.day===journalDate&&planLink.move===movementId&&planLink.point===sourceId?planLink.planId:undefined;}
+    const smartPrefKey=(id,actor=profileId,day=journalDate)=>JSON.stringify(['smart-equipment-v1',actor,day,canonicalExercise(id)]);
+    const relation=(target,actual)=>GymPlans.smartCompatible(target,actual,canonicalExercise,id=>movement(id)?.name);
+    function smartPlanMoves(source=data){const day=executionPlan(profileId,journalDate,source);return day.isFreeDay?[]:day.moves||[];}
+    function smartContext(id=movementId,point=sourceId,fromPlan=false){
+      if(!id||!canRecord()||selectedSet||backfillMode||journalDate!==localDate())return null;
+      let actual=movement(id);if(!actual)return null;
+      const planned=smartPlanMoves(),binding=fromPlan?canonicalExercise(id):currentPlanBinding();
+      const target=binding===null?null:binding!==undefined?planned.find(m=>canonicalExercise(m.id)===binding):planned.find(m=>canonicalExercise(m.id)===canonicalExercise(id))||planned.find(m=>m.altId&&canonicalExercise(m.altId)===canonicalExercise(id));
+      if(fromPlan&&target){const pref=readConvenience()[smartPrefKey(target.id)],other=pref&&linkedMoves.get(pref.pointId)?.find(m=>canonicalExercise(m.id)===pref.moveId);if(other&&relation(target,other)){actual=other;point=pref.pointId;}}
+      const focus=target||actual,candidates={};
+      for(const [pid,moves] of linkedMoves){if(pid===point){candidates[pid]='current';continue;}if(moves.some(m=>canonicalExercise(m.id)===canonicalExercise(actual.id)||canonicalExercise(m.id)===canonicalExercise(focus.id)))candidates[pid]='same';else if(moves.some(m=>relation(focus,m)))candidates[pid]='alternative';}
+      return {actor:profileId,day:journalDate,planId:target?canonicalExercise(target.id):null,moveId:canonicalExercise(actual.id),pointId:point||'',name:focus.name,candidates};
+    }
+    function smartChoices(ctx,pointId,moveId){
+      if(!ctx||ctx.actor!==profileId||ctx.day!==journalDate||journalDate!==localDate()||!canRecord()||isSaving()||selectedSet||backfillMode)return null;
+      const actual=linkedMoves.get(pointId)?.find(m=>canonicalExercise(m.id)===canonicalExercise(moveId));if(!actual)return null;
+      const planned=smartPlanMoves(),target=planned.find(m=>canonicalExercise(m.id)===ctx.planId),exact=planned.filter(m=>canonicalExercise(m.id)===canonicalExercise(actual.id));
+      const matches=[...exact];if(target&&relation(target,actual)&&!matches.some(m=>canonicalExercise(m.id)===ctx.planId))matches.push(target);
+      const unique=[...new Map(matches.map(m=>[canonicalExercise(m.id),{id:canonicalExercise(m.id),name:m.name}])).values()];
+      return unique.length?unique:[{id:null,name:'加练 · '+actual.name}];
+    }
+    function openSmart(ctx,pointId,moveId,planId){
+      refresh();const choices=smartChoices(ctx,pointId,moveId);if(!choices?.some(x=>x.id===planId))return false;
+      if(pane!=='log')showPane('log');clearSportForm();pickerPoint=null;
+      chooseMovement(moveId,pointId,planId);
+      if(planId!==null)writeConvenience(smartPrefKey(planId),{moveId:canonicalExercise(moveId),pointId});
+      return true;
+    }
+    function choosePlanned(id,point){
+      const canonical=canonicalExercise(id),target=smartPlanMoves().find(m=>canonicalExercise(m.id)===canonical),pref=readConvenience()[smartPrefKey(canonical)];
+      const actual=pref&&linkedMoves.get(pref.pointId)?.find(m=>canonicalExercise(m.id)===pref.moveId);
+      if(!backfillMode&&journalDate===localDate()&&target&&actual&&relation(target,actual)){chooseMovement(actual.id,pref.pointId,canonical);return;}
+      chooseMovement(id,planPointFor(id,point)?.id||undefined,!backfillMode&&journalDate===localDate()&&target?canonical:undefined);
+    }
     function activeGoal(id=movementId){
       const day=executionPlan(),progress=progressFor(profileId,journalDate),canonical=canonicalExercise(id);
       const status=GymPlans.planStatus(day,progress,canonicalExercise);
-      const match=status.moves.find(x=>canonicalExercise(x.move.id)===canonical)||status.moves.find(x=>x.move.altId&&canonicalExercise(x.move.altId)===canonical);
+      const binding=id===movementId?currentPlanBinding():undefined;
+      const match=binding===null?null:binding!==undefined?status.moves.find(x=>canonicalExercise(x.move.id)===binding):status.moves.find(x=>canonicalExercise(x.move.id)===canonical)||status.moves.find(x=>x.move.altId&&canonicalExercise(x.move.altId)===canonical);
       if(match)return {id:canonicalExercise(match.move.id),target:match.target??3,done:match.done,actual:match.actual};
       const saved=readConvenience()[dailyTargetKey(profileId,journalDate,canonical)];
       if(Number.isInteger(saved)&&saved>0&&saved<=99){
@@ -2042,7 +2083,7 @@
       const target=Math.min(99,Math.max(goal.target,goal.done)+1);
       if(target<=goal.target)return;
       if(!writeConvenience(dailyTargetKey(profileId,journalDate,goal.id),target)){feedback('加组目标未能保存。',true);return;}
-      if(open)chooseMovement(id,point||undefined);else renderLog();
+      if(open)chooseMovement(id,point||undefined,id===movementId?currentPlanBinding():undefined);else renderLog();
     }
     const warmupTemplates = {
       upper: [
@@ -2107,7 +2148,8 @@
       const title=get('today-title');title.textContent=GymPlans.displayTitle(dayPlan.title);title.hidden=Boolean(movementId||backfillMode||(plannedMoves.length));
       if(backfillMode&&!movementId){const head=node('div','plan-banner-head');head.append(node('span','plan-banner-title',title.textContent));banner.append(head);}
       const plannedIds=new Set(plannedMoves.flatMap(m=>[m.id,m.altId].filter(Boolean).map(id=>aliases.get(id)??id)));
-      const extras=[...dayGroups()].filter(([id])=>!plannedIds.has(aliases.get(id)??id));
+      const planTargets=new Set(plannedMoves.map(m=>canonicalExercise(m.id)));
+      const extras=[...dayGroups(todaySets().filter(s=>Object.hasOwn(s,'planMoveId')?!planTargets.has(s.planMoveId):!plannedIds.has(canonicalExercise(s.movementId))))];
       const appendExtras=list=>{for(const [id,group] of extras){
         const row=node('div','plan-move-row'),btn=rowButton('', 'resumeMove',id),goal=activeGoal(id),complete=Boolean(goal&&goal.done>=goal.target);row.dataset.complete=String(complete);
         btn.classList.add('plan-move-tile');btn.setAttribute('aria-pressed',String(id===movementId));const label=node('span','plan-move-label');label.append(node('strong',null,movementName(group.sample)),node('small',null,'加练'));btn.append(label,node('span','plan-move-count',goal?`${goal.done} / ${goal.target}`:`${group.sets.length} 组`),node('span',complete?'plan-move-mark':'ep-chevron',complete?'✓':''));row.append(btn);
@@ -2224,24 +2266,8 @@
       controls.reps.placeholder = timed ? '秒' : '12';
       for(const b of controls['set-form'].querySelectorAll('[data-adjust="reps"]'))b.setAttribute('aria-label',(b.dataset.direction==='1'?'增加':'减少')+(timed?'5秒':'次数'));
       controls['active-count'].textContent = '已记录 '+active.length+' 组';
-      const goal=item&&writable?activeGoal(movementId):null;get('active-goal').textContent=goal&&!backfillMode?'目标 '+goal.target+' 组':'';get('add-one').hidden=!goal||backfillMode||Boolean(selectedSet)||goal.done<goal.target||goal.target>=99;
-      const altBtn = get('alt-switch');
-      if (altBtn) {
-        let altTarget = null;
-        if (item && writable && !selectedSet) {
-          const ep = executionPlan(), canonicalId = canonicalExercise(item.id);
-          const planned = (ep.isFreeDay ? [] : (ep.moves || []));
-          const asMain = planned.find(m => canonicalExercise(m.id) === canonicalId && m.altId);
-          const asAlt = !asMain && planned.find(m => m.altId && canonicalExercise(m.altId) === canonicalId);
-          if (asMain) altTarget = { id: asMain.altId, label: '替换动作 · ' + (asMain.altName || movement(asMain.altId)?.name || '替代动作').replace(/^(?:换用|改练|换|改)/, '') };
-          else if (asAlt) altTarget = { id: asAlt.id, label: '替换动作 · ' + asAlt.name };
-        }
-        altBtn.hidden = !altTarget;
-        if (altTarget) {
-          altBtn.textContent = altTarget.label;
-          altBtn.dataset.altTarget = altTarget.id;
-        }
-      }
+      const goal=item&&writable?activeGoal(movementId):null;get('active-goal').textContent=goal&&!backfillMode?(currentPlanBinding()&&currentPlanBinding()!==canonicalExercise(movementId)?'原计划 '+goal.done+'/'+goal.target+' 组':'目标 '+goal.target+' 组'):'';get('add-one').hidden=!goal||backfillMode||Boolean(selectedSet)||goal.done<goal.target||goal.target>=99;
+      get('alt-switch').hidden=true; // one map switch replaces the separate alternate button.
       element.dataset.recording=String(Boolean(item&&writable));
       controls['edit-label'].hidden = !selectedSet;
       controls['edit-label'].textContent = selectedSet ? `正在编辑第 ${active.findIndex(set => set.id === selectedSet.id) + 1} 组` : '';
@@ -2685,6 +2711,7 @@
         }
         for (const entry of entries) {
           const equipmentId = pointId === 'keep' ? pointIdOf(entry) : pointId;
+          if(Object.hasOwn(entry,'planMoveId')&&(entry.profileId!==destination.profileId||entry.day!==destination.day||entry.movementId!==destination.movementId))entry.planMoveId=null;
           Object.assign(entry, destination, { movementName: name, equipmentId, updatedAt });
         }
         if (choice === 'reweigh') {
@@ -2958,11 +2985,11 @@
       }
       const resume=event.target.closest('[data-resume-move]');if(resume){const id=resume.dataset.resumeMove,group=dayGroups().get(id);if(group)chooseMovement(id,pointIdOf(group.sets.at(-1)??group.sample));return;}
       const locateBtn=event.target.closest('[data-locate-today]');
-      if(locateBtn){event.stopPropagation();locatePlanMove(locateBtn.dataset.locateToday,locateBtn.dataset.locatePoint);return;}
+      if(locateBtn){event.stopPropagation();const id=locateBtn.dataset.locateToday,point=locateBtn.dataset.locatePoint,ctx=smartContext(id,point,true);if(ctx)element.dispatchEvent(new CustomEvent('smart-equipment',{detail:ctx}));else locatePlanMove(id,point);return;}
       const moveBtn = event.target.closest('[data-plan-move]');
       if (moveBtn) {
         const id=moveBtn.dataset.planMove,point=moveBtn.dataset.planPoint || '';
-        chooseMovement(id,planPointFor(id,point)?.id || undefined);
+        choosePlanned(id,point);
         return;
       }
       const sportBtn = event.target.closest('[data-plan-sport]');
@@ -3051,9 +3078,9 @@
       feedback('', false, controls['export-feedback']);
       renderHistory();
     });
-    controls['source-label'].addEventListener('click',()=>{if(selectedSet)return;controls['source-label'].hidden=true;controls['source-row'].hidden=false;controls.source.focus({preventScroll:true});});
+    controls['source-label'].addEventListener('click',()=>{if(selectedSet||isSaving())return;const ctx=smartContext();if(ctx){element.dispatchEvent(new CustomEvent('smart-equipment',{detail:ctx}));return;}controls['source-label'].hidden=true;controls['source-row'].hidden=false;controls.source.focus({preventScroll:true});});
     controls.source.addEventListener('change', () => {
-      if(savingSet||savingSport||pendingCount){controls.source.value=sourceId;return;}sourceId = controls.source.value;
+      if(savingSet||savingSport||pendingCount){controls.source.value=sourceId;return;}sourceId = controls.source.value;planLink=null;
       resetChoice();
       controls.source.focus({ preventScroll: true });
     });
@@ -3117,6 +3144,7 @@
         setType:oldSet?.setType ?? 'unknown',rir:oldSet?.rir??null,
         updatedAt: newId(),
       };
+      if(!oldSet&&Object.hasOwn(ctx,'planMoveId'))set.planMoveId=ctx.planMoveId;
       if(oldSet?.recordedAt)set.recordedAt=oldSet.recordedAt;
       else if(!oldSet&&ctx.mode==='normal')set.recordedAt=new Date().toISOString();
       if (oldSet?.note) set.note = oldSet.note;
@@ -3144,6 +3172,7 @@
           throw new JournalError('训练人已归档或移除，请重新选择。');
         }
         // Presentation must never prevent a valid write. Compare the actual transaction snapshot.
+        if(!oldSet&&typeof set.planMoveId==='string'){const target=smartPlanMoves(next).find(m=>canonicalExercise(m.id)===set.planMoveId);if(!target||!relation(target,item))throw new JournalError('今日计划已变化，请重新选择训练动作。');}
         let before=null,day=null,history=null;
         const eligible=!oldSet&&ctx.mode==='normal'&&ctx.localDate===localDate();
         const progress=()=>GymRecordCore.trainingProgress(next.sets.filter(s=>s.profileId===set.profileId&&s.day===set.day),[],false,m=>Boolean(weightTypes[m]?.field),canonicalExercise);
@@ -3832,6 +3861,7 @@
     return {
       trashList(){return (Array.isArray(data._localTrash)?data._localTrash:[]).filter(x=>x?.set&&Date.now()-x.deletedAt<30*86400000).map(x=>({id:x.id,day:x.set.day,name:x.set.movementName||movement(x.set.movementId)?.name||'训练组',person:data.profiles.find(p=>p.id===x.set.profileId)?.name||'未找到人员',weight:x.set.weight,reps:x.set.reps,deletedAt:x.deletedAt})).reverse();},
       async restoreTrash(id){const ok=await persist(next=>{const entries=Array.isArray(next._localTrash)?next._localTrash:[];const entry=entries.find(x=>x.id===id);if(!entry||Date.now()-entry.deletedAt>=30*86400000)throw new JournalError('该记录已恢复或超过保留期');const s=entry.set;if(!activeProfiles(next).some(p=>p.id===s.profileId))throw new JournalError('原训练人不可用，请先恢复人员档案');if(next.sets.some(x=>x.id===s.id))throw new JournalError('原训练组已经存在，不重复恢复');if(!movement(s.movementId))throw new JournalError('原训练动作不可用，请先核对动作');next.sets.push({...s,id:newId(),updatedAt:newId()});next._localTrash=entries.filter(x=>x.id!==id);});if(ok)render();return ok;},
+      smartChoices,openSmart,
       equipmentContext(pointId,moveId){
         const personName=person()?.name||'未选训练人';
         const id=aliases.get(moveId)??moveId;
@@ -3886,7 +3916,7 @@
           const today = localDate();
           journalDate = GymRecordCore.validDate(recordDay) && recordDay < today ? recordDay : today;
           backfillMode = journalDate < today;
-          sourceId = record.id;
+          sourceId = record.id;planLink=null;
           movementId = moves.some(move => move.id === moveId) ? moveId
             : moves.length === 1 ? moves[0].id : moves.length > 1 ? '' : `equipment:${record.id}`;
           resetChoice();
@@ -3917,6 +3947,8 @@
     writing(){return journal?.writing()??false;},
     updateBlocked(){return journal?.updateBlocked()??true;},
     diagnostic(){return journal?.diagnostic()??null;},
+    smartChoices(ctx,point,move){return journal?.smartChoices(ctx,point,move)??null;},
+    openSmart(ctx,point,move,plan){return journal?.openSmart(ctx,point,move,plan)??false;},
     equipmentContext(pointId,moveId){return journal?.equipmentContext(pointId,moveId)??null;},
     trashList(){return journal?.trashList()??[];},
     restoreTrash(id){return journal?.restoreTrash(id)??Promise.resolve(false);},
