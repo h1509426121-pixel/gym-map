@@ -1475,7 +1475,7 @@ button,summary,.ep-select-trigger{touch-action:manipulation;user-select:none;-we
 .ep-choice-dialog[open]{display:flex;flex-direction:column;gap:8px}.ep-choice-dialog::backdrop{background:var(--overlay)}
 .ep-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}.ep-dialog-head h2{font-size:1.125rem;margin:0;overflow-wrap:anywhere}
 .ep-choice-search{width:100%;min-height:44px;border:0;border-radius:8px;background:var(--soft);padding:8px 12px;flex:none;color:var(--ink)}
-.ep-choice-list{overflow:auto;min-height:0;overscroll-behavior:contain;touch-action:pan-y pinch-zoom}.ep-choice-option{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:48px;text-align:left;padding:10px 8px;border:0;border-bottom:1px solid var(--border-subtle);background:transparent;color:var(--ink);white-space:normal;line-height:1.5}.ep-choice-option>span:first-child{min-width:0;overflow-wrap:anywhere}.ep-choice-option[aria-pressed=true]{color:var(--accent-link);background:var(--accent-soft);border-radius:8px}.ep-choice-check{flex:none;width:24px;text-align:center;font-weight:700}.ep-choice-empty{padding:12px;color:var(--muted)}
+.ep-choice-list{overflow:auto;min-height:0;overscroll-behavior:contain;touch-action:pan-y pinch-zoom}.ep-choice-option{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:48px;text-align:left;padding:10px 8px;border:0;border-bottom:1px solid var(--border-subtle);background:transparent;color:var(--ink);white-space:normal;line-height:1.5}.ep-choice-option>span:first-child{min-width:0;overflow-wrap:anywhere}.ep-choice-option[aria-pressed=true]{color:var(--accent-link);background:var(--accent-soft);border-radius:8px}.ep-choice-empty{padding:12px;color:var(--muted)}
 .journal-picker[open],.easy-app-settings[open]{max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 16px);overscroll-behavior:contain}
 @media(max-height:500px){.ep-choice-dialog{max-height:90dvh}.journal-scroll{padding-bottom:32px}}
 
@@ -1696,4 +1696,3 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 .plan-move-tile>.ep-icon[data-ep-icon=check]{color:var(--color-success);justify-self:center}
 .ep-choice-option>.ep-icon{color:var(--accent-link)}
 .ep-food-menu>summary,.ep-person-actions>summary{min-width:var(--ep-tap);min-height:var(--ep-tap);display:grid;place-items:center}
-button:focus-visible,summary:focus-visible{outline-offset:2px}

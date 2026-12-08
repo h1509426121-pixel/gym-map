@@ -62,6 +62,12 @@
   function set(target,name,size='action'){target.replaceChildren(node(name,size));}
   function mask(name){return 'url("data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" '+attrs.replace('currentColor','black')+'>'+shape(name)+'</svg>')+'")';}
   function expand(page){return page.replace(/@@icon:([a-z0-9-]+):(detail|action|nav)(?::(search-icon))?@@/g,(_,name,size,extra)=>markup(name,size,extra||''));}
-  const api=Object.freeze({version:'0.456.0',paths,sizes,markup,node,set,mask,expand});
+  function reference(){
+    const labels={'utensils':'营养','training':'训练','chart-no-axes-column-increasing':'数据'};
+    const nav=['utensils','training','chart-no-axes-column-increasing'].map(name=>'<div class="nav-item'+(name==='training'?' active':'')+'">'+markup(name,'nav')+'<span>'+labels[name]+'</span></div>').join('');
+    const rows=Object.keys(paths).map(name=>'<tr><th scope="row">'+name+'</th>'+Object.keys(sizes).map(size=>'<td>'+markup(name,size)+'</td>').join('')+'</tr>').join('');
+    return '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Easy Pro 图标验收</title><style>*{box-sizing:border-box}body{font:14px system-ui;margin:16px;color:#192334;background:#f3f5f9}main{max-width:850px;margin:auto}section{padding:16px;margin:16px 0;border-radius:12px;background:#fff;color:#192334}.dark{background:#161d27;color:#f1f5f9}.nav{display:flex;justify-content:space-around;gap:8px;padding:12px 0}.nav-item{display:grid;justify-items:center;gap:5px;color:#5c6b7f;flex:1}.nav-item.active{color:#3156c9}.dark .nav-item{color:#a1afc1}.dark .nav-item.active{color:#a4baff}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{padding:10px 2px;text-align:center;border-bottom:1px solid #8883}th:first-child{width:45%;overflow-wrap:anywhere;text-align:left}.ep-icon{display:inline-block;vertical-align:middle}'+Object.entries(sizes).map(([size,px])=>'.ep-icon[data-size="'+size+'"]{width:'+px+'px;height:'+px+'px}').join('')+'</style><main><h1>Easy Pro 图标验收</h1><p>Lucide 0.456.0 · 唯一自定义 training · 按实际 CSS 尺寸显示。光学审核不等于自动化测试。</p>'+['light','dark'].map(theme=>'<section class="'+theme+'"><h2>'+theme+'</h2><div class="nav">'+nav+'</div><table><thead><tr><th>Icon</th><th>16 px</th><th>20 px</th><th>24 px</th></tr></thead><tbody>'+rows+'</tbody></table></section>').join('')+'</main></html>\n';
+  }
+  const api=Object.freeze({version:'0.456.0',paths,sizes,markup,node,set,mask,expand,reference});
   if(typeof module==='object'&&module.exports)module.exports=api;else root.EasyIcons=api;
 })(typeof window==='object'?window:globalThis);

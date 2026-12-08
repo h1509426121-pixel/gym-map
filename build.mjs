@@ -24,6 +24,8 @@ for (const [marker, file] of Object.entries(sources)) {
 }
 
 page = Icons.expand(page);
+if(/@@icon:[a-z0-9-]+:/.test(page))throw Error('Unexpanded interface icon');
+writeFileSync(new URL('docs/icon-reference.html',import.meta.url),Icons.reference());
 if(page.split('/* ICON MASKS */').length!==2)throw Error('Expected one icon mask marker');
 page=page.replace('/* ICON MASKS */',`:root{--ep-mask-chevron-right:${Icons.mask('chevron-right')};--ep-mask-chevron-down:${Icons.mask('chevron-down')}}`);
 const target = new URL('dist/index.html', import.meta.url);
