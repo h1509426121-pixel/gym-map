@@ -353,6 +353,7 @@ try{
       for(let i=0;i<4;i++){assert.equal(await rows.nth(i).locator('strong').textContent(),names[i]);assert.ok((await rows.nth(i).textContent()).includes(groups[i]+' 组'));}
      }
      await page.locator('#plan-week-strip [data-weekday="4"]').click();
+     await page.locator('.plan-more-actions > summary').click();
      await page.locator('#plan-apply-today').click();
      const locate=page.locator('#journal-plan-banner [data-locate-today="preset:seated-leg-curl"]');
      assert.equal(await locate.getAttribute('data-locate-point'),'eq-15');
