@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f3f5f9">
-  <meta name="easy-pro-version" content="3.8.11">
+  <meta name="easy-pro-version" content="3.8.12">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -26,7 +26,7 @@
 <script>
 // Single viewport owner. Never scroll the document, app shell, main or journal wrapper.
 window.EasyViewport=(()=>{
- const scrollers='.journal-scroll,.map-panel,.easy-settings-scroll,.ep-choice-list,#details,.journal-picker,.ep-question-dialog,.ep-choice-dialog';
+ const scrollers='.journal-scroll,.journal-entry-dock,.map-panel,.easy-settings-scroll,.ep-choice-list,#details,.journal-picker,.ep-question-dialog,.ep-choice-dialog';
  const editable='input:not([type]),input[type=text],input[type=number],input[type=search],input[type=email],input[type=tel],input[type=url],input[type=password],textarea,[contenteditable=true]';
  let app=null,queued=false,lastWidth=0,restHeight=0,lastHeight=0,lastTop=0,lastInput=null;
  function ownerFor(target){return target?.closest(scrollers)||null;}

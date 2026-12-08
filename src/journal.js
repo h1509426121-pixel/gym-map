@@ -302,7 +302,7 @@
     function finishRecording(){
       if(savingSet||savingSport||pendingCount)return false;
       if(journalDate===localDate()&&profileId)writeConvenience(contextKey(),{active:false});
-      const origin=recordReturn;recordReturn=null;movementId='';sourceId='';selectedSet=null;recordContext=null;backfillMode=false;journalDate=localDate();residentIds=[];clearSportForm();if(origin?.profileId===profileId&&origin.pane!=='log')showPane(origin.pane);resetChoice();const pos=origin?.profileId===profileId?origin.scroll:0;requestAnimationFrame(()=>{scroll.scrollTop=pos||0;});return true;
+      const origin=backfillMode?null:recordReturn;recordReturn=null;movementId='';sourceId='';selectedSet=null;recordContext=null;backfillMode=false;journalDate=localDate();residentIds=[];clearSportForm();if(origin?.profileId===profileId&&origin.pane!=='log')showPane(origin.pane);resetChoice();const pos=origin?.profileId===profileId?origin.scroll:0;requestAnimationFrame(()=>{scroll.scrollTop=pos||0;});return true;
     }
     function restoreUndo(){
       const info=readConvenience()[undoKey()];
@@ -335,6 +335,7 @@
     let statusTimer;
     let pendingCount = 0;
     let savingSet = false;
+    const isSaving=()=>Boolean(savingSet||savingSport||pendingCount);
     let persistQueue = Promise.resolve();
 
     element.innerHTML = `
@@ -624,6 +625,8 @@
     scroll.id = 'journal-scroll';
     scroll.append(...element.childNodes);
     element.append(scroll);
+    // Backfill context is fixed above the content scroll owner, not inside it.
+    element.insertBefore(scroll.querySelector('#journal-backfill-warning'),scroll);
     const planStartDock = node('div', 'ep-plan-start-dock');
     planStartDock.hidden = true;
     element.append(planStartDock);
@@ -1073,7 +1076,7 @@
         if(!available){root.hidden=true;return;}
         root.hidden=pane!=='health';
         const id=person().id;
-        if(id!==active){if(active)healthViews.set(active,healthDate);active=id;healthDate=resetDate?localDate():healthViews.get(id)||localDate();state=load();lastToday=localDate();el('day').max=localDate();el('day').value=healthDate;el('person').textContent=person().name;fillSettings();restoreFields(profileDrafts.get(active));if(profileDrafts.has(active)){el('nutrition-settings').open=true;el('settings').open=true;}loadDay();history();if(!storageOk)message('本地记录无法读取，已暂停写入。',true);else message('');}
+        if(id!==active){if(active)healthViews.set(active,healthDate);active=id;healthDate=localDate();state=load();lastToday=localDate();el('day').max=localDate();el('day').value=healthDate;el('person').textContent=person().name;fillSettings();restoreFields(profileDrafts.get(active));if(profileDrafts.has(active)){el('nutrition-settings').open=true;el('settings').open=true;}loadDay();history();if(!storageOk)message('本地记录无法读取，已暂停写入。',true);else message('');}
         else {el('day').max=localDate();el('person').textContent=person().name;if((resetDate&&healthDate!==localDate())||(healthDate===lastToday&&lastToday!==localDate())){healthDate=localDate();el('day').value=healthDate;loadDay();history();}lastToday=localDate();renderTargets();}
       }
       el('profile').addEventListener('submit',e=>{
@@ -1271,21 +1274,21 @@
       weekProgress: weekProgressFor,
       canonicalMove: id=>aliases.get(id)??id,
       onStartMove(moveId, pointId, recordDate = localDate()) {
-        if (recordDate > localDate()) return;
+        if (isSaving() || !GymRecordCore.validDate(recordDate) || recordDate > localDate()) return;
         recordReturn={profileId,pane,scroll:scroll.scrollTop};showPane('log');
         journalDate = recordDate;
         backfillMode = journalDate < localDate();
         chooseMovement(moveId, pointId || undefined);
       },
       onOpenLog(recordDate = localDate()) {
-        if (recordDate > localDate()) return;
+        if (isSaving() || !GymRecordCore.validDate(recordDate) || recordDate > localDate()) return;
         showPane('log');
         changeDate(recordDate, recordDate === localDate());
         pickerPoint = null;
         if (canRecord()) openPicker();
       },
       onOpenSport(suggestedName, recordDate = localDate()) {
-        if (recordDate > localDate()) return;
+        if (isSaving() || !GymRecordCore.validDate(recordDate) || recordDate > localDate()) return;
         showPane('log');
         changeDate(recordDate, recordDate === localDate());
         openSportForm(suggestedName);
@@ -2356,7 +2359,8 @@
       if (pane === next || savingSet || savingSport || pendingCount) return;
       viewPositions.set(positionKey(),scroll.scrollTop);
       saveTrainingContext();
-      if(pane==='log'){if(journalDate===localDate()&&profileId)writeConvenience(contextKey(),{active:false});journalDate=localDate();backfillMode=false;selectedSet=null;recordContext=null;movementId='';sourceId='';residentIds=[];clearSportForm();}
+      if(pane==='log'){if(journalDate===localDate()&&profileId)writeConvenience(contextKey(),{active:false});journalDate=localDate();backfillMode=false;selectedSet=null;recordContext=null;recordReturn=null;movementId='';sourceId='';residentIds=[];clearSportForm();}
+      get('backfill-warning').hidden=true;
       pane = next;
       element.dataset.pane=pane;
       for (const [key, panel] of [['log', 'log'], ['plan', 'plan-panel'], ['history', 'history-panel'], ['measurements', 'measurements'], ['health', 'health']]) {
@@ -2420,8 +2424,10 @@
       const today = localDate();
       if (backfillMode || journalDate === today) return false;
       // Normal recording cannot silently turn into a past-date write.
-      if (savingSet || savingSport) return false;
-      if(pane==='log'&&(movementId||sportContext)){backfillMode=true;if(recordContext)freezeRecordContext();if(sportContext){sportContext=GymRecordCore.sportContext(sportContext.profileId,sportContext.day,'backfill',sportContext.formKey,sportContext.editingId,sportContext.editingRevision);renderSportContext();}render();feedback('日期已跨天，当前记录仍归属 '+dateLabel(journalDate)+'。可返回今天后继续。');return true;}
+      if (isSaving()) return false;
+      // Crossing midnight is NOT explicit consent to backfill. Old drafts remain
+      // in their original composite keys, recoverable by deliberately reopening that date.
+      if(pane==='log'&&(movementId||sportContext)){journalDate=today;backfillMode=false;selectedSet=null;recordContext=null;recordReturn=null;movementId='';sourceId='';residentIds=[];clearSportForm();resetChoice();feedback('日期已跨天，已返回今天。昨日草稿仍保留，请从历史页主动补记。');return true;}
       journalDate = today;
       selectedSet=null;movementId='';sourceId='';
       resetChoice();
@@ -2429,7 +2435,7 @@
     }
 
     function edit(set) {
-      if(savingSet||savingSport)return;showPane('log');journalDate=set.day;backfillMode=set.day<localDate();selectedSet=set;
+      if(isSaving()||!canRecord()||set.profileId!==profileId||!GymRecordCore.validDate(set.day)||set.day>localDate())return;showPane('log');journalDate=set.day;backfillMode=set.day<localDate();selectedSet=set;
       movementId = set.movementId;
       sourceId = pointIdOf(set);
       deleteId = null;
@@ -2681,7 +2687,7 @@
       if (set) edit(set);
     });
     controls['show-log'].addEventListener('click', () => {
-      if(savingSet||savingSport)return;if(pane==='log'&&!viewingArchived&&!backfillMode&&!selectedSet)return;
+      if(isSaving())return;if(pane==='log'&&!viewingArchived&&!backfillMode&&!selectedSet)return;
       if (viewingArchived) selectProfile(activeProfiles()[0]?.id ?? '');
       showPane('log');
       journalDate=localDate();backfillMode=false;
@@ -2754,7 +2760,7 @@
     });
     get('sport-form').addEventListener('submit', async event => {
       event.preventDefault();
-      if (savingSport || pendingCount || !canRecord()) return;
+      if (isSaving() || pane!=='log' || !canRecord()) return;
       if(updateToday())return;
       const ctx=sportContext;
       const contextError=GymRecordCore.sportContextError(ctx,profileId,journalDate,localDate());
@@ -2862,7 +2868,7 @@
       }
     });
     get('backfill').addEventListener('click', () => {
-      if (!canRecord() || !historyDate.startsWith(calendarMonth) || historyDate > localDate()) return;
+      if (isSaving() || !canRecord() || !GymRecordCore.validDate(historyDate) || !historyDate.startsWith(calendarMonth) || historyDate > localDate()) return;
       const target=historyDate;
       showPane('log');journalDate=target;backfillMode=target<localDate();
       resetChoice();
@@ -2985,7 +2991,7 @@
         return;
       }
       const oldSet = selectedSet;
-      if(ctx.actorId!==profileId||ctx.exerciseId!==movementId||ctx.equipmentId!==sourceId||ctx.editingSetId!==(oldSet?.id||null)||ctx.editingRevision!==(oldSet?.updatedAt||null)||(oldSet&&(oldSet.profileId!==ctx.actorId||oldSet.day!==ctx.localDate||oldSet.movementId!==ctx.exerciseId))){
+      if(ctx.actorId!==profileId||ctx.localDate!==journalDate||ctx.mode!==(backfillMode?'backfill':'normal')||ctx.exerciseId!==movementId||ctx.equipmentId!==sourceId||ctx.editingSetId!==(oldSet?.id||null)||ctx.editingRevision!==(oldSet?.updatedAt||null)||(oldSet&&(oldSet.profileId!==ctx.actorId||oldSet.day!==ctx.localDate||oldSet.movementId!==ctx.exerciseId))){
         resetChoice();
         feedback('训练人、日期或动作已切换，请重新打开该组编辑。', true);
         return;
@@ -3222,7 +3228,7 @@
 
     controls.history.addEventListener('click', async event => {
       const button = event.target.closest('button');
-      if (!button) return;
+      if (!button || isSaving()) return;
       if (button.dataset.showTrend) {
         showTrend(button.dataset.showTrend);
         return;
@@ -3740,7 +3746,7 @@
             get('report-range').value=s.reportRange;get('report-custom').hidden=s.reportRange!=='custom';
             get('report-start').value=s.reportStart||'';get('report-end').value=s.reportEnd||'';
           }
-        }else if(s.pane==='plan'){plans.restore?.(s.plan);}else if(s.pane==='log'){journalDate=GymRecordCore.validDate(s.journalDate)&&s.journalDate<=localDate()?s.journalDate:localDate();backfillMode=Boolean(s.backfillMode&&journalDate<localDate());resetChoice();}
+        }else if(s.pane==='plan'){plans.restore?.(s.plan);}else if(s.pane==='log'){journalDate=localDate();backfillMode=false;recordReturn=null;resetChoice();}
         render();requestAnimationFrame(()=>{scroll.scrollTop=Number(s.scroll)||0;});
       },
       finishRecording,
@@ -3753,14 +3759,14 @@
       },
       writing(){return Boolean(savingSet||savingSport||pendingCount);},
       open(record, moveId, recordDay) {
-        if(savingSet||savingSport)return;refresh();
+        if(isSaving())return;refresh();
         if (record) {
           if (viewingArchived) selectProfile(activeProfiles()[0]?.id ?? '');
           const moves = linkedMoves.get(record.id) ?? [];
           pickerPoint = moves.length ? record : null;
           showPane('log');
           const today = localDate();
-          journalDate = recordDay && recordDay < today ? recordDay : today;
+          journalDate = GymRecordCore.validDate(recordDay) && recordDay < today ? recordDay : today;
           backfillMode = journalDate < today;
           sourceId = record.id;
           movementId = moves.some(move => move.id === moveId) ? moveId

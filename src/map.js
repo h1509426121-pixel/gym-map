@@ -605,8 +605,8 @@
   let mapOrigin=null;const mapPointers=new Set();
   function setView(showJournal, item, moveId, recordDay, destination) {
     if(GymJournal.writing())return;
-    if(showJournal&&destination&&!item&&activeView==='journal'&&GymJournal.navigationState().pane===destination)return;
-    if(!showJournal&&activeView==='journal'){mapOrigin=GymJournal.captureUpdateState();if(GymJournal.navigationState().recording)GymJournal.finishRecording();}
+    if(showJournal&&destination&&!item&&activeView==='journal'&&GymJournal.navigationState().pane===destination&&!(destination==='log'&&GymJournal.navigationState().backfillMode))return;
+    if(!showJournal&&activeView==='journal'){mapOrigin=GymJournal.captureUpdateState();if(GymJournal.navigationState().recording||GymJournal.navigationState().backfillMode)GymJournal.finishRecording();}
     hideSearchResults();
     activeView=showJournal?'journal':'map';
     mapPanel.hidden=showJournal;
