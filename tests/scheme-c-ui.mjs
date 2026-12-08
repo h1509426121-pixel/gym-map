@@ -53,6 +53,28 @@ async function geometry(page,width,height,desc){
  assert.ok(result.footer[3]<=height+2,desc+' footer below viewport '+JSON.stringify(result));
  assert.ok(result.main[1]<=result.footer[1]+2,desc+' footer overlaps main');
 }
+async function iconContract(page,view){
+ const issues=await page.evaluate(()=>{
+  const problems=[];
+  const visible=e=>e.getClientRects().length>0&&e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0&&getComputedStyle(e).visibility!=='hidden';
+  for(const icon of document.querySelectorAll('.ep-icon')){
+    if(!visible(icon))continue;
+    const name=icon.dataset.epIcon,size=({detail:16,action:20,nav:24})[icon.dataset.size],r=icon.getBoundingClientRect();
+    if(!Object.hasOwn(window.EasyIcons.paths,name)||!size||Math.abs(r.width-size)>.5||Math.abs(r.height-size)>.5||icon.getAttribute('viewBox')!=='0 0 24 24'||icon.getAttribute('stroke-width')!=='2'||icon.getAttribute('aria-hidden')!=='true')problems.push({name,size,w:r.width,h:r.height,reason:'icon geometry'});
+    const p=icon.parentElement;
+    if(p.matches('button,summary')&&!p.textContent.trim()){
+      const b=p.getBoundingClientRect();
+      if(!p.getAttribute('aria-label')&& !p.getAttribute('aria-labelledby'))problems.push({name,reason:'missing name'});
+      if(b.width<43.5||b.height<43.5)problems.push({name,w:b.width,h:b.height,reason:'target'});
+    }
+  }
+  for(const summary of document.querySelectorAll('.ep-food-menu>summary,.ep-person-actions>summary')){
+    if(visible(summary)&&getComputedStyle(summary,'::after').display!=='none')problems.push({reason:'duplicate overflow disclosure'});
+  }
+  return problems;
+ });
+ assert.deepEqual(issues,[],view+' icon contract '+JSON.stringify(issues));
+}
 async function contrast(page){
  const pairs=[["--text-primary","--bg-surface-1",4.5],["--text-secondary","--bg-surface-1",4.5],["--text-tertiary","--bg-surface-2",4.5],["--accent-on-primary","--accent-primary",4.5],["--accent-on-primary","--accent-primary-active",4.5],["--profile-active-text","--profile-active-bg",4.5],["--color-success","--bg-surface-1",4.5],["--color-warning","--bg-surface-1",4.5],["--control-border","--bg-surface-1",3],["--accent-link","--bg-surface-1",4.5],["--accent-link","--accent-soft",4.5],["--color-danger","--color-danger-bg",4.5],["--color-warning","--color-warning-bg",4.5],["--color-success","--color-success-bg",4.5],["--disabled-text","--disabled-bg",4.5],["--focus-ring","--bg-surface-1",3],["--text-secondary","--bg-surface-2",4.5]];
  const ratios=await page.evaluate(pairs=>{
@@ -102,6 +124,7 @@ try{
     await checked(width+'px '+theme+' '+view,async()=>{
     await switchView(page,view);
     await geometry(page,width,height,width+' '+theme+' '+view);
+    await iconContract(page,view);
     assert.equal(await page.locator('#journal-week-copy,#journal-week-text').count(),0);
     if(view==='map'){assert.equal(await page.locator('#category-filters').isVisible(),false);await page.locator('#map-filter-toggle').click();const q=await page.locator('#category-filters').evaluate(el=>({display:getComputedStyle(el).display,rows:new Set([...el.children].map(x=>Math.round(x.getBoundingClientRect().top))).size,overflow:el.scrollWidth>el.clientWidth+1}));assert.equal(q.display,'grid');assert.ok(q.rows>1);assert.equal(q.overflow,false);await page.locator('#map-filter-toggle').click();const stage=await page.locator('.map-card .stage').boundingBox();assert.ok(stage&&stage.height>=110);}
     if(view==='health'){assert.equal(await page.locator('#health-summary .health-metric small').filter({hasText:/^未记录$/}).count(),0);}

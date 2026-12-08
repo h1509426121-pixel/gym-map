@@ -34,7 +34,7 @@ jobs:
         run: |
           for f in src/*.js tests/*.mjs; do node --check "$f"; done
           node build.mjs
-          git diff --exit-code -- dist/index.html dist/version.json
+          git diff --exit-code -- dist/index.html dist/version.json dist/sw.js docs/icon-reference.html
       - name: Unit regression
         if: steps.proof.outputs.reuse != 'true'
         run: node --test tests/*.test.mjs
