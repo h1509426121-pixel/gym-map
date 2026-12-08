@@ -11,8 +11,8 @@
   const valueFor = (entry, key) => entry?.[key] ?? null;
 
   function mount({ element, person, canRecord, localDate, dateLabel, drawChart, readAll, writeEntry }) {
-    const bodyFields = fields.filter(field => field.group === 'body');
-    const girthFields = fields.filter(field => field.group === 'girth');
+    const coreFields = fields.filter(field => field.key === 'weight' || field.key === 'bodyFat');
+    const extraFields = fields.filter(field => field.key !== 'weight' && field.key !== 'bodyFat');
     const fieldHtml = field => `
       <div class="journal-field">
         <label for="measure-${field.key}">${field.label}（${field.unit}）</label>
@@ -26,17 +26,20 @@
             <h2 id="journal-measurements-title" tabindex="-1">身体数据</h2>
             <p class="journal-history-meta" id="measure-person" hidden></p>
           </div>
-          <span class="journal-badge" id="measure-sync-badge">${writeEntry ? '本机保存 · 同步详情见设置' : '仅保存在此浏览器'}</span>
+          <span class="journal-badge" id="measure-sync-badge">${writeEntry ? '本机保存' : '仅存本机'}</span>
         </div>
         <form class="journal-form" id="measure-form">
           <div class="journal-field">
             <label for="measure-date">测量日期</label>
             <input id="measure-date" type="date" required>
           </div>
-          <div class="measure-body-grid">${bodyFields.map(fieldHtml).join('')}</div>
-          <div class="measure-values">${girthFields.map(fieldHtml).join('')}</div>
+          <div class="measure-body-grid">${coreFields.map(fieldHtml).join('')}</div>
+          <details class="measure-more" id="measure-more">
+            <summary>更多身体指标</summary>
+            <div class="measure-values">${extraFields.map(fieldHtml).join('')}</div>
+          </details>
           <div class="journal-actions">
-            <button class="journal-primary" id="measure-save" type="submit">保存身体数据</button>
+            <button class="journal-primary" id="measure-save" type="submit">保存</button>
             <button class="journal-quiet" id="measure-discard" type="button" hidden>放弃草稿</button>
             <button class="journal-quiet" id="measure-today" type="button" hidden>回到今天</button>
           </div>
@@ -44,14 +47,16 @@
         <p class="journal-feedback" id="measure-feedback" role="status"></p>
       </section>
       <section class="journal-card measure-history">
-        <div class="journal-card-head"><h3>变化趋势</h3></div>
-        <div class="measure-metrics journal-actions" role="group" aria-label="选择身体指标">
-          ${fields.map(field => `<button class="journal-quiet" type="button" data-metric="${field.key}" aria-pressed="false">${field.label}</button>`).join('')}
+        <div class="journal-card-head">
+          <h3>变化趋势</h3>
+          <select id="measure-metric-select" class="measure-metric-select" aria-label="选择身体指标">
+            ${fields.map(field => `<option value="${field.key}">${field.label}</option>`).join('')}
+          </select>
         </div>
         <div id="measure-chart" class="measure-chart"></div>
         <div class="journal-card-head">
           <h3>历史记录</h3>
-          <button class="journal-quiet" id="measure-export" type="button">导出 CSV</button>
+          <button class="journal-quiet" id="measure-export" type="button">导出</button>
         </div>
         <div id="measure-list"></div>
       </section>`;
@@ -98,12 +103,27 @@
       return fields.every(field => valueFor(first, field.key) === valueFor(second, field.key));
     }
 
+    const metricStorage = 'easy-pro-measure-metric-v1';
+    function readSavedMetric(id) {
+      try {
+        const m = JSON.parse(localStorage.getItem(metricStorage) || '{}')[id];
+        return fields.some(f => f.key === m) ? m : 'weight';
+      } catch { return 'weight'; }
+    }
+    function writeSavedMetric(id, m) {
+      try {
+        const map = JSON.parse(localStorage.getItem(metricStorage) || '{}') || {};
+        map[id] = m;
+        localStorage.setItem(metricStorage, JSON.stringify(map));
+      } catch {}
+    }
     function syncInputsFromRecord(record) {
       baseline = record;
       dirty = false;
       get('discard').hidden=true;
       for (const [key, input] of fieldsById) input.value = valueFor(baseline, key) ?? '';
-      get('save').textContent = baseline ? '保存修改' : '保存身体数据';
+      get('more').open = extraFields.some(f => valueFor(baseline, f.key) != null);
+      get('save').textContent = baseline ? '保存修改' : '保存';
     }
 
     function selectDay(day) {
@@ -119,6 +139,7 @@
         if(d&&d.values&&typeof d.values==='object'){
           baseline=d.baseline??null;dirty=true;get('discard').hidden=false;
           for(const [k,input] of fieldsById)if(typeof d.values[k]==='string')input.value=d.values[k];
+          if (extraFields.some(f => typeof d.values[f.key] === 'string' && d.values[f.key] !== '')) get('more').open = true;
           message('已恢复未保存的身体数据。');
         }else message('');
       } catch {
@@ -156,7 +177,7 @@
         if (currentProfile === profileId && draftDay===day) {
           selectDay(day);
           render();
-          message(values ? (writeEntry ? '身体数据已保存在本机，云端后台同步。' : '身体数据已保存在此浏览器。') : '已删除这一天的身体数据。');
+          message(values ? '已保存' : '已删除');
         }
       } catch (error) {
         message(error instanceof DOMException ? '保存失败，请检查浏览器存储设置。' : error.message, true);
@@ -177,6 +198,7 @@
       const profileId = profile?.id ?? '';
       if (profileId !== currentProfile || !date.value) {
         currentProfile = profileId;
+        metric = readSavedMetric(profileId);
         selectDay(localDate());
       } else if (!dirty) {
         const latestMatch = read().find(item => item.profileId === currentProfile && item.day === date.value) ?? null;
@@ -197,9 +219,7 @@
       const activeField = fields.find(field => field.key === metric) ?? fields[0];
       const readings = records.filter(item => item[activeField.key] != null).slice().reverse();
       const latest = readings.at(-1);
-      for (const button of element.querySelectorAll('[data-metric]')) {
-        button.setAttribute('aria-pressed', String(button.dataset.metric === activeField.key));
-      }
+      get('metric-select').value = activeField.key;
       if (latest) {
         const previous = readings.at(-2);
         const change = previous ? Number((latest[activeField.key] - previous[activeField.key]).toFixed(1)) : null;
@@ -272,12 +292,10 @@
       if (fields.every(field => values[field.key] === null)) return message('请至少填写一项身体数据。', true);
       void write(date.value, values, baseline);
     });
-    element.querySelector('.measure-metrics').addEventListener('click', event => {
-      const button = event.target.closest('[data-metric]');
-      if (button) {
-        metric = button.dataset.metric;
-        render();
-      }
+    get('metric-select').addEventListener('change', event => {
+      metric = event.target.value;
+      if (currentProfile) writeSavedMetric(currentProfile, metric);
+      render();
     });
     GymCatalog.attachSwipe?.(get('chart'), {
       canHorizontal(dx) {
@@ -289,6 +307,7 @@
         const next = fields[idx + delta]?.key;
         if (!next) return;
         metric = next;
+        if (currentProfile) writeSavedMetric(currentProfile, metric);
         render();
         GymCatalog.animateSlide?.(get('chart'), delta);
       },

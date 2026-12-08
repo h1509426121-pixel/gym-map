@@ -1695,10 +1695,12 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 .ep-today-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:2px}
 .journal-day-head:not(:has(#journal-today-title:not([hidden]))):not(:has(#journal-log-date:not([hidden]))):not(:has(#journal-heading:not([hidden]))){margin:0}
 #journal-source-label{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;padding:2px 0;min-height:36px}
-.plan-more-actions>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--muted);font-size:var(--ep-meta-size);font-weight:600}
+.plan-more-actions>summary,.journal-compact-more>summary,.plan-add-more>summary,.measure-more>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--muted);font-size:var(--ep-meta-size);font-weight:600}
 .plan-more-actions>button{width:100%;min-height:44px;margin-top:4px}
-.measure-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.measure-metrics button{min-height:40px;padding:6px 4px;text-align:center}
+.measure-metric-select{min-height:40px;padding:6px 10px;border-radius:var(--ep-control-radius);border:1px solid var(--line);background:var(--surface);color:inherit;font-size:var(--ep-body-size)}
+.health-water-presets{margin-top:6px;margin-bottom:8px}
+.ep-chips-label{align-self:center;margin-inline-end:4px}
+.plan-add-move-grid{grid-template-columns:minmax(0,1fr) auto}
 .ep-extra-action #journal-open-picker{min-height:44px;color:var(--accent-link);background:transparent}
 .plan-move-row[data-complete=true] .plan-move-tile{color:var(--muted)}
 .plan-move-row[data-complete=true] .plan-move-label small{color:var(--muted)}

@@ -338,7 +338,7 @@
   const jointMove=(id,name,pointId,targetSets,reps)=>({id,name,pointId,targetSets,target:targetSets+' 组 × '+reps+' 次',group:'shared'});
   const jointBench=()=>({...jointMove('preset:bench-press','平板杠铃卧推','eq-29',4,'8–12'),altId:'preset:machine-chest-press',altName:'坐姿器械推胸'});
   function confirmedJointWeek(){
-    const note='两人轮换同一器械，各自选重量，保留 1–3 次余力；热身不作为正式组数目标。';
+    const note='';
     return {
       2:{title:'上肢A：胸背',category:'胸',note,isFreeDay:false,moves:[
         jointBench(),
@@ -363,8 +363,8 @@
   function getWeekPlan(profile, customDays, {legacyDefaults=false,date=localDate()}={}) {
     const { template, focusText } = getTemplate(profile);
     const days = cloneDays(templates.he.days);
-    for(const day of Object.values(days)){day.moves=day.moves.map(move=>({...move,group:'shared'}));if(!day.isFreeDay)day.note='按清单共同训练，各自记录实际重量与次数；按身体状态调整。';}
-    if(profileTemplateKey(profile)==='yu'){const day=days[4];day.moves=day.moves.map(move=>move.id==='equipment:eq-12'?{id:'preset:hip-abduction',name:'坐姿髋外展',target:'1 组 × 12–15 次',group:'solo'}:move);day.note='共同训练为主；按臀腿目标将提踵换为坐姿髋外展。';}
+    for(const day of Object.values(days)){day.moves=day.moves.map(move=>({...move,group:'shared'}));day.note='';}
+    if(profileTemplateKey(profile)==='yu'){const day=days[4];day.moves=day.moves.map(move=>move.id==='equipment:eq-12'?{id:'preset:hip-abduction',name:'坐姿髋外展',target:'1 组 × 12–15 次',group:'solo'}:move);day.note='将提踵换为坐姿髋外展';}
     for(const w of [2,5])days[w].moves=days[w].moves.map(move=>move.id==='preset:bench-press'?{...move,altId:'preset:machine-chest-press',altName:'器械推胸'}:move);
     if(!legacyDefaults)for(const day of Object.values(days))day.moves=day.moves.map(move=>specialGroupMoves.has(move.id)?move:{...move,targetSets:3,target:formatTarget({...move,targetSets:3})});
     if(!legacyDefaults&&date>=jointWeekStart&&date<=jointWeekEnd&&['he','yu'].includes(profileTemplateKey(profile)))Object.assign(days,confirmedJointWeek());
@@ -497,7 +497,7 @@
               <h2 id="plan-day-title" tabindex="-1"></h2>
             </div>
             <div class="journal-actions">
-              <button class="journal-quiet" type="button" id="plan-edit-day">编辑每周计划</button>
+              <button class="journal-quiet" type="button" id="plan-edit-day" aria-label="编辑每周计划">编辑</button>
             </div>
           </div>
           <div id="plan-moves-list" class="plan-moves-list"></div>
@@ -517,7 +517,7 @@
               <input id="plan-edit-title" type="text" maxlength="32" required>
             </div>
             <div class="journal-field">
-              <label for="plan-edit-category">主练部位</label>
+              <label for="plan-edit-category">主练部位 <small>自动推荐</small></label>
               <select id="plan-edit-category">
                 ${categoryOptions.map(c => `<option value="${c}">${c === '休息' ? '自由 / 休息' : c}</option>`).join('')}
               </select>
@@ -528,24 +528,26 @@
             <textarea id="plan-edit-note" rows="2" maxlength="160"></textarea>
           </div>
           <label class="plan-check-label">
-            <input id="plan-edit-freeday" type="checkbox"> 设为自由活动日（不预设动作，可在今日训练自由添加）
+            <input id="plan-edit-freeday" type="checkbox"> 自由日
           </label>
           <div id="plan-edit-moves-section" class="journal-form">
             <div class="journal-field">
               <label for="plan-edit-add-move">添加计划动作</label>
               <div class="plan-add-move-grid">
                 <select id="plan-edit-add-move"></select>
+                <button class="journal-quiet" type="button" id="plan-edit-add-btn">添加</button>
+              </div>
+              <details class="plan-add-more"><summary>轮换方式（默认共同轮换）</summary>
                 <select id="plan-edit-add-group" aria-label="轮换方式">
                   <option value="shared">共同轮换</option>
                   <option value="solo">个人独立</option>
                 </select>
-                <button class="journal-quiet" type="button" id="plan-edit-add-btn">添加</button>
-              </div>
+              </details>
             </div>
             <div id="plan-edit-moves" class="plan-edit-moves"></div>
           </div>
           <div class="journal-actions">
-            <button class="journal-primary" type="submit" id="plan-save-day">保存此天计划</button><button class="journal-quiet" type="button" id="plan-reset-day">恢复当天推荐</button><button class="journal-quiet" type="button" id="plan-reset-template" hidden>恢复整周默认</button>
+            <button class="journal-primary" type="submit" id="plan-save-day" aria-label="保存此天计划">保存</button><button class="journal-quiet" type="button" id="plan-reset-day" aria-label="恢复当天推荐">恢复默认</button><button class="journal-quiet" type="button" id="plan-reset-template" aria-label="恢复整周默认计划" hidden>恢复整周</button>
           </div>
           <p class="journal-feedback" id="plan-editor-feedback" role="status"></p>
           <details class="journal-card plan-insight" id="plan-insight" hidden aria-labelledby="plan-insight-title">
@@ -574,6 +576,23 @@
     let editingMoves = [];
     let editorContext=null;
     let saving = false;
+    let categoryManual = false;
+    function inferCategory(title, moves) {
+      if (get('plan-edit-freeday')?.checked) return '休息';
+      const text = [title, ...moves.map(m => m.name)].join(' ');
+      if (/卧推|推胸|夹胸/.test(text) && !/臀|腿|深蹲|倒蹬/.test(text)) return '胸';
+      if (/深蹲|倒蹬|腿弯举|腿屈伸|臀桥|髋外展|提踵/.test(text) && !/胸|背|肩/.test(text)) return /臀/.test(title) ? '臀' : '腿';
+      if (/下拉|划船|引体/.test(text) && !/胸|卧推/.test(text)) return '背';
+      if (/侧平举|推肩|反向飞鸟|面拉/.test(text) && !/胸|背/.test(text)) return '肩';
+      if (/弯举|下压|臂屈伸/.test(text) && !/胸|背/.test(text)) return '手臂';
+      if (/平板支撑|死虫|鸟狗|核心|举腿/.test(text) && moves.length <= 2) return '核心';
+      return '综合';
+    }
+    function syncInferredCategory() {
+      if (categoryManual) return;
+      const inferred = inferCategory(get('plan-edit-title').value, editingMoves);
+      if (categoryOptions.includes(inferred)) get('plan-edit-category').value = inferred;
+    }
 
     function node(tag, className, text) {
       const item = document.createElement(tag);
@@ -646,8 +665,9 @@
       editorContext={profileId:profile.id,weekday:selectedWeekday,expected:JSON.stringify(customDays?.[selectedWeekday]??null)};
       get('plan-editor-title').textContent = `${profile.name} · 编辑${dayNames[selectedWeekday]}每周计划（今天起生效）`;
       get('plan-edit-title').value = dayPlan.title;
+      categoryManual = false;
       get('plan-edit-category').value = categoryOptions.includes(dayPlan.category) ? dayPlan.category : '综合';
-      get('plan-edit-note').value = dayPlan.note ?? '';
+      get('plan-edit-note').value = dayPlan.isFreeDay ? '' : (dayPlan.note ?? '');
       get('plan-edit-freeday').checked = Boolean(dayPlan.isFreeDay);
       get('plan-editor-feedback').textContent = '';
 
@@ -663,6 +683,7 @@
       }
 
       editingMoves = dayPlan.moves.map(m => ({ ...m }));
+      get('plan-edit-add-group').value = 'shared';
       renderEditMoves();
       get('plan-editor').showModal();
     }
@@ -705,8 +726,9 @@
       const isToday = selectedWeekday === todayDow;
       get('plan-day-meta').textContent = `${GymPlans.shortDate(activeDate)}${isToday ? ' · 今天' : ''}${active.historyBasis?' · '+active.historyBasis:''}`;
       get('plan-day-title').textContent = displayTitle(active.title);
-      get('plan-day-note').textContent = active.note ?? '';
-      get('plan-day-note').closest('details').hidden = !active.note;
+      const dayNote = active.isFreeDay ? '' : (active.note ?? '');
+      get('plan-day-note').textContent = dayNote;
+      get('plan-day-note').closest('details').hidden = !dayNote;
 
       get('plan-edit-day').disabled = !canRecord();
 
@@ -714,6 +736,8 @@
       movesBox.replaceChildren();
       if (!active.isFreeDay && active.moves.length) {
         for(const move of active.moves)appendMoveCard(movesBox,move,activeDate);
+      } else {
+        movesBox.append(node('p', 'journal-history-meta', '自由日 · 无计划动作'));
       }
 
       const quickBox = get('plan-quick-actions');
@@ -722,7 +746,8 @@
       if (canRecord() && selectedWeekday !== todayDow) {
         const more = node('details', 'plan-more-actions');
         more.append(node('summary', null, '更多操作'));
-        const apply = node('button', 'journal-quiet', '应用' + dayNames[selectedWeekday] + '当前课表到今日');
+        const apply = node('button', 'journal-quiet', '用于今天');
+        apply.setAttribute('aria-label', '应用' + dayNames[selectedWeekday] + '当前课表到今日');
         apply.type = 'button'; apply.id = 'plan-apply-today';
         const actorId = profile?.id, today = localDate(), day = cloneDay(getDayPlan(profile, customDays, selectedWeekday));
         apply.addEventListener('click', () => onApplyToday?.({ actorId, today, sourceDate: activeDate, day }));
@@ -750,7 +775,9 @@
     });
     get('plan-edit-day').addEventListener('click', openEditor);
     get('plan-close-editor').addEventListener('click', () => get('plan-editor').close());
-    get('plan-edit-freeday').addEventListener('change', renderEditMoves);
+    get('plan-edit-category').addEventListener('change', () => { categoryManual = true; });
+    get('plan-edit-title').addEventListener('input', syncInferredCategory);
+    get('plan-edit-freeday').addEventListener('change', () => { renderEditMoves(); syncInferredCategory(); });
     get('plan-edit-add-btn').addEventListener('click', () => {
       const select = get('plan-edit-add-move');
       const id = select.value;
@@ -759,6 +786,7 @@
       if (!item) return;
       editingMoves.push({ id: item.id, name: item.name, target: '3 组 × 12 次', targetSets:3, group });
       renderEditMoves();
+      syncInferredCategory();
     });
     get('plan-edit-moves').addEventListener('input', event => {
       const si=event.target.dataset.editSetsIdx;if(si!=null&&editingMoves[si]){editingMoves[si].targetSets=event.target.value===''?null:event.target.valueAsNumber;return;}
@@ -770,6 +798,7 @@
       if (idx == null) return;
       editingMoves.splice(Number(idx), 1);
       renderEditMoves();
+      syncInferredCategory();
     });
     get('plan-editor-form').addEventListener('submit', async event => {
       event.preventDefault();

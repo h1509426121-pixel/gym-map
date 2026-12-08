@@ -64,3 +64,7 @@ The plan sync serializer preserves revision kind and its exact per-date ID; read
 - Default entry is Today's Training (`log`). Completed movements stay quiet and sort to the bottom without interrupting active recording.
 - Today's Training and Weekly Plan share the same dated plan resolver and status calculator, with strict functional separation (no direct set recording, start CTA, or live execution counts in Weekly Plan; low-frequency rule/note/apply-other-day actions live in secondary disclosures or editor).
 - Keep all existing personal plans (`he`, `yu`, `balanced`), custom overrides, historical records, weight modes, equipment map, and schema-1 data structures intact.
+
+## 3.8.20 — Low-friction input & progressive disclosure invariants
+- Known information auto-prefills; remembered user preferences (cup capacity, trend metric, machine settings) persist per profile without re-prompting; auto-prefill never creates factual records before confirmation.
+- Keep all safety-critical confirmations (backup/restore, data conflict, delete confirmation, equipment/mode incompatibility warnings, nutrition manual-vs-meal warnings) intact while keeping routine feedback brief and quiet.

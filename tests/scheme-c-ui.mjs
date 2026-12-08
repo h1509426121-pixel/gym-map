@@ -181,6 +181,7 @@ try{
    await ready(page,ROOT);await switchView(page,'health');
    const date=await el('health-day').inputValue(),key='gym-map-health-local-v1:day:fixture-a:'+date;
    const stored=()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+   await el('health-water-more').locator(':scope > summary').click();
    await page.locator('[data-water="250"]').click();
    await page.locator('[data-metric="energy"]').first().click();
    await el('health-food-name').fill('测试食品');
@@ -231,11 +232,12 @@ try{
  await switchView(page,'data');await expand(page,'#journal-calendar-wrap');await selectValue(page,'journal-calendar-year','2020');await selectValue(page,'journal-calendar-month','1');await page.locator('#journal-calendar-days [data-calendar-day="2020-01-01"]').click();
  await switchView(page,'health');assert.equal(await el('health-day').inputValue(),await page.evaluate(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}));
  await el('health-day').fill('2020-01-02');await el('health-day').dispatchEvent('change');
+ await el('health-water-more').locator(':scope > summary').click();
  await page.locator('[data-water="100"]').click();
  const waterKey='gym-map-health-local-v1:day:fixture-a:2020-01-02';
  assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).values.water,waterKey),100);
  assert.match(await el('health-day-note').textContent(),/2020-01-02/);
- await el('health-water-pref').locator('..').locator('summary').click();
+ if(await el('health-water-more').getAttribute('open')===null)await el('health-water-more').locator(':scope > summary').click();
  await el('health-water-capacity').fill('350');
  await el('health-water-pref').locator('button[type="submit"]').click();
  assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).values.water,waterKey),100);
@@ -271,7 +273,9 @@ try{
    await switchView(page,'data');await switchView(page,'health');assert.equal(await el('health-day').inputValue(),today);
    const openSport=async()=>{await el('journal-open-picker').click();await el('journal-open-sport').click();await el('journal-sport-name').waitFor({state:'visible'});};
    await switchView(page,'journal');await openSport();
-   await el('journal-sport-name').fill('羽毛球');await el('journal-sport-duration').fill('35');await el('journal-sport-note').fill('甲的独立草稿');
+   await el('journal-sport-name').fill('羽毛球');await el('journal-sport-duration').fill('35');
+   if(await el('journal-sport-more').getAttribute('open')===null)await el('journal-sport-more').locator(':scope > summary').click();
+   await el('journal-sport-note').fill('甲的独立草稿');
    await el('journal-close-sport').click();await leaveEntry(page);
    await choosePerson(page,'fixture-b');await openSport();assert.equal(await el('journal-sport-name').inputValue(),'');assert.equal(await el('journal-sport-note').inputValue(),'');
    await el('journal-sport-name').fill('网球');await el('journal-sport-duration').fill('20');await el('journal-save-sport').click();
@@ -314,15 +318,18 @@ try{
     assert.equal(await page.locator('.plan-next-move').count(),0,'home must not show duplicate start CTA');
     await switchView(page,'data');await el('journal-show-measurements').click();
     assert.equal(await el('easy-map-back').isVisible(),false,'measurements sub-tab must not show redundant back button');
+    assert.equal(await el('measure-more').evaluate(d=>d.open),false,'secondary measurements collapsed by default');
+    assert.equal(await el('measure-metric-select').inputValue(),'weight');
     await switchView(page,'journal');
     await el('journal-warmup').waitFor({state:'visible'});assert.equal(await el('journal-warmup').evaluate(d=>d.open),false);
     assert.equal(await el('journal-warmup-summary').textContent(),'热身');assert.equal(await el('journal-warmup-done').textContent(),'完成');assert.equal(await page.locator('#journal-warmup-list .ep-warmup-row').count(),3);
-    await el('journal-warmup-done').click();assert.equal(await el('journal-warmup').evaluate(d=>d.open),false);assert.match(await el('journal-warmup-summary').textContent(),/已完成/);
+    await el('journal-warmup-done').click();assert.equal(await el('journal-warmup').evaluate(d=>d.open),false);assert.equal(await el('journal-warmup-summary').textContent(),'热身');assert.match(await el('journal-warmup-done').textContent(),/已完成/);
     const locate=page.locator('#journal-plan-banner [data-locate-today]').first(),point=await locate.getAttribute('data-locate-point');
     await locate.click();await el('map-panel').waitFor({state:'visible'});assert.equal(await page.locator('#map .is-selected').getAttribute('id'),point);
     await el('view-journal').click();await el('journal-log').waitFor({state:'visible'});assert.equal(await el('journal-set-form').isVisible(),false);assert.equal(await el('journal-warmup').evaluate(d=>d.open),false);
     const move=page.locator('#journal-plan-banner [data-plan-move="preset:leg-press"]').first();assert.match(await move.textContent(),/0 \/ 3/);
     await move.click();assert.equal(await el('journal-active-goal').textContent(),'目标 3 组');
+    assert.equal(await el('journal-save-set').textContent(),'完成第 1 组');
     for(let i=1;i<=3;i++){
      if(await el('journal-weight').isEnabled())await el('journal-weight').fill('25');
      await el('journal-reps').fill('12');await el('journal-save-set').click();
