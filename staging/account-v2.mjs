@@ -1,103 +1,168 @@
-// Staging integration module. Intentionally not loaded by the legacy build.
-// Pass the locally bundled official supabase-js client, never a service-role key.
-// Mount only after the protected v2 sync/data path replaces the shared passcode.
+// Staging only: mount after the authenticated sync migration and release gate.
+// The host owns account-scoped local storage, MFA challenge and session lifecycle.
 export const normalizePhone = value => {
   const phone=String(value??'').trim().replace(/[\s-]/g,'');
   const cn=phone.startsWith('+86')?phone.slice(3):phone;
   if(!/^1[3-9]\d{9}$/.test(cn)) throw new Error('请输入中国大陆手机号');
   return '+86'+cn;
 };
+export function validateNewPassword(value){
+  if(typeof value!=='string'||Array.from(value).length<12||new TextEncoder().encode(value).length>72)
+    throw new Error('密码至少12个字符，且不超过72字节');
+  return value;
+}
 export function createAccountService(client){
   const unwrap=({data,error})=>{if(error)throw error;return data;};
   const rpc=async(name,params={})=>unwrap(await client.rpc(name,params));
-  let generation=0;
+  let epoch=0;
   async function me(){
-    const request=++generation;
+    const current=epoch;
     const user=unwrap(await client.auth.getUser())?.user;
     if(!user)throw new Error('请先登录');
     const account=await rpc('easy_v2_me');
-    if(request!==generation||!account||account.user_id!==user.id)
-      throw new Error('账户尚未激活或已停用');
+    if(current!==epoch)throw new Error('身份已变化，请重试');
+    if(!account||account.user_id!==user.id)throw new Error('账户未激活或已停用');
     return account;
   }
+  async function restore(){
+    // A failed network request must not be treated as a logged-out device.
+    const session=unwrap(await client.auth.getSession())?.session;
+    if(!session)return null;
+    return me();
+  }
   return Object.freeze({
-    requestCode:async phone=>unwrap(await client.auth.signInWithOtp({
-      phone:normalizePhone(phone),options:{shouldCreateUser:false}
-    })),
-    verifyCode:async(phone,code)=>{
-      if(!/^\d{6}$/.test(String(code)))throw new Error('请输入6位验证码');
-      unwrap(await client.auth.verifyOtp({phone:normalizePhone(phone),token:String(code),type:'sms'}));
-      try{return await me();}catch(error){generation++;await client.auth.signOut({scope:'local'});throw error;}
+    login:async(phone,password)=>{
+      if(typeof password!=='string'||!password)throw new Error('请输入密码');
+      epoch++;
+      unwrap(await client.auth.signInWithPassword({phone:normalizePhone(phone),password}));
+      return me();
     },
-    me,
+    restore,me,
+    // Activation is a privileged server workflow, not a client-side flag.
+    // The server must verify the current session, change the password with
+    // Auth, revoke older sessions and clear the mandatory-change gate.
+    activate:async(password)=>{
+      validateNewPassword(password);
+      unwrap(await client.functions.invoke('easy-account-activate',{body:{password}}));
+      epoch++;
+      unwrap(await client.auth.signOut({scope:'local'}));
+    },
     partners:()=>rpc('easy_v2_partners'),
-    setPartner:(id,allow)=>rpc('easy_v2_partner_set',{p_partner:id,p_allow:allow===true}),
+    createPartnerInvite:()=>rpc('easy_v2_partner_invite'),
+    acceptPartnerInvite:token=>rpc('easy_v2_partner_accept',{p_token:String(token).trim()}),
+    setPartner:(id,allow)=>{
+      if(typeof allow!=='boolean')throw new Error('无效授权');
+      return rpc('easy_v2_partner_set',{p_partner:id,p_allow:allow});
+    },
     adminUsers:()=>rpc('easy_v2_admin_users'),
-    setActive:(id,active)=>rpc('easy_v2_admin_set_active',{p_user:id,p_active:active===true}),
-    logout:async()=>{generation++;return unwrap(await client.auth.signOut({scope:'local'}));},
-    subscribe:handler=>client.auth.onAuthStateChange((event)=>{generation++;handler(event);}).data.subscription,
+    setActive:(id,active)=>{
+      if(typeof active!=='boolean')throw new Error('无效账户状态');
+      return rpc('easy_v2_admin_set_active',{p_user:id,p_active:active});
+    },
+    logout:async()=>{epoch++;return unwrap(await client.auth.signOut({scope:'local'}));},
+    // Refresh must not interrupt an in-flight account read. Identity changes
+    // are handled by the host; no async Auth calls inside the Auth callback.
+    subscribe:handler=>client.auth.onAuthStateChange((event,session)=>{
+      if(event==='SIGNED_OUT')epoch++;
+      handler(event,session?.user?.id??null);
+    }).data.subscription,
   });
 }
-
-// Minimal account UI; isolated staging component. No access to legacy storage.
-// The host must supply a secure teardown function (cache/draft purge) before
-// logout, an MFA enrollment/challenge flow, and an owner-only invitation flow.
-export function mountAccountPanel(root,service,{beforeLogout,ownerInvite,ownerStepUp,onAccount}={}){
-  if(typeof beforeLogout!=='function')throw new Error('缺少账户退出清理接口');
-  let epoch=0,busy=false,destroyed=false,lastSms=0;
+// Isolated screen: never displays training data. Do not mount until the host
+// enforces cache isolation, confirmed-session guard and server activation.
+export function mountAccountPanel(root,service,{beforeLogout,onAccount,ownerInvite,ownerStepUp}={}){
+  if(typeof beforeLogout!=='function'||typeof onAccount!=='function')throw new Error('缺少账户生命周期接口');
+  let epoch=0,busy=false,destroyed=false;
   const make=(tag,text)=>{const el=root.ownerDocument.createElement(tag);if(text!==undefined)el.textContent=text;return el;};
   const button=(label,fn)=>{const b=make('button',label);b.type='button';b.addEventListener('click',fn);return b;};
   const heading=label=>make('h2',label);
   const status=make('p');status.setAttribute('role','status');
-  const showStatus=(message)=>{status.textContent=message;};
-  async function run(fn){
+  const message=text=>{if(!destroyed)status.textContent=text;};
+  const replace=(...nodes)=>{if(!destroyed)root.replaceChildren(...nodes,status);};
+  const run=async fn=>{
     if(busy||destroyed)return;
-    busy=true;
-    try{await fn();}catch{if(!destroyed)showStatus('操作未完成，请检查账户状态、网络或安全验证后重试。');}
-    finally{busy=false;}
-  }
+    busy=true;root.setAttribute('aria-busy','true');message('处理中…');
+    try{await fn();}catch{message('操作未完成，请检查网络、账户或安全验证后重试。');}
+    finally{busy=false;root.removeAttribute('aria-busy');}
+  };
   function login(){
-    ++epoch;
-    const phone=make('input');phone.type='tel';phone.inputMode='tel';phone.autocomplete='tel';phone.placeholder='手机号码';phone.setAttribute('aria-label','手机号码');
-    const otp=make('input');otp.inputMode='numeric';otp.autocomplete='one-time-code';otp.maxLength=6;otp.placeholder='6位验证码';otp.setAttribute('aria-label','验证码');
-    const send=button('获取验证码',()=>run(async()=>{
-      if(Date.now()-lastSms<60000){showStatus('请60秒后再获取验证码');return;}
-      await service.requestCode(phone.value);lastSms=Date.now();showStatus('如号码已受邀，验证码将发送到手机。');
-    }));
-    const submit=button('登录',()=>run(async()=>{const account=await service.verifyCode(phone.value,otp.value);otp.value='';phone.value='';await renderAccount(account);}));
-    root.replaceChildren(heading('Easy Pro'),phone,otp,send,submit,status);
+    ++epoch;message('');
+    const form=make('form');
+    const phone=make('input');phone.type='tel';phone.inputMode='tel';phone.autocomplete='username';phone.name='username';phone.placeholder='手机号码';phone.setAttribute('aria-label','手机号码');phone.required=true;
+    const password=make('input');password.type='password';password.autocomplete='current-password';password.name='password';password.placeholder='个人密码';password.setAttribute('aria-label','个人密码');password.required=true;
+    const toggle=button('显示密码',()=>{password.type=password.type==='password'?'text':'password';toggle.textContent=password.type==='password'?'显示密码':'隐藏密码';});
+    const submit=make('button','登录');submit.type='submit';
+    form.addEventListener('submit',e=>{e.preventDefault();if(busy)return;submit.disabled=true;
+      run(async()=>{const account=await service.login(phone.value,password.value);password.value='';await enter(account);}).finally(()=>{password.value='';submit.disabled=false;});
+    });
+    form.append(phone,password,toggle,submit);
+    replace(heading('Easy Pro'),form,make('p','自动保持登录 · 忘记密码请联系管理员'));
   }
-  async function renderAccount(account){
+  function activation(account){
+    ++epoch;message('');
+    const form=make('form');
+    const pw=make('input');pw.type='password';pw.autocomplete='new-password';pw.required=true;pw.minLength=12;pw.setAttribute('aria-label','新密码');pw.placeholder='设置个人密码';
+    const confirm=make('input');confirm.type='password';confirm.autocomplete='new-password';confirm.required=true;confirm.setAttribute('aria-label','确认新密码');confirm.placeholder='确认密码';
+    const submit=make('button','设置密码');submit.type='submit';
+    form.addEventListener('submit',e=>{e.preventDefault();if(busy)return;
+      if(pw.value!==confirm.value){message('两次密码不一致');return;}
+      try{validateNewPassword(pw.value);}catch(error){message(error.message);return;}
+      run(async()=>{await beforeLogout(account.user_id);await service.activate(pw.value);pw.value=confirm.value='';login();message('密码已设置，请使用新密码登录。');});
+    });
+    form.append(pw,confirm,submit);
+    replace(heading('首次激活'),make('p','设置只有你知道的密码后才能进入个人空间。'),form);
+  }
+  async function enter(account){
+    if(destroyed)return;
+    if(account.must_change_password===true){activation(account);return;}
+    // Do not expose the host when the schema is old or the flag is absent.
+    if(account.must_change_password!==false)throw new Error('账户状态不完整');
     const current=++epoch;
     const partners=await service.partners();
-    const users=account.role==='owner'?await service.adminUsers():[];
-    if(destroyed||epoch!==current)return;
+    let users=[];
+    if(account.role==='owner'&&typeof ownerStepUp==='function'){
+      // Admin list requires AAL2; load it only when explicitly opened.
+    }
+    if(destroyed||current!==epoch)return;
     const sections=[heading('个人账户'),make('p',account.name),heading('训练伙伴')];
+    const inviteBox=make('div');
+    sections.push(button('生成代记邀请',()=>run(async()=>{
+      const token=await service.createPartnerInvite();
+      inviteBox.replaceChildren(make('p','仅通过可信私聊发送此一次性邀请，10分钟内有效。'),make('code',token));message('');
+    })),inviteBox);
+    const token=make('input');token.placeholder='输入伙伴邀请';token.autocomplete='off';token.setAttribute('aria-label','伙伴邀请');
+    sections.push(token,button('接受代记邀请',()=>run(async()=>{await service.acceptPartnerInvite(token.value);token.value='';await enter(account);})));
     for(const partner of partners){
       const row=make('div');row.append(make('span',partner.name+' · '+(partner.can_record_for?'可代记':'未开放代记')));
-      if(partner.can_record_for_me)row.append(button('撤销代记授权',()=>run(async()=>{await service.setPartner(partner.user_id,false);await renderAccount(account);})));
-      else row.append(button('允许代记',()=>run(async()=>{await service.setPartner(partner.user_id,true);await renderAccount(account);})));
+      if(partner.can_record_for_me)row.append(button('撤销对方代记权限',()=>run(async()=>{await service.setPartner(partner.user_id,false);await enter(account);})));
       sections.push(row);
     }
     if(!partners.length)sections.push(make('p','暂无训练伙伴'));
-    if(account.role==='owner'){
-      sections.push(heading('管理员控制台'));
-      if(typeof ownerInvite==='function')sections.push(button('邀请新用户',()=>run(()=>ownerInvite())));
-      for(const user of users){
-        const row=make('div');row.append(make('span',user.name+' · '+(user.phone_mask??'未绑定手机号')+' · '+(user.active?'正常':'停用')));
-        if(user.role!=='owner'&&typeof ownerStepUp==='function'){
-          row.append(button(user.active?'停用':'恢复',()=>run(async()=>{
-            await ownerStepUp();await service.setActive(user.user_id,!user.active);await renderAccount(account);
+    if(account.role==='owner'&&typeof ownerStepUp==='function'){
+      const admin=make('div');
+      sections.push(button('管理员控制台',()=>run(async()=>{
+        await ownerStepUp();users=await service.adminUsers();
+        if(destroyed||current!==epoch)return;
+        const rows=[heading('用户管理')];
+        if(typeof ownerInvite==='function')rows.push(button('新增用户',()=>run(ownerInvite)));
+        for(const user of users){
+          const row=make('div');row.append(make('span',user.name+' · '+(user.phone_mask??'未绑定手机号')+' · '+(user.active?'正常':'停用')));
+          if(user.role!=='owner')row.append(button(user.active?'停用':'恢复',()=>run(async()=>{
+            await ownerStepUp();await service.setActive(user.user_id,!user.active);await enter(account);
           })));
+          rows.push(row);
         }
-        sections.push(row);
-      }
+        admin.replaceChildren(...rows);message('');
+      })),admin);
     }
-    sections.push(button('退出账户',()=>run(async()=>{await beforeLogout(account.user_id);await service.logout();login();})),status);
-    root.replaceChildren(...sections);
-    if(typeof onAccount==='function')onAccount(account);
+    sections.push(button('退出账户',()=>run(async()=>{await beforeLogout(account.user_id);await service.logout();login();})));
+    replace(...sections);message('');await onAccount(account);
   }
-  login();
-  run(async()=>{let account;try{account=await service.me();}catch{return;}await renderAccount(account);});
+  async function boot(){
+    ++epoch;replace(heading('Easy Pro'),make('p','正在恢复账户…'));
+    try{const account=await service.restore();if(destroyed)return;if(account)await enter(account);else login();}
+    catch{replace(heading('暂时无法验证账户'),button('重试',()=>run(boot)));message('不会清除本机记录。');}
+  }
+  run(boot);
   return {destroy(){destroyed=true;++epoch;root.replaceChildren();}};
 }
