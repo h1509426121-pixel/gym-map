@@ -20,3 +20,5 @@
         epChartThemeObserver=new MutationObserver(()=>{for(const [item,fn] of epChartCallbacks)if(item.isConnected)fn();else{epChartObserver?.unobserve(item);epChartCallbacks.delete(item);}});
         epChartThemeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','style','data-ep-large-type']});
       }
+    });
+  }

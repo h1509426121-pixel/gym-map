@@ -1,7 +1,5 @@
 (() => {
 /* @ep-include:src/journal/chart-observer.js */
-    });
-  }
   const storageKey = 'gym-map-training-v1';
   const measurementsKey = 'gym-map-measurements-v1';
   const measurementsMigratedKey = 'gym-map-measurements-migrated-v1';
