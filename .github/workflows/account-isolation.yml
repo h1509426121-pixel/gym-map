@@ -1,0 +1,20 @@
+name: Account isolation regression
+on:
+  push:
+    branches: [account-privacy-v2]
+  pull_request:
+    branches: [main]
+    paths:
+      - 'staging/account-*.mjs'
+      - 'tests/account-*.test.mjs'
+      - '.github/workflows/account-isolation.yml'
+permissions:
+  contents: read
+jobs:
+  account-cache:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --version
+      - run: node --test tests/account-sync-v2.test.mjs
