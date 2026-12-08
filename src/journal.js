@@ -1933,11 +1933,11 @@
       if (recentPoint) possible.set(recentPoint, points.get(recentPoint));
       const select = controls.source;
       // A single already-selected machine needs no dropdown; map/plan remain optional.
-      controls['source-row'].hidden = Boolean(selectedSet) || !possible.size || Boolean(point && possible.size===1);
-      controls['source-label'].hidden = !point || !controls['source-row'].hidden;
-      controls['source-label'].textContent = point ? `${point.code} · ${point.name}` : '';
+      controls['source-row'].hidden = true;
+      controls['source-label'].hidden = selectedSet ? !point : !possible.size;
+      controls['source-label'].textContent = point ? `${point.code} · ${point.name} · 地图切换` : '选择器械 · 地图';
       controls['source-label'].disabled=Boolean(selectedSet);
-      controls['source-label'].setAttribute('aria-label',point?`当前器材 ${point.code} ${point.name}，更换器材`:'器材');
+      controls['source-label'].setAttribute('aria-label',point?`当前器材 ${point.code} ${point.name}，更换器材`:'在地图选择器械');
       const signature=JSON.stringify([point?.id??'',recentPoint,[...possible].map(([id,p])=>[id,p.code,p.name])]);
       if(select.dataset.signature!==signature){
         select.dataset.signature=signature;
@@ -2236,7 +2236,7 @@
           if (asMain) altTarget = { id: asMain.altId, label: '替换动作 · ' + (asMain.altName || movement(asMain.altId)?.name || '替代动作').replace(/^(?:换用|改练|换|改)/, '') };
           else if (asAlt) altTarget = { id: asAlt.id, label: '替换动作 · ' + asAlt.name };
         }
-        altBtn.hidden = !altTarget;
+        altBtn.hidden = Boolean(movementPoints(movementId).size) || !altTarget;
         if (altTarget) {
           altBtn.textContent = altTarget.label;
           altBtn.dataset.altTarget = altTarget.id;
@@ -3051,7 +3051,7 @@
       feedback('', false, controls['export-feedback']);
       renderHistory();
     });
-    controls['source-label'].addEventListener('click',()=>{if(selectedSet)return;controls['source-label'].hidden=true;controls['source-row'].hidden=false;controls.source.focus({preventScroll:true});});
+    controls['source-label'].addEventListener('click',()=>{if(selectedSet||isSaving())return;rememberDraft();element.dispatchEvent(new CustomEvent('switch-equipment',{detail:{id:sourceId,moveId:movementId,day:journalDate===localDate()?'':journalDate}}));});
     controls.source.addEventListener('change', () => {
       if(savingSet||savingSport||pendingCount){controls.source.value=sourceId;return;}sourceId = controls.source.value;
       resetChoice();
@@ -3832,6 +3832,16 @@
     return {
       trashList(){return (Array.isArray(data._localTrash)?data._localTrash:[]).filter(x=>x?.set&&Date.now()-x.deletedAt<30*86400000).map(x=>({id:x.id,day:x.set.day,name:x.set.movementName||movement(x.set.movementId)?.name||'训练组',person:data.profiles.find(p=>p.id===x.set.profileId)?.name||'未找到人员',weight:x.set.weight,reps:x.set.reps,deletedAt:x.deletedAt})).reverse();},
       async restoreTrash(id){const ok=await persist(next=>{const entries=Array.isArray(next._localTrash)?next._localTrash:[];const entry=entries.find(x=>x.id===id);if(!entry||Date.now()-entry.deletedAt>=30*86400000)throw new JournalError('该记录已恢复或超过保留期');const s=entry.set;if(!activeProfiles(next).some(p=>p.id===s.profileId))throw new JournalError('原训练人不可用，请先恢复人员档案');if(next.sets.some(x=>x.id===s.id))throw new JournalError('原训练组已经存在，不重复恢复');if(!movement(s.movementId))throw new JournalError('原训练动作不可用，请先核对动作');next.sets.push({...s,id:newId(),updatedAt:newId()});next._localTrash=entries.filter(x=>x.id!==id);});if(ok)render();return ok;},
+      resumeSwitch(ctx){
+        if(isSaving()||ctx.profileId!==profileId||!movement(ctx.moveId)||ctx.journalDate>localDate()||(!ctx.day&&ctx.journalDate!==localDate()))return false;
+        journalDate=ctx.journalDate;backfillMode=journalDate<localDate();showPane('log');chooseMovement(ctx.moveId,ctx.id||'');return true;
+      },
+      switchContext(moveId,pointId){
+        const id=canonicalExercise(moveId),day=executionPlan();
+        const planned=(day.isFreeDay?[]:day.moves||[]).find(m=>canonicalExercise(m.id)===id||m.altId&&canonicalExercise(m.altId)===id);
+        const alternatives=planned?[canonicalExercise(planned.id),planned.altId&&canonicalExercise(planned.altId)].filter(x=>x&&x!==id):[];
+        return {id:pointId,moveId:id,alternatives,profileId,journalDate};
+      },
       equipmentContext(pointId,moveId){
         const personName=person()?.name||'未选训练人';
         const id=aliases.get(moveId)??moveId;
@@ -3873,7 +3883,7 @@
         const recording=pane==='log'&&canRecord()&&(sport||strength);
         const date=journalDate===localDate()?'今天':dateLabel(journalDate);
         const context=[person()?.name??'训练人',date,...(sport?[]:[points.get(sourceId)?.code??'未标器械'])].join(' · ');
-        return {pane,recording,context,journalDate,backfillMode};
+        return {pane,recording,context,journalDate,backfillMode,profileId};
       },
       writing(){return Boolean(savingSet||savingSport||pendingCount);},
       open(record, moveId, recordDay) {
@@ -3917,6 +3927,8 @@
     writing(){return journal?.writing()??false;},
     updateBlocked(){return journal?.updateBlocked()??true;},
     diagnostic(){return journal?.diagnostic()??null;},
+    resumeSwitch(ctx){return journal?.resumeSwitch(ctx)??false;},
+    switchContext(moveId,pointId){return journal?.switchContext(moveId,pointId)??null;},
     equipmentContext(pointId,moveId){return journal?.equipmentContext(pointId,moveId)??null;},
     trashList(){return journal?.trashList()??[];},
     restoreTrash(id){return journal?.restoreTrash(id)??Promise.resolve(false);},
