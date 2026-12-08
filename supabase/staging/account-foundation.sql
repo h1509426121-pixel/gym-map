@@ -29,7 +29,7 @@ create table easy_private.audit (
   id bigint generated always as identity primary key,
   actor_id uuid not null references easy_private.accounts(user_id),
   target_id uuid not null references easy_private.accounts(user_id),
-  action text not null check(action in ('partner_grant','partner_revoke','suspend','restore')),
+  action text not null check(action in ('partner_grant','partner_accept','partner_revoke','suspend','restore')),
   happened_at timestamptz not null default now()
 );
 alter table easy_private.accounts enable row level security;
@@ -79,7 +79,7 @@ begin
   return (select coalesce(jsonb_agg(jsonb_build_object('user_id',a.user_id,'name',a.display_name,
     'can_record_for',exists(select 1 from easy_private.partner_grants g where g.subject_id=a.user_id and g.recorder_id=auth.uid()),
     'can_record_for_me',exists(select 1 from easy_private.partner_grants g where g.recorder_id=a.user_id and g.subject_id=auth.uid())) order by a.display_name), '[]'::jsonb)
-    from easy_private.accounts a where a.active and a.user_id<>auth.uid()
+    from easy_private.accounts a where a.active and not a.must_change_password and a.user_id<>auth.uid()
     and exists(select 1 from easy_private.partner_grants g where
       (g.subject_id=a.user_id and g.recorder_id=auth.uid()) or
       (g.recorder_id=a.user_id and g.subject_id=auth.uid())));
@@ -96,6 +96,9 @@ begin
   end if;
   -- Grant creation requires the subject's one-time invite and acceptance.
   if p_allow then raise exception 'use partner invite' using errcode='42501'; end if;
+  perform 1 from easy_private.accounts where user_id=actor for update;
+  if not easy_private.caller_ready() then raise exception 'not authorized' using errcode='42501'; end if;
+  delete from easy_private.partner_invites where subject_id=actor;
   delete from easy_private.partner_grants where subject_id=actor and recorder_id=p_partner;
   if not found then return; end if;
   insert into easy_private.audit(actor_id,target_id,action) values(actor,p_partner,
@@ -142,6 +145,7 @@ begin
   if not easy_private.caller_ready() then raise exception 'not authorized' using errcode='42501'; end if;
   -- Serialize invitations for this account and retain at most one.
   perform 1 from easy_private.accounts where user_id=actor for update;
+  if not easy_private.caller_ready() then raise exception 'not authorized' using errcode='42501'; end if;
   delete from easy_private.partner_invites where subject_id=actor;
   insert into easy_private.partner_invites values(sha256(convert_to(token,'UTF8')),actor,now()+interval '10 minutes');
   return token;
@@ -155,16 +159,32 @@ begin
   if not easy_private.caller_ready() or p_token is null or length(p_token)<>72 then
     raise exception 'invalid invitation' using errcode='42501';
   end if;
+  select subject_id into subject from easy_private.partner_invites
+    where token_hash=sha256(convert_to(p_token,'UTF8')) and expires_at>now() and subject_id<>actor;
+  if subject is null then raise exception 'invalid invitation' using errcode='42501'; end if;
+  -- Lock in canonical order so acceptance cannot race account suspension.
+  perform 1 from easy_private.accounts where user_id in (actor,subject) order by user_id for update;
+  if not easy_private.caller_ready() or not easy_private.is_active(subject) then
+    raise exception 'invalid invitation' using errcode='42501';
+  end if;
   delete from easy_private.partner_invites
-    where token_hash=sha256(convert_to(p_token,'UTF8')) and expires_at>now() and subject_id<>actor
-    returning subject_id into subject;
-  if subject is null or not easy_private.is_active(subject) then raise exception 'invalid invitation' using errcode='42501'; end if;
+    where token_hash=sha256(convert_to(p_token,'UTF8')) and expires_at>now() and subject_id=subject;
+  if not found then raise exception 'invalid invitation' using errcode='42501'; end if;
   insert into easy_private.partner_grants(subject_id,recorder_id) values(subject,actor) on conflict do nothing;
-  insert into easy_private.audit(actor_id,target_id,action) values(subject,actor,'partner_grant');
+  insert into easy_private.audit(actor_id,target_id,action) values(actor,subject,'partner_accept');
 end
 $;
-revoke all on function public.easy_v2_partner_invite(),public.easy_v2_partner_accept(text) from public, anon;
-grant execute on function public.easy_v2_partner_invite(),public.easy_v2_partner_accept(text) to authenticated;
+create function public.easy_v2_partner_cancel() returns void
+language plpgsql security definer set search_path='' as $
+declare actor uuid:=auth.uid();
+begin
+  if not easy_private.caller_ready() then raise exception 'not authorized' using errcode='42501'; end if;
+  perform 1 from easy_private.accounts where user_id=actor for update;
+  delete from easy_private.partner_invites where subject_id=actor;
+end
+$;
+revoke all on function public.easy_v2_partner_invite(),public.easy_v2_partner_accept(text),public.easy_v2_partner_cancel() from public, anon;
+grant execute on function public.easy_v2_partner_invite(),public.easy_v2_partner_accept(text),public.easy_v2_partner_cancel() to authenticated;
 revoke all on function public.easy_v2_me() from public, anon;
 revoke all on function public.easy_v2_partners() from public, anon;
 revoke all on function public.easy_v2_partner_set(uuid,boolean) from public, anon;
