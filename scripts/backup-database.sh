@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Easy Pro: encrypted, off-site PostgreSQL logical backup.
+# Run from a trusted host with PostgreSQL client 17+ and age installed.
+# Configure libpq PGSERVICE/PGPASSFILE (0600) outside the repo.
+# Set EASY_BACKUP_DIR to a dedicated, mounted independent storage directory,
+# EASY_BACKUP_AGE_RECIPIENT to the recovery operator's age PUBLIC recipient,
+# and create .easy-pro-backup-target in that directory after verifying it.
+# Keep the age PRIVATE identity offline, separate from the backup writer.
+# Schedule this script daily via the trusted host's scheduler. Do not commit
+# dumps, credentials, or identities, or put this directory in the web root.
+# This is a database logical backup, NOT a complete Supabase project backup:
+# Storage objects, project settings, external secrets and role definitions
+# need separately secured backups. Never restore directly to production.
+set -euo pipefail
+umask 077
+: "${PGSERVICE:?Configure a read-only backup connection service}"
+: "${EASY_BACKUP_DIR:?Set an independently mounted backup directory}"
+: "${EASY_BACKUP_AGE_RECIPIENT:?Set the age public recipient}"
+[[ "$EASY_BACKUP_DIR" = /* && -d "$EASY_BACKUP_DIR" && -f "$EASY_BACKUP_DIR/.easy-pro-backup-target" ]] || {
+  echo "Backup target missing or not explicitly initialized" >&2; exit 1;
+}
+for cmd in pg_dump age sha256sum mktemp date mv psql; do
+  command -v "$cmd" >/dev/null || { echo "Missing $cmd" >&2; exit 1; }
+done
+# Connect with TLS verification, use the session/direct endpoint (not transaction pooler).
+export PGSSLMODE=verify-full
+export PGCONNECT_TIMEOUT=15
+server_version="$(psql -XAt -v ON_ERROR_STOP=1 -c 'show server_version_num')"
+[[ "$server_version" =~ ^[0-9]+$ ]] || exit 1
+dump_version="$(pg_dump --version | sed -E 's/.* ([0-9]+)(\..*)?$/\1/')"
+[[ "$dump_version" =~ ^[0-9]+$ ]] && (( dump_version >= server_version / 10000 )) || {
+  echo "pg_dump client is older than the database" >&2; exit 1;
+}
+stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+work="$(mktemp -d "$EASY_BACKUP_DIR/.easy-pro-incomplete.XXXXXXXX")"
+trap 'rm -rf -- "$work"' EXIT
+# pg_dump uses a consistent transaction snapshot. Encrypt in the pipeline:
+# no unencrypted dump is written to disk. pipefail rejects partial dumps.
+pg_dump --format=custom --compress=6 --lock-wait-timeout=10s |
+  age --encrypt --recipient "$EASY_BACKUP_AGE_RECIPIENT" > "$work/database.dump.age"
+[[ -s "$work/database.dump.age" ]]
+(
+  cd "$work"
+  printf 'format=easy-pro-postgres-logical-v1\ncreated_utc=%s\npostgres_server_version=%s\nrestore_test=not_run\n' "$stamp" "$server_version" > manifest.txt
+  sha256sum database.dump.age manifest.txt > SHA256SUMS
+  sha256sum -c SHA256SUMS
+)
+# Publish only complete encrypted packages; unique target names avoid overwrite.
+final="$EASY_BACKUP_DIR/easy-pro-$stamp-${work##*.}"
+[[ ! -e "$final" ]]
+mv -- "$work" "$final"
+trap - EXIT
+printf 'Encrypted backup written: %s\n' "$final"
+# Recovery drill (isolated disposable PostgreSQL/Supabase environment):
+# 1. sha256sum -c SHA256SUMS
+# 2. age -d -i /secure/offline-identity database.dump.age | pg_restore --list
+# 3. Follow the Supabase logical restore guide for managed schemas/roles,
+#    then verify auth, account isolation, row counts, sequence and sync cursors.
+#    A successful archive listing is NOT a successful database restore.
+# 4. Record drill date/result separately; only then mark recovery verified.
+# See https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore
+# Retention must be configured on the independent destination, with versioning
+# or immutable retention and a separate offline copy. This script never prunes.
