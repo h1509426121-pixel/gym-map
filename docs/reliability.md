@@ -15,3 +15,8 @@ Do not uninstall or clear app data. Use settings diagnostic and local JSON expor
 
 ## Approved stage 01 workflow
 See docs/release-automation.md. Existing signing and Pages procedures are replaced only once the owner configures protected environments and exact public verification succeeds. Native source validation may still build unsigned APKs. No independent users until Auth/RLS isolation. Later schema and synchronization design follows the approved UUID, soft-delete and LWW timestamp rules; no migration in this stage.
+
+## Stage 1A — 3.8.12 candidate
+- Existing independent date contexts and frozen strength/sport snapshots retained. A midnight rollover now returns to today, leaving historical drafts in their original keys. Historical re-entry must be explicit. Today/map/tab navigation clears backfill; recording transitions refuse writes in progress. The amber warning is outside the content scroller. Nutrition changes person with today as its default.
+- Restore accessibility pinch zoom outside the custom SVG map; include the action dock in EasyViewport ownership. Extend 360x740 regression and date/zoom assertions. The current product has no rest countdown feature; no timer UI is reintroduced in this candidate.
+- Release verifier waits for the originating main run to finish, eliminating the independent verifier's premature failure when automatic promotion is still running. No schema or cloud data changes. Full PR regression required; local GitHub clone unavailable due sandbox DNS.

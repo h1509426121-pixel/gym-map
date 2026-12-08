@@ -118,7 +118,7 @@ try{
   await ctx.close();
  }
  // Dynamic viewport contract: real metric/foldout/select clicks; no document, shell or main scrolling.
- for(const [width,height] of [[320,640],[360,800],[390,844],[430,932],[360,480]]){
+ for(const [width,height] of [[320,640],[360,740],[360,800],[390,844],[430,932],[360,480]]){
   await checked('viewport ownership '+width+'x'+height,async()=>{
    const ctx=await context(ROOT,width,height),page=await ctx.newPage();page.setDefaultTimeout(10000);const errors=[];page.on('pageerror',e=>errors.push(e.message));
    try{
@@ -126,6 +126,8 @@ try{
     const snapshot=()=>page.evaluate(()=>{const q=s=>document.querySelector(s),r=s=>{const b=q(s).getBoundingClientRect();return [b.top,b.bottom,b.height]};return {root:[window.scrollY,document.documentElement.scrollTop,document.body.scrollTop,q('.app').scrollTop,q('.main').scrollTop,q('.journal').scrollTop],app:r('.app'),header:r('.header'),footer:r('.app>.view-switch'),content:r('#journal-scroll'),scroll:q('#journal-scroll').scrollTop,max:q('#journal-scroll').scrollHeight-q('#journal-scroll').clientHeight,keyboard:q('.app').dataset.keyboard,viewport:visualViewport.height,top:visualViewport.offsetTop};});
     const stable=async label=>{await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));const s=await snapshot();assert.ok(s.root.every(x=>Math.abs(x)<=1),label+' root moved '+JSON.stringify(s));assert.ok(Math.abs(s.app[0]-s.top)<=2&&Math.abs(s.app[2]-s.viewport)<=2,label+' shell outside viewport '+JSON.stringify(s));assert.ok(s.content[2]>20,label+' content collapsed '+JSON.stringify(s));assert.ok(s.scroll>=0&&s.scroll<=s.max+1,label+' scroll exceeds bounds');if(s.keyboard!=='true'){assert.ok(s.footer[2]>0&&s.footer[1]<=s.app[1]+1&&s.app[1]-s.footer[1]<24,label+' footer missing '+JSON.stringify(s));assert.ok(s.content[1]<=s.footer[0]+1,label+' content overlaps footer');}return s;};
     const before=await stable('initial');
+    const zoom=await page.evaluate(()=>({body:getComputedStyle(document.body).touchAction,main:getComputedStyle(document.querySelector('.main')).touchAction,scroll:getComputedStyle(document.querySelector('.journal-scroll')).touchAction,meta:document.querySelector('meta[name=viewport]').content}));
+    assert.ok([zoom.body,zoom.main,zoom.scroll].every(x=>x.includes('pinch-zoom')||x==='auto'||x==='manipulation'),'accessibility pinch zoom blocked: '+JSON.stringify(zoom));assert.ok(!/user-scalable=no|maximum-scale=1(?:,|$)/.test(zoom.meta));
     for(const metric of ['energy','protein','carb','fat']){
      await page.locator('#health-summary [data-metric="'+metric+'"]').click();
      assert.equal(await page.locator('#health-food-details').evaluate(d=>d.open),true);
@@ -255,7 +257,11 @@ try{
    await openSport();assert.equal(await el('journal-sport-name').inputValue(),'羽毛球','original draft after switching people and reloading');assert.equal(await el('journal-sport-duration').inputValue(),'35');assert.equal(await el('journal-sport-note').inputValue(),'甲的独立草稿');
    await el('journal-close-sport').click();await leaveEntry(page);
    await switchView(page,'data');await expand(page,'#journal-calendar-wrap');await selectValue(page,'journal-calendar-year','2020');await selectValue(page,'journal-calendar-month','1');await page.locator('#journal-calendar-days [data-calendar-day="2020-01-01"]').click();
-   await el('journal-backfill').click();await openSport();assert.equal(await el('journal-sport-name').inputValue(),'');
+   await el('journal-backfill').click();
+   assert.equal(await el('journal-backfill-warning').evaluate(e=>e.parentElement.id),'journal','persistent banner belongs outside the content scroller');
+   assert.equal(await el('journal-backfill-warning').isVisible(),true);
+   await el('easy-training-today').click();assert.equal(await el('journal-backfill-warning').isVisible(),false,'today explicitly clears backfill');
+   await switchView(page,'data');await el('journal-backfill').click();await openSport();assert.equal(await el('journal-sport-name').inputValue(),'');
    assert.match(await el('journal-save-sport').textContent(),/补记到/);await el('journal-sport-name').fill('快走');await el('journal-save-sport').click();
    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sports.some(x=>x.profileId==='fixture-a'&&x.day==='2020-01-01'&&x.sportName==='快走'));
    await el('journal-exit-backfill').click();assert.equal(await el('journal-backfill-warning').isVisible(),false);await switchView(page,'journal');await openSport();assert.equal(await el('journal-sport-name').inputValue(),'羽毛球','today draft after explicitly exiting historical backfill');

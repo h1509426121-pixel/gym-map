@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f3f5f9">
-  <meta name="easy-pro-version" content="3.8.11">
+  <meta name="easy-pro-version" content="3.8.12">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -26,7 +26,7 @@
 <script>
 // Single viewport owner. Never scroll the document, app shell, main or journal wrapper.
 window.EasyViewport=(()=>{
- const scrollers='.journal-scroll,.map-panel,.easy-settings-scroll,.ep-choice-list,#details,.journal-picker,.ep-question-dialog,.ep-choice-dialog';
+ const scrollers='.journal-scroll,.journal-entry-dock,.map-panel,.easy-settings-scroll,.ep-choice-list,#details,.journal-picker,.ep-question-dialog,.ep-choice-dialog';
  const editable='input:not([type]),input[type=text],input[type=number],input[type=search],input[type=email],input[type=tel],input[type=url],input[type=password],textarea,[contenteditable=true]';
  let app=null,queued=false,lastWidth=0,restHeight=0,lastHeight=0,lastTop=0,lastInput=null;
  function ownerFor(target){return target?.closest(scrollers)||null;}
@@ -668,7 +668,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
   font-size: .75rem;
   line-height: 1.35;
 }
-.details-content { overflow: auto; padding: 7px 13px 8px; touch-action: pan-y; }
+.details-content { overflow: auto; padding: 7px 13px 8px; touch-action:pan-y pinch-zoom; }
 .details-cue { display: grid; gap: 3px; margin: 8px 0 0; font-size: .875rem; line-height: 1.45; color: #263544; }
 .details-cue span:empty { display: none; }
 .details-more { margin-top: 3px; font-size: .875rem; }
@@ -746,7 +746,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 .journal-calendar-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; padding-top: 8px; font-size: .75rem; color: var(--muted); }
 .journal-calendar-legend span:first-child { color: var(--accent); }
 .journal-calendar-legend .legend-sport { color: #196b4b; }
-.journal-calendar, #journal-history, .journal-trend-content, .measure-chart, .journal-entry .journal-card-head, .plan-day-body { touch-action: pan-y; }
+.journal-calendar, #journal-history, .journal-trend-content, .measure-chart, .journal-entry .journal-card-head, .plan-day-body { touch-action:pan-y pinch-zoom; }
 .journal-history-day { margin-top: 11px; }
 .journal-history-day .journal-actions { margin-left: auto; }
 .journal-step { min-width: 40px; padding: 6px 10px; font-size: 1.15rem; line-height: 1; }
@@ -1477,7 +1477,7 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
 .app>.view-switch{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.app>.view-switch button{font-size:.75rem;min-height:48px}
 .easy-training-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--soft);border-radius:var(--ep-radius);padding:3px}.easy-training-tabs button{border:0;border-radius:9px;background:transparent;min-height:44px;color:var(--muted);font-size:.875rem;font-weight:600}.easy-training-tabs button[aria-pressed=true]{background:var(--surface);color:var(--accent)}
 #view-map{display:flex;align-items:center;justify-content:center;gap:4px;min-width:44px;min-height:44px;border:0;background:transparent;color:var(--accent);font-size:.75rem;padding:4px}#view-map svg{width:20px;height:20px}#easy-map-back{min-height:44px;white-space:nowrap}.app[data-primary=training] .journal-toolbar{display:none}.app[data-primary=training] .journal-day-head{padding-top:0}
-.main,.journal-scroll,.plan-week-strip,.journal-history-day,.health-date-line{touch-action:pan-y}.journal-calendar,.journal-trend-content,.measure-chart{touch-action:pan-y}.app[data-primary=map] .main{touch-action:auto}#map{touch-action:none}
+.main,.journal-scroll,.plan-week-strip,.journal-history-day,.health-date-line{touch-action:pan-y pinch-zoom}.journal-calendar,.journal-trend-content,.measure-chart{touch-action:pan-y pinch-zoom}.app[data-primary=map] .main{touch-action:auto}#map{touch-action:none}
 .easy-title-row h1#easy-page-title{font-size:var(--ep-title);letter-spacing:0;font-weight:700}.journal h2{font-size:var(--ep-panel);letter-spacing:0;font-weight:650}.journal h3{font-size:1rem;font-weight:650}.journal-history-meta{font-size:var(--ep-secondary);font-weight:400}.journal-card,.journal-plan-banner{border-radius:var(--ep-radius)}.plan-move-label strong,.plan-move-info strong{font-size:var(--ep-text);font-weight:600}.plan-week-char{font-size:.8125rem;font-weight:650;letter-spacing:0} .plan-week-sub{font-size:.8125rem;white-space:normal;overflow-wrap:anywhere;line-height:1.2}.plan-week-tab{gap:3px;min-height:54px;padding-inline:1px}.plan-week-recorded{position:absolute;right:-4px;top:-2px;width:4px;height:4px}.plan-week-char::after{content:none!important}
 .history-fold{padding:8px 0;border-bottom:1px solid var(--line)}.history-fold-title,.measure-row-title{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;font-weight:650;gap:6px;list-style:none} .history-fold-title::after,.measure-row-title::after{content:'';color:var(--muted);font-size:inherit}.history-fold[open]>.history-fold-title::after,.measure-row[open]>.measure-row-title::after{transform:rotate(135deg)}.history-fold-title::-webkit-details-marker,.measure-row-title::-webkit-details-marker{display:none}.history-fold .journal-history-group-head{align-items:center}.history-fold .journal-set-list{margin-top:4px}.history-fold .journal-history-row-menu>summary{font-size:.875rem}.history-fold .journal-actions button{min-height:44px}.measure-row{display:block}.measure-row>.journal-actions{margin-top:6px}.plan-edit-move-row{grid-template-columns:62px minmax(0,1fr) auto}.plan-edit-move-row strong{grid-column:1/-1}.plan-edit-move-row input{min-width:0;width:100%}
 button:active:not(:disabled){filter:brightness(.94)}button,summary{-webkit-tap-highlight-color:transparent}input,select,textarea{max-width:100%}.health-metric[data-empty=true]{min-height:44px}.health-more>details{margin-block:4px}.health-more>details>summary{min-height:44px}.plan-note-panel>summary{min-height:44px}
@@ -1622,9 +1622,9 @@ progress::-webkit-progress-value{transition:width 200ms var(--ep-ease)}progress:
 html,body{overscroll-behavior:none;max-width:100%;background:var(--bg-canvas);-webkit-text-size-adjust:100%}
 .app,.main,.journal,.journal-scroll{min-width:0;min-height:0}
 .app,.main{overflow:hidden}.journal-scroll{overflow-x:hidden;overflow-y:auto;padding-bottom:24px;scroll-padding-bottom:24px}
-.main,.journal-scroll,.header,.view-switch,dialog{touch-action:pan-y}
+.main,.journal-scroll,.header,.view-switch,dialog{touch-action:pan-y pinch-zoom}
 button,summary,.ep-select-trigger{touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-#map{touch-action:none;-webkit-touch-callout:none}.app[data-primary=map] .main{touch-action:pan-y}
+#map{touch-action:none;-webkit-touch-callout:none}.app[data-primary=map] .main{touch-action:pan-y pinch-zoom}
 /* The day summary and its action are ordinary flow content, not isolated paint layers. */
 .easy-training-tabs button[aria-pressed=true],.journal-tabs button[aria-pressed=true]{background:var(--surface)!important;color:var(--accent-link);font-weight:600}.ep-segment::before{display:none}
 #journal-plan-banner{padding-bottom:8px;overflow:visible}.plan-next-move{min-height:48px;flex-shrink:0;margin-bottom:12px}
@@ -1636,14 +1636,14 @@ button,summary,.ep-select-trigger{touch-action:manipulation;user-select:none;-we
 .ep-choice-dialog[open]{display:flex;flex-direction:column;gap:8px}.ep-choice-dialog::backdrop{background:var(--overlay)}
 .ep-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}.ep-dialog-head h2{font-size:1.125rem;margin:0;overflow-wrap:anywhere}
 .ep-choice-search{width:100%;min-height:44px;border:0;border-radius:8px;background:var(--soft);padding:8px 12px;flex:none;color:var(--ink)}
-.ep-choice-list{overflow:auto;min-height:0;overscroll-behavior:contain;touch-action:pan-y}.ep-choice-option{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:48px;text-align:left;padding:10px 8px;border:0;border-bottom:1px solid var(--border-subtle);background:transparent;color:var(--ink);white-space:normal;line-height:1.5}.ep-choice-option>span:first-child{min-width:0;overflow-wrap:anywhere}.ep-choice-option[aria-pressed=true]{color:var(--accent-link);background:var(--accent-soft);border-radius:8px}.ep-choice-check{flex:none;width:24px;text-align:center;font-weight:700}.ep-choice-empty{padding:12px;color:var(--muted)}
+.ep-choice-list{overflow:auto;min-height:0;overscroll-behavior:contain;touch-action:pan-y pinch-zoom}.ep-choice-option{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:48px;text-align:left;padding:10px 8px;border:0;border-bottom:1px solid var(--border-subtle);background:transparent;color:var(--ink);white-space:normal;line-height:1.5}.ep-choice-option>span:first-child{min-width:0;overflow-wrap:anywhere}.ep-choice-option[aria-pressed=true]{color:var(--accent-link);background:var(--accent-soft);border-radius:8px}.ep-choice-check{flex:none;width:24px;text-align:center;font-weight:700}.ep-choice-empty{padding:12px;color:var(--muted)}
 .journal-picker[open],.easy-app-settings[open]{max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 16px);overscroll-behavior:contain}
 @media(max-height:500px){.ep-choice-dialog{max-height:90dvh}.journal-scroll{padding-bottom:32px}}
 
 .ep-question-dialog{width:min(calc(100% - 32px),28rem);max-width:none;max-height:85dvh;overflow:auto;border:1px solid var(--border-subtle);border-radius:16px;background:var(--surface);color:var(--ink);padding:20px}.ep-question-dialog h2{margin:0 0 12px;font-size:1.125rem}.ep-question-dialog p{line-height:1.6;overflow-wrap:anywhere;margin:0 0 16px}.ep-question-dialog::backdrop{background:var(--overlay)}.ep-question-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.ep-question-actions button{min-height:44px}.ep-danger-confirm{background:var(--color-danger)!important;color:#fff!important}
 
-/* Preserve local horizontal scrollers while preventing whole-page pinch zoom. */
-html,body{touch-action:pan-x pan-y}.ep-choice-dialog,.ep-question-dialog{touch-action:pan-y}.ep-native-select:focus{outline:none!important}
+/* Preserve browser accessibility pinch zoom outside the custom SVG map. */
+html,body{touch-action:pan-x pan-y pinch-zoom}.ep-choice-dialog,.ep-question-dialog{touch-action:pan-y pinch-zoom}.ep-native-select:focus{outline:none!important}
 
 /* 3.8.2 — training screen: one scroll region and mutually exclusive action docks. */
 .journal{grid-template-rows:minmax(0,1fr) auto auto;min-block-size:0}
@@ -1730,6 +1730,12 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:no
 .journal>.journal-entry-dock{max-height:45%;overflow-y:auto;overscroll-behavior:contain}
 dialog[open].journal-picker,dialog[open].easy-app-settings,dialog[open].ep-choice-dialog,dialog[open].ep-question-dialog{max-height:calc(var(--ep-viewport-height,100dvh) - 16px);overscroll-behavior:contain}
 @media(max-height:500px){.app{gap:4px}.app>.header{gap:2px;padding-block:0}.easy-title-row{min-height:44px}.app>.view-switch{padding-top:0}.app>.main{min-height:0;flex:1 1 0}}
+
+/* Stage 1A: persistent date warning and the existing single viewport owner. */
+.journal>.journal-backfill-warning{flex:0 0 auto;min-width:0;margin:0 0 4px;line-height:1.35}
+.journal>.journal-backfill-warning strong{min-width:0;overflow-wrap:anywhere}
+.journal>.journal-backfill-warning button{flex:none}
+.journal>.journal-entry-dock{scroll-padding-block:8px;overscroll-behavior:contain}
   </style>
 </head>
 <body>
@@ -5657,7 +5663,7 @@ dialog[open].journal-picker,dialog[open].easy-app-settings,dialog[open].ep-choic
     function finishRecording(){
       if(savingSet||savingSport||pendingCount)return false;
       if(journalDate===localDate()&&profileId)writeConvenience(contextKey(),{active:false});
-      const origin=recordReturn;recordReturn=null;movementId='';sourceId='';selectedSet=null;recordContext=null;backfillMode=false;journalDate=localDate();residentIds=[];clearSportForm();if(origin?.profileId===profileId&&origin.pane!=='log')showPane(origin.pane);resetChoice();const pos=origin?.profileId===profileId?origin.scroll:0;requestAnimationFrame(()=>{scroll.scrollTop=pos||0;});return true;
+      const origin=backfillMode?null:recordReturn;recordReturn=null;movementId='';sourceId='';selectedSet=null;recordContext=null;backfillMode=false;journalDate=localDate();residentIds=[];clearSportForm();if(origin?.profileId===profileId&&origin.pane!=='log')showPane(origin.pane);resetChoice();const pos=origin?.profileId===profileId?origin.scroll:0;requestAnimationFrame(()=>{scroll.scrollTop=pos||0;});return true;
     }
     function restoreUndo(){
       const info=readConvenience()[undoKey()];
@@ -5690,6 +5696,7 @@ dialog[open].journal-picker,dialog[open].easy-app-settings,dialog[open].ep-choic
     let statusTimer;
     let pendingCount = 0;
     let savingSet = false;
+    const isSaving=()=>Boolean(savingSet||savingSport||pendingCount);
     let persistQueue = Promise.resolve();
 
     element.innerHTML = `
@@ -5979,6 +5986,8 @@ dialog[open].journal-picker,dialog[open].easy-app-settings,dialog[open].ep-choic
     scroll.id = 'journal-scroll';
     scroll.append(...element.childNodes);
     element.append(scroll);
+    // Backfill context is fixed above the content scroll owner, not inside it.
+    element.insertBefore(scroll.querySelector('#journal-backfill-warning'),scroll);
     const planStartDock = node('div', 'ep-plan-start-dock');
     planStartDock.hidden = true;
     element.append(planStartDock);
@@ -6428,7 +6437,7 @@ dialog[open].journal-picker,dialog[open].easy-app-settings,dialog[open].ep-choic
         if(!available){root.hidden=true;return;}
         root.hidden=pane!=='health';
         const id=person().id;
-        if(id!==active){if(active)healthViews.set(active,healthDate);active=id;healthDate=resetDate?localDate():healthViews.get(id)||localDate();state=load();lastToday=localDate();el('day').max=localDate();el('day').value=healthDate;el('person').textContent=person().name;fillSettings();restoreFields(profileDrafts.get(active));if(profileDrafts.has(active)){el('nutrition-settings').open=true;el('settings').open=true;}loadDay();history();if(!storageOk)message('本地记录无法读取，已暂停写入。',true);else message('');}
+        if(id!==active){if(active)healthViews.set(active,healthDate);active=id;healthDate=localDate();state=load();lastToday=localDate();el('day').max=localDate();el('day').value=healthDate;el('person').textContent=person().name;fillSettings();restoreFields(profileDrafts.get(active));if(profileDrafts.has(active)){el('nutrition-settings').open=true;el('settings').open=true;}loadDay();history();if(!storageOk)message('本地记录无法读取，已暂停写入。',true);else message('');}
         else {el('day').max=localDate();el('person').textContent=person().name;if((resetDate&&healthDate!==localDate())||(healthDate===lastToday&&lastToday!==localDate())){healthDate=localDate();el('day').value=healthDate;loadDay();history();}lastToday=localDate();renderTargets();}
       }
       el('profile').addEventListener('submit',e=>{
@@ -6626,21 +6635,21 @@ dialog[open].journal-picker,dialog[open].easy-app-settings,dialog[open].ep-choic
       weekProgress: weekProgressFor,
       canonicalMove: id=>aliases.get(id)??id,
       onStartMove(moveId, pointId, recordDate = localDate()) {
-        if (recordDate > localDate()) return;
+        if (isSaving() || !GymRecordCore.validDate(recordDate) || recordDate > localDate()) return;
         recordReturn={profileId,pane,scroll:scroll.scrollTop};showPane('log');
         journalDate = recordDate;
         backfillMode = journalDate < localDate();
         chooseMovement(moveId, pointId || undefined);
       },
       onOpenLog(recordDate = localDate()) {
-        if (recordDate > localDate()) return;
+        if (isSaving() || !GymRecordCore.validDate(recordDate) || recordDate > localDate()) return;
         showPane('log');
         changeDate(recordDate, recordDate === localDate());
         pickerPoint = null;
         if (canRecord()) openPicker();
       },
       onOpenSport(suggestedName, recordDate = localDate()) {
-        if (recordDate > localDate()) return;
+        if (isSaving() || !GymRecordCore.validDate(recordDate) || recordDate > localDate()) return;
         showPane('log');
         changeDate(recordDate, recordDate === localDate());
         openSportForm(suggestedName);
@@ -7711,7 +7720,8 @@ dialog[open].journal-picker,dialog[open].easy-app-settings,dialog[open].ep-choic
       if (pane === next || savingSet || savingSport || pendingCount) return;
       viewPositions.set(positionKey(),scroll.scrollTop);
       saveTrainingContext();
-      if(pane==='log'){if(journalDate===localDate()&&profileId)writeConvenience(contextKey(),{active:false});journalDate=localDate();backfillMode=false;selectedSet=null;recordContext=null;movementId='';sourceId='';residentIds=[];clearSportForm();}
+      if(pane==='log'){if(journalDate===localDate()&&profileId)writeConvenience(contextKey(),{active:false});journalDate=localDate();backfillMode=false;selectedSet=null;recordContext=null;recordReturn=null;movementId='';sourceId='';residentIds=[];clearSportForm();}
+      get('backfill-warning').hidden=true;
       pane = next;
       element.dataset.pane=pane;
       for (const [key, panel] of [['log', 'log'], ['plan', 'plan-panel'], ['history', 'history-panel'], ['measurements', 'measurements'], ['health', 'health']]) {
@@ -7775,8 +7785,10 @@ dialog[open].journal-picker,dialog[open].easy-app-settings,dialog[open].ep-choic
       const today = localDate();
       if (backfillMode || journalDate === today) return false;
       // Normal recording cannot silently turn into a past-date write.
-      if (savingSet || savingSport) return false;
-      if(pane==='log'&&(movementId||sportContext)){backfillMode=true;if(recordContext)freezeRecordContext();if(sportContext){sportContext=GymRecordCore.sportContext(sportContext.profileId,sportContext.day,'backfill',sportContext.formKey,sportContext.editingId,sportContext.editingRevision);renderSportContext();}render();feedback('日期已跨天，当前记录仍归属 '+dateLabel(journalDate)+'。可返回今天后继续。');return true;}
+      if (isSaving()) return false;
+      // Crossing midnight is NOT explicit consent to backfill. Old drafts remain
+      // in their original composite keys, recoverable by deliberately reopening that date.
+      if(pane==='log'&&(movementId||sportContext)){journalDate=today;backfillMode=false;selectedSet=null;recordContext=null;recordReturn=null;movementId='';sourceId='';residentIds=[];clearSportForm();resetChoice();feedback('日期已跨天，已返回今天。昨日草稿仍保留，请从历史页主动补记。');return true;}
       journalDate = today;
       selectedSet=null;movementId='';sourceId='';
       resetChoice();
@@ -7784,7 +7796,7 @@ dialog[open].journal-picker,dialog[open].easy-app-settings,dialog[open].ep-choic
     }
 
     function edit(set) {
-      if(savingSet||savingSport)return;showPane('log');journalDate=set.day;backfillMode=set.day<localDate();selectedSet=set;
+      if(isSaving()||!canRecord()||set.profileId!==profileId||!GymRecordCore.validDate(set.day)||set.day>localDate())return;showPane('log');journalDate=set.day;backfillMode=set.day<localDate();selectedSet=set;
       movementId = set.movementId;
       sourceId = pointIdOf(set);
       deleteId = null;
@@ -8036,7 +8048,7 @@ dialog[open].journal-picker,dialog[open].easy-app-settings,dialog[open].ep-choic
       if (set) edit(set);
     });
     controls['show-log'].addEventListener('click', () => {
-      if(savingSet||savingSport)return;if(pane==='log'&&!viewingArchived&&!backfillMode&&!selectedSet)return;
+      if(isSaving())return;if(pane==='log'&&!viewingArchived&&!backfillMode&&!selectedSet)return;
       if (viewingArchived) selectProfile(activeProfiles()[0]?.id ?? '');
       showPane('log');
       journalDate=localDate();backfillMode=false;
@@ -8109,7 +8121,7 @@ dialog[open].journal-picker,dialog[open].easy-app-settings,dialog[open].ep-choic
     });
     get('sport-form').addEventListener('submit', async event => {
       event.preventDefault();
-      if (savingSport || pendingCount || !canRecord()) return;
+      if (isSaving() || pane!=='log' || !canRecord()) return;
       if(updateToday())return;
       const ctx=sportContext;
       const contextError=GymRecordCore.sportContextError(ctx,profileId,journalDate,localDate());
@@ -8217,7 +8229,7 @@ dialog[open].journal-picker,dialog[open].easy-app-settings,dialog[open].ep-choic
       }
     });
     get('backfill').addEventListener('click', () => {
-      if (!canRecord() || !historyDate.startsWith(calendarMonth) || historyDate > localDate()) return;
+      if (isSaving() || !canRecord() || !GymRecordCore.validDate(historyDate) || !historyDate.startsWith(calendarMonth) || historyDate > localDate()) return;
       const target=historyDate;
       showPane('log');journalDate=target;backfillMode=target<localDate();
       resetChoice();
@@ -8340,7 +8352,7 @@ dialog[open].journal-picker,dialog[open].easy-app-settings,dialog[open].ep-choic
         return;
       }
       const oldSet = selectedSet;
-      if(ctx.actorId!==profileId||ctx.exerciseId!==movementId||ctx.equipmentId!==sourceId||ctx.editingSetId!==(oldSet?.id||null)||ctx.editingRevision!==(oldSet?.updatedAt||null)||(oldSet&&(oldSet.profileId!==ctx.actorId||oldSet.day!==ctx.localDate||oldSet.movementId!==ctx.exerciseId))){
+      if(ctx.actorId!==profileId||ctx.localDate!==journalDate||ctx.mode!==(backfillMode?'backfill':'normal')||ctx.exerciseId!==movementId||ctx.equipmentId!==sourceId||ctx.editingSetId!==(oldSet?.id||null)||ctx.editingRevision!==(oldSet?.updatedAt||null)||(oldSet&&(oldSet.profileId!==ctx.actorId||oldSet.day!==ctx.localDate||oldSet.movementId!==ctx.exerciseId))){
         resetChoice();
         feedback('训练人、日期或动作已切换，请重新打开该组编辑。', true);
         return;
@@ -8577,7 +8589,7 @@ dialog[open].journal-picker,dialog[open].easy-app-settings,dialog[open].ep-choic
 
     controls.history.addEventListener('click', async event => {
       const button = event.target.closest('button');
-      if (!button) return;
+      if (!button || isSaving()) return;
       if (button.dataset.showTrend) {
         showTrend(button.dataset.showTrend);
         return;
@@ -9095,7 +9107,7 @@ dialog[open].journal-picker,dialog[open].easy-app-settings,dialog[open].ep-choic
             get('report-range').value=s.reportRange;get('report-custom').hidden=s.reportRange!=='custom';
             get('report-start').value=s.reportStart||'';get('report-end').value=s.reportEnd||'';
           }
-        }else if(s.pane==='plan'){plans.restore?.(s.plan);}else if(s.pane==='log'){journalDate=GymRecordCore.validDate(s.journalDate)&&s.journalDate<=localDate()?s.journalDate:localDate();backfillMode=Boolean(s.backfillMode&&journalDate<localDate());resetChoice();}
+        }else if(s.pane==='plan'){plans.restore?.(s.plan);}else if(s.pane==='log'){journalDate=localDate();backfillMode=false;recordReturn=null;resetChoice();}
         render();requestAnimationFrame(()=>{scroll.scrollTop=Number(s.scroll)||0;});
       },
       finishRecording,
@@ -9108,14 +9120,14 @@ dialog[open].journal-picker,dialog[open].easy-app-settings,dialog[open].ep-choic
       },
       writing(){return Boolean(savingSet||savingSport||pendingCount);},
       open(record, moveId, recordDay) {
-        if(savingSet||savingSport)return;refresh();
+        if(isSaving())return;refresh();
         if (record) {
           if (viewingArchived) selectProfile(activeProfiles()[0]?.id ?? '');
           const moves = linkedMoves.get(record.id) ?? [];
           pickerPoint = moves.length ? record : null;
           showPane('log');
           const today = localDate();
-          journalDate = recordDay && recordDay < today ? recordDay : today;
+          journalDate = GymRecordCore.validDate(recordDay) && recordDay < today ? recordDay : today;
           backfillMode = journalDate < today;
           sourceId = record.id;
           movementId = moves.some(move => move.id === moveId) ? moveId
@@ -9764,8 +9776,8 @@ dialog[open].journal-picker,dialog[open].easy-app-settings,dialog[open].ep-choic
   let mapOrigin=null;const mapPointers=new Set();
   function setView(showJournal, item, moveId, recordDay, destination) {
     if(GymJournal.writing())return;
-    if(showJournal&&destination&&!item&&activeView==='journal'&&GymJournal.navigationState().pane===destination)return;
-    if(!showJournal&&activeView==='journal'){mapOrigin=GymJournal.captureUpdateState();if(GymJournal.navigationState().recording)GymJournal.finishRecording();}
+    if(showJournal&&destination&&!item&&activeView==='journal'&&GymJournal.navigationState().pane===destination&&!(destination==='log'&&GymJournal.navigationState().backfillMode))return;
+    if(!showJournal&&activeView==='journal'){mapOrigin=GymJournal.captureUpdateState();if(GymJournal.navigationState().recording||GymJournal.navigationState().backfillMode)GymJournal.finishRecording();}
     hideSearchResults();
     activeView=showJournal?'journal':'map';
     mapPanel.hidden=showJournal;
