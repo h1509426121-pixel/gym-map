@@ -452,7 +452,8 @@ try{
      await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
     };
     const cBox=await page.locator('#details .details-content').boundingBox();
-    await touchSwipe(Math.round(cBox.x+cBox.width/2),Math.round(cBox.y+40),Math.round(cBox.x+cBox.width/2),Math.round(cBox.y+120));
+    const yStart=Math.round(cBox.y+Math.min(30,cBox.height*.25)), yEnd=Math.round(cBox.y+Math.min(cBox.height-15,110));
+    await touchSwipe(Math.round(cBox.x+cBox.width/2),yStart,Math.round(cBox.x+cBox.width/2),yEnd);
     assert.equal(await el('details').isVisible(),true);
 
     // Direct entry from machine details after choosing action, then return to map.
@@ -462,7 +463,8 @@ try{
     await switchView(page,'map');
 
     // Horizontal touch swipe on .details-heading steps to the next machine cleanly when multiple items exist.
-    await page.locator('#category-filters button').nth(1).click();
+    await page.locator('#category-filters button[data-category]').nth(1).click();
+    await el('map-filter-list').click();
     await page.locator('#search-results button[data-equipment-id]').first().click();
     const beforeId=await page.locator('#map .is-selected').getAttribute('id');
     const hBox=await page.locator('#details .details-heading > div').boundingBox();
