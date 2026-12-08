@@ -1725,3 +1725,8 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 .ep-delight-pref label{display:flex;align-items:center;min-height:var(--ep-tap);cursor:pointer}
 #easy-delight{width:22px;height:22px;accent-color:var(--accent-primary);margin:0}
 @media(prefers-reduced-motion:reduce){.ep-delight-layer{display:none!important}}
+
+/* Contextual map: one map, all machines still interactive. */
+.category-outline.smart-alternative{stroke:#31876b;fill:#31876b;fill-opacity:.08;stroke-dasharray:6 4}
+.category-outline.smart-current{stroke:var(--accent-primary);fill:var(--accent-primary);fill-opacity:.20;stroke-width:3px}
+#journal-source-label:not([hidden]){color:var(--accent-link)}

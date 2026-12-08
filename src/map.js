@@ -27,6 +27,7 @@
   let activeCategory = '';
   let selectedMoveId = '';
   let mapRecordDay = '';
+  let smart=null;
   const byCode = (first, second) => first.code.localeCompare(second.code, 'zh-CN', { numeric: true });
   const categoryLookup = new Map();
   for (const cat of categories) {
@@ -342,7 +343,7 @@
     searchResults.hidden = false;
     searchResults.scrollTop = 0;
     byId('map-filter-list').setAttribute('aria-expanded', String(showCategory));
-    const matches = showCategory ? categoryQueue(activeCategory) : findEquipment(search.value);
+    const matches = showCategory ? smart?equipment.filter(x=>smart.candidates[x.id]).sort((a,b)=>['current','same','alternative'].indexOf(smart.candidates[a.id])-['current','same','alternative'].indexOf(smart.candidates[b.id])||byCode(a,b)):categoryQueue(activeCategory) : findEquipment(search.value);
     if (!matches.length) {
       const row = document.createElement('li');
       row.className = 'no-results';
@@ -491,6 +492,29 @@
       ? `${GymCatalog.categoryNames[category]} ${primaryCount+relatedCount} 个相关点位${relatedCount ? `（含 ${relatedCount} 个关联点位）` : ''}` : '';
   }
 
+  function clearSmart(){if(!smart)return;smart=null;categoryFilters.hidden=false;chooseCategory('');}
+  function paintSmart(){
+    if(!smart)return;categoryFilters.hidden=true;
+    const outlines=document.createDocumentFragment();
+    for(const item of equipment){const kind=smart.candidates[item.id],group=byId(item.id);group.classList.toggle('category-muted',!kind);group.classList.toggle('category-match',Boolean(kind));group.classList.toggle('category-related',kind==='alternative');if(kind)for(const bounds of item.subBounds||[item.bounds])outlines.append(svgElement('rect',{...bounds,rx:4,class:'category-outline '+(kind==='alternative'?'smart-alternative':kind==='current'?'smart-current':'')}));}
+    categoryOutline.replaceChildren(outlines);byId('map-filter-summary').hidden=false;byId('map-filter-count').textContent=smart.name+' · 同动作 / 平替';
+  }
+  function openSmartMap(ctx){
+    if(GymJournal.writing()||!ctx)return;
+    clearSmart();setMapRecordDay();search.value='';hideSearchResults();search.blur();chooseCategory('');smart=ctx;setView(false);paintSmart();camera.reset();
+    const item=equipmentById.get(ctx.pointId);if(item){showItem(item);if(movesFor.get(item.id).some(m=>m.id===ctx.moveId))showMove(item,ctx.moveId);}else{details.hidden=true;deselect();}
+  }
+  function chooseSmart(item,moveId){
+    const session=smart;if(!session||GymJournal.writing()||!item||item.category==='收纳')return;
+    const moves=movesFor.get(item.id)||[];
+    if(!moveId){if(moves.length===1)moveId=moves[0].id;else{showItem(item);return;}}
+    const choices=GymJournal.smartChoices(session,item.id,moveId);
+    if(!choices?.length){byId('map-filter-count').textContent='训练上下文已变化，请返回重新选择';return;}
+    const enter=planId=>{if(smart!==session)return;setView(true,item,moveId,'',undefined,{ctx:session,planId});};
+    if(choices.length===1){enter(choices[0].id);return;}
+    const d=document.createElement('dialog');d.className='ep-choice-dialog';d.setAttribute('aria-label','归入哪个计划');const head=document.createElement('div');head.className='ep-dialog-head';const h=document.createElement('h2');h.textContent='归入哪个计划';const cancel=document.createElement('button');cancel.type='button';cancel.className='ep-icon-button';cancel.textContent='×';cancel.setAttribute('aria-label','取消');cancel.onclick=()=>d.close();head.append(h,cancel);const list=document.createElement('div');list.className='ep-choice-list';
+    for(const choice of choices){const b=document.createElement('button');b.type='button';b.className='ep-choice-option';b.textContent=choice.name;b.onclick=()=>{d.close();enter(choice.id);};list.append(b);}d.append(head,list);document.body.append(d);d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();
+  }
   function locate(item) {
     hideSearchResults();
     search.blur();
@@ -504,7 +528,7 @@
     const item = group && equipmentById.get(group.id);
     if (item) {
       hideSearchResults();
-      showItem(item);
+      if(smart&&item.category!=='收纳')chooseSmart(item);else showItem(item);
     }
   }
 
@@ -530,12 +554,12 @@
   searchForm.addEventListener('submit', event => {
     event.preventDefault();
     const matches = findEquipment(search.value);
-    if (matches.length === 1) locate(matches[0]);
+    if (matches.length === 1){if(smart&&matches[0].category!=='收纳')chooseSmart(matches[0]);else locate(matches[0]);}
     else showSearchResults();
   });
   searchResults.addEventListener('click', event => {
     const result = event.target.closest('.result');
-    if (result) locate(equipmentById.get(result.dataset.equipmentId));
+    if (result){const item=equipmentById.get(result.dataset.equipmentId);if(smart&&item?.category!=='收纳')chooseSmart(item);else locate(item);}
   });
   categoryFilters.addEventListener('click', event => {
     const button = event.target.closest('button[data-category]');
@@ -605,17 +629,18 @@
     for(const [id,selected] of [['view-map',!visible],['view-journal',training],['view-plan',visible&&pane==='plan'],['view-data',visible&&['history','measurements'].includes(pane)],['view-health',visible&&pane==='health']]) byId(id).setAttribute('aria-pressed',String(selected));
   }
   let mapOrigin=null;const mapPointers=new Set();
-  function setView(showJournal, item, moveId, recordDay, destination) {
+  function setView(showJournal, item, moveId, recordDay, destination, smartSelection=null) {
     if(GymJournal.writing())return;
     if(showJournal&&destination&&!item&&activeView==='journal'&&GymJournal.navigationState().pane===destination&&!(destination==='log'&&GymJournal.navigationState().backfillMode))return;
-    if(!showJournal&&activeView==='journal'){mapOrigin=GymJournal.captureUpdateState();if(GymJournal.navigationState().recording||GymJournal.navigationState().backfillMode)GymJournal.finishRecording();}
+    if(!showJournal&&activeView==='journal'){mapOrigin=GymJournal.captureUpdateState();if(!smart&&(GymJournal.navigationState().recording||GymJournal.navigationState().backfillMode))GymJournal.finishRecording();}
     hideSearchResults();
     activeView=showJournal?'journal':'map';
     mapPanel.hidden=showJournal;
     journal.hidden=!showJournal;
     if(showJournal){
       if(!item)mapOrigin=null;
-      GymJournal.open(item,moveId,recordDay);
+      if(smartSelection){if(!GymJournal.openSmart(smartSelection.ctx,item.id,moveId,smartSelection.planId)){activeView='map';mapPanel.hidden=false;journal.hidden=true;byId('map-filter-count').textContent='训练上下文已变化，请返回重新选择';updateNavigation();return;}mapOrigin=null;}else GymJournal.open(item,moveId,recordDay);
+      clearSmart();
       if(destination)byId('journal-show-'+destination).click();
     }
     updateNavigation();
@@ -626,7 +651,7 @@
     setMapRecordDay();
     setView(false);
   });
-  function returnFromMap(){const origin=mapOrigin;mapOrigin=null;setMapRecordDay();closeDetails();setView(true,undefined,undefined,undefined,origin?.pane||'log');if(origin)GymJournal.restoreUpdateState(origin);}
+  function returnFromMap(){const origin=mapOrigin,wasSmart=Boolean(smart);mapOrigin=null;setMapRecordDay();closeDetails();setView(true,undefined,undefined,undefined,origin?.pane||'log');if(origin&&!wasSmart)GymJournal.restoreUpdateState(origin);}
   byId('easy-map-back').addEventListener('click',()=>window.EasyProBack?.());
   byId('easy-training-today').addEventListener('click',()=>{setMapRecordDay();setView(true,undefined,undefined,undefined,'log');});
   byId('view-journal').addEventListener('click', () => {
@@ -648,7 +673,9 @@
     setMapRecordDay();
     window.EasyViewport.focus(search);
   });
+  journal.addEventListener('smart-equipment',event=>openSmartMap(event.detail));
   journal.addEventListener('pick-equipment', event => {
+    clearSmart();
     setMapRecordDay(event.detail.day);
     deselect();
     details.hidden = true;
@@ -656,6 +683,7 @@
     search.focus({ preventScroll: true });
   });
   journal.addEventListener('locate-equipment', event => {
+    clearSmart();
     const item = equipmentById.get(event.detail.id);
     if (!item) return;
     setMapRecordDay(event.detail.day || '');
@@ -667,6 +695,7 @@
     }
   });
   journal.addEventListener('filter-muscle', event => {
+    clearSmart();
     const category = event.detail?.category ?? '';
     setMapRecordDay();
     deselect();
@@ -702,13 +731,14 @@
 
   byId('record-equipment').addEventListener('click', () => {
     if (!selectedGroup) return;
+    if(smart){chooseSmart(equipmentById.get(selectedGroup.id),selectedMoveId);return;}
     const recordDay = mapRecordDay;
     setMapRecordDay();
     setView(true, equipmentById.get(selectedGroup.id), selectedMoveId, recordDay);
   });
   byId('details-moves').addEventListener('click', event => {
     const button = event.target.closest('button[data-move-id]');
-    if (button && selectedGroup) showMove(equipmentById.get(selectedGroup.id), button.dataset.moveId);
+    if (button && selectedGroup){const item=equipmentById.get(selectedGroup.id);if(smart)chooseSmart(item,button.dataset.moveId);else showMove(item,button.dataset.moveId);}
   });
   // The native shell can invoke the same single-step handler in a future signed APK.
   let lastBack=0;const openedDialogs=[];
