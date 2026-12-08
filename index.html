@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f3f5f9">
-  <meta name="easy-pro-version" content="3.8.15">
+  <meta name="easy-pro-version" content="3.8.16">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -2064,10 +2064,10 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 <text x="918.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#1b343c">B04</text>
 <text x="918.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#1b343c">辅助引体</text>
 </g>
-<g id="eq-15" class="equipment" data-code="B05" data-legacy="15" tabindex="0" role="button" aria-label="B05 坐姿腿屈伸机"><title>B05 坐姿腿屈伸机（原15）</title>
+<g id="eq-15" class="equipment" data-code="B05" data-legacy="15" tabindex="0" role="button" aria-label="B05 坐姿腿弯举机"><title>B05 坐姿腿弯举机（原15）</title>
 <rect x="1005.0" y="155.0" width="110.0" height="115.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
 <text x="1060.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#1b343c">B05</text>
-<text x="1060.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#1b343c">坐姿腿屈伸机</text>
+<text x="1060.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#1b343c">坐姿腿弯举机</text>
 </g>
 <g id="eq-17" class="equipment" data-code="B06" data-legacy="17" tabindex="0" role="button" aria-label="B06 坐姿推胸机"><title>B06 坐姿推胸机（原17）</title>
 <rect x="1127.5" y="155.0" width="105.0" height="115.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
@@ -2904,18 +2904,18 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       "legacyCodes": [
         "15"
       ],
-      "name": "坐姿腿屈伸机",
+      "name": "坐姿腿弯举机",
       "suggestedMoves": [
-        "leg-extension"
+        "seated-leg-curl"
       ],
       "primaryMuscles": [
-        "股四头肌"
+        "腘绳肌"
       ],
-      "muscleNote": "股四头肌",
+      "muscleNote": "腘绳肌",
       "floor": 2,
       "zone": "B",
       "category": "machine",
-      "nameStatus": "沿用此前识别",
+      "nameStatus": "现场确认",
       "modelStatus": "待核",
       "locationStatus": "示意位置，未实测",
       "bounds": {
@@ -3897,6 +3897,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
     辅助双杠臂屈伸: ['胸', '确认助力配重，扶稳握把后上机。', '控制下沉到肩部舒适的位置，再推起。', '避免在底部弹起，离开踏板时扶稳。'],
     绳索下压: ['臂', '滑轮设高，肘靠近身体。', '伸肘把握把压下，控制回程。', '避免用躯干把配重压下。'],
     坐姿腿屈伸: ['腿', '让膝盖大致对准转轴，小腿垫靠近脚踝上方。', '大腿贴座垫，伸膝后缓慢还原。', '避免踢甩配重或猛锁膝。'],
+    坐姿腿弯举: ['腿', '调座椅和大腿固定垫，使膝盖接近转轴，脚踝上方贴滚垫。', '坐稳，屈膝向下或向后带动滚垫，控制还原。', '保持大腿和骨盆稳定，避免猛甩配重。'],
     俯卧腿弯举: ['腿', '让膝盖接近转轴，腿垫轻贴脚踝上方。', '保持髋贴垫，弯膝再缓缓还原。', '避免抬臀和猛甩。'],
     坐姿髋内收: ['腿', '确认垫子在大腿内侧，起始角度舒适。', '让双腿缓慢向内合拢，再控制打开。', '避免用惯性拉开到过大角度。'],
     坐姿髋外展: ['臀', '确认垫子在大腿外侧，坐稳。', '膝向两侧打开，再控制合拢。', '避免用身体前后摇晃借力。'],
@@ -4754,13 +4755,43 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 
   const standardGroupsFrom='2026-12-08';
   const specialGroupMoves=new Set(['preset:plank','preset:bird-dog','preset:dead-bug']);
-  function getWeekPlan(profile, customDays, {legacyDefaults=false}={}) {
+  // Owner-confirmed joint training schedule for Dec 8–13 only.
+  // Earlier dates and other profiles retain their existing reference plans.
+  // A saved custom day remains authoritative; this is a dated template, not a data migration.
+  const jointWeekStart='2026-12-08', jointWeekEnd='2026-12-13';
+  const jointMove=(id,name,pointId,targetSets,reps)=>({id,name,pointId,targetSets,target:targetSets+' 组 × '+reps+' 次',group:'shared'});
+  const jointBench=()=>({...jointMove('preset:bench-press','平板杠铃卧推','eq-29',4,'8–12'),altId:'preset:machine-chest-press',altName:'坐姿器械推胸'});
+  function confirmedJointWeek(){
+    const note='两人轮换同一器械，各自选重量，保留 1–3 次余力；热身不作为正式组数目标。';
+    return {
+      2:{title:'上肢A：胸背',category:'胸',note,isFreeDay:false,moves:[
+        jointBench(),
+        jointMove('preset:lat-pulldown','高位下拉','eq-03a-2',4,'10–12'),
+        jointMove('preset:chest-supported-row','胸托划船','eq-42',3,'10–12'),
+        jointMove('preset:pec-deck-fly','器械夹胸','eq-05',3,'12–15'),
+      ]},
+      4:{title:'下肢B：臀腿',category:'腿',note,isFreeDay:false,moves:[
+        jointMove('equipment:eq-37','哈克深蹲','eq-37',4,'8–12'),
+        jointMove('preset:seated-leg-curl','坐姿腿弯举','eq-15',4,'10–12'),
+        jointMove('equipment:eq-16','器械臀桥','eq-16',4,'10–12'),
+        jointMove('preset:hip-abduction','坐姿髋外展','eq-21',3,'12–15'),
+      ]},
+      5:{title:'上肢B：胸背肩',category:'胸',note,isFreeDay:false,moves:[
+        jointBench(),
+        jointMove('preset:seated-cable-row','坐姿绳索划船','eq-03b',4,'10–12'),
+        jointMove('preset:machine-lateral-raise','器械侧平举','eq-06',3,'12–15'),
+        jointMove('preset:machine-reverse-fly','反向飞鸟','eq-05',3,'12–15'),
+      ]},
+    };
+  }
+  function getWeekPlan(profile, customDays, {legacyDefaults=false,date=localDate()}={}) {
     const { template, focusText } = getTemplate(profile);
     const days = cloneDays(templates.he.days);
     for(const day of Object.values(days)){day.moves=day.moves.map(move=>({...move,group:'shared'}));if(!day.isFreeDay)day.note='按清单共同训练，各自记录实际重量与次数；按身体状态调整。';}
     if(profileTemplateKey(profile)==='yu'){const day=days[4];day.moves=day.moves.map(move=>move.id==='equipment:eq-12'?{id:'preset:hip-abduction',name:'坐姿髋外展',target:'1 组 × 12–15 次',group:'solo'}:move);day.note='共同训练为主；按臀腿目标将提踵换为坐姿髋外展。';}
     for(const w of [2,5])days[w].moves=days[w].moves.map(move=>move.id==='preset:bench-press'?{...move,altId:'preset:machine-chest-press',altName:'器械推胸'}:move);
     if(!legacyDefaults)for(const day of Object.values(days))day.moves=day.moves.map(move=>specialGroupMoves.has(move.id)?move:{...move,targetSets:3,target:formatTarget({...move,targetSets:3})});
+    if(!legacyDefaults&&date>=jointWeekStart&&date<=jointWeekEnd&&['he','yu'].includes(profileTemplateKey(profile)))Object.assign(days,confirmedJointWeek());
     let customCount = 0;
     if (customDays && typeof customDays === 'object') {
       for (let w = 1; w <= 7; w++) {
@@ -4816,7 +4847,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
   }
   function resolveDayPlan(profile,customDays,date,today=localDate()){
     const weekday=weekdayNumber(date);
-    const current=getDayPlan(profile,customDays,weekday,{legacyDefaults:date<today&&date<standardGroupsFrom});
+    const current=getDayPlan(profile,customDays,weekday,{date,legacyDefaults:date<today&&date<standardGroupsFrom});
     if(date>=today)return current;
     const versions=Array.isArray(profile?.planVersions)?profile.planVersions:[];
     const chosen=versions.filter(v=>v?.from<=date&&v.days?.[weekday]).sort((a,b)=>b.from.localeCompare(a.from))[0];
