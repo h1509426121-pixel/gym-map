@@ -21,14 +21,14 @@
   }
   function setOperation(set,deleted=false){return deleted?{kind:'set',item_id:set.id,deleted:true}:{kind:'set',item_id:set.id,deleted:false,payload:set};}
   function writeSet(next,set,old){
-    if(old){const index=next.sets.findIndex(x=>x.id===old.id&&x.updatedAt===old.updatedAt);if(index<0)return false;next.sets[index]=set;}
+    if(old){const index=next.sets.findIndex(x=>x.id===old.id&&x.updatedAt===old.updatedAt);if(index<0)return false;next.sets[index]={...next.sets[index],...set};}
     else{if(next.sets.some(x=>x.id===set.id))return false;next.sets.push(set);}
     return true;
   }
   function readDraftRows(rows){return new Map(Array.isArray(rows)?rows.filter(x=>Array.isArray(x)&&typeof x[0]==='string'&&x[1]&&typeof x[1]==='object'):[]);}
   function trainingProgress(sets,sports,bodyLogged,weighted,canonical=id=>id){
     const allSets=sets.map(s=>({id:s.id,movementId:canonical(s.movementId),reps:s.reps,weight:s.weight,mode:s.mode,setType:s.setType}));
-    return {allSets,validSets:allSets.filter(s=>Number.isInteger(s.reps)&&s.reps>0&&(!weighted(s.mode)||Number.isFinite(s.weight))),setCount:allSets.length,
+    return {allSets,validSets:allSets.filter(s=>['total','plates','dumbbell','assisted','bar','body'].includes(s.mode)&&Number.isInteger(s.reps)&&s.reps>0&&s.reps<=999&&(!weighted(s.mode)||(Number.isFinite(s.weight)&&s.weight>=0&&s.weight<=2000))),setCount:allSets.length,
       formalCount:allSets.filter(s=>s.setType==='work').length,warmupCount:allSets.filter(s=>s.setType==='warmup').length,unknownCount:allSets.filter(s=>!['work','warmup'].includes(s.setType)).length,
       moveCount:new Set(allSets.map(s=>s.movementId)).size,sportNames:sports.map(s=>s.sportName),bodyLogged:Boolean(bodyLogged)};
   }
@@ -39,5 +39,49 @@
     const title=activeRecording?'训练中':visible?({log:'训练',plan:'训练',history:'数据',measurements:'数据',health:'营养'}[pane]||'训练'):'器械地图';
     return {visible,recording:activeRecording,training,primary,title,back:!visible||pane==='measurements',selectedTab:training?'view-journal':primary==='health'?'view-health':primary==='data'?'view-data':'view-map'};
   }
-  window.GymRecordCore=Object.freeze({validDate,context,draftKey,recordError,setOperation,writeSet,readDraftRows,trainingProgress,navigationModel});
+  const macroIds=['energy','protein','carb','fat'];
+  const known=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0;
+  const rounded=n=>Math.round(n*10)/10;
+  function mealProjection(items){
+    const sums=Object.fromEntries(macroIds.map(id=>[id,0])),missing=Object.fromEntries(macroIds.map(id=>[id,0]));
+    for(const meal of items){
+      const amount=meal.unit==='100g'?meal.quantity/100:meal.quantity;
+      for(const id of macroIds){const v=meal.base?.[id];if(known(v)&&known(amount))sums[id]+=v*amount;else missing[id]++;}
+    }
+    return Object.fromEntries(macroIds.map(id=>[id,{known:rounded(sums[id]),missing:missing[id],total:missing[id]?null:rounded(sums[id])}]));
+  }
+  // Preserve explicit manual amounts separately from incomplete meal totals.
+  function mealChange(row,list){
+    const previous=row?.meals||[],before=mealProjection(previous),after=mealProjection(list),values={...(row?.values||{})},remainder={...(row?.nutritionRemainder||{})},override={...(row?.nutritionOverride||{})};
+    for(const id of macroIds){
+      const saved=values[id],b=before[id],a=after[id];
+      if(!known(remainder[id])&&!known(override[id])&&known(saved)){
+        if(b.missing)override[id]=saved;
+        else if(!previous.length||saved>b.known+.11)remainder[id]=rounded(Math.max(0,saved-b.known));
+        else if(saved+.11<b.known)throw Error('原营养汇总低于已知餐食，请先核对。');
+      }
+      if(known(override[id])){
+        if(override[id]+.11<a.known)throw Error('已知餐食超过手动总量，请先核对手动汇总。');
+        values[id]=override[id];
+      }else if(!a.missing&&(list.length||known(remainder[id])))values[id]=rounded(a.known+(known(remainder[id])?remainder[id]:0));
+      else delete values[id];
+    }
+    return {values,nutritionRemainder:remainder,nutritionOverride:override};
+  }
+  function manualNutrition(row,values){
+    const list=row?.meals||[],projection=mealProjection(list),remainder={},override={};
+    for(const id of macroIds){
+      const v=values[id],p=projection[id];
+      if(known(v)){
+        if(v+.11<p.known)throw Error('当天总量不能低于已知餐食。');
+        if(p.missing)override[id]=v;
+        else remainder[id]=rounded(Math.max(0,v-p.known));
+      }else if(list.length&&!p.missing)values[id]=p.total;
+      else if(p.missing&&known(row?.nutritionRemainder?.[id]))remainder[id]=row.nutritionRemainder[id];
+    }
+    return {nutritionRemainder:remainder,nutritionOverride:override};
+  }
+  // The frozen date context and expected field revision are checked after asynchronous UI.
+  function sameContext(a,b){return JSON.stringify(a)===JSON.stringify(b);}
+  window.GymRecordCore=Object.freeze({validDate,context,draftKey,recordError,setOperation,writeSet,readDraftRows,trainingProgress,navigationModel,mealProjection,mealChange,manualNutrition,sameContext});
 })();

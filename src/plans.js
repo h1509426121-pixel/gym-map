@@ -378,6 +378,25 @@
     };
   }
 
+  function recordPlanTransition(profile,before,after,today){
+    if(!profile||JSON.stringify(before)===JSON.stringify(after))return false;
+    const versions=Array.isArray(profile.planVersions)?profile.planVersions.slice():[];
+    if(versions.some(v=>!v||!/^\d{4}-\d{2}-\d{2}$/.test(v.from)||!v.days))throw Error('历史计划格式异常，请先备份。');
+    if(versions.some(v=>v.from>today))throw Error('设备日期早于已有计划版本，请核对日期。');
+    if(!versions.length){const monday=currentWeekDates(today,localDate)[1];if(monday<today)versions.push({from:monday,capturedOn:today,basis:'prior-reference',days:JSON.parse(JSON.stringify(before))});}
+    const next={from:today,capturedOn:today,basis:'effective',days:JSON.parse(JSON.stringify(after))};
+    profile.planVersions=[...versions.filter(v=>v.from!==today),next].sort((a,b)=>a.from.localeCompare(b.from));
+    return true;
+  }
+  function resolveDayPlan(profile,customDays,date,today=localDate()){
+    const weekday=weekdayNumber(date);
+    const current=getDayPlan(profile,customDays,weekday);
+    if(date>=today)return current;
+    const versions=Array.isArray(profile?.planVersions)?profile.planVersions:[];
+    const chosen=versions.filter(v=>v?.from<=date&&v.days?.[weekday]).sort((a,b)=>b.from.localeCompare(a.from))[0];
+    return chosen?{weekday,dayName:dayNames[weekday],...JSON.parse(JSON.stringify(chosen.days[weekday])),historyBasis:chosen.basis==='prior-reference'?'修改前参考计划':'历史计划版本'}:{...current,historyBasis:'历史计划未留档 · 按当前计划参考'};
+  }
+
   // One allocation per recorded set. Exact matches first; augmenting paths then
   // maximize fulfilled known targets without stealing a set from another action.
   // Unknown targets receive only otherwise unallocated valid records.
@@ -466,7 +485,7 @@
             </div>
             <div class="journal-actions">
               <button class="journal-quiet" type="button" id="plan-map-category" hidden>看地图器械</button>
-              <button class="journal-quiet" type="button" id="plan-edit-day">编辑计划</button>
+              <button class="journal-quiet" type="button" id="plan-edit-day">编辑每周计划</button>
             </div>
           </div>
           <details class="plan-note-panel"><summary>训练提示</summary><p class="plan-day-note" id="plan-day-note"></p></details>
@@ -633,7 +652,7 @@
       const customDays = readCustomDays(profile.id);
       const dayPlan = getDayPlan(profile, customDays, selectedWeekday);
       editorContext={profileId:profile.id,weekday:selectedWeekday,expected:JSON.stringify(customDays?.[selectedWeekday]??null)};
-      get('plan-editor-title').textContent = `${profile.name} · 编辑${dayNames[selectedWeekday]}计划`;
+      get('plan-editor-title').textContent = `${profile.name} · 编辑${dayNames[selectedWeekday]}每周计划（今天起生效）`;
       get('plan-edit-title').value = dayPlan.title;
       get('plan-edit-category').value = categoryOptions.includes(dayPlan.category) ? dayPlan.category : '综合';
       get('plan-edit-note').value = dayPlan.note ?? '';
@@ -674,7 +693,7 @@
       strip.replaceChildren();
       for (let w = 1; w <= 7; w++) {
         const prog = progressByDow[w];
-        const dayItem = week.days[w];const status=planStatus(dayItem,prog,canonicalMove),done=status.complete;
+        const dayItem = resolveDayPlan(profile,customDays,weekDates[w],todayIso);const status=planStatus(dayItem,prog,canonicalMove),done=status.complete;
         const subText = muscleLabel(dayItem);
         const btn = node('button', 'plan-week-tab');
         btn.type = 'button';
@@ -689,10 +708,10 @@
         strip.append(btn);
       }
 
-      const active = week.days[selectedWeekday];
       const activeDate = weekDates[selectedWeekday];
+      const active = resolveDayPlan(profile,customDays,activeDate,todayIso);
       const isToday = selectedWeekday === todayDow;
-      get('plan-day-meta').textContent = `${GymPlans.shortDate(activeDate)}${isToday ? ' · 今天' : ''}`;
+      get('plan-day-meta').textContent = `${GymPlans.shortDate(activeDate)}${isToday ? ' · 今天' : ''}${active.historyBasis?' · '+active.historyBasis:''}`;
       get('plan-day-title').textContent = displayTitle(active.title);
       get('plan-day-note').textContent = active.note ?? '';
       get('plan-day-note').closest('details').hidden = !active.note;
@@ -847,5 +866,5 @@
     return { render, capture(){return {selectedWeekday,followToday};},restore(s){if(!s)return;followToday=s.followToday!==false;selectedWeekday=followToday?weekdayNumber(localDate()):Math.max(1,Math.min(7,Number(s.selectedWeekday)||weekdayNumber(localDate())));render();} };
   }
 
-  window.GymPlans = { mount, getDayPlan, weekdayNumber, currentWeekDates, dayNames, profileTemplateKey, localDate, shortDate, displayTitle, targetSets, formatTarget, planStatus };
+  window.GymPlans = { mount, getDayPlan, weekdayNumber, currentWeekDates, dayNames, profileTemplateKey, localDate, shortDate, displayTitle, targetSets, formatTarget, planStatus, getWeekPlan, recordPlanTransition, resolveDayPlan };
 })();
