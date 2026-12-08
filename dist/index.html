@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f3f5f9">
-  <meta name="easy-pro-version" content="3.8.21">
+  <meta name="easy-pro-version" content="3.8.22">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -341,7 +341,7 @@ h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; font-
 .details-footer #record-equipment {
   flex: 1 1 0;
   min-width: 0;
-  min-height: 48px;
+  min-height: var(--ep-primary-tap);
 }
 #record-equipment { flex: 1; min-width: 0; }
 .details-nav {
@@ -1462,12 +1462,12 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
 .plan-week-tab[aria-selected="true"]{background:var(--tint);border-color:var(--accent)}
 
 /* 3.4.0: stable mobile information architecture and gesture zones */
-:root{--ep-space-1:4px;--ep-space-2:8px;--ep-space-3:12px;--ep-space-4:16px;--ep-radius:12px;--ep-text:1rem;--ep-secondary:.8125rem;--ep-title:1.5rem;--ep-panel:1.125rem}
+/* Geometry and type tokens are owned by the shared component root below. */
 .app>.view-switch{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.app>.view-switch button{font-size:.75rem;min-height:48px}
-.easy-training-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--soft);border-radius:var(--ep-radius);padding:3px}.easy-training-tabs button{border:0;border-radius:9px;background:transparent;min-height:44px;color:var(--muted);font-size:.875rem;font-weight:600}.easy-training-tabs button[aria-pressed=true]{background:var(--surface);color:var(--accent)}
+.easy-training-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--soft);border-radius:var(--ep-action-radius);padding:3px}.easy-training-tabs button{border:0;border-radius:9px;background:transparent;min-height:44px;color:var(--muted);font-size:.875rem;font-weight:600}.easy-training-tabs button[aria-pressed=true]{background:var(--surface);color:var(--accent)}
 #view-map{display:flex;align-items:center;justify-content:center;gap:4px;min-width:44px;min-height:44px;border:0;background:transparent;color:var(--accent);font-size:.75rem;padding:4px}#view-map svg{width:20px;height:20px}#easy-map-back{min-height:44px;white-space:nowrap}.app[data-primary=training] .journal-toolbar{display:none}.app[data-primary=training] .journal-day-head{padding-top:0}
 .main,.journal-scroll,.plan-week-strip,.journal-history-day,.health-date-line{touch-action:pan-y pinch-zoom}.journal-calendar,.journal-trend-content,.measure-chart{touch-action:pan-y pinch-zoom}.app[data-primary=map] .main{touch-action:auto}#map{touch-action:none}
-.easy-title-row h1#easy-page-title{font-size:var(--ep-title);letter-spacing:0;font-weight:700}.journal h2{font-size:var(--ep-panel);letter-spacing:0;font-weight:650}.journal h3{font-size:1rem;font-weight:650}.journal-history-meta{font-size:var(--ep-secondary);font-weight:400}.journal-card,.journal-plan-banner{border-radius:var(--ep-radius)}.plan-move-label strong,.plan-move-info strong{font-size:var(--ep-text);font-weight:600}.plan-week-char{font-size:.8125rem;font-weight:650;letter-spacing:0} .plan-week-sub{font-size:.8125rem;white-space:normal;overflow-wrap:anywhere;line-height:1.2}.plan-week-tab{gap:3px;min-height:54px;padding-inline:1px}.plan-week-recorded{position:absolute;right:-4px;top:-2px;width:4px;height:4px}.plan-week-char::after{content:none!important}
+.easy-title-row h1#easy-page-title{font-size:var(--ep-title-size);letter-spacing:0;font-weight:700}.journal h2{font-size:var(--ep-section-size);letter-spacing:0;font-weight:650}.journal h3{font-size:1rem;font-weight:650}.journal-history-meta{font-size:var(--ep-meta-size);font-weight:400}.journal-card,.journal-plan-banner{border-radius:var(--ep-action-radius)}.plan-move-label strong,.plan-move-info strong{font-size:var(--ep-body-size);font-weight:600}.plan-week-char{font-size:.8125rem;font-weight:650;letter-spacing:0} .plan-week-sub{font-size:.8125rem;white-space:normal;overflow-wrap:anywhere;line-height:1.2}.plan-week-tab{gap:3px;min-height:54px;padding-inline:1px}.plan-week-recorded{position:absolute;right:-4px;top:-2px;width:4px;height:4px}.plan-week-char::after{content:none!important}
 .history-fold{padding:8px 0;border-bottom:1px solid var(--line)}.history-fold-title,.measure-row-title{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;font-weight:650;gap:6px;list-style:none} .history-fold-title::after,.measure-row-title::after{content:'';color:var(--muted);font-size:inherit}.history-fold[open]>.history-fold-title::after,.measure-row[open]>.measure-row-title::after{transform:rotate(135deg)}.history-fold-title::-webkit-details-marker,.measure-row-title::-webkit-details-marker{display:none}.history-fold .journal-history-group-head{align-items:center}.history-fold .journal-set-list{margin-top:4px}.history-fold .journal-history-row-menu>summary{font-size:.875rem}.history-fold .journal-actions button{min-height:44px}.measure-row{display:block}.measure-row>.journal-actions{margin-top:6px}.plan-edit-move-row{grid-template-columns:62px minmax(0,1fr) auto}.plan-edit-move-row strong{grid-column:1/-1}.plan-edit-move-row input{min-width:0;width:100%}
 button:active:not(:disabled){filter:brightness(.94)}button,summary{-webkit-tap-highlight-color:transparent}input,select,textarea{max-width:100%}.health-metric[data-empty=true]{min-height:44px}.health-more>details{margin-block:4px}.health-more>details>summary{min-height:44px}.plan-note-panel>summary{min-height:44px}
 @media(max-width:360px){.easy-header-actions{gap:0}#view-map span{font-size:.7rem}.easy-person-avatar{max-width:68px} .plan-week-char{font-size:.8125rem}.plan-week-sub{font-size:.75rem}}
@@ -1497,15 +1497,16 @@ html,body,.app,.header,.app>.view-switch{background:var(--bg-canvas)}.app>.view-
 /* Easy Pro 3.7.0 — shared component system. Single rhythm, no nested card chrome. */
 :root{
  --ep-page-gutter:16px;--ep-gap-xs:4px;--ep-gap-sm:8px;--ep-gap-md:12px;--ep-gap-lg:16px;--ep-gap-section:24px;
- --ep-title-size:1.5rem;--ep-section-size:1.0625rem;--ep-body-size:.9375rem;--ep-meta-size:.8125rem;--ep-small-size:.75rem;
- --ep-control-radius:8px;--ep-action-radius:12px;--ep-tap:44px;--ep-list-line:var(--border-strong);
+ --ep-title-size:1.625rem;--ep-section-size:1.125rem;--ep-body-size:1rem;--ep-meta-size:.8125rem;--ep-small-size:.75rem;
+ --ep-control-radius:8px;--ep-action-radius:12px;--ep-tap:44px;--ep-primary-tap:48px;--ep-list-line:var(--border-strong);
+ --ep-fast:120ms;--ep-normal:150ms;--ep-disclosure:180ms;--ep-ease:cubic-bezier(.2,.75,.3,1);
 }
 .app{padding-inline:calc(var(--ep-page-gutter) + var(--safe-left)) calc(var(--ep-page-gutter) + var(--safe-right));gap:var(--ep-gap-sm)}
 .header{gap:var(--ep-gap-sm);padding-top:8px}.easy-title-row{min-height:64px;align-items:center}
 .easy-page-heading{display:grid;grid-template-rows:minmax(16px,auto) auto;gap:2px}
 .easy-page-subtitle{font-size:var(--ep-meta-size);line-height:1.35;margin:0}
 .easy-page-subtitle:empty{display:block;visibility:hidden}
-.easy-title-row h1#easy-page-title{font-size:var(--ep-title-size);font-weight:700;line-height:1.2;margin:0;letter-spacing:0}
+.easy-title-row h1#easy-page-title{font-size:var(--ep-title-size);font-weight:700;line-height:1.2;margin:0;letter-spacing:0;overflow-wrap:anywhere}
 .easy-header-actions{gap:0;align-items:center}.easy-person-avatar{min-width:44px;height:44px;font-size:1rem;font-weight:600}
 .easy-person-menu{position:relative}.easy-person-menu[data-update=true]::after{content:"";position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%;background:var(--accent-primary)}
 .easy-training-tabs,.journal-tabs{width:100%;max-width:none;border:0;border-radius:var(--ep-action-radius);padding:3px;gap:4px;background:var(--soft)}
@@ -1568,7 +1569,7 @@ html,body,.app,.header,.app>.view-switch{background:var(--bg-canvas)}.app>.view-
 .ep-nutrition-settings>details{padding:0;margin:0;border:0;border-top:1px solid var(--ep-list-line);border-radius:0;background:transparent}
 .ep-nutrition-settings>details>summary{font-size:var(--ep-body-size);font-weight:500;min-height:44px;padding:4px 0}
 .journal-quiet,.journal select,.journal input:not([type=checkbox]):not([type=radio]),.journal textarea{border-radius:var(--ep-control-radius)}
-.journal-primary,.primary-button{border-radius:var(--ep-action-radius);font-weight:600;min-height:48px}
+.journal-primary,.primary-button{border-radius:var(--ep-action-radius);font-weight:600;min-height:var(--ep-primary-tap)}
 button:disabled{opacity:.55;cursor:default;filter:none}
 .app>.view-switch{border-top:1px solid var(--ep-list-line);gap:4px;padding-top:4px}
 .app>.view-switch button{font-size:var(--ep-small-size);font-weight:500;min-height:48px;gap:3px}
@@ -1579,10 +1580,10 @@ button:disabled{opacity:.55;cursor:default;filter:none}
 
 /* 3.8.0 — shared micro-interactions and navigation. */
 [hidden]{display:none!important}
-:root{--ep-fast:80ms;--ep-normal:150ms;--ep-disclosure:180ms;--ep-ease:cubic-bezier(.2,.75,.3,1)}
+/* Use the shared motion tokens above. */
 button{transition:background-color var(--ep-normal) var(--ep-ease),color var(--ep-normal),border-color var(--ep-normal),transform var(--ep-fast)}
 button:active:not(:disabled){transform:scale(.98)}
-.ep-icon-button{display:grid;place-items:center;min-width:44px;min-height:44px;border:0;background:transparent;color:var(--accent-link);padding:0;border-radius:8px;font-size:1.6rem}
+.ep-icon-button{display:grid;place-items:center;min-width:var(--ep-tap);min-height:var(--ep-tap);border:0;background:transparent;color:var(--accent-link);padding:0;border-radius:var(--ep-control-radius);font-size:1.6rem}
 #easy-map-back{min-width:44px;flex:0 0 44px}.easy-title-row:has(#easy-map-back:not([hidden])){gap:0}
 .app>.view-switch button#view-journal{font-weight:600}
 .ep-choice-group{display:grid;gap:4px;min-width:0;width:100%}
@@ -1762,14 +1763,14 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 .ep-warmup-bar::-webkit-details-marker{display:none}
 .ep-warmup-title{display:flex;align-items:center;gap:6px;min-width:0;flex:1}
 .ep-warmup-title strong{font-size:var(--ep-body-size);font-weight:650}
-.ep-warmup-btn{flex:none;min-height:36px;padding:4px 12px;border-radius:var(--ep-control-radius);background:var(--soft);color:var(--accent-link);font-weight:600;border:0}
+.ep-warmup-btn{flex:none;min-width:var(--ep-tap);min-height:var(--ep-tap);padding:4px 12px;border-radius:var(--ep-control-radius);background:var(--soft);color:var(--accent-link);font-weight:600;border:0}
 .ep-warmup[data-done=true] .ep-warmup-btn{background:var(--accent-soft);color:var(--accent-link)}
 .ep-warmup-list{list-style:none;margin:2px 0 4px;padding:0}
 .ep-warmup-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--ep-list-line);font-size:var(--ep-body-size)}
 .ep-warmup-row small{color:var(--muted);font-size:var(--ep-meta-size);white-space:nowrap}
 .ep-extra-action{display:flex;justify-content:flex-start;margin:0 0 8px}
 .app[data-recording=true] .ep-extra-action,.app[data-recording=true] .journal-dock-meta{display:none}
-.ep-alt-switch{padding:2px 0;min-height:36px;font-size:var(--ep-meta-size);color:var(--accent-link);background:transparent;border:0;text-align:left}
+.ep-alt-switch{padding:2px 0;min-height:var(--ep-tap);font-size:var(--ep-meta-size);color:var(--accent-link);background:transparent;border:0;text-align:left}
 .journal-entry .journal-setup{display:grid;grid-template-columns:minmax(0,1fr);gap:0;border-top:1px solid var(--ep-list-line)}
 .journal-entry .journal-setup>.journal-mode-row,.journal-entry .journal-setup>.journal-mode-options{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;padding:4px 0;border-bottom:1px solid var(--ep-list-line);margin:0;width:100%}
 .journal-entry .journal-setup>.journal-mode-options{display:block;padding:0}
@@ -1778,10 +1779,10 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 .journal-entry{padding-bottom:16px}
 .ep-today-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:2px}
 .journal-day-head:not(:has(#journal-today-title:not([hidden]))):not(:has(#journal-log-date:not([hidden]))):not(:has(#journal-heading:not([hidden]))){margin:0}
-#journal-source-label{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;padding:2px 0;min-height:36px}
+#journal-source-label{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left;padding:2px 0;min-height:var(--ep-tap)}
 .plan-more-actions>summary,.journal-compact-more>summary,.plan-add-more>summary,.measure-more>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--muted);font-size:var(--ep-meta-size);font-weight:600}
 .plan-more-actions>button{width:100%;min-height:44px;margin-top:4px}
-.measure-metric-select{min-height:40px;padding:6px 10px;border-radius:var(--ep-control-radius);border:1px solid var(--line);background:var(--surface);color:inherit;font-size:var(--ep-body-size)}
+.measure-metric-select{min-height:var(--ep-tap);padding:6px 10px;border-radius:var(--ep-control-radius);border:1px solid var(--line);background:var(--surface);color:inherit;font-size:var(--ep-body-size)}
 .health-water-presets{margin-top:6px;margin-bottom:8px}
 .ep-chips-label{align-self:center;margin-inline-end:4px}
 .plan-add-move-grid{grid-template-columns:minmax(0,1fr) auto}
