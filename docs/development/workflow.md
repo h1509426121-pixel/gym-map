@@ -12,6 +12,16 @@ python3 ops/dev.py start map-labels --task "地图字体"
 ```
 The last command creates a sibling worktree on a unique dev/ branch, with pinned main and gh-pages. Open that returned directory in the coding agent. It does not reset or change the original checkout. Worktrees share Git history; separate agents must have distinct slugs and own their changed files. Local metadata is ignored by Git. Remote conflict protection comes from current main checks, exact PR SHA and the existing serial release proof, not a promise of distributed locking.
 
+## Small-scope iteration checks (before submitting)
+Run only the relevant static/unit checks during editing:
+```sh
+python3 ops/dev.py test --task "地图图标" --plan
+python3 ops/dev.py test --task "地图图标"
+python3 ops/dev.py test --task "字体"
+python3 ops/dev.py test --task "营养"
+```
+The first command previews the selected commands; the others build from source when necessary and execute selected suites plus the shared source-composition test. Unknown, global or protected scopes use the existing fast full preflight instead. A focused pass is only an iteration signal; it is not a browser or release verification. Data/schema safety gates are unchanged. The final finish command and exact PR CI still apply. Run the full existing isolated browser suite for actual visual or functional behavior when needed.
+
 ## After editing
 ```sh
 python3 ops/dev.py status

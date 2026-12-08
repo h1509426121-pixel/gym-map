@@ -90,5 +90,24 @@ class DevelopmentContract(unittest.TestCase):
             fetch.assert_not_called()
             self.assertEqual(run.call_count, 1)
 
+    def test_focused_typography_checks_do_not_run_unrelated_tests(self):
+        p = dev.focused_plan(ROOT, "字号调大一点")
+        self.assertEqual(p["mode"], "focused")
+        self.assertFalse(p["release_verified"])
+        self.assertEqual(p["commands"], [["node", "build.mjs"], ["node", "--test", "tests/design-foundation.test.mjs", "tests/source-bundle.test.mjs"]])
+    def test_focused_icons_and_protected_fallback(self):
+        p = dev.focused_plan(ROOT, "优化地图图标")
+        self.assertTrue(any("tests/icons.test.mjs" in c for c in p["commands"]))
+        self.assertEqual(dev.focused_plan(ROOT, "数据库迁移")["mode"], "fast-full")
+        self.assertEqual(dev.focused_plan(ROOT, "unknown new request")["mode"], "fast-full")
+    def test_focused_plan_does_not_execute_and_failure_stops(self):
+        with patch.object(dev, "run") as run:
+            dev.focused_test(ROOT, "字体", True)
+            run.assert_not_called()
+        with patch.object(dev, "run", side_effect=ValueError("build failure")) as run:
+            with self.assertRaisesRegex(ValueError, "build failure"):
+                dev.focused_test(ROOT, "字体")
+            self.assertEqual(run.call_count, 1)
+
 if __name__ == "__main__":
     unittest.main()
