@@ -32,19 +32,21 @@ jobs:
           python3 ops/release_checks.py web dist
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 -color .github/workflows/android-release.yml .github/workflows/easy-pro-check.yml
       - name: Install browser test runner
+        id: browser_setup
         run: |
           npm install --no-save --package-lock=false playwright@1.51.1
           npx playwright install --with-deps chromium
       - name: Simulated mobile recording and navigation
         run: node tests/mobile-smoke.mjs
       - name: Scheme C layout and data acceptance (synthetic records only)
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/ep-baseline"
           git archive 8d2e3355cb0593794ba47ff626efcdfa7d4b9c48 dist | tar -x -C "$RUNNER_TEMP/ep-baseline"
           EP_BASELINE_DIST="$RUNNER_TEMP/ep-baseline/dist" node tests/scheme-c-ui.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always() && github.event_name == 'pull_request'
+        if: always() && steps.browser_setup.outcome == 'success'
         with:
           name: scheme-c-ui-evidence
           path: test-artifacts/scheme-c/

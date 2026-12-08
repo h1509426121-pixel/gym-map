@@ -40,3 +40,6 @@ Three primary tabs, always Nutrition / Training / Data from left to right; deriv
 
 ## 3.8.5 — state and plan foundations (candidate)
 Daily and weekly status use the same raw/valid projection and indexed day queries. Plan assignment prefers direct matches and maximizes matched known-target slots without counting a set twice, then gives remaining valid records to unknown-target actions. Raw incomplete records remain visible without falsely satisfying targets. Explicit map/journal view and journal business state drive navigation/header/recording/back decisions; do not infer recording from hidden DOM elements. Preserve existing profile plans, schema 1, outbox, device access and health-local scope. Plan historical versioning, full session persistence, modular decomposition and device visual acceptance remain separate gated work.
+
+## 3.8.6 — release integrity and semantic colors
+Centralize effective theme tokens, keep brand blue decorative and use higher-contrast semantic action colors. Explicit and system dark share the same token values. Retain every release gate; mobile and visual browser checks report independently, aggregate visual failures across viewport/theme groups and archive evidence on main too. No training, storage, account or database change. Real-device acceptance and official Pages delivery remain unverified until successful.

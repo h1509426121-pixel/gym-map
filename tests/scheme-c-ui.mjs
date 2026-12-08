@@ -12,7 +12,8 @@ const legacy={id:'legacy-set',day:'2020-01-01',profileId:'fixture-a',movementId:
 const fixture={profiles:[{id:'self',name:'我'},{id:'fixture-a',name:'测试甲',planTemplate:'he'},{id:'fixture-b',name:'测试乙',planTemplate:'yu'}],movements:[],sets:[legacy],activities:[],sports:[],bodyStats:[],plans:[],correctionBackups:[]};
 const servers=[];
 let browser;
-const checks=[];
+const checks=[],failures=[];
+async function checked(label,fn){try{await fn();}catch(e){const message=label+': '+String(e);failures.push(message);console.error(message);}}
 const log=(message)=>{checks.push(message);console.log(message);};
 async function serve(dir,port){
  const proc=spawn('python3',['-m','http.server',String(port),'--bind','127.0.0.1','--directory',dir],{stdio:'ignore'});
@@ -55,12 +56,12 @@ async function geometry(page,width,height,desc){
  assert.ok(result.main[1]<=result.footer[1]+2,desc+' footer overlaps main');
 }
 async function contrast(page){
- const pairs=[['--text-primary','--bg-surface-1',4.5],['--text-secondary','--bg-surface-1',4.5],['--text-tertiary','--bg-surface-2',4.5],['--accent-on-primary','--accent-primary',4.5],['--profile-active-text','--profile-active-bg',4.5],['--color-success','--bg-surface-1',4.5],['--color-warning','--bg-surface-1',4.5],['--control-border','--bg-surface-1',3]];
+ const pairs=[["--text-primary","--bg-surface-1",4.5],["--text-secondary","--bg-surface-1",4.5],["--text-tertiary","--bg-surface-2",4.5],["--accent-on-primary","--accent-primary",4.5],["--accent-on-primary","--accent-primary-active",4.5],["--profile-active-text","--profile-active-bg",4.5],["--color-success","--bg-surface-1",4.5],["--color-warning","--bg-surface-1",4.5],["--control-border","--bg-surface-1",3],["--accent-link","--bg-surface-1",4.5],["--accent-link","--accent-soft",4.5],["--color-danger","--color-danger-bg",4.5],["--color-warning","--color-warning-bg",4.5],["--color-success","--color-success-bg",4.5],["--disabled-text","--disabled-bg",4.5],["--focus-ring","--bg-surface-1",3],["--text-secondary","--bg-surface-2",4.5]];
  const ratios=await page.evaluate(pairs=>{
   const cs=getComputedStyle(document.documentElement),lum=hex=>{let h=hex.trim().replace('#','');if(h.length===3)h=h.split('').map(x=>x+x).join('');const rgb=h.match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]};
   return pairs.map(([a,b,min])=>{const x=lum(cs.getPropertyValue(a)),y=lum(cs.getPropertyValue(b));return {a,b,min,ratio:(Math.max(x,y)+.05)/(Math.min(x,y)+.05)}});
  },pairs);
- for(const pair of ratios)assert.ok(pair.ratio>=pair.min,JSON.stringify(pair));
+ const failures=ratios.filter(pair=>pair.ratio<pair.min||!Number.isFinite(pair.ratio));assert.deepEqual(failures,[],JSON.stringify(failures));
  return ratios;
 }
 async function settings(page,shot){
@@ -91,11 +92,12 @@ try{
  for(const [width,height] of [[320,640],[360,800],[390,844],[430,932]]){
   const ctx=await context(ROOT,width,height);const page=await ctx.newPage();const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  await ready(page,ROOT);
+  page.setDefaultTimeout(10000);await ready(page,ROOT);
   for(const theme of ['light','dark']){
    await page.evaluate(theme=>{document.documentElement.dataset.theme=theme;localStorage.setItem('easy-pro-theme',theme)},theme);
-   const ratios=await contrast(page);
+   await checked(width+'px '+theme+' contrast',()=>contrast(page));
    for(const view of views){
+    await checked(width+'px '+theme+' '+view,async()=>{
     await switchView(page,view);
     await geometry(page,width,height,width+' '+theme+' '+view);
     assert.equal(await page.locator('#journal-week-copy,#journal-week-text').count(),0);
@@ -105,15 +107,20 @@ try{
     if(view==='plan'){assert.equal(await page.locator('.plan-week-sub').filter({hasText:/^(今天|已记)$/}).count(),0);}
     const markers=await page.locator('details>summary:visible').evaluateAll(rows=>rows.map(x=>getComputedStyle(x).listStyleType));assert.ok(markers.every(x=>x==='none'));
     if(width===390)await page.screenshot({path:OUT+'/after-'+theme+'-'+view+'.png'});
+    });
    }
-   await settings(page,width===390?OUT+'/after-'+theme+'-settings.png':null);
-   log(width+'px '+theme+': five views, footer, unique roots, settings, '+ratios.length+' contrast pairs passed');
+   await checked(width+'px '+theme+' settings',()=>settings(page,width===390?OUT+'/after-'+theme+'-settings.png':null));
+   if(await page.locator('#easy-settings-dialog').evaluate(d=>d.open))await page.locator('#easy-close-settings').click();
+   log(width+'px '+theme+': visual checks executed');
   }
   await page.emulateMedia({colorScheme:'dark'});await page.evaluate(()=>document.documentElement.dataset.theme='system');
-  await contrast(page);assert.deepEqual(errors,[]);
+  await checked(width+'px system dark contrast',()=>contrast(page));
+  await page.emulateMedia({colorScheme:'light'});await checked(width+'px system light contrast',()=>contrast(page));
+  await checked(width+'px runtime errors',()=>assert.deepEqual(errors,[]));
   await ctx.close();
  }
  // Separate stateful fixture: old missing reps must survive new records and person/date switches.
+ await checked('stateful recording/data compatibility',async()=>{
  const ctx=await context(ROOT,390,844);const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await ready(page,ROOT);
  const el=id=>page.locator('#'+id);
@@ -171,9 +178,11 @@ try{
  await page.locator('.journal-export-panel summary').click();assert.equal(await el('journal-export-all').isVisible(),true);
  assert.deepEqual(errors,[]);await ctx.close();
  log('Four explicit saves, inherited reps, original legacy row unchanged, map person context, historical water preference/undo and restart, history actions passed.');
+ });
 
  // The training controls must not occlude the actual inputs at phone heights.
  for(const [width,height] of [[360,740],[390,844]]){
+  await checked('recording geometry '+width+'x'+height,async()=>{
   const ctx=await context(ROOT,width,height),page=await ctx.newPage();await ready(page,ROOT);
   const el=id=>page.locator('#'+id);
   await el('journal-open-picker').click();await el('journal-movement-search').fill('平板杠铃卧推');await page.locator('#journal-picker-list button[data-movement-id]').first().click();
@@ -187,6 +196,7 @@ try{
    await el('journal-save-set').click();await page.waitForFunction(n=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sets.filter(s=>s.id!=='legacy-set').length===n,i+1);
   }
   await leaveEntry(page);assert.equal(await el('view-journal').isVisible(),true);await page.reload();assert.equal(await el('journal-set-form').isVisible(),false);await ctx.close();
+  });
  }
  if(process.env.EP_BASELINE_DIST){
   await serve(process.env.EP_BASELINE_DIST,8766);
@@ -200,6 +210,7 @@ try{
   }
   await before.close();log('Baseline comparison screenshots captured (synthetic fixture).');
  }
- await writeFile(OUT+'/results.json',JSON.stringify({status:'passed',checks},null,2)+'\n');
-}catch(error){await writeFile(OUT+'/results.json',JSON.stringify({status:'failed',checks,error:String(error)},null,2)+'\n');throw error;}
+ assert.deepEqual(failures,[],failures.join('\n'));
+ await writeFile(OUT+'/results.json',JSON.stringify({status:'passed',checks,failures},null,2)+'\n');
+}catch(error){await writeFile(OUT+'/results.json',JSON.stringify({status:'failed',checks,failures,error:String(error)},null,2)+'\n');throw error;}
 finally{await browser?.close();for(const p of servers)p.kill();}
