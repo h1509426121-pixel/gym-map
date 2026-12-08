@@ -1,6 +1,34 @@
 (() => {
   'use strict';
 
+  // Geometry is in world units; labels are in CSS pixels.
+  const MAP_STYLE=Object.freeze({margin:8,nearWidth:116,stationWidth:48,tapSlop:7,maxZoom:20,labelGap:4});
+  const overlaps=(a,b,gap=0)=>a.left<b.right+gap&&a.right+gap>b.left&&a.top<b.bottom+gap&&a.bottom+gap>b.top;
+  function labelLayout(candidates,viewport,blocked=[]){
+    const accepted=[];
+    for(const c of candidates.slice().sort((a,b)=>b.priority-a.priority||a.id.localeCompare(b.id))){
+      if(![c.x,c.y,c.width,c.height].every(Number.isFinite)||c.width<=0||c.height<=0)continue;
+      for(const dy of (c.priority>=90?[0,-c.height-4,c.height+4]:[0])){
+        const r={left:c.x-c.width/2,right:c.x+c.width/2,top:c.y+dy-c.height/2,bottom:c.y+dy+c.height/2};
+        if(r.left<viewport.left||r.right>viewport.right||r.top<viewport.top||r.bottom>viewport.bottom)continue;
+        if(blocked.some(b=>overlaps(r,b,MAP_STYLE.labelGap))||accepted.some(b=>overlaps(r,b,MAP_STYLE.labelGap)))continue;
+        accepted.push({...c,...r,y:c.y+dy});break;
+      }
+    }
+    return accepted;
+  }
+  function fitBounds(center,scale,bounds,viewport,safe){
+    const roomX=safe.right-safe.left,roomY=safe.bottom-safe.top;
+    if(!(scale>0&&roomX>0&&roomY>0&&bounds.width>0&&bounds.height>0))return {...center,scale};
+    const nextScale=Math.min(scale,roomX/bounds.width,roomY/bounds.height);
+    const left=viewport.width/2+(bounds.x-center.x)*nextScale,right=left+bounds.width*nextScale;
+    const top=viewport.height/2+(bounds.y-center.y)*nextScale,bottom=top+bounds.height*nextScale;
+    const dx=left<safe.left?safe.left-left:right>safe.right?safe.right-right:0;
+    const dy=top<safe.top?safe.top-top:bottom>safe.bottom?safe.bottom-bottom:0;
+    return {x:center.x-dx/nextScale,y:center.y-dy/nextScale,scale:nextScale};
+  }
+  function visualState(selected,sw,categoryMatch){return selected?'selected':sw||(categoryMatch===null?'normal':categoryMatch?'match':'muted');}
+  function levelFor(scale,typicalWidth=100){const px=scale*typicalWidth;return px>=MAP_STYLE.nearWidth?'near':px>=MAP_STYLE.stationWidth?'browse':'overview';}
   function create({equipment,training,onPick,onReturn,onContextChange}) {
   const byId = id => document.getElementById(id);
   const svg = byId('map');
@@ -19,6 +47,7 @@
   const categoryFilters = byId('category-filters');
   const mapPanel = byId('map-panel');
   let active=false;
+  const labelLayer=byId('map-labels'),controls=byId('map-controls');
   const equipmentSelector = '.equipment[data-code]';
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
   const normalize = value => value.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
@@ -50,8 +79,17 @@
       b.append(name,meta);suggestions.append(b);
     }
   }
-  function clearSwitch(){const had=Boolean(switchContext);switchContext=null;switchReturn=null;delete mapPanel.dataset.switching;for(const item of equipment)byId(item.id).classList.remove('ep-switch-current','ep-switch-same','ep-switch-alt','ep-switch-muted');if(had)chooseCategory(activeCategory);}
-  function highlightSwitch(ctx){switchContext=ctx;if(!ctx)return;for(const item of equipment){const ids=movesFor.get(item.id).map(x=>x.id),same=ids.includes(ctx.moveId),alt=!same&&ids.some(id=>ctx.alternatives.includes(id));const g=byId(item.id);g.classList.toggle('ep-switch-current',item.id===ctx.id);g.classList.toggle('ep-switch-same',same);g.classList.toggle('ep-switch-alt',alt);g.classList.toggle('ep-switch-muted',!same&&!alt);}byId('map-filter-summary').hidden=false;byId('map-filter-count').textContent='';for(const [cls,label] of [['same','同动作'],['alt','备选']]){const legend=document.createElement('span');legend.className='ep-map-legend '+cls;legend.textContent=label;byId('map-filter-count').append(legend);}mapPanel.dataset.switching='true';}
+  function syncVisualStates(){
+    for(const item of equipment){
+      const group=byId(item.id),match=activeCategory?matchesCategory(item,activeCategory):null;
+      let sw=null;
+      if(switchContext){const ids=movesFor.get(item.id).map(x=>x.id);sw=item.id===switchContext.id?'current':ids.includes(switchContext.moveId)?'same':ids.some(id=>switchContext.alternatives.includes(id))?'alt':'muted';}
+      group.dataset.mapState=visualState(group===selectedGroup,sw,match);
+    }
+    camera.requestRender();
+  }
+  function clearSwitch(){const had=Boolean(switchContext);switchContext=null;switchReturn=null;delete mapPanel.dataset.switching;for(const item of equipment)byId(item.id).classList.remove('ep-switch-current','ep-switch-same','ep-switch-alt','ep-switch-muted');if(had)chooseCategory(activeCategory);else syncVisualStates();}
+  function highlightSwitch(ctx){switchContext=ctx;if(!ctx)return;for(const item of equipment){const ids=movesFor.get(item.id).map(x=>x.id),same=ids.includes(ctx.moveId),alt=!same&&ids.some(id=>ctx.alternatives.includes(id));const g=byId(item.id);g.classList.toggle('ep-switch-current',item.id===ctx.id);g.classList.toggle('ep-switch-same',same);g.classList.toggle('ep-switch-alt',alt);g.classList.toggle('ep-switch-muted',!same&&!alt);}byId('map-filter-summary').hidden=false;byId('map-filter-count').textContent='';for(const [cls,label] of [['same','同动作'],['alt','备选']]){const legend=document.createElement('span');legend.className='ep-map-legend '+cls;legend.textContent=label;byId('map-filter-count').append(legend);}mapPanel.dataset.switching='true';syncVisualStates();}
   function selectSwitch(item,moveId,explicitAlternative=false){
     const ctx=switchReturn,fresh=switchValid(ctx),kind=fresh?relation(item,moveId,fresh):'unrelated';
     if(!fresh){showItem(item,0,moveId);byId('details-switch-note').hidden=false;byId('details-switch-note').textContent='训练人、日期或计划已变化，请返回训练后重新选择。';byId('record-equipment').hidden=true;return false;}
@@ -94,101 +132,111 @@
     return { label: '全部', items: equipment.slice().sort(byCode) };
   }
 
-  function createCamera() {
-    const { x: left, y: top, width, height } = floorPlan.viewBox.baseVal;
-    const maxZoom = 20;
-    let zoom = 1, referenceFit=0;
-    let x = left + width / 2;
-    let y = top + height / 2;
-    let frame = 0;
-
-    function viewport() {
-      const rect = svg.getBoundingClientRect();
-      const gutter = Math.min(8, rect.height / 16);
-      const fit = Math.max(.001, Math.min((rect.width - 12) / width, (rect.height - gutter * 2) / height));
-      return { width: rect.width, height: rect.height, fit };
+  const typicalWidth=equipment.map(e=>e.bounds.width).sort((a,b)=>a-b)[Math.floor(equipment.length/2)]||100;
+  const zones=new Map();
+  for(const item of equipment){
+    if(!item.zone)continue;
+    const b=item.bounds,z=zones.get(item.zone)||{left:Infinity,top:Infinity,right:-Infinity,bottom:-Infinity};
+    z.left=Math.min(z.left,b.x);z.top=Math.min(z.top,b.y);z.right=Math.max(z.right,b.x+b.width);z.bottom=Math.max(z.bottom,b.y+b.height);zones.set(item.zone,z);
+  }
+  const labelMeasure=document.createElement('canvas').getContext('2d'),labelWidths=new Map();
+  let lastLabelKey='',labelFontKey='';
+  function renderLabels(size,scale,x,y){
+    const level=levelFor(scale,typicalWidth);
+    if(svg.dataset.detailLevel!==level)svg.dataset.detailLevel=level;
+    const root=getComputedStyle(document.documentElement),unit=parseFloat(root.fontSize)||16,family=root.getPropertyValue('--ep-font-family').trim()||'system-ui',fontKey=unit+'|'+family;
+    if(fontKey!==labelFontKey){labelWidths.clear();labelFontKey=fontKey;}
+    const project=(wx,wy)=>({x:size.width/2+(wx-x)*scale,y:size.height/2+(wy-y)*scale});
+    const candidates=[];
+    function candidate(id,text,role,priority,wx,wy,available=Infinity){
+      const font=unit*(role==='zone'?.875:role==='code'?.75:.8125),point=project(wx,wy),weight=role==='selected'||role==='zone'?600:500,key=weight+'|'+font+'|'+text;
+      if(!labelWidths.has(key)){if(labelMeasure)labelMeasure.font=weight+' '+font+'px '+family;labelWidths.set(key,Math.ceil(labelMeasure?.measureText(text).width??text.length*font)+8);}
+      const width=labelWidths.get(key),height=Math.ceil(font*1.35)+6;
+      if(width>available||point.x+width/2<0||point.x-width/2>size.width||point.y+height/2<0||point.y-height/2>size.height)return false;
+      candidates.push({id,text,role,priority,font,width,height,...point});return true;
     }
-
-    function render() {
-      frame = 0;
-      if(!active)return;
-      const size = viewport();
-      if(size.width<=0||size.height<=0)return;
-      const scale = scaleFor(size);
-      world.setAttribute('transform', `matrix(${scale} 0 0 ${scale} ${size.width / 2 - x * scale} ${size.height / 2 - y * scale})`);
-      svg.dataset.detailLevel=scale/size.fit>=2.5?'near':'overview';
-      svg.dataset.labelDensity=scale<.45?'compact':'full';
+    if(level==='overview'&&!activeCategory&&!switchContext){
+      for(const [zone,b] of zones)candidate('zone-'+zone,zone+'区','zone',40,(b.left+b.right)/2,(b.top+b.bottom)/2);
     }
-
-    function scheduleRender() {
-      if (active&&!frame) frame = requestAnimationFrame(render);
+    for(const item of equipment){
+      const group=byId(item.id),state=group.dataset.mapState||'normal',chosen=group===selectedGroup,b=item.bounds;
+      if(state==='muted'&&!chosen)continue;
+      const important=chosen||['match','same','alt','current'].includes(state);
+      if(!important&&level==='overview')continue;
+      if(item.category==='收纳'&&!chosen&&level!=='near')continue;
+      const name=GymCatalog.displayName(item),cx=b.x+b.width/2,cy=b.y+b.height/2,room=b.width*scale;
+      const priority=chosen?100:state==='current'?85:state==='same'?80:state==='match'?75:state==='alt'?70:50;
+      const hasName=candidate(item.id,name,chosen?'selected':'name',priority,cx,cy,chosen?size.width-16:Math.max(0,room+12));
+      if(!hasName&&important)candidate(item.id,item.code,chosen?'selected':'code',priority,cx,cy,chosen?size.width-16:room+12);
+      if(hasName&&level==='near'&&room>=MAP_STYLE.nearWidth)candidate(item.id+'-code',item.code,'code',priority-15,cx,cy+(unit*.8125*1.35+10)/scale,room-4);
     }
-
+    const accepted=labelLayout(candidates,{left:MAP_STYLE.margin,top:MAP_STYLE.margin,right:size.width-MAP_STYLE.margin,bottom:size.height-MAP_STYLE.margin},size.control?[size.control]:[]);
+    const key=JSON.stringify(accepted.map(c=>[c.id,c.text,c.role,c.font,Math.round(c.x*2)/2,Math.round(c.y*2)/2,c.width,c.height]));
+    if(key===lastLabelKey)return;lastLabelKey=key;
+    const fragment=document.createDocumentFragment();
+    for(const c of accepted){
+      const group=svgElement('g',{'data-map-label-id':c.id,'data-map-label-role':c.role});
+      if(c.role==='selected'||c.role==='zone')group.append(svgElement('rect',{x:c.left,y:c.top,width:c.width,height:c.height,rx:5,class:'map-label-backdrop'}));
+      const label=svgElement('text',{x:c.x,y:c.y,'font-size':c.font,'text-anchor':'middle','dominant-baseline':'central'});label.textContent=c.text;group.append(label);fragment.append(group);
+    }
+    labelLayer.replaceChildren(fragment);svg.dataset.renderer='ready';
+  }
+  function createCamera(){
+    const {x:left,y:top,width,height}=floorPlan.viewBox.baseVal;
+    let zoom=1,referenceFit=0,lastWidth=0,lastHeight=0,x=left+width/2,y=top+height/2,frame=0;
+    const clampZoom=z=>clamp(z,1,MAP_STYLE.maxZoom);
+    function viewport(){
+      const rect=svg.getBoundingClientRect(),c=controls.getBoundingClientRect(),gutter=Math.min(8,rect.height/16);
+      const control=c.width>0&&c.height>0?{left:c.left-rect.left-4,right:c.right-rect.left+4,top:c.top-rect.top-4,bottom:c.bottom-rect.top+4}:null;
+      return {width:rect.width,height:rect.height,fit:Math.max(.001,Math.min((rect.width-12)/width,(rect.height-gutter*2)/height)),control};
+    }
+    function safeArea(size){
+      const bottom=size.control?Math.max(MAP_STYLE.margin+1,Math.min(size.height-MAP_STYLE.margin,size.control.top)):size.height-MAP_STYLE.margin;
+      return {left:MAP_STYLE.margin,right:Math.max(MAP_STYLE.margin+1,size.width-MAP_STYLE.margin),top:MAP_STYLE.margin,bottom};
+    }
     function scaleFor(size){if(!referenceFit&&size.width>0&&size.height>0)referenceFit=size.fit;return (referenceFit||size.fit)*zoom;}
-    function constrain(size) {
+    function constrain(size){
       if(size.width<=0||size.height<=0)return;
-      const scale=scaleFor(size),margin=12;
-      function axis(value,start,length,pixels){const half=Math.max(0,pixels/2-margin)/scale;return length<=half*2?start+length/2:clamp(value,start+half,start+length-half);}
+      const scale=scaleFor(size);
+      function axis(value,start,length,pixels){const half=Math.max(0,pixels/2-12)/scale;return length<=half*2?start+length/2:clamp(value,start+half,start+length-half);}
       x=axis(x,left,width,size.width);y=axis(y,top,height,size.height);
     }
-
-    const observer=new ResizeObserver(scheduleRender);
-    return {
-      setActive(value){if(value){observer.observe(svg);scheduleRender();}else{observer.disconnect();if(frame)cancelAnimationFrame(frame);frame=0;}},
-      requestRender:scheduleRender,
-      capture: () => ({x,y,zoom,referenceFit}),
-      restore(s) { if(!s||![s.x,s.y,s.zoom].every(Number.isFinite))return; x=s.x;y=s.y;zoom=clamp(s.zoom,1,maxZoom);referenceFit=Number.isFinite(s.referenceFit)&&s.referenceFit>0?s.referenceFit:0;scheduleRender(); },
-      isReady: () => active && svg.clientWidth > 0 && svg.clientHeight > 0,
-      toLocal(clientX, clientY) {
-        const rect = svg.getBoundingClientRect();
-        return { x: clientX - rect.left, y: clientY - rect.top };
-      },
-      panBy(dx, dy) {
-        const size = viewport();
-        const scale=scaleFor(size);
-        x -= dx / scale;
-        y -= dy / scale;
+    function keepVisible(bounds,size){
+      if(!bounds||size.width<=0||size.height<=0)return;
+      const result=fitBounds({x,y},scaleFor(size),bounds,size,safeArea(size));
+      if(result.scale<scaleFor(size))zoom=clampZoom(result.scale/(referenceFit||size.fit));
+      const adjusted=fitBounds({x,y},scaleFor(size),bounds,size,safeArea(size));
+      x=adjusted.x;y=adjusted.y;
+    }
+    function render(){
+      frame=0;if(!active)return;
+      const size=viewport();if(size.width<=0||size.height<=0)return;
+      const resized=Math.abs(size.width-lastWidth)>.5||Math.abs(size.height-lastHeight)>.5;
+      if(resized){
+        if(!referenceFit||Math.abs(size.width-lastWidth)>.5||zoom===1)referenceFit=size.fit;
         constrain(size);
-        scheduleRender();
-      },
-      zoomBetween(from, to, factor) {
-        const size = viewport();
-        const scale=scaleFor(size),next = clamp(zoom * factor, 1, maxZoom),nextScale=scale*next/zoom;
-        x += (from.x - size.width / 2) / scale - (to.x - size.width / 2) / nextScale;
-        y += (from.y - size.height / 2) / scale - (to.y - size.height / 2) / nextScale;
-        zoom = next;
-        constrain(size);
-        scheduleRender();
-      },
-      zoomBy(factor) {
-        const size = viewport();
-        const center = { x: size.width / 2, y: size.height / 2 };
-        this.zoomBetween(center, center, factor);
-      },
-      focus(bounds) {
-        const size = viewport();
-        const base=scaleFor(size)/zoom;
-        const fitTarget = Math.min(size.width * .76 / bounds.width, size.height * .76 / bounds.height) / base;
-        zoom = clamp(Math.min(fitTarget, Math.max(zoom, 3)), 1, maxZoom);
-        x = bounds.x + bounds.width / 2;
-        y = bounds.y + bounds.height / 2;
-        scheduleRender();
-      },
-      ensureVisible(bounds){
-        const size=viewport();if(size.width<=0||size.height<=0)return;
-        const scale=scaleFor(size),cx=bounds.x+bounds.width/2,cy=bounds.y+bounds.height/2;
-        const margin=20,dx=Math.max(0,size.width/2-margin)/scale,dy=Math.max(0,size.height/2-margin)/scale;
-        if(cx<x-dx)x=cx+dx;else if(cx>x+dx)x=cx-dx;
-        if(cy<y-dy)y=cy+dy;else if(cy>y+dy)y=cy-dy;
-        scheduleRender();
-      },
-      reset() {
-        const size=viewport();referenceFit=size.width>0&&size.height>0?size.fit:0;
-        zoom = 1;
-        x = left + width / 2;
-        y = top + height / 2;
-        scheduleRender();
+        if(selectedGroup&&!details.hidden)keepVisible(equipmentById.get(selectedGroup.id)?.bounds,size);
+        lastWidth=size.width;lastHeight=size.height;
       }
+      const scale=scaleFor(size);
+      world.setAttribute('transform','matrix('+scale+' 0 0 '+scale+' '+(size.width/2-x*scale)+' '+(size.height/2-y*scale)+')');
+      renderLabels(size,scale,x,y);
+    }
+    function requestRender(){if(active&&!frame)frame=requestAnimationFrame(render);}
+    const observer=new ResizeObserver(requestRender),themeObserver=new MutationObserver(requestRender);
+    return {
+      setActive(value){if(value){observer.observe(svg);themeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-ep-large-type','style']});requestRender();}else{observer.disconnect();themeObserver.disconnect();if(frame)cancelAnimationFrame(frame);frame=0;}},
+      requestRender,
+      capture:()=>({x,y,zoom,referenceFit}),
+      restore(s){if(!s||![s.x,s.y,s.zoom].every(Number.isFinite))return;x=s.x;y=s.y;zoom=clampZoom(s.zoom);referenceFit=Number.isFinite(s.referenceFit)&&s.referenceFit>0?s.referenceFit:0;requestRender();},
+      isReady:()=>active&&svg.clientWidth>0&&svg.clientHeight>0,
+      toLocal(clientX,clientY){const r=svg.getBoundingClientRect();return{x:clientX-r.left,y:clientY-r.top};},
+      panBy(dx,dy){const size=viewport(),scale=scaleFor(size);x-=dx/scale;y-=dy/scale;constrain(size);requestRender();},
+      zoomBetween(from,to,factor){const size=viewport(),scale=scaleFor(size),next=clampZoom(zoom*factor),nextScale=scale*next/zoom;x+=(from.x-size.width/2)/scale-(to.x-size.width/2)/nextScale;y+=(from.y-size.height/2)/scale-(to.y-size.height/2)/nextScale;zoom=next;constrain(size);requestRender();},
+      zoomBy(factor){const s=viewport(),center={x:s.width/2,y:s.height/2};this.zoomBetween(center,center,factor);},
+      focus(bounds){const size=viewport();if(size.width<=0||size.height<=0)return;const base=scaleFor(size)/zoom,safe=safeArea(size),fitTarget=Math.min((safe.right-safe.left)*.92/bounds.width,(safe.bottom-safe.top)*.92/bounds.height)/base;zoom=clampZoom(Math.min(fitTarget,Math.max(zoom,3)));x=bounds.x+bounds.width/2;y=bounds.y+bounds.height/2;keepVisible(bounds,size);requestRender();},
+      ensureVisible(bounds){const size=viewport();keepVisible(bounds,size);requestRender();},
+      reset(){const s=viewport();referenceFit=s.width>0&&s.height>0?s.fit:0;zoom=1;x=left+width/2;y=top+height/2;requestRender();}
     };
   }
 
@@ -204,6 +252,7 @@
     selectedGroup.setAttribute('aria-pressed', 'false');
     selectedGroup = null;
     selection.replaceChildren();
+    syncVisualStates();
   }
 
   function updateDetailsPager(item) {
@@ -223,6 +272,7 @@
     selectedGroup = byId(item.id);
     selectedGroup.classList.add('is-selected');
     selectedGroup.setAttribute('aria-pressed', 'true');
+    syncVisualStates();
     for (const bounds of item.subBounds || [item.bounds]) {
       selection.append(svgElement('rect', { ...bounds, rx: 4, class: 'selection-outline' }));
     }
@@ -413,7 +463,7 @@
 
   function attachMapGestures(svg, camera, onTap) {
     const pointers = new Map();
-    const tapTolerance = 7;
+    const tapTolerance = MAP_STYLE.tapSlop;
     let canTap = false;
 
     function localPoint(event) {
@@ -517,6 +567,7 @@
   GymCatalog.labelFloor(floorPlan);
   const camera = createCamera();
   camera.reset();
+  syncVisualStates();
 
   for (const category of categories) {
     if (!equipment.some(item => matchesCategory(item, category))) continue;
@@ -561,7 +612,7 @@
       ? `${GymCatalog.categoryNames[category]} · ${primaryCount+relatedCount} 台` : '';
     filterToggle.dataset.active=String(Boolean(category));
     filterToggle.setAttribute('aria-label',category?'按部位筛选，当前'+(GymCatalog.categoryNames[category]||category):'按部位筛选');
-    if(switchContext)highlightSwitch(switchContext);
+    if(switchContext)highlightSwitch(switchContext);else syncVisualStates();
   }
 
   function locate(item) {
@@ -723,5 +774,5 @@
     }
   });
   }
-  window.EasyMapPicker=Object.freeze({create});
+  window.EasyMapPicker=Object.freeze({create,labelLayout,fitBounds,visualState,levelFor});
 })();
