@@ -1068,13 +1068,13 @@
         const dates=Array.from({length:7},(_,i)=>shiftDate(localDate(),-i));
         for(const d of dates){const row=records()[d]?.values||{};const b=node('button','journal-quiet health-history-row');b.type='button';b.append(node('strong',null,d),node('span','journal-history-meta',[safe(row.energy)?row.energy+' kcal':'',safe(row.protein)?row.protein+'g 蛋白':'',safe(row.water)?row.water+'ml 水':'',safe(row.sleep)?row.sleep+'h 睡眠':''].filter(Boolean).join(' · ')||(Object.keys(row).length?'已记其他指标':'未记录')));b.addEventListener('click',()=>chooseHealthDate(d));target.append(b);}
       }
-      function render() {
+      function render({resetDate=false}={}) {
         const available=Boolean(person()&&canRecord());healthInsights.hidden=!available;
         if(!available){root.hidden=true;return;}
         root.hidden=pane!=='health';
         const id=person().id;
-        if(id!==active){if(active)healthViews.set(active,healthDate);active=id;healthDate=healthViews.get(id)||localDate();state=load();lastToday=localDate();el('day').max=localDate();el('day').value=healthDate;el('person').textContent=person().name;fillSettings();restoreFields(profileDrafts.get(active));if(profileDrafts.has(active)){el('nutrition-settings').open=true;el('settings').open=true;}loadDay();history();if(!storageOk)message('本地记录无法读取，已暂停写入。',true);else message('');}
-        else {el('day').max=localDate();el('person').textContent=person().name;if(healthDate===lastToday&&lastToday!==localDate()){healthDate=localDate();el('day').value=healthDate;loadDay();history();}lastToday=localDate();renderTargets();}
+        if(id!==active){if(active)healthViews.set(active,healthDate);active=id;healthDate=resetDate?localDate():healthViews.get(id)||localDate();state=load();lastToday=localDate();el('day').max=localDate();el('day').value=healthDate;el('person').textContent=person().name;fillSettings();restoreFields(profileDrafts.get(active));if(profileDrafts.has(active)){el('nutrition-settings').open=true;el('settings').open=true;}loadDay();history();if(!storageOk)message('本地记录无法读取，已暂停写入。',true);else message('');}
+        else {el('day').max=localDate();el('person').textContent=person().name;if((resetDate&&healthDate!==localDate())||(healthDate===lastToday&&lastToday!==localDate())){healthDate=localDate();el('day').value=healthDate;loadDay();history();}lastToday=localDate();renderTargets();}
       }
       el('profile').addEventListener('submit',e=>{
         e.preventDefault();if(!active||!canRecord()||!storageOk)return;
@@ -1947,24 +1947,40 @@
       select.value = point?.id ?? '';
     }
 
+    const sportFields=['sport-name','sport-duration','sport-intensity','sport-note'];
+    function rememberSportDraft(){
+      if(!sportContext||savingSport||get('sport-entry').hidden)return;
+      const key=GymRecordCore.sportDraftKey(sportContext);
+      const next=Object.fromEntries(sportFields.map(id=>[id,get(id).value]));
+      const old=drafts.get(key);
+      if(!old||sportFields.some(id=>next[id]!==old[id])){drafts.set(key,next);persistDrafts();}
+    }
+    function renderSportContext(){
+      if(!sportContext)return;
+      const historic=sportContext.mode==='backfill';
+      get('sport-context').textContent=[person()?.name??'',historic?dateLabel(sportContext.day):'今天'].join(' · ');
+      get('save-sport').textContent=historic?((sportContext.editingId?'修改 ':'补记到 ')+dateLabel(sportContext.day)+' · 保存'):(sportContext.editingId?'保存修改':'保存其它运动');
+    }
     function openSportForm(prefillName = '', sportToEdit = null) {
       if(savingSet||savingSport||pendingCount)return;
       if (!canRecord() || savingSport) return;
+      if(sportToEdit&&(sportToEdit.profileId!==profileId||sportToEdit.day!==journalDate))return;
+      const ctx=GymRecordCore.sportContext(profileId,journalDate,backfillMode?'backfill':'normal',sportToEdit?'':String(prefillName||''),sportToEdit?.id??null,sportToEdit?.updatedAt??null);
+      const error=GymRecordCore.sportContextError(ctx,profileId,journalDate,localDate());
+      if(error){feedback(error,true);return;}
       editingSport = sportToEdit;
-      sportContext = { profileId, day: journalDate };
+      sportContext = ctx;
       sportDeleteId = null;
       const box = get('sport-entry');
       box.hidden = false;
       get('sport-heading').textContent = sportToEdit ? '编辑其它运动' : '记录其它运动';
-      get('sport-context').textContent = `${person()?.name ?? ''} · ${journalDate === localDate() ? '今天' : dateLabel(journalDate)}`;
-      const nameValue = sportToEdit?.sportName ?? prefillName ?? '';
-      get('sport-name').value = nameValue;
-      get('sport-duration').value = sportToEdit?.durationMinutes ?? '';
-      get('sport-intensity').value = sportToEdit?.intensity ?? '';
-      get('sport-note').value = sportToEdit?.note ?? '';
-      get('save-sport').textContent = sportToEdit ? '保存修改' : '保存其它运动';
+      renderSportContext();
+      const defaults={'sport-name':sportToEdit?.sportName??prefillName??'','sport-duration':sportToEdit?.durationMinutes??'','sport-intensity':sportToEdit?.intensity??'','sport-note':sportToEdit?.note??''};
+      const draft=drafts.get(GymRecordCore.sportDraftKey(ctx));
+      for(const id of sportFields)get(id).value=typeof draft?.[id]==='string'?draft[id]:defaults[id];
+      const nameValue=get('sport-name').value;
       get('cancel-sport-edit').hidden = !sportToEdit;
-      feedback('', false, get('sport-feedback'));
+      feedback(draft?'已恢复未保存的其它运动输入':'', false, get('sport-feedback'));
       for (const chip of get('sport-presets').querySelectorAll('[data-sport-preset]')) {
         chip.setAttribute('aria-pressed', String(chip.dataset.sportPreset === nameValue));
       }
@@ -2349,6 +2365,9 @@
       }
       updateDock();
       const key=positionKey(),pos=viewPositions.get(key)||0;requestAnimationFrame(()=>{if(positionKey()===key)scroll.scrollTop=pos;});
+      // Every explicit entry into nutrition starts on today. Historical
+      // nutrition remains available via its own date picker and scoped drafts.
+      if(next==='health')health.render({resetDate:true});
       element.dispatchEvent(new CustomEvent('journal-pane'));
     }
 
@@ -2402,7 +2421,7 @@
       if (backfillMode || journalDate === today) return false;
       // Normal recording cannot silently turn into a past-date write.
       if (savingSet || savingSport) return false;
-      if(pane==='log'&&(movementId||sportContext)){backfillMode=true;if(recordContext)freezeRecordContext();render();feedback('日期已跨天，当前记录仍归属 '+dateLabel(journalDate)+'。可返回今天后继续。');return true;}
+      if(pane==='log'&&(movementId||sportContext)){backfillMode=true;if(recordContext)freezeRecordContext();if(sportContext){sportContext=GymRecordCore.sportContext(sportContext.profileId,sportContext.day,'backfill',sportContext.formKey,sportContext.editingId,sportContext.editingRevision);renderSportContext();}render();feedback('日期已跨天，当前记录仍归属 '+dateLabel(journalDate)+'。可返回今天后继续。');return true;}
       journalDate = today;
       selectedSet=null;movementId='';sourceId='';
       resetChoice();
@@ -2701,7 +2720,12 @@
     get('open-sport').addEventListener('click', () => {if(controls.picker.open)controls.picker.close();openSportForm();});
     get('quick-body').addEventListener('click',()=>{showPane('measurements');measurements.render();});
     get('close-sport').addEventListener('click', closeSportForm);
-    get('cancel-sport-edit').addEventListener('click', closeSportForm);
+    get('cancel-sport-edit').addEventListener('click', () => {
+      if(savingSport)return;
+      if(sportContext?.editingId)dropDraft(GymRecordCore.sportDraftKey(sportContext));
+      closeSportForm();
+    });
+    for(const ev of ['input','change'])get('sport-form').addEventListener(ev,rememberSportDraft);
     get('sport-presets').addEventListener('click', event => {
       const btn = event.target.closest('[data-sport-preset]');
       if (!btn) return;
@@ -2710,6 +2734,7 @@
       for (const chip of get('sport-presets').querySelectorAll('[data-sport-preset]')) {
         chip.setAttribute('aria-pressed', String(chip === btn));
       }
+      rememberSportDraft();
     });
     get('sport-name').addEventListener('input', () => {
       const current = get('sport-name').value.trim();
@@ -2725,18 +2750,16 @@
       const delta = Number(adjustBtn.dataset.sportAdjust);
       const nextValue = Math.min(600, Math.max(5, current ? current + delta : (delta > 0 ? 30 : 20)));
       input.value = String(nextValue);
+      rememberSportDraft();
     });
     get('sport-form').addEventListener('submit', async event => {
       event.preventDefault();
       if (savingSport || pendingCount || !canRecord()) return;
-      if (!sportContext || sportContext.profileId !== profileId || sportContext.day !== journalDate || (editingSport && (editingSport.profileId !== profileId || editingSport.day !== journalDate))) {
-        clearSportForm();
-        renderLog();
-        feedback('训练人或日期已切换，请重新填写其它运动。', true);
-        return;
-      }
-      if (updateToday()) { feedback('日期已切换到今天，请重新填写。', true); return; }
-      if (journalDate > localDate()) { feedback('不能记录未来日期。', true, get('sport-feedback')); return; }
+      if(updateToday())return;
+      const ctx=sportContext;
+      const contextError=GymRecordCore.sportContextError(ctx,profileId,journalDate,localDate());
+      if(contextError){feedback(contextError,true,get('sport-feedback'));return;}
+      const key=GymRecordCore.sportDraftKey(ctx);
       const sportName = get('sport-name').value.trim();
       if (!sportName) {
         feedback('请填写或选择运动项目。', true, get('sport-feedback'));
@@ -2754,10 +2777,9 @@
       }
       const intensity = get('sport-intensity').value || null;
       const note = get('sport-note').value.trim();
-      const originalSport = editingSport;
-      const targetId = originalSport?.id ?? `sport:${newId()}`;
-      const targetProfile = profileId, targetDate = journalDate;
-      const wasEditing = Boolean(originalSport);
+      const targetId = ctx.editingId ?? `sport:${newId()}`;
+      const targetProfile = ctx.profileId, targetDate = ctx.day;
+      const wasEditing = ctx.editingId!==null;
       const updatedAt = newId();
       savingSport = true;
       get('save-sport').disabled = true;
@@ -2777,16 +2799,14 @@
           note,
           updatedAt,
         };
-        const idx = next.sports.findIndex(item => item.id === targetId);
-        if (wasEditing && (idx < 0 || next.sports[idx].updatedAt !== originalSport.updatedAt)) throw new JournalError('这条运动已被修改或删除，请重新查看后操作。');
-        if (idx >= 0) next.sports[idx] = entry;
-        else next.sports.push(entry);
+        if(!GymRecordCore.writeSport(next,entry,ctx))throw new JournalError('这条运动的归属或版本已变化，请重新查看后操作。');
       }, get('sport-feedback')); } finally {
         savingSport = false;
         get('save-sport').disabled = false;
       }
       if (!saved) return;
-      if (profileId !== targetProfile || journalDate !== targetDate) { render(); return; }
+      dropDraft(key);
+      if(sportContext!==ctx||profileId!==targetProfile||journalDate!==targetDate){render();return;}
       clearSportForm();
       render();
       feedback(wasEditing ? '已修改其它运动记录。' : `已记入${sportName}。`);
@@ -2807,7 +2827,7 @@
           next.sports = next.sports.filter(item => item.id !== id);
         });
         if (!saved) return;
-        if (editingSport?.id === id) editingSport = null;
+        if(sportContext?.editingId===id){dropDraft(GymRecordCore.sportDraftKey(sportContext));clearSportForm();}
         sportDeleteId = null;
         render();
         feedback('已删除这条其它运动记录。');
@@ -3230,7 +3250,7 @@
             next.sports = next.sports.filter(entry => entry.id !== sportId);
           }, controls['export-feedback']);
           if (!saved) return;
-          if (editingSport?.id === sportId) editingSport = null;
+          if(sportContext?.editingId===sportId){dropDraft(GymRecordCore.sportDraftKey(sportContext));clearSportForm();}
           sportDeleteId = null;
           render();
           feedback('已删除这条其它运动记录', false, controls['export-feedback']);
@@ -3523,7 +3543,8 @@
           restoreDraft();
           feedback('这组记录已被另一台设备删除。', true);
         }
-        if (editingSport && !data.sports.some(entry => entry.id === editingSport.id)) {
+        if (sportContext?.editingId&&!data.sports.some(entry=>entry.id===sportContext.editingId)) {
+          dropDraft(GymRecordCore.sportDraftKey(sportContext));
           clearSportForm();
           feedback('这条其它运动已被另一台设备删除。', true);
         }
