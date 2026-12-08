@@ -378,6 +378,13 @@ try{
      await locate.click();await page.locator('#map-panel').waitFor({state:'visible'});
      assert.equal(await page.locator('#map .is-selected').getAttribute('id'),'eq-15');
      assert.match(await page.locator('#details-title').textContent(),/坐姿腿弯举/);
+     await page.locator('#easy-map-back').click();
+     assert.equal(await page.locator('#map-panel').isVisible(),false,'header back exits selected equipment map in one tap');
+     assert.equal(await page.locator('#details').evaluate(e=>e.hidden),true,'map detail cleared on exit');
+     await page.locator('#view-map').click();
+     await page.locator('#map-filter-toggle').click();
+     await page.locator('#easy-map-back').click();
+     assert.equal(await page.locator('#map-panel').isVisible(),false,'header back exits even with filter panel open');
      await page.locator('#view-journal').click();
      await page.locator('#journal-plan-banner [data-plan-move="preset:seated-leg-curl"]').click();
      await page.locator('#journal-source-label').click();await page.locator('#map-panel').waitFor({state:'visible'});
