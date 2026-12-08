@@ -7454,9 +7454,9 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       renderWarmup(dayPlan);
       banner.hidden = false;
       if(dayPlan.appliedSource&&!movementId&&!backfillMode){const b=node('button','journal-quiet ep-applied-plan','已应用 '+GymPlans.dayNames[GymPlans.weekdayNumber(dayPlan.appliedSource)]+'课表 · 恢复今日原课表');b.type='button';b.dataset.clearApplied='1';banner.append(b);}
+      const plannedMoves=dayPlan.isFreeDay?[]:(dayPlan.moves||[]);
       const title=get('today-title');title.textContent=GymPlans.displayTitle(dayPlan.title);title.hidden=Boolean(movementId||backfillMode||(plannedMoves.length));
       if(backfillMode&&!movementId){const head=node('div','plan-banner-head');head.append(node('span','plan-banner-title',title.textContent));banner.append(head);}
-      const plannedMoves=dayPlan.isFreeDay?[]:(dayPlan.moves||[]);
       const plannedIds=new Set(plannedMoves.flatMap(m=>[m.id,m.altId].filter(Boolean).map(id=>aliases.get(id)??id)));
       const extras=[...dayGroups()].filter(([id])=>!plannedIds.has(aliases.get(id)??id));
       const addExtraButton=(row,id,point)=>{if(backfillMode||journalDate!==localDate())return;const b=node('button','journal-quiet ep-add-group','＋ 加一组');b.type='button';b.dataset.addDailyGroup=id;b.dataset.addPoint=point||'';row.append(b);};
