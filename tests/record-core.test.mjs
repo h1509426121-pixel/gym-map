@@ -61,3 +61,14 @@ test('other sport writes reject wrong owner/date, duplicate inserts, deleted or 
   assert.equal(core.writeSport({sports:[]},row,edit),false);
   assert.equal(next.sports.length,1);assert.equal(next.sports[0].sportName,'网球');
 });
+
+test('station replacement distinguishes same movement, explicit alternative and unrelated',()=>{
+ const c={id:'a',moveId:'row',alternatives:['pull']},item=(id,moves,category='背')=>({id,moves,category});
+ assert.equal(core.equipmentRelation(c,item('a',['row']),'row'),'current');
+ assert.equal(core.equipmentRelation(c,item('b',['row','press']),'row'),'same');
+ assert.equal(core.equipmentRelation(c,item('b',['row','press']),'press'),'unrelated');
+ assert.equal(core.equipmentRelation(c,item('c',['pull']),'pull'),'alternative');
+ assert.equal(core.equipmentRelation(c,item('d',['press']),'press'),'unrelated');
+ assert.equal(core.equipmentRelation(c,item('e',['row'],'收纳'),'row'),'unrelated');
+ assert.equal(core.equipmentRelation(c,item('f',['pull']),'row'),'unrelated');
+});

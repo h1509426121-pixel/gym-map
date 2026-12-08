@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f3f5f9">
-  <meta name="easy-pro-version" content="3.8.28">
+  <meta name="easy-pro-version" content="3.8.29">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -159,8 +159,7 @@ window.EasyInteraction=(()=>{
             <svg class="search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></svg>
             <input id="search" type="search" placeholder="搜索器械或动作" aria-label="搜索器械、部位或编号" aria-controls="search-results" enterkeyhint="search">
           </form>
-          <button id="map-filter-toggle" class="journal-quiet ep-icon-button" type="button" aria-label="按部位筛选" aria-controls="category-filters" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg></button>
-          <button id="map-filter-list" class="journal-quiet ep-icon-button" type="button" aria-label="查看器械列表" aria-controls="search-results" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></button>
+          <button id="map-filter-toggle" class="journal-quiet ep-icon-button" type="button" aria-label="按部位查找或浏览全部器械" aria-controls="category-filters" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg></button>
           <div id="category-filters" class="category-filters" aria-label="按部位查找" hidden></div>
           <div id="map-filter-summary" class="map-info-row" hidden>
             <span id="map-filter-count" role="status"></span>
@@ -193,6 +192,7 @@ window.EasyInteraction=(()=>{
             </div>
           </div>
           </div>
+          <section id="map-suggestions" class="map-suggestions" aria-label="相关器械" hidden></section>
           <section id="details" aria-labelledby="details-title" aria-live="polite" hidden>
             <div class="details-content" tabindex="0" role="region" aria-label="器械详情内容">
               <div class="details-heading">
@@ -207,6 +207,7 @@ window.EasyInteraction=(()=>{
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
                 </button>
               </div>
+              <p id="details-switch-note" class="journal-history-meta" role="status" hidden></p>
               <dl class="training" id="details-usage" hidden><dt>用途</dt><dd>存放空杠</dd></dl>
               <div class="details-moves" id="details-moves" role="group" aria-label="选择这台器械的动作" hidden></div>
               <details class="details-more" id="details-more">
