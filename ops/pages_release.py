@@ -2,7 +2,7 @@
 Use gh with an existing authenticated owner/app identity that can trigger Pages.
 A successful main regression is mandatory. An upload is never a public release.
 """
-import argparse, base64, hashlib, json, re, subprocess, sys, time, urllib.request
+import argparse, base64, hashlib, json, os, re, subprocess, sys, time, urllib.request
 from pathlib import Path
 
 REPO = "h1509426121-pixel/gym-map"
@@ -39,12 +39,17 @@ def make_receipt(files, source, run_id):
     require(("const VERSION='"+v+"'").encode() in files["sw.js"],"service worker version mismatch")
     return dict(source=source,run_id=int(run_id),version=v,files={name:sha256(files[name]) for name in FILES})
 
-def validate_run(run,jobs,source):
+def validate_run(run,jobs,source,after_regression=False):
     require(run.get("head_sha")==source and run.get("head_branch")=="main","run does not match current main")
     require(run.get("path")==WORKFLOW and run.get("event") in ("push","workflow_dispatch"),"wrong workflow")
-    require(run.get("status")=="completed" and run.get("conclusion")=="success","main regression not successful")
-    require(any(j.get("name")=="regression" and j.get("conclusion")=="success" for j in jobs),"regression job did not pass")
-    require(all(j.get("conclusion")=="success" for j in jobs),"unexpected unsuccessful jobs")
+    require(any(j.get("name")=="regression" and j.get("status","completed")=="completed" and j.get("conclusion")=="success" for j in jobs),"regression job did not pass")
+    if after_regression:
+        require(os.environ.get("GITHUB_ACTIONS")=="true" and os.environ.get("GITHUB_REF")=="refs/heads/main" and os.environ.get("GITHUB_SHA")==source and os.environ.get("GITHUB_RUN_ID")==str(run.get("id")),"not the current main workflow")
+        require(run.get("status")=="in_progress" and run.get("run_attempt")==int(os.environ.get("GITHUB_RUN_ATTEMPT","0")),"wrong workflow attempt")
+        require(all(j.get("conclusion")=="success" or j.get("name")=="Authorized Pages promotion" for j in jobs),"unexpected unsuccessful jobs")
+    else:
+        require(run.get("status")=="completed" and run.get("conclusion")=="success","main regression not successful")
+        require(all(j.get("conclusion")=="success" for j in jobs),"unexpected unsuccessful jobs")
 
 def validate_forward(previous,candidate):
     a,b=version(previous["version"]),version(candidate["version"])
@@ -85,11 +90,11 @@ def public_matches(files):
         except Exception:return False
     return True
 
-def promote(run_id,do_write=False):
+def promote(run_id,do_write=False,after_regression=False):
     main,old=head("main"),head("gh-pages")
     run=api("actions/runs/"+str(run_id))
     jobs=api("actions/runs/"+str(run_id)+"/jobs?per_page=100")["jobs"]
-    validate_run(run,jobs,main)
+    validate_run(run,jobs,main,after_regression)
     _,source=tree_at(main);root,target=tree_at(old)
     require({p[5:] for p,x in source.items() if p.startswith("dist/") and x["type"]=="blob"}==set(FILES),"dist file list changed")
     current,candidate=payload(target),payload(source,"dist/")
@@ -122,18 +127,26 @@ def promote(run_id,do_write=False):
     require(head("gh-pages")==new,"publication branch moved; inspect actual head")
     print("PUSHED_NOT_YET_PUBLIC",new)
     print("Verify branch Pages build and public verification workflow before reporting success.")
+    if after_regression:
+        for _ in range(12):
+            require(head("gh-pages")==new,"publication branch moved during verification")
+            if public_matches(candidate):
+                print("PUBLIC_BYTES_VERIFIED",receipt["version"],new)
+                return
+            time.sleep(15)
+        raise ValueError("Branch pushed but public bytes not verified; inspect Pages, do not repush")
 
 def main():
     p=argparse.ArgumentParser()
     commands=p.add_subparsers(dest="command",required=True)
     r=commands.add_parser("receipt");r.add_argument("dist");r.add_argument("source");r.add_argument("run_id",type=int);r.add_argument("output")
-    a=commands.add_parser("promote");a.add_argument("run_id",type=int);a.add_argument("--publish",action="store_true")
+    a=commands.add_parser("promote");a.add_argument("run_id",type=int);a.add_argument("--publish",action="store_true");a.add_argument("--after-regression",action="store_true")
     x=p.parse_args()
     if x.command=="receipt":
         root=Path(x.dist); require({p.name for p in root.iterdir() if p.is_file()}==set(FILES),"unexpected dist files")
         receipt=make_receipt({n:(root/n).read_bytes() for n in FILES},x.source,x.run_id)
         Path(x.output).write_text(canonical(receipt))
-    else:promote(x.run_id,x.publish)
+    else:promote(x.run_id,x.publish,x.after_regression)
 if __name__=="__main__":
     try:main()
     except (ValueError,KeyError,subprocess.CalledProcessError) as e:
