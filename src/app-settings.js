@@ -57,11 +57,11 @@
     try{
       const r=await fetch(noCacheUrl('version.json'),{cache:'no-store',signal:AbortSignal.timeout(8000)});
       if(!r.ok)throw Error('version');const info=await r.json();if(!validVersion(info.version))throw Error('version');
-      lastCheckResult='成功';if(info.version===version){available='';availableHash='';updateFailures=0;nextApplyAt=0;clearNotice();$('easy-reload').hidden=true;status.textContent='已是当前在线版本';return;}
+      lastCheckResult='成功';if(info.version===version){available='';availableHash='';updateFailures=0;nextApplyAt=0;clearNotice();$('easy-reload').hidden=true;status.textContent=manual?'已是当前在线版本':'';return;}
       if(info.schema!==undefined&&info.schema!==1){lastCheckResult='数据结构不兼容';return;}
       if(info.sha256!==undefined&&!/^[a-f0-9]{64}$/.test(info.sha256)){lastCheckResult='清单格式异常';return;}
       if(available!==info.version){updateFailures=0;nextApplyAt=0;}available=info.version;availableHash=info.sha256||'';$('easy-open-settings').dataset.update='true';$('easy-open-settings').setAttribute('aria-label','设置：有新版本');
-      status.textContent='发现在线版本 '+available+'，保存输入后可更新。';$('easy-reload').hidden=false;
+      status.textContent='发现在线版本 '+available+'，保存输入后可更新。';$('easy-reload').hidden=false;if(dialog.open)$('easy-about-panel').open=true;
       blockedTarget='';try{const c=await caches.open('easy-pro-recovery-v1'),r=await c.match(new URL('_ep-state',location.href).href),s=await r?.json();blockedTarget=s?.blocked||'';}catch{}
       if(blockedTarget===available){notice('新版 '+available+' 曾恢复失败 · 暂停自动更新');}else {$('easy-update-notice').hidden=true;$('easy-person-menu').dataset.update='true';}
       if(!manual)void applyUpdate();
@@ -82,7 +82,7 @@
   const theme=$('easy-theme');theme.value=document.documentElement.dataset.theme||'light';theme.addEventListener('change',()=>{document.documentElement.dataset.theme=theme.value;try{localStorage.setItem('easy-pro-theme',theme.value);}catch{}});
 
   window.EasyInteraction.choices(theme);
-  const haptic=$('easy-haptic');haptic.checked=true;try{haptic.checked=localStorage.getItem('easy-pro-haptic')!=='off';}catch{}if(typeof navigator.vibrate!=='function'){haptic.disabled=true;$('easy-haptic-note').textContent='当前浏览器不支持震动，其余功能正常。';}haptic.addEventListener('change',()=>{try{localStorage.setItem('easy-pro-haptic',haptic.checked?'on':'off');}catch{}});
+  const haptic=$('easy-haptic');haptic.checked=true;try{haptic.checked=localStorage.getItem('easy-pro-haptic')!=='off';}catch{}if(typeof navigator.vibrate!=='function'){haptic.disabled=true;$('easy-haptic-note').hidden=false;$('easy-haptic-note').textContent='当前设备不支持震动';}haptic.addEventListener('change',()=>{try{localStorage.setItem('easy-pro-haptic',haptic.checked?'on':'off');}catch{}});
   const delight=$('easy-delight');try{delight.checked=localStorage.getItem('easy-pro-delight')!=='off';}catch{delight.checked=false;}delight.addEventListener('change',()=>{try{localStorage.setItem('easy-pro-delight',delight.checked?'on':'off');}catch{delight.checked=false;}if(!delight.checked)window.EasyInteraction.clearDelight();});
   window.EasyInteraction.segment($('easy-training-tabs'));
   $('easy-check-update').addEventListener('click',()=>void checkVersion(true));

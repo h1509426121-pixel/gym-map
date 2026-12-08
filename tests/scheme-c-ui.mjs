@@ -107,7 +107,7 @@ try{
     if(view==='health'){assert.equal(await page.locator('#health-summary .health-metric small').filter({hasText:/^未记录$/}).count(),0);}
     if(view==='journal'){assert.equal(await page.locator('#journal-empty-log').isVisible(),false);}
     if(view==='plan'){assert.equal(await page.locator('.plan-week-sub').filter({hasText:/^(今天|已记)$/}).count(),0);}
-    const targetSizes=await page.locator('#journal-warmup-done:visible,#journal-alt-switch:visible,#journal-source-label:visible,.ep-icon-button:visible,.measure-metric-select:not(.ep-native-select):visible').evaluateAll(nodes=>nodes.map(n=>({id:n.id||n.className,height:n.getBoundingClientRect().height})));
+    const targetSizes=await page.locator('#journal-warmup-summary:visible,#journal-alt-switch:visible,#journal-source-label:visible,.ep-icon-button:visible,.measure-metric-select:not(.ep-native-select):visible').evaluateAll(nodes=>nodes.map(n=>({id:n.id||n.className,height:n.getBoundingClientRect().height})));
     assert.ok(targetSizes.every(n=>n.height>=43.5),'high-frequency touch target below 44px '+JSON.stringify(targetSizes));
     const markers=await page.locator('details>summary:visible').evaluateAll(rows=>rows.map(x=>getComputedStyle(x).listStyleType));assert.ok(markers.every(x=>x==='none'));
     if(width===390)await page.screenshot({path:OUT+'/after-'+theme+'-'+view+'.png'});
@@ -135,7 +135,7 @@ try{
     await el('journal-add-movement').click();await focusCheck('journal-movement-name','journal-picker','#journal-picker');await el('journal-close-picker').click();
     await el('easy-person-menu').click();await check('journal-person-switcher');await page.locator('[data-manage-people]').click();await check('journal-profile-manager');
     await el('journal-add-profile').click();await focusCheck('journal-profile-name','journal-profile-manager','#journal-profile-manager');await el('journal-close-profiles').click();
-    await switchView(page,'plan');await el('plan-edit-day').click();await check('plan-editor');await focusCheck('plan-edit-note','plan-editor','#plan-editor-form');
+    await switchView(page,'plan');await el('plan-edit-day').click();await check('plan-editor');await el('plan-advanced').locator('summary').click();await focusCheck('plan-edit-note','plan-editor','#plan-editor-form');
     await page.locator('#plan-edit-category + .ep-select-trigger').click();await page.setViewportSize({width,height:360});await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
     const choice=await page.locator('.ep-choice-dialog[open]').evaluate(d=>{const r=d.getBoundingClientRect();return r.top>=visualViewport.offsetTop-2&&r.bottom<=visualViewport.offsetTop+visualViewport.height+2;});assert.equal(choice,true,'choice sheet clips keyboard viewport');await page.locator('.ep-choice-dialog[open] [aria-label="关闭选择"]').click();await page.setViewportSize({width,height});await el('plan-close-editor').click();
     await switchView(page,'data');await expand(page,'#journal-calendar-wrap');await selectValue(page,'journal-calendar-year','2020');await selectValue(page,'journal-calendar-month','1');await page.locator('#journal-calendar-days [data-calendar-day="2020-01-01"]').click();
@@ -315,19 +315,19 @@ try{
     assert.equal(await el('plan-moves-list').locator('button').count(),0,'weekly plan must be read-only');
     assert.equal(await el('journal-plan-panel').locator('.ep-plan-count').count(),0,'weekly plan must not show live execution counts');
     assert.equal(await page.locator('.plan-overview-card').count(),0,'standalone template card must be removed');
-    assert.equal(await page.locator('#plan-editor #plan-insight').count(),1,'rules belong inside plan editor');
+    assert.equal(await page.locator('#plan-editor #plan-insight').count(),1,'rules belong inside plan editor');assert.equal(await page.locator('.plan-week-recorded,#plan-edit-add-btn').count(),0,'weekly status and second add action are retired');
     assert.equal(await el('plan-map-category').count(),0);assert.equal(await el('view-map').isVisible(),false);
     await page.locator('.plan-more-actions > summary').click();
     await el('plan-apply-today').click();await el('journal-log').waitFor({state:'visible'});
-    assert.equal(await page.locator('.plan-next-move').count(),0,'home must not show duplicate start CTA');
+    assert.equal(await page.locator('.plan-next-move,.ep-plan-start-dock,#journal-source-row,#journal-day-moves,#journal-active-goal,#journal-device-note').count(),0,'retired controls must not remain in DOM');
     await switchView(page,'data');await el('journal-show-measurements').click();
     assert.equal(await el('easy-map-back').isVisible(),false,'measurements sub-tab must not show redundant back button');
     assert.equal(await el('measure-more').evaluate(d=>d.open),false,'secondary measurements collapsed by default');
     assert.equal(await el('measure-metric-select').inputValue(),'weight');
     await switchView(page,'journal');
     await el('journal-warmup').waitFor({state:'visible'});assert.equal(await el('journal-warmup').evaluate(d=>d.open),false);
-    assert.equal(await el('journal-warmup-summary').textContent(),'热身');assert.equal(await el('journal-warmup-done').textContent(),'完成');assert.equal(await page.locator('#journal-warmup-list .ep-warmup-row').count(),3);
-    await el('journal-warmup-done').click();assert.equal(await el('journal-warmup').evaluate(d=>d.open),false);assert.equal(await el('journal-warmup-summary').textContent(),'热身');assert.match(await el('journal-warmup-done').textContent(),/已完成/);
+    assert.equal(await el('journal-warmup-summary').textContent(),'热身建议');assert.equal(await el('journal-warmup-done').count(),0);assert.equal(await page.locator('#journal-warmup-list .ep-warmup-row').count(),3);
+    await el('journal-warmup-summary').click();assert.equal(await el('journal-warmup').evaluate(d=>d.open),true);await el('journal-warmup-summary').click();assert.equal(await el('journal-warmup').evaluate(d=>d.open),false);
     const locate=page.locator('#journal-plan-banner [data-locate-today]').first(),point=await locate.getAttribute('data-locate-point');
     await locate.click();await el('map-panel').waitFor({state:'visible'});assert.equal(await page.locator('#map .is-selected').getAttribute('id'),point);
     await el('view-journal').click();await el('journal-log').waitFor({state:'visible'});assert.equal(await el('journal-set-form').isVisible(),false);assert.equal(await el('journal-warmup').evaluate(d=>d.open),false);
@@ -443,7 +443,7 @@ try{
 
     await el('search').fill('室内侧杠铃卧推架');
     await page.locator('#search-results button[data-equipment-id="eq-29"]').click();
-    assert.equal(await el('details-record-context').isVisible(),false);assert.equal(await el('details-location').isVisible(),false);
+    assert.equal(await el('details-record-context').isVisible(),false);assert.equal(await el('details-location').count(),0);
     assert.doesNotMatch(await el('details-record-context').textContent(),/测试甲/);
 
     await el('search').fill('综合训练器');
