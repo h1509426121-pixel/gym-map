@@ -252,13 +252,13 @@ try{
    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sports.some(x=>x.profileId==='fixture-b'&&x.sportName==='网球'&&x.durationMinutes===20));
    await leaveEntry(page);await choosePerson(page,'fixture-a');
    await page.reload();await page.waitForFunction(()=>window.EasyBoot?.readyState===true);await switchView(page,'journal');
-   await openSport();assert.equal(await el('journal-sport-name').inputValue(),'羽毛球');assert.equal(await el('journal-sport-duration').inputValue(),'35');assert.equal(await el('journal-sport-note').inputValue(),'甲的独立草稿');
+   await openSport();assert.equal(await el('journal-sport-name').inputValue(),'羽毛球','original draft after switching people and reloading');assert.equal(await el('journal-sport-duration').inputValue(),'35');assert.equal(await el('journal-sport-note').inputValue(),'甲的独立草稿');
    await el('journal-close-sport').click();await leaveEntry(page);
    await switchView(page,'data');await expand(page,'#journal-calendar-wrap');await selectValue(page,'journal-calendar-year','2020');await selectValue(page,'journal-calendar-month','1');await page.locator('#journal-calendar-days [data-calendar-day="2020-01-01"]').click();
    await el('journal-backfill').click();await openSport();assert.equal(await el('journal-sport-name').inputValue(),'');
    assert.match(await el('journal-save-sport').textContent(),/补记到/);await el('journal-sport-name').fill('快走');await el('journal-save-sport').click();
    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sports.some(x=>x.profileId==='fixture-a'&&x.day==='2020-01-01'&&x.sportName==='快走'));
-   await leaveEntry(page);await switchView(page,'journal');await openSport();assert.equal(await el('journal-sport-name').inputValue(),'羽毛球');
+   await el('journal-exit-backfill').click();assert.equal(await el('journal-backfill-warning').isVisible(),false);await switchView(page,'journal');await openSport();assert.equal(await el('journal-sport-name').inputValue(),'羽毛球','today draft after explicitly exiting historical backfill');
    await el('journal-save-sport').click();
    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sports.some(x=>x.profileId==='fixture-a'&&x.sportName==='羽毛球'&&x.durationMinutes===35));
    const rows=await page.evaluate(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sports);
