@@ -11,6 +11,12 @@ export function validateNewPassword(value){
     throw new Error('密码至少12个字符，且不超过72字节');
   return value;
 }
+// The current free database quota is a configurable planning limit, not a bill.
+export function capacityStatus(bytes,limitBytes=500000000){
+  if(typeof bytes!=='number'||!Number.isSafeInteger(bytes)||bytes<0||!Number.isSafeInteger(limitBytes)||limitBytes<=0)throw new Error('容量数据无效');
+  const fraction=bytes/limitBytes;
+  return {usedMB:bytes/1000000,percent:fraction*100,level:fraction>=0.8?'critical':fraction>=0.6?'warning':'normal'};
+}
 export function createAccountService(client){
   const unwrap=({data,error})=>{if(error)throw error;return data;};
   const rpc=async(name,params={})=>unwrap(await client.rpc(name,params));
@@ -56,6 +62,7 @@ export function createAccountService(client){
       return rpc('easy_v2_partner_set',{p_partner:id,p_allow:allow});
     },
     adminUsers:()=>rpc('easy_v2_admin_users'),
+    adminHealth:()=>rpc('easy_v2_admin_health'),
     setActive:(id,active)=>{
       if(typeof active!=='boolean')throw new Error('无效账户状态');
       return rpc('easy_v2_admin_set_active',{p_user:id,p_active:active});
@@ -115,7 +122,12 @@ export function mountAccountPanel(root,service,{beforeLogout,onAccount,ownerInvi
   }
   async function enter(account){
     if(destroyed)return;
-    if(account.must_change_password===true){activation(account);return;}
+    if(account.must_change_password===true){
+      if(account.activation_expired===true){
+        ++epoch;replace(heading('激活凭证已过期'),make('p','请联系管理员获取新凭证。'),button('退出账户',()=>run(async()=>{await beforeLogout(account.user_id);await service.logout();login();})));return;
+      }
+      activation(account);return;
+    }
     // Do not expose the host when the schema is old or the flag is absent.
     if(account.must_change_password!==false)throw new Error('账户状态不完整');
     const current=++epoch;
@@ -150,6 +162,22 @@ export function mountAccountPanel(root,service,{beforeLogout,onAccount,ownerInvi
           })));
           rows.push(row);
         }
+        const maintenance=make('div');
+        rows.push(heading('系统维护'),button('查看数据库状态',()=>run(async()=>{
+          await ownerStepUp();
+          const health=await service.adminHealth();
+          if(destroyed||current!==epoch)return;
+          const cap=capacityStatus(health.database_bytes);
+          const quotaLabel={normal:'容量充足',warning:'接近规划容量，建议检查',critical:'需要处理容量'}[cap.level];
+          maintenance.replaceChildren(
+            make('p','数据库 '+cap.usedMB.toFixed(2)+' MB · 500 MB 免费版规划额度 · '+cap.percent.toFixed(1)+'%'),
+            make('p',quotaLabel),
+            make('p','迁移快照：'+health.migration_snapshot_rows+' 条（同库快照，不是异地备份）'),
+            make('p',health.legacy_access_still_granted?'旧共享入口仍开放：尚未完成账户切换。':'旧共享接口匿名执行权限已关闭；仍需验证其他入口。'),
+            make('p','独立账户：'+health.accounts+'，已激活：'+health.active_accounts)
+          );
+          message('');
+        })),maintenance);
         admin.replaceChildren(...rows);message('');
       })),admin);
     }
