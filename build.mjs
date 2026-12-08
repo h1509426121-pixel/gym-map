@@ -1,11 +1,13 @@
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import {createHash} from 'node:crypto';
+import Icons from './src/icons.js';
 
 const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8').trimEnd();
 const sources = {
   '<!-- FLOORPLAN -->': 'floorplan.svg',
   '<!-- EQUIPMENT -->': 'equipment.json',
   '/* STYLES */': 'src/styles.css',
+  '/* ICONS */': 'src/icons.js',
   '/* CATALOG */': 'src/map-catalog.js',
   '/* MEASUREMENTS */': 'src/measurements.js',
   '/* PLANS */': 'src/plans.js',
@@ -21,6 +23,9 @@ for (const [marker, file] of Object.entries(sources)) {
   page = page.replace(marker, () => read(file));
 }
 
+page = Icons.expand(page);
+if(page.split('/* ICON MASKS */').length!==2)throw Error('Expected one icon mask marker');
+page=page.replace('/* ICON MASKS */',`:root{--ep-mask-chevron-right:${Icons.mask('chevron-right')};--ep-mask-chevron-down:${Icons.mask('chevron-down')}}`);
 const target = new URL('dist/index.html', import.meta.url);
 const temporary = new URL('dist/.index.html.tmp', import.meta.url);
 writeFileSync(temporary, page + '\n');

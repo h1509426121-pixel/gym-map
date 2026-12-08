@@ -635,7 +635,7 @@
         target.placeholder = '次数或说明';
         target.value = targetSets(move)!=null?String(move.target??'').replace(/^\d+\s*组\s*[×xX·]?\s*/,''):String(move.target??'');
         target.dataset.editMoveIdx = String(idx);
-        const del = node('button', 'ep-icon-button', '×');del.setAttribute('aria-label','移除'+move.name);
+        const del = node('button', 'ep-icon-button');window.EasyIcons.set(del,'circle-minus');del.classList.add('ep-delete-action');del.setAttribute('aria-label','移除'+move.name);
         del.type = 'button';
         del.dataset.removeMoveIdx = String(idx);
         const count=node('input');count.type='number';count.min='1';count.max='99';count.step='1';count.value=targetSets(move)??'';count.placeholder='组数';count.setAttribute('aria-label',move.name+'目标组数');count.dataset.editSetsIdx=String(idx);target.setAttribute('aria-label',move.name+'训练目标说明');row.append(count,target, del);

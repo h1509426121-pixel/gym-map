@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f3f5f9">
-  <meta name="easy-pro-version" content="3.8.29">
+  <meta name="easy-pro-version" content="3.8.30">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -23,6 +23,7 @@
   const reload=document.createElement('button');reload.textContent='重试';reload.onclick=()=>{const next=new URL(location.href);next.searchParams.delete('eprecover');next.searchParams.delete('epv');location.replace(next.href);};p.append(reload);document.body.append(p);
   },10000);})();
   </script>
+<script>/* ICONS */</script>
 <script>
 // Single viewport owner. Never scroll the document, app shell, main or journal wrapper.
 window.EasyViewport=(()=>{
@@ -121,10 +122,10 @@ window.EasyInteraction=(()=>{
  const make=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!=null)el.textContent=txt;return el;};
  function labelFor(s){return s.getAttribute('aria-label')||s.labels?.[0]?.textContent?.trim()||'请选择';}
  function sync(s){const p=proxies.get(s);if(!p)return;const t=s.selectedOptions[0]?.textContent?.trim()||'请选择';if(p.text.textContent!==t)p.text.textContent=t;const label=labelFor(s)+'：'+t;if(p.button.getAttribute('aria-label')!==label)p.button.setAttribute('aria-label',label);const disabled=s.disabled||!s.options.length;if(p.button.disabled!==disabled)p.button.disabled=disabled;const hidden=s.hidden||getComputedStyle(s).display==='none';if(p.button.hidden!==hidden)p.button.hidden=hidden;}
- function choices(s){if(!(s instanceof HTMLSelectElement)||s.multiple||proxies.has(s))return;const b=make('button','ep-select-trigger'),text=make('span','ep-select-text');b.type='button';b.setAttribute('aria-haspopup','dialog');b.append(text,make('span','ep-select-chevron'));s.after(b);s.classList.add('ep-native-select');s.tabIndex=-1;proxies.set(s,{button:b,text});b.addEventListener('click',()=>openChoice(s,b));s.addEventListener('change',()=>sync(s));s.addEventListener('click',e=>{e.preventDefault();if(!b.hidden&&!b.disabled)openChoice(s,b);});for(const label of s.labels||[]){label.addEventListener('click',e=>{if(e.target===label){e.preventDefault();if(!b.hidden&&!b.disabled)openChoice(s,b);}});}s.addEventListener('focus',()=>{if(!b.hidden&&!b.disabled)b.focus({preventScroll:true});});s.addEventListener('invalid',()=>{if(!b.hidden&&!b.disabled)b.focus({preventScroll:true});});sync(s);}
- function openChoice(s,b){if(s.disabled||s.hidden||!s.isConnected)return;if(!sheet){const d=make('dialog','ep-choice-dialog');d.setAttribute('aria-labelledby','ep-choice-title');const head=make('div','ep-dialog-head'),title=make('h2',null,'请选择');title.id='ep-choice-title';const close=make('button','ep-icon-button','×');close.type='button';close.setAttribute('aria-label','关闭选择');head.append(title,close);const search=make('input','ep-choice-search');search.type='search';search.placeholder='搜索选项';search.setAttribute('aria-label','搜索选项');const list=make('div','ep-choice-list');d.append(head,search,list);document.body.append(d);sheet={d,title,search,list};close.addEventListener('click',()=>d.close());search.addEventListener('input',renderOptions);d.addEventListener('close',()=>{activeSelect=null;const prior=opener;opener=null;if(prior?.isConnected&&!prior.hidden)prior.focus({preventScroll:true});});d.addEventListener('click',e=>{if(e.target===d){const q=d.getBoundingClientRect();if(e.clientX<q.left||e.clientX>q.right||e.clientY<q.top||e.clientY>q.bottom)d.close();}});}
+ function choices(s){if(!(s instanceof HTMLSelectElement)||s.multiple||proxies.has(s))return;const b=make('button','ep-select-trigger'),text=make('span','ep-select-text');b.type='button';b.setAttribute('aria-haspopup','dialog');b.append(text,window.EasyIcons.node('chevron-down','detail'));s.after(b);s.classList.add('ep-native-select');s.tabIndex=-1;proxies.set(s,{button:b,text});b.addEventListener('click',()=>openChoice(s,b));s.addEventListener('change',()=>sync(s));s.addEventListener('click',e=>{e.preventDefault();if(!b.hidden&&!b.disabled)openChoice(s,b);});for(const label of s.labels||[]){label.addEventListener('click',e=>{if(e.target===label){e.preventDefault();if(!b.hidden&&!b.disabled)openChoice(s,b);}});}s.addEventListener('focus',()=>{if(!b.hidden&&!b.disabled)b.focus({preventScroll:true});});s.addEventListener('invalid',()=>{if(!b.hidden&&!b.disabled)b.focus({preventScroll:true});});sync(s);}
+ function openChoice(s,b){if(s.disabled||s.hidden||!s.isConnected)return;if(!sheet){const d=make('dialog','ep-choice-dialog');d.setAttribute('aria-labelledby','ep-choice-title');const head=make('div','ep-dialog-head'),title=make('h2',null,'请选择');title.id='ep-choice-title';const close=make('button','ep-icon-button');window.EasyIcons.set(close,'x');close.type='button';close.setAttribute('aria-label','关闭选择');head.append(title,close);const search=make('input','ep-choice-search');search.type='search';search.placeholder='搜索选项';search.setAttribute('aria-label','搜索选项');const list=make('div','ep-choice-list');d.append(head,search,list);document.body.append(d);sheet={d,title,search,list};close.addEventListener('click',()=>d.close());search.addEventListener('input',renderOptions);d.addEventListener('close',()=>{activeSelect=null;const prior=opener;opener=null;if(prior?.isConnected&&!prior.hidden)prior.focus({preventScroll:true});});d.addEventListener('click',e=>{if(e.target===d){const q=d.getBoundingClientRect();if(e.clientX<q.left||e.clientX>q.right||e.clientY<q.top||e.clientY>q.bottom)d.close();}});}
  activeSelect=s;opener=b;sheet.title.textContent=labelFor(s);sheet.search.value='';sheet.search.hidden=s.options.length<9;renderOptions();if(!sheet.d.open)sheet.d.showModal();sheet.list.scrollTop=0;window.EasyViewport.reveal(sheet.list.querySelector('[aria-pressed=true]'),sheet.list);}
- function renderOptions(){const s=activeSelect;if(!s||!sheet)return;const term=sheet.search.value.trim().toLocaleLowerCase();sheet.list.replaceChildren();for(const opt of s.options){if(opt.hidden||!opt.textContent.toLocaleLowerCase().includes(term))continue;const b=make('button','ep-choice-option');b.type='button';b.disabled=opt.disabled||opt.parentElement?.disabled===true;b.setAttribute('aria-pressed',String(opt.selected));b.append(make('span',null,opt.textContent.trim()),make('span','ep-choice-check',opt.selected?'✓':''));b.addEventListener('click',()=>{if(!s.isConnected||s.disabled||!Array.from(s.options).includes(opt))return sheet.d.close();s.selectedIndex=opt.index;sheet.d.close();s.dispatchEvent(new Event('input',{bubbles:true}));s.dispatchEvent(new Event('change',{bubbles:true}));sync(s);});sheet.list.append(b);}if(!sheet.list.childElementCount)sheet.list.append(make('p','ep-choice-empty','没有匹配选项'));}
+ function renderOptions(){const s=activeSelect;if(!s||!sheet)return;const term=sheet.search.value.trim().toLocaleLowerCase();sheet.list.replaceChildren();for(const opt of s.options){if(opt.hidden||!opt.textContent.toLocaleLowerCase().includes(term))continue;const b=make('button','ep-choice-option');b.type='button';b.disabled=opt.disabled||opt.parentElement?.disabled===true;b.setAttribute('aria-pressed',String(opt.selected));b.append(make('span',null,opt.textContent.trim()));if(opt.selected)b.append(window.EasyIcons.node('check','detail'));b.addEventListener('click',()=>{if(!s.isConnected||s.disabled||!Array.from(s.options).includes(opt))return sheet.d.close();s.selectedIndex=opt.index;sheet.d.close();s.dispatchEvent(new Event('input',{bubbles:true}));s.dispatchEvent(new Event('change',{bubbles:true}));sync(s);});sheet.list.append(b);}if(!sheet.list.childElementCount)sheet.list.append(make('p','ep-choice-empty','没有匹配选项'));}
  function refresh(){queued=false;document.querySelectorAll('select:not([multiple])').forEach(s=>{choices(s);sync(s);});if(activeSelect&&(!activeSelect.isConnected||activeSelect.hidden||activeSelect.disabled))sheet?.d.close();}
  function queue(){if(!queued){queued=true;requestAnimationFrame(refresh);}}
  function install(){refresh();new MutationObserver(records=>{if(records.some(r=>r.type==='attributes'||[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches?.('select,option,optgroup')||n.querySelector?.('select')))))queue();}).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','disabled','selected']});for(const type of ['click','change','input','focusin','reset','journal-context','journal-pane'])document.addEventListener(type,queue,true);}
@@ -143,12 +144,12 @@ window.EasyInteraction=(()=>{
 <body>
   <div class="app">
     <header class="header">
-      <div class="easy-title-row"><button id="easy-map-back" type="button" class="ep-icon-button" hidden aria-label="返回上一级"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><button type="button" id="easy-finish-recording" class="ep-icon-button" hidden aria-label="返回上一级"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><div class="easy-page-heading"><p id="easy-page-subtitle" class="easy-page-subtitle"></p><h1 id="easy-page-title">训练</h1></div><div class="easy-header-actions"><button id="view-map" type="button" aria-controls="map-panel" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15"/></svg><span>地图</span></button><button type="button" id="easy-person-avatar" class="easy-person-avatar" aria-label="切换训练人">＋</button><button type="button" id="easy-sync-summary" class="easy-sync-summary" aria-label="训练与体测同步详情">同步未确认</button><button type="button" id="easy-person-menu" class="easy-person-menu" aria-label="人员与设置菜单" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button></div></div>
+      <div class="easy-title-row"><button id="easy-map-back" type="button" class="ep-icon-button" hidden aria-label="返回上一级">@@icon:chevron-left:action@@</button><button type="button" id="easy-finish-recording" class="ep-icon-button" hidden aria-label="返回上一级">@@icon:chevron-left:action@@</button><div class="easy-page-heading"><p id="easy-page-subtitle" class="easy-page-subtitle"></p><h1 id="easy-page-title">训练</h1></div><div class="easy-header-actions"><button id="view-map" type="button" aria-controls="map-panel" aria-pressed="true">@@icon:map:action@@<span>地图</span></button><button type="button" id="easy-person-avatar" class="easy-person-avatar" aria-label="切换训练人">@@icon:plus:action@@</button><button type="button" id="easy-sync-summary" class="easy-sync-summary" aria-label="训练与体测同步详情">同步未确认</button><button type="button" id="easy-person-menu" class="easy-person-menu" aria-label="人员与设置菜单" aria-haspopup="dialog">@@icon:chevron-down:detail@@</button></div></div>
       <nav id="easy-training-tabs" class="easy-training-tabs" aria-label="训练页面"><button type="button" id="easy-training-today" aria-pressed="true">今日训练</button><button id="view-plan" type="button" aria-controls="journal" aria-pressed="false"><span>每周计划</span></button></nav>
       <nav class="view-switch" aria-label="健身房功能">
-        <button id="view-health" type="button" aria-controls="journal" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v18M20 3c-3 2-5 5-5 9h5M20 3v18"/></svg><span>营养</span></button>
-        <button id="view-journal" type="button" aria-controls="journal" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="9" width="4" height="6" rx="1"/><rect x="17" y="9" width="4" height="6" rx="1"/><path d="M7 12h10M2 12h1m18 0h1M8 7v10m8-10v10"/></svg><span>训练</span></button>
-        <button id="view-data" type="button" aria-controls="journal" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V4m0 16h16M8 16v-4m5 4V7m5 9v-6"/></svg><span>数据</span></button>
+        <button id="view-health" type="button" aria-controls="journal" aria-pressed="false">@@icon:utensils:nav@@<span>营养</span></button>
+        <button id="view-journal" type="button" aria-controls="journal" aria-pressed="false">@@icon:training:nav@@<span>训练</span></button>
+        <button id="view-data" type="button" aria-controls="journal" aria-pressed="false">@@icon:chart-no-axes-column-increasing:nav@@<span>数据</span></button>
       </nav>
     </header>
     <div id="easy-update-notice" class="easy-update-notice" role="status" hidden><span id="easy-update-message"></span><button type="button" id="easy-update-action">更新</button></div>
@@ -156,10 +157,10 @@ window.EasyInteraction=(()=>{
       <section id="map-panel" class="map-panel" aria-label="器械地图">
         <div class="map-search">
           <form class="search" id="search-form" role="search" autocomplete="off">
-            <svg class="search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></svg>
+            @@icon:search:action:search-icon@@
             <input id="search" type="search" placeholder="搜索器械或动作" aria-label="搜索器械、部位或编号" aria-controls="search-results" enterkeyhint="search">
           </form>
-          <button id="map-filter-toggle" class="journal-quiet ep-icon-button" type="button" aria-label="按部位查找或浏览全部器械" aria-controls="category-filters" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg></button>
+          <button id="map-filter-toggle" class="journal-quiet ep-icon-button" type="button" aria-label="按部位查找或浏览全部器械" aria-controls="category-filters" aria-expanded="false">@@icon:list-filter:action@@</button>
           <div id="category-filters" class="category-filters" aria-label="按部位查找" hidden></div>
           <div id="map-filter-summary" class="map-info-row" hidden>
             <span id="map-filter-count" role="status"></span>
@@ -184,10 +185,10 @@ window.EasyInteraction=(()=>{
           <div class="map-controls" id="map-controls">
             
             <div class="map-control-buttons">
-              <button id="zoom-out" type="button" aria-label="缩小地图">−</button>
-              <button id="zoom-in" type="button" aria-label="放大地图">+</button>
+              <button id="zoom-out" type="button" aria-label="缩小地图">@@icon:minus:action@@</button>
+              <button id="zoom-in" type="button" aria-label="放大地图">@@icon:plus:action@@</button>
               <button id="reset-map" type="button" aria-label="全图">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg>
+                @@icon:scan:action@@
               </button>
             </div>
           </div>
@@ -204,7 +205,7 @@ window.EasyInteraction=(()=>{
                   <p id="details-record-context" class="map-record-context journal-history-meta" hidden></p>
                 </div>
                 <button id="close-details" type="button" aria-label="关闭器械详情">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+                  @@icon:x:action@@
                 </button>
               </div>
               <p id="details-switch-note" class="journal-history-meta" role="status" hidden></p>
@@ -226,9 +227,9 @@ window.EasyInteraction=(()=>{
               </details>
             </div>
             <div class="details-footer">
-              <button class="details-nav" id="details-prev" type="button" aria-label="上一台器械" hidden>‹</button>
+              <button class="details-nav" id="details-prev" type="button" aria-label="上一台器械" hidden>@@icon:chevron-left:action@@</button>
               <button class="primary-button" id="record-equipment" type="button">记录训练</button>
-              <button class="details-nav" id="details-next" type="button" aria-label="下一台器械" hidden>›</button>
+              <button class="details-nav" id="details-next" type="button" aria-label="下一台器械" hidden>@@icon:chevron-right:action@@</button>
             </div>
           </section>
         </div>
@@ -237,7 +238,7 @@ window.EasyInteraction=(()=>{
     </main>
   </div>
   <dialog id="easy-settings-dialog" class="journal-picker easy-app-settings" aria-labelledby="easy-settings-title">
-    <div class="journal-picker-head"><h2 id="easy-settings-title">设置</h2><button type="button" class="journal-quiet" id="easy-close-settings" aria-label="关闭设置">×</button></div>
+    <div class="journal-picker-head"><h2 id="easy-settings-title">设置</h2><button type="button" class="journal-quiet" id="easy-close-settings" aria-label="关闭设置">@@icon:x:action@@</button></div>
     <div class="easy-settings-scroll" id="easy-settings-scroll">
     <section class="journal-card"><h3>外观</h3><div class="easy-pref-row"><label for="easy-theme">主题</label><select id="easy-theme"><option value="light">浅色</option><option value="dark">深色</option><option value="system">跟随系统</option></select></div><div class="easy-pref-row"><label for="easy-haptic">震动反馈</label><input id="easy-haptic" type="checkbox" role="switch" aria-label="记录成功时轻震"></div><p class="journal-history-meta" id="easy-haptic-note" hidden></p><div class="easy-pref-row ep-delight-pref"><label for="easy-delight">庆祝动效</label><input id="easy-delight" type="checkbox" role="switch" checked aria-label="庆祝动效"></div></section>
     <section class="journal-card"><details id="easy-diagnostic-panel"><summary>诊断与恢复</summary><p class="journal-history-meta">报告仅包含技术状态，不包含训练明细、姓名、访问口令或密钥。</p><pre id="easy-diagnostic-report" class="easy-diagnostic-report"></pre><div class="journal-actions"><button type="button" class="journal-quiet" id="easy-diagnostic-refresh">刷新</button><button type="button" class="journal-quiet" id="easy-diagnostic-copy">复制报告</button><button type="button" class="journal-quiet" id="easy-recover">恢复稳定版</button><button type="button" class="journal-quiet" id="easy-persist">申请持久存储</button></div><p id="easy-diagnostic-status" role="status" class="journal-history-meta"></p></details></section>
