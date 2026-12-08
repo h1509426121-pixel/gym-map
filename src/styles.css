@@ -1748,3 +1748,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 @media(orientation:portrait){.map-card:has(>#details:not([hidden])){grid-template-rows:minmax(0,1fr) minmax(0,auto)}.map-card:has(#details-more[open]){grid-template-rows:minmax(0,1fr) minmax(0,1fr)}#details{max-height:45dvh}.map-panel[data-switching=true] #details{max-height:38dvh}}
 .ep-food-menu{flex:none;position:relative}.ep-food-menu>summary{list-style:none;min-width:44px;min-height:44px;display:grid;place-items:center;cursor:pointer}.ep-food-menu>summary::-webkit-details-marker{display:none}.health-meal-row .ep-food-menu{margin:0;padding:0;border:0}.ep-food-menu[open] .journal-actions{display:flex;flex-wrap:wrap;justify-content:flex-end}
 #journal-machine-feedback:empty,#journal-feedback:empty,#health-day-note:empty{display:none}
+
+/* Overview labels remain readable; inactive stations retain geometry and hit targets. */
+#map[data-detail-level=overview] .equipment.ep-switch-muted text{opacity:0}
+#map[data-detail-level=overview] #floor-plan text.ep-map-structure{opacity:0}

@@ -2032,7 +2032,8 @@
       if(match)return {id:canonicalExercise(match.move.id),target:match.target??3,done:match.done,actual:match.actual};
       const saved=readConvenience()[dailyTargetKey(profileId,journalDate,canonical)];
       if(Number.isInteger(saved)&&saved>0&&saved<=99){
-        return {id:canonical,target:saved,done:progress.validSets.filter(s=>canonicalExercise(s.movementId)===canonical).length};
+        const actual=progress.validSets.filter(s=>canonicalExercise(s.movementId)===canonical).length;
+        return {id:canonical,target:saved,done:Math.min(saved,actual),actual};
       }
       return null;
     }

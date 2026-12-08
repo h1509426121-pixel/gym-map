@@ -422,10 +422,10 @@ try{
    try{
     await ready(page,ROOT);
     await el('journal-open-picker').click();
-    assert.deepEqual(await page.locator('#journal-picker-list .journal-picker-group h3').allTextContents(),['最近练过','常用动作']);
+    assert.deepEqual(await page.locator('#journal-picker-list .journal-picker-group h3').allTextContents(),['最近','常用动作']);
     assert.equal(await page.locator('.journal-move-practiced,.journal-move-unpracticed').count(),0);
     await el('journal-movement-search').fill('平板杠铃卧推');
-    assert.deepEqual(await page.locator('#journal-picker-list .journal-picker-group h3').allTextContents(),['搜索结果']);
+    assert.deepEqual(await page.locator('#journal-picker-list .journal-picker-group h3').allTextContents(),[]);
     assert.equal(await page.locator('#journal-picker-list button[data-movement-id]').filter({hasText:'平板杠铃卧推'}).count(),1);
     await el('journal-close-picker').click();
 

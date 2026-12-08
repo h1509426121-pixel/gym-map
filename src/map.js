@@ -86,6 +86,7 @@
       const size = viewport();
       const scale = size.fit * zoom;
       world.setAttribute('transform', `matrix(${scale} 0 0 ${scale} ${size.width / 2 - x * scale} ${size.height / 2 - y * scale})`);
+      svg.dataset.detailLevel=zoom>=2.5?'near':'overview';
     }
 
     function scheduleRender() {
@@ -346,7 +347,7 @@
     searchResults.hidden = false;
     searchResults.scrollTop = 0;
     byId('map-filter-list').setAttribute('aria-expanded', String(showCategory));
-    const matches = showCategory ? categoryQueue(activeCategory) : findEquipment(search.value);
+    const matches = showCategory ? (activeCategory?categoryQueue(activeCategory):switchContext?equipment.filter(item=>movesFor.get(item.id).some(move=>move.id===switchContext.moveId||switchContext.alternatives.includes(move.id))).sort(byCode):equipment.slice().sort(byCode)) : findEquipment(search.value);
     if (!matches.length) {
       const row = document.createElement('li');
       row.className = 'no-results';
@@ -540,12 +541,12 @@
   searchForm.addEventListener('submit', event => {
     event.preventDefault();
     const matches = findEquipment(search.value);
-    if (matches.length === 1) locate(matches[0]);
+    if (matches.length === 1) {if(switchContext){activateEquipment(byId(matches[0].id));}else locate(matches[0]);}
     else showSearchResults();
   });
   searchResults.addEventListener('click', event => {
     const result = event.target.closest('.result');
-    if (result) locate(equipmentById.get(result.dataset.equipmentId));
+    if(result){const item=equipmentById.get(result.dataset.equipmentId);if(switchContext){activateEquipment(byId(item.id));}else locate(item);}
   });
   categoryFilters.addEventListener('click', event => {
     const button = event.target.closest('button[data-category]');
@@ -601,7 +602,7 @@
     return {...journalState,...GymRecordCore.navigationModel({...journalState,view:activeView})};
   }
   function updateNavigation() {
-    const {pane,visible,recording,training,primary,title,back,context}=currentNavigation();
+    const {pane,visible,recording,training,primary,title,back,backfillMode,journalDate}=currentNavigation();
     const app=document.querySelector('.app');app.dataset.recording=String(recording);
     document.querySelector('.view-switch').hidden=recording;
     byId('journal-person-dock').hidden=!recording;
@@ -611,7 +612,7 @@
     app.dataset.primary=primary;
     byId('easy-page-title').textContent=title;
     const iso=GymPlans.localDate(),date=GymPlans.shortDate(iso)+' · '+GymPlans.dayNames[GymPlans.weekdayNumber(iso)];
-    byId('easy-page-subtitle').textContent=recording?(journalState.backfillMode?journalState.journalDate:''):!visible?'':training?date:'';
+    byId('easy-page-subtitle').textContent=recording?(backfillMode?journalDate:''):!visible?'':training?date:'';
     byId('easy-page-subtitle').hidden=!byId('easy-page-subtitle').textContent;
     for(const [id,selected] of [['view-map',!visible],['view-journal',training],['view-plan',visible&&pane==='plan'],['view-data',visible&&['history','measurements'].includes(pane)],['view-health',visible&&pane==='health']]) byId(id).setAttribute('aria-pressed',String(selected));
   }

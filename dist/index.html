@@ -1887,6 +1887,10 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 @media(orientation:portrait){.map-card:has(>#details:not([hidden])){grid-template-rows:minmax(0,1fr) minmax(0,auto)}.map-card:has(#details-more[open]){grid-template-rows:minmax(0,1fr) minmax(0,1fr)}#details{max-height:45dvh}.map-panel[data-switching=true] #details{max-height:38dvh}}
 .ep-food-menu{flex:none;position:relative}.ep-food-menu>summary{list-style:none;min-width:44px;min-height:44px;display:grid;place-items:center;cursor:pointer}.ep-food-menu>summary::-webkit-details-marker{display:none}.health-meal-row .ep-food-menu{margin:0;padding:0;border:0}.ep-food-menu[open] .journal-actions{display:flex;flex-wrap:wrap;justify-content:flex-end}
 #journal-machine-feedback:empty,#journal-feedback:empty,#health-day-note:empty{display:none}
+
+/* Overview labels remain readable; inactive stations retain geometry and hit targets. */
+#map[data-detail-level=overview] .equipment.ep-switch-muted text{opacity:0}
+#map[data-detail-level=overview] #floor-plan text.ep-map-structure{opacity:0}
   </style>
 </head>
 <body>
@@ -4079,6 +4083,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
         .replace('A–G编号', '按训练部位编号')
         .replace(/\b[A-G]\d{2}(?:-\d+)?\b/g, previousCode => numbering.get(previousCode)?.code ?? previousCode);
       if (updated !== text) label.textContent = updated;
+      if(label.localName==='text'&&/^(?:配重塔|绳索端|配重|空杠|按训练部位编号)/.test(updated))label.classList.add('ep-map-structure');
     }
   }
 
@@ -7554,7 +7559,8 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       if(match)return {id:canonicalExercise(match.move.id),target:match.target??3,done:match.done,actual:match.actual};
       const saved=readConvenience()[dailyTargetKey(profileId,journalDate,canonical)];
       if(Number.isInteger(saved)&&saved>0&&saved<=99){
-        return {id:canonical,target:saved,done:progress.validSets.filter(s=>canonicalExercise(s.movementId)===canonical).length};
+        const actual=progress.validSets.filter(s=>canonicalExercise(s.movementId)===canonical).length;
+        return {id:canonical,target:saved,done:Math.min(saved,actual),actual};
       }
       return null;
     }
@@ -9549,6 +9555,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       const size = viewport();
       const scale = size.fit * zoom;
       world.setAttribute('transform', `matrix(${scale} 0 0 ${scale} ${size.width / 2 - x * scale} ${size.height / 2 - y * scale})`);
+      svg.dataset.detailLevel=zoom>=2.5?'near':'overview';
     }
 
     function scheduleRender() {
@@ -9809,7 +9816,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
     searchResults.hidden = false;
     searchResults.scrollTop = 0;
     byId('map-filter-list').setAttribute('aria-expanded', String(showCategory));
-    const matches = showCategory ? categoryQueue(activeCategory) : findEquipment(search.value);
+    const matches = showCategory ? (activeCategory?categoryQueue(activeCategory):switchContext?equipment.filter(item=>movesFor.get(item.id).some(move=>move.id===switchContext.moveId||switchContext.alternatives.includes(move.id))).sort(byCode):equipment.slice().sort(byCode)) : findEquipment(search.value);
     if (!matches.length) {
       const row = document.createElement('li');
       row.className = 'no-results';
@@ -10003,12 +10010,12 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
   searchForm.addEventListener('submit', event => {
     event.preventDefault();
     const matches = findEquipment(search.value);
-    if (matches.length === 1) locate(matches[0]);
+    if (matches.length === 1) {if(switchContext){activateEquipment(byId(matches[0].id));}else locate(matches[0]);}
     else showSearchResults();
   });
   searchResults.addEventListener('click', event => {
     const result = event.target.closest('.result');
-    if (result) locate(equipmentById.get(result.dataset.equipmentId));
+    if(result){const item=equipmentById.get(result.dataset.equipmentId);if(switchContext){activateEquipment(byId(item.id));}else locate(item);}
   });
   categoryFilters.addEventListener('click', event => {
     const button = event.target.closest('button[data-category]');
@@ -10064,7 +10071,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
     return {...journalState,...GymRecordCore.navigationModel({...journalState,view:activeView})};
   }
   function updateNavigation() {
-    const {pane,visible,recording,training,primary,title,back,context}=currentNavigation();
+    const {pane,visible,recording,training,primary,title,back,backfillMode,journalDate}=currentNavigation();
     const app=document.querySelector('.app');app.dataset.recording=String(recording);
     document.querySelector('.view-switch').hidden=recording;
     byId('journal-person-dock').hidden=!recording;
@@ -10074,7 +10081,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
     app.dataset.primary=primary;
     byId('easy-page-title').textContent=title;
     const iso=GymPlans.localDate(),date=GymPlans.shortDate(iso)+' · '+GymPlans.dayNames[GymPlans.weekdayNumber(iso)];
-    byId('easy-page-subtitle').textContent=recording?(journalState.backfillMode?journalState.journalDate:''):!visible?'':training?date:'';
+    byId('easy-page-subtitle').textContent=recording?(backfillMode?journalDate:''):!visible?'':training?date:'';
     byId('easy-page-subtitle').hidden=!byId('easy-page-subtitle').textContent;
     for(const [id,selected] of [['view-map',!visible],['view-journal',training],['view-plan',visible&&pane==='plan'],['view-data',visible&&['history','measurements'].includes(pane)],['view-health',visible&&pane==='health']]) byId(id).setAttribute('aria-pressed',String(selected));
   }
