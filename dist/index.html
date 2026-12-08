@@ -1869,6 +1869,8 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 .equipment.ep-switch-muted:not(.is-selected):not(:focus-visible){opacity:.48}
 .equipment.ep-switch-same:not(.is-selected){filter:drop-shadow(0 0 4px #3156c9)}
 .equipment.ep-switch-alt:not(.is-selected){filter:drop-shadow(0 0 4px #25876a)}
+
+.equipment.ep-switch-current{filter:drop-shadow(0 0 7px #3156c9)}
   </style>
 </head>
 <body>
@@ -7434,11 +7436,11 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       if (recentPoint) possible.set(recentPoint, points.get(recentPoint));
       const select = controls.source;
       // A single already-selected machine needs no dropdown; map/plan remain optional.
-      controls['source-row'].hidden = Boolean(selectedSet) || !possible.size || Boolean(point);
-      controls['source-label'].hidden = !point || !controls['source-row'].hidden;
-      controls['source-label'].textContent = point ? `${point.code} · ${point.name} · 地图切换` : '';
+      controls['source-row'].hidden = true;
+      controls['source-label'].hidden = selectedSet ? !point : !possible.size;
+      controls['source-label'].textContent = point ? `${point.code} · ${point.name} · 地图切换` : '选择器械 · 地图';
       controls['source-label'].disabled=Boolean(selectedSet);
-      controls['source-label'].setAttribute('aria-label',point?`当前器材 ${point.code} ${point.name}，更换器材`:'器材');
+      controls['source-label'].setAttribute('aria-label',point?`当前器材 ${point.code} ${point.name}，更换器材`:'在地图选择器械');
       const signature=JSON.stringify([point?.id??'',recentPoint,[...possible].map(([id,p])=>[id,p.code,p.name])]);
       if(select.dataset.signature!==signature){
         select.dataset.signature=signature;
@@ -7737,7 +7739,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
           if (asMain) altTarget = { id: asMain.altId, label: '替换动作 · ' + (asMain.altName || movement(asMain.altId)?.name || '替代动作').replace(/^(?:换用|改练|换|改)/, '') };
           else if (asAlt) altTarget = { id: asAlt.id, label: '替换动作 · ' + asAlt.name };
         }
-        altBtn.hidden = Boolean(sourceId && points.has(sourceId)) || !altTarget;
+        altBtn.hidden = Boolean(movementPoints(movementId).size) || !altTarget;
         if (altTarget) {
           altBtn.textContent = altTarget.label;
           altBtn.dataset.altTarget = altTarget.id;
@@ -9333,6 +9335,10 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
     return {
       trashList(){return (Array.isArray(data._localTrash)?data._localTrash:[]).filter(x=>x?.set&&Date.now()-x.deletedAt<30*86400000).map(x=>({id:x.id,day:x.set.day,name:x.set.movementName||movement(x.set.movementId)?.name||'训练组',person:data.profiles.find(p=>p.id===x.set.profileId)?.name||'未找到人员',weight:x.set.weight,reps:x.set.reps,deletedAt:x.deletedAt})).reverse();},
       async restoreTrash(id){const ok=await persist(next=>{const entries=Array.isArray(next._localTrash)?next._localTrash:[];const entry=entries.find(x=>x.id===id);if(!entry||Date.now()-entry.deletedAt>=30*86400000)throw new JournalError('该记录已恢复或超过保留期');const s=entry.set;if(!activeProfiles(next).some(p=>p.id===s.profileId))throw new JournalError('原训练人不可用，请先恢复人员档案');if(next.sets.some(x=>x.id===s.id))throw new JournalError('原训练组已经存在，不重复恢复');if(!movement(s.movementId))throw new JournalError('原训练动作不可用，请先核对动作');next.sets.push({...s,id:newId(),updatedAt:newId()});next._localTrash=entries.filter(x=>x.id!==id);});if(ok)render();return ok;},
+      resumeSwitch(ctx){
+        if(isSaving()||ctx.profileId!==profileId||!movement(ctx.moveId)||ctx.journalDate>localDate()||(!ctx.day&&ctx.journalDate!==localDate()))return false;
+        journalDate=ctx.journalDate;backfillMode=journalDate<localDate();showPane('log');chooseMovement(ctx.moveId,ctx.id||'');return true;
+      },
       switchContext(moveId,pointId){
         const id=canonicalExercise(moveId),day=executionPlan();
         const planned=(day.isFreeDay?[]:day.moves||[]).find(m=>canonicalExercise(m.id)===id||m.altId&&canonicalExercise(m.altId)===id);
@@ -9380,7 +9386,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
         const recording=pane==='log'&&canRecord()&&(sport||strength);
         const date=journalDate===localDate()?'今天':dateLabel(journalDate);
         const context=[person()?.name??'训练人',date,...(sport?[]:[points.get(sourceId)?.code??'未标器械'])].join(' · ');
-        return {pane,recording,context,journalDate,backfillMode};
+        return {pane,recording,context,journalDate,backfillMode,profileId};
       },
       writing(){return Boolean(savingSet||savingSport||pendingCount);},
       open(record, moveId, recordDay) {
@@ -9424,6 +9430,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
     writing(){return journal?.writing()??false;},
     updateBlocked(){return journal?.updateBlocked()??true;},
     diagnostic(){return journal?.diagnostic()??null;},
+    resumeSwitch(ctx){return journal?.resumeSwitch(ctx)??false;},
     switchContext(moveId,pointId){return journal?.switchContext(moveId,pointId)??null;},
     equipmentContext(pointId,moveId){return journal?.equipmentContext(pointId,moveId)??null;},
     trashList(){return journal?.trashList()??[];},
@@ -9464,9 +9471,9 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
   let selectedMoveId = '';
   let mapRecordDay = '';
   let switchContext=null, switchReturn=null;
-  function clearSwitch(){switchContext=null;switchReturn=null;for(const item of equipment)byId(item.id).classList.remove('ep-switch-same','ep-switch-alt','ep-switch-muted');}
-  function highlightSwitch(ctx){switchContext=ctx;if(!ctx)return;for(const item of equipment){const ids=movesFor.get(item.id).map(x=>x.id),same=ids.includes(ctx.moveId),alt=!same&&ids.some(id=>ctx.alternatives.includes(id));const g=byId(item.id);g.classList.toggle('ep-switch-same',same);g.classList.toggle('ep-switch-alt',alt);g.classList.toggle('ep-switch-muted',!same&&!alt);}byId('map-filter-summary').hidden=false;byId('map-filter-count').textContent='蓝色：同动作 · 绿色：计划备选 · 其他器械仍可选';}
-  function selectSwitch(item,moveId){const day=mapRecordDay;clearSwitch();setMapRecordDay();closeDetails();setView(true,item,moveId,day);}
+  function clearSwitch(){const had=Boolean(switchContext);switchContext=null;switchReturn=null;for(const item of equipment)byId(item.id).classList.remove('ep-switch-current','ep-switch-same','ep-switch-alt','ep-switch-muted');if(had)chooseCategory(activeCategory);}
+  function highlightSwitch(ctx){switchContext=ctx;if(!ctx)return;for(const item of equipment){const ids=movesFor.get(item.id).map(x=>x.id),same=ids.includes(ctx.moveId),alt=!same&&ids.some(id=>ctx.alternatives.includes(id));const g=byId(item.id);g.classList.toggle('ep-switch-current',item.id===ctx.id);g.classList.toggle('ep-switch-same',same);g.classList.toggle('ep-switch-alt',alt);g.classList.toggle('ep-switch-muted',!same&&!alt);}byId('map-filter-summary').hidden=false;byId('map-filter-count').textContent='蓝色：同动作 · 绿色：计划备选 · 其他器械仍可选';}
+  function selectSwitch(item,moveId){if(GymJournal.writing())return;const day=mapRecordDay;clearSwitch();setMapRecordDay();closeDetails();setView(true,item,moveId,day);}
   const byCode = (first, second) => first.code.localeCompare(second.code, 'zh-CN', { numeric: true });
   const categoryLookup = new Map();
   for (const cat of categories) {
@@ -10063,12 +10070,12 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
     updateNavigation();
   }
   journal.addEventListener('journal-pane',updateNavigation);
-  journal.addEventListener('journal-context',()=>{updateNavigation();if(selectedGroup&&!details.hidden)renderRecordContext(equipmentById.get(selectedGroup.id),selectedMoveId);});
+  journal.addEventListener('journal-context',()=>{if(switchContext&&switchContext.profileId!==GymJournal.navigationState().profileId){clearSwitch();setMapRecordDay();}updateNavigation();if(selectedGroup&&!details.hidden)renderRecordContext(equipmentById.get(selectedGroup.id),selectedMoveId);});
   byId('view-map').addEventListener('click', () => {
     clearSwitch();setMapRecordDay();
     setView(false);
   });
-  function returnFromMap(){const origin=mapOrigin,previous=switchReturn;mapOrigin=null;clearSwitch();setMapRecordDay();closeDetails();if(previous&&equipmentById.has(previous.id)){setView(true,equipmentById.get(previous.id),previous.moveId,previous.day);return;}setView(true,undefined,undefined,undefined,origin?.pane||'log');if(origin)GymJournal.restoreUpdateState(origin);}
+  function returnFromMap(){const origin=mapOrigin,previous=switchReturn;mapOrigin=null;clearSwitch();setMapRecordDay();closeDetails();if(previous){setView(true,undefined,undefined,undefined,'log');GymJournal.resumeSwitch(previous);return;}setView(true,undefined,undefined,undefined,origin?.pane||'log');if(origin)GymJournal.restoreUpdateState(origin);}
   byId('easy-map-back').addEventListener('click',()=>window.EasyProBack?.());
   byId('easy-training-today').addEventListener('click',()=>{setMapRecordDay();setView(true,undefined,undefined,undefined,'log');});
   byId('view-journal').addEventListener('click', () => {
@@ -10097,7 +10104,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
     setView(false);
     search.focus({ preventScroll: true });
   });
-  journal.addEventListener('switch-equipment',event=>{const {id,moveId,day}=event.detail,item=equipmentById.get(id),ctx=GymJournal.switchContext(moveId,id);if(!item||!ctx||GymJournal.writing())return;setMapRecordDay(day);chooseCategory('');setView(false);switchReturn={id,moveId,day};highlightSwitch(ctx);deselect();details.hidden=true;camera.focus(item.bounds);});
+  journal.addEventListener('switch-equipment',event=>{const {id,moveId,day}=event.detail,ctx=GymJournal.switchContext(moveId,id);if(!ctx||GymJournal.writing())return;setMapRecordDay(day);chooseCategory('');setView(false);switchReturn={...ctx,day};highlightSwitch(ctx);deselect();details.hidden=true;camera.reset();});
   journal.addEventListener('locate-equipment', event => {
     const item = equipmentById.get(event.detail.id);
     if (!item) return;

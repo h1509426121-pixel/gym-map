@@ -1730,3 +1730,5 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 .equipment.ep-switch-muted:not(.is-selected):not(:focus-visible){opacity:.48}
 .equipment.ep-switch-same:not(.is-selected){filter:drop-shadow(0 0 4px #3156c9)}
 .equipment.ep-switch-alt:not(.is-selected){filter:drop-shadow(0 0 4px #25876a)}
+
+.equipment.ep-switch-current{filter:drop-shadow(0 0 7px #3156c9)}

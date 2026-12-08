@@ -28,9 +28,9 @@
   let selectedMoveId = '';
   let mapRecordDay = '';
   let switchContext=null, switchReturn=null;
-  function clearSwitch(){switchContext=null;switchReturn=null;for(const item of equipment)byId(item.id).classList.remove('ep-switch-same','ep-switch-alt','ep-switch-muted');}
-  function highlightSwitch(ctx){switchContext=ctx;if(!ctx)return;for(const item of equipment){const ids=movesFor.get(item.id).map(x=>x.id),same=ids.includes(ctx.moveId),alt=!same&&ids.some(id=>ctx.alternatives.includes(id));const g=byId(item.id);g.classList.toggle('ep-switch-same',same);g.classList.toggle('ep-switch-alt',alt);g.classList.toggle('ep-switch-muted',!same&&!alt);}byId('map-filter-summary').hidden=false;byId('map-filter-count').textContent='蓝色：同动作 · 绿色：计划备选 · 其他器械仍可选';}
-  function selectSwitch(item,moveId){const day=mapRecordDay;clearSwitch();setMapRecordDay();closeDetails();setView(true,item,moveId,day);}
+  function clearSwitch(){const had=Boolean(switchContext);switchContext=null;switchReturn=null;for(const item of equipment)byId(item.id).classList.remove('ep-switch-current','ep-switch-same','ep-switch-alt','ep-switch-muted');if(had)chooseCategory(activeCategory);}
+  function highlightSwitch(ctx){switchContext=ctx;if(!ctx)return;for(const item of equipment){const ids=movesFor.get(item.id).map(x=>x.id),same=ids.includes(ctx.moveId),alt=!same&&ids.some(id=>ctx.alternatives.includes(id));const g=byId(item.id);g.classList.toggle('ep-switch-current',item.id===ctx.id);g.classList.toggle('ep-switch-same',same);g.classList.toggle('ep-switch-alt',alt);g.classList.toggle('ep-switch-muted',!same&&!alt);}byId('map-filter-summary').hidden=false;byId('map-filter-count').textContent='蓝色：同动作 · 绿色：计划备选 · 其他器械仍可选';}
+  function selectSwitch(item,moveId){if(GymJournal.writing())return;const day=mapRecordDay;clearSwitch();setMapRecordDay();closeDetails();setView(true,item,moveId,day);}
   const byCode = (first, second) => first.code.localeCompare(second.code, 'zh-CN', { numeric: true });
   const categoryLookup = new Map();
   for (const cat of categories) {
@@ -627,12 +627,12 @@
     updateNavigation();
   }
   journal.addEventListener('journal-pane',updateNavigation);
-  journal.addEventListener('journal-context',()=>{updateNavigation();if(selectedGroup&&!details.hidden)renderRecordContext(equipmentById.get(selectedGroup.id),selectedMoveId);});
+  journal.addEventListener('journal-context',()=>{if(switchContext&&switchContext.profileId!==GymJournal.navigationState().profileId){clearSwitch();setMapRecordDay();}updateNavigation();if(selectedGroup&&!details.hidden)renderRecordContext(equipmentById.get(selectedGroup.id),selectedMoveId);});
   byId('view-map').addEventListener('click', () => {
     clearSwitch();setMapRecordDay();
     setView(false);
   });
-  function returnFromMap(){const origin=mapOrigin,previous=switchReturn;mapOrigin=null;clearSwitch();setMapRecordDay();closeDetails();if(previous&&equipmentById.has(previous.id)){setView(true,equipmentById.get(previous.id),previous.moveId,previous.day);return;}setView(true,undefined,undefined,undefined,origin?.pane||'log');if(origin)GymJournal.restoreUpdateState(origin);}
+  function returnFromMap(){const origin=mapOrigin,previous=switchReturn;mapOrigin=null;clearSwitch();setMapRecordDay();closeDetails();if(previous){setView(true,undefined,undefined,undefined,'log');GymJournal.resumeSwitch(previous);return;}setView(true,undefined,undefined,undefined,origin?.pane||'log');if(origin)GymJournal.restoreUpdateState(origin);}
   byId('easy-map-back').addEventListener('click',()=>window.EasyProBack?.());
   byId('easy-training-today').addEventListener('click',()=>{setMapRecordDay();setView(true,undefined,undefined,undefined,'log');});
   byId('view-journal').addEventListener('click', () => {
@@ -661,7 +661,7 @@
     setView(false);
     search.focus({ preventScroll: true });
   });
-  journal.addEventListener('switch-equipment',event=>{const {id,moveId,day}=event.detail,item=equipmentById.get(id),ctx=GymJournal.switchContext(moveId,id);if(!item||!ctx||GymJournal.writing())return;setMapRecordDay(day);chooseCategory('');setView(false);switchReturn={id,moveId,day};highlightSwitch(ctx);deselect();details.hidden=true;camera.focus(item.bounds);});
+  journal.addEventListener('switch-equipment',event=>{const {id,moveId,day}=event.detail,ctx=GymJournal.switchContext(moveId,id);if(!ctx||GymJournal.writing())return;setMapRecordDay(day);chooseCategory('');setView(false);switchReturn={...ctx,day};highlightSwitch(ctx);deselect();details.hidden=true;camera.reset();});
   journal.addEventListener('locate-equipment', event => {
     const item = equipmentById.get(event.detail.id);
     if (!item) return;
