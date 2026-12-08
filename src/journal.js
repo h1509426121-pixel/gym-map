@@ -2016,9 +2016,9 @@
     const dailyPlanKey=(id=profileId,date=journalDate)=>JSON.stringify(['daily-plan-v1',id,date]);
     const dailyTargetKey=(id=profileId,date=journalDate,move='')=>JSON.stringify(['daily-target-v1',id,date,move]);
     const canonicalExercise=id=>aliases.get(id)??id;
-    function executionPlan(id=profileId,date=journalDate){
+    function executionPlan(id=profileId,date=journalDate,source=data){
       const saved=readConvenience(),applied=saved[dailyPlanKey(id,date)];
-      const original=applied?.day&&Array.isArray(applied.day.moves)?applied.day:GymPlans.resolveDayPlan(planProfile(id),customDaysFor(id),date);
+      const original=applied?.day&&Array.isArray(applied.day.moves)?applied.day:GymPlans.resolveDayPlan(planProfile(id,source),customDaysFor(id,source),date);
       return {...original,moves:(original.moves||[]).map(move=>{
         const target=saved[dailyTargetKey(id,date,canonicalExercise(move.id))];
         return Number.isInteger(target)&&target>0&&target<=99?{...move,targetSets:target}:{...move};
@@ -3137,13 +3137,19 @@
       }
       savingSet = true;
       controls['save-set'].disabled = true;
-      let saved;
+      let saved,delight=[];
       try {
         saved = await persist(next => {
         if (!activeProfiles(next).some(profile => profile.id === set.profileId)) {
           throw new JournalError('训练人已归档或移除，请重新选择。');
         }
+        // Presentation must never prevent a valid write. Compare the actual transaction snapshot.
+        let before=null,day=null,history=null;
+        const eligible=!oldSet&&ctx.mode==='normal'&&ctx.localDate===localDate();
+        const progress=()=>GymRecordCore.trainingProgress(next.sets.filter(s=>s.profileId===set.profileId&&s.day===set.day),[],false,m=>Boolean(weightTypes[m]?.field),canonicalExercise);
+        if(eligible)try{day=executionPlan(set.profileId,set.day,next);before=GymPlans.planStatus(day,progress(),canonicalExercise);history=next.sets.filter(s=>s.profileId===set.profileId&&canonicalExercise(s.movementId)===canonicalExercise(set.movementId));}catch{}
         if(!GymRecordCore.writeSet(next,set,oldSet))throw new JournalError('这组记录已变更，请重新打开后编辑。');
+        if(eligible&&before&&history)try{delight=GymRecordCore.delightMilestones(set,history,before,GymPlans.planStatus(day,progress(),canonicalExercise),canonicalExercise,Boolean(item.timed));}catch{}
         },controls.feedback,()=>[GymRecordCore.setOperation(set)]);
       } finally {
         savingSet = false;
@@ -3163,7 +3169,9 @@
       lastSaved = oldSet ? null : set;
       suggestSet(set.mode);
       render();revealEntry();
-      feedback(oldSet ? '✓ 修改已保存' : `✓ 第 ${activeSets().length} 组已保存`);
+      let message=oldSet ? '✓ 修改已保存' : `✓ 第 ${activeSets().length} 组已保存`;
+      if(!oldSet&&ctx.mode==='normal'&&ctx.localDate===localDate())try{message=window.EasyInteraction.delight(controls['save-set'],delight,set.day)||message;}catch{}
+      feedback(message);
     });
 
     controls.undo.addEventListener('click', async () => {

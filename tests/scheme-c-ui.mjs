@@ -339,6 +339,11 @@ try{
      await el('journal-reps').fill('12');await el('journal-save-set').click();
      await page.waitForFunction(n=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sets.filter(x=>x.id!=='legacy-set').length===n,i);
     }
+    await page.waitForFunction(()=>/动作完成|今日计划完成/.test(document.getElementById('journal-feedback').textContent));
+    assert.equal(await page.locator('.ep-delight-layer').count(),1,'first target crossing should celebrate');
+    assert.equal(await page.locator('.ep-delight-layer').evaluate(e=>getComputedStyle(e).pointerEvents),'none');
+    await page.waitForFunction(()=>!document.querySelector('.ep-delight-layer'));
+    await page.evaluate(()=>localStorage.setItem('easy-pro-delight','off'));
     await el('journal-add-one').click();assert.equal(await el('journal-active-goal').textContent(),'目标 4 组');
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sets.length),4,'raising target must not invent a set');
     if(await el('journal-weight').isEnabled())await el('journal-weight').fill('25');

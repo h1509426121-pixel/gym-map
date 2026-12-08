@@ -115,5 +115,19 @@
     if(!visible||!online||inFlight||now<nextSyncAt)return false;
     return pending!==0||!lastSyncSuccess||now-lastSyncSuccess>=minInterval;
   }
-  window.GymRecordCore=Object.freeze({sportContext,sportDraftKey,sportContextError,writeSport,shouldSyncPassively,validDate,context,draftKey,recordError,setOperation,writeSet,readDraftRows,trainingProgress,navigationModel,mealProjection,mealChange,manualNutrition,sameContext,isPlanVersion,planEntryType});
+  // Presentation-only milestones; no changes to actual records or goals.
+  function delightMilestones(set,history,before,after,canonical=id=>id,timed=false){
+    const out=[],key=kind=>JSON.stringify([set.profileId,set.day,kind]);
+    if(after?.complete&&!before?.complete)out.push({kind:'day',key:key('day'),message:'✓ 今日计划完成'});
+    if(!timed&&set.setType!=='warmup'&&set.equipmentId&&['total','plates','dumbbell'].includes(set.mode)&&Number.isFinite(set.weight)&&Number.isInteger(set.reps)&&set.reps>0){
+      const rows=history.filter(s=>s.id!==set.id&&s.profileId===set.profileId&&s.day<=set.day&&canonical(s.movementId)===canonical(set.movementId)&&s.equipmentId===set.equipmentId&&s.mode===set.mode&&Boolean(s.perSide)===Boolean(set.perSide)&&s.setType!=='warmup'&&Number.isFinite(s.weight)&&s.weight>=0&&Number.isInteger(s.reps)&&s.reps>0&&s.reps<=999);
+      const compare=(metric,match)=>{const a=rows.filter(match);if(!a.some(s=>s.day<set.day))return null;const top=a.reduce((max,s)=>Math.max(max,s[metric]),-Infinity);return set[metric]>top?Math.round((set[metric]-top)*100)/100:null;};
+      const kg=compare('weight',s=>s.reps===set.reps),reps=compare('reps',s=>s.weight===set.weight);
+      if(kg>0||reps>0){const unit=set.mode==='plates'?' kg/侧':set.mode==='dumbbell'?' kg/只':' kg';out.push({kind:'record',key:key(JSON.stringify(['record',canonical(set.movementId),set.equipmentId,set.mode,set.weight,set.reps,Boolean(set.perSide)])),message:kg>0?'✦ 同次数重量新高 · +'+kg+unit:'✦ 同重量次数新高 · +'+reps+' 次'});}
+    }
+    const prior=before?.moves||[];
+    for(const [i,x] of (after?.moves||[]).entries())if(x.complete&&!prior[i]?.complete&&x.target!==null&&(canonical(x.move.id)===canonical(set.movementId)||(x.move.altId&&canonical(x.move.altId)===canonical(set.movementId))))out.push({kind:'move',key:key('move:'+canonical(x.move.id)),message:'✓ 动作完成 · '+x.done+'/'+x.target+' 组'});
+    return out;
+  }
+  window.GymRecordCore=Object.freeze({delightMilestones,sportContext,sportDraftKey,sportContextError,writeSport,shouldSyncPassively,validDate,context,draftKey,recordError,setOperation,writeSet,readDraftRows,trainingProgress,navigationModel,mealProjection,mealChange,manualNutrition,sameContext,isPlanVersion,planEntryType});
 })();
