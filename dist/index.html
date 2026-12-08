@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f3f5f9">
-  <meta name="easy-pro-version" content="3.8.34">
+  <meta name="easy-pro-version" content="3.8.35">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -2060,6 +2060,32 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
 #map-panel #details-id{color:var(--muted)}
 #map-panel #close-details{background:transparent}
 #map-panel .details-footer{padding-block:4px;border-top:0}
+/* Phone schematic: quiet, horizontal semantic labels and compact task actions. */
+#map .equipment[data-map-state=normal][data-map-pending=true]>rect{stroke:var(--map-match);fill:var(--map-filter-fill)}
+#map .equipment>rect[data-map-footprint]{stroke-width:.65px}
+#map #map-orientation text{paint-order:stroke;stroke:var(--map-floor);stroke-width:3px;stroke-linejoin:round}
+#map-panel .map-card{border:0}
+#map-panel .map-controls{inset-inline-start:6px;inset-inline-end:auto;box-shadow:none;border:1px solid var(--line)}
+#map-panel .map-suggestions{max-height:none;padding:4px 8px;display:flex;align-items:center;gap:6px;overflow-x:auto;overflow-y:hidden;white-space:nowrap}
+#map-panel .map-suggestions[hidden]{display:none}
+#map-panel .map-suggestions h3{flex:none;margin:0;color:var(--muted);font-size:var(--ep-meta-size);font-weight:var(--ep-weight-medium)}
+#map-panel .map-suggestion{flex:0 0 auto;width:auto;max-width:75%;min-height:44px;padding:4px 10px;border:0;border-radius:var(--ep-control-radius);background:var(--soft);gap:8px}
+#map-panel .map-suggestion span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#map-panel .map-suggestion small{font-size:var(--ep-meta-size)}
+#map-panel .details-heading{gap:4px}
+#map-panel .details-heading h2{margin:0}
+#map-panel .details-footer:has(>#record-equipment[hidden]){display:none}
+#map-panel .details-footer{padding:4px 8px}
+#map-panel .details-moves{margin-block:3px}
+@media(orientation:portrait){
+ #map-panel .map-card:has(>#details:not([hidden])){grid-template-rows:minmax(0,1fr) minmax(0,auto)}
+ #map-panel .map-card:has(#details-more[open]){grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
+ #map-panel #details:not(:has(#details-more[open])){max-height:36dvh}
+}
+@media(orientation:landscape) and (max-height:500px){
+ #map-panel .map-suggestions{flex-direction:column;align-items:stretch;overflow-y:auto;overflow-x:hidden}
+ #map-panel .map-suggestion{max-width:none}
+}
   </style>
 </head>
 <body>
@@ -9505,8 +9531,8 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
         const pending=status.moves.filter(x=>x.target==null||x.done<x.target).map(x=>{
           const point=planPointFor(x.move.id,x.move.pointId,date,{fallbackFirst:true});
           return point?{id:point.id,moveId:canonicalExercise(x.move.id),name:x.move.name,code:point.code,progress:x.target==null?'':x.actual+'/'+x.target}:null;
-        }).filter(Boolean).slice(0,4);
-        if(pending.length)return {title:'今日待练',items:pending};
+        }).filter(Boolean);
+        if(pending.length)return {title:'今日待练',items:pending.slice(0,4),pendingIds:[...new Set(pending.map(p=>p.id))]};
         const seen=new Set(),recent=[];
         for(const set of [...personSets()].filter(s=>s.day<=date).sort((a,b)=>b.day.localeCompare(a.day)).slice(0,250)){
           const id=pointIdOf(set),point=points.get(id),move=movement(set.movementId);
@@ -9661,7 +9687,19 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
   }
   function visualState(selected,sw,categoryMatch){return selected?'selected':sw||(categoryMatch===null?'normal':categoryMatch?'match':'muted');}
   function levelFor(scale,typicalWidth=100){const px=scale*typicalWidth;return px>=MAP_STYLE.nearWidth?'near':px>=MAP_STYLE.stationWidth?'browse':'overview';}
-  function create({equipment,training,onPick,onReturn,onContextChange}) {
+  // Phone-first schematic: presentation geometry only, never persisted to training history.
+  const PORTRAIT_FLOOR=Object.freeze({width:390,height:592});
+  const PORTRAIT_STATIONS=Object.freeze(Object.fromEntries([["eq-09",8,8,28,74,"腹部","举腿"],["eq-08",39,8,27,74,"胸托","划船"],["eq-07",69,8,27,74,"二头","弯举"],["eq-12",99,8,26,74,"提踵"],["eq-03d",128,8,26,149,"绳索","引体"],["eq-13",157,8,25,74,"胸托","划船"],["eq-14",185,8,25,74,"辅助","引体"],["eq-15",225,8,24,74,"坐姿","腿弯","举"],["eq-17",252,8,24,74,"坐姿","推胸"],["eq-21",279,8,24,74,"内收","外展"],["eq-22",306,8,24,74,"分动","下拉"],["eq-24",333,8,24,74,"宽握","下拉"],["eq-25",360,8,24,74,"T杠","划船"],["eq-10",8,87,30,70,"红色","推胸"],["eq-10b",41,87,29,70,"挂片","划船"],["eq-11",73,87,29,70,"推肩"],["eq-41",8,178,31,108,"俯卧","腿弯","举"],["eq-42",42,178,31,108,"胸托","划船"],["eq-43",76,178,31,108,"坐姿","推胸"],["eq-02",110,178,29,108,"过顶","臂屈","伸"],["eq-03",142,178,68,27,"综合训练器"],["eq-03b",142,208,32,37,"绳索","划船"],["eq-03a-2",178,208,32,37,"高位","下拉"],["eq-03a-1",160,249,32,37,"高位","下拉"],["eq-16",225,178,30,108,"臀桥"],["eq-18",258,178,30,108,"臀部","深蹲"],["eq-23",291,178,30,108,"前置","下拉"],["eq-26",324,178,29,108,"臀部","推蹬"],["eq-27",356,178,28,108,"绳索","划船"],["eq-20",42,308,31,93,"龙门","架"],["eq-01",76,308,31,93,"分动","下拉"],["eq-04",110,308,31,93,"站姿","侧平","举"],["eq-05",144,308,31,93,"夹胸","飞鸟"],["eq-06",178,308,32,93,"坐姿","侧平","举"],["eq-38",225,308,21,93,"腰带","深蹲"],["eq-37",249,308,21,93,"哈克","深蹲"],["eq-35",273,308,21,93,"挂片","夹胸"],["eq-34",297,308,21,93,"坐姿","推胸"],["eq-29",321,308,21,93,"室内","卧推"],["eq-r01",345,308,16,93,"杠铃","杆"],["eq-28",364,308,20,93,"靠墙","卧推"],["eq-33a",225,423,34,54,"平板凳"],["eq-33b",262,423,34,54,"牧师凳"],["eq-33c",299,423,36,54,"调节凳"],["eq-36",197,489,30,91,"二头","弯举"],["eq-31",230,516,75,64,"哑铃区"],["eq-32",308,489,24,91,"固定","杠铃"],["eq-30b",335,489,23,91,"史密","斯架"],["eq-30a",361,489,23,91,"史密","斯架"]].map(([id,x,y,width,height,...lines])=>[id,Object.freeze({bounds:Object.freeze({x,y,width,height}),lines:Object.freeze(lines)})])));
+  function portraitStation(item){const p=PORTRAIT_STATIONS[item.id];return p?{...item,bounds:p.bounds,subBounds:undefined}:item;}
+  function stationNameLines(id){return PORTRAIT_STATIONS[id]?.lines||[];}
+  function hitStation(items,point,scale,slop=5){
+    if(!point||!(scale>0))return null;
+    const candidates=items.map(item=>{const b=item.bounds;return {item,d:Math.hypot(Math.max(b.x-point.x,0,point.x-b.x-b.width),Math.max(b.y-point.y,0,point.y-b.y-b.height))*scale};}).filter(x=>x.d<=slop).sort((a,b)=>a.d-b.d);
+    if(!candidates.length||candidates[1]&&candidates[1].d-candidates[0].d<2)return null;
+    return candidates[0].item;
+  }
+  function create({equipment:sourceEquipment,training,onPick,onReturn,onContextChange}) {
+  const equipment=sourceEquipment.map(portraitStation);
   const byId = id => document.getElementById(id);
   const svg = byId('map');
   const world = byId('map-world');
@@ -9679,6 +9717,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
   const categoryFilters = byId('category-filters');
   const mapPanel = byId('map-panel');
   let active=false;
+  let pendingIds=new Set();
   const labelLayer=byId('map-labels'),controls=byId('map-controls');
   const equipmentSelector = '.equipment[data-code]';
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -9700,7 +9739,9 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
   }
   function renderSuggestions(){
     const model=active&&mapIntent==='browse'&&!mapRecordDay&&details.hidden?training.suggestions():{items:[]};
+    pendingIds=new Set((model.pendingIds||[]));
     suggestions.hidden=!model.items.length;
+    syncVisualStates();
     const signature=JSON.stringify(model);if(suggestions.dataset.signature===signature)return;
     suggestions.dataset.signature=signature;suggestions.replaceChildren();
     if(suggestions.hidden)return;
@@ -9717,6 +9758,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
       let sw=null;
       if(switchContext){const ids=movesFor.get(item.id).map(x=>x.id);sw=item.id===switchContext.id?'current':ids.includes(switchContext.moveId)?'same':ids.some(id=>switchContext.alternatives.includes(id))?'alt':'muted';}
       group.dataset.mapState=visualState(group===selectedGroup,sw,match);
+      group.dataset.mapPending=String(mapIntent==='browse'&&!switchContext&&!mapRecordDay&&pendingIds.has(item.id));
     }
     camera.requestRender();
   }
@@ -9765,13 +9807,8 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
   }
 
   const typicalWidth=equipment.map(e=>e.bounds.width).sort((a,b)=>a-b)[Math.floor(equipment.length/2)]||100;
-  // The authored short names retain identity when the entire wide floor fits a phone.
+  // Names are authored for the schematic; zoom reveals the complete catalog name.
   // Full catalog names and stable IDs remain in details, search and accessibility.
-  const concise=Object.freeze({
-    'eq-03':'综合训练器','eq-03b':'绳索划船','eq-03a-1':'高位下拉','eq-03a-2':'高位下拉',
-    'eq-03d':'绳索·引体','eq-29':'室内卧推架','eq-28':'靠墙卧推架','eq-r01':'杠铃杆收纳',
-    'eq-31':'哑铃区','eq-33c':'可调节凳','eq-32':'固定杠铃','eq-30a':'史密斯架','eq-30b':'史密斯架'
-  });
   const labelMeasure=document.createElement('canvas').getContext('2d'),labelWidths=new Map();
   let lastLabelKey='',labelFontKey='';
   function renderLabels(size,scale,x,y){
@@ -9791,30 +9828,28 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
     const labels=[];
     for(const item of equipment){
       const group=byId(item.id),state=group.dataset.mapState||'normal',b=item.bounds;
-      let slot={...b};
-      const inline=item.id==='eq-03',rotated=item.id==='eq-03d';
-      if(inline)slot.height=30; // Existing parent header, above the separate station hit areas.
-      if(rotated)slot={x:b.x,y:b.y+45,width:b.width,height:b.height-90};
-      const point=project(slot.x+slot.width/2,slot.y+slot.height/2);
-      const pw=slot.width*scale,ph=slot.height*scale;
-      if(point.x+pw/2<0||point.x-pw/2>size.width||point.y+ph/2<0||point.y-ph/2>size.height)continue;
-      const w=rotated?ph:pw,h=rotated?pw:ph;
-      const full=GymCatalog.displayName(item),short=concise[item.id]||group.querySelector('[data-map-text-role="name"]')?.textContent||full;
-      const codeUnits=units(item.code,500),maxName=unit*.875,maxCode=unit*.75;
-      let name=full,metrics=stationTypography(w,h,units(full,600),codeUnits,maxName,maxCode,inline);
-      const compact=stationTypography(w,h,units(short,600),codeUnits,maxName,maxCode,inline);
-      if(metrics.name<maxName&&compact.name>metrics.name*1.12){name=short;metrics=compact;}
-      labels.push({id:item.id,code:item.code,name,state,rotated,...point,metrics,nameUnits:units(name,600),codeUnits});
+      const point=project(b.x+b.width/2,b.y+b.height/2),w=b.width*scale,h=b.height*scale;
+      if(point.x+w/2<0||point.x-w/2>size.width||point.y+h/2<0||point.y-h/2>size.height)continue;
+      const full=GymCatalog.displayName(item),short=stationNameLines(item.id);
+      const maxName=unit*.875,maxCode=unit*.75,codeUnits=units(item.code,500);
+      const fullFits=units(full,600)*maxName<=w-8&&h>=maxName*2.5;
+      const lines=fullFits?[full]:short.length?short:[full];
+      const nameUnits=Math.max(...lines.map(line=>units(line,600)));
+      const pad=Math.min(3,w*.09,h*.08),availableW=Math.max(.01,w-2*pad),availableH=Math.max(.01,h-2*pad);
+      const name=Math.min(maxName,availableW/nameUnits,availableH/(lines.length*1.12+1.15));
+      const code=Math.min(maxCode,name*.82,availableW/codeUnits,Math.max(.01,availableH-lines.length*name*1.12)/1.15);
+      labels.push({id:item.id,code:item.code,lines,state,...point,name,codeSize:code});
     }
     const key=JSON.stringify(labels);
     if(key===lastLabelKey)return;lastLabelKey=key;
     const fragment=document.createDocumentFragment();
     for(const c of labels){
-      const group=svgElement('g',{'data-map-label-id':c.id,'data-map-label-role':c.state==='selected'?'selected':'station','data-map-label-state':c.state,transform:'translate('+c.x+' '+c.y+')'+(c.rotated?' rotate(-90)':'')});
-      const {name,code,gap,inline}=c.metrics,nw=c.nameUnits*name,cw=c.codeUnits*code;
-      const nameLabel=svgElement('text',{'data-map-line':'name',x:inline?-(cw+gap)/2:0,y:inline?0:-(code*1.12+gap)/2,'font-size':name,'text-anchor':'middle','dominant-baseline':'central'});
-      const codeLabel=svgElement('text',{'data-map-line':'code',x:inline?(nw+gap)/2:0,y:inline?0:(name*1.12+gap)/2,'font-size':code,'text-anchor':'middle','dominant-baseline':'central'});
-      nameLabel.textContent=c.name;codeLabel.textContent=c.code;group.append(nameLabel,codeLabel);fragment.append(group);
+      const group=svgElement('g',{'data-map-label-id':c.id,'data-map-label-role':c.state==='selected'?'selected':'station','data-map-label-state':c.state,transform:'translate('+c.x+' '+c.y+')'});
+      const lineHeight=c.name*1.12,gap=Math.min(3,c.name*.23),total=c.lines.length*lineHeight+gap+c.codeSize*1.12;
+      const label=svgElement('text',{'data-map-line':'name','font-size':c.name,'text-anchor':'middle','dominant-baseline':'central'});
+      c.lines.forEach((line,i)=>{const t=svgElement('tspan',{x:0,y:-total/2+lineHeight*(i+.5)});t.textContent=line;label.append(t);});
+      const code=svgElement('text',{'data-map-line':'code',x:0,y:total/2-c.codeSize*.56,'font-size':c.codeSize,'text-anchor':'middle','dominant-baseline':'central'});
+      code.textContent=c.code;group.append(label,code);fragment.append(group);
     }
     labelLayer.replaceChildren(fragment);svg.dataset.renderer='ready';
   }
@@ -9868,10 +9903,11 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
       restore(s){if(!s||![s.x,s.y,s.zoom].every(Number.isFinite))return;x=s.x;y=s.y;zoom=clampZoom(s.zoom);referenceFit=Number.isFinite(s.referenceFit)&&s.referenceFit>0?s.referenceFit:0;requestRender();},
       isReady:()=>active&&svg.clientWidth>0&&svg.clientHeight>0,
       toLocal(clientX,clientY){const r=svg.getBoundingClientRect();return{x:clientX-r.left,y:clientY-r.top};},
+      nearby(point){const s=viewport(),scale=scaleFor(s);return hitStation(equipment,{x:x+(point.x-s.width/2)/scale,y:y+(point.y-s.height/2)/scale},scale);},
       panBy(dx,dy){const size=viewport(),scale=scaleFor(size);x-=dx/scale;y-=dy/scale;constrain(size);requestRender();},
       zoomBetween(from,to,factor){const size=viewport(),scale=scaleFor(size),next=clampZoom(zoom*factor),nextScale=scale*next/zoom;x+=(from.x-size.width/2)/scale-(to.x-size.width/2)/nextScale;y+=(from.y-size.height/2)/scale-(to.y-size.height/2)/nextScale;zoom=next;constrain(size);requestRender();},
       zoomBy(factor){const s=viewport(),center={x:s.width/2,y:s.height/2};this.zoomBetween(center,center,factor);},
-      focus(bounds){const size=viewport();if(size.width<=0||size.height<=0)return;const base=scaleFor(size)/zoom,safe=safeArea(size),fitTarget=Math.min((safe.right-safe.left)*.92/bounds.width,(safe.bottom-safe.top)*.92/bounds.height)/base;zoom=clampZoom(Math.min(fitTarget,Math.max(zoom,4)));x=bounds.x+bounds.width/2;y=bounds.y+bounds.height/2;keepVisible(bounds,size);requestRender();},
+      focus(bounds){const size=viewport();if(size.width<=0||size.height<=0)return;const base=scaleFor(size)/zoom,safe=safeArea(size),fitTarget=Math.min((safe.right-safe.left)*.92/bounds.width,(safe.bottom-safe.top)*.92/bounds.height)/base;zoom=clampZoom(Math.min(fitTarget,Math.max(zoom,3)));x=bounds.x+bounds.width/2;y=bounds.y+bounds.height/2;keepVisible(bounds,size);requestRender();},
       ensureVisible(bounds){const size=viewport();keepVisible(bounds,size);requestRender();},
       reset(){const s=viewport();referenceFit=s.width>0&&s.height>0?s.fit:0;zoom=1;x=left+width/2;y=top+height/2;requestRender();}
     };
@@ -9898,8 +9934,9 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
     const multiple = items.length > 1 && index >= 0;
     const prev = byId('details-prev');
     const next = byId('details-next');
-    prev.hidden = !multiple || Boolean(switchContext);
-    next.hidden = !multiple || Boolean(switchContext);
+    const pager=multiple&&!switchContext&&Boolean(activeCategory||normalize(search.value));
+    prev.hidden = !pager;
+    next.hidden = !pager;
     prev.disabled = index <= 0;
     next.disabled = index < 0 || index >= items.length - 1;
   }
@@ -9952,7 +9989,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
   }
 
   function stepEquipment(delta) {
-    if (!selectedGroup) return;
+    if (!selectedGroup||switchContext||(!activeCategory&&!normalize(search.value))) return;
     const current = equipmentById.get(selectedGroup.id);
     if (!current) return;
     const { items } = browseContext(current);
@@ -10165,7 +10202,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
       pointers.delete(event.pointerId);
       const tap=canTap&&pointers.size===0&&camera.isReady();
       canTap=false;
-      if(tap)onTap(pointer.target);
+      if(tap)onTap(pointer.target,pointer.point);
     });
 
     function cancelPointer(event) {
@@ -10191,6 +10228,16 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
     return {blocked:()=>pointers.size>0,reset:resetPointers};
   }
 
+  // Preserve the source drawing; replace only its rendered equipment footprints.
+  floorPlan.setAttribute('viewBox','0 0 '+PORTRAIT_FLOOR.width+' '+PORTRAIT_FLOOR.height);
+  const backdrop=floorPlan.querySelector(':scope > rect');
+  backdrop?.setAttribute('width',PORTRAIT_FLOOR.width);backdrop?.setAttribute('height',PORTRAIT_FLOOR.height);
+  const orientation=byId('map-orientation');orientation.replaceChildren();
+  for(const b of [{x:92,y:423,width:90,height:48},{x:92,y:481,width:90,height:99}]){
+    orientation.append(svgElement('rect',{...b,rx:4}));
+    for(let i=8;i<b.height-4;i+=8)orientation.append(svgElement('path',{d:'M'+(b.x+5)+' '+(b.y+i)+' H'+(b.x+b.width-5),'stroke-width':.7}));
+  }
+  const stair=svgElement('text',{x:137,y:448,'font-size':9,'text-anchor':'middle',stroke:'none','paint-order':'stroke', 'data-map-text-role':'structure'});stair.textContent='楼梯';orientation.append(stair);
   const { x, y, width, height } = floorPlan.viewBox.baseVal;
   for (const [key, value] of Object.entries({ x, y, width, height })) {
     floorPlan.setAttribute(key, value);
@@ -10199,6 +10246,8 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
   for (const item of equipment) {
     const group = byId(item.id);
     group.setAttribute('aria-pressed', 'false');
+    const title=group.querySelector(':scope > title');
+    group.replaceChildren(...(title?[title]:[]),svgElement('rect',{...item.bounds,rx:3,'data-map-footprint':'true'}));
     GymCatalog.labelSvg(group, item);
   }
   GymCatalog.labelFloor(floorPlan);
@@ -10260,15 +10309,15 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
     window.EasyViewport.focus(byId('details-title'),{scroll:false});
   }
 
-  function activateEquipment(target) {
+  function activateEquipment(target,point) {
     const group = target.closest(equipmentSelector);
-    const item = group && equipmentById.get(group.id);
+    const item = group?equipmentById.get(group.id):point?camera.nearby(point):null;
     if (item) {
       hideSearchResults();
       setFilters(false);
       if(switchReturn){const kind=relation(item);if(kind==='same'||kind==='current'){selectSwitch(item,switchReturn.moveId);return;}}
-      showItem(item);
-    }
+      showItem(item);camera.focus(item.bounds);
+    }else if(point&&!details.hidden)closeDetails();
   }
 
   const gestures=attachMapGestures(svg, camera, activateEquipment);
@@ -10322,7 +10371,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
   byId('close-details').addEventListener('click', closeDetails);
   byId('zoom-in').addEventListener('click', () => camera.zoomBy(1.5));
   byId('zoom-out').addEventListener('click', () => camera.zoomBy(1 / 1.5));
-  reset.addEventListener('click', () => camera.reset());
+  reset.addEventListener('click', () => {if(!details.hidden)closeDetails();camera.reset();});
 
   function setMapRecordDay(day = '') {
     mapRecordDay = day;
@@ -10357,6 +10406,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
         return !event.target.closest('button,a,summary,input,textarea,select,[contenteditable]');
       },
       canHorizontal(dx) {
+        if(switchContext||(!activeCategory&&!normalize(search.value)))return false;
         const current = selectedGroup && equipmentById.get(selectedGroup.id);
         const { items } = current ? browseContext(current) : { items: [] };
         const index = current ? items.findIndex(entry => entry.id === current.id) : -1;
@@ -10411,7 +10461,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
     }
   });
   }
-  window.EasyMapPicker=Object.freeze({create,stationTypography,fitBounds,visualState,levelFor});
+  window.EasyMapPicker=Object.freeze({create,stationTypography,fitBounds,visualState,levelFor,portraitStation,stationNameLines,hitStation,PORTRAIT_FLOOR});
 })();
 (() => {
   'use strict';

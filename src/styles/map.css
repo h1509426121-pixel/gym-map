@@ -39,3 +39,29 @@
 #map-panel #details-id{color:var(--muted)}
 #map-panel #close-details{background:transparent}
 #map-panel .details-footer{padding-block:4px;border-top:0}
+/* Phone schematic: quiet, horizontal semantic labels and compact task actions. */
+#map .equipment[data-map-state=normal][data-map-pending=true]>rect{stroke:var(--map-match);fill:var(--map-filter-fill)}
+#map .equipment>rect[data-map-footprint]{stroke-width:.65px}
+#map #map-orientation text{paint-order:stroke;stroke:var(--map-floor);stroke-width:3px;stroke-linejoin:round}
+#map-panel .map-card{border:0}
+#map-panel .map-controls{inset-inline-start:6px;inset-inline-end:auto;box-shadow:none;border:1px solid var(--line)}
+#map-panel .map-suggestions{max-height:none;padding:4px 8px;display:flex;align-items:center;gap:6px;overflow-x:auto;overflow-y:hidden;white-space:nowrap}
+#map-panel .map-suggestions[hidden]{display:none}
+#map-panel .map-suggestions h3{flex:none;margin:0;color:var(--muted);font-size:var(--ep-meta-size);font-weight:var(--ep-weight-medium)}
+#map-panel .map-suggestion{flex:0 0 auto;width:auto;max-width:75%;min-height:44px;padding:4px 10px;border:0;border-radius:var(--ep-control-radius);background:var(--soft);gap:8px}
+#map-panel .map-suggestion span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#map-panel .map-suggestion small{font-size:var(--ep-meta-size)}
+#map-panel .details-heading{gap:4px}
+#map-panel .details-heading h2{margin:0}
+#map-panel .details-footer:has(>#record-equipment[hidden]){display:none}
+#map-panel .details-footer{padding:4px 8px}
+#map-panel .details-moves{margin-block:3px}
+@media(orientation:portrait){
+ #map-panel .map-card:has(>#details:not([hidden])){grid-template-rows:minmax(0,1fr) minmax(0,auto)}
+ #map-panel .map-card:has(#details-more[open]){grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
+ #map-panel #details:not(:has(#details-more[open])){max-height:36dvh}
+}
+@media(orientation:landscape) and (max-height:500px){
+ #map-panel .map-suggestions{flex-direction:column;align-items:stretch;overflow-y:auto;overflow-x:hidden}
+ #map-panel .map-suggestion{max-width:none}
+}

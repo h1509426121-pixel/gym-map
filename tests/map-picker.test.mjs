@@ -35,3 +35,25 @@ test('map component does not own global navigation or record writes',()=>{
  assert.match(readSource('src/index.html'),/id="map-labels" aria-hidden="true" pointer-events="none"/);
  assert.equal((readFileSync(new URL('../floorplan.svg',import.meta.url),'utf8').match(/class="equipment"/g)||[]).length,49);
 });
+
+test('portrait schematic retains identities, horizontal authored names and aisle topology',()=>{
+ const {portraitStation,stationNameLines,PORTRAIT_FLOOR,hitStation}=context.window.EasyMapPicker;
+ const raw=JSON.parse(readFileSync(new URL('../equipment.json',import.meta.url),'utf8')).equipment;
+ const items=raw.map(portraitStation), byId=id=>items.find(e=>e.id===id);
+ assert.equal(items.length,49);assert.equal(new Set(items.map(e=>e.id)).size,49);
+ for(const item of items){
+  const b=item.bounds;assert.ok(b.x>=0&&b.y>=0&&b.x+b.width<=PORTRAIT_FLOOR.width&&b.y+b.height<=PORTRAIT_FLOOR.height);
+  assert.ok(stationNameLines(item.id).length>0);
+  assert.equal(hitStation(items,{x:b.x+b.width/2,y:b.y+b.height/2},1)?.id,item.id);
+ }
+ for(let i=0;i<items.length;i++)for(let k=i+1;k<items.length;k++){
+  const a=items[i].bounds,b=items[k].bounds;
+  assert.ok(a.x+a.width<=b.x||b.x+b.width<=a.x||a.y+a.height<=b.y||b.y+b.height<=a.y,'schematic overlap '+items[i].id+' '+items[k].id);
+ }
+ const right=e=>e.bounds.x+e.bounds.width;
+ assert.ok(right(byId('eq-03a-2'))<byId('eq-18').bounds.x);
+ assert.ok(right(byId('eq-06'))<byId('eq-38').bounds.x);
+ assert.equal(byId('eq-23').bounds.x-right(byId('eq-18')),3);
+ assert.equal(hitStation(items,{x:217.5,y:350},1),null);
+ assert.ok(PORTRAIT_FLOOR.height>PORTRAIT_FLOOR.width);
+});
