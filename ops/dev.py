@@ -131,7 +131,7 @@ def start(root, slug, task):
 def locate(root, literal, task):
     require(bool(literal.strip()) and len(literal) <= 200, "Provide a short exact selector or symbol.")
     scope = routing(root, task)
-    paths = scope["files"] or [str(p.relative_to(root)) for p in sorted((root / "src").glob("*")) if p.is_file()]
+    paths = scope["files"] or [str(p.relative_to(root)) for p in sorted((root / "src").rglob("*")) if p.is_file()]
     hits = []
     for name in paths:
         p = root / name

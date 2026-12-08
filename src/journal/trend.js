@@ -1,0 +1,189 @@
+    function trendSeries(movementId) {
+      const series = new Map();
+      for (const set of personSets()) {
+        if (set.movementId !== movementId || !weightTypes[set.mode]?.field || !Number.isFinite(set.weight)
+            || set.setType==='warmup' || /估计|待确认|待核/.test(set.note ?? '')) continue;
+        const point = pointOf(set);
+        const key = JSON.stringify([pointIdOf(set), set.mode, set.reps ?? null, Boolean(set.perSide)]);
+        if (!series.has(key)) series.set(key, { point, mode: set.mode, reps: set.reps, perSide: set.perSide, days: new Map() });
+        const days = series.get(key).days;
+        const previous = days.get(set.day);
+        if (!previous || (set.mode === 'assisted' ? set.weight < previous.weight : set.weight > previous.weight)) {
+          days.set(set.day, set);
+        }
+      }
+      return [...series.values()].map(group => ({
+        ...group,
+        records: [...group.days.values()].sort((first, second) => first.day.localeCompare(second.day)),
+        comparable: Boolean(group.point && Number.isInteger(group.reps)),
+      })).sort((first, second) => Number(second.comparable) - Number(first.comparable)
+        || second.records.length - first.records.length
+        || second.records.at(-1).day.localeCompare(first.records.at(-1).day));
+    }
+
+    function drawTrend(records, { unit = 'kg', value = set => set.weight, connectMissing=true } = {}) {
+      const canvas=node('canvas','journal-trend-chart');
+      canvas.setAttribute('aria-hidden','true');
+      const times=records.map(set=>Date.parse(set.day)),span=times.at(-1)-times[0],weights=records.map(value);
+      const low=Math.min(...weights),high=Math.max(...weights),minimum=low===high?Math.max(0,low-1):low,maximum=low===high?high+1:high;
+      epObserveChart(canvas,()=>{
+        const {width,axis,family,root}=epChartMetrics(canvas,320),height=Math.max(118,Math.ceil(axis*9)),dpr=Math.max(1,Math.min(3,window.devicePixelRatio||1));
+        canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
+        const context=canvas.getContext('2d');if(!context)return;
+        context.setTransform(dpr,0,0,dpr,0,0);context.font=axis+'px '+family;
+        const muted=root.getPropertyValue('--muted').trim()||'#5c6b7f',line=root.getPropertyValue('--line').trim()||'#dfe1e7',accent=root.getPropertyValue('--accent-link').trim()||'#3156c9';
+        const labels=[String(Number(maximum.toFixed(2))),String(Number(minimum.toFixed(2))),unit];
+        const left=Math.min(width*.45,Math.ceil(Math.max(...labels.map(t=>context.measureText(t).width)))+9),right=width-8,top=axis*1.65,bottom=height-axis*2;
+        const coordinates=weights.map((weight,index)=>[span?left+(times[index]-times[0])/span*(right-left):(left+right)/2,bottom-(weight-minimum)/(maximum-minimum)*(bottom-top)]);
+        context.strokeStyle=line;context.fillStyle=muted;context.textAlign='right';
+        for(const [y,weight] of [[top,maximum],[bottom,minimum]]){context.beginPath();context.moveTo(left,y);context.lineTo(right,y);context.stroke();context.fillText(String(Number(weight.toFixed(2))),left-6,y+axis*.32);}
+        context.fillText(unit,left-6,axis*.95);
+        const axisDate=date=>date.slice(5).replace('-','/');
+        context.textAlign='left';context.fillText(axisDate(records[0].day),0,height-axis*.3);
+        if(span){context.textAlign='right';context.fillText(axisDate(records.at(-1).day),right,height-axis*.3);}
+        context.strokeStyle=accent;context.fillStyle=accent;context.lineWidth=2;
+        context.beginPath();coordinates.forEach(([x,y],index)=>index&&(connectMissing||times[index]-times[index-1]<=86400000)?context.lineTo(x,y):context.moveTo(x,y));context.stroke();
+        for(const [x,y] of coordinates){context.beginPath();context.arc(x,y,2.5,0,Math.PI*2);context.fill();}
+      });
+      return canvas;
+    }
+
+    let trendStep = null;
+
+    function showTrend(id) {
+      const sample = personEntries().find(entry => entry.movementId === id);
+      if (!sample) return;
+      const modal = get('trend');
+      const content = get('trend-content');
+      const timed=timedSet(sample);
+      get('trend-title').textContent = movementName(sample)+(timed?' · 时长趋势':' · 重量趋势');
+      content.replaceChildren();
+      trendStep = null;
+      if(timed){
+        const days=new Map();for(const s of personEntries())if(s.movementId===id&&s.setType!=='warmup'&&Number.isInteger(s.reps)&&s.reps>0&&!/估计|待确认|待核/.test(s.note??'')){if(!days.has(s.day)||days.get(s.day).reps<s.reps)days.set(s.day,s);}
+        const rows=[...days.values()].sort((a,b)=>a.day.localeCompare(b.day));
+        if(!rows.length)content.append(node('p','journal-empty','暂无时长记录'));
+        else{content.append(node('p','journal-trend-summary','最近 '+rows.at(-1).reps+' 秒 · 每日最长记录'),drawTrend(rows,{unit:'秒',value:s=>s.reps,connectMissing:false}));const list=node('ul','journal-set-list');for(const s of [...rows].reverse())list.append(node('li','journal-set',dateLabel(s.day)+' · '+setText(s)));content.append(list);}
+        modal.showModal();return;
+      }
+      const series = trendSeries(id);
+      if (!series.length) {
+        content.append(node('p', 'journal-empty', '暂无可绘制的重量记录。待补和估算值可在当天明细查看。'));
+        modal.showModal();
+        return;
+      }
+      const filter = node('select');
+      filter.setAttribute('aria-label', '选择器械、重量记法和次数');
+      const plot = node('div');
+      series.forEach((group, index) => {
+        const reps = group.reps == null ? '次数未记' : `${group.reps} 次${group.perSide ? '／每侧' : ''}`;
+        appendOption(filter, String(index), `${group.point?.code ?? '未标器械'} · ${weightTypes[group.mode].name} · ${reps}`);
+      });
+      const renderSeries = () => {
+        const { records, comparable, reps, mode } = series[Number(filter.value)];
+        const recent = records.at(-1);
+        const previous = records.at(-2);
+        let summary = '可比较记录不足。';
+        if (previous && comparable) {
+          const delta = Number((recent.weight - previous.weight).toFixed(2));
+          summary = delta === 0 ? `同样做 ${reps} 次，${weightTypes[mode].name}与上次相同。`
+            : `同样做 ${reps} 次，${weightTypes[mode].name}比上次${delta > 0 ? '多' : '少'} ${Math.abs(delta)} kg。`;
+        } else if (!comparable) {
+          summary = '器械或次数未标注，曲线仅供查看记录。';
+        }
+        const caption = mode === 'assisted' ? '每日最低助力 · 同次数下助力越低越难' : '每日最高记录重量';
+        plot.replaceChildren(node('p', 'journal-trend-summary', summary), node('p', 'journal-history-meta', caption), drawTrend(records));
+        const list = node('ul', 'journal-set-list');
+        for (const set of [...records].reverse()) {
+          list.append(node('li', 'journal-set', `${dateLabel(set.day)} · ${setText(set)}`));
+        }
+        plot.append(list);
+      };
+      filter.addEventListener('change', renderSeries);
+      trendStep = {
+        can(dx) {
+          const index = Number(filter.value);
+          return (dx < 0 && index < series.length - 1) || (dx > 0 && index > 0);
+        },
+        step(delta) {
+          const nextIndex = Number(filter.value) + delta;
+          if (nextIndex < 0 || nextIndex >= series.length) return;
+          filter.value = String(nextIndex);
+          renderSeries();
+          GymCatalog.animateSlide?.(plot, delta);
+        },
+      };
+      content.append(filter, plot);
+      renderSeries();
+      modal.showModal();
+    }
+    get('close-trend').addEventListener('click', () => get('trend').close());
+    get('trend').addEventListener('close', () => { trendStep = null; });
+    GymCatalog.attachSwipe?.(get('trend-content'), {
+      canHorizontal: dx => trendStep?.can(dx) ?? false,
+      onHorizontal: delta => trendStep?.step(delta),
+    });
+
+    controls.history.addEventListener('click', async event => {
+      const button = event.target.closest('button');
+      if (!button || isSaving()) return;
+      if (button.dataset.showTrend) {
+        showTrend(button.dataset.showTrend);
+        return;
+      }
+      if (button.dataset.locatePoint) {
+        element.dispatchEvent(new CustomEvent('locate-equipment', { detail: { id: button.dataset.locatePoint } }));
+        return;
+      }
+      if (button.dataset.correctMovement) {
+        openCorrection(button.dataset.correctMovement);
+        return;
+      }
+      const sportId = button.dataset.editSport ?? button.dataset.deleteSport ?? button.dataset.confirmDeleteSport ?? button.dataset.cancelDeleteSport;
+      if (sportId) {
+        const sport = historySports().find(entry => entry.id === sportId);
+        if (!sport || !canRecord()) return;
+        if (button.dataset.editSport) {
+          const target=sport.day;
+          showPane('log');journalDate=target;backfillMode=target<localDate();
+          openSportForm('', sport);
+        } else if (button.dataset.confirmDeleteSport) {
+          const saved = await persist(next => {
+            const current=next.sports.find(entry=>entry.id===sportId);
+            if(!current||current.updatedAt!==sport.updatedAt)throw new JournalError('这条运动已变更，请重新查看。');
+            next.sports = next.sports.filter(entry => entry.id !== sportId);
+          }, controls['export-feedback']);
+          if (!saved) return;
+          if(sportContext?.editingId===sportId){dropDraft(GymRecordCore.sportDraftKey(sportContext));clearSportForm();}
+          sportDeleteId = null;
+          render();
+          feedback('已删除这条其它运动记录', false, controls['export-feedback']);
+        } else {
+          sportDeleteId = button.dataset.deleteSport ? sportId : null;
+          renderHistory();
+        }
+        return;
+      }
+      const id = button.dataset.edit ?? button.dataset.delete ?? button.dataset.confirmDelete ?? button.dataset.cancelDelete;
+      const set = historySets().find(entry => entry.id === id);
+      if (!set || !canRecord()) return;
+      if (button.dataset.edit) {
+        edit(set);
+      } else if (button.dataset.confirmDelete) {
+        const saved = await deleteSet(set, controls['export-feedback']);
+        if (!saved) return;
+        if (selectedSet?.id === id) {
+          stopEditing();
+          suggestSet();
+        }
+        deleteId = null;
+        render();
+        feedback('已删除', false, controls['export-feedback']);
+      } else {
+        deleteId = button.dataset.delete ? id : null;
+        renderHistory();
+        const focus=controls.history.querySelector(deleteId ? '[data-confirm-delete]' : `[data-delete="${id}"]`);
+        const menu=focus?.closest('details');if(menu)menu.open=true;window.EasyViewport.focus(focus);
+      }
+    });
+
