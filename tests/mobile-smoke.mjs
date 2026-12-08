@@ -1,5 +1,6 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 async function openSettings(page){const b=page.locator('#easy-open-settings');if(!await b.isVisible())await page.locator('#easy-person-menu').click();await b.click();}
 async function choosePerson(page,id){const b=page.locator('#journal-profile button[data-profile-id="'+id+'"]');if(await b.isVisible()){await b.click();return;}if(await b.getAttribute('aria-pressed')==='true')return;await page.locator('#easy-person-avatar').click();assert.equal(await b.getAttribute('aria-pressed'),'true');}
 async function leaveEntry(page){const finish=page.locator('#easy-finish-recording');if(await finish.isVisible())await finish.click();}
@@ -199,15 +200,18 @@ try{
  assert.equal(await el('journal-rest').count(),0);
  // An available update must not reload an unsaved training draft.
  let versionRequests=0;
- await page.route('**/version.json?*',route=>{versionRequests++;return route.fulfill({json:{version:nextVersion}});});
+ const nextHtml=releaseHtml.replace(`name="easy-pro-version" content="${currentVersion}"`,`name="easy-pro-version" content="${nextVersion}"`);
+ const nextHash=createHash('sha256').update(nextHtml,'utf8').digest('hex');
+ await page.route('**/version.json?*',route=>{versionRequests++;return route.fulfill({json:{version:nextVersion,schema:1,sha256:nextHash}});});
  await page.waitForTimeout(1100);
  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
- await el('easy-update-notice').waitFor({state:'visible'});
+ // Normal updates use a discreet settings indicator rather than an interrupting banner.
+ await page.waitForFunction(v=>document.querySelector('#easy-open-settings')?.dataset.update==='true'&&document.querySelector('#easy-version-status')?.textContent.includes(v),nextVersion);
+ assert.equal(await el('easy-update-notice').isVisible(),false);
  assert.equal(await el('journal-reps').inputValue(),'9');
  assert.equal(await page.locator('meta[name="easy-pro-version"]').getAttribute('content'),currentVersion);
  assert.ok(versionRequests>0);
  // Present both matching version.json and matching HTML in the simulated rollout.
- const nextHtml=releaseHtml.replace(`name="easy-pro-version" content="${currentVersion}"`,`name="easy-pro-version" content="${nextVersion}"`);
  await page.route('**/index.html?_ep=*',route=>route.fulfill({contentType:'text/html',body:nextHtml}));
  await page.route(`**/?epv=${nextVersion}`,route=>route.fulfill({contentType:'text/html',body:nextHtml}));
  await el('journal-save-set').click();
