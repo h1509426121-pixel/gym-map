@@ -1,0 +1,105 @@
+{
+  "title": [
+    "h1",
+    ".header h1",
+    ".easy-title-row h1",
+    ".easy-title-row h1#easy-page-title"
+  ],
+  "section": [
+    ".journal h2",
+    ".plan-banner-title",
+    "#journal-today-title",
+    ".journal-picker-head h2",
+    ".ep-dialog-head h2",
+    ".ep-question-dialog h2"
+  ],
+  "subheading": [
+    ".journal h3",
+    ".health-card h3",
+    ".easy-settings-scroll h3"
+  ],
+  "detail-heading": [
+    "#details-title"
+  ],
+  "list-title": [
+    ".plan-move-label strong",
+    ".plan-move-info strong"
+  ],
+  "body": [
+    ".details-cue",
+    ".details-guide"
+  ],
+  "action": [
+    ".plan-alternate",
+    ".plan-move-row>.plan-alternate",
+    ".ep-move-secondary .plan-alternate",
+    ".plan-move-item button",
+    ".journal-log-actions .journal-quiet",
+    ".journal-type-switch button",
+    ".plan-insight-copy"
+  ],
+  "meta": [
+    ".journal-history-meta",
+    ".plan-move-label small",
+    ".journal-history-group .ep-list-count",
+    ".easy-page-subtitle",
+    ".health-status",
+    ".health-metric .health-status",
+    "#details-id"
+  ],
+  "nav": [
+    ".view-switch button",
+    ".app>.view-switch button"
+  ],
+  "tab": [
+    ".journal-tabs button",
+    ".easy-training-tabs button"
+  ],
+  "week-day": [
+    ".plan-week-char"
+  ],
+  "week-caption": [
+    ".plan-week-sub"
+  ],
+  "metric": [
+    ".health-number"
+  ],
+  "metric-small": [
+    ".health-secondary-metrics .health-number",
+    ".easy-week-stat strong"
+  ],
+  "metric-input": [
+    ".journal-plusminus input",
+    ".health-water-count"
+  ],
+  "metric-empty": [
+    ".health-metric[data-empty=true] .health-number"
+  ],
+  "chart-axis": [
+    ".health-chart",
+    ".journal-trend-chart"
+  ],
+  "status": [
+    ".easy-sync-summary"
+  ],
+  "profile": [
+    ".journal-person-dock .journal-profile-choices button",
+    ".easy-person-avatar"
+  ],
+  "label": [
+    ".journal-field label"
+  ],
+  "group-label": [
+    ".plan-group-label",
+    ".journal-picker-group h3"
+  ],
+  "compact-action": [
+    "#view-map"
+  ],
+  "unit": [
+    ".health-metric small"
+  ],
+  "calendar-marker": [
+    ".calendar-marker"
+  ]
+}

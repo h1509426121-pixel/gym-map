@@ -146,6 +146,21 @@ try{
   await checked(width+'px runtime errors',()=>assert.deepEqual(errors,[]));
   await ctx.close();
  }
+ // Typography regression: computed roles and large-text activation in an isolated fixture.
+ await checked('typography roles / 200% root text',async()=>{
+   const ctx=await context(ROOT,390,844),page=await ctx.newPage();try{
+     await ready(page,ROOT);
+     assert.equal(await page.locator('#easy-page-title').evaluate(e=>getComputedStyle(e).fontSize),'28px');
+     assert.equal(await page.locator('#view-map').evaluate(e=>getComputedStyle(e).fontSize),'13px');
+     await page.evaluate(()=>document.documentElement.style.fontSize='200%');
+     await page.waitForFunction(()=>document.documentElement.dataset.epLargeType==='true');
+     assert.equal(await page.locator('#easy-page-title').evaluate(e=>getComputedStyle(e).fontSize),'56px');
+     assert.equal(await page.locator('.app').evaluate(e=>getComputedStyle(e).position),'relative');
+     await page.evaluate(()=>document.documentElement.style.fontSize='');
+     await page.waitForFunction(()=>document.documentElement.dataset.epLargeType==='false');
+     assert.equal(await page.locator('#easy-page-title').evaluate(e=>getComputedStyle(e).fontSize),'28px');
+   }finally{await ctx.close();}
+ });
  // Real modal entry points at narrow phone and keyboard-sized viewports.
  for(const [width,height] of [[360,740],[390,844]]){
   await checked('modal viewport contract '+width+'x'+height,async()=>{

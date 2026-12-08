@@ -1,4 +1,28 @@
 (() => {
+  const epChartCallbacks=new Map();
+  let epChartObserver,epChartThemeObserver;
+  function epChartMetrics(element,fallback=320){
+    const style=getComputedStyle(element),root=getComputedStyle(document.documentElement);
+    return {width:Math.max(160,Math.round(element.clientWidth||fallback)),axis:Math.max(12,parseFloat(style.fontSize)||parseFloat(root.fontSize)*.8125||13),family:style.fontFamily||root.fontFamily||'system-ui',root};
+  }
+  function epObserveChart(element,draw){
+    draw();
+    requestAnimationFrame(()=>{
+      if(!element.isConnected)return;
+      for(const item of epChartCallbacks.keys())if(!item.isConnected){epChartObserver?.unobserve(item);epChartCallbacks.delete(item);}
+      let last='';
+      const redraw=()=>{if(!element.isConnected)return;const m=epChartMetrics(element),key=m.width+':'+m.axis+':'+m.root.getPropertyValue('--muted')+':'+m.root.getPropertyValue('--accent-link');if(key===last)return;last=key;draw();};
+      epChartCallbacks.set(element,redraw);redraw();
+      if(typeof ResizeObserver==='function'){
+        epChartObserver??=new ResizeObserver(entries=>{for(const {target} of entries){if(!target.isConnected){epChartObserver.unobserve(target);epChartCallbacks.delete(target);}else epChartCallbacks.get(target)?.();}});
+        epChartObserver.observe(element);
+      }
+      if(!epChartThemeObserver&&typeof MutationObserver==='function'){
+        epChartThemeObserver=new MutationObserver(()=>{for(const [item,fn] of epChartCallbacks)if(item.isConnected)fn();else{epChartObserver?.unobserve(item);epChartCallbacks.delete(item);}});
+        epChartThemeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','style','data-ep-large-type']});
+      }
+    });
+  }
   const storageKey = 'gym-map-training-v1';
   const measurementsKey = 'gym-map-measurements-v1';
   const measurementsMigratedKey = 'gym-map-measurements-migrated-v1';
@@ -1043,12 +1067,18 @@
         const v=window.map(x=>x.value).filter(safe);
         if(v.length<2)trend.append(node('p','journal-history-meta','实测记录不足，暂无法绘制趋势。'));
         else{
-          const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 320 116');svg.setAttribute('role','img');svg.setAttribute('aria-label','近28日实测体重及连续7日移动均值');svg.classList.add('health-chart');
-          const lo=Math.min(...v)-.3,hi=Math.max(...v)+.3,x=i=>30+i*280/27,y=w=>90-(w-lo)*74/(hi-lo);
-          const add=(tag,attr)=>{const e=document.createElementNS(ns,tag);for(const [k,z] of Object.entries(attr))e.setAttribute(k,String(z));svg.append(e);return e;};
-          for(const w of [lo,hi]){add('line',{x1:30,y1:y(w),x2:310,y2:y(w),stroke:'var(--line)'});add('text',{x:1,y:y(w)+4,fill:'var(--muted)','font-size':9}).textContent=fmt(w);}
-          let prev=null;for(let i=0;i<28;i++){if(safe(window[i].value))add('circle',{cx:x(i),cy:y(window[i].value),r:2.4,fill:'var(--muted)'});const w=window.slice(i-6,i+1).map(q=>q.value);if(i<6||w.length!==7||!w.every(safe)){prev=null;continue;}const p={x:x(i),y:y(w.reduce((s,z)=>s+z,0)/7)};if(prev)add('line',{x1:prev.x,y1:prev.y,x2:p.x,y2:p.y,stroke:'var(--accent)','stroke-width':2});add('circle',{cx:p.x,cy:p.y,r:2,fill:'var(--accent)'});prev=p;}
-          add('text',{x:30,y:109,fill:'var(--muted)','font-size':10}).textContent=window[0].day.slice(5);add('text',{x:310,y:109,'text-anchor':'end',fill:'var(--muted)','font-size':10}).textContent=window[27].day.slice(5);trend.append(svg,node('p','journal-history-meta','灰点：实测；蓝绿色线：连续7日均值；缺失不连线。'));
+          const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('role','img');svg.setAttribute('aria-label','近28日实测体重及连续7日移动均值');svg.classList.add('health-chart');
+          const lo=Math.min(...v)-.3,hi=Math.max(...v)+.3;
+          trend.append(svg,node('p','journal-history-meta','灰点：实测；蓝绿色线：连续7日均值；缺失不连线。'));
+          epObserveChart(svg,()=>{
+            const {width,axis}=epChartMetrics(svg),height=Math.max(116,Math.ceil(axis*9)),left=Math.min(width*.44,Math.max(axis*4,42)),right=width-8,top=axis+4,bottom=height-axis*2.1;
+            svg.setAttribute('viewBox','0 0 '+width+' '+height);svg.setAttribute('width',String(width));svg.setAttribute('height',String(height));svg.replaceChildren();
+            const x=i=>left+i*(right-left)/27,y=w=>bottom-(w-lo)*(bottom-top)/(hi-lo);
+            const add=(tag,attr)=>{const e=document.createElementNS(ns,tag);for(const [k,z] of Object.entries(attr))e.setAttribute(k,String(z));svg.append(e);return e;};
+            for(const w of [lo,hi]){add('line',{x1:left,y1:y(w),x2:right,y2:y(w),stroke:'var(--line)'});add('text',{x:left-6,y:y(w)+axis*.32,fill:'var(--muted)','text-anchor':'end'}).textContent=fmt(w);}
+            let prev=null;for(let i=0;i<28;i++){if(safe(window[i].value))add('circle',{cx:x(i),cy:y(window[i].value),r:2.4,fill:'var(--muted)'});const w=window.slice(i-6,i+1).map(q=>q.value);if(i<6||w.length!==7||!w.every(safe)){prev=null;continue;}const p={x:x(i),y:y(w.reduce((s,z)=>s+z,0)/7)};if(prev)add('line',{x1:prev.x,y1:prev.y,x2:p.x,y2:p.y,stroke:'var(--accent)','stroke-width':2});add('circle',{cx:p.x,cy:p.y,r:2,fill:'var(--accent)'});prev=p;}
+            add('text',{x:0,y:height-axis*.35,fill:'var(--muted)'}).textContent=window[0].day.slice(5);add('text',{x:right,y:height-axis*.35,'text-anchor':'end',fill:'var(--muted)'}).textContent=window[27].day.slice(5);
+          });
         }
         for(const [id,label,unit] of [['bodyFat','体脂率','%'],['skeletalMuscle','骨骼肌量','kg'],['waist','腰围','cm']]){const values=all.filter(x=>x.day>=window[0].day&&safe(x[id]));trend.append(node('p','health-review-line',label+' · '+(values.length?fmt(values.at(-1)[id])+unit+'（'+values.at(-1).day+'）'+(values.length>1?'；首末差 '+fmt(values.at(-1)[id]-values[0][id])+unit:''):'未记录')));}
       }
@@ -3163,50 +3193,29 @@
     }
 
     function drawTrend(records, { unit = 'kg', value = set => set.weight, connectMissing=true } = {}) {
-      const canvas = node('canvas', 'journal-trend-chart');
-      canvas.width = 600;
-      canvas.height = 214;
-      canvas.setAttribute('aria-hidden', 'true');
-      const context = canvas.getContext('2d');
-      if (!context) return canvas;
-      const times = records.map(set => Date.parse(set.day));
-      const span = times.at(-1) - times[0];
-      const weights = records.map(value);
-      const low = Math.min(...weights);
-      const high = Math.max(...weights);
-      const minimum = low === high ? Math.max(0, low - 1) : low;
-      const maximum = low === high ? high + 1 : high;
-      const coordinates = weights.map((weight, index) => [
-        span ? 76 + (times[index] - times[0]) / span * 497 : 324,
-        157 - (weight - minimum) / (maximum - minimum) * 125,
-      ]);
-      context.strokeStyle = '#dfe1e7';
-      context.fillStyle = '#526774';
-      context.font = '20px system-ui';
-      context.textAlign = 'right';
-      for (const [y, weight] of [[32, maximum], [157, minimum]]) {
-        context.beginPath();
-        context.moveTo(76, y);
-        context.lineTo(573, y);
-        context.stroke();
-        context.fillText(String(Number(weight.toFixed(2))), 65, y + 7);
-      }
-      context.fillText(unit, 65, 17);
-      context.textAlign = 'center';
-      const axisDate = date => date.slice(5).replace('-', '/');
-      context.fillText(axisDate(records[0].day), coordinates[0][0], 195);
-      if (span) context.fillText(axisDate(records.at(-1).day), 563, 195);
-      context.strokeStyle = '#005ac8';
-      context.fillStyle = '#005ac8';
-      context.lineWidth = 4;
-      context.beginPath();
-      coordinates.forEach(([x,y],index)=>index&&(connectMissing||times[index]-times[index-1]<=86400000)?context.lineTo(x,y):context.moveTo(x,y));
-      context.stroke();
-      for (const [x, y] of coordinates) {
-        context.beginPath();
-        context.arc(x, y, 5, 0, Math.PI * 2);
-        context.fill();
-      }
+      const canvas=node('canvas','journal-trend-chart');
+      canvas.setAttribute('aria-hidden','true');
+      const times=records.map(set=>Date.parse(set.day)),span=times.at(-1)-times[0],weights=records.map(value);
+      const low=Math.min(...weights),high=Math.max(...weights),minimum=low===high?Math.max(0,low-1):low,maximum=low===high?high+1:high;
+      epObserveChart(canvas,()=>{
+        const {width,axis,family,root}=epChartMetrics(canvas,320),height=Math.max(118,Math.ceil(axis*9)),dpr=Math.max(1,Math.min(3,window.devicePixelRatio||1));
+        canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
+        const context=canvas.getContext('2d');if(!context)return;
+        context.setTransform(dpr,0,0,dpr,0,0);context.font=axis+'px '+family;
+        const muted=root.getPropertyValue('--muted').trim()||'#5c6b7f',line=root.getPropertyValue('--line').trim()||'#dfe1e7',accent=root.getPropertyValue('--accent-link').trim()||'#3156c9';
+        const labels=[String(Number(maximum.toFixed(2))),String(Number(minimum.toFixed(2))),unit];
+        const left=Math.min(width*.45,Math.ceil(Math.max(...labels.map(t=>context.measureText(t).width)))+9),right=width-8,top=axis*1.65,bottom=height-axis*2;
+        const coordinates=weights.map((weight,index)=>[span?left+(times[index]-times[0])/span*(right-left):(left+right)/2,bottom-(weight-minimum)/(maximum-minimum)*(bottom-top)]);
+        context.strokeStyle=line;context.fillStyle=muted;context.textAlign='right';
+        for(const [y,weight] of [[top,maximum],[bottom,minimum]]){context.beginPath();context.moveTo(left,y);context.lineTo(right,y);context.stroke();context.fillText(String(Number(weight.toFixed(2))),left-6,y+axis*.32);}
+        context.fillText(unit,left-6,axis*.95);
+        const axisDate=date=>date.slice(5).replace('-','/');
+        context.textAlign='left';context.fillText(axisDate(records[0].day),0,height-axis*.3);
+        if(span){context.textAlign='right';context.fillText(axisDate(records.at(-1).day),right,height-axis*.3);}
+        context.strokeStyle=accent;context.fillStyle=accent;context.lineWidth=2;
+        context.beginPath();coordinates.forEach(([x,y],index)=>index&&(connectMissing||times[index]-times[index-1]<=86400000)?context.lineTo(x,y):context.moveTo(x,y));context.stroke();
+        for(const [x,y] of coordinates){context.beginPath();context.arc(x,y,2.5,0,Math.PI*2);context.fill();}
+      });
       return canvas;
     }
 
