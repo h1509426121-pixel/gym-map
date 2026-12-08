@@ -334,10 +334,7 @@ try{
     const move=page.locator('#journal-plan-banner [data-plan-move="preset:leg-press"]').first();assert.match(await move.textContent(),/0 \/ 3/);
     await move.click();assert.equal(await el('journal-active-goal').textContent(),'目标 3 组');
     assert.equal(await el('journal-save-set').textContent(),'完成第 1 组');
-    await el('journal-source-label').click();await el('map-panel').waitFor({state:'visible'});
-    assert.ok(await page.locator('#map .ep-switch-same').count()>0,'same-action equipment highlighted');
-    await el('easy-map-back').click();await el('journal-set-form').waitFor({state:'visible'});
-    assert.equal(await el('journal-active-goal').textContent(),'目标 3 组','cancel restores original recording');
+    assert.equal(await el('journal-source-label').isVisible(),false,'legacy movement without mapped equipment must not invent a station');
     for(let i=1;i<=3;i++){
      if(await el('journal-weight').isEnabled())await el('journal-weight').fill('25');
      await el('journal-reps').fill('12');await el('journal-save-set').click();
@@ -381,7 +378,18 @@ try{
      await locate.click();await page.locator('#map-panel').waitFor({state:'visible'});
      assert.equal(await page.locator('#map .is-selected').getAttribute('id'),'eq-15');
      assert.match(await page.locator('#details-title').textContent(),/坐姿腿弯举/);
-     await page.locator('#view-journal').click();await page.locator('[data-clear-applied]').click();
+     await page.locator('#view-journal').click();
+     await page.locator('#journal-plan-banner [data-plan-move="preset:seated-leg-curl"]').click();
+     await page.locator('#journal-source-label').click();await page.locator('#map-panel').waitFor({state:'visible'});
+     assert.ok(await page.locator('#map .ep-switch-same').count()>0,'mapped action highlighted');
+     await page.locator('#easy-map-back').click();await page.locator('#journal-set-form').waitFor({state:'visible'});
+     assert.match(await page.locator('#journal-source-label').textContent(),/腿弯举/);
+     assert.equal(await page.locator('#journal-active-goal').textContent(),'目标 4 组');
+     await page.locator('#journal-source-label').click();await page.locator('#map-panel').waitFor({state:'visible'});
+     await page.locator('#eq-15').evaluate(e=>e.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:0})));
+     await page.locator('#journal-set-form').waitFor({state:'visible'});
+     assert.match(await page.locator('#journal-entry-heading').textContent(),/坐姿腿弯举/);
+     await leaveEntry(page);await page.locator('[data-clear-applied]').click();
     }
     const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')));
     assert.deepEqual(saved.sets,[legacy]);assert.equal(saved.plans.length,0);
