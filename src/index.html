@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f3f5f9">
-  <meta name="easy-pro-version" content="3.8.27">
+  <meta name="easy-pro-version" content="3.8.28">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -157,13 +157,13 @@ window.EasyInteraction=(()=>{
         <div class="map-search">
           <form class="search" id="search-form" role="search" autocomplete="off">
             <svg class="search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></svg>
-            <input id="search" type="search" placeholder="搜索器械" aria-label="搜索器械、部位或编号" aria-controls="search-results" enterkeyhint="search">
+            <input id="search" type="search" placeholder="搜索器械或动作" aria-label="搜索器械、部位或编号" aria-controls="search-results" enterkeyhint="search">
           </form>
           <button id="map-filter-toggle" class="journal-quiet ep-icon-button" type="button" aria-label="按部位筛选" aria-controls="category-filters" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg></button>
+          <button id="map-filter-list" class="journal-quiet ep-icon-button" type="button" aria-label="查看器械列表" aria-controls="search-results" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></button>
           <div id="category-filters" class="category-filters" aria-label="按部位查找" hidden></div>
           <div id="map-filter-summary" class="map-info-row" hidden>
             <span id="map-filter-count" role="status"></span>
-            <button id="map-filter-list" class="journal-quiet" type="button" aria-controls="search-results" aria-expanded="false">列表</button>
           </div>
           <div id="map-backfill" class="map-info-row map-backfill" hidden>
             <span id="map-backfill-date"></span>

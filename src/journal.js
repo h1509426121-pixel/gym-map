@@ -1660,11 +1660,10 @@
       controls.last.hidden = (!previous.length&&!recentToday) || Boolean(selectedSet);
       if (controls.last.hidden) return;
       const canReuse = comparableSets.length > 0;
-      const nextIndex = nextComparableIndex();
-      const reference = canReuse ? previous[nextIndex] : null;
-      const sample=recentToday??reference??previous.at(-1);
+      // Match suggestSet: today’s comparable last set, then the latest comparable historical set.
+      const sample=recentToday??previous.at(-1);
       const origin=pointOf(sample);
-      const title=recentToday?'上一组':canReuse?(reference?'上次第 '+(nextIndex+1)+' 组':'上次记录'):(sourceId?'器材或计重方式不同':'未选择器材');
+      const title=recentToday?'上一组':canReuse?'上次记录':(sourceId?'器材或计重方式不同':'未选择器材');
       const preview=node('div','journal-last-preview');
       const content=node('div','journal-last-line');
       content.append(node('span','journal-last-origin',title),node('strong','journal-last-value',setText(sample)));
@@ -2068,7 +2067,7 @@
       const extras=[...dayGroups()].filter(([id])=>!plannedIds.has(aliases.get(id)??id));
       const appendExtras=list=>{for(const [id,group] of extras){
         const row=node('div','plan-move-row'),btn=rowButton('', 'resumeMove',id),goal=activeGoal(id),complete=Boolean(goal&&goal.done>=goal.target);row.dataset.complete=String(complete);
-        btn.classList.add('plan-move-tile');btn.setAttribute('aria-pressed',String(id===movementId));const label=node('span','plan-move-label');label.append(node('strong',null,movementName(group.sample)),node('small',null,'加练'));btn.append(label,node('span','plan-move-count',goal?`${goal.actual} / ${goal.target}`:`${group.sets.length} 组`),node('span','plan-move-mark',complete?'✓':''));row.append(btn);
+        btn.classList.add('plan-move-tile');btn.setAttribute('aria-pressed',String(id===movementId));const label=node('span','plan-move-label');label.append(node('strong',null,movementName(group.sample)),node('small',null,'加练'));btn.append(label,node('span','plan-move-count',goal?`${goal.actual}/${goal.target}`:`${group.sets.length} 组`),node('span','plan-move-mark',complete?'✓':''));row.append(btn);
         list.append(row);
       }};
       if (plannedMoves.length) {
@@ -2097,7 +2096,7 @@
           const label=node('span','plan-move-label');let target=GymPlans.formatTarget(x.move);if(x.planned!==null)target=target.replace(/^\d+\s*组\s*[×xX·]?\s*/,'');if(x.move.altId)target=target.replace(/（可改[^（）]+）|\(可改[^()]+\)/g,'').trim();label.append(node('strong',null,x.move.name));if(target)label.append(node('small',null,target));
           const point=planPointFor(x.move.id,x.move.pointId,journalDate,{fallbackFirst:true});
           
-          btn.append(label,node('span','plan-move-count',x.planned!==null?x.actual+' / '+x.planned:x.actual+' 组'),check);
+          btn.append(label,node('span','plan-move-count',x.planned!==null?x.actual+'/'+x.planned:x.actual+' 组'),check);
           if(complete){btn.setAttribute('aria-label',x.move.name+'，记录组数达到参考目标，'+x.actual+'组');}
           row.append(btn);
           if(point){const map=node('button','journal-quiet plan-alternate plan-point-link');map.type='button';map.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>';map.dataset.locateToday=x.move.id;map.dataset.locatePoint=point.id;map.setAttribute('aria-label','在地图查看'+x.move.name);map.title=point.code??point.name;row.append(map);}

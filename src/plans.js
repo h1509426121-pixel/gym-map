@@ -488,7 +488,7 @@
     onApplyToday,
   }) {
     element.innerHTML = `
-      <section class="journal-card plan-day-card" aria-labelledby="plan-day-title">
+      <section class="plan-day-card" aria-labelledby="plan-day-title">
         <div class="plan-week-strip" id="plan-week-strip" role="tablist" aria-label="选择星期"></div>
         <div id="plan-day-body" class="plan-day-body">
           <div class="journal-card-head plan-day-head">
@@ -603,9 +603,9 @@
     function appendMoveCard(container, move, recordDate, status) {
       const card=node('div','plan-move-item'),info=node('div','plan-move-info');
       info.append(node('strong',null,move.name));
-      if(move.target||move.targetSets)info.append(node('p','journal-history-meta',formatTarget(move)));
       if(move.altId)info.append(node('small','journal-history-meta','备选 · '+(move.altName||'替代动作')));
       card.append(info);
+      if(move.target||move.targetSets)card.append(node('span','journal-history-meta plan-move-target',formatTarget(move)));
       container.append(card);
     }
 
