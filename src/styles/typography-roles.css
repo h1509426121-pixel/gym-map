@@ -42,4 +42,3 @@ html[data-ep-large-type=true] .map-card{min-height:55dvh}
 html[data-ep-large-type=true] .stage{min-height:40dvh}
 html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
 .health-chart,.journal-trend-chart{max-width:100%;min-width:0;overflow:visible}
-#map[data-label-density=compact] [data-map-text-role=auxiliary],#map[data-label-density=compact] [data-map-text-role=structure]{opacity:0}

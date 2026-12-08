@@ -25,6 +25,7 @@ export function selectedCheck(label,focus){
   if(label.startsWith('p1a: nutrition entry'))return has('nutrition','training','settings','plan');
   if(label.startsWith('today execution ')||label.startsWith('confirmed joint schedule '))return has('training','plan','map');
   if(label.startsWith('recording geometry '))return has('training','layout','typography');
+  if(label==='map label renderer and camera')return has('map','layout','typography');
   if(label.startsWith('map details layout & picker '))return has('map','layout','icons','training');
   throw Error('Unclassified UI test label: '+label);
 }

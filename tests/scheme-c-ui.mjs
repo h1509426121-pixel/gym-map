@@ -472,6 +472,31 @@ try{
   await leaveEntry(page);assert.equal(await el('view-journal').isVisible(),true);await page.reload();assert.equal(await el('journal-set-form').isVisible(),false);await ctx.close();
   });
  }
+ // Screen-space labels are independent of the world transform.
+ await checked('map label renderer and camera',async()=>{
+  const ctx=await context(ROOT,390,844),page=await ctx.newPage();try{
+   await ready(page,ROOT);await switchView(page,'map');
+   await page.waitForFunction(()=>document.getElementById('map').dataset.renderer==='ready');
+   const snapshot=()=>page.evaluate(()=>{
+    const map=document.getElementById('map'),layer=document.getElementById('map-labels'),m=layer.getScreenCTM();
+    const labels=[...layer.querySelectorAll('g[data-map-label-id]')].map(g=>parseFloat(g.querySelector('text').getAttribute('font-size')));
+    return {level:map.dataset.detailLevel,labels,matrixScale:m.a,legacyVisible:getComputedStyle(document.querySelector('#floor-plan text')).display,states:[...map.querySelectorAll('.equipment')].every(g=>!!g.dataset.mapState),theme:getComputedStyle(document.getElementById('map-panel')).getPropertyValue('--map-canvas').trim()};
+   });
+   let s=await snapshot();assert.equal(s.level,'overview');assert.equal(s.legacyVisible,'none');assert.ok(s.states);assert.ok(s.labels.length>0);
+   assert.ok(s.labels.every(l=>l>=12));assert.ok(Math.abs(s.matrixScale-1)<.02);
+   for(let i=0;i<4;i++)await page.locator('#zoom-in').click();
+   await page.waitForFunction(()=>document.getElementById('map').dataset.detailLevel!=='overview');
+   s=await snapshot();assert.ok(s.labels.every(l=>l>=12));
+   await page.locator('#search').fill('室内侧杠铃卧推架');await page.locator('#search-results button[data-equipment-id="eq-29"]').click();
+   await page.waitForFunction(()=>document.querySelector('#map .is-selected')?.dataset.mapState==='selected');
+   await page.waitForFunction(()=>document.querySelector('#map-labels [data-map-label-role=selected]'));
+   const selected=await page.locator('#map-labels [data-map-label-role=selected] text').getAttribute('font-size');assert.ok(Number(selected)>=12);
+   await page.evaluate(()=>document.documentElement.dataset.theme='dark');
+   assert.notEqual((await snapshot()).theme,s.theme);
+   await page.locator('#close-details').click();
+   await page.locator('#easy-map-back').click();assert.equal(await page.locator('#journal').isVisible(),true);
+  }finally{await ctx.close();}
+ });
  // Verify map/details single scroll owner, landscape split, pinned footer CTA, touch independence and unified picker.
  for(const [width,height] of [[320,568],[360,740],[740,360]]){
   await checked('map details layout & picker '+width+'x'+height,async()=>{

@@ -14,6 +14,7 @@
         "font"
       ],
       "files": [
+        "src/styles/map.css",
         "src/styles/typography-roles.css",
         "src/styles/shared-components.css",
         "src/journal/chart-observer.js",
@@ -40,6 +41,7 @@
         "docs/design/TYPOGRAPHY_SPEC.md"
       ],
       "tests": [
+        "tests/map-picker.test.mjs",
         "tests/design-foundation.test.mjs",
         "tests/scheme-c-ui.mjs"
       ]
@@ -87,6 +89,8 @@
         "camera"
       ],
       "files": [
+        "src/styles/map.css",
+        "src/app-navigation.js",
         "src/styles/shell-map-base.css",
         "src/styles/feature-layout.css",
         "src/styles/viewport.css",
@@ -114,6 +118,7 @@
         "DESIGN.md"
       ],
       "tests": [
+        "tests/map-picker.test.mjs",
         "tests/mobile-smoke.mjs",
         "tests/scheme-c-ui.mjs"
       ]
@@ -133,6 +138,7 @@
         "record"
       ],
       "files": [
+        "src/styles/map.css",
         "src/journal/recording-input.js",
         "src/journal/daily-execution.js",
         "src/journal/profile-picker.js",
@@ -165,6 +171,7 @@
         "PRODUCT.md"
       ],
       "tests": [
+        "tests/map-picker.test.mjs",
         "tests/mobile-smoke.mjs",
         "tests/scheme-c-ui.mjs"
       ]
@@ -179,6 +186,7 @@
         "plan"
       ],
       "files": [
+        "src/styles/map.css",
         "src/journal/daily-execution.js",
         "src/styles/journal-base.css",
         "src/styles/feature-layout.css",
@@ -211,6 +219,7 @@
         "PRODUCT.md"
       ],
       "tests": [
+        "tests/map-picker.test.mjs",
         "tests/mobile-smoke.mjs",
         "tests/scheme-c-ui.mjs"
       ]
@@ -338,6 +347,7 @@
         "ui"
       ],
       "files": [
+        "src/styles/map.css",
         "src/styles/viewport.css",
         "src/styles/shared-components.css",
         "src/styles/feature-layout.css",
@@ -371,6 +381,7 @@
         "DESIGN.md"
       ],
       "tests": [
+        "tests/map-picker.test.mjs",
         "tests/scheme-c-ui.mjs",
         "tests/mobile-smoke.mjs"
       ]
