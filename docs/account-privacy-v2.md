@@ -2,16 +2,18 @@
 
 状态：开发分支，不能合并或部署。当前项目旧 RPC 和数据库真实结构尚未读取；旧共享口令已在公开源码出现，应由项目管理员立即限制旧接口、轮换凭据。只删前端口令无法撤销访问。必要时先暂停云端同步并保留本地队列，不清除应用数据。
 
+## 最终产品决定（覆盖旧短信方案）
+邀请制、手机号+密码、自动续期。手机号是线下核实的账户标识，不是实名认证或找回凭证。禁用公众注册、匿名登录、短信和邮件依赖；不发送 OTP、不充值。密码至少12字符、支持粘贴和密码管理器，服务器遵守同一长度及尝试频率规则。管理员专用操作必须有已验证的 TOTP AAL2 和近期再认证；恢复渠道提前离线验证。
+普通用户保留原界面、导航及共同训练操作。管理员入口只有用户管理/系统维护。不存在管理员可随意读取个人数据的接口。
 ## 已准备的代码
 - supabase/staging/account-foundation.sql：隔离账户、单所有者角色、单向训练代记授权、操作审计、停用/恢复、脱敏用户清单。默认禁止直接表访问。没有自动执行迁移，不会修改原表。管理员不获得私人记录权限。
-- supabase/functions/send-sms/index.ts：验证 Supabase Standard Webhooks 签名，使用阿里云 PNVS 下发 Supabase 生成的 6 位验证码，失败不放行。不记录手机号、验证码、凭据。需要真实 Deno SDK 兼容性和短信实测。
-- staging/account-v2.mjs：短信登录与现有会话恢复、账户/伙伴与所有者界面组件。仅受邀已创建用户登录，未加载到正式构建。真实邀请、二次认证、缓存清理需要主程序接入。不要单独将此组件当成隐私保护。
+- staging/account-v2.mjs：手机号密码登录、恢复会话、首次换密门禁、训练伙伴一次性授权、管理员界面组件。未加载正式构建；服务端激活、邀请、MFA、缓存生命周期、系统维护尚须接入。不能将其当成已上线的隐私保护。
 
 ## 必须先取得的后台能力
 1. 连接项目所有者的 Supabase 管理权限。只读检查旧表、行级安全、RPC 定义、执行授权、现有数据类型、tombstone、序列和队列协议。完整备份并在隔离环境验证恢复。不要读取或复制私人记录到公开 GitHub。
-2. 用户在阿里云号码认证控制台完成实名、开通短信认证、选择赠送签名与匹配模板、设置用量限制。通过最小权限 RAM 用户授权 dypns:SendSmsVerifyCode；仅把 AccessKey 存在 Supabase Edge secrets。禁止把密钥写入代码、GitHub、前端或聊天。
-3. 以官方管理 API 预创建受邀手机号身份，关闭公开注册；人工核对真实手机号对应旧档案 ID。仅服务端可写 accounts、legacy_profile_id、role；不要自动根据姓名绑定。所有者预置一次，不能由客户端提权。确认手机号并非共享或回收号码。
-4. 配置 SEND_SMS_HOOK_SECRET、ALIYUN_ACCESS_KEY_ID、ALIYUN_ACCESS_KEY_SECRET、ALIYUN_PNVS_SIGN、ALIYUN_PNVS_TEMPLATE（使用 code/min 参数的模板）、可选 ALIYUN_PNVS_SCHEME。Supabase Auth 设置 6 位、300 秒，限流、验证码防滥用；仅签名校验成功的 hook 可下发。部署 hook 时关闭网关 JWT 校验，hook 本身严格验签。开启前实测运营商送达、错误与超时。
+2. Supabase Auth 启用手机号密码认证，关闭公开注册与匿名登录，确保不会发短信。用管理员 API 创建已线下核实的手机号身份（phone_confirm:true），随机临时密码只交付本人，必须限时、单次激活。原有档案归属人工核验；不允许姓名自动认领。管理员不能查看已有密码。
+3. 实现受保护的 easy-account-activate 服务端流程：核实当前有效会话与待激活状态，检查一次性凭证有效期、原临时凭证/近期认证和重试限流；以 Auth 官方 API 更新密码并撤销旧会话，验证成功后才清除 must_change_password；失败或部分执行继续拒绝全部私人数据访问。禁止客户端自行清除此标记。重置密码须先禁用旧会话和数据访问，审计并执行同一激活流程。真实后端实现尚未完成。
+4. 核对 Auth 会话表结构及权限；确保会话撤销、刷新及重置后旧 JWT 被服务端拒绝。用户停用、恢复及共享撤销需处理并发请求；邀请一次性、短时有效、可撤销，双方分别同意各自的共享范围。
 5. 所有者控制台敏感操作必须 AAL2；先启用并测试 Supabase TOTP MFA 及恢复流程，不能以界面弹窗代替服务端权限。邀请和会话撤销由验证 JWT、活动所有者身份及 AAL2 的受保护 Edge Function 执行（待实现）。
  
 ## 与现有程序的接入（须在了解实际 schema 后实现）
@@ -25,12 +27,12 @@
 - 两个受邀测试账户：未登录、陌生 UUID、普通用户提权、停用后旧 JWT、撤销后的伙伴请求、直接访问表、旧 RPC 必须拒绝越权。
 - 伙伴只允许当天指定训练数据，伪造日期/owner/entryType、覆盖或删除、读取身体/饮食/备份必须拒绝。
 - 完整核对原有数据数量、ID、内容哈希、删除标记、待同步队列；无法判定归属的记录隔离并人工确认。迁移不得覆盖或删除源数据。
-- OTP 真实送达、超时、重发、错误码、限额、MFA、会话刷新、新设备、退出、断网、两人同步、后台恢复、旧版阻断。
+- 密码登录、错误密码限流、重复提交、临时密码超时、强制换密、换密中断、MFA、会话刷新、新设备、退出、断网、两人同步、后台恢复、旧版阻断。
 - 管理员界面停用/恢复和邀请经服务端校验；真实设备验证缓存、Service Worker、升级与线上版本。
 - 正式切换时先使旧匿名/共享口令 RPC 失效并检查其它旧访问路径，绝不允许回滚为公开共享权限；需要回滚时只能使用符合新权限的兼容版本或停止云端同步。
 
 ## 文档
-https://supabase.com/docs/guides/auth/auth-hooks/send-sms-hook
-https://supabase.com/docs/guides/auth/auth-hooks
-https://help.aliyun.com/zh/pnvs/use-cases/sms-verify-for-individual-developers
-https://help.aliyun.com/zh/pnvs/developer-reference/api-dypnsapi-2017-05-25-sendsmsverifycode
+https://supabase.com/docs/guides/auth/passwords
+https://supabase.com/docs/guides/auth/sessions
+https://supabase.com/docs/guides/auth/auth-mfa
+https://supabase.com/docs/reference/javascript/auth-admin-createuser
