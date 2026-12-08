@@ -49,7 +49,11 @@ def validate_run(run,jobs,source,after_regression=False):
         require(all(j.get("conclusion")=="success" or j.get("name")=="Authorized Pages promotion" for j in jobs),"unexpected unsuccessful jobs")
     else:
         require(run.get("status")=="completed" and run.get("conclusion")=="success","main regression not successful")
-        require(all(j.get("conclusion")=="success" for j in jobs),"unexpected unsuccessful jobs")
+        # Missing authorization is an explicit skipped publication, not a green
+        # deployment. A verified build may still be promoted by an authorized operator.
+        require(all(j.get("conclusion")=="success" or
+                    (j.get("name")=="Authorized Pages promotion" and j.get("conclusion")=="skipped")
+                    for j in jobs),"unexpected unsuccessful jobs")
 
 def validate_forward(previous,candidate):
     a,b=version(previous["version"]),version(candidate["version"])

@@ -30,6 +30,17 @@ class PagesRelease(unittest.TestCase):
         for change in (dict(conclusion="failure"),dict(head_sha="b"*40),dict(event="pull_request"),dict(path="other"),dict(status="in_progress")):
             with self.assertRaises(ValueError):p.validate_run({**run,**change},jobs,s)
         with self.assertRaises(ValueError):p.validate_run(run,[dict(name="regression",conclusion="failure")],s)
+    def test_missing_authorization_allows_only_verified_manual_fallback(self):
+        s="a"*40
+        run=dict(head_sha=s,head_branch="main",path=p.WORKFLOW,event="push",status="completed",conclusion="success")
+        jobs=[dict(name="regression",conclusion="success"),dict(name="Pages authorization preflight",conclusion="success"),dict(name="Authorized Pages promotion",conclusion="skipped")]
+        p.validate_run(run,jobs,s)
+        with self.assertRaises(ValueError):
+            p.validate_run(run,[{**jobs[0],"conclusion":"skipped"},*jobs[1:]],s)
+        with self.assertRaises(ValueError):
+            p.validate_run(run,[*jobs[:2],{**jobs[2],"conclusion":"failure"}],s)
+        with self.assertRaises(ValueError):
+            p.validate_run(run,[*jobs,dict(name="other check",conclusion="skipped")],s)
     def test_in_run_promotion_requires_exact_workflow_attempt(self):
         s="a"*40
         run=dict(id=42,run_attempt=2,head_sha=s,head_branch="main",path=p.WORKFLOW,event="push",status="in_progress")
