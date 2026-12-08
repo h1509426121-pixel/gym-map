@@ -103,7 +103,7 @@ try{
     await switchView(page,view);
     await geometry(page,width,height,width+' '+theme+' '+view);
     assert.equal(await page.locator('#journal-week-copy,#journal-week-text').count(),0);
-    if(view==='map'){const q=await page.locator('#category-filters').evaluate(el=>({wrap:getComputedStyle(el).flexWrap,rows:new Set([...el.children].map(x=>Math.round(x.getBoundingClientRect().top))).size}));assert.deepEqual(q,{wrap:'nowrap',rows:1});const stage=await page.locator('.map-card .stage').boundingBox();assert.ok(stage&&stage.height>=110);}
+    if(view==='map'){assert.equal(await page.locator('#category-filters').isVisible(),false);await page.locator('#map-filter-toggle').click();const q=await page.locator('#category-filters').evaluate(el=>({wrap:getComputedStyle(el).flexWrap,rows:new Set([...el.children].map(x=>Math.round(x.getBoundingClientRect().top))).size}));assert.deepEqual(q,{wrap:'nowrap',rows:1});await page.locator('#map-filter-toggle').click();const stage=await page.locator('.map-card .stage').boundingBox();assert.ok(stage&&stage.height>=110);}
     if(view==='health'){assert.equal(await page.locator('#health-summary .health-metric small').filter({hasText:/^未记录$/}).count(),0);}
     if(view==='journal'){assert.equal(await page.locator('#journal-empty-log').isVisible(),false);}
     if(view==='plan'){assert.equal(await page.locator('.plan-week-sub').filter({hasText:/^(今天|已记)$/}).count(),0);}
@@ -332,7 +332,7 @@ try{
     await locate.click();await el('map-panel').waitFor({state:'visible'});assert.equal(await page.locator('#map .is-selected').getAttribute('id'),point);
     await el('view-journal').click();await el('journal-log').waitFor({state:'visible'});assert.equal(await el('journal-set-form').isVisible(),false);assert.equal(await el('journal-warmup').evaluate(d=>d.open),false);
     const move=page.locator('#journal-plan-banner [data-plan-move="preset:leg-press"]').first();assert.match(await move.textContent(),/0 \/ 3/);
-    await move.click();assert.equal(await el('journal-active-goal').textContent(),'目标 3 组');
+    await move.click();assert.equal(await el('journal-active-count').textContent(),'0/3 组');
     assert.equal(await el('journal-save-set').textContent(),'完成第 1 组');
     assert.equal(await el('journal-source-label').isVisible(),false,'legacy movement without mapped equipment must not invent a station');
     for(let i=1;i<=3;i++){
@@ -345,7 +345,7 @@ try{
     assert.equal(await page.locator('.ep-delight-layer').evaluate(e=>getComputedStyle(e).pointerEvents),'none');
     await page.waitForFunction(()=>!document.querySelector('.ep-delight-layer'));
     await page.evaluate(()=>localStorage.setItem('easy-pro-delight','off'));
-    await el('journal-add-one').click();assert.equal(await el('journal-active-goal').textContent(),'目标 4 组');
+    await el('journal-add-one').click();assert.match(await el('journal-active-count').textContent(),/\/4 组$/);
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sets.length),4,'raising target must not invent a set');
     if(await el('journal-weight').isEnabled())await el('journal-weight').fill('25');
     await el('journal-reps').fill('12');await el('journal-save-set').click();
@@ -383,8 +383,8 @@ try{
      await page.locator('#journal-source-label').click();await page.locator('#map-panel').waitFor({state:'visible'});
      assert.ok(await page.locator('#map .ep-switch-same').count()>0,'mapped action highlighted');
      await page.locator('#easy-map-back').click();await page.locator('#journal-set-form').waitFor({state:'visible'});
-     assert.match(await page.locator('#journal-source-label').textContent(),/腿弯举/);
-     assert.equal(await page.locator('#journal-active-goal').textContent(),'目标 4 组');
+     assert.match(await page.locator('#journal-source-label').textContent(),/腿04/);
+     assert.equal(await page.locator('#journal-active-count').textContent(),'0/4 组');
      await page.locator('#journal-source-label').click();await page.locator('#map-panel').waitFor({state:'visible'});
      await page.locator('#eq-15').evaluate(e=>e.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:0})));
      await page.locator('#journal-set-form').waitFor({state:'visible'});
@@ -436,7 +436,7 @@ try{
 
     await el('search').fill('室内侧杠铃卧推架');
     await page.locator('#search-results button[data-equipment-id="eq-29"]').click();
-    assert.match(await el('details-record-context').textContent(),/计重方式待确认/);
+    assert.equal(await el('details-record-context').isVisible(),false);assert.equal(await el('details-location').isVisible(),false);
     assert.doesNotMatch(await el('details-record-context').textContent(),/测试甲/);
 
     await el('search').fill('综合训练器');
@@ -489,7 +489,7 @@ try{
     await switchView(page,'map');
 
     // Horizontal touch swipe on .details-heading steps to the next machine cleanly when multiple items exist.
-    await page.locator('#category-filters button[data-category]').nth(1).click();
+    await el('map-filter-toggle').click();await page.locator('#category-filters button[data-category]').nth(1).click();
     await el('map-filter-list').click();
     await page.locator('#search-results button[data-equipment-id]').first().click();
     await el('details-next').waitFor({state:'visible'});

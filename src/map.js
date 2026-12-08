@@ -28,8 +28,8 @@
   let selectedMoveId = '';
   let mapRecordDay = '';
   let switchContext=null, switchReturn=null;
-  function clearSwitch(){const had=Boolean(switchContext);switchContext=null;switchReturn=null;for(const item of equipment)byId(item.id).classList.remove('ep-switch-current','ep-switch-same','ep-switch-alt','ep-switch-muted');if(had)chooseCategory(activeCategory);}
-  function highlightSwitch(ctx){switchContext=ctx;if(!ctx)return;for(const item of equipment){const ids=movesFor.get(item.id).map(x=>x.id),same=ids.includes(ctx.moveId),alt=!same&&ids.some(id=>ctx.alternatives.includes(id));const g=byId(item.id);g.classList.toggle('ep-switch-current',item.id===ctx.id);g.classList.toggle('ep-switch-same',same);g.classList.toggle('ep-switch-alt',alt);g.classList.toggle('ep-switch-muted',!same&&!alt);}byId('map-filter-summary').hidden=false;byId('map-filter-count').textContent='蓝色：同动作 · 绿色：计划备选 · 其他器械仍可选';}
+  function clearSwitch(){const had=Boolean(switchContext);switchContext=null;switchReturn=null;delete mapPanel.dataset.switching;for(const item of equipment)byId(item.id).classList.remove('ep-switch-current','ep-switch-same','ep-switch-alt','ep-switch-muted');if(had)chooseCategory(activeCategory);}
+  function highlightSwitch(ctx){switchContext=ctx;if(!ctx)return;for(const item of equipment){const ids=movesFor.get(item.id).map(x=>x.id),same=ids.includes(ctx.moveId),alt=!same&&ids.some(id=>ctx.alternatives.includes(id));const g=byId(item.id);g.classList.toggle('ep-switch-current',item.id===ctx.id);g.classList.toggle('ep-switch-same',same);g.classList.toggle('ep-switch-alt',alt);g.classList.toggle('ep-switch-muted',!same&&!alt);}byId('map-filter-summary').hidden=false;byId('map-filter-count').textContent='';for(const [cls,label] of [['same','同动作'],['alt','备选']]){const legend=document.createElement('span');legend.className='ep-map-legend '+cls;legend.textContent=label;byId('map-filter-count').append(legend);}mapPanel.dataset.switching='true';}
   function selectSwitch(item,moveId){if(GymJournal.writing())return;const day=mapRecordDay;clearSwitch();setMapRecordDay();closeDetails();setView(true,item,moveId,day);}
   const byCode = (first, second) => first.code.localeCompare(second.code, 'zh-CN', { numeric: true });
   const categoryLookup = new Map();
@@ -166,8 +166,8 @@
     const multiple = items.length > 1 && index >= 0;
     const prev = byId('details-prev');
     const next = byId('details-next');
-    prev.hidden = !multiple;
-    next.hidden = !multiple;
+    prev.hidden = !multiple || Boolean(switchContext);
+    next.hidden = !multiple || Boolean(switchContext);
     prev.disabled = index <= 0;
     next.disabled = index < 0 || index >= items.length - 1;
   }
@@ -180,12 +180,12 @@
     for (const bounds of item.subBounds || [item.bounds]) {
       selection.append(svgElement('rect', { ...bounds, rx: 4, class: 'selection-outline' }));
     }
-    byId('details-id').textContent = `编号 ${item.code}`;
+    byId('details-id').textContent = item.code;
     const scope = byId('details-scope');
-    scope.hidden = !(activeCategory && item.category !== activeCategory);
+    scope.hidden = true;
     scope.textContent = scope.hidden ? '' : '关联动作';
-    byId('details-title').textContent = item.name;
-    byId('details-location').textContent = GymCatalog.location(item);
+    byId('details-title').textContent = GymCatalog.displayName(item);
+    byId('details-location').textContent = '';
     byId('details-name-status').hidden = item.nameStatus !== '待核';
     const storage = item.category === '收纳';
     const { visible, other } = categoryMovesFor(item);
@@ -242,9 +242,9 @@
     byId('details-cue').hidden = storage;
     const actionSummary = byId('details-action-summary');
     actionSummary.textContent = move?.name ?? '动作待补';
-    actionSummary.hidden = Boolean(move && (move.name === item.name || !byId('details-moves').hidden));
+    actionSummary.hidden = Boolean(move && (move.name === GymCatalog.displayName(item) || !byId('details-moves').hidden));
     byId('details-cue-text').textContent = instructions?.[2] ?? '';
-    byId('details-more').hidden = storage;
+    byId('details-more').hidden = storage || Boolean(switchContext);
     guide.replaceChildren();
     guide.hidden = !instructions;
     const rows = instructions ? [['调整', instructions[1]], ['留意', instructions[3]]] : [];
@@ -265,7 +265,7 @@
   function renderRecordContext(item,moveId){
     const target=byId('details-record-context'), context=GymJournal.equipmentContext(item.id,moveId);
     target.dataset.profileId=context?.personId||'';
-    const parts=context?[context.modeConfirmed?'':context.mode,context.last?`上次 ${context.last}`:''].filter(Boolean):[];
+    const parts=context?.lastValue?[`上次 ${context.lastValue}`]:[];
     target.hidden=!parts.length||item.category==='收纳';
     target.textContent=parts.join(' · ');
   }
@@ -314,11 +314,11 @@
     number.textContent = item.code;
     const name = document.createElement('span');
     name.className = 'result-name';
-    name.textContent = item.name;
+    name.textContent = GymCatalog.displayName(item);
     const location = document.createElement('span');
     location.className = 'result-location';
     location.textContent = GymCatalog.location(item);
-    name.append(location);
+    // The map and stable visible code already identify the location.
     button.append(number, name);
     if (item.nameStatus === '待核') {
       const status = document.createElement('small');
@@ -328,8 +328,8 @@
     }
     if (activeCategory && item.category !== activeCategory) {
       const related = document.createElement('small');
-      related.textContent = '关联动作';
-      button.append(related);
+      related.textContent = '关联动作'; // keep classification in the accessible description only
+      button.setAttribute('aria-description',related.textContent);
     }
     row.append(button);
     searchResults.append(row);
@@ -350,7 +350,7 @@
     if (!matches.length) {
       const row = document.createElement('li');
       row.className = 'no-results';
-      row.textContent = '未找到匹配的器械';
+      row.textContent = '无搜索结果';
       searchResults.append(row);
       return;
     }
@@ -467,6 +467,9 @@
     categoryFilters.append(button);
   }
 
+  const filterToggle=byId('map-filter-toggle');
+  function setFilters(open){categoryFilters.hidden=!open;filterToggle.setAttribute('aria-expanded',String(open));}
+  filterToggle.addEventListener('click',()=>setFilters(categoryFilters.hidden));
   function chooseCategory(category) {
     activeCategory = category;
     let relatedCount = 0;
@@ -492,7 +495,9 @@
     categoryOutline.replaceChildren(outlines);
     byId('map-filter-summary').hidden = !category;
     byId('map-filter-count').textContent = category
-      ? `${GymCatalog.categoryNames[category]} ${primaryCount+relatedCount} 个相关点位${relatedCount ? `（含 ${relatedCount} 个关联点位）` : ''}` : '';
+      ? `${GymCatalog.categoryNames[category]} · ${primaryCount+relatedCount} 台` : '';
+    filterToggle.dataset.active=String(Boolean(category));
+    if(switchContext)highlightSwitch(switchContext);
   }
 
   function locate(item) {
@@ -545,7 +550,7 @@
   categoryFilters.addEventListener('click', event => {
     const button = event.target.closest('button[data-category]');
     if (!button) return;
-    chooseCategory(button.dataset.category === activeCategory ? '' : button.dataset.category);
+    chooseCategory(button.dataset.category === activeCategory ? '' : button.dataset.category);setFilters(false);
     search.value = '';
     hideSearchResults();
     details.hidden = true;
@@ -606,7 +611,8 @@
     app.dataset.primary=primary;
     byId('easy-page-title').textContent=title;
     const iso=GymPlans.localDate(),date=GymPlans.shortDate(iso)+' · '+GymPlans.dayNames[GymPlans.weekdayNumber(iso)];
-    byId('easy-page-subtitle').textContent=recording?context:!visible?'健身房 · 二楼':training?date:'';
+    byId('easy-page-subtitle').textContent=recording?(journalState.backfillMode?journalState.journalDate:''):!visible?'':training?date:'';
+    byId('easy-page-subtitle').hidden=!byId('easy-page-subtitle').textContent;
     for(const [id,selected] of [['view-map',!visible],['view-journal',training],['view-plan',visible&&pane==='plan'],['view-data',visible&&['history','measurements'].includes(pane)],['view-health',visible&&pane==='health']]) byId(id).setAttribute('aria-pressed',String(selected));
   }
   let mapOrigin=null;const mapPointers=new Set();
@@ -629,7 +635,7 @@
   journal.addEventListener('journal-pane',updateNavigation);
   journal.addEventListener('journal-context',()=>{if(switchContext&&switchContext.profileId!==GymJournal.navigationState().profileId){clearSwitch();setMapRecordDay();}updateNavigation();if(selectedGroup&&!details.hidden)renderRecordContext(equipmentById.get(selectedGroup.id),selectedMoveId);});
   byId('view-map').addEventListener('click', () => {
-    clearSwitch();setMapRecordDay();
+    clearSwitch();setFilters(false);setMapRecordDay();
     setView(false);
   });
   function returnFromMap(){const origin=mapOrigin,previous=switchReturn;mapOrigin=null;clearSwitch();setMapRecordDay();closeDetails();if(previous){setView(true,undefined,undefined,undefined,'log');GymJournal.resumeSwitch(previous);return;}setView(true,undefined,undefined,undefined,origin?.pane||'log');if(origin)GymJournal.restoreUpdateState(origin);}
@@ -661,7 +667,7 @@
     setView(false);
     search.focus({ preventScroll: true });
   });
-  journal.addEventListener('switch-equipment',event=>{const {id,moveId,day}=event.detail,ctx=GymJournal.switchContext(moveId,id);if(!ctx||GymJournal.writing())return;setMapRecordDay(day);chooseCategory('');setView(false);switchReturn={...ctx,day};highlightSwitch(ctx);deselect();details.hidden=true;camera.reset();});
+  journal.addEventListener('switch-equipment',event=>{const {id,moveId,day}=event.detail,ctx=GymJournal.switchContext(moveId,id);if(!ctx||GymJournal.writing())return;setMapRecordDay(day);chooseCategory('');setFilters(false);setView(false);switchReturn={...ctx,day};highlightSwitch(ctx);deselect();details.hidden=true;camera.reset();});
   journal.addEventListener('locate-equipment', event => {
     const item = equipmentById.get(event.detail.id);
     if (!item) return;
@@ -670,7 +676,7 @@
     chooseCategory('');
     setView(false);
     highlightSwitch(ctx);
-    locate(item);
+    hideSearchResults();showItem(item);camera.reset();
     if (event.detail.moveId && movesFor.get(item.id).some(move => move.id === event.detail.moveId)) {
       showMove(item, event.detail.moveId);
     }
