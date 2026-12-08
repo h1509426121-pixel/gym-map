@@ -2008,13 +2008,13 @@
       const day=executionPlan(),progress=progressFor(profileId,journalDate),canonical=canonicalExercise(id);
       const status=GymPlans.planStatus(day,progress,canonicalExercise);
       const match=status.moves.find(x=>canonicalExercise(x.move.id)===canonical)||status.moves.find(x=>x.move.altId&&canonicalExercise(x.move.altId)===canonical);
-      if(match)return {id:canonicalExercise(match.move.id),target:match.target??3,done:match.done};
+      if(match)return {id:canonicalExercise(match.move.id),target:match.target??3,done:match.done,validActual:match.validActual};
       const saved=readConvenience()[dailyTargetKey(profileId,journalDate,canonical)],target=Number.isInteger(saved)&&saved>0&&saved<=99?saved:3;
       return {id:canonical,target,done:progress.validSets.filter(s=>canonicalExercise(s.movementId)===canonical).length};
     }
     function addDailyGroup(id,point,open=false){
       if(isSaving()||!canRecord()||journalDate!==localDate()||backfillMode||!movement(id))return;
-      const goal=activeGoal(id),target=Math.min(99,Math.max(goal.target,goal.done)+1);
+      const goal=activeGoal(id),target=Math.min(99,Math.max(goal.target,goal.validActual??goal.done)+1);
       if(target<=goal.target)return;
       if(!writeConvenience(dailyTargetKey(profileId,journalDate,goal.id),target)){feedback('加组目标未能保存。',true);return;}
       if(open)chooseMovement(id,point||undefined);else renderLog();
@@ -2060,7 +2060,7 @@
       const dayPlan = executionPlan(profile.id,journalDate);
       renderWarmup(dayPlan);
       banner.hidden = false;
-      if(dayPlan.appliedSource&&!movementId&&!backfillMode){const b=node('button','journal-quiet ep-applied-plan','已应用 '+dateLabel(dayPlan.appliedSource)+' 课表 · 恢复今日原课表');b.type='button';b.dataset.clearApplied='1';banner.append(b);}
+      if(dayPlan.appliedSource&&!movementId&&!backfillMode){const b=node('button','journal-quiet ep-applied-plan','已应用 '+GymPlans.dayNames[GymPlans.weekdayNumber(dayPlan.appliedSource)]+'课表 · 恢复今日原课表');b.type='button';b.dataset.clearApplied='1';banner.append(b);}
       const title=get('today-title');title.textContent=GymPlans.displayTitle(dayPlan.title);title.hidden=Boolean(movementId||backfillMode);
       if(backfillMode&&!movementId){const head=node('div','plan-banner-head');head.append(node('span','plan-banner-title',title.textContent));banner.append(head);}
       const plannedMoves=dayPlan.isFreeDay?[]:(dayPlan.moves||[]);

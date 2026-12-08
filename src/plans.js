@@ -393,7 +393,7 @@
   }
   function resolveDayPlan(profile,customDays,date,today=localDate()){
     const weekday=weekdayNumber(date);
-    const current=getDayPlan(profile,customDays,weekday,{legacyDefaults:date<standardGroupsFrom});
+    const current=getDayPlan(profile,customDays,weekday,{legacyDefaults:date<today&&date<standardGroupsFrom});
     if(date>=today)return current;
     const versions=Array.isArray(profile?.planVersions)?profile.planVersions:[];
     const chosen=versions.filter(v=>v?.from<=date&&v.days?.[weekday]).sort((a,b)=>b.from.localeCompare(a.from))[0];
@@ -406,7 +406,7 @@
   function planStatus(day,progress,canonical=id=>id){
     const unique=rows=>[...new Map((rows||[]).filter(s=>s?.id).map(s=>[s.id,s])).values()];
     const rows=unique(progress?.validSets),allRows=unique([...(progress?.allSets||rows),...rows]);
-    const moves=(day.isFreeDay?[]:(day.moves||[])).map(move=>({move,target:targetSets(move),done:0,actual:0,complete:false}));
+    const moves=(day.isFreeDay?[]:(day.moves||[])).map(move=>({move,target:targetSets(move),done:0,actual:0,validActual:0,complete:false}));
     const exact=moves.map(x=>canonical(x.move.id));
     const alt=moves.map(x=>x.move.altId?canonical(x.move.altId):null);
     const match=(i,s)=>{const id=canonical(s.movementId);return id===exact[i]||(alt[i]!==null&&id===alt[i]);};
@@ -432,10 +432,11 @@
     for(let i=0;i<moves.length;i++)if(moves[i].target===null){
       for(const row of rows)if(!allocated.has(row.id)&&match(i,row)){allocated.set(row.id,i);moves[i].done++;}
     }
+    const validIds=new Set(rows.map(s=>s.id));
     for(const row of allRows){
       let i=allocated.get(row.id);
       if(i===undefined){i=exact.findIndex(id=>id===canonical(row.movementId));if(i<0)i=moves.findIndex((_,k)=>match(k,row));}
-      if(i>=0&&i!==undefined)moves[i].actual++;
+      if(i>=0&&i!==undefined){moves[i].actual++;if(validIds.has(row.id))moves[i].validActual++;}
     }
     for(const x of moves)x.complete=x.target!==null&&x.done>=x.target;
     return {moves,complete:!day.isFreeDay&&moves.length>0&&moves.every(x=>x.complete),started:Boolean(progress?.setCount||allRows.length||progress?.sportNames?.length)};
@@ -705,8 +706,8 @@
       const quickBox = get('plan-quick-actions');
       quickBox.replaceChildren();
       if(canRecord()){
-        const apply=node('button','journal-primary','应用此课表到今日');apply.type='button';apply.id='plan-apply-today';
-        const actorId=profile?.id, today=localDate(), day=cloneDay(active);
+        const apply=node('button','journal-primary','应用'+dayNames[selectedWeekday]+'当前课表到今日');apply.type='button';apply.id='plan-apply-today';
+        const actorId=profile?.id, today=localDate(), day=cloneDay(getDayPlan(profile,customDays,selectedWeekday));
         apply.addEventListener('click',()=>onApplyToday?.({actorId,today,sourceDate:activeDate,day}));
         quickBox.append(apply);
       }
