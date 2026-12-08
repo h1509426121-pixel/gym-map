@@ -377,6 +377,12 @@
       </section>
       <section id="journal-log" class="journal-log" aria-labelledby="journal-heading">
         <div id="journal-backfill-warning" class="journal-backfill-warning" hidden><strong>补记模式：<span id="journal-backfill-date"></span></strong><button type="button" class="journal-quiet" id="journal-exit-backfill">退出补记</button></div>
+        <details class="journal-card ep-warmup" id="journal-warmup" hidden>
+          <summary id="journal-warmup-summary">今日动态热身</summary>
+          <p id="journal-warmup-hint" class="journal-history-meta"></p>
+          <ul id="journal-warmup-list"></ul>
+          <button type="button" class="journal-quiet" id="journal-warmup-done">完成热身</button>
+        </details>
         <div class="journal-day-head">
           <div>
             <h2 id="journal-heading">今天训练</h2>
@@ -388,11 +394,11 @@
             <button class="journal-quiet" id="journal-pick-map" type="button" hidden>从地图选器械</button>
             
             <button class="journal-quiet" id="journal-quick-body" type="button" hidden>记身体数据</button>
-            <button class="journal-quiet ep-text-action" id="journal-open-picker" type="button" aria-haspopup="dialog"><span aria-hidden="true" class="ep-plus"></span>添加运动</button>
           </div>
         </div>
         <div id="journal-day-moves" class="journal-day-moves" aria-label="当天已练动作" hidden></div>
         <section id="journal-plan-banner" class="journal-plan-banner" aria-label="当天训练计划" hidden></section>
+        <div class="ep-extra-action"><button class="journal-quiet ep-text-action" id="journal-open-picker" type="button" aria-haspopup="dialog"><span aria-hidden="true" class="ep-plus"></span>临时加练动作</button></div>
         <section id="journal-sport-entry" class="journal-card journal-sport-entry" aria-labelledby="journal-sport-heading" hidden>
           <div class="journal-card-head">
             <div>
@@ -447,7 +453,7 @@
               <button type="button" class="journal-quiet journal-history-meta" id="journal-source-label" hidden></button>
               <p class="journal-history-meta" id="journal-edit-label" hidden></p>
             </div>
-            <span class="journal-badge" id="journal-active-count"></span>
+            <div class="ep-active-goal"><span class="journal-badge" id="journal-active-count"></span><small id="journal-active-goal"></small><button type="button" class="journal-quiet" id="journal-add-one" hidden>＋ 加一组</button></div>
           </div>
           <section class="journal-last" id="journal-last" aria-label="上次训练"></section>
           <form class="journal-form" id="journal-set-form" hidden>
@@ -1273,36 +1279,12 @@
       resetCustomPlan,
       weekProgress: weekProgressFor,
       canonicalMove: id=>aliases.get(id)??id,
-      onStartMove(moveId, pointId, recordDate = localDate()) {
-        if (isSaving() || !GymRecordCore.validDate(recordDate) || recordDate > localDate()) return;
-        recordReturn={profileId,pane,scroll:scroll.scrollTop};showPane('log');
-        journalDate = recordDate;
-        backfillMode = journalDate < localDate();
-        chooseMovement(moveId, pointId || undefined);
-      },
-      onOpenLog(recordDate = localDate()) {
-        if (isSaving() || !GymRecordCore.validDate(recordDate) || recordDate > localDate()) return;
-        showPane('log');
-        changeDate(recordDate, recordDate === localDate());
-        pickerPoint = null;
-        if (canRecord()) openPicker();
-      },
-      onOpenSport(suggestedName, recordDate = localDate()) {
-        if (isSaving() || !GymRecordCore.validDate(recordDate) || recordDate > localDate()) return;
-        showPane('log');
-        changeDate(recordDate, recordDate === localDate());
-        openSportForm(suggestedName);
-      },
-      onOpenBody() {
-        showPane('measurements');
-        measurements.render();
-      },
-      pointForMove: (id, pointId, recordDate = localDate()) => planPointFor(id, pointId, recordDate),
-      onLocateMove(moveId, pointId, recordDate = localDate()) {
-        if (recordDate <= localDate()) locatePlanMove(moveId, pointId, recordDate);
-      },
-      onShowMapCategory(category) {
-        element.dispatchEvent(new CustomEvent('filter-muscle', { detail: { category } }));
+      onApplyToday({actorId,today,sourceDate,day}) {
+        if(isSaving()||!canRecord()||profileId!==actorId||today!==localDate()||!GymRecordCore.validDate(sourceDate)||!day||!Array.isArray(day.moves))return;
+        if(!writeConvenience(dailyPlanKey(actorId,today),{sourceDate,day:JSON.parse(JSON.stringify(day))})){
+          feedback('本机课表未能保存，请检查存储。',true);return;
+        }
+        showPane('log');journalDate=today;backfillMode=false;recordReturn=null;movementId='';sourceId='';resetChoice();
       },
     });
     // Rebuild indexes only when the authoritative in-memory snapshot changes.
@@ -2009,6 +1991,55 @@
       element.dispatchEvent(new CustomEvent('journal-context'));
     }
 
+    // Day-only execution preferences are deliberately separate from saved weekly
+    // templates, versioned history and actual set records (schema 1).
+    const dailyPlanKey=(id=profileId,date=journalDate)=>JSON.stringify(['daily-plan-v1',id,date]);
+    const dailyTargetKey=(id=profileId,date=journalDate,move='')=>JSON.stringify(['daily-target-v1',id,date,move]);
+    const canonicalExercise=id=>aliases.get(id)??id;
+    function executionPlan(id=profileId,date=journalDate){
+      const saved=readConvenience(),applied=saved[dailyPlanKey(id,date)];
+      const original=applied?.day&&Array.isArray(applied.day.moves)?applied.day:GymPlans.resolveDayPlan(planProfile(id),customDaysFor(id),date);
+      return {...original,moves:(original.moves||[]).map(move=>{
+        const target=saved[dailyTargetKey(id,date,canonicalExercise(move.id))];
+        return Number.isInteger(target)&&target>0&&target<=99?{...move,targetSets:target}:{...move};
+      }),appliedSource:applied?.sourceDate||null};
+    }
+    function activeGoal(id=movementId){
+      const day=executionPlan(),progress=progressFor(profileId,journalDate),canonical=canonicalExercise(id);
+      const status=GymPlans.planStatus(day,progress,canonicalExercise);
+      const match=status.moves.find(x=>canonicalExercise(x.move.id)===canonical)||status.moves.find(x=>x.move.altId&&canonicalExercise(x.move.altId)===canonical);
+      if(match)return {id:canonicalExercise(match.move.id),target:match.target??3,done:match.done,validActual:match.validActual};
+      const saved=readConvenience()[dailyTargetKey(profileId,journalDate,canonical)],target=Number.isInteger(saved)&&saved>0&&saved<=99?saved:3;
+      return {id:canonical,target,done:progress.validSets.filter(s=>canonicalExercise(s.movementId)===canonical).length};
+    }
+    function addDailyGroup(id,point,open=false){
+      if(isSaving()||!canRecord()||journalDate!==localDate()||backfillMode||!movement(id))return;
+      const goal=activeGoal(id),target=Math.min(99,Math.max(goal.target,goal.validActual??goal.done)+1);
+      if(target<=goal.target)return;
+      if(!writeConvenience(dailyTargetKey(profileId,journalDate,goal.id),target)){feedback('加组目标未能保存。',true);return;}
+      if(open)chooseMovement(id,point||undefined);else renderLog();
+    }
+    function renderWarmup(day){
+      const box=get('warmup');box.hidden=Boolean(backfillMode||journalDate!==localDate()||movementId||sportContext||!canRecord());if(box.hidden)return;
+      const descriptor=[day.title,day.category,...(day.moves||[]).map(m=>m.name)].join(' ');
+      const lower=/臀|腿|倒蹬|提踵|深蹲|硬拉/.test(descriptor),upper=/胸|背|肩|臂|卧推|划船|下拉/.test(descriptor),core=/核心|腹|平板支撑|鸟狗/.test(descriptor);
+      const key=JSON.stringify(['warmup-v1',profileId,journalDate,day.category,(day.moves||[]).map(m=>m.id)]),done=readConvenience()[key]===true;
+      if(box.dataset.key!==key){box.dataset.key=key;box.open=!done;}
+      get('warmup-summary').textContent=done?'✓ 今日热身已完成':'今日动态热身';
+      get('warmup-hint').textContent=day.isFreeDay?'自由日 · 如有训练，按需热身':'重点激活：'+([lower?'臀腿':null,upper?'肩胛与上肢':null,core?'核心':null].filter(Boolean).join('、')||'全身关节');
+      const tips=['轻松走路或骑车 3–5 分钟'];
+      if(lower)tips.push('徒手蹲、髋铰链各 8–10 次');
+      if(upper)tips.push('肩绕环、肩胛收缩各 8–10 次');
+      if(core)tips.push('轻松死虫式或鸟狗式，每侧 6 次');
+      if(!lower&&!upper&&!core)tips.push('活动主要关节，动作轻缓');
+      tips.push('首个力量动作从轻重量逐步热身，不计入强制任务');
+      get('warmup-list').replaceChildren(...tips.map(t=>node('li',null,t)));
+      get('warmup-done').textContent=done?'取消热身打卡':'完成热身';get('warmup-done').onclick=()=>{
+        if(isSaving()||!canRecord()||journalDate!==localDate()||box.dataset.key!==key||JSON.stringify(executionPlan().moves.map(m=>m.id))!==JSON.stringify((day.moves||[]).map(m=>m.id)))return;
+        if(!writeConvenience(key,done?null:true)){feedback('热身打卡未能保存。',true);return;}
+        renderWarmup(executionPlan());box.open=done;
+      };
+    }
     function renderPlanBanner() {
       const banner = get('plan-banner');
       if (!banner) return;
@@ -2021,19 +2052,27 @@
       planStartDock.hidden = true;
       const profile = person();
       if (!profile || !canRecord()) {
-        get('today-title').hidden=true;
+        get('today-title').hidden=true;get('warmup').hidden=true;
         banner.hidden = true;
         return;
       }
       const dow = GymPlans.weekdayNumber(journalDate);
-      const dayPlan = GymPlans.resolveDayPlan(planProfile(profile.id), customDaysFor(profile.id), journalDate);
+      const dayPlan = executionPlan(profile.id,journalDate);
+      renderWarmup(dayPlan);
       banner.hidden = false;
+      if(dayPlan.appliedSource&&!movementId&&!backfillMode){const b=node('button','journal-quiet ep-applied-plan','已应用 '+GymPlans.dayNames[GymPlans.weekdayNumber(dayPlan.appliedSource)]+'课表 · 恢复今日原课表');b.type='button';b.dataset.clearApplied='1';banner.append(b);}
       const title=get('today-title');title.textContent=GymPlans.displayTitle(dayPlan.title);title.hidden=Boolean(movementId||backfillMode);
       if(backfillMode&&!movementId){const head=node('div','plan-banner-head');head.append(node('span','plan-banner-title',title.textContent));banner.append(head);}
       const plannedMoves=dayPlan.isFreeDay?[]:(dayPlan.moves||[]);
       const plannedIds=new Set(plannedMoves.flatMap(m=>[m.id,m.altId].filter(Boolean).map(id=>aliases.get(id)??id)));
       const extras=[...dayGroups()].filter(([id])=>!plannedIds.has(aliases.get(id)??id));
-      const appendExtras=list=>{for(const [id,group] of extras){const row=node('div','plan-move-row'),btn=rowButton('', 'resumeMove',id);btn.classList.add('plan-move-tile');btn.setAttribute('aria-pressed',String(id===movementId));const label=node('span','plan-move-label');label.append(node('strong',null,movementName(group.sample)),node('small',null,'计划外 · 已记录'));btn.append(label,node('span','plan-move-count',group.sets.length+' 组'),node('span','ep-chevron'));row.append(btn);list.append(row);}};
+      const addExtraButton=(row,id,point)=>{if(backfillMode||journalDate!==localDate())return;const b=node('button','journal-quiet ep-add-group','＋ 加一组');b.type='button';b.dataset.addDailyGroup=id;b.dataset.addPoint=point||'';row.append(b);};
+      const appendExtras=list=>{for(const [id,group] of extras){
+        const row=node('div','plan-move-row'),btn=rowButton('', 'resumeMove',id),goal=activeGoal(id);row.dataset.complete=String(goal.done>=goal.target);
+        btn.classList.add('plan-move-tile');btn.setAttribute('aria-pressed',String(id===movementId));const label=node('span','plan-move-label');label.append(node('strong',null,movementName(group.sample)),node('small',null,'计划外 · 已记录 '+group.sets.length+' 组'));btn.append(label,node('span','plan-move-count',goal.done+' / '+goal.target),node('span',goal.done>=goal.target?'plan-move-mark':'ep-chevron',goal.done>=goal.target?'✓':''));row.append(btn);
+        if(goal.done>=goal.target)addExtraButton(row,id,pointIdOf(group.sets.at(-1)??group.sample));list.append(row);
+      }};
+      const sortRows=list=>{const rows=[...list.children];rows.sort((a,b)=>Number(a.dataset.complete==='true')-Number(b.dataset.complete==='true'));list.append(...rows);};
       if (plannedMoves.length) {
         const status=GymPlans.planStatus(dayPlan,progressFor(profileId,journalDate),id=>aliases.get(id)??id);
         const moves=status.moves.map(x=>({...x,planned:x.target}));
@@ -2050,7 +2089,7 @@
           btn.type='button';btn.dataset.planMove=x.move.id;
           if(x.move.pointId)btn.dataset.planPoint=x.move.pointId;
           btn.setAttribute('aria-pressed',String(movementId===(aliases.get(x.move.id)??x.move.id)||movementId===(aliases.get(x.move.altId)??x.move.altId)));
-          const complete=x.planned!==null&&x.done>=x.planned;
+          const complete=x.planned!==null&&x.done>=x.planned;row.dataset.complete=String(complete);
           const check=node('span','plan-move-mark',complete?'✓':'');check.setAttribute('aria-hidden','true');
           const label=node('span','plan-move-label');let target=GymPlans.formatTarget(x.move);if(x.planned!==null)target=target.replace(/^\d+\s*组\s*[×xX·]?\s*/,'');if(x.move.altId)target=target.replace(/（可改[^（）]+）|\(可改[^()]+\)/g,'').trim();label.append(node('strong',null,x.move.name));if(target)label.append(node('small',null,target));if(x.actual!==x.done)label.append(node('small',null,'实记 '+x.actual+' 组'));
           const point=planPointFor(x.move.id,x.move.pointId);
@@ -2059,15 +2098,16 @@
           if(complete){btn.setAttribute('aria-label',x.move.name+'，记录组数达到参考目标，'+x.done+'组');}
           row.append(btn);
           const secondary=node('div','ep-move-secondary');
-          if(point){const map=node('button','journal-quiet plan-alternate plan-point-link',point.code ?? point.displayCode ?? point.name);map.type='button';map.dataset.locateToday=x.move.id;map.dataset.locatePoint=point.id;map.setAttribute('aria-label','在地图查看'+x.move.name);secondary.append(map);}
+          if(point){const map=node('button','journal-quiet plan-alternate plan-point-link');map.type='button';map.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>';map.dataset.locateToday=x.move.id;map.dataset.locatePoint=point.id;map.setAttribute('aria-label','在地图查看'+x.move.name);map.title=point.code??point.name;row.append(map);}
           if(x.move.altId){const alt=node('button','journal-quiet plan-alternate plan-alt-action',(x.move.altName||'替代动作').replace(/^换/,'换用'));alt.type='button';alt.dataset.planMove=x.move.altId;secondary.append(alt);}if(secondary.childElementCount)row.append(secondary);
+          if(complete)addExtraButton(row,x.move.id,point?.id);
           return row;
         };
         if(movementId){
           if(next&&next.move.id!==movementId&&next.move.altId!==movementId){const shortcut=node('button','journal-quiet plan-next-move plan-next-compact','下一项建议 · '+next.move.name);shortcut.type='button';shortcut.dataset.planMove=next.move.id;if(next.move.pointId)shortcut.dataset.planPoint=next.move.pointId;banner.append(shortcut);}
-          const details=node('details','plan-today-details');details.open=keepExpanded;details.append(node('summary',null,'全部今日动作'));const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));appendExtras(list);details.append(list);banner.append(details);
-        }else{const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));appendExtras(list);banner.append(list);if(next){const b=node('button','journal-primary plan-next-move',status.started?'继续训练':'开始训练');b.type='button';b.dataset.planMove=next.move.id;if(next.move.pointId)b.dataset.planPoint=next.move.pointId;b.addEventListener('click',()=>chooseMovement(next.move.id,planPointFor(next.move.id,next.move.pointId||'')?.id||undefined));planStartDock.append(b);}}
-      } else {banner.append(node('p','journal-history-meta',extras.length?'自由训练 · 已记录动作':'自由训练，按需添加运动。'));const list=node('div','plan-today-grid');appendExtras(list);banner.append(list);}
+          const details=node('details','plan-today-details');details.open=keepExpanded;details.append(node('summary',null,'全部今日动作'));const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));appendExtras(list);sortRows(list);details.append(list);banner.append(details);
+        }else{const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));appendExtras(list);sortRows(list);banner.append(list);if(next){const b=node('button','journal-primary plan-next-move',status.started?'继续训练':'开始训练');b.type='button';b.dataset.planMove=next.move.id;if(next.move.pointId)b.dataset.planPoint=next.move.pointId;b.addEventListener('click',()=>chooseMovement(next.move.id,planPointFor(next.move.id,next.move.pointId||'')?.id||undefined));planStartDock.append(b);}}
+      } else {banner.append(node('p','journal-history-meta',extras.length?'自由训练 · 已记录动作':'自由训练，按需添加运动。'));const list=node('div','plan-today-grid');appendExtras(list);sortRows(list);banner.append(list);}
     }
 
     function renderDaySports() {
@@ -2139,6 +2179,7 @@
       controls.reps.placeholder = timed ? '秒' : '12';
       for(const b of controls['set-form'].querySelectorAll('[data-adjust="reps"]'))b.setAttribute('aria-label',(b.dataset.direction==='1'?'增加':'减少')+(timed?'5秒':'次数'));
       controls['active-count'].textContent = '已记录 '+active.length+' 组';
+      const goal=item&&writable?activeGoal(movementId):null;get('active-goal').textContent=goal&&!backfillMode?'目标 '+goal.target+' 组':'';get('add-one').hidden=!goal||backfillMode||Boolean(selectedSet)||goal.done<goal.target||goal.target>=99;
       element.dataset.recording=String(Boolean(item&&writable));
       controls['edit-label'].hidden = !selectedSet;
       controls['edit-label'].textContent = selectedSet ? `正在编辑第 ${active.findIndex(set => set.id === selectedSet.id) + 1} 组` : '';
@@ -2842,7 +2883,11 @@
         renderLog();
       }
     });
+    get('add-one').addEventListener('click',()=>addDailyGroup(movementId,sourceId));
     get('plan-banner').addEventListener('click', event => {
+      if(isSaving())return;
+      const add=event.target.closest('[data-add-daily-group]');if(add){event.stopPropagation();addDailyGroup(add.dataset.addDailyGroup,add.dataset.addPoint,true);return;}
+      if(event.target.closest('[data-clear-applied]')){if(!backfillMode&&journalDate===localDate()&&writeConvenience(dailyPlanKey(),null))renderLog();return;}
       if (event.target.closest('[data-open-plan]')) {
         showPane('plan');
         plans.render();
@@ -2850,7 +2895,7 @@
       }
       const resume=event.target.closest('[data-resume-move]');if(resume){const id=resume.dataset.resumeMove,group=dayGroups().get(id);if(group)chooseMovement(id,pointIdOf(group.sets.at(-1)??group.sample));return;}
       const locateBtn=event.target.closest('[data-locate-today]');
-      if(locateBtn){locatePlanMove(locateBtn.dataset.locateToday,locateBtn.dataset.locatePoint);return;}
+      if(locateBtn){event.stopPropagation();locatePlanMove(locateBtn.dataset.locateToday,locateBtn.dataset.locatePoint);return;}
       const moveBtn = event.target.closest('[data-plan-move]');
       if (moveBtn) {
         const id=moveBtn.dataset.planMove,point=moveBtn.dataset.planPoint || '';
