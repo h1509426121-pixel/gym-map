@@ -4,11 +4,15 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {readSource} from '../scripts/source-bundle.mjs';
 const context={window:{}};vm.runInNewContext(readSource('src/map.js'),context);
-const {labelLayout,fitBounds,visualState,levelFor}=context.window.EasyMapPicker;
-test('map labels prioritize selected and avoid collision, edges and controls',()=>{
- const c=(id,x,y,priority)=>({id,x,y,width:40,height:18,priority});
- const accepted=labelLayout([c('ordinary',50,50,10),c('selected',50,50,100),c('edge',2,50,90),c('control',150,80,10)],{left:0,top:0,right:200,bottom:100},[{left:125,top:60,right:190,bottom:100}]);
- assert.equal(accepted.length,1);assert.equal(accepted[0].id,'selected');
+const {stationTypography,fitBounds,visualState,levelFor}=context.window.EasyMapPicker;
+test('every station fits name and code at overview and reading zoom, without suppression',()=>{
+ for(const [w,h,inline] of [[18,20,false],[8,48,false],[55,6,true],[100,80,false],[16,8,false]]){
+  const a=stationTypography(w,h,5,3,14,12,inline);
+  assert.ok(a.name>0&&a.code>0);
+  if(inline){assert.ok(a.name*5+a.code*3+a.gap<=w+1e-8);}
+  else{assert.ok(a.name*5<=w&&a.code*3<=w&&(a.name+a.code)*1.12+a.gap<=h+1e-8);}
+ }
+ assert.equal(stationTypography(100,80,5,3).name,14);
 });
 test('camera fits whole equipment bounds into usable screen space',()=>{
  const b={x:100,y:200,width:100,height:150},v={width:300,height:200},s={left:8,top:8,right:292,bottom:140};

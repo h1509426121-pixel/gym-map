@@ -2,20 +2,19 @@
   'use strict';
 
   // Geometry is in world units; labels are in CSS pixels.
-  const MAP_STYLE=Object.freeze({margin:8,nearWidth:116,stationWidth:48,tapSlop:7,maxZoom:20,labelGap:4});
-  const overlaps=(a,b,gap=0)=>a.left<b.right+gap&&a.right+gap>b.left&&a.top<b.bottom+gap&&a.bottom+gap>b.top;
-  function labelLayout(candidates,viewport,blocked=[]){
-    const accepted=[];
-    for(const c of candidates.slice().sort((a,b)=>b.priority-a.priority||a.id.localeCompare(b.id))){
-      if(![c.x,c.y,c.width,c.height].every(Number.isFinite)||c.width<=0||c.height<=0)continue;
-      for(const dy of (c.priority>=90?[0,-c.height-4,c.height+4]:[0])){
-        const r={left:c.x-c.width/2,right:c.x+c.width/2,top:c.y+dy-c.height/2,bottom:c.y+dy+c.height/2};
-        if(r.left<viewport.left||r.right>viewport.right||r.top<viewport.top||r.bottom>viewport.bottom)continue;
-        if(blocked.some(b=>overlaps(r,b,MAP_STYLE.labelGap))||accepted.some(b=>overlaps(r,b,MAP_STYLE.labelGap)))continue;
-        accepted.push({...c,...r,y:c.y+dy});break;
-      }
+  const MAP_STYLE=Object.freeze({margin:6,nearWidth:116,stationWidth:48,tapSlop:7,maxZoom:20});
+  // A station always owns its name and code, even at fit-to-floor scale.
+  // Fit both lines into the station footprint rather than suppressing stations.
+  function stationTypography(width,height,nameUnits,codeUnits,maxName=14,maxCode=12,inline=false){
+    const pad=Math.min(4,width*.07,height*.09),w=Math.max(.01,width-2*pad),h=Math.max(.01,height-2*pad);
+    const n=Math.max(.1,nameUnits),c=Math.max(.1,codeUnits);
+    if(inline){
+      const font=Math.min(maxName,maxCode,h/1.15,w/(n+c+.8));
+      return {name:font,code:font,gap:font*.8,inline:true};
     }
-    return accepted;
+    const name=Math.min(maxName,w/n,h/2.35);
+    const code=Math.min(maxCode,w/c,name*.87,h/2.35);
+    return {name,code,gap:Math.min(name*.18,Math.max(0,h-(name+code)*1.12)),inline:false};
   }
   function fitBounds(center,scale,bounds,viewport,safe){
     const roomX=safe.right-safe.left,roomY=safe.bottom-safe.top;
@@ -133,12 +132,13 @@
   }
 
   const typicalWidth=equipment.map(e=>e.bounds.width).sort((a,b)=>a-b)[Math.floor(equipment.length/2)]||100;
-  const zones=new Map();
-  for(const item of equipment){
-    if(!item.zone)continue;
-    const b=item.bounds,z=zones.get(item.zone)||{left:Infinity,top:Infinity,right:-Infinity,bottom:-Infinity};
-    z.left=Math.min(z.left,b.x);z.top=Math.min(z.top,b.y);z.right=Math.max(z.right,b.x+b.width);z.bottom=Math.max(z.bottom,b.y+b.height);zones.set(item.zone,z);
-  }
+  // The authored short names retain identity when the entire wide floor fits a phone.
+  // Full catalog names and stable IDs remain in details, search and accessibility.
+  const concise=Object.freeze({
+    'eq-03':'综合训练器','eq-03b':'绳索划船','eq-03a-1':'高位下拉','eq-03a-2':'高位下拉',
+    'eq-03d':'绳索·引体','eq-29':'室内卧推架','eq-28':'靠墙卧推架','eq-r01':'杠铃杆收纳',
+    'eq-31':'哑铃区','eq-33c':'可调节凳','eq-32':'固定杠铃','eq-30a':'史密斯架','eq-30b':'史密斯架'
+  });
   const labelMeasure=document.createElement('canvas').getContext('2d'),labelWidths=new Map();
   let lastLabelKey='',labelFontKey='';
   function renderLabels(size,scale,x,y){
@@ -146,38 +146,42 @@
     if(svg.dataset.detailLevel!==level)svg.dataset.detailLevel=level;
     const root=getComputedStyle(document.documentElement),unit=parseFloat(root.fontSize)||16,family=root.getPropertyValue('--ep-font-family').trim()||'system-ui',fontKey=unit+'|'+family;
     if(fontKey!==labelFontKey){labelWidths.clear();labelFontKey=fontKey;}
+    function units(text,weight){
+      const key=weight+'|'+text;
+      if(!labelWidths.has(key)){
+        if(labelMeasure)labelMeasure.font=weight+' 100px '+family;
+        labelWidths.set(key,Math.max(.1,(labelMeasure?.measureText(text).width??text.length*100)/100));
+      }
+      return labelWidths.get(key);
+    }
     const project=(wx,wy)=>({x:size.width/2+(wx-x)*scale,y:size.height/2+(wy-y)*scale});
-    const candidates=[];
-    function candidate(id,text,role,priority,wx,wy,available=Infinity){
-      const font=unit*(role==='zone'?.875:role==='code'?.75:.8125),point=project(wx,wy),weight=role==='selected'||role==='zone'?600:500,key=weight+'|'+font+'|'+text;
-      if(!labelWidths.has(key)){if(labelMeasure)labelMeasure.font=weight+' '+font+'px '+family;labelWidths.set(key,Math.ceil(labelMeasure?.measureText(text).width??text.length*font)+8);}
-      const width=labelWidths.get(key),height=Math.ceil(font*1.35)+6;
-      if(width>available||point.x+width/2<0||point.x-width/2>size.width||point.y+height/2<0||point.y-height/2>size.height)return false;
-      candidates.push({id,text,role,priority,font,width,height,...point});return true;
-    }
-    if(level==='overview'&&!activeCategory&&!switchContext){
-      for(const [zone,b] of zones)candidate('zone-'+zone,zone+'区','zone',40,(b.left+b.right)/2,(b.top+b.bottom)/2);
-    }
+    const labels=[];
     for(const item of equipment){
-      const group=byId(item.id),state=group.dataset.mapState||'normal',chosen=group===selectedGroup,b=item.bounds;
-      if(state==='muted'&&!chosen)continue;
-      const important=chosen||['match','same','alt','current'].includes(state);
-      if(!important&&level==='overview')continue;
-      if(item.category==='收纳'&&!chosen&&level!=='near')continue;
-      const name=GymCatalog.displayName(item),cx=b.x+b.width/2,cy=b.y+b.height/2,room=b.width*scale;
-      const priority=chosen?100:state==='current'?85:state==='same'?80:state==='match'?75:state==='alt'?70:50;
-      const hasName=candidate(item.id,name,chosen?'selected':'name',priority,cx,cy,chosen?size.width-16:Math.max(0,room+12));
-      if(!hasName&&important)candidate(item.id,item.code,chosen?'selected':'code',priority,cx,cy,chosen?size.width-16:room+12);
-      if(hasName&&level==='near'&&room>=MAP_STYLE.nearWidth)candidate(item.id+'-code',item.code,'code',priority-15,cx,cy+(unit*.8125*1.35+10)/scale,room-4);
+      const group=byId(item.id),state=group.dataset.mapState||'normal',b=item.bounds;
+      let slot={...b};
+      const inline=item.id==='eq-03',rotated=item.id==='eq-03d';
+      if(inline)slot.height=30; // Existing parent header, above the separate station hit areas.
+      if(rotated)slot={x:b.x,y:b.y+45,width:b.width,height:b.height-90};
+      const point=project(slot.x+slot.width/2,slot.y+slot.height/2);
+      const pw=slot.width*scale,ph=slot.height*scale;
+      if(point.x+pw/2<0||point.x-pw/2>size.width||point.y+ph/2<0||point.y-ph/2>size.height)continue;
+      const w=rotated?ph:pw,h=rotated?pw:ph;
+      const full=GymCatalog.displayName(item),short=concise[item.id]||group.querySelector('[data-map-text-role="name"]')?.textContent||full;
+      const codeUnits=units(item.code,500),maxName=unit*.875,maxCode=unit*.75;
+      let name=full,metrics=stationTypography(w,h,units(full,600),codeUnits,maxName,maxCode,inline);
+      const compact=stationTypography(w,h,units(short,600),codeUnits,maxName,maxCode,inline);
+      if(metrics.name<maxName&&compact.name>metrics.name*1.12){name=short;metrics=compact;}
+      labels.push({id:item.id,code:item.code,name,state,rotated,...point,metrics,nameUnits:units(name,600),codeUnits});
     }
-    const accepted=labelLayout(candidates,{left:MAP_STYLE.margin,top:MAP_STYLE.margin,right:size.width-MAP_STYLE.margin,bottom:size.height-MAP_STYLE.margin},size.control?[size.control]:[]);
-    const key=JSON.stringify(accepted.map(c=>[c.id,c.text,c.role,c.font,Math.round(c.x*2)/2,Math.round(c.y*2)/2,c.width,c.height]));
+    const key=JSON.stringify(labels);
     if(key===lastLabelKey)return;lastLabelKey=key;
     const fragment=document.createDocumentFragment();
-    for(const c of accepted){
-      const group=svgElement('g',{'data-map-label-id':c.id,'data-map-label-role':c.role});
-      if(c.role==='selected'||c.role==='zone')group.append(svgElement('rect',{x:c.left,y:c.top,width:c.width,height:c.height,rx:5,class:'map-label-backdrop'}));
-      const label=svgElement('text',{x:c.x,y:c.y,'font-size':c.font,'text-anchor':'middle','dominant-baseline':'central'});label.textContent=c.text;group.append(label);fragment.append(group);
+    for(const c of labels){
+      const group=svgElement('g',{'data-map-label-id':c.id,'data-map-label-role':c.state==='selected'?'selected':'station','data-map-label-state':c.state,transform:'translate('+c.x+' '+c.y+')'+(c.rotated?' rotate(-90)':'')});
+      const {name,code,gap,inline}=c.metrics,nw=c.nameUnits*name,cw=c.codeUnits*code;
+      const nameLabel=svgElement('text',{'data-map-line':'name',x:inline?-(cw+gap)/2:0,y:inline?0:-(code*1.12+gap)/2,'font-size':name,'text-anchor':'middle','dominant-baseline':'central'});
+      const codeLabel=svgElement('text',{'data-map-line':'code',x:inline?(nw+gap)/2:0,y:inline?0:(name*1.12+gap)/2,'font-size':code,'text-anchor':'middle','dominant-baseline':'central'});
+      nameLabel.textContent=c.name;codeLabel.textContent=c.code;group.append(nameLabel,codeLabel);fragment.append(group);
     }
     labelLayer.replaceChildren(fragment);svg.dataset.renderer='ready';
   }
@@ -234,7 +238,7 @@
       panBy(dx,dy){const size=viewport(),scale=scaleFor(size);x-=dx/scale;y-=dy/scale;constrain(size);requestRender();},
       zoomBetween(from,to,factor){const size=viewport(),scale=scaleFor(size),next=clampZoom(zoom*factor),nextScale=scale*next/zoom;x+=(from.x-size.width/2)/scale-(to.x-size.width/2)/nextScale;y+=(from.y-size.height/2)/scale-(to.y-size.height/2)/nextScale;zoom=next;constrain(size);requestRender();},
       zoomBy(factor){const s=viewport(),center={x:s.width/2,y:s.height/2};this.zoomBetween(center,center,factor);},
-      focus(bounds){const size=viewport();if(size.width<=0||size.height<=0)return;const base=scaleFor(size)/zoom,safe=safeArea(size),fitTarget=Math.min((safe.right-safe.left)*.92/bounds.width,(safe.bottom-safe.top)*.92/bounds.height)/base;zoom=clampZoom(Math.min(fitTarget,Math.max(zoom,3)));x=bounds.x+bounds.width/2;y=bounds.y+bounds.height/2;keepVisible(bounds,size);requestRender();},
+      focus(bounds){const size=viewport();if(size.width<=0||size.height<=0)return;const base=scaleFor(size)/zoom,safe=safeArea(size),fitTarget=Math.min((safe.right-safe.left)*.92/bounds.width,(safe.bottom-safe.top)*.92/bounds.height)/base;zoom=clampZoom(Math.min(fitTarget,Math.max(zoom,4)));x=bounds.x+bounds.width/2;y=bounds.y+bounds.height/2;keepVisible(bounds,size);requestRender();},
       ensureVisible(bounds){const size=viewport();keepVisible(bounds,size);requestRender();},
       reset(){const s=viewport();referenceFit=s.width>0&&s.height>0?s.fit:0;zoom=1;x=left+width/2;y=top+height/2;requestRender();}
     };
@@ -774,5 +778,5 @@
     }
   });
   }
-  window.EasyMapPicker=Object.freeze({create,labelLayout,fitBounds,visualState,levelFor});
+  window.EasyMapPicker=Object.freeze({create,stationTypography,fitBounds,visualState,levelFor});
 })();
