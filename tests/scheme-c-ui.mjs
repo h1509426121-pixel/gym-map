@@ -316,6 +316,7 @@ try{
     assert.equal(await el('easy-map-back').isVisible(),false,'measurements sub-tab must not show redundant back button');
     await switchView(page,'journal');
     await el('journal-warmup').waitFor({state:'visible'});assert.equal(await el('journal-warmup').evaluate(d=>d.open),false);
+    assert.equal(await el('journal-warmup-summary').textContent(),'热身');assert.equal(await el('journal-warmup-done').textContent(),'完成');assert.equal(await page.locator('#journal-warmup-list .ep-warmup-row').count(),3);
     await el('journal-warmup-done').click();assert.equal(await el('journal-warmup').evaluate(d=>d.open),false);assert.match(await el('journal-warmup-summary').textContent(),/已完成/);
     const locate=page.locator('#journal-plan-banner [data-locate-today]').first(),point=await locate.getAttribute('data-locate-point');
     await locate.click();await el('map-panel').waitFor({state:'visible'});assert.equal(await page.locator('#map .is-selected').getAttribute('id'),point);

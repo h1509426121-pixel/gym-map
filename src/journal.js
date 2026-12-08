@@ -378,8 +378,8 @@
       <section id="journal-log" class="journal-log" aria-labelledby="journal-heading">
         <div id="journal-backfill-warning" class="journal-backfill-warning" hidden><strong>补记模式：<span id="journal-backfill-date"></span></strong><button type="button" class="journal-quiet" id="journal-exit-backfill">退出补记</button></div>
         <details class="journal-card ep-warmup" id="journal-warmup" hidden>
-          <summary class="ep-warmup-bar"><span class="ep-warmup-title"><strong id="journal-warmup-summary">先热身</strong><small id="journal-warmup-hint" class="journal-history-meta"></small></span><button type="button" class="journal-quiet ep-warmup-btn" id="journal-warmup-done">完成热身</button></summary>
-          <ul id="journal-warmup-list"></ul>
+          <summary class="ep-warmup-bar"><span class="ep-warmup-title"><strong id="journal-warmup-summary">热身</strong></span><button type="button" class="journal-quiet ep-warmup-btn" id="journal-warmup-done">完成</button></summary>
+          <ul id="journal-warmup-list" class="ep-warmup-list"></ul>
         </details>
         <div class="journal-day-head">
           <div>
@@ -2018,23 +2018,36 @@
       if(!writeConvenience(dailyTargetKey(profileId,journalDate,goal.id),target)){feedback('加组目标未能保存。',true);return;}
       if(open)chooseMovement(id,point||undefined);else renderLog();
     }
+    const warmupTemplates = {
+      upper: [
+        ['泡沫轴·上背／胸侧', '30秒／每侧20秒'],
+        ['弹力带·站姿划船', '15–20次'],
+        ['首个动作·轻重量', '1–2组'],
+      ],
+      lower: [
+        ['泡沫轴·臀腿肌群', '每侧30秒'],
+        ['徒手深蹲／髋铰链', '10–12次'],
+        ['首个动作·轻重量', '1–2组'],
+      ],
+      full: [
+        ['泡沫轴·重点肌群', '每部位30秒'],
+        ['动态关节活动', '10–12次'],
+        ['首个动作·轻重量', '1–2组'],
+      ],
+    };
     function renderWarmup(day){
       const box=get('warmup');box.hidden=Boolean(day.isFreeDay||backfillMode||journalDate!==localDate()||movementId||sportContext||!canRecord());if(box.hidden)return;
       const descriptor=[day.title,day.category,...(day.moves||[]).map(m=>m.name)].join(' ');
-      const lower=/臀|腿|倒蹬|提踵|深蹲|硬拉/.test(descriptor),upper=/胸|背|肩|臂|卧推|划船|下拉/.test(descriptor),core=/核心|腹|平板支撑|鸟狗/.test(descriptor);
+      const lower=/臀|腿|倒蹬|提踵|深蹲|硬拉/.test(descriptor),upper=/胸|背|肩|臂|卧推|划船|下拉/.test(descriptor);
+      const kind=upper&&!lower?'upper':lower&&!upper?'lower':'full';
       const key=JSON.stringify(['warmup-v1',profileId,journalDate]),done=readConvenience()[key]===true;
       if(box.dataset.key!==key){box.dataset.key=key;box.open=false;}
       box.dataset.done=String(done);
-      get('warmup-summary').textContent=done?'✓ 已完成热身':'先热身';
-      get('warmup-hint').textContent=day.isFreeDay?'自由日 · 按需热身':([lower?'臀腿':null,upper?'肩胛与上肢':null,core?'核心':null].filter(Boolean).join('、')||'全身关节');
-      const tips=['轻松走路或骑车 3–5 分钟'];
-      if(lower)tips.push('徒手蹲、髋铰链各 8–10 次');
-      if(upper)tips.push('肩绕环、肩胛收缩各 8–10 次');
-      if(core)tips.push('轻松死虫式或鸟狗式，每侧 6 次');
-      if(!lower&&!upper&&!core)tips.push('活动主要关节，动作轻缓');
-      tips.push('首个力量动作从轻重量逐步热身，不计入强制任务');
-      get('warmup-list').replaceChildren(...tips.map(t=>node('li',null,t)));
-      get('warmup-done').textContent=done?'已热身':'完成热身';get('warmup-done').onclick=e=>{
+      get('warmup-summary').textContent=done?'✓ 已完成':'热身';
+      const rows=warmupTemplates[kind].map(([move,dose])=>{const li=node('li','ep-warmup-row');li.append(node('span',null,move),node('small',null,dose));return li;});
+      get('warmup-list').replaceChildren(...rows);
+      const doneBtn=get('warmup-done');
+      doneBtn.textContent=done?'已完成':'完成';doneBtn.setAttribute('aria-pressed',String(done));doneBtn.onclick=e=>{
         e.preventDefault();e.stopPropagation();
         if(isSaving()||!canRecord()||journalDate!==localDate()||box.dataset.key!==key)return;
         if(!writeConvenience(key,done?null:true)){feedback('热身打卡未能保存。',true);return;}
