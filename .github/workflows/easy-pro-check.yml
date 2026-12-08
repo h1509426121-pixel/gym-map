@@ -38,20 +38,32 @@ jobs:
       - name: Unit regression
         if: steps.proof.outputs.reuse != 'true'
         run: node --test tests/*.test.mjs
-      - name: Verify release metadata and workflow configuration
-        if: steps.proof.outputs.reuse != 'true'
-        run: |
-          python3 -m unittest discover -s tests -p 'test_release*.py'
-          python3 ops/release_checks.py web dist
-          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 -color .github/workflows/android-release.yml .github/workflows/easy-pro-check.yml
-      - name: Cache pinned browser and npm downloads
+      - name: Cache pinned CI dependencies
         if: steps.proof.outputs.reuse != 'true'
         uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684
         with:
           path: |
             ~/.cache/ms-playwright
             ~/.npm
-          key: easy-pro-${{ runner.os }}-${{ runner.arch }}-playwright-1.51.1-shell-v1
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: easy-pro-${{ runner.os }}-${{ runner.arch }}-playwright-1.51.1-shell-v2-eslint9-actionlint1.7.7
+          restore-keys: |
+            easy-pro-${{ runner.os }}-${{ runner.arch }}-playwright-1.51.1-shell-v1
+      - name: Install pinned test tools
+        if: steps.proof.outputs.reuse != 'true'
+        timeout-minutes: 3
+        run: bash ops/install-test-tools.sh
+      - name: Check test code for undefined variables
+        if: steps.proof.outputs.reuse != 'true'
+        timeout-minutes: 1
+        run: ./node_modules/.bin/eslint --config ops/test-eslint.config.mjs 'tests/*.mjs'
+      - name: Verify release metadata and workflow configuration
+        if: steps.proof.outputs.reuse != 'true'
+        run: |
+          python3 -m unittest discover -s tests -p 'test_release*.py'
+          python3 ops/release_checks.py web dist
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 -color .github/workflows/android-release.yml .github/workflows/easy-pro-check.yml
       - name: Install browser test runner
         if: steps.proof.outputs.reuse != 'true'
         id: browser_setup
@@ -60,7 +72,6 @@ jobs:
           PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT: '30000'
         run: |
           set -euo pipefail
-          timeout --kill-after=10s 90s npm install --no-save --package-lock=false --prefer-offline --no-audit --no-fund --fetch-retries=1 --fetch-timeout=20000 playwright@1.51.1
           timeout --kill-after=10s 90s npx playwright install --only-shell chromium
           launch_browser() {
             timeout --kill-after=5s 20s node --input-type=module -e 'import { chromium } from "playwright"; const browser=await chromium.launch({headless:true}); try {const page=await browser.newPage(); await page.goto("about:blank");} finally {await browser.close();}'
