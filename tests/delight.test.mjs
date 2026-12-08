@@ -1,0 +1,11 @@
+import {readFileSync} from 'node:fs';
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+const scope={window:{}};vm.runInNewContext(readFileSync('src/record-core.js','utf8'),scope);
+const f=scope.window.GymRecordCore.delightMilestones;
+const row={id:'new',day:'2026-12-08',profileId:'a',movementId:'bench',equipmentId:'eq-1',mode:'plates',weight:25,reps:12,perSide:false,setType:'unknown'};
+const prev={...row,id:'old',day:'2026-12-07',weight:22.5};
+const no={complete:false,moves:[]};
+test('record requires a comparable prior day and true improvement',()=>{assert.match(f(row,[prev],no,no)[0].message,/2.5 kg\/侧/);assert.equal(f(row,[],no,no).length,0);assert.equal(f(row,[{...prev,day:row.day}],no,no).length,0);for(const patch of [{profileId:'b'},{equipmentId:'other'},{mode:'total'},{perSide:true},{weight:25},{reps:10},{setType:'warmup'}])assert.equal(f(row,[{...prev,...patch}],no,no).length,0);assert.equal(f(row,[prev,{...row,id:'earlier'}],no,no).length,0);assert.equal(f(row,[prev],no,no,x=>x,true).length,0);assert.equal(f({...row,mode:'assisted'},[{...prev,mode:'assisted'}],no,no).length,0);assert.equal(f({...row,equipmentId:''},[{...prev,equipmentId:''}],no,no).length,0);});
+test('only crossing a real plan target triggers a milestone',()=>{const a={complete:false,moves:[{move:{id:'bench'},target:3,done:2,complete:false}]};const b={complete:false,moves:[{move:{id:'bench'},target:3,done:3,complete:true}]};assert.equal(f(row,[],a,b)[0].kind,'move');assert.equal(f(row,[],b,b).length,0);assert.equal(f(row,[],a,{...b,complete:true})[0].kind,'day');assert.equal(f(row,[],b,{...b,moves:[{...b.moves[0],target:null,complete:false}]}).length,0);});

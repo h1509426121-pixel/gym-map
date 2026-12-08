@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f3f5f9">
-  <meta name="easy-pro-version" content="3.8.22">
+  <meta name="easy-pro-version" content="3.8.23">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -76,6 +76,45 @@ window.EasyInteraction=(()=>{
  function animate(el,frames,ms=150){if(!el||reduced()||!el.animate)return;running.get(el)?.cancel();running.set(el,el.animate(frames,{duration:ms,easing:'cubic-bezier(.2,.75,.3,1)'}));}
  function vibrate(ms=15){try{if(localStorage.getItem('easy-pro-haptic')!=='off'&&document.visibilityState==='visible'&&navigator.vibrate)navigator.vibrate(ms);}catch{}}
  function success(el,ms=15){vibrate(ms);animate(el,[{opacity:.7,transform:'scale(.98)'},{opacity:1,transform:'none'}],150);}
+ // Success decorations are optional, noninteractive and independent of recording.
+ let lastSurprise=-Infinity,lastKind=-1,ordinarySaves=0,layer=null,layerTimer=0,seenDay='',seen=new Set(),saveSerial=0;
+ function clearDelight(){clearTimeout(layerTimer);layer?.remove();layer=null;}
+ function delightEnabled(){try{return localStorage.getItem('easy-pro-delight')!=='off';}catch{return false;}}
+ function claimMilestones(milestones,day){
+  if(seenDay!==day){seenDay=day;seen=new Set();}
+  try{const stored=JSON.parse(localStorage.getItem('easy-pro-delight-milestones-v1')||'null');if(stored?.day===day&&Array.isArray(stored.keys))for(const k of stored.keys)seen.add(k);}catch{}
+  const fresh=milestones.filter(m=>!seen.has(m.key));
+  for(const m of fresh)seen.add(m.key);
+  if(fresh.length)try{localStorage.setItem('easy-pro-delight-milestones-v1',JSON.stringify({day,keys:[...seen].slice(-300)}));}catch{}
+  return fresh[0];
+ }
+ function delight(button,milestones=[],day=''){
+  const event=claimMilestones(milestones,day);ordinarySaves++;
+  if(!delightEnabled()||reduced()||document.visibilityState!=='visible'||!button?.isConnected||!button.getClientRects().length||!button.animate){clearDelight();return event?.message||'';}
+  const now=performance.now(),surprise=!event&&ordinarySaves>=2&&now-lastSurprise>=45000&&Math.random()<.15;
+  if(!event&&!surprise)return '';
+  if(surprise){lastSurprise=now;ordinarySaves=0;}
+  const type=event?.kind==='record'?2:event?.kind==='day'?0:((lastKind+1+Math.floor(Math.random()*3))%4);
+  lastKind=type;clearDelight();
+  const rect=button.getBoundingClientRect(),vp=window.visualViewport,top=vp?.offsetTop||0,bottom=top+(vp?.height||innerHeight);
+  if(rect.bottom<=top||rect.top>=bottom)return event?.message||'';
+  const serial=++saveSerial,fx=document.createElement('div');fx.className='ep-delight-layer';fx.setAttribute('aria-hidden','true');fx.dataset.kind=event?.kind||'surprise';document.body.append(fx);layer=fx;
+  const x=rect.left+rect.width/2,y=Math.max(top+12,Math.min(bottom-12,rect.top+rect.height/2)),count=event?.kind==='day'?20:event?.kind==='record'?16:event?.kind==='move'?12:8;
+  const colors=event?.kind==='record'?['#b58a36','#d8ac52','#ead29a']:['#769be3','#65b89b','#bdacd9','#dfbc73'];
+  if(type===1){for(let i=0;i<2;i++){const p=document.createElement('span');p.className='ep-delight-ring';p.style.left=x+'px';p.style.top=y+'px';fx.append(p);p.animate([{transform:'translate(-50%,-50%) scale(.6)',opacity:.8},{transform:'translate(-50%,-50%) scale(5)',opacity:0}],{duration:480,delay:i*65,easing:'ease-out',fill:'both'});}}
+  else for(let i=0;i<count;i++){
+   const p=document.createElement('span');p.className='ep-delight-particle'+(type===2?' is-star':type===3?' is-ribbon':'');p.style.left=(x+(Math.random()-.5)*Math.min(rect.width,180))+'px';p.style.top=y+'px';p.style.backgroundColor=colors[i%colors.length];fx.append(p);
+   const a=Math.PI+Math.random()*Math.PI,dist=26+Math.random()*(event?.kind==='day'?100:70);
+   p.animate([{transform:'translate(0,0)',opacity:1},{transform:'translate('+Math.cos(a)*dist+'px,'+(Math.sin(a)*dist-12)+'px) rotate('+(Math.random()*220-110)+'deg)',opacity:0}],{duration:620,easing:'cubic-bezier(.12,.7,.35,1)',fill:'both'});
+  }
+  layerTimer=setTimeout(()=>{if(serial===saveSerial)clearDelight();},740);
+  return event?.message||'';
+ }
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')clearDelight();});
+ document.addEventListener('journal-pane',clearDelight,true);
+ document.addEventListener('journal-context',clearDelight,true);
+ window.addEventListener('resize',clearDelight,{passive:true});
+ window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change',e=>{if(e.matches)clearDelight();});
  function number(el,d=1){animate(el,[{transform:'translateY('+(-d*3)+'px)',opacity:.7},{transform:'none',opacity:1}],120);}
 
  const proxies=new WeakMap();let sheet=null,activeSelect=null,opener=null,queued=false;
@@ -94,7 +133,7 @@ window.EasyInteraction=(()=>{
 
  let questionBusy=false;
  function ask(message,initial=null){if(questionBusy)return Promise.resolve(initial===null?false:null);questionBusy=true;return new Promise(resolve=>{const d=make('dialog','ep-question-dialog');d.setAttribute('aria-labelledby','ep-question-title');const h=make('h2',null,initial===null?'请确认':'输入名称');h.id='ep-question-title';const text=make('p',null,message),input=make('input','ep-choice-search');input.value=initial??'';input.hidden=initial===null;input.setAttribute('aria-label',message);const actions=make('div','ep-question-actions'),cancel=make('button','journal-quiet','取消'),ok=make('button','journal-primary',/永久删除|仅删除/.test(message)?'删除':'确认');cancel.type=ok.type='button';if(/永久删除|仅删除/.test(message))ok.classList.add('ep-danger-confirm');actions.append(cancel,ok);d.append(h,text,input,actions);document.body.append(d);let answer=initial===null?false:null;cancel.addEventListener('click',()=>d.close());ok.addEventListener('click',()=>{answer=initial===null?true:input.value;d.close();});input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ok.click();}});d.addEventListener('close',()=>{questionBusy=false;d.remove();resolve(answer);},{once:true});try{d.showModal();cancel.focus({preventScroll:true});}catch{d.remove();questionBusy=false;resolve(answer);}});}
- return {animate,number,vibrate,success,choices,sync,segment,reduced,refresh,confirm:message=>ask(message),prompt:(message,initial)=>ask(message,initial??'')};
+ return {animate,number,vibrate,success,delight,clearDelight,choices,sync,segment,reduced,refresh,confirm:message=>ask(message),prompt:(message,initial)=>ask(message,initial??'')};
 })();
 </script>
   <style>
@@ -1813,6 +1852,18 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 @media (max-height: 340px) {
   .map-panel:has(#details:not([hidden])) .map-search { display: none; }
 }
+
+/* Delight: disposable decoration; never participates in layout. */
+.ep-delight-layer{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:30;contain:strict}
+.ep-delight-particle,.ep-delight-ring{position:absolute;pointer-events:none;will-change:transform,opacity}
+.ep-delight-particle{width:5px;height:8px;border-radius:2px}
+.ep-delight-particle.is-star{width:10px;height:10px;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);border-radius:0}
+.ep-delight-particle.is-ribbon{width:3px;height:12px}
+.ep-delight-ring{width:24px;height:24px;border:2px solid var(--accent-primary);border-radius:50%}
+.easy-pref-row.ep-delight-pref{grid-template-columns:minmax(0,1fr) auto;min-height:var(--ep-tap)}
+.ep-delight-pref label{display:flex;align-items:center;min-height:var(--ep-tap);cursor:pointer}
+#easy-delight{width:22px;height:22px;accent-color:var(--accent-primary);margin:0}
+@media(prefers-reduced-motion:reduce){.ep-delight-layer{display:none!important}}
   </style>
 </head>
 <body>
@@ -2377,7 +2428,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
     <div class="journal-picker-head"><h2 id="easy-settings-title">Easy Pro 设置</h2><button type="button" class="journal-quiet" id="easy-close-settings">关闭</button></div>
     <div class="easy-settings-scroll" id="easy-settings-scroll">
     <section class="journal-card"><h3>关于 Easy Pro</h3><p id="easy-version-label" class="easy-version-main"></p><p id="easy-offline-label" class="journal-history-meta"></p><p id="easy-version-status" class="journal-history-meta" role="status"></p><div class="journal-actions"><button type="button" class="journal-quiet" id="easy-check-update">检查在线版本</button><button type="button" class="journal-quiet" id="easy-reload" hidden>重新加载软件</button></div></section>
-    <section class="journal-card"><h3>外观</h3><div class="easy-pref-row"><label for="easy-theme">界面外观</label><select id="easy-theme"><option value="light">浅色</option><option value="dark">深色</option><option value="system">跟随系统</option></select></div><div class="easy-pref-row"><label for="easy-haptic">触觉反馈</label><input id="easy-haptic" type="checkbox" aria-label="记录成功时轻震"></div><p class="journal-history-meta" id="easy-haptic-note">仅关键记录成功时轻震。</p></section>
+    <section class="journal-card"><h3>外观</h3><div class="easy-pref-row"><label for="easy-theme">界面外观</label><select id="easy-theme"><option value="light">浅色</option><option value="dark">深色</option><option value="system">跟随系统</option></select></div><div class="easy-pref-row"><label for="easy-haptic">触觉反馈</label><input id="easy-haptic" type="checkbox" aria-label="记录成功时轻震"></div><p class="journal-history-meta" id="easy-haptic-note">仅关键记录成功时轻震。</p><div class="easy-pref-row ep-delight-pref"><label for="easy-delight">庆祝动效</label><input id="easy-delight" type="checkbox" checked aria-label="庆祝动效"></div></section>
     <section class="journal-card"><details id="easy-diagnostic-panel"><summary>系统诊断与恢复</summary><p class="journal-history-meta">报告仅包含技术状态，不包含训练明细、姓名、访问口令或密钥。</p><pre id="easy-diagnostic-report" class="easy-diagnostic-report"></pre><div class="journal-actions"><button type="button" class="journal-quiet" id="easy-diagnostic-refresh">刷新诊断</button><button type="button" class="journal-quiet" id="easy-diagnostic-copy">复制报告</button><button type="button" class="journal-quiet" id="easy-recover">恢复最近稳定程序</button><button type="button" class="journal-quiet" id="easy-persist">申请持久存储</button></div><p id="easy-diagnostic-status" role="status" class="journal-history-meta"></p></details></section>
     <section class="journal-card"><details id="easy-trash-panel"><summary>训练组回收站（本机30天）</summary><p class="journal-history-meta">仅包含本设备单独删除或撤销的训练组。恢复将新建一条记录，不覆盖云端原记录。跨设备删除及批量纠正不在此回收站内。</p><div id="easy-trash-list"></div><p id="easy-trash-status" class="journal-history-meta" role="status"></p></details></section>
     <section class="journal-card"><h3>备份与恢复</h3><p class="journal-history-meta">本机数据请定期备份。</p><div class="journal-actions"><details class="easy-advanced-copy"><summary>高级导出</summary><button id="easy-backup-copy" type="button" class="journal-quiet">复制备份文本</button></details><button id="easy-backup-download" type="button" class="journal-quiet">导出备份文件</button></div><p id="easy-backup-status" role="status" class="journal-history-meta"></p><details><summary>备份范围与换机说明</summary><p class="journal-history-meta">包含本机训练缓存、体测、健康、器械记忆、草稿及待同步记录。备份不代表云端已同步。换机先确认训练同步，再恢复本机数据；恢复只补充缺失项目。</p></details><details id="easy-snapshot-panel"><summary>本机自动快照</summary><p class="journal-history-meta">在此设备的独立 IndexedDB 中保留最近7份有变化的本机备份；卸载或清理应用数据仍可能丢失，请另外导出备份文件。</p><p id="easy-snapshot-status" role="status" class="journal-history-meta"></p><label for="easy-snapshot-list">快照</label><select id="easy-snapshot-list"></select><button type="button" class="journal-quiet" id="easy-snapshot-create">立即生成快照</button><button type="button" class="journal-quiet" id="easy-snapshot-restore">读取到恢复预览</button><button type="button" class="journal-quiet" id="easy-snapshot-copy">复制快照</button></details><details id="easy-restore-panel"><summary>从备份恢复本机数据</summary><p class="journal-history-meta">不会覆盖现有记录，也不会自动上传旧训练记录或重放删除操作。请保留原始备份，供核对未同步训练。</p><label for="easy-restore-input">粘贴备份文本</label><textarea id="easy-restore-input" rows="5" placeholder="粘贴复制的备份"></textarea><label for="easy-restore-file">或选择备份文件</label><input id="easy-restore-file" type="file" accept=".json,application/json"><button class="journal-quiet" id="easy-restore-preview" type="button">检查可恢复项目</button><p id="easy-restore-status" role="status" class="journal-history-meta"></p><button class="journal-primary" id="easy-restore-apply" type="button" hidden>仅补充缺失项目</button><button class="journal-quiet" id="easy-restore-pending" type="button" hidden>查看待同步训练对账材料</button><button class="journal-quiet" id="easy-restore-reload" type="button" hidden>重新加载查看数据</button></details><textarea id="easy-backup-text" aria-label="可手动复制的备份文本" rows="5" readonly hidden></textarea></section>
@@ -5427,7 +5478,21 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
     if(!visible||!online||inFlight||now<nextSyncAt)return false;
     return pending!==0||!lastSyncSuccess||now-lastSyncSuccess>=minInterval;
   }
-  window.GymRecordCore=Object.freeze({sportContext,sportDraftKey,sportContextError,writeSport,shouldSyncPassively,validDate,context,draftKey,recordError,setOperation,writeSet,readDraftRows,trainingProgress,navigationModel,mealProjection,mealChange,manualNutrition,sameContext,isPlanVersion,planEntryType});
+  // Presentation-only milestones; no changes to actual records or goals.
+  function delightMilestones(set,history,before,after,canonical=id=>id,timed=false){
+    const out=[],key=kind=>JSON.stringify([set.profileId,set.day,kind]);
+    if(after?.complete&&!before?.complete)out.push({kind:'day',key:key('day'),message:'✓ 今日计划完成'});
+    if(!timed&&set.setType!=='warmup'&&set.equipmentId&&['total','plates','dumbbell'].includes(set.mode)&&Number.isFinite(set.weight)&&Number.isInteger(set.reps)&&set.reps>0){
+      const rows=history.filter(s=>s.id!==set.id&&s.profileId===set.profileId&&s.day<=set.day&&canonical(s.movementId)===canonical(set.movementId)&&s.equipmentId===set.equipmentId&&s.mode===set.mode&&Boolean(s.perSide)===Boolean(set.perSide)&&s.setType!=='warmup'&&Number.isFinite(s.weight)&&s.weight>=0&&Number.isInteger(s.reps)&&s.reps>0&&s.reps<=999);
+      const compare=(metric,match)=>{const a=rows.filter(match);if(!a.some(s=>s.day<set.day))return null;const top=a.reduce((max,s)=>Math.max(max,s[metric]),-Infinity);return set[metric]>top?Math.round((set[metric]-top)*100)/100:null;};
+      const kg=compare('weight',s=>s.reps===set.reps),reps=compare('reps',s=>s.weight===set.weight);
+      if(kg>0||reps>0){const unit=set.mode==='plates'?' kg/侧':set.mode==='dumbbell'?' kg/只':' kg';out.push({kind:'record',key:key(JSON.stringify(['record',canonical(set.movementId),set.equipmentId,set.mode,set.weight,set.reps,Boolean(set.perSide)])),message:kg>0?'✦ 同次数重量新高 · +'+kg+unit:'✦ 同重量次数新高 · +'+reps+' 次'});}
+    }
+    const prior=before?.moves||[];
+    for(const [i,x] of (after?.moves||[]).entries())if(x.complete&&!prior[i]?.complete&&x.target!==null&&(canonical(x.move.id)===canonical(set.movementId)||(x.move.altId&&canonical(x.move.altId)===canonical(set.movementId))))out.push({kind:'move',key:key('move:'+canonical(x.move.id)),message:'✓ 动作完成 · '+x.done+'/'+x.target+' 组'});
+    return out;
+  }
+  window.GymRecordCore=Object.freeze({delightMilestones,sportContext,sportDraftKey,sportContextError,writeSport,shouldSyncPassively,validDate,context,draftKey,recordError,setOperation,writeSet,readDraftRows,trainingProgress,navigationModel,mealProjection,mealChange,manualNutrition,sameContext,isPlanVersion,planEntryType});
 })();
 (() => {
   const storageKey = 'gym-map-training-v1';
@@ -7447,9 +7512,9 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
     const dailyPlanKey=(id=profileId,date=journalDate)=>JSON.stringify(['daily-plan-v1',id,date]);
     const dailyTargetKey=(id=profileId,date=journalDate,move='')=>JSON.stringify(['daily-target-v1',id,date,move]);
     const canonicalExercise=id=>aliases.get(id)??id;
-    function executionPlan(id=profileId,date=journalDate){
+    function executionPlan(id=profileId,date=journalDate,source=data){
       const saved=readConvenience(),applied=saved[dailyPlanKey(id,date)];
-      const original=applied?.day&&Array.isArray(applied.day.moves)?applied.day:GymPlans.resolveDayPlan(planProfile(id),customDaysFor(id),date);
+      const original=applied?.day&&Array.isArray(applied.day.moves)?applied.day:GymPlans.resolveDayPlan(planProfile(id,source),customDaysFor(id,source),date);
       return {...original,moves:(original.moves||[]).map(move=>{
         const target=saved[dailyTargetKey(id,date,canonicalExercise(move.id))];
         return Number.isInteger(target)&&target>0&&target<=99?{...move,targetSets:target}:{...move};
@@ -8568,13 +8633,19 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       }
       savingSet = true;
       controls['save-set'].disabled = true;
-      let saved;
+      let saved,delight=[];
       try {
         saved = await persist(next => {
         if (!activeProfiles(next).some(profile => profile.id === set.profileId)) {
           throw new JournalError('训练人已归档或移除，请重新选择。');
         }
+        // Presentation must never prevent a valid write. Compare the actual transaction snapshot.
+        let before=null,day=null,history=null;
+        const eligible=!oldSet&&ctx.mode==='normal'&&ctx.localDate===localDate();
+        const progress=()=>GymRecordCore.trainingProgress(next.sets.filter(s=>s.profileId===set.profileId&&s.day===set.day),[],false,m=>Boolean(weightTypes[m]?.field),canonicalExercise);
+        if(eligible)try{day=executionPlan(set.profileId,set.day,next);before=GymPlans.planStatus(day,progress(),canonicalExercise);history=next.sets.filter(s=>s.profileId===set.profileId&&canonicalExercise(s.movementId)===canonicalExercise(set.movementId));}catch{}
         if(!GymRecordCore.writeSet(next,set,oldSet))throw new JournalError('这组记录已变更，请重新打开后编辑。');
+        if(eligible&&before&&history)try{delight=GymRecordCore.delightMilestones(set,history,before,GymPlans.planStatus(day,progress(),canonicalExercise),canonicalExercise,Boolean(item.timed));}catch{}
         },controls.feedback,()=>[GymRecordCore.setOperation(set)]);
       } finally {
         savingSet = false;
@@ -8594,7 +8665,9 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       lastSaved = oldSet ? null : set;
       suggestSet(set.mode);
       render();revealEntry();
-      feedback(oldSet ? '✓ 修改已保存' : `✓ 第 ${activeSets().length} 组已保存`);
+      let message=oldSet ? '✓ 修改已保存' : `✓ 第 ${activeSets().length} 组已保存`;
+      if(!oldSet&&ctx.mode==='normal'&&ctx.localDate===localDate())try{message=window.EasyInteraction.delight(controls['save-set'],delight,set.day)||message;}catch{}
+      feedback(message);
     });
 
     controls.undo.addEventListener('click', async () => {
@@ -10164,6 +10237,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 
   window.EasyInteraction.choices(theme);
   const haptic=$('easy-haptic');haptic.checked=true;try{haptic.checked=localStorage.getItem('easy-pro-haptic')!=='off';}catch{}if(typeof navigator.vibrate!=='function'){haptic.disabled=true;$('easy-haptic-note').textContent='当前浏览器不支持震动，其余功能正常。';}haptic.addEventListener('change',()=>{try{localStorage.setItem('easy-pro-haptic',haptic.checked?'on':'off');}catch{}});
+  const delight=$('easy-delight');try{delight.checked=localStorage.getItem('easy-pro-delight')!=='off';}catch{delight.checked=false;}delight.addEventListener('change',()=>{try{localStorage.setItem('easy-pro-delight',delight.checked?'on':'off');}catch{delight.checked=false;}if(!delight.checked)window.EasyInteraction.clearDelight();});
   window.EasyInteraction.segment($('easy-training-tabs'));
   $('easy-check-update').addEventListener('click',()=>void checkVersion(true));
   $('easy-reload').addEventListener('click',()=>void applyUpdate(true));

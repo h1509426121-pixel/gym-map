@@ -54,3 +54,7 @@ Pantone 2027 Aqua Splash (14-4812) and WGSN/Coloro 2026 Transformative Teal (092
 - Consolidate obsolete 3.4 type/spacing tokens into the existing shared component root. Reuse semantic theme colors; do not introduce a third palette or parallel UI toolkit.
 - Design targets: title 26 CSS px, section 18, body 16 at default text scale; 44px high-frequency hit area and 48px primary action. Warm-up completion, replacement, equipment source and measurement selector consume the shared target token. Long source names wrap instead of truncating. Preserve the 3.8.21 map layout and EasyViewport ownership.
 - Regression gates: token ownership unit test and rendered touch-target assertions in scheme-c-ui. Real device acceptance and full CI remain required before release. No data/schema changes.
+
+## 3.8.23 — Delight feedback
+- Training save success alone may trigger noninteractive animation (maximum 740ms); existing haptic/check retained. Ordinary random feedback 15% after two saves, 45s cooldown, varying effect. Milestones take priority, deduplicated per local day; edit/backfill/failed save never celebrate.
+- Use actual plan status transitions; compare only known same equipment, exercise, person, counting mode and repetitions. No guessed PRs for assisted/timed/unknown equipment. No points, streak pressure or manufactured training. Optional celebration toggle under Appearance, system reduced motion respected. No data/schema changes or dependencies.
