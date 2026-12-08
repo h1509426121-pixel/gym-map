@@ -107,6 +107,8 @@ try{
     if(view==='health'){assert.equal(await page.locator('#health-summary .health-metric small').filter({hasText:/^未记录$/}).count(),0);}
     if(view==='journal'){assert.equal(await page.locator('#journal-empty-log').isVisible(),false);}
     if(view==='plan'){assert.equal(await page.locator('.plan-week-sub').filter({hasText:/^(今天|已记)$/}).count(),0);}
+    const targetSizes=await page.locator('#journal-warmup-done:visible,#journal-alt-switch:visible,#journal-source-label:visible,.ep-icon-button:visible,.measure-metric-select:not(.ep-native-select):visible').evaluateAll(nodes=>nodes.map(n=>({id:n.id||n.className,height:n.getBoundingClientRect().height})));
+    assert.ok(targetSizes.every(n=>n.height>=43.5),'high-frequency touch target below 44px '+JSON.stringify(targetSizes));
     const markers=await page.locator('details>summary:visible').evaluateAll(rows=>rows.map(x=>getComputedStyle(x).listStyleType));assert.ok(markers.every(x=>x==='none'));
     if(width===390)await page.screenshot({path:OUT+'/after-'+theme+'-'+view+'.png'});
     });

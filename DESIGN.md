@@ -50,3 +50,7 @@ Pantone 2027 Aqua Splash (14-4812) and WGSN/Coloro 2026 Transformative Teal (092
 14. **触控可靠**：不得为了视觉紧凑而缩小必要触控区域。
 15. **可访问性**：保留合理字体、对比度、焦点及无障碍语义。
 
+## Apple-aligned foundation candidate (3.8.22)
+- Consolidate obsolete 3.4 type/spacing tokens into the existing shared component root. Reuse semantic theme colors; do not introduce a third palette or parallel UI toolkit.
+- Design targets: title 26 CSS px, section 18, body 16 at default text scale; 44px high-frequency hit area and 48px primary action. Warm-up completion, replacement, equipment source and measurement selector consume the shared target token. Long source names wrap instead of truncating. Preserve the 3.8.21 map layout and EasyViewport ownership.
+- Regression gates: token ownership unit test and rendered touch-target assertions in scheme-c-ui. Real device acceptance and full CI remain required before release. No data/schema changes.
