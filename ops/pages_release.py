@@ -3,6 +3,7 @@ Use gh with an existing authenticated owner/app identity that can trigger Pages.
 A successful main regression is mandatory. An upload is never a public release.
 """
 import argparse, base64, hashlib, json, os, re, subprocess, sys, time, urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 REPO = "h1509426121-pixel/gym-map"
@@ -64,7 +65,9 @@ def api(path,method="GET",body=None):
     cmd=["gh","api","--method",method,"repos/"+REPO+"/"+path]
     if body is not None: cmd+=["--input","-"]
     try:
-        result=subprocess.run(cmd,input=None if body is None else json.dumps(body),text=True,capture_output=True,check=True)
+        result=subprocess.run(cmd,input=None if body is None else json.dumps(body),text=True,capture_output=True,check=True,timeout=45)
+    except subprocess.TimeoutExpired:
+        raise ValueError(f"GitHub API {method} timed out; inspect actual branch head before retrying any write") from None
     except subprocess.CalledProcessError as exc:
         # Print only a recognized HTTP status and fixed guidance, never stderr,
         # response bodies, headers, environment values or credentials.
@@ -101,12 +104,14 @@ def payload(tree,prefix=""):
     return {name:blob(tree[prefix+name]) for name in FILES}
 
 def public_matches(files):
-    for name in FILES:
+    # Independently compare every exact byte stream; network failures remain fail-closed.
+    def match(name):
         try:
             with urllib.request.urlopen(SITE+name+"?epverify="+str(time.time_ns()),timeout=10) as r:
-                if r.read()!=files[name]:return False
+                return r.read()==files[name]
         except Exception:return False
-    return True
+    with ThreadPoolExecutor(max_workers=len(FILES)) as pool:
+        return all(list(pool.map(match,FILES)))
 
 def promote(run_id,do_write=False,after_regression=False):
     main,old=head("main"),head("gh-pages")

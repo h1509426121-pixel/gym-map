@@ -16,3 +16,6 @@ Evidence: repository Actions run/job logs; times and IDs are UTC. Scope: recent 
 
 ## Durable rules
 Do not treat main commit or CI success as online release. Promote only current successful exact main, after preceding public version matches branch. Retain branch .nojekyll, use non-force update, immutable source and run receipt. Verify six public files; do not conflate provider startup failure with test failure. No old parallel custom Pages deployment. Do not use ordinary Actions GITHUB_TOKEN to push branch as a build trigger. Keep synthetic tests, parallel independent suites, cache, and release evidence. Do not claim GitHub outage or settings mismatch as fact without provider evidence.
+
+| 48084749122 / 48086766954 | Browser install stalled on 3.8.28; new PR run bounded install and cancelled stale PR checks. | 48087475450 public verification succeeded. |
+| 48090793222 / 48091620885 | 3.8.29 first browser regression: undefined test helper `el`; restored keyword unintentionally narrowed new category. | Corrected real category lookup and assertion. Second complete PR regression passed; main 48092015951, deployment 48092159176 and verifier 48092161306 succeeded. |

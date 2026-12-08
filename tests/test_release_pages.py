@@ -41,6 +41,31 @@ class PagesRelease(unittest.TestCase):
         error=p.subprocess.CalledProcessError(1,["gh"],stderr="sensitive response marker")
         with patch.object(p.subprocess,"run",side_effect=error):
             with self.assertRaisesRegex(ValueError,"HTTP unknown"):p.api("git/ref/heads/main")
+    def test_api_timeout_is_fail_closed(self):
+        error=p.subprocess.TimeoutExpired(["gh"],45,stderr="private marker")
+        with patch.object(p.subprocess,"run",side_effect=error):
+            with self.assertRaisesRegex(ValueError,"inspect actual branch head") as ctx:p.api("git/refs/heads/gh-pages","PATCH")
+            self.assertNotIn("private marker",str(ctx.exception))
+    def test_parallel_public_matches_still_compares_all_bytes(self):
+        import io
+        from urllib.parse import urlsplit
+        files=self.fixture("3.8.29")
+        seen=[]
+        def fetch(url,timeout):
+            name=urlsplit(url).path.rsplit("/",1)[-1]
+            seen.append(name)
+            return io.BytesIO(files[name])
+        with patch.object(p.urllib.request,"urlopen",side_effect=fetch):
+            self.assertTrue(p.public_matches(files))
+            self.assertCountEqual(seen,p.FILES)
+        def bad(url,timeout):
+            name=urlsplit(url).path.rsplit("/",1)[-1]
+            if name=="sw.js":return io.BytesIO(b"stale")
+            return io.BytesIO(files[name])
+        with patch.object(p.urllib.request,"urlopen",side_effect=bad):
+            self.assertFalse(p.public_matches(files))
+        with patch.object(p.urllib.request,"urlopen",side_effect=TimeoutError):
+            self.assertFalse(p.public_matches(files))
     def test_missing_authorization_allows_only_verified_manual_fallback(self):
         s="a"*40
         run=dict(head_sha=s,head_branch="main",path=p.WORKFLOW,event="push",status="completed",conclusion="success")
