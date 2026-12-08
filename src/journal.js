@@ -14,6 +14,8 @@
     seqKey: 'gym-map-sync-seq-v1',
     queueKey: 'gym-map-sync-queue-v1',
     pollMs: 15000,
+    idlePollMs: 90000,
+    resumeMinMs: 5000,
     timeoutMs: 10000,
   };
   const self = { id: 'self', name: '我' };
@@ -3630,6 +3632,18 @@
       return syncInFlight;
     }
 
+    // Passive sync never queues a duplicate pull while a request is in flight.
+    // Explicit saves, manual sync and reconnect still use syncNow directly.
+    function passiveSync(reason) {
+      const now=Date.now();
+      const active=!element.hidden&&pane==='log'&&(element.dataset.recording==='true'||Boolean(sportContext));
+      if(GymRecordCore.shouldSyncPassively({
+        visible:document.visibilityState==='visible',online:navigator.onLine!==false,
+        inFlight:Boolean(syncInFlight),pending:queueCount(),now,nextSyncAt,lastSyncSuccess,
+        minInterval:reason==='resume'?syncConfig.resumeMinMs:active?syncConfig.pollMs:syncConfig.idlePollMs
+      }))void syncNow();
+    }
+
     controls['sync-now'].addEventListener('click', () => { void syncNow({ interactive: true }); });
 
     window.addEventListener('storage', event => {
@@ -3640,7 +3654,7 @@
     });
     window.addEventListener('online', () => { nextSyncAt=0;updateSyncUi();void syncNow(); });
     window.addEventListener('offline', updateSyncUi);
-    window.addEventListener('focus', () => { void syncNow(); });
+    window.addEventListener('focus', () => { passiveSync('resume'); });
     window.addEventListener('pagehide', () => {
       if (queueCount() > 0) void syncNow();
     });
@@ -3650,13 +3664,13 @@
         if(pane==='plan')plans.render();
         if(pane==='health')health.render();
         element.dispatchEvent(new CustomEvent('journal-context'));
-        void syncNow();
+        passiveSync('resume');
       } else if (queueCount() > 0) {
         void syncNow();
       }
     });
     setInterval(() => {
-      if (document.visibilityState === 'visible' && navigator.onLine !== false) void syncNow();
+      passiveSync('poll');
     }, syncConfig.pollMs);
     refresh();
     try {
