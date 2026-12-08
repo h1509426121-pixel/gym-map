@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f3f5f9">
-  <meta name="easy-pro-version" content="3.8.31">
+  <meta name="easy-pro-version" content="3.8.32">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -233,6 +233,79 @@ window.EasyInteraction=(()=>{
   --ep-leading-relaxed: 1.6;
   --ep-tracking-normal: 0;
   --ep-diagnostic-font: var(--ep-small-size)/var(--ep-leading-body) ui-monospace, monospace;
+  --ep-detail-heading-size: 1.25rem;
+  --ep-role-title-size: var(--ep-title-size);
+  --ep-weight-role-title: var(--ep-weight-bold);
+  --ep-leading-role-title: var(--ep-leading-tight);
+  --ep-role-section-size: var(--ep-section-size);
+  --ep-weight-role-section: var(--ep-weight-semibold);
+  --ep-leading-role-section: var(--ep-leading-body);
+  --ep-role-subheading-size: var(--ep-body-size);
+  --ep-weight-role-subheading: var(--ep-weight-semibold);
+  --ep-leading-role-subheading: var(--ep-leading-body);
+  --ep-role-detail-heading-size: var(--ep-detail-heading-size);
+  --ep-weight-role-detail-heading: var(--ep-weight-semibold);
+  --ep-leading-role-detail-heading: var(--ep-leading-compact);
+  --ep-role-list-title-size: var(--ep-body-size);
+  --ep-weight-role-list-title: var(--ep-weight-medium);
+  --ep-leading-role-list-title: var(--ep-leading-body);
+  --ep-role-body-size: var(--ep-body-size);
+  --ep-weight-role-body: var(--ep-weight-regular);
+  --ep-leading-role-body: var(--ep-leading-body);
+  --ep-role-action-size: var(--ep-action-size);
+  --ep-weight-role-action: var(--ep-weight-medium);
+  --ep-leading-role-action: var(--ep-leading-body);
+  --ep-role-meta-size: var(--ep-meta-size);
+  --ep-weight-role-meta: var(--ep-weight-regular);
+  --ep-leading-role-meta: var(--ep-leading-body);
+  --ep-role-nav-size: var(--ep-small-size);
+  --ep-weight-role-nav: var(--ep-weight-medium);
+  --ep-leading-role-nav: var(--ep-leading-compact);
+  --ep-role-tab-size: var(--ep-body-size);
+  --ep-weight-role-tab: var(--ep-weight-medium);
+  --ep-leading-role-tab: var(--ep-leading-compact);
+  --ep-role-week-day-size: var(--ep-action-size);
+  --ep-weight-role-week-day: var(--ep-weight-semibold);
+  --ep-leading-role-week-day: var(--ep-leading-compact);
+  --ep-role-week-caption-size: var(--ep-small-size);
+  --ep-weight-role-week-caption: var(--ep-weight-regular);
+  --ep-leading-role-week-caption: var(--ep-leading-compact);
+  --ep-role-metric-size: var(--ep-metric-large-size);
+  --ep-weight-role-metric: var(--ep-weight-semibold);
+  --ep-leading-role-metric: var(--ep-leading-tight);
+  --ep-role-metric-small-size: var(--ep-metric-small-size);
+  --ep-weight-role-metric-small: var(--ep-weight-semibold);
+  --ep-leading-role-metric-small: var(--ep-leading-tight);
+  --ep-role-metric-input-size: var(--ep-metric-medium-size);
+  --ep-weight-role-metric-input: var(--ep-weight-semibold);
+  --ep-leading-role-metric-input: var(--ep-leading-tight);
+  --ep-role-metric-empty-size: var(--ep-body-size);
+  --ep-weight-role-metric-empty: var(--ep-weight-medium);
+  --ep-leading-role-metric-empty: var(--ep-leading-body);
+  --ep-role-chart-axis-size: var(--ep-meta-size);
+  --ep-weight-role-chart-axis: var(--ep-weight-regular);
+  --ep-leading-role-chart-axis: var(--ep-leading-compact);
+  --ep-role-status-size: var(--ep-meta-size);
+  --ep-weight-role-status: var(--ep-weight-regular);
+  --ep-leading-role-status: var(--ep-leading-body);
+  --ep-role-profile-size: var(--ep-body-size);
+  --ep-weight-role-profile: var(--ep-weight-semibold);
+  --ep-leading-role-profile: var(--ep-leading-compact);
+  --ep-role-label-size: var(--ep-action-size);
+  --ep-weight-role-label: var(--ep-weight-medium);
+  --ep-leading-role-label: var(--ep-leading-body);
+  --ep-role-group-label-size: var(--ep-meta-size);
+  --ep-weight-role-group-label: var(--ep-weight-semibold);
+  --ep-leading-role-group-label: var(--ep-leading-body);
+  --ep-role-compact-action-size: var(--ep-meta-size);
+  --ep-weight-role-compact-action: var(--ep-weight-medium);
+  --ep-leading-role-compact-action: var(--ep-leading-body);
+  --ep-role-unit-size: var(--ep-meta-size);
+  --ep-weight-role-unit: var(--ep-weight-regular);
+  --ep-leading-role-unit: var(--ep-leading-body);
+  --ep-role-calendar-marker-size: var(--ep-small-size);
+  --ep-weight-role-calendar-marker: var(--ep-weight-medium);
+  --ep-leading-role-calendar-marker: var(--ep-leading-compact);
 }
 :root {
   color-scheme: light;
@@ -276,7 +349,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
   gap: 14px;
   padding-top: 17px;
 }
-h1 { margin: 0; font-size: var(--ep-title-size); line-height: var(--ep-leading-tight); font-weight: var(--ep-weight-bold); letter-spacing: var(--ep-tracking-normal); }
+h1{ margin: 0;;; }
 .view-switch {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -285,14 +358,12 @@ h1 { margin: 0; font-size: var(--ep-title-size); line-height: var(--ep-leading-t
   border-radius: 13px;
   background: #e9eaf0;
 }
-.view-switch button {
+.view-switch button{
   min-height: 44px;
   border: 1px solid transparent;
   border-radius: 10px;
   background: transparent;
-  color: #525661;
-  font-size: var(--ep-action-size);
-  font-weight: var(--ep-weight-semibold);
+  color: #525661;;
   white-space: nowrap;
 }
 .view-switch button[aria-pressed="true"] {
@@ -453,9 +524,9 @@ h1 { margin: 0; font-size: var(--ep-title-size); line-height: var(--ep-leading-t
 .details-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .details-heading > div { flex: 1; min-width: 0; }
 .details-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-#details-id { color: var(--accent); font-size: var(--ep-action-size); font-weight: var(--ep-weight-bold); }
+#details-id{ color: var(--accent);; }
 #details-name-status { padding: 2px 6px; border-radius: 5px; background: #fff1d9; color: #734900; font-size: var(--ep-meta-size); }
-#details-title { margin: 4px 0 0; overflow-wrap: anywhere; font-size: var(--ep-metric-small-size); line-height: var(--ep-leading-compact); }
+#details-title{ margin: 4px 0 0; overflow-wrap: anywhere;; }
 #close-details { background: var(--soft); color: var(--muted); }
 .training { display: flex; flex-wrap: wrap; gap: 3px 9px; margin: 7px 0 11px; font-size: var(--ep-action-size); }
 .training dt { color: var(--muted); }
@@ -533,8 +604,8 @@ h1 { margin: 0; font-size: var(--ep-title-size); line-height: var(--ep-leading-t
   scrollbar-width: thin;
 }
 .journal h2, .journal h3, .journal h4, .journal p { margin: 0; }
-.journal h2 { font-size: var(--ep-section-size); font-weight: var(--ep-weight-bold); letter-spacing: var(--ep-tracking-normal); }
-.journal h3 { font-size: var(--ep-body-size); font-weight: var(--ep-weight-bold); }
+
+
 .journal h4 { font-size: var(--ep-action-size); font-weight: var(--ep-weight-bold); }
 .journal-card {
   padding: 13px;
@@ -552,7 +623,7 @@ h1 { margin: 0; font-size: var(--ep-title-size); line-height: var(--ep-leading-t
 .journal-card-head { justify-content: space-between; margin-bottom: 10px; }
 .journal-form { display: grid; min-width: 0; gap: 9px; }
 .journal-field { display: grid; gap: 5px; min-width: 0; font-size: var(--ep-action-size); color: var(--muted); }
-.journal-field label { font-weight: var(--ep-weight-semibold); }
+
 .journal-field label small { font-size: var(--ep-small-size); font-weight: var(--ep-weight-regular); margin-left: 2px; }
 .journal input, .journal select, .journal textarea {
   width: 100%;
@@ -598,14 +669,12 @@ h1 { margin: 0; font-size: var(--ep-title-size); line-height: var(--ep-leading-t
   border-radius: 11px;
   align-items: center;
 }
-.journal-plusminus input {
+.journal-plusminus input{
   padding: 0 2px;
   border: 0;
   border-radius: 0;
   background: transparent;
-  text-align: center;
-  font-size: var(--ep-section-size);
-  font-weight: var(--ep-weight-bold);
+  text-align: center;;
 }
 .journal-plusminus button, .journal-quiet {
   min-height: 44px;
@@ -646,7 +715,7 @@ h1 { margin: 0; font-size: var(--ep-title-size); line-height: var(--ep-leading-t
 .journal-set .journal-quiet:hover { background: var(--tint); }
 .journal-set [data-confirm-delete] { color: var(--danger); }
 .journal-badge { color: var(--accent); background: var(--tint); padding: 4px 8px; border-radius: 999px; font-size: var(--ep-meta-size); }
-.journal-history-meta { color: var(--muted); font-size: var(--ep-meta-size); margin-top: 4px !important; }
+.journal-history-meta{ color: var(--muted); margin-top: 4px !important; }
 .journal-history h3 { padding-block: 1px 4px; }
 .journal-history-group + .journal-history-group { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
 .journal-history-group-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -663,15 +732,13 @@ h1 { margin: 0; font-size: var(--ep-title-size); line-height: var(--ep-leading-t
   margin-bottom: 13px;
 }
 .journal-tabs { display: flex; flex: 1 1 14rem; max-width: 21rem; min-width: 0; gap: 3px; padding: 3px; border-radius: 11px; background: var(--soft); }
-.journal-tabs button {
+.journal-tabs button{
   flex: 1 1 auto;
   min-height: 44px;
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: var(--muted);
-  font-size: var(--ep-action-size);
-  font-weight: var(--ep-weight-semibold);
+  color: var(--muted);;
   white-space: nowrap;
   padding-inline: 5px;
 }
@@ -716,7 +783,7 @@ h1 { margin: 0; font-size: var(--ep-title-size); line-height: var(--ep-leading-t
 .journal-picker::backdrop { background: #131a2c60; }
 .journal-picker-list { overflow: auto; min-height: 0; scrollbar-width: thin; }
 .journal-picker-group + .journal-picker-group { margin-top: 10px; }
-.journal-picker-group h3 { padding: 6px 8px; color: var(--muted); font-size: var(--ep-meta-size); }
+.journal-picker-group h3{ padding: 6px 8px; color: var(--muted); }
 .journal-picker-choice {
   display: flex;
   align-items: center;
@@ -827,18 +894,16 @@ h1 { margin: 0; font-size: var(--ep-title-size); line-height: var(--ep-leading-t
   padding: 8px 12px;
   scroll-padding-block: 8px;
 }
-.details-cue { display: grid; gap: 3px; margin: 8px 0 0; font-size: var(--ep-action-size); line-height: var(--ep-leading-body); color: #263544; }
+.details-cue{ display: grid; gap: 3px; margin: 8px 0 0;; color:var(--ink); }
 .details-cue span:empty { display: none; }
 .details-more { margin-top: 3px; font-size: var(--ep-action-size); }
 .details-more summary { display: list-item; width: fit-content; min-height: 44px; align-content: center; cursor: pointer; color: var(--accent); font-weight: var(--ep-weight-semibold); }
-.details-guide {
+.details-guide{
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 5px 9px;
   margin: 9px 0 0;
-  color: #263544;
-  line-height: var(--ep-leading-body);
-  font-size: var(--ep-action-size);
+  color:var(--ink);;
 }
 .details-guide dt { color: var(--muted); }
 .details-guide dd { margin: 0; }
@@ -900,7 +965,7 @@ h1 { margin: 0; font-size: var(--ep-title-size); line-height: var(--ep-leading-t
 .calendar-day[data-status="sport"] { color: #196b4b; background: #e8f6ef; font-weight: var(--ep-weight-bold); }
 .calendar-day[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .calendar-day:focus-visible { outline-offset: -2px; }
-.calendar-marker { position: absolute; inset: auto 0 2px; font-size: var(--ep-small-size); }
+.calendar-marker{display:block;position:static;overflow-wrap:anywhere}
 .journal-calendar-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; padding-top: 8px; font-size: var(--ep-small-size); color: var(--muted); }
 .journal-calendar-legend span:first-child { color: var(--accent); }
 .journal-calendar-legend .legend-sport { color: #196b4b; }
@@ -909,7 +974,7 @@ h1 { margin: 0; font-size: var(--ep-title-size); line-height: var(--ep-leading-t
 .journal-history-day .journal-actions { margin-left: auto; }
 .journal-step { min-width: 40px; padding: 6px 10px; font-size: var(--ep-section-size); line-height: var(--ep-leading-single); }
 .journal-trend-summary { padding: 9px 0 4px; font-weight: var(--ep-weight-semibold); }
-.journal-trend-chart { display: block; width: 100%; max-width: 600px; height: auto; margin: 6px 0; background: #f3f5f9; border-radius: 9px; }
+.journal-trend-chart{ display: block; width: 100%; max-width: 600px; height: auto; margin: 6px 0; background:var(--surface); border-radius: 9px; }
 .measure-body-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .measure-values { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .measure-metrics button[aria-pressed="true"], .journal-sport-presets button[aria-pressed="true"] { border-color: #dbe5ff; background: var(--tint); color: var(--accent); }
@@ -941,19 +1006,19 @@ h1 { margin: 0; font-size: var(--ep-title-size); line-height: var(--ep-leading-t
   gap: 7px;
 }
 .plan-banner-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.plan-banner-title { font-size: var(--ep-action-size); font-weight: var(--ep-weight-bold); color: #1d3654; }
+.plan-banner-title{; color: #1d3654; }
 .plan-banner-head button, .plan-banner-chips button { min-height: 34px; padding: 4px 9px; background: var(--surface); border-color: var(--line); }
 .plan-banner-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 
 .plan-insight h3 { font-size: var(--ep-body-size); color: #1d3654; margin-bottom: 6px; }
-.plan-insight-copy { display: grid; gap: 6px; font-size: var(--ep-meta-size); line-height: var(--ep-leading-relaxed); color: #364556; }
+.plan-insight-copy{ display: grid; gap: 6px;; color: #364556; }
 .plan-rules-details { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 6px; }
 .plan-rules-details summary { cursor: pointer; min-height: 36px; display: flex; align-items: center; font-weight: var(--ep-weight-semibold); font-size: var(--ep-meta-size); color: var(--accent); }
 .plan-rules-body { display: grid; gap: 8px; padding-top: 6px; font-size: var(--ep-meta-size); line-height: var(--ep-leading-body); color: #364556; }
 .plan-focus-text { padding: 7px 9px; border-radius: 9px; background: var(--soft); color: #1d3654; font-weight: var(--ep-weight-medium); }
 .plan-rules-list { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 .plan-safety-note { font-size: var(--ep-small-size); color: #8c3d2d; }
-.plan-group-label { font-size: var(--ep-small-size); font-weight: var(--ep-weight-bold); color: var(--muted); margin-top: 4px; }
+.plan-group-label{; color: var(--muted); margin-top: 4px; }
 .plan-move-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; flex: none; }
 .plan-free-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .plan-free-actions button { flex: 1 1 auto; }
@@ -961,8 +1026,8 @@ h1 { margin: 0; font-size: var(--ep-title-size); line-height: var(--ep-leading-t
 .plan-week-tab{min-height:58px;min-width:0;height:auto;padding:6px 2px;border:0;border-radius:var(--ep-control-radius);background:transparent;display:grid;grid-template-rows:auto 1fr;justify-items:center;align-content:start;align-items:start;gap:3px;color:var(--ink);line-height:var(--ep-leading-compact)}
 .plan-week-tab[data-today="true"] .plan-week-char{text-decoration:underline;text-underline-offset:3px}
 .plan-week-tab[aria-selected="true"]{background:var(--accent-soft);color:var(--accent-link)}
-.plan-week-char{font-size:var(--ep-action-size);font-weight:var(--ep-weight-semibold);line-height:var(--ep-leading-compact)}
-.plan-week-sub{font-size:var(--ep-small-size);line-height:var(--ep-leading-compact);color:var(--muted);max-width:100%;overflow-wrap:anywhere;white-space:normal;text-align:center}
+
+.plan-week-sub{;color:var(--muted);max-width:100%;overflow-wrap:anywhere;white-space:normal;text-align:center}
 .plan-week-tab[aria-selected="true"] .plan-week-sub{color:var(--accent-link)}
 .plan-day-head { margin-bottom: 6px; }
 .plan-day-card{min-width:0}
@@ -990,7 +1055,7 @@ h1 { margin: 0; font-size: var(--ep-title-size); line-height: var(--ep-leading-t
   border: 1px solid var(--line);
 }
 .plan-move-info { flex: 1 1 11rem; min-width: 0; }
-.plan-move-info strong { font-size:var(--ep-body-size); }
+
 .plan-move-item button { flex: none; background: var(--surface); border-color: var(--line); min-height: 38px; padding: 5px 10px; }
 .journal-plan-dialog[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px;overflow:hidden}
 .journal-plan-dialog>form{overflow-y:auto;overflow-x:hidden;padding:0 2px 8px;align-content:start}
@@ -1006,23 +1071,24 @@ h1 { margin: 0; font-size: var(--ep-title-size); line-height: var(--ep-leading-t
 .plan-check-label input { width: 18px; min-height: 18px; flex: none; }
 
 .journal-tabs{max-width:26rem}
-.health-card{margin-bottom:12px}.health-card details{margin:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:12px 0}.health-card summary{cursor:pointer;font-weight:var(--ep-weight-semibold);min-height:32px}.health-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}.health-fields label{display:grid;gap:4px;min-width:0;font-size:var(--ep-action-size)}.health-fields input:not([type=checkbox]),.health-fields select,.health-card input[type=date]{width:100%;min-width:0;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:inherit}.health-wide{grid-column:1/-1}.health-fields .health-check{display:flex;align-items:center;gap:8px}.health-check input{width:18px;height:18px;flex:none}.health-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 16px}.health-metric{display:grid;align-content:start;gap:3px;padding:12px 0;border-bottom:1px solid var(--line);min-width:0}.health-number{font-size:var(--ep-title-size);letter-spacing:var(--ep-tracking-normal);font-variant-numeric:tabular-nums;line-height:var(--ep-leading-tight)}.health-field-target{font-size:var(--ep-small-size);color:var(--muted);min-height:1em}.health-water{padding:12px 0;border-bottom:1px solid var(--line)}.health-water-count{font-size:var(--ep-metric-small-size);font-weight:var(--ep-weight-semibold);font-variant-numeric:tabular-nums}.health-water-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.health-water-actions button{min-height:44px;flex:1}.health-history-row{width:100%;display:flex;justify-content:space-between;gap:10px;align-items:center;text-align:left;border-bottom:1px solid var(--line);border-radius:0;padding:10px 0;min-height:44px}.health-card .journal-card-head input[type=date]{width:auto;max-width:55%}.health-card h3{margin:0}.health-card p{margin-block:8px}.health-card #health-error:empty{display:none}@media(max-width:420px){.journal-tabs button{font-size:var(--ep-meta-size);padding-inline:3px}.health-summary{gap:6px 10px}.health-card .journal-card-head{flex-wrap:wrap}}
+.health-card{margin-bottom:12px}.health-card details{margin:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:12px 0}.health-card summary{cursor:pointer;font-weight:var(--ep-weight-semibold);min-height:32px}.health-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}.health-fields label{display:grid;gap:4px;min-width:0;font-size:var(--ep-action-size)}.health-fields input:not([type=checkbox]),.health-fields select,.health-card input[type=date]{width:100%;min-width:0;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:inherit}.health-wide{grid-column:1/-1}.health-fields .health-check{display:flex;align-items:center;gap:8px}.health-check input{width:18px;height:18px;flex:none}.health-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 16px}.health-metric{display:grid;align-content:start;gap:3px;padding:12px 0;border-bottom:1px solid var(--line);min-width:0}.health-number{;font-variant-numeric:tabular-nums;}.health-field-target{font-size:var(--ep-small-size);color:var(--muted);min-height:1em}.health-water{padding:12px 0;border-bottom:1px solid var(--line)}.health-water-count{;font-variant-numeric:tabular-nums}.health-water-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.health-water-actions button{min-height:44px;flex:1}.health-history-row{width:100%;display:flex;justify-content:space-between;gap:10px;align-items:center;text-align:left;border-bottom:1px solid var(--line);border-radius:0;padding:10px 0;min-height:44px}.health-card .journal-card-head input[type=date]{width:auto;max-width:55%}.health-card h3{margin:0}.health-card p{margin-block:8px}.health-card #health-error:empty{display:none}@media(max-width:420px){.journal-tabs button{;padding-inline:3px}.health-summary{gap:6px 10px}.health-card .journal-card-head{flex-wrap:wrap}}
 
 /* Unified product language: compact hierarchy, one accent, restrained surfaces. */
 .journal-card{border-radius:var(--radius);box-shadow:none}
 .journal-card-head h2,.journal-card-head h3{letter-spacing:var(--ep-tracking-normal);font-weight:var(--ep-weight-bold)}
-.journal-tabs button,.journal-quiet,.journal-primary{font-weight:var(--ep-weight-semibold)}
+
+.journal-quiet,.journal-primary{font-weight:var(--ep-weight-semibold)}
 .journal-set-extras{margin:8px 0;color:var(--muted);font-size:var(--ep-action-size)}
 .journal-set-extras summary{cursor:pointer;min-height:36px;display:flex;align-items:center}
 .plan-insight{border-color:var(--line)}
-.plan-insight-copy{font-size:var(--ep-action-size);line-height:var(--ep-leading-relaxed);gap:8px;color:var(--muted)}
+.plan-insight-copy{;gap:8px;color:var(--muted)}
 .plan-insight h3{font-size:var(--ep-body-size);color:var(--ink)}
 .plan-banner-title,.plan-focus-text{color:var(--ink)}
 .plan-rules-body,.plan-day-note{color:var(--muted)}
 #journal-health{max-width:58rem;margin-inline:auto;width:100%}
 .health-card{padding:16px;margin-bottom:12px}
 .health-card h2{font-size:var(--ep-metric-small-size);margin:0}
-.health-card h3{font-size:var(--ep-body-size);letter-spacing:var(--ep-tracking-normal)}
+
 .health-card h4{font-size:var(--ep-action-size);margin:12px 0 4px}
 .health-card details{margin:12px 0;padding:8px 0}
 .health-card summary{min-height:44px;line-height:var(--ep-leading-body);display:flex;align-items:center;font-size:var(--ep-action-size)}
@@ -1034,8 +1100,8 @@ h1 { margin: 0; font-size: var(--ep-title-size); line-height: var(--ep-leading-t
 .health-date-line button{min-width:44px;min-height:44px}
 .health-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 12px}
 .health-metric{padding:14px 0;gap:4px;border-bottom:1px solid var(--line)}
-.health-number{font-size:var(--ep-title-size);font-weight:var(--ep-weight-semibold);line-height:var(--ep-leading-tight);color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:var(--ep-tracking-normal)}
-.health-status{font-size:var(--ep-small-size);color:var(--muted);line-height:var(--ep-leading-body);overflow-wrap:anywhere}
+.health-number{;;color:var(--ink);font-variant-numeric:tabular-nums;}
+.health-status{;color:var(--muted);overflow-wrap:anywhere}
 .health-advice{border-left:2px solid var(--accent);padding:8px 12px;background:var(--soft);border-radius:0 8px 8px 0;font-size:var(--ep-action-size);line-height:var(--ep-leading-relaxed);color:var(--ink)}
 .health-progress{width:100%;height:7px;margin:8px 0;accent-color:var(--accent);border:0;overflow:hidden;border-radius:8px;background:var(--soft)}
 .health-progress::-webkit-progress-bar{background:var(--soft);border-radius:8px}
@@ -1071,7 +1137,7 @@ h1 { margin: 0; font-size: var(--ep-title-size); line-height: var(--ep-leading-t
   .calendar-day[data-status="recorded"],.calendar-day[data-status="both"]{color:var(--accent)}
   .calendar-day[data-status="sport"]{background:#253d32;color:#b6e6ca}
   .plan-safety-note{color:#f4b4a4}
-  .map-card,.journal-trend-chart{background:#f3f5f9}
+  .map-card{background:#f3f5f9}
   .map-card .details-nav{color:var(--ink)}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
@@ -1080,7 +1146,7 @@ h1 { margin: 0; font-size: var(--ep-title-size); line-height: var(--ep-leading-t
 .view-switch{grid-template-columns:repeat(3,minmax(0,1fr));box-shadow:none}
 .view-switch button[aria-pressed="true"],.journal-tabs button[aria-pressed="true"]{box-shadow:none}
 .header{gap:8px;padding-top:10px}
-.header h1{font-size:var(--ep-metric-medium-size);letter-spacing:var(--ep-tracking-normal)}
+
 .journal-toolbar{gap:8px}
 .journal[data-pane="health"] .journal-tabs{display:none}
 .journal[data-pane="health"] .journal-toolbar{justify-content:flex-start}
@@ -1090,7 +1156,7 @@ h1 { margin: 0; font-size: var(--ep-title-size); line-height: var(--ep-leading-t
 .health-card{padding:14px;margin-bottom:10px}
 .health-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
 .health-metric{padding:10px 0;gap:3px}
-.health-number{font-size:var(--ep-metric-large-size)}
+
 .health-card .health-compact-detail,.health-card .health-advanced{padding:0;margin:6px 0;border-bottom:0}
 .health-card .health-compact-detail>summary,.health-card .health-advanced>summary{font-weight:var(--ep-weight-medium);color:var(--muted);min-height:44px}
 .health-card .health-secondary-metrics{padding:0 0 6px}
@@ -1112,12 +1178,12 @@ h1 { margin: 0; font-size: var(--ep-title-size); line-height: var(--ep-leading-t
 #health-sleep-details:empty{display:none}
 .health-more>details:last-child{margin-bottom:0}
 @media(prefers-color-scheme:dark){.health-card .health-add-food>summary{background:#2461b9;color:white}}
-@media(min-width:720px){.health-card{padding:18px}.header h1{font-size:var(--ep-metric-medium-size)}}
+@media(min-width:720px){.health-card{padding:18px}}
 
 /* Daily actions remain visible and easy to operate with one hand. */
 .journal-type-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:3px;background:var(--soft);border-radius:10px;flex:1;min-width:0}
 .journal-type-switch:has([data-set-kind="unknown"]:not([hidden])){grid-template-columns:repeat(3,minmax(0,1fr))}
-.journal-type-switch button{min-height:44px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--muted);font-size:var(--ep-action-size);font-weight:var(--ep-weight-semibold);white-space:nowrap}
+.journal-type-switch button{min-height:44px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--muted);;white-space:normal;overflow-wrap:anywhere}
 .journal-type-switch button[aria-pressed="true"]{background:var(--surface);border-color:var(--line);color:var(--ink)}
 .journal-repeat-set{min-height:44px;text-align:left;width:100%;white-space:normal;overflow-wrap:anywhere}
 .plan-today-progress{display:flex;gap:12px;align-items:center;margin:8px 0}
@@ -1137,7 +1203,7 @@ h1 { margin: 0; font-size: var(--ep-title-size); line-height: var(--ep-leading-t
 #health-food-preview{font-variant-numeric:tabular-nums}
 #health-food-nutrition{margin:0}
 #health-food-nutrition>.health-fields{margin-top:4px}
-@media(max-width:360px){.plan-today-grid{grid-template-columns:1fr}.journal-type-switch button{font-size:var(--ep-small-size)}.health-quick-nav{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:360px){.plan-today-grid{grid-template-columns:1fr}.health-quick-nav{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* Shared daily-use visual system: one list, one main action, restrained hierarchy. */
 .app{gap:8px}
@@ -1159,20 +1225,20 @@ h1 { margin: 0; font-size: var(--ep-title-size); line-height: var(--ep-leading-t
 .plan-move-row .plan-move-tile[aria-pressed="true"]{background:var(--tint)}
 .plan-move-tile[data-complete="true"] strong::after{content:none}
 .plan-move-label{display:grid;gap:3px;flex:1;min-width:0;text-align:left}
-.plan-move-label strong{font-size:var(--ep-body-size);line-height:var(--ep-leading-compact)}
-.plan-move-label small{font-size:var(--ep-small-size);line-height:var(--ep-leading-body);overflow-wrap:anywhere}
+
+.plan-move-label small{;overflow-wrap:anywhere}
 .plan-move-count{font-size:var(--ep-meta-size);font-variant-numeric:tabular-nums;color:var(--muted);flex:none;white-space:nowrap}
-.plan-alternate{min-height:44px;max-width:38%;font-size:var(--ep-small-size);line-height:var(--ep-leading-compact);white-space:normal;flex:none}
+.plan-alternate{min-height:44px;max-width:38%;;white-space:normal;flex:none}
 .plan-today-details summary{min-height:44px}
 .journal-set-type-row .journal-type-switch{gap:3px}
-.journal-plusminus input{font-variant-numeric:tabular-nums;font-weight:var(--ep-weight-semibold)}
+.journal-plusminus input{font-variant-numeric:tabular-nums;}
 .journal-plusminus button{min-width:44px;min-height:44px}
 .health-card{border-radius:12px;margin-bottom:8px}
 .health-summary{gap:0 16px}
 .health-secondary-metrics{border-top:1px solid var(--line);margin-top:4px}
-.health-secondary-metrics .health-number{font-size:var(--ep-metric-small-size);letter-spacing:var(--ep-tracking-normal)}
-.health-metric small{line-height:var(--ep-leading-compact)}
-.health-metric .health-status{font-size:var(--ep-small-size)}
+
+
+
 .health-quick-nav{gap:6px;margin-top:8px}
 .health-quick-nav button{min-height:44px;border:1px solid var(--line);background:var(--surface)}
 .health-card #health-action{font-size:var(--ep-action-size);border-left-width:2px}
@@ -1181,8 +1247,8 @@ h1 { margin: 0; font-size: var(--ep-title-size); line-height: var(--ep-leading-t
 .health-toast{max-width:calc(100vw - 24px)}
 #health-water-card .health-water-count{font-size:var(--ep-metric-medium-size);letter-spacing:var(--ep-tracking-normal)}
 #health-undo{flex:0 1 auto}
-@media(min-width:720px){.journal-tabs{flex:1 1 18rem;max-width:26rem}.plan-move-label small{font-size:var(--ep-meta-size)}}
-@media(max-width:360px){.journal-tabs button{font-size:var(--ep-small-size)}.plan-move-label strong{font-size:var(--ep-action-size)}.plan-alternate{padding-inline:6px}}
+@media(min-width:720px){.journal-tabs{flex:1 1 18rem;max-width:26rem}}
+@media(max-width:360px){.plan-alternate{padding-inline:6px}}
 
 /* Phone-first training controls: preserve finger targets and readable numeric inputs. */
 .journal-dock-context{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
@@ -1227,7 +1293,7 @@ h1 { margin: 0; font-size: var(--ep-title-size); line-height: var(--ep-leading-t
 .journal{grid-template-rows:minmax(0,1fr) auto auto}
 .journal-person-dock{display:flex;align-items:stretch;gap:8px;min-width:0;padding:7px 8px;border:1px solid var(--line);border-radius:13px 13px 0 0;background:var(--surface)}
 .journal-person-dock .journal-profile-choices{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(56px,100%),1fr));gap:6px;min-width:0;align-items:stretch}
-.journal-person-dock .journal-profile-choices button{min-height:54px;font-size:var(--ep-section-size);min-width:0;max-width:none;padding:6px 5px}
+.journal-person-dock .journal-profile-choices button{min-height:54px;min-width:0;max-width:none;padding:6px 5px}
 .journal-person-dock .journal-person-select{min-height:54px;font-size:var(--ep-section-size);font-weight:var(--ep-weight-bold);border-color:var(--accent);background-color:var(--tint);color:var(--accent)}
 .journal-person-dock .journal-people-manage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;flex:none;width:52px;min-height:54px;font-size:var(--ep-metric-small-size);line-height:var(--ep-leading-single);padding:5px}
 .journal-people-manage span{font-size:var(--ep-small-size);font-weight:var(--ep-weight-semibold);line-height:var(--ep-leading-tight)}
@@ -1239,16 +1305,16 @@ h1 { margin: 0; font-size: var(--ep-title-size); line-height: var(--ep-leading-t
 
 /* Easy Pro 2.0: one primary navigation, compact training, contextual data. */
 .view-switch{grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
-.view-switch button{min-width:0;padding:4px 2px;font-size:var(--ep-action-size);min-height:44px}
-.header{gap:6px;padding-top:6px}.header h1{font-size:var(--ep-metric-medium-size)}
+.view-switch button{min-width:0;padding:4px 2px;min-height:44px}
+.header{gap:6px;padding-top:6px}
 .app{gap:8px}
 .journal:not([data-pane="history"]):not([data-pane="measurements"]) .journal-toolbar{display:none}
 .journal[data-pane="history"] .journal-tabs button:not(#journal-show-history):not(#journal-show-measurements),.journal[data-pane="measurements"] .journal-tabs button:not(#journal-show-history):not(#journal-show-measurements){display:none}
 .journal[data-pane="history"] .journal-tabs,.journal[data-pane="measurements"] .journal-tabs{max-width:none}
 .journal-machine-settings{padding:6px 0;color:var(--muted);font-size:var(--ep-action-size)}.journal-machine-settings summary{cursor:pointer;min-height:36px;display:flex;align-items:center}
 .easy-settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px 0}.easy-settings-grid label{display:grid;gap:4px;min-width:0}.easy-settings-grid input{min-width:0;width:100%;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:6px;background:var(--surface);color:var(--ink)}
-.easy-week{margin-bottom:12px}.easy-week summary{cursor:pointer;font-weight:var(--ep-weight-bold);min-height:42px;padding:9px 0}.easy-week-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}.easy-week-stat{background:var(--soft);padding:9px;border-radius:10px;display:grid;gap:4px}.easy-week-stat strong{font-size:var(--ep-section-size);font-variant-numeric:tabular-nums}.easy-muscle-row{display:grid;grid-template-columns:68px minmax(0,1fr) 45px;gap:8px;align-items:center;font-size:var(--ep-meta-size);margin-block:6px}.easy-muscle-row progress{width:100%;accent-color:var(--accent)}.easy-week textarea{width:100%;min-width:0;margin-top:8px}
-@media(max-width:360px){.view-switch button{font-size:var(--ep-small-size)}.easy-week-stat{padding:7px}.easy-week-stat strong{font-size:var(--ep-body-size)}}
+.easy-week{margin-bottom:12px}.easy-week summary{cursor:pointer;font-weight:var(--ep-weight-bold);min-height:42px;padding:9px 0}.easy-week-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}.easy-week-stat{background:var(--soft);padding:9px;border-radius:10px;display:grid;gap:4px}.easy-week-stat strong{;font-variant-numeric:tabular-nums}.easy-muscle-row{display:grid;grid-template-columns:68px minmax(0,1fr) 45px;gap:8px;align-items:center;font-size:var(--ep-meta-size);margin-block:6px}.easy-muscle-row progress{width:100%;accent-color:var(--accent)}.easy-week textarea{width:100%;min-width:0;margin-top:8px}
+@media(max-width:360px){.easy-week-stat{padding:7px}}
 
 .easy-title-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .easy-settings-button{min-height:40px;border:1px solid var(--line);border-radius:9px;padding:5px 9px;background:var(--surface);color:var(--ink);font:inherit;font-size:var(--ep-section-size);white-space:nowrap}
@@ -1270,11 +1336,11 @@ h1 { margin: 0; font-size: var(--ep-title-size); line-height: var(--ep-leading-t
 @media(prefers-color-scheme:dark){:root[data-theme="system"]{color-scheme:dark;--ink:#eaf0f8;--app-bg:#121820;--surface:#1b2531;--soft:#243140;--muted:#a9b7c9;--line:#304054;--accent:#9bbcff;--accent-hover:#bdd2ff;--tint:#263c60;--danger:#ff9ba6}}
 .app{padding-inline:calc(14px + var(--safe-left)) calc(14px + var(--safe-right));gap:10px}
 .header{gap:7px;padding-top:6px}
-.header h1{font-size:var(--ep-metric-medium-size);line-height:var(--ep-leading-tight);letter-spacing:var(--ep-tracking-normal);font-weight:var(--ep-weight-bold)}
+
 .easy-title-row{min-height:42px}
 .easy-settings-button{display:flex;align-items:center;gap:5px;border:0;background:transparent;color:var(--muted);padding:6px 8px}
 .view-switch{padding:2px 0 5px;gap:2px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent}
-.view-switch button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:48px;font-size:var(--ep-small-size);font-weight:var(--ep-weight-semibold);border:0;border-radius:10px;color:var(--muted);background:transparent;padding:3px}
+.view-switch button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:48px;;border:0;border-radius:10px;color:var(--muted);background:transparent;padding:3px}
 
 .view-switch button[aria-pressed="true"]{background:var(--tint);color:var(--accent);box-shadow:none;border:0;font-weight:var(--ep-weight-bold)}
 .journal-scroll{padding:0 0 10px;scrollbar-width:none}
@@ -1283,33 +1349,33 @@ h1 { margin: 0; font-size: var(--ep-title-size); line-height: var(--ep-leading-t
 .journal-sync:not([data-state="error"]) .journal-sync-status{font-size:var(--ep-small-size);letter-spacing:var(--ep-tracking-normal)}
 .journal-sync:not([data-state="error"]) .journal-sync-actions .journal-quiet{min-height:32px;font-size:var(--ep-small-size);color:var(--muted)}
 .journal-day-head{padding:0;margin:0 0 9px;gap:8px}
-.journal h2{font-size:var(--ep-metric-small-size);letter-spacing:var(--ep-tracking-normal);line-height:var(--ep-leading-compact);font-weight:var(--ep-weight-bold)}
-.journal-history-meta{font-size:var(--ep-small-size);line-height:var(--ep-leading-body)}
+
+
 .journal-log-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px;justify-content:flex-start}
-.journal-log-actions .journal-quiet{flex:1 1 auto;min-height:40px;padding:6px 9px;font-size:var(--ep-small-size);background:var(--soft);color:var(--ink);border:0;font-weight:var(--ep-weight-semibold);border-radius:9px}
+.journal-log-actions .journal-quiet{flex:1 1 auto;min-height:40px;padding:6px 9px;background:var(--soft);color:var(--ink);border:0;border-radius:9px}
 #journal-open-picker{background:var(--accent-primary);color:var(--accent-on-primary);flex:1.2 1 auto;font-weight:var(--ep-weight-bold);order:-1}
 #journal-return-today{order:-2}
 .journal-card,.journal-plan-banner{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 8px #14243a05}
 .journal-plan-banner{padding:12px;margin-bottom:10px}
 .plan-banner-head{gap:8px;align-items:center}
-.plan-banner-title{font-size:var(--ep-action-size);line-height:var(--ep-leading-body);font-weight:var(--ep-weight-bold);min-width:0;flex:1}
+.plan-banner-title{;;min-width:0;flex:1}
 .plan-banner-head>.journal-quiet{flex:none;min-height:36px;white-space:nowrap;font-size:var(--ep-small-size);background:transparent;color:var(--accent);padding:4px 6px;border:0}
 .plan-today-progress{display:grid;grid-template-columns:1fr;gap:7px;margin-block:10px 4px}
 .plan-today-progress progress{width:100%;height:7px;accent-color:var(--accent);border:0;border-radius:9px;overflow:hidden}
 .easy-progress-note{font-size:var(--ep-small-size);color:var(--muted)}
 .plan-move-row{gap:4px}
 .plan-move-row .plan-move-tile{min-height:55px;padding:8px 3px;gap:7px;color:var(--ink);background:transparent}
-.plan-move-label strong{font-size:var(--ep-action-size);font-weight:var(--ep-weight-semibold);color:var(--ink)}
-.plan-move-label small{font-size:var(--ep-small-size);color:var(--muted)}
+.plan-move-label strong{;color:var(--ink)}
+.plan-move-label small{;color:var(--muted)}
 .plan-move-label .easy-equipment-code{font-size:var(--ep-small-size)}
 .plan-move-count{font-size:var(--ep-meta-size);font-weight:var(--ep-weight-semibold)}
-.plan-alternate{font-size:var(--ep-small-size);min-height:38px;padding:4px 6px;color:var(--accent);background:var(--soft)}
+.plan-alternate{;min-height:38px;padding:4px 6px;color:var(--accent);background:var(--soft)}
 .journal-primary,.primary-button{background:var(--accent-primary);color:var(--accent-on-primary);border:0;border-radius:10px;box-shadow:none;font-weight:var(--ep-weight-bold)}
 .journal-primary:not(:disabled):hover,.primary-button:not(:disabled):hover{background:var(--accent-primary-active)}
 .journal-plusminus{background:var(--soft);border:0;border-radius:10px}
-.journal-plusminus input{font-size:var(--ep-metric-medium-size);font-weight:var(--ep-weight-bold);min-width:0}
+.journal-plusminus input{;min-width:0}
 .journal-person-dock{background:var(--surface);border:0;border-top:1px solid var(--line);border-radius:0;padding:7px 0 6px;gap:6px}
-.journal-person-dock .journal-profile-choices button{min-height:47px;border-radius:10px;border:0;background:var(--soft);color:var(--muted);font-size:var(--ep-section-size)}
+.journal-person-dock .journal-profile-choices button{min-height:47px;border-radius:10px;border:0;background:var(--soft);color:var(--muted);}
 .journal-person-dock .journal-profile-choices button[aria-pressed="true"]{background:var(--profile-active-bg);color:var(--profile-active-text)}
 .journal-person-dock .journal-people-manage{min-height:47px;background:transparent;color:var(--muted);border:0}
 .journal> .journal-entry-dock{border:0;border-top:1px solid var(--line);background:var(--surface);padding:8px 7px;border-radius:10px 10px 0 0}
@@ -1317,7 +1383,7 @@ h1 { margin: 0; font-size: var(--ep-title-size); line-height: var(--ep-leading-t
 .journal[data-recording="true"][data-pane="log"] .journal-plan-banner{padding:8px 10px}
 .journal-tabs{border:0;background:var(--soft)}
 .journal-tabs button[aria-pressed="true"]{background:var(--surface);color:var(--accent)}
-@media(max-width:360px){.app{padding-inline:10px}.journal-log-actions .journal-quiet{font-size:var(--ep-small-size);padding-inline:7px}}
+@media(max-width:360px){.app{padding-inline:10px}.journal-log-actions .journal-quiet{;padding-inline:7px}}
 @media(max-height:460px) and (orientation:landscape){.view-switch button{min-height:44px;gap:1px}}
 
 /* Update notice occupies its own row and never overlays input or the person dock. */
@@ -1342,11 +1408,10 @@ h1 { margin: 0; font-size: var(--ep-title-size); line-height: var(--ep-leading-t
 @media(prefers-color-scheme:dark){:root[data-theme="system"]{color-scheme:dark;--bg-canvas:#0e131a;--bg-surface-1:#161d27;--bg-surface-2:#1f2937;--bg-surface-3:#2a3647;--text-primary:#f1f5f9;--text-secondary:#a1afc1;--text-tertiary:#a1afc1;--accent-primary:#a4baff;--accent-primary-active:#bdd2ff;--accent-on-primary:#0e131a;--accent-soft:#23345c;--accent-link:#a4baff;--profile-active-bg:#a4baff;--profile-active-text:#0e131a;--color-success:#10b981;--color-warning:#f59e0b;--color-danger:#f87171;--border-subtle:#2a3647;--border-strong:#435369;--control-border:#8494a9;--focus-ring:#a4baff;--disabled-bg:#2a3647;--disabled-text:#a1afc1;--overlay:#0009;--color-success-bg:#173c34;--color-warning-bg:#3a2b18;--color-danger-bg:#3a2028;--brand-blue:#4773fb;--brand-blue-strong:#a4baff}}
 :root,:root[data-theme="light"],:root[data-theme="dark"],:root[data-theme="system"]{
 --ink:var(--text-primary);--app-bg:var(--bg-canvas);--surface:var(--bg-surface-1);--soft:var(--bg-surface-2);--muted:var(--text-secondary);--line:var(--border-strong);--accent:var(--accent-link);--accent-hover:var(--accent-primary-active);--tint:var(--accent-soft);--danger:var(--color-danger)}
-body{font-variant-numeric:tabular-nums}
-.easy-title-row{min-width:0;gap:6px}.easy-title-row h1{font-size:var(--ep-metric-medium-size);flex:none}
+.easy-title-row{min-width:0;gap:6px}.easy-title-row h1{;flex:none}
 .easy-header-actions{display:flex;align-items:center;justify-content:flex-end;gap:4px;min-width:0}
 .easy-settings-button,.easy-sync-summary{min-height:44px}
-.easy-sync-summary{min-width:0;max-width:100%;border:0;background:transparent;color:var(--muted);font-size:var(--ep-small-size);padding:4px 6px;overflow-wrap:anywhere}
+.easy-sync-summary{min-width:0;max-width:100%;border:0;background:transparent;color:var(--muted);padding:4px 6px;overflow-wrap:anywhere}
 .easy-sync-summary[data-state="synced"]{color:var(--color-success)}.easy-sync-summary[data-state="error"],.easy-sync-summary[data-state="offline"]{color:var(--color-warning)}
 .easy-app-settings[open]{display:grid;grid-template-rows:auto minmax(0,1fr);gap:8px;overflow:hidden;max-height:min(90dvh,760px);height:min(90dvh,760px);padding:12px}
 .easy-app-settings .journal-picker-head{min-width:0;flex-shrink:0}
@@ -1360,7 +1425,7 @@ body{font-variant-numeric:tabular-nums}
 .journal-primary:not(:disabled):hover,.primary-button:not(:disabled):hover{background:var(--accent-primary-active);color:var(--accent-on-primary)}
 .journal-person-dock .journal-profile-choices button[aria-pressed="true"],.journal-dock-people button[aria-pressed="true"]{background:var(--profile-active-bg);color:var(--profile-active-text);border-color:var(--profile-active-bg)}
 .journal-single-person{display:flex;align-items:center;justify-content:center;min-height:48px;background:var(--profile-active-bg);color:var(--profile-active-text);border-radius:10px;font-weight:var(--ep-weight-bold);overflow-wrap:anywhere}
-.journal-person-dock .journal-profile-choices button{white-space:normal;overflow-wrap:anywhere;font-size:var(--ep-body-size);min-height:48px}
+.journal-person-dock .journal-profile-choices button{white-space:normal;overflow-wrap:anywhere;min-height:48px}
 .journal-person-dock .journal-people-manage,.journal-person-dock .journal-person-select{min-height:48px}
 .journal-log-actions .journal-quiet,.plan-banner-head>.journal-quiet,.plan-alternate{min-height:44px}
 .plan-today-progress progress{height:4px}
@@ -1375,7 +1440,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .health-quick-nav{display:flex;justify-content:flex-start}.health-quick-nav button{padding-inline:12px}
 .journal-scroll{min-height:0;min-width:0;overflow-x:hidden}
 #journal-save-set{white-space:normal;overflow-wrap:anywhere;min-height:48px}
-@media(max-width:360px){.app{padding-inline:calc(12px + var(--safe-left)) calc(12px + var(--safe-right))}.easy-title-row h1{font-size:var(--ep-metric-medium-size)}.easy-header-actions{gap:0}.easy-sync-summary{font-size:var(--ep-small-size)}.easy-settings-button{padding-inline:4px}.health-date-line{flex-wrap:wrap}}
+@media(max-width:360px){.app{padding-inline:calc(12px + var(--safe-left)) calc(12px + var(--safe-right))}.easy-header-actions{gap:0}.easy-settings-button{padding-inline:4px}.health-date-line{flex-wrap:wrap}}
 @media(max-height:500px) and (orientation:landscape){.easy-app-settings[open]{height:90dvh;max-height:90dvh}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 /* Scheme C second batch: shared person footer and progressive disclosure. */
@@ -1427,7 +1492,7 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
 .plan-move-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;padding:4px 0}
 .plan-move-row .plan-move-tile{grid-column:1/-1;padding:8px 2px;gap:10px;min-height:48px;width:100%}
 .plan-move-label{min-width:0}.plan-move-label small{overflow-wrap:normal;word-break:normal}
-.plan-move-row>.plan-alternate{grid-column:auto;justify-self:start;min-height:44px;font-size:var(--ep-small-size);padding:5px 10px;max-width:100%;white-space:normal;text-align:left;overflow-wrap:anywhere}
+.plan-move-row>.plan-alternate{grid-column:auto;justify-self:start;min-height:44px;padding:5px 10px;max-width:100%;white-space:normal;text-align:left;overflow-wrap:anywhere}
 .plan-move-row>.plan-alt-action{grid-column:1/-1;justify-self:stretch;text-align:left}
 .plan-move-row:has(>.plan-alternate:not(.plan-alt-action))>.plan-alt-action{grid-column:2;grid-row:2;justify-self:end}
 .easy-pref-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(104px,42%);gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border-subtle)}
@@ -1438,11 +1503,11 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
 .easy-settings-scroll>.journal-card>details>summary{font-size:var(--ep-action-size)}
 .easy-settings-scroll .journal-actions{flex-wrap:wrap}
 .map-search{margin:0;min-height:0;gap:6px;flex:0 0 auto}
-.plan-group-label{margin:18px 0 0;line-height:var(--ep-leading-body);font-size:var(--ep-meta-size);font-weight:var(--ep-weight-semibold)}
+.plan-group-label{margin:18px 0 0;;}
 .plan-move-item{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:10px 12px}
 .plan-move-info{min-width:0}
 .plan-move-btns{display:flex;justify-content:flex-start;flex-wrap:wrap;gap:5px;width:100%;min-width:0}
-.plan-move-item button{min-height:44px;white-space:normal;max-width:100%;font-size:var(--ep-small-size)}
+.plan-move-item button{min-height:44px;white-space:normal;max-width:100%;}
 .plan-move-item .plan-record-action{margin-left:auto;background:var(--accent-soft);color:var(--accent-link);border:0}
 .journal-history-group-head{display:flex;gap:6px 8px;align-items:center;flex-wrap:wrap}
 .journal-history-group-head h3{flex:1 1 130px;margin:0}
@@ -1477,9 +1542,9 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
 .app>.view-switch{width:100%;max-width:65rem;margin-inline:auto;border-top:1px solid var(--line);border-bottom:0;padding:4px 0 0;grid-template-columns:repeat(5,minmax(0,1fr));align-self:end}
 .app>.view-switch button{min-height:48px}
 .easy-page-heading{min-width:0;flex:1}
-.easy-page-subtitle{font-size:var(--ep-small-size);line-height:var(--ep-leading-compact);color:var(--muted);margin:0 0 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.easy-title-row h1#easy-page-title{font-size:var(--ep-title-size);line-height:var(--ep-leading-tight);letter-spacing:var(--ep-tracking-normal);overflow-wrap:anywhere}
-.easy-person-avatar{border:0;border-radius:24px;background:var(--tint);color:var(--accent);min-width:48px;max-width:100px;height:48px;padding:0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:var(--ep-weight-bold)}
+.easy-page-subtitle{;color:var(--muted);margin:0 0 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.easy-title-row h1#easy-page-title{;;overflow-wrap:anywhere}
+.easy-person-avatar{border:0;border-radius:24px;background:var(--tint);color:var(--accent);min-width:48px;max-width:100px;min-height:44px;height:auto;padding:0 8px;overflow:visible;overflow-wrap:anywhere;white-space:normal;}
 .easy-person-list{display:grid;gap:6px;overflow:auto;min-height:0}
 .easy-person-list button{min-height:48px;text-align:left;overflow-wrap:anywhere;background:transparent;border:0;border-bottom:1px solid var(--ep-list-line);border-radius:0}.easy-person-list button[aria-pressed=true]::after{content:'✓';float:right}
 .easy-person-list button[aria-pressed=true]{background:var(--tint);color:var(--accent)}
@@ -1538,34 +1603,34 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
 .easy-person-picker #easy-open-settings[data-update=true]::after{content:' · 有新版本';color:var(--accent)}
 #health-person[hidden]{display:none!important}
 .health-metric[data-empty=true]{min-height:48px;padding-block:5px}
-.health-metric[data-empty=true] .health-number{font-size:var(--ep-body-size)}
+
 .history-weight-mode{margin:0 0 3px;font-size:var(--ep-small-size)}
 .plan-move-info p{margin:2px 0}
 #health-legacy-backup{margin-block:8px}
 #health-legacy-backup>summary{min-height:44px;padding-block:10px;cursor:pointer}
 
 /* 3.3.6: consistent reading hierarchy without shrinking controls or weight entry. */
-.plan-banner-title,.plan-move-label strong,.plan-move-info strong{font-size:var(--ep-body-size);line-height:var(--ep-leading-body);font-weight:var(--ep-weight-semibold)}
-.journal h3,.health-card h3{font-size:var(--ep-body-size);font-weight:var(--ep-weight-semibold);line-height:var(--ep-leading-body)}
-.journal-history-meta,.plan-move-label small{font-size:var(--ep-meta-size);line-height:var(--ep-leading-body)}
-.plan-week-char{font-size:var(--ep-action-size);line-height:var(--ep-leading-compact)}
+
+
+
+
 
 /* 3.4.0: stable mobile information architecture and gesture zones */
 /* Geometry and type tokens are owned by the shared component root below. */
-.app>.view-switch{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.app>.view-switch button{font-size:var(--ep-small-size);min-height:48px}
-.easy-training-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--soft);border-radius:var(--ep-action-radius);padding:3px}.easy-training-tabs button{border:0;border-radius:9px;background:transparent;min-height:44px;color:var(--muted);font-size:var(--ep-action-size);font-weight:var(--ep-weight-semibold)}.easy-training-tabs button[aria-pressed=true]{background:var(--surface);color:var(--accent)}
-#view-map{display:flex;align-items:center;justify-content:center;gap:4px;min-width:44px;min-height:44px;border:0;background:transparent;color:var(--accent);font-size:var(--ep-meta-size);padding:4px}#easy-map-back{min-height:44px;white-space:nowrap}.app[data-primary=training] .journal-toolbar{display:none}.app[data-primary=training] .journal-day-head{padding-top:0}
+.app>.view-switch{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.app>.view-switch button{;min-height:48px}
+.easy-training-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--soft);border-radius:var(--ep-action-radius);padding:3px}.easy-training-tabs button{border:0;border-radius:9px;background:transparent;min-height:44px;color:var(--muted);}.easy-training-tabs button[aria-pressed=true]{background:var(--surface);color:var(--accent)}
+#view-map{display:flex;align-items:center;justify-content:center;gap:4px;min-width:44px;min-height:44px;border:0;background:transparent;color:var(--accent);padding:4px}#easy-map-back{min-height:44px;white-space:nowrap}.app[data-primary=training] .journal-toolbar{display:none}.app[data-primary=training] .journal-day-head{padding-top:0}
 .main,.journal-scroll,.plan-week-strip,.journal-history-day,.health-date-line{touch-action:pan-y pinch-zoom}.journal-calendar,.journal-trend-content,.measure-chart{touch-action:pan-y pinch-zoom}.app[data-primary=map] .main{touch-action:auto}#map{touch-action:none}
-.easy-title-row h1#easy-page-title{font-size:var(--ep-title-size);letter-spacing:var(--ep-tracking-normal);font-weight:var(--ep-weight-bold)}.journal h2{font-size:var(--ep-section-size);letter-spacing:var(--ep-tracking-normal);font-weight:var(--ep-weight-semibold)}.journal h3{font-size:var(--ep-body-size);font-weight:var(--ep-weight-semibold)}.journal-history-meta{font-size:var(--ep-meta-size);font-weight:var(--ep-weight-regular)}.journal-card,.journal-plan-banner{border-radius:var(--ep-action-radius)}.plan-move-label strong,.plan-move-info strong{font-size:var(--ep-body-size);font-weight:var(--ep-weight-semibold)}
+.journal-card,.journal-plan-banner{border-radius:var(--ep-action-radius)}
 .history-fold{padding:8px 0;border-bottom:1px solid var(--line)}.history-fold-title,.measure-row-title{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;font-weight:var(--ep-weight-semibold);gap:6px;list-style:none} .history-fold-title::after,.measure-row-title::after{content:'';color:var(--muted);font-size:inherit}.history-fold-title::-webkit-details-marker,.measure-row-title::-webkit-details-marker{display:none}.history-fold .journal-history-group-head{align-items:center}.history-fold .journal-set-list{margin-top:4px}.history-fold .journal-history-row-menu>summary{font-size:var(--ep-action-size)}.history-fold .journal-actions button{min-height:44px}.measure-row{display:block}.measure-row>.journal-actions{margin-top:6px}.plan-edit-move-row{grid-template-columns:62px minmax(0,1fr) auto}.plan-edit-move-row strong{grid-column:1/-1}.plan-edit-move-row input{min-width:0;width:100%}
 button:active:not(:disabled){filter:brightness(.94)}button,summary{-webkit-tap-highlight-color:transparent}input,select,textarea{max-width:100%}.health-metric[data-empty=true]{min-height:44px}.health-more>details{margin-block:4px}.health-more>details>summary{min-height:44px}.plan-note-panel>summary{min-height:44px}
-@media(max-width:360px){.easy-header-actions{gap:0}.easy-person-avatar{max-width:68px} .plan-week-char{font-size:var(--ep-meta-size)}.plan-week-sub{font-size:var(--ep-small-size)}}
+@media(max-width:360px){.easy-header-actions{gap:0}.easy-person-avatar{max-width:100px} }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
 /* 3.6.1: owner screenshot palette, sampled #F3F5F9 and #4773FB. */
 
 .easy-person-avatar,.app>.view-switch button[aria-pressed=true]{background:var(--accent-primary);color:var(--accent-on-primary)}
-.journal-card,.journal-plan-banner{padding:12px;gap:8px}.journal-calendar{padding:4px;border:0;background:var(--surface);border-radius:8px}.journal-calendar-head{gap:4px;margin-bottom:2px}.calendar-weekday{padding:2px 0}.calendar-day{min-height:44px;padding-block:2px 8px}.journal-calendar-legend{padding-top:4px;gap:4px 8px}.history-fold{padding:0;border-bottom:1px solid var(--line)}.history-fold-title{font-weight:var(--ep-weight-semibold)}.journal-history-group.history-fold{margin:0}.journal-history-group.history-fold>summary{border-bottom:0}.health-summary{gap:4px 12px}.health-metric-action{padding:6px 2px}.health-more>h3{font-size:var(--ep-action-size);color:var(--muted)}.health-more>details{margin:0}.health-card .health-water-actions button{min-height:44px}.easy-app-settings .journal-card{padding:12px;margin:0 0 8px}.easy-settings-scroll>.journal-card>details>summary{font-size:var(--ep-body-size);font-weight:var(--ep-weight-medium)}.easy-settings-scroll>.journal-card>details{padding:0}.easy-settings-scroll>.journal-card>details>summary{min-height:44px}.easy-settings-scroll h3{font-size:var(--ep-body-size);font-weight:var(--ep-weight-semibold)}.easy-settings-scroll .journal-sync{padding:8px;margin-bottom:8px}.journal-primary,.primary-button{min-height:48px}.plan-move-label small{font-weight:var(--ep-weight-regular)}.plan-move-count{font-weight:var(--ep-weight-medium)}.journal-history-meta{font-weight:var(--ep-weight-regular)}.app[data-primary=training][data-recording=false] #journal-open-picker{background:transparent;color:var(--accent-link);border:1px solid var(--line);font-weight:var(--ep-weight-medium)}
+.journal-card,.journal-plan-banner{padding:12px;gap:8px}.journal-calendar{padding:4px;border:0;background:var(--surface);border-radius:8px}.journal-calendar-head{gap:4px;margin-bottom:2px}.calendar-weekday{padding:2px 0}.calendar-day{min-height:44px;padding-block:2px 8px}.journal-calendar-legend{padding-top:4px;gap:4px 8px}.history-fold{padding:0;border-bottom:1px solid var(--line)}.history-fold-title{font-weight:var(--ep-weight-semibold)}.journal-history-group.history-fold{margin:0}.journal-history-group.history-fold>summary{border-bottom:0}.health-summary{gap:4px 12px}.health-metric-action{padding:6px 2px}.health-more>h3{font-size:var(--ep-action-size);color:var(--muted)}.health-more>details{margin:0}.health-card .health-water-actions button{min-height:44px}.easy-app-settings .journal-card{padding:12px;margin:0 0 8px}.easy-settings-scroll>.journal-card>details>summary{font-size:var(--ep-body-size);font-weight:var(--ep-weight-medium)}.easy-settings-scroll>.journal-card>details{padding:0}.easy-settings-scroll>.journal-card>details>summary{min-height:44px}.easy-settings-scroll .journal-sync{padding:8px;margin-bottom:8px}.journal-primary,.primary-button{min-height:48px}.plan-move-count{font-weight:var(--ep-weight-medium)}.app[data-primary=training][data-recording=false] #journal-open-picker{background:transparent;color:var(--accent-link);border:1px solid var(--line);font-weight:var(--ep-weight-medium)}
 
 /* 3.6.0: one training list, trend-first data and nutrition diary. */
 #journal-data-overview{grid-template-columns:repeat(2,minmax(0,1fr));margin:0 0 8px}.journal-calendar-wrap>summary,#journal-health-insights>summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-weight:var(--ep-weight-semibold)}.journal-calendar-wrap{padding:0 4px;margin-block:4px}.journal-calendar-wrap>.journal-calendar{margin:0}#journal-health-insights{margin-bottom:8px}#journal-health-insights .health-card{margin:6px 0;padding:8px}#health-data-date-row{flex-wrap:wrap;gap:4px}#health-data-date-row input{min-width:0;flex:1}#health-food-card #health-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}.health-macro-progress{width:100%;height:4px;accent-color:var(--accent-primary)}.health-meal-head{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--line);min-height:44px}.health-meal-head h4{margin:0;font-size:var(--ep-action-size);font-weight:var(--ep-weight-semibold)}.health-meal-head button{min-width:44px;min-height:44px;color:var(--accent)}#health-food-library .health-recent-chips{margin:8px 0}#health-settings>summary{min-height:44px;cursor:pointer}.plan-move-count{white-space:normal;max-width:9em;text-align:right}.app[data-primary=training] .journal-log-actions:has(>button[hidden]):not(:has(>button:not([hidden]))){display:none}
@@ -1593,21 +1658,21 @@ html,body,.app,.header,.app>.view-switch{background:var(--bg-canvas)}.app>.view-
 .app{padding-inline:calc(var(--ep-page-gutter) + var(--safe-left)) calc(var(--ep-page-gutter) + var(--safe-right));gap:var(--ep-gap-sm)}
 .header{gap:var(--ep-gap-sm);padding-top:8px}.easy-title-row{min-height:64px;align-items:center}
 .easy-page-heading{display:grid;grid-template-rows:minmax(16px,auto) auto;gap:2px}
-.easy-page-subtitle{font-size:var(--ep-meta-size);line-height:var(--ep-leading-compact);margin:0}
+.easy-page-subtitle{;margin:0}
 .easy-page-subtitle:empty{display:block;visibility:hidden}
-.easy-title-row h1#easy-page-title{font-size:var(--ep-title-size);font-weight:var(--ep-weight-bold);line-height:var(--ep-leading-tight);margin:0;letter-spacing:var(--ep-tracking-normal);overflow-wrap:anywhere}
-.easy-header-actions{gap:0;align-items:center}.easy-person-avatar{min-width:44px;height:44px;font-size:var(--ep-body-size);font-weight:var(--ep-weight-semibold)}
+.easy-title-row h1#easy-page-title{;;margin:0;overflow-wrap:anywhere}
+.easy-header-actions{gap:0;align-items:center}.easy-person-avatar{min-width:44px;min-height:44px;height:auto;}
 .easy-person-menu{position:relative}.easy-person-menu[data-update=true]::after{content:"";position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%;background:var(--accent-primary)}
 .easy-training-tabs,.journal-tabs{width:100%;max-width:none;border:0;border-radius:var(--ep-action-radius);padding:3px;gap:4px;background:var(--soft)}
-.easy-training-tabs button,.journal-tabs button{font-size:var(--ep-body-size);font-weight:var(--ep-weight-medium);min-height:var(--ep-tap);border-radius:var(--ep-control-radius);border:0}
+.easy-training-tabs button,.journal-tabs button{;min-height:var(--ep-tap);border-radius:var(--ep-control-radius);border:0}
 .easy-training-tabs button[aria-pressed=true],.journal-tabs button[aria-pressed=true]{font-weight:var(--ep-weight-semibold);background:var(--surface);color:var(--accent-link)}
 .journal-scroll{padding:0 0 var(--ep-gap-lg);scroll-padding-block:var(--ep-gap-lg);min-width:0;scrollbar-width:none}
 .journal-card,.journal-plan-banner,.health-card{box-shadow:none}
 #journal-history-panel,#journal-plan-banner,#journal-health>.health-card,#journal-health>.health-more,#journal-measurements>.journal-card{border:0;background:transparent;padding-inline:0;border-radius:0}
 #journal-history-panel{padding-block:0}
 #journal-history-panel>.journal-card-head:has(>.journal-history-heading),#journal-history-panel>.journal-card-head:has(#journal-history-heading){display:none}
-.journal h2,.journal h3,.health-card h3,.plan-banner-title{font-size:var(--ep-section-size);line-height:var(--ep-leading-body);font-weight:var(--ep-weight-semibold);letter-spacing:var(--ep-tracking-normal);color:var(--ink)}
-.journal-history-meta,.plan-move-label small,.journal-history-group .ep-list-count{font-size:var(--ep-meta-size);font-weight:var(--ep-weight-regular);line-height:var(--ep-leading-body);color:var(--muted)}
+.journal h2,.journal h3,.health-card h3,.plan-banner-title{;;color:var(--ink)}
+.journal-history-meta,.plan-move-label small,.journal-history-group .ep-list-count{;;color:var(--muted)}
 .journal-day-head{display:flex;flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--ep-gap-sm);padding:0;margin:0 0 var(--ep-gap-sm)}
 .journal-day-head>div:first-child{flex:1 1 120px;min-width:0}.journal-day-head .journal-log-actions{flex:0 1 auto;justify-content:flex-end}
 .app[data-primary=training][data-recording=false] #journal-open-picker{width:auto;flex:none;border:0;background:transparent;padding-inline:4px;font-size:var(--ep-body-size);font-weight:var(--ep-weight-medium);min-height:var(--ep-tap)}
@@ -1619,15 +1684,15 @@ html,body,.app,.header,.app>.view-switch{background:var(--bg-canvas)}.app>.view-
 .plan-move-row:first-child{border-top:1px solid var(--ep-list-line)}
 .plan-move-row .plan-move-tile,.plan-move-row:not(:has(>.plan-point-link)) .plan-move-tile{display:grid;grid-template-columns:minmax(0,1fr) minmax(44px,auto);align-items:center;column-gap:8px;grid-column:1/-1;width:100%;min-width:0;min-height:60px;padding:10px 0;flex:none;border:0;border-radius:var(--ep-control-radius);background:transparent}
 .plan-move-row .plan-move-tile[aria-pressed=true]{background:var(--accent-soft)}
-.plan-move-label{min-width:0;gap:3px}.plan-move-label strong,.plan-move-info strong{font-size:var(--ep-body-size);font-weight:var(--ep-weight-semibold);line-height:var(--ep-leading-body);overflow-wrap:anywhere}
+.plan-move-label{min-width:0;gap:3px}.plan-move-label strong,.plan-move-info strong{;;overflow-wrap:anywhere}
 .plan-move-count{min-width:44px;text-align:right;font-size:var(--ep-meta-size);font-weight:var(--ep-weight-medium);white-space:nowrap;max-width:none;justify-self:end}
 
 .ep-move-secondary{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:0;padding:0 0 2px}
-.ep-move-secondary .plan-alternate{min-height:44px;max-width:100%;border:0;background:transparent;padding:0 8px 0 0;text-align:left;color:var(--accent-link);font-size:var(--ep-meta-size);font-weight:var(--ep-weight-medium)}
+.ep-move-secondary .plan-alternate{min-height:44px;max-width:100%;border:0;background:transparent;padding:0 8px 0 0;text-align:left;color:var(--accent-link);}
 .app[data-recording=true] #journal-plan-banner{padding:4px 0;margin-bottom:8px}
 .app[data-recording=true] .plan-next-compact{margin-top:4px}
 #journal-data-overview{gap:8px;margin:0 0 12px}.easy-week-stat{border:0;border-radius:var(--ep-control-radius);padding:12px;gap:4px;min-width:0;text-align:left;color:var(--ink);background:var(--soft)}
-.easy-week-stat strong{font-size:var(--ep-metric-small-size);font-weight:var(--ep-weight-semibold)}.ep-stat-link{position:relative;min-height:44px;font:inherit;display:grid}
+.ep-stat-link{position:relative;min-height:44px;font:inherit;display:grid}
 .ep-stat-link::after{content:"";position:absolute;right:10px;top:12px;width:var(--ep-icon-detail);height:var(--ep-icon-detail);color:var(--muted);background:currentColor;mask:var(--ep-mask-chevron-right) center/contain no-repeat}
 #journal-week-report,#journal-health-insights,#journal-calendar-wrap,#journal-history-panel>.journal-export-panel{border:0;border-bottom:1px solid var(--ep-list-line);padding:0;margin:0;border-radius:0;background:transparent}
 #journal-week-report>summary,#journal-health-insights>summary,#journal-calendar-wrap>summary,#journal-history-panel>.journal-export-panel>summary,.ep-nutrition-settings>summary{font-size:var(--ep-body-size);font-weight:var(--ep-weight-medium);min-height:52px;padding:4px 0}
@@ -1647,7 +1712,7 @@ html,body,.app,.header,.app>.view-switch{background:var(--bg-canvas)}.app>.view-
 .health-meal-head{min-height:56px;border-top:1px solid var(--ep-list-line);gap:8px}
 .ep-meal-label{display:grid;gap:2px;min-width:0}.ep-meal-label .health-meal-heading{font-size:var(--ep-body-size);font-weight:var(--ep-weight-medium);color:var(--ink);margin:0;padding:0}
 .health-meal-head .ep-meal-add{display:grid;place-items:center;border:0;background:transparent;border-radius:var(--ep-control-radius);padding:0;color:var(--accent-link);width:44px;height:44px;min-height:44px}
-.health-water-count{font-size:var(--ep-metric-medium-size);font-weight:var(--ep-weight-semibold);line-height:var(--ep-leading-compact)}.health-water-actions{gap:6px;flex-wrap:wrap}
+.health-water-actions{gap:6px;flex-wrap:wrap}
 .health-water-actions button{font-size:var(--ep-body-size);min-height:44px;border-radius:var(--ep-control-radius)}
 #health-custom-water:not([hidden]){order:-1;background:var(--accent-soft);color:var(--accent-link)}
 .ep-nutrition-settings{border-top:1px solid var(--ep-list-line);border-bottom:1px solid var(--ep-list-line);margin-bottom:16px}
@@ -1657,7 +1722,7 @@ html,body,.app,.header,.app>.view-switch{background:var(--bg-canvas)}.app>.view-
 .journal-primary,.primary-button{border-radius:var(--ep-action-radius);font-weight:var(--ep-weight-semibold);min-height:var(--ep-primary-tap)}
 button:disabled{opacity:.55;cursor:default;filter:none}
 .app>.view-switch{border-top:1px solid var(--ep-list-line);gap:4px;padding-top:4px}
-.app>.view-switch button{font-size:var(--ep-small-size);font-weight:var(--ep-weight-medium);min-height:48px;gap:3px}
+.app>.view-switch button{;min-height:48px;gap:3px}
 .app>.view-switch button[aria-pressed=true]{font-weight:var(--ep-weight-semibold)}
 @media(max-width:360px){:root{--ep-page-gutter:12px}.easy-title-row{min-height:60px}.plan-move-row .plan-move-tile{column-gap:5px}.ep-move-secondary{gap:4px}}
 @media(min-width:720px){.app{padding-inline:calc(24px + var(--safe-left)) calc(24px + var(--safe-right))}}
@@ -1708,13 +1773,13 @@ button,summary,.ep-select-trigger{touch-action:manipulation;user-select:none;-we
 .ep-select-text{min-width:0;overflow-wrap:anywhere;line-height:var(--ep-leading-body)}.ep-select-trigger>.ep-icon{color:var(--muted)}
 .ep-choice-dialog{position:fixed;inset:auto 0 max(8px,env(safe-area-inset-bottom,0px));width:min(calc(100% - 24px),32rem);max-width:none;max-height:min(78dvh,650px);margin:auto;padding:16px;overflow:hidden;border:1px solid var(--border-subtle);border-radius:16px;background:var(--surface);color:var(--ink)}
 .ep-choice-dialog[open]{display:flex;flex-direction:column;gap:8px}.ep-choice-dialog::backdrop{background:var(--overlay)}
-.ep-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}.ep-dialog-head h2{font-size:var(--ep-section-size);margin:0;overflow-wrap:anywhere}
+.ep-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}.ep-dialog-head h2{;margin:0;overflow-wrap:anywhere}
 .ep-choice-search{width:100%;min-height:44px;border:0;border-radius:8px;background:var(--soft);padding:8px 12px;flex:none;color:var(--ink)}
 .ep-choice-list{overflow:auto;min-height:0;overscroll-behavior:contain;touch-action:pan-y pinch-zoom}.ep-choice-option{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:48px;text-align:left;padding:10px 8px;border:0;border-bottom:1px solid var(--border-subtle);background:transparent;color:var(--ink);white-space:normal;line-height:var(--ep-leading-body)}.ep-choice-option>span:first-child{min-width:0;overflow-wrap:anywhere}.ep-choice-option[aria-pressed=true]{color:var(--accent-link);background:var(--accent-soft);border-radius:8px}.ep-choice-empty{padding:12px;color:var(--muted)}
 .journal-picker[open],.easy-app-settings[open]{max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 16px);overscroll-behavior:contain}
 @media(max-height:500px){.ep-choice-dialog{max-height:90dvh}.journal-scroll{padding-bottom:32px}}
 
-.ep-question-dialog{width:min(calc(100% - 32px),28rem);max-width:none;max-height:85dvh;overflow:auto;border:1px solid var(--border-subtle);border-radius:16px;background:var(--surface);color:var(--ink);padding:20px}.ep-question-dialog h2{margin:0 0 12px;font-size:var(--ep-section-size)}.ep-question-dialog p{line-height:var(--ep-leading-relaxed);overflow-wrap:anywhere;margin:0 0 16px}.ep-question-dialog::backdrop{background:var(--overlay)}.ep-question-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.ep-question-actions button{min-height:44px}.ep-danger-confirm{background:var(--color-danger)!important;color:#fff!important}
+.ep-question-dialog{width:min(calc(100% - 32px),28rem);max-width:none;max-height:85dvh;overflow:auto;border:1px solid var(--border-subtle);border-radius:16px;background:var(--surface);color:var(--ink);padding:20px}.ep-question-dialog h2{margin:0 0 12px;}.ep-question-dialog p{line-height:var(--ep-leading-relaxed);overflow-wrap:anywhere;margin:0 0 16px}.ep-question-dialog::backdrop{background:var(--overlay)}.ep-question-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.ep-question-actions button{min-height:44px}.ep-danger-confirm{background:var(--color-danger)!important;color:#fff!important}
 
 /* Preserve browser accessibility pinch zoom outside the custom SVG map. */
 html,body{touch-action:pan-x pan-y pinch-zoom}.ep-choice-dialog,.ep-question-dialog{touch-action:pan-y pinch-zoom}.ep-native-select:focus{outline:none!important}
@@ -1739,12 +1804,12 @@ html,body{touch-action:pan-x pan-y pinch-zoom}.ep-choice-dialog,.ep-question-dia
 .journal>.journal-entry-dock{flex:0 0 auto;min-width:0;width:100%;max-width:100%}
 .easy-title-row{flex-wrap:wrap;min-width:0}
 .easy-page-heading{flex:1 1 104px;min-width:0}
-.easy-page-subtitle{white-space:normal;overflow:visible;overflow-wrap:anywhere;text-overflow:clip;line-height:var(--ep-leading-body)}
+.easy-page-subtitle{white-space:normal;overflow:visible;overflow-wrap:anywhere;text-overflow:clip;}
 .easy-header-actions{flex:0 1 auto;flex-wrap:wrap;max-width:100%;justify-content:flex-end}
 .easy-header-actions #easy-sync-summary{max-width:9em;white-space:normal;overflow-wrap:anywhere;line-height:var(--ep-leading-compact)}
 .easy-update-notice>span{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
 .easy-update-notice>button{flex:none;min-height:44px}
-.easy-training-tabs button,.journal-tabs button,.app>.view-switch button{min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:var(--ep-leading-compact)}
+.easy-training-tabs button,.journal-tabs button,.app>.view-switch button{min-width:0;white-space:normal;overflow-wrap:anywhere;}
 .easy-training-tabs button[aria-pressed=true],.journal-tabs button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent-link)}
 .journal-dock-meta{flex-wrap:wrap}
 .journal-dock-meta .journal-record-context{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
@@ -1754,7 +1819,7 @@ html,body{touch-action:pan-x pan-y pinch-zoom}.ep-choice-dialog,.ep-question-dia
 .plan-move-row .plan-move-tile{min-width:0;grid-template-columns:minmax(0,1fr) auto}
 .plan-move-count{max-width:8em;white-space:normal;overflow-wrap:anywhere}
 .journal-picker-head{flex-wrap:wrap;min-width:0}
-.journal-picker-head h2{min-width:0;flex:1 1 100px;overflow-wrap:anywhere;line-height:var(--ep-leading-body)}
+.journal-picker-head h2{min-width:0;flex:1 1 100px;overflow-wrap:anywhere;}
 .journal-picker-choice{min-width:0;flex-wrap:wrap;white-space:normal;overflow-wrap:anywhere;line-height:var(--ep-leading-body)}
 .journal-picker-choice small{max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .journal-picker[open]:not(.journal-plan-dialog){overflow-y:auto;overscroll-behavior:contain}
@@ -1769,7 +1834,7 @@ html,body{touch-action:pan-x pan-y pinch-zoom}.ep-choice-dialog,.ep-question-dia
 @media(max-height:500px){.journal>.journal-entry-dock{max-height:45dvh;overflow-y:auto}.ep-choice-list{min-height:44px}}
 
 /* 3.8.4 — common reading and action alignment. */
-#journal-today-title{display:block;font-size:var(--ep-section-size);font-weight:var(--ep-weight-semibold);line-height:var(--ep-leading-body);color:var(--ink);overflow-wrap:anywhere}
+#journal-today-title{display:block;;color:var(--ink);overflow-wrap:anywhere}
 .journal-day-head>div:first-child{display:grid;gap:4px}
 .journal-day-head:has(#journal-today-title:not([hidden])){min-height:44px;align-items:center}
 .journal-day-head:not(:has(#journal-today-title:not([hidden]))):not(:has(#journal-log-date:not([hidden]))):not(:has(#journal-heading:not([hidden]))){grid-template-columns:minmax(0,1fr);min-height:0}
@@ -1846,7 +1911,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 .journal-entry .journal-setup>.journal-mode-row,.journal-entry .journal-setup>.journal-mode-options{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;padding:4px 0;border-bottom:1px solid var(--ep-list-line);margin:0;width:100%}
 .journal-entry .journal-setup>.journal-mode-options{display:block;padding:0}
 .journal-entry .journal-setup>.journal-mode-options>summary{min-height:48px;display:flex;align-items:center;justify-content:space-between}
-.journal-entry .journal-setup select{flex:1;min-width:0;max-width:65%;min-height:38px;border:0;background:transparent;text-align:right;text-align-last:right;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.journal-entry .journal-setup select{flex:1;min-width:0;max-width:100%;min-height:38px;border:0;background:transparent;text-align:right;text-align-last:right;text-overflow:clip;white-space:normal;overflow:visible}
 .journal-entry{padding-bottom:16px}
 .ep-today-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:2px}
 .journal-day-head:not(:has(#journal-today-title:not([hidden]))):not(:has(#journal-log-date:not([hidden]))):not(:has(#journal-heading:not([hidden]))){margin:0}
@@ -1909,7 +1974,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 .ep-map-legend{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .ep-map-legend:before{content:'';width:9px;height:9px;border-radius:50%;background:#3156c9}
 .ep-map-legend.alt:before{background:#25876a}
-.details-meta{align-items:baseline;gap:6px 10px}#details-title{margin:0}#details-id{font-size:var(--ep-meta-size);white-space:nowrap}
+.details-meta{align-items:baseline;gap:6px 10px}#details-title{margin:0}#details-id{;white-space:nowrap}
 #easy-page-subtitle[hidden]{display:none!important}
 @media(orientation:portrait){.map-card:has(>#details:not([hidden])){grid-template-rows:minmax(0,1fr) minmax(0,auto)}.map-card:has(#details-more[open]){grid-template-rows:minmax(0,1fr) minmax(0,1fr)}#details{max-height:45dvh}.map-panel[data-switching=true] #details{max-height:38dvh}}
 .ep-food-menu{flex:none;position:relative}.ep-food-menu>summary{list-style:none;min-width:44px;min-height:44px;display:grid;place-items:center;cursor:pointer}.ep-food-menu>summary::-webkit-details-marker{display:none}.health-meal-row .ep-food-menu{margin:0;padding:0;border:0}.ep-food-menu[open] .journal-actions{display:flex;flex-wrap:wrap;justify-content:flex-end}
@@ -1930,6 +1995,52 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 .plan-move-tile>.ep-icon[data-ep-icon=check]{color:var(--color-success);justify-self:center}
 .ep-choice-option>.ep-icon{color:var(--accent-link)}
 .ep-food-menu>summary,.ep-person-actions>summary{min-width:var(--ep-tap);min-height:var(--ep-tap);display:grid;place-items:center}
+
+/* Typography role bindings — sole owner of the migrated selectors. */
+h1,.header h1,.easy-title-row h1,.easy-title-row h1#easy-page-title{font-size:var(--ep-role-title-size);font-weight:var(--ep-weight-role-title);line-height:var(--ep-leading-role-title);letter-spacing:var(--ep-tracking-normal)}
+.journal h2,.plan-banner-title,#journal-today-title,.journal-picker-head h2,.ep-dialog-head h2,.ep-question-dialog h2{font-size:var(--ep-role-section-size);font-weight:var(--ep-weight-role-section);line-height:var(--ep-leading-role-section);letter-spacing:var(--ep-tracking-normal)}
+.journal h3,.health-card h3,.easy-settings-scroll h3{font-size:var(--ep-role-subheading-size);font-weight:var(--ep-weight-role-subheading);line-height:var(--ep-leading-role-subheading);letter-spacing:var(--ep-tracking-normal)}
+#details-title{font-size:var(--ep-role-detail-heading-size);font-weight:var(--ep-weight-role-detail-heading);line-height:var(--ep-leading-role-detail-heading);letter-spacing:var(--ep-tracking-normal)}
+.plan-move-label strong,.plan-move-info strong{font-size:var(--ep-role-list-title-size);font-weight:var(--ep-weight-role-list-title);line-height:var(--ep-leading-role-list-title);letter-spacing:var(--ep-tracking-normal)}
+.details-cue,.details-guide{font-size:var(--ep-role-body-size);font-weight:var(--ep-weight-role-body);line-height:var(--ep-leading-role-body);letter-spacing:var(--ep-tracking-normal)}
+.plan-alternate,.plan-move-row>.plan-alternate,.ep-move-secondary .plan-alternate,.plan-move-item button,.journal-log-actions .journal-quiet,.journal-type-switch button,.plan-insight-copy{font-size:var(--ep-role-action-size);font-weight:var(--ep-weight-role-action);line-height:var(--ep-leading-role-action);letter-spacing:var(--ep-tracking-normal)}
+.journal-history-meta,.plan-move-label small,.journal-history-group .ep-list-count,.easy-page-subtitle,.health-status,.health-metric .health-status,#details-id{font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-meta);line-height:var(--ep-leading-role-meta);letter-spacing:var(--ep-tracking-normal)}
+.view-switch button,.app>.view-switch button{font-size:var(--ep-role-nav-size);font-weight:var(--ep-weight-role-nav);line-height:var(--ep-leading-role-nav);letter-spacing:var(--ep-tracking-normal)}
+.journal-tabs button,.easy-training-tabs button{font-size:var(--ep-role-tab-size);font-weight:var(--ep-weight-role-tab);line-height:var(--ep-leading-role-tab);letter-spacing:var(--ep-tracking-normal)}
+.plan-week-char{font-size:var(--ep-role-week-day-size);font-weight:var(--ep-weight-role-week-day);line-height:var(--ep-leading-role-week-day);letter-spacing:var(--ep-tracking-normal)}
+.plan-week-sub{font-size:var(--ep-role-week-caption-size);font-weight:var(--ep-weight-role-week-caption);line-height:var(--ep-leading-role-week-caption);letter-spacing:var(--ep-tracking-normal)}
+.health-number{font-size:var(--ep-role-metric-size);font-weight:var(--ep-weight-role-metric);line-height:var(--ep-leading-role-metric);letter-spacing:var(--ep-tracking-normal)}
+.health-secondary-metrics .health-number,.easy-week-stat strong{font-size:var(--ep-role-metric-small-size);font-weight:var(--ep-weight-role-metric-small);line-height:var(--ep-leading-role-metric-small);letter-spacing:var(--ep-tracking-normal)}
+.journal-plusminus input,.health-water-count{font-size:var(--ep-role-metric-input-size);font-weight:var(--ep-weight-role-metric-input);line-height:var(--ep-leading-role-metric-input);letter-spacing:var(--ep-tracking-normal)}
+.health-metric[data-empty=true] .health-number{font-size:var(--ep-role-metric-empty-size);font-weight:var(--ep-weight-role-metric-empty);line-height:var(--ep-leading-role-metric-empty);letter-spacing:var(--ep-tracking-normal)}
+.health-chart,.journal-trend-chart{font-size:var(--ep-role-chart-axis-size);font-weight:var(--ep-weight-role-chart-axis);line-height:var(--ep-leading-role-chart-axis);letter-spacing:var(--ep-tracking-normal)}
+.easy-sync-summary{font-size:var(--ep-role-status-size);font-weight:var(--ep-weight-role-status);line-height:var(--ep-leading-role-status);letter-spacing:var(--ep-tracking-normal)}
+.journal-person-dock .journal-profile-choices button,.easy-person-avatar{font-size:var(--ep-role-profile-size);font-weight:var(--ep-weight-role-profile);line-height:var(--ep-leading-role-profile);letter-spacing:var(--ep-tracking-normal)}
+.journal-field label{font-size:var(--ep-role-label-size);font-weight:var(--ep-weight-role-label);line-height:var(--ep-leading-role-label);letter-spacing:var(--ep-tracking-normal)}
+.plan-group-label,.journal-picker-group h3{font-size:var(--ep-role-group-label-size);font-weight:var(--ep-weight-role-group-label);line-height:var(--ep-leading-role-group-label);letter-spacing:var(--ep-tracking-normal)}
+#view-map{font-size:var(--ep-role-compact-action-size);font-weight:var(--ep-weight-role-compact-action);line-height:var(--ep-leading-role-compact-action);letter-spacing:var(--ep-tracking-normal)}
+.health-metric small{font-size:var(--ep-role-unit-size);font-weight:var(--ep-weight-role-unit);line-height:var(--ep-leading-role-unit);letter-spacing:var(--ep-tracking-normal)}
+.calendar-marker{font-size:var(--ep-role-calendar-marker-size);font-weight:var(--ep-weight-role-calendar-marker);line-height:var(--ep-leading-role-calendar-marker);letter-spacing:var(--ep-tracking-normal)}
+/* Selected controls */
+.app>.view-switch button[aria-pressed=true],.easy-training-tabs button[aria-pressed=true],.journal-tabs button[aria-pressed=true]{font-weight:var(--ep-weight-semibold)}
+/* Large text adaptation: normal-size shell scroll ownership is unchanged. */
+html[data-ep-large-type=true],html[data-ep-large-type=true] body{height:auto;min-height:100%;overflow:auto;overscroll-behavior:auto}
+html[data-ep-large-type=true] .app,html[data-ep-large-type=true] .app:has(.journal:not([hidden])){position:relative;inset:auto;height:auto;min-height:100dvh;max-height:none;overflow:visible}
+html[data-ep-large-type=true] .app>.main,html[data-ep-large-type=true] .journal,html[data-ep-large-type=true] .journal>.journal-scroll{height:auto;min-height:0;overflow:visible;flex:0 0 auto}
+html[data-ep-large-type=true] .journal>.journal-entry-dock{max-height:none;overflow:visible;position:static}
+html[data-ep-large-type=true] .app>.header,html[data-ep-large-type=true] .app>.view-switch,html[data-ep-large-type=true] .app>.journal-person-dock{position:static}
+html[data-ep-large-type=true] .plan-week-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+html[data-ep-large-type=true] .health-summary,html[data-ep-large-type=true] .health-fields,html[data-ep-large-type=true] #journal-data-overview,html[data-ep-large-type=true] .easy-week-grid,html[data-ep-large-type=true] .health-card #health-summary{grid-template-columns:minmax(0,1fr)}
+html[data-ep-large-type=true] .calendar-day{min-height:3em;padding:4px 0}
+html[data-ep-large-type=true] .plan-move-row .plan-move-tile{grid-template-columns:minmax(0,1fr)}
+html[data-ep-large-type=true] .plan-move-count{justify-self:start;text-align:start}
+html[data-ep-large-type=true] .journal-entry .journal-setup>.journal-mode-row,html[data-ep-large-type=true] .journal-entry .journal-setup>.journal-mode-options{flex-wrap:wrap}
+html[data-ep-large-type=true] .map-panel{min-height:60dvh}
+html[data-ep-large-type=true] .map-card{min-height:55dvh}
+html[data-ep-large-type=true] .stage{min-height:40dvh}
+html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
+.health-chart,.journal-trend-chart{max-width:100%;min-width:0;overflow:visible}
+#map[data-label-density=compact] [data-map-text-role=auxiliary],#map[data-label-density=compact] [data-map-text-role=structure]{opacity:0}
   </style>
 </head>
 <body>
@@ -1970,25 +2081,26 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 <svg xmlns="http://www.w3.org/2000/svg" class="floorplan-drawing" viewBox="0 0 1920 1145" role="img" aria-label="二楼健身房示意图">
 <title>二楼健身房 · 按训练部位编号</title>
 <style>
-  .floorplan-drawing text { font-family: Arial, "PingFang SC", "Microsoft YaHei", sans-serif; fill: #1b343c; }
+  .floorplan-drawing text { font-family: var(--ep-font-family, system-ui), "PingFang SC", sans-serif; fill: #1b343c; }
   .equipment { cursor: pointer; }
-  .equipment > text:first-of-type { font-weight: 700; }
+  .floorplan-drawing [data-map-text-role="code"] { font-weight: var(--ep-weight-semibold, 600); font-variant-numeric: tabular-nums; }
+  .floorplan-drawing [data-map-text-role="area"] { font-weight: var(--ep-weight-semibold, 600); }
   .equipment:focus-visible > rect { stroke: #005ac8; stroke-width: 5; }
 </style>
 <rect width="1920" height="1145" rx="8" fill="#fcfdfd" style="fill:var(--map-floor, #fcfdfd)"/>
 <g id="architecture">
 <path d="M30 65 V820 H500" stroke="#6b8190" stroke-width="10" fill="none"/>
-<text x="110" y="844" font-size="15" text-anchor="middle" style="fill:#1b343c">W02 底部实体墙</text>
-<text x="49" y="440" transform="rotate(-90 49 440)" text-anchor="middle" font-size="16">W01 最左侧实体墙</text>
+<text data-map-text-role="structure" x="110" y="844" font-size="15" text-anchor="middle" style="fill:#1b343c">W02 底部实体墙</text>
+<text data-map-text-role="structure" x="49" y="440" transform="rotate(-90 49 440)" text-anchor="middle" font-size="16">W01 最左侧实体墙</text>
 <path d="M30 65 H230 M625 65 H935 M985 65 H1295 M1345 65 H1820" stroke="#3177a3" stroke-width="10" fill="none"/>
 <path d="M230 65 H355 M575 65 H625 M935 65 V89 H985 V65 M1295 65 V89 H1345 V65" stroke="#6b8190" stroke-width="8" fill="none"/>
 <path d="M355 65 H575 M355 36 H575" stroke="#765ba1" stroke-width="8" fill="none"/>
-<text x="465" y="24" font-size="16" text-anchor="middle" style="fill:#765ba1">M02 顶部斜面镜</text>
-<text x="465" y="88" font-size="16" text-anchor="middle" style="fill:#765ba1">M01 镜墙</text>
-<text x="130" y="48" font-size="18" text-anchor="middle" style="fill:#3177a3">WIN01 窗户</text>
-<text x="780" y="48" font-size="18" text-anchor="middle" style="fill:#3177a3">WIN02 落地窗</text>
-<text x="1140" y="48" font-size="18" text-anchor="middle" style="fill:#3177a3">WIN03 落地窗</text>
-<text x="1582" y="48" font-size="18" text-anchor="middle" style="fill:#3177a3">WIN04 落地窗</text>
+<text data-map-text-role="structure" x="465" y="24" font-size="16" text-anchor="middle" style="fill:#765ba1">M02 顶部斜面镜</text>
+<text data-map-text-role="structure" x="465" y="88" font-size="16" text-anchor="middle" style="fill:#765ba1">M01 镜墙</text>
+<text data-map-text-role="structure" x="130" y="48" font-size="18" text-anchor="middle" style="fill:#3177a3">WIN01 窗户</text>
+<text data-map-text-role="structure" x="780" y="48" font-size="18" text-anchor="middle" style="fill:#3177a3">WIN02 落地窗</text>
+<text data-map-text-role="structure" x="1140" y="48" font-size="18" text-anchor="middle" style="fill:#3177a3">WIN03 落地窗</text>
+<text data-map-text-role="structure" x="1582" y="48" font-size="18" text-anchor="middle" style="fill:#3177a3">WIN04 落地窗</text>
 <path d="M710 56 V74" stroke="#8cb9d0" stroke-width="4" fill="none"/>
 <path d="M820 56 V74" stroke="#8cb9d0" stroke-width="4" fill="none"/>
 <path d="M1080 56 V74" stroke="#8cb9d0" stroke-width="4" fill="none"/>
@@ -1999,44 +2111,44 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 <path d="M1760 56 V74" stroke="#8cb9d0" stroke-width="4" fill="none"/>
 <rect x="580" y="61" width="40" height="33" rx="4" fill="#dce5e9" stroke="#6b8190" stroke-width="2"/>
 <rect x="575" y="104" width="50" height="31" rx="4" fill="#fae7e5" stroke="#b64d4d" stroke-width="2"/>
-<text x="600" y="125" font-size="15" text-anchor="middle" style="fill:#1b343c">FH01</text>
+<text data-map-text-role="structure" x="600" y="125" font-size="15" text-anchor="middle" style="fill:#1b343c">FH01</text>
 <path d="M600 138 V441" stroke="#896c42" stroke-width="1.5" fill="none" stroke-dasharray="5 6"/>
 <rect x="935" y="104" width="50" height="31" rx="4" fill="#fae7e5" stroke="#b64d4d" stroke-width="2"/>
-<text x="960" y="125" font-size="15" text-anchor="middle" style="fill:#1b343c">FH02</text>
+<text data-map-text-role="structure" x="960" y="125" font-size="15" text-anchor="middle" style="fill:#1b343c">FH02</text>
 <path d="M960 138 V441" stroke="#896c42" stroke-width="1.5" fill="none" stroke-dasharray="5 6"/>
 <rect x="1295" y="104" width="50" height="31" rx="4" fill="#fae7e5" stroke="#b64d4d" stroke-width="2"/>
-<text x="1320" y="125" font-size="15" text-anchor="middle" style="fill:#1b343c">FH03</text>
+<text data-map-text-role="structure" x="1320" y="125" font-size="15" text-anchor="middle" style="fill:#1b343c">FH03</text>
 <path d="M1320 138 V441" stroke="#896c42" stroke-width="1.5" fill="none" stroke-dasharray="5 6"/>
-<text x="990" y="122" font-size="12" text-anchor="start" style="fill:#1b343c">遥控器盒</text>
-<text x="1320" y="43" font-size="13" text-anchor="middle" style="fill:#6b8190">W03 墙垛</text>
+<text data-map-text-role="name" x="990" y="122" font-size="12" text-anchor="start" style="fill:#1b343c">遥控器盒</text>
+<text data-map-text-role="structure" x="1320" y="43" font-size="13" text-anchor="middle" style="fill:#6b8190">W03 墙垛</text>
 <rect x="1820" y="65" width="62" height="72" rx="4" fill="#dce5e9" stroke="#6b8190" stroke-width="2"/>
-<text x="1851" y="95" font-size="15" text-anchor="middle" style="fill:#1b343c">W04</text>
-<text x="1851" y="116" font-size="13" text-anchor="middle" style="fill:#1b343c">墙垛</text>
+<text data-map-text-role="structure" x="1851" y="95" font-size="15" text-anchor="middle" style="fill:#1b343c">W04</text>
+<text data-map-text-role="name" x="1851" y="116" font-size="13" text-anchor="middle" style="fill:#1b343c">墙垛</text>
 <path d="M1882 65 H1890 V155" stroke="#986422" stroke-width="4" fill="none" stroke-dasharray="6 5"/>
 <path d="M1890 155 V470 H1872 V510 H1890 V820" stroke="#6b8190" stroke-width="9" fill="none"/>
 <path d="M1890 820 V1080" stroke="#986422" stroke-width="5" fill="none" stroke-dasharray="6 5"/>
-<text x="1908" y="330" transform="rotate(90 1908 330)" font-size="16" text-anchor="middle">W05 实体墙</text>
-<text x="1860" y="499" font-size="12" text-anchor="end" style="fill:#1b343c">W06</text>
-<text x="1875" y="847" font-size="12" text-anchor="end" style="fill:#986422">W07</text>
+<text data-map-text-role="structure" x="1908" y="330" transform="rotate(90 1908 330)" font-size="16" text-anchor="middle">W05 实体墙</text>
+<text data-map-text-role="structure" x="1860" y="499" font-size="12" text-anchor="end" style="fill:#1b343c">W06</text>
+<text data-map-text-role="structure" x="1875" y="847" font-size="12" text-anchor="end" style="fill:#986422">W07</text>
 <rect x="1850" y="151" width="32" height="39" rx="4" fill="#dce5e9" stroke="#6b8190" stroke-width="2"/>
-<text x="1866" y="167" font-size="9" text-anchor="middle" style="fill:#1b343c">BIN01</text>
-<text x="1866" y="181" font-size="10" text-anchor="middle" style="fill:#1b343c">垃圾桶</text>
+<text data-map-text-role="auxiliary" x="1866" y="167" font-size="9" text-anchor="middle" style="fill:#1b343c">BIN01</text>
+<text data-map-text-role="auxiliary" x="1866" y="181" font-size="10" text-anchor="middle" style="fill:#1b343c">垃圾桶</text>
 <rect x="206" y="475" width="28" height="64" rx="4" fill="#d7e0e4" stroke="#657c89" stroke-width="2"/>
-<text x="220" y="514" font-size="20" text-anchor="middle" style="fill:#1b343c">1</text>
-<text x="220" y="459" font-size="12" text-anchor="middle" style="fill:#1b343c">蓝毛巾</text>
+<text data-map-text-role="area" x="220" y="514" font-size="20" text-anchor="middle" style="fill:#1b343c">1</text>
+<text data-map-text-role="name" x="220" y="459" font-size="12" text-anchor="middle" style="fill:#1b343c">蓝毛巾</text>
 <rect x="586" y="475" width="28" height="64" rx="4" fill="#d7e0e4" stroke="#657c89" stroke-width="2"/>
-<text x="600" y="514" font-size="20" text-anchor="middle" style="fill:#1b343c">2</text>
-<text x="600" y="459" font-size="12" text-anchor="middle" style="fill:#1b343c">②号柱</text>
+<text data-map-text-role="area" x="600" y="514" font-size="20" text-anchor="middle" style="fill:#1b343c">2</text>
+<text data-map-text-role="name" x="600" y="459" font-size="12" text-anchor="middle" style="fill:#1b343c">②号柱</text>
 <rect x="946" y="475" width="28" height="64" rx="4" fill="#d7e0e4" stroke="#657c89" stroke-width="2"/>
-<text x="960" y="514" font-size="20" text-anchor="middle" style="fill:#1b343c">3</text>
-<text x="960" y="459" font-size="12" text-anchor="middle" style="fill:#1b343c">臀桥旁</text>
+<text data-map-text-role="area" x="960" y="514" font-size="20" text-anchor="middle" style="fill:#1b343c">3</text>
+<text data-map-text-role="name" x="960" y="459" font-size="12" text-anchor="middle" style="fill:#1b343c">臀桥旁</text>
 <rect x="1306" y="475" width="28" height="64" rx="4" fill="#d7e0e4" stroke="#657c89" stroke-width="2"/>
-<text x="1320" y="514" font-size="20" text-anchor="middle" style="fill:#1b343c">4</text>
-<text x="1320" y="459" font-size="12" text-anchor="middle" style="fill:#1b343c">紫毛巾</text>
+<text data-map-text-role="area" x="1320" y="514" font-size="20" text-anchor="middle" style="fill:#1b343c">4</text>
+<text data-map-text-role="name" x="1320" y="459" font-size="12" text-anchor="middle" style="fill:#1b343c">紫毛巾</text>
 <rect x="1862" y="425" width="24" height="25" rx="4" fill="#dce5e9" stroke="#6b8190" stroke-width="2"/>
-<text x="1874" y="442" font-size="8" text-anchor="middle" style="fill:#1b343c">ELE01</text>
+<text data-map-text-role="auxiliary" x="1874" y="442" font-size="8" text-anchor="middle" style="fill:#1b343c">ELE01</text>
 <rect x="1862" y="457" width="24" height="25" rx="4" fill="#dce5e9" stroke="#6b8190" stroke-width="2"/>
-<text x="1874" y="474" font-size="8" text-anchor="middle" style="fill:#1b343c">ELE02</text>
+<text data-map-text-role="auxiliary" x="1874" y="474" font-size="8" text-anchor="middle" style="fill:#1b343c">ELE02</text>
 <path d="M500 820 H900" stroke="#3177a3" stroke-width="6" fill="none"/>
 <rect x="500" y="830" width="400" height="95" rx="4" fill="#f0f3f4" stroke="#986422" stroke-width="2" stroke-dasharray="6 5"/>
 <path d="M508 838 V917" stroke="#98aab6" stroke-width="1" fill="none"/>
@@ -2065,7 +2177,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 <path d="M876 838 V917" stroke="#98aab6" stroke-width="1" fill="none"/>
 <path d="M892 838 V917" stroke="#98aab6" stroke-width="1" fill="none"/>
 <rect x="590" y="861.5" width="220" height="32" rx="4" fill="#edf2f5" stroke="#8295a1" stroke-width="1"/>
-<text x="700" y="883.5" font-size="16" text-anchor="middle" style="fill:#1b343c">ST01 楼梯开口</text>
+<text data-map-text-role="name" x="700" y="883.5" font-size="16" text-anchor="middle" style="fill:#1b343c">ST01 楼梯开口</text>
 <rect x="500" y="940" width="400" height="140" rx="4" fill="#f0f3f4" stroke="#986422" stroke-width="2" stroke-dasharray="6 5"/>
 <path d="M508 948 V1072" stroke="#98aab6" stroke-width="1" fill="none"/>
 <path d="M524 948 V1072" stroke="#98aab6" stroke-width="1" fill="none"/>
@@ -2093,247 +2205,247 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 <path d="M876 948 V1072" stroke="#98aab6" stroke-width="1" fill="none"/>
 <path d="M892 948 V1072" stroke="#98aab6" stroke-width="1" fill="none"/>
 <rect x="590" y="994.0" width="220" height="32" rx="4" fill="#edf2f5" stroke="#8295a1" stroke-width="1"/>
-<text x="700" y="1016.0" font-size="16" text-anchor="middle" style="fill:#1b343c">下层楼梯投影</text>
+<text data-map-text-role="name" x="700" y="1016.0" font-size="16" text-anchor="middle" style="fill:#1b343c">下层楼梯投影</text>
 <path d="M915 838 V912 M908 904 L915 912 L922 904 M938 912 V838 M931 846 L938 838 L945 846" stroke="#37896c" stroke-width="2.5" fill="none"/>
-<text x="950" y="871" font-size="13" text-anchor="start" style="fill:#377a64">上下楼口</text>
+<text data-map-text-role="name" x="950" y="871" font-size="13" text-anchor="start" style="fill:#377a64">上下楼口</text>
 <path d="M900 940 V1080" stroke="#3177a3" stroke-width="5" fill="none" stroke-dasharray="7 4"/>
 <path d="M900 1080 H1035" stroke="#6b8190" stroke-width="9" fill="none"/>
-<text x="966" y="1103" font-size="13" text-anchor="middle" style="fill:#1b343c">W08 实体墙</text>
+<text data-map-text-role="structure" x="966" y="1103" font-size="13" text-anchor="middle" style="fill:#1b343c">W08 实体墙</text>
 <path d="M1035 1080 H1875 M1035 1098 H1875" stroke="#765ba1" stroke-width="8" fill="none"/>
-<text x="1455" y="1121" font-size="17" text-anchor="middle" style="fill:#765ba1">M03 大镜墙 / M04 顶部斜面镜</text>
+<text data-map-text-role="structure" x="1455" y="1121" font-size="17" text-anchor="middle" style="fill:#765ba1">M03 大镜墙 / M04 顶部斜面镜</text>
 <circle cx="1878" cy="1070" r="6" fill="#6b8190"/>
-<text x="1867" y="1061" font-size="11" text-anchor="end" style="fill:#1b343c">监控／音箱</text>
+<text data-map-text-role="auxiliary" x="1867" y="1061" font-size="11" text-anchor="end" style="fill:#1b343c">监控／音箱</text>
 </g>
 <g id="eq-09" class="equipment" data-code="A01" data-legacy="09" tabindex="0" role="button" aria-label="A01 腹部举腿机"><title>A01 腹部举腿机（原09）</title>
 <rect x="57.5" y="155.0" width="105.0" height="110.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text x="110.0" y="202.0" font-size="22" text-anchor="middle" style="fill:#1b343c">A01</text>
-<text x="110.0" y="226.0" font-size="14" text-anchor="middle" style="fill:#1b343c">腹部举腿机</text>
+<text data-map-text-role="code" x="110.0" y="202.0" font-size="22" text-anchor="middle" style="fill:#1b343c">A01</text>
+<text data-map-text-role="name" x="110.0" y="226.0" font-size="14" text-anchor="middle" style="fill:#1b343c">腹部举腿机</text>
 </g>
 <g id="eq-08" class="equipment" data-code="A02" data-legacy="08" tabindex="0" role="button" aria-label="A02 胸托划船机"><title>A02 胸托划船机（原08）</title>
 <rect x="360.0" y="155.0" width="100.0" height="110.0" rx="4" fill="#fcf0d8" stroke="#986422" stroke-width="2" stroke-dasharray="6 4"/>
-<text x="410.0" y="202.0" font-size="22" text-anchor="middle" style="fill:#1b343c">A02</text>
-<text x="410.0" y="226.0" font-size="13" text-anchor="middle" style="fill:#1b343c">胸托划船机</text>
+<text data-map-text-role="code" x="410.0" y="202.0" font-size="22" text-anchor="middle" style="fill:#1b343c">A02</text>
+<text data-map-text-role="name" x="410.0" y="226.0" font-size="13" text-anchor="middle" style="fill:#1b343c">胸托划船机</text>
 </g>
 <g id="eq-07" class="equipment" data-code="A03" data-legacy="07" tabindex="0" role="button" aria-label="A03 二头弯举机"><title>A03 二头弯举机（原07）</title>
 <rect x="482.5" y="155.0" width="95.0" height="110.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text x="530.0" y="202.0" font-size="22" text-anchor="middle" style="fill:#1b343c">A03</text>
-<text x="530.0" y="226.0" font-size="14" text-anchor="middle" style="fill:#1b343c">二头弯举机</text>
+<text data-map-text-role="code" x="530.0" y="202.0" font-size="22" text-anchor="middle" style="fill:#1b343c">A03</text>
+<text data-map-text-role="name" x="530.0" y="226.0" font-size="14" text-anchor="middle" style="fill:#1b343c">二头弯举机</text>
 </g>
 <g id="eq-10" class="equipment" data-code="A04" data-legacy="10" tabindex="0" role="button" aria-label="A04 红色推胸机"><title>A04 红色推胸机（原10）</title>
 <rect x="55.0" y="300.0" width="110.0" height="110.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
 <path d="M63.0 309.0 H157.0" stroke="#ce5046" stroke-width="5" fill="none"/>
-<text x="110.0" y="347.0" font-size="22" text-anchor="middle" style="fill:#1b343c">A04</text>
-<text x="110.0" y="371.0" font-size="14" text-anchor="middle" style="fill:#1b343c">红色推胸机</text>
+<text data-map-text-role="code" x="110.0" y="347.0" font-size="22" text-anchor="middle" style="fill:#1b343c">A04</text>
+<text data-map-text-role="name" x="110.0" y="371.0" font-size="14" text-anchor="middle" style="fill:#1b343c">红色推胸机</text>
 </g>
 <g id="eq-10b" class="equipment" data-code="A05" data-legacy="10B" tabindex="0" role="button" aria-label="A05 红色挂片式胸托划船机"><title>A05 红色挂片式胸托划船机（原10B）</title>
 <rect x="255.0" y="300.0" width="110.0" height="110.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
 <path d="M263.0 309.0 H357.0" stroke="#ce5046" stroke-width="5" fill="none"/>
-<text x="310.0" y="347.0" font-size="22" text-anchor="middle" style="fill:#1b343c">A05</text>
-<text x="310.0" y="371.0" font-size="14" text-anchor="middle" style="fill:#1b343c">红色胸托划船</text>
+<text data-map-text-role="code" x="310.0" y="347.0" font-size="22" text-anchor="middle" style="fill:#1b343c">A05</text>
+<text data-map-text-role="name" x="310.0" y="371.0" font-size="14" text-anchor="middle" style="fill:#1b343c">红色胸托划船</text>
 </g>
 <g id="eq-11" class="equipment" data-code="A06" data-legacy="11" tabindex="0" role="button" aria-label="A06 推肩机"><title>A06 推肩机（原11）</title>
 <rect x="377.5" y="300.0" width="105.0" height="110.0" rx="4" fill="#fcf0d8" stroke="#986422" stroke-width="2" stroke-dasharray="6 4"/>
-<text x="430.0" y="347.0" font-size="22" text-anchor="middle" style="fill:#1b343c">A06</text>
-<text x="430.0" y="371.0" font-size="14" text-anchor="middle" style="fill:#1b343c">推肩机</text>
+<text data-map-text-role="code" x="430.0" y="347.0" font-size="22" text-anchor="middle" style="fill:#1b343c">A06</text>
+<text data-map-text-role="name" x="430.0" y="371.0" font-size="14" text-anchor="middle" style="fill:#1b343c">推肩机</text>
 </g>
 <g id="eq-41" class="equipment" data-code="A07" data-legacy="41" tabindex="0" role="button" aria-label="A07 俯卧腿弯举机"><title>A07 俯卧腿弯举机（原41）</title>
 <rect x="55.0" y="450.0" width="110.0" height="115.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text x="110.0" y="499.5" font-size="22" text-anchor="middle" style="fill:#1b343c">A07</text>
-<text x="110.0" y="523.5" font-size="14" text-anchor="middle" style="fill:#1b343c">俯卧腿弯举</text>
+<text data-map-text-role="code" x="110.0" y="499.5" font-size="22" text-anchor="middle" style="fill:#1b343c">A07</text>
+<text data-map-text-role="name" x="110.0" y="523.5" font-size="14" text-anchor="middle" style="fill:#1b343c">俯卧腿弯举</text>
 </g>
 <g id="eq-42" class="equipment" data-code="A08" data-legacy="42" tabindex="0" role="button" aria-label="A08 胸托划船机"><title>A08 胸托划船机（原42）</title>
 <rect x="257.5" y="450.0" width="105.0" height="115.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text x="310.0" y="499.5" font-size="22" text-anchor="middle" style="fill:#1b343c">A08</text>
-<text x="310.0" y="523.5" font-size="14" text-anchor="middle" style="fill:#1b343c">胸托划船机</text>
+<text data-map-text-role="code" x="310.0" y="499.5" font-size="22" text-anchor="middle" style="fill:#1b343c">A08</text>
+<text data-map-text-role="name" x="310.0" y="523.5" font-size="14" text-anchor="middle" style="fill:#1b343c">胸托划船机</text>
 </g>
 <g id="eq-43" class="equipment" data-code="A09" data-legacy="43" tabindex="0" role="button" aria-label="A09 坐姿推胸机"><title>A09 坐姿推胸机（原43）</title>
 <rect x="377.5" y="450.0" width="105.0" height="115.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text x="430.0" y="499.5" font-size="22" text-anchor="middle" style="fill:#1b343c">A09</text>
-<text x="430.0" y="523.5" font-size="14" text-anchor="middle" style="fill:#1b343c">坐姿推胸机</text>
+<text data-map-text-role="code" x="430.0" y="499.5" font-size="22" text-anchor="middle" style="fill:#1b343c">A09</text>
+<text data-map-text-role="name" x="430.0" y="523.5" font-size="14" text-anchor="middle" style="fill:#1b343c">坐姿推胸机</text>
 </g>
 <g id="eq-02" class="equipment" data-code="A10" data-legacy="02" tabindex="0" role="button" aria-label="A10 过顶臂屈伸机"><title>A10 过顶臂屈伸机（原02）</title>
 <rect x="500.0" y="450.0" width="80.0" height="115.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text x="540.0" y="499.5" font-size="22" text-anchor="middle" style="fill:#1b343c">A10</text>
-<text x="540.0" y="523.5" font-size="13" text-anchor="middle" style="fill:#1b343c">过顶臂屈伸</text>
+<text data-map-text-role="code" x="540.0" y="499.5" font-size="22" text-anchor="middle" style="fill:#1b343c">A10</text>
+<text data-map-text-role="name" x="540.0" y="523.5" font-size="13" text-anchor="middle" style="fill:#1b343c">过顶臂屈伸</text>
 </g>
 <g id="eq-12" class="equipment" data-code="B01" data-legacy="12" tabindex="0" role="button" aria-label="B01 提踵机"><title>B01 提踵机（原12）</title>
 <rect x="630.0" y="155.0" width="90.0" height="115.0" rx="4" fill="#fcf0d8" stroke="#986422" stroke-width="2" stroke-dasharray="6 4"/>
-<text x="675.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#1b343c">B01</text>
-<text x="675.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#1b343c">提踵机</text>
+<text data-map-text-role="code" x="675.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#1b343c">B01</text>
+<text data-map-text-role="name" x="675.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#1b343c">提踵机</text>
 </g>
 <g id="eq-03" class="equipment" data-code="B02" data-legacy="03" tabindex="0" role="button" aria-label="B02 综合训练器"><title>B02 综合训练器（原03）</title>
 <rect x="627.0" y="450.0" width="306.0" height="155.0" rx="4" fill="#edf6f1" stroke="#377a64" stroke-width="2"/>
-<text x="780.0" y="469" font-size="16" text-anchor="middle" style="fill:#377a64">B02 综合训练器</text>
+<text data-map-text-role="code" x="780.0" y="469" font-size="16" text-anchor="middle" style="fill:#377a64">B02 综合训练器</text>
 <rect x="728" y="480" width="58" height="45" rx="4" fill="#8295a1" stroke="#6b8190" stroke-width="2"/>
-<text x="757" y="508" font-size="12" text-anchor="middle" style="fill:#1b343c">配重塔</text>
+<text data-map-text-role="structure" x="757" y="508" font-size="12" text-anchor="middle" style="fill:#1b343c">配重塔</text>
 <path d="M709 502 H728 M786 502 H823 M757 525 V550" stroke="#377a64" stroke-width="3" fill="none"/>
 </g>
 <g id="eq-03b" class="equipment" data-code="B02-1" data-legacy="03B" tabindex="0" role="button" aria-label="B02-1 坐姿绳索划船"><title>B02-1 坐姿绳索划船（原03B）</title>
 <rect x="633.0" y="480.0" width="76.0" height="43.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text x="671.0" y="497.0" font-size="12" text-anchor="middle" style="fill:#1b343c">B02-1</text>
-<text x="671.0" y="513.0" font-size="12" text-anchor="middle" style="fill:#1b343c">划船</text>
+<text data-map-text-role="code" x="671.0" y="497.0" font-size="12" text-anchor="middle" style="fill:#1b343c">B02-1</text>
+<text data-map-text-role="name" x="671.0" y="513.0" font-size="12" text-anchor="middle" style="fill:#1b343c">划船</text>
 </g>
 <g id="eq-03a-1" class="equipment" data-code="B02-2" data-legacy="03A-1" tabindex="0" role="button" aria-label="B02-2 高位下拉（楼梯侧）"><title>B02-2 高位下拉（楼梯侧）（原03A-1）</title>
 <rect x="715.0" y="550.0" width="84.0" height="43.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text x="757.0" y="567.0" font-size="12" text-anchor="middle" style="fill:#1b343c">B02-2</text>
-<text x="757.0" y="583.0" font-size="12" text-anchor="middle" style="fill:#1b343c">下拉</text>
+<text data-map-text-role="code" x="757.0" y="567.0" font-size="12" text-anchor="middle" style="fill:#1b343c">B02-2</text>
+<text data-map-text-role="name" x="757.0" y="583.0" font-size="12" text-anchor="middle" style="fill:#1b343c">下拉</text>
 </g>
 <g id="eq-03a-2" class="equipment" data-code="B02-3" data-legacy="03A-2" tabindex="0" role="button" aria-label="B02-3 高位下拉（③柱侧）"><title>B02-3 高位下拉（③柱侧）（原03A-2）</title>
 <rect x="822.5" y="480.0" width="103.0" height="43.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text x="874.0" y="497.0" font-size="12" text-anchor="middle" style="fill:#1b343c">B02-3</text>
-<text x="874.0" y="513.0" font-size="12" text-anchor="middle" style="fill:#1b343c">下拉</text>
+<text data-map-text-role="code" x="874.0" y="497.0" font-size="12" text-anchor="middle" style="fill:#1b343c">B02-3</text>
+<text data-map-text-role="name" x="874.0" y="513.0" font-size="12" text-anchor="middle" style="fill:#1b343c">下拉</text>
 </g>
 <g id="eq-03d" class="equipment" data-code="B02-4" data-legacy="03D" tabindex="0" role="button" aria-label="B02-4 双端绳索及引体向上"><title>B02-4 双端绳索及引体向上（原03D）</title>
 <rect x="738.0" y="155.0" width="38.0" height="292.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
 <path d="M757 165 V450" stroke="#377a64" stroke-width="4" fill="none"/>
 <rect x="731" y="165" width="52" height="25" rx="4" fill="#c5e3d5" stroke="#377a64" stroke-width="2"/>
-<text x="757" y="182" font-size="11" text-anchor="middle" style="fill:#1b343c">绳索端</text>
+<text data-map-text-role="structure" x="757" y="182" font-size="11" text-anchor="middle" style="fill:#1b343c">绳索端</text>
 <rect x="731" y="404" width="52" height="25" rx="4" fill="#c5e3d5" stroke="#377a64" stroke-width="2"/>
-<text x="757" y="421" font-size="11" text-anchor="middle" style="fill:#1b343c">绳索端</text>
+<text data-map-text-role="structure" x="757" y="421" font-size="11" text-anchor="middle" style="fill:#1b343c">绳索端</text>
 <rect x="719" y="286" width="76" height="50" rx="4" fill="#c5e3d5" stroke="#377a64" stroke-width="2"/>
-<text x="757" y="306" font-size="15" text-anchor="middle" style="fill:#1b343c">B02-4</text>
-<text x="757" y="324" font-size="12" text-anchor="middle" style="fill:#1b343c">引体向上</text>
+<text data-map-text-role="code" x="757" y="306" font-size="15" text-anchor="middle" style="fill:#1b343c">B02-4</text>
+<text data-map-text-role="name" x="757" y="324" font-size="12" text-anchor="middle" style="fill:#1b343c">引体向上</text>
 </g>
 <g id="eq-13" class="equipment" data-code="B03" data-legacy="13" tabindex="0" role="button" aria-label="B03 胸托划船机"><title>B03 胸托划船机（原13）</title>
 <rect x="782.5" y="155.0" width="85.0" height="115.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text x="825.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#1b343c">B03</text>
-<text x="825.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#1b343c">胸托划船机</text>
+<text data-map-text-role="code" x="825.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#1b343c">B03</text>
+<text data-map-text-role="name" x="825.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#1b343c">胸托划船机</text>
 </g>
 <g id="eq-14" class="equipment" data-code="B04" data-legacy="14" tabindex="0" role="button" aria-label="B04 辅助引体向上机"><title>B04 辅助引体向上机（原14）</title>
 <rect x="878.0" y="155.0" width="80.0" height="115.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text x="918.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#1b343c">B04</text>
-<text x="918.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#1b343c">辅助引体</text>
+<text data-map-text-role="code" x="918.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#1b343c">B04</text>
+<text data-map-text-role="name" x="918.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#1b343c">辅助引体</text>
 </g>
 <g id="eq-15" class="equipment" data-code="B05" data-legacy="15" tabindex="0" role="button" aria-label="B05 坐姿腿弯举机"><title>B05 坐姿腿弯举机（原15）</title>
 <rect x="1005.0" y="155.0" width="110.0" height="115.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text x="1060.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#1b343c">B05</text>
-<text x="1060.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#1b343c">坐姿腿弯举机</text>
+<text data-map-text-role="code" x="1060.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#1b343c">B05</text>
+<text data-map-text-role="name" x="1060.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#1b343c">坐姿腿弯举机</text>
 </g>
 <g id="eq-17" class="equipment" data-code="B06" data-legacy="17" tabindex="0" role="button" aria-label="B06 坐姿推胸机"><title>B06 坐姿推胸机（原17）</title>
 <rect x="1127.5" y="155.0" width="105.0" height="115.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text x="1180.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#1b343c">B06</text>
-<text x="1180.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#1b343c">坐姿推胸机</text>
+<text data-map-text-role="code" x="1180.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#1b343c">B06</text>
+<text data-map-text-role="name" x="1180.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#1b343c">坐姿推胸机</text>
 </g>
 <g id="eq-21" class="equipment" data-code="B07" data-legacy="21" tabindex="0" role="button" aria-label="B07 髋内收外展机"><title>B07 髋内收外展机（原21）</title>
 <rect x="1243.0" y="155.0" width="90.0" height="115.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text x="1288.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#1b343c">B07</text>
-<text x="1288.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#1b343c">髋内收外展</text>
+<text data-map-text-role="code" x="1288.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#1b343c">B07</text>
+<text data-map-text-role="name" x="1288.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#1b343c">髋内收外展</text>
 </g>
 <g id="eq-22" class="equipment" data-code="C01" data-legacy="22" tabindex="0" role="button" aria-label="C01 分动下拉机"><title>C01 分动下拉机（原22）</title>
 <rect x="1347.5" y="155.0" width="125.0" height="115.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text x="1410.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#1b343c">C01</text>
-<text x="1410.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#1b343c">分动下拉机</text>
+<text data-map-text-role="code" x="1410.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#1b343c">C01</text>
+<text data-map-text-role="name" x="1410.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#1b343c">分动下拉机</text>
 </g>
 <g id="eq-24" class="equipment" data-code="C02" data-legacy="24" tabindex="0" role="button" aria-label="C02 宽握下拉机"><title>C02 宽握下拉机（原24）</title>
 <rect x="1562.5" y="155.0" width="125.0" height="115.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text x="1625.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#1b343c">C02</text>
-<text x="1625.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#1b343c">宽握下拉机</text>
+<text data-map-text-role="code" x="1625.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#1b343c">C02</text>
+<text data-map-text-role="name" x="1625.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#1b343c">宽握下拉机</text>
 </g>
 <g id="eq-25" class="equipment" data-code="C03" data-legacy="25" tabindex="0" role="button" aria-label="C03 T杠划船机"><title>C03 T杠划船机（原25）</title>
 <rect x="1750.0" y="155.0" width="100.0" height="115.0" rx="4" fill="#fcf0d8" stroke="#986422" stroke-width="2" stroke-dasharray="6 4"/>
-<text x="1800.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#1b343c">C03</text>
-<text x="1800.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#1b343c">T杠划船</text>
+<text data-map-text-role="code" x="1800.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#1b343c">C03</text>
+<text data-map-text-role="name" x="1800.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#1b343c">T杠划船</text>
 </g>
 <g id="eq-23" class="equipment" data-code="C04" data-legacy="23" tabindex="0" role="button" aria-label="C04 前置下拉机"><title>C04 前置下拉机（原23）</title>
 <rect x="1347.5" y="450.0" width="125.0" height="125.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text x="1410.0" y="504.5" font-size="22" text-anchor="middle" style="fill:#1b343c">C04</text>
-<text x="1410.0" y="528.5" font-size="14" text-anchor="middle" style="fill:#1b343c">前置下拉机</text>
+<text data-map-text-role="code" x="1410.0" y="504.5" font-size="22" text-anchor="middle" style="fill:#1b343c">C04</text>
+<text data-map-text-role="name" x="1410.0" y="528.5" font-size="14" text-anchor="middle" style="fill:#1b343c">前置下拉机</text>
 </g>
 <g id="eq-26" class="equipment" data-code="C05" data-legacy="26" tabindex="0" role="button" aria-label="C05 臀部推蹬机"><title>C05 臀部推蹬机（原26）</title>
 <rect x="1547.5" y="420.0" width="155.0" height="155.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text x="1625.0" y="489.5" font-size="22" text-anchor="middle" style="fill:#1b343c">C05</text>
-<text x="1625.0" y="513.5" font-size="14" text-anchor="middle" style="fill:#1b343c">臀部推蹬机</text>
+<text data-map-text-role="code" x="1625.0" y="489.5" font-size="22" text-anchor="middle" style="fill:#1b343c">C05</text>
+<text data-map-text-role="name" x="1625.0" y="513.5" font-size="14" text-anchor="middle" style="fill:#1b343c">臀部推蹬机</text>
 </g>
 <g id="eq-27" class="equipment" data-code="C06" data-legacy="27" tabindex="0" role="button" aria-label="C06 绳索划船机"><title>C06 绳索划船机（原27）</title>
 <rect x="1745.0" y="410.0" width="110.0" height="165.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text x="1800.0" y="484.5" font-size="22" text-anchor="middle" style="fill:#1b343c">C06</text>
-<text x="1800.0" y="508.5" font-size="14" text-anchor="middle" style="fill:#1b343c">绳索划船机</text>
+<text data-map-text-role="code" x="1800.0" y="484.5" font-size="22" text-anchor="middle" style="fill:#1b343c">C06</text>
+<text data-map-text-role="name" x="1800.0" y="508.5" font-size="14" text-anchor="middle" style="fill:#1b343c">绳索划船机</text>
 </g>
 <g id="eq-20" class="equipment" data-code="D01" data-legacy="20" tabindex="0" role="button" aria-label="D01 独立龙门架"><title>D01 独立龙门架（原20）</title>
 <rect x="255.0" y="680.0" width="110.0" height="120.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text x="310.0" y="732.0" font-size="22" text-anchor="middle" style="fill:#1b343c">D01</text>
-<text x="310.0" y="756.0" font-size="14" text-anchor="middle" style="fill:#1b343c">独立龙门架</text>
+<text data-map-text-role="code" x="310.0" y="732.0" font-size="22" text-anchor="middle" style="fill:#1b343c">D01</text>
+<text data-map-text-role="name" x="310.0" y="756.0" font-size="14" text-anchor="middle" style="fill:#1b343c">独立龙门架</text>
 </g>
 <g id="eq-01" class="equipment" data-code="D02" data-legacy="01" tabindex="0" role="button" aria-label="D02 分动下拉机"><title>D02 分动下拉机（原01）</title>
 <rect x="380.0" y="680.0" width="100.0" height="120.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text x="430.0" y="732.0" font-size="22" text-anchor="middle" style="fill:#1b343c">D02</text>
-<text x="430.0" y="756.0" font-size="14" text-anchor="middle" style="fill:#1b343c">分动下拉机</text>
+<text data-map-text-role="code" x="430.0" y="732.0" font-size="22" text-anchor="middle" style="fill:#1b343c">D02</text>
+<text data-map-text-role="name" x="430.0" y="756.0" font-size="14" text-anchor="middle" style="fill:#1b343c">分动下拉机</text>
 </g>
 <g id="eq-04" class="equipment" data-code="D03" data-legacy="04" tabindex="0" role="button" aria-label="D03 站姿侧平举机"><title>D03 站姿侧平举机（原04）</title>
 <rect x="502.5" y="680.0" width="115.0" height="120.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text x="560.0" y="732.0" font-size="22" text-anchor="middle" style="fill:#1b343c">D03</text>
-<text x="560.0" y="756.0" font-size="14" text-anchor="middle" style="fill:#1b343c">站姿侧平举</text>
+<text data-map-text-role="code" x="560.0" y="732.0" font-size="22" text-anchor="middle" style="fill:#1b343c">D03</text>
+<text data-map-text-role="name" x="560.0" y="756.0" font-size="14" text-anchor="middle" style="fill:#1b343c">站姿侧平举</text>
 </g>
 <g id="eq-05" class="equipment" data-code="D04" data-legacy="05" tabindex="0" role="button" aria-label="D04 蝴蝶夹胸／反向飞鸟机"><title>D04 蝴蝶夹胸／反向飞鸟机（原05）</title>
 <rect x="630.0" y="680.0" width="120.0" height="120.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text x="690.0" y="732.0" font-size="22" text-anchor="middle" style="fill:#1b343c">D04</text>
-<text x="690.0" y="756.0" font-size="14" text-anchor="middle" style="fill:#1b343c">夹胸／飞鸟</text>
+<text data-map-text-role="code" x="690.0" y="732.0" font-size="22" text-anchor="middle" style="fill:#1b343c">D04</text>
+<text data-map-text-role="name" x="690.0" y="756.0" font-size="14" text-anchor="middle" style="fill:#1b343c">夹胸／飞鸟</text>
 </g>
 <g id="eq-06" class="equipment" data-code="D05" data-legacy="06" tabindex="0" role="button" aria-label="D05 坐姿侧平举机"><title>D05 坐姿侧平举机（原06）</title>
 <rect x="767.5" y="680.0" width="115.0" height="120.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text x="825.0" y="732.0" font-size="22" text-anchor="middle" style="fill:#1b343c">D05</text>
-<text x="825.0" y="756.0" font-size="14" text-anchor="middle" style="fill:#1b343c">坐姿侧平举</text>
+<text data-map-text-role="code" x="825.0" y="732.0" font-size="22" text-anchor="middle" style="fill:#1b343c">D05</text>
+<text data-map-text-role="name" x="825.0" y="756.0" font-size="14" text-anchor="middle" style="fill:#1b343c">坐姿侧平举</text>
 </g>
 <g id="eq-38" class="equipment" data-code="E01" data-legacy="38" tabindex="0" role="button" aria-label="E01 腰带深蹲机"><title>E01 腰带深蹲机（原38）</title>
 <rect x="917.5" y="625.0" width="85.0" height="165.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text x="960.0" y="699.5" font-size="22" text-anchor="middle" style="fill:#1b343c">E01</text>
-<text x="960.0" y="723.5" font-size="14" text-anchor="middle" style="fill:#1b343c">腰带深蹲机</text>
+<text data-map-text-role="code" x="960.0" y="699.5" font-size="22" text-anchor="middle" style="fill:#1b343c">E01</text>
+<text data-map-text-role="name" x="960.0" y="723.5" font-size="14" text-anchor="middle" style="fill:#1b343c">腰带深蹲机</text>
 </g>
 <g id="eq-16" class="equipment" data-code="E02" data-legacy="16" tabindex="0" role="button" aria-label="E02 臀桥机"><title>E02 臀桥机（原16）</title>
 <rect x="995.0" y="450.0" width="130.0" height="120.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text x="1060.0" y="502.0" font-size="22" text-anchor="middle" style="fill:#1b343c">E02</text>
-<text x="1060.0" y="526.0" font-size="14" text-anchor="middle" style="fill:#1b343c">臀桥机</text>
+<text data-map-text-role="code" x="1060.0" y="502.0" font-size="22" text-anchor="middle" style="fill:#1b343c">E02</text>
+<text data-map-text-role="name" x="1060.0" y="526.0" font-size="14" text-anchor="middle" style="fill:#1b343c">臀桥机</text>
 </g>
 <g id="eq-18" class="equipment" data-code="E03" data-legacy="18" tabindex="0" role="button" aria-label="E03 臀部深蹲机"><title>E03 臀部深蹲机</title>
 <rect x="1137.5" y="450.0" width="105.0" height="120.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text x="1190.0" y="502.0" font-size="22" text-anchor="middle" style="fill:#1b343c">E03</text>
-<text x="1190.0" y="526.0" font-size="14" text-anchor="middle" style="fill:#1b343c">臀部深蹲机</text>
+<text data-map-text-role="code" x="1190.0" y="502.0" font-size="22" text-anchor="middle" style="fill:#1b343c">E03</text>
+<text data-map-text-role="name" x="1190.0" y="526.0" font-size="14" text-anchor="middle" style="fill:#1b343c">臀部深蹲机</text>
 </g>
 <g id="eq-37" class="equipment" data-code="E04" data-legacy="37" tabindex="0" role="button" aria-label="E04 哈克深蹲机"><title>E04 哈克深蹲机（原37）</title>
 <rect x="1007.5" y="625.0" width="105.0" height="145.0" rx="4" fill="#fcf0d8" stroke="#986422" stroke-width="2" stroke-dasharray="6 4"/>
-<text x="1060.0" y="689.5" font-size="22" text-anchor="middle" style="fill:#1b343c">E04</text>
-<text x="1060.0" y="713.5" font-size="14" text-anchor="middle" style="fill:#1b343c">哈克深蹲机</text>
+<text data-map-text-role="code" x="1060.0" y="689.5" font-size="22" text-anchor="middle" style="fill:#1b343c">E04</text>
+<text data-map-text-role="name" x="1060.0" y="713.5" font-size="14" text-anchor="middle" style="fill:#1b343c">哈克深蹲机</text>
 </g>
 <g id="eq-35" class="equipment" data-code="E05" data-legacy="35" tabindex="0" role="button" aria-label="E05 挂片夹胸机"><title>E05 挂片夹胸机（原35）</title>
 <rect x="1135.0" y="625.0" width="110.0" height="130.0" rx="4" fill="#fcf0d8" stroke="#986422" stroke-width="2" stroke-dasharray="6 4"/>
-<text x="1190.0" y="682.0" font-size="22" text-anchor="middle" style="fill:#1b343c">E05</text>
-<text x="1190.0" y="706.0" font-size="14" text-anchor="middle" style="fill:#1b343c">挂片夹胸机</text>
+<text data-map-text-role="code" x="1190.0" y="682.0" font-size="22" text-anchor="middle" style="fill:#1b343c">E05</text>
+<text data-map-text-role="name" x="1190.0" y="706.0" font-size="14" text-anchor="middle" style="fill:#1b343c">挂片夹胸机</text>
 </g>
 <g id="eq-34" class="equipment" data-code="E06" data-legacy="34" tabindex="0" role="button" aria-label="E06 坐姿推胸机"><title>E06 坐姿推胸机（原34）</title>
 <rect x="1265.0" y="625.0" width="110.0" height="130.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text x="1320.0" y="682.0" font-size="22" text-anchor="middle" style="fill:#1b343c">E06</text>
-<text x="1320.0" y="706.0" font-size="14" text-anchor="middle" style="fill:#1b343c">坐姿推胸机</text>
+<text data-map-text-role="code" x="1320.0" y="682.0" font-size="22" text-anchor="middle" style="fill:#1b343c">E06</text>
+<text data-map-text-role="name" x="1320.0" y="706.0" font-size="14" text-anchor="middle" style="fill:#1b343c">坐姿推胸机</text>
 </g>
 <g id="eq-29" class="equipment" data-code="F01" data-legacy="29" tabindex="0" role="button" aria-label="F01 室内侧杠铃卧推架"><title>F01 室内侧杠铃卧推架（原29）</title>
 <rect x="1407.5" y="625.0" width="165.0" height="140.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text x="1490.0" y="650.0" font-size="24" text-anchor="middle" style="fill:#1b343c">F01</text>
+<text data-map-text-role="code" x="1490.0" y="650.0" font-size="24" text-anchor="middle" style="fill:#1b343c">F01</text>
 <path d="M1424.5 680.0 H1555.5" stroke="#6b8190" stroke-width="5" fill="none"/>
 <rect x="1477.0" y="661.0" width="26" height="70" rx="4" fill="#6b8190" stroke="#6b8190" stroke-width="0"/>
-<text x="1490.0" y="753.0" font-size="14" text-anchor="middle" style="fill:#1b343c">卧推架</text>
+<text data-map-text-role="name" x="1490.0" y="753.0" font-size="14" text-anchor="middle" style="fill:#1b343c">卧推架</text>
 </g>
 <g id="eq-28" class="equipment" data-code="F02" data-legacy="28" tabindex="0" role="button" aria-label="F02 靠墙侧杠铃卧推架"><title>F02 靠墙侧杠铃卧推架（原28）</title>
 <rect x="1677.5" y="625.0" width="165.0" height="140.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text x="1760.0" y="650.0" font-size="24" text-anchor="middle" style="fill:#1b343c">F02</text>
+<text data-map-text-role="code" x="1760.0" y="650.0" font-size="24" text-anchor="middle" style="fill:#1b343c">F02</text>
 <path d="M1694.5 680.0 H1825.5" stroke="#6b8190" stroke-width="5" fill="none"/>
 <rect x="1747.0" y="661.0" width="26" height="70" rx="4" fill="#6b8190" stroke="#6b8190" stroke-width="0"/>
-<text x="1760.0" y="753.0" font-size="14" text-anchor="middle" style="fill:#1b343c">卧推架</text>
+<text data-map-text-role="name" x="1760.0" y="753.0" font-size="14" text-anchor="middle" style="fill:#1b343c">卧推架</text>
 </g>
 <g id="eq-r01" class="equipment" data-code="F03" data-legacy="R01" tabindex="0" role="button" aria-label="F03 竖式杠铃杆收纳架"><title>F03 竖式杠铃杆收纳架（原R01）</title>
 <rect x="1598.0" y="648.0" width="54.0" height="95.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text x="1625.0" y="666.0" font-size="15" text-anchor="middle" style="fill:#1b343c">F03</text>
+<text data-map-text-role="code" x="1625.0" y="666.0" font-size="15" text-anchor="middle" style="fill:#1b343c">F03</text>
 <circle cx="1611.0" cy="681.0" r="5" fill="#6b8190"/>
 <circle cx="1625.0" cy="681.0" r="5" fill="#6b8190"/>
 <circle cx="1639.0" cy="681.0" r="5" fill="#6b8190"/>
 <circle cx="1611.0" cy="696.0" r="5" fill="#6b8190"/>
 <circle cx="1625.0" cy="696.0" r="5" fill="#6b8190"/>
 <circle cx="1639.0" cy="696.0" r="5" fill="#6b8190"/>
-<text x="1625.0" y="718.0" font-size="11" text-anchor="middle" style="fill:#1b343c">杠铃杆</text>
-<text x="1625.0" y="732.0" font-size="11" text-anchor="middle" style="fill:#1b343c">收纳架</text>
+<text data-map-text-role="auxiliary" x="1625.0" y="718.0" font-size="11" text-anchor="middle" style="fill:#1b343c">杠铃杆</text>
+<text data-map-text-role="auxiliary" x="1625.0" y="732.0" font-size="11" text-anchor="middle" style="fill:#1b343c">收纳架</text>
 </g>
 <g id="eq-36" class="equipment" data-code="G01" data-legacy="36" tabindex="0" role="button" aria-label="G01 坐姿二头弯举机"><title>G01 坐姿二头弯举机（原36）</title>
 <rect x="916.0" y="949.0" width="108.0" height="115.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2" stroke-dasharray="6 4"/>
-<text x="970.0" y="998.5" font-size="22" text-anchor="middle" style="fill:#1b343c">G01</text>
-<text x="970.0" y="1022.5" font-size="14" text-anchor="middle" style="fill:#1b343c">二头弯举机</text>
+<text data-map-text-role="code" x="970.0" y="998.5" font-size="22" text-anchor="middle" style="fill:#1b343c">G01</text>
+<text data-map-text-role="name" x="970.0" y="1022.5" font-size="14" text-anchor="middle" style="fill:#1b343c">二头弯举机</text>
 </g>
 <g id="eq-31" class="equipment" data-code="G02" data-legacy="31" tabindex="0" role="button" aria-label="G02 哑铃区（两组）"><title>G02 哑铃区（两组）（原31）</title>
 <rect x="1038" y="985.0" width="182" height="79.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
@@ -2386,48 +2498,48 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 <rect x="1382" y="995.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
 <rect x="1382" y="1018.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
 <rect x="1382" y="1041.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<text x="1223.5" y="975.0" font-size="16" text-anchor="middle" style="fill:#377a64">G02 哑铃区（两组）</text>
+<text data-map-text-role="code" x="1223.5" y="975.0" font-size="16" text-anchor="middle" style="fill:#377a64">G02 哑铃区（两组）</text>
 </g>
 <g id="eq-33a" class="equipment" data-code="G03" data-legacy="33A" tabindex="0" role="button" aria-label="G03 平板训练凳"><title>G03 平板训练凳（原33A）</title>
 <rect x="1052.0" y="828.0" width="76.0" height="120.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2" stroke-dasharray="6 4"/>
-<text x="1090.0" y="880.0" font-size="18" text-anchor="middle" style="fill:#1b343c">G03</text>
-<text x="1090.0" y="904.0" font-size="12" text-anchor="middle" style="fill:#1b343c">平板训练凳</text>
+<text data-map-text-role="code" x="1090.0" y="880.0" font-size="18" text-anchor="middle" style="fill:#1b343c">G03</text>
+<text data-map-text-role="name" x="1090.0" y="904.0" font-size="12" text-anchor="middle" style="fill:#1b343c">平板训练凳</text>
 </g>
 <g id="eq-33b" class="equipment" data-code="G04" data-legacy="33B" tabindex="0" role="button" aria-label="G04 牧师凳"><title>G04 牧师凳（原33B）</title>
 <rect x="1172.0" y="828.0" width="76.0" height="120.0" rx="4" fill="#fcf0d8" stroke="#986422" stroke-width="2" stroke-dasharray="6 4"/>
-<text x="1210.0" y="880.0" font-size="18" text-anchor="middle" style="fill:#1b343c">G04</text>
-<text x="1210.0" y="904.0" font-size="14" text-anchor="middle" style="fill:#1b343c">牧师凳</text>
+<text data-map-text-role="code" x="1210.0" y="880.0" font-size="18" text-anchor="middle" style="fill:#1b343c">G04</text>
+<text data-map-text-role="name" x="1210.0" y="904.0" font-size="14" text-anchor="middle" style="fill:#1b343c">牧师凳</text>
 </g>
 <g id="eq-33c" class="equipment" data-code="G05" data-legacy="33C" tabindex="0" role="button" aria-label="G05 可调节训练凳"><title>G05 可调节训练凳（原33C）</title>
 <rect x="1292.0" y="828.0" width="76.0" height="120.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2" stroke-dasharray="6 4"/>
-<text x="1330.0" y="880.0" font-size="18" text-anchor="middle" style="fill:#1b343c">G05</text>
-<text x="1330.0" y="904.0" font-size="10" text-anchor="middle" style="fill:#1b343c">可调节训练凳</text>
+<text data-map-text-role="code" x="1330.0" y="880.0" font-size="18" text-anchor="middle" style="fill:#1b343c">G05</text>
+<text data-map-text-role="auxiliary" x="1330.0" y="904.0" font-size="10" text-anchor="middle" style="fill:#1b343c">可调节训练凳</text>
 </g>
 <g id="eq-32" class="equipment" data-code="G06" data-legacy="32" tabindex="0" role="button" aria-label="G06 固定重量杠铃区"><title>G06 固定重量杠铃区（原32）</title>
 <rect x="1422.0" y="969.0" width="69.0" height="95.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text x="1456.5" y="1008.5" font-size="18" text-anchor="middle" style="fill:#1b343c">G06</text>
-<text x="1456.5" y="1032.5" font-size="11" text-anchor="middle" style="fill:#1b343c">固定杠铃区</text>
+<text data-map-text-role="code" x="1456.5" y="1008.5" font-size="18" text-anchor="middle" style="fill:#1b343c">G06</text>
+<text data-map-text-role="auxiliary" x="1456.5" y="1032.5" font-size="11" text-anchor="middle" style="fill:#1b343c">固定杠铃区</text>
 </g>
 <g id="eq-30b" class="equipment" data-code="G07" data-legacy="30B" tabindex="0" role="button" aria-label="G07 史密斯综合训练架"><title>G07 史密斯综合训练架（原30B）</title>
 <rect x="1505.0" y="920.0" width="165.0" height="144.0" rx="4" fill="#e3f2ec" stroke="#986422" stroke-width="2"/>
-<text x="1587.5" y="945.0" font-size="24" text-anchor="middle" style="fill:#1b343c">G07</text>
+<text data-map-text-role="code" x="1587.5" y="945.0" font-size="24" text-anchor="middle" style="fill:#1b343c">G07</text>
 <path d="M1522.0 975.0 H1653.0" stroke="#6b8190" stroke-width="5" fill="none"/>
 <path d="M1525.0 968.0 V1020.0 H1650.0 V968.0" stroke="#6b8190" stroke-width="4" fill="none"/>
-<text x="1587.5" y="1052.0" font-size="14" text-anchor="middle" style="fill:#1b343c">史密斯综合架</text>
+<text data-map-text-role="name" x="1587.5" y="1052.0" font-size="14" text-anchor="middle" style="fill:#1b343c">史密斯综合架</text>
 </g>
 <g id="eq-30a" class="equipment" data-code="G08" data-legacy="30A" tabindex="0" role="button" aria-label="G08 史密斯综合训练架"><title>G08 史密斯综合训练架（原30A）</title>
 <rect x="1685.0" y="920.0" width="165.0" height="144.0" rx="4" fill="#e3f2ec" stroke="#986422" stroke-width="2"/>
-<text x="1767.5" y="945.0" font-size="24" text-anchor="middle" style="fill:#1b343c">G08</text>
+<text data-map-text-role="code" x="1767.5" y="945.0" font-size="24" text-anchor="middle" style="fill:#1b343c">G08</text>
 <path d="M1702.0 975.0 H1833.0" stroke="#6b8190" stroke-width="5" fill="none"/>
 <path d="M1705.0 968.0 V1020.0 H1830.0 V968.0" stroke="#6b8190" stroke-width="4" fill="none"/>
-<text x="1767.5" y="1052.0" font-size="14" text-anchor="middle" style="fill:#1b343c">史密斯综合架</text>
+<text data-map-text-role="name" x="1767.5" y="1052.0" font-size="14" text-anchor="middle" style="fill:#1b343c">史密斯综合架</text>
 </g>
-<text x="1625" y="837" font-size="19" text-anchor="middle" style="fill:#526774">自由重量训练通道</text>
-<text x="160" y="622" font-size="16" text-anchor="middle" style="fill:#526774">训练通道</text>
-<text x="460" y="622" font-size="16" text-anchor="middle" style="fill:#526774">训练通道</text>
-<text x="1210" y="811" font-size="15" text-anchor="middle" style="fill:#377a64">三把独立训练凳（可移动）</text>
+<text data-map-text-role="name" x="1625" y="837" font-size="19" text-anchor="middle" style="fill:#526774">自由重量训练通道</text>
+<text data-map-text-role="name" x="160" y="622" font-size="16" text-anchor="middle" style="fill:#526774">训练通道</text>
+<text data-map-text-role="name" x="460" y="622" font-size="16" text-anchor="middle" style="fill:#526774">训练通道</text>
+<text data-map-text-role="name" x="1210" y="811" font-size="15" text-anchor="middle" style="fill:#377a64">三把独立训练凳（可移动）</text>
 <path d="M1800 275 V404" stroke="#37896c" stroke-width="2" fill="none" stroke-dasharray="5 4"/>
-<text x="960" y="1140" font-size="14" text-anchor="middle" style="fill:#526774">二楼健身房 · 按训练部位编号（绿框：常规器械  黄框：名称或位置待核）</text>
+<text data-map-text-role="name" x="960" y="1140" font-size="14" text-anchor="middle" style="fill:#526774">二楼健身房 · 按训练部位编号（绿框：常规器械  黄框：名称或位置待核）</text>
 </svg>
                 </g>
                 <g id="map-category-outline" aria-hidden="true"></g>
@@ -5557,6 +5669,30 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
   window.GymRecordCore=Object.freeze({equipmentRelation,delightMilestones,sportContext,sportDraftKey,sportContextError,writeSport,shouldSyncPassively,validDate,context,draftKey,recordError,setOperation,writeSet,readDraftRows,trainingProgress,navigationModel,mealProjection,mealChange,manualNutrition,sameContext,isPlanVersion,planEntryType});
 })();
 (() => {
+  const epChartCallbacks=new Map();
+  let epChartObserver,epChartThemeObserver;
+  function epChartMetrics(element,fallback=320){
+    const style=getComputedStyle(element),root=getComputedStyle(document.documentElement);
+    return {width:Math.max(160,Math.round(element.clientWidth||fallback)),axis:Math.max(12,parseFloat(style.fontSize)||parseFloat(root.fontSize)*.8125||13),family:style.fontFamily||root.fontFamily||'system-ui',root};
+  }
+  function epObserveChart(element,draw){
+    draw();
+    requestAnimationFrame(()=>{
+      if(!element.isConnected)return;
+      for(const item of epChartCallbacks.keys())if(!item.isConnected){epChartObserver?.unobserve(item);epChartCallbacks.delete(item);}
+      let last='';
+      const redraw=()=>{if(!element.isConnected)return;const m=epChartMetrics(element),key=m.width+':'+m.axis+':'+m.root.getPropertyValue('--muted')+':'+m.root.getPropertyValue('--accent-link');if(key===last)return;last=key;draw();};
+      epChartCallbacks.set(element,redraw);redraw();
+      if(typeof ResizeObserver==='function'){
+        epChartObserver??=new ResizeObserver(entries=>{for(const {target} of entries){if(!target.isConnected){epChartObserver.unobserve(target);epChartCallbacks.delete(target);}else epChartCallbacks.get(target)?.();}});
+        epChartObserver.observe(element);
+      }
+      if(!epChartThemeObserver&&typeof MutationObserver==='function'){
+        epChartThemeObserver=new MutationObserver(()=>{for(const [item,fn] of epChartCallbacks)if(item.isConnected)fn();else{epChartObserver?.unobserve(item);epChartCallbacks.delete(item);}});
+        epChartThemeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','style','data-ep-large-type']});
+      }
+    });
+  }
   const storageKey = 'gym-map-training-v1';
   const measurementsKey = 'gym-map-measurements-v1';
   const measurementsMigratedKey = 'gym-map-measurements-migrated-v1';
@@ -6601,12 +6737,18 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
         const v=window.map(x=>x.value).filter(safe);
         if(v.length<2)trend.append(node('p','journal-history-meta','实测记录不足，暂无法绘制趋势。'));
         else{
-          const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 320 116');svg.setAttribute('role','img');svg.setAttribute('aria-label','近28日实测体重及连续7日移动均值');svg.classList.add('health-chart');
-          const lo=Math.min(...v)-.3,hi=Math.max(...v)+.3,x=i=>30+i*280/27,y=w=>90-(w-lo)*74/(hi-lo);
-          const add=(tag,attr)=>{const e=document.createElementNS(ns,tag);for(const [k,z] of Object.entries(attr))e.setAttribute(k,String(z));svg.append(e);return e;};
-          for(const w of [lo,hi]){add('line',{x1:30,y1:y(w),x2:310,y2:y(w),stroke:'var(--line)'});add('text',{x:1,y:y(w)+4,fill:'var(--muted)','font-size':9}).textContent=fmt(w);}
-          let prev=null;for(let i=0;i<28;i++){if(safe(window[i].value))add('circle',{cx:x(i),cy:y(window[i].value),r:2.4,fill:'var(--muted)'});const w=window.slice(i-6,i+1).map(q=>q.value);if(i<6||w.length!==7||!w.every(safe)){prev=null;continue;}const p={x:x(i),y:y(w.reduce((s,z)=>s+z,0)/7)};if(prev)add('line',{x1:prev.x,y1:prev.y,x2:p.x,y2:p.y,stroke:'var(--accent)','stroke-width':2});add('circle',{cx:p.x,cy:p.y,r:2,fill:'var(--accent)'});prev=p;}
-          add('text',{x:30,y:109,fill:'var(--muted)','font-size':10}).textContent=window[0].day.slice(5);add('text',{x:310,y:109,'text-anchor':'end',fill:'var(--muted)','font-size':10}).textContent=window[27].day.slice(5);trend.append(svg,node('p','journal-history-meta','灰点：实测；蓝绿色线：连续7日均值；缺失不连线。'));
+          const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('role','img');svg.setAttribute('aria-label','近28日实测体重及连续7日移动均值');svg.classList.add('health-chart');
+          const lo=Math.min(...v)-.3,hi=Math.max(...v)+.3;
+          trend.append(svg,node('p','journal-history-meta','灰点：实测；蓝绿色线：连续7日均值；缺失不连线。'));
+          epObserveChart(svg,()=>{
+            const {width,axis}=epChartMetrics(svg),height=Math.max(116,Math.ceil(axis*9)),left=Math.min(width*.44,Math.max(axis*4,42)),right=width-8,top=axis+4,bottom=height-axis*2.1;
+            svg.setAttribute('viewBox','0 0 '+width+' '+height);svg.setAttribute('width',String(width));svg.setAttribute('height',String(height));svg.replaceChildren();
+            const x=i=>left+i*(right-left)/27,y=w=>bottom-(w-lo)*(bottom-top)/(hi-lo);
+            const add=(tag,attr)=>{const e=document.createElementNS(ns,tag);for(const [k,z] of Object.entries(attr))e.setAttribute(k,String(z));svg.append(e);return e;};
+            for(const w of [lo,hi]){add('line',{x1:left,y1:y(w),x2:right,y2:y(w),stroke:'var(--line)'});add('text',{x:left-6,y:y(w)+axis*.32,fill:'var(--muted)','text-anchor':'end'}).textContent=fmt(w);}
+            let prev=null;for(let i=0;i<28;i++){if(safe(window[i].value))add('circle',{cx:x(i),cy:y(window[i].value),r:2.4,fill:'var(--muted)'});const w=window.slice(i-6,i+1).map(q=>q.value);if(i<6||w.length!==7||!w.every(safe)){prev=null;continue;}const p={x:x(i),y:y(w.reduce((s,z)=>s+z,0)/7)};if(prev)add('line',{x1:prev.x,y1:prev.y,x2:p.x,y2:p.y,stroke:'var(--accent)','stroke-width':2});add('circle',{cx:p.x,cy:p.y,r:2,fill:'var(--accent)'});prev=p;}
+            add('text',{x:0,y:height-axis*.35,fill:'var(--muted)'}).textContent=window[0].day.slice(5);add('text',{x:right,y:height-axis*.35,'text-anchor':'end',fill:'var(--muted)'}).textContent=window[27].day.slice(5);
+          });
         }
         for(const [id,label,unit] of [['bodyFat','体脂率','%'],['skeletalMuscle','骨骼肌量','kg'],['waist','腰围','cm']]){const values=all.filter(x=>x.day>=window[0].day&&safe(x[id]));trend.append(node('p','health-review-line',label+' · '+(values.length?fmt(values.at(-1)[id])+unit+'（'+values.at(-1).day+'）'+(values.length>1?'；首末差 '+fmt(values.at(-1)[id]-values[0][id])+unit:''):'未记录')));}
       }
@@ -8721,50 +8863,29 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
     }
 
     function drawTrend(records, { unit = 'kg', value = set => set.weight, connectMissing=true } = {}) {
-      const canvas = node('canvas', 'journal-trend-chart');
-      canvas.width = 600;
-      canvas.height = 214;
-      canvas.setAttribute('aria-hidden', 'true');
-      const context = canvas.getContext('2d');
-      if (!context) return canvas;
-      const times = records.map(set => Date.parse(set.day));
-      const span = times.at(-1) - times[0];
-      const weights = records.map(value);
-      const low = Math.min(...weights);
-      const high = Math.max(...weights);
-      const minimum = low === high ? Math.max(0, low - 1) : low;
-      const maximum = low === high ? high + 1 : high;
-      const coordinates = weights.map((weight, index) => [
-        span ? 76 + (times[index] - times[0]) / span * 497 : 324,
-        157 - (weight - minimum) / (maximum - minimum) * 125,
-      ]);
-      context.strokeStyle = '#dfe1e7';
-      context.fillStyle = '#526774';
-      context.font = '20px system-ui';
-      context.textAlign = 'right';
-      for (const [y, weight] of [[32, maximum], [157, minimum]]) {
-        context.beginPath();
-        context.moveTo(76, y);
-        context.lineTo(573, y);
-        context.stroke();
-        context.fillText(String(Number(weight.toFixed(2))), 65, y + 7);
-      }
-      context.fillText(unit, 65, 17);
-      context.textAlign = 'center';
-      const axisDate = date => date.slice(5).replace('-', '/');
-      context.fillText(axisDate(records[0].day), coordinates[0][0], 195);
-      if (span) context.fillText(axisDate(records.at(-1).day), 563, 195);
-      context.strokeStyle = '#005ac8';
-      context.fillStyle = '#005ac8';
-      context.lineWidth = 4;
-      context.beginPath();
-      coordinates.forEach(([x,y],index)=>index&&(connectMissing||times[index]-times[index-1]<=86400000)?context.lineTo(x,y):context.moveTo(x,y));
-      context.stroke();
-      for (const [x, y] of coordinates) {
-        context.beginPath();
-        context.arc(x, y, 5, 0, Math.PI * 2);
-        context.fill();
-      }
+      const canvas=node('canvas','journal-trend-chart');
+      canvas.setAttribute('aria-hidden','true');
+      const times=records.map(set=>Date.parse(set.day)),span=times.at(-1)-times[0],weights=records.map(value);
+      const low=Math.min(...weights),high=Math.max(...weights),minimum=low===high?Math.max(0,low-1):low,maximum=low===high?high+1:high;
+      epObserveChart(canvas,()=>{
+        const {width,axis,family,root}=epChartMetrics(canvas,320),height=Math.max(118,Math.ceil(axis*9)),dpr=Math.max(1,Math.min(3,window.devicePixelRatio||1));
+        canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
+        const context=canvas.getContext('2d');if(!context)return;
+        context.setTransform(dpr,0,0,dpr,0,0);context.font=axis+'px '+family;
+        const muted=root.getPropertyValue('--muted').trim()||'#5c6b7f',line=root.getPropertyValue('--line').trim()||'#dfe1e7',accent=root.getPropertyValue('--accent-link').trim()||'#3156c9';
+        const labels=[String(Number(maximum.toFixed(2))),String(Number(minimum.toFixed(2))),unit];
+        const left=Math.min(width*.45,Math.ceil(Math.max(...labels.map(t=>context.measureText(t).width)))+9),right=width-8,top=axis*1.65,bottom=height-axis*2;
+        const coordinates=weights.map((weight,index)=>[span?left+(times[index]-times[0])/span*(right-left):(left+right)/2,bottom-(weight-minimum)/(maximum-minimum)*(bottom-top)]);
+        context.strokeStyle=line;context.fillStyle=muted;context.textAlign='right';
+        for(const [y,weight] of [[top,maximum],[bottom,minimum]]){context.beginPath();context.moveTo(left,y);context.lineTo(right,y);context.stroke();context.fillText(String(Number(weight.toFixed(2))),left-6,y+axis*.32);}
+        context.fillText(unit,left-6,axis*.95);
+        const axisDate=date=>date.slice(5).replace('-','/');
+        context.textAlign='left';context.fillText(axisDate(records[0].day),0,height-axis*.3);
+        if(span){context.textAlign='right';context.fillText(axisDate(records.at(-1).day),right,height-axis*.3);}
+        context.strokeStyle=accent;context.fillStyle=accent;context.lineWidth=2;
+        context.beginPath();coordinates.forEach(([x,y],index)=>index&&(connectMissing||times[index]-times[index-1]<=86400000)?context.lineTo(x,y):context.moveTo(x,y));context.stroke();
+        for(const [x,y] of coordinates){context.beginPath();context.arc(x,y,2.5,0,Math.PI*2);context.fill();}
+      });
       return canvas;
     }
 
@@ -9596,6 +9717,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       const scale = scaleFor(size);
       world.setAttribute('transform', `matrix(${scale} 0 0 ${scale} ${size.width / 2 - x * scale} ${size.height / 2 - y * scale})`);
       svg.dataset.detailLevel=scale/size.fit>=2.5?'near':'overview';
+      svg.dataset.labelDensity=scale<.45?'compact':'full';
     }
 
     function scheduleRender() {
@@ -10556,6 +10678,15 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
     navigator.serviceWorker.ready.then(()=>{if(window.EasyBoot?.readyState)acknowledge();}).catch(()=>{});
   }else showConnectivity();
   if(window.EasyProUpdateView&&document.querySelector('#journal-profile')){window.EasyBoot?.ready();navigator.serviceWorker?.controller?.postMessage({type:'ep-boot-ok',version});}
+})();
+(() => {
+  const root=document.documentElement,probe=document.createElement('span');
+  probe.setAttribute('aria-hidden','true');
+  probe.style.cssText='position:absolute;visibility:hidden;pointer-events:none;width:1rem;height:1rem;inset:0;overflow:hidden';
+  document.body.append(probe);
+  const update=()=>{const next=parseFloat(getComputedStyle(root).fontSize)>=24?'true':'false';if(root.dataset.epLargeType!==next)root.dataset.epLargeType=next;};
+  update();
+  if(typeof ResizeObserver==='function')new ResizeObserver(update).observe(probe);
 })();
   </script>
 </body>
