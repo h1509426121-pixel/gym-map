@@ -1,0 +1,20 @@
+# Easy Pro Typography Specification · 3.8.31
+
+## References
+- Apple HIG Typography: https://developer.apple.com/design/human-interface-guidelines/typography — hierarchy, legibility, system fonts, scalable text.
+- Carbon Typography: https://carbondesignsystem.com/elements/typography/overview/ — semantic tokens and productive typography.
+- Material 3: https://m3.material.io/styles/typography/type-scale-tokens — Android role consistency.
+- Fluent 2: https://fluent2.microsoft.design/typography — cross-platform roles.
+- W3C CLREQ: https://www.w3.org/TR/clreq/ — Chinese mixed-script layout (working draft).
+- WCAG 2.2: https://www.w3.org/TR/WCAG22/ — AA target, especially 1.4.3, 1.4.4, 1.4.10, 1.4.12.
+
+Numbers below are local engineering choices, not claimed Apple specifications.
+
+## Tokens
+Single authority: src/typography.css. Sizes are root-relative: small 12, metadata 13, action 14, body 16, section 18, title 28 CSS px at 16px root. Metrics 20/24/32. Weights 400/500/600/700. Line heights 1/1.2/1.35/1.5/1.6: single only for compact numeric/icon layout; body 1.5. Chinese tracking defaults to zero. Native system sans first, no bundled SF or external font downloads. Tabular numerals only in aligned numeric data.
+
+## Rules
+Use semantic variables for CSS font-size, font-weight, line-height, letter-spacing, font-family. Do not append one-off overrides. Prefer reflow, wrapping, progressive disclosure, and scrolling over shrinking text. Preserve 44 CSS px project touch target. SVG map/chart labels use their coordinate system and need actual-size checks; diagnostic monospace is a named exception. Existing selector cascade is preserved during migration; remove obsolete selectors only after regression verification. No changes to data schema, records, app behavior or icon paths.
+
+## Acceptance
+Build automatically runs scripts/check-typography.mjs against src/styles.css. It rejects raw declarations and undefined typography tokens; it does not prove visual quality or WCAG conformance. Inspect training, map, nutrition, data, settings, dialogs in light/dark iOS/Android at 320/360/390/430 CSS px, 200% text enlargement and WCAG text spacing overrides; verify contrast (4.5:1 normal text, 3:1 large text), long Chinese names, mixed numbers and units. Map/chart two-dimensional reflow exceptions do not extend to controls. Do not claim visual accessibility signoff until tested.

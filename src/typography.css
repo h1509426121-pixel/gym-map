@@ -1,0 +1,24 @@
+/* Easy Pro typography tokens; see docs/design/TYPOGRAPHY_SPEC.md. */
+:root {
+  --ep-font-family: -apple-system, BlinkMacSystemFont, system-ui, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+  --ep-small-size: 0.75rem;
+  --ep-meta-size: 0.8125rem;
+  --ep-action-size: 0.875rem;
+  --ep-body-size: 1rem;
+  --ep-section-size: 1.125rem;
+  --ep-metric-small-size: 1.25rem;
+  --ep-metric-medium-size: 1.5rem;
+  --ep-title-size: 1.75rem;
+  --ep-metric-large-size: 2rem;
+  --ep-weight-regular: 400;
+  --ep-weight-medium: 500;
+  --ep-weight-semibold: 600;
+  --ep-weight-bold: 700;
+  --ep-leading-single: 1;
+  --ep-leading-tight: 1.2;
+  --ep-leading-compact: 1.35;
+  --ep-leading-body: 1.5;
+  --ep-leading-relaxed: 1.6;
+  --ep-tracking-normal: 0;
+  --ep-diagnostic-font: var(--ep-small-size)/var(--ep-leading-body) ui-monospace, monospace;
+}
