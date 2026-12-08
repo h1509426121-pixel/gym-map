@@ -334,6 +334,10 @@ try{
     const move=page.locator('#journal-plan-banner [data-plan-move="preset:leg-press"]').first();assert.match(await move.textContent(),/0 \/ 3/);
     await move.click();assert.equal(await el('journal-active-goal').textContent(),'目标 3 组');
     assert.equal(await el('journal-save-set').textContent(),'完成第 1 组');
+    await el('journal-source-label').click();await el('map-panel').waitFor({state:'visible'});
+    assert.ok(await page.locator('#map .ep-switch-same').count()>0,'same-action equipment highlighted');
+    await el('easy-map-back').click();await el('journal-set-form').waitFor({state:'visible'});
+    assert.equal(await el('journal-active-goal').textContent(),'目标 3 组','cancel restores original recording');
     for(let i=1;i<=3;i++){
      if(await el('journal-weight').isEnabled())await el('journal-weight').fill('25');
      await el('journal-reps').fill('12');await el('journal-save-set').click();
