@@ -331,7 +331,7 @@ try{
     const locate=page.locator('#journal-plan-banner [data-locate-today]').first(),point=await locate.getAttribute('data-locate-point');
     await locate.click();await el('map-panel').waitFor({state:'visible'});assert.equal(await page.locator('#map .is-selected').getAttribute('id'),point);
     await el('view-journal').click();await el('journal-log').waitFor({state:'visible'});assert.equal(await el('journal-set-form').isVisible(),false);assert.equal(await el('journal-warmup').evaluate(d=>d.open),false);
-    const move=page.locator('#journal-plan-banner [data-plan-move="preset:leg-press"]').first();assert.match(await move.textContent(),/0 \/ 3/);
+    const move=page.locator('#journal-plan-banner [data-plan-move="preset:leg-press"]').first();assert.match(await move.textContent(),/0\/3/);
     await move.click();assert.equal(await el('journal-active-count').textContent(),'0/3 组');
     assert.equal(await el('journal-save-set').textContent(),'完成第 1 组');
     assert.equal(await el('journal-source-label').isVisible(),false,'legacy movement without mapped equipment must not invent a station');

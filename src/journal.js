@@ -1302,7 +1302,6 @@
     const priorSets = () => (indexedTraining().moves.get(JSON.stringify([profileId,movementId]))??emptyList).filter(set=>set.day<journalDate);
     const samePoint = set => pointIdOf(set) === sourceId;
     const comparable = set => samePoint(set) && set.mode === controls.mode.value;
-    const nextComparableIndex = () => activeSets().filter(comparable).length;
     function lastDaySets(sets) {
       const lastDay = sets.reduce((latest, set) => set.day > latest ? set.day : latest, '');
       return sets.filter(set => set.day === lastDay);
