@@ -607,7 +607,8 @@
   categoryFilters.addEventListener('click', event => {
     const button = event.target.closest('button[data-category]');
     if (!button) return;
-    chooseCategory(button.dataset.category);setFilters(false);search.blur();
+    // Choosing a category is a fresh lookup; subsequent typing narrows it.
+    search.value='';chooseCategory(button.dataset.category);setFilters(false);search.blur();
     showSearchResults(true);
   });
   searchResults.addEventListener('keydown', event => {

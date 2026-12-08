@@ -398,8 +398,8 @@ try{
      assert.ok(await page.locator('#map .ep-switch-same').count()>0,'mapped action highlighted');
      const unrelated=page.locator('#map .ep-switch-muted').first();
      await unrelated.evaluate(e=>e.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:0})));
-     assert.equal(await el('map-panel').isVisible(),true,'unrelated station never changes training');
-     assert.equal(await el('record-equipment').isVisible(),false,'unrelated station has no replacement action');
+     assert.equal(await page.locator('#map-panel').isVisible(),true,'unrelated station never changes training');
+     assert.equal(await page.locator('#record-equipment').isVisible(),false,'unrelated station has no replacement action');
      await page.locator('#easy-map-back').click();await page.locator('#journal-set-form').waitFor({state:'visible'});
      assert.match(await page.locator('#journal-source-label').textContent(),/腿04/);
      assert.equal(await page.locator('#journal-active-count').textContent(),'0/4 组');
