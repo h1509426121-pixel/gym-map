@@ -378,17 +378,45 @@
     };
   }
 
+  // One allocation per recorded set. Exact matches first; augmenting paths then
+  // maximize fulfilled known targets without stealing a set from another action.
+  // Unknown targets receive only otherwise unallocated valid records.
   function planStatus(day,progress,canonical=id=>id){
-    const rows=progress?.validSets||[],allRows=progress?.allSets||rows,used=new Set();
-    const moves=(day.isFreeDay?[]:(day.moves||[])).map(move=>{
-      const target=targetSets(move),ids=new Set([move.id,move.altId].filter(Boolean).map(canonical));
-      const matching=rows.filter(s=>!used.has(s.id)&&ids.has(canonical(s.movementId)));
-      const done=target==null?matching.length:Math.min(matching.length,target);
-      matching.slice(0,done).forEach(s=>used.add(s.id));
-      const actual=allRows.filter(s=>ids.has(canonical(s.movementId))).length;
-      return {move,target,done,actual,complete:target!=null&&done>=target};
-    });
-    return {moves,complete:!day.isFreeDay&&moves.length>0&&moves.every(x=>x.complete),started:Boolean(progress?.setCount||progress?.sportNames?.length)};
+    const unique=rows=>[...new Map((rows||[]).filter(s=>s?.id).map(s=>[s.id,s])).values()];
+    const rows=unique(progress?.validSets),allRows=unique([...(progress?.allSets||rows),...rows]);
+    const moves=(day.isFreeDay?[]:(day.moves||[])).map(move=>({move,target:targetSets(move),done:0,actual:0,complete:false}));
+    const exact=moves.map(x=>canonical(x.move.id));
+    const alt=moves.map(x=>x.move.altId?canonical(x.move.altId):null);
+    const match=(i,s)=>{const id=canonical(s.movementId);return id===exact[i]||(alt[i]!==null&&id===alt[i]);};
+    const slots=[],owners=new Map(),assigned=new Map();
+    for(let i=0;i<moves.length;i++)if(moves[i].target!==null){
+      for(let k=0;k<moves[i].target;k++)slots.push(i);
+    }
+    const claim=(slot,row)=>{assigned.set(slot,row);owners.set(row.id,slot);};
+    // Prefer exact matches initially. Reassign only when necessary to fill more targets.
+    for(let slot=0;slot<slots.length;slot++){
+      const row=rows.find(s=>!owners.has(s.id)&&canonical(s.movementId)===exact[slots[slot]]);
+      if(row)claim(slot,row);
+    }
+    function augment(slot,seen){
+      const i=slots[slot],candidates=rows.filter(s=>match(i,s)).sort((a,b)=>Number(canonical(b.movementId)===exact[i])-Number(canonical(a.movementId)===exact[i]));
+      for(const row of candidates)if(!seen.has(row.id)&&!owners.has(row.id)){seen.add(row.id);claim(slot,row);return true;}
+      for(const row of candidates){if(seen.has(row.id))continue;seen.add(row.id);const owner=owners.get(row.id);if(owner!==undefined&&augment(owner,seen)){claim(slot,row);return true;}}
+      return false;
+    }
+    for(let slot=0;slot<slots.length;slot++)if(!assigned.has(slot))augment(slot,new Set());
+    const allocated=new Map();
+    for(const [slot,row] of assigned){const i=slots[slot];moves[i].done++;allocated.set(row.id,i);}
+    for(let i=0;i<moves.length;i++)if(moves[i].target===null){
+      for(const row of rows)if(!allocated.has(row.id)&&match(i,row)){allocated.set(row.id,i);moves[i].done++;}
+    }
+    for(const row of allRows){
+      let i=allocated.get(row.id);
+      if(i===undefined){i=exact.findIndex(id=>id===canonical(row.movementId));if(i<0)i=moves.findIndex((_,k)=>match(k,row));}
+      if(i>=0&&i!==undefined)moves[i].actual++;
+    }
+    for(const x of moves)x.complete=x.target!==null&&x.done>=x.target;
+    return {moves,complete:!day.isFreeDay&&moves.length>0&&moves.every(x=>x.complete),started:Boolean(progress?.setCount||allRows.length||progress?.sportNames?.length)};
   }
 
   function mount({

@@ -26,5 +26,18 @@
     return true;
   }
   function readDraftRows(rows){return new Map(Array.isArray(rows)?rows.filter(x=>Array.isArray(x)&&typeof x[0]==='string'&&x[1]&&typeof x[1]==='object'):[]);}
-  window.GymRecordCore=Object.freeze({validDate,context,draftKey,recordError,setOperation,writeSet,readDraftRows});
+  function trainingProgress(sets,sports,bodyLogged,weighted,canonical=id=>id){
+    const allSets=sets.map(s=>({id:s.id,movementId:canonical(s.movementId),reps:s.reps,weight:s.weight,mode:s.mode,setType:s.setType}));
+    return {allSets,validSets:allSets.filter(s=>Number.isInteger(s.reps)&&s.reps>0&&(!weighted(s.mode)||Number.isFinite(s.weight))),setCount:allSets.length,
+      formalCount:allSets.filter(s=>s.setType==='work').length,warmupCount:allSets.filter(s=>s.setType==='warmup').length,unknownCount:allSets.filter(s=>!['work','warmup'].includes(s.setType)).length,
+      moveCount:new Set(allSets.map(s=>s.movementId)).size,sportNames:sports.map(s=>s.sportName),bodyLogged:Boolean(bodyLogged)};
+  }
+  function navigationModel({pane='log',view='journal',recording=false}={}){
+    const visible=view==='journal',activeRecording=visible&&pane==='log'&&Boolean(recording);
+    const training=visible&&['log','plan'].includes(pane);
+    const primary=training?'training':visible?pane==='health'?'health':'data':'map';
+    const title=activeRecording?'训练中':visible?({log:'训练',plan:'训练',history:'数据',measurements:'数据',health:'营养'}[pane]||'训练'):'器械地图';
+    return {visible,recording:activeRecording,training,primary,title,back:!visible||pane==='measurements',selectedTab:training?'view-journal':primary==='health'?'view-health':primary==='data'?'view-data':'view-map'};
+  }
+  window.GymRecordCore=Object.freeze({validDate,context,draftKey,recordError,setOperation,writeSet,readDraftRows,trainingProgress,navigationModel});
 })();

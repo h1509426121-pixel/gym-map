@@ -787,18 +787,15 @@
       });
     }
 
-    function weekProgressFor(targetProfileId, weekDates) {
-      const progress = {};
-      for (const [dow, date] of Object.entries(weekDates)) {
-        const setsOnDay = data.sets.filter(s => s.profileId === targetProfileId && s.day === date);
-        const moveCount = new Set(setsOnDay.map(s => s.movementId)).size;
-        const sportNames = data.sports
-          .filter(s => s.profileId === targetProfileId && s.day === date)
-          .map(s => s.sportName);
-        const bodyLogged = data.bodyStats.some(b => b.profileId === targetProfileId && b.day === date);
-        progress[dow] = { validSets:setsOnDay.filter(s=>Number.isInteger(s.reps)&&s.reps>0&&(!weightTypes[s.mode]?.field||Number.isFinite(s.weight))).map(s=>({id:s.id,movementId:aliases.get(s.movementId)??s.movementId})), setCount: setsOnDay.length, formalCount:setsOnDay.filter(s=>s.setType==='work').length, warmupCount:setsOnDay.filter(s=>s.setType==='warmup').length, unknownCount:setsOnDay.filter(s=>!['work','warmup'].includes(s.setType)).length, moveCount, sportNames, bodyLogged };
-      }
-      return progress;
+    // Daily and weekly views consume exactly the same raw/valid record projection.
+    function progressFor(targetProfileId,date){
+      const sets=indexedTraining().days.get(JSON.stringify([targetProfileId,date]))??emptyList;
+      const sports=data.sports.filter(s=>s.profileId===targetProfileId&&s.day===date);
+      const bodyLogged=data.bodyStats.some(b=>b.profileId===targetProfileId&&b.day===date);
+      return GymRecordCore.trainingProgress(sets,sports,bodyLogged,mode=>Boolean(weightTypes[mode]?.field),id=>aliases.get(id)??id);
+    }
+    function weekProgressFor(targetProfileId,weekDates){
+      return Object.fromEntries(Object.entries(weekDates).map(([dow,date])=>[dow,progressFor(targetProfileId,date)]));
     }
 
 
@@ -1999,8 +1996,7 @@
       const extras=[...dayGroups()].filter(([id])=>!plannedIds.has(aliases.get(id)??id));
       const appendExtras=list=>{for(const [id,group] of extras){const row=node('div','plan-move-row'),btn=rowButton('', 'resumeMove',id);btn.classList.add('plan-move-tile');btn.setAttribute('aria-pressed',String(id===movementId));const label=node('span','plan-move-label');label.append(node('strong',null,movementName(group.sample)),node('small',null,'计划外 · 已记录'));btn.append(label,node('span','plan-move-count',group.sets.length+' 组'),node('span','ep-chevron'));row.append(btn);list.append(row);}};
       if (plannedMoves.length) {
-        const raw=todaySets(),valid=raw.filter(s=>Number.isInteger(s.reps)&&s.reps>0&&(!weightTypes[s.mode]?.field||Number.isFinite(s.weight)));
-        const status=GymPlans.planStatus(dayPlan,{validSets:valid,allSets:raw,setCount:raw.length,sportNames:todaySports().map(s=>s.sportName)},id=>aliases.get(id)??id);
+        const status=GymPlans.planStatus(dayPlan,progressFor(profileId,journalDate),id=>aliases.get(id)??id);
         const moves=status.moves.map(x=>({...x,planned:x.target}));
         const known=moves.every(x=>x.planned!==null&&x.planned>0);
         if(known){
@@ -3692,6 +3688,13 @@
         render();requestAnimationFrame(()=>{scroll.scrollTop=Number(s.scroll)||0;});
       },
       finishRecording,
+      navigationState(){
+        const sport=Boolean(sportContext), strength=Boolean(movement(movementId));
+        const recording=pane==='log'&&canRecord()&&(sport||strength);
+        const date=journalDate===localDate()?'今天':dateLabel(journalDate);
+        const context=[person()?.name??'训练人',date,...(sport?[]:[points.get(sourceId)?.code??'未标器械'])].join(' · ');
+        return {pane,recording,context,journalDate,backfillMode};
+      },
       writing(){return Boolean(savingSet||savingSport||pendingCount);},
       open(record, moveId, recordDay) {
         if(savingSet||savingSport)return;refresh();
@@ -3730,6 +3733,7 @@
     mount(options) { journal = mount(options); },
     open(record, moveId, recordDay) { journal?.open(record, moveId, recordDay); },
     finishRecording(){return journal?.finishRecording()??false;},
+    navigationState(){return journal?.navigationState()??{pane:'log',recording:false,context:'',journalDate:null,backfillMode:false};},
     writing(){return journal?.writing()??false;},
     updateBlocked(){return journal?.updateBlocked()??true;},
     diagnostic(){return journal?.diagnostic()??null;},
