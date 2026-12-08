@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f3f5f9">
-  <meta name="easy-pro-version" content="3.8.13">
+  <meta name="easy-pro-version" content="3.8.14">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -26,10 +26,15 @@
 <script>
 // Single viewport owner. Never scroll the document, app shell, main or journal wrapper.
 window.EasyViewport=(()=>{
- const scrollers='.journal-scroll,.journal-entry-dock,.map-panel,.easy-settings-scroll,.ep-choice-list,#details,.journal-picker,.ep-question-dialog,.ep-choice-dialog';
+ const scrollers='.journal-scroll,.journal-entry-dock,.map-panel,.easy-settings-scroll,.ep-choice-list,.journal-picker-list,.easy-person-list,.journal-trend-content,.journal-correction>form,.journal-plan-dialog>form,#details,.journal-picker,.ep-question-dialog,.ep-choice-dialog';
  const editable='input:not([type]),input[type=text],input[type=number],input[type=search],input[type=email],input[type=tel],input[type=url],input[type=password],textarea,[contenteditable=true]';
  let app=null,queued=false,lastWidth=0,restHeight=0,lastHeight=0,lastTop=0,lastInput=null;
- function ownerFor(target){return target?.closest(scrollers)||null;}
+ function ownerFor(target){
+  // Never jump from a top-layer dialog to its underlying journal scroll.
+  const modal=target?.closest('dialog[open]');let owner=target?.closest(scrollers)||null;
+  while(owner&&modal&&modal.contains(owner)&&owner!==modal&&(!owner.clientHeight||owner.scrollHeight<=owner.clientHeight+1)){owner=owner.parentElement?.closest(scrollers)||null;}
+  return modal&&(!owner||!modal.contains(owner))?modal:owner;
+ }
  function reveal(target,owner=ownerFor(target),align='nearest'){
   if(!target||!owner||!owner.matches(scrollers)||!owner.contains(target)||!target.getClientRects().length||!owner.clientHeight)return false;
   const p=owner.getBoundingClientRect(),r=target.getBoundingClientRect(),pad=12,top=p.top+owner.clientTop+pad,bottom=p.top+owner.clientTop+owner.clientHeight-pad;
@@ -1728,7 +1733,26 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:no
 .app[data-keyboard=true]>.view-switch,.app[data-keyboard=true]>.journal-person-dock{display:none}
 .app[data-keyboard=true]>.header .easy-training-tabs{display:none}
 .journal>.journal-entry-dock{max-height:45%;overflow-y:auto;overscroll-behavior:contain}
-dialog[open].journal-picker,dialog[open].easy-app-settings,dialog[open].ep-choice-dialog,dialog[open].ep-question-dialog{max-height:calc(var(--ep-viewport-height,100dvh) - 16px);overscroll-behavior:contain}
+/* A floating dialog must fit within the visual viewport, not merely have a
+   short height while remaining anchored to the layout viewport. */
+dialog[open]:is(.journal-picker,.ep-choice-dialog,.ep-question-dialog){
+ --ep-dialog-top-gap:max(8px,env(safe-area-inset-top,0px));
+ --ep-dialog-bottom-gap:max(8px,env(safe-area-inset-bottom,0px));
+ --ep-dialog-available: max(0px,calc(var(--ep-viewport-height,100dvh) - var(--ep-dialog-top-gap) - var(--ep-dialog-bottom-gap)));
+ position:fixed;
+ inset-block-start:calc(var(--ep-viewport-top,0px) + var(--ep-dialog-top-gap));
+ inset-block-end:calc(100% - var(--ep-viewport-top,0px) - var(--ep-viewport-height,100dvh) + var(--ep-dialog-bottom-gap));
+ margin:auto;
+ max-height:min(var(--ep-dialog-available),var(--ep-dialog-limit,40rem));
+ overscroll-behavior:contain;
+}
+dialog[open].ep-choice-dialog{--ep-dialog-limit:650px;margin-block:auto 0}
+dialog[open].easy-app-settings{--ep-dialog-limit:760px}
+#journal-picker[open]{grid-template-rows:auto auto auto minmax(0,1fr) auto}
+.journal-profile-manager[open]{display:flex;flex-direction:column;overflow-y:auto}
+.journal-profile-manager[open]>*{flex-shrink:0;min-width:0}
+.journal-profile-manager[open] #journal-profile-list{overflow:visible}
+.journal-correction>form,.journal-plan-dialog>form,.journal-picker-list,.easy-person-list,.journal-trend-content{min-height:0;min-width:0;overscroll-behavior:contain;scroll-padding-block:12px}
 @media(max-height:500px){.app{gap:4px}.app>.header{gap:2px;padding-block:0}.easy-title-row{min-height:44px}.app>.view-switch{padding-top:0}.app>.main{min-height:0;flex:1 1 0}}
 
 /* Stage 1A: persistent date warning and the existing single viewport owner. */
