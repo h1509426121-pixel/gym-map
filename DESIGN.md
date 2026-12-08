@@ -79,3 +79,6 @@ One search/filter entry; category and result overlays do not resize the map. Ord
 
 ## 3.8.30 — Iconography foundation
 Mandatory source of truth: [ICONOGRAPHY.md](docs/ICONOGRAPHY.md). Pinned Lucide 0.456.0, 24 grid/2-unit strokes/currentColor, 16/20/24 display sizes, 44px independent touch targets, accepted nutrition/data and one original training candidate. One local registry, structural chevrons from the same registry, no duplicate overflow disclosure, no unrelated feature or data changes. Physical optical acceptance remains separate from regression.
+
+## 3.8.31 — permanent typography contract
+See docs/TYPOGRAPHY.md. Unified native font stack, semantic rem size/weight/leading/tracking tokens, scoped tabular numerals, and build-time typography guard; existing icon paths, data schema and navigation preserved.
