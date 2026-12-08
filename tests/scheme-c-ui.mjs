@@ -478,10 +478,19 @@ try{
     const beforeId=await page.locator('#map .is-selected').getAttribute('id');
     const hBox=await page.locator('#details .details-heading > div').boundingBox();
     const hY=Math.round(hBox.y+Math.min(20,hBox.height/2));
+    await page.evaluate(()=>{
+     window.__epSwipeLog=[];
+     const h=document.querySelector('#details .details-heading');
+     for(const ev of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture','touchstart','touchmove','touchend','touchcancel']){
+      h.addEventListener(ev,e=>window.__epSwipeLog.push({t:ev,pt:e.pointerType||'',p:e.isPrimary,id:e.pointerId||0,x:Math.round(e.clientX||e.touches?.[0]?.clientX||0),y:Math.round(e.clientY||e.touches?.[0]?.clientY||0),tgt:e.target.id||e.target.className}),true);
+     }
+    });
     await touchSwipe(Math.round(hBox.x+hBox.width-12),hY,Math.round(hBox.x+12),hY);
-    await page.waitForFunction(id=>document.querySelector('#map .is-selected')?.id!==id,beforeId);
     const afterId=await page.locator('#map .is-selected').getAttribute('id');
-    assert.notEqual(afterId,beforeId,'horizontal touch swipe on heading must step equipment');
+    if(afterId===beforeId){
+     const dbg=await page.evaluate(()=>({before:document.querySelector('#map .is-selected')?.id,nextDisabled:document.getElementById('details-next')?.disabled,log:window.__epSwipeLog}));
+     assert.notEqual(afterId,beforeId,'horizontal touch swipe on heading did not step: '+JSON.stringify(dbg));
+    }
     assert.equal(errors.length,0);
    }finally{await ctx.close();}
   });
