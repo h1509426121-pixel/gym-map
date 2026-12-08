@@ -1,7 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const css=readFileSync(new URL('../src/styles.css',import.meta.url),'utf8');
+import {readSource} from '../scripts/source-bundle.mjs';
+const css=readSource('src/styles.css');
 const typography=readFileSync(new URL('../src/typography.css',import.meta.url),'utf8');
 const combined=css+'\n'+typography;
 test('one canonical visual token system, no retired aliases',()=>{

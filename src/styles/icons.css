@@ -1,0 +1,12 @@
+/* One icon system: all interface glyph sizes are declared here. */
+:root{--ep-icon-detail:16px;--ep-icon-action:20px;--ep-icon-nav:24px}
+.ep-icon{display:inline-block;width:var(--ep-icon-action);height:var(--ep-icon-action);flex:none;vertical-align:middle;pointer-events:none}
+.ep-icon[data-size=detail]{width:var(--ep-icon-detail);height:var(--ep-icon-detail)}
+.ep-icon[data-size=nav]{width:var(--ep-icon-nav);height:var(--ep-icon-nav)}
+#easy-close-settings,#journal-calendar-prev,#journal-calendar-next,#health-prev,#health-next,.journal-step{min-width:var(--ep-tap);min-height:var(--ep-tap);display:inline-flex;align-items:center;justify-content:center}
+#journal-source-label:disabled{color:var(--muted)}
+.plan-move-row .plan-move-tile:has(>.ep-icon[data-ep-icon=check]){grid-template-columns:minmax(0,1fr) auto var(--ep-icon-detail)}
+.plan-move-tile>.ep-icon[data-ep-icon=check]{color:var(--color-success);justify-self:center}
+.ep-choice-option>.ep-icon{color:var(--accent-link)}
+.ep-food-menu>summary,.ep-person-actions>summary{min-width:var(--ep-tap);min-height:var(--ep-tap);display:grid;place-items:center}
+

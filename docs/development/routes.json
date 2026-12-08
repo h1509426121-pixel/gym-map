@@ -14,10 +14,22 @@
         "font"
       ],
       "files": [
+        "src/styles/typography-roles.css",
+        "src/styles/shared-components.css",
+        "src/journal/chart-observer.js",
+        "src/journal/trend.js",
+        "src/journal/nutrition.js",
         "src/typography.css",
         "src/typography.js",
         "src/styles.css",
-        "docs/design/typography-roles.json"
+        "docs/design/typography-roles.json",
+        "src/styles/shell-map-base.css",
+        "src/styles/journal-base.css",
+        "src/styles/daily-legacy.css",
+        "src/styles/scheme-c-legacy.css",
+        "src/styles/viewport.css",
+        "src/styles/feature-layout.css",
+        "src/styles/icons.css"
       ],
       "symbols": [
         "epChartMetrics",
@@ -40,9 +52,18 @@
         "图形符号"
       ],
       "files": [
+        "src/styles/icons.css",
+        "src/styles/shared-components.css",
+        "src/styles/scheme-c-legacy.css",
         "src/icons.js",
         "src/index.html",
-        "src/styles.css"
+        "src/styles.css",
+        "src/styles/shell-map-base.css",
+        "src/styles/journal-base.css",
+        "src/styles/daily-legacy.css",
+        "src/styles/viewport.css",
+        "src/styles/feature-layout.css",
+        "src/styles/typography-roles.css"
       ],
       "symbols": [
         "EasyIcons"
@@ -66,12 +87,21 @@
         "camera"
       ],
       "files": [
+        "src/styles/shell-map-base.css",
+        "src/styles/feature-layout.css",
+        "src/styles/viewport.css",
         "src/map.js",
         "src/map-catalog.js",
         "floorplan.svg",
         "equipment.json",
         "src/styles.css",
-        "src/index.html"
+        "src/index.html",
+        "src/styles/journal-base.css",
+        "src/styles/daily-legacy.css",
+        "src/styles/scheme-c-legacy.css",
+        "src/styles/shared-components.css",
+        "src/styles/icons.css",
+        "src/styles/typography-roles.css"
       ],
       "symbols": [
         "createCamera",
@@ -103,10 +133,27 @@
         "record"
       ],
       "files": [
+        "src/journal/recording-input.js",
+        "src/journal/daily-execution.js",
+        "src/journal/profile-picker.js",
+        "src/styles/journal-base.css",
+        "src/styles/feature-layout.css",
+        "src/styles/shared-components.css",
         "src/journal.js",
         "src/record-core.js",
         "src/index.html",
-        "src/styles.css"
+        "src/styles.css",
+        "src/styles/shell-map-base.css",
+        "src/styles/daily-legacy.css",
+        "src/styles/scheme-c-legacy.css",
+        "src/styles/viewport.css",
+        "src/styles/icons.css",
+        "src/styles/typography-roles.css",
+        "src/journal/chart-observer.js",
+        "src/journal/nutrition.js",
+        "src/journal/history-calendar.js",
+        "src/journal/history-report.js",
+        "src/journal/trend.js"
       ],
       "symbols": [
         "recordError",
@@ -132,10 +179,27 @@
         "plan"
       ],
       "files": [
+        "src/journal/daily-execution.js",
+        "src/styles/journal-base.css",
+        "src/styles/feature-layout.css",
         "src/plans.js",
         "src/journal.js",
         "src/record-core.js",
-        "src/styles.css"
+        "src/styles.css",
+        "src/styles/shell-map-base.css",
+        "src/styles/daily-legacy.css",
+        "src/styles/scheme-c-legacy.css",
+        "src/styles/shared-components.css",
+        "src/styles/viewport.css",
+        "src/styles/icons.css",
+        "src/styles/typography-roles.css",
+        "src/journal/chart-observer.js",
+        "src/journal/nutrition.js",
+        "src/journal/profile-picker.js",
+        "src/journal/recording-input.js",
+        "src/journal/history-calendar.js",
+        "src/journal/history-report.js",
+        "src/journal/trend.js"
       ],
       "symbols": [
         "getWeekPlan",
@@ -166,10 +230,27 @@
         "water"
       ],
       "files": [
+        "src/journal/nutrition.js",
+        "src/journal/chart-observer.js",
+        "src/styles/journal-base.css",
+        "src/styles/daily-legacy.css",
+        "src/styles/shared-components.css",
         "src/journal.js",
         "src/record-core.js",
         "src/index.html",
-        "src/styles.css"
+        "src/styles.css",
+        "src/styles/shell-map-base.css",
+        "src/styles/scheme-c-legacy.css",
+        "src/styles/viewport.css",
+        "src/styles/feature-layout.css",
+        "src/styles/icons.css",
+        "src/styles/typography-roles.css",
+        "src/journal/profile-picker.js",
+        "src/journal/recording-input.js",
+        "src/journal/history-calendar.js",
+        "src/journal/daily-execution.js",
+        "src/journal/history-report.js",
+        "src/journal/trend.js"
       ],
       "symbols": [
         "const health",
@@ -203,10 +284,27 @@
         "measure"
       ],
       "files": [
+        "src/journal/history-calendar.js",
+        "src/journal/history-report.js",
+        "src/journal/trend.js",
+        "src/journal/chart-observer.js",
+        "src/styles/journal-base.css",
+        "src/styles/shared-components.css",
         "src/measurements.js",
         "src/journal.js",
         "src/record-core.js",
-        "src/styles.css"
+        "src/styles.css",
+        "src/styles/shell-map-base.css",
+        "src/styles/daily-legacy.css",
+        "src/styles/scheme-c-legacy.css",
+        "src/styles/viewport.css",
+        "src/styles/feature-layout.css",
+        "src/styles/icons.css",
+        "src/styles/typography-roles.css",
+        "src/journal/nutrition.js",
+        "src/journal/profile-picker.js",
+        "src/journal/recording-input.js",
+        "src/journal/daily-execution.js"
       ],
       "symbols": [
         "drawTrend",
@@ -240,11 +338,28 @@
         "ui"
       ],
       "files": [
+        "src/styles/viewport.css",
+        "src/styles/shared-components.css",
+        "src/styles/feature-layout.css",
+        "src/styles/shell-map-base.css",
+        "src/styles/scheme-c-legacy.css",
         "src/styles.css",
         "src/index.html",
         "src/map.js",
         "src/journal.js",
-        "src/app-settings.js"
+        "src/app-settings.js",
+        "src/styles/journal-base.css",
+        "src/styles/daily-legacy.css",
+        "src/styles/icons.css",
+        "src/styles/typography-roles.css",
+        "src/journal/chart-observer.js",
+        "src/journal/nutrition.js",
+        "src/journal/profile-picker.js",
+        "src/journal/recording-input.js",
+        "src/journal/history-calendar.js",
+        "src/journal/daily-execution.js",
+        "src/journal/history-report.js",
+        "src/journal/trend.js"
       ],
       "symbols": [
         "EasyViewport",
@@ -272,10 +387,27 @@
         "theme"
       ],
       "files": [
+        "src/journal/profile-picker.js",
+        "src/styles/viewport.css",
+        "src/styles/shared-components.css",
         "src/app-settings.js",
         "src/journal.js",
         "src/styles.css",
-        "src/index.html"
+        "src/index.html",
+        "src/styles/shell-map-base.css",
+        "src/styles/journal-base.css",
+        "src/styles/daily-legacy.css",
+        "src/styles/scheme-c-legacy.css",
+        "src/styles/feature-layout.css",
+        "src/styles/icons.css",
+        "src/styles/typography-roles.css",
+        "src/journal/chart-observer.js",
+        "src/journal/nutrition.js",
+        "src/journal/recording-input.js",
+        "src/journal/history-calendar.js",
+        "src/journal/daily-execution.js",
+        "src/journal/history-report.js",
+        "src/journal/trend.js"
       ],
       "symbols": [
         "renderPeopleList",
@@ -304,6 +436,7 @@
         "worktree"
       ],
       "files": [
+        "scripts/source-bundle.mjs",
         "AGENTS.md",
         "PROJECT_MAP.md",
         "ops/dev.py",
@@ -315,7 +448,8 @@
         "docs/development/workflow.md"
       ],
       "tests": [
-        "tests/test_release_dev.py"
+        "tests/test_release_dev.py",
+        "tests/source-bundle.test.mjs"
       ]
     },
     {
@@ -332,6 +466,7 @@
         "ci"
       ],
       "files": [
+        "scripts/source-bundle.mjs",
         "ops/release_pr.py",
         "ops/pages_release.py",
         "ops/pr_regression_proof.py",
@@ -349,7 +484,8 @@
       ],
       "tests": [
         "tests/test_release_pr.py",
-        "tests/test_release_dev.py"
+        "tests/test_release_dev.py",
+        "tests/source-bundle.test.mjs"
       ]
     },
     {
@@ -378,10 +514,18 @@
         "sync"
       ],
       "files": [
+        "src/journal/nutrition.js",
         "src/record-core.js",
         "src/journal.js",
         "src/app-settings.js",
-        "ops/release_checks.py"
+        "ops/release_checks.py",
+        "src/journal/chart-observer.js",
+        "src/journal/profile-picker.js",
+        "src/journal/recording-input.js",
+        "src/journal/history-calendar.js",
+        "src/journal/daily-execution.js",
+        "src/journal/history-report.js",
+        "src/journal/trend.js"
       ],
       "symbols": [
         "gymRpc",

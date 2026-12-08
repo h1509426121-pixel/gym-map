@@ -3,16 +3,16 @@ This is an entry-point map, not a copied source tree or a fixed line-number inde
 
 | Scope | First source | Related source / contract |
 |---|---|---|
-| Page shell, markup | src/index.html | src/styles.css; EasyViewport / EasyInteraction in actual source |
-| Typography | src/typography.css, src/typography.js | src/styles.css; docs/design/typography-roles.json; docs/design/TYPOGRAPHY_SPEC.md |
-| Icons | src/icons.js | src/index.html; docs/ICONOGRAPHY.md |
+| Page shell, markup | src/index.html | src/styles/shell-map-base.css; src/styles/viewport.css |
+| Typography | src/typography.css, src/typography.js | src/styles/typography-roles.css; docs/design/typography-roles.json; docs/design/TYPOGRAPHY_SPEC.md |
+| Icons | src/icons.js | src/styles/icons.css; src/index.html; docs/ICONOGRAPHY.md |
 | Map / equipment | src/map.js, src/map-catalog.js | floorplan.svg, equipment.json |
-| Training / log / actor-date state | src/journal.js | src/record-core.js; use exact function search |
+| Training / log / actor-date state | src/journal/recording-input.js, src/journal/daily-execution.js | src/journal.js; src/record-core.js |
 | Plan | src/plans.js | src/journal.js, src/record-core.js |
-| Nutrition / sleep / water | src/journal.js, nested health module | src/record-core.js; renderTargets, renderReview, renderMeals |
-| History and charts | src/journal.js, src/measurements.js | drawTrend, epChartMetrics, renderReview |
+| Nutrition / sleep / water | src/journal/nutrition.js | src/record-core.js; renderTargets, renderReview, renderMeals |
+| History and charts | src/journal/history-calendar.js, history-report.js, trend.js | src/journal/chart-observer.js; src/measurements.js |
 | Settings / recovery / snapshots | src/app-settings.js | src/journal.js; protected data rules |
-| Build | build.mjs | marker expansion from src; never manually maintain dist |
+| Build | build.mjs | scripts/source-bundle.mjs assembles source fragments, then expands page markers; never manually maintain dist |
 | Tests | tests/*.test.mjs | tests/mobile-smoke.mjs, tests/scheme-c-ui.mjs, tests/ui-driver.mjs |
 | Web release | ops/release_pr.py, ops/pages_release.py | ops/pr_regression_proof.py, .github/workflows/easy-pro-check.yml |
 | Development workflow | ops/dev.py | AGENTS.md, docs/development/workflow.md |
@@ -22,3 +22,6 @@ Existing native JS, CSS, SVG, localStorage schema 1 and service worker are retai
 
 ## Current state is computed, never manually duplicated
 `python3 ops/dev.py status` prints local HEAD, branch, recorded base/PR, version and changed paths. Use GitHub's exact workflow runs and public verification for remote state. Persistent architecture decisions: AGENTS.md, docs/development/contract.md, DESIGN.md, PRODUCT.md, docs/reliability.md. Release failure ledger: docs/web-release-incidents.md.
+
+## Source composition (behavior-preserving first stage)
+`src/styles.css` is the ordered CSS entry. `src/styles/` has nine files (base shell/map, base journal, historical daily and Scheme C overrides, shared components, viewport, feature layout, icons and typography roles). The build replaces each declared include with exact source bytes. CSS cascade, specificity and historical order are unchanged. `src/journal.js` remains the runtime scope and state owner; eight fragments under `src/journal/` are compiled back into that exact scope. These are source-level modules, not independent runtime modules; moving them does not make the closures independently callable. Prefer reading the relevant fragments, then exact dependent symbols, rather than the entire assembled script. The typography checker and static tests read the same assembled sources as the build. New fragments require an explicit owner in scripts/source-bundle.mjs and source-bundle tests; no runtime fetches or new dependencies. Future deduplication or extraction of pure logic is a separate tested behavior change, not silently part of this mechanical split.

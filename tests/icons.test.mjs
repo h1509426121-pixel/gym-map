@@ -2,7 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import Icons from '../src/icons.js';
-const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+import {readSource} from '../scripts/source-bundle.mjs';
+const read=p=>p.startsWith('src/')?readSource(p):readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const html=read('dist/index.html');
 test('one offline icon family, known roles and locked navigation shapes',()=>{
  assert.equal(Icons.version,'0.456.0');

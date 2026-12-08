@@ -1,0 +1,45 @@
+/* Typography role bindings — sole owner of the migrated selectors. */
+h1,.header h1,.easy-title-row h1,.easy-title-row h1#easy-page-title{font-size:var(--ep-role-title-size);font-weight:var(--ep-weight-role-title);line-height:var(--ep-leading-role-title);letter-spacing:var(--ep-tracking-normal)}
+.journal h2,.plan-banner-title,#journal-today-title,.journal-picker-head h2,.ep-dialog-head h2,.ep-question-dialog h2{font-size:var(--ep-role-section-size);font-weight:var(--ep-weight-role-section);line-height:var(--ep-leading-role-section);letter-spacing:var(--ep-tracking-normal)}
+.journal h3,.health-card h3,.easy-settings-scroll h3{font-size:var(--ep-role-subheading-size);font-weight:var(--ep-weight-role-subheading);line-height:var(--ep-leading-role-subheading);letter-spacing:var(--ep-tracking-normal)}
+#details-title{font-size:var(--ep-role-detail-heading-size);font-weight:var(--ep-weight-role-detail-heading);line-height:var(--ep-leading-role-detail-heading);letter-spacing:var(--ep-tracking-normal)}
+.plan-move-label strong,.plan-move-info strong{font-size:var(--ep-role-list-title-size);font-weight:var(--ep-weight-role-list-title);line-height:var(--ep-leading-role-list-title);letter-spacing:var(--ep-tracking-normal)}
+.details-cue,.details-guide{font-size:var(--ep-role-body-size);font-weight:var(--ep-weight-role-body);line-height:var(--ep-leading-role-body);letter-spacing:var(--ep-tracking-normal)}
+.plan-alternate,.plan-move-row>.plan-alternate,.ep-move-secondary .plan-alternate,.plan-move-item button,.journal-log-actions .journal-quiet,.journal-type-switch button,.plan-insight-copy{font-size:var(--ep-role-action-size);font-weight:var(--ep-weight-role-action);line-height:var(--ep-leading-role-action);letter-spacing:var(--ep-tracking-normal)}
+.journal-history-meta,.plan-move-label small,.journal-history-group .ep-list-count,.easy-page-subtitle,.health-status,.health-metric .health-status,#details-id{font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-meta);line-height:var(--ep-leading-role-meta);letter-spacing:var(--ep-tracking-normal)}
+.view-switch button,.app>.view-switch button{font-size:var(--ep-role-nav-size);font-weight:var(--ep-weight-role-nav);line-height:var(--ep-leading-role-nav);letter-spacing:var(--ep-tracking-normal)}
+.journal-tabs button,.easy-training-tabs button{font-size:var(--ep-role-tab-size);font-weight:var(--ep-weight-role-tab);line-height:var(--ep-leading-role-tab);letter-spacing:var(--ep-tracking-normal)}
+.plan-week-char{font-size:var(--ep-role-week-day-size);font-weight:var(--ep-weight-role-week-day);line-height:var(--ep-leading-role-week-day);letter-spacing:var(--ep-tracking-normal)}
+.plan-week-sub{font-size:var(--ep-role-week-caption-size);font-weight:var(--ep-weight-role-week-caption);line-height:var(--ep-leading-role-week-caption);letter-spacing:var(--ep-tracking-normal)}
+.health-number{font-size:var(--ep-role-metric-size);font-weight:var(--ep-weight-role-metric);line-height:var(--ep-leading-role-metric);letter-spacing:var(--ep-tracking-normal)}
+.health-secondary-metrics .health-number,.easy-week-stat strong{font-size:var(--ep-role-metric-small-size);font-weight:var(--ep-weight-role-metric-small);line-height:var(--ep-leading-role-metric-small);letter-spacing:var(--ep-tracking-normal)}
+.journal-plusminus input,.health-water-count{font-size:var(--ep-role-metric-input-size);font-weight:var(--ep-weight-role-metric-input);line-height:var(--ep-leading-role-metric-input);letter-spacing:var(--ep-tracking-normal)}
+.health-metric[data-empty=true] .health-number{font-size:var(--ep-role-metric-empty-size);font-weight:var(--ep-weight-role-metric-empty);line-height:var(--ep-leading-role-metric-empty);letter-spacing:var(--ep-tracking-normal)}
+.health-chart,.journal-trend-chart{font-size:var(--ep-role-chart-axis-size);font-weight:var(--ep-weight-role-chart-axis);line-height:var(--ep-leading-role-chart-axis);letter-spacing:var(--ep-tracking-normal)}
+.easy-sync-summary{font-size:var(--ep-role-status-size);font-weight:var(--ep-weight-role-status);line-height:var(--ep-leading-role-status);letter-spacing:var(--ep-tracking-normal)}
+.journal-person-dock .journal-profile-choices button,.easy-person-avatar{font-size:var(--ep-role-profile-size);font-weight:var(--ep-weight-role-profile);line-height:var(--ep-leading-role-profile);letter-spacing:var(--ep-tracking-normal)}
+.journal-field label{font-size:var(--ep-role-label-size);font-weight:var(--ep-weight-role-label);line-height:var(--ep-leading-role-label);letter-spacing:var(--ep-tracking-normal)}
+.plan-group-label,.journal-picker-group h3{font-size:var(--ep-role-group-label-size);font-weight:var(--ep-weight-role-group-label);line-height:var(--ep-leading-role-group-label);letter-spacing:var(--ep-tracking-normal)}
+#view-map{font-size:var(--ep-role-compact-action-size);font-weight:var(--ep-weight-role-compact-action);line-height:var(--ep-leading-role-compact-action);letter-spacing:var(--ep-tracking-normal)}
+.health-metric small{font-size:var(--ep-role-unit-size);font-weight:var(--ep-weight-role-unit);line-height:var(--ep-leading-role-unit);letter-spacing:var(--ep-tracking-normal)}
+.calendar-marker{font-size:var(--ep-role-calendar-marker-size);font-weight:var(--ep-weight-role-calendar-marker);line-height:var(--ep-leading-role-calendar-marker);letter-spacing:var(--ep-tracking-normal)}
+/* Selected controls */
+.app>.view-switch button[aria-pressed=true],.easy-training-tabs button[aria-pressed=true],.journal-tabs button[aria-pressed=true]{font-weight:var(--ep-weight-semibold)}
+/* Large text adaptation: normal-size shell scroll ownership is unchanged. */
+html[data-ep-large-type=true],html[data-ep-large-type=true] body{height:auto;min-height:100%;overflow:auto;overscroll-behavior:auto}
+html[data-ep-large-type=true] .app,html[data-ep-large-type=true] .app:has(.journal:not([hidden])){position:relative;inset:auto;height:auto;min-height:100dvh;max-height:none;overflow:visible}
+html[data-ep-large-type=true] .app>.main,html[data-ep-large-type=true] .journal,html[data-ep-large-type=true] .journal>.journal-scroll{height:auto;min-height:0;overflow:visible;flex:0 0 auto}
+html[data-ep-large-type=true] .journal>.journal-entry-dock{max-height:none;overflow:visible;position:static}
+html[data-ep-large-type=true] .app>.header,html[data-ep-large-type=true] .app>.view-switch,html[data-ep-large-type=true] .app>.journal-person-dock{position:static}
+html[data-ep-large-type=true] .plan-week-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+html[data-ep-large-type=true] .health-summary,html[data-ep-large-type=true] .health-fields,html[data-ep-large-type=true] #journal-data-overview,html[data-ep-large-type=true] .easy-week-grid,html[data-ep-large-type=true] .health-card #health-summary{grid-template-columns:minmax(0,1fr)}
+html[data-ep-large-type=true] .calendar-day{min-height:3em;padding:4px 0}
+html[data-ep-large-type=true] .plan-move-row .plan-move-tile{grid-template-columns:minmax(0,1fr)}
+html[data-ep-large-type=true] .plan-move-count{justify-self:start;text-align:start}
+html[data-ep-large-type=true] .journal-entry .journal-setup>.journal-mode-row,html[data-ep-large-type=true] .journal-entry .journal-setup>.journal-mode-options{flex-wrap:wrap}
+html[data-ep-large-type=true] .map-panel{min-height:60dvh}
+html[data-ep-large-type=true] .map-card{min-height:55dvh}
+html[data-ep-large-type=true] .stage{min-height:40dvh}
+html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
+.health-chart,.journal-trend-chart{max-width:100%;min-width:0;overflow:visible}
+#map[data-label-density=compact] [data-map-text-role=auxiliary],#map[data-label-density=compact] [data-map-text-role=structure]{opacity:0}

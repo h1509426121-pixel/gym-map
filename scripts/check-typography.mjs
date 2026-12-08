@@ -1,6 +1,7 @@
 import {readFileSync} from 'node:fs';
+import {readSource} from './source-bundle.mjs';
 const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
-const css=read('../src/styles.css').replace(/\/\*[\s\S]*?\*\//g,'');
+const css=readSource('src/styles.css').replace(/\/\*[\s\S]*?\*\//g,'');
 const tokens=read('../src/typography.css');
 const roles={"font-size":/^var\(--ep-[a-z-]+-size\)$|^inherit$/,"font-weight":/^var\(--ep-weight-[a-z-]+\)$|^inherit$/,"line-height":/^var\(--ep-leading-[a-z-]+\)$|^inherit$/,"letter-spacing":/^var\(--ep-tracking-[a-z-]+\)$|^inherit$/,"font-family":/^var\(--ep-font-family\)$|^inherit$/,"font":/^inherit$|^var\(--ep-diagnostic-font\)$/};
 export function checkTypography(){
@@ -16,7 +17,7 @@ checkTypography();
 
 const bindings=JSON.parse(read('../docs/design/typography-roles.json'));
 const roleMarker='/* Typography role bindings — sole owner of the migrated selectors. */';
-const source=read('../src/styles.css');
+const source=readSource('src/styles.css');
 if(source.split(roleMarker).length!==2)throw new Error('Missing unique typography role block');
 const block=source.split(roleMarker)[1].split('/* Selected controls')[0];
 for(const [role,selectors] of Object.entries(bindings)){
@@ -26,5 +27,5 @@ for(const [role,selectors] of Object.entries(bindings)){
 
 const svg=read('../floorplan.svg');
 for(const m of svg.matchAll(/<text\b([^>]*)>/g))if(!/data-map-text-role="(?:code|area|name|structure|auxiliary)"/.test(m[1]))throw new Error('Unclassified map label');
-const journal=read('../src/journal.js');
+const journal=readSource('src/journal.js');
 if(/context\.font\s*=\s*['"]\d+px/.test(journal)||/'font-size':\s*(?:9|10)\b/.test(journal))throw new Error('Hard-coded chart font');

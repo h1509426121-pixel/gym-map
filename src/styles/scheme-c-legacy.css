@@ -1,0 +1,246 @@
+/* 3.3 Scheme C: semantic surfaces and normal-flow shell. */
+:root,:root[data-theme="light"]{color-scheme:light;--bg-canvas:#f3f5f9;--bg-surface-1:#f3f5f9;--bg-surface-2:#eaebef;--bg-surface-3:#e2e8f0;--text-primary:#192334;--text-secondary:#5c6b7f;--text-tertiary:#59687b;--accent-primary:#3156c9;--accent-primary-active:#2545a8;--accent-on-primary:#fff;--accent-soft:#e5ebff;--accent-link:#3156c9;--profile-active-bg:#3156c9;--profile-active-text:#fff;--color-success:#076c46;--color-warning:#985000;--color-danger:#ad3545;--border-subtle:#eaebef;--border-strong:#dfe1e7;--control-border:#78879b;--focus-ring:#3156c9;--disabled-bg:#e2e8f0;--disabled-text:#536276;--overlay:#19233470;--color-success-bg:#e7f5ed;--color-warning-bg:#fff2df;--color-danger-bg:#fff0f2;--brand-blue:#4773fb;--brand-blue-strong:#3156c9}
+:root[data-theme="dark"]{color-scheme:dark;--bg-canvas:#0e131a;--bg-surface-1:#161d27;--bg-surface-2:#1f2937;--bg-surface-3:#2a3647;--text-primary:#f1f5f9;--text-secondary:#a1afc1;--text-tertiary:#a1afc1;--accent-primary:#a4baff;--accent-primary-active:#bdd2ff;--accent-on-primary:#0e131a;--accent-soft:#23345c;--accent-link:#a4baff;--profile-active-bg:#a4baff;--profile-active-text:#0e131a;--color-success:#10b981;--color-warning:#f59e0b;--color-danger:#f87171;--border-subtle:#2a3647;--border-strong:#435369;--control-border:#8494a9;--focus-ring:#a4baff;--disabled-bg:#2a3647;--disabled-text:#a1afc1;--overlay:#0009;--color-success-bg:#173c34;--color-warning-bg:#3a2b18;--color-danger-bg:#3a2028;--brand-blue:#4773fb;--brand-blue-strong:#a4baff}
+@media(prefers-color-scheme:dark){:root[data-theme="system"]{color-scheme:dark;--bg-canvas:#0e131a;--bg-surface-1:#161d27;--bg-surface-2:#1f2937;--bg-surface-3:#2a3647;--text-primary:#f1f5f9;--text-secondary:#a1afc1;--text-tertiary:#a1afc1;--accent-primary:#a4baff;--accent-primary-active:#bdd2ff;--accent-on-primary:#0e131a;--accent-soft:#23345c;--accent-link:#a4baff;--profile-active-bg:#a4baff;--profile-active-text:#0e131a;--color-success:#10b981;--color-warning:#f59e0b;--color-danger:#f87171;--border-subtle:#2a3647;--border-strong:#435369;--control-border:#8494a9;--focus-ring:#a4baff;--disabled-bg:#2a3647;--disabled-text:#a1afc1;--overlay:#0009;--color-success-bg:#173c34;--color-warning-bg:#3a2b18;--color-danger-bg:#3a2028;--brand-blue:#4773fb;--brand-blue-strong:#a4baff}}
+:root,:root[data-theme="light"],:root[data-theme="dark"],:root[data-theme="system"]{
+--ink:var(--text-primary);--app-bg:var(--bg-canvas);--surface:var(--bg-surface-1);--soft:var(--bg-surface-2);--muted:var(--text-secondary);--line:var(--border-strong);--accent:var(--accent-link);--accent-hover:var(--accent-primary-active);--tint:var(--accent-soft);--danger:var(--color-danger)}
+.easy-title-row{min-width:0;gap:6px}.easy-title-row h1{;flex:none}
+.easy-header-actions{display:flex;align-items:center;justify-content:flex-end;gap:4px;min-width:0}
+.easy-settings-button,.easy-sync-summary{min-height:44px}
+.easy-sync-summary{min-width:0;max-width:100%;border:0;background:transparent;color:var(--muted);padding:4px 6px;overflow-wrap:anywhere}
+.easy-sync-summary[data-state="synced"]{color:var(--color-success)}.easy-sync-summary[data-state="error"],.easy-sync-summary[data-state="offline"]{color:var(--color-warning)}
+.easy-app-settings[open]{display:grid;grid-template-rows:auto minmax(0,1fr);gap:8px;overflow:hidden;max-height:min(90dvh,760px);height:min(90dvh,760px);padding:12px}
+.easy-app-settings .journal-picker-head{min-width:0;flex-shrink:0}
+.easy-settings-scroll{min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;display:block;padding:0 2px 12px}
+.easy-settings-scroll>.journal-card{display:block;position:static;height:auto;min-height:0;margin:0;padding:8px 2px;border:0;border-bottom:1px solid var(--ep-list-line);border-radius:0;background:transparent;overflow-wrap:anywhere}.easy-settings-scroll #easy-version-label{margin-left:auto;padding-inline:8px;font-weight:var(--ep-weight-regular)}
+.easy-settings-scroll .journal-sync{margin:0 0 12px;padding:12px;background:var(--soft);border-radius:10px}
+.easy-settings-scroll summary,.easy-settings-scroll button{min-height:44px}
+.easy-settings-scroll pre{max-height:none;overflow-wrap:anywhere}.easy-settings-scroll input,.easy-settings-scroll select,.easy-settings-scroll textarea{max-width:100%;border-color:var(--control-border)}
+.easy-app-settings::backdrop{background:var(--overlay)}
+.journal-primary,.primary-button,#journal-open-picker,.health-card .health-add-food>summary{background:var(--accent-primary);color:var(--accent-on-primary)}
+.journal-primary:not(:disabled):hover,.primary-button:not(:disabled):hover{background:var(--accent-primary-active);color:var(--accent-on-primary)}
+.journal-person-dock .journal-profile-choices button[aria-pressed="true"],.journal-dock-people button[aria-pressed="true"]{background:var(--profile-active-bg);color:var(--profile-active-text);border-color:var(--profile-active-bg)}
+.journal-single-person{display:flex;align-items:center;justify-content:center;min-height:48px;background:var(--profile-active-bg);color:var(--profile-active-text);border-radius:10px;font-weight:var(--ep-weight-bold);overflow-wrap:anywhere}
+.journal-person-dock .journal-profile-choices button{white-space:normal;overflow-wrap:anywhere;min-height:48px}
+.journal-person-dock .journal-people-manage,.journal-person-dock .journal-person-select{min-height:48px}
+.journal-log-actions .journal-quiet,.plan-banner-head>.journal-quiet,.plan-alternate{min-height:44px}
+.plan-today-progress progress{height:4px}
+.journal input:not([type=checkbox]):not([type=radio]),.journal select,.journal textarea,#search{border-color:var(--control-border)}
+.journal-plusminus input{border:0!important}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,textarea:focus-visible{outline-color:var(--focus-ring)}
+.journal-primary:active,.primary-button:active{transform:none}
+.journal-card,.journal-plan-banner{box-shadow:none;border-color:var(--border-subtle)}
+.journal-feedback[data-state="success"]{color:var(--color-success)}.journal-history-meta{color:var(--text-secondary)}
+.health-metric-action{display:grid;min-width:0;min-height:44px;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;color:var(--ink);padding:10px 4px;overflow-wrap:anywhere}
+.health-metric-action:active{background:var(--tint)}.health-metric-action .health-number{color:var(--ink)}
+.health-quick-nav{display:flex;justify-content:flex-start}.health-quick-nav button{padding-inline:12px}
+.journal-scroll{min-height:0;min-width:0;overflow-x:hidden}
+#journal-save-set{white-space:normal;overflow-wrap:anywhere;min-height:48px}
+@media(max-width:360px){.app{padding-inline:calc(12px + var(--safe-left)) calc(12px + var(--safe-right))}.easy-header-actions{gap:0}.easy-settings-button{padding-inline:4px}.health-date-line{flex-wrap:wrap}}
+@media(max-height:500px) and (orientation:landscape){.easy-app-settings[open]{height:90dvh;max-height:90dvh}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+/* Scheme C second batch: shared person footer and progressive disclosure. */
+.app{grid-template-rows:auto minmax(0,1fr) auto}
+.app:has(.easy-update-notice:not([hidden])){grid-template-rows:auto auto minmax(0,1fr) auto}
+.app>.journal-person-dock{width:100%;max-width:65rem;margin-inline:auto;min-height:56px}
+.journal{grid-template-rows:minmax(0,1fr) auto}
+.journal-person-dock select{width:100%;min-width:0;border:1px solid var(--control-border);border-radius:10px;padding:6px;background:var(--tint);color:var(--ink)}
+.journal-profile-manager input,.journal-profile-manager select{width:100%;min-width:0;min-height:44px;padding:8px;border:1px solid var(--control-border);border-radius:10px;background:var(--surface);color:var(--ink)}
+.journal-profile-manager .journal-inline-form{grid-template-columns:minmax(0,1fr)}
+.journal-profile-manager .journal-profile-row{overflow-wrap:anywhere}
+.journal-history-entry{display:block}.journal-history-row-menu{width:100%;min-width:0}
+.journal-history-row-menu summary,.journal-history-more summary,.journal-export-panel summary,.plan-insight>summary{cursor:pointer;min-height:44px;padding:10px 4px;line-height:var(--ep-leading-body);color:var(--ink);font-weight:var(--ep-weight-semibold);overflow-wrap:anywhere}
+.journal-history-row-menu summary{font-weight:var(--ep-weight-medium)}.journal-history-row-menu .journal-actions{justify-content:flex-end}
+.journal-history-row-menu button,.journal-history-more button,.journal-export-panel button{min-height:44px}
+.journal-history-more summary{font-size:var(--ep-meta-size);color:var(--accent)}
+.journal-history-group-head{flex-wrap:wrap}.journal-history-group-head h3{min-width:0;overflow-wrap:anywhere}
+.plan-insight-copy{margin-top:8px}
+.map-record-context{margin:6px 0;color:var(--muted);overflow-wrap:anywhere}
+@media(max-width:40rem){.easy-app-settings[open]{width:100%;max-width:none;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0;padding:calc(12px + env(safe-area-inset-top,0px)) calc(12px + var(--safe-right)) calc(8px + env(safe-area-inset-bottom,0px)) calc(12px + var(--safe-left))}}
+@media(max-height:500px) and (orientation:landscape){.app>.journal-person-dock{min-height:48px}.journal-person-dock .journal-profile-choices button,.journal-person-dock .journal-person-select,.journal-person-dock .journal-people-manage{min-height:44px}}
+/* 3.3.1 visual polish: one control language, no native disclosure markers. */
+:root{--field-surface:var(--bg-surface-2);--field-line:var(--border-subtle)}
+#search,.journal input:not([type=checkbox]):not([type=radio]),.journal select,.journal textarea,.easy-settings-scroll input:not([type=checkbox]):not([type=radio]),.easy-settings-scroll select,.easy-settings-scroll textarea,.journal-person-dock select,.journal-profile-manager input,.journal-profile-manager select{
+ background:var(--field-surface);border:1px solid var(--field-line);color:var(--ink);border-radius:10px;
+}
+#search:focus,.journal input:not([type=checkbox]):not([type=radio]):focus,.journal select:focus,.journal textarea:focus,.easy-settings-scroll input:focus,.easy-settings-scroll select:focus,.easy-settings-scroll textarea:focus,.journal-person-dock select:focus,.journal-profile-manager input:focus,.journal-profile-manager select:focus{
+ border-color:var(--focus-ring);outline:2px solid var(--focus-ring);outline-offset:1px;
+}
+.journal .journal-plusminus input{background:transparent;border:0!important}
+.journal-plusminus input:focus{outline-offset:-2px}
+details>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;cursor:pointer}
+details>summary::-webkit-details-marker{display:none}
+details>summary::marker{content:""}
+details>summary::before,.health-card summary::before,.journal-set-extras summary::before{content:none!important;display:none!important}
+/* ICON MASKS */
+details>summary::after{content:"";display:inline-block;width:var(--ep-icon-detail);height:var(--ep-icon-detail);flex:0 0 var(--ep-icon-detail);margin-inline:2px 5px;color:var(--muted);background:currentColor;mask:var(--ep-mask-chevron-right) center/contain no-repeat}
+details[open]>summary::after{mask-image:var(--ep-mask-chevron-down);transform:none}
+
+.health-card .health-add-food>summary{justify-content:space-between}.health-card .health-add-food>summary::after{color:inherit}
+.easy-header-actions{gap:8px}.easy-settings-button{min-height:44px;border:1px solid var(--border-subtle);background:var(--surface);border-radius:10px;padding:7px 9px;gap:6px;color:var(--ink)}
+.easy-settings-button svg{flex:none}.easy-sync-summary{padding:4px 5px}
+#journal-open-picker{background:var(--accent-soft);color:var(--accent-link);border:1px solid transparent}
+.plan-today-progress progress,.easy-muscle-row progress,.health-progress{appearance:none;-webkit-appearance:none;background:var(--bg-surface-3);border:0;border-radius:999px;overflow:hidden}
+.plan-today-progress progress{height:5px}
+progress::-webkit-progress-bar{background:var(--bg-surface-3);border-radius:999px}
+progress::-webkit-progress-value{background:var(--accent-primary);border-radius:999px}
+progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px}
+.plan-move-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;padding:4px 0}
+.plan-move-row .plan-move-tile{grid-column:1/-1;padding:8px 2px;gap:10px;min-height:48px;width:100%}
+.plan-move-label{min-width:0}.plan-move-label small{overflow-wrap:normal;word-break:normal}
+.plan-move-row>.plan-alternate{grid-column:auto;justify-self:start;min-height:44px;padding:5px 10px;max-width:100%;white-space:normal;text-align:left;overflow-wrap:anywhere}
+.plan-move-row>.plan-alt-action{grid-column:1/-1;justify-self:stretch;text-align:left}
+.plan-move-row:has(>.plan-alternate:not(.plan-alt-action))>.plan-alt-action{grid-column:2;grid-row:2;justify-self:end}
+.easy-pref-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(104px,42%);gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border-subtle)}
+.easy-pref-row select{width:100%;min-width:0;min-height:44px;padding:8px;color:var(--ink);font-size:var(--ep-action-size)}
+.easy-pref-row label{font-size:var(--ep-action-size);line-height:var(--ep-leading-body)}
+#easy-version-status{font-size:var(--ep-meta-size);color:var(--muted)}
+.easy-settings-scroll>.journal-card>details{margin-top:8px}
+.easy-settings-scroll>.journal-card>details>summary{font-size:var(--ep-action-size)}
+.easy-settings-scroll .journal-actions{flex-wrap:wrap}
+.map-search{margin:0;min-height:0;gap:6px;flex:0 0 auto}
+.plan-group-label{margin:18px 0 0;;}
+.plan-move-item{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:10px 12px}
+.plan-move-info{min-width:0}
+.plan-move-btns{display:flex;justify-content:flex-start;flex-wrap:wrap;gap:5px;width:100%;min-width:0}
+.plan-move-item button{min-height:44px;white-space:normal;max-width:100%;}
+.plan-move-item .plan-record-action{margin-left:auto;background:var(--accent-soft);color:var(--accent-link);border:0}
+.journal-history-group-head{display:flex;gap:6px 8px;align-items:center;flex-wrap:wrap}
+.journal-history-group-head h3{flex:1 1 130px;margin:0}
+.history-point-actions{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.history-point-actions .history-point-link{background:transparent;border:0;color:var(--accent-link);font-size:var(--ep-meta-size);min-height:44px;padding:4px 6px}
+.journal-history-group-head>.journal-actions{margin-left:auto;flex:none;gap:5px}
+.journal-history-more summary{min-height:44px;padding:4px 2px}
+.journal-history-row-menu summary{padding:6px 4px;min-height:44px;font-weight:var(--ep-weight-medium)}
+.journal-history-entry{padding:0 0}
+.health-summary-note{margin-top:8px}
+.health-quick-nav{display:block;margin-top:10px}
+.health-quick-nav button{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left;min-height:44px;background:var(--soft);border:0}
+.health-metric-action{align-content:start;gap:3px;padding:12px 4px}
+@media(max-width:360px){.easy-header-actions{gap:3px}.easy-settings-button{padding-inline:5px}.easy-pref-row{gap:6px}.plan-move-row .plan-move-tile{gap:6px}}
+
+/* Recording context and compact controls. The dock consumes layout space. */
+.journal-backfill-warning{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;margin-bottom:8px;border:1px solid #b7791f;border-radius:8px;background:#fff1cc;color:#754000;font-size:var(--ep-action-size)}
+.journal-backfill-warning button{min-height:48px;color:inherit;background:transparent}
+.journal-dock-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
+.journal-dock-meta .journal-record-context{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:41.99rem){
+ .journal{min-height:0;grid-template-rows:minmax(0,1fr) auto}
+ .journal-scroll{min-height:0;padding-bottom:12px;scroll-padding-bottom:12px}
+ .journal> .journal-entry-dock{padding:5px 4px;gap:3px}
+ .app>.journal-person-dock.keyboard-active{display:none}
+ .app:has(>.journal-person-dock.keyboard-active){grid-template-rows:auto minmax(0,1fr)}
+ .journal[data-recording="true"] .plan-next-compact{min-height:48px;font-size:var(--ep-small-size);background:var(--soft);color:var(--ink)}
+ .journal-weights{scroll-margin-block:10px}
+}
+
+/* App shell: one footer owner at a time. */
+.app>.view-switch{width:100%;max-width:65rem;margin-inline:auto;border-top:1px solid var(--line);border-bottom:0;padding:4px 0 0;grid-template-columns:repeat(5,minmax(0,1fr));align-self:end}
+.app>.view-switch button{min-height:48px}
+.easy-page-heading{min-width:0;flex:1}
+.easy-page-subtitle{;color:var(--muted);margin:0 0 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.easy-title-row h1#easy-page-title{;;overflow-wrap:anywhere}
+.easy-person-avatar{border:0;border-radius:24px;background:var(--tint);color:var(--accent);min-width:48px;max-width:100px;min-height:44px;height:auto;padding:0 8px;overflow:visible;overflow-wrap:anywhere;white-space:normal;}
+.easy-person-list{display:grid;gap:6px;overflow:auto;min-height:0}
+.easy-person-list button{min-height:48px;text-align:left;overflow-wrap:anywhere;background:transparent;border:0;border-bottom:1px solid var(--ep-list-line);border-radius:0}.easy-person-list button[aria-pressed=true]::after{content:'✓';float:right}
+.easy-person-list button[aria-pressed=true]{background:var(--tint);color:var(--accent)}
+#easy-finish-recording{min-height:48px;font-weight:var(--ep-weight-bold);color:var(--accent)}
+.app[data-recording=true] .easy-header-actions #easy-sync-summary,.app[data-recording=true] .easy-header-actions #easy-open-settings{display:none}
+.app[data-recording=true] .journal-day-head{padding-block:2px;margin-block:0}
+.app[data-recording=true] .journal-day-head h2{display:none}
+.app[data-recording=true] .journal-plan-banner{padding:5px 8px;gap:3px}
+.app[data-recording=true] .plan-banner-head{display:none}
+.app[data-recording=true] .plan-today-progress{margin:0;gap:3px}
+.app[data-recording=true] .plan-today-progress progress{height:4px}
+.app[data-recording=true] .journal-plan-banner .plan-today-details{margin:0}
+.app[data-recording=true] .journal-person-dock{min-height:48px;padding-block:3px}
+.app[data-recording=true] .journal-people-manage{display:none}
+@media(max-width:41.99rem){.app[data-recording=true] .journal-entry{padding:8px}.app[data-recording=true] .journal-entry-dock{gap:2px;padding:4px}.app[data-recording=true]:has(>.journal-person-dock.keyboard-active){grid-template-rows:auto minmax(0,1fr)}.app[data-recording=true]:has(>.journal-person-dock.keyboard-active):has(.easy-update-notice:not([hidden])){grid-template-rows:auto auto minmax(0,1fr)}}
+
+/* 3.3.4 — fewer primary actions, preserve data and recovery paths. */
+.ep-visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important;border:0!important}
+.easy-sync-summary[data-state="synced"]{display:none!important}
+.easy-settings-button{border:0;background:transparent;min-width:44px;justify-content:center;padding:8px}
+.easy-settings-button span{display:none}
+#easy-offline-label,#journal-quick-body,.health-quick-nav[hidden],#health-activity-today[hidden],#health-copy-meals[hidden],#health-log[hidden],#health-sleep-form[hidden],#plan-insight[hidden],#plan-map-category[hidden]{display:none!important}
+#health-sleep-card>details:has(#health-sleep-form){display:none!important}
+#health-settings label[hidden]{display:none!important}
+.plan-banner-head{align-items:center}
+.plan-move-row{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 6px;padding:2px 0}
+.plan-move-row .plan-move-tile{grid-column:1;min-height:48px}
+.plan-move-row:not(:has(>.plan-point-link)) .plan-move-tile{grid-column:1/-1}
+.plan-move-row>.plan-point-link{grid-column:2;grid-row:1;min-width:44px;min-height:44px;background:transparent;border:0;padding:4px 5px;color:var(--accent-link)}
+.plan-move-row>.plan-alt-action{grid-column:1/-1!important;grid-row:auto!important;justify-self:start!important;background:transparent}
+.plan-move-item{grid-template-columns:minmax(0,1fr) minmax(0,auto);align-items:center;background:transparent;border:0;border-bottom:1px solid var(--ep-list-line);border-radius:0;padding:10px 0;min-height:60px;gap:8px}
+.plan-move-item:first-child{border-top:1px solid var(--ep-list-line)}
+.plan-move-target{max-width:10em;text-align:end;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.plan-move-item .plan-move-btns{width:auto;justify-content:flex-end}
+.plan-move-item .plan-move-btns button{background:transparent;border:0;padding:4px 6px;color:var(--accent-link)}
+.plan-move-item:has(.plan-alt-action){grid-template-columns:minmax(0,1fr)}
+.plan-group-label{margin:10px 0 0}
+.plan-note-panel{margin:4px 0}
+.plan-note-panel>summary{font-size:var(--ep-meta-size);color:var(--muted);min-height:44px}
+.plan-free-actions:empty{display:none}
+.history-action-menu{flex:1 1 130px;min-width:0}
+.history-action-menu>summary{font-weight:var(--ep-weight-semibold);overflow-wrap:anywhere;min-height:44px}
+.journal-history-group-head{align-items:flex-start}
+.journal-history-group-head>.history-point-actions{margin-left:auto}
+.journal-history-entry .journal-history-row-menu>summary{min-height:44px;font-size:var(--ep-action-size);line-height:var(--ep-leading-compact)}
+#health-food-details #health-food-library{margin:6px 0}
+#health-food-details #health-macros-extra{margin:8px 0}
+#health-sleep-card>summary{min-height:44px}
+
+/* 3.3.5 — one person menu, one calendar source, compact daily information. */
+.easy-page-subtitle:empty{display:none}
+.easy-person-menu{border:0;background:transparent;color:var(--muted);min-width:44px;min-height:44px;padding:8px;display:grid;place-items:center}
+.easy-person-menu[hidden]{display:none!important}
+.easy-header-actions{gap:0}
+.easy-person-picker #easy-open-settings,.easy-person-picker [data-manage-people]{min-height:var(--ep-tap);width:100%;text-align:left;justify-content:flex-start;background:transparent;border:0;color:var(--accent-link);padding-inline:8px}
+.easy-person-picker #easy-open-settings[data-update=true]::after{content:' · 有新版本';color:var(--accent)}
+#health-person[hidden]{display:none!important}
+.health-metric[data-empty=true]{min-height:48px;padding-block:5px}
+
+.history-weight-mode{margin:0 0 3px;font-size:var(--ep-small-size)}
+.plan-move-info p{margin:2px 0}
+#health-legacy-backup{margin-block:8px}
+#health-legacy-backup>summary{min-height:44px;padding-block:10px;cursor:pointer}
+
+/* 3.3.6: consistent reading hierarchy without shrinking controls or weight entry. */
+
+
+
+
+
+/* 3.4.0: stable mobile information architecture and gesture zones */
+/* Geometry and type tokens are owned by the shared component root below. */
+.app>.view-switch{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.app>.view-switch button{;min-height:48px}
+.easy-training-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--soft);border-radius:var(--ep-action-radius);padding:3px}.easy-training-tabs button{border:0;border-radius:9px;background:transparent;min-height:44px;color:var(--muted);}.easy-training-tabs button[aria-pressed=true]{background:var(--surface);color:var(--accent)}
+#view-map{display:flex;align-items:center;justify-content:center;gap:4px;min-width:44px;min-height:44px;border:0;background:transparent;color:var(--accent);padding:4px}#easy-map-back{min-height:44px;white-space:nowrap}.app[data-primary=training] .journal-toolbar{display:none}.app[data-primary=training] .journal-day-head{padding-top:0}
+.main,.journal-scroll,.plan-week-strip,.journal-history-day,.health-date-line{touch-action:pan-y pinch-zoom}.journal-calendar,.journal-trend-content,.measure-chart{touch-action:pan-y pinch-zoom}.app[data-primary=map] .main{touch-action:auto}#map{touch-action:none}
+.journal-card,.journal-plan-banner{border-radius:var(--ep-action-radius)}
+.history-fold{padding:8px 0;border-bottom:1px solid var(--line)}.history-fold-title,.measure-row-title{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;font-weight:var(--ep-weight-semibold);gap:6px;list-style:none} .history-fold-title::after,.measure-row-title::after{content:'';color:var(--muted);font-size:inherit}.history-fold-title::-webkit-details-marker,.measure-row-title::-webkit-details-marker{display:none}.history-fold .journal-history-group-head{align-items:center}.history-fold .journal-set-list{margin-top:4px}.history-fold .journal-history-row-menu>summary{font-size:var(--ep-action-size)}.history-fold .journal-actions button{min-height:44px}.measure-row{display:block}.measure-row>.journal-actions{margin-top:6px}.plan-edit-move-row{grid-template-columns:62px minmax(0,1fr) auto}.plan-edit-move-row strong{grid-column:1/-1}.plan-edit-move-row input{min-width:0;width:100%}
+button:active:not(:disabled){filter:brightness(.94)}button,summary{-webkit-tap-highlight-color:transparent}input,select,textarea{max-width:100%}.health-metric[data-empty=true]{min-height:44px}.health-more>details{margin-block:4px}.health-more>details>summary{min-height:44px}.plan-note-panel>summary{min-height:44px}
+@media(max-width:360px){.easy-header-actions{gap:0}.easy-person-avatar{max-width:100px} }
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* 3.6.1: owner screenshot palette, sampled #F3F5F9 and #4773FB. */
+
+.easy-person-avatar,.app>.view-switch button[aria-pressed=true]{background:var(--accent-primary);color:var(--accent-on-primary)}
+.journal-card,.journal-plan-banner{padding:12px;gap:8px}.journal-calendar{padding:4px;border:0;background:var(--surface);border-radius:8px}.journal-calendar-head{gap:4px;margin-bottom:2px}.calendar-weekday{padding:2px 0}.calendar-day{min-height:44px;padding-block:2px 8px}.journal-calendar-legend{padding-top:4px;gap:4px 8px}.history-fold{padding:0;border-bottom:1px solid var(--line)}.history-fold-title{font-weight:var(--ep-weight-semibold)}.journal-history-group.history-fold{margin:0}.journal-history-group.history-fold>summary{border-bottom:0}.health-summary{gap:4px 12px}.health-metric-action{padding:6px 2px}.health-more>h3{font-size:var(--ep-action-size);color:var(--muted)}.health-more>details{margin:0}.health-card .health-water-actions button{min-height:44px}.easy-app-settings .journal-card{padding:12px;margin:0 0 8px}.easy-settings-scroll>.journal-card>details>summary{font-size:var(--ep-body-size);font-weight:var(--ep-weight-medium)}.easy-settings-scroll>.journal-card>details{padding:0}.easy-settings-scroll>.journal-card>details>summary{min-height:44px}.easy-settings-scroll .journal-sync{padding:8px;margin-bottom:8px}.journal-primary,.primary-button{min-height:48px}.plan-move-count{font-weight:var(--ep-weight-medium)}.app[data-primary=training][data-recording=false] #journal-open-picker{background:transparent;color:var(--accent-link);border:1px solid var(--line);font-weight:var(--ep-weight-medium)}
+
+/* 3.6.0: one training list, trend-first data and nutrition diary. */
+#journal-data-overview{grid-template-columns:repeat(2,minmax(0,1fr));margin:0 0 8px}.journal-calendar-wrap>summary,#journal-health-insights>summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-weight:var(--ep-weight-semibold)}.journal-calendar-wrap{padding:0 4px;margin-block:4px}.journal-calendar-wrap>.journal-calendar{margin:0}#journal-health-insights{margin-bottom:8px}#journal-health-insights .health-card{margin:6px 0;padding:8px}#health-data-date-row{flex-wrap:wrap;gap:4px}#health-data-date-row input{min-width:0;flex:1}#health-food-card #health-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}.health-macro-progress{width:100%;height:4px;accent-color:var(--accent-primary)}.health-meal-head{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--line);min-height:44px}.health-meal-head h4{margin:0;font-size:var(--ep-action-size);font-weight:var(--ep-weight-semibold)}.health-meal-head button{min-width:44px;min-height:44px;color:var(--accent)}#health-food-library .health-recent-chips{margin:8px 0}#health-settings>summary{min-height:44px;cursor:pointer}.plan-move-count{white-space:normal;max-width:9em;text-align:right}.app[data-primary=training] .journal-log-actions:has(>button[hidden]):not(:has(>button:not([hidden]))){display:none}
+
+/* Unified light canvas and accessible blue text; dark mode retains its own canvas. */
+html,body,.app,.header,.app>.view-switch{background:var(--bg-canvas)}.app>.view-switch button[aria-pressed=true]{background:transparent;color:var(--accent-link)}.easy-person-avatar{background:var(--accent-soft);color:var(--accent-link)}.journal-primary,.primary-button{background:var(--accent-primary);color:var(--accent-on-primary)}
+
+/* 3.6.2: sampled low-contrast canvas; no pure-white light-mode content panels. */
+/* Theme values are owned by the semantic token declarations above. */
+
+.journal-card,.journal-plan-banner,.health-card,.journal-calendar,.journal-picker,.easy-app-settings{background:var(--surface);box-shadow:none}
+.journal-card,.journal-plan-banner,.health-card{border-color:var(--border-subtle)}
+.journal-plan-banner{border-color:transparent}
+.easy-training-tabs button[aria-pressed=true],.journal-tabs button[aria-pressed=true]{background:var(--surface);color:var(--accent-link)}
+.easy-week-stat{background:var(--soft)}
+.map-backfill button{background:var(--surface)}
+

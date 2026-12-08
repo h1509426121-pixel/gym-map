@@ -131,7 +131,7 @@ def start(root, slug, task):
 def locate(root, literal, task):
     require(bool(literal.strip()) and len(literal) <= 200, "Provide a short exact selector or symbol.")
     scope = routing(root, task)
-    paths = scope["files"] or [str(p.relative_to(root)) for p in sorted((root / "src").glob("*")) if p.is_file()]
+    paths = scope["files"] or [str(p.relative_to(root)) for p in sorted((root / "src").rglob("*")) if p.is_file()]
     hits = []
     for name in paths:
         p = root / name
@@ -144,6 +144,51 @@ def locate(root, literal, task):
                 if len(hits) >= 80:
                     return hits
     return hits
+
+# Small, deterministic feedback loops. This is not the release gate.
+FOCUSED = {
+    "typography": ("tests/design-foundation.test.mjs",),
+    "icons": ("tests/icons.test.mjs",),
+    "map": ("tests/record-core.test.mjs", "tests/design-foundation.test.mjs"),
+    "training": ("tests/record-core.test.mjs",),
+    "plan": ("tests/record-core.test.mjs",),
+    "nutrition": ("tests/record-core.test.mjs",),
+    "data": ("tests/record-core.test.mjs",),
+    "layout": ("tests/design-foundation.test.mjs",),
+    "settings": ("tests/design-foundation.test.mjs", "tests/record-core.test.mjs"),
+    "development": ("tests/test_release_dev.py", "tests/source-bundle.test.mjs"),
+    "release": ("tests/test_release_pr.py", "tests/test_release_dev.py"),
+}
+
+def focused_plan(root, task):
+    scope = routing(root, task)
+    domains = scope["domains"]
+    # Unknown or cross-system scope cannot honestly be called a targeted pass.
+    if scope["mode"] in ("global", "protected") or not domains or any(d not in FOCUSED for d in domains):
+        return {"mode": "fast-full", "domains": domains, "commands": [["bash", "ops/preflight.sh", "--fast"]], "release_verified": False}
+    files = list(dict.fromkeys(p for d in domains for p in FOCUSED[d]))
+    js = [p for p in files if p.endswith(".mjs")]
+    py = [p for p in files if p.endswith(".py")]
+    if js and "tests/source-bundle.test.mjs" not in js:
+        js.append("tests/source-bundle.test.mjs")
+    for name in js + py:
+        require((root / name).is_file(), "Focused test is missing: " + name)
+    commands = []
+    if js:
+        commands += [["node", "build.mjs"], ["node", "--test", *js]]
+    for name in py:
+        commands.append([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", Path(name).name])
+    return {"mode": "focused", "domains": domains, "commands": commands, "release_verified": False}
+
+def focused_test(root, task, plan_only=False):
+    plan = focused_plan(root, task)
+    print(json.dumps(plan, ensure_ascii=False, indent=2), flush=True)
+    if plan_only:
+        return
+    t0 = time.monotonic()
+    for command in plan["commands"]:
+        run(root, *command, capture=False)
+    print("ITERATION_CHECK_PASSED", round(time.monotonic() - t0, 2), "seconds; complete PR CI still required. Browser visual behavior not verified by unit tests.")
 
 def status(root):
     s = read_json(root, STATE) if (root / STATE).is_file() else {}
@@ -251,6 +296,7 @@ def main():
     a = sub.add_parser("locate"); a.add_argument("literal"); a.add_argument("--task", default="")
     a = sub.add_parser("start"); a.add_argument("slug"); a.add_argument("--task", required=True)
     sub.add_parser("status")
+    a = sub.add_parser("test"); a.add_argument("--task", required=True); a.add_argument("--plan", action="store_true", help="show selected test commands without running them")
     a = sub.add_parser("finish"); a.add_argument("--message", required=True); a.add_argument("--allow", action="append", default=[]); a.add_argument("--publish", action="store_true"); a.add_argument("--full-local", action="store_true", help="run complete local browser regression even for a small change")
     a = sub.add_parser("resume"); a.add_argument("--publish", action="store_true")
     args = p.parse_args()
@@ -260,6 +306,7 @@ def main():
         elif args.cmd == "locate": print("\n".join(locate(root, args.literal, args.task)))
         elif args.cmd == "start": start(root, args.slug, args.task)
         elif args.cmd == "status": print(json.dumps(status(root), ensure_ascii=False, indent=2))
+        elif args.cmd == "test": focused_test(root, args.task, args.plan)
         elif args.cmd == "finish": finish(root, args.message, args.allow, args.publish, args.full_local)
         elif args.cmd == "resume": resume(root, get_state(root), args.publish)
     except (ValueError, KeyError, OSError, subprocess.SubprocessError) as exc:

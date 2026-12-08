@@ -2,8 +2,9 @@ import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import {createHash} from 'node:crypto';
 import Icons from './src/icons.js';
 import './scripts/check-typography.mjs';
+import {readSource} from './scripts/source-bundle.mjs';
 
-const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8').trimEnd();
+const read = (file) => readSource(file).trimEnd();
 const sources = {
   '<!-- FLOORPLAN -->': 'floorplan.svg',
   '<!-- EQUIPMENT -->': 'equipment.json',
