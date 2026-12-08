@@ -27,6 +27,10 @@
   let activeCategory = '';
   let selectedMoveId = '';
   let mapRecordDay = '';
+  let switchContext=null, switchReturn=null;
+  function clearSwitch(){switchContext=null;switchReturn=null;for(const item of equipment)byId(item.id).classList.remove('ep-switch-same','ep-switch-alt','ep-switch-muted');}
+  function highlightSwitch(ctx){switchContext=ctx;if(!ctx)return;for(const item of equipment){const ids=movesFor.get(item.id).map(x=>x.id),same=ids.includes(ctx.moveId),alt=!same&&ids.some(id=>ctx.alternatives.includes(id));const g=byId(item.id);g.classList.toggle('ep-switch-same',same);g.classList.toggle('ep-switch-alt',alt);g.classList.toggle('ep-switch-muted',!same&&!alt);}byId('map-filter-summary').hidden=false;byId('map-filter-count').textContent='蓝色：同动作 · 绿色：计划备选 · 其他器械仍可选';}
+  function selectSwitch(item,moveId){const day=mapRecordDay;clearSwitch();setMapRecordDay();closeDetails();setView(true,item,moveId,day);}
   const byCode = (first, second) => first.code.localeCompare(second.code, 'zh-CN', { numeric: true });
   const categoryLookup = new Map();
   for (const cat of categories) {
@@ -504,6 +508,7 @@
     const item = group && equipmentById.get(group.id);
     if (item) {
       hideSearchResults();
+      if(switchContext&&item.category!=='收纳'){const moves=movesFor.get(item.id);const same=moves.find(x=>x.id===switchContext.moveId);if(same||moves.length===1){selectSwitch(item,(same||moves[0]).id);return;}if(moves.length>1){showItem(item);return;}}
       showItem(item);
     }
   }
@@ -614,6 +619,7 @@
     mapPanel.hidden=showJournal;
     journal.hidden=!showJournal;
     if(showJournal){
+      clearSwitch();
       if(!item)mapOrigin=null;
       GymJournal.open(item,moveId,recordDay);
       if(destination)byId('journal-show-'+destination).click();
@@ -623,10 +629,10 @@
   journal.addEventListener('journal-pane',updateNavigation);
   journal.addEventListener('journal-context',()=>{updateNavigation();if(selectedGroup&&!details.hidden)renderRecordContext(equipmentById.get(selectedGroup.id),selectedMoveId);});
   byId('view-map').addEventListener('click', () => {
-    setMapRecordDay();
+    clearSwitch();setMapRecordDay();
     setView(false);
   });
-  function returnFromMap(){const origin=mapOrigin;mapOrigin=null;setMapRecordDay();closeDetails();setView(true,undefined,undefined,undefined,origin?.pane||'log');if(origin)GymJournal.restoreUpdateState(origin);}
+  function returnFromMap(){const origin=mapOrigin,previous=switchReturn;mapOrigin=null;clearSwitch();setMapRecordDay();closeDetails();if(previous&&equipmentById.has(previous.id)){setView(true,equipmentById.get(previous.id),previous.moveId,previous.day);return;}setView(true,undefined,undefined,undefined,origin?.pane||'log');if(origin)GymJournal.restoreUpdateState(origin);}
   byId('easy-map-back').addEventListener('click',()=>window.EasyProBack?.());
   byId('easy-training-today').addEventListener('click',()=>{setMapRecordDay();setView(true,undefined,undefined,undefined,'log');});
   byId('view-journal').addEventListener('click', () => {
@@ -655,12 +661,15 @@
     setView(false);
     search.focus({ preventScroll: true });
   });
+  journal.addEventListener('switch-equipment',event=>{const {id,moveId,day}=event.detail,item=equipmentById.get(id),ctx=GymJournal.switchContext(moveId,id);if(!item||!ctx||GymJournal.writing())return;setMapRecordDay(day);chooseCategory('');setView(false);switchReturn={id,moveId,day};highlightSwitch(ctx);deselect();details.hidden=true;camera.focus(item.bounds);});
   journal.addEventListener('locate-equipment', event => {
     const item = equipmentById.get(event.detail.id);
     if (!item) return;
+    const ctx=GymJournal.switchContext(event.detail.moveId,item.id);
     setMapRecordDay(event.detail.day || '');
     chooseCategory('');
     setView(false);
+    highlightSwitch(ctx);
     locate(item);
     if (event.detail.moveId && movesFor.get(item.id).some(move => move.id === event.detail.moveId)) {
       showMove(item, event.detail.moveId);
@@ -708,7 +717,7 @@
   });
   byId('details-moves').addEventListener('click', event => {
     const button = event.target.closest('button[data-move-id]');
-    if (button && selectedGroup) showMove(equipmentById.get(selectedGroup.id), button.dataset.moveId);
+    if (button && selectedGroup) {const item=equipmentById.get(selectedGroup.id);if(switchContext){selectSwitch(item,button.dataset.moveId);return;}showMove(item,button.dataset.moveId);}
   });
   // The native shell can invoke the same single-step handler in a future signed APK.
   let lastBack=0;const openedDialogs=[];

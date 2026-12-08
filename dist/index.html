@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f3f5f9">
-  <meta name="easy-pro-version" content="3.8.23">
+  <meta name="easy-pro-version" content="3.8.24">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -1864,6 +1864,11 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 .ep-delight-pref label{display:flex;align-items:center;min-height:var(--ep-tap);cursor:pointer}
 #easy-delight{width:22px;height:22px;accent-color:var(--accent-primary);margin:0}
 @media(prefers-reduced-motion:reduce){.ep-delight-layer{display:none!important}}
+
+/* Contextual map: muted points remain interactive; outlines are not occupancy indicators. */
+.equipment.ep-switch-muted:not(.is-selected):not(:focus-visible){opacity:.48}
+.equipment.ep-switch-same:not(.is-selected){filter:drop-shadow(0 0 4px #3156c9)}
+.equipment.ep-switch-alt:not(.is-selected){filter:drop-shadow(0 0 4px #25876a)}
   </style>
 </head>
 <body>
@@ -7429,9 +7434,9 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       if (recentPoint) possible.set(recentPoint, points.get(recentPoint));
       const select = controls.source;
       // A single already-selected machine needs no dropdown; map/plan remain optional.
-      controls['source-row'].hidden = Boolean(selectedSet) || !possible.size || Boolean(point && possible.size===1);
+      controls['source-row'].hidden = Boolean(selectedSet) || !possible.size || Boolean(point);
       controls['source-label'].hidden = !point || !controls['source-row'].hidden;
-      controls['source-label'].textContent = point ? `${point.code} · ${point.name}` : '';
+      controls['source-label'].textContent = point ? `${point.code} · ${point.name} · 地图切换` : '';
       controls['source-label'].disabled=Boolean(selectedSet);
       controls['source-label'].setAttribute('aria-label',point?`当前器材 ${point.code} ${point.name}，更换器材`:'器材');
       const signature=JSON.stringify([point?.id??'',recentPoint,[...possible].map(([id,p])=>[id,p.code,p.name])]);
@@ -7732,7 +7737,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
           if (asMain) altTarget = { id: asMain.altId, label: '替换动作 · ' + (asMain.altName || movement(asMain.altId)?.name || '替代动作').replace(/^(?:换用|改练|换|改)/, '') };
           else if (asAlt) altTarget = { id: asAlt.id, label: '替换动作 · ' + asAlt.name };
         }
-        altBtn.hidden = !altTarget;
+        altBtn.hidden = Boolean(sourceId && points.has(sourceId)) || !altTarget;
         if (altTarget) {
           altBtn.textContent = altTarget.label;
           altBtn.dataset.altTarget = altTarget.id;
@@ -8547,7 +8552,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       feedback('', false, controls['export-feedback']);
       renderHistory();
     });
-    controls['source-label'].addEventListener('click',()=>{if(selectedSet)return;controls['source-label'].hidden=true;controls['source-row'].hidden=false;controls.source.focus({preventScroll:true});});
+    controls['source-label'].addEventListener('click',()=>{if(selectedSet||isSaving())return;rememberDraft();element.dispatchEvent(new CustomEvent('switch-equipment',{detail:{id:sourceId,moveId:movementId,day:journalDate===localDate()?'':journalDate}}));});
     controls.source.addEventListener('change', () => {
       if(savingSet||savingSport||pendingCount){controls.source.value=sourceId;return;}sourceId = controls.source.value;
       resetChoice();
@@ -9328,6 +9333,12 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
     return {
       trashList(){return (Array.isArray(data._localTrash)?data._localTrash:[]).filter(x=>x?.set&&Date.now()-x.deletedAt<30*86400000).map(x=>({id:x.id,day:x.set.day,name:x.set.movementName||movement(x.set.movementId)?.name||'训练组',person:data.profiles.find(p=>p.id===x.set.profileId)?.name||'未找到人员',weight:x.set.weight,reps:x.set.reps,deletedAt:x.deletedAt})).reverse();},
       async restoreTrash(id){const ok=await persist(next=>{const entries=Array.isArray(next._localTrash)?next._localTrash:[];const entry=entries.find(x=>x.id===id);if(!entry||Date.now()-entry.deletedAt>=30*86400000)throw new JournalError('该记录已恢复或超过保留期');const s=entry.set;if(!activeProfiles(next).some(p=>p.id===s.profileId))throw new JournalError('原训练人不可用，请先恢复人员档案');if(next.sets.some(x=>x.id===s.id))throw new JournalError('原训练组已经存在，不重复恢复');if(!movement(s.movementId))throw new JournalError('原训练动作不可用，请先核对动作');next.sets.push({...s,id:newId(),updatedAt:newId()});next._localTrash=entries.filter(x=>x.id!==id);});if(ok)render();return ok;},
+      switchContext(moveId,pointId){
+        const id=canonicalExercise(moveId),day=executionPlan();
+        const planned=(day.isFreeDay?[]:day.moves||[]).find(m=>canonicalExercise(m.id)===id||m.altId&&canonicalExercise(m.altId)===id);
+        const alternatives=planned?[canonicalExercise(planned.id),planned.altId&&canonicalExercise(planned.altId)].filter(x=>x&&x!==id):[];
+        return {id:pointId,moveId:id,alternatives,profileId,journalDate};
+      },
       equipmentContext(pointId,moveId){
         const personName=person()?.name||'未选训练人';
         const id=aliases.get(moveId)??moveId;
@@ -9413,6 +9424,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
     writing(){return journal?.writing()??false;},
     updateBlocked(){return journal?.updateBlocked()??true;},
     diagnostic(){return journal?.diagnostic()??null;},
+    switchContext(moveId,pointId){return journal?.switchContext(moveId,pointId)??null;},
     equipmentContext(pointId,moveId){return journal?.equipmentContext(pointId,moveId)??null;},
     trashList(){return journal?.trashList()??[];},
     restoreTrash(id){return journal?.restoreTrash(id)??Promise.resolve(false);},
@@ -9451,6 +9463,10 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
   let activeCategory = '';
   let selectedMoveId = '';
   let mapRecordDay = '';
+  let switchContext=null, switchReturn=null;
+  function clearSwitch(){switchContext=null;switchReturn=null;for(const item of equipment)byId(item.id).classList.remove('ep-switch-same','ep-switch-alt','ep-switch-muted');}
+  function highlightSwitch(ctx){switchContext=ctx;if(!ctx)return;for(const item of equipment){const ids=movesFor.get(item.id).map(x=>x.id),same=ids.includes(ctx.moveId),alt=!same&&ids.some(id=>ctx.alternatives.includes(id));const g=byId(item.id);g.classList.toggle('ep-switch-same',same);g.classList.toggle('ep-switch-alt',alt);g.classList.toggle('ep-switch-muted',!same&&!alt);}byId('map-filter-summary').hidden=false;byId('map-filter-count').textContent='蓝色：同动作 · 绿色：计划备选 · 其他器械仍可选';}
+  function selectSwitch(item,moveId){const day=mapRecordDay;clearSwitch();setMapRecordDay();closeDetails();setView(true,item,moveId,day);}
   const byCode = (first, second) => first.code.localeCompare(second.code, 'zh-CN', { numeric: true });
   const categoryLookup = new Map();
   for (const cat of categories) {
@@ -9928,6 +9944,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
     const item = group && equipmentById.get(group.id);
     if (item) {
       hideSearchResults();
+      if(switchContext&&item.category!=='收纳'){const moves=movesFor.get(item.id);const same=moves.find(x=>x.id===switchContext.moveId);if(same||moves.length===1){selectSwitch(item,(same||moves[0]).id);return;}if(moves.length>1){showItem(item);return;}}
       showItem(item);
     }
   }
@@ -10038,6 +10055,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
     mapPanel.hidden=showJournal;
     journal.hidden=!showJournal;
     if(showJournal){
+      clearSwitch();
       if(!item)mapOrigin=null;
       GymJournal.open(item,moveId,recordDay);
       if(destination)byId('journal-show-'+destination).click();
@@ -10047,10 +10065,10 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
   journal.addEventListener('journal-pane',updateNavigation);
   journal.addEventListener('journal-context',()=>{updateNavigation();if(selectedGroup&&!details.hidden)renderRecordContext(equipmentById.get(selectedGroup.id),selectedMoveId);});
   byId('view-map').addEventListener('click', () => {
-    setMapRecordDay();
+    clearSwitch();setMapRecordDay();
     setView(false);
   });
-  function returnFromMap(){const origin=mapOrigin;mapOrigin=null;setMapRecordDay();closeDetails();setView(true,undefined,undefined,undefined,origin?.pane||'log');if(origin)GymJournal.restoreUpdateState(origin);}
+  function returnFromMap(){const origin=mapOrigin,previous=switchReturn;mapOrigin=null;clearSwitch();setMapRecordDay();closeDetails();if(previous&&equipmentById.has(previous.id)){setView(true,equipmentById.get(previous.id),previous.moveId,previous.day);return;}setView(true,undefined,undefined,undefined,origin?.pane||'log');if(origin)GymJournal.restoreUpdateState(origin);}
   byId('easy-map-back').addEventListener('click',()=>window.EasyProBack?.());
   byId('easy-training-today').addEventListener('click',()=>{setMapRecordDay();setView(true,undefined,undefined,undefined,'log');});
   byId('view-journal').addEventListener('click', () => {
@@ -10079,12 +10097,15 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
     setView(false);
     search.focus({ preventScroll: true });
   });
+  journal.addEventListener('switch-equipment',event=>{const {id,moveId,day}=event.detail,item=equipmentById.get(id),ctx=GymJournal.switchContext(moveId,id);if(!item||!ctx||GymJournal.writing())return;setMapRecordDay(day);chooseCategory('');setView(false);switchReturn={id,moveId,day};highlightSwitch(ctx);deselect();details.hidden=true;camera.focus(item.bounds);});
   journal.addEventListener('locate-equipment', event => {
     const item = equipmentById.get(event.detail.id);
     if (!item) return;
+    const ctx=GymJournal.switchContext(event.detail.moveId,item.id);
     setMapRecordDay(event.detail.day || '');
     chooseCategory('');
     setView(false);
+    highlightSwitch(ctx);
     locate(item);
     if (event.detail.moveId && movesFor.get(item.id).some(move => move.id === event.detail.moveId)) {
       showMove(item, event.detail.moveId);
@@ -10132,7 +10153,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
   });
   byId('details-moves').addEventListener('click', event => {
     const button = event.target.closest('button[data-move-id]');
-    if (button && selectedGroup) showMove(equipmentById.get(selectedGroup.id), button.dataset.moveId);
+    if (button && selectedGroup) {const item=equipmentById.get(selectedGroup.id);if(switchContext){selectSwitch(item,button.dataset.moveId);return;}showMove(item,button.dataset.moveId);}
   });
   // The native shell can invoke the same single-step handler in a future signed APK.
   let lastBack=0;const openedDialogs=[];

@@ -1725,3 +1725,8 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 .ep-delight-pref label{display:flex;align-items:center;min-height:var(--ep-tap);cursor:pointer}
 #easy-delight{width:22px;height:22px;accent-color:var(--accent-primary);margin:0}
 @media(prefers-reduced-motion:reduce){.ep-delight-layer{display:none!important}}
+
+/* Contextual map: muted points remain interactive; outlines are not occupancy indicators. */
+.equipment.ep-switch-muted:not(.is-selected):not(:focus-visible){opacity:.48}
+.equipment.ep-switch-same:not(.is-selected){filter:drop-shadow(0 0 4px #3156c9)}
+.equipment.ep-switch-alt:not(.is-selected){filter:drop-shadow(0 0 4px #25876a)}
