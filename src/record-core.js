@@ -25,6 +25,31 @@
     else{if(next.sets.some(x=>x.id===set.id))return false;next.sets.push(set);}
     return true;
   }
+  // Other sports have no equipment ID, but still require immutable identity/date
+  // and an exact edit revision. The six-part tagged key cannot collide with strength drafts.
+  function sportContext(profileId,day,mode,formKey='',editingId=null,editingRevision=null){
+    return Object.freeze({profileId,day,mode,formKey,editingId,editingRevision});
+  }
+  function sportDraftKey(c){return c?JSON.stringify([c.profileId,c.day,'sport-v1',c.formKey,c.editingId,c.editingRevision]):'';}
+  function sportContextError(c,profileId,day,today){
+    if(!c||!c.profileId||c.profileId!==profileId||c.day!==day||!validDate(c.day)||!validDate(today))return '训练人或日期已变更，请重新打开其它运动。';
+    if(!((c.mode==='normal'&&c.day===today)||(c.mode==='backfill'&&c.day<today)))return '训练日期已变更，请重新确认。';
+    return '';
+  }
+  function writeSport(next,entry,c){
+    if(!c||entry.profileId!==c.profileId||entry.day!==c.day)return false;
+    const index=next.sports.findIndex(x=>x.id===entry.id);
+    if(c.editingId!==null){
+      if(entry.id!==c.editingId||index<0)return false;
+      const old=next.sports[index];
+      if(old.profileId!==c.profileId||old.day!==c.day||(old.updatedAt??null)!==c.editingRevision)return false;
+      next.sports[index]={...old,...entry};
+    }else{
+      if(index>=0)return false;
+      next.sports.push(entry);
+    }
+    return true;
+  }
   function readDraftRows(rows){return new Map(Array.isArray(rows)?rows.filter(x=>Array.isArray(x)&&typeof x[0]==='string'&&x[1]&&typeof x[1]==='object'):[]);}
   function trainingProgress(sets,sports,bodyLogged,weighted,canonical=id=>id){
     const allSets=sets.map(s=>({id:s.id,movementId:canonical(s.movementId),reps:s.reps,weight:s.weight,mode:s.mode,setType:s.setType}));
@@ -90,5 +115,5 @@
     if(!visible||!online||inFlight||now<nextSyncAt)return false;
     return pending!==0||!lastSyncSuccess||now-lastSyncSuccess>=minInterval;
   }
-  window.GymRecordCore=Object.freeze({shouldSyncPassively,validDate,context,draftKey,recordError,setOperation,writeSet,readDraftRows,trainingProgress,navigationModel,mealProjection,mealChange,manualNutrition,sameContext,isPlanVersion,planEntryType});
+  window.GymRecordCore=Object.freeze({sportContext,sportDraftKey,sportContextError,writeSport,shouldSyncPassively,validDate,context,draftKey,recordError,setOperation,writeSet,readDraftRows,trainingProgress,navigationModel,mealProjection,mealChange,manualNutrition,sameContext,isPlanVersion,planEntryType});
 })();

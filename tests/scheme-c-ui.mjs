@@ -236,6 +236,36 @@ try{
  log('Four explicit saves, inherited reps, original legacy row unchanged, map person context, historical water preference/undo and restart, history actions passed.');
  });
 
+ await checked('p1a: nutrition entry resets today and other sport drafts never cross owners/dates',async()=>{
+  const ctx=await context(ROOT,390,844),page=await ctx.newPage();
+  try{
+   await ready(page,ROOT);const el=id=>page.locator('#'+id);
+   const today=await page.evaluate(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')});
+   await switchView(page,'health');await el('health-day').fill('2020-01-02');await el('health-day').dispatchEvent('change');
+   await switchView(page,'data');await switchView(page,'health');assert.equal(await el('health-day').inputValue(),today);
+   const openSport=async()=>{await el('journal-open-picker').click();await el('journal-open-sport').click();await el('journal-sport-name').waitFor({state:'visible'});};
+   await switchView(page,'journal');await openSport();
+   await el('journal-sport-name').fill('羽毛球');await el('journal-sport-duration').fill('35');await el('journal-sport-note').fill('甲的独立草稿');
+   await el('journal-close-sport').click();await leaveEntry(page);
+   await choosePerson(page,'fixture-b');await openSport();assert.equal(await el('journal-sport-name').inputValue(),'');assert.equal(await el('journal-sport-note').inputValue(),'');
+   await el('journal-sport-name').fill('网球');await el('journal-sport-duration').fill('20');await el('journal-save-sport').click();
+   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sports.some(x=>x.profileId==='fixture-b'&&x.sportName==='网球'&&x.durationMinutes===20));
+   await leaveEntry(page);await choosePerson(page,'fixture-a');
+   await page.reload();await page.waitForFunction(()=>window.EasyBoot?.readyState===true);await switchView(page,'journal');
+   await openSport();assert.equal(await el('journal-sport-name').inputValue(),'羽毛球');assert.equal(await el('journal-sport-duration').inputValue(),'35');assert.equal(await el('journal-sport-note').inputValue(),'甲的独立草稿');
+   await el('journal-close-sport').click();await leaveEntry(page);
+   await switchView(page,'data');await expand(page,'#journal-calendar-wrap');await selectValue(page,'journal-calendar-year','2020');await selectValue(page,'journal-calendar-month','1');await page.locator('#journal-calendar-days [data-calendar-day="2020-01-01"]').click();
+   await el('journal-backfill').click();await openSport();assert.equal(await el('journal-sport-name').inputValue(),'');
+   assert.match(await el('journal-save-sport').textContent(),/补记到/);await el('journal-sport-name').fill('快走');await el('journal-save-sport').click();
+   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sports.some(x=>x.profileId==='fixture-a'&&x.day==='2020-01-01'&&x.sportName==='快走'));
+   await leaveEntry(page);await switchView(page,'journal');await openSport();assert.equal(await el('journal-sport-name').inputValue(),'羽毛球');
+   await el('journal-save-sport').click();
+   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sports.some(x=>x.profileId==='fixture-a'&&x.sportName==='羽毛球'&&x.durationMinutes===35));
+   const rows=await page.evaluate(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sports);
+   assert.equal(rows.length,3);assert.equal(rows.find(x=>x.sportName==='羽毛球').day,today);
+  }finally{await ctx.close();}
+ });
+
  // The training controls must not occlude the actual inputs at phone heights.
  for(const [width,height] of [[360,740],[390,844]]){
   await checked('recording geometry '+width+'x'+height,async()=>{

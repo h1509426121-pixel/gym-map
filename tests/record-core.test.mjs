@@ -32,3 +32,32 @@ test('passive sync throttles idle polling without delaying pending writes or rec
   for(const changed of [{visible:false},{online:false},{inFlight:true},{nextSyncAt:100001}])
     assert.equal(core.shouldSyncPassively({...state,pending:1,...changed}),false);
 });
+
+test('other sport contexts are frozen and isolated by person, day, entry and edit revision',()=>{
+  const c=core.sportContext('a','2026-12-08','normal','badminton');
+  assert.ok(Object.isFrozen(c));
+  assert.equal(core.sportContextError(c,'a','2026-12-08','2026-12-08'),'');
+  assert.ok(core.sportContextError(c,'b','2026-12-08','2026-12-08'));
+  assert.ok(core.sportContextError(c,'a','2026-12-08','2026-12-09'));
+  const past=core.sportContext('a','2026-12-08','backfill','badminton');
+  assert.equal(core.sportContextError(past,'a','2026-12-08','2026-12-09'),'');
+  assert.equal(core.sportDraftKey(c),core.sportDraftKey(past));
+  const variants=[c,core.sportContext('b',c.day,c.mode,c.formKey),core.sportContext('a','2026-12-07','backfill',c.formKey),core.sportContext('a',c.day,c.mode,'tennis'),core.sportContext('a',c.day,c.mode,'','old','v1'),core.sportContext('a',c.day,c.mode,'','old','v2')];
+  assert.equal(new Set(variants.map(core.sportDraftKey)).size,variants.length);
+  assert.notEqual(core.sportDraftKey(c),core.draftKey(core.context('a',c.day,c.mode,'sport-v1','badminton')));
+});
+test('other sport writes reject wrong owner/date, duplicate inserts, deleted or stale edits',()=>{
+  const c=core.sportContext('a','2026-12-08','normal','');
+  const row={id:'sport-1',profileId:'a',day:c.day,updatedAt:'v1',sportName:'羽毛球'};
+  const next={sports:[]};
+  assert.equal(core.writeSport(next,{...row,profileId:'b'},c),false);
+  assert.equal(core.writeSport(next,{...row,day:'2026-12-07'},c),false);
+  assert.equal(core.writeSport(next,row,c),true);
+  assert.equal(core.writeSport(next,row,c),false);
+  const edit=core.sportContext('a',c.day,'normal','','sport-1','v1');
+  assert.equal(core.writeSport(next,{...row,id:'another'},edit),false);
+  assert.equal(core.writeSport(next,{...row,updatedAt:'v2',sportName:'网球'},edit),true);
+  assert.equal(core.writeSport(next,row,edit),false);
+  assert.equal(core.writeSport({sports:[]},row,edit),false);
+  assert.equal(next.sports.length,1);assert.equal(next.sports[0].sportName,'网球');
+});
