@@ -699,7 +699,7 @@
     const activeProfiles = (source = data) => source.profiles.filter(profile => profile.id !== self.id && !profile.archived);
     const person = () => data.profiles.find(profile => profile.id === profileId);
     const canRecord = () => Boolean(storageReadable&&person() && !viewingArchived && activeProfiles().some(profile => profile.id === profileId));
-    const updateDock = () => { dock.hidden = pane !== 'log' || controls.entry.hidden; planStartDock.hidden = pane !== 'log' || !dock.hidden || !planStartDock.childElementCount; };
+    const updateDock = () => { dock.hidden = pane !== 'log' || controls.entry.hidden; planStartDock.hidden = pane !== 'log' || !dock.hidden || !get('sport-entry').hidden || !planStartDock.childElementCount; };
     const personSports = () => data.sports.filter(sport => sport.profileId === profileId);
     const sportsForDate = date => personSports().filter(sport => sport.day === date);
     const todaySports = () => sportsForDate(journalDate);
@@ -1950,6 +1950,8 @@
         chip.setAttribute('aria-pressed', String(chip.dataset.sportPreset === nameValue));
       }
       controls['empty-log'].hidden = true;
+      updateDock();
+      element.dispatchEvent(new CustomEvent('journal-context'));
       // Preset chips are the normal entry path; don't open the keyboard uninvited.
     }
 
@@ -1966,6 +1968,7 @@
       if (savingSport) return;
       clearSportForm();
       renderLog();
+      element.dispatchEvent(new CustomEvent('journal-context'));
     }
 
     function renderPlanBanner() {

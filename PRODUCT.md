@@ -31,3 +31,6 @@ All business confirm/prompt paths use asynchronous EasyInteraction.confirm/promp
 
 ## 3.8.2 Training layout contract
 Empty daily summaries are omitted rather than duplicating plan progress. The start action belongs to a dedicated grid row outside the scroll region, mutually exclusive with the recording dock. No clipping or isolated paint layers on the summary. Preserve backfill dates, actual recorded counts, and existing record semantics. Verify the two dock states, short viewports, and Android WebView before declaring the visual issue resolved.
+
+## 3.8.3 Shared layout ownership
+Shell and journal use flex flow: optional banners and footers never steal implicit grid tracks. Scrollable content takes remaining space. No negative margins between interactive rows, no animated details clipping, no fixed-height text boxes for meaningful status text. Short viewports may scroll rather than hide actions. Start dock is unavailable in other-sport editing; opening and closing that form refreshes navigation. Selected tabs use contrasting surface. Preserve data and normal text scaling. Static inspection and online deployment are not Android visual acceptance.
