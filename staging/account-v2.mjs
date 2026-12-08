@@ -49,6 +49,7 @@ export function createAccountService(client){
     },
     partners:()=>rpc('easy_v2_partners'),
     createPartnerInvite:()=>rpc('easy_v2_partner_invite'),
+    cancelPartnerInvite:()=>rpc('easy_v2_partner_cancel'),
     acceptPartnerInvite:token=>rpc('easy_v2_partner_accept',{p_token:String(token).trim()}),
     setPartner:(id,allow)=>{
       if(typeof allow!=='boolean')throw new Error('无效授权');
@@ -120,15 +121,12 @@ export function mountAccountPanel(root,service,{beforeLogout,onAccount,ownerInvi
     const current=++epoch;
     const partners=await service.partners();
     let users=[];
-    if(account.role==='owner'&&typeof ownerStepUp==='function'){
-      // Admin list requires AAL2; load it only when explicitly opened.
-    }
     if(destroyed||current!==epoch)return;
     const sections=[heading('个人账户'),make('p',account.name),heading('训练伙伴')];
     const inviteBox=make('div');
     sections.push(button('生成代记邀请',()=>run(async()=>{
       const token=await service.createPartnerInvite();
-      inviteBox.replaceChildren(make('p','仅通过可信私聊发送此一次性邀请，10分钟内有效。'),make('code',token));message('');
+      inviteBox.replaceChildren(make('p','仅通过可信私聊发送此一次性邀请，10分钟内有效。'),make('code',token),button('撤销邀请',()=>run(async()=>{await service.cancelPartnerInvite();inviteBox.replaceChildren();message('邀请已撤销。');})));message('');
     })),inviteBox);
     const token=make('input');token.placeholder='输入伙伴邀请';token.autocomplete='off';token.setAttribute('aria-label','伙伴邀请');
     sections.push(token,button('接受代记邀请',()=>run(async()=>{await service.acceptPartnerInvite(token.value);token.value='';await enter(account);})));
