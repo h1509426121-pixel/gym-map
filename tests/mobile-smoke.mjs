@@ -144,7 +144,10 @@ try{
  assert.equal(await el('health-settings').getAttribute('open'),null);
  assert.equal(await el('health-birth-year').inputValue(),'');
  assert.equal(await el('health-sex').inputValue(),'');
- await el('health-settings').locator('summary').first().click();
+ const nutritionSettings=el('health-nutrition-settings');
+ if(await nutritionSettings.getAttribute('open')===null)await nutritionSettings.locator(':scope > summary').click();
+ await el('health-settings').locator(':scope > summary').click();
+ await el('health-height').waitFor({state:'visible'});
  await el('health-height').fill('180');await el('health-birth-year').fill(String(new Date().getFullYear()-40));await el('health-sex').selectOption('m');await el('health-adult').check();
  await el('health-profile').locator('button[type="submit"]').click();
  await page.waitForFunction(()=>document.querySelector('#health-basis').textContent.includes('40 岁'));
@@ -171,8 +174,9 @@ try{
  await el('easy-restore-input').fill(JSON.stringify(backup));
  await el('easy-restore-preview').click();
  assert.match(await el('easy-restore-status').textContent(),/健康 1 项/);
- page.once('dialog',d=>d.accept());
  await el('easy-restore-apply').click();
+ await page.locator('.ep-question-dialog[open]').getByRole('button',{name:'确认',exact:true}).click();
+ await el('easy-restore-reload').waitFor({state:'visible'});
  assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).values.water,healthDay),100);
  assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).values.water,bk+':day:fixture-a:2020-01-02'),200);
  assert.equal(await page.evaluate(k=>localStorage.getItem(k),bk+':day:fixture-a:2020-01-03'),null);
@@ -219,7 +223,8 @@ try{
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sets.length===1);
  await leaveEntry(page);await openSettings(page);await el('easy-trash-panel').locator('summary').click();
  await el('easy-trash-list').getByRole('button',{name:'恢复'}).waitFor();
- page.once('dialog',d=>d.accept());await el('easy-trash-list').getByRole('button',{name:'恢复'}).click();
+ await el('easy-trash-list').getByRole('button',{name:'恢复'}).click();
+ await page.locator('.ep-question-dialog[open]').getByRole('button',{name:'确认',exact:true}).click();
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sets.length===2);
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('gym-map-training-v1'))._localTrash.length),0);
  await el('easy-close-settings').click();

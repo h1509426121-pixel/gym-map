@@ -79,7 +79,7 @@ async function settings(page,shot){
  // The timer was intentionally removed in 3.3.3; verify the remaining theme control and layout.
  assert.deepEqual(await page.locator('.easy-pref-row select').evaluateAll(rows=>rows.map(x=>x.id)),['easy-theme']);
  assert.equal(await page.locator('#easy-rest-duration,#journal-rest,#journal-rir').count(),0);
- const themeBounds=await page.locator('#easy-theme').evaluate(el=>{const r=el.getBoundingClientRect(),p=el.closest('.easy-pref-row').getBoundingClientRect();return {width:r.width,inside:r.left>=p.left-1&&r.right<=p.right+1};});
+ const themeBounds=await page.locator('#easy-theme').evaluate(el=>{const row=el.closest('.easy-pref-row'),control=row.querySelector('.ep-choice-group,.ep-select-trigger')||el;const r=control.getBoundingClientRect(),p=row.getBoundingClientRect();return {width:r.width,inside:r.left>=p.left-1&&r.right<=p.right+1};});
  assert.ok(themeBounds.width>0&&themeBounds.inside,'theme selector must fit its settings row');
  if(shot){await page.locator('#easy-settings-scroll').evaluate(s=>s.scrollTop=0);await page.screenshot({path:shot});}
  await page.locator('#easy-close-settings').click();
