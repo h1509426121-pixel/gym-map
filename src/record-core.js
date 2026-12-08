@@ -62,7 +62,7 @@
     const training=visible&&['log','plan'].includes(pane);
     const primary=training?'training':visible?pane==='health'?'health':'data':'map';
     const title=activeRecording?'训练中':visible?({log:'训练',plan:'训练',history:'数据',measurements:'数据',health:'营养'}[pane]||'训练'):'器械地图';
-    return {visible,recording:activeRecording,training,primary,title,back:!visible||pane==='measurements',selectedTab:training?'view-journal':primary==='health'?'view-health':primary==='data'?'view-data':'view-map'};
+    return {visible,recording:activeRecording,training,primary,title,back:!visible,selectedTab:training?'view-journal':primary==='health'?'view-health':primary==='data'?'view-data':'view-map'};
   }
   const macroIds=['energy','protein','carb','fat'];
   const known=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0;

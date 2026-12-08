@@ -488,22 +488,6 @@
     onApplyToday,
   }) {
     element.innerHTML = `
-      <details class="journal-card plan-insight" id="plan-insight" hidden aria-labelledby="plan-insight-title">
-        <summary id="plan-insight-title">${sharedOverview.title}</summary>
-        <div id="plan-insight-copy" class="plan-insight-copy">
-          ${sharedOverview.paragraphs.map(text => `<p>${text}</p>`).join('')}
-        </div>
-        <details class="plan-rules-details">
-          <summary>查看个人重点、8 条统一训练规则与安全提示</summary>
-          <div class="plan-rules-body">
-            <p class="plan-focus-text" id="plan-focus-text"></p>
-            <ol class="plan-rules-list">
-              ${sharedOverview.rules.map(rule => `<li>${rule}</li>`).join('')}
-            </ol>
-            <p class="plan-safety-note">${sharedOverview.safetyNotice}</p>
-          </div>
-        </details>
-      </details>
       <section class="journal-card plan-day-card" aria-labelledby="plan-day-title">
         <div class="plan-week-strip" id="plan-week-strip" role="tablist" aria-label="选择星期"></div>
         <div id="plan-day-body" class="plan-day-body">
@@ -516,24 +500,14 @@
               <button class="journal-quiet" type="button" id="plan-edit-day">编辑每周计划</button>
             </div>
           </div>
-          <details class="plan-note-panel"><summary>训练提示</summary><p class="plan-day-note" id="plan-day-note"></p></details>
-          <div id="plan-day-progress" class="plan-day-progress" hidden></div>
           <div id="plan-moves-list" class="plan-moves-list"></div>
           <div id="plan-quick-actions" class="plan-free-actions"></div>
+          <details class="plan-note-panel"><summary>训练提示</summary><p class="plan-day-note" id="plan-day-note"></p></details>
         </div>
       </section>
-      <details class="journal-card plan-overview-card" aria-labelledby="plan-overview-heading">
-        <summary id="plan-overview-heading">模板管理</summary><div class="journal-card-head">
-          <div>
-            <p class="journal-history-meta" id="plan-overview-meta"></p>
-          </div>
-          <button class="journal-quiet" type="button" id="plan-reset-template" hidden>恢复默认计划</button>
-        </div>
-        <div id="plan-overview-list" class="plan-overview-list" hidden></div>
-      </details>
       <dialog class="journal-picker journal-plan-dialog" id="plan-editor" aria-labelledby="plan-editor-title">
         <div class="journal-picker-head">
-          <h2 id="plan-editor-title">编辑当天计划</h2>
+          <h2 id="plan-editor-title">课表设置</h2>
           <button class="journal-quiet" type="button" id="plan-close-editor">关闭</button>
         </div>
         <form class="journal-form" id="plan-editor-form">
@@ -554,7 +528,7 @@
             <textarea id="plan-edit-note" rows="2" maxlength="160"></textarea>
           </div>
           <label class="plan-check-label">
-            <input id="plan-edit-freeday" type="checkbox"> 设为自由活动日（不预设动作，保留 3 个通用记录入口）
+            <input id="plan-edit-freeday" type="checkbox"> 设为自由活动日（不预设动作，可在今日训练自由添加）
           </label>
           <div id="plan-edit-moves-section" class="journal-form">
             <div class="journal-field">
@@ -571,9 +545,25 @@
             <div id="plan-edit-moves" class="plan-edit-moves"></div>
           </div>
           <div class="journal-actions">
-            <button class="journal-primary" type="submit" id="plan-save-day">保存此天计划</button><button class="journal-quiet" type="button" id="plan-reset-day">恢复当天推荐</button>
+            <button class="journal-primary" type="submit" id="plan-save-day">保存此天计划</button><button class="journal-quiet" type="button" id="plan-reset-day">恢复当天推荐</button><button class="journal-quiet" type="button" id="plan-reset-template" hidden>恢复整周默认</button>
           </div>
           <p class="journal-feedback" id="plan-editor-feedback" role="status"></p>
+          <details class="journal-card plan-insight" id="plan-insight" hidden aria-labelledby="plan-insight-title">
+            <summary id="plan-insight-title">${sharedOverview.title}</summary>
+            <div id="plan-insight-copy" class="plan-insight-copy">
+              ${sharedOverview.paragraphs.map(text => `<p>${text}</p>`).join('')}
+            </div>
+            <details class="plan-rules-details">
+              <summary>查看个人重点、8 条统一训练规则与安全提示</summary>
+              <div class="plan-rules-body">
+                <p class="plan-focus-text" id="plan-focus-text"></p>
+                <ol class="plan-rules-list">
+                  ${sharedOverview.rules.map(rule => `<li>${rule}</li>`).join('')}
+                </ol>
+                <p class="plan-safety-note">${sharedOverview.safetyNotice}</p>
+              </div>
+            </details>
+          </details>
         </form>
       </dialog>`;
 
@@ -616,9 +606,7 @@
       info.append(node('strong',null,move.name));
       if(move.target||move.targetSets)info.append(node('p','journal-history-meta',formatTarget(move)));
       if(move.altId)info.append(node('small','journal-history-meta','备选 · '+(move.altName||'替代动作')));
-      if(status?.target!=null&&recordDate<=localDate())info.append(node('small','ep-plan-count',status.done+' / '+status.target+' 组'));
       card.append(info);
-      if(status?.complete){card.dataset.complete='true';card.append(node('span','ep-plan-check','✓ 已完成'));}
       container.append(card);
     }
 
@@ -722,31 +710,27 @@
 
       get('plan-edit-day').disabled = !canRecord();
 
-      const status=planStatus(active,progressByDow[selectedWeekday],canonicalMove);const progressLine=status.complete?'✓ 计划已完成':formatProgressText(progressByDow[selectedWeekday]);
-      const progBox = get('plan-day-progress');
-      progBox.hidden = !progressLine;
-      progBox.textContent=status.complete?'✓ 计划已完成':progressLine?progressLine:'';progBox.dataset.complete=String(status.complete);
-
       const movesBox = get('plan-moves-list');
       movesBox.replaceChildren();
       if (!active.isFreeDay && active.moves.length) {
-        for(const item of status.moves)appendMoveCard(movesBox,item.move,activeDate,item);
+        for(const move of active.moves)appendMoveCard(movesBox,move,activeDate);
       }
 
       const quickBox = get('plan-quick-actions');
       quickBox.replaceChildren();
-      if(canRecord()&&selectedWeekday!==todayDow){
-        const apply=node('button','journal-primary','应用'+dayNames[selectedWeekday]+'当前课表到今日');apply.type='button';apply.id='plan-apply-today';
-        const actorId=profile?.id, today=localDate(), day=cloneDay(getDayPlan(profile,customDays,selectedWeekday));
-        apply.addEventListener('click',()=>onApplyToday?.({actorId,today,sourceDate:activeDate,day}));
-        quickBox.append(apply);
+      quickBox.hidden = !(canRecord() && selectedWeekday !== todayDow);
+      if (canRecord() && selectedWeekday !== todayDow) {
+        const more = node('details', 'plan-more-actions');
+        more.append(node('summary', null, '更多操作'));
+        const apply = node('button', 'journal-quiet', '应用' + dayNames[selectedWeekday] + '当前课表到今日');
+        apply.type = 'button'; apply.id = 'plan-apply-today';
+        const actorId = profile?.id, today = localDate(), day = cloneDay(getDayPlan(profile, customDays, selectedWeekday));
+        apply.addEventListener('click', () => onApplyToday?.({ actorId, today, sourceDate: activeDate, day }));
+        more.append(apply);
+        quickBox.append(more);
       }
 
-      get('plan-overview-meta').textContent = `${profile?.name ?? '当前训练人'} · ${week.isCustom ? '已按天微调' : (profileTemplateKey(profile)==='balanced'?'通用模板（可按天修改）':'个人模板（可按天修改）')}`;
       get('plan-reset-template').hidden = !week.isCustom || !canRecord();
-      const overview = get('plan-overview-list');
-      overview.replaceChildren();
-
     }
 
     get('plan-week-strip').addEventListener('click', event => {
@@ -758,14 +742,6 @@
       followToday=selectedWeekday===weekdayNumber(localDate());
       render();
       GymCatalog.animateSlide?.(get('plan-day-body'), delta);
-    });
-    get('plan-overview-list').addEventListener('click', event => {
-      const btn = event.target.closest('[data-weekday]');
-      if (!btn) return;
-      selectedWeekday = Number(btn.dataset.weekday);
-      followToday=selectedWeekday===weekdayNumber(localDate());
-      render();
-      get('plan-day-title').focus({ preventScroll: true });
     });
     GymCatalog.attachSwipe?.(get('plan-week-strip'), {
       canStart: event => !event.target.closest('a, input, select'),

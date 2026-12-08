@@ -11,3 +11,9 @@ Second batch: one global person footer including map; settings becomes full-scre
 
 ## 3.5.0 theme and density
 Pantone 2027 Aqua Splash (14-4812) and WGSN/Coloro 2026 Transformative Teal (092-37-14): #85CED1 and #0F5C63 are third-party screen approximations, not official spot-color conversions. Aqua selection, dark teal action; maintain contrast in both themes. Three tabs, 44px normal controls, 48px primary. Health totals beside the relevant record, no duplicate overview. Preserve existing backup mechanisms. Sources: https://www.pantone.com/color-of-the-year/2027 ; https://coloro.com/key-colors ; https://pantonecolors.co/pantone/14-4812/ ; https://freecolorpickeronline.com/transformative-teal/ .
+
+## 3.8.19 — Home & training execution simplification
+- One screen, one primary task: Today's Training owns execution and logging; Weekly Plan owns schedule viewing/editing; Recording owns active set entry only.
+- One primary entry per function: remove duplicate bottom start CTA, remove home-row `+1 set` buttons (keep `#journal-add-one` inside `#journal-entry`), remove standalone `模板管理` card (keep reset inside plan editor), and remove redundant `<` back button on `数据 -> 身体`.
+- Compact first-screen hierarchy: single-row collapsible warm-up bar (title「热身」, button「完成」, default collapsed, unified 3-row action/dose template without bullets, optional completion, hidden on rest days), merged today title + total set count + thin progress bar, clean movement rows (name, reps, count, map pin icon), single bottom `＋ 添加动作` button, and in-entry `替换动作` switch.
+- Training-internal horizontal swipe switches exclusively between `今日训练` and `每周计划`; cross-module navigation (`营养` / `训练` / `数据`) uses the bottom tab bar.

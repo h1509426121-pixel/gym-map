@@ -303,10 +303,20 @@ try{
    const el=id=>page.locator('#'+id);
    try{
     await ready(page,ROOT);await switchView(page,'plan');await page.locator('#plan-week-strip [data-weekday="1"]').click();
+    assert.ok(await el('plan-moves-list').locator('.plan-move-item').count()>0,'weekly plan must render non-free day movements');
     assert.equal(await el('plan-moves-list').locator('button').count(),0,'weekly plan must be read-only');
+    assert.equal(await el('journal-plan-panel').locator('.ep-plan-count').count(),0,'weekly plan must not show live execution counts');
+    assert.equal(await page.locator('.plan-overview-card').count(),0,'standalone template card must be removed');
+    assert.equal(await page.locator('#plan-editor #plan-insight').count(),1,'rules belong inside plan editor');
     assert.equal(await el('plan-map-category').count(),0);assert.equal(await el('view-map').isVisible(),false);
+    await page.locator('.plan-more-actions > summary').click();
     await el('plan-apply-today').click();await el('journal-log').waitFor({state:'visible'});
+    assert.equal(await page.locator('.plan-next-move').count(),0,'home must not show duplicate start CTA');
+    await switchView(page,'data');await el('journal-show-measurements').click();
+    assert.equal(await el('easy-map-back').isVisible(),false,'measurements sub-tab must not show redundant back button');
+    await switchView(page,'journal');
     await el('journal-warmup').waitFor({state:'visible'});assert.equal(await el('journal-warmup').evaluate(d=>d.open),false);
+    assert.equal(await el('journal-warmup-summary').textContent(),'热身');assert.equal(await el('journal-warmup-done').textContent(),'完成');assert.equal(await page.locator('#journal-warmup-list .ep-warmup-row').count(),3);
     await el('journal-warmup-done').click();assert.equal(await el('journal-warmup').evaluate(d=>d.open),false);assert.match(await el('journal-warmup-summary').textContent(),/已完成/);
     const locate=page.locator('#journal-plan-banner [data-locate-today]').first(),point=await locate.getAttribute('data-locate-point');
     await locate.click();await el('map-panel').waitFor({state:'visible'});assert.equal(await page.locator('#map .is-selected').getAttribute('id'),point);
@@ -344,6 +354,7 @@ try{
       for(let i=0;i<4;i++){assert.equal(await rows.nth(i).locator('strong').textContent(),names[i]);assert.ok((await rows.nth(i).textContent()).includes(groups[i]+' 组'));}
      }
      await page.locator('#plan-week-strip [data-weekday="4"]').click();
+     await page.locator('.plan-more-actions > summary').click();
      await page.locator('#plan-apply-today').click();
      const locate=page.locator('#journal-plan-banner [data-locate-today="preset:seated-leg-curl"]');
      assert.equal(await locate.getAttribute('data-locate-point'),'eq-15');
