@@ -66,6 +66,22 @@ class DevelopmentContract(unittest.TestCase):
                 self.assertEqual(result, diffs)
                 self.assertEqual(s["auto_version"], "3.8.33")
                 self.assertIn('content="3.8.33"', index.read_text(encoding="utf-8"))
+    def test_preview_build_uses_fast_local_and_keeps_full_ci_separate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "src").mkdir()
+            (root / dev.VERSION_FILE).write_text('<meta name="easy-pro-version" content="3.8.32">', encoding="utf-8")
+            s = {"base": "a"*40, "mode": "local"}
+            def fake_git(root, *args):
+                return json.dumps({"version": "3.8.32"}) if args[0] == "show" else s["base"]
+            before = {"src/styles.css", "dist/index.html"}
+            after = before | {dev.VERSION_FILE}
+            with patch.object(dev, "git", side_effect=fake_git), patch.object(dev, "fetch_heads", return_value=(s["base"], "c"*40)), patch.object(dev, "changed", side_effect=[before, before, after]), patch.object(dev, "run") as run:
+                self.assertEqual(dev.prepare(root, s, {"src/styles.css"}), after)
+                self.assertEqual(s["local_validation"], "fast")
+                calls = [call.args[1:] for call in run.call_args_list]
+                self.assertIn(("bash", "ops/preflight.sh", "--fast"), calls)
+                self.assertNotIn(("node", "tests/mobile-smoke.mjs"), calls)
     def test_resume_merged_pr_does_not_repush_deleted_branch(self):
         s = {"base": "a"*40, "head": "b"*40, "branch": "dev/demo", "message": "Demo"}
         result = [{"number": 7, "headRefOid": s["head"], "baseRefName": "main", "state": "MERGED"}]

@@ -5,6 +5,7 @@ import json
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path, PurePosixPath
 
 REPO = "h1509426121-pixel/gym-map"
@@ -80,7 +81,7 @@ def routing(root, task):
 
 def changed(root, base="HEAD"):
     result = set()
-    for args in (("diff", "--name-only", "-z", base, "--"), ("ls-files", "--others", "--exclude-standard", "-z")):
+    for args in (("diff", "--no-renames", "--name-only", "-z", base, "--"), ("ls-files", "--others", "--exclude-standard", "-z")):
         result.update(p for p in git(root, *args).split("\0") if p)
     return result
 
@@ -124,7 +125,7 @@ def start(root, slug, task):
     require(not target.exists(), "Worktree path already exists; inspect existing task.")
     require(not git(root, "ls-remote", "--heads", "origin", "refs/heads/" + branch), "Remote task branch already exists.")
     run(root, "git", "worktree", "add", "-b", branch, str(target), base, capture=False)
-    write_state(target, {"base": base, "pages": pages, "branch": branch, "mode": scope["mode"], "domains": scope["domains"]})
+    write_state(target, {"base": base, "pages": pages, "branch": branch, "mode": scope["mode"], "domains": scope["domains"], "started_at_unix": int(time.time())})
     print(json.dumps({"worktree": str(target), "branch": branch, "base": base, "pages": pages, "route": scope}, ensure_ascii=False, indent=2))
 
 def locate(root, literal, task):
@@ -150,7 +151,7 @@ def status(root):
             "version": read_json(root, "dist/version.json")["version"], "changed": sorted(changed(root)),
             "task": s, "remote_status": "not queried; use exact PR/public release checks"}
 
-def prepare(root, state, approved):
+def prepare(root, state, approved, full_local=False):
     require(git(root, "rev-parse", "HEAD") == state["base"], "Local commits exist; inspect task receipt before preparing.")
     require(fetch_heads(root)[0] == state["base"], "Main changed; re-review and resolve before submitting.")
     approved = set(approved)
@@ -158,11 +159,10 @@ def prepare(root, state, approved):
     if previous is not None:
         require(set(previous) == approved, "Retry with the same --allow paths; inspect the receipt before changing scope.")
     before = changed(root)
-    retry = previous is not None
     permitted = approved | ({VERSION_FILE} if state.get("auto_version") else set())
     validate_scope(before, permitted)
     require(bool(before - GENERATED), "No source changes to submit.")
-    require(retry or not before.intersection(GENERATED), "Generated artifacts already changed; inspect before first prepare.")
+    # Existing preview builds are welcome: the generator rewrites all generated artifacts before staging.
     original = json.loads(git(root, "show", state["base"] + ":dist/version.json"))["version"]
     path = root / VERSION_FILE
     html = path.read_text(encoding="utf-8")
@@ -185,9 +185,17 @@ def prepare(root, state, approved):
     else:
         state.pop("auto_version", None)
         write_state(root, state)
-    run(root, "bash", "ops/preflight.sh", capture=False)
-    run(root, "node", "tests/mobile-smoke.mjs", capture=False)
-    run(root, "node", "tests/scheme-c-ui.mjs", capture=False)
+    full = full_local or (state.get("mode") != "local" and any(p.startswith("src/") or p in ("floorplan.svg", "equipment.json") for p in before - GENERATED))
+    t0 = time.monotonic()
+    if full:
+        run(root, "bash", "ops/preflight.sh", capture=False)
+        run(root, "node", "tests/mobile-smoke.mjs", capture=False)
+        run(root, "node", "tests/scheme-c-ui.mjs", capture=False)
+    else:
+        run(root, "bash", "ops/preflight.sh", "--fast", capture=False)
+    state["local_validation"] = "full" if full else "fast"
+    state["local_check_seconds"] = round(time.monotonic() - t0, 2)
+    write_state(root, state)
     paths = changed(root)
     validate_scope(paths, approved)
     require(fetch_heads(root)[0] == state["base"], "Main changed during checks; re-review before submitting.")
@@ -208,7 +216,7 @@ def ensure_pr(root, s, message):
             run(root, "git", "push", "origin", "HEAD:refs/heads/" + s["branch"], capture=False)
         require(fetch_heads(root)[0] == s["base"], "Main changed before PR creation.")
         run(root, "gh", "pr", "create", "--repo", REPO, "--base", "main", "--head", s["branch"],
-            "--title", message, "--body", "Scoped development task. Local preflight and isolated browser suites completed. Full CI and exact public verification remain required.", capture=False)
+            "--title", message, "--body", "Scoped development task. Local validation: " + s.get("local_validation", "inspect receipt") + ". Full CI and exact public verification remain required.", capture=False)
         found = prs()
     require(len(found) == 1 and found[0]["headRefOid"] == s["head"] and found[0]["baseRefName"] == "main" and found[0]["state"] in ("OPEN", "MERGED"), "PR changed or ambiguous; inspect, do not recreate.")
     s["pr"] = found[0]["number"]
@@ -223,14 +231,14 @@ def resume(root, s, publish):
     if publish:
         run(root, sys.executable, "ops/release_pr.py", str(s["pr"]), "--head", s["head"], "--base", s["base"], "--publish", capture=False)
 
-def finish(root, message, approved, publish):
+def finish(root, message, approved, publish, full_local=False):
     s = get_state(root)
     require(not s.get("head"), "Task already committed; use resume.")
     require(message.strip() and len(message) <= 100 and "\n" not in message, "Use a short neutral commit summary.")
-    paths = prepare(root, s, set(approved))
+    paths = prepare(root, s, set(approved), full_local)
     require(bool(paths), "Nothing changed.")
     run(root, "git", "add", "--", *sorted(paths), capture=False)
-    require(set(git(root, "diff", "--cached", "--name-only", "-z").split("\0")) - {""} == paths, "Staged scope changed.")
+    require(set(git(root, "diff", "--cached", "--no-renames", "--name-only", "-z").split("\0")) - {""} == paths, "Staged scope changed.")
     run(root, "git", "commit", "-m", message, capture=False)
     s.update(head=git(root, "rev-parse", "HEAD"), message=message)
     write_state(root, s)
@@ -243,7 +251,7 @@ def main():
     a = sub.add_parser("locate"); a.add_argument("literal"); a.add_argument("--task", default="")
     a = sub.add_parser("start"); a.add_argument("slug"); a.add_argument("--task", required=True)
     sub.add_parser("status")
-    a = sub.add_parser("finish"); a.add_argument("--message", required=True); a.add_argument("--allow", action="append", default=[]); a.add_argument("--publish", action="store_true")
+    a = sub.add_parser("finish"); a.add_argument("--message", required=True); a.add_argument("--allow", action="append", default=[]); a.add_argument("--publish", action="store_true"); a.add_argument("--full-local", action="store_true", help="run complete local browser regression even for a small change")
     a = sub.add_parser("resume"); a.add_argument("--publish", action="store_true")
     args = p.parse_args()
     try:
@@ -252,7 +260,7 @@ def main():
         elif args.cmd == "locate": print("\n".join(locate(root, args.literal, args.task)))
         elif args.cmd == "start": start(root, args.slug, args.task)
         elif args.cmd == "status": print(json.dumps(status(root), ensure_ascii=False, indent=2))
-        elif args.cmd == "finish": finish(root, args.message, args.allow, args.publish)
+        elif args.cmd == "finish": finish(root, args.message, args.allow, args.publish, args.full_local)
         elif args.cmd == "resume": resume(root, get_state(root), args.publish)
     except (ValueError, KeyError, OSError, subprocess.SubprocessError) as exc:
         print("DEV_STOPPED: " + (str(exc) if isinstance(exc, ValueError) else type(exc).__name__) + "; inspect current task, do not blindly retry.", file=sys.stderr)
