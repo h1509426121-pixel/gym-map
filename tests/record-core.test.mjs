@@ -20,3 +20,15 @@ test('dated weekly plan edits preserve earlier days without inventing older hist
 
 test('dated plan revisions survive legacy type serialization and stay distinct from current overrides',()=>{const p={id:'plan:a:revision:2026-12-08',profileId:'a',entryType:'plan',version:{from:'2026-12-08',days:{1:{title:'old'}}}};assert.equal(core.isPlanVersion(p),true);assert.equal(core.planEntryType(p),'planVersion');assert.equal(core.planEntryType({id:'plan:a:1',profileId:'a',weekday:1}),'planDay');assert.equal(core.planEntryType({id:'plan:a',profileId:'a',days:{}}),'plan');});
 test('product scroll ownership cannot regress to raw ancestor scrollIntoView or duplicate keyboard inset',()=>{for(const file of ['src/index.html','src/journal.js','src/plans.js','src/measurements.js','src/map.js','src/map-catalog.js','src/app-settings.js'])assert.doesNotMatch(readFileSync(file,'utf8'),/\.scrollIntoView\s*\(/,file);assert.doesNotMatch(readFileSync('src/styles.css','utf8'),/--journal-keyboard-offset/);});
+
+test('passive sync throttles idle polling without delaying pending writes or reconnect',()=>{
+  const state={visible:true,online:true,inFlight:false,pending:0,now:100000,nextSyncAt:0,lastSyncSuccess:90000,minInterval:90000};
+  assert.equal(core.shouldSyncPassively(state),false);
+  assert.equal(core.shouldSyncPassively({...state,pending:1}),true);
+  assert.equal(core.shouldSyncPassively({...state,pending:-1}),true);
+  assert.equal(core.shouldSyncPassively({...state,lastSyncSuccess:0}),true);
+  assert.equal(core.shouldSyncPassively({...state,now:180000}),true);
+  assert.equal(core.shouldSyncPassively({...state,minInterval:5000}),true);
+  for(const changed of [{visible:false},{online:false},{inFlight:true},{nextSyncAt:100001}])
+    assert.equal(core.shouldSyncPassively({...state,pending:1,...changed}),false);
+});

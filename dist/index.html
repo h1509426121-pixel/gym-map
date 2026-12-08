@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f3f5f9">
-  <meta name="easy-pro-version" content="3.8.8">
+  <meta name="easy-pro-version" content="3.8.9">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -5321,7 +5321,12 @@ dialog[open].journal-picker,dialog[open].easy-app-settings,dialog[open].ep-choic
   function sameContext(a,b){return JSON.stringify(a)===JSON.stringify(b);}
   function isPlanVersion(p){return Boolean(p?.version&&validDate(p.version.from)&&p.version.days&&p.id==='plan:'+p.profileId+':revision:'+p.version.from);}
   function planEntryType(p){return isPlanVersion(p)?'planVersion':p.entryType==='planDay'||p.weekday!=null?'planDay':'plan';}
-  window.GymRecordCore=Object.freeze({validDate,context,draftKey,recordError,setOperation,writeSet,readDraftRows,trainingProgress,navigationModel,mealProjection,mealChange,manualNutrition,sameContext,isPlanVersion,planEntryType});
+  // A failed queue read is not an empty queue; let existing sync report the error.
+  function shouldSyncPassively({visible,online,inFlight,pending,now,nextSyncAt,lastSyncSuccess,minInterval}){
+    if(!visible||!online||inFlight||now<nextSyncAt)return false;
+    return pending!==0||!lastSyncSuccess||now-lastSyncSuccess>=minInterval;
+  }
+  window.GymRecordCore=Object.freeze({shouldSyncPassively,validDate,context,draftKey,recordError,setOperation,writeSet,readDraftRows,trainingProgress,navigationModel,mealProjection,mealChange,manualNutrition,sameContext,isPlanVersion,planEntryType});
 })();
 (() => {
   const storageKey = 'gym-map-training-v1';
@@ -5339,6 +5344,8 @@ dialog[open].journal-picker,dialog[open].easy-app-settings,dialog[open].ep-choic
     seqKey: 'gym-map-sync-seq-v1',
     queueKey: 'gym-map-sync-queue-v1',
     pollMs: 15000,
+    idlePollMs: 90000,
+    resumeMinMs: 5000,
     timeoutMs: 10000,
   };
   const self = { id: 'self', name: '我' };
@@ -8955,6 +8962,18 @@ dialog[open].journal-picker,dialog[open].easy-app-settings,dialog[open].ep-choic
       return syncInFlight;
     }
 
+    // Passive sync never queues a duplicate pull while a request is in flight.
+    // Explicit saves, manual sync and reconnect still use syncNow directly.
+    function passiveSync(reason) {
+      const now=Date.now();
+      const active=!element.hidden&&pane==='log'&&(element.dataset.recording==='true'||Boolean(sportContext));
+      if(GymRecordCore.shouldSyncPassively({
+        visible:document.visibilityState==='visible',online:navigator.onLine!==false,
+        inFlight:Boolean(syncInFlight),pending:queueCount(),now,nextSyncAt,lastSyncSuccess,
+        minInterval:reason==='resume'?syncConfig.resumeMinMs:active?syncConfig.pollMs:syncConfig.idlePollMs
+      }))void syncNow();
+    }
+
     controls['sync-now'].addEventListener('click', () => { void syncNow({ interactive: true }); });
 
     window.addEventListener('storage', event => {
@@ -8965,7 +8984,7 @@ dialog[open].journal-picker,dialog[open].easy-app-settings,dialog[open].ep-choic
     });
     window.addEventListener('online', () => { nextSyncAt=0;updateSyncUi();void syncNow(); });
     window.addEventListener('offline', updateSyncUi);
-    window.addEventListener('focus', () => { void syncNow(); });
+    window.addEventListener('focus', () => { passiveSync('resume'); });
     window.addEventListener('pagehide', () => {
       if (queueCount() > 0) void syncNow();
     });
@@ -8975,13 +8994,13 @@ dialog[open].journal-picker,dialog[open].easy-app-settings,dialog[open].ep-choic
         if(pane==='plan')plans.render();
         if(pane==='health')health.render();
         element.dispatchEvent(new CustomEvent('journal-context'));
-        void syncNow();
+        passiveSync('resume');
       } else if (queueCount() > 0) {
         void syncNow();
       }
     });
     setInterval(() => {
-      if (document.visibilityState === 'visible' && navigator.onLine !== false) void syncNow();
+      passiveSync('poll');
     }, syncConfig.pollMs);
     refresh();
     try {

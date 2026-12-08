@@ -85,5 +85,10 @@
   function sameContext(a,b){return JSON.stringify(a)===JSON.stringify(b);}
   function isPlanVersion(p){return Boolean(p?.version&&validDate(p.version.from)&&p.version.days&&p.id==='plan:'+p.profileId+':revision:'+p.version.from);}
   function planEntryType(p){return isPlanVersion(p)?'planVersion':p.entryType==='planDay'||p.weekday!=null?'planDay':'plan';}
-  window.GymRecordCore=Object.freeze({validDate,context,draftKey,recordError,setOperation,writeSet,readDraftRows,trainingProgress,navigationModel,mealProjection,mealChange,manualNutrition,sameContext,isPlanVersion,planEntryType});
+  // A failed queue read is not an empty queue; let existing sync report the error.
+  function shouldSyncPassively({visible,online,inFlight,pending,now,nextSyncAt,lastSyncSuccess,minInterval}){
+    if(!visible||!online||inFlight||now<nextSyncAt)return false;
+    return pending!==0||!lastSyncSuccess||now-lastSyncSuccess>=minInterval;
+  }
+  window.GymRecordCore=Object.freeze({shouldSyncPassively,validDate,context,draftKey,recordError,setOperation,writeSet,readDraftRows,trainingProgress,navigationModel,mealProjection,mealChange,manualNutrition,sameContext,isPlanVersion,planEntryType});
 })();
