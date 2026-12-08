@@ -1512,7 +1512,7 @@ button:active:not(:disabled){transform:scale(.98)}
 #journal-profile-template[hidden],#easy-theme[hidden]{display:none!important}.easy-pref-row:has(.ep-choice-group){grid-template-columns:1fr}.easy-pref-row:has(#easy-haptic){grid-template-columns:1fr auto}#easy-haptic{width:22px;height:22px;accent-color:var(--accent-primary)}
 .ep-segment{position:relative;isolation:isolate}.ep-segment::before{content:'';position:absolute;z-index:-1;left:0;top:0;transform:translate(var(--ep-segment-x),var(--ep-segment-y));width:var(--ep-segment-w);height:var(--ep-segment-h);background:var(--surface);border-radius:8px;pointer-events:none}.ep-segment-ready::before{transition:transform var(--ep-normal) var(--ep-ease),width var(--ep-normal),height var(--ep-normal)}.easy-training-tabs.ep-segment button[aria-pressed=true]{background:transparent}
 .plan-week-tab[data-status=complete]{border-color:var(--color-success)}.plan-week-tab[data-status=complete] .plan-week-sub,.ep-plan-check,#plan-day-progress[data-complete=true]{color:var(--color-success)}.plan-week-tab[data-status=complete] .plan-week-recorded{position:static;background:transparent;color:var(--color-success);width:auto;height:auto;font-size:11px;font-weight:700}.plan-week-tab[data-status=partial] .plan-week-recorded{background:var(--accent-primary)}
-.ep-plan-check{font-size:.8125rem;white-space:nowrap;font-weight:600}.ep-plan-count{font-size:.8125rem;color:var(--muted);display:block}.plan-move-item[data-complete=true]{grid-template-columns:minmax(0,1fr) auto}.plan-move-item .plan-move-info{min-width:0}.plan-move-btns{flex-wrap:wrap}.plan-record-action{min-height:44px}
+.ep-plan-check{font-size:.8125rem;white-space:nowrap;font-weight:600}.ep-plan-count{font-size:.8125rem;color:var(--muted);display:block} .plan-move-item[data-complete=true]{grid-template-columns:minmax(0,1fr) auto}.plan-move-item[data-complete=true] .plan-move-btns{grid-column:1/-1;justify-content:flex-end}.plan-move-item .plan-move-info{min-width:0}.plan-move-btns{flex-wrap:wrap}.plan-record-action{min-height:44px}
 #journal-save-set.ep-saved::before{content:'✓ ';color:inherit}
 progress::-webkit-progress-value{transition:width 200ms var(--ep-ease)}progress::-moz-progress-bar{transition:width 200ms var(--ep-ease)}
 .journal-plusminus button[data-adjust]{touch-action:manipulation;user-select:none;-webkit-user-select:none}
@@ -1603,3 +1603,21 @@ html,body{touch-action:pan-x pan-y}.ep-choice-dialog,.ep-question-dialog{touch-a
 .ep-question-actions button{white-space:normal;overflow-wrap:anywhere}
 @media(max-width:360px){.easy-header-actions #easy-sync-summary{max-width:6.5em}.journal-day-head{grid-template-columns:minmax(0,1fr) auto}.journal-day-head:has(#journal-return-today:not([hidden])){grid-template-columns:minmax(0,1fr)}}
 @media(max-height:500px){.app:has(.journal:not([hidden])){overflow-y:auto;min-height:0;height:100dvh}.app:has(.journal:not([hidden]))>.main{flex-basis:140px;min-height:140px}.journal>.journal-entry-dock{max-height:45dvh;overflow-y:auto}.ep-choice-dialog[open]{max-height:85dvh}.ep-choice-list{min-height:44px}}
+
+/* 3.8.4 — common reading and action alignment. */
+:root{font-variant-numeric:tabular-nums}
+#journal-today-title{display:block;font-size:var(--ep-section-size);font-weight:650;line-height:1.4;color:var(--ink);overflow-wrap:anywhere}
+.journal-day-head>div:first-child{display:grid;gap:4px}
+.journal-day-head:has(#journal-today-title:not([hidden])){min-height:44px;align-items:center}
+.journal-day-head:not(:has(#journal-today-title:not([hidden]))):not(:has(#journal-log-date:not([hidden]))):not(:has(#journal-heading:not([hidden]))){grid-template-columns:minmax(0,1fr);min-height:0}
+.plan-today-progress{margin-top:0}
+.plan-move-count,.ep-plan-count,.easy-week-stat strong,.journal-set,.health-number,.measure-values{font-variant-numeric:tabular-nums}
+.plan-move-count{text-align:right;justify-self:end}
+.journal-picker-head>button:last-child,.ep-dialog-head>button:last-child{margin-inline-start:auto}
+.journal-actions [data-confirm-delete],.journal-actions [data-confirm-delete-sport],.journal-actions [data-action=confirm]{color:var(--color-danger)}
+.plan-move-item[data-complete=true] .plan-record-action{background:transparent;color:var(--accent-link)}
+.plan-week-recorded{inset:auto;position:static;margin-inline-start:2px;vertical-align:middle}
+.plan-week-char{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px;max-width:100%}
+.plan-week-tab{align-content:center}
+.plan-free-actions{justify-content:flex-end}
+.plan-free-actions button{flex:0 1 auto;min-height:44px}

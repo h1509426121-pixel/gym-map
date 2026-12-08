@@ -232,7 +232,7 @@
             return button;
           };
           actions.append(makeButton('编辑', 'edit'));
-          if (deleteDay === record.day) actions.append(makeButton('确认删除', 'confirm'), makeButton('取消', 'cancel'));
+          if (deleteDay === record.day) actions.append(makeButton('取消', 'cancel'), makeButton('确认删除', 'confirm'));
           else actions.append(makeButton('删除', 'delete'));
           row.append(actions);
         }
