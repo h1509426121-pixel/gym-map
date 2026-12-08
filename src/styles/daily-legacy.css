@@ -51,7 +51,7 @@
 @media(max-width:380px){.health-card{padding:12px}.health-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.health-date-line{gap:4px}.health-date-line button{padding-inline:8px}.health-meal-row{align-items:flex-start}}
 @media(min-width:720px){.health-card{padding:20px}.health-fields{column-gap:16px}.health-summary{grid-template-columns:repeat(3,minmax(0,1fr));gap:0 24px}}
 @media(prefers-color-scheme:dark){
-  :root:not([data-theme="light"]){color-scheme:dark;--ink:#eff0f3;--app-bg:#141517;--surface:#202226;--soft:#2a2d32;--muted:#b8bcc5;--line:#40444d;--accent:#4773fb;--accent-hover:#a4baff;--tint:#23345c;--danger:#ff929e;--map-floor:#f3f5f9}
+  :root:not([data-theme="light"]){color-scheme:dark;--ink:#eff0f3;--app-bg:#141517;--surface:#202226;--soft:#2a2d32;--muted:#b8bcc5;--line:#40444d;--accent:#4773fb;--accent-hover:#a4baff;--tint:#23345c;--danger:#ff929e}
   .view-switch,.journal-tabs{background:var(--soft)}
   .view-switch button,.category-filters button,.journal-last summary,.details-cue,.details-guide,.calendar-day,.plan-week-tab{color:var(--ink)}
   .journal-primary,.primary-button{background:#2461b9;color:#fff}
@@ -62,7 +62,6 @@
   .calendar-day[data-status="recorded"],.calendar-day[data-status="both"]{color:var(--accent)}
   .calendar-day[data-status="sport"]{background:#253d32;color:#b6e6ca}
   .plan-safety-note{color:#f4b4a4}
-  .map-card{background:#f3f5f9}
   .map-card .details-nav{color:var(--ink)}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}

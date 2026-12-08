@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f3f5f9">
-  <meta name="easy-pro-version" content="3.8.32">
+  <meta name="easy-pro-version" content="3.8.33">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -315,7 +315,6 @@ window.EasyInteraction=(()=>{
   color: var(--ink);
   background: var(--app-bg);
   --surface: #f3f5f9;
-  --map-floor: #f3f5f9;
   --soft: #f1f2f5;
   --muted: #626670;
   --line: #dfe1e7;
@@ -479,8 +478,6 @@ h1{ margin: 0;;; }
 }
 #map { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; cursor: grab; }
 #map:active, #map:active .equipment { cursor: grabbing; }
-#map-selection { pointer-events: none; }
-.selection-outline { fill: var(--accent); fill-opacity: .08; stroke: var(--accent); stroke-width: 2.5px; vector-effect: non-scaling-stroke; }
 .map-controls {
   position: absolute;
   inset-inline-end: 6px;
@@ -867,16 +864,6 @@ h1{ margin: 0;;; }
   color: #694b15;
 }
 .map-backfill button { background: var(--surface); }
-.category-muted:not(.is-selected):not(:focus-visible) { opacity: .32; }
-#map-category-outline { pointer-events: none; }
-.category-outline {
-  fill: #acd7fb;
-  fill-opacity: .12;
-  stroke: #1265a9;
-  stroke-width: 2px;
-  vector-effect: non-scaling-stroke;
-}
-.related-outline { fill: none; stroke: #537aa1; stroke-width: 1.25px; stroke-dasharray: 4 3; }
 .result-location, .map-location {
   display: block;
   margin: 3px 0 0;
@@ -1126,7 +1113,7 @@ h1{ margin: 0;;; }
 @media(max-width:380px){.health-card{padding:12px}.health-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.health-date-line{gap:4px}.health-date-line button{padding-inline:8px}.health-meal-row{align-items:flex-start}}
 @media(min-width:720px){.health-card{padding:20px}.health-fields{column-gap:16px}.health-summary{grid-template-columns:repeat(3,minmax(0,1fr));gap:0 24px}}
 @media(prefers-color-scheme:dark){
-  :root:not([data-theme="light"]){color-scheme:dark;--ink:#eff0f3;--app-bg:#141517;--surface:#202226;--soft:#2a2d32;--muted:#b8bcc5;--line:#40444d;--accent:#4773fb;--accent-hover:#a4baff;--tint:#23345c;--danger:#ff929e;--map-floor:#f3f5f9}
+  :root:not([data-theme="light"]){color-scheme:dark;--ink:#eff0f3;--app-bg:#141517;--surface:#202226;--soft:#2a2d32;--muted:#b8bcc5;--line:#40444d;--accent:#4773fb;--accent-hover:#a4baff;--tint:#23345c;--danger:#ff929e}
   .view-switch,.journal-tabs{background:var(--soft)}
   .view-switch button,.category-filters button,.journal-last summary,.details-cue,.details-guide,.calendar-day,.plan-week-tab{color:var(--ink)}
   .journal-primary,.primary-button{background:#2461b9;color:#fff}
@@ -1137,7 +1124,6 @@ h1{ margin: 0;;; }
   .calendar-day[data-status="recorded"],.calendar-day[data-status="both"]{color:var(--accent)}
   .calendar-day[data-status="sport"]{background:#253d32;color:#b6e6ca}
   .plan-safety-note{color:#f4b4a4}
-  .map-card{background:#f3f5f9}
   .map-card .details-nav{color:var(--ink)}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
@@ -1960,11 +1946,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 @media(prefers-reduced-motion:reduce){.ep-delight-layer{display:none!important}}
 
 /* Contextual map: muted points remain interactive; outlines are not occupancy indicators. */
-.equipment.ep-switch-muted:not(.is-selected):not(:focus-visible){opacity:.48}
-.equipment.ep-switch-same:not(.is-selected){filter:drop-shadow(0 0 4px #3156c9)}
-.equipment.ep-switch-alt:not(.is-selected){filter:drop-shadow(0 0 4px #25876a)}
 
-.equipment.ep-switch-current{filter:drop-shadow(0 0 7px #3156c9)}
 
 /* 3.8.25: display density is independent of the source records. */
 #map-filter-toggle{min-width:44px;min-height:44px;display:grid;place-items:center}
@@ -1972,8 +1954,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 #category-filters[hidden]{display:none!important}
 #map-filter-count{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .ep-map-legend{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
-.ep-map-legend:before{content:'';width:9px;height:9px;border-radius:50%;background:#3156c9}
-.ep-map-legend.alt:before{background:#25876a}
+.ep-map-legend:before{content:'';width:9px;height:9px;border-radius:50%}
 .details-meta{align-items:baseline;gap:6px 10px}#details-title{margin:0}#details-id{;white-space:nowrap}
 #easy-page-subtitle[hidden]{display:none!important}
 @media(orientation:portrait){.map-card:has(>#details:not([hidden])){grid-template-rows:minmax(0,1fr) minmax(0,auto)}.map-card:has(#details-more[open]){grid-template-rows:minmax(0,1fr) minmax(0,1fr)}#details{max-height:45dvh}.map-panel[data-switching=true] #details{max-height:38dvh}}
@@ -1981,8 +1962,6 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 #journal-machine-feedback:empty,#journal-feedback:empty,#health-day-note:empty{display:none}
 
 /* Overview labels remain readable; inactive stations retain geometry and hit targets. */
-#map[data-detail-level=overview] .equipment.ep-switch-muted text{opacity:0}
-#map[data-detail-level=overview] #floor-plan text.ep-map-structure{opacity:0}
 
 /* One icon system: all interface glyph sizes are declared here. */
 :root{--ep-icon-detail:16px;--ep-icon-action:20px;--ep-icon-nav:24px}
@@ -2040,7 +2019,27 @@ html[data-ep-large-type=true] .map-card{min-height:55dvh}
 html[data-ep-large-type=true] .stage{min-height:40dvh}
 html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
 .health-chart,.journal-trend-chart{max-width:100%;min-width:0;overflow:visible}
-#map[data-label-density=compact] [data-map-text-role=auxiliary],#map[data-label-density=compact] [data-map-text-role=structure]{opacity:0}
+/* Map-only display contract. World geometry stays stable; screen-space labels are independently sized. */
+#map-panel{--map-canvas:#fcfdfd;--map-wall:#6b8190;--map-ink:#1b343c;--map-window:#3177a3;--map-mirror:#765ba1;--map-glass:#8cb9d0;--map-column:#dce5e9;--map-red-fill:#fae7e5;--map-red-line:#b64d4d;--map-wood-line:#896c42;--map-gold-line:#986422;--map-machine-fill:#d7e0e4;--map-machine-line:#657c89;--map-detail-fill:#f0f3f4;--map-detail-line:#98aab6;--map-neutral-fill:#edf2f5;--map-neutral-line:#8295a1;--map-green-line:#37896c;--map-entry-line:#377a64;--map-green-fill:#e3f2ec;--map-gold-fill:#fcf0d8;--map-red-accent:#ce5046;--map-soft-green:#edf6f1;--map-pale-green:#c5e3d5;--map-muted-line:#768996;--map-muted-ink:#526774;--map-focus:#005ac8;--map-floor:var(--map-canvas);--map-match:#3156c9;--map-alt:#076c46;--map-label-bg:#ffffff;--map-label-border:#c7d2db;--map-halo:#fcfdfd}
+:root[data-theme="dark"] #map-panel{--map-canvas:#161d27;--map-wall:#66788c;--map-ink:#e1eaf3;--map-window:#78a9cb;--map-mirror:#aa92ce;--map-glass:#466b80;--map-column:#354551;--map-red-fill:#502f36;--map-red-line:#e08b91;--map-wood-line:#c5a77b;--map-gold-line:#d2b477;--map-machine-fill:#33434e;--map-machine-line:#91a9bb;--map-detail-fill:#25313c;--map-detail-line:#6f8799;--map-neutral-fill:#283746;--map-neutral-line:#839aab;--map-green-line:#77b69e;--map-entry-line:#79ba9f;--map-green-fill:#274438;--map-gold-fill:#4b402b;--map-red-accent:#f0978e;--map-soft-green:#2c4039;--map-pale-green:#3e5e50;--map-muted-line:#778b9a;--map-muted-ink:#b4c6d4;--map-focus:#a4baff;--map-match:#a4baff;--map-alt:#66d3a5;--map-label-bg:#263443;--map-label-border:#516679;--map-halo:#161d27}
+@media(prefers-color-scheme:dark){:root[data-theme="system"] #map-panel{--map-canvas:#161d27;--map-wall:#66788c;--map-ink:#e1eaf3;--map-window:#78a9cb;--map-mirror:#aa92ce;--map-glass:#466b80;--map-column:#354551;--map-red-fill:#502f36;--map-red-line:#e08b91;--map-wood-line:#c5a77b;--map-gold-line:#d2b477;--map-machine-fill:#33434e;--map-machine-line:#91a9bb;--map-detail-fill:#25313c;--map-detail-line:#6f8799;--map-neutral-fill:#283746;--map-neutral-line:#839aab;--map-green-line:#77b69e;--map-entry-line:#79ba9f;--map-green-fill:#274438;--map-gold-fill:#4b402b;--map-red-accent:#f0978e;--map-soft-green:#2c4039;--map-pale-green:#3e5e50;--map-muted-line:#778b9a;--map-muted-ink:#b4c6d4;--map-focus:#a4baff;--map-match:#a4baff;--map-alt:#66d3a5;--map-label-bg:#263443;--map-label-border:#516679;--map-halo:#161d27}}
+#map-panel .map-card,#map-panel .stage{background:var(--map-floor)}
+#map[data-renderer=ready] #floor-plan text{display:none}
+#map-labels{pointer-events:none}
+#map-labels text{fill:var(--map-ink);font-family:var(--ep-font-family);font-weight:var(--ep-weight-medium);paint-order:stroke;stroke:var(--map-halo);stroke-width:2px;stroke-linejoin:round}
+#map-labels [data-map-label-role=selected] text,#map-labels [data-map-label-role=zone] text{font-weight:var(--ep-weight-semibold);stroke:none}
+#map-labels [data-map-label-role=code] text{font-variant-numeric:tabular-nums}
+.map-label-backdrop{fill:var(--map-label-bg);stroke:var(--map-label-border);stroke-width:1}
+#map-labels [data-map-label-role=selected] .map-label-backdrop{stroke:var(--map-match);stroke-width:1.5}
+#map .equipment[data-map-state=muted]:not(:focus-visible){opacity:.36}
+#map .equipment[data-map-state=same],#map .equipment[data-map-state=current]{filter:drop-shadow(0 0 2px var(--map-match))}
+#map .equipment[data-map-state=alt]{filter:drop-shadow(0 0 2px var(--map-alt))}
+#map-category-outline,#map-selection{pointer-events:none}
+.category-outline{fill:var(--map-match);fill-opacity:.1;stroke:var(--map-match);stroke-width:2px;vector-effect:non-scaling-stroke}
+.related-outline{fill:none;stroke:var(--map-match);stroke-width:1.25px;stroke-dasharray:4 3}
+.selection-outline{fill:var(--map-match);fill-opacity:.08;stroke:var(--map-match);stroke-width:2.5px;vector-effect:non-scaling-stroke}
+.ep-map-legend:before{background:var(--map-match)}
+.ep-map-legend.alt:before{background:var(--map-alt)}
   </style>
 </head>
 <body>
@@ -2081,470 +2080,471 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
 <svg xmlns="http://www.w3.org/2000/svg" class="floorplan-drawing" viewBox="0 0 1920 1145" role="img" aria-label="二楼健身房示意图">
 <title>二楼健身房 · 按训练部位编号</title>
 <style>
-  .floorplan-drawing text { font-family: var(--ep-font-family, system-ui), "PingFang SC", sans-serif; fill: #1b343c; }
+  .floorplan-drawing text { font-family: var(--ep-font-family, system-ui), "PingFang SC", sans-serif; fill: var(--map-ink, #1b343c); }
   .equipment { cursor: pointer; }
   .floorplan-drawing [data-map-text-role="code"] { font-weight: var(--ep-weight-semibold, 600); font-variant-numeric: tabular-nums; }
   .floorplan-drawing [data-map-text-role="area"] { font-weight: var(--ep-weight-semibold, 600); }
-  .equipment:focus-visible > rect { stroke: #005ac8; stroke-width: 5; }
+  .equipment:focus-visible > rect { stroke: var(--map-focus, #005ac8); stroke-width: 5; }
 </style>
-<rect width="1920" height="1145" rx="8" fill="#fcfdfd" style="fill:var(--map-floor, #fcfdfd)"/>
+<rect width="1920" height="1145" rx="8" fill="var(--map-canvas, #fcfdfd)" style="fill:var(--map-floor, var(--map-canvas, #fcfdfd))"/>
 <g id="architecture">
-<path d="M30 65 V820 H500" stroke="#6b8190" stroke-width="10" fill="none"/>
-<text data-map-text-role="structure" x="110" y="844" font-size="15" text-anchor="middle" style="fill:#1b343c">W02 底部实体墙</text>
+<path d="M30 65 V820 H500" stroke="var(--map-wall, #6b8190)" stroke-width="10" fill="none"/>
+<text data-map-text-role="structure" x="110" y="844" font-size="15" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">W02 底部实体墙</text>
 <text data-map-text-role="structure" x="49" y="440" transform="rotate(-90 49 440)" text-anchor="middle" font-size="16">W01 最左侧实体墙</text>
-<path d="M30 65 H230 M625 65 H935 M985 65 H1295 M1345 65 H1820" stroke="#3177a3" stroke-width="10" fill="none"/>
-<path d="M230 65 H355 M575 65 H625 M935 65 V89 H985 V65 M1295 65 V89 H1345 V65" stroke="#6b8190" stroke-width="8" fill="none"/>
-<path d="M355 65 H575 M355 36 H575" stroke="#765ba1" stroke-width="8" fill="none"/>
-<text data-map-text-role="structure" x="465" y="24" font-size="16" text-anchor="middle" style="fill:#765ba1">M02 顶部斜面镜</text>
-<text data-map-text-role="structure" x="465" y="88" font-size="16" text-anchor="middle" style="fill:#765ba1">M01 镜墙</text>
-<text data-map-text-role="structure" x="130" y="48" font-size="18" text-anchor="middle" style="fill:#3177a3">WIN01 窗户</text>
-<text data-map-text-role="structure" x="780" y="48" font-size="18" text-anchor="middle" style="fill:#3177a3">WIN02 落地窗</text>
-<text data-map-text-role="structure" x="1140" y="48" font-size="18" text-anchor="middle" style="fill:#3177a3">WIN03 落地窗</text>
-<text data-map-text-role="structure" x="1582" y="48" font-size="18" text-anchor="middle" style="fill:#3177a3">WIN04 落地窗</text>
-<path d="M710 56 V74" stroke="#8cb9d0" stroke-width="4" fill="none"/>
-<path d="M820 56 V74" stroke="#8cb9d0" stroke-width="4" fill="none"/>
-<path d="M1080 56 V74" stroke="#8cb9d0" stroke-width="4" fill="none"/>
-<path d="M1190 56 V74" stroke="#8cb9d0" stroke-width="4" fill="none"/>
-<path d="M1450 56 V74" stroke="#8cb9d0" stroke-width="4" fill="none"/>
-<path d="M1560 56 V74" stroke="#8cb9d0" stroke-width="4" fill="none"/>
-<path d="M1670 56 V74" stroke="#8cb9d0" stroke-width="4" fill="none"/>
-<path d="M1760 56 V74" stroke="#8cb9d0" stroke-width="4" fill="none"/>
-<rect x="580" y="61" width="40" height="33" rx="4" fill="#dce5e9" stroke="#6b8190" stroke-width="2"/>
-<rect x="575" y="104" width="50" height="31" rx="4" fill="#fae7e5" stroke="#b64d4d" stroke-width="2"/>
-<text data-map-text-role="structure" x="600" y="125" font-size="15" text-anchor="middle" style="fill:#1b343c">FH01</text>
-<path d="M600 138 V441" stroke="#896c42" stroke-width="1.5" fill="none" stroke-dasharray="5 6"/>
-<rect x="935" y="104" width="50" height="31" rx="4" fill="#fae7e5" stroke="#b64d4d" stroke-width="2"/>
-<text data-map-text-role="structure" x="960" y="125" font-size="15" text-anchor="middle" style="fill:#1b343c">FH02</text>
-<path d="M960 138 V441" stroke="#896c42" stroke-width="1.5" fill="none" stroke-dasharray="5 6"/>
-<rect x="1295" y="104" width="50" height="31" rx="4" fill="#fae7e5" stroke="#b64d4d" stroke-width="2"/>
-<text data-map-text-role="structure" x="1320" y="125" font-size="15" text-anchor="middle" style="fill:#1b343c">FH03</text>
-<path d="M1320 138 V441" stroke="#896c42" stroke-width="1.5" fill="none" stroke-dasharray="5 6"/>
-<text data-map-text-role="name" x="990" y="122" font-size="12" text-anchor="start" style="fill:#1b343c">遥控器盒</text>
-<text data-map-text-role="structure" x="1320" y="43" font-size="13" text-anchor="middle" style="fill:#6b8190">W03 墙垛</text>
-<rect x="1820" y="65" width="62" height="72" rx="4" fill="#dce5e9" stroke="#6b8190" stroke-width="2"/>
-<text data-map-text-role="structure" x="1851" y="95" font-size="15" text-anchor="middle" style="fill:#1b343c">W04</text>
-<text data-map-text-role="name" x="1851" y="116" font-size="13" text-anchor="middle" style="fill:#1b343c">墙垛</text>
-<path d="M1882 65 H1890 V155" stroke="#986422" stroke-width="4" fill="none" stroke-dasharray="6 5"/>
-<path d="M1890 155 V470 H1872 V510 H1890 V820" stroke="#6b8190" stroke-width="9" fill="none"/>
-<path d="M1890 820 V1080" stroke="#986422" stroke-width="5" fill="none" stroke-dasharray="6 5"/>
+<path d="M30 65 H230 M625 65 H935 M985 65 H1295 M1345 65 H1820" stroke="var(--map-window, #3177a3)" stroke-width="10" fill="none"/>
+<path d="M230 65 H355 M575 65 H625 M935 65 V89 H985 V65 M1295 65 V89 H1345 V65" stroke="var(--map-wall, #6b8190)" stroke-width="8" fill="none"/>
+<path d="M355 65 H575 M355 36 H575" stroke="var(--map-mirror, #765ba1)" stroke-width="8" fill="none"/>
+<text data-map-text-role="structure" x="465" y="24" font-size="16" text-anchor="middle" style="fill:var(--map-mirror, #765ba1)">M02 顶部斜面镜</text>
+<text data-map-text-role="structure" x="465" y="88" font-size="16" text-anchor="middle" style="fill:var(--map-mirror, #765ba1)">M01 镜墙</text>
+<text data-map-text-role="structure" x="130" y="48" font-size="18" text-anchor="middle" style="fill:var(--map-window, #3177a3)">WIN01 窗户</text>
+<text data-map-text-role="structure" x="780" y="48" font-size="18" text-anchor="middle" style="fill:var(--map-window, #3177a3)">WIN02 落地窗</text>
+<text data-map-text-role="structure" x="1140" y="48" font-size="18" text-anchor="middle" style="fill:var(--map-window, #3177a3)">WIN03 落地窗</text>
+<text data-map-text-role="structure" x="1582" y="48" font-size="18" text-anchor="middle" style="fill:var(--map-window, #3177a3)">WIN04 落地窗</text>
+<path d="M710 56 V74" stroke="var(--map-glass, #8cb9d0)" stroke-width="4" fill="none"/>
+<path d="M820 56 V74" stroke="var(--map-glass, #8cb9d0)" stroke-width="4" fill="none"/>
+<path d="M1080 56 V74" stroke="var(--map-glass, #8cb9d0)" stroke-width="4" fill="none"/>
+<path d="M1190 56 V74" stroke="var(--map-glass, #8cb9d0)" stroke-width="4" fill="none"/>
+<path d="M1450 56 V74" stroke="var(--map-glass, #8cb9d0)" stroke-width="4" fill="none"/>
+<path d="M1560 56 V74" stroke="var(--map-glass, #8cb9d0)" stroke-width="4" fill="none"/>
+<path d="M1670 56 V74" stroke="var(--map-glass, #8cb9d0)" stroke-width="4" fill="none"/>
+<path d="M1760 56 V74" stroke="var(--map-glass, #8cb9d0)" stroke-width="4" fill="none"/>
+<rect x="580" y="61" width="40" height="33" rx="4" fill="var(--map-column, #dce5e9)" stroke="var(--map-wall, #6b8190)" stroke-width="2"/>
+<rect x="575" y="104" width="50" height="31" rx="4" fill="var(--map-red-fill, #fae7e5)" stroke="var(--map-red-line, #b64d4d)" stroke-width="2"/>
+<text data-map-text-role="structure" x="600" y="125" font-size="15" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">FH01</text>
+<path d="M600 138 V441" stroke="var(--map-wood-line, #896c42)" stroke-width="1.5" fill="none" stroke-dasharray="5 6"/>
+<rect x="935" y="104" width="50" height="31" rx="4" fill="var(--map-red-fill, #fae7e5)" stroke="var(--map-red-line, #b64d4d)" stroke-width="2"/>
+<text data-map-text-role="structure" x="960" y="125" font-size="15" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">FH02</text>
+<path d="M960 138 V441" stroke="var(--map-wood-line, #896c42)" stroke-width="1.5" fill="none" stroke-dasharray="5 6"/>
+<rect x="1295" y="104" width="50" height="31" rx="4" fill="var(--map-red-fill, #fae7e5)" stroke="var(--map-red-line, #b64d4d)" stroke-width="2"/>
+<text data-map-text-role="structure" x="1320" y="125" font-size="15" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">FH03</text>
+<path d="M1320 138 V441" stroke="var(--map-wood-line, #896c42)" stroke-width="1.5" fill="none" stroke-dasharray="5 6"/>
+<text data-map-text-role="auxiliary" x="990" y="122" font-size="12" text-anchor="start" style="fill:var(--map-ink, #1b343c)">遥控器盒</text>
+<text data-map-text-role="structure" x="1320" y="43" font-size="13" text-anchor="middle" style="fill:var(--map-wall, #6b8190)">W03 墙垛</text>
+<rect x="1820" y="65" width="62" height="72" rx="4" fill="var(--map-column, #dce5e9)" stroke="var(--map-wall, #6b8190)" stroke-width="2"/>
+<text data-map-text-role="structure" x="1851" y="95" font-size="15" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">W04</text>
+<text data-map-text-role="structure" x="1851" y="116" font-size="13" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">墙垛</text>
+<path d="M1882 65 H1890 V155" stroke="var(--map-gold-line, #986422)" stroke-width="4" fill="none" stroke-dasharray="6 5"/>
+<path d="M1890 155 V470 H1872 V510 H1890 V820" stroke="var(--map-wall, #6b8190)" stroke-width="9" fill="none"/>
+<path d="M1890 820 V1080" stroke="var(--map-gold-line, #986422)" stroke-width="5" fill="none" stroke-dasharray="6 5"/>
 <text data-map-text-role="structure" x="1908" y="330" transform="rotate(90 1908 330)" font-size="16" text-anchor="middle">W05 实体墙</text>
-<text data-map-text-role="structure" x="1860" y="499" font-size="12" text-anchor="end" style="fill:#1b343c">W06</text>
-<text data-map-text-role="structure" x="1875" y="847" font-size="12" text-anchor="end" style="fill:#986422">W07</text>
-<rect x="1850" y="151" width="32" height="39" rx="4" fill="#dce5e9" stroke="#6b8190" stroke-width="2"/>
-<text data-map-text-role="auxiliary" x="1866" y="167" font-size="9" text-anchor="middle" style="fill:#1b343c">BIN01</text>
-<text data-map-text-role="auxiliary" x="1866" y="181" font-size="10" text-anchor="middle" style="fill:#1b343c">垃圾桶</text>
-<rect x="206" y="475" width="28" height="64" rx="4" fill="#d7e0e4" stroke="#657c89" stroke-width="2"/>
-<text data-map-text-role="area" x="220" y="514" font-size="20" text-anchor="middle" style="fill:#1b343c">1</text>
-<text data-map-text-role="name" x="220" y="459" font-size="12" text-anchor="middle" style="fill:#1b343c">蓝毛巾</text>
-<rect x="586" y="475" width="28" height="64" rx="4" fill="#d7e0e4" stroke="#657c89" stroke-width="2"/>
-<text data-map-text-role="area" x="600" y="514" font-size="20" text-anchor="middle" style="fill:#1b343c">2</text>
-<text data-map-text-role="name" x="600" y="459" font-size="12" text-anchor="middle" style="fill:#1b343c">②号柱</text>
-<rect x="946" y="475" width="28" height="64" rx="4" fill="#d7e0e4" stroke="#657c89" stroke-width="2"/>
-<text data-map-text-role="area" x="960" y="514" font-size="20" text-anchor="middle" style="fill:#1b343c">3</text>
-<text data-map-text-role="name" x="960" y="459" font-size="12" text-anchor="middle" style="fill:#1b343c">臀桥旁</text>
-<rect x="1306" y="475" width="28" height="64" rx="4" fill="#d7e0e4" stroke="#657c89" stroke-width="2"/>
-<text data-map-text-role="area" x="1320" y="514" font-size="20" text-anchor="middle" style="fill:#1b343c">4</text>
-<text data-map-text-role="name" x="1320" y="459" font-size="12" text-anchor="middle" style="fill:#1b343c">紫毛巾</text>
-<rect x="1862" y="425" width="24" height="25" rx="4" fill="#dce5e9" stroke="#6b8190" stroke-width="2"/>
-<text data-map-text-role="auxiliary" x="1874" y="442" font-size="8" text-anchor="middle" style="fill:#1b343c">ELE01</text>
-<rect x="1862" y="457" width="24" height="25" rx="4" fill="#dce5e9" stroke="#6b8190" stroke-width="2"/>
-<text data-map-text-role="auxiliary" x="1874" y="474" font-size="8" text-anchor="middle" style="fill:#1b343c">ELE02</text>
-<path d="M500 820 H900" stroke="#3177a3" stroke-width="6" fill="none"/>
-<rect x="500" y="830" width="400" height="95" rx="4" fill="#f0f3f4" stroke="#986422" stroke-width="2" stroke-dasharray="6 5"/>
-<path d="M508 838 V917" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M524 838 V917" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M540 838 V917" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M556 838 V917" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M572 838 V917" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M588 838 V917" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M604 838 V917" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M620 838 V917" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M636 838 V917" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M652 838 V917" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M668 838 V917" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M684 838 V917" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M700 838 V917" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M716 838 V917" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M732 838 V917" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M748 838 V917" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M764 838 V917" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M780 838 V917" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M796 838 V917" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M812 838 V917" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M828 838 V917" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M844 838 V917" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M860 838 V917" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M876 838 V917" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M892 838 V917" stroke="#98aab6" stroke-width="1" fill="none"/>
-<rect x="590" y="861.5" width="220" height="32" rx="4" fill="#edf2f5" stroke="#8295a1" stroke-width="1"/>
-<text data-map-text-role="name" x="700" y="883.5" font-size="16" text-anchor="middle" style="fill:#1b343c">ST01 楼梯开口</text>
-<rect x="500" y="940" width="400" height="140" rx="4" fill="#f0f3f4" stroke="#986422" stroke-width="2" stroke-dasharray="6 5"/>
-<path d="M508 948 V1072" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M524 948 V1072" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M540 948 V1072" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M556 948 V1072" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M572 948 V1072" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M588 948 V1072" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M604 948 V1072" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M620 948 V1072" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M636 948 V1072" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M652 948 V1072" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M668 948 V1072" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M684 948 V1072" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M700 948 V1072" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M716 948 V1072" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M732 948 V1072" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M748 948 V1072" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M764 948 V1072" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M780 948 V1072" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M796 948 V1072" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M812 948 V1072" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M828 948 V1072" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M844 948 V1072" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M860 948 V1072" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M876 948 V1072" stroke="#98aab6" stroke-width="1" fill="none"/>
-<path d="M892 948 V1072" stroke="#98aab6" stroke-width="1" fill="none"/>
-<rect x="590" y="994.0" width="220" height="32" rx="4" fill="#edf2f5" stroke="#8295a1" stroke-width="1"/>
-<text data-map-text-role="name" x="700" y="1016.0" font-size="16" text-anchor="middle" style="fill:#1b343c">下层楼梯投影</text>
-<path d="M915 838 V912 M908 904 L915 912 L922 904 M938 912 V838 M931 846 L938 838 L945 846" stroke="#37896c" stroke-width="2.5" fill="none"/>
-<text data-map-text-role="name" x="950" y="871" font-size="13" text-anchor="start" style="fill:#377a64">上下楼口</text>
-<path d="M900 940 V1080" stroke="#3177a3" stroke-width="5" fill="none" stroke-dasharray="7 4"/>
-<path d="M900 1080 H1035" stroke="#6b8190" stroke-width="9" fill="none"/>
-<text data-map-text-role="structure" x="966" y="1103" font-size="13" text-anchor="middle" style="fill:#1b343c">W08 实体墙</text>
-<path d="M1035 1080 H1875 M1035 1098 H1875" stroke="#765ba1" stroke-width="8" fill="none"/>
-<text data-map-text-role="structure" x="1455" y="1121" font-size="17" text-anchor="middle" style="fill:#765ba1">M03 大镜墙 / M04 顶部斜面镜</text>
-<circle cx="1878" cy="1070" r="6" fill="#6b8190"/>
-<text data-map-text-role="auxiliary" x="1867" y="1061" font-size="11" text-anchor="end" style="fill:#1b343c">监控／音箱</text>
+<text data-map-text-role="structure" x="1860" y="499" font-size="12" text-anchor="end" style="fill:var(--map-ink, #1b343c)">W06</text>
+<text data-map-text-role="structure" x="1875" y="847" font-size="12" text-anchor="end" style="fill:var(--map-gold-line, #986422)">W07</text>
+<rect x="1850" y="151" width="32" height="39" rx="4" fill="var(--map-column, #dce5e9)" stroke="var(--map-wall, #6b8190)" stroke-width="2"/>
+<text data-map-text-role="auxiliary" x="1866" y="167" font-size="9" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">BIN01</text>
+<text data-map-text-role="auxiliary" x="1866" y="181" font-size="10" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">垃圾桶</text>
+<rect x="206" y="475" width="28" height="64" rx="4" fill="var(--map-machine-fill, #d7e0e4)" stroke="var(--map-machine-line, #657c89)" stroke-width="2"/>
+<text data-map-text-role="auxiliary" x="220" y="514" font-size="20" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">1</text>
+<text data-map-text-role="auxiliary" x="220" y="459" font-size="12" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">蓝毛巾</text>
+<rect x="586" y="475" width="28" height="64" rx="4" fill="var(--map-machine-fill, #d7e0e4)" stroke="var(--map-machine-line, #657c89)" stroke-width="2"/>
+<text data-map-text-role="auxiliary" x="600" y="514" font-size="20" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">2</text>
+<text data-map-text-role="auxiliary" x="600" y="459" font-size="12" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">②号柱</text>
+<rect x="946" y="475" width="28" height="64" rx="4" fill="var(--map-machine-fill, #d7e0e4)" stroke="var(--map-machine-line, #657c89)" stroke-width="2"/>
+<text data-map-text-role="auxiliary" x="960" y="514" font-size="20" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">3</text>
+<text data-map-text-role="auxiliary" x="960" y="459" font-size="12" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">臀桥旁</text>
+<rect x="1306" y="475" width="28" height="64" rx="4" fill="var(--map-machine-fill, #d7e0e4)" stroke="var(--map-machine-line, #657c89)" stroke-width="2"/>
+<text data-map-text-role="auxiliary" x="1320" y="514" font-size="20" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">4</text>
+<text data-map-text-role="auxiliary" x="1320" y="459" font-size="12" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">紫毛巾</text>
+<rect x="1862" y="425" width="24" height="25" rx="4" fill="var(--map-column, #dce5e9)" stroke="var(--map-wall, #6b8190)" stroke-width="2"/>
+<text data-map-text-role="structure" x="1874" y="442" font-size="8" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">ELE01</text>
+<rect x="1862" y="457" width="24" height="25" rx="4" fill="var(--map-column, #dce5e9)" stroke="var(--map-wall, #6b8190)" stroke-width="2"/>
+<text data-map-text-role="structure" x="1874" y="474" font-size="8" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">ELE02</text>
+<path d="M500 820 H900" stroke="var(--map-window, #3177a3)" stroke-width="6" fill="none"/>
+<rect x="500" y="830" width="400" height="95" rx="4" fill="var(--map-detail-fill, #f0f3f4)" stroke="var(--map-gold-line, #986422)" stroke-width="2" stroke-dasharray="6 5"/>
+<path d="M508 838 V917" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M524 838 V917" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M540 838 V917" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M556 838 V917" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M572 838 V917" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M588 838 V917" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M604 838 V917" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M620 838 V917" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M636 838 V917" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M652 838 V917" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M668 838 V917" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M684 838 V917" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M700 838 V917" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M716 838 V917" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M732 838 V917" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M748 838 V917" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M764 838 V917" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M780 838 V917" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M796 838 V917" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M812 838 V917" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M828 838 V917" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M844 838 V917" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M860 838 V917" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M876 838 V917" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M892 838 V917" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<rect x="590" y="861.5" width="220" height="32" rx="4" fill="var(--map-neutral-fill, #edf2f5)" stroke="var(--map-neutral-line, #8295a1)" stroke-width="1"/>
+<text data-map-text-role="structure" x="700" y="883.5" font-size="16" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">ST01 楼梯开口</text>
+<rect x="500" y="940" width="400" height="140" rx="4" fill="var(--map-detail-fill, #f0f3f4)" stroke="var(--map-gold-line, #986422)" stroke-width="2" stroke-dasharray="6 5"/>
+<path d="M508 948 V1072" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M524 948 V1072" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M540 948 V1072" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M556 948 V1072" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M572 948 V1072" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M588 948 V1072" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M604 948 V1072" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M620 948 V1072" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M636 948 V1072" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M652 948 V1072" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M668 948 V1072" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M684 948 V1072" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M700 948 V1072" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M716 948 V1072" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M732 948 V1072" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M748 948 V1072" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M764 948 V1072" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M780 948 V1072" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M796 948 V1072" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M812 948 V1072" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M828 948 V1072" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M844 948 V1072" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M860 948 V1072" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M876 948 V1072" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<path d="M892 948 V1072" stroke="var(--map-detail-line, #98aab6)" stroke-width="1" fill="none"/>
+<rect x="590" y="994.0" width="220" height="32" rx="4" fill="var(--map-neutral-fill, #edf2f5)" stroke="var(--map-neutral-line, #8295a1)" stroke-width="1"/>
+<text data-map-text-role="structure" x="700" y="1016.0" font-size="16" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">下层楼梯投影</text>
+<path d="M915 838 V912 M908 904 L915 912 L922 904 M938 912 V838 M931 846 L938 838 L945 846" stroke="var(--map-green-line, #37896c)" stroke-width="2.5" fill="none"/>
+<text data-map-text-role="structure" x="950" y="871" font-size="13" text-anchor="start" style="fill:var(--map-entry-line, #377a64)">上下楼口</text>
+<path d="M900 940 V1080" stroke="var(--map-window, #3177a3)" stroke-width="5" fill="none" stroke-dasharray="7 4"/>
+<path d="M900 1080 H1035" stroke="var(--map-wall, #6b8190)" stroke-width="9" fill="none"/>
+<text data-map-text-role="structure" x="966" y="1103" font-size="13" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">W08 实体墙</text>
+<path d="M1035 1080 H1875 M1035 1098 H1875" stroke="var(--map-mirror, #765ba1)" stroke-width="8" fill="none"/>
+<text data-map-text-role="structure" x="1455" y="1121" font-size="17" text-anchor="middle" style="fill:var(--map-mirror, #765ba1)">M03 大镜墙 / M04 顶部斜面镜</text>
+<circle cx="1878" cy="1070" r="6" fill="var(--map-wall, #6b8190)"/>
+<text data-map-text-role="auxiliary" x="1867" y="1061" font-size="11" text-anchor="end" style="fill:var(--map-ink, #1b343c)">监控／音箱</text>
 </g>
 <g id="eq-09" class="equipment" data-code="A01" data-legacy="09" tabindex="0" role="button" aria-label="A01 腹部举腿机"><title>A01 腹部举腿机（原09）</title>
-<rect x="57.5" y="155.0" width="105.0" height="110.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text data-map-text-role="code" x="110.0" y="202.0" font-size="22" text-anchor="middle" style="fill:#1b343c">A01</text>
-<text data-map-text-role="name" x="110.0" y="226.0" font-size="14" text-anchor="middle" style="fill:#1b343c">腹部举腿机</text>
+<rect x="57.5" y="155.0" width="105.0" height="110.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<text data-map-text-role="code" x="110.0" y="202.0" font-size="22" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">A01</text>
+<text data-map-text-role="name" x="110.0" y="226.0" font-size="14" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">腹部举腿机</text>
 </g>
 <g id="eq-08" class="equipment" data-code="A02" data-legacy="08" tabindex="0" role="button" aria-label="A02 胸托划船机"><title>A02 胸托划船机（原08）</title>
-<rect x="360.0" y="155.0" width="100.0" height="110.0" rx="4" fill="#fcf0d8" stroke="#986422" stroke-width="2" stroke-dasharray="6 4"/>
-<text data-map-text-role="code" x="410.0" y="202.0" font-size="22" text-anchor="middle" style="fill:#1b343c">A02</text>
-<text data-map-text-role="name" x="410.0" y="226.0" font-size="13" text-anchor="middle" style="fill:#1b343c">胸托划船机</text>
+<rect x="360.0" y="155.0" width="100.0" height="110.0" rx="4" fill="var(--map-gold-fill, #fcf0d8)" stroke="var(--map-gold-line, #986422)" stroke-width="2" stroke-dasharray="6 4"/>
+<text data-map-text-role="code" x="410.0" y="202.0" font-size="22" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">A02</text>
+<text data-map-text-role="name" x="410.0" y="226.0" font-size="13" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">胸托划船机</text>
 </g>
 <g id="eq-07" class="equipment" data-code="A03" data-legacy="07" tabindex="0" role="button" aria-label="A03 二头弯举机"><title>A03 二头弯举机（原07）</title>
-<rect x="482.5" y="155.0" width="95.0" height="110.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text data-map-text-role="code" x="530.0" y="202.0" font-size="22" text-anchor="middle" style="fill:#1b343c">A03</text>
-<text data-map-text-role="name" x="530.0" y="226.0" font-size="14" text-anchor="middle" style="fill:#1b343c">二头弯举机</text>
+<rect x="482.5" y="155.0" width="95.0" height="110.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<text data-map-text-role="code" x="530.0" y="202.0" font-size="22" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">A03</text>
+<text data-map-text-role="name" x="530.0" y="226.0" font-size="14" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">二头弯举机</text>
 </g>
 <g id="eq-10" class="equipment" data-code="A04" data-legacy="10" tabindex="0" role="button" aria-label="A04 红色推胸机"><title>A04 红色推胸机（原10）</title>
-<rect x="55.0" y="300.0" width="110.0" height="110.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<path d="M63.0 309.0 H157.0" stroke="#ce5046" stroke-width="5" fill="none"/>
-<text data-map-text-role="code" x="110.0" y="347.0" font-size="22" text-anchor="middle" style="fill:#1b343c">A04</text>
-<text data-map-text-role="name" x="110.0" y="371.0" font-size="14" text-anchor="middle" style="fill:#1b343c">红色推胸机</text>
+<rect x="55.0" y="300.0" width="110.0" height="110.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<path d="M63.0 309.0 H157.0" stroke="var(--map-red-accent, #ce5046)" stroke-width="5" fill="none"/>
+<text data-map-text-role="code" x="110.0" y="347.0" font-size="22" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">A04</text>
+<text data-map-text-role="name" x="110.0" y="371.0" font-size="14" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">红色推胸机</text>
 </g>
 <g id="eq-10b" class="equipment" data-code="A05" data-legacy="10B" tabindex="0" role="button" aria-label="A05 红色挂片式胸托划船机"><title>A05 红色挂片式胸托划船机（原10B）</title>
-<rect x="255.0" y="300.0" width="110.0" height="110.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<path d="M263.0 309.0 H357.0" stroke="#ce5046" stroke-width="5" fill="none"/>
-<text data-map-text-role="code" x="310.0" y="347.0" font-size="22" text-anchor="middle" style="fill:#1b343c">A05</text>
-<text data-map-text-role="name" x="310.0" y="371.0" font-size="14" text-anchor="middle" style="fill:#1b343c">红色胸托划船</text>
+<rect x="255.0" y="300.0" width="110.0" height="110.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<path d="M263.0 309.0 H357.0" stroke="var(--map-red-accent, #ce5046)" stroke-width="5" fill="none"/>
+<text data-map-text-role="code" x="310.0" y="347.0" font-size="22" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">A05</text>
+<text data-map-text-role="name" x="310.0" y="371.0" font-size="14" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">红色胸托划船</text>
 </g>
 <g id="eq-11" class="equipment" data-code="A06" data-legacy="11" tabindex="0" role="button" aria-label="A06 推肩机"><title>A06 推肩机（原11）</title>
-<rect x="377.5" y="300.0" width="105.0" height="110.0" rx="4" fill="#fcf0d8" stroke="#986422" stroke-width="2" stroke-dasharray="6 4"/>
-<text data-map-text-role="code" x="430.0" y="347.0" font-size="22" text-anchor="middle" style="fill:#1b343c">A06</text>
-<text data-map-text-role="name" x="430.0" y="371.0" font-size="14" text-anchor="middle" style="fill:#1b343c">推肩机</text>
+<rect x="377.5" y="300.0" width="105.0" height="110.0" rx="4" fill="var(--map-gold-fill, #fcf0d8)" stroke="var(--map-gold-line, #986422)" stroke-width="2" stroke-dasharray="6 4"/>
+<text data-map-text-role="code" x="430.0" y="347.0" font-size="22" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">A06</text>
+<text data-map-text-role="name" x="430.0" y="371.0" font-size="14" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">推肩机</text>
 </g>
 <g id="eq-41" class="equipment" data-code="A07" data-legacy="41" tabindex="0" role="button" aria-label="A07 俯卧腿弯举机"><title>A07 俯卧腿弯举机（原41）</title>
-<rect x="55.0" y="450.0" width="110.0" height="115.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text data-map-text-role="code" x="110.0" y="499.5" font-size="22" text-anchor="middle" style="fill:#1b343c">A07</text>
-<text data-map-text-role="name" x="110.0" y="523.5" font-size="14" text-anchor="middle" style="fill:#1b343c">俯卧腿弯举</text>
+<rect x="55.0" y="450.0" width="110.0" height="115.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<text data-map-text-role="code" x="110.0" y="499.5" font-size="22" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">A07</text>
+<text data-map-text-role="name" x="110.0" y="523.5" font-size="14" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">俯卧腿弯举</text>
 </g>
 <g id="eq-42" class="equipment" data-code="A08" data-legacy="42" tabindex="0" role="button" aria-label="A08 胸托划船机"><title>A08 胸托划船机（原42）</title>
-<rect x="257.5" y="450.0" width="105.0" height="115.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text data-map-text-role="code" x="310.0" y="499.5" font-size="22" text-anchor="middle" style="fill:#1b343c">A08</text>
-<text data-map-text-role="name" x="310.0" y="523.5" font-size="14" text-anchor="middle" style="fill:#1b343c">胸托划船机</text>
+<rect x="257.5" y="450.0" width="105.0" height="115.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<text data-map-text-role="code" x="310.0" y="499.5" font-size="22" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">A08</text>
+<text data-map-text-role="name" x="310.0" y="523.5" font-size="14" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">胸托划船机</text>
 </g>
 <g id="eq-43" class="equipment" data-code="A09" data-legacy="43" tabindex="0" role="button" aria-label="A09 坐姿推胸机"><title>A09 坐姿推胸机（原43）</title>
-<rect x="377.5" y="450.0" width="105.0" height="115.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text data-map-text-role="code" x="430.0" y="499.5" font-size="22" text-anchor="middle" style="fill:#1b343c">A09</text>
-<text data-map-text-role="name" x="430.0" y="523.5" font-size="14" text-anchor="middle" style="fill:#1b343c">坐姿推胸机</text>
+<rect x="377.5" y="450.0" width="105.0" height="115.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<text data-map-text-role="code" x="430.0" y="499.5" font-size="22" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">A09</text>
+<text data-map-text-role="name" x="430.0" y="523.5" font-size="14" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">坐姿推胸机</text>
 </g>
 <g id="eq-02" class="equipment" data-code="A10" data-legacy="02" tabindex="0" role="button" aria-label="A10 过顶臂屈伸机"><title>A10 过顶臂屈伸机（原02）</title>
-<rect x="500.0" y="450.0" width="80.0" height="115.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text data-map-text-role="code" x="540.0" y="499.5" font-size="22" text-anchor="middle" style="fill:#1b343c">A10</text>
-<text data-map-text-role="name" x="540.0" y="523.5" font-size="13" text-anchor="middle" style="fill:#1b343c">过顶臂屈伸</text>
+<rect x="500.0" y="450.0" width="80.0" height="115.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<text data-map-text-role="code" x="540.0" y="499.5" font-size="22" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">A10</text>
+<text data-map-text-role="name" x="540.0" y="523.5" font-size="13" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">过顶臂屈伸</text>
 </g>
 <g id="eq-12" class="equipment" data-code="B01" data-legacy="12" tabindex="0" role="button" aria-label="B01 提踵机"><title>B01 提踵机（原12）</title>
-<rect x="630.0" y="155.0" width="90.0" height="115.0" rx="4" fill="#fcf0d8" stroke="#986422" stroke-width="2" stroke-dasharray="6 4"/>
-<text data-map-text-role="code" x="675.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#1b343c">B01</text>
-<text data-map-text-role="name" x="675.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#1b343c">提踵机</text>
+<rect x="630.0" y="155.0" width="90.0" height="115.0" rx="4" fill="var(--map-gold-fill, #fcf0d8)" stroke="var(--map-gold-line, #986422)" stroke-width="2" stroke-dasharray="6 4"/>
+<text data-map-text-role="code" x="675.0" y="204.5" font-size="22" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">B01</text>
+<text data-map-text-role="name" x="675.0" y="228.5" font-size="14" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">提踵机</text>
 </g>
 <g id="eq-03" class="equipment" data-code="B02" data-legacy="03" tabindex="0" role="button" aria-label="B02 综合训练器"><title>B02 综合训练器（原03）</title>
-<rect x="627.0" y="450.0" width="306.0" height="155.0" rx="4" fill="#edf6f1" stroke="#377a64" stroke-width="2"/>
-<text data-map-text-role="code" x="780.0" y="469" font-size="16" text-anchor="middle" style="fill:#377a64">B02 综合训练器</text>
-<rect x="728" y="480" width="58" height="45" rx="4" fill="#8295a1" stroke="#6b8190" stroke-width="2"/>
-<text data-map-text-role="structure" x="757" y="508" font-size="12" text-anchor="middle" style="fill:#1b343c">配重塔</text>
-<path d="M709 502 H728 M786 502 H823 M757 525 V550" stroke="#377a64" stroke-width="3" fill="none"/>
+<rect x="627.0" y="450.0" width="306.0" height="155.0" rx="4" fill="var(--map-soft-green, #edf6f1)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<text data-map-text-role="code" x="780.0" y="469" font-size="16" text-anchor="middle" style="fill:var(--map-entry-line, #377a64)">B02 综合训练器</text>
+<rect x="728" y="480" width="58" height="45" rx="4" fill="var(--map-neutral-line, #8295a1)" stroke="var(--map-wall, #6b8190)" stroke-width="2"/>
+<text data-map-text-role="structure" x="757" y="508" font-size="12" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">配重塔</text>
+<path d="M709 502 H728 M786 502 H823 M757 525 V550" stroke="var(--map-entry-line, #377a64)" stroke-width="3" fill="none"/>
 </g>
 <g id="eq-03b" class="equipment" data-code="B02-1" data-legacy="03B" tabindex="0" role="button" aria-label="B02-1 坐姿绳索划船"><title>B02-1 坐姿绳索划船（原03B）</title>
-<rect x="633.0" y="480.0" width="76.0" height="43.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text data-map-text-role="code" x="671.0" y="497.0" font-size="12" text-anchor="middle" style="fill:#1b343c">B02-1</text>
-<text data-map-text-role="name" x="671.0" y="513.0" font-size="12" text-anchor="middle" style="fill:#1b343c">划船</text>
+<rect x="633.0" y="480.0" width="76.0" height="43.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<text data-map-text-role="code" x="671.0" y="497.0" font-size="12" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">B02-1</text>
+<text data-map-text-role="name" x="671.0" y="513.0" font-size="12" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">划船</text>
 </g>
 <g id="eq-03a-1" class="equipment" data-code="B02-2" data-legacy="03A-1" tabindex="0" role="button" aria-label="B02-2 高位下拉（楼梯侧）"><title>B02-2 高位下拉（楼梯侧）（原03A-1）</title>
-<rect x="715.0" y="550.0" width="84.0" height="43.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text data-map-text-role="code" x="757.0" y="567.0" font-size="12" text-anchor="middle" style="fill:#1b343c">B02-2</text>
-<text data-map-text-role="name" x="757.0" y="583.0" font-size="12" text-anchor="middle" style="fill:#1b343c">下拉</text>
+<rect x="715.0" y="550.0" width="84.0" height="43.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<text data-map-text-role="code" x="757.0" y="567.0" font-size="12" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">B02-2</text>
+<text data-map-text-role="name" x="757.0" y="583.0" font-size="12" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">下拉</text>
 </g>
 <g id="eq-03a-2" class="equipment" data-code="B02-3" data-legacy="03A-2" tabindex="0" role="button" aria-label="B02-3 高位下拉（③柱侧）"><title>B02-3 高位下拉（③柱侧）（原03A-2）</title>
-<rect x="822.5" y="480.0" width="103.0" height="43.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text data-map-text-role="code" x="874.0" y="497.0" font-size="12" text-anchor="middle" style="fill:#1b343c">B02-3</text>
-<text data-map-text-role="name" x="874.0" y="513.0" font-size="12" text-anchor="middle" style="fill:#1b343c">下拉</text>
+<rect x="822.5" y="480.0" width="103.0" height="43.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<text data-map-text-role="code" x="874.0" y="497.0" font-size="12" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">B02-3</text>
+<text data-map-text-role="name" x="874.0" y="513.0" font-size="12" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">下拉</text>
 </g>
 <g id="eq-03d" class="equipment" data-code="B02-4" data-legacy="03D" tabindex="0" role="button" aria-label="B02-4 双端绳索及引体向上"><title>B02-4 双端绳索及引体向上（原03D）</title>
-<rect x="738.0" y="155.0" width="38.0" height="292.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<path d="M757 165 V450" stroke="#377a64" stroke-width="4" fill="none"/>
-<rect x="731" y="165" width="52" height="25" rx="4" fill="#c5e3d5" stroke="#377a64" stroke-width="2"/>
-<text data-map-text-role="structure" x="757" y="182" font-size="11" text-anchor="middle" style="fill:#1b343c">绳索端</text>
-<rect x="731" y="404" width="52" height="25" rx="4" fill="#c5e3d5" stroke="#377a64" stroke-width="2"/>
-<text data-map-text-role="structure" x="757" y="421" font-size="11" text-anchor="middle" style="fill:#1b343c">绳索端</text>
-<rect x="719" y="286" width="76" height="50" rx="4" fill="#c5e3d5" stroke="#377a64" stroke-width="2"/>
-<text data-map-text-role="code" x="757" y="306" font-size="15" text-anchor="middle" style="fill:#1b343c">B02-4</text>
-<text data-map-text-role="name" x="757" y="324" font-size="12" text-anchor="middle" style="fill:#1b343c">引体向上</text>
+<rect x="738.0" y="155.0" width="38.0" height="292.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<path d="M757 165 V450" stroke="var(--map-entry-line, #377a64)" stroke-width="4" fill="none"/>
+<rect x="731" y="165" width="52" height="25" rx="4" fill="var(--map-pale-green, #c5e3d5)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<text data-map-text-role="structure" x="757" y="182" font-size="11" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">绳索端</text>
+<rect x="731" y="404" width="52" height="25" rx="4" fill="var(--map-pale-green, #c5e3d5)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<text data-map-text-role="structure" x="757" y="421" font-size="11" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">绳索端</text>
+<rect x="719" y="286" width="76" height="50" rx="4" fill="var(--map-pale-green, #c5e3d5)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<text data-map-text-role="code" x="757" y="306" font-size="15" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">B02-4</text>
+<text data-map-text-role="name" x="757" y="324" font-size="12" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">引体向上</text>
 </g>
 <g id="eq-13" class="equipment" data-code="B03" data-legacy="13" tabindex="0" role="button" aria-label="B03 胸托划船机"><title>B03 胸托划船机（原13）</title>
-<rect x="782.5" y="155.0" width="85.0" height="115.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text data-map-text-role="code" x="825.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#1b343c">B03</text>
-<text data-map-text-role="name" x="825.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#1b343c">胸托划船机</text>
+<rect x="782.5" y="155.0" width="85.0" height="115.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<text data-map-text-role="code" x="825.0" y="204.5" font-size="22" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">B03</text>
+<text data-map-text-role="name" x="825.0" y="228.5" font-size="14" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">胸托划船机</text>
 </g>
 <g id="eq-14" class="equipment" data-code="B04" data-legacy="14" tabindex="0" role="button" aria-label="B04 辅助引体向上机"><title>B04 辅助引体向上机（原14）</title>
-<rect x="878.0" y="155.0" width="80.0" height="115.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text data-map-text-role="code" x="918.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#1b343c">B04</text>
-<text data-map-text-role="name" x="918.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#1b343c">辅助引体</text>
+<rect x="878.0" y="155.0" width="80.0" height="115.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<text data-map-text-role="code" x="918.0" y="204.5" font-size="22" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">B04</text>
+<text data-map-text-role="name" x="918.0" y="228.5" font-size="14" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">辅助引体</text>
 </g>
 <g id="eq-15" class="equipment" data-code="B05" data-legacy="15" tabindex="0" role="button" aria-label="B05 坐姿腿弯举机"><title>B05 坐姿腿弯举机（原15）</title>
-<rect x="1005.0" y="155.0" width="110.0" height="115.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text data-map-text-role="code" x="1060.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#1b343c">B05</text>
-<text data-map-text-role="name" x="1060.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#1b343c">坐姿腿弯举机</text>
+<rect x="1005.0" y="155.0" width="110.0" height="115.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<text data-map-text-role="code" x="1060.0" y="204.5" font-size="22" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">B05</text>
+<text data-map-text-role="name" x="1060.0" y="228.5" font-size="14" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">坐姿腿弯举机</text>
 </g>
 <g id="eq-17" class="equipment" data-code="B06" data-legacy="17" tabindex="0" role="button" aria-label="B06 坐姿推胸机"><title>B06 坐姿推胸机（原17）</title>
-<rect x="1127.5" y="155.0" width="105.0" height="115.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text data-map-text-role="code" x="1180.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#1b343c">B06</text>
-<text data-map-text-role="name" x="1180.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#1b343c">坐姿推胸机</text>
+<rect x="1127.5" y="155.0" width="105.0" height="115.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<text data-map-text-role="code" x="1180.0" y="204.5" font-size="22" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">B06</text>
+<text data-map-text-role="name" x="1180.0" y="228.5" font-size="14" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">坐姿推胸机</text>
 </g>
 <g id="eq-21" class="equipment" data-code="B07" data-legacy="21" tabindex="0" role="button" aria-label="B07 髋内收外展机"><title>B07 髋内收外展机（原21）</title>
-<rect x="1243.0" y="155.0" width="90.0" height="115.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text data-map-text-role="code" x="1288.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#1b343c">B07</text>
-<text data-map-text-role="name" x="1288.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#1b343c">髋内收外展</text>
+<rect x="1243.0" y="155.0" width="90.0" height="115.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<text data-map-text-role="code" x="1288.0" y="204.5" font-size="22" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">B07</text>
+<text data-map-text-role="name" x="1288.0" y="228.5" font-size="14" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">髋内收外展</text>
 </g>
 <g id="eq-22" class="equipment" data-code="C01" data-legacy="22" tabindex="0" role="button" aria-label="C01 分动下拉机"><title>C01 分动下拉机（原22）</title>
-<rect x="1347.5" y="155.0" width="125.0" height="115.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text data-map-text-role="code" x="1410.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#1b343c">C01</text>
-<text data-map-text-role="name" x="1410.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#1b343c">分动下拉机</text>
+<rect x="1347.5" y="155.0" width="125.0" height="115.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<text data-map-text-role="code" x="1410.0" y="204.5" font-size="22" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">C01</text>
+<text data-map-text-role="name" x="1410.0" y="228.5" font-size="14" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">分动下拉机</text>
 </g>
 <g id="eq-24" class="equipment" data-code="C02" data-legacy="24" tabindex="0" role="button" aria-label="C02 宽握下拉机"><title>C02 宽握下拉机（原24）</title>
-<rect x="1562.5" y="155.0" width="125.0" height="115.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text data-map-text-role="code" x="1625.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#1b343c">C02</text>
-<text data-map-text-role="name" x="1625.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#1b343c">宽握下拉机</text>
+<rect x="1562.5" y="155.0" width="125.0" height="115.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<text data-map-text-role="code" x="1625.0" y="204.5" font-size="22" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">C02</text>
+<text data-map-text-role="name" x="1625.0" y="228.5" font-size="14" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">宽握下拉机</text>
 </g>
 <g id="eq-25" class="equipment" data-code="C03" data-legacy="25" tabindex="0" role="button" aria-label="C03 T杠划船机"><title>C03 T杠划船机（原25）</title>
-<rect x="1750.0" y="155.0" width="100.0" height="115.0" rx="4" fill="#fcf0d8" stroke="#986422" stroke-width="2" stroke-dasharray="6 4"/>
-<text data-map-text-role="code" x="1800.0" y="204.5" font-size="22" text-anchor="middle" style="fill:#1b343c">C03</text>
-<text data-map-text-role="name" x="1800.0" y="228.5" font-size="14" text-anchor="middle" style="fill:#1b343c">T杠划船</text>
+<rect x="1750.0" y="155.0" width="100.0" height="115.0" rx="4" fill="var(--map-gold-fill, #fcf0d8)" stroke="var(--map-gold-line, #986422)" stroke-width="2" stroke-dasharray="6 4"/>
+<text data-map-text-role="code" x="1800.0" y="204.5" font-size="22" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">C03</text>
+<text data-map-text-role="name" x="1800.0" y="228.5" font-size="14" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">T杠划船</text>
 </g>
 <g id="eq-23" class="equipment" data-code="C04" data-legacy="23" tabindex="0" role="button" aria-label="C04 前置下拉机"><title>C04 前置下拉机（原23）</title>
-<rect x="1347.5" y="450.0" width="125.0" height="125.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text data-map-text-role="code" x="1410.0" y="504.5" font-size="22" text-anchor="middle" style="fill:#1b343c">C04</text>
-<text data-map-text-role="name" x="1410.0" y="528.5" font-size="14" text-anchor="middle" style="fill:#1b343c">前置下拉机</text>
+<rect x="1347.5" y="450.0" width="125.0" height="125.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<text data-map-text-role="code" x="1410.0" y="504.5" font-size="22" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">C04</text>
+<text data-map-text-role="name" x="1410.0" y="528.5" font-size="14" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">前置下拉机</text>
 </g>
 <g id="eq-26" class="equipment" data-code="C05" data-legacy="26" tabindex="0" role="button" aria-label="C05 臀部推蹬机"><title>C05 臀部推蹬机（原26）</title>
-<rect x="1547.5" y="420.0" width="155.0" height="155.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text data-map-text-role="code" x="1625.0" y="489.5" font-size="22" text-anchor="middle" style="fill:#1b343c">C05</text>
-<text data-map-text-role="name" x="1625.0" y="513.5" font-size="14" text-anchor="middle" style="fill:#1b343c">臀部推蹬机</text>
+<rect x="1547.5" y="420.0" width="155.0" height="155.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<text data-map-text-role="code" x="1625.0" y="489.5" font-size="22" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">C05</text>
+<text data-map-text-role="name" x="1625.0" y="513.5" font-size="14" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">臀部推蹬机</text>
 </g>
 <g id="eq-27" class="equipment" data-code="C06" data-legacy="27" tabindex="0" role="button" aria-label="C06 绳索划船机"><title>C06 绳索划船机（原27）</title>
-<rect x="1745.0" y="410.0" width="110.0" height="165.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text data-map-text-role="code" x="1800.0" y="484.5" font-size="22" text-anchor="middle" style="fill:#1b343c">C06</text>
-<text data-map-text-role="name" x="1800.0" y="508.5" font-size="14" text-anchor="middle" style="fill:#1b343c">绳索划船机</text>
+<rect x="1745.0" y="410.0" width="110.0" height="165.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<text data-map-text-role="code" x="1800.0" y="484.5" font-size="22" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">C06</text>
+<text data-map-text-role="name" x="1800.0" y="508.5" font-size="14" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">绳索划船机</text>
 </g>
 <g id="eq-20" class="equipment" data-code="D01" data-legacy="20" tabindex="0" role="button" aria-label="D01 独立龙门架"><title>D01 独立龙门架（原20）</title>
-<rect x="255.0" y="680.0" width="110.0" height="120.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text data-map-text-role="code" x="310.0" y="732.0" font-size="22" text-anchor="middle" style="fill:#1b343c">D01</text>
-<text data-map-text-role="name" x="310.0" y="756.0" font-size="14" text-anchor="middle" style="fill:#1b343c">独立龙门架</text>
+<rect x="255.0" y="680.0" width="110.0" height="120.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<text data-map-text-role="code" x="310.0" y="732.0" font-size="22" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">D01</text>
+<text data-map-text-role="name" x="310.0" y="756.0" font-size="14" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">独立龙门架</text>
 </g>
 <g id="eq-01" class="equipment" data-code="D02" data-legacy="01" tabindex="0" role="button" aria-label="D02 分动下拉机"><title>D02 分动下拉机（原01）</title>
-<rect x="380.0" y="680.0" width="100.0" height="120.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text data-map-text-role="code" x="430.0" y="732.0" font-size="22" text-anchor="middle" style="fill:#1b343c">D02</text>
-<text data-map-text-role="name" x="430.0" y="756.0" font-size="14" text-anchor="middle" style="fill:#1b343c">分动下拉机</text>
+<rect x="380.0" y="680.0" width="100.0" height="120.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<text data-map-text-role="code" x="430.0" y="732.0" font-size="22" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">D02</text>
+<text data-map-text-role="name" x="430.0" y="756.0" font-size="14" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">分动下拉机</text>
 </g>
 <g id="eq-04" class="equipment" data-code="D03" data-legacy="04" tabindex="0" role="button" aria-label="D03 站姿侧平举机"><title>D03 站姿侧平举机（原04）</title>
-<rect x="502.5" y="680.0" width="115.0" height="120.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text data-map-text-role="code" x="560.0" y="732.0" font-size="22" text-anchor="middle" style="fill:#1b343c">D03</text>
-<text data-map-text-role="name" x="560.0" y="756.0" font-size="14" text-anchor="middle" style="fill:#1b343c">站姿侧平举</text>
+<rect x="502.5" y="680.0" width="115.0" height="120.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<text data-map-text-role="code" x="560.0" y="732.0" font-size="22" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">D03</text>
+<text data-map-text-role="name" x="560.0" y="756.0" font-size="14" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">站姿侧平举</text>
 </g>
 <g id="eq-05" class="equipment" data-code="D04" data-legacy="05" tabindex="0" role="button" aria-label="D04 蝴蝶夹胸／反向飞鸟机"><title>D04 蝴蝶夹胸／反向飞鸟机（原05）</title>
-<rect x="630.0" y="680.0" width="120.0" height="120.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text data-map-text-role="code" x="690.0" y="732.0" font-size="22" text-anchor="middle" style="fill:#1b343c">D04</text>
-<text data-map-text-role="name" x="690.0" y="756.0" font-size="14" text-anchor="middle" style="fill:#1b343c">夹胸／飞鸟</text>
+<rect x="630.0" y="680.0" width="120.0" height="120.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<text data-map-text-role="code" x="690.0" y="732.0" font-size="22" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">D04</text>
+<text data-map-text-role="name" x="690.0" y="756.0" font-size="14" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">夹胸／飞鸟</text>
 </g>
 <g id="eq-06" class="equipment" data-code="D05" data-legacy="06" tabindex="0" role="button" aria-label="D05 坐姿侧平举机"><title>D05 坐姿侧平举机（原06）</title>
-<rect x="767.5" y="680.0" width="115.0" height="120.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text data-map-text-role="code" x="825.0" y="732.0" font-size="22" text-anchor="middle" style="fill:#1b343c">D05</text>
-<text data-map-text-role="name" x="825.0" y="756.0" font-size="14" text-anchor="middle" style="fill:#1b343c">坐姿侧平举</text>
+<rect x="767.5" y="680.0" width="115.0" height="120.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<text data-map-text-role="code" x="825.0" y="732.0" font-size="22" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">D05</text>
+<text data-map-text-role="name" x="825.0" y="756.0" font-size="14" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">坐姿侧平举</text>
 </g>
 <g id="eq-38" class="equipment" data-code="E01" data-legacy="38" tabindex="0" role="button" aria-label="E01 腰带深蹲机"><title>E01 腰带深蹲机（原38）</title>
-<rect x="917.5" y="625.0" width="85.0" height="165.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text data-map-text-role="code" x="960.0" y="699.5" font-size="22" text-anchor="middle" style="fill:#1b343c">E01</text>
-<text data-map-text-role="name" x="960.0" y="723.5" font-size="14" text-anchor="middle" style="fill:#1b343c">腰带深蹲机</text>
+<rect x="917.5" y="625.0" width="85.0" height="165.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<text data-map-text-role="code" x="960.0" y="699.5" font-size="22" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">E01</text>
+<text data-map-text-role="name" x="960.0" y="723.5" font-size="14" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">腰带深蹲机</text>
 </g>
 <g id="eq-16" class="equipment" data-code="E02" data-legacy="16" tabindex="0" role="button" aria-label="E02 臀桥机"><title>E02 臀桥机（原16）</title>
-<rect x="995.0" y="450.0" width="130.0" height="120.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text data-map-text-role="code" x="1060.0" y="502.0" font-size="22" text-anchor="middle" style="fill:#1b343c">E02</text>
-<text data-map-text-role="name" x="1060.0" y="526.0" font-size="14" text-anchor="middle" style="fill:#1b343c">臀桥机</text>
+<rect x="995.0" y="450.0" width="130.0" height="120.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<text data-map-text-role="code" x="1060.0" y="502.0" font-size="22" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">E02</text>
+<text data-map-text-role="name" x="1060.0" y="526.0" font-size="14" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">臀桥机</text>
 </g>
 <g id="eq-18" class="equipment" data-code="E03" data-legacy="18" tabindex="0" role="button" aria-label="E03 臀部深蹲机"><title>E03 臀部深蹲机</title>
-<rect x="1137.5" y="450.0" width="105.0" height="120.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text data-map-text-role="code" x="1190.0" y="502.0" font-size="22" text-anchor="middle" style="fill:#1b343c">E03</text>
-<text data-map-text-role="name" x="1190.0" y="526.0" font-size="14" text-anchor="middle" style="fill:#1b343c">臀部深蹲机</text>
+<rect x="1137.5" y="450.0" width="105.0" height="120.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<text data-map-text-role="code" x="1190.0" y="502.0" font-size="22" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">E03</text>
+<text data-map-text-role="name" x="1190.0" y="526.0" font-size="14" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">臀部深蹲机</text>
 </g>
 <g id="eq-37" class="equipment" data-code="E04" data-legacy="37" tabindex="0" role="button" aria-label="E04 哈克深蹲机"><title>E04 哈克深蹲机（原37）</title>
-<rect x="1007.5" y="625.0" width="105.0" height="145.0" rx="4" fill="#fcf0d8" stroke="#986422" stroke-width="2" stroke-dasharray="6 4"/>
-<text data-map-text-role="code" x="1060.0" y="689.5" font-size="22" text-anchor="middle" style="fill:#1b343c">E04</text>
-<text data-map-text-role="name" x="1060.0" y="713.5" font-size="14" text-anchor="middle" style="fill:#1b343c">哈克深蹲机</text>
+<rect x="1007.5" y="625.0" width="105.0" height="145.0" rx="4" fill="var(--map-gold-fill, #fcf0d8)" stroke="var(--map-gold-line, #986422)" stroke-width="2" stroke-dasharray="6 4"/>
+<text data-map-text-role="code" x="1060.0" y="689.5" font-size="22" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">E04</text>
+<text data-map-text-role="name" x="1060.0" y="713.5" font-size="14" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">哈克深蹲机</text>
 </g>
 <g id="eq-35" class="equipment" data-code="E05" data-legacy="35" tabindex="0" role="button" aria-label="E05 挂片夹胸机"><title>E05 挂片夹胸机（原35）</title>
-<rect x="1135.0" y="625.0" width="110.0" height="130.0" rx="4" fill="#fcf0d8" stroke="#986422" stroke-width="2" stroke-dasharray="6 4"/>
-<text data-map-text-role="code" x="1190.0" y="682.0" font-size="22" text-anchor="middle" style="fill:#1b343c">E05</text>
-<text data-map-text-role="name" x="1190.0" y="706.0" font-size="14" text-anchor="middle" style="fill:#1b343c">挂片夹胸机</text>
+<rect x="1135.0" y="625.0" width="110.0" height="130.0" rx="4" fill="var(--map-gold-fill, #fcf0d8)" stroke="var(--map-gold-line, #986422)" stroke-width="2" stroke-dasharray="6 4"/>
+<text data-map-text-role="code" x="1190.0" y="682.0" font-size="22" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">E05</text>
+<text data-map-text-role="name" x="1190.0" y="706.0" font-size="14" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">挂片夹胸机</text>
 </g>
 <g id="eq-34" class="equipment" data-code="E06" data-legacy="34" tabindex="0" role="button" aria-label="E06 坐姿推胸机"><title>E06 坐姿推胸机（原34）</title>
-<rect x="1265.0" y="625.0" width="110.0" height="130.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text data-map-text-role="code" x="1320.0" y="682.0" font-size="22" text-anchor="middle" style="fill:#1b343c">E06</text>
-<text data-map-text-role="name" x="1320.0" y="706.0" font-size="14" text-anchor="middle" style="fill:#1b343c">坐姿推胸机</text>
+<rect x="1265.0" y="625.0" width="110.0" height="130.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<text data-map-text-role="code" x="1320.0" y="682.0" font-size="22" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">E06</text>
+<text data-map-text-role="name" x="1320.0" y="706.0" font-size="14" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">坐姿推胸机</text>
 </g>
 <g id="eq-29" class="equipment" data-code="F01" data-legacy="29" tabindex="0" role="button" aria-label="F01 室内侧杠铃卧推架"><title>F01 室内侧杠铃卧推架（原29）</title>
-<rect x="1407.5" y="625.0" width="165.0" height="140.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text data-map-text-role="code" x="1490.0" y="650.0" font-size="24" text-anchor="middle" style="fill:#1b343c">F01</text>
-<path d="M1424.5 680.0 H1555.5" stroke="#6b8190" stroke-width="5" fill="none"/>
-<rect x="1477.0" y="661.0" width="26" height="70" rx="4" fill="#6b8190" stroke="#6b8190" stroke-width="0"/>
-<text data-map-text-role="name" x="1490.0" y="753.0" font-size="14" text-anchor="middle" style="fill:#1b343c">卧推架</text>
+<rect x="1407.5" y="625.0" width="165.0" height="140.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<text data-map-text-role="code" x="1490.0" y="650.0" font-size="24" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">F01</text>
+<path d="M1424.5 680.0 H1555.5" stroke="var(--map-wall, #6b8190)" stroke-width="5" fill="none"/>
+<rect x="1477.0" y="661.0" width="26" height="70" rx="4" fill="var(--map-wall, #6b8190)" stroke="var(--map-wall, #6b8190)" stroke-width="0"/>
+<text data-map-text-role="name" x="1490.0" y="753.0" font-size="14" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">卧推架</text>
 </g>
 <g id="eq-28" class="equipment" data-code="F02" data-legacy="28" tabindex="0" role="button" aria-label="F02 靠墙侧杠铃卧推架"><title>F02 靠墙侧杠铃卧推架（原28）</title>
-<rect x="1677.5" y="625.0" width="165.0" height="140.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text data-map-text-role="code" x="1760.0" y="650.0" font-size="24" text-anchor="middle" style="fill:#1b343c">F02</text>
-<path d="M1694.5 680.0 H1825.5" stroke="#6b8190" stroke-width="5" fill="none"/>
-<rect x="1747.0" y="661.0" width="26" height="70" rx="4" fill="#6b8190" stroke="#6b8190" stroke-width="0"/>
-<text data-map-text-role="name" x="1760.0" y="753.0" font-size="14" text-anchor="middle" style="fill:#1b343c">卧推架</text>
+<rect x="1677.5" y="625.0" width="165.0" height="140.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<text data-map-text-role="code" x="1760.0" y="650.0" font-size="24" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">F02</text>
+<path d="M1694.5 680.0 H1825.5" stroke="var(--map-wall, #6b8190)" stroke-width="5" fill="none"/>
+<rect x="1747.0" y="661.0" width="26" height="70" rx="4" fill="var(--map-wall, #6b8190)" stroke="var(--map-wall, #6b8190)" stroke-width="0"/>
+<text data-map-text-role="name" x="1760.0" y="753.0" font-size="14" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">卧推架</text>
 </g>
 <g id="eq-r01" class="equipment" data-code="F03" data-legacy="R01" tabindex="0" role="button" aria-label="F03 竖式杠铃杆收纳架"><title>F03 竖式杠铃杆收纳架（原R01）</title>
-<rect x="1598.0" y="648.0" width="54.0" height="95.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text data-map-text-role="code" x="1625.0" y="666.0" font-size="15" text-anchor="middle" style="fill:#1b343c">F03</text>
-<circle cx="1611.0" cy="681.0" r="5" fill="#6b8190"/>
-<circle cx="1625.0" cy="681.0" r="5" fill="#6b8190"/>
-<circle cx="1639.0" cy="681.0" r="5" fill="#6b8190"/>
-<circle cx="1611.0" cy="696.0" r="5" fill="#6b8190"/>
-<circle cx="1625.0" cy="696.0" r="5" fill="#6b8190"/>
-<circle cx="1639.0" cy="696.0" r="5" fill="#6b8190"/>
-<text data-map-text-role="auxiliary" x="1625.0" y="718.0" font-size="11" text-anchor="middle" style="fill:#1b343c">杠铃杆</text>
-<text data-map-text-role="auxiliary" x="1625.0" y="732.0" font-size="11" text-anchor="middle" style="fill:#1b343c">收纳架</text>
+<rect x="1598.0" y="648.0" width="54.0" height="95.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<text data-map-text-role="code" x="1625.0" y="666.0" font-size="15" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">F03</text>
+<circle cx="1611.0" cy="681.0" r="5" fill="var(--map-wall, #6b8190)"/>
+<circle cx="1625.0" cy="681.0" r="5" fill="var(--map-wall, #6b8190)"/>
+<circle cx="1639.0" cy="681.0" r="5" fill="var(--map-wall, #6b8190)"/>
+<circle cx="1611.0" cy="696.0" r="5" fill="var(--map-wall, #6b8190)"/>
+<circle cx="1625.0" cy="696.0" r="5" fill="var(--map-wall, #6b8190)"/>
+<circle cx="1639.0" cy="696.0" r="5" fill="var(--map-wall, #6b8190)"/>
+<text data-map-text-role="auxiliary" x="1625.0" y="718.0" font-size="11" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">杠铃杆</text>
+<text data-map-text-role="auxiliary" x="1625.0" y="732.0" font-size="11" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">收纳架</text>
 </g>
 <g id="eq-36" class="equipment" data-code="G01" data-legacy="36" tabindex="0" role="button" aria-label="G01 坐姿二头弯举机"><title>G01 坐姿二头弯举机（原36）</title>
-<rect x="916.0" y="949.0" width="108.0" height="115.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2" stroke-dasharray="6 4"/>
-<text data-map-text-role="code" x="970.0" y="998.5" font-size="22" text-anchor="middle" style="fill:#1b343c">G01</text>
-<text data-map-text-role="name" x="970.0" y="1022.5" font-size="14" text-anchor="middle" style="fill:#1b343c">二头弯举机</text>
+<rect x="916.0" y="949.0" width="108.0" height="115.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2" stroke-dasharray="6 4"/>
+<text data-map-text-role="code" x="970.0" y="998.5" font-size="22" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">G01</text>
+<text data-map-text-role="name" x="970.0" y="1022.5" font-size="14" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">二头弯举机</text>
 </g>
 <g id="eq-31" class="equipment" data-code="G02" data-legacy="31" tabindex="0" role="button" aria-label="G02 哑铃区（两组）"><title>G02 哑铃区（两组）（原31）</title>
-<rect x="1038" y="985.0" width="182" height="79.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<rect x="1046" y="995.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1046" y="1018.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1046" y="1041.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1067" y="995.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1067" y="1018.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1067" y="1041.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1088" y="995.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1088" y="1018.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1088" y="1041.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1109" y="995.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1109" y="1018.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1109" y="1041.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1130" y="995.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1130" y="1018.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1130" y="1041.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1151" y="995.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1151" y="1018.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1151" y="1041.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1172" y="995.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1172" y="1018.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1172" y="1041.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1193" y="995.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1193" y="1018.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1193" y="1041.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1227" y="985.0" width="182" height="79.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<rect x="1235" y="995.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1235" y="1018.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1235" y="1041.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1256" y="995.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1256" y="1018.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1256" y="1041.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1277" y="995.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1277" y="1018.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1277" y="1041.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1298" y="995.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1298" y="1018.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1298" y="1041.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1319" y="995.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1319" y="1018.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1319" y="1041.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1340" y="995.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1340" y="1018.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1340" y="1041.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1361" y="995.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1361" y="1018.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1361" y="1041.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1382" y="995.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1382" y="1018.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<rect x="1382" y="1041.0" width="17" height="10" rx="4" fill="#768996" stroke="#768996" stroke-width="0"/>
-<text data-map-text-role="code" x="1223.5" y="975.0" font-size="16" text-anchor="middle" style="fill:#377a64">G02 哑铃区（两组）</text>
+<rect x="1038" y="985.0" width="182" height="79.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<rect x="1046" y="995.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1046" y="1018.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1046" y="1041.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1067" y="995.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1067" y="1018.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1067" y="1041.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1088" y="995.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1088" y="1018.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1088" y="1041.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1109" y="995.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1109" y="1018.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1109" y="1041.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1130" y="995.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1130" y="1018.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1130" y="1041.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1151" y="995.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1151" y="1018.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1151" y="1041.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1172" y="995.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1172" y="1018.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1172" y="1041.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1193" y="995.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1193" y="1018.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1193" y="1041.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1227" y="985.0" width="182" height="79.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<rect x="1235" y="995.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1235" y="1018.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1235" y="1041.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1256" y="995.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1256" y="1018.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1256" y="1041.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1277" y="995.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1277" y="1018.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1277" y="1041.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1298" y="995.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1298" y="1018.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1298" y="1041.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1319" y="995.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1319" y="1018.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1319" y="1041.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1340" y="995.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1340" y="1018.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1340" y="1041.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1361" y="995.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1361" y="1018.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1361" y="1041.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1382" y="995.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1382" y="1018.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<rect x="1382" y="1041.0" width="17" height="10" rx="4" fill="var(--map-muted-line, #768996)" stroke="var(--map-muted-line, #768996)" stroke-width="0"/>
+<text data-map-text-role="code" x="1223.5" y="975.0" font-size="16" text-anchor="middle" style="fill:var(--map-entry-line, #377a64)">G02 哑铃区（两组）</text>
 </g>
 <g id="eq-33a" class="equipment" data-code="G03" data-legacy="33A" tabindex="0" role="button" aria-label="G03 平板训练凳"><title>G03 平板训练凳（原33A）</title>
-<rect x="1052.0" y="828.0" width="76.0" height="120.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2" stroke-dasharray="6 4"/>
-<text data-map-text-role="code" x="1090.0" y="880.0" font-size="18" text-anchor="middle" style="fill:#1b343c">G03</text>
-<text data-map-text-role="name" x="1090.0" y="904.0" font-size="12" text-anchor="middle" style="fill:#1b343c">平板训练凳</text>
+<rect x="1052.0" y="828.0" width="76.0" height="120.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2" stroke-dasharray="6 4"/>
+<text data-map-text-role="code" x="1090.0" y="880.0" font-size="18" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">G03</text>
+<text data-map-text-role="name" x="1090.0" y="904.0" font-size="12" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">平板训练凳</text>
 </g>
 <g id="eq-33b" class="equipment" data-code="G04" data-legacy="33B" tabindex="0" role="button" aria-label="G04 牧师凳"><title>G04 牧师凳（原33B）</title>
-<rect x="1172.0" y="828.0" width="76.0" height="120.0" rx="4" fill="#fcf0d8" stroke="#986422" stroke-width="2" stroke-dasharray="6 4"/>
-<text data-map-text-role="code" x="1210.0" y="880.0" font-size="18" text-anchor="middle" style="fill:#1b343c">G04</text>
-<text data-map-text-role="name" x="1210.0" y="904.0" font-size="14" text-anchor="middle" style="fill:#1b343c">牧师凳</text>
+<rect x="1172.0" y="828.0" width="76.0" height="120.0" rx="4" fill="var(--map-gold-fill, #fcf0d8)" stroke="var(--map-gold-line, #986422)" stroke-width="2" stroke-dasharray="6 4"/>
+<text data-map-text-role="code" x="1210.0" y="880.0" font-size="18" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">G04</text>
+<text data-map-text-role="name" x="1210.0" y="904.0" font-size="14" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">牧师凳</text>
 </g>
 <g id="eq-33c" class="equipment" data-code="G05" data-legacy="33C" tabindex="0" role="button" aria-label="G05 可调节训练凳"><title>G05 可调节训练凳（原33C）</title>
-<rect x="1292.0" y="828.0" width="76.0" height="120.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2" stroke-dasharray="6 4"/>
-<text data-map-text-role="code" x="1330.0" y="880.0" font-size="18" text-anchor="middle" style="fill:#1b343c">G05</text>
-<text data-map-text-role="auxiliary" x="1330.0" y="904.0" font-size="10" text-anchor="middle" style="fill:#1b343c">可调节训练凳</text>
+<rect x="1292.0" y="828.0" width="76.0" height="120.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2" stroke-dasharray="6 4"/>
+<text data-map-text-role="code" x="1330.0" y="880.0" font-size="18" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">G05</text>
+<text data-map-text-role="auxiliary" x="1330.0" y="904.0" font-size="10" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">可调节训练凳</text>
 </g>
 <g id="eq-32" class="equipment" data-code="G06" data-legacy="32" tabindex="0" role="button" aria-label="G06 固定重量杠铃区"><title>G06 固定重量杠铃区（原32）</title>
-<rect x="1422.0" y="969.0" width="69.0" height="95.0" rx="4" fill="#e3f2ec" stroke="#377a64" stroke-width="2"/>
-<text data-map-text-role="code" x="1456.5" y="1008.5" font-size="18" text-anchor="middle" style="fill:#1b343c">G06</text>
-<text data-map-text-role="auxiliary" x="1456.5" y="1032.5" font-size="11" text-anchor="middle" style="fill:#1b343c">固定杠铃区</text>
+<rect x="1422.0" y="969.0" width="69.0" height="95.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-entry-line, #377a64)" stroke-width="2"/>
+<text data-map-text-role="code" x="1456.5" y="1008.5" font-size="18" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">G06</text>
+<text data-map-text-role="auxiliary" x="1456.5" y="1032.5" font-size="11" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">固定杠铃区</text>
 </g>
 <g id="eq-30b" class="equipment" data-code="G07" data-legacy="30B" tabindex="0" role="button" aria-label="G07 史密斯综合训练架"><title>G07 史密斯综合训练架（原30B）</title>
-<rect x="1505.0" y="920.0" width="165.0" height="144.0" rx="4" fill="#e3f2ec" stroke="#986422" stroke-width="2"/>
-<text data-map-text-role="code" x="1587.5" y="945.0" font-size="24" text-anchor="middle" style="fill:#1b343c">G07</text>
-<path d="M1522.0 975.0 H1653.0" stroke="#6b8190" stroke-width="5" fill="none"/>
-<path d="M1525.0 968.0 V1020.0 H1650.0 V968.0" stroke="#6b8190" stroke-width="4" fill="none"/>
-<text data-map-text-role="name" x="1587.5" y="1052.0" font-size="14" text-anchor="middle" style="fill:#1b343c">史密斯综合架</text>
+<rect x="1505.0" y="920.0" width="165.0" height="144.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-gold-line, #986422)" stroke-width="2"/>
+<text data-map-text-role="code" x="1587.5" y="945.0" font-size="24" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">G07</text>
+<path d="M1522.0 975.0 H1653.0" stroke="var(--map-wall, #6b8190)" stroke-width="5" fill="none"/>
+<path d="M1525.0 968.0 V1020.0 H1650.0 V968.0" stroke="var(--map-wall, #6b8190)" stroke-width="4" fill="none"/>
+<text data-map-text-role="name" x="1587.5" y="1052.0" font-size="14" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">史密斯综合架</text>
 </g>
 <g id="eq-30a" class="equipment" data-code="G08" data-legacy="30A" tabindex="0" role="button" aria-label="G08 史密斯综合训练架"><title>G08 史密斯综合训练架（原30A）</title>
-<rect x="1685.0" y="920.0" width="165.0" height="144.0" rx="4" fill="#e3f2ec" stroke="#986422" stroke-width="2"/>
-<text data-map-text-role="code" x="1767.5" y="945.0" font-size="24" text-anchor="middle" style="fill:#1b343c">G08</text>
-<path d="M1702.0 975.0 H1833.0" stroke="#6b8190" stroke-width="5" fill="none"/>
-<path d="M1705.0 968.0 V1020.0 H1830.0 V968.0" stroke="#6b8190" stroke-width="4" fill="none"/>
-<text data-map-text-role="name" x="1767.5" y="1052.0" font-size="14" text-anchor="middle" style="fill:#1b343c">史密斯综合架</text>
+<rect x="1685.0" y="920.0" width="165.0" height="144.0" rx="4" fill="var(--map-green-fill, #e3f2ec)" stroke="var(--map-gold-line, #986422)" stroke-width="2"/>
+<text data-map-text-role="code" x="1767.5" y="945.0" font-size="24" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">G08</text>
+<path d="M1702.0 975.0 H1833.0" stroke="var(--map-wall, #6b8190)" stroke-width="5" fill="none"/>
+<path d="M1705.0 968.0 V1020.0 H1830.0 V968.0" stroke="var(--map-wall, #6b8190)" stroke-width="4" fill="none"/>
+<text data-map-text-role="name" x="1767.5" y="1052.0" font-size="14" text-anchor="middle" style="fill:var(--map-ink, #1b343c)">史密斯综合架</text>
 </g>
-<text data-map-text-role="name" x="1625" y="837" font-size="19" text-anchor="middle" style="fill:#526774">自由重量训练通道</text>
-<text data-map-text-role="name" x="160" y="622" font-size="16" text-anchor="middle" style="fill:#526774">训练通道</text>
-<text data-map-text-role="name" x="460" y="622" font-size="16" text-anchor="middle" style="fill:#526774">训练通道</text>
-<text data-map-text-role="name" x="1210" y="811" font-size="15" text-anchor="middle" style="fill:#377a64">三把独立训练凳（可移动）</text>
-<path d="M1800 275 V404" stroke="#37896c" stroke-width="2" fill="none" stroke-dasharray="5 4"/>
-<text data-map-text-role="name" x="960" y="1140" font-size="14" text-anchor="middle" style="fill:#526774">二楼健身房 · 按训练部位编号（绿框：常规器械  黄框：名称或位置待核）</text>
+<text data-map-text-role="auxiliary" x="1625" y="837" font-size="19" text-anchor="middle" style="fill:var(--map-muted-ink, #526774)">自由重量训练通道</text>
+<text data-map-text-role="auxiliary" x="160" y="622" font-size="16" text-anchor="middle" style="fill:var(--map-muted-ink, #526774)">训练通道</text>
+<text data-map-text-role="auxiliary" x="460" y="622" font-size="16" text-anchor="middle" style="fill:var(--map-muted-ink, #526774)">训练通道</text>
+<text data-map-text-role="auxiliary" x="1210" y="811" font-size="15" text-anchor="middle" style="fill:var(--map-entry-line, #377a64)">三把独立训练凳（可移动）</text>
+<path d="M1800 275 V404" stroke="var(--map-green-line, #37896c)" stroke-width="2" fill="none" stroke-dasharray="5 4"/>
+<text data-map-text-role="auxiliary" x="960" y="1140" font-size="14" text-anchor="middle" style="fill:var(--map-muted-ink, #526774)">二楼健身房 · 按训练部位编号（绿框：常规器械  黄框：名称或位置待核）</text>
 </svg>
                 </g>
                 <g id="map-category-outline" aria-hidden="true"></g>
                 <g id="map-selection" aria-hidden="true"></g>
               </g>
+              <g id="map-labels" aria-hidden="true" pointer-events="none"></g>
             </svg>
           <div class="map-controls" id="map-controls">
             
@@ -9601,6 +9601,35 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
 (() => {
   'use strict';
 
+  // Geometry is in world units; labels are in CSS pixels.
+  const MAP_STYLE=Object.freeze({margin:8,nearWidth:116,stationWidth:48,tapSlop:7,maxZoom:20,labelGap:4});
+  const overlaps=(a,b,gap=0)=>a.left<b.right+gap&&a.right+gap>b.left&&a.top<b.bottom+gap&&a.bottom+gap>b.top;
+  function labelLayout(candidates,viewport,blocked=[]){
+    const accepted=[];
+    for(const c of candidates.slice().sort((a,b)=>b.priority-a.priority||a.id.localeCompare(b.id))){
+      if(![c.x,c.y,c.width,c.height].every(Number.isFinite)||c.width<=0||c.height<=0)continue;
+      for(const dy of (c.priority>=90?[0,-c.height-4,c.height+4]:[0])){
+        const r={left:c.x-c.width/2,right:c.x+c.width/2,top:c.y+dy-c.height/2,bottom:c.y+dy+c.height/2};
+        if(r.left<viewport.left||r.right>viewport.right||r.top<viewport.top||r.bottom>viewport.bottom)continue;
+        if(blocked.some(b=>overlaps(r,b,MAP_STYLE.labelGap))||accepted.some(b=>overlaps(r,b,MAP_STYLE.labelGap)))continue;
+        accepted.push({...c,...r,y:c.y+dy});break;
+      }
+    }
+    return accepted;
+  }
+  function fitBounds(center,scale,bounds,viewport,safe){
+    const roomX=safe.right-safe.left,roomY=safe.bottom-safe.top;
+    if(!(scale>0&&roomX>0&&roomY>0&&bounds.width>0&&bounds.height>0))return {...center,scale};
+    const nextScale=Math.min(scale,roomX/bounds.width,roomY/bounds.height);
+    const left=viewport.width/2+(bounds.x-center.x)*nextScale,right=left+bounds.width*nextScale;
+    const top=viewport.height/2+(bounds.y-center.y)*nextScale,bottom=top+bounds.height*nextScale;
+    const dx=left<safe.left?safe.left-left:right>safe.right?safe.right-right:0;
+    const dy=top<safe.top?safe.top-top:bottom>safe.bottom?safe.bottom-bottom:0;
+    return {x:center.x-dx/nextScale,y:center.y-dy/nextScale,scale:nextScale};
+  }
+  function visualState(selected,sw,categoryMatch){return selected?'selected':sw||(categoryMatch===null?'normal':categoryMatch?'match':'muted');}
+  function levelFor(scale,typicalWidth=100){const px=scale*typicalWidth;return px>=MAP_STYLE.nearWidth?'near':px>=MAP_STYLE.stationWidth?'browse':'overview';}
+  function create({equipment,training,onPick,onReturn,onContextChange}) {
   const byId = id => document.getElementById(id);
   const svg = byId('map');
   const world = byId('map-world');
@@ -9612,14 +9641,13 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
   const searchResults = byId('search-results');
   const details = byId('details');
   const reset = byId('reset-map');
-  const data = JSON.parse(byId('equipment-data').textContent);
-  const equipment = data.equipment.map(GymCatalog.annotate);
   const equipmentById = new Map(equipment.map(item => [item.id, item]));
-  const movesFor = new Map(equipment.map(item => [item.id, GymJournal.getSuggestedMoves(item)]));
+  const movesFor = new Map(equipment.map(item => [item.id, training.moves(item)]));
   const categories = ['胸', '背', '肩', '腿', '臀', '腹', '臂', '综合', '自由', '收纳', '待核'];
   const categoryFilters = byId('category-filters');
   const mapPanel = byId('map-panel');
-  const journal = byId('journal');
+  let active=false;
+  const labelLayer=byId('map-labels'),controls=byId('map-controls');
   const equipmentSelector = '.equipment[data-code]';
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
   const normalize = value => value.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
@@ -9631,15 +9659,15 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
   let mapIntent='browse',browseState=null;
   const suggestions=byId('map-suggestions');
   const station=item=>({id:item.id,category:item.category,moves:movesFor.get(item.id).map(m=>m.id)});
-  const relation=(item,moveId,ctx=switchReturn)=>GymRecordCore.equipmentRelation(ctx,station(item),moveId);
+  const relation=(item,moveId,ctx=switchReturn)=>training.relation(ctx,station(item),moveId);
   function switchValid(ctx){
-    if(!ctx||ctx!==switchReturn||activeView!=='map'||GymJournal.writing()||GymJournal.navigationState().profileId!==ctx.profileId)return null;
-    if(ctx.journalDate!==(mapRecordDay||GymPlans.localDate()))return null;
-    const fresh=GymJournal.switchContext(ctx.moveId,ctx.id,ctx.journalDate);
+    if(!ctx||ctx!==switchReturn||!active||training.writing()||training.actor()!==ctx.profileId)return null;
+    if(ctx.journalDate!==(mapRecordDay||training.today()))return null;
+    const fresh=training.switchContext(ctx.moveId,ctx.id,ctx.journalDate);
     return fresh&&fresh.profileId===ctx.profileId?fresh:null;
   }
   function renderSuggestions(){
-    const model=mapIntent==='browse'&&!mapRecordDay&&details.hidden?GymJournal.mapSuggestions():{items:[]};
+    const model=active&&mapIntent==='browse'&&!mapRecordDay&&details.hidden?training.suggestions():{items:[]};
     suggestions.hidden=!model.items.length;
     const signature=JSON.stringify(model);if(suggestions.dataset.signature===signature)return;
     suggestions.dataset.signature=signature;suggestions.replaceChildren();
@@ -9651,14 +9679,23 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
       b.append(name,meta);suggestions.append(b);
     }
   }
-  function clearSwitch(){const had=Boolean(switchContext);switchContext=null;switchReturn=null;delete mapPanel.dataset.switching;for(const item of equipment)byId(item.id).classList.remove('ep-switch-current','ep-switch-same','ep-switch-alt','ep-switch-muted');if(had)chooseCategory(activeCategory);}
-  function highlightSwitch(ctx){switchContext=ctx;if(!ctx)return;for(const item of equipment){const ids=movesFor.get(item.id).map(x=>x.id),same=ids.includes(ctx.moveId),alt=!same&&ids.some(id=>ctx.alternatives.includes(id));const g=byId(item.id);g.classList.toggle('ep-switch-current',item.id===ctx.id);g.classList.toggle('ep-switch-same',same);g.classList.toggle('ep-switch-alt',alt);g.classList.toggle('ep-switch-muted',!same&&!alt);}byId('map-filter-summary').hidden=false;byId('map-filter-count').textContent='';for(const [cls,label] of [['same','同动作'],['alt','备选']]){const legend=document.createElement('span');legend.className='ep-map-legend '+cls;legend.textContent=label;byId('map-filter-count').append(legend);}mapPanel.dataset.switching='true';}
+  function syncVisualStates(){
+    for(const item of equipment){
+      const group=byId(item.id),match=activeCategory?matchesCategory(item,activeCategory):null;
+      let sw=null;
+      if(switchContext){const ids=movesFor.get(item.id).map(x=>x.id);sw=item.id===switchContext.id?'current':ids.includes(switchContext.moveId)?'same':ids.some(id=>switchContext.alternatives.includes(id))?'alt':'muted';}
+      group.dataset.mapState=visualState(group===selectedGroup,sw,match);
+    }
+    camera.requestRender();
+  }
+  function clearSwitch(){const had=Boolean(switchContext);switchContext=null;switchReturn=null;delete mapPanel.dataset.switching;for(const item of equipment)byId(item.id).classList.remove('ep-switch-current','ep-switch-same','ep-switch-alt','ep-switch-muted');if(had)chooseCategory(activeCategory);else syncVisualStates();}
+  function highlightSwitch(ctx){switchContext=ctx;if(!ctx)return;for(const item of equipment){const ids=movesFor.get(item.id).map(x=>x.id),same=ids.includes(ctx.moveId),alt=!same&&ids.some(id=>ctx.alternatives.includes(id));const g=byId(item.id);g.classList.toggle('ep-switch-current',item.id===ctx.id);g.classList.toggle('ep-switch-same',same);g.classList.toggle('ep-switch-alt',alt);g.classList.toggle('ep-switch-muted',!same&&!alt);}byId('map-filter-summary').hidden=false;byId('map-filter-count').textContent='';for(const [cls,label] of [['same','同动作'],['alt','备选']]){const legend=document.createElement('span');legend.className='ep-map-legend '+cls;legend.textContent=label;byId('map-filter-count').append(legend);}mapPanel.dataset.switching='true';syncVisualStates();}
   function selectSwitch(item,moveId,explicitAlternative=false){
     const ctx=switchReturn,fresh=switchValid(ctx),kind=fresh?relation(item,moveId,fresh):'unrelated';
     if(!fresh){showItem(item,0,moveId);byId('details-switch-note').hidden=false;byId('details-switch-note').textContent='训练人、日期或计划已变化，请返回训练后重新选择。';byId('record-equipment').hidden=true;return false;}
     if(kind==='unrelated'||kind==='alternative'&&!explicitAlternative)return false;
-    if(kind==='current')return returnFromMap();
-    const day=mapRecordDay;setView(true,item,moveId,day);setMapRecordDay();return true;
+    if(kind==='current')return onReturn();
+    return onPick({item,moveId,day:mapRecordDay});
   }
   const byCode = (first, second) => first.code.localeCompare(second.code, 'zh-CN', { numeric: true });
   const categoryLookup = new Map();
@@ -9695,98 +9732,111 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
     return { label: '全部', items: equipment.slice().sort(byCode) };
   }
 
-  function createCamera() {
-    const { x: left, y: top, width, height } = floorPlan.viewBox.baseVal;
-    const maxZoom = 20;
-    let zoom = 1, referenceFit=0;
-    let x = left + width / 2;
-    let y = top + height / 2;
-    let frame = 0;
-
-    function viewport() {
-      const rect = svg.getBoundingClientRect();
-      const gutter = Math.min(8, rect.height / 16);
-      const fit = Math.max(.001, Math.min((rect.width - 12) / width, (rect.height - gutter * 2) / height));
-      return { width: rect.width, height: rect.height, fit };
+  const typicalWidth=equipment.map(e=>e.bounds.width).sort((a,b)=>a-b)[Math.floor(equipment.length/2)]||100;
+  const zones=new Map();
+  for(const item of equipment){
+    if(!item.zone)continue;
+    const b=item.bounds,z=zones.get(item.zone)||{left:Infinity,top:Infinity,right:-Infinity,bottom:-Infinity};
+    z.left=Math.min(z.left,b.x);z.top=Math.min(z.top,b.y);z.right=Math.max(z.right,b.x+b.width);z.bottom=Math.max(z.bottom,b.y+b.height);zones.set(item.zone,z);
+  }
+  const labelMeasure=document.createElement('canvas').getContext('2d'),labelWidths=new Map();
+  let lastLabelKey='',labelFontKey='';
+  function renderLabels(size,scale,x,y){
+    const level=levelFor(scale,typicalWidth);
+    if(svg.dataset.detailLevel!==level)svg.dataset.detailLevel=level;
+    const root=getComputedStyle(document.documentElement),unit=parseFloat(root.fontSize)||16,family=root.getPropertyValue('--ep-font-family').trim()||'system-ui',fontKey=unit+'|'+family;
+    if(fontKey!==labelFontKey){labelWidths.clear();labelFontKey=fontKey;}
+    const project=(wx,wy)=>({x:size.width/2+(wx-x)*scale,y:size.height/2+(wy-y)*scale});
+    const candidates=[];
+    function candidate(id,text,role,priority,wx,wy,available=Infinity){
+      const font=unit*(role==='zone'?.875:role==='code'?.75:.8125),point=project(wx,wy),weight=role==='selected'||role==='zone'?600:500,key=weight+'|'+font+'|'+text;
+      if(!labelWidths.has(key)){if(labelMeasure)labelMeasure.font=weight+' '+font+'px '+family;labelWidths.set(key,Math.ceil(labelMeasure?.measureText(text).width??text.length*font)+8);}
+      const width=labelWidths.get(key),height=Math.ceil(font*1.35)+6;
+      if(width>available||point.x+width/2<0||point.x-width/2>size.width||point.y+height/2<0||point.y-height/2>size.height)return false;
+      candidates.push({id,text,role,priority,font,width,height,...point});return true;
     }
-
-    function render() {
-      frame = 0;
-      const size = viewport();
-      if(size.width<=0||size.height<=0)return;
-      const scale = scaleFor(size);
-      world.setAttribute('transform', `matrix(${scale} 0 0 ${scale} ${size.width / 2 - x * scale} ${size.height / 2 - y * scale})`);
-      svg.dataset.detailLevel=scale/size.fit>=2.5?'near':'overview';
-      svg.dataset.labelDensity=scale<.45?'compact':'full';
+    if(level==='overview'&&!activeCategory&&!switchContext){
+      for(const [zone,b] of zones)candidate('zone-'+zone,zone+'区','zone',40,(b.left+b.right)/2,(b.top+b.bottom)/2);
     }
-
-    function scheduleRender() {
-      if (!frame) frame = requestAnimationFrame(render);
+    for(const item of equipment){
+      const group=byId(item.id),state=group.dataset.mapState||'normal',chosen=group===selectedGroup,b=item.bounds;
+      if(state==='muted'&&!chosen)continue;
+      const important=chosen||['match','same','alt','current'].includes(state);
+      if(!important&&level==='overview')continue;
+      if(item.category==='收纳'&&!chosen&&level!=='near')continue;
+      const name=GymCatalog.displayName(item),cx=b.x+b.width/2,cy=b.y+b.height/2,room=b.width*scale;
+      const priority=chosen?100:state==='current'?85:state==='same'?80:state==='match'?75:state==='alt'?70:50;
+      const hasName=candidate(item.id,name,chosen?'selected':'name',priority,cx,cy,chosen?size.width-16:Math.max(0,room+12));
+      if(!hasName&&important)candidate(item.id,item.code,chosen?'selected':'code',priority,cx,cy,chosen?size.width-16:room+12);
+      if(hasName&&level==='near'&&room>=MAP_STYLE.nearWidth)candidate(item.id+'-code',item.code,'code',priority-15,cx,cy+(unit*.8125*1.35+10)/scale,room-4);
     }
-
+    const accepted=labelLayout(candidates,{left:MAP_STYLE.margin,top:MAP_STYLE.margin,right:size.width-MAP_STYLE.margin,bottom:size.height-MAP_STYLE.margin},size.control?[size.control]:[]);
+    const key=JSON.stringify(accepted.map(c=>[c.id,c.text,c.role,c.font,Math.round(c.x*2)/2,Math.round(c.y*2)/2,c.width,c.height]));
+    if(key===lastLabelKey)return;lastLabelKey=key;
+    const fragment=document.createDocumentFragment();
+    for(const c of accepted){
+      const group=svgElement('g',{'data-map-label-id':c.id,'data-map-label-role':c.role});
+      if(c.role==='selected'||c.role==='zone')group.append(svgElement('rect',{x:c.left,y:c.top,width:c.width,height:c.height,rx:5,class:'map-label-backdrop'}));
+      const label=svgElement('text',{x:c.x,y:c.y,'font-size':c.font,'text-anchor':'middle','dominant-baseline':'central'});label.textContent=c.text;group.append(label);fragment.append(group);
+    }
+    labelLayer.replaceChildren(fragment);svg.dataset.renderer='ready';
+  }
+  function createCamera(){
+    const {x:left,y:top,width,height}=floorPlan.viewBox.baseVal;
+    let zoom=1,referenceFit=0,lastWidth=0,lastHeight=0,x=left+width/2,y=top+height/2,frame=0;
+    const clampZoom=z=>clamp(z,1,MAP_STYLE.maxZoom);
+    function viewport(){
+      const rect=svg.getBoundingClientRect(),c=controls.getBoundingClientRect(),gutter=Math.min(8,rect.height/16);
+      const control=c.width>0&&c.height>0?{left:c.left-rect.left-4,right:c.right-rect.left+4,top:c.top-rect.top-4,bottom:c.bottom-rect.top+4}:null;
+      return {width:rect.width,height:rect.height,fit:Math.max(.001,Math.min((rect.width-12)/width,(rect.height-gutter*2)/height)),control};
+    }
+    function safeArea(size){
+      const bottom=size.control?Math.max(MAP_STYLE.margin+1,Math.min(size.height-MAP_STYLE.margin,size.control.top)):size.height-MAP_STYLE.margin;
+      return {left:MAP_STYLE.margin,right:Math.max(MAP_STYLE.margin+1,size.width-MAP_STYLE.margin),top:MAP_STYLE.margin,bottom};
+    }
     function scaleFor(size){if(!referenceFit&&size.width>0&&size.height>0)referenceFit=size.fit;return (referenceFit||size.fit)*zoom;}
-    function constrain(size) {
+    function constrain(size){
       if(size.width<=0||size.height<=0)return;
-      const scale=scaleFor(size),margin=12;
-      function axis(value,start,length,pixels){const half=Math.max(0,pixels/2-margin)/scale;return length<=half*2?start+length/2:clamp(value,start+half,start+length-half);}
+      const scale=scaleFor(size);
+      function axis(value,start,length,pixels){const half=Math.max(0,pixels/2-12)/scale;return length<=half*2?start+length/2:clamp(value,start+half,start+length-half);}
       x=axis(x,left,width,size.width);y=axis(y,top,height,size.height);
     }
-
-    new ResizeObserver(scheduleRender).observe(svg);
-    return {
-      capture: () => ({x,y,zoom,referenceFit}),
-      restore(s) { if(!s||![s.x,s.y,s.zoom].every(Number.isFinite))return; x=s.x;y=s.y;zoom=clamp(s.zoom,1,maxZoom);referenceFit=Number.isFinite(s.referenceFit)&&s.referenceFit>0?s.referenceFit:0;scheduleRender(); },
-      isReady: () => svg.clientWidth > 0 && svg.clientHeight > 0,
-      toLocal(clientX, clientY) {
-        const rect = svg.getBoundingClientRect();
-        return { x: clientX - rect.left, y: clientY - rect.top };
-      },
-      panBy(dx, dy) {
-        const size = viewport();
-        const scale=scaleFor(size);
-        x -= dx / scale;
-        y -= dy / scale;
+    function keepVisible(bounds,size){
+      if(!bounds||size.width<=0||size.height<=0)return;
+      const result=fitBounds({x,y},scaleFor(size),bounds,size,safeArea(size));
+      if(result.scale<scaleFor(size))zoom=clampZoom(result.scale/(referenceFit||size.fit));
+      const adjusted=fitBounds({x,y},scaleFor(size),bounds,size,safeArea(size));
+      x=adjusted.x;y=adjusted.y;
+    }
+    function render(){
+      frame=0;if(!active)return;
+      const size=viewport();if(size.width<=0||size.height<=0)return;
+      const resized=Math.abs(size.width-lastWidth)>.5||Math.abs(size.height-lastHeight)>.5;
+      if(resized){
+        if(!referenceFit||Math.abs(size.width-lastWidth)>.5||zoom===1)referenceFit=size.fit;
         constrain(size);
-        scheduleRender();
-      },
-      zoomBetween(from, to, factor) {
-        const size = viewport();
-        const scale=scaleFor(size),next = clamp(zoom * factor, 1, maxZoom),nextScale=scale*next/zoom;
-        x += (from.x - size.width / 2) / scale - (to.x - size.width / 2) / nextScale;
-        y += (from.y - size.height / 2) / scale - (to.y - size.height / 2) / nextScale;
-        zoom = next;
-        constrain(size);
-        scheduleRender();
-      },
-      zoomBy(factor) {
-        const size = viewport();
-        const center = { x: size.width / 2, y: size.height / 2 };
-        this.zoomBetween(center, center, factor);
-      },
-      focus(bounds) {
-        const size = viewport();
-        const base=scaleFor(size)/zoom;
-        const fitTarget = Math.min(size.width * .76 / bounds.width, size.height * .76 / bounds.height) / base;
-        zoom = clamp(Math.min(fitTarget, Math.max(zoom, 3)), 1, maxZoom);
-        x = bounds.x + bounds.width / 2;
-        y = bounds.y + bounds.height / 2;
-        scheduleRender();
-      },
-      ensureVisible(bounds){
-        const size=viewport();if(size.width<=0||size.height<=0)return;
-        const scale=scaleFor(size),cx=bounds.x+bounds.width/2,cy=bounds.y+bounds.height/2;
-        const margin=20,dx=Math.max(0,size.width/2-margin)/scale,dy=Math.max(0,size.height/2-margin)/scale;
-        if(cx<x-dx)x=cx+dx;else if(cx>x+dx)x=cx-dx;
-        if(cy<y-dy)y=cy+dy;else if(cy>y+dy)y=cy-dy;
-        scheduleRender();
-      },
-      reset() {
-        const size=viewport();referenceFit=size.width>0&&size.height>0?size.fit:0;
-        zoom = 1;
-        x = left + width / 2;
-        y = top + height / 2;
-        scheduleRender();
+        if(selectedGroup&&!details.hidden)keepVisible(equipmentById.get(selectedGroup.id)?.bounds,size);
+        lastWidth=size.width;lastHeight=size.height;
       }
+      const scale=scaleFor(size);
+      world.setAttribute('transform','matrix('+scale+' 0 0 '+scale+' '+(size.width/2-x*scale)+' '+(size.height/2-y*scale)+')');
+      renderLabels(size,scale,x,y);
+    }
+    function requestRender(){if(active&&!frame)frame=requestAnimationFrame(render);}
+    const observer=new ResizeObserver(requestRender),themeObserver=new MutationObserver(requestRender);
+    return {
+      setActive(value){if(value){observer.observe(svg);themeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-ep-large-type','style']});requestRender();}else{observer.disconnect();themeObserver.disconnect();if(frame)cancelAnimationFrame(frame);frame=0;}},
+      requestRender,
+      capture:()=>({x,y,zoom,referenceFit}),
+      restore(s){if(!s||![s.x,s.y,s.zoom].every(Number.isFinite))return;x=s.x;y=s.y;zoom=clampZoom(s.zoom);referenceFit=Number.isFinite(s.referenceFit)&&s.referenceFit>0?s.referenceFit:0;requestRender();},
+      isReady:()=>active&&svg.clientWidth>0&&svg.clientHeight>0,
+      toLocal(clientX,clientY){const r=svg.getBoundingClientRect();return{x:clientX-r.left,y:clientY-r.top};},
+      panBy(dx,dy){const size=viewport(),scale=scaleFor(size);x-=dx/scale;y-=dy/scale;constrain(size);requestRender();},
+      zoomBetween(from,to,factor){const size=viewport(),scale=scaleFor(size),next=clampZoom(zoom*factor),nextScale=scale*next/zoom;x+=(from.x-size.width/2)/scale-(to.x-size.width/2)/nextScale;y+=(from.y-size.height/2)/scale-(to.y-size.height/2)/nextScale;zoom=next;constrain(size);requestRender();},
+      zoomBy(factor){const s=viewport(),center={x:s.width/2,y:s.height/2};this.zoomBetween(center,center,factor);},
+      focus(bounds){const size=viewport();if(size.width<=0||size.height<=0)return;const base=scaleFor(size)/zoom,safe=safeArea(size),fitTarget=Math.min((safe.right-safe.left)*.92/bounds.width,(safe.bottom-safe.top)*.92/bounds.height)/base;zoom=clampZoom(Math.min(fitTarget,Math.max(zoom,3)));x=bounds.x+bounds.width/2;y=bounds.y+bounds.height/2;keepVisible(bounds,size);requestRender();},
+      ensureVisible(bounds){const size=viewport();keepVisible(bounds,size);requestRender();},
+      reset(){const s=viewport();referenceFit=s.width>0&&s.height>0?s.fit:0;zoom=1;x=left+width/2;y=top+height/2;requestRender();}
     };
   }
 
@@ -9802,6 +9852,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
     selectedGroup.setAttribute('aria-pressed', 'false');
     selectedGroup = null;
     selection.replaceChildren();
+    syncVisualStates();
   }
 
   function updateDetailsPager(item) {
@@ -9821,6 +9872,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
     selectedGroup = byId(item.id);
     selectedGroup.classList.add('is-selected');
     selectedGroup.setAttribute('aria-pressed', 'true');
+    syncVisualStates();
     for (const bounds of item.subBounds || [item.bounds]) {
       selection.append(svgElement('rect', { ...bounds, rx: 4, class: 'selection-outline' }));
     }
@@ -9856,7 +9908,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
     showMove(item, visible.find(m=>m.id===preferredMove)?.id||visible.find(m=>m.id===switchReturn?.moveId)?.id||visible[0]?.id);
     updateDetailsPager(item);
     details.hidden = false;renderSuggestions();
-    requestAnimationFrame(()=>{if(!details.hidden&&selectedGroup?.id===item.id)camera.ensureVisible(item.bounds);});
+    requestAnimationFrame(()=>{if(active&&!details.hidden&&selectedGroup?.id===item.id)camera.ensureVisible(item.bounds);});
     const content = details.querySelector('.details-content');
     content.scrollTop = 0;
     GymCatalog.animateSlide?.(content, slideDirection);
@@ -9911,7 +9963,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
   }
 
   function renderRecordContext(item,moveId){
-    const target=byId('details-record-context'), context=GymJournal.equipmentContext(item.id,moveId,mapRecordDay||GymPlans.localDate());
+    const target=byId('details-record-context'), context=training.context(item.id,moveId,mapRecordDay||training.today());
     target.dataset.profileId=context?.personId||'';
     const parts=context?.lastValue?[`上次 ${context.lastValue}`]:[];
     target.hidden=!parts.length||item.category==='收纳';
@@ -10011,7 +10063,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
 
   function attachMapGestures(svg, camera, onTap) {
     const pointers = new Map();
-    const tapTolerance = 7;
+    const tapTolerance = MAP_STYLE.tapSlop;
     let canTap = false;
 
     function localPoint(event) {
@@ -10096,6 +10148,10 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
       const point = localPoint(event);
       camera.zoomBetween(point, point, Math.exp(-step * 0.002));
     }, { passive: false });
+    const resetPointers=()=>{pointers.clear();canTap=false;};
+    window.addEventListener('blur',resetPointers);
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)resetPointers();});
+    return {blocked:()=>pointers.size>0,reset:resetPointers};
   }
 
   const { x, y, width, height } = floorPlan.viewBox.baseVal;
@@ -10111,6 +10167,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
   GymCatalog.labelFloor(floorPlan);
   const camera = createCamera();
   camera.reset();
+  syncVisualStates();
 
   for (const category of categories) {
     if (!equipment.some(item => matchesCategory(item, category))) continue;
@@ -10155,7 +10212,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
       ? `${GymCatalog.categoryNames[category]} · ${primaryCount+relatedCount} 台` : '';
     filterToggle.dataset.active=String(Boolean(category));
     filterToggle.setAttribute('aria-label',category?'按部位筛选，当前'+(GymCatalog.categoryNames[category]||category):'按部位筛选');
-    if(switchContext)highlightSwitch(switchContext);
+    if(switchContext)highlightSwitch(switchContext);else syncVisualStates();
   }
 
   function locate(item) {
@@ -10177,7 +10234,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
     }
   }
 
-  attachMapGestures(svg, camera, activateEquipment);
+  const gestures=attachMapGestures(svg, camera, activateEquipment);
   svg.addEventListener('click', event => {
     if (event.detail === 0) activateEquipment(event.target);
   });
@@ -10218,7 +10275,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
     window.EasyViewport.focus(filterToggle);
   });
   document.addEventListener('pointerdown', event => {
-    if (!event.target.closest('.map-search')) {hideSearchResults();setFilters(false);}
+    if (active&&!event.target.closest('.map-search')) {hideSearchResults();setFilters(false);}
   });
   function closeDetails() {
     details.hidden = true;
@@ -10230,35 +10287,12 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
   byId('zoom-out').addEventListener('click', () => camera.zoomBy(1 / 1.5));
   reset.addEventListener('click', () => camera.reset());
 
-  GymJournal.mount({ equipment: equipment.filter(item => item.category !== '收纳'), element: journal });
   function setMapRecordDay(day = '') {
     mapRecordDay = day;
     byId('map-backfill').hidden = !day;
     byId('map-backfill-date').textContent = day ? `为 ${day} 补记 · 请选择器械` : '';
   }
 
-  // Navigation has an explicit view and reads journal business state, not form visibility.
-  let activeView='map';
-  function currentNavigation(){
-    const journalState=GymJournal.navigationState();
-    return {...journalState,...GymRecordCore.navigationModel({...journalState,view:activeView})};
-  }
-  function updateNavigation() {
-    const {pane,visible,recording,training,primary,title,back,backfillMode,journalDate}=currentNavigation();
-    const app=document.querySelector('.app');app.dataset.recording=String(recording);
-    document.querySelector('.view-switch').hidden=recording;
-    byId('journal-person-dock').hidden=!recording;
-    byId('easy-person-avatar').hidden=recording;byId('easy-person-menu').hidden=recording;
-    byId('easy-finish-recording').hidden=!recording;
-    byId('easy-training-tabs').hidden=!training||recording;byId('easy-training-today').setAttribute('aria-pressed',String(training&&pane==='log'));byId('view-map').hidden=!training||recording;byId('easy-map-back').hidden=!back;
-    app.dataset.primary=primary;
-    byId('easy-page-title').textContent=activeView==='map'&&switchReturn?'更换器械':title;
-    const iso=GymPlans.localDate(),date=GymPlans.shortDate(iso)+' · '+GymPlans.dayNames[GymPlans.weekdayNumber(iso)];
-    byId('easy-page-subtitle').textContent=recording?(backfillMode?journalDate:''):!visible?'':training?date:'';
-    byId('easy-page-subtitle').hidden=!byId('easy-page-subtitle').textContent;
-    for(const [id,selected] of [['view-map',!visible],['view-journal',training],['view-plan',visible&&pane==='plan'],['view-data',visible&&['history','measurements'].includes(pane)],['view-health',visible&&pane==='health']]) byId(id).setAttribute('aria-pressed',String(selected));
-  }
-  let mapOrigin=null;const mapPointers=new Set();
   function captureBrowse(){return {camera:camera.capture(),category:activeCategory,search:search.value,selectedId:details.hidden?'':selectedGroup?.id,moveId:selectedMoveId,results:!searchResults.hidden,filters:!categoryFilters.hidden};}
   function clearMapTransient() {
     hideSearchResults();setFilters(false);details.hidden=true;deselect();selectedMoveId='';search.value='';chooseCategory('');suggestions.hidden=true;mapIntent='browse';
@@ -10270,87 +10304,6 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
       renderSuggestions();camera.restore(s.camera);if(s.results)showSearchResults(true);else if(s.filters)setFilters(true);
     }else{renderSuggestions();camera.reset();}
   }
-  function setView(showJournal, item, moveId, recordDay, destination, restoreState) {
-    if(GymJournal.writing())return;
-    if(showJournal&&destination&&!item&&activeView==='journal'&&GymJournal.navigationState().pane===destination&&!(destination==='log'&&GymJournal.navigationState().backfillMode))return;
-    if(!showJournal&&activeView==='journal'){mapOrigin=GymJournal.captureUpdateState();if(GymJournal.navigationState().recording||GymJournal.navigationState().backfillMode)GymJournal.finishRecording();}
-    if(showJournal&&activeView==='map'&&mapIntent==='browse'&&!mapRecordDay&&!switchReturn)browseState=captureBrowse();
-    hideSearchResults();setFilters(false);
-    activeView=showJournal?'journal':'map';
-    mapPanel.hidden=showJournal;
-    journal.hidden=!showJournal;
-    if(showJournal){
-      clearSwitch();clearMapTransient();
-      if(!item)mapOrigin=null;
-      if(restoreState)GymJournal.restoreUpdateState(restoreState);
-      else {GymJournal.open(item,moveId,recordDay);if(destination)byId('journal-show-'+destination).click();}
-    }
-    updateNavigation();
-  }
-  journal.addEventListener('journal-pane',updateNavigation);
-  journal.addEventListener('journal-context',()=>{const actor=GymJournal.navigationState().profileId;if(activeView==='map'&&mapOrigin&&mapOrigin.profileId!==actor){const scoped=Boolean(switchContext||mapRecordDay);mapOrigin={pane:mapOrigin.pane,profileId:actor};clearSwitch();setMapRecordDay();if(scoped)clearMapTransient();}else if(switchContext&&switchContext.profileId!==actor){clearSwitch();setMapRecordDay();clearMapTransient();}updateNavigation();if(selectedGroup&&!details.hidden)renderRecordContext(equipmentById.get(selectedGroup.id),selectedMoveId);if(activeView==='map')renderSuggestions();});
-  byId('view-map').addEventListener('click', () => {
-    clearSwitch();setFilters(false);setMapRecordDay();
-    setView(false);restoreBrowse();
-  });
-  function returnFromMap(){
-    if(GymJournal.writing()||activeView!=='map')return false;
-    const origin=mapOrigin,previous=switchReturn;mapOrigin=null;clearSwitch();setMapRecordDay();
-    if(previous){setView(true,undefined,undefined,undefined,'log');GymJournal.resumeSwitch(previous);}
-    else if(origin)setView(true,undefined,undefined,undefined,undefined,origin);
-    else setView(true,undefined,undefined,undefined,'log');
-    lastBack=0;return true;
-  }
-  function finishActiveRecording(){
-    if(GymJournal.writing()||!currentNavigation().recording)return false;
-    const origin=mapOrigin;mapOrigin=null;
-    if(!GymJournal.finishRecording())return false;
-    if(origin&&origin.profileId===GymJournal.navigationState().profileId)GymJournal.restoreUpdateState(origin);
-    lastBack=0;return true;
-  }
-  byId('easy-map-back').addEventListener('click',returnFromMap);
-  byId('easy-finish-recording').addEventListener('click',finishActiveRecording);
-  byId('easy-training-today').addEventListener('click',()=>{setMapRecordDay();setView(true,undefined,undefined,undefined,'log');});
-  byId('view-journal').addEventListener('click', () => {
-    setMapRecordDay();
-    setView(true,undefined,undefined,undefined,'log');
-  });
-  const primaryIds=[...document.querySelectorAll('.view-switch > button')].map(b=>b.id);
-  const swipeOrder=()=>{const nav=currentNavigation();if(nav.training)return ['easy-training-today','view-plan'];return primaryIds;};
-  const swipeIndex=()=>{const nav=currentNavigation();if(nav.training)return nav.pane==='plan'?1:0;return primaryIds.indexOf(nav.selectedTab);};
-  GymCatalog.attachSwipe?.(document.querySelector('.main'),{surface:journal,canStart:e=>!journal.hidden&&document.querySelector('.app').dataset.recording!=='true'&&!GymJournal.writing()&&!document.querySelector('dialog[open]')&&!e.target.closest('button,a,summary,input,textarea,select,[contenteditable],.journal-calendar,.journal-history-day,.plan-week-strip,.health-date-line,.journal-trend-content,.measure-chart,.details-moves,.journal-entry,.journal-sport-entry')&&!document.activeElement?.matches('input,textarea,select,[contenteditable]'),canHorizontal:dx=>{const order=swipeOrder(),idx=swipeIndex(),next=idx+(dx<0?1:-1);return next>=0&&next<order.length;},onHorizontal:delta=>{const order=swipeOrder(),next=swipeIndex()+delta;if(next>=0&&next<order.length){byId(order[next]).click();GymCatalog.animateSlide?.(journal,delta);}}});
-  svg.addEventListener('pointerdown',e=>mapPointers.add(e.pointerId));for(const ev of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(ev,e=>mapPointers.delete(e.pointerId),true);window.addEventListener('blur',()=>mapPointers.clear());document.addEventListener('visibilitychange',()=>{if(document.hidden)mapPointers.clear();});
-  byId('view-plan').addEventListener('click',()=>{setMapRecordDay();setView(true,undefined,undefined,undefined,'plan');});
-  byId('view-data').addEventListener('click',()=>{if(activeView==='journal'&&['history','measurements'].includes(GymJournal.navigationState().pane))return;setMapRecordDay();setView(true,undefined,undefined,undefined,'history');});
-  byId('view-health').addEventListener('click',()=>{
-    setMapRecordDay();
-    setView(true,undefined,undefined,undefined,'health');
-  });
-  byId('map-cancel-backfill').addEventListener('click', () => {
-    if(switchReturn){clearSwitch();mapIntent='browse';details.hidden=true;deselect();}
-    setMapRecordDay();renderSuggestions();updateNavigation();
-    window.EasyViewport.focus(search);
-  });
-  journal.addEventListener('pick-equipment', event => {
-    clearSwitch();clearMapTransient();mapIntent='locate';setMapRecordDay(event.detail.day);
-    setView(false);
-    window.EasyViewport.focus(search,{scroll:false});
-  });
-  journal.addEventListener('switch-equipment',event=>{const {id,moveId,day}=event.detail,ctx=GymJournal.switchContext(moveId,id,day||GymPlans.localDate());if(!ctx||GymJournal.writing())return;clearSwitch();clearMapTransient();mapIntent='switch';setMapRecordDay(day);setView(false);switchReturn={...ctx,day};highlightSwitch(ctx);camera.reset();updateNavigation();renderSuggestions();});
-  journal.addEventListener('locate-equipment', event => {
-    const item = equipmentById.get(event.detail.id);
-    if (!item) return;
-    clearSwitch();clearMapTransient();mapIntent='locate';
-    setMapRecordDay(event.detail.day || '');
-    setView(false);
-    showItem(item,0,event.detail.moveId);camera.focus(item.bounds);
-  });
-  journal.addEventListener('filter-muscle', event => {
-    const category = event.detail?.category ?? '';
-    clearSwitch();clearMapTransient();mapIntent='browse';setMapRecordDay();
-    chooseCategory(category);
-    setView(false);renderSuggestions();camera.reset();
-  });
   byId('details-prev').addEventListener('click', () => stepEquipment(-1));
   byId('details-next').addEventListener('click', () => stepEquipment(1));
   details.addEventListener('keydown', event => {
@@ -10382,43 +10335,148 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
     if(switchReturn){selectSwitch(item,selectedMoveId,true);return;}
     if(!item||item.category==='收纳')return;
     const recordDay=mapRecordDay;
-    setView(true,item,selectedMoveId,recordDay);setMapRecordDay();
+    onPick({item,moveId:selectedMoveId,day:recordDay});
   });
   byId('details-moves').addEventListener('click', event => {
     const button = event.target.closest('button[data-move-id]');
     if (button && selectedGroup) {const item=equipmentById.get(selectedGroup.id);showMove(item,button.dataset.moveId);}
   });
   suggestions.addEventListener('click',event=>{const b=event.target.closest('button[data-equipment-id]'),item=b&&equipmentById.get(b.dataset.equipmentId);if(!item)return;hideSearchResults();setFilters(false);showItem(item,0,b.dataset.moveId);camera.focus(item.bounds);});
+  byId('map-cancel-backfill').addEventListener('click',()=>{
+    if(switchReturn){clearSwitch();mapIntent='browse';details.hidden=true;deselect();}
+    setMapRecordDay();renderSuggestions();onContextChange();window.EasyViewport.focus(search);
+  });
+  return Object.freeze({
+    setActive(value){active=Boolean(value);if(!active)gestures.reset();camera.setActive(active);},
+    state:()=>({mapRecordDay,mapIntent,switchReturn,switchContext}),
+    blocked:()=>gestures.blocked(),
+    clearScope(){clearSwitch();setMapRecordDay();},
+    clearDay(){setMapRecordDay();},
+    hideOverlays(){hideSearchResults();setFilters(false);},
+    closeOverlay(){if(!searchResults.hidden){hideSearchResults();return true;}if(!categoryFilters.hidden){setFilters(false);return true;}if(!details.hidden){closeDetails();return true;}return false;},
+    rememberBrowse(){if(active&&mapIntent==='browse'&&!mapRecordDay&&!switchReturn)browseState=captureBrowse();},
+    clearTransient:clearMapTransient,
+    browse(){clearSwitch();setMapRecordDay();restoreBrowse();},
+    locate(day,id,moveId){clearSwitch();clearMapTransient();mapIntent='locate';setMapRecordDay(day||'');const item=equipmentById.get(id);if(item){showItem(item,0,moveId);camera.focus(item.bounds);}else window.EasyViewport.focus(search,{scroll:false});},
+    switch(ctx,day){clearSwitch();clearMapTransient();mapIntent='switch';setMapRecordDay(day);switchReturn={...ctx,day};highlightSwitch(ctx);camera.reset();renderSuggestions();},
+    filter(category){clearSwitch();clearMapTransient();setMapRecordDay();chooseCategory(category);renderSuggestions();camera.reset();},
+    refreshContext(){if(selectedGroup&&!details.hidden)renderRecordContext(equipmentById.get(selectedGroup.id),selectedMoveId);if(active)renderSuggestions();},
+    capture(){return {mapRecordDay,mapIntent,browseState,switchReturn,switchContext,category:activeCategory,search:search.value,selectedId:details.hidden?'':selectedGroup?.id,selectedMoveId,camera:camera.capture()};},
+    restore(s,actor){
+      if(s.journal?.profileId!==actor)return;
+      setMapRecordDay(s.mapRecordDay&&s.mapRecordDay<training.today()?s.mapRecordDay:'');
+      if(typeof s.category==='string'&&categories.includes(s.category))chooseCategory(s.category);
+      if(typeof s.search==='string')search.value=s.search;
+      browseState=s.browseState||null;mapIntent=s.mapIntent==='locate'?'locate':'browse';
+      if(s.switchReturn?.profileId===actor&&s.switchReturn.journalDate===(mapRecordDay||training.today())){switchReturn=s.switchReturn;const fresh=switchValid(switchReturn);if(fresh){mapIntent='switch';highlightSwitch(fresh);}else switchReturn=null;}
+      const item=equipmentById.get(s.selectedId);if(item)showItem(item,0,s.selectedMoveId);
+      camera.restore(s.camera);renderSuggestions();
+    }
+  });
+  }
+  window.EasyMapPicker=Object.freeze({create,labelLayout,fitBounds,visualState,levelFor});
+})();
+(() => {
+  'use strict';
+  const byId=id=>document.getElementById(id),journal=byId('journal'),mapPanel=byId('map-panel');
+  const equipment=JSON.parse(byId('equipment-data').textContent).equipment.map(GymCatalog.annotate);
+  const equipmentById=new Map(equipment.map(item=>[item.id,item]));
+  const training={moves:item=>GymJournal.getSuggestedMoves(item),relation:(ctx,station,moveId)=>GymRecordCore.equipmentRelation(ctx,station,moveId),writing:()=>GymJournal.writing(),actor:()=>GymJournal.navigationState().profileId,today:()=>GymPlans.localDate(),switchContext:(...args)=>GymJournal.switchContext(...args),suggestions:()=>GymJournal.mapSuggestions(),context:(...args)=>GymJournal.equipmentContext(...args)};
+  const picker=window.EasyMapPicker.create({equipment,training,onPick:({item,moveId,day})=>{if(GymJournal.writing())return false;setView(true,item,moveId,day);picker.clearDay();return true;},onReturn:returnFromMap,onContextChange:updateNavigation});
+  GymJournal.mount({equipment:equipment.filter(item=>item.category!=='收纳'),element:journal});
+  // Navigation has an explicit view and reads journal business state, not form visibility.
+  let activeView='map';
+  function currentNavigation(){
+    const journalState=GymJournal.navigationState();
+    return {...journalState,...GymRecordCore.navigationModel({...journalState,view:activeView})};
+  }
+  function updateNavigation() {
+    const {pane,visible,recording,training,primary,title,back,backfillMode,journalDate}=currentNavigation();
+    const app=document.querySelector('.app');app.dataset.recording=String(recording);
+    document.querySelector('.view-switch').hidden=recording;
+    byId('journal-person-dock').hidden=!recording;
+    byId('easy-person-avatar').hidden=recording;byId('easy-person-menu').hidden=recording;
+    byId('easy-finish-recording').hidden=!recording;
+    byId('easy-training-tabs').hidden=!training||recording;byId('easy-training-today').setAttribute('aria-pressed',String(training&&pane==='log'));byId('view-map').hidden=!training||recording;byId('easy-map-back').hidden=!back;
+    app.dataset.primary=primary;
+    byId('easy-page-title').textContent=activeView==='map'&&picker.state().switchReturn?'更换器械':title;
+    const iso=GymPlans.localDate(),date=GymPlans.shortDate(iso)+' · '+GymPlans.dayNames[GymPlans.weekdayNumber(iso)];
+    byId('easy-page-subtitle').textContent=recording?(backfillMode?journalDate:''):!visible?'':training?date:'';
+    byId('easy-page-subtitle').hidden=!byId('easy-page-subtitle').textContent;
+    for(const [id,selected] of [['view-map',!visible],['view-journal',training],['view-plan',visible&&pane==='plan'],['view-data',visible&&['history','measurements'].includes(pane)],['view-health',visible&&pane==='health']]) byId(id).setAttribute('aria-pressed',String(selected));
+  }
+  let mapOrigin=null;
+  function setView(showJournal,item,moveId,recordDay,destination,restoreState){
+    if(GymJournal.writing())return;
+    if(showJournal&&destination&&!item&&activeView==='journal'&&GymJournal.navigationState().pane===destination&&!(destination==='log'&&GymJournal.navigationState().backfillMode))return;
+    if(!showJournal&&activeView==='journal'){mapOrigin=GymJournal.captureUpdateState();if(GymJournal.navigationState().recording||GymJournal.navigationState().backfillMode)GymJournal.finishRecording();}
+    if(showJournal&&activeView==='map')picker.rememberBrowse();
+    picker.hideOverlays();activeView=showJournal?'journal':'map';mapPanel.hidden=showJournal;journal.hidden=!showJournal;picker.setActive(!showJournal);
+    if(showJournal){
+      picker.clearScope();picker.clearTransient();if(!item)mapOrigin=null;
+      if(restoreState)GymJournal.restoreUpdateState(restoreState);
+      else{GymJournal.open(item,moveId,recordDay);if(destination)byId('journal-show-'+destination).click();}
+    }
+    updateNavigation();
+  }
+  journal.addEventListener('journal-pane',updateNavigation);
+  journal.addEventListener('journal-context',()=>{
+    const actor=GymJournal.navigationState().profileId,s=picker.state();
+    if(activeView==='map'&&mapOrigin&&mapOrigin.profileId!==actor){const scoped=Boolean(s.switchContext||s.mapRecordDay);mapOrigin={pane:mapOrigin.pane,profileId:actor};picker.clearScope();if(scoped)picker.clearTransient();}
+    else if(s.switchContext&&s.switchContext.profileId!==actor){picker.clearScope();picker.clearTransient();}
+    updateNavigation();picker.refreshContext();
+  });
+  byId('view-map').addEventListener('click',()=>{picker.clearScope();setView(false);picker.browse();updateNavigation();});
+  function returnFromMap(){
+    if(GymJournal.writing()||activeView!=='map')return false;
+    const origin=mapOrigin,previous=picker.state().switchReturn;mapOrigin=null;picker.clearScope();
+    if(previous){setView(true,undefined,undefined,undefined,'log');GymJournal.resumeSwitch(previous);}
+    else if(origin)setView(true,undefined,undefined,undefined,undefined,origin);
+    else setView(true,undefined,undefined,undefined,'log');
+    lastBack=0;return true;
+  }
+  function finishActiveRecording(){
+    if(GymJournal.writing()||!currentNavigation().recording)return false;
+    const origin=mapOrigin;mapOrigin=null;
+    if(!GymJournal.finishRecording())return false;
+    if(origin&&origin.profileId===GymJournal.navigationState().profileId)GymJournal.restoreUpdateState(origin);
+    lastBack=0;return true;
+  }
+  byId('easy-map-back').addEventListener('click',returnFromMap);
+  byId('easy-finish-recording').addEventListener('click',finishActiveRecording);
+  byId('easy-training-today').addEventListener('click',()=>{picker.clearDay();setView(true,undefined,undefined,undefined,'log');});
+  byId('view-journal').addEventListener('click', () => {
+    picker.clearDay();
+    setView(true,undefined,undefined,undefined,'log');
+  });
+  const primaryIds=[...document.querySelectorAll('.view-switch > button')].map(b=>b.id);
+  const swipeOrder=()=>{const nav=currentNavigation();if(nav.training)return ['easy-training-today','view-plan'];return primaryIds;};
+  const swipeIndex=()=>{const nav=currentNavigation();if(nav.training)return nav.pane==='plan'?1:0;return primaryIds.indexOf(nav.selectedTab);};
+  GymCatalog.attachSwipe?.(document.querySelector('.main'),{surface:journal,canStart:e=>!journal.hidden&&document.querySelector('.app').dataset.recording!=='true'&&!GymJournal.writing()&&!document.querySelector('dialog[open]')&&!e.target.closest('button,a,summary,input,textarea,select,[contenteditable],.journal-calendar,.journal-history-day,.plan-week-strip,.health-date-line,.journal-trend-content,.measure-chart,.details-moves,.journal-entry,.journal-sport-entry')&&!document.activeElement?.matches('input,textarea,select,[contenteditable]'),canHorizontal:dx=>{const order=swipeOrder(),idx=swipeIndex(),next=idx+(dx<0?1:-1);return next>=0&&next<order.length;},onHorizontal:delta=>{const order=swipeOrder(),next=swipeIndex()+delta;if(next>=0&&next<order.length){byId(order[next]).click();GymCatalog.animateSlide?.(journal,delta);}}});
+  byId('view-plan').addEventListener('click',()=>{picker.clearDay();setView(true,undefined,undefined,undefined,'plan');});
+  byId('view-data').addEventListener('click',()=>{if(activeView==='journal'&&['history','measurements'].includes(GymJournal.navigationState().pane))return;picker.clearDay();setView(true,undefined,undefined,undefined,'history');});
+  byId('view-health').addEventListener('click',()=>{
+    picker.clearDay();
+    setView(true,undefined,undefined,undefined,'health');
+  });
+  journal.addEventListener('pick-equipment',event=>{if(GymJournal.writing())return;setView(false);picker.locate(event.detail.day);updateNavigation();});
+  journal.addEventListener('switch-equipment',event=>{const {id,moveId,day}=event.detail,ctx=GymJournal.switchContext(moveId,id,day||GymPlans.localDate());if(!ctx||GymJournal.writing())return;setView(false);picker.switch(ctx,day);updateNavigation();});
+  journal.addEventListener('locate-equipment',event=>{if(!equipmentById.has(event.detail.id)||GymJournal.writing())return;setView(false);picker.locate(event.detail.day,event.detail.id,event.detail.moveId);updateNavigation();});
+  journal.addEventListener('filter-muscle',event=>{if(GymJournal.writing())return;setView(false);picker.filter(event.detail?.category??'');updateNavigation();});
   // The native shell can invoke the same single-step handler in a future signed APK.
   let lastBack=0;const openedDialogs=[];
   function syncDialogs(){for(let i=openedDialogs.length-1;i>=0;i--)if(!openedDialogs[i].open)openedDialogs.splice(i,1);for(const d of document.querySelectorAll('dialog[open]'))if(!openedDialogs.includes(d))openedDialogs.push(d);}
   new MutationObserver(syncDialogs).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open'],childList:true});
-  window.EasyProBack=()=>{syncDialogs();if(GymJournal.writing())return true;const active=document.activeElement;if(active?.matches('input:not([type=checkbox]):not([type=radio]),textarea,[contenteditable=true]')){active.blur();lastBack=0;return true;}const top=openedDialogs.at(-1);if(top){if(typeof top.requestCloseSafely==='function')void top.requestCloseSafely();else top.close();lastBack=0;return true;}if(currentNavigation().recording){finishActiveRecording();return true;}if(journal.hidden&&!searchResults.hidden){hideSearchResults();lastBack=0;return true;}if(journal.hidden&&!categoryFilters.hidden){setFilters(false);lastBack=0;return true;}if(journal.hidden&&!details.hidden){closeDetails();lastBack=0;return true;}if(journal.hidden){returnFromMap();return true;}if(GymJournal.navigationState().pane==='measurements'){GymJournal.returnFromMeasurements();lastBack=0;return true;}if(GymJournal.navigationState().pane!=='log'){byId('view-journal').click();lastBack=0;return true;}if(Date.now()-lastBack<1800)return false;lastBack=Date.now();const toast=document.createElement('div');toast.className='health-toast';toast.setAttribute('role','status');toast.textContent='再按一次退出';document.body.append(toast);setTimeout(()=>toast.remove(),1700);return true;};
+  window.EasyProBack=()=>{syncDialogs();if(GymJournal.writing())return true;const active=document.activeElement;if(active?.matches('input:not([type=checkbox]):not([type=radio]),textarea,[contenteditable=true]')){active.blur();lastBack=0;return true;}const top=openedDialogs.at(-1);if(top){if(typeof top.requestCloseSafely==='function')void top.requestCloseSafely();else top.close();lastBack=0;return true;}if(currentNavigation().recording){finishActiveRecording();return true;}if(journal.hidden&&picker.closeOverlay()){lastBack=0;return true;}if(journal.hidden){returnFromMap();return true;}if(GymJournal.navigationState().pane==='measurements'){GymJournal.returnFromMeasurements();lastBack=0;return true;}if(GymJournal.navigationState().pane!=='log'){byId('view-journal').click();lastBack=0;return true;}if(Date.now()-lastBack<1800)return false;lastBack=Date.now();const toast=document.createElement('div');toast.className='health-toast';toast.setAttribute('role','status');toast.textContent='再按一次退出';document.body.append(toast);setTimeout(()=>toast.remove(),1700);return true;};
   document.addEventListener('backbutton',()=>{if(!window.EasyProBack())navigator.app?.exitApp?.();});
   function armBack(){try{if(!history.state?.epBackGuard)history.pushState({...history.state,epBackGuard:true},'',location.href);}catch{}}
   document.addEventListener('pointerdown',armBack,{once:true,capture:true});document.addEventListener('keydown',armBack,{once:true,capture:true});
   window.addEventListener('popstate',()=>{if(history.state?.epBackGuard)return;if(window.EasyProBack())armBack();else history.back();});
   setView(true,undefined,undefined,undefined,'log');
   window.EasyProUpdateView={
-    capture(){return {map:activeView==='map',journal:GymJournal.captureUpdateState(),mapOrigin,mapRecordDay,mapIntent,browseState,switchReturn,switchContext,category:activeCategory,search:search.value,selectedId:details.hidden?'':selectedGroup?.id,selectedMoveId,camera:camera.capture()};},
-    restore(s){
-      if(!s)return;
-      if(s.map){
-        setView(false);const actor=GymJournal.navigationState().profileId;
-        if(s.mapOrigin?.profileId===actor)mapOrigin=s.mapOrigin;
-        if(s.journal?.profileId===actor){
-          setMapRecordDay(s.mapRecordDay&&s.mapRecordDay<GymPlans.localDate()?s.mapRecordDay:'');
-          if(typeof s.category==='string'&&categories.includes(s.category))chooseCategory(s.category);
-          if(typeof s.search==='string')search.value=s.search;
-          browseState=s.browseState||null;mapIntent=s.mapIntent==='locate'?'locate':'browse';
-          if(s.switchReturn?.profileId===actor&&s.switchReturn.journalDate===(mapRecordDay||GymPlans.localDate())){switchReturn=s.switchReturn;const fresh=switchValid(switchReturn);if(fresh){mapIntent='switch';highlightSwitch(fresh);}else switchReturn=null;}
-          const item=equipmentById.get(s.selectedId);if(item)showItem(item,0,s.selectedMoveId);
-          camera.restore(s.camera);renderSuggestions();
-        }
-      }else GymJournal.restoreUpdateState(s.journal);
-      updateNavigation();
-    },
-    blocked(){return mapPointers.size>0||GymJournal.updateBlocked();}
+    capture(){return {map:activeView==='map',journal:GymJournal.captureUpdateState(),mapOrigin,...picker.capture()};},
+    restore(s){if(!s)return;if(s.map){setView(false);const actor=GymJournal.navigationState().profileId;if(s.mapOrigin?.profileId===actor)mapOrigin=s.mapOrigin;picker.restore(s,actor);}else GymJournal.restoreUpdateState(s.journal);updateNavigation();},
+    blocked(){return picker.blocked()||GymJournal.updateBlocked();}
   };
   try{const raw=sessionStorage.getItem('easy-pro-update-view');if(raw){sessionStorage.removeItem('easy-pro-update-view');window.EasyProUpdateView.restore(JSON.parse(raw));}}catch{}
 })();

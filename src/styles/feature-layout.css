@@ -61,11 +61,7 @@
 @media(prefers-reduced-motion:reduce){.ep-delight-layer{display:none!important}}
 
 /* Contextual map: muted points remain interactive; outlines are not occupancy indicators. */
-.equipment.ep-switch-muted:not(.is-selected):not(:focus-visible){opacity:.48}
-.equipment.ep-switch-same:not(.is-selected){filter:drop-shadow(0 0 4px #3156c9)}
-.equipment.ep-switch-alt:not(.is-selected){filter:drop-shadow(0 0 4px #25876a)}
 
-.equipment.ep-switch-current{filter:drop-shadow(0 0 7px #3156c9)}
 
 /* 3.8.25: display density is independent of the source records. */
 #map-filter-toggle{min-width:44px;min-height:44px;display:grid;place-items:center}
@@ -73,8 +69,7 @@
 #category-filters[hidden]{display:none!important}
 #map-filter-count{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .ep-map-legend{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
-.ep-map-legend:before{content:'';width:9px;height:9px;border-radius:50%;background:#3156c9}
-.ep-map-legend.alt:before{background:#25876a}
+.ep-map-legend:before{content:'';width:9px;height:9px;border-radius:50%}
 .details-meta{align-items:baseline;gap:6px 10px}#details-title{margin:0}#details-id{;white-space:nowrap}
 #easy-page-subtitle[hidden]{display:none!important}
 @media(orientation:portrait){.map-card:has(>#details:not([hidden])){grid-template-rows:minmax(0,1fr) minmax(0,auto)}.map-card:has(#details-more[open]){grid-template-rows:minmax(0,1fr) minmax(0,1fr)}#details{max-height:45dvh}.map-panel[data-switching=true] #details{max-height:38dvh}}
@@ -82,6 +77,4 @@
 #journal-machine-feedback:empty,#journal-feedback:empty,#health-day-note:empty{display:none}
 
 /* Overview labels remain readable; inactive stations retain geometry and hit targets. */
-#map[data-detail-level=overview] .equipment.ep-switch-muted text{opacity:0}
-#map[data-detail-level=overview] #floor-plan text.ep-map-structure{opacity:0}
 

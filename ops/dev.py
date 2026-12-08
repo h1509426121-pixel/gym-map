@@ -149,7 +149,7 @@ def locate(root, literal, task):
 FOCUSED = {
     "typography": ("tests/design-foundation.test.mjs",),
     "icons": ("tests/icons.test.mjs",),
-    "map": ("tests/record-core.test.mjs", "tests/design-foundation.test.mjs"),
+    "map": ("tests/map-picker.test.mjs", "tests/record-core.test.mjs", "tests/design-foundation.test.mjs"),
     "training": ("tests/record-core.test.mjs",),
     "plan": ("tests/record-core.test.mjs",),
     "nutrition": ("tests/record-core.test.mjs",),
@@ -164,7 +164,7 @@ FOCUSED = {
 PRIMARY = {
     "typography": ("src/typography.css", "src/styles/typography-roles.css", "src/typography.js"),
     "icons": ("src/icons.js", "src/styles/icons.css", "src/index.html"),
-    "map": ("src/map.js", "src/map-catalog.js", "src/styles/feature-layout.css"),
+    "map": ("src/map.js", "src/styles/map.css", "src/map-catalog.js", "src/app-navigation.js"),
     "training": ("src/journal/daily-execution.js", "src/journal/recording-input.js", "src/record-core.js"),
     "plan": ("src/plans.js", "src/journal/daily-execution.js", "src/styles/journal-base.css"),
     "nutrition": ("src/journal/nutrition.js", "src/styles/journal-base.css", "src/record-core.js"),

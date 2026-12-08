@@ -278,16 +278,6 @@
   color: #694b15;
 }
 .map-backfill button { background: var(--surface); }
-.category-muted:not(.is-selected):not(:focus-visible) { opacity: .32; }
-#map-category-outline { pointer-events: none; }
-.category-outline {
-  fill: #acd7fb;
-  fill-opacity: .12;
-  stroke: #1265a9;
-  stroke-width: 2px;
-  vector-effect: non-scaling-stroke;
-}
-.related-outline { fill: none; stroke: #537aa1; stroke-width: 1.25px; stroke-dasharray: 4 3; }
 .result-location, .map-location {
   display: block;
   margin: 3px 0 0;
