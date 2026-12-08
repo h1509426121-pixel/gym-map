@@ -511,44 +511,23 @@
           <button class="journal-quiet" type="button" id="plan-close-editor">关闭</button>
         </div>
         <form class="journal-form" id="plan-editor-form">
-          <div class="measure-body-grid">
+          <div class="journal-field"><label for="plan-edit-title">训练主题</label><input id="plan-edit-title" type="text" maxlength="32" required></div>
+          <label class="plan-check-label"><input id="plan-edit-freeday" type="checkbox"> 自由日</label>
+          <details class="plan-add-more" id="plan-advanced"><summary>更多设置</summary>
             <div class="journal-field">
-              <label for="plan-edit-title">训练主题</label>
-              <input id="plan-edit-title" type="text" maxlength="32" required>
-            </div>
-            <div class="journal-field">
-              <label for="plan-edit-category">主练部位 <small>自动推荐</small></label>
+              <label for="plan-edit-category">主练部位</label>
               <select id="plan-edit-category">
                 ${categoryOptions.map(c => `<option value="${c}">${c === '休息' ? '自由 / 休息' : c}</option>`).join('')}
               </select>
             </div>
-          </div>
-          <div class="journal-field">
-            <label for="plan-edit-note">备注 <small>选填</small></label>
-            <textarea id="plan-edit-note" rows="2" maxlength="160"></textarea>
-          </div>
-          <label class="plan-check-label">
-            <input id="plan-edit-freeday" type="checkbox"> 自由日
-          </label>
+            <div class="journal-field"><label for="plan-edit-note">备注</label><textarea id="plan-edit-note" rows="2" maxlength="160"></textarea></div>
+            <div class="journal-field"><label for="plan-edit-add-group">新动作轮换方式</label><select id="plan-edit-add-group"><option value="shared">共同轮换</option><option value="solo">个人独立</option></select></div>
+          </details>
           <div id="plan-edit-moves-section" class="journal-form">
-            <div class="journal-field">
-              <label for="plan-edit-add-move">添加动作</label>
-              <div class="plan-add-move-grid">
-                <select id="plan-edit-add-move"></select>
-                <button class="journal-quiet" type="button" id="plan-edit-add-btn">添加</button>
-              </div>
-              <details class="plan-add-more"><summary>轮换方式</summary>
-                <select id="plan-edit-add-group" aria-label="轮换方式">
-                  <option value="shared">共同轮换</option>
-                  <option value="solo">个人独立</option>
-                </select>
-              </details>
-            </div>
             <div id="plan-edit-moves" class="plan-edit-moves"></div>
+            <select id="plan-edit-add-move" aria-label="添加动作"></select>
           </div>
-          <div class="journal-actions">
-            <button class="journal-primary" type="submit" id="plan-save-day" aria-label="保存此天计划">保存</button><button class="journal-quiet" type="button" id="plan-reset-day" aria-label="恢复当天推荐">恢复默认</button><button class="journal-quiet" type="button" id="plan-reset-template" aria-label="恢复整周默认计划" hidden>恢复整周</button>
-          </div>
+          <details class="plan-add-more"><summary>恢复推荐计划</summary><div class="journal-actions"><button class="journal-quiet" type="button" id="plan-reset-day" aria-label="恢复当天推荐">恢复当天</button><button class="journal-quiet" type="button" id="plan-reset-template" aria-label="恢复整周默认计划" hidden>恢复整周</button></div></details>
           <p class="journal-feedback" id="plan-editor-feedback" role="status"></p>
           <details class="journal-card plan-insight" id="plan-insight" hidden aria-labelledby="plan-insight-title">
             <summary id="plan-insight-title">${sharedOverview.title}</summary>
@@ -567,6 +546,7 @@
             </details>
           </details>
         </form>
+        <div class="plan-editor-footer"><button class="journal-primary" type="submit" form="plan-editor-form" id="plan-save-day" aria-label="保存此天计划">保存</button></div>
       </dialog>`;
 
     const get = id => element.querySelector('#' + id);
@@ -629,6 +609,13 @@
       container.append(card);
     }
 
+    function refreshAddOptions(){
+      const select=get('plan-edit-add-move'),seen=new Set(editingMoves.map(m=>canonicalMove(m.id)));
+      select.replaceChildren();const placeholder=node('option',null,'＋ 添加动作');placeholder.value='';placeholder.disabled=true;placeholder.hidden=true;select.append(placeholder);
+      for(const item of allMovements()){const id=canonicalMove(item.id);if(seen.has(id))continue;seen.add(id);const opt=node('option',null,item.name);opt.value=item.id;select.append(opt);}
+      select.value='';select.disabled=select.options.length===1;
+      window.EasyInteraction?.sync(select);
+    }
     function renderEditMoves() {
       const free = get('plan-edit-freeday').checked;
       get('plan-edit-moves-section').hidden = free;
@@ -641,15 +628,14 @@
       }
       editingMoves.forEach((move, idx) => {
         const row = node('div', 'plan-edit-move-row');
-        const tag = move.group === 'solo' ? '个人' : '共同';
-        row.append(node('strong', null, move.group==='solo'?`个人 · ${move.name}`:move.name));
+          row.append(node('strong', null, move.group==='solo'?`个人 · ${move.name}`:move.name));
         const target = node('input');
         target.type = 'text';
         target.maxLength = 40;
         target.placeholder = '次数或说明';
-        target.value = move.target ?? '';
+        target.value = targetSets(move)!=null?String(move.target??'').replace(/^\d+\s*组\s*[×xX·]?\s*/,''):String(move.target??'');
         target.dataset.editMoveIdx = String(idx);
-        const del = node('button', 'journal-quiet', '移除');
+        const del = node('button', 'ep-icon-button', '×');del.setAttribute('aria-label','移除'+move.name);
         del.type = 'button';
         del.dataset.removeMoveIdx = String(idx);
         const count=node('input');count.type='number';count.min='1';count.max='99';count.step='1';count.value=targetSets(move)??'';count.placeholder='组数';count.setAttribute('aria-label',move.name+'目标组数');count.dataset.editSetsIdx=String(idx);target.setAttribute('aria-label',move.name+'训练目标说明');row.append(count,target, del);
@@ -663,7 +649,7 @@
       const customDays = readCustomDays(profile.id);
       const dayPlan = getDayPlan(profile, customDays, selectedWeekday);
       editorContext={profileId:profile.id,weekday:selectedWeekday,expected:JSON.stringify(customDays?.[selectedWeekday]??null)};
-      get('plan-editor-title').textContent = `${profile.name} · 编辑${dayNames[selectedWeekday]}（今天起生效）`;
+      get('plan-editor-title').textContent = `编辑${dayNames[selectedWeekday]} · ${profile.name}`;
       get('plan-edit-title').value = dayPlan.title;
       categoryManual = false;
       get('plan-edit-category').value = categoryOptions.includes(dayPlan.category) ? dayPlan.category : '综合';
@@ -671,21 +657,12 @@
       get('plan-edit-freeday').checked = Boolean(dayPlan.isFreeDay);
       get('plan-editor-feedback').textContent = '';
 
-      const moveSelect = get('plan-edit-add-move');
-      moveSelect.replaceChildren();
-      const seen = new Set();
-      for (const item of allMovements()) {
-        if (seen.has(item.id)) continue;
-        seen.add(item.id);
-        const opt = node('option', null, item.code ? `${item.code} · ${item.name}` : item.name);
-        opt.value = item.id;
-        moveSelect.append(opt);
-      }
-
       editingMoves = dayPlan.moves.map(m => ({ ...m }));
+      get('plan-advanced').open=false;
+      refreshAddOptions();
       get('plan-edit-add-group').value = 'shared';
       renderEditMoves();
-      get('plan-editor').showModal();
+      initialEdit=editSignature();const editor=get('plan-editor');editor.showModal();get('plan-editor-form').scrollTop=0;
     }
 
     function render() {
@@ -697,7 +674,6 @@
       const weekDates = currentWeekDates(todayIso, localDate);
       const customDays = profile ? readCustomDays(profile.id) : null;
       const week = getWeekPlan(profile, customDays);
-      const progressByDow = profile ? weekProgress(profile.id, weekDates) : {};
 
       get('plan-focus-text').textContent = week.focusText;
       get('plan-insight').hidden=profileTemplateKey(profile)==='balanced';
@@ -705,8 +681,7 @@
       const strip = get('plan-week-strip');
       strip.replaceChildren();
       for (let w = 1; w <= 7; w++) {
-        const prog = progressByDow[w];
-        const dayItem = resolveDayPlan(profile,customDays,weekDates[w],todayIso);const status=planStatus(dayItem,prog,canonicalMove),done=status.complete;
+        const dayItem = resolveDayPlan(profile,customDays,weekDates[w],todayIso);
         const subText = muscleLabel(dayItem);
         const btn = node('button', 'plan-week-tab');
         btn.type = 'button';
@@ -714,9 +689,8 @@
         btn.dataset.weekday = String(w);
         btn.setAttribute('aria-selected', String(w === selectedWeekday));
         btn.dataset.today = String(w === todayDow);
-        btn.dataset.done = String(done);btn.dataset.status=done?'complete':dayItem.isFreeDay?'free':status.started?'partial':'pending';
-        btn.setAttribute('aria-label',dayNames[w]+'，'+subText+(w===todayDow?'，今天':'')+(done?'，已完成':dayItem.isFreeDay?'，自由日':status.started?'，已有记录':'，未开始'));
-        const dayLabel=node('span','plan-week-char',dayNames[w]);if(done)dayLabel.append(node('span','plan-week-recorded','✓'));else if(status.started&&!dayItem.isFreeDay)dayLabel.append(node('span','plan-week-recorded',''));btn.append(dayLabel);
+        btn.setAttribute('aria-label',dayNames[w]+'，'+subText+(w===todayDow?'，今天':''));
+        btn.append(node('span','plan-week-char',dayNames[w]));
         btn.append(node('small', 'plan-week-sub', subText));
         strip.append(btn);
       }
@@ -724,7 +698,7 @@
       const activeDate = weekDates[selectedWeekday];
       const active = resolveDayPlan(profile,customDays,activeDate,todayIso);
       const isToday = selectedWeekday === todayDow;
-      get('plan-day-meta').textContent = `${GymPlans.shortDate(activeDate)}${isToday ? ' · 今天' : ''}${active.historyBasis?' · '+active.historyBasis:''}`;
+      get('plan-day-meta').textContent = [isToday?'':GymPlans.shortDate(activeDate),active.historyBasis||''].filter(Boolean).join(' · ');get('plan-day-meta').hidden=!get('plan-day-meta').textContent;
       get('plan-day-title').textContent = displayTitle(active.title);
       const dayNote = active.isFreeDay ? '' : (active.note ?? '');
       get('plan-day-note').textContent = dayNote;
@@ -774,30 +748,40 @@
       onHorizontal: stepDay,
     });
     get('plan-edit-day').addEventListener('click', openEditor);
-    get('plan-close-editor').addEventListener('click', () => get('plan-editor').close());
+    let initialEdit='',closingEditor=false;
+    const editSignature=()=>JSON.stringify([get('plan-edit-title').value,get('plan-edit-category').value,get('plan-edit-note').value,get('plan-edit-freeday').checked,editingMoves]);
+    async function requestEditorClose(){
+      const editor=get('plan-editor');if(!editor.open||saving||closingEditor)return;
+      if(editSignature()===initialEdit){editor.close();return;}
+      const signature=editSignature(),ctx=editorContext;closingEditor=true;
+      try{if(await window.EasyInteraction.confirm('放弃尚未保存的计划修改？')&&editor.open&&editorContext===ctx&&editSignature()===signature)editor.close();}finally{closingEditor=false;}
+    }
+    get('plan-close-editor').addEventListener('click',requestEditorClose);
+    get('plan-editor').addEventListener('cancel',e=>{e.preventDefault();void requestEditorClose();});
+    get('plan-editor').requestCloseSafely=requestEditorClose;
     get('plan-edit-category').addEventListener('change', () => { categoryManual = true; });
     get('plan-edit-title').addEventListener('input', syncInferredCategory);
     get('plan-edit-freeday').addEventListener('change', () => { renderEditMoves(); syncInferredCategory(); });
-    get('plan-edit-add-btn').addEventListener('click', () => {
+    get('plan-edit-add-move').addEventListener('change', () => {
       const select = get('plan-edit-add-move');
       const id = select.value;
       const group = get('plan-edit-add-group').value || 'shared';
       const item = allMovements().find(entry => entry.id === id);
-      if (!item) return;
+      if (!item||editingMoves.some(m=>canonicalMove(m.id)===canonicalMove(id)))return;
       editingMoves.push({ id: item.id, name: item.name, target: '3 组 × 12 次', targetSets:3, group });
-      renderEditMoves();
+      refreshAddOptions();renderEditMoves();
       syncInferredCategory();
     });
     get('plan-edit-moves').addEventListener('input', event => {
-      const si=event.target.dataset.editSetsIdx;if(si!=null&&editingMoves[si]){editingMoves[si].targetSets=event.target.value===''?null:event.target.valueAsNumber;return;}
+      const si=event.target.dataset.editSetsIdx;if(si!=null&&editingMoves[si]){const m=editingMoves[si],v=String(m.target??'').replace(/^\d+\s*组\s*[×xX·]?\s*/,''),n=event.target.valueAsNumber;m.targetSets=Number.isInteger(n)&&n>=1&&n<=99?n:null;m.target=m.targetSets!=null?m.targetSets+' 组'+(v?' × '+v:''):v;return;}
       const idx = event.target.dataset.editMoveIdx;
-      if (idx != null && editingMoves[idx]) editingMoves[idx].target = event.target.value;
+      if (idx != null && editingMoves[idx]) {const m=editingMoves[idx],n=targetSets(m),v=event.target.value.trim();m.target=n!=null?n+' 组'+(v?' × '+v:''):v;}
     });
     get('plan-edit-moves').addEventListener('click', event => {
       const idx = event.target.dataset.removeMoveIdx;
       if (idx == null) return;
       editingMoves.splice(Number(idx), 1);
-      renderEditMoves();
+      refreshAddOptions();renderEditMoves();
       syncInferredCategory();
     });
     get('plan-editor-form').addEventListener('submit', async event => {

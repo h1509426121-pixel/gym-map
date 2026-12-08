@@ -184,11 +184,7 @@
       selection.append(svgElement('rect', { ...bounds, rx: 4, class: 'selection-outline' }));
     }
     byId('details-id').textContent = item.code;
-    const scope = byId('details-scope');
-    scope.hidden = true;
-    scope.textContent = scope.hidden ? '' : '关联动作';
     byId('details-title').textContent = GymCatalog.displayName(item);
-    byId('details-location').textContent = '';
     byId('details-name-status').hidden = item.nameStatus !== '待核';
     const storage = item.category === '收纳';
     const { visible, other } = categoryMovesFor(item);
@@ -260,7 +256,7 @@
     }
     const record = byId('record-equipment');
     record.hidden = storage;
-    record.textContent = '记录训练';
+    record.textContent = switchReturn?'使用此器械':switchContext&&move?'记录'+move.name:'记录训练';
     record.setAttribute('aria-label', move ? `记录${move.name}` : '记录训练');
     renderRecordContext(item,selectedMoveId);
   }
@@ -697,7 +693,7 @@
     chooseCategory('');
     setView(false);
     highlightSwitch(ctx);
-    hideSearchResults();showItem(item);camera.reset();
+    hideSearchResults();showItem(item);camera.focus(item.bounds);
     if (event.detail.moveId && movesFor.get(item.id).some(move => move.id === event.detail.moveId)) {
       showMove(item, event.detail.moveId);
     }
@@ -750,7 +746,7 @@
   let lastBack=0;const openedDialogs=[];
   function syncDialogs(){for(let i=openedDialogs.length-1;i>=0;i--)if(!openedDialogs[i].open)openedDialogs.splice(i,1);for(const d of document.querySelectorAll('dialog[open]'))if(!openedDialogs.includes(d))openedDialogs.push(d);}
   new MutationObserver(syncDialogs).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open'],childList:true});
-  window.EasyProBack=()=>{syncDialogs();if(GymJournal.writing())return true;const active=document.activeElement;if(active?.matches('input:not([type=checkbox]):not([type=radio]),textarea,[contenteditable=true]')){active.blur();lastBack=0;return true;}const top=openedDialogs.at(-1);if(top){top.close();lastBack=0;return true;}if(currentNavigation().recording){finishActiveRecording();return true;}if(journal.hidden&&!searchResults.hidden){hideSearchResults();lastBack=0;return true;}if(journal.hidden&&!categoryFilters.hidden){setFilters(false);lastBack=0;return true;}if(journal.hidden&&!details.hidden){closeDetails();lastBack=0;return true;}if(journal.hidden){returnFromMap();return true;}if(GymJournal.navigationState().pane==='measurements'){GymJournal.returnFromMeasurements();lastBack=0;return true;}if(GymJournal.navigationState().pane!=='log'){byId('view-journal').click();lastBack=0;return true;}if(Date.now()-lastBack<1800)return false;lastBack=Date.now();const toast=document.createElement('div');toast.className='health-toast';toast.setAttribute('role','status');toast.textContent='再按一次退出';document.body.append(toast);setTimeout(()=>toast.remove(),1700);return true;};
+  window.EasyProBack=()=>{syncDialogs();if(GymJournal.writing())return true;const active=document.activeElement;if(active?.matches('input:not([type=checkbox]):not([type=radio]),textarea,[contenteditable=true]')){active.blur();lastBack=0;return true;}const top=openedDialogs.at(-1);if(top){if(typeof top.requestCloseSafely==='function')void top.requestCloseSafely();else top.close();lastBack=0;return true;}if(currentNavigation().recording){finishActiveRecording();return true;}if(journal.hidden&&!searchResults.hidden){hideSearchResults();lastBack=0;return true;}if(journal.hidden&&!categoryFilters.hidden){setFilters(false);lastBack=0;return true;}if(journal.hidden&&!details.hidden){closeDetails();lastBack=0;return true;}if(journal.hidden){returnFromMap();return true;}if(GymJournal.navigationState().pane==='measurements'){GymJournal.returnFromMeasurements();lastBack=0;return true;}if(GymJournal.navigationState().pane!=='log'){byId('view-journal').click();lastBack=0;return true;}if(Date.now()-lastBack<1800)return false;lastBack=Date.now();const toast=document.createElement('div');toast.className='health-toast';toast.setAttribute('role','status');toast.textContent='再按一次退出';document.body.append(toast);setTimeout(()=>toast.remove(),1700);return true;};
   document.addEventListener('backbutton',()=>{if(!window.EasyProBack())navigator.app?.exitApp?.();});
   function armBack(){try{if(!history.state?.epBackGuard)history.pushState({...history.state,epBackGuard:true},'',location.href);}catch{}}
   document.addEventListener('pointerdown',armBack,{once:true,capture:true});document.addEventListener('keydown',armBack,{once:true,capture:true});

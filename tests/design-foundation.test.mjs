@@ -12,7 +12,7 @@ test('one canonical visual token system, no retired aliases',()=>{
   assert.doesNotMatch(css,/--ep-(?:space-[1-4]|radius|text|secondary|title|panel)(?![\w-])/);
 });
 test('high-frequency controls consume the shared touch target token',()=>{
-  for(const selector of ['.ep-warmup-btn','.ep-alt-switch','#journal-source-label','.measure-metric-select']){
+  for(const selector of ['.ep-warmup-bar','.ep-alt-switch','#journal-source-label','.measure-metric-select']){
     const definitions=css.split('\n').filter(line=>line.trimStart().startsWith(selector+'{'));
     assert.equal(definitions.length,1,selector+' base rule must be unique');
     const rule=definitions[0].split('}')[0];
