@@ -22,7 +22,7 @@ Only explicitly allowed source paths and deterministically generated artifacts c
 ```sh
 python3 ops/dev.py resume --publish
 ```
-Resume from the same pinned worktree. If an operation is ambiguous inspect refs/PR, do not start a second release. If main changed, re-review/rebase on current main in a fresh task after resolving conflicts; no force push. No background work is promised by this helper. Read CI's exact failing step; fix root cause rather than rerunning blindly. Successful PR tests remain mandatory, with exact merge-tree proof reuse already in CI.
+Before a commit, fix any failed local test and retry the same finish command with the same allowed paths; regenerated files and the single assigned version are tracked in the task receipt. After a commit, resume from the same pinned worktree. Test artifacts and Python caches are ignored, never staged. If an operation is ambiguous inspect refs/PR, do not start a second release. If main changed, re-review/rebase on current main in a fresh task after resolving conflicts; no force push. No background work is promised by this helper. Read CI's exact failing step; fix root cause rather than rerunning blindly. Successful PR tests remain mandatory, with exact merge-tree proof reuse already in CI.
 
 ## Task routing and scope
 - local: one clear UI domain, minimal edit. Read relevant contract + actual selector/function and tests only. Do not conduct another global audit.

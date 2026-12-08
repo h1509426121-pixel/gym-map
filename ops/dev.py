@@ -153,21 +153,38 @@ def status(root):
 def prepare(root, state, approved):
     require(git(root, "rev-parse", "HEAD") == state["base"], "Local commits exist; inspect task receipt before preparing.")
     require(fetch_heads(root)[0] == state["base"], "Main changed; re-review and resolve before submitting.")
+    approved = set(approved)
+    previous = state.get("approved")
+    if previous is not None:
+        require(set(previous) == approved, "Retry with the same --allow paths; inspect the receipt before changing scope.")
     before = changed(root)
-    validate_scope(before, approved)
+    retry = previous is not None
+    permitted = approved | ({VERSION_FILE} if state.get("auto_version") else set())
+    validate_scope(before, permitted)
     require(bool(before - GENERATED), "No source changes to submit.")
-    require(not before.intersection(GENERATED), "Generated artifacts already changed; inspect and regenerate from source before submitting.")
+    require(retry or not before.intersection(GENERATED), "Generated artifacts already changed; inspect before first prepare.")
     original = json.loads(git(root, "show", state["base"] + ":dist/version.json"))["version"]
     path = root / VERSION_FILE
     html = path.read_text(encoding="utf-8")
     matches = list(VERSION_RE.finditer(html))
-    require(len(matches) == 1 and matches[0].group(2) == original, "Do not manually bump version; the helper owns it.")
+    require(len(matches) == 1 and matches[0].group(2) in {original, state.get("auto_version")}, "Do not manually bump version; the helper owns it.")
+    state["approved"] = sorted(approved)
+    write_state(root, state)
+    # Rebuild at the original version on every attempt. A failed test never consumes another version.
+    html = VERSION_RE.sub(lambda m: m[1] + original + m[3], html)
+    if html != path.read_text(encoding="utf-8"):
+        path.write_text(html, encoding="utf-8")
     run(root, "node", "build.mjs", capture=False)
     if changed(root).intersection(PAYLOAD):
         new = next_version(original)
+        state["auto_version"] = new
+        write_state(root, state)
         path.write_text(VERSION_RE.sub(lambda m: m[1] + new + m[3], html), encoding="utf-8")
-        approved = set(approved) | {VERSION_FILE}
+        approved.add(VERSION_FILE)
         run(root, "node", "build.mjs", capture=False)
+    else:
+        state.pop("auto_version", None)
+        write_state(root, state)
     run(root, "bash", "ops/preflight.sh", capture=False)
     run(root, "node", "tests/mobile-smoke.mjs", capture=False)
     run(root, "node", "tests/scheme-c-ui.mjs", capture=False)
@@ -178,16 +195,17 @@ def prepare(root, state, approved):
 
 def ensure_pr(root, s, message):
     require(SHA.fullmatch(s.get("head", "")) and git(root, "rev-parse", "HEAD") == s["head"], "Pinned task commit changed.")
-    remote = git(root, "ls-remote", "--heads", "origin", "refs/heads/" + s["branch"])
-    if remote:
-        require(remote.split()[0] == s["head"], "Remote branch differs; never force push.")
-    else:
-        require(fetch_heads(root)[0] == s["base"], "Main changed before push.")
-        run(root, "git", "push", "origin", "HEAD:refs/heads/" + s["branch"], capture=False)
     def prs():
         return json.loads(run(root, "gh", "pr", "list", "--repo", REPO, "--head", s["branch"], "--state", "all", "--json", "number,headRefOid,baseRefName,state"))
     found = prs()
+    # A merged PR may have had its remote branch automatically deleted.
     if not found:
+        remote = git(root, "ls-remote", "--heads", "origin", "refs/heads/" + s["branch"])
+        if remote:
+            require(remote.split()[0] == s["head"], "Remote branch differs; never force push.")
+        else:
+            require(fetch_heads(root)[0] == s["base"], "Main changed before push.")
+            run(root, "git", "push", "origin", "HEAD:refs/heads/" + s["branch"], capture=False)
         require(fetch_heads(root)[0] == s["base"], "Main changed before PR creation.")
         run(root, "gh", "pr", "create", "--repo", REPO, "--base", "main", "--head", s["branch"],
             "--title", message, "--body", "Scoped development task. Local preflight and isolated browser suites completed. Full CI and exact public verification remain required.", capture=False)

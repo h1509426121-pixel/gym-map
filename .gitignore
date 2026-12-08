@@ -10,3 +10,6 @@
 *.p12
 *.sqlite*
 训练记录-*.csv
+/test-artifacts/
+__pycache__/
+*.pyc

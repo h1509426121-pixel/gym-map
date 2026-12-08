@@ -1,5 +1,7 @@
 import sys
 import unittest
+import tempfile
+import json
 from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ops"))
@@ -46,6 +48,31 @@ class DevelopmentContract(unittest.TestCase):
         for r in routes:
             for path in r["files"] + r["docs"] + r["tests"]:
                 self.assertTrue((ROOT / path).is_file(), path)
+
+    def test_prepare_retry_does_not_consume_a_new_version(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "src").mkdir()
+            index = root / dev.VERSION_FILE
+            index.write_text('<meta name="easy-pro-version" content="3.8.33">', encoding="utf-8")
+            s = {"base": "a" * 40, "approved": ["src/styles.css"], "auto_version": "3.8.33"}
+            def fake_git(root, *args):
+                if args[0] == "show":
+                    return json.dumps({"version": "3.8.32"})
+                return s["base"]
+            diffs = {"src/styles.css", "src/index.html", "dist/index.html"}
+            with patch.object(dev, "git", side_effect=fake_git), patch.object(dev, "fetch_heads", return_value=(s["base"], "c"*40)), patch.object(dev, "changed", return_value=diffs), patch.object(dev, "run"):
+                result = dev.prepare(root, s, {"src/styles.css"})
+                self.assertEqual(result, diffs)
+                self.assertEqual(s["auto_version"], "3.8.33")
+                self.assertIn('content="3.8.33"', index.read_text(encoding="utf-8"))
+    def test_resume_merged_pr_does_not_repush_deleted_branch(self):
+        s = {"base": "a"*40, "head": "b"*40, "branch": "dev/demo", "message": "Demo"}
+        result = [{"number": 7, "headRefOid": s["head"], "baseRefName": "main", "state": "MERGED"}]
+        with patch.object(dev, "git", return_value=s["head"]), patch.object(dev, "run", return_value=json.dumps(result)) as run, patch.object(dev, "write_state"), patch.object(dev, "fetch_heads") as fetch:
+            self.assertEqual(dev.ensure_pr(ROOT, s, "Demo")["pr"], 7)
+            fetch.assert_not_called()
+            self.assertEqual(run.call_count, 1)
 
 if __name__ == "__main__":
     unittest.main()
