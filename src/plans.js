@@ -505,25 +505,9 @@
           <details class="plan-note-panel"><summary>训练提示</summary><p class="plan-day-note" id="plan-day-note"></p></details>
         </div>
       </section>
-      <details class="journal-card plan-insight" id="plan-insight" hidden aria-labelledby="plan-insight-title">
-        <summary id="plan-insight-title">${sharedOverview.title}</summary>
-        <div id="plan-insight-copy" class="plan-insight-copy">
-          ${sharedOverview.paragraphs.map(text => `<p>${text}</p>`).join('')}
-        </div>
-        <details class="plan-rules-details">
-          <summary>查看个人重点、8 条统一训练规则与安全提示</summary>
-          <div class="plan-rules-body">
-            <p class="plan-focus-text" id="plan-focus-text"></p>
-            <ol class="plan-rules-list">
-              ${sharedOverview.rules.map(rule => `<li>${rule}</li>`).join('')}
-            </ol>
-            <p class="plan-safety-note">${sharedOverview.safetyNotice}</p>
-          </div>
-        </details>
-      </details>
       <dialog class="journal-picker journal-plan-dialog" id="plan-editor" aria-labelledby="plan-editor-title">
         <div class="journal-picker-head">
-          <h2 id="plan-editor-title">编辑当天计划</h2>
+          <h2 id="plan-editor-title">课表设置</h2>
           <button class="journal-quiet" type="button" id="plan-close-editor">关闭</button>
         </div>
         <form class="journal-form" id="plan-editor-form">
@@ -544,7 +528,7 @@
             <textarea id="plan-edit-note" rows="2" maxlength="160"></textarea>
           </div>
           <label class="plan-check-label">
-            <input id="plan-edit-freeday" type="checkbox"> 设为自由活动日（不预设动作，保留 3 个通用记录入口）
+            <input id="plan-edit-freeday" type="checkbox"> 设为自由活动日（不预设动作，可在今日训练自由添加）
           </label>
           <div id="plan-edit-moves-section" class="journal-form">
             <div class="journal-field">
@@ -564,6 +548,22 @@
             <button class="journal-primary" type="submit" id="plan-save-day">保存此天计划</button><button class="journal-quiet" type="button" id="plan-reset-day">恢复当天推荐</button><button class="journal-quiet" type="button" id="plan-reset-template" hidden>恢复整周默认</button>
           </div>
           <p class="journal-feedback" id="plan-editor-feedback" role="status"></p>
+          <details class="journal-card plan-insight" id="plan-insight" hidden aria-labelledby="plan-insight-title">
+            <summary id="plan-insight-title">${sharedOverview.title}</summary>
+            <div id="plan-insight-copy" class="plan-insight-copy">
+              ${sharedOverview.paragraphs.map(text => `<p>${text}</p>`).join('')}
+            </div>
+            <details class="plan-rules-details">
+              <summary>查看个人重点、8 条统一训练规则与安全提示</summary>
+              <div class="plan-rules-body">
+                <p class="plan-focus-text" id="plan-focus-text"></p>
+                <ol class="plan-rules-list">
+                  ${sharedOverview.rules.map(rule => `<li>${rule}</li>`).join('')}
+                </ol>
+                <p class="plan-safety-note">${sharedOverview.safetyNotice}</p>
+              </div>
+            </details>
+          </details>
         </form>
       </dialog>`;
 
@@ -713,7 +713,7 @@
       const movesBox = get('plan-moves-list');
       movesBox.replaceChildren();
       if (!active.isFreeDay && active.moves.length) {
-        for(const item of status.moves)appendMoveCard(movesBox,item.move,activeDate,item);
+        for(const move of active.moves)appendMoveCard(movesBox,move,activeDate);
       }
 
       const quickBox = get('plan-quick-actions');

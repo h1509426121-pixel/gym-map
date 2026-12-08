@@ -1792,6 +1792,10 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 .journal-entry .journal-setup select{flex:1;min-width:0;max-width:65%;min-height:38px;border:0;background:transparent;text-align:right;text-align-last:right;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
 .journal-entry{padding-bottom:16px}
 .ep-today-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:2px}
+.journal-day-head:not(:has(#journal-today-title:not([hidden]))):not(:has(#journal-log-date:not([hidden]))):not(:has(#journal-heading:not([hidden]))){margin:0}
+#journal-source-label{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;padding:2px 0;min-height:36px}
+.plan-more-actions>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--muted);font-size:var(--ep-meta-size);font-weight:600}
+.plan-more-actions>button{width:100%;min-height:44px;margin-top:4px}
 .measure-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .measure-metrics button{min-height:40px;padding:6px 4px;text-align:center}
 .ep-extra-action #journal-open-picker{min-height:44px;color:var(--accent-link);background:transparent}
@@ -4945,25 +4949,9 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
           <details class="plan-note-panel"><summary>训练提示</summary><p class="plan-day-note" id="plan-day-note"></p></details>
         </div>
       </section>
-      <details class="journal-card plan-insight" id="plan-insight" hidden aria-labelledby="plan-insight-title">
-        <summary id="plan-insight-title">${sharedOverview.title}</summary>
-        <div id="plan-insight-copy" class="plan-insight-copy">
-          ${sharedOverview.paragraphs.map(text => `<p>${text}</p>`).join('')}
-        </div>
-        <details class="plan-rules-details">
-          <summary>查看个人重点、8 条统一训练规则与安全提示</summary>
-          <div class="plan-rules-body">
-            <p class="plan-focus-text" id="plan-focus-text"></p>
-            <ol class="plan-rules-list">
-              ${sharedOverview.rules.map(rule => `<li>${rule}</li>`).join('')}
-            </ol>
-            <p class="plan-safety-note">${sharedOverview.safetyNotice}</p>
-          </div>
-        </details>
-      </details>
       <dialog class="journal-picker journal-plan-dialog" id="plan-editor" aria-labelledby="plan-editor-title">
         <div class="journal-picker-head">
-          <h2 id="plan-editor-title">编辑当天计划</h2>
+          <h2 id="plan-editor-title">课表设置</h2>
           <button class="journal-quiet" type="button" id="plan-close-editor">关闭</button>
         </div>
         <form class="journal-form" id="plan-editor-form">
@@ -4984,7 +4972,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
             <textarea id="plan-edit-note" rows="2" maxlength="160"></textarea>
           </div>
           <label class="plan-check-label">
-            <input id="plan-edit-freeday" type="checkbox"> 设为自由活动日（不预设动作，保留 3 个通用记录入口）
+            <input id="plan-edit-freeday" type="checkbox"> 设为自由活动日（不预设动作，可在今日训练自由添加）
           </label>
           <div id="plan-edit-moves-section" class="journal-form">
             <div class="journal-field">
@@ -5004,6 +4992,22 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
             <button class="journal-primary" type="submit" id="plan-save-day">保存此天计划</button><button class="journal-quiet" type="button" id="plan-reset-day">恢复当天推荐</button><button class="journal-quiet" type="button" id="plan-reset-template" hidden>恢复整周默认</button>
           </div>
           <p class="journal-feedback" id="plan-editor-feedback" role="status"></p>
+          <details class="journal-card plan-insight" id="plan-insight" hidden aria-labelledby="plan-insight-title">
+            <summary id="plan-insight-title">${sharedOverview.title}</summary>
+            <div id="plan-insight-copy" class="plan-insight-copy">
+              ${sharedOverview.paragraphs.map(text => `<p>${text}</p>`).join('')}
+            </div>
+            <details class="plan-rules-details">
+              <summary>查看个人重点、8 条统一训练规则与安全提示</summary>
+              <div class="plan-rules-body">
+                <p class="plan-focus-text" id="plan-focus-text"></p>
+                <ol class="plan-rules-list">
+                  ${sharedOverview.rules.map(rule => `<li>${rule}</li>`).join('')}
+                </ol>
+                <p class="plan-safety-note">${sharedOverview.safetyNotice}</p>
+              </div>
+            </details>
+          </details>
         </form>
       </dialog>`;
 
@@ -5153,7 +5157,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
       const movesBox = get('plan-moves-list');
       movesBox.replaceChildren();
       if (!active.isFreeDay && active.moves.length) {
-        for(const item of status.moves)appendMoveCard(movesBox,item.move,activeDate,item);
+        for(const move of active.moves)appendMoveCard(movesBox,move,activeDate);
       }
 
       const quickBox = get('plan-quick-actions');
