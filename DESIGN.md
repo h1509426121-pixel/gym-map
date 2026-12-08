@@ -58,3 +58,8 @@ Pantone 2027 Aqua Splash (14-4812) and WGSN/Coloro 2026 Transformative Teal (092
 ## 3.8.23 — Delight feedback
 - Training save success alone may trigger noninteractive animation (maximum 740ms); existing haptic/check retained. Ordinary random feedback 15% after two saves, 45s cooldown, varying effect. Milestones take priority, deduplicated per local day; edit/backfill/failed save never celebrate.
 - Use actual plan status transitions; compare only known same equipment, exercise, person, counting mode and repetitions. No guessed PRs for assisted/timed/unknown equipment. No points, streak pressure or manufactured training. Optional celebration toggle under Appearance, system reduced motion respected. No data/schema changes or dependencies.
+
+## 3.8.24 — map is the training switch
+- One existing map, one recording form. Planned map highlights current/same/curated substitutes; other points remain selectable. Single-action points enter the original recording form directly, multi-action points use the existing action choices. Ambiguous plan ownership has one choice dialog. Occupancy is not inferred.
+- Actual exercise, machine and weighing convention remain unchanged; optional set planMoveId identifies the selected target (null = intentional extra). Legacy records retain original allocation; one set can fulfill at most one plan slot. No schema version change or server migration. Same-day preference scoped by actor and original plan; compatible weight/draft remains equipment-specific. Historical editing and ordinary map browsing retain prior behavior.
+- Exact generated page, unit and mobile regression required; no physical-device claim before real acceptance.

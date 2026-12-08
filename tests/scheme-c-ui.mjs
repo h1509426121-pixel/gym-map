@@ -377,6 +377,23 @@ try{
      await locate.click();await page.locator('#map-panel').waitFor({state:'visible'});
      assert.equal(await page.locator('#map .is-selected').getAttribute('id'),'eq-15');
      assert.match(await page.locator('#details-title').textContent(),/坐姿腿弯举/);
+     assert.match(await page.locator('#map-filter-count').textContent(),/坐姿腿弯举/);
+     await page.locator('#map #eq-41').press('Enter');
+     await page.locator('#journal-set-form').waitFor({state:'visible'});
+     assert.match(await page.locator('#journal-entry-heading').textContent(),/俯卧腿弯举/);
+     assert.match(await page.locator('#journal-active-goal').textContent(),/归入 坐姿腿弯举 · 0\/4/);
+     if(await page.locator('#journal-weight').isEnabled())await page.locator('#journal-weight').fill('25');
+     await page.locator('#journal-reps').fill('12');
+     await page.locator('#journal-source-label').click();await page.locator('#map-panel').waitFor({state:'visible'});
+     await page.locator('#easy-map-back').click();await page.locator('#journal-set-form').waitFor({state:'visible'});
+     assert.match(await page.locator('#journal-entry-heading').textContent(),/俯卧腿弯举/);
+     assert.equal(await page.locator('#journal-reps').inputValue(),'12');
+     if(await page.locator('#journal-weight').isEnabled())assert.equal(await page.locator('#journal-weight').inputValue(),'25');
+     await page.locator('#journal-save-set').click();
+     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sets.some(s=>s.equipmentId==='eq-41'&&s.planMoveId==='preset:seated-leg-curl'));
+     assert.match(await page.locator('#journal-active-goal').textContent(),/归入 坐姿腿弯举 · 1\/4/);
+     await page.locator('#journal-undo').click();await page.waitForFunction(()=>!JSON.parse(localStorage.getItem('gym-map-training-v1')).sets.some(s=>s.equipmentId==='eq-41'&&s.planMoveId==='preset:seated-leg-curl'));
+     await leaveEntry(page);
      await page.locator('#view-journal').click();await page.locator('[data-clear-applied]').click();
     }
     const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')));

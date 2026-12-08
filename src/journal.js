@@ -2180,7 +2180,7 @@
           btn.setAttribute('aria-pressed',String(movementId===(aliases.get(x.move.id)??x.move.id)||movementId===(aliases.get(x.move.altId)??x.move.altId)));
           const complete=x.planned!==null&&x.done>=x.planned;row.dataset.complete=String(complete);
           const check=node('span','plan-move-mark',complete?'✓':'');check.setAttribute('aria-hidden','true');
-          const label=node('span','plan-move-label');let target=GymPlans.formatTarget(x.move);if(x.planned!==null)target=target.replace(/^\d+\s*组\s*[×xX·]?\s*/,'');if(x.move.altId)target=target.replace(/（可改[^（）]+）|\(可改[^()]+\)/g,'').trim();label.append(node('strong',null,x.move.name));if(target)label.append(node('small',null,target));if(x.actual!==x.done)label.append(node('small',null,'实记 '+x.actual+' 组'));
+          const label=node('span','plan-move-label');let target=GymPlans.formatTarget(x.move);if(x.planned!==null)target=target.replace(/^\d+\s*组\s*[×xX·]?\s*/,'');if(x.move.altId)target=target.replace(/（可改[^（）]+）|\(可改[^()]+\)/g,'').trim();label.append(node('strong',null,x.move.name));if(target)label.append(node('small',null,target));const pref=!backfillMode&&journalDate===localDate()?readConvenience()[smartPrefKey(x.move.id)]:null;if(pref&&points.has(pref.pointId)&&linkedMoves.get(pref.pointId)?.some(m=>canonicalExercise(m.id)===pref.moveId&&relation(x.move,m))&&(pref.pointId!==x.move.pointId||pref.moveId!==canonicalExercise(x.move.id)))label.append(node('small',null,'今日使用 · '+points.get(pref.pointId).code+' '+(movement(pref.moveId)?.name||'')));if(x.actual!==x.done)label.append(node('small',null,'实记 '+x.actual+' 组'));
           const point=planPointFor(x.move.id,x.move.pointId,journalDate,{fallbackFirst:true});
           
           btn.append(label,node('span','plan-move-count',x.planned!==null?x.done+' / '+x.planned:x.actual+' 组'),check);if(!complete)check.classList.add('ep-chevron');
@@ -2266,7 +2266,7 @@
       controls.reps.placeholder = timed ? '秒' : '12';
       for(const b of controls['set-form'].querySelectorAll('[data-adjust="reps"]'))b.setAttribute('aria-label',(b.dataset.direction==='1'?'增加':'减少')+(timed?'5秒':'次数'));
       controls['active-count'].textContent = '已记录 '+active.length+' 组';
-      const goal=item&&writable?activeGoal(movementId):null;get('active-goal').textContent=goal&&!backfillMode?(currentPlanBinding()&&currentPlanBinding()!==canonicalExercise(movementId)?'原计划 '+goal.done+'/'+goal.target+' 组':'目标 '+goal.target+' 组'):'';get('add-one').hidden=!goal||backfillMode||Boolean(selectedSet)||goal.done<goal.target||goal.target>=99;
+      const goal=item&&writable?activeGoal(movementId):null;get('active-goal').textContent=goal&&!backfillMode?(currentPlanBinding()&&currentPlanBinding()!==canonicalExercise(movementId)?'归入 '+(movement(goal.id)?.name||'原计划')+' · '+goal.done+'/'+goal.target+' 组':'目标 '+goal.target+' 组'):'';get('add-one').hidden=!goal||backfillMode||Boolean(selectedSet)||goal.done<goal.target||goal.target>=99;
       get('alt-switch').hidden=true; // one map switch replaces the separate alternate button.
       element.dataset.recording=String(Boolean(item&&writable));
       controls['edit-label'].hidden = !selectedSet;
@@ -2566,7 +2566,7 @@
     function edit(set) {
       if(isSaving()||!canRecord()||set.profileId!==profileId||!GymRecordCore.validDate(set.day)||set.day>localDate())return;showPane('log');journalDate=set.day;backfillMode=set.day<localDate();selectedSet=set;
       movementId = set.movementId;
-      sourceId = pointIdOf(set);
+      sourceId = pointIdOf(set);planLink=null;
       deleteId = null;
       lastSaved = null;
       freezeRecordContext();
@@ -3126,6 +3126,7 @@
         return;
       }
       const oldSet = selectedSet;
+      if(!oldSet&&ctx.planMoveId!==currentPlanBinding()){feedback('训练归属已变化，请重新打开动作。',true);return;}
       if(ctx.actorId!==profileId||ctx.localDate!==journalDate||ctx.mode!==(backfillMode?'backfill':'normal')||ctx.exerciseId!==movementId||ctx.equipmentId!==sourceId||ctx.editingSetId!==(oldSet?.id||null)||ctx.editingRevision!==(oldSet?.updatedAt||null)||(oldSet&&(oldSet.profileId!==ctx.actorId||oldSet.day!==ctx.localDate||oldSet.movementId!==ctx.exerciseId))){
         resetChoice();
         feedback('训练人、日期或动作已切换，请重新打开该组编辑。', true);
