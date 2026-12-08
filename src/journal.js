@@ -396,7 +396,7 @@
         </div>
         <div id="journal-day-moves" class="journal-day-moves" aria-label="当天已练动作" hidden></div>
         <section id="journal-plan-banner" class="journal-plan-banner" aria-label="当天训练计划" hidden></section>
-        <div class="ep-extra-action"><button class="journal-quiet ep-text-action" id="journal-open-picker" type="button" aria-haspopup="dialog"><span aria-hidden="true" class="ep-plus"></span>临时加练动作</button></div>
+        <div class="ep-extra-action"><button class="journal-quiet ep-text-action" id="journal-open-picker" type="button" aria-haspopup="dialog"><span aria-hidden="true" class="ep-plus"></span>添加动作</button></div>
         <section id="journal-sport-entry" class="journal-card journal-sport-entry" aria-labelledby="journal-sport-heading" hidden>
           <div class="journal-card-head">
             <div>
@@ -2019,7 +2019,7 @@
       if(open)chooseMovement(id,point||undefined);else renderLog();
     }
     function renderWarmup(day){
-      const box=get('warmup');box.hidden=Boolean(backfillMode||journalDate!==localDate()||movementId||sportContext||!canRecord());if(box.hidden)return;
+      const box=get('warmup');box.hidden=Boolean(day.isFreeDay||backfillMode||journalDate!==localDate()||movementId||sportContext||!canRecord());if(box.hidden)return;
       const descriptor=[day.title,day.category,...(day.moves||[]).map(m=>m.name)].join(' ');
       const lower=/臀|腿|倒蹬|提踵|深蹲|硬拉/.test(descriptor),upper=/胸|背|肩|臂|卧推|划船|下拉/.test(descriptor),core=/核心|腹|平板支撑|鸟狗/.test(descriptor);
       const key=JSON.stringify(['warmup-v1',profileId,journalDate]),done=readConvenience()[key]===true;
@@ -2067,11 +2067,10 @@
       if(backfillMode&&!movementId){const head=node('div','plan-banner-head');head.append(node('span','plan-banner-title',title.textContent));banner.append(head);}
       const plannedIds=new Set(plannedMoves.flatMap(m=>[m.id,m.altId].filter(Boolean).map(id=>aliases.get(id)??id)));
       const extras=[...dayGroups()].filter(([id])=>!plannedIds.has(aliases.get(id)??id));
-      const addExtraButton=(row,id,point)=>{if(backfillMode||journalDate!==localDate())return;const b=node('button','journal-quiet ep-add-group','＋ 加一组');b.type='button';b.dataset.addDailyGroup=id;b.dataset.addPoint=point||'';row.append(b);};
       const appendExtras=list=>{for(const [id,group] of extras){
         const row=node('div','plan-move-row'),btn=rowButton('', 'resumeMove',id),goal=activeGoal(id);row.dataset.complete=String(goal.done>=goal.target);
         btn.classList.add('plan-move-tile');btn.setAttribute('aria-pressed',String(id===movementId));const label=node('span','plan-move-label');label.append(node('strong',null,movementName(group.sample)),node('small',null,'计划外 · 已记录 '+group.sets.length+' 组'));btn.append(label,node('span','plan-move-count',goal.done+' / '+goal.target),node('span',goal.done>=goal.target?'plan-move-mark':'ep-chevron',goal.done>=goal.target?'✓':''));row.append(btn);
-        if(goal.done>=goal.target)addExtraButton(row,id,pointIdOf(group.sets.at(-1)??group.sample));list.append(row);
+        list.append(row);
       }};
       const sortRows=list=>{const rows=[...list.children];rows.sort((a,b)=>Number(a.dataset.complete==='true')-Number(b.dataset.complete==='true'));list.append(...rows);};
       if (plannedMoves.length) {
@@ -2105,7 +2104,6 @@
           if(complete){btn.setAttribute('aria-label',x.move.name+'，记录组数达到参考目标，'+x.done+'组');}
           row.append(btn);
           if(point){const map=node('button','journal-quiet plan-alternate plan-point-link');map.type='button';map.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>';map.dataset.locateToday=x.move.id;map.dataset.locatePoint=point.id;map.setAttribute('aria-label','在地图查看'+x.move.name);map.title=point.code??point.name;row.append(map);}
-          if(complete)addExtraButton(row,x.move.id,point?.id);
           return row;
         };
         if(movementId){
@@ -2193,8 +2191,8 @@
           const planned = (ep.isFreeDay ? [] : (ep.moves || []));
           const asMain = planned.find(m => canonicalExercise(m.id) === canonicalId && m.altId);
           const asAlt = !asMain && planned.find(m => m.altId && canonicalExercise(m.altId) === canonicalId);
-          if (asMain) altTarget = { id: asMain.altId, label: '改练 · ' + (asMain.altName || movement(asMain.altId)?.name || '替代动作').replace(/^(?:换用|改练|换|改)/, '') };
-          else if (asAlt) altTarget = { id: asAlt.id, label: '换回 · ' + asAlt.name };
+          if (asMain) altTarget = { id: asMain.altId, label: '替换动作 · ' + (asMain.altName || movement(asMain.altId)?.name || '替代动作').replace(/^(?:换用|改练|换|改)/, '') };
+          else if (asAlt) altTarget = { id: asAlt.id, label: '替换动作 · ' + asAlt.name };
         }
         altBtn.hidden = !altTarget;
         if (altTarget) {

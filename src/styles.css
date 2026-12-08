@@ -1692,6 +1692,8 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 .journal-entry .journal-setup select{flex:1;min-width:0;max-width:65%;min-height:38px;border:0;background:transparent;text-align:right;text-align-last:right;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
 .journal-entry{padding-bottom:16px}
 .ep-today-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:2px}
+.measure-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.measure-metrics button{min-height:40px;padding:6px 4px;text-align:center}
 .ep-extra-action #journal-open-picker{min-height:44px;color:var(--accent-link);background:transparent}
 .plan-move-row[data-complete=true] .plan-move-tile{color:var(--muted)}
 .plan-move-row[data-complete=true] .plan-move-label small{color:var(--muted)}

@@ -305,6 +305,7 @@ try{
     await ready(page,ROOT);await switchView(page,'plan');await page.locator('#plan-week-strip [data-weekday="1"]').click();
     assert.equal(await el('plan-moves-list').locator('button').count(),0,'weekly plan must be read-only');
     assert.equal(await el('plan-map-category').count(),0);assert.equal(await el('view-map').isVisible(),false);
+    await page.locator('.plan-more-actions > summary').click();
     await el('plan-apply-today').click();await el('journal-log').waitFor({state:'visible'});
     await el('journal-warmup').waitFor({state:'visible'});assert.equal(await el('journal-warmup').evaluate(d=>d.open),false);
     await el('journal-warmup-done').click();assert.equal(await el('journal-warmup').evaluate(d=>d.open),false);assert.match(await el('journal-warmup-summary').textContent(),/已完成/);

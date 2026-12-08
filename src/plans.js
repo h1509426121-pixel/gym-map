@@ -521,15 +521,6 @@
           </div>
         </details>
       </details>
-      <details class="journal-card plan-overview-card" aria-labelledby="plan-overview-heading">
-        <summary id="plan-overview-heading">模板管理</summary><div class="journal-card-head">
-          <div>
-            <p class="journal-history-meta" id="plan-overview-meta"></p>
-          </div>
-          <button class="journal-quiet" type="button" id="plan-reset-template" hidden>恢复默认计划</button>
-        </div>
-        <div id="plan-overview-list" class="plan-overview-list" hidden></div>
-      </details>
       <dialog class="journal-picker journal-plan-dialog" id="plan-editor" aria-labelledby="plan-editor-title">
         <div class="journal-picker-head">
           <h2 id="plan-editor-title">编辑当天计划</h2>
@@ -570,7 +561,7 @@
             <div id="plan-edit-moves" class="plan-edit-moves"></div>
           </div>
           <div class="journal-actions">
-            <button class="journal-primary" type="submit" id="plan-save-day">保存此天计划</button><button class="journal-quiet" type="button" id="plan-reset-day">恢复当天推荐</button>
+            <button class="journal-primary" type="submit" id="plan-save-day">保存此天计划</button><button class="journal-quiet" type="button" id="plan-reset-day">恢复当天推荐</button><button class="journal-quiet" type="button" id="plan-reset-template" hidden>恢复整周默认</button>
           </div>
           <p class="journal-feedback" id="plan-editor-feedback" role="status"></p>
         </form>
@@ -727,18 +718,19 @@
 
       const quickBox = get('plan-quick-actions');
       quickBox.replaceChildren();
-      if(canRecord()&&selectedWeekday!==todayDow){
-        const apply=node('button','journal-primary','应用'+dayNames[selectedWeekday]+'当前课表到今日');apply.type='button';apply.id='plan-apply-today';
-        const actorId=profile?.id, today=localDate(), day=cloneDay(getDayPlan(profile,customDays,selectedWeekday));
-        apply.addEventListener('click',()=>onApplyToday?.({actorId,today,sourceDate:activeDate,day}));
-        quickBox.append(apply);
+      quickBox.hidden = !(canRecord() && selectedWeekday !== todayDow);
+      if (canRecord() && selectedWeekday !== todayDow) {
+        const more = node('details', 'plan-more-actions');
+        more.append(node('summary', null, '更多操作'));
+        const apply = node('button', 'journal-quiet', '应用' + dayNames[selectedWeekday] + '当前课表到今日');
+        apply.type = 'button'; apply.id = 'plan-apply-today';
+        const actorId = profile?.id, today = localDate(), day = cloneDay(getDayPlan(profile, customDays, selectedWeekday));
+        apply.addEventListener('click', () => onApplyToday?.({ actorId, today, sourceDate: activeDate, day }));
+        more.append(apply);
+        quickBox.append(more);
       }
 
-      get('plan-overview-meta').textContent = `${profile?.name ?? '当前训练人'} · ${week.isCustom ? '已按天微调' : (profileTemplateKey(profile)==='balanced'?'通用模板（可按天修改）':'个人模板（可按天修改）')}`;
       get('plan-reset-template').hidden = !week.isCustom || !canRecord();
-      const overview = get('plan-overview-list');
-      overview.replaceChildren();
-
     }
 
     get('plan-week-strip').addEventListener('click', event => {
@@ -750,14 +742,6 @@
       followToday=selectedWeekday===weekdayNumber(localDate());
       render();
       GymCatalog.animateSlide?.(get('plan-day-body'), delta);
-    });
-    get('plan-overview-list').addEventListener('click', event => {
-      const btn = event.target.closest('[data-weekday]');
-      if (!btn) return;
-      selectedWeekday = Number(btn.dataset.weekday);
-      followToday=selectedWeekday===weekdayNumber(localDate());
-      render();
-      get('plan-day-title').focus({ preventScroll: true });
     });
     GymCatalog.attachSwipe?.(get('plan-week-strip'), {
       canStart: event => !event.target.closest('a, input, select'),

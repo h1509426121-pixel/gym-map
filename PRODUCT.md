@@ -59,3 +59,8 @@ Dated plan versions begin with observed pre-edit reference for elapsed current-w
 3.8.8 follow-up: undo context is scoped by actor/date and isolated by data domain. Asynchronous confirmation uses frozen actor/date/draft or record snapshot; prevents cross-person/date changes. Browser regression exercises actual unknown/zero nutrition, per-unit quantity restoration, independent meal/water undo, and cancelled draft reset. No automatic cloud-health or database migration.
 
 The plan sync serializer preserves revision kind and its exact per-date ID; readers also recognize a revision with an older type label by its validated ID and payload. The current-plan reset never removes dated revisions. Static regression forbids reintroduction of raw ancestor scroll and obsolete keyboard padding.
+
+## 3.8.19 — Home & training execution scope
+- Default entry is Today's Training (`log`). Completed movements stay quiet and sort to the bottom without interrupting active recording.
+- Today's Training and Weekly Plan share the same dated plan resolver and status calculator, with strict functional separation (no direct set recording, start CTA, or live execution counts in Weekly Plan; low-frequency rule/note/apply-other-day actions live in secondary disclosures or editor).
+- Keep all existing personal plans (`he`, `yu`, `balanced`), custom overrides, historical records, weight modes, equipment map, and schema-1 data structures intact.
