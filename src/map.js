@@ -117,6 +117,7 @@
       const scale = scaleFor(size);
       world.setAttribute('transform', `matrix(${scale} 0 0 ${scale} ${size.width / 2 - x * scale} ${size.height / 2 - y * scale})`);
       svg.dataset.detailLevel=scale/size.fit>=2.5?'near':'overview';
+      svg.dataset.labelDensity=scale<.45?'compact':'full';
     }
 
     function scheduleRender() {
