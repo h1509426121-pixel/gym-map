@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f3f5f9">
-  <meta name="easy-pro-version" content="3.8.32">
+  <meta name="easy-pro-version" content="3.8.33">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -315,7 +315,6 @@ window.EasyInteraction=(()=>{
   color: var(--ink);
   background: var(--app-bg);
   --surface: #f3f5f9;
-  --map-floor: #f3f5f9;
   --soft: #f1f2f5;
   --muted: #626670;
   --line: #dfe1e7;
@@ -479,8 +478,6 @@ h1{ margin: 0;;; }
 }
 #map { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; cursor: grab; }
 #map:active, #map:active .equipment { cursor: grabbing; }
-#map-selection { pointer-events: none; }
-.selection-outline { fill: var(--accent); fill-opacity: .08; stroke: var(--accent); stroke-width: 2.5px; vector-effect: non-scaling-stroke; }
 .map-controls {
   position: absolute;
   inset-inline-end: 6px;
@@ -867,16 +864,6 @@ h1{ margin: 0;;; }
   color: #694b15;
 }
 .map-backfill button { background: var(--surface); }
-.category-muted:not(.is-selected):not(:focus-visible) { opacity: .32; }
-#map-category-outline { pointer-events: none; }
-.category-outline {
-  fill: #acd7fb;
-  fill-opacity: .12;
-  stroke: #1265a9;
-  stroke-width: 2px;
-  vector-effect: non-scaling-stroke;
-}
-.related-outline { fill: none; stroke: #537aa1; stroke-width: 1.25px; stroke-dasharray: 4 3; }
 .result-location, .map-location {
   display: block;
   margin: 3px 0 0;
@@ -1126,7 +1113,7 @@ h1{ margin: 0;;; }
 @media(max-width:380px){.health-card{padding:12px}.health-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.health-date-line{gap:4px}.health-date-line button{padding-inline:8px}.health-meal-row{align-items:flex-start}}
 @media(min-width:720px){.health-card{padding:20px}.health-fields{column-gap:16px}.health-summary{grid-template-columns:repeat(3,minmax(0,1fr));gap:0 24px}}
 @media(prefers-color-scheme:dark){
-  :root:not([data-theme="light"]){color-scheme:dark;--ink:#eff0f3;--app-bg:#141517;--surface:#202226;--soft:#2a2d32;--muted:#b8bcc5;--line:#40444d;--accent:#4773fb;--accent-hover:#a4baff;--tint:#23345c;--danger:#ff929e;--map-floor:#f3f5f9}
+  :root:not([data-theme="light"]){color-scheme:dark;--ink:#eff0f3;--app-bg:#141517;--surface:#202226;--soft:#2a2d32;--muted:#b8bcc5;--line:#40444d;--accent:#4773fb;--accent-hover:#a4baff;--tint:#23345c;--danger:#ff929e}
   .view-switch,.journal-tabs{background:var(--soft)}
   .view-switch button,.category-filters button,.journal-last summary,.details-cue,.details-guide,.calendar-day,.plan-week-tab{color:var(--ink)}
   .journal-primary,.primary-button{background:#2461b9;color:#fff}
@@ -1137,7 +1124,6 @@ h1{ margin: 0;;; }
   .calendar-day[data-status="recorded"],.calendar-day[data-status="both"]{color:var(--accent)}
   .calendar-day[data-status="sport"]{background:#253d32;color:#b6e6ca}
   .plan-safety-note{color:#f4b4a4}
-  .map-card{background:#f3f5f9}
   .map-card .details-nav{color:var(--ink)}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
@@ -1960,11 +1946,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 @media(prefers-reduced-motion:reduce){.ep-delight-layer{display:none!important}}
 
 /* Contextual map: muted points remain interactive; outlines are not occupancy indicators. */
-.equipment.ep-switch-muted:not(.is-selected):not(:focus-visible){opacity:.48}
-.equipment.ep-switch-same:not(.is-selected){filter:drop-shadow(0 0 4px #3156c9)}
-.equipment.ep-switch-alt:not(.is-selected){filter:drop-shadow(0 0 4px #25876a)}
 
-.equipment.ep-switch-current{filter:drop-shadow(0 0 7px #3156c9)}
 
 /* 3.8.25: display density is independent of the source records. */
 #map-filter-toggle{min-width:44px;min-height:44px;display:grid;place-items:center}
@@ -1972,8 +1954,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 #category-filters[hidden]{display:none!important}
 #map-filter-count{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .ep-map-legend{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
-.ep-map-legend:before{content:'';width:9px;height:9px;border-radius:50%;background:#3156c9}
-.ep-map-legend.alt:before{background:#25876a}
+.ep-map-legend:before{content:'';width:9px;height:9px;border-radius:50%}
 .details-meta{align-items:baseline;gap:6px 10px}#details-title{margin:0}#details-id{;white-space:nowrap}
 #easy-page-subtitle[hidden]{display:none!important}
 @media(orientation:portrait){.map-card:has(>#details:not([hidden])){grid-template-rows:minmax(0,1fr) minmax(0,auto)}.map-card:has(#details-more[open]){grid-template-rows:minmax(0,1fr) minmax(0,1fr)}#details{max-height:45dvh}.map-panel[data-switching=true] #details{max-height:38dvh}}
@@ -1981,8 +1962,6 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 #journal-machine-feedback:empty,#journal-feedback:empty,#health-day-note:empty{display:none}
 
 /* Overview labels remain readable; inactive stations retain geometry and hit targets. */
-#map[data-detail-level=overview] .equipment.ep-switch-muted text{opacity:0}
-#map[data-detail-level=overview] #floor-plan text.ep-map-structure{opacity:0}
 
 /* One icon system: all interface glyph sizes are declared here. */
 :root{--ep-icon-detail:16px;--ep-icon-action:20px;--ep-icon-nav:24px}
@@ -2040,7 +2019,27 @@ html[data-ep-large-type=true] .map-card{min-height:55dvh}
 html[data-ep-large-type=true] .stage{min-height:40dvh}
 html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
 .health-chart,.journal-trend-chart{max-width:100%;min-width:0;overflow:visible}
-#map[data-label-density=compact] [data-map-text-role=auxiliary],#map[data-label-density=compact] [data-map-text-role=structure]{opacity:0}
+/* Map-only display contract. World geometry stays stable; screen-space labels are independently sized. */
+#map-panel{--map-canvas:#fcfdfd;--map-wall:#6b8190;--map-ink:#1b343c;--map-window:#3177a3;--map-mirror:#765ba1;--map-glass:#8cb9d0;--map-column:#dce5e9;--map-red-fill:#fae7e5;--map-red-line:#b64d4d;--map-wood-line:#896c42;--map-gold-line:#986422;--map-machine-fill:#d7e0e4;--map-machine-line:#657c89;--map-detail-fill:#f0f3f4;--map-detail-line:#98aab6;--map-neutral-fill:#edf2f5;--map-neutral-line:#8295a1;--map-green-line:#37896c;--map-entry-line:#377a64;--map-green-fill:#e3f2ec;--map-gold-fill:#fcf0d8;--map-red-accent:#ce5046;--map-soft-green:#edf6f1;--map-pale-green:#c5e3d5;--map-muted-line:#768996;--map-muted-ink:#526774;--map-focus:#005ac8;--map-floor:var(--map-canvas);--map-match:#3156c9;--map-alt:#076c46;--map-label-bg:#ffffff;--map-label-border:#c7d2db;--map-halo:#fcfdfd}
+:root[data-theme="dark"] #map-panel{--map-canvas:#161d27;--map-wall:#66788c;--map-ink:#e1eaf3;--map-window:#78a9cb;--map-mirror:#aa92ce;--map-glass:#466b80;--map-column:#354551;--map-red-fill:#502f36;--map-red-line:#e08b91;--map-wood-line:#c5a77b;--map-gold-line:#d2b477;--map-machine-fill:#33434e;--map-machine-line:#91a9bb;--map-detail-fill:#25313c;--map-detail-line:#6f8799;--map-neutral-fill:#283746;--map-neutral-line:#839aab;--map-green-line:#77b69e;--map-entry-line:#79ba9f;--map-green-fill:#274438;--map-gold-fill:#4b402b;--map-red-accent:#f0978e;--map-soft-green:#2c4039;--map-pale-green:#3e5e50;--map-muted-line:#778b9a;--map-muted-ink:#b4c6d4;--map-focus:#a4baff;--map-match:#a4baff;--map-alt:#66d3a5;--map-label-bg:#263443;--map-label-border:#516679;--map-halo:#161d27}
+@media(prefers-color-scheme:dark){:root[data-theme="system"] #map-panel{--map-canvas:#161d27;--map-wall:#66788c;--map-ink:#e1eaf3;--map-window:#78a9cb;--map-mirror:#aa92ce;--map-glass:#466b80;--map-column:#354551;--map-red-fill:#502f36;--map-red-line:#e08b91;--map-wood-line:#c5a77b;--map-gold-line:#d2b477;--map-machine-fill:#33434e;--map-machine-line:#91a9bb;--map-detail-fill:#25313c;--map-detail-line:#6f8799;--map-neutral-fill:#283746;--map-neutral-line:#839aab;--map-green-line:#77b69e;--map-entry-line:#79ba9f;--map-green-fill:#274438;--map-gold-fill:#4b402b;--map-red-accent:#f0978e;--map-soft-green:#2c4039;--map-pale-green:#3e5e50;--map-muted-line:#778b9a;--map-muted-ink:#b4c6d4;--map-focus:#a4baff;--map-match:#a4baff;--map-alt:#66d3a5;--map-label-bg:#263443;--map-label-border:#516679;--map-halo:#161d27}}
+#map-panel .map-card,#map-panel .stage{background:var(--map-floor)}
+#map[data-renderer=ready] #floor-plan text{display:none}
+#map-labels{pointer-events:none}
+#map-labels text{fill:var(--map-ink);font-family:var(--ep-font-family);font-weight:var(--ep-weight-medium);paint-order:stroke;stroke:var(--map-halo);stroke-width:2px;stroke-linejoin:round}
+#map-labels [data-map-label-role=selected] text,#map-labels [data-map-label-role=zone] text{font-weight:var(--ep-weight-semibold);stroke:none}
+#map-labels [data-map-label-role=code] text{font-variant-numeric:tabular-nums}
+.map-label-backdrop{fill:var(--map-label-bg);stroke:var(--map-label-border);stroke-width:1}
+#map-labels [data-map-label-role=selected] .map-label-backdrop{stroke:var(--map-match);stroke-width:1.5}
+#map .equipment[data-map-state=muted]:not(:focus-visible){opacity:.36}
+#map .equipment[data-map-state=same],#map .equipment[data-map-state=current]{filter:drop-shadow(0 0 2px var(--map-match))}
+#map .equipment[data-map-state=alt]{filter:drop-shadow(0 0 2px var(--map-alt))}
+#map-category-outline,#map-selection{pointer-events:none}
+.category-outline{fill:var(--map-match);fill-opacity:.1;stroke:var(--map-match);stroke-width:2px;vector-effect:non-scaling-stroke}
+.related-outline{fill:none;stroke:var(--map-match);stroke-width:1.25px;stroke-dasharray:4 3}
+.selection-outline{fill:var(--map-match);fill-opacity:.08;stroke:var(--map-match);stroke-width:2.5px;vector-effect:non-scaling-stroke}
+.ep-map-legend:before{background:var(--map-match)}
+.ep-map-legend.alt:before{background:var(--map-alt)}
   </style>
 </head>
 <body>
