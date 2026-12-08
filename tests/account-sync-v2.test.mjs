@@ -62,3 +62,31 @@ test('transport uses captured bearer token, not a later SDK session',async()=>{
  await transport(a,'easy_v2_pull',{});assert.equal(fetched,true);
  await assert.rejects(transport(a,'easy_v2_push',{}),/SESSION_CHANGED/);
 });
+
+test('lost push acknowledgment cannot cancel or rewrite a possibly committed create',async()=>{
+ const f=fixture();let committed,attempts=0;
+ const transport=async(owner,method,args)=>{
+  assert.equal(method,'easy_v2_push');
+  const op=args.p_ops[0];assert.equal(Object.hasOwn(op,'attempted'),false);
+  if(++attempts===1){committed=op;throw Error('response lost');}
+  assert.deepEqual(op,committed);
+  return {owner_id:owner,applied:[{kind:op.kind,item_id:op.item_id,seq:1}]};
+ };
+ let A=createAccountCache({...f,owner:a,transport});
+ await A.stage(item());
+ await assert.rejects(A.push(),/response lost/);
+ A.invalidate();A=createAccountCache({...f,owner:a,transport});
+ await assert.rejects(A.stage({...item(),deleted:true}),/SYNC_PENDING_RETRY/);
+ await assert.rejects(A.stage(item('same',60)),/SYNC_PENDING_RETRY/);
+ assert.equal((await A.inspect()).pending,1);
+ await A.push();assert.equal((await A.inspect()).pending,0);
+ await A.stage({...item(),deleted:true});assert.equal((await A.inspect()).pending,1);
+});
+test('cannot dispatch if delivery uncertainty was not persisted',async()=>{
+ const f=fixture();let failWrites=false,sent=0;
+ const storage={...f.storage,setItem(k,v){if(failWrites)throw Error('quota');f.storage.setItem(k,v);}};
+ const A=createAccountCache({...f,storage,owner:a,transport:async()=>{sent++;throw Error('unexpected');}});
+ await A.stage(item());failWrites=true;
+ await assert.rejects(A.push(),/quota/);
+ assert.equal(sent,0);assert.equal((await A.inspect()).pending,1);
+});
