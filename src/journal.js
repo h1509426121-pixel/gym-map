@@ -893,7 +893,7 @@
     const pointOf = entry => points.get(pointIdOf(entry));
     const priorSets = () => (indexedTraining().moves.get(JSON.stringify([profileId,movementId]))??emptyList).filter(set=>set.day<journalDate);
     const samePoint = set => pointIdOf(set) === sourceId;
-    const comparable = set => samePoint(set) && set.mode === controls.mode.value;
+    const comparable = set => samePoint(set) && set.mode === controls.mode.value && Boolean(set.perSide) === Boolean(movement(movementId)?.perSide);
     function lastDaySets(sets) {
       const lastDay = sets.reduce((latest, set) => set.day > latest ? set.day : latest, '');
       return sets.filter(set => set.day === lastDay);
