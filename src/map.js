@@ -208,7 +208,7 @@
   }
   function createCamera(){
     const {x:left,y:top,width,height}=floorPlan.viewBox.baseVal;
-    let zoom=1,referenceFit=0,lastWidth=0,lastHeight=0,x=left+width/2,y=top+height/2,frame=0;
+    let zoom=1,referenceFit=0,lastWidth=0,lastHeight=0,x=left+width/2,y=top+height/2,frame=0,pendingBounds=null;
     const clampZoom=z=>clamp(z,1,MAP_STYLE.maxZoom);
     function viewport(){
       const rect=svg.getBoundingClientRect(),c=controls.getBoundingClientRect();
@@ -238,11 +238,12 @@
       const size=viewport();if(size.width<=0||size.height<=0)return;
       const resized=Math.abs(size.width-lastWidth)>.5||Math.abs(size.height-lastHeight)>.5;
       if(resized){
-        referenceFit=size.fit;
+        // Overview follows the viewport; a zoomed camera keeps its world scale.
+        if(!referenceFit||zoom<=1.001)referenceFit=size.fit;
         constrain(size);
-        if(selectedGroup&&!details.hidden)keepVisible(equipmentById.get(selectedGroup.id)?.bounds,size);
         lastWidth=size.width;lastHeight=size.height;
       }
+      if(pendingBounds){const bounds=pendingBounds;pendingBounds=null;keepVisible(bounds,size);}
       const scale=scaleFor(size);
       svg.dataset.zoomed=String(zoom>1.001);controls.hidden=zoom<=1.001;
       world.setAttribute('transform','matrix('+scale+' 0 0 '+scale+' '+(size.width/2-x*scale)+' '+(size.height/2-y*scale)+')');
@@ -251,19 +252,20 @@
     function requestRender(){if(active&&!frame)frame=requestAnimationFrame(render);}
     const observer=new ResizeObserver(requestRender),themeObserver=new MutationObserver(requestRender);
     return {
-      setActive(value){if(value){observer.observe(svg);themeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-ep-large-type','style']});requestRender();}else{observer.disconnect();themeObserver.disconnect();if(frame)cancelAnimationFrame(frame);frame=0;}},
+      setActive(value){if(value){observer.observe(svg);themeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-ep-large-type','style']});requestRender();}else{observer.disconnect();themeObserver.disconnect();if(frame)cancelAnimationFrame(frame);frame=0;pendingBounds=null;}},
       requestRender,
       capture:()=>({x,y,zoom,referenceFit}),
-      restore(s){if(!s||![s.x,s.y,s.zoom].every(Number.isFinite))return;x=s.x;y=s.y;zoom=clampZoom(s.zoom);referenceFit=Number.isFinite(s.referenceFit)&&s.referenceFit>0?s.referenceFit:0;requestRender();},
+      restore(s){if(!s||![s.x,s.y,s.zoom].every(Number.isFinite))return;pendingBounds=null;x=s.x;y=s.y;zoom=clampZoom(s.zoom);referenceFit=Number.isFinite(s.referenceFit)&&s.referenceFit>0?s.referenceFit:0;requestRender();},
       isReady:()=>active&&svg.clientWidth>0&&svg.clientHeight>0,
       toLocal(clientX,clientY){const r=svg.getBoundingClientRect();return{x:clientX-r.left,y:clientY-r.top};},
       nearby(point){const s=viewport(),scale=scaleFor(s);return hitStation(equipment.filter(item=>byId(item.id).dataset.mapVisible!=='false'),{x:x+(point.x-s.width/2)/scale,y:y+(point.y-s.height/2)/scale},scale);},
-      panBy(dx,dy){const size=viewport(),scale=scaleFor(size);x-=dx/scale;y-=dy/scale;constrain(size);requestRender();},
-      zoomBetween(from,to,factor){const size=viewport(),scale=scaleFor(size),next=clampZoom(zoom*factor),nextScale=scale*next/zoom;x+=(from.x-size.width/2)/scale-(to.x-size.width/2)/nextScale;y+=(from.y-size.height/2)/scale-(to.y-size.height/2)/nextScale;zoom=next;constrain(size);requestRender();},
+      panBy(dx,dy){pendingBounds=null;const size=viewport(),scale=scaleFor(size);x-=dx/scale;y-=dy/scale;constrain(size);requestRender();},
+      zoomBetween(from,to,factor){pendingBounds=null;const size=viewport(),scale=scaleFor(size),next=clampZoom(zoom*factor),nextScale=scale*next/zoom;x+=(from.x-size.width/2)/scale-(to.x-size.width/2)/nextScale;y+=(from.y-size.height/2)/scale-(to.y-size.height/2)/nextScale;zoom=next;constrain(size);requestRender();},
       zoomBy(factor){const s=viewport(),center={x:s.width/2,y:s.height/2};this.zoomBetween(center,center,factor);},
       focus(bounds){const size=viewport();if(size.width<=0||size.height<=0)return;const base=scaleFor(size)/zoom,safe=safeArea(size),fitTarget=Math.min((safe.right-safe.left)*.92/bounds.width,(safe.bottom-safe.top)*.92/bounds.height)/base;zoom=clampZoom(Math.min(fitTarget,Math.max(zoom,3)));x=bounds.x+bounds.width/2;y=bounds.y+bounds.height/2;keepVisible(bounds,size);requestRender();},
-      ensureVisible(bounds){const size=viewport();keepVisible(bounds,size);requestRender();},
-      reset(){const s=viewport();referenceFit=s.width>0&&s.height>0?s.fit:0;zoom=1;x=left+width/2;y=top+height/2;requestRender();}
+      ensureVisible(bounds){pendingBounds=bounds;requestRender();},
+      cancelVisibility(){pendingBounds=null;},
+      reset(){pendingBounds=null;const s=viewport();referenceFit=s.width>0&&s.height>0?s.fit:0;zoom=1;x=left+width/2;y=top+height/2;requestRender();}
     };
   }
 
@@ -275,6 +277,7 @@
 
   function deselect() {
     if (!selectedGroup) return;
+    camera.cancelVisibility();
     selectedGroup.classList.remove('is-selected');
     selectedGroup.setAttribute('aria-pressed', 'false');
     selectedGroup = null;
@@ -295,7 +298,7 @@
     next.disabled = index < 0 || index >= items.length - 1;
   }
 
-  function showItem(item, slideDirection = 0, preferredMove = '') {
+  function showItem(item, slideDirection = 0, preferredMove = '', restoreCamera = false) {
     deselect();
     selectedGroup = byId(item.id);
     selectedGroup.classList.add('is-selected');
@@ -337,7 +340,7 @@
     showMove(item, visible.find(m=>m.id===preferredMove)?.id||visible.find(m=>m.id===switchReturn?.moveId)?.id||visible[0]?.id);
     updateDetailsPager(item);
     details.hidden = false;renderSuggestions();
-    requestAnimationFrame(()=>{if(active&&!details.hidden&&selectedGroup?.id===item.id)camera.ensureVisible(item.bounds);});
+    if(!restoreCamera)camera.ensureVisible(item.bounds);
     const content = details.querySelector('.details-content');
     content.scrollTop = 0;
     GymCatalog.animateSlide?.(content, slideDirection);
@@ -745,7 +748,7 @@
   function restoreBrowse(){
     clearMapTransient();
     if(browseState){const s=browseState;chooseCategory(s.category||'');search.value=s.search||'';
-      const item=equipmentById.get(s.selectedId);if(item)showItem(item,0,s.moveId);
+      const item=equipmentById.get(s.selectedId);if(item)showItem(item,0,s.moveId,true);
       renderSuggestions();camera.restore(s.camera);if(s.results)showSearchResults(true);else if(s.filters)setFilters(true);
     }else{renderSuggestions();camera.reset();}
   }
@@ -815,7 +818,7 @@
       if(typeof s.search==='string')search.value=s.search;
       browseState=s.browseState||null;mapIntent=s.mapIntent==='locate'?'locate':'browse';
       if(s.switchReturn?.profileId===actor&&s.switchReturn.journalDate===(mapRecordDay||training.today())){switchReturn=s.switchReturn;const fresh=switchValid(switchReturn);if(fresh){mapIntent='switch';highlightSwitch(fresh);}else switchReturn=null;}
-      const item=equipmentById.get(s.selectedId);if(item)showItem(item,0,s.selectedMoveId);
+      const item=equipmentById.get(s.selectedId);if(item)showItem(item,0,s.selectedMoveId,true);
       camera.restore(s.camera);renderSuggestions();
     }
   });

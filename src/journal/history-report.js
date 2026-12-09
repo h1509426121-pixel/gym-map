@@ -26,7 +26,9 @@
       return {days,sets,formal,unknown,warm,cats,improvements,start,last};
     }
     function growthLabel(g){const s=g.set,point=pointOf(s)?.code,condition=g.type==='duration'?'':g.type==='reps'?' · 同重量 '+g.basis+(s.mode==='plates'?' kg/侧':s.mode==='dumbbell'?' kg/只':' kg'):' · 同 '+g.basis+' 次'+(s.perSide?'/侧':'');return movementName(s)+(point?' · '+point:'')+' · '+(g.type==='assistance'?'助力 ':g.type==='duration'?'时长 ':g.type==='reps'?'次数 ':'重量 ')+g.from+' → '+g.to+g.unit+condition;}
+    let overviewSnapshot=null,overviewKey='',reportSnapshot=null,reportKey='',movementFilterSignature='';
     function renderDataOverview(){
+      const key=JSON.stringify([profileId,localDate(),venueId(),venueList().map(v=>[v.id,v.name])]);if(overviewSnapshot===data&&overviewKey===key)return;overviewSnapshot=data;overviewKey=key;
       const box=get('data-overview');box.replaceChildren();const end=localDate(),start=GymPlans.currentWeekDates(end,localDate)[1],all=personSets().filter(s=>s.day<=end),allSports=personSports().filter(s=>s.day<=end),sets=all.filter(s=>s.day>=start),sports=allSports.filter(s=>s.day>=start),days=(a,b)=>new Set([...a,...b].map(x=>x.day)).size;
       for(const [label,value,detail] of [['本周训练',days(sets,sports)+' 天',sets.length+' 组'],['累计训练',days(all,allSports)+' 天',all.length+' 组']]){const b=node('div','easy-week-stat');b.append(node('span','journal-history-meta',label),node('strong',null,value),node('small','journal-history-meta',detail));box.append(b);}
       const [yy,mm,dd]=end.split('-').map(Number),recentStart=localDate(new Date(yy,mm-1,dd-29)),growth=GymRecordCore.growthSummary(all,{start:recentStart,end,canonical:canonicalExercise,isTimed:timedSet});
@@ -34,6 +36,7 @@
       const weights=data.bodyStats.filter(x=>x.profileId===profileId&&x.day<=end&&Number.isFinite(x.weight)&&x.weight>0).sort((a,b)=>b.day.localeCompare(a.day));const b=node('button','journal-quiet ep-body-link');b.type='button';b.textContent='身体数据'+(weights.length?' · '+weights[0].weight+' kg':'');b.setAttribute('aria-label','查看或记录身体数据');b.addEventListener('click',()=>{showPane('measurements');measurements.render();});box.append(b);
     }
     function renderWeekReport(){
+      const key=JSON.stringify([profileId,person()?.name,localDate(),reportRange(),venueId(),venueList().map(v=>[v.id,v.name])]);if(reportSnapshot===data&&reportKey===key)return;reportSnapshot=data;reportKey=key;
       const box=get('week-report-content'),r=makeWeekReport();box.replaceChildren();
       if(!r){box.append(node('p','journal-history-meta','请选择有效日期范围，结束日期不能晚于今天。'));return;}
       box.append(node('p','journal-history-meta',r.start+' — '+r.last+' · '+(person()?.name||'未选训练人')));
@@ -53,9 +56,11 @@
       if (pane === 'history') {renderDataOverview();renderCalendar(entries, sports);renderWeekReport();health.render();}
       const availableMoves = new Map(entries.map(entry => [entry.movementId, movementName(entry)]));
       if (!availableMoves.has(historyMove)) historyMove = '';
-      controls['history-movement'].replaceChildren();
-      appendOption(controls['history-movement'], '', '全部动作');
-      for (const [id, name] of availableMoves) appendOption(controls['history-movement'], id, name);
+      const filterSignature=JSON.stringify([profileId,[...availableMoves]]);if(filterSignature!==movementFilterSignature){
+        movementFilterSignature=filterSignature;controls['history-movement'].replaceChildren();
+        appendOption(controls['history-movement'], '', '全部动作');
+        for (const [id, name] of availableMoves) appendOption(controls['history-movement'], id, name);
+      }
       controls['history-movement'].value = historyMove;
       controls['history-movement'].hidden = !availableMoves.size;
       const visibleGroups = visibleHistoryGroups();

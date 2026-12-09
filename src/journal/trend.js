@@ -1,8 +1,8 @@
     function trendSeries(movementId) {
       const series = new Map();
       for (const set of personSets()) {
-        if (set.movementId !== movementId || !weightTypes[set.mode]?.field || !Number.isFinite(set.weight)
-            || set.setType==='warmup' || /估计|待确认|待核/.test(set.note ?? '')) continue;
+        if (set.movementId !== movementId || set.day>localDate() || !weightTypes[set.mode]?.field || !Number.isFinite(set.weight)
+            || set.setType==='warmup' || /估计|待确认|待核|重量待补/.test(set.note ?? '')) continue;
         const point = set.equipmentId?pointOf(set):null;
         const key = JSON.stringify([set.equipmentId||null, set.mode, set.reps ?? null, Boolean(set.perSide)]);
         if (!series.has(key)) series.set(key, { point, mode: set.mode, reps: set.reps, perSide: set.perSide, days: new Map() });
@@ -21,7 +21,7 @@
         || second.records.at(-1).day.localeCompare(first.records.at(-1).day));
     }
 
-    function drawTrend(records, { unit = 'kg', value = set => set.weight, connectMissing=true } = {}) {
+    function drawTrend(records, { unit = 'kg', value = set => set.weight, connectMissing=true, connect=true } = {}) {
       const canvas=node('canvas','journal-trend-chart');
       canvas.setAttribute('aria-hidden','true');
       const times=records.map(set=>Date.parse(set.day)),span=times.at(-1)-times[0],weights=records.map(value);
@@ -42,7 +42,7 @@
         context.textAlign='left';context.fillText(axisDate(records[0].day),0,height-axis*.3);
         if(span){context.textAlign='right';context.fillText(axisDate(records.at(-1).day),right,height-axis*.3);}
         context.strokeStyle=accent;context.fillStyle=accent;context.lineWidth=2;
-        context.beginPath();coordinates.forEach(([x,y],index)=>index&&(connectMissing||times[index]-times[index-1]<=86400000)?context.lineTo(x,y):context.moveTo(x,y));context.stroke();
+        context.beginPath();coordinates.forEach(([x,y],index)=>index&&connect&&(connectMissing||times[index]-times[index-1]<=86400000)?context.lineTo(x,y):context.moveTo(x,y));context.stroke();
         for(const [x,y] of coordinates){context.beginPath();context.arc(x,y,2.5,0,Math.PI*2);context.fill();}
       });
       return canvas;
@@ -60,10 +60,15 @@
       content.replaceChildren();
       trendStep = null;
       if(timed){
-        const days=new Map();for(const s of personEntries())if(s.movementId===id&&s.setType!=='warmup'&&Number.isInteger(s.reps)&&s.reps>0&&!/估计|待确认|待核/.test(s.note??'')){if(!days.has(s.day)||days.get(s.day).reps<s.reps)days.set(s.day,s);}
-        const rows=[...days.values()].sort((a,b)=>a.day.localeCompare(b.day));
-        if(!rows.length)content.append(node('p','journal-empty','暂无时长记录'));
-        else{content.append(node('p','journal-trend-summary','最近 '+rows.at(-1).reps+' 秒 · 每日最长记录'),drawTrend(rows,{unit:'秒',value:s=>s.reps,connectMissing:false}));const list=node('ul','journal-set-list');for(const s of [...rows].reverse())list.append(node('li','journal-set',dateLabel(s.day)+' · '+setText(s)));content.append(list);}
+        const groups=new Map();for(const s of personEntries())if(s.movementId===id&&s.day<=localDate()&&s.setType!=='warmup'&&Number.isInteger(s.reps)&&s.reps>0&&!/估计|待确认|待核|重量待补/.test(s.note??'')){
+          const key=GymRecordCore.growthKey(s,canonicalExercise);if(!groups.has(key))groups.set(key,{sample:s,days:new Map()});const days=groups.get(key).days;if(!days.has(s.day)||days.get(s.day).reps<s.reps)days.set(s.day,s);
+        }
+        const series=[...groups.values()].map(g=>({...g,rows:[...g.days.values()].sort((a,b)=>a.day.localeCompare(b.day))})).sort((a,b)=>b.rows.at(-1).day.localeCompare(a.rows.at(-1).day));
+        if(!series.length)content.append(node('p','journal-empty','暂无时长记录'));
+        else{const filter=node('select'),plot=node('div');filter.setAttribute('aria-label','选择时长记录条件');series.forEach((g,i)=>appendOption(filter,String(i),(pointOf(g.sample)?.code??'未标器械')+' · '+(weightTypes[g.sample.mode]?.name??'未知计重')+(g.sample.perSide?' · 每侧':'')));
+          const render=()=>{const {rows}=series[Number(filter.value)];const comparable=rows.every(s=>GymRecordCore.growthEligible(s,{timed:true}));plot.replaceChildren(node('p','journal-trend-summary','最近 '+rows.at(-1).reps+' 秒 · '+(comparable?'同条件每日最长记录':'条件未确认，仅查看记录')),drawTrend(rows,{unit:'秒',value:s=>s.reps,connectMissing:false,connect:comparable}));const list=node('ul','journal-set-list');for(const s of [...rows].reverse())list.append(node('li','journal-set',dateLabel(s.day)+' · '+setText(s)));plot.append(list);};
+          if(series.length>1){filter.addEventListener('change',render);content.append(filter);}content.append(plot);render();}
+
         modal.showModal();return;
       }
       const series = trendSeries(id);
@@ -89,10 +94,10 @@
           summary = delta === 0 ? `同样做 ${reps} 次，${weightTypes[mode].name}与上次相同。`
             : `同样做 ${reps} 次，${weightTypes[mode].name}比上次${delta > 0 ? '多' : '少'} ${Math.abs(delta)} kg。`;
         } else if (!comparable) {
-          summary = '器械或次数未标注，曲线仅供查看记录。';
+          summary = '条件未确认，仅显示原始记录点，不比较进步。';
         }
         const caption = mode === 'assisted' ? '每日最低助力 · 同次数下助力越低越难' : '每日最高记录重量';
-        plot.replaceChildren(node('p', 'journal-trend-summary', summary), node('p', 'journal-history-meta', caption), drawTrend(records));
+        plot.replaceChildren(node('p', 'journal-trend-summary', summary), node('p', 'journal-history-meta', caption), drawTrend(records,{connect:comparable}));
         const list = node('ul', 'journal-set-list');
         for (const set of [...records].reverse()) {
           list.append(node('li', 'journal-set', `${dateLabel(set.day)} · ${setText(set)}`));

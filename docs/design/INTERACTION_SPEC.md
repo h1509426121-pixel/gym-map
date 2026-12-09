@@ -37,3 +37,8 @@ Every UI change must review this contract, test affected normal/error/undo/empty
 
 ## Local mapless venues
 - Venue choice is a low-frequency device preference in Settings. Original map IDs and movement IDs stay unchanged; mapless training uses the same record editor. Custom equipment is identified by an immutable venue-scoped ID in the existing equipmentId field. Unknown equipment is explicitly marked and cannot provide weight prefill, comparable history or growth evidence. Never infer identity by matching names across venues. Local catalogue metadata is included in device backup/restore; cross-device catalogue synchronization is outside this release. Missing metadata on another device must not relabel the record as a mapped station.
+
+## Stable refresh ownership (PR5)
+- Camera alone owns center, scale and pending explicit selection visibility. Restore cancels deferred framing; pan and zoom supersede pending framing. A resize must not automatically recenter on the selected apparatus. Keep zoomed world scale during incidental layout changes; overview still fits the full floor.
+- Nutrition has a single visible feedback surface per active pane; unchanged derived content keeps its DOM and focus. Meal list and review charts refresh only when their actual inputs change. Do not change recorded values, targets or undo ownership.
+- Overview/report reuse the same in-memory snapshot on date/filter-only interactions. Trend series preserve person, canonical movement, exact equipment, mode, side and comparison basis. Unconfirmed conditions may show recorded points but no comparison line or improvement claim. Timed series never combine different conditions into one daily maximum.
