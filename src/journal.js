@@ -526,7 +526,7 @@
             <button class="journal-quiet" id="journal-calendar-next" type="button" aria-label="下个月">@@icon:chevron-right:action@@</button>
           </div>
           <div id="journal-calendar-days" class="journal-calendar-days" role="group" aria-label="按日查看训练记录"></div>
-          <p class="journal-calendar-legend"><span>● 力量训练</span><span class="legend-sport">◆ 其它运动</span><span>灰 · 无记录</span></p>
+          <p class="journal-calendar-legend"><span>● 力量训练</span><span class="legend-sport">◆ 其他运动</span></p>
         </section></details>
         <div class="journal-card-head journal-history-day">
           <p class="journal-history-meta" id="journal-summary" aria-live="polite"></p>

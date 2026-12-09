@@ -5,7 +5,6 @@
 .ep-icon[data-size=nav]{width:var(--ep-icon-nav);height:var(--ep-icon-nav)}
 #easy-close-settings,#journal-calendar-prev,#journal-calendar-next,#health-prev,#health-next,.journal-step{min-width:var(--ep-tap);min-height:var(--ep-tap);display:inline-flex;align-items:center;justify-content:center}
 #journal-source-label:disabled{color:var(--muted)}
-.plan-move-row .plan-move-tile:has(>.ep-icon[data-ep-icon=check]){grid-template-columns:minmax(0,1fr) auto var(--ep-icon-detail)}
 .plan-move-tile>.ep-icon[data-ep-icon=check]{color:var(--color-success);justify-self:center}
 .ep-choice-option>.ep-icon{color:var(--accent-link)}
 .ep-food-menu>summary,.ep-person-actions>summary{min-width:var(--ep-tap);min-height:var(--ep-tap);display:grid;place-items:center}

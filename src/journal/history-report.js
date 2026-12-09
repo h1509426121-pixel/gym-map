@@ -62,15 +62,15 @@
       const dateSelected = !calendarMonth || historyDate.startsWith(calendarMonth);
       const sportsOnDay = dateSelected && !historyMove ? historySports() : [];
       const count = visibleGroups.reduce((total, [, group]) => total + group.sets.length, 0);
-      const sportSummary = sportsOnDay.length ? ` · ${sportsOnDay.length} 项其它运动` : '';
+      const sportSummary = sportsOnDay.length ? `${sportsOnDay.length} 项其他运动` : '';
       controls.summary.textContent = dateSelected
-        ? `${dateLabel(historyDate)} · ${visibleGroups.length} 个动作 · ${count} 组${sportSummary}${historyMove ? ' · 当前筛选' : ''}`
+        ? [dateLabel(historyDate),count?`${visibleGroups.length} 个动作 · ${count} 组`:'',sportSummary,historyMove?'当前筛选':''].filter(Boolean).join(' · ')
         : '请选择日期';
       const openGroups=new Set([...controls.history.querySelectorAll('details[data-history-group][open]')].map(d=>d.dataset.historyGroup));
       controls.history.replaceChildren();
       if (dateSelected && !visibleGroups.length && !sportsOnDay.length) {
-        const empty = historyMove ? '暂无匹配记录' : '暂无记录';
-        controls.history.append(node('p', 'journal-empty', empty));
+        const empty = historyMove ? '没有匹配记录' : '这一天还没有训练记录。';
+        controls.history.append(node('p', 'journal-empty', empty));if(historyMove){const clear=node('button','journal-quiet','清除筛选');clear.type='button';clear.addEventListener('click',()=>{controls['history-movement'].value='';controls['history-movement'].dispatchEvent(new Event('change',{bubbles:true}));});controls.history.append(clear);}
       }
       for (const [id, group] of visibleGroups) {
         const section = node('details', 'journal-history-group history-fold');section.dataset.historyGroup=id;section.open=openGroups.has(id)||group.sets.some(s=>s.id===deleteId);
