@@ -24,3 +24,5 @@ The role registry in typography-roles.json binds high-frequency selectors to siz
 
 ## Coordinate typography and large text
 Chart labels use the semantic axis role at rendered width, system fonts, theme colors and DPR-scaled Canvas backing pixels. Floorplan labels have explicit code/area/name/structure/auxiliary roles and retain authored coordinate sizes to protect geometry; low-priority structural and auxiliary annotations hide at very small map scale. Coordinate units are not CSS pixels. Large-text flow activates at a 24 CSS px root font. This is a web adaptation, not a claim of native Dynamic Type support. Recovery pages remain independently readable by design.
+
+- Map overview labels use regular weight, a common small-size ceiling, measured width and semantic wrapping (坐姿 / 腿弯举, 站姿 / 侧平举); no mechanical single-character breaks or mandatory codes. At fit-to-floor scale the physical width may limit readability: use existing zoom and full-name search, not distorted text or arbitrary rearrangement. Reading-scale labels may reveal the full catalog name.

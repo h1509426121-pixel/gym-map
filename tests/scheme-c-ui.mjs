@@ -483,13 +483,16 @@ try{
     const labels=[...layer.querySelectorAll('g[data-map-label-id]')].map(g=>({id:g.dataset.mapLabelId,name:g.querySelector('[data-map-line=name]')?.textContent,code:g.querySelector('[data-map-line=code]')?.textContent,font:parseFloat(g.querySelector('text').getAttribute('font-size'))}));
     return {level:map.dataset.detailLevel,labels,matrixScale:m.a,legacyVisible:getComputedStyle(document.querySelector('#architecture')).display,redrawVisible:getComputedStyle(document.querySelector('#map-orientation')).display,states:[...map.querySelectorAll('.equipment')].every(g=>!!g.dataset.mapState),theme:getComputedStyle(document.getElementById('map-panel')).getPropertyValue('--map-canvas').trim()};
    });
-   let s=await snapshot();assert.equal(s.level,'overview');assert.equal(s.legacyVisible,'none');assert.ok(s.states);assert.equal(s.labels.length,49,'full overview must identify every station');assert.notEqual(s.redrawVisible,'none');
-   assert.ok(s.labels.every(l=>l.name&&l.code&&l.font>0&&!/区$/.test(l.id)));assert.equal(new Set(s.labels.map(l=>l.id)).size,49);assert.ok(Math.abs(s.matrixScale-1)<.02);
+   let s=await snapshot();assert.equal(s.level,'overview');assert.equal(s.legacyVisible,'none');assert.ok(s.states);assert.equal(s.labels.length,42,'overview labels only identification-critical stations');assert.notEqual(s.redrawVisible,'none');
+   assert.ok(s.labels.every(l=>l.name&&!l.code&&l.font>0&&!/区$/.test(l.id)));assert.equal(new Set(s.labels.map(l=>l.id)).size,42);
+   for(const id of ['eq-33a','eq-33b','eq-33c']){assert.equal(await page.locator('#'+id).isVisible(),false,'bench hidden by default: '+id);assert.equal(await page.locator('#'+id).getAttribute('tabindex'),'-1');}
+   for(const id of ['eq-30a','eq-30b','eq-r01','eq-32']){assert.equal(await page.locator('#'+id+' [data-map-symbol]').count(),1);assert.ok(!s.labels.some(l=>l.id===id));}
+   await page.locator('#search').fill('牧师凳');await page.locator('#search-results button[data-equipment-id="eq-33b"]').click();assert.equal(await page.locator('#eq-33b').isVisible(),true);await page.locator('#close-details').click();assert.equal(await page.locator('#eq-33b').isVisible(),false,'bench hidden again after details close');await page.locator('#search').fill('');await page.locator('#reset-map').click();await page.locator('#map-controls').waitFor({state:'hidden'});assert.ok(Math.abs(s.matrixScale-1)<.02);
    assert.equal(await page.locator('#map-controls').isVisible(),false);
     await page.locator('#map-filter-toggle').click();await page.locator('#map-zoom-start').click();
     for(let i=0;i<3;i++)await page.locator('#zoom-in').click();
    await page.waitForFunction(()=>document.getElementById('map').dataset.detailLevel!=='overview');
-   s=await snapshot();assert.ok(s.labels.length>0&&s.labels.every(l=>l.name&&l.code&&l.font>0));assert.ok(s.labels.some(l=>l.font>=12),'reading zoom has readable names');
+   s=await snapshot();assert.ok(s.labels.length>0&&s.labels.every(l=>l.name&&!l.code&&l.font>0));assert.ok(s.labels.some(l=>l.font>=12),'reading zoom has readable names');
    await page.locator('#search').fill('室内侧杠铃卧推架');await page.locator('#search-results button[data-equipment-id="eq-29"]').click();
    await page.waitForFunction(()=>document.querySelector('#map .is-selected')?.dataset.mapState==='selected');
    await page.waitForFunction(()=>document.querySelector('#map-labels [data-map-label-role=selected]'));
