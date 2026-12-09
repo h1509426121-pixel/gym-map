@@ -153,3 +153,28 @@ test('local venue and equipment metadata restore supplements missing identities 
  const result=core.planDeviceRestore(text,key=>key===k?JSON.stringify({[v]:{name:'Existing'}}):null);
  const merged=JSON.parse(result.changes.get(k));assert.equal(merged[v].name,'Existing');assert.equal(merged[g].name,'Press');assert.equal(merged['active-venue-v1'],undefined);
 });
+
+test('device restore rechecks the exact plan after consent; no stale overwrite or queue replay',()=>{
+ const reg=core.storageRegistry,key=reg.convenience,k=JSON.stringify(['water-capacity','a']);
+ const text=JSON.stringify({format:'easy-pro-device-backup',version:1,values:{[key]:JSON.stringify({[k]:350}),[reg.theme]:'dark',[reg.training]:JSON.stringify({sets:[row],_syncOutbox:{a:{kind:'set'}}}),[reg.syncQueue]:JSON.stringify({a:{kind:'set'}})}});
+ const map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
+ const p=core.planDeviceRestore(text,storage.getItem);
+ map.set(reg.theme,'light');
+ assert.throws(()=>core.applyDeviceRestore(text,storage,p.changes),/变化/);
+ assert.equal(map.get(reg.theme),'light');assert.equal(map.has(key),false);
+ core.applyDeviceRestore(text,storage,core.planDeviceRestore(text,storage.getItem).changes);
+ assert.equal(JSON.parse(map.get(key))[k],350);assert.equal(map.has(reg.training),false);assert.equal(map.has(reg.syncQueue),false);
+});
+test('device restore rolls back only its own writes on quota failure',()=>{
+ const reg=core.storageRegistry,k=JSON.stringify(['water-capacity','a']);
+ const text=JSON.stringify({format:'easy-pro-device-backup',version:1,values:{[reg.convenience]:JSON.stringify({[k]:350}),[reg.theme]:'dark'}});
+ const map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>{if(k===reg.theme)throw Error('quota');map.set(k,v);},removeItem:k=>map.delete(k)};
+ assert.throws(()=>core.applyDeviceRestore(text,storage,core.planDeviceRestore(text,storage.getItem).changes),/撤回/);
+ assert.equal(map.size,0);
+ map.set(reg.convenience,'[]');assert.throws(()=>core.planDeviceRestore(text,storage.getItem),/格式/);assert.equal(map.get(reg.convenience),'[]');
+});
+test('pending evidence retains both sources even when operation keys collide',()=>{
+ const a={kind:'set',item_id:'x',deleted:false,payload:{weight:20}},b={kind:'set',item_id:'x',deleted:true};
+ const rows=core.pendingBackupEntries({_syncOutbox:{same:b}},{same:a});
+ assert.equal(rows.length,2);assert.equal(rows[0].source,'legacy-queue');assert.equal(rows[0].payload.weight,20);assert.equal(rows[1].source,'durable-outbox');assert.equal(rows[1].deleted,true);
+});

@@ -283,7 +283,7 @@
       }
     }
     if(own(values,key)){
-      const source=incoming(key),current=readJson(key)??{},merged=object(current)?{...current}:{};if(!object(source))throw Error('器械设置格式有误');
+      const source=incoming(key),current=readJson(key)??{};if(!object(source)||!object(current))throw Error('器械设置格式有误，已保留原数据');const merged={...current};
       let convenienceAdded=0;
       for(const [k,v] of Object.entries(source)){
         let parts;try{parts=JSON.parse(k);}catch{continue;}
@@ -314,5 +314,21 @@
     if(own(values,storageRegistry.syncQueue)){const q=incoming(storageRegistry.syncQueue);if(object(q))pending+=Object.keys(q).length;}
     return {changes,healthCount,settingsCount,draftCount,skipped,training,pending};
   }
-  window.GymRecordCore=Object.freeze({venueEquipment,venuePreference,setReference,equipmentRelation,growthEligible,growthKey,growthDelta,growthSummary,delightMilestones,sportContext,sportDraftKey,sportContextError,writeSport,shouldSyncPassively,validDate,context,draftKey,recordError,setOperation,sportOperation,bodyOperation,writeSet,readDraftRows,trainingProgress,navigationModel,mealProjection,mealChange,manualNutrition,sameContext,isPlanVersion,planEntryType,storageRegistry,collectDeviceBackup,planDeviceRestore});
+  // Device-only restore: preview again after consent, compare raw inputs, read back writes.
+  // localStorage has no cross-tab transaction; never deliberately overwrite a changed key.
+  function applyDeviceRestore(text,storage,expectedChanges){
+    const observed=new Map(),read=k=>{const value=storage.getItem(k);if(observed.has(k)&&observed.get(k)!==value)throw Error('本机数据已变化，请重新检查');observed.set(k,value);return value;};
+    const p=planDeviceRestore(text,read),signature=x=>JSON.stringify([...x.entries()].sort((a,b)=>a[0].localeCompare(b[0])));
+    if(signature(p.changes)!==signature(expectedChanges))throw Error('本机数据已变化，请重新检查');
+    const written=[];
+    try{
+      for(const [k,v] of observed)if(storage.getItem(k)!==v)throw Error('本机数据已变化，请重新检查');
+      for(const [k,v] of p.changes){const old=observed.get(k);if(storage.getItem(k)!==old)throw Error('本机数据已变化，请重新检查');storage.setItem(k,v);written.push([k,old,v]);if(storage.getItem(k)!==v)throw Error('写入校验失败');}
+      return p;
+    }catch(e){let rollbackOk=true;for(const [k,old,v] of written.reverse()){try{if(storage.getItem(k)!==v){rollbackOk=false;continue;}if(old===null)storage.removeItem(k);else storage.setItem(k,old);if(storage.getItem(k)!==old)rollbackOk=false;}catch{rollbackOk=false;}}throw Error(rollbackOk?'恢复未完成，已撤回本次可确认写入；请保留原备份。':'恢复未完成，部分写入状态无法确认；请保留页面及原备份，先核对本机数据。');}
+  }
+  function pendingBackupEntries(training,queue){
+    const result=[];for(const [source,ops] of [['legacy-queue',queue],['durable-outbox',training?._syncOutbox]]){if(ops==null)continue;if(typeof ops!=='object'||Array.isArray(ops))throw Error('待同步数据格式异常');for(const [key,op] of Object.entries(ops)){if(!op||typeof op!=='object'||Array.isArray(op))throw Error('待同步操作格式异常');result.push({source,key,kind:op.kind,item_id:op.item_id,deleted:!!op.deleted,payload:op.deleted?null:op.payload});}}return result;
+  }
+  window.GymRecordCore=Object.freeze({applyDeviceRestore,pendingBackupEntries,venueEquipment,venuePreference,setReference,equipmentRelation,growthEligible,growthKey,growthDelta,growthSummary,delightMilestones,sportContext,sportDraftKey,sportContextError,writeSport,shouldSyncPassively,validDate,context,draftKey,recordError,setOperation,sportOperation,bodyOperation,writeSet,readDraftRows,trainingProgress,navigationModel,mealProjection,mealChange,manualNutrition,sameContext,isPlanVersion,planEntryType,storageRegistry,collectDeviceBackup,planDeviceRestore});
 })();

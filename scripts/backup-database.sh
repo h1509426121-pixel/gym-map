@@ -19,7 +19,7 @@ umask 077
 [[ "$EASY_BACKUP_DIR" = /* && -d "$EASY_BACKUP_DIR" && -f "$EASY_BACKUP_DIR/.easy-pro-backup-target" ]] || {
   echo "Backup target missing or not explicitly initialized" >&2; exit 1;
 }
-for cmd in pg_dump age sha256sum mktemp date mv psql; do
+for cmd in pg_dump age sha256sum mktemp date mv psql python3; do
   command -v "$cmd" >/dev/null || { echo "Missing $cmd" >&2; exit 1; }
 done
 # Connect with TLS verification, use the session/direct endpoint (not transaction pooler).
@@ -45,11 +45,14 @@ pg_dump --format=custom --compress=6 --lock-wait-timeout=10s |
   sha256sum database.dump.age manifest.txt > SHA256SUMS
   sha256sum -c SHA256SUMS
 )
+# Independently validate the encrypted package before publication. No restore claim.
+python3 "$(dirname -- "$0")/verify-backup.py" --package "$work" >/dev/null
 # Publish only complete encrypted packages; unique target names avoid overwrite.
 final="$EASY_BACKUP_DIR/easy-pro-$stamp-${work##*.}"
 [[ ! -e "$final" ]]
 mv -- "$work" "$final"
 trap - EXIT
+python3 "$(dirname -- "$0")/verify-backup.py" --target "$EASY_BACKUP_DIR"
 printf 'Encrypted backup written: %s\n' "$final"
 # Recovery drill (isolated disposable PostgreSQL/Supabase environment):
 # 1. sha256sum -c SHA256SUMS
