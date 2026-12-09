@@ -50,19 +50,20 @@
 #health-basis{font-size:var(--ep-small-size);line-height:var(--ep-leading-body)}
 @media(max-width:380px){.health-card{padding:12px}.health-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.health-date-line{gap:4px}.health-date-line button{padding-inline:8px}.health-meal-row{align-items:flex-start}}
 @media(min-width:720px){.health-card{padding:20px}.health-fields{column-gap:16px}.health-summary{grid-template-columns:repeat(3,minmax(0,1fr));gap:0 24px}}
+:root[data-theme="dark"] .journal-feedback[data-state="success"],:root[data-theme="dark"] .journal-history-sports h3{color:#99d6b4}
+:root[data-theme="dark"] .calendar-day[data-status="sport"]{background:#253d32;color:#b6e6ca}
+:root[data-theme="dark"] .plan-safety-note{color:#f4b4a4}
 @media(prefers-color-scheme:dark){
-  :root:not([data-theme="light"]){color-scheme:dark;--ink:#eff0f3;--app-bg:#141517;--surface:#202226;--soft:#2a2d32;--muted:#b8bcc5;--line:#40444d;--accent:#4773fb;--accent-hover:#a4baff;--tint:#23345c;--danger:#ff929e}
-  .view-switch,.journal-tabs{background:var(--soft)}
-  .view-switch button,.category-filters button,.journal-last summary,.details-cue,.details-guide,.calendar-day,.plan-week-tab{color:var(--ink)}
-  .journal-primary,.primary-button{background:#2461b9;color:#fff}
-  .journal-primary:not(:disabled):hover,.primary-button:not(:disabled):hover{background:#1f55a6}
-  .journal-picker-choice,.map-backfill button{background:var(--surface)}
-  .journal-feedback[data-state="success"],.journal-history-sports h3{color:#99d6b4}
-  .journal-day-sports,.journal-plan-banner,.plan-day-progress{background:var(--soft);border-color:var(--line);color:var(--ink)}
-  .calendar-day[data-status="recorded"],.calendar-day[data-status="both"]{color:var(--accent)}
-  .calendar-day[data-status="sport"]{background:#253d32;color:#b6e6ca}
-  .plan-safety-note{color:#f4b4a4}
-  .map-card .details-nav{color:var(--ink)}
+  :root[data-theme="system"]{color-scheme:dark;--ink:#eff0f3;--app-bg:#141517;--surface:#202226;--soft:#2a2d32;--muted:#b8bcc5;--line:#40444d;--accent:#4773fb;--accent-hover:#a4baff;--tint:#23345c;--danger:#ff929e}
+  :root[data-theme="system"] .view-switch,:root[data-theme="system"] .journal-tabs{background:var(--soft)}
+  :root[data-theme="system"] .view-switch button,:root[data-theme="system"] .category-filters button,:root[data-theme="system"] .journal-last summary,:root[data-theme="system"] .details-cue,:root[data-theme="system"] .details-guide,:root[data-theme="system"] .calendar-day,:root[data-theme="system"] .plan-week-tab{color:var(--ink)}
+  :root[data-theme="system"] .journal-picker-choice,:root[data-theme="system"] .map-backfill button{background:var(--surface)}
+  :root[data-theme="system"] .journal-feedback[data-state="success"],:root[data-theme="system"] .journal-history-sports h3{color:#99d6b4}
+  :root[data-theme="system"] .journal-day-sports,:root[data-theme="system"] .journal-plan-banner,:root[data-theme="system"] .plan-day-progress{background:var(--soft);border-color:var(--line);color:var(--ink)}
+  :root[data-theme="system"] .calendar-day[data-status="recorded"],:root[data-theme="system"] .calendar-day[data-status="both"]{color:var(--accent)}
+  :root[data-theme="system"] .calendar-day[data-status="sport"]{background:#253d32;color:#b6e6ca}
+  :root[data-theme="system"] .plan-safety-note{color:#f4b4a4}
+  :root[data-theme="system"] .map-card .details-nav{color:var(--ink)}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 
@@ -101,7 +102,6 @@
 .health-toast[data-state="error"]{border:1px solid var(--danger)}
 #health-sleep-details:empty{display:none}
 .health-more>details:last-child{margin-bottom:0}
-@media(prefers-color-scheme:dark){.health-card .health-add-food>summary{background:#2461b9;color:white}}
 @media(min-width:720px){.health-card{padding:18px}}
 
 /* Daily actions remain visible and easy to operate with one hand. */

@@ -1,6 +1,5 @@
 (() => {
-  const dayNames = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日'];
-  const shortDayNames = ['', '一', '二', '三', '四', '五', '六', '日'];
+  const dayNames = ['', '周一', '周二', '三', '周四', '周五', '周六', '周日'];
   const categoryOptions = ['胸', '背', '肩', '腿', '臀', '腹', '臂', '综合', '休息'];
 
   function cloneDay(item) {
@@ -15,7 +14,7 @@
   }
 
   function profileTemplateKey(profile) {
-    if (['he','yu','balanced'].includes(profile?.planTemplate)) return profile.planTemplate;
+    if (['he','yu','balanced','blank'].includes(profile?.planTemplate)) return profile.planTemplate;
     // Legacy profiles keep their existing template until explicitly edited.
     const name = profile?.name?.trim() ?? '';
     if (name.includes('玉')) return 'yu';
@@ -47,7 +46,8 @@
   const personalFocus = {
     he: '力量进阶：兼顾卧推、下肢、核心和全身均衡。',
     yu: '臀腿与全身均衡：按实际能力选择负荷，兼顾恢复。',
-    balanced: '双人协同：周内四分化上下肢交替，周三与周末完全自由；保持留余力原则并做好恢复与步数活动。',
+    balanced: '周内四分化上下肢交替，周三与周末自由安排。',
+    blank: '自由安排：未预设固定课表，按需自由添加每日动作。',
   };
 
   const templates = {
@@ -127,162 +127,86 @@
         },
       },
     },
-    yu: {
-      days: {
-        1: {
-          title: '下肢A：臀腿＋核心',
-          category: '臀',
-          note: '周一下肢共同轮换前 3 项，随后专练坐姿髋外展与核心训练（共 9 正式组，按自身实力选重量）。',
-          moves: [
-            { id: 'preset:leg-press', name: '倒蹬', target: '2 组 × 10–12 次', group: 'shared' },
-            { id: 'preset:seated-leg-curl', name: '坐姿腿弯举', target: '2 组 × 10–15 次', group: 'shared' },
-            { id: 'equipment:eq-16', name: '器械臀桥', target: '2 组 × 10–15 次', group: 'shared' },
-            { id: 'preset:hip-abduction', name: '坐姿髋外展', target: '2 组 × 12–15 次', group: 'solo' },
-            {
-              id: 'equipment:eq-09', name: '器械举腿／核心训练', target: '1 组 × 10–15 次',
-              group: 'solo', altId: 'preset:core-training', altName: '改核心训练',
-            },
-          ],
-          isFreeDay: false,
-        },
-        2: {
-          title: '上肢A：胸部＋背部',
-          category: '胸',
-          note: '与何轮换推拉，卧推如偏重随时切到坐姿器械推胸；收尾 1 组绳索下压训练肱三头肌（共 9 组）。',
-          moves: [
-            {
-              id: 'preset:bench-press', name: '平板杠铃卧推', target: '3 组 × 8–12 次（可改器械推胸）',
-              group: 'shared', altId: 'preset:machine-chest-press', altName: '换器械推胸',
-            },
-            { id: 'preset:lat-pulldown', name: '高位下拉', target: '3 组 × 10–12 次', group: 'shared' },
-            { id: 'preset:chest-supported-row', name: '胸托划船', target: '2 组 × 10–12 次', group: 'shared' },
-            { id: 'preset:triceps-pushdown', name: '绳索下压', target: '1 组 × 12–15 次', group: 'solo' },
-          ],
-          isFreeDay: false,
-        },
-        3: {
-          title: '周三自由日（不设计划）',
-          category: '休息',
-          note: '不设置固定训练任务，可自行休息、散步或进行任何其它运动，需要记录点下方入口即可。',
-          moves: [],
-          isFreeDay: true,
-        },
-        4: {
-          title: '下肢B：臀腿后链＋核心',
-          category: '臀',
-          note: '周一间隔 72 小时迎来每周第二次臀腿刺激，最后补坐姿腿屈伸与核心稳定训练（共 9 组）。',
-          moves: [
-            { id: 'preset:leg-press', name: '倒蹬', target: '2 组 × 10–12 次', group: 'shared' },
-            { id: 'preset:seated-leg-curl', name: '坐姿腿弯举', target: '2 组 × 10–15 次', group: 'shared' },
-            { id: 'equipment:eq-16', name: '器械臀桥', target: '2 组 × 10–15 次', group: 'shared' },
-            { id: 'preset:leg-extension', name: '坐姿腿屈伸', target: '2 组 × 10–15 次', group: 'solo' },
-            { id: 'preset:core-training', name: '核心训练', target: '1 组 × 10–15 次', group: 'solo' },
-          ],
-          isFreeDay: false,
-        },
-        5: {
-          title: '上肢B：胸背＋肩部＋手臂',
-          category: '肩',
-          note: '共同轮换推拉与侧平举，随后用反向飞鸟训练肩后束，再用绳索下压训练肱三头肌（共 9 组）。',
-          moves: [
-            {
-              id: 'preset:bench-press', name: '平板杠铃卧推', target: '3 组 × 8–12 次（可改器械推胸）',
-              group: 'shared', altId: 'preset:machine-chest-press', altName: '换器械推胸',
-            },
-            { id: 'preset:seated-cable-row', name: '坐姿绳索划船', target: '2 组 × 10–12 次', group: 'shared' },
-            { id: 'preset:cable-lateral-raise', name: '绳索侧平举', target: '2 组 × 12–15 次', group: 'shared' },
-            { id: 'preset:machine-reverse-fly', name: '反向飞鸟', target: '1 组 × 12–15 次', group: 'solo' },
-            { id: 'preset:triceps-pushdown', name: '绳索下压', target: '1 组 × 10–15 次', group: 'solo' },
-          ],
-          isFreeDay: false,
-        },
-        6: {
-          title: '周末自由日（不设计划）',
-          category: '休息',
-          note: '不预设训练项目，休息、自由加练或任意运动均可；需要记录直接用下方三个通用入口。',
-          moves: [],
-          isFreeDay: true,
-        },
-        7: {
-          title: '周末自由日（不设计划）',
-          category: '休息',
-          note: '不预设训练项目，休息、自由加练或任意运动均可；需要记录直接用下方三个通用入口。',
-          moves: [],
-          isFreeDay: true,
-        },
-      },
-    },
     balanced: {
       days: {
         1: {
           title: '下肢A：臀腿＋核心',
           category: '腿',
-          note: '倒蹬、坐姿腿弯举、器械臀桥配核心（共 8–9 正式组）。',
+          note: '',
           moves: [
-            { id: 'preset:leg-press', name: '倒蹬', target: '2 组 × 10–12 次', group: 'shared' },
-            { id: 'preset:seated-leg-curl', name: '坐姿腿弯举', target: '2 组 × 10–15 次', group: 'shared' },
-            { id: 'equipment:eq-16', name: '器械臀桥', target: '2 组 × 10–15 次', group: 'shared' },
-            { id: 'preset:core-training', name: '核心训练', target: '2 组 × 10–15 次', group: 'solo' },
+            { id: 'preset:leg-press', name: '倒蹬', target: '3 组 × 10–12 次', group: 'shared' },
+            { id: 'preset:seated-leg-curl', name: '坐姿腿弯举', target: '3 组 × 10–15 次', group: 'shared' },
+            { id: 'equipment:eq-16', name: '器械臀桥', target: '3 组 × 10–15 次', group: 'shared' },
+            { id: 'preset:core-training', name: '核心训练', target: '3 组 × 10–15 次', group: 'shared' },
           ],
           isFreeDay: false,
         },
         2: {
           title: '上肢A：胸部＋背部',
           category: '胸',
-          note: '卧推配高位下拉与胸托划船。',
+          note: '',
           moves: [
-            { id: 'preset:bench-press', name: '平板杠铃卧推', target: '3 组 × 8–12 次', group: 'shared' },
+            { id: 'preset:bench-press', name: '平板杠铃卧推', target: '3 组 × 8–12 次', group: 'shared', altId: 'preset:machine-chest-press', altName: '坐姿器械推胸' },
             { id: 'preset:lat-pulldown', name: '高位下拉', target: '3 组 × 10–12 次', group: 'shared' },
-            { id: 'preset:chest-supported-row', name: '胸托划船', target: '2 组 × 10–12 次', group: 'shared' },
+            { id: 'preset:chest-supported-row', name: '胸托划船', target: '3 组 × 10–12 次', group: 'shared' },
           ],
           isFreeDay: false,
         },
         3: {
-          title: '周三自由日（不设计划）',
+          title: '自由安排',
           category: '休息',
-          note: '不设置固定训练任务，可自行休息或进行任何其它运动。',
+          note: '',
           moves: [],
           isFreeDay: true,
         },
         4: {
           title: '下肢B：臀腿后链＋核心',
           category: '腿',
-          note: '与周一间隔 72 小时再次刺激下肢与核心。',
+          note: '',
           moves: [
-            { id: 'preset:leg-press', name: '倒蹬', target: '2 组 × 10–12 次', group: 'shared' },
-            { id: 'preset:seated-leg-curl', name: '坐姿腿弯举', target: '2 组 × 10–15 次', group: 'shared' },
-            { id: 'equipment:eq-16', name: '器械臀桥', target: '2 组 × 10–15 次', group: 'shared' },
-            { id: 'preset:core-training', name: '核心训练', target: '2 组 × 10–15 次', group: 'solo' },
+            { id: 'preset:leg-press', name: '倒蹬', target: '3 组 × 10–12 次', group: 'shared' },
+            { id: 'preset:seated-leg-curl', name: '坐姿腿弯举', target: '3 组 × 10–15 次', group: 'shared' },
+            { id: 'equipment:eq-16', name: '器械臀桥', target: '3 组 × 10–15 次', group: 'shared' },
+            { id: 'preset:core-training', name: '核心训练', target: '3 组 × 10–15 次', group: 'shared' },
           ],
           isFreeDay: false,
         },
         5: {
           title: '上肢B：胸背＋肩部＋手臂',
           category: '肩',
-          note: '卧推、绳索划船、侧平举配反向飞鸟与手臂收尾。',
+          note: '',
           moves: [
-            { id: 'preset:bench-press', name: '平板杠铃卧推', target: '3 组 × 8–12 次', group: 'shared' },
-            { id: 'preset:seated-cable-row', name: '坐姿绳索划船', target: '2 组 × 10–12 次', group: 'shared' },
-            { id: 'preset:cable-lateral-raise', name: '绳索侧平举', target: '2 组 × 12–15 次', group: 'shared' },
-            { id: 'preset:machine-reverse-fly', name: '反向飞鸟', target: '2 组 × 12–15 次', group: 'solo' },
+            { id: 'preset:bench-press', name: '平板杠铃卧推', target: '3 组 × 8–12 次', group: 'shared', altId: 'preset:machine-chest-press', altName: '坐姿器械推胸' },
+            { id: 'preset:seated-cable-row', name: '坐姿绳索划船', target: '3 组 × 10–12 次', group: 'shared' },
+            { id: 'preset:cable-lateral-raise', name: '绳索侧平举', target: '3 组 × 12–15 次', group: 'shared' },
+            { id: 'preset:machine-reverse-fly', name: '反向飞鸟', target: '3 组 × 12–15 次', group: 'shared' },
           ],
           isFreeDay: false,
         },
         6: {
-          title: '周末自由日（不设计划）',
+          title: '自由安排',
           category: '休息',
-          note: '不预设训练项目，需要记录直接使用下方通用入口即可。',
+          note: '',
           moves: [],
           isFreeDay: true,
         },
         7: {
-          title: '周末自由日（不设计划）',
+          title: '自由安排',
           category: '休息',
-          note: '不预设训练项目，需要记录直接使用下方通用入口即可。',
+          note: '',
           moves: [],
           isFreeDay: true,
         },
       },
+    },
+    blank: {
+      days: Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map(w => [w, {
+        title: '自由安排',
+        category: '休息',
+        note: '',
+        moves: [],
+        isFreeDay: true,
+      }])),
     },
   };
 
@@ -317,6 +241,17 @@
   function targetSets(move){const n=move?.targetSets;if(Number.isInteger(n)&&n>0&&n<=99)return n;const m=String(move?.target??'').match(/^(\d+)\s*组/);return m&&Number(m[1])>0&&Number(m[1])<=99?Number(m[1]):null;}
   function formatTarget(move){const n=targetSets(move),s=String(move?.target??'');return n==null?s:/^\d+\s*组/.test(s)?s.replace(/^\d+\s*组/,n+' 组'):n+' 组'+(s?' · '+s:'');}
   function muscleLabel(day){if(day.isFreeDay)return '自由';const title=String(day.title??'');const groups=[['胸','胸'],['背','背'],['肩','肩'],['手臂','臂'],['臀','臀'],['腿','腿'],['核心','腹']].filter(([word])=>title.includes(word)).map(([,short])=>short);return groups.length>3?groups.slice(0,2).join('')+'+':groups.length?groups.join(''):day.category;}
+  function inferCategory(title, moves = [], isFreeDay = false) {
+    if (isFreeDay) return '休息';
+    const text = [title, ...(moves ?? []).map(m => m?.name ?? '')].join(' ');
+    if (/卧推|推胸|夹胸/.test(text) && !/臀|腿|深蹲|倒蹬/.test(text)) return '胸';
+    if (/深蹲|倒蹬|腿弯举|腿屈伸|臀桥|髋外展|提踵/.test(text) && !/胸|背|肩|卧推|推胸|夹胸|下拉|划船|引体|侧平举/.test(text)) return /臀/.test(title) ? '臀' : '腿';
+    if (/下拉|划船|引体/.test(text) && !/胸|卧推/.test(text)) return '背';
+    if (/侧平举|推肩|反向飞鸟|面拉/.test(text) && !/胸|背/.test(text)) return '肩';
+    if (/弯举|下压|臂屈伸/.test(text) && !/胸|背/.test(text)) return '臂';
+    if (/平板支撑|死虫|鸟狗|核心|举腿/.test(text) && (moves ?? []).length <= 2) return '腹';
+    return '综合';
+  }
   function sanitizeOverride(override, fallback) {
     const free = override.isFreeDay !== undefined ? Boolean(override.isFreeDay)
       : (override.category === '休息' && !(override.moves?.length));
@@ -331,10 +266,9 @@
 
   const standardGroupsFrom='2026-12-08';
   const specialGroupMoves=new Set(['preset:plank','preset:bird-dog','preset:dead-bug']);
-  // Owner-confirmed joint training schedule for Dec 8–13 only.
-  // Earlier dates and other profiles retain their existing reference plans.
-  // A saved custom day remains authoritative; this is a dated template, not a data migration.
-  const jointWeekStart='2026-12-08', jointWeekEnd='2026-12-13';
+  // Owner-confirmed joint training baseline starting Dec 8.
+  // Earlier dates retain legacy reference defaults; custom days remain authoritative.
+  const jointWeekStart='2026-12-08';
   const jointMove=(id,name,pointId,targetSets,reps)=>({id,name,pointId,targetSets,target:targetSets+' 组 × '+reps+' 次',group:'shared'});
   const jointBench=()=>({...jointMove('preset:bench-press','平板杠铃卧推','eq-29',4,'8–12'),altId:'preset:machine-chest-press',altName:'坐姿器械推胸'});
   function confirmedJointWeek(){
@@ -361,13 +295,18 @@
     };
   }
   function getWeekPlan(profile, customDays, {legacyDefaults=false,date=localDate()}={}) {
-    const { template, focusText } = getTemplate(profile);
-    const days = cloneDays(templates.he.days);
-    for(const day of Object.values(days)){day.moves=day.moves.map(move=>({...move,group:'shared'}));day.note='';}
-    if(profileTemplateKey(profile)==='yu'){const day=days[4];day.moves=day.moves.map(move=>move.id==='equipment:eq-12'?{id:'preset:hip-abduction',name:'坐姿髋外展',target:'1 组 × 12–15 次',group:'solo'}:move);day.note='将提踵换为坐姿髋外展';}
-    for(const w of [2,5])days[w].moves=days[w].moves.map(move=>move.id==='preset:bench-press'?{...move,altId:'preset:machine-chest-press',altName:'器械推胸'}:move);
+    const { key, template, focusText } = getTemplate(profile);
+    const isPair = key === 'he' || key === 'yu';
+    const days = cloneDays((isPair ? templates.he : template).days);
+    if (isPair) {
+      for(const day of Object.values(days)){day.moves=day.moves.map(move=>({...move,group:'shared'}));day.note='';}
+      if(key==='yu'){const day=days[4];day.moves=day.moves.map(move=>move.id==='equipment:eq-12'?{id:'preset:hip-abduction',name:'坐姿髋外展',target:'1 组 × 12–15 次',group:'solo'}:move);day.note='将提踵换为坐姿髋外展';}
+      for(const w of [2,5])days[w].moves=days[w].moves.map(move=>move.id==='preset:bench-press'?{...move,altId:'preset:machine-chest-press',altName:'器械推胸'}:move);
+    } else if (key === 'balanced') {
+      for (const day of Object.values(days)) { day.moves = day.moves.map(move => ({ ...move, group: 'shared' })); day.note = ''; }
+    }
     if(!legacyDefaults)for(const day of Object.values(days))day.moves=day.moves.map(move=>specialGroupMoves.has(move.id)?move:{...move,targetSets:3,target:formatTarget({...move,targetSets:3})});
-    if(!legacyDefaults&&date>=jointWeekStart&&date<=jointWeekEnd&&['he','yu'].includes(profileTemplateKey(profile)))Object.assign(days,confirmedJointWeek());
+    if(!legacyDefaults&&date>=jointWeekStart&&isPair)Object.assign(days,confirmedJointWeek());
     let customCount = 0;
     if (customDays && typeof customDays === 'object') {
       for (let w = 1; w <= 7; w++) {
@@ -483,7 +422,6 @@
     readPlanProfile = ()=>person(),
     saveCustomDay,
     resetCustomPlan,
-    weekProgress,
     canonicalMove = id=>id,
     onApplyToday,
   }) {
@@ -557,20 +495,9 @@
     let editorContext=null;
     let saving = false;
     let categoryManual = false;
-    function inferCategory(title, moves) {
-      if (get('plan-edit-freeday')?.checked) return '休息';
-      const text = [title, ...moves.map(m => m.name)].join(' ');
-      if (/卧推|推胸|夹胸/.test(text) && !/臀|腿|深蹲|倒蹬/.test(text)) return '胸';
-      if (/深蹲|倒蹬|腿弯举|腿屈伸|臀桥|髋外展|提踵/.test(text) && !/胸|背|肩/.test(text)) return /臀/.test(title) ? '臀' : '腿';
-      if (/下拉|划船|引体/.test(text) && !/胸|卧推/.test(text)) return '背';
-      if (/侧平举|推肩|反向飞鸟|面拉/.test(text) && !/胸|背/.test(text)) return '肩';
-      if (/弯举|下压|臂屈伸/.test(text) && !/胸|背/.test(text)) return '手臂';
-      if (/平板支撑|死虫|鸟狗|核心|举腿/.test(text) && moves.length <= 2) return '核心';
-      return '综合';
-    }
     function syncInferredCategory() {
       if (categoryManual) return;
-      const inferred = inferCategory(get('plan-edit-title').value, editingMoves);
+      const inferred = inferCategory(get('plan-edit-title').value, editingMoves, get('plan-edit-freeday')?.checked);
       if (categoryOptions.includes(inferred)) get('plan-edit-category').value = inferred;
     }
 
@@ -590,17 +517,7 @@
       GymCatalog.animateSlide?.(get('plan-day-body'), delta);
     }
 
-    function formatProgressText(progress) {
-      if (!progress) return '';
-      const parts = [];
-      if (progress.setCount) parts.push(`${progress.moveCount} 个动作 · ${progress.setCount} 组`);
-      if (progress.sportNames?.length) parts.push(progress.sportNames.join('、'));
-      if (progress.bodyLogged) parts.push('已记身体数据');
-      return parts.join(' · ');
-    }
-
-
-    function appendMoveCard(container, move, recordDate, status) {
+    function appendMoveCard(container, move) {
       const card=node('div','plan-move-item'),info=node('div','plan-move-info');
       info.append(node('strong',null,move.name));
       if(move.altId)info.append(node('small','journal-history-meta','备选 · '+(move.altName||'替代动作')));
@@ -676,7 +593,7 @@
       const week = getWeekPlan(profile, customDays);
 
       get('plan-focus-text').textContent = week.focusText;
-      get('plan-insight').hidden=profileTemplateKey(profile)==='balanced';
+      get('plan-insight').hidden = ['balanced', 'blank'].includes(profileTemplateKey(profile));
 
       const strip = get('plan-week-strip');
       strip.replaceChildren();
@@ -709,7 +626,7 @@
       const movesBox = get('plan-moves-list');
       movesBox.replaceChildren();
       if (!active.isFreeDay && active.moves.length) {
-        for(const move of active.moves)appendMoveCard(movesBox,move,activeDate);
+        for(const move of active.moves)appendMoveCard(movesBox,move);
       } else {
         movesBox.append(node('p', 'journal-history-meta', '自由日'));
       }
@@ -819,12 +736,11 @@
       if (!profile || !canRecord() || saving) return;
       if(!await window.EasyInteraction.confirm('恢复当前训练人的整周推荐计划？不会删除训练历史。'))return;
       const expected=JSON.stringify(readCustomDays(profile.id));
-      saving=true;try{await resetCustomPlan(profile.id,expected);}finally{saving=false;}
-      render();
+      saving=true;try{const ok=await resetCustomPlan(profile.id,expected,get('plan-editor-feedback'));if(ok){get('plan-editor').close();render();}}finally{saving=false;}
     });
 
     return { render, capture(){return {selectedWeekday,followToday};},restore(s){if(!s)return;followToday=s.followToday!==false;selectedWeekday=followToday?weekdayNumber(localDate()):Math.max(1,Math.min(7,Number(s.selectedWeekday)||weekdayNumber(localDate())));render();} };
   }
 
-  window.GymPlans = { mount, getDayPlan, weekdayNumber, currentWeekDates, dayNames, profileTemplateKey, localDate, shortDate, displayTitle, targetSets, formatTarget, planStatus, getWeekPlan, recordPlanTransition, resolveDayPlan };
+  window.GymPlans = { mount, getDayPlan, weekdayNumber, currentWeekDates, dayNames, profileTemplateKey, localDate, shortDate, displayTitle, targetSets, formatTarget, inferCategory, planStatus, getWeekPlan, recordPlanTransition, resolveDayPlan };
 })();
