@@ -36,6 +36,20 @@
   const validVersion=v=>typeof v==='string'&&/^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/.test(v);
   function noCacheUrl(file){const u=new URL(file,location.href);u.searchParams.set('_ep',String(Date.now()));return u;}
   function recentlyAttempted(target){try{const v=JSON.parse(sessionStorage.getItem('easy-pro-update-attempt')||'null');return v?.target===target&&Date.now()-v.time<120000;}catch{return true;}}
+  const updateFailureLabels={page:'网页暂不可用',integrity:'网页与发布清单不一致',deployment:'发布尚未同步',manifest:'发布清单已变化',session:'无法保存更新前的页面状态'};
+  async function verifyRelease(target,hash){
+    const r=await fetch(noCacheUrl('version.json'),{cache:'no-store',signal:AbortSignal.timeout(20000)});
+    if(!r.ok)throw Error('manifest');
+    const info=await r.json();
+    if(info.version!==target||info.schema!==1||info.sha256!==hash||!/^[a-f0-9]{64}$/.test(hash))throw Error('manifest');
+    const res=await fetch(noCacheUrl('index.html'),{cache:'no-store',signal:AbortSignal.timeout(25000)});
+    if(!res.ok)throw Error('page');
+    const bytes=await res.arrayBuffer();
+    const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+    if(digest!==hash)throw Error('integrity');
+    const doc=new DOMParser().parseFromString(new TextDecoder().decode(bytes),'text/html');
+    if(doc.querySelector('meta[name="easy-pro-version"]')?.content!==target)throw Error('deployment');
+  }
   async function applyUpdate(manual=false){
     const target=available;
     if(!target||checkingPage||navigator.onLine===false||document.visibilityState!=='visible'||(!manual&&Date.now()<nextApplyAt))return;
@@ -43,21 +57,27 @@
     checkingPage=true;
     try{
       // A Pages rollout can expose version.json before index.html; confirm both agree.
-      const res=await fetch(noCacheUrl('index.html'),{cache:'no-store',signal:AbortSignal.timeout(8000)});
-      if(!res.ok)throw Error('page');
-      const bytes=await res.arrayBuffer();
-      if(availableHash){const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');if(digest!==availableHash)throw Error('integrity');}
-      const doc=new DOMParser().parseFromString(new TextDecoder().decode(bytes),'text/html');
-      if(doc.querySelector('meta[name="easy-pro-version"]')?.content!==target)throw Error('deployment');
+      const hash=availableHash;
+      await verifyRelease(target,hash);
+      if(availableHash!==hash)return;
       if(available!==target||(!manual&&!safeToReload()))return;
       if(manual&&!await window.EasyInteraction.confirm('更新将重新加载页面，请确认当前输入已保存。继续？'))return;
       if(available!==target||document.visibilityState!=='visible'||navigator.onLine===false||window.EasyProUpdateView?.blocked()){notice('请先结束训练记录或保存当前输入，再更新。');return;}
       const snapshot=window.EasyProUpdateView?.capture();
-      sessionStorage.setItem('easy-pro-update-view',JSON.stringify(snapshot||null));
-      sessionStorage.setItem('easy-pro-update-attempt',JSON.stringify({target,time:Date.now()}));
+      try{
+        sessionStorage.setItem('easy-pro-update-view',JSON.stringify(snapshot||null));
+        sessionStorage.setItem('easy-pro-update-attempt',JSON.stringify({target,time:Date.now()}));
+      }catch{throw Error('session');}
       notice('正在载入新版…',false);
       const url=new URL(location.href);url.searchParams.delete('eprecover');url.searchParams.set('epv',target);if(manual)url.searchParams.set('epforce','1');location.replace(url.href);
-    }catch{updateFailures++;nextApplyAt=Date.now()+Math.min(120000,3000*2**Math.min(updateFailures,5));notice('新版尚未通过校验，保留当前版本。');}
+    }catch(error){
+      updateFailures++;
+      nextApplyAt=Date.now()+Math.min(120000,3000*2**Math.min(updateFailures,5));
+      const reason=updateFailureLabels[error?.message]||(error?.name==='TimeoutError'||error?.name==='AbortError'?'网络请求超时':'网络或校验服务暂不可用');
+      lastCheckResult='更新未完成：'+reason;
+      $('easy-version-status').textContent=lastCheckResult+'，当前版本可继续使用。';
+      if(manual||updateFailures>=3)notice(reason+'，保留当前版本。');
+    }
     finally{checkingPage=false;}
   }
   async function checkVersion(manual=false){
@@ -69,8 +89,8 @@
       const r=await fetch(noCacheUrl('version.json'),{cache:'no-store',signal:AbortSignal.timeout(8000)});
       if(!r.ok)throw Error('version');const info=await r.json();if(!validVersion(info.version))throw Error('version');
       lastCheckResult='成功';if(info.version===version){available='';availableHash='';updateFailures=0;nextApplyAt=0;syncApplyTimer();clearNotice();$('easy-reload').hidden=true;status.textContent=manual?'已是当前在线版本':'';return;}
-      if(info.schema!==undefined&&info.schema!==1){lastCheckResult='数据结构不兼容';return;}
-      if(info.sha256!==undefined&&!/^[a-f0-9]{64}$/.test(info.sha256)){lastCheckResult='清单格式异常';return;}
+      if(info.schema!==1){lastCheckResult='数据结构不兼容';return;}
+      if(!/^[a-f0-9]{64}$/.test(info.sha256||'')){lastCheckResult='清单格式异常';return;}
       if(available!==info.version){updateFailures=0;nextApplyAt=0;}available=info.version;availableHash=info.sha256||'';$('easy-open-settings').dataset.update='true';$('easy-open-settings').setAttribute('aria-label','设置：有新版本');
       status.textContent='发现在线版本 '+available+'，保存输入后可更新。';$('easy-reload').hidden=false;if(dialog.open)$('easy-about-panel').open=true;
       blockedTarget='';try{const c=await caches.open('easy-pro-recovery-v1'),r=await c.match(new URL('_ep-state',location.href).href),s=await r?.json();blockedTarget=s?.blocked||'';}catch{}
@@ -188,7 +208,7 @@
   $('easy-recover').addEventListener('click',async()=>{if(!navigator.serviceWorker?.controller){$('easy-diagnostic-status').textContent='恢复服务尚未就绪；请先备份数据。';return;}if(!await window.EasyInteraction.confirm('恢复程序不会清理个人数据。请先保存输入，继续？'))return;const url=new URL(location.href);url.searchParams.delete('epv');url.searchParams.set('eprecover','1');location.replace(url.href);});
   window.addEventListener('online',showConnectivity);window.addEventListener('offline',showConnectivity);
   if('serviceWorker' in navigator&&location.protocol!=='file:'){
-    navigator.serviceWorker.register('./sw.js').then(showConnectivity).catch(showConnectivity);
+    navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(showConnectivity).catch(showConnectivity);
     function acknowledge(){navigator.serviceWorker.controller?.postMessage({type:'ep-boot-ok',version});}
     navigator.serviceWorker.addEventListener('controllerchange',()=>{showConnectivity();if(window.EasyBoot?.readyState)acknowledge();});
     navigator.serviceWorker.ready.then(()=>{if(window.EasyBoot?.readyState)acknowledge();}).catch(()=>{});
