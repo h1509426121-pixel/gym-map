@@ -21,7 +21,7 @@
     byId('easy-finish-recording').hidden=!recording;
     byId('easy-training-tabs').hidden=!training||recording;byId('easy-training-today').setAttribute('aria-pressed',String(training&&pane==='log'));byId('view-map').hidden=!training||recording;byId('easy-map-back').hidden=!back;
     app.dataset.primary=primary;
-    byId('easy-page-title').textContent=activeView==='map'&&picker.state().switchReturn?'更换器械':title;
+    byId('easy-page-title').textContent=activeView==='map'?(picker.state().switchReturn?'更换器械':'地图'):title;
     const iso=GymPlans.localDate(),date=GymPlans.shortDate(iso)+' · '+GymPlans.dayNames[GymPlans.weekdayNumber(iso)];
     byId('easy-page-subtitle').textContent=recording?(backfillMode?journalDate:''):!visible?'':training?date:'';
     byId('easy-page-subtitle').hidden=!byId('easy-page-subtitle').textContent;

@@ -31,3 +31,6 @@ Map is the training feature's visual equipment picker, not a global controller. 
 
 ## Phone schematic (3.8.35)
 The app uses a separate portrait presentation layer in src/map.js. The raw floorplan SVG and equipment.json remain unchanged. Every original station ID has an authored horizontal name and non-overlapping presentation footprint. The primary north/south aisle lies to the right of 背07 and 肩03; 臀02 and 背10 use ordinary adjacency. The three other major aisle bands remain clear. The schematic is not a surveyed distance map. Pending station outlines are derived only from the current person's plan suggestions; selected, filter and switch states take precedence. The suggestion strip and compact detail sheet reuse existing training entry and previous-weight logic. No occupancy or completed-station inference is introduced. Phone overview is width-limited; zoom remains available for full names. 
+
+## Map refinement (3.8.36)
+Portrait canvas fills available height and uses actual dimensions. Search and filter share the bottom action row; recent equipment appears only in search, next pending item only when relevant. Default overview hides floating zoom; filter offers accessible zoom. Category selection highlights first, with an optional list. Single tap selects without forcing zoom. Source equipment IDs, names, codes, and records remain unchanged.

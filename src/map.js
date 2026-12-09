@@ -27,6 +27,7 @@
     return {x:center.x-dx/nextScale,y:center.y-dy/nextScale,scale:nextScale};
   }
   function visualState(selected,sw,categoryMatch){return selected?'selected':sw||(categoryMatch===null?'normal':categoryMatch?'match':'muted');}
+  function wholeFloorFit(w,h,fw,fh,padding=4){return Math.max(.001,Math.min((w-2*padding)/fw,(h-2*padding)/fh));}
   function levelFor(scale,typicalWidth=100){const px=scale*typicalWidth;return px>=MAP_STYLE.nearWidth?'near':px>=MAP_STYLE.stationWidth?'browse':'overview';}
   // Phone-first schematic: presentation geometry only, never persisted to training history.
   const PORTRAIT_FLOOR=Object.freeze({width:390,height:592});
@@ -81,13 +82,14 @@
   function renderSuggestions(){
     const model=active&&mapIntent==='browse'&&!mapRecordDay&&details.hidden?training.suggestions():{items:[]};
     pendingIds=new Set((model.pendingIds||[]));
-    suggestions.hidden=!model.items.length;
+    const visible=model.title==='今日待练'?model.items.slice(0,1):[];
+    suggestions.hidden=!visible.length;
     syncVisualStates();
     const signature=JSON.stringify(model);if(suggestions.dataset.signature===signature)return;
     suggestions.dataset.signature=signature;suggestions.replaceChildren();
     if(suggestions.hidden)return;
-    const title=document.createElement('h3');title.textContent=model.title;suggestions.append(title);
-    for(const x of model.items){
+    const title=document.createElement('h3');title.textContent='下一项';suggestions.append(title);
+    for(const x of visible){
       const b=document.createElement('button');b.type='button';b.className='map-suggestion';b.dataset.equipmentId=x.id;b.dataset.moveId=x.moveId;
       const name=document.createElement('span');name.textContent=x.name;const meta=document.createElement('small');meta.textContent=[x.code,x.progress].filter(Boolean).join(' · ');
       b.append(name,meta);suggestions.append(b);
@@ -104,7 +106,7 @@
     camera.requestRender();
   }
   function clearSwitch(){const had=Boolean(switchContext);switchContext=null;switchReturn=null;delete mapPanel.dataset.switching;for(const item of equipment)byId(item.id).classList.remove('ep-switch-current','ep-switch-same','ep-switch-alt','ep-switch-muted');if(had)chooseCategory(activeCategory);else syncVisualStates();}
-  function highlightSwitch(ctx){switchContext=ctx;if(!ctx)return;for(const item of equipment){const ids=movesFor.get(item.id).map(x=>x.id),same=ids.includes(ctx.moveId),alt=!same&&ids.some(id=>ctx.alternatives.includes(id));const g=byId(item.id);g.classList.toggle('ep-switch-current',item.id===ctx.id);g.classList.toggle('ep-switch-same',same);g.classList.toggle('ep-switch-alt',alt);g.classList.toggle('ep-switch-muted',!same&&!alt);}byId('map-filter-summary').hidden=false;byId('map-filter-count').textContent='';for(const [cls,label] of [['same','同动作'],['alt','备选']]){const legend=document.createElement('span');legend.className='ep-map-legend '+cls;legend.textContent=label;byId('map-filter-count').append(legend);}mapPanel.dataset.switching='true';syncVisualStates();}
+  function highlightSwitch(ctx){switchContext=ctx;if(!ctx)return;for(const item of equipment){const ids=movesFor.get(item.id).map(x=>x.id),same=ids.includes(ctx.moveId),alt=!same&&ids.some(id=>ctx.alternatives.includes(id));const g=byId(item.id);g.classList.toggle('ep-switch-current',item.id===ctx.id);g.classList.toggle('ep-switch-same',same);g.classList.toggle('ep-switch-alt',alt);g.classList.toggle('ep-switch-muted',!same&&!alt);}byId('map-filter-summary').hidden=false;byId('map-filter-count').textContent='';byId('map-filter-list').hidden=true;for(const [cls,label] of [['same','同动作'],['alt','备选']]){const legend=document.createElement('span');legend.className='ep-map-legend '+cls;legend.textContent=label;byId('map-filter-count').append(legend);}mapPanel.dataset.switching='true';syncVisualStates();}
   function selectSwitch(item,moveId,explicitAlternative=false){
     const ctx=switchReturn,fresh=switchValid(ctx),kind=fresh?relation(item,moveId,fresh):'unrelated';
     if(!fresh){showItem(item,0,moveId);byId('details-switch-note').hidden=false;byId('details-switch-note').textContent='训练人、日期或计划已变化，请返回训练后重新选择。';byId('record-equipment').hidden=true;return false;}
@@ -172,13 +174,13 @@
       const point=project(b.x+b.width/2,b.y+b.height/2),w=b.width*scale,h=b.height*scale;
       if(point.x+w/2<0||point.x-w/2>size.width||point.y+h/2<0||point.y-h/2>size.height)continue;
       const full=GymCatalog.displayName(item),short=stationNameLines(item.id);
-      const maxName=unit*.875,maxCode=unit*.75,codeUnits=units(item.code,500);
+      const maxName=unit*.875,maxCode=unit*.6875,codeUnits=units(item.code,500);
       const fullFits=units(full,600)*maxName<=w-8&&h>=maxName*2.5;
       const lines=fullFits?[full]:short.length?short:[full];
       const nameUnits=Math.max(...lines.map(line=>units(line,600)));
       const pad=Math.min(3,w*.09,h*.08),availableW=Math.max(.01,w-2*pad),availableH=Math.max(.01,h-2*pad);
-      const name=Math.min(maxName,availableW/nameUnits,availableH/(lines.length*1.12+1.15));
-      const code=Math.min(maxCode,name*.82,availableW/codeUnits,Math.max(.01,availableH-lines.length*name*1.12)/1.15);
+      const name=Math.min(maxName,availableW/nameUnits,availableH/(lines.length*1.2+1.15));
+      const code=Math.min(maxCode,name*.82,availableW/codeUnits,Math.max(.01,availableH-lines.length*name*1.2)/1.15);
       labels.push({id:item.id,code:item.code,lines,state,...point,name,codeSize:code});
     }
     const key=JSON.stringify(labels);
@@ -186,7 +188,7 @@
     const fragment=document.createDocumentFragment();
     for(const c of labels){
       const group=svgElement('g',{'data-map-label-id':c.id,'data-map-label-role':c.state==='selected'?'selected':'station','data-map-label-state':c.state,transform:'translate('+c.x+' '+c.y+')'});
-      const lineHeight=c.name*1.12,gap=Math.min(3,c.name*.23),total=c.lines.length*lineHeight+gap+c.codeSize*1.12;
+      const lineHeight=c.name*1.2,gap=Math.min(2,c.name*.18),total=c.lines.length*lineHeight+gap+c.codeSize*1.12;
       const label=svgElement('text',{'data-map-line':'name','font-size':c.name,'text-anchor':'middle','dominant-baseline':'central'});
       c.lines.forEach((line,i)=>{const t=svgElement('tspan',{x:0,y:-total/2+lineHeight*(i+.5)});t.textContent=line;label.append(t);});
       const code=svgElement('text',{'data-map-line':'code',x:0,y:total/2-c.codeSize*.56,'font-size':c.codeSize,'text-anchor':'middle','dominant-baseline':'central'});
@@ -199,9 +201,9 @@
     let zoom=1,referenceFit=0,lastWidth=0,lastHeight=0,x=left+width/2,y=top+height/2,frame=0;
     const clampZoom=z=>clamp(z,1,MAP_STYLE.maxZoom);
     function viewport(){
-      const rect=svg.getBoundingClientRect(),c=controls.getBoundingClientRect(),gutter=Math.min(8,rect.height/16);
+      const rect=svg.getBoundingClientRect(),c=controls.getBoundingClientRect();
       const control=c.width>0&&c.height>0?{left:c.left-rect.left-4,right:c.right-rect.left+4,top:c.top-rect.top-4,bottom:c.bottom-rect.top+4}:null;
-      return {width:rect.width,height:rect.height,fit:Math.max(.001,Math.min((rect.width-12)/width,(rect.height-gutter*2)/height)),control};
+      return {width:rect.width,height:rect.height,fit:wholeFloorFit(rect.width,rect.height,width,height),control};
     }
     function safeArea(size){
       const bottom=size.control?Math.max(MAP_STYLE.margin+1,Math.min(size.height-MAP_STYLE.margin,size.control.top)):size.height-MAP_STYLE.margin;
@@ -226,12 +228,13 @@
       const size=viewport();if(size.width<=0||size.height<=0)return;
       const resized=Math.abs(size.width-lastWidth)>.5||Math.abs(size.height-lastHeight)>.5;
       if(resized){
-        if(!referenceFit||Math.abs(size.width-lastWidth)>.5||zoom===1)referenceFit=size.fit;
+        referenceFit=size.fit;
         constrain(size);
         if(selectedGroup&&!details.hidden)keepVisible(equipmentById.get(selectedGroup.id)?.bounds,size);
         lastWidth=size.width;lastHeight=size.height;
       }
       const scale=scaleFor(size);
+      svg.dataset.zoomed=String(zoom>1.001);controls.hidden=zoom<=1.001;
       world.setAttribute('transform','matrix('+scale+' 0 0 '+scale+' '+(size.width/2-x*scale)+' '+(size.height/2-y*scale)+')');
       renderLabels(size,scale,x,y);
     }
@@ -460,7 +463,7 @@
 
   function showSearchResults(showCategory = false) {
     searchResults.replaceChildren();
-    if (!showCategory && !normalize(search.value)) {hideSearchResults();setFilters(true);return;}
+    if (!showCategory && !normalize(search.value)) {const recent=mapIntent==='browse'&&!activeCategory&&!mapRecordDay?training.suggestions():{items:[]};const items=recent.title==='最近使用'?recent.items.map(x=>equipmentById.get(x.id)).filter(Boolean):[];if(!items.length){hideSearchResults();return;}setFilters(false);searchResults.hidden=false;searchResults.scrollTop=0;for(const item of items)appendResultItem(item);return;}
     setFilters(false);
     searchResults.hidden = false;
     searchResults.scrollTop = 0;
@@ -576,7 +579,7 @@
   const orientation=byId('map-orientation');orientation.replaceChildren();
   for(const b of [{x:92,y:423,width:90,height:48},{x:92,y:481,width:90,height:99}]){
     orientation.append(svgElement('rect',{...b,rx:4}));
-    for(let i=8;i<b.height-4;i+=8)orientation.append(svgElement('path',{d:'M'+(b.x+5)+' '+(b.y+i)+' H'+(b.x+b.width-5),'stroke-width':.7}));
+    for(let i=10;i<b.height-4;i+=16)orientation.append(svgElement('path',{d:'M'+(b.x+5)+' '+(b.y+i)+' H'+(b.x+b.width-5),'stroke-width':.7}));
   }
   const stair=svgElement('text',{x:137,y:448,'font-size':9,'text-anchor':'middle',stroke:'none','paint-order':'stroke', 'data-map-text-role':'structure'});stair.textContent='楼梯';orientation.append(stair);
   const { x, y, width, height } = floorPlan.viewBox.baseVal;
@@ -635,6 +638,7 @@
     }
     categoryOutline.replaceChildren(outlines);
     byId('map-filter-summary').hidden = !category;
+    byId('map-filter-list').hidden = !category||Boolean(switchContext);
     byId('map-filter-count').textContent = category
       ? `${GymCatalog.categoryNames[category]} · ${primaryCount+relatedCount} 台` : '';
     filterToggle.dataset.active=String(Boolean(category));
@@ -657,7 +661,7 @@
       hideSearchResults();
       setFilters(false);
       if(switchReturn){const kind=relation(item);if(kind==='same'||kind==='current'){selectSwitch(item,switchReturn.moveId);return;}}
-      showItem(item);camera.focus(item.bounds);
+      showItem(item);
     }else if(point&&!details.hidden)closeDetails();
   }
 
@@ -694,7 +698,7 @@
     if (!button) return;
     // Choosing a category is a fresh lookup; subsequent typing narrows it.
     search.value='';chooseCategory(button.dataset.category);setFilters(false);search.blur();
-    showSearchResults(true);
+    hideSearchResults();
   });
   searchResults.addEventListener('keydown', event => {
     if (event.key !== 'Escape') return;
@@ -710,6 +714,8 @@
     deselect();renderSuggestions();
   }
   byId('close-details').addEventListener('click', closeDetails);
+  byId('map-zoom-start').addEventListener('click',()=>{setFilters(false);hideSearchResults();camera.zoomBy(1.5);});
+  byId('map-filter-list').addEventListener('click',()=>showSearchResults(true));
   byId('zoom-in').addEventListener('click', () => camera.zoomBy(1.5));
   byId('zoom-out').addEventListener('click', () => camera.zoomBy(1 / 1.5));
   reset.addEventListener('click', () => camera.reset());
@@ -802,5 +808,5 @@
     }
   });
   }
-  window.EasyMapPicker=Object.freeze({create,stationTypography,fitBounds,visualState,levelFor,portraitStation,stationNameLines,hitStation,PORTRAIT_FLOOR});
+  window.EasyMapPicker=Object.freeze({create,stationTypography,fitBounds,visualState,levelFor,portraitStation,stationNameLines,hitStation,wholeFloorFit,PORTRAIT_FLOOR});
 })();

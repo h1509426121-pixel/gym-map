@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f3f5f9">
-  <meta name="easy-pro-version" content="3.8.35">
+  <meta name="easy-pro-version" content="3.8.36">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -159,12 +159,12 @@ window.EasyInteraction=(()=>{
         <div class="map-search">
           <form class="search" id="search-form" role="search" autocomplete="off">
             @@icon:search:action:search-icon@@
-            <input id="search" type="search" placeholder="搜索器械或动作" aria-label="搜索器械、部位或编号" aria-controls="search-results" enterkeyhint="search">
+            <input id="search" type="search" placeholder="搜索器械" aria-label="搜索器械、部位或编号" aria-controls="search-results" enterkeyhint="search">
           </form>
           <button id="map-filter-toggle" class="journal-quiet ep-icon-button" type="button" aria-label="按部位查找或浏览全部器械" aria-controls="category-filters" aria-expanded="false">@@icon:list-filter:action@@</button>
-          <div id="category-filters" class="category-filters" aria-label="按部位查找" hidden></div>
+          <div id="category-filters" class="category-filters" aria-label="按部位查找" hidden><button id="map-zoom-start" type="button">放大地图</button></div>
           <div id="map-filter-summary" class="map-info-row" hidden>
-            <span id="map-filter-count" role="status"></span>
+            <span id="map-filter-count" role="status"></span><button id="map-filter-list" class="journal-quiet" type="button" hidden>查看器械</button>
           </div>
           <div id="map-backfill" class="map-info-row map-backfill" hidden>
             <span id="map-backfill-date"></span>
@@ -184,7 +184,7 @@ window.EasyInteraction=(()=>{
               </g>
               <g id="map-labels" aria-hidden="true" pointer-events="none"></g>
             </svg>
-          <div class="map-controls" id="map-controls">
+          <div class="map-controls" id="map-controls" hidden>
             
             <div class="map-control-buttons">
               <button id="zoom-out" type="button" aria-label="缩小地图">@@icon:minus:action@@</button>

@@ -57,3 +57,5 @@ test('portrait schematic retains identities, horizontal authored names and aisle
  assert.equal(hitStation(items,{x:217.5,y:350},1),null);
  assert.ok(PORTRAIT_FLOOR.height>PORTRAIT_FLOOR.width);
 });
+
+test('whole-floor fit follows both viewport constraints',()=>{const {wholeFloorFit}=context.window.EasyMapPicker;for(const [w,h] of [[304,320],[374,602],[414,700],[680,230]]){const s=wholeFloorFit(w,h,390,592);assert.ok(s>0&&390*s<=w-8+1e-8&&592*s<=h-8+1e-8);assert.ok(Math.abs(390*s-(w-8))<1e-8||Math.abs(592*s-(h-8))<1e-8);}});
