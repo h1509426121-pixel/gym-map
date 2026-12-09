@@ -93,6 +93,41 @@ try{
  await el('ep-body-summary').waitFor({state:'visible'});
  assert.equal(await page.locator('#easy-settings-dialog #measure-device-bind-form').count(),1);
  assert.equal(await page.locator('#journal-measurements #measure-device-bind-form').count(),0);
+ // Xiaomi health: a stalled fetch or response body must release binding controls.
+ await openSettings(page);
+ await page.evaluate(()=>{
+  const nativeFetch=window.fetch, nativeTimeout=window.setTimeout;
+  let attempt=0;
+  window.setTimeout=(callback,delay,...args)=>nativeTimeout(callback,delay===12000?80:delay,...args);
+  window.fetch=(url,options)=>{
+   if(!String(url).endsWith('/rpc/health_read'))return nativeFetch.call(window,url,options);
+   attempt++;
+   const stall=()=>new Promise((resolve,reject)=>{
+    const signal=options?.signal;
+    if(signal?.aborted)reject(new DOMException('Aborted','AbortError'));
+    else signal?.addEventListener('abort',()=>reject(new DOMException('Aborted','AbortError')),{once:true});
+   });
+   if(attempt===1)return stall();
+   if(attempt===2)return Promise.resolve({ok:true,json:stall});
+   return Promise.resolve(new Response(JSON.stringify({ok:false,error:'HEALTH_AUTH_FAILED'}),{status:200}));
+  };
+  window.restoreHealthTimeoutFixture=()=>{window.fetch=nativeFetch;window.setTimeout=nativeTimeout;delete window.restoreHealthTimeoutFixture;};
+ });
+ try{
+  const code=el('measure-device-code'),bind=el('measure-device-bind');
+  await code.fill('x'.repeat(24));
+  for(let i=0;i<2;i++){
+   await bind.click();
+   await page.waitForFunction(()=>document.querySelector('#measure-device-form-feedback').textContent.includes('请求超时')&&!document.querySelector('#measure-device-bind').disabled,{},{timeout:5000});
+   assert.equal(await code.inputValue(),'x'.repeat(24));
+  }
+  await bind.click();
+  await page.waitForFunction(()=>document.querySelector('#measure-device-form-feedback').textContent.includes('健康口令错误')&&!document.querySelector('#measure-device-bind').disabled,{},{timeout:5000});
+  assert.equal(await page.evaluate(()=>localStorage.getItem('easypro_health_sync_code_v1')),null);
+  await code.fill('');
+ }finally{await page.evaluate(()=>window.restoreHealthTimeoutFixture());}
+ await el('easy-close-settings').click();
+
  await el('journal-open-recovery').click();
  await el('easy-recovery-dialog').waitFor({state:'visible'});
  assert.equal(await el('easy-recovery-dialog').getAttribute('data-profile-id'),'fixture-a');
