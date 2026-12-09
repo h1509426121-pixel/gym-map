@@ -12564,7 +12564,14 @@ const femaleBackPaths = [
   function svgNode(tag){return document.createElementNS(NS,tag);}
   function selectMuscle(id){
     if(!Object.hasOwn(config,id))return;
+    const restoreMapFocus=svg.contains(document.activeElement);
+    const restoreListFocus=list.contains(document.activeElement);
     state.selected=id;renderMap();renderList();renderDetail();
+    if(restoreMapFocus){
+      [...svg.querySelectorAll('g[data-muscle]')].find(node=>node.dataset.muscle===id)?.focus({preventScroll:true});
+    }else if(restoreListFocus){
+      [...list.querySelectorAll('button[data-muscle]')].find(node=>node.dataset.muscle===id)?.focus({preventScroll:true});
+    }
   }
   function renderControls(){
     dialog.querySelectorAll('[data-recovery-gender]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.recoveryGender===state.gender)));
