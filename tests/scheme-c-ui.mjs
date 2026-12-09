@@ -484,7 +484,9 @@ try{
    });
    let s=await snapshot();assert.equal(s.level,'overview');assert.equal(s.legacyVisible,'none');assert.ok(s.states);assert.equal(s.labels.length,49,'full overview must identify every station');assert.notEqual(s.redrawVisible,'none');
    assert.ok(s.labels.every(l=>l.name&&l.code&&l.font>0&&!/区$/.test(l.id)));assert.equal(new Set(s.labels.map(l=>l.id)).size,49);assert.ok(Math.abs(s.matrixScale-1)<.02);
-   for(let i=0;i<4;i++)await page.locator('#zoom-in').click();
+   assert.equal(await page.locator('#map-controls').isVisible(),false);
+    await page.locator('#map-filter-toggle').click();await page.locator('#map-zoom-start').click();
+    for(let i=0;i<3;i++)await page.locator('#zoom-in').click();
    await page.waitForFunction(()=>document.getElementById('map').dataset.detailLevel!=='overview');
    s=await snapshot();assert.ok(s.labels.length>0&&s.labels.every(l=>l.name&&l.code&&l.font>0));assert.ok(s.labels.some(l=>l.font>=12),'reading zoom has readable names');
    await page.locator('#search').fill('室内侧杠铃卧推架');await page.locator('#search-results button[data-equipment-id="eq-29"]').click();
@@ -514,8 +516,9 @@ try{
 
     await switchView(page,'map');
     assert.equal(await page.locator('.details-grabber,#details-progress').count(),0);
-    const controlsInStage=await page.evaluate(()=>{const s=document.querySelector('.map-card .stage').getBoundingClientRect(),c=document.getElementById('map-controls').getBoundingClientRect();return c.left>=s.left-1&&c.right<=s.right+1&&c.top>=s.top-1&&c.bottom<=s.bottom+1;});
-    assert.equal(controlsInStage,true,'map-controls must float inside stage');
+    assert.equal(await el('map-controls').isVisible(),false,'overview has no floating zoom controls');
+    const full=await page.evaluate(()=>{const stage=document.querySelector('.map-card .stage').getBoundingClientRect(),map=document.getElementById('map').getBoundingClientRect(),search=document.querySelector('.map-search').getBoundingClientRect();return {stage,map,search};});
+    assert.ok(Math.abs(full.stage.height-full.map.height)<=1,'SVG fills stage');assert.ok(full.search.top>=full.stage.bottom-1,'search follows map');
 
     await el('search').fill('室内侧杠铃卧推架');
     await page.locator('#search-results button[data-equipment-id="eq-29"]').click();
@@ -573,6 +576,7 @@ try{
 
     // Horizontal touch swipe on .details-heading steps to the next machine cleanly when multiple items exist.
     await el('map-filter-toggle').click();await page.locator('#category-filters button[data-category]').nth(1).click();
+    assert.equal(await el('search-results').isVisible(),false);await el('map-filter-list').click();
     await page.locator('#search-results button[data-equipment-id]').first().click();
     await el('details-next').waitFor({state:'visible'});
     assert.equal(await el('details-next').isEnabled(),true);
