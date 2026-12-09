@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f3f5f9">
-  <meta name="easy-pro-version" content="3.8.46">
+  <meta name="easy-pro-version" content="3.8.47">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -245,6 +245,48 @@ window.EasyInteraction=(()=>{
       <section id="journal" class="journal" aria-label="训练记录" hidden></section>
     </main>
   </div>
+  <dialog id="easy-recovery-dialog" class="journal-picker easy-recovery-dialog" aria-labelledby="easy-recovery-title">
+    <div class="journal-picker-head">
+      <h2 id="easy-recovery-title">肌群恢复</h2>
+      <button class="journal-quiet" id="easy-recovery-close" type="button" aria-label="关闭肌群恢复">关闭</button>
+    </div>
+    <div class="easy-recovery-scroll">
+      <div class="easy-recovery-controls">
+        <div class="easy-recovery-segment" role="group" aria-label="人体模型">
+          <button type="button" data-recovery-gender="male" aria-pressed="true">男性</button>
+          <button type="button" data-recovery-gender="female" aria-pressed="false">女性</button>
+        </div>
+        <div class="easy-recovery-segment" role="group" aria-label="身体方向">
+          <button type="button" data-recovery-side="front" aria-pressed="true">正面</button>
+          <button type="button" data-recovery-side="back" aria-pressed="false">背面</button>
+        </div>
+      </div>
+      <div class="easy-recovery-map-wrap">
+        <svg id="easy-recovery-map" viewBox="0 0 727 1280" role="group" aria-label="人体肌群图" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+      <div class="easy-recovery-legend" aria-label="恢复状态说明">
+        <span data-state="rest">优先恢复</span>
+        <span data-state="recovering">恢复中</span>
+        <span data-state="ready">可考虑安排</span>
+      </div>
+      <div class="easy-recovery-list-head">
+        <strong>肌群状态</strong>
+        <span id="easy-recovery-ready-count">暂无可估算肌群</span>
+      </div>
+      <div id="easy-recovery-list" class="easy-recovery-list" role="group" aria-label="肌群恢复列表"></div>
+      <section class="easy-recovery-detail" aria-live="polite">
+        <h3 id="easy-recovery-detail-name">选择肌群</h3>
+        <p id="easy-recovery-detail-status"></p>
+        <p id="easy-recovery-detail-meta"></p>
+        <div class="easy-recovery-calibration">
+          <button class="journal-quiet" id="easy-recovery-sore" type="button" disabled>仍明显酸痛 · +12 小时</button>
+          <button class="journal-quiet" id="easy-recovery-reset" type="button" disabled>体感已恢复 · 重置估算</button>
+        </div>
+        <p id="easy-recovery-calibration-feedback" role="status" aria-live="polite"></p>
+      </section>
+      <p id="easy-recovery-note" role="status"></p>
+    </div>
+  </dialog>
   <dialog id="easy-settings-dialog" class="journal-picker easy-app-settings" aria-labelledby="easy-settings-title">
     <div class="journal-picker-head"><h2 id="easy-settings-title">设置</h2><button type="button" class="journal-quiet" id="easy-close-settings" aria-label="关闭设置">@@icon:x:action@@</button></div>
     <div class="easy-settings-scroll" id="easy-settings-scroll">
@@ -280,6 +322,11 @@ window.EasyInteraction=(()=>{
   <script>
 /* APP SETTINGS */
 /* TYPOGRAPHY JS */
+  </script>
+  <script>
+/* RECOVERY MAP DATA */
+/* RECOVERY ENGINE */
+/* RECOVERY UI */
   </script>
 </body>
 </html>

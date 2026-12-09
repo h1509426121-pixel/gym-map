@@ -552,6 +552,41 @@
         "tests/mobile-smoke.mjs",
         "tests/scheme-c-ui.mjs"
       ]
+    },
+    {
+      "id": "recovery",
+      "keywords": [
+        "肌群",
+        "恢复",
+        "肌肉",
+        "疲劳",
+        "恢复估算",
+        "recovery"
+      ],
+      "files": [
+        "src/recovery-engine.js",
+        "src/recovery-map-data.js",
+        "src/recovery-ui.js",
+        "src/styles/recovery.css",
+        "src/journal.js",
+        "src/index.html",
+        "src/styles.css",
+        "build.mjs",
+        "scripts/source-bundle.mjs",
+        "equipment.json"
+      ],
+      "symbols": [
+        "calculateRecovery",
+        "recoverySnapshot",
+        "saveRecoveryCalibration"
+      ],
+      "docs": [
+        "docs/design/MUSCLE_RECOVERY_SPEC.md"
+      ],
+      "tests": [
+        "tests/recovery-engine.test.mjs",
+        "tests/mobile-smoke.mjs"
+      ]
     }
   ]
 }

@@ -85,7 +85,26 @@ try{
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sets.length===1,{}, {timeout:8000}).catch(async error=>{throw Error('first save failed: '+JSON.stringify({feedback:await el('journal-feedback').textContent(),input:await el('journal-weight').inputValue(),reps:await el('journal-reps').inputValue(),errors})+' '+error.message);});
  assert.equal(await el('journal-rest').count(),0);
  assert.equal(await el('journal-rir').count(),0);
+ await leaveEntry(page);
+ await el('journal-open-recovery').click();
+ await el('easy-recovery-dialog').waitFor({state:'visible'});
+ assert.equal(await el('easy-recovery-dialog').getAttribute('data-profile-id'),'fixture-a');
+ assert.equal(await page.locator('#easy-recovery-list button[data-muscle="chest"]').count(),1);
+ assert.notEqual(await page.locator('#easy-recovery-list button[data-muscle="chest"] .easy-recovery-value').textContent(),'—');
+ await el('easy-recovery-sore').click();
+ const calibrationSaved=await page.evaluate(()=>{
+   const values=JSON.parse(localStorage.getItem('easy-pro-convenience-v1')||'{}');
+   const key=JSON.stringify(['muscle-recovery-v1','fixture-a']);
+   return Array.isArray(values[key])&&values[key].length===1;
+ });
+ assert.equal(calibrationSaved,true,'recovery calibration must be saved only for the active profile');
+ await el('easy-recovery-close').click();
  await choosePerson(page,'fixture-b');
+ await el('journal-open-recovery').click();
+ await el('easy-recovery-dialog').waitFor({state:'visible'});
+ assert.equal(await el('easy-recovery-dialog').getAttribute('data-profile-id'),'fixture-b');
+ assert.equal(await page.locator('#easy-recovery-list button[data-muscle="chest"] .easy-recovery-value').textContent(),'—','another profile must not inherit the first profile training or calibration');
+ await el('easy-recovery-close').click();
  assert.equal(await el('journal-reps').inputValue(),'12');
  assert.equal(await el('journal-rest').count(),0);
  assert.match(await el('journal-active-count').textContent(),/^(?:|0\/\d+ 组)$/);

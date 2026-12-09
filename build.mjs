@@ -20,6 +20,9 @@ const sources = {
   '/* APP NAVIGATION */': 'src/app-navigation.js',
   '/* APP SETTINGS */': 'src/app-settings.js',
   '/* TYPOGRAPHY JS */': 'src/typography.js',
+  '/* RECOVERY MAP DATA */': 'src/recovery-map-data.js',
+  '/* RECOVERY ENGINE */': 'src/recovery-engine.js',
+  '/* RECOVERY UI */': 'src/recovery-ui.js',
 };
 
 let page = read('src/index.html');
