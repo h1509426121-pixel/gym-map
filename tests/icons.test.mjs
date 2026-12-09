@@ -30,7 +30,7 @@ test('source uses registered icons, not duplicate hand-drawn interface SVGs or s
  }
  assert.match(read('src/index.html'),/<svg\b[^>]*\bid="easy-recovery-map"/i);
  assert.doesNotMatch(html,/@@icon:[a-z0-9-]+:/);
- for(const [id,name] of [['view-health','utensils'],['view-journal','training'],['view-data','chart-no-axes-column-increasing']]){
+ for(const [id,name] of [['view-journal','training'],['view-data','chart-no-axes-column-increasing']]){
    const start=html.indexOf('id="'+id+'"');assert.ok(start>=0);const end=html.indexOf('</button>',start);assert.ok(html.slice(start,end).includes(Icons.markup(name,'nav')),id);
  }
  const css=read('src/styles.css');
