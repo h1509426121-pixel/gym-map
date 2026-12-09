@@ -135,3 +135,13 @@ test('reference follows same-context ordinal, independently of previous-set inpu
   assert.equal(core.setReference([],[]).aligned,null);
   assert.equal(historical[0],old);
 });
+
+
+test('external equipment IDs isolate venues and unknown equipment cannot create growth claims',()=>{
+  const a='venue:venue-aaa:machine-aaa',b='venue:venue-bbb:machine-aaa',unknown='venue:venue-aaa:unknown';
+  assert.equal(core.venueEquipment(a).venue,'venue-aaa');assert.equal(core.venueEquipment(unknown).known,false);assert.equal(core.venueEquipment('eq-28'),null);
+  const set={...row,mode:'total',setType:'work',equipmentId:a};assert.equal(core.growthEligible(set),true);assert.equal(core.growthEligible({...set,equipmentId:unknown}),false);
+  assert.notEqual(core.growthKey(set),core.growthKey({...set,equipmentId:b}));
+  assert.equal(core.venuePreference(['venue-v1','venue-aaa'],{name:' Gym '}).name,'Gym');
+  assert.equal(core.venuePreference(['venue-equipment-v1',unknown],{name:'Machine',moveId:'bench'}),null);
+});

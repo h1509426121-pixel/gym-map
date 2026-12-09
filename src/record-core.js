@@ -33,6 +33,21 @@
     const ordinal=current.length+1;
     return {ordinal,previous:current.at(-1)??null,day,rows,aligned:rows[ordinal-1]??null};
   }
+  // Local venue catalogue is optional metadata; set.equipmentId retains its stable identity.
+  const localToken=v=>typeof v==='string'&&/^[a-z0-9-]{8,80}$/.test(v);
+  function venueEquipment(id){
+    const m=typeof id==='string'&&/^venue:([a-z0-9-]{8,80}):([a-z0-9-]{8,80}|unknown)$/.exec(id);
+    return m?{venue:m[1],equipment:m[2],known:m[2]!=='unknown'}:null;
+  }
+  function venuePreference(parts,value){
+    if(!Array.isArray(parts)||!value||typeof value!=='object'||Array.isArray(value))return null;
+    const name=typeof value.name==='string'?value.name.trim():'';
+    if(!name||name.length>32)return null;
+    if(parts[0]==='venue-v1'&&parts.length===2&&localToken(parts[1]))return {name};
+    const parsed=venueEquipment(parts[1]);
+    if(parts[0]==='venue-equipment-v1'&&parts.length===2&&parsed?.known&&typeof value.moveId==='string'&&value.moveId.length>0&&value.moveId.length<=160)return {name,moveId:value.moveId};
+    return null;
+  }
   // Other sports have no equipment ID, but still require immutable identity/date
   // and an exact edit revision. The six-part tagged key cannot collide with strength drafts.
   function sportContext(profileId,day,mode,formKey='',editingId=null,editingRevision=null){
@@ -125,7 +140,7 @@
   }
   // One evidence predicate shared by live feedback and retrospective statistics.
   function growthEligible(s,{timed=false}={}){
-    return Boolean(s?.profileId&&s.movementId&&(s.equipmentId||(timed&&s.mode==='body'))&&s.setType!=='warmup'&&!/估计|待确认|待核|重量待补/.test(s.note||'')&&Number.isInteger(s.reps)&&s.reps>0&&s.reps<=999&&(timed||(['total','plates','dumbbell','assisted'].includes(s.mode)&&Number.isFinite(s.weight)&&s.weight>=0)));
+    return Boolean(s?.profileId&&s.movementId&&venueEquipment(s.equipmentId)?.known!==false&&(s.equipmentId||(timed&&s.mode==='body'))&&s.setType!=='warmup'&&!/估计|待确认|待核|重量待补/.test(s.note||'')&&Number.isInteger(s.reps)&&s.reps>0&&s.reps<=999&&(timed||(['total','plates','dumbbell','assisted'].includes(s.mode)&&Number.isFinite(s.weight)&&s.weight>=0)));
   }
   function growthKey(s,canonical=id=>id){return JSON.stringify([s.profileId,canonical(s.movementId),s.equipmentId||null,s.mode,Boolean(s.perSide)]);}
   function growthDimensions(s,timed=false){
@@ -272,6 +287,7 @@
       let convenienceAdded=0;
       for(const [k,v] of Object.entries(source)){
         let parts;try{parts=JSON.parse(k);}catch{continue;}
+        const venue=venuePreference(parts,v);if(venue){if(!own(current,k)){merged[k]=venue;settingsCount++;convenienceAdded++;}else skipped++;continue;}
         if(Array.isArray(parts)&&parts[0]==='weighing'&&parts.length===3&&parts.slice(1).every(safeKey)&&weightModes.has(v)){if(!own(current,k)){merged[k]=v;settingsCount++;convenienceAdded++;}else skipped++;continue;}
         if(Array.isArray(parts)&&parts[0]==='setup'&&parts.length===3&&parts.slice(1).every(safeKey)&&object(v)){if(own(current,k)){skipped++;continue;}merged[k]={seat:typeof v.seat==='string'?v.seat.slice(0,32):'',backrest:typeof v.backrest==='string'?v.backrest.slice(0,64):''};settingsCount++;convenienceAdded++;continue;}
         if(Array.isArray(parts)&&parts[0]==='water-capacity'&&parts.length===2&&parts[1]&&safeKey(parts[1])&&(v===null||(Number.isInteger(v)&&v>=1&&v<=2000))){if(v===null)continue;if(!own(current,k)){merged[k]=v;settingsCount++;convenienceAdded++;}else skipped++;continue;}
@@ -298,5 +314,5 @@
     if(own(values,storageRegistry.syncQueue)){const q=incoming(storageRegistry.syncQueue);if(object(q))pending+=Object.keys(q).length;}
     return {changes,healthCount,settingsCount,draftCount,skipped,training,pending};
   }
-  window.GymRecordCore=Object.freeze({setReference,equipmentRelation,growthEligible,growthKey,growthDelta,growthSummary,delightMilestones,sportContext,sportDraftKey,sportContextError,writeSport,shouldSyncPassively,validDate,context,draftKey,recordError,setOperation,sportOperation,bodyOperation,writeSet,readDraftRows,trainingProgress,navigationModel,mealProjection,mealChange,manualNutrition,sameContext,isPlanVersion,planEntryType,storageRegistry,collectDeviceBackup,planDeviceRestore});
+  window.GymRecordCore=Object.freeze({venueEquipment,venuePreference,setReference,equipmentRelation,growthEligible,growthKey,growthDelta,growthSummary,delightMilestones,sportContext,sportDraftKey,sportContextError,writeSport,shouldSyncPassively,validDate,context,draftKey,recordError,setOperation,sportOperation,bodyOperation,writeSet,readDraftRows,trainingProgress,navigationModel,mealProjection,mealChange,manualNutrition,sameContext,isPlanVersion,planEntryType,storageRegistry,collectDeviceBackup,planDeviceRestore});
 })();

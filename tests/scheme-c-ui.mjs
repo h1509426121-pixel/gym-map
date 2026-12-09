@@ -246,6 +246,29 @@ try{
    await el('health-food-reset').click();await page.locator('.ep-question-dialog[open] .ep-question-actions .journal-quiet').click();assert.equal(await el('health-food-name').inputValue(),'保留草稿');
   }finally{await ctx.close();}
  });
+ // External venue uses the same recording core, never the original map.
+ await checked('mapless venue and stable custom equipment identity',async()=>{
+  const ctx=await context(ROOT,390,844);const page=await ctx.newPage();
+  try{
+   await ready(page,ROOT);const el=id=>page.locator('#'+id);
+   await openSettings(page);await el('easy-venue-panel').locator('summary').click();
+   await el('easy-venue-name').fill('测试场馆');await el('easy-venue-form').locator('button').click();
+   const venue=await el('easy-venue-select').inputValue();assert.ok(venue);
+   await el('easy-close-settings').click();assert.equal(await el('view-map').isVisible(),false);
+   await el('journal-open-picker').click();await el('journal-movement-search').fill('平板杠铃卧推');await page.locator('#journal-picker-list button[data-movement-id]').first().click();
+   assert.equal(await el('journal-weight').inputValue(),'');assert.match(await el('journal-source-label').textContent(),/未标器械/);
+   await el('journal-source-label').click();await el('journal-venue-gear-name').fill('靠窗卧推架');await el('journal-venue-gear-form').locator('button').click();
+   assert.match(await el('journal-source-label').textContent(),/靠窗卧推架/);
+   if(await el('journal-weight').isEnabled())await el('journal-weight').fill('25');await el('journal-reps').fill('8');await el('journal-save-set').click();
+   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sets.some(x=>x.id!=='legacy-set'&&x.equipmentId.startsWith('venue:')));
+   const id=await page.evaluate(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sets.find(x=>x.equipmentId.startsWith('venue:')).equipmentId);
+   assert.ok(id.startsWith('venue:'+venue+':'));assert.ok(!id.endsWith(':unknown'));
+   await leaveEntry(page);await page.reload();await page.waitForFunction(()=>window.EasyBoot?.readyState===true);assert.equal(await el('view-map').isVisible(),false);
+   await el('journal-open-picker').click();await el('journal-movement-search').fill('平板杠铃卧推');await page.locator('#journal-picker-list button[data-movement-id]').first().click();
+   assert.match(await el('journal-source-label').textContent(),/靠窗卧推架/);assert.equal(await el('journal-reps').inputValue(),'8');
+   await leaveEntry(page);await openSettings(page);if(!await el('easy-venue-panel').evaluate(d=>d.open))await el('easy-venue-panel').locator('summary').click();await el('easy-venue-select').selectOption('');await el('easy-close-settings').click();assert.equal(await el('view-map').isVisible(),true);
+  }finally{await ctx.close();}
+ });
  // Historical reference and current-session prefill are independent; timed values remain seconds.
  await checked('aligned historical recording reference',async()=>{
   const ctx=await context(ROOT,390,844);const page=await ctx.newPage();
