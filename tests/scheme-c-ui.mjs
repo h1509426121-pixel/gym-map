@@ -485,9 +485,9 @@ try{
    });
    let s=await snapshot();assert.equal(s.level,'overview');assert.equal(s.legacyVisible,'none');assert.ok(s.states);assert.equal(s.labels.length,42,'overview labels only identification-critical stations');assert.notEqual(s.redrawVisible,'none');
    assert.ok(s.labels.every(l=>l.name&&!l.code&&l.font>0&&!/区$/.test(l.id)));assert.equal(new Set(s.labels.map(l=>l.id)).size,42);
-   for(const id of ['eq-33a','eq-33b','eq-33c']){assert.equal(await page.locator('#'+id).isVisible(),false);assert.equal(await page.locator('#'+id).getAttribute('tabindex'),'-1');}
+   for(const id of ['eq-33a','eq-33b','eq-33c']){assert.equal(await page.locator('#'+id).isVisible(),false,'bench hidden by default: '+id);assert.equal(await page.locator('#'+id).getAttribute('tabindex'),'-1');}
    for(const id of ['eq-30a','eq-30b','eq-r01','eq-32']){assert.equal(await page.locator('#'+id+' [data-map-symbol]').count(),1);assert.ok(!s.labels.some(l=>l.id===id));}
-   await page.locator('#search').fill('牧师凳');await page.locator('#search-results button[data-equipment-id="eq-33b"]').click();assert.equal(await page.locator('#eq-33b').isVisible(),true);await page.locator('#close-details').click();assert.equal(await page.locator('#eq-33b').isVisible(),false);await page.locator('#search').fill('');await page.locator('#reset-map').click();assert.ok(Math.abs(s.matrixScale-1)<.02);
+   await page.locator('#search').fill('牧师凳');await page.locator('#search-results button[data-equipment-id="eq-33b"]').click();assert.equal(await page.locator('#eq-33b').isVisible(),true);await page.locator('#close-details').click();assert.equal(await page.locator('#eq-33b').isVisible(),false,'bench hidden again after details close');await page.locator('#search').fill('');await page.locator('#reset-map').click();await page.locator('#map-controls').waitFor({state:'hidden'});assert.ok(Math.abs(s.matrixScale-1)<.02);
    assert.equal(await page.locator('#map-controls').isVisible(),false);
     await page.locator('#map-filter-toggle').click();await page.locator('#map-zoom-start').click();
     for(let i=0;i<3;i++)await page.locator('#zoom-in').click();
