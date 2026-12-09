@@ -72,3 +72,53 @@ test('station replacement distinguishes same movement, explicit alternative and 
  assert.equal(core.equipmentRelation(c,item('e',['row'],'收纳'),'row'),'unrelated');
  assert.equal(core.equipmentRelation(c,item('f',['pull']),'row'),'unrelated');
 });
+
+test('storage registry covers all persisted keys and operations build exact payloads',()=>{
+  const reg=core.storageRegistry;
+  for(const key of ['gym-map-training-v1','gym-map-measurements-v1','gym-map-health-local-v1','easy-pro-convenience-v1','easy-pro-training-drafts-v1','easy-pro-measure-drafts-v1','easy-pro-health-drafts-v1','easy-pro-theme','easy-pro-measure-metric-v1','easy-pro-haptic','easy-pro-delight']){
+    assert.ok(reg.backupKeys.includes(key),'missing backupKey: '+key);
+  }
+  const sp=core.sportOperation({id:'sport:s1',profileId:'a',day:'2026-12-08',sportName:'羽毛球'});
+  assert.equal(sp.kind,'activity');assert.equal(sp.item_id,'sport:s1');assert.equal(sp.payload.entryType,'sport');
+  assert.equal(core.sportOperation({id:'s1'},true).item_id,'sport:s1');
+  const bp=core.bodyOperation({profileId:'a',day:'2026-12-08',weight:70});
+  assert.equal(bp.kind,'activity');assert.equal(bp.item_id,'body:a:2026-12-08');assert.equal(bp.payload.entryType,'body');
+  assert.equal(core.bodyOperation({profileId:'a',day:'2026-12-08'},true).deleted,true);
+});
+
+test('device backup and restore roundtrip preserves sport drafts, preferences and existing keys',()=>{
+  const reg=core.storageRegistry;
+  const sportKey=core.sportDraftKey(core.sportContext('a','2026-12-09','normal','badminton'));
+  const strengthKey=core.draftKey(core.context('a','2026-12-09','normal','preset:bench-press','eq-29'));
+  const source=new Map([
+    [reg.convenience,JSON.stringify({
+      [JSON.stringify(['weighing','eq-29','a'])]:'total',
+      [JSON.stringify(['water-capacity','a'])]:350,
+      [JSON.stringify(['weight-step','eq-29','total'])]:1.25,
+    })],
+    [reg.trainingDrafts,JSON.stringify([
+      [sportKey,{'sport-name':'羽毛球','sport-duration':'45','sport-intensity':'high','sport-note':'双打',extra:'drop'}],
+      [strengthKey,{mode:'total',weight:'60',reps:'10',rir:'2'}],
+    ])],
+    [reg.measureMetric,JSON.stringify({a:'bodyFat',b:'waist'})],
+    [reg.haptic,'off'],
+    [reg.delight,'on'],
+    [reg.theme,'dark'],
+    [reg.training,JSON.stringify({sets:[row],_syncOutbox:{x:{deleted:false}}})],
+  ]);
+  const keys=[...source.keys()];
+  const text=core.collectDeviceBackup({length:keys.length,key:i=>keys[i],getItem:k=>source.get(k)??null},'3.8.40');
+  const existing=new Map([[reg.theme,'light'],[reg.measureMetric,JSON.stringify({a:'weight'})]]);
+  const plan=core.planDeviceRestore(text,k=>existing.get(k)??null);
+  assert.equal(plan.training,1);assert.equal(plan.pending,1);
+  assert.equal(plan.changes.has(reg.theme),false);
+  const conv=JSON.parse(plan.changes.get(reg.convenience));
+  assert.equal(conv[JSON.stringify(['water-capacity','a'])],350);
+  assert.equal(conv[JSON.stringify(['weight-step','eq-29','total'])],1.25);
+  const drafts=new Map(JSON.parse(plan.changes.get(reg.trainingDrafts)));
+  assert.deepEqual(drafts.get(sportKey),{'sport-name':'羽毛球','sport-duration':'45','sport-intensity':'high','sport-note':'双打'});
+  assert.deepEqual(drafts.get(strengthKey),{mode:'total',weight:'60',reps:'10'});
+  assert.deepEqual(JSON.parse(plan.changes.get(reg.measureMetric)),{a:'weight',b:'waist'});
+  assert.equal(plan.changes.get(reg.haptic),'off');
+  assert.equal(plan.changes.get(reg.delight),'on');
+});

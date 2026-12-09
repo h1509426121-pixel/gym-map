@@ -11,6 +11,8 @@
   const valueFor = (entry, key) => entry?.[key] ?? null;
 
   function mount({ element, person, canRecord, localDate, dateLabel, drawChart, readAll, writeEntry }) {
+    const reg = window.GymRecordCore?.storageRegistry;
+    const measureStorageKey = reg?.measurements || storageKey;
     const coreFields = fields.filter(field => field.key === 'weight' || field.key === 'bodyFat');
     const extraFields = fields.filter(field => field.key !== 'weight' && field.key !== 'bodyFat');
     const fieldHtml = field => `
@@ -71,7 +73,7 @@
     let dirty = false;
     let deleteDay = '';
     let saving = false;
-    const draftStorage='easy-pro-measure-drafts-v1';
+    const draftStorage=reg?.measureDrafts||'easy-pro-measure-drafts-v1';
     let draftDay='';
     const drafts=new Map();
     try{const rows=JSON.parse(localStorage.getItem(draftStorage)||'[]');if(Array.isArray(rows))for(const row of rows)if(Array.isArray(row)&&row.length===2&&typeof row[0]==='string'&&row[1]&&typeof row[1]==='object')drafts.set(row[0],row[1]);}catch{}
@@ -94,7 +96,7 @@
 
     function read() {
       if (readAll) return readAll();
-      const records = JSON.parse(localStorage.getItem(storageKey) ?? '[]');
+      const records = JSON.parse(localStorage.getItem(measureStorageKey) ?? '[]');
       if (!Array.isArray(records)) throw new Error('身体数据无法读取。');
       return records;
     }
@@ -103,7 +105,7 @@
       return fields.every(field => valueFor(first, field.key) === valueFor(second, field.key));
     }
 
-    const metricStorage = 'easy-pro-measure-metric-v1';
+    const metricStorage = reg?.measureMetric || 'easy-pro-measure-metric-v1';
     function readSavedMetric(id) {
       try {
         const m = JSON.parse(localStorage.getItem(metricStorage) || '{}')[id];
@@ -153,7 +155,7 @@
       if (!sameValues(current, expected)) throw new Error('当天记录已在其他设备或标签页更改，请重新选择日期后再保存。');
       const remaining = records.filter(item => item !== current);
       if (values) remaining.push({ ...values, profileId, day });
-      localStorage.setItem(storageKey, JSON.stringify(remaining));
+      localStorage.setItem(measureStorageKey, JSON.stringify(remaining));
     }
 
     async function write(day, values, expected) {
@@ -170,7 +172,7 @@
             if (person()?.id !== profileId || !canRecord()) throw new Error('训练人已切换，请核对后重试。');
             updateRecords(read(), profileId, day, values, expected);
           };
-          if (navigator.locks?.request) await navigator.locks.request(storageKey, update);
+          if (navigator.locks?.request) await navigator.locks.request(measureStorageKey, update);
           else update();
         }
         if(values)clearDraft(profileId,day);

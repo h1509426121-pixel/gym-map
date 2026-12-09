@@ -179,7 +179,7 @@ try{
  assert.match(await el('easy-restore-status').textContent(),/健康 1 项/);
  await el('easy-restore-apply').click();
  await confirmQuestion(page);
- await el('easy-restore-reload').waitFor({state:'visible'});
+ await page.waitForFunction(()=>document.querySelector('#easy-restore-status').textContent.includes('已补充'));
  assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).values.water,healthDay),100);
  assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).values.water,bk+':day:fixture-a:2020-01-02'),200);
  assert.equal(await page.evaluate(k=>localStorage.getItem(k),bk+':day:fixture-a:2020-01-03'),null);
@@ -193,6 +193,28 @@ try{
  const corrupt=JSON.parse(snapshotText);corrupt.values['easy-pro-theme']='dark';
  await el('easy-restore-input').fill(JSON.stringify(corrupt));await el('easy-restore-preview').click();
  await page.waitForFunction(()=>document.querySelector('#easy-restore-status').textContent.includes('完整性校验失败'));
+ // Device restore preserves sport drafts, cup capacity, weight step and preference keys without overwriting existing keys.
+ const prefBackup={format:'easy-pro-device-backup',version:1,values:{
+  'easy-pro-convenience-v1':JSON.stringify({[JSON.stringify(['water-capacity','fixture-b'])]:350,[JSON.stringify(['weight-step','eq-29','total'])]:1.25}),
+  'easy-pro-training-drafts-v1':JSON.stringify([[JSON.stringify(['fixture-b','2026-12-08','sport-v1','badminton',null,null]),{'sport-name':'羽毛球','sport-duration':'45','sport-intensity':'high','sport-note':'双打'}],[JSON.stringify(['fixture-b','2026-12-08','preset:bench-press','eq-29',null]),{mode:'total',weight:'60',reps:'10',rir:'2'}]]),
+  'easy-pro-measure-metric-v1':JSON.stringify({'fixture-b':'bodyFat'}),
+  'easy-pro-haptic':'off',
+  'easy-pro-delight':'on',
+  'easy-pro-theme':'dark',
+ }};
+ await el('easy-restore-input').fill(JSON.stringify(prefBackup));
+ await el('easy-restore-preview').click();
+ assert.match(await el('easy-restore-status').textContent(),/器械\/偏好 5 项.*训练草稿 2 项/);
+ await el('easy-restore-apply').click();
+ await confirmQuestion(page);
+ await page.waitForFunction(()=>document.querySelector('#easy-restore-status').textContent.includes('已补充'));
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('easy-pro-convenience-v1'))[JSON.stringify(['water-capacity','fixture-b'])]),350);
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('easy-pro-convenience-v1'))[JSON.stringify(['weight-step','eq-29','total'])]),1.25);
+ assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('easy-pro-training-drafts-v1')).find(r=>r[0].includes('sport-v1'))[1]),{'sport-name':'羽毛球','sport-duration':'45','sport-intensity':'high','sport-note':'双打'});
+ assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('easy-pro-training-drafts-v1')).find(r=>r[0].includes('fixture-b')&&r[0].includes('preset:bench-press'))[1]),{mode:'total',weight:'60',reps:'10'});
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('easy-pro-measure-metric-v1'))['fixture-b']),'bodyFat');
+ assert.equal(await page.evaluate(()=>localStorage.getItem('easy-pro-haptic')),'off');
+ assert.equal(await page.evaluate(()=>localStorage.getItem('easy-pro-theme')),'light');
  await el('easy-diagnostic-panel').locator('summary').click();
  await page.waitForFunction(()=>document.querySelector('#easy-diagnostic-report').textContent.includes('数据结构'));
  assert.match(await el('easy-diagnostic-report').textContent(),/待同步操作/);
@@ -234,6 +256,22 @@ try{
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sets.length===2);
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('gym-map-training-v1'))._localTrash.length),0);
  await el('easy-close-settings').click();
+ // Storage write failure surfaces visible top-bar backup banner without disturbing update notice.
+ await leaveEntry(page);
+ await page.evaluate(()=>{window.__origSetItem=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='easy-pro-training-drafts-v1')throw new DOMException('QuotaExceededError','QuotaExceededError');return window.__origSetItem.call(this,k,v);};});
+ await el('journal-open-picker').click();
+ await el('journal-open-sport').click();
+ await el('journal-sport-name').fill('网球');
+ await el('easy-storage-notice').waitFor({state:'visible'});
+ assert.equal(await el('easy-update-notice').isVisible(),false);
+ await page.evaluate(()=>{Storage.prototype.setItem=window.__origSetItem;delete window.__origSetItem;});
+ await el('easy-storage-action').click();
+ await el('easy-settings-dialog').waitFor({state:'visible'});
+ await el('easy-backup-download').waitFor({state:'visible'});
+ await el('easy-backup-download').click();
+ await el('easy-storage-notice').waitFor({state:'hidden'});
+ await el('easy-close-settings').click();
+ await el('journal-close-sport').click();
  assert.deepEqual(errors,[]);
  console.log('Mobile flow passed: boot, recording, default reps, per-user records, removed timer controls, week report, body, plan, health, map, navigation and overflow.');
  // Separate no-data context for offline shell verification. External requests are never allowed.
