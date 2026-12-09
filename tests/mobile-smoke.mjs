@@ -83,6 +83,8 @@ try{
  if(await el('journal-weight').isEnabled())await el('journal-weight').fill('25');
  await el('journal-save-set').click();
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sets.length===1,{}, {timeout:8000}).catch(async error=>{throw Error('first save failed: '+JSON.stringify({feedback:await el('journal-feedback').textContent(),input:await el('journal-weight').inputValue(),reps:await el('journal-reps').inputValue(),errors})+' '+error.message);});
+ assert.match(await el('journal-active-count').textContent(),/^(?:已记录 1 组|1\/\d+ 组)$/,'after saving one set, the active movement count must remain visible');
+ assert.equal(await el('journal-active-count').isVisible(),true,'the saved movement count must not be hidden');
  assert.equal(await el('journal-rest').count(),0);
  assert.equal(await el('journal-rir').count(),0);
  await leaveEntry(page);
