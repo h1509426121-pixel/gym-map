@@ -246,6 +246,32 @@ try{
    await el('health-food-reset').click();await page.locator('.ep-question-dialog[open] .ep-question-actions .journal-quiet').click();assert.equal(await el('health-food-name').inputValue(),'保留草稿');
   }finally{await ctx.close();}
  });
+ // Historical reference and current-session prefill are independent; timed values remain seconds.
+ await checked('aligned historical recording reference',async()=>{
+  const ctx=await context(ROOT,390,844);const page=await ctx.newPage();
+  try{
+   await ready(page,ROOT);
+   await page.evaluate(()=>{
+    const d=JSON.parse(localStorage.getItem('gym-map-training-v1'));
+    const row={day:'2020-01-02',profileId:'fixture-a',movementId:'preset:plank',movementName:'平板支撑',mode:'body',weight:null,equipmentId:'',perSide:false,setType:'unknown'};
+    d.sets.push({...row,id:'plank-1',reps:30,updatedAt:'r1'},{...row,id:'plank-2',reps:45,updatedAt:'r2'},{...row,profileId:'fixture-b',id:'other-plank',reps:90,updatedAt:'r3'});
+    localStorage.setItem('gym-map-training-v1',JSON.stringify(d));
+   });
+   await page.reload();await page.waitForFunction(()=>window.EasyBoot?.readyState===true);
+   const el=id=>page.locator('#'+id);
+   await el('journal-open-picker').click();await el('journal-movement-search').fill('平板支撑');
+   await page.locator('#journal-picker-list button[data-movement-id]').first().click();
+   assert.equal(await el('journal-reps').inputValue(),'30');
+   assert.match(await el('journal-last').locator('summary').textContent(),/上次同条件第 1 组.*30 秒/);
+   await el('journal-reps').fill('35');await el('journal-save-set').click();
+   await page.waitForFunction(()=>document.getElementById('journal-save-set').textContent==='记录第 2 组');
+   assert.equal(await el('journal-reps').inputValue(),'35');
+   assert.match(await el('journal-last').locator('summary').textContent(),/上次同条件第 2 组.*45 秒/);
+   await el('journal-save-set').click();
+   await page.waitForFunction(()=>document.getElementById('journal-save-set').textContent==='记录第 3 组');
+   assert.match(await el('journal-last').locator('summary').textContent(),/本组无对应记录/);
+  }finally{await ctx.close();}
+ });
  // Separate stateful fixture: old missing reps must survive new records and person/date switches.
  await checked('stateful recording/data compatibility',async()=>{
  const ctx=await context(ROOT,390,844);const page=await ctx.newPage();page.setDefaultTimeout(10000);const errors=[];page.on('pageerror',e=>errors.push(e.message));

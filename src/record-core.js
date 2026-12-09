@@ -25,6 +25,14 @@
     else{if(next.sets.some(x=>x.id===set.id))return false;next.sets.push(set);}
     return true;
   }
+  // Inputs must already be scoped to the exact person, exercise, equipment and weight semantics.
+  // Session ordering follows the same record order as the current training list.
+  function setReference(current,history){
+    const day=history.reduce((latest,set)=>set.day>latest?set.day:latest,'');
+    const rows=day?history.filter(set=>set.day===day):[];
+    const ordinal=current.length+1;
+    return {ordinal,previous:current.at(-1)??null,day,rows,aligned:rows[ordinal-1]??null};
+  }
   // Other sports have no equipment ID, but still require immutable identity/date
   // and an exact edit revision. The six-part tagged key cannot collide with strength drafts.
   function sportContext(profileId,day,mode,formKey='',editingId=null,editingRevision=null){
@@ -290,5 +298,5 @@
     if(own(values,storageRegistry.syncQueue)){const q=incoming(storageRegistry.syncQueue);if(object(q))pending+=Object.keys(q).length;}
     return {changes,healthCount,settingsCount,draftCount,skipped,training,pending};
   }
-  window.GymRecordCore=Object.freeze({equipmentRelation,growthEligible,growthKey,growthDelta,growthSummary,delightMilestones,sportContext,sportDraftKey,sportContextError,writeSport,shouldSyncPassively,validDate,context,draftKey,recordError,setOperation,sportOperation,bodyOperation,writeSet,readDraftRows,trainingProgress,navigationModel,mealProjection,mealChange,manualNutrition,sameContext,isPlanVersion,planEntryType,storageRegistry,collectDeviceBackup,planDeviceRestore});
+  window.GymRecordCore=Object.freeze({setReference,equipmentRelation,growthEligible,growthKey,growthDelta,growthSummary,delightMilestones,sportContext,sportDraftKey,sportContextError,writeSport,shouldSyncPassively,validDate,context,draftKey,recordError,setOperation,sportOperation,bodyOperation,writeSet,readDraftRows,trainingProgress,navigationModel,mealProjection,mealChange,manualNutrition,sameContext,isPlanVersion,planEntryType,storageRegistry,collectDeviceBackup,planDeviceRestore});
 })();
