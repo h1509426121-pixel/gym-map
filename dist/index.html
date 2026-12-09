@@ -7245,7 +7245,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
     function renderPeopleList(){
       const list=get('person-list');list.replaceChildren();
       const profiles=activeProfiles();
-      for(const p of profiles){const button=rowButton(p.name,'choosePerson',p.id);button.setAttribute('aria-pressed',String(p.id===profileId));(item.status==='rest'||item.status==='recovering'?list:other).append(button);}
+      for(const p of profiles){const button=rowButton(p.name,'choosePerson',p.id);button.setAttribute('aria-pressed',String(p.id===profileId));list.append(button);}
     }
     peopleDialog.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-close-people'))peopleDialog.close();else if(b.id==='easy-open-settings'){peopleDialog.close();}else if(b.hasAttribute('data-manage-people')){peopleDialog.close();get('manage-profiles').click();}else if(b.dataset.choosePerson&&(b.dataset.choosePerson===profileId||switchTrainingPerson(b.dataset.choosePerson)))peopleDialog.close();});
     document.getElementById('easy-person-menu').addEventListener('click',showPeople);
@@ -7669,7 +7669,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
           trend.append(svg,node('p','journal-history-meta','灰点：实测；蓝绿色线：连续7日均值；缺失不连线。'));
           epObserveChart(svg,()=>{
             const {width,axis}=epChartMetrics(svg),height=Math.max(116,Math.ceil(axis*9)),left=Math.min(width*.44,Math.max(axis*4,42)),right=width-8,top=axis+4,bottom=height-axis*2.1;
-            map.setAttribute('viewBox','0 0 '+width+' '+height);svg.setAttribute('width',String(width));svg.setAttribute('height',String(height));svg.replaceChildren();
+            svg.setAttribute('viewBox','0 0 '+width+' '+height);svg.setAttribute('width',String(width));svg.setAttribute('height',String(height));svg.replaceChildren();
             const x=i=>left+i*(right-left)/27,y=w=>bottom-(w-lo)*(bottom-top)/(hi-lo);
             const add=(tag,attr)=>{const e=document.createElementNS(ns,tag);for(const [k,z] of Object.entries(attr))e.setAttribute(k,String(z));svg.append(e);return e;};
             for(const w of [lo,hi]){add('line',{x1:left,y1:y(w),x2:right,y2:y(w),stroke:'var(--line)'});add('text',{x:left-6,y:y(w)+axis*.32,fill:'var(--muted)','text-anchor':'end'}).textContent=fmt(w);}
@@ -13076,7 +13076,7 @@ const femaleBackPaths = [
   function renderMap(){
     for(const [index,map] of maps.entries()){
     const side=index===0?'front':'back',view=paths.getViewBox(state.gender,side),parts=paths.getPaths(state.gender,side);
-    svg.setAttribute('viewBox',[view.originX,view.originY,view.width,view.height].join(' '));
+    map.setAttribute('viewBox',[view.originX,view.originY,view.width,view.height].join(' '));
     map.setAttribute('aria-label',(state.gender==='female'?'女性':'男性')+'人体'+(side==='front'?'正面':'背面')+'肌群图');
     const fragment=document.createDocumentFragment();
     for(const part of parts){
@@ -13125,7 +13125,7 @@ const femaleBackPaths = [
       detail.textContent=item.recovery==null?'暂无近期记录':item.statusLabel;
       const value=document.createElement('strong');value.className='easy-recovery-value';
       value.textContent=item.recovery==null?'':item.hoursTo85>0?'约 '+formatHours(Math.ceil(item.hoursTo85/6)*6):'';
-      main.append(name,detail);button.append(main,value);list.append(button);
+      main.append(name,detail);button.append(main,value);(item.status==='rest'||item.status==='recovering'?list:other).append(button);
     }
     $('easy-recovery-ready-count').textContent=known?attention.length+' 个待恢复':'暂无近期记录';
   }
