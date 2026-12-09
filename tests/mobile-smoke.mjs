@@ -96,8 +96,11 @@ try{
  await el('journal-open-recovery').click();
  await el('easy-recovery-dialog').waitFor({state:'visible'});
  assert.equal(await el('easy-recovery-dialog').getAttribute('data-profile-id'),'fixture-a');
- assert.equal(await page.locator('#easy-recovery-list button[data-muscle="chest"]').count(),1);
- assert.notEqual(await page.locator('#easy-recovery-list button[data-muscle="chest"] .easy-recovery-value').textContent(),'—');
+ const chestRow=page.locator('#easy-recovery-dialog button[data-muscle="chest"]');
+ assert.equal(await chestRow.count(),1);
+ assert.match(await chestRow.textContent(),/优先恢复|恢复中|可考虑安排/,'one recorded set must produce a known estimate, even if already ready');
+ const chestStatus=await chestRow.locator('small').textContent();
+ assert.equal(await page.locator('#easy-recovery-list button[data-muscle="chest"]').count(),chestStatus==='可考虑安排'?0:1,'only outstanding muscles belong in the priority list');
  const chestShape=page.locator('#easy-recovery-map g[data-muscle="chest"]');
  assert.equal(await chestShape.count(),1,'front view must render a selectable chest region');
  await chestShape.focus();
