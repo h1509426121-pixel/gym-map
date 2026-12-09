@@ -120,6 +120,11 @@ try{
  assert.equal(await el('journal-rest').count(),0);
  assert.match(await el('journal-active-count').textContent(),/^(?:|0\/\d+ 组)$/);
  await choosePerson(page,'fixture-a');
+ // Re-enter the saved movement after deliberately leaving the recording screen to inspect recovery.
+ await el('journal-open-picker').click();
+ await el('journal-movement-search').fill('平板杠铃卧推');
+ await page.locator('#journal-picker-list button[data-movement-id]').first().click();
+ await el('journal-set-form').waitFor({state:'visible'});
  assert.match(await el('journal-active-count').textContent(),/^(?:已记录 1 组|1\/\d+ 组)$/);
  assert.equal(await el('journal-repeat-set').isVisible(),false);
  assert.equal(await el('journal-value-origin').isVisible(),false);
