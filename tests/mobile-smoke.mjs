@@ -91,6 +91,17 @@ try{
  assert.equal(await el('easy-recovery-dialog').getAttribute('data-profile-id'),'fixture-a');
  assert.equal(await page.locator('#easy-recovery-list button[data-muscle="chest"]').count(),1);
  assert.notEqual(await page.locator('#easy-recovery-list button[data-muscle="chest"] .easy-recovery-value').textContent(),'—');
+ const chestShape=page.locator('#easy-recovery-map g[data-muscle="chest"]');
+ assert.equal(await chestShape.count(),1,'front view must render a selectable chest region');
+ await chestShape.focus();
+ await chestShape.press('Enter');
+ assert.equal(await page.evaluate(()=>document.activeElement?.dataset?.muscle),'chest','keyboard selection must preserve focus');
+ await page.locator('[data-recovery-side="back"]').click();
+ assert.equal(await page.locator('#easy-recovery-map g[data-muscle="upper-back"]').count(),1,'back view must render upper back');
+ await page.locator('[data-recovery-gender="female"]').click();
+ assert.equal(await page.locator('#easy-recovery-map g[data-muscle="upper-back"]').count(),1,'female back view must render');
+ await page.locator('[data-recovery-side="front"]').click();
+ assert.equal(await page.locator('#easy-recovery-map g[data-muscle="chest"]').count(),1,'female front view must render chest');
  await el('easy-recovery-sore').click();
  const calibrationSaved=await page.evaluate(()=>{
    const values=JSON.parse(localStorage.getItem('easy-pro-convenience-v1')||'{}');

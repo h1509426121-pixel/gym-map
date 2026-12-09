@@ -585,7 +585,8 @@
       ],
       "tests": [
         "tests/recovery-engine.test.mjs",
-        "tests/mobile-smoke.mjs"
+        "tests/mobile-smoke.mjs",
+        "tests/icons.test.mjs"
       ]
     }
   ]
