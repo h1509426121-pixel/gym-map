@@ -52,20 +52,30 @@
       if (draft) populate(draft, draft.mode, '草稿已恢复');
     }
 
+    // Missing equipment is not evidence of the same physical station. Bodyweight without a station is comparable.
+    function recordingReference(past=priorSets()) {
+      const exactHistory=sourceId||controls.mode.value==='body'?past.filter(comparable):[];
+      return GymRecordCore.setReference(activeSets().filter(comparable),exactHistory);
+    }
+
     function suggestSet(preferredMode) {
       freezeRecordContext();
       const previous=priorSets(),inUse=activeSets().filter(samePoint).at(-1);
-      const mode=configuredWeightMode()??preferredMode??inUse?.mode??lastDaySets(previous.filter(samePoint)).at(-1)?.mode??'total';
+      const mode=(Object.hasOwn(weightTypes,preferredMode)?preferredMode:null)??configuredWeightMode()??inUse?.mode??lastDaySets(previous.filter(samePoint)).at(-1)?.mode??'total';
       controls.mode.value=mode;
-      const sameDay=activeSets().filter(comparable),prev=lastDaySets(previous.filter(comparable));
-      const sample=sameDay.at(-1)??prev.at(-1);
+      const sameDay=activeSets().filter(comparable),ref=recordingReference(previous);
+      const reliable=s=>s&&!/估计|待确认|待核|重量待补/.test(s.note||'');
+      const prior=ref.aligned?.setType==='warmup'?null:ref.aligned;
+      const candidate=ref.previous??prior;
+      const sample=reliable(candidate)?candidate:null;
       const timed = Boolean(movement(movementId)?.timed);
-      populate(sample,mode);
+      const validReps=s=>Number.isInteger(s?.reps)&&s.reps>=1&&s.reps<=999;
+      const validWeight=s=>Number.isFinite(s?.weight)&&s.weight>=0&&s.weight<=2000;
+      populate(sample?{...sample,weight:validWeight(sample)?sample.weight:null,reps:validReps(sample)?sample.reps:null}:null,mode);
       if (!timed) {
-        const last=sameDay.findLast(s=>Number.isInteger(s.reps)&&s.reps>=1&&s.reps<=999)?.reps
-          ?? (Number.isInteger(sample?.reps)&&sample.reps>=1&&sample.reps<=999 ? sample.reps : 12);
-        controls.reps.value=String(last);
-        if(!Number.isInteger(sample?.reps)||sample.reps<1||sample.reps>999)showValueOrigin('建议 12 次 · 按实际调整');
+        const last=sameDay.findLast(s=>reliable(s)&&validReps(s))?.reps??(validReps(sample)?sample.reps:null);
+        controls.reps.value=String(last??12);
+        if(last===null)showValueOrigin('建议 12 次 · 按实际调整');
       }
     }
 
@@ -85,27 +95,27 @@
       updateSaveLabel();
       renderRepeatSet();
       const past = priorSets();
-      const comparableSets = lastDaySets(past.filter(comparable));
-      const recentToday=activeSets().filter(comparable).at(-1);
-      const previous = comparableSets.length ? comparableSets : lastDaySets(past);
+      const ref=recordingReference(past);
+      const canReuse=ref.rows.length>0;
+      const previous=canReuse?ref.rows:lastDaySets(past);
       controls.last.replaceChildren();
-      controls.last.hidden = (!previous.length&&!recentToday) || Boolean(selectedSet);
+      controls.last.hidden=!previous.length||Boolean(selectedSet);
       if (controls.last.hidden) return;
-      const canReuse = comparableSets.length > 0;
-      // Match suggestSet: today’s comparable last set, then the latest comparable historical set.
-      const sample=recentToday??previous.at(-1);
-      const origin=pointOf(sample);
-      const title=recentToday?'上一组':canReuse?'上次记录':(sourceId?'器材或计重方式不同':'未选择器材');
+      // History is a separate comparison, not the source of an already recorded set.
+      const sample=canReuse?ref.aligned:previous.at(-1);
+      const origin=sample?pointOf(sample):null;
+      const title=canReuse?(sample?'上次同条件第 '+ref.ordinal+' 组':'上次共 '+previous.length+' 组'):(sourceId?'器材或计重方式不同':controls.mode.value==='body'?'上次其他条件':'未选择器材');
       const preview=node('div','journal-last-preview');
       const content=node('div','journal-last-line');
-      content.append(node('span','journal-last-origin',title),node('strong','journal-last-value',setText(sample)));
-      if(!recentToday&&!canReuse)content.append(node('small','journal-last-origin',dateLabel(sample.day)+(origin?' · '+origin.code:'')));
+      content.append(node('span','journal-last-origin',title),node('strong','journal-last-value',sample?(sample.setType==='warmup'?'热身 · ':sample.setType==='work'?'正式 · ':'')+setText(sample):'本组无对应记录'));
+      if(!canReuse&&sample)content.append(node('small','journal-last-origin',dateLabel(sample.day)+(origin?' · '+origin.code:'')));
       preview.append(content);
       const reuse = (set, label, disclosure) => {
         const use = node('button', 'journal-quiet', '沿用');
         use.type = 'button';
         use.setAttribute('aria-label', label);
         use.addEventListener('click', () => {
+          if(selectedSet||savingSet||!comparable(set)||!priorSets().some(s=>s.id===set.id&&s.updatedAt===set.updatedAt))return;
           populate(set);
           rememberDraft('沿用上次记录');
           if (disclosure) disclosure.open = false;
@@ -113,7 +123,6 @@
         });
         return use;
       };
-      if(!previous.length){controls.last.append(preview);return;}
       const disclosure = node('details', 'journal-last-details');
       const summary=node('summary',null);summary.append(preview);disclosure.append(summary);
       const list = node('ol', 'journal-set-list journal-previous-list');
@@ -121,8 +130,8 @@
         const row = node('li', 'journal-set');
         const origin = pointOf(set);
         const source = canReuse ? '' : ` · ${origin?.code ?? '未标点位'}`;
-        row.append(node('span', null, `第 ${index + 1} 组 · ${setText(set)}${source}`));
-        if (canReuse) row.append(reuse(set, `沿用上次第 ${index + 1} 组`, disclosure));
+        row.append(node('span', null, `${canReuse?'同条件':''}第 ${index + 1} 组 · ${set.setType==='warmup'?'热身 · ':set.setType==='work'?'正式 · ':''}${setText(set)}${source}`));
+        if (canReuse&&!/估计|待确认|待核|重量待补/.test(set.note||'')) row.append(reuse(set, `沿用上次同条件第 ${index + 1} 组`, disclosure));
         list.append(row);
       });
       disclosure.append(node('p','journal-history-meta',dateLabel(previous[0].day)+' · '+previous.length+' 组'),list);

@@ -122,3 +122,16 @@ test('device backup and restore roundtrip preserves sport drafts, preferences an
   assert.equal(plan.changes.get(reg.haptic),'off');
   assert.equal(plan.changes.get(reg.delight),'on');
 });
+
+
+test('reference follows same-context ordinal, independently of previous-set input',()=>{
+  const a={day:'2026-12-07',id:'first',reps:8},b={...a,id:'second',reps:6},old={...a,day:'2026-12-06',id:'older'};
+  const historical=[old,a,b];
+  assert.equal(core.setReference([],historical).aligned,a);
+  const current={...a,day:'2026-12-08',id:'today',reps:10};
+  const second=core.setReference([current],historical);
+  assert.equal(second.previous,current);assert.equal(second.ordinal,2);assert.equal(second.aligned,b);
+  assert.equal(core.setReference([current,current],historical).aligned,null);
+  assert.equal(core.setReference([],[]).aligned,null);
+  assert.equal(historical[0],old);
+});
