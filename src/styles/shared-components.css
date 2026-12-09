@@ -3,7 +3,7 @@
  --ep-page-gutter:16px;--ep-gap-xs:4px;--ep-gap-sm:8px;--ep-gap-md:12px;--ep-gap-lg:16px;--ep-gap-section:24px;
 
  --ep-control-radius:8px;--ep-action-radius:12px;--ep-tap:44px;--ep-primary-tap:48px;--ep-list-line:var(--border-strong);
- --ep-fast:120ms;--ep-normal:150ms;--ep-disclosure:180ms;--ep-ease:cubic-bezier(.2,.75,.3,1);
+ --ep-fast:100ms;--ep-normal:180ms;--ep-disclosure:180ms;--ep-navigation:240ms;--ep-milestone:480ms;--ep-ease:cubic-bezier(.2,.75,.3,1);
 }
 .app{padding-inline:calc(var(--ep-page-gutter) + var(--safe-left)) calc(var(--ep-page-gutter) + var(--safe-right));gap:var(--ep-gap-sm)}
 .header{gap:var(--ep-gap-sm);padding-top:8px}.easy-title-row{min-height:64px;align-items:center}
@@ -97,8 +97,9 @@ button:active:not(:disabled){transform:scale(.98)}
 .ep-segment{position:relative;isolation:isolate}.ep-segment::before{content:'';position:absolute;z-index:-1;left:0;top:0;transform:translate(var(--ep-segment-x),var(--ep-segment-y));width:var(--ep-segment-w);height:var(--ep-segment-h);background:var(--surface);border-radius:8px;pointer-events:none}.ep-segment-ready::before{transition:transform var(--ep-normal) var(--ep-ease),width var(--ep-normal),height var(--ep-normal)}.easy-training-tabs.ep-segment button[aria-pressed=true]{background:transparent}
 .ep-plan-check,#plan-day-progress[data-complete=true]{color:var(--color-success)}
 .ep-plan-check{font-size:var(--ep-meta-size);white-space:nowrap;font-weight:var(--ep-weight-semibold)}.ep-plan-count{font-size:var(--ep-meta-size);color:var(--muted);display:block} .plan-move-item[data-complete=true]{grid-template-columns:minmax(0,1fr) auto}.plan-move-item[data-complete=true] .plan-move-btns{grid-column:1/-1;justify-content:flex-end}.plan-move-item .plan-move-info{min-width:0}.plan-move-btns{flex-wrap:wrap}.plan-record-action{min-height:44px}
-#journal-save-set.ep-saved::before{content:'✓ ';color:inherit}
-progress::-webkit-progress-value{transition:width 200ms var(--ep-ease)}progress::-moz-progress-bar{transition:width 200ms var(--ep-ease)}
+progress::-webkit-progress-value{transition:width var(--ep-normal) var(--ep-ease)}progress::-moz-progress-bar{transition:width var(--ep-normal) var(--ep-ease)}
+/* Today's progress uses one JS animation; no second CSS interpolator. */
+.plan-today-progress progress::-webkit-progress-value{transition:none}.plan-today-progress progress::-moz-progress-bar{transition:none}
 .journal-plusminus button[data-adjust]{touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .category-filters button{transition:background-color 150ms,color 150ms,border-color 150ms}
 .map-controls button{min-height:44px;min-width:44px;border-radius:8px}

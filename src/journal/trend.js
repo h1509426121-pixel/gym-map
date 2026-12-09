@@ -3,8 +3,8 @@
       for (const set of personSets()) {
         if (set.movementId !== movementId || !weightTypes[set.mode]?.field || !Number.isFinite(set.weight)
             || set.setType==='warmup' || /估计|待确认|待核/.test(set.note ?? '')) continue;
-        const point = pointOf(set);
-        const key = JSON.stringify([pointIdOf(set), set.mode, set.reps ?? null, Boolean(set.perSide)]);
+        const point = set.equipmentId?pointOf(set):null;
+        const key = JSON.stringify([set.equipmentId||null, set.mode, set.reps ?? null, Boolean(set.perSide)]);
         if (!series.has(key)) series.set(key, { point, mode: set.mode, reps: set.reps, perSide: set.perSide, days: new Map() });
         const days = series.get(key).days;
         const previous = days.get(set.day);
@@ -15,7 +15,7 @@
       return [...series.values()].map(group => ({
         ...group,
         records: [...group.days.values()].sort((first, second) => first.day.localeCompare(second.day)),
-        comparable: Boolean(group.point && Number.isInteger(group.reps)),
+        comparable: Boolean(group.point && [...group.days.values()].every(s=>GymRecordCore.growthEligible(s))),
       })).sort((first, second) => Number(second.comparable) - Number(first.comparable)
         || second.records.length - first.records.length
         || second.records.at(-1).day.localeCompare(first.records.at(-1).day));
@@ -68,7 +68,7 @@
       }
       const series = trendSeries(id);
       if (!series.length) {
-        content.append(node('p', 'journal-empty', '暂无可绘制的重量记录。待补和估算值可在当天明细查看。'));
+        content.append(node('p', 'journal-empty', '暂无有效重量记录。待补和估算值仍可在历史中查看。'));
         modal.showModal();
         return;
       }
@@ -83,7 +83,7 @@
         const { records, comparable, reps, mode } = series[Number(filter.value)];
         const recent = records.at(-1);
         const previous = records.at(-2);
-        let summary = '可比较记录不足。';
+        let summary = '暂无更多可比记录。';
         if (previous && comparable) {
           const delta = Number((recent.weight - previous.weight).toFixed(2));
           summary = delta === 0 ? `同样做 ${reps} 次，${weightTypes[mode].name}与上次相同。`

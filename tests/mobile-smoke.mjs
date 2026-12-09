@@ -57,7 +57,7 @@ try{
  await el('easy-restore-panel').locator('summary').click();
  await el('easy-close-settings').click();
  assert.equal(await el('journal-sync').count(),1);
- assert.equal(await el('easy-sync-summary').isVisible(),(await el('easy-sync-summary').getAttribute('data-state'))!=='synced');
+ assert.equal(await el('easy-sync-summary').isVisible(),(await el('easy-sync-summary').getAttribute('data-quiet'))!=='true');
 
  // An explicitly typed dumbbell movement should not require a weighing-method choice.
  await el('journal-open-picker').click();
@@ -88,7 +88,7 @@ try{
  await choosePerson(page,'fixture-b');
  assert.equal(await el('journal-reps').inputValue(),'12');
  assert.equal(await el('journal-rest').count(),0);
- assert.match(await el('journal-active-count').textContent(),/^(?:已记录 0 组|0\/\d+ 组)$/);
+ assert.match(await el('journal-active-count').textContent(),/^(?:|0\/\d+ 组)$/);
  await choosePerson(page,'fixture-a');
  assert.match(await el('journal-active-count').textContent(),/^(?:已记录 1 组|1\/\d+ 组)$/);
  assert.equal(await el('journal-repeat-set').isVisible(),false);

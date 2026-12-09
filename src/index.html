@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f3f5f9">
-  <meta name="easy-pro-version" content="3.8.36">
+  <meta name="easy-pro-version" content="3.8.37">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -74,49 +74,42 @@ window.EasyViewport=(()=>{
 <script>
 window.EasyInteraction=(()=>{
  const reduced=()=>!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,running=new WeakMap();
- function animate(el,frames,ms=150){if(!el||reduced()||!el.animate)return;running.get(el)?.cancel();running.set(el,el.animate(frames,{duration:ms,easing:'cubic-bezier(.2,.75,.3,1)'}));}
- function vibrate(ms=15){try{if(localStorage.getItem('easy-pro-haptic')!=='off'&&document.visibilityState==='visible'&&navigator.vibrate)navigator.vibrate(ms);}catch{}}
- function success(el,ms=15){vibrate(ms);animate(el,[{opacity:.7,transform:'scale(.98)'},{opacity:1,transform:'none'}],150);}
- // Success decorations are optional, noninteractive and independent of recording.
- let lastSurprise=-Infinity,lastKind=-1,ordinarySaves=0,layer=null,layerTimer=0,seenDay='',seen=new Set(),saveSerial=0;
+ // Shared interaction policy: one semantic feedback per committed action.
+ const motion=(role='state')=>{const [token,fallback]=({micro:['--ep-fast',100],state:['--ep-normal',180],navigation:['--ep-navigation',240],milestone:['--ep-milestone',480]})[role]||['--ep-normal',180];const raw=getComputedStyle(document.documentElement).getPropertyValue(token).trim();return /^\d+(?:\.\d+)?ms$/.test(raw)?parseFloat(raw):fallback;};
+ function animate(el,frames,ms=motion()){if(!el||reduced()||!el.animate)return;running.get(el)?.cancel();running.set(el,el.animate(frames,{duration:ms,easing:'cubic-bezier(.2,.75,.3,1)'}));}
+ function vibrate(ms=10){try{if(localStorage.getItem('easy-pro-haptic')!=='off'&&document.visibilityState==='visible'&&navigator.vibrate)navigator.vibrate(ms);}catch{}}
+ function success(el,ms=10){vibrate(ms);}
+ // No random rewards. Persist only event delivery, not a second source of training facts.
+ let layer=null,layerTimer=0,seenDay='',seen=new Set(),saveSerial=0;
  function clearDelight(){clearTimeout(layerTimer);layer?.remove();layer=null;}
  function delightEnabled(){try{return localStorage.getItem('easy-pro-delight')!=='off';}catch{return false;}}
  function claimMilestones(milestones,day){
   if(seenDay!==day){seenDay=day;seen=new Set();}
   try{const stored=JSON.parse(localStorage.getItem('easy-pro-delight-milestones-v1')||'null');if(stored?.day===day&&Array.isArray(stored.keys))for(const k of stored.keys)seen.add(k);}catch{}
-  const fresh=milestones.filter(m=>!seen.has(m.key));
+  const fresh=milestones.filter(m=>m?.key&&!seen.has(m.key));
   for(const m of fresh)seen.add(m.key);
   if(fresh.length)try{localStorage.setItem('easy-pro-delight-milestones-v1',JSON.stringify({day,keys:[...seen].slice(-300)}));}catch{}
-  return fresh[0];
+  return fresh;
  }
- function delight(button,milestones=[],day=''){
-  const event=claimMilestones(milestones,day);ordinarySaves++;
-  if(!delightEnabled()||reduced()||document.visibilityState!=='visible'||!button?.isConnected||!button.getClientRects().length||!button.animate){clearDelight();return event?.message||'';}
-  const now=performance.now(),surprise=!event&&ordinarySaves>=2&&now-lastSurprise>=45000&&Math.random()<.15;
-  if(!event&&!surprise)return '';
-  if(surprise){lastSurprise=now;ordinarySaves=0;}
-  const type=event?.kind==='record'?2:event?.kind==='day'?0:((lastKind+1+Math.floor(Math.random()*3))%4);
-  lastKind=type;clearDelight();
-  const rect=button.getBoundingClientRect(),vp=window.visualViewport,top=vp?.offsetTop||0,bottom=top+(vp?.height||innerHeight);
-  if(rect.bottom<=top||rect.top>=bottom)return event?.message||'';
-  const serial=++saveSerial,fx=document.createElement('div');fx.className='ep-delight-layer';fx.setAttribute('aria-hidden','true');fx.dataset.kind=event?.kind||'surprise';document.body.append(fx);layer=fx;
-  const x=rect.left+rect.width/2,y=Math.max(top+12,Math.min(bottom-12,rect.top+rect.height/2)),count=event?.kind==='day'?20:event?.kind==='record'?16:event?.kind==='move'?12:8;
-  const colors=event?.kind==='record'?['#b58a36','#d8ac52','#ead29a']:['#769be3','#65b89b','#bdacd9','#dfbc73'];
-  if(type===1){for(let i=0;i<2;i++){const p=document.createElement('span');p.className='ep-delight-ring';p.style.left=x+'px';p.style.top=y+'px';fx.append(p);p.animate([{transform:'translate(-50%,-50%) scale(.6)',opacity:.8},{transform:'translate(-50%,-50%) scale(5)',opacity:0}],{duration:480,delay:i*65,easing:'ease-out',fill:'both'});}}
-  else for(let i=0;i<count;i++){
-   const p=document.createElement('span');p.className='ep-delight-particle'+(type===2?' is-star':type===3?' is-ribbon':'');p.style.left=(x+(Math.random()-.5)*Math.min(rect.width,180))+'px';p.style.top=y+'px';p.style.backgroundColor=colors[i%colors.length];fx.append(p);
-   const a=Math.PI+Math.random()*Math.PI,dist=26+Math.random()*(event?.kind==='day'?100:70);
-   p.animate([{transform:'translate(0,0)',opacity:1},{transform:'translate('+Math.cos(a)*dist+'px,'+(Math.sin(a)*dist-12)+'px) rotate('+(Math.random()*220-110)+'deg)',opacity:0}],{duration:620,easing:'cubic-bezier(.12,.7,.35,1)',fill:'both'});
-  }
-  layerTimer=setTimeout(()=>{if(serial===saveSerial)clearDelight();},740);
-  return event?.message||'';
+ function delight(anchor,milestones=[],day=''){
+  const events=claimMilestones(milestones,day),event=events[0],message=events.map(m=>m.message).join(' · ');
+  vibrate(event?.kind==='day'?[15,50,15]:event?.kind==='record'?20:event?.kind==='move'?15:10);
+  clearDelight();
+  if(!event||!delightEnabled()||reduced()||document.visibilityState!=='visible'||!anchor?.isConnected||!anchor.getClientRects().length||!anchor.animate)return message;
+  const rect=anchor.getBoundingClientRect(),vp=window.visualViewport,top=vp?.offsetTop||0,bottom=top+(vp?.height||innerHeight);
+  if(rect.bottom<=top||rect.top>=bottom)return message;
+  const serial=++saveSerial,fx=document.createElement('div');fx.className='ep-delight-layer';fx.setAttribute('aria-hidden','true');fx.dataset.kind=event.kind;document.body.append(fx);layer=fx;
+  const ring=document.createElement('span');ring.className='ep-delight-ring';ring.style.left=(rect.left+Math.min(14,rect.width/2))+'px';ring.style.top=Math.max(top+12,Math.min(bottom-12,rect.top+rect.height/2))+'px';fx.append(ring);
+  const duration=motion('milestone');ring.animate([{transform:'translate(-50%,-50%) scale(.8)',opacity:.55},{transform:'translate(-50%,-50%) scale(2)',opacity:0}],{duration,easing:'ease-out',fill:'both'});
+  layerTimer=setTimeout(()=>{if(serial===saveSerial)clearDelight();},duration+40);
+  return message;
  }
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')clearDelight();});
  document.addEventListener('journal-pane',clearDelight,true);
  document.addEventListener('journal-context',clearDelight,true);
  window.addEventListener('resize',clearDelight,{passive:true});
  window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change',e=>{if(e.matches)clearDelight();});
- function number(el,d=1){animate(el,[{transform:'translateY('+(-d*3)+'px)',opacity:.7},{transform:'none',opacity:1}],120);}
+ function number(el,d=1){animate(el,[{transform:'translateY('+(-d*2)+'px)',opacity:.85},{transform:'none',opacity:1}],motion('micro'));}
 
  const proxies=new WeakMap();let sheet=null,activeSelect=null,opener=null,queued=false;
  const make=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!=null)el.textContent=txt;return el;};
@@ -134,7 +127,7 @@ window.EasyInteraction=(()=>{
 
  let questionBusy=false;
  function ask(message,initial=null){if(questionBusy)return Promise.resolve(initial===null?false:null);questionBusy=true;return new Promise(resolve=>{const d=make('dialog','ep-question-dialog');d.setAttribute('aria-labelledby','ep-question-title');const h=make('h2',null,initial===null?'请确认':'输入名称');h.id='ep-question-title';const text=make('p',null,message),input=make('input','ep-choice-search');input.value=initial??'';input.hidden=initial===null;input.setAttribute('aria-label',message);const actions=make('div','ep-question-actions'),cancel=make('button','journal-quiet','取消'),ok=make('button','journal-primary',/永久删除|仅删除/.test(message)?'删除':'确认');cancel.type=ok.type='button';if(/永久删除|仅删除/.test(message))ok.classList.add('ep-danger-confirm');actions.append(cancel,ok);d.append(h,text,input,actions);document.body.append(d);let answer=initial===null?false:null;cancel.addEventListener('click',()=>d.close());ok.addEventListener('click',()=>{answer=initial===null?true:input.value;d.close();});input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ok.click();}});d.addEventListener('close',()=>{questionBusy=false;d.remove();resolve(answer);},{once:true});try{d.showModal();cancel.focus({preventScroll:true});}catch{d.remove();questionBusy=false;resolve(answer);}});}
- return {animate,number,vibrate,success,delight,clearDelight,choices,sync,segment,reduced,refresh,confirm:message=>ask(message),prompt:(message,initial)=>ask(message,initial??'')};
+ return {motion,animate,number,vibrate,success,delight,clearDelight,choices,sync,segment,reduced,refresh,confirm:message=>ask(message),prompt:(message,initial)=>ask(message,initial??'')};
 })();
 </script>
   <style>

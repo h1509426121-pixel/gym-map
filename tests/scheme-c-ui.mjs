@@ -373,15 +373,16 @@ try{
     await el('view-journal').click();await el('journal-log').waitFor({state:'visible'});assert.equal(await el('journal-set-form').isVisible(),false);assert.equal(await el('journal-warmup').evaluate(d=>d.open),false);
     const move=page.locator('#journal-plan-banner [data-plan-move="preset:leg-press"]').first();assert.match(await move.textContent(),/0\/3/);
     await move.click();assert.equal(await el('journal-active-count').textContent(),'0/3 组');
-    assert.equal(await el('journal-save-set').textContent(),'完成第 1 组');
+    assert.equal(await el('journal-save-set').textContent(),'记录第 1 组');
     assert.equal(await el('journal-source-label').isVisible(),false,'legacy movement without mapped equipment must not invent a station');
     for(let i=1;i<=3;i++){
      if(await el('journal-weight').isEnabled())await el('journal-weight').fill('25');
      await el('journal-reps').fill('12');await el('journal-save-set').click();
      await page.waitForFunction(n=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sets.filter(x=>x.id!=='legacy-set').length===n,i);
     }
-    await page.waitForFunction(()=>/动作完成|今日计划完成/.test(document.getElementById('journal-feedback').textContent));
+    await page.waitForFunction(()=>/动作完成|今日计划已完成/.test(document.getElementById('journal-feedback').textContent));
     assert.equal(await page.locator('.ep-delight-layer').count(),1,'first target crossing should celebrate');
+     assert.equal(await el('journal-save-set').evaluate(e=>e.classList.contains('ep-saved')),false,'next group cannot inherit previous success');
     assert.equal(await page.locator('.ep-delight-layer').evaluate(e=>getComputedStyle(e).pointerEvents),'none');
     await page.waitForFunction(()=>!document.querySelector('.ep-delight-layer'));
     await page.evaluate(()=>localStorage.setItem('easy-pro-delight','off'));
