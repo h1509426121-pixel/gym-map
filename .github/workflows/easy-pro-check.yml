@@ -185,36 +185,3 @@ jobs:
             exit 1
           fi
           python3 ops/pages_release.py promote "$GITHUB_RUN_ID" --publish --after-regression
-
-  build_dist:
-    name: Generate versioned release files
-    if: github.event_name == 'pull_request' && github.head_ref == 'feat/mi-health-dual-mode-3.8.48'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          ref: ${{ github.event.pull_request.head.ref }}
-          persist-credentials: true
-          fetch-depth: 0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '22'
-      - name: Build release files
-        run: node build.mjs
-      - name: Commit generated dist to the PR branch
-        env:
-          PR_BRANCH: ${{ github.event.pull_request.head.ref }}
-        run: |
-          set -euo pipefail
-          git add dist/index.html dist/version.json dist/sw.js docs/icon-reference.html
-          if git diff --cached --quiet; then
-            echo "Generated release files are already current."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "build: regenerate Easy Pro 3.8.48 release"
-          git push origin "HEAD:${PR_BRANCH}"
