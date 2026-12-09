@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f3f5f9">
-  <meta name="easy-pro-version" content="3.8.37">
+  <meta name="easy-pro-version" content="3.8.38">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -72,6 +72,18 @@ window.EasyViewport=(()=>{
 })();
 </script>
 <script>
+window.EasyPresentation=(()=>{
+ const number=n=>Number.isFinite(n)?String(n):'—';
+ const quantity=(n,unit)=>Number.isFinite(n)?number(n)+' '+unit:'—';
+ const groups=(actual,target)=>Number.isFinite(target)?number(actual)+'/'+number(target)+' 组':number(actual)+' 组';
+ const duration=hours=>{if(!Number.isFinite(hours)||hours<0)return '—';const minutes=Math.round(hours*60),h=Math.floor(minutes/60),m=minutes%60;return (h?h+'小时':'')+(m?m+'分钟':h?'':'0分钟');};
+ function dayState({rest=false,actions=0,sets=0,sports=0}={}){
+   if(actions||sets||sports)return {kind:'recorded',title:'今天的积累',detail:[actions?actions+' 个动作':'',sets?sets+' 组':'',sports?sports+' 项其他运动':''].filter(Boolean).join(' · ')};
+   return rest?{kind:'rest',title:'好好休息',detail:'恢复，也是训练的一部分。'}:{kind:'free',title:'按自己的节奏',detail:'今天想练什么，由你决定。'};
+ }
+ function state(node,model){const el=node('div','ep-state');el.dataset.state=model.kind;el.append(node('h2','ep-state-title',model.title));if(model.detail)el.append(node('p','ep-state-detail journal-history-meta',model.detail));return el;}
+ return Object.freeze({number,quantity,groups,duration,dayState,state});
+})();
 window.EasyInteraction=(()=>{
  const reduced=()=>!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,running=new WeakMap();
  // Shared interaction policy: one semantic feedback per committed action.

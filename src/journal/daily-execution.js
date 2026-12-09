@@ -67,7 +67,7 @@
       const viewKey = JSON.stringify([profileId,journalDate]);
       const sameView=banner.dataset.viewKey===viewKey;const keepExpanded = sameView && expanded;
       banner.dataset.viewKey = viewKey;
-      banner.replaceChildren();
+      banner.replaceChildren();delete banner.dataset.presentation;
       const profile = person();
       if (!profile || !canRecord()) {
         get('today-title').hidden=true;get('warmup').hidden=true;
@@ -86,7 +86,7 @@
       const extras=[...dayGroups()].filter(([id])=>!plannedIds.has(aliases.get(id)??id));
       const appendExtras=list=>{for(const [id,group] of extras){
         const row=node('div','plan-move-row'),btn=rowButton('', 'resumeMove',id),goal=activeGoal(id),complete=Boolean(goal&&goal.done>=goal.target);row.dataset.complete=String(complete);
-        btn.classList.add('plan-move-tile');btn.setAttribute('aria-pressed',String(id===movementId));const label=node('span','plan-move-label');label.append(node('strong',null,movementName(group.sample)),node('small',null,'额外训练'));btn.append(label,node('span','plan-move-count',goal?`${goal.actual}/${goal.target}`:`${group.sets.length} 组`),...(complete?[window.EasyIcons.node('check','detail')]:[]));row.append(btn);
+        btn.classList.add('plan-move-tile');btn.setAttribute('aria-pressed',String(id===movementId));const label=node('span','plan-move-label');label.append(node('strong',null,movementName(group.sample)));if(plannedMoves.length)label.append(node('small',null,'额外训练'));btn.append(label,node('span','plan-move-count',goal?`${goal.actual}/${goal.target}`:`${group.sets.length} 组`));const mark=node('span','ep-completion-slot');mark.setAttribute('aria-hidden','true');if(complete)mark.append(window.EasyIcons.node('check','detail'));btn.append(mark);row.append(btn);
         list.append(row);
       }};
       if (plannedMoves.length) {
@@ -98,7 +98,7 @@
           const bar=node('div','plan-today-progress');
           if(!movementId&&!backfillMode){
             const headRow=node('div','ep-today-head');
-            headRow.append(node('strong','plan-banner-title',title.textContent),node('span','journal-history-meta',(status.complete?'计划已完成 · ':'')+done+' / '+total+' 组'));
+            headRow.append(node('strong','plan-banner-title',status.complete?'计划已完成':title.textContent),node('span','journal-history-meta',window.EasyPresentation.groups(done,total)));
             bar.append(headRow);
           }else{
             bar.append(node('span','journal-history-meta',(status.complete?'计划已完成 · ':'')+done+' / '+total+' 组'));
@@ -115,7 +115,7 @@
           const label=node('span','plan-move-label');let target=GymPlans.formatTarget(x.move);if(x.planned!==null)target=target.replace(/^\d+\s*组\s*[×xX·]?\s*/,'');if(x.move.altId)target=target.replace(/（可改[^（）]+）|\(可改[^()]+\)/g,'').trim();label.append(node('strong',null,x.move.name));if(target)label.append(node('small',null,target));
           const point=planPointFor(x.move.id,x.move.pointId,journalDate,{fallbackFirst:true});
           
-          btn.append(label,node('span','plan-move-count',x.planned!==null?x.actual+'/'+x.planned:x.actual+' 组'));if(check)btn.append(check);
+          btn.append(label,node('span','plan-move-count',x.planned!==null?x.actual+'/'+x.planned:x.actual+' 组'));const mark=node('span','ep-completion-slot');mark.setAttribute('aria-hidden','true');if(check)mark.append(check);btn.append(mark);
           if(complete){btn.setAttribute('aria-label',x.move.name+'，记录组数达到参考目标，'+x.actual+'组');}
           row.append(btn);
           if(point){const map=node('button','journal-quiet plan-alternate plan-point-link');map.type='button';window.EasyIcons.set(map,'map-pin');map.dataset.locateToday=x.move.id;map.dataset.locatePoint=point.id;map.setAttribute('aria-label','在地图查看'+x.move.name);map.title=point.code??point.name;row.append(map);}
@@ -125,7 +125,11 @@
           // The map and existing today list are the only action-switch entries.
           const details=node('details','plan-today-details');details.open=keepExpanded;details.append(node('summary',null,'今日动作'));const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));appendExtras(list);details.append(list);banner.append(details);
         }else{const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));appendExtras(list);banner.append(list);}
-      } else {banner.append(node('p','journal-history-meta',dayPlan.category==='休息'?(extras.length?'自由安排 · 已记录动作':'自由安排 · 可休息'):extras.length?'自由安排 · 已记录动作':'自由安排'));const list=node('div','plan-today-grid');appendExtras(list);banner.append(list);}
+      } else {
+        if(!movementId&&!backfillMode){title.hidden=true;const model=window.EasyPresentation.dayState({rest:dayPlan.category==='休息',actions:extras.length,sets:todaySets().length,sports:todaySports().length});banner.dataset.presentation=model.kind;banner.append(window.EasyPresentation.state(node,model));}
+        if(extras.length){const list=node('div','plan-today-grid');appendExtras(list);banner.append(list);}
+        if(!banner.children.length)banner.hidden=true;
+      }
     }
 
     function renderDaySports() {
@@ -135,7 +139,7 @@
       box.hidden = !sports.length;
       if (!sports.length) return;
       const head = node('div', 'journal-card-head');
-      head.append(node('h3', null, '其它运动'), node('span', 'journal-badge', `${sports.length} 项`));
+      head.append(node('h3', null, '其他运动'));
       box.append(head);
       const list = node('ul', 'journal-set-list');
       for (const sport of sports) {
@@ -154,7 +158,7 @@
               rowButton('删除', 'deleteSport', sport.id),
             );
           }
-          row.append(actions);
+          if(sportDeleteId===sport.id)row.append(actions);else{const menu=node('details','ep-food-menu ep-sport-menu');const summary=node('summary');summary.setAttribute('aria-label','管理 '+sport.sportName);summary.append(window.EasyIcons.node('ellipsis'));menu.append(summary,actions);row.append(menu);}
         }
         list.append(row);
       }
@@ -171,10 +175,10 @@
       const writable = canRecord();
       get('heading').textContent = backfill ? '补记训练' : '今天训练';
       get('heading').hidden=!backfill;
-      const sportNote = sportsToday.length ? ` · ${sportsToday.length} 项其它运动` : '';
+      const sportNote = sportsToday.length ? ` · ${sportsToday.length} 项其他运动` : '';
       const hasRecords=Boolean(sets.length||sportsToday.length);
       const activeDayPlan=writable?executionPlan():null,hasPlannedList=Boolean(activeDayPlan&&!activeDayPlan.isFreeDay&&activeDayPlan.moves?.length);
-      controls['log-date'].hidden=(!hasRecords&&!backfill)||(!backfill&&hasPlannedList&&!sportsToday.length);
+      controls['log-date'].hidden=(!hasRecords&&!backfill)||(!backfill&&hasPlannedList&&!sportsToday.length)||(!backfill&&!movementId&&writable&&!hasPlannedList);
       controls['log-date'].textContent = hasRecords ? `${backfill ? dateLabel(journalDate)+' · ' : ''}${groups.size} 个动作 · ${sets.length} 组${sportNote}` : (backfill ? dateLabel(journalDate) : '');
       controls['return-today'].hidden=!backfill;get('backfill-warning').hidden=!backfill;get('backfill-date').textContent=journalDate;
       get('pick-map').hidden = !backfill || !writable || Boolean(selectedSet);

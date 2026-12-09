@@ -1,0 +1,9 @@
+# Easy Pro — state, format and layout contract (3.8.38)
+Read with INTERACTION_SPEC.md and TYPOGRAPHY_SPEC.md. No changes to personal goals, records or schema.
+- EasyPresentation is the shared presentation-only vocabulary. Explicit plan rest -> 好好休息; no fixed plan -> 按自己的节奏; recorded actions/sport -> 今天的积累; historical empty stays neutral. No rest inference from missing records. Exactly one title, at most one useful explanation, one existing primary action. Hide empty containers.
+- Existing semantic title/meta/spacing tokens: 24px section and action gap, 8px title/detail, 44px targets. Responsive, not fixed heights. No ornamental cards or extra navigation.
+- Training row: name, count, stable 20px completion slot, optional independent 44px map target. Completion does not move counts or dim names. Free-day records do not repeat 额外训练. Plan completed is not session completed.
+- Shared format helpers preserve numeric accuracy, units, weight mode, dates and provenance; unknown is — not zero; duration display may be hours/minutes. No grading of health values. Incomplete nutrition remains labelled. Reference ranges remain per date.
+- Calendar marks in a stable slot; today and selected independent; shape and accessibility labels distinguish strength and other sports. Neutral unrecorded dates.
+- Food suggestions inside add-food disclosure. Water presets exclude primary capacity, undo occupies stable space. Preserve real actions and safety warnings.
+- Single layout owner; no stacked gap/margin/padding for one relationship. Use current themes, typography roles and icons. Test 320/360/390/430, large text, dark, reduced motion, and keyboard. No duplicate statuses, layout jumps, inaccessible controls or overflow. Keep regression tests and exact PR release gate.

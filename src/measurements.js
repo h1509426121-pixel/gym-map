@@ -28,7 +28,7 @@
           </div>
           <span class="journal-badge" id="measure-sync-badge">${writeEntry ? '本机保存' : '仅存本机'}</span>
         </div>
-        <form class="journal-form" id="measure-form">
+        <div id="measure-start" hidden></div><form class="journal-form" id="measure-form">
           <div class="journal-field">
             <label for="measure-date">日期</label>
             <input id="measure-date" type="date" required>
@@ -46,7 +46,7 @@
         </form>
         <p class="journal-feedback" id="measure-feedback" role="status"></p>
       </section>
-      <section class="journal-card measure-history">
+      <section class="journal-card measure-history" id="measure-history">
         <div class="journal-card-head">
           <h3>趋势</h3>
           <select id="measure-metric-select" class="measure-metric-select" aria-label="选择身体指标">
@@ -219,6 +219,7 @@
       const activeField = fields.find(field => field.key === metric) ?? fields[0];
       const readings = records.filter(item => item[activeField.key] != null).slice().reverse();
       const latest = readings.at(-1);
+      get('history').hidden=!records.length;const start=get('start');start.hidden=Boolean(records.length)||!canRecord();start.replaceChildren();if(!start.hidden)start.append(window.EasyPresentation.state(node,{kind:'first',title:'记录此刻',detail:'从今天开始，观察自己的变化。'}));
       get('metric-select').value = activeField.key;
       if (latest) {
         const previous = readings.at(-2);
@@ -227,7 +228,7 @@
         plot.append(
           node('p', 'journal-trend-summary', `${activeField.label} ${latest[activeField.key]} ${activeField.unit} · ${difference}`),
           node('p', 'journal-history-meta', `最近测量 · ${dateLabel(latest.day)}`),
-          drawChart(readings, { unit: activeField.unit, value: item => item[activeField.key], connectMissing: false }),
+          ...(readings.length>1?[drawChart(readings, { unit: activeField.unit, value: item => item[activeField.key], connectMissing: false })]:[]),
         );
       } else {
         plot.append(node('p', 'journal-empty', `暂无${activeField.label}记录。`));
@@ -235,7 +236,7 @@
 
       const list = get('list');
       list.replaceChildren();
-      if (!records.length) list.append(node('p', 'journal-empty', '暂无身体记录'));
+      // Empty history is hidden; the existing measurement form is the sole entry.
       for (const record of records) {
         const row = node('details', 'measure-row');row.open=deleteDay===record.day;
         row.append(node('summary', 'measure-row-title', dateLabel(record.day)));

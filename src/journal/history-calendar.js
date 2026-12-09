@@ -63,21 +63,16 @@
         const status = hasSets && hasSports ? 'both' : hasSets ? 'recorded' : hasSports ? 'sport' : 'empty';
         const button = rowButton(String(index), 'calendarDay', date);
         button.className = 'calendar-day';
-        button.dataset.status = status;
+        button.dataset.status = status;if(date===today)button.setAttribute('aria-current','date');
         button.disabled = date > today;
         button.tabIndex = date === tabDay ? 0 : -1;
         button.setAttribute('aria-pressed', String(date === historyDate));
-        const label = status === 'both' ? '有力量和其它运动'
+        const label = status === 'both' ? '有力量和其他运动'
           : status === 'recorded' ? '有组记录'
-          : status === 'sport' ? '有其它运动'
+          : status === 'sport' ? '有其他运动'
           : '无记录';
         button.setAttribute('aria-label', `${dateLabel(date)}，${date === today ? '今天，' : ''}${label}`);
-        if (status !== 'empty') {
-          const markerText = status === 'both' ? '●◆' : status === 'recorded' ? '●' : '◆';
-          const marker = node('span', 'calendar-marker', markerText);
-          marker.setAttribute('aria-hidden', 'true');
-          button.append(marker);
-        }
+        const marker = node('span', 'calendar-marker');marker.setAttribute('aria-hidden','true');if(hasSets)marker.append(node('i','ep-calendar-dot'));if(hasSports)marker.append(node('i','ep-calendar-diamond'));button.append(marker);
         days.append(button);
       }
       if (focusedDay) days.querySelector(`[data-calendar-day="${focusedDay}"]`)?.focus({ preventScroll: true });
