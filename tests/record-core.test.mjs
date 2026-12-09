@@ -145,3 +145,11 @@ test('external equipment IDs isolate venues and unknown equipment cannot create 
   assert.equal(core.venuePreference(['venue-v1','venue-aaa'],{name:' Gym '}).name,'Gym');
   assert.equal(core.venuePreference(['venue-equipment-v1',unknown],{name:'Machine',moveId:'bench'}),null);
 });
+
+
+test('local venue and equipment metadata restore supplements missing identities only',()=>{
+ const k=core.storageRegistry.convenience,v=JSON.stringify(['venue-v1','venue-aaa']),g=JSON.stringify(['venue-equipment-v1','venue:venue-aaa:machine-aaa']);
+ const text=JSON.stringify({format:'easy-pro-device-backup',version:1,values:{[k]:JSON.stringify({[v]:{name:'Gym'},[g]:{name:'Press',moveId:'bench'},'active-venue-v1':'venue-aaa'})}});
+ const result=core.planDeviceRestore(text,key=>key===k?JSON.stringify({[v]:{name:'Existing'}}):null);
+ const merged=JSON.parse(result.changes.get(k));assert.equal(merged[v].name,'Existing');assert.equal(merged[g].name,'Press');assert.equal(merged['active-venue-v1'],undefined);
+});

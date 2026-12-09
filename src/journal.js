@@ -310,7 +310,7 @@
       if(explicit!==undefined&&belongs(explicit)&&(!venue||explicit))return explicit;
       const recent=todaySets().findLast(s=>s.movementId===id&&belongs(pointIdOf(s))&&(!venue||GymRecordCore.venueEquipment(pointIdOf(s))?.known));
       if(recent)return pointIdOf(recent);
-      if(venue){const gear=gearList(venue,id),last=lastDaySets(priorSets().filter(s=>gear.some(g=>g.id===pointIdOf(s)))).at(-1);return last?pointIdOf(last):gear.length===1?gear[0].id:'venue:'+venue+':unknown';}
+      if(venue){const gear=gearList(venue,id),last=lastDaySets(priorSets().filter(s=>gear.some(g=>g.id===pointIdOf(s)))).at(-1);return last?pointIdOf(last):'venue:'+venue+':unknown';}
       return planPointFor(id)?.id??pointIdOf({movementId:id});
     }
     function setVenue(id,newName){
@@ -347,7 +347,7 @@
       const v=readConvenience()[contextKey()];
       const choice=v?.active!==false&&v&&movement(v.movementId)?v:fallback;
       movementId=choice&&movement(choice.movementId)?choice.movementId:'';
-      sourceId=movementId?sourceForVenue(movementId,points.has(choice?.sourceId)||GymRecordCore.venueEquipment(choice?.sourceId)?choice.sourceId:undefined):'';
+      sourceId=movementId?(venueId()?sourceForVenue(movementId,choice?.sourceId):points.has(choice?.sourceId)?choice.sourceId:''):'';
     }
     let recordReturn=null;
     function finishRecording(){
@@ -1305,22 +1305,23 @@
       const id = controls['correction-move'].value;
       const select = controls['correction-point'];
       const isSameMovement = id === correction.original.movementId;
-      const possible = movementPoints(id);
-      if (isSameMovement) {
+      const hasExternal=[...correction.pointIds].some(id=>GymRecordCore.venueEquipment(id));
+      const possible = hasExternal?new Map():movementPoints(id);
+      if (isSameMovement||hasExternal) {
         for (const pointId of correction.pointIds) {
-          if (points.has(pointId)) possible.set(pointId, points.get(pointId));
+          const point=points.get(pointId)??externalPoint(pointId);if(point)possible.set(pointId,point);
         }
       }
       select.replaceChildren();
       appendOption(select, '', '未标点位');
-      if (isSameMovement && correction.pointIds.size > 1) {
+      if ((isSameMovement && correction.pointIds.size > 1)||hasExternal&&!isSameMovement) {
         appendOption(select, 'keep', '保留各组原点位');
       }
       for (const [pointId, point] of possible) appendOption(select, pointId, `${point.code} · ${point.name}`);
       if (isSameMovement) {
         select.value = correction.pointIds.size > 1 ? 'keep' : [...correction.pointIds][0] ?? '';
       } else {
-        select.value = possible.size === 1 ? [...possible.keys()][0] : '';
+        select.value = hasExternal?'keep':possible.size === 1 ? [...possible.keys()][0] : '';
       }
       renderCorrectionHandling();
     }
@@ -1817,7 +1818,7 @@
       feedback('', false, controls['export-feedback']);
       renderHistory();
     });
-    controls['source-label'].addEventListener('click',()=>{if(selectedSet||isSaving())return;if(venueId()){openVenueGear();return;}rememberDraft();element.dispatchEvent(new CustomEvent('switch-equipment',{detail:{id:sourceId,moveId:movementId,day:journalDate===localDate()?'':journalDate}}));});
+    controls['source-label'].addEventListener('click',()=>{if(selectedSet||isSaving())return;if(venueId()){openVenueGear();return;}if(externalPoint(sourceId))return;rememberDraft();element.dispatchEvent(new CustomEvent('switch-equipment',{detail:{id:sourceId,moveId:movementId,day:journalDate===localDate()?'':journalDate}}));});
     get('venue-gear-close').addEventListener('click',()=>get('venue-gear').close());
     get('venue-gear-form').addEventListener('submit',event=>{
       event.preventDefault();if(isSaving()||selectedSet||!movementId||!venueId())return;
@@ -1825,7 +1826,7 @@
       if(!item){get('venue-gear-feedback').textContent='请输入器械名称';return;}
       const existing=gearList(venue,movementId).find(g=>g.name===name);
       if(existing){chooseVenueGear(existing.id);return;}
-      if(!writeConvenience(gearKey(id),item)){get('venue-gear-feedback').textContent='保存失败，请检查本机存储';return;}
+      try{const raw=localStorage.getItem(convenienceKey);const v=raw===null?{}:JSON.parse(raw);if(!v||typeof v!=='object'||Array.isArray(v))throw Error('invalid');v[gearKey(id)]=item;localStorage.setItem(convenienceKey,JSON.stringify(v));}catch{get('venue-gear-feedback').textContent='保存失败，请检查本机存储';return;}
       chooseVenueGear(id);
     });
     controls.mode.addEventListener('change', () => {
