@@ -25,6 +25,9 @@ test('device mode exposes all requested metrics and persists an independently bo
   assert.match(source,/localStorage\.setItem\(healthKeys\.syncCode,\s*password\)/);
   assert.match(source,/localStorage\.removeItem\(healthKeys\.syncCode\)/);
   assert.match(source,/localStorage\.removeItem\(healthKeys\.cache\)/);
+  assert.match(source,/healthOwner === actor\(\)/);
+  assert.match(source,/cached\?\.owner === healthOwner/);
+  assert.match(source,/epoch!==healthEpoch/);
   assert.match(source,/<canvas\b/);
   assert.match(source,/healthCacheAvailable/);
 });

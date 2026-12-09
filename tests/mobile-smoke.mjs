@@ -164,7 +164,7 @@ try{
  assert.match(await el('journal-week-report-content').textContent(),/0 组/);
  await selectValue(page,'journal-report-range','all');
  assert.match(await el('journal-week-report-content').textContent(),/1 组/);
- await el('journal-show-measurements').click();
+ await el('ep-body-open').click();
  await el('journal-measurements').waitFor({state:'visible'});
  await el('measure-weight').fill('71.2');
  await choosePerson(page,'fixture-b');
@@ -172,14 +172,14 @@ try{
  await choosePerson(page,'fixture-a');
  assert.equal(await el('measure-weight').inputValue(),'71.2');
  await page.reload();
- await leaveEntry(page);await el('view-data').click();await el('journal-show-measurements').click();
+ await leaveEntry(page);await el('view-data').click();await el('ep-body-open').click();
  assert.equal(await el('measure-weight').inputValue(),'71.2');
  await el('measure-save').click();
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).bodyStats.some(x=>x.profileId==='fixture-a'&&x.weight===71.2));
  assert.match(await el('measure-feedback').textContent(),/已保存/);
  await leaveEntry(page);await el('view-journal').click();await el('view-plan').click();
  await el('journal-plan-panel').waitFor({state:'visible'});
- await leaveEntry(page);await el('view-health').click();
+ await leaveEntry(page);await openSettings(page);await el('view-health').locator('xpath=..').locator('summary').click();await el('view-health').click();
  await el('journal-health').waitFor({state:'visible'});
  assert.equal(await el('health-settings').getAttribute('open'),null);
  assert.equal(await el('health-birth-year').inputValue(),'');
