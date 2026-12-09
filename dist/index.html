@@ -5630,6 +5630,21 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
     const ordinal=current.length+1;
     return {ordinal,previous:current.at(-1)??null,day,rows,aligned:rows[ordinal-1]??null};
   }
+  // Local venue catalogue is optional metadata; set.equipmentId retains its stable identity.
+  const localToken=v=>typeof v==='string'&&/^[a-z0-9-]{8,80}$/.test(v);
+  function venueEquipment(id){
+    const m=typeof id==='string'&&/^venue:([a-z0-9-]{8,80}):([a-z0-9-]{8,80}|unknown)$/.exec(id);
+    return m?{venue:m[1],equipment:m[2],known:m[2]!=='unknown'}:null;
+  }
+  function venuePreference(parts,value){
+    if(!Array.isArray(parts)||!value||typeof value!=='object'||Array.isArray(value))return null;
+    const name=typeof value.name==='string'?value.name.trim():'';
+    if(!name||name.length>32)return null;
+    if(parts[0]==='venue-v1'&&parts.length===2&&localToken(parts[1]))return {name};
+    const parsed=venueEquipment(parts[1]);
+    if(parts[0]==='venue-equipment-v1'&&parts.length===2&&parsed?.known&&typeof value.moveId==='string'&&value.moveId.length>0&&value.moveId.length<=160)return {name,moveId:value.moveId};
+    return null;
+  }
   // Other sports have no equipment ID, but still require immutable identity/date
   // and an exact edit revision. The six-part tagged key cannot collide with strength drafts.
   function sportContext(profileId,day,mode,formKey='',editingId=null,editingRevision=null){
@@ -5722,7 +5737,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
   }
   // One evidence predicate shared by live feedback and retrospective statistics.
   function growthEligible(s,{timed=false}={}){
-    return Boolean(s?.profileId&&s.movementId&&(s.equipmentId||(timed&&s.mode==='body'))&&s.setType!=='warmup'&&!/估计|待确认|待核|重量待补/.test(s.note||'')&&Number.isInteger(s.reps)&&s.reps>0&&s.reps<=999&&(timed||(['total','plates','dumbbell','assisted'].includes(s.mode)&&Number.isFinite(s.weight)&&s.weight>=0)));
+    return Boolean(s?.profileId&&s.movementId&&venueEquipment(s.equipmentId)?.known!==false&&(s.equipmentId||(timed&&s.mode==='body'))&&s.setType!=='warmup'&&!/估计|待确认|待核|重量待补/.test(s.note||'')&&Number.isInteger(s.reps)&&s.reps>0&&s.reps<=999&&(timed||(['total','plates','dumbbell','assisted'].includes(s.mode)&&Number.isFinite(s.weight)&&s.weight>=0)));
   }
   function growthKey(s,canonical=id=>id){return JSON.stringify([s.profileId,canonical(s.movementId),s.equipmentId||null,s.mode,Boolean(s.perSide)]);}
   function growthDimensions(s,timed=false){
@@ -5869,6 +5884,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
       let convenienceAdded=0;
       for(const [k,v] of Object.entries(source)){
         let parts;try{parts=JSON.parse(k);}catch{continue;}
+        const venue=venuePreference(parts,v);if(venue){if(!own(current,k)){merged[k]=venue;settingsCount++;convenienceAdded++;}else skipped++;continue;}
         if(Array.isArray(parts)&&parts[0]==='weighing'&&parts.length===3&&parts.slice(1).every(safeKey)&&weightModes.has(v)){if(!own(current,k)){merged[k]=v;settingsCount++;convenienceAdded++;}else skipped++;continue;}
         if(Array.isArray(parts)&&parts[0]==='setup'&&parts.length===3&&parts.slice(1).every(safeKey)&&object(v)){if(own(current,k)){skipped++;continue;}merged[k]={seat:typeof v.seat==='string'?v.seat.slice(0,32):'',backrest:typeof v.backrest==='string'?v.backrest.slice(0,64):''};settingsCount++;convenienceAdded++;continue;}
         if(Array.isArray(parts)&&parts[0]==='water-capacity'&&parts.length===2&&parts[1]&&safeKey(parts[1])&&(v===null||(Number.isInteger(v)&&v>=1&&v<=2000))){if(v===null)continue;if(!own(current,k)){merged[k]=v;settingsCount++;convenienceAdded++;}else skipped++;continue;}
@@ -5895,7 +5911,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
     if(own(values,storageRegistry.syncQueue)){const q=incoming(storageRegistry.syncQueue);if(object(q))pending+=Object.keys(q).length;}
     return {changes,healthCount,settingsCount,draftCount,skipped,training,pending};
   }
-  window.GymRecordCore=Object.freeze({setReference,equipmentRelation,growthEligible,growthKey,growthDelta,growthSummary,delightMilestones,sportContext,sportDraftKey,sportContextError,writeSport,shouldSyncPassively,validDate,context,draftKey,recordError,setOperation,sportOperation,bodyOperation,writeSet,readDraftRows,trainingProgress,navigationModel,mealProjection,mealChange,manualNutrition,sameContext,isPlanVersion,planEntryType,storageRegistry,collectDeviceBackup,planDeviceRestore});
+  window.GymRecordCore=Object.freeze({venueEquipment,venuePreference,setReference,equipmentRelation,growthEligible,growthKey,growthDelta,growthSummary,delightMilestones,sportContext,sportDraftKey,sportContextError,writeSport,shouldSyncPassively,validDate,context,draftKey,recordError,setOperation,sportOperation,bodyOperation,writeSet,readDraftRows,trainingProgress,navigationModel,mealProjection,mealChange,manualNutrition,sameContext,isPlanVersion,planEntryType,storageRegistry,collectDeviceBackup,planDeviceRestore});
 })();
 (() => {
   const epChartCallbacks=new Map();
@@ -7442,7 +7458,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
           choice.type = 'button';
           choice.dataset.movementId = item.id;
           if (!pickerPoint) {
-            const code = item.code ?? planPointFor(item.id)?.code;
+            const code = venueId()?null:item.code ?? planPointFor(item.id)?.code;
             if (code) choice.append(node('small', null, code));
           }
           section.append(choice);
@@ -7518,7 +7534,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
     const modePreferenceKey=()=>JSON.stringify(['weighing',sourceId,movementId]);
     function fixedWeightMode(){return points.get(sourceId)?.weightMode??movement(movementId)?.mode??null;}
     function configuredWeightMode() {
-      const fixed=fixedWeightMode(),saved=sourceId?readConvenience()[modePreferenceKey()]:null;
+      const fixed=fixedWeightMode(),saved=sourceId&&GymRecordCore.venueEquipment(sourceId)?.known!==false?readConvenience()[modePreferenceKey()]:null;
       return fixed??(Object.hasOwn(weightTypes,saved)?saved:null);
     }
 
@@ -8113,7 +8129,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
       controls['log-date'].hidden=(!hasRecords&&!backfill)||(!backfill&&hasPlannedList&&!sportsToday.length)||(!backfill&&!movementId&&writable&&!hasPlannedList);
       controls['log-date'].textContent = hasRecords ? `${backfill ? dateLabel(journalDate)+' · ' : ''}${groups.size} 个动作 · ${sets.length} 组${sportNote}` : (backfill ? dateLabel(journalDate) : '');
       controls['return-today'].hidden=!backfill;get('backfill-warning').hidden=!backfill;get('backfill-date').textContent=journalDate;
-      get('pick-map').hidden = !backfill || !writable || Boolean(selectedSet);
+      get('pick-map').hidden = Boolean(venueId()) || !backfill || !writable || Boolean(selectedSet);
       get('open-sport').disabled = !writable;
       controls['open-picker'].disabled = !writable;
       renderPlanBanner();
@@ -8256,12 +8272,12 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
         const groupActions = node('div', 'history-action-menu');
         const actionList=node('div','journal-actions');actionList.append(rowButton('趋势','showTrend',id),rowButton('更正','correctMovement',id));
         groupActions.append(actionList);heading.append(groupActions);
-        const recordedPoints = new Set(group.sets.map(pointOf).filter(Boolean));
+        const recordedPoints = new Set(new Map(group.sets.map(pointOf).filter(Boolean).map(p=>[p.id,p])).values());
         const pointIds=new Set(group.sets.map(s=>pointOf(s)?.id??''));
         const sharedPoint=recordedPoints.size===1&&pointIds.size===1;
         const modes=new Set(group.sets.filter(s=>weightTypes[s.mode]?.field).map(s=>s.mode));const sharedMode=modes.size===1&&[...modes][0]!=='total'&&group.sets.every(s=>!weightTypes[s.mode]?.field||s.mode===[...modes][0]);
         const pointActions=node('div','history-point-actions');
-        for (const point of recordedPoints){const b=rowButton(point.code,'locatePoint',point.id);b.classList.add('history-point-link');b.setAttribute('aria-label','地图定位 '+point.code);pointActions.append(b);}
+        for (const point of recordedPoints){if(point.external||venueId()){pointActions.append(node('span','journal-history-meta',point.code));continue;}const b=rowButton(point.code,'locatePoint',point.id);b.classList.add('history-point-link');b.setAttribute('aria-label','地图定位 '+point.code);pointActions.append(b);}
         if(recordedPoints.size)heading.append(pointActions);
         section.append(heading);
         if(sharedMode)section.append(node('p','journal-history-meta history-weight-mode',weightTypes[[...modes][0]].name+'（kg）'));
