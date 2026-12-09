@@ -77,7 +77,7 @@
           <span class="journal-badge" id="measure-device-badge">未绑定</span>
         </div>
         <div id="measure-device-unbound">
-          <p class="journal-history-meta">绑定独立健康口令后，读取体成分、昨晚睡眠和静息心率。不会影响训练账户或手动记录。</p>
+          <p class="journal-history-meta">输入健康口令，连接体脂秤与手环的云端记录。</p>
           <form class="journal-form" id="measure-device-bind-form">
             <div class="journal-field">
               <label for="measure-device-code">独立健康口令</label>
@@ -85,7 +85,7 @@
             </div>
             <button class="journal-primary" id="measure-device-bind" type="submit">验证并绑定</button>
           </form>
-          <p class="journal-history-meta">验证成功后，口令会保存在这台设备的本机存储中；解绑时可一并清除。</p>
+          <p class="journal-history-meta">口令仅保存在本机，解绑时清除。旧版绑定需重新验证一次。</p>
           <p class="journal-feedback" id="measure-device-form-feedback" role="status"></p>
         </div>
         <div id="measure-device-bound" hidden>
@@ -210,7 +210,7 @@
       return {
         body,
         daily,
-        lastSyncAt: payload?.last_sync_at || body[0]?.measuredAt || daily[0]?.date || null,
+        lastSyncAt: payload?.last_sync_at || null,
       };
     }
     async function callHealthRead(password, days = 30, limit = 60) {
@@ -357,7 +357,7 @@
       const unbound = get('device-unbound');
       const bound = get('device-bound');
       const allowed=authorized(),other=Boolean(healthOwner&&healthOwner!==actor());
-      unbound.hidden=allowed||other||!canRecord();bound.hidden=!allowed;get('device-refresh').parentElement.hidden=!allowed;
+      unbound.hidden=allowed||other||!canRecord();bound.hidden=!allowed;get('device-refresh').parentElement.hidden=!allowed;get('mode-manual').parentElement.hidden=!allowed;
       document.getElementById('easy-health-owner').textContent=other?'已连接其他训练人。请切换至对应训练人管理。':allowed?'已连接 · '+(person()?.name||''):'连接后自动读取身体与睡眠数据。';
       get('device-badge').textContent = !allowed ? (other ? '未连接当前训练人' : '未绑定') : healthLoading ? '正在更新' : navigator.onLine === false ? (healthCacheAvailable ? '离线缓存' : '离线') : '已绑定';
       get('device-refresh').disabled = healthLoading;
@@ -379,7 +379,7 @@
       setHealthText('device-sleep-score', sleep?.sleepScore);
       setHealthText('device-resting', resting?.restingHr);
       setHealthText('device-sleep-date', sleep ? dateLabel(sleep.date) : '暂无记录');
-      setHealthText('device-last-sync', healthData.lastSyncAt ? '最近读取 · ' + healthTimeLabel(healthData.lastSyncAt) : healthCacheAvailable ? '当前显示本机缓存' : '尚无设备记录');
+      setHealthText('device-last-sync', healthData.lastSyncAt ? '云端同步 · ' + healthTimeLabel(healthData.lastSyncAt) : healthCacheAvailable ? '当前显示本机缓存' : '尚无设备记录');
       renderDeviceHistory();
       drawHealthWeightTrend();
     }
@@ -406,7 +406,7 @@
       }
     }
     function setMeasurementMode(next) {
-      healthMode = next === 'device' ? 'device' : 'manual';
+      healthMode = next === 'device' && authorized() ? 'device' : 'manual';
       get('mode-manual').setAttribute('aria-pressed', String(healthMode === 'manual'));
       get('mode-device').setAttribute('aria-pressed', String(healthMode === 'device'));
       get('manual-panel').hidden = healthMode !== 'manual';
@@ -786,18 +786,26 @@
         } catch {}
       }
     });
+    function drawOverviewTrend(useManual,allowed){
+      const canvas=document.getElementById('ep-body-trend');if(!canvas)return;let points=[];
+      try{const rows=useManual?read().filter(x=>x.profileId===actor()).map(x=>({date:x.day,weight:x.weight})):allowed?healthData.body.map(x=>({date:x.measuredAt,weight:x.weight})):[];const cutoff=Date.now()-31*86400000;points=rows.map(x=>({t:Date.parse(x.date),w:x.weight})).filter(x=>Number.isFinite(x.t)&&x.t>=cutoff&&Number.isFinite(x.w)).sort((a,b)=>a.t-b.t).slice(-30);}catch{}
+      const ctx=canvas.getContext('2d');canvas.hidden=points.length<2;if(!ctx)return;ctx.clearRect(0,0,canvas.width,canvas.height);if(canvas.hidden||!canvas.getClientRects().length)return;
+      const width=Math.max(120,canvas.clientWidth),height=52,ratio=Math.min(3,window.devicePixelRatio||1);canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);
+      const lo=Math.min(...points.map(x=>x.w)),hi=Math.max(...points.map(x=>x.w)),span=Math.max(1,hi-lo),start=points[0].t,end=points.at(-1).t;ctx.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--accent-link').trim();ctx.lineWidth=1.8;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();points.forEach((p,i)=>{const x=4+(width-8)*(end===start?i/Math.max(1,points.length-1):(p.t-start)/(end-start)),y=height/2+(hi+lo-2*p.w)/2/span*(height-12);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);});ctx.stroke();
+    }
     function syncOverview(refresh=true){
       const bodyBox=document.getElementById('ep-body-metrics'),sleepBox=document.getElementById('ep-recovery-metrics'),source=document.getElementById('ep-body-source');if(!bodyBox||!sleepBox)return;
       const allowed=authorized(),device=allowed?healthData.body[0]:null;
-      let manual=null;try{manual=actor()?read().filter(x=>x.profileId===actor()).sort((a,b)=>b.day.localeCompare(a.day))[0]:null;}catch{}
+      let manual=null;try{manual=actor()?read().filter(x=>x.profileId===actor()&&(x.weight!=null||x.bodyFat!=null||x.skeletalMuscle!=null)).sort((a,b)=>b.day.localeCompare(a.day))[0]:null;}catch{}
       const manualNewer=manual&&(!device||manual.day>String(device.measuredAt).slice(0,10)),body=manualNewer?manual:device;
       bodyBox.replaceChildren();sleepBox.replaceChildren();
       const metric=(box,label,value,unit)=>{if(value==null)return;const item=node('div','ep-data-metric');item.append(node('span','journal-history-meta',label),node('strong',null,String(value)+(unit?' '+unit:'')));box.append(item);};
       if(body){metric(bodyBox,'体重',body.weight,'kg');metric(bodyBox,'体脂率',manualNewer?body.bodyFat:body.bodyFatPct,'%');metric(bodyBox,'骨骼肌',body.skeletalMuscle,'kg');if(!manualNewer)metric(bodyBox,'脂肪量',body.fatMass,'kg');}
-      source.textContent=body?(manualNewer?'手动记录 · '+dateLabel(body.day):'小米体脂秤 · '+healthTimeLabel(body.measuredAt)):'暂无身体记录';
+      drawOverviewTrend(manualNewer,allowed);
+      source.textContent=body?(manualNewer?'手动记录 · '+dateLabel(body.day):'小米体脂秤 · '+healthTimeLabel(body.measuredAt)+(navigator.onLine===false?' · 离线缓存':healthFeedback.includes('失败')?' · 上次缓存':'')):'暂无身体记录';
       const sleep=allowed?healthData.daily.find(x=>x.sleepMin>0):null,heart=allowed?healthData.daily.find(x=>x.restingHr!=null):null;
       if(sleep)metric(sleepBox,'睡眠 · '+dateLabel(sleep.date),healthSleepText(sleep.sleepMin),'');if(heart)metric(sleepBox,'静息心率 · '+dateLabel(heart.date),heart.restingHr,'bpm');
-      if(!sleep&&!heart){const hint=node('button','journal-quiet',allowed?'暂无设备恢复记录':'连接小米健康');hint.type='button';hint.disabled=allowed;hint.addEventListener('click',()=>{document.getElementById('easy-open-settings').click();healthSettings.scrollIntoView({block:'nearest'});});sleepBox.append(hint);}
+      if(!sleep&&!heart){const hint=node('button','journal-quiet',allowed?'暂无设备恢复记录':'连接小米健康');hint.type='button';hint.disabled=allowed;hint.addEventListener('click',()=>{document.getElementById('easy-open-settings').click();window.EasyViewport.reveal(healthSettings,document.getElementById('easy-settings-scroll'),'start');});sleepBox.append(hint);}
       renderDevice();if(refresh&&allowed&&Date.now()-lastRead>300000&&!healthLoading)void refreshDeviceHealth();
     }
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncOverview();});

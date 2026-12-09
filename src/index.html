@@ -27,7 +27,7 @@
 <script>
 // Single viewport owner. Never scroll the document, app shell, main or journal wrapper.
 window.EasyViewport=(()=>{
- const scrollers='.journal-scroll,.journal-entry-dock,.map-panel,.easy-settings-scroll,.ep-choice-list,.journal-picker-list,.easy-person-list,.journal-trend-content,.journal-correction>form,.journal-plan-dialog>form,.details-content,.journal-picker,.ep-question-dialog,.ep-choice-dialog';
+ const scrollers='.journal-scroll,.journal-entry-dock,.map-panel,.easy-settings-scroll,.ep-choice-list,.journal-picker-list,.easy-person-list,.journal-trend-content,.easy-recovery-scroll,.journal-correction>form,.journal-plan-dialog>form,.details-content,.journal-picker,.ep-question-dialog,.ep-choice-dialog';
  const editable='input:not([type]),input[type=text],input[type=number],input[type=search],input[type=email],input[type=tel],input[type=url],input[type=password],textarea,[contenteditable=true]';
  let app=null,queued=false,lastWidth=0,restHeight=0,lastHeight=0,lastTop=0,lastInput=null;
  function ownerFor(target){

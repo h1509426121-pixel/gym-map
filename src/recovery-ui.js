@@ -25,12 +25,12 @@
   function selectMuscle(id){
     if(!Object.hasOwn(config,id))return;
     const restoreMapFocus=maps.find(map=>map.contains(document.activeElement));
-    const restoreListFocus=list.contains(document.activeElement);
-    state.selected=id;renderMap();renderList();renderDetail();$('easy-recovery-detail').hidden=false;$('easy-recovery-detail').scrollIntoView({block:'nearest'});
+    const restoreListFocus=[list,$('easy-recovery-other-list')].find(container=>container.contains(document.activeElement));
+    state.selected=id;renderMap();renderList();renderDetail();$('easy-recovery-detail').hidden=false;window.EasyViewport.reveal($('easy-recovery-detail'),dialog.querySelector('.easy-recovery-scroll'),'nearest');
     if(restoreMapFocus){
       [...restoreMapFocus.querySelectorAll('g[data-muscle]')].find(node=>node.dataset.muscle===id)?.focus({preventScroll:true});
     }else if(restoreListFocus){
-      [...list.querySelectorAll('button[data-muscle]')].find(node=>node.dataset.muscle===id)?.focus({preventScroll:true});
+      [...restoreListFocus.querySelectorAll('button[data-muscle]')].find(node=>node.dataset.muscle===id)?.focus({preventScroll:true});
     }
   }
   function renderControls(){
