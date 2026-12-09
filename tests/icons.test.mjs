@@ -24,9 +24,11 @@ test('source uses registered icons, not duplicate hand-drawn interface SVGs or s
  for(const p of ['src/index.html','src/journal.js','src/plans.js','src/map.js','src/measurements.js','src/app-settings.js']){
    const s=read(p);
    for(const m of s.matchAll(/@@icon:([a-z0-9-]+):(detail|action|nav)(?::search-icon)?@@/g))assert.ok(Object.hasOwn(Icons.paths,m[1]),p+' '+m[1]);
-   assert.doesNotMatch(s,/<svg\b(?![^>]*\bid="map")/i,p);
+   // The floorplan and data-driven recovery map are functional SVG canvases, not icon artwork.
+   assert.doesNotMatch(s,/<svg\b(?![^>]*\bid="(?:map|easy-recovery-map)")/i,p);
    assert.doesNotMatch(s,/<button\b[^>]*>\s*[×‹›↔⋯✓+＋−]\s*<\/button>/,p);
  }
+ assert.match(read('src/index.html'),/<svg\b[^>]*\bid="easy-recovery-map"/i);
  assert.doesNotMatch(html,/@@icon:[a-z0-9-]+:/);
  for(const [id,name] of [['view-health','utensils'],['view-journal','training'],['view-data','chart-no-axes-column-increasing']]){
    const start=html.indexOf('id="'+id+'"');assert.ok(start>=0);const end=html.indexOf('</button>',start);assert.ok(html.slice(start,end).includes(Icons.markup(name,'nav')),id);

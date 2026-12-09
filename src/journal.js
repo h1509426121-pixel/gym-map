@@ -440,7 +440,7 @@
           </div>
         </div>
         <section id="journal-plan-banner" class="journal-plan-banner" aria-label="当天训练计划" hidden></section>
-        <div class="ep-extra-action"><button class="journal-quiet ep-text-action" id="journal-open-picker" type="button" aria-haspopup="dialog">@@icon:plus:detail@@添加动作</button><details class="ep-warmup" id="journal-warmup" hidden><summary class="ep-warmup-bar" id="journal-warmup-summary">热身建议</summary><ul id="journal-warmup-list" class="ep-warmup-list"></ul></details></div>
+        <div class="ep-extra-action"><button class="journal-quiet ep-text-action" id="journal-open-picker" type="button" aria-haspopup="dialog">@@icon:plus:detail@@添加动作</button><button class="journal-quiet ep-text-action" id="journal-open-recovery" type="button" aria-haspopup="dialog" aria-controls="easy-recovery-dialog">肌群恢复</button><details class="ep-warmup" id="journal-warmup" hidden><summary class="ep-warmup-bar" id="journal-warmup-summary">热身建议</summary><ul id="journal-warmup-list" class="ep-warmup-list"></ul></details></div>
         <section id="journal-sport-entry" class="journal-card journal-sport-entry" aria-labelledby="journal-sport-heading" hidden>
           <div class="journal-card-head">
             <div>
@@ -2394,6 +2394,31 @@
     void syncNow();
 
     return {
+      recoverySnapshot(){
+        if(!storageReadable||!canRecord())return null;
+        return {
+          profileId,
+          otherSportsCount:data.sports.filter(s=>s.profileId===profileId).length,
+          sets:data.sets.filter(s=>s.profileId===profileId).map(s=>({
+            id:s.id,movementId:s.movementId,equipmentId:s.equipmentId??null,day:s.day,
+            recordedAt:s.recordedAt??null,setType:s.setType??'unknown',rir:s.rir??null,
+            reps:s.reps,movementName:s.movementName||movement(s.movementId)?.name||'',note:s.note||''
+          }))
+        };
+      },
+      recoveryCalibrations(){
+        if(!canRecord())return [];
+        const allowed=window.EasyRecoveryEngine?.MUSCLES||{};
+        const saved=readConvenience()[JSON.stringify(['muscle-recovery-v1',profileId])];
+        return Array.isArray(saved)?saved.filter(x=>x&&typeof x==='object'&&Object.hasOwn(allowed,x.muscleId)&&['sore','reset'].includes(x.type)&&Number.isFinite(x.timestamp)).slice(-120):[];
+      },
+      saveRecoveryCalibration(muscleId,type){
+        const allowed=window.EasyRecoveryEngine?.MUSCLES||{};
+        if(!canRecord()||isSaving()||!Object.hasOwn(allowed,muscleId)||!['sore','reset'].includes(type))return false;
+        const key=JSON.stringify(['muscle-recovery-v1',profileId]),saved=readConvenience()[key];
+        const current=Array.isArray(saved)?saved.filter(x=>x&&typeof x==='object'&&Object.hasOwn(allowed,x.muscleId)&&['sore','reset'].includes(x.type)&&Number.isFinite(x.timestamp)):[];
+        return writeConvenience(key,[...current,{muscleId,type,timestamp:Date.now()}].slice(-120));
+      },
       trashList(){return (Array.isArray(data._localTrash)?data._localTrash:[]).filter(x=>x?.set&&Date.now()-x.deletedAt<30*86400000).map(x=>({id:x.id,day:x.set.day,name:x.set.movementName||movement(x.set.movementId)?.name||'训练组',person:data.profiles.find(p=>p.id===x.set.profileId)?.name||'未找到人员',weight:x.set.weight,reps:x.set.reps,deletedAt:x.deletedAt})).reverse();},
       async restoreTrash(id){let ops=[];const ok=await persist(next=>{ops=[];const entries=Array.isArray(next._localTrash)?next._localTrash:[];const entry=entries.find(x=>x.id===id);if(!entry||Date.now()-entry.deletedAt>=30*86400000)throw new JournalError('该记录已恢复或超过保留期');const s=entry.set;if(!activeProfiles(next).some(p=>p.id===s.profileId))throw new JournalError('原训练人不可用，请先恢复人员档案');if(next.sets.some(x=>x.id===s.id))throw new JournalError('原训练组已经存在，不重复恢复');if(!movement(s.movementId))throw new JournalError('原训练动作不可用，请先核对动作');const restored={...s,id:newId(),updatedAt:newId()};next.sets.push(restored);next._localTrash=entries.filter(x=>x.id!==id);ops=[GymRecordCore.setOperation(restored)];},controls.feedback,()=>ops);if(ok)render();return ok;},
       resumeSwitch(ctx){
@@ -2536,6 +2561,9 @@
     switchContext(moveId,pointId,date){return journal?.switchContext(moveId,pointId,date)??null;},
     mapSuggestions(){return journal?.mapSuggestions()??{title:'',items:[]};},
     equipmentContext(pointId,moveId,recordDay){return journal?.equipmentContext(pointId,moveId,recordDay)??null;},
+    recoverySnapshot(){return journal?.recoverySnapshot()??null;},
+    recoveryCalibrations(){return journal?.recoveryCalibrations()??[];},
+    saveRecoveryCalibration(muscleId,type){return journal?.saveRecoveryCalibration(muscleId,type)??false;},
     trashList(){return journal?.trashList()??[];},
     restoreTrash(id){return journal?.restoreTrash(id)??Promise.resolve(false);},
     captureUpdateState(){return journal?.captureUpdateState();},
