@@ -6,7 +6,7 @@ const css=readSource('src/styles.css');
 const typography=readFileSync(new URL('../src/typography.css',import.meta.url),'utf8');
 const combined=css+'\n'+typography;
 test('one canonical visual token system, no retired aliases',()=>{
-  const tokens={'title-size':'1.75rem','section-size':'1.125rem','body-size':'1rem','meta-size':'0.8125rem','small-size':'0.75rem','action-size':'0.875rem','metric-small-size':'1.25rem','metric-medium-size':'1.5rem','metric-large-size':'2rem','weight-regular':'400','weight-medium':'500','weight-semibold':'600','weight-bold':'700','leading-single':'1','leading-tight':'1.2','leading-compact':'1.35','leading-body':'1.5','leading-relaxed':'1.6','tracking-normal':'0','tap':'44px','primary-tap':'48px','fast':'120ms','normal':'150ms','disclosure':'180ms'};
+  const tokens={'title-size':'1.75rem','section-size':'1.125rem','body-size':'1rem','meta-size':'0.8125rem','small-size':'0.75rem','action-size':'0.875rem','metric-small-size':'1.25rem','metric-medium-size':'1.5rem','metric-large-size':'2rem','weight-regular':'400','weight-medium':'500','weight-semibold':'600','weight-bold':'700','leading-single':'1','leading-tight':'1.2','leading-compact':'1.35','leading-body':'1.5','leading-relaxed':'1.6','tracking-normal':'0','tap':'44px','primary-tap':'48px','fast':'100ms','normal':'180ms','disclosure':'180ms','navigation':'240ms','milestone':'480ms'};
   for(const [name,value] of Object.entries(tokens)){
     const matches=[...combined.matchAll(new RegExp('--ep-'+name+'\\s*:\\s*([^;}]+)','g'))];
     assert.equal(matches.length,1,name+' must have exactly one definition');
