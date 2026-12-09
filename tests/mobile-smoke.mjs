@@ -88,6 +88,11 @@ try{
  assert.equal(await el('journal-rest').count(),0);
  assert.equal(await el('journal-rir').count(),0);
  await leaveEntry(page);
+ assert.deepEqual(await page.locator('.view-switch > button').evaluateAll(rows=>rows.map(b=>b.id)),['view-journal','view-data']);
+ await el('view-data').click();
+ await el('ep-body-summary').waitFor({state:'visible'});
+ assert.equal(await page.locator('#easy-settings-dialog #measure-device-bind-form').count(),1);
+ assert.equal(await page.locator('#journal-measurements #measure-device-bind-form').count(),0);
  await el('journal-open-recovery').click();
  await el('easy-recovery-dialog').waitFor({state:'visible'});
  assert.equal(await el('easy-recovery-dialog').getAttribute('data-profile-id'),'fixture-a');
@@ -98,12 +103,15 @@ try{
  await chestShape.focus();
  await chestShape.press('Enter');
  assert.equal(await page.evaluate(()=>document.activeElement?.dataset?.muscle),'chest','keyboard selection must preserve focus');
- await page.locator('[data-recovery-side="back"]').click();
- assert.equal(await page.locator('#easy-recovery-map g[data-muscle="upper-back"]').count(),1,'back view must render upper back');
- await page.locator('[data-recovery-gender="female"]').click();
- assert.equal(await page.locator('#easy-recovery-map g[data-muscle="upper-back"]').count(),1,'female back view must render');
- await page.locator('[data-recovery-side="front"]').click();
- assert.equal(await page.locator('#easy-recovery-map g[data-muscle="chest"]').count(),1,'female front view must render chest');
+ assert.equal(await page.locator('#easy-recovery-back-map g[data-muscle="upper-back"]').count(),1,'back view must render simultaneously');
+ await el('easy-recovery-close').click();
+ await openSettings(page);
+ await selectValue(page,'easy-recovery-model','female');
+ await el('easy-close-settings').click();
+ await el('journal-open-recovery').click();
+ assert.match(await el('easy-recovery-back-map').getAttribute('aria-label'),/女性.*背面/);
+ assert.match(await el('easy-recovery-map').getAttribute('aria-label'),/女性.*正面/);
+ await page.locator('#easy-recovery-map g[data-muscle="chest"]').click();
  await el('easy-recovery-sore').click();
  const calibrationSaved=await page.evaluate(()=>{
    const values=JSON.parse(localStorage.getItem('easy-pro-convenience-v1')||'{}');
@@ -116,8 +124,11 @@ try{
  await el('journal-open-recovery').click();
  await el('easy-recovery-dialog').waitFor({state:'visible'});
  assert.equal(await el('easy-recovery-dialog').getAttribute('data-profile-id'),'fixture-b');
- assert.equal(await page.locator('#easy-recovery-list button[data-muscle="chest"] .easy-recovery-value').textContent(),'—','another profile must not inherit the first profile training or calibration');
+ assert.equal(await page.locator('#easy-recovery-list button[data-muscle="chest"]').count(),0,'another profile must not inherit outstanding recovery');
+ assert.equal(await page.locator('#easy-recovery-other-list button[data-muscle="chest"] .easy-recovery-value').textContent(),'','another profile has no estimate');
+ assert.match(await el('easy-recovery-map').getAttribute('aria-label'),/男性/,'model preference must be scoped to profile');
  await el('easy-recovery-close').click();
+ await el('view-journal').click();
  assert.equal(await el('journal-reps').inputValue(),'12');
  assert.equal(await el('journal-rest').count(),0);
  assert.match(await el('journal-active-count').textContent(),/^(?:|0\/\d+ 组)$/);
@@ -179,7 +190,7 @@ try{
  assert.match(await el('measure-feedback').textContent(),/已保存/);
  await leaveEntry(page);await el('view-journal').click();await el('view-plan').click();
  await el('journal-plan-panel').waitFor({state:'visible'});
- await leaveEntry(page);await openSettings(page);await el('view-health').locator('xpath=..').locator('summary').click();await el('view-health').click();
+ await leaveEntry(page);await openSettings(page);await el('view-health').locator('xpath=..').locator(':scope > summary').click();await el('view-health').click();
  await el('journal-health').waitFor({state:'visible'});
  assert.equal(await el('health-settings').getAttribute('open'),null);
  assert.equal(await el('health-birth-year').inputValue(),'');
