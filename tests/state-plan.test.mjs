@@ -35,11 +35,37 @@ test('confirmed joint week is dated, identical for both templates, and keeps cus
  assert.equal(plans.resolveDayPlan(a,null,dates[1],dates[0]).moves[1].id,'preset:seated-leg-curl');
  const original=plans.getDayPlan(a,null,1,{date:'2026-12-07',legacyDefaults:true});
  assert.deepEqual(plans.resolveDayPlan(a,null,'2026-12-07','2026-12-08').moves,original.moves);
- const future=plans.resolveDayPlan(a,null,'2026-12-15','2026-12-15');assert.equal(future.moves[0].targetSets,3);
+ const future=plans.resolveDayPlan(a,null,'2026-12-15','2026-12-15');assert.equal(future.moves[0].targetSets,4);assert.equal(future.moves.length,4);assert.equal(future.moves[3].id,'preset:pec-deck-fly');
  const custom={2:{...plans.getDayPlan(a,null,2,{date:'2026-12-08'}),moves:[{id:'preset:bench-press',targetSets:5}]}};
  assert.equal(plans.resolveDayPlan(a,custom,dates[0],dates[0]).moves[0].targetSets,5);
  const archived={...a,planVersions:[{from:'2026-12-01',basis:'effective',days:{2:{...original,moves:[{id:'preset:leg-press',targetSets:2}]}}}]};
  assert.equal(plans.resolveDayPlan(archived,null,'2026-12-01','2026-12-08').moves[0].targetSets,2);
  const eq=JSON.parse(readFileSync('equipment.json','utf8')).equipment.find(m=>m.id==='eq-15');
  assert.equal(eq.name,'坐姿腿弯举机');assert.deepEqual(eq.suggestedMoves,['seated-leg-curl']);
+});
+
+test('balanced and blank templates resolve cleanly and inferCategory stays within valid options',()=>{
+ const validCategories=new Set(['胸','背','肩','腿','臀','腹','臂','综合','休息']);
+ const balanced={id:'u-bal',name:'小张',planTemplate:'balanced'},blank={id:'u-blank',name:'小李',planTemplate:'blank'};
+ const balWeek=plans.getWeekPlan(balanced,null,{date:'2026-12-15'});
+ assert.equal(balWeek.days[1].isFreeDay,false);assert.equal(balWeek.days[2].moves.length,3);
+ assert.ok(Object.values(balWeek.days).flatMap(d=>d.moves).every(m=>!m.pointId));
+ const blankWeek=plans.getWeekPlan(blank,null,{date:'2026-12-15'});
+ assert.ok(Object.values(blankWeek.days).every(d=>d.isFreeDay&&d.moves.length===0));
+ const samples=[
+  ['',[],true,'休息'],
+  ['胸训练',[{name:'平板杠铃卧推'}],false,'胸'],
+  ['臀部',[{name:'器械臀桥'}],false,'臀'],
+  ['下肢',[{name:'倒蹬'}],false,'腿'],
+  ['背部',[{name:'高位下拉'}],false,'背'],
+  ['肩部',[{name:'哑铃侧平举'}],false,'肩'],
+  ['肱二头肌',[{name:'哑铃弯举'}],false,'臂'],
+  ['核心',[{name:'平板支撑'}],false,'腹'],
+  ['混合',[{name:'平板杠铃卧推'},{name:'倒蹬'}],false,'综合'],
+ ];
+ for(const [title,moves,free,expected] of samples){
+  const actual=plans.inferCategory(title,moves,free);
+  assert.equal(actual,expected);
+  assert.ok(validCategories.has(actual),'unexpected inferred category '+actual);
+ }
 });

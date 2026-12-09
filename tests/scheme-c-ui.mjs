@@ -142,6 +142,8 @@ try{
    if(await page.locator('#easy-settings-dialog').evaluate(d=>d.open))await page.locator('#easy-close-settings').click();
    log(width+'px '+theme+': visual checks executed');
   }
+  await page.emulateMedia({colorScheme:'dark'});await page.evaluate(()=>{document.documentElement.dataset.theme='light';localStorage.setItem('easy-pro-theme','light');});
+  await checked(width+'px os-dark explicit-light contrast',()=>contrast(page));
   await page.emulateMedia({colorScheme:'dark'});await page.evaluate(()=>document.documentElement.dataset.theme='system');
   await checked(width+'px system dark contrast',()=>contrast(page));
   await page.emulateMedia({colorScheme:'light'});await checked(width+'px system light contrast',()=>contrast(page));
@@ -604,6 +606,41 @@ try{
    }finally{await ctx.close();}
   });
  }
+ await checked('OS dark with explicit light keeps dark text & reset template closes editor cleanly',async()=>{
+  const ctx=await context(ROOT,390,844),page=await ctx.newPage();page.setDefaultTimeout(10000);const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  try{
+   await page.emulateMedia({colorScheme:'dark'});
+   await ready(page,ROOT);
+   await page.evaluate(()=>{document.documentElement.dataset.theme='light';localStorage.setItem('easy-pro-theme','light');});
+   await switchView(page,'plan');
+   await page.locator('#plan-edit-day').click();
+   const editor=page.locator('#plan-editor');await editor.waitFor({state:'visible'});
+   const safetyRatio=await page.evaluate(()=>{
+    const d=document.getElementById('plan-insight');if(!d)return 99;
+    const prev=d.hidden;d.hidden=false;d.open=true;
+    const note=document.querySelector('.plan-safety-note'),editor=document.getElementById('plan-editor');
+    const parseRgb=s=>{const m=s.match(/\d+/g).slice(0,3).map(Number);const c=m.map(v=>{const x=v/255;return x<=0.04045?x/12.92:((x+0.055)/1.055)**2.4;});return 0.2126*c[0]+0.7152*c[1]+0.0722*c[2];};
+    const fg=parseRgb(getComputedStyle(note).color),bg=parseRgb(getComputedStyle(editor).backgroundColor);
+    d.hidden=prev;
+    return (Math.max(fg,bg)+0.05)/(Math.min(fg,bg)+0.05);
+   });
+   assert.ok(safetyRatio>=4.5,'plan safety note light-on-light contrast leak: '+safetyRatio);
+   await page.locator('#plan-edit-title').fill('自定义测试日');
+   await page.locator('#plan-save-day').click();
+   await page.waitForFunction(()=>!document.getElementById('plan-editor').open);
+   await page.locator('#plan-edit-day').click();
+   await editor.waitFor({state:'visible'});
+   await page.locator('#plan-reset-template').locator('xpath=ancestor::details[1]/summary').click();
+   await page.locator('#plan-reset-template').click();
+   await page.locator('.ep-question-dialog[open] .journal-primary').click();
+   await page.waitForFunction(()=>!document.getElementById('plan-editor').open);
+   await page.locator('#plan-edit-day').click();
+   await editor.waitFor({state:'visible'});
+   await page.locator('#plan-save-day').click();
+   await page.waitForFunction(()=>!document.getElementById('plan-editor').open);
+   assert.equal(errors.length,0);
+  }finally{await ctx.close();}
+ });
  if(!focus&&process.env.EP_BASELINE_DIST){
   await serve(process.env.EP_BASELINE_DIST,8766);
   const before=await context(BASE,390,844);const page=await before.newPage();await ready(page,BASE);

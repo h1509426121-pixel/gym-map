@@ -359,7 +359,7 @@
           <label for="journal-profile-name">姓名</label>
           <input type="text" id="journal-profile-name" maxlength="24" required>
           <label for="journal-profile-template">训练模板</label>
-          <select id="journal-profile-template"><option value="balanced">通用均衡</option><option value="he">力量与卧推进阶</option><option value="yu">臀腿与全身均衡</option></select>
+          <select id="journal-profile-template"><option value="balanced">通用均衡</option><option value="he">力量与卧推进阶</option><option value="yu">臀腿与全身均衡</option><option value="blank">自由安排</option></select>
           <button class="journal-quiet" type="submit" id="journal-save-profile">添加训练人</button>
           <button class="journal-quiet" type="button" id="journal-cancel-profile-rename" hidden>取消改名</button>
         </form>
@@ -800,7 +800,7 @@
       }, targetFeedback, ()=>ops);
     }
 
-    async function resetCustomPlan(targetProfileId,expected) {
+    async function resetCustomPlan(targetProfileId,expected,targetFeedback = controls.feedback) {
       let ops=[];
       return persist(next => {
         ops=[];
@@ -820,7 +820,7 @@
         for(const vItem of savePlanTransition(next,targetProfileId,before,GymPlans.getWeekPlan(actor,customDaysFor(targetProfileId,next)).days,localDate())){
           ops.push({kind:'activity',item_id:planItemId(vItem),deleted:false,payload:{...vItem,entryType:GymRecordCore.planEntryType(vItem)}});
         }
-      }, controls.feedback, ()=>ops);
+      }, targetFeedback, ()=>ops);
     }
 
     // Daily and weekly views consume exactly the same raw/valid record projection.
@@ -829,9 +829,6 @@
       const sports=data.sports.filter(s=>s.profileId===targetProfileId&&s.day===date);
       const bodyLogged=data.bodyStats.some(b=>b.profileId===targetProfileId&&b.day===date);
       return GymRecordCore.trainingProgress(sets,sports,bodyLogged,mode=>Boolean(weightTypes[mode]?.field),id=>aliases.get(id)??id);
-    }
-    function weekProgressFor(targetProfileId,weekDates){
-      return Object.fromEntries(Object.entries(weekDates).map(([dow,date])=>[dow,progressFor(targetProfileId,date)]));
     }
 
 
@@ -859,7 +856,6 @@
       readPlanProfile: id=>planProfile(id),
       saveCustomDay,
       resetCustomPlan,
-      weekProgress: weekProgressFor,
       canonicalMove: id=>aliases.get(id)??id,
       onApplyToday({actorId,today,sourceDate,day}) {
         if(isSaving()||!canRecord()||profileId!==actorId||today!==localDate()||!GymRecordCore.validDate(sourceDate)||!day||!Array.isArray(day.moves))return;
