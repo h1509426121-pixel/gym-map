@@ -34,3 +34,6 @@ Scope: all existing screens and future UI modifications. This contract supplemen
 
 ## 6. Regression gate
 Every UI change must review this contract, test affected normal/error/undo/empty/disabled states, test reduced motion and mobile viewport, and preserve existing data fixtures. Add regression tests for new rules. Do not weaken release CI, skip a failing check, or claim real-device review without evidence. Browser regression checks behavior; physical-device review is still required for optical quality, real keyboard and vibration.
+
+## Local mapless venues
+- Venue choice is a low-frequency device preference in Settings. Original map IDs and movement IDs stay unchanged; mapless training uses the same record editor. Custom equipment is identified by an immutable venue-scoped ID in the existing equipmentId field. Unknown equipment is explicitly marked and cannot provide weight prefill, comparable history or growth evidence. Never infer identity by matching names across venues. Local catalogue metadata is included in device backup/restore; cross-device catalogue synchronization is outside this release. Missing metadata on another device must not relabel the record as a mapped station.

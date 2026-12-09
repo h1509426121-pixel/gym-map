@@ -288,6 +288,55 @@
     const convenienceKey=storageReg.convenience;
     function readConvenience(){try{const v=JSON.parse(localStorage.getItem(convenienceKey)||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{};}catch{return {};}}
     function writeConvenience(key,value){try{const v=readConvenience();if(value===null)delete v[key];else v[key]=value;localStorage.setItem(convenienceKey,JSON.stringify(v));return true;}catch{return false;}}
+    // Device-local catalogue; no change to the synchronized record shape.
+    const venueKey=id=>JSON.stringify(['venue-v1',id]);
+    const gearKey=id=>JSON.stringify(['venue-equipment-v1',id]);
+    const activeVenueKey='active-venue-v1';
+    function venueList(){
+      return Object.entries(readConvenience()).flatMap(([key,v])=>{try{const p=JSON.parse(key);const valid=GymRecordCore.venuePreference(p,v);return p[0]==='venue-v1'&&valid?[{id:p[1],name:valid.name}]:[];}catch{return [];}});
+    }
+    function venueId(){const id=readConvenience()[activeVenueKey];return venueList().some(v=>v.id===id)?id:'';}
+    function gearList(venue,moveId){
+      return Object.entries(readConvenience()).flatMap(([key,v])=>{try{const p=JSON.parse(key),valid=GymRecordCore.venuePreference(p,v),identity=GymRecordCore.venueEquipment(p[1]);return p[0]==='venue-equipment-v1'&&valid&&identity?.venue===venue&&(!moveId||valid.moveId===moveId)?[{id:p[1],...valid}]:[];}catch{return [];}});
+    }
+    function externalPoint(id){
+      const identity=GymRecordCore.venueEquipment(id);if(!identity)return null;
+      const name=venueList().find(v=>v.id===identity.venue)?.name||'其他场馆';
+      const gear=gearList(identity.venue).find(v=>v.id===id);
+      return {id,code:name+' · '+(gear?.name||(identity.known?'外部器械':'未标器械')),name:gear?.name||'未标器械',external:true};
+    }
+    function sourceForVenue(id,explicit){
+      const venue=venueId(),belongs=point=>{const x=GymRecordCore.venueEquipment(point);return venue?x?.venue===venue:!x;};
+      if(explicit!==undefined&&belongs(explicit)&&(!venue||explicit))return explicit;
+      const recent=todaySets().findLast(s=>s.movementId===id&&belongs(pointIdOf(s))&&(!venue||GymRecordCore.venueEquipment(pointIdOf(s))?.known));
+      if(recent)return pointIdOf(recent);
+      if(venue){const gear=gearList(venue,id),last=lastDaySets(priorSets().filter(s=>gear.some(g=>g.id===pointIdOf(s)))).at(-1);return last?pointIdOf(last):'venue:'+venue+':unknown';}
+      return planPointFor(id)?.id??pointIdOf({movementId:id});
+    }
+    function setVenue(id,newName){
+      if(isSaving()||movementId||sportContext||backfillMode)return false;
+      try{
+        const raw=localStorage.getItem(convenienceKey),v=raw===null?{}:JSON.parse(raw);
+        if(!v||typeof v!=='object'||Array.isArray(v))return false;
+        if(newName!==undefined){const item=GymRecordCore.venuePreference(['venue-v1',id],{name:newName});if(!item||venueList().some(x=>x.name===item.name))return false;v[venueKey(id)]=item;}
+        else if(id&&!venueList().some(x=>x.id===id))return false;
+        v[activeVenueKey]=id;localStorage.setItem(convenienceKey,JSON.stringify(v));render();return true;
+      }catch{return false;}
+    }
+    function chooseVenueGear(id){
+      if(isSaving()||selectedSet||!movementId)return false;
+      const venue=venueId(),parsed=GymRecordCore.venueEquipment(id);if(!venue||parsed?.venue!==venue||parsed.known&&!gearList(venue,movementId).some(g=>g.id===id))return false;
+      rememberDraft();sourceId=id;get('venue-gear').close();resetChoice();return true;
+    }
+    function openVenueGear(){
+      const venue=venueId();if(!venue||!movementId||selectedSet||isSaving())return;
+      const list=get('venue-gear-list');list.replaceChildren();
+      const unknown='venue:'+venue+':unknown';
+      for(const item of [{id:unknown,name:'未标器械'},...gearList(venue,movementId)]){
+        const b=node('button','journal-picker-choice',item.name);b.type='button';b.setAttribute('aria-pressed',String(item.id===sourceId));b.addEventListener('click',()=>chooseVenueGear(item.id));list.append(b);
+      }
+      get('venue-gear-form').reset();get('venue-gear-feedback').textContent='';get('venue-gear').showModal();
+    }
     const setupKey=()=>JSON.stringify(['setup',profileId,sourceId]);
     const contextKey=(id=profileId,date=journalDate)=>JSON.stringify(['training-context',id,date]);
     const undoKey=(id=profileId,date=journalDate)=>JSON.stringify(['undo',id,date]);
@@ -298,7 +347,7 @@
       const v=readConvenience()[contextKey()];
       const choice=v?.active!==false&&v&&movement(v.movementId)?v:fallback;
       movementId=choice&&movement(choice.movementId)?choice.movementId:'';
-      sourceId=movementId&&points.has(choice?.sourceId)?choice.sourceId:'';
+      sourceId=movementId?(venueId()?sourceForVenue(movementId,choice?.sourceId):points.has(choice?.sourceId)?choice.sourceId:''):'';
     }
     let recordReturn=null;
     function finishRecording(){
@@ -579,6 +628,11 @@
             <p class="journal-feedback" id="journal-movement-feedback" role="status"></p>
           </form>
         </div>
+      </dialog>
+      <dialog class="journal-picker" id="journal-venue-gear" aria-labelledby="journal-venue-gear-title">
+        <div class="journal-picker-head"><h2 id="journal-venue-gear-title">选择器械</h2><button class="journal-quiet" id="journal-venue-gear-close" type="button">关闭</button></div>
+        <div class="journal-picker-list" id="journal-venue-gear-list"></div>
+        <form class="journal-inline-form" id="journal-venue-gear-form"><label for="journal-venue-gear-name">新器械名称</label><input id="journal-venue-gear-name" maxlength="32" required placeholder="例如：靠窗推胸机"><button type="submit" class="journal-quiet">添加并使用</button><p id="journal-venue-gear-feedback" role="status" class="journal-feedback"></p></form>
       </dialog>
       <dialog class="journal-picker journal-correction" id="journal-correction" aria-labelledby="journal-correction-title">
         <div class="journal-picker-head">
@@ -890,9 +944,9 @@
     const movementName = set => movement(set.movementId)?.name ?? set.movementName;
     const pointIdOf = entry => entry.equipmentId
       ?? (entry.movementId.startsWith('equipment:') ? entry.movementId.slice('equipment:'.length) : '');
-    const pointOf = entry => points.get(pointIdOf(entry));
+    const pointOf = entry => points.get(pointIdOf(entry))??externalPoint(pointIdOf(entry));
     const priorSets = () => (indexedTraining().moves.get(JSON.stringify([profileId,movementId]))??emptyList).filter(set=>set.day<journalDate);
-    const samePoint = set => pointIdOf(set) === sourceId;
+    const samePoint = set => pointIdOf(set) === sourceId && GymRecordCore.venueEquipment(sourceId)?.known!==false;
     const comparable = set => samePoint(set) && set.mode === controls.mode.value && Boolean(set.perSide) === Boolean(movement(movementId)?.perSide);
     function lastDaySets(sets) {
       const lastDay = sets.reduce((latest, set) => set.day > latest ? set.day : latest, '');
@@ -951,7 +1005,7 @@
 /* @ep-include:src/journal/profile-picker.js */
     // Use the existing equipment catalogue; never guess a location from a name.
     function planPointFor(id, preferredPoint = '', recordDay = journalDate, { fallbackFirst = false } = {}) {
-      if (!id) return null;
+      if (!id || venueId()) return null;
       const canonical = aliases.get(id) ?? id;
       const candidates = [...points.values()].filter(point =>
         (linkedMoves.get(point.id) ?? []).some(move => move.id === canonical));
@@ -994,8 +1048,7 @@
     function chooseMovement(id, pointId) {
       if(savingSet||savingSport||pendingCount)return;
       if(!movementId&&!recordReturn)recordReturn={profileId,pane,scroll:scroll.scrollTop};movementId = aliases.get(id) ?? id;
-      const lastToday = todaySets().findLast(set => set.movementId === movementId);
-      sourceId = pointId ?? (lastToday ? pointIdOf(lastToday) : planPointFor(id)?.id ?? pointIdOf({ movementId: id }));
+      sourceId = sourceForVenue(movementId,pointId);
       if (controls.picker.open) controls.picker.close();
       resetChoice();
       controls['entry-heading'].focus({ preventScroll: true });
@@ -1043,10 +1096,11 @@
       if(ok)renderMachineSettings();
     });
     function renderSource() {
+      const ext=externalPoint(sourceId);if(ext||venueId()&&!selectedSet){const b=controls['source-label'];b.hidden=false;b.disabled=Boolean(selectedSet);b.textContent=ext?.code||'选择器械';b.setAttribute('aria-label',b.textContent+(selectedSet?'':'，更换器械'));return;}
       const possible = movementPoints(movementId);
       const point = points.get(sourceId);
       if (point) possible.set(point.id, point);
-      const latestAtPoint = lastDaySets(priorSets()).findLast(set => pointOf(set));
+      const latestAtPoint = lastDaySets(priorSets()).findLast(set => points.has(pointIdOf(set)));
       const recentPoint = latestAtPoint ? pointIdOf(latestAtPoint) : '';
       if (recentPoint) possible.set(recentPoint, points.get(recentPoint));
       controls['source-label'].hidden = selectedSet ? !point : !possible.size;
@@ -1175,7 +1229,7 @@
     function updateSaveLabel() {
       const name = person()?.name ?? '训练人';
       const date = journalDate === localDate() ? '今天' : dateLabel(journalDate);
-      const point = points.get(sourceId);
+      const point = points.get(sourceId)??externalPoint(sourceId);
       const label=[name,date,point?.code].filter(Boolean).join(' · ');get('record-context').textContent=label;
       const action = selectedSet ? '保存修改' : `记录第 ${activeSets().length + 1} 组`;
       const type=weightTypes[controls.mode.value],w=controls.weight.value,reps=controls.reps.value;
@@ -1251,22 +1305,23 @@
       const id = controls['correction-move'].value;
       const select = controls['correction-point'];
       const isSameMovement = id === correction.original.movementId;
-      const possible = movementPoints(id);
-      if (isSameMovement) {
+      const hasExternal=[...correction.pointIds].some(id=>GymRecordCore.venueEquipment(id));
+      const possible = hasExternal?new Map():movementPoints(id);
+      if (isSameMovement||hasExternal) {
         for (const pointId of correction.pointIds) {
-          if (points.has(pointId)) possible.set(pointId, points.get(pointId));
+          const point=points.get(pointId)??externalPoint(pointId);if(point)possible.set(pointId,point);
         }
       }
       select.replaceChildren();
       appendOption(select, '', '未标点位');
-      if (isSameMovement && correction.pointIds.size > 1) {
+      if ((isSameMovement && correction.pointIds.size > 1)||hasExternal&&!isSameMovement) {
         appendOption(select, 'keep', '保留各组原点位');
       }
       for (const [pointId, point] of possible) appendOption(select, pointId, `${point.code} · ${point.name}`);
       if (isSameMovement) {
         select.value = correction.pointIds.size > 1 ? 'keep' : [...correction.pointIds][0] ?? '';
       } else {
-        select.value = possible.size === 1 ? [...possible.keys()][0] : '';
+        select.value = hasExternal?'keep':possible.size === 1 ? [...possible.keys()][0] : '';
       }
       renderCorrectionHandling();
     }
@@ -1763,7 +1818,17 @@
       feedback('', false, controls['export-feedback']);
       renderHistory();
     });
-    controls['source-label'].addEventListener('click',()=>{if(selectedSet||isSaving())return;rememberDraft();element.dispatchEvent(new CustomEvent('switch-equipment',{detail:{id:sourceId,moveId:movementId,day:journalDate===localDate()?'':journalDate}}));});
+    controls['source-label'].addEventListener('click',()=>{if(selectedSet||isSaving())return;if(venueId()){openVenueGear();return;}if(externalPoint(sourceId))return;rememberDraft();element.dispatchEvent(new CustomEvent('switch-equipment',{detail:{id:sourceId,moveId:movementId,day:journalDate===localDate()?'':journalDate}}));});
+    get('venue-gear-close').addEventListener('click',()=>get('venue-gear').close());
+    get('venue-gear-form').addEventListener('submit',event=>{
+      event.preventDefault();if(isSaving()||selectedSet||!movementId||!venueId())return;
+      const venue=venueId(),name=get('venue-gear-name').value.trim(),id='venue:'+venue+':'+newId(),item=GymRecordCore.venuePreference(['venue-equipment-v1',id],{name,moveId:movementId});
+      if(!item){get('venue-gear-feedback').textContent='请输入器械名称';return;}
+      const existing=gearList(venue,movementId).find(g=>g.name===name);
+      if(existing){chooseVenueGear(existing.id);return;}
+      try{const raw=localStorage.getItem(convenienceKey);const v=raw===null?{}:JSON.parse(raw);if(!v||typeof v!=='object'||Array.isArray(v))throw Error('invalid');v[gearKey(id)]=item;localStorage.setItem(convenienceKey,JSON.stringify(v));}catch{get('venue-gear-feedback').textContent='保存失败，请检查本机存储';return;}
+      chooseVenueGear(id);
+    });
     controls.mode.addEventListener('change', () => {
       controls.weight.value = '';
       if(!selectedSet&&sourceId&&!fixedWeightMode()&&Object.hasOwn(weightTypes,controls.mode.value)){
@@ -2412,12 +2477,15 @@
         const key=positionKey();requestAnimationFrame(()=>{if(positionKey()===key)scroll.scrollTop=Number(s.scroll)||0;});
       },
       finishRecording,
+      venueState(){return {id:venueId(),venues:venueList()};},
+      selectVenue(id){return setVenue(id);},
+      addVenue(name){return setVenue(newId(),name);},
       navigationState(){
         const sport=Boolean(sportContext), strength=Boolean(movement(movementId));
         const recording=pane==='log'&&canRecord()&&(sport||strength);
         const date=journalDate===localDate()?'今天':dateLabel(journalDate);
-        const context=[person()?.name??'训练人',date,...(sport?[]:[points.get(sourceId)?.code??'未标器械'])].join(' · ');
-        return {pane,recording,context,journalDate,backfillMode,profileId};
+        const context=[person()?.name??'训练人',date,...(sport?[]:[(points.get(sourceId)??externalPoint(sourceId))?.code??'未标器械'])].join(' · ');
+        return {pane,recording,context,journalDate,backfillMode,profileId,hasMap:!venueId()};
       },
       writing(){return Boolean(savingSet||savingSport||pendingCount);},
       open(record, moveId, recordDay) {
@@ -2457,6 +2525,9 @@
     mount(options) { journal = mount(options); },
     open(record, moveId, recordDay) { journal?.open(record, moveId, recordDay); },
     finishRecording(){return journal?.finishRecording()??false;},
+    venueState(){return journal?.venueState()??{id:'',venues:[]};},
+    selectVenue(id){return journal?.selectVenue(id)??false;},
+    addVenue(name){return journal?.addVenue(name)??false;},
     navigationState(){return journal?.navigationState()??{pane:'log',recording:false,context:'',journalDate:null,backfillMode:false};},
     writing(){return journal?.writing()??false;},
     updateBlocked(){return journal?.updateBlocked()??true;},

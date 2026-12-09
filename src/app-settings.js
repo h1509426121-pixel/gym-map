@@ -108,7 +108,10 @@
   startPolling();
   $('easy-update-action').addEventListener('click',()=>void applyUpdate(true));
   $('easy-storage-action')?.addEventListener('click',()=>{$('easy-open-settings').click();window.EasyViewport.reveal($('easy-backup-download'),$('easy-settings-scroll'),'start');});
-  $('easy-open-settings').addEventListener('click',()=>{$('journal-person-switcher')?.close();showConnectivity();if(!dialog.open)dialog.showModal();$('easy-settings-scroll').scrollTop=0;});
+  function renderVenues(){const state=window.GymJournal.venueState(),select=$('easy-venue-select');select.replaceChildren();for(const v of [{id:'',name:'原健身房 · 地图'},...state.venues]){const o=document.createElement('option');o.value=v.id;o.textContent=v.name;select.append(o);}select.value=state.id;$('easy-venue-current').textContent=select.selectedOptions[0]?.textContent||'';}
+  $('easy-venue-select').addEventListener('change',()=>{const ok=window.GymJournal.selectVenue($('easy-venue-select').value);renderVenues();$('easy-venue-feedback').textContent=ok?'':'请先结束当前记录，或检查本机存储。';});
+  $('easy-venue-form').addEventListener('submit',e=>{e.preventDefault();const ok=window.GymJournal.addVenue($('easy-venue-name').value.trim());renderVenues();$('easy-venue-feedback').textContent=ok?'':'名称已存在、正在记录或本机存储失败。';if(ok)e.target.reset();});
+  $('easy-open-settings').addEventListener('click',()=>{$('journal-person-switcher')?.close();showConnectivity();renderVenues();if(!dialog.open)dialog.showModal();$('easy-settings-scroll').scrollTop=0;});
   $('easy-sync-summary').addEventListener('click',()=>{$('easy-open-settings').click();window.EasyViewport.reveal($('journal-sync'),$('easy-settings-scroll'),'start');});
   $('easy-close-settings').addEventListener('click',()=>dialog.close());
   const theme=$('easy-theme');theme.value=document.documentElement.dataset.theme||'light';theme.addEventListener('change',()=>{document.documentElement.dataset.theme=theme.value;try{localStorage.setItem('easy-pro-theme',theme.value);}catch{}});

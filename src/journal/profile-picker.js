@@ -131,7 +131,7 @@
           choice.type = 'button';
           choice.dataset.movementId = item.id;
           if (!pickerPoint) {
-            const code = item.code ?? planPointFor(item.id)?.code;
+            const code = venueId()?null:item.code ?? planPointFor(item.id)?.code;
             if (code) choice.append(node('small', null, code));
           }
           section.append(choice);

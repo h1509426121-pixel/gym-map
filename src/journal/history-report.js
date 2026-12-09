@@ -79,12 +79,12 @@
         const groupActions = node('div', 'history-action-menu');
         const actionList=node('div','journal-actions');actionList.append(rowButton('趋势','showTrend',id),rowButton('更正','correctMovement',id));
         groupActions.append(actionList);heading.append(groupActions);
-        const recordedPoints = new Set(group.sets.map(pointOf).filter(Boolean));
+        const recordedPoints = new Set(new Map(group.sets.map(pointOf).filter(Boolean).map(p=>[p.id,p])).values());
         const pointIds=new Set(group.sets.map(s=>pointOf(s)?.id??''));
         const sharedPoint=recordedPoints.size===1&&pointIds.size===1;
         const modes=new Set(group.sets.filter(s=>weightTypes[s.mode]?.field).map(s=>s.mode));const sharedMode=modes.size===1&&[...modes][0]!=='total'&&group.sets.every(s=>!weightTypes[s.mode]?.field||s.mode===[...modes][0]);
         const pointActions=node('div','history-point-actions');
-        for (const point of recordedPoints){const b=rowButton(point.code,'locatePoint',point.id);b.classList.add('history-point-link');b.setAttribute('aria-label','地图定位 '+point.code);pointActions.append(b);}
+        for (const point of recordedPoints){if(point.external||venueId()){pointActions.append(node('span','journal-history-meta',point.code));continue;}const b=rowButton(point.code,'locatePoint',point.id);b.classList.add('history-point-link');b.setAttribute('aria-label','地图定位 '+point.code);pointActions.append(b);}
         if(recordedPoints.size)heading.append(pointActions);
         section.append(heading);
         if(sharedMode)section.append(node('p','journal-history-meta history-weight-mode',weightTypes[[...modes][0]].name+'（kg）'));

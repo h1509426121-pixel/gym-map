@@ -3,7 +3,7 @@
     const modePreferenceKey=()=>JSON.stringify(['weighing',sourceId,movementId]);
     function fixedWeightMode(){return points.get(sourceId)?.weightMode??movement(movementId)?.mode??null;}
     function configuredWeightMode() {
-      const fixed=fixedWeightMode(),saved=sourceId?readConvenience()[modePreferenceKey()]:null;
+      const fixed=fixedWeightMode(),saved=sourceId&&GymRecordCore.venueEquipment(sourceId)?.known!==false?readConvenience()[modePreferenceKey()]:null;
       return fixed??(Object.hasOwn(weightTypes,saved)?saved:null);
     }
 

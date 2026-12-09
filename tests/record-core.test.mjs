@@ -135,3 +135,21 @@ test('reference follows same-context ordinal, independently of previous-set inpu
   assert.equal(core.setReference([],[]).aligned,null);
   assert.equal(historical[0],old);
 });
+
+
+test('external equipment IDs isolate venues and unknown equipment cannot create growth claims',()=>{
+  const a='venue:venue-aaa:machine-aaa',b='venue:venue-bbb:machine-aaa',unknown='venue:venue-aaa:unknown';
+  assert.equal(core.venueEquipment(a).venue,'venue-aaa');assert.equal(core.venueEquipment(unknown).known,false);assert.equal(core.venueEquipment('eq-28'),null);
+  const set={...row,mode:'total',setType:'work',equipmentId:a};assert.equal(core.growthEligible(set),true);assert.equal(core.growthEligible({...set,equipmentId:unknown}),false);
+  assert.notEqual(core.growthKey(set),core.growthKey({...set,equipmentId:b}));
+  assert.equal(core.venuePreference(['venue-v1','venue-aaa'],{name:' Gym '}).name,'Gym');
+  assert.equal(core.venuePreference(['venue-equipment-v1',unknown],{name:'Machine',moveId:'bench'}),null);
+});
+
+
+test('local venue and equipment metadata restore supplements missing identities only',()=>{
+ const k=core.storageRegistry.convenience,v=JSON.stringify(['venue-v1','venue-aaa']),g=JSON.stringify(['venue-equipment-v1','venue:venue-aaa:machine-aaa']);
+ const text=JSON.stringify({format:'easy-pro-device-backup',version:1,values:{[k]:JSON.stringify({[v]:{name:'Gym'},[g]:{name:'Press',moveId:'bench'},'active-venue-v1':'venue-aaa'})}});
+ const result=core.planDeviceRestore(text,key=>key===k?JSON.stringify({[v]:{name:'Existing'}}):null);
+ const merged=JSON.parse(result.changes.get(k));assert.equal(merged[v].name,'Existing');assert.equal(merged[g].name,'Press');assert.equal(merged['active-venue-v1'],undefined);
+});
