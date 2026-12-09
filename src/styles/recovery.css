@@ -42,3 +42,17 @@
 #easy-recovery-note{margin:12px 0 0;color:var(--muted);font-size:var(--ep-role-meta-size);line-height:var(--ep-leading-relaxed)}
 @media(max-width:360px){.easy-recovery-controls{grid-template-columns:1fr}.easy-recovery-map-wrap{height:270px}}
 @media(prefers-reduced-motion:reduce){.easy-recovery-dialog *{scroll-behavior:auto}}
+
+/* Recovery is a detail screen, not a configuration sheet. */
+.easy-recovery-dialog{border-radius:var(--ep-control-radius);max-height:95dvh}
+.easy-recovery-summary{font-weight:var(--ep-weight-semibold);margin:16px 0 6px}
+.easy-recovery-maps{display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:center}
+.easy-recovery-maps .easy-recovery-map-wrap{height:250px;min-height:0}
+#easy-recovery-back-map{display:block;width:100%;height:100%;touch-action:pan-y}
+.easy-recovery-muscle[data-selected=true] path,.easy-recovery-muscle:focus-visible path{stroke-width:2;stroke:var(--ink)}
+.easy-recovery-muscle[data-state=rest] path{fill:var(--color-danger);stroke:var(--surface)}
+.easy-recovery-muscle[data-state=recovering] path{fill:var(--color-warning);stroke:var(--surface)}
+.easy-recovery-muscle[data-state=ready] path{fill:var(--color-success-bg);stroke:var(--surface)}
+.easy-recovery-value{font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-medium)}
+.easy-recovery-other,.easy-recovery-explain{padding:12px 0;border-top:1px solid var(--line)}
+@media(max-width:480px){.easy-recovery-dialog{width:100%;max-width:100%;height:100dvh;max-height:100dvh;border:0;border-radius:0}.easy-recovery-maps .easy-recovery-map-wrap{height:240px}}

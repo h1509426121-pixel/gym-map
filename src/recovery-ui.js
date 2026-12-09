@@ -2,7 +2,7 @@
   'use strict';
   const $=id=>document.getElementById(id);
   const trigger=$('journal-open-recovery'),dialog=$('easy-recovery-dialog'),svg=$('easy-recovery-map');
-  const list=$('easy-recovery-list'),journal=$('journal');
+  const list=$('easy-recovery-list'),other=$('easy-recovery-other-list'),backSvg=$('easy-recovery-back-map'),journal=$('journal');
   const engine=window.EasyRecoveryEngine,paths=window.EasyRecoveryMapData;
   if(!trigger||!dialog||!svg||!list||!journal||!window.GymJournal||!engine||!paths)return;
   const config=engine.MUSCLES,NS='http://www.w3.org/2000/svg';
@@ -23,11 +23,11 @@
   function svgNode(tag){return document.createElementNS(NS,tag);}
   function selectMuscle(id){
     if(!Object.hasOwn(config,id))return;
-    const restoreMapFocus=svg.contains(document.activeElement);
+    const focusedMap=[svg,backSvg].find(x=>x.contains(document.activeElement));const restoreMapFocus=Boolean(focusedMap);
     const restoreListFocus=list.contains(document.activeElement);
     state.selected=id;renderMap();renderList();renderDetail();
     if(restoreMapFocus){
-      [...svg.querySelectorAll('g[data-muscle]')].find(node=>node.dataset.muscle===id)?.focus({preventScroll:true});
+      [...focusedMap.querySelectorAll('g[data-muscle]')].find(node=>node.dataset.muscle===id)?.focus({preventScroll:true});
     }else if(restoreListFocus){
       [...list.querySelectorAll('button[data-muscle]')].find(node=>node.dataset.muscle===id)?.focus({preventScroll:true});
     }
@@ -37,9 +37,10 @@
     dialog.querySelectorAll('[data-recovery-side]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.recoverySide===state.side)));
   }
   function renderMap(){
-    const view=paths.getViewBox(state.gender,state.side),parts=paths.getPaths(state.gender,state.side);
+    for(const [svg,side] of [[document.getElementById('easy-recovery-map'),'front'],[backSvg,'back']]){
+    const view=paths.getViewBox(state.gender,side),parts=paths.getPaths(state.gender,side);
     svg.setAttribute('viewBox',[view.originX,view.originY,view.width,view.height].join(' '));
-    svg.setAttribute('aria-label',(state.gender==='female'?'女性':'男性')+'人体'+(state.side==='front'?'正面':'背面')+'肌群图');
+    svg.setAttribute('aria-label',(state.gender==='female'?'女性':'男性')+'人体'+(side==='front'?'正面':'背面')+'肌群图');
     const fragment=document.createDocumentFragment();
     for(const part of parts){
       if(hiddenSubgroups.has(part.slug))continue;
@@ -65,10 +66,11 @@
       fragment.append(group);
     }
     svg.replaceChildren(fragment);
+    }
   }
   function renderList(){
-    list.replaceChildren();
-    const rows=Object.keys(config).map(id=>muscle(id)).sort((a,b)=>{
+    list.replaceChildren();other.replaceChildren();
+    const rows=Object.keys(config).map(id=>muscle(id)||{id,name:config[id].name,recovery:null,status:'unknown'}).sort((a,b)=>{
       const av=a?.recovery==null?101:a.recovery,bv=b?.recovery==null?101:b.recovery;
       return av-bv||(a?.name||'').localeCompare(b?.name||'');
     });
@@ -85,10 +87,10 @@
       detail.textContent=item.recovery==null?'暂无近期可识别刺激':
         item.statusLabel+(item.hoursTo85>0?' · 约 '+formatHours(item.hoursTo85)+' 达到参考线':'');
       const value=document.createElement('strong');value.className='easy-recovery-value';
-      value.textContent=item.recovery==null?'—':Math.round(item.recovery)+'%';
-      main.append(name,detail);button.append(main,value);list.append(button);
+      value.textContent=item.recovery==null?'—':item.status==='ready'?'可考虑安排':'约 '+formatHours(item.hoursTo85);
+      main.append(name,detail);button.append(main,value);(item.status==='rest'||item.status==='recovering'?list:other).append(button);
     }
-    $('easy-recovery-ready-count').textContent=known?ready+' / '+known+' 个肌群达到参考线':'暂无可估算肌群';
+    const attention=rows.filter(x=>x.status==='rest'||x.status==='recovering');$('easy-recovery-summary').textContent=attention.length?attention.map(x=>x.name).join('、')+'仍在恢复':known?'近期可估算肌群已达到参考状态':'暂无近期训练记录';$('easy-recovery-ready-count').textContent=attention.length?attention.length+' 个需关注':'';$('easy-recovery-preview').textContent=attention.length?attention.map(x=>x.name).slice(0,2).join('、')+'仍在恢复':'查看肌群恢复';
   }
   function lastText(item){
     if(!item)return '近 10 天没有可识别的训练刺激';
@@ -100,10 +102,10 @@
   function renderDetail(){
     const item=muscle(state.selected),cfg=config[state.selected];
     $('easy-recovery-detail-name').textContent=cfg?.name||'选择肌群';
-    $('easy-recovery-detail-status').textContent=item?.recovery==null?'暂无近期可识别刺激':'估算恢复 '+Math.round(item.recovery)+'% · '+item.statusLabel;
+    $('easy-recovery-detail-status').textContent=item?.recovery==null?'暂无近期可识别刺激':item.statusLabel;
     $('easy-recovery-detail-meta').textContent=item?.recovery==null?
       '没有可识别记录不代表已经恢复。记录可识别动作后，系统才会估算这一肌群。':
-      '参考衰减周期 '+cfg.hours+' 小时 · '+(item.hoursTo85===0?'已达到 85% 参考线':'预计约 '+formatHours(item.hoursTo85)+' 达到 85% 参考线')+' · '+lastText(item.lastWorkout);
+      (item.hoursTo85===0?'已达到参考状态':'预计约 '+formatHours(item.hoursTo85)+' 达到参考状态')+' · '+lastText(item.lastWorkout);
     const enabled=Boolean(state.snapshot&&item?.recovery!=null);
     $('easy-recovery-sore').disabled=!enabled;
     $('easy-recovery-reset').disabled=!enabled;
@@ -134,6 +136,7 @@
       if(!Object.hasOwn(config,state.selected))state.selected='chest';
       dialog.dataset.profileId=snapshot.profileId;
     }
+    try{state.gender=localStorage.getItem('easy-recovery-model:'+state.profileId)==='female'?'female':'male';}catch{};$('easy-recovery-model').value=state.gender;
     renderControls();renderMap();renderList();renderDetail();renderNote();
   }
   function calibrate(type){
@@ -141,6 +144,7 @@
     if(!snapshot||snapshot.profileId!==state.profileId||muscle(state.selected)?.recovery==null){
       refresh();feedback.textContent='当前肌群没有可校准的近期记录。';return;
     }
+    const recent=window.GymJournal.recoveryCalibrations().findLast(x=>x.muscleId===state.selected);if(recent?.type===type&&Date.now()-recent.timestamp<12*3600000){feedback.textContent='已记录此次体感';return;}
     const saved=window.GymJournal.saveRecoveryCalibration(state.selected,type);
     if(saved){
       refresh();
@@ -159,15 +163,15 @@
   dialog.querySelectorAll('[data-recovery-side]').forEach(button=>button.addEventListener('click',()=>{
     state.side=button.dataset.recoverySide;renderControls();renderMap();
   }));
-  list.addEventListener('click',event=>{
+  for(const target of [list,other])target.addEventListener('click',event=>{
     const button=event.target.closest('button[data-muscle]');
     if(button)selectMuscle(button.dataset.muscle);
   });
-  svg.addEventListener('click',event=>{
+  for(const map of [svg,backSvg])map.addEventListener('click',event=>{
     const group=event.target.closest('g[data-muscle]');
     if(group)selectMuscle(group.dataset.muscle);
   });
-  svg.addEventListener('keydown',event=>{
+  for(const map of [svg,backSvg])map.addEventListener('keydown',event=>{
     if(event.key!=='Enter'&&event.key!==' ')return;
     const group=event.target.closest('g[data-muscle]');
     if(!group)return;
@@ -176,5 +180,7 @@
   $('easy-recovery-sore').addEventListener('click',()=>calibrate('sore'));
   $('easy-recovery-reset').addEventListener('click',()=>calibrate('reset'));
   journal.addEventListener('journal-context',()=>{if(dialog.open)refresh();});
+  $('easy-recovery-model').addEventListener('change',e=>{const actor=window.GymJournal.navigationState().profileId;if(actor)try{localStorage.setItem('easy-recovery-model:'+actor,e.target.value);}catch{};refresh();});
+  journal.addEventListener('journal-pane',()=>{if(window.GymJournal.navigationState().pane==='history')refresh();});
   readEquipment();renderControls();
 })();

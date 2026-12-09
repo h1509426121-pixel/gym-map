@@ -88,7 +88,7 @@ try{
  assert.equal(await el('journal-rest').count(),0);
  assert.equal(await el('journal-rir').count(),0);
  await leaveEntry(page);
- await el('journal-open-recovery').click();
+ await el('view-data').click();await el('journal-open-recovery').click();
  await el('easy-recovery-dialog').waitFor({state:'visible'});
  assert.equal(await el('easy-recovery-dialog').getAttribute('data-profile-id'),'fixture-a');
  assert.equal(await page.locator('#easy-recovery-list button[data-muscle="chest"]').count(),1);
@@ -98,12 +98,7 @@ try{
  await chestShape.focus();
  await chestShape.press('Enter');
  assert.equal(await page.evaluate(()=>document.activeElement?.dataset?.muscle),'chest','keyboard selection must preserve focus');
- await page.locator('[data-recovery-side="back"]').click();
- assert.equal(await page.locator('#easy-recovery-map g[data-muscle="upper-back"]').count(),1,'back view must render upper back');
- await page.locator('[data-recovery-gender="female"]').click();
- assert.equal(await page.locator('#easy-recovery-map g[data-muscle="upper-back"]').count(),1,'female back view must render');
- await page.locator('[data-recovery-side="front"]').click();
- assert.equal(await page.locator('#easy-recovery-map g[data-muscle="chest"]').count(),1,'female front view must render chest');
+ assert.equal(await page.locator('#easy-recovery-back-map g[data-muscle="upper-back"]').count(),1,'front and back must render together');
  await el('easy-recovery-sore').click();
  const calibrationSaved=await page.evaluate(()=>{
    const values=JSON.parse(localStorage.getItem('easy-pro-convenience-v1')||'{}');
@@ -111,13 +106,13 @@ try{
    return Array.isArray(values[key])&&values[key].length===1;
  });
  assert.equal(calibrationSaved,true,'recovery calibration must be saved only for the active profile');
- await el('easy-recovery-close').click();
+ await el('easy-recovery-close').click();await el('view-journal').click();
  await choosePerson(page,'fixture-b');
- await el('journal-open-recovery').click();
+ await el('view-data').click();await el('journal-open-recovery').click();
  await el('easy-recovery-dialog').waitFor({state:'visible'});
  assert.equal(await el('easy-recovery-dialog').getAttribute('data-profile-id'),'fixture-b');
- assert.equal(await page.locator('#easy-recovery-list button[data-muscle="chest"] .easy-recovery-value').textContent(),'—','another profile must not inherit the first profile training or calibration');
- await el('easy-recovery-close').click();
+ assert.equal(await page.locator('#easy-recovery-other-list button[data-muscle="chest"] .easy-recovery-value').textContent(),'—','another profile must not inherit the first profile training or calibration');
+ await el('easy-recovery-close').click();await el('view-journal').click();
  assert.equal(await el('journal-reps').inputValue(),'12');
  assert.equal(await el('journal-rest').count(),0);
  assert.match(await el('journal-active-count').textContent(),/^(?:|0\/\d+ 组)$/);
@@ -179,7 +174,7 @@ try{
  assert.match(await el('measure-feedback').textContent(),/已保存/);
  await leaveEntry(page);await el('view-journal').click();await el('view-plan').click();
  await el('journal-plan-panel').waitFor({state:'visible'});
- await leaveEntry(page);await el('view-health').click();
+ await leaveEntry(page);assert.equal(await page.locator('.view-switch > button').count(),2);await openSettings(page);await page.locator('details').filter({has:el('view-health')}).locator('summary').click();await el('view-health').click();
  await el('journal-health').waitFor({state:'visible'});
  assert.equal(await el('health-settings').getAttribute('open'),null);
  assert.equal(await el('health-birth-year').inputValue(),'');

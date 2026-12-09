@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f3f5f9">
-  <meta name="easy-pro-version" content="3.8.48">
+  <meta name="easy-pro-version" content="3.8.49">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -153,7 +153,6 @@ window.EasyInteraction=(()=>{
       <div class="easy-title-row"><button id="easy-map-back" type="button" class="ep-icon-button" hidden aria-label="返回上一级">@@icon:chevron-left:action@@</button><button type="button" id="easy-finish-recording" class="ep-icon-button" hidden aria-label="返回上一级">@@icon:chevron-left:action@@</button><div class="easy-page-heading"><p id="easy-page-subtitle" class="easy-page-subtitle"></p><h1 id="easy-page-title">训练</h1></div><div class="easy-header-actions"><button id="view-map" type="button" aria-controls="map-panel" aria-pressed="true">@@icon:map:action@@<span>地图</span></button><button type="button" id="easy-person-avatar" class="easy-person-avatar" aria-label="切换训练人">@@icon:plus:action@@</button><button type="button" id="easy-sync-summary" class="easy-sync-summary" aria-label="训练与体测同步详情">同步未确认</button><button type="button" id="easy-person-menu" class="easy-person-menu" aria-label="人员与设置菜单" aria-haspopup="dialog">@@icon:chevron-down:detail@@</button></div></div>
       <nav id="easy-training-tabs" class="easy-training-tabs" aria-label="训练页面"><button type="button" id="easy-training-today" aria-pressed="true">今日训练</button><button id="view-plan" type="button" aria-controls="journal" aria-pressed="false"><span>每周计划</span></button></nav>
       <nav class="view-switch" aria-label="健身房功能">
-        <button id="view-health" type="button" aria-controls="journal" aria-pressed="false">@@icon:utensils:nav@@<span>营养</span></button>
         <button id="view-journal" type="button" aria-controls="journal" aria-pressed="false">@@icon:training:nav@@<span>训练</span></button>
         <button id="view-data" type="button" aria-controls="journal" aria-pressed="false">@@icon:chart-no-axes-column-increasing:nav@@<span>数据</span></button>
       </nav>
@@ -248,21 +247,13 @@ window.EasyInteraction=(()=>{
   <dialog id="easy-recovery-dialog" class="journal-picker easy-recovery-dialog" aria-labelledby="easy-recovery-title">
     <div class="journal-picker-head">
       <h2 id="easy-recovery-title">肌群恢复</h2>
-      <button class="journal-quiet" id="easy-recovery-close" type="button" aria-label="关闭肌群恢复">关闭</button>
+      <button class="ep-icon-button" id="easy-recovery-close" type="button" aria-label="返回">@@icon:chevron-left:action@@</button>
     </div>
     <div class="easy-recovery-scroll">
-      <div class="easy-recovery-controls">
-        <div class="easy-recovery-segment" role="group" aria-label="人体模型">
-          <button type="button" data-recovery-gender="male" aria-pressed="true">男性</button>
-          <button type="button" data-recovery-gender="female" aria-pressed="false">女性</button>
-        </div>
-        <div class="easy-recovery-segment" role="group" aria-label="身体方向">
-          <button type="button" data-recovery-side="front" aria-pressed="true">正面</button>
-          <button type="button" data-recovery-side="back" aria-pressed="false">背面</button>
-        </div>
-      </div>
-      <div class="easy-recovery-map-wrap">
-        <svg id="easy-recovery-map" viewBox="0 0 727 1280" role="group" aria-label="人体肌群图" preserveAspectRatio="xMidYMid meet"></svg>
+      <p id="easy-recovery-summary" class="easy-recovery-summary"></p>
+      <div class="easy-recovery-maps">
+        <div><div class="easy-recovery-map-wrap"><svg id="easy-recovery-map" viewBox="0 0 727 1280" role="group" aria-label="正面肌群图" preserveAspectRatio="xMidYMid meet"></svg></div><p class="journal-history-meta">正面</p></div>
+        <div><div class="easy-recovery-map-wrap"><svg id="easy-recovery-back-map" viewBox="0 0 727 1280" role="group" aria-label="背面肌群图" preserveAspectRatio="xMidYMid meet"></svg></div><p class="journal-history-meta">背面</p></div>
       </div>
       <div class="easy-recovery-legend" aria-label="恢复状态说明">
         <span data-state="rest">优先恢复</span>
@@ -273,23 +264,25 @@ window.EasyInteraction=(()=>{
         <strong>肌群状态</strong>
         <span id="easy-recovery-ready-count">暂无可估算肌群</span>
       </div>
-      <div id="easy-recovery-list" class="easy-recovery-list" role="group" aria-label="肌群恢复列表"></div>
+      <div id="easy-recovery-list" class="easy-recovery-list" role="group" aria-label="重点肌群"></div>
       <section class="easy-recovery-detail" aria-live="polite">
         <h3 id="easy-recovery-detail-name">选择肌群</h3>
         <p id="easy-recovery-detail-status"></p>
         <p id="easy-recovery-detail-meta"></p>
         <div class="easy-recovery-calibration">
-          <button class="journal-quiet" id="easy-recovery-sore" type="button" disabled>仍明显酸痛 · +12 小时</button>
-          <button class="journal-quiet" id="easy-recovery-reset" type="button" disabled>体感已恢复 · 重置估算</button>
+          <button class="journal-quiet" id="easy-recovery-sore" type="button" disabled>仍有明显酸痛</button>
+          <button class="journal-quiet" id="easy-recovery-reset" type="button" disabled>感觉已经恢复</button>
         </div>
         <p id="easy-recovery-calibration-feedback" role="status" aria-live="polite"></p>
       </section>
-      <p id="easy-recovery-note" role="status"></p>
+      <details class="easy-recovery-other"><summary>其他肌群</summary><div id="easy-recovery-other-list"></div></details><details class="easy-recovery-explain"><summary>估算说明</summary><p id="easy-recovery-note" role="status"></p></details>
     </div>
   </dialog>
   <dialog id="easy-settings-dialog" class="journal-picker easy-app-settings" aria-labelledby="easy-settings-title">
     <div class="journal-picker-head"><h2 id="easy-settings-title">设置</h2><button type="button" class="journal-quiet" id="easy-close-settings" aria-label="关闭设置">@@icon:x:action@@</button></div>
     <div class="easy-settings-scroll" id="easy-settings-scroll">
+    <section class="journal-card"><h3>健康设备</h3><div id="easy-health-settings"></div><div class="easy-pref-row"><label for="easy-recovery-model">人体模型</label><select id="easy-recovery-model"><option value="male">男性</option><option value="female">女性</option></select></div></section>
+    <section class="journal-card"><details><summary>历史营养资料</summary><button id="view-health" class="journal-quiet" type="button">查看原有记录</button></details></section>
     <section class="journal-card"><h3>外观</h3><div class="easy-pref-row"><label for="easy-theme">主题</label><select id="easy-theme"><option value="light">浅色</option><option value="dark">深色</option><option value="system">跟随系统</option></select></div><div class="easy-pref-row"><label for="easy-haptic">震动反馈</label><input id="easy-haptic" type="checkbox" role="switch" aria-label="记录成功时轻震"></div><p class="journal-history-meta" id="easy-haptic-note" hidden></p><div class="easy-pref-row ep-delight-pref"><label for="easy-delight">庆祝动效</label><input id="easy-delight" type="checkbox" role="switch" checked aria-label="庆祝动效"></div></section>
     <section class="journal-card"><details id="easy-venue-panel"><summary>训练场馆 <span id="easy-venue-current" class="journal-history-meta"></span></summary><div class="journal-form"><label for="easy-venue-select">当前场馆</label><select id="easy-venue-select"></select><form id="easy-venue-form" class="journal-inline-form"><label for="easy-venue-name">新场馆名称</label><input id="easy-venue-name" maxlength="32" required placeholder="例如：公司健身房"><button class="journal-quiet" type="submit">添加并切换</button></form><p id="easy-venue-feedback" role="status" class="journal-history-meta"></p></div></details></section>
     <section class="journal-card"><details id="easy-diagnostic-panel"><summary>诊断与恢复</summary><p class="journal-history-meta">报告仅包含技术状态，不包含训练明细、姓名、访问口令或密钥。</p><pre id="easy-diagnostic-report" class="easy-diagnostic-report"></pre><div class="journal-actions"><button type="button" class="journal-quiet" id="easy-diagnostic-refresh">刷新</button><button type="button" class="journal-quiet" id="easy-diagnostic-copy">复制报告</button><button type="button" class="journal-quiet" id="easy-recover">恢复稳定版</button><button type="button" class="journal-quiet" id="easy-persist">申请持久存储</button></div><p id="easy-diagnostic-status" role="status" class="journal-history-meta"></p></details></section>
