@@ -22,6 +22,11 @@
       </div>`;
 
     element.innerHTML = `
+      <div class="measure-mode-switch" role="group" aria-label="身体数据记录方式">
+        <button class="journal-quiet" id="measure-mode-manual" type="button" aria-pressed="true">手动记录</button>
+        <button class="journal-quiet" id="measure-mode-device" type="button" aria-pressed="false">设备数据</button>
+      </div>
+      <div id="measure-manual-panel">
       <section class="journal-card measure-entry">
         <div class="journal-card-head">
           <div>
@@ -61,12 +66,346 @@
           <button class="journal-quiet" id="measure-export" type="button">导出</button>
         </div>
         <div id="measure-list"></div>
+      </section>
+      </div>
+      <section class="journal-card measure-device-card" id="measure-device-panel" hidden>
+        <div class="journal-card-head">
+          <div>
+            <h3>小米健康</h3>
+            <p class="journal-history-meta">体脂秤与手环数据 · 只读展示</p>
+          </div>
+          <span class="journal-badge" id="measure-device-badge">未绑定</span>
+        </div>
+        <div id="measure-device-unbound">
+          <p class="journal-history-meta">绑定独立健康口令后，读取体成分、昨晚睡眠和静息心率。不会影响训练账户或手动记录。</p>
+          <form class="journal-form" id="measure-device-bind-form">
+            <div class="journal-field">
+              <label for="measure-device-code">独立健康口令</label>
+              <input id="measure-device-code" type="password" minlength="24" autocomplete="current-password" placeholder="输入至少 24 位健康口令" required>
+            </div>
+            <button class="journal-primary" id="measure-device-bind" type="submit">验证并绑定</button>
+          </form>
+          <p class="journal-history-meta">验证成功后，口令会保存在这台设备的本机存储中；解绑时可一并清除。</p>
+          <p class="journal-feedback" id="measure-device-form-feedback" role="status"></p>
+        </div>
+        <div id="measure-device-bound" hidden>
+          <div class="journal-actions measure-device-actions">
+            <button class="journal-quiet" id="measure-device-refresh" type="button">刷新云端数据</button>
+            <button class="journal-quiet" id="measure-device-unbind" type="button">解绑并清除口令</button>
+          </div>
+          <p class="journal-feedback" id="measure-device-feedback" role="status"></p>
+          <div class="measure-device-section">
+            <div class="journal-card-head"><h4>最近一次体成分</h4><span class="journal-history-meta" id="measure-device-body-date"></span></div>
+            <div class="measure-device-grid">
+              <div class="measure-device-metric"><span>体重</span><div><strong id="measure-device-weight">—</strong><small>kg</small></div></div>
+              <div class="measure-device-metric"><span>体脂率</span><div><strong id="measure-device-fat">—</strong><small>%</small></div></div>
+              <div class="measure-device-metric"><span>骨骼肌</span><div><strong id="measure-device-skeletal">—</strong><small>kg</small></div></div>
+              <div class="measure-device-metric"><span>肌肉量</span><div><strong id="measure-device-muscle">—</strong><small>kg</small></div></div>
+            </div>
+          </div>
+          <div class="measure-device-section">
+            <div class="journal-card-head"><h4>昨晚睡眠与恢复</h4><span class="journal-history-meta" id="measure-device-sleep-date"></span></div>
+            <div class="measure-device-grid">
+              <div class="measure-device-metric"><span>睡眠时长</span><div><strong id="measure-device-sleep-total">—</strong></div><small id="measure-device-sleep-detail">深睡 — · 浅睡 —</small></div>
+              <div class="measure-device-metric"><span>睡眠评分</span><div><strong id="measure-device-sleep-score">—</strong><small>/ 100</small></div></div>
+              <div class="measure-device-metric"><span>静息心率</span><div><strong id="measure-device-resting">—</strong><small>bpm</small></div></div>
+            </div>
+          </div>
+          <div class="measure-device-section">
+            <div class="journal-card-head"><h4>体重趋势</h4><span class="journal-history-meta">近 30 天</span></div>
+            <div class="measure-device-chart-wrap">
+              <canvas id="measure-device-weight-chart" class="measure-device-weight-chart" role="img" aria-label="近 30 天体重趋势折线图"></canvas>
+              <p class="journal-empty" id="measure-device-chart-empty" hidden>有两次以上设备测量后显示趋势。</p>
+            </div>
+          </div>
+          <details class="measure-device-history">
+            <summary>查看近期设备记录</summary>
+            <div id="measure-device-history-list"></div>
+          </details>
+          <p class="journal-history-meta measure-device-last-sync" id="measure-device-last-sync"></p>
+        </div>
       </section>`;
 
     const get = id => element.querySelector('#measure-' + id);
     const form = get('form');
     const date = get('date');
     const fieldsById = new Map(fields.map(field => [field.key, get(field.key)]));
+    const healthConfig = Object.freeze({
+      supabaseUrl: 'https://imamiqvdqyhhxbzabnao.supabase.co',
+      supabasePublishableKey: 'sb_publishable_fHXqlbBUM2WFbl2mHdja6w_AqmoT0bW',
+      persistCode: true,
+    });
+    const healthKeys = {
+      syncCode: 'easypro_health_sync_code_v1',
+      cache: 'easypro_health_cloud_cache_v1',
+      mode: 'easypro_health_mode_v1',
+    };
+    let healthMode = 'manual';
+    let healthPassword = '';
+    let healthData = { body: [], daily: [], lastSyncAt: null };
+    let healthCacheAvailable = false;
+    let healthLoading = false;
+    let healthLoaded = false;
+    let healthFeedback = '';
+    let healthChartObserver = null;
+    let healthThemeObserver = null;
+    try {
+      if (localStorage.getItem(healthKeys.mode) === 'device') healthMode = 'device';
+      if (healthConfig.persistCode) healthPassword = localStorage.getItem(healthKeys.syncCode) || '';
+      const cached = JSON.parse(localStorage.getItem(healthKeys.cache) || 'null');
+      if (cached && Array.isArray(cached.body) && Array.isArray(cached.daily)) {
+        healthData = {
+          body: cached.body,
+          daily: cached.daily,
+          lastSyncAt: cached.lastSyncAt || null,
+        };
+        healthCacheAvailable = true;
+      }
+    } catch {}
+
+    const healthNum = (value, digits = 1) => value === null || value === undefined || value === '' || !Number.isFinite(Number(value))
+      ? null : Number(Number(value).toFixed(digits));
+    const healthDateString = (offsetDays = 0) => new Date(Date.now() + 8 * 3600000 - offsetDays * 86400000).toISOString().slice(0, 10);
+    const healthSleepText = minutes => {
+      const value = Number(minutes);
+      if (!Number.isFinite(value) || value <= 0) return '—';
+      return Math.floor(value / 60) + '小时' + Math.round(value % 60) + '分';
+    };
+    function healthTimeLabel(value) {
+      if (!value) return '暂无记录';
+      if (/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return dateLabel(value);
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return String(value);
+      const day = [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+      return dateLabel(day) + ' ' + String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0');
+    }
+    function normalizeHealthPayload(raw) {
+      const payload = Array.isArray(raw) ? raw[0] : raw;
+      const rawBody = Array.isArray(payload?.body_measurements) ? payload.body_measurements : [];
+      const rawDaily = Array.isArray(payload?.daily_summaries) ? payload.daily_summaries : [];
+      const body = rawBody.map(record => ({
+        measuredAt: record.measured_at,
+        weight: healthNum(record.weight_kg),
+        bodyFatPct: healthNum(record.body_fat_pct),
+        skeletalMuscle: healthNum(record.skeletal_muscle_mass_kg),
+        muscleMass: healthNum(record.muscle_mass_kg),
+      })).filter(record => record.weight !== null)
+        .sort((a, b) => new Date(b.measuredAt) - new Date(a.measuredAt));
+      const daily = rawDaily.map(record => ({
+        date: record.summary_date,
+        sleepMin: healthNum(record.sleep_minutes, 0),
+        sleepDeepMin: healthNum(record.sleep_deep_minutes, 0),
+        sleepLightMin: healthNum(record.sleep_light_minutes, 0),
+        sleepScore: healthNum(record.sleep_score, 0),
+        restingHr: healthNum(record.resting_hr_bpm, 0),
+      })).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+      return {
+        body,
+        daily,
+        lastSyncAt: payload?.last_sync_at || body[0]?.measuredAt || daily[0]?.date || null,
+      };
+    }
+    async function callHealthRead(password, days = 30, limit = 60) {
+      const resp = await fetch(healthConfig.supabaseUrl.replace(/\/$/, '') + '/rest/v1/rpc/health_read', {
+        method: 'POST',
+        headers: {
+          apikey: healthConfig.supabasePublishableKey,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          p_health_password: password,
+          p_from: healthDateString(days),
+          p_to: healthDateString(0),
+          p_limit: limit,
+        }),
+      });
+      const data = await resp.json().catch(() => null);
+      if (!resp.ok) throw new Error(data?.message || '请求失败（HTTP ' + resp.status + '）');
+      if (data?.ok !== true) {
+        if (data?.error === 'INVALID_ARGUMENTS') throw new Error('健康口令至少需要 24 位，或日期参数无效。');
+        if (data?.error === 'HEALTH_AUTH_FAILED') throw new Error('健康口令错误，或尝试次数过多已暂时锁定。');
+        if (data?.error === 'HEALTH_ACCESS_NOT_CONFIGURED') throw new Error('数据库尚未完成健康口令初始化。');
+        throw new Error(data?.error || '健康数据读取失败。');
+      }
+      return normalizeHealthPayload(data);
+    }
+    function persistHealthCache() {
+      try {
+        localStorage.setItem(healthKeys.cache, JSON.stringify(healthData));
+        healthCacheAvailable = true;
+        return true;
+      } catch {
+        healthCacheAvailable = false;
+        return false;
+      }
+    }
+    function setHealthText(id, value) {
+      const target = get(id);
+      if (target) target.textContent = value == null || value === '' ? '—' : String(value);
+    }
+    function renderDeviceHistory() {
+      const list = get('device-history-list');
+      if (!list) return;
+      list.replaceChildren();
+      if (healthData.body.length) {
+        list.append(node('h4', 'measure-device-history-title', '体成分'));
+        for (const record of healthData.body.slice(0, 10)) {
+          const values = [
+            record.weight == null ? null : '体重 ' + record.weight + ' kg',
+            record.bodyFatPct == null ? null : '体脂 ' + record.bodyFatPct + '%',
+            record.skeletalMuscle == null ? null : '骨骼肌 ' + record.skeletalMuscle + ' kg',
+            record.muscleMass == null ? null : '肌肉量 ' + record.muscleMass + ' kg',
+          ].filter(Boolean);
+          list.append(node('div', 'measure-device-row', healthTimeLabel(record.measuredAt) + ' · ' + values.join(' · ')));
+        }
+      }
+      if (healthData.daily.length) {
+        list.append(node('h4', 'measure-device-history-title', '睡眠与心率'));
+        for (const record of healthData.daily.slice(0, 7)) {
+          const values = [
+            '睡眠 ' + healthSleepText(record.sleepMin),
+            '深睡 ' + (record.sleepDeepMin == null ? '—' : record.sleepDeepMin + ' 分钟'),
+            '浅睡 ' + (record.sleepLightMin == null ? '—' : record.sleepLightMin + ' 分钟'),
+            '评分 ' + (record.sleepScore == null ? '—' : record.sleepScore),
+            '静息 ' + (record.restingHr == null ? '—' : record.restingHr + ' bpm'),
+          ];
+          list.append(node('div', 'measure-device-row', dateLabel(record.date) + ' · ' + values.join(' · ')));
+        }
+      }
+      if (!healthData.body.length && !healthData.daily.length) {
+        list.append(node('p', 'journal-empty', '暂无设备记录。手动记录不受影响。'));
+      }
+    }
+    function drawHealthWeightTrend() {
+      const canvas = get('device-weight-chart');
+      if (!canvas || element.hidden || healthMode !== 'device') return;
+      const records = healthData.body.filter(record => Number.isFinite(record.weight)).slice(0, 14).reverse();
+      const empty = get('device-chart-empty');
+      canvas.hidden = records.length < 2;
+      empty.hidden = records.length >= 2;
+      if (records.length < 2) return;
+      const bounds = canvas.getBoundingClientRect();
+      const width = Math.max(160, Math.round(bounds.width || canvas.parentElement?.clientWidth || 320));
+      const height = 116;
+      const ratio = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+      const context = canvas.getContext('2d');
+      if (!context) return;
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+      context.clearRect(0, 0, width, height);
+      const rootStyle = getComputedStyle(document.documentElement);
+      const canvasStyle = getComputedStyle(canvas);
+      const accent = rootStyle.getPropertyValue('--accent-link').trim() || rootStyle.getPropertyValue('--accent').trim() || '#4773fb';
+      const muted = rootStyle.getPropertyValue('--muted').trim() || '#626670';
+      const grid = rootStyle.getPropertyValue('--line').trim() || '#dfe1e7';
+      const values = records.map(record => record.weight);
+      const minimum = Math.min(...values);
+      const maximum = Math.max(...values);
+      const span = maximum - minimum || 1;
+      const left = 16, right = width - 16, top = 16, bottom = height - 18;
+      context.strokeStyle = grid;
+      context.lineWidth = 1;
+      context.beginPath();
+      for (let i = 0; i < 3; i++) {
+        const y = top + (bottom - top) * i / 2;
+        context.moveTo(left, y);
+        context.lineTo(right, y);
+      }
+      context.stroke();
+      const points = values.map((value, index) => ({
+        x: left + (right - left) * index / Math.max(1, values.length - 1),
+        y: bottom - ((value - minimum) / span) * (bottom - top),
+      }));
+      context.strokeStyle = accent;
+      context.lineWidth = 2.2;
+      context.lineCap = 'round';
+      context.lineJoin = 'round';
+      context.beginPath();
+      points.forEach((point, index) => index ? context.lineTo(point.x, point.y) : context.moveTo(point.x, point.y));
+      context.stroke();
+      context.fillStyle = accent;
+      for (const point of points) {
+        context.beginPath();
+        context.arc(point.x, point.y, 3, 0, Math.PI * 2);
+        context.fill();
+      }
+      context.fillStyle = muted;
+      context.font = canvasStyle.fontSize + ' ' + canvasStyle.fontFamily;
+      context.textAlign = 'left';
+      context.fillText(maximum.toFixed(1) + ' kg', left, 11);
+      context.textAlign = 'right';
+      context.fillText(minimum.toFixed(1) + ' kg', right, height - 2);
+      if (!healthChartObserver && typeof ResizeObserver === 'function' && canvas.parentElement) {
+        healthChartObserver = new ResizeObserver(() => drawHealthWeightTrend());
+        healthChartObserver.observe(canvas.parentElement);
+      }
+      if (!healthThemeObserver && typeof MutationObserver === 'function') {
+        healthThemeObserver = new MutationObserver(() => drawHealthWeightTrend());
+        healthThemeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+      }
+    }
+    function renderDevice() {
+      const unbound = get('device-unbound');
+      const bound = get('device-bound');
+      unbound.hidden = Boolean(healthPassword);
+      bound.hidden = !healthPassword;
+      get('device-badge').textContent = !healthPassword ? '未绑定' : healthLoading ? '正在更新' : navigator.onLine === false ? (healthCacheAvailable ? '离线缓存' : '离线') : '已绑定';
+      get('device-refresh').disabled = healthLoading;
+      get('device-feedback').textContent = healthFeedback;
+      get('device-form-feedback').textContent = healthFeedback;
+      get('device-feedback').dataset.state = healthFeedback.includes('失败') || healthFeedback.includes('错误') ? 'error' : '';
+      get('device-form-feedback').dataset.state = healthFeedback.includes('失败') || healthFeedback.includes('错误') ? 'error' : '';
+      if (!healthPassword) return;
+      const body = healthData.body[0] || null;
+      const sleep = healthData.daily.find(record => record.sleepMin != null && record.sleepMin > 0) || healthData.daily[0] || null;
+      const resting = healthData.daily.find(record => record.restingHr != null) || sleep;
+      setHealthText('device-weight', body?.weight);
+      setHealthText('device-fat', body?.bodyFatPct);
+      setHealthText('device-skeletal', body?.skeletalMuscle);
+      setHealthText('device-muscle', body?.muscleMass);
+      setHealthText('device-body-date', body ? healthTimeLabel(body.measuredAt) : '暂无测量');
+      setHealthText('device-sleep-total', sleep ? healthSleepText(sleep.sleepMin) : '—');
+      setHealthText('device-sleep-detail', sleep ? '深睡 ' + (sleep.sleepDeepMin == null ? '—' : sleep.sleepDeepMin + ' 分钟') + ' · 浅睡 ' + (sleep.sleepLightMin == null ? '—' : sleep.sleepLightMin + ' 分钟') : '暂无睡眠记录');
+      setHealthText('device-sleep-score', sleep?.sleepScore);
+      setHealthText('device-resting', resting?.restingHr);
+      setHealthText('device-sleep-date', sleep ? dateLabel(sleep.date) : '暂无记录');
+      setHealthText('device-last-sync', healthData.lastSyncAt ? '最近读取 · ' + healthTimeLabel(healthData.lastSyncAt) : healthCacheAvailable ? '当前显示本机缓存' : '尚无设备记录');
+      renderDeviceHistory();
+      drawHealthWeightTrend();
+    }
+    async function refreshDeviceHealth() {
+      if (!healthPassword || healthLoading) return;
+      healthLoading = true;
+      healthFeedback = healthCacheAvailable ? '正在更新云端数据…' : '正在读取云端数据…';
+      renderDevice();
+      try {
+        healthData = await callHealthRead(healthPassword, 30, 60);
+        healthLoaded = true;
+        healthFeedback = persistHealthCache() ? '已刷新为云端最新数据。' : '数据已更新，但本机缓存写入失败。';
+      } catch (error) {
+        healthLoaded = true;
+        healthFeedback = healthCacheAvailable
+          ? '刷新失败，已保留上次缓存。' + (error?.message || '请稍后重试。')
+          : '读取失败，手动记录仍可继续使用。' + (error?.message || '请稍后重试。');
+      } finally {
+        healthLoading = false;
+        renderDevice();
+      }
+    }
+    function setMeasurementMode(next) {
+      healthMode = next === 'device' ? 'device' : 'manual';
+      get('mode-manual').setAttribute('aria-pressed', String(healthMode === 'manual'));
+      get('mode-device').setAttribute('aria-pressed', String(healthMode === 'device'));
+      get('manual-panel').hidden = healthMode !== 'manual';
+      get('device-panel').hidden = healthMode !== 'device';
+      try { localStorage.setItem(healthKeys.mode, healthMode); } catch {}
+      if (healthMode === 'device') {
+        renderDevice();
+        if (!element.hidden && healthPassword && !healthLoaded && !healthLoading) void refreshDeviceHealth();
+      }
+    }
+
     let currentProfile = '';
     let metric = 'weight';
     let baseline = null;
@@ -207,6 +546,10 @@
         if (!sameValues(latestMatch, baseline)) syncInputsFromRecord(latestMatch);
       }
       get('person').textContent = profile?.name ?? '请先选择训练人';
+      if (healthMode === 'device') {
+        renderDevice();
+        if (healthPassword && !healthLoaded && !healthLoading) void refreshDeviceHealth();
+      }
       form.hidden = !canRecord();
       date.max = localDate();
       let records = [];
@@ -354,6 +697,80 @@
     window.addEventListener('storage', event => {
       if (event.key === storageKey && !element.hidden) render();
     });
+
+    get('mode-manual').addEventListener('click', () => setMeasurementMode('manual'));
+    get('mode-device').addEventListener('click', () => setMeasurementMode('device'));
+    get('device-bind-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      const input = get('device-code');
+      const button = get('device-bind');
+      const password = input.value.trim();
+      if (password.length < 24) {
+        healthFeedback = '健康口令至少需要 24 位。';
+        renderDevice();
+        return;
+      }
+      button.disabled = true;
+      button.textContent = '验证中…';
+      healthFeedback = '正在验证独立健康口令…';
+      renderDevice();
+      try {
+        const latest = await callHealthRead(password, 30, 60);
+        if (healthConfig.persistCode) {
+          try { localStorage.setItem(healthKeys.syncCode, password); }
+          catch { throw new Error('验证成功，但本机无法保存口令。请检查浏览器存储权限后重试。'); }
+        }
+        healthPassword = password;
+        healthData = latest;
+        healthLoaded = true;
+        healthFeedback = persistHealthCache() ? '已绑定并读取最新设备数据。' : '已绑定并读取数据，但本机缓存写入失败。';
+        input.value = '';
+        setMeasurementMode('device');
+      } catch (error) {
+        healthFeedback = error?.message || '口令验证失败，请重试。';
+        renderDevice();
+      } finally {
+        button.disabled = false;
+        button.textContent = '验证并绑定';
+      }
+    });
+    get('device-refresh').addEventListener('click', () => { void refreshDeviceHealth(); });
+    get('device-unbind').addEventListener('click', async () => {
+      if (window.EasyInteraction?.confirm && !await window.EasyInteraction.confirm('解绑小米健康并清除本机保存的口令与设备缓存？')) return;
+      healthPassword = '';
+      healthData = { body: [], daily: [], lastSyncAt: null };
+      healthCacheAvailable = false;
+      healthLoaded = false;
+      let cleared = true;
+      try {
+        localStorage.removeItem(healthKeys.syncCode);
+        localStorage.removeItem(healthKeys.cache);
+        cleared = localStorage.getItem(healthKeys.syncCode) === null && localStorage.getItem(healthKeys.cache) === null;
+      } catch { cleared = false; }
+      healthFeedback = cleared ? '已解绑，口令与本机设备缓存已清除。' : '当前页面已锁定，但本机存储清理未能确认。';
+      renderDevice();
+    });
+    window.addEventListener('online', () => {
+      if (!element.hidden && healthMode === 'device' && healthPassword) void refreshDeviceHealth();
+    });
+    window.addEventListener('storage', event => {
+      if (event.key === healthKeys.syncCode || event.key === healthKeys.cache) {
+        try {
+          healthPassword = healthConfig.persistCode ? localStorage.getItem(healthKeys.syncCode) || '' : '';
+          const cached = JSON.parse(localStorage.getItem(healthKeys.cache) || 'null');
+          if (cached && Array.isArray(cached.body) && Array.isArray(cached.daily)) {
+            healthData = { body: cached.body, daily: cached.daily, lastSyncAt: cached.lastSyncAt || null };
+            healthCacheAvailable = true;
+          } else {
+            healthData = { body: [], daily: [], lastSyncAt: null };
+            healthCacheAvailable = false;
+          }
+          healthLoaded = false;
+          renderDevice();
+        } catch {}
+      }
+    });
+    setMeasurementMode(healthMode);
     return { render, setDay: selectDay, captureDate:()=>draftDay, hasDrafts: () => dirty || saving || Boolean(deleteDay) };
   }
 

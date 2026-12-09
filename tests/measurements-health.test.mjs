@@ -1,0 +1,30 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readSource} from '../scripts/source-bundle.mjs';
+
+const source=readSource('src/measurements.js');
+
+test('Xiaomi health reader follows the exact health_read RPC contract',()=>{
+  assert.match(source,/\/rest\/v1\/rpc\/health_read/);
+  assert.match(source,/method:\s*'POST'/);
+  assert.match(source,/headers:\s*\{\s*apikey:\s*healthConfig\.supabasePublishableKey,\s*'Content-Type':\s*'application\/json'/s);
+  assert.doesNotMatch(source,/Authorization\s*:/i);
+  assert.match(source,/p_health_password:\s*password/);
+  assert.match(source,/p_from:\s*healthDateString\(days\)/);
+  assert.match(source,/p_to:\s*healthDateString\(0\)/);
+  assert.match(source,/p_limit:\s*limit/);
+  assert.match(source,/data\?\.ok\s*!==\s*true/);
+  assert.doesNotMatch(source,/\/functions\/v1\//);
+});
+
+test('device mode exposes all requested metrics and persists an independently bound code',()=>{
+  assert.match(source,/persistCode:\s*true/);
+  for(const field of ['weight_kg','body_fat_pct','skeletal_muscle_mass_kg','muscle_mass_kg','sleep_minutes','sleep_deep_minutes','sleep_light_minutes','sleep_score','resting_hr_bpm']){
+    assert.ok(source.includes(field),'missing field '+field);
+  }
+  assert.match(source,/localStorage\.setItem\(healthKeys\.syncCode,\s*password\)/);
+  assert.match(source,/localStorage\.removeItem\(healthKeys\.syncCode\)/);
+  assert.match(source,/localStorage\.removeItem\(healthKeys\.cache\)/);
+  assert.match(source,/<canvas\b/);
+  assert.match(source,/healthCacheAvailable/);
+});
