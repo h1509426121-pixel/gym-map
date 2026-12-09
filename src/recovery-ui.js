@@ -24,12 +24,12 @@
   function selectMuscle(id){
     if(!Object.hasOwn(config,id))return;
     const focusedMap=[svg,backSvg].find(x=>x.contains(document.activeElement));const restoreMapFocus=Boolean(focusedMap);
-    const restoreListFocus=list.contains(document.activeElement);
+    const focusedList=[list,other].find(x=>x.contains(document.activeElement));const restoreListFocus=Boolean(focusedList);
     state.selected=id;renderMap();renderList();renderDetail();
     if(restoreMapFocus){
       [...focusedMap.querySelectorAll('g[data-muscle]')].find(node=>node.dataset.muscle===id)?.focus({preventScroll:true});
     }else if(restoreListFocus){
-      [...list.querySelectorAll('button[data-muscle]')].find(node=>node.dataset.muscle===id)?.focus({preventScroll:true});
+      [...focusedList.querySelectorAll('button[data-muscle]')].find(node=>node.dataset.muscle===id)?.focus({preventScroll:true});
     }
   }
   function renderControls(){
@@ -84,8 +84,7 @@
       const main=document.createElement('span');main.className='easy-recovery-row-main';
       const name=document.createElement('strong');name.textContent=item.name;
       const detail=document.createElement('small');
-      detail.textContent=item.recovery==null?'暂无近期可识别刺激':
-        item.statusLabel+(item.hoursTo85>0?' · 约 '+formatHours(item.hoursTo85)+' 达到参考线':'');
+      detail.textContent=item.recovery==null?'暂无近期记录':item.statusLabel;
       const value=document.createElement('strong');value.className='easy-recovery-value';
       value.textContent=item.recovery==null?'—':item.status==='ready'?'可考虑安排':'约 '+formatHours(item.hoursTo85);
       main.append(name,detail);button.append(main,value);(item.status==='rest'||item.status==='recovering'?list:other).append(button);
@@ -179,7 +178,7 @@
   });
   $('easy-recovery-sore').addEventListener('click',()=>calibrate('sore'));
   $('easy-recovery-reset').addEventListener('click',()=>calibrate('reset'));
-  journal.addEventListener('journal-context',()=>{if(dialog.open)refresh();});
+  journal.addEventListener('journal-context',()=>{if(dialog.open||window.GymJournal.navigationState().pane==='history')refresh();});
   $('easy-recovery-model').addEventListener('change',e=>{const actor=window.GymJournal.navigationState().profileId;if(actor)try{localStorage.setItem('easy-recovery-model:'+actor,e.target.value);}catch{};refresh();});
   journal.addEventListener('journal-pane',()=>{if(window.GymJournal.navigationState().pane==='history')refresh();});
   readEquipment();renderControls();

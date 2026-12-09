@@ -142,8 +142,8 @@
     };
     const settingsHost=document.getElementById('easy-health-settings');
     const overview=document.getElementById('easy-device-overview');
-    if(settingsHost){settingsHost.append(get('device-unbound'));const actions=get('device-bound').querySelector('.measure-device-actions');settingsHost.append(actions,get('device-feedback'));}
-    let healthActor='',healthEpoch=0,lastFetch=0;
+    if(settingsHost){settingsHost.append(get('device-unbound'));const actions=get('device-bound').querySelector('.measure-device-actions');actions.hidden=true;settingsHost.append(actions,get('device-feedback'));}
+    let healthActor='',healthEpoch=0,lastFetch=0,binding=false;
     const scopedKey=k=>healthKeys[k]+':'+encodeURIComponent(healthActor);
     let healthMode = 'manual';
     let healthPassword = '';
@@ -157,7 +157,7 @@
     function syncContext(){
       const actor=canRecord()?String(person()?.id||''):'';
       if(actor!==healthActor){
-        healthActor=actor;healthEpoch++;healthPassword='';healthData={body:[],daily:[],lastSyncAt:null};healthCacheAvailable=false;healthLoaded=false;healthLoading=false;healthFeedback='';lastFetch=0;
+        healthActor=actor;healthEpoch++;binding=false;get('device-code').value='';get('device-bind').textContent='验证并绑定';healthPassword='';healthData={body:[],daily:[],lastSyncAt:null};healthCacheAvailable=false;healthLoaded=false;healthLoading=false;healthFeedback='';lastFetch=0;
         try{if(actor){healthPassword=localStorage.getItem(scopedKey('syncCode'))||'';const cached=JSON.parse(localStorage.getItem(scopedKey('cache'))||'null');if(healthPassword&&cached&&Array.isArray(cached.body)&&Array.isArray(cached.daily)){healthData=cached;healthCacheAvailable=true;}}}catch{}
         renderDevice();
       }
@@ -348,11 +348,11 @@
       }
     }
     function renderOverview(){
-      if(!overview)return;overview.replaceChildren();const body=healthPassword?healthData.body[0]:null;const day=healthDateString();const daily=healthPassword?healthData.daily.find(x=>x.date===day||x.date===healthDateString(1)):null;
+      if(!overview)return;overview.replaceChildren();const body=healthPassword?healthData.body[0]:null;const day=healthDateString();const daily=healthPassword?healthData.daily.find(x=>x.date===day):null;
       const card=node('div','ep-overview-card');const link=node('button','ep-overview-heading','身体数据');link.type='button';link.addEventListener('click',()=>document.getElementById('journal-show-measurements').click());card.append(link);
       const manual=(readAll?.()||[]).filter(x=>x.profileId===healthActor).sort((a,b)=>String(b.day).localeCompare(String(a.day)))[0];const metrics=body?[['体重',body.weight,'kg'],['体脂率',body.bodyFatPct,'%'],['骨骼肌',body.skeletalMuscle,'kg'],['脂肪量',body.fatMass,'kg']]:manual?[['体重',manual.weight,'kg'],['体脂率',manual.bodyFat,'%']]:[];
-      if(metrics.length){const grid=node('div','ep-overview-metrics');for(const [name,val,unit] of metrics){if(val==null)continue;const metric=node('div');metric.append(node('small','journal-history-meta',name),node('strong',null,val+' '+unit));grid.append(metric);}card.append(grid,node('p','journal-history-meta',body?'小米健康 · '+healthTimeLabel(body.measuredAt):'手动记录 · '+manual.day));}else{const connect=node('button','journal-quiet',healthPassword?'暂无测量 · 手动补录':'连接小米健康');connect.type='button';connect.addEventListener('click',()=>healthPassword?link.click():document.getElementById('easy-open-settings').click());card.append(connect);}
-      overview.append(card);if(daily){const r=node('div','ep-overview-card');r.append(node('strong',null,'睡眠与心率'));const grid=node('div','ep-overview-metrics');for(const [name,val] of [['睡眠',healthSleepText(daily.sleepMin)],['静息心率',daily.restingHr==null?'—':daily.restingHr+' bpm']]){const m=node('div');m.append(node('small','journal-history-meta',name),node('strong',null,val));grid.append(m);}r.append(grid,node('p','journal-history-meta',daily.date+' · 小米健康'));overview.append(r);}
+      if(metrics.length){const grid=node('div','ep-overview-metrics');for(const [name,val,unit] of metrics){if(val==null)continue;const metric=node('div');metric.append(node('small','journal-history-meta',name),node('strong',null,val+' '+unit));grid.append(metric);}card.append(grid,node('p','journal-history-meta',body?'小米健康 · '+healthTimeLabel(body.measuredAt):'手动记录 · '+manual.day));}else{const connect=node('button','journal-quiet',healthPassword?'暂无测量 · 手动补录':'连接小米健康');connect.type='button';connect.addEventListener('click',()=>{if(healthPassword){link.click();return;}document.getElementById('easy-open-settings').click();document.getElementById('easy-health-connection').open=true;});card.append(connect);}
+      overview.append(card);if(healthPassword&&!daily){const missing=node('p','journal-history-meta','今日睡眠与心率尚未同步');overview.append(missing);}if(daily){const r=node('div','ep-overview-card');r.append(node('strong',null,'睡眠与心率'));const grid=node('div','ep-overview-metrics');for(const [name,val] of [['睡眠',healthSleepText(daily.sleepMin)],['静息心率',daily.restingHr==null?'—':daily.restingHr+' bpm']]){const m=node('div');m.append(node('small','journal-history-meta',name),node('strong',null,val));grid.append(m);}r.append(grid,node('p','journal-history-meta',daily.date+' · 小米健康'));overview.append(r);}
     }
     function renderDevice() {
       const unbound = get('device-unbound');
@@ -365,7 +365,7 @@
       get('device-form-feedback').textContent = healthFeedback;
       get('device-feedback').dataset.state = healthFeedback.includes('失败') || healthFeedback.includes('错误') ? 'error' : '';
       get('device-form-feedback').dataset.state = healthFeedback.includes('失败') || healthFeedback.includes('错误') ? 'error' : '';
-      const actions=settingsHost?.querySelector('.measure-device-actions');if(actions)actions.hidden=!healthPassword;get('device-bind').disabled=!healthActor||healthLoading;renderOverview();
+      const actions=settingsHost?.querySelector('.measure-device-actions');if(actions)actions.hidden=!healthPassword;get('device-bind').disabled=!healthActor||healthLoading||binding;const status=document.getElementById('easy-health-status');if(status)status.textContent=healthPassword?'已绑定 · '+(person()?.name||'当前训练人'):'未绑定';renderOverview();
       if (!healthPassword) return;
       const body = healthData.body[0] || null;
       const sleep = healthData.daily.find(record => record.date===healthDateString() && record.sleepMin>0) || null;
@@ -713,13 +713,13 @@
       event.preventDefault();
       const input = get('device-code');
       const button = get('device-bind');
-      syncContext();if(!healthActor)return;const epoch=healthEpoch;const password = input.value.trim();
+      const password=input.value.trim();syncContext();if(!healthActor||binding)return;const epoch=healthEpoch;
       if (password.length < 24) {
         healthFeedback = '健康口令至少需要 24 位。';
         renderDevice();
         return;
       }
-      button.disabled = true;
+      binding=true;button.disabled = true;
       button.textContent = '验证中…';
       healthFeedback = '正在验证独立健康口令…';
       renderDevice();
@@ -736,11 +736,10 @@
         input.value = '';
         setMeasurementMode('device');
       } catch (error) {
-        healthFeedback = error?.message || '口令验证失败，请重试。';
+        if(epoch!==healthEpoch)return;healthFeedback = error?.message || '口令验证失败，请重试。';
         renderDevice();
       } finally {
-        button.disabled = false;
-        button.textContent = '验证并绑定';
+        if(epoch===healthEpoch){binding=false;button.textContent = '验证并绑定';renderDevice();}
       }
     });
     get('device-refresh').addEventListener('click', () => { void refreshDeviceHealth(); });
@@ -764,10 +763,11 @@
     });
     window.addEventListener('storage', event => {
       if (event.key === scopedKey('syncCode') || event.key === scopedKey('cache')) {
+        if(event.key===scopedKey('syncCode')){healthEpoch++;healthLoading=false;binding=false;}
         try {
           healthPassword = healthConfig.persistCode ? localStorage.getItem(scopedKey('syncCode')) || '' : '';
           const cached = JSON.parse(localStorage.getItem(scopedKey('cache')) || 'null');
-          if (cached && Array.isArray(cached.body) && Array.isArray(cached.daily)) {
+          if (healthPassword && cached && Array.isArray(cached.body) && Array.isArray(cached.daily)) {
             healthData = { body: cached.body, daily: cached.daily, lastSyncAt: cached.lastSyncAt || null };
             healthCacheAvailable = true;
           } else {
