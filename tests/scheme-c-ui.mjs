@@ -239,8 +239,10 @@ try{
    assert.equal(await el('health-food-quantity').inputValue(),'2');
    await el('health-food-energy').fill('100');await el('health-food-carb').fill('0');
    await el('health-food-save').click();await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k))?.meals?.length===1,key);
+   assert.equal(await el('health-error').evaluate(e=>e.classList.contains('ep-visually-hidden')),true,'one visible feedback surface');
+   await page.evaluate(()=>{window.__mealNode=document.querySelector('#health-meals .health-meal-row');});
    let data=await stored();assert.equal(data.values.energy,200);assert.equal(data.values.carb,0);assert.equal(data.values.protein,undefined);assert.equal(data.meals[0].base.protein,null);
-   await el('health-undo').click();data=await stored();assert.equal(data.values.water,undefined);assert.equal(data.meals.length,1);
+   await el('health-undo').click();assert.equal(await page.evaluate(()=>window.__mealNode===document.querySelector('#health-meals .health-meal-row')),true,'water undo must not replace meals');data=await stored();assert.equal(data.values.water,undefined);assert.equal(data.meals.length,1);
    await page.locator('[data-water="100"]').click();await el('health-undo-meal').click();data=await stored();assert.equal(data.values.water,100);assert.equal(data.meals.length,0);assert.equal(data.values.energy,undefined);
    await page.locator('#health-summary [data-metric="protein"]').click();await el('health-food-name').fill('保留草稿');
    await el('health-food-reset').click();await page.locator('.ep-question-dialog[open] .ep-question-actions .journal-quiet').click();assert.equal(await el('health-food-name').inputValue(),'保留草稿');
@@ -548,6 +550,11 @@ try{
    await page.waitForFunction(()=>document.querySelector('#map .is-selected')?.dataset.mapState==='selected');
    await page.waitForFunction(()=>document.querySelector('#map-labels [data-map-label-role=selected]'));
    const selected=await page.locator('#map-labels [data-map-label-role=selected] [data-map-line=name]').getAttribute('font-size');assert.ok(Number(selected)>=10);assert.equal(await page.locator('#map-labels .map-label-backdrop').count(),0);
+   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+   const beforeRestore=await page.locator('#map-world').getAttribute('transform');
+   await page.locator('#easy-map-back').click();await page.locator('#view-map').click();
+   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+   assert.equal(await page.locator('#map-world').getAttribute('transform'),beforeRestore,'return to map preserves selected camera');
    await page.evaluate(()=>document.documentElement.dataset.theme='dark');
    assert.notEqual((await snapshot()).theme,s.theme);
    await page.locator('#close-details').click();

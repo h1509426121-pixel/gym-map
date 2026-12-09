@@ -11,3 +11,5 @@ Read with INTERACTION_SPEC.md and TYPOGRAPHY_SPEC.md. No changes to personal goa
 ## Map (3.8.39)
 - Map is a training equipment picker. Default view: quiet overview, search/filter, existing navigation. No persistent codes, construction annotations or decorative detail. Visible labels use complete semantic phrases; symbol-only stations retain accessible names and stable IDs. Movable benches are on-demand: default hidden in paint, hit testing and focus, revealed for matching search/filter, selection or applicable training context. Never delete catalog records.
 - Selected > switch > search > category > today pending > normal. Do not imply occupancy; preserve exact profile/date/action and existing replacement guards. Retain accessible zoom in filter, whole-floor reset only when zoomed, and compact details. Search results disambiguate duplicate names using stable codes; full catalog name remains available.
+
+- Refreshing the same content must not replace active metric controls, meals or chart nodes. Preserve focus, scroll ownership and user-selected map framing. Only explicit navigation or changed data may move/rebuild the relevant surface.
