@@ -333,7 +333,6 @@
     let savingSport = false;
     let sportDeleteId = null;
     let profileEditId = '';
-    let statusTimer;
     let pendingCount = 0;
     let savingSet = false;
     const isSaving=()=>Boolean(savingSet||savingSport||pendingCount);
@@ -435,7 +434,7 @@
               </div>
             </details>
             <div class="journal-actions">
-              <button class="journal-primary" id="journal-save-sport" type="submit">保存其它运动</button>
+              <button class="journal-primary" id="journal-save-sport" type="submit">保存记录</button>
               <button class="journal-quiet" id="journal-cancel-sport-edit" type="button" hidden>取消编辑</button>
             </div>
             <p class="journal-feedback" id="journal-sport-feedback" role="status" aria-live="polite"></p>
@@ -467,6 +466,7 @@
                 </select>
               </div></details>
             </div>
+            <p class="journal-history-meta" id="journal-value-origin" hidden></p>
             <div class="journal-weights">
               <div class="journal-field" id="journal-weight-field">
                 <label for="journal-weight"><span id="journal-weight-label">重量（kg）</span></label>
@@ -485,15 +485,15 @@
                 </div>
               </div>
             </div>
-            <details id="journal-machine-settings" class="journal-machine-settings" hidden><summary id="journal-machine-summary">器械个人设置</summary><div class="easy-settings-grid"><label>座椅<input id="journal-seat" maxlength="32" placeholder="档位或位置"></label><label>靠背 / 其他<input id="journal-backrest" maxlength="64" placeholder="靠背、握距等"></label><label id="journal-weight-step-row">重量步长（kg）<input id="journal-weight-step" type="number" inputmode="decimal" min="0.01" max="100" step="any" placeholder="按实际器械填写"><small class="journal-history-meta">留空使用通用加减值</small></label><button id="journal-save-machine" type="button" class="journal-quiet">保存设置</button><span class="journal-history-meta" id="journal-machine-feedback" role="status">本机记忆 · 按人员及器械区分</span></div></details>
-            <button type="button" class="journal-quiet journal-repeat-set" id="journal-repeat-set" hidden>沿用今天上一组</button>
+            <details id="journal-machine-settings" class="journal-machine-settings" hidden><summary id="journal-machine-summary">器械设置</summary><div class="easy-settings-grid"><label>座椅<input id="journal-seat" maxlength="32" placeholder="档位或位置"></label><label>靠背 / 其他<input id="journal-backrest" maxlength="64" placeholder="靠背、握距等"></label><label id="journal-weight-step-row">重量步长（kg）<input id="journal-weight-step" type="number" inputmode="decimal" min="0.01" max="100" step="any" placeholder="按实际器械填写"><small class="journal-history-meta">留空使用通用加减值</small></label><button id="journal-save-machine" type="button" class="journal-quiet">保存设置</button><span class="journal-history-meta" id="journal-machine-feedback" role="status">本机记忆 · 按人员及器械区分</span></div></details>
+            <button type="button" class="journal-quiet journal-repeat-set" id="journal-repeat-set" hidden>沿用上一组</button>
             <div id="journal-actions-slot">
               <div id="journal-entry-dock" class="journal-entry-dock" hidden>
                  <div class="journal-dock-meta">
                 <p class="journal-record-context" id="journal-record-context"></p>
                 </div>
                 <div class="journal-actions journal-entry-actions">
-                  <button class="journal-primary" id="journal-save-set" type="submit" form="journal-set-form">完成第 1 组</button>
+                  <button class="journal-primary" id="journal-save-set" type="submit" form="journal-set-form">记录第 1 组</button>
                   <button class="journal-quiet" id="journal-cancel-edit" type="button" hidden>取消编辑</button>
                 </div>
                 <div class="journal-save-feedback">
@@ -502,7 +502,7 @@
                 </div>
               </div>
             </div>
-            <p class="journal-history-meta" id="journal-value-origin" hidden></p>
+            
           </form>
           <section id="journal-completed" class="journal-completed" aria-label="这个动作已完成的组" hidden></section>
         </section>
@@ -760,7 +760,7 @@
     async function saveCustomDay(targetProfileId, weekday, dayPlan, targetFeedback = controls.feedback, expected) {
       return persist(next => {
         if (!activeProfiles(next).some(profile => profile.id === targetProfileId)) {
-          throw new JournalError('请选择有效的训练人。');
+          throw new JournalError('先选择训练人。');
         }
         if(expected!==undefined&&JSON.stringify(customDaysFor(targetProfileId,next)?.[weekday]??null)!==expected)throw new JournalError('当天计划已更新，请重新打开编辑。');
         const actor=next.profiles.find(p=>p.id===targetProfileId),before=GymPlans.getWeekPlan(actor,customDaysFor(targetProfileId,next)).days;
@@ -786,7 +786,7 @@
     async function resetCustomPlan(targetProfileId,expected) {
       return persist(next => {
         if (!activeProfiles(next).some(profile => profile.id === targetProfileId)) {
-          throw new JournalError('请选择有效的训练人。');
+          throw new JournalError('先选择训练人。');
         }
         if(expected!==undefined&&JSON.stringify(customDaysFor(targetProfileId,next))!==expected)throw new JournalError('周计划已更新，请核对后再恢复。');
         const actor=next.profiles.find(p=>p.id===targetProfileId),before=GymPlans.getWeekPlan(actor,customDaysFor(targetProfileId,next)).days;
@@ -879,13 +879,8 @@
       && entry.profileId === target.profileId && entry.movementId === target.movementId;
 
     function feedback(message, error = false, target = controls.feedback) {
-      const formFeedback = target === controls.feedback;
-      if (formFeedback) clearTimeout(statusTimer);
-      target.textContent = message;
+      if(target.textContent!==message)target.textContent = message;
       target.dataset.state = message ? (error ? 'error' : 'success') : '';
-      if (formFeedback && !error && message) {
-        statusTimer = setTimeout(() => { target.textContent = ''; }, 4000);
-      }
     }
 
     function refresh() {
@@ -1048,7 +1043,7 @@
       if(!sportContext)return;
       const historic=sportContext.mode==='backfill';
       get('sport-context').textContent=[person()?.name??'',historic?dateLabel(sportContext.day):'今天'].join(' · ');
-      get('save-sport').textContent=historic?((sportContext.editingId?'修改 ':'补记到 ')+dateLabel(sportContext.day)+' · 保存'):(sportContext.editingId?'保存修改':'保存其它运动');
+      get('save-sport').textContent=historic?((sportContext.editingId?'修改 ':'补记到 ')+dateLabel(sportContext.day)+' · 保存'):(sportContext.editingId?'保存修改':'保存记录');
     }
     function openSportForm(prefillName = '', sportToEdit = null) {
       if(savingSet||savingSport||pendingCount)return;
@@ -1158,7 +1153,7 @@
       const date = journalDate === localDate() ? '今天' : dateLabel(journalDate);
       const point = points.get(sourceId);
       const label=[name,date,point?.code].filter(Boolean).join(' · ');get('record-context').textContent=label;
-      const action = selectedSet ? '保存修改' : `完成第 ${activeSets().length + 1} 组`;
+      const action = selectedSet ? '保存修改' : `记录第 ${activeSets().length + 1} 组`;
       const type=weightTypes[controls.mode.value],w=controls.weight.value,reps=controls.reps.value;
       const values=type&&reps!==''&&(!type.field||w!=='')?setText({movementId,mode:controls.mode.value,weight:type.field?Number(w):null,reps:Number(reps),perSide:Boolean(movement(movementId)?.perSide)}):'';
       controls['save-set'].textContent=backfillMode?(selectedSet?'保存修改':'补记到 '+dateLabel(journalDate)):action;
@@ -1340,7 +1335,7 @@
       saveButton.disabled = true;
       const saved = await persist(next => {
         if (!activeProfiles(next).some(profile => profile.id === destination.profileId)) {
-          throw new JournalError('请选择有效的训练人。');
+          throw new JournalError('先选择训练人。');
         }
         const entries = next.sets.filter(entry => matchesDayMove(entry, original));
         if (entries.length !== versions.size || entries.some(entry => !versions.has(entry.id) || versions.get(entry.id) !== entry.updatedAt)) {
@@ -1728,7 +1723,7 @@
     });
     controls.weight.addEventListener('input', () => rememberDraft());
     controls.reps.addEventListener('input', () => rememberDraft());
-    get('repeat-set').addEventListener('click',()=>{const last=activeSets().filter(comparable).at(-1);if(!last||selectedSet)return;populate(last);rememberDraft('已填入今天上一组的数值');renderLast();feedback('已沿用上一组，请核对实际表现后保存。');});
+    get('repeat-set').addEventListener('click',()=>{const last=activeSets().filter(comparable).at(-1);if(!last||selectedSet)return;populate(last);rememberDraft('沿用上一组');renderLast();feedback('');});
     controls['cancel-edit'].addEventListener('click',()=>{if(!savingSet){if(backfillMode){journalDate=localDate();backfillMode=false;restoreTrainingContext();}resetChoice();}});
     function adjustSet(button){
       if(!button||savingSet||savingSport||pendingCount||controls.entry.hidden||pane!=='log')return false;
@@ -1739,7 +1734,7 @@
       const change = Number(button.dataset.direction) * step;
       if(input.value===''&&field==='weight'&&change<0)return;
       const value = Number(input.value) + change;
-      const next=Math.min(Number(input.max),Math.max(Number(input.min),Math.round(value*100)/100));if(String(next)===input.value)return false;input.value=next;window.EasyInteraction.number(input,Math.sign(change));rememberDraft();return true;
+      const next=Math.min(Number(input.max),Math.max(Number(input.min),Math.round(value*100)/100));if(String(next)===input.value)return false;input.value=next;if(!hold?.repeated)window.EasyInteraction.number(input,Math.sign(change));rememberDraft();return true;
     }
     let hold=null,suppressAdjust=null;function stopHold(){if(!hold)return;clearTimeout(hold.timer);clearInterval(hold.interval);if(hold.repeated)suppressAdjust={button:hold.button,until:Date.now()+600};hold=null;}
     controls['set-form'].addEventListener('pointerdown',e=>{const b=e.target.closest('[data-adjust]');if(!b||e.button!==0||!e.isPrimary)return;stopHold();suppressAdjust=null;const ctx=recordContext;hold={button:b,id:e.pointerId,x:e.clientX,y:e.clientY,repeated:false};const current=hold;current.timer=setTimeout(()=>{if(hold!==current||ctx!==recordContext)return stopHold();current.repeated=true;adjustSet(b);current.interval=setInterval(()=>{if(hold!==current||ctx!==recordContext||controls.entry.hidden||pane!=='log')return stopHold();adjustSet(b);},110);},400);});
@@ -1785,7 +1780,7 @@
         return;
       }
       if (!oldSet && set.reps === null) {
-        feedback(item.timed ? '请填写实际持续秒数。' : '请填写实际次数（默认12次）。', true);
+        feedback(item.timed ? '请填写实际持续秒数。' : '请填写实际次数。', true);
         controls.reps.focus({ preventScroll: true });
         return;
       }
@@ -1815,7 +1810,6 @@
         controls['save-set'].disabled = pendingCount > 0;
       }
       if (!saved) return;
-      window.EasyInteraction.success(controls['save-set'],15);controls['save-set'].classList.add('ep-saved');setTimeout(()=>controls['save-set'].classList.remove('ep-saved'),500);
       if(document.activeElement?.matches('input,textarea'))document.activeElement.blur();
       dropDraft(key);
       if(!oldSet)writeConvenience(undoKey(set.profileId,set.day),{id:set.id,updatedAt:set.updatedAt});
@@ -1827,10 +1821,11 @@
       stopEditing();
       lastSaved = oldSet ? null : set;
       suggestSet(set.mode);
-      render();revealEntry();
-      let message=oldSet ? '✓ 修改已保存' : `✓ 第 ${activeSets().length} 组已保存`;
-      if(!oldSet&&ctx.mode==='normal'&&ctx.localDate===localDate())try{message=window.EasyInteraction.delight(controls['save-set'],delight,set.day)||message;}catch{}
+      render();
+      let message=oldSet ? '修改已保存' : `第 ${activeSets().length} 组已记录`;
       feedback(message);
+      if(!oldSet&&ctx.mode==='normal'&&ctx.localDate===localDate())try{const milestone=window.EasyInteraction.delight(controls.feedback,delight,set.day);if(milestone)feedback(milestone);}catch{}
+      else window.EasyInteraction.success(controls.feedback,10);
     });
 
     controls.undo.addEventListener('click', async () => {
@@ -1976,7 +1971,7 @@
       let message;
       status.dataset.state = '';
       const badge=document.getElementById('easy-sync-summary');
-      const badgeState=(label,state)=>{if(badge){badge.textContent=label;badge.dataset.state=state;badge.setAttribute('aria-label',label+'，查看训练与体测同步详情');}};
+      const badgeState=(label,state)=>{if(badge){badge.textContent=label;badge.dataset.state=state;badge.dataset.quiet=String(state==='synced'||state==='syncing'||((state==='pending'||state==='offline')&&!pendingCount));badge.setAttribute('aria-label',label+'，查看训练与体测同步详情');}};
       if(pendingCount<0){status.textContent='同步队列无法读取 · 已保护原数据，请备份';status.dataset.state='error';badgeState('同步异常','error');return;}
       if (syncState === 'error') {
         message = pendingCount ? `训练与体测待上传 ${pendingCount} 项 · 已保存在此浏览器`
@@ -1990,7 +1985,7 @@
         message = pendingCount ? `训练与体测待同步 ${pendingCount} 项` : '正在连接训练与体测云端…';
       }
       if (status.textContent !== message) status.textContent = message;
-      if(navigator.onLine===false)badgeState(pendingCount?'离线待同步 '+pendingCount:'离线','offline');
+      if(navigator.onLine===false)badgeState(pendingCount?'本机已保存 · 待同步':'离线','offline');
       else if(syncState==='error')badgeState(pendingCount?'待同步 '+pendingCount:'同步失败','error');
       else if(syncState==='syncing')badgeState('同步中','syncing');
       else if(syncState==='synced'&&!pendingCount)badgeState('已同步','synced');

@@ -115,18 +115,56 @@
     if(!visible||!online||inFlight||now<nextSyncAt)return false;
     return pending!==0||!lastSyncSuccess||now-lastSyncSuccess>=minInterval;
   }
-  // Presentation-only milestones; no changes to actual records or goals.
+  // One evidence predicate shared by live feedback and retrospective statistics.
+  function growthEligible(s,{timed=false}={}){
+    return Boolean(s?.profileId&&s.movementId&&(s.equipmentId||(timed&&s.mode==='body'))&&s.setType!=='warmup'&&!/估计|待确认|待核|重量待补/.test(s.note||'')&&Number.isInteger(s.reps)&&s.reps>0&&s.reps<=999&&(timed||(['total','plates','dumbbell','assisted'].includes(s.mode)&&Number.isFinite(s.weight)&&s.weight>=0)));
+  }
+  function growthKey(s,canonical=id=>id){return JSON.stringify([s.profileId,canonical(s.movementId),s.equipmentId||null,s.mode,Boolean(s.perSide)]);}
+  function growthDimensions(s,timed=false){
+    if(timed)return [{type:'duration',metric:'reps',basis:null,unit:' 秒',lower:false}];
+    const lower=s.mode==='assisted',unit=s.mode==='plates'?' kg/侧':s.mode==='dumbbell'?' kg/只':' kg';
+    return [{type:lower?'assistance':'weight',metric:'weight',basis:s.reps,unit,lower},{type:'reps',metric:'reps',basis:s.weight,unit:' 次',lower:false}];
+  }
+  function growthBetter(d,x,y){return d.lower?x<y:x>y;}
+  function describeGrowth(d,from,to){
+    const delta=Math.round(Math.abs(to-from)*100)/100;
+    return {from,to,delta,type:d.type,unit:d.unit,basis:d.basis,message:(d.type==='assistance'?'助力新纪录 · −':d.type==='duration'?'时长新纪录 · +':d.type==='reps'?'同重量次数新纪录 · +':'同次数重量新纪录 · +')+delta+d.unit};
+  }
+  function growthDelta(set,history,canonical=id=>id,timed=false){
+    if(!growthEligible(set,{timed}))return null;
+    const key=growthKey(set,canonical),rows=history.filter(s=>s.id!==set.id&&s.day<=set.day&&growthEligible(s,{timed})&&growthKey(s,canonical)===key);
+    for(const d of growthDimensions(set,timed)){
+      const same=s=>d.type==='duration'||(d.metric==='weight'?s.reps:s.weight)===d.basis;
+      const a=rows.filter(same);if(!a.some(s=>s.day<set.day))continue;
+      const prior=a.reduce((v,s)=>growthBetter(d,s[d.metric],v)?s[d.metric]:v,a[0][d.metric]);
+      if(growthBetter(d,set[d.metric],prior)){const result=describeGrowth(d,prior,set[d.metric]);if(result.delta>0)return result;}
+    }
+    return null;
+  }
+  // Daily best per comparable dimension, with a real earlier-day baseline.
+  // Derived on demand: edits/deletes immediately change summaries, never award counters.
+  function growthSummary(rows,{start,end,canonical=id=>id,isTimed=()=>false}={}){
+    const groups=new Map(),unique=new Map();
+    for(const s of rows){const timed=isTimed(s);if(!s.day||s.day>end||!growthEligible(s,{timed}))continue;const group=growthKey(s,canonical);
+      for(const d of growthDimensions(s,timed)){const k=JSON.stringify([group,d.type,d.basis]);let g=groups.get(k);if(!g){g={group,d,days:new Map()};groups.set(k,g);}
+        const prior=g.days.get(s.day);if(!prior||growthBetter(d,s[d.metric],prior[d.metric]))g.days.set(s.day,s);
+      }
+    }
+    for(const {group,d,days} of groups.values()){
+      let best=null,from=null,latest=null;for(const [,s] of [...days].sort((a,b)=>a[0].localeCompare(b[0]))){const v=s[d.metric];if(best===null){best=v;continue;}if(!growthBetter(d,v,best))continue;if(s.day>=start){if(from===null)from=best;latest=s;}best=v;}
+      if(!latest||from===null)continue;const result={...describeGrowth(d,from,latest[d.metric]),set:latest};if(!result.delta)continue;
+      const k=JSON.stringify([group,d.type]),old=unique.get(k);if(!old||result.delta>old.delta||(result.delta===old.delta&&result.set.day>old.set.day))unique.set(k,result);
+    }
+    return [...unique.values()].sort((a,b)=>b.set.day.localeCompare(a.set.day)||a.type.localeCompare(b.type));
+  }
+  // Presentation-only milestones; never changes records or targets.
   function delightMilestones(set,history,before,after,canonical=id=>id,timed=false){
     const out=[],key=kind=>JSON.stringify([set.profileId,set.day,kind]);
-    if(after?.complete&&!before?.complete)out.push({kind:'day',key:key('day'),message:'✓ 今日计划完成'});
-    if(!timed&&set.setType!=='warmup'&&set.equipmentId&&['total','plates','dumbbell'].includes(set.mode)&&Number.isFinite(set.weight)&&Number.isInteger(set.reps)&&set.reps>0){
-      const rows=history.filter(s=>s.id!==set.id&&s.profileId===set.profileId&&s.day<=set.day&&canonical(s.movementId)===canonical(set.movementId)&&s.equipmentId===set.equipmentId&&s.mode===set.mode&&Boolean(s.perSide)===Boolean(set.perSide)&&s.setType!=='warmup'&&Number.isFinite(s.weight)&&s.weight>=0&&Number.isInteger(s.reps)&&s.reps>0&&s.reps<=999);
-      const compare=(metric,match)=>{const a=rows.filter(match);if(!a.some(s=>s.day<set.day))return null;const top=a.reduce((max,s)=>Math.max(max,s[metric]),-Infinity);return set[metric]>top?Math.round((set[metric]-top)*100)/100:null;};
-      const kg=compare('weight',s=>s.reps===set.reps),reps=compare('reps',s=>s.weight===set.weight);
-      if(kg>0||reps>0){const unit=set.mode==='plates'?' kg/侧':set.mode==='dumbbell'?' kg/只':' kg';out.push({kind:'record',key:key(JSON.stringify(['record',canonical(set.movementId),set.equipmentId,set.mode,set.weight,set.reps,Boolean(set.perSide)])),message:kg>0?'✦ 同次数重量新高 · +'+kg+unit:'✦ 同重量次数新高 · +'+reps+' 次'});}
-    }
+    if(after?.complete&&!before?.complete)out.push({kind:'day',key:key('day'),message:'今日计划已完成'});
+    const d=growthDelta(set,history,canonical,timed);
+    if(d)out.push({kind:'record',key:key(JSON.stringify(['record',canonical(set.movementId),set.equipmentId,set.mode,set.weight,set.reps,Boolean(set.perSide)])),message:d.message});
     const prior=before?.moves||[];
-    for(const [i,x] of (after?.moves||[]).entries())if(x.complete&&!prior[i]?.complete&&x.target!==null&&(canonical(x.move.id)===canonical(set.movementId)||(x.move.altId&&canonical(x.move.altId)===canonical(set.movementId))))out.push({kind:'move',key:key('move:'+canonical(x.move.id)),message:'✓ 动作完成 · '+x.done+'/'+x.target+' 组'});
+    for(const [i,x] of (after?.moves||[]).entries())if(x.complete&&!prior[i]?.complete&&x.target!==null&&(canonical(x.move.id)===canonical(set.movementId)||(x.move.altId&&canonical(x.move.altId)===canonical(set.movementId))))out.push({kind:'move',key:key('move:'+canonical(x.move.id)),message:'动作完成 · '+x.done+'/'+x.target+' 组'});
     return out;
   }
   function equipmentRelation(ctx,item,moveId){
@@ -137,5 +175,5 @@
     if(allowed.some(id=>Array.isArray(ctx.alternatives)&&ctx.alternatives.includes(id)))return 'alternative';
     return 'unrelated';
   }
-  window.GymRecordCore=Object.freeze({equipmentRelation,delightMilestones,sportContext,sportDraftKey,sportContextError,writeSport,shouldSyncPassively,validDate,context,draftKey,recordError,setOperation,writeSet,readDraftRows,trainingProgress,navigationModel,mealProjection,mealChange,manualNutrition,sameContext,isPlanVersion,planEntryType});
+  window.GymRecordCore=Object.freeze({equipmentRelation,growthEligible,growthKey,growthDelta,growthSummary,delightMilestones,sportContext,sportDraftKey,sportContextError,writeSport,shouldSyncPassively,validDate,context,draftKey,recordError,setOperation,writeSet,readDraftRows,trainingProgress,navigationModel,mealProjection,mealChange,manualNutrition,sameContext,isPlanVersion,planEntryType});
 })();

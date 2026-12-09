@@ -147,8 +147,7 @@
     if (!element || !direction || !window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches) return;
     const shift = direction * 28;
     const from = axis === 'y' ? `translateY(${shift}px)` : `translateX(${shift}px)`;
-    element.animate?.([{ transform: from, opacity: .72 }, { transform: 'none', opacity: 1 }],
-      { duration: 220, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+    window.EasyInteraction.animate(element,[{ transform: from, opacity: .85 }, { transform: 'none', opacity: 1 }],window.EasyInteraction.motion('navigation'));
   }
 
   function attachSwipe(target, {

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f3f5f9">
-  <meta name="easy-pro-version" content="3.8.36">
+  <meta name="easy-pro-version" content="3.8.37">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -146,49 +146,42 @@ window.EasyViewport=(()=>{
 <script>
 window.EasyInteraction=(()=>{
  const reduced=()=>!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,running=new WeakMap();
- function animate(el,frames,ms=150){if(!el||reduced()||!el.animate)return;running.get(el)?.cancel();running.set(el,el.animate(frames,{duration:ms,easing:'cubic-bezier(.2,.75,.3,1)'}));}
- function vibrate(ms=15){try{if(localStorage.getItem('easy-pro-haptic')!=='off'&&document.visibilityState==='visible'&&navigator.vibrate)navigator.vibrate(ms);}catch{}}
- function success(el,ms=15){vibrate(ms);animate(el,[{opacity:.7,transform:'scale(.98)'},{opacity:1,transform:'none'}],150);}
- // Success decorations are optional, noninteractive and independent of recording.
- let lastSurprise=-Infinity,lastKind=-1,ordinarySaves=0,layer=null,layerTimer=0,seenDay='',seen=new Set(),saveSerial=0;
+ // Shared interaction policy: one semantic feedback per committed action.
+ const motion=(role='state')=>{const [token,fallback]=({micro:['--ep-fast',100],state:['--ep-normal',180],navigation:['--ep-navigation',240],milestone:['--ep-milestone',480]})[role]||['--ep-normal',180];const raw=getComputedStyle(document.documentElement).getPropertyValue(token).trim();return /^\d+(?:\.\d+)?ms$/.test(raw)?parseFloat(raw):fallback;};
+ function animate(el,frames,ms=motion()){if(!el||reduced()||!el.animate)return;running.get(el)?.cancel();running.set(el,el.animate(frames,{duration:ms,easing:'cubic-bezier(.2,.75,.3,1)'}));}
+ function vibrate(ms=10){try{if(localStorage.getItem('easy-pro-haptic')!=='off'&&document.visibilityState==='visible'&&navigator.vibrate)navigator.vibrate(ms);}catch{}}
+ function success(el,ms=10){vibrate(ms);}
+ // No random rewards. Persist only event delivery, not a second source of training facts.
+ let layer=null,layerTimer=0,seenDay='',seen=new Set(),saveSerial=0;
  function clearDelight(){clearTimeout(layerTimer);layer?.remove();layer=null;}
  function delightEnabled(){try{return localStorage.getItem('easy-pro-delight')!=='off';}catch{return false;}}
  function claimMilestones(milestones,day){
   if(seenDay!==day){seenDay=day;seen=new Set();}
   try{const stored=JSON.parse(localStorage.getItem('easy-pro-delight-milestones-v1')||'null');if(stored?.day===day&&Array.isArray(stored.keys))for(const k of stored.keys)seen.add(k);}catch{}
-  const fresh=milestones.filter(m=>!seen.has(m.key));
+  const fresh=milestones.filter(m=>m?.key&&!seen.has(m.key));
   for(const m of fresh)seen.add(m.key);
   if(fresh.length)try{localStorage.setItem('easy-pro-delight-milestones-v1',JSON.stringify({day,keys:[...seen].slice(-300)}));}catch{}
-  return fresh[0];
+  return fresh;
  }
- function delight(button,milestones=[],day=''){
-  const event=claimMilestones(milestones,day);ordinarySaves++;
-  if(!delightEnabled()||reduced()||document.visibilityState!=='visible'||!button?.isConnected||!button.getClientRects().length||!button.animate){clearDelight();return event?.message||'';}
-  const now=performance.now(),surprise=!event&&ordinarySaves>=2&&now-lastSurprise>=45000&&Math.random()<.15;
-  if(!event&&!surprise)return '';
-  if(surprise){lastSurprise=now;ordinarySaves=0;}
-  const type=event?.kind==='record'?2:event?.kind==='day'?0:((lastKind+1+Math.floor(Math.random()*3))%4);
-  lastKind=type;clearDelight();
-  const rect=button.getBoundingClientRect(),vp=window.visualViewport,top=vp?.offsetTop||0,bottom=top+(vp?.height||innerHeight);
-  if(rect.bottom<=top||rect.top>=bottom)return event?.message||'';
-  const serial=++saveSerial,fx=document.createElement('div');fx.className='ep-delight-layer';fx.setAttribute('aria-hidden','true');fx.dataset.kind=event?.kind||'surprise';document.body.append(fx);layer=fx;
-  const x=rect.left+rect.width/2,y=Math.max(top+12,Math.min(bottom-12,rect.top+rect.height/2)),count=event?.kind==='day'?20:event?.kind==='record'?16:event?.kind==='move'?12:8;
-  const colors=event?.kind==='record'?['#b58a36','#d8ac52','#ead29a']:['#769be3','#65b89b','#bdacd9','#dfbc73'];
-  if(type===1){for(let i=0;i<2;i++){const p=document.createElement('span');p.className='ep-delight-ring';p.style.left=x+'px';p.style.top=y+'px';fx.append(p);p.animate([{transform:'translate(-50%,-50%) scale(.6)',opacity:.8},{transform:'translate(-50%,-50%) scale(5)',opacity:0}],{duration:480,delay:i*65,easing:'ease-out',fill:'both'});}}
-  else for(let i=0;i<count;i++){
-   const p=document.createElement('span');p.className='ep-delight-particle'+(type===2?' is-star':type===3?' is-ribbon':'');p.style.left=(x+(Math.random()-.5)*Math.min(rect.width,180))+'px';p.style.top=y+'px';p.style.backgroundColor=colors[i%colors.length];fx.append(p);
-   const a=Math.PI+Math.random()*Math.PI,dist=26+Math.random()*(event?.kind==='day'?100:70);
-   p.animate([{transform:'translate(0,0)',opacity:1},{transform:'translate('+Math.cos(a)*dist+'px,'+(Math.sin(a)*dist-12)+'px) rotate('+(Math.random()*220-110)+'deg)',opacity:0}],{duration:620,easing:'cubic-bezier(.12,.7,.35,1)',fill:'both'});
-  }
-  layerTimer=setTimeout(()=>{if(serial===saveSerial)clearDelight();},740);
-  return event?.message||'';
+ function delight(anchor,milestones=[],day=''){
+  const events=claimMilestones(milestones,day),event=events[0],message=events.map(m=>m.message).join(' · ');
+  vibrate(event?.kind==='day'?[15,50,15]:event?.kind==='record'?20:event?.kind==='move'?15:10);
+  clearDelight();
+  if(!event||!delightEnabled()||reduced()||document.visibilityState!=='visible'||!anchor?.isConnected||!anchor.getClientRects().length||!anchor.animate)return message;
+  const rect=anchor.getBoundingClientRect(),vp=window.visualViewport,top=vp?.offsetTop||0,bottom=top+(vp?.height||innerHeight);
+  if(rect.bottom<=top||rect.top>=bottom)return message;
+  const serial=++saveSerial,fx=document.createElement('div');fx.className='ep-delight-layer';fx.setAttribute('aria-hidden','true');fx.dataset.kind=event.kind;document.body.append(fx);layer=fx;
+  const ring=document.createElement('span');ring.className='ep-delight-ring';ring.style.left=(rect.left+Math.min(14,rect.width/2))+'px';ring.style.top=Math.max(top+12,Math.min(bottom-12,rect.top+rect.height/2))+'px';fx.append(ring);
+  const duration=motion('milestone');ring.animate([{transform:'translate(-50%,-50%) scale(.8)',opacity:.55},{transform:'translate(-50%,-50%) scale(2)',opacity:0}],{duration,easing:'ease-out',fill:'both'});
+  layerTimer=setTimeout(()=>{if(serial===saveSerial)clearDelight();},duration+40);
+  return message;
  }
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')clearDelight();});
  document.addEventListener('journal-pane',clearDelight,true);
  document.addEventListener('journal-context',clearDelight,true);
  window.addEventListener('resize',clearDelight,{passive:true});
  window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change',e=>{if(e.matches)clearDelight();});
- function number(el,d=1){animate(el,[{transform:'translateY('+(-d*3)+'px)',opacity:.7},{transform:'none',opacity:1}],120);}
+ function number(el,d=1){animate(el,[{transform:'translateY('+(-d*2)+'px)',opacity:.85},{transform:'none',opacity:1}],motion('micro'));}
 
  const proxies=new WeakMap();let sheet=null,activeSelect=null,opener=null,queued=false;
  const make=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!=null)el.textContent=txt;return el;};
@@ -206,7 +199,7 @@ window.EasyInteraction=(()=>{
 
  let questionBusy=false;
  function ask(message,initial=null){if(questionBusy)return Promise.resolve(initial===null?false:null);questionBusy=true;return new Promise(resolve=>{const d=make('dialog','ep-question-dialog');d.setAttribute('aria-labelledby','ep-question-title');const h=make('h2',null,initial===null?'请确认':'输入名称');h.id='ep-question-title';const text=make('p',null,message),input=make('input','ep-choice-search');input.value=initial??'';input.hidden=initial===null;input.setAttribute('aria-label',message);const actions=make('div','ep-question-actions'),cancel=make('button','journal-quiet','取消'),ok=make('button','journal-primary',/永久删除|仅删除/.test(message)?'删除':'确认');cancel.type=ok.type='button';if(/永久删除|仅删除/.test(message))ok.classList.add('ep-danger-confirm');actions.append(cancel,ok);d.append(h,text,input,actions);document.body.append(d);let answer=initial===null?false:null;cancel.addEventListener('click',()=>d.close());ok.addEventListener('click',()=>{answer=initial===null?true:input.value;d.close();});input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ok.click();}});d.addEventListener('close',()=>{questionBusy=false;d.remove();resolve(answer);},{once:true});try{d.showModal();cancel.focus({preventScroll:true});}catch{d.remove();questionBusy=false;resolve(answer);}});}
- return {animate,number,vibrate,success,delight,clearDelight,choices,sync,segment,reduced,refresh,confirm:message=>ask(message),prompt:(message,initial)=>ask(message,initial??'')};
+ return {motion,animate,number,vibrate,success,delight,clearDelight,choices,sync,segment,reduced,refresh,confirm:message=>ask(message),prompt:(message,initial)=>ask(message,initial??'')};
 })();
 </script>
   <style>
@@ -1639,7 +1632,7 @@ html,body,.app,.header,.app>.view-switch{background:var(--bg-canvas)}.app>.view-
  --ep-page-gutter:16px;--ep-gap-xs:4px;--ep-gap-sm:8px;--ep-gap-md:12px;--ep-gap-lg:16px;--ep-gap-section:24px;
 
  --ep-control-radius:8px;--ep-action-radius:12px;--ep-tap:44px;--ep-primary-tap:48px;--ep-list-line:var(--border-strong);
- --ep-fast:120ms;--ep-normal:150ms;--ep-disclosure:180ms;--ep-ease:cubic-bezier(.2,.75,.3,1);
+ --ep-fast:100ms;--ep-normal:180ms;--ep-disclosure:180ms;--ep-navigation:240ms;--ep-milestone:480ms;--ep-ease:cubic-bezier(.2,.75,.3,1);
 }
 .app{padding-inline:calc(var(--ep-page-gutter) + var(--safe-left)) calc(var(--ep-page-gutter) + var(--safe-right));gap:var(--ep-gap-sm)}
 .header{gap:var(--ep-gap-sm);padding-top:8px}.easy-title-row{min-height:64px;align-items:center}
@@ -1733,8 +1726,9 @@ button:active:not(:disabled){transform:scale(.98)}
 .ep-segment{position:relative;isolation:isolate}.ep-segment::before{content:'';position:absolute;z-index:-1;left:0;top:0;transform:translate(var(--ep-segment-x),var(--ep-segment-y));width:var(--ep-segment-w);height:var(--ep-segment-h);background:var(--surface);border-radius:8px;pointer-events:none}.ep-segment-ready::before{transition:transform var(--ep-normal) var(--ep-ease),width var(--ep-normal),height var(--ep-normal)}.easy-training-tabs.ep-segment button[aria-pressed=true]{background:transparent}
 .ep-plan-check,#plan-day-progress[data-complete=true]{color:var(--color-success)}
 .ep-plan-check{font-size:var(--ep-meta-size);white-space:nowrap;font-weight:var(--ep-weight-semibold)}.ep-plan-count{font-size:var(--ep-meta-size);color:var(--muted);display:block} .plan-move-item[data-complete=true]{grid-template-columns:minmax(0,1fr) auto}.plan-move-item[data-complete=true] .plan-move-btns{grid-column:1/-1;justify-content:flex-end}.plan-move-item .plan-move-info{min-width:0}.plan-move-btns{flex-wrap:wrap}.plan-record-action{min-height:44px}
-#journal-save-set.ep-saved::before{content:'✓ ';color:inherit}
-progress::-webkit-progress-value{transition:width 200ms var(--ep-ease)}progress::-moz-progress-bar{transition:width 200ms var(--ep-ease)}
+progress::-webkit-progress-value{transition:width var(--ep-normal) var(--ep-ease)}progress::-moz-progress-bar{transition:width var(--ep-normal) var(--ep-ease)}
+/* Today's progress uses one JS animation; no second CSS interpolator. */
+.plan-today-progress progress::-webkit-progress-value{transition:none}.plan-today-progress progress::-moz-progress-bar{transition:none}
 .journal-plusminus button[data-adjust]{touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .category-filters button{transition:background-color 150ms,color 150ms,border-color 150ms}
 .map-controls button{min-height:44px;min-width:44px;border-radius:8px}
@@ -1936,11 +1930,8 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 
 /* Delight: disposable decoration; never participates in layout. */
 .ep-delight-layer{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:30;contain:strict}
-.ep-delight-particle,.ep-delight-ring{position:absolute;pointer-events:none;will-change:transform,opacity}
-.ep-delight-particle{width:5px;height:8px;border-radius:2px}
-.ep-delight-particle.is-star{width:10px;height:10px;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);border-radius:0}
-.ep-delight-particle.is-ribbon{width:3px;height:12px}
-.ep-delight-ring{width:24px;height:24px;border:2px solid var(--accent-primary);border-radius:50%}
+.ep-delight-ring{position:absolute;pointer-events:none;will-change:transform,opacity;width:20px;height:20px;border:1.5px solid var(--color-success);border-radius:50%}
+.ep-delight-layer[data-kind=record] .ep-delight-ring{border-color:#b58a36}
 .easy-pref-row.ep-delight-pref{grid-template-columns:minmax(0,1fr) auto;min-height:var(--ep-tap)}
 .ep-delight-pref label{display:flex;align-items:center;min-height:var(--ep-tap);cursor:pointer}
 @media(prefers-reduced-motion:reduce){.ep-delight-layer{display:none!important}}
@@ -1962,6 +1953,20 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 #journal-machine-feedback:empty,#journal-feedback:empty,#health-day-note:empty{display:none}
 
 /* Overview labels remain readable; inactive stations retain geometry and hit targets. */
+
+/* Interaction foundation: stable feedback slot, semantic data, quiet background state. */
+#journal-entry-dock .journal-save-feedback{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;min-height:44px;gap:8px}
+#journal-entry-dock #journal-feedback{margin:0;min-width:0;overflow-wrap:anywhere}
+#journal-entry-dock #journal-feedback:empty{display:block}
+#journal-entry-dock #journal-undo{min-height:44px;white-space:nowrap}
+#journal-save-set{min-height:52px;border-radius:14px}
+#journal-set-form #journal-value-origin{margin:0;min-block-size:1.35em;line-height:var(--ep-leading-compact)}
+#journal-set-form:not([hidden]) #journal-value-origin[hidden]{display:block!important;visibility:hidden}
+#journal-weight,#journal-reps,.health-number,.health-water-count,.plan-move-count{font-variant-numeric:tabular-nums}
+#easy-sync-summary[data-quiet=true]{display:none!important}
+#journal-add-one{background:transparent;border-color:transparent;color:var(--muted);min-height:44px}
+#journal-data-overview>.ep-growth-note{grid-column:1/-1;margin:0;padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+#journal-data-overview>.ep-body-link{grid-column:1/-1;text-align:start;min-height:44px}
 
 /* One icon system: all interface glyph sizes are declared here. */
 :root{--ep-icon-detail:16px;--ep-icon-action:20px;--ep-icon-nav:24px}
@@ -4333,8 +4338,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
     if (!element || !direction || !window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches) return;
     const shift = direction * 28;
     const from = axis === 'y' ? `translateY(${shift}px)` : `translateX(${shift}px)`;
-    element.animate?.([{ transform: from, opacity: .72 }, { transform: 'none', opacity: 1 }],
-      { duration: 220, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+    window.EasyInteraction.animate(element,[{ transform: from, opacity: .85 }, { transform: 'none', opacity: 1 }],window.EasyInteraction.motion('navigation'));
   }
 
   function attachSwipe(target, {
@@ -5735,18 +5739,56 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
     if(!visible||!online||inFlight||now<nextSyncAt)return false;
     return pending!==0||!lastSyncSuccess||now-lastSyncSuccess>=minInterval;
   }
-  // Presentation-only milestones; no changes to actual records or goals.
+  // One evidence predicate shared by live feedback and retrospective statistics.
+  function growthEligible(s,{timed=false}={}){
+    return Boolean(s?.profileId&&s.movementId&&(s.equipmentId||(timed&&s.mode==='body'))&&s.setType!=='warmup'&&!/估计|待确认|待核|重量待补/.test(s.note||'')&&Number.isInteger(s.reps)&&s.reps>0&&s.reps<=999&&(timed||(['total','plates','dumbbell','assisted'].includes(s.mode)&&Number.isFinite(s.weight)&&s.weight>=0)));
+  }
+  function growthKey(s,canonical=id=>id){return JSON.stringify([s.profileId,canonical(s.movementId),s.equipmentId||null,s.mode,Boolean(s.perSide)]);}
+  function growthDimensions(s,timed=false){
+    if(timed)return [{type:'duration',metric:'reps',basis:null,unit:' 秒',lower:false}];
+    const lower=s.mode==='assisted',unit=s.mode==='plates'?' kg/侧':s.mode==='dumbbell'?' kg/只':' kg';
+    return [{type:lower?'assistance':'weight',metric:'weight',basis:s.reps,unit,lower},{type:'reps',metric:'reps',basis:s.weight,unit:' 次',lower:false}];
+  }
+  function growthBetter(d,x,y){return d.lower?x<y:x>y;}
+  function describeGrowth(d,from,to){
+    const delta=Math.round(Math.abs(to-from)*100)/100;
+    return {from,to,delta,type:d.type,unit:d.unit,basis:d.basis,message:(d.type==='assistance'?'助力新纪录 · −':d.type==='duration'?'时长新纪录 · +':d.type==='reps'?'同重量次数新纪录 · +':'同次数重量新纪录 · +')+delta+d.unit};
+  }
+  function growthDelta(set,history,canonical=id=>id,timed=false){
+    if(!growthEligible(set,{timed}))return null;
+    const key=growthKey(set,canonical),rows=history.filter(s=>s.id!==set.id&&s.day<=set.day&&growthEligible(s,{timed})&&growthKey(s,canonical)===key);
+    for(const d of growthDimensions(set,timed)){
+      const same=s=>d.type==='duration'||(d.metric==='weight'?s.reps:s.weight)===d.basis;
+      const a=rows.filter(same);if(!a.some(s=>s.day<set.day))continue;
+      const prior=a.reduce((v,s)=>growthBetter(d,s[d.metric],v)?s[d.metric]:v,a[0][d.metric]);
+      if(growthBetter(d,set[d.metric],prior)){const result=describeGrowth(d,prior,set[d.metric]);if(result.delta>0)return result;}
+    }
+    return null;
+  }
+  // Daily best per comparable dimension, with a real earlier-day baseline.
+  // Derived on demand: edits/deletes immediately change summaries, never award counters.
+  function growthSummary(rows,{start,end,canonical=id=>id,isTimed=()=>false}={}){
+    const groups=new Map(),unique=new Map();
+    for(const s of rows){const timed=isTimed(s);if(!s.day||s.day>end||!growthEligible(s,{timed}))continue;const group=growthKey(s,canonical);
+      for(const d of growthDimensions(s,timed)){const k=JSON.stringify([group,d.type,d.basis]);let g=groups.get(k);if(!g){g={group,d,days:new Map()};groups.set(k,g);}
+        const prior=g.days.get(s.day);if(!prior||growthBetter(d,s[d.metric],prior[d.metric]))g.days.set(s.day,s);
+      }
+    }
+    for(const {group,d,days} of groups.values()){
+      let best=null,from=null,latest=null;for(const [,s] of [...days].sort((a,b)=>a[0].localeCompare(b[0]))){const v=s[d.metric];if(best===null){best=v;continue;}if(!growthBetter(d,v,best))continue;if(s.day>=start){if(from===null)from=best;latest=s;}best=v;}
+      if(!latest||from===null)continue;const result={...describeGrowth(d,from,latest[d.metric]),set:latest};if(!result.delta)continue;
+      const k=JSON.stringify([group,d.type]),old=unique.get(k);if(!old||result.delta>old.delta||(result.delta===old.delta&&result.set.day>old.set.day))unique.set(k,result);
+    }
+    return [...unique.values()].sort((a,b)=>b.set.day.localeCompare(a.set.day)||a.type.localeCompare(b.type));
+  }
+  // Presentation-only milestones; never changes records or targets.
   function delightMilestones(set,history,before,after,canonical=id=>id,timed=false){
     const out=[],key=kind=>JSON.stringify([set.profileId,set.day,kind]);
-    if(after?.complete&&!before?.complete)out.push({kind:'day',key:key('day'),message:'✓ 今日计划完成'});
-    if(!timed&&set.setType!=='warmup'&&set.equipmentId&&['total','plates','dumbbell'].includes(set.mode)&&Number.isFinite(set.weight)&&Number.isInteger(set.reps)&&set.reps>0){
-      const rows=history.filter(s=>s.id!==set.id&&s.profileId===set.profileId&&s.day<=set.day&&canonical(s.movementId)===canonical(set.movementId)&&s.equipmentId===set.equipmentId&&s.mode===set.mode&&Boolean(s.perSide)===Boolean(set.perSide)&&s.setType!=='warmup'&&Number.isFinite(s.weight)&&s.weight>=0&&Number.isInteger(s.reps)&&s.reps>0&&s.reps<=999);
-      const compare=(metric,match)=>{const a=rows.filter(match);if(!a.some(s=>s.day<set.day))return null;const top=a.reduce((max,s)=>Math.max(max,s[metric]),-Infinity);return set[metric]>top?Math.round((set[metric]-top)*100)/100:null;};
-      const kg=compare('weight',s=>s.reps===set.reps),reps=compare('reps',s=>s.weight===set.weight);
-      if(kg>0||reps>0){const unit=set.mode==='plates'?' kg/侧':set.mode==='dumbbell'?' kg/只':' kg';out.push({kind:'record',key:key(JSON.stringify(['record',canonical(set.movementId),set.equipmentId,set.mode,set.weight,set.reps,Boolean(set.perSide)])),message:kg>0?'✦ 同次数重量新高 · +'+kg+unit:'✦ 同重量次数新高 · +'+reps+' 次'});}
-    }
+    if(after?.complete&&!before?.complete)out.push({kind:'day',key:key('day'),message:'今日计划已完成'});
+    const d=growthDelta(set,history,canonical,timed);
+    if(d)out.push({kind:'record',key:key(JSON.stringify(['record',canonical(set.movementId),set.equipmentId,set.mode,set.weight,set.reps,Boolean(set.perSide)])),message:d.message});
     const prior=before?.moves||[];
-    for(const [i,x] of (after?.moves||[]).entries())if(x.complete&&!prior[i]?.complete&&x.target!==null&&(canonical(x.move.id)===canonical(set.movementId)||(x.move.altId&&canonical(x.move.altId)===canonical(set.movementId))))out.push({kind:'move',key:key('move:'+canonical(x.move.id)),message:'✓ 动作完成 · '+x.done+'/'+x.target+' 组'});
+    for(const [i,x] of (after?.moves||[]).entries())if(x.complete&&!prior[i]?.complete&&x.target!==null&&(canonical(x.move.id)===canonical(set.movementId)||(x.move.altId&&canonical(x.move.altId)===canonical(set.movementId))))out.push({kind:'move',key:key('move:'+canonical(x.move.id)),message:'动作完成 · '+x.done+'/'+x.target+' 组'});
     return out;
   }
   function equipmentRelation(ctx,item,moveId){
@@ -5757,7 +5799,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
     if(allowed.some(id=>Array.isArray(ctx.alternatives)&&ctx.alternatives.includes(id)))return 'alternative';
     return 'unrelated';
   }
-  window.GymRecordCore=Object.freeze({equipmentRelation,delightMilestones,sportContext,sportDraftKey,sportContextError,writeSport,shouldSyncPassively,validDate,context,draftKey,recordError,setOperation,writeSet,readDraftRows,trainingProgress,navigationModel,mealProjection,mealChange,manualNutrition,sameContext,isPlanVersion,planEntryType});
+  window.GymRecordCore=Object.freeze({equipmentRelation,growthEligible,growthKey,growthDelta,growthSummary,delightMilestones,sportContext,sportDraftKey,sportContextError,writeSport,shouldSyncPassively,validDate,context,draftKey,recordError,setOperation,writeSet,readDraftRows,trainingProgress,navigationModel,mealProjection,mealChange,manualNutrition,sameContext,isPlanVersion,planEntryType});
 })();
 (() => {
   const epChartCallbacks=new Map();
@@ -6117,7 +6159,6 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
     let savingSport = false;
     let sportDeleteId = null;
     let profileEditId = '';
-    let statusTimer;
     let pendingCount = 0;
     let savingSet = false;
     const isSaving=()=>Boolean(savingSet||savingSport||pendingCount);
@@ -6219,7 +6260,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
               </div>
             </details>
             <div class="journal-actions">
-              <button class="journal-primary" id="journal-save-sport" type="submit">保存其它运动</button>
+              <button class="journal-primary" id="journal-save-sport" type="submit">保存记录</button>
               <button class="journal-quiet" id="journal-cancel-sport-edit" type="button" hidden>取消编辑</button>
             </div>
             <p class="journal-feedback" id="journal-sport-feedback" role="status" aria-live="polite"></p>
@@ -6251,6 +6292,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
                 </select>
               </div></details>
             </div>
+            <p class="journal-history-meta" id="journal-value-origin" hidden></p>
             <div class="journal-weights">
               <div class="journal-field" id="journal-weight-field">
                 <label for="journal-weight"><span id="journal-weight-label">重量（kg）</span></label>
@@ -6269,15 +6311,15 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
                 </div>
               </div>
             </div>
-            <details id="journal-machine-settings" class="journal-machine-settings" hidden><summary id="journal-machine-summary">器械个人设置</summary><div class="easy-settings-grid"><label>座椅<input id="journal-seat" maxlength="32" placeholder="档位或位置"></label><label>靠背 / 其他<input id="journal-backrest" maxlength="64" placeholder="靠背、握距等"></label><label id="journal-weight-step-row">重量步长（kg）<input id="journal-weight-step" type="number" inputmode="decimal" min="0.01" max="100" step="any" placeholder="按实际器械填写"><small class="journal-history-meta">留空使用通用加减值</small></label><button id="journal-save-machine" type="button" class="journal-quiet">保存设置</button><span class="journal-history-meta" id="journal-machine-feedback" role="status">本机记忆 · 按人员及器械区分</span></div></details>
-            <button type="button" class="journal-quiet journal-repeat-set" id="journal-repeat-set" hidden>沿用今天上一组</button>
+            <details id="journal-machine-settings" class="journal-machine-settings" hidden><summary id="journal-machine-summary">器械设置</summary><div class="easy-settings-grid"><label>座椅<input id="journal-seat" maxlength="32" placeholder="档位或位置"></label><label>靠背 / 其他<input id="journal-backrest" maxlength="64" placeholder="靠背、握距等"></label><label id="journal-weight-step-row">重量步长（kg）<input id="journal-weight-step" type="number" inputmode="decimal" min="0.01" max="100" step="any" placeholder="按实际器械填写"><small class="journal-history-meta">留空使用通用加减值</small></label><button id="journal-save-machine" type="button" class="journal-quiet">保存设置</button><span class="journal-history-meta" id="journal-machine-feedback" role="status">本机记忆 · 按人员及器械区分</span></div></details>
+            <button type="button" class="journal-quiet journal-repeat-set" id="journal-repeat-set" hidden>沿用上一组</button>
             <div id="journal-actions-slot">
               <div id="journal-entry-dock" class="journal-entry-dock" hidden>
                  <div class="journal-dock-meta">
                 <p class="journal-record-context" id="journal-record-context"></p>
                 </div>
                 <div class="journal-actions journal-entry-actions">
-                  <button class="journal-primary" id="journal-save-set" type="submit" form="journal-set-form">完成第 1 组</button>
+                  <button class="journal-primary" id="journal-save-set" type="submit" form="journal-set-form">记录第 1 组</button>
                   <button class="journal-quiet" id="journal-cancel-edit" type="button" hidden>取消编辑</button>
                 </div>
                 <div class="journal-save-feedback">
@@ -6286,7 +6328,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
                 </div>
               </div>
             </div>
-            <p class="journal-history-meta" id="journal-value-origin" hidden></p>
+            
           </form>
           <section id="journal-completed" class="journal-completed" aria-label="这个动作已完成的组" hidden></section>
         </section>
@@ -6544,7 +6586,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
     async function saveCustomDay(targetProfileId, weekday, dayPlan, targetFeedback = controls.feedback, expected) {
       return persist(next => {
         if (!activeProfiles(next).some(profile => profile.id === targetProfileId)) {
-          throw new JournalError('请选择有效的训练人。');
+          throw new JournalError('先选择训练人。');
         }
         if(expected!==undefined&&JSON.stringify(customDaysFor(targetProfileId,next)?.[weekday]??null)!==expected)throw new JournalError('当天计划已更新，请重新打开编辑。');
         const actor=next.profiles.find(p=>p.id===targetProfileId),before=GymPlans.getWeekPlan(actor,customDaysFor(targetProfileId,next)).days;
@@ -6570,7 +6612,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
     async function resetCustomPlan(targetProfileId,expected) {
       return persist(next => {
         if (!activeProfiles(next).some(profile => profile.id === targetProfileId)) {
-          throw new JournalError('请选择有效的训练人。');
+          throw new JournalError('先选择训练人。');
         }
         if(expected!==undefined&&JSON.stringify(customDaysFor(targetProfileId,next))!==expected)throw new JournalError('周计划已更新，请核对后再恢复。');
         const actor=next.profiles.find(p=>p.id===targetProfileId),before=GymPlans.getWeekPlan(actor,customDaysFor(targetProfileId,next)).days;
@@ -6774,7 +6816,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
           item.dataset.metric=id;item.dataset.empty=String(!safe(value));
           item.append(node('span','journal-history-meta',label),node('strong','health-number',safe(value)?fmt(value):'—'));if(safe(value))item.append(node('small','journal-history-meta',unit));if(projection[id]?.missing){const note=safe(saved?.nutritionOverride?.[id])?'手动总量 · 有未填餐食':projection[id].known>0?'已知 '+fmt(projection[id].known)+' '+unit+' · 未完整':'部分餐食未填';item.append(node('small','journal-history-meta',note));}
           if(r&&r.every(safe)){item.append(node('small','journal-history-meta','参考 '+(r[0]===r[1]?fmt(r[0]):fmt(r[0])+'–'+fmt(r[1]))+' '+unit));
-          }else if(target)item.append(node('small','journal-history-meta','无当日目标'));if(!['water','sleep'].includes(id)){const goal=target?.[id];if(safe(goal)&&goal>0&&safe(value)){const bar=node('progress','health-macro-progress');bar.max=goal;bar.value=Math.min(value,goal);bar.setAttribute('aria-label',label+'参考目标进度');item.append(bar);}summary.append(item);}
+          }if(!['water','sleep'].includes(id)){const goal=target?.[id];if(safe(goal)&&goal>0&&safe(value)){const bar=node('progress','health-macro-progress');bar.max=goal;bar.value=Math.min(value,goal);bar.setAttribute('aria-label',label+'参考目标进度');item.append(bar);}summary.append(item);}
           extra.hidden=true;
         }
         if(focusMetric)summary.querySelector('[data-metric="'+focusMetric+'"]')?.focus({preventScroll:true});
@@ -6803,7 +6845,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
         box.append(node('p','health-review-line','两周腰围对比 · '+(safe(waistDelta)?(waistDelta>=0?'+':'')+fmt(waistDelta)+' cm（各周最近实测）':'数据不足')));
         const comparable=new Map();
         for(const s of data.sets){
-          if(s.profileId!==active||s.day<reviewStart||s.day>localDate()||s.setType==='warmup'||!safe(s.weight)||!Number.isInteger(s.reps)||!s.equipmentId||s.mode==='assisted'||/估计|待确认|待核/.test(s.note??''))continue;
+          if(s.profileId!==active||s.day<reviewStart||s.day>localDate()||!GymRecordCore.growthEligible(s)||s.mode==='assisted')continue;
           const k=JSON.stringify([s.movementId,s.equipmentId,s.mode,s.reps,!!s.perSide]);
           const g=comparable.get(k)||{name:s.movementName||s.movementId,old:null,recent:null};
           const period=s.day<split?'old':'recent';
@@ -6826,7 +6868,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
         box.append(node('p','health-advice',advice));
         const trend=el('trend');trend.replaceChildren(node('h4',null,'体重 · 近28天（kg）'));
         const v=window.map(x=>x.value).filter(safe);
-        if(v.length<2)trend.append(node('p','journal-history-meta','实测记录不足，暂无法绘制趋势。'));
+        if(v.length<2)trend.append(node('p','journal-history-meta',v.length?'再记录一次，即可查看趋势。':'记录实测体重后查看趋势。'));
         else{
           const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('role','img');svg.setAttribute('aria-label','近28日实测体重及连续7日移动均值');svg.classList.add('health-chart');
           const lo=Math.min(...v)-.3,hi=Math.max(...v)+.3;
@@ -6878,14 +6920,14 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
       el('log').addEventListener('submit',e=>{e.preventDefault();const values={};for(const [id] of metrics){const input=el('log-'+id);if(input.value!==''&&safe(input.valueAsNumber))values[id]=input.valueAsNumber;}
         let nutrition;try{nutrition=GymRecordCore.manualNutrition(dayRow(),values);}catch(error){message(error.message,true);return;}
         const details=values.sleep===dayRow()?.values?.sleep?dayRow()?.sleepDetails:null;
-        if(persistValues(values,{...nutrition,sleepDetails:details})){manualDrafts.delete(manualKey());waterUndo=null;waterUndos.delete(manualKey());mealUndo=null;mealUndos.delete(manualKey());for(const [id] of macros)el('log-'+id).value=safe(values[id])?values[id]:'';el('sleep-hours').value=el('log-sleep').value;updateWater();renderMeals();message(healthDate+' 健康记录已保存。');}
+        if(persistValues(values,{...nutrition,sleepDetails:details})){manualDrafts.delete(manualKey());waterUndo=null;waterUndos.delete(manualKey());mealUndo=null;mealUndos.delete(manualKey());for(const [id] of macros)el('log-'+id).value=safe(values[id])?values[id]:'';el('sleep-hours').value=el('log-sleep').value;updateWater();renderMeals();message((healthDate===localDate()?'':healthDate+' ')+'健康记录已保存');}
       });
-      root.querySelectorAll('[data-water]').forEach(b=>b.addEventListener('click',()=>{if(b.hidden)return;const field=el('log-water'),prev=field.value,prior=records()[healthDate]?.values||{};if(prev!==String(prior.water??'')&&!(safe(prior.water)&&field.valueAsNumber===prior.water)){message('请先处理未保存的饮水补录。',true);return;}const base=prior.water??0;if(!safe(base)||base<0||base+Number(b.dataset.water)>10000){message('请检查饮水记录。',true);return;}const next=base+Number(b.dataset.water);if(persistValues({...prior,water:next})){forgetManual('water');waterUndo={previous:prior.water??null,field:prev,expected:next,revision:dayRow()?.waterRevision};waterUndos.set(manualKey(),waterUndo);field.value=next;updateWater();renderMeals();window.EasyInteraction.success(el('water-count'),10);message(healthDate+' 饮水已记录。');}}));
-      el('undo').addEventListener('click',()=>{if(!waterUndo)return;const row=dayRow();if(el('log-water').value!==String(row?.values?.water??'')&&el('log-water').valueAsNumber!==row?.values?.water){message('请先处理未保存的饮水补录。',true);return;}if(row?.values?.water!==waterUndo.expected||row?.waterRevision!==waterUndo.revision){waterUndo=null;waterUndos.delete(manualKey());updateWater();message('饮水已被修改，不能撤销旧记录。',true);return;}const values={...row.values};if(waterUndo.previous==null)delete values.water;else values.water=waterUndo.previous;if(persistValues(values)){el('log-water').value=waterUndo.field;forgetManual('water');waterUndo=null;waterUndos.delete(manualKey());updateWater();window.EasyInteraction.vibrate(10);message('已撤销上次快捷饮水。');}});
+      root.querySelectorAll('[data-water]').forEach(b=>b.addEventListener('click',()=>{if(b.hidden)return;const field=el('log-water'),prev=field.value,prior=records()[healthDate]?.values||{};if(prev!==String(prior.water??'')&&!(safe(prior.water)&&field.valueAsNumber===prior.water)){message('请先处理未保存的饮水补录。',true);return;}const base=prior.water??0;if(!safe(base)||base<0||base+Number(b.dataset.water)>10000){message('请检查饮水记录。',true);return;}const next=base+Number(b.dataset.water);if(persistValues({...prior,water:next})){forgetManual('water');waterUndo={previous:prior.water??null,field:prev,expected:next,revision:dayRow()?.waterRevision};waterUndos.set(manualKey(),waterUndo);field.value=next;updateWater();renderMeals();window.EasyInteraction.success(el('water-count'),10);message('');}}));
+      el('undo').addEventListener('click',()=>{if(!waterUndo)return;const row=dayRow();if(el('log-water').value!==String(row?.values?.water??'')&&el('log-water').valueAsNumber!==row?.values?.water){message('请先处理未保存的饮水补录。',true);return;}if(row?.values?.water!==waterUndo.expected||row?.waterRevision!==waterUndo.revision){waterUndo=null;waterUndos.delete(manualKey());updateWater();message('饮水已被修改，不能撤销旧记录。',true);return;}const values={...row.values};if(waterUndo.previous==null)delete values.water;else values.water=waterUndo.previous;if(persistValues(values)){el('log-water').value=waterUndo.field;forgetManual('water');waterUndo=null;waterUndos.delete(manualKey());updateWater();window.EasyInteraction.vibrate(10);message('已撤销饮水记录');}});
       for(const [id] of metrics)el('log-'+id).addEventListener('input',()=>rememberManual(id));
       el('log-sleep').addEventListener('input',()=>{el('sleep-hours').value=el('log-sleep').value;});
       el('sleep-hours').addEventListener('input',()=>{el('log-sleep').value=el('sleep-hours').value;rememberManual('sleep');});
-      el('quick-sleep').addEventListener('submit',e=>{e.preventDefault();const sleep=el('sleep-hours').valueAsNumber;if(!safe(sleep)||sleep<0||sleep>24){message('请填写有效睡眠时长。',true);return;}const prev=dayRow();if(persistValues({...prev?.values,sleep},{sleepDetails:prev?.values?.sleep===sleep?prev?.sleepDetails:null})){forgetManual('sleep');el('log-sleep').value=String(sleep);updateWater();renderMeals();message(healthDate+' 睡眠已保存。');}});
+      el('quick-sleep').addEventListener('submit',e=>{e.preventDefault();const sleep=el('sleep-hours').valueAsNumber;if(!safe(sleep)||sleep<0||sleep>24){message('请填写有效睡眠时长。',true);return;}const prev=dayRow();if(persistValues({...prev?.values,sleep},{sleepDetails:prev?.values?.sleep===sleep?prev?.sleepDetails:null})){forgetManual('sleep');el('log-sleep').value=String(sleep);updateWater();renderMeals();message((healthDate===localDate()?'':healthDate+' ')+'睡眠记录已保存');}});
       el('log-water').addEventListener('input',()=>{updateWater();});
 
       function totalMeals(items){return Object.fromEntries(Object.entries(GymRecordCore.mealProjection(items)).map(([id,p])=>[id,p.total]));}
@@ -6977,7 +7019,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
       el('sleep-form').addEventListener('submit',e=>{e.preventDefault();const bed=el('bed').value,wake=el('wake').value,awake=el('awake').valueAsNumber,toMin=s=>{const [h,m]=s.split(':').map(Number);return h*60+m;};const duration=(toMin(wake)-toMin(bed)+1440)%1440-awake;
         if(!safe(duration)||duration<=0){message('请核对入睡、起床及清醒时间。',true);return;}
         const sleep=Math.round(duration/6)/10,values={...(dayRow()?.values||{}),sleep};
-        if(persistValues(values,{sleepDetails:{bed,wake,awake}})){sleepDrafts.delete(manualKey());forgetManual('sleep');el('log-sleep').value=sleep;el('sleep-hours').value=String(sleep);updateWater();renderMeals();message(healthDate+' 睡眠已保存。');}
+        if(persistValues(values,{sleepDetails:{bed,wake,awake}})){sleepDrafts.delete(manualKey());forgetManual('sleep');el('log-sleep').value=sleep;el('sleep-hours').value=String(sleep);updateWater();renderMeals();message((healthDate===localDate()?'':healthDate+' ')+'睡眠记录已保存');}
       });
       el('delete-day').addEventListener('click',async()=>{const key=manualKey(),old=dayRow(),date=healthDate;if(!old||!await window.EasyInteraction.confirm('仅删除 '+date+' 的健康记录？训练与身体数据不受影响。'))return;if(manualKey()!==key||JSON.stringify(dayRow())!==JSON.stringify(old))return;if(savePart('day',old,null,date)){waterUndos.delete(key);mealUndos.delete(key);manualDrafts.delete(manualKey());foodDrafts.delete(manualKey());sleepDrafts.delete(manualKey());loadDay();history();message('当天健康记录已删除。');}});
 
@@ -7102,13 +7144,8 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
       && entry.profileId === target.profileId && entry.movementId === target.movementId;
 
     function feedback(message, error = false, target = controls.feedback) {
-      const formFeedback = target === controls.feedback;
-      if (formFeedback) clearTimeout(statusTimer);
-      target.textContent = message;
+      if(target.textContent!==message)target.textContent = message;
       target.dataset.state = message ? (error ? 'error' : 'success') : '';
-      if (formFeedback && !error && message) {
-        statusTimer = setTimeout(() => { target.textContent = ''; }, 4000);
-      }
     }
 
     function refresh() {
@@ -7378,10 +7415,9 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
       options.open = Boolean(selectedSet || (configured && configured !== controls.mode.value));
     }
 
-    let valueOriginTimer;
     function showValueOrigin(message = '') {
       controls['value-origin'].textContent = message;
-      controls['value-origin'].hidden = !message;clearTimeout(valueOriginTimer);if(message)valueOriginTimer=setTimeout(()=>{controls['value-origin'].hidden=true;},1800);
+      controls['value-origin'].hidden = !message;
     }
 
     function populate(set, mode = points.get(sourceId)?.weightMode ?? movement(movementId)?.mode ?? 'total', origin = '') {
@@ -7408,7 +7444,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
 
     function restoreDraft() {
       const draft = drafts.get(draftKey());
-      if (draft) populate(draft, draft.mode, '已恢复未保存的输入');
+      if (draft) populate(draft, draft.mode, '草稿已恢复');
     }
 
     function suggestSet(preferredMode) {
@@ -7424,6 +7460,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
         const last=sameDay.findLast(s=>Number.isInteger(s.reps)&&s.reps>=1&&s.reps<=999)?.reps
           ?? (Number.isInteger(sample?.reps)&&sample.reps>=1&&sample.reps<=999 ? sample.reps : 12);
         controls.reps.value=String(last);
+        if(!Number.isInteger(sample?.reps)||sample.reps<1||sample.reps>999)showValueOrigin('建议 12 次 · 按实际调整');
       }
     }
 
@@ -7465,9 +7502,9 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
         use.setAttribute('aria-label', label);
         use.addEventListener('click', () => {
           populate(set);
-          rememberDraft('已沿用上次所选组的数值');
+          rememberDraft('沿用上次记录');
           if (disclosure) disclosure.open = false;
-          feedback('已填入，可按实际调整。');
+          feedback('');
         });
         return use;
       };
@@ -7721,7 +7758,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
       if(!sportContext)return;
       const historic=sportContext.mode==='backfill';
       get('sport-context').textContent=[person()?.name??'',historic?dateLabel(sportContext.day):'今天'].join(' · ');
-      get('save-sport').textContent=historic?((sportContext.editingId?'修改 ':'补记到 ')+dateLabel(sportContext.day)+' · 保存'):(sportContext.editingId?'保存修改':'保存其它运动');
+      get('save-sport').textContent=historic?((sportContext.editingId?'修改 ':'补记到 ')+dateLabel(sportContext.day)+' · 保存'):(sportContext.editingId?'保存修改':'保存记录');
     }
     function openSportForm(prefillName = '', sportToEdit = null) {
       if(savingSet||savingSport||pendingCount)return;
@@ -7857,7 +7894,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
       const extras=[...dayGroups()].filter(([id])=>!plannedIds.has(aliases.get(id)??id));
       const appendExtras=list=>{for(const [id,group] of extras){
         const row=node('div','plan-move-row'),btn=rowButton('', 'resumeMove',id),goal=activeGoal(id),complete=Boolean(goal&&goal.done>=goal.target);row.dataset.complete=String(complete);
-        btn.classList.add('plan-move-tile');btn.setAttribute('aria-pressed',String(id===movementId));const label=node('span','plan-move-label');label.append(node('strong',null,movementName(group.sample)),node('small',null,'加练'));btn.append(label,node('span','plan-move-count',goal?`${goal.actual}/${goal.target}`:`${group.sets.length} 组`),...(complete?[window.EasyIcons.node('check','detail')]:[]));row.append(btn);
+        btn.classList.add('plan-move-tile');btn.setAttribute('aria-pressed',String(id===movementId));const label=node('span','plan-move-label');label.append(node('strong',null,movementName(group.sample)),node('small',null,'额外训练'));btn.append(label,node('span','plan-move-count',goal?`${goal.actual}/${goal.target}`:`${group.sets.length} 组`),...(complete?[window.EasyIcons.node('check','detail')]:[]));row.append(btn);
         list.append(row);
       }};
       if (plannedMoves.length) {
@@ -7869,12 +7906,12 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
           const bar=node('div','plan-today-progress');
           if(!movementId&&!backfillMode){
             const headRow=node('div','ep-today-head');
-            headRow.append(node('strong','plan-banner-title',title.textContent),node('span','journal-history-meta',(status.complete?'✓ 已完成 · ':'')+done+' / '+total+' 组'));
+            headRow.append(node('strong','plan-banner-title',title.textContent),node('span','journal-history-meta',(status.complete?'计划已完成 · ':'')+done+' / '+total+' 组'));
             bar.append(headRow);
           }else{
-            bar.append(node('span','journal-history-meta',(status.complete?'✓ 已完成 · ':'')+done+' / '+total+' 组'));
+            bar.append(node('span','journal-history-meta',(status.complete?'计划已完成 · ':'')+done+' / '+total+' 组'));
           }
-          const p=node('progress');p.max=total;p.value=done;if(sameView&&Number.isFinite(priorProgress)&&priorProgress!==done&&!window.EasyInteraction.reduced()){const start=performance.now(),from=priorProgress;const tick=now=>{if(!p.isConnected)return;const t=Math.min(1,(now-start)/200);p.value=from+(done-from)*(1-(1-t)**3);if(t<1)requestAnimationFrame(tick);};p.value=from;requestAnimationFrame(tick);}p.setAttribute('aria-label','今日组数进度');bar.append(p);banner.append(bar);
+          const p=node('progress');p.max=total;p.value=done;if(sameView&&Number.isFinite(priorProgress)&&priorProgress!==done&&!window.EasyInteraction.reduced()){const start=performance.now(),from=priorProgress,duration=window.EasyInteraction.motion('state');const tick=now=>{if(!p.isConnected)return;const t=Math.min(1,(now-start)/duration);p.value=from+(done-from)*(1-(1-t)**3);if(t<1)requestAnimationFrame(tick);};p.value=from;requestAnimationFrame(tick);}p.setAttribute('aria-label','今日组数进度');bar.append(p);banner.append(bar);
         }else if(!movementId&&!backfillMode){title.hidden=false;}
         const makeMove=x=>{
           const row=node('div','plan-move-row'),btn=node('button','journal-quiet plan-move-tile');
@@ -7896,7 +7933,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
           // The map and existing today list are the only action-switch entries.
           const details=node('details','plan-today-details');details.open=keepExpanded;details.append(node('summary',null,'今日动作'));const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));appendExtras(list);details.append(list);banner.append(details);
         }else{const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));appendExtras(list);banner.append(list);}
-      } else {banner.append(node('p','journal-history-meta',extras.length?'自由训练 · 已记录动作':'自由训练'));const list=node('div','plan-today-grid');appendExtras(list);banner.append(list);}
+      } else {banner.append(node('p','journal-history-meta',dayPlan.category==='休息'?(extras.length?'自由安排 · 已记录动作':'自由安排 · 可休息'):extras.length?'自由安排 · 已记录动作':'自由安排'));const list=node('div','plan-today-grid');appendExtras(list);banner.append(list);}
     }
 
     function renderDaySports() {
@@ -7965,8 +8002,8 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
       controls['reps-label'].textContent = timed?'持续时长（秒）':item?.perSide?'每侧次数':'次数';
       controls.reps.placeholder = timed ? '秒' : '12';
       for(const b of controls['set-form'].querySelectorAll('[data-adjust="reps"]'))b.setAttribute('aria-label',(b.dataset.direction==='1'?'增加':'减少')+(timed?'5秒':'次数'));
-      controls['active-count'].textContent = '已记录 '+active.length+' 组';
-      const goal=item&&writable?activeGoal(movementId):null;const showGoal=goal&&!backfillMode;if(showGoal)controls['active-count'].textContent=goal.actual+'/'+goal.target+' 组';get('add-one').hidden=!goal||backfillMode||Boolean(selectedSet)||goal.done<goal.target||goal.target>=99;
+      controls['active-count'].textContent = active.length?'已记录 '+active.length+' 组':'';
+      const goal=item&&writable?activeGoal(movementId):null;const showGoal=goal&&!backfillMode;if(showGoal)controls['active-count'].textContent=goal.actual+'/'+goal.target+' 组';controls['active-count'].hidden=!showGoal&&!active.length;get('add-one').hidden=!goal||backfillMode||Boolean(selectedSet)||goal.done<goal.target||goal.target>=99;
       const altBtn = get('alt-switch');
       if (altBtn) {
         let altTarget = null;
@@ -7995,7 +8032,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
       completed.replaceChildren();
       completed.hidden = !active.length;
       if (!active.length) return;
-      completed.append(node('h4', null, '本次记录'));
+      completed.append(node('h4', null, '已记录'));
       const list = node('ol', 'journal-set-list');
       active.forEach((set, index) => {
         const row = node('li', 'journal-set');
@@ -8027,32 +8064,34 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
       const days=new Set([...sets,...sports].map(x=>x.day)).size;
       const counts=new Map();
       let warm=0,formal=0,unknown=0;
-      const eligible=s=>s.setType!=='warmup'&&Number.isFinite(s.weight)&&Number.isInteger(s.reps)&&s.reps>0&&pointIdOf(s)&&weightTypes[s.mode]?.field&&!/估计|待确认|待核/.test(s.note||'');
-      const key=s=>JSON.stringify([s.movementId,pointIdOf(s),s.mode,s.reps,!!s.perSide]);
-      const better=(s,b)=>!b||(s.mode==='assisted'?s.weight<b.weight:s.weight>b.weight);
-      const old=new Map(),current=new Map();
-      for(const s of all){if(!eligible(s)||s.day>last)continue;const k=key(s),map=s.day<start?old:current;if(better(s,map.get(k)))map.set(k,s);}
+      const improvements=GymRecordCore.growthSummary(all,{start,end:last,canonical:canonicalExercise,isTimed:timedSet});
       for(const s of sets){
         if(s.setType==='warmup'){warm++;continue;}
         if(s.setType==='work')formal++;else unknown++;
         const name=movementName(s);const category=primaryMuscles[name]||GymCatalog.categoryNames[GymCatalog.movements[name]?.[0]]||'未分类';
         counts.set(category,(counts.get(category)||0)+1);
       }
-      const improvements=[...current].filter(([k,s])=>old.has(k)&&better(s,old.get(k))).map(([k,s])=>({name:movementName(s),mode:weightTypes[s.mode].name,from:old.get(k).weight,to:s.weight,reps:s.reps,point:pointOf(s)?.code||'',assisted:s.mode==='assisted'}));
       const cats=[...counts].sort((a,b)=>b[1]-a[1]);
       return {days,sets,formal,unknown,warm,cats,improvements,start,last};
     }
-    function renderDataOverview(){const box=get('data-overview');box.replaceChildren();const end=localDate(),start=GymPlans.currentWeekDates(end,localDate)[1],sets=personSets().filter(s=>s.day>=start&&s.day<=end),sports=personSports().filter(s=>s.day>=start&&s.day<=end),days=new Set([...sets,...sports].map(x=>x.day)).size;const weights=data.bodyStats.filter(x=>x.profileId===profileId&&x.day<=end&&Number.isFinite(x.weight)&&x.weight>0).sort((a,b)=>b.day.localeCompare(a.day));const rows=[['本周训练',days+' 天',sets.length+' 组'],['最新体重',weights.length?weights[0].weight+' kg':'—',weights.length?weights[0].day:'暂无实测']];for(const [label,value,detail] of rows){const weight=label==='最新体重',b=node(weight?'button':'div','easy-week-stat'+(weight?' ep-stat-link':''));if(weight){b.type='button';b.setAttribute('aria-label','查看或记录身体数据');b.addEventListener('click',()=>{showPane('measurements');measurements.render();});}b.append(node('span','journal-history-meta',label),node('strong',null,value),node('small','journal-history-meta',detail));box.append(b);}}
+    function growthLabel(g){const s=g.set,point=pointOf(s)?.code,condition=g.type==='duration'?'':g.type==='reps'?' · 同重量 '+g.basis+(s.mode==='plates'?' kg/侧':s.mode==='dumbbell'?' kg/只':' kg'):' · 同 '+g.basis+' 次'+(s.perSide?'/侧':'');return movementName(s)+(point?' · '+point:'')+' · '+(g.type==='assistance'?'助力 ':g.type==='duration'?'时长 ':g.type==='reps'?'次数 ':'重量 ')+g.from+' → '+g.to+g.unit+condition;}
+    function renderDataOverview(){
+      const box=get('data-overview');box.replaceChildren();const end=localDate(),start=GymPlans.currentWeekDates(end,localDate)[1],all=personSets().filter(s=>s.day<=end),allSports=personSports().filter(s=>s.day<=end),sets=all.filter(s=>s.day>=start),sports=allSports.filter(s=>s.day>=start),days=(a,b)=>new Set([...a,...b].map(x=>x.day)).size;
+      for(const [label,value,detail] of [['本周训练',days(sets,sports)+' 天',sets.length+' 组'],['累计训练',days(all,allSports)+' 天',all.length+' 组']]){const b=node('div','easy-week-stat');b.append(node('span','journal-history-meta',label),node('strong',null,value),node('small','journal-history-meta',detail));box.append(b);}
+      const [yy,mm,dd]=end.split('-').map(Number),recentStart=localDate(new Date(yy,mm-1,dd-29)),growth=GymRecordCore.growthSummary(all,{start:recentStart,end,canonical:canonicalExercise,isTimed:timedSet});
+      if(growth.length){const g=node('div','ep-growth-note');g.append(node('strong',null,'近期进步 · 近30天'));for(const row of growth.slice(0,3))g.append(node('p','journal-history-meta',growthLabel(row)));box.append(g);}
+      const weights=data.bodyStats.filter(x=>x.profileId===profileId&&x.day<=end&&Number.isFinite(x.weight)&&x.weight>0).sort((a,b)=>b.day.localeCompare(a.day));const b=node('button','journal-quiet ep-body-link');b.type='button';b.textContent='身体数据'+(weights.length?' · '+weights[0].weight+' kg':'');b.setAttribute('aria-label','查看或记录身体数据');b.addEventListener('click',()=>{showPane('measurements');measurements.render();});box.append(b);
+    }
     function renderWeekReport(){
       const box=get('week-report-content'),r=makeWeekReport();box.replaceChildren();
       if(!r){box.append(node('p','journal-history-meta','请选择有效日期范围，结束日期不能晚于今天。'));return;}
       box.append(node('p','journal-history-meta',r.start+' — '+r.last+' · '+(person()?.name||'未选训练人')));
       const grid=node('div','easy-week-grid');
-      for(const [label,value] of [['训练天数',r.days+' 天'],['训练组数',r.sets.length+' 组'],['重量进步',r.improvements.length+' 项']]){const b=node('div','easy-week-stat');b.append(node('span','journal-history-meta',label),node('strong',null,value));grid.append(b);}box.append(grid);
+      for(const [label,value] of [['训练天数',r.days+' 天'],['训练组数',r.sets.length+' 组'],['进步项目',r.improvements.length+' 项']]){const b=node('div','easy-week-stat');b.append(node('span','journal-history-meta',label),node('strong',null,value));grid.append(b);}box.append(grid);
       // Show recorded groups without requiring an artificial warm-up/work classification.
       // Legacy types remain intact in exports and analysis semantics.
       for(const [category,n] of r.cats){const row=node('div','easy-muscle-row');const bar=node('progress');bar.max=Math.max(1,r.formal+r.unknown);bar.value=n;bar.setAttribute('aria-label',category+'记录组数');row.append(node('span',null,GymCatalog.categoryNames[category]||category),bar,node('span',null,n+'组'));box.append(row);}
-      if(r.improvements.length){box.append(node('h4',null,'同条件重量进步'));for(const x of r.improvements)box.append(node('p','journal-history-meta',x.name+' '+x.point+' · '+x.mode+' '+x.from+' → '+x.to+'kg × '+x.reps+(x.assisted?'（助力降低）':'')));}
+      if(r.improvements.length){box.append(node('h4',null,'同条件进步'));for(const x of r.improvements)box.append(node('p','journal-history-meta',growthLabel(x)));}
     }
     get('report-range').addEventListener('change',()=>{const custom=get('report-range').value==='custom';get('report-custom').hidden=!custom;if(custom){get('report-start').value||=GymPlans.currentWeekDates(localDate(),localDate)[1];get('report-end').value||=localDate();}renderWeekReport();});
     for(const id of ['report-start','report-end']){get(id).max=localDate();get(id).addEventListener('change',()=>{renderWeekReport();});}
@@ -8171,7 +8210,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
       controls['export-day'].textContent = historyMove ? '导出筛选结果 CSV' : '导出当天 CSV';
       get('history-prev').disabled = !adjacentHistoryDay(-1);
       get('history-next').disabled = !adjacentHistoryDay(1);
-      get('backfill').disabled = !dateSelected || !canRecord() || historyDate > localDate();get('backfill').textContent=count||sportsOnDay.length?'添加记录':'补记这一天';
+      get('backfill').disabled = !dateSelected || !canRecord() || historyDate > localDate();get('backfill').textContent='添加记录';
     }
 
     function render() {
@@ -8234,7 +8273,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
       const date = journalDate === localDate() ? '今天' : dateLabel(journalDate);
       const point = points.get(sourceId);
       const label=[name,date,point?.code].filter(Boolean).join(' · ');get('record-context').textContent=label;
-      const action = selectedSet ? '保存修改' : `完成第 ${activeSets().length + 1} 组`;
+      const action = selectedSet ? '保存修改' : `记录第 ${activeSets().length + 1} 组`;
       const type=weightTypes[controls.mode.value],w=controls.weight.value,reps=controls.reps.value;
       const values=type&&reps!==''&&(!type.field||w!=='')?setText({movementId,mode:controls.mode.value,weight:type.field?Number(w):null,reps:Number(reps),perSide:Boolean(movement(movementId)?.perSide)}):'';
       controls['save-set'].textContent=backfillMode?(selectedSet?'保存修改':'补记到 '+dateLabel(journalDate)):action;
@@ -8416,7 +8455,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
       saveButton.disabled = true;
       const saved = await persist(next => {
         if (!activeProfiles(next).some(profile => profile.id === destination.profileId)) {
-          throw new JournalError('请选择有效的训练人。');
+          throw new JournalError('先选择训练人。');
         }
         const entries = next.sets.filter(entry => matchesDayMove(entry, original));
         if (entries.length !== versions.size || entries.some(entry => !versions.has(entry.id) || versions.get(entry.id) !== entry.updatedAt)) {
@@ -8804,7 +8843,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
     });
     controls.weight.addEventListener('input', () => rememberDraft());
     controls.reps.addEventListener('input', () => rememberDraft());
-    get('repeat-set').addEventListener('click',()=>{const last=activeSets().filter(comparable).at(-1);if(!last||selectedSet)return;populate(last);rememberDraft('已填入今天上一组的数值');renderLast();feedback('已沿用上一组，请核对实际表现后保存。');});
+    get('repeat-set').addEventListener('click',()=>{const last=activeSets().filter(comparable).at(-1);if(!last||selectedSet)return;populate(last);rememberDraft('沿用上一组');renderLast();feedback('');});
     controls['cancel-edit'].addEventListener('click',()=>{if(!savingSet){if(backfillMode){journalDate=localDate();backfillMode=false;restoreTrainingContext();}resetChoice();}});
     function adjustSet(button){
       if(!button||savingSet||savingSport||pendingCount||controls.entry.hidden||pane!=='log')return false;
@@ -8815,7 +8854,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
       const change = Number(button.dataset.direction) * step;
       if(input.value===''&&field==='weight'&&change<0)return;
       const value = Number(input.value) + change;
-      const next=Math.min(Number(input.max),Math.max(Number(input.min),Math.round(value*100)/100));if(String(next)===input.value)return false;input.value=next;window.EasyInteraction.number(input,Math.sign(change));rememberDraft();return true;
+      const next=Math.min(Number(input.max),Math.max(Number(input.min),Math.round(value*100)/100));if(String(next)===input.value)return false;input.value=next;if(!hold?.repeated)window.EasyInteraction.number(input,Math.sign(change));rememberDraft();return true;
     }
     let hold=null,suppressAdjust=null;function stopHold(){if(!hold)return;clearTimeout(hold.timer);clearInterval(hold.interval);if(hold.repeated)suppressAdjust={button:hold.button,until:Date.now()+600};hold=null;}
     controls['set-form'].addEventListener('pointerdown',e=>{const b=e.target.closest('[data-adjust]');if(!b||e.button!==0||!e.isPrimary)return;stopHold();suppressAdjust=null;const ctx=recordContext;hold={button:b,id:e.pointerId,x:e.clientX,y:e.clientY,repeated:false};const current=hold;current.timer=setTimeout(()=>{if(hold!==current||ctx!==recordContext)return stopHold();current.repeated=true;adjustSet(b);current.interval=setInterval(()=>{if(hold!==current||ctx!==recordContext||controls.entry.hidden||pane!=='log')return stopHold();adjustSet(b);},110);},400);});
@@ -8861,7 +8900,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
         return;
       }
       if (!oldSet && set.reps === null) {
-        feedback(item.timed ? '请填写实际持续秒数。' : '请填写实际次数（默认12次）。', true);
+        feedback(item.timed ? '请填写实际持续秒数。' : '请填写实际次数。', true);
         controls.reps.focus({ preventScroll: true });
         return;
       }
@@ -8891,7 +8930,6 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
         controls['save-set'].disabled = pendingCount > 0;
       }
       if (!saved) return;
-      window.EasyInteraction.success(controls['save-set'],15);controls['save-set'].classList.add('ep-saved');setTimeout(()=>controls['save-set'].classList.remove('ep-saved'),500);
       if(document.activeElement?.matches('input,textarea'))document.activeElement.blur();
       dropDraft(key);
       if(!oldSet)writeConvenience(undoKey(set.profileId,set.day),{id:set.id,updatedAt:set.updatedAt});
@@ -8903,10 +8941,11 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
       stopEditing();
       lastSaved = oldSet ? null : set;
       suggestSet(set.mode);
-      render();revealEntry();
-      let message=oldSet ? '✓ 修改已保存' : `✓ 第 ${activeSets().length} 组已保存`;
-      if(!oldSet&&ctx.mode==='normal'&&ctx.localDate===localDate())try{message=window.EasyInteraction.delight(controls['save-set'],delight,set.day)||message;}catch{}
+      render();
+      let message=oldSet ? '修改已保存' : `第 ${activeSets().length} 组已记录`;
       feedback(message);
+      if(!oldSet&&ctx.mode==='normal'&&ctx.localDate===localDate())try{const milestone=window.EasyInteraction.delight(controls.feedback,delight,set.day);if(milestone)feedback(milestone);}catch{}
+      else window.EasyInteraction.success(controls.feedback,10);
     });
 
     controls.undo.addEventListener('click', async () => {
@@ -8935,8 +8974,8 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
       for (const set of personSets()) {
         if (set.movementId !== movementId || !weightTypes[set.mode]?.field || !Number.isFinite(set.weight)
             || set.setType==='warmup' || /估计|待确认|待核/.test(set.note ?? '')) continue;
-        const point = pointOf(set);
-        const key = JSON.stringify([pointIdOf(set), set.mode, set.reps ?? null, Boolean(set.perSide)]);
+        const point = set.equipmentId?pointOf(set):null;
+        const key = JSON.stringify([set.equipmentId||null, set.mode, set.reps ?? null, Boolean(set.perSide)]);
         if (!series.has(key)) series.set(key, { point, mode: set.mode, reps: set.reps, perSide: set.perSide, days: new Map() });
         const days = series.get(key).days;
         const previous = days.get(set.day);
@@ -8947,7 +8986,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
       return [...series.values()].map(group => ({
         ...group,
         records: [...group.days.values()].sort((first, second) => first.day.localeCompare(second.day)),
-        comparable: Boolean(group.point && Number.isInteger(group.reps)),
+        comparable: Boolean(group.point && [...group.days.values()].every(s=>GymRecordCore.growthEligible(s))),
       })).sort((first, second) => Number(second.comparable) - Number(first.comparable)
         || second.records.length - first.records.length
         || second.records.at(-1).day.localeCompare(first.records.at(-1).day));
@@ -9000,7 +9039,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
       }
       const series = trendSeries(id);
       if (!series.length) {
-        content.append(node('p', 'journal-empty', '暂无可绘制的重量记录。待补和估算值可在当天明细查看。'));
+        content.append(node('p', 'journal-empty', '暂无有效重量记录。待补和估算值仍可在历史中查看。'));
         modal.showModal();
         return;
       }
@@ -9015,7 +9054,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
         const { records, comparable, reps, mode } = series[Number(filter.value)];
         const recent = records.at(-1);
         const previous = records.at(-2);
-        let summary = '可比较记录不足。';
+        let summary = '暂无更多可比记录。';
         if (previous && comparable) {
           const delta = Number((recent.weight - previous.weight).toFixed(2));
           summary = delta === 0 ? `同样做 ${reps} 次，${weightTypes[mode].name}与上次相同。`
@@ -9240,7 +9279,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
       let message;
       status.dataset.state = '';
       const badge=document.getElementById('easy-sync-summary');
-      const badgeState=(label,state)=>{if(badge){badge.textContent=label;badge.dataset.state=state;badge.setAttribute('aria-label',label+'，查看训练与体测同步详情');}};
+      const badgeState=(label,state)=>{if(badge){badge.textContent=label;badge.dataset.state=state;badge.dataset.quiet=String(state==='synced'||state==='syncing'||((state==='pending'||state==='offline')&&!pendingCount));badge.setAttribute('aria-label',label+'，查看训练与体测同步详情');}};
       if(pendingCount<0){status.textContent='同步队列无法读取 · 已保护原数据，请备份';status.dataset.state='error';badgeState('同步异常','error');return;}
       if (syncState === 'error') {
         message = pendingCount ? `训练与体测待上传 ${pendingCount} 项 · 已保存在此浏览器`
@@ -9254,7 +9293,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
         message = pendingCount ? `训练与体测待同步 ${pendingCount} 项` : '正在连接训练与体测云端…';
       }
       if (status.textContent !== message) status.textContent = message;
-      if(navigator.onLine===false)badgeState(pendingCount?'离线待同步 '+pendingCount:'离线','offline');
+      if(navigator.onLine===false)badgeState(pendingCount?'本机已保存 · 待同步':'离线','offline');
       else if(syncState==='error')badgeState(pendingCount?'待同步 '+pendingCount:'同步失败','error');
       else if(syncState==='syncing')badgeState('同步中','syncing');
       else if(syncState==='synced'&&!pendingCount)badgeState('已同步','synced');

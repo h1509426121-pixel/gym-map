@@ -86,7 +86,7 @@
       const extras=[...dayGroups()].filter(([id])=>!plannedIds.has(aliases.get(id)??id));
       const appendExtras=list=>{for(const [id,group] of extras){
         const row=node('div','plan-move-row'),btn=rowButton('', 'resumeMove',id),goal=activeGoal(id),complete=Boolean(goal&&goal.done>=goal.target);row.dataset.complete=String(complete);
-        btn.classList.add('plan-move-tile');btn.setAttribute('aria-pressed',String(id===movementId));const label=node('span','plan-move-label');label.append(node('strong',null,movementName(group.sample)),node('small',null,'加练'));btn.append(label,node('span','plan-move-count',goal?`${goal.actual}/${goal.target}`:`${group.sets.length} 组`),...(complete?[window.EasyIcons.node('check','detail')]:[]));row.append(btn);
+        btn.classList.add('plan-move-tile');btn.setAttribute('aria-pressed',String(id===movementId));const label=node('span','plan-move-label');label.append(node('strong',null,movementName(group.sample)),node('small',null,'额外训练'));btn.append(label,node('span','plan-move-count',goal?`${goal.actual}/${goal.target}`:`${group.sets.length} 组`),...(complete?[window.EasyIcons.node('check','detail')]:[]));row.append(btn);
         list.append(row);
       }};
       if (plannedMoves.length) {
@@ -98,12 +98,12 @@
           const bar=node('div','plan-today-progress');
           if(!movementId&&!backfillMode){
             const headRow=node('div','ep-today-head');
-            headRow.append(node('strong','plan-banner-title',title.textContent),node('span','journal-history-meta',(status.complete?'✓ 已完成 · ':'')+done+' / '+total+' 组'));
+            headRow.append(node('strong','plan-banner-title',title.textContent),node('span','journal-history-meta',(status.complete?'计划已完成 · ':'')+done+' / '+total+' 组'));
             bar.append(headRow);
           }else{
-            bar.append(node('span','journal-history-meta',(status.complete?'✓ 已完成 · ':'')+done+' / '+total+' 组'));
+            bar.append(node('span','journal-history-meta',(status.complete?'计划已完成 · ':'')+done+' / '+total+' 组'));
           }
-          const p=node('progress');p.max=total;p.value=done;if(sameView&&Number.isFinite(priorProgress)&&priorProgress!==done&&!window.EasyInteraction.reduced()){const start=performance.now(),from=priorProgress;const tick=now=>{if(!p.isConnected)return;const t=Math.min(1,(now-start)/200);p.value=from+(done-from)*(1-(1-t)**3);if(t<1)requestAnimationFrame(tick);};p.value=from;requestAnimationFrame(tick);}p.setAttribute('aria-label','今日组数进度');bar.append(p);banner.append(bar);
+          const p=node('progress');p.max=total;p.value=done;if(sameView&&Number.isFinite(priorProgress)&&priorProgress!==done&&!window.EasyInteraction.reduced()){const start=performance.now(),from=priorProgress,duration=window.EasyInteraction.motion('state');const tick=now=>{if(!p.isConnected)return;const t=Math.min(1,(now-start)/duration);p.value=from+(done-from)*(1-(1-t)**3);if(t<1)requestAnimationFrame(tick);};p.value=from;requestAnimationFrame(tick);}p.setAttribute('aria-label','今日组数进度');bar.append(p);banner.append(bar);
         }else if(!movementId&&!backfillMode){title.hidden=false;}
         const makeMove=x=>{
           const row=node('div','plan-move-row'),btn=node('button','journal-quiet plan-move-tile');
@@ -125,7 +125,7 @@
           // The map and existing today list are the only action-switch entries.
           const details=node('details','plan-today-details');details.open=keepExpanded;details.append(node('summary',null,'今日动作'));const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));appendExtras(list);details.append(list);banner.append(details);
         }else{const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));appendExtras(list);banner.append(list);}
-      } else {banner.append(node('p','journal-history-meta',extras.length?'自由训练 · 已记录动作':'自由训练'));const list=node('div','plan-today-grid');appendExtras(list);banner.append(list);}
+      } else {banner.append(node('p','journal-history-meta',dayPlan.category==='休息'?(extras.length?'自由安排 · 已记录动作':'自由安排 · 可休息'):extras.length?'自由安排 · 已记录动作':'自由安排'));const list=node('div','plan-today-grid');appendExtras(list);banner.append(list);}
     }
 
     function renderDaySports() {
@@ -194,8 +194,8 @@
       controls['reps-label'].textContent = timed?'持续时长（秒）':item?.perSide?'每侧次数':'次数';
       controls.reps.placeholder = timed ? '秒' : '12';
       for(const b of controls['set-form'].querySelectorAll('[data-adjust="reps"]'))b.setAttribute('aria-label',(b.dataset.direction==='1'?'增加':'减少')+(timed?'5秒':'次数'));
-      controls['active-count'].textContent = '已记录 '+active.length+' 组';
-      const goal=item&&writable?activeGoal(movementId):null;const showGoal=goal&&!backfillMode;if(showGoal)controls['active-count'].textContent=goal.actual+'/'+goal.target+' 组';get('add-one').hidden=!goal||backfillMode||Boolean(selectedSet)||goal.done<goal.target||goal.target>=99;
+      controls['active-count'].textContent = active.length?'已记录 '+active.length+' 组':'';
+      const goal=item&&writable?activeGoal(movementId):null;const showGoal=goal&&!backfillMode;if(showGoal)controls['active-count'].textContent=goal.actual+'/'+goal.target+' 组';controls['active-count'].hidden=!showGoal&&!active.length;get('add-one').hidden=!goal||backfillMode||Boolean(selectedSet)||goal.done<goal.target||goal.target>=99;
       const altBtn = get('alt-switch');
       if (altBtn) {
         let altTarget = null;
@@ -224,7 +224,7 @@
       completed.replaceChildren();
       completed.hidden = !active.length;
       if (!active.length) return;
-      completed.append(node('h4', null, '本次记录'));
+      completed.append(node('h4', null, '已记录'));
       const list = node('ol', 'journal-set-list');
       active.forEach((set, index) => {
         const row = node('li', 'journal-set');

@@ -20,10 +20,9 @@
       options.open = Boolean(selectedSet || (configured && configured !== controls.mode.value));
     }
 
-    let valueOriginTimer;
     function showValueOrigin(message = '') {
       controls['value-origin'].textContent = message;
-      controls['value-origin'].hidden = !message;clearTimeout(valueOriginTimer);if(message)valueOriginTimer=setTimeout(()=>{controls['value-origin'].hidden=true;},1800);
+      controls['value-origin'].hidden = !message;
     }
 
     function populate(set, mode = points.get(sourceId)?.weightMode ?? movement(movementId)?.mode ?? 'total', origin = '') {
@@ -50,7 +49,7 @@
 
     function restoreDraft() {
       const draft = drafts.get(draftKey());
-      if (draft) populate(draft, draft.mode, '已恢复未保存的输入');
+      if (draft) populate(draft, draft.mode, '草稿已恢复');
     }
 
     function suggestSet(preferredMode) {
@@ -66,6 +65,7 @@
         const last=sameDay.findLast(s=>Number.isInteger(s.reps)&&s.reps>=1&&s.reps<=999)?.reps
           ?? (Number.isInteger(sample?.reps)&&sample.reps>=1&&sample.reps<=999 ? sample.reps : 12);
         controls.reps.value=String(last);
+        if(!Number.isInteger(sample?.reps)||sample.reps<1||sample.reps>999)showValueOrigin('建议 12 次 · 按实际调整');
       }
     }
 
@@ -107,9 +107,9 @@
         use.setAttribute('aria-label', label);
         use.addEventListener('click', () => {
           populate(set);
-          rememberDraft('已沿用上次所选组的数值');
+          rememberDraft('沿用上次记录');
           if (disclosure) disclosure.open = false;
-          feedback('已填入，可按实际调整。');
+          feedback('');
         });
         return use;
       };
