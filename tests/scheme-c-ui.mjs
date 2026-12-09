@@ -1,7 +1,7 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import {parseFocus,selectedCheck} from './ui-focus.mjs';
-import {openSettings,choosePerson,leaveEntry,expand,selectValue,confirmQuestion} from './ui-driver.mjs';
+import {openSettings,choosePerson,leaveEntry,expand,selectValue,confirmQuestion,openLegacyNutrition} from './ui-driver.mjs';
 
 import {spawn} from 'node:child_process';
 import {mkdir,writeFile} from 'node:fs/promises';
@@ -41,7 +41,7 @@ async function context(origin,width,height,options={}){
 }
 const views=['journal','plan','data','health','map'];
 async function ready(page,origin){await page.goto(origin+'/');await page.waitForFunction(()=>window.EasyBoot?.readyState===true);await page.locator('#view-journal').waitFor({state:'visible'});}
-async function switchView(page,id){await leaveEntry(page);if((id==='plan'||id==='map')&&!await page.locator('#view-'+id).isVisible())await page.locator('#view-journal').click();await page.locator('#view-'+id).click();assert.equal(await page.locator('#view-'+id).getAttribute('aria-pressed'),'true');}
+async function switchView(page,id){await leaveEntry(page);if(id==='health'){await openLegacyNutrition(page);assert.equal(await page.locator('#view-health').getAttribute('aria-pressed'),'true');return;}if((id==='plan'||id==='map')&&!await page.locator('#view-'+id).isVisible())await page.locator('#view-journal').click();await page.locator('#view-'+id).click();assert.equal(await page.locator('#view-'+id).getAttribute('aria-pressed'),'true');}
 async function geometry(page,width,height,desc){
  const result=await page.evaluate(()=>{
   const app=document.querySelector('.app'), main=document.querySelector('.main'), footer=document.querySelector('.app[data-recording=true] #journal-person-dock')||document.querySelector('.app>.view-switch')||document.querySelector('#journal-person-dock');
@@ -104,7 +104,7 @@ async function settings(page,shot){
  });
  assert.equal(result.overlap,false);assert.equal(result.headOverlap,false);assert.equal(result.scroll,true);
  // The timer was intentionally removed in 3.3.3; verify the remaining theme control and layout.
- assert.deepEqual(await page.locator('.easy-pref-row select').evaluateAll(rows=>rows.map(x=>x.id)),['easy-theme']);
+ assert.deepEqual(await page.locator('.easy-pref-row select').evaluateAll(rows=>rows.map(x=>x.id)),['easy-recovery-model','easy-theme']);
  assert.equal(await page.locator('#easy-rest-duration,#journal-rest,#journal-rir').count(),0);
  const themeBounds=await page.locator('#easy-theme').evaluate(el=>{const row=el.closest('.easy-pref-row'),control=row.querySelector('.ep-choice-group,.ep-select-trigger')||el;const r=control.getBoundingClientRect(),p=row.getBoundingClientRect();return {width:r.width,inside:r.left>=p.left-1&&r.right<=p.right+1};});
  assert.ok(themeBounds.width>0&&themeBounds.inside,'theme selector must fit its settings row');
@@ -413,7 +413,7 @@ try{
     await page.locator('.plan-more-actions > summary').click();
     await el('plan-apply-today').click();await el('journal-log').waitFor({state:'visible'});
     assert.equal(await page.locator('.plan-next-move,.ep-plan-start-dock,#journal-source-row,#journal-day-moves,#journal-active-goal,#journal-device-note').count(),0,'retired controls must not remain in DOM');
-    await switchView(page,'data');await el('journal-show-measurements').click();
+    await switchView(page,'data');await el('ep-body-open').click();
     assert.equal(await el('easy-map-back').isVisible(),false,'measurements sub-tab must not show redundant back button');
     assert.equal(await el('measure-more').evaluate(d=>d.open),false,'secondary measurements collapsed by default');
     assert.equal(await el('measure-metric-select').inputValue(),'weight');

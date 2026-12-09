@@ -29,3 +29,5 @@ export async function confirmQuestion(page,label='确认'){
 export async function openSettings(page){const b=page.locator('#easy-open-settings');if(!await b.isVisible())await page.locator('#easy-person-menu').click();await b.click();}
 export async function choosePerson(page,id){const b=page.locator('#journal-profile button[data-profile-id="'+id+'"]');if(await b.isVisible()){await b.click();return;}if(await b.getAttribute('aria-pressed')==='true')return;await page.locator('#easy-person-avatar').click();assert.equal(await b.getAttribute('aria-pressed'),'true');}
 export async function leaveEntry(page){const finish=page.locator('#easy-finish-recording');if(await finish.isVisible())await finish.click();}
+
+export async function openLegacyNutrition(page){await leaveEntry(page);const entry=page.locator('#view-health');if(!await page.locator('#easy-settings-dialog').isVisible())await openSettings(page);const detail=entry.locator('xpath=..');if(await detail.getAttribute('open')===null)await detail.locator(':scope > summary').click();await entry.click();await page.locator('#journal-health').waitFor({state:'visible'});}

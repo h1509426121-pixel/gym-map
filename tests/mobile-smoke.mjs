@@ -1,7 +1,7 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {openSettings,choosePerson,leaveEntry,expand,selectValue,confirmQuestion} from './ui-driver.mjs';
+import {openSettings,choosePerson,leaveEntry,expand,selectValue,confirmQuestion,openLegacyNutrition} from './ui-driver.mjs';
 
 import {spawn} from 'node:child_process';
 const server=spawn('python3',['-m','http.server','8764','--bind','127.0.0.1','--directory','dist'],{stdio:'ignore'});
@@ -38,7 +38,7 @@ try{
  assert.equal(await el('view-journal').getAttribute('aria-pressed'),'true');
  assert.equal(await page.locator('h1').textContent(),'训练');
  assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
- assert.equal(await page.locator('.view-switch button').count(),3);
+ assert.equal(await page.locator('.view-switch button').count(),2);
  assert.equal(await el('easy-open-settings').isVisible(),false);
  assert.equal(await el('easy-person-menu').isVisible(),true);
  assert.equal(await el('easy-page-subtitle').textContent(),await page.evaluate(()=>{const plans=window.GymPlans,d=plans.localDate();return plans.shortDate(d)+' · '+plans.dayNames[plans.weekdayNumber(d)];}));
@@ -190,7 +190,7 @@ try{
  assert.match(await el('measure-feedback').textContent(),/已保存/);
  await leaveEntry(page);await el('view-journal').click();await el('view-plan').click();
  await el('journal-plan-panel').waitFor({state:'visible'});
- await leaveEntry(page);await openSettings(page);await el('view-health').locator('xpath=..').locator(':scope > summary').click();await el('view-health').click();
+ await openLegacyNutrition(page);
  await el('journal-health').waitFor({state:'visible'});
  assert.equal(await el('health-settings').getAttribute('open'),null);
  assert.equal(await el('health-birth-year').inputValue(),'');
