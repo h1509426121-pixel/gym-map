@@ -3,10 +3,16 @@
   const version=document.querySelector('meta[name="easy-pro-version"]')?.content||'unknown';
   // Once a requested version has loaded, subsequent launches use the fast cached path.
   try{const u=new URL(location.href);if(u.searchParams.get('epv')===version||u.searchParams.has('epfallback')){if(u.searchParams.get('epv')===version){u.searchParams.delete('epv');u.searchParams.delete('epforce');}u.searchParams.delete('epfallback');history.replaceState(history.state,'',u.href);}}catch{}
-  const key='easy-pro-convenience-v1';
+  const storage=window.GymRecordCore?.storageRegistry||{
+    training:'gym-map-training-v1',health:'gym-map-health-local-v1',healthPrefix:'gym-map-health-local-v1:',
+    convenience:'easy-pro-convenience-v1',trainingDrafts:'easy-pro-training-drafts-v1',
+    measureDrafts:'easy-pro-measure-drafts-v1',healthDrafts:'easy-pro-health-drafts-v1',
+    theme:'easy-pro-theme',measureMetric:'easy-pro-measure-metric-v1',haptic:'easy-pro-haptic',delight:'easy-pro-delight',
+    syncQueue:'gym-map-sync-queue-v1',
+    backupKeys:['gym-map-training-v1','gym-map-measurements-v1','gym-map-measurements-legacy-backup-v2','gym-map-measurements-migrated-v1','gym-map-health-local-v1','gym-map-selected-trainee','gym-map-sync-queue-v1','gym-map-sync-seq-v1','gym-map-sync-connected-v1','easy-pro-training-drafts-v1','easy-pro-measure-drafts-v1','easy-pro-health-drafts-v1','easy-pro-convenience-v1','easy-pro-theme','easy-pro-measure-metric-v1','easy-pro-haptic','easy-pro-delight'],
+  };
   try{const u=new URL(location.href);if(u.searchParams.has('eprecover')){u.searchParams.delete('eprecover');history.replaceState(history.state,'',u.href);}}catch{}
   const dialog=$('easy-settings-dialog');
-  const readPrefs=()=>{try{const p=JSON.parse(localStorage.getItem(key)||'{}');return p&&typeof p==='object'&&!Array.isArray(p)?p:{};}catch{return {};}};
   function showConnectivity(){
     const controlled=!!navigator.serviceWorker?.controller;
     $('easy-offline-label').textContent=(navigator.onLine?'网络在线':'网络离线')+' · '+(controlled?'快速启动缓存已启用':'离线启动尚未确认');
@@ -16,6 +22,11 @@
   for(const event of ['pointerdown','keydown','touchstart','scroll'])document.addEventListener(event,()=>{lastInteraction=Date.now();},{capture:true,passive:true});
   function notice(message,action=true){$('easy-update-message').textContent=message;$('easy-update-notice').hidden=false;$('easy-update-action').hidden=!action;}
   function clearNotice(){$('easy-update-notice').hidden=true;delete $('easy-person-menu').dataset.update;delete $('easy-open-settings').dataset.update;$('easy-open-settings').setAttribute('aria-label','软件设置与版本');}
+  let storageAlertKind='';
+  function showStorageAlert(kind,msg){storageAlertKind=kind;const box=$('easy-storage-notice'),label=$('easy-storage-message');if(label)label.textContent=msg;if(box)box.hidden=false;}
+  function clearStorageAlert(kind){if(kind&&storageAlertKind!==kind)return;storageAlertKind='';const box=$('easy-storage-notice');if(box)box.hidden=true;}
+  let applyTimer=null;
+  function syncApplyTimer(){if(available&&blockedTarget!==available){if(!applyTimer)applyTimer=setInterval(()=>{if(available&&safeToReload())void applyUpdate();else if(!available)syncApplyTimer();},3000);}else if(applyTimer){clearInterval(applyTimer);applyTimer=null;}}
   function safeToReload(){
     const active=document.activeElement;
     return document.visibilityState==='visible'&&navigator.onLine!==false&&
@@ -57,13 +68,14 @@
     try{
       const r=await fetch(noCacheUrl('version.json'),{cache:'no-store',signal:AbortSignal.timeout(8000)});
       if(!r.ok)throw Error('version');const info=await r.json();if(!validVersion(info.version))throw Error('version');
-      lastCheckResult='成功';if(info.version===version){available='';availableHash='';updateFailures=0;nextApplyAt=0;clearNotice();$('easy-reload').hidden=true;status.textContent=manual?'已是当前在线版本':'';return;}
+      lastCheckResult='成功';if(info.version===version){available='';availableHash='';updateFailures=0;nextApplyAt=0;syncApplyTimer();clearNotice();$('easy-reload').hidden=true;status.textContent=manual?'已是当前在线版本':'';return;}
       if(info.schema!==undefined&&info.schema!==1){lastCheckResult='数据结构不兼容';return;}
       if(info.sha256!==undefined&&!/^[a-f0-9]{64}$/.test(info.sha256)){lastCheckResult='清单格式异常';return;}
       if(available!==info.version){updateFailures=0;nextApplyAt=0;}available=info.version;availableHash=info.sha256||'';$('easy-open-settings').dataset.update='true';$('easy-open-settings').setAttribute('aria-label','设置：有新版本');
       status.textContent='发现在线版本 '+available+'，保存输入后可更新。';$('easy-reload').hidden=false;if(dialog.open)$('easy-about-panel').open=true;
       blockedTarget='';try{const c=await caches.open('easy-pro-recovery-v1'),r=await c.match(new URL('_ep-state',location.href).href),s=await r?.json();blockedTarget=s?.blocked||'';}catch{}
       if(blockedTarget===available){notice('新版 '+available+' 曾恢复失败 · 暂停自动更新');}else {$('easy-update-notice').hidden=true;$('easy-person-menu').dataset.update='true';}
+      syncApplyTimer();
       if(!manual)void applyUpdate();
     }catch{lastCheckResult='检查失败';status.textContent='暂时无法检查在线版本，当前功能不受影响。';}
     finally{checking=false;button.disabled=false;}
@@ -74,8 +86,8 @@
   window.addEventListener('pageshow',()=>void checkVersion());
   window.addEventListener('focus',()=>void checkVersion());
   startPolling();
-  setInterval(()=>{if(available&&safeToReload())void applyUpdate();},3000);
   $('easy-update-action').addEventListener('click',()=>void applyUpdate(true));
+  $('easy-storage-action')?.addEventListener('click',()=>{$('easy-open-settings').click();window.EasyViewport.reveal($('easy-backup-download'),$('easy-settings-scroll'),'start');});
   $('easy-open-settings').addEventListener('click',()=>{$('journal-person-switcher')?.close();showConnectivity();if(!dialog.open)dialog.showModal();$('easy-settings-scroll').scrollTop=0;});
   $('easy-sync-summary').addEventListener('click',()=>{$('easy-open-settings').click();window.EasyViewport.reveal($('journal-sync'),$('easy-settings-scroll'),'start');});
   $('easy-close-settings').addEventListener('click',()=>dialog.close());
@@ -87,87 +99,17 @@
   window.EasyInteraction.segment($('easy-training-tabs'));
   $('easy-check-update').addEventListener('click',()=>void checkVersion(true));
   $('easy-reload').addEventListener('click',()=>void applyUpdate(true));
-  function backupText(){
-    const allowed=new Set(['gym-map-training-v1','gym-map-measurements-v1','gym-map-measurements-legacy-backup-v2','gym-map-measurements-migrated-v1','gym-map-health-local-v1','gym-map-selected-trainee','gym-map-sync-queue-v1','gym-map-sync-seq-v1','gym-map-sync-connected-v1','easy-pro-training-drafts-v1','easy-pro-measure-drafts-v1','easy-pro-health-drafts-v1','easy-pro-theme',key]);
-    const values={};
-    for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&(allowed.has(k)||k.startsWith('gym-map-health-local-v1:')))values[k]=localStorage.getItem(k);}
-    return JSON.stringify({format:'easy-pro-device-backup',version:1,appVersion:version,createdAt:new Date().toISOString(),values},null,2);
-  }
+  function backupText(){return window.GymRecordCore.collectDeviceBackup(localStorage,version);}
   const hashText=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),b=>b.toString(16).padStart(2,'0')).join('');
   const canonicalValues=v=>JSON.stringify(Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])));
   async function checkedBackup(){const b=JSON.parse(backupText());b.schema=1;b.sha256=await hashText(canonicalValues(b.values));return JSON.stringify(b,null,2);}
   async function verifyBackup(text){if(typeof text!=='string'||text.length>12000000)throw Error('备份过大或格式不正确');const b=JSON.parse(text);if(!b||b.format!=='easy-pro-device-backup'||b.version!==1||!b.values||typeof b.values!=='object'||Array.isArray(b.values))throw Error('不是受支持的 Easy Pro 备份');if(b.schema!==undefined&&b.schema!==1)throw Error('备份数据结构版本不兼容');if(b.sha256!==undefined&&(!/^[a-f0-9]{64}$/.test(b.sha256)||await hashText(canonicalValues(b.values))!==b.sha256))throw Error('备份完整性校验失败，请使用原始文件');return b;}
   function revealBackup(text){const a=$('easy-backup-text');a.value=text;a.hidden=false;window.EasyViewport.focus(a);a.select();}
-  $('easy-backup-copy').addEventListener('click',async()=>{try{const text=await checkedBackup();try{await navigator.clipboard.writeText(text);try{localStorage.setItem('easy-pro-last-backup',new Date().toISOString());}catch{}$('easy-backup-status').textContent='本机备份已复制，请保存到自己的文件。';}catch{revealBackup(text);$('easy-backup-status').textContent='请长按复制下方文本。';}}catch{$('easy-backup-status').textContent='读取本机数据失败。';}});
-  $('easy-backup-download').addEventListener('click',async()=>{try{const text=await checkedBackup(),url=URL.createObjectURL(new Blob([text],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='Easy-Pro-backup-'+new Date().toISOString().slice(0,10)+'.json';dialog.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);revealBackup(text);$('easy-backup-status').textContent='已发起文件保存；若手机未出现下载，可复制下方文本。';}catch{$('easy-backup-status').textContent='生成备份失败。';}});
+  $('easy-backup-copy').addEventListener('click',async()=>{try{const text=await checkedBackup();try{await navigator.clipboard.writeText(text);try{localStorage.setItem('easy-pro-last-backup',new Date().toISOString());}catch{}$('easy-backup-status').textContent='本机备份已复制，请保存到自己的文件。';clearStorageAlert();}catch{revealBackup(text);$('easy-backup-status').textContent='请长按复制下方文本。';}}catch{$('easy-backup-status').textContent='读取本机数据失败。';}});
+  $('easy-backup-download').addEventListener('click',async()=>{try{const text=await checkedBackup(),url=URL.createObjectURL(new Blob([text],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='Easy-Pro-backup-'+new Date().toISOString().slice(0,10)+'.json';dialog.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);revealBackup(text);$('easy-backup-status').textContent='已发起文件保存；若手机未出现下载，可复制下方文本。';clearStorageAlert();}catch{$('easy-backup-status').textContent='生成备份失败。';}});
   // Non-destructive device-only restore. Never import cloud sequence, tombstones or sync queues.
-  const healthKey='gym-map-health-local-v1';
-  const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
-  const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
-  const safeKey=k=>typeof k==='string'&&k.length<=300&&!['__proto__','constructor','prototype'].includes(k);
-  const readJson=k=>{const raw=localStorage.getItem(k);return raw===null?null:JSON.parse(raw);};
   let restoreSource=null;
-  function planRestore(text){
-    if(typeof text!=='string'||text.length>12000000)throw Error('备份过大或格式不正确');
-    const b=JSON.parse(text);
-    if(!object(b)||b.format!=='easy-pro-device-backup'||b.version!==1||!object(b.values))throw Error('不是受支持的 Easy Pro 备份');
-    const values=b.values, changes=new Map();let skipped=0,healthCount=0,settingsCount=0,draftCount=0;
-    const incoming=k=>{const s=values[k];if(typeof s!=='string')throw Error('备份字段格式有误');return JSON.parse(s);};
-    const addMissing=(k,v)=>{if(localStorage.getItem(k)!==null||changes.has(k)){skipped++;return false;}changes.set(k,JSON.stringify(v));return true;};
-    const currentHealth=readJson(healthKey)??{};
-    if(!object(currentHealth))throw Error('本机健康数据异常，已停止');
-    function addHealth(kind,id,date,value){
-      if(!safeKey(id)||!id||!['day','profile','library'].includes(kind)||value===null||!object(value)&&!Array.isArray(value))return;
-      if(kind==='day'&&!/^\d{4}-\d{2}-\d{2}$/.test(date||''))return;
-      const base=own(currentHealth,id)?currentHealth[id]:null;
-      const hasLegacy=kind==='day'?object(base?.records)&&own(base.records,date):object(base)&&own(base,kind)&&base[kind]!=null;
-      if(hasLegacy){skipped++;return;}
-      const k=healthKey+':'+kind+':'+encodeURIComponent(id)+(kind==='day'?':'+date:'');
-      if(addMissing(k,value))healthCount++;
-    }
-    // Per-record storage takes precedence over old aggregate storage, including explicit null tombstones.
-    const modern=new Set();
-    for(const k of Object.keys(values)){
-      if(!k.startsWith(healthKey+':'))continue;
-      const [kind,encoded,date,...extra]=k.slice(healthKey.length+1).split(':');
-      if(extra.length||!encoded||!['day','profile','library'].includes(kind))continue;
-      const id=decodeURIComponent(encoded);modern.add(JSON.stringify([kind,id,date||'']));
-      addHealth(kind,id,date,incoming(k));
-    }
-    if(own(values,healthKey)){
-      const legacy=incoming(healthKey);if(!object(legacy))throw Error('旧健康备份格式有误');
-      for(const [id,entry] of Object.entries(legacy)){if(!object(entry)||!safeKey(id))continue;
-        for(const kind of ['profile','library'])if(!modern.has(JSON.stringify([kind,id,''])))addHealth(kind,id,'',entry[kind]);
-        if(object(entry.records))for(const [date,value] of Object.entries(entry.records))if(!modern.has(JSON.stringify(['day',id,date])))addHealth('day',id,date,value);
-      }
-    }
-    if(own(values,key)){
-      const source=incoming(key),current=readPrefs(),merged={...current};if(!object(source))throw Error('器械设置格式有误');
-      for(const [k,v] of Object.entries(source)){
-        let parts;try{parts=JSON.parse(k);}catch{continue;}
-        if(Array.isArray(parts)&&parts[0]==='weighing'&&parts.length===3&&parts.slice(1).every(safeKey)&&['total','plates','dumbbell','assisted','bar','body'].includes(v)){if(!own(current,k)){merged[k]=v;settingsCount++;}else skipped++;continue;}
-        if(!Array.isArray(parts)||parts[0]!=='setup'||parts.length!==3||!parts.slice(1).every(safeKey)||!object(v))continue;
-        if(own(current,k)){skipped++;continue;}
-        merged[k]={seat:typeof v.seat==='string'?v.seat.slice(0,32):'',backrest:typeof v.backrest==='string'?v.backrest.slice(0,64):''};settingsCount++;
-      }
-      if(settingsCount)changes.set(key,JSON.stringify(merged));
-    }
-    const dk='easy-pro-training-drafts-v1';
-    if(own(values,dk)){
-      const source=incoming(dk),current=readJson(dk)??[];if(!Array.isArray(source)||!Array.isArray(current))throw Error('草稿格式有误');
-      const merged=new Map(current);for(const row of source){if(!Array.isArray(row)||row.length!==2||!safeKey(row[0])||!object(row[1]))continue;if(merged.has(row[0])){skipped++;continue;}const d=row[1];merged.set(row[0],Object.fromEntries(['mode','weight','reps','rir'].filter(k=>typeof d[k]==='string'&&d[k].length<=80).map(k=>[k,d[k]])));draftCount++;}
-      if(draftCount)changes.set(dk,JSON.stringify([...merged]));
-    }
-    const md='easy-pro-measure-drafts-v1';
-    if(own(values,md)){const source=incoming(md),current=readJson(md)??[];if(!Array.isArray(source)||!Array.isArray(current))throw Error('身体草稿格式有误');const merged=new Map(current);let added=0;for(const row of source){if(!Array.isArray(row)||row.length!==2||!safeKey(row[0])||!object(row[1])||!object(row[1].values)||JSON.stringify(row[1]).length>6000||merged.has(row[0]))continue;merged.set(row[0],row[1]);added++;}if(added){changes.set(md,JSON.stringify([...merged]));draftCount+=added;}}
-    const hd='easy-pro-health-drafts-v1';
-    if(own(values,hd)){const source=incoming(hd),current=readJson(hd)??{},merged={...current};if(!object(source)||!object(current))throw Error('健康草稿格式有误');let added=0;for(const group of ['manual','food','profile','sleep']){const rows=source[group],present=current[group]??[];if(!Array.isArray(rows)||!Array.isArray(present))continue;const map=new Map(present);for(const row of rows){if(!Array.isArray(row)||row.length!==2||!safeKey(row[0])||!row[1]||typeof row[1]!=='object'||JSON.stringify(row[1]).length>6000)continue;if(map.has(row[0])){skipped++;continue;}if(map.size>=40){skipped++;continue;}map.set(row[0],row[1]);added++;}merged[group]=[...map];}if(added){changes.set(hd,JSON.stringify(merged));draftCount+=added;}}
-    if(own(values,'easy-pro-theme')&&['light','dark','system'].includes(values['easy-pro-theme'])&&localStorage.getItem('easy-pro-theme')===null)changes.set('easy-pro-theme',values['easy-pro-theme']);
-    let training=0,pending=0;
-    if(own(values,'gym-map-training-v1')){const d=incoming('gym-map-training-v1');if(!object(d))throw Error('训练备份格式有误');training=Array.isArray(d.sets)?d.sets.length:0;pending=object(d._syncOutbox)?Object.keys(d._syncOutbox).length:0;}
-    if(own(values,'gym-map-sync-queue-v1')){const q=incoming('gym-map-sync-queue-v1');if(object(q))pending+=Object.keys(q).length;}
-    return {changes,healthCount,settingsCount,draftCount,skipped,training,pending};
-  }
+  const planRestore=text=>window.GymRecordCore.planDeviceRestore(text,k=>localStorage.getItem(k));
   function describeRestore(p){return '可补充健康 '+p.healthCount+' 项、器械/偏好 '+p.settingsCount+' 项、训练草稿 '+p.draftCount+' 项；跳过已有 '+p.skipped+' 项。备份含 '+p.training+' 组训练、'+p.pending+' 项待同步操作，仅供核对，不会自动上传。';}
   $('easy-restore-file').addEventListener('change',async()=>{const file=$('easy-restore-file').files?.[0];if(!file)return;try{if(file.size>12000000)throw Error('文件过大');$('easy-restore-input').value=await file.text();restoreSource=null;$('easy-restore-apply').hidden=true;$('easy-restore-status').textContent='文件已读取，请检查。';}catch(e){$('easy-restore-status').textContent=e.message;}});
   $('easy-restore-input').addEventListener('input',()=>{restoreSource=null;$('easy-restore-apply').hidden=true;$('easy-restore-pending').hidden=true;});
@@ -189,7 +131,7 @@
     try{const b=await verifyBackup(restoreSource),d=JSON.parse(b.values['gym-map-training-v1']||'{}'),q=JSON.parse(b.values['gym-map-sync-queue-v1']||'{}');const pending={...q,...d._syncOutbox};const current=JSON.parse(localStorage.getItem('gym-map-training-v1')||'{}'),sets=new Map((current.sets||[]).map(s=>[s.id,s]));const rows=Object.entries(pending).map(([k,op])=>({key:k,kind:op.kind,item_id:op.item_id,deleted:!!op.deleted,localComparison:op.kind==='set'?(sets.has(op.item_id)?'当前本机存在同ID':'当前本机无同ID，仍需核对云端'):'需核对',payload:op.deleted?null:op.payload}));revealBackup(JSON.stringify({format:'easy-pro-pending-review',createdAt:new Date().toISOString(),warning:'对账材料，不是恢复文件；未核实云端，不要批量上传',rows},null,2));$('easy-restore-status').textContent='已生成本机对账材料，可复制留存；没有发送或覆盖任何云端记录。';}catch(e){$('easy-restore-status').textContent='对账材料生成失败：'+e.message;}
   });
   // Rolling local snapshots are a secondary copy, not a replacement for the authoritative store or an off-device backup.
-  let snapshotDbPromise=null,snapshotBusy=false,snapshotLast=0,snapshotHash='';
+  let snapshotDbPromise=null,snapshotBusy=false,snapshotLast=0,snapshotHash='',snapshotFailures=0;
   function snapshotDb(){
     if(snapshotDbPromise)return snapshotDbPromise;
     snapshotDbPromise=new Promise((resolve,reject)=>{if(!window.indexedDB){reject(Error('不支持 IndexedDB'));return;}const req=indexedDB.open('easy-pro-device-snapshots-v1',1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('snapshots'))req.result.createObjectStore('snapshots',{keyPath:'id'});};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);req.onblocked=()=>reject(Error('快照存储被占用'));}).catch(e=>{snapshotDbPromise=null;throw e;});
@@ -208,12 +150,12 @@
       const raw=localStorage.getItem('gym-map-training-v1');if(raw!==null){const d=JSON.parse(raw);if(!Array.isArray(d.profiles)||!Array.isArray(d.sets)||!Array.isArray(d.movements)||d._schemaVersion!==undefined&&d._schemaVersion!==1)throw Error('当前训练数据格式异常');}
       const text=await checkedBackup(),b=JSON.parse(text),size=new TextEncoder().encode(text).length;if(size>12000000)throw Error('备份过大');
       const rows=await snapshots(),now=Date.now();
-      if(!force&&rows.length&&now-Date.parse(rows[0].createdAt)<3600000){snapshotLast=Date.parse(rows[0].createdAt);return;}
-      if(rows.some(r=>r.sha256===b.sha256)){snapshotLast=now;if(force)await refreshSnapshots();return;}
+      if(!force&&rows.length&&now-Date.parse(rows[0].createdAt)<3600000){snapshotLast=Date.parse(rows[0].createdAt);snapshotFailures=0;clearStorageAlert('snapshot');return;}
+      if(rows.some(r=>r.sha256===b.sha256)){snapshotLast=now;snapshotFailures=0;clearStorageAlert('snapshot');if(force)await refreshSnapshots();return;}
       const db=await snapshotDb(),id=crypto.randomUUID(),createdAt=new Date().toISOString();
       await new Promise((resolve,reject)=>{const tx=db.transaction('snapshots','readwrite'),store=tx.objectStore('snapshots');store.put({id,createdAt,sha256:b.sha256,size,text});let total=size;for(let i=0;i<rows.length;i++){total+=rows[i].size;if(i>=6||total>28000000)store.delete(rows[i].id);}tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('快照写入取消'));});
-      snapshotLast=now;snapshotHash=b.sha256;await refreshSnapshots();
-    }catch(e){$('easy-snapshot-status').textContent='未生成快照：'+(e.message||'存储不可用')+'；旧快照保留。';}
+      snapshotLast=now;snapshotHash=b.sha256;snapshotFailures=0;clearStorageAlert('snapshot');await refreshSnapshots();
+    }catch(e){snapshotFailures++;$('easy-snapshot-status').textContent='未生成快照：'+(e.message||'存储不可用')+'；旧快照保留。';if(snapshotFailures>=2)showStorageAlert('snapshot','本机快照连续失败，请导出独立备份。');}
     finally{snapshotBusy=false;}
   }
   $('easy-snapshot-panel').addEventListener('toggle',()=>{if($('easy-snapshot-panel').open)void refreshSnapshots();});
@@ -223,7 +165,7 @@
   $('easy-snapshot-copy').addEventListener('click',async()=>{try{const text=await selectedSnapshot();try{await navigator.clipboard.writeText(text);$('easy-snapshot-status').textContent='快照已复制，请保存到设备外部。';}catch{revealBackup(text);}}catch{$('easy-snapshot-status').textContent='快照无法通过校验。';}});
   setTimeout(()=>void createSnapshot(),5000);setInterval(()=>void createSnapshot(),300000);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void createSnapshot();});
-  window.addEventListener('easy-storage-warning',()=>{$('easy-backup-status').textContent='草稿未能写入本机存储，请保留当前页面并尽快备份。';});
+  window.addEventListener('easy-storage-warning',()=>{$('easy-backup-status').textContent='草稿未能写入本机存储，请保留当前页面并尽快备份。';showStorageAlert('storage','本机存储写入受限，请保留当前页面并导出备份。');});
   const trashPanel=$('easy-trash-panel');
   function renderTrash(){const list=$('easy-trash-list');list.replaceChildren();const rows=window.GymJournal?.trashList()||[];if(!rows.length){list.textContent='暂无可恢复训练组';return;}for(const x of rows){const item=document.createElement('div'),label=document.createElement('p'),btn=document.createElement('button');item.className='easy-trash-row';label.textContent=x.day+' · '+x.person+' · '+x.name+' · '+(x.weight??'—')+' kg × '+(x.reps??'—');btn.type='button';btn.className='journal-quiet';btn.textContent='恢复';btn.addEventListener('click',async()=>{if(!await window.EasyInteraction.confirm('恢复此训练组为一条新记录？'))return;btn.disabled=true;const ok=await window.GymJournal.restoreTrash(x.id);$('easy-trash-status').textContent=ok?'已恢复并进入正常同步队列。':'无法恢复，请核对原人员和动作。';renderTrash();});item.append(label,btn);list.append(item);}}
   trashPanel.addEventListener('toggle',()=>{if(trashPanel.open)renderTrash();});

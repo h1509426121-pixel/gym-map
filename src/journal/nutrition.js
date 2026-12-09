@@ -1,6 +1,6 @@
     const health = (() => {
       const root = get('health');
-      const key = 'gym-map-health-local-v1';
+      const key = storageReg.health;
       const metrics = [
         ['energy','热量','kcal',10000,.1],['protein','蛋白质','g',1000,.1],
         ['carb','碳水','g',1500,.1],['fat','脂肪','g',1000,.1],
@@ -80,7 +80,7 @@
       const nutritionSettings=node('details','ep-nutrition-settings');nutritionSettings.id='health-nutrition-settings';nutritionSettings.append(node('summary',null,'营养设置'),el('settings'),el('manual-details'));root.append(nutritionSettings);
       let active = '', healthDate = localDate(), state = {}, current = null, storageOk = true, waterUndo = null, lastToday='', mealUndo=null, editingFood=null;
       const waterUndos=new Map(),mealUndos=new Map();let quantityByUnit={},lastFoodUnit='100g';
-      const healthDraftKey='easy-pro-health-drafts-v1';
+      const healthDraftKey=storageReg.healthDrafts;
       let savedDrafts={};try{savedDrafts=JSON.parse(localStorage.getItem(healthDraftKey)||'{}')||{};}catch{}
       let draftMaps=null;
       function persistHealthDrafts(){if(!draftMaps)return;try{localStorage.setItem(healthDraftKey,JSON.stringify(Object.fromEntries(Object.entries(draftMaps).map(([k,v])=>[k,[...v]]))));}catch{window.dispatchEvent(new Event('easy-storage-warning'));}}

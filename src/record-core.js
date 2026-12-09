@@ -175,5 +175,120 @@
     if(allowed.some(id=>Array.isArray(ctx.alternatives)&&ctx.alternatives.includes(id)))return 'alternative';
     return 'unrelated';
   }
-  window.GymRecordCore=Object.freeze({equipmentRelation,growthEligible,growthKey,growthDelta,growthSummary,delightMilestones,sportContext,sportDraftKey,sportContextError,writeSport,shouldSyncPassively,validDate,context,draftKey,recordError,setOperation,writeSet,readDraftRows,trainingProgress,navigationModel,mealProjection,mealChange,manualNutrition,sameContext,isPlanVersion,planEntryType});
+  const storageRegistry=Object.freeze({
+    training:'gym-map-training-v1',
+    measurements:'gym-map-measurements-v1',
+    measurementsLegacyBackup:'gym-map-measurements-legacy-backup-v2',
+    measurementsMigrated:'gym-map-measurements-migrated-v1',
+    health:'gym-map-health-local-v1',
+    healthPrefix:'gym-map-health-local-v1:',
+    selectedTrainee:'gym-map-selected-trainee',
+    syncQueue:'gym-map-sync-queue-v1',
+    syncSeq:'gym-map-sync-seq-v1',
+    syncConnected:'gym-map-sync-connected-v1',
+    trainingDrafts:'easy-pro-training-drafts-v1',
+    measureDrafts:'easy-pro-measure-drafts-v1',
+    healthDrafts:'easy-pro-health-drafts-v1',
+    convenience:'easy-pro-convenience-v1',
+    theme:'easy-pro-theme',
+    measureMetric:'easy-pro-measure-metric-v1',
+    haptic:'easy-pro-haptic',
+    delight:'easy-pro-delight',
+    backupKeys:Object.freeze([
+      'gym-map-training-v1',
+      'gym-map-measurements-v1',
+      'gym-map-measurements-legacy-backup-v2',
+      'gym-map-measurements-migrated-v1',
+      'gym-map-health-local-v1',
+      'gym-map-selected-trainee',
+      'gym-map-sync-queue-v1',
+      'gym-map-sync-seq-v1',
+      'gym-map-sync-connected-v1',
+      'easy-pro-training-drafts-v1',
+      'easy-pro-measure-drafts-v1',
+      'easy-pro-health-drafts-v1',
+      'easy-pro-convenience-v1',
+      'easy-pro-theme',
+      'easy-pro-measure-metric-v1',
+      'easy-pro-haptic',
+      'easy-pro-delight',
+    ]),
+  });
+  function sportOperation(sport,deleted=false){const itemId=sport.id?.startsWith('sport:')?sport.id:`sport:${sport.id}`;return deleted?{kind:'activity',item_id:itemId,deleted:true}:{kind:'activity',item_id:itemId,deleted:false,payload:{...sport,entryType:'sport'}};}
+  function bodyOperation(stat,deleted=false){const itemId=`body:${stat.profileId}:${stat.day}`;return deleted?{kind:'activity',item_id:itemId,deleted:true}:{kind:'activity',item_id:itemId,deleted:false,payload:{...stat,entryType:'body'}};}
+  function collectDeviceBackup(storage,appVersion){
+    const allowed=new Set(storageRegistry.backupKeys),values={};
+    for(let i=0;i<storage.length;i++){const k=storage.key(i);if(k&&(allowed.has(k)||k.startsWith(storageRegistry.healthPrefix)))values[k]=storage.getItem(k);}
+    return JSON.stringify({format:'easy-pro-device-backup',version:1,appVersion,createdAt:new Date().toISOString(),values},null,2);
+  }
+  function planDeviceRestore(text,getLocal){
+    const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v),own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+    const safeKey=k=>typeof k==='string'&&k.length<=300&&!['__proto__','constructor','prototype'].includes(k);
+    const readJson=k=>{const raw=getLocal(k);return raw===null||raw===undefined?null:JSON.parse(raw);};
+    const healthKey=storageRegistry.health,key=storageRegistry.convenience;
+    const weightModes=new Set(['total','plates','dumbbell','assisted','bar','body']),metricKeys=new Set(['weight','bodyFat','skeletalMuscle','chest','waist','hips']);
+    if(typeof text!=='string'||text.length>12000000)throw Error('备份过大或格式不正确');
+    const b=JSON.parse(text);
+    if(!object(b)||b.format!=='easy-pro-device-backup'||b.version!==1||!object(b.values))throw Error('不是受支持的 Easy Pro 备份');
+    const values=b.values,changes=new Map();let skipped=0,healthCount=0,settingsCount=0,draftCount=0;
+    const incoming=k=>{const s=values[k];if(typeof s!=='string')throw Error('备份字段格式有误');return JSON.parse(s);};
+    const addMissing=(k,v)=>{const existing=getLocal(k);if((existing!==null&&existing!==undefined)||changes.has(k)){skipped++;return false;}changes.set(k,JSON.stringify(v));return true;};
+    const currentHealth=readJson(healthKey)??{};
+    if(!object(currentHealth))throw Error('本机健康数据异常，已停止');
+    function addHealth(kind,id,date,value){
+      if(!safeKey(id)||!id||!['day','profile','library'].includes(kind)||value===null||!object(value)&&!Array.isArray(value))return;
+      if(kind==='day'&&!/^\d{4}-\d{2}-\d{2}$/.test(date||''))return;
+      const base=own(currentHealth,id)?currentHealth[id]:null;
+      const hasLegacy=kind==='day'?object(base?.records)&&own(base.records,date):object(base)&&own(base,kind)&&base[kind]!=null;
+      if(hasLegacy){skipped++;return;}
+      const k=healthKey+':'+kind+':'+encodeURIComponent(id)+(kind==='day'?':'+date:'');
+      if(addMissing(k,value))healthCount++;
+    }
+    const modern=new Set();
+    for(const k of Object.keys(values)){
+      if(!k.startsWith(healthKey+':'))continue;
+      const [kind,encoded,date,...extra]=k.slice(healthKey.length+1).split(':');
+      if(extra.length||!encoded||!['day','profile','library'].includes(kind))continue;
+      const id=decodeURIComponent(encoded);modern.add(JSON.stringify([kind,id,date||'']));
+      addHealth(kind,id,date,incoming(k));
+    }
+    if(own(values,healthKey)){
+      const legacy=incoming(healthKey);if(!object(legacy))throw Error('旧健康备份格式有误');
+      for(const [id,entry] of Object.entries(legacy)){if(!object(entry)||!safeKey(id))continue;
+        for(const kind of ['profile','library'])if(!modern.has(JSON.stringify([kind,id,''])))addHealth(kind,id,'',entry[kind]);
+        if(object(entry.records))for(const [date,value] of Object.entries(entry.records))if(!modern.has(JSON.stringify(['day',id,date])))addHealth('day',id,date,value);
+      }
+    }
+    if(own(values,key)){
+      const source=incoming(key),current=readJson(key)??{},merged=object(current)?{...current}:{};if(!object(source))throw Error('器械设置格式有误');
+      let convenienceAdded=0;
+      for(const [k,v] of Object.entries(source)){
+        let parts;try{parts=JSON.parse(k);}catch{continue;}
+        if(Array.isArray(parts)&&parts[0]==='weighing'&&parts.length===3&&parts.slice(1).every(safeKey)&&weightModes.has(v)){if(!own(current,k)){merged[k]=v;settingsCount++;convenienceAdded++;}else skipped++;continue;}
+        if(Array.isArray(parts)&&parts[0]==='setup'&&parts.length===3&&parts.slice(1).every(safeKey)&&object(v)){if(own(current,k)){skipped++;continue;}merged[k]={seat:typeof v.seat==='string'?v.seat.slice(0,32):'',backrest:typeof v.backrest==='string'?v.backrest.slice(0,64):''};settingsCount++;convenienceAdded++;continue;}
+        if(Array.isArray(parts)&&parts[0]==='water-capacity'&&parts.length===2&&parts[1]&&safeKey(parts[1])&&(v===null||(Number.isInteger(v)&&v>=1&&v<=2000))){if(v===null)continue;if(!own(current,k)){merged[k]=v;settingsCount++;convenienceAdded++;}else skipped++;continue;}
+        if(Array.isArray(parts)&&parts[0]==='weight-step'&&parts.length===3&&parts[1]&&parts.slice(1).every(safeKey)&&weightModes.has(parts[2])&&(v===null||(typeof v==='number'&&Number.isFinite(v)&&v>=0.01&&v<=100))){if(v===null)continue;if(!own(current,k)){merged[k]=v;settingsCount++;convenienceAdded++;}else skipped++;continue;}
+      }
+      if(convenienceAdded)changes.set(key,JSON.stringify(merged));
+    }
+    const dk=storageRegistry.trainingDrafts;
+    if(own(values,dk)){
+      const source=incoming(dk),current=readJson(dk)??[];if(!Array.isArray(source)||!Array.isArray(current))throw Error('草稿格式有误');
+      const merged=new Map(current);for(const row of source){if(!Array.isArray(row)||row.length!==2||!safeKey(row[0])||!object(row[1]))continue;if(merged.has(row[0])){skipped++;continue;}const d=row[1];let parts=null;try{parts=JSON.parse(row[0]);}catch{}const isSport=Array.isArray(parts)&&parts[2]==='sport-v1'&&parts.length===6;const fields=isSport?['sport-name','sport-duration','sport-intensity','sport-note']:['mode','weight','reps'];const limit=isSport?160:80;merged.set(row[0],Object.fromEntries(fields.filter(f=>typeof d[f]==='string'&&d[f].length<=limit).map(f=>[f,d[f]])));draftCount++;}
+      if(draftCount)changes.set(dk,JSON.stringify([...merged]));
+    }
+    const md=storageRegistry.measureDrafts;
+    if(own(values,md)){const source=incoming(md),current=readJson(md)??[];if(!Array.isArray(source)||!Array.isArray(current))throw Error('身体草稿格式有误');const merged=new Map(current);let added=0;for(const row of source){if(!Array.isArray(row)||row.length!==2||!safeKey(row[0])||!object(row[1])||!object(row[1].values)||JSON.stringify(row[1]).length>6000||merged.has(row[0]))continue;merged.set(row[0],row[1]);added++;}if(added){changes.set(md,JSON.stringify([...merged]));draftCount+=added;}}
+    const hd=storageRegistry.healthDrafts;
+    if(own(values,hd)){const source=incoming(hd),current=readJson(hd)??{},merged={...current};if(!object(source)||!object(current))throw Error('健康草稿格式有误');let added=0;for(const group of ['manual','food','profile','sleep']){const rows=source[group],present=current[group]??[];if(!Array.isArray(rows)||!Array.isArray(present))continue;const map=new Map(present);for(const row of rows){if(!Array.isArray(row)||row.length!==2||!safeKey(row[0])||!row[1]||typeof row[1]!=='object'||JSON.stringify(row[1]).length>6000)continue;if(map.has(row[0])){skipped++;continue;}if(map.size>=40){skipped++;continue;}map.set(row[0],row[1]);added++;}merged[group]=[...map];}if(added){changes.set(hd,JSON.stringify(merged));draftCount+=added;}}
+    const mmk=storageRegistry.measureMetric;
+    if(own(values,mmk)){const source=incoming(mmk),current=readJson(mmk)??{};if(!object(source)||!object(current))throw Error('指标偏好格式有误');const merged={...current};let added=0;for(const [id,val] of Object.entries(source)){if(!id||!safeKey(id)||!metricKeys.has(val))continue;if(own(current,id))skipped++;else{merged[id]=val;added++;settingsCount++;}}if(added)changes.set(mmk,JSON.stringify(merged));}
+    if(own(values,storageRegistry.theme)&&['light','dark','system'].includes(values[storageRegistry.theme])){const cur=getLocal(storageRegistry.theme);if(cur===null||cur===undefined){changes.set(storageRegistry.theme,values[storageRegistry.theme]);settingsCount++;}else skipped++;}
+    for(const pk of [storageRegistry.haptic,storageRegistry.delight])if(own(values,pk)&&['on','off'].includes(values[pk])){const cur=getLocal(pk);if(cur===null||cur===undefined){changes.set(pk,values[pk]);settingsCount++;}else skipped++;}
+    let training=0,pending=0;
+    if(own(values,storageRegistry.training)){const d=incoming(storageRegistry.training);if(!object(d))throw Error('训练备份格式有误');training=Array.isArray(d.sets)?d.sets.length:0;pending=object(d._syncOutbox)?Object.keys(d._syncOutbox).length:0;}
+    if(own(values,storageRegistry.syncQueue)){const q=incoming(storageRegistry.syncQueue);if(object(q))pending+=Object.keys(q).length;}
+    return {changes,healthCount,settingsCount,draftCount,skipped,training,pending};
+  }
+  window.GymRecordCore=Object.freeze({equipmentRelation,growthEligible,growthKey,growthDelta,growthSummary,delightMilestones,sportContext,sportDraftKey,sportContextError,writeSport,shouldSyncPassively,validDate,context,draftKey,recordError,setOperation,sportOperation,bodyOperation,writeSet,readDraftRows,trainingProgress,navigationModel,mealProjection,mealChange,manualNutrition,sameContext,isPlanVersion,planEntryType,storageRegistry,collectDeviceBackup,planDeviceRestore});
 })();
