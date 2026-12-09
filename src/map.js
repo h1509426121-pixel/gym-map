@@ -3,8 +3,7 @@
 
   // Geometry is in world units; labels are in CSS pixels.
   const MAP_STYLE=Object.freeze({margin:6,nearWidth:116,stationWidth:48,tapSlop:7,maxZoom:20});
-  // A station always owns its name and code, even at fit-to-floor scale.
-  // Fit both lines into the station footprint rather than suppressing stations.
+  // Legacy typography helper for compatibility; live labels use name-only layout.
   function stationTypography(width,height,nameUnits,codeUnits,maxName=14,maxCode=12,inline=false){
     const pad=Math.min(4,width*.07,height*.09),w=Math.max(.01,width-2*pad),h=Math.max(.01,height-2*pad);
     const n=Math.max(.1,nameUnits),c=Math.max(.1,codeUnits);
@@ -31,7 +30,11 @@
   function levelFor(scale,typicalWidth=100){const px=scale*typicalWidth;return px>=MAP_STYLE.nearWidth?'near':px>=MAP_STYLE.stationWidth?'browse':'overview';}
   // Phone-first schematic: presentation geometry only, never persisted to training history.
   const PORTRAIT_FLOOR=Object.freeze({width:390,height:592});
-  const PORTRAIT_STATIONS=Object.freeze(Object.fromEntries([["eq-09",8,8,28,74,"腹部","举腿"],["eq-08",39,8,27,74,"胸托","划船"],["eq-07",69,8,27,74,"二头","弯举"],["eq-12",99,8,26,74,"提踵"],["eq-03d",128,8,26,149,"绳索","引体"],["eq-13",157,8,25,74,"胸托","划船"],["eq-14",185,8,25,74,"辅助","引体"],["eq-15",225,8,24,74,"坐姿","腿弯","举"],["eq-17",252,8,24,74,"坐姿","推胸"],["eq-21",279,8,24,74,"内收","外展"],["eq-22",306,8,24,74,"分动","下拉"],["eq-24",333,8,24,74,"宽握","下拉"],["eq-25",360,8,24,74,"T杠","划船"],["eq-10",8,87,30,70,"红色","推胸"],["eq-10b",41,87,29,70,"挂片","划船"],["eq-11",73,87,29,70,"推肩"],["eq-41",8,178,31,108,"俯卧","腿弯","举"],["eq-42",42,178,31,108,"胸托","划船"],["eq-43",76,178,31,108,"坐姿","推胸"],["eq-02",110,178,29,108,"过顶","臂屈","伸"],["eq-03",142,178,68,27,"综合训练器"],["eq-03b",142,208,32,37,"绳索","划船"],["eq-03a-2",178,208,32,37,"高位","下拉"],["eq-03a-1",160,249,32,37,"高位","下拉"],["eq-16",225,178,30,108,"臀桥"],["eq-18",258,178,30,108,"臀部","深蹲"],["eq-23",291,178,30,108,"前置","下拉"],["eq-26",324,178,29,108,"臀部","推蹬"],["eq-27",356,178,28,108,"绳索","划船"],["eq-20",42,308,31,93,"龙门","架"],["eq-01",76,308,31,93,"分动","下拉"],["eq-04",110,308,31,93,"站姿","侧平","举"],["eq-05",144,308,31,93,"夹胸","飞鸟"],["eq-06",178,308,32,93,"坐姿","侧平","举"],["eq-38",225,308,21,93,"腰带","深蹲"],["eq-37",249,308,21,93,"哈克","深蹲"],["eq-35",273,308,21,93,"挂片","夹胸"],["eq-34",297,308,21,93,"坐姿","推胸"],["eq-29",321,308,21,93,"室内","卧推"],["eq-r01",345,308,16,93,"杠铃","杆"],["eq-28",364,308,20,93,"靠墙","卧推"],["eq-33a",225,423,34,54,"平板凳"],["eq-33b",262,423,34,54,"牧师凳"],["eq-33c",299,423,36,54,"调节凳"],["eq-36",197,489,30,91,"二头","弯举"],["eq-31",230,516,75,64,"哑铃区"],["eq-32",308,489,24,91,"固定","杠铃"],["eq-30b",335,489,23,91,"史密","斯架"],["eq-30a",361,489,23,91,"史密","斯架"]].map(([id,x,y,width,height,...lines])=>[id,Object.freeze({bounds:Object.freeze({x,y,width,height}),lines:Object.freeze(lines)})])));
+  const PORTRAIT_STATIONS=Object.freeze(Object.fromEntries([["eq-09",8,8,28,74,"腹部","举腿"],["eq-08",39,8,27,74,"胸托","划船"],["eq-07",69,8,27,74,"二头","弯举"],["eq-12",99,8,26,74,"提踵"],["eq-03d",128,8,26,149,"绳索","引体"],["eq-13",157,8,25,74,"胸托","划船"],["eq-14",185,8,25,74,"辅助","引体"],["eq-15",225,8,24,74,"坐姿","腿弯举"],["eq-17",252,8,24,74,"坐姿","推胸"],["eq-21",279,8,24,74,"内收","外展"],["eq-22",306,8,24,74,"分动","下拉"],["eq-24",333,8,24,74,"宽握","下拉"],["eq-25",360,8,24,74,"T杠","划船"],["eq-10",8,87,30,70,"红色","推胸"],["eq-10b",41,87,29,70,"挂片","划船"],["eq-11",73,87,29,70,"推肩"],["eq-41",8,178,31,108,"俯卧","腿弯举"],["eq-42",42,178,31,108,"胸托","划船"],["eq-43",76,178,31,108,"坐姿","推胸"],["eq-02",110,178,29,108,"过顶","臂屈伸"],["eq-03",142,178,68,27,"综合训练器"],["eq-03b",142,208,32,37,"绳索","划船"],["eq-03a-2",178,208,32,37,"高位","下拉"],["eq-03a-1",160,249,32,37,"高位","下拉"],["eq-16",225,178,30,108,"臀桥"],["eq-18",258,178,30,108,"臀部","深蹲"],["eq-23",291,178,30,108,"前置","下拉"],["eq-26",324,178,29,108,"臀部","推蹬"],["eq-27",356,178,28,108,"绳索","划船"],["eq-20",42,308,31,93,"龙门架"],["eq-01",76,308,31,93,"分动","下拉"],["eq-04",110,308,31,93,"站姿","侧平举"],["eq-05",144,308,31,93,"夹胸","飞鸟"],["eq-06",178,308,32,93,"坐姿","侧平举"],["eq-38",225,308,21,93,"腰带","深蹲"],["eq-37",249,308,21,93,"哈克","深蹲"],["eq-35",273,308,21,93,"挂片","夹胸"],["eq-34",297,308,21,93,"坐姿","推胸"],["eq-29",321,308,21,93,"室内","卧推"],["eq-r01",345,308,16,93,"杠铃","杆"],["eq-28",364,308,20,93,"靠墙","卧推"],["eq-33a",225,423,34,54,"平板凳"],["eq-33b",262,423,34,54,"牧师凳"],["eq-33c",299,423,36,54,"调节凳"],["eq-36",197,489,30,91,"二头","弯举"],["eq-31",230,516,75,64,"哑铃区"],["eq-32",308,489,24,91,"固定","杠铃"],["eq-30b",335,489,23,91,"史密","斯架"],["eq-30a",361,489,23,91,"史密","斯架"]].map(([id,x,y,width,height,...lines])=>[id,Object.freeze({bounds:Object.freeze({x,y,width,height}),lines:Object.freeze(lines)})])));
+  const MAP_PRESENTATION=Object.freeze({'eq-33a':'on-demand','eq-33b':'on-demand','eq-33c':'on-demand','eq-30a':'smith','eq-30b':'smith','eq-r01':'bar-rack','eq-32':'fixed-bar'});
+  const presentationType=id=>MAP_PRESENTATION[id]||'label';
+  const stationVisible=(id,requested=false)=>presentationType(id)!=='on-demand'||requested;
+  function nameTypography(width,height,lineUnits,maxName){const pad=Math.min(2,width*.08,height*.08);return Math.max(.01,Math.min(maxName,(width-2*pad)/Math.max(.1,...lineUnits),(height-2*pad)/(lineUnits.length*1.25)));}
   function portraitStation(item){const p=PORTRAIT_STATIONS[item.id];return p?{...item,bounds:p.bounds,subBounds:undefined}:item;}
   function stationNameLines(id){return PORTRAIT_STATIONS[id]?.lines||[];}
   function hitStation(items,point,scale,slop=5){
@@ -70,6 +73,8 @@
   let mapRecordDay = '';
   let switchContext=null, switchReturn=null;
   let mapIntent='browse',browseState=null;
+  const isTodayLocate=()=>mapIntent==='locate'&&(!mapRecordDay||mapRecordDay===training.today());
+  const sameNameCount=item=>equipment.filter(e=>GymCatalog.displayName(e)===GymCatalog.displayName(item)).length;
   const suggestions=byId('map-suggestions');
   const station=item=>({id:item.id,category:item.category,moves:movesFor.get(item.id).map(m=>m.id)});
   const relation=(item,moveId,ctx=switchReturn)=>training.relation(ctx,station(item),moveId);
@@ -80,28 +85,34 @@
     return fresh&&fresh.profileId===ctx.profileId?fresh:null;
   }
   function renderSuggestions(){
-    const model=active&&mapIntent==='browse'&&!mapRecordDay&&details.hidden?training.suggestions():{items:[]};
+    const model=active&&isTodayLocate()?training.suggestions():{items:[]};
     pendingIds=new Set((model.pendingIds||[]));
-    const visible=model.title==='今日待练'?model.items.slice(0,1):[];
+    const visible=details.hidden&&model.title==='今日待练'?model.items.slice(0,1):[];
     suggestions.hidden=!visible.length;
     syncVisualStates();
-    const signature=JSON.stringify(model);if(suggestions.dataset.signature===signature)return;
+    const signature=JSON.stringify({model,visible});if(suggestions.dataset.signature===signature)return;
     suggestions.dataset.signature=signature;suggestions.replaceChildren();
     if(suggestions.hidden)return;
     const title=document.createElement('h3');title.textContent='下一项';suggestions.append(title);
     for(const x of visible){
       const b=document.createElement('button');b.type='button';b.className='map-suggestion';b.dataset.equipmentId=x.id;b.dataset.moveId=x.moveId;
-      const name=document.createElement('span');name.textContent=x.name;const meta=document.createElement('small');meta.textContent=[x.code,x.progress].filter(Boolean).join(' · ');
+      const name=document.createElement('span');name.textContent=x.name;const meta=document.createElement('small');meta.textContent=x.progress||'';
       b.append(name,meta);suggestions.append(b);
     }
   }
   function syncVisualStates(){
+    const searching=!searchResults.hidden&&Boolean(normalize(search.value));
+    const searchIds=new Set(searching?queryEquipment(search.value).map(item=>item.id):[]);
     for(const item of equipment){
       const group=byId(item.id),match=activeCategory?matchesCategory(item,activeCategory):null;
       let sw=null;
       if(switchContext){const ids=movesFor.get(item.id).map(x=>x.id);sw=item.id===switchContext.id?'current':ids.includes(switchContext.moveId)?'same':ids.some(id=>switchContext.alternatives.includes(id))?'alt':'muted';}
-      group.dataset.mapState=visualState(group===selectedGroup,sw,match);
-      group.dataset.mapPending=String(mapIntent==='browse'&&!switchContext&&!mapRecordDay&&pendingIds.has(item.id));
+      const state=visualState(group===selectedGroup,sw,searching?searchIds.has(item.id):match);
+      const pending=isTodayLocate()&&!switchContext&&!searching&&!activeCategory&&pendingIds.has(item.id);
+      const visible=stationVisible(item.id,['selected','match','current','same','alt'].includes(state)||pending);
+      group.dataset.mapState=state;group.dataset.mapPending=String(pending);
+      group.dataset.mapVisible=String(visible);group.setAttribute('tabindex',visible?'0':'-1');
+      if(visible)group.removeAttribute('aria-hidden');else group.setAttribute('aria-hidden','true');
     }
     camera.requestRender();
   }
@@ -170,29 +181,28 @@
     const project=(wx,wy)=>({x:size.width/2+(wx-x)*scale,y:size.height/2+(wy-y)*scale});
     const labels=[];
     for(const item of equipment){
-      const group=byId(item.id),state=group.dataset.mapState||'normal',b=item.bounds;
+      const group=byId(item.id),state=group.dataset.mapState||'normal',b=item.bounds,type=presentationType(item.id);
+      const show=group.dataset.mapVisible!=='false'&&(type==='label'||type==='on-demand'||state==='selected'||(state==='match'&&level!=='overview'));
+      group.dataset.mapLabelVisible=String(show);
+      if(!show)continue;
       const point=project(b.x+b.width/2,b.y+b.height/2),w=b.width*scale,h=b.height*scale;
       if(point.x+w/2<0||point.x-w/2>size.width||point.y+h/2<0||point.y-h/2>size.height)continue;
       const full=GymCatalog.displayName(item),short=stationNameLines(item.id);
-      const maxName=unit*.875,maxCode=unit*.6875,codeUnits=units(item.code,500);
-      const fullFits=units(full,600)*maxName<=w-8&&h>=maxName*2.5;
+      const maxName=level==='overview'?Math.min(unit*.5,8):unit*.875;
+      const fullFits=level!=='overview'&&units(full,400)*maxName<=w-4&&h>=maxName*1.5;
       const lines=fullFits?[full]:short.length?short:[full];
-      const nameUnits=Math.max(...lines.map(line=>units(line,600)));
-      const pad=Math.min(3,w*.09,h*.08),availableW=Math.max(.01,w-2*pad),availableH=Math.max(.01,h-2*pad);
-      const name=Math.min(maxName,availableW/nameUnits,availableH/(lines.length*1.2+1.15));
-      const code=Math.min(maxCode,name*.82,availableW/codeUnits,Math.max(.01,availableH-lines.length*name*1.2)/1.15);
-      labels.push({id:item.id,code:item.code,lines,state,...point,name,codeSize:code});
+      const name=nameTypography(w,h,lines.map(line=>units(line,400)),maxName);
+      labels.push({id:item.id,lines,state,...point,name});
     }
     const key=JSON.stringify(labels);
     if(key===lastLabelKey)return;lastLabelKey=key;
     const fragment=document.createDocumentFragment();
     for(const c of labels){
       const group=svgElement('g',{'data-map-label-id':c.id,'data-map-label-role':c.state==='selected'?'selected':'station','data-map-label-state':c.state,transform:'translate('+c.x+' '+c.y+')'});
-      const lineHeight=c.name*1.2,gap=Math.min(2,c.name*.18),total=c.lines.length*lineHeight+gap+c.codeSize*1.12;
+      const lineHeight=c.name*1.25,total=c.lines.length*lineHeight;
       const label=svgElement('text',{'data-map-line':'name','font-size':c.name,'text-anchor':'middle','dominant-baseline':'central'});
       c.lines.forEach((line,i)=>{const t=svgElement('tspan',{x:0,y:-total/2+lineHeight*(i+.5)});t.textContent=line;label.append(t);});
-      const code=svgElement('text',{'data-map-line':'code',x:0,y:total/2-c.codeSize*.56,'font-size':c.codeSize,'text-anchor':'middle','dominant-baseline':'central'});
-      code.textContent=c.code;group.append(label,code);fragment.append(group);
+      group.append(label);fragment.append(group);
     }
     labelLayer.replaceChildren(fragment);svg.dataset.renderer='ready';
   }
@@ -247,7 +257,7 @@
       restore(s){if(!s||![s.x,s.y,s.zoom].every(Number.isFinite))return;x=s.x;y=s.y;zoom=clampZoom(s.zoom);referenceFit=Number.isFinite(s.referenceFit)&&s.referenceFit>0?s.referenceFit:0;requestRender();},
       isReady:()=>active&&svg.clientWidth>0&&svg.clientHeight>0,
       toLocal(clientX,clientY){const r=svg.getBoundingClientRect();return{x:clientX-r.left,y:clientY-r.top};},
-      nearby(point){const s=viewport(),scale=scaleFor(s);return hitStation(equipment,{x:x+(point.x-s.width/2)/scale,y:y+(point.y-s.height/2)/scale},scale);},
+      nearby(point){const s=viewport(),scale=scaleFor(s);return hitStation(equipment.filter(item=>byId(item.id).dataset.mapVisible!=='false'),{x:x+(point.x-s.width/2)/scale,y:y+(point.y-s.height/2)/scale},scale);},
       panBy(dx,dy){const size=viewport(),scale=scaleFor(size);x-=dx/scale;y-=dy/scale;constrain(size);requestRender();},
       zoomBetween(from,to,factor){const size=viewport(),scale=scaleFor(size),next=clampZoom(zoom*factor),nextScale=scale*next/zoom;x+=(from.x-size.width/2)/scale-(to.x-size.width/2)/nextScale;y+=(from.y-size.height/2)/scale-(to.y-size.height/2)/nextScale;zoom=next;constrain(size);requestRender();},
       zoomBy(factor){const s=viewport(),center={x:s.width/2,y:s.height/2};this.zoomBetween(center,center,factor);},
@@ -295,6 +305,7 @@
       selection.append(svgElement('rect', { ...bounds, rx: 4, class: 'selection-outline' }));
     }
     byId('details-id').textContent = item.code;
+    byId('details-id').hidden = sameNameCount(item)<2;
     byId('details-title').textContent = GymCatalog.displayName(item);
     byId('details-name-status').hidden = item.nameStatus !== '待核';
     const storage = item.category === '收纳';
@@ -438,14 +449,8 @@
     const name = document.createElement('span');
     name.className = 'result-name';
     name.textContent = GymCatalog.displayName(item);
-    // The map and stable visible code already identify the location.
-    button.append(number, name);
-    if (item.nameStatus === '待核') {
-      const status = document.createElement('small');
-      status.className = 'result-status';
-      status.textContent = '名称待核';
-      button.append(status);
-    }
+    button.append(name);
+    if(sameNameCount(item)>1)button.append(number);
     if(switchReturn){const kind=relation(item);if(kind==='alternative'||kind==='current'){const hint=document.createElement('small');hint.textContent=kind==='current'?'当前':'备选';button.append(hint);}}
     if (activeCategory && item.category !== activeCategory) {
       const related = document.createElement('small');
@@ -457,8 +462,8 @@
   }
 
   function hideSearchResults() {
-    searchResults.hidden = true;
-
+    const wasOpen=!searchResults.hidden;searchResults.hidden=true;
+    if(wasOpen)syncVisualStates();
   }
 
   function showSearchResults(showCategory = false) {
@@ -473,10 +478,11 @@
       const row = document.createElement('li');
       row.className = 'no-results';
       row.textContent = activeCategory ? '当前部位无匹配结果，可取消筛选后再查找' : '无搜索结果';
-      searchResults.append(row);
+      searchResults.append(row);syncVisualStates();
       return;
     }
     for (const item of matches) appendResultItem(item);
+    syncVisualStates();
   }
 
   function attachMapGestures(svg, camera, onTap) {
@@ -581,7 +587,6 @@
     orientation.append(svgElement('rect',{...b,rx:4}));
     for(let i=10;i<b.height-4;i+=16)orientation.append(svgElement('path',{d:'M'+(b.x+5)+' '+(b.y+i)+' H'+(b.x+b.width-5),'stroke-width':.7}));
   }
-  const stair=svgElement('text',{x:137,y:448,'font-size':9,'text-anchor':'middle',stroke:'none','paint-order':'stroke', 'data-map-text-role':'structure'});stair.textContent='楼梯';orientation.append(stair);
   const { x, y, width, height } = floorPlan.viewBox.baseVal;
   for (const [key, value] of Object.entries({ x, y, width, height })) {
     floorPlan.setAttribute(key, value);
@@ -591,7 +596,14 @@
     const group = byId(item.id);
     group.setAttribute('aria-pressed', 'false');
     const title=group.querySelector(':scope > title');
-    group.replaceChildren(...(title?[title]:[]),svgElement('rect',{...item.bounds,rx:3,'data-map-footprint':'true'}));
+    const b=item.bounds,type=presentationType(item.id);
+    group.dataset.mapPresentation=type;
+    group.replaceChildren(...(title?[title]:[]),svgElement('rect',{...b,rx:3,'data-map-footprint':'true'}));
+    if(['smith','bar-rack','fixed-bar'].includes(type)){
+      const x=b.x,y=b.y,w=b.width,h=b.height,c=x+w/2,mid=y+h/2;
+      const d=type==='smith'?`M${x+w*.24} ${y+h*.15} V${y+h*.85} M${x+w*.76} ${y+h*.15} V${y+h*.85} M${x+w*.12} ${mid} H${x+w*.88} M${x+w*.15} ${mid-4} v8 M${x+w*.85} ${mid-4} v8`:type==='bar-rack'?`M${c} ${y+h*.15} V${y+h*.85} M${x+w*.25} ${y+h*.23} H${x+w*.75} M${x+w*.25} ${y+h*.77} H${x+w*.75}`:[.2,.4,.6,.8].map(t=>`M${x+w*.23} ${y+h*t} H${x+w*.77}`).join(' ');
+      group.append(svgElement('path',{d,'data-map-symbol':'true',fill:'none','stroke-linecap':'round','stroke-linejoin':'round','vector-effect':'non-scaling-stroke','aria-hidden':'true'}));
+    }
     GymCatalog.labelSvg(group, item);
   }
   GymCatalog.labelFloor(floorPlan);
@@ -639,8 +651,7 @@
     categoryOutline.replaceChildren(outlines);
     byId('map-filter-summary').hidden = !category;
     byId('map-filter-list').hidden = !category||Boolean(switchContext);
-    byId('map-filter-count').textContent = category
-      ? `${GymCatalog.categoryNames[category]} · ${primaryCount+relatedCount} 台` : '';
+    byId('map-filter-count').textContent = '';
     filterToggle.dataset.active=String(Boolean(category));
     filterToggle.setAttribute('aria-label',category?'按部位筛选，当前'+(GymCatalog.categoryNames[category]||category):'按部位筛选');
     if(switchContext)highlightSwitch(switchContext);else syncVisualStates();
@@ -710,7 +721,8 @@
   });
   function closeDetails() {
     details.hidden = true;
-    selectedGroup?.focus({ preventScroll: true });
+    if(selectedGroup&&presentationType(selectedGroup.id)!=='on-demand')selectedGroup.focus({preventScroll:true});
+    else if(selectedGroup)window.EasyViewport.focus(filterToggle,{scroll:false});
     deselect();renderSuggestions();
   }
   byId('close-details').addEventListener('click', closeDetails);
@@ -728,7 +740,7 @@
 
   function captureBrowse(){return {camera:camera.capture(),category:activeCategory,search:search.value,selectedId:details.hidden?'':selectedGroup?.id,moveId:selectedMoveId,results:!searchResults.hidden,filters:!categoryFilters.hidden};}
   function clearMapTransient() {
-    hideSearchResults();setFilters(false);details.hidden=true;deselect();selectedMoveId='';search.value='';chooseCategory('');suggestions.hidden=true;mapIntent='browse';
+    mapIntent='browse';pendingIds.clear();hideSearchResults();setFilters(false);details.hidden=true;deselect();selectedMoveId='';search.value='';chooseCategory('');suggestions.hidden=true;
   }
   function restoreBrowse(){
     clearMapTransient();
@@ -791,7 +803,7 @@
     rememberBrowse(){if(active&&mapIntent==='browse'&&!mapRecordDay&&!switchReturn)browseState=captureBrowse();},
     clearTransient:clearMapTransient,
     browse(){clearSwitch();setMapRecordDay();restoreBrowse();},
-    locate(day,id,moveId){clearSwitch();clearMapTransient();mapIntent='locate';setMapRecordDay(day||'');const item=equipmentById.get(id);if(item){showItem(item,0,moveId);camera.focus(item.bounds);}else window.EasyViewport.focus(search,{scroll:false});},
+    locate(day,id,moveId){clearSwitch();clearMapTransient();mapIntent='locate';setMapRecordDay(day||'');const item=equipmentById.get(id);if(item){showItem(item,0,moveId);camera.focus(item.bounds);}else {renderSuggestions();camera.reset();if(!isTodayLocate())window.EasyViewport.focus(search,{scroll:false});}},
     switch(ctx,day){clearSwitch();clearMapTransient();mapIntent='switch';setMapRecordDay(day);switchReturn={...ctx,day};highlightSwitch(ctx);camera.reset();renderSuggestions();},
     filter(category){clearSwitch();clearMapTransient();setMapRecordDay();chooseCategory(category);renderSuggestions();camera.reset();},
     refreshContext(){if(selectedGroup&&!details.hidden)renderRecordContext(equipmentById.get(selectedGroup.id),selectedMoveId);if(active)renderSuggestions();},
@@ -808,5 +820,5 @@
     }
   });
   }
-  window.EasyMapPicker=Object.freeze({create,stationTypography,fitBounds,visualState,levelFor,portraitStation,stationNameLines,hitStation,wholeFloorFit,PORTRAIT_FLOOR});
+  window.EasyMapPicker=Object.freeze({create,stationTypography,fitBounds,visualState,levelFor,portraitStation,stationNameLines,hitStation,wholeFloorFit,PORTRAIT_FLOOR,presentationType,stationVisible,nameTypography});
 })();

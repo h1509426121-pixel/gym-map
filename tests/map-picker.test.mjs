@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import {readSource} from '../scripts/source-bundle.mjs';
 const context={window:{}};vm.runInNewContext(readSource('src/map.js'),context);
 const {stationTypography,fitBounds,visualState,levelFor}=context.window.EasyMapPicker;
-test('every station fits name and code at overview and reading zoom, without suppression',()=>{
+test('legacy typography compatibility',()=>{
  for(const [w,h,inline] of [[18,20,false],[8,48,false],[55,6,true],[100,80,false],[16,8,false]]){
   const a=stationTypography(w,h,5,3,14,12,inline);
   assert.ok(a.name>0&&a.code>0);
@@ -59,3 +59,14 @@ test('portrait schematic retains identities, horizontal authored names and aisle
 });
 
 test('whole-floor fit follows both viewport constraints',()=>{const {wholeFloorFit}=context.window.EasyMapPicker;for(const [w,h] of [[304,320],[374,602],[414,700],[680,230]]){const s=wholeFloorFit(w,h,390,592);assert.ok(s>0&&390*s<=w-8+1e-8&&592*s<=h-8+1e-8);assert.ok(Math.abs(390*s-(w-8))<1e-8||Math.abs(592*s-(h-8))<1e-8);}});
+
+test('quiet map presentation preserves catalog identity and semantic words',()=>{
+ const {presentationType,stationVisible,nameTypography,stationNameLines}=context.window.EasyMapPicker;
+ for(const id of ['eq-33a','eq-33b','eq-33c']){assert.equal(presentationType(id),'on-demand');assert.equal(stationVisible(id),false);assert.equal(stationVisible(id,true),true);}
+ for(const id of ['eq-30a','eq-30b','eq-r01','eq-32']){assert.notEqual(presentationType(id),'label');assert.ok(stationVisible(id));}
+ assert.equal(presentationType('eq-15'),'label');assert.deepEqual(Array.from(stationNameLines('eq-15')),['坐姿','腿弯举']);
+ for(const id of ['eq-41','eq-02','eq-04','eq-06','eq-20'])assert.ok(stationNameLines(id).every(s=>s.length>1));
+ for(const [w,h,lines] of [[18,48,[2,3]],[24,74,[2,3]],[55,27,[5]],[100,80,[5]]]){const size=nameTypography(w,h,lines,14);assert.ok(size>0&&size*Math.max(...lines)<w&&size*lines.length*1.25<h);}
+ const source=readSource('src/map.js');assert.match(source,/hitStation\(equipment\.filter\(item=>byId\(item\.id\)\.dataset\.mapVisible/);
+ assert.doesNotMatch(source,/svgElement\('text',\{'data-map-line':'code'/);
+});

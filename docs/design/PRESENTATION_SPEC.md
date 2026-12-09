@@ -7,3 +7,7 @@ Read with INTERACTION_SPEC.md and TYPOGRAPHY_SPEC.md. No changes to personal goa
 - Calendar marks in a stable slot; today and selected independent; shape and accessibility labels distinguish strength and other sports. Neutral unrecorded dates.
 - Food suggestions inside add-food disclosure. Water presets exclude primary capacity, undo occupies stable space. Preserve real actions and safety warnings.
 - Single layout owner; no stacked gap/margin/padding for one relationship. Use current themes, typography roles and icons. Test 320/360/390/430, large text, dark, reduced motion, and keyboard. No duplicate statuses, layout jumps, inaccessible controls or overflow. Keep regression tests and exact PR release gate.
+
+## Map (3.8.39)
+- Map is a training equipment picker. Default view: quiet overview, search/filter, existing navigation. No persistent codes, construction annotations or decorative detail. Visible labels use complete semantic phrases; symbol-only stations retain accessible names and stable IDs. Movable benches are on-demand: default hidden in paint, hit testing and focus, revealed for matching search/filter, selection or applicable training context. Never delete catalog records.
+- Selected > switch > search > category > today pending > normal. Do not imply occupancy; preserve exact profile/date/action and existing replacement guards. Retain accessible zoom in filter, whole-floor reset only when zoomed, and compact details. Search results disambiguate duplicate names using stable codes; full catalog name remains available.
