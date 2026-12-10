@@ -218,6 +218,7 @@ SELECT json_build_object(
   'constraints', (SELECT count(*) FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace WHERE n.nspname = 'app'),
   'functions', (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'app'),
   'policies', (SELECT count(*) FROM pg_policies WHERE schemaname = 'app'),
+  'rls_enabled', (SELECT relrowsecurity FROM pg_class WHERE oid = 'app.training_sets'::regclass),
   'sequence_last', (SELECT last_value FROM app.set_seq),
   'rpc_count', app.set_count(),
   'grants', json_build_object(
@@ -373,6 +374,8 @@ def self_test(args):
             evidence["checks"]["constraint_enforced"] = True
             evidence["checks"]["rpc_callable"] = restored["rpc_count"] == restored["tables"]["app.training_sets"]["rows"]
             evidence["checks"]["privilege_delete_blocked"] = not restored["grants"]["app_rw_delete"]
+            if not restored["rls_enabled"] or not restored["policies"]:
+                raise DrillError("restored ownership policy is missing or disabled")
 
             duplicate = run([cluster.exe("pg_restore"), "--exit-on-error", "--single-transaction",
                              "--dbname", "easy_pro_drill_primary", "-h", str(cluster.sock),
