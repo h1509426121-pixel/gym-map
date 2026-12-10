@@ -14,12 +14,6 @@
     try{const source=$('equipment-data'),data=JSON.parse(source?.textContent||'{}');state.equipmentMap=engine.equipmentMuscleMap(data.equipment||[]);}
     catch{state.equipmentMap={};}
   }
-  function formatHours(hours){
-    if(!Number.isFinite(hours)||hours<=0)return '不到 1 小时';
-    if(hours<24)return hours+' 小时';
-    const days=Math.floor(hours/24),rest=hours%24;
-    return days+' 天'+(rest?rest+' 小时':'');
-  }
   function muscle(id){return state.result?.muscles?.[id]||null;}
   function svgNode(tag){return document.createElementNS(NS,tag);}
   function selectMuscle(id){
@@ -87,26 +81,25 @@
       const name=document.createElement('strong');name.textContent=item.name;
       const detail=document.createElement('small');
       detail.textContent=item.recovery==null?'暂无近期记录':item.statusLabel;
-      const value=document.createElement('strong');value.className='easy-recovery-value';
-      value.textContent=item.recovery==null?'':item.hoursTo85>0?'约 '+formatHours(Math.ceil(item.hoursTo85/6)*6):'';
-      main.append(name,detail);button.append(main,value);(item.status==='rest'||item.status==='recovering'?list:other).append(button);
+      main.append(name,detail);button.append(main);(item.status==='rest'||item.status==='recovering'?list:other).append(button);
     }
     $('easy-recovery-ready-count').textContent=known?attention.length+' 个待恢复':'暂无近期记录';
   }
-  function lastText(item){
-    if(!item)return '近 10 天没有可识别的训练刺激';
-    if(item.precision==='day')return '上次刺激：'+item.day+'（历史记录仅有日期）';
-    const elapsed=Math.max(0,Date.now()-item.timestamp),hours=Math.floor(elapsed/3600000);
-    const ago=hours<1?Math.max(1,Math.floor(elapsed/60000))+' 分钟前':hours<24?hours+' 小时前':Math.floor(hours/24)+' 天前';
-    return '上次刺激：'+ago+' · '+item.movementName+' · '+item.role;
-  }
+  const stimulusList=document.createElement('div');stimulusList.className='easy-recovery-stimuli';
+  $('easy-recovery-detail-meta').after(stimulusList);
   function renderDetail(){
     const item=muscle(state.selected),cfg=config[state.selected];
     $('easy-recovery-detail-name').textContent=cfg?.name||'选择肌群';
     $('easy-recovery-detail-status').textContent=item?.recovery==null?'暂无近期可识别刺激':item.statusLabel;
-    $('easy-recovery-detail-meta').textContent=item?.recovery==null?
-      '没有可识别记录不代表已经恢复。记录可识别动作后，系统才会估算这一肌群。':
-      (item.hoursTo85===0?'已达到参考线':'预计约 '+formatHours(Math.ceil(item.hoursTo85/6)*6)+' 后达到参考线')+' · '+lastText(item.lastWorkout);
+    const history=item?.stimulusHistory||[];
+    $('easy-recovery-detail-meta').textContent=history.length?'近期训练刺激 · 近 10 天':'暂无可识别的近期训练刺激，不代表已经恢复。';
+    stimulusList.replaceChildren();stimulusList.hidden=!history.length;
+    for(const source of history){
+      const row=document.createElement('div');row.className='easy-recovery-stimulus';
+      const main=document.createElement('div'),name=document.createElement('strong'),meta=document.createElement('small'),count=document.createElement('span');
+      name.textContent=source.movementName;meta.textContent=source.day+' · '+source.role;count.textContent=source.effectiveSets+' 组';
+      main.append(name,meta);row.append(main,count);stimulusList.append(row);
+    }
     const enabled=Boolean(state.snapshot&&item?.recovery!=null);
     $('easy-recovery-sore').disabled=!enabled;
     $('easy-recovery-reset').disabled=!enabled;
@@ -128,6 +121,7 @@
   }
   function refresh(){
     const snapshot=window.GymJournal.recoverySnapshot();
+    if(state.profileId!==(snapshot?.profileId||''))feedback.textContent='';
     if(!snapshot){
       state.snapshot=null;state.result=null;state.profileId='';state.selected='chest';dialog.dataset.profileId='';
     }else{
