@@ -284,7 +284,8 @@
       const rest=k.slice(ACCOUNT_SCOPE_PREFIX.length),split=rest.indexOf(':');
       if(split<1)throw Error('备份字段格式有误');
       const keyOwner=validOwner(rest.slice(0,split)),logical=rest.slice(split+1);
-      if(!keyOwner||keyOwner!==scopeOwner)throw Error('备份属于另一账户，不能恢复');
+      // Without a verified owner, account-scoped data must never be restored at all.
+      if(!scopeOwner||!keyOwner||keyOwner!==scopeOwner)throw Error('备份属于另一账户，不能恢复');
       if(!allowedLogical(logical,allowedKeys))throw Error('备份字段格式有误');
     }
     const incoming=k=>{const s=values[k];if(typeof s!=='string')throw Error('备份字段格式有误');return JSON.parse(s);};
