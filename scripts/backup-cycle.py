@@ -159,7 +159,7 @@ def acquire_lock(target):
     try:
         handle = (target / ".easy-pro-backup.lock").open("a+")
     except OSError as exc:
-        raise CycleError(4, "backup target is not lockable: " + redacted(exc))
+        raise CycleError(4, "backup target is not lockable: " + detail(exc))
     try:
         fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
@@ -366,7 +366,7 @@ def cycle(mode, options):
         print(json.dumps(item, sort_keys=True))
         return 0
     except CycleError as exc:
-        item = receipt(target, mode, started, result="failed", error=redacted(exc))
+        item = receipt(target, mode, started, result="failed", error=detail(exc))
         alert_status, alert_error, record = failure_alert(
             item, log_path, ready_to_log, exc.code)
         item["alert"] = alert_status
