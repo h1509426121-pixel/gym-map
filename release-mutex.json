@@ -1,6 +1,8 @@
 {
+  "base": "f14af431934d34a5680734d30697748cab133285",
+  "head": "c6f365bad4a33a826db4c0c1f65aa3edd06d09c5",
+  "nonce": "97756536ec2748958dbc7abdd835eaa7",
+  "pr": 69,
   "schema": 1,
-  "state": "free",
-  "nonce": "pr72-known-merge-ci-handoff-20261210",
-  "previous": "71063037a8111e29d5e407a9eb0820e5b0aa1246"
+  "state": "held"
 }
