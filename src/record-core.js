@@ -240,13 +240,34 @@
   });
   function sportOperation(sport,deleted=false){const itemId=sport.id?.startsWith('sport:')?sport.id:`sport:${sport.id}`;return deleted?{kind:'activity',item_id:itemId,deleted:true}:{kind:'activity',item_id:itemId,deleted:false,payload:{...sport,entryType:'sport'}};}
   function bodyOperation(stat,deleted=false){const itemId=`body:${stat.profileId}:${stat.day}`;return deleted?{kind:'activity',item_id:itemId,deleted:true}:{kind:'activity',item_id:itemId,deleted:false,payload:{...stat,entryType:'body'}};}
-  function collectDeviceBackup(storage,appVersion){
-    const allowed=new Set(storageRegistry.backupKeys),values={};
-    // Account-scoped physical keys must be collected too, or a backup would silently omit them.
-    for(let i=0;i<storage.length;i++){const k=storage.key(i);if(k&&(allowed.has(k)||k.startsWith(storageRegistry.healthPrefix)||k.startsWith(ACCOUNT_SCOPE_PREFIX)))values[k]=storage.getItem(k);}
-    return JSON.stringify({format:'easy-pro-device-backup',version:1,appVersion,createdAt:new Date().toISOString(),values},null,2);
+  // Credentials must never leave the device, in any scope.
+  const CREDENTIAL_KEY=/token|password|secret|credential|session|auth|sync_code/i;
+  const UUID_OWNER=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const validOwner=v=>typeof v==='string'&&UUID_OWNER.test(v)?v.toLowerCase():null;
+  // Only registry keys and the health prefix are exportable logical names.
+  function allowedLogical(logical,allowed){
+    return Boolean(logical)&&!CREDENTIAL_KEY.test(logical)&&(allowed.has(logical)||logical.startsWith(storageRegistry.healthPrefix));
   }
-  function planDeviceRestore(text,getLocal){
+  // An account backup may contain only the current verified owner's data. Keys of
+  // any other owner, unknown logical names and credential-bearing keys are refused.
+  function collectDeviceBackup(storage,appVersion,owner=null){
+    const allowed=new Set(storageRegistry.backupKeys),values={};
+    const scopeOwner=validOwner(owner),prefix=scopeOwner?ACCOUNT_SCOPE_PREFIX+scopeOwner+':':null;
+    for(let i=0;i<storage.length;i++){
+      const k=storage.key(i);
+      if(!k)continue;
+      if(allowed.has(k)||k.startsWith(storageRegistry.healthPrefix)){
+        if(!CREDENTIAL_KEY.test(k))values[k]=storage.getItem(k);
+        continue;
+      }
+      if(!prefix||!k.startsWith(prefix))continue;
+      const logical=k.slice(prefix.length);
+      if(!allowedLogical(logical,allowed))continue;
+      values[k]=storage.getItem(k);
+    }
+    return JSON.stringify({format:'easy-pro-device-backup',version:1,appVersion,owner:scopeOwner,createdAt:new Date().toISOString(),values},null,2);
+  }
+  function planDeviceRestore(text,getLocal,owner=null){
     const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v),own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
     const safeKey=k=>typeof k==='string'&&k.length<=300&&!['__proto__','constructor','prototype'].includes(k);
     const readJson=k=>{const raw=getLocal(k);return raw===null||raw===undefined?null:JSON.parse(raw);};
@@ -256,6 +277,16 @@
     const b=JSON.parse(text);
     if(!object(b)||b.format!=='easy-pro-device-backup'||b.version!==1||!object(b.values))throw Error('不是受支持的 Easy Pro 备份');
     const values=b.values,changes=new Map();let skipped=0,healthCount=0,settingsCount=0,draftCount=0;
+    const scopeOwner=validOwner(owner??b.owner),allowedKeys=new Set(storageRegistry.backupKeys);
+    if(b.owner!==undefined&&validOwner(b.owner)!==scopeOwner)throw Error('备份属于另一账户，不能恢复');
+    for(const k of Object.keys(values)){
+      if(!k.startsWith(ACCOUNT_SCOPE_PREFIX))continue;
+      const rest=k.slice(ACCOUNT_SCOPE_PREFIX.length),split=rest.indexOf(':');
+      if(split<1)throw Error('备份字段格式有误');
+      const keyOwner=validOwner(rest.slice(0,split)),logical=rest.slice(split+1);
+      if(!keyOwner||keyOwner!==scopeOwner)throw Error('备份属于另一账户，不能恢复');
+      if(!allowedLogical(logical,allowedKeys))throw Error('备份字段格式有误');
+    }
     const incoming=k=>{const s=values[k];if(typeof s!=='string')throw Error('备份字段格式有误');return JSON.parse(s);};
     const addMissing=(k,v)=>{const existing=getLocal(k);if((existing!==null&&existing!==undefined)||changes.has(k)){skipped++;return false;}changes.set(k,JSON.stringify(v));return true;};
     const currentHealth=readJson(healthKey)??{};
