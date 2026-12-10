@@ -41,3 +41,31 @@ PR7 and subsequent production Auth/RLS, schema migration, storage/sync cutover o
 If any item is not verified, keep production untouched. No synthetic test, source commit, checksum alone or public application release counts as a real disaster recovery pass.
 
 References: https://supabase.com/docs/guides/platform/backups ; https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore ; https://developers.cloudflare.com/r2/pricing/ ; https://www.backblaze.com/cloud-storage/pricing .
+
+## 5. Drill harness, retention and alerting (PR6-C)
+This section describes reviewed tooling and synthetic evidence. It is still not proof that an off-site production backup or a production restore exists.
+
+### 5.1 What exists now
+- `scripts/restore-drill.py --self-test` creates a disposable local PostgreSQL cluster, seeds synthetic profile/training/health/cursor data with constraints, RLS policy, grants, an RPC and a sequence, encrypts a logical dump with a throwaway age identity, restores it into a fresh database and compares counts, immutable ID digests, dates, tombstones, cursor, constraints, RPC output, privileges and sequence state. It then runs negative cases: duplicate restore, corrupted ciphertext, unsupported manifest, truncated ciphertext, repeat drill and a killed mid-restore (single transaction must leave no partial schema). It never contacts a configured database.
+- `scripts/restore-drill.py --package <pkg> --identity <offline-key> --initdb --confirm-isolated [--baseline <json>] [--require-table <schema.table>] [--evidence <file>]` drills a real package in a fresh disposable cluster. It refuses non-local hosts, Supabase hosts and any run without `--confirm-isolated`. Without `--baseline` it reports observed checks and records `reference=absent`; that is not a data-equivalence pass. `--baseline` must come from the same consistent snapshot (section 3.4), never from a later live database.
+- `scripts/prune-backups.py --target <dir> [--apply]` is dry-run by default and keeps the newest copy for each of the 30 most recent dates plus the newest copy per month for 12 months and at least two verified packages. It aborts without deleting anything when the newest candidate is damaged, when no verified package exists, or when the selection would remove the last good copy. Damaged old packages are retained as evidence. Incomplete staging directories are only removed with `--remove-incomplete-hours`.
+- `scripts/backup-sentinel.py --target <dir> --max-hours 24 --log <private-log>` runs the existing verifier and emits a bounded alert for missing, stale, incomplete, corrupt or unavailable storage. The optional webhook comes only from `EASY_BACKUP_ALERT_WEBHOOK`; the payload contains status, reason, time and age only, never paths, bytes, credentials or database content. Exit code 2 means alert delivery failed and is itself an incident.
+- Any scheduler may run: daily writer, then sentinel, then prune. Suggested daily sequence (environment already configured, no secrets on the command line):
+```sh
+bash scripts/backup-database.sh
+python3 scripts/backup-sentinel.py --target "$EASY_BACKUP_DIR" --max-hours 24 --log "$EASY_BACKUP_LOG"
+python3 scripts/prune-backups.py --target "$EASY_BACKUP_DIR" --apply
+python3 scripts/restore-drill.py --package "$LATEST_PACKAGE" --identity /secure/offline-identity \
+  --initdb --confirm-isolated --require-table <schema.table> --evidence "$EASY_BACKUP_LOG.drill.json"
+```
+Keep the private identity off the scheduler host for normal backups; the last command is an operator drill, not an unattended job. A cron/launchd missed-run heartbeat is still required; an offline laptop cannot promise 24-hour RPO.
+
+### 5.2 Synthetic drill evidence (2026-12-10, local disposable PostgreSQL 17.12 + age 1.4.0)
+- `python3 scripts/restore-drill.py --self-test` passed in 1.9 s: dump/encrypt 0.08 s, restore 0.11 s. Restored data matched the source baseline exactly for 3 profiles, 60 training sets (2 tombstones, day range 2026-11-01..2026-12-10), 9 health records (1 tombstone), 2 equipment rows, 2 cursor rows, sequence 1060, 1 RPC, 1 policy and expected grants. Duplicate restore, corrupt ciphertext, truncated ciphertext, unsupported manifest, repeat drill and killed mid-restore all failed closed or reproduced identical data; the killed restore left no partial schema.
+- This evidence covers the harness and the synthetic schema only. It does not prove the real project's tables, managed auth/storage schemas, roles, extensions, Vault keys, off-site storage, real archive size or RTO/RPO.
+
+### 5.3 Still required by the owner/operator
+- Configure a trusted host, read-only database role, independent mounted destination, age recipient on the writer and offline identity with two offline copies.
+- Run the first real daily backup, retrieve it from the independent destination, verify its checksum against a separately stored receipt, and run the package drill with `--require-table` for the actual application tables and a same-snapshot baseline.
+- Test a deliberate writer failure and a stale-package sentinel alert end to end, including webhook delivery, and record the observed maximum backup interval.
+- Until those steps are evidenced, off-site disaster recovery and production restore remain unverified; do not start PR7 or any production restore.
