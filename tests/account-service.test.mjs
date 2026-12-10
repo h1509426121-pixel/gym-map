@@ -1,0 +1,61 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {normalizePhone,validateNewPassword,createAccountService} from '../src/account/account-service.mjs';
+const account={user_id:'user-a',name:'A',role:'member',must_change_password:false};
+function fixture({session={user:{id:'user-a'}},accountResult=account,networkError=null}={}){
+  const calls=[];
+  const ok=data=>({data,error:null});
+  const client={auth:{
+    getSession:async()=>ok({session}),
+    getUser:async()=>networkError?{data:null,error:networkError}:ok({user:session?.user??{id:'user-a'}}),
+    signInWithPassword:async arg=>{calls.push(['password',arg]);return ok({user:{id:'user-a'}});},
+    signOut:async arg=>{calls.push(['logout',arg]);return ok(null);}
+  },rpc:async(name,params)=>{calls.push([name,params]);return ok(name==='easy_v2_me'?accountResult:null);},
+  functions:{invoke:async(name,params)=>{calls.push([name,params]);return ok(null);}}};
+  return {calls,service:createAccountService(client)};
+}
+test('normalize mainland numbers and reject other identifiers',()=>{
+  assert.equal(normalizePhone(' +86 138-0013-8000 '),'+8613800138000');
+  assert.equal(normalizePhone('13800138000'),'+8613800138000');
+  for(const p of ['123','+1 5551234567','13800138000a',''])assert.throws(()=>normalizePhone(p));
+});
+test('new password length policy and no accidental trimming',()=>{
+  assert.equal(validateNewPassword(' a long password '),' a long password ');
+  assert.throws(()=>validateNewPassword('short'));
+  assert.throws(()=>validateNewPassword('密'.repeat(25)));
+});
+test('password login uses native auth; no SMS API or automatic signup',async()=>{
+  const {service,calls}=fixture();
+  assert.equal(await service.login('13800138000',' password '),account);
+  assert.deepEqual(calls,[['password',{phone:'+8613800138000',password:' password '}],['easy_v2_me',{}]]);
+});
+test('no session does not query private account; temporary network error is not logged out',async()=>{
+  const empty=fixture({session:null});
+  assert.equal(await empty.service.restore(),null);
+  assert.deepEqual(empty.calls,[]);
+  const fail=fixture({networkError:new Error('offline')});
+  await assert.rejects(fail.service.restore(),/offline/);
+  assert.deepEqual(fail.calls,[]);
+});
+test('mismatched or inactive account fails closed',async()=>{
+  for(const record of [null,{...account,user_id:'other'}]){
+    await assert.rejects(fixture({accountResult:record}).service.restore(),/未激活|停用/);
+  }
+});
+test('mandatory activation delegates password update to backend and exits local session',async()=>{
+  const {service,calls}=fixture();
+  await assert.rejects(service.activate('short'));
+  assert.equal(calls.length,0);
+  await service.activate('a strong temporary test password');
+  assert.deepEqual(calls.map(x=>x[0]),['easy-account-activate','logout']);
+});
+test('partner invites and explicit booleans only',async()=>{
+  const {service,calls}=fixture();
+  assert.throws(()=>service.setPartner('other','false'));
+  assert.throws(()=>service.setActive('other',1));
+  await service.createPartnerInvite();
+  await service.acceptPartnerInvite(' token ');
+  await service.cancelPartnerInvite();
+  await service.setPartner('other',false);
+  assert.deepEqual(calls.map(x=>x[0]),['easy_v2_partner_invite','easy_v2_partner_accept','easy_v2_partner_cancel','easy_v2_partner_set']);
+});

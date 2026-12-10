@@ -2,6 +2,8 @@
 /* @ep-include:src/journal/chart-observer.js */
   const storageReg = GymRecordCore.storageRegistry;
   const storageKey = storageReg.training;
+  // Business storage resolves through the account scope; with no account the key is unchanged.
+  const scoped = k => (window.EasyAccountScope ? window.EasyAccountScope.key(k) : k);
   const measurementsKey = storageReg.measurements;
   const measurementsMigratedKey = storageReg.measurementsMigrated;
   const legacyBackupKey = storageReg.measurementsLegacyBackup;
@@ -141,8 +143,13 @@
     return data;
   }
 
+  // Account mode: without a verified owner no private business data may be read.
+  // Outside account mode the legacy shared keys stay readable.
+  const accountMode = () => Boolean(window.EasyAccountScope?.enabled);
+  const accountLocked = () => accountMode() && !window.EasyAccountScope.owner;
   function readData(aliases) {
-    const raw = localStorage.getItem(storageKey);
+    if (accountLocked()) return emptyData();
+    const raw = localStorage.getItem(scoped(storageKey));
     if (!raw) return emptyData();
     return normalizeData(JSON.parse(raw), aliases);
   }
@@ -281,13 +288,13 @@
       if (shared) aliases.set(`equipment:${point.id}`, shared.id);
     }
     const draftStorageKey=storageReg.trainingDrafts;
-    function loadDrafts(){try{const entries=JSON.parse(localStorage.getItem(draftStorageKey)||'[]');return GymRecordCore.readDraftRows(entries);}catch{return new Map();}}
+    function loadDrafts(){try{const entries=JSON.parse(localStorage.getItem(scoped(draftStorageKey))||'[]');return GymRecordCore.readDraftRows(entries);}catch{return new Map();}}
     const drafts = loadDrafts();
-    function persistDrafts(){try{localStorage.setItem(draftStorageKey,JSON.stringify([...drafts]));}catch{window.dispatchEvent(new Event('easy-storage-warning'));/* Current session draft remains available. */}}
+    function persistDrafts(){try{localStorage.setItem(scoped(draftStorageKey),JSON.stringify([...drafts]));}catch{window.dispatchEvent(new Event('easy-storage-warning'));/* Current session draft remains available. */}}
     function dropDraft(key){drafts.delete(key);persistDrafts();}
     const convenienceKey=storageReg.convenience;
-    function readConvenience(){try{const v=JSON.parse(localStorage.getItem(convenienceKey)||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{};}catch{return {};}}
-    function writeConvenience(key,value){try{const v=readConvenience();if(value===null)delete v[key];else v[key]=value;localStorage.setItem(convenienceKey,JSON.stringify(v));return true;}catch{return false;}}
+    function readConvenience(){try{const v=JSON.parse(localStorage.getItem(scoped(convenienceKey))||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{};}catch{return {};}}
+    function writeConvenience(key,value){try{const v=readConvenience();if(value===null)delete v[key];else v[key]=value;localStorage.setItem(scoped(convenienceKey),JSON.stringify(v));return true;}catch{return false;}}
     // Device-local catalogue; no change to the synchronized record shape.
     const venueKey=id=>JSON.stringify(['venue-v1',id]);
     const gearKey=id=>JSON.stringify(['venue-equipment-v1',id]);
@@ -316,11 +323,11 @@
     function setVenue(id,newName){
       if(isSaving()||movementId||sportContext||backfillMode)return false;
       try{
-        const raw=localStorage.getItem(convenienceKey),v=raw===null?{}:JSON.parse(raw);
+        const raw=localStorage.getItem(scoped(convenienceKey)),v=raw===null?{}:JSON.parse(raw);
         if(!v||typeof v!=='object'||Array.isArray(v))return false;
         if(newName!==undefined){const item=GymRecordCore.venuePreference(['venue-v1',id],{name:newName});if(!item||venueList().some(x=>x.name===item.name))return false;v[venueKey(id)]=item;}
         else if(id&&!venueList().some(x=>x.id===id))return false;
-        v[activeVenueKey]=id;localStorage.setItem(convenienceKey,JSON.stringify(v));render();return true;
+        v[activeVenueKey]=id;localStorage.setItem(scoped(convenienceKey),JSON.stringify(v));render();return true;
       }catch{return false;}
     }
     function chooseVenueGear(id){
@@ -798,7 +805,7 @@
       if (sport.note) parts.push(sport.note);
       return parts.join(' · ');
     };
-    const mirrorMeasurements = (source, changed = true) => { try{if(localStorage.getItem(measurementsMigratedKey)&&(changed||localStorage.getItem(measurementsKey)===null))localStorage.setItem(measurementsKey,JSON.stringify(source.bodyStats));}catch{window.dispatchEvent(new Event('easy-storage-warning'));} };
+    const mirrorMeasurements = (source, changed = true) => { try{if(localStorage.getItem(scoped(measurementsMigratedKey))&&(changed||localStorage.getItem(scoped(measurementsKey))===null))localStorage.setItem(scoped(measurementsKey),JSON.stringify(source.bodyStats));}catch{window.dispatchEvent(new Event('easy-storage-warning'));} };
     const bodyKeys = ['weight', 'bodyFat','skeletalMuscle', 'chest', 'waist', 'hips'];
     const sameBodyValues = (first, second) => bodyKeys.every(key => (first?.[key] ?? null) === (second?.[key] ?? null));
 
@@ -990,17 +997,21 @@
         controls['save-set'].disabled = true;
         let diffOps = [];
         const write = () => {
+          if (accountLocked()) throw new JournalError('请先登录账户后再记录。');
+          const startedEpoch = window.EasyAccountScope?.epoch ?? 0;
           const next = readData(aliases);
           const before = exactOps ? null : snapshotItems(next);
           change(next);
           diffOps = exactOps ? exactOps() : diffSnapshots(before, snapshotItems(next));
+          // An account switch during this transaction must not write into the new scope.
+          if (window.EasyAccountScope?.stale(startedEpoch)) throw new JournalError('账户已切换，本次保存已取消。');
           commitLocal(next, diffOps);
           data = next;
           mirrorMeasurements(next, diffOps.some(op => op.kind === 'activity' && String(op.item_id).startsWith('body:')));
           try{updateSyncUi();}catch{window.dispatchEvent(new Event('easy-storage-warning'));}
         };
         try {
-          if (navigator.locks?.request) await navigator.locks.request(storageKey, write);
+          if (navigator.locks?.request) await navigator.locks.request(scoped(storageKey), write);
           else write();
           if (diffOps.length) void syncNow();
           return true;
@@ -1849,7 +1860,7 @@
       if(!item){get('venue-gear-feedback').textContent='请输入器械名称';return;}
       const existing=gearList(venue,movementId).find(g=>g.name===name);
       if(existing){chooseVenueGear(existing.id);return;}
-      try{const raw=localStorage.getItem(convenienceKey);const v=raw===null?{}:JSON.parse(raw);if(!v||typeof v!=='object'||Array.isArray(v))throw Error('invalid');v[gearKey(id)]=item;localStorage.setItem(convenienceKey,JSON.stringify(v));}catch{get('venue-gear-feedback').textContent='保存失败，请检查本机存储';return;}
+      try{const raw=localStorage.getItem(scoped(convenienceKey));const v=raw===null?{}:JSON.parse(raw);if(!v||typeof v!=='object'||Array.isArray(v))throw Error('invalid');v[gearKey(id)]=item;localStorage.setItem(scoped(convenienceKey),JSON.stringify(v));}catch{get('venue-gear-feedback').textContent='保存失败，请检查本机存储';return;}
       chooseVenueGear(id);
     });
     controls.mode.addEventListener('change', () => {
@@ -2086,11 +2097,11 @@
     let syncErrors = [],syncFailures=0,nextSyncAt=0,lastSyncSuccess=0;
 
     const readSyncConnected = () => {
-      try { return Boolean(localStorage.getItem(syncConfig.connectedKey)); } catch { return false; }
+      try { return Boolean(localStorage.getItem(scoped(syncConfig.connectedKey))); } catch { return false; }
     };
-    const readLastSeq = () => Number(readStorageJson(syncConfig.seqKey, 0)) || 0;
+    const readLastSeq = () => Number(readStorageJson(scoped(syncConfig.seqKey), 0)) || 0;
     function readLegacyQueue() {
-      const raw=localStorage.getItem(syncConfig.queueKey), q=raw===null?{}:JSON.parse(raw);
+      const raw=localStorage.getItem(scoped(syncConfig.queueKey)), q=raw===null?{}:JSON.parse(raw);
       if(!q||typeof q!=='object'||Array.isArray(q))throw new JournalError('同步队列格式异常，已暂停写入。');
       return q;
     }
@@ -2106,7 +2117,7 @@
       next._schemaVersion=1;
       if(Array.isArray(next._localTrash))next._localTrash=next._localTrash.filter(x=>Number.isFinite(x?.deletedAt)&&Date.now()-x.deletedAt<30*86400000).slice(-200);
       next._syncOutbox=q;
-      localStorage.setItem(storageKey,JSON.stringify(next));
+      localStorage.setItem(scoped(storageKey),JSON.stringify(next));
     }
 
     function formatSyncClock(date = new Date()) {
@@ -2216,10 +2227,10 @@
             if(latest[key]?.ver===sent.ver)delete latest[key];
             if(legacy[key]&&JSON.stringify(legacy[key])===JSON.stringify(legacyBefore[key])){delete legacy[key];legacyRemoved=true;}
           }
-          if(legacyRemoved)localStorage.setItem(syncConfig.queueKey,JSON.stringify(legacy));
+          if(legacyRemoved)localStorage.setItem(scoped(syncConfig.queueKey),JSON.stringify(legacy));
           commitLocal(next,[],latest);data=next;
         };
-        if(navigator.locks?.request)await navigator.locks.request(storageKey,acknowledge);else acknowledge();
+        if(navigator.locks?.request)await navigator.locks.request(scoped(storageKey),acknowledge);else acknowledge();
       }
     }
 
@@ -2251,9 +2262,9 @@
           mirrorMeasurements(next, bodyChanged);
           data = next;
         }
-        if (serverSeq > readLastSeq()) localStorage.setItem(syncConfig.seqKey, String(serverSeq));
+        if (serverSeq > readLastSeq()) localStorage.setItem(scoped(syncConfig.seqKey), String(serverSeq));
       };
-      if (navigator.locks?.request) await navigator.locks.request(storageKey, runMerge);
+      if (navigator.locks?.request) await navigator.locks.request(scoped(storageKey), runMerge);
       else runMerge();
       if (changed) {
         if (selectedSet && !data.sets.some(entry => entry.id === selectedSet.id)) {
@@ -2273,20 +2284,176 @@
       }
     }
 
+    // ---- Account-mode sync -------------------------------------------------
+    // The account cache owns server rows, the pull cursor and expected_seq.
+    // The journal keeps its existing account-scoped outbox as the user's
+    // overlay and stages it into that single queue; no second sync model.
+    const itemKey = (kind, itemId) => `${kind}:${itemId}`;
+    function accountCache() {
+      const cache = window.EasyAccountCache;
+      const owner = window.EasyAccountScope?.owner;
+      if (!cache || !owner || cache.owner !== owner) throw new JournalError('账户同步尚未就绪，请重新登录。');
+      return cache;
+    }
+    function withStorageLock(run) {
+      if (navigator.locks?.request) return navigator.locks.request(scoped(storageKey), run);
+      return Promise.resolve().then(run);
+    }
+    async function stageAccountOutbox(cache) {
+      const outbox = readSyncQueue(), drop = [];
+      for (const [key, op] of Object.entries(outbox)) {
+        if (!op || typeof op !== 'object' || typeof op.kind !== 'string' || typeof op.item_id !== 'string') continue;
+        try {
+          await cache.stage({ kind: op.kind, item_id: op.item_id, deleted: Boolean(op.deleted), payload: op.deleted ? {} : op.payload });
+        } catch (error) {
+          if (error?.code === 'SYNC_PENDING_RETRY') continue;
+          // A locally created item that was deleted before its first upload has
+          // nothing to tombstone on the server; drop only that outbox entry.
+          if (error?.code === 'UNKNOWN_DELETE') { drop.push(key); continue; }
+          throw error;
+        }
+      }
+      if (drop.length) await removeOutboxKeys(drop);
+    }
+    async function removeOutboxKeys(keys, replacement = null) {
+      await withStorageLock(() => {
+        const next = readData(aliases), queue = readSyncQueue(next);
+        for (const key of keys) delete queue[key];
+        if (replacement) queue[replacement.key] = { ...replacement.op, ver: newId() };
+        commitLocal(next, [], queue);
+        data = next;
+      });
+    }
+    async function acknowledgeOutbox(cache, before, versions) {
+      const after = new Set(await cache.pendingKeys());
+      const acked = [...before].filter(key => !after.has(key));
+      if (!acked.length) return;
+      await withStorageLock(() => {
+        const next = readData(aliases), queue = readSyncQueue(next);
+        for (const key of acked) {
+          const op = queue[key];
+          // A newer local edit stays pending even if the older revision acked.
+          if (op && versions[key] === op.ver) delete queue[key];
+        }
+        commitLocal(next, [], queue);
+        data = next;
+      });
+    }
+    async function mergeAccountState(cache) {
+      const state = await cache.read();
+      const pending = new Set(Object.keys(state.pending).map(key => { const [kind, itemId] = JSON.parse(key); return itemKey(kind, itemId); }));
+      const rows = Object.values(state.rows);
+      let changed = false, bodyChanged = false;
+      await withStorageLock(() => {
+        const startedEpoch = window.EasyAccountScope?.epoch ?? 0;
+        const next = readData(aliases), queue = readSyncQueue(next);
+        const skip = new Set([...Object.keys(queue), ...pending]);
+        changed = applyItemsToData(next, rows, skip);
+        bodyChanged = changed && rows.some(row => !skip.has(itemKey(row.kind, row.item_id)) && row.kind === 'activity' && (String(row.item_id).startsWith('body:') || row.payload?.entryType === 'body'));
+        if (changed) { commitLocal(next, [], queue); data = next; }
+        if (window.EasyAccountScope?.stale(startedEpoch)) throw new JournalError('账户已切换，本次同步已取消。');
+        localStorage.setItem(scoped(syncConfig.seqKey), String(state.cursor));
+      });
+      if (changed) {
+        // The account profile may arrive with the first pull; adopt it without
+        // overriding a deliberate in-session choice for the same owner.
+        try { const saved = localStorage.getItem(scoped(profileKey)); if (saved && saved !== profileId && data.profiles.some(p => p.id === saved)) profileId = saved; } catch {}
+        mirrorMeasurements(data, bodyChanged);
+        render();
+      }
+    }
+    // Conflicts keep both versions: the server row is adopted under its original
+    // id and the local version continues as a new item. Unsupported natural keys
+    // fail closed instead of silently overwriting either side.
+    function conflictCopy(kind, op) {
+      if (!op?.payload || typeof op.payload !== 'object') return null;
+      const id = newId();
+      if (kind === 'set' || kind === 'backup') return { item_id: id, payload: { ...op.payload, id } };
+      if (kind === 'activity') {
+        const itemId = String(op.item_id);
+        if (itemId.startsWith('body:') || itemId.startsWith('plan:')) return null;
+        const nextId = itemId.startsWith('sport:') ? `sport:${id}` : id;
+        return { item_id: nextId, payload: { ...op.payload, id: nextId } };
+      }
+      return null;
+    }
+    async function renameLocalItem(kind, oldId, copy) {
+      await withStorageLock(() => {
+        const next = readData(aliases);
+        if (kind === 'set') { const row = next.sets.find(x => x.id === oldId); if (row) row.id = copy.item_id; }
+        else if (kind === 'backup') { const row = next.correctionBackups.find(x => backupItemId(x) === oldId); if (row) row.id = copy.item_id; }
+        else if (kind === 'activity') {
+          if (copy.item_id.startsWith('sport:')) { const row = next.sports.find(x => sportItemId(x) === oldId); if (row) row.id = copy.item_id; }
+          else { const row = next.activities.find(x => x.id === oldId); if (row) row.id = copy.item_id; }
+        }
+        const queue = readSyncQueue(next);
+        delete queue[itemKey(kind, oldId)];
+        queue[itemKey(kind, copy.item_id)] = { kind, item_id: copy.item_id, deleted: false, payload: copy.payload, ver: newId() };
+        commitLocal(next, [], queue);
+        data = next;
+      });
+    }
+    async function resolveAccountConflicts(cache) {
+      await cache.pull();
+      const state = await cache.read();
+      let resolved = false;
+      for (const [key, op] of Object.entries(state.pending)) {
+        const row = state.rows[key];
+        if (!row || row.seq === op.expected_seq) continue;
+        if (op.deleted) {
+          await cache.discard(op.kind, op.item_id);
+          resolved = true;
+          continue;
+        }
+        const copy = conflictCopy(op.kind, op);
+        if (!copy) return false;
+        await cache.stage({ kind: op.kind, item_id: copy.item_id, deleted: false, payload: copy.payload });
+        await cache.discard(op.kind, op.item_id);
+        await renameLocalItem(op.kind, op.item_id, copy);
+        resolved = true;
+      }
+      return resolved;
+    }
+    async function performAccountSync(interactive) {
+      const started = window.EasyAccountScope?.epoch ?? 0;
+      if (queueCount() < 0) throw new JournalError('本机同步队列无法读取');
+      if (navigator.onLine === false) throw new JournalError('网络离线，记录保留在本机');
+      const cache = accountCache();
+      if (interactive) { syncState = 'syncing'; updateSyncUi(); }
+      const versions = {};
+      for (const [key, op] of Object.entries(readSyncQueue())) versions[key] = op?.ver;
+      await stageAccountOutbox(cache);
+      for (let round = 0; round < 3; round++) {
+        const before = new Set(await cache.pendingKeys());
+        if (!before.size) break;
+        try {
+          await cache.push();
+        } catch (error) {
+          if (error?.code !== 'SYNC_CONFLICT') throw error;
+          if (!await resolveAccountConflicts(cache)) throw error;
+          continue;
+        }
+        await acknowledgeOutbox(cache, before, versions);
+      }
+      await cache.pull();
+      if (window.EasyAccountScope?.stale(started)) throw new JournalError('账户已切换，本次同步已取消。');
+      await mergeAccountState(cache);
+    }
+
     function preserveLegacyMeasurements(){
-      if(localStorage.getItem(measurementsMigratedKey)||localStorage.getItem(legacyBackupKey)!==null)return;
-      const raw=localStorage.getItem(measurementsKey)??'[]';
+      if(localStorage.getItem(scoped(measurementsMigratedKey))||localStorage.getItem(scoped(legacyBackupKey))!==null)return;
+      const raw=localStorage.getItem(scoped(measurementsKey))??'[]';
       if(!Array.isArray(JSON.parse(raw)))throw new JournalError('旧身体记录格式异常，原数据已保留。');
-      localStorage.setItem(legacyBackupKey,raw);
+      localStorage.setItem(scoped(legacyBackupKey),raw);
     }
     async function backfillLegacyMeasurements(remoteItems){
-      if(localStorage.getItem(measurementsMigratedKey))return;
+      if(localStorage.getItem(scoped(measurementsMigratedKey)))return;
       if(!Array.isArray(remoteItems))throw new JournalError('尚未完整读取云端，暂缓旧记录迁移。');
       const known=new Set(remoteItems.filter(item=>item.kind==='activity').map(item=>item.item_id));
       let migrated=0;
       const run=()=>{
-        if(localStorage.getItem(measurementsMigratedKey))return;
-        const rows=JSON.parse(localStorage.getItem(legacyBackupKey)??'[]');
+        if(localStorage.getItem(scoped(measurementsMigratedKey)))return;
+        const rows=JSON.parse(localStorage.getItem(scoped(legacyBackupKey))??'[]');
         if(!Array.isArray(rows))throw new JournalError('旧身体记录备份格式异常。');
         const next=readData(aliases),before=snapshotItems(next);
         for(const item of rows){
@@ -2300,11 +2467,14 @@
         }
         if(migrated){commitLocal(next,diffSnapshots(before,snapshotItems(next)));data=next;}
       };
-      if(navigator.locks?.request)await navigator.locks.request(storageKey,run);else run();
+      if(navigator.locks?.request)await navigator.locks.request(scoped(storageKey),run);else run();
       if(migrated)render();
     }
 
     function syncError(phase, error) {
+      if (error?.code === 'SESSION_REQUIRED' || error?.code === 'SESSION_CHANGED') return '登录已失效，请重新登录';
+      if (error?.code === 'SYNC_CONFLICT') return '云端版本冲突，本地记录已保留';
+      if (error?.code === 'CURSOR_RESET_REQUIRED') return '同步位置已重置，请稍后重试';
       if (error.status === 401 || error.status === 403) return `${phase}被拒绝（HTTP ${error.status}）`;
       if (error.status) return `${phase}失败（HTTP ${error.status}）`;
       if (error.name === 'AbortError') return `${phase}超时`;
@@ -2313,7 +2483,24 @@
       return `${phase}失败，暂时无法连接云端`;
     }
 
+    // Account mode has no shared-room fallback: the account transport is required.
+    function sharedRpcForbidden(){return accountMode();}
     async function performSync(interactive){
+      if(sharedRpcForbidden()){
+        if(!window.EasyAccountScope?.owner){syncState='error';syncErrors=['请先登录账户，本机私人记录已锁定'];updateSyncUi();return;}
+        const started=window.EasyAccountScope.epoch;
+        try{
+          await performAccountSync(interactive);
+          if(window.EasyAccountScope.stale(started))return;
+          syncErrors=[];syncState='synced';syncTimeLabel=formatSyncClock();lastSyncSuccess=Date.now();syncFailures=0;nextSyncAt=0;
+        }catch(error){
+          if(window.EasyAccountScope.stale(started))return;
+          window.__easyAccountSyncError={code:error?.code??'',name:error?.name??'',message:String(error?.message??'').slice(0,120)};
+          if(error?.code==='SESSION_REQUIRED'||error?.code==='SESSION_CHANGED')window.dispatchEvent(new Event('easy-account-session-invalid'));
+          syncErrors=[syncError('账户同步',error)];syncState='error';syncFailures++;nextSyncAt=Date.now()+Math.min(300000,15000*2**Math.min(syncFailures,5));
+        }
+        updateSyncUi();return;
+      }
       if(queueCount()<0){syncState='error';syncErrors=['本机同步队列无法读取'];updateSyncUi();return;}
       if(navigator.onLine===false){syncState='error';syncErrors=['网络离线，记录保留在本机'];updateSyncUi();return;}
       const passcode=syncConfig.defaultPasscode,hasPending=queueCount()>0;
@@ -2321,13 +2508,13 @@
       const errors=[];
       let migrationNeeded=false,full=null;
       try{
-        migrationNeeded=!localStorage.getItem(measurementsMigratedKey);
+        migrationNeeded=!localStorage.getItem(scoped(measurementsMigratedKey));
         const first=!readSyncConnected()&&readLastSeq()===0;
         if(migrationNeeded)preserveLegacyMeasurements();
         if(first||migrationNeeded){
           full=await gymRpc('gym_pull',{p_since_seq:0},passcode);
           await mergeRemoteResult(full,first);
-          localStorage.setItem(syncConfig.connectedKey,'1');
+          localStorage.setItem(scoped(syncConfig.connectedKey),'1');
         }
         if(migrationNeeded)await backfillLegacyMeasurements(full?.items);
       }catch(error){errors.push(syncError('读取或迁移',error));}
@@ -2337,8 +2524,8 @@
           readSyncQueue();
           if(attempted)await flushSyncQueue(passcode);
           if(migrationNeeded){
-            const finish=()=>{if(Object.keys(readSyncQueue()).length)return;localStorage.setItem(measurementsMigratedKey,'1');mirrorMeasurements(readData(aliases));};
-            if(navigator.locks?.request)await navigator.locks.request(storageKey,finish);else finish();
+            const finish=()=>{if(Object.keys(readSyncQueue()).length)return;localStorage.setItem(scoped(measurementsMigratedKey),'1');mirrorMeasurements(readData(aliases));};
+            if(navigator.locks?.request)await navigator.locks.request(scoped(storageKey),finish);else finish();
           }
         }catch(error){errors.push(syncError('上传',error));}
         if(!full||attempted){
@@ -2363,7 +2550,7 @@
         do {
           rerunSync = false;
           rerunInteractive = false;
-          if (navigator.locks?.request) await navigator.locks.request(storageKey + ':network', () => performSync(nextInteractive));
+          if (navigator.locks?.request) await navigator.locks.request(scoped(storageKey) + ':network', () => performSync(nextInteractive));
           else await performSync(nextInteractive);
           nextInteractive = rerunInteractive;
           if(!nextInteractive&&Date.now()<nextSyncAt)break;
@@ -2389,8 +2576,8 @@
     controls['sync-now'].addEventListener('click', () => { void syncNow({ interactive: true }); });
 
     window.addEventListener('storage', event => {
-      if (event.key === syncConfig.queueKey || event.key === syncConfig.connectedKey) updateSyncUi();
-      if (event.key !== storageKey && event.key !== null) return;
+      if (event.key === scoped(syncConfig.queueKey) || event.key === scoped(syncConfig.connectedKey)) updateSyncUi();
+      if (event.key !== scoped(storageKey) && event.key !== null) return;
       refresh();
       render();
     });
@@ -2416,7 +2603,7 @@
     }, syncConfig.pollMs);
     refresh();
     try {
-      const savedProfile = localStorage.getItem(profileKey) ?? sessionStorage.getItem(profileKey);
+      const savedProfile = localStorage.getItem(scoped(profileKey)) ?? sessionStorage.getItem(scoped(profileKey));
       if (data.profiles.some(profile => profile.id === savedProfile)) profileId = savedProfile;
     } catch { /* This page can still use the default selection. */ }
     ensureSelectedProfile();
@@ -2427,6 +2614,25 @@
     render();
     updateSyncUi();
     void syncNow();
+    // Login, logout and account switch destroy the previous business view.
+    // Only the newly verified scope may populate it; in-flight results are
+    // already rejected by the epoch checks in persist/merge/performSync.
+    function resetAccountState(){
+      try{stopEditing();}catch{}
+      selectedSet=null;lastSaved=null;sportContext=null;movementId='';sourceId='';pickerPoint=null;recordReturn=null;
+      drafts.clear();
+      for(const [key,value] of loadDrafts())drafts.set(key,value);
+      refresh();
+      profileId='';
+      ensureSelectedProfile();
+      resetChoice();
+      suggestSet();
+      restoreDraft();
+      render();
+      updateSyncUi();
+      void syncNow({interactive:true});
+    }
+    if(typeof window.EasyAccountScope?.onChange==='function')window.EasyAccountScope.onChange(resetAccountState);
 
     return {
       recoverySnapshot(){

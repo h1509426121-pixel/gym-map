@@ -1,0 +1,15 @@
+{
+  "name": "easy-pro-account-tooling",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Build-time and test-only tooling for Easy Pro. Not shipped to the browser runtime.",
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "@supabase/supabase-js": "2.120.0",
+    "embedded-postgres": "19.0.0-beta.20",
+    "esbuild": "0.25.12",
+    "eslint": "9.39.1",
+    "globals": "16.5.0",
+    "playwright": "1.51.1"
+  }
+}

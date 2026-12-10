@@ -2,6 +2,7 @@ import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import {createHash} from 'node:crypto';
 import Icons from './src/icons.js';
 import './scripts/check-typography.mjs';
+import {bundleAccountEntry} from './scripts/bundle-account-entry.mjs';
 import {readSource} from './scripts/source-bundle.mjs';
 
 const read = (file) => readSource(file).trimEnd();
@@ -15,6 +16,7 @@ const sources = {
   '/* MEASUREMENTS */': 'src/measurements.js',
   '/* PLANS */': 'src/plans.js',
   '/* RECORD CORE */': 'src/record-core.js',
+  '/* ACCOUNT SCOPE */': 'src/account-scope.js',
   '/* JOURNAL */': 'src/journal.js',
   '/* MAP */': 'src/map.js',
   '/* APP NAVIGATION */': 'src/app-navigation.js',
@@ -36,6 +38,10 @@ if(/@@icon:[a-z0-9-]+:/.test(page))throw Error('Unexpanded interface icon');
 writeFileSync(new URL('docs/icon-reference.html',import.meta.url),Icons.reference());
 if(page.split('/* ICON MASKS */').length!==2)throw Error('Expected one icon mask marker');
 page=page.replace('/* ICON MASKS */',`:root{--ep-mask-chevron-right:${Icons.mask('chevron-right')};--ep-mask-chevron-down:${Icons.mask('chevron-down')}}`);
+const accountMarker = '/* ACCOUNT ENTRY */';
+if (page.split(accountMarker).length !== 2) throw new Error(`Expected one ${accountMarker} marker`);
+const accountEntry = await bundleAccountEntry();
+page = page.replace(accountMarker, () => accountEntry);
 const target = new URL('dist/index.html', import.meta.url);
 const temporary = new URL('dist/.index.html.tmp', import.meta.url);
 writeFileSync(temporary, page + '\n');

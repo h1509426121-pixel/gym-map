@@ -38,12 +38,14 @@ test('device mode exposes all requested metrics and persists an independently bo
   for(const field of ['weight_kg','body_fat_pct','skeletal_muscle_mass_kg','muscle_mass_kg','sleep_minutes','sleep_deep_minutes','sleep_light_minutes','sleep_score','resting_hr_bpm']){
     assert.ok(source.includes(field),'missing field '+field);
   }
-  assert.match(source,/localStorage\.setItem\(healthKeys\.syncCode,\s*password\)/);
-  assert.match(source,/localStorage\.removeItem\(healthKeys\.syncCode\)/);
-  assert.match(source,/localStorage\.removeItem\(healthKeys\.cache\)/);
+  assert.match(source,/localStorage\.setItem\(scoped\(healthKeys\.syncCode\),\s*password\)/);
+  assert.match(source,/localStorage\.removeItem\(scoped\(healthKeys\.syncCode\)\)/);
+  assert.match(source,/localStorage\.removeItem\(scoped\(healthKeys\.cache\)\)/);
   assert.match(source,/healthOwner === actor\(\)/);
   assert.match(source,/cached\?\.owner === healthOwner/);
   assert.match(source,/epoch!==healthEpoch/);
   assert.match(source,/<canvas\b/);
   assert.match(source,/healthCacheAvailable/);
+  // Health binding, cache and local records must resolve through the account scope.
+  assert.match(source,/const scoped = k => \(window\.EasyAccountScope/);
 });

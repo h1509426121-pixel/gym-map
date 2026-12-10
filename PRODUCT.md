@@ -71,3 +71,22 @@ The plan sync serializer preserves revision kind and its exact per-date ID; read
 ## 3.8.20 — Low-friction input & progressive disclosure invariants
 - Known information auto-prefills; remembered user preferences (cup capacity, trend metric, machine settings) persist per profile without re-prompting; auto-prefill never creates factual records before confirmation.
 - Keep all safety-critical confirmations (backup/restore, data conflict, delete confirmation, equipment/mode incompatibility warnings, nutrition manual-vs-meal warnings) intact while keeping routine feedback brief and quiet.
+
+## 独立账户最终规则（2026-12-10 确认，覆盖此前任何共享账号方案）
+
+本节为当前权威。旧的"共享房间口令"方案已废止，后续开发不得重新引入共享账号、
+共享口令或默认跨账户可见性。
+
+- 账户：仅「何」「玉」两个独立账户，手机号＋密码，仅邀请开户，不开放公众注册。
+- 登录：正常使用自动恢复会话；切换账户必须重新验证目标账户密码。
+- 找回：不提供付费短信、备用邮箱或复杂找回流程；由现有 Supabase 管理员安全重置，
+  重置后必须正确处理旧会话与设备登录状态。
+- 隔离：两个账户数据完全独立，不开发跨账户共享功能；所有权限由服务端验证，
+  不依赖前端隐藏。
+- 历史：何（`05cf7b5b34c9325ede1f40c407e1e9da`）与玉（`ccf6b60b4cd8569de4830ddf5f98c51b`）
+  的历史完整保留；重复档案 `a8b47cb7-fb63-4200-9970-633759725a8e` 与 `self`
+  在真实备份完成后按唯一 ID 安全移除，不迁移至新账户。严禁按姓名合并或删除。
+- 健康：本人小米设备数据仅属于何账户；健康数据归属契约与设备接入方统一。
+- 界面：账户功能置于设置，不新增底部导航，不增加无必要的状态与确认。
+- 旧共享同步入口（`gym_pull` / `gym_push` / 匿名健康读取）在生产切换获批后停止写入并归档，
+  不得在未经验证时提前关闭。
