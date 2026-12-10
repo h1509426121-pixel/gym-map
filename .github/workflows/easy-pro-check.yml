@@ -103,6 +103,10 @@ jobs:
           echo "::endgroup::"
           echo "Mobile exit: $mobile; visual exit: $visual"
           test "$mobile" -eq 0 && test "$visual" -eq 0
+      - name: Account health and offline cache isolation
+        if: steps.proof.outputs.reuse != 'true'
+        timeout-minutes: 2
+        run: node tests/isolated/health-account.browser.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always() && steps.browser_setup.outcome == 'success'
         with:
