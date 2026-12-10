@@ -3,24 +3,58 @@
 Status: preparation only. Nothing in this document authorizes a production role change, a live export or a restore. The current writer is a PostgreSQL logical dump; it is not a complete Supabase project backup.
 
 ## 1. Minimum read-only role (review before any execution)
-Create through an approved Supabase administrative path, not by this repository. Adjust the schema list to the tables that actually exist; do not grant write privileges.
+
+Create through an approved Supabase administrative path, not by this repository. The
+role is read-only: no INSERT/UPDATE/DELETE, no schema creation and no role creation.
+`BYPASSRLS` is required only because `pg_dump` reads RLS-protected tables with
+`row_security = off`; it does not grant write access. Do not substitute the broader
+`pg_read_all_data` grant.
 
 ```sql
 -- Template only: do not run without owner/administrator review.
-CREATE ROLE easy_pro_backup LOGIN PASSWORD '<set-outside-this-repo>' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT;
+CREATE ROLE easy_pro_backup LOGIN PASSWORD '<set-outside-this-repo>'
+  NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
 GRANT CONNECT ON DATABASE postgres TO easy_pro_backup;
-GRANT pg_read_all_data TO easy_pro_backup;          -- tables, views, sequences
-GRANT USAGE ON SCHEMA public, auth, storage TO easy_pro_backup;  -- verify actual schemas
-GRANT SELECT ON ALL TABLES IN SCHEMA public, auth, storage TO easy_pro_backup;
-GRANT SELECT ON ALL SEQUENCES IN SCHEMA public, auth, storage TO easy_pro_backup;
--- RLS: pg_dump only exports rows visible to this role. If RLS is enabled on
--- exported tables, grant BYPASSRLS (or dump as a reviewed owner role), then
--- prove the row counts in the isolated drill. Do not assume pg_read_all_data
--- bypasses RLS. Re-review this grant with the administrator.
+GRANT USAGE ON SCHEMA public, easy_private, auth, storage TO easy_pro_backup;
+
+-- Application tables that actually exist (verified from the deployed DDL).
+GRANT SELECT ON public.gym_items TO easy_pro_backup;
+GRANT SELECT ON
+  easy_private.accounts,
+  easy_private.partner_grants,
+  easy_private.partner_invites,
+  easy_private.audit,
+  easy_private.activation_jobs,
+  easy_private.legacy_snapshot_20261208,
+  easy_private.legacy_profile_claims,
+  easy_private.account_items
+TO easy_pro_backup;
+
+-- Provider-managed metadata needed to restore ownership/session/object references.
+-- Enumerate the exact tables in the dashboard before granting; keep this read-only.
+GRANT SELECT ON ALL TABLES IN SCHEMA auth, storage TO easy_pro_backup;
+GRANT SELECT ON ALL SEQUENCES IN SCHEMA public, easy_private, auth, storage TO easy_pro_backup;
+
+-- pg_dump sets row_security=off. Without BYPASSRLS it fails on every RLS table
+-- (easy_private.* and provider tables), producing no usable archive.
 ALTER ROLE easy_pro_backup BYPASSRLS;
 ```
 
-Connection requirements: direct or session pooler (port 5432), never transaction pooler; TLS verified with a trusted CA; password in a 0600 `PGPASSFILE`; service file outside the repository. Prefer separate credentials for writing backups and for recovery.
+Because the role is intentionally scoped, the writer must also be scoped. Set
+`EASY_BACKUP_SCHEMAS=public,easy_private,auth,storage` in the private config. Without
+that setting `pg_dump` attempts every schema and fails closed on the first unreadable
+provider schema; it never publishes a partial archive. When the schema list changes,
+re-review the grants and default privileges (new tables are not covered automatically).
+
+RLS requirement: every `easy_private` table has RLS enabled and all privileges are
+revoked from `anon`, `authenticated` and `service_role`. The backup role must therefore
+be granted `SELECT` explicitly and `BYPASSRLS`; it must not be added to a data-access
+role used by the application.
+
+Connection requirements: direct or session pooler (port 5432), never transaction
+pooler; TLS verified with a trusted CA downloaded from the project's Database settings;
+password in a 0600 `PGPASSFILE`; service file outside the repository. Prefer separate
+credentials for writing backups and for recovery.
 
 ## 2. Coverage matrix
 

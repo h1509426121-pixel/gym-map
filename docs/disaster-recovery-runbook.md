@@ -81,7 +81,7 @@ With `--skip-if-fresh-hours 20` a run exits 0 without touching the database when
 Failure notifications are quiet by design: preflight refusals that need owner action are reported immediately, mutex conflicts are suppressed, and writer/verification failures alert after 3 consecutive failures, then at most once per day at a 4-hour cadence.
 
 Production mode requires `--allow-production` and a private config file (mode 0600) containing only these keys:
-`PGSERVICE`, `PGSERVICEFILE`, `PGPASSFILE`, `PGSSLROOTCERT`, `PGHOST`, `PGPORT`, `PGUSER`, `PGDATABASE`, `EASY_BACKUP_DIR`, `EASY_BACKUP_AGE_RECIPIENT`, `EASY_BACKUP_ALERT_WEBHOOK`, `EASY_BACKUP_RUN_LOG`, `EASY_BACKUP_MIN_FREE_MB`, `EASY_BACKUP_MAX_HOURS`, `EASY_BACKUP_CLOUD_STAGING`, `EASY_BACKUP_ALLOW_STAGING_PRUNE`.
+`PGSERVICE`, `PGSERVICEFILE`, `PGPASSFILE`, `PGSSLROOTCERT`, `PGHOST`, `PGPORT`, `PGUSER`, `PGDATABASE`, `EASY_BACKUP_DIR`, `EASY_BACKUP_AGE_RECIPIENT`, `EASY_BACKUP_ALERT_WEBHOOK`, `EASY_BACKUP_RUN_LOG`, `EASY_BACKUP_MIN_FREE_MB`, `EASY_BACKUP_MAX_HOURS`, `EASY_BACKUP_CLOUD_STAGING`, `EASY_BACKUP_ALLOW_STAGING_PRUNE`, `EASY_BACKUP_SCHEMAS`.
 It refuses a target inside the repository, a target on the same device as the checkout, a missing destination marker, a world-readable config/password file, a missing age recipient, and a failed read-only database check. Independence is still an operator assertion; the same-device check only catches the most common mistake.
 
 ### 6.2 launchd
@@ -131,4 +131,4 @@ age-keygen -y easy-pro-backup-identity.txt     # public recipient only goes to t
 Store the private identity in the owner's existing password manager (secured by its own account recovery/2FA), plus one offline copy that is not kept next to the Quark backup. Verify the password manager is accessible from a new device before relying on it. Loss of every identity copy makes all encrypted backups unrecoverable; there is no recovery service. The writer, verifier and scheduler never need the private key.
 
 ### 6.6 Production preparation
-See [backup-production-scope.md](backup-production-scope.md) for the read-only role template, coverage matrix and explicit exclusions (roles, storage bytes, Vault, project configuration). The first real backup and restore remain blocked on the owner actions in section 5.3 and the Quark retrieval verification in section 6.4.
+See [backup-production-scope.md](backup-production-scope.md) for the read-only role template, explicit table list, RLS requirement, coverage matrix and exclusions (roles, storage bytes, Vault, project configuration). With the scoped role, set `EASY_BACKUP_SCHEMAS=public,easy_private,auth,storage`; appendices are recorded as exclusions, never hidden. The first real backup and restore remain blocked on the owner actions in section 5.3 and the Quark retrieval verification in section 6.4.
