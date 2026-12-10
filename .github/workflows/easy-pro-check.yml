@@ -30,16 +30,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 ops/pr_regression_proof.py
-      - name: Verify source syntax and generated page
-        run: |
-          for f in src/*.js tests/*.mjs tests/isolated/*.mjs; do node --check "$f"; done
-          node build.mjs
-          git diff --exit-code -- dist/index.html dist/version.json dist/sw.js docs/icon-reference.html
-      - name: Unit regression
-        if: steps.proof.outputs.reuse != 'true'
-        run: node --test tests/*.test.mjs
       - name: Cache pinned CI dependencies
-        if: steps.proof.outputs.reuse != 'true'
         uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684
         with:
           path: |
@@ -47,13 +38,20 @@ jobs:
             ~/.npm
             ~/.cache/go-build
             ~/go/pkg/mod
-          key: easy-pro-${{ runner.os }}-${{ runner.arch }}-playwright-1.51.1-shell-v2-eslint9-actionlint1.7.7
-          restore-keys: |
-            easy-pro-${{ runner.os }}-${{ runner.arch }}-playwright-1.51.1-shell-v1
-      - name: Install pinned test tools
-        if: steps.proof.outputs.reuse != 'true'
+          key: easy-pro-${{ runner.os }}-${{ runner.arch }}-playwright-1.51.1-shell-v2-eslint9-actionlint1.7.7-${{ hashFiles('package-lock.json') }}
+          restore-keys: easy-pro-${{ runner.os }}-${{ runner.arch }}-playwright-1.51.1-shell-v2-eslint9-actionlint1.7.7
+      - name: Install locked build and test tools
         timeout-minutes: 3
         run: bash ops/install-test-tools.sh
+      - name: Verify reproducible build and canonical release payload
+        run: |
+          for f in src/*.js tests/*.mjs tests/isolated/*.mjs; do node --check "$f"; done
+          node build.mjs
+          git diff --exit-code -- dist docs/icon-reference.html
+          python3 ops/pages_release.py receipt dist "$GITHUB_SHA" "$GITHUB_RUN_ID" "$RUNNER_TEMP/pages-receipt.json"
+      - name: Unit regression
+        if: steps.proof.outputs.reuse != 'true'
+        run: node --test tests/*.test.mjs
       - name: Check test code for undefined variables
         if: steps.proof.outputs.reuse != 'true'
         timeout-minutes: 1
@@ -109,6 +107,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p test-artifacts
+          node tests/isolated/account-entry.browser.mjs | tee test-artifacts/account-entry.log
           node tests/isolated/account-e2e.browser.mjs | tee test-artifacts/account-e2e.log
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always() && steps.browser_setup.outcome == 'success'
@@ -133,9 +132,7 @@ jobs:
           retention-days: 7
       - name: Prepare immutable release receipt
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        run: |
-          python3 ops/pages_release.py receipt dist "$GITHUB_SHA" "$GITHUB_RUN_ID" "$RUNNER_TEMP/pages-receipt.json"
-          cat "$RUNNER_TEMP/pages-receipt.json"
+        run: cat "$RUNNER_TEMP/pages-receipt.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:

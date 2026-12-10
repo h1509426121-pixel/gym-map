@@ -2,8 +2,8 @@ import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import {createHash} from 'node:crypto';
 import Icons from './src/icons.js';
 import './scripts/check-typography.mjs';
-import {readSource} from './scripts/source-bundle.mjs';
 import {bundleAccountEntry} from './scripts/bundle-account-entry.mjs';
+import {readSource} from './scripts/source-bundle.mjs';
 
 const read = (file) => readSource(file).trimEnd();
 const sources = {
@@ -35,14 +35,13 @@ for (const [marker, file] of Object.entries(sources)) {
 
 page = Icons.expand(page);
 if(/@@icon:[a-z0-9-]+:/.test(page))throw Error('Unexpanded interface icon');
-// The account entry is inlined so the release stays one HTML document with the
-// fixed artifact set. Escape any closing script tag produced by the SDK.
-const accountEntry=(await bundleAccountEntry()).replace(/<\/script/gi,'<\\/script');
-if(page.split('/* ACCOUNT ENTRY */').length!==2)throw Error('Expected one /* ACCOUNT ENTRY */ marker');
-page=page.replace('/* ACCOUNT ENTRY */',()=>accountEntry);
 writeFileSync(new URL('docs/icon-reference.html',import.meta.url),Icons.reference());
 if(page.split('/* ICON MASKS */').length!==2)throw Error('Expected one icon mask marker');
 page=page.replace('/* ICON MASKS */',`:root{--ep-mask-chevron-right:${Icons.mask('chevron-right')};--ep-mask-chevron-down:${Icons.mask('chevron-down')}}`);
+const accountMarker = '/* ACCOUNT ENTRY */';
+if (page.split(accountMarker).length !== 2) throw new Error(`Expected one ${accountMarker} marker`);
+const accountEntry = await bundleAccountEntry();
+page = page.replace(accountMarker, () => accountEntry);
 const target = new URL('dist/index.html', import.meta.url);
 const temporary = new URL('dist/.index.html.tmp', import.meta.url);
 writeFileSync(temporary, page + '\n');
