@@ -24,3 +24,22 @@ test('multiple groups use a union and every group has meaningful coverage',()=>{
   assert.ok(labels.some(s=>selectedCheck(s,selection)),g);
  }
 });
+test('contrast and runtime checks still run for every focus group',()=>{
+ const labels=['320px light contrast','390px dark contrast','390px system dark contrast','390px system light contrast','390px os-dark explicit-light contrast','390px runtime errors'];
+ for(const g of groups){
+  const selection=parseFocus(['--focus',g]);
+  for(const s of labels)assert.equal(selectedCheck(s,selection),true,g+': '+s);
+ }
+});
+test('backfill regression follows training and data focus',()=>{
+ const label='backfill keeps its day when leaving an exercise';
+ assert.equal(selectedCheck(label,parseFocus(['--focus','training'])),true);
+ assert.equal(selectedCheck(label,parseFocus(['--focus','data'])),true);
+ assert.equal(selectedCheck(label,parseFocus(['--focus','map'])),false);
+});
+test('remaining browser labels are classified for every focus group',()=>{
+ const labels=['mapless venue and stable custom equipment identity','aligned historical recording reference','OS dark with explicit light keeps dark text & reset template closes editor cleanly'];
+ for(const g of groups)for(const s of labels)assert.doesNotThrow(()=>selectedCheck(s,parseFocus(['--focus',g])),g+': '+s);
+ assert.equal(selectedCheck('mapless venue and stable custom equipment identity',parseFocus(['--focus','training'])),true);
+ assert.equal(selectedCheck('aligned historical recording reference',parseFocus(['--focus','data'])),true);
+});

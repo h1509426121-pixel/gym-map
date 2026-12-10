@@ -22,8 +22,8 @@
     byId('easy-training-tabs').hidden=!training||recording;byId('easy-training-today').setAttribute('aria-pressed',String(training&&pane==='log'));byId('view-map').hidden=!training||recording||!GymJournal.navigationState().hasMap;byId('easy-map-back').hidden=!back;
     app.dataset.primary=primary;
     byId('easy-page-title').textContent=activeView==='map'?(picker.state().switchReturn?'更换器械':'地图'):title;
-    const iso=GymPlans.localDate(),date=GymPlans.shortDate(iso)+' · '+GymPlans.dayNames[GymPlans.weekdayNumber(iso)];
-    byId('easy-page-subtitle').textContent=recording?(backfillMode?journalDate:''):!visible?'':training?date:'';
+    const iso=GymPlans.localDate(),dayText=day=>GymPlans.shortDate(day)+' · '+GymPlans.dayNames[GymPlans.weekdayNumber(day)];
+    byId('easy-page-subtitle').textContent=recording?(backfillMode?dayText(journalDate):''):!visible?'':training?(backfillMode?dayText(journalDate):dayText(iso)):'';
     byId('easy-page-subtitle').hidden=!byId('easy-page-subtitle').textContent;
     for(const [id,selected] of [['view-map',!visible],['view-journal',training],['view-plan',visible&&pane==='plan'],['view-data',visible&&['history','measurements','health'].includes(pane)],['view-health',visible&&pane==='health']]) byId(id).setAttribute('aria-pressed',String(selected));
   }

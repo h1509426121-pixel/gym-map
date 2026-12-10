@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f3f5f9">
-  <meta name="easy-pro-version" content="3.8.49">
+  <meta name="easy-pro-version" content="3.8.50">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -6899,6 +6899,9 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
     let recordReturn=null;
     function finishRecording(){
       if(savingSet||savingSport||pendingCount)return false;
+      // Leaving one exercise inside a backfilled day returns to that day's overview,
+      // keeping the date and its remaining plan; the explicit exit leaves backfill.
+      if(backfillMode&&(movementId||sportContext)){movementId='';sourceId='';selectedSet=null;recordContext=null;recordReturn=null;residentIds=[];clearSportForm();resetChoice();return true;}
       if(journalDate===localDate()&&profileId)writeConvenience(contextKey(),{active:false});
       const origin=backfillMode?null:recordReturn;recordReturn=null;movementId='';sourceId='';selectedSet=null;recordContext=null;backfillMode=false;journalDate=localDate();residentIds=[];clearSportForm();if(origin?.profileId===profileId&&origin.pane!=='log')showPane(origin.pane);resetChoice();const pos=origin?.profileId===profileId?origin.scroll:0;requestAnimationFrame(()=>{scroll.scrollTop=pos||0;});return true;
     }
@@ -11482,8 +11485,8 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
     byId('easy-training-tabs').hidden=!training||recording;byId('easy-training-today').setAttribute('aria-pressed',String(training&&pane==='log'));byId('view-map').hidden=!training||recording||!GymJournal.navigationState().hasMap;byId('easy-map-back').hidden=!back;
     app.dataset.primary=primary;
     byId('easy-page-title').textContent=activeView==='map'?(picker.state().switchReturn?'更换器械':'地图'):title;
-    const iso=GymPlans.localDate(),date=GymPlans.shortDate(iso)+' · '+GymPlans.dayNames[GymPlans.weekdayNumber(iso)];
-    byId('easy-page-subtitle').textContent=recording?(backfillMode?journalDate:''):!visible?'':training?date:'';
+    const iso=GymPlans.localDate(),dayText=day=>GymPlans.shortDate(day)+' · '+GymPlans.dayNames[GymPlans.weekdayNumber(day)];
+    byId('easy-page-subtitle').textContent=recording?(backfillMode?dayText(journalDate):''):!visible?'':training?(backfillMode?dayText(journalDate):dayText(iso)):'';
     byId('easy-page-subtitle').hidden=!byId('easy-page-subtitle').textContent;
     for(const [id,selected] of [['view-map',!visible],['view-journal',training],['view-plan',visible&&pane==='plan'],['view-data',visible&&['history','measurements','health'].includes(pane)],['view-health',visible&&pane==='health']]) byId(id).setAttribute('aria-pressed',String(selected));
   }

@@ -397,6 +397,38 @@ try{
   }finally{await ctx.close();}
  });
 
+ await checked('backfill keeps its day when leaving an exercise',async()=>{
+  const ctx=await context(ROOT,390,844),page=await ctx.newPage();page.setDefaultTimeout(10000);
+  try{
+   await ready(page,ROOT);const el=id=>page.locator('#'+id);
+   const past='2020-01-06';
+   await page.evaluate(day=>{const data=JSON.parse(localStorage.getItem('gym-map-training-v1'));data.sets.push({id:'past-backfill',day,profileId:'fixture-a',movementId:'preset:leg-press',movementName:'倒蹬',mode:'plates',weight:60,reps:12,equipmentId:'',setType:'work',updatedAt:'past-backfill'});localStorage.setItem('gym-map-training-v1',JSON.stringify(data));},past);
+   await page.reload();await page.waitForFunction(()=>window.EasyBoot?.readyState===true);
+   const dateText=await page.evaluate(day=>{const p=window.GymPlans;return p.shortDate(day)+' · '+p.dayNames[p.weekdayNumber(day)];},past);
+   const todayText=await page.evaluate(()=>{const p=window.GymPlans,d=p.localDate();return p.shortDate(d)+' · '+p.dayNames[p.weekdayNumber(d)];});
+   assert.notEqual(dateText,todayText);
+   await switchView(page,'data');
+   assert.match(await el('journal-summary').textContent(),/1月6日/);
+   await el('journal-backfill').click();
+   assert.equal(await el('journal-backfill-warning').isVisible(),true);
+   assert.equal(await el('easy-page-subtitle').textContent(),dateText,'backfill overview shows its own date');
+   await page.locator('#journal-plan-banner [data-plan-move]').first().click();
+   await el('journal-set-form').waitFor({state:'visible'});
+   assert.equal(await el('easy-page-subtitle').textContent(),dateText,'recording keeps the friendly backfill date');
+   if(await el('journal-weight').isEnabled()&&!(await el('journal-weight').inputValue()))await el('journal-weight').fill('60');
+   await el('journal-save-set').click();
+   await page.waitForFunction(day=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sets.filter(s=>s.day===day).length===2,past);
+   await leaveEntry(page);await page.waitForTimeout(150);
+   assert.equal(await el('journal-backfill-warning').isVisible(),true,'leaving the exercise keeps the day overview');
+   assert.equal(await el('journal-backfill-date').textContent(),past);
+   assert.equal(await el('easy-page-subtitle').textContent(),dateText);
+   assert.equal(await el('journal-set-form').isHidden(),true);
+   await el('journal-exit-backfill').click();await page.waitForTimeout(150);
+   assert.equal(await el('journal-backfill-warning').isVisible(),false);
+   assert.equal(await el('easy-page-subtitle').textContent(),todayText,'explicit exit returns to today');
+  }finally{await ctx.close();}
+ });
+
  // Exercise the new daily-only plan and real map action using isolated fixtures.
  for(const [width,height] of [[360,740],[390,844]]){
   await checked('today execution '+width+'x'+height,async()=>{

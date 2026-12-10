@@ -352,6 +352,9 @@
     let recordReturn=null;
     function finishRecording(){
       if(savingSet||savingSport||pendingCount)return false;
+      // Leaving one exercise inside a backfilled day returns to that day's overview,
+      // keeping the date and its remaining plan; the explicit exit leaves backfill.
+      if(backfillMode&&(movementId||sportContext)){movementId='';sourceId='';selectedSet=null;recordContext=null;recordReturn=null;residentIds=[];clearSportForm();resetChoice();return true;}
       if(journalDate===localDate()&&profileId)writeConvenience(contextKey(),{active:false});
       const origin=backfillMode?null:recordReturn;recordReturn=null;movementId='';sourceId='';selectedSet=null;recordContext=null;backfillMode=false;journalDate=localDate();residentIds=[];clearSportForm();if(origin?.profileId===profileId&&origin.pane!=='log')showPane(origin.pane);resetChoice();const pos=origin?.profileId===profileId?origin.scroll:0;requestAnimationFrame(()=>{scroll.scrollTop=pos||0;});return true;
     }

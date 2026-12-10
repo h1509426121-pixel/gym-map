@@ -10,7 +10,7 @@ export function parseFocus(args){
 export function selectedCheck(label,focus){
   if(!focus)return true;
   const has=(...ids)=>ids.some(id=>focus.has(id));
-  if(/^\d+px (?:light|dark|system dark|system light) contrast$/.test(label)||/^\d+px runtime errors$/.test(label))return true;
+  if(/^\d+px (?:light|dark|system dark|system light|os-dark explicit-light) contrast$/.test(label)||/^\d+px runtime errors$/.test(label))return true;
   const matrix=label.match(/^\d+px (?:light|dark) (journal|plan|data|health|map|settings)$/);
   if(matrix){
     if(has('typography','icons','layout'))return true;
@@ -24,6 +24,10 @@ export function selectedCheck(label,focus){
   if(label.startsWith('stateful recording/data compatibility'))return has('training','nutrition','data','map','plan');
   if(label.startsWith('p1a: nutrition entry'))return has('nutrition','training','settings','plan');
   if(label.startsWith('today execution ')||label.startsWith('confirmed joint schedule '))return has('training','plan','map');
+  if(label.startsWith('backfill '))return has('training','data');
+  if(label.startsWith('mapless venue '))return has('training','settings','map');
+  if(label.startsWith('aligned historical recording reference'))return has('training','data');
+  if(label.startsWith('OS dark with explicit light '))return true;
   if(label.startsWith('recording geometry '))return has('training','layout','typography');
   if(label==='map label renderer and camera')return has('map','layout','typography');
   if(label.startsWith('map details layout & picker '))return has('map','layout','icons','training');
