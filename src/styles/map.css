@@ -107,3 +107,13 @@
 #map-panel #details-id[hidden]{display:none}
 #map-panel #map-filter-count:empty{display:none}
 #map-panel .result-id{flex:0 0 auto;font-weight:var(--ep-weight-medium);color:var(--muted)}
+
+/* Quiet Health-style framing for the existing equipment picker. */
+#map-panel .map-card{border:1px solid var(--border-subtle);border-radius:var(--ep-card-radius);background:var(--surface);box-shadow:var(--ep-shadow-card)}
+#map-panel .map-search{gap:4px;padding:4px;border-radius:var(--ep-action-radius);background:var(--surface);box-shadow:var(--ep-shadow-card)}
+#map-panel #search{min-height:44px;border-radius:10px;background:transparent}
+#map-panel #map-filter-toggle{border-radius:10px;color:var(--accent-link)}
+#map-panel #category-filters,#map-panel #search-results{border:1px solid var(--border-subtle);border-radius:16px;background:var(--surface);box-shadow:var(--ep-shadow-modal)}
+#map-panel .map-controls{border:0;border-radius:var(--ep-action-radius);background:var(--surface);box-shadow:var(--ep-shadow-card)}
+#map-panel #details{border-top-color:var(--border-subtle);background:var(--surface)}
+#map-panel .details-footer{border-top-color:var(--border-subtle);background:var(--surface)}
