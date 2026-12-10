@@ -250,20 +250,26 @@
   }
   // An account backup may contain only the current verified owner's data. Keys of
   // any other owner, unknown logical names and credential-bearing keys are refused.
+  // Device-level preferences are the only non-account keys an account backup may carry.
+  const DEVICE_PREFERENCE_KEYS=new Set(['easy-pro-theme','easy-pro-haptic','easy-pro-delight']);
   function collectDeviceBackup(storage,appVersion,owner=null){
     const allowed=new Set(storageRegistry.backupKeys),values={};
     const scopeOwner=validOwner(owner),prefix=scopeOwner?ACCOUNT_SCOPE_PREFIX+scopeOwner+':':null;
     for(let i=0;i<storage.length;i++){
       const k=storage.key(i);
       if(!k)continue;
-      if(allowed.has(k)||k.startsWith(storageRegistry.healthPrefix)){
-        if(!CREDENTIAL_KEY.test(k))values[k]=storage.getItem(k);
+      if(scopeOwner){
+        // Account mode: only this owner's scoped data plus device preferences.
+        // Legacy shared private data must never be mixed in.
+        if(DEVICE_PREFERENCE_KEYS.has(k)){values[k]=storage.getItem(k);continue;}
+        if(!k.startsWith(prefix))continue;
+        const logical=k.slice(prefix.length);
+        if(!allowedLogical(logical,allowed))continue;
+        values[k]=storage.getItem(k);
         continue;
       }
-      if(!prefix||!k.startsWith(prefix))continue;
-      const logical=k.slice(prefix.length);
-      if(!allowedLogical(logical,allowed))continue;
-      values[k]=storage.getItem(k);
+      // Feature off: unchanged legacy behaviour.
+      if(allowed.has(k)||k.startsWith(storageRegistry.healthPrefix)){if(!CREDENTIAL_KEY.test(k))values[k]=storage.getItem(k);}
     }
     return JSON.stringify({format:'easy-pro-device-backup',version:1,appVersion,owner:scopeOwner,createdAt:new Date().toISOString(),values},null,2);
   }
@@ -289,6 +295,24 @@
       // Without a verified caller owner, account-scoped data must never be restored.
       if(!callerOwner||!keyOwner||keyOwner!==callerOwner)throw Error('备份属于另一账户，不能恢复');
       if(!allowedLogical(logical,allowedKeys))throw Error('备份字段格式有误');
+    }
+    if(callerOwner){
+      // Account mode: restore only this owner's scoped keys and device preferences,
+      // never overwriting an existing local value.
+      let restored=0;
+      for(const [k,raw] of Object.entries(values)){
+        if(typeof raw!=='string')throw Error('备份字段格式有误');
+        if(DEVICE_PREFERENCE_KEYS.has(k)){
+          const existing=getLocal(k);
+          if(existing!==null&&existing!==undefined){skipped++;continue;}
+          changes.set(k,raw);restored++;continue;
+        }
+        if(!k.startsWith(ACCOUNT_SCOPE_PREFIX))continue;
+        const existing=getLocal(k);
+        if(existing!==null&&existing!==undefined){skipped++;continue;}
+        changes.set(k,raw);restored++;
+      }
+      return {changes,healthCount:0,settingsCount:0,draftCount:0,skipped,training:0,pending:0,restored};
     }
     const incoming=k=>{const s=values[k];if(typeof s!=='string')throw Error('备份字段格式有误');return JSON.parse(s);};
     const addMissing=(k,v)=>{const existing=getLocal(k);if((existing!==null&&existing!==undefined)||changes.has(k)){skipped++;return false;}changes.set(k,JSON.stringify(v));return true;};

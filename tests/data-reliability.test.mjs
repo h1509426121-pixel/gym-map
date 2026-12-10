@@ -20,7 +20,8 @@ test('account backup exports only the verified owner and never credentials',()=>
   const keys=Object.keys(entries);
   const storage={length:keys.length,key:i=>keys[i],getItem:k=>entries[k]??null};
   const backup=JSON.parse(core.collectDeviceBackup(storage,'3.8.49',A));
-  assert.deepEqual(Object.keys(backup.values).sort(),['easy-pro-account-scope:'+A+':gym-map-training-v1','gym-map-training-v1'].sort());
+  // Account mode must not mix in legacy shared private data.
+  assert.deepEqual(Object.keys(backup.values).sort(),['easy-pro-account-scope:'+A+':gym-map-training-v1'].sort());
   assert.equal(backup.owner,A);
   assert.ok(!JSON.stringify(backup.values).includes('SECRET-VALUE'));
   assert.ok(!JSON.stringify(backup.values).includes('TOKEN-VALUE'));
@@ -58,4 +59,48 @@ test('a malformed owner segment is refused instead of being read as data',()=>{
     'easy-pro-account-scope:not-a-uuid:gym-map-training-v1':'{}',
   }});
   assert.throws(()=>core.planDeviceRestore(text,()=>null,'00000000-0000-4000-8000-000000000001'),/格式有误|另一账户/);
+});
+
+const OWNER_A='00000000-0000-4000-8000-000000000001',OWNER_B='00000000-0000-4000-8000-000000000002';
+const scopeKey=(o,l)=>'easy-pro-account-scope:'+o+':'+l;
+function storeOf(entries){const keys=Object.keys(entries);return {length:keys.length,key:i=>keys[i],getItem:k=>Object.hasOwn(entries,k)?entries[k]:null};}
+const mixed={
+  'gym-map-training-v1':'LEGACY-SHARED-PRIVATE',
+  'easy-pro-theme':'dark',
+  [scopeKey(OWNER_A,'gym-map-training-v1')]:'{"sets":[{"id":"a1"}]}',
+  [scopeKey(OWNER_B,'gym-map-training-v1')]:'{"sets":[{"id":"b1"}]}',
+  [scopeKey(OWNER_A,'easypro_health_sync_code_v1')]:'HEALTH-SECRET',
+  [scopeKey(OWNER_A,'session-token')]:'SESSION-SECRET',
+};
+test('account export never contains another owner, legacy shared data or credentials',()=>{
+  const backup=JSON.parse(core.collectDeviceBackup(storeOf(mixed),'3.8.49',OWNER_A));
+  assert.deepEqual(Object.keys(backup.values).sort(),[scopeKey(OWNER_A,'gym-map-training-v1'),'easy-pro-theme'].sort());
+  const raw=JSON.stringify(backup.values);
+  for(const forbidden of ['LEGACY-SHARED-PRIVATE','"b1"','HEALTH-SECRET','SESSION-SECRET'])assert.ok(!raw.includes(forbidden),forbidden);
+  assert.equal(backup.owner,OWNER_A);
+});
+test('feature off keeps the legacy backup behaviour unchanged',()=>{
+  const backup=JSON.parse(core.collectDeviceBackup(storeOf(mixed),'3.8.49',null));
+  assert.equal(backup.owner,null);
+  assert.ok(Object.hasOwn(backup.values,'gym-map-training-v1'));
+  assert.ok(!Object.keys(backup.values).some(k=>k.startsWith('easy-pro-account-scope:')));
+});
+test('an account backup restores only missing allowed items and never overwrites',()=>{
+  const text=core.collectDeviceBackup(storeOf(mixed),'3.8.49',OWNER_A);
+  const local=new Map([[scopeKey(OWNER_A,'gym-map-training-v1'),'{"sets":[{"id":"existing"}]}']]);
+  const plan=core.planDeviceRestore(text,k=>local.get(k)??null,OWNER_A);
+  assert.ok(!plan.changes.has(scopeKey(OWNER_A,'gym-map-training-v1')),'existing record must not be overwritten');
+  assert.equal(plan.changes.get('easy-pro-theme'),'dark');
+  assert.equal(plan.skipped,1);
+});
+test('account restore writes the exact stored value for a missing key',()=>{
+  const text=core.collectDeviceBackup(storeOf(mixed),'3.8.49',OWNER_A);
+  const plan=core.planDeviceRestore(text,()=>null,OWNER_A);
+  assert.equal(plan.changes.get(scopeKey(OWNER_A,'gym-map-training-v1')),'{"sets":[{"id":"a1"}]}');
+  assert.ok(!plan.changes.has(scopeKey(OWNER_B,'gym-map-training-v1')));
+});
+test('account restore refuses a backup whose owner differs from the caller',()=>{
+  const text=core.collectDeviceBackup(storeOf(mixed),'3.8.49',OWNER_A);
+  assert.throws(()=>core.planDeviceRestore(text,()=>null,OWNER_B),/另一账户/);
+  assert.throws(()=>core.planDeviceRestore(text,()=>null,null),/另一账户/);
 });
