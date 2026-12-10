@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Easy Pro 账户入口（隔离验证）</title>
+<style>
+:root{color-scheme:light dark;--bg:#f3f5f9;--card:#fff;--text:#192334;--muted:#5c6b7f;--line:#dfe1e7;--accent:#3156c9;--error:#b3261e}
+@media (prefers-color-scheme:dark){:root{--bg:#161d27;--card:#1d2531;--text:#f1f5f9;--muted:#a1afc1;--line:#2c3644;--accent:#a4baff;--error:#f2b8b5}}
+*{box-sizing:border-box}
+body{margin:0;padding:24px 16px;font:16px/1.5 system-ui,-apple-system,"PingFang SC",sans-serif;background:var(--bg);color:var(--text)}
+main{max-width:420px;margin:0 auto;display:grid;gap:16px}
+h1{font-size:20px;margin:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:12px}
+label{display:grid;gap:6px;font-size:14px;color:var(--muted)}
+input,button{font:inherit;min-height:44px;border-radius:10px;border:1px solid var(--line);padding:0 12px;background:var(--card);color:var(--text)}
+button{border:0;background:var(--accent);color:#fff;cursor:pointer}
+button.quiet{background:transparent;color:var(--accent);border:1px solid var(--line)}
+button:disabled{opacity:.5;cursor:default}
+p{margin:0}
+.meta{font-size:14px;color:var(--muted)}
+[data-state="error"]{color:var(--error)}
+[hidden]{display:none}
+dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:14px}
+dt{color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Easy Pro 账户</h1>
+
+  <section class="card" id="login" hidden>
+    <label>手机号<input id="phone" type="tel" inputmode="tel" autocomplete="username" placeholder="13800138000"></label>
+    <label>密码<input id="password" type="password" autocomplete="current-password"></label>
+    <button id="submit" type="button">登录</button>
+    <p class="meta" id="login-status" role="status"></p>
+  </section>
+
+  <section class="card" id="account" hidden>
+    <dl>
+      <dt>训练人</dt><dd id="name">—</dd>
+      <dt>身份</dt><dd id="role">—</dd>
+      <dt>账户</dt><dd id="uid">—</dd>
+    </dl>
+    <p class="meta" id="sync-status" role="status"></p>
+    <button id="logout" type="button" class="quiet">退出登录</button>
+  </section>
+
+  <section class="card" id="protected" hidden>
+    <p>受保护内容</p>
+    <p class="meta" id="protected-body">—</p>
+  </section>
+</main>
+
+<script type="module">
+import {createAccountSession,accountGateEnabled,ACCOUNT_STATES} from '/src/account/boot.mjs';
+import {createAccountScopedStorage} from '/src/account/storage-scope.mjs';
+import {createAccountService} from '/src/account/account-service.mjs';
+import {storageRegistry} from '/src/account/registry.mjs';
+
+const $ = id => document.getElementById(id);
+const setStatus = (id, message, state = '') => { const el = $(id); el.textContent = message; el.dataset.state = state; };
+
+// The real client is injected here. Until supabase-js is vendored this entry runs
+// against the offline fixture so the flow itself can be verified.
+const params = new URLSearchParams(location.search);
+const useFixture = params.get('fixture') !== '0';
+let service;
+if (useFixture) {
+  const {createFixtureClient} = await import('/tests/isolated/entry/fixture-client.mjs');
+  service = createAccountService(createFixtureClient());
+} else {
+  const {createSupabaseService} = await import('/tests/isolated/entry/supabase-client.mjs');
+  service = await createSupabaseService();
+}
+
+const session = createAccountSession({service, storage: localStorage, registry: storageRegistry, createScope: createAccountScopedStorage});
+
+function render() {
+  const state = session.state;
+  $('login').hidden = state !== ACCOUNT_STATES.ANONYMOUS && state !== ACCOUNT_STATES.UNVERIFIED;
+  $('account').hidden = state !== ACCOUNT_STATES.AUTHENTICATED;
+  $('protected').hidden = state !== ACCOUNT_STATES.AUTHENTICATED;
+  if (state === ACCOUNT_STATES.AUTHENTICATED) {
+    const {account, scope} = session.requireSession();
+    $('name').textContent = account.name ?? '—';
+    $('role').textContent = account.role === 'owner' ? '所有者' : '成员';
+    $('uid').textContent = account.user_id;
+    const training = scope.read(storageRegistry.training);
+    $('protected-body').textContent = training ? `本账户训练记录 ${training.sets?.length ?? 0} 组` : '本账户暂无训练记录';
+  }
+}
+
+$('submit').addEventListener('click', async () => {
+  $('submit').disabled = true;
+  setStatus('login-status', '正在登录…');
+  try {
+    await session.login($('phone').value, $('password').value);
+    $('password').value = '';
+    setStatus('login-status', '');
+  } catch (error) {
+    setStatus('login-status', error.message || '登录失败', 'error');
+  } finally {
+    $('submit').disabled = false;
+    render();
+  }
+});
+
+$('logout').addEventListener('click', async () => {
+  try {
+    await session.logout({hasUnsyncedChanges: () => false});
+    setStatus('login-status', '已退出');
+  } catch (error) {
+    setStatus('sync-status', error.message || '无法退出', 'error');
+  }
+  render();
+});
+
+if (!accountGateEnabled({search: location.search, storage: localStorage})) {
+  document.body.textContent = '账户入口未启用。附加 ?epaccount=1 打开。';
+} else {
+  render();
+  await session.restore();
+  render();
+}
+</script>
+</body>
+</html>
