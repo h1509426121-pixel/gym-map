@@ -2,6 +2,8 @@
 /* @ep-include:src/journal/chart-observer.js */
   const storageReg = GymRecordCore.storageRegistry;
   const storageKey = storageReg.training;
+  // Business storage resolves through the account scope; with no account the key is unchanged.
+  const scoped = k => (window.EasyAccountScope ? window.EasyAccountScope.key(k) : k);
   const measurementsKey = storageReg.measurements;
   const measurementsMigratedKey = storageReg.measurementsMigrated;
   const legacyBackupKey = storageReg.measurementsLegacyBackup;
@@ -142,7 +144,7 @@
   }
 
   function readData(aliases) {
-    const raw = localStorage.getItem(storageKey);
+    const raw = localStorage.getItem(scoped(storageKey));
     if (!raw) return emptyData();
     return normalizeData(JSON.parse(raw), aliases);
   }
@@ -281,13 +283,13 @@
       if (shared) aliases.set(`equipment:${point.id}`, shared.id);
     }
     const draftStorageKey=storageReg.trainingDrafts;
-    function loadDrafts(){try{const entries=JSON.parse(localStorage.getItem(draftStorageKey)||'[]');return GymRecordCore.readDraftRows(entries);}catch{return new Map();}}
+    function loadDrafts(){try{const entries=JSON.parse(localStorage.getItem(scoped(draftStorageKey))||'[]');return GymRecordCore.readDraftRows(entries);}catch{return new Map();}}
     const drafts = loadDrafts();
-    function persistDrafts(){try{localStorage.setItem(draftStorageKey,JSON.stringify([...drafts]));}catch{window.dispatchEvent(new Event('easy-storage-warning'));/* Current session draft remains available. */}}
+    function persistDrafts(){try{localStorage.setItem(scoped(draftStorageKey),JSON.stringify([...drafts]));}catch{window.dispatchEvent(new Event('easy-storage-warning'));/* Current session draft remains available. */}}
     function dropDraft(key){drafts.delete(key);persistDrafts();}
     const convenienceKey=storageReg.convenience;
-    function readConvenience(){try{const v=JSON.parse(localStorage.getItem(convenienceKey)||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{};}catch{return {};}}
-    function writeConvenience(key,value){try{const v=readConvenience();if(value===null)delete v[key];else v[key]=value;localStorage.setItem(convenienceKey,JSON.stringify(v));return true;}catch{return false;}}
+    function readConvenience(){try{const v=JSON.parse(localStorage.getItem(scoped(convenienceKey))||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{};}catch{return {};}}
+    function writeConvenience(key,value){try{const v=readConvenience();if(value===null)delete v[key];else v[key]=value;localStorage.setItem(scoped(convenienceKey),JSON.stringify(v));return true;}catch{return false;}}
     // Device-local catalogue; no change to the synchronized record shape.
     const venueKey=id=>JSON.stringify(['venue-v1',id]);
     const gearKey=id=>JSON.stringify(['venue-equipment-v1',id]);
@@ -316,11 +318,11 @@
     function setVenue(id,newName){
       if(isSaving()||movementId||sportContext||backfillMode)return false;
       try{
-        const raw=localStorage.getItem(convenienceKey),v=raw===null?{}:JSON.parse(raw);
+        const raw=localStorage.getItem(scoped(convenienceKey)),v=raw===null?{}:JSON.parse(raw);
         if(!v||typeof v!=='object'||Array.isArray(v))return false;
         if(newName!==undefined){const item=GymRecordCore.venuePreference(['venue-v1',id],{name:newName});if(!item||venueList().some(x=>x.name===item.name))return false;v[venueKey(id)]=item;}
         else if(id&&!venueList().some(x=>x.id===id))return false;
-        v[activeVenueKey]=id;localStorage.setItem(convenienceKey,JSON.stringify(v));render();return true;
+        v[activeVenueKey]=id;localStorage.setItem(scoped(convenienceKey),JSON.stringify(v));render();return true;
       }catch{return false;}
     }
     function chooseVenueGear(id){
@@ -785,7 +787,7 @@
       if (sport.note) parts.push(sport.note);
       return parts.join(' · ');
     };
-    const mirrorMeasurements = (source, changed = true) => { try{if(localStorage.getItem(measurementsMigratedKey)&&(changed||localStorage.getItem(measurementsKey)===null))localStorage.setItem(measurementsKey,JSON.stringify(source.bodyStats));}catch{window.dispatchEvent(new Event('easy-storage-warning'));} };
+    const mirrorMeasurements = (source, changed = true) => { try{if(localStorage.getItem(scoped(measurementsMigratedKey))&&(changed||localStorage.getItem(scoped(measurementsKey))===null))localStorage.setItem(scoped(measurementsKey),JSON.stringify(source.bodyStats));}catch{window.dispatchEvent(new Event('easy-storage-warning'));} };
     const bodyKeys = ['weight', 'bodyFat','skeletalMuscle', 'chest', 'waist', 'hips'];
     const sameBodyValues = (first, second) => bodyKeys.every(key => (first?.[key] ?? null) === (second?.[key] ?? null));
 
@@ -986,7 +988,7 @@
           try{updateSyncUi();}catch{window.dispatchEvent(new Event('easy-storage-warning'));}
         };
         try {
-          if (navigator.locks?.request) await navigator.locks.request(storageKey, write);
+          if (navigator.locks?.request) await navigator.locks.request(scoped(storageKey), write);
           else write();
           if (diffOps.length) void syncNow();
           return true;
@@ -1828,7 +1830,7 @@
       if(!item){get('venue-gear-feedback').textContent='请输入器械名称';return;}
       const existing=gearList(venue,movementId).find(g=>g.name===name);
       if(existing){chooseVenueGear(existing.id);return;}
-      try{const raw=localStorage.getItem(convenienceKey);const v=raw===null?{}:JSON.parse(raw);if(!v||typeof v!=='object'||Array.isArray(v))throw Error('invalid');v[gearKey(id)]=item;localStorage.setItem(convenienceKey,JSON.stringify(v));}catch{get('venue-gear-feedback').textContent='保存失败，请检查本机存储';return;}
+      try{const raw=localStorage.getItem(scoped(convenienceKey));const v=raw===null?{}:JSON.parse(raw);if(!v||typeof v!=='object'||Array.isArray(v))throw Error('invalid');v[gearKey(id)]=item;localStorage.setItem(scoped(convenienceKey),JSON.stringify(v));}catch{get('venue-gear-feedback').textContent='保存失败，请检查本机存储';return;}
       chooseVenueGear(id);
     });
     controls.mode.addEventListener('change', () => {
@@ -2053,11 +2055,11 @@
     let syncErrors = [],syncFailures=0,nextSyncAt=0,lastSyncSuccess=0;
 
     const readSyncConnected = () => {
-      try { return Boolean(localStorage.getItem(syncConfig.connectedKey)); } catch { return false; }
+      try { return Boolean(localStorage.getItem(scoped(syncConfig.connectedKey))); } catch { return false; }
     };
-    const readLastSeq = () => Number(readStorageJson(syncConfig.seqKey, 0)) || 0;
+    const readLastSeq = () => Number(readStorageJson(scoped(syncConfig.seqKey), 0)) || 0;
     function readLegacyQueue() {
-      const raw=localStorage.getItem(syncConfig.queueKey), q=raw===null?{}:JSON.parse(raw);
+      const raw=localStorage.getItem(scoped(syncConfig.queueKey)), q=raw===null?{}:JSON.parse(raw);
       if(!q||typeof q!=='object'||Array.isArray(q))throw new JournalError('同步队列格式异常，已暂停写入。');
       return q;
     }
@@ -2073,7 +2075,7 @@
       next._schemaVersion=1;
       if(Array.isArray(next._localTrash))next._localTrash=next._localTrash.filter(x=>Number.isFinite(x?.deletedAt)&&Date.now()-x.deletedAt<30*86400000).slice(-200);
       next._syncOutbox=q;
-      localStorage.setItem(storageKey,JSON.stringify(next));
+      localStorage.setItem(scoped(storageKey),JSON.stringify(next));
     }
 
     function formatSyncClock(date = new Date()) {
@@ -2183,10 +2185,10 @@
             if(latest[key]?.ver===sent.ver)delete latest[key];
             if(legacy[key]&&JSON.stringify(legacy[key])===JSON.stringify(legacyBefore[key])){delete legacy[key];legacyRemoved=true;}
           }
-          if(legacyRemoved)localStorage.setItem(syncConfig.queueKey,JSON.stringify(legacy));
+          if(legacyRemoved)localStorage.setItem(scoped(syncConfig.queueKey),JSON.stringify(legacy));
           commitLocal(next,[],latest);data=next;
         };
-        if(navigator.locks?.request)await navigator.locks.request(storageKey,acknowledge);else acknowledge();
+        if(navigator.locks?.request)await navigator.locks.request(scoped(storageKey),acknowledge);else acknowledge();
       }
     }
 
@@ -2218,9 +2220,9 @@
           mirrorMeasurements(next, bodyChanged);
           data = next;
         }
-        if (serverSeq > readLastSeq()) localStorage.setItem(syncConfig.seqKey, String(serverSeq));
+        if (serverSeq > readLastSeq()) localStorage.setItem(scoped(syncConfig.seqKey), String(serverSeq));
       };
-      if (navigator.locks?.request) await navigator.locks.request(storageKey, runMerge);
+      if (navigator.locks?.request) await navigator.locks.request(scoped(storageKey), runMerge);
       else runMerge();
       if (changed) {
         if (selectedSet && !data.sets.some(entry => entry.id === selectedSet.id)) {
@@ -2241,19 +2243,19 @@
     }
 
     function preserveLegacyMeasurements(){
-      if(localStorage.getItem(measurementsMigratedKey)||localStorage.getItem(legacyBackupKey)!==null)return;
-      const raw=localStorage.getItem(measurementsKey)??'[]';
+      if(localStorage.getItem(scoped(measurementsMigratedKey))||localStorage.getItem(scoped(legacyBackupKey))!==null)return;
+      const raw=localStorage.getItem(scoped(measurementsKey))??'[]';
       if(!Array.isArray(JSON.parse(raw)))throw new JournalError('旧身体记录格式异常，原数据已保留。');
-      localStorage.setItem(legacyBackupKey,raw);
+      localStorage.setItem(scoped(legacyBackupKey),raw);
     }
     async function backfillLegacyMeasurements(remoteItems){
-      if(localStorage.getItem(measurementsMigratedKey))return;
+      if(localStorage.getItem(scoped(measurementsMigratedKey)))return;
       if(!Array.isArray(remoteItems))throw new JournalError('尚未完整读取云端，暂缓旧记录迁移。');
       const known=new Set(remoteItems.filter(item=>item.kind==='activity').map(item=>item.item_id));
       let migrated=0;
       const run=()=>{
-        if(localStorage.getItem(measurementsMigratedKey))return;
-        const rows=JSON.parse(localStorage.getItem(legacyBackupKey)??'[]');
+        if(localStorage.getItem(scoped(measurementsMigratedKey)))return;
+        const rows=JSON.parse(localStorage.getItem(scoped(legacyBackupKey))??'[]');
         if(!Array.isArray(rows))throw new JournalError('旧身体记录备份格式异常。');
         const next=readData(aliases),before=snapshotItems(next);
         for(const item of rows){
@@ -2267,7 +2269,7 @@
         }
         if(migrated){commitLocal(next,diffSnapshots(before,snapshotItems(next)));data=next;}
       };
-      if(navigator.locks?.request)await navigator.locks.request(storageKey,run);else run();
+      if(navigator.locks?.request)await navigator.locks.request(scoped(storageKey),run);else run();
       if(migrated)render();
     }
 
@@ -2288,13 +2290,13 @@
       const errors=[];
       let migrationNeeded=false,full=null;
       try{
-        migrationNeeded=!localStorage.getItem(measurementsMigratedKey);
+        migrationNeeded=!localStorage.getItem(scoped(measurementsMigratedKey));
         const first=!readSyncConnected()&&readLastSeq()===0;
         if(migrationNeeded)preserveLegacyMeasurements();
         if(first||migrationNeeded){
           full=await gymRpc('gym_pull',{p_since_seq:0},passcode);
           await mergeRemoteResult(full,first);
-          localStorage.setItem(syncConfig.connectedKey,'1');
+          localStorage.setItem(scoped(syncConfig.connectedKey),'1');
         }
         if(migrationNeeded)await backfillLegacyMeasurements(full?.items);
       }catch(error){errors.push(syncError('读取或迁移',error));}
@@ -2304,8 +2306,8 @@
           readSyncQueue();
           if(attempted)await flushSyncQueue(passcode);
           if(migrationNeeded){
-            const finish=()=>{if(Object.keys(readSyncQueue()).length)return;localStorage.setItem(measurementsMigratedKey,'1');mirrorMeasurements(readData(aliases));};
-            if(navigator.locks?.request)await navigator.locks.request(storageKey,finish);else finish();
+            const finish=()=>{if(Object.keys(readSyncQueue()).length)return;localStorage.setItem(scoped(measurementsMigratedKey),'1');mirrorMeasurements(readData(aliases));};
+            if(navigator.locks?.request)await navigator.locks.request(scoped(storageKey),finish);else finish();
           }
         }catch(error){errors.push(syncError('上传',error));}
         if(!full||attempted){
@@ -2330,7 +2332,7 @@
         do {
           rerunSync = false;
           rerunInteractive = false;
-          if (navigator.locks?.request) await navigator.locks.request(storageKey + ':network', () => performSync(nextInteractive));
+          if (navigator.locks?.request) await navigator.locks.request(scoped(storageKey) + ':network', () => performSync(nextInteractive));
           else await performSync(nextInteractive);
           nextInteractive = rerunInteractive;
           if(!nextInteractive&&Date.now()<nextSyncAt)break;

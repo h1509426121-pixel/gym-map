@@ -15,6 +15,7 @@ const sources = {
   '/* MEASUREMENTS */': 'src/measurements.js',
   '/* PLANS */': 'src/plans.js',
   '/* RECORD CORE */': 'src/record-core.js',
+  '/* ACCOUNT SCOPE */': 'src/account-scope.js',
   '/* JOURNAL */': 'src/journal.js',
   '/* MAP */': 'src/map.js',
   '/* APP NAVIGATION */': 'src/app-navigation.js',
