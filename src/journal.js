@@ -439,7 +439,7 @@
           <div class="journal-log-actions">
             <button class="journal-quiet" id="journal-return-today" type="button" hidden>回到今天</button>
             <button class="journal-quiet" id="journal-pick-map" type="button" hidden>从地图选器械</button>
-            <button class="journal-quiet ep-text-action ep-recovery-trigger" id="journal-open-recovery" type="button" aria-haspopup="dialog" aria-controls="easy-recovery-dialog">肌群恢复</button>
+
             
           </div>
         </div>
@@ -568,7 +568,7 @@
         <div id="journal-data-overview" class="easy-week-grid" aria-label="训练概览"></div>
         <section class="ep-data-section" id="ep-body-summary"><button type="button" class="ep-data-heading" id="ep-body-open">身体数据<span class="journal-history-meta">查看详情</span></button><div id="ep-body-metrics" class="ep-data-metrics"></div><canvas id="ep-body-trend" role="img" aria-label="近期体重趋势" hidden></canvas><p id="ep-body-source" class="journal-history-meta"></p><div id="ep-body-health-metrics" class="ep-data-metrics" hidden></div></section>
         <details class="journal-card" id="journal-health-insights"><summary>健康数据</summary><div id="health-data-date-row" class="health-date-line"><label for="health-data-date">补录日期</label><input type="date" id="health-data-date"><button id="health-data-today" class="journal-quiet" type="button">今天</button></div><p id="health-data-feedback" class="journal-history-meta" role="status"></p></details>
-        <section class="ep-data-section ep-recovery-summary" id="ep-recovery-summary"><div><h3>肌群恢复</h3><p id="ep-recovery-label" class="journal-history-meta" aria-live="polite">暂无近期训练可供估算</p></div><button type="button" class="journal-quiet ep-recovery-trigger" id="journal-open-recovery" aria-controls="easy-recovery-dialog">查看详情</button></section>
+        <section class="ep-data-section ep-recovery-summary" id="ep-recovery-summary"><div><h3>肌群恢复</h3><p id="ep-recovery-label" class="journal-history-meta" aria-live="polite">暂无近期训练可供估算</p></div><button type="button" class="journal-quiet ep-recovery-trigger" id="journal-open-recovery-data" aria-controls="easy-recovery-dialog">查看详情</button></section>
         <button type="button" class="journal-open-history" id="journal-open-history"><span><strong>训练历史</strong><small>按日期查看训练日历和每组记录</small></span><span aria-hidden="true">›</span></button>
       </section>
       <section id="journal-history-panel" class="journal-card journal-history" aria-labelledby="journal-history-heading" hidden>
@@ -1574,6 +1574,7 @@
     get('show-data').addEventListener('click',()=>{if(pane!=='data'){showPane('data');render();}});
     get('show-recovery').addEventListener('click',()=>{if(pane!=='recovery'){showPane('recovery');render();}});
     get('open-history').addEventListener('click',()=>get('show-history').click());
+    get('open-recovery-data').addEventListener('click',()=>get('show-recovery').click());
     get('back-data').addEventListener('click',()=>get('show-data').click());
     controls['show-history'].addEventListener('click', () => {
       if (pane === 'history') return;

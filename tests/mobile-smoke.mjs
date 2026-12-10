@@ -103,6 +103,8 @@ try{
  assert.equal(await page.locator('#easy-settings-dialog #measure-device-bind-form').count(),0);
  assert.equal(await page.locator('#journal-measurements #measure-device-bind-form').count(),1);
  assert.equal(await page.locator('#ep-recovery-summary button').count(),1);
+ assert.equal(await page.locator('#journal-open-recovery').count(),0,'training page has no duplicate recovery entry');
+ assert.equal(await el('journal-open-recovery-data').count(),1,'data page has one recovery detail route');
  // Xiaomi health: a stalled fetch or response body must release binding controls.
  await el('ep-body-open').click();
  await el('measure-device-bind-form').waitFor({state:'visible'});
@@ -141,10 +143,9 @@ try{
  await el('measure-back-data').click();
  await el('view-data').click();
 
- await el('journal-open-recovery').click();
+ await el('journal-open-recovery-data').click();
  await el('easy-recovery-dialog').waitFor({state:'visible'});
   assert.equal(await el('view-recovery').getAttribute('aria-pressed'),'true');
- assert.equal(await el('view-recovery').getAttribute('aria-pressed'),'true');
  assert.equal(await el('easy-recovery-dialog').getAttribute('data-profile-id'),'fixture-a');
  const chestRow=page.locator('#easy-recovery-dialog button[data-muscle="chest"]');
  assert.equal(await chestRow.count(),1);
@@ -165,7 +166,7 @@ try{
  await openSettings(page);
  await selectValue(page,'easy-recovery-model','female');
  await el('easy-close-settings').click();
- await el('journal-open-recovery').click();
+ await el('view-recovery').click();
  assert.match(await el('easy-recovery-back-map').getAttribute('aria-label'),/女性.*背面/);
  assert.match(await el('easy-recovery-map').getAttribute('aria-label'),/女性.*正面/);
  await page.locator('#easy-recovery-map g[data-muscle="chest"] path').first().click();
@@ -179,7 +180,7 @@ try{
  assert.equal(calibrationSaved,true,'recovery calibration must be saved only for the active profile');
  await el('easy-recovery-close').click();
  await choosePerson(page,'fixture-b');
- await el('journal-open-recovery').click();
+ await el('view-recovery').click();
  await el('easy-recovery-dialog').waitFor({state:'visible'});
  assert.equal(await el('easy-recovery-dialog').getAttribute('data-profile-id'),'fixture-b');
  assert.equal(await page.locator('#easy-recovery-list button[data-muscle="chest"]').count(),0,'another profile must not inherit outstanding recovery');

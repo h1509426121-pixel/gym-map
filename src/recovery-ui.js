@@ -1,10 +1,10 @@
 (() => {
   'use strict';
   const $=id=>document.getElementById(id);
-  const trigger=$('journal-open-recovery'),panel=$('easy-recovery-dialog'),svg=$('easy-recovery-map');
+  const panel=$('easy-recovery-dialog'),svg=$('easy-recovery-map');
   const list=$('easy-recovery-list'),journal=$('journal');
   const engine=window.EasyRecoveryEngine,paths=window.EasyRecoveryMapData;
-  if(!trigger||!panel||!svg||!list||!journal||!window.GymJournal||!engine||!paths)return;
+  if(!panel||!svg||!list||!journal||!window.GymJournal||!engine||!paths)return;
   const config=engine.MUSCLES,NS='http://www.w3.org/2000/svg';
   const hiddenSubgroups=new Set(['upper-chest','lower-chest','inner-quad','outer-quad','upper-abs','lower-abs','front-deltoid','rear-deltoid','upper-trapezius','lower-trapezius','serratus']);
   const state={gender:'male',side:'front',profileId:'',snapshot:null,result:null,equipmentMap:{}};
@@ -146,10 +146,6 @@
       feedback.textContent='已记录体感，恢复估算已更新。';
     }else feedback.textContent='校准未保存，请确认训练人状态后重试。';
   }
-  trigger.addEventListener('click',()=>{
-    if(window.GymJournal.writing?.()||window.GymJournal.navigationState?.().recording)return;
-    $('view-recovery').click();
-  });
   $('easy-recovery-close').addEventListener('click',()=>$('view-data').click());
   panel.querySelectorAll('[data-recovery-gender]').forEach(button=>button.addEventListener('click',()=>{
     state.gender=button.dataset.recoveryGender;renderControls();renderMap();

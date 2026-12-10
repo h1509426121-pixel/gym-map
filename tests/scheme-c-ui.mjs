@@ -180,7 +180,7 @@ try{
     await switchView(page,'plan');await el('plan-edit-day').click();await check('plan-editor');await el('plan-advanced').locator('summary').click();await focusCheck('plan-edit-note','plan-editor','#plan-editor-form');
     await page.locator('#plan-edit-category + .ep-select-trigger').click();await page.setViewportSize({width,height:360});await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
     const choice=await page.locator('.ep-choice-dialog[open]').evaluate(d=>{const r=d.getBoundingClientRect();return r.top>=visualViewport.offsetTop-2&&r.bottom<=visualViewport.offsetTop+visualViewport.height+2;});assert.equal(choice,true,'choice sheet clips keyboard viewport');await page.locator('.ep-choice-dialog[open] [aria-label="关闭选择"]').click();await page.setViewportSize({width,height});await el('plan-close-editor').click();
-    await switchView(page,'data');await expand(page,'#journal-calendar-wrap');await selectValue(page,'journal-calendar-year','2020');await selectValue(page,'journal-calendar-month','1');await page.locator('#journal-calendar-days [data-calendar-day="2020-01-01"]').click();
+    await switchView(page,'data');await page.locator('#journal-open-history').click();await page.locator('#journal-history-panel').waitFor({state:'visible'});await expand(page,'#journal-calendar-wrap');await selectValue(page,'journal-calendar-year','2020');await selectValue(page,'journal-calendar-month','1');await page.locator('#journal-calendar-days [data-calendar-day="2020-01-01"]').click();
     await expand(page,'#journal-history details[data-history-group]');await page.locator('[data-correct-movement]').click();await check('journal-correction');await page.setViewportSize({width,height:360});await check('journal-correction');await el('journal-save-correction').scrollIntoViewIfNeeded();await check('journal-correction');await el('journal-close-correction').click();await page.setViewportSize({width,height});assert.deepEqual(errors,[]);
    }finally{await ctx.close();}
   });
@@ -326,7 +326,7 @@ try{
  await choosePerson(page,'fixture-a');
  assert.equal(await el('details-record-context').getAttribute('data-profile-id'),'fixture-a');
  assert.equal(await el('details-record-context').isVisible(),false);
- await switchView(page,'data');await expand(page,'#journal-calendar-wrap');await selectValue(page,'journal-calendar-year','2020');await selectValue(page,'journal-calendar-month','1');await page.locator('#journal-calendar-days [data-calendar-day="2020-01-01"]').click();
+ await switchView(page,'data');await page.locator('#journal-open-history').click();await page.locator('#journal-history-panel').waitFor({state:'visible'});await expand(page,'#journal-calendar-wrap');await selectValue(page,'journal-calendar-year','2020');await selectValue(page,'journal-calendar-month','1');await page.locator('#journal-calendar-days [data-calendar-day="2020-01-01"]').click();
  await switchView(page,'health');assert.equal(await el('health-day').inputValue(),await page.evaluate(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}));
  await el('health-day').fill('2020-01-02');await el('health-day').dispatchEvent('change');
  await el('health-water-more').locator(':scope > summary').click();
@@ -381,7 +381,7 @@ try{
    await page.reload();await page.waitForFunction(()=>window.EasyBoot?.readyState===true);await switchView(page,'journal');
    await openSport();assert.equal(await el('journal-sport-name').inputValue(),'羽毛球','original draft after switching people and reloading');assert.equal(await el('journal-sport-duration').inputValue(),'35');assert.equal(await el('journal-sport-note').inputValue(),'甲的独立草稿');
    await el('journal-close-sport').click();await leaveEntry(page);
-   await switchView(page,'data');await expand(page,'#journal-calendar-wrap');await selectValue(page,'journal-calendar-year','2020');await selectValue(page,'journal-calendar-month','1');await page.locator('#journal-calendar-days [data-calendar-day="2020-01-01"]').click();
+   await switchView(page,'data');await page.locator('#journal-open-history').click();await page.locator('#journal-history-panel').waitFor({state:'visible'});await expand(page,'#journal-calendar-wrap');await selectValue(page,'journal-calendar-year','2020');await selectValue(page,'journal-calendar-month','1');await page.locator('#journal-calendar-days [data-calendar-day="2020-01-01"]').click();
    await el('journal-backfill').click();
    assert.equal(await el('journal-backfill-warning').evaluate(e=>e.parentElement.id),'journal','persistent banner belongs outside the content scroller');
    assert.equal(await el('journal-backfill-warning').isVisible(),true);
