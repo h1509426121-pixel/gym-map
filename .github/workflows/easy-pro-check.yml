@@ -32,7 +32,7 @@ jobs:
         run: python3 ops/pr_regression_proof.py
       - name: Verify source syntax and generated page
         run: |
-          for f in src/*.js tests/*.mjs; do node --check "$f"; done
+          for f in src/*.js tests/*.mjs tests/isolated/*.mjs; do node --check "$f"; done
           node build.mjs
           git diff --exit-code -- dist/index.html dist/version.json dist/sw.js docs/icon-reference.html
       - name: Unit regression
@@ -103,6 +103,13 @@ jobs:
           echo "::endgroup::"
           echo "Mobile exit: $mobile; visual exit: $visual"
           test "$mobile" -eq 0 && test "$visual" -eq 0
+      - name: Account isolation end-to-end (built page, two accounts)
+        if: steps.proof.outputs.reuse != 'true'
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
+          mkdir -p test-artifacts
+          node tests/isolated/account-e2e.browser.mjs | tee test-artifacts/account-e2e.log
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always() && steps.browser_setup.outcome == 'success'
         with:
