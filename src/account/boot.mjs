@@ -52,12 +52,22 @@ export function createAccountSession({service,storage,registry,createScope,prefi
       state=ACCOUNT_STATES.AUTHENTICATED;
       return {state,account};
     },
-    // Switching accounts freezes the previous scope before the next one loads.
-    switchTo(owner){
+    // Switching accounts requires re-verifying the target account's password.
+    // The previous scope is frozen and the session fails closed to anonymous if the
+    // target credentials are rejected, so no stale scope can survive the attempt.
+    async switchTo({phone,password}={}){
       if(state!==ACCOUNT_STATES.AUTHENTICATED)throw fail('NOT_AUTHENTICATED');
-      if(typeof owner!=='string'||!owner||owner===account?.user_id)throw fail('INVALID_SWITCH');
-      epoch++;dropScope();account=null;state=ACCOUNT_STATES.ANONYMOUS;
-      return {state};
+      if(typeof phone!=='string'||!phone||typeof password!=='string'||!password)throw fail('REAUTH_REQUIRED');
+      const started=++epoch;
+      let result;
+      try{result=await service.login(phone,password);}
+      catch(error){dropScope();account=null;state=ACCOUNT_STATES.ANONYMOUS;throw error;}
+      assertCurrent(started);
+      dropScope();
+      account=result;
+      scope=createScope({owner:result.user_id,storage,registry,prefix});
+      state=ACCOUNT_STATES.AUTHENTICATED;
+      return {state,account};
     },
     requireSession(){
       if(state!==ACCOUNT_STATES.AUTHENTICATED||!account||!scope)throw fail('SESSION_REQUIRED');

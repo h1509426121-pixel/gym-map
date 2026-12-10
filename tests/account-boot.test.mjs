@@ -74,16 +74,37 @@ test('a second restore supersedes the first and only the latest result wins',asy
   await assert.rejects(firstRestore,/STALE_RESULT/);
   assert.equal(session.account.user_id,B);
 });
-test('switching accounts freezes the previous scope before loading the next',async()=>{
-  const {session,storage}=fixture({restore:async()=>({user_id:A,name:'A',role:'member',must_change_password:false})});
+test('switching accounts requires the target password and freezes the previous scope',async()=>{
+  const {session,storage}=fixture({
+    restore:async()=>({user_id:A,name:'A',role:'member',must_change_password:false}),
+    login:async(phone,password)=>{
+      if(phone!=='13900000000'||password!=='target-password-ok')throw new Error('手机号或密码不正确');
+      return {user_id:B,name:'B',role:'member',must_change_password:false};
+    },
+  });
   await session.restore();
   const first=session.requireSession().scope;
   first.write(registry.training,{sets:[{id:'a1'}]});
-  session.switchTo(B);
+  await assert.rejects(session.switchTo({phone:'13900000000',password:'wrong-password'}),/手机号或密码不正确/);
   assert.equal(session.state,ACCOUNT_STATES.ANONYMOUS);
+  assert.equal(session.scope,null);
   assert.throws(()=>first.read(registry.training),/SCOPE_FROZEN/);
   const next=createAccountScopedStorage({owner:B,storage,registry});
   assert.equal(next.read(registry.training),null);
+});
+test('a verified switch adopts the target scope and keeps the two owners separate',async()=>{
+  const {session,storage}=fixture({
+    restore:async()=>({user_id:A,name:'A',role:'member',must_change_password:false}),
+    login:async()=>({user_id:B,name:'B',role:'member',must_change_password:false}),
+  });
+  await session.restore();
+  session.requireSession().scope.write(registry.training,{sets:[{id:'a1'}]});
+  const result=await session.switchTo({phone:'13900000000',password:'target-password-ok'});
+  assert.equal(result.account.user_id,B);
+  assert.equal(session.requireSession().scope.read(registry.training),null);
+  session.requireSession().scope.write(registry.training,{sets:[{id:'b1'}]});
+  const backToA=createAccountScopedStorage({owner:A,storage,registry});
+  assert.deepEqual(backToA.read(registry.training),{sets:[{id:'a1'}]});
 });
 test('logout refuses while unsynced changes exist and keeps the scope',async()=>{
   let loggedOut=false;
@@ -105,12 +126,17 @@ test('logout drops the scope and invalidates in-flight work',async()=>{
   assert.throws(()=>scope.read(registry.training),/SCOPE_FROZEN/);
   assert.throws(session.guard(epoch),/STALE_RESULT/);
 });
-test('switching to the same or an empty owner is refused',async()=>{
+test('switching without credentials is refused and keeps the current session',async()=>{
   const {session}=fixture({restore:async()=>({user_id:A,name:'A',role:'member',must_change_password:false})});
   await session.restore();
-  assert.throws(()=>session.switchTo(A),/INVALID_SWITCH/);
-  assert.throws(()=>session.switchTo(''),/INVALID_SWITCH/);
+  await assert.rejects(session.switchTo({}),/REAUTH_REQUIRED/);
+  await assert.rejects(session.switchTo({phone:'13900000000'}),/REAUTH_REQUIRED/);
+  await assert.rejects(session.switchTo({password:'x'}),/REAUTH_REQUIRED/);
   assert.equal(session.state,ACCOUNT_STATES.AUTHENTICATED);
+});
+test('switching is refused before a session exists',async()=>{
+  const {session}=fixture();
+  await assert.rejects(session.switchTo({phone:'13900000000',password:'x'}),/NOT_AUTHENTICATED/);
 });
 test('construction refuses incomplete dependencies',()=>{
   assert.throws(()=>createAccountSession({service:{},storage:{},registry,createScope:createAccountScopedStorage}),/INVALID_SERVICE/);
