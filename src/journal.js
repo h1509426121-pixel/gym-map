@@ -560,7 +560,7 @@
           </form>
           <section id="journal-completed" class="journal-completed" aria-label="这个动作已完成的组" hidden></section>
         </section>
-        <p id="journal-empty-log" class="journal-empty">选一个动作，就能开始记组。</p>
+        <p id="journal-empty-log" class="journal-empty">选择动作后开始记录。</p>
       </section>
       <section id="journal-data-panel" class="journal-data" aria-label="数据" hidden>
         <div id="journal-data-overview" class="easy-week-grid" aria-label="训练概览"></div>

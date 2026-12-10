@@ -584,7 +584,7 @@
       const activeField = fields.find(field => field.key === metric) ?? fields[0];
       const readings = records.filter(item => item[activeField.key] != null).slice().reverse();
       const latest = readings.at(-1);
-      get('history').hidden=!records.length;const start=get('start');start.hidden=Boolean(records.length)||!canRecord();start.replaceChildren();if(!start.hidden)start.append(window.EasyPresentation.state(node,{kind:'first',title:'记录此刻',detail:'从今天开始，观察自己的变化。'}));
+      get('history').hidden=!records.length;const start=get('start');start.hidden=Boolean(records.length)||!canRecord();start.replaceChildren();if(!start.hidden)start.append(window.EasyPresentation.state(node,{kind:'first',title:'记录此刻'}));
       get('metric-select').value = activeField.key;
       if (latest) {
         const previous = readings.at(-2);

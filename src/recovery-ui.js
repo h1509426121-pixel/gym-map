@@ -83,7 +83,7 @@
       detail.textContent=stateLabel(item);
       main.append(name,detail);button.append(main);(item.status==='rest'||item.status==='recovering'?list:other).append(button);
     }
-    $('easy-recovery-ready-count').textContent=known?attention.length+' 个需要更多恢复':'暂无近期记录';
+    $('easy-recovery-ready-count').textContent=known?(attention.length?attention.length+' 个需要更多恢复':'暂无需要留意的肌群'):'暂无近期记录';
   }
   const stimulusList=document.createElement('div');stimulusList.className='easy-recovery-stimuli';
   $('easy-recovery-detail-meta').after(stimulusList);
