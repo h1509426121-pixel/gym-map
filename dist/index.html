@@ -4622,6 +4622,60 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
   </script>
   <script>
 (() => {
+  // Account scope resolution for local business storage.
+  // With no active account every key resolves to its historical name, so the
+  // existing app behaves byte-identically. With an account, business keys move
+  // into an owner namespace; device preferences stay global.
+  const DEVICE = new Set(['easy-pro-theme', 'easy-pro-haptic', 'easy-pro-delight']);
+  const PREFIX = 'easy-pro-account-scope:';
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  // Account mode is opt-in. With the flag closed, the legacy app must behave
+  // exactly as before, including reading the historical shared storage keys.
+  const enabled = (() => {
+    try {
+      if (typeof location !== 'undefined') {
+        const params = new URLSearchParams(location.search || '');
+        if (params.get('epaccount') === '1') return true;
+        if (params.get('epaccount') === '0') return false;
+      }
+      return localStorage.getItem('easy-pro-account-opt-in') === '1';
+    } catch { return false; }
+  })();
+  let owner = null;
+  let epoch = 0;
+  const listeners = new Set();
+
+  window.EasyAccountScope = Object.freeze({
+    get enabled() { return enabled; },
+    get owner() { return owner; },
+    get epoch() { return epoch; },
+    isDeviceKey(base) { return DEVICE.has(base); },
+    key(base) {
+      if (typeof base !== 'string' || !base) return base;
+      if (!owner || DEVICE.has(base)) return base;
+      return PREFIX + owner + ':' + base;
+    },
+    // Resolve a business key for an owner before that owner is activated.
+    keyFor(next, base) {
+      if (typeof base !== 'string' || !base || DEVICE.has(base)) return base;
+      const id = typeof next === 'string' && UUID.test(next) ? next.toLowerCase() : null;
+      return id ? PREFIX + id + ':' + base : base;
+    },
+    // Switching owners invalidates in-flight work for the previous owner.
+    setOwner(next) {
+      const normalized = typeof next === 'string' && UUID.test(next) ? next.toLowerCase() : null;
+      if (normalized === owner) return owner;
+      owner = normalized;
+      epoch++;
+      for (const fn of listeners) { try { fn(owner, epoch); } catch {} }
+      return owner;
+    },
+    // A request must present the epoch it started with, or it may not write.
+    stale(started) { return started !== epoch; },
+    onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+  });
+})();
+(() => {
   const storageKey = 'gym-map-measurements-v1';
   const fields = [
     { key: 'weight', label: '体重', unit: 'kg', group: 'body', min: 1, max: 300 },
@@ -6584,41 +6638,6 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
   window.GymRecordCore=Object.freeze({applyDeviceRestore,pendingBackupEntries,venueEquipment,venuePreference,setReference,equipmentRelation,growthEligible,growthKey,growthDelta,growthSummary,delightMilestones,sportContext,sportDraftKey,sportContextError,writeSport,shouldSyncPassively,validDate,context,draftKey,recordError,setOperation,sportOperation,bodyOperation,writeSet,readDraftRows,trainingProgress,navigationModel,mealProjection,mealChange,manualNutrition,sameContext,isPlanVersion,planEntryType,storageRegistry,collectDeviceBackup,planDeviceRestore});
 })();
 (() => {
-  // Account scope resolution for local business storage.
-  // With no active account every key resolves to its historical name, so the
-  // existing app behaves byte-identically. With an account, business keys move
-  // into an owner namespace; device preferences stay global.
-  const DEVICE = new Set(['easy-pro-theme', 'easy-pro-haptic', 'easy-pro-delight']);
-  const PREFIX = 'easy-pro-account-scope:';
-  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  let owner = null;
-  let epoch = 0;
-  const listeners = new Set();
-
-  window.EasyAccountScope = Object.freeze({
-    get owner() { return owner; },
-    get epoch() { return epoch; },
-    isDeviceKey(base) { return DEVICE.has(base); },
-    key(base) {
-      if (typeof base !== 'string' || !base) return base;
-      if (!owner || DEVICE.has(base)) return base;
-      return PREFIX + owner + ':' + base;
-    },
-    // Switching owners invalidates in-flight work for the previous owner.
-    setOwner(next) {
-      const normalized = typeof next === 'string' && UUID.test(next) ? next.toLowerCase() : null;
-      if (normalized === owner) return owner;
-      owner = normalized;
-      epoch++;
-      for (const fn of listeners) { try { fn(owner, epoch); } catch {} }
-      return owner;
-    },
-    // A request must present the epoch it started with, or it may not write.
-    stale(started) { return started !== epoch; },
-    onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
-  });
-})();
-(() => {
   const epChartCallbacks=new Map();
   let epChartObserver,epChartThemeObserver;
   function epChartMetrics(element,fallback=320){
@@ -6787,7 +6806,9 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
   }
 
   // Account mode: without a verified owner no private business data may be read.
-  const accountLocked = () => Boolean(window.EasyAccountScope) && !window.EasyAccountScope.owner;
+  // Outside account mode the legacy shared keys stay readable.
+  const accountMode = () => Boolean(window.EasyAccountScope?.enabled);
+  const accountLocked = () => accountMode() && !window.EasyAccountScope.owner;
   function readData(aliases) {
     if (accountLocked()) return emptyData();
     const raw = localStorage.getItem(scoped(storageKey));
@@ -8072,6 +8093,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
         controls['save-set'].disabled = true;
         let diffOps = [];
         const write = () => {
+          if (accountLocked()) throw new JournalError('请先登录账户后再记录。');
           const startedEpoch = window.EasyAccountScope?.epoch ?? 0;
           const next = readData(aliases);
           const before = exactOps ? null : snapshotItems(next);
@@ -10400,6 +10422,162 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
       }
     }
 
+    // ---- Account-mode sync -------------------------------------------------
+    // The account cache owns server rows, the pull cursor and expected_seq.
+    // The journal keeps its existing account-scoped outbox as the user's
+    // overlay and stages it into that single queue; no second sync model.
+    const itemKey = (kind, itemId) => `${kind}:${itemId}`;
+    function accountCache() {
+      const cache = window.EasyAccountCache;
+      const owner = window.EasyAccountScope?.owner;
+      if (!cache || !owner || cache.owner !== owner) throw new JournalError('账户同步尚未就绪，请重新登录。');
+      return cache;
+    }
+    function withStorageLock(run) {
+      if (navigator.locks?.request) return navigator.locks.request(scoped(storageKey), run);
+      return Promise.resolve().then(run);
+    }
+    async function stageAccountOutbox(cache) {
+      const outbox = readSyncQueue(), drop = [];
+      for (const [key, op] of Object.entries(outbox)) {
+        if (!op || typeof op !== 'object' || typeof op.kind !== 'string' || typeof op.item_id !== 'string') continue;
+        try {
+          await cache.stage({ kind: op.kind, item_id: op.item_id, deleted: Boolean(op.deleted), payload: op.deleted ? {} : op.payload });
+        } catch (error) {
+          if (error?.code === 'SYNC_PENDING_RETRY') continue;
+          // A locally created item that was deleted before its first upload has
+          // nothing to tombstone on the server; drop only that outbox entry.
+          if (error?.code === 'UNKNOWN_DELETE') { drop.push(key); continue; }
+          throw error;
+        }
+      }
+      if (drop.length) await removeOutboxKeys(drop);
+    }
+    async function removeOutboxKeys(keys, replacement = null) {
+      await withStorageLock(() => {
+        const next = readData(aliases), queue = readSyncQueue(next);
+        for (const key of keys) delete queue[key];
+        if (replacement) queue[replacement.key] = { ...replacement.op, ver: newId() };
+        commitLocal(next, [], queue);
+        data = next;
+      });
+    }
+    async function acknowledgeOutbox(cache, before, versions) {
+      const after = new Set(await cache.pendingKeys());
+      const acked = [...before].filter(key => !after.has(key));
+      if (!acked.length) return;
+      await withStorageLock(() => {
+        const next = readData(aliases), queue = readSyncQueue(next);
+        for (const key of acked) {
+          const op = queue[key];
+          // A newer local edit stays pending even if the older revision acked.
+          if (op && versions[key] === op.ver) delete queue[key];
+        }
+        commitLocal(next, [], queue);
+        data = next;
+      });
+    }
+    async function mergeAccountState(cache) {
+      const state = await cache.read();
+      const pending = new Set(Object.keys(state.pending).map(key => { const [kind, itemId] = JSON.parse(key); return itemKey(kind, itemId); }));
+      const rows = Object.values(state.rows);
+      let changed = false, bodyChanged = false;
+      await withStorageLock(() => {
+        const startedEpoch = window.EasyAccountScope?.epoch ?? 0;
+        const next = readData(aliases), queue = readSyncQueue(next);
+        const skip = new Set([...Object.keys(queue), ...pending]);
+        changed = applyItemsToData(next, rows, skip);
+        bodyChanged = changed && rows.some(row => !skip.has(itemKey(row.kind, row.item_id)) && row.kind === 'activity' && (String(row.item_id).startsWith('body:') || row.payload?.entryType === 'body'));
+        if (changed) { commitLocal(next, [], queue); data = next; }
+        if (window.EasyAccountScope?.stale(startedEpoch)) throw new JournalError('账户已切换，本次同步已取消。');
+        localStorage.setItem(scoped(syncConfig.seqKey), String(state.cursor));
+      });
+      if (changed) {
+        // The account profile may arrive with the first pull; adopt it without
+        // overriding a deliberate in-session choice for the same owner.
+        try { const saved = localStorage.getItem(scoped(profileKey)); if (saved && saved !== profileId && data.profiles.some(p => p.id === saved)) profileId = saved; } catch {}
+        mirrorMeasurements(data, bodyChanged);
+        render();
+      }
+    }
+    // Conflicts keep both versions: the server row is adopted under its original
+    // id and the local version continues as a new item. Unsupported natural keys
+    // fail closed instead of silently overwriting either side.
+    function conflictCopy(kind, op) {
+      if (!op?.payload || typeof op.payload !== 'object') return null;
+      const id = newId();
+      if (kind === 'set' || kind === 'backup') return { item_id: id, payload: { ...op.payload, id } };
+      if (kind === 'activity') {
+        const itemId = String(op.item_id);
+        if (itemId.startsWith('body:') || itemId.startsWith('plan:')) return null;
+        const nextId = itemId.startsWith('sport:') ? `sport:${id}` : id;
+        return { item_id: nextId, payload: { ...op.payload, id: nextId } };
+      }
+      return null;
+    }
+    async function renameLocalItem(kind, oldId, copy) {
+      await withStorageLock(() => {
+        const next = readData(aliases);
+        if (kind === 'set') { const row = next.sets.find(x => x.id === oldId); if (row) row.id = copy.item_id; }
+        else if (kind === 'backup') { const row = next.correctionBackups.find(x => backupItemId(x) === oldId); if (row) row.id = copy.item_id; }
+        else if (kind === 'activity') {
+          if (copy.item_id.startsWith('sport:')) { const row = next.sports.find(x => sportItemId(x) === oldId); if (row) row.id = copy.item_id; }
+          else { const row = next.activities.find(x => x.id === oldId); if (row) row.id = copy.item_id; }
+        }
+        const queue = readSyncQueue(next);
+        delete queue[itemKey(kind, oldId)];
+        queue[itemKey(kind, copy.item_id)] = { kind, item_id: copy.item_id, deleted: false, payload: copy.payload, ver: newId() };
+        commitLocal(next, [], queue);
+        data = next;
+      });
+    }
+    async function resolveAccountConflicts(cache) {
+      await cache.pull();
+      const state = await cache.read();
+      let resolved = false;
+      for (const [key, op] of Object.entries(state.pending)) {
+        const row = state.rows[key];
+        if (!row || row.seq === op.expected_seq) continue;
+        if (op.deleted) {
+          await cache.discard(op.kind, op.item_id);
+          resolved = true;
+          continue;
+        }
+        const copy = conflictCopy(op.kind, op);
+        if (!copy) return false;
+        await cache.stage({ kind: op.kind, item_id: copy.item_id, deleted: false, payload: copy.payload });
+        await cache.discard(op.kind, op.item_id);
+        await renameLocalItem(op.kind, op.item_id, copy);
+        resolved = true;
+      }
+      return resolved;
+    }
+    async function performAccountSync(interactive) {
+      const started = window.EasyAccountScope?.epoch ?? 0;
+      if (queueCount() < 0) throw new JournalError('本机同步队列无法读取');
+      if (navigator.onLine === false) throw new JournalError('网络离线，记录保留在本机');
+      const cache = accountCache();
+      if (interactive) { syncState = 'syncing'; updateSyncUi(); }
+      const versions = {};
+      for (const [key, op] of Object.entries(readSyncQueue())) versions[key] = op?.ver;
+      await stageAccountOutbox(cache);
+      for (let round = 0; round < 3; round++) {
+        const before = new Set(await cache.pendingKeys());
+        if (!before.size) break;
+        try {
+          await cache.push();
+        } catch (error) {
+          if (error?.code !== 'SYNC_CONFLICT') throw error;
+          if (!await resolveAccountConflicts(cache)) throw error;
+          continue;
+        }
+        await acknowledgeOutbox(cache, before, versions);
+      }
+      await cache.pull();
+      if (window.EasyAccountScope?.stale(started)) throw new JournalError('账户已切换，本次同步已取消。');
+      await mergeAccountState(cache);
+    }
+
     function preserveLegacyMeasurements(){
       if(localStorage.getItem(scoped(measurementsMigratedKey))||localStorage.getItem(scoped(legacyBackupKey))!==null)return;
       const raw=localStorage.getItem(scoped(measurementsKey))??'[]';
@@ -10432,6 +10610,9 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
     }
 
     function syncError(phase, error) {
+      if (error?.code === 'SESSION_REQUIRED' || error?.code === 'SESSION_CHANGED') return '登录已失效，请重新登录';
+      if (error?.code === 'SYNC_CONFLICT') return '云端版本冲突，本地记录已保留';
+      if (error?.code === 'CURSOR_RESET_REQUIRED') return '同步位置已重置，请稍后重试';
       if (error.status === 401 || error.status === 403) return `${phase}被拒绝（HTTP ${error.status}）`;
       if (error.status) return `${phase}失败（HTTP ${error.status}）`;
       if (error.name === 'AbortError') return `${phase}超时`;
@@ -10441,9 +10622,23 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
     }
 
     // Account mode has no shared-room fallback: the account transport is required.
-    function sharedRpcForbidden(){return Boolean(window.EasyAccountScope?.owner);}
+    function sharedRpcForbidden(){return accountMode();}
     async function performSync(interactive){
-      if(sharedRpcForbidden()){syncState='error';syncErrors=['账户同步尚未接入，已停止共享通道'];updateSyncUi();return;}
+      if(sharedRpcForbidden()){
+        if(!window.EasyAccountScope?.owner){syncState='error';syncErrors=['请先登录账户，本机私人记录已锁定'];updateSyncUi();return;}
+        const started=window.EasyAccountScope.epoch;
+        try{
+          await performAccountSync(interactive);
+          if(window.EasyAccountScope.stale(started))return;
+          syncErrors=[];syncState='synced';syncTimeLabel=formatSyncClock();lastSyncSuccess=Date.now();syncFailures=0;nextSyncAt=0;
+        }catch(error){
+          if(window.EasyAccountScope.stale(started))return;
+          window.__easyAccountSyncError={code:error?.code??'',name:error?.name??'',message:String(error?.message??'').slice(0,120)};
+          if(error?.code==='SESSION_REQUIRED'||error?.code==='SESSION_CHANGED')window.dispatchEvent(new Event('easy-account-session-invalid'));
+          syncErrors=[syncError('账户同步',error)];syncState='error';syncFailures++;nextSyncAt=Date.now()+Math.min(300000,15000*2**Math.min(syncFailures,5));
+        }
+        updateSyncUi();return;
+      }
       if(queueCount()<0){syncState='error';syncErrors=['本机同步队列无法读取'];updateSyncUi();return;}
       if(navigator.onLine===false){syncState='error';syncErrors=['网络离线，记录保留在本机'];updateSyncUi();return;}
       const passcode=syncConfig.defaultPasscode,hasPending=queueCount()>0;
@@ -10519,8 +10714,8 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
     controls['sync-now'].addEventListener('click', () => { void syncNow({ interactive: true }); });
 
     window.addEventListener('storage', event => {
-      if (event.key === syncConfig.queueKey || event.key === syncConfig.connectedKey) updateSyncUi();
-      if (event.key !== storageKey && event.key !== null) return;
+      if (event.key === scoped(syncConfig.queueKey) || event.key === scoped(syncConfig.connectedKey)) updateSyncUi();
+      if (event.key !== scoped(storageKey) && event.key !== null) return;
       refresh();
       render();
     });
@@ -10557,6 +10752,25 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
     render();
     updateSyncUi();
     void syncNow();
+    // Login, logout and account switch destroy the previous business view.
+    // Only the newly verified scope may populate it; in-flight results are
+    // already rejected by the epoch checks in persist/merge/performSync.
+    function resetAccountState(){
+      try{stopEditing();}catch{}
+      selectedSet=null;lastSaved=null;sportContext=null;movementId='';sourceId='';pickerPoint=null;recordReturn=null;
+      drafts.clear();
+      for(const [key,value] of loadDrafts())drafts.set(key,value);
+      refresh();
+      profileId='';
+      ensureSelectedProfile();
+      resetChoice();
+      suggestSet();
+      restoreDraft();
+      render();
+      updateSyncUi();
+      void syncNow({interactive:true});
+    }
+    if(typeof window.EasyAccountScope?.onChange==='function')window.EasyAccountScope.onChange(resetAccountState);
 
     return {
       recoverySnapshot(){

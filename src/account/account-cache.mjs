@@ -46,7 +46,7 @@ export function createPinnedAccountTransport({url,publishableKey,auth,fetcher=fe
     const response=await fetcher(new URL('/rest/v1/rpc/'+method,origin),{
       method:'POST',headers:{apikey:publishableKey,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(args),cache:'no-store',signal:AbortSignal.timeout(20000)
     });
-    if(!response.ok){let code='SYNC_FAILED';try{const e=await response.json();if(e.code==='40001')code='SYNC_CONFLICT';else if(response.status===401||response.status===403)code='SESSION_REQUIRED';}catch{}throw fail(code);}
+    if(!response.ok){let code='SYNC_FAILED';try{const e=await response.json();if(e.code==='40001')code='SYNC_CONFLICT';else if(String(e.message??'').includes('CURSOR_RESET_REQUIRED'))code='CURSOR_RESET_REQUIRED';else if(response.status===401||response.status===403)code='SESSION_REQUIRED';}catch{}throw fail(code);}
     const result=await response.json();
     if(result?.owner_id!==owner)throw fail('OWNER_MISMATCH');
     return result;
@@ -72,6 +72,19 @@ export function createAccountCache({owner,storage,transport,locks=globalThis.nav
   return Object.freeze({
     owner,
     inspect:()=>locked(()=>snapshot(load())),
+    // Read-only view of the confirmed rows and the exact pending operations.
+    // Used by the business layer to merge server state without inventing a
+    // second queue: the cache stays the only owner of expected_seq.
+    read:()=>locked(()=>{const s=load();return {cursor:s.cursor,rows:clone(s.rows),pending:clone(s.pending)};}),
+    pendingKeys:()=>locked(()=>Object.keys(load().pending).map(key=>{const [kind,item_id]=JSON.parse(key);return `${kind}:${item_id}`;})),
+    // Drop one pending operation without touching confirmed rows. Only the
+    // conflict resolver uses this after duplicating a local version.
+    discard:(kind,item_id)=>locked(()=>{
+      if(!kinds.has(kind)||typeof item_id!=='string')throw fail('INVALID_ITEM');
+      const s=load(),k=keyOf(kind,item_id);
+      if(s.pending[k]){delete s.pending[k];save(s);}
+      return snapshot(s);
+    }),
     stage:item=>locked(()=>{
       validateItem(item);const s=load(),k=keyOf(item.kind,item.item_id),existing=s.pending[k],base=s.rows[k];
       // A timed-out request may have committed on the server. Keep its exact
@@ -84,9 +97,15 @@ export function createAccountCache({owner,storage,transport,locks=globalThis.nav
       save(s);return snapshot(s);
     }),
     pull:()=>locked(async()=>{
-      let s=load(),pages=0;
+      let s=load(),pages=0,reset=false;
       while(true){
-        const r=await transport(owner,'easy_v2_pull',{p_since:s.cursor,p_limit:100});check();
+        let r;
+        try{r=await transport(owner,'easy_v2_pull',{p_since:s.cursor,p_limit:100});}
+        catch(error){
+          if(error?.code==='CURSOR_RESET_REQUIRED'&&!reset){reset=true;s.cursor=0;save(s);continue;}
+          throw error;
+        }
+        check();
         if(r?.owner_id!==owner||!integer(r.server_seq)||r.server_seq<s.cursor||typeof r.has_more!=='boolean'||!Array.isArray(r.items)||r.items.length>100)throw fail('INVALID_PULL');
         let last=s.cursor;
         for(const row of r.items){
