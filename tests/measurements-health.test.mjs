@@ -17,6 +17,22 @@ test('Xiaomi health reader follows the exact health_read RPC contract',()=>{
   assert.doesNotMatch(source,/\/functions\/v1\//);
 });
 
+function healthTimeLabelFrom(source){
+  const start=source.indexOf('function healthTimeLabel(value) {');
+  assert.notEqual(start,-1,'healthTimeLabel is missing');
+  let depth=0,end=source.indexOf('{',start);
+  for(;end<source.length;end++){
+    if(source[end]==='{')depth++;
+    else if(source[end]==='}'&&--depth===0)break;
+  }
+  return new Function('dateLabel',source.slice(start,end+1)+'\nreturn healthTimeLabel;')(date=>'DAY:'+date);
+}
+
+test('date-only health timestamps keep their calendar day',()=>{
+  const healthTimeLabel=healthTimeLabelFrom(source);
+  assert.equal(healthTimeLabel('2026-12-09'),'DAY:2026-12-09');
+});
+
 test('device mode exposes all requested metrics and persists an independently bound code',()=>{
   assert.match(source,/persistCode:\s*true/);
   for(const field of ['weight_kg','body_fat_pct','skeletal_muscle_mass_kg','muscle_mass_kg','sleep_minutes','sleep_deep_minutes','sleep_light_minutes','sleep_score','resting_hr_bpm']){
