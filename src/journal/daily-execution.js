@@ -92,6 +92,9 @@
       if (plannedMoves.length) {
         const status=GymPlans.planStatus(dayPlan,progressFor(profileId,journalDate),id=>aliases.get(id)??id);
         const moves=status.moves.map(x=>({...x,planned:x.target}));
+        // Browse view: the next unfinished movement keeps the first slot and completed
+        // movements stay quiet at the bottom. Recording keeps the plan order stable.
+        const orderedMoves=!movementId&&!backfillMode?[...moves].sort((a,b)=>Number(a.planned>0&&a.done>=a.planned)-Number(b.planned>0&&b.done>=b.planned)):moves;
         const known=moves.every(x=>x.planned!==null&&x.planned>0);
         if(known){
           const total=moves.reduce((n,x)=>n+x.planned,0),done=moves.reduce((n,x)=>n+Math.min(x.done,x.planned),0);
@@ -123,8 +126,8 @@
         };
         if(movementId){
           // The map and existing today list are the only action-switch entries.
-          const details=node('details','plan-today-details');details.open=keepExpanded;details.append(node('summary',null,'今日动作'));const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));appendExtras(list);details.append(list);banner.append(details);
-        }else{const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));appendExtras(list);banner.append(list);}
+          const details=node('details','plan-today-details');details.open=keepExpanded;details.append(node('summary',null,'今日动作'));const list=node('div','plan-today-grid');for(const x of orderedMoves)list.append(makeMove(x));appendExtras(list);details.append(list);banner.append(details);
+        }else{const list=node('div','plan-today-grid');for(const x of orderedMoves)list.append(makeMove(x));appendExtras(list);banner.append(list);}
       } else {
         if(!movementId&&!backfillMode){title.hidden=true;const model=window.EasyPresentation.dayState({rest:dayPlan.category==='休息',actions:extras.length,sets:todaySets().length,sports:todaySports().length});banner.dataset.presentation=model.kind;banner.append(window.EasyPresentation.state(node,model));}
         if(extras.length){const list=node('div','plan-today-grid');appendExtras(list);banner.append(list);}

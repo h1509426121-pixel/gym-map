@@ -446,6 +446,9 @@ try{
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sets.length===5);
     await leaveEntry(page);
     assert.equal(await page.locator('#journal-plan-banner [data-plan-move="preset:leg-press"]').first().evaluate(e=>e.parentElement.dataset.complete),'true');
+    const browseOrder=await page.locator('#journal-plan-banner .plan-move-tile').evaluateAll(nodes=>nodes.map(n=>n.dataset.planMove));
+    assert.equal(browseOrder.at(-1),'preset:leg-press','completed movement must tuck below unfinished ones');
+    assert.notEqual(browseOrder[0],'preset:leg-press','next unfinished movement keeps the first slot');
     const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')));assert.deepEqual(saved.sets.find(x=>x.id==='legacy-set'),legacy);assert.equal(saved.plans.length,0,'day application must not overwrite weekly plan');
    }finally{await ctx.close();}
   });
