@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Template only. Do not load until the owner has approved a real destination,
+  read-only credentials, an offline age identity and the first restore drill.
+  Replace __CONFIG__ with a private file (mode 0600) outside this repository.
+  StartInterval retries every 4 hours. The cycle skips itself when the newest
+  verified package is less than 20 hours old, so a normal day writes one backup
+  while a missed run (Mac asleep, offline or database unreachable) is retried at
+  the next opportunity after wake/network recovery. launchd cannot run while the
+  Mac is powered off.
+  Retention keeps 30 daily and 12 monthly local packages. A 2026-12-10 test
+  confirmed that deleting a local file did not remove the Quark cloud copy, so
+  pruning cannot delete the independent copy; cloud copies accumulate and are
+  monitored against the owner's existing Quark capacity.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.easypro.backup</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/bin/python3</string>
+    <string>__REPO__/scripts/backup-cycle.py</string>
+    <string>--mode</string>
+    <string>production</string>
+    <string>--allow-production</string>
+    <string>--config</string>
+    <string>__CONFIG__</string>
+    <string>--skip-if-fresh-hours</string>
+    <string>20</string>
+    <string>--apply-retention</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>RunAtLoad</key>
+  <false/>
+  <key>StartInterval</key>
+  <integer>14400</integer>
+  <key>ProcessType</key>
+  <string>Background</string>
+  <key>LowPriorityIO</key>
+  <true/>
+  <key>Nice</key>
+  <integer>10</integer>
+  <key>StandardOutPath</key>
+  <string>__LOG_DIR__/backup-launchd.out.log</string>
+  <key>StandardErrorPath</key>
+  <string>__LOG_DIR__/backup-launchd.err.log</string>
+</dict>
+</plist>

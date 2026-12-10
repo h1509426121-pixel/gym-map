@@ -156,6 +156,7 @@
           const saved = await persist(next => {
             const current=next.sports.find(entry=>entry.id===sportId);
             if(!current||current.updatedAt!==sport.updatedAt)throw new JournalError('这条运动已变更，请重新查看。');
+            pushTrash(next, { sport: current });
             next.sports = next.sports.filter(entry => entry.id !== sportId);
           }, controls['export-feedback']);
           if (!saved) return;
