@@ -263,7 +263,6 @@ def main() -> int:
                         help="0 = adaptive: 90 days first run, then last success minus 3 days")
     parser.add_argument("--out", help="output JSON path (keep it private)")
     parser.add_argument("--sync", action="store_true", help="write to easy_v2_health_ingest")
-    parser.add_argument("--dsn", default="", help="override; normally read from the keychain")
     args = parser.parse_args()
 
     import fcntl
@@ -276,7 +275,7 @@ def main() -> int:
 
     data = collect(args.days)
     if args.sync:
-        written = push(data, args.dsn or load_dsn())
+        written = push(data, load_dsn())
         print(f"数据库已确认：body={written['body_rows']} daily={written['daily_rows']} "
               f"skipped={written.get('skipped')} conflicts={written.get('conflicts')} "
               f"status={written.get('status')} owner={written.get('owner_id')}")

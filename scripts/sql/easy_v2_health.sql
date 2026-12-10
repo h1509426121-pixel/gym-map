@@ -31,6 +31,10 @@ declare
 begin
   v_owner := easy_private.health_ingest_owner();
   if v_owner is null then raise exception 'NO_INGEST_IDENTITY' using errcode='42501'; end if;
+  -- The mapped account must still exist and be active.
+  if not easy_private.is_active(v_owner) then
+    raise exception 'ACCOUNT_NOT_ACTIVE' using errcode='42501';
+  end if;
   if p_run_id is null then raise exception 'RUN_ID_REQUIRED' using errcode='22023'; end if;
 
   for r in select value from jsonb_array_elements(coalesce(p_body,'[]'::jsonb)) loop
@@ -42,6 +46,7 @@ begin
       -- One unusable row must not block the whole batch.
       v_skip := v_skip + 1; continue;
     end if;
+    begin
     insert into public.health_body_measurements(
       owner_id, measured_at, time_precision, source, source_record_id, device,
       weight_kg, bmi, body_fat_pct, muscle_rate_pct, muscle_mass_kg, skeletal_muscle_mass_kg,
@@ -67,12 +72,20 @@ begin
     -- Source protection inside the conflict target: a different source is never overwritten.
     where public.health_body_measurements.source = excluded.source;
     if found then v_body := v_body + 1; else v_conflict := v_conflict + 1; end if;
+    exception
+      -- Only identifiable per-row data errors are isolated; permission, connection
+      -- and structural failures must still abort the whole transaction.
+      when invalid_text_representation or numeric_value_out_of_range or datetime_field_overflow
+        or check_violation or not_null_violation then
+        v_skip := v_skip + 1;
+    end;
   end loop;
 
   for r in select value from jsonb_array_elements(coalesce(p_daily,'[]'::jsonb)) loop
     v_src := coalesce(r->>'source','xiaomi_band');
     if v_src not in ('xiaomi_scale','xiaomi_band') then v_skip := v_skip + 1; continue; end if;
     if (r->>'summary_date') is null then v_skip := v_skip + 1; continue; end if;
+    begin
     insert into public.health_daily_summary(owner_id,summary_date,source,steps,
       sleep_minutes,sleep_deep_minutes,sleep_light_minutes,sleep_rem_minutes,
       sleep_awake_minutes,sleep_score,resting_hr_bpm)
@@ -91,13 +104,26 @@ begin
       resting_hr_bpm=coalesce(excluded.resting_hr_bpm,public.health_daily_summary.resting_hr_bpm), updated_at=now()
     where public.health_daily_summary.source = excluded.source;
     if found then v_daily := v_daily + 1; else v_conflict := v_conflict + 1; end if;
+    exception
+      when invalid_text_representation or numeric_value_out_of_range or datetime_field_overflow
+        or check_violation or not_null_violation then
+        v_skip := v_skip + 1;
+    end;
   end loop;
 
-  v_status := case when v_conflict > 0 or v_skip > 0 then 'partial' else 'success' end;
+  v_status := case
+    when v_body + v_daily = 0 and (v_skip > 0 or v_conflict > 0) then 'failure'
+    when v_conflict > 0 or v_skip > 0 then 'partial'
+    else 'success' end;
   insert into public.health_sync_logs(run_id,owner_id,source,mode,status,body_rows,daily_rows,warning_count,finished_at)
   values(p_run_id,v_owner,'xiaomi','account',v_status,v_body,v_daily,v_skip+v_conflict,now())
   on conflict(run_id) do update set status=excluded.status,body_rows=excluded.body_rows,
-    daily_rows=excluded.daily_rows,warning_count=excluded.warning_count,finished_at=now();
+    daily_rows=excluded.daily_rows,warning_count=excluded.warning_count,finished_at=now()
+  -- A run id belonging to another owner must never be rewritten.
+  where public.health_sync_logs.owner_id = v_owner;
+  if not found then
+    raise exception 'RUN_ID_OWNER_MISMATCH' using errcode='42501';
+  end if;
 
   return jsonb_build_object('ok',true,'owner_id',v_owner,'body_rows',v_body,
     'daily_rows',v_daily,'skipped',v_skip,'conflicts',v_conflict,'status',v_status);
@@ -114,7 +140,6 @@ begin
   if exists (select 1 from pg_roles where rolname = 'health_ingest_he') then
     execute 'grant usage on schema easy_private, public to health_ingest_he';
     execute 'grant execute on function public.easy_v2_health_ingest(jsonb,jsonb,uuid) to health_ingest_he';
-    execute 'grant select on table easy_private.health_ingest_map to health_ingest_he';
   end if;
 end $$;
 -- Read: owner is auth.uid(); no password, no client-supplied owner.
