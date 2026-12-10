@@ -176,7 +176,7 @@ def fresh_copy_exists(target, max_hours):
     """True only when the newest package is complete, fresh and independent of this run."""
     try:
         VERIFY.inspect_target(Path(target), dt.datetime.now(UTC), max_hours)
-    except (OSError, ValueError):
+    except (OSError, ValueError, KeyError):
         return False
     return True
 
@@ -331,15 +331,24 @@ def cycle(mode, options):
             print("backup writer failed: " + detail(result.stderr), file=sys.stderr)
             raise CycleError(1, "backup writer failed")
         package = new_package(target, before)
-        receipt_check = VERIFY.inspect_package(package, dt.datetime.now(UTC))
+        try:
+            receipt_check = VERIFY.inspect_package(package, dt.datetime.now(UTC))
+        except (OSError, ValueError, KeyError):
+            raise CycleError(1, "backup package verification failed")
         try:
             max_hours = int(os.environ.get("EASY_BACKUP_MAX_HOURS", "24"))
         except ValueError:
             raise CycleError(4, "EASY_BACKUP_MAX_HOURS must be an integer")
-        fresh = VERIFY.inspect_target(target, dt.datetime.now(UTC), max_hours)
+        try:
+            fresh = VERIFY.inspect_target(target, dt.datetime.now(UTC), max_hours)
+        except (OSError, ValueError, KeyError):
+            raise CycleError(1, "backup freshness verification failed")
         # Read the destination back independently of the writer process.
         archive = package / "database.dump.age"
-        digest = VERIFY.digest(archive)
+        try:
+            digest = VERIFY.digest(archive)
+        except OSError:
+            raise CycleError(1, "backup package is unreadable")
         if digest != receipt_check["archive_sha256"]:
             raise CycleError(1, "read-back checksum mismatch")
         retention = {"result": "not_requested"}

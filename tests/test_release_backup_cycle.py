@@ -224,6 +224,8 @@ class RetryAndAlertChecks(unittest.TestCase):
             self.assertTrue(CYCLE.fresh_copy_exists(self.root, 20))
         with mock.patch.object(CYCLE.VERIFY, "inspect_target", side_effect=ValueError("stale")):
             self.assertFalse(CYCLE.fresh_copy_exists(self.root, 20))
+        with mock.patch.object(CYCLE.VERIFY, "inspect_target", side_effect=KeyError("created_utc")):
+            self.assertFalse(CYCLE.fresh_copy_exists(self.root, 20))
 
     def test_transient_failures_are_throttled(self):
         from unittest import mock
