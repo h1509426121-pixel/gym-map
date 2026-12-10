@@ -65,8 +65,9 @@ Keep the private identity off the scheduler host for normal backups; the last co
 - This evidence covers the harness and the synthetic schema only. It does not prove the real project's tables, managed auth/storage schemas, roles, extensions, Vault keys, off-site storage, real archive size or RTO/RPO.
 
 ### 5.3 Still required by the owner/operator
-- Configure a trusted host, read-only database role, independent mounted destination, age recipient on the writer and offline identity with two offline copies.
-- Run the first real daily backup, retrieve it from the independent destination, verify its checksum against a separately stored receipt, and run the package drill with `--require-table` for the actual application tables and a same-snapshot baseline.
+- Connect the owner's Quark account to the prepared staging folder (section 6.4), retrieve one package from Quark, verify its checksum and run the isolated drill with the offline identity. A local staging file alone is not off-site success.
+- Configure a read-only database role and the age recipient; keep the private identity in the owner's password manager and a second offline copy.
+- Run the first real daily backup, retrieve it from Quark, verify its checksum against a separately stored receipt, and run the package drill with `--require-table` for the actual application tables and a same-snapshot baseline.
 - Test a deliberate writer failure and a stale-package sentinel alert end to end, including webhook delivery, and record the observed maximum backup interval.
 - Until those steps are evidenced, off-site disaster recovery and production restore remain unverified; do not start PR7 or any production restore.
 
@@ -97,17 +98,33 @@ A missed calendar interval runs after wake, but a powered-off or sleeping Mac is
 ### 6.3 Synthetic schedule validation (2026-12-10)
 A temporary launchd job (`com.easypro.backup.drill.test`, removed after the test) ran `scripts/backup-cycle.py --mode synthetic` under launchd with only PATH configured. It passed: local PostgreSQL 17.12 cluster, synthetic schema, age encryption, writer publication, checksum read-back, freshness check and redacted receipt in 1.3 s. The same cycle also passed under `env -i` (no inherited locale), after pinning `LC_ALL=C` for PostgreSQL startup. This proves launchd can execute the chain; it is not a production backup.
 
-### 6.4 Independent storage audit (2026-12-10)
-No independent backup destination is currently available. `/Volumes` contains only read-only application bundles; the only writable volume is the internal disk (same device as the checkout, 516 GiB free). A second folder on this disk, an iCloud-synced folder, or a snapshot in the same Supabase project does not count. An external disk kept mostly offline is supplemental, not a continuously online target. Minimum requirement: a mounted private directory on a different device/provider (NAS, another computer, or an existing private object store mounted locally), writable by the backup account, with versioning/retention and enough free space for 30 daily + 12 monthly encrypted packages. No paid service should be created without owner approval.
+### 6.4 Quark folder-backup staging (owner-selected destination)
+The owner's existing Quark account is the intended off-device destination. Quark's official documentation states that macOS supports **folder backup** only; there is no documented official CLI or WebDAV API for macOS. Do not use unofficial login/token tools, browser-cookie scraping or third-party Quark backends. Rclone/AList are not assumed to support Quark and are not used here.
+
+Prepared local staging: `/Users/mac/EasyProBackup/easy-pro` (mode 0700) with `.easy-pro-backup-target` and `.easy-pro-cloud-staging`. The encrypted packages are written there by the existing writer; the official Quark client performs the upload. Setup (owner, one time, GUI):
+1. Quark Mac client → 电脑备份 → 文件夹备份 → choose `/Users/mac/EasyProBackup` (the parent; do not choose a random personal folder).
+2. Choose “有更新时立即备份” or a daily timed backup; keep the Mac's normal sleep behavior.
+3. In the Quark client, confirm the device backup shows the expected file count and capacity.
+
+Verification is mandatory and cannot be automated through an official API:
+1. Confirm the newest `easy-pro-*` package is visible in Quark (client or web).
+2. Download that package from Quark to a temporary local folder (not the staging folder).
+3. Run `python3 scripts/verify-backup.py --package <downloaded-package>`; the hashes must match.
+4. Run `python3 scripts/restore-drill.py --package <downloaded-package> --identity <offline-key> --initdb --confirm-isolated ...` with the offline identity.
+5. Only then record the receipt as off-site verified. Before this, `backup-cycle.py` reports `remote_verification=required` and `offsite=not_verified` for staging runs; a local package is not an independent backup.
+
+Retention caution: whether Quark folder backup deletes cloud copies when local files are pruned is **not verified**. The launchd template therefore omits `--apply-retention`, and `backup-cycle.py` refuses retention in staging mode unless `EASY_BACKUP_ALLOW_STAGING_PRUNE=1`. Test with a disposable file: create it, let Quark back it up, delete it locally, and observe whether the cloud copy remains. Only after confirming the behavior should local pruning be enabled.
+
+Capacity: encrypted packages are small, but free quota is finite. Check the Quark capacity indicator after the first weeks; if it is insufficient, reduce retention (for example 14 daily + 12 monthly) before considering any paid plan. Do not purchase storage automatically. An external disk kept offline is not a continuously online target; it can only be a supplemental copy.
 
 ### 6.5 Key ceremony (owner, offline)
 Generate the identity on a trusted offline device, never on the scheduler host, never in the repository, chat or logs:
 ```sh
 umask 077
-age-keygen -o easy-pro-backup-identity.txt     # private identity: two offline copies
+age-keygen -o easy-pro-backup-identity.txt     # private identity
 age-keygen -y easy-pro-backup-identity.txt     # public recipient only goes to the writer
 ```
-Verify the offline copy decrypts a synthetic package before trusting it. Loss of every identity copy makes all encrypted backups unrecoverable; there is no recovery service. Do not store the identity beside the backups or in the same cloud account. The writer and verifier never need the private key.
+Store the private identity in the owner's existing password manager (secured by its own account recovery/2FA), plus one offline copy that is not kept next to the Quark backup. Verify the password manager is accessible from a new device before relying on it. Loss of every identity copy makes all encrypted backups unrecoverable; there is no recovery service. The writer, verifier and scheduler never need the private key.
 
 ### 6.6 Production preparation
-See [backup-production-scope.md](backup-production-scope.md) for the read-only role template, coverage matrix and explicit exclusions (roles, storage bytes, Vault, project configuration). The first real backup and restore remain blocked on the owner actions in section 5.3 and the storage requirement in section 6.4.
+See [backup-production-scope.md](backup-production-scope.md) for the read-only role template, coverage matrix and explicit exclusions (roles, storage bytes, Vault, project configuration). The first real backup and restore remain blocked on the owner actions in section 5.3 and the Quark retrieval verification in section 6.4.

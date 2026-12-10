@@ -43,7 +43,7 @@ ALLOWED_CONFIG = {
     "PGSERVICE", "PGSERVICEFILE", "PGPASSFILE", "PGSSLROOTCERT", "PGHOST", "PGPORT",
     "PGUSER", "PGDATABASE", "EASY_BACKUP_DIR", "EASY_BACKUP_AGE_RECIPIENT",
     "EASY_BACKUP_ALERT_WEBHOOK", "EASY_BACKUP_RUN_LOG", "EASY_BACKUP_MIN_FREE_MB",
-    "EASY_BACKUP_MAX_HOURS",
+    "EASY_BACKUP_MAX_HOURS", "EASY_BACKUP_CLOUD_STAGING", "EASY_BACKUP_ALLOW_STAGING_PRUNE",
 }
 
 
@@ -94,18 +94,20 @@ def tool(name):
     return path
 
 
-def check_target(target, repo, allow_same_device):
+def check_target(target, repo, allow_same_device, cloud_staging=False):
     target = Path(target)
     if not target.is_absolute() or target.is_symlink() or not target.is_dir():
         raise CycleError(4, "backup target must be an absolute real directory")
     marker = target / ".easy-pro-backup-target"
     if marker.is_symlink() or not marker.is_file():
         raise CycleError(4, "backup target is not explicitly initialized")
+    if cloud_staging and not (target / ".easy-pro-cloud-staging").is_file():
+        raise CycleError(4, "cloud staging target is missing its staging marker")
     try:
         resolved = target.resolve()
         if resolved == repo or repo in resolved.parents:
             raise CycleError(4, "backup target must not be inside the repository")
-        if resolved.stat().st_dev == repo.stat().st_dev and not allow_same_device:
+        if resolved.stat().st_dev == repo.stat().st_dev and not allow_same_device and not cloud_staging:
             raise CycleError(4, "backup target is on the same device; independent storage is required")
         probe = target / (".easy-pro-write-probe-" + str(os.getpid()))
         probe.write_bytes(b"ok")
@@ -240,7 +242,12 @@ def cycle(mode, options):
     try:
         for name in ("pg_dump", "psql", "age", "sha256sum"):
             tool(name)
-        target, free_mb = check_target(target, ROOT, options.allow_same_device)
+        staging = os.environ.get("EASY_BACKUP_CLOUD_STAGING", "").strip()
+        if staging and staging != "quark":
+            raise CycleError(4, "unsupported cloud staging provider")
+        if staging and options.apply_retention and os.environ.get("EASY_BACKUP_ALLOW_STAGING_PRUNE") != "1":
+            raise CycleError(4, "staging retention needs verified cloud deletion behavior")
+        target, free_mb = check_target(target, ROOT, options.allow_same_device, cloud_staging=bool(staging))
         ready_to_log = True
         lock = acquire_lock(target)
         check_recipient(os.environ.get("EASY_BACKUP_AGE_RECIPIENT", ""))
@@ -253,7 +260,10 @@ def cycle(mode, options):
             raise CycleError(1, "backup writer failed")
         package = new_package(target, before)
         receipt_check = VERIFY.inspect_package(package, dt.datetime.now(UTC))
-        max_hours = int(os.environ.get("EASY_BACKUP_MAX_HOURS", "24"))
+        try:
+            max_hours = int(os.environ.get("EASY_BACKUP_MAX_HOURS", "24"))
+        except ValueError:
+            raise CycleError(4, "EASY_BACKUP_MAX_HOURS must be an integer")
         fresh = VERIFY.inspect_target(target, dt.datetime.now(UTC), max_hours)
         # Read the destination back independently of the writer process.
         archive = package / "database.dump.age"
@@ -276,6 +286,9 @@ def cycle(mode, options):
             backup_age_hours=fresh.get("freshness") and round(
                 (dt.datetime.now(UTC) - dt.datetime.fromisoformat(fresh["created_utc"])).total_seconds() / 3600, 2),
             retention=retention, alert="not_configured",
+            storage="quark_folder_backup_staging" if staging else "direct_target",
+            remote_verification="required" if staging else "operator_asserted",
+            offsite="not_verified" if staging else "operator_asserted",
         )
         append_log(log_path, item)
         print(json.dumps(item, sort_keys=True))

@@ -6,6 +6,8 @@
   Replace __CONFIG__ with a private file (mode 0600) outside this repository.
   StartCalendarInterval uses local time; launchd runs a missed interval after
   wake but cannot run while the Mac is powered off.
+  Retention is intentionally not enabled here: confirm first whether Quark
+  folder backup keeps cloud copies when local packages are pruned.
 -->
 <plist version="1.0">
 <dict>
@@ -20,7 +22,6 @@
     <string>--allow-production</string>
     <string>--config</string>
     <string>__CONFIG__</string>
-    <string>--apply-retention</string>
   </array>
   <key>EnvironmentVariables</key>
   <dict>

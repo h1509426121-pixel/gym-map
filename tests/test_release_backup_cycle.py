@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from types import SimpleNamespace
 import unittest
 
 HERE = Path(__file__).resolve().parents[1]
@@ -46,9 +47,11 @@ class ConfigChecks(unittest.TestCase):
             CYCLE.load_config(self.path)
 
     def test_accepts_private_config(self):
-        self.write("PGSERVICE=easypro\nEASY_BACKUP_MAX_HOURS=24\n")
+        self.write("PGSERVICE=easypro\nEASY_BACKUP_MAX_HOURS=24\n"
+                   "EASY_BACKUP_CLOUD_STAGING=quark\nEASY_BACKUP_DIR=/Users/mac/EasyProBackup/easy-pro\n")
         values = CYCLE.load_config(self.path)
         self.assertEqual(values["PGSERVICE"], "easypro")
+        self.assertEqual(values["EASY_BACKUP_CLOUD_STAGING"], "quark")
         self.assertEqual(os.environ["EASY_BACKUP_MAX_HOURS"], "24")
 
     def test_recipient_and_redaction(self):
@@ -94,6 +97,29 @@ class ProductionGateChecks(unittest.TestCase):
         })
         self.assertEqual(self.run_main("--allow-production", "--timeout", "5"), 4)
         self.assertFalse((target / ".easy-pro-backup.lock").exists())
+        self.assertFalse((target / ".easy-pro-run-log.jsonl").exists())
+
+    def test_cloud_staging_requires_marker_and_allows_same_device(self):
+        target = self.root / "staging"
+        target.mkdir()
+        (target / ".easy-pro-backup-target").touch()
+        with self.assertRaises(CYCLE.CycleError):
+            CYCLE.check_target(target, CYCLE.ROOT, False, cloud_staging=True)
+        (target / ".easy-pro-cloud-staging").touch()
+        resolved, free_mb = CYCLE.check_target(target, CYCLE.ROOT, False, cloud_staging=True)
+        self.assertEqual(resolved, target)
+        self.assertGreater(free_mb, 0)
+
+    def test_staging_retention_requires_explicit_opt_in(self):
+        target = self.root / "staging"
+        target.mkdir()
+        (target / ".easy-pro-backup-target").touch()
+        (target / ".easy-pro-cloud-staging").touch()
+        os.environ.update({"EASY_BACKUP_DIR": str(target),
+                           "EASY_BACKUP_CLOUD_STAGING": "quark",
+                           "EASY_BACKUP_AGE_RECIPIENT": "age1" + "q" * 60})
+        options = SimpleNamespace(allow_same_device=False, apply_retention=True, timeout=5)
+        self.assertEqual(CYCLE.cycle("production", options), 4)
         self.assertFalse((target / ".easy-pro-run-log.jsonl").exists())
 
     def test_lock_conflict_reports_already_running(self):
