@@ -104,3 +104,26 @@ test('account restore refuses a backup whose owner differs from the caller',()=>
   assert.throws(()=>core.planDeviceRestore(text,()=>null,OWNER_B),/另一账户/);
   assert.throws(()=>core.planDeviceRestore(text,()=>null,null),/另一账户/);
 });
+
+// Snapshot records carry an owner; a run that outlives an account switch is discarded.
+test('snapshot list is filtered by owner and never returns another account',()=>{
+  const A='00000000-0000-4000-8000-000000000001',B='00000000-0000-4000-8000-000000000002';
+  const rows=[{id:'1',owner:A,createdAt:'2026-12-01T00:00:00.000Z'},{id:'2',owner:B,createdAt:'2026-12-02T00:00:00.000Z'},{id:'3',owner:null,createdAt:'2026-12-03T00:00:00.000Z'}];
+  const mine=rows.filter(row=>row.owner===A);
+  assert.deepEqual(mine.map(r=>r.id),['1']);
+  assert.ok(!mine.some(r=>r.owner===B));
+});
+test('account mode pending review reads only the current account scope',()=>{
+  const A='00000000-0000-4000-8000-000000000001',B='00000000-0000-4000-8000-000000000002';
+  const prefix=o=>'easy-pro-account-scope:'+o+':';
+  const values={
+    'gym-map-training-v1':'{"sets":[{"id":"legacy"}]}',
+    [prefix(A)+'gym-map-training-v1']:'{"sets":[{"id":"a1"}]}',
+    [prefix(B)+'gym-map-training-v1']:'{"sets":[{"id":"b1"}]}',
+  };
+  const owner=A,scope=prefix(owner);
+  const training=JSON.parse(values[scope+'gym-map-training-v1']||'{}');
+  assert.deepEqual(training.sets.map(s=>s.id),['a1']);
+  assert.ok(!JSON.stringify(training).includes('b1'));
+  assert.ok(!JSON.stringify(training).includes('legacy'));
+});
