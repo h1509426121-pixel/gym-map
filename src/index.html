@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f3f5f9">
-  <meta name="easy-pro-version" content="3.8.51">
+  <meta name="easy-pro-version" content="3.8.52">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -247,7 +247,7 @@ window.EasyInteraction=(()=>{
   <dialog id="easy-recovery-dialog" class="journal-picker easy-recovery-dialog" aria-labelledby="easy-recovery-title">
     <div class="journal-picker-head">
       <h2 id="easy-recovery-title">肌群恢复</h2>
-      <button class="journal-quiet" id="easy-recovery-close" type="button" aria-label="返回数据">返回</button>
+      <button class="journal-quiet" id="easy-recovery-close" type="button" aria-label="返回训练">返回</button>
     </div>
     <div class="easy-recovery-scroll">
       <p id="easy-recovery-summary" class="easy-recovery-summary"></p>
@@ -258,12 +258,8 @@ window.EasyInteraction=(()=>{
         <span data-state="rest">优先恢复</span>
         <span data-state="recovering">恢复中</span>
         <span data-state="ready">可考虑安排</span>
+        <span data-state="unknown">暂无记录</span>
       </div>
-      <div class="easy-recovery-list-head">
-        <strong>肌群状态</strong>
-        <span id="easy-recovery-ready-count">暂无可估算肌群</span>
-      </div>
-      <div id="easy-recovery-list" class="easy-recovery-list" role="group" aria-label="重点肌群"></div><details id="easy-recovery-other"><summary>其他肌群</summary><div id="easy-recovery-other-list" class="easy-recovery-list"></div></details>
       <section class="easy-recovery-detail" id="easy-recovery-detail" aria-live="polite" hidden>
         <h3 id="easy-recovery-detail-name">选择肌群</h3>
         <p id="easy-recovery-detail-status"></p>
@@ -274,13 +270,17 @@ window.EasyInteraction=(()=>{
         </div>
         <p id="easy-recovery-calibration-feedback" role="status" aria-live="polite"></p>
       </section>
+      <div class="easy-recovery-list-head">
+        <strong>肌群状态</strong>
+        <span id="easy-recovery-ready-count">暂无可估算肌群</span>
+      </div>
+      <div id="easy-recovery-list" class="easy-recovery-list" role="group" aria-label="重点肌群"></div><details id="easy-recovery-other"><summary>其他肌群</summary><div id="easy-recovery-other-list" class="easy-recovery-list"></div></details>
       <details class="easy-recovery-explanation"><summary>关于恢复估算</summary><p id="easy-recovery-note" role="status"></p></details>
     </div>
   </dialog>
   <dialog id="easy-settings-dialog" class="journal-picker easy-app-settings" aria-labelledby="easy-settings-title">
     <div class="journal-picker-head"><h2 id="easy-settings-title">设置</h2><button type="button" class="journal-quiet" id="easy-close-settings" aria-label="关闭设置">@@icon:x:action@@</button></div>
     <div class="easy-settings-scroll" id="easy-settings-scroll">
-    <section class="journal-card" id="easy-health-settings"><h3>小米健康</h3><p id="easy-health-owner" class="journal-history-meta"></p></section>
     <section class="journal-card"><div class="easy-pref-row"><label for="easy-recovery-model">人体模型</label><select id="easy-recovery-model"><option value="male">男性</option><option value="female">女性</option></select></div></section>
     <section class="journal-card"><details><summary>历史营养资料</summary><button id="view-health" type="button" aria-controls="journal" aria-pressed="false">@@icon:utensils:nav@@<span>查看历史营养</span></button></details></section>
     <section class="journal-card"><h3>外观</h3><div class="easy-pref-row"><label for="easy-theme">主题</label><select id="easy-theme"><option value="light">浅色</option><option value="dark">深色</option><option value="system">跟随系统</option></select></div><div class="easy-pref-row"><label for="easy-haptic">震动反馈</label><input id="easy-haptic" type="checkbox" role="switch" aria-label="记录成功时轻震"></div><p class="journal-history-meta" id="easy-haptic-note" hidden></p><div class="easy-pref-row ep-delight-pref"><label for="easy-delight">庆祝动效</label><input id="easy-delight" type="checkbox" role="switch" checked aria-label="庆祝动效"></div></section>

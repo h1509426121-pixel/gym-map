@@ -24,7 +24,7 @@
     element.innerHTML = `
       <button type="button" class="journal-quiet" id="measure-back-data">返回数据</button><div class="measure-mode-switch" role="group" aria-label="身体数据记录方式">
         <button class="journal-quiet" id="measure-mode-manual" type="button" aria-pressed="true">手动补录</button>
-        <button class="journal-quiet" id="measure-mode-device" type="button" aria-pressed="false">身体趋势</button>
+        <button class="journal-quiet" id="measure-mode-device" type="button" aria-pressed="false">设备数据</button>
       </div>
       <div id="measure-manual-panel">
       <section class="journal-card measure-entry">
@@ -68,11 +68,11 @@
         <div id="measure-list"></div>
       </section>
       </div>
-      <section class="journal-card measure-device-card" id="measure-device-panel" hidden>
+      <section class="journal-card measure-device-card" id="measure-device-panel">
         <div class="journal-card-head">
           <div>
             <h3>小米健康</h3>
-            <p class="journal-history-meta">体脂秤与手环数据 · 只读展示</p>
+            <p class="journal-history-meta" id="easy-health-owner"></p>
           </div>
           <span class="journal-badge" id="measure-device-badge">未绑定</span>
         </div>
@@ -127,8 +127,6 @@
       </section>`;
 
     const get = id => document.getElementById('measure-' + id);
-    const healthSettings = document.getElementById('easy-health-settings');
-    healthSettings.append(get('device-badge'),get('device-unbound'),get('device-bound').querySelector('.measure-device-actions'),get('device-feedback'));
     get('back-data').addEventListener('click',()=>document.getElementById('journal-show-history').click());
     const form = get('form');
     const date = get('date');
@@ -369,6 +367,7 @@
       const bound = get('device-bound');
       const allowed=authorized(),other=Boolean(healthOwner&&healthOwner!==actor());
       unbound.hidden=allowed||other||!canRecord();bound.hidden=!allowed;get('device-refresh').parentElement.hidden=!allowed;get('mode-manual').parentElement.hidden=!allowed;
+      get('device-panel').hidden=allowed&&healthMode!=='device';
       document.getElementById('easy-health-owner').textContent=other?'已连接其他训练人。请切换至对应训练人管理。':allowed?'已连接 · '+(person()?.name||''):'连接后自动读取身体与睡眠数据。';
       get('device-badge').textContent = !allowed ? (other ? '未连接当前训练人' : '未绑定') : healthLoading ? '正在更新' : navigator.onLine === false ? (healthCacheAvailable ? '离线缓存' : '离线') : '已绑定';
       get('device-refresh').disabled = healthLoading;
@@ -421,7 +420,7 @@
       get('mode-manual').setAttribute('aria-pressed', String(healthMode === 'manual'));
       get('mode-device').setAttribute('aria-pressed', String(healthMode === 'device'));
       get('manual-panel').hidden = healthMode !== 'manual';
-      get('device-panel').hidden = healthMode !== 'device';
+      get('device-panel').hidden = authorized() && healthMode !== 'device';
       try { localStorage.setItem(healthKeys.mode, healthMode); } catch {}
       if (healthMode === 'device') {
         renderDevice();
@@ -805,18 +804,19 @@
       const lo=Math.min(...points.map(x=>x.w)),hi=Math.max(...points.map(x=>x.w)),span=Math.max(1,hi-lo),start=points[0].t,end=points.at(-1).t;ctx.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--accent-link').trim();ctx.lineWidth=1.8;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();points.forEach((p,i)=>{const x=4+(width-8)*(end===start?i/Math.max(1,points.length-1):(p.t-start)/(end-start)),y=height/2+(hi+lo-2*p.w)/2/span*(height-12);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);});ctx.stroke();
     }
     function syncOverview(refresh=true){
-      const bodyBox=document.getElementById('ep-body-metrics'),sleepBox=document.getElementById('ep-recovery-metrics'),source=document.getElementById('ep-body-source');if(!bodyBox||!sleepBox)return;
+      const bodyBox=document.getElementById('ep-body-metrics'),sleepBox=document.getElementById('ep-body-health-metrics'),source=document.getElementById('ep-body-source');if(!bodyBox||!sleepBox)return;
       const allowed=authorized(),device=allowed?healthData.body[0]:null;
       let manual=null;try{manual=actor()?read().filter(x=>x.profileId===actor()&&(x.weight!=null||x.bodyFat!=null||x.skeletalMuscle!=null)).sort((a,b)=>b.day.localeCompare(a.day))[0]:null;}catch{}
       const manualNewer=manual&&(!device||manual.day>String(device.measuredAt).slice(0,10)),body=manualNewer?manual:device;
       bodyBox.replaceChildren();sleepBox.replaceChildren();
       const metric=(box,label,value,unit)=>{if(value==null)return;const item=node('div','ep-data-metric');item.append(node('span','journal-history-meta',label),node('strong',null,String(value)+(unit?' '+unit:'')));box.append(item);};
-      if(body){metric(bodyBox,'体重',body.weight,'kg');metric(bodyBox,'体脂率',manualNewer?body.bodyFat:body.bodyFatPct,'%');metric(bodyBox,'骨骼肌',body.skeletalMuscle,'kg');if(!manualNewer)metric(bodyBox,'脂肪量',body.fatMass,'kg');}
+      if(body){metric(bodyBox,'体重',body.weight,'kg');metric(bodyBox,'体脂率',manualNewer?body.bodyFat:body.bodyFatPct,'%');metric(bodyBox,'骨骼肌',body.skeletalMuscle,'kg');}
       drawOverviewTrend(manualNewer,allowed);
       source.textContent=body?(manualNewer?'手动记录 · '+dateLabel(body.day):'小米体脂秤 · '+healthTimeLabel(body.measuredAt)+(navigator.onLine===false?' · 离线缓存':healthFeedback.includes('失败')?' · 上次缓存':'')):'暂无身体记录';
+      if(allowed&&healthData.lastSyncAt)source.textContent+=' · 更新 '+healthTimeLabel(healthData.lastSyncAt);
       const sleep=allowed?healthData.daily.find(x=>x.sleepMin>0):null,heart=allowed?healthData.daily.find(x=>x.restingHr!=null):null;
       if(sleep)metric(sleepBox,'睡眠 · '+dateLabel(sleep.date),healthSleepText(sleep.sleepMin),'');if(heart)metric(sleepBox,'静息心率 · '+dateLabel(heart.date),heart.restingHr,'bpm');
-      if(!sleep&&!heart){const hint=node('button','journal-quiet',allowed?'暂无设备恢复记录':'连接小米健康');hint.type='button';hint.disabled=allowed;hint.addEventListener('click',()=>{document.getElementById('easy-open-settings').click();window.EasyViewport.reveal(healthSettings,document.getElementById('easy-settings-scroll'),'start');});sleepBox.append(hint);}
+      sleepBox.hidden=!sleep&&!heart;
       renderDevice();if(refresh&&allowed&&Date.now()-lastRead>300000&&!healthLoading)void refreshDeviceHealth();
     }
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncOverview();});
