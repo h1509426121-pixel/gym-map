@@ -91,10 +91,12 @@ try{
  assert.deepEqual(await page.locator('.view-switch > button').evaluateAll(rows=>rows.map(b=>b.id)),['view-journal','view-data']);
  await el('view-data').click();
  await el('ep-body-summary').waitFor({state:'visible'});
- assert.equal(await page.locator('#easy-settings-dialog #measure-device-bind-form').count(),1);
- assert.equal(await page.locator('#journal-measurements #measure-device-bind-form').count(),0);
+ assert.equal(await page.locator('#easy-settings-dialog #measure-device-bind-form').count(),0);
+ assert.equal(await page.locator('#journal-measurements #measure-device-bind-form').count(),1);
+ assert.equal(await page.locator('#ep-recovery-summary button').count(),0);
  // Xiaomi health: a stalled fetch or response body must release binding controls.
- await openSettings(page);
+ await el('ep-body-open').click();
+ await el('measure-device-bind-form').waitFor({state:'visible'});
  await page.evaluate(()=>{
   const nativeFetch=window.fetch, nativeTimeout=window.setTimeout;
   let attempt=0;
@@ -126,7 +128,8 @@ try{
   assert.equal(await page.evaluate(()=>localStorage.getItem('easypro_health_sync_code_v1')),null);
   await code.fill('');
  }finally{await page.evaluate(()=>window.restoreHealthTimeoutFixture());}
- await el('easy-close-settings').click();
+ await el('measure-back-data').click();
+ await el('view-journal').click();
 
  await el('journal-open-recovery').click();
  await el('easy-recovery-dialog').waitFor({state:'visible'});
@@ -142,6 +145,8 @@ try{
  await chestShape.press('Enter');
  assert.equal(await page.evaluate(()=>document.activeElement?.dataset?.muscle),'chest','keyboard selection must preserve focus');
  assert.equal(await page.locator('#easy-recovery-back-map g[data-muscle="upper-back"]').count(),1,'back view must render simultaneously');
+ assert.match(await page.locator('.easy-recovery-stimuli').textContent(),/平板杠铃卧推.*主要刺激.*1 组/);
+ assert.equal(await page.locator('#easy-recovery-dialog').getByText(/小时|预计约/).count(),0);
  await el('easy-recovery-close').click();
  await openSettings(page);
  await selectValue(page,'easy-recovery-model','female');
@@ -164,7 +169,7 @@ try{
  await el('easy-recovery-dialog').waitFor({state:'visible'});
  assert.equal(await el('easy-recovery-dialog').getAttribute('data-profile-id'),'fixture-b');
  assert.equal(await page.locator('#easy-recovery-list button[data-muscle="chest"]').count(),0,'another profile must not inherit outstanding recovery');
- assert.equal(await page.locator('#easy-recovery-other-list button[data-muscle="chest"] .easy-recovery-value').textContent(),'','another profile has no estimate');
+ assert.match(await page.locator('#easy-recovery-other-list button[data-muscle="chest"] small').textContent(),/暂无近期记录/,'another profile has no estimate');
  assert.match(await el('easy-recovery-map').getAttribute('aria-label'),/男性/,'model preference must be scoped to profile');
  await el('easy-recovery-close').click();
  await el('view-journal').click();
