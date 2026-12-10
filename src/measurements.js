@@ -229,11 +229,13 @@
       });
       const data = await resp.json().catch(() => null);
       if (!resp.ok) throw new Error(data?.message || '请求失败（HTTP ' + resp.status + '）');
-      if (data?.ok !== true) {
-        if (data?.error === 'INVALID_ARGUMENTS') throw new Error('健康口令至少需要 24 位，或日期参数无效。');
-        if (data?.error === 'HEALTH_AUTH_FAILED') throw new Error('健康口令错误，或尝试次数过多已暂时锁定。');
-        if (data?.error === 'HEALTH_ACCESS_NOT_CONFIGURED') throw new Error('数据库尚未完成健康口令初始化。');
-        throw new Error(data?.error || '健康数据读取失败。');
+      const payload = Array.isArray(data) ? data[0] : data;
+      if (data?.ok !== true && payload?.ok !== true) {
+        const err = payload?.error || data?.error;
+        if (err === 'INVALID_ARGUMENTS') throw new Error('健康口令至少需要 24 位，或日期参数无效。');
+        if (err === 'HEALTH_AUTH_FAILED') throw new Error('健康口令错误，或尝试次数过多已暂时锁定。');
+        if (err === 'HEALTH_ACCESS_NOT_CONFIGURED') throw new Error('数据库尚未完成健康口令初始化。');
+        throw new Error(err || '健康数据读取失败。');
       }
       return normalizeHealthPayload(data);
     }
