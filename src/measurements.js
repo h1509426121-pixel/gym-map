@@ -309,7 +309,7 @@
       healthLoaded = false;
       healthFeedback = '';
       lastRead = 0;
-      if (!next && previous) {
+      if (!next && previous && window.EasyAccountAccess?.current()?.state !== 'switching') {
         try { localStorage.removeItem(accountCacheKey(previous.owner)); } catch {}
       }
       restoreHealthCache(accountCacheKey(healthOwner));

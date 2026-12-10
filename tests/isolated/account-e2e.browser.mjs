@@ -6,6 +6,7 @@
 //   node tests/isolated/account-e2e.browser.mjs
 import {chromium} from 'playwright';
 import {spawn} from 'node:child_process';
+import {mkdirSync} from 'node:fs';
 
 const PORT=8792;
 const ORIGIN=`http://127.0.0.1:${PORT}`;
@@ -129,21 +130,18 @@ try{
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error')console.log('PAGE CONSOLE',m.text());});
   await page.goto(ORIGIN+'/?epaccount=1');
-  await page.locator('#view-journal').waitFor({state:'visible',timeout:15000});
+  await page.locator('#easy-account-launch input[type=tel]').waitFor({state:'visible',timeout:15000});
 
   const openSettings=async()=>{
-    if(!await page.locator('#easy-open-settings').isVisible())await page.evaluate(()=>document.getElementById('easy-person-menu').click());
-    await page.locator('#easy-open-settings').click();
+    if(!await page.locator('#easy-settings-dialog').isVisible())await page.evaluate(()=>document.getElementById('easy-person-menu').click());
     await page.locator('#easy-settings-dialog').waitFor({state:'visible',timeout:15000});
   };
   const login=async(account)=>{
-    await openSettings();
-    await page.locator('#easy-account-card input[type=tel]').fill(account.phone.replace('+86',''));
-    await page.locator('#easy-account-card input[type=password]').fill(account.password);
+    await page.locator('#easy-account-launch input[type=tel]').fill(account.phone.replace('+86',''));
+    await page.locator('#easy-account-launch input[type=password]').fill(account.password);
     await page.getByRole('button',{name:'登录',exact:true}).click();
-    const ok=await waitFor(async()=>page.getByRole('button',{name:'退出登录',exact:true}).isVisible().catch(()=>false),15000);
-    check(`login ${account.name}`,ok,await page.locator('#easy-account-card p[role=status]').textContent().catch(()=>''));
-    await page.locator('#easy-close-settings').click().catch(()=>{});
+    const ok=await waitFor(async()=>page.locator('#view-journal').isVisible(),15000);
+    check(`login ${account.name}`,ok);
     return ok;
   };
   const scopedKey=account=>SERVER_KEY+account.id.toLowerCase()+':'+TRAINING;
@@ -174,6 +172,13 @@ try{
   check('the built app automatically shows the signed-in account health data',await waitFor(async()=>await page.locator('#measure-device-weight').textContent()==='70'));
   check('formal account mode removes the legacy binding controls',await page.locator('#measure-device-bind-form,#measure-device-unbind').count()===0);
   check('health read rejects a malformed range',await page.evaluate(()=>window.EasyAccountAccess.readHealth({p_from:'x',p_to:'y',p_limit:10}).then(()=>false,()=>true)));
+  const screenshots='test-artifacts/v14-core';
+  mkdirSync(screenshots,{recursive:true});
+  await page.screenshot({path:`${screenshots}/02-today.png`});
+  await page.locator('#view-data').click();
+  await page.locator('#ep-body-metrics').getByText('70 kg').waitFor();
+  await page.screenshot({path:`${screenshots}/03-data.png`});
+  await page.locator('#view-journal').click();
 
   await recordSet(42.5,8);
   const recorded=await waitFor(()=>serverSets(A).some(r=>r.payload.weight===42.5&&r.payload.reps===8),15000);
@@ -240,13 +245,18 @@ try{
     return {text,rejected};
   },{owner:A.id,version:'3.8.49'});
   check('an account backup cannot be restored without the verified owner',backup.rejected);
+  await waitFor(async()=>!Object.keys((await localData(A))?._syncOutbox??{}).length,15000);
+  const finish=page.locator('#easy-finish-recording');
+  if(await finish.isVisible())await finish.click();
+  await page.locator('#view-data').click();
+  const oldView=await page.evaluate(()=>window.EasyProUpdateView.capture());
 
   await page.evaluate(()=>{window.__accessChanges=[];window.EasyAccountAccess.onChange(s=>window.__accessChanges.push(s.owner));});
   await openSettings();
   await page.getByRole('button',{name:'切换账户',exact:true}).click();
   await page.locator('#easy-account-card input[type=tel]').fill(B.phone.replace('+86',''));
   await page.locator('#easy-account-card input[type=password]').fill(B.password);
-  await page.getByRole('button',{name:'登录',exact:true}).click();
+  await page.getByRole('button',{name:'验证并切换',exact:true}).click();
   const switchStart=Date.now();
   const seenOwners=[];
   let switched=false;
@@ -259,13 +269,25 @@ try{
   check('switch adopts the target account',switched,`${Date.now()-switchStart}ms owners=`+JSON.stringify([...new Set(seenOwners)]));
   check('the built app switches to the target account health data',await waitFor(async()=>await page.locator('#measure-device-weight').textContent()==='80'));
   check('the shared interface notifies the account switch',await page.evaluate(id=>(window.__accessChanges||[]).includes(id),B.id.toLowerCase()),JSON.stringify(await page.evaluate(()=>({changes:window.__accessChanges,now:window.EasyAccountAccess.current()}))));
-  await page.locator('#easy-close-settings').click().catch(()=>{});
+  check('switch closes the previous account settings and navigates to today',!await page.locator('#easy-settings-dialog').isVisible()&&await page.evaluate(()=>window.GymJournal.navigationState().pane==='log'));
+  check('an update snapshot cannot reopen the previous account’s history',await page.evaluate(snapshot=>{
+    window.EasyProUpdateView.restore(snapshot);
+    return window.GymJournal.navigationState().pane==='log';
+  },oldView));
   const bHistory=await waitFor(async()=>{const d=await localData(B);return d?.sets?.some(s=>s.id===`history-${B.id}`);},15000);
   check('B loads only its own history',bHistory);
   const bLeak=await page.evaluate(key=>{const d=JSON.parse(localStorage.getItem(key)||'null');return Boolean(d?.sets?.some(s=>s.weight===42.5||s.weight===50));},scopedKey(B));
   check('B view contains no A records',!bLeak);
   const aIntact=await localData(A);
   check('A local data remains intact after switching away',Boolean(aIntact?.sets?.some(s=>s.id===`history-${A.id}`))&&aIntact.sets.length>=3,JSON.stringify(aIntact?.sets?.map(s=>[s.id,s.weight])));
+  await page.locator('#view-data').click();
+  await page.locator('#ep-body-open').click();
+  await page.locator('#measure-mode-manual').click();
+  await page.locator('#measure-weight').fill('83');
+  await page.locator('#measure-form').getByRole('button',{name:'保存',exact:true}).click();
+  check('a manual body measurement saves in the signed-in scope',await waitFor(async()=>(await localData(B))?.bodyStats?.some(row=>row.weight===83)));
+  check('the previous account does not receive the manual record',!(await localData(A))?.bodyStats?.some(row=>row.weight===83));
+  await page.locator('#view-journal').click();
 
   // The transition has two queues: the account cache and the journal outbox.
   // Logout must be blocked by either one, not just the cache.
@@ -274,6 +296,11 @@ try{
   const bOutbox=await waitFor(async()=>{const d=await localData(B);return Object.keys(d?._syncOutbox??{}).length>0;},10000);
   check('offline B record stays in the journal outbox',bOutbox);
   await openSettings();
+  await page.getByRole('button',{name:'切换账户',exact:true}).click();
+  await page.locator('#easy-account-card input[type=tel]').fill(A.phone.replace('+86',''));
+  await page.locator('#easy-account-card input[type=password]').fill(A.password);
+  await page.getByRole('button',{name:'验证并切换',exact:true}).click();
+  check('switch is blocked while the old account has pending records',await waitFor(async()=>/待同步/.test(await page.locator('#easy-account-card p[role=status]').textContent())));
   await page.getByRole('button',{name:'退出登录',exact:true}).click();
   const logoutBlocked=await waitFor(async()=>/尚未同步/.test(await page.locator('#easy-account-card p[role=status]').textContent().catch(()=>'')),8000);
   check('logout is blocked while the journal outbox is unsynced',logoutBlocked,JSON.stringify(await page.evaluate(()=>({owner:window.EasyAccountScope.owner,status:document.querySelector('#easy-account-card p[role=status]')?.textContent}))));
@@ -292,9 +319,7 @@ try{
   check('an invalidated session closes the private view',signedOut);
   const bKept=await localData(B);
   check('B local data survives an invalidated session',Boolean(bKept?.sets?.some(s=>s.id===`history-${B.id}`))&&Boolean(bKept?.sets?.some(s=>s.weight===60)),JSON.stringify(bKept?.sets?.map(s=>s.weight)));
-  await openSettings();
-  check('the login form returns after the session expires',await page.locator('#easy-account-card input[type=tel]').isVisible());
-  await page.locator('#easy-close-settings').click().catch(()=>{});
+  check('the login form returns after the session expires',await page.locator('#easy-account-launch input[type=tel]').isVisible());
   check('no uncaught page errors',errors.length===0,errors.join(' | '));
 }finally{
   await browser.close();

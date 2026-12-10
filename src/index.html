@@ -14,12 +14,18 @@
   <title>Easy Pro</title>
   <script>try{document.documentElement.dataset.theme=localStorage.getItem("easy-pro-theme")||"light"}catch{document.documentElement.dataset.theme="light"}</script>
   <script>
+/* ACCOUNT SCOPE */
+    if(window.EasyAccountScope?.enabled) document.documentElement.dataset.accountLocked='true';
+  </script>
+  <script>
   // Independent early watchdog: business scripts must acknowledge successful initialization.
   (()=>{let ready=false;const started=performance.now();window.EasyBoot={ready(){ready=true;window.EasyBoot.ms=Math.round(performance.now()-started);},get readyState(){return ready;}};
   setTimeout(()=>{if(ready)return;const u=new URL(location.href);if(navigator.serviceWorker?.controller&&!u.searchParams.has('eprecover')){u.searchParams.delete('epv');u.searchParams.set('eprecover',document.querySelector('meta[name="easy-pro-version"]')?.content||'1');location.replace(u.href);return;}
   const p=document.createElement('section');p.style.cssText='position:fixed;inset:0;z-index:99999;background:#f3f5f9;color:#192334;padding:24px;font:16px system-ui;overflow:auto';const title=document.createElement('h2');title.textContent='Easy Pro 安全模式';p.append(title);
   const message=document.createElement('p');message.textContent='核心页面未完成启动。不要清除应用数据，可先复制本机备份。';p.append(message);
-  const b=document.createElement('button');b.textContent='显示本机备份';b.onclick=()=>{try{const values={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&/^(gym-map-|easy-pro-)/.test(k)&&!k.includes('diagnostic'))values[k]=localStorage.getItem(k);}const area=document.createElement('textarea');area.style.cssText='width:100%;height:45vh';area.readOnly=true;area.value=JSON.stringify({format:'easy-pro-device-backup',version:1,values});p.append(area);area.select();}catch{message.textContent='存储不可读取，请勿卸载应用。';}};p.append(b);
+  let accountMode=true;try{const flag=u.searchParams.get('epaccount');accountMode=flag==='1'||(flag!=='0'&&localStorage.getItem('easy-pro-account-opt-in')==='1');}catch{}
+  if(accountMode)message.textContent='联网验证账户后，可在设置中导出个人备份。请勿卸载应用。';
+  else{const b=document.createElement('button');b.textContent='显示本机备份';b.onclick=()=>{try{const values={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&/^(gym-map-|easy-pro-)/.test(k)&&!/^easy-pro-account-(scope:|v2:)/.test(k)&&!k.includes('diagnostic'))values[k]=localStorage.getItem(k);}const area=document.createElement('textarea');area.style.cssText='width:100%;height:45vh';area.readOnly=true;area.value=JSON.stringify({format:'easy-pro-device-backup',version:1,values});p.append(area);area.select();}catch{message.textContent='存储不可读取，请勿卸载应用。';}};p.append(b);}
   const reload=document.createElement('button');reload.textContent='重试';reload.onclick=()=>{const next=new URL(location.href);next.searchParams.delete('eprecover');next.searchParams.delete('epv');location.replace(next.href);};p.append(reload);document.body.append(p);
   },10000);})();
   </script>
@@ -148,6 +154,13 @@ window.EasyInteraction=(()=>{
   </style>
 </head>
 <body>
+  <main id="easy-account-launch" class="journal-scroll easy-account-launch" aria-labelledby="easy-account-title">
+    <section class="easy-account-launch-content">
+      <h1 id="easy-account-title">Easy Pro</h1>
+      <div id="easy-account-entry-slot"></div>
+      <p id="easy-account-opening" class="journal-history-meta" role="status">正在恢复会话…</p>
+    </section>
+  </main>
   <div class="app">
     <header class="header">
       <div class="easy-title-row"><button id="easy-map-back" type="button" class="ep-icon-button" hidden aria-label="返回上一级">@@icon:chevron-left:action@@</button><button type="button" id="easy-finish-recording" class="ep-icon-button" hidden aria-label="返回上一级">@@icon:chevron-left:action@@</button><div class="easy-page-heading"><p id="easy-page-subtitle" class="easy-page-subtitle"></p><h1 id="easy-page-title">训练</h1></div><div class="easy-header-actions"><button id="view-map" type="button" aria-controls="map-panel" aria-pressed="true">@@icon:map:action@@<span>地图</span></button><button type="button" id="easy-person-avatar" class="easy-person-avatar" aria-label="切换训练人">@@icon:plus:action@@</button><button type="button" id="easy-sync-summary" class="easy-sync-summary" aria-label="训练与体测同步详情">同步未确认</button><button type="button" id="easy-person-menu" class="easy-person-menu" aria-label="人员与设置菜单" aria-haspopup="dialog">@@icon:chevron-down:detail@@</button></div></div>
@@ -299,7 +312,6 @@ window.EasyInteraction=(()=>{
 /* CATALOG */
   </script>
   <script>
-/* ACCOUNT SCOPE */
 /* MEASUREMENTS */
   </script>
   <script>

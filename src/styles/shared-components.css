@@ -13,6 +13,20 @@
 .easy-title-row h1#easy-page-title{;;margin:0;overflow-wrap:anywhere}
 .easy-header-actions{gap:var(--ep-gap-sm);align-items:center}.easy-person-avatar{min-width:44px;min-height:44px;height:auto;}
 .easy-person-menu{position:relative}.easy-person-menu[data-update=true]::after{content:"";position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%;background:var(--accent-primary)}
+.easy-account-launch{display:none}
+:root[data-account-locked=true] .app{display:none}
+:root[data-account-locked=true] .easy-account-launch{
+ display:grid;align-content:safe center;min-height:0;height:var(--ep-viewport-height,100dvh);overflow:auto;
+ padding:calc(var(--ep-gap-section) + env(safe-area-inset-top)) calc(var(--ep-page-gutter) + var(--safe-right)) calc(var(--ep-gap-section) + env(safe-area-inset-bottom)) calc(var(--ep-page-gutter) + var(--safe-left));
+}
+.easy-account-launch-content{width:min(100%,24rem);margin-inline:auto}
+.easy-account-launch-content h1{font-size:var(--ep-role-title-size);font-weight:var(--ep-weight-role-title);line-height:var(--ep-leading-role-title);margin:0 0 var(--ep-gap-section)}
+.easy-account-form:not([hidden]){display:grid;gap:var(--ep-gap-md)}
+.easy-account-password-row{display:flex;align-items:center;gap:var(--ep-gap-sm)}
+.easy-account-form input{min-width:0;min-height:var(--ep-tap);width:100%;padding:var(--ep-gap-sm) var(--ep-gap-md);border:1px solid var(--border-strong);border-radius:var(--ep-control-radius);color:var(--ink);background:var(--surface);font-size:var(--ep-body-size)}
+.easy-account-password-row>button{flex:none;min-height:var(--ep-tap)}
+.easy-account-form>button{min-height:var(--ep-primary-tap)}
+#easy-account-card:not(:has(.easy-account-form[hidden])) .easy-account-form{margin-block:var(--ep-gap-md)}
 .easy-training-tabs,.journal-tabs{width:100%;max-width:none;border:0;border-radius:var(--ep-action-radius);padding:3px;gap:4px;background:var(--soft)}
 .easy-training-tabs button,.journal-tabs button{;min-height:var(--ep-tap);border-radius:var(--ep-control-radius);border:0}
 .easy-training-tabs button[aria-pressed=true],.journal-tabs button[aria-pressed=true]{font-weight:var(--ep-weight-semibold);background:var(--surface);color:var(--accent-link)}

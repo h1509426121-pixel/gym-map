@@ -16,7 +16,7 @@
     const {pane,visible,recording,training,primary,title,back,backfillMode,journalDate}=currentNavigation();
     const app=document.querySelector('.app');app.dataset.recording=String(recording);
     document.querySelector('.view-switch').hidden=recording;
-    byId('journal-person-dock').hidden=!recording;
+    byId('journal-person-dock').hidden=!recording||Boolean(window.EasyAccountScope?.enabled);
     byId('easy-person-avatar').hidden=recording;byId('easy-person-menu').hidden=recording;
     byId('easy-finish-recording').hidden=!recording;
     byId('easy-training-tabs').hidden=!training||recording;byId('easy-training-today').setAttribute('aria-pressed',String(training&&pane==='log'));byId('view-map').hidden=!training||recording||!GymJournal.navigationState().hasMap;byId('easy-map-back').hidden=!back;
@@ -95,10 +95,33 @@
   document.addEventListener('pointerdown',armBack,{once:true,capture:true});document.addEventListener('keydown',armBack,{once:true,capture:true});
   window.addEventListener('popstate',()=>{if(history.state?.epBackGuard)return;if(window.EasyProBack())armBack();else history.back();});
   setView(true,undefined,undefined,undefined,'log');
+  const scope=window.EasyAccountScope;
+  let pendingUpdateView=null;
   window.EasyProUpdateView={
-    capture(){return {map:activeView==='map',journal:GymJournal.captureUpdateState(),mapOrigin,...picker.capture()};},
-    restore(s){if(!s)return;if(s.map&&GymJournal.navigationState().hasMap){setView(false);const actor=GymJournal.navigationState().profileId;if(s.mapOrigin?.profileId===actor)mapOrigin=s.mapOrigin;picker.restore(s,actor);}else GymJournal.restoreUpdateState(s.journal);updateNavigation();},
+    capture(){return {owner:scope?.owner||null,map:activeView==='map',journal:GymJournal.captureUpdateState(),mapOrigin,...picker.capture()};},
+    restore(s){
+      if(!s||(scope?.enabled&&(!scope.owner||scope.owner!==s.owner))||(!scope?.enabled&&s.owner))return;
+      if(s.map&&GymJournal.navigationState().hasMap){setView(false);const actor=GymJournal.navigationState().profileId;if(s.mapOrigin?.profileId===actor)mapOrigin=s.mapOrigin;picker.restore(s,actor);}else GymJournal.restoreUpdateState(s.journal);
+      updateNavigation();
+    },
     blocked(){return picker.blocked()||GymJournal.updateBlocked();}
   };
-  try{const raw=sessionStorage.getItem('easy-pro-update-view');if(raw){sessionStorage.removeItem('easy-pro-update-view');window.EasyProUpdateView.restore(JSON.parse(raw));}}catch{}
+  try{
+    const raw=sessionStorage.getItem('easy-pro-update-view');
+    if(raw){
+      sessionStorage.removeItem('easy-pro-update-view');
+      const snapshot=JSON.parse(raw);
+      if(scope?.enabled&&!scope.owner&&snapshot?.owner)pendingUpdateView=snapshot;
+      else window.EasyProUpdateView.restore(snapshot);
+    }
+  }catch{}
+  if(scope?.enabled)scope.onChange(owner=>{
+    mapOrigin=null;picker.clearScope();picker.clearTransient();picker.hideOverlays();lastBack=0;
+    for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close();
+    setView(true,undefined,undefined,undefined,'log');
+    if(owner&&pendingUpdateView){
+      const snapshot=pendingUpdateView;pendingUpdateView=null;
+      window.EasyProUpdateView.restore(snapshot);
+    }
+  });
 })();

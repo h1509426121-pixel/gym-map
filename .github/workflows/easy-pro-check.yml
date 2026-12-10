@@ -60,6 +60,7 @@ jobs:
         if: steps.proof.outputs.reuse != 'true'
         run: |
           python3 -m unittest discover -s tests -p 'test_release*.py'
+          python3 -m unittest discover -s tests -p 'test_xiaomi*.py'
           python3 ops/release_checks.py web dist
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 -color .github/workflows/android-release.yml .github/workflows/easy-pro-check.yml
       - name: Install browser test runner

@@ -6,6 +6,7 @@ on:
     paths:
       - 'src/account/**'
       - 'tests/isolated/**'
+      - 'scripts/sql/easy_v2_health.sql'
       - '.github/workflows/account-isolation-db.yml'
 permissions:
   contents: read
@@ -30,5 +31,7 @@ jobs:
           node -e "const p=require('./node_modules/embedded-postgres/package.json');if(p.version!=='19.0.0-beta.20'){throw new Error('unexpected version '+p.version)};console.log('embedded-postgres',p.version)"
       - name: Account isolation against a real PostgreSQL cluster
         run: node tests/isolated/account-isolation.db.mjs
+      - name: Health roles and deployable RPCs against a real PostgreSQL cluster
+        run: node tests/isolated/health-write.db.mjs
       - name: Account unit suites
         run: node --test tests/account-service.test.mjs tests/account-service-race.test.mjs tests/account-cache.test.mjs tests/account-boot.test.mjs tests/account-storage-scope.test.mjs tests/account-activate.test.mjs tests/account-migrate.test.mjs

@@ -714,7 +714,11 @@
     peopleDialog.innerHTML='<div class="journal-picker-head"><h2>训练人</h2><button type="button" class="ep-icon-button" data-close-people aria-label="关闭">@@icon:x:action@@</button></div><div id="journal-person-list" class="easy-person-list"></div><button type="button" class="ep-text-action" data-manage-people>管理训练人</button><button type="button" id="easy-open-settings" class="ep-text-action" aria-label="软件设置与版本">设置</button>';
     document.body.append(peopleDialog);
     let residentIds=[],recentPeople=[];try{const saved=readConvenience()['recent-people'];if(Array.isArray(saved))recentPeople=saved.filter(v=>typeof v==='string').slice(0,30);}catch{}
-    function showPeople(){if(savingSet||savingSport||pendingCount)return;renderPeopleList();if(!peopleDialog.open)peopleDialog.showModal();}
+    function showPeople(){
+      if(savingSet||savingSport||pendingCount)return;
+      if(accountMode()){if(!accountLocked())document.getElementById('easy-open-settings').click();return;}
+      renderPeopleList();if(!peopleDialog.open)peopleDialog.showModal();
+    }
     function renderPeopleList(){
       const list=get('person-list');list.replaceChildren();
       const profiles=activeProfiles();
@@ -723,10 +727,10 @@
     peopleDialog.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-close-people'))peopleDialog.close();else if(b.id==='easy-open-settings'){peopleDialog.close();}else if(b.hasAttribute('data-manage-people')){peopleDialog.close();get('manage-profiles').click();}else if(b.dataset.choosePerson&&(b.dataset.choosePerson===profileId||switchTrainingPerson(b.dataset.choosePerson)))peopleDialog.close();});
     document.getElementById('easy-person-menu').addEventListener('click',showPeople);
     let pressTimer=null,longPressed=false;
-    avatar.addEventListener('pointerdown',e=>{if(e.button!==0)return;longPressed=false;pressTimer=setTimeout(()=>{longPressed=true;showPeople();},500);});
+    avatar.addEventListener('pointerdown',e=>{if(e.button!==0||accountMode())return;longPressed=false;pressTimer=setTimeout(()=>{longPressed=true;showPeople();},500);});
     for(const type of ['pointerup','pointercancel','pointerleave'])avatar.addEventListener(type,()=>{clearTimeout(pressTimer);pressTimer=null;});
     avatar.addEventListener('contextmenu',e=>{e.preventDefault();clearTimeout(pressTimer);longPressed=true;showPeople();});
-    avatar.addEventListener('click',()=>{if(longPressed){longPressed=false;return;}if(savingSet||savingSport||pendingCount)return;const profiles=activeProfiles();if(profiles.length===2&&!viewingArchived){switchTrainingPerson(profiles.find(p=>p.id!==profileId).id);}else showPeople();});
+    avatar.addEventListener('click',()=>{if(accountMode()){showPeople();return;}if(longPressed){longPressed=false;return;}if(savingSet||savingSport||pendingCount)return;const profiles=activeProfiles();if(profiles.length===2&&!viewingArchived){switchTrainingPerson(profiles.find(p=>p.id!==profileId).id);}else showPeople();});
     document.body.append(get('profile-manager'));
     document.getElementById('easy-settings-scroll')?.prepend(get('sync'));
     const compact = window.matchMedia('(max-width: 41.99rem)');
@@ -1211,7 +1215,7 @@
 
     const viewPositions=new Map(),historyViews=new Map();
     let measurementOrigin=null;
-    const positionKey=(id=profileId,p=pane)=>JSON.stringify([id,p]);
+    const positionKey=(id=profileId,p=pane)=>JSON.stringify([window.EasyAccountScope?.owner||null,id,p]);
     function showPane(next) {
       if (pane === next || savingSet || savingSport || pendingCount) return;
       viewPositions.set(positionKey(),scroll.scrollTop);
@@ -2601,11 +2605,16 @@
     function resetAccountState(){
       try{stopEditing();}catch{}
       selectedSet=null;lastSaved=null;sportContext=null;movementId='';sourceId='';pickerPoint=null;recordReturn=null;
+      recordContext=null;backfillMode=false;journalDate=localDate();viewingArchived=false;
+      historyDate='';calendarMonth='';historyMove='';measurementOrigin=null;
+      viewPositions.clear();historyViews.clear();
       drafts.clear();
       for(const [key,value] of loadDrafts())drafts.set(key,value);
       refresh();
       profileId='';
       ensureSelectedProfile();
+      showPane('log');
+      viewPositions.clear();
       resetChoice();
       suggestSet();
       restoreDraft();
@@ -2689,6 +2698,7 @@
         if(get('machine-settings').open)return true;
         return false;
       },
+      accountSwitchBlocked(){return isSaving()||Boolean(recordContext&&drafts.has(draftKey()))||measurements.hasDrafts()||health.hasDrafts();},
       captureUpdateState() {saveTrainingContext();return {profileId,journalDate,backfillMode,pane,plan:plans.capture?.(),historyDate,calendarMonth,historyMove,healthDate:health.captureDate(),measurementDate:measurements.captureDate(),measurementOrigin,reportRange:get('report-range').value,reportStart:get('report-start').value,reportEnd:get('report-end').value,scroll:scroll.scrollTop};},
       returnFromMeasurements(){
         if(isSaving()||pane!=='measurements')return false;
@@ -2778,6 +2788,7 @@
     navigationState(){return journal?.navigationState()??{pane:'log',recording:false,context:'',journalDate:null,backfillMode:false};},
     writing(){return journal?.writing()??false;},
     updateBlocked(){return journal?.updateBlocked()??true;},
+    accountSwitchBlocked(){return journal?.accountSwitchBlocked()??true;},
     diagnostic(){return journal?.diagnostic()??null;},
     resumeSwitch(ctx){return journal?.resumeSwitch(ctx)??false;},
     switchContext(moveId,pointId,date){return journal?.switchContext(moveId,pointId,date)??null;},

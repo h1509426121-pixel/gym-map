@@ -1,146 +1,108 @@
-// Isolated verification of the deployable health write contract.
-// Isolation is enforced by database roles + RLS, never by a client-supplied owner
-// and never by an application WHERE clause.
+// Validate the actual migration with disposable data and real collector sessions.
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import EmbeddedPostgres from 'embedded-postgres';
-import {mkdtemp,rm,readFile} from 'node:fs/promises';
-import {tmpdir} from 'node:os';
-import {join} from 'node:path';
-const DIR=await mkdtemp(join(tmpdir(),'easy-pro-health-db-'));
-const db=new EmbeddedPostgres({databaseDir:DIR,user:'postgres',password:'postgres',port:54400+Math.floor(Math.random()*500),persistent:false,onLog:()=>{},onError:()=>{}});
-let client,failed=0;
-const check=(n,ok,d='')=>{console.log((ok?'PASS  ':'FAIL  ')+n+(ok?'':' :: '+d));if(!ok)failed++;};
-const HE='00000000-0000-4000-8000-000000000001',YU='00000000-0000-4000-8000-000000000002';
-try{
-  await db.initialise();await db.start();
-  client=db.getPgClient();await client.connect();
-  await client.query(`
-    create role health_ingest_he nologin;
-    create role health_ingest_yu nologin;
-    create table public.health_owner_map(db_role text primary key, owner_id uuid not null unique);
-    insert into public.health_owner_map values('health_ingest_he','${HE}'),('health_ingest_yu','${YU}');
-    create function public.health_current_owner() returns uuid language sql stable set search_path='' as $$
-      select owner_id from public.health_owner_map where db_role=current_user $$;
-    create table public.health_body_measurements(
-      owner_id uuid not null, measured_at timestamptz not null, time_precision text not null default 'exact',
-      source text not null, weight_kg numeric, bmi numeric, body_fat_pct numeric, muscle_rate_pct numeric,
-      muscle_mass_kg numeric, skeletal_muscle_mass_kg numeric, bone_mass_kg numeric,
-      visceral_fat_level numeric, basal_metabolism_kcal integer, body_score numeric, whr numeric,
-      created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
-      unique(owner_id, source, measured_at));
-    create table public.health_daily_summary(
-      owner_id uuid not null, summary_date date not null, source text not null,
+
+const directory = await mkdtemp(join(tmpdir(), 'easy-pro-health-db-'));
+const port = 54600 + Math.floor(Math.random() * 500);
+const database = new EmbeddedPostgres({
+  databaseDir: directory, host: '127.0.0.1', user: 'postgres', password: 'fixture-only', port,
+  persistent: false, onLog: () => {}, onError: () => {},
+});
+const owners = [randomUUID(), randomUUID()];
+const [own, other] = owners;
+let admin, collector;
+try {
+  await database.initialise();
+  await database.start();
+  admin = database.getPgClient();
+  await admin.connect();
+  await admin.query(`
+    CREATE ROLE anon;
+    CREATE ROLE authenticated;
+    CREATE ROLE service_role;
+    CREATE ROLE health_ingest_he LOGIN NOINHERIT PASSWORD 'fixture-only';
+    CREATE SCHEMA auth;
+    CREATE SCHEMA easy_private;
+    CREATE TABLE easy_private.accounts(user_id uuid PRIMARY KEY, active boolean NOT NULL DEFAULT true);
+    CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE SQL STABLE AS
+      $$ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+    CREATE FUNCTION easy_private.is_active(id uuid) RETURNS boolean LANGUAGE SQL STABLE AS
+      $$ SELECT EXISTS(SELECT 1 FROM easy_private.accounts WHERE user_id=id AND active) $$;
+    CREATE FUNCTION easy_private.caller_ready() RETURNS boolean LANGUAGE SQL STABLE AS
+      $$ SELECT easy_private.is_active(auth.uid()) $$;
+    CREATE TABLE public.health_body_measurements(
+      owner_id uuid NOT NULL, measured_at timestamptz NOT NULL, time_precision text, source text,
+      source_record_id text, device text, weight_kg numeric NOT NULL CHECK (weight_kg>0),
+      bmi numeric, body_fat_pct numeric, muscle_rate_pct numeric, muscle_mass_kg numeric,
+      skeletal_muscle_mass_kg numeric, bone_mass_kg numeric, visceral_fat_level numeric,
+      basal_metabolism_kcal integer, body_score numeric, whr numeric, updated_at timestamptz,
+      UNIQUE(owner_id, measured_at));
+    CREATE TABLE public.health_daily_summary(
+      owner_id uuid NOT NULL, summary_date date NOT NULL, source text, steps bigint,
       sleep_minutes integer, sleep_deep_minutes integer, sleep_light_minutes integer,
-      sleep_rem_minutes integer, resting_hr_bpm numeric,
-      created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
-      unique(owner_id, source, summary_date));
-    alter table public.health_body_measurements enable row level security;
-    alter table public.health_daily_summary enable row level security;
-    create policy body_owner on public.health_body_measurements for all
-      using(owner_id=public.health_current_owner()) with check(owner_id=public.health_current_owner());
-    create policy daily_owner on public.health_daily_summary for all
-      using(owner_id=public.health_current_owner()) with check(owner_id=public.health_current_owner());
-    grant usage on schema public to health_ingest_he, health_ingest_yu;
-    grant select on public.health_owner_map to health_ingest_he, health_ingest_yu;
-    grant select,insert,update on public.health_body_measurements, public.health_daily_summary to health_ingest_he, health_ingest_yu;
-    -- No owner parameter: the writer identity decides the owner.
-    create function public.health_upsert_body(p_rows jsonb) returns int
-    language plpgsql set search_path='' as $$
-    declare n int:=0; r jsonb; v_owner uuid;
-    begin
-      v_owner:=public.health_current_owner();
-      if v_owner is null then raise exception 'NO_WRITER_IDENTITY' using errcode='42501'; end if;
-      for r in select value from jsonb_array_elements(p_rows) loop
-        insert into public.health_body_measurements(owner_id,measured_at,time_precision,source,
-          weight_kg,bmi,body_fat_pct,muscle_rate_pct,muscle_mass_kg,skeletal_muscle_mass_kg,
-          bone_mass_kg,visceral_fat_level,basal_metabolism_kcal,body_score,whr)
-        values(v_owner,(r->>'measured_at')::timestamptz,coalesce(r->>'time_precision','exact'),
-          coalesce(r->>'source','xiaomi_scale'),
-          (r->>'weight_kg')::numeric,(r->>'bmi')::numeric,(r->>'body_fat_pct')::numeric,
-          (r->>'muscle_rate_pct')::numeric,(r->>'muscle_mass_kg')::numeric,
-          (r->>'skeletal_muscle_kg')::numeric,(r->>'bone_mass_kg')::numeric,
-          (r->>'visceral_fat_level')::numeric,(r->>'basal_metabolism_kcal')::int,
-          (r->>'body_score')::numeric,(r->>'whr')::numeric)
-        on conflict(owner_id,source,measured_at) do update set
-          -- A missing value must never erase an existing valid one.
-          weight_kg=coalesce(excluded.weight_kg,public.health_body_measurements.weight_kg),
-          bmi=coalesce(excluded.bmi,public.health_body_measurements.bmi),
-          body_fat_pct=coalesce(excluded.body_fat_pct,public.health_body_measurements.body_fat_pct),
-          muscle_rate_pct=coalesce(excluded.muscle_rate_pct,public.health_body_measurements.muscle_rate_pct),
-          muscle_mass_kg=coalesce(excluded.muscle_mass_kg,public.health_body_measurements.muscle_mass_kg),
-          skeletal_muscle_mass_kg=coalesce(excluded.skeletal_muscle_mass_kg,public.health_body_measurements.skeletal_muscle_mass_kg),
-          bone_mass_kg=coalesce(excluded.bone_mass_kg,public.health_body_measurements.bone_mass_kg),
-          visceral_fat_level=coalesce(excluded.visceral_fat_level,public.health_body_measurements.visceral_fat_level),
-          basal_metabolism_kcal=coalesce(excluded.basal_metabolism_kcal,public.health_body_measurements.basal_metabolism_kcal),
-          body_score=coalesce(excluded.body_score,public.health_body_measurements.body_score),
-          whr=coalesce(excluded.whr,public.health_body_measurements.whr),updated_at=now();
-        n:=n+1;
-      end loop;
-      return n;
-    end $$;
-    create function public.health_upsert_daily(p_rows jsonb) returns int
-    language plpgsql set search_path='' as $$
-    declare n int:=0; r jsonb; v_owner uuid;
-    begin
-      v_owner:=public.health_current_owner();
-      if v_owner is null then raise exception 'NO_WRITER_IDENTITY' using errcode='42501'; end if;
-      for r in select value from jsonb_array_elements(p_rows) loop
-        insert into public.health_daily_summary(owner_id,summary_date,source,sleep_minutes,
-          sleep_deep_minutes,sleep_light_minutes,sleep_rem_minutes,resting_hr_bpm)
-        values(v_owner,(r->>'date')::date,coalesce(r->>'source','xiaomi_band'),
-          (r->>'sleep_min')::int,(r->>'sleep_deep_min')::int,(r->>'sleep_light_min')::int,
-          (r->>'sleep_rem_min')::int,(r->>'resting_hr_bpm')::numeric)
-        on conflict(owner_id,source,summary_date) do update set
-          sleep_minutes=coalesce(excluded.sleep_minutes,public.health_daily_summary.sleep_minutes),
-          sleep_deep_minutes=coalesce(excluded.sleep_deep_minutes,public.health_daily_summary.sleep_deep_minutes),
-          sleep_light_minutes=coalesce(excluded.sleep_light_minutes,public.health_daily_summary.sleep_light_minutes),
-          sleep_rem_minutes=coalesce(excluded.sleep_rem_minutes,public.health_daily_summary.sleep_rem_minutes),
-          resting_hr_bpm=coalesce(excluded.resting_hr_bpm,public.health_daily_summary.resting_hr_bpm),updated_at=now();
-        n:=n+1;
-      end loop;
-      return n;
-    end $$;
-    grant execute on function public.health_upsert_body(jsonb),public.health_upsert_daily(jsonb) to health_ingest_he,health_ingest_yu;`);
+      sleep_rem_minutes integer, sleep_awake_minutes integer, sleep_score numeric,
+      resting_hr_bpm numeric, updated_at timestamptz, UNIQUE(owner_id, summary_date));
+    CREATE TABLE public.health_sync_logs(
+      run_id uuid PRIMARY KEY, owner_id uuid, source text, mode text, status text,
+      body_rows int, daily_rows int, warning_count int, finished_at timestamptz);
+    ALTER TABLE public.health_body_measurements ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE public.health_daily_summary ENABLE ROW LEVEL SECURITY;
+  `);
+  await admin.query(await readFile(new URL('../../scripts/sql/easy_v2_health.sql', import.meta.url), 'utf8'));
+  await admin.query('INSERT INTO easy_private.accounts(user_id) VALUES ($1), ($2)', owners);
+  await admin.query("INSERT INTO easy_private.health_ingest_map(db_role, owner_id) VALUES ('health_ingest_he', $1)", [own]);
+  const Client = admin.constructor;
+  collector = new Client({ host: '127.0.0.1', port, database: 'postgres', user: 'health_ingest_he', password: 'fixture-only' });
+  await collector.connect();
 
-  const raw=JSON.parse(await readFile(process.env.HEALTH_JSON,'utf8'));
-  const body=raw.body.filter(r=>r.measured_at!=null).map(r=>({measured_at:new Date(Number(r.measured_at)*1000).toISOString(),source:'xiaomi_scale',weight_kg:r.weight_kg,bmi:r.bmi,body_fat_pct:r.body_fat_pct,muscle_rate_pct:r.muscle_rate_pct,muscle_mass_kg:r.muscle_mass_kg,skeletal_muscle_kg:r.skeletal_muscle_kg,bone_mass_kg:r.bone_mass_kg,visceral_fat_level:r.visceral_fat_level,basal_metabolism_kcal:r.basal_metabolism_kcal,body_score:r.body_score,whr:r.whr}));
-  const daily=[...raw.sleep.map(s=>({date:s.date,source:'xiaomi_band',sleep_min:s.sleep_min,sleep_deep_min:s.sleep_deep_min,sleep_light_min:s.sleep_light_min,sleep_rem_min:s.sleep_rem_min})),...raw.heart_rate_daily.map(h=>({date:h.date,source:'xiaomi_band',resting_hr_bpm:h.resting_hr_bpm}))];
-  const asRole=async(role,fn)=>{await client.query('begin');await client.query('set local role '+role);try{const r=await fn();await client.query('commit');return r;}catch(e){await client.query('rollback');throw e;}};
+  const date = '2026-01-16', measuredAt = `${date}T08:00:00Z`;
+  const sample = { measured_at: measuredAt, weight_kg: 76, skeletal_muscle_mass_kg: 35 };
+  const daily = { summary_date: date, resting_hr_bpm: 55, sleep_minutes: 420 };
+  async function ingest(body, summaries = [], runId = randomUUID()){
+    const {rows} = await collector.query('SELECT public.easy_v2_health_ingest($1::jsonb,$2::jsonb,$3::uuid) AS result',
+      [JSON.stringify(body), JSON.stringify(summaries), runId]);
+    return rows[0].result;
+  }
+  assert.equal((await ingest([sample], [daily])).owner_id, own);
+  assert.equal((await ingest([{...sample, skeletal_muscle_mass_kg: null}], [daily])).status, 'success');
+  const rows = await admin.query('SELECT owner_id, skeletal_muscle_mass_kg FROM public.health_body_measurements');
+  assert.deepEqual(rows.rows, [{owner_id: own, skeletal_muscle_mass_kg: '35'}]);
+  await assert.rejects(collector.query('SELECT * FROM easy_private.health_ingest_map'), {code:'42501'});
+  await assert.rejects(collector.query('DELETE FROM public.health_body_measurements'), {code:'42501'});
+  await admin.query("INSERT INTO public.health_body_measurements(owner_id,measured_at,source,weight_kg) VALUES($1,$2,'manual',78)", [own,`${date}T10:00:00Z`]);
+  const conflict = await ingest([{...sample, measured_at:`${date}T10:00:00Z`, weight_kg:62}]);
+  assert.equal(conflict.conflicts, 1);
+  assert.equal((await admin.query("SELECT weight_kg FROM public.health_body_measurements WHERE source='manual'")).rows[0].weight_kg, '78');
+  const partial = await ingest([sample,{...sample, measured_at:`${date}T11:00:00Z`, bmi:'unsupported'}]);
+  assert.equal(partial.skipped, 1);
+  assert.equal(partial.status, 'partial');
+  const foreignRun = randomUUID();
+  await admin.query('INSERT INTO public.health_sync_logs(run_id,owner_id) VALUES ($1,$2)',[foreignRun,other]);
+  await assert.rejects(ingest([{...sample,measured_at:`${date}T12:00:00Z`}], [], foreignRun), {code:'42501'});
+  assert.equal((await admin.query('SELECT count(*)::int AS n FROM public.health_body_measurements')).rows[0].n, 2);
 
-  const n1=await asRole('health_ingest_he',()=>client.query('select public.health_upsert_body($1) as n',[JSON.stringify(body)]));
-  check('body rows written under the writer identity',Number(n1.rows[0].n)===body.length);
-  const n2=await asRole('health_ingest_he',()=>client.query('select public.health_upsert_daily($1) as n',[JSON.stringify(daily)]));
-  check('daily rows written under the writer identity',Number(n2.rows[0].n)===daily.length);
-  const own=await asRole('health_ingest_he',()=>client.query('select count(*) as c from public.health_body_measurements'));
-  check('writer sees only its own rows',Number(own.rows[0].c)===body.length);
-  const yu=await asRole('health_ingest_yu',()=>client.query('select count(*) as c from public.health_body_measurements'));
-  check('other role sees none of them',Number(yu.rows[0].c)===0);
-  // The other role may write, but only into its own owner: the first owner's rows must not change.
-  const heBefore=Number((await asRole('health_ingest_he',()=>client.query('select count(*) as c from public.health_body_measurements'))).rows[0].c);
-  await asRole('health_ingest_yu',()=>client.query('select public.health_upsert_body($1) as n',[JSON.stringify(body)]));
-  const heAfter=Number((await asRole('health_ingest_he',()=>client.query('select count(*) as c from public.health_body_measurements'))).rows[0].c);
-  check('another role cannot add rows to the first owner',heAfter===heBefore,`${heBefore} -> ${heAfter}`);
-  const yuOwn=Number((await asRole('health_ingest_yu',()=>client.query('select count(*) as c from public.health_body_measurements'))).rows[0].c);
-  check('the other role writes only into its own owner',yuOwn===body.length,`${yuOwn}`);
-  const anonDenied=await (async()=>{try{await client.query("select public.health_upsert_body('[]'::jsonb)");return null;}catch(e){return e.message;}})();
-  check('a role without a writer identity is refused',anonDenied!==null,anonDenied??'allowed');
-  await asRole('health_ingest_he',()=>client.query('select public.health_upsert_body($1) as n',[JSON.stringify(body)]));
-  const dup=await asRole('health_ingest_he',()=>client.query('select count(*) as c from public.health_body_measurements'));
-  check('re-running creates no duplicates',Number(dup.rows[0].c)===body.length);
-  const partial=body.map(r=>({...r,body_fat_pct:null,muscle_mass_kg:null}));
-  await asRole('health_ingest_he',()=>client.query('select public.health_upsert_body($1) as n',[JSON.stringify(partial)]));
-  const kept=await asRole('health_ingest_he',()=>client.query('select count(*) as c from public.health_body_measurements where body_fat_pct is not null and muscle_mass_kg is not null'));
-  check('missing values never erase existing valid ones',Number(kept.rows[0].c)===body.filter(r=>r.body_fat_pct!=null).length,`${kept.rows[0].c}`);
-  await client.query(`insert into public.health_body_measurements(owner_id,measured_at,source,weight_kg) values('${HE}','2026-01-01T00:00:00Z','manual',70)`);
-  const manual=await asRole('health_ingest_he',()=>client.query("select count(*) as c from public.health_body_measurements where source='manual'"));
-  check('manual records are untouched by device sync',Number(manual.rows[0].c)===1);
-  const s=(await asRole('health_ingest_he',()=>client.query('select skeletal_muscle_mass_kg,muscle_mass_kg,muscle_rate_pct from public.health_body_measurements where skeletal_muscle_mass_kg is not null limit 1'))).rows[0];
-  check('muscle fields stay distinct',s.skeletal_muscle_mass_kg!==s.muscle_mass_kg&&s.muscle_rate_pct!==null);
-  const d=await asRole('health_ingest_he',()=>client.query('select count(*) as c from public.health_daily_summary where sleep_minutes is not null or resting_hr_bpm is not null'));
-  check('sleep and resting heart rate are stored',Number(d.rows[0].c)>0);
-}finally{
-  try{if(client)await client.end();}catch{}
-  try{if(db)await db.stop();}catch{}
-  await rm(DIR,{recursive:true,force:true}).catch(()=>{});
+  async function readAs(owner){
+    await admin.query('BEGIN');
+    try {
+      await admin.query('SET LOCAL ROLE authenticated');
+      await admin.query("SELECT set_config('request.jwt.claim.sub',$1,true)",[owner]);
+      const {rows} = await admin.query('SELECT public.easy_v2_health_read($1,$1,10) AS result',[date]);
+      return rows[0].result;
+    } finally { await admin.query('ROLLBACK'); }
+  }
+  assert.equal((await readAs(own)).body_measurements.length, 2);
+  assert.deepEqual((await readAs(other)).body_measurements, []);
+  await admin.query('UPDATE easy_private.accounts SET active=false WHERE user_id=$1',[own]);
+  await assert.rejects(readAs(own), {code:'42501'});
+  await assert.rejects(ingest([sample]), {code:'42501'});
+  console.log('Deployable health SQL: limited collector, replay, null preservation, manual-source conflict, partial rows, rollback and account read isolation passed.');
+} finally {
+  await collector?.end();
+  await admin?.end();
+  await database.stop().catch(() => {});
+  await rm(directory, {recursive:true,force:true});
 }
-console.log(failed?`\n${failed} check(s) failed`:'\nall health write checks passed');
-if(failed)process.exitCode=1;

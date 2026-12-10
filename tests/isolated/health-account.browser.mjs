@@ -29,8 +29,12 @@ try {
     let online = sessionStorage.getItem('fixture-offline') !== '1';
     const scopes = new Set(), listeners = new Set(), readings = [];
     Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => online });
-    const scope = { enabled: true, get owner() { return owner; }, key: key => key, onChange: cb => scopes.add(cb) };
+    const scope = {
+      enabled: true, get owner() { return owner; }, get epoch() { return epoch; },
+      key: key => key, stale: started => started !== epoch, onChange: cb => scopes.add(cb),
+    };
     Object.defineProperty(window, 'EasyAccountScope', { configurable: true, value: scope });
+    document.addEventListener('DOMContentLoaded', () => { delete document.documentElement.dataset.accountLocked; }, { once: true });
     if (!localStorage.getItem('gym-map-training-v1')) {
       localStorage.setItem('gym-map-training-v1', JSON.stringify({
         profiles: [{ id: 'self', name: '测试账户' }, { id: 'health-fixture', name: '测试训练人' }],
@@ -90,6 +94,7 @@ try {
   await waitForReads(0);
 
   await switchAccount(ownerA);
+  await el('view-data').click();
   await waitForReads(1);
   assert.deepEqual(await page.evaluate(() => Object.keys(window.fixtureHealth.readings[0].params).sort()), ['p_from', 'p_limit', 'p_to']);
   await reply(0, 64);
@@ -105,6 +110,7 @@ try {
   await setOnline(true);
   await waitForReads(1);
   await switchAccount(ownerB);
+  await el('view-data').click();
   await waitForReads(2);
   await reply(0, 99);
   assert.doesNotMatch(await el('ep-body-metrics').textContent(), /\b(?:64|99)\b/);
@@ -112,13 +118,6 @@ try {
   await reply(1, 79);
   await el('ep-body-metrics').getByText('79 kg').waitFor();
   assert.equal(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).body[0].weight, `${cacheKey}:${ownerA}`), 64);
-
-  await el('ep-body-open').click();
-  await el('measure-mode-manual').click();
-  await el('measure-weight').fill('83');
-  await el('measure-form').getByRole('button', { name: '保存', exact: true }).click();
-  await el('measure-list').getByText('体重 83 kg').waitFor({ state: 'attached' });
-  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('gym-map-training-v1')).bodyStats.some(row => row.weight === 83)), true);
 
   await page.clock.install();
   await setOnline(true);
@@ -139,7 +138,7 @@ try {
   assert.equal(await page.evaluate(key => localStorage.getItem(key), `${cacheKey}:${ownerB}`), null);
   assert.deepEqual(legacy, []);
   assert.deepEqual(failures, []);
-  console.log('Account health: login, UUID cache restore, switch, stale/foreign/timeout responses, logout and manual records passed.');
+  console.log('Account health: login, UUID cache restore, switch, stale/foreign/timeout responses and logout passed.');
 } finally {
   await browser?.close();
   server.kill();

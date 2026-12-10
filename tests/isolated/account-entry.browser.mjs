@@ -1,6 +1,7 @@
 // Real browser verification of the formal account entry in the actual built page.
 import {chromium} from 'playwright';
 import {spawn} from 'node:child_process';
+import {mkdirSync} from 'node:fs';
 const PORT=8791;
 const server=spawn('python3',['-m','http.server',String(PORT),'--bind','127.0.0.1','--directory','dist'],{stdio:'ignore'});
 const browser=await chromium.launch({headless:true});
@@ -27,32 +28,48 @@ try{
   const on=await context.newPage();
   const onErrors=[];on.on('pageerror',e=>onErrors.push(e.message));
   await on.goto(`http://127.0.0.1:${PORT}/?epaccount=1`);
-  await on.locator('#view-journal').waitFor({state:'visible',timeout:15000});
-  await on.locator('#easy-account-card').waitFor({state:'attached',timeout:15000});
-  check('flag on: account card is mounted in the real page',await on.locator('#easy-account-card').count()===1);
-  // Account features live in settings; open it the way a user would.
-  const opener=on.locator('#easy-open-settings');
-  if(!await opener.isVisible())await on.locator('#easy-person-menu').click();
-  await opener.click();
-  await on.locator('#easy-settings-dialog').waitFor({state:'visible',timeout:15000});
-  check('flag on: login form is visible inside settings before authentication',await on.locator('#easy-account-card input[type=password]').isVisible());
+  const launch=on.locator('#easy-account-launch');
+  const password=launch.getByLabel('密码',{exact:true});
+  await password.waitFor({state:'visible',timeout:15000});
+  check('flag on: the app opens directly to the login page',await launch.isVisible());
+  check('unauthenticated users cannot view private navigation',!await on.locator('#view-journal').isVisible());
   check('flag on: no session means no account data is exposed',await on.getByRole('button',{name:'退出登录',exact:true}).isVisible()===false);
+  const screenshots='test-artifacts/v14-core';
+  mkdirSync(screenshots,{recursive:true});
+  await on.screenshot({path:`${screenshots}/01-login.png`});
+  await launch.getByRole('button',{name:'显示密码'}).click();
+  check('password visibility toggle works',await password.getAttribute('type')==='text');
+  await launch.getByRole('button',{name:'隐藏密码'}).click();
 
-  await on.locator('#easy-account-card input[type=tel]').fill('13800138000');
-  await on.locator('#easy-account-card input[type=password]').fill('a-wrong-password');
+  await launch.getByLabel('手机号').fill('13800138000');
+  await password.fill('a-wrong-password');
   await on.getByRole('button',{name:'登录',exact:true}).click();
-  await on.waitForTimeout(1500);
-  const status=await on.locator('#easy-account-card p[role=status]').textContent();
-  check('wrong credentials do not authenticate',!(await on.getByRole('button',{name:'退出登录',exact:true}).isVisible()),status||'');
+  await launch.getByText('手机号或密码不正确。',{exact:true}).waitFor();
+  check('wrong credentials do not authenticate',!await on.locator('#view-journal').isVisible());
   check('flag on: app still usable and no fatal page errors',onErrors.length===0,onErrors.join(' | '));
 
   await on.waitForFunction(()=>Boolean(navigator.serviceWorker.controller));
   await context.setOffline(true);
   const offlinePage=await on.reload({waitUntil:'domcontentloaded'});
   check('offline navigation loads the verified cached HTML',offlinePage?.fromServiceWorker()===true&&offlinePage.ok());
-  await on.locator('#easy-account-card').waitFor({state:'attached',timeout:15000});
-  check('offline reload loads the account module and keeps the app usable',
-    await on.locator('#view-journal').isVisible()&&onErrors.length===0,onErrors.join(' | '));
+  await launch.getByText('暂时离线，联网后恢复会话。',{exact:true}).waitFor();
+  check('offline unverified entry does not request a password or expose private data',
+    !await password.isVisible()&&!await on.locator('#view-journal').isVisible()&&onErrors.length===0,onErrors.join(' | '));
+  const version=await on.locator('meta[name=easy-pro-version]').getAttribute('content');
+  await on.evaluate(()=>{
+    localStorage.setItem('easy-pro-account-scope:test-fixture:gym-map-training-v1','private-fixture');
+    localStorage.setItem('easy-pro-account-v2:test-fixture','private-account-cache');
+    localStorage.setItem('gym-map-training-v1','legacy-fixture');
+  });
+  const recovery=`http://127.0.0.1:${PORT}/?eprecover=${version}`;
+  await on.goto(recovery+'&epaccount=1');
+  await on.getByText('联网验证账户后，可在设置中导出个人备份。',{exact:true}).waitFor();
+  check('the account recovery shell cannot export unverified records',!await on.locator('#backup').isVisible());
+  await on.goto(recovery+'&epaccount=0');
+  await on.locator('#backup').click();
+  const recoveryValues=JSON.parse(await on.locator('#out').inputValue()).values;
+  check('legacy emergency recovery excludes the private account stores',
+    recoveryValues['gym-map-training-v1']==='legacy-fixture'&&!Object.keys(recoveryValues).some(key=>key.startsWith('easy-pro-account-scope:')||key.startsWith('easy-pro-account-v2:')));
 }finally{
   await browser.close();
   server.kill();
