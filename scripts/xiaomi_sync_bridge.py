@@ -15,7 +15,7 @@ import argparse
 import json
 import os
 import sys
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 # Raw Xiaomi field -> neutral field. Muscle mass, skeletal muscle mass and muscle
 # rate stay distinct; nothing is derived or converted between them.
@@ -23,7 +23,7 @@ BODY_FIELDS = {
     "weight": "weight_kg",
     "bmi": "bmi",
     "body_fat_rate": "body_fat_pct",
-    "skeletal_muscle_mass": "skeletal_muscle_kg",
+    "skeletal_muscle_mass": "skeletal_muscle_mass_kg",
     "muscle_mass": "muscle_mass_kg",
     "muscle_rate": "muscle_rate_pct",
     "bone_mass": "bone_mass_kg",
@@ -68,12 +68,19 @@ def collect(days: int) -> dict:
         row = {"measured_at": measured_at, "source": "xiaomi_scale"}
         raw = raw_by_time.get(int(measured_at)) if measured_at is not None else None
         if raw is None:
-            # No matching raw row: leave every composition field unknown.
+            # No matching raw row: keep the real weight and BMI from the base record
+            # and leave only the composition fields unknown. Never blank the whole row.
+            row["weight_kg"] = getattr(record, "weight_kg", None)
+            row["bmi"] = getattr(record, "bmi", None)
             for target_key in BODY_FIELDS.values():
-                row[target_key] = None
+                if target_key not in ("weight_kg", "bmi"):
+                    row[target_key] = None
         else:
             for source_key, target_key in BODY_FIELDS.items():
                 row[target_key] = raw.get(source_key)
+        # weight_kg is NOT NULL and must be > 0 in production; drop unusable rows.
+        if row.get("weight_kg") is None or float(row["weight_kg"]) <= 0:
+            continue
         result["body"].append(row)
 
     sleep = client.sleep(start.isoformat(), end.isoformat())
@@ -99,16 +106,76 @@ def collect(days: int) -> dict:
             "min_bpm": getattr(record, "min_bpm", None),
             "source": "xiaomi_band",
         })
+
+    # One daily row per China-region date, merging sleep and resting heart rate.
+    daily = {}
+    for row in result["sleep"]:
+        if not row.get("date"):
+            continue
+        daily[row["date"]] = {
+            "summary_date": row["date"], "source": "xiaomi_band",
+            "sleep_minutes": row.get("sleep_min"), "sleep_deep_minutes": row.get("sleep_deep_min"),
+            "sleep_light_minutes": row.get("sleep_light_min"), "sleep_rem_minutes": row.get("sleep_rem_min"),
+            "sleep_awake_minutes": row.get("awake_min"),
+        }
+    for row in result["heart_rate_daily"]:
+        if not row.get("date"):
+            continue
+        target = daily.setdefault(row["date"], {"summary_date": row["date"], "source": "xiaomi_band"})
+        target["resting_hr_bpm"] = row.get("resting_hr_bpm")
+    result["daily"] = [daily[key] for key in sorted(daily)]
+    return result
+
+
+def push(data: dict, url: str, key: str, token: str) -> dict:
+    """Send normalised rows to easy_v2_health_ingest. Success is only reported when
+    the server confirms the write."""
+    import urllib.request
+    import uuid
+
+    body = [{
+        "measured_at": datetime.fromtimestamp(int(r["measured_at"]), tz=timezone.utc).isoformat(),
+        "time_precision": "exact", "source": "xiaomi_scale",
+        "weight_kg": r.get("weight_kg"), "bmi": r.get("bmi"),
+        "body_fat_pct": r.get("body_fat_pct"), "muscle_rate_pct": r.get("muscle_rate_pct"),
+        "muscle_mass_kg": r.get("muscle_mass_kg"),
+        "skeletal_muscle_mass_kg": r.get("skeletal_muscle_mass_kg"),
+        "bone_mass_kg": r.get("bone_mass_kg"), "visceral_fat_level": r.get("visceral_fat_level"),
+        "basal_metabolism_kcal": r.get("basal_metabolism_kcal"),
+        "body_score": r.get("body_score"), "whr": r.get("whr"),
+    } for r in data["body"] if r.get("measured_at") is not None and r.get("weight_kg")]
+    payload = json.dumps({"p_body": body, "p_daily": data.get("daily", []),
+                          "p_run_id": str(uuid.uuid4())}).encode()
+    request = urllib.request.Request(
+        f"{url.rstrip('/')}/rest/v1/rpc/easy_v2_health_ingest", data=payload,
+        headers={"apikey": key, "Authorization": f"Bearer {token}",
+                 "Content-Type": "application/json"}, method="POST")
+    with urllib.request.urlopen(request, timeout=60) as response:
+        result = json.loads(response.read() or b"{}")
+    if not result.get("ok"):
+        raise SystemExit(f"服务端未确认写入：{result}")
     return result
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Read real Mi Fitness data via mifit.")
     parser.add_argument("--days", type=int, default=7)
-    parser.add_argument("--out", required=True, help="output JSON path (keep it private)")
+    parser.add_argument("--out", help="output JSON path (keep it private)")
+    parser.add_argument("--sync", action="store_true", help="write to easy_v2_health_ingest")
+    parser.add_argument("--url", default=os.environ.get("EASY_SUPABASE_URL", ""))
+    parser.add_argument("--key", default=os.environ.get("EASY_SUPABASE_PUBLISHABLE_KEY", ""))
+    parser.add_argument("--token", default=os.environ.get("EASY_INGEST_TOKEN", ""))
     args = parser.parse_args()
 
     data = collect(args.days)
+    if args.sync:
+        if not (args.url and args.key and args.token):
+            raise SystemExit("缺少 EASY_SUPABASE_URL / EASY_SUPABASE_PUBLISHABLE_KEY / EASY_INGEST_TOKEN")
+        written = push(data, args.url, args.key, args.token)
+        print(f"服务端已确认写入：body={written['body_rows']} daily={written['daily_rows']}")
+        return 0
+    if not args.out:
+        raise SystemExit("需要 --out 或 --sync")
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     with open(args.out, "w", encoding="utf-8") as handle:
         json.dump(data, handle, ensure_ascii=False, indent=2)
