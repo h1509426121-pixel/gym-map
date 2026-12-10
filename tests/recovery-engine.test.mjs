@@ -62,3 +62,20 @@ test('duplicate record IDs are counted only once',()=>{
   const r=engine.calculateRecovery([set(),set()],[],now,{});
   assert.equal(r.summary.mappedSetCount,1);
 });
+
+test('stimulus history groups accepted sets by date, action and role',()=>{
+  const r=engine.calculateRecovery([set(),set(),set({id:'set-2'}),set({id:'warm',setType:'warmup'}),set({id:'pending',note:'重量待补'}),set({id:'old',day:'2026-12-08',recordedAt:new Date(now-86400000).toISOString()})],[{muscleId:'chest',type:'reset',timestamp:now-1000}],now,{});
+  const rows=JSON.parse(JSON.stringify(r.muscles.chest.stimulusHistory));
+  assert.deepEqual(rows,[{day:'2026-12-09',movementName:'平板杠铃卧推',role:'主要刺激',effectiveSets:2},{day:'2026-12-08',movementName:'平板杠铃卧推',role:'主要刺激',effectiveSets:1}]);
+  assert.equal(r.muscles.triceps.stimulusHistory[0].role,'协同刺激');
+  assert.equal(r.muscles.triceps.stimulusHistory[0].effectiveSets,2);
+  assert.equal(rows.reduce((n,row)=>n+row.effectiveSets,0),r.muscles.chest.evidenceCount);
+  assert.equal(r.muscles.quadriceps.stimulusHistory.length,0);
+});
+test('stimulus history derives only from the supplied workout snapshot',()=>{
+  const a=engine.calculateRecovery([set()],[],now,{});
+  const b=engine.calculateRecovery([set({id:'other',profileId:'fixture-b',movementId:'preset:leg-press',movementName:'倒蹬'})],[],now,{});
+  assert.equal(a.muscles.chest.stimulusHistory.length,1);
+  assert.equal(b.muscles.chest.stimulusHistory.length,0);
+  assert.equal(b.muscles.quadriceps.stimulusHistory[0].movementName,'倒蹬');
+});
