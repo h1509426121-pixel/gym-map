@@ -7469,6 +7469,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
         if (!sameBodyValues(current, expected)) {
           throw new JournalError('当天记录已在其他设备或标签页更改，请重新选择日期后再保存。');
         }
+        if (index >= 0 && !values) pushTrash(next, { body: current });
         if (index >= 0) next.bodyStats.splice(index, 1);
         if (values) {
           const entry={
@@ -9465,7 +9466,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
       if(!await window.EasyInteraction.confirm('永久删除 '+names.join('、')+' 的关联训练、体测、计划及本机健康记录？现用档案不受影响。云端删除将通过原同步机制提交。'))return;
       const owns=x=>chosen.has(x?.profileId);
       const ops=new Map(),addOp=op=>ops.set(`${op.kind}:${op.item_id}`,op);
-      const saved=await persist(next=>{ops.clear();for(const id of chosen){if(id!==self.id&&!next.profiles.some(p=>p.id===id&&p.archived))throw new JournalError('档案状态已变化，未执行删除。');}for(const p of next.profiles)if(p.id!==self.id&&chosen.has(p.id))addOp({kind:'profile',item_id:p.id,deleted:true});next.profiles=next.profiles.filter(p=>p.id===self.id||!chosen.has(p.id));for(const s of next.sets)if(owns(s))addOp(GymRecordCore.setOperation(s,true));for(const a of next.activities)if(owns(a))addOp({kind:'activity',item_id:a.id,deleted:true});for(const s of next.sports)if(owns(s))addOp(GymRecordCore.sportOperation(s,true));for(const b of next.bodyStats)if(owns(b))addOp(GymRecordCore.bodyOperation(b,true));for(const p of next.plans)if(owns(p))addOp({kind:'activity',item_id:planItemId(p),deleted:true});for(const k of ['sets','activities','sports','bodyStats','plans'])next[k]=next[k].filter(x=>!owns(x));for(const b of next.correctionBackups)if(owns(b)||b.sets?.some(owns))addOp({kind:'backup',item_id:backupItemId(b),deleted:true});next.correctionBackups=next.correctionBackups.filter(x=>!owns(x)&&!x.sets?.some(owns));if(Array.isArray(next._localTrash))next._localTrash=next._localTrash.filter(x=>!owns(x.set));},get('profile-feedback'),()=>[...ops.values()]);if(!saved)return;
+      const saved=await persist(next=>{ops.clear();for(const id of chosen){if(id!==self.id&&!next.profiles.some(p=>p.id===id&&p.archived))throw new JournalError('档案状态已变化，未执行删除。');}for(const p of next.profiles)if(p.id!==self.id&&chosen.has(p.id))addOp({kind:'profile',item_id:p.id,deleted:true});next.profiles=next.profiles.filter(p=>p.id===self.id||!chosen.has(p.id));for(const s of next.sets)if(owns(s))addOp(GymRecordCore.setOperation(s,true));for(const a of next.activities)if(owns(a))addOp({kind:'activity',item_id:a.id,deleted:true});for(const s of next.sports)if(owns(s))addOp(GymRecordCore.sportOperation(s,true));for(const b of next.bodyStats)if(owns(b))addOp(GymRecordCore.bodyOperation(b,true));for(const p of next.plans)if(owns(p))addOp({kind:'activity',item_id:planItemId(p),deleted:true});for(const k of ['sets','activities','sports','bodyStats','plans'])next[k]=next[k].filter(x=>!owns(x));for(const b of next.correctionBackups)if(owns(b)||b.sets?.some(owns))addOp({kind:'backup',item_id:backupItemId(b),deleted:true});next.correctionBackups=next.correctionBackups.filter(x=>!owns(x)&&!x.sets?.some(owns));if(Array.isArray(next._localTrash))next._localTrash=next._localTrash.filter(x=>!owns(x.set)&&!owns(x.sport)&&!owns(x.body));},get('profile-feedback'),()=>[...ops.values()]);if(!saved)return;
       const localOK=health.purge(chosen);for(const key of drafts.keys()){try{const parts=JSON.parse(key);if(Array.isArray(parts)&&chosen.has(parts[0]))drafts.delete(key);}catch{}}persistDrafts();viewingArchived=false;ensureSelectedProfile();changeProfileForm();renderProfileManager();resetChoice();feedback(localOK?'旧档案已清理；云端以同步状态为准。':'训练档案已清理；部分本机健康数据未能清理，请检查存储。',!localOK,get('profile-feedback'));
     }
     get('clean-inactive').addEventListener('click',()=>void deleteInactive(data.profiles.filter(p=>p.archived||(p.id===self.id&&profileHasHistory(data,p.id))).map(p=>p.id)));
@@ -9679,6 +9680,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
           const current = next.sports.find(item => item.id === id);
           if (!current || current.updatedAt !== sport.updatedAt) throw new JournalError('这条运动已变更，请重新查看。');
           ops=[GymRecordCore.sportOperation(current,true)];
+          pushTrash(next, { sport: current });
           next.sports = next.sports.filter(item => item.id !== id);
         }, controls.feedback, ()=>ops);
         if (!saved) return;
@@ -9948,12 +9950,24 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
       controls['save-set'].focus({ preventScroll: true });
     });
 
+    function trashKey(entry) {
+      if (entry?.set) return 'set:' + entry.set.id;
+      if (entry?.sport) return 'sport:' + entry.sport.id;
+      if (entry?.body) return 'body:' + entry.body.profileId + ':' + entry.body.day;
+      return 'entry:' + entry?.id;
+    }
+    function pushTrash(next, entry) {
+      const key = trashKey(entry);
+      next._localTrash = [...(Array.isArray(next._localTrash) ? next._localTrash : []).filter(x => trashKey(x) !== key), { id: newId(), deletedAt: Date.now(), ...entry }]
+        .filter(x => Number.isFinite(x?.deletedAt) && Date.now() - x.deletedAt < 30 * 86400000).slice(-200);
+    }
+
     function deleteSet(set, errorTarget) {
       return persist(next => {
         const index = next.sets.findIndex(entry => entry.id === set.id && entry.updatedAt === set.updatedAt);
         if (index < 0) throw new JournalError('这组记录已在其他页面更改，请重新查看。');
         const deleted=next.sets[index];
-        next._localTrash=[...(Array.isArray(next._localTrash)?next._localTrash:[]).filter(x=>x?.set?.id!==deleted.id),{id:newId(),deletedAt:Date.now(),set:deleted}].filter(x=>Number.isFinite(x?.deletedAt)&&Date.now()-x.deletedAt<30*86400000).slice(-200);
+        pushTrash(next, { set: deleted });
         next.sets.splice(index, 1);
       }, errorTarget,()=>[GymRecordCore.setOperation(set,true)]);
     }
@@ -10116,6 +10130,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
           const saved = await persist(next => {
             const current=next.sports.find(entry=>entry.id===sportId);
             if(!current||current.updatedAt!==sport.updatedAt)throw new JournalError('这条运动已变更，请重新查看。');
+            pushTrash(next, { sport: current });
             next.sports = next.sports.filter(entry => entry.id !== sportId);
           }, controls['export-feedback']);
           if (!saved) return;
@@ -10798,8 +10813,8 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
         const current=Array.isArray(saved)?saved.filter(x=>x&&typeof x==='object'&&Object.hasOwn(allowed,x.muscleId)&&['sore','reset'].includes(x.type)&&Number.isFinite(x.timestamp)):[];
         return writeConvenience(key,[...current,{muscleId,type,timestamp:Date.now()}].slice(-120));
       },
-      trashList(){return (Array.isArray(data._localTrash)?data._localTrash:[]).filter(x=>x?.set&&Date.now()-x.deletedAt<30*86400000).map(x=>({id:x.id,day:x.set.day,name:x.set.movementName||movement(x.set.movementId)?.name||'训练组',person:data.profiles.find(p=>p.id===x.set.profileId)?.name||'未找到人员',weight:x.set.weight,reps:x.set.reps,deletedAt:x.deletedAt})).reverse();},
-      async restoreTrash(id){let ops=[];const ok=await persist(next=>{ops=[];const entries=Array.isArray(next._localTrash)?next._localTrash:[];const entry=entries.find(x=>x.id===id);if(!entry||Date.now()-entry.deletedAt>=30*86400000)throw new JournalError('该记录已恢复或超过保留期');const s=entry.set;if(!activeProfiles(next).some(p=>p.id===s.profileId))throw new JournalError('原训练人不可用，请先恢复人员档案');if(next.sets.some(x=>x.id===s.id))throw new JournalError('原训练组已经存在，不重复恢复');if(!movement(s.movementId))throw new JournalError('原训练动作不可用，请先核对动作');const restored={...s,id:newId(),updatedAt:newId()};next.sets.push(restored);next._localTrash=entries.filter(x=>x.id!==id);ops=[GymRecordCore.setOperation(restored)];},controls.feedback,()=>ops);if(ok)render();return ok;},
+      trashList(){return (Array.isArray(data._localTrash)?data._localTrash:[]).filter(x=>x&&(x.set||x.sport||x.body)&&Number.isFinite(x.deletedAt)&&Date.now()-x.deletedAt<30*86400000).map(x=>{const person=data.profiles.find(p=>p.id===(x.set?.profileId??x.sport?.profileId??x.body?.profileId))?.name||'未找到人员';if(x.sport)return{id:x.id,kind:'sport',day:x.sport.day,person,summary:(x.sport.sportName||'其它运动')+' · '+(x.sport.durationMinutes??'—')+' 分钟',deletedAt:x.deletedAt};if(x.body)return{id:x.id,kind:'body',day:x.body.day,person,summary:'身体记录'+(x.body.weight!=null?' · '+x.body.weight+' kg':''),deletedAt:x.deletedAt};return{id:x.id,kind:'set',day:x.set.day,person,summary:(x.set.movementName||movement(x.set.movementId)?.name||'训练组')+' · '+(x.set.weight??'—')+' kg × '+(x.set.reps??'—'),deletedAt:x.deletedAt};}).reverse();},
+      async restoreTrash(id){let ops=[];const ok=await persist(next=>{ops=[];const entries=Array.isArray(next._localTrash)?next._localTrash:[];const entry=entries.find(x=>x.id===id);if(!entry||Date.now()-entry.deletedAt>=30*86400000)throw new JournalError('该记录已恢复或超过保留期');if(entry.sport){const s=entry.sport;if(!activeProfiles(next).some(p=>p.id===s.profileId))throw new JournalError('原训练人不可用，请先恢复人员档案');if(next.sports.some(x=>x.id===s.id))throw new JournalError('原运动记录已经存在，不重复恢复');const restored={...s,id:newId(),updatedAt:newId()};next.sports.push(restored);ops=[GymRecordCore.sportOperation(restored)];}else if(entry.body){const b=entry.body;if(!activeProfiles(next).some(p=>p.id===b.profileId))throw new JournalError('原训练人不可用，请先恢复人员档案');if(next.bodyStats.some(x=>x.profileId===b.profileId&&x.day===b.day))throw new JournalError('当天身体记录已经存在，不覆盖现有记录');const restored={...b,updatedAt:newId()};next.bodyStats.push(restored);ops=[GymRecordCore.bodyOperation(restored)];}else{const s=entry.set;if(!activeProfiles(next).some(p=>p.id===s.profileId))throw new JournalError('原训练人不可用，请先恢复人员档案');if(next.sets.some(x=>x.id===s.id))throw new JournalError('原训练组已经存在，不重复恢复');if(!movement(s.movementId))throw new JournalError('原训练动作不可用，请先核对动作');const restored={...s,id:newId(),updatedAt:newId()};next.sets.push(restored);ops=[GymRecordCore.setOperation(restored)];}next._localTrash=entries.filter(x=>x.id!==id);},controls.feedback,()=>ops);if(ok)render();return ok;},
       resumeSwitch(ctx){
         if(isSaving()||ctx.profileId!==profileId||!movement(ctx.moveId)||ctx.journalDate>localDate()||(!ctx.day&&ctx.journalDate!==localDate()))return false;
         journalDate=ctx.journalDate;backfillMode=journalDate<localDate();showPane('log');chooseMovement(ctx.moveId,ctx.id||'');return true;
@@ -12085,7 +12100,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void createSnapshot();});
   window.addEventListener('easy-storage-warning',()=>{$('easy-backup-status').textContent='草稿未能写入本机存储，请保留当前页面并尽快备份。';showStorageAlert('storage','本机存储写入受限，请保留当前页面并导出备份。');});
   const trashPanel=$('easy-trash-panel');
-  function renderTrash(){const list=$('easy-trash-list');list.replaceChildren();const rows=window.GymJournal?.trashList()||[];if(!rows.length){list.textContent='暂无可恢复训练组';return;}for(const x of rows){const item=document.createElement('div'),label=document.createElement('p'),btn=document.createElement('button');item.className='easy-trash-row';label.textContent=x.day+' · '+x.person+' · '+x.name+' · '+(x.weight??'—')+' kg × '+(x.reps??'—');btn.type='button';btn.className='journal-quiet';btn.textContent='恢复';btn.addEventListener('click',async()=>{if(!await window.EasyInteraction.confirm('恢复此训练组为一条新记录？'))return;btn.disabled=true;const ok=await window.GymJournal.restoreTrash(x.id);$('easy-trash-status').textContent=ok?'已恢复并进入正常同步队列。':'无法恢复，请核对原人员和动作。';renderTrash();});item.append(label,btn);list.append(item);}}
+  function renderTrash(){const list=$('easy-trash-list');list.replaceChildren();const rows=window.GymJournal?.trashList()||[];if(!rows.length){list.textContent='暂无可恢复记录';return;}for(const x of rows){const item=document.createElement('div'),label=document.createElement('p'),btn=document.createElement('button');item.className='easy-trash-row';label.textContent=x.day+' · '+x.person+' · '+x.summary;btn.type='button';btn.className='journal-quiet';btn.textContent='恢复';btn.addEventListener('click',async()=>{if(!await window.EasyInteraction.confirm(x.kind==='set'?'恢复此训练组为一条新记录？':'恢复此记录为一条新记录？'))return;btn.disabled=true;const ok=await window.GymJournal.restoreTrash(x.id);$('easy-trash-status').textContent=ok?'已恢复并进入正常同步队列。':'无法恢复，请核对原人员和记录。';renderTrash();});item.append(label,btn);list.append(item);}}
   trashPanel.addEventListener('toggle',()=>{if(trashPanel.open)renderTrash();});
   const diagPanel=$('easy-diagnostic-panel');
   async function diagnostic(){

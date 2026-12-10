@@ -11,11 +11,29 @@
 # This is a database logical backup, NOT a complete Supabase project backup:
 # Storage objects, project settings, external secrets and role definitions
 # need separately secured backups. Never restore directly to production.
+#
+# EASY_BACKUP_SCHEMAS optionally limits the dump to a comma-separated schema list
+# (for example public,easy_private,auth,storage). Use it only with a least-privilege
+# read-only role; an unreadable schema makes pg_dump fail instead of silently
+# producing a partial archive. Unset means the historical full-database dump.
 set -euo pipefail
 umask 077
 : "${PGSERVICE:?Configure a read-only backup connection service}"
 : "${EASY_BACKUP_DIR:?Set an independently mounted backup directory}"
 : "${EASY_BACKUP_AGE_RECIPIENT:?Set the age public recipient}"
+schema_flags=""
+if [[ -n "${EASY_BACKUP_SCHEMAS:-}" ]]; then
+  IFS=',' read -r -a schemas <<< "$EASY_BACKUP_SCHEMAS"
+  for schema in "${schemas[@]}"; do
+    schema="${schema#"${schema%%[![:space:]]*}"}"
+    schema="${schema%"${schema##*[![:space:]]}"}"
+    [[ "$schema" =~ ^[a-z_][a-z0-9_]*$ ]] || {
+      echo "Invalid schema name in EASY_BACKUP_SCHEMAS" >&2; exit 1;
+    }
+    schema_flags="$schema_flags --schema=$schema"
+  done
+  [[ -n "$schema_flags" ]]
+fi
 [[ "$EASY_BACKUP_DIR" = /* && -d "$EASY_BACKUP_DIR" && -f "$EASY_BACKUP_DIR/.easy-pro-backup-target" ]] || {
   echo "Backup target missing or not explicitly initialized" >&2; exit 1;
 }
@@ -36,7 +54,8 @@ work="$(mktemp -d "$EASY_BACKUP_DIR/.easy-pro-incomplete.XXXXXXXX")"
 trap 'rm -rf -- "$work"' EXIT
 # pg_dump uses a consistent transaction snapshot. Encrypt in the pipeline:
 # no unencrypted dump is written to disk. pipefail rejects partial dumps.
-pg_dump --format=custom --compress=6 --lock-wait-timeout=10s |
+# shellcheck disable=SC2086 # validated schema names only
+pg_dump --format=custom --compress=6 --lock-wait-timeout=10s $schema_flags |
   age --encrypt --recipient "$EASY_BACKUP_AGE_RECIPIENT" > "$work/database.dump.age"
 [[ -s "$work/database.dump.age" ]]
 (
