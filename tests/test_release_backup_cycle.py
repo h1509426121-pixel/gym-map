@@ -181,6 +181,73 @@ class WriterSafetyChecks(unittest.TestCase):
         self.fail("writer child survived the timeout")
 
 
+class RetryAndAlertChecks(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.saved = dict(os.environ)
+        self.addCleanup(self.restore_env)
+
+    def restore_env(self):
+        os.environ.clear()
+        os.environ.update(self.saved)
+
+    def test_failure_streak_counts_only_trailing_failures(self):
+        log = self.root / "run.jsonl"
+        log.write_text("\n".join([
+            json.dumps({"result": "passed"}),
+            json.dumps({"result": "failed"}),
+            json.dumps({"result": "failed"}),
+        ]) + "\n", encoding="utf-8")
+        self.assertEqual(CYCLE.failure_streak(log), 2)
+        log.write_text("\n".join([
+            json.dumps({"result": "failed"}),
+            json.dumps({"result": "passed"}),
+            json.dumps({"result": "failed"}),
+            "not json",
+        ]) + "\n", encoding="utf-8")
+        self.assertEqual(CYCLE.failure_streak(log), 1)
+        self.assertEqual(CYCLE.failure_streak(self.root / "missing.jsonl"), 0)
+
+    def test_alert_only_after_sustained_failure(self):
+        self.assertFalse(CYCLE.should_alert(1))
+        self.assertFalse(CYCLE.should_alert(2))
+        self.assertTrue(CYCLE.should_alert(3))
+        for streak in range(4, 9):
+            self.assertFalse(CYCLE.should_alert(streak))
+        self.assertTrue(CYCLE.should_alert(9))
+
+    def test_fresh_copy_requires_a_valid_package(self):
+        from unittest import mock
+        with mock.patch.object(CYCLE.VERIFY, "inspect_target", return_value={"freshness": "verified"}):
+            self.assertTrue(CYCLE.fresh_copy_exists(self.root, 20))
+        with mock.patch.object(CYCLE.VERIFY, "inspect_target", side_effect=ValueError("stale")):
+            self.assertFalse(CYCLE.fresh_copy_exists(self.root, 20))
+
+    def test_transient_failures_are_throttled(self):
+        from unittest import mock
+        log = self.root / "run.jsonl"
+        log.write_text(json.dumps({"result": "failed"}) + "\n", encoding="utf-8")
+        item = {"checked_utc": "2026-12-10T00:00:00+00:00", "error": "writer failed"}
+        with mock.patch.object(CYCLE, "alert", return_value=("delivered", None)) as deliver:
+            self.assertEqual(CYCLE.failure_alert(item, log, True, 1),
+                             ("throttled", None, True))
+            deliver.assert_not_called()
+        with log.open("a", encoding="utf-8") as stream:
+            stream.write(json.dumps({"result": "failed"}) + "\n")
+        with mock.patch.object(CYCLE, "alert", return_value=("delivered", None)) as deliver:
+            self.assertEqual(CYCLE.failure_alert(item, log, True, 1),
+                             ("delivered", None, True))
+            deliver.assert_called_once()
+
+    def test_negative_skip_hours_is_refused(self):
+        options = SimpleNamespace(allow_same_device=False, apply_retention=False,
+                                  timeout=5, skip_if_fresh_hours=-1)
+        os.environ["EASY_BACKUP_DIR"] = str(self.root)
+        self.assertEqual(CYCLE.cycle("production", options), 4)
+
+
 @unittest.skipUnless(shutil.which("pg_dump") and shutil.which("age"),
                      "PostgreSQL 17 client and age are required for the synthetic cycle")
 class SyntheticCycleChecks(unittest.TestCase):

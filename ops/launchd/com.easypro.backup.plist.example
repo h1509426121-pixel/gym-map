@@ -4,8 +4,11 @@
   Template only. Do not load until the owner has approved a real destination,
   read-only credentials, an offline age identity and the first restore drill.
   Replace __CONFIG__ with a private file (mode 0600) outside this repository.
-  StartCalendarInterval uses local time; launchd runs a missed interval after
-  wake but cannot run while the Mac is powered off.
+  StartInterval retries every 4 hours. The cycle skips itself when the newest
+  verified package is less than 20 hours old, so a normal day writes one backup
+  while a missed run (Mac asleep, offline or database unreachable) is retried at
+  the next opportunity after wake/network recovery. launchd cannot run while the
+  Mac is powered off.
   Retention is intentionally not enabled here: confirm first whether Quark
   folder backup keeps cloud copies when local packages are pruned.
 -->
@@ -22,6 +25,8 @@
     <string>--allow-production</string>
     <string>--config</string>
     <string>__CONFIG__</string>
+    <string>--skip-if-fresh-hours</string>
+    <string>20</string>
   </array>
   <key>EnvironmentVariables</key>
   <dict>
@@ -30,13 +35,8 @@
   </dict>
   <key>RunAtLoad</key>
   <false/>
-  <key>StartCalendarInterval</key>
-  <dict>
-    <key>Hour</key>
-    <integer>10</integer>
-    <key>Minute</key>
-    <integer>17</integer>
-  </dict>
+  <key>StartInterval</key>
+  <integer>14400</integer>
   <key>ProcessType</key>
   <string>Background</string>
   <key>LowPriorityIO</key>

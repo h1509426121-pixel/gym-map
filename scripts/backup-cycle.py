@@ -39,6 +39,9 @@ DRILL = load("restore_drill", "restore-drill.py")
 SENTINEL = load("backup_sentinel", "backup-sentinel.py")
 
 UTC = dt.timezone.utc
+# Retry-friendly alerting: the scheduler may attempt several times per day.
+ALERT_AFTER_FAILURES = 3
+ALERT_REMINDER_EVERY = 6
 ALLOWED_CONFIG = {
     "PGSERVICE", "PGSERVICEFILE", "PGPASSFILE", "PGSSLROOTCERT", "PGHOST", "PGPORT",
     "PGUSER", "PGDATABASE", "EASY_BACKUP_DIR", "EASY_BACKUP_AGE_RECIPIENT",
@@ -169,6 +172,40 @@ def published_names(target):
     return {p.name for p in Path(target).iterdir() if p.name.startswith("easy-pro-")}
 
 
+def fresh_copy_exists(target, max_hours):
+    """True only when the newest package is complete, fresh and independent of this run."""
+    try:
+        VERIFY.inspect_target(Path(target), dt.datetime.now(UTC), max_hours)
+    except (OSError, ValueError):
+        return False
+    return True
+
+
+def failure_streak(log_path):
+    """Consecutive failed receipts at the end of the private run log."""
+    try:
+        lines = Path(log_path).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return 0
+    count = 0
+    for line in reversed(lines):
+        try:
+            item = json.loads(line)
+        except ValueError:
+            continue
+        result = item.get("result")
+        if result == "failed":
+            count += 1
+        elif result == "passed":
+            break
+    return count
+
+
+def should_alert(streak):
+    """Notify after sustained failure, then at most once per day at a 4-hour cadence."""
+    return streak >= ALERT_AFTER_FAILURES and (streak - ALERT_AFTER_FAILURES) % ALERT_REMINDER_EVERY == 0
+
+
 def new_package(target, before):
     created = [p for p in Path(target).iterdir()
                if p.name.startswith("easy-pro-") and p.name not in before]
@@ -233,6 +270,28 @@ def alert(payload):
     return "delivered", None
 
 
+def failure_alert(item, log_path, ready, code):
+    """Return (alert_status, alert_error, record).
+
+    Preflight refusals are reported immediately because they need owner action.
+    Writer/verification failures are retried by the scheduler and notified only
+    after a sustained streak, so a transient network or database outage stays quiet.
+    """
+    if code == 3:
+        return "suppressed", None, False
+    payload = {"source": "easy-pro-backup-cycle", "status": "fail",
+               "reason": item.get("error", "failed"), "checked_utc": item["checked_utc"]}
+    if not ready:
+        status, error = alert(payload)
+        return status, error, False
+    streak = failure_streak(log_path) + 1
+    item["failure_streak"] = streak
+    if should_alert(streak):
+        status, error = alert(payload)
+        return status, error, True
+    return "throttled", None, True
+
+
 def cycle(mode, options):
     started = time.monotonic()
     target = Path(os.environ.get("EASY_BACKUP_DIR", ""))
@@ -245,6 +304,9 @@ def cycle(mode, options):
         staging = os.environ.get("EASY_BACKUP_CLOUD_STAGING", "").strip()
         if staging and staging != "quark":
             raise CycleError(4, "unsupported cloud staging provider")
+        skip_hours = getattr(options, "skip_if_fresh_hours", 0)
+        if skip_hours < 0:
+            raise CycleError(4, "--skip-if-fresh-hours must not be negative")
         if staging and options.apply_retention and os.environ.get("EASY_BACKUP_ALLOW_STAGING_PRUNE") != "1":
             raise CycleError(4, "staging retention needs verified cloud deletion behavior")
         target, free_mb = check_target(target, ROOT, options.allow_same_device, cloud_staging=bool(staging))
@@ -252,6 +314,16 @@ def cycle(mode, options):
         lock = acquire_lock(target)
         check_recipient(os.environ.get("EASY_BACKUP_AGE_RECIPIENT", ""))
         check_passfile()
+        # Skip redundant runs without touching the network, so being offline with a
+        # fresh verified package does not count as a failure. A stale or damaged
+        # newest package is not "fresh" and the cycle continues to write a new one.
+        if skip_hours and fresh_copy_exists(target, skip_hours):
+            print(json.dumps({
+                "source": "easy-pro-backup-cycle", "mode": mode, "result": "skipped",
+                "reason": "fresh_verified_copy_exists", "max_hours": skip_hours,
+                "checked_utc": dt.datetime.now(UTC).isoformat(),
+            }, sort_keys=True))
+            return 0
         check_database()
         before = published_names(target)
         result, writer_seconds = run_writer(options.timeout)
@@ -295,16 +367,13 @@ def cycle(mode, options):
         return 0
     except CycleError as exc:
         item = receipt(target, mode, started, result="failed", error=redacted(exc))
-        alert_status, alert_error = "suppressed" if exc.code == 3 else ("not_configured", None)
-        if exc.code != 3:
-            alert_status, alert_error = alert(
-                {"source": "easy-pro-backup-cycle", "status": "fail",
-                 "reason": redacted(exc), "checked_utc": item["checked_utc"]})
+        alert_status, alert_error, record = failure_alert(
+            item, log_path, ready_to_log, exc.code)
         item["alert"] = alert_status
         if alert_error:
             item["alert_error"] = alert_error
         try:
-            if ready_to_log:
+            if record:
                 append_log(log_path, item)
         except CycleError as log_exc:
             print("BACKUP CYCLE FAILED: " + redacted(log_exc), file=sys.stderr)
@@ -314,13 +383,11 @@ def cycle(mode, options):
         return 2 if alert_error else exc.code
     except subprocess.TimeoutExpired:
         item = receipt(target, mode, started, result="failed", error="writer timed out")
-        alert_status, alert_error = alert({"source": "easy-pro-backup-cycle", "status": "fail",
-                                           "reason": "writer timed out",
-                                           "checked_utc": item["checked_utc"]})
+        alert_status, alert_error, record = failure_alert(item, log_path, ready_to_log, 1)
         item["alert"] = alert_status
         if alert_error:
             item["alert_error"] = alert_error
-        if ready_to_log:
+        if record:
             append_log(log_path, item)
         print("BACKUP CYCLE FAILED: writer timed out", file=sys.stderr)
         return 2 if alert_error else 1
@@ -369,6 +436,8 @@ def main():
     parser.add_argument("--allow-production", action="store_true")
     parser.add_argument("--allow-same-device", action="store_true")
     parser.add_argument("--apply-retention", action="store_true")
+    parser.add_argument("--skip-if-fresh-hours", type=int, default=0,
+                        help="exit 0 without writing when a verified package is newer than this")
     parser.add_argument("--timeout", type=int, default=3600)
     parser.add_argument("--pg-bin")
     args = parser.parse_args()

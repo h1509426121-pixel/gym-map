@@ -68,22 +68,24 @@ Keep the private identity off the scheduler host for normal backups; the last co
 - Connect the owner's Quark account to the prepared staging folder (section 6.4), retrieve one package from Quark, verify its checksum and run the isolated drill with the offline identity. A local staging file alone is not off-site success.
 - Configure a read-only database role and the age recipient; keep the private identity in the owner's password manager and a second offline copy.
 - Run the first real daily backup, retrieve it from Quark, verify its checksum against a separately stored receipt, and run the package drill with `--require-table` for the actual application tables and a same-snapshot baseline.
-- Test a deliberate writer failure and a stale-package sentinel alert end to end, including webhook delivery, and record the observed maximum backup interval.
+- Test a deliberate writer failure end to end: confirm the next scheduled tick retries, that one or two transient failures stay quiet, that the third consecutive failure alerts, and that webhook delivery works. Record the observed maximum backup interval.
 - Until those steps are evidenced, off-site disaster recovery and production restore remain unverified; do not start PR7 or any production restore.
 
 ## 6. Scheduled local automation (launchd)
 
 ### 6.1 Orchestrator
 `scripts/backup-cycle.py` runs one cycle and reuses the existing writer, verifier, sentinel and pruner:
-preflight (tools, target, marker, writable, free space, read-only database check, recipient, password-file permissions) → non-blocking `flock` mutex → writer → newest-package verification → independent destination read-back digest → freshness check → optional retention → redacted JSONL run log → alert on failure.
-It never retries and never deletes before a successful verification. Exit codes: 0 success, 1 backup/verify/retention failure, 2 alert delivery or log failure, 3 another cycle is running, 4 configuration/preflight refusal.
+preflight (tools, target, marker, writable, free space, recipient, password-file permissions) → non-blocking `flock` mutex → freshness skip → read-only database check → writer → newest-package verification → independent destination read-back digest → freshness check → optional retention → redacted JSONL run log → alert on failure.
+It never retries inside one run and never deletes before a successful verification. Exit codes: 0 success or skipped, 1 backup/verify/retention failure, 2 alert delivery or log failure, 3 another cycle is running, 4 configuration/preflight refusal.
+With `--skip-if-fresh-hours 20` a run exits 0 without touching the database when the newest verified package is newer than 20 hours; a stale or damaged newest package is not fresh, so a new backup is written. This lets every scheduled tick be a safe retry after sleep, power loss or a network outage without producing duplicate packages.
+Failure notifications are quiet by design: preflight refusals that need owner action are reported immediately, mutex conflicts are suppressed, and writer/verification failures alert after 3 consecutive failures, then at most once per day at a 4-hour cadence.
 
 Production mode requires `--allow-production` and a private config file (mode 0600) containing only these keys:
-`PGSERVICE`, `PGSERVICEFILE`, `PGPASSFILE`, `PGSSLROOTCERT`, `PGHOST`, `PGPORT`, `PGUSER`, `PGDATABASE`, `EASY_BACKUP_DIR`, `EASY_BACKUP_AGE_RECIPIENT`, `EASY_BACKUP_ALERT_WEBHOOK`, `EASY_BACKUP_RUN_LOG`, `EASY_BACKUP_MIN_FREE_MB`, `EASY_BACKUP_MAX_HOURS`.
+`PGSERVICE`, `PGSERVICEFILE`, `PGPASSFILE`, `PGSSLROOTCERT`, `PGHOST`, `PGPORT`, `PGUSER`, `PGDATABASE`, `EASY_BACKUP_DIR`, `EASY_BACKUP_AGE_RECIPIENT`, `EASY_BACKUP_ALERT_WEBHOOK`, `EASY_BACKUP_RUN_LOG`, `EASY_BACKUP_MIN_FREE_MB`, `EASY_BACKUP_MAX_HOURS`, `EASY_BACKUP_CLOUD_STAGING`, `EASY_BACKUP_ALLOW_STAGING_PRUNE`.
 It refuses a target inside the repository, a target on the same device as the checkout, a missing destination marker, a world-readable config/password file, a missing age recipient, and a failed read-only database check. Independence is still an operator assertion; the same-device check only catches the most common mistake.
 
 ### 6.2 launchd
-Template: `ops/launchd/com.easypro.backup.plist.example` (daily 10:17 local, `RunAtLoad` false, background priority, no secrets). Install only after production authorization:
+Template: `ops/launchd/com.easypro.backup.plist.example` (`StartInterval` every 4 hours, `RunAtLoad` false, `--skip-if-fresh-hours 20`, background priority, no secrets). Install only after production authorization:
 ```sh
 plutil -lint ops/launchd/com.easypro.backup.plist.example
 cp ops/launchd/com.easypro.backup.plist.example ~/Library/LaunchAgents/com.easypro.backup.plist
@@ -93,13 +95,15 @@ launchctl kickstart -k gui/$(id -u)/com.easypro.backup
 launchctl print gui/$(id -u)/com.easypro.backup
 # Remove: launchctl bootout gui/$(id -u)/com.easypro.backup
 ```
-A missed calendar interval runs after wake, but a powered-off or sleeping Mac is not a continuously online backup host. Record the observed maximum gap; do not promise a 24-hour RPO from this Mac alone. The mutex prevents overlapping runs; a second invocation exits 3 without writing or deleting anything.
+Each tick first checks the newest verified package: if it is less than 20 hours old the run exits 0 without contacting the database. Otherwise it writes a new package; a failed attempt is retried at the next tick after wake and network recovery. launchd does not run while the Mac is powered off, so a missed interval starts after wake. Record the observed maximum gap; do not promise a 24-hour RPO from this Mac alone. The mutex prevents overlapping runs; a second invocation exits 3 without writing or deleting anything and without alerting.
 
 ### 6.3 Synthetic schedule validation (2026-12-10)
 A temporary launchd job (`com.easypro.backup.drill.test`, removed after the test) ran `scripts/backup-cycle.py --mode synthetic` under launchd with only PATH configured. It passed: local PostgreSQL 17.12 cluster, synthetic schema, age encryption, writer publication, checksum read-back, freshness check and redacted receipt in 1.3 s. The same cycle also passed under `env -i` (no inherited locale), after pinning `LC_ALL=C` for PostgreSQL startup. This proves launchd can execute the chain; it is not a production backup.
 
 ### 6.4 Quark folder-backup staging (owner-selected destination)
-The owner's existing Quark account is the intended off-device destination. Quark's official documentation states that macOS supports **folder backup** only; there is no documented official CLI or WebDAV API for macOS. Do not use unofficial login/token tools, browser-cookie scraping or third-party Quark backends. Rclone/AList are not assumed to support Quark and are not used here.
+The owner's existing Quark account is the intended off-device destination. Quark's official documentation states that macOS supports **folder backup** only; it is the selected transport because it needs no CLI, Node.js, PATH change, extra sign-in or maintenance. An official Skill/CLI does exist, but using it would require a separate browser OAuth authorization, a Node.js runtime and periodic updates; it is therefore **not installed and not used** for this backup. Do not use unofficial login/token tools, browser-cookie scraping or third-party Quark backends. Rclone/AList are not used.
+
+If the official CLI ever becomes necessary, first perform a read-only security review covering the installer, download origin, pinned version, integrity verification, dependencies, authorization scope and credential storage. Do not execute a remote install script, modify the global PATH, auto-install Node.js or touch Quark credentials before that review and explicit owner approval.
 
 Prepared local staging: `/Users/mac/EasyProBackup/easy-pro` (mode 0700) with `.easy-pro-backup-target` and `.easy-pro-cloud-staging`. The encrypted packages are written there by the existing writer; the official Quark client performs the upload. Setup (owner, one time, GUI):
 1. Quark Mac client → 电脑备份 → 文件夹备份 → choose `/Users/mac/EasyProBackup` (the parent; do not choose a random personal folder).
