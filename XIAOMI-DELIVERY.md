@@ -98,6 +98,32 @@ passToken 是账户级凭证，等同密码，必须按密码保管。
 - MiFit-Hack-API：需 root + mitmproxy 抓包，维护成本高且需安装代理证书
 - 官方公开 API：**不存在**（小米未向个人开放）
 
+## 三点六、真实读取已验证（2026-12-10）
+
+环境：`/Users/mac/EasyPro-mifit-venv`（Python 3.12.16，uv 用户级安装，未改系统 Python）
+版本：`mifit==0.4.0`｜会话：`~/.mifit/session.json`（0600）｜导出目录：`/tmp/easypro-health.*`（0700，文件 0600）
+
+**已获取真实数据（最近 7 天）**
+
+| 指标 | 结果 |
+|---|---|
+| 体重 | 73.0 kg，BMI 22.5，测量时间 2026-12-06 11:22:23 |
+| 体脂率 | `body_fat_rate` = 19.4 |
+| 骨骼肌量 | `skeletal_muscle_mass` = 31.5 |
+| 肌肉量 | `muscle_mass` = 55.7 |
+| 肌肉率 | `muscle_rate` = 76.3 |
+| 骨量 / 内脏脂肪 / 腰臀比 / 身体评分 / 基础代谢 | 3.1 / 6.0 / 0.8 / 79 / 1640 |
+| 睡眠 | 8 条，含 `deep_min` `light_min` `rem_min` `awake_min` `asleep_min` `sessions` |
+| 静息心率 | 8 条，含 `resting_bpm` |
+
+**重要修正**：README 称体成分"仅在 raw、未能核验"，但实测 raw 层**确实包含**体脂率、
+骨骼肌量、肌肉量、肌肉率等共 52 个字段。字段可用，缺的只是与 App 的逐项比对。
+肌肉量 / 骨骼肌量 / 肌肉率三者字段独立存在，**不得互相换算**。
+
+**桥接已接入**：`scripts/xiaomi_sync_bridge.py` 改用 mifit SDK，移除全部模拟令牌与示例载荷。
+实跑结果：`body=1 sleep=7 heart_rate_daily=7`。
+**未写入 Supabase**——`health_read` 是只读接口，尚无授权写入路径，脚本明确不伪造同步成功。
+
 ## 四、下一步（按顺序）
 
 **第一：完成最小真实读取验证（阻塞 #1、#2，需本人一次扫码）**
