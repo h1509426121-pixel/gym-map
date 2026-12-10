@@ -1,6 +1,7 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {mkdir} from 'node:fs/promises';
 import {openSettings,choosePerson,leaveEntry,expand,selectValue,confirmQuestion,openLegacyNutrition} from './ui-driver.mjs';
 
 import {spawn} from 'node:child_process';
@@ -91,12 +92,15 @@ try{
  assert.deepEqual(await page.locator('.view-switch > button').evaluateAll(rows=>rows.map(b=>b.id)),['view-journal','view-data']);
  await el('view-data').click();
  await el('ep-body-summary').waitFor({state:'visible'});
+ await mkdir('test-artifacts/pr84-review',{recursive:true});
+ await page.screenshot({path:'test-artifacts/pr84-review/data-360.png'});
  assert.equal(await page.locator('#easy-settings-dialog #measure-device-bind-form').count(),0);
  assert.equal(await page.locator('#journal-measurements #measure-device-bind-form').count(),1);
  assert.equal(await page.locator('#ep-recovery-summary button').count(),0);
  // Xiaomi health: a stalled fetch or response body must release binding controls.
  await el('ep-body-open').click();
  await el('measure-device-bind-form').waitFor({state:'visible'});
+ await page.screenshot({path:'test-artifacts/pr84-review/body-360.png'});
  await page.evaluate(()=>{
   const nativeFetch=window.fetch, nativeTimeout=window.setTimeout;
   let attempt=0;
@@ -146,6 +150,8 @@ try{
  assert.equal(await page.evaluate(()=>document.activeElement?.dataset?.muscle),'chest','keyboard selection must preserve focus');
  assert.equal(await page.locator('#easy-recovery-back-map g[data-muscle="upper-back"]').count(),1,'back view must render simultaneously');
  assert.match(await page.locator('.easy-recovery-stimuli').textContent(),/平板杠铃卧推.*主要刺激.*1 组/);
+ await el('easy-recovery-dialog').evaluate(d=>{d.querySelector('.easy-recovery-scroll').scrollTop=0;});
+ await page.screenshot({path:'test-artifacts/pr84-review/recovery-360.png'});
  assert.equal(await page.locator('#easy-recovery-dialog').getByText(/小时|预计约/).count(),0);
  await el('easy-recovery-close').click();
  await openSettings(page);
