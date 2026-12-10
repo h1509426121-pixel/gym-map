@@ -324,6 +324,27 @@ try{
  await el('easy-storage-notice').waitFor({state:'hidden'});
  await el('easy-close-settings').click();
  await el('journal-close-sport').click();
+ // Unified 30-day trash restores a deleted sport and body record, not only sets.
+ await page.evaluate(()=>{
+  const key='gym-map-training-v1',d=JSON.parse(localStorage.getItem(key));
+  const sport={id:'sport:trash-fixture',profileId:'fixture-a',day:'2026-12-09',sportName:'游泳',durationMinutes:30,intensity:'medium',updatedAt:'sport-u1',entryType:'sport'};
+  const body={id:'body:fixture-a:2026-12-08',profileId:'fixture-a',day:'2026-12-08',weight:71,updatedAt:'body-u1',entryType:'body'};
+  d.sports=d.sports.filter(x=>x.id!==sport.id);d.bodyStats=d.bodyStats.filter(x=>x.id!==body.id);
+  d._localTrash=[...(d._localTrash||[]),{id:'trash-sport-fixture',deletedAt:Date.now(),sport},{id:'trash-body-fixture',deletedAt:Date.now(),body}];
+  localStorage.setItem(key,JSON.stringify(d));
+ });
+ await page.reload();
+ await el('view-journal').waitFor({state:'visible'});
+ await openSettings(page);
+ await el('easy-trash-panel').locator('summary').click();
+ await el('easy-trash-list').locator('.easy-trash-row').filter({hasText:'游泳'}).getByRole('button',{name:'恢复'}).click();
+ await confirmQuestion(page);
+ await page.waitForFunction(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sports.some(x=>x.sportName==='游泳'&&x.id!=='sport:trash-fixture'));
+ await el('easy-trash-list').locator('.easy-trash-row').filter({hasText:'身体记录'}).getByRole('button',{name:'恢复'}).click();
+ await confirmQuestion(page);
+ await page.waitForFunction(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).bodyStats.some(x=>x.day==='2026-12-08'&&x.weight===71));
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('gym-map-training-v1'))._localTrash.length),0);
+ await el('easy-close-settings').click();
  assert.deepEqual(errors,[]);
  console.log('Mobile flow passed: boot, recording, default reps, per-user records, removed timer controls, week report, body, plan, health, map, navigation and overflow.');
  // Separate no-data context for offline shell verification. External requests are never allowed.

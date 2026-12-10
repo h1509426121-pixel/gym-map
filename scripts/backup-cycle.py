@@ -15,6 +15,7 @@ import importlib.util
 import json
 import os
 import shutil
+import signal
 import stat
 import subprocess
 import sys
@@ -55,6 +56,13 @@ class CycleError(RuntimeError):
 def redacted(reason):
     text = str(reason or "failed").strip().splitlines()[0]
     return text[:180]
+
+
+def detail(text):
+    line = redacted(text)
+    for prefix in (str(Path.home()), "/Volumes/", "/private/", "/tmp/"):
+        line = line.replace(prefix, "<path>/")
+    return line
 
 
 def load_config(path):
@@ -103,7 +111,7 @@ def check_target(target, repo, allow_same_device):
         probe.write_bytes(b"ok")
         probe.unlink()
     except OSError as exc:
-        print("backup target write probe failed: " + redacted(exc), file=sys.stderr)
+        print("backup target write probe failed: " + detail(exc), file=sys.stderr)
         raise CycleError(4, "backup target is not writable")
     free_mb = shutil.disk_usage(target).free // (1024 * 1024)
     minimum = int(os.environ.get("EASY_BACKUP_MIN_FREE_MB", "512"))
@@ -127,7 +135,7 @@ def check_database(timeout=30):
     except subprocess.TimeoutExpired:
         raise CycleError(4, "database connection timed out")
     if result.returncode:
-        print("database read-only check failed: " + redacted(result.stderr), file=sys.stderr)
+        print("database read-only check failed: " + detail(result.stderr), file=sys.stderr)
         raise CycleError(4, "database read-only check failed")
 
 
@@ -163,11 +171,36 @@ def newest_package(target):
     return candidates[0]
 
 
+def published_names(target):
+    return {p.name for p in Path(target).iterdir() if p.name.startswith("easy-pro-")}
+
+
+def new_package(target, before):
+    created = [p for p in Path(target).iterdir()
+               if p.name.startswith("easy-pro-") and p.name not in before]
+    if not created:
+        raise CycleError(1, "writer did not publish a new package")
+    if len(created) > 1:
+        raise CycleError(1, "writer published more than one package in this cycle")
+    return newest_package(target)
+
+
 def run_writer(timeout):
     writer = HERE / "backup-database.sh"
     started = time.monotonic()
-    result = subprocess.run(["bash", str(writer)], stdout=subprocess.PIPE,
-                            stderr=subprocess.PIPE, text=True, timeout=timeout)
+    process = subprocess.Popen(["bash", str(writer)], stdout=subprocess.PIPE,
+                               stderr=subprocess.PIPE, text=True, start_new_session=True)
+    try:
+        stdout, stderr = process.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        # Kill the whole session so pg_dump and age do not survive the parent.
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except OSError:
+            process.kill()
+        process.communicate()
+        raise
+    result = subprocess.CompletedProcess(process.args, process.returncode, stdout, stderr)
     return result, round(time.monotonic() - started, 3)
 
 
@@ -189,22 +222,19 @@ def append_log(path, item):
         with path.open("a", encoding="utf-8") as stream:
             stream.write(json.dumps(item, sort_keys=True) + "\n")
     except OSError as exc:
-        print("run log is not writable: " + redacted(exc), file=sys.stderr)
+        print("run log is not writable: " + detail(exc), file=sys.stderr)
         raise CycleError(2, "run log is not writable")
 
 
 def alert(payload):
     url = os.environ.get("EASY_BACKUP_ALERT_WEBHOOK", "").strip()
     if not url:
-        payload["alert"] = "not_configured"
-        return None
+        return "not_configured", None
     try:
         SENTINEL.deliver(url, payload, 10)
     except (OSError, ValueError) as exc:
-        payload["alert"] = "failed"
-        return redacted(exc)
-    payload["alert"] = "delivered"
-    return None
+        return "failed", redacted(exc)
+    return "delivered", None
 
 
 def cycle(mode, options):
@@ -222,11 +252,12 @@ def cycle(mode, options):
         check_recipient(os.environ.get("EASY_BACKUP_AGE_RECIPIENT", ""))
         check_passfile()
         check_database()
+        before = published_names(target)
         result, writer_seconds = run_writer(options.timeout)
         if result.returncode:
-            print("backup writer failed: " + redacted(result.stderr), file=sys.stderr)
+            print("backup writer failed: " + detail(result.stderr), file=sys.stderr)
             raise CycleError(1, "backup writer failed")
-        package = newest_package(target)
+        package = new_package(target, before)
         receipt_check = VERIFY.inspect_package(package, dt.datetime.now(UTC))
         max_hours = int(os.environ.get("EASY_BACKUP_MAX_HOURS", "24"))
         fresh = VERIFY.inspect_target(target, dt.datetime.now(UTC), max_hours)
@@ -242,7 +273,7 @@ def cycle(mode, options):
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
             retention = json.loads(prune.stdout) if prune.stdout.strip() else {"result": "failed"}
             if prune.returncode:
-                print("retention failed: " + redacted(retention.get("error", "unknown")), file=sys.stderr)
+                print("retention failed: " + detail(retention.get("error", "unknown")), file=sys.stderr)
                 raise CycleError(1, "retention failed")
         item = receipt(
             target, mode, started, result="passed", free_mb=free_mb, writer_s=writer_seconds,
@@ -257,15 +288,14 @@ def cycle(mode, options):
         return 0
     except CycleError as exc:
         item = receipt(target, mode, started, result="failed", error=redacted(exc))
-        failure = None
+        alert_status, alert_error = "suppressed" if exc.code == 3 else ("not_configured", None)
         if exc.code != 3:
-            failure = alert({"source": "easy-pro-backup-cycle", "status": "fail",
-                             "reason": redacted(exc), "checked_utc": item["checked_utc"]})
-        if failure:
-            item["alert"] = "failed"
-            item["alert_error"] = failure
-        else:
-            item["alert"] = "suppressed" if exc.code == 3 else "not_configured"
+            alert_status, alert_error = alert(
+                {"source": "easy-pro-backup-cycle", "status": "fail",
+                 "reason": redacted(exc), "checked_utc": item["checked_utc"]})
+        item["alert"] = alert_status
+        if alert_error:
+            item["alert_error"] = alert_error
         try:
             if ready_to_log:
                 append_log(log_path, item)
@@ -274,15 +304,19 @@ def cycle(mode, options):
             return 2
         print(json.dumps(item, sort_keys=True))
         print("BACKUP CYCLE FAILED: " + redacted(exc), file=sys.stderr)
-        return 2 if failure else exc.code
+        return 2 if alert_error else exc.code
     except subprocess.TimeoutExpired:
         item = receipt(target, mode, started, result="failed", error="writer timed out")
-        failure = alert({"source": "easy-pro-backup-cycle", "status": "fail",
-                         "reason": "writer timed out", "checked_utc": item["checked_utc"]})
+        alert_status, alert_error = alert({"source": "easy-pro-backup-cycle", "status": "fail",
+                                           "reason": "writer timed out",
+                                           "checked_utc": item["checked_utc"]})
+        item["alert"] = alert_status
+        if alert_error:
+            item["alert_error"] = alert_error
         if ready_to_log:
             append_log(log_path, item)
         print("BACKUP CYCLE FAILED: writer timed out", file=sys.stderr)
-        return 2 if failure else 1
+        return 2 if alert_error else 1
     finally:
         if lock:
             lock.close()

@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 HERE = Path(__file__).resolve().parents[1]
@@ -55,6 +56,8 @@ class ConfigChecks(unittest.TestCase):
             CYCLE.check_recipient("")
         self.assertLessEqual(len(CYCLE.redacted("first line\nsecond")), 180)
         self.assertNotIn("\n", CYCLE.redacted("first\nsecond"))
+        self.assertNotIn("/Users/", CYCLE.detail("permission denied: /Users/mac/private/file"))
+        self.assertNotIn("/Volumes/", CYCLE.detail("missing /Volumes/External/backup"))
 
 
 class ProductionGateChecks(unittest.TestCase):
@@ -102,6 +105,54 @@ class ProductionGateChecks(unittest.TestCase):
         with self.assertRaises(CYCLE.CycleError) as caught:
             CYCLE.acquire_lock(target)
         self.assertEqual(caught.exception.code, 3)
+
+
+class WriterSafetyChecks(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.saved = dict(os.environ)
+        self.addCleanup(self.restore_env)
+
+    def restore_env(self):
+        os.environ.clear()
+        os.environ.update(self.saved)
+
+    def test_old_package_is_not_accepted_as_this_cycle(self):
+        old = self.root / "easy-pro-20260101T000000Z-old"
+        old.mkdir()
+        with self.assertRaises(CYCLE.CycleError):
+            CYCLE.new_package(self.root, {old.name})
+
+    def test_alert_status_is_accurate(self):
+        os.environ.pop("EASY_BACKUP_ALERT_WEBHOOK", None)
+        self.assertEqual(CYCLE.alert({"status": "fail"}), ("not_configured", None))
+        os.environ["EASY_BACKUP_ALERT_WEBHOOK"] = "file:///tmp/not-http"
+        status, error = CYCLE.alert({"status": "fail"})
+        self.assertEqual(status, "failed")
+        self.assertTrue(error)
+
+    def test_writer_timeout_kills_child_process_group(self):
+        pidfile = self.root / "child.pid"
+        script = self.root / "backup-database.sh"
+        script.write_text("#!/bin/bash\nsleep 30 &\necho $! > " + str(pidfile) + "\nwait\n",
+                          encoding="utf-8")
+        old = CYCLE.HERE
+        CYCLE.HERE = self.root
+        try:
+            with self.assertRaises(subprocess.TimeoutExpired):
+                CYCLE.run_writer(0.5)
+        finally:
+            CYCLE.HERE = old
+        child = int(pidfile.read_text().strip())
+        for _ in range(50):
+            try:
+                os.kill(child, 0)
+            except ProcessLookupError:
+                return
+            time.sleep(0.1)
+        self.fail("writer child survived the timeout")
 
 
 @unittest.skipUnless(shutil.which("pg_dump") and shutil.which("age"),
