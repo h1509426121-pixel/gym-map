@@ -180,7 +180,7 @@
     };
     function healthTimeLabel(value) {
       if (!value) return '暂无记录';
-      if (/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return dateLabel(value);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return dateLabel(value);
       const date = new Date(value);
       if (Number.isNaN(date.getTime())) return String(value);
       const day = [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');

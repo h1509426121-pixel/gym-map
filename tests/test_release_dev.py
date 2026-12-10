@@ -104,7 +104,10 @@ class DevelopmentContract(unittest.TestCase):
         with patch.object(dev, "run") as run:
             dev.focused_test(ROOT, "字体", True)
             run.assert_not_called()
-        with patch.object(dev, "run", side_effect=ValueError("build failure")) as run:
+        # A task receipt updates after a failed command; isolate that bookkeeping so
+        # the assertion still covers only the planned test commands.
+        with patch.object(dev, "run", side_effect=ValueError("build failure")) as run, \
+             patch.object(dev, "get_state", return_value={}), patch.object(dev, "write_state"):
             with self.assertRaisesRegex(ValueError, "build failure"):
                 dev.focused_test(ROOT, "字体")
             self.assertEqual(run.call_count, 1)
