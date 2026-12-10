@@ -119,3 +119,67 @@
 @media(max-width:360px){.plan-move-row .plan-move-tile,.plan-move-row:not(:has(>.plan-point-link)) .plan-move-tile{column-gap:var(--ep-gap-xs)}.ep-today-head{flex-wrap:wrap}}
 html[data-ep-large-type=true] .plan-move-row .plan-move-tile,html[data-ep-large-type=true] .plan-move-row:not(:has(>.plan-point-link)) .plan-move-tile{grid-template-columns:minmax(0,1fr)}
 
+/* Apple Fitness / Apple Health inspired presentation. Existing DOM and behavior stay unchanged. */
+html,body,.app,.header{background:var(--bg-canvas)}
+.app{gap:12px}.header{gap:10px;padding-top:10px}.easy-title-row{min-height:64px}
+.easy-page-subtitle{color:var(--text-secondary)}
+.easy-person-avatar{border:0;border-radius:999px;background:var(--surface);color:var(--accent-link);box-shadow:var(--ep-shadow-card);padding-inline:14px;font-weight:var(--ep-weight-semibold)}
+.easy-person-menu{border-radius:999px;color:var(--text-secondary)}
+.easy-training-tabs,.journal-tabs,.journal-type-switch,.measure-mode-switch:not([hidden]){padding:3px;border:0;border-radius:var(--ep-action-radius);background:var(--bg-surface-2)}
+.easy-training-tabs button,.journal-tabs button,.journal-type-switch button,.measure-mode-switch button{border-radius:10px;color:var(--text-secondary)}
+.easy-training-tabs button[aria-pressed=true],.journal-tabs button[aria-pressed=true],.journal-type-switch button[aria-pressed=true],.measure-mode-switch button[aria-pressed=true]{border:0;background:var(--control-selected);color:var(--ink);box-shadow:var(--ep-shadow-nav);font-weight:var(--ep-weight-semibold)}
+.app>.view-switch{gap:4px;margin-top:4px;padding:4px;border:0;border-radius:18px;background:var(--bg-surface-2);box-shadow:none}
+.app>.view-switch button{min-height:52px;border:0;border-radius:14px;color:var(--text-secondary)}
+.app>.view-switch button[aria-pressed=true]{border:0;background:var(--control-selected);color:var(--accent-link);box-shadow:var(--ep-shadow-nav);font-weight:var(--ep-weight-semibold)}
+
+.journal-primary,.primary-button{border:0;border-radius:var(--ep-action-radius);box-shadow:none;font-weight:var(--ep-weight-semibold)}
+.journal-quiet{border:0;border-radius:var(--ep-control-radius);background:var(--bg-surface-2);color:var(--accent-link)}
+.journal-quiet:hover,.journal-plusminus button:hover{background:var(--accent-soft)}
+.journal-log-actions .journal-quiet{border:0;color:var(--accent-link)}
+.journal-plusminus{border:0;border-radius:var(--ep-action-radius);background:var(--bg-surface-2)}
+.journal-badge{border-radius:999px;background:var(--accent-soft);color:var(--accent-link);padding:5px 10px}
+#search,.journal input:not([type=checkbox]):not([type=radio]),.journal select,.journal textarea,.easy-settings-scroll input:not([type=checkbox]):not([type=radio]),.easy-settings-scroll select,.easy-settings-scroll textarea,.journal-person-dock select,.journal-profile-manager input,.journal-profile-manager select,.easy-report-filters select,.easy-report-filters input{background:var(--field-surface);border:1px solid transparent;border-radius:var(--ep-control-radius);box-shadow:none}
+.ep-select-trigger{border:0;border-radius:var(--ep-control-radius);background:var(--bg-surface-2)}
+.easy-pref-row{border-bottom-color:var(--border-subtle)}
+
+.app:not([data-recording=true]) #journal-plan-banner[data-presentation]{gap:12px;margin:4px 0 20px;padding:18px 16px 8px;border:1px solid var(--border-subtle);border-radius:var(--ep-card-radius);background:var(--surface);box-shadow:var(--ep-shadow-card)}
+#journal-plan-banner .plan-move-row:last-child{border-bottom:0}
+.plan-today-progress progress{height:6px}
+#journal-health>.health-card,#journal-measurements>.journal-card{margin:0 0 16px;padding:18px 16px;border:1px solid var(--border-subtle);border-radius:var(--ep-card-radius);background:var(--surface);box-shadow:var(--ep-shadow-card)}
+#journal-health>.health-card:has(#health-day){padding:18px 16px;margin-bottom:16px}
+.health-metric-action{border-bottom-color:var(--border-subtle)}
+.health-card .health-add-food>summary{justify-content:space-between;padding:8px 12px;border:0;border-radius:var(--ep-control-radius);background:var(--accent-soft);color:var(--accent-link)}
+.health-quick-nav button{border:0;border-radius:var(--ep-control-radius);background:var(--bg-surface-2);color:var(--accent-link)}
+.measure-device-metric{padding:14px;border:0;border-radius:var(--ep-action-radius);background:var(--bg-surface-2)}
+.measure-device-section,.measure-device-history{border-top-color:var(--border-subtle)}
+
+.journal-picker,.ep-choice-dialog,.ep-question-dialog{border:1px solid var(--border-subtle);border-radius:24px;background:var(--surface);box-shadow:var(--ep-shadow-modal)}
+.easy-app-settings{background:var(--bg-canvas)}
+.easy-app-settings .journal-picker-head{padding:4px 2px 8px;border:0}
+.easy-app-settings .journal-picker-head h2{font-size:var(--ep-role-title-size);font-weight:var(--ep-weight-role-title);line-height:var(--ep-leading-role-title)}
+#easy-close-settings{width:44px;min-width:44px;padding:0;border-radius:50%;background:var(--bg-surface-2);color:var(--text-secondary)}
+.easy-settings-scroll{padding:4px 2px 20px}
+.easy-settings-scroll>.journal-card{margin:0 0 12px;padding:16px;border:1px solid var(--border-subtle);border-radius:var(--ep-card-radius);background:var(--surface);box-shadow:var(--ep-shadow-card)}
+.easy-settings-scroll>.journal-card>details{margin-top:4px}
+.easy-settings-scroll .journal-sync{margin:0;padding:12px;border-radius:var(--ep-action-radius);background:var(--bg-surface-2)}
+.journal-person-dock{background:var(--surface);border-top-color:var(--border-subtle)}
+.journal>.journal-entry-dock{border-top:1px solid var(--border-subtle);border-radius:20px 20px 0 0;background:var(--surface)}
+
+#easy-account-card{scroll-margin-block:12px}
+#easy-account-card>h3{margin:0 0 4px}
+#easy-account-card>p[role=status]{min-height:1.5em;margin:4px 0 0}
+#easy-account-card>p[role=status][data-state=error]{color:var(--color-danger)}
+#easy-account-card>p[role=status][data-state=success]{color:var(--color-success)}
+#easy-account-card>div{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;width:100%;min-width:0;margin-top:8px}
+#easy-account-card>div>p{min-width:0;margin:0;overflow-wrap:anywhere}
+#easy-account-card input{display:block;width:100%;min-width:0;min-height:48px;margin:0;padding:10px 12px;border:1px solid transparent;border-radius:var(--ep-control-radius);background:var(--field-surface);color:var(--ink)}
+#easy-account-card .journal-primary,#easy-account-card .journal-quiet{width:100%;min-width:0;margin:0}
+#easy-account-card input:focus{border-color:var(--focus-ring);outline:2px solid var(--focus-ring);outline-offset:1px}
+
+@media(max-width:360px){
+ .app{gap:8px}.header{gap:8px;padding-top:6px}.easy-title-row{min-height:56px}
+ .easy-settings-scroll>.journal-card,#journal-health>.health-card,#journal-health>.health-card:has(#health-day),#journal-measurements>.journal-card{padding:14px 12px}
+ .app:not([data-recording=true]) #journal-plan-banner[data-presentation]{padding:16px 12px 6px}
+}
+@media(max-height:500px){.app{gap:4px}.header{gap:4px;padding-top:2px}.easy-title-row{min-height:48px}.app>.view-switch{padding:2px}.app>.view-switch button{min-height:44px}}
+

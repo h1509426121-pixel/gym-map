@@ -137,3 +137,25 @@
 #easy-settings-scroll>.journal-card>h3{margin:0 0 8px;font-size:var(--ep-role-subheading-size)}
 .journal[data-pane=data] .journal-tabs,.journal[data-pane=recovery] .journal-tabs,.journal[data-pane=history] .journal-tabs,.journal[data-pane=measurements] .journal-tabs,.journal[data-pane=health] .journal-tabs{display:none}
 @media(prefers-reduced-motion:reduce){.easy-recovery-dialog *{scroll-behavior:auto}}
+
+/* Health-style grouped data surfaces and calm recovery anatomy. */
+#journal-data-panel #journal-week-report{margin:0 0 16px;padding:0 16px 12px;border:0;border-radius:var(--ep-card-radius);background:var(--surface);box-shadow:var(--ep-shadow-card)}
+#journal-data-panel #journal-week-report>summary{min-height:56px;padding:8px 0}
+.easy-week-grid{gap:8px}.easy-week-grid .easy-week-stat{padding:12px 10px;border-radius:var(--ep-control-radius);background:var(--bg-surface-2)}
+#journal-data-overview{gap:10px;margin-bottom:16px}
+#journal-data-overview>.easy-week-stat{padding:14px;border:1px solid var(--border-subtle);border-radius:16px;background:var(--surface);box-shadow:var(--ep-shadow-card)}
+#journal-data-overview>.ep-growth-note,.ep-data-section{margin:0 0 12px;padding:16px;border:1px solid var(--border-subtle);border-top:1px solid var(--border-subtle);border-radius:var(--ep-card-radius);background:var(--surface);box-shadow:var(--ep-shadow-card)}
+#journal-data-panel #journal-calendar-wrap,#journal-data-panel #journal-health-insights{margin:0 0 12px;padding:0 16px 12px;border:0;border-radius:var(--ep-card-radius);background:var(--surface);box-shadow:var(--ep-shadow-card)}
+#journal-data-panel #journal-calendar-wrap>summary,#journal-data-panel #journal-health-insights>summary{min-height:52px;padding:8px 0}
+.journal-open-history{margin:4px 0 12px;padding:16px;border:0;border-radius:var(--ep-card-radius);background:var(--surface);box-shadow:var(--ep-shadow-card)}
+.easy-recovery-dialog .journal-picker-head{border-bottom-color:var(--border-subtle);background:var(--bg-canvas)}
+.easy-recovery-map-wrap{margin:8px 0 16px;padding:12px;border:1px solid var(--border-subtle);border-radius:var(--ep-card-radius);background:var(--surface);box-shadow:var(--ep-shadow-card)}
+.easy-recovery-legend{color:var(--text-secondary)}
+.easy-recovery-detail{margin:12px 0;padding:14px;border:1px solid var(--border-subtle);border-radius:16px;background:var(--surface)}
+.easy-recovery-calibration button{border:0;background:var(--bg-surface-2);color:var(--accent-link)}
+.easy-recovery-row[aria-pressed=true]{background:var(--accent-soft)}
+@media(max-width:360px){
+ #journal-data-panel #journal-week-report,#journal-data-panel #journal-calendar-wrap,#journal-data-panel #journal-health-insights{padding-inline:12px}
+ #journal-data-overview>.ep-growth-note,.ep-data-section{padding:14px 12px}
+ .easy-recovery-map-wrap{padding:8px}
+}

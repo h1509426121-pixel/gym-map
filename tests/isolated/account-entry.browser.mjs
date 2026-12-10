@@ -36,6 +36,14 @@ try{
   await opener.click();
   await on.locator('#easy-settings-dialog').waitFor({state:'visible',timeout:15000});
   check('flag on: login form is visible inside settings before authentication',await on.locator('#easy-account-card input[type=password]').isVisible());
+  const accountGeometry=await on.locator('#easy-account-card').evaluate(card=>{
+    const tel=card.querySelector('input[type=tel]').getBoundingClientRect();
+    const password=card.querySelector('input[type=password]').getBoundingClientRect();
+    const login=card.querySelector('.journal-primary').getBoundingClientRect();
+    const bounds=card.getBoundingClientRect();
+    return {stacked:tel.bottom<=password.top&&password.bottom<=login.top,fullWidth:Math.abs(tel.width-password.width)<1&&Math.abs(password.width-login.width)<1&&tel.left>=bounds.left&&login.right<=bounds.right,minTarget:login.height>=44};
+  });
+  check('flag on: account inputs and action are full-width, stacked and touch-sized',Object.values(accountGeometry).every(Boolean),JSON.stringify(accountGeometry));
   check('flag on: no session means no account data is exposed',await on.getByRole('button',{name:'退出登录',exact:true}).isVisible()===false);
 
   await on.locator('#easy-account-card input[type=tel]').fill('13800138000');
