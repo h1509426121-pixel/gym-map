@@ -11,5 +11,6 @@
 *.sqlite*
 训练记录-*.csv
 /test-artifacts/
+/tests/isolated/entry/.generated-supabase-js.mjs
 __pycache__/
 *.pyc

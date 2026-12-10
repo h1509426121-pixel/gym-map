@@ -45,6 +45,14 @@ try{
   const status=await on.locator('#easy-account-card p[role=status]').textContent();
   check('wrong credentials do not authenticate',!(await on.getByRole('button',{name:'退出登录',exact:true}).isVisible()),status||'');
   check('flag on: app still usable and no fatal page errors',onErrors.length===0,onErrors.join(' | '));
+
+  await on.waitForFunction(()=>Boolean(navigator.serviceWorker.controller));
+  await context.setOffline(true);
+  const offlinePage=await on.reload({waitUntil:'domcontentloaded'});
+  check('offline navigation loads the verified cached HTML',offlinePage?.fromServiceWorker()===true&&offlinePage.ok());
+  await on.locator('#easy-account-card').waitFor({state:'attached',timeout:15000});
+  check('offline reload loads the account module and keeps the app usable',
+    await on.locator('#view-journal').isVisible()&&onErrors.length===0,onErrors.join(' | '));
 }finally{
   await browser.close();
   server.kill();

@@ -23,10 +23,8 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      # Test-only dependency, installed without a lockfile or package.json change.
-      # embedded-postgres publishes no stable release; the exact beta is pinned.
-      - name: Install pinned isolated database tool
-        run: npm install --no-save --package-lock=false --no-audit --no-fund embedded-postgres@19.0.0-beta.20
+      - name: Install locked isolated database tool
+        run: bash ops/install-test-tools.sh
       - name: Verify pinned dependency integrity
         run: |
           node -e "const p=require('./node_modules/embedded-postgres/package.json');if(p.version!=='19.0.0-beta.20'){throw new Error('unexpected version '+p.version)};console.log('embedded-postgres',p.version)"

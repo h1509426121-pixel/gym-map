@@ -166,7 +166,10 @@ def main():
     a=commands.add_parser("promote");a.add_argument("run_id",type=int);a.add_argument("--publish",action="store_true");a.add_argument("--after-regression",action="store_true")
     x=p.parse_args()
     if x.command=="receipt":
-        root=Path(x.dist); require({p.name for p in root.iterdir() if p.is_file()}==set(FILES),"unexpected dist files")
+        root=Path(x.dist)
+        entries=list(root.iterdir())
+        require({p.name for p in entries}==set(FILES) and
+                all(p.is_file() and not p.is_symlink() for p in entries),"unexpected dist files")
         receipt=make_receipt({n:(root/n).read_bytes() for n in FILES},x.source,x.run_id)
         Path(x.output).write_text(canonical(receipt))
     else:promote(x.run_id,x.publish,x.after_regression)
