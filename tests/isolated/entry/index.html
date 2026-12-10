@@ -106,9 +106,24 @@ $('submit').addEventListener('click', async () => {
   }
 });
 
+// Real pending-queue check. An unreadable queue must block logout, never allow it.
+function hasUnsyncedChanges() {
+  const owner = session.account?.user_id;
+  if (!owner) return false;
+  const raw = localStorage.getItem('easy-pro-account-v2:' + owner.toLowerCase());
+  if (raw === null) return false;
+  try {
+    const state = JSON.parse(raw);
+    if (!state || typeof state !== 'object' || !state.pending || typeof state.pending !== 'object') return true;
+    return Object.keys(state.pending).length > 0;
+  } catch {
+    return true;
+  }
+}
+
 $('logout').addEventListener('click', async () => {
   try {
-    await session.logout({hasUnsyncedChanges: () => false});
+    await session.logout({hasUnsyncedChanges});
     setStatus('login-status', '已退出');
   } catch (error) {
     setStatus('sync-status', error.message || '无法退出', 'error');

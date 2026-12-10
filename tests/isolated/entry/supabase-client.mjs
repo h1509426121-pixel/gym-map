@@ -2,7 +2,7 @@
 // locally; the release must never load it from a public CDN.
 export async function createSupabaseService(){
   let createClient;
-  try{({createClient}=await import('/src/vendor/supabase-js.mjs'));}
+  try{({createClient}=await import('/dist/vendor/supabase-js.mjs'));}
   catch{throw new Error('尚未本地打包 supabase-js，无法使用真实认证');}
   const url=localStorage.getItem('easy-pro-supabase-url');
   const key=localStorage.getItem('easy-pro-supabase-publishable-key');
