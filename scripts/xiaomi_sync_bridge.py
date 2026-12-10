@@ -157,6 +157,9 @@ def push(data: dict, dsn: str) -> dict:
             result = cur.fetchone()[0]
     if not result or not result.get("ok"):
         raise SystemExit(f"数据库未确认写入：{result}")
+    expected = os.environ.get("EASY_EXPECTED_OWNER", "")
+    if expected and result.get("owner_id") != expected:
+        raise SystemExit(f"写入账户与预期不符：{result.get('owner_id')}")
     return result
 
 
@@ -174,7 +177,9 @@ def main() -> int:
         if not args.dsn:
             raise SystemExit("缺少 EASY_HEALTH_INGEST_DSN（受限采集角色的连接串）")
         written = push(data, args.dsn)
-        print(f"服务端已确认写入：body={written['body_rows']} daily={written['daily_rows']}")
+        print(f"数据库已确认：body={written['body_rows']} daily={written['daily_rows']} "
+              f"skipped={written.get('skipped')} conflicts={written.get('conflicts')} "
+              f"owner={written.get('owner_id')}")
         return 0
     if not args.out:
         raise SystemExit("需要 --out 或 --sync")

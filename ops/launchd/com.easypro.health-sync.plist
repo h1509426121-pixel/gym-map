@@ -7,7 +7,8 @@
   <array>
     <string>/Users/mac/EasyPro-mifit-venv/bin/python</string>
     <string>/Users/mac/gym-map/scripts/xiaomi_sync_bridge.py</string>
-    <string>--days</string><string>3</string>
+    <string>--days</string>
+    <string>90</string>
     <string>--sync</string>
   </array>
   <key>RunAtLoad</key><true/>

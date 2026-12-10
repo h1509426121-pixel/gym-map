@@ -25,30 +25,29 @@ create or replace function public.easy_v2_health_ingest(p_body jsonb, p_daily js
 returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare
-  v_owner uuid; v_body int := 0; v_daily int := 0; r jsonb;
+  v_owner uuid; r jsonb; v_src text;
+  v_body int := 0; v_daily int := 0; v_skip int := 0; v_conflict int := 0;
+  v_status text;
 begin
   v_owner := easy_private.health_ingest_owner();
-  if v_owner is null then
-    raise exception 'NO_INGEST_IDENTITY' using errcode='42501';
-  end if;
+  if v_owner is null then raise exception 'NO_INGEST_IDENTITY' using errcode='42501'; end if;
   if p_run_id is null then raise exception 'RUN_ID_REQUIRED' using errcode='22023'; end if;
 
   for r in select value from jsonb_array_elements(coalesce(p_body,'[]'::jsonb)) loop
-    if (r->>'measured_at') is null or (r->>'weight_kg') is null then
-      raise exception 'INVALID_BODY_ROW' using errcode='22023';
-    end if;
-    -- Different sources must never overwrite each other: only refresh a row we own by source.
-    if exists(select 1 from public.health_body_measurements b
-              where b.owner_id=v_owner and b.measured_at=(r->>'measured_at')::timestamptz
-                and b.source is distinct from coalesce(r->>'source','xiaomi_scale')) then
-      raise exception 'SOURCE_CONFLICT' using errcode='40001';
+    v_src := coalesce(r->>'source','xiaomi_scale');
+    -- Only authorised device sources may be ingested; a caller cannot forge 'manual'.
+    if v_src not in ('xiaomi_scale','xiaomi_band') then v_skip := v_skip + 1; continue; end if;
+    if (r->>'measured_at') is null or (r->>'weight_kg') is null
+       or (r->>'weight_kg')::numeric <= 0 then
+      -- One unusable row must not block the whole batch.
+      v_skip := v_skip + 1; continue;
     end if;
     insert into public.health_body_measurements(
       owner_id, measured_at, time_precision, source, source_record_id, device,
       weight_kg, bmi, body_fat_pct, muscle_rate_pct, muscle_mass_kg, skeletal_muscle_mass_kg,
       bone_mass_kg, visceral_fat_level, basal_metabolism_kcal, body_score, whr)
     values(v_owner,(r->>'measured_at')::timestamptz,coalesce(r->>'time_precision','exact'),
-      coalesce(r->>'source','xiaomi_scale'),r->>'source_record_id',r->>'device',
+      v_src,r->>'source_record_id',r->>'device',
       (r->>'weight_kg')::numeric,(r->>'bmi')::numeric,(r->>'body_fat_pct')::numeric,
       (r->>'muscle_rate_pct')::numeric,(r->>'muscle_mass_kg')::numeric,
       (r->>'skeletal_muscle_mass_kg')::numeric,(r->>'bone_mass_kg')::numeric,
@@ -64,16 +63,20 @@ begin
       visceral_fat_level=coalesce(excluded.visceral_fat_level,public.health_body_measurements.visceral_fat_level),
       basal_metabolism_kcal=coalesce(excluded.basal_metabolism_kcal,public.health_body_measurements.basal_metabolism_kcal),
       body_score=coalesce(excluded.body_score,public.health_body_measurements.body_score),
-      whr=coalesce(excluded.whr,public.health_body_measurements.whr), updated_at=now();
-    v_body := v_body + 1;
+      whr=coalesce(excluded.whr,public.health_body_measurements.whr), updated_at=now()
+    -- Source protection inside the conflict target: a different source is never overwritten.
+    where public.health_body_measurements.source = excluded.source;
+    if found then v_body := v_body + 1; else v_conflict := v_conflict + 1; end if;
   end loop;
 
   for r in select value from jsonb_array_elements(coalesce(p_daily,'[]'::jsonb)) loop
-    if (r->>'summary_date') is null then raise exception 'INVALID_DAILY_ROW' using errcode='22023'; end if;
+    v_src := coalesce(r->>'source','xiaomi_band');
+    if v_src not in ('xiaomi_scale','xiaomi_band') then v_skip := v_skip + 1; continue; end if;
+    if (r->>'summary_date') is null then v_skip := v_skip + 1; continue; end if;
     insert into public.health_daily_summary(owner_id,summary_date,source,steps,
       sleep_minutes,sleep_deep_minutes,sleep_light_minutes,sleep_rem_minutes,
       sleep_awake_minutes,sleep_score,resting_hr_bpm)
-    values(v_owner,(r->>'summary_date')::date,coalesce(r->>'source','xiaomi_band'),
+    values(v_owner,(r->>'summary_date')::date,v_src,
       (r->>'steps')::bigint,(r->>'sleep_minutes')::int,(r->>'sleep_deep_minutes')::int,
       (r->>'sleep_light_minutes')::int,(r->>'sleep_rem_minutes')::int,
       (r->>'sleep_awake_minutes')::int,(r->>'sleep_score')::numeric,(r->>'resting_hr_bpm')::numeric)
@@ -85,20 +88,35 @@ begin
       sleep_rem_minutes=coalesce(excluded.sleep_rem_minutes,public.health_daily_summary.sleep_rem_minutes),
       sleep_awake_minutes=coalesce(excluded.sleep_awake_minutes,public.health_daily_summary.sleep_awake_minutes),
       sleep_score=coalesce(excluded.sleep_score,public.health_daily_summary.sleep_score),
-      resting_hr_bpm=coalesce(excluded.resting_hr_bpm,public.health_daily_summary.resting_hr_bpm), updated_at=now();
-    v_daily := v_daily + 1;
+      resting_hr_bpm=coalesce(excluded.resting_hr_bpm,public.health_daily_summary.resting_hr_bpm), updated_at=now()
+    where public.health_daily_summary.source = excluded.source;
+    if found then v_daily := v_daily + 1; else v_conflict := v_conflict + 1; end if;
   end loop;
 
-  insert into public.health_sync_logs(run_id,owner_id,source,mode,status,body_rows,daily_rows,finished_at)
-  values(p_run_id,v_owner,'xiaomi','account','success',v_body,v_daily,now())
-  on conflict(owner_id,run_id) do update set status='success',body_rows=v_body,daily_rows=v_daily,finished_at=now();
+  v_status := case when v_conflict > 0 or v_skip > 0 then 'partial' else 'success' end;
+  insert into public.health_sync_logs(run_id,owner_id,source,mode,status,body_rows,daily_rows,warning_count,finished_at)
+  values(p_run_id,v_owner,'xiaomi','account',v_status,v_body,v_daily,v_skip+v_conflict,now())
+  on conflict(run_id) do update set status=excluded.status,body_rows=excluded.body_rows,
+    daily_rows=excluded.daily_rows,warning_count=excluded.warning_count,finished_at=now();
 
-  return jsonb_build_object('ok',true,'owner_id',v_owner,'body_rows',v_body,'daily_rows',v_daily);
+  return jsonb_build_object('ok',true,'owner_id',v_owner,'body_rows',v_body,
+    'daily_rows',v_daily,'skipped',v_skip,'conflicts',v_conflict,'status',v_status);
 end $$;
 
-revoke all on function public.easy_v2_health_ingest(jsonb,jsonb,uuid) from public, anon, authenticated;
-grant execute on function public.easy_v2_health_ingest(jsonb,jsonb,uuid) to service_role;
+revoke all on function public.easy_v2_health_ingest(jsonb,jsonb,uuid) from public, anon, authenticated, service_role;
 
+-- Grant EXECUTE only to the real collector role. Create it operationally, never in this file:
+--   create role health_ingest_he login password '<from keychain>';
+--   insert into easy_private.health_ingest_map(db_role, owner_id)
+--     values ('health_ingest_he', '<何的真实 Auth UUID from easy_private.accounts>');
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'health_ingest_he') then
+    execute 'grant usage on schema easy_private, public to health_ingest_he';
+    execute 'grant execute on function public.easy_v2_health_ingest(jsonb,jsonb,uuid) to health_ingest_he';
+    execute 'grant select on table easy_private.health_ingest_map to health_ingest_he';
+  end if;
+end $$;
 -- Read: owner is auth.uid(); no password, no client-supplied owner.
 create or replace function public.easy_v2_health_read(p_from date default null, p_to date default null, p_limit integer default 2000)
 returns jsonb
