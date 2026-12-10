@@ -21,6 +21,7 @@ from datetime import date, timedelta
 # rate stay distinct; nothing is derived or converted between them.
 BODY_FIELDS = {
     "weight": "weight_kg",
+    "bmi": "bmi",
     "body_fat_rate": "body_fat_pct",
     "skeletal_muscle_mass": "skeletal_muscle_kg",
     "muscle_mass": "muscle_mass_kg",
@@ -52,18 +53,27 @@ def collect(days: int) -> dict:
               "body": [], "sleep": [], "heart_rate_daily": []}
 
     weight = client.weight(start.isoformat(), end.isoformat())
+    # Raw rows are keyed by their own measurement time. Reusing the first row for
+    # every record would attach one measurement's body composition to all of them.
+    raw_by_time = {}
+    for raw in getattr(weight, "raw", []) or []:
+        if not isinstance(raw, dict):
+            continue
+        stamp = raw.get("time")
+        if stamp is not None:
+            raw_by_time[int(stamp)] = raw
+
     for record in getattr(weight, "records", []):
-        row = {"measured_at": getattr(record, "epoch_s", None), "source": "xiaomi_scale"}
-        for raw in getattr(weight, "raw", []) or []:
-            value = raw.get("value") if isinstance(raw, dict) else None
-            if not isinstance(value, dict):
-                continue
-            if row["measured_at"] is None:
-                row["measured_at"] = value.get("time")
+        measured_at = getattr(record, "epoch_s", None)
+        row = {"measured_at": measured_at, "source": "xiaomi_scale"}
+        raw = raw_by_time.get(int(measured_at)) if measured_at is not None else None
+        if raw is None:
+            # No matching raw row: leave every composition field unknown.
+            for target_key in BODY_FIELDS.values():
+                row[target_key] = None
+        else:
             for source_key, target_key in BODY_FIELDS.items():
-                row[target_key] = value.get(source_key)
-            break
-        # Missing values stay None; nothing is defaulted to zero.
+                row[target_key] = raw.get(source_key)
         result["body"].append(row)
 
     sleep = client.sleep(start.isoformat(), end.isoformat())
