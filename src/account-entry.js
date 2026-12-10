@@ -53,6 +53,39 @@ function start(){
   };
   const say=(message,error=false)=>{ui.status.textContent=message;ui.status.dataset.state=message?(error?'error':'success'):'';};
 
+  // Minimal interface for other business modules (health and future views).
+  // It reuses this verified session: no second sign-in, no client-supplied owner.
+  const accessListeners=new Set();
+  const accessState=()=>({owner:session.state===ACCOUNT_STATES.AUTHENTICATED?(session.account?.user_id??null):null,state:session.state,epoch:session.epoch});
+  let lastAccess='';
+  const publishAccess=()=>{
+    const next=accessState(),signature=next.owner+'|'+next.state;
+    if(signature===lastAccess)return;
+    lastAccess=signature;
+    for(const listener of accessListeners){try{listener(next);}catch{}}
+  };
+  const dateKey=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)?value:null;
+  window.EasyAccountAccess=Object.freeze({
+    current:()=>({...accessState()}),
+    onChange(listener){
+      if(typeof listener!=='function')throw new Error('无效的账户监听器');
+      accessListeners.add(listener);
+      return ()=>accessListeners.delete(listener);
+    },
+    async readHealth(params={}){
+      const started=accessState();
+      if(!started.owner)throw new Error('请先登录账户');
+      const from=dateKey(params.p_from),to=dateKey(params.p_to),limit=params.p_limit;
+      if(!from||!to)throw new Error('健康数据日期格式不正确');
+      if(!Number.isInteger(limit)||limit<1||limit>500)throw new Error('健康数据读取条数不正确');
+      const {data,error}=await client.rpc('easy_v2_health_read',{p_from:from,p_to:to,p_limit:limit});
+      if(error)throw Object.assign(new Error(error.message||'健康数据读取失败'),{code:error.code});
+      const after=accessState();
+      if(after.owner!==started.owner||after.epoch!==started.epoch)throw new Error('账户已变化，本次健康读取已取消');
+      return data;
+    },
+  });
+
   const render=()=>{
     const authenticated=session.state===ACCOUNT_STATES.AUTHENTICATED;
     ui.form.hidden=authenticated&&!switching;ui.info.hidden=!authenticated;
@@ -72,34 +105,61 @@ function start(){
       closeCache();
       window.EasyAccountScope.setOwner(null);
     }
+    publishAccess();
   };
-  // Logout must never discard unsynced records. An unreadable queue blocks logout.
+  // Logout must never discard unsynced records. Two queues exist during the
+  // account transition: the account cache (server rows and expected_seq) and the
+  // journal's durable outbox. Either one blocks logout; an unreadable queue also
+  // blocks it, because silently dropping it would lose records.
   const hasUnsyncedChanges=()=>{
     const owner=session.account?.user_id;
     if(!owner)return false;
-    const raw=localStorage.getItem('easy-pro-account-v2:'+owner.toLowerCase());
-    if(raw===null)return false;
     try{
-      const state=JSON.parse(raw);
-      if(!state||typeof state!=='object'||!state.pending||typeof state.pending!=='object')return true;
-      return Object.keys(state.pending).length>0;
+      const raw=localStorage.getItem('easy-pro-account-v2:'+owner.toLowerCase());
+      if(raw!==null){
+        const state=JSON.parse(raw);
+        if(!state||typeof state!=='object'||!state.pending||typeof state.pending!=='object')return true;
+        if(Object.keys(state.pending).length>0)return true;
+      }
+      const scoped=base=>window.EasyAccountScope.keyFor(owner,base);
+      const trainingRaw=localStorage.getItem(scoped(storageRegistry.training));
+      if(trainingRaw!==null){
+        const data=JSON.parse(trainingRaw);
+        if(!data||typeof data!=='object')return true;
+        if(data._syncOutbox&&typeof data._syncOutbox==='object'&&Object.keys(data._syncOutbox).length>0)return true;
+      }
+      const queueRaw=localStorage.getItem(scoped(storageRegistry.syncQueue));
+      if(queueRaw!==null){
+        const queue=JSON.parse(queueRaw);
+        if(queue&&typeof queue==='object'&&Object.keys(queue).length>0)return true;
+      }
+      return false;
     }catch{return true;}
   };
   // Switching requires the target credentials, so the form must be usable again.
   let switching=false;
-  const run=async(action)=>{try{await action();say('');switching=false;}catch(error){say(error?.message||'操作失败',true);}finally{ui.password.value='';render();}};
+  // Keep operational codes out of the interface; only actionable text is shown.
+  const friendly=error=>{
+    const code=String(error?.code??error?.message??''),message=String(error?.message??'');
+    if(code==='UNSYNCED_CHANGES')return '还有记录尚未同步，请联网后再退出。';
+    if(code==='REAUTH_REQUIRED')return '请输入目标账户的手机号与密码。';
+    if(code==='NOT_AUTHENTICATED')return '请先登录账户。';
+    if(/invalid login credentials/i.test(message))return '手机号或密码不正确。';
+    if(/phone.*(valid|format)|invalid.*phone/i.test(message))return '手机号格式不正确。';
+    if(/fetch|network|timeout|abort/i.test(message+code))return '网络连接失败，请稍后重试。';
+    return message||'操作失败';
+  };
+  const run=async(action)=>{try{await action();say('');switching=false;}catch(error){say(friendly(error),true);}finally{ui.password.value='';render();}};
 
   ui.submit.addEventListener('click',()=>run(()=>switching?session.switchTo({phone:ui.phone.value,password:ui.password.value}):session.login(ui.phone.value,ui.password.value)));
   ui.out.addEventListener('click',()=>run(()=>session.logout({hasUnsyncedChanges})));
   ui.sw.addEventListener('click',()=>{if(!switching){switching=true;say('请输入目标账户手机号与密码');render();return;}run(()=>session.switchTo({phone:ui.phone.value,password:ui.password.value}));});
   service.subscribe(()=>render());
   // A rejected token must not leave the private view open on a dead session.
+  // Local records are kept; only the verified session and in-memory view close.
   window.addEventListener('easy-account-session-invalid',()=>{
-    void run(async()=>{
-      try{await session.logout({hasUnsyncedChanges:()=>false});}catch{}
-      login();
-      say('登录已失效，请重新登录',true);
-    });
+    void run(()=>session.logout({hasUnsyncedChanges:()=>false}))
+      .then(()=>say('登录已失效，请重新登录',true));
   });
 
   render();

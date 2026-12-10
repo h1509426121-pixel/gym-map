@@ -22,6 +22,7 @@ const rows=new Map(ACCOUNTS.map(a=>[a.id,new Map()]));
 const seqs=new Map(ACCOUNTS.map(a=>[a.id,0]));
 const tokens=new Map();
 let tokenSerial=0;
+let rejectRpc=false;
 const userOf=token=>tokens.get(token)??null;
 const authOf=req=>{
   const value=req.headers()['authorization']??'';
@@ -97,7 +98,7 @@ try{
     if(path==='/auth/v1/logout')return route.fulfill({status:204,headers:{'access-control-allow-origin':'*'}});
     if(path.startsWith('/rest/v1/rpc/')){
       const account=authOf(req);
-      if(!account)return json(route,401,{code:'42501',message:'ACCOUNT_REQUIRED'});
+      if(!account||rejectRpc)return json(route,401,{code:'42501',message:'invalid token'});
       const method=path.slice('/rest/v1/rpc/'.length);
       let body={};try{body=JSON.parse(req.postData()||'{}');}catch{}
       if(method==='easy_v2_me')return json(route,200,{user_id:account.id,name:account.name,role:'member',legacy_profile_id:account.legacy,must_change_password:false,activation_expired:false});
@@ -113,6 +114,10 @@ try{
         const result=push(account,Array.isArray(body.p_ops)?body.p_ops:[]);
         if(result.error)return json(route,400,result.error);
         return json(route,200,{owner_id:account.id,applied:result.applied});
+      }
+      if(method==='easy_v2_health_read'){
+        if(Object.keys(body).some(key=>!['p_from','p_to','p_limit'].includes(key)))return json(route,400,{code:'22023',message:'INVALID_ARGUMENT'});
+        return json(route,200,{owner_id:account.id,items:[{day:'2026-12-01',weight:70}]});
       }
       return json(route,404,{message:'unknown rpc'});
     }
@@ -161,6 +166,11 @@ try{
   check('A loads its own history after login',histLoaded);
   const profile=await page.evaluate(()=>window.GymJournal.navigationState().profileId);
   check('A records under its preserved profile, not the shared self row',profile===A.legacy,profile);
+  const accessOwner=await page.evaluate(()=>window.EasyAccountAccess.current().owner);
+  check('the shared account interface exposes the verified owner',accessOwner===A.id.toLowerCase(),String(accessOwner));
+  const healthRead=await page.evaluate(()=>window.EasyAccountAccess.readHealth({p_from:'2026-12-01',p_to:'2026-12-02',p_limit:10}).then(r=>r,null));
+  check('health read reuses the verified session without extra credentials',healthRead?.items?.[0]?.weight===70,JSON.stringify(healthRead));
+  check('health read rejects a malformed range',await page.evaluate(()=>window.EasyAccountAccess.readHealth({p_from:'x',p_to:'y',p_limit:10}).then(()=>false,()=>true)));
 
   await recordSet(42.5,8);
   const recorded=await waitFor(()=>serverSets(A).some(r=>r.payload.weight===42.5&&r.payload.reps===8),15000);
@@ -228,6 +238,7 @@ try{
   },{owner:A.id,version:'3.8.49'});
   check('an account backup cannot be restored without the verified owner',backup.rejected);
 
+  await page.evaluate(()=>{window.__accessChanges=[];window.EasyAccountAccess.onChange(s=>window.__accessChanges.push(s.owner));});
   await openSettings();
   await page.getByRole('button',{name:'切换账户',exact:true}).click();
   await page.locator('#easy-account-card input[type=tel]').fill(B.phone.replace('+86',''));
@@ -243,6 +254,7 @@ try{
     await new Promise(r=>setTimeout(r,250));
   }
   check('switch adopts the target account',switched,`${Date.now()-switchStart}ms owners=`+JSON.stringify([...new Set(seenOwners)]));
+  check('the shared interface notifies the account switch',await page.evaluate(id=>(window.__accessChanges||[]).includes(id),B.id.toLowerCase()),JSON.stringify(await page.evaluate(()=>({changes:window.__accessChanges,now:window.EasyAccountAccess.current()}))));
   await page.locator('#easy-close-settings').click().catch(()=>{});
   const bHistory=await waitFor(async()=>{const d=await localData(B);return d?.sets?.some(s=>s.id===`history-${B.id}`);},15000);
   check('B loads only its own history',bHistory);
@@ -250,6 +262,35 @@ try{
   check('B view contains no A records',!bLeak);
   const aIntact=await localData(A);
   check('A local data remains intact after switching away',Boolean(aIntact?.sets?.some(s=>s.id===`history-${A.id}`))&&aIntact.sets.length>=3,JSON.stringify(aIntact?.sets?.map(s=>[s.id,s.weight])));
+
+  // The transition has two queues: the account cache and the journal outbox.
+  // Logout must be blocked by either one, not just the cache.
+  await context.setOffline(true);
+  await recordSet(60,3);
+  const bOutbox=await waitFor(async()=>{const d=await localData(B);return Object.keys(d?._syncOutbox??{}).length>0;},10000);
+  check('offline B record stays in the journal outbox',bOutbox);
+  await openSettings();
+  await page.getByRole('button',{name:'退出登录',exact:true}).click();
+  const logoutBlocked=await waitFor(async()=>/尚未同步/.test(await page.locator('#easy-account-card p[role=status]').textContent().catch(()=>'')),8000);
+  check('logout is blocked while the journal outbox is unsynced',logoutBlocked,JSON.stringify(await page.evaluate(()=>({owner:window.EasyAccountScope.owner,status:document.querySelector('#easy-account-card p[role=status]')?.textContent}))));
+  check('the blocked logout keeps the session open',await page.evaluate(id=>window.EasyAccountScope.owner?.toLowerCase()===id,B.id.toLowerCase()));
+  await context.setOffline(false);
+  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  const bUploaded=await waitFor(()=>serverSets(B).some(r=>r.payload.weight===60),20000);
+  check('B offline record uploads after reconnect',bUploaded);
+  check('B offline record is not duplicated',serverSets(B).filter(r=>r.payload.weight===60).length===1);
+  await page.locator('#easy-close-settings').click().catch(()=>{});
+
+  // A revoked token must close the private view without deleting local records.
+  rejectRpc=true;
+  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  const signedOut=await waitFor(async()=>await page.evaluate(()=>window.EasyAccountScope.owner)===null,15000);
+  check('an invalidated session closes the private view',signedOut);
+  const bKept=await localData(B);
+  check('B local data survives an invalidated session',Boolean(bKept?.sets?.some(s=>s.id===`history-${B.id}`))&&Boolean(bKept?.sets?.some(s=>s.weight===60)),JSON.stringify(bKept?.sets?.map(s=>s.weight)));
+  await openSettings();
+  check('the login form returns after the session expires',await page.locator('#easy-account-card input[type=tel]').isVisible());
+  await page.locator('#easy-close-settings').click().catch(()=>{});
   check('no uncaught page errors',errors.length===0,errors.join(' | '));
 }finally{
   await browser.close();

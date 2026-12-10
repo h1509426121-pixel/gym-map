@@ -376,9 +376,9 @@
   }
   // Device-only restore: preview again after consent, compare raw inputs, read back writes.
   // localStorage has no cross-tab transaction; never deliberately overwrite a changed key.
-  function applyDeviceRestore(text,storage,expectedChanges){
+  function applyDeviceRestore(text,storage,expectedChanges,owner=null){
     const observed=new Map(),read=k=>{const value=storage.getItem(k);if(observed.has(k)&&observed.get(k)!==value)throw Error('本机数据已变化，请重新检查');observed.set(k,value);return value;};
-    const p=planDeviceRestore(text,read),signature=x=>JSON.stringify([...x.entries()].sort((a,b)=>a[0].localeCompare(b[0])));
+    const p=planDeviceRestore(text,read,owner),signature=x=>JSON.stringify([...x.entries()].sort((a,b)=>a[0].localeCompare(b[0])));
     if(signature(p.changes)!==signature(expectedChanges))throw Error('本机数据已变化，请重新检查');
     const written=[];
     try{
