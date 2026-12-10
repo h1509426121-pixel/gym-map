@@ -39,7 +39,7 @@ async function context(origin,width,height,options={}){
  },fixture);
  return ctx;
 }
-const views=['journal','plan','data','health','map'];
+const views=['journal','plan','recovery','data','health','map'];
 async function ready(page,origin){await page.goto(origin+'/');await page.waitForFunction(()=>window.EasyBoot?.readyState===true);await page.locator('#view-journal').waitFor({state:'visible'});}
 async function switchView(page,id){await leaveEntry(page);if(id==='health'){await openLegacyNutrition(page);assert.equal(await page.locator('#view-health').getAttribute('aria-pressed'),'true');return;}if((id==='plan'||id==='map')&&!await page.locator('#view-'+id).isVisible())await page.locator('#view-journal').click();await page.locator('#view-'+id).click();assert.equal(await page.locator('#view-'+id).getAttribute('aria-pressed'),'true');}
 async function geometry(page,width,height,desc){

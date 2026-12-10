@@ -98,15 +98,15 @@ try{
  await el('journal-back-data').click();
  await el('journal-data-panel').waitFor({state:'visible'});
  await el('ep-body-summary').waitFor({state:'visible'});
- await mkdir('test-artifacts/pr84-review',{recursive:true});
- await page.screenshot({path:'test-artifacts/pr84-review/data-360.png'});
+ await mkdir('test-artifacts/pr85-review',{recursive:true});
+ await page.screenshot({path:'test-artifacts/pr85-review/data-360.png'});
  assert.equal(await page.locator('#easy-settings-dialog #measure-device-bind-form').count(),0);
  assert.equal(await page.locator('#journal-measurements #measure-device-bind-form').count(),1);
  assert.equal(await page.locator('#ep-recovery-summary button').count(),1);
  // Xiaomi health: a stalled fetch or response body must release binding controls.
  await el('ep-body-open').click();
  await el('measure-device-bind-form').waitFor({state:'visible'});
- await page.screenshot({path:'test-artifacts/pr84-review/body-360.png'});
+ await page.screenshot({path:'test-artifacts/pr85-review/body-360.png'});
  await page.evaluate(()=>{
   const nativeFetch=window.fetch, nativeTimeout=window.setTimeout;
   let attempt=0;
@@ -139,10 +139,11 @@ try{
   await code.fill('');
  }finally{await page.evaluate(()=>window.restoreHealthTimeoutFixture());}
  await el('measure-back-data').click();
- await el('view-journal').click();
+ await el('view-data').click();
 
  await el('journal-open-recovery').click();
  await el('easy-recovery-dialog').waitFor({state:'visible'});
+  assert.equal(await el('view-recovery').getAttribute('aria-pressed'),'true');
  assert.equal(await el('view-recovery').getAttribute('aria-pressed'),'true');
  assert.equal(await el('easy-recovery-dialog').getAttribute('data-profile-id'),'fixture-a');
  const chestRow=page.locator('#easy-recovery-dialog button[data-muscle="chest"]');
@@ -158,7 +159,7 @@ try{
  assert.equal(await page.locator('#easy-recovery-back-map g[data-muscle="upper-back"]').count(),1,'back view must render simultaneously');
  assert.match(await page.locator('.easy-recovery-stimuli').textContent(),/平板杠铃卧推.*主要刺激.*1 组/);
  await el('journal-scroll').evaluate(d=>{d.scrollTop=0;});
- await page.screenshot({path:'test-artifacts/pr84-review/recovery-360.png'});
+ await page.screenshot({path:'test-artifacts/pr85-review/recovery-360.png'});
  assert.equal(await page.locator('#easy-recovery-dialog').getByText(/小时|预计约/).count(),0);
  await el('easy-recovery-close').click();
  await openSettings(page);
