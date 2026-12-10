@@ -35,12 +35,12 @@ def transition(parent, state, initial_parent):
         "tree": tree, "parents": [parent or initial_parent]
     })["sha"]
     if parent is None:
-        api("git/refs", "POST", {"ref": REF, "sha": commit})
+        result = api("git/refs", "POST", {"ref": REF, "sha": commit})
     else:
         # Never force. A competitor's sibling commit cannot be fast-forwarded.
-        api("git/refs/heads/" + BRANCH, "PATCH", {"sha": commit, "force": False})
-    actual, _ = current()
-    require(actual == commit, "release mutex transition not confirmed; inspect ref")
+        result = api("git/refs/heads/" + BRANCH, "PATCH", {"sha": commit, "force": False})
+    require(result.get("ref") == REF and result.get("object", {}).get("sha") == commit,
+            "release mutex transition not confirmed; inspect ref")
     return commit
 
 class ReleaseMutex:
