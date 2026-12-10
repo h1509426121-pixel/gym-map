@@ -90,3 +90,20 @@
 .easy-recovery-stimulus>div{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
 .easy-recovery-stimulus small{color:var(--muted);font-size:var(--ep-role-meta-size)}
 .easy-recovery-stimulus>span{flex:none;font-variant-numeric:tabular-nums;font-size:var(--ep-role-action-size)}
+
+/* Compact data hierarchy: one surface, separated by quiet rules. */
+#journal-data-overview{gap:8px}
+#journal-data-overview>.easy-week-stat{background:transparent;border:0;padding:8px 0;min-width:0}
+#journal-data-overview>.ep-growth-note,.ep-data-section{background:transparent;border:0;border-top:1px solid var(--ep-list-line);border-radius:0;margin:0;padding:10px 0}
+#journal-data-overview>.ep-growth-note{padding:10px 0}
+#ep-body-metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#ep-body-health-metrics{border-top:1px solid var(--ep-list-line);margin-top:8px;padding-top:10px;gap:8px}
+#ep-body-health-metrics[hidden]{display:none}
+#ep-recovery-summary h3{margin:0 0 4px}
+#ep-recovery-label{margin:0}
+.ep-recovery-trigger{min-height:44px;white-space:nowrap}
+.easy-recovery-map-wrap{height:clamp(255px,73vw,320px);gap:4px}
+.easy-recovery-legend{gap:8px 12px}
+.easy-recovery-legend [data-state=unknown]:before{background:var(--soft);border-color:var(--line)}
+.easy-recovery-detail{margin:4px 0 12px;padding:12px;background:transparent;border-top:1px solid var(--ep-list-line);border-radius:0}
+.easy-recovery-scroll{padding-bottom:max(20px,env(safe-area-inset-bottom))}
