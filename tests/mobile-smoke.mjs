@@ -39,7 +39,7 @@ try{
  assert.equal(await el('view-journal').getAttribute('aria-pressed'),'true');
  assert.equal(await page.locator('h1').textContent(),'训练');
  assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
- assert.equal(await page.locator('.view-switch button').count(),2);
+ assert.equal(await page.locator('.view-switch button').count(),3);
  assert.equal(await el('easy-open-settings').isVisible(),false);
  assert.equal(await el('easy-person-menu').isVisible(),true);
  assert.equal(await el('easy-page-subtitle').textContent(),await page.evaluate(()=>{const plans=window.GymPlans,d=plans.localDate();return plans.shortDate(d)+' · '+plans.dayNames[plans.weekdayNumber(d)];}));
@@ -89,18 +89,26 @@ try{
  assert.equal(await el('journal-rest').count(),0);
  assert.equal(await el('journal-rir').count(),0);
  await leaveEntry(page);
- assert.deepEqual(await page.locator('.view-switch > button').evaluateAll(rows=>rows.map(b=>b.id)),['view-journal','view-data']);
+ assert.deepEqual(await page.locator('.view-switch > button').evaluateAll(rows=>rows.map(b=>b.id)),['view-recovery','view-journal','view-data']);
  await el('view-data').click();
+ await el('journal-data-panel').waitFor({state:'visible'});
+ assert.equal(await el('journal-history-panel').isVisible(),false,'data overview and dated history are separate pages');
+ await el('journal-open-history').click();
+ await el('journal-history-panel').waitFor({state:'visible'});
+ await el('journal-back-data').click();
+ await el('journal-data-panel').waitFor({state:'visible'});
  await el('ep-body-summary').waitFor({state:'visible'});
- await mkdir('test-artifacts/pr84-review',{recursive:true});
- await page.screenshot({path:'test-artifacts/pr84-review/data-360.png'});
+ await mkdir('test-artifacts/pr85-review',{recursive:true});
+ await page.screenshot({path:'test-artifacts/pr85-review/data-360.png'});
  assert.equal(await page.locator('#easy-settings-dialog #measure-device-bind-form').count(),0);
  assert.equal(await page.locator('#journal-measurements #measure-device-bind-form').count(),1);
- assert.equal(await page.locator('#ep-recovery-summary button').count(),0);
+ assert.equal(await page.locator('#ep-recovery-summary button').count(),1);
+ assert.equal(await page.locator('#journal-open-recovery').count(),0,'training page has no duplicate recovery entry');
+ assert.equal(await el('journal-open-recovery-data').count(),1,'data page has one recovery detail route');
  // Xiaomi health: a stalled fetch or response body must release binding controls.
  await el('ep-body-open').click();
  await el('measure-device-bind-form').waitFor({state:'visible'});
- await page.screenshot({path:'test-artifacts/pr84-review/body-360.png'});
+ await page.screenshot({path:'test-artifacts/pr85-review/body-360.png'});
  await page.evaluate(()=>{
   const nativeFetch=window.fetch, nativeTimeout=window.setTimeout;
   let attempt=0;
@@ -133,10 +141,11 @@ try{
   await code.fill('');
  }finally{await page.evaluate(()=>window.restoreHealthTimeoutFixture());}
  await el('measure-back-data').click();
- await el('view-journal').click();
+ await el('view-data').click();
 
- await el('journal-open-recovery').click();
+ await el('journal-open-recovery-data').click();
  await el('easy-recovery-dialog').waitFor({state:'visible'});
+  assert.equal(await el('view-recovery').getAttribute('aria-pressed'),'true');
  assert.equal(await el('easy-recovery-dialog').getAttribute('data-profile-id'),'fixture-a');
  const chestRow=page.locator('#easy-recovery-dialog button[data-muscle="chest"]');
  assert.equal(await chestRow.count(),1);
@@ -150,14 +159,14 @@ try{
  assert.equal(await page.evaluate(()=>document.activeElement?.dataset?.muscle),'chest','keyboard selection must preserve focus');
  assert.equal(await page.locator('#easy-recovery-back-map g[data-muscle="upper-back"]').count(),1,'back view must render simultaneously');
  assert.match(await page.locator('.easy-recovery-stimuli').textContent(),/平板杠铃卧推.*主要刺激.*1 组/);
- await el('easy-recovery-dialog').evaluate(d=>{d.querySelector('.easy-recovery-scroll').scrollTop=0;});
- await page.screenshot({path:'test-artifacts/pr84-review/recovery-360.png'});
+ await el('journal-scroll').evaluate(d=>{d.scrollTop=0;});
+ await page.screenshot({path:'test-artifacts/pr85-review/recovery-360.png'});
  assert.equal(await page.locator('#easy-recovery-dialog').getByText(/小时|预计约/).count(),0);
  await el('easy-recovery-close').click();
  await openSettings(page);
  await selectValue(page,'easy-recovery-model','female');
  await el('easy-close-settings').click();
- await el('journal-open-recovery').click();
+ await el('view-recovery').click();
  assert.match(await el('easy-recovery-back-map').getAttribute('aria-label'),/女性.*背面/);
  assert.match(await el('easy-recovery-map').getAttribute('aria-label'),/女性.*正面/);
  await page.locator('#easy-recovery-map g[data-muscle="chest"] path').first().click();
@@ -171,7 +180,7 @@ try{
  assert.equal(calibrationSaved,true,'recovery calibration must be saved only for the active profile');
  await el('easy-recovery-close').click();
  await choosePerson(page,'fixture-b');
- await el('journal-open-recovery').click();
+ await el('view-recovery').click();
  await el('easy-recovery-dialog').waitFor({state:'visible'});
  assert.equal(await el('easy-recovery-dialog').getAttribute('data-profile-id'),'fixture-b');
  assert.equal(await page.locator('#easy-recovery-list button[data-muscle="chest"]').count(),0,'another profile must not inherit outstanding recovery');
