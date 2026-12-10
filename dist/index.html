@@ -70,6 +70,7 @@
   "grip-vertical": "<circle cx=\"9\" cy=\"12\" r=\"1\" /><circle cx=\"9\" cy=\"5\" r=\"1\" /><circle cx=\"9\" cy=\"19\" r=\"1\" /><circle cx=\"15\" cy=\"12\" r=\"1\" /><circle cx=\"15\" cy=\"5\" r=\"1\" /><circle cx=\"15\" cy=\"19\" r=\"1\" />",
   "download": "<path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\" /><polyline points=\"7 10 12 15 17 10\" /><line x1=\"12\" x2=\"12\" y1=\"15\" y2=\"3\" />",
   "refresh-cw": "<path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\" /><path d=\"M21 3v5h-5\" /><path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\" /><path d=\"M8 16H3v5\" />",
+  "heart-pulse": "<path d=\"M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z\" /><path d=\"M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27\" />",
   "circle-alert": "<circle cx=\"12\" cy=\"12\" r=\"10\" /><line x1=\"12\" x2=\"12\" y1=\"8\" y2=\"12\" /><line x1=\"12\" x2=\"12.01\" y1=\"16\" y2=\"16\" />",
   "cloud-off": "<path d=\"m2 2 20 20\" /><path d=\"M5.782 5.782A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.307-.193\" /><path d=\"M21.532 16.5A4.5 4.5 0 0 0 17.5 10h-1.79A7.008 7.008 0 0 0 10 5.07\" />",
   "lock": "<rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\" /><path d=\"M7 11V7a5 5 0 0 1 10 0v4\" />",
@@ -2336,9 +2337,9 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
   <div class="app">
     <header class="header">
       <div class="easy-title-row"><button id="easy-map-back" type="button" class="ep-icon-button" hidden aria-label="返回上一级"><svg class="ep-icon" data-ep-icon="chevron-left" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6" /></svg></button><button type="button" id="easy-finish-recording" class="ep-icon-button" hidden aria-label="返回上一级"><svg class="ep-icon" data-ep-icon="chevron-left" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6" /></svg></button><div class="easy-page-heading"><p id="easy-page-subtitle" class="easy-page-subtitle"></p><h1 id="easy-page-title">训练</h1></div><div class="easy-header-actions"><button id="view-map" type="button" aria-controls="map-panel" aria-pressed="true"><svg class="ep-icon" data-ep-icon="map" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z" /><path d="M15 5.764v15" /><path d="M9 3.236v15" /></svg><span>地图</span></button><button type="button" id="easy-person-avatar" class="easy-person-avatar" aria-label="切换训练人"><svg class="ep-icon" data-ep-icon="plus" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14" /><path d="M12 5v14" /></svg></button><button type="button" id="easy-sync-summary" class="easy-sync-summary" aria-label="训练与体测同步详情">同步未确认</button><button type="button" id="easy-person-menu" class="easy-person-menu" aria-label="人员与设置菜单" aria-haspopup="dialog"><svg class="ep-icon" data-ep-icon="chevron-down" data-size="detail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg></button></div></div>
-      <nav id="easy-training-tabs" class="easy-training-tabs" aria-label="训练页面"><button type="button" id="easy-training-today" aria-pressed="true">今日训练</button><button id="view-plan" type="button" aria-controls="journal" aria-pressed="false"><span>每周计划</span></button></nav>
+      <nav id="easy-training-tabs" class="easy-training-tabs" aria-label="训练页面"><button type="button" id="easy-training-today" aria-pressed="true">今日</button><button id="view-plan" type="button" aria-controls="journal" aria-pressed="false"><span>周计划</span></button></nav>
       <nav class="view-switch" aria-label="主要功能">
-        <button id="view-recovery" type="button" aria-controls="journal" aria-pressed="false"><svg class="ep-icon" data-ep-icon="refresh-cw" data-size="nav" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /><path d="M8 16H3v5" /></svg><span>恢复</span></button>
+        <button id="view-recovery" type="button" aria-controls="journal" aria-pressed="false"><svg class="ep-icon" data-ep-icon="heart-pulse" data-size="nav" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" /><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27" /></svg><span>身体</span></button>
         <button id="view-journal" type="button" aria-controls="journal" aria-pressed="false"><svg class="ep-icon" data-ep-icon="training" data-size="nav" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="5.5" width="4" height="13" rx="1.7" /><rect x="16" y="5.5" width="4" height="13" rx="1.7" /><path d="M8 12h8M2 12h2M20 12h2" /></svg><span>训练</span></button>
         <button id="view-data" type="button" aria-controls="journal" aria-pressed="false"><svg class="ep-icon" data-ep-icon="chart-no-axes-column-increasing" data-size="nav" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><line x1="12" x2="12" y1="20" y2="10" /><line x1="18" x2="18" y1="20" y2="4" /><line x1="6" x2="6" y1="20" y2="16" /></svg><span>数据</span></button>
       </nav>
@@ -2905,19 +2906,16 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
       <section id="journal" class="journal" aria-label="训练记录" hidden></section>
     </main>
   </div>
-  <section id="easy-recovery-dialog" class="easy-recovery-panel easy-recovery-dialog" hidden aria-label="肌群恢复">
-    <div class="journal-picker-head">
-      <button class="journal-quiet" id="easy-recovery-close" type="button" aria-label="返回数据">返回数据</button>
-    </div>
+  <section id="easy-recovery-dialog" class="easy-recovery-panel easy-recovery-dialog" hidden aria-label="身体状态">
     <div class="easy-recovery-scroll">
       <p id="easy-recovery-summary" class="easy-recovery-summary"></p>
       <div class="easy-recovery-map-wrap">
         <svg id="easy-recovery-map" viewBox="0 0 727 1280" role="group" aria-label="人体肌群图" preserveAspectRatio="xMidYMid meet"></svg><div id="easy-recovery-back-wrap"></div>
       </div>
       <div class="easy-recovery-legend" aria-label="恢复状态说明">
-        <span data-state="rest">优先恢复</span>
-        <span data-state="recovering">恢复中</span>
-        <span data-state="ready">可考虑安排</span>
+        <span data-state="rest">需要更多恢复</span>
+        <span data-state="recovering">正在恢复</span>
+        <span data-state="ready">状态平稳</span>
         <span data-state="unknown">暂无记录</span>
       </div>
       <section class="easy-recovery-detail" id="easy-recovery-detail" aria-live="polite" hidden>
@@ -6347,7 +6345,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
     const visible=view==='journal',activeRecording=visible&&pane==='log'&&Boolean(recording);
     const training=visible&&['log','plan'].includes(pane),recovery=visible&&pane==='recovery';
     const primary=training?'training':recovery?'recovery':visible?'data':'map';
-    const title=activeRecording?'训练中':visible?({log:'训练',plan:'训练',data:'数据',history:'训练历史',measurements:'身体数据',health:'健康数据',recovery:'恢复'}[pane]||'训练'):'器械地图';
+    const title=activeRecording?'训练中':visible?({log:'训练',plan:'训练',data:'数据',history:'训练历史',measurements:'身体数据',health:'健康数据',recovery:'身体状态'}[pane]||'训练'):'器械地图';
     return {visible,recording:activeRecording,training,primary,title,back:!visible,selectedTab:training||!visible?'view-journal':recovery?'view-recovery':'view-data'};
   }
   const macroIds=['energy','protein','carb','fat'];
@@ -7183,11 +7181,10 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
         <p id="journal-empty-log" class="journal-empty">选一个动作，就能开始记组。</p>
       </section>
       <section id="journal-data-panel" class="journal-data" aria-label="数据" hidden>
-        <details class="easy-week" id="journal-week-report" open><summary>训练趋势</summary><div class="easy-report-filters"><label for="journal-report-range">时间范围</label><select id="journal-report-range"><option value="week">本周</option><option value="previous">上周</option><option value="30">近30天</option><option value="90">近90天</option><option value="all">全部</option><option value="custom">自选日期</option></select><div id="journal-report-custom" hidden><label>开始<input type="date" id="journal-report-start"></label><label>结束<input type="date" id="journal-report-end"></label></div></div><div id="journal-week-report-content"></div></details>
         <div id="journal-data-overview" class="easy-week-grid" aria-label="训练概览"></div>
+        <details class="easy-week" id="journal-week-report" open><summary>训练统计</summary><div class="easy-report-filters"><label for="journal-report-range">时间范围</label><select id="journal-report-range"><option value="week">本周</option><option value="previous">上周</option><option value="30">近30天</option><option value="90">近90天</option><option value="all">全部</option><option value="custom">自选日期</option></select><div id="journal-report-custom" hidden><label>开始<input type="date" id="journal-report-start"></label><label>结束<input type="date" id="journal-report-end"></label></div></div><div id="journal-week-report-content"></div></details>
         <section class="ep-data-section" id="ep-body-summary"><button type="button" class="ep-data-heading" id="ep-body-open">身体数据<span class="journal-history-meta">查看详情</span></button><div id="ep-body-metrics" class="ep-data-metrics"></div><canvas id="ep-body-trend" role="img" aria-label="近期体重趋势" hidden></canvas><p id="ep-body-source" class="journal-history-meta"></p><div id="ep-body-health-metrics" class="ep-data-metrics" hidden></div></section>
         <details id="journal-health-insights"><summary>健康数据</summary><div id="health-data-date-row" class="health-date-line"><label for="health-data-date">补录日期</label><input type="date" id="health-data-date"><button id="health-data-today" class="journal-quiet" type="button">今天</button></div><p id="health-data-feedback" class="journal-history-meta" role="status"></p></details>
-        <section class="ep-data-section ep-recovery-summary" id="ep-recovery-summary"><div><h3>肌群恢复</h3><p id="ep-recovery-label" class="journal-history-meta" aria-live="polite">暂无近期训练可供估算</p></div><button type="button" class="journal-quiet ep-recovery-trigger" id="journal-open-recovery-data" aria-controls="easy-recovery-dialog">查看详情</button></section>
         <button type="button" class="journal-open-history" id="journal-open-history"><span><strong>训练历史</strong><small>按日期查看训练日历和每组记录</small></span><span aria-hidden="true">›</span></button>
       </section>
       <section id="journal-history-panel" class="journal-card journal-history" aria-labelledby="journal-history-heading" hidden>
@@ -8739,34 +8736,6 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
       if(!writeConvenience(dailyTargetKey(profileId,journalDate,goal.id),target)){feedback('加组目标未能保存。',true);return;}
       if(open)chooseMovement(id,point||undefined);else renderLog();
     }
-    const warmupTemplates = {
-      upper: [
-        ['泡沫轴·上背／胸侧', '30秒／每侧20秒'],
-        ['弹力带·站姿划船', '15–20次'],
-        ['首个动作·轻重量', '1–2组'],
-      ],
-      lower: [
-        ['泡沫轴·臀腿肌群', '每侧30秒'],
-        ['徒手深蹲／髋铰链', '10–12次'],
-        ['首个动作·轻重量', '1–2组'],
-      ],
-      full: [
-        ['泡沫轴·重点肌群', '每部位30秒'],
-        ['动态关节活动', '10–12次'],
-        ['首个动作·轻重量', '1–2组'],
-      ],
-    };
-    function renderWarmup(day){
-      const box=get('warmup');box.hidden=Boolean(day.isFreeDay||backfillMode||journalDate!==localDate()||movementId||sportContext||!canRecord());if(box.hidden)return;
-      const descriptor=[day.title,day.category,...(day.moves||[]).map(m=>m.name)].join(' ');
-      const lower=/臀|腿|倒蹬|提踵|深蹲|硬拉/.test(descriptor),upper=/胸|背|肩|臂|卧推|划船|下拉/.test(descriptor);
-      const kind=upper&&!lower?'upper':lower&&!upper?'lower':'full';
-      const key=JSON.stringify([profileId,journalDate]),started=todaySets().length>0;
-      if(box.dataset.key!==key||box.dataset.started!==String(started)){box.dataset.key=key;box.dataset.started=String(started);box.open=false;}
-      const rows=warmupTemplates[kind].map(([move,dose])=>{const li=node('li','ep-warmup-row');li.append(node('span',null,move),node('small',null,dose));return li;});
-      get('warmup-list').replaceChildren(...rows);
-    }
-
     function renderPlanBanner() {
       const banner = get('plan-banner');
       if (!banner) return;
@@ -8777,13 +8746,12 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
       banner.replaceChildren();delete banner.dataset.presentation;
       const profile = person();
       if (!profile || !canRecord()) {
-        get('today-title').hidden=true;get('warmup').hidden=true;
+        get('today-title').hidden=true;
         banner.hidden = true;
         return;
       }
       const dow = GymPlans.weekdayNumber(journalDate);
       const dayPlan = executionPlan(profile.id,journalDate);
-      renderWarmup(dayPlan);
       banner.hidden = false;
       if(dayPlan.appliedSource&&!movementId&&!backfillMode){const b=node('button','journal-quiet ep-applied-plan','已应用 '+GymPlans.dayNames[GymPlans.weekdayNumber(dayPlan.appliedSource)]+'课表 · 恢复今日原课表');b.type='button';b.dataset.clearApplied='1';banner.append(b);}
       const plannedMoves=dayPlan.isFreeDay?[]:(dayPlan.moves||[]);
@@ -9505,7 +9473,6 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
     get('show-data').addEventListener('click',()=>{if(pane!=='data'){showPane('data');render();}});
     get('show-recovery').addEventListener('click',()=>{if(pane!=='recovery'){showPane('recovery');render();}});
     get('open-history').addEventListener('click',()=>get('show-history').click());
-    get('open-recovery-data').addEventListener('click',()=>get('show-recovery').click());
     get('back-data').addEventListener('click',()=>get('show-data').click());
     controls['show-history'].addEventListener('click', () => {
       if (pane === 'history') return;
@@ -13163,6 +13130,7 @@ const femaleBackPaths = [
   }
   function muscle(id){return state.result?.muscles?.[id]||null;}
   function svgNode(tag){return document.createElementNS(NS,tag);}
+  function stateLabel(item){const s=item?.status;return s==='rest'?'需要更多恢复':s==='recovering'?'正在恢复':s==='ready'?'状态平稳':'暂无近期记录';}
   function selectMuscle(id){
     if(!Object.hasOwn(config,id))return;
     const restoreMapFocus=maps.find(map=>map.contains(document.activeElement));
@@ -13196,7 +13164,7 @@ const femaleBackPaths = [
         group.setAttribute('role','button');
         group.setAttribute('tabindex','0');
         group.setAttribute('aria-pressed',String(state.selected===part.slug));
-        group.setAttribute('aria-label',config[part.slug].name+'，'+(item?.statusLabel||'暂无近期记录'));
+        group.setAttribute('aria-label',config[part.slug].name+'，'+stateLabel(item));
       }else group.classList.add('easy-recovery-anatomy');
       for(const d of [...(part.common||[]),...(part.left||[]),...(part.right||[])]){
         const path=svgNode('path');
@@ -13217,8 +13185,7 @@ const femaleBackPaths = [
       return av-bv||(a?.name||'').localeCompare(b?.name||'');
     });
     let known=0;const attention=rows.filter(item=>item.status==='rest'||item.status==='recovering');
-    $('easy-recovery-summary').textContent=attention.length?attention.map(item=>item.name).slice(0,3).join('、')+'仍在恢复':rows.some(item=>item.recovery!=null)?'近期已记录肌群达到参考线':'暂无近期训练可供估算';
-    $('ep-recovery-label').textContent=attention.length?attention.map(item=>item.name).slice(0,2).join('、')+'仍在恢复':rows.some(item=>item.recovery!=null)?'近期已记录肌群可考虑安排':'暂无近期训练可供估算';
+    $('easy-recovery-summary').textContent=attention.length?attention.map(item=>item.name).slice(0,3).join('、')+' 需要更多恢复':rows.some(item=>item.recovery!=null)?'肌群状态平稳，可按计划训练':'暂无近期训练可供估算';
     for(const item of rows){
       if(item?.recovery!=null)known++;
       const button=document.createElement('button');
@@ -13227,17 +13194,17 @@ const femaleBackPaths = [
       const main=document.createElement('span');main.className='easy-recovery-row-main';
       const name=document.createElement('strong');name.textContent=item.name;
       const detail=document.createElement('small');
-      detail.textContent=item.recovery==null?'暂无近期记录':item.statusLabel;
+      detail.textContent=stateLabel(item);
       main.append(name,detail);button.append(main);(item.status==='rest'||item.status==='recovering'?list:other).append(button);
     }
-    $('easy-recovery-ready-count').textContent=known?attention.length+' 个待恢复':'暂无近期记录';
+    $('easy-recovery-ready-count').textContent=known?attention.length+' 个需要更多恢复':'暂无近期记录';
   }
   const stimulusList=document.createElement('div');stimulusList.className='easy-recovery-stimuli';
   $('easy-recovery-detail-meta').after(stimulusList);
   function renderDetail(){
     const item=muscle(state.selected),cfg=config[state.selected];
     $('easy-recovery-detail-name').textContent=cfg?.name||'选择肌群';
-    $('easy-recovery-detail-status').textContent=item?.recovery==null?'暂无近期可识别刺激':item.statusLabel;
+    $('easy-recovery-detail-status').textContent=item?.recovery==null?'暂无近期可识别刺激':stateLabel(item);
     const history=item?.stimulusHistory||[];
     $('easy-recovery-detail-meta').textContent=history.length?'近期训练刺激 · 近 10 天':'暂无可识别的近期训练刺激，不代表已经恢复。';
     stimulusList.replaceChildren();stimulusList.hidden=!history.length;
@@ -13293,7 +13260,6 @@ const femaleBackPaths = [
       feedback.textContent='已记录体感，恢复估算已更新。';
     }else feedback.textContent='校准未保存，请确认训练人状态后重试。';
   }
-  $('easy-recovery-close').addEventListener('click',()=>$('view-data').click());
   panel.querySelectorAll('[data-recovery-gender]').forEach(button=>button.addEventListener('click',()=>{
     state.gender=button.dataset.recoveryGender;renderControls();renderMap();
   }));

@@ -16,6 +16,7 @@
   }
   function muscle(id){return state.result?.muscles?.[id]||null;}
   function svgNode(tag){return document.createElementNS(NS,tag);}
+  function stateLabel(item){const s=item?.status;return s==='rest'?'需要更多恢复':s==='recovering'?'正在恢复':s==='ready'?'状态平稳':'暂无近期记录';}
   function selectMuscle(id){
     if(!Object.hasOwn(config,id))return;
     const restoreMapFocus=maps.find(map=>map.contains(document.activeElement));
@@ -49,7 +50,7 @@
         group.setAttribute('role','button');
         group.setAttribute('tabindex','0');
         group.setAttribute('aria-pressed',String(state.selected===part.slug));
-        group.setAttribute('aria-label',config[part.slug].name+'，'+(item?.statusLabel||'暂无近期记录'));
+        group.setAttribute('aria-label',config[part.slug].name+'，'+stateLabel(item));
       }else group.classList.add('easy-recovery-anatomy');
       for(const d of [...(part.common||[]),...(part.left||[]),...(part.right||[])]){
         const path=svgNode('path');
@@ -70,8 +71,7 @@
       return av-bv||(a?.name||'').localeCompare(b?.name||'');
     });
     let known=0;const attention=rows.filter(item=>item.status==='rest'||item.status==='recovering');
-    $('easy-recovery-summary').textContent=attention.length?attention.map(item=>item.name).slice(0,3).join('、')+'仍在恢复':rows.some(item=>item.recovery!=null)?'近期已记录肌群达到参考线':'暂无近期训练可供估算';
-    $('ep-recovery-label').textContent=attention.length?attention.map(item=>item.name).slice(0,2).join('、')+'仍在恢复':rows.some(item=>item.recovery!=null)?'近期已记录肌群可考虑安排':'暂无近期训练可供估算';
+    $('easy-recovery-summary').textContent=attention.length?attention.map(item=>item.name).slice(0,3).join('、')+' 需要更多恢复':rows.some(item=>item.recovery!=null)?'肌群状态平稳，可按计划训练':'暂无近期训练可供估算';
     for(const item of rows){
       if(item?.recovery!=null)known++;
       const button=document.createElement('button');
@@ -80,17 +80,17 @@
       const main=document.createElement('span');main.className='easy-recovery-row-main';
       const name=document.createElement('strong');name.textContent=item.name;
       const detail=document.createElement('small');
-      detail.textContent=item.recovery==null?'暂无近期记录':item.statusLabel;
+      detail.textContent=stateLabel(item);
       main.append(name,detail);button.append(main);(item.status==='rest'||item.status==='recovering'?list:other).append(button);
     }
-    $('easy-recovery-ready-count').textContent=known?attention.length+' 个待恢复':'暂无近期记录';
+    $('easy-recovery-ready-count').textContent=known?attention.length+' 个需要更多恢复':'暂无近期记录';
   }
   const stimulusList=document.createElement('div');stimulusList.className='easy-recovery-stimuli';
   $('easy-recovery-detail-meta').after(stimulusList);
   function renderDetail(){
     const item=muscle(state.selected),cfg=config[state.selected];
     $('easy-recovery-detail-name').textContent=cfg?.name||'选择肌群';
-    $('easy-recovery-detail-status').textContent=item?.recovery==null?'暂无近期可识别刺激':item.statusLabel;
+    $('easy-recovery-detail-status').textContent=item?.recovery==null?'暂无近期可识别刺激':stateLabel(item);
     const history=item?.stimulusHistory||[];
     $('easy-recovery-detail-meta').textContent=history.length?'近期训练刺激 · 近 10 天':'暂无可识别的近期训练刺激，不代表已经恢复。';
     stimulusList.replaceChildren();stimulusList.hidden=!history.length;
@@ -146,7 +146,6 @@
       feedback.textContent='已记录体感，恢复估算已更新。';
     }else feedback.textContent='校准未保存，请确认训练人状态后重试。';
   }
-  $('easy-recovery-close').addEventListener('click',()=>$('view-data').click());
   panel.querySelectorAll('[data-recovery-gender]').forEach(button=>button.addEventListener('click',()=>{
     state.gender=button.dataset.recoveryGender;renderControls();renderMap();
   }));

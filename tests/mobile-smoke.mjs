@@ -102,9 +102,9 @@ try{
  await page.screenshot({path:'test-artifacts/pr85-review/data-360.png'});
  assert.equal(await page.locator('#easy-settings-dialog #measure-device-bind-form').count(),0);
  assert.equal(await page.locator('#journal-measurements #measure-device-bind-form').count(),1);
- assert.equal(await page.locator('#ep-recovery-summary button').count(),1);
+ assert.equal(await page.locator('#ep-recovery-summary').count(),0,'recovery is a top-level page; no duplicate entry on the data page');
  assert.equal(await page.locator('#journal-open-recovery').count(),0,'training page has no duplicate recovery entry');
- assert.equal(await el('journal-open-recovery-data').count(),1,'data page has one recovery detail route');
+ assert.equal(await el('journal-open-recovery-data').count(),0,'recovery is reached from the bottom tab, not a data-page entry');
  // Xiaomi health: a stalled fetch or response body must release binding controls.
  await el('ep-body-open').click();
  await el('measure-device-bind-form').waitFor({state:'visible'});
@@ -143,15 +143,15 @@ try{
  await el('measure-back-data').click();
  await el('view-data').click();
 
- await el('journal-open-recovery-data').click();
+ await el('view-recovery').click();
  await el('easy-recovery-dialog').waitFor({state:'visible'});
   assert.equal(await el('view-recovery').getAttribute('aria-pressed'),'true');
  assert.equal(await el('easy-recovery-dialog').getAttribute('data-profile-id'),'fixture-a');
  const chestRow=page.locator('#easy-recovery-dialog button[data-muscle="chest"]');
  assert.equal(await chestRow.count(),1);
- assert.match(await chestRow.textContent(),/优先恢复|恢复中|可考虑安排/,'one recorded set must produce a known estimate, even if already ready');
+ assert.match(await chestRow.textContent(),/需要更多恢复|正在恢复|状态平稳/,'one recorded set must produce a known estimate, even if already ready');
  const chestStatus=await chestRow.locator('small').textContent();
- assert.equal(await page.locator('#easy-recovery-list button[data-muscle="chest"]').count(),chestStatus==='可考虑安排'?0:1,'only outstanding muscles belong in the priority list');
+ assert.equal(await page.locator('#easy-recovery-list button[data-muscle="chest"]').count(),chestStatus==='状态平稳'?0:1,'only outstanding muscles belong in the priority list');
  const chestShape=page.locator('#easy-recovery-map g[data-muscle="chest"]');
  assert.equal(await chestShape.count(),1,'front view must render a selectable chest region');
  await chestShape.focus();
@@ -162,7 +162,7 @@ try{
  await el('journal-scroll').evaluate(d=>{d.scrollTop=0;});
  await page.screenshot({path:'test-artifacts/pr85-review/recovery-360.png'});
  assert.equal(await page.locator('#easy-recovery-dialog').getByText(/小时|预计约/).count(),0);
- await el('easy-recovery-close').click();
+ await el('view-data').click();
  await openSettings(page);
  await selectValue(page,'easy-recovery-model','female');
  await el('easy-close-settings').click();
@@ -178,7 +178,7 @@ try{
    return Array.isArray(values[key])&&values[key].length===1;
  });
  assert.equal(calibrationSaved,true,'recovery calibration must be saved only for the active profile');
- await el('easy-recovery-close').click();
+ await el('view-data').click();
  await choosePerson(page,'fixture-b');
  await el('view-recovery').click();
  await el('easy-recovery-dialog').waitFor({state:'visible'});
@@ -186,7 +186,7 @@ try{
  assert.equal(await page.locator('#easy-recovery-list button[data-muscle="chest"]').count(),0,'another profile must not inherit outstanding recovery');
  assert.match(await page.locator('#easy-recovery-other-list button[data-muscle="chest"] small').textContent(),/暂无近期记录/,'another profile has no estimate');
  assert.match(await el('easy-recovery-map').getAttribute('aria-label'),/男性/,'model preference must be scoped to profile');
- await el('easy-recovery-close').click();
+ await el('view-data').click();
  await el('view-journal').click();
  assert.equal(await el('journal-reps').inputValue(),'12');
  assert.equal(await el('journal-rest').count(),0);

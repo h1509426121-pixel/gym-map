@@ -8,7 +8,7 @@ const html=read('dist/index.html');
 test('one offline icon family, known roles and locked navigation shapes',()=>{
  assert.equal(Icons.version,'0.456.0');
  assert.deepEqual(Icons.sizes,{detail:16,action:20,nav:24});
- assert.equal(Object.keys(Icons.paths).length,30);
+ assert.equal(Object.keys(Icons.paths).length,31);
  assert.equal(Icons.paths.utensils,'<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" /><path d="M7 2v20" /><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" />');
  assert.equal(Icons.paths['chart-no-axes-column-increasing'],'<line x1="12" x2="12" y1="20" y2="10" /><line x1="18" x2="18" y1="20" y2="4" /><line x1="6" x2="6" y1="20" y2="16" />');
  assert.equal(Icons.paths.training,'<rect x="4" y="5.5" width="4" height="13" rx="1.7" /><rect x="16" y="5.5" width="4" height="13" rx="1.7" /><path d="M8 12h8M2 12h2M20 12h2" />');
