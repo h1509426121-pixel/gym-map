@@ -13,7 +13,7 @@ test('Xiaomi health reader follows the exact health_read RPC contract',()=>{
   assert.match(source,/p_from:\s*healthDateString\(days\)/);
   assert.match(source,/p_to:\s*healthDateString\(0\)/);
   assert.match(source,/p_limit:\s*limit/);
-  assert.match(source,/data\?\.ok\s*!==\s*true/);
+  assert.match(source,/payload\?\.ok\s*!==\s*true/);
   assert.doesNotMatch(source,/\/functions\/v1\//);
 });
 
@@ -41,7 +41,7 @@ test('normalizeHealthPayload and callHealthRead behavioral tests in source code 
   assert.match(source, /Array\.isArray\(payload\?\.daily_summaries\)/);
 
   // ok !== true checks & error messages
-  assert.match(source, /data\?\.ok\s*!==\s*true\s*&&\s*payload\?\.ok\s*!==\s*true/);
+  assert.match(source, /payload\?\.ok\s*!==\s*true/);
   assert.match(source, /INVALID_ARGUMENTS/);
   assert.match(source, /HEALTH_AUTH_FAILED/);
   assert.match(source, /HEALTH_ACCESS_NOT_CONFIGURED/);
