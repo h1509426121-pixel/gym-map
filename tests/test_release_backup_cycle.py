@@ -122,6 +122,14 @@ class ProductionGateChecks(unittest.TestCase):
         self.assertEqual(CYCLE.cycle("production", options), 4)
         self.assertFalse((target / ".easy-pro-run-log.jsonl").exists())
 
+    def test_non_numeric_free_space_setting_is_refused(self):
+        target = self.root / "target"
+        target.mkdir()
+        (target / ".easy-pro-backup-target").touch()
+        os.environ["EASY_BACKUP_MIN_FREE_MB"] = "abc"
+        with self.assertRaises(CYCLE.CycleError):
+            CYCLE.check_target(target, CYCLE.ROOT, True)
+
     def test_lock_conflict_reports_already_running(self):
         target = self.root / "target"
         target.mkdir()

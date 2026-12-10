@@ -119,7 +119,10 @@ def check_target(target, repo, allow_same_device, cloud_staging=False):
         print("backup target write probe failed: " + detail(exc), file=sys.stderr)
         raise CycleError(4, "backup target is not writable")
     free_mb = shutil.disk_usage(target).free // (1024 * 1024)
-    minimum = int(os.environ.get("EASY_BACKUP_MIN_FREE_MB", "512"))
+    try:
+        minimum = int(os.environ.get("EASY_BACKUP_MIN_FREE_MB", "512"))
+    except ValueError:
+        raise CycleError(4, "EASY_BACKUP_MIN_FREE_MB must be an integer")
     if free_mb < minimum:
         raise CycleError(4, "backup target has less than %d MB free" % minimum)
     return target, free_mb
@@ -356,7 +359,10 @@ def cycle(mode, options):
             prune = subprocess.run(
                 [sys.executable, str(HERE / "prune-backups.py"), "--target", str(target), "--apply"],
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-            retention = json.loads(prune.stdout) if prune.stdout.strip() else {"result": "failed"}
+            try:
+                retention = json.loads(prune.stdout) if prune.stdout.strip() else {"result": "failed"}
+            except ValueError:
+                retention = {"result": "failed"}
             if prune.returncode:
                 print("retention failed: " + detail(retention.get("error", "unknown")), file=sys.stderr)
                 raise CycleError(1, "retention failed")
