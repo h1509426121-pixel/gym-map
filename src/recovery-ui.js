@@ -71,7 +71,7 @@
     });
     let known=0;const attention=rows.filter(item=>item.status==='rest'||item.status==='recovering');
     $('easy-recovery-summary').textContent=attention.length?attention.map(item=>item.name).slice(0,3).join('、')+'仍在恢复':rows.some(item=>item.recovery!=null)?'近期已记录肌群达到参考线':'暂无近期训练可供估算';
-    $('ep-recovery-label').textContent=attention.length?attention.map(item=>item.name).slice(0,2).join('、')+'仍在恢复':'肌群恢复';
+    $('ep-recovery-label').textContent=attention.length?attention.map(item=>item.name).slice(0,2).join('、')+'仍在恢复':rows.some(item=>item.recovery!=null)?'近期已记录肌群可考虑安排':'暂无近期训练可供估算';
     for(const item of rows){
       if(item?.recovery!=null)known++;
       const button=document.createElement('button');
