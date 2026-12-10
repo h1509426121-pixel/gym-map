@@ -109,6 +109,10 @@ jobs:
           mkdir -p test-artifacts
           node tests/isolated/account-entry.browser.mjs | tee test-artifacts/account-entry.log
           node tests/isolated/account-e2e.browser.mjs | tee test-artifacts/account-e2e.log
+      - name: Account health and offline cache isolation
+        if: steps.proof.outputs.reuse != 'true'
+        timeout-minutes: 2
+        run: node tests/isolated/health-account.browser.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always() && steps.browser_setup.outcome == 'success'
         with:

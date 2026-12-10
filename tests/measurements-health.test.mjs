@@ -17,7 +17,7 @@ test('Xiaomi health reader follows the exact health_read RPC contract',()=>{
   assert.doesNotMatch(source,/\/functions\/v1\//);
 });
 
-test('device mode exposes all requested metrics and persists an independently bound code',()=>{
+test('device mode preserves the metrics and legacy binding outside account mode',()=>{
   assert.match(source,/persistCode:\s*true/);
   for(const field of ['weight_kg','body_fat_pct','skeletal_muscle_mass_kg','muscle_mass_kg','sleep_minutes','sleep_deep_minutes','sleep_light_minutes','sleep_score','resting_hr_bpm']){
     assert.ok(source.includes(field),'missing field '+field);
@@ -26,10 +26,31 @@ test('device mode exposes all requested metrics and persists an independently bo
   assert.match(source,/localStorage\.removeItem\(scoped\(healthKeys\.syncCode\)\)/);
   assert.match(source,/localStorage\.removeItem\(scoped\(healthKeys\.cache\)\)/);
   assert.match(source,/healthOwner === actor\(\)/);
-  assert.match(source,/cached\?\.owner === healthOwner/);
-  assert.match(source,/epoch!==healthEpoch/);
+  assert.match(source,/cached\?\.owner !== healthOwner/);
+  assert.match(source,/epoch === healthEpoch/);
   assert.match(source,/<canvas\b/);
   assert.match(source,/healthCacheAvailable/);
   // Health binding, cache and local records must resolve through the account scope.
   assert.match(source,/const scoped = k => \(window\.EasyAccountScope/);
+});
+
+test('normalizeHealthPayload and callHealthRead behavioral tests in source code contract', () => {
+  // Array wrapping & object normalization
+  assert.match(source, /Array\.isArray\(raw\)\s*\?\s*raw\[0\]\s*:\s*raw/);
+  assert.match(source, /Array\.isArray\(payload\?\.body_measurements\)/);
+  assert.match(source, /Array\.isArray\(payload\?\.daily_summaries\)/);
+
+  // ok !== true checks & error messages
+  assert.match(source, /data\?\.ok\s*!==\s*true\s*&&\s*payload\?\.ok\s*!==\s*true/);
+  assert.match(source, /INVALID_ARGUMENTS/);
+  assert.match(source, /HEALTH_AUTH_FAILED/);
+  assert.match(source, /HEALTH_ACCESS_NOT_CONFIGURED/);
+
+  // HTTP error handling
+  assert.match(source, /if\s*\(!resp\.ok\)\s*throw\s*new\s*Error/);
+
+  // Cache pollution protection & owner verification
+  assert.match(source, /cached\?\.owner\s*!==\s*healthOwner/);
+  assert.match(source, /healthOwner\s*===\s*actor\(\)/);
+  assert.match(source, /localStorage\.removeItem\(scoped\(healthKeys\.cache\)\)/);
 });

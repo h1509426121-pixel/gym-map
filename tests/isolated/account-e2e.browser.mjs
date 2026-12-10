@@ -117,7 +117,8 @@ try{
       }
       if(method==='easy_v2_health_read'){
         if(Object.keys(body).some(key=>!['p_from','p_to','p_limit'].includes(key)))return json(route,400,{code:'22023',message:'INVALID_ARGUMENT'});
-        return json(route,200,{owner_id:account.id,items:[{day:'2026-12-01',weight:70}]});
+        return json(route,200,{ok:true,owner_id:account.id,
+          body_measurements:[{measured_at:new Date().toISOString(),weight_kg:account===A?70:80}],daily_summaries:[]});
       }
       return json(route,404,{message:'unknown rpc'});
     }
@@ -169,7 +170,9 @@ try{
   const accessOwner=await page.evaluate(()=>window.EasyAccountAccess.current().owner);
   check('the shared account interface exposes the verified owner',accessOwner===A.id.toLowerCase(),String(accessOwner));
   const healthRead=await page.evaluate(()=>window.EasyAccountAccess.readHealth({p_from:'2026-12-01',p_to:'2026-12-02',p_limit:10}).then(r=>r,null));
-  check('health read reuses the verified session without extra credentials',healthRead?.items?.[0]?.weight===70,JSON.stringify(healthRead));
+  check('health read reuses the verified session without extra credentials',healthRead?.body_measurements?.[0]?.weight_kg===70,JSON.stringify(healthRead));
+  check('the built app automatically shows the signed-in account health data',await waitFor(async()=>await page.locator('#measure-device-weight').textContent()==='70'));
+  check('formal account mode removes the legacy binding controls',await page.locator('#measure-device-bind-form,#measure-device-unbind').count()===0);
   check('health read rejects a malformed range',await page.evaluate(()=>window.EasyAccountAccess.readHealth({p_from:'x',p_to:'y',p_limit:10}).then(()=>false,()=>true)));
 
   await recordSet(42.5,8);
@@ -254,6 +257,7 @@ try{
     await new Promise(r=>setTimeout(r,250));
   }
   check('switch adopts the target account',switched,`${Date.now()-switchStart}ms owners=`+JSON.stringify([...new Set(seenOwners)]));
+  check('the built app switches to the target account health data',await waitFor(async()=>await page.locator('#measure-device-weight').textContent()==='80'));
   check('the shared interface notifies the account switch',await page.evaluate(id=>(window.__accessChanges||[]).includes(id),B.id.toLowerCase()),JSON.stringify(await page.evaluate(()=>({changes:window.__accessChanges,now:window.EasyAccountAccess.current()}))));
   await page.locator('#easy-close-settings').click().catch(()=>{});
   const bHistory=await waitFor(async()=>{const d=await localData(B);return d?.sets?.some(s=>s.id===`history-${B.id}`);},15000);
