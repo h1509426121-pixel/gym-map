@@ -43,9 +43,76 @@
 | 9 | 原有手动身体记录与训练正常 | 未验证 |
 | 10 | 自动化方案可实际运行 | **未完成** |
 
+## 三点五、数据来源核查结论（本轮，已核实）
+
+### 推荐方案：`mifit`（PyPI 0.4.0，github.com/Jenwein/mifit，MIT）
+
+**认证**：终端二维码 → 用小米运动健康 App 扫码授权。**密码不经过该工具**。
+会话存 `~/.mifit/session.json`；401 时用 passToken 自动续期一次并重试。
+passToken 是账户级凭证，等同密码，必须按密码保管。
+
+**区域**：全部验证基于**一个中国区（UTC+8）真实账户**，与 App 显示值逐项比对。
+其他区域已路由但未验证。
+
+**已与 App 核验的字段**（可直接使用）：
+
+| 需求 | 状态 |
+|---|---|
+| 体重 + 测量时间 | ✅ 已核验（`weight`） |
+| BMI | ✅ 已核验 |
+| 睡眠时长 + 分期（深睡/浅睡） | ✅ 已核验（`sleep`，含阶段时间线） |
+| 静息心率 | ✅ 已核验（`heart_rate_daily`） |
+| 每日步数 | ✅ 已核验（`steps`） |
+| 血氧、压力、卡路里、运动记录 | ✅ 已核验 |
+
+**关键缺口——未能核验，仅存在于 raw 层**：
+
+| 需求 | 状态 |
+|---|---|
+| **体脂率** | ⚠️ 仅 raw，**未与 App 核对** |
+| **骨骼肌量** | ⚠️ 仅 raw，**未与 App 核对** |
+| **肌肉量** | ⚠️ 仅 raw，**未与 App 核对** |
+| 睡眠评分 | ⚠️ 仅 raw（`sleep_score`），未核验 |
+| REM 阶段 | ⚠️ 作者设备无 REM 数据 |
+
+原文明确：*`weight` | weight entries: time, weight, BMI (**body composition in `raw` only**) | yes; **body composition could not be checked and is in `raw` only***
+
+**这意味着体脂秤 S800 的体成分数据目前没有经过验证的读取路径**，
+必须先用 `mifit raw` 导出原始行、人工比对 App 后才能确定字段名与口径，
+且必须严格区分肌肉量 / 骨骼肌量 / 肌肉率，不得换算。
+
+**运行条件**：Python 3.12+；只读；仅读 App 已同步到小米云端的数据
+（云端同步关闭时缺数据，最新一天可能不完整）；约 1 请求/秒 + 抖动，
+超过 92 天需 `--long`；缺失值为 `None`，不虚构为 0。
+
+### 其他候选（未核实源码，暂不采用）
+
+- `lyizhuo/mi-fitness-mcp-cn`：声称含体成分（体重/BMI/体脂/肌肉量），逆向 RC4+签名
+- `shkyyy18/mi_fitness_data_bridge`：需 user_id + passToken，AGPL-3.0
+- `Tyleraltight/mi-health-mcp`：Cloudflare Workers，聚合日报接口
+- `aestilog/mi-health-mcp`：基于上述，MIT
+
+### 排除项
+
+- Android Health Connect：需确认小米运动健康是否写入 Health Connect，未核实
+- MiFit-Hack-API：需 root + mitmproxy 抓包，维护成本高且需安装代理证书
+- 官方公开 API：**不存在**（小米未向个人开放）
+
 ## 四、下一步（按顺序）
 
-**第一：确认真实数据获取方案（阻塞 #1、#2）**
+**第一：完成最小真实读取验证（阻塞 #1、#2，需本人一次扫码）**
+
+```
+pip install mifit
+mifit login          # 终端二维码，用小米运动健康 App 扫码
+mifit weight --from 2026-11-01 --to 2026-12-10 --json weight.json
+mifit sleep  --from 2026-12-01 --to 2026-12-10 --json sleep.json
+mifit raw weight --from 2026-12-01 --to 2026-12-10   # 检查体成分原始字段
+```
+
+验证点：数值与 App 一致、时间与单位一致、缺失为 null。
+
+**第二（已完成的方案核查，见上）**
 
 需要研究并**核查实际源码与维护状态**，不能只看 README 或星标：
 1. 小米官方接口/数据授权能力
