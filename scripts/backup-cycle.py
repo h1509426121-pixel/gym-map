@@ -60,7 +60,7 @@ def redacted(reason):
 
 def detail(text):
     line = redacted(text)
-    for prefix in (str(Path.home()), "/Volumes/", "/private/", "/tmp/"):
+    for prefix in (str(Path.home()), "/Users/", "/home/", "/Volumes/", "/private/", "/tmp/"):
         line = line.replace(prefix, "<path>/")
     return line
 
@@ -163,14 +163,6 @@ def acquire_lock(target):
     return handle
 
 
-def newest_package(target):
-    candidates = sorted((p for p in Path(target).iterdir() if p.name.startswith("easy-pro-")),
-                        key=lambda p: p.name, reverse=True)
-    if not candidates:
-        raise CycleError(1, "writer produced no published package")
-    return candidates[0]
-
-
 def published_names(target):
     return {p.name for p in Path(target).iterdir() if p.name.startswith("easy-pro-")}
 
@@ -182,7 +174,9 @@ def new_package(target, before):
         raise CycleError(1, "writer did not publish a new package")
     if len(created) > 1:
         raise CycleError(1, "writer published more than one package in this cycle")
-    return newest_package(target)
+    # Verify the package produced by this cycle, even if an older directory has
+    # a future timestamp from a clock change.
+    return created[0]
 
 
 def run_writer(timeout):
