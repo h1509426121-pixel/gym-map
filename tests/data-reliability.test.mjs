@@ -104,6 +104,18 @@ test('account restore refuses a backup whose owner differs from the caller',()=>
   assert.throws(()=>core.planDeviceRestore(text,()=>null,OWNER_B),/另一账户/);
   assert.throws(()=>core.planDeviceRestore(text,()=>null,null),/另一账户/);
 });
+test('the write path enforces the caller owner before restoring anything',()=>{
+  const text=core.collectDeviceBackup(storeOf(mixed),'3.8.49',OWNER_A);
+  const storage={getItem:()=>null,setItem(){}};
+  assert.throws(()=>core.applyDeviceRestore(text,storage,new Map(),OWNER_B),/另一账户/);
+  assert.throws(()=>core.applyDeviceRestore(text,storage,new Map()),/另一账户/);
+});
+test('account-mode restore never writes legacy shared private keys',()=>{
+  const legacy=JSON.stringify({format:'easy-pro-device-backup',version:1,values:{'gym-map-training-v1':'LEGACY-PRIVATE','easy-pro-theme':'dark'}});
+  const plan=core.planDeviceRestore(legacy,()=>null,OWNER_A);
+  assert.ok(!plan.changes.has('gym-map-training-v1'),'legacy shared training data must not enter an account');
+  assert.equal(plan.changes.get('easy-pro-theme'),'dark');
+});
 
 // Snapshot records carry an owner; a run that outlives an account switch is discarded.
 test('snapshot list is filtered by owner and never returns another account',()=>{

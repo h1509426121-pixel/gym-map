@@ -145,7 +145,7 @@
       if(!p.changes.size){$('easy-restore-status').textContent=describeRestore(p);$('easy-restore-apply').hidden=true;return;}
       if(!await window.EasyInteraction.confirm('仅恢复缺失的本机项目？请先保存正在编辑的内容。'))return;
       if(restoreSource!==source)return;
-      window.GymRecordCore.applyDeviceRestore(source,localStorage,p.changes);
+      window.GymRecordCore.applyDeviceRestore(source,localStorage,p.changes,currentOwner());
       $('easy-restore-status').textContent='已补充 '+p.changes.size+' 个存储项目。'+describeRestore(p);
       $('easy-restore-apply').hidden=true;$('easy-restore-reload').hidden=false;restoreSource=null;
     }catch(e){$('easy-restore-status').textContent='恢复未完成：'+e.message;}
