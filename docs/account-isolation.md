@@ -143,3 +143,57 @@
 - 未执行任何生产迁移、权限修改或旧接口关闭。
 - **真实数据库双账户隔离验证尚未通过**：本机无 Docker/Postgres；
   可用 `embedded-postgres` 建立真实 Postgres 隔离环境，但需新增依赖，待决策。
+
+## 9. 迁移 dry-run（只读，2026-12-10）
+
+`easy_private.legacy_profile_claims` 为空，因此**当前可归属行数为 0**，迁移必须等待认领确认。
+
+| kind | 分类 | 行数 |
+|---|---|---|
+| set | 未认领（档案存在但未认领） | 295 |
+| set | 未认领（`self` 遗留档案） | 19 |
+| set | 未认领（墓碑，payload 已清空） | 9 |
+| activity | 未认领（墓碑） | 50 |
+| backup | 未认领（墓碑） | 1 |
+| profile | 待认领 | 4 |
+| movement | 全局（无 profileId） | 2 |
+
+合计 380 行，与 `public.gym_items` 一致。`profile` 行的归属键是 `item_id`，
+`set`/`activity` 等的归属键是 `payload.profileId`，迁移工具按此区分。
+
+## 10. 多档案认领的约束现状
+
+实库确认两处唯一约束都会阻止"一个账户认领多个遗留档案"：
+
+- `accounts_legacy_profile_id_key`: `UNIQUE (legacy_profile_id)`
+- `legacy_profile_claims_owner_id_key`: `UNIQUE (owner_id)`
+
+按已确认的决定（两个同名"何"档案独立保留、禁止按姓名合并），
+若最终确认两者属于同一自然人，则需要**独立增量迁移**解除
+`legacy_profile_claims_owner_id_key`，并保留 `PRIMARY KEY (room_id, legacy_profile_id)`
+以继续防止同一遗留档案被多个账户重复认领。
+
+该增量迁移**未执行**，需随生产授权一并批准，并配套回滚脚本。
+
+## 11. 本轮新增（第二个提交起）
+
+- `src/account/boot.mjs`：账户会话接入——默认关闭的功能开关、epoch 防污染、
+  作用域冻结与生命周期、受保护门禁、退出前未同步保护。
+  修复了一个真实并发缺陷：`restore()`/`login()` 原先不递增 epoch，
+  并发调用时旧结果可覆盖新结果；现已修正并有回归测试。
+- `src/account/migrate.mjs`：迁移规划与核对——仅按显式认领归属、
+  保留原始 ID/payload/日期/墓碑/修订、未确认记录隔离、确定性幂等、
+  摘要与墓碑核对、仅增量回滚。
+- `tests/isolated/`：真实 PostgreSQL 19 隔离验证（19/19 通过）与已部署 DDL 夹具。
+
+## 12. 隔离验证证据
+
+`node tests/isolated/account-isolation.db.mjs` → **19/19 通过**。
+使用真实 PostgreSQL 19 与实际部署的 DDL，仅模拟 Supabase Auth 表面
+（`auth.users` / `auth.sessions` / `auth.uid()` / `auth.jwt()`），
+**不连接生产项目**。覆盖：匿名拒绝、A/B 互相不可见、伪造 `owner_id`/`profileId` 被拒、
+`expected_seq` 冲突不静默覆盖、幂等重放不产生重复、停用/未激活/会话撤销后拒绝、
+直接表访问被拒、管理员需 owner + AAL2 且只返回脱敏与聚合、激活门禁仅 service_role、
+激活失败后阻断重试、停用会撤销会话并写审计。
+
+**这不等同于生产验收**：生产尚无任何账户，真实双账户验证仍需在生产切换授权后执行。
