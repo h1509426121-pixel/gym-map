@@ -69,6 +69,6 @@ test('normalizeHealthPayload and callHealthRead behavioral tests in source code 
   // Cache pollution protection & owner verification
   assert.match(source, /cached\?\.owner\s*===\s*healthOwner/);
   assert.match(source, /healthOwner\s*===\s*actor\(\)/);
-  assert.match(source, /localStorage\.removeItem\(healthKeys\.cache\)/);
+  assert.match(source, /localStorage\.removeItem\(scoped\(healthKeys\.cache\)\)/);
 });
 
