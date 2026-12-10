@@ -33,49 +33,19 @@ class XiaomiSyncBridge:
         print("[XiaomiBridge] Authenticating with Xiaomi Account (China region)...")
         # Placeholder for real oauth flow from mi_fitness_data_bridge / mihealth-api
         # On success, populates self.access_token and self.token_expires_at
-        self.access_token = "mock_xiaomi_token_secured"
+        self.access_token = None  # must come from a real provider; never hardcoded
         self.token_expires_at = time.time() + 3600
         return True
 
-    def fetch_device_data(self, days=7):
-        """
-        Fetches health metrics from Xiaomi Band (sleep, heart rate, steps)
-        and Xiaomi Body Fat Scale (weight, body fat, skeletal muscle).
-        """
-        if not self.access_token or time.time() >= self.token_expires_at:
-            self.authenticate_xiaomi()
+    def fetch_device_data(self, days=90):
+        """No real provider is wired yet.
 
-        print(f"[XiaomiBridge] Fetching past {days} days of health records...")
-        
-        # Desensitized sample payload structure matching Supabase health_read / upsert schema
-        today_str = datetime.now().strftime("%Y-%m-%d")
-        body_measurements = [
-            {
-                "measuredAt": datetime.now().isoformat(),
-                "weight": 70.5,
-                "bodyFatPct": 18.2,
-                "skeletalMuscle": 31.0,
-                "muscleMass": 52.4,
-                "day": today_str
-            }
-        ]
-        daily_summaries = [
-            {
-                "date": today_str,
-                "sleepMin": 450,
-                "sleepDeepMin": 120,
-                "sleepLightMin": 300,
-                "sleepScore": 85,
-                "restingHr": 62,
-                "steps": 8500
-            }
-        ]
-        return {
-            "ok": True,
-            "body_measurements": body_measurements,
-            "daily_summaries": daily_summaries,
-            "last_sync_at": datetime.now().isoformat()
-        }
+        Returning a fabricated payload here previously made a read-only call look
+        like a successful collection. This now fails closed instead.
+        """
+        raise NotImplementedError(
+            "尚未接入真实小米数据源；不得使用模拟数据冒充采集成功。"
+        )
 
     def sync_to_supabase(self, payload):
         """
@@ -85,7 +55,7 @@ class XiaomiSyncBridge:
             print("[XiaomiBridge] Error: HEALTH_PASSWORD not configured. Skipping remote sync.")
             return False
 
-        url = f"{self.supabase_url}/rest/v1/rpc/health_read"
+        url = None  # health_read is read-only and must never be used as a write path
         headers = {
             "apikey": self.supabase_key,
             "Content-Type": "application/json"
