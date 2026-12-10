@@ -1,5 +1,8 @@
 {
   "schema": 1,
-  "state": "free",
-  "nonce": "bootstrap-20261210-pr72"
+  "state": "held",
+  "nonce": "verified-competition-a-pr72",
+  "pr": 72,
+  "head": "6a209d1f341bfa66c6b3c7f4dd17ad9b43ae5919",
+  "base": "6a344cd56309c496000c222e3a86bdb620d6399e"
 }
