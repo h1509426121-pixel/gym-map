@@ -351,7 +351,7 @@ try{
  await el('health-day').fill('2020-01-02');await el('health-day').dispatchEvent('change');
  assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).values.water,waterKey),100);
  assert.equal(await el('health-custom-water').isVisible(),true);
- await switchView(page,'data');
+ await switchView(page,'data');await page.locator('#journal-open-history').click();await page.locator('#journal-history-panel').waitFor({state:'visible'});
  // Legacy and current rows retain access to actions and exports.
  const firstGroup=page.locator('details[data-history-group]').first();if(await firstGroup.count()&&await firstGroup.getAttribute('open')===null)await firstGroup.locator(':scope > summary').click();
  await firstGroup.locator('.journal-history-row-menu').first().locator(':scope > summary').click();
@@ -386,7 +386,7 @@ try{
    assert.equal(await el('journal-backfill-warning').evaluate(e=>e.parentElement.id),'journal','persistent banner belongs outside the content scroller');
    assert.equal(await el('journal-backfill-warning').isVisible(),true);
    await el('easy-training-today').click();assert.equal(await el('journal-backfill-warning').isVisible(),false,'today explicitly clears backfill');
-   await switchView(page,'data');await el('journal-backfill').click();await openSport();assert.equal(await el('journal-sport-name').inputValue(),'');
+   await switchView(page,'data');await page.locator('#journal-open-history').click();await page.locator('#journal-history-panel').waitFor({state:'visible'});await el('journal-backfill').click();await openSport();assert.equal(await el('journal-sport-name').inputValue(),'');
    assert.match(await el('journal-save-sport').textContent(),/补记到/);await el('journal-sport-name').fill('快走');await el('journal-save-sport').click();
    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sports.some(x=>x.profileId==='fixture-a'&&x.day==='2020-01-01'&&x.sportName==='快走'));
    await el('journal-exit-backfill').click();assert.equal(await el('journal-backfill-warning').isVisible(),false);await switchView(page,'journal');await openSport();assert.equal(await el('journal-sport-name').inputValue(),'羽毛球','today draft after explicitly exiting historical backfill');
@@ -702,7 +702,7 @@ try{
   const before=await context(BASE,390,844);const page=await before.newPage();await ready(page,BASE);
   for(const theme of ['light','dark']){
    await page.evaluate(theme=>{document.documentElement.dataset.theme=theme},theme);
-   for(const view of views){await switchView(page,view);await page.screenshot({path:OUT+'/before-'+theme+'-'+view+'.png'});}
+   for(const view of views.filter(view=>view!=='recovery')){await switchView(page,view);await page.screenshot({path:OUT+'/before-'+theme+'-'+view+'.png'});}
    await openSettings(page);
    await page.screenshot({path:OUT+'/before-'+theme+'-settings.png'});
    await page.locator('#easy-close-settings').click();
