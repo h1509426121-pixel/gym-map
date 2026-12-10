@@ -45,9 +45,50 @@ def _client():
     return MiFit()
 
 
+STATE_FILE = os.path.expanduser("~/.mifit/health-sync-state.json")
+LOCK_FILE = os.path.expanduser("~/.mifit/health-sync.lock")
+OVERLAP_DAYS = 3
+FIRST_RUN_DAYS = 90
+
+
+def shanghai_today() -> date:
+    from zoneinfo import ZoneInfo
+    return datetime.now(ZoneInfo("Asia/Shanghai")).date()
+
+
+def read_state() -> dict:
+    try:
+        with open(STATE_FILE, encoding="utf-8") as handle:
+            return json.load(handle)
+    except (OSError, ValueError):
+        return {}
+
+
+def write_state(state: dict) -> None:
+    os.makedirs(os.path.dirname(STATE_FILE), exist_ok=True)
+    with open(STATE_FILE, "w", encoding="utf-8") as handle:
+        json.dump(state, handle, ensure_ascii=False)
+    os.chmod(STATE_FILE, 0o600)
+
+
+def resolve_range(days: int | None) -> tuple:
+    """First run imports 90 days; later runs resume from the last confirmed success
+    with a 3-day overlap, so a long shutdown is caught up automatically."""
+    end = shanghai_today()
+    if days is not None:
+        return end - timedelta(days=days - 1), end
+    last = read_state().get("last_success_date")
+    if not last:
+        return end - timedelta(days=FIRST_RUN_DAYS - 1), end
+    try:
+        resume = date.fromisoformat(last) - timedelta(days=OVERLAP_DAYS)
+    except ValueError:
+        return end - timedelta(days=FIRST_RUN_DAYS - 1), end
+    return min(resume, end), end
+
+
 def collect(days: int) -> dict:
-    end = date.today()
-    start = end - timedelta(days=days - 1)
+    start, end = resolve_range(days if days else None)
     client = _client()
     result = {"from": start.isoformat(), "to": end.isoformat(),
               "body": [], "sleep": [], "heart_rate_daily": []}
@@ -127,6 +168,44 @@ def collect(days: int) -> dict:
     return result
 
 
+def load_dsn() -> str:
+    """Read the restricted collector connection string from the macOS keychain.
+
+    The user never types it and it is never a command-line argument.
+    """
+    import subprocess
+    env = os.environ.get("EASY_HEALTH_INGEST_DSN")
+    if env:
+        return env
+    result = subprocess.run(
+        ["security", "find-generic-password", "-s", "easy-pro-health-ingest", "-w"],
+        capture_output=True, text=True)
+    if result.returncode == 0 and result.stdout.strip():
+        return result.stdout.strip()
+    raise SystemExit(
+        "钥匙串中缺少 easy-pro-health-ingest 凭据；"
+        "请执行: security add-generic-password -s easy-pro-health-ingest -a easypro -w '<DSN>' -U"
+    )
+
+
+def load_expected_owner() -> str:
+    """The expected owner UUID must always be present; it is never optional."""
+    import subprocess
+    owner = os.environ.get("EASY_EXPECTED_OWNER", "").strip()
+    if not owner:
+        result = subprocess.run(
+            ["security", "find-generic-password", "-s", "easy-pro-health-owner", "-w"],
+            capture_output=True, text=True)
+        if result.returncode == 0:
+            owner = result.stdout.strip()
+    if not owner:
+        raise SystemExit(
+            "缺少预期 owner UUID；请执行: "
+            "security add-generic-password -s easy-pro-health-owner -a easypro -w '<何的 Auth UUID>' -U"
+        )
+    return owner
+
+
 def push(data: dict, dsn: str) -> dict:
     """Write through a restricted database connection.
 
@@ -150,36 +229,65 @@ def push(data: dict, dsn: str) -> dict:
         "body_score": r.get("body_score"), "whr": r.get("whr"),
     } for r in data["body"] if r.get("measured_at") is not None and r.get("weight_kg")]
 
-    with psycopg.connect(dsn, autocommit=True) as conn:
+    expected = load_expected_owner()
+    conn = psycopg.connect(dsn, autocommit=False)
+    try:
         with conn.cursor() as cur:
             cur.execute("select public.easy_v2_health_ingest(%s::jsonb, %s::jsonb, %s::uuid) as r",
                         (json.dumps(body), json.dumps(data.get("daily", [])), str(uuid.uuid4())))
             result = cur.fetchone()[0]
-    if not result or not result.get("ok"):
-        raise SystemExit(f"数据库未确认写入：{result}")
-    expected = os.environ.get("EASY_EXPECTED_OWNER", "")
-    if expected and result.get("owner_id") != expected:
-        raise SystemExit(f"写入账户与预期不符：{result.get('owner_id')}")
+        # Verify inside the transaction: a wrong owner must roll back, never commit.
+        if not result or not result.get("ok"):
+            conn.rollback()
+            raise SystemExit(f"数据库未确认写入，已回滚：{result}")
+        if result.get("owner_id") != expected:
+            conn.rollback()
+            raise SystemExit(f"写入账户 {result.get('owner_id')} 与预期 {expected} 不符，已回滚")
+        if result.get("status") not in ("success", "partial"):
+            conn.rollback()
+            raise SystemExit(f"同步状态异常，已回滚：{result.get('status')}")
+        conn.commit()
+    except SystemExit:
+        raise
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
     return result
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Read real Mi Fitness data via mifit.")
-    parser.add_argument("--days", type=int, default=7)
+    parser.add_argument("--days", type=int, default=0,
+                        help="0 = adaptive: 90 days first run, then last success minus 3 days")
     parser.add_argument("--out", help="output JSON path (keep it private)")
     parser.add_argument("--sync", action="store_true", help="write to easy_v2_health_ingest")
-    parser.add_argument("--dsn", default=os.environ.get("EASY_HEALTH_INGEST_DSN", ""),
-                        help="restricted role connection string; never a frontend or admin credential")
+    parser.add_argument("--dsn", default="", help="override; normally read from the keychain")
     args = parser.parse_args()
+
+    import fcntl
+    os.makedirs(os.path.dirname(LOCK_FILE), exist_ok=True)
+    lock = open(LOCK_FILE, "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        raise SystemExit("已有同步任务在运行，本次跳过")
 
     data = collect(args.days)
     if args.sync:
-        if not args.dsn:
-            raise SystemExit("缺少 EASY_HEALTH_INGEST_DSN（受限采集角色的连接串）")
-        written = push(data, args.dsn)
+        written = push(data, args.dsn or load_dsn())
         print(f"数据库已确认：body={written['body_rows']} daily={written['daily_rows']} "
               f"skipped={written.get('skipped')} conflicts={written.get('conflicts')} "
-              f"owner={written.get('owner_id')}")
+              f"status={written.get('status')} owner={written.get('owner_id')}")
+        # Only a fully confirmed run advances the cursor; partial keeps the range for retry.
+        if written.get("status") == "success":
+            state = read_state()
+            state["last_success_date"] = data["to"]
+            state["last_run_at"] = datetime.now(timezone.utc).isoformat()
+            write_state(state)
+        else:
+            print("部分成功：同步游标未推进，下次将重试该范围")
         return 0
     if not args.out:
         raise SystemExit("需要 --out 或 --sync")
