@@ -8,10 +8,14 @@
 // (auth.users / auth.sessions / auth.uid() / auth.jwt()) and applies the same DDL
 // that is deployed in production. It never connects to the production project.
 import EmbeddedPostgres from 'embedded-postgres';
-import {readFileSync,readdirSync} from 'node:fs';
-import {rm} from 'node:fs/promises';
+import {readFileSync} from 'node:fs';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 
-const DIR='/tmp/easy-pro-isolated-pg';
+// A unique private directory per run: concurrent runs must never delete or read
+// each other's cluster.
+let DIR;
 const A='aaaaaaaa-0000-4000-8000-00000000000a';
 const B='bbbbbbbb-0000-4000-8000-00000000000b';
 const ADMIN='cccccccc-0000-4000-8000-00000000000c';
@@ -43,14 +47,23 @@ grant usage on schema auth, extensions, public to anon, authenticated, service_r
 
 const results=[];
 const check=(name,fn)=>results.push({name,fn});
+// Asserts that the call fails AND that it fails for the expected reason. A test must
+// never pass because of an unrelated exception.
 const expectError=async (fn,pattern)=>{
-  try{await fn();return null;}catch(error){return String(error.message);} 
+  try{await fn();}
+  catch(error){
+    const message=String(error?.message??error);
+    if(!pattern.test(message))throw new Error(`expected ${pattern} but got: ${message.split('\n')[0]}`);
+    return message;
+  }
+  throw new Error(`expected ${pattern} but no error was raised`);
 };
 
-const db=new EmbeddedPostgres({databaseDir:DIR,user:'postgres',password:'postgres',port:54331,persistent:false,onLog:()=>{},onError:()=>{}});
 let client;
+let db;
 try{
-  await rm(DIR,{recursive:true,force:true});
+  DIR=await mkdtemp(join(tmpdir(),'easy-pro-isolated-'));
+  db=new EmbeddedPostgres({databaseDir:DIR,user:'postgres',password:'postgres',port:54331+Math.floor(Math.random()*2000),persistent:false,onLog:()=>{},onError:()=>{}});
   await db.initialise();
   await db.start();
   client=db.getPgClient();
@@ -84,8 +97,7 @@ try{
   const op=(over={})=>({kind:'set',item_id:'set-1',deleted:false,expected_seq:0,payload:{id:'set-1',profileId:A,weight:20,reps:10},...over});
 
   check('anonymous cannot reach the private account interface',async()=>{
-    const message=await expectError(()=>asRole('anon',{},()=>client.query("select easy_private.account_pull(0,10)")),/permission denied|ACCOUNT_REQUIRED/);
-    if(!message)throw new Error('anonymous access was allowed');
+    await expectError(()=>asRole('anon',{},()=>client.query("select easy_private.account_pull(0,10)")),/permission denied|ACCOUNT_REQUIRED/);
   });
   check('A writes only its own record and reads only its own rows',async()=>{
     const pushed=await asRole('authenticated',claims(A),()=>client.query('select easy_private.account_push($1) as r',[JSON.stringify([op()])]));
@@ -99,20 +111,16 @@ try{
     if(pulled.rows[0].r.items.length!==0)throw new Error('B saw foreign rows');
   });
   check('forged owner_id in the operation is rejected',async()=>{
-    const message=await expectError(()=>asRole('authenticated',claims(A),()=>client.query('select easy_private.account_push($1) as r',[JSON.stringify([op({owner_id:B})])])),/INVALID_OPERATION/);
-    if(!message)throw new Error('forged owner_id accepted');
+    await expectError(()=>asRole('authenticated',claims(A),()=>client.query('select easy_private.account_push($1) as r',[JSON.stringify([op({owner_id:B})])])),/INVALID_OPERATION/);
   });
   check('owner_id inside the payload is rejected',async()=>{
-    const message=await expectError(()=>asRole('authenticated',claims(A),()=>client.query('select easy_private.account_push($1) as r',[JSON.stringify([op({item_id:'set-2',payload:{id:'set-2',profileId:A,owner_id:B}})])])),/OWNER_FIELD_FORBIDDEN/);
-    if(!message)throw new Error('payload owner_id accepted');
+    await expectError(()=>asRole('authenticated',claims(A),()=>client.query('select easy_private.account_push($1) as r',[JSON.stringify([op({item_id:'set-2',payload:{id:'set-2',profileId:A,owner_id:B}})])])),/OWNER_FIELD_FORBIDDEN/);
   });
   check('A cannot write a record attributed to B',async()=>{
-    const message=await expectError(()=>asRole('authenticated',claims(A),()=>client.query('select easy_private.account_push($1) as r',[JSON.stringify([op({item_id:'set-3',payload:{id:'set-3',profileId:B,weight:10,reps:5}})])])),/PROFILE_MISMATCH/);
-    if(!message)throw new Error('foreign profileId accepted');
+    await expectError(()=>asRole('authenticated',claims(A),()=>client.query('select easy_private.account_push($1) as r',[JSON.stringify([op({item_id:'set-3',payload:{id:'set-3',profileId:B,weight:10,reps:5}})])])),/PROFILE_MISMATCH/);
   });
   check('stale expected_seq is a conflict, not a silent overwrite',async()=>{
-    const message=await expectError(()=>asRole('authenticated',claims(A),()=>client.query('select easy_private.account_push($1) as r',[JSON.stringify([op({expected_seq:99,payload:{id:'set-1',profileId:A,weight:99,reps:1}})])])),/SYNC_CONFLICT/);
-    if(!message)throw new Error('conflict not raised');
+    await expectError(()=>asRole('authenticated',claims(A),()=>client.query('select easy_private.account_push($1) as r',[JSON.stringify([op({expected_seq:99,payload:{id:'set-1',profileId:A,weight:99,reps:1}})])])),/SYNC_CONFLICT/);
     const pulled=await asRole('authenticated',claims(A),()=>client.query('select easy_private.account_pull(0,10) as r'));
     if(pulled.rows[0].r.items[0].payload.weight!==20)throw new Error('local version was overwritten');
   });
@@ -125,29 +133,23 @@ try{
     if(Number(count.rows[0].c)!==1)throw new Error('duplicate row created');
   });
   check('suspended account is refused',async()=>{
-    const message=await expectError(()=>asRole('authenticated',claims(SUSPENDED),()=>client.query('select easy_private.account_pull(0,10) as r')),/ACCOUNT_REQUIRED/);
-    if(!message)throw new Error('suspended account allowed');
+    await expectError(()=>asRole('authenticated',claims(SUSPENDED),()=>client.query('select easy_private.account_pull(0,10) as r')),/ACCOUNT_REQUIRED/);
   });
   check('account that must change its password is refused',async()=>{
-    const message=await expectError(()=>asRole('authenticated',claims(PENDING),()=>client.query('select easy_private.account_pull(0,10) as r')),/ACCOUNT_REQUIRED/);
-    if(!message)throw new Error('unactivated account allowed');
+    await expectError(()=>asRole('authenticated',claims(PENDING),()=>client.query('select easy_private.account_pull(0,10) as r')),/ACCOUNT_REQUIRED/);
   });
   check('revoked session is refused even with a valid user id',async()=>{
     await client.query('delete from auth.sessions where user_id=$1',[B]);
-    const message=await expectError(()=>asRole('authenticated',claims(B),()=>client.query('select easy_private.account_pull(0,10) as r')),/ACCOUNT_REQUIRED/);
-    if(!message)throw new Error('revoked session allowed');
+    await expectError(()=>asRole('authenticated',claims(B),()=>client.query('select easy_private.account_pull(0,10) as r')),/ACCOUNT_REQUIRED/);
   });
   check('direct table access is denied for authenticated callers',async()=>{
-    const message=await expectError(()=>asRole('authenticated',claims(A),()=>client.query('select * from easy_private.account_items')),/permission denied/);
-    if(!message)throw new Error('direct table access allowed');
+    await expectError(()=>asRole('authenticated',claims(A),()=>client.query('select * from easy_private.account_items')),/permission denied/);
   });
   check('member cannot use administrator interfaces',async()=>{
-    const message=await expectError(()=>asRole('authenticated',claims(A,'aal2'),()=>client.query('select public.easy_v2_admin_users() as r')),/not authorized/);
-    if(!message)throw new Error('member reached admin interface');
+    await expectError(()=>asRole('authenticated',claims(A,'aal2'),()=>client.query('select public.easy_v2_admin_users() as r')),/not authorized/);
   });
   check('owner without AAL2 cannot use administrator interfaces',async()=>{
-    const message=await expectError(()=>asRole('authenticated',claims(ADMIN,'aal1'),()=>client.query('select public.easy_v2_admin_users() as r')),/not authorized/);
-    if(!message)throw new Error('aal1 reached admin interface');
+    await expectError(()=>asRole('authenticated',claims(ADMIN,'aal1'),()=>client.query('select public.easy_v2_admin_users() as r')),/not authorized/);
   });
   check('owner with AAL2 sees masked accounts only, never private records',async()=>{
     const rows=await asRole('authenticated',claims(ADMIN,'aal2'),()=>client.query('select public.easy_v2_admin_users() as r'));
@@ -167,25 +169,31 @@ try{
     if(Object.hasOwn(report,'payload')||Object.hasOwn(report,'items'))throw new Error('private data exposed');
   });
   check('activation gate is service_role only',async()=>{
-    const denied=await expectError(()=>asRole('authenticated',claims(PENDING),()=>client.query('select public.easy_v2_activation_begin($1,$2) as r',[PENDING,session('e')])),/permission denied/);
-    if(!denied)throw new Error('authenticated caller reached the activation gate');
+    await expectError(()=>asRole('authenticated',claims(PENDING),()=>client.query('select public.easy_v2_activation_begin($1,$2) as r',[PENDING,session('e')])),/permission denied/);
   });
   check('activation job cannot finish while the password is unchanged',async()=>{
     const begun=await asRole('service_role',{},()=>client.query('select public.easy_v2_activation_begin($1,$2) as r',[PENDING,session('e')]));
     const job=begun.rows[0].r;
-    const message=await expectError(()=>asRole('service_role',{},()=>client.query('select public.easy_v2_activation_finish($1,$2) as r',[PENDING,job])),/PASSWORD_NOT_CHANGED/);
-    if(!message)throw new Error('finish accepted an unchanged password');
-    const retry=await expectError(()=>asRole('service_role',{},()=>client.query('select public.easy_v2_activation_begin($1,$2) as r',[PENDING,session('e')])),/ACTIVATION_IN_PROGRESS_OR_RECOVERY_REQUIRED/);
-    if(!retry)throw new Error('failed activation did not block a retry');
+    await expectError(()=>asRole('service_role',{},()=>client.query('select public.easy_v2_activation_finish($1,$2) as r',[PENDING,job])),/PASSWORD_NOT_CHANGED/);
+    await expectError(()=>asRole('service_role',{},()=>client.query('select public.easy_v2_activation_begin($1,$2) as r',[PENDING,session('e')])),/ACTIVATION_IN_PROGRESS_OR_RECOVERY_REQUIRED/);
   });
   check('suspension revokes sessions, grants and writes an audit entry',async()=>{
     await asRole('authenticated',claims(ADMIN,'aal2'),()=>client.query('select public.easy_v2_admin_set_active($1,$2)',[A,false]));
-    const message=await expectError(()=>asRole('authenticated',claims(A),()=>client.query('select easy_private.account_pull(0,10) as r')),/ACCOUNT_REQUIRED/);
-    if(!message)throw new Error('suspended account still allowed');
+    await expectError(()=>asRole('authenticated',claims(A),()=>client.query('select easy_private.account_pull(0,10) as r')),/ACCOUNT_REQUIRED/);
     const sessions=await client.query('select count(*) as c from auth.sessions where user_id=$1',[A]);
     if(Number(sessions.rows[0].c)!==0)throw new Error('sessions not revoked');
     const audit=await client.query("select count(*) as c from easy_private.audit where target_id=$1 and action='suspend'",[A]);
     if(Number(audit.rows[0].c)!==1)throw new Error('audit entry missing');
+  });
+
+  // Guards against the harness itself passing for the wrong reason.
+  check('expectError refuses a call that does not fail',async()=>{
+    const raised=await expectError(()=>expectError(async()=>{},/NOPE/),/expected .* but no error was raised/);
+    if(!raised)throw new Error('no-error case was accepted');
+  });
+  check('expectError refuses an unrelated exception',async()=>{
+    const raised=await expectError(()=>expectError(async()=>{throw new Error('connection reset');},/ACCOUNT_REQUIRED/),/expected .* but got: connection reset/);
+    if(!raised)throw new Error('unrelated exception was accepted');
   });
 
   let failed=0;
@@ -197,6 +205,6 @@ try{
   if(failed)process.exitCode=1;
 }finally{
   try{if(client)await client.end();}catch{}
-  try{await db.stop();}catch{}
+  try{if(db)await db.stop();}catch{}
   await rm(DIR,{recursive:true,force:true}).catch(()=>{});
 }

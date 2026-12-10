@@ -21,27 +21,31 @@ export function createAccountService(client){
   const unwrap=({data,error})=>{if(error)throw error;return data;};
   const rpc=async(name,params={})=>unwrap(await client.rpc(name,params));
   let epoch=0;
-  async function me(){
-    const current=epoch;
+  // The epoch must be captured before the first await of an operation, otherwise a
+  // concurrent login or sign-out that already advanced it cannot invalidate this
+  // operation and a superseded identity could still be published.
+  async function meAt(started){
     const user=unwrap(await client.auth.getUser())?.user;
     if(!user)throw new Error('请先登录');
     const account=await rpc('easy_v2_me');
-    if(current!==epoch)throw new Error('身份已变化，请重试');
+    if(started!==epoch)throw new Error('身份已变化，请重试');
     if(!account||account.user_id!==user.id)throw new Error('账户未激活或已停用');
     return account;
   }
+  const me=()=>meAt(epoch);
   async function restore(){
+    const started=epoch;
     // A failed network request must not be treated as a logged-out device.
     const session=unwrap(await client.auth.getSession())?.session;
     if(!session)return null;
-    return me();
+    return meAt(started);
   }
   return Object.freeze({
     login:async(phone,password)=>{
       if(typeof password!=='string'||!password)throw new Error('请输入密码');
-      epoch++;
+      const started=++epoch;
       unwrap(await client.auth.signInWithPassword({phone:normalizePhone(phone),password}));
-      return me();
+      return meAt(started);
     },
     restore,me,
     // Activation is a privileged server workflow, not a client-side flag.

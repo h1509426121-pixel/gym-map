@@ -197,3 +197,45 @@
 激活失败后阻断重试、停用会撤销会话并写审计。
 
 **这不等同于生产验收**：生产尚无任何账户，真实双账户验证仍需在生产切换授权后执行。
+
+## 13. 认证服务竞态缺陷（已修复）
+
+`account-service.mjs` 的 epoch 守卫原先在**第一次 `await` 之后**才捕获，
+因此并发登录时两个调用都能成功返回账户，被取代的旧身份仍可能被发布。
+已改为在操作开始前捕获（`meAt(started)`），`login` 与 `restore` 各自传入起始 epoch。
+新增 `tests/account-service-race.test.mjs` 覆盖：并发登录只有一个落地、
+退出/登出事件使在途读取失效、跨身份账户被拒、无会话不查询私有接口、
+网络失败不被当作登出。
+
+## 14. 隔离测试门禁
+
+- `expectError` 现同时校验**是否失败**与**失败原因**；并内置两条反向自检，
+  证明"无异常"与"无关异常"都会被拒绝，不会再假通过。
+- 数据库目录改为每轮 `mkdtemp` 独立私有目录，端口随机，避免并发互相污染。
+- 新增 `.github/workflows/account-isolation-db.yml`：固定 Node 22 与
+  `embedded-postgres@19.0.0-beta.20`，安装后校验版本，再运行真实数据库隔离测试
+  与全部账户单元套件。
+
+### 依赖说明
+
+`embedded-postgres` **没有稳定版本**，全部为 `-beta`；已固定精确版本并校验。
+Supabase CLI 需要 Docker，本机与 CI 均不可用，因此完整 Supabase Auth 隔离环境
+尚未建立；当前隔离测试模拟 Auth 表面（`auth.users`/`auth.sessions`/`auth.uid()`/`auth.jwt()`），
+**不等同完整 Supabase Auth 验证**。
+
+## 15. 持久化任务清单
+
+- [x] 账户模块移植到当前 main（服务、缓存）
+- [x] 账户作用域存储适配层
+- [x] 激活服务处理逻辑
+- [x] 真实 PostgreSQL 隔离验证（21/21）
+- [x] 认证服务与接入层并发竞态测试
+- [x] 历史迁移规划器、核对与实库 dry-run
+- [x] 隔离测试纳入独立 CI 门禁
+- [ ] supabase-js 接入与完整 Supabase Auth 隔离环境（CLI 需 Docker）
+- [ ] `easy-account-activate` Edge Function 入口与隔离部署验证
+- [ ] 登录/受保护页面/账户切换接入正式软件（默认关闭开关）
+- [ ] 健康数据账户授权契约（与 OpenCode）
+- [ ] 备份与恢复门禁对齐（与 TRAE）
+- [ ] Dexie/IndexedDB 统一存储适配层预留（本轮不迁移）
+- [ ] 旧共享入口退役准备
