@@ -278,7 +278,6 @@
 .journal-log-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px;justify-content:flex-start}
 .journal-log-actions .journal-quiet{flex:1 1 auto;min-height:40px;padding:6px 9px;background:var(--soft);color:var(--ink);border:0;border-radius:9px}
 #journal-open-picker{background:var(--accent-primary);color:var(--accent-on-primary);flex:1.2 1 auto;font-weight:var(--ep-weight-bold);order:-1}
-#journal-return-today{order:-2}
 .journal-card,.journal-plan-banner{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 8px #14243a05}
 .journal-plan-banner{padding:12px;margin-bottom:10px}
 .plan-banner-head{gap:8px;align-items:center}

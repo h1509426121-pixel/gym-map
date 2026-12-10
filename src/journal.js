@@ -437,7 +437,6 @@
             <p id="journal-log-date" class="journal-history-meta"></p>
           </div>
           <div class="journal-log-actions">
-            <button class="journal-quiet" id="journal-return-today" type="button" hidden>回到今天</button>
             <button class="journal-quiet" id="journal-pick-map" type="button" hidden>从地图选器械</button>
             
           </div>
@@ -693,7 +692,7 @@
       'export-all', 'export-feedback', 'copy-fallback', 'copy-text',
       'log', 'log-date', 'entry', 'empty-log', 'edit-label', 'completed', 'undo',
       'history-panel', 'show-log', 'show-history', 'open-picker', 'picker', 'picker-list', 'movement-search',
-      'source-label', 'value-origin', 'return-today', 'reps-label',
+      'source-label', 'value-origin', 'reps-label',
       'history-movement', 'correction', 'correction-form', 'correction-profile', 'correction-date',
       'correction-move', 'correction-point', 'correction-handling', 'correction-feedback',
       'sync-status', 'sync-now',
@@ -1552,10 +1551,7 @@
       movementId='';sourceId='';
       resetChoice();
     });
-    controls['return-today'].addEventListener('click', () => {
-      finishRecording();
-    });
-    get('exit-backfill').addEventListener('click',()=>controls['return-today'].click());
+    get('exit-backfill').addEventListener('click',()=>finishRecording());
     get('pick-map').addEventListener('click', () => {
       if (!canRecord() || journalDate > localDate()) return;
       element.dispatchEvent(new CustomEvent('pick-equipment', { detail: { day: journalDate===localDate()?'':journalDate } }));

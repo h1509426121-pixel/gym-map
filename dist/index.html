@@ -1365,7 +1365,6 @@ h1{ margin: 0;;; }
 .journal-log-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px;justify-content:flex-start}
 .journal-log-actions .journal-quiet{flex:1 1 auto;min-height:40px;padding:6px 9px;background:var(--soft);color:var(--ink);border:0;border-radius:9px}
 #journal-open-picker{background:var(--accent-primary);color:var(--accent-on-primary);flex:1.2 1 auto;font-weight:var(--ep-weight-bold);order:-1}
-#journal-return-today{order:-2}
 .journal-card,.journal-plan-banner{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 8px #14243a05}
 .journal-plan-banner{padding:12px;margin-bottom:10px}
 .plan-banner-head{gap:8px;align-items:center}
@@ -1803,7 +1802,7 @@ html,body{touch-action:pan-x pan-y pinch-zoom}.ep-choice-dialog,.ep-question-dia
 .journal-day-head>div:first-child{min-width:0;min-height:0;overflow:visible}
 #journal-log-date{position:static;display:block;line-height:var(--ep-leading-relaxed);margin:0!important;white-space:normal;overflow-wrap:anywhere;overflow:visible}
 .journal-day-head .journal-log-actions{min-width:0;justify-content:flex-end}
-@media(max-width:360px){.journal-day-head{grid-template-columns:minmax(0,1fr) auto}.journal-day-head:has(#journal-return-today:not([hidden])){grid-template-columns:minmax(0,1fr)}}
+@media(max-width:360px){.journal-day-head{grid-template-columns:minmax(0,1fr) auto}}
 
 /* 3.8.3 — shared layout ownership, intrinsic text sizing, and short viewports. */
 .app{display:flex;flex-direction:column;min-width:0}
@@ -1828,8 +1827,6 @@ html,body{touch-action:pan-x pan-y pinch-zoom}.ep-choice-dialog,.ep-question-dia
 .journal-dock-meta{flex-wrap:wrap}
 .journal-dock-meta .journal-record-context{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
 .journal-day-head .journal-log-actions{flex-wrap:wrap}
-.journal-day-head:has(#journal-return-today:not([hidden])){grid-template-columns:minmax(0,1fr)}
-.journal-day-head:has(#journal-return-today:not([hidden])) .journal-log-actions{justify-content:flex-start}
 .plan-move-row .plan-move-tile{min-width:0;grid-template-columns:minmax(0,1fr) auto}
 .plan-move-count{max-width:8em;white-space:normal;overflow-wrap:anywhere}
 .journal-picker-head{flex-wrap:wrap;min-width:0}
@@ -1844,7 +1841,7 @@ html,body{touch-action:pan-x pan-y pinch-zoom}.ep-choice-dialog,.ep-question-dia
 .ep-dialog-head h2{min-width:0;flex:1 1 100px}
 .ep-question-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
 .ep-question-actions button{white-space:normal;overflow-wrap:anywhere}
-@media(max-width:360px){.easy-header-actions #easy-sync-summary{max-width:6.5em}.journal-day-head{grid-template-columns:minmax(0,1fr) auto}.journal-day-head:has(#journal-return-today:not([hidden])){grid-template-columns:minmax(0,1fr)}}
+@media(max-width:360px){.easy-header-actions #easy-sync-summary{max-width:6.5em}.journal-day-head{grid-template-columns:minmax(0,1fr) auto}}
 @media(max-height:500px){.journal>.journal-entry-dock{max-height:45dvh;overflow-y:auto}.ep-choice-list{min-height:44px}}
 
 /* 3.8.4 — common reading and action alignment. */
@@ -6984,7 +6981,6 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
             <p id="journal-log-date" class="journal-history-meta"></p>
           </div>
           <div class="journal-log-actions">
-            <button class="journal-quiet" id="journal-return-today" type="button" hidden>回到今天</button>
             <button class="journal-quiet" id="journal-pick-map" type="button" hidden>从地图选器械</button>
             
           </div>
@@ -7240,7 +7236,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
       'export-all', 'export-feedback', 'copy-fallback', 'copy-text',
       'log', 'log-date', 'entry', 'empty-log', 'edit-label', 'completed', 'undo',
       'history-panel', 'show-log', 'show-history', 'open-picker', 'picker', 'picker-list', 'movement-search',
-      'source-label', 'value-origin', 'return-today', 'reps-label',
+      'source-label', 'value-origin', 'reps-label',
       'history-movement', 'correction', 'correction-form', 'correction-profile', 'correction-date',
       'correction-move', 'correction-point', 'correction-handling', 'correction-feedback',
       'sync-status', 'sync-now',
@@ -8804,7 +8800,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
       const activeDayPlan=writable?executionPlan():null,hasPlannedList=Boolean(activeDayPlan&&!activeDayPlan.isFreeDay&&activeDayPlan.moves?.length);
       controls['log-date'].hidden=(!hasRecords&&!backfill)||(!backfill&&hasPlannedList&&!sportsToday.length)||(!backfill&&!movementId&&writable&&!hasPlannedList);
       controls['log-date'].textContent = hasRecords ? `${backfill ? dateLabel(journalDate)+' · ' : ''}${groups.size} 个动作 · ${sets.length} 组${sportNote}` : (backfill ? dateLabel(journalDate) : '');
-      controls['return-today'].hidden=!backfill;get('backfill-warning').hidden=!backfill;get('backfill-date').textContent=journalDate;
+      get('backfill-warning').hidden=!backfill;get('backfill-date').textContent=journalDate;
       get('pick-map').hidden = Boolean(venueId()) || !backfill || !writable || Boolean(selectedSet);
       get('open-sport').disabled = !writable;
       controls['open-picker'].disabled = !writable;
@@ -9415,10 +9411,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
       movementId='';sourceId='';
       resetChoice();
     });
-    controls['return-today'].addEventListener('click', () => {
-      finishRecording();
-    });
-    get('exit-backfill').addEventListener('click',()=>controls['return-today'].click());
+    get('exit-backfill').addEventListener('click',()=>finishRecording());
     get('pick-map').addEventListener('click', () => {
       if (!canRecord() || journalDate > localDate()) return;
       element.dispatchEvent(new CustomEvent('pick-equipment', { detail: { day: journalDate===localDate()?'':journalDate } }));

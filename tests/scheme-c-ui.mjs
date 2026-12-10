@@ -412,6 +412,8 @@ try{
    await el('journal-backfill').click();
    assert.equal(await el('journal-backfill-warning').isVisible(),true);
    assert.equal(await el('easy-page-subtitle').textContent(),dateText,'backfill overview shows its own date');
+   assert.equal(await page.locator('#journal-return-today').count(),0,'one explicit backfill exit only');
+   assert.equal(await el('journal-exit-backfill').isVisible(),true);
    await page.locator('#journal-plan-banner [data-plan-move]').first().click();
    await el('journal-set-form').waitFor({state:'visible'});
    assert.equal(await el('easy-page-subtitle').textContent(),dateText,'recording keeps the friendly backfill date');
