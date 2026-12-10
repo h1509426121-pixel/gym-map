@@ -47,3 +47,39 @@ bash ops/preflight.sh
 python3 ops/release_pr.py PR_NUMBER --head FULL_PR_HEAD_SHA --base FULL_ORIGINAL_MAIN_SHA --publish
 ```
 Use the real PR number and full pinned hashes from the authorized change; do not paste the placeholders. Push the candidate and create its PR first. The same command waits for the exact latest PR regression, checks its tested merge-tree receipt, refuses stale or competing changes, merges the pinned head once, and follows existing automatic main promotion and the actual Pages/public verification to completion. It can be resumed after a network interruption with the same arguments, rather than creating another version. Inspect-only is the default without --publish. Timeout or failed checks stop with the stage/run; investigate rather than blindly retry. Source-only CI changes can keep the existing public version if all six bytes and verifier are unchanged. Run with an already authenticated, trusted gh identity that has repository PR merge access; no new secret, workflow trigger or publication route is introduced. This does not enable GitHub native auto-merge while main protection is absent. The connector-only workflow still uses the equivalent pinned-head checks; a local coding agent can execute this command without intermediate user messages.
+
+
+## Shared release mutex (all operators)
+The canonical PR-to-public command now claims the dedicated non-deploy branch
+`ops/web-release-mutex` before any merge. Its tree contains only
+`release-mutex.json` (schema 1, held/free, unique nonce, pinned PR/head/base for
+a held claim). Creating the absent ref is atomic. Later transitions create a
+unique commit with the exact observed lock commit as sole parent, then update
+the ref without force. Competing sibling commits cannot both fast-forward.
+Never reset, delete, force-update or reuse a claim. This is a cooperative
+operator mutex, not protection against arbitrary manual merges or bypasses.
+
+A connector-only release operator must use the same ref and state protocol:
+read the exact ref and immutable state, stop if held, create the unique held
+state/tree/commit, atomically create the absent ref or non-force fast-forward
+from the observed free commit, and confirm the resulting SHA. Recheck ownership
+and all existing release gates immediately before the pinned merge. Hold the
+claim through verification or safe termination; only its holder may advance
+it to a unique free child. Do not use PR comments or a time window as a lock.
+Automatic main promotion remains part of that transaction, not a second
+release operator. Manual promotion fallback must be owned by the same
+transaction or a new exclusive claim after prior operator termination; it may
+only resume the already-merged exact source and existing receipt checks.
+
+On a normal bounded wait or known pre-merge failure the command releases the
+claim: a subsequent run still has to finish the previous main/public proof
+before merging anything new. An ambiguous merge response retains the claim.
+A process crash or ambiguous ref write can also leave a held claim. Never
+steal based on age. Recovery requires confirming the previous operator has
+terminated, reconciling exact PR/head/main/Pages refs, current Actions and
+public verification, and resolving any uncertain mutation. Only then may an
+authorized operator append a unique free child to the exact held commit
+(non-force; record the evidence in the PR). Resume the same pinned candidate
+where applicable. If any evidence is missing, stay blocked. No new credentials,
+branch protection changes, second deploy path or app version bump are required.
+Existing branch protection and full CI requirements remain mandatory.

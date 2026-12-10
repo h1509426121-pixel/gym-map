@@ -7,6 +7,7 @@ import argparse, json, os, re, subprocess, sys, tempfile, time
 from pathlib import Path
 from pages_release import REPO, FILES, WORKFLOW, VERIFY, TEMPLATE, api, head, tree_at, payload, blob, public_matches, make_receipt, require
 from pr_regression_proof import valid_receipt
+from release_mutex import ReleaseMutex
 
 CHECK = "easy-pro-check.yml"
 SHA = re.compile(r"[0-9a-f]{40}")
@@ -96,6 +97,19 @@ class Release:
         return dict(version=receipt["version"],pages=pages,source=source,receipt=receipt)
 
     def execute(self):
+        self.mutex=ReleaseMutex(self.number,self.candidate,self.base)
+        claim=self.mutex.acquire()
+        self.report("RELEASE_MUTEX_HELD "+claim)
+        try:
+            return self.execute_locked()
+        finally:
+            if self.mutex.ambiguous:
+                self.report("RELEASE_MUTEX_RETAINED "+claim+"; reconcile the merge outcome before recovery")
+            else:
+                self.mutex.release()
+
+    def execute_locked(self):
+        self.mutex.assert_owned()
         p=self.pr()
         run=self.until("PR regression pending",lambda:self.workflow(self.candidate,"pull_request"))
         p=self.pr()
@@ -109,12 +123,19 @@ class Release:
             require(p.get("mergeable") is True and p.get("mergeable_state")=="clean" and
                     api("git/commits/"+p["merge_commit_sha"])["tree"]["sha"]==tested_tree,
                     "candidate merge tree changed")
+            self.mutex.assert_owned()
+            p=self.pr()
+            require(p.get("mergeable") is True and p.get("mergeable_state")=="clean" and
+                    api("git/commits/"+p["merge_commit_sha"])["tree"]["sha"]==tested_tree,
+                    "candidate merge tree changed after mutex check")
             self.report("Exact PR checks passed; merging pinned head")
+            self.mutex.ambiguous=True
             result=api(f"pulls/{self.number}/merge","PUT",{"sha":self.candidate,"merge_method":"merge"})
             require(result.get("merged") is True,"merge not confirmed; inspect PR, never blindly repeat")
             p=self.pr()
             require(p.get("merged") is True and p["merge_commit_sha"]==result.get("sha"),"merge result changed; inspect refs")
             require(api("git/commits/"+p["merge_commit_sha"])["tree"]["sha"]==tested_tree,"merged tree differs; stop, main must run full regression")
+            self.mutex.ambiguous=False
         else:
             self.verified_pr(p,run)
         merged=p["merge_commit_sha"]
@@ -131,6 +152,7 @@ class Release:
         if changed:
             require(result["receipt"]["source"]==merged and result["receipt"]["run_id"]==main_run["id"],
                     "new payload lacks the exact source/run receipt")
+        self.mutex.assert_owned()
         self.report("PUBLIC_VERIFIED "+result["version"]+" "+result["pages"])
         return result
 
