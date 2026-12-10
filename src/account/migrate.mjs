@@ -15,8 +15,19 @@ const profileOf=row=>{
   return typeof value==='string'&&value?value:null;
 };
 
-export function planMigration({rows,claims}){
-  if(!Array.isArray(rows)||!Array.isArray(claims))throw fail('INVALID_INPUT');
+// Exclusions are addressed only by unique legacy profile id. A name is never a key,
+// and an excluded profile that is also claimed is a contradiction, not a deletion.
+export function planMigration({rows,claims,excluded=[]}){
+  if(!Array.isArray(rows)||!Array.isArray(claims)||!Array.isArray(excluded))throw fail('INVALID_INPUT');
+  const excludedByProfile=new Map();
+  for(const entry of excluded){
+    if(!entry||typeof entry.legacy_profile_id!=='string'||!entry.legacy_profile_id)throw fail('INVALID_EXCLUSION');
+    if(typeof entry.reason!=='string'||!entry.reason)throw fail('INVALID_EXCLUSION');
+    if(Object.hasOwn(entry,'name'))throw fail('NAME_BASED_EXCLUSION_FORBIDDEN');
+    const key=JSON.stringify([entry.room_id??'',entry.legacy_profile_id]);
+    if(excludedByProfile.has(key))throw fail('DUPLICATE_EXCLUSION');
+    excludedByProfile.set(key,entry.reason);
+  }
   const byProfile=new Map();
   for(const claim of claims){
     if(!claim||typeof claim.legacy_profile_id!=='string'||typeof claim.owner_id!=='string'||!claim.owner_id)throw fail('INVALID_CLAIM');
@@ -24,7 +35,7 @@ export function planMigration({rows,claims}){
     if(byProfile.has(key))throw fail('DUPLICATE_CLAIM');
     byProfile.set(key,claim.owner_id);
   }
-  const assignments=[],unclaimed=[],global=[];
+  const assignments=[],unclaimed=[],global=[],archived=[];
   const seen=new Set();
   for(const row of rows){
     if(!row||typeof row.kind!=='string'||typeof row.item_id!=='string'||!row.item_id)throw fail('INVALID_ROW');
@@ -34,7 +45,14 @@ export function planMigration({rows,claims}){
     if(row.kind==='movement'){global.push({kind:row.kind,item_id:row.item_id,deleted:Boolean(row.deleted)});continue;}
     if(!OWNED_KINDS.has(row.kind))throw fail('UNKNOWN_KIND');
     const profileId=profileOf(row);
-    const owner=profileId===null?null:byProfile.get(JSON.stringify([row.room_id??'',profileId]));
+    const profileKey=JSON.stringify([row.room_id??'',profileId??'']);
+    if(profileId!==null&&excludedByProfile.has(profileKey)){
+      if(byProfile.has(profileKey))throw fail('EXCLUDED_PROFILE_IS_CLAIMED');
+      // Archived with the original row preserved, so the decision stays reversible.
+      archived.push({kind:row.kind,item_id:row.item_id,profileId,deleted:Boolean(row.deleted),reason:excludedByProfile.get(profileKey),row});
+      continue;
+    }
+    const owner=profileId===null?null:byProfile.get(profileKey);
     if(!owner){unclaimed.push({kind:row.kind,item_id:row.item_id,profileId,deleted:Boolean(row.deleted),reason:profileId===null?'NO_PROFILE':'UNCLAIMED_PROFILE'});continue;}
     // The server gate requires profileId to equal the account id or its legacy alias,
     // so the original profileId is preserved and never rewritten.
@@ -42,16 +60,16 @@ export function planMigration({rows,claims}){
       expected_seq:0,payload:row.deleted?{}:(row.payload??{})});
   }
   const count=list=>list.reduce((acc,row)=>{const k=row.kind;acc[k]=(acc[k]??0)+1;return acc;},{});
-  return {assignments,unclaimed,global,
-    summary:{source:rows.length,assigned:assignments.length,unclaimed:unclaimed.length,global:global.length,
-      sourceByKind:count(rows),assignedByKind:count(assignments),unclaimedByKind:count(unclaimed),
+  return {assignments,unclaimed,global,archived,
+    summary:{source:rows.length,assigned:assignments.length,unclaimed:unclaimed.length,global:global.length,archived:archived.length,
+      sourceByKind:count(rows),assignedByKind:count(assignments),unclaimedByKind:count(unclaimed),archivedByKind:count(archived),
       tombstones:rows.filter(row=>row.deleted).length}};
 }
 
 // Deterministic ordering makes a repeated run produce an identical plan.
 export function normalizePlan(plan){
   const sort=(a,b)=>a.kind.localeCompare(b.kind)||a.item_id.localeCompare(b.item_id);
-  return {...plan,assignments:[...plan.assignments].sort(sort),unclaimed:[...plan.unclaimed].sort(sort),global:[...plan.global].sort(sort)};
+  return {...plan,assignments:[...plan.assignments].sort(sort),unclaimed:[...plan.unclaimed].sort(sort),global:[...plan.global].sort(sort),archived:[...plan.archived].sort(sort)};
 }
 
 export function stableStringify(value){

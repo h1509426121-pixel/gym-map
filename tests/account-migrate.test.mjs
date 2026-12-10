@@ -82,3 +82,56 @@ test('malformed input is refused instead of silently skipped',()=>{
   assert.throws(()=>planMigration({rows:[{kind:'weird',item_id:'x'}],claims}),/UNKNOWN_KIND/);
   assert.throws(()=>verifyMigration({source:[],migrated:[]}),/INVALID_DIGEST/);
 });
+
+// Owner decision 2026-12-10: exclusions are addressed only by unique legacy profile id.
+const KEEP_HE='05cf7b5b34c9325ede1f40c407e1e9da',KEEP_YU='ccf6b60b4cd8569de4830ddf5f98c51b',DROP_HE='a8b47cb7-fb63-4200-9970-633759725a8e';
+const liveRows=[
+  {room_id:'default',kind:'profile',item_id:KEEP_HE,payload:{id:KEEP_HE,name:'何'},deleted:false,seq:1},
+  {room_id:'default',kind:'profile',item_id:KEEP_YU,payload:{id:KEEP_YU,name:'玉'},deleted:false,seq:2},
+  {room_id:'default',kind:'profile',item_id:DROP_HE,payload:{id:DROP_HE,name:'何'},deleted:false,seq:3},
+  set('keep-1',KEEP_HE),set('keep-2',KEEP_YU),set('drop-1',DROP_HE),set('drop-2','self'),
+];
+const liveClaims=[{room_id:'default',legacy_profile_id:KEEP_HE,owner_id:'owner-he'},{room_id:'default',legacy_profile_id:KEEP_YU,owner_id:'owner-yu'}];
+const liveExcluded=[
+  {room_id:'default',legacy_profile_id:DROP_HE,reason:'owner confirmed not needed'},
+  {room_id:'default',legacy_profile_id:'self',reason:'owner confirmed not needed'},
+];
+test('excluded profiles are archived with the original row preserved, never assigned',()=>{
+  const plan=planMigration({rows:liveRows,claims:liveClaims,excluded:liveExcluded});
+  assert.deepEqual(plan.assignments.filter(r=>r.kind==='set').map(r=>r.item_id).sort(),['keep-1','keep-2']);
+  assert.deepEqual(plan.archived.filter(r=>r.kind==='set').map(r=>r.item_id).sort(),['drop-1','drop-2']);
+  // One profile row plus its 11-set group, and the 19 self sets without a profile row.
+  assert.equal(plan.archived.length,3);
+  for(const entry of plan.archived){
+    assert.ok(entry.row&&entry.row.item_id===entry.item_id,'original row must be preserved');
+    assert.equal(entry.reason,'owner confirmed not needed');
+  }
+  assert.equal(plan.summary.archived,3);
+  assert.equal(plan.assignments.length+plan.unclaimed.length+plan.global.length+plan.archived.length,liveRows.length);
+});
+test('both kept profiles keep their full history',()=>{
+  const plan=planMigration({rows:liveRows,claims:liveClaims,excluded:liveExcluded});
+  const he=plan.assignments.filter(r=>r.owner_id==='owner-he');
+  const yu=plan.assignments.filter(r=>r.owner_id==='owner-yu');
+  assert.deepEqual(he.map(r=>r.item_id).sort(),[KEEP_HE,'keep-1'].sort());
+  assert.deepEqual(yu.map(r=>r.item_id).sort(),[KEEP_YU,'keep-2'].sort());
+  for(const row of [...he,...yu])assert.ok(!row.deleted);
+});
+test('an exclusion may never be addressed by name',()=>{
+  assert.throws(()=>planMigration({rows:liveRows,claims:liveClaims,excluded:[{legacy_profile_id:DROP_HE,reason:'x',name:'何'}]}),/NAME_BASED_EXCLUSION_FORBIDDEN/);
+  assert.throws(()=>planMigration({rows:liveRows,claims:liveClaims,excluded:[{name:'何',reason:'x'}]}),/INVALID_EXCLUSION/);
+  assert.throws(()=>planMigration({rows:liveRows,claims:liveClaims,excluded:[{legacy_profile_id:DROP_HE}]}),/INVALID_EXCLUSION/);
+});
+test('a profile that is both claimed and excluded is a contradiction',()=>{
+  assert.throws(()=>planMigration({rows:liveRows,claims:liveClaims,excluded:[{room_id:'default',legacy_profile_id:KEEP_HE,reason:'x'}]}),/EXCLUDED_PROFILE_IS_CLAIMED/);
+});
+test('duplicate exclusions are refused',()=>{
+  assert.throws(()=>planMigration({rows:liveRows,claims:liveClaims,excluded:[liveExcluded[0],liveExcluded[0]]}),/DUPLICATE_EXCLUSION/);
+});
+test('archiving is deterministic and leaves the source untouched',()=>{
+  const first=normalizePlan(planMigration({rows:liveRows,claims:liveClaims,excluded:liveExcluded}));
+  const second=normalizePlan(planMigration({rows:structuredClone(liveRows),claims:structuredClone(liveClaims),excluded:structuredClone(liveExcluded)}));
+  assert.equal(stableStringify(first),stableStringify(second));
+  const rollback=rollbackPlan(planMigration({rows:liveRows,claims:liveClaims,excluded:liveExcluded}));
+  assert.ok(!rollback.some(r=>r.item_id==='drop-1'||r.item_id==='drop-2'),'archived rows are never written, so they need no rollback');
+});
