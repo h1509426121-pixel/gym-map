@@ -127,11 +127,16 @@ def collect(days: int) -> dict:
     return result
 
 
-def push(data: dict, url: str, key: str, token: str) -> dict:
-    """Send normalised rows to easy_v2_health_ingest. Success is only reported when
-    the server confirms the write."""
-    import urllib.request
+def push(data: dict, dsn: str) -> dict:
+    """Write through a restricted database connection.
+
+    The collector connects as a dedicated role that may only execute
+    easy_v2_health_ingest. The owner is resolved server-side from that role, so the
+    bridge never sends an owner id. Success is reported only after the database
+    confirms the write.
+    """
     import uuid
+    import psycopg
 
     body = [{
         "measured_at": datetime.fromtimestamp(int(r["measured_at"]), tz=timezone.utc).isoformat(),
@@ -144,16 +149,14 @@ def push(data: dict, url: str, key: str, token: str) -> dict:
         "basal_metabolism_kcal": r.get("basal_metabolism_kcal"),
         "body_score": r.get("body_score"), "whr": r.get("whr"),
     } for r in data["body"] if r.get("measured_at") is not None and r.get("weight_kg")]
-    payload = json.dumps({"p_body": body, "p_daily": data.get("daily", []),
-                          "p_run_id": str(uuid.uuid4())}).encode()
-    request = urllib.request.Request(
-        f"{url.rstrip('/')}/rest/v1/rpc/easy_v2_health_ingest", data=payload,
-        headers={"apikey": key, "Authorization": f"Bearer {token}",
-                 "Content-Type": "application/json"}, method="POST")
-    with urllib.request.urlopen(request, timeout=60) as response:
-        result = json.loads(response.read() or b"{}")
-    if not result.get("ok"):
-        raise SystemExit(f"服务端未确认写入：{result}")
+
+    with psycopg.connect(dsn, autocommit=True) as conn:
+        with conn.cursor() as cur:
+            cur.execute("select public.easy_v2_health_ingest(%s::jsonb, %s::jsonb, %s::uuid) as r",
+                        (json.dumps(body), json.dumps(data.get("daily", [])), str(uuid.uuid4())))
+            result = cur.fetchone()[0]
+    if not result or not result.get("ok"):
+        raise SystemExit(f"数据库未确认写入：{result}")
     return result
 
 
@@ -162,16 +165,15 @@ def main() -> int:
     parser.add_argument("--days", type=int, default=7)
     parser.add_argument("--out", help="output JSON path (keep it private)")
     parser.add_argument("--sync", action="store_true", help="write to easy_v2_health_ingest")
-    parser.add_argument("--url", default=os.environ.get("EASY_SUPABASE_URL", ""))
-    parser.add_argument("--key", default=os.environ.get("EASY_SUPABASE_PUBLISHABLE_KEY", ""))
-    parser.add_argument("--token", default=os.environ.get("EASY_INGEST_TOKEN", ""))
+    parser.add_argument("--dsn", default=os.environ.get("EASY_HEALTH_INGEST_DSN", ""),
+                        help="restricted role connection string; never a frontend or admin credential")
     args = parser.parse_args()
 
     data = collect(args.days)
     if args.sync:
-        if not (args.url and args.key and args.token):
-            raise SystemExit("缺少 EASY_SUPABASE_URL / EASY_SUPABASE_PUBLISHABLE_KEY / EASY_INGEST_TOKEN")
-        written = push(data, args.url, args.key, args.token)
+        if not args.dsn:
+            raise SystemExit("缺少 EASY_HEALTH_INGEST_DSN（受限采集角色的连接串）")
+        written = push(data, args.dsn)
         print(f"服务端已确认写入：body={written['body_rows']} daily={written['daily_rows']}")
         return 0
     if not args.out:
