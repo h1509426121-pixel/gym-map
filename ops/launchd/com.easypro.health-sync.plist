@@ -14,6 +14,7 @@
   <key>RunAtLoad</key><true/>
   <key>WorkingDirectory</key><string>/Users/mac/gym-map</string>
   <key>StartInterval</key><integer>3600</integer>
+  <key>Umask</key><integer>63</integer>
   <key>StandardOutPath</key><string>/Users/mac/.mifit/health-sync.log</string>
   <key>StandardErrorPath</key><string>/Users/mac/.mifit/health-sync.err</string>
   <key>EnvironmentVariables</key>

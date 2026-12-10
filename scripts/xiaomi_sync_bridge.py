@@ -1,13 +1,9 @@
 #!/usr/bin/env python3
 """Easy Pro — Xiaomi Health ingestion bridge.
 
-Reads the owner's own Mi Fitness data through the `mifit` SDK (QR-authorised
-session in ~/.mifit). No credential, token or password is handled here, and no
-mock or sample payload exists in this module.
-
-Writing to Supabase is intentionally NOT implemented: health_read is read-only and
-no authorised write path exists yet. This module therefore only produces
-normalised records; it never reports a successful sync it did not perform.
+Reads the owner's Mi Fitness data through the `mifit` SDK. An explicitly
+enabled sync uses a restricted PostgreSQL role and separate macOS Keychain
+credentials. The default collection path does not write to Supabase.
 """
 from __future__ import annotations
 
@@ -168,42 +164,46 @@ def collect(days: int) -> dict:
     return result
 
 
-def load_dsn() -> str:
-    """Read the restricted collector connection string from the macOS keychain.
-
-    The user never types it and it is never a command-line argument.
-    """
+def keychain_value(service: str) -> str:
     import subprocess
-    env = os.environ.get("EASY_HEALTH_INGEST_DSN")
-    if env:
-        return env
-    result = subprocess.run(
-        ["security", "find-generic-password", "-s", "easy-pro-health-ingest", "-w"],
-        capture_output=True, text=True)
-    if result.returncode == 0 and result.stdout.strip():
-        return result.stdout.strip()
-    raise SystemExit(
-        "钥匙串中缺少 easy-pro-health-ingest 凭据；"
-        "请执行: security add-generic-password -s easy-pro-health-ingest -a easypro -w '<DSN>' -U"
+
+    try:
+        result = subprocess.run(
+            ["/usr/bin/security", "find-generic-password", "-s", service, "-w"],
+            capture_output=True, text=True, check=True, timeout=15,
+        )
+        if result.stdout.strip():
+            return result.stdout.strip()
+    except (subprocess.SubprocessError, OSError):
+        pass
+    raise SystemExit(f"无法读取钥匙串项目 {service}。")
+
+
+def load_dsn() -> str:
+    """The unattended macOS path always verifies the Supabase certificate and host."""
+    from psycopg.conninfo import conninfo_to_dict, make_conninfo
+
+    dsn = keychain_value("easy-pro-health-ingest")
+    hosts = conninfo_to_dict(dsn).get("host", "").split(",")
+    # libpq ignores TLS settings for Unix-domain sockets, including its default
+    # connection when no host is supplied.
+    if any(not host or host.startswith(("/", "@")) for host in hosts):
+        raise SystemExit("健康采集连接必须指定用于 TLS 校验的数据库主机。")
+    return make_conninfo(
+        dsn, sslmode="verify-full",
+        sslrootcert=os.path.expanduser("~/.config/easy-pro/supabase-ca.crt"),
+        gssencmode="disable", connect_timeout=12,
     )
 
 
 def load_expected_owner() -> str:
     """The expected owner UUID must always be present; it is never optional."""
-    import subprocess
-    owner = os.environ.get("EASY_EXPECTED_OWNER", "").strip()
-    if not owner:
-        result = subprocess.run(
-            ["security", "find-generic-password", "-s", "easy-pro-health-owner", "-w"],
-            capture_output=True, text=True)
-        if result.returncode == 0:
-            owner = result.stdout.strip()
-    if not owner:
-        raise SystemExit(
-            "缺少预期 owner UUID；请执行: "
-            "security add-generic-password -s easy-pro-health-owner -a easypro -w '<何的 Auth UUID>' -U"
-        )
-    return owner
+    from uuid import UUID
+
+    try:
+        return str(UUID(keychain_value("easy-pro-health-owner")))
+    except ValueError:
+        raise SystemExit("钥匙串中的健康账户标识格式无效。") from None
 
 
 def push(data: dict, dsn: str) -> dict:
@@ -239,13 +239,13 @@ def push(data: dict, dsn: str) -> dict:
         # Verify inside the transaction: a wrong owner must roll back, never commit.
         if not result or not result.get("ok"):
             conn.rollback()
-            raise SystemExit(f"数据库未确认写入，已回滚：{result}")
+            raise SystemExit("数据库未确认写入，已回滚。")
         if result.get("owner_id") != expected:
             conn.rollback()
-            raise SystemExit(f"写入账户 {result.get('owner_id')} 与预期 {expected} 不符，已回滚")
+            raise SystemExit("写入账户与预期不符，已回滚。")
         if result.get("status") not in ("success", "partial"):
             conn.rollback()
-            raise SystemExit(f"同步状态异常，已回滚：{result.get('status')}")
+            raise SystemExit("同步状态异常，已回滚。")
         conn.commit()
     except SystemExit:
         raise
@@ -273,12 +273,13 @@ def main() -> int:
     except OSError:
         raise SystemExit("已有同步任务在运行，本次跳过")
 
+    dsn = load_dsn() if args.sync else None
     data = collect(args.days)
     if args.sync:
-        written = push(data, load_dsn())
+        written = push(data, dsn)
         print(f"数据库已确认：body={written['body_rows']} daily={written['daily_rows']} "
               f"skipped={written.get('skipped')} conflicts={written.get('conflicts')} "
-              f"status={written.get('status')} owner={written.get('owner_id')}")
+              f"status={written.get('status')}")
         # Only a fully confirmed run advances the cursor; partial keeps the range for retry.
         if written.get("status") == "success":
             state = read_state()
@@ -296,9 +297,12 @@ def main() -> int:
     os.chmod(args.out, 0o600)
     print(f"body={len(data['body'])} sleep={len(data['sleep'])} "
           f"heart_rate_daily={len(data['heart_rate_daily'])} -> {args.out}")
-    print("未写入 Supabase：尚无授权的健康数据写入路径。")
+    print("仅导出本机文件，未写入 Supabase。")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except Exception as error:
+        sys.exit(f"小米健康任务失败（{type(error).__name__}），请检查本机连接及配置。")

@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 # Install and enable the hourly Xiaomi health sync. Safe to re-run.
 set -euo pipefail
+if [[ $# != 1 || $1 != --enable ]]; then
+  echo "真实备份恢复、正式账户核对和生产写入授权通过后，才可使用 --enable 启用。" >&2
+  exit 2
+fi
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
-PY="${EASY_HEALTH_PYTHON:-/Users/mac/EasyPro-mifit-venv/bin/python}"
+PY="/Users/mac/EasyPro-mifit-venv/bin/python"
 PLIST="$HOME/Library/LaunchAgents/com.easypro.health-sync.plist"
 SERVICE="easy-pro-health-ingest"
 OWNER_SERVICE="easy-pro-health-owner"
@@ -23,4 +27,4 @@ launchctl bootout "gui/$(id -u)/com.easypro.health-sync" 2>/dev/null || true
 launchctl bootstrap "gui/$(id -u)" "$PLIST"
 launchctl enable "gui/$(id -u)/com.easypro.health-sync"
 echo "已安装并启用: $PLIST"
-echo "未启用生产写入：需先获得生产授权。"
+echo "生产同步已启用；首次执行结果须通过后台记录核验。"

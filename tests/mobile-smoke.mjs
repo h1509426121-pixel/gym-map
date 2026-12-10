@@ -36,7 +36,8 @@ try{
  await el('view-journal').waitFor({state:'visible'});
  await el('easy-person-avatar').waitFor({state:'visible'});
  assert.equal(await el('view-journal').getAttribute('aria-pressed'),'true');
- assert.equal(await page.locator('h1').textContent(),'训练');
+ const trainingHeading=page.getByRole('heading',{level:1,name:'训练',exact:true});
+ assert.equal(await trainingHeading.isVisible(),true);
  assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
  assert.equal(await page.locator('.view-switch button').count(),2);
  assert.equal(await el('easy-open-settings').isVisible(),false);
