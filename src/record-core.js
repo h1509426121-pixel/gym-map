@@ -277,15 +277,17 @@
     const b=JSON.parse(text);
     if(!object(b)||b.format!=='easy-pro-device-backup'||b.version!==1||!object(b.values))throw Error('不是受支持的 Easy Pro 备份');
     const values=b.values,changes=new Map();let skipped=0,healthCount=0,settingsCount=0,draftCount=0;
-    const scopeOwner=validOwner(owner??b.owner),allowedKeys=new Set(storageRegistry.backupKeys);
-    if(b.owner!==undefined&&validOwner(b.owner)!==scopeOwner)throw Error('备份属于另一账户，不能恢复');
+    // The owner must come from the verified caller. Falling back to the backup's own
+    // claim would let any account-scoped backup restore itself.
+    const callerOwner=validOwner(owner),allowedKeys=new Set(storageRegistry.backupKeys);
+    if(b.owner!==undefined&&validOwner(b.owner)!==callerOwner)throw Error('备份属于另一账户，不能恢复');
     for(const k of Object.keys(values)){
       if(!k.startsWith(ACCOUNT_SCOPE_PREFIX))continue;
       const rest=k.slice(ACCOUNT_SCOPE_PREFIX.length),split=rest.indexOf(':');
       if(split<1)throw Error('备份字段格式有误');
       const keyOwner=validOwner(rest.slice(0,split)),logical=rest.slice(split+1);
-      // Without a verified owner, account-scoped data must never be restored at all.
-      if(!scopeOwner||!keyOwner||keyOwner!==scopeOwner)throw Error('备份属于另一账户，不能恢复');
+      // Without a verified caller owner, account-scoped data must never be restored.
+      if(!callerOwner||!keyOwner||keyOwner!==callerOwner)throw Error('备份属于另一账户，不能恢复');
       if(!allowedLogical(logical,allowedKeys))throw Error('备份字段格式有误');
     }
     const incoming=k=>{const s=values[k];if(typeof s!=='string')throw Error('备份字段格式有误');return JSON.parse(s);};
