@@ -214,28 +214,39 @@
       };
     }
     async function callHealthRead(password, days = 30, limit = 60) {
-      const resp = await fetch(healthConfig.supabaseUrl.replace(/\/$/, '') + '/rest/v1/rpc/health_read', {
-        method: 'POST',
-        headers: {
-          apikey: healthConfig.supabasePublishableKey,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          p_health_password: password,
-          p_from: healthDateString(days),
-          p_to: healthDateString(0),
-          p_limit: limit,
-        }),
-      });
-      const data = await resp.json().catch(() => null);
-      if (!resp.ok) throw new Error(data?.message || '请求失败（HTTP ' + resp.status + '）');
-      if (data?.ok !== true) {
-        if (data?.error === 'INVALID_ARGUMENTS') throw new Error('健康口令至少需要 24 位，或日期参数无效。');
-        if (data?.error === 'HEALTH_AUTH_FAILED') throw new Error('健康口令错误，或尝试次数过多已暂时锁定。');
-        if (data?.error === 'HEALTH_ACCESS_NOT_CONFIGURED') throw new Error('数据库尚未完成健康口令初始化。');
-        throw new Error(data?.error || '健康数据读取失败。');
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 12000);
+      try {
+        const resp = await fetch(healthConfig.supabaseUrl.replace(/\/$/, '') + '/rest/v1/rpc/health_read', {
+          method: 'POST',
+          signal: controller.signal,
+          headers: {
+            apikey: healthConfig.supabasePublishableKey,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            p_health_password: password,
+            p_from: healthDateString(days),
+            p_to: healthDateString(0),
+            p_limit: limit,
+          }),
+        });
+        const data = await resp.json().catch(() => null);
+        if (controller.signal.aborted) throw new Error('请求超时，请重试。');
+        if (!resp.ok) throw new Error(data?.message || '请求失败（HTTP ' + resp.status + '）');
+        if (data?.ok !== true) {
+          if (data?.error === 'INVALID_ARGUMENTS') throw new Error('健康口令至少需要 24 位，或日期参数无效。');
+          if (data?.error === 'HEALTH_AUTH_FAILED') throw new Error('健康口令错误，或尝试次数过多已暂时锁定。');
+          if (data?.error === 'HEALTH_ACCESS_NOT_CONFIGURED') throw new Error('数据库尚未完成健康口令初始化。');
+          throw new Error(data?.error || '健康数据读取失败。');
+        }
+        return normalizeHealthPayload(data);
+      } catch (error) {
+        if (controller.signal.aborted) throw new Error('健康数据请求超时，请重试。');
+        throw error;
+      } finally {
+        clearTimeout(timer);
       }
-      return normalizeHealthPayload(data);
     }
     function persistHealthCache() {
       try {
