@@ -1,0 +1,125 @@
+"""Scheduled cycle: production gates, private config, mutex and synthetic chain."""
+import importlib.util
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = Path(__file__).resolve().parents[1]
+_SPEC = importlib.util.spec_from_file_location("backup_cycle", HERE / "scripts/backup-cycle.py")
+CYCLE = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(CYCLE)
+
+
+class ConfigChecks(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.path = Path(self.tmp.name) / "backup.env"
+        self.saved = dict(os.environ)
+        self.addCleanup(self.restore_env)
+
+    def restore_env(self):
+        os.environ.clear()
+        os.environ.update(self.saved)
+
+    def write(self, text, mode=0o600):
+        self.path.write_text(text, encoding="utf-8")
+        os.chmod(self.path, mode)
+
+    def test_rejects_world_readable_config(self):
+        self.write("PGSERVICE=easypro\n", 0o644)
+        with self.assertRaises(CYCLE.CycleError):
+            CYCLE.load_config(self.path)
+
+    def test_rejects_unknown_and_duplicate_keys(self):
+        self.write("PGSERVICE=easypro\nUNSAFE=1\n")
+        with self.assertRaises(CYCLE.CycleError):
+            CYCLE.load_config(self.path)
+        self.write("PGSERVICE=a\nPGSERVICE=b\n")
+        with self.assertRaises(CYCLE.CycleError):
+            CYCLE.load_config(self.path)
+
+    def test_accepts_private_config(self):
+        self.write("PGSERVICE=easypro\nEASY_BACKUP_MAX_HOURS=24\n")
+        values = CYCLE.load_config(self.path)
+        self.assertEqual(values["PGSERVICE"], "easypro")
+        self.assertEqual(os.environ["EASY_BACKUP_MAX_HOURS"], "24")
+
+    def test_recipient_and_redaction(self):
+        with self.assertRaises(CYCLE.CycleError):
+            CYCLE.check_recipient("")
+        self.assertLessEqual(len(CYCLE.redacted("first line\nsecond")), 180)
+        self.assertNotIn("\n", CYCLE.redacted("first\nsecond"))
+
+
+class ProductionGateChecks(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.saved = dict(os.environ)
+        self.addCleanup(self.restore_env)
+
+    def restore_env(self):
+        os.environ.clear()
+        os.environ.update(self.saved)
+
+    def run_main(self, *extra):
+        argv = ["backup-cycle.py", "--mode", "production", *extra]
+        old = sys.argv
+        sys.argv = argv
+        try:
+            return CYCLE.main()
+        finally:
+            sys.argv = old
+
+    def test_requires_explicit_production_flag(self):
+        self.assertEqual(self.run_main(), 4)
+
+    def test_refuses_same_device_target(self):
+        target = self.root / "target"
+        target.mkdir()
+        (target / ".easy-pro-backup-target").touch()
+        os.environ.update({
+            "PGSERVICE": "easypro", "EASY_BACKUP_DIR": str(target),
+            "EASY_BACKUP_AGE_RECIPIENT": "age1" + "q" * 60,
+        })
+        self.assertEqual(self.run_main("--allow-production", "--timeout", "5"), 4)
+        self.assertFalse((target / ".easy-pro-backup.lock").exists())
+        self.assertFalse((target / ".easy-pro-run-log.jsonl").exists())
+
+    def test_lock_conflict_reports_already_running(self):
+        target = self.root / "target"
+        target.mkdir()
+        (target / ".easy-pro-backup-target").touch()
+        handle = CYCLE.acquire_lock(target)
+        self.addCleanup(handle.close)
+        with self.assertRaises(CYCLE.CycleError) as caught:
+            CYCLE.acquire_lock(target)
+        self.assertEqual(caught.exception.code, 3)
+
+
+@unittest.skipUnless(shutil.which("pg_dump") and shutil.which("age"),
+                     "PostgreSQL 17 client and age are required for the synthetic cycle")
+class SyntheticCycleChecks(unittest.TestCase):
+    def test_synthetic_cycle_passes_without_credentials(self):
+        result = subprocess.run(
+            [sys.executable, str(HERE / "scripts/backup-cycle.py"), "--mode", "synthetic"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=300)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        item = json.loads(result.stdout.strip().splitlines()[0])
+        self.assertEqual(item["result"], "passed")
+        self.assertEqual(item["mode"], "synthetic")
+        self.assertEqual(item["alert"], "not_configured")
+        self.assertTrue(item["package"].startswith("easy-pro-"))
+        self.assertEqual(len(item["archive_sha256"]), 64)
+        self.assertNotIn(str(HERE), result.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -69,3 +69,45 @@ Keep the private identity off the scheduler host for normal backups; the last co
 - Run the first real daily backup, retrieve it from the independent destination, verify its checksum against a separately stored receipt, and run the package drill with `--require-table` for the actual application tables and a same-snapshot baseline.
 - Test a deliberate writer failure and a stale-package sentinel alert end to end, including webhook delivery, and record the observed maximum backup interval.
 - Until those steps are evidenced, off-site disaster recovery and production restore remain unverified; do not start PR7 or any production restore.
+
+## 6. Scheduled local automation (launchd)
+
+### 6.1 Orchestrator
+`scripts/backup-cycle.py` runs one cycle and reuses the existing writer, verifier, sentinel and pruner:
+preflight (tools, target, marker, writable, free space, read-only database check, recipient, password-file permissions) → non-blocking `flock` mutex → writer → newest-package verification → independent destination read-back digest → freshness check → optional retention → redacted JSONL run log → alert on failure.
+It never retries and never deletes before a successful verification. Exit codes: 0 success, 1 backup/verify/retention failure, 2 alert delivery or log failure, 3 another cycle is running, 4 configuration/preflight refusal.
+
+Production mode requires `--allow-production` and a private config file (mode 0600) containing only these keys:
+`PGSERVICE`, `PGSERVICEFILE`, `PGPASSFILE`, `PGSSLROOTCERT`, `PGHOST`, `PGPORT`, `PGUSER`, `PGDATABASE`, `EASY_BACKUP_DIR`, `EASY_BACKUP_AGE_RECIPIENT`, `EASY_BACKUP_ALERT_WEBHOOK`, `EASY_BACKUP_RUN_LOG`, `EASY_BACKUP_MIN_FREE_MB`, `EASY_BACKUP_MAX_HOURS`.
+It refuses a target inside the repository, a target on the same device as the checkout, a missing destination marker, a world-readable config/password file, a missing age recipient, and a failed read-only database check. Independence is still an operator assertion; the same-device check only catches the most common mistake.
+
+### 6.2 launchd
+Template: `ops/launchd/com.easypro.backup.plist.example` (daily 10:17 local, `RunAtLoad` false, background priority, no secrets). Install only after production authorization:
+```sh
+plutil -lint ops/launchd/com.easypro.backup.plist.example
+cp ops/launchd/com.easypro.backup.plist.example ~/Library/LaunchAgents/com.easypro.backup.plist
+# Replace __REPO__, __CONFIG__ and __LOG_DIR__, then:
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.easypro.backup.plist
+launchctl kickstart -k gui/$(id -u)/com.easypro.backup
+launchctl print gui/$(id -u)/com.easypro.backup
+# Remove: launchctl bootout gui/$(id -u)/com.easypro.backup
+```
+A missed calendar interval runs after wake, but a powered-off or sleeping Mac is not a continuously online backup host. Record the observed maximum gap; do not promise a 24-hour RPO from this Mac alone. The mutex prevents overlapping runs; a second invocation exits 3 without writing or deleting anything.
+
+### 6.3 Synthetic schedule validation (2026-12-10)
+A temporary launchd job (`com.easypro.backup.drill.test`, removed after the test) ran `scripts/backup-cycle.py --mode synthetic` under launchd with only PATH configured. It passed: local PostgreSQL 17.12 cluster, synthetic schema, age encryption, writer publication, checksum read-back, freshness check and redacted receipt in 1.3 s. The same cycle also passed under `env -i` (no inherited locale), after pinning `LC_ALL=C` for PostgreSQL startup. This proves launchd can execute the chain; it is not a production backup.
+
+### 6.4 Independent storage audit (2026-12-10)
+No independent backup destination is currently available. `/Volumes` contains only read-only application bundles; the only writable volume is the internal disk (same device as the checkout, 516 GiB free). A second folder on this disk, an iCloud-synced folder, or a snapshot in the same Supabase project does not count. An external disk kept mostly offline is supplemental, not a continuously online target. Minimum requirement: a mounted private directory on a different device/provider (NAS, another computer, or an existing private object store mounted locally), writable by the backup account, with versioning/retention and enough free space for 30 daily + 12 monthly encrypted packages. No paid service should be created without owner approval.
+
+### 6.5 Key ceremony (owner, offline)
+Generate the identity on a trusted offline device, never on the scheduler host, never in the repository, chat or logs:
+```sh
+umask 077
+age-keygen -o easy-pro-backup-identity.txt     # private identity: two offline copies
+age-keygen -y easy-pro-backup-identity.txt     # public recipient only goes to the writer
+```
+Verify the offline copy decrypts a synthetic package before trusting it. Loss of every identity copy makes all encrypted backups unrecoverable; there is no recovery service. Do not store the identity beside the backups or in the same cloud account. The writer and verifier never need the private key.
+
+### 6.6 Production preparation
+See [backup-production-scope.md](backup-production-scope.md) for the read-only role template, coverage matrix and explicit exclusions (roles, storage bytes, Vault, project configuration). The first real backup and restore remain blocked on the owner actions in section 5.3 and the storage requirement in section 6.4.

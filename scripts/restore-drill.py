@@ -186,15 +186,18 @@ def start_cluster(bin_dir, base):
     data = base / "pgdata"
     sock = base / "sock"
     sock.mkdir(parents=True, exist_ok=True)
+    # macOS PostgreSQL refuses to start when the inherited locale is invalid
+    # (e.g. launchd has no LANG); pin a known locale for initdb and the server.
+    env = dict(os.environ, LC_ALL="C")
     checked([str(bin_dir / "initdb"), "-D", str(data), "-A", "trust", "-U", "postgres",
-             "--locale=C", "--encoding=UTF8"])
+             "--locale=C", "--encoding=UTF8"], env=env)
     probe = socket.socket()
     probe.bind(("127.0.0.1", 0))
     port = probe.getsockname()[1]
     probe.close()
     opts = "-k %s -c listen_addresses='' -p %d -c fsync=off -c full_page_writes=off" % (sock, port)
     checked([str(bin_dir / "pg_ctl"), "-D", str(data), "-o", opts, "-l", str(base / "pg.log"),
-             "-w", "start"], timeout=120)
+             "-w", "start"], env=env, timeout=120)
     return Cluster(bin_dir, data, sock, port)
 
 

@@ -1,0 +1,351 @@
+#!/usr/bin/env python3
+"""One scheduled backup cycle: preflight, writer, read-back, freshness, retention, alert.
+
+This orchestrates the reviewed scripts; it does not reimplement the writer or
+verifier. Production mode is disabled unless --allow-production is passed and a
+private config file (mode 0600) supplies the connection and destination.
+
+Synthetic mode builds a disposable local PostgreSQL cluster and a temporary
+age identity to exercise the whole chain without credentials or real data.
+"""
+import argparse
+import datetime as dt
+import fcntl
+import importlib.util
+import json
+import os
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+
+
+def load(name, file):
+    spec = importlib.util.spec_from_file_location(name, HERE / file)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+VERIFY = load("verify_backup", "verify-backup.py")
+DRILL = load("restore_drill", "restore-drill.py")
+SENTINEL = load("backup_sentinel", "backup-sentinel.py")
+
+UTC = dt.timezone.utc
+ALLOWED_CONFIG = {
+    "PGSERVICE", "PGSERVICEFILE", "PGPASSFILE", "PGSSLROOTCERT", "PGHOST", "PGPORT",
+    "PGUSER", "PGDATABASE", "EASY_BACKUP_DIR", "EASY_BACKUP_AGE_RECIPIENT",
+    "EASY_BACKUP_ALERT_WEBHOOK", "EASY_BACKUP_RUN_LOG", "EASY_BACKUP_MIN_FREE_MB",
+    "EASY_BACKUP_MAX_HOURS",
+}
+
+
+class CycleError(RuntimeError):
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+
+
+def redacted(reason):
+    text = str(reason or "failed").strip().splitlines()[0]
+    return text[:180]
+
+
+def load_config(path):
+    path = Path(path)
+    if path.is_symlink() or not path.is_file():
+        raise CycleError(4, "config file is missing or not a regular file")
+    if stat.S_IMODE(path.stat().st_mode) & 0o077:
+        raise CycleError(4, "config file permissions must be 0600")
+    values = {}
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        key, sep, value = line.partition("=")
+        if not sep or key not in ALLOWED_CONFIG or not value or key in values:
+            raise CycleError(4, "invalid config entry on line %d" % number)
+        values[key] = value
+    if not values:
+        raise CycleError(4, "config file is empty")
+    for key, value in values.items():
+        os.environ[key] = value
+    return values
+
+
+def tool(name):
+    path = shutil.which(name)
+    if not path:
+        raise CycleError(4, "missing required tool: " + name)
+    return path
+
+
+def check_target(target, repo, allow_same_device):
+    target = Path(target)
+    if not target.is_absolute() or target.is_symlink() or not target.is_dir():
+        raise CycleError(4, "backup target must be an absolute real directory")
+    marker = target / ".easy-pro-backup-target"
+    if marker.is_symlink() or not marker.is_file():
+        raise CycleError(4, "backup target is not explicitly initialized")
+    try:
+        resolved = target.resolve()
+        if resolved == repo or repo in resolved.parents:
+            raise CycleError(4, "backup target must not be inside the repository")
+        if resolved.stat().st_dev == repo.stat().st_dev and not allow_same_device:
+            raise CycleError(4, "backup target is on the same device; independent storage is required")
+        probe = target / (".easy-pro-write-probe-" + str(os.getpid()))
+        probe.write_bytes(b"ok")
+        probe.unlink()
+    except OSError as exc:
+        print("backup target write probe failed: " + redacted(exc), file=sys.stderr)
+        raise CycleError(4, "backup target is not writable")
+    free_mb = shutil.disk_usage(target).free // (1024 * 1024)
+    minimum = int(os.environ.get("EASY_BACKUP_MIN_FREE_MB", "512"))
+    if free_mb < minimum:
+        raise CycleError(4, "backup target has less than %d MB free" % minimum)
+    return target, free_mb
+
+
+def check_recipient(value):
+    if not value or not value.startswith("age1") or len(value) < 50:
+        raise CycleError(4, "EASY_BACKUP_AGE_RECIPIENT is missing or invalid")
+
+
+def check_database(timeout=30):
+    psql = tool("psql")
+    command = [psql, "-X", "-v", "ON_ERROR_STOP=1", "-qAt", "-c",
+               "BEGIN READ ONLY; SELECT 1; COMMIT;"]
+    try:
+        result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise CycleError(4, "database connection timed out")
+    if result.returncode:
+        print("database read-only check failed: " + redacted(result.stderr), file=sys.stderr)
+        raise CycleError(4, "database read-only check failed")
+
+
+def check_passfile():
+    value = os.environ.get("PGPASSFILE")
+    if not value:
+        return
+    path = Path(value)
+    if path.is_symlink() or not path.is_file():
+        raise CycleError(4, "PGPASSFILE is missing or not a regular file")
+    if stat.S_IMODE(path.stat().st_mode) & 0o077:
+        raise CycleError(4, "PGPASSFILE permissions must be 0600")
+
+
+def acquire_lock(target):
+    try:
+        handle = (target / ".easy-pro-backup.lock").open("a+")
+    except OSError as exc:
+        raise CycleError(4, "backup target is not lockable: " + redacted(exc))
+    try:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        handle.close()
+        raise CycleError(3, "another backup cycle is already running")
+    return handle
+
+
+def newest_package(target):
+    candidates = sorted((p for p in Path(target).iterdir() if p.name.startswith("easy-pro-")),
+                        key=lambda p: p.name, reverse=True)
+    if not candidates:
+        raise CycleError(1, "writer produced no published package")
+    return candidates[0]
+
+
+def run_writer(timeout):
+    writer = HERE / "backup-database.sh"
+    started = time.monotonic()
+    result = subprocess.run(["bash", str(writer)], stdout=subprocess.PIPE,
+                            stderr=subprocess.PIPE, text=True, timeout=timeout)
+    return result, round(time.monotonic() - started, 3)
+
+
+def receipt(target, mode, started, **values):
+    item = {
+        "source": "easy-pro-backup-cycle",
+        "mode": mode,
+        "checked_utc": dt.datetime.now(UTC).isoformat(),
+        "elapsed_s": round(time.monotonic() - started, 3),
+    }
+    item.update(values)
+    return item
+
+
+def append_log(path, item):
+    path = Path(path)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as stream:
+            stream.write(json.dumps(item, sort_keys=True) + "\n")
+    except OSError as exc:
+        print("run log is not writable: " + redacted(exc), file=sys.stderr)
+        raise CycleError(2, "run log is not writable")
+
+
+def alert(payload):
+    url = os.environ.get("EASY_BACKUP_ALERT_WEBHOOK", "").strip()
+    if not url:
+        payload["alert"] = "not_configured"
+        return None
+    try:
+        SENTINEL.deliver(url, payload, 10)
+    except (OSError, ValueError) as exc:
+        payload["alert"] = "failed"
+        return redacted(exc)
+    payload["alert"] = "delivered"
+    return None
+
+
+def cycle(mode, options):
+    started = time.monotonic()
+    target = Path(os.environ.get("EASY_BACKUP_DIR", ""))
+    log_path = os.environ.get("EASY_BACKUP_RUN_LOG", str(target / ".easy-pro-run-log.jsonl"))
+    lock = None
+    ready_to_log = False
+    try:
+        for name in ("pg_dump", "psql", "age", "sha256sum"):
+            tool(name)
+        target, free_mb = check_target(target, ROOT, options.allow_same_device)
+        ready_to_log = True
+        lock = acquire_lock(target)
+        check_recipient(os.environ.get("EASY_BACKUP_AGE_RECIPIENT", ""))
+        check_passfile()
+        check_database()
+        result, writer_seconds = run_writer(options.timeout)
+        if result.returncode:
+            print("backup writer failed: " + redacted(result.stderr), file=sys.stderr)
+            raise CycleError(1, "backup writer failed")
+        package = newest_package(target)
+        receipt_check = VERIFY.inspect_package(package, dt.datetime.now(UTC))
+        max_hours = int(os.environ.get("EASY_BACKUP_MAX_HOURS", "24"))
+        fresh = VERIFY.inspect_target(target, dt.datetime.now(UTC), max_hours)
+        # Read the destination back independently of the writer process.
+        archive = package / "database.dump.age"
+        digest = VERIFY.digest(archive)
+        if digest != receipt_check["archive_sha256"]:
+            raise CycleError(1, "read-back checksum mismatch")
+        retention = {"result": "not_requested"}
+        if options.apply_retention:
+            prune = subprocess.run(
+                [sys.executable, str(HERE / "prune-backups.py"), "--target", str(target), "--apply"],
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            retention = json.loads(prune.stdout) if prune.stdout.strip() else {"result": "failed"}
+            if prune.returncode:
+                print("retention failed: " + redacted(retention.get("error", "unknown")), file=sys.stderr)
+                raise CycleError(1, "retention failed")
+        item = receipt(
+            target, mode, started, result="passed", free_mb=free_mb, writer_s=writer_seconds,
+            package=package.name, archive_sha256=digest,
+            encrypted_bytes=receipt_check["encrypted_bytes"],
+            backup_age_hours=fresh.get("freshness") and round(
+                (dt.datetime.now(UTC) - dt.datetime.fromisoformat(fresh["created_utc"])).total_seconds() / 3600, 2),
+            retention=retention, alert="not_configured",
+        )
+        append_log(log_path, item)
+        print(json.dumps(item, sort_keys=True))
+        return 0
+    except CycleError as exc:
+        item = receipt(target, mode, started, result="failed", error=redacted(exc))
+        failure = None
+        if exc.code != 3:
+            failure = alert({"source": "easy-pro-backup-cycle", "status": "fail",
+                             "reason": redacted(exc), "checked_utc": item["checked_utc"]})
+        if failure:
+            item["alert"] = "failed"
+            item["alert_error"] = failure
+        else:
+            item["alert"] = "suppressed" if exc.code == 3 else "not_configured"
+        try:
+            if ready_to_log:
+                append_log(log_path, item)
+        except CycleError as log_exc:
+            print("BACKUP CYCLE FAILED: " + redacted(log_exc), file=sys.stderr)
+            return 2
+        print(json.dumps(item, sort_keys=True))
+        print("BACKUP CYCLE FAILED: " + redacted(exc), file=sys.stderr)
+        return 2 if failure else exc.code
+    except subprocess.TimeoutExpired:
+        item = receipt(target, mode, started, result="failed", error="writer timed out")
+        failure = alert({"source": "easy-pro-backup-cycle", "status": "fail",
+                         "reason": "writer timed out", "checked_utc": item["checked_utc"]})
+        if ready_to_log:
+            append_log(log_path, item)
+        print("BACKUP CYCLE FAILED: writer timed out", file=sys.stderr)
+        return 2 if failure else 1
+    finally:
+        if lock:
+            lock.close()
+
+
+def synthetic(options):
+    started = time.monotonic()
+    with tempfile.TemporaryDirectory(prefix="easy-pro-cycle-") as raw:
+        base = Path(raw)
+        cluster = DRILL.start_cluster(DRILL.pg_home(options.pg_bin), base)
+        try:
+            cluster.psql(DRILL.SYNTHETIC_SQL)
+            key = base / "identity.txt"
+            subprocess.run([tool("age-keygen"), "-o", str(key)], check=True,
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            recipient = subprocess.run([tool("age-keygen"), "-y", str(key)], check=True,
+                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                       text=True).stdout.strip()
+            target = base / "independent"
+            target.mkdir()
+            (target / ".easy-pro-backup-target").touch()
+            service = base / "pg_service.conf"
+            service.write_text(
+                "[easy-pro-synthetic]\nhost=%s\nport=%d\nuser=postgres\ndbname=postgres\n"
+                % (cluster.sock, cluster.port), encoding="utf-8")
+            os.chmod(service, 0o600)
+            os.environ["PGSERVICE"] = "easy-pro-synthetic"
+            os.environ["PGSERVICEFILE"] = str(service)
+            os.environ["EASY_BACKUP_DIR"] = str(target)
+            os.environ["EASY_BACKUP_AGE_RECIPIENT"] = recipient
+            os.environ["EASY_BACKUP_MIN_FREE_MB"] = "0"
+            os.environ.pop("EASY_BACKUP_ALERT_WEBHOOK", None)
+            options.allow_same_device = True
+            return cycle("synthetic", options)
+        finally:
+            cluster.stop()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--mode", choices=("synthetic", "production"), required=True)
+    parser.add_argument("--config", type=Path)
+    parser.add_argument("--allow-production", action="store_true")
+    parser.add_argument("--allow-same-device", action="store_true")
+    parser.add_argument("--apply-retention", action="store_true")
+    parser.add_argument("--timeout", type=int, default=3600)
+    parser.add_argument("--pg-bin")
+    args = parser.parse_args()
+    if args.mode == "synthetic":
+        return synthetic(args)
+    try:
+        if not args.allow_production:
+            raise CycleError(4, "production mode requires --allow-production")
+        if args.config:
+            load_config(args.config)
+        for name in ("PGSERVICE", "EASY_BACKUP_DIR", "EASY_BACKUP_AGE_RECIPIENT"):
+            if not os.environ.get(name):
+                raise CycleError(4, "missing required setting: " + name)
+        return cycle("production", args)
+    except CycleError as exc:
+        print("BACKUP CYCLE REFUSED: " + redacted(exc), file=sys.stderr)
+        return exc.code
+
+
+if __name__ == "__main__":
+    sys.exit(main())
