@@ -123,7 +123,7 @@
       if(!Number.isInteger(set.rir)||set.rir<0||set.rir>10)rirMissingCount++;
       const factor=effort(set.rir)*(set.setType==='work'?1:0.82);
       const name=typeof set.movementName==='string'&&set.movementName.trim()?set.movementName.trim():'已记录动作';
-      const base={stamp:time.stamp,day:set.day,precision:time.precision,movementName:name,kind:'workout'};
+      const base={stamp:time.stamp,day:set.day,precision:time.precision,movementName:name,movementId:set.movementId,kind:'workout'};
       for(const id of p)events[id].push({...base,role:'主要刺激',delta:18*factor});
       for(const id of s)events[id].push({...base,role:'协同刺激',delta:6*factor});
     }
@@ -148,9 +148,19 @@
       }
       fatigue=Math.max(0,fatigue-(now-cursor)/HOUR*100/config.hours);
       if(!lastWorkout){
-        muscles[id]={id,name:config.name,maxHours:config.hours,fatigue:null,recovery:null,status:'unknown',statusLabel:'暂无近期记录',hoursTo85:null,lastWorkout:null,evidenceCount:0};
+        muscles[id]={id,name:config.name,maxHours:config.hours,fatigue:null,recovery:null,status:'unknown',statusLabel:'暂无近期记录',hoursTo85:null,lastWorkout:null,evidenceCount:0,stimulusHistory:[]};
         continue;
       }
+      // Read-only presentation evidence from the exact events used by the unchanged estimator.
+      const grouped=new Map();
+      for(const event of rows){
+        if(event.kind!=='workout')continue;
+        const key=JSON.stringify([event.day,event.movementId||event.movementName,event.role]);
+        const prior=grouped.get(key);
+        if(prior){prior.effectiveSets++;prior.timestamp=event.stamp;prior.movementName=event.movementName;}
+        else grouped.set(key,{day:event.day,movementName:event.movementName,role:event.role,effectiveSets:1,timestamp:event.stamp});
+      }
+      const stimulusHistory=[...grouped.values()].sort((a,b)=>b.timestamp-a.timestamp).map(({timestamp,...entry})=>entry);
       const recovery=Math.max(0,Math.min(100,Math.round((100-fatigue)*10)/10));
       const status=recovery>=85?'ready':recovery>=45?'recovering':'rest';
       muscles[id]={
@@ -158,7 +168,7 @@
         statusLabel:status==='ready'?'可考虑安排':status==='recovering'?'恢复中':'优先恢复',
         hoursTo85:Math.ceil(Math.max(0,fatigue-15)*config.hours/100),
         lastWorkout:{timestamp:lastWorkout.stamp,day:lastWorkout.day,precision:lastWorkout.precision,movementName:lastWorkout.movementName,role:lastWorkout.role},
-        evidenceCount
+        evidenceCount,stimulusHistory
       };
     }
     return {muscles,summary:{lookbackDays:LOOKBACK_DAYS,mappedSetCount,unmappedSetCount,dateOnlyCount,rirMissingCount,calibrationCount}};
