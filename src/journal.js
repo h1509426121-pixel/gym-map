@@ -143,7 +143,10 @@
     return data;
   }
 
+  // Account mode: without a verified owner no private business data may be read.
+  const accountLocked = () => Boolean(window.EasyAccountScope) && !window.EasyAccountScope.owner;
   function readData(aliases) {
+    if (accountLocked()) return emptyData();
     const raw = localStorage.getItem(scoped(storageKey));
     if (!raw) return emptyData();
     return normalizeData(JSON.parse(raw), aliases);
@@ -2285,7 +2288,10 @@
       return `${phase}失败，暂时无法连接云端`;
     }
 
+    // Account mode has no shared-room fallback: the account transport is required.
+    function sharedRpcForbidden(){return Boolean(window.EasyAccountScope?.owner);}
     async function performSync(interactive){
+      if(sharedRpcForbidden()){syncState='error';syncErrors=['账户同步尚未接入，已停止共享通道'];updateSyncUi();return;}
       if(queueCount()<0){syncState='error';syncErrors=['本机同步队列无法读取'];updateSyncUi();return;}
       if(navigator.onLine===false){syncState='error';syncErrors=['网络离线，记录保留在本机'];updateSyncUi();return;}
       const passcode=syncConfig.defaultPasscode,hasPending=queueCount()>0;
