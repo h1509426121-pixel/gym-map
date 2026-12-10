@@ -2385,7 +2385,7 @@
     }, syncConfig.pollMs);
     refresh();
     try {
-      const savedProfile = localStorage.getItem(profileKey) ?? sessionStorage.getItem(profileKey);
+      const savedProfile = localStorage.getItem(scoped(profileKey)) ?? sessionStorage.getItem(scoped(profileKey));
       if (data.profiles.some(profile => profile.id === savedProfile)) profileId = savedProfile;
     } catch { /* This page can still use the default selection. */ }
     ensureSelectedProfile();

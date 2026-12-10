@@ -34,6 +34,7 @@
     return {ordinal,previous:current.at(-1)??null,day,rows,aligned:rows[ordinal-1]??null};
   }
   // Local venue catalogue is optional metadata; set.equipmentId retains its stable identity.
+  const ACCOUNT_SCOPE_PREFIX='easy-pro-account-scope:';
   const localToken=v=>typeof v==='string'&&/^[a-z0-9-]{8,80}$/.test(v);
   function venueEquipment(id){
     const m=typeof id==='string'&&/^venue:([a-z0-9-]{8,80}):([a-z0-9-]{8,80}|unknown)$/.exec(id);
@@ -241,7 +242,8 @@
   function bodyOperation(stat,deleted=false){const itemId=`body:${stat.profileId}:${stat.day}`;return deleted?{kind:'activity',item_id:itemId,deleted:true}:{kind:'activity',item_id:itemId,deleted:false,payload:{...stat,entryType:'body'}};}
   function collectDeviceBackup(storage,appVersion){
     const allowed=new Set(storageRegistry.backupKeys),values={};
-    for(let i=0;i<storage.length;i++){const k=storage.key(i);if(k&&(allowed.has(k)||k.startsWith(storageRegistry.healthPrefix)))values[k]=storage.getItem(k);}
+    // Account-scoped physical keys must be collected too, or a backup would silently omit them.
+    for(let i=0;i<storage.length;i++){const k=storage.key(i);if(k&&(allowed.has(k)||k.startsWith(storageRegistry.healthPrefix)||k.startsWith(ACCOUNT_SCOPE_PREFIX)))values[k]=storage.getItem(k);}
     return JSON.stringify({format:'easy-pro-device-backup',version:1,appVersion,createdAt:new Date().toISOString(),values},null,2);
   }
   function planDeviceRestore(text,getLocal){
