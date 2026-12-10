@@ -1,11 +1,5 @@
-/* Today execution: separate plan browsing from the live list. */
-.ep-warmup{min-width:0;flex:0 1 auto;margin:0;padding:0}
-.ep-warmup-bar{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:var(--ep-tap);cursor:pointer;color:var(--muted);font-size:var(--ep-meta-size)}
-.ep-warmup-bar::-webkit-details-marker{display:none}
-.ep-warmup-list{list-style:none;margin:2px 0 4px;padding:0}
-.ep-warmup-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--ep-list-line);font-size:var(--ep-body-size)}
-.ep-warmup-row small{color:var(--muted);font-size:var(--ep-meta-size);white-space:nowrap}
-.ep-extra-action{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;margin:0 0 8px;gap:0 8px}.ep-warmup[open]{flex:1 0 100%}
+/* Today execution: keep the primary action focused on recording. */
+.ep-extra-action{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;margin:0 0 8px;gap:0 8px}
 .app[data-recording=true] .ep-extra-action,.app[data-recording=true] .journal-dock-meta{display:none}
 .ep-alt-switch{padding:2px 0;min-height:var(--ep-tap);font-size:var(--ep-meta-size);color:var(--accent-link);background:transparent;border:0;text-align:left}
 .journal-entry .journal-setup{display:grid;grid-template-columns:minmax(0,1fr);gap:0;border-top:1px solid var(--ep-list-line)}

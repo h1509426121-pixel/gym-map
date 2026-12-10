@@ -110,13 +110,14 @@
 
 /* Recovery, data and history are full-height primary/secondary pages. */
 .easy-recovery-dialog{display:flex;flex-direction:column;width:100%;max-width:none;max-height:none;min-width:0;min-height:0;margin:0;padding:0;overflow:visible;border:0;border-radius:0;background:transparent;color:var(--ink)}
-.easy-recovery-dialog .journal-picker-head{position:sticky;top:0;z-index:1;flex:none;padding:10px 0;border-bottom:1px solid var(--ep-list-line);background:var(--app-bg)}
+.easy-recovery-dialog .journal-picker-head{position:sticky;top:0;z-index:1;display:flex;justify-content:flex-end;flex:none;padding:10px 0;border-bottom:1px solid var(--ep-list-line);background:var(--app-bg)}
 .easy-recovery-scroll{min-height:0;overflow:visible;overscroll-behavior:auto;padding:8px 0 max(20px,env(safe-area-inset-bottom))}
 .journal-toolbar{display:none!important}
 .app>.view-switch{grid-template-columns:repeat(3,minmax(0,1fr))}
 .app>.view-switch button{min-width:0;white-space:nowrap}
 #journal-data-panel,#journal-history-panel{min-width:0;padding-block:0}
-#journal-data-panel>.journal-card-head{margin:0 0 8px}
+#journal-data-panel{border:0;background:transparent;padding:0;box-shadow:none}
+#journal-data-panel #journal-week-report,#journal-data-panel #journal-health-insights{margin:0 0 10px;padding:0;border:0;background:transparent;box-shadow:none}
 #journal-history-panel>.journal-history-topbar{display:flex;align-items:center;gap:12px;min-height:48px;margin:0 0 12px;border-bottom:1px solid var(--ep-list-line)}
 .journal-history-topbar h2{margin:0;font-size:var(--ep-role-subheading-size)}
 .journal-history-topbar button{flex:none;min-height:44px;padding-inline:0;color:var(--accent-link)}
