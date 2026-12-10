@@ -40,7 +40,7 @@ async function context(origin,width,height,options={}){
  return ctx;
 }
 const views=['journal','plan','recovery','data','health','map'];
-async function ready(page,origin){await page.goto(origin+'/');await page.waitForFunction(()=>window.EasyBoot?.readyState===true);await page.locator('#view-journal').waitFor({state:'visible'});}
+async function ready(page,origin){const errors=[];page.on('pageerror',e=>errors.push(e.stack||e.message));page.on('console',m=>{if(m.type()==='error')errors.push('console: '+m.text());});await page.goto(origin+'/');try{await page.waitForFunction(()=>window.EasyBoot?.readyState===true,{timeout:10000});}catch(error){const state=await page.evaluate(()=>({boot:typeof window.EasyBoot,ready:window.EasyBoot?.readyState,updateView:typeof window.EasyProUpdateView,journal:typeof window.GymJournal,profile:!!document.querySelector('#journal-profile'),nav:document.querySelector('#view-journal')?.getAttribute('aria-pressed'),scripts:[...document.scripts].map(s=>s.src||'inline').slice(-8)}));throw Error(error.message+'; state='+JSON.stringify(state)+'; errors='+JSON.stringify(errors));}await page.locator('#view-journal').waitFor({state:'visible'});}
 async function switchView(page,id){await leaveEntry(page);if(id==='health'){await openLegacyNutrition(page);assert.equal(await page.locator('#view-health').getAttribute('aria-pressed'),'true');return;}if((id==='plan'||id==='map')&&!await page.locator('#view-'+id).isVisible())await page.locator('#view-journal').click();await page.locator('#view-'+id).click();assert.equal(await page.locator('#view-'+id).getAttribute('aria-pressed'),'true');}
 async function geometry(page,width,height,desc){
  const result=await page.evaluate(()=>{
