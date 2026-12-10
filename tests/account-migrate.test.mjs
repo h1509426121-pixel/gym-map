@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {planMigration,normalizePlan,verifyMigration,rollbackPlan,stableStringify} from '../src/account/migrate.mjs';
+import {planMigration,normalizePlan,verifyMigration,rollbackPlan,reconcilePending,stableStringify} from '../src/account/migrate.mjs';
 const digest=value=>createHash('sha256').update(value).digest('hex');
 const set=(id,profileId,extra={})=>({room_id:'default',kind:'set',item_id:id,payload:{id,profileId,weight:20,reps:10,day:'2026-01-01',...extra},deleted:false,seq:1});
 const tombstone=(kind,id)=>({room_id:'default',kind,item_id:id,payload:{},deleted:true,seq:2});
@@ -134,4 +134,49 @@ test('archiving is deterministic and leaves the source untouched',()=>{
   assert.equal(stableStringify(first),stableStringify(second));
   const rollback=rollbackPlan(planMigration({rows:liveRows,claims:liveClaims,excluded:liveExcluded}));
   assert.ok(!rollback.some(r=>r.item_id==='drop-1'||r.item_id==='drop-2'),'archived rows are never written, so they need no rollback');
+});
+
+// V7.0 §7.1: rollback must never delete data produced after the migration.
+test('rollback removes only rows still at the migrated revision',()=>{
+  const plan=planMigration({rows:liveRows,claims:liveClaims,excluded:liveExcluded});
+  for(const row of plan.assignments)row.migrated_seq=7;
+  const current=plan.assignments.map(row=>({owner_id:row.owner_id,kind:row.kind,item_id:row.item_id,seq:7,payload:row.payload,deleted:row.deleted}));
+  const clean=rollbackPlan(plan,{current});
+  assert.equal(clean.safe,true);
+  assert.equal(clean.removable.length,plan.assignments.length);
+  const edited=structuredClone(current);
+  edited[0].seq=9;
+  const revised=rollbackPlan(plan,{current:edited});
+  assert.equal(revised.safe,false);
+  assert.equal(revised.blocked.length,1);
+  assert.equal(revised.blocked[0].reason,'REVISED_AFTER_MIGRATION');
+  assert.equal(revised.removable.length,plan.assignments.length-1);
+});
+test('rollback blocks payload edits, state changes and missing rows',()=>{
+  const plan=planMigration({rows:liveRows,claims:liveClaims,excluded:liveExcluded});
+  for(const row of plan.assignments)row.migrated_seq=7;
+  const base=plan.assignments.map(row=>({owner_id:row.owner_id,kind:row.kind,item_id:row.item_id,seq:7,payload:row.payload,deleted:row.deleted}));
+  const changed=structuredClone(base);changed[0].payload={...changed[0].payload,weight:999};
+  assert.equal(rollbackPlan(plan,{current:changed}).blocked[0].reason,'PAYLOAD_CHANGED');
+  const flipped=structuredClone(base);flipped[0].deleted=true;
+  assert.equal(rollbackPlan(plan,{current:flipped}).blocked[0].reason,'STATE_CHANGED');
+  assert.equal(rollbackPlan(plan,{current:base.slice(1)}).blocked[0].reason,'MISSING_LOCALLY');
+});
+// V7.0 §7.3: unsynced recovery must verify ownership and never blind replay.
+test('pending reconciliation refuses foreign owners and reports duplicates',()=>{
+  const owners=new Set([KEEP_HE,KEEP_YU]);
+  const result=reconcilePending({pending:[
+    {kind:'set',item_id:'a',deleted:false,payload:{id:'a',profileId:KEEP_HE,weight:20}},
+    {kind:'set',item_id:'a',deleted:false,payload:{id:'a',profileId:KEEP_HE,weight:20}},
+    {kind:'set',item_id:'b',deleted:false,payload:{id:'b',profileId:KEEP_HE,weight:30}},
+    {kind:'set',item_id:'b',deleted:false,payload:{id:'b',profileId:KEEP_HE,weight:40}},
+    {kind:'set',item_id:'c',deleted:false,payload:{id:'c',profileId:DROP_HE,weight:10}},
+    {kind:'set',item_id:'d',deleted:false,payload:{id:'d',profileId:'self',weight:10}},
+    {kind:'set',item_id:'e'},
+    {kind:'set',item_id:'f',deleted:false,payload:[]},
+  ],owners});
+  assert.deepEqual(result.safe.map(op=>op.item_id).sort(),['a','b']);
+  assert.equal(result.conflicts.length,1);
+  assert.equal(result.conflicts[0].key,JSON.stringify(['set','b']));
+  assert.deepEqual(result.rejected.map(r=>r.reason).sort(),['MALFORMED','MALFORMED','OWNER_NOT_ALLOWED','OWNER_NOT_ALLOWED']);
 });

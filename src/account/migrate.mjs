@@ -57,7 +57,7 @@ export function planMigration({rows,claims,excluded=[]}){
     // The server gate requires profileId to equal the account id or its legacy alias,
     // so the original profileId is preserved and never rewritten.
     assignments.push({owner_id:owner,kind:row.kind,item_id:row.item_id,deleted:Boolean(row.deleted),
-      expected_seq:0,payload:row.deleted?{}:(row.payload??{})});
+      expected_seq:0,migrated_seq:null,payload:row.deleted?{}:(row.payload??{})});
   }
   const count=list=>list.reduce((acc,row)=>{const k=row.kind;acc[k]=(acc[k]??0)+1;return acc;},{});
   return {assignments,unclaimed,global,archived,
@@ -102,8 +102,45 @@ export function verifyMigration({source,migrated,digest}){
     digest:{source:sourceDigest,migrated:migratedDigest}};
 }
 
-// Rollback is additive-only: the source table is never touched, so reverting means
-// removing exactly the account rows a run created.
-export function rollbackPlan(plan){
-  return plan.assignments.map(row=>({owner_id:row.owner_id,kind:row.kind,item_id:row.item_id}));
+// Rollback must never delete data a real user produced after the migration.
+// A row may only be removed when it still carries the exact revision the migration
+// wrote; anything else is reported and left for manual recovery.
+export function rollbackPlan(plan,{current=[]}={}){
+  if(!Array.isArray(current))throw fail('INVALID_INPUT');
+  const now=new Map(current.map(row=>[JSON.stringify([row.owner_id,row.kind,row.item_id]),row]));
+  const removable=[],blocked=[];
+  for(const row of plan.assignments){
+    const key=JSON.stringify([row.owner_id,row.kind,row.item_id]);
+    const live=now.get(key);
+    if(!live){blocked.push({...row,reason:'MISSING_LOCALLY'});continue;}
+    if(Number(live.seq)!==Number(row.migrated_seq)){blocked.push({...row,reason:'REVISED_AFTER_MIGRATION',current_seq:live.seq,migrated_seq:row.migrated_seq});continue;}
+    if(Boolean(live.deleted)!==Boolean(row.deleted)){blocked.push({...row,reason:'STATE_CHANGED'});continue;}
+    if(!row.deleted&&stableStringify(live.payload)!==stableStringify(row.payload)){blocked.push({...row,reason:'PAYLOAD_CHANGED'});continue;}
+    removable.push({owner_id:row.owner_id,kind:row.kind,item_id:row.item_id});
+  }
+  return {removable,blocked,safe:blocked.length===0};
+}
+
+// Unsynced queue recovery: never blind replay. Every entry is checked for ownership
+// and duplicates first, and anything uncertain is reported instead of uploaded.
+export function reconcilePending({pending,owners}={}){
+  if(!Array.isArray(pending))throw fail('INVALID_INPUT');
+  const allowed=owners instanceof Set?owners:new Set(owners??[]);
+  const seen=new Map(),safe=[],conflicts=[],rejected=[];
+  for(const op of pending){
+    if(!op||typeof op.kind!=='string'||typeof op.item_id!=='string'||!op.item_id||typeof op.deleted!=='boolean'){rejected.push({op,reason:'MALFORMED'});continue;}
+    if(!op.deleted&&(!op.payload||typeof op.payload!=='object'||Array.isArray(op.payload))){rejected.push({op,reason:'MALFORMED'});continue;}
+    const profileId=op.kind==='profile'?op.item_id:op.payload?.profileId;
+    if(typeof profileId!=='string'||!allowed.has(profileId)){rejected.push({op,reason:'OWNER_NOT_ALLOWED'});continue;}
+    const key=JSON.stringify([op.kind,op.item_id]);
+    const previous=seen.get(key);
+    if(previous){
+      if(stableStringify(previous.payload)!==stableStringify(op.payload)||Boolean(previous.deleted)!==Boolean(op.deleted))
+        conflicts.push({key,first:previous,second:op});
+      continue;
+    }
+    seen.set(key,op);
+    safe.push(op);
+  }
+  return {safe,conflicts,rejected};
 }
