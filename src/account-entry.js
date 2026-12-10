@@ -42,15 +42,29 @@ function start(){
 
   const render=()=>{
     const authenticated=session.state===ACCOUNT_STATES.AUTHENTICATED;
-    ui.form.hidden=authenticated;ui.info.hidden=!authenticated;
+    ui.form.hidden=authenticated&&!switching;ui.info.hidden=!authenticated;
     if(authenticated){const {account,scope}=session.requireSession();ui.who.textContent=(account.name??'')+' · '+(account.role==='owner'?'所有者':'成员');window.EasyAccountScope.setOwner(account.user_id);void scope;}
     else window.EasyAccountScope.setOwner(null);
   };
-  const run=async(action)=>{try{await action();say('');}catch(error){say(error?.message||'操作失败',true);}finally{ui.password.value='';render();}};
+  // Logout must never discard unsynced records. An unreadable queue blocks logout.
+  const hasUnsyncedChanges=()=>{
+    const owner=session.account?.user_id;
+    if(!owner)return false;
+    const raw=localStorage.getItem('easy-pro-account-v2:'+owner.toLowerCase());
+    if(raw===null)return false;
+    try{
+      const state=JSON.parse(raw);
+      if(!state||typeof state!=='object'||!state.pending||typeof state.pending!=='object')return true;
+      return Object.keys(state.pending).length>0;
+    }catch{return true;}
+  };
+  // Switching requires the target credentials, so the form must be usable again.
+  let switching=false;
+  const run=async(action)=>{try{await action();say('');switching=false;}catch(error){say(error?.message||'操作失败',true);}finally{ui.password.value='';render();}};
 
-  ui.submit.addEventListener('click',()=>run(()=>session.login(ui.phone.value,ui.password.value)));
-  ui.out.addEventListener('click',()=>run(()=>session.logout({hasUnsyncedChanges:()=>false})));
-  ui.sw.addEventListener('click',()=>run(()=>session.switchTo({phone:ui.phone.value,password:ui.password.value})));
+  ui.submit.addEventListener('click',()=>run(()=>switching?session.switchTo({phone:ui.phone.value,password:ui.password.value}):session.login(ui.phone.value,ui.password.value)));
+  ui.out.addEventListener('click',()=>run(()=>session.logout({hasUnsyncedChanges})));
+  ui.sw.addEventListener('click',()=>{if(!switching){switching=true;say('请输入目标账户手机号与密码');render();return;}run(()=>session.switchTo({phone:ui.phone.value,password:ui.password.value}));});
   service.subscribe(()=>render());
 
   render();

@@ -978,10 +978,13 @@
         controls['save-set'].disabled = true;
         let diffOps = [];
         const write = () => {
+          const startedEpoch = window.EasyAccountScope?.epoch ?? 0;
           const next = readData(aliases);
           const before = exactOps ? null : snapshotItems(next);
           change(next);
           diffOps = exactOps ? exactOps() : diffSnapshots(before, snapshotItems(next));
+          // An account switch during this transaction must not write into the new scope.
+          if (window.EasyAccountScope?.stale(startedEpoch)) throw new JournalError('账户已切换，本次保存已取消。');
           commitLocal(next, diffOps);
           data = next;
           mirrorMeasurements(next, diffOps.some(op => op.kind === 'activity' && String(op.item_id).startsWith('body:')));
