@@ -67,12 +67,13 @@ test('verification accepts an exact copy and rejects any change',()=>{
   const extra=[...source,{kind:'set',item_id:'new',deleted:false,payload:{}}];
   assert.ok(verifyMigration({source,migrated:extra,digest}).problems.some(p=>p.type==='UNEXPECTED'));
 });
-test('rollback removes exactly the rows a run created',()=>{
+test('rollback removes nothing when the live revisions cannot be verified',()=>{
   const plan=planMigration({rows,claims});
   const rollback=rollbackPlan(plan);
-  assert.equal(rollback.length,plan.assignments.length);
-  assert.deepEqual(rollback.map(r=>r.item_id).sort(),plan.assignments.map(r=>r.item_id).sort());
-  for(const row of rollback)assert.ok(!('payload' in row));
+  assert.equal(rollback.safe,false);
+  assert.deepEqual(rollback.removable,[]);
+  assert.equal(rollback.blocked.length,plan.assignments.length);
+  for(const row of rollback.blocked)assert.equal(row.reason,'MISSING_LOCALLY');
 });
 test('malformed input is refused instead of silently skipped',()=>{
   assert.throws(()=>planMigration({rows:'x',claims}),/INVALID_INPUT/);
@@ -133,7 +134,8 @@ test('archiving is deterministic and leaves the source untouched',()=>{
   const second=normalizePlan(planMigration({rows:structuredClone(liveRows),claims:structuredClone(liveClaims),excluded:structuredClone(liveExcluded)}));
   assert.equal(stableStringify(first),stableStringify(second));
   const rollback=rollbackPlan(planMigration({rows:liveRows,claims:liveClaims,excluded:liveExcluded}));
-  assert.ok(!rollback.some(r=>r.item_id==='drop-1'||r.item_id==='drop-2'),'archived rows are never written, so they need no rollback');
+  assert.ok(!rollback.removable.some(r=>r.item_id==='drop-1'||r.item_id==='drop-2'),'archived rows are never written, so they need no rollback');
+  assert.ok(!rollback.blocked.some(r=>r.item_id==='drop-1'||r.item_id==='drop-2'),'archived rows are outside the rollback set entirely');
 });
 
 // V7.0 §7.1: rollback must never delete data produced after the migration.
