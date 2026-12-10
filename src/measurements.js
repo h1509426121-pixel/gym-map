@@ -148,6 +148,12 @@
     let healthPassword = '', healthOwner = '', healthEpoch = 0, lastRead = 0;
     const actor = () => person()?.id || '';
     const authorized = () => Boolean(healthPassword && healthOwner && healthOwner === actor() && canRecord());
+    // Unified account mode. The entry may mount after this module, so it is resolved
+    // on every use instead of being captured once.
+    const accountAccess = () => window.EasyAccountAccess ?? null;
+    const accountMode = () => Boolean(window.EasyAccountScope) && Boolean(accountAccess());
+    const accountCurrent = () => { const access = accountAccess(); try { return access ? access.current() : null; } catch { return null; } };
+    const accountCacheKey = owner => 'easypro_health_cloud_cache_v1:' + owner;
     let healthData = { body: [], daily: [], lastSyncAt: null };
     let healthCacheAvailable = false;
     let healthLoading = false;
@@ -239,6 +245,33 @@
       }
       return normalizeHealthPayload(data);
     }
+    // Reads only the signed-in account's own data through the unified account session.
+    async function readAccountHealth(days = 30, limit = 500) {
+      const access = accountAccess();
+      const start = accountCurrent();
+      if (!access || !start?.owner || start.state !== 'authenticated') return null;
+      const to = localDate(), from = localDate(new Date(Date.now() - (days - 1) * 86400000));
+      const payload = await access.readHealth({ p_from: from, p_to: to, p_limit: limit });
+      const now = accountCurrent();
+      // A response for another owner, or produced before an account change, is refused.
+      if (!payload?.ok || payload.owner_id !== start.owner) return null;
+      if (!now || now.owner !== start.owner || now.epoch !== start.epoch) return null;
+      const normalized = normalizeHealthPayload([payload]);
+      healthOwner = start.owner;
+      healthData = normalized;
+      healthCacheAvailable = true;
+      try { localStorage.setItem(accountCacheKey(start.owner), JSON.stringify({ ...normalized, owner: start.owner })); }
+      catch { healthCacheAvailable = false; }
+      return normalized;
+    }
+
+    function clearAccountHealth() {
+      healthData = { body: [], daily: [], lastSyncAt: null };
+      healthOwner = '';
+      healthCacheAvailable = false;
+      healthLoading = false;
+    }
+
     function persistHealthCache() {
       try {
         localStorage.setItem(healthKeys.cache, JSON.stringify({...healthData, owner:healthOwner}));
@@ -386,6 +419,28 @@
       drawHealthWeightTrend();
     }
     async function refreshDeviceHealth() {
+      if (accountMode()) {
+        const start = accountCurrent();
+        if (!start?.owner || start.state !== 'authenticated') { clearAccountHealth(); renderDevice(); return; }
+        if (healthLoading) return;
+        healthLoading = true;
+        try {
+          const next = await readAccountHealth();
+          const now = accountCurrent();
+          // A stale request must not touch the new account's loading state or data.
+          if (next && now && now.owner === start.owner && now.epoch === start.epoch) {
+            healthFeedback = '已刷新为云端最新数据。';
+          } else if (!next) {
+            healthFeedback = '暂时无法刷新，显示上次数据。';
+          }
+        } catch { healthFeedback = '暂时无法刷新，显示上次数据。'; }
+        finally {
+          const now = accountCurrent();
+          if (!now || (now.owner === start.owner && now.epoch === start.epoch)) healthLoading = false;
+        }
+        renderDevice();
+        return;
+      }
       if (!authorized() || healthLoading) return;
       const epoch=healthEpoch, owner=healthOwner, password=healthPassword;
       healthLoading = true;
