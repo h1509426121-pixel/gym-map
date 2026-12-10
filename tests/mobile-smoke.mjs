@@ -36,7 +36,7 @@ try{
  const el=id=>page.locator('#'+id);
  await el('view-journal').waitFor({state:'visible'});
  await el('easy-person-avatar').waitFor({state:'visible'});
- assert.equal(await el('view-journal').getAttribute('aria-pressed'),'true');
+ assert.equal(await el('view-journal').getAttribute('aria-pressed'),'true',JSON.stringify({pressed:await el('view-journal').getAttribute('aria-pressed'),errors,body:(await page.locator('body').innerText()).slice(0,1200)}));
  assert.equal(await page.locator('h1').textContent(),'训练');
  assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
  assert.equal(await page.locator('.view-switch button').count(),3);
