@@ -138,6 +138,7 @@
       supabasePublishableKey: 'sb_publishable_fHXqlbBUM2WFbl2mHdja6w_AqmoT0bW',
       persistCode: true,
     });
+    const scoped = k => (window.EasyAccountScope ? window.EasyAccountScope.key(k) : k);
     const healthKeys = {
       syncCode: 'easypro_health_sync_code_v1',
       cache: 'easypro_health_cloud_cache_v1',
@@ -156,10 +157,10 @@
     let healthChartObserver = null;
     let healthThemeObserver = null;
     try {
-      if (localStorage.getItem(healthKeys.mode) === 'device') healthMode = 'device';
-      healthOwner = localStorage.getItem(healthKeys.owner) || '';
-      if (healthConfig.persistCode && healthOwner) healthPassword = localStorage.getItem(healthKeys.syncCode) || '';
-      const cached = JSON.parse(localStorage.getItem(healthKeys.cache) || 'null');
+      if (localStorage.getItem(scoped(healthKeys.mode)) === 'device') healthMode = 'device';
+      healthOwner = localStorage.getItem(scoped(healthKeys.owner)) || '';
+      if (healthConfig.persistCode && healthOwner) healthPassword = localStorage.getItem(scoped(healthKeys.syncCode)) || '';
+      const cached = JSON.parse(localStorage.getItem(scoped(healthKeys.cache)) || 'null');
       if (healthOwner && cached?.owner === healthOwner && Array.isArray(cached.body) && Array.isArray(cached.daily)) {
         healthData = {
           body: cached.body,
@@ -239,7 +240,7 @@
     }
     function persistHealthCache() {
       try {
-        localStorage.setItem(healthKeys.cache, JSON.stringify({...healthData, owner:healthOwner}));
+        localStorage.setItem(scoped(healthKeys.cache), JSON.stringify({...healthData, owner:healthOwner}));
         healthCacheAvailable = true;
         return true;
       } catch {
@@ -411,7 +412,7 @@
       get('mode-device').setAttribute('aria-pressed', String(healthMode === 'device'));
       get('manual-panel').hidden = healthMode !== 'manual';
       get('device-panel').hidden = healthMode !== 'device';
-      try { localStorage.setItem(healthKeys.mode, healthMode); } catch {}
+      try { localStorage.setItem(scoped(healthKeys.mode), healthMode); } catch {}
       if (healthMode === 'device') {
         renderDevice();
         if(authorized()&&!healthLoaded&&!healthLoading)void refreshDeviceHealth();
@@ -427,9 +428,9 @@
     const draftStorage=reg?.measureDrafts||'easy-pro-measure-drafts-v1';
     let draftDay='';
     const drafts=new Map();
-    try{const rows=JSON.parse(localStorage.getItem(draftStorage)||'[]');if(Array.isArray(rows))for(const row of rows)if(Array.isArray(row)&&row.length===2&&typeof row[0]==='string'&&row[1]&&typeof row[1]==='object')drafts.set(row[0],row[1]);}catch{}
+    try{const rows=JSON.parse(localStorage.getItem(scoped(draftStorage))||'[]');if(Array.isArray(rows))for(const row of rows)if(Array.isArray(row)&&row.length===2&&typeof row[0]==='string'&&row[1]&&typeof row[1]==='object')drafts.set(row[0],row[1]);}catch{}
     const draftId=(id=currentProfile,day=draftDay)=>JSON.stringify([id,day]);
-    function persistDrafts(){try{localStorage.setItem(draftStorage,JSON.stringify([...drafts]));}catch{window.dispatchEvent(new Event('easy-storage-warning'));message('身体草稿暂存在当前页面，无法写入本机。',true);}}
+    function persistDrafts(){try{localStorage.setItem(scoped(draftStorage),JSON.stringify([...drafts]));}catch{window.dispatchEvent(new Event('easy-storage-warning'));message('身体草稿暂存在当前页面，无法写入本机。',true);}}
     function clearDraft(id,day){if(drafts.delete(draftId(id,day)))persistDrafts();}
     function rememberDraft(){if(!currentProfile||!draftDay)return;drafts.set(draftId(),{baseline,values:Object.fromEntries([...fieldsById].map(([k,v])=>[k,v.value]))});persistDrafts();}
 
@@ -447,7 +448,7 @@
 
     function read() {
       if (readAll) return readAll();
-      const records = JSON.parse(localStorage.getItem(measureStorageKey) ?? '[]');
+      const records = JSON.parse(localStorage.getItem(scoped(measureStorageKey)) ?? '[]');
       if (!Array.isArray(records)) throw new Error('身体数据无法读取。');
       return records;
     }
@@ -459,15 +460,15 @@
     const metricStorage = reg?.measureMetric || 'easy-pro-measure-metric-v1';
     function readSavedMetric(id) {
       try {
-        const m = JSON.parse(localStorage.getItem(metricStorage) || '{}')[id];
+        const m = JSON.parse(localStorage.getItem(scoped(metricStorage)) || '{}')[id];
         return fields.some(f => f.key === m) ? m : 'weight';
       } catch { return 'weight'; }
     }
     function writeSavedMetric(id, m) {
       try {
-        const map = JSON.parse(localStorage.getItem(metricStorage) || '{}') || {};
+        const map = JSON.parse(localStorage.getItem(scoped(metricStorage)) || '{}') || {};
         map[id] = m;
-        localStorage.setItem(metricStorage, JSON.stringify(map));
+        localStorage.setItem(scoped(metricStorage), JSON.stringify(map));
       } catch {}
     }
     function syncInputsFromRecord(record) {
@@ -506,7 +507,7 @@
       if (!sameValues(current, expected)) throw new Error('当天记录已在其他设备或标签页更改，请重新选择日期后再保存。');
       const remaining = records.filter(item => item !== current);
       if (values) remaining.push({ ...values, profileId, day });
-      localStorage.setItem(measureStorageKey, JSON.stringify(remaining));
+      localStorage.setItem(scoped(measureStorageKey), JSON.stringify(remaining));
     }
 
     async function write(day, values, expected) {
@@ -729,7 +730,7 @@
         const latest = await callHealthRead(password, 30, 60);
         if(epoch!==healthEpoch||actor()!==owner||!canRecord())return;
         if (healthConfig.persistCode) {
-          try {localStorage.setItem(healthKeys.owner,owner);localStorage.setItem(healthKeys.syncCode, password);}
+          try {localStorage.setItem(scoped(healthKeys.owner),owner);localStorage.setItem(scoped(healthKeys.syncCode), password);}
           catch { throw new Error('验证成功，但本机无法保存口令。请检查浏览器存储权限后重试。'); }
         }
         healthOwner=owner;healthEpoch++;healthPassword=password;
@@ -757,10 +758,10 @@
       healthLoaded = false;
       let cleared = true;
       try {
-        localStorage.removeItem(healthKeys.syncCode);
-        localStorage.removeItem(healthKeys.owner);
-        localStorage.removeItem(healthKeys.cache);
-        cleared = localStorage.getItem(healthKeys.syncCode) === null && localStorage.getItem(healthKeys.cache) === null;
+        localStorage.removeItem(scoped(healthKeys.syncCode));
+        localStorage.removeItem(scoped(healthKeys.owner));
+        localStorage.removeItem(scoped(healthKeys.cache));
+        cleared = localStorage.getItem(scoped(healthKeys.syncCode)) === null && localStorage.getItem(scoped(healthKeys.cache)) === null;
       } catch { cleared = false; }
       healthFeedback = cleared ? '已解绑，口令与本机设备缓存已清除。' : '当前页面已锁定，但本机存储清理未能确认。';
       setMeasurementMode('manual');renderDevice();syncOverview(false);
@@ -771,9 +772,9 @@
     window.addEventListener('storage', event => {
       if(event.key===healthKeys.syncCode||event.key===healthKeys.cache||event.key===healthKeys.owner||event.key===null){
         try {
-          healthEpoch++;healthOwner=localStorage.getItem(healthKeys.owner)||'';
-          healthPassword=healthConfig.persistCode&&healthOwner?localStorage.getItem(healthKeys.syncCode)||'':'';
-          const cached = JSON.parse(localStorage.getItem(healthKeys.cache) || 'null');
+          healthEpoch++;healthOwner=localStorage.getItem(scoped(healthKeys.owner))||'';
+          healthPassword=healthConfig.persistCode&&healthOwner?localStorage.getItem(scoped(healthKeys.syncCode))||'':'';
+          const cached = JSON.parse(localStorage.getItem(scoped(healthKeys.cache)) || 'null');
           if(healthOwner&&cached?.owner===healthOwner&&Array.isArray(cached.body)&&Array.isArray(cached.daily)){
             healthData = { body: cached.body, daily: cached.daily, lastSyncAt: cached.lastSyncAt || null };
             healthCacheAvailable = true;
