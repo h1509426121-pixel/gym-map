@@ -56,16 +56,37 @@ class RetentionChecks(unittest.TestCase):
         monthly = [package(self.root, self.now - dt.timedelta(days=30 * (i + 2)), "m%02d" % i)
                    for i in range(14)]
         newest = daily[0]
+        valid = []
+        for created, path in PRUNE.packages(self.root):
+            try:
+                VERIFY.inspect_package(path, self.now)
+                valid.append((created, path))
+            except ValueError:
+                pass
+        expected = PRUNE.select(valid, 30, 12, 2)
         self.assertEqual(self.run_prune(), 0)
+        remaining = {p for p in self.root.iterdir() if p.name.startswith("easy-pro-")}
+        self.assertEqual(remaining, expected)
         self.assertTrue(newest.exists())
-        self.assertTrue(daily[29].exists(), "30 newest days must be kept")
-        self.assertFalse(daily[30].exists(), "daily copies beyond the 30-day window are pruned")
-        self.assertTrue(monthly[1].exists(), "older months must be kept")
-        self.assertTrue(monthly[9].exists(), "the 12th month in the window must be kept")
-        self.assertFalse(monthly[10].exists(), "months beyond the 12-month window are pruned")
-        self.assertFalse(monthly[13].exists())
-        remaining = [p for p in self.root.iterdir() if p.name.startswith("easy-pro-")]
         self.assertGreaterEqual(len(remaining), 30)
+        self.assertFalse(monthly[13].exists(), "the oldest monthly copy is pruned")
+
+    def test_policy_keeps_thirty_days_and_twelve_months(self):
+        base = dt.datetime(2026, 12, 10, tzinfo=UTC)
+        valid = [(base - dt.timedelta(days=i), Path("p%d" % i)) for i in range(500)]
+        keep = PRUNE.select(valid, 30, 12, 2)
+        for i in range(30):
+            self.assertIn(Path("p%d" % i), keep, "the 30 newest dates are kept")
+        self.assertNotIn(Path("p30"), keep, "older daily copies yield to the month bucket")
+        months, seen = [], set()
+        for created, path in valid:
+            month = (created.year, created.month)
+            if month not in seen:
+                seen.add(month)
+                months.append(path)
+        for path in months[:12]:
+            self.assertIn(path, keep, "the newest copy of each of the 12 newest months is kept")
+        self.assertNotIn(months[12], keep, "months beyond the 12-month window are pruned")
 
     def test_dry_run_deletes_nothing(self):
         for i in range(40):
