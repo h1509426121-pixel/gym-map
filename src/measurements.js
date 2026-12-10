@@ -136,6 +136,7 @@
       supabasePublishableKey: 'sb_publishable_fHXqlbBUM2WFbl2mHdja6w_AqmoT0bW',
       persistCode: true,
     });
+    const scoped = k => (window.EasyAccountScope ? window.EasyAccountScope.key(k) : k);
     const healthKeys = {
       syncCode: 'easypro_health_sync_code_v1',
       cache: 'easypro_health_cloud_cache_v1',
@@ -146,6 +147,12 @@
     let healthPassword = '', healthOwner = '', healthEpoch = 0, lastRead = 0;
     const actor = () => person()?.id || '';
     const authorized = () => Boolean(healthPassword && healthOwner && healthOwner === actor() && canRecord());
+    // Unified account mode. The entry may mount after this module, so it is resolved
+    // on every use instead of being captured once.
+    const accountAccess = () => window.EasyAccountAccess ?? null;
+    const accountMode = () => Boolean(window.EasyAccountScope) && Boolean(accountAccess());
+    const accountCurrent = () => { const access = accountAccess(); try { return access ? access.current() : null; } catch { return null; } };
+    const accountCacheKey = owner => 'easypro_health_cloud_cache_v1:' + owner;
     let healthData = { body: [], daily: [], lastSyncAt: null };
     let healthCacheAvailable = false;
     let healthLoading = false;
@@ -154,10 +161,10 @@
     let healthChartObserver = null;
     let healthThemeObserver = null;
     try {
-      if (localStorage.getItem(healthKeys.mode) === 'device') healthMode = 'device';
-      healthOwner = localStorage.getItem(healthKeys.owner) || '';
-      if (healthConfig.persistCode && healthOwner) healthPassword = localStorage.getItem(healthKeys.syncCode) || '';
-      const cached = JSON.parse(localStorage.getItem(healthKeys.cache) || 'null');
+      if (localStorage.getItem(scoped(healthKeys.mode)) === 'device') healthMode = 'device';
+      healthOwner = localStorage.getItem(scoped(healthKeys.owner)) || '';
+      if (healthConfig.persistCode && healthOwner) healthPassword = localStorage.getItem(scoped(healthKeys.syncCode)) || '';
+      const cached = JSON.parse(localStorage.getItem(scoped(healthKeys.cache)) || 'null');
       if (healthOwner && cached?.owner === healthOwner && Array.isArray(cached.body) && Array.isArray(cached.daily)) {
         healthData = {
           body: cached.body,
@@ -232,11 +239,13 @@
         const data = await resp.json().catch(() => null);
         if (controller.signal.aborted) throw new Error('请求超时，请重试。');
         if (!resp.ok) throw new Error(data?.message || '请求失败（HTTP ' + resp.status + '）');
-        if (data?.ok !== true) {
-          if (data?.error === 'INVALID_ARGUMENTS') throw new Error('健康口令至少需要 24 位，或日期参数无效。');
-          if (data?.error === 'HEALTH_AUTH_FAILED') throw new Error('健康口令错误，或尝试次数过多已暂时锁定。');
-          if (data?.error === 'HEALTH_ACCESS_NOT_CONFIGURED') throw new Error('数据库尚未完成健康口令初始化。');
-          throw new Error(data?.error || '健康数据读取失败。');
+        const payload = Array.isArray(data) ? data[0] : data;
+        if (data?.ok !== true && payload?.ok !== true) {
+          const err = payload?.error || data?.error;
+          if (err === 'INVALID_ARGUMENTS') throw new Error('健康口令至少需要 24 位，或日期参数无效。');
+          if (err === 'HEALTH_AUTH_FAILED') throw new Error('健康口令错误，或尝试次数过多已暂时锁定。');
+          if (err === 'HEALTH_ACCESS_NOT_CONFIGURED') throw new Error('数据库尚未完成健康口令初始化。');
+          throw new Error(err || '健康数据读取失败。');
         }
         return normalizeHealthPayload(data);
       } catch (error) {
@@ -246,9 +255,36 @@
         clearTimeout(timer);
       }
     }
+    // Reads only the signed-in account's own data through the unified account session.
+    async function readAccountHealth(days = 30, limit = 500) {
+      const access = accountAccess();
+      const start = accountCurrent();
+      if (!access || !start?.owner || start.state !== 'authenticated') return null;
+      const to = localDate(), from = localDate(new Date(Date.now() - (days - 1) * 86400000));
+      const payload = await access.readHealth({ p_from: from, p_to: to, p_limit: limit });
+      const now = accountCurrent();
+      // A response for another owner, or produced before an account change, is refused.
+      if (!payload?.ok || payload.owner_id !== start.owner) return null;
+      if (!now || now.owner !== start.owner || now.epoch !== start.epoch) return null;
+      const normalized = normalizeHealthPayload([payload]);
+      healthOwner = start.owner;
+      healthData = normalized;
+      healthCacheAvailable = true;
+      try { localStorage.setItem(accountCacheKey(start.owner), JSON.stringify({ ...normalized, owner: start.owner })); }
+      catch { healthCacheAvailable = false; }
+      return normalized;
+    }
+
+    function clearAccountHealth() {
+      healthData = { body: [], daily: [], lastSyncAt: null };
+      healthOwner = '';
+      healthCacheAvailable = false;
+      healthLoading = false;
+    }
+
     function persistHealthCache() {
       try {
-        localStorage.setItem(healthKeys.cache, JSON.stringify({...healthData, owner:healthOwner}));
+        localStorage.setItem(scoped(healthKeys.cache), JSON.stringify({...healthData, owner:healthOwner}));
         healthCacheAvailable = true;
         return true;
       } catch {
@@ -394,6 +430,28 @@
       drawHealthWeightTrend();
     }
     async function refreshDeviceHealth() {
+      if (accountMode()) {
+        const start = accountCurrent();
+        if (!start?.owner || start.state !== 'authenticated') { clearAccountHealth(); renderDevice(); return; }
+        if (healthLoading) return;
+        healthLoading = true;
+        try {
+          const next = await readAccountHealth();
+          const now = accountCurrent();
+          // A stale request must not touch the new account's loading state or data.
+          if (next && now && now.owner === start.owner && now.epoch === start.epoch) {
+            healthFeedback = '已刷新为云端最新数据。';
+          } else if (!next) {
+            healthFeedback = '暂时无法刷新，显示上次数据。';
+          }
+        } catch { healthFeedback = '暂时无法刷新，显示上次数据。'; }
+        finally {
+          const now = accountCurrent();
+          if (!now || (now.owner === start.owner && now.epoch === start.epoch)) healthLoading = false;
+        }
+        renderDevice();
+        return;
+      }
       if (!authorized() || healthLoading) return;
       const epoch=healthEpoch, owner=healthOwner, password=healthPassword;
       healthLoading = true;
@@ -421,7 +479,7 @@
       get('mode-device').setAttribute('aria-pressed', String(healthMode === 'device'));
       get('manual-panel').hidden = healthMode !== 'manual';
       get('device-panel').hidden = authorized() && healthMode !== 'device';
-      try { localStorage.setItem(healthKeys.mode, healthMode); } catch {}
+      try { localStorage.setItem(scoped(healthKeys.mode), healthMode); } catch {}
       if (healthMode === 'device') {
         renderDevice();
         if(authorized()&&!healthLoaded&&!healthLoading)void refreshDeviceHealth();
@@ -437,9 +495,9 @@
     const draftStorage=reg?.measureDrafts||'easy-pro-measure-drafts-v1';
     let draftDay='';
     const drafts=new Map();
-    try{const rows=JSON.parse(localStorage.getItem(draftStorage)||'[]');if(Array.isArray(rows))for(const row of rows)if(Array.isArray(row)&&row.length===2&&typeof row[0]==='string'&&row[1]&&typeof row[1]==='object')drafts.set(row[0],row[1]);}catch{}
+    try{const rows=JSON.parse(localStorage.getItem(scoped(draftStorage))||'[]');if(Array.isArray(rows))for(const row of rows)if(Array.isArray(row)&&row.length===2&&typeof row[0]==='string'&&row[1]&&typeof row[1]==='object')drafts.set(row[0],row[1]);}catch{}
     const draftId=(id=currentProfile,day=draftDay)=>JSON.stringify([id,day]);
-    function persistDrafts(){try{localStorage.setItem(draftStorage,JSON.stringify([...drafts]));}catch{window.dispatchEvent(new Event('easy-storage-warning'));message('身体草稿暂存在当前页面，无法写入本机。',true);}}
+    function persistDrafts(){try{localStorage.setItem(scoped(draftStorage),JSON.stringify([...drafts]));}catch{window.dispatchEvent(new Event('easy-storage-warning'));message('身体草稿暂存在当前页面，无法写入本机。',true);}}
     function clearDraft(id,day){if(drafts.delete(draftId(id,day)))persistDrafts();}
     function rememberDraft(){if(!currentProfile||!draftDay)return;drafts.set(draftId(),{baseline,values:Object.fromEntries([...fieldsById].map(([k,v])=>[k,v.value]))});persistDrafts();}
 
@@ -457,7 +515,7 @@
 
     function read() {
       if (readAll) return readAll();
-      const records = JSON.parse(localStorage.getItem(measureStorageKey) ?? '[]');
+      const records = JSON.parse(localStorage.getItem(scoped(measureStorageKey)) ?? '[]');
       if (!Array.isArray(records)) throw new Error('身体数据无法读取。');
       return records;
     }
@@ -469,15 +527,15 @@
     const metricStorage = reg?.measureMetric || 'easy-pro-measure-metric-v1';
     function readSavedMetric(id) {
       try {
-        const m = JSON.parse(localStorage.getItem(metricStorage) || '{}')[id];
+        const m = JSON.parse(localStorage.getItem(scoped(metricStorage)) || '{}')[id];
         return fields.some(f => f.key === m) ? m : 'weight';
       } catch { return 'weight'; }
     }
     function writeSavedMetric(id, m) {
       try {
-        const map = JSON.parse(localStorage.getItem(metricStorage) || '{}') || {};
+        const map = JSON.parse(localStorage.getItem(scoped(metricStorage)) || '{}') || {};
         map[id] = m;
-        localStorage.setItem(metricStorage, JSON.stringify(map));
+        localStorage.setItem(scoped(metricStorage), JSON.stringify(map));
       } catch {}
     }
     function syncInputsFromRecord(record) {
@@ -516,7 +574,7 @@
       if (!sameValues(current, expected)) throw new Error('当天记录已在其他设备或标签页更改，请重新选择日期后再保存。');
       const remaining = records.filter(item => item !== current);
       if (values) remaining.push({ ...values, profileId, day });
-      localStorage.setItem(measureStorageKey, JSON.stringify(remaining));
+      localStorage.setItem(scoped(measureStorageKey), JSON.stringify(remaining));
     }
 
     async function write(day, values, expected) {
@@ -739,7 +797,7 @@
         const latest = await callHealthRead(password, 30, 60);
         if(epoch!==healthEpoch||actor()!==owner||!canRecord())return;
         if (healthConfig.persistCode) {
-          try {localStorage.setItem(healthKeys.owner,owner);localStorage.setItem(healthKeys.syncCode, password);}
+          try {localStorage.setItem(scoped(healthKeys.owner),owner);localStorage.setItem(scoped(healthKeys.syncCode), password);}
           catch { throw new Error('验证成功，但本机无法保存口令。请检查浏览器存储权限后重试。'); }
         }
         healthOwner=owner;healthEpoch++;healthPassword=password;
@@ -767,10 +825,10 @@
       healthLoaded = false;
       let cleared = true;
       try {
-        localStorage.removeItem(healthKeys.syncCode);
-        localStorage.removeItem(healthKeys.owner);
-        localStorage.removeItem(healthKeys.cache);
-        cleared = localStorage.getItem(healthKeys.syncCode) === null && localStorage.getItem(healthKeys.cache) === null;
+        localStorage.removeItem(scoped(healthKeys.syncCode));
+        localStorage.removeItem(scoped(healthKeys.owner));
+        localStorage.removeItem(scoped(healthKeys.cache));
+        cleared = localStorage.getItem(scoped(healthKeys.syncCode)) === null && localStorage.getItem(scoped(healthKeys.cache)) === null;
       } catch { cleared = false; }
       healthFeedback = cleared ? '已解绑，口令与本机设备缓存已清除。' : '当前页面已锁定，但本机存储清理未能确认。';
       setMeasurementMode('manual');renderDevice();syncOverview(false);
@@ -781,9 +839,9 @@
     window.addEventListener('storage', event => {
       if(event.key===healthKeys.syncCode||event.key===healthKeys.cache||event.key===healthKeys.owner||event.key===null){
         try {
-          healthEpoch++;healthOwner=localStorage.getItem(healthKeys.owner)||'';
-          healthPassword=healthConfig.persistCode&&healthOwner?localStorage.getItem(healthKeys.syncCode)||'':'';
-          const cached = JSON.parse(localStorage.getItem(healthKeys.cache) || 'null');
+          healthEpoch++;healthOwner=localStorage.getItem(scoped(healthKeys.owner))||'';
+          healthPassword=healthConfig.persistCode&&healthOwner?localStorage.getItem(scoped(healthKeys.syncCode))||'':'';
+          const cached = JSON.parse(localStorage.getItem(scoped(healthKeys.cache)) || 'null');
           if(healthOwner&&cached?.owner===healthOwner&&Array.isArray(cached.body)&&Array.isArray(cached.daily)){
             healthData = { body: cached.body, daily: cached.daily, lastSyncAt: cached.lastSyncAt || null };
             healthCacheAvailable = true;

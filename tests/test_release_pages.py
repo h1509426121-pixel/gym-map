@@ -87,4 +87,35 @@ class PagesRelease(unittest.TestCase):
             with self.assertRaises(ValueError):p.validate_run({**run,"run_attempt":1},jobs,s,True)
             with self.assertRaises(ValueError):p.validate_run(run,[{**jobs[0],"conclusion":"failure"},jobs[1]],s,True)
         with self.assertRaises(ValueError):p.validate_run(run,jobs,s,True)
+    def test_after_regression_polls_until_regression_success(self):
+        calls=[]
+        pending=[dict(name="regression",status="in_progress",conclusion=None)]
+        done=[dict(name="regression",status="completed",conclusion="success")]
+        def fetch():
+            calls.append(1)
+            return done if len(calls)>=3 else pending
+        with patch.object(p.time,"sleep",lambda *_a,**_k:None):
+            jobs=p.poll_regression_jobs(fetch,True,attempts=20,delay=0)
+        self.assertTrue(p.regression_passed(jobs))
+        self.assertEqual(len(calls),3)
+    def test_after_regression_poll_is_fail_closed(self):
+        calls=[]
+        pending=[dict(name="regression",status="in_progress",conclusion=None)]
+        def fetch():
+            calls.append(1); return pending
+        with patch.object(p.time,"sleep",lambda *_a,**_k:None):
+            jobs=p.poll_regression_jobs(fetch,True,attempts=5,delay=0)
+        self.assertFalse(p.regression_passed(jobs))
+        self.assertEqual(len(calls),5)
+        s="a"*40
+        run=dict(id=1,run_attempt=1,head_sha=s,head_branch="main",path=p.WORKFLOW,event="push",status="in_progress")
+        with self.assertRaisesRegex(ValueError,"regression job did not pass"):
+            p.validate_run(run,jobs,s,True)
+    def test_manual_mode_checks_jobs_once(self):
+        calls=[]
+        def fetch():
+            calls.append(1); return [dict(name="regression",status="completed",conclusion="success")]
+        with patch.object(p.time,"sleep",lambda *_a,**_k:None):
+            p.poll_regression_jobs(fetch,False)
+        self.assertEqual(len(calls),1)
 if __name__=="__main__":unittest.main()

@@ -113,10 +113,28 @@ def public_matches(files):
     with ThreadPoolExecutor(max_workers=len(FILES)) as pool:
         return all(list(pool.map(match,FILES)))
 
+def regression_passed(jobs):
+    return any(j.get("name")=="regression" and j.get("status","completed")=="completed" and j.get("conclusion")=="success" for j in jobs)
+
+def poll_regression_jobs(fetch,after_regression,attempts=20,delay=3.0):
+    """GitHub's jobs API can lag a just-completed regression job by tens of
+    seconds. The in-run promotion starts immediately after regression, so poll
+    briefly before the gate declares the release blocked. Manual mode checks
+    once. Always fail-closed: validate_run rejects a still-missing success."""
+    jobs=fetch()
+    if not after_regression or regression_passed(jobs):
+        return jobs
+    for _ in range(attempts-1):
+        time.sleep(delay)
+        jobs=fetch()
+        if regression_passed(jobs):
+            return jobs
+    return jobs
+
 def promote(run_id,do_write=False,after_regression=False):
     main,old=head("main"),head("gh-pages")
     run=api("actions/runs/"+str(run_id))
-    jobs=api("actions/runs/"+str(run_id)+"/jobs?per_page=100")["jobs"]
+    jobs=poll_regression_jobs(lambda: api("actions/runs/"+str(run_id)+"/jobs?per_page=100")["jobs"],after_regression)
     validate_run(run,jobs,main,after_regression)
     _,source=tree_at(main);root,target=tree_at(old)
     require({p[5:] for p,x in source.items() if p.startswith("dist/") and x["type"]=="blob"}==set(FILES),"dist file list changed")

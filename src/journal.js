@@ -2,6 +2,8 @@
 /* @ep-include:src/journal/chart-observer.js */
   const storageReg = GymRecordCore.storageRegistry;
   const storageKey = storageReg.training;
+  // Business storage resolves through the account scope; with no account the key is unchanged.
+  const scoped = k => (window.EasyAccountScope ? window.EasyAccountScope.key(k) : k);
   const measurementsKey = storageReg.measurements;
   const measurementsMigratedKey = storageReg.measurementsMigrated;
   const legacyBackupKey = storageReg.measurementsLegacyBackup;
@@ -141,8 +143,13 @@
     return data;
   }
 
+  // Account mode: without a verified owner no private business data may be read.
+  // Outside account mode the legacy shared keys stay readable.
+  const accountMode = () => Boolean(window.EasyAccountScope?.enabled);
+  const accountLocked = () => accountMode() && !window.EasyAccountScope.owner;
   function readData(aliases) {
-    const raw = localStorage.getItem(storageKey);
+    if (accountLocked()) return emptyData();
+    const raw = localStorage.getItem(scoped(storageKey));
     if (!raw) return emptyData();
     return normalizeData(JSON.parse(raw), aliases);
   }
@@ -281,13 +288,13 @@
       if (shared) aliases.set(`equipment:${point.id}`, shared.id);
     }
     const draftStorageKey=storageReg.trainingDrafts;
-    function loadDrafts(){try{const entries=JSON.parse(localStorage.getItem(draftStorageKey)||'[]');return GymRecordCore.readDraftRows(entries);}catch{return new Map();}}
+    function loadDrafts(){try{const entries=JSON.parse(localStorage.getItem(scoped(draftStorageKey))||'[]');return GymRecordCore.readDraftRows(entries);}catch{return new Map();}}
     const drafts = loadDrafts();
-    function persistDrafts(){try{localStorage.setItem(draftStorageKey,JSON.stringify([...drafts]));}catch{window.dispatchEvent(new Event('easy-storage-warning'));/* Current session draft remains available. */}}
+    function persistDrafts(){try{localStorage.setItem(scoped(draftStorageKey),JSON.stringify([...drafts]));}catch{window.dispatchEvent(new Event('easy-storage-warning'));/* Current session draft remains available. */}}
     function dropDraft(key){drafts.delete(key);persistDrafts();}
     const convenienceKey=storageReg.convenience;
-    function readConvenience(){try{const v=JSON.parse(localStorage.getItem(convenienceKey)||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{};}catch{return {};}}
-    function writeConvenience(key,value){try{const v=readConvenience();if(value===null)delete v[key];else v[key]=value;localStorage.setItem(convenienceKey,JSON.stringify(v));return true;}catch{return false;}}
+    function readConvenience(){try{const v=JSON.parse(localStorage.getItem(scoped(convenienceKey))||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{};}catch{return {};}}
+    function writeConvenience(key,value){try{const v=readConvenience();if(value===null)delete v[key];else v[key]=value;localStorage.setItem(scoped(convenienceKey),JSON.stringify(v));return true;}catch{return false;}}
     // Device-local catalogue; no change to the synchronized record shape.
     const venueKey=id=>JSON.stringify(['venue-v1',id]);
     const gearKey=id=>JSON.stringify(['venue-equipment-v1',id]);
@@ -316,11 +323,11 @@
     function setVenue(id,newName){
       if(isSaving()||movementId||sportContext||backfillMode)return false;
       try{
-        const raw=localStorage.getItem(convenienceKey),v=raw===null?{}:JSON.parse(raw);
+        const raw=localStorage.getItem(scoped(convenienceKey)),v=raw===null?{}:JSON.parse(raw);
         if(!v||typeof v!=='object'||Array.isArray(v))return false;
         if(newName!==undefined){const item=GymRecordCore.venuePreference(['venue-v1',id],{name:newName});if(!item||venueList().some(x=>x.name===item.name))return false;v[venueKey(id)]=item;}
         else if(id&&!venueList().some(x=>x.id===id))return false;
-        v[activeVenueKey]=id;localStorage.setItem(convenienceKey,JSON.stringify(v));render();return true;
+        v[activeVenueKey]=id;localStorage.setItem(scoped(convenienceKey),JSON.stringify(v));render();return true;
       }catch{return false;}
     }
     function chooseVenueGear(id){
@@ -796,7 +803,7 @@
       if (sport.note) parts.push(sport.note);
       return parts.join(' · ');
     };
-    const mirrorMeasurements = (source, changed = true) => { try{if(localStorage.getItem(measurementsMigratedKey)&&(changed||localStorage.getItem(measurementsKey)===null))localStorage.setItem(measurementsKey,JSON.stringify(source.bodyStats));}catch{window.dispatchEvent(new Event('easy-storage-warning'));} };
+    const mirrorMeasurements = (source, changed = true) => { try{if(localStorage.getItem(scoped(measurementsMigratedKey))&&(changed||localStorage.getItem(scoped(measurementsKey))===null))localStorage.setItem(scoped(measurementsKey),JSON.stringify(source.bodyStats));}catch{window.dispatchEvent(new Event('easy-storage-warning'));} };
     const bodyKeys = ['weight', 'bodyFat','skeletalMuscle', 'chest', 'waist', 'hips'];
     const sameBodyValues = (first, second) => bodyKeys.every(key => (first?.[key] ?? null) === (second?.[key] ?? null));
 
@@ -811,6 +818,7 @@
         if (!sameBodyValues(current, expected)) {
           throw new JournalError('当天记录已在其他设备或标签页更改，请重新选择日期后再保存。');
         }
+        if (index >= 0 && !values) pushTrash(next, { body: current });
         if (index >= 0) next.bodyStats.splice(index, 1);
         if (values) {
           const entry={
@@ -987,17 +995,21 @@
         controls['save-set'].disabled = true;
         let diffOps = [];
         const write = () => {
+          if (accountLocked()) throw new JournalError('请先登录账户后再记录。');
+          const startedEpoch = window.EasyAccountScope?.epoch ?? 0;
           const next = readData(aliases);
           const before = exactOps ? null : snapshotItems(next);
           change(next);
           diffOps = exactOps ? exactOps() : diffSnapshots(before, snapshotItems(next));
+          // An account switch during this transaction must not write into the new scope.
+          if (window.EasyAccountScope?.stale(startedEpoch)) throw new JournalError('账户已切换，本次保存已取消。');
           commitLocal(next, diffOps);
           data = next;
           mirrorMeasurements(next, diffOps.some(op => op.kind === 'activity' && String(op.item_id).startsWith('body:')));
           try{updateSyncUi();}catch{window.dispatchEvent(new Event('easy-storage-warning'));}
         };
         try {
-          if (navigator.locks?.request) await navigator.locks.request(storageKey, write);
+          if (navigator.locks?.request) await navigator.locks.request(scoped(storageKey), write);
           else write();
           if (diffOps.length) void syncNow();
           return true;
@@ -1488,7 +1500,7 @@
       if(!await window.EasyInteraction.confirm('永久删除 '+names.join('、')+' 的关联训练、体测、计划及本机健康记录？现用档案不受影响。云端删除将通过原同步机制提交。'))return;
       const owns=x=>chosen.has(x?.profileId);
       const ops=new Map(),addOp=op=>ops.set(`${op.kind}:${op.item_id}`,op);
-      const saved=await persist(next=>{ops.clear();for(const id of chosen){if(id!==self.id&&!next.profiles.some(p=>p.id===id&&p.archived))throw new JournalError('档案状态已变化，未执行删除。');}for(const p of next.profiles)if(p.id!==self.id&&chosen.has(p.id))addOp({kind:'profile',item_id:p.id,deleted:true});next.profiles=next.profiles.filter(p=>p.id===self.id||!chosen.has(p.id));for(const s of next.sets)if(owns(s))addOp(GymRecordCore.setOperation(s,true));for(const a of next.activities)if(owns(a))addOp({kind:'activity',item_id:a.id,deleted:true});for(const s of next.sports)if(owns(s))addOp(GymRecordCore.sportOperation(s,true));for(const b of next.bodyStats)if(owns(b))addOp(GymRecordCore.bodyOperation(b,true));for(const p of next.plans)if(owns(p))addOp({kind:'activity',item_id:planItemId(p),deleted:true});for(const k of ['sets','activities','sports','bodyStats','plans'])next[k]=next[k].filter(x=>!owns(x));for(const b of next.correctionBackups)if(owns(b)||b.sets?.some(owns))addOp({kind:'backup',item_id:backupItemId(b),deleted:true});next.correctionBackups=next.correctionBackups.filter(x=>!owns(x)&&!x.sets?.some(owns));if(Array.isArray(next._localTrash))next._localTrash=next._localTrash.filter(x=>!owns(x.set));},get('profile-feedback'),()=>[...ops.values()]);if(!saved)return;
+      const saved=await persist(next=>{ops.clear();for(const id of chosen){if(id!==self.id&&!next.profiles.some(p=>p.id===id&&p.archived))throw new JournalError('档案状态已变化，未执行删除。');}for(const p of next.profiles)if(p.id!==self.id&&chosen.has(p.id))addOp({kind:'profile',item_id:p.id,deleted:true});next.profiles=next.profiles.filter(p=>p.id===self.id||!chosen.has(p.id));for(const s of next.sets)if(owns(s))addOp(GymRecordCore.setOperation(s,true));for(const a of next.activities)if(owns(a))addOp({kind:'activity',item_id:a.id,deleted:true});for(const s of next.sports)if(owns(s))addOp(GymRecordCore.sportOperation(s,true));for(const b of next.bodyStats)if(owns(b))addOp(GymRecordCore.bodyOperation(b,true));for(const p of next.plans)if(owns(p))addOp({kind:'activity',item_id:planItemId(p),deleted:true});for(const k of ['sets','activities','sports','bodyStats','plans'])next[k]=next[k].filter(x=>!owns(x));for(const b of next.correctionBackups)if(owns(b)||b.sets?.some(owns))addOp({kind:'backup',item_id:backupItemId(b),deleted:true});next.correctionBackups=next.correctionBackups.filter(x=>!owns(x)&&!x.sets?.some(owns));if(Array.isArray(next._localTrash))next._localTrash=next._localTrash.filter(x=>!owns(x.set)&&!owns(x.sport)&&!owns(x.body));},get('profile-feedback'),()=>[...ops.values()]);if(!saved)return;
       const localOK=health.purge(chosen);for(const key of drafts.keys()){try{const parts=JSON.parse(key);if(Array.isArray(parts)&&chosen.has(parts[0]))drafts.delete(key);}catch{}}persistDrafts();viewingArchived=false;ensureSelectedProfile();changeProfileForm();renderProfileManager();resetChoice();feedback(localOK?'旧档案已清理；云端以同步状态为准。':'训练档案已清理；部分本机健康数据未能清理，请检查存储。',!localOK,get('profile-feedback'));
     }
     get('clean-inactive').addEventListener('click',()=>void deleteInactive(data.profiles.filter(p=>p.archived||(p.id===self.id&&profileHasHistory(data,p.id))).map(p=>p.id)));
@@ -1706,6 +1718,7 @@
           const current = next.sports.find(item => item.id === id);
           if (!current || current.updatedAt !== sport.updatedAt) throw new JournalError('这条运动已变更，请重新查看。');
           ops=[GymRecordCore.sportOperation(current,true)];
+          pushTrash(next, { sport: current });
           next.sports = next.sports.filter(item => item.id !== id);
         }, controls.feedback, ()=>ops);
         if (!saved) return;
@@ -1844,7 +1857,7 @@
       if(!item){get('venue-gear-feedback').textContent='请输入器械名称';return;}
       const existing=gearList(venue,movementId).find(g=>g.name===name);
       if(existing){chooseVenueGear(existing.id);return;}
-      try{const raw=localStorage.getItem(convenienceKey);const v=raw===null?{}:JSON.parse(raw);if(!v||typeof v!=='object'||Array.isArray(v))throw Error('invalid');v[gearKey(id)]=item;localStorage.setItem(convenienceKey,JSON.stringify(v));}catch{get('venue-gear-feedback').textContent='保存失败，请检查本机存储';return;}
+      try{const raw=localStorage.getItem(scoped(convenienceKey));const v=raw===null?{}:JSON.parse(raw);if(!v||typeof v!=='object'||Array.isArray(v))throw Error('invalid');v[gearKey(id)]=item;localStorage.setItem(scoped(convenienceKey),JSON.stringify(v));}catch{get('venue-gear-feedback').textContent='保存失败，请检查本机存储';return;}
       chooseVenueGear(id);
     });
     controls.mode.addEventListener('change', () => {
@@ -1975,12 +1988,24 @@
       controls['save-set'].focus({ preventScroll: true });
     });
 
+    function trashKey(entry) {
+      if (entry?.set) return 'set:' + entry.set.id;
+      if (entry?.sport) return 'sport:' + entry.sport.id;
+      if (entry?.body) return 'body:' + entry.body.profileId + ':' + entry.body.day;
+      return 'entry:' + entry?.id;
+    }
+    function pushTrash(next, entry) {
+      const key = trashKey(entry);
+      next._localTrash = [...(Array.isArray(next._localTrash) ? next._localTrash : []).filter(x => trashKey(x) !== key), { id: newId(), deletedAt: Date.now(), ...entry }]
+        .filter(x => Number.isFinite(x?.deletedAt) && Date.now() - x.deletedAt < 30 * 86400000).slice(-200);
+    }
+
     function deleteSet(set, errorTarget) {
       return persist(next => {
         const index = next.sets.findIndex(entry => entry.id === set.id && entry.updatedAt === set.updatedAt);
         if (index < 0) throw new JournalError('这组记录已在其他页面更改，请重新查看。');
         const deleted=next.sets[index];
-        next._localTrash=[...(Array.isArray(next._localTrash)?next._localTrash:[]).filter(x=>x?.set?.id!==deleted.id),{id:newId(),deletedAt:Date.now(),set:deleted}].filter(x=>Number.isFinite(x?.deletedAt)&&Date.now()-x.deletedAt<30*86400000).slice(-200);
+        pushTrash(next, { set: deleted });
         next.sets.splice(index, 1);
       }, errorTarget,()=>[GymRecordCore.setOperation(set,true)]);
     }
@@ -2069,11 +2094,11 @@
     let syncErrors = [],syncFailures=0,nextSyncAt=0,lastSyncSuccess=0;
 
     const readSyncConnected = () => {
-      try { return Boolean(localStorage.getItem(syncConfig.connectedKey)); } catch { return false; }
+      try { return Boolean(localStorage.getItem(scoped(syncConfig.connectedKey))); } catch { return false; }
     };
-    const readLastSeq = () => Number(readStorageJson(syncConfig.seqKey, 0)) || 0;
+    const readLastSeq = () => Number(readStorageJson(scoped(syncConfig.seqKey), 0)) || 0;
     function readLegacyQueue() {
-      const raw=localStorage.getItem(syncConfig.queueKey), q=raw===null?{}:JSON.parse(raw);
+      const raw=localStorage.getItem(scoped(syncConfig.queueKey)), q=raw===null?{}:JSON.parse(raw);
       if(!q||typeof q!=='object'||Array.isArray(q))throw new JournalError('同步队列格式异常，已暂停写入。');
       return q;
     }
@@ -2089,7 +2114,7 @@
       next._schemaVersion=1;
       if(Array.isArray(next._localTrash))next._localTrash=next._localTrash.filter(x=>Number.isFinite(x?.deletedAt)&&Date.now()-x.deletedAt<30*86400000).slice(-200);
       next._syncOutbox=q;
-      localStorage.setItem(storageKey,JSON.stringify(next));
+      localStorage.setItem(scoped(storageKey),JSON.stringify(next));
     }
 
     function formatSyncClock(date = new Date()) {
@@ -2199,10 +2224,10 @@
             if(latest[key]?.ver===sent.ver)delete latest[key];
             if(legacy[key]&&JSON.stringify(legacy[key])===JSON.stringify(legacyBefore[key])){delete legacy[key];legacyRemoved=true;}
           }
-          if(legacyRemoved)localStorage.setItem(syncConfig.queueKey,JSON.stringify(legacy));
+          if(legacyRemoved)localStorage.setItem(scoped(syncConfig.queueKey),JSON.stringify(legacy));
           commitLocal(next,[],latest);data=next;
         };
-        if(navigator.locks?.request)await navigator.locks.request(storageKey,acknowledge);else acknowledge();
+        if(navigator.locks?.request)await navigator.locks.request(scoped(storageKey),acknowledge);else acknowledge();
       }
     }
 
@@ -2234,9 +2259,9 @@
           mirrorMeasurements(next, bodyChanged);
           data = next;
         }
-        if (serverSeq > readLastSeq()) localStorage.setItem(syncConfig.seqKey, String(serverSeq));
+        if (serverSeq > readLastSeq()) localStorage.setItem(scoped(syncConfig.seqKey), String(serverSeq));
       };
-      if (navigator.locks?.request) await navigator.locks.request(storageKey, runMerge);
+      if (navigator.locks?.request) await navigator.locks.request(scoped(storageKey), runMerge);
       else runMerge();
       if (changed) {
         if (selectedSet && !data.sets.some(entry => entry.id === selectedSet.id)) {
@@ -2256,20 +2281,176 @@
       }
     }
 
+    // ---- Account-mode sync -------------------------------------------------
+    // The account cache owns server rows, the pull cursor and expected_seq.
+    // The journal keeps its existing account-scoped outbox as the user's
+    // overlay and stages it into that single queue; no second sync model.
+    const itemKey = (kind, itemId) => `${kind}:${itemId}`;
+    function accountCache() {
+      const cache = window.EasyAccountCache;
+      const owner = window.EasyAccountScope?.owner;
+      if (!cache || !owner || cache.owner !== owner) throw new JournalError('账户同步尚未就绪，请重新登录。');
+      return cache;
+    }
+    function withStorageLock(run) {
+      if (navigator.locks?.request) return navigator.locks.request(scoped(storageKey), run);
+      return Promise.resolve().then(run);
+    }
+    async function stageAccountOutbox(cache) {
+      const outbox = readSyncQueue(), drop = [];
+      for (const [key, op] of Object.entries(outbox)) {
+        if (!op || typeof op !== 'object' || typeof op.kind !== 'string' || typeof op.item_id !== 'string') continue;
+        try {
+          await cache.stage({ kind: op.kind, item_id: op.item_id, deleted: Boolean(op.deleted), payload: op.deleted ? {} : op.payload });
+        } catch (error) {
+          if (error?.code === 'SYNC_PENDING_RETRY') continue;
+          // A locally created item that was deleted before its first upload has
+          // nothing to tombstone on the server; drop only that outbox entry.
+          if (error?.code === 'UNKNOWN_DELETE') { drop.push(key); continue; }
+          throw error;
+        }
+      }
+      if (drop.length) await removeOutboxKeys(drop);
+    }
+    async function removeOutboxKeys(keys, replacement = null) {
+      await withStorageLock(() => {
+        const next = readData(aliases), queue = readSyncQueue(next);
+        for (const key of keys) delete queue[key];
+        if (replacement) queue[replacement.key] = { ...replacement.op, ver: newId() };
+        commitLocal(next, [], queue);
+        data = next;
+      });
+    }
+    async function acknowledgeOutbox(cache, before, versions) {
+      const after = new Set(await cache.pendingKeys());
+      const acked = [...before].filter(key => !after.has(key));
+      if (!acked.length) return;
+      await withStorageLock(() => {
+        const next = readData(aliases), queue = readSyncQueue(next);
+        for (const key of acked) {
+          const op = queue[key];
+          // A newer local edit stays pending even if the older revision acked.
+          if (op && versions[key] === op.ver) delete queue[key];
+        }
+        commitLocal(next, [], queue);
+        data = next;
+      });
+    }
+    async function mergeAccountState(cache) {
+      const state = await cache.read();
+      const pending = new Set(Object.keys(state.pending).map(key => { const [kind, itemId] = JSON.parse(key); return itemKey(kind, itemId); }));
+      const rows = Object.values(state.rows);
+      let changed = false, bodyChanged = false;
+      await withStorageLock(() => {
+        const startedEpoch = window.EasyAccountScope?.epoch ?? 0;
+        const next = readData(aliases), queue = readSyncQueue(next);
+        const skip = new Set([...Object.keys(queue), ...pending]);
+        changed = applyItemsToData(next, rows, skip);
+        bodyChanged = changed && rows.some(row => !skip.has(itemKey(row.kind, row.item_id)) && row.kind === 'activity' && (String(row.item_id).startsWith('body:') || row.payload?.entryType === 'body'));
+        if (changed) { commitLocal(next, [], queue); data = next; }
+        if (window.EasyAccountScope?.stale(startedEpoch)) throw new JournalError('账户已切换，本次同步已取消。');
+        localStorage.setItem(scoped(syncConfig.seqKey), String(state.cursor));
+      });
+      if (changed) {
+        // The account profile may arrive with the first pull; adopt it without
+        // overriding a deliberate in-session choice for the same owner.
+        try { const saved = localStorage.getItem(scoped(profileKey)); if (saved && saved !== profileId && data.profiles.some(p => p.id === saved)) profileId = saved; } catch {}
+        mirrorMeasurements(data, bodyChanged);
+        render();
+      }
+    }
+    // Conflicts keep both versions: the server row is adopted under its original
+    // id and the local version continues as a new item. Unsupported natural keys
+    // fail closed instead of silently overwriting either side.
+    function conflictCopy(kind, op) {
+      if (!op?.payload || typeof op.payload !== 'object') return null;
+      const id = newId();
+      if (kind === 'set' || kind === 'backup') return { item_id: id, payload: { ...op.payload, id } };
+      if (kind === 'activity') {
+        const itemId = String(op.item_id);
+        if (itemId.startsWith('body:') || itemId.startsWith('plan:')) return null;
+        const nextId = itemId.startsWith('sport:') ? `sport:${id}` : id;
+        return { item_id: nextId, payload: { ...op.payload, id: nextId } };
+      }
+      return null;
+    }
+    async function renameLocalItem(kind, oldId, copy) {
+      await withStorageLock(() => {
+        const next = readData(aliases);
+        if (kind === 'set') { const row = next.sets.find(x => x.id === oldId); if (row) row.id = copy.item_id; }
+        else if (kind === 'backup') { const row = next.correctionBackups.find(x => backupItemId(x) === oldId); if (row) row.id = copy.item_id; }
+        else if (kind === 'activity') {
+          if (copy.item_id.startsWith('sport:')) { const row = next.sports.find(x => sportItemId(x) === oldId); if (row) row.id = copy.item_id; }
+          else { const row = next.activities.find(x => x.id === oldId); if (row) row.id = copy.item_id; }
+        }
+        const queue = readSyncQueue(next);
+        delete queue[itemKey(kind, oldId)];
+        queue[itemKey(kind, copy.item_id)] = { kind, item_id: copy.item_id, deleted: false, payload: copy.payload, ver: newId() };
+        commitLocal(next, [], queue);
+        data = next;
+      });
+    }
+    async function resolveAccountConflicts(cache) {
+      await cache.pull();
+      const state = await cache.read();
+      let resolved = false;
+      for (const [key, op] of Object.entries(state.pending)) {
+        const row = state.rows[key];
+        if (!row || row.seq === op.expected_seq) continue;
+        if (op.deleted) {
+          await cache.discard(op.kind, op.item_id);
+          resolved = true;
+          continue;
+        }
+        const copy = conflictCopy(op.kind, op);
+        if (!copy) return false;
+        await cache.stage({ kind: op.kind, item_id: copy.item_id, deleted: false, payload: copy.payload });
+        await cache.discard(op.kind, op.item_id);
+        await renameLocalItem(op.kind, op.item_id, copy);
+        resolved = true;
+      }
+      return resolved;
+    }
+    async function performAccountSync(interactive) {
+      const started = window.EasyAccountScope?.epoch ?? 0;
+      if (queueCount() < 0) throw new JournalError('本机同步队列无法读取');
+      if (navigator.onLine === false) throw new JournalError('网络离线，记录保留在本机');
+      const cache = accountCache();
+      if (interactive) { syncState = 'syncing'; updateSyncUi(); }
+      const versions = {};
+      for (const [key, op] of Object.entries(readSyncQueue())) versions[key] = op?.ver;
+      await stageAccountOutbox(cache);
+      for (let round = 0; round < 3; round++) {
+        const before = new Set(await cache.pendingKeys());
+        if (!before.size) break;
+        try {
+          await cache.push();
+        } catch (error) {
+          if (error?.code !== 'SYNC_CONFLICT') throw error;
+          if (!await resolveAccountConflicts(cache)) throw error;
+          continue;
+        }
+        await acknowledgeOutbox(cache, before, versions);
+      }
+      await cache.pull();
+      if (window.EasyAccountScope?.stale(started)) throw new JournalError('账户已切换，本次同步已取消。');
+      await mergeAccountState(cache);
+    }
+
     function preserveLegacyMeasurements(){
-      if(localStorage.getItem(measurementsMigratedKey)||localStorage.getItem(legacyBackupKey)!==null)return;
-      const raw=localStorage.getItem(measurementsKey)??'[]';
+      if(localStorage.getItem(scoped(measurementsMigratedKey))||localStorage.getItem(scoped(legacyBackupKey))!==null)return;
+      const raw=localStorage.getItem(scoped(measurementsKey))??'[]';
       if(!Array.isArray(JSON.parse(raw)))throw new JournalError('旧身体记录格式异常，原数据已保留。');
-      localStorage.setItem(legacyBackupKey,raw);
+      localStorage.setItem(scoped(legacyBackupKey),raw);
     }
     async function backfillLegacyMeasurements(remoteItems){
-      if(localStorage.getItem(measurementsMigratedKey))return;
+      if(localStorage.getItem(scoped(measurementsMigratedKey)))return;
       if(!Array.isArray(remoteItems))throw new JournalError('尚未完整读取云端，暂缓旧记录迁移。');
       const known=new Set(remoteItems.filter(item=>item.kind==='activity').map(item=>item.item_id));
       let migrated=0;
       const run=()=>{
-        if(localStorage.getItem(measurementsMigratedKey))return;
-        const rows=JSON.parse(localStorage.getItem(legacyBackupKey)??'[]');
+        if(localStorage.getItem(scoped(measurementsMigratedKey)))return;
+        const rows=JSON.parse(localStorage.getItem(scoped(legacyBackupKey))??'[]');
         if(!Array.isArray(rows))throw new JournalError('旧身体记录备份格式异常。');
         const next=readData(aliases),before=snapshotItems(next);
         for(const item of rows){
@@ -2283,11 +2464,14 @@
         }
         if(migrated){commitLocal(next,diffSnapshots(before,snapshotItems(next)));data=next;}
       };
-      if(navigator.locks?.request)await navigator.locks.request(storageKey,run);else run();
+      if(navigator.locks?.request)await navigator.locks.request(scoped(storageKey),run);else run();
       if(migrated)render();
     }
 
     function syncError(phase, error) {
+      if (error?.code === 'SESSION_REQUIRED' || error?.code === 'SESSION_CHANGED') return '登录已失效，请重新登录';
+      if (error?.code === 'SYNC_CONFLICT') return '云端版本冲突，本地记录已保留';
+      if (error?.code === 'CURSOR_RESET_REQUIRED') return '同步位置已重置，请稍后重试';
       if (error.status === 401 || error.status === 403) return `${phase}被拒绝（HTTP ${error.status}）`;
       if (error.status) return `${phase}失败（HTTP ${error.status}）`;
       if (error.name === 'AbortError') return `${phase}超时`;
@@ -2296,7 +2480,24 @@
       return `${phase}失败，暂时无法连接云端`;
     }
 
+    // Account mode has no shared-room fallback: the account transport is required.
+    function sharedRpcForbidden(){return accountMode();}
     async function performSync(interactive){
+      if(sharedRpcForbidden()){
+        if(!window.EasyAccountScope?.owner){syncState='error';syncErrors=['请先登录账户，本机私人记录已锁定'];updateSyncUi();return;}
+        const started=window.EasyAccountScope.epoch;
+        try{
+          await performAccountSync(interactive);
+          if(window.EasyAccountScope.stale(started))return;
+          syncErrors=[];syncState='synced';syncTimeLabel=formatSyncClock();lastSyncSuccess=Date.now();syncFailures=0;nextSyncAt=0;
+        }catch(error){
+          if(window.EasyAccountScope.stale(started))return;
+          window.__easyAccountSyncError={code:error?.code??'',name:error?.name??'',message:String(error?.message??'').slice(0,120)};
+          if(error?.code==='SESSION_REQUIRED'||error?.code==='SESSION_CHANGED')window.dispatchEvent(new Event('easy-account-session-invalid'));
+          syncErrors=[syncError('账户同步',error)];syncState='error';syncFailures++;nextSyncAt=Date.now()+Math.min(300000,15000*2**Math.min(syncFailures,5));
+        }
+        updateSyncUi();return;
+      }
       if(queueCount()<0){syncState='error';syncErrors=['本机同步队列无法读取'];updateSyncUi();return;}
       if(navigator.onLine===false){syncState='error';syncErrors=['网络离线，记录保留在本机'];updateSyncUi();return;}
       const passcode=syncConfig.defaultPasscode,hasPending=queueCount()>0;
@@ -2304,13 +2505,13 @@
       const errors=[];
       let migrationNeeded=false,full=null;
       try{
-        migrationNeeded=!localStorage.getItem(measurementsMigratedKey);
+        migrationNeeded=!localStorage.getItem(scoped(measurementsMigratedKey));
         const first=!readSyncConnected()&&readLastSeq()===0;
         if(migrationNeeded)preserveLegacyMeasurements();
         if(first||migrationNeeded){
           full=await gymRpc('gym_pull',{p_since_seq:0},passcode);
           await mergeRemoteResult(full,first);
-          localStorage.setItem(syncConfig.connectedKey,'1');
+          localStorage.setItem(scoped(syncConfig.connectedKey),'1');
         }
         if(migrationNeeded)await backfillLegacyMeasurements(full?.items);
       }catch(error){errors.push(syncError('读取或迁移',error));}
@@ -2320,8 +2521,8 @@
           readSyncQueue();
           if(attempted)await flushSyncQueue(passcode);
           if(migrationNeeded){
-            const finish=()=>{if(Object.keys(readSyncQueue()).length)return;localStorage.setItem(measurementsMigratedKey,'1');mirrorMeasurements(readData(aliases));};
-            if(navigator.locks?.request)await navigator.locks.request(storageKey,finish);else finish();
+            const finish=()=>{if(Object.keys(readSyncQueue()).length)return;localStorage.setItem(scoped(measurementsMigratedKey),'1');mirrorMeasurements(readData(aliases));};
+            if(navigator.locks?.request)await navigator.locks.request(scoped(storageKey),finish);else finish();
           }
         }catch(error){errors.push(syncError('上传',error));}
         if(!full||attempted){
@@ -2346,7 +2547,7 @@
         do {
           rerunSync = false;
           rerunInteractive = false;
-          if (navigator.locks?.request) await navigator.locks.request(storageKey + ':network', () => performSync(nextInteractive));
+          if (navigator.locks?.request) await navigator.locks.request(scoped(storageKey) + ':network', () => performSync(nextInteractive));
           else await performSync(nextInteractive);
           nextInteractive = rerunInteractive;
           if(!nextInteractive&&Date.now()<nextSyncAt)break;
@@ -2372,8 +2573,8 @@
     controls['sync-now'].addEventListener('click', () => { void syncNow({ interactive: true }); });
 
     window.addEventListener('storage', event => {
-      if (event.key === syncConfig.queueKey || event.key === syncConfig.connectedKey) updateSyncUi();
-      if (event.key !== storageKey && event.key !== null) return;
+      if (event.key === scoped(syncConfig.queueKey) || event.key === scoped(syncConfig.connectedKey)) updateSyncUi();
+      if (event.key !== scoped(storageKey) && event.key !== null) return;
       refresh();
       render();
     });
@@ -2399,7 +2600,7 @@
     }, syncConfig.pollMs);
     refresh();
     try {
-      const savedProfile = localStorage.getItem(profileKey) ?? sessionStorage.getItem(profileKey);
+      const savedProfile = localStorage.getItem(scoped(profileKey)) ?? sessionStorage.getItem(scoped(profileKey));
       if (data.profiles.some(profile => profile.id === savedProfile)) profileId = savedProfile;
     } catch { /* This page can still use the default selection. */ }
     ensureSelectedProfile();
@@ -2410,6 +2611,25 @@
     render();
     updateSyncUi();
     void syncNow();
+    // Login, logout and account switch destroy the previous business view.
+    // Only the newly verified scope may populate it; in-flight results are
+    // already rejected by the epoch checks in persist/merge/performSync.
+    function resetAccountState(){
+      try{stopEditing();}catch{}
+      selectedSet=null;lastSaved=null;sportContext=null;movementId='';sourceId='';pickerPoint=null;recordReturn=null;
+      drafts.clear();
+      for(const [key,value] of loadDrafts())drafts.set(key,value);
+      refresh();
+      profileId='';
+      ensureSelectedProfile();
+      resetChoice();
+      suggestSet();
+      restoreDraft();
+      render();
+      updateSyncUi();
+      void syncNow({interactive:true});
+    }
+    if(typeof window.EasyAccountScope?.onChange==='function')window.EasyAccountScope.onChange(resetAccountState);
 
     return {
       recoverySnapshot(){
@@ -2437,8 +2657,8 @@
         const current=Array.isArray(saved)?saved.filter(x=>x&&typeof x==='object'&&Object.hasOwn(allowed,x.muscleId)&&['sore','reset'].includes(x.type)&&Number.isFinite(x.timestamp)):[];
         return writeConvenience(key,[...current,{muscleId,type,timestamp:Date.now()}].slice(-120));
       },
-      trashList(){return (Array.isArray(data._localTrash)?data._localTrash:[]).filter(x=>x?.set&&Date.now()-x.deletedAt<30*86400000).map(x=>({id:x.id,day:x.set.day,name:x.set.movementName||movement(x.set.movementId)?.name||'训练组',person:data.profiles.find(p=>p.id===x.set.profileId)?.name||'未找到人员',weight:x.set.weight,reps:x.set.reps,deletedAt:x.deletedAt})).reverse();},
-      async restoreTrash(id){let ops=[];const ok=await persist(next=>{ops=[];const entries=Array.isArray(next._localTrash)?next._localTrash:[];const entry=entries.find(x=>x.id===id);if(!entry||Date.now()-entry.deletedAt>=30*86400000)throw new JournalError('该记录已恢复或超过保留期');const s=entry.set;if(!activeProfiles(next).some(p=>p.id===s.profileId))throw new JournalError('原训练人不可用，请先恢复人员档案');if(next.sets.some(x=>x.id===s.id))throw new JournalError('原训练组已经存在，不重复恢复');if(!movement(s.movementId))throw new JournalError('原训练动作不可用，请先核对动作');const restored={...s,id:newId(),updatedAt:newId()};next.sets.push(restored);next._localTrash=entries.filter(x=>x.id!==id);ops=[GymRecordCore.setOperation(restored)];},controls.feedback,()=>ops);if(ok)render();return ok;},
+      trashList(){return (Array.isArray(data._localTrash)?data._localTrash:[]).filter(x=>x&&(x.set||x.sport||x.body)&&Number.isFinite(x.deletedAt)&&Date.now()-x.deletedAt<30*86400000).map(x=>{const person=data.profiles.find(p=>p.id===(x.set?.profileId??x.sport?.profileId??x.body?.profileId))?.name||'未找到人员';if(x.sport)return{id:x.id,kind:'sport',day:x.sport.day,person,summary:(x.sport.sportName||'其它运动')+' · '+(x.sport.durationMinutes??'—')+' 分钟',deletedAt:x.deletedAt};if(x.body)return{id:x.id,kind:'body',day:x.body.day,person,summary:'身体记录'+(x.body.weight!=null?' · '+x.body.weight+' kg':''),deletedAt:x.deletedAt};return{id:x.id,kind:'set',day:x.set.day,person,summary:(x.set.movementName||movement(x.set.movementId)?.name||'训练组')+' · '+(x.set.weight??'—')+' kg × '+(x.set.reps??'—'),deletedAt:x.deletedAt};}).reverse();},
+      async restoreTrash(id){let ops=[];const ok=await persist(next=>{ops=[];const entries=Array.isArray(next._localTrash)?next._localTrash:[];const entry=entries.find(x=>x.id===id);if(!entry||Date.now()-entry.deletedAt>=30*86400000)throw new JournalError('该记录已恢复或超过保留期');if(entry.sport){const s=entry.sport;if(!activeProfiles(next).some(p=>p.id===s.profileId))throw new JournalError('原训练人不可用，请先恢复人员档案');if(next.sports.some(x=>x.id===s.id))throw new JournalError('原运动记录已经存在，不重复恢复');const restored={...s,id:newId(),updatedAt:newId()};next.sports.push(restored);ops=[GymRecordCore.sportOperation(restored)];}else if(entry.body){const b=entry.body;if(!activeProfiles(next).some(p=>p.id===b.profileId))throw new JournalError('原训练人不可用，请先恢复人员档案');if(next.bodyStats.some(x=>x.profileId===b.profileId&&x.day===b.day))throw new JournalError('当天身体记录已经存在，不覆盖现有记录');const restored={...b,updatedAt:newId()};next.bodyStats.push(restored);ops=[GymRecordCore.bodyOperation(restored)];}else{const s=entry.set;if(!activeProfiles(next).some(p=>p.id===s.profileId))throw new JournalError('原训练人不可用，请先恢复人员档案');if(next.sets.some(x=>x.id===s.id))throw new JournalError('原训练组已经存在，不重复恢复');if(!movement(s.movementId))throw new JournalError('原训练动作不可用，请先核对动作');const restored={...s,id:newId(),updatedAt:newId()};next.sets.push(restored);ops=[GymRecordCore.setOperation(restored)];}next._localTrash=entries.filter(x=>x.id!==id);},controls.feedback,()=>ops);if(ok)render();return ok;},
       resumeSwitch(ctx){
         if(isSaving()||ctx.profileId!==profileId||!movement(ctx.moveId)||ctx.journalDate>localDate()||(!ctx.day&&ctx.journalDate!==localDate()))return false;
         journalDate=ctx.journalDate;backfillMode=journalDate<localDate();showPane('log');chooseMovement(ctx.moveId,ctx.id||'');return true;

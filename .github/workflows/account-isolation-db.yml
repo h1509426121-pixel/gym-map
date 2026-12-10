@@ -1,0 +1,36 @@
+name: Account isolation database gate
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - 'src/account/**'
+      - 'tests/isolated/**'
+      - '.github/workflows/account-isolation-db.yml'
+permissions:
+  contents: read
+concurrency:
+  group: easy-pro-account-db-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  isolated-database:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      # Test-only dependency, installed without a lockfile or package.json change.
+      # embedded-postgres publishes no stable release; the exact beta is pinned.
+      - name: Install pinned isolated database tool
+        run: npm install --no-save --package-lock=false --no-audit --no-fund embedded-postgres@19.0.0-beta.20
+      - name: Verify pinned dependency integrity
+        run: |
+          node -e "const p=require('./node_modules/embedded-postgres/package.json');if(p.version!=='19.0.0-beta.20'){throw new Error('unexpected version '+p.version)};console.log('embedded-postgres',p.version)"
+      - name: Account isolation against a real PostgreSQL cluster
+        run: node tests/isolated/account-isolation.db.mjs
+      - name: Account unit suites
+        run: node --test tests/account-service.test.mjs tests/account-service-race.test.mjs tests/account-cache.test.mjs tests/account-boot.test.mjs tests/account-storage-scope.test.mjs tests/account-activate.test.mjs tests/account-migrate.test.mjs
