@@ -394,6 +394,8 @@
           <button id="journal-show-log" type="button" aria-pressed="true" aria-controls="journal-log">记训练</button>
           <button id="journal-show-plan" type="button" aria-pressed="false" aria-controls="journal-plan-panel">周计划</button>
           <button id="journal-show-history" type="button" aria-pressed="false" aria-controls="journal-history-panel">历史</button>
+          <button id="journal-show-data" type="button" aria-pressed="false" aria-controls="journal-data-panel" hidden>数据</button>
+          <button id="journal-show-recovery" type="button" aria-pressed="false" aria-controls="easy-recovery-dialog" hidden>恢复</button>
           <button id="journal-show-measurements" type="button" aria-pressed="false" aria-controls="journal-measurements">身体</button>
           <button id="journal-show-health" type="button" aria-pressed="false" aria-controls="journal-health" hidden>营养</button>
         </nav>
@@ -415,6 +417,7 @@
         <p class="journal-feedback" id="journal-profile-feedback" role="status"></p>
       </dialog>
       <section class="journal-sync" id="journal-sync" aria-label="云端同步">
+        <h3>云端同步</h3>
         <div class="journal-sync-row">
           <div>
             <p class="journal-sync-status" id="journal-sync-status" role="status"></p>
@@ -559,15 +562,18 @@
         </section>
         <p id="journal-empty-log" class="journal-empty">选一个动作，就能开始记组。</p>
       </section>
+      <section id="journal-data-panel" class="journal-card journal-data" aria-labelledby="journal-data-heading" hidden>
+        <div class="journal-card-head"><h2 id="journal-data-heading">数据</h2></div>
+        <details class="journal-card easy-week" id="journal-week-report" open><summary>训练趋势</summary><div class="easy-report-filters"><label for="journal-report-range">时间范围</label><select id="journal-report-range"><option value="week">本周</option><option value="previous">上周</option><option value="30">近30天</option><option value="90">近90天</option><option value="all">全部</option><option value="custom">自选日期</option></select><div id="journal-report-custom" hidden><label>开始<input type="date" id="journal-report-start"></label><label>结束<input type="date" id="journal-report-end"></label></div></div><div id="journal-week-report-content"></div></details>
+        <div id="journal-data-overview" class="easy-week-grid" aria-label="训练概览"></div>
+        <section class="ep-data-section" id="ep-body-summary"><button type="button" class="ep-data-heading" id="ep-body-open">身体数据<span class="journal-history-meta">查看详情</span></button><div id="ep-body-metrics" class="ep-data-metrics"></div><canvas id="ep-body-trend" role="img" aria-label="近期体重趋势" hidden></canvas><p id="ep-body-source" class="journal-history-meta"></p><div id="ep-body-health-metrics" class="ep-data-metrics" hidden></div></section>
+        <details class="journal-card" id="journal-health-insights"><summary>健康数据</summary><div id="health-data-date-row" class="health-date-line"><label for="health-data-date">补录日期</label><input type="date" id="health-data-date"><button id="health-data-today" class="journal-quiet" type="button">今天</button></div><p id="health-data-feedback" class="journal-history-meta" role="status"></p></details>
+        <section class="ep-data-section ep-recovery-summary" id="ep-recovery-summary"><div><h3>肌群恢复</h3><p id="ep-recovery-label" class="journal-history-meta" aria-live="polite">暂无近期训练可供估算</p></div><button type="button" class="journal-quiet ep-recovery-trigger" id="journal-open-recovery" aria-controls="easy-recovery-dialog">查看详情</button></section>
+        <button type="button" class="journal-open-history" id="journal-open-history"><span><strong>训练历史</strong><small>按日期查看训练日历和每组记录</small></span><span aria-hidden="true">›</span></button>
+      </section>
       <section id="journal-history-panel" class="journal-card journal-history" aria-labelledby="journal-history-heading" hidden>
-        <div class="journal-card-head">
-          <div>
-            <h2 id="journal-history-heading" class="ep-visually-hidden" tabindex="-1">训练数据概览</h2>
-          </div>
-        </div>
-        <div id="journal-data-overview" class="easy-week-grid" aria-label="训练概览"></div><section class="ep-data-section" id="ep-body-summary"><button type="button" class="ep-data-heading" id="ep-body-open">身体数据<span class="journal-history-meta">查看详情</span></button><div id="ep-body-metrics" class="ep-data-metrics"></div><canvas id="ep-body-trend" role="img" aria-label="近期体重趋势" hidden></canvas><p id="ep-body-source" class="journal-history-meta"></p><div id="ep-body-health-metrics" class="ep-data-metrics" hidden></div></section><section class="ep-data-section ep-recovery-summary" id="ep-recovery-summary"><h3>肌群恢复</h3><p id="ep-recovery-label" class="journal-history-meta" aria-live="polite">暂无近期训练可供估算</p></section><details class="journal-card easy-week" id="journal-week-report"><summary>训练趋势</summary><div class="easy-report-filters"><label for="journal-report-range">时间范围</label><select id="journal-report-range"><option value="week">本周</option><option value="previous">上周</option><option value="30">近30天</option><option value="all">全部</option><option value="custom">自选日期</option></select><div id="journal-report-custom" hidden><label>开始<input type="date" id="journal-report-start"></label><label>结束<input type="date" id="journal-report-end"></label></div></div><div id="journal-week-report-content"></div></details>
-        <details class="journal-card" id="journal-health-insights"><summary>健康趋势</summary><div id="health-data-date-row" class="health-date-line"><label for="health-data-date">补录日期</label><input type="date" id="health-data-date"><button id="health-data-today" class="journal-quiet" type="button">今天</button></div><p id="health-data-feedback" class="journal-history-meta" role="status"></p></details>
-        <h3 class="ep-data-history-heading">训练历史</h3><details class="journal-calendar-wrap" id="journal-calendar-wrap"><summary>训练日历</summary><section class="journal-calendar" aria-label="训练月历">
+        <div class="journal-history-topbar"><button type="button" class="journal-quiet" id="journal-back-data">‹ 返回数据</button><h2 id="journal-history-heading">训练历史</h2></div>
+        <h3 class="ep-data-history-heading">训练日历</h3><details class="journal-calendar-wrap" id="journal-calendar-wrap"><summary>训练日历</summary><section class="journal-calendar" aria-label="训练月历">
           <div class="journal-calendar-head">
             <button class="journal-quiet" id="journal-calendar-prev" type="button" aria-label="上个月">@@icon:chevron-left:action@@</button>
             <div class="journal-calendar-selects">
@@ -679,6 +685,8 @@
     scroll.id = 'journal-scroll';
     scroll.append(...element.childNodes);
     element.append(scroll);
+    const recoveryPanel=document.getElementById('easy-recovery-dialog');
+    if(recoveryPanel)scroll.append(recoveryPanel);
     // Backfill context is fixed above the content scroll owner, not inside it.
     element.insertBefore(scroll.querySelector('#journal-backfill-warning'),scroll);
 
@@ -722,7 +730,11 @@
     avatar.addEventListener('contextmenu',e=>{e.preventDefault();clearTimeout(pressTimer);longPressed=true;showPeople();});
     avatar.addEventListener('click',()=>{if(longPressed){longPressed=false;return;}if(savingSet||savingSport||pendingCount)return;const profiles=activeProfiles();if(profiles.length===2&&!viewingArchived){switchTrainingPerson(profiles.find(p=>p.id!==profileId).id);}else showPeople();});
     document.body.append(get('profile-manager'));
-    document.getElementById('easy-settings-scroll')?.prepend(get('sync'));
+    const settingsScroll=document.getElementById('easy-settings-scroll');
+    settingsScroll?.prepend(get('sync'));
+    const peopleSettings=settingsScroll?.querySelector('#easy-settings-people');
+    if(settingsScroll&&peopleSettings)settingsScroll.insertBefore(peopleSettings,get('sync'));
+    document.getElementById('easy-settings-people-open')?.addEventListener('click',showPeople);
     const compact = window.matchMedia('(max-width: 41.99rem)');
 
     function placeRecordActions() {
@@ -900,7 +912,7 @@
       readAll: () => data.bodyStats,
       writeEntry: saveBodyEntry,
     });
-    get('history-panel').querySelector('#ep-body-open').addEventListener('click',()=>{showPane('measurements');measurements.openPreferred();measurements.render();});
+    get('data-panel').querySelector('#ep-body-open').addEventListener('click',()=>{showPane('measurements');measurements.openPreferred();measurements.render();});
     const plans = GymPlans.mount({
       element: get('plan-panel'),
       person,
@@ -1190,7 +1202,7 @@
       if (sportContext && (sportContext.profileId !== profileId || sportContext.day !== journalDate || !canRecord())) clearSportForm();
       renderOptions();
       if (pane === 'log') renderLog(); else updateDock();
-      if (pane === 'history') renderHistory();
+      if (pane === 'data' || pane === 'history') renderHistory();
       if (pane === 'plan') plans.render();
       if (pane === 'measurements') measurements.render();
       measurements.syncOverview();
@@ -1211,9 +1223,10 @@
       get('backfill-warning').hidden=true;
       pane = next;
       element.dataset.pane=pane;
-      for (const [key, panel] of [['log', 'log'], ['plan', 'plan-panel'], ['history', 'history-panel'], ['measurements', 'measurements'], ['health', 'health']]) {
-        get('show-' + key).setAttribute('aria-pressed', String(pane === key));
-        get(panel).hidden = pane !== key;
+      for (const [key, panel] of [['log', 'log'], ['plan', 'plan-panel'], ['data', 'data-panel'], ['history', 'history-panel'], ['measurements', 'measurements'], ['health', 'health'], ['recovery', 'recovery-dialog']]) {
+        const tab=get('show-'+key);if(tab)tab.setAttribute('aria-pressed',String(pane===key));
+        const target=panel==='recovery-dialog'?document.getElementById('easy-recovery-dialog'):get(panel);
+        if(target)target.hidden=pane!==key;
       }
       updateDock();
       const key=positionKey(),pos=viewPositions.get(key)||0;requestAnimationFrame(()=>{if(positionKey()===key)scroll.scrollTop=pos;});
@@ -1558,6 +1571,10 @@
       if (!canRecord() || journalDate > localDate()) return;
       element.dispatchEvent(new CustomEvent('pick-equipment', { detail: { day: journalDate===localDate()?'':journalDate } }));
     });
+    get('show-data').addEventListener('click',()=>{if(pane!=='data'){showPane('data');render();}});
+    get('show-recovery').addEventListener('click',()=>{if(pane!=='recovery'){showPane('recovery');render();}});
+    get('open-history').addEventListener('click',()=>get('show-history').click());
+    get('back-data').addEventListener('click',()=>get('show-data').click());
     controls['show-history'].addEventListener('click', () => {
       if (pane === 'history') return;
       const destination = historyDate || latestHistoryDate();
@@ -2474,14 +2491,14 @@
       returnFromMeasurements(){
         if(isSaving()||pane!=='measurements')return false;
         const origin=measurementOrigin;measurementOrigin=null;
-        const next=origin?.profileId===profileId&&['log','plan','health','history'].includes(origin.pane)?origin.pane:'history';
+        const next=origin?.profileId===profileId&&['log','plan','health','history','data'].includes(origin.pane)?origin.pane:'data';
         showPane(next);render();
         if(next==='health'&&origin?.healthDate)health.restoreDate(origin.healthDate);
         if(origin?.profileId===profileId)requestAnimationFrame(()=>{if(pane===next)scroll.scrollTop=origin.scroll||0;});
         return true;
       },
       restoreUpdateState(s) {
-        if(isSaving()||!s||!['log','history','plan','measurements','health'].includes(s.pane))return;
+        if(isSaving()||!s||!['log','history','data','recovery','plan','measurements','health'].includes(s.pane))return;
         showPane(s.pane);if(s.profileId&&s.profileId!==profileId){render();return;}
         if(s.pane==='history'){
           historyMove=typeof s.historyMove==='string'?s.historyMove:'';

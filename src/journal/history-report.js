@@ -3,6 +3,7 @@
       const shift=(d,n)=>{const [y,m,day]=d.split('-').map(Number);return localDate(new Date(y,m-1,day+n));};
       if(choice==='previous')return {start:shift(dates[1],-7),last:shift(dates[1],-1)};
       if(choice==='30')return {start:shift(now,-29),last:now};
+      if(choice==='90')return {start:shift(now,-89),last:now};
       if(choice==='all')return {start:[...personSets(),...personSports()].reduce((d,s)=>s.day<d?s.day:d,now),last:now};
       if(choice==='custom'){const start=get('report-start').value,last=get('report-end').value;if(!start||!last||start>last||last>now)return null;return {start,last};}
       return {start:dates[1],last:now};
@@ -46,7 +47,8 @@
     function renderHistory() {
       const entries = personEntries();
       const sports = personSports();
-      if (pane === 'history') {renderDataOverview();renderCalendar(entries, sports);renderWeekReport();health.render();}
+      if(pane==='data'){renderDataOverview();renderWeekReport();health.render();return;}
+      if(pane==='history')renderCalendar(entries,sports);
       const availableMoves = new Map(entries.map(entry => [entry.movementId, movementName(entry)]));
       if (!availableMoves.has(historyMove)) historyMove = '';
       const filterSignature=JSON.stringify([profileId,[...availableMoves]]);if(filterSignature!==movementFilterSignature){
