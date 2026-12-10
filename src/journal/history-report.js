@@ -13,17 +13,13 @@
       const all=personSets(), sets=all.filter(s=>s.day>=start&&s.day<=last);
       const sports=personSports().filter(s=>s.day>=start&&s.day<=last);
       const days=new Set([...sets,...sports].map(x=>x.day)).size;
-      const counts=new Map();
       let warm=0,formal=0,unknown=0;
       const improvements=GymRecordCore.growthSummary(all,{start,end:last,canonical:canonicalExercise,isTimed:timedSet});
       for(const s of sets){
         if(s.setType==='warmup'){warm++;continue;}
         if(s.setType==='work')formal++;else unknown++;
-        const name=movementName(s);const category=primaryMuscles[name]||GymCatalog.categoryNames[GymCatalog.movements[name]?.[0]]||'未分类';
-        counts.set(category,(counts.get(category)||0)+1);
       }
-      const cats=[...counts].sort((a,b)=>b[1]-a[1]);
-      return {days,sets,formal,unknown,warm,cats,improvements,start,last};
+      return {days,sets,formal,unknown,warm,improvements,start,last};
     }
     function growthLabel(g){const s=g.set,point=pointOf(s)?.code,condition=g.type==='duration'?'':g.type==='reps'?' · 同重量 '+g.basis+(s.mode==='plates'?' kg/侧':s.mode==='dumbbell'?' kg/只':' kg'):' · 同 '+g.basis+' 次'+(s.perSide?'/侧':'');return movementName(s)+(point?' · '+point:'')+' · '+(g.type==='assistance'?'助力 ':g.type==='duration'?'时长 ':g.type==='reps'?'次数 ':'重量 ')+g.from+' → '+g.to+g.unit+condition;}
     let overviewSnapshot=null,overviewKey='',reportSnapshot=null,reportKey='',movementFilterSignature='';
@@ -42,9 +38,6 @@
       box.append(node('p','journal-history-meta',r.start+' — '+r.last+' · '+(person()?.name||'未选训练人')));
       const grid=node('div','easy-week-grid');
       for(const [label,value] of [['训练天数',r.days+' 天'],['训练组数',r.sets.length+' 组'],['进步项目',r.improvements.length+' 项']]){const b=node('div','easy-week-stat');b.append(node('span','journal-history-meta',label),node('strong',null,value));grid.append(b);}box.append(grid);
-      // Show recorded groups without requiring an artificial warm-up/work classification.
-      // Legacy types remain intact in exports and analysis semantics.
-      for(const [category,n] of r.cats){const row=node('div','easy-muscle-row');const bar=node('progress');bar.max=Math.max(1,r.formal+r.unknown);bar.value=n;bar.setAttribute('aria-label',category+'记录组数');row.append(node('span',null,GymCatalog.categoryNames[category]||category),bar,node('span',null,n+'组'));box.append(row);}
       if(r.improvements.length){box.append(node('h4',null,'同条件进步'));for(const x of r.improvements)box.append(node('p','journal-history-meta',growthLabel(x)));}
     }
     get('report-range').addEventListener('change',()=>{const custom=get('report-range').value==='custom';get('report-custom').hidden=!custom;if(custom){get('report-start').value||=GymPlans.currentWeekDates(localDate(),localDate)[1];get('report-end').value||=localDate();}renderWeekReport();});
