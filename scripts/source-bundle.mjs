@@ -16,7 +16,8 @@ export const sourceIncludes=Object.freeze({
     "/* @ep-include:src/styles/settings.css */\n": "src/styles/settings.css",
     "/* @ep-include:src/styles/account.css */\n": "src/styles/account.css",
     "/* @ep-include:src/styles/map.css */\n": "src/styles/map.css",
-    "/* @ep-include:src/styles/recovery.css */\n": "src/styles/recovery.css"
+    "/* @ep-include:src/styles/recovery.css */\n": "src/styles/recovery.css",
+    "/* @ep-include:src/styles/design-system.css */\n": "src/styles/design-system.css"
   },
   "src/journal.js": {
     "/* @ep-include:src/journal/chart-observer.js */\n": "src/journal/chart-observer.js",

@@ -15,7 +15,7 @@
   const dialog=$('easy-settings-dialog');
   // Settings is one list plus secondary pages: a single state owner, one back target.
   const settingsScroll=$('easy-settings-scroll');
-  const settingsTitles={home:'设置',account:'Easy Pro 账户',people:'训练人管理',venue:'训练场馆',prefs:'训练偏好',device:'设备与健康',sync:'数据与同步',backup:'备份与恢复',appearance:'外观',feedback:'交互反馈',privacy:'隐私与安全',about:'关于 Easy Pro'};
+  const settingsTitles={home:'设置',account:'Easy Pro 账户',people:'训练人管理',venue:'训练场馆',prefs:'训练偏好',device:'设备与健康',sync:'数据与同步',backup:'备份与恢复',appearance:'外观',feedback:'交互反馈',privacy:'隐私与安全',update:'软件更新',about:'关于 Easy Pro'};
   const settingsPages=[...settingsScroll.querySelectorAll('[data-settings-page]')];
   const settingsScrollMemory={};
   let settingsPage='home';
@@ -61,6 +61,7 @@
     $('easy-offline-label').textContent=(navigator.onLine?'网络在线':'网络离线')+' · '+(controlled?'快速启动缓存已启用':'离线启动尚未确认');
   }
   $('easy-version-label').textContent='V'+version;
+  const aboutVersion=$('easy-settings-version-about');if(aboutVersion)aboutVersion.textContent='V'+version;
   $('easy-settings-version').textContent='V'+version;
   let checking=false,checkingPage=false,available='',availableHash='',lastInteraction=Date.now(),lastChecked=0,pollTimer=null,updateFailures=0,nextApplyAt=0,lastCheckResult='未检查',blockedTarget='';
   for(const event of ['pointerdown','keydown','touchstart','scroll'])document.addEventListener(event,()=>{lastInteraction=Date.now();},{capture:true,passive:true});

@@ -19,7 +19,7 @@
 
     function renderOptions() {
       const profiles = activeProfiles();
-      if(person())avatar.textContent=person().name;else window.EasyIcons.set(avatar,'plus');
+      if(person())avatar.textContent=Array.from(person().name.trim())[0]||'我';else window.EasyIcons.set(avatar,'plus');
       const personName=person()?.name||'未选择训练人';
       for(const id of ['easy-settings-person-current','easy-settings-person-home']){const target=document.getElementById(id);if(target)target.textContent=personName;}
       avatar.setAttribute('aria-label','当前训练人 '+(person()?.name??'未选择')+'，点击快速切换，长按打开人员与设置');
