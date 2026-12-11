@@ -2416,56 +2416,6 @@
         render();
       }
     }
-    // Conflicts keep both versions: the server row is adopted under its original
-    // id and the local version continues as a new item. Unsupported natural keys
-    // fail closed instead of silently overwriting either side.
-    function conflictCopy(kind, op) {
-      if (!op?.payload || typeof op.payload !== 'object') return null;
-      const id = newId();
-      if (kind === 'set' || kind === 'backup') return { item_id: id, payload: { ...op.payload, id } };
-      if (kind === 'activity') {
-        const itemId = String(op.item_id);
-        if (itemId.startsWith('body:') || itemId.startsWith('plan:')) return null;
-        const nextId = itemId.startsWith('sport:') ? `sport:${id}` : id;
-        return { item_id: nextId, payload: { ...op.payload, id: nextId } };
-      }
-      return null;
-    }
-    async function renameLocalItem(cache,kind,oldId,copy) {
-      await withStorageLock(cache,() => {
-        const next = readData(aliases);
-        if (kind === 'set') { const row = next.sets.find(x => x.id === oldId); if (row) row.id = copy.item_id; }
-        else if (kind === 'backup') { const row = next.correctionBackups.find(x => backupItemId(x) === oldId); if (row) row.id = copy.item_id; }
-        else if (kind === 'activity') {
-          if (copy.item_id.startsWith('sport:')) { const row = next.sports.find(x => sportItemId(x) === oldId); if (row) row.id = copy.item_id; }
-          else { const row = next.activities.find(x => x.id === oldId); if (row) row.id = copy.item_id; }
-        }
-        const queue = readSyncQueue(next);
-        delete queue[itemKey(kind, oldId)];
-        queue[itemKey(kind, copy.item_id)] = { kind, item_id: copy.item_id, deleted: false, payload: copy.payload, ver: newId() };
-        commitLocal(next, [], queue);
-        data = next;
-      });
-    }
-    async function resolveAccountConflicts(cache) {
-      await cache.pull();
-      const state = await cache.read();
-      let resolved = false;
-      for (const [key, op] of Object.entries(state.pending)) {
-        const row = state.rows[key];
-        if (!row || row.seq === op.expected_seq) continue;
-        // A delete against an older revision needs reconciliation; replaying
-        // it after the pull would erase another device's newer revision.
-        if (op.deleted) return false;
-        const copy = conflictCopy(op.kind, op);
-        if (!copy) return false;
-        await cache.stage({ kind: op.kind, item_id: copy.item_id, deleted: false, payload: copy.payload });
-        await cache.discard(op.kind, op.item_id);
-        await renameLocalItem(cache,op.kind,op.item_id,copy);
-        resolved = true;
-      }
-      return resolved;
-    }
     async function performAccountSync() {
       const started = window.EasyAccountScope?.epoch ?? 0;
       if (queueCount() < 0) throw new JournalError('本机同步队列无法读取');
@@ -2480,7 +2430,10 @@
           await cache.push();
         } catch (error) {
           if (error?.code !== 'SYNC_CONFLICT') throw error;
-          if (!await resolveAccountConflicts(cache)) throw error;
+          // Persist both versions and pause only the conflicting operations.
+          // Other pending writes continue in the next round; nothing is
+          // overwritten until the user explicitly confirms through the UI.
+          await cache.conflictRaiseAll();
           continue;
         }
         await clearAcknowledgedOutbox(cache,await cache.acknowledgements());
@@ -2690,6 +2643,24 @@
       void syncNow({interactive:true});
     }
     if(typeof window.EasyAccountScope?.onChange==='function')window.EasyAccountScope.onChange(resetAccountState);
+    // A resolved conflict owns its local overlay: the journal outbox entry must
+    // be retired so the next sync cannot re-arm the same operation under its
+    // original id. The conflict record keeps both versions for audit.
+    function settleSyncConflict(id,choice){
+      if(!['keep_both','keep_server','keep_local'].includes(choice))return;
+      let pair;try{pair=JSON.parse(id);}catch{return;}
+      if(!Array.isArray(pair)||pair.length!==2||typeof pair[0]!=='string'||typeof pair[1]!=='string')return;
+      const key=itemKey(pair[0],pair[1]);
+      try{
+        const next=readData(aliases),queue=readSyncQueue(next);
+        if(!Object.hasOwn(queue,key))return;
+        delete queue[key];
+        commitLocal(next,[],queue);
+        data=next;
+        updateSyncUi();
+      }catch{}
+    }
+    window.EasyJournalConflictSettlement=settleSyncConflict;
 
     return {
       recoverySnapshot(){

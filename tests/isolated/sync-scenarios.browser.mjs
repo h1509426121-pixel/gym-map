@@ -336,6 +336,19 @@ try{
     await waitFor(async()=>serverRow(raceId)?.deleted===true,15000),JSON.stringify(serverRow(raceId)));
   await deviceB.context.setOffline(false);
   await syncClick(B1);
+  // Conflicts now persist both versions and wait for explicit confirmation.
+  const conflictKey=JSON.stringify(['set',raceId]);
+  const raised=await waitFor(async()=>(await B1.evaluate(()=>window.EasySyncConflicts?.list?.()??[])).some(c=>c.item_id===raceId&&c.status==='open'),20000);
+  check('S15 the delete-vs-update conflict is persisted with both versions',Boolean(raised));
+  const detail=raised?await B1.evaluate(id=>window.EasySyncConflicts.get(id),conflictKey):null;
+  check('S15 the deleted server version and the local edit are both snapshotted',
+    Boolean(detail&&detail.server.deleted===true&&detail.local.payload.weight===48));
+  const resolved=await B1.evaluate(async id=>{
+    const r=await window.EasySyncConflicts.resolve(id,'keep_both');
+    return Boolean(r.conflict.resolution?.result_item_id||r.conflict.resolution?.archived);
+  },conflictKey);
+  check('S15 explicit keep_both is accepted',resolved);
+  await syncClick(B1);
   const keptBoth=await waitFor(async()=>{
     const sets=serverSets();
     return sets.some(r=>r.item_id===raceId&&r.deleted===true)&&sets.some(r=>r.item_id!==raceId&&r.payload?.weight===48&&!r.deleted);
@@ -436,10 +449,10 @@ try{
   await clearSyncError(B1);
   await deviceB.context.setOffline(false);
   await syncClick(B1);
-  const closed=await waitFor(async()=>(await syncError(B1))?.code==='SYNC_CONFLICT',20000);
+  const closed=await waitFor(async()=>(await B1.evaluate(()=>window.EasySyncConflicts?.list?.()??[])).some(c=>c.item_id===conflictId&&c.status==='open'),20000);
   check('S14 the stale delete is refused instead of erasing the newer revision',
     closed&&serverRow(conflictId)?.deleted===false&&serverRow(conflictId)?.payload?.weight===58,
-    JSON.stringify({error:await syncError(B1),row:serverRow(conflictId)}));
+    JSON.stringify({row:serverRow(conflictId)}));
   check('S14 the refused delete stays visible as an unsynced local operation',
     (await outboxKeys(B1)).includes(`set:${conflictId}`),JSON.stringify(await outboxKeys(B1)));
 

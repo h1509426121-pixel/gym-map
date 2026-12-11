@@ -13,7 +13,56 @@ function validateItem(item){
   if(!item||!kinds.has(item.kind)||typeof item.item_id!=='string'||!item.item_id.length||item.item_id.length>250||typeof item.deleted!=='boolean')throw fail('INVALID_ITEM');
   if(!item.deleted&&(!item.payload||typeof item.payload!=='object'||Array.isArray(item.payload)||Object.hasOwn(item.payload,'owner_id')||Object.hasOwn(item.payload,'user_id')))throw fail('INVALID_PAYLOAD');
 }
-function empty(owner){return {schema:1,owner_id:owner,cursor:0,rows:{},pending:{}};}
+function empty(owner){return {schema:1,owner_id:owner,cursor:0,rows:{},pending:{},conflicts:{}};}
+// Conflict records are persisted inside the same owner-scoped cache. They are
+// never inferred from DOM state and never keyed by a mutable natural key alone:
+// the key is the exact [kind,item_id] pair that identifies the pending operation.
+const CONFLICT_STATUSES=new Set(['open','resolved']);
+const CONFLICT_REASONS=new Set(['CONCURRENT_UPDATE','DELETE_VS_UPDATE','NATURAL_KEY','UNSUPPORTED']);
+const CONFLICT_CHOICES=new Set(['keep_both','keep_local','keep_server','retain']);
+const NATURAL=new Set(['body:','plan:']);
+function conflictError(code){return fail(code);}
+function emitConflict(type,owner_id,id,openCount){
+  const detail={type,owner_id,id:id??'',openCount};
+  try{globalThis.dispatchEvent?.(new CustomEvent('easy-sync-conflict',{detail}));}catch{}
+}
+function conflictReason(op,row){
+  if(op.deleted||row?.deleted)return 'DELETE_VS_UPDATE';
+  if(op.kind==='activity'&&[...NATURAL].some(prefix=>String(op.item_id).startsWith(prefix)))return 'NATURAL_KEY';
+  return 'CONCURRENT_UPDATE';
+}
+function validConflict(record,owner){
+  if(!record||typeof record!=='object'||Array.isArray(record))return false;
+  if(record.key!==keyOf(record.kind,record.item_id)||record.owner_id!==owner)return false;
+  if(!CONFLICT_STATUSES.has(record.status)||!CONFLICT_REASONS.has(record.reason))return false;
+  if(!integer(record.created_at)||!integer(record.updated_at)||!integer(record.base_seq)||!integer(record.server_seq))return false;
+  for(const side of ['local','server']){
+    const snap=record[side];
+    if(!snap||typeof snap!=='object'||typeof snap.available!=='boolean')return false;
+    if(!availableSide(snap))continue;
+    if(snap.kind!==record.kind||snap.item_id!==record.item_id||typeof snap.deleted!=='boolean')return false;
+  }
+  if(!availableSide(record.local)&&!availableSide(record.server))return false;
+  if(record.resolution!==undefined&&record.resolution!==null){
+    const r=record.resolution;
+    if(!r||typeof r!=='object'||!CONFLICT_CHOICES.has(r.choice)||!integer(r.at))return false;
+    if(r.result_item_id!==undefined&&typeof r.result_item_id!=='string')return false;
+    if(r.archived!==undefined&&typeof r.archived!=='boolean')return false;
+    if(r.note!==undefined&&typeof r.note!=='string')return false;
+  }
+  return true;
+}
+function availableSide(snap){return snap?.available===true;}
+function conflictSummary(record,row){
+  return {id:record.key,key:record.key,kind:record.kind,item_id:record.item_id,status:record.status,
+    reason:record.reason,stale:Boolean(row&&record.server?.available&&row.seq!==record.server.seq),
+    created_at:record.created_at,updated_at:record.updated_at,base_seq:record.base_seq,server_seq:record.server_seq,
+    hasResolution:Boolean(record.resolution)};
+}
+function conflictDetail(record,row){
+  return Object.assign(conflictSummary(record,row),{owner_id:record.owner_id,
+    local:clone(record.local),server:clone(record.server),resolution:record.resolution?clone(record.resolution):null});
+}
 function readState(storage,key,owner){
   const raw=storage.getItem(key);
   if(raw===null)return empty(owner);
@@ -26,6 +75,7 @@ function readState(storage,key,owner){
     validateItem(op);if(k!==keyOf(op.kind,op.item_id)||!integer(op.expected_seq)||(op.attempted!==undefined&&typeof op.attempted!=='boolean'))throw fail('CACHE_UNREADABLE');
     if(op.journal_version!==undefined&&typeof op.journal_version!=='string')throw fail('CACHE_UNREADABLE');
     if(op.lineage!==undefined&&typeof op.lineage!=='string')throw fail('CACHE_UNREADABLE');
+    if(op.conflicted!==undefined&&typeof op.conflicted!=='boolean')throw fail('CACHE_UNREADABLE');
   }
   if(s.acknowledged!==undefined){
     if(!s.acknowledged||Array.isArray(s.acknowledged)||typeof s.acknowledged!=='object')throw fail('CACHE_UNREADABLE');
@@ -36,6 +86,10 @@ function readState(storage,key,owner){
           (ack.lineage!==undefined&&typeof ack.lineage!=='string'))))
         throw fail('CACHE_UNREADABLE');
     }
+  }
+  if(s.conflicts!==undefined){
+    if(!s.conflicts||Array.isArray(s.conflicts)||typeof s.conflicts!=='object')throw fail('CACHE_UNREADABLE');
+    for(const [k,record] of Object.entries(s.conflicts))if(k!==record?.key||!validConflict(record,owner))throw fail('CACHE_UNREADABLE');
   }
   return s;
 }
@@ -102,6 +156,138 @@ export function createAccountCache({owner,storage,transport,locks=globalThis.nav
       const [kind,itemId]=JSON.parse(key);
       return [`${kind}:${itemId}`,typeof ack==='string'?{version:ack}:ack];
     }))),
+    // ---- Conflict subsystem ------------------------------------------------
+    // Conflicts are raised only after the server refused a write with a stale
+    // revision. Both versions are snapshotted before any local mutation; the
+    // conflicting pending operation stays queued but is marked as conflicted so
+    // it is not retried until a user explicitly resolves it.
+    conflictList:()=>locked(()=>{
+      const s=load();
+      return Object.values(s.conflicts??{}).sort((a,b)=>a.created_at-b.created_at||(a.key<b.key?-1:1))
+        .map(record=>conflictSummary(record,s.rows[record.key]));
+    }),
+    conflictDetail:(id)=>locked(()=>{
+      if(typeof id!=='string'||!id)throw conflictError('CONFLICT_NOT_FOUND');
+      const s=load(),record=s.conflicts?.[id];
+      if(!record||record.owner_id!==owner)throw conflictError('CONFLICT_NOT_FOUND');
+      return conflictDetail(record,s.rows[id]);
+    }),
+    conflictSnapshots:(id)=>locked(()=>{
+      if(typeof id!=='string'||!id)throw conflictError('CONFLICT_NOT_FOUND');
+      const s=load(),record=s.conflicts?.[id];
+      if(!record||record.owner_id!==owner)throw conflictError('CONFLICT_NOT_FOUND');
+      return {local:clone(record.local),server:clone(record.server)};
+    }),
+    conflictRefresh:(id)=>locked(()=>{
+      if(typeof id!=='string'||!id)throw conflictError('CONFLICT_NOT_FOUND');
+      const s=load(),record=s.conflicts?.[id];
+      if(!record||record.owner_id!==owner)throw conflictError('CONFLICT_NOT_FOUND');
+      return conflictDetail(record,s.rows[id]);
+    }),
+    // Called by the sync loop after SYNC_CONFLICT. It snapshots every pending
+    // operation whose expected revision no longer matches the confirmed row,
+    // and pauses those operations so unrelated writes keep syncing. Raising is
+    // idempotent: repeated calls never overwrite an existing snapshot.
+    conflictRaiseAll:()=>locked(()=>{
+      const s=load(),now=Date.now(),raised=[];
+      for(const [k,op] of Object.entries(s.pending)){
+        const row=s.rows[k];
+        // A write with no confirmed server row is an ordinary create, not a
+        // conflict; it must keep retrying even after a failed batch.
+        if(!row||row.seq===op.expected_seq)continue;
+        // An uncertain push may have committed on the server even though the
+        // client saw a failure. If the confirmed row already equals our exact
+        // operation, acknowledge it instead of reporting a false conflict.
+        if(op.attempted&&row.deleted===op.deleted&&JSON.stringify(row.payload)===JSON.stringify(op.payload)){
+          rememberAcknowledgement(s,k,op.journal_version,row.seq,op.lineage);
+          delete s.pending[k];
+          save(s);
+          continue;
+        }
+        if(s.conflicts?.[k]){op.conflicted=true;continue;}
+        const local={available:true,kind:op.kind,item_id:op.item_id,deleted:op.deleted,
+          payload:clone(op.payload),expected_seq:op.expected_seq};
+        if(op.journal_version!==undefined)local.journal_version=op.journal_version;
+        if(op.lineage!==undefined)local.lineage=op.lineage;
+        if(op.attempted!==undefined)local.attempted=op.attempted;
+        const server=row?{available:true,kind:row.kind,item_id:row.item_id,deleted:row.deleted,
+          payload:clone(row.payload),seq:row.seq}:{available:false};
+        const record={key:k,id:k,owner_id:owner,kind:op.kind,item_id:op.item_id,status:'open',
+          reason:conflictReason(op,row),created_at:now,updated_at:now,base_seq:op.expected_seq,
+          server_seq:row?.seq??0,local,server,resolution:null};
+        (s.conflicts??={})[k]=record;
+        op.conflicted=true;
+        raised.push(conflictDetail(record,row));
+      }
+      if(raised.length){
+        save(s);
+        const count=Object.values(s.conflicts).filter(x=>x.status==='open').length;
+        queueMicrotask(()=>emitConflict('conflict-raised',owner,raised[0].id,count));
+      }
+      return raised;
+    }),
+    // Apply a user decision. Resolved conflicts return the stored result without
+    // touching the queue again (idempotent). Stale conflicts are never written.
+    conflictResolve:(id,choice)=>locked(()=>{
+      if(typeof id!=='string'||!id)throw conflictError('CONFLICT_NOT_FOUND');
+      if(!CONFLICT_CHOICES.has(choice))throw conflictError('CONFLICT_UNSUPPORTED_CHOICE');
+      const s=load(),record=s.conflicts?.[id];
+      if(!record||record.owner_id!==owner)throw conflictError('CONFLICT_NOT_FOUND');
+      if(record.status==='resolved')return {ok:true,conflict:conflictDetail(record,s.rows[id])};
+      const row=s.rows[id],op=s.pending[id];
+      if(row&&row.seq!==record.server_seq)throw conflictError('CONFLICT_STALE');
+      if(!op&&choice!=='retain'&&choice!=='keep_server')throw conflictError('CONFLICT_NO_PENDING');
+      const now=Date.now();
+      let result_item_id,note='';
+      const natural=op?.kind==='activity'&&[...NATURAL].some(prefix=>String(op.item_id).startsWith(prefix));
+      // If an uncertain push already committed the local version under some
+      // id, keep_both must not create a second copy. Detect that by exact
+      // payload equality against any live server row of the same kind.
+      const localJson=op&&!op.deleted?JSON.stringify(op.payload):null;
+      const alreadySurvives=localJson!==null&&Object.entries(s.rows).some(([k,row])=>
+        k!==id&&row.kind===op.kind&&!row.deleted&&JSON.stringify(row.payload)===localJson);
+      // keep_both writes the local version under a fresh id, so a deleted
+      // server row is safe: the original id stays tombstoned and is not revived.
+      if(choice==='keep_both'&&op&&!op.deleted&&!natural&&!alreadySurvives){
+        // Copy the local version under a fresh stable id so both versions can
+        // coexist on the server without overwriting a confirmed row.
+        result_item_id=`conflict:${owner.slice(0,8)}:${now.toString(36)}`;
+        const copy={kind:op.kind,item_id:result_item_id,deleted:false,payload:clone(op.payload)};
+        if(copy.payload&&typeof copy.payload==='object'&&!Array.isArray(copy.payload))copy.payload.id=result_item_id;
+        s.pending[keyOf(copy.kind,copy.item_id)]={...copy,expected_seq:0};
+        delete s.pending[id];
+        note='本地版本已另存为新记录，服务器原记录保留';
+      }else if(choice==='keep_both'){
+        if(alreadySurvives&&op){delete s.pending[id];note='本地版本已在云端保留，无需重复新建；双方版本归档于冲突记录';}
+        else note='双方版本已归档；自然键或删除不能安全改 ID，不自动覆盖';
+      }else if(choice==='keep_local'){
+        if(row?.deleted&&!op?.deleted)throw conflictError('CONFLICT_DELETION_REVIVAL');
+        if(!op)throw conflictError('CONFLICT_NO_PENDING');
+        op.expected_seq=row?.seq??0;
+        delete op.conflicted;
+        note='本地版本按当前服务器修订重新入队';
+      }else if(choice==='keep_server'){
+        if(op)delete s.pending[id];
+        note='本地待同步版本已放弃，服务器版本保留';
+      }else{
+        note='保持冲突状态，等待后续确认';
+      }
+      record.resolution={choice,at:now,note};
+      if(result_item_id)record.resolution.result_item_id=result_item_id;
+      if(choice==='keep_both'&&!result_item_id)record.resolution.archived=true;
+      if(choice!=='retain')record.status='resolved';
+      record.updated_at=now;
+      save(s);
+      const count=Object.values(s.conflicts).filter(x=>x.status==='open').length;
+      queueMicrotask(()=>emitConflict('conflict-resolved',owner,id,count));
+      return {ok:true,conflict:conflictDetail(record,s.rows[id])};
+    }),
+    conflictClearResolved:()=>locked(()=>{
+      const s=load();let cleared=0;
+      for(const [k,record] of Object.entries(s.conflicts??{}))if(record.status==='resolved'){delete s.conflicts[k];cleared++;}
+      if(cleared){save(s);queueMicrotask(()=>emitConflict('conflicts-cleared',owner,'',0));}
+      return cleared;
+    }),
     // Drop one pending operation without touching confirmed rows. Only the
     // conflict resolver uses this after duplicating a local version.
     discard:(kind,item_id)=>locked(()=>{
@@ -115,6 +301,9 @@ export function createAccountCache({owner,storage,transport,locks=globalThis.nav
       const ack=s.acknowledged?.[k];
       if(journalVersion&&(ack?.version??ack)===journalVersion)return {...snapshot(s),alreadyAcknowledged:true};
       if(revision&&(!integer(revision.baseSeq)||typeof revision.lineage!=='string'))throw fail('INVALID_REVISION');
+      // A conflicted operation is paused until the user decides. Re-staging the
+      // same journal outbox entry must not re-arm it or overwrite its snapshot.
+      if(existing?.conflicted)return {...snapshot(s),conflictPaused:true};
       // A timed-out request may have committed on the server. Keep its exact
       // operation until the server acknowledges an idempotent retry; never
       // cancel an uncertain create or overwrite its original revision.
@@ -160,7 +349,10 @@ export function createAccountCache({owner,storage,transport,locks=globalThis.nav
       const encoder=new TextEncoder();
       let bytes=0;
       for(const pending of Object.values(s.pending).slice(0,100)){
-        const {attempted,journal_version,lineage,...wire}=pending;
+        // A conflicted operation is paused until the user confirms; other
+        // operations in the same queue continue normally.
+        if(pending.conflicted)continue;
+        const {attempted,journal_version,lineage,conflicted,...wire}=pending;
         const size=encoder.encode(JSON.stringify(wire)).length;
         if(ops.length&&bytes+size>450000)break;
         ops.push(pending);wireOps.push(wire);bytes+=size;
