@@ -163,7 +163,6 @@
 .journal-save-feedback:has(.journal-feedback:empty):has(button[hidden]) { display: none; }
 .journal-completed { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
 .journal-history-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 11px; }
-.journal-history-filters:has(#journal-history-date[hidden]) { grid-template-columns: 1fr; }
 #journal-history-movement { grid-column: 1 / -1; }
 #journal-empty-log { padding: 18px 13px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--ep-action-radius); }
 .journal-picker {
@@ -421,15 +420,6 @@
 .plan-day-card{min-width:0}
 #plan-edit-day{min-height:var(--ep-tap);background:transparent;border:0;color:var(--accent-link);padding-inline:8px}
 .plan-day-note { font-size:var(--ep-role-action-size); line-height:var(--ep-leading-role-body); color: var(--text-secondary); margin-bottom: 8px; }
-.plan-day-progress {
-  margin-bottom: 9px;
-  padding: 7px 10px;
-  border-radius: 9px;
-  background: #eaf7f0;
-  color: #196b4b;
-  font-size:var(--ep-role-meta-size);
-  font-weight:var(--ep-weight-role-section);
-}
 .plan-moves-list { display:grid; gap:0; }
 .plan-move-item {
   display: flex;
@@ -933,7 +923,7 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
 }
 .ep-visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important;border:0!important}
 .easy-sync-summary[data-state="synced"]{display:none!important}
-#easy-offline-label,.health-quick-nav[hidden],#health-activity-today[hidden],#health-copy-meals[hidden],#health-log[hidden],#health-sleep-form[hidden],#plan-insight[hidden],#plan-map-category[hidden]{display:none!important}
+#easy-offline-label,.health-quick-nav[hidden],#health-activity-today[hidden],#health-copy-meals[hidden],#health-log[hidden],#health-sleep-form[hidden],#plan-insight[hidden]{display:none!important}
 #health-sleep-card>details:has(#health-sleep-form){display:none!important}
 #health-settings label[hidden]{display:none!important}
 .plan-banner-head{align-items:center}
@@ -995,9 +985,6 @@ input,select,textarea{max-width:100%}
 @media (max-width:360px){
   .easy-header-actions{gap:0}
   .easy-person-avatar{max-width:100px}
-}
-@media (prefers-reduced-motion:reduce){
-  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}
 }
 .easy-person-avatar,.app>.view-switch button[aria-pressed=true]{background:var(--accent-primary);color:var(--accent-on-primary)}
 .journal-card,.journal-plan-banner{padding:12px;gap:8px}

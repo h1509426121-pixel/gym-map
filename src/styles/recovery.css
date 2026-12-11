@@ -81,9 +81,6 @@
 #ep-body-metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 #ep-body-health-metrics{border-top:1px solid var(--ep-list-line);margin-top:8px;padding-top:10px;gap:8px}
 #ep-body-health-metrics[hidden]{display:none}
-#ep-recovery-summary h3{margin:0 0 4px}
-#ep-recovery-label{margin:0}
-.ep-recovery-trigger{min-height:44px;white-space:nowrap}
 .easy-recovery-map-wrap{height:clamp(255px,73vw,320px);gap:4px}
 .easy-recovery-detail{margin:4px 0 12px;padding:12px;background:transparent;border-top:1px solid var(--ep-list-line);border-radius:0}
 .easy-recovery-scroll{padding-bottom:max(20px,env(safe-area-inset-bottom))}
@@ -102,9 +99,6 @@
 .journal-history-topbar button{flex:none;min-height:44px;padding-inline:0;color:var(--accent-link)}
 #journal-data-panel #journal-week-report{margin:0 0 10px}
 #journal-data-panel #journal-week-report[open]>summary{margin-bottom:8px}
-#ep-recovery-summary{display:flex;align-items:center;justify-content:space-between;gap:12px}
-#ep-recovery-summary>div{min-width:0}
-#ep-recovery-summary .ep-recovery-trigger{flex:none}
 .journal-open-history{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:60px;padding:8px 0;border:0;border-top:1px solid var(--ep-list-line);border-radius:0;background:transparent;color:var(--ink);text-align:left}
 .journal-open-history>span:first-child{display:grid;gap:3px}
 /* Row titles take the list-title role from the role block. */

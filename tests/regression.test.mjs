@@ -4,6 +4,10 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {createHash} from 'node:crypto';
 const html=readFileSync('dist/index.html','utf8');
+test('three first-level entries, in order, and no legacy navigation',()=>{
+ const nav=html.match(/<nav class="view-switch"[\s\S]*?<\/nav>/)?.[0]??'';
+ assert.deepEqual([...nav.matchAll(/<button[^>]*id="(view-[a-z-]+)"/g)].map(m=>m[1]),['view-recovery','view-journal','view-data']);
+});
 test('compiled JS parses and HTML ids are unique',()=>{
  const ids=[...html.matchAll(/\bid="([A-Za-z][\w-]*)"/g)].map(x=>x[1]);
  // SVG and dynamic templates may contain repeated text attributes; check the static primary navigation.
