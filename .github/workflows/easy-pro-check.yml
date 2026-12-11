@@ -88,7 +88,7 @@ jobs:
             sudo apt-get install -y --no-install-recommends fonts-noto-cjk
           fi
           fc-list :lang=zh | grep -q .
-      - name: Independent mobile and visual/data regressions (parallel)
+      - name: Independent mobile, visual and interaction regressions (parallel)
         if: steps.proof.outputs.reuse != 'true'
         run: |
           set -euo pipefail
@@ -98,18 +98,25 @@ jobs:
           mobile_pid=$!
           EP_BASELINE_DIST="$RUNNER_TEMP/ep-baseline/dist" node tests/scheme-c-ui.mjs >test-artifacts/scheme-c/visual.log 2>&1 &
           visual_pid=$!
+          node tests/interaction-gestures.mjs >test-artifacts/interaction-gestures.log 2>&1 &
+          gesture_pid=$!
           mobile=0
           visual=0
+          gesture=0
           wait "$mobile_pid" || mobile=$?
           wait "$visual_pid" || visual=$?
+          wait "$gesture_pid" || gesture=$?
           echo "::group::Mobile recording and navigation"
           cat test-artifacts/mobile-smoke.log
           echo "::endgroup::"
           echo "::group::Visual and data compatibility"
           cat test-artifacts/scheme-c/visual.log
           echo "::endgroup::"
-          echo "Mobile exit: $mobile; visual exit: $visual"
-          test "$mobile" -eq 0 && test "$visual" -eq 0
+          echo "::group::Interaction and gesture ownership"
+          cat test-artifacts/interaction-gestures.log
+          echo "::endgroup::"
+          echo "Mobile exit: $mobile; visual exit: $visual; interaction exit: $gesture"
+          test "$mobile" -eq 0 && test "$visual" -eq 0 && test "$gesture" -eq 0
       - name: Account isolation end-to-end (built page, two accounts)
         if: steps.proof.outputs.reuse != 'true'
         timeout-minutes: 4

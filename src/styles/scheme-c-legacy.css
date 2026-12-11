@@ -141,9 +141,11 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
 .easy-page-subtitle{;color:var(--muted);margin:0 0 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .easy-title-row h1#easy-page-title{;;overflow-wrap:anywhere}
 .easy-person-avatar{border:0;border-radius:24px;background:var(--tint);color:var(--accent);min-width:48px;max-width:100px;min-height:44px;height:auto;padding:0 8px;overflow:visible;overflow-wrap:anywhere;white-space:normal;}
-.easy-person-list{display:grid;gap:6px;overflow:auto;min-height:0}
-.easy-person-list button{min-height:48px;text-align:left;overflow-wrap:anywhere;background:transparent;border:0;border-bottom:1px solid var(--ep-list-line);border-radius:0}.easy-person-list button[aria-pressed=true]::after{content:'✓';float:right}
-.easy-person-list button[aria-pressed=true]{background:var(--tint);color:var(--accent)}
+.easy-person-list{display:grid;gap:0;overflow:auto;min-height:0}
+.ep-person-row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:56px;padding:8px 4px;background:transparent;border:0;border-bottom:1px solid var(--ep-list-line);border-radius:0;color:var(--ink);text-align:left}
+.ep-person-row:last-child{border-bottom:0}
+.ep-person-row .ep-person-name{min-width:0;overflow-wrap:anywhere;font-size:var(--ep-body-size);line-height:var(--ep-leading-body)}
+.ep-person-row .ep-icon{flex:none;color:var(--accent-link)}
 #easy-finish-recording{min-height:48px;font-weight:var(--ep-weight-bold);color:var(--accent)}
 .app[data-recording=true] .easy-header-actions #easy-sync-summary{display:none}
 .app[data-recording=true] .journal-day-head{padding-block:2px;margin-block:0}
@@ -190,7 +192,8 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
 
 /* 3.3.5 — one person menu, one calendar source, compact daily information. */
 .easy-page-subtitle:empty{display:none}
-.easy-person-picker [data-manage-people]{min-height:var(--ep-tap);width:100%;text-align:left;justify-content:flex-start;background:transparent;border:0;color:var(--accent-link);padding-inline:8px}
+.easy-person-picker [data-manage-people]{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:var(--ep-tap);width:100%;text-align:left;background:transparent;border:0;border-top:1px solid var(--ep-list-line);border-radius:0;color:var(--accent-link);padding-inline:4px}
+.easy-person-picker [data-manage-people] .ep-icon{flex:none}
 #health-person[hidden]{display:none!important}
 .health-metric[data-empty=true]{min-height:48px;padding-block:5px}
 

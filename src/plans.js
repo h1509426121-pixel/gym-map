@@ -661,8 +661,9 @@
       render();
       GymCatalog.animateSlide?.(get('plan-day-body'), delta);
     });
-    GymCatalog.attachSwipe?.(get('plan-week-strip'), {
-      canStart: event => !event.target.closest('a, input, select'),
+    // One owner for the whole day card: the weekday strip, the body and the move list page dates together.
+    GymCatalog.attachSwipe?.(get('plan-week-strip').closest('.plan-day-card'), {
+      canStart: event => !event.target.closest('a, input, select, textarea'),
       canHorizontal: dx => (dx < 0 && selectedWeekday < 7) || (dx > 0 && selectedWeekday > 1),
       onHorizontal: stepDay,
     });

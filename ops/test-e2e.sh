@@ -12,12 +12,16 @@ node tests/mobile-smoke.mjs &
 mobile_pid=$!
 EP_BASELINE_DIST="$baseline/dist" node tests/scheme-c-ui.mjs &
 visual_pid=$!
+node tests/interaction-gestures.mjs &
+interaction_pid=$!
 mobile_status=0
 visual_status=0
+interaction_status=0
 wait "$mobile_pid" || mobile_status=$?
 wait "$visual_pid" || visual_status=$?
-echo "Mobile exit: $mobile_status; visual exit: $visual_status"
-if [ "$mobile_status" -ne 0 ] || [ "$visual_status" -ne 0 ]; then
+wait "$interaction_pid" || interaction_status=$?
+echo "Mobile exit: $mobile_status; visual exit: $visual_status; interaction exit: $interaction_status"
+if [ "$mobile_status" -ne 0 ] || [ "$visual_status" -ne 0 ] || [ "$interaction_status" -ne 0 ]; then
   exit 1
 fi
 

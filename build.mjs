@@ -3,10 +3,12 @@ import {createHash} from 'node:crypto';
 import Icons from './src/icons.js';
 import './scripts/check-typography.mjs';
 import {bundleAccountEntry} from './scripts/bundle-account-entry.mjs';
+import {bundleFramework7} from './scripts/bundle-framework7.mjs';
 import {readSource} from './scripts/source-bundle.mjs';
 
 const read = (file) => readSource(file).trimEnd();
 const sources = {
+  '/* FRAMEWORK7 CSS */': 'node_modules/framework7/framework7.min.css',
   '<!-- FLOORPLAN -->': 'floorplan.svg',
   '<!-- EQUIPMENT -->': 'equipment.json',
   '/* TYPOGRAPHY */': 'src/typography.css',
@@ -20,6 +22,7 @@ const sources = {
   '/* JOURNAL */': 'src/journal.js',
   '/* MAP */': 'src/map.js',
   '/* APP NAVIGATION */': 'src/app-navigation.js',
+  '/* UI ADAPTER */': 'src/ui-adapter.js',
   '/* APP SETTINGS */': 'src/app-settings.js',
   '/* TYPOGRAPHY JS */': 'src/typography.js',
   '/* RECOVERY MAP DATA */': 'src/recovery-map-data.js',
@@ -35,6 +38,10 @@ for (const [marker, file] of Object.entries(sources)) {
 
 page = Icons.expand(page);
 if(/@@icon:[a-z0-9-]+:/.test(page))throw Error('Unexpanded interface icon');
+const framework7Marker = '/* FRAMEWORK7 */';
+if (page.split(framework7Marker).length !== 2) throw new Error(`Expected one ${framework7Marker} marker`);
+const framework7 = await bundleFramework7();
+page = page.replace(framework7Marker, () => framework7);
 writeFileSync(new URL('docs/icon-reference.html',import.meta.url),Icons.reference());
 if(page.split('/* ICON MASKS */').length!==2)throw Error('Expected one icon mask marker');
 page=page.replace('/* ICON MASKS */',`:root{--ep-mask-chevron-right:${Icons.mask('chevron-right')};--ep-mask-chevron-down:${Icons.mask('chevron-down')}}`);
