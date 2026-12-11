@@ -32,7 +32,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 @media(max-height:500px){.app{gap:4px}.app>.header{gap:2px;padding-block:0}.easy-title-row{min-height:44px}.app>.main{min-height:0;flex:1 1 0}}
 
 /* Stage 1A: persistent date warning and the existing single viewport owner. */
-.journal>.journal-backfill-warning{flex:0 0 auto;min-width:0;margin:0 0 4px;line-height:var(--ep-leading-compact)}
+.journal>.journal-backfill-warning{flex:0 0 auto;min-width:0;margin:0 0 4px}
 .journal>.journal-backfill-warning strong{min-width:0;overflow-wrap:anywhere}
 .journal>.journal-backfill-warning button{flex:none}
 .journal>.journal-entry-dock{scroll-padding-block:8px;overscroll-behavior:contain}

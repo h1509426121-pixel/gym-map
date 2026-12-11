@@ -18,13 +18,13 @@ test('one canonical visual token system, no retired aliases',()=>{
 test('high-frequency controls consume the shared touch target token',()=>{
   for(const selector of ['.ep-alt-switch','#journal-source-label','.measure-metric-select']){
     const definitions=css.split('\n').filter(line=>line.trimStart().startsWith(selector+'{'));
-    assert.equal(definitions.length,1,selector+' base rule must be unique');
-    const rule=definitions[0].split('}')[0];
-    assert.ok(rule.includes('min-height:var(--ep-tap)'),selector);
+    const base=definitions.filter(line=>line.includes('min-height:var(--ep-tap)'));
+    assert.equal(base.length,1,selector+' base rule must be unique');
+    assert.ok(definitions.every(line=>line===base[0]||!line.includes('min-height')),selector+' must not redeclare its target size');
   }
   assert.match(css,/\.details-footer #record-equipment\s*\{[^}]*min-height:\s*var\(--ep-primary-tap\)/);
 });
 
 test('typography guard rejects raw or undefined declarations in the main stylesheet',async()=>{ await import('../scripts/check-typography.mjs'); });
 
-test('semantic roles, independent SVG labels and chart typography',()=>{const roles=JSON.parse(readFileSync(new URL('../docs/design/typography-roles.json',import.meta.url),'utf8'));assert.ok(Object.keys(roles).length>=20);assert.doesNotMatch(css,/body\s*\{[^}]*font-variant-numeric\s*:\s*tabular-nums/);const floor=readFileSync(new URL('../floorplan.svg',import.meta.url),'utf8');assert.equal([...floor.matchAll(/<text\b/g)].length,[...floor.matchAll(/<text data-map-text-role=/g)].length);assert.match(css,/html\[data-ep-large-type=true\]/);});
+test('semantic roles, independent SVG labels and chart typography',()=>{const registry=JSON.parse(readFileSync(new URL('../docs/design/typography-roles.json',import.meta.url),'utf8'));const roles=new Set(registry.bindings.filter(b=>b.role).map(b=>b.role));assert.ok(roles.size>=24);assert.ok(registry.bindings.length>=200);assert.ok(registry.bindings.every(b=>b.role||b.reason));assert.ok(registry.dynamic.length>=4);assert.doesNotMatch(css,/body\s*\{[^}]*font-variant-numeric\s*:\s*tabular-nums/);const floor=readFileSync(new URL('../floorplan.svg',import.meta.url),'utf8');assert.equal([...floor.matchAll(/<text\b/g)].length,[...floor.matchAll(/<text data-map-text-role=/g)].length);assert.match(css,/html\[data-ep-large-type=true\]/);});

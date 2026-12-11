@@ -1,104 +1,2295 @@
 {
-  "title": [
-    "h1",
-    ".header h1",
-    ".easy-title-row h1",
-    ".easy-title-row h1#easy-page-title"
+  "bindings": [
+    {
+      "selectors": [
+        ":root"
+      ],
+      "declarations": {
+        "font-family": "var(--ep-font-family)"
+      },
+      "reason": "document font source"
+    },
+    {
+      "selectors": [
+        "button",
+        "input",
+        "select",
+        "textarea"
+      ],
+      "declarations": {
+        "font": "inherit"
+      },
+      "reason": "form control reset"
+    },
+    {
+      "role": "action",
+      "selectors": [
+        ".category-filters button"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight"
+      ]
+    },
+    {
+      "role": "caption",
+      "selectors": [
+        ".result small"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "caption",
+      "selectors": [
+        ".map-hint"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "glyph",
+      "selectors": [
+        "#zoom-in",
+        "#zoom-out"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "action",
+      "selectors": [
+        "#reset-map"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "meta",
+      "selectors": [
+        "#details-name-status"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "action",
+      "selectors": [
+        ".training"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "glyph",
+      "selectors": [
+        ".details-nav"
+      ],
+      "properties": [
+        "font-size",
+        "line-height"
+      ]
+    },
+    {
+      "role": "action-bold",
+      "selectors": [
+        ".journal h4"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight"
+      ]
+    },
+    {
+      "role": "label",
+      "selectors": [
+        ".journal-field"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "caption",
+      "selectors": [
+        ".journal-field label small"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight"
+      ]
+    },
+    {
+      "role": "body",
+      "selectors": [
+        ".journal input",
+        ".journal select",
+        ".journal textarea"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "label",
+      "selectors": [
+        ".journal-inline-form label"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "meta",
+      "selectors": [
+        ".journal-last-origin"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "group-label",
+      "selectors": [
+        ".journal-last-value"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight"
+      ]
+    },
+    {
+      "role": "meta",
+      "selectors": [
+        ".journal-last summary"
+      ],
+      "properties": [
+        "font-size",
+        "line-height"
+      ]
+    },
+    {
+      "role": "stepper",
+      "selectors": [
+        ".journal-plusminus button"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight"
+      ]
+    },
+    {
+      "role": "action",
+      "selectors": [
+        ".journal-quiet"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "helper",
+      "selectors": [
+        ".journal-empty",
+        ".journal-feedback"
+      ],
+      "properties": [
+        "font-size",
+        "line-height"
+      ]
+    },
+    {
+      "role": "helper",
+      "selectors": [
+        ".journal-set"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "meta",
+      "selectors": [
+        ".journal-badge"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "subheading",
+      "selectors": [
+        ".journal-entry h3"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "label",
+      "selectors": [
+        ".journal-mode-row label"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "helper",
+      "selectors": [
+        ".journal-mode-row select"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "meta",
+      "selectors": [
+        ".journal-correction-backup"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "status",
+      "selectors": [
+        ".journal-sync-status"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "compact-action",
+      "selectors": [
+        ".journal-sync-actions .journal-quiet"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "meta",
+      "selectors": [
+        ".map-info-row"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "caption",
+      "selectors": [
+        ".result-location",
+        ".map-location"
+      ],
+      "properties": [
+        "font-size",
+        "line-height"
+      ]
+    },
+    {
+      "role": "helper",
+      "selectors": [
+        ".details-more"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "action-strong",
+      "selectors": [
+        ".details-more summary"
+      ],
+      "properties": [
+        "font-weight"
+      ]
+    },
+    {
+      "role": "meta",
+      "selectors": [
+        ".journal-record-context"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "glyph",
+      "selectors": [
+        ".journal-calendar-head button"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "meta",
+      "selectors": [
+        ".calendar-weekday"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "caption",
+      "selectors": [
+        ".journal-calendar-legend"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "step-glyph",
+      "selectors": [
+        ".journal-step"
+      ],
+      "properties": [
+        "font-size",
+        "line-height"
+      ]
+    },
+    {
+      "role": "subheading",
+      "selectors": [
+        ".journal-trend-summary"
+      ],
+      "properties": [
+        "font-weight"
+      ]
+    },
+    {
+      "role": "group-label",
+      "selectors": [
+        ".plan-rules-details summary"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight"
+      ]
+    },
+    {
+      "role": "meta",
+      "selectors": [
+        ".plan-rules-body"
+      ],
+      "properties": [
+        "font-size",
+        "line-height"
+      ]
+    },
+    {
+      "role": "list-title",
+      "selectors": [
+        ".plan-focus-text"
+      ],
+      "properties": [
+        "font-weight"
+      ]
+    },
+    {
+      "role": "caption",
+      "selectors": [
+        ".plan-safety-note"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "week-day",
+      "selectors": [
+        ".plan-week-tab"
+      ],
+      "properties": [
+        "line-height"
+      ]
+    },
+    {
+      "role": "helper",
+      "selectors": [
+        ".plan-day-note"
+      ],
+      "properties": [
+        "font-size",
+        "line-height"
+      ]
+    },
+    {
+      "role": "group-label",
+      "selectors": [
+        ".plan-day-progress"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight"
+      ]
+    },
+    {
+      "role": "body",
+      "selectors": [
+        ".plan-edit-move-row strong"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "body",
+      "selectors": [
+        ".plan-edit-move-row input"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "label",
+      "selectors": [
+        ".plan-check-label"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "caption",
+      "selectors": [
+        ".health-field-target"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "metric-input",
+      "selectors": [
+        ".measure-device-metric strong"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height"
+      ]
+    },
+    {
+      "role": "unit",
+      "selectors": [
+        ".measure-device-metric small"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "group-label",
+      "selectors": [
+        ".measure-device-history>summary"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight"
+      ]
+    },
+    {
+      "role": "helper",
+      "selectors": [
+        ".journal-set-extras"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "subheading",
+      "selectors": [
+        ".plan-insight h3"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "section",
+      "selectors": [
+        ".health-card h2"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "action-strong",
+      "selectors": [
+        ".health-card summary"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height"
+      ]
+    },
+    {
+      "role": "label",
+      "selectors": [
+        ".health-fields label"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight"
+      ]
+    },
+    {
+      "role": "body",
+      "selectors": [
+        ".health-fields input:not([type=checkbox])",
+        ".health-fields select",
+        ".health-card input[type=date]"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "advice",
+      "selectors": [
+        ".health-advice"
+      ],
+      "properties": [
+        "font-size",
+        "line-height"
+      ]
+    },
+    {
+      "role": "helper",
+      "selectors": [
+        ".health-meal-row strong"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "advice",
+      "selectors": [
+        ".health-review-line"
+      ],
+      "properties": [
+        "font-size",
+        "line-height"
+      ]
+    },
+    {
+      "role": "helper",
+      "selectors": [
+        ".health-history-row"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "footnote",
+      "selectors": [
+        "#health-basis"
+      ],
+      "properties": [
+        "font-size",
+        "line-height"
+      ]
+    },
+    {
+      "role": "action",
+      "selectors": [
+        ".health-card .health-compact-detail>summary",
+        ".health-card .health-advanced>summary"
+      ],
+      "properties": [
+        "font-weight"
+      ]
+    },
+    {
+      "role": "label",
+      "selectors": [
+        ".health-inline-form label"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "body",
+      "selectors": [
+        ".health-inline-form input"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "helper",
+      "selectors": [
+        ".health-toast"
+      ],
+      "properties": [
+        "font-size",
+        "line-height"
+      ]
+    },
+    {
+      "role": "list-title",
+      "selectors": [
+        ".plan-move-tile strong"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "meta",
+      "selectors": [
+        ".plan-move-tile small"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "meta",
+      "selectors": [
+        ".plan-today-details summary"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "helper",
+      "selectors": [
+        ".health-quick-nav button"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "helper",
+      "selectors": [
+        ".health-card #health-action"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "meta",
+      "selectors": [
+        ".health-card #health-activity-today"
+      ],
+      "properties": [
+        "font-size",
+        "line-height"
+      ]
+    },
+    {
+      "role": "meta-compact",
+      "selectors": [
+        ".journal-dock-context .journal-record-context"
+      ],
+      "properties": [
+        "line-height"
+      ]
+    },
+    {
+      "role": "profile-large",
+      "selectors": [
+        ".journal-profile-choices button"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight"
+      ]
+    },
+    {
+      "role": "body-bold",
+      "selectors": [
+        ".journal-dock-people button"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight"
+      ]
+    },
+    {
+      "role": "section-bold",
+      "selectors": [
+        ".journal-person-dock .journal-person-select"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight"
+      ]
+    },
+    {
+      "role": "glyph",
+      "selectors": [
+        ".journal-person-dock .journal-people-manage"
+      ],
+      "properties": [
+        "font-size",
+        "line-height"
+      ]
+    },
+    {
+      "role": "caption-strong",
+      "selectors": [
+        ".journal-people-manage span"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height"
+      ]
+    },
+    {
+      "role": "helper",
+      "selectors": [
+        ".journal-machine-settings"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "meta",
+      "selectors": [
+        ".easy-muscle-row"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "meta",
+      "selectors": [
+        ".easy-report-filters"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "caption",
+      "selectors": [
+        ".plan-banner-head>.journal-quiet"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "caption",
+      "selectors": [
+        ".easy-progress-note"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "caption",
+      "selectors": [
+        ".plan-move-label .easy-equipment-code"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "caption",
+      "selectors": [
+        ".easy-update-notice"
+      ],
+      "properties": [
+        "font-size",
+        "line-height"
+      ]
+    },
+    {
+      "role": "caption-bold",
+      "selectors": [
+        ".easy-update-notice button"
+      ],
+      "properties": [
+        "font-weight"
+      ]
+    },
+    {
+      "role": "meta",
+      "selectors": [
+        "#easy-restore-panel label"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "selectors": [
+        ".easy-diagnostic-report"
+      ],
+      "declarations": {
+        "font": "var(--ep-diagnostic-font)"
+      },
+      "reason": "diagnostic monospace report"
+    },
+    {
+      "role": "meta",
+      "selectors": [
+        ".easy-trash-row p"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "helper",
+      "selectors": [
+        ".journal-mode-options"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "body",
+      "selectors": [
+        ".easy-settings-scroll #easy-version-label"
+      ],
+      "properties": [
+        "font-weight"
+      ]
+    },
+    {
+      "role": "body-bold",
+      "selectors": [
+        ".journal-single-person"
+      ],
+      "properties": [
+        "font-weight"
+      ]
+    },
+    {
+      "role": "list-title",
+      "selectors": [
+        ".journal-history-row-menu summary"
+      ],
+      "properties": [
+        "line-height",
+        "font-weight"
+      ]
+    },
+    {
+      "role": "group-label",
+      "selectors": [
+        ".journal-history-more summary"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height"
+      ]
+    },
+    {
+      "role": "subheading",
+      "selectors": [
+        ".journal-export-panel summary"
+      ],
+      "properties": [
+        "line-height",
+        "font-weight"
+      ]
+    },
+    {
+      "role": "subheading",
+      "selectors": [
+        ".plan-insight>summary"
+      ],
+      "properties": [
+        "line-height",
+        "font-weight"
+      ]
+    },
+    {
+      "role": "body",
+      "selectors": [
+        ".easy-pref-row select"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "list-title",
+      "selectors": [
+        ".easy-pref-row label"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height"
+      ]
+    },
+    {
+      "role": "meta",
+      "selectors": [
+        "#easy-version-status"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "list-title",
+      "selectors": [
+        ".easy-settings-scroll>.journal-card>details>summary"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight"
+      ]
+    },
+    {
+      "role": "meta",
+      "selectors": [
+        ".history-point-actions .history-point-link"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "helper",
+      "selectors": [
+        ".journal-backfill-warning"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "caption",
+      "selectors": [
+        ".journal[data-recording=\"true\"] .plan-next-compact"
+      ],
+      "properties": [
+        "font-size"
+      ],
+      "context": "@media(max-width:41.99rem)"
+    },
+    {
+      "role": "list-title",
+      "selectors": [
+        ".ep-person-row .ep-person-name"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "body-bold",
+      "selectors": [
+        "#easy-finish-recording"
+      ],
+      "properties": [
+        "font-weight"
+      ]
+    },
+    {
+      "role": "meta",
+      "selectors": [
+        ".plan-note-panel>summary"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "subheading",
+      "selectors": [
+        ".history-action-menu>summary"
+      ],
+      "properties": [
+        "font-weight"
+      ]
+    },
+    {
+      "role": "action-compact",
+      "selectors": [
+        ".journal-history-entry .journal-history-row-menu>summary"
+      ],
+      "properties": [
+        "font-size",
+        "line-height"
+      ]
+    },
+    {
+      "role": "caption",
+      "selectors": [
+        ".history-weight-mode"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "subheading",
+      "selectors": [
+        ".measure-row-title"
+      ],
+      "properties": [
+        "font-weight"
+      ]
+    },
+    {
+      "role": "action",
+      "selectors": [
+        ".history-fold .journal-history-row-menu>summary"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "action-strong",
+      "selectors": [
+        ".health-meal-head h4"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight"
+      ]
+    },
+    {
+      "role": "list-title",
+      "selectors": [
+        ".app[data-primary=training][data-recording=false] #journal-open-picker"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight"
+      ]
+    },
+    {
+      "role": "compact-action",
+      "selectors": [
+        ".plan-move-count"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight"
+      ]
+    },
+    {
+      "role": "list-title",
+      "selectors": [
+        "#journal-week-report>summary",
+        "#journal-health-insights>summary",
+        "#journal-calendar-wrap>summary",
+        "#journal-history-panel>.journal-export-panel>summary",
+        ".ep-nutrition-settings>summary"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight"
+      ]
+    },
+    {
+      "role": "list-title",
+      "selectors": [
+        ".history-fold-title"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight"
+      ]
+    },
+    {
+      "role": "list-title",
+      "selectors": [
+        ".health-card .health-add-food>summary"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight"
+      ]
+    },
+    {
+      "role": "list-title",
+      "selectors": [
+        ".ep-meal-label .health-meal-heading"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight"
+      ]
+    },
+    {
+      "role": "body",
+      "selectors": [
+        ".health-water-actions button"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "list-title",
+      "selectors": [
+        ".ep-nutrition-settings>details>summary"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight"
+      ]
+    },
+    {
+      "role": "primary-action",
+      "selectors": [
+        ".journal-primary",
+        ".primary-button"
+      ],
+      "properties": [
+        "font-weight"
+      ]
+    },
+    {
+      "role": "glyph-large",
+      "selectors": [
+        ".ep-icon-button"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "subheading",
+      "selectors": [
+        ".ep-choice-group button[aria-pressed=true]"
+      ],
+      "properties": [
+        "font-weight"
+      ]
+    },
+    {
+      "role": "body",
+      "selectors": [
+        ".ep-profile-avatar"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "glyph-large",
+      "selectors": [
+        ".ep-person-actions>summary"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "group-label",
+      "selectors": [
+        ".ep-plan-check"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight"
+      ]
+    },
+    {
+      "role": "meta",
+      "selectors": [
+        ".ep-plan-count"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "body",
+      "selectors": [
+        ".ep-select-text"
+      ],
+      "properties": [
+        "line-height"
+      ]
+    },
+    {
+      "role": "body",
+      "selectors": [
+        ".ep-choice-option"
+      ],
+      "properties": [
+        "line-height"
+      ]
+    },
+    {
+      "role": "copy",
+      "selectors": [
+        ".ep-question-dialog p"
+      ],
+      "properties": [
+        "line-height"
+      ]
+    },
+    {
+      "role": "body",
+      "selectors": [
+        ".journal-picker-choice"
+      ],
+      "properties": [
+        "line-height"
+      ]
+    },
+    {
+      "role": "action-compact",
+      "selectors": [
+        ".journal>.journal-backfill-warning"
+      ],
+      "properties": [
+        "line-height"
+      ]
+    },
+    {
+      "role": "meta",
+      "selectors": [
+        ".ep-alt-switch"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "group-label",
+      "selectors": [
+        ".plan-more-actions>summary",
+        ".journal-compact-more>summary",
+        ".plan-add-more>summary",
+        ".measure-more>summary"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight"
+      ]
+    },
+    {
+      "role": "body",
+      "selectors": [
+        ".measure-metric-select"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "meta-compact",
+      "selectors": [
+        "#journal-set-form #journal-value-origin"
+      ],
+      "properties": [
+        "line-height"
+      ]
+    },
+    {
+      "role": "state-title",
+      "selectors": [
+        ".ep-state .ep-state-title"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height"
+      ]
+    },
+    {
+      "role": "meta",
+      "selectors": [
+        ".ep-state .ep-state-detail"
+      ],
+      "properties": [
+        "font-size",
+        "line-height"
+      ]
+    },
+    {
+      "role": "list-title",
+      "selectors": [
+        ".calendar-day[data-status]"
+      ],
+      "properties": [
+        "font-weight"
+      ]
+    },
+    {
+      "role": "action-strong",
+      "selectors": [
+        ".journal-type-switch button[aria-pressed=true]"
+      ],
+      "properties": [
+        "font-weight"
+      ]
+    },
+    {
+      "role": "subheading",
+      "selectors": [
+        ".measure-mode-switch button[aria-pressed=true]"
+      ],
+      "properties": [
+        "font-weight"
+      ]
+    },
+    {
+      "role": "title",
+      "selectors": [
+        ".easy-app-settings .journal-picker-head h2"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height"
+      ]
+    },
+    {
+      "role": "title",
+      "selectors": [
+        "h1",
+        ".header h1",
+        ".easy-title-row h1",
+        ".easy-title-row h1#easy-page-title"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "section",
+      "selectors": [
+        ".journal h2",
+        ".plan-banner-title",
+        "#journal-today-title",
+        ".journal-picker-head h2",
+        ".ep-dialog-head h2",
+        ".ep-question-dialog h2"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "subheading",
+      "selectors": [
+        ".journal h3",
+        ".health-card h3",
+        ".easy-settings-scroll h3"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "detail-heading",
+      "selectors": [
+        "#details-title"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "list-title",
+      "selectors": [
+        ".plan-move-label strong",
+        ".plan-move-info strong"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "body",
+      "selectors": [
+        ".details-cue",
+        ".details-guide"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "action",
+      "selectors": [
+        ".plan-alternate",
+        ".plan-move-row>.plan-alternate",
+        ".ep-move-secondary .plan-alternate",
+        ".plan-move-item button",
+        ".journal-log-actions .journal-quiet",
+        ".journal-type-switch button",
+        ".plan-insight-copy"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "meta",
+      "selectors": [
+        ".journal-history-meta",
+        ".plan-move-label small",
+        ".journal-history-group .ep-list-count",
+        ".easy-page-subtitle",
+        ".health-status",
+        ".health-metric .health-status",
+        "#details-id"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "nav",
+      "selectors": [
+        ".view-switch button",
+        ".app>.view-switch button"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "tab",
+      "selectors": [
+        ".easy-training-tabs button"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "week-day",
+      "selectors": [
+        ".plan-week-char"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "week-caption",
+      "selectors": [
+        ".plan-week-sub"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "metric",
+      "selectors": [
+        ".health-number"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "metric-small",
+      "selectors": [
+        ".health-secondary-metrics .health-number",
+        ".easy-week-stat strong"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "metric-input",
+      "selectors": [
+        ".journal-plusminus input",
+        ".health-water-count"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "metric-empty",
+      "selectors": [
+        ".health-metric[data-empty=true] .health-number"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "chart-axis",
+      "selectors": [
+        ".health-chart",
+        ".journal-trend-chart"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "status",
+      "selectors": [
+        ".easy-sync-summary"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "profile",
+      "selectors": [
+        ".journal-person-dock .journal-profile-choices button",
+        ".easy-person-avatar"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "label",
+      "selectors": [
+        ".journal-field label"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "group-label",
+      "selectors": [
+        ".plan-group-label",
+        ".journal-picker-group h3"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "compact-action",
+      "selectors": [
+        "#view-map"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "unit",
+      "selectors": [
+        ".health-metric small"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "calendar-marker",
+      "selectors": [
+        ".calendar-marker"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "nav-selected",
+      "selectors": [
+        ".app>.view-switch button[aria-pressed=true]"
+      ],
+      "properties": [
+        "font-weight"
+      ]
+    },
+    {
+      "role": "tab-selected",
+      "selectors": [
+        ".easy-training-tabs button[aria-pressed=true]"
+      ],
+      "properties": [
+        "font-weight"
+      ]
+    },
+    {
+      "role": "group-label",
+      "selectors": [
+        ".easy-settings-scroll .ep-group-label"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "meta",
+      "selectors": [
+        ".ep-group-note"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "list-title",
+      "selectors": [
+        ".ep-row-label"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "meta",
+      "selectors": [
+        ".ep-row-value"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "label",
+      "selectors": [
+        ".ep-detail-body>label"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "label",
+      "selectors": [
+        ".ep-field label"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "meta",
+      "selectors": [
+        ".ep-settings-footnote"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "list-title",
+      "selectors": [
+        ".ep-field-row label"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "title",
+      "selectors": [
+        ".easy-login-body>h2"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "meta",
+      "selectors": [
+        ".easy-login-tagline"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "label",
+      "selectors": [
+        ".easy-login-field>span"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "body",
+      "selectors": [
+        ".easy-login-field>input"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "action",
+      "selectors": [
+        ".easy-login-reveal"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "submit",
+      "selectors": [
+        ".easy-login-submit"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "meta",
+      "selectors": [
+        ".easy-login-status"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "list-title",
+      "selectors": [
+        ".easy-login-local"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "meta",
+      "selectors": [
+        ".easy-login-hint",
+        ".easy-login-note"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "group-label",
+      "selectors": [
+        ".easy-settings-scroll .ep-account-card>h3"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "meta",
+      "selectors": [
+        ".ep-account-status"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "selectors": [
+        "#map-orientation text"
+      ],
+      "declarations": {
+        "font-weight": "var(--ep-weight-medium)"
+      },
+      "reason": "floorplan coordinate text",
+      "coordinate": true
+    },
+    {
+      "selectors": [
+        "#map-labels text"
+      ],
+      "declarations": {
+        "font-family": "var(--ep-font-family)",
+        "font-weight": "var(--ep-weight-regular)"
+      },
+      "reason": "floorplan coordinate text",
+      "coordinate": true
+    },
+    {
+      "selectors": [
+        "#map-labels [data-map-line=code]"
+      ],
+      "declarations": {
+        "font-weight": "var(--ep-weight-medium)"
+      },
+      "reason": "floorplan coordinate text",
+      "coordinate": true
+    },
+    {
+      "role": "compact-action",
+      "selectors": [
+        "#map-panel .map-suggestions h3"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight"
+      ]
+    },
+    {
+      "role": "meta",
+      "selectors": [
+        "#map-panel .map-suggestion small"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "list-title",
+      "selectors": [
+        "#map-panel .result-id"
+      ],
+      "properties": [
+        "font-weight"
+      ]
+    },
+    {
+      "role": "action",
+      "selectors": [
+        ".easy-recovery-segment button"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "action-strong",
+      "selectors": [
+        ".easy-recovery-segment button[aria-pressed=true]"
+      ],
+      "properties": [
+        "font-weight"
+      ]
+    },
+    {
+      "role": "meta",
+      "selectors": [
+        ".easy-recovery-row-main small"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "subheading",
+      "selectors": [
+        ".easy-recovery-detail h3"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "note",
+      "selectors": [
+        "#easy-recovery-detail-meta"
+      ],
+      "properties": [
+        "font-size",
+        "line-height"
+      ]
+    },
+    {
+      "role": "action",
+      "selectors": [
+        ".easy-recovery-calibration button"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "meta",
+      "selectors": [
+        "#easy-recovery-calibration-feedback"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "note",
+      "selectors": [
+        "#easy-recovery-note"
+      ],
+      "properties": [
+        "font-size",
+        "line-height"
+      ]
+    },
+    {
+      "role": "subheading",
+      "selectors": [
+        ".ep-data-section h3"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "subheading",
+      "selectors": [
+        ".ep-data-heading"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight"
+      ]
+    },
+    {
+      "role": "metric-small",
+      "selectors": [
+        ".ep-data-metric strong"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "subheading",
+      "selectors": [
+        ".ep-data-history-heading"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "meta",
+      "selectors": [
+        ".easy-recovery-stimulus small"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "helper",
+      "selectors": [
+        ".easy-recovery-stimulus>span"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "subheading",
+      "selectors": [
+        ".journal-history-topbar h2"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "subheading",
+      "selectors": [
+        ".journal-open-history strong"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight"
+      ]
+    },
+    {
+      "role": "meta",
+      "selectors": [
+        ".journal-open-history small"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "detail-heading",
+      "selectors": [
+        ".journal-open-history>span:last-child"
+      ],
+      "properties": [
+        "font-size"
+      ]
+    },
+    {
+      "role": "list-title",
+      "selectors": [
+        ".easy-settings-row strong"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight"
+      ]
+    },
+    {
+      "selectors": [
+        "body"
+      ],
+      "declarations": {
+        "font-family": "var(--ep-font-family)"
+      },
+      "reason": "document font source"
+    },
+    {
+      "role": "body",
+      "selectors": [
+        "body"
+      ],
+      "properties": [
+        "font-size",
+        "line-height"
+      ]
+    },
+    {
+      "selectors": [
+        "button",
+        "input",
+        "select",
+        "textarea"
+      ],
+      "declarations": {
+        "font-family": "var(--ep-font-family)"
+      },
+      "reason": "form control font source"
+    },
+    {
+      "role": "list-title",
+      "selectors": [
+        "#journal-data-panel #ep-body-summary .ep-data-heading"
+      ],
+      "properties": [
+        "font-weight"
+      ]
+    },
+    {
+      "role": "body",
+      "selectors": [
+        ".easy-recovery-row-main strong"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height",
+        "letter-spacing"
+      ]
+    },
+    {
+      "role": "subheading",
+      "selectors": [
+        ".easy-recovery-row[aria-pressed=\"true\"] .easy-recovery-row-main strong"
+      ],
+      "properties": [
+        "font-weight"
+      ]
+    },
+    {
+      "role": "meta",
+      "selectors": [
+        ".easy-recovery-row-status"
+      ],
+      "properties": [
+        "font-size",
+        "line-height"
+      ]
+    },
+    {
+      "role": "subheading",
+      "selectors": [
+        ".easy-recovery-summary"
+      ],
+      "properties": [
+        "font-size",
+        "font-weight",
+        "line-height"
+      ]
+    }
   ],
-  "section": [
-    ".journal h2",
-    ".plan-banner-title",
-    "#journal-today-title",
-    ".journal-picker-head h2",
-    ".ep-dialog-head h2",
-    ".ep-question-dialog h2"
-  ],
-  "subheading": [
-    ".journal h3",
-    ".health-card h3",
-    ".easy-settings-scroll h3"
-  ],
-  "detail-heading": [
-    "#details-title"
-  ],
-  "list-title": [
-    ".plan-move-label strong",
-    ".plan-move-info strong"
-  ],
-  "body": [
-    ".details-cue",
-    ".details-guide"
-  ],
-  "action": [
-    ".plan-alternate",
-    ".plan-move-row>.plan-alternate",
-    ".ep-move-secondary .plan-alternate",
-    ".plan-move-item button",
-    ".journal-log-actions .journal-quiet",
-    ".journal-type-switch button",
-    ".plan-insight-copy"
-  ],
-  "meta": [
-    ".journal-history-meta",
-    ".plan-move-label small",
-    ".journal-history-group .ep-list-count",
-    ".easy-page-subtitle",
-    ".health-status",
-    ".health-metric .health-status",
-    "#details-id"
-  ],
-  "nav": [
-    ".view-switch button",
-    ".app>.view-switch button"
-  ],
-  "tab": [
-    ".easy-training-tabs button"
-  ],
-  "week-day": [
-    ".plan-week-char"
-  ],
-  "week-caption": [
-    ".plan-week-sub"
-  ],
-  "metric": [
-    ".health-number"
-  ],
-  "metric-small": [
-    ".health-secondary-metrics .health-number",
-    ".easy-week-stat strong"
-  ],
-  "metric-input": [
-    ".journal-plusminus input",
-    ".health-water-count"
-  ],
-  "metric-empty": [
-    ".health-metric[data-empty=true] .health-number"
-  ],
-  "chart-axis": [
-    ".health-chart",
-    ".journal-trend-chart"
-  ],
-  "status": [
-    ".easy-sync-summary"
-  ],
-  "profile": [
-    ".journal-person-dock .journal-profile-choices button",
-    ".easy-person-avatar"
-  ],
-  "label": [
-    ".journal-field label"
-  ],
-  "group-label": [
-    ".plan-group-label",
-    ".journal-picker-group h3"
-  ],
-  "compact-action": [
-    "#view-map"
-  ],
-  "unit": [
-    ".health-metric small"
-  ],
-  "calendar-marker": [
-    ".calendar-marker"
+  "dynamic": [
+    {
+      "file": "src/map.js",
+      "match": "labelMeasure\\.font=",
+      "reason": "Canvas label measurement uses the --ep-font-family token at a normalized 100px unit and never renders text."
+    },
+    {
+      "file": "src/map.js",
+      "match": "'font-size':c\\.name",
+      "reason": "Floorplan label size is authored in SVG coordinate units, not CSS pixels (docs/design/TYPOGRAPHY_SPEC.md)."
+    },
+    {
+      "file": "src/journal/trend.js",
+      "match": "context\\.font=axis",
+      "reason": "Canvas axis font derives from the chart-axis role through epChartMetrics()."
+    },
+    {
+      "file": "src/measurements.js",
+      "match": "context\\.font = canvasStyle",
+      "reason": "Canvas axis font derives from the computed chart-axis role."
+    }
   ]
 }

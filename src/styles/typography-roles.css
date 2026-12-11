@@ -1,4 +1,148 @@
-/* Typography role bindings — sole owner of the migrated selectors. */
+/* Typography role bindings — sole owner of every typography declaration; see docs/design/typography-roles.json. */
+:root{font-family:var(--ep-font-family)}
+button,input,select,textarea{font:inherit}
+.category-filters button{font-size:var(--ep-role-action-size);font-weight:var(--ep-weight-role-action)}
+.result small{font-size:var(--ep-role-caption-size)}
+.map-hint{font-size:var(--ep-role-caption-size)}
+#zoom-in,#zoom-out{font-size:var(--ep-role-glyph-size)}
+#reset-map{font-size:var(--ep-role-action-size)}
+#details-name-status{font-size:var(--ep-role-meta-size)}
+.training{font-size:var(--ep-role-action-size)}
+.details-nav{font-size:var(--ep-role-glyph-size);line-height:var(--ep-leading-role-glyph)}
+.journal h4{font-size:var(--ep-role-action-bold-size);font-weight:var(--ep-weight-role-action-bold)}
+.journal-field{font-size:var(--ep-role-label-size)}
+.journal-field label small{font-size:var(--ep-role-caption-size);font-weight:var(--ep-weight-role-caption)}
+.journal input,.journal select,.journal textarea{font-size:var(--ep-role-body-size)}
+.journal-inline-form label{font-size:var(--ep-role-label-size)}
+.journal-last-origin{font-size:var(--ep-role-meta-size)}
+.journal-last-value{font-size:var(--ep-role-group-label-size);font-weight:var(--ep-weight-role-group-label)}
+.journal-last summary{font-size:var(--ep-role-meta-size);line-height:var(--ep-leading-role-meta)}
+.journal-plusminus button{font-size:var(--ep-role-stepper-size);font-weight:var(--ep-weight-role-stepper)}
+.journal-quiet{font-size:var(--ep-role-action-size);font-weight:var(--ep-weight-role-action);line-height:var(--ep-leading-role-action);letter-spacing:var(--ep-tracking-normal)}
+.journal-empty,.journal-feedback{font-size:var(--ep-role-helper-size);line-height:var(--ep-leading-role-helper)}
+.journal-set{font-size:var(--ep-role-helper-size)}
+.journal-badge{font-size:var(--ep-role-meta-size)}
+.journal-entry h3{font-size:var(--ep-role-subheading-size);font-weight:var(--ep-weight-role-subheading);line-height:var(--ep-leading-role-subheading);letter-spacing:var(--ep-tracking-normal)}
+.journal-mode-row label{font-size:var(--ep-role-label-size)}
+.journal-mode-row select{font-size:var(--ep-role-helper-size)}
+.journal-correction-backup{font-size:var(--ep-role-meta-size)}
+.journal-sync-status{font-size:var(--ep-role-status-size);font-weight:var(--ep-weight-role-status);line-height:var(--ep-leading-role-status);letter-spacing:var(--ep-tracking-normal)}
+.journal-sync-actions .journal-quiet{font-size:var(--ep-role-compact-action-size)}
+.map-info-row{font-size:var(--ep-role-meta-size)}
+.result-location,.map-location{font-size:var(--ep-role-caption-size);line-height:var(--ep-leading-role-caption)}
+.details-more{font-size:var(--ep-role-helper-size)}
+.details-more summary{font-weight:var(--ep-weight-role-action-strong)}
+.journal-record-context{font-size:var(--ep-role-meta-size)}
+.journal-calendar-head button{font-size:var(--ep-role-glyph-size)}
+.calendar-weekday{font-size:var(--ep-role-meta-size)}
+.journal-calendar-legend{font-size:var(--ep-role-caption-size)}
+.journal-step{font-size:var(--ep-role-step-glyph-size);line-height:var(--ep-leading-role-step-glyph)}
+.journal-trend-summary{font-weight:var(--ep-weight-role-subheading)}
+.plan-rules-details summary{font-size:var(--ep-role-group-label-size);font-weight:var(--ep-weight-role-group-label)}
+.plan-rules-body{font-size:var(--ep-role-meta-size);line-height:var(--ep-leading-role-meta)}
+.plan-focus-text{font-weight:var(--ep-weight-role-list-title)}
+.plan-safety-note{font-size:var(--ep-role-caption-size)}
+.plan-week-tab{line-height:var(--ep-leading-role-week-day)}
+.plan-day-note{font-size:var(--ep-role-helper-size);line-height:var(--ep-leading-role-helper)}
+.plan-day-progress{font-size:var(--ep-role-group-label-size);font-weight:var(--ep-weight-role-group-label)}
+.plan-edit-move-row strong{font-size:var(--ep-role-body-size)}
+.plan-edit-move-row input{font-size:var(--ep-role-body-size)}
+.plan-check-label{font-size:var(--ep-role-label-size)}
+.health-field-target{font-size:var(--ep-role-caption-size)}
+.measure-device-metric strong{font-size:var(--ep-role-metric-input-size);font-weight:var(--ep-weight-role-metric-input);line-height:var(--ep-leading-role-metric-input)}
+.measure-device-metric small{font-size:var(--ep-role-unit-size)}
+.measure-device-history>summary{font-size:var(--ep-role-group-label-size);font-weight:var(--ep-weight-role-group-label)}
+.journal-set-extras{font-size:var(--ep-role-helper-size)}
+.plan-insight h3{font-size:var(--ep-role-subheading-size)}
+.health-card h2{font-size:var(--ep-role-section-size);font-weight:var(--ep-weight-role-section);line-height:var(--ep-leading-role-section);letter-spacing:var(--ep-tracking-normal)}
+.health-card summary{font-size:var(--ep-role-action-strong-size);font-weight:var(--ep-weight-role-action-strong);line-height:var(--ep-leading-role-action-strong)}
+.health-fields label{font-size:var(--ep-role-label-size);font-weight:var(--ep-weight-role-label)}
+.health-fields input:not([type=checkbox]),.health-fields select,.health-card input[type=date]{font-size:var(--ep-role-body-size)}
+.health-advice{font-size:var(--ep-role-advice-size);line-height:var(--ep-leading-role-advice)}
+.health-meal-row strong{font-size:var(--ep-role-helper-size)}
+.health-review-line{font-size:var(--ep-role-advice-size);line-height:var(--ep-leading-role-advice)}
+.health-history-row{font-size:var(--ep-role-helper-size)}
+#health-basis{font-size:var(--ep-role-footnote-size);line-height:var(--ep-leading-role-footnote)}
+.health-card .health-compact-detail>summary,.health-card .health-advanced>summary{font-weight:var(--ep-weight-role-action)}
+.health-inline-form label{font-size:var(--ep-role-label-size)}
+.health-inline-form input{font-size:var(--ep-role-body-size)}
+.health-toast{font-size:var(--ep-role-helper-size);line-height:var(--ep-leading-role-helper)}
+.plan-move-tile strong{font-size:var(--ep-role-list-title-size);font-weight:var(--ep-weight-role-list-title);line-height:var(--ep-leading-role-list-title);letter-spacing:var(--ep-tracking-normal)}
+.plan-move-tile small{font-size:var(--ep-role-meta-size)}
+.plan-today-details summary{font-size:var(--ep-role-meta-size)}
+.health-quick-nav button{font-size:var(--ep-role-helper-size)}
+.health-card #health-action{font-size:var(--ep-role-helper-size)}
+.health-card #health-activity-today{font-size:var(--ep-role-meta-size);line-height:var(--ep-leading-role-meta)}
+.journal-dock-context .journal-record-context{line-height:var(--ep-leading-role-meta-compact)}
+.journal-profile-choices button{font-size:var(--ep-role-profile-large-size);font-weight:var(--ep-weight-role-profile-large)}
+.journal-dock-people button{font-size:var(--ep-role-body-bold-size);font-weight:var(--ep-weight-role-body-bold)}
+.journal-person-dock .journal-person-select{font-size:var(--ep-role-section-bold-size);font-weight:var(--ep-weight-role-section-bold)}
+.journal-person-dock .journal-people-manage{font-size:var(--ep-role-glyph-size);line-height:var(--ep-leading-role-glyph)}
+.journal-people-manage span{font-size:var(--ep-role-caption-strong-size);font-weight:var(--ep-weight-role-caption-strong);line-height:var(--ep-leading-role-caption-strong)}
+.journal-machine-settings{font-size:var(--ep-role-helper-size)}
+.easy-muscle-row{font-size:var(--ep-role-meta-size)}
+.easy-report-filters{font-size:var(--ep-role-meta-size)}
+.plan-banner-head>.journal-quiet{font-size:var(--ep-role-caption-size)}
+.easy-progress-note{font-size:var(--ep-role-caption-size)}
+.plan-move-label .easy-equipment-code{font-size:var(--ep-role-caption-size)}
+.easy-update-notice{font-size:var(--ep-role-caption-size);line-height:var(--ep-leading-role-caption)}
+.easy-update-notice button{font-weight:var(--ep-weight-role-caption-bold)}
+#easy-restore-panel label{font-size:var(--ep-role-meta-size)}
+.easy-diagnostic-report{font:var(--ep-diagnostic-font)}
+.easy-trash-row p{font-size:var(--ep-role-meta-size)}
+.journal-mode-options{font-size:var(--ep-role-helper-size)}
+.easy-settings-scroll #easy-version-label{font-weight:var(--ep-weight-role-body)}
+.journal-single-person{font-weight:var(--ep-weight-role-body-bold)}
+.journal-history-row-menu summary{font-weight:var(--ep-weight-role-list-title);line-height:var(--ep-leading-role-list-title)}
+.journal-history-more summary{font-size:var(--ep-role-group-label-size);font-weight:var(--ep-weight-role-group-label);line-height:var(--ep-leading-role-group-label)}
+.journal-export-panel summary{font-weight:var(--ep-weight-role-subheading);line-height:var(--ep-leading-role-subheading)}
+.plan-insight>summary{font-weight:var(--ep-weight-role-subheading);line-height:var(--ep-leading-role-subheading)}
+.easy-pref-row select{font-size:var(--ep-role-body-size)}
+.easy-pref-row label{font-size:var(--ep-role-list-title-size);font-weight:var(--ep-weight-role-list-title);line-height:var(--ep-leading-role-list-title)}
+#easy-version-status{font-size:var(--ep-role-meta-size)}
+.easy-settings-scroll>.journal-card>details>summary{font-size:var(--ep-role-list-title-size);font-weight:var(--ep-weight-role-list-title)}
+.history-point-actions .history-point-link{font-size:var(--ep-role-meta-size)}
+.journal-backfill-warning{font-size:var(--ep-role-helper-size)}
+@media(max-width:41.99rem){.journal[data-recording="true"] .plan-next-compact{font-size:var(--ep-role-caption-size)}}
+.ep-person-row .ep-person-name{font-size:var(--ep-role-list-title-size);font-weight:var(--ep-weight-role-list-title);line-height:var(--ep-leading-role-list-title);letter-spacing:var(--ep-tracking-normal)}
+#easy-finish-recording{font-weight:var(--ep-weight-role-body-bold)}
+.plan-note-panel>summary{font-size:var(--ep-role-meta-size)}
+.history-action-menu>summary{font-weight:var(--ep-weight-role-subheading)}
+.journal-history-entry .journal-history-row-menu>summary{font-size:var(--ep-role-action-compact-size);line-height:var(--ep-leading-role-action-compact)}
+.history-weight-mode{font-size:var(--ep-role-caption-size)}
+.measure-row-title{font-weight:var(--ep-weight-role-subheading)}
+.history-fold .journal-history-row-menu>summary{font-size:var(--ep-role-action-size)}
+.health-meal-head h4{font-size:var(--ep-role-action-strong-size);font-weight:var(--ep-weight-role-action-strong)}
+.app[data-primary=training][data-recording=false] #journal-open-picker{font-size:var(--ep-role-list-title-size);font-weight:var(--ep-weight-role-list-title)}
+.plan-move-count{font-size:var(--ep-role-compact-action-size);font-weight:var(--ep-weight-role-compact-action)}
+#journal-week-report>summary,#journal-health-insights>summary,#journal-calendar-wrap>summary,#journal-history-panel>.journal-export-panel>summary,.ep-nutrition-settings>summary{font-size:var(--ep-role-list-title-size);font-weight:var(--ep-weight-role-list-title)}
+.history-fold-title{font-size:var(--ep-role-list-title-size);font-weight:var(--ep-weight-role-list-title)}
+.health-card .health-add-food>summary{font-size:var(--ep-role-list-title-size);font-weight:var(--ep-weight-role-list-title)}
+.ep-meal-label .health-meal-heading{font-size:var(--ep-role-list-title-size);font-weight:var(--ep-weight-role-list-title)}
+.health-water-actions button{font-size:var(--ep-role-body-size)}
+.ep-nutrition-settings>details>summary{font-size:var(--ep-role-list-title-size);font-weight:var(--ep-weight-role-list-title)}
+.journal-primary,.primary-button{font-weight:var(--ep-weight-role-primary-action)}
+.ep-icon-button{font-size:var(--ep-role-glyph-large-size)}
+.ep-choice-group button[aria-pressed=true]{font-weight:var(--ep-weight-role-subheading)}
+.ep-profile-avatar{font-size:var(--ep-role-body-size)}
+.ep-person-actions>summary{font-size:var(--ep-role-glyph-large-size)}
+.ep-plan-check{font-size:var(--ep-role-group-label-size);font-weight:var(--ep-weight-role-group-label)}
+.ep-plan-count{font-size:var(--ep-role-meta-size)}
+.ep-select-text{line-height:var(--ep-leading-role-body)}
+.ep-choice-option{line-height:var(--ep-leading-role-body)}
+.ep-question-dialog p{line-height:var(--ep-leading-role-copy)}
+.journal-picker-choice{line-height:var(--ep-leading-role-body)}
+.journal>.journal-backfill-warning{line-height:var(--ep-leading-role-action-compact)}
+.ep-alt-switch{font-size:var(--ep-role-meta-size)}
+.plan-more-actions>summary,.journal-compact-more>summary,.plan-add-more>summary,.measure-more>summary{font-size:var(--ep-role-group-label-size);font-weight:var(--ep-weight-role-group-label)}
+.measure-metric-select{font-size:var(--ep-role-body-size)}
+#journal-set-form #journal-value-origin{line-height:var(--ep-leading-role-meta-compact)}
+.ep-state .ep-state-title{font-size:var(--ep-role-state-title-size);font-weight:var(--ep-weight-role-state-title);line-height:var(--ep-leading-role-state-title)}
+.ep-state .ep-state-detail{font-size:var(--ep-role-meta-size);line-height:var(--ep-leading-role-meta)}
+.calendar-day[data-status]{font-weight:var(--ep-weight-role-list-title)}
+.journal-type-switch button[aria-pressed=true]{font-weight:var(--ep-weight-role-action-strong)}
+.measure-mode-switch button[aria-pressed=true]{font-weight:var(--ep-weight-role-subheading)}
+.easy-app-settings .journal-picker-head h2{font-size:var(--ep-role-title-size);font-weight:var(--ep-weight-role-title);line-height:var(--ep-leading-role-title)}
 h1,.header h1,.easy-title-row h1,.easy-title-row h1#easy-page-title{font-size:var(--ep-role-title-size);font-weight:var(--ep-weight-role-title);line-height:var(--ep-leading-role-title);letter-spacing:var(--ep-tracking-normal)}
 .journal h2,.plan-banner-title,#journal-today-title,.journal-picker-head h2,.ep-dialog-head h2,.ep-question-dialog h2{font-size:var(--ep-role-section-size);font-weight:var(--ep-weight-role-section);line-height:var(--ep-leading-role-section);letter-spacing:var(--ep-tracking-normal)}
 .journal h3,.health-card h3,.easy-settings-scroll h3{font-size:var(--ep-role-subheading-size);font-weight:var(--ep-weight-role-subheading);line-height:var(--ep-leading-role-subheading);letter-spacing:var(--ep-tracking-normal)}
@@ -23,8 +167,60 @@ h1,.header h1,.easy-title-row h1,.easy-title-row h1#easy-page-title{font-size:va
 #view-map{font-size:var(--ep-role-compact-action-size);font-weight:var(--ep-weight-role-compact-action);line-height:var(--ep-leading-role-compact-action);letter-spacing:var(--ep-tracking-normal)}
 .health-metric small{font-size:var(--ep-role-unit-size);font-weight:var(--ep-weight-role-unit);line-height:var(--ep-leading-role-unit);letter-spacing:var(--ep-tracking-normal)}
 .calendar-marker{font-size:var(--ep-role-calendar-marker-size);font-weight:var(--ep-weight-role-calendar-marker);line-height:var(--ep-leading-role-calendar-marker);letter-spacing:var(--ep-tracking-normal)}
-/* Selected controls */
-.app>.view-switch button[aria-pressed=true],.easy-training-tabs button[aria-pressed=true]{font-weight:var(--ep-weight-semibold)}
+.app>.view-switch button[aria-pressed=true]{font-weight:var(--ep-weight-role-nav-selected)}
+.easy-training-tabs button[aria-pressed=true]{font-weight:var(--ep-weight-role-tab-selected)}
+.easy-settings-scroll .ep-group-label{font-size:var(--ep-role-group-label-size);font-weight:var(--ep-weight-role-group-label);line-height:var(--ep-leading-role-group-label);letter-spacing:var(--ep-tracking-normal)}
+.ep-group-note{font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-meta);line-height:var(--ep-leading-role-meta);letter-spacing:var(--ep-tracking-normal)}
+.ep-row-label{font-size:var(--ep-role-list-title-size);font-weight:var(--ep-weight-role-list-title);line-height:var(--ep-leading-role-list-title);letter-spacing:var(--ep-tracking-normal)}
+.ep-row-value{font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-meta);line-height:var(--ep-leading-role-meta);letter-spacing:var(--ep-tracking-normal)}
+.ep-detail-body>label{font-size:var(--ep-role-label-size);font-weight:var(--ep-weight-role-label);line-height:var(--ep-leading-role-label);letter-spacing:var(--ep-tracking-normal)}
+.ep-field label{font-size:var(--ep-role-label-size);font-weight:var(--ep-weight-role-label);line-height:var(--ep-leading-role-label);letter-spacing:var(--ep-tracking-normal)}
+.ep-settings-footnote{font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-meta);line-height:var(--ep-leading-role-meta);letter-spacing:var(--ep-tracking-normal)}
+.ep-field-row label{font-size:var(--ep-role-list-title-size);font-weight:var(--ep-weight-role-list-title);line-height:var(--ep-leading-role-list-title);letter-spacing:var(--ep-tracking-normal)}
+.easy-login-body>h2{font-size:var(--ep-role-title-size);font-weight:var(--ep-weight-role-title);line-height:var(--ep-leading-role-title);letter-spacing:var(--ep-tracking-normal)}
+.easy-login-tagline{font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-meta);line-height:var(--ep-leading-role-meta);letter-spacing:var(--ep-tracking-normal)}
+.easy-login-field>span{font-size:var(--ep-role-label-size);font-weight:var(--ep-weight-role-label);line-height:var(--ep-leading-role-label);letter-spacing:var(--ep-tracking-normal)}
+.easy-login-field>input{font-size:var(--ep-role-body-size)}
+.easy-login-reveal{font-size:var(--ep-role-action-size);font-weight:var(--ep-weight-role-action);line-height:var(--ep-leading-role-action);letter-spacing:var(--ep-tracking-normal)}
+.easy-login-submit{font-size:var(--ep-role-submit-size);font-weight:var(--ep-weight-role-submit);line-height:var(--ep-leading-role-submit);letter-spacing:var(--ep-tracking-normal)}
+.easy-login-status{font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-meta);line-height:var(--ep-leading-role-meta);letter-spacing:var(--ep-tracking-normal)}
+.easy-login-local{font-size:var(--ep-role-list-title-size);font-weight:var(--ep-weight-role-list-title);line-height:var(--ep-leading-role-list-title);letter-spacing:var(--ep-tracking-normal)}
+.easy-login-hint,.easy-login-note{font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-meta);line-height:var(--ep-leading-role-meta);letter-spacing:var(--ep-tracking-normal)}
+.easy-settings-scroll .ep-account-card>h3{font-size:var(--ep-role-group-label-size);font-weight:var(--ep-weight-role-group-label);line-height:var(--ep-leading-role-group-label);letter-spacing:var(--ep-tracking-normal)}
+.ep-account-status{font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-meta);line-height:var(--ep-leading-role-meta);letter-spacing:var(--ep-tracking-normal)}
+#map-orientation text{font-weight:var(--ep-weight-medium)}
+#map-labels text{font-weight:var(--ep-weight-regular);font-family:var(--ep-font-family)}
+#map-labels [data-map-line=code]{font-weight:var(--ep-weight-medium)}
+#map-panel .map-suggestions h3{font-size:var(--ep-role-compact-action-size);font-weight:var(--ep-weight-role-compact-action)}
+#map-panel .map-suggestion small{font-size:var(--ep-role-meta-size)}
+#map-panel .result-id{font-weight:var(--ep-weight-role-list-title)}
+.easy-recovery-segment button{font-size:var(--ep-role-action-size)}
+.easy-recovery-segment button[aria-pressed=true]{font-weight:var(--ep-weight-role-action-strong)}
+.easy-recovery-row-main small{font-size:var(--ep-role-meta-size)}
+.easy-recovery-detail h3{font-size:var(--ep-role-subheading-size)}
+#easy-recovery-detail-meta{font-size:var(--ep-role-note-size);line-height:var(--ep-leading-role-note)}
+.easy-recovery-calibration button{font-size:var(--ep-role-action-size)}
+#easy-recovery-calibration-feedback{font-size:var(--ep-role-meta-size)}
+#easy-recovery-note{font-size:var(--ep-role-note-size);line-height:var(--ep-leading-role-note)}
+.ep-data-section h3{font-size:var(--ep-role-subheading-size)}
+.ep-data-heading{font-size:var(--ep-role-subheading-size);font-weight:var(--ep-weight-role-subheading)}
+.ep-data-metric strong{font-size:var(--ep-role-metric-small-size)}
+.ep-data-history-heading{font-size:var(--ep-role-subheading-size)}
+.easy-recovery-stimulus small{font-size:var(--ep-role-meta-size)}
+.easy-recovery-stimulus>span{font-size:var(--ep-role-helper-size)}
+.journal-history-topbar h2{font-size:var(--ep-role-subheading-size)}
+.journal-open-history strong{font-size:var(--ep-role-subheading-size);font-weight:var(--ep-weight-role-subheading)}
+.journal-open-history small{font-size:var(--ep-role-meta-size)}
+.journal-open-history>span:last-child{font-size:var(--ep-role-detail-heading-size)}
+.easy-settings-row strong{font-size:var(--ep-role-list-title-size);font-weight:var(--ep-weight-role-list-title)}
+body{font-family:var(--ep-font-family)}
+body{font-size:var(--ep-role-body-size);line-height:var(--ep-leading-role-body)}
+button,input,select,textarea{font-family:var(--ep-font-family)}
+#journal-data-panel #ep-body-summary .ep-data-heading{font-weight:var(--ep-weight-role-list-title)}
+.easy-recovery-row-main strong{font-size:var(--ep-role-body-size);font-weight:var(--ep-weight-role-body);line-height:var(--ep-leading-role-body);letter-spacing:var(--ep-tracking-normal)}
+.easy-recovery-row[aria-pressed="true"] .easy-recovery-row-main strong{font-weight:var(--ep-weight-role-subheading)}
+.easy-recovery-row-status{font-size:var(--ep-role-meta-size);line-height:var(--ep-leading-role-meta)}
+.easy-recovery-summary{font-size:var(--ep-role-subheading-size);font-weight:var(--ep-weight-role-subheading);line-height:var(--ep-leading-role-subheading)}
 /* Large text adaptation: normal-size shell scroll ownership is unchanged. */
 html[data-ep-large-type=true],html[data-ep-large-type=true] body{height:auto;min-height:100%;overflow:auto;overscroll-behavior:auto}
 html[data-ep-large-type=true] .app,html[data-ep-large-type=true] .app:has(.journal:not([hidden])){position:relative;inset:auto;height:auto;min-height:100dvh;max-height:none;overflow:visible}
