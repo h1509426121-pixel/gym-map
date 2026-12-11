@@ -567,7 +567,7 @@
     get('quick-close').addEventListener('click',quick.requestCloseSafely);
     function openQuick() {
       if (quick.open || saving || !canRecord()) return;
-      loadDraftScope();
+      syncDraftScope();
       const profile=person();
       currentProfile=profile.id;
       metric=readSavedMetric(profile.id);

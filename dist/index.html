@@ -6093,7 +6093,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     get('quick-close').addEventListener('click',quick.requestCloseSafely);
     function openQuick() {
       if (quick.open || saving || !canRecord()) return;
-      loadDraftScope();
+      syncDraftScope();
       const profile=person();
       currentProfile=profile.id;
       metric=readSavedMetric(profile.id);
