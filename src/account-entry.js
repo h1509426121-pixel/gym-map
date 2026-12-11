@@ -81,6 +81,7 @@ function mountSyncConflictApi(getCache){
     for(const listener of listeners){try{listener(event.detail);}catch{}}
   });
   return facade;
+}
 // First launch without the account gate: the same standalone login page, an honest closed door
 // for sign-in and a remembered local-mode choice. It never fakes a session or a registration.
 function startLocalEntry(){
