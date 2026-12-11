@@ -72,10 +72,36 @@
     picker.clearDay();
     setView(true,undefined,undefined,undefined,'log');
   });
-  const primaryIds=[...document.querySelectorAll('.view-switch > button')].map(b=>b.id);
-  const swipeOrder=()=>{const nav=currentNavigation();if(nav.training)return ['easy-training-today','view-plan'];return primaryIds;};
-  const swipeIndex=()=>{const nav=currentNavigation();if(nav.training)return nav.pane==='plan'?1:0;return primaryIds.indexOf(nav.selectedTab);};
-  GymCatalog.attachSwipe?.(document.querySelector('.main'),{surface:journal,canStart:e=>!journal.hidden&&document.querySelector('.app').dataset.recording!=='true'&&!GymJournal.writing()&&!document.querySelector('dialog[open]')&&!e.target.closest('button,a,summary,input,textarea,select,[contenteditable],.journal-calendar,.journal-history-day,.plan-week-strip,.health-date-line,.journal-trend-content,.measure-chart,.details-moves,.journal-entry,.journal-sport-entry')&&!document.activeElement?.matches('input,textarea,select,[contenteditable]'),canHorizontal:dx=>{const order=swipeOrder(),idx=swipeIndex(),next=idx+(dx<0?1:-1);return next>=0&&next<order.length;},onHorizontal:delta=>{const order=swipeOrder(),next=swipeIndex()+delta;if(next>=0&&next<order.length){byId(order[next]).click();GymCatalog.animateSlide?.(journal,delta);}}});
+  // One continuous page sequence for taps and swipes alike: 身体 ↔ 今日训练 ↔ 周计划 ↔ 数据.
+  const PAGE_ORDER=['view-recovery','easy-training-today','view-plan','view-data'];
+  // Surfaces that own their own horizontal gesture, plus the navigation bars themselves. The week-plan
+  // card pages its own dates; the header and the rest of the page stay a wide global navigation area.
+  const LOCAL_GESTURES='#map,.journal-calendar,.journal-history-day,.journal-card-head,.health-date-line,.journal-trend-content,.measure-chart,.plan-day-card,input,textarea,select,[contenteditable="true"]';
+  const NAV_BARS='.view-switch,.easy-training-tabs,.easy-header-actions';
+  function pageIndex(){
+    const nav=currentNavigation();
+    if(!nav.visible)return -1;
+    if(nav.pane==='recovery')return 0;
+    if(nav.pane==='log')return 1;
+    if(nav.pane==='plan')return 2;
+    if(['data','history','measurements','health'].includes(nav.pane))return 3;
+    return -1;
+  }
+  function gestureOwner(delta){
+    const index=pageIndex(),next=index+delta;
+    if(index<0||next<0||next>=PAGE_ORDER.length)return null;
+    return {kind:'page',delta};
+  }
+  GymCatalog.attachSwipe?.(document.querySelector('.app'),{
+    surface:journal,
+    canStart:e=>!journal.hidden&&document.querySelector('.app').dataset.recording!=='true'&&!GymJournal.writing()&&!document.querySelector('dialog[open]')&&!e.target.closest(LOCAL_GESTURES)&&!e.target.closest(NAV_BARS)&&!document.activeElement?.matches('input,textarea,select,[contenteditable]'),
+    canHorizontal:dx=>Boolean(gestureOwner(dx<0?1:-1)),
+    onHorizontal:delta=>{
+      const owner=gestureOwner(delta);if(!owner)return;
+      byId(PAGE_ORDER[pageIndex()+delta]).click();
+      GymCatalog.animateSlide?.(journal,delta);
+    }
+  });
   byId('view-plan').addEventListener('click',()=>{picker.clearDay();setView(true,undefined,undefined,undefined,'plan');});
   byId('view-data').addEventListener('click',()=>{if(activeView==='journal'&&GymJournal.navigationState().pane==='data')return;picker.clearDay();setView(true,undefined,undefined,undefined,'data');});
   byId('view-health').addEventListener('click',()=>{
@@ -90,7 +116,9 @@
   let lastBack=0;const openedDialogs=[];
   function syncDialogs(){for(let i=openedDialogs.length-1;i>=0;i--)if(!openedDialogs[i].open)openedDialogs.splice(i,1);for(const d of document.querySelectorAll('dialog[open]'))if(!openedDialogs.includes(d))openedDialogs.push(d);}
   new MutationObserver(syncDialogs).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open'],childList:true});
-  window.EasyProBack=()=>{syncDialogs();if(GymJournal.writing())return true;const active=document.activeElement;if(active?.matches('input:not([type=checkbox]):not([type=radio]),textarea,[contenteditable=true]')){active.blur();lastBack=0;return true;}const top=openedDialogs.at(-1);if(top){if(typeof top.requestCloseSafely==='function')void top.requestCloseSafely();else top.close();lastBack=0;return true;}if(currentNavigation().recording){finishActiveRecording();return true;}if(journal.hidden&&picker.closeOverlay()){lastBack=0;return true;}if(journal.hidden){returnFromMap();return true;}if(GymJournal.navigationState().pane==='measurements'){GymJournal.returnFromMeasurements();lastBack=0;return true;}if(['recovery','history'].includes(GymJournal.navigationState().pane)){byId('view-data').click();lastBack=0;return true;}if(GymJournal.navigationState().pane!=='log'){byId('view-journal').click();lastBack=0;return true;}if(Date.now()-lastBack<1800)return false;lastBack=Date.now();const toast=document.createElement('div');toast.className='health-toast';toast.setAttribute('role','status');toast.textContent='再按一次退出';document.body.append(toast);setTimeout(()=>toast.remove(),1700);return true;};
+  // Back follows the page hierarchy: data details return to 数据, the week plan returns to 今日训练,
+  // and 身体/训练/数据 are independent first-level pages that only exit at the root.
+  window.EasyProBack=()=>{syncDialogs();if(GymJournal.writing())return true;const active=document.activeElement;if(active?.matches('input:not([type=checkbox]):not([type=radio]),textarea,[contenteditable=true]')){active.blur();lastBack=0;return true;}const top=openedDialogs.at(-1);if(top){if(typeof top.requestCloseSafely==='function')void top.requestCloseSafely();else top.close();lastBack=0;return true;}if(currentNavigation().recording){finishActiveRecording();return true;}if(journal.hidden&&picker.closeOverlay()){lastBack=0;return true;}if(journal.hidden){returnFromMap();return true;}const pane=GymJournal.navigationState().pane;if(pane==='measurements'){GymJournal.returnFromMeasurements();lastBack=0;return true;}if(pane==='history'||pane==='health'){byId('view-data').click();lastBack=0;return true;}if(pane==='plan'){byId('easy-training-today').click();lastBack=0;return true;}if(!['log','data','recovery'].includes(pane)){byId('view-journal').click();lastBack=0;return true;}if(Date.now()-lastBack<1800)return false;lastBack=Date.now();const toast=document.createElement('div');toast.className='health-toast';toast.setAttribute('role','status');toast.textContent='再按一次退出';document.body.append(toast);setTimeout(()=>toast.remove(),1700);return true;};
   document.addEventListener('backbutton',()=>{if(!window.EasyProBack())navigator.app?.exitApp?.();});
   function armBack(){try{if(!history.state?.epBackGuard)history.pushState({...history.state,epBackGuard:true},'',location.href);}catch{}}
   document.addEventListener('pointerdown',armBack,{once:true,capture:true});document.addEventListener('keydown',armBack,{once:true,capture:true});

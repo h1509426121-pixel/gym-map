@@ -35,7 +35,9 @@
   function renderMap(){
     for(const [index,map] of maps.entries()){
     const side=index===0?'front':'back',view=paths.getViewBox(state.gender,side),parts=paths.getPaths(state.gender,side);
-    map.setAttribute('viewBox',[view.originX,view.originY,view.width,view.height].join(' '));
+    // Keep both models on the same optical scale while leaving room for feet and hands.
+    const pad=0.035;
+    map.setAttribute('viewBox',[view.originX-view.width*pad,view.originY-view.height*pad,view.width*(1+pad*2),view.height*(1+pad*2)].join(' '));
     map.setAttribute('aria-label',(state.gender==='female'?'女性':'男性')+'人体'+(side==='front'?'正面':'背面')+'肌群图');
     const fragment=document.createDocumentFragment();
     for(const part of parts){
@@ -70,20 +72,23 @@
       const av=a?.recovery==null?101:a.recovery,bv=b?.recovery==null?101:b.recovery;
       return av-bv||(a?.name||'').localeCompare(b?.name||'');
     });
-    let known=0;const attention=rows.filter(item=>item.status==='rest'||item.status==='recovering');
-    $('easy-recovery-summary').textContent=attention.length?attention.length+' 个肌群需要休息':rows.some(item=>item.recovery!=null)?'肌群状态平稳':'暂无近期训练可供估算';
+    const rest=rows.filter(item=>item.status==='rest').length,recovering=rows.filter(item=>item.status==='recovering').length,attention=rest+recovering;
+    const known=rows.filter(item=>item?.recovery!=null).length;
+    $('easy-recovery-summary').textContent=attention?[rest?rest+' 个需要休息':'',recovering?recovering+' 个恢复中':''].filter(Boolean).join(' · '):known?'肌群状态平稳':'暂无近期训练，恢复状态会在记录后出现';
+    const head=list.previousElementSibling;if(head&&head.classList.contains('easy-recovery-list-head'))head.hidden=attention===0;
+    list.hidden=attention===0;
     for(const item of rows){
-      if(item?.recovery!=null)known++;
       const button=document.createElement('button');
       button.type='button';button.className='easy-recovery-row';button.dataset.muscle=item.id;
       button.setAttribute('aria-pressed',String(state.selected===item.id));
       const main=document.createElement('span');main.className='easy-recovery-row-main';
+      const dot=document.createElement('span');dot.className='easy-recovery-state-dot';dot.dataset.state=item.status||'unknown';dot.setAttribute('aria-hidden','true');
       const name=document.createElement('strong');name.textContent=item.name;
-      const detail=document.createElement('small');
-      detail.textContent=stateLabel(item);
-      main.append(name,detail);button.append(main);(item.status==='rest'||item.status==='recovering'?list:other).append(button);
+      main.append(dot,name);
+      const detail=document.createElement('small');detail.className='easy-recovery-row-status';detail.textContent=stateLabel(item);
+      button.append(main,detail);(item.status==='rest'||item.status==='recovering'?list:other).append(button);
     }
-    $('easy-recovery-ready-count').textContent=known?(attention.length?attention.length+' 个需要休息':'暂无需要留意的肌群'):'暂无记录';
+    $('easy-recovery-ready-count').textContent=known?(attention?'共 '+known+' 个肌群有记录':'暂无需要留意的肌群'):'';
   }
   const stimulusList=document.createElement('div');stimulusList.className='easy-recovery-stimuli';
   $('easy-recovery-detail-meta').after(stimulusList);

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.9.3">
+  <meta name="easy-pro-version" content="3.9.4">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -34,6 +34,7 @@
   })();
   </script>
 <script>/* ICONS */</script>
+<script>/* FRAMEWORK7 */</script>
 <script>
 // Single viewport owner. Never scroll the document, app shell, main or journal wrapper.
 window.EasyViewport=(()=>{
@@ -153,6 +154,7 @@ window.EasyInteraction=(()=>{
 })();
 </script>
   <style>
+/* FRAMEWORK7 CSS */
 /* TYPOGRAPHY */
 /* STYLES */
   </style>
@@ -162,11 +164,6 @@ window.EasyInteraction=(()=>{
     <header class="header">
       <div class="easy-title-row"><button id="easy-map-back" type="button" class="ep-icon-button" hidden aria-label="返回上一级">@@icon:chevron-left:action@@</button><button type="button" id="easy-finish-recording" class="ep-icon-button" hidden aria-label="返回上一级">@@icon:chevron-left:action@@</button><div class="easy-page-heading"><p id="easy-page-subtitle" class="easy-page-subtitle"></p><h1 id="easy-page-title">训练</h1></div><div class="easy-header-actions"><button id="view-map" type="button" aria-controls="map-panel" aria-pressed="true">@@icon:map:action@@<span>地图</span></button><button type="button" id="easy-person-avatar" class="easy-person-avatar" aria-label="切换训练人">@@icon:plus:action@@</button><button type="button" id="easy-sync-summary" class="easy-sync-summary" aria-label="训练与体测同步详情">同步未确认</button><button type="button" id="easy-open-settings" class="ep-icon-button" aria-label="软件设置与版本">@@icon:settings:action@@</button></div></div>
       <nav id="easy-training-tabs" class="easy-training-tabs" aria-label="训练页面"><button type="button" id="easy-training-today" aria-pressed="true">今日</button><button id="view-plan" type="button" aria-controls="journal" aria-pressed="false"><span>周计划</span></button></nav>
-      <nav class="view-switch" aria-label="主要功能">
-        <button id="view-recovery" type="button" aria-controls="journal" aria-pressed="false">@@icon:heart-pulse:nav@@<span>身体</span></button>
-        <button id="view-journal" type="button" aria-controls="journal" aria-pressed="false">@@icon:training:nav@@<span>训练</span></button>
-        <button id="view-data" type="button" aria-controls="journal" aria-pressed="false">@@icon:chart-no-axes-column-increasing:nav@@<span>数据</span></button>
-      </nav>
     </header>
     <div id="easy-update-notice" class="easy-update-notice" role="status" hidden><span id="easy-update-message"></span><button type="button" id="easy-update-action">更新</button></div>
     <div id="easy-storage-notice" class="easy-update-notice easy-storage-notice" role="alert" hidden><span id="easy-storage-message"></span><button type="button" id="easy-storage-action">打开备份</button></div>
@@ -254,6 +251,11 @@ window.EasyInteraction=(()=>{
       </section>
       <section id="journal" class="journal" aria-label="训练记录" hidden></section>
     </main>
+    <nav class="view-switch" aria-label="主要功能">
+      <button id="view-recovery" type="button" aria-controls="journal" aria-pressed="false">@@icon:heart-pulse:nav@@<span>身体</span></button>
+      <button id="view-journal" type="button" aria-controls="journal" aria-pressed="false">@@icon:training:nav@@<span>训练</span></button>
+      <button id="view-data" type="button" aria-controls="journal" aria-pressed="false">@@icon:chart-no-axes-column-increasing:nav@@<span>数据</span></button>
+    </nav>
   </div>
   <section id="easy-recovery-dialog" class="easy-recovery-panel easy-recovery-dialog" hidden aria-label="身体状态">
     <div class="easy-recovery-scroll">
@@ -278,10 +280,10 @@ window.EasyInteraction=(()=>{
         <p id="easy-recovery-calibration-feedback" role="status" aria-live="polite"></p>
       </section>
       <div class="easy-recovery-list-head">
-        <strong>肌群状态</strong>
+        <strong>重点肌群</strong>
         <span id="easy-recovery-ready-count">暂无可估算肌群</span>
       </div>
-      <div id="easy-recovery-list" class="easy-recovery-list" role="group" aria-label="重点肌群"></div><details id="easy-recovery-other"><summary>其他肌群</summary><div id="easy-recovery-other-list" class="easy-recovery-list"></div></details>
+      <div id="easy-recovery-list" class="easy-recovery-list" role="group" aria-label="重点肌群"></div><details id="easy-recovery-other"><summary>全部肌群</summary><div id="easy-recovery-other-list" class="easy-recovery-list"></div></details>
       <details class="easy-recovery-explanation"><summary>关于恢复估算</summary><p id="easy-recovery-note" role="status"></p></details>
     </div>
   </section>
@@ -338,7 +340,7 @@ window.EasyInteraction=(()=>{
         </div>
       </section>
       <section class="ep-group">
-        <h3 class="ep-group-label">数据</h3>
+        <h3 class="ep-group-label">数据与设备</h3>
         <div class="ep-list">
           <button type="button" class="ep-row" data-settings-open="device">
             <span class="ep-row-icon" data-tone="green">@@icon:smartphone:action@@</span><span class="ep-row-label">设备与健康</span><span class="ep-row-value" id="easy-settings-device-home"></span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span>
@@ -367,6 +369,9 @@ window.EasyInteraction=(()=>{
         <div class="ep-list">
           <button type="button" class="ep-row" data-settings-open="privacy">
             <span class="ep-row-icon" data-tone="gray">@@icon:lock:action@@</span><span class="ep-row-label">隐私与安全</span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span>
+          </button>
+          <button type="button" class="ep-row" data-settings-open="update">
+            <span class="ep-row-icon" data-tone="green">@@icon:download:action@@</span><span class="ep-row-label">软件更新</span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span>
           </button>
           <button type="button" class="ep-row" data-settings-open="about">
             <span class="ep-row-icon" data-tone="blue">@@icon:info:action@@</span><span class="ep-row-label">关于 Easy Pro</span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span>
@@ -501,16 +506,29 @@ window.EasyInteraction=(()=>{
       </section>
     </div>
 
-    <div class="ep-settings-page" id="easy-settings-page-about" data-settings-page="about" hidden>
+    <div class="ep-settings-page" id="easy-settings-page-update" data-settings-page="update" hidden>
       <section class="ep-group">
-        <h3 class="ep-group-label">版本</h3>
+        <h3 class="ep-group-label">软件更新</h3>
         <div class="ep-list">
           <div class="ep-info-row"><span class="ep-row-label">当前版本</span><span class="ep-row-value" id="easy-version-label"></span></div>
-          <button type="button" class="ep-row" id="easy-check-update"><span class="ep-row-label">检查更新</span></button>
-          <button type="button" class="ep-row" id="easy-reload" hidden><span class="ep-row-label">更新到新版本</span></button>
+          <button type="button" class="ep-row" id="easy-check-update"><span class="ep-row-label">检查更新</span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span></button>
+          <button type="button" class="ep-row" id="easy-reload" hidden><span class="ep-row-label">更新到新版本</span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span></button>
         </div>
         <p id="easy-offline-label" class="ep-group-note"></p>
         <p id="easy-version-status" class="ep-group-note" role="status"></p>
+      </section>
+      <p class="ep-group-note">更新前会先保存当前页面状态；有未保存输入或正在记录时会延后，不会打断训练。</p>
+    </div>
+
+    <div class="ep-settings-page" id="easy-settings-page-about" data-settings-page="about" hidden>
+      <section class="ep-group">
+        <h3 class="ep-group-label">关于 Easy Pro</h3>
+        <div class="ep-list">
+          <div class="ep-info-row"><span class="ep-row-label">应用</span><span class="ep-row-value">Easy Pro</span></div>
+          <div class="ep-info-row"><span class="ep-row-label">版本</span><span class="ep-row-value" id="easy-settings-version-about"></span></div>
+          <div class="ep-info-row"><span class="ep-row-label">数据存储</span><span class="ep-row-value">本机优先</span></div>
+        </div>
+        <p class="ep-group-note">训练与健康数据默认只保存在这台设备；更新、备份与恢复均在设置内完成。</p>
       </section>
       <section class="ep-group">
         <h3 class="ep-group-label">高级诊断与软件修复</h3>
@@ -537,6 +555,9 @@ window.EasyInteraction=(()=>{
   <script>
 /* RECORD CORE */
 /* JOURNAL */
+  </script>
+  <script>
+/* UI ADAPTER */
   </script>
   <script>
 /* MAP */
