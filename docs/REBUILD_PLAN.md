@@ -1,0 +1,277 @@
+# Easy Pro 重建方案（阶段一交付：源码审计 + 架构 + 迁移方案）
+
+状态：**阶段一完成（只读审计 + 方案）**。本文件所有结论都来自实际读取的源码，证据以「文件:行」标注。
+阶段二（建立独立底座并完成构建/运行/测试）已开始，见第 9 节。
+
+---
+
+## 0. 一页结论
+
+1. **底座可行**：openGym v1.4.6（commit `97f0c919`）是 React 19 + Vite 8 + Capacitor 8 + Node API 的成熟工程，前端 5,632 条动作、训练引擎、计划/周期化、恢复模型、正背面人体模型、导入导出、离线与同步齐备，且自带大量测试。Easy Pro 不需要再写这些。
+2. **许可必须先接受**：新 Easy Pro 整体变成 **AGPL-3.0-or-later**（含 App Store 分发例外）。人体模型轮廓是 MIT（MuscleMap），可保留；**动作图片/动画（Gym visual）禁止携带**，本分支已物理排除 `catalogue/media/still|clip`（216 MB）。
+3. **统一架构（建议，待所有者确认）**：客户端用 openGym 的 store + `lib/sync-merge.js`；服务端**不新建服务器**，在现有 Supabase 项目上实现 openGym 的「每账号单文档 + rev + 409 + 服务端盖章」契约，淘汰 item 级 `account_items` 同步（旧表保留只读用于回滚）。账户继续用 Supabase Auth，训练搭子与小米健康 Edge Function 原样保留。
+4. **Android 覆盖升级可行但有一个硬门槛**：旧壳从 `https://h1509426121-pixel.github.io/gym-map/` 加载页面，新 Capacitor 壳默认 `https://localhost`，**origin 不同则 localStorage 不可见**。必须让新壳使用与旧壳相同的 origin（`server.hostname` 设为旧 host + `androidScheme: https`），并在首次启动清理旧 Service Worker；同时 `applicationId` 改回 `io.github.h1509426121pixel.easypro`、`versionCode` 必须 > 30103、使用原签名密钥。
+5. **小米健康不能想当然**：openGym 只有体重/体脂/去脂体重/骨量/体水分/基础代谢/围度/心率/步数，**没有**骨骼肌量、肌肉量、肌肉率、脂肪量、内脏脂肪、身体评分、腰臀比、睡眠评分和设备型号；也没有设备来源字段的落库。必须新增小米专用测量模型，并保留现有 Supabase Edge Function 链路。
+6. **两处 openGym 语义与 Easy Pro 规则冲突，必须扩展**：① openGym 同一记录 id 冲突时按字段最后写入自动合并，**不保留双方版本**；Easy Pro 要求无法无损解决时保留双方版本交用户处理。② openGym 回收站恢复是**原地恢复**（墓碑取负值），Easy Pro 要求恢复生成新 ID。
+
+---
+
+## 1. 实际读取的源码与证据
+
+### 1.1 openGym（`git clone --depth 1`，HEAD `97f0c91925106f505838e22e7cdc9ce49a323deb`，2026-11-30，v1.4.6）
+
+| 事实 | 证据 |
+|---|---|
+| 许可 AGPL-3.0 + App Store 例外 | `LICENSE`（661 行）、`NOTICE.md:8-14` |
+| 人体轮廓派生自 MuscleMap（MIT） | `NOTICE.md:15-48`、`frontend/src/lib/body-paths.js:1-14` |
+| 动作媒体由 Gym visual 授权、第三方禁用 | `NOTICE.md:47-64`、`catalogue/media/NOTICE.md` |
+| 动作文本 MIT 子集与 AGPL 自写 | `NOTICE.md:66-75`、`catalogue/exercises/*.json` 的 `textSource` |
+| 前端栈 | `frontend/package.json`：react 19.3.1、vite 8.3.4、@capacitor/core 8.5.3、zustand 5、react-router-dom 7、leaflet 1.9.4、typescript 7.0.2、vitest 4.1.12 |
+| 架构（客户端/服务端/同步/媒体/发布） | `docs/ARCHITECTURE.md:1-198` |
+| 状态单文档 + localStorage + 手机文件镜像 | `frontend/src/store/useStore.js:38-72`、`frontend/src/lib/mobile.js:51-149` |
+| 同步：单文档 rev + 409 + 字段级盖章 | `frontend/src/lib/sync-merge.js`、`api/server.js:3166-3260`、`api/sync-stamps.js` |
+| 每账号恰好一个状态文档 | `api/server.js:245` |
+| 目录规模 | `catalogue/exercises` 6,554 个文件（5,632 动作 + 922 变体）、`catalogue/i18n` 27 MB、`frontend/src/lib` 867 文件 |
+| Android 包名/版本 | `frontend/android/app/build.gradle:4,10,13-14`（`ch.duartesantos.opengym`，versionCode 57） |
+| Capacitor 默认 origin | `frontend/capacitor.config.json`（无 `server` 段 → `https://localhost`） |
+
+本地已验证（阶段二前半）：`npm ci` 成功（257 包）、`npm run build` 成功（约 10 秒）、`VITE_DEMO=1` 浏览器版构建成功并可启动（截图 `/tmp/opengym-shots/demo-01-boot.png`，localStorage 出现 `gym_state_v1` 等键，无失败请求）。
+
+### 1.2 原 Easy Pro（`/tmp/gym-audit`，main = `444c689`，3.13.0）
+
+| 事实 | 证据 |
+|---|---|
+| 线上字节与 main 一致 | `https://h1509426121-pixel.github.io/gym-map/` 的 `index.html` sha256 = `ee2f6eb…`，与 `dist/index.html` 相同 |
+| 快速预检通过 | `bash ops/preflight.sh --iteration`：212 个 Node 单测通过、18 个小米桥接 Python 测试通过、构建与发布校验通过 |
+| 完整浏览器回归通过 | `bash ops/test-e2e.sh` 退出码 0（含跨版本升级 3.8.56→3.13.0、回滚、旧 WebView、账户隔离、同步冲突、健康来源） |
+| 数据模型 | `src/journal.js:112-113`（profiles/movements/sets/activities/sports/bodyStats/plans/correctionBackups）、`src/record-core.js:1-60` |
+| 服务端契约 | `docs/account-sync-contract.md`（`auth.uid()` 归属、`expected_seq` 冲突、墓碑、搭子 RPC） |
+| 搭子能力 | `src/account/account-service.mjs:64-70`（`easy_v2_partners` / `partner_invite` / `partner_accept` / `partner_set`） |
+| 小米健康链路 | `supabase/functions/xiaomi-health-sync/*`、`src/measurements.js:236-315` |
+| Android 旧壳 | `origin/easy-pro-android:android-app/config.xml:2,5,12-13`、`android-app/MainActivity.java:28-32,98-138` |
+
+---
+
+## 2. 许可证与素材授权核查（结论：可采用，但有三条硬约束）
+
+| 资产 | 实际许可 | 证据 | Easy Pro 处置 |
+|---|---|---|---|
+| openGym 代码 | AGPL-3.0-or-later + App Store 例外 | `LICENSE`、`NOTICE.md:8-14` | 整体继承；仓库必须公开源码并保留声明 |
+| 人体轮廓 `body-paths.js` | MIT（MuscleMap，© Melih Colpan） | `NOTICE.md:15-48` | 保留并署名 |
+| 动作文本（1,322 条 `textSource: exercisedb`） | MIT（ExerciseDB v1，© Hasan Emir Yıldırım） | `NOTICE.md:66-75` | 保留并署名 |
+| 动作文本（4,310 条 `textSource: opengym`） | AGPL | 同上 | 随整体 AGPL |
+| **动作图片与动画 `catalogue/media/`** | **Gym visual 专有授权，第三方无权复用/提取/再分发，禁止用于训练或提示 AI** | `NOTICE.md:47-64`、`catalogue/media/NOTICE.md` | **物理排除**；任何构建不得调用 `scripts/catalogue/stage-media.mjs`（本分支 `build:mobile` 已移除该调用，并新增一个会直接失败的 `build:mobile:upstream-media`） |
+| lean-qr / jsQR / ML Kit 插件 | MIT / Apache-2.0 / Apache-2.0 | `NOTICE.md:76-140` | 可用 |
+| Garmin Connect IQ SDK | 闭源（Garmin 许可） | `NOTICE.md:141-188` | 不入库；Easy Pro 暂不需要 |
+
+**AGPL 义务落地清单**（必须在发布前完成）：
+1. 仓库根保留 `LICENSE` 与 `NOTICE.md`，并在 `NOTICE.md` 追加 Easy Pro 自己的修改说明与版权行。
+2. 任何对外分发（网页、APK、商店包）都要能拿到对应源码；公开仓库已满足，仍需在应用内「关于」页写明源码地址与许可。
+3. 不得把 Gym visual 媒体以任何形式带入（包括截图、演示数据、构建缓存）。
+
+---
+
+## 3. openGym 直接继承清单（不重复造轮子）
+
+| 能力 | openGym 现状 | 证据 | 继承方式 |
+|---|---|---|---|
+| 动作库 | 5,632 条 + 922 变体，23 种语言翻译，按肌肉/器械筛选 | `catalogue/`、`frontend/src/lib/exercises-data.js` | 直接继承（去媒体） |
+| 训练记录与每组数据 | workout → entries → sets，含 RIR/RPE、drop set、rest-pause、per-side、timed、cardio | `lib/finish-workout.js:121-192`、`lib/workout-model.js:16-53` | 直接继承 |
+| 计划与周期化 | routines + week/dayPlan/rotation/queue/programmes，9 种进阶规则 | `lib/progression.js:29-36`、`lib/rotation.js`、`lib/queue.js` | 直接继承 |
+| 上次数据自动带出 | `exWeights`、progression 读历史 | `lib/progression.js:392-404` | 直接继承 |
+| 肌群训练量与恢复 | 疲劳模型（半衰期 24/30/48h、有效组/8、饱和）+ 三档状态 | `lib/recovery.js:496-549`、`lib/recovery-view.js:12-46` | 直接继承模型，映射到 Easy Pro 三态 |
+| 正背面人体模型 | 4 视图 333 条 path，INERT 只画轮廓 | `lib/body-paths.js`、`components/BodyMap.jsx:38-67` | 继承几何，重写交互组件（见 4.4） |
+| 历史与进步趋势 | 1RM 曲线、结构平衡、年度热力图、体重曲线 | `views/Stats.jsx`、`lib/onerm.js`、`lib/structuralBalanceTemplates.js` | 直接继承 |
+| 离线与恢复 | localStorage + 手机文件镜像 + 备份/恢复 | `store/useStore.js:38-72`、`lib/mobile.js`、`lib/backup-sane.js` | 直接继承 |
+| 多设备同步与冲突 | 单文档 rev + 409 + 字段级盖章 + kept copy | `lib/sync-merge.js`、`api/sync-stamps.js` | 客户端直接继承；服务端重写到 Supabase（见 5） |
+| 导入导出备份 | 整份 JSON、含媒体 zip、CSV、Strong/Hevy/FitNotes 等 | `lib/backup-media.js`、`lib/import-apps.js`、`docs/DATA_IMPORTS.md` | 直接继承（媒体 zip 分支需禁用） |
+| Health Connect / Apple Health | 双向：训练写出、体重/体成分/心率读入 | `frontend/android/.../HealthConnectPlugin.java`、`lib/health-sync.js` | 继承并扩展小米字段（见 4.5） |
+
+---
+
+## 4. Easy Pro 独有能力的重建设计
+
+### 4.1 最终导航结构（恢复 → 训练 → 数据）
+
+openGym 现状是 5 个 tab（Home / Plan / Start / Stats / Exercises）+ 中央 FAB（`components/TabBar.jsx`）。
+Easy Pro 必须换成**固定三个一级入口**，且不允许新旧导航并存：
+
+| Easy Pro 入口 | 承载的 openGym 页面 | 改造 |
+|---|---|---|
+| 恢复 | 新建 `/recovery`：人体模型 + 恢复三态 + 肌群详情 | 用 `lib/body-paths.js` + 自写 `EasyBodyMap`；数据来自 `lib/recovery.js` |
+| 训练 | 今日训练（`Home` 的今日课表与开始训练）、每周计划（`Plan`）、器械地图（新建）、动作选择与记录（`Workout` + `Library`） | 新建 `EasyTabBar`；训练内二级页用统一 `.ep-page` 骨架；`Workout` 进行中隐藏 tab（openGym 已有 `no-tabbar` 机制） |
+| 数据 | 训练概览（`Stats` 概览）、近期进步（1RM/趋势/结构平衡）、身体数据（`Measurements` + 小米）、训练历史（`History`） | 合并入口，禁止重复卡片 |
+| 设置 | 独立全屏二级页 | 复用 `views/Settings.jsx` 的分组结构，替换为 Easy Pro 分类 |
+
+必须删除/关闭的上游「非产品」内容：Advent 日历、年度总结、每月挑战、Community、Coach、Trainer、Admin、Modules、Programmes 等（首页已出现「Door 12 is waiting for you」「Show me my year」「This month's challenges」）。Easy Pro 规则明确不要积分、排行榜、挑战。
+
+### 4.2 场馆地图（方案 B）
+
+openGym **完全没有**场馆平面图/器械地图（`leaflet` 只用于到店提醒选坐标：`components/GymMap.jsx`、`views/GymReminder.jsx`）。需要新建：
+
+- 状态：`S.gymMaps = { [gymId]: { v:1, basemap:{kind:'svg'|'image', data|dataUrl, w, h}, items:[{id, kind, label, x, y, w?, h?, rot?, mk?, exIds:[]}], _ts } }`，并在 `lib/sync-merge.js:98` 的 `STAMPED_MAPS` 登记以参与同步。
+- 复用：`lib/gym-inventory.js`（场馆/器械档案）、`lib/equipment.js`、`lib/machine-kinds.js`、`lib/journal.js`（场馆备注）、`lib/exercises.js`（动作↔器械）、`lib/exercise-history.js`（器械↔记录）。
+- 新增：场馆 JSON Schema（供其他 AI 生成）、导入预览、SVG/图片底图渲染（图片用 `L.CRS.Simple` 或纯 SVG viewBox 相机）、器械点击热区、拖动/缩放后坐标正确性、导出与分享、重复 ID 识别、错误文件安全拒绝、SVG 脚本注入防护（必须 sanitize，禁止 `<script>`/`on*`/外链引用）。
+- 底图**不得**使用 `catalogue/media/`。
+
+### 4.3 训练计划导入（方案 A）
+
+openGym 已有：`lib/plan-share.js`（`buildPlanBundle:267`、`parsePlan:315`、`mergePlan:396`）与 `sheets.jsx:3399-3445` 的导入入口。
+现状缺口：**预览只有一行汇总**、**只有「Add to my plan」**（`mergePlan` 一律新 uid 追加，从不覆盖）、没有 replace 分支。
+
+Easy Pro 需要：
+1. 完整预览：逐 routine、逐动作（名称/组数/次数/重量/休息/进阶），未匹配动作单独列出（`parsePlan` 已返回 `dropped`）。
+2. 二选一：**新增到现有计划**（沿用 `mergePlan`）／**替换现有计划**（新增 `replacePlan`：重写 `week/dayPlan/rotation.sequence/queue.ids/programmes` 指针，替换前把旧计划快照到 `correctionBackups` 以便回滚）。
+3. 历史保护：任何分支都**不得写 `S.workouts`**；替换会让 `sessionsFor(S, exId, cfg, rid)`（`lib/progression.js:392`）的每 routine 历史脱钩，必须在确认文案中说明，并优先保留原 routine id 以延续进阶历史。
+4. 导入失败回滚：写入前先做快照，异常时整体还原。
+
+### 4.4 人体模型（方案 A）
+
+- 几何：直接用 `frontend/src/lib/body-paths.js`（MIT），四个视图各自 viewBox（男前 `0 95 727 1280`、男背 `718 95 727 1280`、女前 `0 0 650 1450`、女背 `823 0 650 1450`）。
+- 映射（Easy Pro 16 个肌群全部有对应，无缺口）：
+  - 1:1（14 个）：chest、lower-back、quadriceps、hamstring、gluteal、biceps、triceps、trapezius、calves、abs、forearm、adductors、hip-flexors、obliques
+  - upper-back → `lats` + `upper-back`
+  - deltoids → `front-delts` + `side-delts` + `rear-delts`（openGym 泛化权重 1 / 0.6 / 0.4，`lib/muscles.js:44-46`）
+  - openGym 有而 Easy Pro 无恢复状态：`serratus`、`tibialis`（需决定并入相邻肌群还是显示为「未跟踪」，**不得臆造状态**）。
+- 交互：openGym 的 `BodyMap.jsx` 用**每条 path 的 onClick** 作为热区，键盘只给每块肌肉第一条 path（`:55-61`）。Easy Pro 需要「独立肌群交互 + 热区准确 + 正反面一致」，因此自写 `EasyBodyMap`：按肌肉分组 `<g data-muscle>`、正反两图同时渲染、每个肌群可聚焦、点击后恢复焦点。
+- 状态：`lib/recovery-view.js:12-18` 的三档（<0.25 ready、≤0.5 recovering、>0.5 fatigued）直接对应 Easy Pro 的「状态平稳 / 恢复中 / 需要休息」。
+- 验收要求：至少三轮真实页面截图对比（移动端 390×844 与桌面），检查比例、肌群边界、点击热区、恢复着色、移动端不变形。
+
+### 4.5 小米健康（保留专项能力）
+
+- 现有链路：Android 壳**没有原生桥**，数据来自 Supabase RPC `health_read`（`src/measurements.js:289-315`）+ Edge Function `supabase/functions/xiaomi-health-sync/`（`mifit.ts`、`normalize.ts`）。
+- openGym 的 Health Connect 只有：体重、体脂、去脂体重、骨量、体水分、基础代谢、围度、血压脉搏、静息心率、HRV、步数、睡眠；读入后 `origin`（来源包名）被丢弃（`lib/health-read.js:26-33`），**没有设备型号字段**。
+- 必须新增：小米专用测量模型（骨骼肌量、肌肉量、肌肉率、脂肪量、内脏脂肪、身体评分、腰臀比、睡眠评分、设备型号、`source_record_id`、`time_precision`），并保证**来源标记不被丢弃**；`lean`（去脂体重）**不得**换算成骨骼肌量。
+- 结论：「openGym 已有 Health Connect ⇒ 小米健康已兼容」**不成立**。
+
+### 4.6 账户与训练搭子
+
+- openGym：每 uid 一个状态文档（即一个训练档案），多档案 = 多账号（`api/server.js:245,1697`）；passkey + 可选密码；设备配对一次性码。
+- Easy Pro 规则：**每个正式账户对应一个人**（与 openGym 一致，可直接继承）；**本机模式继续支持多人轮流记录**（openGym 没有，需要扩展：把状态键改为按 profile 维度 `gym_state_v1:<profileId>`，并提供本机档案切换器；账号模式下每个账户只允许一个档案）。
+- 训练搭子：Easy Pro 的 `easy_v2_partners / partner_invite / partner_accept / partner_set`（可代记）是**朋友间双向授权**，openGym 的 Coach 共享是另一回事，**不得等同**。需要在服务端保留搭子 RPC，并在新客户端实现搭子界面与「代记」写入鉴权（写入目标档案时必须服务端校验授权）。
+
+### 4.7 同步、冲突与跨设备回收站
+
+| Easy Pro 规则 | openGym 现状 | 需要做什么 |
+|---|---|---|
+| 能无损自动合并的自动处理 | 字段级盖章 + 逐字段最后写入（`lib/sync-merge.js:423-463,832-1017`） | 直接继承 |
+| 无法无损解决时保留双方版本交用户处理 | **同一 id 不会保留两份**；只能整份副本另存（`gym_stash` / kept copy） | 新增「真冲突」检测：同一记录同一字段两侧都改且值不同 → 生成冲突记录保存双方版本 + 用户选择界面；冲突不得无限自动重试 |
+| 删除/恢复状态跨设备同步 | `S.deleted` 墓碑映射（正值删除、负值恢复，上限 5000） | 继承墓碑模型 |
+| 恢复生成新的记录 ID | 原地恢复（墓碑取负） | 恢复时**克隆记录并分配新 uid**，原记录保持删除，避免跨设备复活 |
+| 不自动过期、永久删除需用户确认 | 无过期概念；永久删除语义需确认 | 明确「永久删除」入口与二次确认；删除传播不得让已删记录重新出现（墓碑只增不减，`api/sync-stamps.js:601-608`） |
+
+### 4.8 其他保留项
+
+- 统一字体/组件/设计规范：Easy Pro 采用经典 Apple Fitness / Apple Health 方向（浅色、克制阴影、明确边界），**不复刻 openGym 的深色 + 荧光绿**，也不使用 Liquid Glass。openGym 的 `frontend/src/index.css` 需整体替换为 Easy Pro 设计系统（保留必要的布局类名以降低改动面）。
+- 训练成功反馈保留；不要积分/排行榜/挑战。
+- 营养健康辅助保留轻量（openGym 有 `sister-nutrition` 依赖，Easy Pro 保持简单，不做大营养平台）。
+- 数据诊断与备份能力保留（openGym 有 `lib/audit.js`、备份/恢复面板）。
+
+---
+
+## 5. 统一架构（建议方案，待所有者确认后进入阶段四）
+
+### 5.1 客户端
+- 底座：openGym frontend（React + Vite + Capacitor），保留 `store/useStore.js`、`lib/sync-merge.js`、`lib/state-json.js`。
+- Easy Pro 定制层：导航（3 tab）、设计系统、场馆地图、计划导入增强、人体模型组件、小米测量模型、冲突与回收站扩展、本机多档案。
+- 部署：GitHub Pages 静态构建（`VITE_DEMO` 之外的正式模式需要后端；见 5.2）。
+
+### 5.2 服务端（关键决策）
+现状两套：Easy Pro 的 Supabase（item 级 `easy_private.account_items` + `expected_seq` 冲突 + `auth.uid()` + 搭子 RPC + 小米 Edge Function）与 openGym 的 Node API（每账号单文档 + rev + 409 + 服务端盖章 + passkey）。
+
+**建议：保留 Supabase 作为唯一后端，在其上实现 openGym 的文档同步契约。**
+- 新增 `easy_private.profile_documents(user_id, rev, wid, state jsonb, updated_at)` + RPC `doc_pull` / `doc_push`（`baseRev`/`baseWid` 不匹配返回 409 + 当前文档）。
+- 服务端盖章规则用 SQL/Edge Function 复刻 `api/sync-stamps.js`，并保留一个与 `lib/sync-merge.js` 的**对拍测试**（openGym 已有 `lib/sync-stamps-parity.test.js` 的做法可借鉴）。
+- 账户继续用 Supabase Auth（手机号/密码），搭子与小米 Edge Function 不动。
+- 迁移完成后把 `account_items` 设为只读并保留，用于回滚与核对；**旧客户端（现网页/旧 APK）在切换期仍可读写旧 RPC**，直到新客户端全量铺开后再下线。
+
+**备选（不推荐）**：直接运行 openGym Node API。需要额外服务器与运维、passkey/密码体系重建、Supabase 现有账户与云数据整体搬迁，且与「不新增服务器成本」的现状冲突。
+
+### 5.3 账户与数据隔离
+- 账号模式：1 账户 = 1 人 = 1 文档；服务端强制 `auth.uid()`，客户端提交的 owner 一律忽略（沿用 Easy Pro 现有契约）。
+- 本机模式：无账户，多档案本地切换；每个档案未来可「认领」为独立账户。
+
+---
+
+## 6. 历史数据迁移方案
+
+### 6.1 迁移对象
+| Easy Pro（schema 1） | openGym 目标 | 规则 |
+|---|---|---|
+| `profiles[]` | 本机档案（`gym_state_v1:<profileId>`） | 保留原 `profileId`，**不改写**（服务端要求 profileId = 账户 UUID 或 `legacy_profile_id`） |
+| `sets[]`（每组一行：id/profileId/day/movementId/equipmentId/mode/weight/reps/rir/note/updatedAt） | `workouts[].entries[].sets[]` | 按 (profile, day) 聚合成一次训练；动作按顺序成 entry；**保留原 set id** 以便核对 |
+| 计重语义 `mode`（total/plates/dumbbell/assisted/bar/body） | openGym 的**总重量**语义 + `dbLoad`/assisted/bodyweight | **必须显式换算并可逆**：plates → 杠铃重量 + 2×每边；dumbbell → 每只×2 或写入 `dbLoad`；assisted → 助力重量；body → 自重。迁移报告必须逐条列出换算结果，任何无法确定的记录标记为待人工确认，**不得猜测** |
+| `movements[]` | 目录动作 id 或 `customEx[]` | 建立 Easy Pro 动作名 → openGym 动作 id 的映射表；无法映射的进 `customEx` 并保留原名 |
+| `plans[]` | `routines[]` + `week{}` | 保留计划版本语义；历史计划版本另存，不覆盖当前计划 |
+| `bodyStats[]` | `bodyweight[]` + `measurements[]` + 小米扩展字段 | 未知值保持 null/缺省，**零只在明确已知时写入** |
+| `sports[]`/`activities[]` | `workouts[]`（cardio/其他运动） | 保留日期与归属 |
+| 场馆与器械（`venue:<venue>:<equipment>`、`easy-pro-convenience-v1`） | `equipProfiles[]` + `gymMaps` | 器械 id 保持稳定身份；地图坐标需人工/工具补齐 |
+| 回收站/墓碑 | `S.deleted` | 墓碑原样保留，不合并、不删除 |
+| 待同步队列 `gym-map-sync-queue-v1` | openGym 的 dirty/pending 标记 | **不得重放队列、不得导入云端序号**；只作为核对证据 |
+
+### 6.2 迁移工具与演练
+1. 独立命令行工具（Node），输入：Easy Pro 备份 JSON / localStorage 导出 / Supabase 导出；输出：openGym 状态文档 + 迁移报告。
+2. 报告必须包含：记录数量、字段映射、日期范围、**校验值**（条数、id 集合哈希、重量/次数合计）、未映射项清单、语义换算清单。
+3. 先在**生产数据副本**上演练（只读导出 → 转换 → 校验 → 回滚验证），不触碰生产写入。
+4. 双写/回滚：迁移后保留原 Easy Pro 数据与旧表只读访问；新客户端出现异常时可切回旧版本，**代码回滚不回滚数据**。
+
+---
+
+## 7. Android 覆盖升级方案（必须真机验证）
+
+| 项 | 旧壳（Easy Pro） | 新壳（必须改成） |
+|---|---|---|
+| 包名 | `io.github.h1509426121pixel.easypro`（`config.xml:2`） | Capacitor `appId` 与 `applicationId` 改为同一包名 |
+| 版本 | versionCode 30103 / 3.1.3 | versionCode **必须 > 30103** |
+| 签名 | 原正式密钥（GitHub 环境 `android-signing` secrets，仓库内无 keystore） | 使用**同一把原密钥**，否则无法覆盖安装 |
+| 页面来源 | `https://h1509426121-pixel.github.io/gym-map/`（`config.xml:5`） | `server.hostname = h1509426121-pixel.github.io` + `androidScheme = https`，使 origin 与旧壳一致 |
+| 旧 Service Worker | 旧应用在该 origin 注册过 `dist/sw.js` | 首次启动必须 **unregister 全部 SW + 清空 CacheStorage** 后再加载新壳，否则会命中旧缓存 |
+| 本地数据 | WebView localStorage（origin `https://h1509426121-pixel.github.io`） | 同 origin ⇒ 直接可见；迁移在页面内完成 |
+| 兜底 | 旧壳有 `shouldInterceptRequest` 离线兜底 | 新壳需提供等价的离线兜底（Capacitor 本地资源） |
+| 验证 | — | **OPPO 真机**：旧 APK → 新 APK 覆盖安装、数据可见、迁移后条数一致、离线可用；模拟器不算 |
+
+风险与备选：若 origin 方案在真机上不可行，退回「隐藏 WebView 加载旧 origin 读取 localStorage → 传给新壳」的原生迁移（需一次性、只读、校验后写入）。
+
+---
+
+## 8. 旧代码淘汰清单（需逐项证明无引用后才删除）
+
+以下为**计划**淘汰项，删除前必须给出引用搜索证据（`grep`/构建/测试）：
+
+| 旧实现 | 替代 | 证明方式 |
+|---|---|---|
+| 旧三页导航与双导航残留 | 新 3 tab | 构建产物中不存在旧 tab id；视觉回归 |
+| 旧人体模型 `src/recovery-map-data.js` + `recovery-ui.js` + 旧恢复引擎 | `body-paths.js` + `EasyBodyMap` + `lib/recovery.js` | 16 个肌群 id 全部映射；恢复三态回归 |
+| 旧场馆地图 `src/map.js` + `floorplan.svg` + `equipment.json` | `gymMaps` + 场馆 JSON 导入 | 器械 id 稳定、记录关联不丢 |
+| 旧计划编辑与计划数据结构 | `routines/week/rotation` | 历史训练记录条数与 id 不变 |
+| 旧记录核心 `record-core.js`（schema 1 写入规则） | openGym 记录模型 + 迁移工具 | 迁移报告校验值一致 |
+| 旧设置页与重复入口 | 新设置二级页 | 入口清单对比，无重复 |
+| 旧 Service Worker `dist/sw.js`（手写版本化缓存） | openGym 的构建戳 SW（`scripts/sw-stamp.mjs`） | 跨版本升级与回滚回归 |
+| 旧发布脚本 `ops/release_pr.py` / `pages_release.py` | 新仓库自有发布流程 | 不触碰旧仓库 main/gh-pages |
+
+---
+
+## 9. 阶段二至五执行计划
+
+**阶段二（进行中）**：独立分支 `rebuild/opengym-base` 建立；完成 `npm ci` / `npm run build` / `VITE_DEMO=1` 构建与启动验证；跑通前端测试套件与 API 测试；记录上游版本与排除项（`UPSTREAM.md`）。
+
+**阶段三**：三导航与页面重组、设计系统替换、训练动线、场馆地图、计划导入增强、人体模型组件与三轮截图迭代、小米测量模型、搭子界面。
+
+**阶段四**：迁移工具（本地 + Supabase）、账户隔离、同步契约落到 Supabase、冲突双方版本与回收站新 ID、离线队列保护。
+
+**阶段五**：桌面/移动端回归、**OPPO 真机**、旧 APK 覆盖升级、迁移演练与校验、账户隔离与同步冲突实测。
+
+每阶段产出：实际提交、完成事项、测试结果、剩余问题。
+
+---
+
+## 10. 风险、阻塞与需要所有者决策
+
+1. **AGPL 接受度**（阻塞级）：新 Easy Pro 将整体 AGPL。若不接受，必须放弃「以 openGym 为底座」，改为只借鉴设计并自行实现（成本高一个量级）。
+2. **服务端统一架构**（阻塞级）：建议「Supabase 上实现 openGym 文档同步契约」。需要所有者确认后再动生产；在此之前只做本地与分支内工作。
+3. **动作媒体**：Easy Pro 将没有动作图片/动画。若产品必须有，需要向 gymvisual.com 单独采购授权（预算与法务问题）。
+4. **origin 迁移**：Android 覆盖升级依赖「同 origin + 清理旧 SW」，必须真机验证；这是不可回退的数据安全点。
+5. **计重语义换算**：plates/dumbbell/assisted → 总重量 的换算必须逐条可核对，任何不确定记录不得自动写入。
+6. **本机多档案**：openGym 单文档模型需要扩展为按档案分键，改动面涉及 store 持久化、镜像文件与同步入口。
+7. **冲突语义**：openGym 自动字段合并与 Easy Pro「保留双方版本」冲突，需要新增真冲突检测与界面。
+8. **未完成**：openGym 前端全量测试仍在运行中（`npm test`），结果出来后再更新本文件的测试结论。
