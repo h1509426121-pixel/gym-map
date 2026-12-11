@@ -5,8 +5,10 @@ import EmbeddedPostgres from 'embedded-postgres';
 import {mkdtemp,rm,readFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+// Postgres refuses to run as root; embedded-postgres can create a user for that case only.
+const createPostgresUser=typeof process.getuid==='function'&&process.getuid()===0;
 const DIR=await mkdtemp(join(tmpdir(),'easy-pro-health-db-'));
-const db=new EmbeddedPostgres({databaseDir:DIR,user:'postgres',password:'postgres',port:54400+Math.floor(Math.random()*500),persistent:false,onLog:()=>{},onError:()=>{}});
+const db=new EmbeddedPostgres({databaseDir:DIR,user:'postgres',password:'postgres',port:54400+Math.floor(Math.random()*500),persistent:false,createPostgresUser,onLog:()=>{},onError:()=>{}});
 let client,failed=0;
 const check=(n,ok,d='')=>{console.log((ok?'PASS  ':'FAIL  ')+n+(ok?'':' :: '+d));if(!ok)failed++;};
 const HE='00000000-0000-4000-8000-000000000001',YU='00000000-0000-4000-8000-000000000002';
@@ -57,7 +59,7 @@ try{
           coalesce(r->>'source','xiaomi_scale'),
           (r->>'weight_kg')::numeric,(r->>'bmi')::numeric,(r->>'body_fat_pct')::numeric,
           (r->>'muscle_rate_pct')::numeric,(r->>'muscle_mass_kg')::numeric,
-          (r->>'skeletal_muscle_kg')::numeric,(r->>'bone_mass_kg')::numeric,
+          (r->>'skeletal_muscle_mass_kg')::numeric,(r->>'bone_mass_kg')::numeric,
           (r->>'visceral_fat_level')::numeric,(r->>'basal_metabolism_kcal')::int,
           (r->>'body_score')::numeric,(r->>'whr')::numeric)
         on conflict(owner_id,source,measured_at) do update set
@@ -101,8 +103,8 @@ try{
     end $$;
     grant execute on function public.health_upsert_body(jsonb),public.health_upsert_daily(jsonb) to health_ingest_he,health_ingest_yu;`);
 
-  const raw=JSON.parse(await readFile(process.env.HEALTH_JSON,'utf8'));
-  const body=raw.body.filter(r=>r.measured_at!=null).map(r=>({measured_at:new Date(Number(r.measured_at)*1000).toISOString(),source:'xiaomi_scale',weight_kg:r.weight_kg,bmi:r.bmi,body_fat_pct:r.body_fat_pct,muscle_rate_pct:r.muscle_rate_pct,muscle_mass_kg:r.muscle_mass_kg,skeletal_muscle_kg:r.skeletal_muscle_kg,bone_mass_kg:r.bone_mass_kg,visceral_fat_level:r.visceral_fat_level,basal_metabolism_kcal:r.basal_metabolism_kcal,body_score:r.body_score,whr:r.whr}));
+  const raw=JSON.parse(await readFile(process.env.HEALTH_JSON??new URL('./fixtures/health-sample.json',import.meta.url),'utf8'));
+  const body=raw.body.filter(r=>r.measured_at!=null).map(r=>({measured_at:new Date(Number(r.measured_at)*1000).toISOString(),source:'xiaomi_scale',weight_kg:r.weight_kg,bmi:r.bmi,body_fat_pct:r.body_fat_pct,muscle_rate_pct:r.muscle_rate_pct,muscle_mass_kg:r.muscle_mass_kg,skeletal_muscle_mass_kg:r.skeletal_muscle_mass_kg,bone_mass_kg:r.bone_mass_kg,visceral_fat_level:r.visceral_fat_level,basal_metabolism_kcal:r.basal_metabolism_kcal,body_score:r.body_score,whr:r.whr}));
   const daily=[...raw.sleep.map(s=>({date:s.date,source:'xiaomi_band',sleep_min:s.sleep_min,sleep_deep_min:s.sleep_deep_min,sleep_light_min:s.sleep_light_min,sleep_rem_min:s.sleep_rem_min})),...raw.heart_rate_daily.map(h=>({date:h.date,source:'xiaomi_band',resting_hr_bpm:h.resting_hr_bpm}))];
   const asRole=async(role,fn)=>{await client.query('begin');await client.query('set local role '+role);try{const r=await fn();await client.query('commit');return r;}catch(e){await client.query('rollback');throw e;}};
 

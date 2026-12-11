@@ -63,11 +63,13 @@ const expectError=async (fn,pattern)=>{
   throw new Error(`expected ${pattern} but no error was raised`);
 };
 
+// Postgres refuses to run as root; embedded-postgres can create a user for that case only.
+const createPostgresUser=typeof process.getuid==='function'&&process.getuid()===0;
 let client;
 let db;
 try{
   DIR=await mkdtemp(join(tmpdir(),'easy-pro-isolated-'));
-  db=new EmbeddedPostgres({databaseDir:DIR,user:'postgres',password:'postgres',port:54331+Math.floor(Math.random()*2000),persistent:false,onLog:()=>{},onError:()=>{}});
+  db=new EmbeddedPostgres({databaseDir:DIR,user:'postgres',password:'postgres',port:54331+Math.floor(Math.random()*2000),persistent:false,createPostgresUser,onLog:()=>{},onError:()=>{}});
   await db.initialise();
   await db.start();
   client=db.getPgClient();
