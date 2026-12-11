@@ -29,7 +29,7 @@
       if(!residentIds.length&&profileId&&activeIds.has(profileId))residentIds.push(profileId);
       for(const id of [...recentPeople,...profiles.map(p=>p.id)])if(residentIds.length<2&&activeIds.has(id)&&!residentIds.includes(id))residentIds.push(id);
       if(profileId&&activeIds.has(profileId)&&!residentIds.includes(profileId))residentIds[Math.min(1,residentIds.length)]=profileId;
-      const locked = accountMode();
+      const locked = accountActive();
       const signature = JSON.stringify([profileId, viewingArchived, residentIds, profiles.map(p => [p.id,p.name]), locked]);
       if (controls.profile.dataset.signature === signature) return;
       controls.profile.dataset.signature = signature;
@@ -52,7 +52,7 @@
       viewingArchived = false;
       profileId = id;
       recentPeople=[id,...recentPeople.filter(x=>x!==id)].slice(0,30);writeConvenience('recent-people',recentPeople);
-      try { localStorage.setItem(profileKey, id); } catch { /* Selection still works in this page. */ }
+      try { localStorage.setItem(scoped(profileKey), id); } catch { /* Selection still works in this page. */ }
     }
 
     function profileHasHistory(source, id) {

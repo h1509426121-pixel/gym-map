@@ -5689,6 +5689,9 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     let healthMode = 'manual', preferDevice = false;
     const actor = () => person()?.id || '';
     const accountMode = () => Boolean(window.EasyAccountScope?.enabled);
+    // Only a verified, active account uses the account paths; local mode keeps
+    // the historical device binding and storage.
+    const accountActive = () => Boolean(window.EasyAccountScope?.account);
     const accountCurrent = () => window.EasyAccountAccess?.current() ?? null;
     const emptyHealth = () => ({ body: [], daily: [], lastSyncAt: null });
     const hasRecords = () => Boolean(healthData.body.length || healthData.daily.length);
@@ -5701,7 +5704,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     let healthThemeObserver = null;
 
     function readLegacyBinding() {
-      if (accountMode()) return null;
+      if (accountActive()) return null;
       try {
         const owner = localStorage.getItem(scoped(healthKeys.owner));
         const password = localStorage.getItem(scoped(healthKeys.syncCode));
@@ -5850,7 +5853,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     function healthContext() {
       const profile = actor();
       if (!profile || !canRecord()) return null;
-      if (!accountMode()) return legacy?.owner === profile ? { kind:'legacy', profile } : null;
+      if (!accountActive()) return legacy?.owner === profile ? { kind:'legacy', profile } : null;
       const account = accountCurrent();
       if (account?.owner && account.owner === window.EasyAccountScope.owner && account.profileId === profile)
         return { kind:'account', profile, owner:account.owner, epoch:account.epoch };
@@ -6181,7 +6184,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     let draftDay='', draftScope, quickOwner;
     const drafts=new Map();
     function syncDraftScope() {
-      const key = accountMode() && !window.EasyAccountScope.owner ? null : scoped(draftStorage);
+      const key = window.EasyAccountScope?.locked ? null : scoped(draftStorage);
       if (key === draftScope) return;
       draftScope = key;
       drafts.clear();
@@ -6524,7 +6527,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       }
     });
     window.addEventListener('storage', event => {
-      if (!accountMode() && (event.key === null || event.key === healthKeys.syncCode || event.key === healthKeys.owner)) {
+      if (!accountActive() && (event.key === null || event.key === healthKeys.syncCode || event.key === healthKeys.owner)) {
         legacy = readLegacyBinding();
         legacyExpired = false;
         resetHealthContext(healthContext());
@@ -8847,7 +8850,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       const fmt = n => safe(n)?Math.round(n*10)/10 + '':'—';
       function load() {
         try {
-          if(accountMode()){
+          if(accountActive()){
             const projected=Object.create(null);
             for(const [id,row] of Object.entries(data._manualHealth??{})){
               if(!manualHealthRecord(id,row?.payload))throw Error();
@@ -8885,7 +8888,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       }
       async function savePart(kind,expected,value,date){
         if(!storageOk||!active||person()?.id!==active||!canRecord()){message('当前无法保存，请重新读取档案。',true);return false;}
-        if(accountMode()){
+        if(accountActive()){
           const actor=active,selectedDay=healthDate,started=window.EasyAccountScope.epoch,ops=[];
           const itemId=manualHealthId(actor,kind,date);
           const revision=data._manualHealth?.[itemId]?.seq??0;
@@ -9060,7 +9063,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
         else {
           el('day').max=localDate();el('person').textContent=person().name;
           const previous=state[active];
-          if(accountMode())state=load();
+          if(accountActive())state=load();
           const changed=JSON.stringify(previous??null)!==JSON.stringify(state[active]??null);
           if((resetDate&&healthDate!==localDate())||(healthDate===lastToday&&lastToday!==localDate())){healthDate=localDate();el('day').value=healthDate;loadDay();history();}
           else if(changed){fillSettings();restoreFields(profileDrafts.get(active));loadDay();history();}
@@ -9229,11 +9232,11 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
         return b;
       }
       el('export').addEventListener('click',()=>{if(!active||!canRecord()||!storageOk)return;const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify({version:3,profileId:active,profileName:person()?.name,profile:profile(),records:records(),library:library()},null,2)],{type:'application/json'}));a.href=url;a.download='health-'+localDate()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
-      el('import').hidden=accountMode();
-      if(accountMode())legacyBackup.querySelector('p').textContent='旧版健康备份需要先核对归属，再随账户认领导入。可导出当前训练人的健康记录。';
-      el('import').addEventListener('click',()=>{if(!accountMode())el('import-file').click();});
+      el('import').hidden=accountActive();
+      if(accountActive())legacyBackup.querySelector('p').textContent='旧版健康备份需要先核对归属，再随账户认领导入。可导出当前训练人的健康记录。';
+      el('import').addEventListener('click',()=>{if(!accountActive())el('import-file').click();});
       el('import-file').addEventListener('change',async()=>{
-        const file=el('import-file').files?.[0],id=active;el('import-file').value='';if(accountMode()||!file||!id||!canRecord())return;
+        const file=el('import-file').files?.[0],id=active;el('import-file').value='';if(accountActive()||!file||!id||!canRecord())return;
         let added=0,skipped=0;
         try{
           if(file.size>5000000)throw Error('备份超过5MB');
@@ -9256,7 +9259,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       });
       function purge(ids){
         try{
-          if(!accountMode()){
+          if(!accountActive()){
             const raw=localStorage.getItem(key);
             if(raw){const all=JSON.parse(raw);if(!all||typeof all!=='object'||Array.isArray(all))throw Error();for(const id of ids)delete all[id];localStorage.setItem(key,JSON.stringify(all));}
             for(const k of Object.keys(localStorage)){
@@ -9431,7 +9434,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       if(!residentIds.length&&profileId&&activeIds.has(profileId))residentIds.push(profileId);
       for(const id of [...recentPeople,...profiles.map(p=>p.id)])if(residentIds.length<2&&activeIds.has(id)&&!residentIds.includes(id))residentIds.push(id);
       if(profileId&&activeIds.has(profileId)&&!residentIds.includes(profileId))residentIds[Math.min(1,residentIds.length)]=profileId;
-      const locked = accountMode();
+      const locked = accountActive();
       const signature = JSON.stringify([profileId, viewingArchived, residentIds, profiles.map(p => [p.id,p.name]), locked]);
       if (controls.profile.dataset.signature === signature) return;
       controls.profile.dataset.signature = signature;
@@ -9454,7 +9457,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       viewingArchived = false;
       profileId = id;
       recentPeople=[id,...recentPeople.filter(x=>x!==id)].slice(0,30);writeConvenience('recent-people',recentPeople);
-      try { localStorage.setItem(profileKey, id); } catch { /* Selection still works in this page. */ }
+      try { localStorage.setItem(scoped(profileKey), id); } catch { /* Selection still works in this page. */ }
     }
 
     function profileHasHistory(source, id) {
@@ -15192,7 +15195,7 @@ const femaleBackPaths = [
   });}
   $('easy-recovery-sore').addEventListener('click',()=>calibrate('sore'));
   $('easy-recovery-reset').addEventListener('click',()=>calibrate('reset'));
-  model.addEventListener('change',()=>{const id=window.GymJournal.navigationState()?.profileId;if(!id)return;try{localStorage.setItem('easy-recovery-model:'+id,model.value);}catch{}refresh();});
+  model.addEventListener('change',()=>{const id=window.GymJournal.navigationState()?.profileId;if(!id)return;try{localStorage.setItem((window.EasyAccountScope?.key('easy-recovery-model:'+id))??('easy-recovery-model:'+id),model.value);}catch{}refresh();});
   journal.addEventListener('journal-context',()=>{const pane=window.GymJournal.navigationState()?.pane;if(!panel.hidden||pane==='data'||pane==='recovery')refresh();});journal.addEventListener('journal-pane',()=>{const pane=window.GymJournal.navigationState()?.pane;if(pane==='data'||pane==='recovery')refresh();});
   readEquipment();renderControls();
 })();

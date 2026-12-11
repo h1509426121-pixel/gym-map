@@ -150,6 +150,9 @@
     let healthMode = 'manual', preferDevice = false;
     const actor = () => person()?.id || '';
     const accountMode = () => Boolean(window.EasyAccountScope?.enabled);
+    // Only a verified, active account uses the account paths; local mode keeps
+    // the historical device binding and storage.
+    const accountActive = () => Boolean(window.EasyAccountScope?.account);
     const accountCurrent = () => window.EasyAccountAccess?.current() ?? null;
     const emptyHealth = () => ({ body: [], daily: [], lastSyncAt: null });
     const hasRecords = () => Boolean(healthData.body.length || healthData.daily.length);
@@ -162,7 +165,7 @@
     let healthThemeObserver = null;
 
     function readLegacyBinding() {
-      if (accountMode()) return null;
+      if (accountActive()) return null;
       try {
         const owner = localStorage.getItem(scoped(healthKeys.owner));
         const password = localStorage.getItem(scoped(healthKeys.syncCode));
@@ -311,7 +314,7 @@
     function healthContext() {
       const profile = actor();
       if (!profile || !canRecord()) return null;
-      if (!accountMode()) return legacy?.owner === profile ? { kind:'legacy', profile } : null;
+      if (!accountActive()) return legacy?.owner === profile ? { kind:'legacy', profile } : null;
       const account = accountCurrent();
       if (account?.owner && account.owner === window.EasyAccountScope.owner && account.profileId === profile)
         return { kind:'account', profile, owner:account.owner, epoch:account.epoch };
@@ -642,7 +645,7 @@
     let draftDay='', draftScope, quickOwner;
     const drafts=new Map();
     function syncDraftScope() {
-      const key = accountMode() && !window.EasyAccountScope.owner ? null : scoped(draftStorage);
+      const key = window.EasyAccountScope?.locked ? null : scoped(draftStorage);
       if (key === draftScope) return;
       draftScope = key;
       drafts.clear();
@@ -985,7 +988,7 @@
       }
     });
     window.addEventListener('storage', event => {
-      if (!accountMode() && (event.key === null || event.key === healthKeys.syncCode || event.key === healthKeys.owner)) {
+      if (!accountActive() && (event.key === null || event.key === healthKeys.syncCode || event.key === healthKeys.owner)) {
         legacy = readLegacyBinding();
         legacyExpired = false;
         resetHealthContext(healthContext());

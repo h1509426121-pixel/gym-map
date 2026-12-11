@@ -173,7 +173,7 @@
   });}
   $('easy-recovery-sore').addEventListener('click',()=>calibrate('sore'));
   $('easy-recovery-reset').addEventListener('click',()=>calibrate('reset'));
-  model.addEventListener('change',()=>{const id=window.GymJournal.navigationState()?.profileId;if(!id)return;try{localStorage.setItem('easy-recovery-model:'+id,model.value);}catch{}refresh();});
+  model.addEventListener('change',()=>{const id=window.GymJournal.navigationState()?.profileId;if(!id)return;try{localStorage.setItem((window.EasyAccountScope?.key('easy-recovery-model:'+id))??('easy-recovery-model:'+id),model.value);}catch{}refresh();});
   journal.addEventListener('journal-context',()=>{const pane=window.GymJournal.navigationState()?.pane;if(!panel.hidden||pane==='data'||pane==='recovery')refresh();});journal.addEventListener('journal-pane',()=>{const pane=window.GymJournal.navigationState()?.pane;if(pane==='data'||pane==='recovery')refresh();});
   readEquipment();renderControls();
 })();

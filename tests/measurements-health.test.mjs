@@ -153,7 +153,8 @@ test('device mode exposes all requested metrics and preserves existing legacy cr
   for(const field of ['weight_kg','body_fat_pct','skeletal_muscle_mass_kg','muscle_mass_kg','sleep_minutes','sleep_deep_minutes','sleep_light_minutes','sleep_score','resting_hr_bpm']){
     assert.ok(source.includes(field),'missing field '+field);
   }
-  assert.match(source,/if \(accountMode\(\)\) return null/);
+  // Only a verified, active account leaves the legacy device binding alone.
+  assert.match(source,/if \(accountActive\(\)\) return null/);
   assert.match(source,/localStorage\.getItem\(scoped\(healthKeys\.syncCode\)\)/);
   assert.doesNotMatch(source,/localStorage\.(?:setItem|removeItem)\(scoped\(healthKeys\.syncCode\)|measure-device-bind|measure-device-code/);
   assert.match(source,/legacy\?\.owner === profile/);
