@@ -3013,6 +3013,16 @@ button { display: inline-block; width: auto; }
   .easy-recovery-row-main { gap: 8px; }
 }
 html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal; }
+
+/* Dialogs open with one short motion. Closing stays instant because the native
+   dialog API has no transition hook, and reduced motion removes the entry. */
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] { animation: ep-dialog-enter var(--ep-duration-sheet, 300ms) var(--ep-ease-enter, cubic-bezier(.32,.72,0,1)) both; }
+}
+@keyframes ep-dialog-enter {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
   </style>
 </head>
 <body>
@@ -5528,6 +5538,11 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     window.EasyInteraction.animate(element,[{ transform: from, opacity: .85 }, { transform: 'none', opacity: 1 }],window.EasyInteraction.motion('navigation'));
   }
 
+  let lastSwipeAt = 0;
+  // True while a committed swipe is still settling, so a pane switch does not
+  // start a second motion on top of the gesture.
+  function swiping() { return Date.now() - lastSwipeAt < 500; }
+
   function attachSwipe(target, {
     surface = target,
     ySurface = surface,
@@ -5540,6 +5555,30 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     if (!target) return;
     let swipe = null;
     let suppressClick = false;
+    const resetSurface = () => {
+      surface.style.transition = '';
+      surface.style.transform = '';
+      surface.style.willChange = '';
+      surface.style.userSelect = '';
+      ySurface.style.transition = '';
+      ySurface.style.transform = '';
+    };
+    // One continuous motion: the surface settles from exactly where the gesture
+    // left it, so nothing snaps back before the new page appears.
+    const settleSurface = () => {
+      if (!window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches) { resetSurface(); return; }
+      const from = surface.style.transform || 'none';
+      const duration = window.EasyInteraction?.motion?.('navigation') ?? 240;
+      surface.style.transition = 'none';
+      surface.style.transform = from;
+      void surface.offsetWidth;
+      surface.style.transition = `transform ${duration}ms cubic-bezier(.2,.8,.2,1)`;
+      surface.style.transform = '';
+      let done = false;
+      const finish = () => { if (done) return; done = true; surface.removeEventListener('transitionend', finish); resetSurface(); };
+      surface.addEventListener('transitionend', finish);
+      setTimeout(finish, duration + 200);
+    };
     target.addEventListener('click', event => {
       if (!suppressClick) return;
       suppressClick = false;
@@ -5578,6 +5617,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       swipe.dy = dy;
       if (swipe.locked === 'x') {
         const active = !canHorizontal || canHorizontal(dx);
+        surface.style.willChange = 'transform';
         surface.style.transition = 'none';
         surface.style.transform = `translateX(${Math.round(dx * (active ? 0.45 : 0.2))}px)`;
       } else {
@@ -5589,24 +5629,25 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       if (!swipe || event.pointerId !== swipe.id) return;
       const { dx, dy, locked } = swipe;
       swipe = null;
-      surface.style.transition = '';
-      surface.style.transform = '';
       surface.style.userSelect = '';
-      ySurface.style.transition = '';
-      ySurface.style.transform = '';
-      if (!locked || event.type==='pointercancel') return;
+      if (!locked || event.type==='pointercancel') { resetSurface(); return; }
       // The callback may activate a control through the same click path; suppress only the browser's own
       // follow-up click from this touch, never the navigation this gesture just decided.
       const threshold = Math.min(72, Math.max(40, target.clientWidth * 0.16));
       const verticalThreshold = Math.min(88, Math.max(52, ySurface.clientHeight * 0.2));
       const suppress=()=>{suppressClick = true;setTimeout(() => { suppressClick = false; }, 60);};
       if (locked === 'x') {
-        if(canHorizontal&&!canHorizontal(dx))return;
-        if (dx <= -threshold) { onHorizontal(1); suppress(); }
-        else if (dx >= threshold) { onHorizontal(-1); suppress(); }
-      } else if (locked === 'y') {
-        if (dy >= verticalThreshold) { onVertical(); suppress(); }
+        if(canHorizontal&&!canHorizontal(dx)){settleSurface();return;}
+        const direction = dx <= -threshold ? 1 : dx >= threshold ? -1 : 0;
+        if (!direction) { settleSurface(); return; }
+        lastSwipeAt = Date.now();
+        onHorizontal(direction);
+        suppress();
+        settleSurface();
+        return;
       }
+      if (dy >= verticalThreshold) { onVertical(); suppress(); }
+      resetSurface();
     };
     window.addEventListener('pointerup', finishSwipe);
     window.addEventListener('pointercancel', finishSwipe);
@@ -5614,7 +5655,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     window.addEventListener('blur',()=>{if(swipe)finishSwipe({pointerId:swipe.id,type:'pointercancel'});});document.addEventListener('visibilitychange',()=>{if(document.hidden&&swipe)finishSwipe({pointerId:swipe.id,type:'pointercancel'});});
   }
 
-  window.GymCatalog = { displayName, annotate, labelSvg, labelFloor, categoryNames, movements, location, attachSwipe, animateSlide };
+  window.GymCatalog = { displayName, annotate, labelSvg, labelFloor, categoryNames, movements, location, attachSwipe, animateSlide, swiping };
 })();
   </script>
   <script>
@@ -10675,6 +10716,11 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
         const target=panel==='recovery-dialog'?document.getElementById('easy-recovery-dialog'):get(panel);
         if(target)target.hidden=pane!==key;
       }
+      // A tap switches the pane without a gesture, so it gets one short fade
+      // instead of an instant cut. A committed swipe already carries its own motion.
+      if(!window.GymCatalog?.swiping?.()&&window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches){
+        try{window.EasyInteraction.animate(element,[{opacity:.82},{opacity:1}],window.EasyInteraction.motion('state'));}catch{}
+      }
       updateDock();
       const key=positionKey(),pos=viewPositions.get(key)||0;requestAnimationFrame(()=>{if(positionKey()===key)scroll.scrollTop=pos;});
       // Every explicit entry into nutrition starts on today. Historical
@@ -13573,7 +13619,8 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
   const PAGE_ORDER=['view-recovery','easy-training-today','view-plan','view-data'];
   // Surfaces that own their own horizontal gesture, plus the navigation bars themselves. The week-plan
   // card pages its own dates; the header and the rest of the page stay a wide global navigation area.
-  const LOCAL_GESTURES='#map,.journal-calendar,.journal-history-day,.journal-card-head,.health-date-line,.journal-trend-content,.measure-chart,.plan-day-card,input,textarea,select,[contenteditable="true"]';
+  // The map detail sheet owns its own drag as well, so the global swipe never steals it.
+  const LOCAL_GESTURES='#map,.details-heading,.details-sheet,.journal-calendar,.journal-history-day,.journal-card-head,.health-date-line,.journal-trend-content,.measure-chart,.plan-day-card,input,textarea,select,[contenteditable="true"]';
   const NAV_BARS='.view-switch,.easy-training-tabs,.easy-header-actions';
   function pageIndex(){
     const nav=currentNavigation();
@@ -13595,8 +13642,9 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     canHorizontal:dx=>Boolean(gestureOwner(dx<0?1:-1)),
     onHorizontal:delta=>{
       const owner=gestureOwner(delta);if(!owner)return;
+      // The gesture itself now carries the motion; a second slide on top of it
+      // is what made the old transition read as a snap back and a re-entry.
       byId(PAGE_ORDER[pageIndex()+delta]).click();
-      GymCatalog.animateSlide?.(journal,delta);
     }
   });
   byId('view-plan').addEventListener('click',()=>{picker.clearDay();setView(true,undefined,undefined,undefined,'plan');});

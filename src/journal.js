@@ -1298,6 +1298,11 @@
         const target=panel==='recovery-dialog'?document.getElementById('easy-recovery-dialog'):get(panel);
         if(target)target.hidden=pane!==key;
       }
+      // A tap switches the pane without a gesture, so it gets one short fade
+      // instead of an instant cut. A committed swipe already carries its own motion.
+      if(!window.GymCatalog?.swiping?.()&&window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches){
+        try{window.EasyInteraction.animate(element,[{opacity:.82},{opacity:1}],window.EasyInteraction.motion('state'));}catch{}
+      }
       updateDock();
       const key=positionKey(),pos=viewPositions.get(key)||0;requestAnimationFrame(()=>{if(positionKey()===key)scroll.scrollTop=pos;});
       // Every explicit entry into nutrition starts on today. Historical

@@ -150,6 +150,11 @@
     window.EasyInteraction.animate(element,[{ transform: from, opacity: .85 }, { transform: 'none', opacity: 1 }],window.EasyInteraction.motion('navigation'));
   }
 
+  let lastSwipeAt = 0;
+  // True while a committed swipe is still settling, so a pane switch does not
+  // start a second motion on top of the gesture.
+  function swiping() { return Date.now() - lastSwipeAt < 500; }
+
   function attachSwipe(target, {
     surface = target,
     ySurface = surface,
@@ -162,6 +167,30 @@
     if (!target) return;
     let swipe = null;
     let suppressClick = false;
+    const resetSurface = () => {
+      surface.style.transition = '';
+      surface.style.transform = '';
+      surface.style.willChange = '';
+      surface.style.userSelect = '';
+      ySurface.style.transition = '';
+      ySurface.style.transform = '';
+    };
+    // One continuous motion: the surface settles from exactly where the gesture
+    // left it, so nothing snaps back before the new page appears.
+    const settleSurface = () => {
+      if (!window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches) { resetSurface(); return; }
+      const from = surface.style.transform || 'none';
+      const duration = window.EasyInteraction?.motion?.('navigation') ?? 240;
+      surface.style.transition = 'none';
+      surface.style.transform = from;
+      void surface.offsetWidth;
+      surface.style.transition = `transform ${duration}ms cubic-bezier(.2,.8,.2,1)`;
+      surface.style.transform = '';
+      let done = false;
+      const finish = () => { if (done) return; done = true; surface.removeEventListener('transitionend', finish); resetSurface(); };
+      surface.addEventListener('transitionend', finish);
+      setTimeout(finish, duration + 200);
+    };
     target.addEventListener('click', event => {
       if (!suppressClick) return;
       suppressClick = false;
@@ -200,6 +229,7 @@
       swipe.dy = dy;
       if (swipe.locked === 'x') {
         const active = !canHorizontal || canHorizontal(dx);
+        surface.style.willChange = 'transform';
         surface.style.transition = 'none';
         surface.style.transform = `translateX(${Math.round(dx * (active ? 0.45 : 0.2))}px)`;
       } else {
@@ -211,24 +241,25 @@
       if (!swipe || event.pointerId !== swipe.id) return;
       const { dx, dy, locked } = swipe;
       swipe = null;
-      surface.style.transition = '';
-      surface.style.transform = '';
       surface.style.userSelect = '';
-      ySurface.style.transition = '';
-      ySurface.style.transform = '';
-      if (!locked || event.type==='pointercancel') return;
+      if (!locked || event.type==='pointercancel') { resetSurface(); return; }
       // The callback may activate a control through the same click path; suppress only the browser's own
       // follow-up click from this touch, never the navigation this gesture just decided.
       const threshold = Math.min(72, Math.max(40, target.clientWidth * 0.16));
       const verticalThreshold = Math.min(88, Math.max(52, ySurface.clientHeight * 0.2));
       const suppress=()=>{suppressClick = true;setTimeout(() => { suppressClick = false; }, 60);};
       if (locked === 'x') {
-        if(canHorizontal&&!canHorizontal(dx))return;
-        if (dx <= -threshold) { onHorizontal(1); suppress(); }
-        else if (dx >= threshold) { onHorizontal(-1); suppress(); }
-      } else if (locked === 'y') {
-        if (dy >= verticalThreshold) { onVertical(); suppress(); }
+        if(canHorizontal&&!canHorizontal(dx)){settleSurface();return;}
+        const direction = dx <= -threshold ? 1 : dx >= threshold ? -1 : 0;
+        if (!direction) { settleSurface(); return; }
+        lastSwipeAt = Date.now();
+        onHorizontal(direction);
+        suppress();
+        settleSurface();
+        return;
       }
+      if (dy >= verticalThreshold) { onVertical(); suppress(); }
+      resetSurface();
     };
     window.addEventListener('pointerup', finishSwipe);
     window.addEventListener('pointercancel', finishSwipe);
@@ -236,5 +267,5 @@
     window.addEventListener('blur',()=>{if(swipe)finishSwipe({pointerId:swipe.id,type:'pointercancel'});});document.addEventListener('visibilitychange',()=>{if(document.hidden&&swipe)finishSwipe({pointerId:swipe.id,type:'pointercancel'});});
   }
 
-  window.GymCatalog = { displayName, annotate, labelSvg, labelFloor, categoryNames, movements, location, attachSwipe, animateSlide };
+  window.GymCatalog = { displayName, annotate, labelSvg, labelFloor, categoryNames, movements, location, attachSwipe, animateSlide, swiping };
 })();

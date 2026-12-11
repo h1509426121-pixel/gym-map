@@ -204,8 +204,35 @@ try{
     await go(id);
     await page.screenshot({path:`test-artifacts/interaction/page-${name}-390.png`});
   }
+  // 10. Rapid switching: fast consecutive gestures and taps each land exactly once.
+  await go('#view-journal');
+  await swipe(await neutralPoint(),{dx:-220,steps:4});
+  await swipe(await centre('#easy-page-title'),{dx:-220,steps:4});
+  await swipe(await centre('#easy-page-title'),{dx:-220,steps:4});
+  await settle('data');
+  assert.equal(await pane(),'data','three fast swipes move exactly three pages');
+  await page.locator('#view-recovery').click();
+  await page.locator('#view-journal').click();
+  await page.locator('#view-data').click();
+  await page.locator('#view-journal').click();
+  await settle('log');
+  assert.equal(await pane(),'log','rapid taps end on the last requested page');
+  // 11. The map owns its own drag, and the hardware back path uses the same hierarchy.
+  await page.locator('#view-map').click();
+  await page.waitForFunction(()=>document.getElementById('journal').hidden===true);
+  const mapBox=await page.locator('#map').boundingBox();
+  assert.ok(mapBox,'the map must be visible');
+  await swipe({x:mapBox.x+mapBox.width/2,y:mapBox.y+mapBox.height/2},{dx:-200});
+  assert.equal(await page.evaluate(()=>document.getElementById('journal').hidden),true,'a map drag must not leave the map');
+  await page.evaluate(()=>document.dispatchEvent(new Event('backbutton')));
+  assert.equal(await page.evaluate(()=>document.getElementById('journal').hidden),false,'the hardware back path returns from the map');
+  await go('#view-plan');
+  await page.evaluate(()=>document.dispatchEvent(new Event('backbutton')));
+  await settle('log');
+  assert.equal(await pane(),'log','the hardware back path returns the week plan to today');
+
   assert.deepEqual(errors,[],'no script error during the interaction run');
-  console.log('Interaction regression passed: continuous swipe sequence, plan date paging, gesture ownership, cancel, back hierarchy and person menu.');
+  console.log('Interaction regression passed: continuous swipe sequence, plan date paging, gesture ownership, cancel, back hierarchy, rapid switching, map ownership and person menu.');
 }finally{
   await browser?.close();
   server.kill();

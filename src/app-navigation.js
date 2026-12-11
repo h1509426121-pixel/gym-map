@@ -76,7 +76,8 @@
   const PAGE_ORDER=['view-recovery','easy-training-today','view-plan','view-data'];
   // Surfaces that own their own horizontal gesture, plus the navigation bars themselves. The week-plan
   // card pages its own dates; the header and the rest of the page stay a wide global navigation area.
-  const LOCAL_GESTURES='#map,.journal-calendar,.journal-history-day,.journal-card-head,.health-date-line,.journal-trend-content,.measure-chart,.plan-day-card,input,textarea,select,[contenteditable="true"]';
+  // The map detail sheet owns its own drag as well, so the global swipe never steals it.
+  const LOCAL_GESTURES='#map,.details-heading,.details-sheet,.journal-calendar,.journal-history-day,.journal-card-head,.health-date-line,.journal-trend-content,.measure-chart,.plan-day-card,input,textarea,select,[contenteditable="true"]';
   const NAV_BARS='.view-switch,.easy-training-tabs,.easy-header-actions';
   function pageIndex(){
     const nav=currentNavigation();
@@ -98,8 +99,9 @@
     canHorizontal:dx=>Boolean(gestureOwner(dx<0?1:-1)),
     onHorizontal:delta=>{
       const owner=gestureOwner(delta);if(!owner)return;
+      // The gesture itself now carries the motion; a second slide on top of it
+      // is what made the old transition read as a snap back and a re-entry.
       byId(PAGE_ORDER[pageIndex()+delta]).click();
-      GymCatalog.animateSlide?.(journal,delta);
     }
   });
   byId('view-plan').addEventListener('click',()=>{picker.clearDay();setView(true,undefined,undefined,undefined,'plan');});
