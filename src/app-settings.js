@@ -86,7 +86,7 @@
     if(!r.ok)throw Error('manifest');
     const info=await r.json();
     if(info.version!==target||info.schema!==1||info.sha256!==hash||!/^[a-f0-9]{64}$/.test(hash))throw Error('manifest');
-    const res=await fetch(noCacheUrl('index.html'),{cache:'no-store',signal:AbortSignal.timeout(25000)});
+    const res=await fetch(noCacheUrl('index.html'),{cache:'no-store',signal:AbortSignal.timeout(60000)});
     if(!res.ok)throw Error('page');
     const bytes=await res.arrayBuffer();
     const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');

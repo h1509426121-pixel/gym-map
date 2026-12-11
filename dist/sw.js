@@ -1,5 +1,5 @@
 // Static shell only. Never cache personal data or API requests.
-const VERSION='3.9.0',PREFIX='easy-pro-shell-',CACHE=PREFIX+VERSION,META='easy-pro-recovery-v1';
+const VERSION='3.9.1',PREFIX='easy-pro-shell-',CACHE=PREFIX+VERSION,META='easy-pro-recovery-v1';
 const ROOT=new URL('./',self.registration.scope),SHELL=new URL('index.html',ROOT).href,STATE=new URL('_ep-state',ROOT).href;
 const ASSETS=['manifest.webmanifest','gym-icon-192.svg','gym-icon-512.svg'].map(p=>new URL(p,ROOT).href);
 const valid=v=>typeof v==='string'&&/^\d+\.\d+\.\d+$/.test(v);
@@ -22,7 +22,7 @@ async function download(v){
   const info=await m.json();if(info.version!==v||info.schema!==1)throw Error('manifest version');
   const existing=await cached(v);
   if(existing&&await checked(existing,v,info.sha256))return existing;
-  const r=await fetch(fresh('index.html'),{cache:'no-store',signal:AbortSignal.timeout(25000)});
+  const r=await fetch(fresh('index.html'),{cache:'no-store',signal:AbortSignal.timeout(60000)});
   if(!await checked(r,v,info.sha256))throw Error('integrity');
   await (await caches.open(PREFIX+v)).put(SHELL,r.clone());return r;
 }
