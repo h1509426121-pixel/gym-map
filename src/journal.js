@@ -2492,6 +2492,40 @@
       await cache.pull();
       if (window.EasyAccountScope?.stale(started)) throw new JournalError('账户已切换，本次同步已取消。');
       await mergeAccountState(cache);
+      // This device's pre-account body records enter the account once; the
+      // account-scoped marker keeps the migration idempotent.
+      if (!localStorage.getItem(scoped(measurementsMigratedKey))) await backfillAccountLegacyMeasurements(cache);
+    }
+    // Only a profile that already belongs to the verified account is migrated:
+    // nothing is inferred from a name, and an untouched copy stays in the
+    // account scope for a later audit.
+    async function backfillAccountLegacyMeasurements(cache){
+      if(localStorage.getItem(scoped(measurementsMigratedKey)))return;
+      const raw=localStorage.getItem(measurementsKey);
+      if(raw===null){localStorage.setItem(scoped(measurementsMigratedKey),'1');return;}
+      let rows;try{rows=JSON.parse(raw);}catch{throw new JournalError('旧身体记录格式异常，原数据已保留。');}
+      if(!Array.isArray(rows))throw new JournalError('旧身体记录格式异常，原数据已保留。');
+      if(localStorage.getItem(scoped(legacyBackupKey))===null)localStorage.setItem(scoped(legacyBackupKey),raw);
+      const state=await cache.read();
+      const known=new Set(Object.values(state.rows).filter(row=>row.kind==='activity').map(row=>row.item_id));
+      let migrated=0;
+      await withStorageLock(cache,() => {
+        if(localStorage.getItem(scoped(measurementsMigratedKey)))return;
+        const next=readData(aliases),before=snapshotItems(next);
+        for(const item of rows){
+          if(!item?.profileId||!/^\d{4}-\d{2}-\d{2}$/.test(item.day??''))continue;
+          if(!next.profiles.some(p=>p.id===item.profileId))continue;
+          const id=`body:${item.profileId}:${item.day}`;
+          if(known.has(id)||next.bodyStats.some(e=>e.profileId===item.profileId&&e.day===item.day))continue;
+          const entry={entryType:'body',id,profileId:item.profileId,day:item.day,updatedAt:newId()};
+          for(const k of bodyKeys)entry[k]=Number.isFinite(item[k])&&item[k]>0?item[k]:null;
+          if(bodyKeys.some(k=>entry[k]!=null)){next.bodyStats.push(entry);migrated++;}
+        }
+        if(migrated){commitLocal(next,diffSnapshots(before,snapshotItems(next)));data=next;}
+        localStorage.setItem(scoped(measurementsMigratedKey),'1');
+      });
+      requireCurrentCache(cache);
+      if(migrated){mirrorMeasurements(data,true);render();void syncNow();}
     }
 
     function preserveLegacyMeasurements(){
