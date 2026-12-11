@@ -707,14 +707,24 @@
     peopleDialog.className='journal-picker easy-person-picker';
     peopleDialog.id='journal-person-switcher';
     peopleDialog.setAttribute('aria-label','切换训练人');
-    peopleDialog.innerHTML='<div class="journal-picker-head"><h2>训练人</h2><button type="button" class="ep-icon-button" data-close-people aria-label="关闭">@@icon:x:action@@</button></div><div id="journal-person-list" class="easy-person-list"></div><button type="button" class="ep-text-action" data-manage-people>管理训练人</button>';
+    peopleDialog.innerHTML='<div class="journal-picker-head"><h2>切换训练人</h2><button type="button" class="ep-icon-button" data-close-people aria-label="关闭">@@icon:x:action@@</button></div><div id="journal-person-list" class="easy-person-list"></div><button type="button" class="ep-person-manage" data-manage-people><span>管理训练人</span>@@icon:chevron-right:action@@</button>';
     document.body.append(peopleDialog);
     let residentIds=[],recentPeople=[];try{const saved=readConvenience()['recent-people'];if(Array.isArray(saved))recentPeople=saved.filter(v=>typeof v==='string').slice(0,30);}catch{}
     function showPeople(){if(savingSet||savingSport||pendingCount)return;renderPeopleList();if(!peopleDialog.open)peopleDialog.showModal();}
     function renderPeopleList(){
       const list=get('person-list');list.replaceChildren();
       const profiles=activeProfiles();
-      for(const p of profiles){const button=rowButton(p.name,'choosePerson',p.id);button.setAttribute('aria-pressed',String(p.id===profileId));list.append(button);}
+      for(const p of profiles){
+        const button=document.createElement('button');
+        button.type='button';button.className='ep-person-row';button.dataset.choosePerson=p.id;
+        button.setAttribute('aria-pressed',String(p.id===profileId));
+        const identity=node('span','ep-person-identity');
+        identity.append(node('span','ep-profile-avatar',Array.from(p.name.trim())[0]||'我'),node('span','ep-person-name',p.name));
+        button.append(identity);
+        // A single check mark marks the current person; no large highlighted row.
+        if(p.id===profileId)button.append(window.EasyIcons.node('check','action'));
+        list.append(button);
+      }
     }
     peopleDialog.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-close-people'))peopleDialog.close();else if(b.hasAttribute('data-manage-people')){peopleDialog.close();get('manage-profiles').click();}else if(b.dataset.choosePerson&&(b.dataset.choosePerson===profileId||switchTrainingPerson(b.dataset.choosePerson)))peopleDialog.close();});
     // One interaction for the trainee entry: the avatar always opens the same list.

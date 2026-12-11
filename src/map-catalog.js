@@ -217,16 +217,17 @@
       ySurface.style.transition = '';
       ySurface.style.transform = '';
       if (!locked || event.type==='pointercancel') return;
-      suppressClick = true;
-      setTimeout(() => { suppressClick = false; }, 60);
+      // The callback may activate a control through the same click path; suppress only the browser's own
+      // follow-up click from this touch, never the navigation this gesture just decided.
+      const threshold = Math.min(72, Math.max(40, target.clientWidth * 0.16));
+      const verticalThreshold = Math.min(88, Math.max(52, ySurface.clientHeight * 0.2));
+      const suppress=()=>{suppressClick = true;setTimeout(() => { suppressClick = false; }, 60);};
       if (locked === 'x') {
-        const threshold = Math.min(72, Math.max(40, target.clientWidth * 0.16));
         if(canHorizontal&&!canHorizontal(dx))return;
-        if (dx <= -threshold) onHorizontal(1);
-        else if (dx >= threshold) onHorizontal(-1);
+        if (dx <= -threshold) { onHorizontal(1); suppress(); }
+        else if (dx >= threshold) { onHorizontal(-1); suppress(); }
       } else if (locked === 'y') {
-        const threshold = Math.min(88, Math.max(52, ySurface.clientHeight * 0.2));
-        if (dy >= threshold) onVertical();
+        if (dy >= verticalThreshold) { onVertical(); suppress(); }
       }
     };
     window.addEventListener('pointerup', finishSwipe);
