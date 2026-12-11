@@ -85,8 +85,8 @@
     const visible=view==='journal',activeRecording=visible&&pane==='log'&&Boolean(recording);
     const training=visible&&['log','plan'].includes(pane),recovery=visible&&pane==='recovery';
     const primary=training?'training':recovery?'recovery':visible?'data':'map';
-    const title=activeRecording?'训练中':visible?({log:'训练',plan:'训练',data:'数据',history:'训练历史',measurements:'身体数据',health:'健康数据',recovery:'身体'}[pane]||'训练'):'器械地图';
-    return {visible,recording:activeRecording,training,primary,title,back:!visible,selectedTab:training||!visible?'view-journal':recovery?'view-recovery':'view-data'};
+    const title=activeRecording?'训练中':visible?({log:'训练',plan:'训练',data:'数据',history:'训练历史',measurements:'身体数据',health:'健康数据',recovery:'恢复'}[pane]||'训练'):'器械地图';
+    return {visible,recording:activeRecording,training,primary,title,back:!visible};
   }
   const macroIds=['energy','protein','carb','fat'];
   const known=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0;
@@ -263,13 +263,16 @@
       if(typeof measuredAt!=='string'||!validDate(measuredAt.slice(0,10)))continue;
       const time=Date.parse(measuredAt);
       if(!Number.isFinite(time))continue;
-      const day=measuredAt.length===10?measuredAt:localDate(new Date(time));
+      // The recorded day is the date of the stored timestamp in its own offset.
+      // Re-deriving it in the viewer's timezone would let two devices attribute
+      // the same measurement to different days.
+      const day=measuredAt.slice(0,10);
       for(const key of bodyMetricKeys){
         const value=bodyMetricValue(record[key==='bodyFat'?'bodyFatPct':key]);
         const previous=latest[key];
         if(value!==null&&(!previous||day>previous.day||
           (day===previous.day&&previous.source==='device'&&time>Date.parse(previous.measuredAt))))
-          latest[key]={value,day,source:'device',measuredAt};
+          latest[key]={value,day,source:'device',measuredAt,deviceSource:record.source??null,deviceId:record.device??null};
       }
     }
     return latest;

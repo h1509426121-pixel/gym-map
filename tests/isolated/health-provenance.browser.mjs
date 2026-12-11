@@ -1,0 +1,246 @@
+// Device-data provenance regression against the real built page and the real
+// business functions. A stateful in-browser fake implements only the deployed
+// health read contract; no production project is contacted.
+//
+// Run with Playwright installed:
+//   node tests/isolated/health-provenance.browser.mjs
+import {chromium} from 'playwright';
+import {spawn} from 'node:child_process';
+
+const PORT=8795;
+const ORIGIN=`http://127.0.0.1:${PORT}`;
+const UUID=(n)=>`${String(n).repeat(8)}-0000-4000-8000-${String(n).repeat(12)}`;
+const A={id:UUID(1),phone:'+8613800000001',password:'alpha-password-1',name:'甲',legacy:'aaaaaaaa-0000-4000-8000-00000000000a'};
+const DEVICE_OWNER=UUID(7);
+const SERVER_KEY='easy-pro-account-scope:';
+const DEVICE_CACHE='easypro_health_device_snapshot_v1';
+const LEGACY_CACHE='easypro_health_cloud_cache_v1';
+
+// The newest record deliberately has no fat_mass_kg, and the same measurement
+// is delivered twice with different revisions, as a repeated import would be.
+const BODY_ROWS=[
+  {measured_at:'2026-12-11T00:30:00+08:00',source:'xiaomi_scale',source_record_id:'rec-1',device:'scale-abc',time_precision:'exact',
+    updated_at:'2026-12-11T09:00:00+00:00',weight_kg:68.6,body_fat_pct:18.3,skeletal_muscle_mass_kg:31.8,muscle_mass_kg:52.1,
+    bmi:22.4,muscle_rate_pct:44.5,bone_mass_kg:3.1,visceral_fat_level:6,basal_metabolism_kcal:1520,body_score:88,whr:0.84},
+  {measured_at:'2026-12-11T00:30:00+08:00',source:'xiaomi_scale',source_record_id:'rec-1',device:'scale-abc',time_precision:'exact',
+    updated_at:'2026-12-11T08:00:00+00:00',weight_kg:68.0,body_fat_pct:18.0,skeletal_muscle_mass_kg:31.0},
+  {measured_at:'2026-12-10T07:00:00+08:00',source:'xiaomi_scale',source_record_id:'rec-0',device:'scale-abc',time_precision:'exact',
+    updated_at:'2026-12-10T09:00:00+00:00',weight_kg:69.2,body_fat_pct:18.9,fat_mass_kg:13},
+];
+const DAILY_ROWS=[
+  {summary_date:'2026-12-10',source:'xiaomi_band',steps:8123,sleep_minutes:430,sleep_deep_minutes:90,sleep_light_minutes:300,
+    sleep_rem_minutes:40,sleep_awake_minutes:12,sleep_score:81,resting_hr_bpm:57},
+];
+const LAST_SYNC='2026-12-11T09:05:00+00:00';
+
+const tokens=new Map();
+let tokenSerial=0;
+const userOf=token=>tokens.get(token)??null;
+const authOf=req=>userOf((req.headers()['authorization']??'').replace(/^Bearer\s+/i,''));
+function json(route,status,body){
+  return route.fulfill({status,contentType:'application/json',headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'},body:JSON.stringify(body)});
+}
+function session(account){
+  const token=`access-${++tokenSerial}-${account.id}`;
+  tokens.set(token,account);
+  const now=Math.floor(Date.now()/1000);
+  return {access_token:token,token_type:'bearer',expires_in:3600,expires_at:now+3600,refresh_token:`refresh-${account.id}`,user:{id:account.id,aud:'authenticated',role:'authenticated',phone:account.phone,app_metadata:{},user_metadata:{}}};
+}
+const claimed=new Set();
+const serverRows=new Map();
+let serverSeq=0;
+function seed(kind,itemId,payload){
+  serverSeq+=1;
+  serverRows.set(`${kind}:${itemId}`,{kind,item_id:itemId,payload,deleted:false,seq:serverSeq,updated_at:new Date().toISOString()});
+}
+seed('profile',A.legacy,{id:A.legacy,name:A.name,updatedAt:'seed'});
+
+const routeFixture=async route=>{
+  const req=route.request(),url=new URL(req.url());
+  if(url.origin===ORIGIN)return route.continue();
+  if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'}});
+  const path=url.pathname;
+  if(path==='/auth/v1/token'||path==='/auth/v1/signup'){
+    let body={};try{body=JSON.parse(req.postData()||'{}');}catch{}
+    const account=body.phone===A.phone&&body.password===A.password?A:null;
+    if(!account)return json(route,400,{error:'invalid_grant',error_description:'Invalid login credentials'});
+    return json(route,200,session(account));
+  }
+  if(path==='/auth/v1/user'){
+    const account=authOf(req);
+    if(!account)return json(route,401,{message:'invalid token'});
+    return json(route,200,{id:account.id,aud:'authenticated',role:'authenticated',phone:account.phone,app_metadata:{},user_metadata:{}});
+  }
+  if(path==='/auth/v1/logout')return route.fulfill({status:204,headers:{'access-control-allow-origin':'*'}});
+  if(path==='/rest/v1/rpc/health_read')
+    return json(route,200,{ok:true,owner_id:'self',binding:'bound',health_owner_id:DEVICE_OWNER,body_measurements:BODY_ROWS,daily_summaries:DAILY_ROWS,last_sync_at:LAST_SYNC});
+  if(path.startsWith('/rest/v1/rpc/')){
+    const account=authOf(req);
+    if(!account)return json(route,401,{code:'42501',message:'invalid token'});
+    const method=path.slice('/rest/v1/rpc/'.length);
+    let body={};try{body=JSON.parse(req.postData()||'{}');}catch{}
+    if(method==='easy_v2_me')return json(route,200,{user_id:account.id,name:account.name,role:'member',legacy_profile_id:account.legacy,must_change_password:false,activation_expired:false});
+    if(method==='easy_v2_partners')return json(route,200,[]);
+    if(method==='easy_v2_legacy_upgrade'){
+      if(body.p_apply)claimed.add(account.id);
+      return json(route,200,{owner_id:account.id,...(claimed.has(account.id)?{state:'claimed',count:1}:{state:'ready',label:account.name})});
+    }
+    if(method==='easy_v2_pull'){
+      const since=Number(body.p_since)||0,limit=Number(body.p_limit)||100;
+      const items=[...serverRows.values()].filter(row=>row.seq>since).sort((a,b)=>a.seq-b.seq);
+      return json(route,200,{owner_id:account.id,server_seq:serverSeq,has_more:items.length>limit,items:items.slice(0,limit)});
+    }
+    if(method==='easy_v2_push'){
+      const applied=[];
+      for(const op of Array.isArray(body.p_ops)?body.p_ops:[]){
+        serverSeq+=1;
+        serverRows.set(`${op.kind}:${op.item_id}`,{kind:op.kind,item_id:op.item_id,payload:op.deleted?{}:op.payload,deleted:!!op.deleted,seq:serverSeq,updated_at:new Date().toISOString()});
+        applied.push({kind:op.kind,item_id:op.item_id,seq:serverSeq});
+      }
+      return json(route,200,{owner_id:account.id,applied});
+    }
+    if(method==='easy_v2_health_read')
+      return json(route,200,{ok:true,owner_id:account.id,binding:'bound',health_owner_id:DEVICE_OWNER,body_measurements:BODY_ROWS,daily_summaries:DAILY_ROWS,last_sync_at:LAST_SYNC});
+    return json(route,404,{message:'unknown rpc'});
+  }
+  return route.fulfill({status:404,body:'not found'});
+};
+
+const server=spawn('python3',['-m','http.server',String(PORT),'--bind','127.0.0.1','--directory','dist'],{stdio:'ignore'});
+const browser=await chromium.launch({headless:true});
+let failed=0;
+const check=(name,ok,detail='')=>{console.log((ok?'PASS  ':'FAIL  ')+name+(ok?'':' :: '+detail));if(!ok)failed++;};
+const waitFor=async(fn,timeout=15000)=>{const end=Date.now()+timeout;while(Date.now()<end){if(await fn())return true;await new Promise(r=>setTimeout(r,150));}return false;};
+
+const text=async(page,id)=>(await page.locator('#'+id).textContent()).trim();
+const deviceState=page=>page.evaluate(()=>window.GymJournal.deviceHealthStatus());
+const waitDevice=async(page,state)=>waitFor(async()=>(await deviceState(page))?.state===state,20000);
+const openDevicePanel=async page=>{
+  await waitDevice(page,'connected');
+  await waitFor(async()=>page.evaluate(()=>{
+    const opened=window.GymJournal.openDeviceMeasurements();
+    const panel=document.getElementById('measure-device-panel');
+    return Boolean(opened&&panel&&!panel.hidden);
+  }),10000);
+  await page.locator('#measure-device-panel').waitFor({state:'visible',timeout:10000});
+};
+async function openLegacyDevice(timezoneId){
+  const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',timezoneId});
+  await context.addInitScript(()=>{
+    // A real training profile is required: the built-in self row can never record.
+    localStorage.setItem('gym-map-training-v1',JSON.stringify({_schemaVersion:1,
+      profiles:[{id:'self',name:'我'},{id:'person-1',name:'测试人',updatedAt:'fixture'}],
+      movements:[],sets:[],activities:[],sports:[],bodyStats:[],plans:[],correctionBackups:[]}));
+    localStorage.setItem('easypro_health_owner_v1','person-1');
+    localStorage.setItem('easypro_health_sync_code_v1','x'.repeat(24));
+    // This fixture is a device that never signed in: it stays in local mode.
+    localStorage.setItem('easy-pro-account-opt-in','0');
+  });
+  await context.route('**/*',routeFixture);
+  const page=await context.newPage();
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(ORIGIN+'/');
+  await page.locator('#view-journal').waitFor({state:'visible',timeout:15000});
+  return {context,page,errors};
+}
+async function openAccountDevice(){
+  const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',timezoneId:'Asia/Shanghai'});
+  await context.route('**/*',routeFixture);
+  const page=await context.newPage();
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(ORIGIN+'/?epaccount=1&epupgrade=1');
+  await page.locator('#view-journal').waitFor({state:'visible',timeout:15000});
+  const dialog=page.locator('#easy-login-dialog');
+  await page.waitForFunction(()=>{const d=document.getElementById('easy-login-dialog'),local=document.getElementById('easy-login-local');return !d?.open||Boolean(local&&!local.disabled);},{timeout:15000});
+  if(!await dialog.evaluate(d=>d.open)){
+    await page.locator('#easy-open-settings').click();
+    await page.locator('#easy-settings-dialog').waitFor({state:'visible',timeout:15000});
+    const row=page.locator('#easy-settings-scroll [data-settings-open="account"]');
+    if(await row.isVisible())await row.click();
+    await page.locator('#easy-settings-page-account').waitFor({state:'visible',timeout:15000});
+    await page.locator('#easy-account-card [data-account-action="login"]').click();
+    await dialog.waitFor({state:'visible',timeout:15000});
+  }
+  await page.locator('#easy-login-phone').fill(A.phone.replace('+86',''));
+  await page.locator('#easy-login-password').fill(A.password);
+  await page.locator('#easy-login-submit').click();
+  if(!claimed.has(A.id)){
+    const claim=page.locator('#easy-login-claim');
+    await claim.waitFor({state:'visible',timeout:15000});
+    await claim.click();
+  }
+  const ok=await waitFor(async()=>Boolean(await page.evaluate(()=>window.EasyAccountScope?.owner??null).catch(()=>null)),15000);
+  await page.evaluate(()=>{const d=document.getElementById('easy-login-dialog');if(d.open)d.close();});
+  await page.locator('#easy-close-settings').click({timeout:2000}).catch(()=>{});
+  return {context,page,errors,ok};
+}
+
+try{
+  for(let i=0;i<40;i++){try{if((await fetch(ORIGIN+'/')).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+
+  // ---- legacy authorization, viewer in the recording timezone
+  const shanghai=await openLegacyDevice('Asia/Shanghai');
+  await openDevicePanel(shanghai.page);
+  const provenance=await text(shanghai.page,'measure-device-provenance');
+  check('provenance keeps source, device, original record id and time precision',
+    provenance.includes('小米体脂秤')&&provenance.includes('xiaomi_scale')&&provenance.includes('scale-abc')&&provenance.includes('rec-1')&&provenance.includes('exact'),provenance);
+  check('a metric the device did not provide is shown as unknown, not derived',
+    await text(shanghai.page,'measure-device-muscle')==='—'&&(await text(shanghai.page,'measure-device-missing-note')).includes('脂肪量'),
+    JSON.stringify({fat:await text(shanghai.page,'measure-device-muscle'),note:await text(shanghai.page,'measure-device-missing-note')}));
+  check('the newest revision of a repeated import is the one displayed',
+    await text(shanghai.page,'measure-device-weight')==='68.6',await text(shanghai.page,'measure-device-weight'));
+  await shanghai.page.locator('#measure-device-more > summary').click();
+  check('further device metrics are shown with their own units',
+    await text(shanghai.page,'measure-device-bmi')==='22.4'&&await text(shanghai.page,'measure-device-bone')==='3.1'&&
+    await text(shanghai.page,'measure-device-visceral')==='6'&&await text(shanghai.page,'measure-device-basal')==='1520'&&
+    await text(shanghai.page,'measure-device-muscle-mass')==='52.1'&&await text(shanghai.page,'measure-device-steps')==='8123',
+    JSON.stringify({bmi:await text(shanghai.page,'measure-device-bmi'),bone:await text(shanghai.page,'measure-device-bone'),steps:await text(shanghai.page,'measure-device-steps')}));
+  const bodyDate=await text(shanghai.page,'measure-device-body-date');
+  check('the measurement time is shown in its recorded offset',bodyDate.includes('12月11日')&&bodyDate.includes('UTC+08:00')&&!bodyDate.includes('本机时区显示为'),bodyDate);
+  const history=await shanghai.page.locator('#measure-device-history-list').textContent();
+  check('history rows keep their source and device',history.includes('小米体脂秤')&&history.includes('设备 scale-abc')&&history.includes('脂肪量 13 kg'),history.slice(0,200));
+  check('a repeated import is listed once',(history.match(/00:30/g)??[]).length===1,history.slice(0,200));
+  const legacyCache=await shanghai.page.evaluate(key=>JSON.parse(localStorage.getItem(key)||'null'),LEGACY_CACHE);
+  check('the local cache keeps provenance for later reads',
+    legacyCache?.body?.[0]?.source==='xiaomi_scale'&&legacyCache?.body?.[0]?.device==='scale-abc'&&legacyCache?.body?.[0]?.sourceRecordId==='rec-1',
+    JSON.stringify(legacyCache?.body?.[0]??null));
+
+  // ---- same data, viewer in another timezone
+  const utc=await openLegacyDevice('UTC');
+  await openDevicePanel(utc.page);
+  const utcDate=await text(utc.page,'measure-device-body-date');
+  check('the recorded day does not move with the viewer timezone',
+    utcDate.includes('12月11日')&&utcDate.includes('UTC+08:00')&&utcDate.includes('本机时区显示为 12月10日'),utcDate);
+  check('provenance is identical across viewer timezones',
+    (await text(utc.page,'measure-device-provenance'))===provenance,await text(utc.page,'measure-device-provenance'));
+
+  // ---- account authorization, two devices of one account
+  const first=await openAccountDevice();
+  check('device one signs in to the verified account',first.ok);
+  await openDevicePanel(first.page);
+  check('the account path shows the same provenance',(await text(first.page,'measure-device-provenance'))===provenance,await text(first.page,'measure-device-provenance'));
+  const snapshotKey=SERVER_KEY+A.id.toLowerCase()+':'+DEVICE_CACHE;
+  const snapshot=await first.page.evaluate(key=>JSON.parse(localStorage.getItem(key)||'null'),snapshotKey);
+  check('the account snapshot keeps the raw device payload',
+    snapshot?.payload?.body_measurements?.[0]?.source==='xiaomi_scale'&&snapshot?.payload?.body_measurements?.[0]?.device==='scale-abc',
+    JSON.stringify(snapshot?.payload?.body_measurements?.[0]??null));
+  const second=await openAccountDevice();
+  check('device two signs in to the same account',second.ok);
+  await openDevicePanel(second.page);
+  check('a second device receives the same provenance from the cloud',
+    (await text(second.page,'measure-device-provenance'))===provenance&&await text(second.page,'measure-device-weight')==='68.6',
+    JSON.stringify({provenance:await text(second.page,'measure-device-provenance'),weight:await text(second.page,'measure-device-weight')}));
+
+  check('no uncaught page errors',[...shanghai.errors,...utc.errors,...first.errors,...second.errors].length===0,
+    [...shanghai.errors,...utc.errors,...first.errors,...second.errors].join(' | '));
+}catch(error){
+  failed++;
+  console.log('FAIL  suite aborted :: '+(error?.stack||error));
+}finally{
+  await browser.close();
+  server.kill();
+}
+console.log(failed?`${failed} health provenance check(s) failed`:'all health provenance checks passed');
+process.exit(failed?1:0);

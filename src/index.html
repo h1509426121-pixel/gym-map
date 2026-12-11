@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.9.9">
+  <meta name="easy-pro-version" content="3.10.0">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -103,7 +103,7 @@ window.EasyPresentation=(()=>{
  const duration=hours=>{if(!Number.isFinite(hours)||hours<0)return '—';const minutes=Math.round(hours*60),h=Math.floor(minutes/60),m=minutes%60;return (h?h+'小时':'')+(m?m+'分钟':h?'':'0分钟');};
  function dayState({rest=false,actions=0,sets=0,sports=0}={}){
    if(actions||sets||sports)return {kind:'recorded',title:'今天的积累',detail:[actions?actions+' 个动作':'',sets?sets+' 组':'',sports?sports+' 项其他运动':''].filter(Boolean).join(' · ')};
-   return rest?{kind:'rest',title:'好好休息',detail:'恢复，也是训练的一部分。'}:{kind:'free',title:'按自己的节奏',detail:'今天想练什么，由你决定。'};
+   return rest?{kind:'rest',title:'好好休息'}:{kind:'free',title:'按自己的节奏'};
  }
  function state(node,model){const el=node('div','ep-state');el.dataset.state=model.kind;el.append(node('h2','ep-state-title',model.title));if(model.detail)el.append(node('p','ep-state-detail journal-history-meta',model.detail));return el;}
  return Object.freeze({number,quantity,groups,duration,dayState,state});
@@ -265,22 +265,16 @@ window.EasyInteraction=(()=>{
       <section id="journal" class="journal" aria-label="训练记录" hidden></section>
     </main>
     <nav class="view-switch" aria-label="主要功能">
-      <button id="view-recovery" type="button" aria-controls="journal" aria-pressed="false">@@icon:heart-pulse:nav@@<span>身体</span></button>
+      <button id="view-recovery" type="button" aria-controls="journal" aria-pressed="false">@@icon:heart-pulse:nav@@<span>恢复</span></button>
       <button id="view-journal" type="button" aria-controls="journal" aria-pressed="false">@@icon:training:nav@@<span>训练</span></button>
       <button id="view-data" type="button" aria-controls="journal" aria-pressed="false">@@icon:chart-no-axes-column-increasing:nav@@<span>数据</span></button>
     </nav>
   </div>
-  <section id="easy-recovery-dialog" class="easy-recovery-panel easy-recovery-dialog" hidden aria-label="身体状态">
+  <section id="easy-recovery-dialog" class="easy-recovery-panel easy-recovery-dialog" hidden aria-label="恢复">
     <div class="easy-recovery-scroll">
       <p id="easy-recovery-summary" class="easy-recovery-summary"></p>
       <div class="easy-recovery-map-wrap">
         <svg id="easy-recovery-map" viewBox="0 0 727 1280" role="group" aria-label="人体肌群图" preserveAspectRatio="xMidYMid meet"></svg><div id="easy-recovery-back-wrap"></div>
-      </div>
-      <div class="easy-recovery-legend" aria-label="恢复状态说明">
-        <span data-state="rest">需要休息</span>
-        <span data-state="recovering">恢复中</span>
-        <span data-state="ready">状态平稳</span>
-        <span data-state="unknown">暂无记录</span>
       </div>
       <section class="easy-recovery-detail" id="easy-recovery-detail" aria-live="polite" hidden>
         <h3 id="easy-recovery-detail-name">选择肌群</h3>
@@ -292,11 +286,7 @@ window.EasyInteraction=(()=>{
         </div>
         <p id="easy-recovery-calibration-feedback" role="status" aria-live="polite"></p>
       </section>
-      <div class="easy-recovery-list-head">
-        <strong>重点肌群</strong>
-        <span id="easy-recovery-ready-count">暂无可估算肌群</span>
-      </div>
-      <div id="easy-recovery-list" class="easy-recovery-list" role="group" aria-label="重点肌群"></div><details id="easy-recovery-other"><summary>全部肌群</summary><div id="easy-recovery-other-list" class="easy-recovery-list"></div></details>
+      <div id="easy-recovery-list" class="easy-recovery-list" role="group" aria-label="需要留意的肌群"></div><details id="easy-recovery-other"><summary>全部肌群</summary><div id="easy-recovery-other-list" class="easy-recovery-list"></div></details>
       <details class="easy-recovery-explanation"><summary>关于恢复估算</summary><p id="easy-recovery-note" role="status"></p></details>
     </div>
   </section>
@@ -441,7 +431,7 @@ window.EasyInteraction=(()=>{
         <div class="ep-list">
           <div class="easy-pref-row"><label for="easy-recovery-model">人体模型</label><select id="easy-recovery-model"><option value="male">男性</option><option value="female">女性</option></select></div>
         </div>
-        <p class="ep-group-note">只影响身体页面的肌群估算图示，按训练人分别保存。</p>
+        <p class="ep-group-note">只影响恢复页面的肌群估算图示，按训练人分别保存。</p>
       </section>
     </div>
 
@@ -458,7 +448,7 @@ window.EasyInteraction=(()=>{
       </section>
       <section class="ep-group">
         <h3 class="ep-group-label">授权说明</h3>
-        <p class="ep-group-note">登录后自动读取当前训练人获准查看的设备记录，不改写云端原始数据。</p>
+        <p class="ep-group-note">只读取当前训练人已获授权的设备记录，只读展示，不改写云端原始数据。</p>
       </section>
     </div>
 
@@ -468,8 +458,14 @@ window.EasyInteraction=(()=>{
         <div id="easy-settings-sync-host" class="ep-list ep-list-stack"></div>
       </section>
       <section class="ep-group">
+        <h3 class="ep-group-label">同步冲突</h3>
+        <div class="ep-list ep-list-stack" id="easy-conflict-host"></div>
+        <p class="ep-group-note" id="easy-conflict-status" role="status"></p>
+        <p class="ep-group-note">无法自动合并的记录会保留双方版本并暂停上传，由你决定保留哪一方；其它记录继续同步。</p>
+      </section>
+      <section class="ep-group">
         <h3 class="ep-group-label">删除记录</h3>
-        <div class="ep-list ep-list-stack"><details id="easy-trash-panel" class="ep-detail"><summary class="ep-row"><span class="ep-row-label">回收站</span><span class="ep-row-chevron">@@icon:chevron-down:detail@@</span></summary><div class="ep-detail-body"><p class="ep-group-note">仅包含本设备删除的训练组、其它运动与身体记录，保留 30 天。恢复会新建一条记录，不覆盖云端原记录。</p><div id="easy-trash-list"></div><p id="easy-trash-status" class="ep-group-note" role="status"></p></div></details></div>
+        <div class="ep-list ep-list-stack"><details id="easy-trash-panel" class="ep-detail"><summary class="ep-row"><span class="ep-row-label">回收站</span><span class="ep-row-chevron">@@icon:chevron-down:detail@@</span></summary><div class="ep-detail-body"><p class="ep-group-note">包含本设备删除的训练组、其它运动与身体记录（保留 30 天），以及账户云端已删除的记录。恢复会新建一条记录，不覆盖云端原记录；永久删除不可撤销。</p><div id="easy-trash-list"></div><p id="easy-trash-status" class="ep-group-note" role="status"></p><h4 class="ep-group-label">云端已删除</h4><div id="easy-cloud-trash-list"></div><p id="easy-cloud-trash-status" class="ep-group-note" role="status"></p></div></details></div>
       </section>
     </div>
 
@@ -511,11 +507,11 @@ window.EasyInteraction=(()=>{
     <div class="ep-settings-page" id="easy-settings-page-privacy" data-settings-page="privacy" hidden>
       <section class="ep-group">
         <h3 class="ep-group-label">数据保存位置</h3>
-        <p class="ep-group-note">训练、体测、健康与草稿默认只保存在这台设备的浏览器存储中；导出备份是唯一可带离设备的方式。</p>
+        <p class="ep-group-note">本机模式下，训练、体测、健康与草稿只保存在这台设备的浏览器存储中，导出备份是唯一可带离设备的方式。登录账户后，已同步的记录才会保存在该账户的云端；草稿与本机偏好不上传。账户功能默认关闭，未登录时不会上传任何记录。</p>
       </section>
       <section class="ep-group">
         <h3 class="ep-group-label">账户数据隔离</h3>
-        <p class="ep-group-note">每个账户使用独立的存储命名空间。退出或切换账户不会删除上一账户在本机的记录，也不会把数据写到其他账户。</p>
+        <p class="ep-group-note">每个账户使用独立的存储命名空间，账户数据的访问权限由服务端校验，不依赖前端隐藏。退出或切换账户不会删除上一账户在本机的记录，也不会把数据写到其他账户；切换账户需要重新验证目标账户密码。</p>
       </section>
       <section class="ep-group">
         <h3 class="ep-group-label">健康数据</h3>

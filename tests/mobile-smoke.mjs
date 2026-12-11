@@ -33,6 +33,8 @@ try{
   localStorage.setItem('gym-map-selected-trainee','fixture-a');
   localStorage.setItem('gym-map-sync-connected-v1','1');
   localStorage.setItem('gym-map-measurements-migrated-v1','1');
+  // This device already chose local mode, so the first-launch login page stays out of the way.
+  localStorage.setItem('easy-pro-account-local-mode','1');
  });
  const page=await context.newPage();
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -189,7 +191,11 @@ try{
  assert.match(await page.locator('.easy-recovery-stimuli').textContent(),/平板杠铃卧推.*主要刺激.*1 组/);
  await el('journal-scroll').evaluate(d=>{d.scrollTop=0;});
  await page.screenshot({path:'test-artifacts/pr85-review/recovery-360.png'});
- assert.equal(await page.locator('#easy-recovery-dialog').getByText(/小时|预计约/).count(),0);
+ // The estimate is part of the page again: it stays in the selected muscle detail and is labelled as an estimate.
+ const detailStatus=(await el('easy-recovery-detail-status').textContent())??'';
+ if(chestStatus==='状态平稳')assert.doesNotMatch(detailStatus,/预计约/,'a recovered muscle shows no countdown');
+ else assert.match(detailStatus,/预计约 \d+ 小时后恢复（估算）/,'an outstanding muscle shows the engine estimate, labelled as an estimate');
+ assert.equal(await page.locator('#easy-recovery-dialog .easy-recovery-row').getByText(/预计约/).count(),0,'list rows keep the status only');
  await el('view-data').click();
  await openSettingsPage(page,'prefs');
  await selectValue(page,'easy-recovery-model','female');
@@ -471,6 +477,9 @@ try{
  console.log('Mobile flow passed: boot, recording, default reps, per-user records, removed timer controls, week report, body, plan, health, map, navigation and overflow.');
  // Separate no-data context for offline shell verification. External requests are never allowed.
  const offline=await browser.newContext({viewport:{width:360,height:800},serviceWorkers:'allow'});
+ await offline.addInitScript(()=>{try{localStorage.setItem('easy-pro-account-opt-in','0');}catch{}});
+ // This device already chose local mode, so the first-launch login page stays out of the way.
+ await offline.addInitScript(()=>{try{if(!localStorage.getItem('easy-pro-account-local-mode'))localStorage.setItem('easy-pro-account-local-mode','1');}catch{}});
  await offline.route('**/*',route=>{const u=new URL(route.request().url());if(u.origin==='http://127.0.0.1:8764')return route.continue();if(u.pathname.endsWith('/rpc/gym_pull'))return route.fulfill({json:{items:[],server_seq:0}});return route.abort();});
  const p=await offline.newPage();await p.goto('http://127.0.0.1:8764/');
  await p.waitForFunction(()=>!!navigator.serviceWorker.controller,{},{timeout:30000});
@@ -550,6 +559,7 @@ try{
  console.log('Worker diagnostic protocol answered and rendered.');
  // A page without any service worker must degrade instead of throwing.
  const noWorker=await browser.newContext({viewport:{width:360,height:800},serviceWorkers:'block'});
+ await noWorker.addInitScript(()=>{try{localStorage.setItem('easy-pro-account-opt-in','0');}catch{}});
  await noWorker.route('**/*',route=>{const u=new URL(route.request().url());if(u.origin==='http://127.0.0.1:8764')return route.continue();if(u.pathname.endsWith('/rpc/gym_pull'))return route.fulfill({json:{items:[],server_seq:0}});return route.abort();});
  const nw=await noWorker.newPage();
  const nwErrors=[];nw.on('pageerror',e=>nwErrors.push(e.message));
@@ -592,6 +602,7 @@ try{
  // An ephemeral port keeps this suite independent of the parallel visual suite.
  const LEGACY=`http://127.0.0.1:${legacyServer.address().port}`;
  const legacy=await browser.newContext({viewport:{width:360,height:800},serviceWorkers:'allow'});
+ await legacy.addInitScript(()=>{try{localStorage.setItem('easy-pro-account-opt-in','0');}catch{}});
  await legacy.route('**/*',route=>{const url=new URL(route.request().url());if(url.origin===LEGACY)return route.continue();if(url.pathname.endsWith('/rpc/gym_pull'))return route.fulfill({json:{items:[],server_seq:0}});return route.abort();});
  const lp=await legacy.newPage();
  const state=()=>lp.evaluate(async()=>{try{const c=await caches.open('easy-pro-recovery-v1');return await (await c.match(new URL('_ep-state',location.href).href)).json();}catch{return null;}});

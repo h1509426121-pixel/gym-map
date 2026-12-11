@@ -21,14 +21,25 @@
   --ep-shadow-overlay: 0 24px 80px #00000026;
 }
 
+/* ---------- 1b. Colour tokens (single owner) ----------
+ * Light, dark and system palettes plus the historical aliases that still resolve through them.
+ */
+:root,:root[data-theme="light"]{color-scheme:light;--bg-canvas:#f2f2f7;--bg-surface-1:#fff;--bg-surface-2:#f2f2f7;--bg-surface-3:#e5e5ea;--text-primary:#1c1c1e;--text-secondary:#5d5d63;--text-tertiary:#63636b;--accent-primary:#0064d8;--accent-primary-active:#004faf;--accent-on-primary:#fff;--accent-soft:#e8f1ff;--accent-link:#0059c6;--profile-active-bg:#0064d8;--profile-active-text:#fff;--color-success:#14743c;--color-warning:#8a4b00;--color-danger:#b42538;--border-subtle:#e5e5ea;--border-strong:#d1d1d6;--control-border:#8e8e93;--control-selected:#fff;--focus-ring:#0064d8;--disabled-bg:#e5e5ea;--disabled-text:#5d5d63;--overlay:#00000066;--color-success-bg:#e5f6ec;--color-warning-bg:#fff2df;--color-danger-bg:#ffedef;--brand-blue:#0064d8;--brand-blue-strong:#004faf}
+:root[data-theme="dark"]{color-scheme:dark;--bg-canvas:#000;--bg-surface-1:#1c1c1e;--bg-surface-2:#2c2c2e;--bg-surface-3:#3a3a3c;--text-primary:#f5f5f7;--text-secondary:#aeaeb2;--text-tertiary:#aeaeb2;--accent-primary:#0064d8;--accent-primary-active:#004faf;--accent-on-primary:#fff;--accent-soft:#112f4c;--accent-link:#79bfff;--profile-active-bg:#0064d8;--profile-active-text:#fff;--color-success:#30d158;--color-warning:#ffd60a;--color-danger:#ff7a72;--border-subtle:#2c2c2e;--border-strong:#48484a;--control-border:#8e8e93;--control-selected:#3a3a3c;--focus-ring:#79bfff;--disabled-bg:#3a3a3c;--disabled-text:#aeaeb2;--overlay:#000a;--color-success-bg:#123a29;--color-warning-bg:#352b12;--color-danger-bg:#3b171d;--brand-blue:#79bfff;--brand-blue-strong:#0064d8}
+@media (prefers-color-scheme:dark){
+  :root[data-theme="system"]{color-scheme:dark;--bg-canvas:#000;--bg-surface-1:#1c1c1e;--bg-surface-2:#2c2c2e;--bg-surface-3:#3a3a3c;--text-primary:#f5f5f7;--text-secondary:#aeaeb2;--text-tertiary:#aeaeb2;--accent-primary:#0064d8;--accent-primary-active:#004faf;--accent-on-primary:#fff;--accent-soft:#112f4c;--accent-link:#79bfff;--profile-active-bg:#0064d8;--profile-active-text:#fff;--color-success:#30d158;--color-warning:#ffd60a;--color-danger:#ff7a72;--border-subtle:#2c2c2e;--border-strong:#48484a;--control-border:#8e8e93;--control-selected:#3a3a3c;--focus-ring:#79bfff;--disabled-bg:#3a3a3c;--disabled-text:#aeaeb2;--overlay:#000a;--color-success-bg:#123a29;--color-warning-bg:#352b12;--color-danger-bg:#3b171d;--brand-blue:#79bfff;--brand-blue-strong:#0064d8}
+}
+:root,:root[data-theme="light"],:root[data-theme="dark"],:root[data-theme="system"]{--ink:var(--text-primary);--app-bg:var(--bg-canvas);--surface:var(--bg-surface-1);--soft:var(--bg-surface-2);--muted:var(--text-secondary);--line:var(--border-strong);--accent:var(--accent-link);--accent-hover:var(--accent-primary-active);--tint:var(--accent-soft);--danger:var(--color-danger)}
+:root{--field-surface:var(--bg-surface-2);--field-line:var(--border-subtle)}
+
 /* ---------- 2. Framework7 compatibility layer ----------
  * F7's stylesheet contains a document-level reset. Easy Pro stays the single
  * viewport/shell owner (see viewport.css), so restore our shell values here.
  */
 body {
   font-family: var(--ep-font-family);
-  font-size: var(--ep-body-size);
-  line-height: var(--ep-leading-body);
+  font-size:var(--ep-role-body-size);
+  line-height:var(--ep-leading-role-body);
   background: var(--bg-canvas);
   color: var(--text-primary);
 }
@@ -92,7 +103,7 @@ button { display: inline-block; width: auto; }
   color: var(--text-tertiary);
   box-shadow: none;
   white-space: nowrap;
-  font-weight: var(--ep-weight-regular);
+  font-weight:var(--ep-weight-role-body);
   transition: color var(--ep-duration-tab) var(--ep-ease-standard);
 }
 .app > .view-switch button .ep-icon { width: var(--ep-icon-nav); height: var(--ep-icon-nav); }
@@ -101,7 +112,7 @@ button { display: inline-block; width: auto; }
   color: var(--accent-link);
   border: 0;
   box-shadow: none;
-  font-weight: var(--ep-weight-semibold);
+  font-weight:var(--ep-weight-role-section);
 }
 .app > .view-switch button:active { transform: none; opacity: .72; }
 .app[data-recording="true"] > .view-switch { display: none !important; }
@@ -131,7 +142,7 @@ button { display: inline-block; width: auto; }
   box-shadow: none;
   padding: 0;
   justify-content: center;
-  font-weight: var(--ep-weight-semibold);
+  font-weight:var(--ep-weight-role-section);
 }
 
 /* Segmented control: today / weekly plan and other mode switches. */
@@ -153,7 +164,7 @@ button { display: inline-block; width: auto; }
   background: var(--control-selected);
   color: var(--text-primary);
   box-shadow: var(--ep-shadow-nav);
-  font-weight: var(--ep-weight-semibold);
+  font-weight:var(--ep-weight-role-section);
 }
 
 /* ---------- 5. Grouped surfaces, cards and rows ---------- */
@@ -197,7 +208,7 @@ button { display: inline-block; width: auto; }
   box-shadow: none;
 }
 #journal-data-panel #journal-week-report { border-top: 1px solid var(--ep-list-line); }
-#journal-data-panel #ep-body-summary .ep-data-heading { font-weight: var(--ep-weight-medium); }
+#journal-data-panel #ep-body-summary .ep-data-heading { font-weight:var(--ep-weight-role-action); }
 #journal-data-panel #ep-body-metrics { padding: 2px 0 8px; }
 #journal-data-panel #journal-open-history { border-bottom: 0; }
 
@@ -221,16 +232,15 @@ button { display: inline-block; width: auto; }
 .easy-recovery-muscle[data-selected="true"] { filter: none; }
 .easy-recovery-row { min-height: 48px; padding: 8px 2px; }
 .easy-recovery-row-main { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.easy-recovery-row-main strong { font-size: var(--ep-role-body-size); font-weight: var(--ep-weight-regular); line-height: var(--ep-leading-body); overflow-wrap: anywhere; }
-.easy-recovery-row[aria-pressed="true"] .easy-recovery-row-main strong { font-weight: var(--ep-weight-semibold); }
-.easy-recovery-row-status { flex: none; margin-inline-start: auto; color: var(--text-secondary); font-size: var(--ep-role-meta-size); line-height: var(--ep-leading-body); }
+.easy-recovery-row-main strong { font-size:var(--ep-role-body-size); font-weight:var(--ep-weight-role-body); line-height:var(--ep-leading-role-body); overflow-wrap: anywhere; }
+.easy-recovery-row[aria-pressed="true"] .easy-recovery-row-main strong { font-weight:var(--ep-weight-role-section); }
+.easy-recovery-row-status { flex: none; margin-inline-start: auto; color: var(--text-secondary); font-size:var(--ep-role-meta-size); line-height:var(--ep-leading-role-body); }
 .easy-recovery-state-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--bg-surface-3); }
 .easy-recovery-state-dot[data-state="rest"] { background: var(--color-danger); }
 .easy-recovery-state-dot[data-state="recovering"] { background: var(--color-warning); }
 .easy-recovery-state-dot[data-state="ready"] { background: var(--color-success); }
 .easy-recovery-state-dot[data-state="unknown"] { background: var(--bg-surface-3); }
-.easy-recovery-summary { color: var(--text-primary); font-size: var(--ep-role-subheading-size); font-weight: var(--ep-weight-semibold); line-height: var(--ep-leading-role-subheading); }
-.easy-recovery-list-head > span:empty { display: none; }
+.easy-recovery-summary { color: var(--text-primary); font-size:var(--ep-role-subheading-size); font-weight:var(--ep-weight-role-section); line-height:var(--ep-leading-role-subheading); }
 
 /* ---------- 7. Overlays ---------- */
 .journal-picker, .ep-choice-dialog, .ep-question-dialog {
@@ -249,6 +259,7 @@ button { display: inline-block; width: auto; }
 .ep-row-chevron, details > summary::after { transition: transform var(--ep-duration-state) var(--ep-ease-standard); }
 
 /* ---------- 8. Accessibility and motion ---------- */
+.ep-nowrap { white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) {
   .app > .view-switch button, .easy-recovery-muscle { transition: none; }
 }

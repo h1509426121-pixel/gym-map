@@ -7,11 +7,13 @@ const fail=code=>Object.assign(new Error(code),{code});
 
 export const ACCOUNT_STATES=Object.freeze({DISABLED:'disabled',ANONYMOUS:'anonymous',RESTORING:'restoring',SWITCHING:'switching',AUTHENTICATED:'authenticated',UNVERIFIED:'unverified'});
 
+// Accounts are the default. A device opts out explicitly with the stored flag
+// '0' or the legacy ?epaccount=0 switch; ?epaccount=1 still forces the gate on.
 export function accountGateEnabled({search='',storage}={}){
   if(typeof search==='string'){
     try{const params=new URLSearchParams(search);if(params.get('epaccount')==='1')return true;if(params.get('epaccount')==='0')return false;}catch{}
   }
-  try{return storage?.getItem('easy-pro-account-opt-in')==='1';}catch{return false;}
+  try{return storage?.getItem('easy-pro-account-opt-in')!=='0';}catch{return true;}
 }
 
 export function createAccountSession({service,storage,registry,createScope,prefix}){
@@ -63,7 +65,14 @@ export function createAccountSession({service,storage,registry,createScope,prefi
       lock(ACCOUNT_STATES.SWITCHING);
       let result;
       try{result=await service.login(phone,password);}
-      catch(error){assertCurrent(started);lock(ACCOUNT_STATES.ANONYMOUS);throw error;}
+      catch(error){
+        assertCurrent(started);lock(ACCOUNT_STATES.ANONYMOUS);
+        // A rejected target credential must not leave the previous identity's
+        // session alive on this device; drop it locally so no stale token can
+        // be replayed. Local records of every account stay untouched.
+        try{await service.logout();}catch{}
+        throw error;
+      }
       assertCurrent(started);
       dropScope();
       account=result;

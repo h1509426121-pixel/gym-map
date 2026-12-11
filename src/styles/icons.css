@@ -1,5 +1,6 @@
 /* One icon system: all interface glyph sizes are declared here. */
 :root{--ep-icon-detail:16px;--ep-icon-action:20px;--ep-icon-nav:24px}
+/* ICON MASKS */
 .ep-icon{display:inline-block;width:var(--ep-icon-action);height:var(--ep-icon-action);flex:none;vertical-align:middle;pointer-events:none}
 .ep-icon[data-size=detail]{width:var(--ep-icon-detail);height:var(--ep-icon-detail)}
 .ep-icon[data-size=nav]{width:var(--ep-icon-nav);height:var(--ep-icon-nav)}

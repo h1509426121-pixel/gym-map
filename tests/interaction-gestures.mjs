@@ -27,11 +27,13 @@ try{
     localStorage.setItem('gym-map-selected-trainee','fixture-a');
     localStorage.setItem('gym-map-sync-connected-v1','1');
     localStorage.setItem('gym-map-measurements-migrated-v1','1');
+    // This device already chose local mode, so the first-launch login page stays out of the way.
+    localStorage.setItem('easy-pro-account-local-mode','1');
   });
   const page=await context.newPage();
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   const cdp=await context.newCDPSession(page);
-  await page.goto(ORIGIN+'/');
+  await page.goto(ORIGIN+'/?epaccount=0');
   await page.locator('#view-journal').waitFor({state:'visible'});
 
   const pane=()=>page.evaluate(()=>window.GymJournal.navigationState().pane);

@@ -23,8 +23,16 @@ h1,.header h1,.easy-title-row h1,.easy-title-row h1#easy-page-title{font-size:va
 #view-map{font-size:var(--ep-role-compact-action-size);font-weight:var(--ep-weight-role-compact-action);line-height:var(--ep-leading-role-compact-action);letter-spacing:var(--ep-tracking-normal)}
 .health-metric small{font-size:var(--ep-role-unit-size);font-weight:var(--ep-weight-role-unit);line-height:var(--ep-leading-role-unit);letter-spacing:var(--ep-tracking-normal)}
 .calendar-marker{font-size:var(--ep-role-calendar-marker-size);font-weight:var(--ep-weight-role-calendar-marker);line-height:var(--ep-leading-role-calendar-marker);letter-spacing:var(--ep-tracking-normal)}
+/* 3.10.0 consolidation: buttons, inputs and status text take their typography from one role each. */
+.journal-quiet{font-size:var(--ep-role-action-size);font-weight:var(--ep-weight-role-action);line-height:var(--ep-leading-role-action);letter-spacing:var(--ep-tracking-normal)}
+.journal-quiet.journal-step{font-size:var(--ep-role-section-size);font-weight:var(--ep-weight-role-section);line-height:var(--ep-leading-role-single);letter-spacing:var(--ep-tracking-normal)}
+.journal-primary,.primary-button{font-size:var(--ep-role-primary-action-size);font-weight:var(--ep-weight-role-primary-action);line-height:var(--ep-leading-role-primary-action);letter-spacing:var(--ep-tracking-normal)}
+.journal input,.journal select,.journal textarea,.easy-settings-scroll input,.easy-settings-scroll select,.easy-settings-scroll textarea,.easy-pref-row select,.measure-metric-select,.ep-choice-search,.health-fields input,.health-fields select,.health-card input[type=date],.journal-person-dock select,.journal-profile-manager input,.journal-profile-manager select,.easy-login-field>input{font-size:var(--ep-role-input-size);font-weight:var(--ep-weight-role-input);line-height:var(--ep-leading-role-input);letter-spacing:var(--ep-tracking-normal)}
+.journal .journal-plusminus input{font-size:var(--ep-role-metric-input-size);font-weight:var(--ep-weight-role-metric-input);line-height:var(--ep-leading-role-metric-input);letter-spacing:var(--ep-tracking-normal)}
+.easy-pref-row label,.journal-inline-form label,.health-inline-form label{font-size:var(--ep-role-label-size);font-weight:var(--ep-weight-role-label);line-height:var(--ep-leading-role-label);letter-spacing:var(--ep-tracking-normal)}
+.journal-sync-status,.journal-sync:not([data-state="error"]) .journal-sync-status,#easy-version-status,.journal-feedback{font-size:var(--ep-role-status-size);font-weight:var(--ep-weight-role-status);line-height:var(--ep-leading-role-status);letter-spacing:var(--ep-tracking-normal)}
 /* Selected controls */
-.app>.view-switch button[aria-pressed=true],.easy-training-tabs button[aria-pressed=true]{font-weight:var(--ep-weight-semibold)}
+.app>.view-switch button[aria-pressed=true],.easy-training-tabs button[aria-pressed=true]{font-weight:var(--ep-weight-role-section)}
 /* Large text adaptation: normal-size shell scroll ownership is unchanged. */
 html[data-ep-large-type=true],html[data-ep-large-type=true] body{height:auto;min-height:100%;overflow:auto;overscroll-behavior:auto}
 html[data-ep-large-type=true] .app,html[data-ep-large-type=true] .app:has(.journal:not([hidden])){position:relative;inset:auto;height:auto;min-height:100dvh;max-height:none;overflow:visible}

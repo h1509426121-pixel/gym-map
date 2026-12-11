@@ -110,7 +110,7 @@
       const fmt = n => safe(n)?Math.round(n*10)/10 + '':'—';
       function load() {
         try {
-          if(accountMode()){
+          if(accountActive()){
             const projected=Object.create(null);
             for(const [id,row] of Object.entries(data._manualHealth??{})){
               if(!manualHealthRecord(id,row?.payload))throw Error();
@@ -148,7 +148,7 @@
       }
       async function savePart(kind,expected,value,date){
         if(!storageOk||!active||person()?.id!==active||!canRecord()){message('当前无法保存，请重新读取档案。',true);return false;}
-        if(accountMode()){
+        if(accountActive()){
           const actor=active,selectedDay=healthDate,started=window.EasyAccountScope.epoch,ops=[];
           const itemId=manualHealthId(actor,kind,date);
           const revision=data._manualHealth?.[itemId]?.seq??0;
@@ -323,7 +323,7 @@
         else {
           el('day').max=localDate();el('person').textContent=person().name;
           const previous=state[active];
-          if(accountMode())state=load();
+          if(accountActive())state=load();
           const changed=JSON.stringify(previous??null)!==JSON.stringify(state[active]??null);
           if((resetDate&&healthDate!==localDate())||(healthDate===lastToday&&lastToday!==localDate())){healthDate=localDate();el('day').value=healthDate;loadDay();history();}
           else if(changed){fillSettings();restoreFields(profileDrafts.get(active));loadDay();history();}
@@ -492,11 +492,11 @@
         return b;
       }
       el('export').addEventListener('click',()=>{if(!active||!canRecord()||!storageOk)return;const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify({version:3,profileId:active,profileName:person()?.name,profile:profile(),records:records(),library:library()},null,2)],{type:'application/json'}));a.href=url;a.download='health-'+localDate()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
-      el('import').hidden=accountMode();
-      if(accountMode())legacyBackup.querySelector('p').textContent='旧版健康备份需要先核对归属，再随账户认领导入。可导出当前训练人的健康记录。';
-      el('import').addEventListener('click',()=>{if(!accountMode())el('import-file').click();});
+      el('import').hidden=accountActive();
+      if(accountActive())legacyBackup.querySelector('p').textContent='旧版健康备份需要先核对归属，再随账户认领导入。可导出当前训练人的健康记录。';
+      el('import').addEventListener('click',()=>{if(!accountActive())el('import-file').click();});
       el('import-file').addEventListener('change',async()=>{
-        const file=el('import-file').files?.[0],id=active;el('import-file').value='';if(accountMode()||!file||!id||!canRecord())return;
+        const file=el('import-file').files?.[0],id=active;el('import-file').value='';if(accountActive()||!file||!id||!canRecord())return;
         let added=0,skipped=0;
         try{
           if(file.size>5000000)throw Error('备份超过5MB');
@@ -519,7 +519,7 @@
       });
       function purge(ids){
         try{
-          if(!accountMode()){
+          if(!accountActive()){
             const raw=localStorage.getItem(key);
             if(raw){const all=JSON.parse(raw);if(!all||typeof all!=='object'||Array.isArray(all))throw Error();for(const id of ids)delete all[id];localStorage.setItem(key,JSON.stringify(all));}
             for(const k of Object.keys(localStorage)){

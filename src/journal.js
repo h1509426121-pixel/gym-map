@@ -143,10 +143,12 @@
     return data;
   }
 
-  // Account mode: without a verified owner no private business data may be read.
-  // Outside account mode the legacy shared keys stay readable.
+  // Account phases: 'locked' (transition in flight) may not read or write any
+  // private business data; 'account' is a verified owner; 'local' keeps the
+  // historical shared keys and behaviour.
   const accountMode = () => Boolean(window.EasyAccountScope?.enabled);
-  const accountLocked = () => accountMode() && !window.EasyAccountScope.owner;
+  const accountLocked = () => Boolean(window.EasyAccountScope?.locked);
+  const accountActive = () => Boolean(window.EasyAccountScope?.account);
   const manualHealthId = (profile,part,day) => `manual:${part}:${profile}${part==='day'?':'+day:''}`;
   const manualHealthProfileAllowed = id => {
     const account=window.EasyAccountAccess?.current();
@@ -369,8 +371,11 @@
       sourceId=movementId?(venueId()?sourceForVenue(movementId,choice?.sourceId):points.has(choice?.sourceId)?choice.sourceId:''):'';
     }
     let recordReturn=null;
-    function finishRecording(){
+    function finishRecording(force=false){
       if(savingSet||savingSport||pendingCount)return false;
+      // Leaving an exercise, the sport form or the map inside a backfilled day returns to that
+      // day's overview and keeps its date; only the explicit exit leaves backfill.
+      if(!force&&backfillMode){movementId='';sourceId='';selectedSet=null;recordContext=null;recordReturn=null;residentIds=[];clearSportForm();resetChoice();return true;}
       if(journalDate===localDate()&&profileId)writeConvenience(contextKey(),{active:false});
       const origin=backfillMode?null:recordReturn;recordReturn=null;movementId='';sourceId='';selectedSet=null;recordContext=null;backfillMode=false;journalDate=localDate();residentIds=[];clearSportForm();if(origin?.profileId===profileId&&origin.pane!=='log')showPane(origin.pane);resetChoice();const pos=origin?.profileId===profileId?origin.scroll:0;requestAnimationFrame(()=>{scroll.scrollTop=pos||0;});return true;
     }
@@ -442,10 +447,8 @@
           <div>
             <h2 id="journal-heading">今天训练</h2>
             <strong id="journal-today-title" class="plan-banner-title" hidden></strong>
-            <p id="journal-log-date" class="journal-history-meta"></p>
           </div>
           <div class="journal-log-actions">
-            <button class="journal-quiet" id="journal-return-today" type="button" hidden>回到今天</button>
             <button class="journal-quiet" id="journal-pick-map" type="button" hidden>从地图选器械</button>
 
             
@@ -572,14 +575,15 @@
       </section>
       <section id="journal-data-panel" class="journal-data" aria-label="数据" hidden>
         <div id="journal-data-overview" class="easy-week-grid" aria-label="训练概览"></div>
-        <details class="easy-week" id="journal-week-report"><summary>训练统计</summary><div class="easy-report-filters"><label for="journal-report-range">时间范围</label><select id="journal-report-range"><option value="week">本周</option><option value="previous">上周</option><option value="30">近30天</option><option value="90">近90天</option><option value="all">全部</option><option value="custom">自选日期</option></select><div id="journal-report-custom" hidden><label>开始<input type="date" id="journal-report-start"></label><label>结束<input type="date" id="journal-report-end"></label></div></div><div id="journal-week-report-content"></div></details>
         <section class="ep-data-section" id="ep-body-summary"><div class="ep-body-summary-head"><button type="button" class="ep-data-heading" id="ep-body-open">身体数据<span class="journal-history-meta">查看详情</span></button><button type="button" class="journal-quiet" id="ep-body-record" aria-label="记录身体数据" aria-haspopup="dialog" hidden>@@icon:plus:detail@@ 记录</button></div><div id="ep-body-metrics" class="ep-data-metrics"></div><canvas id="ep-body-trend" role="img" aria-label="近期体重趋势" hidden></canvas><p id="ep-body-source" class="journal-history-meta"></p><div id="ep-body-health-metrics" class="ep-data-metrics" hidden></div></section>
         <dialog id="measure-quick" class="ep-choice-dialog measure-quick" aria-labelledby="measure-quick-title">
           <div class="ep-dialog-head"><h2 id="measure-quick-title">记录身体数据</h2><button id="measure-quick-close" type="button" class="ep-icon-button" aria-label="关闭身体数据录入" autofocus>@@icon:x:action@@</button></div>
           <p class="journal-history-meta" id="measure-quick-person"></p>
         </dialog>
-        <details id="journal-health-insights"><summary>健康数据</summary><div id="health-data-date-row" class="health-date-line"><label for="health-data-date">补录日期</label><input type="date" id="health-data-date"><button id="health-data-today" class="journal-quiet" type="button">今天</button></div><p id="health-data-feedback" class="journal-history-meta" role="status"></p></details>
         <button type="button" class="journal-open-history" id="journal-open-history"><span><strong>训练历史</strong><small>按日期查看训练日历和每组记录</small></span><span aria-hidden="true">›</span></button>
+        <details class="easy-week" id="journal-week-report"><summary>训练统计</summary><div class="easy-report-filters"><label for="journal-report-range">时间范围</label><select id="journal-report-range"><option value="week">本周</option><option value="previous">上周</option><option value="30">近30天</option><option value="90">近90天</option><option value="all">全部</option><option value="custom">自选日期</option></select><div id="journal-report-custom" hidden><label>开始<input type="date" id="journal-report-start"></label><label>结束<input type="date" id="journal-report-end"></label></div></div><div id="journal-week-report-content"></div></details>
+        <button type="button" class="journal-open-history" id="journal-open-health"><span><strong>营养与健康记录</strong><small>饮食、饮水、睡眠与每日营养</small></span><span aria-hidden="true">›</span></button>
+        <details id="journal-health-insights"><summary>健康数据</summary><div id="health-data-date-row" class="health-date-line"><label for="health-data-date">补录日期</label><input type="date" id="health-data-date"><button id="health-data-today" class="journal-quiet" type="button">今天</button></div><p id="health-data-feedback" class="journal-history-meta" role="status"></p></details>
       </section>
       <section id="journal-history-panel" class="journal-card journal-history" aria-labelledby="journal-history-heading" hidden>
         <div class="journal-history-topbar"><button type="button" class="journal-quiet" id="journal-back-data">‹ 返回数据</button><h2 id="journal-history-heading">训练历史</h2></div>
@@ -707,9 +711,9 @@
       'movement-form', 'movement-name', 'add-movement',
       'summary', 'active-count', 'weight-field', 'weight-label', 'copy-day', 'export-day',
       'export-all', 'export-feedback', 'copy-fallback', 'copy-text',
-      'log', 'log-date', 'entry', 'empty-log', 'edit-label', 'completed', 'undo',
+      'log', 'entry', 'empty-log', 'edit-label', 'completed', 'undo',
       'history-panel', 'open-picker', 'picker', 'picker-list', 'movement-search',
-      'source-label', 'value-origin', 'return-today', 'reps-label',
+      'source-label', 'value-origin', 'reps-label',
       'history-movement', 'correction', 'correction-form', 'correction-profile', 'correction-date',
       'correction-move', 'correction-point', 'correction-handling', 'correction-feedback',
       'sync-status', 'sync-now',
@@ -726,7 +730,14 @@
     peopleDialog.innerHTML='<div class="journal-picker-head"><h2>切换训练人</h2><button type="button" class="ep-icon-button" data-close-people aria-label="关闭">@@icon:x:action@@</button></div><div id="journal-person-list" class="easy-person-list"></div><button type="button" class="ep-person-manage" data-manage-people><span>管理训练人</span>@@icon:chevron-right:action@@</button>';
     document.body.append(peopleDialog);
     let residentIds=[],recentPeople=[];try{const saved=readConvenience()['recent-people'];if(Array.isArray(saved))recentPeople=saved.filter(v=>typeof v==='string').slice(0,30);}catch{}
-    function showPeople(){if(savingSet||savingSport||pendingCount)return;renderPeopleList();if(!peopleDialog.open)peopleDialog.showModal();}
+    // One account is one person: account mode never offers switching or managing other profiles.
+    function refreshAccountPeopleGate(){
+      const locked=accountActive();
+      for(const id of ['journal-manage-profiles','easy-settings-people-open','easy-settings-people-manage']){const target=document.getElementById(id);if(target)target.hidden=locked;}
+    }
+    window.addEventListener('easy-account-access-change',refreshAccountPeopleGate);
+    refreshAccountPeopleGate();
+    function showPeople(){if(accountActive()||savingSet||savingSport||pendingCount)return;renderPeopleList();if(!peopleDialog.open)peopleDialog.showModal();}
     function renderPeopleList(){
       const list=get('person-list');list.replaceChildren();
       const profiles=activeProfiles();
@@ -1503,6 +1514,7 @@
     });
 
     get('manage-profiles').addEventListener('click', () => {
+      if(accountActive())return;
       changeProfileForm();
       renderProfileManager();
       feedback('', false, get('profile-feedback'));
@@ -1520,7 +1532,7 @@
       const owns=x=>chosen.has(x?.profileId);
       const ops=new Map(),addOp=op=>ops.set(`${op.kind}:${op.item_id}`,op);
       const deleteHealth=next=>{
-        if(!accountMode())return;
+        if(!accountActive())return;
         const healthOps=[];
         for(const {payload} of Object.values(next._manualHealth??{})){
           if(owns(payload)&&payload.value!==null)writeManualHealth(next,payload.profileId,payload.part,payload.day,null,healthOps);
@@ -1619,15 +1631,14 @@
       else render();
       return true;
     }
-    controls['return-today'].addEventListener('click', () => {
-      finishRecording();
-    });
-    get('exit-backfill').addEventListener('click',()=>controls['return-today'].click());
+    get('exit-backfill').addEventListener('click',()=>finishRecording(true));
     get('pick-map').addEventListener('click', () => {
       if (!canRecord() || journalDate > localDate()) return;
       element.dispatchEvent(new CustomEvent('pick-equipment', { detail: { day: journalDate===localDate()?'':journalDate } }));
     });
     get('open-history').addEventListener('click',()=>openPane('history'));
+    // Nutrition keeps a plain entry on the data page; the bottom bar stays at three entries.
+    get('open-health').addEventListener('click',()=>openPane('health'));
     get('back-data').addEventListener('click',()=>openPane('data'));
     get('open-sport').addEventListener('click', () => {if(controls.picker.open)controls.picker.close();openSportForm();});
     get('close-sport').addEventListener('click', closeSportForm);
@@ -1860,11 +1871,6 @@
     controls.profile.addEventListener('click', event => {
       const button = event.target.closest('button[data-profile-id]');
       if (button) switchTrainingPerson(button.dataset.profileId);
-    });
-    controls.profile.addEventListener('change', event => {
-      if (event.target.matches('.journal-person-select') && !switchTrainingPerson(event.target.value)) {
-        event.target.value = viewingArchived ? '' : profileId;
-      }
     });
     controls['history-movement'].addEventListener('change', () => {
       historyMove = controls['history-movement'].value;
@@ -2128,9 +2134,9 @@
     function readSyncQueue(source=readData(aliases)){
       const q=source._syncOutbox??{};
       if(!q||typeof q!=='object'||Array.isArray(q))throw new JournalError('本地同步队列格式异常。');
-      return accountMode()?{...q}:{...readLegacyQueue(),...q};
+      return accountActive()?{...q}:{...readLegacyQueue(),...q};
     }
-    const queueCount=()=>{try{return Object.keys(readSyncQueue()).length+(accountMode()&&!accountLocked()?Object.keys(readLegacyQueue()).length:0);}catch{return -1;}};
+    const queueCount=()=>{try{return Object.keys(readSyncQueue()).length+(accountActive()?Object.keys(readLegacyQueue()).length:0);}catch{return -1;}};
     function commitLocal(next,ops=[],queue=readSyncQueue(next)){
       const q={...queue};
       for(const op of ops)q[`${op.kind}:${op.item_id}`]={...op,ver:newId()};
@@ -2208,7 +2214,7 @@
       for (const item of remoteItems) {
         const key = `${item.kind}:${item.item_id}`;
         if (skipKeys.has(key)) continue;
-        if(accountMode()&&item.kind==='health'&&item.item_id.startsWith('manual:')){
+        if(accountActive()&&item.kind==='health'&&item.item_id.startsWith('manual:')){
           const records=target._manualHealth??={};
           if((records[item.item_id]?.seq??-1)>=item.seq)continue;
           if(item.deleted){
@@ -2416,56 +2422,6 @@
         render();
       }
     }
-    // Conflicts keep both versions: the server row is adopted under its original
-    // id and the local version continues as a new item. Unsupported natural keys
-    // fail closed instead of silently overwriting either side.
-    function conflictCopy(kind, op) {
-      if (!op?.payload || typeof op.payload !== 'object') return null;
-      const id = newId();
-      if (kind === 'set' || kind === 'backup') return { item_id: id, payload: { ...op.payload, id } };
-      if (kind === 'activity') {
-        const itemId = String(op.item_id);
-        if (itemId.startsWith('body:') || itemId.startsWith('plan:')) return null;
-        const nextId = itemId.startsWith('sport:') ? `sport:${id}` : id;
-        return { item_id: nextId, payload: { ...op.payload, id: nextId } };
-      }
-      return null;
-    }
-    async function renameLocalItem(cache,kind,oldId,copy) {
-      await withStorageLock(cache,() => {
-        const next = readData(aliases);
-        if (kind === 'set') { const row = next.sets.find(x => x.id === oldId); if (row) row.id = copy.item_id; }
-        else if (kind === 'backup') { const row = next.correctionBackups.find(x => backupItemId(x) === oldId); if (row) row.id = copy.item_id; }
-        else if (kind === 'activity') {
-          if (copy.item_id.startsWith('sport:')) { const row = next.sports.find(x => sportItemId(x) === oldId); if (row) row.id = copy.item_id; }
-          else { const row = next.activities.find(x => x.id === oldId); if (row) row.id = copy.item_id; }
-        }
-        const queue = readSyncQueue(next);
-        delete queue[itemKey(kind, oldId)];
-        queue[itemKey(kind, copy.item_id)] = { kind, item_id: copy.item_id, deleted: false, payload: copy.payload, ver: newId() };
-        commitLocal(next, [], queue);
-        data = next;
-      });
-    }
-    async function resolveAccountConflicts(cache) {
-      await cache.pull();
-      const state = await cache.read();
-      let resolved = false;
-      for (const [key, op] of Object.entries(state.pending)) {
-        const row = state.rows[key];
-        if (!row || row.seq === op.expected_seq) continue;
-        // A delete against an older revision needs reconciliation; replaying
-        // it after the pull would erase another device's newer revision.
-        if (op.deleted) return false;
-        const copy = conflictCopy(op.kind, op);
-        if (!copy) return false;
-        await cache.stage({ kind: op.kind, item_id: copy.item_id, deleted: false, payload: copy.payload });
-        await cache.discard(op.kind, op.item_id);
-        await renameLocalItem(cache,op.kind,op.item_id,copy);
-        resolved = true;
-      }
-      return resolved;
-    }
     async function performAccountSync() {
       const started = window.EasyAccountScope?.epoch ?? 0;
       if (queueCount() < 0) throw new JournalError('本机同步队列无法读取');
@@ -2480,7 +2436,10 @@
           await cache.push();
         } catch (error) {
           if (error?.code !== 'SYNC_CONFLICT') throw error;
-          if (!await resolveAccountConflicts(cache)) throw error;
+          // Persist both versions and pause only the conflicting operations.
+          // Other pending writes continue in the next round; nothing is
+          // overwritten until the user explicitly confirms through the UI.
+          await cache.conflictRaiseAll();
           continue;
         }
         await clearAcknowledgedOutbox(cache,await cache.acknowledgements());
@@ -2534,8 +2493,10 @@
     }
 
     // Account mode has no shared-room fallback: the account transport is required.
-    function sharedRpcForbidden(){return accountMode();}
+    function sharedRpcForbidden(){return accountActive();}
     async function performSync(interactive){
+      // A transition in flight must not touch any cloud space or private key.
+      if(accountLocked()){syncState='idle';syncErrors=[];updateSyncUi();return;}
       if(sharedRpcForbidden()){
         if(!window.EasyAccountScope?.owner){syncState='error';syncErrors=['请先登录账户，本机私人记录已锁定'];updateSyncUi();return;}
         const started=window.EasyAccountScope.epoch;
@@ -2690,6 +2651,24 @@
       void syncNow({interactive:true});
     }
     if(typeof window.EasyAccountScope?.onChange==='function')window.EasyAccountScope.onChange(resetAccountState);
+    // A resolved conflict owns its local overlay: the journal outbox entry must
+    // be retired so the next sync cannot re-arm the same operation under its
+    // original id. The conflict record keeps both versions for audit.
+    function settleSyncConflict(id,choice){
+      if(!['keep_both','keep_server','keep_local'].includes(choice))return;
+      let pair;try{pair=JSON.parse(id);}catch{return;}
+      if(!Array.isArray(pair)||pair.length!==2||typeof pair[0]!=='string'||typeof pair[1]!=='string')return;
+      const key=itemKey(pair[0],pair[1]);
+      try{
+        const next=readData(aliases),queue=readSyncQueue(next);
+        if(!Object.hasOwn(queue,key))return;
+        delete queue[key];
+        commitLocal(next,[],queue);
+        data=next;
+        updateSyncUi();
+      }catch{}
+    }
+    window.EasyJournalConflictSettlement=settleSyncConflict;
 
     return {
       recoverySnapshot(){
@@ -2717,6 +2696,7 @@
         const current=Array.isArray(saved)?saved.filter(x=>x&&typeof x==='object'&&Object.hasOwn(allowed,x.muscleId)&&['sore','reset'].includes(x.type)&&Number.isFinite(x.timestamp)):[];
         return writeConvenience(key,[...current,{muscleId,type,timestamp:Date.now()}].slice(-120));
       },
+      syncNow(options){return syncNow(options);},
       trashList(){return (Array.isArray(data._localTrash)?data._localTrash:[]).filter(x=>x&&(x.set||x.sport||x.body)&&Number.isFinite(x.deletedAt)&&Date.now()-x.deletedAt<30*86400000).map(x=>{const person=data.profiles.find(p=>p.id===(x.set?.profileId??x.sport?.profileId??x.body?.profileId))?.name||'未找到人员';if(x.sport)return{id:x.id,kind:'sport',day:x.sport.day,person,summary:(x.sport.sportName||'其它运动')+' · '+(x.sport.durationMinutes??'—')+' 分钟',deletedAt:x.deletedAt};if(x.body)return{id:x.id,kind:'body',day:x.body.day,person,summary:'身体记录'+(x.body.weight!=null?' · '+x.body.weight+' kg':''),deletedAt:x.deletedAt};return{id:x.id,kind:'set',day:x.set.day,person,summary:(x.set.movementName||movement(x.set.movementId)?.name||'训练组')+' · '+(x.set.weight??'—')+' kg × '+(x.set.reps??'—'),deletedAt:x.deletedAt};}).reverse();},
       async restoreTrash(id){let ops=[];const ok=await persist(next=>{ops=[];const entries=Array.isArray(next._localTrash)?next._localTrash:[];const entry=entries.find(x=>x.id===id);if(!entry||Date.now()-entry.deletedAt>=30*86400000)throw new JournalError('该记录已恢复或超过保留期');if(entry.sport){const s=entry.sport;if(!activeProfiles(next).some(p=>p.id===s.profileId))throw new JournalError('原训练人不可用，请先恢复人员档案');if(next.sports.some(x=>x.id===s.id))throw new JournalError('原运动记录已经存在，不重复恢复');const restored={...s,id:newId(),updatedAt:newId()};next.sports.push(restored);ops=[GymRecordCore.sportOperation(restored)];}else if(entry.body){const b=entry.body;if(!activeProfiles(next).some(p=>p.id===b.profileId))throw new JournalError('原训练人不可用，请先恢复人员档案');if(next.bodyStats.some(x=>x.profileId===b.profileId&&x.day===b.day))throw new JournalError('当天身体记录已经存在，不覆盖现有记录');const restored={...b,updatedAt:newId()};next.bodyStats.push(restored);ops=[GymRecordCore.bodyOperation(restored)];}else{const s=entry.set;if(!activeProfiles(next).some(p=>p.id===s.profileId))throw new JournalError('原训练人不可用，请先恢复人员档案');if(next.sets.some(x=>x.id===s.id))throw new JournalError('原训练组已经存在，不重复恢复');if(!movement(s.movementId))throw new JournalError('原训练动作不可用，请先核对动作');const restored={...s,id:newId(),updatedAt:newId()};next.sets.push(restored);ops=[GymRecordCore.setOperation(restored)];}next._localTrash=entries.filter(x=>x.id!==id);},controls.feedback,()=>ops);if(ok)render();return ok;},
       resumeSwitch(ctx){
@@ -2876,6 +2856,7 @@
     recoverySnapshot(){return journal?.recoverySnapshot()??null;},
     recoveryCalibrations(){return journal?.recoveryCalibrations()??[];},
     saveRecoveryCalibration(muscleId,type){return journal?.saveRecoveryCalibration(muscleId,type)??false;},
+    syncNow(options){return journal?.syncNow?.(options)??Promise.resolve();},
     trashList(){return journal?.trashList()??[];},
     restoreTrash(id){return journal?.restoreTrash(id)??Promise.resolve(false);},
     captureUpdateState(){return journal?.captureUpdateState();},

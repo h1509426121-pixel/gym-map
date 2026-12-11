@@ -53,13 +53,68 @@ function mountLogin(dialog){
   return {dialog,phone,password,reveal,form,submit,activate,activateSubmit,newPassword,confirmPassword,status,local,title};
 }
 
+// Stable UI-facing facade for sync conflicts. It contains no DOM and no auth
+// logic; it only forwards to the owner-scoped cache API. TRAE owns presentation.
+function mountSyncConflictApi(getCache){
+  const listeners=new Set();
+  const facade={
+    list:async()=>{const c=getCache();if(!c)return [];return c.conflictList();},
+    get:async id=>{const c=getCache();if(!c)throw Object.assign(new Error('SESSION_CHANGED'),{code:'SESSION_CHANGED'});return c.conflictDetail(id);},
+    getLocalSnapshot:async id=>{const c=getCache();if(!c)throw Object.assign(new Error('SESSION_CHANGED'),{code:'SESSION_CHANGED'});return c.conflictSnapshots(id).local;},
+    getServerSnapshot:async id=>{const c=getCache();if(!c)throw Object.assign(new Error('SESSION_CHANGED'),{code:'SESSION_CHANGED'});return c.conflictSnapshots(id).server;},
+    refresh:async id=>{const c=getCache();if(!c)throw Object.assign(new Error('SESSION_CHANGED'),{code:'SESSION_CHANGED'});return c.conflictRefresh(id);},
+    resolve:async(id,choice)=>{
+      const c=getCache();if(!c)throw Object.assign(new Error('SESSION_CHANGED'),{code:'SESSION_CHANGED'});
+      const result=await c.conflictResolve(id,choice);
+      try{window.EasyJournalConflictSettlement?.(id,choice);}catch{}
+      return result;
+    },
+    clearResolved:async()=>{const c=getCache();if(!c)return 0;return c.conflictClearResolved();},
+    subscribe(listener){
+      if(typeof listener!=='function')return()=>{};
+      listeners.add(listener);
+      return()=>listeners.delete(listener);
+    }
+  };
+  window.EasySyncConflicts=facade;
+  window.addEventListener('easy-sync-conflict',event=>{
+    for(const listener of listeners){try{listener(event.detail);}catch{}}
+  });
+  return facade;
+}
+// The account feature itself can be turned off on this device. Turning it off
+// keeps every record where it is; the app simply stops offering accounts.
+function mountAccountModeSwitch(host,gate){
+  const card=el('section',{className:'journal-card ep-account-card'});card.id='easy-account-mode-card';
+  const list=el('div',{className:'ep-list'});
+  const row=el('button',{type:'button',className:'ep-row'},gate?'停用账户功能':'启用账户功能');
+  row.id='easy-account-mode-toggle';row.dataset.accountMode=gate?'off':'on';
+  row.insertAdjacentHTML('beforeend','<span class="ep-row-chevron">'+((window.EasyIcons?.markup('chevron-right','detail'))??'')+'</span>');
+  const status=el('p',{className:'ep-account-status journal-history-meta'});status.setAttribute('role','status');status.hidden=true;
+  list.append(row);card.append(list,status);host.append(card);
+  row.addEventListener('click',()=>{
+    if(!window.EasyInteraction?.confirm)return;
+    void window.EasyInteraction.confirm(gate?'停用后本机记录保持不变，但不再提供登录、云同步与账户隔离。确定停用账户功能？':'启用账户功能后需要登录账户或选择在本机使用。确定启用？').then(ok=>{
+      if(!ok)return;
+      try{if(gate)localStorage.setItem('easy-pro-account-opt-in','0');else localStorage.removeItem('easy-pro-account-opt-in');}catch{}
+      const url=new URL(location.href);url.searchParams.delete('epaccount');location.replace(url.href);
+    });
+  });
+  return {card,row,status};
+}
+
 function start(){
-  if(!accountGateEnabled({search:location.search,storage:localStorage}))return;
-  const upgradePilot=new URLSearchParams(location.search).get('epupgrade')==='1';
+  const gate=accountGateEnabled({search:location.search,storage:localStorage});
+  const scope=window.EasyAccountScope;
   const settingsDialog=$('easy-settings-dialog');
   const host=settingsDialog?.querySelector('#easy-settings-account-host')??settingsDialog?.querySelector('#easy-settings-scroll');
   const loginDialog=$('easy-login-dialog');
-  if(!host||!loginDialog)return;
+  // Without a settings host or a login page the account feature cannot be
+  // offered, so the app must never stay locked behind a transition.
+  if(!host||!loginDialog){scope?.setPhase('local');return;}
+  mountAccountModeSwitch(host,gate);
+  if(!gate){scope?.setPhase('local');return;}
+  const upgradePilot=new URLSearchParams(location.search).get('epupgrade')==='1';
   const note=$('easy-account-note');if(note)note.hidden=true;
   const ui=mountLogin(loginDialog),card=mountAccountCard(host);
   const client=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
@@ -67,6 +122,7 @@ function start(){
   const session=createAccountSession({service,storage:localStorage,registry:storageRegistry,createScope:createAccountScopedStorage});
   const transport=createPinnedAccountTransport({url:SUPABASE_URL,publishableKey:SUPABASE_PUBLISHABLE_KEY,auth:client.auth});
   let cache=null;
+  mountSyncConflictApi(()=>cache);
   const openCache=owner=>{
     if(cache?.owner===owner)return;
     closeCache();
@@ -142,6 +198,25 @@ function start(){
     if(homeState)homeState.textContent=authenticated?(account?.role==='owner'?'已登录 · 所有者':'已登录'):'本机使用';
     if(note)note.hidden=authenticated;
     if(authenticated&&card.status.dataset.state==='error'){card.status.hidden=true;}
+    if(authenticated)reportLegacyGap(account);
+  }
+  // Legacy records stay isolated until the server confirms the claim. Never hide
+  // that silently: say where the records are and how to see them again.
+  function reportLegacyGap(account){
+    if(!card.status.hidden&&card.status.dataset.state==='error')return;
+    try{
+      const legacyKey=storageRegistry.training;
+      const scopedKey=window.EasyAccountScope.keyFor(account.user_id,legacyKey);
+      const legacy=JSON.parse(localStorage.getItem(legacyKey)||'null');
+      const own=JSON.parse(localStorage.getItem(scopedKey)||'null');
+      const legacyCount=Array.isArray(legacy?.sets)?legacy.sets.length:0;
+      const ownCount=Array.isArray(own?.sets)?own.sets.length:0;
+      if(legacyCount>0&&ownCount===0){
+        card.status.textContent='本机旧记录尚未迁入此账户（需管理员完成档案认领）。原记录仍保存在本机，退出登录后可在本机模式查看。';
+        card.status.hidden=false;card.status.dataset.state='';
+        if(homeState)homeState.textContent='已登录 · 本机旧记录待迁移';
+      }
+    }catch{}
   }
   const render=()=>{
     const {authenticated,account}=live();
@@ -156,9 +231,15 @@ function start(){
           localStorage.setItem(window.EasyAccountScope.keyFor(account.user_id,storageRegistry.selectedTrainee),account.legacy_profile_id);
       }catch{}
       window.EasyAccountScope.setOwner(account.user_id);void scope;
+      window.EasyAccountScope.setPhase('account');
     }else{
       closeCache();
       window.EasyAccountScope.setOwner(null);
+      // A definite sign-out returns to local mode. An unverified session, a
+      // pending activation or an in-flight switch keeps private data locked.
+      const state=session.state;
+      const local=state===ACCOUNT_STATES.ANONYMOUS||state===ACCOUNT_STATES.DISABLED||(readLocalMode()&&state!==ACCOUNT_STATES.SWITCHING);
+      window.EasyAccountScope.setPhase(local?'local':'locked');
     }
     renderAccount();
     publishAccess();
@@ -225,7 +306,7 @@ function start(){
     changingPassword=false;
     upgradePanel.hidden=true;
     ui.title.textContent=mode==='upgrade'?'升级你的 Easy Pro 账户':'Easy Pro';
-    ui.local.textContent=mode==='upgrade'?'暂时继续使用':'在本机使用';
+    ui.local.textContent=mode==='upgrade'?'暂时继续使用':'继续本机使用';
     ui.form.hidden=false;ui.activate.hidden=true;ui.activate.reset();
     ui.password.value='';ui.password.type='password';ui.reveal.textContent='显示密码';ui.reveal.setAttribute('aria-pressed','false');
     setFormBusy(false);

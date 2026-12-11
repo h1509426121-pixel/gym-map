@@ -21,6 +21,14 @@
   const settingsPages=[...settingsScroll.querySelectorAll('[data-settings-page]')];
   const settingsScrollMemory={};
   let settingsPage='home';
+  // One account is one person: an active account hides the training-person entry entirely.
+  const accountMode=()=>Boolean(window.EasyAccountScope?.account);
+  function refreshAccountModeRows(){
+    const row=settingsScroll.querySelector('[data-settings-open="people"]');
+    if(row)row.hidden=accountMode();
+  }
+  window.addEventListener('easy-account-access-change',refreshAccountModeRows);
+  refreshAccountModeRows();
   function refreshDeviceStatus(){
     const status=window.GymJournal?.deviceHealthStatus();
     const visible=Boolean(status?.visible);
@@ -33,7 +41,8 @@
   }
   window.addEventListener('easy-device-health',refreshDeviceStatus);
   function showSettingsPage(name){
-    const next=Object.hasOwn(settingsTitles,name)?name:'home';
+    // Account mode is one account per person: the training-person page is not offered there.
+    const next=Object.hasOwn(settingsTitles,name)&&!(name==='people'&&accountMode())?name:'home';
     if(next===settingsPage)return;
     settingsScrollMemory[settingsPage]=settingsScroll.scrollTop;
     settingsPage=next;
@@ -42,6 +51,7 @@
     $('easy-settings-back').hidden=next==='home';
     settingsScroll.scrollTop=settingsScrollMemory[next]||0;
     if(next==='device')refreshDeviceStatus();
+    if(next==='sync')void renderConflicts();
     window.EasyViewport.schedule();
   }
   function openSettings(name='home'){
@@ -49,6 +59,7 @@
     showConnectivity();
     renderVenues();
     refreshDeviceStatus();
+    refreshAccountModeRows();
     for(const key of Object.keys(settingsScrollMemory))delete settingsScrollMemory[key];
     settingsPage='';
     showSettingsPage(name);
@@ -289,8 +300,141 @@
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void createSnapshot();});
   window.addEventListener('easy-storage-warning',()=>{storageRisk=true;$('easy-backup-status').textContent='草稿未能写入本机存储，请保留当前页面并尽快备份。';showStorageAlert('storage','本机存储写入受限，请保留当前页面并导出备份。');});
   const trashPanel=$('easy-trash-panel');
+  // ---- Sync conflicts ------------------------------------------------------
+  // Both versions stay persisted until the user decides. Every write re-reads
+  // the record and the owner first, so a stale decision can never overwrite a
+  // newer server revision or another account's data.
+  const conflictHost=$('easy-conflict-host'),conflictStatus=$('easy-conflict-status');
+  const conflictKindLabels={set:'训练组',activity:'其它运动/身体/计划',backup:'更正备份',health:'健康记录',measurement:'身体数据',profile:'训练人',movement:'动作'};
+  const conflictReasonLabels={CONCURRENT_UPDATE:'另一台设备更新了这条记录',DELETE_VS_UPDATE:'一条记录被删除，另一条被修改',NATURAL_KEY:'同一自然键无法安全改 ID',UNSUPPORTED:'这条记录无法自动合并'};
+  const conflictChoiceLabels={keep_both:'保留双方',keep_local:'保留本机',keep_server:'保留云端',retain:'稍后处理'};
+  const describeSnapshot=side=>{
+    if(!side?.available)return '（无此版本）';
+    const head=(side.deleted?'已删除':'已修改')+' · '+(conflictKindLabels[side.kind]??side.kind)+' · '+side.item_id;
+    const body=side.deleted?'':'\n'+JSON.stringify(side.payload??{},null,1).slice(0,600);
+    return head+body;
+  };
+  const ownerEpoch=()=>({owner:window.EasyAccountScope?.owner??null,epoch:window.EasyAccountScope?.epoch??0});
+  async function renderConflicts(){
+    if(!conflictHost)return;
+    conflictHost.replaceChildren();
+    const api=window.EasySyncConflicts;
+    if(!api||!window.EasyAccountScope?.account){const p=document.createElement('p');p.className='ep-group-note';p.textContent='登录账户后才会出现同步冲突。';conflictHost.append(p);return;}
+    let list=[];
+    try{list=await api.list();}catch{conflictStatus.textContent='暂时无法读取冲突记录。';return;}
+    const open=list.filter(x=>x.status==='open');
+    if(!list.length){const p=document.createElement('p');p.className='ep-group-note';p.textContent='没有需要处理的冲突。';conflictHost.append(p);return;}
+    for(const summary of list){
+      const row=document.createElement('div');row.className='easy-trash-row';
+      const label=document.createElement('p');
+      label.textContent=(conflictKindLabels[summary.kind]??summary.kind)+' · '+(conflictReasonLabels[summary.reason]??summary.reason)+(summary.status==='resolved'?' · 已处理':'');
+      row.append(label);
+      if(summary.status==='open'){
+        let detail;
+        try{detail=await api.get(summary.id);}catch{continue;}
+        const versions=document.createElement('pre');versions.className='easy-diagnostic-report';
+        versions.textContent='本机版本：'+describeSnapshot(detail.local)+'\n\n云端版本：'+describeSnapshot(detail.server);
+        row.append(versions);
+        if(detail.stale){const note=document.createElement('p');note.className='ep-group-note';note.textContent='云端已有更新的版本，请先刷新再决定。';row.append(note);}
+        const actions=document.createElement('div');actions.className='ep-detail-actions';
+        for(const choice of ['keep_both','keep_local','keep_server','retain']){
+          const button=document.createElement('button');button.type='button';button.className=choice==='keep_server'?'journal-quiet':'journal-primary';
+          button.textContent=conflictChoiceLabels[choice];
+          button.addEventListener('click',async()=>{
+            button.disabled=true;
+            try{
+              const started=ownerEpoch();
+              if(detail.stale&&choice!=='retain'){conflictStatus.textContent='云端版本已变化，已为你刷新，请重新确认。';await renderConflicts();return;}
+              if(choice==='keep_both'&&!await window.EasyInteraction.confirm('保留双方：本机版本会另存为一条新记录，云端原记录保持不变。')){button.disabled=false;return;}
+              if(choice==='keep_server'&&!await window.EasyInteraction.confirm('放弃本机待同步的版本，只保留云端版本？此操作不可撤销。')){button.disabled=false;return;}
+              const now=ownerEpoch();
+              if(now.owner!==started.owner||now.epoch!==started.epoch)throw Error('账户已变化');
+              const fresh=await api.get(summary.id);
+              if(fresh.updated_at!==detail.updated_at&&choice!=='retain')throw Error('冲突记录已变化');
+              const result=await api.resolve(summary.id,choice);
+              conflictStatus.textContent=result?.conflict?.resolution?.note||'已处理。';
+              await window.GymJournal?.syncNow?.({interactive:true});
+            }catch(error){conflictStatus.textContent='未处理：'+(error?.message||'请重试');}
+            finally{button.disabled=false;await renderConflicts();}
+          });
+          actions.append(button);
+        }
+        row.append(actions);
+      }else if(summary.hasResolution){
+        const note=document.createElement('p');note.className='ep-group-note';note.textContent='处理结果：'+summary.id.slice(0,40);
+        row.append(note);
+      }
+      conflictHost.append(row);
+    }
+    if(open.length){
+      const clear=document.createElement('button');clear.type='button';clear.className='journal-quiet';clear.textContent='清理已处理的记录';
+      clear.addEventListener('click',async()=>{try{await api.clearResolved();}catch{}await renderConflicts();});
+      conflictHost.append(clear);
+    }
+  }
+  window.addEventListener('easy-sync-conflict',()=>{if(dialog.open)void renderConflicts();});
+  window.addEventListener('easy-account-access-change',()=>{if(dialog.open)void renderConflicts();});
+  // ---- Cross-device recycle bin -------------------------------------------
+  const cloudList=$('easy-cloud-trash-list'),cloudStatus=$('easy-cloud-trash-status');
+  const PURGED_KEY='easy-pro-purged-tombstones-v1';
+  const readPurged=()=>{try{const v=JSON.parse(localStorage.getItem(PURGED_KEY)||'[]');return Array.isArray(v)?v.filter(x=>typeof x==='string'):[];}catch{return [];}};
+  const writePurged=ids=>{try{localStorage.setItem(PURGED_KEY,JSON.stringify([...new Set(ids)].slice(-500)));}catch{}};
+  async function renderCloudTrash(){
+    if(!cloudList)return;
+    cloudList.replaceChildren();
+    const cache=window.EasyAccountCache;
+    if(!cache||!window.EasyAccountScope?.account){const p=document.createElement('p');p.className='ep-group-note';p.textContent='登录账户后才会显示云端已删除的记录。';cloudList.append(p);return;}
+    let rows=[];
+    try{rows=await cache.tombstones();}catch{cloudStatus.textContent='暂时无法读取云端回收站。';return;}
+    const purged=new Set(readPurged());
+    rows=rows.filter(row=>!purged.has(row.kind+':'+row.item_id));
+    if(!rows.length){const p=document.createElement('p');p.className='ep-group-note';p.textContent='云端没有已删除的记录。';cloudList.append(p);return;}
+    for(const row of rows){
+      const item=document.createElement('div');item.className='easy-trash-row';
+      const label=document.createElement('p');
+      label.textContent=(conflictKindLabels[row.kind]??row.kind)+' · '+row.item_id;
+      const actions=document.createElement('div');actions.className='ep-detail-actions';
+      const restore=document.createElement('button');restore.type='button';restore.className='journal-quiet';restore.textContent='恢复为新记录';
+      const hasContent=Boolean(row.restorable)&&row.payload&&typeof row.payload==='object'&&Object.keys(row.payload).length>0;
+      restore.disabled=!hasContent;
+      restore.addEventListener('click',async()=>{
+        restore.disabled=true;
+        try{
+          const started=ownerEpoch();
+          if(!await window.EasyInteraction.confirm('恢复为一条新记录？原删除记录保留，不会覆盖任何现有记录。'))return;
+          const now=ownerEpoch();
+          if(now.owner!==started.owner||now.epoch!==started.epoch)throw Error('账户已变化');
+          await cache.restoreTombstone(row.kind,row.item_id,row.payload);
+          if(row.kind!=='set'&&row.kind!=='backup')cloudStatus.textContent='已恢复为新记录并进入同步队列。';
+          await window.GymJournal?.syncNow?.({interactive:true});
+          cloudStatus.textContent='已恢复为新记录并进入同步队列。';
+        }catch(error){cloudStatus.textContent='未恢复：'+(error?.message||'请重试');}
+        finally{await renderCloudTrash();}
+      });
+      const purge=document.createElement('button');purge.type='button';purge.className='journal-quiet ep-danger-confirm';purge.textContent='永久删除';
+      purge.addEventListener('click',async()=>{
+        purge.disabled=true;
+        try{
+          const started=ownerEpoch();
+          if(!await window.EasyInteraction.confirm('永久删除这条云端记录？此操作不可撤销，且其它设备也无法再恢复。'))return;
+          const now=ownerEpoch();
+          if(now.owner!==started.owner||now.epoch!==started.epoch)throw Error('账户已变化');
+          try{await cache.purge(row.kind,row.item_id);cloudStatus.textContent='已从云端永久删除。';}
+          catch(error){
+            if(error?.code!=='PURGE_UNSUPPORTED')throw error;
+            writePurged([...readPurged(),row.kind+':'+row.item_id]);
+            cloudStatus.textContent='云端尚未提供彻底删除接口，已在本机隐藏；原记录仍保存在云端。';
+          }
+        }catch(error){cloudStatus.textContent='未删除：'+(error?.message||'请重试');}
+        finally{await renderCloudTrash();}
+      });
+      if(!hasContent){const note=document.createElement('p');note.className='ep-group-note';note.textContent='这条记录的内容已不在本机，且云端未保留删除前的内容，无法直接恢复；本机回收站或备份中仍可恢复。';item.append(label,note,actions);}else item.append(label,actions);
+      actions.append(restore,purge);
+      cloudList.append(item);
+    }
+  }
   function renderTrash(){const list=$('easy-trash-list');list.replaceChildren();const rows=window.GymJournal?.trashList()||[];if(!rows.length){list.textContent='暂无可恢复记录';return;}for(const x of rows){const item=document.createElement('div'),label=document.createElement('p'),btn=document.createElement('button');item.className='easy-trash-row';label.textContent=x.day+' · '+x.person+' · '+x.summary;btn.type='button';btn.className='journal-quiet';btn.textContent='恢复';btn.addEventListener('click',async()=>{if(!await window.EasyInteraction.confirm(x.kind==='set'?'恢复此训练组为一条新记录？':'恢复此记录为一条新记录？'))return;btn.disabled=true;const ok=await window.GymJournal.restoreTrash(x.id);$('easy-trash-status').textContent=ok?'已恢复并进入正常同步队列。':'无法恢复，请核对原人员和记录。';renderTrash();});item.append(label,btn);list.append(item);}}
-  trashPanel.addEventListener('toggle',()=>{if(trashPanel.open)renderTrash();});
+  trashPanel.addEventListener('toggle',()=>{if(trashPanel.open){renderTrash();void renderCloudTrash();}});
   const diagPanel=$('easy-diagnostic-panel');
   async function diagnostic(){
     // Ask the worker for its own version and recovery state and wait briefly, so the report never
