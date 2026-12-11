@@ -45,7 +45,14 @@ export function createAccountSession({service,storage,registry,createScope,prefi
     },
     async login(phone,password){
       const started=++epoch;
-      const result=await service.login(phone,password);
+      let result;
+      try{result=await service.login(phone,password);}
+      catch(error){
+        // A rejected credential must never leave a different account's persisted
+        // session behind: a refresh would silently return to it.
+        if(started===epoch){lock(ACCOUNT_STATES.ANONYMOUS);try{await service.logout();}catch{}}
+        throw error;
+      }
       assertCurrent(started);
       dropScope();
       account=result;
@@ -56,6 +63,8 @@ export function createAccountSession({service,storage,registry,createScope,prefi
     // Switching accounts requires re-verifying the target account's password.
     // The previous scope is frozen and the session fails closed to anonymous if the
     // target credentials are rejected, so no stale scope can survive the attempt.
+    // The persisted session is cleared as well: a failed switch must not be
+    // recoverable by reloading the page.
     async switchTo({phone,password}={}){
       if(state!==ACCOUNT_STATES.AUTHENTICATED&&state!==ACCOUNT_STATES.SWITCHING)throw fail('NOT_AUTHENTICATED');
       if(typeof phone!=='string'||!phone||typeof password!=='string'||!password)throw fail('REAUTH_REQUIRED');
@@ -63,7 +72,12 @@ export function createAccountSession({service,storage,registry,createScope,prefi
       lock(ACCOUNT_STATES.SWITCHING);
       let result;
       try{result=await service.login(phone,password);}
-      catch(error){assertCurrent(started);lock(ACCOUNT_STATES.ANONYMOUS);throw error;}
+      catch(error){
+        if(started!==epoch)throw fail('STALE_RESULT');
+        lock(ACCOUNT_STATES.ANONYMOUS);
+        try{await service.logout();}catch{}
+        throw error;
+      }
       assertCurrent(started);
       dropScope();
       account=result;

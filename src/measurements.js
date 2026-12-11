@@ -142,6 +142,9 @@
       supabasePublishableKey: 'sb_publishable_fHXqlbBUM2WFbl2mHdja6w_AqmoT0bW',
     });
     const scoped = k => (window.EasyAccountScope ? window.EasyAccountScope.key(k) : k);
+    // Account mode without a verified owner must never write into the historical
+    // shared keys: the record would belong to no account and leak into local mode.
+    const accountLocked = () => Boolean(window.EasyAccountScope?.enabled) && !window.EasyAccountScope?.owner;
     const healthKeys = {
       syncCode: 'easypro_health_sync_code_v1',
       cache: 'easypro_health_cloud_cache_v1',
@@ -656,7 +659,7 @@
       } catch {}
     }
     const draftId=(id=currentProfile,day=draftDay)=>JSON.stringify([id,day]);
-    function persistDrafts(){try{localStorage.setItem(scoped(draftStorage),JSON.stringify([...drafts]));}catch{window.dispatchEvent(new Event('easy-storage-warning'));message('身体草稿暂存在当前页面，无法写入本机。',true);}}
+    function persistDrafts(){if(accountLocked())return;try{localStorage.setItem(scoped(draftStorage),JSON.stringify([...drafts]));}catch{window.dispatchEvent(new Event('easy-storage-warning'));message('身体草稿暂存在当前页面，无法写入本机。',true);}}
     function clearDraft(id,day){if(drafts.delete(draftId(id,day)))persistDrafts();}
     function rememberDraft(){if(!currentProfile||!draftDay)return;drafts.set(draftId(),{baseline,values:Object.fromEntries([...fieldsById].map(([k,v])=>[k,v.value]))});persistDrafts();}
     function closeQuick() {
@@ -717,6 +720,7 @@
       } catch { return 'weight'; }
     }
     function writeSavedMetric(id, m) {
+      if (accountLocked()) return;
       try {
         const map = JSON.parse(localStorage.getItem(scoped(metricStorage)) || '{}') || {};
         map[id] = m;
@@ -755,6 +759,7 @@
     }
 
     function updateRecords(records, profileId, day, values, expected) {
+      if (accountLocked()) throw new Error('请先登录账户后再记录。');
       const current = records.find(item => item.profileId === profileId && item.day === day) ?? null;
       if (!sameValues(current, expected)) throw new Error('当天记录已在其他设备或标签页更改，请重新选择日期后再保存。');
       const remaining = records.filter(item => item !== current);
@@ -763,6 +768,7 @@
     }
 
     async function write(day, values, expected) {
+      if (accountLocked()) { message('请先登录账户后再记录。', true); return; }
       if (saving || !currentProfile || !canRecord()) return;
       const profileId = currentProfile;
       const epoch=window.EasyAccountScope?.epoch;

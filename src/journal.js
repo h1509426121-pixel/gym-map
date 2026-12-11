@@ -177,6 +177,35 @@
     return plan.id?.startsWith('plan:') ? plan.id : `plan:${plan.profileId}`;
   };
 
+  // Cross-device recycle bin. A deleted record keeps a restorable copy that
+  // travels as an account item of the existing `backup` kind, so the deployed
+  // server contract stays unchanged. The original record's tombstone still
+  // prevents an old device from writing the record back.
+  function trashRecord(entry) { return entry?.set ?? entry?.sport ?? entry?.body ?? null; }
+  function trashItemId(entry) { return 'trash:' + entry.id; }
+  function trashPayload(entry) {
+    const record = trashRecord(entry);
+    if (!record || typeof record !== 'object' || !Number.isFinite(entry?.deletedAt)) return null;
+    const recordKind = entry.set ? 'set' : entry.sport ? 'sport' : 'body';
+    const profileId = record.profileId;
+    if (typeof profileId !== 'string' || !profileId) return null;
+    return { entryType: 'trash', id: entry.id, recordKind, profileId, deletedAt: entry.deletedAt, record };
+  }
+  function trashEntryFromPayload(payload) {
+    if (!payload || payload.entryType !== 'trash' || typeof payload.id !== 'string') return null;
+    if (!['set', 'sport', 'body'].includes(payload.recordKind)) return null;
+    if (!payload.record || typeof payload.record !== 'object' || Array.isArray(payload.record)) return null;
+    if (!Number.isFinite(payload.deletedAt)) return null;
+    return { id: payload.id, deletedAt: payload.deletedAt, [payload.recordKind]: payload.record };
+  }
+  function trashOperation(entry) {
+    const payload = trashPayload(entry);
+    return payload ? { kind: 'backup', item_id: trashItemId(entry), deleted: false, payload } : null;
+  }
+  function trashDeleteOperation(entry) {
+    return entry?.id ? { kind: 'backup', item_id: trashItemId(entry), deleted: true } : null;
+  }
+
   function snapshotItems(source) {
     const map = new Map();
     const put = (kind, itemId, payload) => {
@@ -195,6 +224,10 @@
       put('activity', planItemId(plan), { ...plan, entryType });
     }
     for (const backup of source.correctionBackups) put('backup', backupItemId(backup), backup);
+    for (const entry of Array.isArray(source._localTrash) ? source._localTrash : []) {
+      const payload = trashPayload(entry);
+      if (payload) put('backup', trashItemId(entry), payload);
+    }
     return map;
   }
 
@@ -838,7 +871,7 @@
         if (!sameBodyValues(current, expected)) {
           throw new JournalError('当天记录已在其他设备或标签页更改，请重新选择日期后再保存。');
         }
-        if (index >= 0 && !values) pushTrash(next, { body: current });
+        const trashed = index >= 0 && !values ? pushTrash(next, { body: current }) : null;
         if (index >= 0) next.bodyStats.splice(index, 1);
         if (values) {
           const entry={
@@ -855,6 +888,8 @@
         } else if (index >= 0) {
           ops=[GymRecordCore.bodyOperation({profileId:targetProfileId,day:targetDay},true)];
         }
+        const trashOp = trashed ? trashOperation(trashed) : null;
+        if (trashOp) ops.push(trashOp);
       }, targetFeedback, ()=>ops);
     }
 
@@ -1747,7 +1782,9 @@
           const current = next.sports.find(item => item.id === id);
           if (!current || current.updatedAt !== sport.updatedAt) throw new JournalError('这条运动已变更，请重新查看。');
           ops=[GymRecordCore.sportOperation(current,true)];
-          pushTrash(next, { sport: current });
+          const trashed=pushTrash(next, { sport: current });
+          const trashOp=trashed?trashOperation(trashed):null;
+          if(trashOp)ops.push(trashOp);
           next.sports = next.sports.filter(item => item.id !== id);
         }, controls.feedback, ()=>ops);
         if (!saved) return;
@@ -2025,18 +2062,25 @@
     }
     function pushTrash(next, entry) {
       const key = trashKey(entry);
-      next._localTrash = [...(Array.isArray(next._localTrash) ? next._localTrash : []).filter(x => trashKey(x) !== key), { id: newId(), deletedAt: Date.now(), ...entry }]
+      const created = { id: newId(), deletedAt: Date.now(), ...entry };
+      next._localTrash = [...(Array.isArray(next._localTrash) ? next._localTrash : []).filter(x => trashKey(x) !== key), created]
         .filter(x => Number.isFinite(x?.deletedAt) && Date.now() - x.deletedAt < 30 * 86400000).slice(-200);
+      return next._localTrash.includes(created) ? created : null;
     }
 
     function deleteSet(set, errorTarget) {
+      let ops=[];
       return persist(next => {
+        ops=[];
         const index = next.sets.findIndex(entry => entry.id === set.id && entry.updatedAt === set.updatedAt);
         if (index < 0) throw new JournalError('这组记录已在其他页面更改，请重新查看。');
         const deleted=next.sets[index];
-        pushTrash(next, { set: deleted });
+        const trashed=pushTrash(next, { set: deleted });
         next.sets.splice(index, 1);
-      }, errorTarget,()=>[GymRecordCore.setOperation(set,true)]);
+        ops=[GymRecordCore.setOperation(set,true)];
+        const trashOp=trashed?trashOperation(trashed):null;
+        if(trashOp)ops.push(trashOp);
+      }, errorTarget,()=>ops);
     }
 
 /* @ep-include:src/journal/trend.js */
@@ -2141,7 +2185,12 @@
       const q={...queue};
       for(const op of ops)q[`${op.kind}:${op.item_id}`]={...op,ver:newId()};
       next._schemaVersion=1;
-      if(Array.isArray(next._localTrash))next._localTrash=next._localTrash.filter(x=>Number.isFinite(x?.deletedAt)&&Date.now()-x.deletedAt<30*86400000).slice(-200);
+      if(Array.isArray(next._localTrash)){
+        const all=next._localTrash,kept=all.filter(x=>Number.isFinite(x?.deletedAt)&&Date.now()-x.deletedAt<30*86400000).slice(-200);
+        // An expired copy must also disappear on the other devices.
+        for(const entry of all)if(!kept.includes(entry)&&entry?.id)q[`backup:${trashItemId(entry)}`]={kind:'backup',item_id:trashItemId(entry),deleted:true,ver:newId()};
+        next._localTrash=kept;
+      }
       next._syncOutbox=q;
       localStorage.setItem(scoped(storageKey),JSON.stringify(next));
     }
@@ -2209,11 +2258,25 @@
         body: new Map(target.bodyStats.map(entry => [bodyItemId(entry), entry])),
         plan: new Map(target.plans.map(entry => [planItemId(entry), entry])),
         backup: new Map(target.correctionBackups.map(backup => [backupItemId(backup), backup])),
+        trash: new Map((Array.isArray(target._localTrash) ? target._localTrash : []).filter(entry => entry?.id).map(entry => [entry.id, entry])),
       };
       let changed = false;
       for (const item of remoteItems) {
         const key = `${item.kind}:${item.item_id}`;
         if (skipKeys.has(key)) continue;
+        // A recycle-bin copy is account data, never a correction backup.
+        if (item.kind === 'backup' && (String(item.item_id).startsWith('trash:') || item.payload?.entryType === 'trash')) {
+          const id = String(item.item_id).startsWith('trash:') ? String(item.item_id).slice('trash:'.length) : item.payload?.id;
+          if (item.deleted) { if (id && maps.trash.delete(id)) changed = true; }
+          else {
+            const entry = trashEntryFromPayload(item.payload);
+            if (entry && id === entry.id) {
+              const prev = maps.trash.get(entry.id);
+              if (!prev || JSON.stringify(prev) !== JSON.stringify(entry)) { maps.trash.set(entry.id, entry); changed = true; }
+            }
+          }
+          continue;
+        }
         if(accountMode()&&item.kind==='health'&&item.item_id.startsWith('manual:')){
           const records=target._manualHealth??={};
           if((records[item.item_id]?.seq??-1)>=item.seq)continue;
@@ -2256,6 +2319,7 @@
       target.bodyStats = [...maps.body.values()];
       target.plans = [...maps.plan.values()];
       target.correctionBackups = [...maps.backup.values()];
+      target._localTrash = [...maps.trash.values()];
       normalizeData(target, aliases);
       return true;
     }
@@ -2360,23 +2424,54 @@
       if (navigator.locks?.request) return navigator.locks.request(key,guard);
       return Promise.resolve().then(guard);
     }
+    // One unverifiable operation must never freeze the whole account. It is moved
+    // to a review list with its reason and stays visible; every other operation
+    // keeps syncing. Nothing is overwritten or dropped silently.
+    const QUARANTINE_LIMIT = 50;
+    async function quarantineOutbox(cache,entries){
+      if(!entries.length)return;
+      await withStorageLock(cache,() => {
+        const next=readData(aliases),queue=readSyncQueue(next);
+        const list=Array.isArray(next._syncQuarantine)?next._syncQuarantine:[];
+        for(const {key,op,reason} of entries){
+          delete queue[key];
+          list.push({key,op:op??null,reason,at:Date.now()});
+        }
+        next._syncQuarantine=list.slice(-QUARANTINE_LIMIT);
+        commitLocal(next,[],queue);
+        data=next;
+      });
+    }
     async function stageAccountOutbox(cache) {
       if (Object.keys(readLegacyQueue()).length) throw new JournalError('旧版待同步操作需要先核对；本机记录已保留。');
       const outbox = readSyncQueue();
       let acknowledged=false;
+      const quarantined=[];
       for (const [key, op] of Object.entries(outbox)) {
-        if (!op || typeof op !== 'object' || typeof op.kind !== 'string' || typeof op.item_id !== 'string'||typeof op.deleted!=='boolean'||typeof op.ver!=='string')
-          throw new JournalError('同步队列存在未核验的旧操作，请保留备份。');
+        if (!op || typeof op !== 'object' || typeof op.kind !== 'string' || typeof op.item_id !== 'string'||typeof op.deleted!=='boolean'||typeof op.ver!=='string'){
+          quarantined.push({key,op,reason:'操作格式无法核验'});
+          continue;
+        }
         try {
           const result=await cache.stage({ kind: op.kind, item_id: op.item_id, deleted: op.deleted, payload: op.deleted ? {} : op.payload },op.ver,
             op.kind==='health'?{baseSeq:op.baseSeq,lineage:op.lineage}:undefined);
           if(result.alreadyAcknowledged)acknowledged=true;
         } catch (error) {
           if (error?.code === 'SYNC_PENDING_RETRY') continue;
-          if (error?.code === 'UNKNOWN_DELETE') throw new JournalError('删除记录的云端版本尚未核验，本机待同步记录已保留。');
+          // The server has no such row after a full pull, so the wanted end state
+          // (the record is gone) already holds. Nothing is lost by retiring it.
+          if (error?.code === 'UNKNOWN_DELETE'){
+            if(String(op.item_id).startsWith('trash:')){quarantined.push({key,op,reason:'云端已无此回收站副本'});continue;}
+            throw new JournalError('删除记录的云端版本尚未核验，本机待同步记录已保留。');
+          }
+          if (error?.code === 'INVALID_ITEM' || error?.code === 'INVALID_PAYLOAD'){
+            quarantined.push({key,op,reason:'云端不接受这项记录的格式'});
+            continue;
+          }
           throw error;
         }
       }
+      if(quarantined.length)await quarantineOutbox(cache,quarantined);
       if(acknowledged)await clearAcknowledgedOutbox(cache,await cache.acknowledgements());
     }
     async function clearAcknowledgedOutbox(cache,acknowledgements) {
@@ -2422,13 +2517,43 @@
         render();
       }
     }
+    // A lossless three-way merge replaces the local version. The local record
+    // and its queued operation adopt exactly the merged payload, so the next
+    // push sends the union of both devices' changes under the server revision.
+    async function applyMergedOperations(cache,merged){
+      if(!merged.length)return;
+      await withStorageLock(cache,() => {
+        const next=readData(aliases),queue=readSyncQueue(next);
+        let changed=false;
+        for(const entry of merged){
+          const key=itemKey(entry.kind,entry.item_id);
+          if(!Object.hasOwn(queue,key))continue;
+          if(applyItemsToData(next,[{kind:entry.kind,item_id:entry.item_id,deleted:false,payload:entry.payload,seq:entry.seq}],new Set()))changed=true;
+          queue[key]={...queue[key],payload:JSON.parse(JSON.stringify(entry.payload)),ver:newId()};
+        }
+        if(changed){commitLocal(next,[],queue);data=next;}
+        else if(Object.keys(queue).length){commitLocal(next,[],queue);data=next;}
+      });
+      render();
+    }
     async function performAccountSync() {
       const started = window.EasyAccountScope?.epoch ?? 0;
       if (queueCount() < 0) throw new JournalError('本机同步队列无法读取');
       if (navigator.onLine === false) throw new JournalError('网络离线，记录保留在本机');
       const cache = accountCache();
       syncState = 'syncing'; updateSyncUi();
-      for (let round = 0; round < 3; round++) {
+      try{await runAccountSync(cache,started);}
+      catch(error){
+        // An unreadable cache is recoverable: the damaged material is preserved
+        // for review, the confirmed rows come back from the server and the
+        // journal's own outbox still holds every unsynced record.
+        if(error?.code!=='CACHE_UNREADABLE')throw error;
+        await cache.rebuild();
+        await runAccountSync(cache,started);
+      }
+    }
+    async function runAccountSync(cache,started) {
+      for (let round = 0; round < 4; round++) {
         await clearAcknowledgedOutbox(cache,await cache.acknowledgements());
         await stageAccountOutbox(cache);
         if (!(await cache.pendingKeys()).length) break;
@@ -2436,10 +2561,13 @@
           await cache.push();
         } catch (error) {
           if (error?.code !== 'SYNC_CONFLICT') throw error;
-          // Persist both versions and pause only the conflicting operations.
+          // Provably lossless cases are handled automatically; everything else
+          // persists both versions and pauses only the conflicting operations.
           // Other pending writes continue in the next round; nothing is
           // overwritten until the user explicitly confirms through the UI.
-          await cache.conflictRaiseAll();
+          const {merged}=await cache.conflictReconcile();
+          if(merged.length){await applyMergedOperations(cache,merged);continue;}
+          if(!(await cache.pendingKeys()).length)break;
           continue;
         }
         await clearAcknowledgedOutbox(cache,await cache.acknowledgements());
@@ -2447,6 +2575,39 @@
       await cache.pull();
       if (window.EasyAccountScope?.stale(started)) throw new JournalError('账户已切换，本次同步已取消。');
       await mergeAccountState(cache);
+      await backfillAccountLegacyMeasurements(cache);
+    }
+
+    // Account mode migrates this device's pre-account body records once. Only a
+    // profile that already belongs to the verified account is migrated: nothing
+    // is inferred from a name, and an untouched copy stays in the account scope.
+    async function backfillAccountLegacyMeasurements(cache){
+      if(localStorage.getItem(scoped(measurementsMigratedKey)))return;
+      const raw=localStorage.getItem(measurementsKey);
+      if(raw===null){localStorage.setItem(scoped(measurementsMigratedKey),'1');return;}
+      let rows;try{rows=JSON.parse(raw);}catch{throw new JournalError('旧身体记录格式异常，原数据已保留。');}
+      if(!Array.isArray(rows))throw new JournalError('旧身体记录格式异常，原数据已保留。');
+      if(localStorage.getItem(scoped(legacyBackupKey))===null)localStorage.setItem(scoped(legacyBackupKey),raw);
+      const state=await cache.read();
+      const known=new Set(Object.values(state.rows).filter(row=>row.kind==='activity').map(row=>row.item_id));
+      let migrated=0;
+      await withStorageLock(cache,() => {
+        if(localStorage.getItem(scoped(measurementsMigratedKey)))return;
+        const next=readData(aliases),before=snapshotItems(next);
+        for(const item of rows){
+          if(!item?.profileId||!/^\d{4}-\d{2}-\d{2}$/.test(item.day??''))continue;
+          if(!next.profiles.some(p=>p.id===item.profileId))continue;
+          const id=`body:${item.profileId}:${item.day}`;
+          if(known.has(id)||next.bodyStats.some(e=>e.profileId===item.profileId&&e.day===item.day))continue;
+          const entry={entryType:'body',id,profileId:item.profileId,day:item.day,updatedAt:newId()};
+          for(const k of bodyKeys)entry[k]=Number.isFinite(item[k])&&item[k]>0?item[k]:null;
+          if(bodyKeys.some(k=>entry[k]!=null)){next.bodyStats.push(entry);migrated++;}
+        }
+        if(migrated){commitLocal(next,diffSnapshots(before,snapshotItems(next)));data=next;}
+        localStorage.setItem(scoped(measurementsMigratedKey),'1');
+      });
+      requireCurrentCache(cache);
+      if(migrated){mirrorMeasurements(data,true);render();void syncNow();}
     }
 
     function preserveLegacyMeasurements(){
@@ -2695,7 +2856,12 @@
         return writeConvenience(key,[...current,{muscleId,type,timestamp:Date.now()}].slice(-120));
       },
       trashList(){return (Array.isArray(data._localTrash)?data._localTrash:[]).filter(x=>x&&(x.set||x.sport||x.body)&&Number.isFinite(x.deletedAt)&&Date.now()-x.deletedAt<30*86400000).map(x=>{const person=data.profiles.find(p=>p.id===(x.set?.profileId??x.sport?.profileId??x.body?.profileId))?.name||'未找到人员';if(x.sport)return{id:x.id,kind:'sport',day:x.sport.day,person,summary:(x.sport.sportName||'其它运动')+' · '+(x.sport.durationMinutes??'—')+' 分钟',deletedAt:x.deletedAt};if(x.body)return{id:x.id,kind:'body',day:x.body.day,person,summary:'身体记录'+(x.body.weight!=null?' · '+x.body.weight+' kg':''),deletedAt:x.deletedAt};return{id:x.id,kind:'set',day:x.set.day,person,summary:(x.set.movementName||movement(x.set.movementId)?.name||'训练组')+' · '+(x.set.weight??'—')+' kg × '+(x.set.reps??'—'),deletedAt:x.deletedAt};}).reverse();},
-      async restoreTrash(id){let ops=[];const ok=await persist(next=>{ops=[];const entries=Array.isArray(next._localTrash)?next._localTrash:[];const entry=entries.find(x=>x.id===id);if(!entry||Date.now()-entry.deletedAt>=30*86400000)throw new JournalError('该记录已恢复或超过保留期');if(entry.sport){const s=entry.sport;if(!activeProfiles(next).some(p=>p.id===s.profileId))throw new JournalError('原训练人不可用，请先恢复人员档案');if(next.sports.some(x=>x.id===s.id))throw new JournalError('原运动记录已经存在，不重复恢复');const restored={...s,id:newId(),updatedAt:newId()};next.sports.push(restored);ops=[GymRecordCore.sportOperation(restored)];}else if(entry.body){const b=entry.body;if(!activeProfiles(next).some(p=>p.id===b.profileId))throw new JournalError('原训练人不可用，请先恢复人员档案');if(next.bodyStats.some(x=>x.profileId===b.profileId&&x.day===b.day))throw new JournalError('当天身体记录已经存在，不覆盖现有记录');const restored={...b,updatedAt:newId()};next.bodyStats.push(restored);ops=[GymRecordCore.bodyOperation(restored)];}else{const s=entry.set;if(!activeProfiles(next).some(p=>p.id===s.profileId))throw new JournalError('原训练人不可用，请先恢复人员档案');if(next.sets.some(x=>x.id===s.id))throw new JournalError('原训练组已经存在，不重复恢复');if(!movement(s.movementId))throw new JournalError('原训练动作不可用，请先核对动作');const restored={...s,id:newId(),updatedAt:newId()};next.sets.push(restored);ops=[GymRecordCore.setOperation(restored)];}next._localTrash=entries.filter(x=>x.id!==id);},controls.feedback,()=>ops);if(ok)render();return ok;},
+      async restoreTrash(id){let ops=[];const ok=await persist(next=>{ops=[];const entries=Array.isArray(next._localTrash)?next._localTrash:[];const entry=entries.find(x=>x.id===id);if(!entry||Date.now()-entry.deletedAt>=30*86400000)throw new JournalError('该记录已恢复或超过保留期');if(entry.sport){const s=entry.sport;if(!activeProfiles(next).some(p=>p.id===s.profileId))throw new JournalError('原训练人不可用，请先恢复人员档案');if(next.sports.some(x=>x.id===s.id))throw new JournalError('原运动记录已经存在，不重复恢复');const restored={...s,updatedAt:newId()};next.sports.push(restored);ops=[GymRecordCore.sportOperation(restored)];}else if(entry.body){const b=entry.body;if(!activeProfiles(next).some(p=>p.id===b.profileId))throw new JournalError('原训练人不可用，请先恢复人员档案');if(next.bodyStats.some(x=>x.profileId===b.profileId&&x.day===b.day))throw new JournalError('当天身体记录已经存在，不覆盖现有记录');const restored={...b,updatedAt:newId()};next.bodyStats.push(restored);ops=[GymRecordCore.bodyOperation(restored)];}else{const s=entry.set;if(!activeProfiles(next).some(p=>p.id===s.profileId))throw new JournalError('原训练人不可用，请先恢复人员档案');if(next.sets.some(x=>x.id===s.id))throw new JournalError('原训练组已经存在，不重复恢复');if(!movement(s.movementId))throw new JournalError('原训练动作不可用，请先核对动作');const restored={...s,updatedAt:newId()};next.sets.push(restored);ops=[GymRecordCore.setOperation(restored)];}const trashOp=trashDeleteOperation(entry);if(trashOp)ops.push(trashOp);next._localTrash=entries.filter(x=>x.id!==id);},controls.feedback,()=>ops);if(ok)render();return ok;},
+      // Permanent delete removes the restorable copy on every device. The
+      // original record's deletion marker stays in the cloud, so an old device
+      // still holding the record can never write it back.
+      async purgeTrash(id){let ops=[];const ok=await persist(next=>{ops=[];const entries=Array.isArray(next._localTrash)?next._localTrash:[];const entry=entries.find(x=>x.id===id);if(!entry)throw new JournalError('该记录已不在回收站中');const trashOp=trashDeleteOperation(entry);if(trashOp)ops=[trashOp];next._localTrash=entries.filter(x=>x.id!==id);},controls.feedback,()=>ops);if(ok)render();return ok;},
+      quarantineList(){return (Array.isArray(data._syncQuarantine)?data._syncQuarantine:[]).map(x=>({key:x.key,reason:x.reason,at:x.at}));},
       resumeSwitch(ctx){
         if(isSaving()||ctx.profileId!==profileId||!movement(ctx.moveId)||ctx.journalDate>localDate()||(!ctx.day&&ctx.journalDate!==localDate()))return false;
         journalDate=ctx.journalDate;backfillMode=journalDate<localDate();showPane('log');chooseMovement(ctx.moveId,ctx.id||'');return true;
@@ -2855,6 +3021,8 @@
     saveRecoveryCalibration(muscleId,type){return journal?.saveRecoveryCalibration(muscleId,type)??false;},
     trashList(){return journal?.trashList()??[];},
     restoreTrash(id){return journal?.restoreTrash(id)??Promise.resolve(false);},
+    purgeTrash(id){return journal?.purgeTrash(id)??Promise.resolve(false);},
+    quarantineList(){return journal?.quarantineList()??[];},
     captureUpdateState(){return journal?.captureUpdateState();},
     restoreUpdateState(s){journal?.restoreUpdateState(s);},
     returnFromMeasurements(){return journal?.returnFromMeasurements()??false;},

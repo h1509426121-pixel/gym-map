@@ -228,6 +228,14 @@ async function editSet(page,id,weight){
   await page.locator('#journal-weight').fill(String(weight));
   await page.locator('#journal-save-set').click();
 }
+async function editSetField(page,id,fields){
+  await openMovement(page);
+  await page.locator(`#journal-completed button[data-edit="${id}"]`).click({timeout:10000});
+  await page.locator('#journal-weight').waitFor({state:'visible',timeout:10000});
+  if(fields.weight!=null)await page.locator('#journal-weight').fill(String(fields.weight));
+  if(fields.reps!=null)await page.locator('#journal-reps').fill(String(fields.reps));
+  await page.locator('#journal-save-set').click();
+}
 async function undoLast(page){
   const undo=page.locator('#journal-undo');
   if(!await undo.isVisible())return false;
@@ -299,18 +307,41 @@ try{
   const trashEntry=await A1.evaluate(()=>window.GymJournal.trashList().find(entry=>entry.kind==='set')??null);
   check('S03 device A keeps a local trash entry',Boolean(trashEntry)&&String(trashEntry.summary).includes('45'),JSON.stringify(trashEntry));
 
-  // ---- S04 restore: the recovered record is a new item and the tombstone stays
+  // ---- S04 restore: the deletion is undone under the original id and travels to the other device
   const trashId=trashEntry?.id??null;
   await A1.evaluate(id=>window.GymJournal.restoreTrash(id),trashId);
-  const restoredId=await waitForValue(async()=>{const hit=(await localSets(A1)).find(s=>s.weight===45&&s.id!==deleteId);return hit?.id??null;});
-  check('S04 restore creates a new local item id',Boolean(restoredId)&&restoredId!==deleteId);
-  const restoredOnServer=await waitFor(async()=>serverRow(restoredId)?.deleted===false&&serverRow(deleteId)?.deleted===true,15000);
-  check('S04 the restored record syncs while the original stays deleted',restoredOnServer,
-    JSON.stringify({restored:serverRow(restoredId),original:serverRow(deleteId)}));
+  const restoredId=await waitForValue(async()=>{const hit=(await localSets(A1)).find(s=>s.id===deleteId);return hit?.id??null;});
+  check('S04 restore revives the original record id',restoredId===deleteId,JSON.stringify({restoredId,deleteId}));
+  const revived=await waitFor(async()=>serverRow(deleteId)?.deleted===false&&serverRow(deleteId)?.payload?.weight===45,20000);
+  check('S04 the restored record is un-deleted on the server',revived,JSON.stringify(serverRow(deleteId)));
+  check('S04 the recycle-bin copy is gone after the restore',
+    await waitFor(async()=>!(await A1.evaluate(id=>window.GymJournal.trashList().some(entry=>entry.id===id),trashId)),10000));
   await syncClick(B1);
-  check('S04 device B sees the restored record and not the deleted one',
-    await waitFor(async()=>(await localSets(B1)).some(s=>s.id===restoredId)&&!(await localSets(B1)).some(s=>s.id===deleteId),15000),
+  check('S04 device B sees the restored record again',
+    await waitFor(async()=>(await localSets(B1)).some(s=>s.id===deleteId),15000),
     JSON.stringify((await localSets(B1)).map(s=>[s.id,s.weight])));
+
+  // ---- S03b cross-device recycle bin: device B sees the deletion and can restore it
+  await recordSet(A1,43,8);
+  const binId=await waitForValue(async()=>{const id=await newestSetId(A1);return serverRow(id)?.payload?.weight===43?id:null;});
+  await waitFor(async()=>(await outboxKeys(A1)).length===0,15000);
+  check('S03b the record exists before the delete',Boolean(binId));
+  await undoLast(A1);
+  await waitFor(async()=>serverRow(binId)?.deleted===true,20000);
+  await syncClick(B1);
+  const bTrash=await waitForValue(async()=>{
+    const entry=await B1.evaluate(()=>window.GymJournal.trashList().find(item=>item.kind==='set'&&String(item.summary).includes('43'))??null);
+    return entry?.id??null;
+  },20000);
+  check('S03b device B sees the deleted record in its recycle bin',Boolean(bTrash));
+  check('S03b device B no longer shows the deleted record',!(await localSets(B1)).some(s=>s.id===binId));
+  if(bTrash)await B1.evaluate(id=>window.GymJournal.restoreTrash(id),bTrash);
+  const revivedByB=await waitFor(async()=>serverRow(binId)?.deleted===false&&serverRow(binId)?.payload?.weight===43,20000);
+  check('S03b restoring on device B un-deletes the record for every device',revivedByB,JSON.stringify(serverRow(binId)));
+  await syncClick(A1);
+  check('S03b device A sees the record restored by device B',
+    await waitFor(async()=>(await localSets(A1)).some(s=>s.id===binId),15000),
+    JSON.stringify((await localSets(A1)).map(s=>[s.id,s.weight])));
 
   // ---- S12 multi-device edit propagation
   await editSet(B1,restoredId,46);
@@ -320,6 +351,35 @@ try{
   check('S12 device A receives the edit made on device B',
     await waitFor(async()=>await setWeight(A1,restoredId)===46,15000),String(await setWeight(A1,restoredId)));
   check('S12 the edited record is still a single server row',serverSets().filter(r=>r.item_id===restoredId).length===1);
+
+  // ---- S13b lossless auto-merge: two devices change different fields of the same record
+  await recordSet(A1,60,10);
+  const mergeId=await waitForValue(async()=>{const id=await newestSetId(A1);return serverRow(id)?.payload?.weight===60?id:null;});
+  await waitFor(async()=>(await outboxKeys(A1)).length===0,15000);
+  await syncClick(B1);
+  await waitFor(async()=>(await localSets(B1)).some(s=>s.id===mergeId),15000);
+  await deviceA.context.setOffline(true);
+  await deviceB.context.setOffline(true);
+  await editSetField(A1,mergeId,{weight:61});
+  await editSetField(B1,mergeId,{reps:12});
+  check('S13b both devices hold an unsynced edit of the same record',
+    (await outboxKeys(A1)).includes(`set:${mergeId}`)&&(await outboxKeys(B1)).includes(`set:${mergeId}`),
+    JSON.stringify({a:await outboxKeys(A1),b:await outboxKeys(B1)}));
+  await deviceB.context.setOffline(false);
+  await syncClick(B1);
+  check('S13b the first device to sync wins the server row',
+    await waitFor(async()=>serverRow(mergeId)?.payload?.reps===12,20000),JSON.stringify(serverRow(mergeId)));
+  await deviceA.context.setOffline(false);
+  await syncClick(A1);
+  const merged=await waitFor(async()=>serverRow(mergeId)?.payload?.weight===61&&serverRow(mergeId)?.payload?.reps===12,20000);
+  check('S13b the two edits are merged without losing either change',merged,JSON.stringify(serverRow(mergeId)));
+  check('S13b no manual conflict was raised for the merged record',
+    !(await A1.evaluate(id=>window.EasySyncConflicts.list().then(list=>list.some(c=>c.item_id===id&&c.status==='open')),mergeId)));
+  check('S13b the merged record is still a single server row',serverSets().filter(r=>r.item_id===mergeId).length===1);
+  await syncClick(B1);
+  check('S13b device B receives the merged record',
+    await waitFor(async()=>{const row=(await localSets(B1)).find(s=>s.id===mergeId);return row?.weight===61&&row?.reps===12;},20000),
+    JSON.stringify((await localSets(B1)).map(s=>[s.id,s.weight,s.reps])));
 
   // ---- S15 delete on one device against a pending edit on the other: no resurrection of the id
   await recordSet(A1,47,10);

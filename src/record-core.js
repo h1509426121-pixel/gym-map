@@ -335,7 +335,10 @@
     }
     if(callerOwner){
       // Account mode: restore only this owner's scoped keys and device preferences,
-      // never overwriting an existing local value.
+      // never overwriting an existing local value. A restore must never replay a
+      // sync queue or a stale cloud sequence: those keys are dropped, and the
+      // durable outbox inside the training record is stripped as well.
+      const syncKeys=new Set([storageRegistry.syncQueue,storageRegistry.syncSeq,storageRegistry.syncConnected]);
       let restored=0;
       for(const [k,raw] of Object.entries(values)){
         if(typeof raw!=='string')throw Error('备份字段格式有误');
@@ -345,9 +348,18 @@
           changes.set(k,raw);restored++;continue;
         }
         if(!k.startsWith(ACCOUNT_SCOPE_PREFIX))continue;
+        const logical=k.slice(ACCOUNT_SCOPE_PREFIX.length).split(':').slice(1).join(':');
+        if(syncKeys.has(logical)){skipped++;continue;}
         const existing=getLocal(k);
         if(existing!==null&&existing!==undefined){skipped++;continue;}
-        changes.set(k,raw);restored++;
+        let value=raw;
+        if(logical===storageRegistry.training){
+          let parsed;try{parsed=JSON.parse(raw);}catch{throw Error('训练备份格式有误');}
+          if(!object(parsed))throw Error('训练备份格式有误');
+          delete parsed._syncOutbox;
+          value=JSON.stringify(parsed);
+        }
+        changes.set(k,value);restored++;
       }
       return {changes,healthCount:0,settingsCount:0,draftCount:0,skipped,training:0,pending:0,restored};
     }

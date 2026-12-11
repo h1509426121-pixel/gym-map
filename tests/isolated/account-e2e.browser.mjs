@@ -179,9 +179,12 @@ try{
   await page.locator('#view-journal').waitFor({state:'visible',timeout:15000});
 
   const openSettings=async()=>{
-    // A successful sign-in closes its own page; a first anonymous launch offers the local entry.
+    // A successful sign-in closes its own page. On an anonymous launch the page
+    // stays open and offers a real choice; this suite continues in account mode,
+    // so the modal is dismissed without leaving the mode.
     await page.waitForFunction(()=>{const page=document.getElementById('easy-login-dialog'),local=document.getElementById('easy-login-local');return !page?.open||Boolean(local&&!local.disabled);},{timeout:15000});
-    if(await page.locator('#easy-login-dialog').evaluate(d=>d.open))await page.locator('#easy-login-local').click();
+    if(await page.locator('#easy-login-dialog').evaluate(d=>d.open))
+      await page.evaluate(()=>{const d=document.getElementById('easy-login-dialog');if(d?.open)d.close();});
     // Recording keeps the header quiet; settings is one tap away after it ends.
     const finishing=page.locator('#easy-finish-recording');
     if(await finishing.isVisible())await finishing.click();

@@ -160,3 +160,42 @@ test('construction refuses incomplete dependencies',()=>{
   assert.throws(()=>createAccountSession({service:{},storage:{},registry,createScope:createAccountScopedStorage}),/INVALID_SERVICE/);
   assert.throws(()=>createAccountSession({service:{restore(){},logout(){}},storage:{},registry}),/INVALID_SCOPE_FACTORY/);
 });
+
+// A rejected credential must not leave another account's session recoverable.
+test('a failed switch clears the persisted session so a reload cannot return to the old account',async()=>{
+  let logouts=0;
+  const {session}=fixture({
+    restore:async()=>({user_id:A,name:'A',role:'member',must_change_password:false}),
+    login:async()=>{throw new Error('手机号或密码不正确');},
+    logout:async()=>{logouts++;},
+  });
+  await session.restore();
+  await assert.rejects(session.switchTo({phone:'13900000000',password:'wrong-password'}),/手机号或密码不正确/);
+  assert.equal(session.state,ACCOUNT_STATES.ANONYMOUS);
+  assert.equal(session.account,null);
+  assert.equal(logouts,1);
+});
+test('a failed login clears any persisted session of a different account',async()=>{
+  let logouts=0;
+  const {session}=fixture({login:async()=>{throw new Error('手机号或密码不正确');},logout:async()=>{logouts++;}});
+  await assert.rejects(session.login('13900000000','wrong-password'),/手机号或密码不正确/);
+  assert.equal(session.state,ACCOUNT_STATES.ANONYMOUS);
+  assert.equal(logouts,1);
+});
+test('a superseded switch failure never signs out the account that already won',async()=>{
+  let logouts=0;
+  let rejectFirst;
+  const {session}=fixture({
+    restore:async()=>({user_id:A}),
+    login:phone=>phone==='first'?new Promise((_,reject)=>{rejectFirst=reject;}):Promise.resolve({user_id:B}),
+    logout:async()=>{logouts++;},
+  });
+  await session.restore();
+  const first=session.switchTo({phone:'first',password:'fixture'});
+  const second=session.switchTo({phone:'second',password:'fixture'});
+  await second;
+  rejectFirst(new Error('fixture rejected a stale switch'));
+  await assert.rejects(first,/STALE_RESULT/);
+  assert.equal(session.account.user_id,B);
+  assert.equal(logouts,0);
+});

@@ -83,9 +83,28 @@ function mountSyncConflictApi(getCache){
   return facade;
 }
 
+// Account mode is one explicit switch. Local mode keeps the historical keys and
+// never claims a cloud backup; account mode scopes every business key to the
+// verified owner. Switching modes reloads so no half-mounted scope survives.
+function setAccountMode(on){
+  try{
+    if(on){localStorage.setItem('easy-pro-account-opt-in','1');localStorage.removeItem('easy-pro-account-local-mode');}
+    else{localStorage.removeItem('easy-pro-account-opt-in');localStorage.setItem('easy-pro-account-local-mode','1');}
+  }catch{}
+}
+// A URL override must not keep forcing the previous mode after an explicit choice.
+function reloadInChosenMode(){
+  try{const url=new URL(location.href);url.searchParams.delete('epaccount');location.replace(url.href);}
+  catch{location.reload();}
+}
 // First launch without the account gate: the same standalone login page, an honest closed door
 // for sign-in and a remembered local-mode choice. It never fakes a session or a registration.
 function startLocalEntry(){
+  const modeGroup=$('easy-account-mode-group'),enable=$('easy-account-enable');
+  if(modeGroup&&enable){
+    modeGroup.hidden=false;
+    enable.addEventListener('click',()=>{setAccountMode(true);reloadInChosenMode();});
+  }
   const loginDialog=$('easy-login-dialog');
   if(!loginDialog)return;
   const ui=mountLogin(loginDialog);
@@ -95,7 +114,7 @@ function startLocalEntry(){
   const note=loginDialog.querySelector('.easy-login-note');
   if(note)note.textContent='本机模式的数据只保存在这台设备。';
   ui.local.textContent='继续本机使用';
-  ui.form.addEventListener('submit',event=>{event.preventDefault();say('账户登录尚未开放，请继续本机使用。',true);});
+  ui.form.addEventListener('submit',event=>{event.preventDefault();say('账户登录尚未开放；已有账户可在设置 → Easy Pro 账户中启用账户模式。',true);});
   ui.local.addEventListener('click',()=>{writeLocalMode(true);say('');if(loginDialog.open)loginDialog.close();});
   // The first launch asks for a deliberate choice; the page behind stays unreachable by accident.
   loginDialog.addEventListener('cancel',event=>event.preventDefault());
@@ -114,6 +133,7 @@ function start(){
   const loginDialog=$('easy-login-dialog');
   if(!host||!loginDialog)return;
   const note=$('easy-account-note');if(note)note.hidden=true;
+  const modeGroup=$('easy-account-mode-group');if(modeGroup)modeGroup.hidden=true;
   const ui=mountLogin(loginDialog),card=mountAccountCard(host);
   const client=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
   const service=createAccountService(client);
@@ -406,10 +426,11 @@ function start(){
   });
   ui.local.addEventListener('click',()=>{
     if(busy)return;
-    skipped=true;writeLocalMode(true);
-    say('');
-    if(loginDialog.open)loginDialog.close();
-    render();
+    // Leaving account mode must not strand unsynced records inside a scope the
+    // local mode cannot see.
+    if(hasUnsyncedChanges()){say('还有记录尚未同步，请联网同步后再切换到本机模式。',true);return;}
+    skipped=true;writeLocalMode(true);setAccountMode(false);
+    reloadInChosenMode();
   });
   card.login.addEventListener('click',()=>{writeLocalMode(false);openLogin('login');});
   card.upgrade.addEventListener('click',()=>{writeLocalMode(false);openLogin('upgrade');});
@@ -424,9 +445,13 @@ function start(){
     const pending=session.logout({hasUnsyncedChanges});
     render();
     await pending;
-    if(upgradePilot){writeLocalMode(false);openLogin('login');return;}
-    skipped=true;writeLocalMode(true);
-    sayCard('已退出登录，本机记录仍然保留。');
+    // Device-local bookkeeping for this owner is dropped once nothing is unsynced.
+    try{await cache?.clearForLogout();}catch{}
+    closeCache();
+    render();
+    skipped=false;writeLocalMode(false);
+    openLogin('login');
+    say('已退出登录。账户中的记录仍然保留，重新登录后可继续；也可以继续本机使用。');
   }));
   service.subscribe((event,owner,expiresAt)=>{
     tokenOwner=owner?.toLowerCase()??null;

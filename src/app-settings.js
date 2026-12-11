@@ -51,6 +51,7 @@
     $('easy-settings-back').hidden=next==='home';
     settingsScroll.scrollTop=settingsScrollMemory[next]||0;
     if(next==='device')refreshDeviceStatus();
+    if(next==='sync')refreshSyncPanels();
     window.EasyViewport.schedule();
   }
   function openSettings(name='home'){
@@ -224,21 +225,26 @@
   $('easy-check-update').addEventListener('click',()=>void checkVersion(true));
   $('easy-reload').addEventListener('click',()=>void applyUpdate(true));
   const currentOwner=()=>window.EasyAccountScope?.owner??null;
+  // In account mode a backup may only contain the verified account's data. A
+  // locked device would otherwise export the shared legacy keys as if they were
+  // the account's own records.
+  const backupBlocked=()=>Boolean(window.EasyAccountScope?.enabled)&&!currentOwner();
+  const BACKUP_LOCKED_MESSAGE='请先登录账户后再导出备份：账户模式下的备份只包含该账户已核验的数据。';
   function backupText(){return window.GymRecordCore.collectDeviceBackup(localStorage,version,currentOwner());}
   const hashText=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),b=>b.toString(16).padStart(2,'0')).join('');
   const canonicalValues=v=>JSON.stringify(Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])));
   async function checkedBackup(){const b=JSON.parse(backupText());b.schema=1;b.sha256=await hashText(canonicalValues(b.values));return JSON.stringify(b,null,2);}
   async function verifyBackup(text){if(typeof text!=='string'||text.length>12000000)throw Error('备份过大或格式不正确');const b=JSON.parse(text);if(!b||b.format!=='easy-pro-device-backup'||b.version!==1||!b.values||typeof b.values!=='object'||Array.isArray(b.values))throw Error('不是受支持的 Easy Pro 备份');if(b.schema!==undefined&&b.schema!==1)throw Error('备份数据结构版本不兼容');if(b.sha256!==undefined&&(!/^[a-f0-9]{64}$/.test(b.sha256)||await hashText(canonicalValues(b.values))!==b.sha256))throw Error('备份完整性校验失败，请使用原始文件');return b;}
   function revealBackup(text){const a=$('easy-backup-text');a.value=text;a.hidden=false;window.EasyViewport.focus(a);a.select();}
-  $('easy-backup-copy').addEventListener('click',async()=>{try{const text=await checkedBackup();try{await navigator.clipboard.writeText(text);try{localStorage.setItem('easy-pro-last-backup',new Date().toISOString());}catch{}$('easy-backup-status').textContent='本机备份已复制；请另存到独立设备，复制不代表已完成灾备。';clearStorageAlert();}catch{revealBackup(text);$('easy-backup-status').textContent='请长按复制下方文本。';}}catch{$('easy-backup-status').textContent='读取本机数据失败。';}});
-  $('easy-backup-download').addEventListener('click',async()=>{try{const text=await checkedBackup(),url=URL.createObjectURL(new Blob([text],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='Easy-Pro-backup-'+new Date().toISOString().slice(0,10)+'.json';dialog.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);revealBackup(text);$('easy-backup-status').textContent='已发起文件保存；若手机未出现下载，可复制下方文本。';clearStorageAlert();}catch{$('easy-backup-status').textContent='生成备份失败。';}});
+  $('easy-backup-copy').addEventListener('click',async()=>{if(backupBlocked()){$('easy-backup-status').textContent=BACKUP_LOCKED_MESSAGE;return;}try{const text=await checkedBackup();try{await navigator.clipboard.writeText(text);try{localStorage.setItem('easy-pro-last-backup',new Date().toISOString());}catch{}$('easy-backup-status').textContent='本机备份已复制；请另存到独立设备，复制不代表已完成灾备。';clearStorageAlert();}catch{revealBackup(text);$('easy-backup-status').textContent='请长按复制下方文本。';}}catch{$('easy-backup-status').textContent='读取本机数据失败。';}});
+  $('easy-backup-download').addEventListener('click',async()=>{if(backupBlocked()){$('easy-backup-status').textContent=BACKUP_LOCKED_MESSAGE;return;}try{const text=await checkedBackup(),url=URL.createObjectURL(new Blob([text],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='Easy-Pro-backup-'+new Date().toISOString().slice(0,10)+'.json';dialog.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);revealBackup(text);$('easy-backup-status').textContent='已发起文件保存；若手机未出现下载，可复制下方文本。';clearStorageAlert();}catch{$('easy-backup-status').textContent='生成备份失败。';}});
   // Non-destructive device-only restore. Never import cloud sequence, tombstones or sync queues.
   let restoreSource=null;
   const planRestore=text=>window.GymRecordCore.planDeviceRestore(text,k=>localStorage.getItem(k),currentOwner());
   function describeRestore(p){return '可补充健康 '+p.healthCount+' 项、器械/偏好 '+p.settingsCount+' 项、训练草稿 '+p.draftCount+' 项；跳过已有 '+p.skipped+' 项。备份含 '+p.training+' 组训练、'+p.pending+' 项待同步操作，仅供核对，不会自动上传。';}
   $('easy-restore-file').addEventListener('change',async()=>{const file=$('easy-restore-file').files?.[0];if(!file)return;try{if(file.size>12000000)throw Error('文件过大');$('easy-restore-input').value=await file.text();restoreSource=null;$('easy-restore-apply').hidden=true;$('easy-restore-status').textContent='文件已读取，请检查。';}catch(e){$('easy-restore-status').textContent=e.message;}});
   $('easy-restore-input').addEventListener('input',()=>{restoreSource=null;$('easy-restore-apply').hidden=true;$('easy-restore-pending').hidden=true;});
-  $('easy-restore-preview').addEventListener('click',async()=>{try{const text=$('easy-restore-input').value,b=await verifyBackup(text);if($('easy-restore-input').value!==text)return;restoreSource=text;const p=planRestore(text);$('easy-restore-status').textContent=(b.sha256?'完整性校验通过。':'旧版无校验码，请确认原始备份。')+describeRestore(p);$('easy-restore-apply').hidden=p.changes.size===0;$('easy-restore-pending').hidden=p.pending===0;}catch(e){restoreSource=null;$('easy-restore-status').textContent='无法恢复：'+e.message;$('easy-restore-apply').hidden=true;$('easy-restore-pending').hidden=true;}});
+  $('easy-restore-preview').addEventListener('click',async()=>{if(backupBlocked()){restoreSource=null;$('easy-restore-status').textContent=BACKUP_LOCKED_MESSAGE;$('easy-restore-apply').hidden=true;$('easy-restore-pending').hidden=true;return;}try{const text=$('easy-restore-input').value,b=await verifyBackup(text);if($('easy-restore-input').value!==text)return;restoreSource=text;const p=planRestore(text);$('easy-restore-status').textContent=(b.sha256?'完整性校验通过。':'旧版无校验码，请确认原始备份。')+describeRestore(p);$('easy-restore-apply').hidden=p.changes.size===0;$('easy-restore-pending').hidden=p.pending===0;}catch(e){restoreSource=null;$('easy-restore-status').textContent='无法恢复：'+e.message;$('easy-restore-apply').hidden=true;$('easy-restore-pending').hidden=true;}});
   $('easy-restore-apply').addEventListener('click',async()=>{
     if(!restoreSource)return;
     try{
@@ -299,8 +305,109 @@
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void createSnapshot();});
   window.addEventListener('easy-storage-warning',()=>{storageRisk=true;$('easy-backup-status').textContent='草稿未能写入本机存储，请保留当前页面并尽快备份。';showStorageAlert('storage','本机存储写入受限，请保留当前页面并导出备份。');});
   const trashPanel=$('easy-trash-panel');
-  function renderTrash(){const list=$('easy-trash-list');list.replaceChildren();const rows=window.GymJournal?.trashList()||[];if(!rows.length){list.textContent='暂无可恢复记录';return;}for(const x of rows){const item=document.createElement('div'),label=document.createElement('p'),btn=document.createElement('button');item.className='easy-trash-row';label.textContent=x.day+' · '+x.person+' · '+x.summary;btn.type='button';btn.className='journal-quiet';btn.textContent='恢复';btn.addEventListener('click',async()=>{if(!await window.EasyInteraction.confirm(x.kind==='set'?'恢复此训练组为一条新记录？':'恢复此记录为一条新记录？'))return;btn.disabled=true;const ok=await window.GymJournal.restoreTrash(x.id);$('easy-trash-status').textContent=ok?'已恢复并进入正常同步队列。':'无法恢复，请核对原人员和记录。';renderTrash();});item.append(label,btn);list.append(item);}}
+  // Cross-device recycle bin: a restore undoes the deletion under the original
+  // id, and a permanent delete only removes the restorable copy.
+  function renderTrash(){
+    const list=$('easy-trash-list');list.replaceChildren();
+    const rows=window.GymJournal?.trashList()||[];
+    if(!rows.length){list.textContent='暂无可恢复记录';return;}
+    for(const x of rows){
+      const item=document.createElement('div'),label=document.createElement('p'),actions=document.createElement('div');
+      const restore=document.createElement('button'),purge=document.createElement('button');
+      item.className='easy-trash-row';
+      label.textContent=x.day+' · '+x.person+' · '+x.summary;
+      actions.className='ep-detail-actions';
+      restore.type='button';restore.className='journal-quiet';restore.textContent='恢复';
+      restore.addEventListener('click',async()=>{
+        if(!await window.EasyInteraction.confirm('撤销删除并恢复这条记录？恢复会同步到所有设备。'))return;
+        restore.disabled=true;
+        const ok=await window.GymJournal.restoreTrash(x.id);
+        $('easy-trash-status').textContent=ok?'已撤销删除，记录将同步到所有设备。':'无法恢复，请核对原人员和记录。';
+        renderTrash();
+      });
+      purge.type='button';purge.className='journal-quiet';purge.textContent='永久删除';
+      purge.addEventListener('click',async()=>{
+        if(!await window.EasyInteraction.confirm('永久删除后这条记录无法再恢复，确定继续？'))return;
+        purge.disabled=true;
+        const ok=await window.GymJournal.purgeTrash(x.id);
+        $('easy-trash-status').textContent=ok?'已永久删除可恢复副本；云端删除标记保留，旧设备不会把记录写回。':'无法永久删除，请稍后重试。';
+        renderTrash();
+      });
+      actions.append(restore,purge);
+      item.append(label,actions);list.append(item);
+    }
+  }
   trashPanel.addEventListener('toggle',()=>{if(trashPanel.open)renderTrash();});
+  // ---- Sync conflicts and quarantined operations ----------------------------
+  const CONFLICT_REASONS={CONCURRENT_UPDATE:'两台设备同时修改',DELETE_VS_UPDATE:'一端删除，另一端修改',NATURAL_KEY:'同一天或同一周的记录冲突',UNSUPPORTED:'无法自动合并'};
+  function describeRecord(kind,payload,deleted){
+    if(deleted)return '已删除';
+    if(!payload||typeof payload!=='object')return '无内容';
+    if(payload.entryType==='trash')return '回收站副本';
+    if(kind==='set')return (payload.movementName??payload.movementId??'训练组')+' · '+(payload.weight??'—')+' kg × '+(payload.reps??'—');
+    if(payload.entryType==='sport')return (payload.sportName??'其它运动')+' · '+(payload.durationMinutes??'—')+' 分钟';
+    if(payload.entryType==='body')return '身体记录 '+(payload.day??'')+' · 体重 '+(payload.weight??'—')+' kg';
+    if(kind==='profile')return payload.name??payload.id??'训练人';
+    if(kind==='movement')return payload.name??payload.id??'动作';
+    if(kind==='health')return '健康记录 '+(payload.part??'');
+    return payload.name??payload.id??kind;
+  }
+  async function renderConflicts(){
+    const group=$('easy-conflict-group'),list=$('easy-conflict-list'),status=$('easy-conflict-status');
+    const api=window.EasySyncConflicts;
+    if(!group||!list)return;
+    if(!api){group.hidden=true;return;}
+    let open=[];
+    try{open=(await api.list()).filter(item=>item.status==='open');}catch{group.hidden=true;return;}
+    group.hidden=!open.length;
+    list.replaceChildren();
+    if(!open.length)return;
+    for(const item of open){
+      let detail=null;try{detail=await api.get(item.id);}catch{}
+      const row=document.createElement('details');row.className='ep-detail';
+      const summary=document.createElement('summary');summary.className='ep-row';
+      const label=document.createElement('span');label.className='ep-row-label';
+      label.textContent=(CONFLICT_REASONS[item.reason]??item.reason)+' · '+item.kind;
+      const chevron=document.createElement('span');chevron.className='ep-row-chevron';chevron.textContent='›';
+      summary.append(label,chevron);
+      const body=document.createElement('div');body.className='ep-detail-body';
+      const local=document.createElement('p'),server=document.createElement('p');
+      local.className='ep-group-note';server.className='ep-group-note';
+      local.textContent='本机版本：'+(detail?.local?.available?describeRecord(item.kind,detail.local.payload,detail.local.deleted):'不可用');
+      server.textContent='云端版本：'+(detail?.server?.available?describeRecord(item.kind,detail.server.payload,detail.server.deleted):'不可用');
+      const actions=document.createElement('div');actions.className='ep-detail-actions';
+      const choose=async(choice,message)=>{
+        try{await api.resolve(item.id,choice);status.textContent=message;}
+        catch(error){status.textContent='未能完成处理：'+(error?.code==='CONFLICT_STALE'?'云端版本已变化，请重新同步后再处理。':error?.code==='CONFLICT_DELETION_REVIVAL'?'云端已删除该记录，不能用本机版本覆盖。':'请稍后重试。');}
+        await renderConflicts();
+        document.getElementById('journal-sync-now')?.click();
+      };
+      const button=(text,choice,message)=>{const b=document.createElement('button');b.type='button';b.className='journal-quiet';b.textContent=text;b.addEventListener('click',()=>void choose(choice,message));return b;};
+      actions.append(
+        button('保留双方','keep_both','已保留双方版本：本机版本另存为新记录，云端原记录不变。'),
+        button('保留本机','keep_local','已按本机版本重新提交，等待同步。'),
+        button('保留云端','keep_server','已放弃本机待同步版本，云端版本保留。'),
+        button('稍后处理','retain','已保持冲突状态，双方版本都还在。'));
+      body.append(local,server,actions);
+      row.append(summary,body);
+      list.append(row);
+    }
+  }
+  function renderQuarantine(){
+    const group=$('easy-quarantine-group'),list=$('easy-quarantine-list');
+    if(!group||!list)return;
+    const rows=window.GymJournal?.quarantineList?.()||[];
+    group.hidden=!rows.length;
+    list.replaceChildren();
+    for(const row of rows){
+      const item=document.createElement('p');item.className='ep-group-note';
+      item.textContent=String(row.key)+' · '+String(row.reason);
+      list.append(item);
+    }
+  }
+  function refreshSyncPanels(){void renderConflicts();renderQuarantine();}
+  window.addEventListener('easy-sync-conflict',()=>{void renderConflicts();});
+  window.addEventListener('easy-account-access-change',refreshSyncPanels);
   const diagPanel=$('easy-diagnostic-panel');
   async function diagnostic(){
     // Ask the worker for its own version and recovery state and wait briefly, so the report never

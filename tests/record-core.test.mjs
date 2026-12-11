@@ -178,3 +178,25 @@ test('pending evidence retains both sources even when operation keys collide',()
  const rows=core.pendingBackupEntries({_syncOutbox:{same:b}},{same:a});
  assert.equal(rows.length,2);assert.equal(rows[0].source,'legacy-queue');assert.equal(rows[0].payload.weight,20);assert.equal(rows[1].source,'durable-outbox');assert.equal(rows[1].deleted,true);
 });
+
+// An account restore may never replay a sync queue or a stale cloud sequence.
+test('an account restore drops the sync queue, the cloud sequence and the durable outbox',()=>{
+ const reg=core.storageRegistry,owner='00000000-0000-4000-8000-000000000001';
+ const prefix='easy-pro-account-scope:'+owner+':';
+ const training={_schemaVersion:1,profiles:[{id:'self',name:'我'}],movements:[],sets:[{id:'s1',weight:20}],activities:[],sports:[],bodyStats:[],plans:[],correctionBackups:[],
+  _syncOutbox:{'set:s1':{kind:'set',item_id:'s1',deleted:false,payload:{id:'s1'},ver:'v1'}}};
+ const text=JSON.stringify({format:'easy-pro-device-backup',version:1,owner,values:{
+  [prefix+reg.training]:JSON.stringify(training),
+  [prefix+reg.syncQueue]:JSON.stringify({'set:s1':{kind:'set',item_id:'s1',deleted:true}}),
+  [prefix+reg.syncSeq]:'42',
+  [prefix+reg.syncConnected]:'1'}});
+ const map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
+ const plan=core.planDeviceRestore(text,storage.getItem,owner);
+ core.applyDeviceRestore(text,storage,plan.changes,owner);
+ const restored=JSON.parse(map.get(prefix+reg.training));
+ assert.equal(restored.sets.length,1);
+ assert.equal(restored._syncOutbox,undefined);
+ assert.equal(map.has(prefix+reg.syncQueue),false);
+ assert.equal(map.has(prefix+reg.syncSeq),false);
+ assert.equal(map.has(prefix+reg.syncConnected),false);
+});

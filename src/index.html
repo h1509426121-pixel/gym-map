@@ -390,6 +390,15 @@ window.EasyInteraction=(()=>{
 
     <div class="ep-settings-page" id="easy-settings-page-account" data-settings-page="account" hidden>
       <div id="easy-settings-account-host"></div>
+      <section class="ep-group" id="easy-account-mode-group" hidden>
+        <h3 class="ep-group-label">账户模式</h3>
+        <div class="ep-list">
+          <button type="button" class="ep-row" id="easy-account-enable">
+            <span class="ep-row-label">启用账户模式</span><span class="ep-row-value">登录后同步到账户</span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span>
+          </button>
+        </div>
+        <p class="ep-group-note">启用后需要登录账户，训练与健康数据按账户隔离并同步；本机记录不会被删除。</p>
+      </section>
       <p class="ep-group-note" id="easy-account-note">当前使用本机模式：训练与健康数据只保存在这台设备。正式账户能力通过真实验证后才开放。</p>
     </div>
 
@@ -457,9 +466,20 @@ window.EasyInteraction=(()=>{
         <h3 class="ep-group-label">同步</h3>
         <div id="easy-settings-sync-host" class="ep-list ep-list-stack"></div>
       </section>
+      <section class="ep-group" id="easy-conflict-group" hidden>
+        <h3 class="ep-group-label">同步冲突</h3>
+        <p class="ep-group-note">两台设备改动了同一条记录，且无法自动无损合并。双方版本都已保留，需要你决定保留哪一方；在此之前这条记录不会覆盖任何一端。</p>
+        <div id="easy-conflict-list" class="ep-list ep-list-stack"></div>
+        <p id="easy-conflict-status" class="ep-group-note" role="status"></p>
+      </section>
+      <section class="ep-group" id="easy-quarantine-group" hidden>
+        <h3 class="ep-group-label">待核对的操作</h3>
+        <p class="ep-group-note">以下操作无法自动同步，已原样保留在本机供核对，不影响其它记录的同步。</p>
+        <div id="easy-quarantine-list" class="ep-list ep-list-stack"></div>
+      </section>
       <section class="ep-group">
         <h3 class="ep-group-label">删除记录</h3>
-        <div class="ep-list ep-list-stack"><details id="easy-trash-panel" class="ep-detail"><summary class="ep-row"><span class="ep-row-label">回收站</span><span class="ep-row-chevron">@@icon:chevron-down:detail@@</span></summary><div class="ep-detail-body"><p class="ep-group-note">仅包含本设备删除的训练组、其它运动与身体记录，保留 30 天。恢复会新建一条记录，不覆盖云端原记录。</p><div id="easy-trash-list"></div><p id="easy-trash-status" class="ep-group-note" role="status"></p></div></details></div>
+        <div class="ep-list ep-list-stack"><details id="easy-trash-panel" class="ep-detail"><summary class="ep-row"><span class="ep-row-label">回收站</span><span class="ep-row-chevron">@@icon:chevron-down:detail@@</span></summary><div class="ep-detail-body"><p class="ep-group-note">删除的记录会在所有设备上进入回收站，保留 30 天。恢复会撤销删除并保留原记录编号；永久删除会移除可恢复副本，云端删除标记仍然保留，旧设备不会把记录写回。</p><div id="easy-trash-list"></div><p id="easy-trash-status" class="ep-group-note" role="status"></p></div></details></div>
       </section>
     </div>
 

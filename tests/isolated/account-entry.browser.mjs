@@ -41,6 +41,22 @@ try{
   await off.locator('#view-journal').waitFor({state:'visible',timeout:15000});
   await off.waitForTimeout(600);
   check('flag off: a remembered local mode does not ask again',await off.locator('#easy-login-dialog').evaluate(d=>d.open)===false);
+  // The account mode switch is reachable from settings and really changes the mode.
+  await off.locator('#easy-open-settings').click();
+  await off.locator('#easy-settings-dialog').waitFor({state:'visible',timeout:15000});
+  await off.locator('#easy-settings-scroll [data-settings-open="account"]').click();
+  await off.locator('#easy-settings-page-account').waitFor({state:'visible',timeout:15000});
+  check('flag off: settings offers the explicit account-mode switch',await off.locator('#easy-account-enable').isVisible());
+  await Promise.all([
+    off.waitForNavigation({timeout:15000}).catch(()=>{}),
+    off.locator('#easy-account-enable').click(),
+  ]);
+  await off.locator('#view-journal').waitFor({state:'visible',timeout:15000});
+  await off.locator('#easy-login-dialog').waitFor({state:'visible',timeout:15000});
+  check('flag off: enabling account mode opens the real sign-in page',
+    await off.evaluate(()=>localStorage.getItem('easy-pro-account-opt-in'))==='1'&&
+    await off.evaluate(()=>localStorage.getItem('easy-pro-account-local-mode'))===null&&
+    await off.locator('#easy-account-card').count()===1);
   check('flag off: no page errors',offErrors.length===0,offErrors.join(' | '));
   await offContext.close();
 
@@ -85,28 +101,31 @@ try{
   check('wrong credentials show one short message and keep the phone number',/手机号或密码不正确/.test(failure.status)&&failure.state==='error'&&failure.phone==='13800138000'&&failure.open&&!failure.submit,JSON.stringify(failure));
   check('flag on: no session means no account data is exposed',await on.getByRole('button',{name:'退出登录',exact:true}).isVisible()===false);
 
-  // Local mode is a real, remembered choice.
-  await on.locator('#easy-login-local').click();
+  // Local mode is a real, remembered choice that really leaves account mode.
+  await Promise.all([
+    on.waitForNavigation({timeout:15000}).catch(()=>{}),
+    on.locator('#easy-login-local').click(),
+  ]);
+  await on.locator('#view-journal').waitFor({state:'visible',timeout:15000});
   await on.locator('#easy-login-dialog').waitFor({state:'hidden',timeout:15000});
   check('local entry closes the page and keeps the app usable',await on.locator('#view-journal').isVisible());
   check('local mode is remembered on this device',await on.evaluate(()=>localStorage.getItem('easy-pro-account-local-mode'))==='1');
+  check('leaving account mode turns the account gate off',await on.evaluate(()=>localStorage.getItem('easy-pro-account-opt-in'))===null);
+  check('local mode no longer mounts the account card',await on.locator('#easy-account-card').count()===0);
 
   await on.reload();
   await on.locator('#view-journal').waitFor({state:'visible',timeout:15000});
   await on.waitForTimeout(600);
   check('a remembered local mode does not ask for login again',await on.locator('#easy-login-dialog').evaluate(d=>d.open)===false);
 
+  // Local mode is reachable again only through the explicit switch.
   const opener=on.locator('#easy-open-settings');
   await opener.click();
   await on.locator('#easy-settings-dialog').waitFor({state:'visible',timeout:15000});
   await on.locator('#easy-settings-scroll [data-settings-open="account"]').click();
   await on.locator('#easy-settings-page-account').waitFor({state:'visible',timeout:15000});
-  check('the account page reports local mode instead of a fake identity',/本机使用/.test(await on.locator('#easy-account-card').textContent()));
-  await on.locator('#easy-account-card [data-account-action="login"]').click();
-  await on.locator('#easy-login-dialog').waitFor({state:'visible',timeout:15000});
-  check('settings sign-in opens the same standalone page, not a second form',await on.locator('#easy-settings-dialog').evaluate(d=>d.open)===false);
-  await on.locator('#easy-login-local').click();
-  await on.locator('#easy-login-dialog').waitFor({state:'hidden',timeout:15000});
+  check('the account page reports local mode instead of a fake identity',/本机模式/.test(await on.locator('#easy-account-note').textContent()));
+  check('the account page offers the account-mode switch',await on.locator('#easy-account-enable').isVisible());
   check('flag on: app still usable and no fatal page errors',onErrors.length===0,onErrors.join(' | '));
 }finally{
   await browser.close();
