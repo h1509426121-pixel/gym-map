@@ -355,6 +355,12 @@ try{
   },conflictKey);
   check('S15 explicit keep_both is accepted',Boolean(resolution?.result_item_id||resolution?.archived));
   const copyId=resolution?.result_item_id??null;
+  // The decision retires the local outbox entry. Syncing while an in-flight round
+  // still holds the old queue would re-stage the operation under its original id,
+  // so the observable retirement is what must come first.
+  const retired=await waitFor(async()=>!(await outboxKeys(B1)).includes(`set:${raceId}`),15000)
+    &&await waitFor(async()=>(await B1.evaluate(()=>window.GymJournal?.diagnostic?.()?.sync))!=='syncing',15000);
+  check('S15 the decision retires the local operation before the next round',retired,JSON.stringify(await outboxKeys(B1)));
   const keptBoth=await syncUntil(B1,async()=>{
     const sets=serverSets();
     return sets.some(r=>r.item_id===raceId&&r.deleted===true)&&(copyId
