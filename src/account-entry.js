@@ -214,6 +214,7 @@ function start(){
       if(legacyCount>0&&ownCount===0){
         card.status.textContent='本机旧记录尚未迁入此账户（需管理员完成档案认领）。原记录仍保存在本机，退出登录后可在本机模式查看。';
         card.status.hidden=false;card.status.dataset.state='';
+        if(homeState)homeState.textContent='已登录 · 本机旧记录待迁移';
       }
     }catch{}
   }
