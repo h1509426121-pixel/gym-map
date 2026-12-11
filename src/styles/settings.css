@@ -6,16 +6,16 @@
 .ep-settings-head>#easy-settings-back{flex:none;margin-inline-start:-4px}
 .ep-group{margin:0 0 var(--ep-gap-lg);min-width:0}
 .easy-settings-scroll .ep-group-label{margin:0 0 6px;padding:0 12px;color:var(--muted);font-size:var(--ep-role-group-label-size);font-weight:var(--ep-weight-role-group-label);line-height:var(--ep-leading-role-group-label);letter-spacing:var(--ep-tracking-normal)}
-.ep-group-note{margin:8px 0 0;padding:0 12px;color:var(--muted);font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-meta);line-height:var(--ep-leading-role-meta);letter-spacing:var(--ep-tracking-normal);overflow-wrap:anywhere}
+.ep-group-note{margin:var(--ep-gap-sm) 0 0;padding:0 12px;color:var(--muted);font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-meta);line-height:var(--ep-leading-role-meta);letter-spacing:var(--ep-tracking-normal);overflow-wrap:anywhere}
 .ep-list{display:block;min-width:0;border-radius:12px;background:var(--surface);overflow:hidden}
 .ep-list>*+*{border-top:1px solid var(--border-subtle)}
 /* Pre-3.9 block spacing belonged to the old stacked-card layout. */
 #easy-settings-scroll .ep-list>#easy-restore-panel{margin:0;padding-top:0;border-top:1px solid var(--border-subtle)}
-.ep-row{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;margin:0;padding:10px 12px;border:0;border-radius:0;background:transparent;color:var(--text-primary);text-align:left;font:inherit}
+.ep-row{display:flex;align-items:center;gap:var(--ep-gap-md);width:100%;min-height:48px;margin:0;padding:10px 12px;border:0;border-radius:0;background:transparent;color:var(--text-primary);text-align:left;font:inherit}
 .ep-row:active{background:var(--soft)}
 .ep-row:focus-visible{outline:2px solid var(--focus-ring);outline-offset:-2px}
 .ep-row-icon{display:inline-flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;border-radius:7px;color:#fff;background:var(--text-tertiary)}
-.ep-row-icon>.ep-icon{width:17px;height:17px}
+.ep-row-icon>.ep-icon{width:var(--ep-icon-detail);height:var(--ep-icon-detail)}
 .ep-row-icon[data-tone="blue"]{background:#007aff}
 .ep-row-icon[data-tone="green"]{background:#34c759}
 .ep-row-icon[data-tone="orange"]{background:#ff9500}
@@ -25,7 +25,7 @@
 .ep-row-label{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;font-size:var(--ep-role-body-size);font-weight:var(--ep-weight-role-body);line-height:var(--ep-leading-role-body);letter-spacing:var(--ep-tracking-normal)}
 .ep-row-value{flex:0 1 auto;max-width:50%;overflow:hidden;color:var(--muted);text-overflow:ellipsis;white-space:nowrap;font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-meta);line-height:var(--ep-leading-role-meta);letter-spacing:var(--ep-tracking-normal)}
 .ep-row-chevron{display:inline-flex;flex:none;color:var(--text-tertiary)}
-.ep-info-row{display:flex;align-items:center;gap:12px;min-height:48px;padding:12px}
+.ep-info-row{display:flex;align-items:center;gap:var(--ep-gap-md);min-height:var(--ep-primary-tap);padding:var(--ep-gap-md)}
 .ep-detail>summary{list-style:none;cursor:pointer}
 .ep-detail>summary::-webkit-details-marker{display:none}
 /* Rows draw their own chevron; the shared summary mask would double it. */
@@ -36,14 +36,14 @@
 .ep-detail-body{padding:4px 12px 12px;border-top:1px solid var(--border-subtle);min-width:0}
 .ep-detail-body>label{display:block;margin:10px 0 4px;color:var(--muted);font-size:var(--ep-role-label-size);font-weight:var(--ep-weight-role-label);line-height:var(--ep-leading-role-label);letter-spacing:var(--ep-tracking-normal)}
 .ep-detail-body input[type="file"],.ep-detail-body textarea,.ep-detail-body select{width:100%;max-width:100%}
-.ep-detail-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.ep-detail-actions{display:flex;flex-wrap:wrap;gap:var(--ep-gap-sm);margin-top:10px}
 .ep-form{display:grid;gap:10px;padding:12px;border-radius:12px;background:var(--surface);min-width:0}
 .ep-field{display:grid;gap:4px;min-width:0}
 .ep-field label{color:var(--muted);font-size:var(--ep-role-label-size);font-weight:var(--ep-weight-role-label);line-height:var(--ep-leading-role-label);letter-spacing:var(--ep-tracking-normal)}
 .ep-form-submit{justify-self:start;min-height:var(--ep-tap)}
 .ep-settings-footnote{margin:var(--ep-gap-lg) 0 4px;text-align:center;color:var(--muted);font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-meta);line-height:var(--ep-leading-role-meta);letter-spacing:var(--ep-tracking-normal)}
 .ep-list .easy-pref-row{padding:10px 12px;border-bottom:0}
-.ep-field-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(104px,42%);gap:12px;align-items:center;padding:10px 12px;min-width:0}
+.ep-field-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(104px,42%);gap:var(--ep-gap-md);align-items:center;padding:10px var(--ep-gap-md);min-width:0}
 .ep-field-row label{min-width:0;color:var(--text-primary);font-size:var(--ep-role-body-size);font-weight:var(--ep-weight-role-body);line-height:var(--ep-leading-role-body);letter-spacing:var(--ep-tracking-normal)}
 .ep-list-stack>.ep-detail,.ep-list-stack>.journal-sync{background:transparent}
 .ep-sync-host>.journal-sync{margin:0;padding:10px 12px;background:transparent;border-radius:0}

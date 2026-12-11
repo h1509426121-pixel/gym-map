@@ -100,7 +100,7 @@
   }
   // One transition for taps and swipes. The duration token is read once, so a committed switch never
   // forces a synchronous style or layout pass while the page animation is starting.
-  const NAV_SHIFT=28,NAV_SHIFT_MAX=96;
+  const NAV_SHIFT=28,NAV_SHIFT_MAX=96,NAV_OUT_SHIFT=140,NAV_OUT_MS=120,NAV_IN_MS=200;
   let navigationMs=0;
   function navigationDuration(){
     if(!navigationMs){
@@ -109,39 +109,75 @@
     }
     return navigationMs;
   }
-  function slide(delta,shift=NAV_SHIFT){
+  // The recovery page is its own surface; dragging or animating the hidden journal
+  // would move nothing the user can see.
+  const recoveryPanel=byId('easy-recovery-dialog');
+  function visibleSurface(){
+    const nav=currentNavigation();
+    return nav.pane==='recovery'&&recoveryPanel?recoveryPanel:journal;
+  }
+  function slide(delta,shift=NAV_SHIFT,surface=visibleSurface(),ms=navigationDuration()){
     if(!delta||!window.EasyInteraction)return;
-    window.EasyInteraction.animate(journal,[{transform:'translateX('+delta*shift+'px)',opacity:.85},{transform:'none',opacity:1}],navigationDuration());
+    window.EasyInteraction.animate(surface,[{transform:'translateX('+delta*shift+'px)',opacity:.85},{transform:'none',opacity:1}],ms);
   }
   // Taps and swipes share this path: the page changes once, and only an actual page change animates.
   // A swipe activates its destination through the same click handler, so nested commits never animate twice.
   let committing=0;
-  function commitPage(activate,shift){
+  function commitPage(activate,shift,{animate=true}={}){
     const before=pageIndex();
     committing++;
     try{activate();}finally{committing--;}
     const after=pageIndex();
-    if(committing||after<0||after===before)return;
-    slide(after>before?1:-1,shift);
+    if(committing||after<0||after===before)return false;
+    if(animate)slide(after>before?1:-1,shift);
+    return true;
+  }
+  // A committed swipe continues the gesture: the current page leaves first, the switch happens while
+  // nothing is on screen, and the new page arrives from the same direction. The page change itself is
+  // the expensive part, so it never runs inside a visible frame.
+  function swipeTransition(delta,offset){
+    const from=pageIndex(),surface=visibleSurface();
+    const shift=Math.max(NAV_SHIFT,Math.min(NAV_SHIFT_MAX,Math.abs(offset)));
+    const reduced=window.EasyInteraction?.reduced?.()||!surface?.animate;
+    const out=reduced?null:surface.animate(
+      [{transform:'translateX('+offset+'px)',opacity:1},{transform:'translateX('+(-delta*NAV_OUT_SHIFT)+'px)',opacity:0}],
+      {duration:NAV_OUT_MS,easing:'cubic-bezier(.4,0,1,1)',fill:'both'});
+    const proceed=()=>{
+      try{out?.cancel();}catch{}
+      if(pageIndex()!==from)return;
+      commitPage(()=>byId(PAGE_ORDER[from+delta]).click(),shift,{animate:false});
+      slide(delta,shift,visibleSurface(),NAV_IN_MS);
+    };
+    if(out)out.finished.then(proceed,proceed);else proceed();
   }
   // The drag distance of the gesture that just committed, so the release continues the same single movement.
   let drag=null;
   const app=document.querySelector('.app');
   app.addEventListener('pointerdown',event=>{drag=event.isPrimary===false||event.pointerType==='mouse'?null:{id:event.pointerId,x:event.clientX,dx:0};},{capture:true,passive:true});
   app.addEventListener('pointermove',event=>{if(drag&&event.pointerId===drag.id)drag.dx=event.clientX-drag.x;},{capture:true,passive:true});
+  // The gesture owner is decided once per gesture; recomputing it on every pointer
+  // move would read the business state on every frame of the drag.
+  let gestureIndex=null;
+  function gesturePageIndex(){return gestureIndex===null?pageIndex():gestureIndex;}
+  app.addEventListener('pointerdown',()=>{gestureIndex=null;},{capture:true,passive:true});
   GymCatalog.attachSwipe?.(app,{
-    surface:journal,
+    surface:visibleSurface,
     canStart:e=>!journal.hidden&&app.dataset.recording!=='true'&&!GymJournal.writing()&&!document.querySelector('dialog[open]')&&!e.target.closest(LOCAL_GESTURES)&&!e.target.closest(NAV_BARS)&&!document.activeElement?.matches('input,textarea,select,[contenteditable]'),
-    canHorizontal:dx=>Boolean(gestureOwner(dx<0?1:-1)),
+    canHorizontal:dx=>{
+      if(gestureIndex===null)gestureIndex=pageIndex();
+      const next=gestureIndex+(dx<0?1:-1);
+      return gestureIndex>=0&&next>=0&&next<PAGE_ORDER.length;
+    },
     onHorizontal:delta=>{
-      const owner=gestureOwner(delta);if(!owner)return;
-      const shift=Math.max(NAV_SHIFT,Math.min(NAV_SHIFT_MAX,Math.round(Math.abs(drag?.dx||0)*0.45)));
-      commitPage(()=>byId(PAGE_ORDER[pageIndex()+delta]).click(),shift);
-      drag=null;
+      const index=gesturePageIndex(),next=index+delta;
+      if(index<0||next<0||next>=PAGE_ORDER.length)return;
+      const offset=Math.round((drag?.dx||0)*0.45);
+      drag=null;gestureIndex=null;
+      swipeTransition(delta,offset);
     }
   });
-  window.addEventListener('pointerup',()=>{drag=null;});
-  window.addEventListener('pointercancel',()=>{drag=null;});
+  window.addEventListener('pointerup',()=>{drag=null;gestureIndex=null;});
+  window.addEventListener('pointercancel',()=>{drag=null;gestureIndex=null;});
   byId('view-plan').addEventListener('click',()=>commitPage(()=>{picker.clearDay();setView(true,undefined,undefined,undefined,'plan');}));
   byId('view-data').addEventListener('click',()=>commitPage(()=>{if(activeView==='journal'&&GymJournal.navigationState().pane==='data')return;picker.clearDay();setView(true,undefined,undefined,undefined,'data');}));
   byId('view-health').addEventListener('click',()=>commitPage(()=>{

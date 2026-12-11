@@ -204,8 +204,49 @@ try{
     await go(id);
     await page.screenshot({path:`test-artifacts/interaction/page-${name}-390.png`});
   }
+  // 8. The visible surface is the one that moves, and a committed swipe is one continuous movement.
+  const surfaces=()=>page.evaluate(()=>{
+    window.__anims=[];
+    if(window.__spy)return;
+    window.__spy=true;
+    const original=Element.prototype.animate;
+    Element.prototype.animate=function(frames,options){
+      if(this.id==='journal'||this.id==='easy-recovery-dialog')
+        window.__anims.push({target:this.id,from:frames?.[0]?.transform??'',to:frames?.at?.(-1)?.transform??'',ms:options?.duration??0});
+      return original.call(this,frames,options);
+    };
+  });
+  await surfaces();
+  await go('#view-recovery');
+  await page.evaluate(()=>{window.__anims=[];});
+  let during=null;
+  await swipe(await neutralPoint(),{dx:-220,mid:async()=>{during=await page.evaluate(()=>({recovery:document.getElementById('easy-recovery-dialog').style.transform,journal:document.getElementById('journal').style.transform}));}});
+  assert.ok(during?.recovery?.includes('translateX'),'the recovery page must follow the finger: '+JSON.stringify(during));
+  assert.equal(during.journal,'','the hidden journal must not move while the recovery page is visible');
+  await settle('log');
+  const recoverySwipe=await page.evaluate(()=>window.__anims);
+  assert.equal(recoverySwipe.length,2,'a committed swipe animates the outgoing and the incoming page once each: '+JSON.stringify(recoverySwipe));
+  assert.equal(recoverySwipe[0].target,'easy-recovery-dialog','the recovery page leaves first');
+  assert.ok(recoverySwipe[0].to.includes('translateX(-'),'the outgoing page continues to the left');
+  assert.equal(recoverySwipe[1].target,'journal','the training page arrives second');
+  assert.ok(recoverySwipe[1].from.includes('translateX('),'the incoming page arrives from the right');
+  assert.ok(recoverySwipe[1].ms>0&&recoverySwipe[0].ms>0,'both phases carry a real duration');
+
+  await page.evaluate(()=>{window.__anims=[];});
+  await swipe(await neutralPoint(),{dx:-240,cancel:true});
+  assert.equal(await pane(),'log','a cancelled swipe keeps the page');
+  assert.deepEqual(await page.evaluate(()=>window.__anims),[],'a cancelled swipe animates nothing');
+
+  await page.evaluate(()=>{window.__anims=[];});
+  await go('#view-data');
+  const tap=await page.evaluate(()=>window.__anims);
+  assert.equal(tap.length,1,'a tap animates the page once: '+JSON.stringify(tap));
+  await page.evaluate(()=>{window.__anims=[];});
+  await go('#view-journal');
+  assert.equal(await page.evaluate(()=>window.__anims.length),1,'the tap back animates once as well');
+
   assert.deepEqual(errors,[],'no script error during the interaction run');
-  console.log('Interaction regression passed: continuous swipe sequence, plan date paging, gesture ownership, cancel, back hierarchy and person menu.');
+  console.log('Interaction regression passed: continuous swipe sequence, plan date paging, gesture ownership, cancel, back hierarchy, person menu and continuous swipe transitions.');
 }finally{
   await browser?.close();
   server.kill();

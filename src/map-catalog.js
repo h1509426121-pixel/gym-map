@@ -160,6 +160,9 @@
     onVertical,
   } = {}) {
     if (!target) return;
+    // The surface may change between gestures (a different page owns the visible
+    // content), so it is resolved once per gesture and never mid-drag.
+    const resolve = value => (typeof value === 'function' ? value() : value) || null;
     let swipe = null;
     let suppressClick = false;
     target.addEventListener('click', event => {
@@ -176,6 +179,7 @@
       swipe = {
         id: event.pointerId, startX: event.clientX, startY: event.clientY,
         startTarget: event.target, dx: 0, dy: 0, locked: '',
+        surface: resolve(surface), ySurface: resolve(ySurface),
       };
     });
     target.addEventListener('pointermove', event => {
@@ -193,34 +197,37 @@
           swipe = null;
           return;
         }
-        surface.style.userSelect = 'none';
+        swipe.surface.style.userSelect = 'none';
+        swipe.surface.style.willChange = 'transform';
         try { target.setPointerCapture(event.pointerId); } catch {}
       }
       swipe.dx = dx;
       swipe.dy = dy;
       if (swipe.locked === 'x') {
         const active = !canHorizontal || canHorizontal(dx);
-        surface.style.transition = 'none';
-        surface.style.transform = `translateX(${Math.round(dx * (active ? 0.45 : 0.2))}px)`;
+        swipe.surface.style.transition = 'none';
+        swipe.surface.style.transform = `translateX(${Math.round(dx * (active ? 0.45 : 0.2))}px)`;
       } else {
-        ySurface.style.transition = 'none';
-        ySurface.style.transform = `translateY(${Math.max(0, Math.round(dy * 0.72))}px)`;
+        swipe.ySurface.style.transition = 'none';
+        swipe.ySurface.style.transform = `translateY(${Math.max(0, Math.round(dy * 0.72))}px)`;
       }
     });
     const finishSwipe = event => {
       if (!swipe || event.pointerId !== swipe.id) return;
       const { dx, dy, locked } = swipe;
+      const moved = swipe.surface, movedY = swipe.ySurface;
       swipe = null;
-      surface.style.transition = '';
-      surface.style.transform = '';
-      surface.style.userSelect = '';
-      ySurface.style.transition = '';
-      ySurface.style.transform = '';
+      moved.style.transition = '';
+      moved.style.transform = '';
+      moved.style.userSelect = '';
+      moved.style.willChange = '';
+      movedY.style.transition = '';
+      movedY.style.transform = '';
       if (!locked || event.type==='pointercancel') return;
       // The callback may activate a control through the same click path; suppress only the browser's own
       // follow-up click from this touch, never the navigation this gesture just decided.
       const threshold = Math.min(72, Math.max(40, target.clientWidth * 0.16));
-      const verticalThreshold = Math.min(88, Math.max(52, ySurface.clientHeight * 0.2));
+      const verticalThreshold = Math.min(88, Math.max(52, movedY.clientHeight * 0.2));
       const suppress=()=>{suppressClick = true;setTimeout(() => { suppressClick = false; }, 60);};
       if (locked === 'x') {
         if(canHorizontal&&!canHorizontal(dx))return;

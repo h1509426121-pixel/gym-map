@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.11.0">
+  <meta name="easy-pro-version" content="3.11.1">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -875,7 +875,7 @@ h1{ margin: 0;;; }
   font-size:var(--ep-role-action-size);
 }
 .journal-quiet {
-  min-height: 44px;
+  min-height: var(--ep-tap);
   padding: 7px 11px;
   border: 1px solid transparent;
   border-radius: 10px;
@@ -997,7 +997,7 @@ h1{ margin: 0;;; }
 .journal-sync-status[data-state="error"] { color: var(--danger); }
 .journal-sync-actions .journal-quiet { min-height: 34px; padding: 2px 8px; background: transparent; }
 .journal-sync[data-state="error"] .journal-sync-actions { margin-left: auto; }
-.journal-sync[data-state="error"] .journal-sync-actions .journal-quiet { min-height: 44px; background: var(--surface); }
+.journal-sync[data-state="error"] .journal-sync-actions .journal-quiet { min-height: var(--ep-tap); background: var(--surface); }
 @media (max-width: 41.99rem) {
   .journal-export { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
   #journal-export-all { grid-column: 1 / -1; }
@@ -1391,7 +1391,7 @@ h1{ margin: 0;;; }
 .journal-sync:not([data-state="error"]) .journal-sync-actions .journal-quiet{min-height:40px}
 .journal-day-head{gap:8px}
 .journal-log-actions{gap:6px}
-.journal-log-actions .journal-quiet{min-height:44px}
+.journal-log-actions .journal-quiet{min-height:var(--ep-tap)}
 .plan-today-grid{display:flex;flex-direction:column;gap:0;margin-top:6px}
 .plan-move-row{display:flex;align-items:center;gap:6px;border-top:1px solid var(--line);min-width:0}
 .plan-move-row:last-child{border-bottom:1px solid var(--line)}
@@ -1419,7 +1419,7 @@ h1{ margin: 0;;; }
   .plan-alternate{padding-inline:6px}
 }
 .journal-plusminus input{min-width:0}
-.journal-entry-dock .journal-primary{min-height:48px}
+.journal-entry-dock .journal-primary{min-height:var(--ep-primary-tap)}
 @media (max-width:41.99rem){
   .journal-weights{grid-template-columns:repeat(auto-fit,minmax(min(8.5rem,100%),1fr))}
   .journal-scroll{scroll-padding-block:10px}
@@ -1648,7 +1648,7 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
 .plan-move-label small{overflow-wrap:normal;word-break:normal}
 .plan-move-row>.plan-alternate{grid-column:auto;justify-self:start;min-height:44px;padding:5px 10px;max-width:100%;white-space:normal;text-align:left;overflow-wrap:anywhere}
 .easy-pref-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(104px,42%);gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border-subtle)}
-.easy-pref-row select{width:100%;min-width:0;min-height:44px;padding:8px;color:var(--ink)}
+.easy-pref-row select{width:100%;min-width:0;min-height:var(--ep-tap);padding:var(--ep-gap-sm);color:var(--ink)}
 #easy-version-status{color:var(--muted)}
 .easy-settings-scroll>.journal-card>details{margin-top:8px}
 .easy-settings-scroll>.journal-card>details>summary{font-size:var(--ep-role-action-size)}
@@ -1846,7 +1846,7 @@ html,body,.app,.header,.app>.view-switch{background:var(--bg-canvas)}
 .easy-page-subtitle{;margin:0}
 .easy-page-subtitle:empty{display:block;visibility:hidden}
 .easy-title-row h1#easy-page-title{;;margin:0;overflow-wrap:anywhere}
-.easy-header-actions{gap:var(--ep-gap-sm);align-items:center}.easy-person-avatar{min-width:44px;min-height:44px;height:auto;}
+.easy-header-actions{gap:var(--ep-gap-sm);align-items:center}.easy-person-avatar{min-width:var(--ep-tap);min-height:var(--ep-tap);height:auto;}
 .easy-header-actions #easy-open-settings{position:relative;color:var(--text-secondary)}
 .easy-header-actions #easy-open-settings[hidden]{display:none!important}
 .easy-header-actions #easy-open-settings[data-update=true]::after{content:"";position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%;background:var(--accent-primary)}
@@ -2338,16 +2338,16 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
 .ep-settings-head>#easy-settings-back{flex:none;margin-inline-start:-4px}
 .ep-group{margin:0 0 var(--ep-gap-lg);min-width:0}
 .easy-settings-scroll .ep-group-label{margin:0 0 6px;padding:0 12px;color:var(--muted);font-size:var(--ep-role-group-label-size);font-weight:var(--ep-weight-role-group-label);line-height:var(--ep-leading-role-group-label);letter-spacing:var(--ep-tracking-normal)}
-.ep-group-note{margin:8px 0 0;padding:0 12px;color:var(--muted);font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-meta);line-height:var(--ep-leading-role-meta);letter-spacing:var(--ep-tracking-normal);overflow-wrap:anywhere}
+.ep-group-note{margin:var(--ep-gap-sm) 0 0;padding:0 12px;color:var(--muted);font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-meta);line-height:var(--ep-leading-role-meta);letter-spacing:var(--ep-tracking-normal);overflow-wrap:anywhere}
 .ep-list{display:block;min-width:0;border-radius:12px;background:var(--surface);overflow:hidden}
 .ep-list>*+*{border-top:1px solid var(--border-subtle)}
 /* Pre-3.9 block spacing belonged to the old stacked-card layout. */
 #easy-settings-scroll .ep-list>#easy-restore-panel{margin:0;padding-top:0;border-top:1px solid var(--border-subtle)}
-.ep-row{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;margin:0;padding:10px 12px;border:0;border-radius:0;background:transparent;color:var(--text-primary);text-align:left;font:inherit}
+.ep-row{display:flex;align-items:center;gap:var(--ep-gap-md);width:100%;min-height:48px;margin:0;padding:10px 12px;border:0;border-radius:0;background:transparent;color:var(--text-primary);text-align:left;font:inherit}
 .ep-row:active{background:var(--soft)}
 .ep-row:focus-visible{outline:2px solid var(--focus-ring);outline-offset:-2px}
 .ep-row-icon{display:inline-flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;border-radius:7px;color:#fff;background:var(--text-tertiary)}
-.ep-row-icon>.ep-icon{width:17px;height:17px}
+.ep-row-icon>.ep-icon{width:var(--ep-icon-detail);height:var(--ep-icon-detail)}
 .ep-row-icon[data-tone="blue"]{background:#007aff}
 .ep-row-icon[data-tone="green"]{background:#34c759}
 .ep-row-icon[data-tone="orange"]{background:#ff9500}
@@ -2357,7 +2357,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
 .ep-row-label{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;font-size:var(--ep-role-body-size);font-weight:var(--ep-weight-role-body);line-height:var(--ep-leading-role-body);letter-spacing:var(--ep-tracking-normal)}
 .ep-row-value{flex:0 1 auto;max-width:50%;overflow:hidden;color:var(--muted);text-overflow:ellipsis;white-space:nowrap;font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-meta);line-height:var(--ep-leading-role-meta);letter-spacing:var(--ep-tracking-normal)}
 .ep-row-chevron{display:inline-flex;flex:none;color:var(--text-tertiary)}
-.ep-info-row{display:flex;align-items:center;gap:12px;min-height:48px;padding:12px}
+.ep-info-row{display:flex;align-items:center;gap:var(--ep-gap-md);min-height:var(--ep-primary-tap);padding:var(--ep-gap-md)}
 .ep-detail>summary{list-style:none;cursor:pointer}
 .ep-detail>summary::-webkit-details-marker{display:none}
 /* Rows draw their own chevron; the shared summary mask would double it. */
@@ -2368,14 +2368,14 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
 .ep-detail-body{padding:4px 12px 12px;border-top:1px solid var(--border-subtle);min-width:0}
 .ep-detail-body>label{display:block;margin:10px 0 4px;color:var(--muted);font-size:var(--ep-role-label-size);font-weight:var(--ep-weight-role-label);line-height:var(--ep-leading-role-label);letter-spacing:var(--ep-tracking-normal)}
 .ep-detail-body input[type="file"],.ep-detail-body textarea,.ep-detail-body select{width:100%;max-width:100%}
-.ep-detail-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.ep-detail-actions{display:flex;flex-wrap:wrap;gap:var(--ep-gap-sm);margin-top:10px}
 .ep-form{display:grid;gap:10px;padding:12px;border-radius:12px;background:var(--surface);min-width:0}
 .ep-field{display:grid;gap:4px;min-width:0}
 .ep-field label{color:var(--muted);font-size:var(--ep-role-label-size);font-weight:var(--ep-weight-role-label);line-height:var(--ep-leading-role-label);letter-spacing:var(--ep-tracking-normal)}
 .ep-form-submit{justify-self:start;min-height:var(--ep-tap)}
 .ep-settings-footnote{margin:var(--ep-gap-lg) 0 4px;text-align:center;color:var(--muted);font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-meta);line-height:var(--ep-leading-role-meta);letter-spacing:var(--ep-tracking-normal)}
 .ep-list .easy-pref-row{padding:10px 12px;border-bottom:0}
-.ep-field-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(104px,42%);gap:12px;align-items:center;padding:10px 12px;min-width:0}
+.ep-field-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(104px,42%);gap:var(--ep-gap-md);align-items:center;padding:10px var(--ep-gap-md);min-width:0}
 .ep-field-row label{min-width:0;color:var(--text-primary);font-size:var(--ep-role-body-size);font-weight:var(--ep-weight-role-body);line-height:var(--ep-leading-role-body);letter-spacing:var(--ep-tracking-normal)}
 .ep-list-stack>.ep-detail,.ep-list-stack>.journal-sync{background:transparent}
 .ep-sync-host>.journal-sync{margin:0;padding:10px 12px;background:transparent;border-radius:0}
@@ -5440,6 +5440,9 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     onVertical,
   } = {}) {
     if (!target) return;
+    // The surface may change between gestures (a different page owns the visible
+    // content), so it is resolved once per gesture and never mid-drag.
+    const resolve = value => (typeof value === 'function' ? value() : value) || null;
     let swipe = null;
     let suppressClick = false;
     target.addEventListener('click', event => {
@@ -5456,6 +5459,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       swipe = {
         id: event.pointerId, startX: event.clientX, startY: event.clientY,
         startTarget: event.target, dx: 0, dy: 0, locked: '',
+        surface: resolve(surface), ySurface: resolve(ySurface),
       };
     });
     target.addEventListener('pointermove', event => {
@@ -5473,34 +5477,37 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
           swipe = null;
           return;
         }
-        surface.style.userSelect = 'none';
+        swipe.surface.style.userSelect = 'none';
+        swipe.surface.style.willChange = 'transform';
         try { target.setPointerCapture(event.pointerId); } catch {}
       }
       swipe.dx = dx;
       swipe.dy = dy;
       if (swipe.locked === 'x') {
         const active = !canHorizontal || canHorizontal(dx);
-        surface.style.transition = 'none';
-        surface.style.transform = `translateX(${Math.round(dx * (active ? 0.45 : 0.2))}px)`;
+        swipe.surface.style.transition = 'none';
+        swipe.surface.style.transform = `translateX(${Math.round(dx * (active ? 0.45 : 0.2))}px)`;
       } else {
-        ySurface.style.transition = 'none';
-        ySurface.style.transform = `translateY(${Math.max(0, Math.round(dy * 0.72))}px)`;
+        swipe.ySurface.style.transition = 'none';
+        swipe.ySurface.style.transform = `translateY(${Math.max(0, Math.round(dy * 0.72))}px)`;
       }
     });
     const finishSwipe = event => {
       if (!swipe || event.pointerId !== swipe.id) return;
       const { dx, dy, locked } = swipe;
+      const moved = swipe.surface, movedY = swipe.ySurface;
       swipe = null;
-      surface.style.transition = '';
-      surface.style.transform = '';
-      surface.style.userSelect = '';
-      ySurface.style.transition = '';
-      ySurface.style.transform = '';
+      moved.style.transition = '';
+      moved.style.transform = '';
+      moved.style.userSelect = '';
+      moved.style.willChange = '';
+      movedY.style.transition = '';
+      movedY.style.transform = '';
       if (!locked || event.type==='pointercancel') return;
       // The callback may activate a control through the same click path; suppress only the browser's own
       // follow-up click from this touch, never the navigation this gesture just decided.
       const threshold = Math.min(72, Math.max(40, target.clientWidth * 0.16));
-      const verticalThreshold = Math.min(88, Math.max(52, ySurface.clientHeight * 0.2));
+      const verticalThreshold = Math.min(88, Math.max(52, movedY.clientHeight * 0.2));
       const suppress=()=>{suppressClick = true;setTimeout(() => { suppressClick = false; }, 60);};
       if (locked === 'x') {
         if(canHorizontal&&!canHorizontal(dx))return;
@@ -13356,7 +13363,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
   }
   // One transition for taps and swipes. The duration token is read once, so a committed switch never
   // forces a synchronous style or layout pass while the page animation is starting.
-  const NAV_SHIFT=28,NAV_SHIFT_MAX=96;
+  const NAV_SHIFT=28,NAV_SHIFT_MAX=96,NAV_OUT_SHIFT=140,NAV_OUT_MS=120,NAV_IN_MS=200;
   let navigationMs=0;
   function navigationDuration(){
     if(!navigationMs){
@@ -13365,39 +13372,75 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     }
     return navigationMs;
   }
-  function slide(delta,shift=NAV_SHIFT){
+  // The recovery page is its own surface; dragging or animating the hidden journal
+  // would move nothing the user can see.
+  const recoveryPanel=byId('easy-recovery-dialog');
+  function visibleSurface(){
+    const nav=currentNavigation();
+    return nav.pane==='recovery'&&recoveryPanel?recoveryPanel:journal;
+  }
+  function slide(delta,shift=NAV_SHIFT,surface=visibleSurface(),ms=navigationDuration()){
     if(!delta||!window.EasyInteraction)return;
-    window.EasyInteraction.animate(journal,[{transform:'translateX('+delta*shift+'px)',opacity:.85},{transform:'none',opacity:1}],navigationDuration());
+    window.EasyInteraction.animate(surface,[{transform:'translateX('+delta*shift+'px)',opacity:.85},{transform:'none',opacity:1}],ms);
   }
   // Taps and swipes share this path: the page changes once, and only an actual page change animates.
   // A swipe activates its destination through the same click handler, so nested commits never animate twice.
   let committing=0;
-  function commitPage(activate,shift){
+  function commitPage(activate,shift,{animate=true}={}){
     const before=pageIndex();
     committing++;
     try{activate();}finally{committing--;}
     const after=pageIndex();
-    if(committing||after<0||after===before)return;
-    slide(after>before?1:-1,shift);
+    if(committing||after<0||after===before)return false;
+    if(animate)slide(after>before?1:-1,shift);
+    return true;
+  }
+  // A committed swipe continues the gesture: the current page leaves first, the switch happens while
+  // nothing is on screen, and the new page arrives from the same direction. The page change itself is
+  // the expensive part, so it never runs inside a visible frame.
+  function swipeTransition(delta,offset){
+    const from=pageIndex(),surface=visibleSurface();
+    const shift=Math.max(NAV_SHIFT,Math.min(NAV_SHIFT_MAX,Math.abs(offset)));
+    const reduced=window.EasyInteraction?.reduced?.()||!surface?.animate;
+    const out=reduced?null:surface.animate(
+      [{transform:'translateX('+offset+'px)',opacity:1},{transform:'translateX('+(-delta*NAV_OUT_SHIFT)+'px)',opacity:0}],
+      {duration:NAV_OUT_MS,easing:'cubic-bezier(.4,0,1,1)',fill:'both'});
+    const proceed=()=>{
+      try{out?.cancel();}catch{}
+      if(pageIndex()!==from)return;
+      commitPage(()=>byId(PAGE_ORDER[from+delta]).click(),shift,{animate:false});
+      slide(delta,shift,visibleSurface(),NAV_IN_MS);
+    };
+    if(out)out.finished.then(proceed,proceed);else proceed();
   }
   // The drag distance of the gesture that just committed, so the release continues the same single movement.
   let drag=null;
   const app=document.querySelector('.app');
   app.addEventListener('pointerdown',event=>{drag=event.isPrimary===false||event.pointerType==='mouse'?null:{id:event.pointerId,x:event.clientX,dx:0};},{capture:true,passive:true});
   app.addEventListener('pointermove',event=>{if(drag&&event.pointerId===drag.id)drag.dx=event.clientX-drag.x;},{capture:true,passive:true});
+  // The gesture owner is decided once per gesture; recomputing it on every pointer
+  // move would read the business state on every frame of the drag.
+  let gestureIndex=null;
+  function gesturePageIndex(){return gestureIndex===null?pageIndex():gestureIndex;}
+  app.addEventListener('pointerdown',()=>{gestureIndex=null;},{capture:true,passive:true});
   GymCatalog.attachSwipe?.(app,{
-    surface:journal,
+    surface:visibleSurface,
     canStart:e=>!journal.hidden&&app.dataset.recording!=='true'&&!GymJournal.writing()&&!document.querySelector('dialog[open]')&&!e.target.closest(LOCAL_GESTURES)&&!e.target.closest(NAV_BARS)&&!document.activeElement?.matches('input,textarea,select,[contenteditable]'),
-    canHorizontal:dx=>Boolean(gestureOwner(dx<0?1:-1)),
+    canHorizontal:dx=>{
+      if(gestureIndex===null)gestureIndex=pageIndex();
+      const next=gestureIndex+(dx<0?1:-1);
+      return gestureIndex>=0&&next>=0&&next<PAGE_ORDER.length;
+    },
     onHorizontal:delta=>{
-      const owner=gestureOwner(delta);if(!owner)return;
-      const shift=Math.max(NAV_SHIFT,Math.min(NAV_SHIFT_MAX,Math.round(Math.abs(drag?.dx||0)*0.45)));
-      commitPage(()=>byId(PAGE_ORDER[pageIndex()+delta]).click(),shift);
-      drag=null;
+      const index=gesturePageIndex(),next=index+delta;
+      if(index<0||next<0||next>=PAGE_ORDER.length)return;
+      const offset=Math.round((drag?.dx||0)*0.45);
+      drag=null;gestureIndex=null;
+      swipeTransition(delta,offset);
     }
   });
-  window.addEventListener('pointerup',()=>{drag=null;});
-  window.addEventListener('pointercancel',()=>{drag=null;});
+  window.addEventListener('pointerup',()=>{drag=null;gestureIndex=null;});
+  window.addEventListener('pointercancel',()=>{drag=null;gestureIndex=null;});
   byId('view-plan').addEventListener('click',()=>commitPage(()=>{picker.clearDay();setView(true,undefined,undefined,undefined,'plan');}));
   byId('view-data').addEventListener('click',()=>commitPage(()=>{if(activeView==='journal'&&GymJournal.navigationState().pane==='data')return;picker.clearDay();setView(true,undefined,undefined,undefined,'data');}));
   byId('view-health').addEventListener('click',()=>commitPage(()=>{

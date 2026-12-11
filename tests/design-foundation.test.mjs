@@ -25,6 +25,22 @@ test('high-frequency controls consume the shared touch target token',()=>{
   assert.match(css,/\.details-footer #record-equipment\s*\{[^}]*min-height:\s*var\(--ep-primary-tap\)/);
 });
 
+test('icons, settings rows and secondary buttons consume the shared tokens',()=>{
+  // One icon scale: no rule may hard-code an icon box size.
+  assert.doesNotMatch(css,/\.ep-icon[^{}]*\{[^}]*(?:width|height):\s*\d+(?:\.\d+)?px/,'icon sizes must come from the icon tokens');
+  assert.match(css,/\.ep-row-icon>\.ep-icon\{[^}]*var\(--ep-icon-detail\)/,'settings row icons use the detail icon token');
+  // Settings rows and actions share the same rhythm as the rest of the app.
+  assert.match(css,/\.ep-row\{[^}]*gap:var\(--ep-gap-md\)/);
+  assert.match(css,/\.ep-info-row\{[^}]*min-height:var\(--ep-primary-tap\)/);
+  assert.match(css,/\.ep-detail-actions\{[^}]*gap:var\(--ep-gap-sm\)/);
+  assert.match(css,/\.ep-group-note\{[^}]*margin:var\(--ep-gap-sm\)/);
+  // Secondary buttons and preference controls use the shared touch target, not a literal.
+  assert.match(css,/\.journal-quiet\s*\{[^}]*min-height:\s*var\(--ep-tap\)/);
+  assert.match(css,/\.easy-pref-row select\{[^}]*min-height:var\(--ep-tap\)/);
+  assert.match(css,/\.journal-entry-dock \.journal-primary\{[^}]*min-height:var\(--ep-primary-tap\)/);
+  assert.match(css,/\.easy-person-avatar\{[^}]*min-width:var\(--ep-tap\)/);
+});
+
 test('typography guard rejects raw or undefined declarations in the main stylesheet',async()=>{ await import('../scripts/check-typography.mjs'); });
 
 test('retired legacy stylesheets never return',()=>{
