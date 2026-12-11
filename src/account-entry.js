@@ -2,7 +2,7 @@
 // the existing app behaves exactly as before. It never contains a mock login.
 import {createAccountSession,accountGateEnabled,ACCOUNT_STATES} from './account/boot.mjs';
 import {createAccountScopedStorage} from './account/storage-scope.mjs';
-import {createAccountService,validateNewPassword} from './account/account-service.mjs';
+import {createAccountService,validateNewPassword,loginMessage} from './account/account-service.mjs';
 import {createPinnedAccountTransport,createAccountCache} from './account/account-cache.mjs';
 import {storageRegistry} from './account/registry.mjs';
 import {createClient} from '@supabase/supabase-js';
@@ -279,15 +279,19 @@ function start(){
   // Keep operational codes out of the interface; only actionable text is shown.
   // A network failure is never reported as a wrong password.
   const friendly=error=>{
-    const code=String(error?.code??error?.message??''),message=String(error?.message??'');
+    const code=String(error?.code??'');
     if(code==='UNSYNCED_CHANGES')return '还有记录尚未同步，请联网后再退出。';
     if(code==='REAUTH_REQUIRED')return '请输入目标账户的手机号与密码。';
     if(code==='NOT_AUTHENTICATED')return '请先登录账户。';
-    if(/invalid login credentials/i.test(message))return '手机号或密码不正确。';
-    if(/phone.*(valid|format)|invalid.*phone/i.test(message))return '手机号格式不正确。';
-    if(/请输入中国大陆手机号/.test(message))return '请输入 11 位中国大陆手机号。';
-    if(/fetch|network|timeout|abort|failed to fetch/i.test(message+code))return '网络连接失败，本机数据未受影响，请稍后重试。';
-    return message||'操作失败';
+    if(/请输入中国大陆手机号/.test(String(error?.message??'')))return '请输入 11 位中国大陆手机号。';
+    return loginMessage(error);
+  };
+  // A stalled network must never leave the form disabled forever.
+  const LOGIN_TIMEOUT_MS=20000;
+  const withTimeout=(promise,ms=LOGIN_TIMEOUT_MS)=>{
+    let timer;
+    const guard=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Object.assign(new Error('登录超时'),{code:'LOGIN_TIMEOUT'})),ms);});
+    return Promise.race([promise,guard]).finally(()=>clearTimeout(timer));
   };
   const run=async(action)=>{try{await action();}catch(error){sayCard(friendly(error),true);}finally{render();}};
 
@@ -379,7 +383,7 @@ function start(){
     try{
       const pending=target?session.switchTo({phone,password}):session.login(phone,password);
       render();
-      const result=await pending;
+      const result=await withTimeout(pending);
       lastPhone=phone;
       ui.password.value='';
       skipped=false;writeLocalMode(false);
@@ -418,12 +422,12 @@ function start(){
     void (async()=>{
       try{
         if(changingPassword){
-          await service.changePassword(next);
+          await withTimeout(service.changePassword(next));
           ui.activate.reset();setFormBusy(false);loginDialog.close();
           return;
         }
         const phone=lastPhone||ui.phone.value.trim();
-        await service.activate(next);
+        await withTimeout(service.activate(next));
         try{await session.logout({hasUnsyncedChanges});}catch{}
         activating=false;
         ui.activate.reset();ui.activate.hidden=true;ui.form.hidden=false;
