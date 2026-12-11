@@ -60,6 +60,4 @@
   };
 
   window.EasyUI = api;
-  document.addEventListener('DOMContentLoaded', boot, { once: true });
-  if (document.readyState !== 'loading') boot();
 })();
