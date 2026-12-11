@@ -147,6 +147,18 @@
   // Outside account mode the legacy shared keys stay readable.
   const accountMode = () => Boolean(window.EasyAccountScope?.enabled);
   const accountLocked = () => accountMode() && !window.EasyAccountScope.owner;
+  const manualHealthId = (profile,part,day) => `manual:${part}:${profile}${part==='day'?':'+day:''}`;
+  const manualHealthProfileAllowed = id => {
+    const account=window.EasyAccountAccess?.current();
+    return Boolean(account?.owner&&(id===account.owner||id===account.profileId));
+  };
+  function manualHealthRecord(itemId,payload){
+    const {profileId,part,day,value}=payload??{};
+    return manualHealthProfileAllowed(profileId)&&['day','profile','library'].includes(part)&&
+      (part==='day'?GymRecordCore.validDate(day):day===undefined)&&itemId===manualHealthId(profileId,part,day)&&
+      (value===null||(value&&typeof value==='object'&&!Array.isArray(value)&&
+        (part!=='day'||(value.values&&typeof value.values==='object'&&!Array.isArray(value.values)))));
+  }
   function readData(aliases) {
     if (accountLocked()) return emptyData();
     const raw = localStorage.getItem(scoped(storageKey));
@@ -1484,10 +1496,20 @@
     async function deleteInactive(ids){
       const chosen=new Set(ids.filter(id=>id===self.id||data.profiles.some(p=>p.id===id&&p.archived)));if(!chosen.size||savingSet||savingSport||pendingCount)return;
       const names=data.profiles.filter(p=>chosen.has(p.id)).map(p=>p.id===self.id?'我（旧记录）':p.name+'（已归档）');
+      const epoch=window.EasyAccountScope?.epoch;
       if(!await window.EasyInteraction.confirm('永久删除 '+names.join('、')+' 的关联训练、体测、计划及本机健康记录？现用档案不受影响。云端删除将通过原同步机制提交。'))return;
+      if(window.EasyAccountScope?.stale(epoch))return;
       const owns=x=>chosen.has(x?.profileId);
       const ops=new Map(),addOp=op=>ops.set(`${op.kind}:${op.item_id}`,op);
-      const saved=await persist(next=>{ops.clear();for(const id of chosen){if(id!==self.id&&!next.profiles.some(p=>p.id===id&&p.archived))throw new JournalError('档案状态已变化，未执行删除。');}for(const p of next.profiles)if(p.id!==self.id&&chosen.has(p.id))addOp({kind:'profile',item_id:p.id,deleted:true});next.profiles=next.profiles.filter(p=>p.id===self.id||!chosen.has(p.id));for(const s of next.sets)if(owns(s))addOp(GymRecordCore.setOperation(s,true));for(const a of next.activities)if(owns(a))addOp({kind:'activity',item_id:a.id,deleted:true});for(const s of next.sports)if(owns(s))addOp(GymRecordCore.sportOperation(s,true));for(const b of next.bodyStats)if(owns(b))addOp(GymRecordCore.bodyOperation(b,true));for(const p of next.plans)if(owns(p))addOp({kind:'activity',item_id:planItemId(p),deleted:true});for(const k of ['sets','activities','sports','bodyStats','plans'])next[k]=next[k].filter(x=>!owns(x));for(const b of next.correctionBackups)if(owns(b)||b.sets?.some(owns))addOp({kind:'backup',item_id:backupItemId(b),deleted:true});next.correctionBackups=next.correctionBackups.filter(x=>!owns(x)&&!x.sets?.some(owns));if(Array.isArray(next._localTrash))next._localTrash=next._localTrash.filter(x=>!owns(x.set)&&!owns(x.sport)&&!owns(x.body));},get('profile-feedback'),()=>[...ops.values()]);if(!saved)return;
+      const deleteHealth=next=>{
+        if(!accountMode())return;
+        const healthOps=[];
+        for(const {payload} of Object.values(next._manualHealth??{})){
+          if(owns(payload)&&payload.value!==null)writeManualHealth(next,payload.profileId,payload.part,payload.day,null,healthOps);
+        }
+        for(const op of healthOps)addOp(op);
+      };
+      const saved=await persist(next=>{ops.clear();for(const id of chosen){if(id!==self.id&&!next.profiles.some(p=>p.id===id&&p.archived))throw new JournalError('档案状态已变化，未执行删除。');}for(const p of next.profiles)if(p.id!==self.id&&chosen.has(p.id))addOp({kind:'profile',item_id:p.id,deleted:true});next.profiles=next.profiles.filter(p=>p.id===self.id||!chosen.has(p.id));for(const s of next.sets)if(owns(s))addOp(GymRecordCore.setOperation(s,true));for(const a of next.activities)if(owns(a))addOp({kind:'activity',item_id:a.id,deleted:true});for(const s of next.sports)if(owns(s))addOp(GymRecordCore.sportOperation(s,true));for(const b of next.bodyStats)if(owns(b))addOp(GymRecordCore.bodyOperation(b,true));for(const p of next.plans)if(owns(p))addOp({kind:'activity',item_id:planItemId(p),deleted:true});for(const k of ['sets','activities','sports','bodyStats','plans'])next[k]=next[k].filter(x=>!owns(x));for(const b of next.correctionBackups)if(owns(b)||b.sets?.some(owns))addOp({kind:'backup',item_id:backupItemId(b),deleted:true});next.correctionBackups=next.correctionBackups.filter(x=>!owns(x)&&!x.sets?.some(owns));if(Array.isArray(next._localTrash))next._localTrash=next._localTrash.filter(x=>!owns(x.set)&&!owns(x.sport)&&!owns(x.body));deleteHealth(next);},get('profile-feedback'),()=>[...ops.values()]);if(!saved)return;
       const localOK=health.purge(chosen);for(const key of drafts.keys()){try{const parts=JSON.parse(key);if(Array.isArray(parts)&&chosen.has(parts[0]))drafts.delete(key);}catch{}}persistDrafts();viewingArchived=false;ensureSelectedProfile();changeProfileForm();renderProfileManager();resetChoice();feedback(localOK?'旧档案已清理；云端以同步状态为准。':'训练档案已清理；部分本机健康数据未能清理，请检查存储。',!localOK,get('profile-feedback'));
     }
     get('clean-inactive').addEventListener('click',()=>void deleteInactive(data.profiles.filter(p=>p.archived||(p.id===self.id&&profileHasHistory(data,p.id))).map(p=>p.id)));
@@ -2088,9 +2110,9 @@
     function readSyncQueue(source=readData(aliases)){
       const q=source._syncOutbox??{};
       if(!q||typeof q!=='object'||Array.isArray(q))throw new JournalError('本地同步队列格式异常。');
-      return {...readLegacyQueue(),...q};
+      return accountMode()?{...q}:{...readLegacyQueue(),...q};
     }
-    const queueCount=()=>{try{return Object.keys(readSyncQueue()).length;}catch{return -1;}};
+    const queueCount=()=>{try{return Object.keys(readSyncQueue()).length+(accountMode()&&!accountLocked()?Object.keys(readLegacyQueue()).length:0);}catch{return -1;}};
     function commitLocal(next,ops=[],queue=readSyncQueue(next)){
       const q={...queue};
       for(const op of ops)q[`${op.kind}:${op.item_id}`]={...op,ver:newId()};
@@ -2098,6 +2120,19 @@
       if(Array.isArray(next._localTrash))next._localTrash=next._localTrash.filter(x=>Number.isFinite(x?.deletedAt)&&Date.now()-x.deletedAt<30*86400000).slice(-200);
       next._syncOutbox=q;
       localStorage.setItem(scoped(storageKey),JSON.stringify(next));
+    }
+
+    function writeManualHealth(next,profileId,part,day,value,ops){
+      const item_id=manualHealthId(profileId,part,day);
+      const payload={profileId,part,...(part==='day'?{day}:{}),value};
+      if(!manualHealthRecord(item_id,payload))throw new JournalError('无法确认这项健康记录的归属或格式。');
+      if(new TextEncoder().encode(JSON.stringify(payload)).length>240000)throw new JournalError('这项健康记录超过云端大小限制，原记录已保留。');
+      const key=`health:${item_id}`, prior=next._syncOutbox?.[key];
+      const records=next._manualHealth??={};
+      const baseSeq=records[item_id]?.seq??0;
+      // Null is an explicit account-owned tombstone; it is never a missing key.
+      records[item_id]={payload,seq:baseSeq};
+      ops.push({kind:'health',item_id,deleted:false,payload,baseSeq,lineage:prior?.lineage??newId()});
     }
 
     function formatSyncClock(date = new Date()) {
@@ -2117,9 +2152,13 @@
       const badge=document.getElementById('easy-sync-summary');
       const badgeState=(label,state)=>{if(badge){badge.textContent=label;badge.dataset.state=state;badge.dataset.quiet=String(state==='synced'||state==='syncing'||((state==='pending'||state==='offline')&&!pendingCount));badge.setAttribute('aria-label',label+'，查看训练与体测同步详情');}};
       if(pendingCount<0){status.textContent='同步队列无法读取 · 已保护原数据，请备份';status.dataset.state='error';badgeState('同步异常','error');return;}
-      if (syncState === 'error') {
+      if (accountLocked()) {
+        message = '登录后同步个人记录';
+      } else if (navigator.onLine===false) {
+        message = pendingCount ? `离线使用中 · ${pendingCount} 项待同步` : '离线使用中';
+      } else if (syncState === 'error') {
         message = pendingCount ? `训练与体测待上传 ${pendingCount} 项 · 已保存在此浏览器`
-          : '训练与体测同步暂未完成';
+          : '同步失败';
         status.dataset.state = 'error';
       } else if (syncState === 'syncing') {
         message = pendingCount ? `训练与体测同步 ${pendingCount} 项…` : '同步中…';
@@ -2151,6 +2190,18 @@
       for (const item of remoteItems) {
         const key = `${item.kind}:${item.item_id}`;
         if (skipKeys.has(key)) continue;
+        if(accountMode()&&item.kind==='health'&&item.item_id.startsWith('manual:')){
+          const records=target._manualHealth??={};
+          if((records[item.item_id]?.seq??-1)>=item.seq)continue;
+          if(item.deleted){
+            if(Object.hasOwn(records,item.item_id)){delete records[item.item_id];changed=true;}
+          }else{
+            if(!manualHealthRecord(item.item_id,item.payload))throw new JournalError('云端手动健康数据格式或归属异常。');
+            records[item.item_id]={payload:item.payload,seq:item.seq};
+            changed=true;
+          }
+          continue;
+        }
         const mapKey = item.kind === 'activity'
           ? (item.item_id.startsWith('sport:') || item.payload?.entryType === 'sport' ? 'sport'
             : item.item_id.startsWith('body:') || item.payload?.entryType === 'body' ? 'body'
@@ -2286,40 +2337,41 @@
       return Promise.resolve().then(guard);
     }
     async function stageAccountOutbox(cache) {
-      const outbox = readSyncQueue(), drop = [];
+      if (Object.keys(readLegacyQueue()).length) throw new JournalError('旧版待同步操作需要先核对；本机记录已保留。');
+      const outbox = readSyncQueue();
+      let acknowledged=false;
       for (const [key, op] of Object.entries(outbox)) {
-        if (!op || typeof op !== 'object' || typeof op.kind !== 'string' || typeof op.item_id !== 'string') continue;
+        if (!op || typeof op !== 'object' || typeof op.kind !== 'string' || typeof op.item_id !== 'string'||typeof op.deleted!=='boolean'||typeof op.ver!=='string')
+          throw new JournalError('同步队列存在未核验的旧操作，请保留备份。');
         try {
-          await cache.stage({ kind: op.kind, item_id: op.item_id, deleted: Boolean(op.deleted), payload: op.deleted ? {} : op.payload });
+          const result=await cache.stage({ kind: op.kind, item_id: op.item_id, deleted: op.deleted, payload: op.deleted ? {} : op.payload },op.ver,
+            op.kind==='health'?{baseSeq:op.baseSeq,lineage:op.lineage}:undefined);
+          if(result.alreadyAcknowledged)acknowledged=true;
         } catch (error) {
           if (error?.code === 'SYNC_PENDING_RETRY') continue;
-          // A locally created item that was deleted before its first upload has
-          // nothing to tombstone on the server; drop only that outbox entry.
-          if (error?.code === 'UNKNOWN_DELETE') { drop.push(key); continue; }
+          if (error?.code === 'UNKNOWN_DELETE') throw new JournalError('删除记录的云端版本尚未核验，本机待同步记录已保留。');
           throw error;
         }
       }
-      if (drop.length) await removeOutboxKeys(cache,drop);
+      if(acknowledged)await clearAcknowledgedOutbox(cache,await cache.acknowledgements());
     }
-    async function removeOutboxKeys(cache,keys) {
+    async function clearAcknowledgedOutbox(cache,acknowledgements) {
       await withStorageLock(cache,() => {
         const next = readData(aliases), queue = readSyncQueue(next);
-        for (const key of keys) delete queue[key];
-        commitLocal(next, [], queue);
-        data = next;
-      });
-    }
-    async function acknowledgeOutbox(cache, before, versions) {
-      const after = new Set(await cache.pendingKeys());
-      const acked = [...before].filter(key => !after.has(key));
-      if (!acked.length) return;
-      await withStorageLock(cache,() => {
-        const next = readData(aliases), queue = readSyncQueue(next);
-        for (const key of acked) {
+        let changed=false;
+        for (const [key,ack] of Object.entries(acknowledgements)) {
           const op = queue[key];
-          // A newer local edit stays pending even if the older revision acked.
-          if (op && versions[key] === op.ver) delete queue[key];
+          if(!op)continue;
+          if(ack.lineage&&ack.lineage===op.lineage&&ack.seq>op.baseSeq){
+            // A newer edit based on our own acknowledged write is still pending.
+            // A revision from another device must never advance this baseline.
+            op.baseSeq=ack.seq;
+            next._manualHealth[op.item_id].seq=ack.seq;
+            changed=true;
+          }
+          if(ack.version===op.ver){delete queue[key];changed=true;}
         }
+        if(!changed)return;
         commitLocal(next, [], queue);
         data = next;
       });
@@ -2384,11 +2436,9 @@
       for (const [key, op] of Object.entries(state.pending)) {
         const row = state.rows[key];
         if (!row || row.seq === op.expected_seq) continue;
-        if (op.deleted) {
-          await cache.discard(op.kind, op.item_id);
-          resolved = true;
-          continue;
-        }
+        // A delete against an older revision needs reconciliation; replaying
+        // it after the pull would erase another device's newer revision.
+        if (op.deleted) return false;
         const copy = conflictCopy(op.kind, op);
         if (!copy) return false;
         await cache.stage({ kind: op.kind, item_id: copy.item_id, deleted: false, payload: copy.payload });
@@ -2398,18 +2448,16 @@
       }
       return resolved;
     }
-    async function performAccountSync(interactive) {
+    async function performAccountSync() {
       const started = window.EasyAccountScope?.epoch ?? 0;
       if (queueCount() < 0) throw new JournalError('本机同步队列无法读取');
       if (navigator.onLine === false) throw new JournalError('网络离线，记录保留在本机');
       const cache = accountCache();
-      if (interactive) { syncState = 'syncing'; updateSyncUi(); }
-      const versions = {};
-      for (const [key, op] of Object.entries(readSyncQueue())) versions[key] = op?.ver;
-      await stageAccountOutbox(cache);
+      syncState = 'syncing'; updateSyncUi();
       for (let round = 0; round < 3; round++) {
-        const before = new Set(await cache.pendingKeys());
-        if (!before.size) break;
+        await clearAcknowledgedOutbox(cache,await cache.acknowledgements());
+        await stageAccountOutbox(cache);
+        if (!(await cache.pendingKeys()).length) break;
         try {
           await cache.push();
         } catch (error) {
@@ -2417,7 +2465,7 @@
           if (!await resolveAccountConflicts(cache)) throw error;
           continue;
         }
-        await acknowledgeOutbox(cache, before, versions);
+        await clearAcknowledgedOutbox(cache,await cache.acknowledgements());
       }
       await cache.pull();
       if (window.EasyAccountScope?.stale(started)) throw new JournalError('账户已切换，本次同步已取消。');
@@ -2474,9 +2522,11 @@
         if(!window.EasyAccountScope?.owner){syncState='error';syncErrors=['请先登录账户，本机私人记录已锁定'];updateSyncUi();return;}
         const started=window.EasyAccountScope.epoch;
         try{
-          await performAccountSync(interactive);
+          await performAccountSync();
           if(window.EasyAccountScope.stale(started))return;
-          syncErrors=[];syncState='synced';syncTimeLabel=formatSyncClock();lastSyncSuccess=Date.now();syncFailures=0;nextSyncAt=0;
+          const pending=queueCount();
+          syncErrors=[];syncState=pending===0?'synced':'idle';syncTimeLabel=formatSyncClock();lastSyncSuccess=Date.now();syncFailures=0;nextSyncAt=0;
+          if(pending>0)rerunSync=true;
         }catch(error){
           if(window.EasyAccountScope.stale(started))return;
           window.__easyAccountSyncError={code:error?.code??'',name:error?.name??'',message:String(error?.message??'').slice(0,120)};
@@ -2606,6 +2656,8 @@
     // already rejected by the epoch checks in persist/merge/performSync.
     function resetAccountState(){
       try{stopEditing();}catch{}
+      health.resetScope();
+      syncState='idle';syncTimeLabel='';syncErrors=[];syncFailures=0;nextSyncAt=0;lastSyncSuccess=0;
       selectedSet=null;lastSaved=null;sportContext=null;movementId='';sourceId='';pickerPoint=null;recordReturn=null;
       drafts.clear();
       for(const [key,value] of loadDrafts())drafts.set(key,value);

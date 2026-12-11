@@ -301,6 +301,7 @@ function start(){
   card.login.addEventListener('click',()=>{writeLocalMode(false);openLogin('login');});
   card.switchBtn.addEventListener('click',()=>{
     if(window.GymJournal?.writing?.()){sayCard('请先结束当前训练记录，再切换账户。',true);return;}
+    if(hasUnsyncedChanges()){sayCard('还有记录尚未同步，请联网后再切换。',true);return;}
     openLogin('switch');
   });
   card.out.addEventListener('click',()=>run(async()=>{
@@ -324,8 +325,15 @@ function start(){
       .then(()=>{sayCard('登录已失效，请重新登录。',true);openLogin('login');say('登录已失效，请重新登录。',true);});
   });
 
+  function restoreSession(){
+    if(session.state===ACCOUNT_STATES.RESTORING)return;
+    void session.restore().then(()=>{render();promptLoginWhenAnonymous();}).catch(()=>{render();});
+  }
+  window.addEventListener('online',()=>{
+    if(session.state===ACCOUNT_STATES.UNVERIFIED&&!skipped&&!readLocalMode())restoreSession();
+  });
   render();
-  void session.restore().then(()=>{render();promptLoginWhenAnonymous();}).catch(()=>{sayCard('暂时无法确认登录状态，本机记录不受影响。',true);render();});
+  restoreSession();
   if(document.readyState!=='complete')window.addEventListener('load',()=>{if(!loginDialog.open)return;window.EasyViewport?.schedule();},{once:true});
 }
 
