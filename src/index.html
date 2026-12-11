@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.8.55">
+  <meta name="easy-pro-version" content="3.8.56">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -151,9 +151,9 @@ window.EasyInteraction=(()=>{
   <div class="app">
     <header class="header">
       <div class="easy-title-row"><button id="easy-map-back" type="button" class="ep-icon-button" hidden aria-label="返回上一级">@@icon:chevron-left:action@@</button><button type="button" id="easy-finish-recording" class="ep-icon-button" hidden aria-label="返回上一级">@@icon:chevron-left:action@@</button><div class="easy-page-heading"><p id="easy-page-subtitle" class="easy-page-subtitle"></p><h1 id="easy-page-title">训练</h1></div><div class="easy-header-actions"><button id="view-map" type="button" aria-controls="map-panel" aria-pressed="true">@@icon:map:action@@<span>地图</span></button><button type="button" id="easy-person-avatar" class="easy-person-avatar" aria-label="切换训练人">@@icon:plus:action@@</button><button type="button" id="easy-sync-summary" class="easy-sync-summary" aria-label="训练与体测同步详情">同步未确认</button><button type="button" id="easy-person-menu" class="easy-person-menu" aria-label="人员与设置菜单" aria-haspopup="dialog">@@icon:chevron-down:detail@@</button></div></div>
-      <nav id="easy-training-tabs" class="easy-training-tabs" aria-label="训练页面"><button type="button" id="easy-training-today" aria-pressed="true">今日训练</button><button id="view-plan" type="button" aria-controls="journal" aria-pressed="false"><span>每周计划</span></button></nav>
+      <nav id="easy-training-tabs" class="easy-training-tabs" aria-label="训练页面"><button type="button" id="easy-training-today" aria-pressed="true">今日</button><button id="view-plan" type="button" aria-controls="journal" aria-pressed="false"><span>周计划</span></button></nav>
       <nav class="view-switch" aria-label="主要功能">
-        <button id="view-recovery" type="button" aria-controls="journal" aria-pressed="false">@@icon:refresh-cw:nav@@<span>恢复</span></button>
+        <button id="view-recovery" type="button" aria-controls="journal" aria-pressed="false">@@icon:heart-pulse:nav@@<span>身体</span></button>
         <button id="view-journal" type="button" aria-controls="journal" aria-pressed="false">@@icon:training:nav@@<span>训练</span></button>
         <button id="view-data" type="button" aria-controls="journal" aria-pressed="false">@@icon:chart-no-axes-column-increasing:nav@@<span>数据</span></button>
       </nav>
@@ -245,20 +245,16 @@ window.EasyInteraction=(()=>{
       <section id="journal" class="journal" aria-label="训练记录" hidden></section>
     </main>
   </div>
-  <section id="easy-recovery-dialog" class="easy-recovery-panel easy-recovery-dialog" hidden aria-labelledby="easy-recovery-title">
-    <div class="journal-picker-head">
-      <h2 id="easy-recovery-title">肌群恢复</h2>
-      <button class="journal-quiet" id="easy-recovery-close" type="button" aria-label="返回数据">返回数据</button>
-    </div>
+  <section id="easy-recovery-dialog" class="easy-recovery-panel easy-recovery-dialog" hidden aria-label="身体状态">
     <div class="easy-recovery-scroll">
       <p id="easy-recovery-summary" class="easy-recovery-summary"></p>
       <div class="easy-recovery-map-wrap">
         <svg id="easy-recovery-map" viewBox="0 0 727 1280" role="group" aria-label="人体肌群图" preserveAspectRatio="xMidYMid meet"></svg><div id="easy-recovery-back-wrap"></div>
       </div>
       <div class="easy-recovery-legend" aria-label="恢复状态说明">
-        <span data-state="rest">优先恢复</span>
-        <span data-state="recovering">恢复中</span>
-        <span data-state="ready">可考虑安排</span>
+        <span data-state="rest">需要更多恢复</span>
+        <span data-state="recovering">正在恢复</span>
+        <span data-state="ready">状态平稳</span>
         <span data-state="unknown">暂无记录</span>
       </div>
       <section class="easy-recovery-detail" id="easy-recovery-detail" aria-live="polite" hidden>

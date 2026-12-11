@@ -32,34 +32,6 @@
       if(!writeConvenience(dailyTargetKey(profileId,journalDate,goal.id),target)){feedback('加组目标未能保存。',true);return;}
       if(open)chooseMovement(id,point||undefined);else renderLog();
     }
-    const warmupTemplates = {
-      upper: [
-        ['泡沫轴·上背／胸侧', '30秒／每侧20秒'],
-        ['弹力带·站姿划船', '15–20次'],
-        ['首个动作·轻重量', '1–2组'],
-      ],
-      lower: [
-        ['泡沫轴·臀腿肌群', '每侧30秒'],
-        ['徒手深蹲／髋铰链', '10–12次'],
-        ['首个动作·轻重量', '1–2组'],
-      ],
-      full: [
-        ['泡沫轴·重点肌群', '每部位30秒'],
-        ['动态关节活动', '10–12次'],
-        ['首个动作·轻重量', '1–2组'],
-      ],
-    };
-    function renderWarmup(day){
-      const box=get('warmup');box.hidden=Boolean(day.isFreeDay||backfillMode||journalDate!==localDate()||movementId||sportContext||!canRecord());if(box.hidden)return;
-      const descriptor=[day.title,day.category,...(day.moves||[]).map(m=>m.name)].join(' ');
-      const lower=/臀|腿|倒蹬|提踵|深蹲|硬拉/.test(descriptor),upper=/胸|背|肩|臂|卧推|划船|下拉/.test(descriptor);
-      const kind=upper&&!lower?'upper':lower&&!upper?'lower':'full';
-      const key=JSON.stringify([profileId,journalDate]),started=todaySets().length>0;
-      if(box.dataset.key!==key||box.dataset.started!==String(started)){box.dataset.key=key;box.dataset.started=String(started);box.open=false;}
-      const rows=warmupTemplates[kind].map(([move,dose])=>{const li=node('li','ep-warmup-row');li.append(node('span',null,move),node('small',null,dose));return li;});
-      get('warmup-list').replaceChildren(...rows);
-    }
-
     function renderPlanBanner() {
       const banner = get('plan-banner');
       if (!banner) return;
@@ -70,13 +42,12 @@
       banner.replaceChildren();delete banner.dataset.presentation;
       const profile = person();
       if (!profile || !canRecord()) {
-        get('today-title').hidden=true;get('warmup').hidden=true;
+        get('today-title').hidden=true;
         banner.hidden = true;
         return;
       }
       const dow = GymPlans.weekdayNumber(journalDate);
       const dayPlan = executionPlan(profile.id,journalDate);
-      renderWarmup(dayPlan);
       banner.hidden = false;
       if(dayPlan.appliedSource&&!movementId&&!backfillMode){const b=node('button','journal-quiet ep-applied-plan','已应用 '+GymPlans.dayNames[GymPlans.weekdayNumber(dayPlan.appliedSource)]+'课表 · 恢复今日原课表');b.type='button';b.dataset.clearApplied='1';banner.append(b);}
       const plannedMoves=dayPlan.isFreeDay?[]:(dayPlan.moves||[]);

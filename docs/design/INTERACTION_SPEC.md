@@ -42,3 +42,9 @@ Every UI change must review this contract, test affected normal/error/undo/empty
 - Camera alone owns center, scale and pending explicit selection visibility. Restore cancels deferred framing; pan and zoom supersede pending framing. A resize must not automatically recenter on the selected apparatus. Keep zoomed world scale during incidental layout changes; overview still fits the full floor.
 - Nutrition has a single visible feedback surface per active pane; unchanged derived content keeps its DOM and focus. Meal list and review charts refresh only when their actual inputs change. Do not change recorded values, targets or undo ownership.
 - Overview/report reuse the same in-memory snapshot on date/filter-only interactions. Trend series preserve person, canonical movement, exact equipment, mode, side and comparison basis. Unconfirmed conditions may show recorded points but no comparison line or improvement claim. Timed series never combine different conditions into one daily maximum.
+
+
+## Owner-confirmed UI hierarchy update (2026-12-10)
+- Primary destinations are Recovery / Training / Data from left to right. Recovery is a full page using the existing recovery engine and profile-scoped calibration, not a modal; do not repeat the page title inside its content.
+- Training History and body measurements are secondary destinations under Data. Data is a full-page overview, not a card nested inside another card; keep one page title and use quiet section dividers.
+- The live Training page does not surface warmup suggestions. Preserve existing historical warmup set-type semantics and recovery calculations; this is a presentation change, not record deletion or reinterpretation.
