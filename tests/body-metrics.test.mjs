@@ -49,13 +49,25 @@ test('device and manual values retain their own provenance and newest valid valu
   assert.equal(latest.fatMass.day,'2026-12-09');
 });
 
-test('manual wins on the same local day, including device timestamps across midnight',()=>{
+test('device day attribution follows the recorded timestamp, not the viewer timezone',()=>{
   const device=[{measuredAt:'2026-12-10T21:00:00Z',weight:69.4,bodyFatPct:19}];
-  const latest=select([today],device,'a',date=>new Date(date.getTime()+8*3600000).toISOString().slice(0,10));
-  assert.equal(latest.weight.source,'manual');
-  assert.equal(latest.weight.value,70.5);
-  assert.equal(latest.bodyFat.day,today.day);
+  const shanghai=select([today],device,'a',date=>new Date(date.getTime()+8*3600000).toISOString().slice(0,10));
+  const utc=select([today],device,'a',date=>date.toISOString().slice(0,10));
+  // The same measurement must resolve identically on devices in different timezones.
+  assert.deepEqual(shanghai,utc);
+  // The manual record of the later day still wins over the earlier device day.
+  assert.equal(shanghai.weight.source,'manual');
+  assert.equal(shanghai.weight.value,70.5);
+  assert.equal(shanghai.bodyFat.day,'2026-12-10');
   assert.equal(select([], [{measuredAt:today.day,weight:71}],'a',()=> '2026-12-12').weight.day,today.day);
+});
+
+test('device provenance reaches the overview hit',()=>{
+  const device=[{measuredAt:'2026-12-11T09:00:00Z',weight:72,source:'xiaomi_scale',device:'scale-abc'}];
+  const latest=select([],device);
+  assert.equal(latest.weight.deviceSource,'xiaomi_scale');
+  assert.equal(latest.weight.deviceId,'scale-abc');
+  assert.equal(select([],[{measuredAt:'2026-12-11T09:00:00Z',weight:72}]).weight.deviceSource,null);
 });
 
 test('invalid values and dates do not hide an older valid record or produce a zero',()=>{

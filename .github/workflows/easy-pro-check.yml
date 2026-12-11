@@ -119,15 +119,16 @@ jobs:
           echo "::endgroup::"
           echo "Mobile exit: $mobile; visual exit: $visual; interaction exit: $gesture"
           test "$mobile" -eq 0 && test "$visual" -eq 0 && test "$gesture" -eq 0
-      - name: Account isolation and sync scenarios end-to-end (built page, two devices)
+      - name: Account isolation, sync scenarios and device provenance end-to-end (built page, two devices)
         if: steps.proof.outputs.reuse != 'true'
-        timeout-minutes: 8
+        timeout-minutes: 10
         run: |
           set -euo pipefail
           mkdir -p test-artifacts
           node tests/isolated/account-entry.browser.mjs | tee test-artifacts/account-entry.log
           node tests/isolated/account-e2e.browser.mjs | tee test-artifacts/account-e2e.log
           node tests/isolated/sync-scenarios.browser.mjs | tee test-artifacts/sync-scenarios.log
+          node tests/isolated/health-provenance.browser.mjs | tee test-artifacts/health-provenance.log
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always() && steps.browser_setup.outcome == 'success'
         with:

@@ -263,13 +263,16 @@
       if(typeof measuredAt!=='string'||!validDate(measuredAt.slice(0,10)))continue;
       const time=Date.parse(measuredAt);
       if(!Number.isFinite(time))continue;
-      const day=measuredAt.length===10?measuredAt:localDate(new Date(time));
+      // The recorded day is the date of the stored timestamp in its own offset.
+      // Re-deriving it in the viewer's timezone would let two devices attribute
+      // the same measurement to different days.
+      const day=measuredAt.slice(0,10);
       for(const key of bodyMetricKeys){
         const value=bodyMetricValue(record[key==='bodyFat'?'bodyFatPct':key]);
         const previous=latest[key];
         if(value!==null&&(!previous||day>previous.day||
           (day===previous.day&&previous.source==='device'&&time>Date.parse(previous.measuredAt))))
-          latest[key]={value,day,source:'device',measuredAt};
+          latest[key]={value,day,source:'device',measuredAt,deviceSource:record.source??null,deviceId:record.device??null};
       }
     }
     return latest;
