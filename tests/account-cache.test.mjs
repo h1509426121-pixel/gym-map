@@ -163,3 +163,70 @@ test('an acknowledgement preserves the sent manual-health lineage separately fro
  assert.deepEqual(await cache.acknowledgements(),{[`health:${id}`]:{version:'local-1',seq:1,lineage:'first-local-edit'}});
  assert.equal(Object.values((await cache.read()).rows)[0].seq,2);
 });
+
+// ---- Lossless automatic handling and cache recovery -------------------------
+const conflictOnce=remote=>{
+  let first=true;
+  return async(owner,method,args)=>{
+    if(method==='easy_v2_pull')return {owner_id:owner,server_seq:remote.seq,has_more:false,items:[remote]};
+    if(first){first=false;throw Object.assign(new Error('SYNC_CONFLICT'),{code:'SYNC_CONFLICT'});}
+    return {owner_id:owner,applied:args.p_ops.map(op=>({kind:op.kind,item_id:op.item_id,seq:remote.seq+1}))};
+  };
+};
+test('a three-way merge of disjoint fields is applied without raising a conflict',async()=>{
+  const f=fixture();
+  const base={id:'set-1',weight:30,reps:10,updatedAt:'base'};
+  const remote={kind:'set',item_id:'set-1',deleted:false,payload:{...base,reps:12,updatedAt:'other'},seq:2};
+  const cache=createAccountCache({...f,owner:a,transport:conflictOnce(remote)});
+  f.storage.setItem('easy-pro-account-v2:'+a,JSON.stringify({schema:1,owner_id:a,cursor:0,rows:{'["set","set-1"]':{kind:'set',item_id:'set-1',deleted:false,payload:base,seq:1}},pending:{}}));
+  await cache.stage({kind:'set',item_id:'set-1',deleted:false,payload:{...base,weight:31,updatedAt:'local'}});
+  await cache.pull();
+  await assert.rejects(cache.push(),/SYNC_CONFLICT/);
+  const {raised,merged}=await cache.conflictReconcile();
+  assert.deepEqual(raised,[]);
+  assert.equal(merged.length,1);
+  assert.equal(merged[0].payload.weight,31);
+  assert.equal(merged[0].payload.reps,12);
+  assert.equal(merged[0].payload.updatedAt,'local');
+  assert.equal((await cache.conflictList()).length,0);
+  const state=await cache.read();
+  assert.equal(state.pending['["set","set-1"]'].expected_seq,2);
+});
+test('overlapping changes are never merged automatically',async()=>{
+  const f=fixture();
+  const base={id:'set-1',weight:30,reps:10,updatedAt:'base'};
+  const remote={kind:'set',item_id:'set-1',deleted:false,payload:{...base,weight:40,updatedAt:'other'},seq:2};
+  const cache=createAccountCache({...f,owner:a,transport:conflictOnce(remote)});
+  f.storage.setItem('easy-pro-account-v2:'+a,JSON.stringify({schema:1,owner_id:a,cursor:0,rows:{'["set","set-1"]':{kind:'set',item_id:'set-1',deleted:false,payload:base,seq:1}},pending:{}}));
+  await cache.stage({kind:'set',item_id:'set-1',deleted:false,payload:{...base,weight:31,updatedAt:'local'}});
+  await cache.pull();
+  await assert.rejects(cache.push(),/SYNC_CONFLICT/);
+  const {raised,merged}=await cache.conflictReconcile();
+  assert.equal(merged.length,0);
+  assert.equal(raised.length,1);
+  assert.equal(raised[0].reason,'CONCURRENT_UPDATE');
+});
+test('a resolved conflict can no longer be staged under its original key',async()=>{
+  const f=fixture();
+  const remote={kind:'set',item_id:'set-1',deleted:true,payload:{},seq:2};
+  const cache=createAccountCache({...f,owner:a,transport:conflictOnce(remote)});
+  await cache.stage({kind:'set',item_id:'set-1',deleted:false,payload:{id:'set-1',weight:31}});
+  await cache.pull();
+  await assert.rejects(cache.push(),/SYNC_CONFLICT/);
+  await cache.conflictRaiseAll();
+  const [raised]=await cache.conflictList();
+  await cache.conflictResolve(raised.id,'keep_both');
+  const again=await cache.stage({kind:'set',item_id:'set-1',deleted:false,payload:{id:'set-1',weight:31}});
+  assert.equal(again.conflictResolved,'keep_both');
+  assert.equal((await cache.pendingKeys()).length,1);
+});
+test('an unreadable cache can be rebuilt without discarding the damaged material',async()=>{
+  const f=fixture();
+  f.storage.setItem('easy-pro-account-v2:'+a,'{"schema":1,"owner_id":"'+a+'","cursor":"broken"');
+  const cache=createAccountCache({...f,owner:a,transport:offline});
+  await assert.rejects(cache.inspect(),/CACHE_UNREADABLE/);
+  const result=await cache.rebuild();
+  assert.equal(result.rebuilt,true);
+  assert.ok(result.preserved);
+  assert.deepEqual((await cache.inspect()).items,[]);
+});
