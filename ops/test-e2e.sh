@@ -34,3 +34,5 @@ node tests/isolated/sync-scenarios.browser.mjs
 node tests/isolated/health-provenance.browser.mjs
 node --test tests/isolated/health-edge-contract.mjs
 node tests/isolated/health-sync-sql.db.mjs
+# Acceptance: a device that chose "use on this device" must stay usable in account mode.
+node tests/audit/local-mode-usable.browser.mjs

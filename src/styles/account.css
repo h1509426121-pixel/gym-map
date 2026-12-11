@@ -1,5 +1,5 @@
 /* Standalone account sign-in page (old iOS look: brand, two fields, one action). */
-dialog.easy-login{width:100%;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:var(--bg-canvas);color:var(--text-primary);overflow:auto;overscroll-behavior:contain}
+dialog.easy-login{width:100%;max-width:none;height:var(--ep-viewport-height,100dvh);max-height:var(--ep-viewport-height,100dvh);margin:0;padding:0;border:0;border-radius:0;background:var(--bg-canvas);color:var(--text-primary);overflow:auto;overscroll-behavior:contain}
 dialog.easy-login::backdrop{background:var(--overlay)}
 .easy-login-body{display:grid;justify-items:center;align-content:center;gap:var(--ep-gap-md);min-height:100%;padding:calc(28px + env(safe-area-inset-top,0px)) calc(24px + var(--safe-right)) calc(24px + env(safe-area-inset-bottom,0px)) calc(24px + var(--safe-left))}
 .easy-login-logo{width:72px;height:72px;border-radius:18px}

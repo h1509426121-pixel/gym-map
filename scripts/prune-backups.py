@@ -97,12 +97,15 @@ def main():
         newest_created, newest_path = max(valid, key=lambda item: item[0])
         VERIFY.inspect_package(newest_path, now)
         keep = select(valid, args.daily, args.monthly, args.min_keep)
-        if newest_path not in keep or len(valid) < args.min_keep:
-            raise ValueError("retention selection would remove the last restorable package")
         doomed = [path for _, path in valid if path not in keep]
         remaining = len(valid) - len(doomed)
-        if remaining < args.min_keep:
-            raise ValueError("retention would leave fewer than --min-keep packages")
+        # Nothing to delete is always safe, even while the inventory is still below
+        # --min-keep (the first production cycle has a single package).
+        if doomed:
+            if newest_path not in keep or len(valid) < args.min_keep:
+                raise ValueError("retention selection would remove the last restorable package")
+            if remaining < args.min_keep:
+                raise ValueError("retention would leave fewer than --min-keep packages")
         result["kept"] = remaining
         result["damaged"] = [path.name for path in damaged]
         if args.apply:
