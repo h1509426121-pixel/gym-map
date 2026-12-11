@@ -24,6 +24,18 @@ function readState(storage,key,owner){
   }
   for(const [k,op] of Object.entries(s.pending)){
     validateItem(op);if(k!==keyOf(op.kind,op.item_id)||!integer(op.expected_seq)||(op.attempted!==undefined&&typeof op.attempted!=='boolean'))throw fail('CACHE_UNREADABLE');
+    if(op.journal_version!==undefined&&typeof op.journal_version!=='string')throw fail('CACHE_UNREADABLE');
+    if(op.lineage!==undefined&&typeof op.lineage!=='string')throw fail('CACHE_UNREADABLE');
+  }
+  if(s.acknowledged!==undefined){
+    if(!s.acknowledged||Array.isArray(s.acknowledged)||typeof s.acknowledged!=='object')throw fail('CACHE_UNREADABLE');
+    for(const [key,ack] of Object.entries(s.acknowledged)){
+      let pair;try{pair=JSON.parse(key);}catch{throw fail('CACHE_UNREADABLE');}
+      if(!Array.isArray(pair)||pair.length!==2||!kinds.has(pair[0])||typeof pair[1]!=='string'||
+        (typeof ack!=='string'&&(!ack||typeof ack.version!=='string'||!integer(ack.seq)||
+          (ack.lineage!==undefined&&typeof ack.lineage!=='string'))))
+        throw fail('CACHE_UNREADABLE');
+    }
   }
   return s;
 }
@@ -43,7 +55,11 @@ export function createPinnedAccountTransport({url,publishableKey,auth,fetcher=fe
     if(!session||session.user?.id?.toLowerCase()!==owner||typeof session.access_token!=='string')throw fail('SESSION_CHANGED');
     const token=session.access_token;
     const identity=await auth.getUser(token);
-    if(identity.error||identity.data?.user?.id?.toLowerCase()!==owner)throw fail('SESSION_CHANGED');
+    if(identity.error){
+      if([401,403].includes(identity.error.status)||identity.error.code==='session_not_found')throw fail('SESSION_REQUIRED');
+      throw identity.error;
+    }
+    if(identity.data?.user?.id?.toLowerCase()!==owner)throw fail('SESSION_CHANGED');
     const response=await fetcher(new URL('/rest/v1/rpc/'+method,origin),{
       method:'POST',headers:{apikey:publishableKey,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(args),cache:'no-store',
       signal:signal?AbortSignal.any([signal,AbortSignal.timeout(20000)]):AbortSignal.timeout(20000)
@@ -66,6 +82,9 @@ export function createAccountCache({owner,storage,transport,locks=globalThis.nav
   const locked=fn=>locks.request(key,{mode:'exclusive'},async()=>{check();return fn();});
   const load=()=>readState(storage,key,owner);
   function save(s){check();storage.setItem(key,JSON.stringify(s));}
+  function rememberAcknowledgement(state,key,version,seq,lineage){
+    if(version)(state.acknowledged??={})[key]={version,seq,lineage};
+  }
   function snapshot(s){
     const rows={...s.rows};
     for(const [k,op] of Object.entries(s.pending))rows[k]={...op,seq:s.rows[k]?.seq??0};
@@ -79,6 +98,10 @@ export function createAccountCache({owner,storage,transport,locks=globalThis.nav
     // second queue: the cache stays the only owner of expected_seq.
     read:()=>locked(()=>{const s=load();return {cursor:s.cursor,rows:clone(s.rows),pending:clone(s.pending)};}),
     pendingKeys:()=>locked(()=>Object.keys(load().pending).map(key=>{const [kind,item_id]=JSON.parse(key);return `${kind}:${item_id}`;})),
+    acknowledgements:()=>locked(()=>Object.fromEntries(Object.entries(load().acknowledged??{}).map(([key,ack])=>{
+      const [kind,itemId]=JSON.parse(key);
+      return [`${kind}:${itemId}`,typeof ack==='string'?{version:ack}:ack];
+    }))),
     // Drop one pending operation without touching confirmed rows. Only the
     // conflict resolver uses this after duplicating a local version.
     discard:(kind,item_id)=>locked(()=>{
@@ -87,15 +110,23 @@ export function createAccountCache({owner,storage,transport,locks=globalThis.nav
       if(s.pending[k]){delete s.pending[k];save(s);}
       return snapshot(s);
     }),
-    stage:item=>locked(()=>{
+    stage:(item,journalVersion,revision)=>locked(()=>{
       validateItem(item);const s=load(),k=keyOf(item.kind,item.item_id),existing=s.pending[k],base=s.rows[k];
+      const ack=s.acknowledged?.[k];
+      if(journalVersion&&(ack?.version??ack)===journalVersion)return {...snapshot(s),alreadyAcknowledged:true};
+      if(revision&&(!integer(revision.baseSeq)||typeof revision.lineage!=='string'))throw fail('INVALID_REVISION');
       // A timed-out request may have committed on the server. Keep its exact
       // operation until the server acknowledges an idempotent retry; never
       // cancel an uncertain create or overwrite its original revision.
       if(existing?.attempted)throw fail('SYNC_PENDING_RETRY');
       if(item.deleted&&!base&&!existing)throw fail('UNKNOWN_DELETE');
-      if(item.deleted&&!base&&existing){delete s.pending[k];save(s);return snapshot(s);}
-      s.pending[k]={kind:item.kind,item_id:item.item_id,deleted:item.deleted,payload:item.deleted?{}:clone(item.payload),expected_seq:existing?.expected_seq??base?.seq??0};
+      if(item.deleted&&!base&&existing){
+        delete s.pending[k];rememberAcknowledgement(s,k,journalVersion,0);save(s);
+        return {...snapshot(s),alreadyAcknowledged:true};
+      }
+      s.pending[k]={kind:item.kind,item_id:item.item_id,deleted:item.deleted,payload:item.deleted?{}:clone(item.payload),expected_seq:revision?.baseSeq??existing?.expected_seq??base?.seq??0};
+      if(journalVersion)s.pending[k].journal_version=journalVersion;
+      if(revision)s.pending[k].lineage=revision.lineage;
       save(s);return snapshot(s);
     }),
     pull:()=>locked(async()=>{
@@ -125,13 +156,20 @@ export function createAccountCache({owner,storage,transport,locks=globalThis.nav
       }
     }),
     push:()=>locked(async()=>{
-      const s=load(),ops=Object.values(s.pending).slice(0,100);
+      const s=load(),ops=[],wireOps=[];
+      const encoder=new TextEncoder();
+      let bytes=0;
+      for(const pending of Object.values(s.pending).slice(0,100)){
+        const {attempted,journal_version,lineage,...wire}=pending;
+        const size=encoder.encode(JSON.stringify(wire)).length;
+        if(ops.length&&bytes+size>450000)break;
+        ops.push(pending);wireOps.push(wire);bytes+=size;
+      }
       if(!ops.length)return snapshot(s);
       // Persist delivery uncertainty BEFORE dispatch, including across reloads.
       // An unsuccessful persistence must prevent the outbound request.
       for(const op of ops)op.attempted=true;
       save(s);
-      const wireOps=ops.map(({attempted,...op})=>op);
       const r=await transport(owner,'easy_v2_push',{p_ops:clone(wireOps)});check();
       if(r?.owner_id!==owner||!Array.isArray(r.applied)||r.applied.length!==ops.length)throw fail('INVALID_PUSH');
       const ack=new Map();
@@ -143,6 +181,7 @@ export function createAccountCache({owner,storage,transport,locks=globalThis.nav
         const k=keyOf(op.kind,op.item_id),seq=ack.get(k);
         if(!seq||seq<op.expected_seq)throw fail('INVALID_PUSH');
         s.rows[k]={kind:op.kind,item_id:op.item_id,payload:op.payload,deleted:op.deleted,seq};delete s.pending[k];
+        rememberAcknowledgement(s,k,op.journal_version,seq,op.lineage);
       }
       // Never advance the pull cursor on push; earlier unseen rows still matter.
       save(s);return snapshot(s);

@@ -362,6 +362,7 @@ function start(){
   card.changePassword.addEventListener('click',()=>{openLogin();showActivation(true);});
   card.switchBtn.addEventListener('click',()=>{
     if(window.GymJournal?.writing?.()){sayCard('请先结束当前训练记录，再切换账户。',true);return;}
+    if(hasUnsyncedChanges()){sayCard('还有记录尚未同步，请联网后再切换。',true);return;}
     openLogin('switch');
   });
   card.out.addEventListener('click',()=>run(async()=>{
@@ -386,6 +387,13 @@ function start(){
       .then(()=>{sayCard('登录已失效，请重新登录。',true);openLogin('login');say('登录已失效，请重新登录。',true);});
   });
 
+  function restoreSession(){
+    if(session.state===ACCOUNT_STATES.RESTORING)return;
+    void session.restore().then(()=>{render();promptLoginWhenAnonymous();}).catch(()=>{render();});
+  }
+  window.addEventListener('online',()=>{
+    if(session.state===ACCOUNT_STATES.UNVERIFIED&&!skipped&&!readLocalMode())restoreSession();
+  });
   render();
   void session.restore().then(async()=>{
     if(upgradePilot&&session.account&&!session.account.must_change_password){

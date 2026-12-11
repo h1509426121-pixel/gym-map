@@ -6,7 +6,7 @@
 //   node tests/isolated/account-e2e.browser.mjs
 import {chromium} from 'playwright';
 import {spawn} from 'node:child_process';
-import {choosePerson} from '../ui-driver.mjs';
+import {choosePerson,openLegacyNutrition,expand} from '../ui-driver.mjs';
 
 const PORT=8792;
 const ORIGIN=`http://127.0.0.1:${PORT}`;
@@ -19,6 +19,9 @@ const TRAINING='gym-map-training-v1';
 const DEVICE_OWNER=UUID(7);
 const DEVICE_CACHE='easypro_health_device_snapshot_v1';
 const OTHER_PROFILE='fixture-secondary';
+const HEALTH_DAY='2026-12-01';
+const healthId=(account,part,day)=>`manual:${part}:${account.legacy}${part==='day'?':'+day:''}`;
+const healthPayload=(account,part,value,day)=>({profileId:account.legacy,part,...(part==='day'?{day}:{}),value});
 const canon=v=>Array.isArray(v)?v.map(canon):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canon(v[k])])):v;
 const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));
 
@@ -43,6 +46,12 @@ for(const account of ACCOUNTS){
   seed(account,'set',`history-${account.id}`,{id:`history-${account.id}`,profileId:account.legacy,day:'2026-12-01',movementId:'preset:bench-press',movementName:'平板杠铃卧推',mode:'total',weight:20,reps:10,updatedAt:`seed-${account.id}`});
 }
 seed(A,'profile',OTHER_PROFILE,{id:OTHER_PROFILE,name:'测试训练人',updatedAt:'fixture'});
+const historyMeal={id:'fixture-meal',name:'历史餐食',meal:'早餐',unit:'portion',quantity:1,base:{energy:230,protein:null,carb:0,fat:4}};
+const historyDay={values:{energy:230,carb:0,fat:4,steps:3210,water:250,sleep:7.5},target:{energy:1900},
+  meals:[historyMeal],sleepDetails:{bed:'23:00',wake:'07:00',awake:30},waterRevision:'fixture-water'};
+seed(A,'health',healthId(A,'day',HEALTH_DAY),healthPayload(A,'day',historyDay,HEALTH_DAY));
+seed(A,'health',healthId(A,'profile'),healthPayload(A,'profile',{height:179,goal:'maintain'}));
+seed(A,'health',healthId(A,'library'),healthPayload(A,'library',{favorites:[{name:'历史组合',meals:[historyMeal]}]}));
 
 function json(route,status,body){
   return route.fulfill({status,contentType:'application/json',headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'},body:JSON.stringify(body)});
@@ -54,7 +63,7 @@ function session(account){
   return {access_token:token,token_type:'bearer',expires_in:3600,expires_at:now+3600,refresh_token:`refresh-${account.id}`,user:{id:account.id,aud:'authenticated',role:'authenticated',phone:account.phone,app_metadata:{},user_metadata:{}}};
 }
 function push(account,ops){
-  const userRows=rows.get(account.id);
+  const userRows=new Map(rows.get(account.id));
   let seq=seqs.get(account.id);
   const applied=[];
   for(const op of ops){
@@ -74,6 +83,7 @@ function push(account,ops){
     applied.push({kind:op.kind,item_id:op.item_id,seq});
   }
   seqs.set(account.id,seq);
+  rows.set(account.id,userRows);
   return {applied};
 }
 
@@ -90,7 +100,7 @@ try{
     localStorage.setItem('easypro_health_owner_v1','self');
     localStorage.setItem('easypro_health_sync_code_v1','x'.repeat(24));
   });
-  await context.route('**/*',async route=>{
+  const routeFixture=async route=>{
     const req=route.request(),url=new URL(req.url());
     if(url.origin===ORIGIN)return route.continue();
     if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'}});
@@ -159,7 +169,8 @@ try{
       return json(route,404,{message:'unknown rpc'});
     }
     return route.abort();
-  });
+  };
+  await context.route('**/*',routeFixture);
   const page=await context.newPage();
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
@@ -410,6 +421,32 @@ try{
   check('B can save a manual body record without device access',
     await waitFor(async()=>Boolean((await localData(B))?.bodyStats?.some(row=>row.profileId===B.legacy&&row.weight===76.2)),10000));
   await page.locator('#measure-back-data').click();
+  await openLegacyNutrition(page);
+  await expand(page,'#health-nutrition-settings');
+  await expand(page,'#health-manual-details');
+  const today=await page.locator('#health-day').inputValue();
+  const bHealthId=healthId(B,'day',today);
+  check('B cannot read A manual history, targets or favorites',
+    !(await localData(B))?._manualHealth?.[healthId(A,'day',HEALTH_DAY)]);
+  await context.setOffline(true);
+  await page.locator('#health-log-steps').fill('4321');
+  await page.locator('#health-log-water').fill('350');
+  await page.locator('#health-log-sleep').fill('7.5');
+  await page.locator('#health-log-carb').fill('0');
+  await page.locator('#health-log button[type="submit"]').click();
+  check('offline manual health is saved with its exact draft-independent outbox entry',
+    await waitFor(async()=>{const local=await localData(B);
+      return local?._manualHealth?.[bHealthId]?.payload?.value?.values?.steps===4321&&
+        local?._syncOutbox?.[`health:${bHealthId}`]?.payload?.value?.values?.carb===0;
+    })&&!rows.get(B.id).has(`health:${bHealthId}`));
+  await page.locator('#health-log-steps').fill('7654');
+  check('a new health draft stays in the verified owner store',
+    await page.evaluate(({owner,key})=>localStorage.getItem(`easy-pro-account-scope:${owner}:${key}`)?.includes('7654')&&localStorage.getItem(key)===null,
+      {owner:B.id,key:'easy-pro-health-drafts-v1'}));
+  await context.setOffline(false);
+  check('reconnect syncs health with zero, missing values and draft excluded',
+    await waitFor(()=>same(rows.get(B.id).get(`health:${bHealthId}`)?.payload?.value?.values,{steps:4321,water:350,sleep:7.5,carb:0}),20000));
+  await page.locator('#view-journal').click();
 
   // The transition has two queues: the account cache and the journal outbox.
   // Logout must be blocked by either one, not just the cache.
@@ -452,6 +489,31 @@ try{
   check('logout clears all device surfaces without deleting the owner snapshot',
     await bodyWeight()==='—'&&!(await body.textContent()).includes('67.6')&&
     Boolean(await page.evaluate(key=>localStorage.getItem(key),deviceKey(A)))&&legacyCalls===0);
+
+  const fresh=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+  try{
+    await fresh.route('**/*',routeFixture);
+    const newDevice=await fresh.newPage();
+    newDevice.on('pageerror',error=>errors.push(error.message));
+    await newDevice.goto(ORIGIN+'/?epaccount=1');
+    await newDevice.locator('#easy-login-phone').fill(A.phone);
+    await newDevice.locator('#easy-login-password').fill(A.password);
+    await newDevice.locator('#easy-login-submit').click();
+    await newDevice.locator('#easy-login-dialog').waitFor({state:'hidden'});
+    const readLocal=()=>newDevice.evaluate(key=>JSON.parse(localStorage.getItem(key)||'null'),scopedKey(A));
+    check('fresh device recovers reviewed manual history, meals, nutrition snapshot, profile and favorites',
+      await waitFor(async()=>{const items=(await readLocal())?._manualHealth;
+        return same(items?.[healthId(A,'day',HEALTH_DAY)]?.payload?.value,historyDay)&&
+          items?.[healthId(A,'library')]?.payload?.value?.favorites?.[0]?.meals?.[0]?.id===historyMeal.id&&
+          items?.[healthId(A,'profile')]?.payload?.value?.height===179&&!items[bHealthId];
+      },20000));
+    await openLegacyNutrition(newDevice);
+    await newDevice.locator('#health-day').fill(HEALTH_DAY);
+    await newDevice.locator('#health-day').dispatchEvent('change');
+    check('recovered manual history renders dates, meals and water',
+      (await newDevice.locator('#health-meals').textContent()).includes(historyMeal.name)&&
+      (await newDevice.locator('#health-water-count').textContent()).includes('250'));
+  }finally{await fresh.close();}
   check('no uncaught page errors',errors.length===0,errors.join(' | '));
 }finally{
   await browser.close();
