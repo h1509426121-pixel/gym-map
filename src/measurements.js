@@ -863,20 +863,27 @@
     }
     function syncOverview(refresh=true){
       const bodyBox=document.getElementById('ep-body-metrics'),sleepBox=document.getElementById('ep-body-health-metrics'),source=document.getElementById('ep-body-source');if(!bodyBox||!sleepBox)return;
-      const allowed=authorized(),device=allowed?healthData.body[0]:null;
-      let manual=null;try{manual=actor()?read().filter(x=>x.profileId===actor()&&(x.weight!=null||x.bodyFat!=null||x.skeletalMuscle!=null)).sort((a,b)=>b.day.localeCompare(a.day))[0]:null;}catch{}
-      const manualNewer=manual&&(!device||manual.day>String(device.measuredAt).slice(0,10)),body=manualNewer?manual:device;
+      const allowed=authorized();
+      // Every metric reads its own latest valid record, so a new weight never hides an older body-fat reading.
+      let latest={};try{latest=window.GymRecordCore.latestBodyMetrics(read(),allowed?healthData.body:[],actor());}catch{}
       bodyBox.replaceChildren();sleepBox.replaceChildren();
       const metric=(box,label,value,unit)=>{if(value==null)return;const item=node('div','ep-data-metric');item.append(node('span','journal-history-meta',label),node('strong',null,String(value)+(unit?' '+unit:'')));box.append(item);};
-      if(body){
-        metric(bodyBox,'体重',body.weight,'kg');
-        metric(bodyBox,'体脂率',manualNewer?body.bodyFat:body.bodyFatPct,'%');
-        metric(bodyBox,'骨骼肌量',body.skeletalMuscle,'kg');
-        if(!manualNewer){metric(bodyBox,'肌肉量',body.muscleMass,'kg');metric(bodyBox,'脂肪量',body.fatMass,'kg');}
+      const labels={weight:['体重','kg'],bodyFat:['体脂率','%'],skeletalMuscle:['骨骼肌量','kg'],chest:['胸围','cm'],waist:['腰围','cm'],hips:['臀围','cm']};
+      let manualAny=false,deviceAny=false;
+      for(const key of ['weight','bodyFat','skeletalMuscle','chest','waist','hips']){
+        const hit=latest[key],primary=['weight','bodyFat','skeletalMuscle'].includes(key);
+        if(!hit&&!primary)continue;
+        const item=node('div','ep-data-metric');
+        item.append(node('span','journal-history-meta',labels[key][0]));
+        if(hit){
+          item.append(node('strong',null,String(hit.value)+' '+labels[key][1]),node('small','journal-history-meta',(hit.source==='device'?'小米体脂秤':'手动记录')+' · '+dateLabel(hit.day)));
+          if(hit.source==='device')deviceAny=true;else manualAny=true;
+        }else item.append(node('strong',null,'未记录'));
+        bodyBox.append(item);
       }
-      drawOverviewTrend(manualNewer,allowed);
-      source.textContent=body?(manualNewer?'手动记录 · '+dateLabel(body.day):'小米体脂秤 · '+healthTimeLabel(body.measuredAt)+(navigator.onLine===false?' · 离线缓存':healthFeedback.includes('失败')?' · 上次缓存':'')):'暂无身体记录';
-      if(allowed&&healthData.lastSyncAt)source.textContent+=' · 更新 '+healthTimeLabel(healthData.lastSyncAt);
+      drawOverviewTrend(latest.weight?.source==='manual',allowed);
+      source.textContent=manualAny&&deviceAny?'手动记录与设备数据分别保留':manualAny?'手动记录':deviceAny?'小米体脂秤'+(navigator.onLine===false?' · 离线缓存':healthFeedback.includes('失败')?' · 上次缓存':''):'暂无身体记录';
+      if(allowed&&healthData.lastSyncAt&&deviceAny)source.textContent+=' · 更新 '+healthTimeLabel(healthData.lastSyncAt);
       const sleep=allowed?healthData.daily.find(x=>x.sleepMin>0):null,heart=allowed?healthData.daily.find(x=>x.restingHr!=null):null;
       if(sleep)metric(sleepBox,'睡眠 · '+dateLabel(sleep.date),healthSleepText(sleep.sleepMin),'');if(heart)metric(sleepBox,'静息心率 · '+dateLabel(heart.date),heart.restingHr,'bpm');
       sleepBox.hidden=!sleep&&!heart;

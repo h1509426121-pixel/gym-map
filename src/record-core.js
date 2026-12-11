@@ -240,6 +240,33 @@
   });
   function sportOperation(sport,deleted=false){const itemId=sport.id?.startsWith('sport:')?sport.id:`sport:${sport.id}`;return deleted?{kind:'activity',item_id:itemId,deleted:true}:{kind:'activity',item_id:itemId,deleted:false,payload:{...sport,entryType:'sport'}};}
   function bodyOperation(stat,deleted=false){const itemId=`body:${stat.profileId}:${stat.day}`;return deleted?{kind:'activity',item_id:itemId,deleted:true}:{kind:'activity',item_id:itemId,deleted:false,payload:{...stat,entryType:'body'}};}
+  const BODY_METRIC_KEYS=Object.freeze(['weight','bodyFat','skeletalMuscle','chest','waist','hips']);
+  // Every metric keeps its own latest valid value, date and source. A new weight never hides an older
+  // body-fat reading, an unrecorded metric stays absent instead of becoming a false zero, and device
+  // records are only read, never merged into or written over manual data.
+  function latestBodyMetrics(manualRecords,deviceRecords,profileId){
+    const out={};
+    const manual=(Array.isArray(manualRecords)?manualRecords:[]).filter(r=>r&&r.profileId===profileId&&typeof r.day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(r.day));
+    const device=(Array.isArray(deviceRecords)?deviceRecords:[]).filter(r=>r&&r.measuredAt);
+    for(const key of BODY_METRIC_KEYS){
+      let best=null;
+      for(const record of manual){
+        const value=record[key];
+        if(value===null||value===undefined||value===''||!Number.isFinite(Number(value)))continue;
+        if(!best||record.day>best.day)best={value:Number(value),day:record.day,source:'manual'};
+      }
+      // A manual entry on the same day wins; device data stays available through its own panel.
+      for(const record of device){
+        const raw=key==='bodyFat'?record.bodyFatPct:record[key];
+        if(raw===null||raw===undefined||raw===''||!Number.isFinite(Number(raw)))continue;
+        const day=String(record.measuredAt).slice(0,10);
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(day))continue;
+        if(!best||day>best.day)best={value:Number(raw),day,source:'device',measuredAt:record.measuredAt};
+      }
+      if(best)out[key]=best;
+    }
+    return out;
+  }
   // Credentials must never leave the device, in any scope.
   const CREDENTIAL_KEY=/token|password|secret|credential|session|auth|sync_code/i;
   const UUID_OWNER=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -390,5 +417,5 @@
   function pendingBackupEntries(training,queue){
     const result=[];for(const [source,ops] of [['legacy-queue',queue],['durable-outbox',training?._syncOutbox]]){if(ops==null)continue;if(typeof ops!=='object'||Array.isArray(ops))throw Error('待同步数据格式异常');for(const [key,op] of Object.entries(ops)){if(!op||typeof op!=='object'||Array.isArray(op))throw Error('待同步操作格式异常');result.push({source,key,kind:op.kind,item_id:op.item_id,deleted:!!op.deleted,payload:op.deleted?null:op.payload});}}return result;
   }
-  window.GymRecordCore=Object.freeze({applyDeviceRestore,pendingBackupEntries,venueEquipment,venuePreference,setReference,equipmentRelation,growthEligible,growthKey,growthDelta,growthSummary,delightMilestones,sportContext,sportDraftKey,sportContextError,writeSport,shouldSyncPassively,validDate,context,draftKey,recordError,setOperation,sportOperation,bodyOperation,writeSet,readDraftRows,trainingProgress,navigationModel,mealProjection,mealChange,manualNutrition,sameContext,isPlanVersion,planEntryType,storageRegistry,collectDeviceBackup,planDeviceRestore});
+  window.GymRecordCore=Object.freeze({applyDeviceRestore,pendingBackupEntries,venueEquipment,venuePreference,setReference,equipmentRelation,growthEligible,growthKey,growthDelta,growthSummary,delightMilestones,sportContext,sportDraftKey,sportContextError,writeSport,shouldSyncPassively,validDate,context,draftKey,recordError,setOperation,sportOperation,bodyOperation,latestBodyMetrics,writeSet,readDraftRows,trainingProgress,navigationModel,mealProjection,mealChange,manualNutrition,sameContext,isPlanVersion,planEntryType,storageRegistry,collectDeviceBackup,planDeviceRestore});
 })();
