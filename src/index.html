@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.10.0">
+  <meta name="easy-pro-version" content="3.10.1">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -296,16 +296,20 @@ window.EasyInteraction=(()=>{
       <h2 id="easy-login-title">Easy Pro</h2>
       <p class="easy-login-tagline">记录每一次训练</p>
       <form id="easy-login-form" class="easy-login-form" novalidate>
-        <label class="easy-login-field"><span>手机号</span><input id="easy-login-phone" type="tel" inputmode="numeric" autocomplete="username" name="username" placeholder="请输入手机号" enterkeyhint="next" maxlength="20"></label>
-        <label class="easy-login-field"><span>密码</span><input id="easy-login-password" type="password" autocomplete="current-password" name="password" placeholder="请输入密码" enterkeyhint="go"></label>
+        <label class="easy-login-field"><span>手机号</span><input id="easy-login-phone" type="tel" inputmode="numeric" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" name="username" placeholder="请输入手机号" enterkeyhint="next" maxlength="20"></label>
+        <label class="easy-login-field"><span>密码</span><input id="easy-login-password" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" name="password" placeholder="请输入密码" enterkeyhint="go"></label>
         <button type="button" class="easy-login-reveal" id="easy-login-reveal" aria-pressed="false" aria-controls="easy-login-password">显示密码</button>
         <button type="submit" class="easy-login-submit" id="easy-login-submit">登录</button>
       </form>
       <form id="easy-login-activate" class="easy-login-form" hidden>
-        <p class="easy-login-hint">首次登录需要设置只有你知道的密码，至少 12 个字符。</p>
-        <label class="easy-login-field"><span>新密码</span><input id="easy-login-new-password" type="password" autocomplete="new-password" minlength="12"></label>
-        <label class="easy-login-field"><span>确认新密码</span><input id="easy-login-confirm-password" type="password" autocomplete="new-password" minlength="12"></label>
+        <p class="easy-login-hint" id="easy-login-activate-hint">首次登录需要设置只有你知道的密码，至少 12 个字符。</p>
+        <label class="easy-login-field" id="easy-login-current-phone-wrap" hidden><span>手机号</span><input id="easy-login-current-phone" type="tel" inputmode="numeric" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20" enterkeyhint="next"></label>
+        <label class="easy-login-field" id="easy-login-current-password-wrap" hidden><span>当前密码</span><input id="easy-login-current-password" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>
+        <label class="easy-login-field"><span>新密码</span><input id="easy-login-new-password" type="password" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" minlength="12" enterkeyhint="next"></label>
+        <label class="easy-login-field"><span>确认新密码</span><input id="easy-login-confirm-password" type="password" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" minlength="12" enterkeyhint="go"></label>
+        <button type="button" class="easy-login-reveal" id="easy-login-reveal-new" aria-pressed="false" aria-controls="easy-login-new-password easy-login-confirm-password">显示密码</button>
         <button type="submit" class="easy-login-submit" id="easy-login-activate-submit">设置密码</button>
+        <button type="button" class="easy-login-local" id="easy-login-activate-back">返回</button>
       </form>
       <div id="easy-login-upgrade" class="easy-login-form" hidden>
         <p id="easy-login-upgrade-profile" class="easy-login-hint"></p>
@@ -313,7 +317,7 @@ window.EasyInteraction=(()=>{
       </div>
       <p id="easy-login-status" class="easy-login-status" role="status" aria-live="polite"></p>
       <button type="button" class="easy-login-local" id="easy-login-local">在本机使用</button>
-      <p class="easy-login-note">本机模式的数据只保存在这台设备。忘记密码请联系管理员重置。</p>
+      <p class="easy-login-note">账号为邀请制，由管理员开通；首次登录用临时密码设置个人密码。本机模式的数据只保存在这台设备。忘记密码请联系管理员重置。</p>
     </div>
   </dialog>
   <dialog id="easy-settings-dialog" class="journal-picker easy-app-settings" aria-labelledby="easy-settings-title">

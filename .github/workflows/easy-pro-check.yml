@@ -131,6 +131,7 @@ jobs:
           mkdir -p test-artifacts
           node tests/isolated/account-entry.browser.mjs | tee test-artifacts/account-entry.log
           node tests/isolated/account-e2e.browser.mjs | tee test-artifacts/account-e2e.log
+          node tests/isolated/account-security.browser.mjs | tee test-artifacts/account-security.log
           node tests/isolated/conflict-review.browser.mjs | tee test-artifacts/conflict-review.log
           node tests/isolated/nutrition-entry.browser.mjs | tee test-artifacts/nutrition-entry.log
       - name: Cross-version automatic update from historical releases

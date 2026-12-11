@@ -27,6 +27,7 @@ fi
 
 node tests/isolated/account-entry.browser.mjs
 node tests/isolated/account-e2e.browser.mjs
+node tests/isolated/account-security.browser.mjs
 node tests/isolated/conflict-review.browser.mjs
 node tests/isolated/nutrition-entry.browser.mjs
 node tests/update-cross-version.mjs

@@ -42,15 +42,20 @@ function mountLogin(dialog){
     form=$('easy-login-form'),submit=$('easy-login-submit'),activate=$('easy-login-activate'),
     activateSubmit=$('easy-login-activate-submit'),newPassword=$('easy-login-new-password'),
     confirmPassword=$('easy-login-confirm-password'),status=$('easy-login-status'),local=$('easy-login-local'),
-    title=$('easy-login-title');
-  reveal.addEventListener('click',()=>{
-    const shown=password.type==='text';
-    password.type=shown?'password':'text';
-    reveal.textContent=shown?'显示密码':'隐藏密码';
-    reveal.setAttribute('aria-pressed',String(!shown));
-    password.focus({preventScroll:true});
-  });
-  return {dialog,phone,password,reveal,form,submit,activate,activateSubmit,newPassword,confirmPassword,status,local,title};
+    title=$('easy-login-title'),hint=$('easy-login-activate-hint'),back=$('easy-login-activate-back'),
+    currentPhone=$('easy-login-current-phone'),currentPassword=$('easy-login-current-password'),
+    currentPhoneWrap=$('easy-login-current-phone-wrap'),currentPasswordWrap=$('easy-login-current-password-wrap'),
+    revealNew=$('easy-login-reveal-new');
+  const toggle=(inputs,button)=>{
+    const shown=inputs[0].type==='text';
+    for(const input of inputs)input.type=shown?'password':'text';
+    button.textContent=shown?'显示密码':'隐藏密码';
+    button.setAttribute('aria-pressed',String(!shown));
+  };
+  reveal.addEventListener('click',()=>{toggle([password],reveal);password.focus({preventScroll:true});});
+  revealNew?.addEventListener('click',()=>{toggle([newPassword,confirmPassword],revealNew);newPassword.focus({preventScroll:true});});
+  return {dialog,phone,password,reveal,form,submit,activate,activateSubmit,newPassword,confirmPassword,status,local,title,
+    hint,back,currentPhone,currentPassword,currentPhoneWrap,currentPasswordWrap,revealNew};
 }
 
 // Stable UI-facing facade for sync conflicts. It contains no DOM and no auth
@@ -85,6 +90,7 @@ function mountSyncConflictApi(getCache){
 // The account feature itself can be turned off on this device. Turning it off
 // keeps every record where it is; the app simply stops offering accounts.
 function mountAccountModeSwitch(host,gate){
+  let beforeDisable=null;
   const card=el('section',{className:'journal-card ep-account-card'});card.id='easy-account-mode-card';
   const list=el('div',{className:'ep-list'});
   const row=el('button',{type:'button',className:'ep-row'},gate?'停用账户功能':'启用账户功能');
@@ -94,13 +100,15 @@ function mountAccountModeSwitch(host,gate){
   list.append(row);card.append(list,status);host.append(card);
   row.addEventListener('click',()=>{
     if(!window.EasyInteraction?.confirm)return;
-    void window.EasyInteraction.confirm(gate?'停用后本机记录保持不变，但不再提供登录、云同步与账户隔离。确定停用账户功能？':'启用账户功能后需要登录账户或选择在本机使用。确定启用？').then(ok=>{
+    void window.EasyInteraction.confirm(gate?'停用后本机记录保持不变，但不再提供登录、云同步与账户隔离。确定停用账户功能？':'启用账户功能后需要登录账户或选择在本机使用。确定启用？').then(async ok=>{
       if(!ok)return;
+      // Turning the feature off must not leave a signed-in identity on this device.
+      if(gate&&beforeDisable){try{await beforeDisable();}catch{}}
       try{if(gate)localStorage.setItem('easy-pro-account-opt-in','0');else localStorage.removeItem('easy-pro-account-opt-in');}catch{}
       const url=new URL(location.href);url.searchParams.delete('epaccount');location.replace(url.href);
     });
   });
-  return {card,row,status};
+  return {card,row,status,setBeforeDisable(fn){beforeDisable=fn;}};
 }
 
 function start(){
@@ -112,12 +120,20 @@ function start(){
   // Without a settings host or a login page the account feature cannot be
   // offered, so the app must never stay locked behind a transition.
   if(!host||!loginDialog){scope?.setPhase('local');return;}
-  mountAccountModeSwitch(host,gate);
-  if(!gate){scope?.setPhase('local');return;}
+  const modeSwitch=mountAccountModeSwitch(host,gate);
+  if(!gate){
+    // An account feature that is off must not keep a signed-in identity on this device.
+    try{
+      const offClient=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:false}});
+      void offClient.auth.getSession().then(({data})=>data?.session?offClient.auth.signOut({scope:'local'}):null).catch(()=>{});
+    }catch{}
+    scope?.setPhase('local');return;
+  }
   const upgradePilot=new URLSearchParams(location.search).get('epupgrade')==='1';
   const note=$('easy-account-note');if(note)note.hidden=true;
   const ui=mountLogin(loginDialog),card=mountAccountCard(host);
   const client=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
+  modeSwitch.setBeforeDisable(()=>client.auth.signOut({scope:'local'}));
   const service=createAccountService(client);
   const session=createAccountSession({service,storage:localStorage,registry:storageRegistry,createScope:createAccountScopedStorage});
   const transport=createPinnedAccountTransport({url:SUPABASE_URL,publishableKey:SUPABASE_PUBLISHABLE_KEY,auth:client.auth});
@@ -275,8 +291,21 @@ function start(){
   };
   // Keep operational codes out of the interface; only actionable text is shown.
   // A network failure is never reported as a wrong password.
+  const activationMessages={
+    ACTIVATION_NOT_ALLOWED:'当前账户无需激活，请直接登录。',
+    RECENT_SESSION_REQUIRED:'登录状态过旧，请重新登录后再设置密码。',
+    PASSWORD_NOT_PROVISIONED:'管理员尚未为该账户设置临时密码。',
+    JOB_EXPIRED:'激活凭证已过期，请联系管理员重新开通。',
+    ACTIVATION_JOB_EXPIRED:'激活凭证已过期，请联系管理员重新开通。',
+    RECOVERY_REQUIRED:'激活流程中断，请联系管理员恢复后重试。',
+    WEAK_PASSWORD:'密码至少 12 个字符，且不超过 72 字节。',
+    UNAUTHENTICATED:'登录已失效，请重新登录。',
+    ACTIVATION_FAILED:'激活未完成，请稍后重试或联系管理员。',
+  };
   const friendly=error=>{
     const code=String(error?.code??error?.message??''),message=String(error?.message??'');
+    if(activationMessages[code])return activationMessages[code];
+    if(/rate limit|too many requests|over_request_rate_limit/i.test(message+code))return '尝试过于频繁，请稍后再试。';
     if(code==='UNSYNCED_CHANGES')return '还有记录尚未同步，请联网后再退出。';
     if(code==='REAUTH_REQUIRED')return '请输入目标账户的手机号与密码。';
     if(code==='NOT_AUTHENTICATED')return '请先登录账户。';
@@ -293,9 +322,10 @@ function start(){
     busy=on;
     submit.disabled=on;
     submit.dataset.state=on?'loading':'';
-    submit.textContent=on?(label||'处理中…'):(activating?'设置密码':(switching?'切换账户':'登录'));
+    submit.textContent=on?(label||'处理中…'):(activating?(changingPassword?'保存新密码':'设置密码'):(switching?'切换账户':'登录'));
     ui.phone.readOnly=on;ui.password.readOnly=on;ui.local.disabled=on;
     ui.newPassword.readOnly=on;ui.confirmPassword.readOnly=on;
+    ui.currentPhone.readOnly=on;ui.currentPassword.readOnly=on;ui.back.disabled=on;
   }
   function openLogin(mode='login'){
     // Never stack the sign-in page on top of the settings dialog.
@@ -318,12 +348,17 @@ function start(){
     activating=true;
     changingPassword=change;
     upgradePanel.hidden=true;
-    if(change)ui.title.textContent='修改密码';
+    ui.title.textContent=change?'修改密码':'设置个人密码';
     ui.form.hidden=true;ui.activate.hidden=false;
+    ui.currentPhoneWrap.hidden=!change;ui.currentPasswordWrap.hidden=!change;
+    ui.currentPhone.value=change?(lastPhone||ui.phone.value.trim()):'';
+    ui.currentPassword.value='';
     ui.newPassword.value='';ui.confirmPassword.value='';
+    if(ui.hint)ui.hint.textContent=change?'修改密码需要先验证当前密码。':'首次登录需要设置只有你知道的密码，至少 12 个字符。';
+    if(ui.revealNew){ui.revealNew.textContent='显示密码';ui.revealNew.setAttribute('aria-pressed','false');ui.newPassword.type='password';ui.confirmPassword.type='password';}
     setFormBusy(false);
     say('');
-    ui.newPassword.focus({preventScroll:true});
+    (change?ui.currentPhone:ui.newPassword).focus({preventScroll:true});
   }
   // Restore may only auto-open the page when the user has not chosen local mode.
   function promptLoginWhenAnonymous(){
@@ -377,8 +412,11 @@ function start(){
       const pending=target?session.switchTo({phone,password}):session.login(phone,password);
       render();
       const result=await pending;
+      // The phase must follow the verified result before anything else happens:
+      // an invited account that still has to activate stays locked.
+      render();
       lastPhone=phone;
-      ui.password.value='';
+      ui.password.value='';ui.phone.value='';
       skipped=false;writeLocalMode(false);
       if(result.account?.must_change_password===true){
         if(result.account.activation_expired===true){say('激活凭证已过期，请联系管理员获取新凭证。',true);await run(()=>session.logout({hasUnsyncedChanges:()=>false}));return;}
@@ -411,12 +449,21 @@ function start(){
     const next=ui.newPassword.value,confirm=ui.confirmPassword.value;
     if(next!==confirm){say('两次输入的密码不一致。',true);ui.confirmPassword.focus({preventScroll:true});return;}
     try{validateNewPassword(next);}catch(error){say(error.message,true);ui.newPassword.focus({preventScroll:true});return;}
+    if(changingPassword){
+      if(!ui.currentPhone.value.trim()){say('请输入手机号。',true);ui.currentPhone.focus({preventScroll:true});return;}
+      if(!ui.currentPassword.value){say('请输入当前密码。',true);ui.currentPassword.focus({preventScroll:true});return;}
+    }
     setFormBusy(true,'保存中…');
     void (async()=>{
       try{
         if(changingPassword){
-          await service.changePassword(next);
-          ui.activate.reset();setFormBusy(false);loginDialog.close();
+          await service.changePassword({phone:ui.currentPhone.value.trim(),currentPassword:ui.currentPassword.value,password:next});
+          ui.activate.reset();ui.currentPassword.value='';ui.newPassword.value='';ui.confirmPassword.value='';
+          activating=false;changingPassword=false;
+          setFormBusy(false);
+          if(loginDialog.open)loginDialog.close();
+          sayCard('密码已修改。');
+          render();
           return;
         }
         const phone=lastPhone||ui.phone.value.trim();
@@ -430,6 +477,20 @@ function start(){
         render();
       }catch(error){setFormBusy(false);say(friendly(error),true);}
     })();
+  });
+  ui.back.addEventListener('click',()=>{
+    if(busy)return;
+    activating=false;changingPassword=false;
+    ui.activate.reset();ui.activate.hidden=true;
+    setFormBusy(false);
+    if(session.account?.must_change_password){
+      // The invited account still has to activate, so return to the sign-in form.
+      ui.form.hidden=false;ui.title.textContent='Easy Pro';
+      say('请用临时密码登录并设置个人密码。');
+      ui.phone.focus({preventScroll:true});
+      return;
+    }
+    if(loginDialog.open)loginDialog.close();
   });
   ui.local.addEventListener('click',()=>{
     if(busy)return;
@@ -451,6 +512,7 @@ function start(){
     const pending=session.logout({hasUnsyncedChanges});
     render();
     await pending;
+    ui.phone.value='';lastPhone='';
     if(upgradePilot){writeLocalMode(false);openLogin('login');return;}
     skipped=true;writeLocalMode(true);
     sayCard('已退出登录，本机记录仍然保留。');

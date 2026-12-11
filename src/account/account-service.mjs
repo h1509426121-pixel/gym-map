@@ -48,18 +48,35 @@ export function createAccountService(client){
       return meAt(started);
     },
     restore,me,
-    changePassword:async password=>{
+    // Changing a password always re-verifies the current one. An unlocked
+    // device must never be enough to take over an account, and the verified
+    // identity must still be the same active account.
+    changePassword:async({phone,currentPassword,password}={})=>{
       validateNewPassword(password);
+      if(typeof currentPassword!=='string'||!currentPassword)throw new Error('请输入当前密码');
+      const started=++epoch;
+      const verified=unwrap(await client.auth.signInWithPassword({phone:normalizePhone(phone),password:currentPassword}))?.user;
+      if(!verified?.id)throw new Error('当前密码不正确');
+      const account=await meAt(started);
+      if(String(verified.id).toLowerCase()!==String(account.user_id).toLowerCase())throw new Error('当前密码不正确');
       unwrap(await client.auth.updateUser({password}));
+      return account;
     },
     // Activation is a privileged server workflow, not a client-side flag.
     // The server must verify the current session, change the password with
     // Auth, revoke older sessions and clear the mandatory-change gate.
     activate:async(password)=>{
       validateNewPassword(password);
-      unwrap(await client.functions.invoke('easy-account-activate',{body:{password}}));
+      const {data,error}=await client.functions.invoke('easy-account-activate',{body:{password}});
+      if(error){
+        let code='';
+        try{code=(await error.context?.json?.())?.code??'';}catch{}
+        throw Object.assign(new Error(code||error.message||'ACTIVATION_FAILED'),{code:code||'ACTIVATION_FAILED'});
+      }
+      if(data?.ok!==true)throw Object.assign(new Error(data?.code??'ACTIVATION_FAILED'),{code:data?.code??'ACTIVATION_FAILED'});
       epoch++;
       unwrap(await client.auth.signOut({scope:'local'}));
+      return data;
     },
     partners:()=>rpc('easy_v2_partners'),
     createPartnerInvite:()=>rpc('easy_v2_partner_invite'),

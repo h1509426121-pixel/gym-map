@@ -102,7 +102,7 @@ test('activation delegates to the backend and never clears the gate client-side'
       onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),
     },
     rpc:async()=>({data:account,error:null}),
-    functions:{invoke:async(name,params)=>{calls.push([name,params]);return {data:null,error:null};}},
+    functions:{invoke:async(name,params)=>{calls.push([name,params]);return {data:{ok:true,reauthenticate:true},error:null};}},
   });
   await service.activate('a-long-enough-password');
   assert.deepEqual(calls,[['easy-account-activate',{body:{password:'a-long-enough-password'}}],['logout',{scope:'local'}]]);
