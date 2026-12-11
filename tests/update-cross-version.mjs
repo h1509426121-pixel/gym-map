@@ -144,7 +144,7 @@ async function upgrade(fromSha,label){
   assert.equal(new URL(page.url()).search,'','update parameters must not survive a resolved launch');
   await until(page,shellConfirmed,currentVersion,'the new version must become the confirmed stable one');
   const state=await swState(page);
-  assert.equal(state.good,currentVersion,'the new version must become the confirmed stable one');
+  assert.equal(state.good,currentVersion,'the new version must become the confirmed stable one :: navigations='+JSON.stringify(navigations)+' url='+page.url()+' state='+JSON.stringify(state)+' errors='+JSON.stringify(errors));
   await quiesce(page);
   assertData(before,await checkData(page),label);
   assert.deepEqual(errors,[],'no script error during '+label+' upgrade');
