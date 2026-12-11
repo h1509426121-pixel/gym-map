@@ -36,6 +36,8 @@ async function context(origin,width,height,options={}){
   localStorage.setItem('gym-map-selected-trainee','fixture-a');
   localStorage.setItem('gym-map-sync-connected-v1','1');
   localStorage.setItem('gym-map-measurements-migrated-v1','1');
+  // This device already chose local mode, so the first-launch login page stays out of the way.
+  localStorage.setItem('easy-pro-account-local-mode','1');
  },fixture);
  return ctx;
 }
@@ -433,6 +435,69 @@ try{
    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sports.some(x=>x.profileId==='fixture-a'&&x.sportName==='羽毛球'&&x.durationMinutes===35));
    const rows=await page.evaluate(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sports);
    assert.equal(rows.length,3);assert.equal(rows.find(x=>x.sportName==='羽毛球').day,today);
+  }finally{await ctx.close();}
+ });
+
+ await checked('first launch shows the standalone login page and remembers local mode',async()=>{
+  const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,deviceScaleFactor:1,hasTouch:true,serviceWorkers:'block'});
+  await ctx.route('**/*',route=>{
+   const u=new URL(route.request().url());
+   if(u.origin===ROOT)return route.continue();
+   if(u.pathname.endsWith('/rpc/gym_pull'))return route.fulfill({json:{items:[],server_seq:0}});
+   if(u.pathname.endsWith('/rpc/gym_push'))return route.fulfill({json:{ok:true}});
+   return route.abort();
+  });
+  // No remembered mode choice: this is the very first launch on the device.
+  await ctx.addInitScript(data=>{
+   if(localStorage.getItem('gym-map-training-v1'))return;
+   localStorage.setItem('gym-map-training-v1',JSON.stringify(data));
+   localStorage.setItem('gym-map-selected-trainee','fixture-a');
+  },fixture);
+  const page=await ctx.newPage();page.setDefaultTimeout(10000);
+  try{
+   await page.goto(ROOT+'/');
+   await page.locator('#easy-login-dialog').waitFor({state:'visible'});
+   assert.equal(await page.locator('#easy-login-dialog').evaluate(d=>d.open),true,'first launch opens the login page');
+   assert.equal(await page.locator('#easy-login-phone').isVisible(),true);
+   assert.equal(await page.locator('#easy-login-password').isVisible(),true);
+   assert.match(await page.locator('#easy-login-local').textContent(),/继续本机使用/);
+   await page.locator('#easy-login-phone').fill('13800000000');
+   await page.locator('#easy-login-password').fill('not-a-real-password');
+   await page.locator('#easy-login-submit').click();
+   assert.match(await page.locator('#easy-login-status').textContent(),/尚未开放/,'sign-in must never fake availability');
+   assert.equal(await page.locator('#easy-login-dialog').evaluate(d=>d.open),true,'a refused sign-in keeps the page open');
+   await page.locator('#easy-login-reveal').click();
+   assert.equal(await page.locator('#easy-login-password').getAttribute('type'),'text','password reveal still works');
+   await page.locator('#easy-login-local').click();
+   assert.equal(await page.locator('#easy-login-dialog').evaluate(d=>d.open),false,'local mode closes the page');
+   assert.equal(await page.evaluate(()=>localStorage.getItem('easy-pro-account-local-mode')),'1');
+   await page.reload();
+   await page.waitForFunction(()=>window.EasyBoot?.readyState===true);
+   assert.equal(await page.locator('#easy-login-dialog').evaluate(d=>d.open),false,'the remembered choice is not asked again');
+  }finally{await ctx.close();}
+ });
+
+ await checked('backfill keeps its day when leaving an exercise',async()=>{
+  const ctx=await context(ROOT,390,844),page=await ctx.newPage();page.setDefaultTimeout(10000);
+  const el=id=>page.locator('#'+id);
+  try{
+   await ready(page,ROOT);
+   await switchView(page,'data');await page.locator('#journal-open-history').click();await page.locator('#journal-history-panel').waitFor({state:'visible'});
+   await expand(page,'#journal-calendar-wrap');await selectValue(page,'journal-calendar-year','2020');await selectValue(page,'journal-calendar-month','1');
+   await page.locator('#journal-calendar-days [data-calendar-day="2020-01-01"]').click();
+   await el('journal-backfill').click();
+   assert.equal(await el('journal-backfill-warning').isVisible(),true);
+   assert.equal(await el('journal-backfill-date').textContent(),'2020-01-01');
+   await el('journal-open-picker').click();
+   await el('journal-movement-search').fill('平板杠铃卧推');
+   await page.locator('#journal-picker-list button[data-movement-id]').first().click();
+   await el('journal-set-form').waitFor({state:'visible'});
+   await leaveEntry(page);await page.waitForTimeout(150);
+   assert.equal(await el('journal-backfill-warning').isVisible(),true,'leaving the exercise keeps the backfilled day');
+   assert.equal(await el('journal-backfill-date').textContent(),'2020-01-01');
+   assert.equal(await el('journal-set-form').isHidden(),true,'the day overview is shown again');
+   await el('journal-exit-backfill').click();await page.waitForTimeout(150);
+   assert.equal(await el('journal-backfill-warning').isVisible(),false,'the explicit exit still leaves backfill');
   }finally{await ctx.close();}
  });
 

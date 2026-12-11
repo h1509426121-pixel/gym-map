@@ -9,7 +9,7 @@
 .journal-entry .journal-setup select{flex:1;min-width:0;max-width:100%;min-height:38px;border:0;background:transparent;text-align:right;text-align-last:right;text-overflow:clip;white-space:normal;overflow:visible}
 .journal-entry{padding-bottom:16px}
 .ep-today-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:2px}
-.journal-day-head:not(:has(#journal-today-title:not([hidden]))):not(:has(#journal-log-date:not([hidden]))):not(:has(#journal-heading:not([hidden]))){margin:0}
+.journal-day-head:not(:has(#journal-today-title:not([hidden]))):not(:has(#journal-heading:not([hidden]))){margin:0}
 #journal-source-label{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left;padding:2px 0;min-height:var(--ep-tap);display:inline-flex;align-items:center;gap:4px}
 .plan-more-actions>summary,.journal-compact-more>summary,.plan-add-more>summary,.measure-more>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--muted);font-size:var(--ep-meta-size);font-weight:var(--ep-weight-semibold)}
 .plan-more-actions>button{width:100%;min-height:44px;margin-top:4px}
@@ -83,7 +83,7 @@
 #journal-data-overview>.ep-growth-note{grid-column:1/-1;margin:0;padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 #journal-data-overview>.ep-body-link{grid-column:1/-1;text-align:start;min-height:44px}
 /* State presentation: one spacing owner, fixed columns. */
-#journal-log:has(#journal-plan-banner[data-presentation]) .journal-day-head:not(:has(#journal-log-date:not([hidden]))):not(:has(#journal-heading:not([hidden]))):not(:has(#journal-today-title:not([hidden]))){display:none}
+#journal-log:has(#journal-plan-banner[data-presentation]) .journal-day-head:not(:has(#journal-heading:not([hidden]))):not(:has(#journal-today-title:not([hidden]))){display:none}
 #journal-plan-banner[data-presentation]{padding:var(--ep-gap-section) 0 0;margin:0 0 var(--ep-gap-section);gap:var(--ep-gap-lg);border:0;background:transparent}
 .ep-state{display:grid;gap:var(--ep-gap-sm);min-width:0;text-align:start}
 .ep-state .ep-state-title{margin:0;font-size:var(--ep-role-title-size);font-weight:var(--ep-weight-semibold);line-height:var(--ep-leading-role-title);color:var(--ink)}

@@ -27,6 +27,8 @@ try{
     localStorage.setItem('gym-map-selected-trainee','fixture-a');
     localStorage.setItem('gym-map-sync-connected-v1','1');
     localStorage.setItem('gym-map-measurements-migrated-v1','1');
+    // This device already chose local mode, so the first-launch login page stays out of the way.
+    localStorage.setItem('easy-pro-account-local-mode','1');
   });
   const page=await context.newPage();
   const errors=[];page.on('pageerror',e=>errors.push(e.message));

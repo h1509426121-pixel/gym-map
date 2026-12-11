@@ -29,12 +29,16 @@
       if(!residentIds.length&&profileId&&activeIds.has(profileId))residentIds.push(profileId);
       for(const id of [...recentPeople,...profiles.map(p=>p.id)])if(residentIds.length<2&&activeIds.has(id)&&!residentIds.includes(id))residentIds.push(id);
       if(profileId&&activeIds.has(profileId)&&!residentIds.includes(profileId))residentIds[Math.min(1,residentIds.length)]=profileId;
-      const signature = JSON.stringify([profileId, viewingArchived, residentIds, profiles.map(p => [p.id,p.name])]);
+      const locked = accountMode();
+      const signature = JSON.stringify([profileId, viewingArchived, residentIds, profiles.map(p => [p.id,p.name]), locked]);
       if (controls.profile.dataset.signature === signature) return;
       controls.profile.dataset.signature = signature;
       controls.profile.replaceChildren();
       if (!profiles.length) {
         controls.profile.append(node('span', 'journal-history-meta', '请添加训练人'));
+      } else if (locked) {
+        // The account's own person is shown, never a switch or a manager entry.
+        controls.profile.append(node('span','journal-single-person',person()?.name??profiles[0].name));
       } else if (profiles.length === 1 && !viewingArchived) {
         controls.profile.append(node('span','journal-single-person',profiles[0].name));
       } else {
