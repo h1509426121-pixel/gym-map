@@ -78,6 +78,12 @@ try{
   await client.query(readFileSync(new URL('./sql/health-device.sql',import.meta.url),'utf8'));
   await client.query(readFileSync(new URL('../../scripts/sql/easy_v2_health.sql',import.meta.url),'utf8'));
   await client.query(readFileSync(new URL('../../scripts/sql/easy_v2_legacy_upgrade.sql',import.meta.url),'utf8'));
+  // The recycle bin is still staged for production; rehearsing it here proves the exact DDL that
+  // would be applied, including the tombstone constraint change on the existing account_items table.
+  const recycleSql=readFileSync(new URL('../../scripts/sql/easy_v2_recycle_bin.sql',import.meta.url),'utf8');
+  await client.query(recycleSql);
+  // A deployment that was interrupted or repeated must be safe to run again.
+  await client.query(recycleSql);
 
   const people=[[A,'13800000001','member',true,false],[B,'13800000002','member',true,false],
     [ADMIN,'13800000003','owner',true,false],[SUSPENDED,'13800000004','member',false,false],
@@ -309,6 +315,37 @@ try{
     if(Number(sessions.rows[0].c)!==0)throw new Error('sessions not revoked');
     const audit=await client.query("select count(*) as c from easy_private.audit where target_id=$1 and action='suspend'",[A]);
     if(Number(audit.rows[0].c)!==1)throw new Error('audit entry missing');
+  });
+
+  // Cross-device recycle bin (scripts/sql/easy_v2_recycle_bin.sql): a tombstone keeps the content it
+  // had, and a purge can only remove one already deleted row of the calling account. These run last
+  // and therefore use accounts that earlier checks never suspended or revoked.
+  const recycleRow=(owner,id,over={})=>({kind:'set',item_id:id,deleted:false,expected_seq:0,payload:{id,profileId:owner,weight:42,reps:8},...over});
+  const pushOps=(id,ops)=>asRole('authenticated',claims(id),()=>client.query('select easy_private.account_push($1) as r',[JSON.stringify(ops)]));
+  const pullItems=async id=>(await asRole('authenticated',claims(id),()=>client.query('select easy_private.account_pull(0,200) as r'))).rows[0].r.items;
+  check('a deleted row keeps its content so another device can restore it',async()=>{
+    const first=await pushOps(UP_A,[recycleRow(UP_A,'recycle-1')]);
+    const seq=first.rows[0].r.applied[0].seq;
+    await pushOps(UP_A,[{kind:'set',item_id:'recycle-1',deleted:true,expected_seq:seq,payload:{}}]);
+    const row=(await pullItems(UP_A)).find(item=>item.kind==='set'&&item.item_id==='recycle-1');
+    if(!row||row.deleted!==true||row.payload?.weight!==42||row.payload?.id!=='recycle-1')
+      throw new Error('tombstone did not keep its content: '+JSON.stringify(row));
+  });
+  check('a live record cannot be purged and another account cannot purge a tombstone',async()=>{
+    const live=await pushOps(UP_A,[recycleRow(UP_A,'recycle-2')]);
+    if(!live.rows[0].r.applied.length)throw new Error('live row was not written');
+    await expectError(()=>asRole('authenticated',claims(UP_A),()=>client.query('select public.easy_v2_purge($1,$2) as r',['set','recycle-2'])),/UNKNOWN_DELETE/);
+    await expectError(()=>asRole('authenticated',claims(UP_B),()=>client.query('select public.easy_v2_purge($1,$2) as r',['set','recycle-1'])),/UNKNOWN_DELETE/);
+    const still=(await pullItems(UP_A)).find(item=>item.item_id==='recycle-1');
+    if(!still||still.deleted!==true||still.payload?.weight!==42)throw new Error('another account changed a tombstone');
+  });
+  check('purge removes exactly one tombstone of the calling account and is refused afterwards',async()=>{
+    const before=await pullItems(UP_B);
+    const purged=await asRole('authenticated',claims(UP_A),()=>client.query('select public.easy_v2_purge($1,$2) as r',['set','recycle-1']));
+    if(purged.rows[0].r.purged!==true||purged.rows[0].r.owner_id!==UP_A)throw new Error('purge did not report the caller');
+    if((await pullItems(UP_A)).some(item=>item.item_id==='recycle-1'))throw new Error('purged tombstone is still readable');
+    if(JSON.stringify(await pullItems(UP_B))!==JSON.stringify(before))throw new Error('another account changed');
+    await expectError(()=>asRole('authenticated',claims(UP_A),()=>client.query('select public.easy_v2_purge($1,$2) as r',['set','recycle-1'])),/UNKNOWN_DELETE/);
   });
 
   // Guards against the harness itself passing for the wrong reason.

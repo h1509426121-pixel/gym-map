@@ -10,8 +10,20 @@
 begin;
 
 -- 1. Keep the last live content on a tombstone.
-alter table easy_private.account_items
-  drop constraint if exists account_items_check1;
+-- The rule that emptied a tombstone was declared as an unnamed table check, so its generated
+-- name depends on how the table was created. Drop it by what it enforces, never by a guessed name.
+do $$
+declare old_rule text;
+begin
+  for old_rule in
+    select conname from pg_constraint
+     where conrelid='easy_private.account_items'::regclass
+       and contype='c'
+       and pg_get_constraintdef(oid) ilike '%payload = ''{}''::jsonb%'
+  loop
+    execute format('alter table easy_private.account_items drop constraint %I',old_rule);
+  end loop;
+end $$;
 alter table easy_private.account_items
   drop constraint if exists account_items_deleted_payload_check;
 alter table easy_private.account_items
@@ -88,7 +100,7 @@ revoke all on function easy_private.account_push(jsonb) from public,anon,authent
 grant execute on function easy_private.account_push(jsonb) to authenticated;
 
 -- 2. Permanent deletion of one tombstone of the calling account.
-create function easy_private.account_purge(p_kind text,p_item_id text) returns jsonb
+create or replace function easy_private.account_purge(p_kind text,p_item_id text) returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare u uuid:=auth.uid(); removed integer;
 begin
@@ -102,7 +114,7 @@ begin
   -- Only an already deleted record can be purged; a live record must be deleted first.
   delete from easy_private.account_items
     where owner_id=u and kind=p_kind and item_id=p_item_id and deleted;
-  removed:=row_count;
+  get diagnostics removed = row_count;
   if removed=0 then raise exception 'UNKNOWN_DELETE' using errcode='22023'; end if;
   return jsonb_build_object('owner_id',u,'purged',true,'kind',p_kind,'item_id',p_item_id);
 end
