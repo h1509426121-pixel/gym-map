@@ -234,7 +234,7 @@ html,body,.app,.header,.app>.view-switch{background:var(--bg-canvas)}.app>.view-
 .journal-card,.journal-plan-banner,.health-card,.journal-calendar,.journal-picker,.easy-app-settings{background:var(--surface);box-shadow:none}
 .journal-card,.journal-plan-banner,.health-card{border-color:var(--border-subtle)}
 .journal-plan-banner{border-color:transparent}
-.easy-training-tabs button[aria-pressed=true],.journal-tabs button[aria-pressed=true]{background:var(--surface);color:var(--accent-link)}
+.easy-training-tabs button[aria-pressed=true]{background:var(--surface);color:var(--accent-link)}
 .easy-week-stat{background:var(--soft)}
 .map-backfill button{background:var(--surface)}
 

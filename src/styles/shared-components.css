@@ -16,9 +16,9 @@
 .easy-header-actions #easy-open-settings{position:relative;color:var(--text-secondary)}
 .easy-header-actions #easy-open-settings[hidden]{display:none!important}
 .easy-header-actions #easy-open-settings[data-update=true]::after{content:"";position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%;background:var(--accent-primary)}
-.easy-training-tabs,.journal-tabs{width:100%;max-width:none;border:0;border-radius:var(--ep-action-radius);padding:3px;gap:4px;background:var(--soft)}
-.easy-training-tabs button,.journal-tabs button{;min-height:var(--ep-tap);border-radius:var(--ep-control-radius);border:0}
-.easy-training-tabs button[aria-pressed=true],.journal-tabs button[aria-pressed=true]{font-weight:var(--ep-weight-semibold);background:var(--surface);color:var(--accent-link)}
+.easy-training-tabs{width:100%;max-width:none;border:0;border-radius:var(--ep-action-radius);padding:3px;gap:4px;background:var(--soft)}
+.easy-training-tabs button{;min-height:var(--ep-tap);border-radius:var(--ep-control-radius);border:0}
+.easy-training-tabs button[aria-pressed=true]{font-weight:var(--ep-weight-semibold);background:var(--surface);color:var(--accent-link)}
 .journal-scroll{padding:0 0 var(--ep-gap-lg);scroll-padding-block:var(--ep-gap-lg);min-width:0;scrollbar-width:none}
 .journal-card,.journal-plan-banner,.health-card{box-shadow:none}
 #journal-history-panel,#journal-plan-banner,#journal-health>.health-card,#journal-health>.health-more,#journal-measurements>.journal-card{border:0;background:transparent;padding-inline:0;border-radius:0}
@@ -165,8 +165,8 @@ html,body{touch-action:pan-x pan-y pinch-zoom}.ep-choice-dialog,.ep-question-dia
 .easy-update-notice>button{flex:none;min-height:44px}
 .easy-storage-notice{background:var(--color-danger-bg);border:1px solid var(--color-danger);color:var(--ink)}
 .easy-storage-notice button{background:var(--surface);color:var(--color-danger);border:1px solid var(--color-danger)}
-.easy-training-tabs button,.journal-tabs button,.app>.view-switch button{min-width:0;white-space:normal;overflow-wrap:anywhere;}
-.easy-training-tabs button[aria-pressed=true],.journal-tabs button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent-link)}
+.easy-training-tabs button,.app>.view-switch button{min-width:0;white-space:normal;overflow-wrap:anywhere;}
+.easy-training-tabs button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent-link)}
 .journal-dock-meta{flex-wrap:wrap}
 .journal-dock-meta .journal-record-context{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
 .journal-day-head .journal-log-actions{flex-wrap:wrap}

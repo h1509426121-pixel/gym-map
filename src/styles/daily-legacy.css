@@ -55,7 +55,7 @@
 :root[data-theme="dark"] .plan-safety-note{color:#f4b4a4}
 @media(prefers-color-scheme:dark){
   :root[data-theme="system"]{color-scheme:dark;--ink:#eff0f3;--app-bg:#141517;--surface:#202226;--soft:#2a2d32;--muted:#b8bcc5;--line:#40444d;--accent:#4773fb;--accent-hover:#a4baff;--tint:#23345c;--danger:#ff929e}
-  :root[data-theme="system"] .view-switch,:root[data-theme="system"] .journal-tabs{background:var(--soft)}
+  :root[data-theme="system"] .view-switch{background:var(--soft)}
   :root[data-theme="system"] .view-switch button,:root[data-theme="system"] .category-filters button,:root[data-theme="system"] .journal-last summary,:root[data-theme="system"] .details-cue,:root[data-theme="system"] .details-guide,:root[data-theme="system"] .calendar-day,:root[data-theme="system"] .plan-week-tab{color:var(--ink)}
   :root[data-theme="system"] .journal-picker-choice,:root[data-theme="system"] .map-backfill button{background:var(--surface)}
   :root[data-theme="system"] .journal-feedback[data-state="success"],:root[data-theme="system"] .journal-history-sports h3{color:#99d6b4}
@@ -69,7 +69,7 @@
 
 /* Daily-use simplification: primary destinations and progressive disclosure. */
 .view-switch{grid-template-columns:repeat(3,minmax(0,1fr));box-shadow:none}
-.view-switch button[aria-pressed="true"],.journal-tabs button[aria-pressed="true"]{box-shadow:none}
+.view-switch button[aria-pressed="true"]{box-shadow:none}
 .header{gap:8px;padding-top:10px}
 
 .journal-sync:not([data-state="error"]){padding-block:0;margin-block:0;border:0;background:transparent}
@@ -131,10 +131,7 @@
 .header{gap:8px}
 .view-switch{border:1px solid var(--line);border-radius:12px;background:var(--soft)}
 .view-switch button[aria-pressed="true"]{border-color:var(--line)}
-.journal-toolbar{align-items:center;padding-block:2px;gap:8px}
-.journal-tabs{border:1px solid var(--line);max-width:none;flex:1 1 100%}
-.journal-tabs button{min-height:44px}
-.journal-profile-choices button,.journal-profile>.journal-quiet{min-height:44px}
+.journal-profile-choices button{min-height:44px}
 .journal-sync:not([data-state="error"]) .journal-sync-actions .journal-quiet{min-height:40px}
 .journal-day-head{gap:8px}
 .journal-log-actions{gap:6px}
@@ -168,7 +165,6 @@
 .health-toast{max-width:calc(100vw - 24px)}
 #health-water-card .health-water-count{font-size:var(--ep-metric-medium-size);letter-spacing:var(--ep-tracking-normal)}
 #health-undo{flex:0 1 auto}
-@media(min-width:720px){.journal-tabs{flex:1 1 18rem;max-width:26rem}}
 @media(max-width:360px){.plan-alternate{padding-inline:6px}}
 
 /* Phone-first training controls: preserve finger targets and readable numeric inputs. */
@@ -190,10 +186,8 @@
 }
 
 /* Person-first navigation: equal, unmistakable targets for the training partners. */
-.journal-toolbar .journal-profile{flex:1 1 100%;width:100%;flex-wrap:nowrap;gap:8px;min-width:0}
 .journal-profile-choices{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(78px,100%),1fr));gap:7px;min-width:0}
 .journal-profile-choices button{max-width:none;min-height:56px;font-size:var(--ep-metric-small-size);font-weight:var(--ep-weight-bold);border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:6px 9px}
-.journal-profile>.journal-quiet{flex:none;padding-inline:8px;font-size:var(--ep-small-size)}
 .journal-dock-context{flex-direction:column;align-items:stretch;gap:5px}
 .journal-dock-context .journal-record-context{flex:none}
 .journal-dock-people{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(72px,100%),1fr));gap:6px;min-width:0}
@@ -296,8 +290,6 @@
 .journal> .journal-entry-dock{border:0;border-top:1px solid var(--line);background:var(--surface);padding:8px 7px;border-radius:10px 10px 0 0}
 .journal[data-recording="true"][data-pane="log"] .journal-day-head{margin-bottom:5px}
 .journal[data-recording="true"][data-pane="log"] .journal-plan-banner{padding:8px 10px}
-.journal-tabs{border:0;background:var(--soft)}
-.journal-tabs button[aria-pressed="true"]{background:var(--surface);color:var(--accent)}
 @media(max-width:360px){.app{padding-inline:10px}.journal-log-actions .journal-quiet{;padding-inline:7px}}
 @media(max-height:460px) and (orientation:landscape){.view-switch button{min-height:44px;gap:1px}}
 
