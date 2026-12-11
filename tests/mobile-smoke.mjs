@@ -545,14 +545,16 @@ try{
    res.end(control.tamper&&path==='/index.html'?Buffer.concat([body,Buffer.from('<!--tamper-->')]):body);
   }catch{res.writeHead(404,{'content-type':'text/plain'});res.end('not found');}
  });
- await new Promise(r=>legacyServer.listen(8765,'127.0.0.1',r));
+ await new Promise(r=>legacyServer.listen(0,'127.0.0.1',r));
+ // An ephemeral port keeps this suite independent of the parallel visual suite.
+ const LEGACY=`http://127.0.0.1:${legacyServer.address().port}`;
  const legacy=await browser.newContext({viewport:{width:360,height:800},serviceWorkers:'allow'});
- await legacy.route('**/*',route=>{const url=new URL(route.request().url());if(url.origin==='http://127.0.0.1:8765')return route.continue();if(url.pathname.endsWith('/rpc/gym_pull'))return route.fulfill({json:{items:[],server_seq:0}});return route.abort();});
+ await legacy.route('**/*',route=>{const url=new URL(route.request().url());if(url.origin===LEGACY)return route.continue();if(url.pathname.endsWith('/rpc/gym_pull'))return route.fulfill({json:{items:[],server_seq:0}});return route.abort();});
  const lp=await legacy.newPage();
  const state=()=>lp.evaluate(async()=>{try{const c=await caches.open('easy-pro-recovery-v1');return await (await c.match(new URL('_ep-state',location.href).href)).json();}catch{return null;}});
  const seedStale=(blocked)=>lp.evaluate(async ({v,html,blocked})=>{const url=new URL('index.html',location.href).href,c=await caches.open('easy-pro-shell-3.0.0');await c.put(url,new Response(html,{headers:{'Content-Type':'text/html'}}));await caches.delete('easy-pro-shell-'+v);const m=await caches.open('easy-pro-recovery-v1');await m.put(new URL('_ep-state',location.href).href,new Response(JSON.stringify({good:'3.0.0',previous:null,blocked,pending:null})));},{v:currentVersion,html:staleShell,blocked});
  // Personal data must survive every transition below.
- await lp.goto('http://127.0.0.1:8765/');
+ await lp.goto(LEGACY+'/');
  await lp.evaluate(async()=>{
   localStorage.setItem('gym-map-training-v1',JSON.stringify({profiles:[{id:'self',name:'我'}],movements:[],sets:[{id:'legacy-set',profileId:'self',day:'2026-12-01',weight:60,reps:10}],activities:[],sports:[],bodyStats:[],plans:[],correctionBackups:[]}));
   localStorage.setItem('gym-map-sync-queue-v1',JSON.stringify([{id:'legacy-op',op:'push'}]));
@@ -572,21 +574,21 @@ try{
  // 2. A failed download keeps the previous shell usable.
  await seedStale(null);
  control.fail.add('/version.json');control.fail.add('/index.html');
- await lp.goto('http://127.0.0.1:8765/');
+ await lp.goto(LEGACY+'/');
  assert.equal(await lp.title(),'Easy Pro stale shell');
  control.fail.clear();
  console.log('Failed download kept the previous shell.');
  // 3. A slow download keeps the previous shell instead of hanging the start.
  await seedStale(null);
  control.hang.add('/version.json');
- await lp.goto('http://127.0.0.1:8765/');
+ await lp.goto(LEGACY+'/');
  assert.equal(await lp.title(),'Easy Pro stale shell');
  control.hang.clear();
  console.log('Slow download kept the previous shell.');
  // 4. SHA-256 verification still rejects a tampered release.
  await seedStale(null);
  control.tamper=true;
- await lp.goto('http://127.0.0.1:8765/');
+ await lp.goto(LEGACY+'/');
  assert.equal(await lp.title(),'Easy Pro stale shell');
  assert.equal(await lp.evaluate(async v=>!!(await caches.has('easy-pro-shell-'+v)),currentVersion),false);
  control.tamper=false;
@@ -594,7 +596,7 @@ try{
  // 5. A blocked version is never retried automatically.
  await seedStale(currentVersion);
  control.hits.length=0;
- await lp.goto('http://127.0.0.1:8765/');
+ await lp.goto(LEGACY+'/');
  assert.equal(await lp.title(),'Easy Pro stale shell');
  assert.equal(control.hits.includes('/version.json'),false);
  console.log('Blocked version not retried.');
@@ -604,7 +606,7 @@ try{
  await writeFile(join(legacyDir,'index.html'),brokenHtml);
  await writeFile(join(legacyDir,'version.json'),JSON.stringify({version:currentVersion,channel:'stable',schema:1,sha256:createHash('sha256').update(brokenHtml,'utf8').digest('hex')},null,2)+'\n');
  await seedStale(null);
- await lp.goto('http://127.0.0.1:8765/');
+ await lp.goto(LEGACY+'/');
  await lp.waitForFunction(()=>document.title==='Easy Pro stale shell',{},{timeout:30000});
  assert.equal((await state()).blocked,currentVersion);
  console.log('Failed boot rolled back and blocked the version.');
