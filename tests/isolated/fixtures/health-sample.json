@@ -1,0 +1,39 @@
+{
+  "note": "Synthetic fixture for tests/isolated/health-write.db.mjs. No real person or device data.",
+  "body": [
+    {
+      "measured_at": 1767225600,
+      "weight_kg": 63.4,
+      "bmi": 21.6,
+      "body_fat_pct": 18.2,
+      "muscle_rate_pct": 41.3,
+      "muscle_mass_kg": 26.2,
+      "skeletal_muscle_mass_kg": 24.1,
+      "bone_mass_kg": 2.7,
+      "visceral_fat_level": 5,
+      "basal_metabolism_kcal": 1420,
+      "body_score": 82,
+      "whr": 0.82
+    },
+    {
+      "measured_at": 1767312000,
+      "weight_kg": 63.1,
+      "bmi": 21.5,
+      "body_fat_pct": 18.0,
+      "muscle_rate_pct": 41.5,
+      "muscle_mass_kg": 26.3,
+      "skeletal_muscle_mass_kg": 24.2,
+      "bone_mass_kg": 2.7,
+      "visceral_fat_level": 5,
+      "basal_metabolism_kcal": 1418,
+      "body_score": 83,
+      "whr": 0.81
+    }
+  ],
+  "sleep": [
+    { "date": "2026-01-01", "sleep_min": 425, "sleep_deep_min": 78, "sleep_light_min": 287, "sleep_rem_min": 60 }
+  ],
+  "heart_rate_daily": [
+    { "date": "2026-01-01", "resting_hr_bpm": 57 }
+  ]
+}
