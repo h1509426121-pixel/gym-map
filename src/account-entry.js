@@ -4,6 +4,7 @@ import {createAccountSession,accountGateEnabled,ACCOUNT_STATES} from './account/
 import {createAccountScopedStorage} from './account/storage-scope.mjs';
 import {createAccountService,validateNewPassword,loginMessage} from './account/account-service.mjs';
 import {createPinnedAccountTransport,createAccountCache} from './account/account-cache.mjs';
+import {fetchAuthCapabilities,authConfigProblem,authPolicyWarning} from './account/auth-config.mjs';
 import {storageRegistry} from './account/registry.mjs';
 import {createClient} from '@supabase/supabase-js';
 
@@ -122,6 +123,19 @@ function start(){
   const ui=mountLogin(loginDialog),card=mountAccountCard(host);
   const client=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
   const service=createAccountService(client);
+  // The server's own answer about phone sign-in, read once per page load from the public auth
+  // settings endpoint. A device whose server has the phone provider switched off is told so
+  // before anyone types a password, and 本机模式 stays one tap away.
+  let authCaps=null,authProblem=null,authWarning=null,authCheck=null;
+  const checkAuthConfig=()=>{
+    if(authCheck)return authCheck;
+    authCheck=fetchAuthCapabilities({fetch:window.fetch.bind(window),url:SUPABASE_URL,apiKey:SUPABASE_PUBLISHABLE_KEY}).then(caps=>{
+      authCaps=caps;authProblem=caps?authConfigProblem(caps):null;authWarning=caps?authPolicyWarning(caps):null;
+      window.EasyAccountConfig=Object.freeze({capabilities:caps,problem:authProblem,warning:authWarning});
+      return authProblem;
+    });
+    return authCheck;
+  };
   const session=createAccountSession({service,storage:localStorage,registry:storageRegistry,createScope:createAccountScopedStorage});
   const transport=createPinnedAccountTransport({url:SUPABASE_URL,publishableKey:SUPABASE_PUBLISHABLE_KEY,auth:client.auth});
   let cache=null;
@@ -305,7 +319,8 @@ function start(){
   function setFormBusy(on,label){
     const submit=activating?ui.activateSubmit:ui.submit;
     busy=on;
-    submit.disabled=on;
+    // A server that cannot sign anyone in keeps the button disabled; 本机模式 is unaffected.
+    submit.disabled=on||(!activating&&Boolean(authProblem));
     submit.dataset.state=on?'loading':'';
     submit.textContent=on?(label||'处理中…'):(activating?'设置密码':(switching?'切换账户':'登录'));
     ui.phone.readOnly=on;ui.password.readOnly=on;ui.local.disabled=on;
@@ -327,6 +342,12 @@ function start(){
     say(mode==='upgrade'?'保留已有训练记录，开启云端同步。':switching?'请输入目标账户的手机号与密码。':'');
     if(!loginDialog.open)loginDialog.showModal();
     window.EasyViewport?.schedule();
+    // Never make someone type credentials the server will refuse: ask the server first.
+    void checkAuthConfig().then(problem=>{
+      if(!problem||!loginDialog.open||busy)return;
+      say(problem.message,true);
+      ui.submit.disabled=true;
+    });
   }
   function showActivation(change=false){
     activating=true;
@@ -414,6 +435,7 @@ function start(){
   ui.form.addEventListener('submit',event=>{
     event.preventDefault();
     if(busy)return;
+    if(authProblem){say(authProblem.message,true);return;}
     const phone=ui.phone.value.trim(),password=ui.password.value;
     if(!phone){say('请输入手机号。',true);ui.phone.focus({preventScroll:true});return;}
     if(!password){say('请输入密码。',true);ui.password.focus({preventScroll:true});return;}
