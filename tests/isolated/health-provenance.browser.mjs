@@ -133,6 +133,8 @@ async function openLegacyDevice(timezoneId){
       movements:[],sets:[],activities:[],sports:[],bodyStats:[],plans:[],correctionBackups:[]}));
     localStorage.setItem('easypro_health_owner_v1','person-1');
     localStorage.setItem('easypro_health_sync_code_v1','x'.repeat(24));
+    // This fixture is a device that never signed in: it stays in local mode.
+    localStorage.setItem('easy-pro-account-opt-in','0');
   });
   await context.route('**/*',routeFixture);
   const page=await context.newPage();
