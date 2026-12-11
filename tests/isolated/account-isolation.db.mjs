@@ -67,7 +67,7 @@ let client;
 let db;
 try{
   DIR=await mkdtemp(join(tmpdir(),'easy-pro-isolated-'));
-  db=new EmbeddedPostgres({databaseDir:DIR,user:'postgres',password:'postgres',port:54331+Math.floor(Math.random()*2000),persistent:false,onLog:()=>{},onError:()=>{}});
+  db=new EmbeddedPostgres({databaseDir:DIR,user:'postgres',password:'postgres',port:54331+Math.floor(Math.random()*2000),persistent:false,createPostgresUser:true,onLog:()=>{},onError:()=>{}});
   await db.initialise();
   await db.start();
   client=db.getPgClient();

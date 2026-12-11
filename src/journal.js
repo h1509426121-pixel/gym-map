@@ -2442,11 +2442,22 @@
         data=next;
       });
     }
+    // A key whose conflict the user already resolved must leave the durable
+    // outbox, otherwise logout stays blocked and the dropped version could return.
+    async function dropSettledOutbox(cache,keys){
+      if(!keys.length)return;
+      await withStorageLock(cache,() => {
+        const next=readData(aliases),queue=readSyncQueue(next);
+        let changed=false;
+        for(const key of keys)if(Object.hasOwn(queue,key)){delete queue[key];changed=true;}
+        if(changed){commitLocal(next,[],queue);data=next;}
+      });
+    }
     async function stageAccountOutbox(cache) {
       if (Object.keys(readLegacyQueue()).length) throw new JournalError('旧版待同步操作需要先核对；本机记录已保留。');
       const outbox = readSyncQueue();
       let acknowledged=false;
-      const quarantined=[];
+      const quarantined=[],settled=[];
       for (const [key, op] of Object.entries(outbox)) {
         if (!op || typeof op !== 'object' || typeof op.kind !== 'string' || typeof op.item_id !== 'string'||typeof op.deleted!=='boolean'||typeof op.ver!=='string'){
           quarantined.push({key,op,reason:'操作格式无法核验'});
@@ -2456,6 +2467,9 @@
           const result=await cache.stage({ kind: op.kind, item_id: op.item_id, deleted: op.deleted, payload: op.deleted ? {} : op.payload },op.ver,
             op.kind==='health'?{baseSeq:op.baseSeq,lineage:op.lineage}:undefined);
           if(result.alreadyAcknowledged)acknowledged=true;
+          // The user already decided this key. Keeping the operation queued would
+          // block logout forever and could resurrect a version that was dropped.
+          if(result.conflictResolved)settled.push(key);
         } catch (error) {
           if (error?.code === 'SYNC_PENDING_RETRY') continue;
           // The server has no such row after a full pull, so the wanted end state
@@ -2472,6 +2486,7 @@
         }
       }
       if(quarantined.length)await quarantineOutbox(cache,quarantined);
+      if(settled.length)await dropSettledOutbox(cache,settled);
       if(acknowledged)await clearAcknowledgedOutbox(cache,await cache.acknowledgements());
     }
     async function clearAcknowledgedOutbox(cache,acknowledgements) {
@@ -2830,6 +2845,9 @@
       }catch{}
     }
     window.EasyJournalConflictSettlement=settleSyncConflict;
+    // A resolved conflict can leave new operations queued in the account cache,
+    // which the journal's own outbox does not see. Push them right away.
+    window.addEventListener('easy-sync-conflict-settled',()=>{nextSyncAt=0;void syncNow({interactive:true});});
 
     return {
       recoverySnapshot(){

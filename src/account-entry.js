@@ -67,6 +67,9 @@ function mountSyncConflictApi(getCache){
       const c=getCache();if(!c)throw Object.assign(new Error('SESSION_CHANGED'),{code:'SESSION_CHANGED'});
       const result=await c.conflictResolve(id,choice);
       try{window.EasyJournalConflictSettlement?.(id,choice);}catch{}
+      // A decision can leave new operations queued in the cache; the journal must
+      // push them without waiting for its own polling interval.
+      try{window.dispatchEvent(new CustomEvent('easy-sync-conflict-settled',{detail:{id,choice}}));}catch{}
       return result;
     },
     clearResolved:async()=>{const c=getCache();if(!c)return 0;return c.conflictClearResolved();},

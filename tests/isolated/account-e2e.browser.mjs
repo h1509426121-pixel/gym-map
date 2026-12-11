@@ -226,13 +226,21 @@ try{
   const refreshDevice=()=>page.evaluate(()=>window.dispatchEvent(new Event('online')));
   const bodyWeight=()=>page.locator('#measure-device-weight').textContent();
   const recordSet=async(weight,reps)=>{
-    await page.evaluate(()=>{
-      const parsed=JSON.parse(document.getElementById('equipment-data').textContent);
-      const equipment=Array.isArray(parsed)?parsed:parsed.equipment;
-      const record=equipment.find(x=>x.suggestedMoves?.includes('bench-press'))||equipment.find(x=>x.actionName==='平板杠铃卧推')||equipment.find(x=>x.suggestedMoves?.length);
-      window.GymJournal.open(record,'preset:bench-press');
-    });
-    await page.locator('#journal-weight').waitFor({state:'visible',timeout:10000});
+    // The recording form only exists after the movement context is open. A reload
+    // can still be restoring the session, so the open call is retried until the
+    // form is really there instead of racing the restore.
+    for(let attempt=0;attempt<4;attempt++){
+      await page.waitForFunction(()=>!document.querySelector('dialog[open]'),null,{timeout:15000});
+      await page.evaluate(()=>{
+        const parsed=JSON.parse(document.getElementById('equipment-data').textContent);
+        const equipment=Array.isArray(parsed)?parsed:parsed.equipment;
+        const record=equipment.find(x=>x.suggestedMoves?.includes('bench-press'))||equipment.find(x=>x.actionName==='平板杠铃卧推')||equipment.find(x=>x.suggestedMoves?.length);
+        window.GymJournal.open(record,'preset:bench-press');
+      });
+      if(await page.locator('#journal-weight').isVisible().catch(()=>false))break;
+      await page.waitForTimeout(300);
+    }
+    await page.locator('#journal-weight').waitFor({state:'visible',timeout:15000});
     await page.locator('#journal-weight').fill(String(weight));
     await page.locator('#journal-reps').fill(String(reps));
     await page.locator('#journal-save-set').click();

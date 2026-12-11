@@ -354,6 +354,12 @@ export function createAccountCache({owner,storage,transport,locks=globalThis.nav
       // A conflicted operation is paused until the user decides. Re-staging the
       // same journal outbox entry must not re-arm it or overwrite its snapshot.
       if(existing?.conflicted)return {...snapshot(s),conflictPaused:true};
+      // A resolved conflict owns this key. Re-staging the same local version under
+      // the original id would resurrect exactly what the user decided against,
+      // for example after "keep both" moved the local version to a new id.
+      const resolved=s.conflicts?.[k];
+      if(resolved?.status==='resolved'&&resolved.resolution?.choice!=='keep_local')
+        return {...snapshot(s),conflictResolved:resolved.resolution?.choice??'resolved'};
       // A timed-out request may have committed on the server. Keep its exact
       // operation until the server acknowledges an idempotent retry; never
       // cancel an uncertain create or overwrite its original revision.
