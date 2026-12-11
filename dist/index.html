@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.9.8">
+  <meta name="easy-pro-version" content="3.9.9">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -13468,7 +13468,19 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
   trashPanel.addEventListener('toggle',()=>{if(trashPanel.open)renderTrash();});
   const diagPanel=$('easy-diagnostic-panel');
   async function diagnostic(){
+    // Ask the worker for its own version and recovery state and wait briefly, so the report never
+    // shows placeholders while the reply is still in flight. No worker means a graceful empty.
+    const workerReply=new Promise(resolve=>{
+      if(!('serviceWorker' in navigator)){resolve(null);return;}
+      let settled=false;
+      const finish=value=>{if(settled)return;settled=true;navigator.serviceWorker.removeEventListener('message',onMessage);clearTimeout(timer);resolve(value);};
+      const onMessage=e=>{if(e.data&&e.data.type==='ep-update-state')finish(e.data);};
+      const timer=setTimeout(()=>finish(null),1000);
+      navigator.serviceWorker.addEventListener('message',onMessage);
+    });
     navigator.serviceWorker?.controller?.postMessage({type:'ep-update-request'});
+    const reply=await workerReply;
+    if(reply){workerVersion=reply.worker||'';if(reply.state)workerState=reply.state;}
     let usage=null,quota=null,persisted=null,cacheVersions=[],localBytes=0,storageStatus='正常',lastBackup=null;
     try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k)localBytes+=(k.length+(localStorage.getItem(k)||'').length)*2;}lastBackup=localStorage.getItem('easy-pro-last-backup');JSON.parse(localStorage.getItem('gym-map-training-v1')||'{}');}catch{storageStatus='读取异常';}
     try{const e=await navigator.storage?.estimate();usage=e?.usage??null;quota=e?.quota??null;persisted=await navigator.storage?.persisted()??null;}catch{}
