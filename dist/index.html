@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.9.3">
+  <meta name="easy-pro-version" content="3.9.4">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -1535,9 +1535,11 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
 .easy-page-subtitle{;color:var(--muted);margin:0 0 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .easy-title-row h1#easy-page-title{;;overflow-wrap:anywhere}
 .easy-person-avatar{border:0;border-radius:24px;background:var(--tint);color:var(--accent);min-width:48px;max-width:100px;min-height:44px;height:auto;padding:0 8px;overflow:visible;overflow-wrap:anywhere;white-space:normal;}
-.easy-person-list{display:grid;gap:6px;overflow:auto;min-height:0}
-.easy-person-list button{min-height:48px;text-align:left;overflow-wrap:anywhere;background:transparent;border:0;border-bottom:1px solid var(--ep-list-line);border-radius:0}.easy-person-list button[aria-pressed=true]::after{content:'✓';float:right}
-.easy-person-list button[aria-pressed=true]{background:var(--tint);color:var(--accent)}
+.easy-person-list{display:grid;gap:0;overflow:auto;min-height:0}
+.ep-person-row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:56px;padding:8px 4px;background:transparent;border:0;border-bottom:1px solid var(--ep-list-line);border-radius:0;color:var(--ink);text-align:left}
+.ep-person-row:last-child{border-bottom:0}
+.ep-person-row .ep-person-name{min-width:0;overflow-wrap:anywhere;font-size:var(--ep-body-size);line-height:var(--ep-leading-body)}
+.ep-person-row .ep-icon{flex:none;color:var(--accent-link)}
 #easy-finish-recording{min-height:48px;font-weight:var(--ep-weight-bold);color:var(--accent)}
 .app[data-recording=true] .easy-header-actions #easy-sync-summary{display:none}
 .app[data-recording=true] .journal-day-head{padding-block:2px;margin-block:0}
@@ -1584,7 +1586,8 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
 
 /* 3.3.5 — one person menu, one calendar source, compact daily information. */
 .easy-page-subtitle:empty{display:none}
-.easy-person-picker [data-manage-people]{min-height:var(--ep-tap);width:100%;text-align:left;justify-content:flex-start;background:transparent;border:0;color:var(--accent-link);padding-inline:8px}
+.easy-person-picker [data-manage-people]{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:var(--ep-tap);width:100%;text-align:left;background:transparent;border:0;border-top:1px solid var(--ep-list-line);border-radius:0;color:var(--accent-link);padding-inline:4px}
+.easy-person-picker [data-manage-people] .ep-icon{flex:none}
 #health-person[hidden]{display:none!important}
 .health-metric[data-empty=true]{min-height:48px;padding-block:5px}
 
@@ -5017,16 +5020,17 @@ dialog.easy-login::backdrop{background:var(--overlay)}
       ySurface.style.transition = '';
       ySurface.style.transform = '';
       if (!locked || event.type==='pointercancel') return;
-      suppressClick = true;
-      setTimeout(() => { suppressClick = false; }, 60);
+      // The callback may activate a control through the same click path; suppress only the browser's own
+      // follow-up click from this touch, never the navigation this gesture just decided.
+      const threshold = Math.min(72, Math.max(40, target.clientWidth * 0.16));
+      const verticalThreshold = Math.min(88, Math.max(52, ySurface.clientHeight * 0.2));
+      const suppress=()=>{suppressClick = true;setTimeout(() => { suppressClick = false; }, 60);};
       if (locked === 'x') {
-        const threshold = Math.min(72, Math.max(40, target.clientWidth * 0.16));
         if(canHorizontal&&!canHorizontal(dx))return;
-        if (dx <= -threshold) onHorizontal(1);
-        else if (dx >= threshold) onHorizontal(-1);
+        if (dx <= -threshold) { onHorizontal(1); suppress(); }
+        else if (dx >= threshold) { onHorizontal(-1); suppress(); }
       } else if (locked === 'y') {
-        const threshold = Math.min(88, Math.max(52, ySurface.clientHeight * 0.2));
-        if (dy >= threshold) onVertical();
+        if (dy >= verticalThreshold) { onVertical(); suppress(); }
       }
     };
     window.addEventListener('pointerup', finishSwipe);
@@ -6649,8 +6653,9 @@ dialog.easy-login::backdrop{background:var(--overlay)}
       render();
       GymCatalog.animateSlide?.(get('plan-day-body'), delta);
     });
-    GymCatalog.attachSwipe?.(get('plan-week-strip'), {
-      canStart: event => !event.target.closest('a, input, select'),
+    // One owner for the whole day card: the weekday strip, the body and the move list page dates together.
+    GymCatalog.attachSwipe?.(get('plan-week-strip').closest('.plan-day-card'), {
+      canStart: event => !event.target.closest('a, input, select, textarea'),
       canHorizontal: dx => (dx < 0 && selectedWeekday < 7) || (dx > 0 && selectedWeekday > 1),
       onHorizontal: stepDay,
     });
@@ -7862,14 +7867,24 @@ dialog.easy-login::backdrop{background:var(--overlay)}
     peopleDialog.className='journal-picker easy-person-picker';
     peopleDialog.id='journal-person-switcher';
     peopleDialog.setAttribute('aria-label','切换训练人');
-    peopleDialog.innerHTML='<div class="journal-picker-head"><h2>训练人</h2><button type="button" class="ep-icon-button" data-close-people aria-label="关闭"><svg class="ep-icon" data-ep-icon="x" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg></button></div><div id="journal-person-list" class="easy-person-list"></div><button type="button" class="ep-text-action" data-manage-people>管理训练人</button>';
+    peopleDialog.innerHTML='<div class="journal-picker-head"><h2>切换训练人</h2><button type="button" class="ep-icon-button" data-close-people aria-label="关闭"><svg class="ep-icon" data-ep-icon="x" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg></button></div><div id="journal-person-list" class="easy-person-list"></div><button type="button" class="ep-person-manage" data-manage-people><span>管理训练人</span><svg class="ep-icon" data-ep-icon="chevron-right" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6" /></svg></button>';
     document.body.append(peopleDialog);
     let residentIds=[],recentPeople=[];try{const saved=readConvenience()['recent-people'];if(Array.isArray(saved))recentPeople=saved.filter(v=>typeof v==='string').slice(0,30);}catch{}
     function showPeople(){if(savingSet||savingSport||pendingCount)return;renderPeopleList();if(!peopleDialog.open)peopleDialog.showModal();}
     function renderPeopleList(){
       const list=get('person-list');list.replaceChildren();
       const profiles=activeProfiles();
-      for(const p of profiles){const button=rowButton(p.name,'choosePerson',p.id);button.setAttribute('aria-pressed',String(p.id===profileId));list.append(button);}
+      for(const p of profiles){
+        const button=document.createElement('button');
+        button.type='button';button.className='ep-person-row';button.dataset.choosePerson=p.id;
+        button.setAttribute('aria-pressed',String(p.id===profileId));
+        const identity=node('span','ep-person-identity');
+        identity.append(node('span','ep-profile-avatar',Array.from(p.name.trim())[0]||'我'),node('span','ep-person-name',p.name));
+        button.append(identity);
+        // A single check mark marks the current person; no large highlighted row.
+        if(p.id===profileId)button.append(window.EasyIcons.node('check','action'));
+        list.append(button);
+      }
     }
     peopleDialog.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-close-people'))peopleDialog.close();else if(b.hasAttribute('data-manage-people')){peopleDialog.close();get('manage-profiles').click();}else if(b.dataset.choosePerson&&(b.dataset.choosePerson===profileId||switchTrainingPerson(b.dataset.choosePerson)))peopleDialog.close();});
     // One interaction for the trainee entry: the avatar always opens the same list.
@@ -8636,7 +8651,7 @@ dialog.easy-login::backdrop{background:var(--overlay)}
       if(person())avatar.textContent=person().name;else window.EasyIcons.set(avatar,'plus');
       const personName=person()?.name||'未选择训练人';
       for(const id of ['easy-settings-person-current','easy-settings-person-home']){const target=document.getElementById(id);if(target)target.textContent=personName;}
-      avatar.setAttribute('aria-label','当前训练人 '+(person()?.name??'未选择')+'，点击快速切换，长按打开人员与设置');
+      avatar.setAttribute('aria-label','当前训练人 '+(person()?.name??'未选择')+'，点击切换训练人');
       if(peopleDialog.open)renderPeopleList();
       const activeIds=new Set(profiles.map(p=>p.id));
       residentIds=residentIds.filter(id=>activeIds.has(id));
@@ -12329,10 +12344,36 @@ dialog.easy-login::backdrop{background:var(--overlay)}
     picker.clearDay();
     setView(true,undefined,undefined,undefined,'log');
   });
-  const primaryIds=[...document.querySelectorAll('.view-switch > button')].map(b=>b.id);
-  const swipeOrder=()=>{const nav=currentNavigation();if(nav.training)return ['easy-training-today','view-plan'];return primaryIds;};
-  const swipeIndex=()=>{const nav=currentNavigation();if(nav.training)return nav.pane==='plan'?1:0;return primaryIds.indexOf(nav.selectedTab);};
-  GymCatalog.attachSwipe?.(document.querySelector('.main'),{surface:journal,canStart:e=>!journal.hidden&&document.querySelector('.app').dataset.recording!=='true'&&!GymJournal.writing()&&!document.querySelector('dialog[open]')&&!e.target.closest('button,a,summary,input,textarea,select,[contenteditable],.journal-calendar,.journal-history-day,.plan-week-strip,.health-date-line,.journal-trend-content,.measure-chart,.details-moves,.journal-entry,.journal-sport-entry')&&!document.activeElement?.matches('input,textarea,select,[contenteditable]'),canHorizontal:dx=>{const order=swipeOrder(),idx=swipeIndex(),next=idx+(dx<0?1:-1);return next>=0&&next<order.length;},onHorizontal:delta=>{const order=swipeOrder(),next=swipeIndex()+delta;if(next>=0&&next<order.length){byId(order[next]).click();GymCatalog.animateSlide?.(journal,delta);}}});
+  // One continuous page sequence for taps and swipes alike: 身体 ↔ 今日训练 ↔ 周计划 ↔ 数据.
+  const PAGE_ORDER=['view-recovery','easy-training-today','view-plan','view-data'];
+  // Surfaces that own their own horizontal gesture, plus the navigation bars themselves. The week-plan
+  // card pages its own dates; the header and the rest of the page stay a wide global navigation area.
+  const LOCAL_GESTURES='#map,.journal-calendar,.journal-history-day,.journal-card-head,.health-date-line,.journal-trend-content,.measure-chart,.plan-day-card,input,textarea,select,[contenteditable="true"]';
+  const NAV_BARS='.view-switch,.easy-training-tabs,.easy-header-actions';
+  function pageIndex(){
+    const nav=currentNavigation();
+    if(!nav.visible)return -1;
+    if(nav.pane==='recovery')return 0;
+    if(nav.pane==='log')return 1;
+    if(nav.pane==='plan')return 2;
+    if(['data','history','measurements','health'].includes(nav.pane))return 3;
+    return -1;
+  }
+  function gestureOwner(delta){
+    const index=pageIndex(),next=index+delta;
+    if(index<0||next<0||next>=PAGE_ORDER.length)return null;
+    return {kind:'page',delta};
+  }
+  GymCatalog.attachSwipe?.(document.querySelector('.app'),{
+    surface:journal,
+    canStart:e=>!journal.hidden&&document.querySelector('.app').dataset.recording!=='true'&&!GymJournal.writing()&&!document.querySelector('dialog[open]')&&!e.target.closest(LOCAL_GESTURES)&&!e.target.closest(NAV_BARS)&&!document.activeElement?.matches('input,textarea,select,[contenteditable]'),
+    canHorizontal:dx=>Boolean(gestureOwner(dx<0?1:-1)),
+    onHorizontal:delta=>{
+      const owner=gestureOwner(delta);if(!owner)return;
+      byId(PAGE_ORDER[pageIndex()+delta]).click();
+      GymCatalog.animateSlide?.(journal,delta);
+    }
+  });
   byId('view-plan').addEventListener('click',()=>{picker.clearDay();setView(true,undefined,undefined,undefined,'plan');});
   byId('view-data').addEventListener('click',()=>{if(activeView==='journal'&&GymJournal.navigationState().pane==='data')return;picker.clearDay();setView(true,undefined,undefined,undefined,'data');});
   byId('view-health').addEventListener('click',()=>{
@@ -12347,7 +12388,9 @@ dialog.easy-login::backdrop{background:var(--overlay)}
   let lastBack=0;const openedDialogs=[];
   function syncDialogs(){for(let i=openedDialogs.length-1;i>=0;i--)if(!openedDialogs[i].open)openedDialogs.splice(i,1);for(const d of document.querySelectorAll('dialog[open]'))if(!openedDialogs.includes(d))openedDialogs.push(d);}
   new MutationObserver(syncDialogs).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open'],childList:true});
-  window.EasyProBack=()=>{syncDialogs();if(GymJournal.writing())return true;const active=document.activeElement;if(active?.matches('input:not([type=checkbox]):not([type=radio]),textarea,[contenteditable=true]')){active.blur();lastBack=0;return true;}const top=openedDialogs.at(-1);if(top){if(typeof top.requestCloseSafely==='function')void top.requestCloseSafely();else top.close();lastBack=0;return true;}if(currentNavigation().recording){finishActiveRecording();return true;}if(journal.hidden&&picker.closeOverlay()){lastBack=0;return true;}if(journal.hidden){returnFromMap();return true;}if(GymJournal.navigationState().pane==='measurements'){GymJournal.returnFromMeasurements();lastBack=0;return true;}if(['recovery','history'].includes(GymJournal.navigationState().pane)){byId('view-data').click();lastBack=0;return true;}if(GymJournal.navigationState().pane!=='log'){byId('view-journal').click();lastBack=0;return true;}if(Date.now()-lastBack<1800)return false;lastBack=Date.now();const toast=document.createElement('div');toast.className='health-toast';toast.setAttribute('role','status');toast.textContent='再按一次退出';document.body.append(toast);setTimeout(()=>toast.remove(),1700);return true;};
+  // Back follows the page hierarchy: data details return to 数据, the week plan returns to 今日训练,
+  // and 身体/训练/数据 are independent first-level pages that only exit at the root.
+  window.EasyProBack=()=>{syncDialogs();if(GymJournal.writing())return true;const active=document.activeElement;if(active?.matches('input:not([type=checkbox]):not([type=radio]),textarea,[contenteditable=true]')){active.blur();lastBack=0;return true;}const top=openedDialogs.at(-1);if(top){if(typeof top.requestCloseSafely==='function')void top.requestCloseSafely();else top.close();lastBack=0;return true;}if(currentNavigation().recording){finishActiveRecording();return true;}if(journal.hidden&&picker.closeOverlay()){lastBack=0;return true;}if(journal.hidden){returnFromMap();return true;}const pane=GymJournal.navigationState().pane;if(pane==='measurements'){GymJournal.returnFromMeasurements();lastBack=0;return true;}if(pane==='history'||pane==='health'){byId('view-data').click();lastBack=0;return true;}if(pane==='plan'){byId('easy-training-today').click();lastBack=0;return true;}if(!['log','data','recovery'].includes(pane)){byId('view-journal').click();lastBack=0;return true;}if(Date.now()-lastBack<1800)return false;lastBack=Date.now();const toast=document.createElement('div');toast.className='health-toast';toast.setAttribute('role','status');toast.textContent='再按一次退出';document.body.append(toast);setTimeout(()=>toast.remove(),1700);return true;};
   document.addEventListener('backbutton',()=>{if(!window.EasyProBack())navigator.app?.exitApp?.();});
   function armBack(){try{if(!history.state?.epBackGuard)history.pushState({...history.state,epBackGuard:true},'',location.href);}catch{}}
   document.addEventListener('pointerdown',armBack,{once:true,capture:true});document.addEventListener('keydown',armBack,{once:true,capture:true});
