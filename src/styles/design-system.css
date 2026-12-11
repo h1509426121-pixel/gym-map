@@ -198,7 +198,7 @@ button { display: inline-block; width: auto; }
   box-shadow: none;
 }
 #journal-data-panel #journal-week-report { border-top: 1px solid var(--ep-list-line); }
-#journal-data-panel #ep-body-summary .ep-data-heading { font-weight:var(--ep-weight-role-action); }
+/* The body section keeps its section-heading weight: it is a heading, not a row label. */
 #journal-data-panel #ep-body-metrics { padding: 2px 0 8px; }
 #journal-data-panel #journal-open-history { border-bottom: 0; }
 
