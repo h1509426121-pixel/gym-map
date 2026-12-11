@@ -136,6 +136,9 @@ function start(){
     try{cache?.invalidate();}catch{}
     cache=null;window.EasyAccountCache=null;
   };
+  // Signing out must not leave this account's server mirror on the device. The cache refuses
+  // while unsynced work is pending, so nothing is ever lost by signing out.
+  const clearAccountCache=async()=>{try{await cache?.clearForLogout?.();}catch{}};
   let busy=false,switching=false,activating=false,changingPassword=false,skipped=false;
   let claimEpoch=-1,lastPhone='';
   const upgradePanel=$('easy-login-upgrade'),claim=$('easy-login-claim'),upgradeProfile=$('easy-login-upgrade-profile');
@@ -384,7 +387,7 @@ function start(){
       ui.password.value='';
       skipped=false;writeLocalMode(false);
       if(result.account?.must_change_password===true){
-        if(result.account.activation_expired===true){say('激活凭证已过期，请联系管理员获取新凭证。',true);await run(()=>session.logout({hasUnsyncedChanges:()=>false}));return;}
+        if(result.account.activation_expired===true){say('激活凭证已过期，请联系管理员获取新凭证。',true);await clearAccountCache();await run(()=>session.logout({hasUnsyncedChanges:()=>false}));return;}
         showActivation();
         return;
       }
@@ -424,6 +427,7 @@ function start(){
         }
         const phone=lastPhone||ui.phone.value.trim();
         await service.activate(next);
+        await clearAccountCache();
         try{await session.logout({hasUnsyncedChanges});}catch{}
         activating=false;
         ui.activate.reset();ui.activate.hidden=true;ui.form.hidden=false;
@@ -451,6 +455,7 @@ function start(){
   });
   card.out.addEventListener('click',()=>run(async()=>{
     // The verified session and view close; local records stay untouched.
+    await clearAccountCache();
     const pending=session.logout({hasUnsyncedChanges});
     render();
     await pending;
@@ -467,7 +472,7 @@ function start(){
   });
   // A rejected token must not leave the private view open on a dead session.
   window.addEventListener('easy-account-session-invalid',()=>{
-    void run(async()=>{const pending=session.logout({hasUnsyncedChanges:()=>false});render();await pending;})
+    void run(async()=>{await clearAccountCache();const pending=session.logout({hasUnsyncedChanges:()=>false});render();await pending;})
       .then(()=>{sayCard('登录已失效，请重新登录。',true);openLogin('login');say('登录已失效，请重新登录。',true);});
   });
 

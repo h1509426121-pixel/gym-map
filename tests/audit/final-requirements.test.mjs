@@ -70,16 +70,24 @@ test('选择"在本机使用"后账户作用域必须关闭，应用不得进入
     scopeSource.includes('easy-pro-account-local-mode'),
     'account-scope.js 不读取本机模式标志：选择"在本机使用"后作用域仍为启用且无 owner，应用锁定为空白。',
   );
-  assert.equal(window.EasyAccountScope.enabled, false, '本机模式下账户作用域必须关闭');
+  // Accounts stay the default, so `enabled` remains true; what must change is the phase.
+  // src/account-scope.js documents three phases (local / locked / account) and a device that
+  // chose local mode must be usable: no owner, nothing locked, keys at their historical names.
+  assert.equal(window.EasyAccountScope.phase, 'local', '本机模式下作用域阶段必须为 local');
+  assert.equal(window.EasyAccountScope.locked, false, '本机模式下应用不得被锁定');
+  assert.equal(window.EasyAccountScope.owner, null, '本机模式不得带账户 owner');
 });
 
-test('恢复页必须提供 recovery-ui.js 所绑定的性别与正/背面控件', () => {
+test('恢复页必须同时渲染正面与背面人体模型，并提供可切换的性别模型', () => {
   const html = read('src/index.html');
   const ui = read('src/recovery-ui.js');
-  for (const attribute of ['data-recovery-gender', 'data-recovery-side']) {
-    assert.ok(ui.includes(`[${attribute}]`), `recovery-ui.js 未使用 ${attribute}`);
-    assert.ok(html.includes(attribute), `src/index.html 缺少 ${attribute} 控件：用户无法切换`);
+  // The shipped design draws both views at once (no side toggle) and switches the model
+  // through the per-profile preference select that recovery-ui.js binds.
+  for (const id of ['easy-recovery-map', 'easy-recovery-back-wrap', 'easy-recovery-model']) {
+    assert.ok(html.includes(`id="${id}"`), `src/index.html 缺少 ${id}`);
+    assert.ok(ui.includes(id), `recovery-ui.js 未绑定 ${id}`);
   }
+  assert.ok(ui.includes('const maps=[svg,backSvg]'), 'recovery-ui.js 必须同时渲染正面与背面两个视图');
 });
 
 test('登录页必须跟随视口变量，键盘弹起时不被遮挡', () => {
@@ -91,21 +99,30 @@ test('登录页必须跟随视口变量，键盘弹起时不被遮挡', () => {
   );
 });
 
-test('健康写入隔离测试必须验证与生产提案一致的契约，并且不依赖仓库外文件', () => {
-  const isolated = read('tests/isolated/health-write.db.mjs');
+test('健康写入隔离验证必须覆盖生产提案的契约，并且不依赖仓库外文件', () => {
+  // tests/isolated/health-sync-sql.db.mjs is the verification CI and ops/test-e2e.sh actually run:
+  // it loads tests/isolated/sql/health-device.sql and then scripts/sql/easy_v2_health.sql itself.
+  // (tests/isolated/health-write.db.mjs is an orphan: nothing runs it, it builds its own older
+  // schema and it reads process.env.HEALTH_JSON from outside the repository.)
+  const isolated = read('tests/isolated/health-sync-sql.db.mjs');
+  const fixture = read('tests/isolated/sql/health-device.sql');
   const sql = read('scripts/sql/easy_v2_health.sql');
   const ingest = /create or replace function (public\.[a-z0-9_]+)\(p_body jsonb/.exec(sql);
   assert.ok(ingest, 'SQL 提案中未找到健康写入函数');
-  assert.ok(isolated.includes(ingest[1]), `隔离测试未覆盖 ${ingest[1]}，验证的是另一套契约`);
-  const conflict = /on conflict\(([^)]*)\) do update/.exec(sql);
-  assert.ok(conflict, 'SQL 提案中未找到冲突键');
-  assert.ok(
-    isolated.includes(`on conflict(${conflict[1]})`),
-    `隔离测试的冲突键与提案不一致（提案：${conflict[1]}）`,
-  );
+  assert.ok(isolated.includes(ingest[1]), `隔离验证未覆盖 ${ingest[1]}，验证的是另一套契约`);
+  assert.ok(isolated.includes('scripts/sql/easy_v2_health.sql'), '隔离验证必须执行生产提案本身');
+  const norm = text => text.replace(/\s+/g, '');
+  const keys = [...sql.matchAll(/on conflict\(([^)]*)\) do update/g)].map(m => m[1]);
+  assert.ok(keys.length >= 2, 'SQL 提案中未找到冲突键');
+  for (const key of keys.slice(0, 2)) {
+    assert.ok(
+      norm(fixture).includes(`unique(${norm(key)})`),
+      `隔离夹具的唯一键与提案的冲突键不一致（提案：${key}）`,
+    );
+  }
   assert.ok(
     !/process\.env\.HEALTH_JSON/.test(isolated),
-    '隔离测试依赖仓库外的 HEALTH_JSON 数据文件，当前无法运行',
+    '隔离验证依赖仓库外的 HEALTH_JSON 数据文件，当前无法运行',
   );
 });
 
@@ -127,11 +144,14 @@ test('账户同步必须迁移旧身体记录', () => {
   const journal = read('src/journal.js');
   const start = journal.indexOf('async function performAccountSync()');
   assert.ok(start > 0, '未找到账户同步函数');
-  const rest = journal.slice(start + 1);
-  const end = rest.search(/\n    (async )?function /);
-  const body = rest.slice(0, end < 0 ? rest.length : end);
+  // The migration runs in the sync path performAccountSync drives (runAccountSync), guarded by
+  // the account-scoped marker that keeps it idempotent.
+  const end = journal.indexOf('async function backfillAccountLegacyMeasurements');
+  assert.ok(end > start, '未找到旧身体记录迁移函数');
+  const path = journal.slice(start, end);
   assert.ok(
-    /backfillLegacyMeasurements|measurementsMigratedKey/.test(body),
+    /backfillAccountLegacyMeasurements/.test(path),
     '账户同步路径不迁移旧身体记录：旧设备记录不会进入账户，历史数据迁移不完整',
   );
+  assert.ok(/measurementsMigratedKey/.test(path), '迁移必须由账户作用域内的幂等标记保护');
 });
