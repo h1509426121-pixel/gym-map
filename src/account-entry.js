@@ -53,6 +53,36 @@ function mountLogin(dialog){
   return {dialog,phone,password,reveal,form,submit,activate,activateSubmit,newPassword,confirmPassword,status,local,title};
 }
 
+// Stable UI-facing facade for sync conflicts. It contains no DOM and no auth
+// logic; it only forwards to the owner-scoped cache API. TRAE owns presentation.
+function mountSyncConflictApi(getCache){
+  const listeners=new Set();
+  const facade={
+    list:async()=>{const c=getCache();if(!c)return [];return c.conflictList();},
+    get:async id=>{const c=getCache();if(!c)throw Object.assign(new Error('SESSION_CHANGED'),{code:'SESSION_CHANGED'});return c.conflictDetail(id);},
+    getLocalSnapshot:async id=>{const c=getCache();if(!c)throw Object.assign(new Error('SESSION_CHANGED'),{code:'SESSION_CHANGED'});return c.conflictSnapshots(id).local;},
+    getServerSnapshot:async id=>{const c=getCache();if(!c)throw Object.assign(new Error('SESSION_CHANGED'),{code:'SESSION_CHANGED'});return c.conflictSnapshots(id).server;},
+    refresh:async id=>{const c=getCache();if(!c)throw Object.assign(new Error('SESSION_CHANGED'),{code:'SESSION_CHANGED'});return c.conflictRefresh(id);},
+    resolve:async(id,choice)=>{
+      const c=getCache();if(!c)throw Object.assign(new Error('SESSION_CHANGED'),{code:'SESSION_CHANGED'});
+      const result=await c.conflictResolve(id,choice);
+      try{window.EasyJournalConflictSettlement?.(id,choice);}catch{}
+      return result;
+    },
+    clearResolved:async()=>{const c=getCache();if(!c)return 0;return c.conflictClearResolved();},
+    subscribe(listener){
+      if(typeof listener!=='function')return()=>{};
+      listeners.add(listener);
+      return()=>listeners.delete(listener);
+    }
+  };
+  window.EasySyncConflicts=facade;
+  window.addEventListener('easy-sync-conflict',event=>{
+    for(const listener of listeners){try{listener(event.detail);}catch{}}
+  });
+  return facade;
+}
+
 function start(){
   if(!accountGateEnabled({search:location.search,storage:localStorage}))return;
   const upgradePilot=new URLSearchParams(location.search).get('epupgrade')==='1';
@@ -67,6 +97,7 @@ function start(){
   const session=createAccountSession({service,storage:localStorage,registry:storageRegistry,createScope:createAccountScopedStorage});
   const transport=createPinnedAccountTransport({url:SUPABASE_URL,publishableKey:SUPABASE_PUBLISHABLE_KEY,auth:client.auth});
   let cache=null;
+  mountSyncConflictApi(()=>cache);
   const openCache=owner=>{
     if(cache?.owner===owner)return;
     closeCache();

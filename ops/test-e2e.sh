@@ -27,3 +27,4 @@ fi
 
 node tests/isolated/account-entry.browser.mjs
 node tests/isolated/account-e2e.browser.mjs
+node tests/isolated/sync-scenarios.browser.mjs

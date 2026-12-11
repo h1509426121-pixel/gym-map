@@ -340,24 +340,30 @@ try{
       localStorage.setItem(key,JSON.stringify(data));
     },{key:scopedKey(A),id:target.item_id});
     await page.evaluate(()=>window.dispatchEvent(new Event('online')));
-    const both=await waitFor(()=>{
-      const sets=serverSets(A);
-      return sets.some(r=>r.item_id===target.item_id&&r.payload.weight===35)&&sets.some(r=>r.item_id!==target.item_id&&r.payload.weight===32);
+    // Conflicts now require explicit user confirmation. Both versions are
+    // persisted in the conflict record; nothing is auto-copied or overwritten.
+    const raised=await waitFor(async()=>{
+      const list=await page.evaluate(()=>window.EasySyncConflicts?.list?.()??[]);
+      return list.some(c=>c.item_id===target.item_id&&c.status==='open');
     },20000);
-    const conflictDebug=both?'':JSON.stringify(await page.evaluate(owner=>{
+    const conflict=raised?await page.evaluate(id=>window.EasySyncConflicts.get(id),JSON.stringify(['set',target.item_id])):null;
+    const conflictDebug=raised?'':JSON.stringify(await page.evaluate(()=>window.__easyAccountSyncError??null));
+    check('conflict keeps both server and local versions',Boolean(conflict&&conflict.local.payload.weight===32&&conflict.server.payload.weight===35),conflictDebug);
+    const paused=await page.evaluate(({id,owner})=>{
       const c=JSON.parse(localStorage.getItem('easy-pro-account-v2:'+owner)||'null');
-      const d=JSON.parse(localStorage.getItem('easy-pro-account-scope:'+owner+':gym-map-training-v1')||'null');
-      return {
-        pending:Object.values(c?.pending??{}).map(o=>({id:o.item_id,weight:o.payload?.weight,expected:o.expected_seq,attempted:o.attempted})),
-        rows:Object.values(c?.rows??{}).filter(r=>r.kind==='set').map(r=>[r.item_id,r.payload?.weight,r.seq]),
-        outbox:Object.keys(d?._syncOutbox??{}),
-        local:d?.sets?.filter(s=>s.weight===32||s.weight===35).map(s=>[s.id,s.weight]),
-        syncError:window.__easyAccountSyncError??null
-      };
-    },A.id.toLowerCase()));
-    check('conflict keeps both server and local versions',both,conflictDebug);
-    const localBoth=await page.evaluate(key=>{const d=JSON.parse(localStorage.getItem(key));return d.sets.filter(s=>s.weight===35||s.weight===32).map(s=>s.weight).sort();},scopedKey(A));
-    check('conflict copies are both present locally',same(localBoth,[32,35]),JSON.stringify(localBoth));
+      const op=c?.pending?.[id];
+      return Boolean(op?.conflicted)&&op.payload?.weight===32;
+    },{id:JSON.stringify(['set',target.item_id]),owner:A.id.toLowerCase()});
+    check('conflict pauses its operation without auto-copying to server',paused);
+    const resolved=await page.evaluate(async id=>{
+      const first=await window.EasySyncConflicts.resolve(id,'keep_both');
+      const again=await window.EasySyncConflicts.resolve(id,'keep_both');
+      return {choice:first.conflict.resolution?.choice,status:again.conflict.status,
+        sameId:first.conflict.resolution?.result_item_id===again.conflict.resolution?.result_item_id};
+    },JSON.stringify(['set',target.item_id]));
+    check('explicit keep_both resolution is idempotent',resolved.choice==='keep_both'&&resolved.status==='resolved'&&resolved.sameId,JSON.stringify(resolved));
+    const localCopy=await waitFor(()=>serverSets(A).some(r=>r.payload.weight===32&&r.item_id!==target.item_id),20000);
+    check('user-confirmed keep_both creates the second version',localCopy);
   }else check('conflict keeps both server and local versions',false,'target set missing');
 
   const backup=await page.evaluate(({owner,version})=>{
