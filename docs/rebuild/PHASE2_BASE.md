@@ -15,7 +15,7 @@
 | 底座依赖安装 | `app/frontend: npm ci` → 257 包，成功 |
 | 底座生产构建 | `npm run build` → **✓ built in 6.00s**，`dist` 44 MB |
 | 底座真实运行 | `vite preview` 本地服务：`/` HTTP 200（12816 B）、主包 `/assets/index-*.js` HTTP 200（612686 B）、`/manifest.webmanifest` HTTP 200；验证后已停止服务 |
-| 上游全量单测（克隆副本中） | `vitest run` 启动后持续运行中（openGym 前端测试规模很大），结果待追加 |
+| 上游全量单测（克隆副本中） | `vitest run`：**961/962 个测试文件通过，10895 通过 / 5 失败**，耗时 794 s。失败全部在 `src/views/settings-pages.test.jsx`（“the search lands on a row › … every row on a page is in the search”，5 个变体）。**本次未修改任何 openGym 源码**，该失败是上游基线现状，需在阶段二收尾时定位（环境相关或上游真实缺陷） |
 
 ## 2. 与上游的差异（当前）
 
@@ -24,7 +24,7 @@
 
 ## 3. 阶段二剩余事项
 
-1. 上游全量单测结果归档（通过/失败明细）。
+1. 定位 `src/views/settings-pages.test.jsx` 的 5 个失败（设置搜索「每页每一行都在搜索结果中」）：确认是本机环境（时区/语言/无头浏览器）导致，还是上游真实缺陷；若是后者，决定是吸收上游修复还是在新底座中改写该行为。
 2. 底座瘦身（阶段三开始时执行，并各自单独提交）：
    - 移除 AI 教练（`api/coach/core` + `lib/coach-local.js` 等）与其对拍测试；
    - 移除社区共享库、赛季主题、排行榜/挑战等与 Easy Pro 定位无关的模块；
