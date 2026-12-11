@@ -133,6 +133,8 @@ async function openLegacyDevice(timezoneId){
       movements:[],sets:[],activities:[],sports:[],bodyStats:[],plans:[],correctionBackups:[]}));
     localStorage.setItem('easypro_health_owner_v1','person-1');
     localStorage.setItem('easypro_health_sync_code_v1','x'.repeat(24));
+    // This suite measures device provenance, not the first-launch login page.
+    localStorage.setItem('easy-pro-account-local-mode','1');
   });
   await context.route('**/*',routeFixture);
   const page=await context.newPage();

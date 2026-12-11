@@ -48,7 +48,7 @@ try{
       const context=await browser.newContext({viewport:{width,height},serviceWorkers:'block'});
       // No browser test may reach the live data service: only the fixture origin continues.
       await context.route('**/*',route=>{const url=new URL(route.request().url());if(url.origin===ORIGIN)return route.continue();return route.abort();});
-      await context.addInitScript(t=>localStorage.setItem('easy-pro-theme',t),theme);
+      await context.addInitScript(t=>{localStorage.setItem('easy-pro-theme',t);localStorage.setItem('easy-pro-account-local-mode','1');},theme);
       const page=await context.newPage();
       await page.goto(ORIGIN+'/');
       await page.locator('#view-journal').waitFor({state:'visible',timeout:15000});
@@ -103,7 +103,7 @@ try{
   for(const scheme of ['light','dark']){
     const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',colorScheme:scheme});
     await context.route('**/*',route=>{const url=new URL(route.request().url());if(url.origin===ORIGIN)return route.continue();return route.abort();});
-    await context.addInitScript(()=>localStorage.setItem('easy-pro-theme','system'));
+    await context.addInitScript(()=>{localStorage.setItem('easy-pro-theme','system');localStorage.setItem('easy-pro-account-local-mode','1');});
     const page=await context.newPage();
     await page.goto(ORIGIN+'/');
     await page.locator('#view-journal').waitFor({state:'visible',timeout:15000});
