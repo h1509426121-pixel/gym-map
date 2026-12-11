@@ -816,7 +816,6 @@ h1{ margin: 0;;; }
 .journal-save-feedback:has(.journal-feedback:empty):has(button[hidden]) { display: none; }
 .journal-completed { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
 .journal-history-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 11px; }
-.journal-history-filters:has(#journal-history-date[hidden]) { grid-template-columns: 1fr; }
 #journal-history-movement { grid-column: 1 / -1; }
 #journal-empty-log { padding: 18px 13px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--ep-action-radius); }
 .journal-picker {
@@ -1074,15 +1073,6 @@ h1{ margin: 0;;; }
 .plan-day-card{min-width:0}
 #plan-edit-day{min-height:var(--ep-tap);background:transparent;border:0;color:var(--accent-link);padding-inline:8px}
 .plan-day-note { font-size:var(--ep-role-action-size); line-height:var(--ep-leading-role-body); color: var(--text-secondary); margin-bottom: 8px; }
-.plan-day-progress {
-  margin-bottom: 9px;
-  padding: 7px 10px;
-  border-radius: 9px;
-  background: #eaf7f0;
-  color: #196b4b;
-  font-size:var(--ep-role-meta-size);
-  font-weight:var(--ep-weight-role-section);
-}
 .plan-moves-list { display:grid; gap:0; }
 .plan-move-item {
   display: flex;
@@ -1586,7 +1576,7 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
 }
 .ep-visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important;border:0!important}
 .easy-sync-summary[data-state="synced"]{display:none!important}
-#easy-offline-label,.health-quick-nav[hidden],#health-activity-today[hidden],#health-copy-meals[hidden],#health-log[hidden],#health-sleep-form[hidden],#plan-insight[hidden],#plan-map-category[hidden]{display:none!important}
+#easy-offline-label,.health-quick-nav[hidden],#health-activity-today[hidden],#health-copy-meals[hidden],#health-log[hidden],#health-sleep-form[hidden],#plan-insight[hidden]{display:none!important}
 #health-sleep-card>details:has(#health-sleep-form){display:none!important}
 #health-settings label[hidden]{display:none!important}
 .plan-banner-head{align-items:center}
@@ -1648,9 +1638,6 @@ input,select,textarea{max-width:100%}
 @media (max-width:360px){
   .easy-header-actions{gap:0}
   .easy-person-avatar{max-width:100px}
-}
-@media (prefers-reduced-motion:reduce){
-  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}
 }
 .easy-person-avatar,.app>.view-switch button[aria-pressed=true]{background:var(--accent-primary);color:var(--accent-on-primary)}
 .journal-card,.journal-plan-banner{padding:12px;gap:8px}
@@ -1802,7 +1789,7 @@ button:active:not(:disabled){transform:scale(.98)}
 #journal-inactive-profiles{border-top:1px solid var(--border-strong);margin-block:8px}.journal-picker::backdrop,.easy-app-settings::backdrop{background:var(--overlay)}
 #journal-profile-template[hidden],#easy-theme[hidden]{display:none!important}.easy-pref-row:has(.ep-choice-group){grid-template-columns:1fr}.easy-pref-row:has(#easy-haptic){grid-template-columns:1fr auto}#easy-haptic,#easy-delight{appearance:none;position:relative;width:42px;height:26px;min-height:26px;border:1px solid var(--control-border);border-radius:20px;background:var(--soft);margin:0;cursor:pointer}#easy-haptic:checked,#easy-delight:checked{background:var(--accent-primary);border-color:var(--accent-primary)}#easy-haptic::after,#easy-delight::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--ink)}#easy-haptic:checked::after,#easy-delight:checked::after{left:19px;background:var(--accent-on-primary)}#easy-haptic:disabled{opacity:.5}
 /* The segmented pill was never enabled; its classes and helper are gone. */
-.ep-plan-check,#plan-day-progress[data-complete=true]{color:var(--color-success)}
+.ep-plan-check{color:var(--color-success)}
 .ep-plan-check{font-size:var(--ep-role-meta-size);white-space:nowrap;font-weight:var(--ep-weight-role-section)}.ep-plan-count{font-size:var(--ep-role-meta-size);color:var(--muted);display:block} .plan-move-item[data-complete=true]{grid-template-columns:minmax(0,1fr) auto}.plan-move-item[data-complete=true] .plan-move-btns{grid-column:1/-1;justify-content:flex-end}.plan-move-item .plan-move-info{min-width:0}.plan-move-btns{flex-wrap:wrap}.plan-record-action{min-height:44px}
 progress::-webkit-progress-value{transition:width var(--ep-normal) var(--ep-ease)}progress::-moz-progress-bar{transition:width var(--ep-normal) var(--ep-ease)}
 /* Today's progress uses one JS animation; no second CSS interpolator. */
@@ -2480,9 +2467,6 @@ dialog.easy-login::backdrop{background:var(--overlay)}
 #ep-body-metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 #ep-body-health-metrics{border-top:1px solid var(--ep-list-line);margin-top:8px;padding-top:10px;gap:8px}
 #ep-body-health-metrics[hidden]{display:none}
-#ep-recovery-summary h3{margin:0 0 4px}
-#ep-recovery-label{margin:0}
-.ep-recovery-trigger{min-height:44px;white-space:nowrap}
 .easy-recovery-map-wrap{height:clamp(255px,73vw,320px);gap:4px}
 .easy-recovery-detail{margin:4px 0 12px;padding:12px;background:transparent;border-top:1px solid var(--ep-list-line);border-radius:0}
 .easy-recovery-scroll{padding-bottom:max(20px,env(safe-area-inset-bottom))}
@@ -2501,9 +2485,6 @@ dialog.easy-login::backdrop{background:var(--overlay)}
 .journal-history-topbar button{flex:none;min-height:44px;padding-inline:0;color:var(--accent-link)}
 #journal-data-panel #journal-week-report{margin:0 0 10px}
 #journal-data-panel #journal-week-report[open]>summary{margin-bottom:8px}
-#ep-recovery-summary{display:flex;align-items:center;justify-content:space-between;gap:12px}
-#ep-recovery-summary>div{min-width:0}
-#ep-recovery-summary .ep-recovery-trigger{flex:none}
 .journal-open-history{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:60px;padding:8px 0;border:0;border-top:1px solid var(--ep-list-line);border-radius:0;background:transparent;color:var(--ink);text-align:left}
 .journal-open-history>span:first-child{display:grid;gap:3px}
 /* Row titles take the list-title role from the role block. */
