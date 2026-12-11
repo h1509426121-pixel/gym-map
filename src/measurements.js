@@ -910,19 +910,26 @@
       try{if(profileId)manual=read().filter(row=>row.profileId===profileId&&GymRecordCore.validDate(row.day));}catch{}
       const latest=GymRecordCore.latestBodyMetrics(manual,device,profileId,localDate);
       bodyBox.replaceChildren();sleepBox.replaceChildren();
-      const metric=(box,label,value,detail)=>{
+      const metric=(box,label,value,source,when)=>{
         const item=node('div','ep-data-metric');
         item.append(node('span','journal-history-meta',label),node('strong',null,value));
-        if(detail)item.append(node('small','journal-history-meta',detail));
+        if(source){
+          // Source and date stay whole; the only wrap point is the space between them.
+          const meta=node('small','journal-history-meta');
+          meta.append(node('span','ep-nowrap',source+(when?' ·':'')));
+          if(when){meta.append(' ');meta.append(node('span','ep-nowrap',when));}
+          item.append(meta);
+        }
         box.append(item);
       };
       const bodyFields=[...fields,{key:'muscleMass',label:'肌肉量',unit:'kg'},{key:'fatMass',label:'脂肪量',unit:'kg'}];
       for(const {key,label,unit,group} of bodyFields){
         const hit=latest[key];
         if(!hit&&group!=='body')continue;
-        const detail=hit?.source==='device'?'小米体脂秤 · '+healthTimeLabel(hit.measuredAt):
-          hit?'手动记录 · '+dateLabel(hit.day):'';
-        metric(bodyBox,label,hit?window.EasyPresentation.quantity(hit.value,unit):'未记录',detail);
+        // The date never breaks mid-token; the separator is the only wrap point.
+        const source=hit?.source==='device'?'小米体脂秤':hit?'手动记录':'';
+        const when=hit?.source==='device'?healthTimeLabel(hit.measuredAt):hit?dateLabel(hit.day):'';
+        metric(bodyBox,label,hit?window.EasyPresentation.quantity(hit.value,unit):'未记录',source,when);
       }
       const weightSource=latest.weight?.source;
       drawOverviewTrend(weightSource==='manual'?manual:weightSource==='device'?device:[],weightSource);

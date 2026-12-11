@@ -248,6 +248,7 @@ button { display: inline-block; width: auto; }
 .ep-row-chevron, details > summary::after { transition: transform var(--ep-duration-state) var(--ep-ease-standard); }
 
 /* ---------- 8. Accessibility and motion ---------- */
+.ep-nowrap { white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) {
   .app > .view-switch button, .easy-recovery-muscle { transition: none; }
 }

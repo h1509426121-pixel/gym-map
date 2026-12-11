@@ -62,6 +62,8 @@ function startLocalEntry(){
   const readLocalMode=()=>{try{return localStorage.getItem('easy-pro-account-local-mode')==='1';}catch{return false;}};
   const writeLocalMode=on=>{try{if(on)localStorage.setItem('easy-pro-account-local-mode','1');else localStorage.removeItem('easy-pro-account-local-mode');}catch{}};
   const say=(message,error=false)=>{ui.status.textContent=message;ui.status.dataset.state=message?(error?'error':'success'):'';};
+  const note=loginDialog.querySelector('.easy-login-note');
+  if(note)note.textContent='本机模式的数据只保存在这台设备。';
   ui.local.textContent='继续本机使用';
   ui.form.addEventListener('submit',event=>{event.preventDefault();say('账户登录尚未开放，请继续本机使用。',true);});
   ui.local.addEventListener('click',()=>{writeLocalMode(true);say('');if(loginDialog.open)loginDialog.close();});
@@ -69,7 +71,8 @@ function startLocalEntry(){
   loginDialog.addEventListener('cancel',event=>event.preventDefault());
   if(readLocalMode())return;
   if(!loginDialog.open)loginDialog.showModal();
-  say('账户登录尚未开放，可继续本机使用。');
+  // A neutral notice, not a success state: sign-in is simply not open yet.
+  ui.status.textContent='账户登录尚未开放，可继续本机使用。';ui.status.dataset.state='';
   window.EasyViewport?.schedule();
 }
 
