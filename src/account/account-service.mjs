@@ -76,7 +76,7 @@ export function createAccountService(client){
     // are handled by the host; no async Auth calls inside the Auth callback.
     subscribe:handler=>client.auth.onAuthStateChange((event,session)=>{
       if(event==='SIGNED_OUT')epoch++;
-      handler(event,session?.user?.id??null);
+      handler(event,session?.user?.id??null,session?.expires_at??null);
     }).data.subscription,
   });
 }

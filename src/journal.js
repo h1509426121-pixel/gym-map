@@ -973,31 +973,36 @@
     }
 
     function persist(change, errorTarget = controls.feedback, exactOps = null) {
+      const startedEpoch = window.EasyAccountScope?.epoch ?? 0;
+      const scopeKey = scoped(storageKey);
+      const stale = () => window.EasyAccountScope?.stale(startedEpoch);
       const run = async () => {
+        if (stale()) return false;
         pendingCount++;
         controls['save-set'].disabled = true;
         let diffOps = [];
         const write = () => {
+          if (stale()) throw new JournalError('账户已切换，本次保存已取消。');
           if (accountLocked()) throw new JournalError('请先登录账户后再记录。');
-          const startedEpoch = window.EasyAccountScope?.epoch ?? 0;
           const next = readData(aliases);
           const before = exactOps ? null : snapshotItems(next);
           change(next);
           diffOps = exactOps ? exactOps() : diffSnapshots(before, snapshotItems(next));
           // An account switch during this transaction must not write into the new scope.
-          if (window.EasyAccountScope?.stale(startedEpoch)) throw new JournalError('账户已切换，本次保存已取消。');
+          if (stale()) throw new JournalError('账户已切换，本次保存已取消。');
           commitLocal(next, diffOps);
           data = next;
           mirrorMeasurements(next, diffOps.some(op => op.kind === 'activity' && String(op.item_id).startsWith('body:')));
           try{updateSyncUi();}catch{window.dispatchEvent(new Event('easy-storage-warning'));}
         };
         try {
-          if (navigator.locks?.request) await navigator.locks.request(scoped(storageKey), write);
+          if (navigator.locks?.request) await navigator.locks.request(scopeKey, write);
           else write();
+          if (stale()) return false;
           if (diffOps.length) void syncNow();
           return true;
         } catch (error) {
-          feedback(error instanceof JournalError ? error.message : '未能保存。请检查浏览器存储设置后重试。', true, errorTarget);
+          if (!stale()) feedback(error instanceof JournalError ? error.message : '未能保存。请检查浏览器存储设置后重试。', true, errorTarget);
           return false;
         } finally {
           pendingCount--;
@@ -2270,9 +2275,15 @@
       if (!cache || !owner || cache.owner !== owner) throw new JournalError('账户同步尚未就绪，请重新登录。');
       return cache;
     }
-    function withStorageLock(run) {
-      if (navigator.locks?.request) return navigator.locks.request(scoped(storageKey), run);
-      return Promise.resolve().then(run);
+    function requireCurrentCache(cache) {
+      if (cache !== window.EasyAccountCache || cache.owner !== window.EasyAccountScope?.owner)
+        throw new JournalError('账户已切换，本次同步已取消。');
+    }
+    function withStorageLock(cache,run) {
+      const guard = () => { requireCurrentCache(cache); return run(); };
+      const key = window.EasyAccountScope.keyFor(cache.owner,storageKey);
+      if (navigator.locks?.request) return navigator.locks.request(key,guard);
+      return Promise.resolve().then(guard);
     }
     async function stageAccountOutbox(cache) {
       const outbox = readSyncQueue(), drop = [];
@@ -2288,13 +2299,12 @@
           throw error;
         }
       }
-      if (drop.length) await removeOutboxKeys(drop);
+      if (drop.length) await removeOutboxKeys(cache,drop);
     }
-    async function removeOutboxKeys(keys, replacement = null) {
-      await withStorageLock(() => {
+    async function removeOutboxKeys(cache,keys) {
+      await withStorageLock(cache,() => {
         const next = readData(aliases), queue = readSyncQueue(next);
         for (const key of keys) delete queue[key];
-        if (replacement) queue[replacement.key] = { ...replacement.op, ver: newId() };
         commitLocal(next, [], queue);
         data = next;
       });
@@ -2303,7 +2313,7 @@
       const after = new Set(await cache.pendingKeys());
       const acked = [...before].filter(key => !after.has(key));
       if (!acked.length) return;
-      await withStorageLock(() => {
+      await withStorageLock(cache,() => {
         const next = readData(aliases), queue = readSyncQueue(next);
         for (const key of acked) {
           const op = queue[key];
@@ -2319,16 +2329,15 @@
       const pending = new Set(Object.keys(state.pending).map(key => { const [kind, itemId] = JSON.parse(key); return itemKey(kind, itemId); }));
       const rows = Object.values(state.rows);
       let changed = false, bodyChanged = false;
-      await withStorageLock(() => {
-        const startedEpoch = window.EasyAccountScope?.epoch ?? 0;
+      await withStorageLock(cache,() => {
         const next = readData(aliases), queue = readSyncQueue(next);
         const skip = new Set([...Object.keys(queue), ...pending]);
         changed = applyItemsToData(next, rows, skip);
         bodyChanged = changed && rows.some(row => !skip.has(itemKey(row.kind, row.item_id)) && row.kind === 'activity' && (String(row.item_id).startsWith('body:') || row.payload?.entryType === 'body'));
         if (changed) { commitLocal(next, [], queue); data = next; }
-        if (window.EasyAccountScope?.stale(startedEpoch)) throw new JournalError('账户已切换，本次同步已取消。');
         localStorage.setItem(scoped(syncConfig.seqKey), String(state.cursor));
       });
+      requireCurrentCache(cache);
       if (changed) {
         // The account profile may arrive with the first pull; adopt it without
         // overriding a deliberate in-session choice for the same owner.
@@ -2352,8 +2361,8 @@
       }
       return null;
     }
-    async function renameLocalItem(kind, oldId, copy) {
-      await withStorageLock(() => {
+    async function renameLocalItem(cache,kind,oldId,copy) {
+      await withStorageLock(cache,() => {
         const next = readData(aliases);
         if (kind === 'set') { const row = next.sets.find(x => x.id === oldId); if (row) row.id = copy.item_id; }
         else if (kind === 'backup') { const row = next.correctionBackups.find(x => backupItemId(x) === oldId); if (row) row.id = copy.item_id; }
@@ -2384,7 +2393,7 @@
         if (!copy) return false;
         await cache.stage({ kind: op.kind, item_id: copy.item_id, deleted: false, payload: copy.payload });
         await cache.discard(op.kind, op.item_id);
-        await renameLocalItem(op.kind, op.item_id, copy);
+        await renameLocalItem(cache,op.kind,op.item_id,copy);
         resolved = true;
       }
       return resolved;
@@ -2471,7 +2480,10 @@
         }catch(error){
           if(window.EasyAccountScope.stale(started))return;
           window.__easyAccountSyncError={code:error?.code??'',name:error?.name??'',message:String(error?.message??'').slice(0,120)};
-          if(error?.code==='SESSION_REQUIRED'||error?.code==='SESSION_CHANGED')window.dispatchEvent(new Event('easy-account-session-invalid'));
+          if(error?.code==='SESSION_REQUIRED'||error?.code==='SESSION_CHANGED'){
+            window.dispatchEvent(new Event('easy-account-session-invalid'));
+            return;
+          }
           syncErrors=[syncError('账户同步',error)];syncState='error';syncFailures++;nextSyncAt=Date.now()+Math.min(300000,15000*2**Math.min(syncFailures,5));
         }
         updateSyncUi();return;
@@ -2722,6 +2734,12 @@
       },
       finishRecording,
       openPane,
+      deviceHealthStatus:measurements.deviceStatus,
+      openDeviceMeasurements(){
+        if (!measurements.deviceStatus().visible || !openPane('measurements')) return false;
+        measurements.openPreferred();
+        return true;
+      },
       venueState(){return {id:venueId(),venues:venueList()};},
       selectVenue(id){return setVenue(id);},
       addVenue(name){return setVenue(newId(),name);},
@@ -2771,6 +2789,8 @@
     open(record, moveId, recordDay) { journal?.open(record, moveId, recordDay); },
     finishRecording(){return journal?.finishRecording()??false;},
     openPane(pane){return journal?.openPane(pane)??false;},
+    deviceHealthStatus(){return journal?.deviceHealthStatus()??null;},
+    openDeviceMeasurements(){return journal?.openDeviceMeasurements()??false;},
     venueState(){return journal?.venueState()??{id:'',venues:[]};},
     selectVenue(id){return journal?.selectVenue(id)??false;},
     addVenue(name){return journal?.addVenue(name)??false;},

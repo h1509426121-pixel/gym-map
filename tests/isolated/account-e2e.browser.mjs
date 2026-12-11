@@ -6,6 +6,7 @@
 //   node tests/isolated/account-e2e.browser.mjs
 import {chromium} from 'playwright';
 import {spawn} from 'node:child_process';
+import {choosePerson} from '../ui-driver.mjs';
 
 const PORT=8792;
 const ORIGIN=`http://127.0.0.1:${PORT}`;
@@ -15,6 +16,9 @@ const B={id:UUID(2),phone:'+8613800000002',password:'bravo-password-2',name:'乙
 const ACCOUNTS=[A,B];
 const SERVER_KEY='easy-pro-account-scope:';
 const TRAINING='gym-map-training-v1';
+const DEVICE_OWNER=UUID(7);
+const DEVICE_CACHE='easypro_health_device_snapshot_v1';
+const OTHER_PROFILE='fixture-secondary';
 const canon=v=>Array.isArray(v)?v.map(canon):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canon(v[k])])):v;
 const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));
 
@@ -23,6 +27,7 @@ const seqs=new Map(ACCOUNTS.map(a=>[a.id,0]));
 const tokens=new Map();
 let tokenSerial=0;
 let rejectRpc=false;
+let healthReply='data',holdHealth=false,releaseHealth=null,legacyCalls=0;
 const userOf=token=>tokens.get(token)??null;
 const authOf=req=>{
   const value=req.headers()['authorization']??'';
@@ -36,6 +41,7 @@ for(const account of ACCOUNTS){
   seed(account,'profile',account.legacy,{id:account.legacy,name:account.name,updatedAt:`seed-${account.name}`});
   seed(account,'set',`history-${account.id}`,{id:`history-${account.id}`,profileId:account.legacy,day:'2026-12-01',movementId:'preset:bench-press',movementName:'平板杠铃卧推',mode:'total',weight:20,reps:10,updatedAt:`seed-${account.id}`});
 }
+seed(A,'profile',OTHER_PROFILE,{id:OTHER_PROFILE,name:'测试训练人',updatedAt:'fixture'});
 
 function json(route,status,body){
   return route.fulfill({status,contentType:'application/json',headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'},body:JSON.stringify(body)});
@@ -78,12 +84,17 @@ const waitFor=async(fn,timeout=10000)=>{const end=Date.now()+timeout;while(Date.
 
 try{
   for(let i=0;i<40;i++){try{if((await fetch(ORIGIN+'/')).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
-  const context=await browser.newContext({viewport:{width:390,height:844}});
+  const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+  await context.addInitScript(()=>{
+    localStorage.setItem('easypro_health_owner_v1','self');
+    localStorage.setItem('easypro_health_sync_code_v1','x'.repeat(24));
+  });
   await context.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url());
     if(url.origin===ORIGIN)return route.continue();
     if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'}});
     const path=url.pathname;
+    if(path==='/rest/v1/rpc/health_read')legacyCalls++;
     if(path==='/auth/v1/token'||path==='/auth/v1/signup'){
       let body={};try{body=JSON.parse(req.postData()||'{}');}catch{}
       const account=ACCOUNTS.find(a=>a.phone===body.phone&&a.password===body.password);
@@ -117,7 +128,26 @@ try{
       }
       if(method==='easy_v2_health_read'){
         if(Object.keys(body).some(key=>!['p_from','p_to','p_limit'].includes(key)))return json(route,400,{code:'22023',message:'INVALID_ARGUMENT'});
-        return json(route,200,{owner_id:account.id,items:[{day:'2026-12-01',weight:70}]});
+        if(account===B)return json(route,200,{ok:true,owner_id:B.id,binding:'unbound'});
+        const variant=healthReply;
+        const delayed=holdHealth;
+        if(delayed){
+          holdHealth=false;
+          await new Promise(resolve=>{releaseHealth=resolve;});
+        }
+        if(variant==='expired')return json(route,403,{code:'42501',message:'ACCOUNT_REQUIRED'});
+        if(variant==='failed')return json(route,503,{message:'fixture unavailable'});
+        const recent=offset=>new Date(Date.now()-offset*86400000).toISOString();
+        const payload={
+          ok:true,owner_id:variant==='foreign'?B.id:A.id,binding:'bound',health_owner_id:DEVICE_OWNER,
+          body_measurements:variant==='empty'?[]:[1,2].map(offset=>({
+            measured_at:recent(offset),weight_kg:delayed?99.7:68.6-offset,body_fat_pct:18.3,skeletal_muscle_mass_kg:31.8,fat_mass_kg:12.5,
+          })),
+          daily_summaries:variant==='empty'?[]:[{summary_date:recent(1).slice(0,10),sleep_minutes:430,resting_hr_bpm:57}],
+          last_sync_at:recent(0),
+        };
+        await json(route,200,payload).catch(error=>{if(!delayed)throw error;});
+        return;
       }
       return json(route,404,{message:'unknown rpc'});
     }
@@ -162,6 +192,11 @@ try{
   };
   const scopedKey=account=>SERVER_KEY+account.id.toLowerCase()+':'+TRAINING;
   const localData=account=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)||'null'),scopedKey(account));
+  const deviceKey=account=>SERVER_KEY+account.id.toLowerCase()+':'+DEVICE_CACHE;
+  const deviceState=()=>page.evaluate(()=>window.GymJournal.deviceHealthStatus());
+  const waitDevice=state=>page.waitForFunction(expected=>window.GymJournal.deviceHealthStatus()?.state===expected,state);
+  const refreshDevice=()=>page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  const bodyWeight=()=>page.locator('#measure-device-weight').textContent();
   const recordSet=async(weight,reps)=>{
     await page.evaluate(()=>{
       const parsed=JSON.parse(document.getElementById('equipment-data').textContent);
@@ -184,8 +219,63 @@ try{
   const accessOwner=await page.evaluate(()=>window.EasyAccountAccess.current().owner);
   check('the shared account interface exposes the verified owner',accessOwner===A.id.toLowerCase(),String(accessOwner));
   const healthRead=await page.evaluate(()=>window.EasyAccountAccess.readHealth({p_from:'2026-12-01',p_to:'2026-12-02',p_limit:10}).then(r=>r,null));
-  check('health read reuses the verified session without extra credentials',healthRead?.items?.[0]?.weight===70,JSON.stringify(healthRead));
+  check('health read reuses the verified session without extra credentials',healthRead?.binding==='bound'&&healthRead?.health_owner_id===DEVICE_OWNER);
   check('health read rejects a malformed range',await page.evaluate(()=>window.EasyAccountAccess.readHealth({p_from:'x',p_to:'y',p_limit:10}).then(()=>false,()=>true)));
+  await waitDevice('connected');
+  await page.locator('#view-data').click();
+  const body=page.locator('#ep-body-metrics');
+  const sleep=page.locator('#ep-body-health-metrics');
+  await sleep.getByText('57 bpm').waitFor();
+  check('authorized A automatically sees device metrics with a different training profile and health owner',
+    /67.6 kg/.test(await body.textContent())&&/18.3 %/.test(await body.textContent())&&
+    /31.8 kg/.test(await body.textContent())&&/12.5 kg/.test(await body.textContent())&&
+    /7小时10分/.test(await sleep.textContent()));
+  check('the regular flow contains no independent health password form',await page.locator('#measure-device-bind-form,#measure-device-code').count()===0);
+  const ownSnapshot=await page.evaluate(key=>localStorage.getItem(key),deviceKey(A));
+  await context.setOffline(true);
+  await waitDevice('offline-cache');
+  check('offline A displays only the verified snapshot and its time',
+    await bodyWeight()==='67.6'&&Boolean((await deviceState()).syncText));
+  await choosePerson(page,OTHER_PROFILE);
+  await waitDevice('unauthorized');
+  check('switching training person inside the same account immediately clears the device data',
+    await bodyWeight()==='—'&&await sleep.isHidden()&&await page.locator('#ep-body-trend').isHidden());
+  await choosePerson(page,A.legacy);
+  await waitDevice('offline-cache');
+  check('restoring the mapped training person recovers only that verified offline snapshot',await bodyWeight()==='67.6');
+  await context.setOffline(false);
+  await waitDevice('connected');
+  await page.evaluate(key=>localStorage.setItem(key,'broken JSON'),deviceKey(A));
+  await context.setOffline(true);
+  await waitDevice('failed');
+  check('damaged local health snapshot fails closed',await bodyWeight()==='—');
+  await context.setOffline(false);
+  await waitDevice('connected');
+  healthReply='failed';
+  await refreshDevice();
+  await waitDevice('failed');
+  check('request failure is not a connected state and can retain verified last data',await bodyWeight()==='67.6');
+  healthReply='foreign';
+  await refreshDevice();
+  await waitDevice('failed');
+  check('a mismatched response owner clears the live display instead of replacing the snapshot',
+    await bodyWeight()==='—'&&await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).payload.owner_id,deviceKey(A))===A.id);
+  healthReply='empty';
+  await refreshDevice();
+  await waitDevice('empty');
+  check('a bound device without rows shows an empty state, never unbound',Boolean((await deviceState()).visible)&&await bodyWeight()==='—');
+  healthReply='expired';
+  await refreshDevice();
+  await waitDevice('expired');
+  check('expired authorization clears device data and blocks offline cache reuse',await bodyWeight()==='—');
+  await context.setOffline(true);
+  await waitDevice('expired');
+  check('the expired grant grants no offline access',await bodyWeight()==='—');
+  healthReply='data';
+  await context.setOffline(false);
+  await waitDevice('connected');
+  check('legacy upgrade leaves its prior credential untouched without making a legacy RPC',
+    Boolean(ownSnapshot)&&legacyCalls===0&&await page.evaluate(()=>localStorage.getItem('easypro_health_sync_code_v1')==='x'.repeat(24)));
 
   await recordSet(42.5,8);
   const recorded=await waitFor(()=>serverSets(A).some(r=>r.payload.weight===42.5&&r.payload.reps===8),15000);
@@ -259,6 +349,9 @@ try{
   await page.locator('#easy-login-dialog').waitFor({state:'visible',timeout:15000});
   await page.locator('#easy-login-phone').fill(B.phone.replace('+86',''));
   await page.locator('#easy-login-password').fill(B.password);
+  holdHealth=true;
+  await refreshDevice();
+  if (!await waitFor(()=>Boolean(releaseHealth)))throw new Error('fixture did not hold the health response');
   await page.locator('#easy-login-submit').click();
   const switchStart=Date.now();
   const seenOwners=[];
@@ -271,6 +364,11 @@ try{
   }
   check('switch adopts the target account',switched,`${Date.now()-switchStart}ms owners=`+JSON.stringify([...new Set(seenOwners)]));
   check('the shared interface notifies the account switch',await page.evaluate(id=>(window.__accessChanges||[]).includes(id),B.id.toLowerCase()),JSON.stringify(await page.evaluate(()=>({changes:window.__accessChanges,now:window.EasyAccountAccess.current()}))));
+  const finishHeld=releaseHealth;
+  releaseHealth=null;
+  finishHeld();
+  check('starting a switch locks the previous device context before adopting the next account',
+    await page.evaluate(()=>window.__accessChanges.includes(null))&&await bodyWeight()==='—');
   await page.locator('#easy-close-settings').click({timeout:2000}).catch(()=>{});
   const bHistory=await waitFor(async()=>{const d=await localData(B);return d?.sets?.some(s=>s.id===`history-${B.id}`);},15000);
   check('B loads only its own history',bHistory);
@@ -278,6 +376,21 @@ try{
   check('B view contains no A records',!bLeak);
   const aIntact=await localData(A);
   check('A local data remains intact after switching away',Boolean(aIntact?.sets?.some(s=>s.id===`history-${A.id}`))&&aIntact.sets.length>=3,JSON.stringify(aIntact?.sets?.map(s=>[s.id,s.weight])));
+  await waitDevice('unbound');
+  check('unbound B cannot see the previous data, settings state, chart or cache',
+    !(await deviceState()).visible&&await bodyWeight()==='—'&&
+    !await page.locator('#easy-settings-device-row').isVisible()&&
+    await page.evaluate(key=>localStorage.getItem(key),deviceKey(B))===null&&
+    await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).payload.body_measurements.every(row=>row.weight_kg!==99.7),deviceKey(A)));
+  await page.locator('#view-data').click();
+  check('B overview has no A device trend or sleep records',
+    await sleep.isHidden()&&await page.locator('#ep-body-trend').isHidden()&&!(await body.textContent()).includes('67.6'));
+  await page.locator('#ep-body-open').click();
+  await page.locator('#measure-weight').fill('76.2');
+  await page.locator('#measure-save').click();
+  check('B can save a manual body record without device access',
+    await waitFor(async()=>Boolean((await localData(B))?.bodyStats?.some(row=>row.profileId===B.legacy&&row.weight===76.2)),10000));
+  await page.locator('#measure-back-data').click();
 
   // The transition has two queues: the account cache and the journal outbox.
   // Logout must be blocked by either one, not just the cache.
@@ -309,6 +422,17 @@ try{
   check('the login form returns after the session expires',await page.locator('#easy-login-phone').isVisible());
   await page.evaluate(()=>{const d=document.getElementById('easy-login-dialog');if(d.open)d.close();});
   await page.locator('#easy-close-settings').click().catch(()=>{});
+  rejectRpc=false;
+  if(!await login(A))throw new Error('return to A failed');
+  await waitDevice('connected');
+  check('A can return and restore its own device data after B without seeing B manual data',
+    await bodyWeight()==='67.6'&&!(await body.textContent()).includes('76.2'));
+  await openSettings();
+  await page.getByRole('button',{name:'退出登录',exact:true}).click();
+  await waitDevice('unauthorized');
+  check('logout clears all device surfaces without deleting the owner snapshot',
+    await bodyWeight()==='—'&&!(await body.textContent()).includes('67.6')&&
+    Boolean(await page.evaluate(key=>localStorage.getItem(key),deviceKey(A)))&&legacyCalls===0);
   check('no uncaught page errors',errors.length===0,errors.join(' | '));
 }finally{
   await browser.close();

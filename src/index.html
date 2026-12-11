@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.9.3">
+  <meta name="easy-pro-version" content="3.9.4">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -340,7 +340,7 @@ window.EasyInteraction=(()=>{
       <section class="ep-group">
         <h3 class="ep-group-label">数据</h3>
         <div class="ep-list">
-          <button type="button" class="ep-row" data-settings-open="device">
+          <button type="button" class="ep-row" id="easy-settings-device-row" data-settings-open="device" hidden>
             <span class="ep-row-icon" data-tone="green">@@icon:smartphone:action@@</span><span class="ep-row-label">设备与健康</span><span class="ep-row-value" id="easy-settings-device-home"></span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span>
           </button>
           <button type="button" class="ep-row" data-settings-open="sync">
@@ -427,16 +427,16 @@ window.EasyInteraction=(()=>{
       <section class="ep-group">
         <h3 class="ep-group-label">小米健康</h3>
         <div class="ep-list">
-          <div class="ep-info-row"><span class="ep-row-label">连接状态</span><span class="ep-row-value" id="easy-settings-device-state">未连接</span></div>
-          <div class="ep-info-row"><span class="ep-row-label">最近同步</span><span class="ep-row-value" id="easy-settings-device-sync">暂无</span></div>
-          <button type="button" class="ep-row" id="easy-settings-device-open">
-            <span class="ep-row-label">打开设备管理</span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span>
+          <div class="ep-info-row"><span class="ep-row-label">设备状态</span><span class="ep-row-value" id="easy-settings-device-state"></span></div>
+          <div class="ep-info-row" hidden><span class="ep-row-label">数据时间</span><span class="ep-row-value" id="easy-settings-device-sync"></span></div>
+          <button type="button" class="ep-row" id="easy-settings-device-open" hidden>
+            <span class="ep-row-label">查看设备数据</span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span>
           </button>
         </div>
       </section>
       <section class="ep-group">
         <h3 class="ep-group-label">授权说明</h3>
-        <p class="ep-group-note">体脂秤与手环记录通过已绑定的健康口令或账户授权读取，只在本机展示，不改写云端原始记录。解绑只清除本机口令。</p>
+        <p class="ep-group-note">登录后自动读取当前训练人获准查看的设备记录，不改写云端原始数据。</p>
       </section>
     </div>
 
@@ -497,7 +497,7 @@ window.EasyInteraction=(()=>{
       </section>
       <section class="ep-group">
         <h3 class="ep-group-label">健康数据</h3>
-        <p class="ep-group-note">小米体脂秤与手环数据通过健康口令或账户授权读取，只读展示，不改写云端原始记录。</p>
+        <p class="ep-group-note">只有获得设备授权的账户及对应训练人可以查看小米记录。手动身体记录不需要设备授权。</p>
       </section>
     </div>
 

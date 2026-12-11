@@ -106,6 +106,24 @@ test('a verified switch adopts the target scope and keeps the two owners separat
   const backToA=createAccountScopedStorage({owner:A,storage,registry});
   assert.deepEqual(backToA.read(registry.training),{sets:[{id:'a1'}]});
 });
+test('rapid account switches lock the old scope immediately and ignore a superseded failure',async()=>{
+  let rejectFirst;
+  const {session}=fixture({
+    restore:async()=>({user_id:A}),
+    login:phone=>phone==='first'?new Promise((_,reject)=>{rejectFirst=reject;}):Promise.resolve({user_id:B}),
+  });
+  await session.restore();
+  const scope=session.requireSession().scope;
+  const first=session.switchTo({phone:'first',password:'fixture'});
+  assert.equal(session.state,ACCOUNT_STATES.SWITCHING);
+  assert.equal(session.account,null);
+  assert.throws(()=>scope.read(registry.training),/SCOPE_FROZEN/);
+  const second=session.switchTo({phone:'second',password:'fixture'});
+  await second;
+  rejectFirst(new Error('fixture rejected a stale switch'));
+  await assert.rejects(first,/STALE_RESULT/);
+  assert.equal(session.account.user_id,B);
+});
 test('logout refuses while unsynced changes exist and keeps the scope',async()=>{
   let loggedOut=false;
   const {session}=fixture({restore:async()=>({user_id:A,name:'A',role:'member',must_change_password:false}),logout:async()=>{loggedOut=true;}});

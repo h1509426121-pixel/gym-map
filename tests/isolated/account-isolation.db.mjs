@@ -18,6 +18,7 @@ import {join} from 'node:path';
 let DIR;
 const A='aaaaaaaa-0000-4000-8000-00000000000a';
 const B='bbbbbbbb-0000-4000-8000-00000000000b';
+const DEVICE_OWNER='11111111-1111-4111-8111-111111111111';
 const ADMIN='cccccccc-0000-4000-8000-00000000000c';
 const SUSPENDED='dddddddd-0000-4000-8000-00000000000d';
 const PENDING='eeeeeeee-0000-4000-8000-00000000000e';
@@ -71,6 +72,8 @@ try{
   await client.query(BOOT);
   for(const file of ['account-foundation.sql','account-scoped-sync.sql','activation-gate.sql','legacy-claims.sql','admin-health.sql'])
     await client.query(readFileSync(new URL('./sql/'+file,import.meta.url),'utf8'));
+  await client.query(readFileSync(new URL('./sql/health-device.sql',import.meta.url),'utf8'));
+  await client.query(readFileSync(new URL('../../scripts/sql/easy_v2_health.sql',import.meta.url),'utf8'));
 
   const people=[[A,'13800000001','member',true,false],[B,'13800000002','member',true,false],
     [ADMIN,'13800000003','owner',true,false],[SUSPENDED,'13800000004','member',false,false],
@@ -82,6 +85,14 @@ try{
       values($1,$2,$3,$4,$5,$6,case when $6 then now()+interval '1 day' else null end)`,
       [id,'name-'+id.slice(0,4),'legacy-'+id.slice(0,4),role,active,pending]);
   }
+  await client.query('insert into easy_private.health_device_access(user_id,health_owner_id) values($1,$2)',[A,DEVICE_OWNER]);
+  await client.query('insert into easy_private.health_ingest_map(db_role,owner_id) values($1,$2)',['health_ingest_he',A]);
+  await client.query(`insert into public.health_body_measurements(owner_id,measured_at,time_precision,source,weight_kg)
+    values ($1,'2026-12-01T09:00+08','exact','xiaomi_scale',63),
+           ($1,'2026-12-01T10:00+08','exact','manual',91),
+           ($2,'2026-12-01T09:00+08','exact','xiaomi_scale',98)`,[DEVICE_OWNER,B]);
+  await client.query(`insert into public.health_daily_summary(owner_id,summary_date,source,sleep_minutes,resting_hr_bpm)
+    values ($1,'2026-12-01','xiaomi_band',425,57),($2,'2026-12-01','xiaomi_band',300,90)`,[DEVICE_OWNER,B]);
 
   const asRole=async(role,claims,fn)=>{
     await client.query('begin');
@@ -95,6 +106,61 @@ try{
   };
   const claims=(id,aal='aal1')=>({sub:id,session_id:session(id.slice(-1)),aal});
   const op=(over={})=>({kind:'set',item_id:'set-1',deleted:false,expected_seq:0,payload:{id:'set-1',profileId:A,weight:20,reps:10},...over});
+  const readHealth=async(from='2026-12-01',to=from)=>(await client.query(
+    'select public.easy_v2_health_read($1,$2,30) as data',[from,to])).rows[0].data;
+
+  check('health only reads the explicitly mapped dataset, not account UUID, unrelated rows or manual sources',async()=>{
+    const result=await asRole('authenticated',claims(A),()=>readHealth());
+    if(result.owner_id!==A||result.health_owner_id!==DEVICE_OWNER||result.binding!=='bound'||
+      result.body_measurements.length!==1||result.body_measurements[0].weight_kg!==63||
+      result.daily_summaries.length!==1||result.daily_summaries[0].resting_hr_bpm!==57)
+      throw new Error('mapped device dataset did not match the fixture');
+  });
+  check('an unmapped signed-in account receives no device identifiers, records or metadata',async()=>{
+    const result=await asRole('authenticated',claims(B),()=>readHealth());
+    if(result.owner_id!==B||result.binding!=='unbound'||Object.keys(result).length!==3)
+      throw new Error('unmapped response disclosed device data or metadata');
+  });
+  check('a bound device with no records in range stays bound',async()=>{
+    const result=await asRole('authenticated',claims(A),()=>readHealth('2026-12-02'));
+    if(result.binding!=='bound'||result.body_measurements.length||result.daily_summaries.length)
+      throw new Error('empty data was misreported');
+  });
+  check('only an active, activated, authenticated account with a live session can read health',async()=>{
+    await expectError(()=>asRole('anon',{},()=>readHealth()),/permission denied/);
+    await expectError(()=>asRole('authenticated',{},()=>readHealth()),/ACCOUNT_REQUIRED/);
+    await expectError(()=>asRole('authenticated',claims(SUSPENDED),()=>readHealth()),/ACCOUNT_REQUIRED/);
+    await expectError(()=>asRole('authenticated',claims(PENDING),()=>readHealth()),/ACCOUNT_REQUIRED/);
+    await expectError(()=>asRole('authenticated',{...claims(A),session_id:session(B.slice(-1))},()=>readHealth()),/ACCOUNT_REQUIRED/);
+  });
+  check('authenticated roles cannot read device storage directly or grant device access',async()=>{
+    await expectError(()=>asRole('authenticated',claims(B),()=>client.query('select * from public.health_body_measurements')),/permission denied/);
+    await expectError(()=>asRole('authenticated',claims(B),()=>client.query(
+      'insert into easy_private.health_device_access values($1,$2)',[B,DEVICE_OWNER])),/permission denied/);
+  });
+  check('collector writes follow the same mapped device owner without changing source or historical records',async()=>{
+    await client.query('set session authorization health_ingest_he');
+    try{
+      const result=(await client.query(`select public.easy_v2_health_ingest($1,'[]',$2) as data`,[
+        JSON.stringify([{measured_at:'2026-12-02T09:00+08',source:'xiaomi_scale',weight_kg:65}]),
+        '22222222-2222-4222-8222-222222222222',
+      ])).rows[0].data;
+      if(result.owner_id!==A||result.body_rows!==1)throw new Error('collector did not acknowledge mapped write');
+    }finally{await client.query('reset session authorization');}
+    const result=await asRole('authenticated',claims(A),()=>readHealth('2026-12-01','2026-12-02'));
+    if(result.body_measurements.map(row=>row.weight_kg).join()!=='63,65'||result.body_measurements.some(row=>row.source!=='xiaomi_scale'))
+      throw new Error('read/write owner or history mismatch');
+    await expectError(()=>asRole('authenticated',claims(A),()=>client.query(
+      `select public.easy_v2_health_ingest('[]','[]','22222222-2222-4222-8222-222222222222')`)),/permission denied/);
+  });
+  check('revoking device access immediately stops reads without deleting historical records',async()=>{
+    await client.query('delete from easy_private.health_device_access where user_id=$1',[A]);
+    try {
+      const result=await asRole('authenticated',claims(A),()=>readHealth());
+      const count=(await client.query('select count(*)::int as count from public.health_body_measurements where owner_id=$1',[DEVICE_OWNER])).rows[0].count;
+      if(result.binding!=='unbound'||count!==3)throw new Error('revocation changed history or did not block reads');
+    } finally {await client.query('insert into easy_private.health_device_access values($1,$2)',[A,DEVICE_OWNER]);}
+  });
 
   check('anonymous cannot reach the private account interface',async()=>{
     await expectError(()=>asRole('anon',{},()=>client.query("select easy_private.account_pull(0,10)")),/permission denied|ACCOUNT_REQUIRED/);

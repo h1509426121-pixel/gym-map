@@ -22,11 +22,16 @@
   const settingsScrollMemory={};
   let settingsPage='home';
   function refreshDeviceStatus(){
-    const badge=$('measure-device-badge');
-    $('easy-settings-device-state').textContent=(badge?.textContent||'').trim()||'未连接';
-    $('easy-settings-device-sync').textContent=($('measure-device-last-sync')?.textContent||'').trim()||'暂无';
-    $('easy-settings-device-home').textContent=badge&&!/未绑定|未连接/.test(badge.textContent||'')?'已连接':'未连接';
+    const status=window.GymJournal?.deviceHealthStatus();
+    const visible=Boolean(status?.visible);
+    $('easy-settings-device-row').hidden=!visible;
+    $('easy-settings-device-open').hidden=!visible;
+    $('easy-settings-device-state').textContent=visible?status.label:'当前训练人无设备数据可访问';
+    $('easy-settings-device-sync').parentElement.hidden=!visible||!status.syncText;
+    $('easy-settings-device-sync').textContent=visible?status.syncText:'';
+    $('easy-settings-device-home').textContent=visible?status.label:'';
   }
+  window.addEventListener('easy-device-health',refreshDeviceStatus);
   function showSettingsPage(name){
     const next=Object.hasOwn(settingsTitles,name)?name:'home';
     if(next===settingsPage)return;
@@ -197,7 +202,7 @@
   $('easy-open-settings').addEventListener('click',()=>openSettings('home'));
   $('easy-sync-summary').addEventListener('click',()=>{openSettings('sync');window.EasyViewport.reveal($('journal-sync'),settingsScroll,'start');});
   $('easy-settings-people-manage').addEventListener('click',()=>{$('journal-manage-profiles')?.click();});
-  $('easy-settings-device-open').addEventListener('click',()=>{dialog.close();$('view-data')?.click();window.GymJournal?.openPane?.('measurements');requestAnimationFrame(()=>requestAnimationFrame(()=>{const panel=$('measure-device-panel'),scroll=$('journal-scroll');if(panel&&scroll)window.EasyViewport.reveal(panel,scroll,'start');}));});
+  $('easy-settings-device-open').addEventListener('click',()=>{dialog.close();$('view-data')?.click();if(window.GymJournal?.openDeviceMeasurements())requestAnimationFrame(()=>requestAnimationFrame(()=>{const panel=$('measure-device-panel'),scroll=$('journal-scroll');if(panel&&!panel.hidden&&scroll)window.EasyViewport.reveal(panel,scroll,'start');}));});
   $('easy-close-settings').addEventListener('click',()=>dialog.close());
   const theme=$('easy-theme');theme.value=document.documentElement.dataset.theme||'light';theme.addEventListener('change',()=>{document.documentElement.dataset.theme=theme.value;try{localStorage.setItem('easy-pro-theme',theme.value);}catch{}});
 
