@@ -48,7 +48,7 @@ async function context(width,height,{localMode=true}={}){
   },{data:fixture,localMode});
   return ctx;
 }
-async function ready(page,url=ORIGIN+'/'){
+async function ready(page,url=ORIGIN+'/?epaccount=0'){
   await page.goto(url);
   await page.waitForFunction(()=>window.EasyBoot?.readyState===true,null,{timeout:20000});
 }
@@ -85,7 +85,7 @@ try{
   // 1-2: first launch and the account login page.
   {
     const ctx=await context(390,844,{localMode:false});const page=await ctx.newPage();
-    await ready(page);
+    await ready(page,ORIGIN+'/');
     await page.locator('#easy-login-dialog').waitFor({state:'visible'});
     await shot(page,'390-light','01-first-launch');
     await ctx.close();
@@ -112,10 +112,14 @@ try{
     await page.locator('#journal-plan-banner').waitFor({state:'visible'});
     await shot(page,dir,'05-today');
     if(full){
-      await page.locator('#journal-plan-banner [data-plan-move]').first().click();
-      await page.locator('#journal-set-form').waitFor({state:'visible'});
-      await shot(page,dir,'06-recording');
-      await leaveEntry(page);
+      const plannedMove=page.locator('#journal-plan-banner [data-plan-move]').first();
+      if(await plannedMove.count()){
+        await plannedMove.click();
+        await page.locator('#journal-set-form').waitFor({state:'visible'});
+        await shot(page,dir,'06-recording');
+        await leaveEntry(page);
+      }
+      else console.log('skip 06-recording: this fixture has no planned move today');
       await page.locator('#view-plan').click();
       await page.locator('#journal-plan-panel').waitFor({state:'visible'});
       await shot(page,dir,'07-week-plan');

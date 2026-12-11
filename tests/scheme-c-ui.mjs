@@ -42,7 +42,7 @@ async function context(origin,width,height,options={}){
  return ctx;
 }
 const views=['journal','plan','recovery','data','health','map'];
-async function ready(page,origin){const errors=[];page.on('pageerror',e=>errors.push(e.stack||e.message));page.on('console',m=>{if(m.type()==='error')errors.push('console: '+m.text());});await page.goto(origin+'/');try{await page.waitForFunction(()=>window.EasyBoot?.readyState===true,{timeout:10000});}catch(error){const state=await page.evaluate(()=>({boot:typeof window.EasyBoot,ready:window.EasyBoot?.readyState,updateView:typeof window.EasyProUpdateView,journal:typeof window.GymJournal,profile:!!document.querySelector('#journal-profile'),nav:document.querySelector('#view-journal')?.getAttribute('aria-pressed'),scripts:[...document.scripts].map(s=>s.src||'inline').slice(-8)}));throw Error(error.message+'; state='+JSON.stringify(state)+'; errors='+JSON.stringify(errors));}await page.locator('#view-journal').waitFor({state:'visible'});}
+async function ready(page,origin){const errors=[];page.on('pageerror',e=>errors.push(e.stack||e.message));page.on('console',m=>{if(m.type()==='error')errors.push('console: '+m.text());});await page.goto(origin+'/?epaccount=0');try{await page.waitForFunction(()=>window.EasyBoot?.readyState===true,{timeout:10000});}catch(error){const state=await page.evaluate(()=>({boot:typeof window.EasyBoot,ready:window.EasyBoot?.readyState,updateView:typeof window.EasyProUpdateView,journal:typeof window.GymJournal,profile:!!document.querySelector('#journal-profile'),nav:document.querySelector('#view-journal')?.getAttribute('aria-pressed'),scripts:[...document.scripts].map(s=>s.src||'inline').slice(-8)}));throw Error(error.message+'; state='+JSON.stringify(state)+'; errors='+JSON.stringify(errors));}await page.locator('#view-journal').waitFor({state:'visible'});}
 async function switchView(page,id){await leaveEntry(page);if(id==='health'){await openLegacyNutrition(page);assert.equal(await page.locator('#view-health').getAttribute('aria-pressed'),'true');return;}if((id==='plan'||id==='map')&&!await page.locator('#view-'+id).isVisible())await page.locator('#view-journal').click();await page.locator('#view-'+id).click();assert.equal(await page.locator('#view-'+id).getAttribute('aria-pressed'),'true');}
 async function geometry(page,width,height,desc){
  const result=await page.evaluate(()=>{
@@ -464,8 +464,14 @@ try{
    await page.locator('#easy-login-phone').fill('13800000000');
    await page.locator('#easy-login-password').fill('not-a-real-password');
    await page.locator('#easy-login-submit').click();
-   assert.match(await page.locator('#easy-login-status').textContent(),/尚未开放/,'sign-in must never fake availability');
-   assert.equal(await page.locator('#easy-login-dialog').evaluate(d=>d.open),true,'a refused sign-in keeps the page open');
+   // Every external request is blocked in this fixture, so the real sign-in fails. It must never fake a session.
+   await page.waitForFunction(()=>document.getElementById('easy-login-status')?.textContent.trim().length>0,null,{timeout:10000});
+   assert.notEqual(await page.locator('#easy-login-status').getAttribute('data-state'),'success','a failed sign-in must never report success');
+   assert.doesNotMatch(await page.locator('#easy-login-status').textContent(),/登录成功|已登录|欢迎回来/,'a failed sign-in must never report success');
+   assert.notEqual(await page.locator('#easy-login-submit').getAttribute('data-state'),'success','a failed sign-in must never mark the submit control as signed in');
+   assert.equal(await page.locator('#easy-login-dialog').evaluate(d=>d.open),true,'a failed sign-in keeps the page open');
+   assert.equal(await page.locator('#easy-account-card .ep-account-signout,#easy-account-card [data-account-action="logout"]').isVisible(),false,'a failed sign-in exposes no session');
+   assert.equal(await page.evaluate(()=>Boolean(window.EasyAccountScope?.account||window.EasyAccountScope?.owner)),false,'a failed sign-in exposes no account data');
    await page.locator('#easy-login-reveal').click();
    assert.equal(await page.locator('#easy-login-password').getAttribute('type'),'text','password reveal still works');
    await page.locator('#easy-login-local').click();

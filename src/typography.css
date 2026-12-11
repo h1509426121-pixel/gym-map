@@ -94,4 +94,18 @@
   --ep-role-calendar-marker-size: var(--ep-small-size);
   --ep-weight-role-calendar-marker: var(--ep-weight-medium);
   --ep-leading-role-calendar-marker: var(--ep-leading-compact);
+  /* Roles added by the 3.10.0 typography consolidation: every remaining declaration uses a role token. */
+  --ep-role-caption-size: var(--ep-small-size);
+  --ep-weight-role-caption: var(--ep-weight-regular);
+  --ep-leading-role-caption: var(--ep-leading-compact);
+  --ep-role-input-size: var(--ep-body-size);
+  --ep-weight-role-input: var(--ep-weight-regular);
+  --ep-leading-role-input: var(--ep-leading-body);
+  --ep-role-primary-action-size: var(--ep-body-size);
+  --ep-weight-role-primary-action: var(--ep-weight-semibold);
+  --ep-leading-role-primary-action: var(--ep-leading-body);
+  --ep-leading-role-single: var(--ep-leading-single);
+  --ep-leading-role-tight: var(--ep-leading-tight);
+  --ep-leading-role-compact: var(--ep-leading-compact);
+  --ep-leading-role-relaxed: var(--ep-leading-relaxed);
 }
