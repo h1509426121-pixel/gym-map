@@ -1,0 +1,110 @@
+/* Easy Pro design system — first slice (恢复 page + three-tab navigation).
+   Direction: classic Apple Fitness / Apple Health. Light, calm, clear boundaries, restrained
+   shadows, no glass, no gradients. Every value below is a token so later pages reuse one system. */
+
+:root {
+  --ep-bg: #f2f2f7;
+  --ep-card: #ffffff;
+  --ep-ink: #1c1c1e;
+  --ep-ink-2: #6e6e73;
+  --ep-sep: rgba(60, 60, 67, 0.14);
+  --ep-accent: #007aff;
+  --ep-rest: #ff3b30;
+  --ep-recovering: #ff9500;
+  --ep-ready: #34c759;
+  --ep-unknown: #aeaeb2;
+  --ep-radius: 16px;
+  --ep-gutter: 16px;
+  --ep-tap: 44px;
+  --ep-font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Helvetica Neue', 'Noto Sans CJK SC', system-ui, sans-serif;
+}
+
+[data-theme='dark'] {
+  --ep-bg: #000000;
+  --ep-card: #1c1c1e;
+  --ep-ink: #f5f5f7;
+  --ep-ink-2: #8e8e93;
+  --ep-sep: rgba(84, 84, 88, 0.5);
+  --ep-accent: #0a84ff;
+}
+
+.ep-page {
+  min-height: 100%;
+  padding: var(--ep-gutter) var(--ep-gutter) calc(var(--ep-tap) * 2 + 24px);
+  background: var(--ep-bg);
+  color: var(--ep-ink);
+  font-family: var(--ep-font);
+  -webkit-text-size-adjust: 100%;
+}
+
+.ep-page-head { margin: 4px 0 12px; }
+.ep-page-title { margin: 0; font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -0.01em; }
+.ep-page-summary { margin: 4px 0 0; color: var(--ep-ink-2); font-size: 15px; line-height: 20px; }
+
+.ep-card {
+  margin: 0 0 12px;
+  padding: var(--ep-gutter);
+  background: var(--ep-card);
+  border: 1px solid var(--ep-sep);
+  border-radius: var(--ep-radius);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+.ep-card-title { margin: 0 0 8px; font-size: 17px; line-height: 22px; font-weight: 600; }
+.ep-note { margin: 10px 0 0; color: var(--ep-ink-2); font-size: 12px; line-height: 16px; }
+
+/* Body map: both views side by side, each keeping its own viewBox aspect ratio. */
+.ep-bm { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; height: clamp(260px, 72vw, 340px); }
+.ep-bm-v { display: block; width: 100%; height: 100%; overflow: visible; touch-action: pan-y; }
+.ep-bm-ph { height: 100%; }
+.ep-bm-sil path, .ep-bm-sil { fill: var(--ep-bg); stroke: var(--ep-sep); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.ep-bm-untracked { fill: var(--ep-bg); stroke: var(--ep-sep); stroke-width: 1; stroke-dasharray: 2 2; vector-effect: non-scaling-stroke; }
+.ep-bm-muscle { cursor: pointer; outline: none; }
+.ep-bm-muscle path { fill: var(--ep-bg); stroke: var(--ep-card); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.ep-bm-muscle[data-state='rest'] path { fill: color-mix(in srgb, var(--ep-rest) 62%, var(--ep-card)); }
+.ep-bm-muscle[data-state='recovering'] path { fill: color-mix(in srgb, var(--ep-recovering) 48%, var(--ep-card)); }
+.ep-bm-muscle[data-state='ready'] path { fill: color-mix(in srgb, var(--ep-ready) 37%, var(--ep-card)); }
+.ep-bm-muscle[data-state='unknown'] path { fill: var(--ep-bg); }
+.ep-bm-muscle[data-selected='true'] path,
+.ep-bm-muscle:focus-visible path { stroke: var(--ep-ink); stroke-width: 2.5; }
+
+.ep-recovery-status { margin: 0; font-size: 15px; line-height: 20px; color: var(--ep-ink-2); }
+.ep-recovery-status[data-state='rest'] { color: var(--ep-rest); }
+.ep-recovery-status[data-state='recovering'] { color: var(--ep-recovering); }
+
+.ep-list-reset { margin: 0; padding: 0; list-style: none; }
+.ep-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; min-height: var(--ep-tap); padding: 8px 2px;
+  background: transparent; border: 0; border-bottom: 1px solid var(--ep-sep);
+  color: inherit; font: inherit; text-align: start;
+}
+.ep-list-reset li:last-child .ep-row { border-bottom: 0; }
+.ep-row[aria-pressed='true'] { background: color-mix(in srgb, var(--ep-accent) 8%, transparent); }
+.ep-row-label { display: flex; align-items: center; gap: 8px; font-size: 15px; line-height: 20px; }
+.ep-row-value { color: var(--ep-ink-2); font-size: 13px; line-height: 18px; }
+.ep-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ep-unknown); flex: none; }
+.ep-dot[data-state='rest'] { background: var(--ep-rest); }
+.ep-dot[data-state='recovering'] { background: var(--ep-recovering); }
+.ep-dot[data-state='ready'] { background: var(--ep-ready); }
+
+/* Three primary destinations, fixed order, always reachable. */
+.ep-tabbar {
+  position: fixed; inset: auto 0 0 0; z-index: 20;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--ep-card);
+  border-top: 1px solid var(--ep-sep);
+  font-family: var(--ep-font);
+}
+.ep-tabbar button {
+  display: grid; justify-items: center; gap: 2px;
+  min-height: 49px; padding: 6px 0;
+  background: transparent; border: 0; color: var(--ep-ink-2);
+  font: inherit; font-size: 11px; line-height: 13px;
+}
+.ep-tabbar button.on { color: var(--ep-accent); font-weight: 600; }
+.ep-tab-ic { position: relative; width: 24px; height: 24px; border-radius: 6px; background: currentColor; opacity: 0.9; }
+.ep-tab-ic[data-tab='recovery'] { border-radius: 50%; }
+.ep-tab-ic[data-tab='training'] { border-radius: 6px; }
+.ep-tab-ic[data-tab='data'] { border-radius: 3px; }
+.ep-tab-dot { position: absolute; top: -2px; right: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--ep-rest); border: 2px solid var(--ep-card); }

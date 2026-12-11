@@ -274,4 +274,35 @@ Easy Pro 需要：
 5. **计重语义换算**：plates/dumbbell/assisted → 总重量 的换算必须逐条可核对，任何不确定记录不得自动写入。
 6. **本机多档案**：openGym 单文档模型需要扩展为按档案分键，改动面涉及 store 持久化、镜像文件与同步入口。
 7. **冲突语义**：openGym 自动字段合并与 Easy Pro「保留双方版本」冲突，需要新增真冲突检测与界面。
-8. **未完成**：openGym 前端全量测试仍在运行中（`npm test`），结果出来后再更新本文件的测试结论。
+8. **未完成**：openGym 前端全量测试（957 个测试文件）在本机 3 GB 内存下会被系统杀掉，已改为按目录分批、`--maxWorkers=1` 运行；全量结果待补。
+
+---
+
+## 11. 阶段执行记录（真实提交与验证）
+
+### 阶段一：源码审计与方案 — 完成
+- 交付：本文件 + `UPSTREAM.md` + `AGENTS.md`。
+- 证据：openGym `97f0c919`（v1.4.6）与原 Easy Pro main `444c689`（3.13.0）实际源码；原项目基线为 212 单测 + 18 Python 测试 + 完整浏览器回归全部通过，线上字节与 main 一致。
+
+### 阶段二：独立底座 — 完成
+- 分支：`rebuild/opengym-base`（已推送，未合并、未发布）。
+- 提交：`3f28c2f` 导入 openGym v1.4.6 底座（9,688 个文件，按 `UPSTREAM.md` 排除授权媒体与上游 CI）。
+- 验证（在本分支工作树内）：
+  - `npm ci` 成功（257 个包）。
+  - `npm run build` 成功（约 9 秒）。
+  - `VITE_DEMO=1 vite build` 成功，浏览器可启动，localStorage 出现 `gym_state_v1` 等键，无失败请求。
+  - `vitest`：`src/lib/{sync-merge,plan-share,recovery-view,body-geometry}.test.js` 147 个用例通过。
+- 未完成：957 个测试文件的全量回归（内存限制，分批进行中）；`api/` 的 `npm test` 尚未运行。
+
+### 阶段三：第一刀 — 已提交
+- 新增：`lib/easy-muscles.js`（16 个肌群映射 + 折叠 + 三态）、`components/EasyBodyMap.jsx`、`views/Recovery.jsx`、`components/EasyTabBar.jsx`、`easy.css`、`lib/easy-muscles.test.js`。
+- 修改：`App.jsx`（新增 `/recovery` 路由、用 `EasyTabBar` 取代上游五 tab）、`main.jsx`（引入设计系统样式）、`frontend/package.json`（禁止打包授权媒体）。
+- 更新上游测试到新契约（不删覆盖）：`App.no-tabs.test.js`、`App.workout-tabbar.test.jsx`、`App.scroll-top.test.jsx`。
+- 真实页面验证（Playwright，Chromium，390×844 与 1280×900，截图见 `docs/rebuild-evidence/`）：
+  - 标题「恢复」、摘要「5 个需要休息 · 2 个恢复中」（演示数据）。
+  - 正反两面同时渲染（正面 viewBox `0 95 727 1280`、背面 `718 95 727 1280`），22 个肌群分组、16 个 Easy Pro 肌群 id 全部出现。
+  - 状态分布：ready 12 / rest 7 / recovering 2 / unknown 1。
+  - 点击已绘制区域选中胸大肌；键盘 Enter 选中背面斜方肌；三个 tab 可切换 `/recovery` `/home` `/stats`。
+  - 无控制台错误、无失败请求。
+- 测试：`src/lib/easy-muscles.test.js`（9）+ `App.*` 相关 13 个用例全部通过。
+- 已知缺口（下一刀处理）：默认主题仍是 openGym 的深色 + lime；训练/数据两个入口暂时直接指向 openGym 的 Home/Stats，尚未做二级页与去重；场馆地图、计划导入增强、小米测量模型、搭子界面、冲突与回收站扩展均未开始。

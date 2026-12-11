@@ -44,21 +44,26 @@ afterEach(() => {
 
 // The owner, 2026-10-14: no extra bottom button to complete or finish during a workout (#563 is
 // undone). The running workout has the whole screen again; Finish lives in its header.
-it('a running workout has no tab bar and no bottom action; minimized, the tabs and Resume are back', async () => {
+// Easy Pro keeps that rule with its own three-entry bar: three tabs, no centre Start button, and
+// the 训练 tab carries a minimised session back into the workout.
+it('a running workout has no tab bar and no bottom action; minimized, three tabs and 训练 resumes it', async () => {
   await act(async () => root.render(<App />))
-  expect(host.querySelector('#tabbar')).toBeNull()
+  expect(host.querySelector('.ep-tabbar')).toBeNull()
   expect(document.body.classList.contains('no-tabbar')).toBe(true)
   await act(async () => host.querySelector('.whdr button[aria-label="Minimize"]').click())
-  expect(host.querySelectorAll('#tabbar button')).toHaveLength(5)
-  expect(host.querySelector('#tabbar .start').getAttribute('aria-label')).toBe('Resume')
-  await act(async () => host.querySelector('#tabbar .start').click())
-  expect(host.querySelector('#tabbar')).toBeNull()
+  const tabs = host.querySelectorAll('.ep-tabbar button')
+  expect(tabs).toHaveLength(3)
+  expect([...tabs].map(b => b.dataset.tab)).toEqual(['recovery', 'training', 'data'])
+  const training = host.querySelector('.ep-tabbar button[data-tab="training"]')
+  expect(training.getAttribute('data-running')).toBe('true')
+  await act(async () => training.click())
+  expect(host.querySelector('.ep-tabbar')).toBeNull()
   expect(useStore.getState().S.active.entries[0].sets.map(s => s.done)).toEqual([false, false])
 })
 
 it.each([{ editingWorkoutId: 'saved' }, { backfill: true }])('past workouts have no tab bar either: %j', async flags => {
   useStore.getState().update(s => Object.assign(s.active, flags), false)
   await act(async () => root.render(<App />))
-  expect(host.querySelector('#tabbar')).toBeNull()
+  expect(host.querySelector('.ep-tabbar')).toBeNull()
   expect(document.body.classList.contains('no-tabbar')).toBe(true)
 })

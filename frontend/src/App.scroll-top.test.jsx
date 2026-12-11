@@ -88,7 +88,8 @@ describe('on a long page', () => {
     await start('#/stats')
     await appear('#app .hdr button[aria-label="History"]')
     await scrolledTo(1500)
-    await tap([...document.querySelectorAll('#tabbar button')].find(b => b.textContent === 'Stats'))
+    // Easy Pro's three-entry bar: 数据 is the tab that owns /stats.
+    await tap(document.querySelector('.ep-tabbar button[data-tab="data"]'))
     expect(window.location.hash).toBe('#/stats')
     expect(scrolls.at(-1)).toEqual({ top: 0, left: 0, behavior: 'smooth' })
   })
