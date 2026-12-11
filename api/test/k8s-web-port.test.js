@@ -10,13 +10,20 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8')
 
-test('the image keeps NGINX_PORT=80 for Docker', () => {
+// The Easy Pro rebuild does not ship the self-host deployment (web/, kubernetes/, helm/): the
+// image stages the exercise media Easy Pro may not carry, and Easy Pro deploys to GitHub Pages
+// with Supabase. See UPSTREAM.md. The checks stay here and skip themselves while those paths are
+// absent, so bringing the deployment back re-enables them without anyone rewriting the file.
+const shipped = f => fs.existsSync(path.join(ROOT, f))
+const notShipped = f => (shipped(f) ? false : `${f} is not part of the Easy Pro rebuild (see UPSTREAM.md)`)
+
+test('the image keeps NGINX_PORT=80 for Docker', { skip: notShipped('web/Dockerfile') }, () => {
   assert.match(read('web/Dockerfile'), /^ENV NGINX_PORT=80$/m);
 });
 
-test('kubernetes/: the web container listens on an unprivileged port, and everything follows it', () => {
+test('kubernetes/: the web container listens on an unprivileged port, and everything follows it', { skip: notShipped('kubernetes/deployment.yaml') }, () => {
   const dep = read('kubernetes/deployment.yaml');
   const web = dep.slice(dep.indexOf('- name: web'));
   const port = Number(/- name: NGINX_PORT\s+value: "(\d+)"/.exec(web)?.[1]);
@@ -29,7 +36,7 @@ test('kubernetes/: the web container listens on an unprivileged port, and everyt
   assert.match(read('kubernetes/service.yaml'), /targetPort: web\b/);
 });
 
-test('helm/: NGINX_PORT and the container port are web.service.port, unprivileged by default', () => {
+test('helm/: NGINX_PORT and the container port are web.service.port, unprivileged by default', { skip: notShipped('helm/values.yaml') }, () => {
   const values = read('helm/values.yaml');
   const webBlock = values.slice(values.indexOf('\nweb:'));
   const port = Number(/\n  service:[\s\S]*?\n    port: (\d+)/.exec(webBlock)?.[1]);

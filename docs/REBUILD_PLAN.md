@@ -292,7 +292,9 @@ Easy Pro 需要：
   - `npm run build` 成功（约 9 秒）。
   - `VITE_DEMO=1 vite build` 成功，浏览器可启动，localStorage 出现 `gym_state_v1` 等键，无失败请求。
   - `vitest`：`src/lib/{sync-merge,plan-share,recovery-view,body-geometry}.test.js` 147 个用例通过。
-- 未完成：957 个测试文件的全量回归（内存限制，分批进行中）；`api/` 的 `npm test` 尚未运行。
+  - `api/`：`npm ci --omit=optional` + `npm test` → **1132 个用例，1125 通过，0 失败，7 跳过**（退出码 0）。
+    - 其中 4 个跳过是本分支有意为之：`web/`、`kubernetes/`、`helm/`、`website/` 不属于 Easy Pro 重建范围（见 `UPSTREAM.md`），对应检查改为「目录不存在则自动跳过」，测试代码保留，恢复部署即可恢复检查。
+- 未完成：957 个前端测试文件的全量回归（3 GB 内存下整跑会被系统终止，改为按目录分批 + `--maxWorkers=1`）。
 
 ### 阶段三：第一刀 — 已提交
 - 新增：`lib/easy-muscles.js`（16 个肌群映射 + 折叠 + 三态）、`components/EasyBodyMap.jsx`、`views/Recovery.jsx`、`components/EasyTabBar.jsx`、`easy.css`、`lib/easy-muscles.test.js`。

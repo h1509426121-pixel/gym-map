@@ -114,8 +114,10 @@ test('every error code the e-mail and password signup routes return is in their 
 });
 
 /* #795: the generator kept its own copy of the website's ?v= and fell behind index.html, so
-   --check went red on main. It reads index.html now; this keeps it from growing a copy again. */
-test('the docs generator takes the website ?v= from index.html, and every page agrees', () => {
+   --check went red on main. It reads index.html now; this keeps it from growing a copy again.
+   The Easy Pro rebuild does not ship openGym's marketing website (see UPSTREAM.md), so the check
+   skips itself while website/ is absent and comes back with it. */
+test('the docs generator takes the website ?v= from index.html, and every page agrees', { skip: fs.existsSync(path.join(ROOT, 'website')) ? false : 'website/ is not part of the Easy Pro rebuild (see UPSTREAM.md)' }, () => {
   const docs = read(path.join(ROOT, 'scripts', 'build-api-docs.mjs'));
   assert.doesNotMatch(docs, /\?v=\d/, 'build-api-docs.mjs hard-codes a ?v= number, read it from website/index.html');
   const web = path.join(ROOT, 'website');
