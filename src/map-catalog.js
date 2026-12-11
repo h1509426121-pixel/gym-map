@@ -207,28 +207,38 @@
         ySurface.style.transform = `translateY(${Math.max(0, Math.round(dy * 0.72))}px)`;
       }
     });
+    // A released drag that does not commit must glide home; snapping back reads as a jump.
+    const glideHome = (el, should, from) => {
+      el.style.transition = '';
+      const animate = window.EasyInteraction?.animate;
+      if (!should || !from || from === 'none' || !animate || window.EasyInteraction?.reduced?.()) { el.style.transform = ''; return; }
+      // Keep the released offset until the animation really starts, so no frame rests at zero.
+      el.style.transform = from;
+      const animation = animate(el, [{ transform: from }, { transform: 'none' }], 180);
+      const clear = () => { if (el.style.transform === from) el.style.transform = ''; };
+      if (animation?.finished) animation.finished.then(clear, clear); else clear();
+    };
     const finishSwipe = event => {
       if (!swipe || event.pointerId !== swipe.id) return;
-      const { dx, dy, locked } = swipe;
+      const { dx, dy, locked, startTarget } = swipe;
       swipe = null;
-      surface.style.transition = '';
-      surface.style.transform = '';
-      surface.style.userSelect = '';
-      ySurface.style.transition = '';
-      ySurface.style.transform = '';
-      if (!locked || event.type==='pointercancel') return;
+      const cancelled = !locked || event.type === 'pointercancel';
       // The callback may activate a control through the same click path; suppress only the browser's own
       // follow-up click from this touch, never the navigation this gesture just decided.
       const threshold = Math.min(72, Math.max(40, target.clientWidth * 0.16));
       const verticalThreshold = Math.min(88, Math.max(52, ySurface.clientHeight * 0.2));
+      const commitX = !cancelled && locked === 'x' && (!canHorizontal || canHorizontal(dx)) && (dx <= -threshold || dx >= threshold);
+      const commitY = !cancelled && locked === 'y' && dy >= verticalThreshold && (!canVertical || canVertical(dy, startTarget));
+      // Read the released offset before the vertical surface is reset: it is the same element here.
+      const released = surface.style.transform;
+      surface.style.userSelect = '';
+      ySurface.style.transition = '';
+      ySurface.style.transform = '';
+      glideHome(surface, locked === 'x' && !commitX, released);
+      if (cancelled) return;
       const suppress=()=>{suppressClick = true;setTimeout(() => { suppressClick = false; }, 60);};
-      if (locked === 'x') {
-        if(canHorizontal&&!canHorizontal(dx))return;
-        if (dx <= -threshold) { onHorizontal(1); suppress(); }
-        else if (dx >= threshold) { onHorizontal(-1); suppress(); }
-      } else if (locked === 'y') {
-        if (dy >= verticalThreshold) { onVertical(); suppress(); }
-      }
+      if (commitX) { onHorizontal(dx <= -threshold ? 1 : -1); suppress(); }
+      else if (commitY) { onVertical(); suppress(); }
     };
     window.addEventListener('pointerup', finishSwipe);
     window.addEventListener('pointercancel', finishSwipe);
