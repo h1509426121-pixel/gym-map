@@ -661,5 +661,20 @@ try{
  });
  assert.deepEqual(data,{set:'legacy-set',queue:'legacy-op',water:500,theme:'dark',idb:'legacy-idb'});
  console.log('Legacy worker regression passed: no AbortSignal.timeout, failed and slow downloads, integrity, blocked, rollback and data safety.');
+ // G. Rollback from the candidate back to the immediately previous shell, with data intact.
+ await writeFile(join(legacyDir,'index.html'),realHtml);
+ const previousHtml=realHtml.replace('content="'+currentVersion+'"','content="3.9.8"');
+ await lp.evaluate(async ({html,v})=>{const url=new URL('index.html',location.href).href,c=await caches.open('easy-pro-shell-3.9.8');await c.put(url,new Response(html,{headers:{'Content-Type':'text/html'}}));await caches.delete('easy-pro-shell-'+v);const m=await caches.open('easy-pro-recovery-v1');await m.put(new URL('_ep-state',location.href).href,new Response(JSON.stringify({good:'3.9.8',previous:null,blocked:null,pending:null})));},{html:previousHtml,v:currentVersion});
+ await writeFile(join(legacyDir,'index.html'),brokenHtml);
+ await writeFile(join(legacyDir,'version.json'),JSON.stringify({version:currentVersion,channel:'stable',schema:1,sha256:createHash('sha256').update(brokenHtml,'utf8').digest('hex')},null,2)+'\n');
+ await lp.evaluate(()=>sessionStorage.clear());
+ await lp.goto(LEGACY+'/');
+ await lp.waitForFunction(()=>document.querySelector('meta[name="easy-pro-version"]')?.content==='3.9.8',{},{timeout:30000});
+ const rollbackState=await lp.evaluate(async()=>{const c=await caches.open('easy-pro-recovery-v1');return (await (await c.match(new URL('_ep-state',location.href).href)).json());});
+ assert.equal(rollbackState.good,'3.9.8');
+ assert.equal(rollbackState.blocked,currentVersion);
+ const rollbackData=await lp.evaluate(()=>({set:JSON.parse(localStorage.getItem('gym-map-training-v1')).sets[0].id,queue:JSON.parse(localStorage.getItem('gym-map-sync-queue-v1'))[0].id}));
+ assert.deepEqual(rollbackData,{set:'legacy-set',queue:'legacy-op'});
+ console.log('Rolled back from '+currentVersion+' to 3.9.8 with data intact.');
  await legacy.close();legacyServer.close();await rm(legacyDir,{recursive:true,force:true});
 }finally{await browser?.close();server.kill();}
