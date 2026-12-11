@@ -396,17 +396,6 @@
     let persistQueue = Promise.resolve();
 
     element.innerHTML = `
-      <div class="journal-toolbar">
-        <nav class="journal-tabs" aria-label="训练记录">
-          <button id="journal-show-log" type="button" aria-pressed="true" aria-controls="journal-log">记训练</button>
-          <button id="journal-show-plan" type="button" aria-pressed="false" aria-controls="journal-plan-panel">周计划</button>
-          <button id="journal-show-history" type="button" aria-pressed="false" aria-controls="journal-history-panel">历史</button>
-          <button id="journal-show-data" type="button" aria-pressed="false" aria-controls="journal-data-panel" hidden>数据</button>
-          <button id="journal-show-recovery" type="button" aria-pressed="false" aria-controls="easy-recovery-dialog" hidden>恢复</button>
-          <button id="journal-show-measurements" type="button" aria-pressed="false" aria-controls="journal-measurements">身体</button>
-          <button id="journal-show-health" type="button" aria-pressed="false" aria-controls="journal-health" hidden>营养</button>
-        </nav>
-      </div>
       <dialog class="journal-picker journal-profile-manager" id="journal-profile-manager" aria-labelledby="journal-profile-manager-title">
         <div class="journal-picker-head">
           <h2 id="journal-profile-manager-title">训练人</h2>
@@ -428,7 +417,7 @@
         <div class="journal-sync-row">
           <div>
             <p class="journal-sync-status" id="journal-sync-status" role="status"></p>
-            <p class="journal-history-meta" id="journal-sync-detail" hidden></p><p class="journal-history-meta">营养等健康数据仅本机</p>
+            <p class="journal-history-meta" id="journal-sync-detail" hidden></p>
           </div>
           <div class="journal-sync-actions">
             <button class="journal-quiet" type="button" id="journal-sync-now">立即同步</button>
@@ -571,7 +560,7 @@
       </section>
       <section id="journal-data-panel" class="journal-data" aria-label="数据" hidden>
         <div id="journal-data-overview" class="easy-week-grid" aria-label="训练概览"></div>
-        <details class="easy-week" id="journal-week-report" open><summary>训练统计</summary><div class="easy-report-filters"><label for="journal-report-range">时间范围</label><select id="journal-report-range"><option value="week">本周</option><option value="previous">上周</option><option value="30">近30天</option><option value="90">近90天</option><option value="all">全部</option><option value="custom">自选日期</option></select><div id="journal-report-custom" hidden><label>开始<input type="date" id="journal-report-start"></label><label>结束<input type="date" id="journal-report-end"></label></div></div><div id="journal-week-report-content"></div></details>
+        <details class="easy-week" id="journal-week-report"><summary>训练统计</summary><div class="easy-report-filters"><label for="journal-report-range">时间范围</label><select id="journal-report-range"><option value="week">本周</option><option value="previous">上周</option><option value="30">近30天</option><option value="90">近90天</option><option value="all">全部</option><option value="custom">自选日期</option></select><div id="journal-report-custom" hidden><label>开始<input type="date" id="journal-report-start"></label><label>结束<input type="date" id="journal-report-end"></label></div></div><div id="journal-week-report-content"></div></details>
         <section class="ep-data-section" id="ep-body-summary"><button type="button" class="ep-data-heading" id="ep-body-open">身体数据<span class="journal-history-meta">查看详情</span></button><div id="ep-body-metrics" class="ep-data-metrics"></div><canvas id="ep-body-trend" role="img" aria-label="近期体重趋势" hidden></canvas><p id="ep-body-source" class="journal-history-meta"></p><div id="ep-body-health-metrics" class="ep-data-metrics" hidden></div></section>
         <details id="journal-health-insights"><summary>健康数据</summary><div id="health-data-date-row" class="health-date-line"><label for="health-data-date">补录日期</label><input type="date" id="health-data-date"><button id="health-data-today" class="journal-quiet" type="button">今天</button></div><p id="health-data-feedback" class="journal-history-meta" role="status"></p></details>
         <button type="button" class="journal-open-history" id="journal-open-history"><span><strong>训练历史</strong><small>按日期查看训练日历和每组记录</small></span><span aria-hidden="true">›</span></button>
@@ -703,7 +692,7 @@
       'summary', 'active-count', 'weight-field', 'weight-label', 'copy-day', 'export-day',
       'export-all', 'export-feedback', 'copy-fallback', 'copy-text',
       'log', 'log-date', 'entry', 'empty-log', 'edit-label', 'completed', 'undo',
-      'history-panel', 'show-log', 'show-history', 'open-picker', 'picker', 'picker-list', 'movement-search',
+      'history-panel', 'open-picker', 'picker', 'picker-list', 'movement-search',
       'source-label', 'value-origin', 'return-today', 'reps-label',
       'history-movement', 'correction', 'correction-form', 'correction-profile', 'correction-date',
       'correction-move', 'correction-point', 'correction-handling', 'correction-feedback',
@@ -718,7 +707,7 @@
     peopleDialog.className='journal-picker easy-person-picker';
     peopleDialog.id='journal-person-switcher';
     peopleDialog.setAttribute('aria-label','切换训练人');
-    peopleDialog.innerHTML='<div class="journal-picker-head"><h2>训练人</h2><button type="button" class="ep-icon-button" data-close-people aria-label="关闭">@@icon:x:action@@</button></div><div id="journal-person-list" class="easy-person-list"></div><button type="button" class="ep-text-action" data-manage-people>管理训练人</button><button type="button" id="easy-open-settings" class="ep-text-action" aria-label="软件设置与版本">设置</button>';
+    peopleDialog.innerHTML='<div class="journal-picker-head"><h2>训练人</h2><button type="button" class="ep-icon-button" data-close-people aria-label="关闭">@@icon:x:action@@</button></div><div id="journal-person-list" class="easy-person-list"></div><button type="button" class="ep-text-action" data-manage-people>管理训练人</button>';
     document.body.append(peopleDialog);
     let residentIds=[],recentPeople=[];try{const saved=readConvenience()['recent-people'];if(Array.isArray(saved))recentPeople=saved.filter(v=>typeof v==='string').slice(0,30);}catch{}
     function showPeople(){if(savingSet||savingSport||pendingCount)return;renderPeopleList();if(!peopleDialog.open)peopleDialog.showModal();}
@@ -727,18 +716,12 @@
       const profiles=activeProfiles();
       for(const p of profiles){const button=rowButton(p.name,'choosePerson',p.id);button.setAttribute('aria-pressed',String(p.id===profileId));list.append(button);}
     }
-    peopleDialog.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-close-people'))peopleDialog.close();else if(b.id==='easy-open-settings'){peopleDialog.close();}else if(b.hasAttribute('data-manage-people')){peopleDialog.close();get('manage-profiles').click();}else if(b.dataset.choosePerson&&(b.dataset.choosePerson===profileId||switchTrainingPerson(b.dataset.choosePerson)))peopleDialog.close();});
-    document.getElementById('easy-person-menu').addEventListener('click',showPeople);
-    let pressTimer=null,longPressed=false;
-    avatar.addEventListener('pointerdown',e=>{if(e.button!==0)return;longPressed=false;pressTimer=setTimeout(()=>{longPressed=true;showPeople();},500);});
-    for(const type of ['pointerup','pointercancel','pointerleave'])avatar.addEventListener(type,()=>{clearTimeout(pressTimer);pressTimer=null;});
-    avatar.addEventListener('contextmenu',e=>{e.preventDefault();clearTimeout(pressTimer);longPressed=true;showPeople();});
-    avatar.addEventListener('click',()=>{if(longPressed){longPressed=false;return;}if(savingSet||savingSport||pendingCount)return;const profiles=activeProfiles();if(profiles.length===2&&!viewingArchived){switchTrainingPerson(profiles.find(p=>p.id!==profileId).id);}else showPeople();});
+    peopleDialog.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-close-people'))peopleDialog.close();else if(b.hasAttribute('data-manage-people')){peopleDialog.close();get('manage-profiles').click();}else if(b.dataset.choosePerson&&(b.dataset.choosePerson===profileId||switchTrainingPerson(b.dataset.choosePerson)))peopleDialog.close();});
+    // One interaction for the trainee entry: the avatar always opens the same list.
+    avatar.addEventListener('click',()=>{if(savingSet||savingSport||pendingCount)return;showPeople();});
     document.body.append(get('profile-manager'));
-    const settingsScroll=document.getElementById('easy-settings-scroll');
-    settingsScroll?.prepend(get('sync'));
-    const peopleSettings=settingsScroll?.querySelector('#easy-settings-people');
-    if(settingsScroll&&peopleSettings)settingsScroll.insertBefore(peopleSettings,get('sync'));
+    // One sync implementation, owned by the settings "数据与同步" page.
+    document.getElementById('easy-settings-sync-host')?.append(get('sync'));
     document.getElementById('easy-settings-people-open')?.addEventListener('click',showPeople);
     const compact = window.matchMedia('(max-width: 41.99rem)');
 
@@ -1234,7 +1217,6 @@
       pane = next;
       element.dataset.pane=pane;
       for (const [key, panel] of [['log', 'log'], ['plan', 'plan-panel'], ['data', 'data-panel'], ['history', 'history-panel'], ['measurements', 'measurements'], ['health', 'health'], ['recovery', 'recovery-dialog']]) {
-        const tab=get('show-'+key);if(tab)tab.setAttribute('aria-pressed',String(pane===key));
         const target=panel==='recovery-dialog'?document.getElementById('easy-recovery-dialog'):get(panel);
         if(target)target.hidden=pane!==key;
       }
@@ -1565,14 +1547,33 @@
       const set = activeSets().find(entry => entry.id === id);
       if (set) edit(set);
     });
-    controls['show-log'].addEventListener('click', () => {
-      if(isSaving())return;if(pane==='log'&&!viewingArchived&&!backfillMode&&!selectedSet)return;
-      if (viewingArchived) selectProfile(activeProfiles()[0]?.id ?? '');
-      showPane('log');
-      journalDate=localDate();backfillMode=false;
-      movementId='';sourceId='';
-      resetChoice();
-    });
+    // One pane router. Header tabs and the bottom navigation call this same entry,
+    // so no second navigation layer has to exist inside the journal.
+    function openPane(next) {
+      if (!['log', 'plan', 'history', 'data', 'measurements', 'recovery', 'health'].includes(next)) return false;
+      if (isSaving()) return false;
+      if (next === 'log') {
+        if(pane==='log'&&!viewingArchived&&!backfillMode&&!selectedSet)return true;
+        if (viewingArchived) selectProfile(activeProfiles()[0]?.id ?? '');
+        showPane('log');
+        journalDate=localDate();backfillMode=false;
+        movementId='';sourceId='';
+        resetChoice();
+        return true;
+      }
+      if (pane === next) {
+        if (next === 'measurements') measurements.render();
+        else if (next === 'plan') plans.render();
+        return true;
+      }
+      showPane(next);
+      if (next === 'history') changeDate(historyDate || latestHistoryDate(), false);
+      else if (next === 'plan') plans.render();
+      else if (next === 'measurements') measurements.render();
+      else if (next === 'health') health.render();
+      else render();
+      return true;
+    }
     controls['return-today'].addEventListener('click', () => {
       finishRecording();
     });
@@ -1581,31 +1582,8 @@
       if (!canRecord() || journalDate > localDate()) return;
       element.dispatchEvent(new CustomEvent('pick-equipment', { detail: { day: journalDate===localDate()?'':journalDate } }));
     });
-    get('show-data').addEventListener('click',()=>{if(pane!=='data'){showPane('data');render();}});
-    get('show-recovery').addEventListener('click',()=>{if(pane!=='recovery'){showPane('recovery');render();}});
-    get('open-history').addEventListener('click',()=>get('show-history').click());
-    get('back-data').addEventListener('click',()=>get('show-data').click());
-    controls['show-history'].addEventListener('click', () => {
-      if (pane === 'history') return;
-      const destination = historyDate || latestHistoryDate();
-      saveTrainingContext();
-      showPane('history');
-      changeDate(destination, false);
-    });
-    get('show-plan').addEventListener('click', () => {
-      if (pane === 'plan') return;
-      showPane('plan');
-      plans.render();
-    });
-    get('show-measurements').addEventListener('click', () => {
-      if (pane === 'measurements') return;
-      showPane('measurements');
-      measurements.render();
-    });
-    get('show-health').addEventListener('click', () => {
-      showPane('health');
-      health.render();
-    });
+    get('open-history').addEventListener('click',()=>openPane('history'));
+    get('back-data').addEventListener('click',()=>openPane('data'));
     get('open-sport').addEventListener('click', () => {if(controls.picker.open)controls.picker.close();openSportForm();});
     get('close-sport').addEventListener('click', closeSportForm);
     get('cancel-sport-edit').addEventListener('click', () => {
@@ -2740,6 +2718,7 @@
         const key=positionKey();requestAnimationFrame(()=>{if(positionKey()===key)scroll.scrollTop=Number(s.scroll)||0;});
       },
       finishRecording,
+      openPane,
       venueState(){return {id:venueId(),venues:venueList()};},
       selectVenue(id){return setVenue(id);},
       addVenue(name){return setVenue(newId(),name);},
@@ -2788,6 +2767,7 @@
     mount(options) { journal = mount(options); },
     open(record, moveId, recordDay) { journal?.open(record, moveId, recordDay); },
     finishRecording(){return journal?.finishRecording()??false;},
+    openPane(pane){return journal?.openPane(pane)??false;},
     venueState(){return journal?.venueState()??{id:'',venues:[]};},
     selectVenue(id){return journal?.selectVenue(id)??false;},
     addVenue(name){return journal?.addVenue(name)??false;},

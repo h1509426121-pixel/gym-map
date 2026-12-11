@@ -1,0 +1,32 @@
+/* Standalone account sign-in page (old iOS look: brand, two fields, one action). */
+dialog.easy-login{width:100%;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:var(--bg-canvas);color:var(--text-primary);overflow:auto;overscroll-behavior:contain}
+dialog.easy-login::backdrop{background:var(--overlay)}
+.easy-login-body{display:grid;justify-items:center;align-content:center;gap:var(--ep-gap-md);min-height:100%;padding:calc(28px + env(safe-area-inset-top,0px)) calc(24px + var(--safe-right)) calc(24px + env(safe-area-inset-bottom,0px)) calc(24px + var(--safe-left))}
+.easy-login-logo{width:72px;height:72px;border-radius:18px}
+.easy-login-body>h2{margin:0;text-align:center;font-size:var(--ep-role-title-size);font-weight:var(--ep-weight-role-title);line-height:var(--ep-leading-role-title);letter-spacing:var(--ep-tracking-normal)}
+.easy-login-tagline{margin:0;color:var(--muted);text-align:center;font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-meta);line-height:var(--ep-leading-role-meta);letter-spacing:var(--ep-tracking-normal)}
+.easy-login-form{display:grid;gap:12px;width:100%;max-width:380px;margin-top:var(--ep-gap-lg);min-width:0}
+.easy-login-field{display:grid;gap:6px;min-width:0}
+.easy-login-field>span{color:var(--muted);font-size:var(--ep-role-label-size);font-weight:var(--ep-weight-role-label);line-height:var(--ep-leading-role-label);letter-spacing:var(--ep-tracking-normal)}
+.easy-login-field>input{min-width:0;min-height:48px;padding:10px 12px;border:1px solid var(--control-border);border-radius:12px;background:var(--surface);color:var(--text-primary);font:inherit;font-size:var(--ep-role-body-size)}
+.easy-login-field>input:focus{outline:2px solid var(--focus-ring);outline-offset:1px}
+.easy-login-reveal{justify-self:start;min-height:44px;padding:0 2px;border:0;background:transparent;color:var(--accent-link);font-size:var(--ep-role-action-size);font-weight:var(--ep-weight-role-action);line-height:var(--ep-leading-role-action);letter-spacing:var(--ep-tracking-normal)}
+.easy-login-submit{min-height:50px;border:0;border-radius:12px;background:var(--accent-primary);color:var(--accent-on-primary);font-size:var(--ep-role-body-size);font-weight:var(--ep-weight-semibold);line-height:var(--ep-leading-compact);letter-spacing:var(--ep-tracking-normal)}
+.easy-login-submit[data-state=loading]{opacity:.72}
+.easy-login-submit[data-state=success]{background:var(--color-success);color:var(--bg-surface-1)}
+.easy-login-submit:disabled{cursor:default}
+.easy-login-status{margin:0;min-height:20px;max-width:380px;color:var(--muted);text-align:center;font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-meta);line-height:var(--ep-leading-role-meta);letter-spacing:var(--ep-tracking-normal);overflow-wrap:anywhere}
+.easy-login-status[data-state=error]{color:var(--color-danger)}
+.easy-login-status[data-state=success]{color:var(--color-success)}
+.easy-login-local{min-height:44px;padding:6px 14px;border:0;background:transparent;color:var(--accent-link);font-size:var(--ep-role-body-size);font-weight:var(--ep-weight-medium);line-height:var(--ep-leading-body);letter-spacing:var(--ep-tracking-normal)}
+.easy-login-hint,.easy-login-note{margin:0;max-width:380px;color:var(--muted);text-align:center;font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-meta);line-height:var(--ep-leading-role-meta);letter-spacing:var(--ep-tracking-normal);overflow-wrap:anywhere}
+/* Account management card inside the settings account page. */
+.ep-account-card{margin:0;padding:0;border:0;background:transparent;box-shadow:none}
+.easy-settings-scroll .ep-account-card>h3{margin:0 0 6px;padding:0 12px;color:var(--muted);font-size:var(--ep-role-group-label-size);font-weight:var(--ep-weight-role-group-label);line-height:var(--ep-leading-role-group-label);letter-spacing:var(--ep-tracking-normal)}
+.ep-account-card .ep-list{overflow:hidden;border-radius:12px;background:var(--surface)}
+.ep-account-card .ep-row{width:100%}
+.ep-account-card .ep-account-signout{color:var(--color-danger)}
+.ep-account-status{margin:8px 0 0;padding:0 12px;color:var(--muted);font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-meta);line-height:var(--ep-leading-role-meta);letter-spacing:var(--ep-tracking-normal);overflow-wrap:anywhere}
+.ep-account-status[data-state=error]{color:var(--color-danger)}
+/* Author display rules must not resurrect elements hidden by script. */
+.ep-row[hidden],.ep-info-row[hidden],.ep-list[hidden],.easy-login-form[hidden]{display:none}

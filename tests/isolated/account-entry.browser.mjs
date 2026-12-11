@@ -22,36 +22,72 @@ try{
   await off.goto(`http://127.0.0.1:${PORT}/`);
   await off.locator('#view-journal').waitFor({state:'visible',timeout:15000});
   check('flag off: app works and no account card is mounted',await off.locator('#easy-account-card').count()===0);
+  check('flag off: the sign-in page stays closed',await off.locator('#easy-login-dialog').evaluate(d=>d.open)===false);
   check('flag off: no page errors',offErrors.length===0,offErrors.join(' | '));
 
   const on=await context.newPage();
   const onErrors=[];on.on('pageerror',e=>onErrors.push(e.message));
   await on.goto(`http://127.0.0.1:${PORT}/?epaccount=1`);
   await on.locator('#view-journal').waitFor({state:'visible',timeout:15000});
-  await on.locator('#easy-account-card').waitFor({state:'attached',timeout:15000});
-  check('flag on: account card is mounted in the real page',await on.locator('#easy-account-card').count()===1);
-  // Account features live in settings; open it the way a user would.
-  const opener=on.locator('#easy-open-settings');
-  if(!await opener.isVisible())await on.locator('#easy-person-menu').click();
-  await opener.click();
-  await on.locator('#easy-settings-dialog').waitFor({state:'visible',timeout:15000});
-  check('flag on: login form is visible inside settings before authentication',await on.locator('#easy-account-card input[type=password]').isVisible());
-  const accountGeometry=await on.locator('#easy-account-card').evaluate(card=>{
-    const tel=card.querySelector('input[type=tel]').getBoundingClientRect();
-    const password=card.querySelector('input[type=password]').getBoundingClientRect();
-    const login=card.querySelector('.journal-primary').getBoundingClientRect();
-    const bounds=card.getBoundingClientRect();
-    return {stacked:tel.bottom<=password.top&&password.bottom<=login.top,fullWidth:Math.abs(tel.width-password.width)<1&&Math.abs(password.width-login.width)<1&&tel.left>=bounds.left&&login.right<=bounds.right,minTarget:login.height>=44};
+  // An anonymous visitor with an enabled flag gets the standalone page, not a settings form.
+  await on.locator('#easy-login-dialog').waitFor({state:'visible',timeout:15000});
+  check('flag on: the standalone sign-in page opens before authentication',await on.locator('#easy-login-dialog').evaluate(d=>d.open));
+  check('flag on: the account card is mounted for settings',await on.locator('#easy-account-card').count()===1);
+  const brand=await on.evaluate(()=>({
+    logo:!!document.querySelector('#easy-login-dialog .easy-login-logo')?.getBoundingClientRect().width,
+    title:document.getElementById('easy-login-title')?.textContent.trim(),
+    tagline:!!document.querySelector('.easy-login-tagline')?.textContent.trim(),
+    local:!!document.getElementById('easy-login-local')?.getBoundingClientRect().height,
+  }));
+  check('flag on: brand mark, name, one-line promise and local entry are present',brand.logo&&brand.title==='Easy Pro'&&brand.tagline&&brand.local,JSON.stringify(brand));
+  const loginGeometry=await on.locator('#easy-login-form').evaluate(form=>{
+    const tel=form.querySelector('input[type=tel]').getBoundingClientRect();
+    const password=form.querySelector('input[type=password]').getBoundingClientRect();
+    const submit=form.querySelector('.easy-login-submit').getBoundingClientRect();
+    const bounds=form.getBoundingClientRect();
+    return {stacked:tel.bottom<=password.top&&password.bottom<=submit.top,fullWidth:Math.abs(tel.width-password.width)<1&&Math.abs(password.width-submit.width)<1&&tel.left>=bounds.left-1&&submit.right<=bounds.right+1,minTarget:submit.height>=44};
   });
-  check('flag on: account inputs and action are full-width, stacked and touch-sized',Object.values(accountGeometry).every(Boolean),JSON.stringify(accountGeometry));
+  check('flag on: phone, password and action are full-width, stacked and touch-sized',Object.values(loginGeometry).every(Boolean),JSON.stringify(loginGeometry));
+
+  // Password reveal toggles the native input type without losing the value.
+  await on.locator('#easy-login-password').fill('reveal-me-please');
+  await on.locator('#easy-login-reveal').click();
+  const revealed=await on.evaluate(()=>({type:document.getElementById('easy-login-password').type,value:document.getElementById('easy-login-password').value,pressed:document.getElementById('easy-login-reveal').getAttribute('aria-pressed')}));
+  check('flag on: password reveal switches to text and keeps the value',revealed.type==='text'&&revealed.value==='reveal-me-please'&&revealed.pressed==='true',JSON.stringify(revealed));
+  await on.locator('#easy-login-reveal').click();
+  check('flag on: password reveal switches back to hidden',await on.locator('#easy-login-password').evaluate(el=>el.type)==='password');
+
+  // A wrong password keeps the phone number and never claims a network failure.
+  await on.locator('#easy-login-phone').fill('13800138000');
+  await on.locator('#easy-login-password').fill('a-wrong-password');
+  await on.locator('#easy-login-submit').click();
+  await on.waitForFunction(()=>document.getElementById('easy-login-status').textContent.length>0,{timeout:15000});
+  const failure=await on.evaluate(()=>({status:document.getElementById('easy-login-status').textContent,state:document.getElementById('easy-login-status').dataset.state,phone:document.getElementById('easy-login-phone').value,open:document.getElementById('easy-login-dialog').open,submit:document.getElementById('easy-login-submit').disabled}));
+  check('wrong credentials show one short message and keep the phone number',/手机号或密码不正确/.test(failure.status)&&failure.state==='error'&&failure.phone==='13800138000'&&failure.open&&!failure.submit,JSON.stringify(failure));
   check('flag on: no session means no account data is exposed',await on.getByRole('button',{name:'退出登录',exact:true}).isVisible()===false);
 
-  await on.locator('#easy-account-card input[type=tel]').fill('13800138000');
-  await on.locator('#easy-account-card input[type=password]').fill('a-wrong-password');
-  await on.getByRole('button',{name:'登录',exact:true}).click();
-  await on.waitForTimeout(1500);
-  const status=await on.locator('#easy-account-card p[role=status]').textContent();
-  check('wrong credentials do not authenticate',!(await on.getByRole('button',{name:'退出登录',exact:true}).isVisible()),status||'');
+  // Local mode is a real, remembered choice.
+  await on.locator('#easy-login-local').click();
+  await on.locator('#easy-login-dialog').waitFor({state:'hidden',timeout:15000});
+  check('local entry closes the page and keeps the app usable',await on.locator('#view-journal').isVisible());
+  check('local mode is remembered on this device',await on.evaluate(()=>localStorage.getItem('easy-pro-account-local-mode'))==='1');
+
+  await on.reload();
+  await on.locator('#view-journal').waitFor({state:'visible',timeout:15000});
+  await on.waitForTimeout(600);
+  check('a remembered local mode does not ask for login again',await on.locator('#easy-login-dialog').evaluate(d=>d.open)===false);
+
+  const opener=on.locator('#easy-open-settings');
+  await opener.click();
+  await on.locator('#easy-settings-dialog').waitFor({state:'visible',timeout:15000});
+  await on.locator('#easy-settings-scroll [data-settings-open="account"]').click();
+  await on.locator('#easy-settings-page-account').waitFor({state:'visible',timeout:15000});
+  check('the account page reports local mode instead of a fake identity',/本机使用/.test(await on.locator('#easy-account-card').textContent()));
+  await on.locator('#easy-account-card [data-account-action="login"]').click();
+  await on.locator('#easy-login-dialog').waitFor({state:'visible',timeout:15000});
+  check('settings sign-in opens the same standalone page, not a second form',await on.locator('#easy-settings-dialog').evaluate(d=>d.open)===false);
+  await on.locator('#easy-login-local').click();
+  await on.locator('#easy-login-dialog').waitFor({state:'hidden',timeout:15000});
   check('flag on: app still usable and no fatal page errors',onErrors.length===0,onErrors.join(' | '));
 }finally{
   await browser.close();

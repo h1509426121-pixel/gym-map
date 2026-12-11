@@ -17,7 +17,7 @@
     const app=document.querySelector('.app');app.dataset.recording=String(recording);
     document.querySelector('.view-switch').hidden=recording;
     byId('journal-person-dock').hidden=!recording;
-    byId('easy-person-avatar').hidden=recording;byId('easy-person-menu').hidden=recording;
+    byId('easy-person-avatar').hidden=recording;byId('easy-open-settings').hidden=recording;
     byId('easy-finish-recording').hidden=!recording;
     byId('easy-training-tabs').hidden=!training||recording;byId('easy-training-today').setAttribute('aria-pressed',String(training&&pane==='log'));byId('view-map').hidden=!training||recording||!GymJournal.navigationState().hasMap;byId('easy-map-back').hidden=!back;
     app.dataset.primary=primary;
@@ -37,7 +37,7 @@
     if(showJournal){
       picker.clearScope();picker.clearTransient();if(!item)mapOrigin=null;
       if(restoreState)GymJournal.restoreUpdateState(restoreState);
-      else{GymJournal.open(item,moveId,recordDay);if(destination)byId('journal-show-'+destination).click();}
+      else{GymJournal.open(item,moveId,recordDay);if(destination)GymJournal.openPane(destination);}
     }
     updateNavigation();
   }

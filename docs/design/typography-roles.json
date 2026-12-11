@@ -52,7 +52,6 @@
     ".app>.view-switch button"
   ],
   "tab": [
-    ".journal-tabs button",
     ".easy-training-tabs button"
   ],
   "week-day": [

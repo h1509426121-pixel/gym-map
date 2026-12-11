@@ -1,7 +1,7 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import {parseFocus,selectedCheck} from './ui-focus.mjs';
-import {openSettings,choosePerson,leaveEntry,expand,selectValue,confirmQuestion,openLegacyNutrition} from './ui-driver.mjs';
+import {openSettings,openSettingsPage,choosePerson,leaveEntry,expand,selectValue,confirmQuestion,openLegacyNutrition} from './ui-driver.mjs';
 
 import {spawn} from 'node:child_process';
 import {mkdir,writeFile} from 'node:fs/promises';
@@ -94,20 +94,32 @@ async function settings(page,shot){
  const frame=await dialog.evaluate(d=>{const r=d.getBoundingClientRect(),v=visualViewport;return {mobile:matchMedia('(max-width:40rem)').matches,top:r.top,bottom:r.bottom,viewportTop:v.offsetTop,viewportBottom:v.offsetTop+v.height,left:r.left,right:r.right,width:innerWidth};});
  if(frame.mobile){assert.ok(Math.abs(frame.top-frame.viewportTop)<=2&&Math.abs(frame.bottom-frame.viewportBottom)<=2,'fullscreen settings exposes underlying page: '+JSON.stringify(frame));assert.ok(Math.abs(frame.left)<=2&&Math.abs(frame.right-frame.width)<=2,'settings horizontal gap');}
 
- for(const id of ['easy-diagnostic-panel','easy-trash-panel','easy-snapshot-panel','easy-restore-panel']){
-  const detail=page.locator('#'+id);if(await detail.getAttribute('open')===null)await detail.locator('summary').click();
+ const noOverlap=()=>page.locator('#easy-settings-scroll').evaluate(s=>{const rows=[...s.querySelectorAll('.ep-row,.ep-info-row,.easy-pref-row,.ep-field-row')].filter(n=>n.getClientRects().length);return rows.some((n,i)=>i>0&&n.getBoundingClientRect().top<rows[i-1].getBoundingClientRect().bottom-1)});
+ assert.equal(await noOverlap(),false,'settings rows overlap');
+ assert.equal(await page.locator('#easy-settings-scroll').evaluate(s=>document.querySelector('#easy-settings-dialog .journal-picker-head').getBoundingClientRect().bottom<=s.getBoundingClientRect().top+1),true,'settings header must stay outside the scroller');
+ const scroller=await page.locator('#easy-settings-scroll').evaluate(s=>({overflow:getComputedStyle(s).overflowY,fits:s.scrollHeight<=s.clientHeight+1}));
+ assert.equal(scroller.overflow,'auto','settings list must own vertical scrolling');
+ if(!scroller.fits)assert.equal(await page.locator('#easy-settings-scroll').evaluate(s=>{const before=s.scrollTop;s.scrollTop+=40;const moved=s.scrollTop!==before;s.scrollTop=before;return moved;}),true,'settings list must scroll its overflow');
+ // Every secondary page opens with its own panels and returns to the same list.
+ for(const section of ['account','people','venue','prefs','device','sync','backup','appearance','feedback','privacy','about']){
+  await page.locator('#easy-settings-scroll [data-settings-open="'+section+'"]').click();
+  assert.equal(await page.locator('#easy-settings-dialog [data-settings-page="'+section+'"]').isVisible(),true,section);
+  assert.notEqual(await page.locator('#easy-settings-title').textContent(),'设置',section);
+  assert.equal(await noOverlap(),false,section);
+  for(const id of section==='sync'?['easy-trash-panel']:section==='backup'?['easy-snapshot-panel','easy-restore-panel']:section==='about'?['easy-diagnostic-panel']:[]){
+   const detail=page.locator('#'+id);if(await detail.getAttribute('open')===null)await detail.locator('summary').click();
+  }
+  if(['sync','backup','about'].includes(section))assert.equal(await noOverlap(),false,section+' expanded');
+  await page.locator('#easy-settings-back').click();
+  assert.equal(await page.locator('#easy-settings-home').isVisible(),true,section+' back');
  }
- const result=await page.locator('#easy-settings-scroll').evaluate(s=>{
-  const cards=[...s.querySelectorAll(':scope>.journal-card')],head=document.querySelector('#easy-settings-dialog .journal-picker-head').getBoundingClientRect();
-  const bounds=s.getBoundingClientRect();
-  return {overlap:cards.some((c,i)=>i>0&&c.getBoundingClientRect().top<cards[i-1].getBoundingClientRect().bottom-1),headOverlap:head.bottom>bounds.top+1,scroll:s.scrollHeight>s.clientHeight};
- });
- assert.equal(result.overlap,false);assert.equal(result.headOverlap,false);assert.equal(result.scroll,true);
  // The timer was intentionally removed in 3.3.3; verify the remaining theme control and layout.
  assert.deepEqual(await page.locator('.easy-pref-row select').evaluateAll(rows=>rows.map(x=>x.id)),['easy-recovery-model','easy-theme']);
  assert.equal(await page.locator('#easy-rest-duration,#journal-rest,#journal-rir').count(),0);
+ await page.locator('#easy-settings-scroll [data-settings-open="appearance"]').click();
  const themeBounds=await page.locator('#easy-theme').evaluate(el=>{const row=el.closest('.easy-pref-row'),control=row.querySelector('.ep-choice-group,.ep-select-trigger')||el;const r=control.getBoundingClientRect(),p=row.getBoundingClientRect();return {width:r.width,inside:r.left>=p.left-1&&r.right<=p.right+1};});
  assert.ok(themeBounds.width>0&&themeBounds.inside,'theme selector must fit its settings row');
+ await page.locator('#easy-settings-back').click();
  if(shot){await page.locator('#easy-settings-scroll').evaluate(s=>s.scrollTop=0);await page.screenshot({path:shot});}
  await page.locator('#easy-close-settings').click();
 }
@@ -175,7 +187,7 @@ try{
     await ready(page,ROOT);
     await el('journal-open-picker').click();await check('journal-picker');await focusCheck('journal-movement-search','journal-picker','#journal-picker');
     await el('journal-add-movement').click();await focusCheck('journal-movement-name','journal-picker','#journal-picker');await el('journal-close-picker').click();
-    await el('easy-person-menu').click();await check('journal-person-switcher');await page.locator('[data-manage-people]').click();await check('journal-profile-manager');
+    await el('easy-person-avatar').click();await check('journal-person-switcher');await page.locator('[data-manage-people]').click();await check('journal-profile-manager');
     await el('journal-add-profile').click();await focusCheck('journal-profile-name','journal-profile-manager','#journal-profile-manager');await el('journal-close-profiles').click();
     await switchView(page,'plan');await el('plan-edit-day').click();await check('plan-editor');await el('plan-advanced').locator('summary').click();await focusCheck('plan-edit-note','plan-editor','#plan-editor-form');
     await page.locator('#plan-edit-category + .ep-select-trigger').click();await page.setViewportSize({width,height:360});await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
@@ -253,7 +265,7 @@ try{
   const ctx=await context(ROOT,390,844);const page=await ctx.newPage();
   try{
    await ready(page,ROOT);const el=id=>page.locator('#'+id);
-   await openSettings(page);await el('easy-venue-panel').locator('summary').click();
+   await openSettingsPage(page,'venue');
    await el('easy-venue-name').fill('测试场馆');await el('easy-venue-form').locator('button').click();
    const venue=await el('easy-venue-select').inputValue();assert.ok(venue);
    await el('easy-close-settings').click();assert.equal(await el('view-map').isVisible(),false);
@@ -268,7 +280,7 @@ try{
    await leaveEntry(page);await page.reload();await page.waitForFunction(()=>window.EasyBoot?.readyState===true);assert.equal(await el('view-map').isVisible(),false);
    await el('journal-open-picker').click();await el('journal-movement-search').fill('平板杠铃卧推');await page.locator('#journal-picker-list button[data-movement-id]').first().click();
    assert.match(await el('journal-source-label').textContent(),/靠窗卧推架/);assert.equal(await el('journal-reps').inputValue(),'8');
-   await leaveEntry(page);await openSettings(page);if(!await el('easy-venue-panel').evaluate(d=>d.open))await el('easy-venue-panel').locator('summary').click();await el('easy-venue-select').selectOption('');await el('easy-close-settings').click();assert.equal(await el('view-map').isVisible(),true);
+   await leaveEntry(page);await openSettingsPage(page,'venue');await selectValue(page,'easy-venue-select','');await el('easy-close-settings').click();assert.equal(await el('view-map').isVisible(),true);
   }finally{await ctx.close();}
  });
  // Historical reference and current-session prefill are independent; timed values remain seconds.
@@ -407,6 +419,9 @@ try{
     assert.ok(await el('plan-moves-list').locator('.plan-move-item').count()>0,'weekly plan must render non-free day movements');
     assert.equal(await el('plan-moves-list').locator('button').count(),0,'weekly plan must be read-only');
     assert.equal(await el('journal-plan-panel').locator('.ep-plan-count').count(),0,'weekly plan must not show live execution counts');
+    await page.locator('#plan-week-strip [data-weekday="6"]').click();
+    assert.equal(await el('plan-moves-list').innerText(),'没有固定训练任务，按自己的节奏安排。','a free day keeps one short state');
+    await page.locator('#plan-week-strip [data-weekday="1"]').click();
     assert.equal(await page.locator('.plan-overview-card').count(),0,'standalone template card must be removed');
     assert.equal(await page.locator('#plan-editor #plan-insight').count(),1,'rules belong inside plan editor');assert.equal(await page.locator('.plan-week-recorded,#plan-edit-add-btn').count(),0,'weekly status and second add action are retired');
     assert.equal(await el('plan-map-category').count(),0);assert.equal(await el('view-map').isVisible(),true);

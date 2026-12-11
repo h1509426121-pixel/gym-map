@@ -1,5 +1,5 @@
 (() => {
-  const dayNames = ['', '周一', '周二', '三', '周四', '周五', '周六', '周日'];
+  const dayNames = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日'];
   const categoryOptions = ['胸', '背', '肩', '腿', '臀', '腹', '臂', '综合', '休息'];
 
   function cloneDay(item) {
@@ -627,8 +627,10 @@
       movesBox.replaceChildren();
       if (!active.isFreeDay && active.moves.length) {
         for(const move of active.moves)appendMoveCard(movesBox,move);
+      } else if (active.isFreeDay) {
+        movesBox.append(node('p', 'journal-history-meta', '没有固定训练任务，按自己的节奏安排。'));
       } else {
-        movesBox.append(node('p', 'journal-history-meta', '自由日'));
+        movesBox.append(node('p', 'journal-history-meta', '这一天还没有安排动作。'));
       }
 
       const quickBox = get('plan-quick-actions');

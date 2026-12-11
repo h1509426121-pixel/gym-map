@@ -131,18 +131,33 @@ try{
   await page.locator('#view-journal').waitFor({state:'visible',timeout:15000});
 
   const openSettings=async()=>{
-    if(!await page.locator('#easy-open-settings').isVisible())await page.evaluate(()=>document.getElementById('easy-person-menu').click());
+    // A successful sign-in closes its own page; a first anonymous launch offers the local entry.
+    await page.waitForFunction(()=>{const page=document.getElementById('easy-login-dialog'),local=document.getElementById('easy-login-local');return !page?.open||Boolean(local&&!local.disabled);},{timeout:15000});
+    if(await page.locator('#easy-login-dialog').evaluate(d=>d.open))await page.locator('#easy-login-local').click();
+    // Recording keeps the header quiet; settings is one tap away after it ends.
+    const finishing=page.locator('#easy-finish-recording');
+    if(await finishing.isVisible())await finishing.click();
     await page.locator('#easy-open-settings').click();
     await page.locator('#easy-settings-dialog').waitFor({state:'visible',timeout:15000});
+    // The account card lives on the settings "Easy Pro 账户" page.
+    const row=page.locator('#easy-settings-scroll [data-settings-open="account"]');
+    if(await row.isVisible())await row.click();
+    await page.locator('#easy-settings-page-account').waitFor({state:'visible',timeout:15000});
   };
   const login=async(account)=>{
     await openSettings();
-    await page.locator('#easy-account-card input[type=tel]').fill(account.phone.replace('+86',''));
-    await page.locator('#easy-account-card input[type=password]').fill(account.password);
-    await page.getByRole('button',{name:'登录',exact:true}).click();
-    const ok=await waitFor(async()=>page.getByRole('button',{name:'退出登录',exact:true}).isVisible().catch(()=>false),15000);
+    await page.locator('#easy-account-card [data-account-action="login"]').click();
+    await page.locator('#easy-login-dialog').waitFor({state:'visible',timeout:15000});
+    await page.locator('#easy-login-phone').fill(account.phone.replace('+86',''));
+    await page.locator('#easy-login-password').fill(account.password);
+    await page.locator('#easy-login-submit').click();
+    const loggedIn=await waitFor(async()=>await page.evaluate(()=>Boolean(window.EasyAccountScope?.owner)).catch(()=>false),15000);
+    // The standalone page closes on success; reopen settings to read the account card.
+    if(loggedIn)await openSettings();
+    const ok=loggedIn&&await page.getByRole('button',{name:'退出登录',exact:true}).isVisible().catch(()=>false);
     check(`login ${account.name}`,ok,await page.locator('#easy-account-card p[role=status]').textContent().catch(()=>''));
-    await page.locator('#easy-close-settings').click().catch(()=>{});
+    await page.evaluate(()=>{const d=document.getElementById('easy-login-dialog');if(d.open)d.close();});
+    await page.locator('#easy-close-settings').click({timeout:2000}).catch(()=>{});
     return ok;
   };
   const scopedKey=account=>SERVER_KEY+account.id.toLowerCase()+':'+TRAINING;
@@ -241,9 +256,10 @@ try{
   await page.evaluate(()=>{window.__accessChanges=[];window.EasyAccountAccess.onChange(s=>window.__accessChanges.push(s.owner));});
   await openSettings();
   await page.getByRole('button',{name:'切换账户',exact:true}).click();
-  await page.locator('#easy-account-card input[type=tel]').fill(B.phone.replace('+86',''));
-  await page.locator('#easy-account-card input[type=password]').fill(B.password);
-  await page.getByRole('button',{name:'登录',exact:true}).click();
+  await page.locator('#easy-login-dialog').waitFor({state:'visible',timeout:15000});
+  await page.locator('#easy-login-phone').fill(B.phone.replace('+86',''));
+  await page.locator('#easy-login-password').fill(B.password);
+  await page.locator('#easy-login-submit').click();
   const switchStart=Date.now();
   const seenOwners=[];
   let switched=false;
@@ -255,7 +271,7 @@ try{
   }
   check('switch adopts the target account',switched,`${Date.now()-switchStart}ms owners=`+JSON.stringify([...new Set(seenOwners)]));
   check('the shared interface notifies the account switch',await page.evaluate(id=>(window.__accessChanges||[]).includes(id),B.id.toLowerCase()),JSON.stringify(await page.evaluate(()=>({changes:window.__accessChanges,now:window.EasyAccountAccess.current()}))));
-  await page.locator('#easy-close-settings').click().catch(()=>{});
+  await page.locator('#easy-close-settings').click({timeout:2000}).catch(()=>{});
   const bHistory=await waitFor(async()=>{const d=await localData(B);return d?.sets?.some(s=>s.id===`history-${B.id}`);},15000);
   check('B loads only its own history',bHistory);
   const bLeak=await page.evaluate(key=>{const d=JSON.parse(localStorage.getItem(key)||'null');return Boolean(d?.sets?.some(s=>s.weight===42.5||s.weight===50));},scopedKey(B));
@@ -289,7 +305,9 @@ try{
   const bKept=await localData(B);
   check('B local data survives an invalidated session',Boolean(bKept?.sets?.some(s=>s.id===`history-${B.id}`))&&Boolean(bKept?.sets?.some(s=>s.weight===60)),JSON.stringify(bKept?.sets?.map(s=>s.weight)));
   await openSettings();
-  check('the login form returns after the session expires',await page.locator('#easy-account-card input[type=tel]').isVisible());
+  await page.locator('#easy-account-card [data-account-action="login"]').click();
+  check('the login form returns after the session expires',await page.locator('#easy-login-phone').isVisible());
+  await page.evaluate(()=>{const d=document.getElementById('easy-login-dialog');if(d.open)d.close();});
   await page.locator('#easy-close-settings').click().catch(()=>{});
   check('no uncaught page errors',errors.length===0,errors.join(' | '));
 }finally{
