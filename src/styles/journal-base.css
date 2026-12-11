@@ -60,7 +60,7 @@
 .journal input[type="number"]::-webkit-inner-spin-button, .journal input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; }
 .journal textarea { display: block; resize: vertical; }
 .journal-inline-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px; margin-block: 7px 3px; }
-.journal-inline-form label { grid-column: 1 / -1; color: var(--muted); font-size:var(--ep-role-action-size); }
+.journal-inline-form label { grid-column: 1 / -1; color: var(--muted); }
 .journal-inline-form .journal-feedback { grid-column: 1 / -1; }
 .journal-last{margin:4px 0;padding:0;background:transparent}
 .journal-last-preview{min-width:0;flex:1}
@@ -133,7 +133,7 @@
 .journal-set .journal-quiet { background: transparent; padding-inline: 7px; }
 .journal-set .journal-quiet:hover { background: var(--tint); }
 .journal-set [data-confirm-delete] { color: var(--danger); }
-.journal-badge { color: var(--accent); background: var(--tint); padding: 4px 8px; border-radius: 999px; font-size:var(--ep-role-meta-size); }
+.journal-badge { color: var(--accent); background: var(--tint); padding: 4px 8px; border-radius: 999px; }
 .journal-history-meta{ color: var(--muted); margin-top: 4px !important; }
 .journal-history h3 { padding-block: 1px 4px; }
 .journal-history-group + .journal-history-group { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
@@ -358,7 +358,6 @@
 .journal-calendar-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; padding-top: 8px; font-size:var(--ep-role-caption-size); color: var(--muted); }
 .journal-calendar-legend span:first-child { color: var(--accent); }
 .journal-calendar-legend .legend-sport { color: #196b4b; }
-.journal-calendar, #journal-history, .journal-trend-content, .measure-chart, .journal-entry .journal-card-head, .plan-day-body { touch-action:pan-y pinch-zoom; }
 .journal-history-day { margin-top: 11px; }
 .journal-history-day .journal-actions { margin-left: auto; }
 .journal-step { min-width: 40px; padding: 6px 10px; font-size:var(--ep-role-section-size); line-height:var(--ep-leading-role-single); }
@@ -486,7 +485,7 @@
  * consolidation). Only rules that can still match markup produced by src/ or tests/ are kept, in their
  * original cascade slot; selectors with no remaining producer were dropped. */
 .journal-card{border-radius:var(--ep-action-radius);box-shadow:none}
-.journal-card-head h2,.journal-card-head h3{letter-spacing:var(--ep-tracking-normal);font-weight:var(--ep-weight-role-title)}
+/* Card-head headings take the section/subheading roles from the role block; no local weight here. */
 .plan-insight{border-color:var(--line)}
 .plan-insight-copy{;gap:8px;color:var(--muted)}
 .plan-insight h3{font-size:var(--ep-role-body-size);color:var(--ink)}
@@ -574,7 +573,7 @@
 .health-recent-chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
 .health-food-chip{min-height:44px;max-width:100%;overflow-wrap:anywhere}
 .health-inline-form{margin-top:10px;display:grid;gap:4px}
-.health-inline-form label{font-size:var(--ep-role-action-size);color:var(--muted)}
+.health-inline-form label{color:var(--muted)}
 .health-inline-form>div{display:flex;gap:8px}
 .health-inline-form input{flex:1;min-width:0;min-height:44px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);padding:8px 10px}
 .health-inline-form button{min-height:44px;flex-shrink:0}
@@ -754,7 +753,7 @@
 .easy-update-notice button{min-height:36px;border:0;background:var(--surface);color:var(--accent);border-radius:7px;padding:5px 10px;font-weight:var(--ep-weight-role-title);white-space:nowrap}
 #easy-restore-panel{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}
 #easy-restore-panel summary{cursor:pointer;font-weight:var(--ep-weight-role-title);min-height:40px;padding:8px 0}
-#easy-restore-panel label{display:block;margin:7px 0;font-size:var(--ep-role-meta-size)}
+#easy-restore-panel label{display:block;margin:7px 0}
 #easy-restore-panel input{width:100%;max-width:100%;margin-bottom:8px}
 #easy-restore-panel button{margin:4px 0}
 #easy-restore-panel .journal-primary{min-height:44px;padding:8px 12px}
@@ -971,10 +970,7 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
 #view-map{display:flex;align-items:center;justify-content:center;gap:4px;min-width:44px;min-height:44px;border:0;background:transparent;color:var(--accent);padding:4px}
 #easy-map-back{min-height:44px;white-space:nowrap}
 .app[data-primary=training] .journal-day-head{padding-top:0}
-.main,.journal-scroll,.plan-week-strip,.journal-history-day,.health-date-line{touch-action:pan-y pinch-zoom}
-.journal-calendar,.journal-trend-content,.measure-chart{touch-action:pan-y pinch-zoom}
 .app[data-primary=map] .main{touch-action:auto}
-#map{touch-action:none}
 .journal-card,.journal-plan-banner{border-radius:var(--ep-action-radius)}
 .history-fold{padding:8px 0;border-bottom:1px solid var(--line)}
 .history-fold-title,.measure-row-title{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;font-weight:var(--ep-weight-role-section);gap:6px;list-style:none}

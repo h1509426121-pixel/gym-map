@@ -3,7 +3,8 @@
     "h1",
     ".header h1",
     ".easy-title-row h1",
-    ".easy-title-row h1#easy-page-title"
+    ".easy-title-row h1#easy-page-title",
+    ".easy-app-settings .journal-picker-head h2"
   ],
   "section": [
     ".journal h2",
@@ -16,7 +17,7 @@
   "subheading": [
     ".journal h3",
     ".health-card h3",
-    ".easy-settings-scroll h3"
+    ".easy-recovery-summary"
   ],
   "detail-heading": [
     "#details-title"
@@ -27,7 +28,8 @@
   ],
   "body": [
     ".details-cue",
-    ".details-guide"
+    ".details-guide",
+    ".easy-recovery-row-main strong"
   ],
   "action": [
     ".plan-alternate",
@@ -36,7 +38,8 @@
     ".plan-move-item button",
     ".journal-log-actions .journal-quiet",
     ".journal-type-switch button",
-    ".plan-insight-copy"
+    ".plan-insight-copy",
+    ".journal-quiet"
   ],
   "meta": [
     ".journal-history-meta",
@@ -45,7 +48,10 @@
     ".easy-page-subtitle",
     ".health-status",
     ".health-metric .health-status",
-    "#details-id"
+    "#details-id",
+    ".easy-recovery-row-status",
+    ".journal-badge",
+    "#easy-recovery-note"
   ],
   "nav": [
     ".view-switch button",
@@ -69,7 +75,8 @@
   ],
   "metric-input": [
     ".journal-plusminus input",
-    ".health-water-count"
+    ".health-water-count",
+    ".journal .journal-plusminus input"
   ],
   "metric-empty": [
     ".health-metric[data-empty=true] .health-number"
@@ -79,18 +86,27 @@
     ".journal-trend-chart"
   ],
   "status": [
-    ".easy-sync-summary"
+    ".easy-sync-summary",
+    ".journal-sync-status",
+    ".journal-sync:not([data-state=\"error\"]) .journal-sync-status",
+    "#easy-version-status",
+    ".journal-feedback"
   ],
   "profile": [
     ".journal-person-dock .journal-profile-choices button",
     ".easy-person-avatar"
   ],
   "label": [
-    ".journal-field label"
+    ".journal-field label",
+    ".easy-pref-row label",
+    ".journal-inline-form label",
+    ".health-inline-form label"
   ],
   "group-label": [
     ".plan-group-label",
-    ".journal-picker-group h3"
+    ".journal-picker-group h3",
+    ".easy-settings-scroll .ep-group-label",
+    ".easy-settings-scroll .ep-account-card>h3"
   ],
   "compact-action": [
     "#view-map"
@@ -100,5 +116,30 @@
   ],
   "calendar-marker": [
     ".calendar-marker"
+  ],
+  "input": [
+    ".journal input",
+    ".journal select",
+    ".journal textarea",
+    ".easy-settings-scroll input",
+    ".easy-settings-scroll select",
+    ".easy-settings-scroll textarea",
+    ".easy-pref-row select",
+    ".measure-metric-select",
+    ".ep-choice-search",
+    ".health-fields input",
+    ".health-fields select",
+    ".health-card input[type=date]",
+    ".journal-person-dock select",
+    ".journal-profile-manager input",
+    ".journal-profile-manager select",
+    ".easy-login-field>input"
+  ],
+  "primary-action": [
+    ".journal-primary",
+    ".primary-button"
+  ],
+  "step": [
+    ".journal-quiet.journal-step"
   ]
 }

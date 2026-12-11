@@ -479,4 +479,67 @@ select cron.schedule('easy-pro-xiaomi-health-sync-harvest', '*/5 * * * *',
 --   update easy_private.health_sync_cron_config set value = 'true' where key = 'enabled';
 -- The same secret value is set as the Edge Function secret EASY_HEALTH_SYNC_SECRET.
 
+-- 9. Read enrichment: the canonical health tables cannot hold the device id, the
+--    recorded zone or the stored units, so the read joins the provenance rows.
+--    A malformed row_key must never break a read, hence the guarded cast.
+create or replace function easy_private.safe_timestamptz(p_text text) returns timestamptz
+language plpgsql immutable set search_path='' as $$
+begin
+  if p_text is null or p_text !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T' then return null; end if;
+  return p_text::timestamptz;
+exception when others then return null;
+end $$;
+revoke all on function easy_private.safe_timestamptz(text) from public,anon,authenticated,service_role;
+
+create or replace function public.easy_v2_health_read(p_from date default null, p_to date default null, p_limit integer default 2000)
+returns jsonb
+language plpgsql security definer set search_path='' as $$
+declare v_account uuid := auth.uid(); v_owner uuid; v_from date; v_to date;
+begin
+  if v_account is null or not coalesce(easy_private.caller_ready(),false) then
+    raise exception 'ACCOUNT_REQUIRED' using errcode='42501';
+  end if;
+  v_to := coalesce(p_to,(now() at time zone 'Asia/Shanghai')::date);
+  v_from := coalesce(p_from, v_to - 89);
+  if v_from > v_to or p_limit is null or p_limit < 1 or p_limit > 5000 then
+    raise exception 'INVALID_ARGUMENTS' using errcode='22023';
+  end if;
+  select health_owner_id into v_owner from easy_private.health_device_access where user_id=v_account;
+  if v_owner is null then
+    return jsonb_build_object('ok',true,'owner_id',v_account,'binding','unbound');
+  end if;
+  return jsonb_build_object('ok',true,'owner_id',v_account,'binding','bound','health_owner_id',v_owner,
+    'body_measurements',(select coalesce(jsonb_agg((to_jsonb(q) - 'owner_id') || coalesce(prov.extra,'{}'::jsonb) order by q.measured_at),'[]'::jsonb)
+      from (select * from public.health_body_measurements where owner_id=v_owner
+            and source in ('xiaomi_scale','xiaomi_band')
+            and measured_at >= (v_from::timestamp at time zone 'Asia/Shanghai')
+            and measured_at < ((v_to+1)::timestamp at time zone 'Asia/Shanghai')
+            order by measured_at desc limit p_limit) q
+      left join lateral (
+        select jsonb_strip_nulls(jsonb_build_object(
+          'device',p.device,'device_id',p.device_id,'recorded_timezone',p.recorded_timezone,
+          'units',p.units,'source_record_id',p.source_record_id)) as extra
+        from public.health_measurement_provenance p
+        where p.owner_id=v_owner and p.kind='body'
+          and easy_private.safe_timestamptz(p.row_key) = q.measured_at
+        order by p.updated_at desc limit 1
+      ) prov on true),
+    'daily_summaries',(select coalesce(jsonb_agg((to_jsonb(q) - 'owner_id') || coalesce(prov.extra,'{}'::jsonb) order by q.summary_date),'[]'::jsonb)
+      from (select * from public.health_daily_summary where owner_id=v_owner
+            and source in ('xiaomi_scale','xiaomi_band')
+            and summary_date between v_from and v_to order by summary_date desc limit p_limit) q
+      left join lateral (
+        select jsonb_strip_nulls(jsonb_build_object(
+          'recorded_timezone',p.recorded_timezone,'units',p.units,'source_record_id',p.source_record_id)) as extra
+        from public.health_measurement_provenance p
+        where p.owner_id=v_owner and p.kind='daily' and p.row_key = q.summary_date::text
+        order by p.updated_at desc limit 1
+      ) prov on true),
+    'last_sync_at',(select max(finished_at) from public.health_sync_logs
+      where owner_id=v_owner and source in ('xiaomi','xiaomi_scale','xiaomi_band') and status='success'));
+end $$;
+
+revoke all on function public.easy_v2_health_read(date,date,integer) from public, anon, authenticated, service_role;
+grant execute on function public.easy_v2_health_read(date,date,integer) to authenticated;
+
 commit;

@@ -22,7 +22,7 @@ dialog.easy-login::backdrop{background:var(--overlay)}
 .easy-login-hint,.easy-login-note{margin:0;max-width:380px;color:var(--muted);text-align:center;font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-meta);line-height:var(--ep-leading-role-meta);letter-spacing:var(--ep-tracking-normal);overflow-wrap:anywhere}
 /* Account management card inside the settings account page. */
 .ep-account-card{margin:0;padding:0;border:0;background:transparent;box-shadow:none}
-.easy-settings-scroll .ep-account-card>h3{margin:0 0 6px;padding:0 12px;color:var(--muted);font-size:var(--ep-role-group-label-size);font-weight:var(--ep-weight-role-group-label);line-height:var(--ep-leading-role-group-label);letter-spacing:var(--ep-tracking-normal)}
+.easy-settings-scroll .ep-account-card>h3{margin:0 0 6px;padding:0 12px;color:var(--muted)}
 .ep-account-card .ep-list{overflow:hidden;border-radius:12px;background:var(--surface)}
 .ep-account-card .ep-row{width:100%}
 .ep-account-card .ep-account-signout{color:var(--color-danger)}

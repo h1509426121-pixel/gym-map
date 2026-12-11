@@ -27,7 +27,7 @@
     const iso=GymPlans.localDate(),date=GymPlans.shortDate(iso)+' · '+GymPlans.dayNames[GymPlans.weekdayNumber(iso)];
     byId('easy-page-subtitle').textContent=recording?(backfillMode?journalDate:''):!visible?'':training?date:'';
     byId('easy-page-subtitle').hidden=!byId('easy-page-subtitle').textContent;
-    for(const [id,selected] of [['view-map',!visible],['view-recovery',visible&&pane==='recovery'],['view-journal',training||activeView==='map'],['view-plan',visible&&pane==='plan'],['view-data',visible&&['data','history','measurements','health'].includes(pane)],['view-health',visible&&pane==='health']]) byId(id).setAttribute('aria-pressed',String(selected));
+    for(const [id,selected] of [['view-map',!visible],['view-recovery',visible&&pane==='recovery'],['view-journal',training||activeView==='map'],['view-plan',visible&&pane==='plan'],['view-data',visible&&['data','history','measurements','health'].includes(pane)]]) byId(id).setAttribute('aria-pressed',String(selected));
   }
   let mapOrigin=null;
   function setView(showJournal,item,moveId,recordDay,destination,restoreState){
@@ -109,20 +109,32 @@
     }
     return navigationMs;
   }
-  function slide(delta,shift=NAV_SHIFT){
-    if(!delta||!window.EasyInteraction)return;
-    window.EasyInteraction.animate(journal,[{transform:'translateX('+delta*shift+'px)',opacity:.85},{transform:'none',opacity:1}],navigationDuration());
+  // One entry animation that starts from the offset the surface already shows. The release of a drag
+  // keeps the dragged position, so the new pane continues the same movement instead of jumping to the
+  // opposite side; a tap starts from the small entry shift. The start state is written before the first
+  // paint, so a pane that needs a long layout pass cannot land its first frame in mid-animation.
+  let slideToken=0;
+  function slide(from){
+    if(!from||!window.EasyInteraction||window.EasyInteraction.reduced?.())return;
+    const token=++slideToken;
+    journal.style.transform='translateX('+from+'px)';
+    const settle=()=>{if(token===slideToken)journal.style.transform='';};
+    requestAnimationFrame(()=>{
+      if(token!==slideToken)return;
+      const animation=window.EasyInteraction.animate(journal,[{transform:'translateX('+from+'px)'},{transform:'none'}],navigationDuration());
+      if(animation?.finished)animation.finished.then(settle,settle);else settle();
+    });
   }
   // Taps and swipes share this path: the page changes once, and only an actual page change animates.
   // A swipe activates its destination through the same click handler, so nested commits never animate twice.
   let committing=0;
-  function commitPage(activate,shift){
+  function commitPage(activate,from){
     const before=pageIndex();
     committing++;
     try{activate();}finally{committing--;}
     const after=pageIndex();
     if(committing||after<0||after===before)return;
-    slide(after>before?1:-1,shift);
+    slide(from??(after>before?NAV_SHIFT:-NAV_SHIFT));
   }
   // The drag distance of the gesture that just committed, so the release continues the same single movement.
   let drag=null;
@@ -135,8 +147,10 @@
     canHorizontal:dx=>Boolean(gestureOwner(dx<0?1:-1)),
     onHorizontal:delta=>{
       const owner=gestureOwner(delta);if(!owner)return;
-      const shift=Math.max(NAV_SHIFT,Math.min(NAV_SHIFT_MAX,Math.round(Math.abs(drag?.dx||0)*0.45)));
-      commitPage(()=>byId(PAGE_ORDER[pageIndex()+delta]).click(),shift);
+      // attachSwipe clears the drag transform before this callback runs, so carry the released offset
+      // into the entry animation; the new pane then continues the gesture instead of restarting it.
+      const released=Math.max(-NAV_SHIFT_MAX,Math.min(NAV_SHIFT_MAX,Math.round((drag?.dx||0)*0.45)));
+      commitPage(()=>byId(PAGE_ORDER[pageIndex()+delta]).click(),released||(delta>0?-NAV_SHIFT:NAV_SHIFT));
       drag=null;
     }
   });
@@ -144,10 +158,6 @@
   window.addEventListener('pointercancel',()=>{drag=null;});
   byId('view-plan').addEventListener('click',()=>commitPage(()=>{picker.clearDay();setView(true,undefined,undefined,undefined,'plan');}));
   byId('view-data').addEventListener('click',()=>commitPage(()=>{if(activeView==='journal'&&GymJournal.navigationState().pane==='data')return;picker.clearDay();setView(true,undefined,undefined,undefined,'data');}));
-  byId('view-health').addEventListener('click',()=>commitPage(()=>{
-    byId('easy-settings-dialog').close();picker.clearDay();
-    setView(true,undefined,undefined,undefined,'health');
-  }));
   journal.addEventListener('pick-equipment',event=>{if(GymJournal.writing()||!GymJournal.navigationState().hasMap)return;setView(false);picker.locate(event.detail.day);updateNavigation();});
   journal.addEventListener('switch-equipment',event=>{if(!GymJournal.navigationState().hasMap)return;const {id,moveId,day}=event.detail,ctx=GymJournal.switchContext(moveId,id,day||GymPlans.localDate());if(!ctx||GymJournal.writing())return;setView(false);picker.switch(ctx,day);updateNavigation();});
   journal.addEventListener('locate-equipment',event=>{if(!equipmentById.has(event.detail.id)||GymJournal.writing()||!GymJournal.navigationState().hasMap)return;setView(false);picker.locate(event.detail.day,event.detail.id,event.detail.moveId);updateNavigation();});

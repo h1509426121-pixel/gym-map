@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.13.0">
+  <meta name="easy-pro-version" content="3.14.2">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -111,7 +111,7 @@ window.EasyInteraction=(()=>{
  const reduced=()=>!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,running=new WeakMap();
  // Shared interaction policy: one semantic feedback per committed action.
  const motion=(role='state')=>{const [token,fallback]=({micro:['--ep-fast',100],state:['--ep-normal',180],navigation:['--ep-navigation',240],milestone:['--ep-milestone',480]})[role]||['--ep-normal',180];const raw=getComputedStyle(document.documentElement).getPropertyValue(token).trim();return /^\d+(?:\.\d+)?ms$/.test(raw)?parseFloat(raw):fallback;};
- function animate(el,frames,ms=motion()){if(!el||reduced()||!el.animate)return;running.get(el)?.cancel();running.set(el,el.animate(frames,{duration:ms,easing:'cubic-bezier(.2,.75,.3,1)'}));}
+ function animate(el,frames,ms=motion()){if(!el||reduced()||!el.animate)return null;running.get(el)?.cancel();const animation=el.animate(frames,{duration:ms,easing:'cubic-bezier(.2,.75,.3,1)'});running.set(el,animation);return animation;}
  function vibrate(ms=10){try{if(localStorage.getItem('easy-pro-haptic')!=='off'&&document.visibilityState==='visible'&&navigator.vibrate)navigator.vibrate(ms);}catch{}}
  function success(el,ms=10){vibrate(ms);}
  // No random rewards. Persist only event delivery, not a second source of training facts.
@@ -158,11 +158,9 @@ window.EasyInteraction=(()=>{
  function queue(){if(!queued){queued=true;requestAnimationFrame(refresh);}}
  function install(){refresh();new MutationObserver(records=>{if(records.some(r=>r.type==='attributes'||[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches?.('select,option,optgroup')||n.querySelector?.('select')))))queue();}).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','disabled','selected']});for(const type of ['click','change','input','focusin','reset','journal-context','journal-pane'])document.addEventListener(type,queue,true);}
  document.addEventListener('DOMContentLoaded',install,{once:true});
- function segment(nav){if(!nav)return;nav.classList.remove('ep-segment','ep-segment-ready');}
-
  let questionBusy=false;
  function ask(message,initial=null){if(questionBusy)return Promise.resolve(initial===null?false:null);questionBusy=true;return new Promise(resolve=>{const d=make('dialog','ep-question-dialog');d.setAttribute('aria-labelledby','ep-question-title');const h=make('h2',null,initial===null?'请确认':'输入名称');h.id='ep-question-title';const text=make('p',null,message),input=make('input','ep-choice-search');input.value=initial??'';input.hidden=initial===null;input.setAttribute('aria-label',message);const actions=make('div','ep-question-actions'),cancel=make('button','journal-quiet','取消'),ok=make('button','journal-primary',/永久删除|仅删除/.test(message)?'删除':'确认');cancel.type=ok.type='button';if(/永久删除|仅删除/.test(message))ok.classList.add('ep-danger-confirm');actions.append(cancel,ok);d.append(h,text,input,actions);document.body.append(d);let answer=initial===null?false:null;cancel.addEventListener('click',()=>d.close());ok.addEventListener('click',()=>{answer=initial===null?true:input.value;d.close();});input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ok.click();}});d.addEventListener('close',()=>{questionBusy=false;d.remove();resolve(answer);},{once:true});try{d.showModal();cancel.focus({preventScroll:true});}catch{d.remove();questionBusy=false;resolve(answer);}});}
- return {motion,animate,number,vibrate,success,delight,clearDelight,choices,sync,segment,reduced,refresh,confirm:message=>ask(message),prompt:(message,initial)=>ask(message,initial??'')};
+ return {motion,animate,number,vibrate,success,delight,clearDelight,choices,sync,reduced,refresh,confirm:message=>ask(message),prompt:(message,initial)=>ask(message,initial??'')};
 })();
 </script>
   <style>
@@ -549,7 +547,6 @@ window.EasyInteraction=(()=>{
     </div>
     </div>
   </dialog>
-  <div hidden><button id="view-health" type="button" aria-controls="journal" aria-pressed="false">历史营养兼容入口</button></div>
   <!-- 器械数据和定位边界在此维护。id、displayCode 对应原图的 id、data-code。 -->
   <script type="application/json" id="equipment-data">
 <!-- EQUIPMENT -->
