@@ -279,6 +279,18 @@
   }
   // Credentials must never leave the device, in any scope.
   const CREDENTIAL_KEY=/token|password|secret|credential|session|auth|sync_code/i;
+  // A restored training store must be a schema-1 record, never a foreign or truncated
+  // structure that would break the reader after the next load.
+  const TRAINING_ARRAYS=['profiles','movements','sets','activities','sports','bodyStats','plans','correctionBackups'];
+  function validTrainingPayload(value){
+    if(!value||typeof value!=='object'||Array.isArray(value))return false;
+    if(value._schemaVersion!==undefined&&value._schemaVersion!==1)return false;
+    for(const field of TRAINING_ARRAYS)if(value[field]!==undefined&&!Array.isArray(value[field]))return false;
+    return true;
+  }
+  function emptyTrainingPayload(value){
+    return TRAINING_ARRAYS.every(field=>!Array.isArray(value[field])||value[field].length===0);
+  }
   const UUID_OWNER=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const validOwner=v=>typeof v==='string'&&UUID_OWNER.test(v)?v.toLowerCase():null;
   // Only registry keys and the health prefix are exportable logical names.
@@ -350,25 +362,44 @@
         if(!k.startsWith(ACCOUNT_SCOPE_PREFIX))continue;
         const logical=k.slice(ACCOUNT_SCOPE_PREFIX.length).split(':').slice(1).join(':');
         if(syncKeys.has(logical)){skipped++;continue;}
-        const existing=getLocal(k);
-        if(existing!==null&&existing!==undefined){skipped++;continue;}
         let value=raw;
         if(logical===storageRegistry.training){
           let parsed;try{parsed=JSON.parse(raw);}catch{throw Error('训练备份格式有误');}
-          if(!object(parsed))throw Error('训练备份格式有误');
+          if(!validTrainingPayload(parsed))throw Error('训练备份格式不兼容');
           delete parsed._syncOutbox;
           value=JSON.stringify(parsed);
         }
+        const existing=getLocal(k);
+        if(existing!==null&&existing!==undefined){
+          // An account scope that exists but holds no record at all is an empty shell
+          // created by signing in; the backup is then the only copy and may fill it.
+          // Anything that already holds data is never overwritten.
+          if(logical!==storageRegistry.training){skipped++;continue;}
+          let local=null;try{local=JSON.parse(existing);}catch{skipped++;continue;}
+          if(!validTrainingPayload(local)||!emptyTrainingPayload(local)){skipped++;continue;}
+        }
         changes.set(k,value);restored++;
       }
-      return {changes,healthCount:0,settingsCount:0,draftCount:0,skipped,training:0,pending:0,restored};
+      // The preview must describe what the backup really holds, including the
+      // operations that were never uploaded.
+      let training=0,pending=0;
+      for(const [k,raw] of Object.entries(values)){
+        if(!k.startsWith(ACCOUNT_SCOPE_PREFIX)||typeof raw!=='string')continue;
+        const logical=k.slice(ACCOUNT_SCOPE_PREFIX.length).split(':').slice(1).join(':');
+        if(logical!==storageRegistry.training)continue;
+        let parsed=null;try{parsed=JSON.parse(raw);}catch{continue;}
+        if(!validTrainingPayload(parsed))continue;
+        training=Array.isArray(parsed.sets)?parsed.sets.length:0;
+        pending=parsed._syncOutbox&&typeof parsed._syncOutbox==='object'&&!Array.isArray(parsed._syncOutbox)?Object.keys(parsed._syncOutbox).length:0;
+      }
+      return {changes,healthCount:0,settingsCount:0,draftCount:0,skipped,training,pending,restored};
     }
     const incoming=k=>{const s=values[k];if(typeof s!=='string')throw Error('备份字段格式有误');return JSON.parse(s);};
     const addMissing=(k,v)=>{const existing=getLocal(k);if((existing!==null&&existing!==undefined)||changes.has(k)){skipped++;return false;}changes.set(k,JSON.stringify(v));return true;};
     const currentHealth=readJson(healthKey)??{};
     if(!object(currentHealth))throw Error('本机健康数据异常，已停止');
     function addHealth(kind,id,date,value){
-      if(!safeKey(id)||!id||!['day','profile','library'].includes(kind)||value===null||!object(value)&&!Array.isArray(value))return;
+      if(!safeKey(id)||!id||!['day','profile','library'].includes(kind)||value===null||!object(value)&&!Array.isArray(value)){skipped++;return;}
       if(kind==='day'&&!/^\d{4}-\d{2}-\d{2}$/.test(date||''))return;
       const base=own(currentHealth,id)?currentHealth[id]:null;
       const hasLegacy=kind==='day'?object(base?.records)&&own(base.records,date):object(base)&&own(base,kind)&&base[kind]!=null;
@@ -380,13 +411,14 @@
     for(const k of Object.keys(values)){
       if(!k.startsWith(healthKey+':'))continue;
       const [kind,encoded,date,...extra]=k.slice(healthKey.length+1).split(':');
-      if(extra.length||!encoded||!['day','profile','library'].includes(kind))continue;
-      const id=decodeURIComponent(encoded);modern.add(JSON.stringify([kind,id,date||'']));
+      if(extra.length||!encoded||!['day','profile','library'].includes(kind)){skipped++;continue;}
+      let id;try{id=decodeURIComponent(encoded);}catch{skipped++;continue;}
+      modern.add(JSON.stringify([kind,id,date||'']));
       addHealth(kind,id,date,incoming(k));
     }
     if(own(values,healthKey)){
       const legacy=incoming(healthKey);if(!object(legacy))throw Error('旧健康备份格式有误');
-      for(const [id,entry] of Object.entries(legacy)){if(!object(entry)||!safeKey(id))continue;
+      for(const [id,entry] of Object.entries(legacy)){if(!object(entry)||!safeKey(id)){skipped++;continue;}
         for(const kind of ['profile','library'])if(!modern.has(JSON.stringify([kind,id,''])))addHealth(kind,id,'',entry[kind]);
         if(object(entry.records))for(const [date,value] of Object.entries(entry.records))if(!modern.has(JSON.stringify(['day',id,date])))addHealth('day',id,date,value);
       }
@@ -418,6 +450,26 @@
     if(own(values,mmk)){const source=incoming(mmk),current=readJson(mmk)??{};if(!object(source)||!object(current))throw Error('指标偏好格式有误');const merged={...current};let added=0;for(const [id,val] of Object.entries(source)){if(!id||!safeKey(id)||!metricKeys.has(val))continue;if(own(current,id))skipped++;else{merged[id]=val;added++;settingsCount++;}}if(added)changes.set(mmk,JSON.stringify(merged));}
     if(own(values,storageRegistry.theme)&&['light','dark','system'].includes(values[storageRegistry.theme])){const cur=getLocal(storageRegistry.theme);if(cur===null||cur===undefined){changes.set(storageRegistry.theme,values[storageRegistry.theme]);settingsCount++;}else skipped++;}
     for(const pk of [storageRegistry.haptic,storageRegistry.delight])if(own(values,pk)&&['on','off'].includes(values[pk])){const cur=getLocal(pk);if(cur===null||cur===undefined){changes.set(pk,values[pk]);settingsCount++;}else skipped++;}
+    // A device without any training store has no other copy: the backup may create it.
+    // An existing store is never overwritten and stays evidence for manual review.
+    const trainingKey=storageRegistry.training;
+    if(own(values,trainingKey)&&(getLocal(trainingKey)===null||getLocal(trainingKey)===undefined)){
+      const restored=incoming(trainingKey);
+      if(!validTrainingPayload(restored))throw Error('训练备份格式不兼容');
+      delete restored._syncOutbox;
+      changes.set(trainingKey,JSON.stringify(restored));
+    }
+    const measurementsKey=storageRegistry.measurements;
+    if(own(values,measurementsKey)&&(getLocal(measurementsKey)===null||getLocal(measurementsKey)===undefined)){
+      const restored=incoming(measurementsKey);
+      if(!Array.isArray(restored))throw Error('身体记录备份格式有误');
+      changes.set(measurementsKey,JSON.stringify(restored));
+    }
+    const traineeKey=storageRegistry.selectedTrainee;
+    if(own(values,traineeKey)&&(getLocal(traineeKey)===null||getLocal(traineeKey)===undefined)){
+      const restored=values[traineeKey];
+      if(typeof restored==='string'&&restored.length>0&&restored.length<=120)changes.set(traineeKey,restored);
+    }
     let training=0,pending=0;
     if(own(values,storageRegistry.training)){const d=incoming(storageRegistry.training);if(!object(d))throw Error('训练备份格式有误');training=Array.isArray(d.sets)?d.sets.length:0;pending=object(d._syncOutbox)?Object.keys(d._syncOutbox).length:0;}
     if(own(values,storageRegistry.syncQueue)){const q=incoming(storageRegistry.syncQueue);if(object(q))pending+=Object.keys(q).length;}

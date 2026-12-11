@@ -136,6 +136,13 @@ function start(){
     try{cache?.invalidate();}catch{}
     cache=null;window.EasyAccountCache=null;
   };
+  // Signing out must not leave this account's server mirror on the device — but the cache also
+  // knows what the server already has, so it is only dropped when nothing is waiting to upload.
+  // Unsynced work (journal outbox or staged operations) keeps the cache, and clearForLogout
+  // refuses on its own while operations are pending.
+  const clearAccountCache=async()=>{
+    try{if(hasUnsyncedChanges())return;await cache?.clearForLogout?.();}catch{}
+  };
   let busy=false,switching=false,activating=false,changingPassword=false,skipped=false;
   let claimEpoch=-1,lastPhone='';
   const upgradePanel=$('easy-login-upgrade'),claim=$('easy-login-claim'),upgradeProfile=$('easy-login-upgrade-profile');
@@ -388,7 +395,7 @@ function start(){
       ui.password.value='';
       skipped=false;writeLocalMode(false);
       if(result.account?.must_change_password===true){
-        if(result.account.activation_expired===true){say('激活凭证已过期，请联系管理员获取新凭证。',true);await run(()=>session.logout({hasUnsyncedChanges:()=>false}));return;}
+        if(result.account.activation_expired===true){say('激活凭证已过期，请联系管理员获取新凭证。',true);await clearAccountCache();await run(()=>session.logout({hasUnsyncedChanges:()=>false}));return;}
         showActivation();
         return;
       }
@@ -428,6 +435,7 @@ function start(){
         }
         const phone=lastPhone||ui.phone.value.trim();
         await withTimeout(service.activate(next));
+        await clearAccountCache();
         try{await session.logout({hasUnsyncedChanges});}catch{}
         activating=false;
         ui.activate.reset();ui.activate.hidden=true;ui.form.hidden=false;
@@ -455,6 +463,7 @@ function start(){
   });
   card.out.addEventListener('click',()=>run(async()=>{
     // The verified session and view close; local records stay untouched.
+    await clearAccountCache();
     const pending=session.logout({hasUnsyncedChanges});
     render();
     await pending;
@@ -471,7 +480,7 @@ function start(){
   });
   // A rejected token must not leave the private view open on a dead session.
   window.addEventListener('easy-account-session-invalid',()=>{
-    void run(async()=>{const pending=session.logout({hasUnsyncedChanges:()=>false});render();await pending;})
+    void run(async()=>{await clearAccountCache();const pending=session.logout({hasUnsyncedChanges:()=>false});render();await pending;})
       .then(()=>{sayCard('登录已失效，请重新登录。',true);openLogin('login');say('登录已失效，请重新登录。',true);});
   });
 
