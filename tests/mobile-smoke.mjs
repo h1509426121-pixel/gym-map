@@ -501,6 +501,19 @@ try{
  // Repair through explicitly retried verified network release.
  await p.locator('#retry').click();await p.waitForFunction(v=>document.querySelector('meta[name="easy-pro-version"]')?.content===v,currentVersion);
  await p.waitForFunction(async v=>{try{const c=await caches.open('easy-pro-recovery-v1');return (await (await c.match(new URL('_ep-state',location.href).href)).json()).good===v;}catch{return false;}},currentVersion);
+ // A client stuck on an older acknowledged shell must advance on a plain start, even when its own
+ // page can no longer run the current update logic. The stale shell here has no update logic at all.
+ const staleShell='<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="easy-pro-version" content="3.0.0"><title>Easy Pro stale shell</title></head><body><p>stale</p></body></html>';
+ await p.evaluate(async ({v,html})=>{const url=new URL('index.html',location.href).href,c=await caches.open('easy-pro-shell-3.0.0');await c.put(url,new Response(html,{headers:{'Content-Type':'text/html'}}));const m=await caches.open('easy-pro-recovery-v1');await m.put(new URL('_ep-state',location.href).href,new Response(JSON.stringify({good:'3.0.0',previous:null,blocked:null,pending:null})));},{v:currentVersion,html:staleShell});
+ await p.goto('http://127.0.0.1:8764/');
+ await p.waitForFunction(v=>document.querySelector('meta[name="easy-pro-version"]')?.content===v,currentVersion);
+ // A version that already failed recovery is never retried on a plain start.
+ await p.evaluate(async ({v,html})=>{const url=new URL('index.html',location.href).href,c=await caches.open('easy-pro-shell-3.0.0');await c.put(url,new Response(html,{headers:{'Content-Type':'text/html'}}));const m=await caches.open('easy-pro-recovery-v1');await m.put(new URL('_ep-state',location.href).href,new Response(JSON.stringify({good:'3.0.0',previous:null,blocked:v,pending:null})));},{v:currentVersion,html:staleShell});
+ await p.goto('http://127.0.0.1:8764/');
+ assert.equal(await p.title(),'Easy Pro stale shell');
+ await p.evaluate(async v=>{const m=await caches.open('easy-pro-recovery-v1');await m.put(new URL('_ep-state',location.href).href,new Response(JSON.stringify({good:v,previous:null,blocked:null,pending:null})));},currentVersion);
+ await p.goto('http://127.0.0.1:8764/');
+ await p.waitForFunction(v=>document.querySelector('meta[name="easy-pro-version"]')?.content===v,currentVersion);
  await offline.setOffline(true);await p.reload();
  assert.equal(await p.locator('#view-journal').getAttribute('aria-pressed'),'true');
  await openSettings(p);
