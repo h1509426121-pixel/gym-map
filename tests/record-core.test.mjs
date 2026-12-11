@@ -163,7 +163,25 @@ test('device restore rechecks the exact plan after consent; no stale overwrite o
  assert.throws(()=>core.applyDeviceRestore(text,storage,p.changes),/变化/);
  assert.equal(map.get(reg.theme),'light');assert.equal(map.has(key),false);
  core.applyDeviceRestore(text,storage,core.planDeviceRestore(text,storage.getItem).changes);
- assert.equal(JSON.parse(map.get(key))[k],350);assert.equal(map.has(reg.training),false);assert.equal(map.has(reg.syncQueue),false);
+ assert.equal(JSON.parse(map.get(key))[k],350);assert.equal(map.has(reg.syncQueue),false);
+ // A device that has no training store at all is rebuilt from the backup, and the
+ // durable outbox inside it is never replayed.
+ const rebuilt=JSON.parse(map.get(reg.training));
+ assert.equal(rebuilt.sets.length,1);assert.equal(rebuilt._syncOutbox,undefined);
+ // A device that already has records keeps them: the backup stays evidence only.
+ const keep=new Map([[reg.training,JSON.stringify({sets:[{id:'local'}]})]]);
+ const keepStorage={getItem:k=>keep.get(k)??null,setItem:(k,v)=>keep.set(k,v),removeItem:k=>keep.delete(k)};
+ assert.equal(core.planDeviceRestore(text,keepStorage.getItem).changes.has(reg.training),false);
+ assert.equal(JSON.parse(keep.get(reg.training)).sets[0].id,'local');
+});
+test('a restore refuses an incompatible training payload instead of writing it',()=>{
+ const reg=core.storageRegistry;
+ const map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
+ for(const payload of [{_schemaVersion:2,sets:[]},{sets:'not-an-array'},[]]){
+  const text=JSON.stringify({format:'easy-pro-device-backup',version:1,values:{[reg.training]:JSON.stringify(payload)}});
+  assert.throws(()=>core.planDeviceRestore(text,storage.getItem),/不兼容/);
+ }
+ assert.equal(map.size,0);
 });
 test('device restore rolls back only its own writes on quota failure',()=>{
  const reg=core.storageRegistry,k=JSON.stringify(['water-capacity','a']);
