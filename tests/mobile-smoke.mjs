@@ -49,7 +49,8 @@ try{
  await el('easy-settings-dialog').waitFor({state:'visible'});
  const settingsOverlap=()=>el('easy-settings-scroll').evaluate(s=>{const rows=[...s.querySelectorAll('.ep-row,.ep-info-row,.easy-pref-row,.ep-field-row')].filter(n=>n.getClientRects().length);return rows.some((n,i)=>i&&n.getBoundingClientRect().top<rows[i-1].getBoundingClientRect().bottom-1)});
  assert.equal(await settingsOverlap(),false);
- for(const section of ['account','people','venue','prefs','device','sync','backup','appearance','feedback','privacy','about']){
+ assert.equal(await el('easy-settings-device-row').isHidden(),true,'no device settings for an unbound profile');
+ for(const section of ['account','people','venue','prefs','sync','backup','appearance','feedback','privacy','about']){
   await el('easy-settings-scroll').locator('[data-settings-open="'+section+'"]').click();
   assert.equal(await page.locator('#easy-settings-dialog [data-settings-page="'+section+'"]').isVisible(),true,section);
   assert.equal(await el('easy-settings-back').isVisible(),true,section);
@@ -108,13 +109,14 @@ try{
  await mkdir('test-artifacts/pr85-review',{recursive:true});
  await page.screenshot({path:'test-artifacts/pr85-review/data-360.png'});
  assert.equal(await page.locator('#easy-settings-dialog #measure-device-bind-form').count(),0);
- assert.equal(await page.locator('#journal-measurements #measure-device-bind-form').count(),1);
+ assert.equal(await page.locator('#journal-measurements #measure-device-bind-form').count(),0);
  assert.equal(await page.locator('#ep-recovery-summary').count(),0,'recovery is a top-level page; no duplicate entry on the data page');
  assert.equal(await page.locator('#journal-open-recovery').count(),0,'training page has no duplicate recovery entry');
  assert.equal(await el('journal-open-recovery-data').count(),0,'recovery is reached from the bottom tab, not a data-page entry');
- // Xiaomi health: a stalled fetch or response body must release binding controls.
+ // An upgraded legacy device can still use its previously saved authorization.
+ // A stalled response must release the refresh action without overwriting it.
  await el('ep-body-open').click();
- await el('measure-device-bind-form').waitFor({state:'visible'});
+ await el('measure-form').waitFor({state:'visible'});
  await page.screenshot({path:'test-artifacts/pr85-review/body-360.png'});
  await page.evaluate(()=>{
   const nativeFetch=window.fetch, nativeTimeout=window.setTimeout;
@@ -132,20 +134,36 @@ try{
    if(attempt===2)return Promise.resolve({ok:true,json:stall});
    return Promise.resolve(new Response(JSON.stringify({ok:false,error:'HEALTH_AUTH_FAILED'}),{status:200}));
   };
-  window.restoreHealthTimeoutFixture=()=>{window.fetch=nativeFetch;window.setTimeout=nativeTimeout;delete window.restoreHealthTimeoutFixture;};
+  const ownerKey='easypro_health_owner_v1',codeKey='easypro_health_sync_code_v1';
+  localStorage.setItem(ownerKey,'fixture-a');
+  localStorage.setItem(codeKey,'x'.repeat(24));
+  window.dispatchEvent(new StorageEvent('storage',{key:ownerKey}));
+  window.restoreHealthTimeoutFixture=()=>{
+   window.fetch=nativeFetch;window.setTimeout=nativeTimeout;
+   localStorage.removeItem(ownerKey);localStorage.removeItem(codeKey);
+   window.dispatchEvent(new StorageEvent('storage',{key:ownerKey}));
+   delete window.restoreHealthTimeoutFixture;
+  };
  });
  try{
-  const code=el('measure-device-code'),bind=el('measure-device-bind');
-  await code.fill('x'.repeat(24));
+  const badge=el('measure-device-badge'),refresh=el('measure-device-refresh');
   for(let i=0;i<2;i++){
-   await bind.click();
-   await page.waitForFunction(()=>document.querySelector('#measure-device-form-feedback').textContent.includes('请求超时')&&!document.querySelector('#measure-device-bind').disabled,{},{timeout:5000});
-   assert.equal(await code.inputValue(),'x'.repeat(24));
+   await badge.filter({hasText:'读取失败'}).waitFor({timeout:5000});
+   assert.equal(await refresh.isEnabled(),true);
+   await refresh.click();
   }
-  await bind.click();
-  await page.waitForFunction(()=>document.querySelector('#measure-device-form-feedback').textContent.includes('健康口令错误')&&!document.querySelector('#measure-device-bind').disabled,{},{timeout:5000});
-  assert.equal(await page.evaluate(()=>localStorage.getItem('easypro_health_sync_code_v1')),null);
-  await code.fill('');
+  await badge.filter({hasText:'授权过期'}).waitFor({timeout:5000});
+  assert.equal(await page.evaluate(()=>localStorage.getItem('easypro_health_sync_code_v1')==='x'.repeat(24)),true);
+  assert.equal(await el('measure-device-bind-form').count(),0);
+  await openSettings(page);
+  await el('easy-settings-device-row').click();
+  assert.equal(await el('easy-settings-page-device').isVisible(),true);
+  assert.equal(await el('easy-settings-device-state').textContent(),'授权过期');
+  assert.equal(await el('easy-settings-back').isVisible(),true);
+  assert.equal(await settingsOverlap(),false);
+  await el('easy-settings-back').click();
+  assert.equal(await el('easy-settings-home').isVisible(),true);
+  await el('easy-close-settings').click();
  }finally{await page.evaluate(()=>window.restoreHealthTimeoutFixture());}
  await el('measure-back-data').click();
  await el('view-data').click();

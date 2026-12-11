@@ -27,11 +27,13 @@ function mountAccountCard(host){
   const login=el('button',{type:'button',className:'ep-row'},'登录账户');login.dataset.accountAction='login';login.insertAdjacentHTML('beforeend','<span class="ep-row-chevron">'+arrow()+'</span>');
   const switchBtn=el('button',{type:'button',className:'ep-row'},'切换账户');switchBtn.dataset.accountAction='switch';switchBtn.insertAdjacentHTML('beforeend','<span class="ep-row-chevron">'+arrow()+'</span>');
   const out=el('button',{type:'button',className:'ep-row ep-account-signout'},'退出登录');out.dataset.accountAction='logout';
-  list.append(whoRow,phoneRow,login,switchBtn,out);
+  const upgrade=el('button',{type:'button',className:'ep-row',hidden:true},'升级账户');
+  const changePassword=el('button',{type:'button',className:'ep-row',hidden:true},'修改密码');
+  list.append(whoRow,phoneRow,upgrade,login,changePassword,switchBtn,out);
   const status=el('p',{className:'ep-account-status journal-history-meta'});status.setAttribute('role','status');status.hidden=true;
   card.append(list,status);
   host.append(card);
-  return {card,list,whoValue,phoneRow,phoneValue,login,switchBtn,out,status};
+  return {card,list,whoValue,phoneRow,phoneValue,login,switchBtn,out,status,upgrade,changePassword};
 }
 
 // Standalone login page: brand, phone, password with reveal, local-mode entry.
@@ -53,6 +55,7 @@ function mountLogin(dialog){
 
 function start(){
   if(!accountGateEnabled({search:location.search,storage:localStorage}))return;
+  const upgradePilot=new URLSearchParams(location.search).get('epupgrade')==='1';
   const settingsDialog=$('easy-settings-dialog');
   const host=settingsDialog?.querySelector('#easy-settings-account-host')??settingsDialog?.querySelector('#easy-settings-scroll');
   const loginDialog=$('easy-login-dialog');
@@ -74,25 +77,35 @@ function start(){
     try{cache?.invalidate();}catch{}
     cache=null;window.EasyAccountCache=null;
   };
-  let busy=false,switching=false,activating=false,skipped=false;
+  let busy=false,switching=false,activating=false,changingPassword=false,skipped=false;
+  let claimEpoch=-1,lastPhone='';
+  const upgradePanel=$('easy-login-upgrade'),claim=$('easy-login-claim'),upgradeProfile=$('easy-login-upgrade-profile');
   // Local mode is a deliberate choice, remembered per device until a real sign-in.
   const readLocalMode=()=>{try{return localStorage.getItem('easy-pro-account-local-mode')==='1';}catch{return false;}};
   const writeLocalMode=on=>{try{if(on)localStorage.setItem('easy-pro-account-local-mode','1');else localStorage.removeItem('easy-pro-account-local-mode');}catch{}};
   const homeState=$('easy-account-state');
   const say=(message,error=false)=>{ui.status.textContent=message;ui.status.dataset.state=message?(error?'error':'success'):'';};
   const sayCard=(message,error=false)=>{card.status.textContent=message;card.status.hidden=!message;card.status.dataset.state=error?'error':'success';};
-  const live=()=>({authenticated:session.state===ACCOUNT_STATES.AUTHENTICATED,account:session.account});
+  const live=()=>({authenticated:session.state===ACCOUNT_STATES.AUTHENTICATED&&!session.account?.must_change_password&&
+    (!upgradePilot||claimEpoch===session.epoch),account:session.account});
 
   // Minimal interface for other business modules (health and future views).
   // It reuses this verified session: no second sign-in, no client-supplied owner.
   const accessListeners=new Set();
-  const accessState=()=>({owner:session.state===ACCOUNT_STATES.AUTHENTICATED?(session.account?.user_id??null):null,state:session.state,epoch:session.epoch});
+  let tokenOwner=null,tokenExpiresAt=null;
+  const accessState=()=>{
+    const {authenticated:verified}=live();
+    const owner=verified?(session.account?.user_id?.toLowerCase()??null):null;
+    return {owner,profileId:owner?(session.account.legacy_profile_id||owner):null,
+      state:session.state,epoch:session.epoch,expiresAt:owner&&owner===tokenOwner?tokenExpiresAt:null};
+  };
   let lastAccess='';
   const publishAccess=()=>{
-    const next=accessState(),signature=next.owner+'|'+next.state;
+    const next=accessState(),signature=JSON.stringify(next);
     if(signature===lastAccess)return;
     lastAccess=signature;
     for(const listener of accessListeners){try{listener(next);}catch{}}
+    window.dispatchEvent(new Event('easy-account-access-change'));
   };
   const dateKey=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)?value:null;
   window.EasyAccountAccess=Object.freeze({
@@ -102,14 +115,13 @@ function start(){
       accessListeners.add(listener);
       return ()=>accessListeners.delete(listener);
     },
-    async readHealth(params={}){
+    async readHealth(params={},signal){
       const started=accessState();
       if(!started.owner)throw new Error('请先登录账户');
       const from=dateKey(params.p_from),to=dateKey(params.p_to),limit=params.p_limit;
       if(!from||!to)throw new Error('健康数据日期格式不正确');
       if(!Number.isInteger(limit)||limit<1||limit>500)throw new Error('健康数据读取条数不正确');
-      const {data,error}=await client.rpc('easy_v2_health_read',{p_from:from,p_to:to,p_limit:limit});
-      if(error)throw Object.assign(new Error(error.message||'健康数据读取失败'),{code:error.code});
+      const data=await transport(started.owner,'easy_v2_health_read',{p_from:from,p_to:to,p_limit:limit},signal);
       const after=accessState();
       if(after.owner!==started.owner||after.epoch!==started.epoch)throw new Error('账户已变化，本次健康读取已取消');
       return data;
@@ -119,6 +131,8 @@ function start(){
   function renderAccount(){
     const {authenticated,account}=live();
     card.login.hidden=authenticated;
+    card.upgrade.hidden=!upgradePilot||authenticated;
+    card.changePassword.hidden=!authenticated;
     card.switchBtn.hidden=!authenticated;
     card.out.hidden=!authenticated;
     card.whoValue.textContent=authenticated?[account?.name,account?.role==='owner'?'所有者':'成员'].filter(Boolean).join(' · '):'本机使用';
@@ -208,15 +222,22 @@ function start(){
     if(settings?.open)settings.close();
     switching=mode==='switch';
     activating=false;
+    changingPassword=false;
+    upgradePanel.hidden=true;
+    ui.title.textContent=mode==='upgrade'?'升级你的 Easy Pro 账户':'Easy Pro';
+    ui.local.textContent=mode==='upgrade'?'暂时继续使用':'在本机使用';
     ui.form.hidden=false;ui.activate.hidden=true;ui.activate.reset();
     ui.password.value='';ui.password.type='password';ui.reveal.textContent='显示密码';ui.reveal.setAttribute('aria-pressed','false');
     setFormBusy(false);
-    say(switching?'请输入目标账户的手机号与密码。':'');
+    say(mode==='upgrade'?'保留已有训练记录，开启云端同步。':switching?'请输入目标账户的手机号与密码。':'');
     if(!loginDialog.open)loginDialog.showModal();
     window.EasyViewport?.schedule();
   }
-  function showActivation(){
+  function showActivation(change=false){
     activating=true;
+    changingPassword=change;
+    upgradePanel.hidden=true;
+    if(change)ui.title.textContent='修改密码';
     ui.form.hidden=true;ui.activate.hidden=false;
     ui.newPassword.value='';ui.confirmPassword.value='';
     setFormBusy(false);
@@ -225,18 +246,57 @@ function start(){
   }
   // Restore may only auto-open the page when the user has not chosen local mode.
   function promptLoginWhenAnonymous(){
-    if(session.state===ACCOUNT_STATES.AUTHENTICATED)return;
+    if(live().authenticated)return;
     if(skipped||readLocalMode())return;
+    if(upgradePilot&&navigator.onLine===false)return;
     // An unverified session is a network problem, not a signed-out device.
     if(session.state===ACCOUNT_STATES.UNVERIFIED){sayCard('暂时无法确认登录状态，本机记录不受影响。',true);return;}
-    openLogin('login');
+    openLogin(upgradePilot?'upgrade':'login');
+    if(session.account?.must_change_password&&!session.account.activation_expired)showActivation();
   }
+
+  async function confirmUpgrade(apply=false){
+    if(!upgradePilot)return true;
+    const account=session.account,epoch=session.epoch;
+    if(!account||account.must_change_password||navigator.onLine===false)return false;
+    try{
+      const result=await transport(account.user_id,'easy_v2_legacy_upgrade',{p_apply:apply});
+      if(epoch!==session.epoch)return false;
+      if(result.state==='claimed'){
+        claimEpoch=epoch;
+        upgradePanel.hidden=true;
+        return true;
+      }
+      openLogin('upgrade');
+      if(result.state==='ready'){
+        ui.form.hidden=true;
+        upgradeProfile.textContent=result.label||'已核验的旧档案';
+        upgradePanel.hidden=false;
+      }else say('没有可认领的档案，请联系管理员。',true);
+    }catch{
+      if(epoch===session.epoch)say('暂时无法核验档案。原记录已保留，请稍后重试或联系管理员。',true);
+    }
+    return false;
+  }
+  claim.addEventListener('click',async()=>{
+    if(claim.disabled)return;
+    claim.disabled=true;
+    try{
+      if(await confirmUpgrade(true)){
+        render();
+        if(loginDialog.open)loginDialog.close();
+      }
+    }finally{claim.disabled=false;}
+  });
 
   async function submitLogin(phone,password){
     setFormBusy(true,switching?'切换中…':'登录中…');
     const target=switching;
     try{
-      const result=target?await session.switchTo({phone,password}):await session.login(phone,password);
+      const pending=target?session.switchTo({phone,password}):session.login(phone,password);
+      render();
+      const result=await pending;
+      lastPhone=phone;
       ui.password.value='';
       skipped=false;writeLocalMode(false);
       if(result.account?.must_change_password===true){
@@ -244,6 +304,7 @@ function start(){
         showActivation();
         return;
       }
+      if(!await confirmUpgrade()){setFormBusy(false);render();return;}
       ui.submit.dataset.state='success';ui.submit.textContent=target?'已切换':'已登录';
       render();
       await new Promise(resolve=>setTimeout(resolve,240));
@@ -272,11 +333,18 @@ function start(){
     setFormBusy(true,'保存中…');
     void (async()=>{
       try{
+        if(changingPassword){
+          await service.changePassword(next);
+          ui.activate.reset();setFormBusy(false);loginDialog.close();
+          return;
+        }
+        const phone=lastPhone||ui.phone.value.trim();
         await service.activate(next);
         try{await session.logout({hasUnsyncedChanges});}catch{}
         activating=false;
         ui.activate.reset();ui.activate.hidden=true;ui.form.hidden=false;
         setFormBusy(false);
+        if(phone){await submitLogin(phone,next);return;}
         say('密码已设置，请用新密码登录。');
         render();
       }catch(error){setFormBusy(false);say(friendly(error),true);}
@@ -290,25 +358,51 @@ function start(){
     render();
   });
   card.login.addEventListener('click',()=>{writeLocalMode(false);openLogin('login');});
+  card.upgrade.addEventListener('click',()=>{writeLocalMode(false);openLogin('upgrade');});
+  card.changePassword.addEventListener('click',()=>{openLogin();showActivation(true);});
   card.switchBtn.addEventListener('click',()=>{
     if(window.GymJournal?.writing?.()){sayCard('请先结束当前训练记录，再切换账户。',true);return;}
+    if(hasUnsyncedChanges()){sayCard('还有记录尚未同步，请联网后再切换。',true);return;}
     openLogin('switch');
   });
   card.out.addEventListener('click',()=>run(async()=>{
     // The verified session and view close; local records stay untouched.
-    await session.logout({hasUnsyncedChanges});
+    const pending=session.logout({hasUnsyncedChanges});
+    render();
+    await pending;
+    if(upgradePilot){writeLocalMode(false);openLogin('login');return;}
     skipped=true;writeLocalMode(true);
     sayCard('已退出登录，本机记录仍然保留。');
   }));
-  service.subscribe(()=>render());
+  service.subscribe((event,owner,expiresAt)=>{
+    tokenOwner=owner?.toLowerCase()??null;
+    tokenExpiresAt=Number.isFinite(expiresAt)?expiresAt*1000:null;
+    if(event==='SIGNED_OUT'||(event==='SIGNED_IN'&&session.account&&session.account.user_id.toLowerCase()!==tokenOwner))
+      session.invalidate();
+    render();
+  });
   // A rejected token must not leave the private view open on a dead session.
   window.addEventListener('easy-account-session-invalid',()=>{
-    void run(()=>session.logout({hasUnsyncedChanges:()=>false}))
+    void run(async()=>{const pending=session.logout({hasUnsyncedChanges:()=>false});render();await pending;})
       .then(()=>{sayCard('登录已失效，请重新登录。',true);openLogin('login');say('登录已失效，请重新登录。',true);});
   });
 
+  function restoreSession(){
+    if(session.state===ACCOUNT_STATES.RESTORING)return;
+    void session.restore().then(()=>{render();promptLoginWhenAnonymous();}).catch(()=>{render();});
+  }
+  window.addEventListener('online',()=>{
+    if(session.state===ACCOUNT_STATES.UNVERIFIED&&!skipped&&!readLocalMode())restoreSession();
+  });
   render();
-  void session.restore().then(()=>{render();promptLoginWhenAnonymous();}).catch(()=>{sayCard('暂时无法确认登录状态，本机记录不受影响。',true);render();});
+  void session.restore().then(async()=>{
+    if(upgradePilot&&session.account&&!session.account.must_change_password){
+      if(await confirmUpgrade())render();
+      else if(!loginDialog.open&&!readLocalMode())promptLoginWhenAnonymous();
+      return;
+    }
+    render();promptLoginWhenAnonymous();
+  }).catch(()=>{sayCard('暂时无法确认登录状态，本机记录不受影响。',true);render();});
   if(document.readyState!=='complete')window.addEventListener('load',()=>{if(!loginDialog.open)return;window.EasyViewport?.schedule();},{once:true});
 }
 

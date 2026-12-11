@@ -1,11 +1,36 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {planMigration,normalizePlan,verifyMigration,rollbackPlan,reconcilePending,stableStringify} from '../src/account/migrate.mjs';
+import {planMigration,normalizePlan,verifyMigration,rollbackPlan,reconcilePending,stableStringify,legacyManualHealthRows,legacyCompanionBackup} from '../src/account/migrate.mjs';
 const digest=value=>createHash('sha256').update(value).digest('hex');
 const set=(id,profileId,extra={})=>({room_id:'default',kind:'set',item_id:id,payload:{id,profileId,weight:20,reps:10,day:'2026-01-01',...extra},deleted:false,seq:1});
 const tombstone=(kind,id)=>({room_id:'default',kind,item_id:id,payload:{},deleted:true,seq:2});
 const HE='legacy-he-1',HE2='legacy-he-2',YU='legacy-yu';
+
+test('manual health migration preserves profile, meals, nutrition snapshot and tombstone without touching the original',()=>{
+  const health='gym-map-health-local-v1', day='2026-12-10', removed='2026-12-11';
+  const owner='aaaaaaaa-0000-4000-8000-00000000000a';
+  const row={values:{carb:0,water:350,sleep:7.5},target:{energy:1980},sleepDetails:{bed:'23:00',wake:'07:00',awake:30},meals:[{id:'meal-a',base:{protein:null}}]};
+  const backup={format:'easy-pro-device-backup',version:1,values:{
+    [health]:JSON.stringify({[HE]:{profile:{goal:'maintain'},records:{[day]:row,[removed]:row},library:{favorites:[{name:'测试'}]}},[YU]:{records:{[day]:row}}}),
+    [`${health}:day:${HE}:${removed}`]:'null',
+    'easy-pro-health-drafts-v1':JSON.stringify({manual:[[JSON.stringify([HE,day]),{water:'950'}],[JSON.stringify([YU,day]),{water:'555'}]]}),
+    'gym-map-sync-queue-v1':'{"pending":"private"}',
+    'session-token':'credentials',
+  }};
+  const original=structuredClone(backup);
+  const converted=legacyManualHealthRows({backup,profileId:HE,owner});
+  assert.deepEqual(converted.map(entry=>entry.item_id),[`manual:day:${HE}:${day}`,`manual:day:${HE}:${removed}`,`manual:library:${HE}`,`manual:profile:${HE}`]);
+  assert.deepEqual(converted[0].payload,{profileId:HE,part:'day',day,value:row});
+  assert.equal(converted[1].payload.value,null);
+  assert.ok(converted.every(entry=>entry.kind==='health'&&!entry.deleted&&entry.payload.profileId===HE));
+  assert.deepEqual(converted[2].payload.value,{favorites:[{name:'测试'}]});
+  assert.deepEqual(legacyCompanionBackup({backup,profileId:HE,owner}).values,{
+    [`easy-pro-account-scope:${owner}:easy-pro-health-drafts-v1`]:JSON.stringify({manual:[[JSON.stringify([HE,day]),{water:'950'}]]}),
+  });
+  assert.deepEqual(backup,original);
+  assert.throws(()=>legacyManualHealthRows({backup:{...backup,owner},profileId:HE,owner}),/INVALID_LEGACY_BACKUP/);
+});
 const claims=[{room_id:'default',legacy_profile_id:HE,owner_id:'owner-1'},{room_id:'default',legacy_profile_id:YU,owner_id:'owner-2'}];
 const rows=[
   {room_id:'default',kind:'profile',item_id:HE,payload:{id:HE,name:'何'},deleted:false,seq:1},

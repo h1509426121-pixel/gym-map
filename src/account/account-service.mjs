@@ -48,6 +48,10 @@ export function createAccountService(client){
       return meAt(started);
     },
     restore,me,
+    changePassword:async password=>{
+      validateNewPassword(password);
+      unwrap(await client.auth.updateUser({password}));
+    },
     // Activation is a privileged server workflow, not a client-side flag.
     // The server must verify the current session, change the password with
     // Auth, revoke older sessions and clear the mandatory-change gate.
@@ -76,7 +80,7 @@ export function createAccountService(client){
     // are handled by the host; no async Auth calls inside the Auth callback.
     subscribe:handler=>client.auth.onAuthStateChange((event,session)=>{
       if(event==='SIGNED_OUT')epoch++;
-      handler(event,session?.user?.id??null);
+      handler(event,session?.user?.id??null,session?.expires_at??null);
     }).data.subscription,
   });
 }

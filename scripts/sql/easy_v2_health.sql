@@ -6,6 +6,16 @@
 --   auth.users / easy_private.accounts are empty: no real account UUID exists yet.
 begin;
 
+-- Reviewed, explicit link to the owner of the existing device dataset. No
+-- mapping is seeded here: Auth, training profile and historical owner IDs
+-- are independent, and two accounts cannot share a health dataset.
+create table if not exists easy_private.health_device_access(
+  user_id uuid primary key references easy_private.accounts(user_id),
+  health_owner_id uuid not null unique
+);
+alter table easy_private.health_device_access enable row level security;
+revoke all on table easy_private.health_device_access from public, anon, authenticated, service_role;
+
 -- Background collector identity -> owner. The FK guarantees the owner is a real account,
 -- so nothing can be written for an account that does not exist.
 create table if not exists easy_private.health_ingest_map(
@@ -13,6 +23,7 @@ create table if not exists easy_private.health_ingest_map(
   owner_id uuid not null references easy_private.accounts(user_id),
   created_at timestamptz not null default now()
 );
+alter table easy_private.health_ingest_map enable row level security;
 revoke all on table easy_private.health_ingest_map from public, anon, authenticated, service_role;
 
 create or replace function easy_private.health_ingest_owner() returns uuid
@@ -25,16 +36,18 @@ create or replace function public.easy_v2_health_ingest(p_body jsonb, p_daily js
 returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare
-  v_owner uuid; r jsonb; v_src text;
+  v_account uuid; v_owner uuid; r jsonb; v_src text;
   v_body int := 0; v_daily int := 0; v_skip int := 0; v_conflict int := 0;
   v_status text;
 begin
-  v_owner := easy_private.health_ingest_owner();
-  if v_owner is null then raise exception 'NO_INGEST_IDENTITY' using errcode='42501'; end if;
+  v_account := easy_private.health_ingest_owner();
+  if v_account is null then raise exception 'NO_INGEST_IDENTITY' using errcode='42501'; end if;
   -- The mapped account must still exist and be active.
-  if not easy_private.is_active(v_owner) then
+  if not easy_private.is_active(v_account) then
     raise exception 'ACCOUNT_NOT_ACTIVE' using errcode='42501';
   end if;
+  select health_owner_id into v_owner from easy_private.health_device_access where user_id=v_account;
+  if v_owner is null then raise exception 'NO_DEVICE_GRANT' using errcode='42501'; end if;
   if p_run_id is null then raise exception 'RUN_ID_REQUIRED' using errcode='22023'; end if;
 
   for r in select value from jsonb_array_elements(coalesce(p_body,'[]'::jsonb)) loop
@@ -125,7 +138,7 @@ begin
     raise exception 'RUN_ID_OWNER_MISMATCH' using errcode='42501';
   end if;
 
-  return jsonb_build_object('ok',true,'owner_id',v_owner,'body_rows',v_body,
+  return jsonb_build_object('ok',true,'owner_id',v_account,'body_rows',v_body,
     'daily_rows',v_daily,'skipped',v_skip,'conflicts',v_conflict,'status',v_status);
 end $$;
 
@@ -142,13 +155,14 @@ begin
     execute 'grant execute on function public.easy_v2_health_ingest(jsonb,jsonb,uuid) to health_ingest_he';
   end if;
 end $$;
--- Read: owner is auth.uid(); no password, no client-supplied owner.
+-- Read: account is auth.uid(); the device owner comes only from the explicit
+-- grant. Empty results are not evidence of a missing grant.
 create or replace function public.easy_v2_health_read(p_from date default null, p_to date default null, p_limit integer default 2000)
 returns jsonb
 language plpgsql security definer set search_path='' as $$
-declare v_owner uuid := auth.uid(); v_from date; v_to date;
+declare v_account uuid := auth.uid(); v_owner uuid; v_from date; v_to date;
 begin
-  if v_owner is null or not easy_private.caller_ready() then
+  if v_account is null or not coalesce(easy_private.caller_ready(),false) then
     raise exception 'ACCOUNT_REQUIRED' using errcode='42501';
   end if;
   v_to := coalesce(p_to,(now() at time zone 'Asia/Shanghai')::date);
@@ -156,19 +170,26 @@ begin
   if v_from > v_to or p_limit is null or p_limit < 1 or p_limit > 5000 then
     raise exception 'INVALID_ARGUMENTS' using errcode='22023';
   end if;
-  return jsonb_build_object('ok',true,'owner_id',v_owner,
+  select health_owner_id into v_owner from easy_private.health_device_access where user_id=v_account;
+  if v_owner is null then
+    return jsonb_build_object('ok',true,'owner_id',v_account,'binding','unbound');
+  end if;
+  return jsonb_build_object('ok',true,'owner_id',v_account,'binding','bound','health_owner_id',v_owner,
     'body_measurements',(select coalesce(jsonb_agg(to_jsonb(q) - 'owner_id' order by q.measured_at),'[]'::jsonb)
       from (select * from public.health_body_measurements where owner_id=v_owner
+            and source in ('xiaomi_scale','xiaomi_band')
             and measured_at >= (v_from::timestamp at time zone 'Asia/Shanghai')
             and measured_at < ((v_to+1)::timestamp at time zone 'Asia/Shanghai')
             order by measured_at desc limit p_limit) q),
     'daily_summaries',(select coalesce(jsonb_agg(to_jsonb(q) - 'owner_id' order by q.summary_date),'[]'::jsonb)
       from (select * from public.health_daily_summary where owner_id=v_owner
+            and source in ('xiaomi_scale','xiaomi_band')
             and summary_date between v_from and v_to order by summary_date desc limit p_limit) q),
-    'last_sync_at',(select max(finished_at) from public.health_sync_logs where owner_id=v_owner and status='success'));
+    'last_sync_at',(select max(finished_at) from public.health_sync_logs
+      where owner_id=v_owner and source in ('xiaomi','xiaomi_scale','xiaomi_band') and status='success'));
 end $$;
 
-revoke all on function public.easy_v2_health_read(date,date,integer) from public, anon;
+revoke all on function public.easy_v2_health_read(date,date,integer) from public, anon, authenticated, service_role;
 grant execute on function public.easy_v2_health_read(date,date,integer) to authenticated;
 
 commit;

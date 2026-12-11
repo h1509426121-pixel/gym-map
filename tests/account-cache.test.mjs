@@ -90,3 +90,76 @@ test('cannot dispatch if delivery uncertainty was not persisted',async()=>{
  await assert.rejects(A.push(),/quota/);
  assert.equal(sent,0);assert.equal((await A.inspect()).pending,1);
 });
+test('retry after reload distinguishes the acknowledged journal version from a later edit',async()=>{
+ const f=fixture();let remote={...item('same',62),seq:9};
+ const transport=async(owner,method,args)=>{
+  if(method==='easy_v2_pull')return {owner_id:owner,server_seq:remote.seq,has_more:false,items:[remote]};
+  const op=args.p_ops[0];
+  assert.equal(Object.hasOwn(op,'journal_version'),false);
+  remote={...item('same',op.payload.weight),seq:remote.seq+1};
+  return {owner_id:owner,applied:[{kind:'set',item_id:'same',seq:remote.seq}]};
+ };
+ let A=createAccountCache({...f,owner:a,transport});
+ await A.stage(item('same',41),'journal-1');
+ await A.push();
+ A.invalidate();A=createAccountCache({...f,owner:a,transport});
+ remote={...item('same',72),seq:11};
+ await A.pull();
+ assert.equal((await A.stage(item('same',41),'journal-1')).alreadyAcknowledged,true);
+ assert.equal((await A.inspect()).items[0].payload.weight,72);
+ await A.stage(item('same',75),'journal-2');
+ assert.deepEqual(await A.acknowledgements(),{'set:same':{version:'journal-1',seq:10}});
+ assert.equal(Object.values((await A.read()).pending)[0].journal_version,'journal-2');
+});
+test('canceling a never-attempted create leaves a durable local acknowledgement without sending a delete',async()=>{
+ const f=fixture(), A=createAccountCache({...f,owner:a,transport:offline});
+ await A.stage(item(),'create');
+ await A.stage({...item(),deleted:true},'delete');
+ assert.deepEqual(await A.acknowledgements(),{'set:same':{version:'delete',seq:0}});
+ assert.equal((await A.inspect()).pending,0);
+ assert.equal((await A.stage({...item(),deleted:true},'delete')).alreadyAcknowledged,true);
+});
+test('a connection failure while verifying the pinned identity is not a revoked session',async()=>{
+ const network=Object.assign(new Error('offline'),{status:503});
+ const auth={getSession:async()=>({data:{session:{user:{id:a},access_token:'test'}}}),getUser:async()=>({error:network})};
+ const transport=createPinnedAccountTransport({url:'https://example.test',publishableKey:'public',auth,fetcher:async()=>assert.fail('unexpected request')});
+ await assert.rejects(transport(a,'easy_v2_pull',{}),error=>error===network);
+ auth.getUser=async()=>({error:{status:401}});
+  await assert.rejects(transport(a,'easy_v2_pull',{}),/SESSION_REQUIRED/);
+});
+test('a stale manual day deletion retains its original revision and both versions after reload',async()=>{
+ const f=fixture(),id='manual:day:he:2026-12-10';
+ const payload={profileId:'he',part:'day',day:'2026-12-10',value:{values:{water:525,carb:0}}};
+ const cloud={kind:'health',item_id:id,deleted:false,payload,seq:7};
+ const transport=async(owner,method,args)=>{
+  if(method==='easy_v2_pull')return {owner_id:owner,server_seq:7,has_more:false,items:[cloud]};
+  assert.deepEqual(args.p_ops,[{kind:'health',item_id:id,deleted:false,payload:{...payload,value:null},expected_seq:4}]);
+  throw Object.assign(Error('SYNC_CONFLICT'),{code:'SYNC_CONFLICT'});
+ };
+ let cache=createAccountCache({...f,owner:a,transport});
+ await cache.pull();
+ await cache.stage({...cloud,payload:{...payload,value:null}},'delete-1',{baseSeq:4,lineage:'edit-1'});
+ await assert.rejects(cache.push(),/SYNC_CONFLICT/);
+ cache.invalidate();cache=createAccountCache({...f,owner:a,transport});
+ const {rows,pending}=await cache.read();
+ assert.deepEqual(Object.values(rows),[cloud]);
+ assert.equal(Object.values(pending)[0].payload.value,null);
+ assert.equal(Object.values(pending)[0].expected_seq,4);
+});
+test('an acknowledgement preserves the sent manual-health lineage separately from a later pull',async()=>{
+ const f=fixture(),id='manual:profile:he';
+ const item={kind:'health',item_id:id,deleted:false,payload:{profileId:'he',part:'profile',value:{height:180}}};
+ const transport=async(owner,method,args)=>{
+  if(method==='easy_v2_push'){
+   assert.deepEqual(args.p_ops,[{...item,expected_seq:0}]);
+   return {owner_id:owner,applied:[{kind:'health',item_id:id,seq:1}]};
+  }
+  return {owner_id:owner,server_seq:2,has_more:false,items:[{...item,seq:2,payload:{...item.payload,value:{height:181}}}]};
+ };
+ const cache=createAccountCache({...f,owner:a,transport});
+ await cache.stage(item,'local-1',{baseSeq:0,lineage:'first-local-edit'});
+ await cache.push();
+ await cache.pull();
+ assert.deepEqual(await cache.acknowledgements(),{[`health:${id}`]:{version:'local-1',seq:1,lineage:'first-local-edit'}});
+ assert.equal(Object.values((await cache.read()).rows)[0].seq,2);
+});

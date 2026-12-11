@@ -5,6 +5,7 @@ on:
   pull_request:
     paths:
       - 'src/account/**'
+      - 'scripts/sql/easy_v2_health.sql'
       - 'tests/isolated/**'
       - '.github/workflows/account-isolation-db.yml'
 permissions:
