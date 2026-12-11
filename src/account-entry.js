@@ -136,9 +136,13 @@ function start(){
     try{cache?.invalidate();}catch{}
     cache=null;window.EasyAccountCache=null;
   };
-  // Signing out must not leave this account's server mirror on the device. The cache refuses
-  // while unsynced work is pending, so nothing is ever lost by signing out.
-  const clearAccountCache=async()=>{try{await cache?.clearForLogout?.();}catch{}};
+  // Signing out must not leave this account's server mirror on the device — but the cache also
+  // knows what the server already has, so it is only dropped when nothing is waiting to upload.
+  // Unsynced work (journal outbox or staged operations) keeps the cache, and clearForLogout
+  // refuses on its own while operations are pending.
+  const clearAccountCache=async()=>{
+    try{if(hasUnsyncedChanges())return;await cache?.clearForLogout?.();}catch{}
+  };
   let busy=false,switching=false,activating=false,changingPassword=false,skipped=false;
   let claimEpoch=-1,lastPhone='';
   const upgradePanel=$('easy-login-upgrade'),claim=$('easy-login-claim'),upgradeProfile=$('easy-login-upgrade-profile');
