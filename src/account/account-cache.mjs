@@ -35,7 +35,7 @@ export function createPinnedAccountTransport({url,publishableKey,auth,fetcher=fe
   if(typeof publishableKey!=='string'||!publishableKey)throw fail('INVALID_API_KEY');
   return async function transport(owner,method,args,signal){
     owner=assertOwner(owner);
-    if(!['easy_v2_pull','easy_v2_push','easy_v2_health_read'].includes(method))throw fail('INVALID_METHOD');
+    if(!['easy_v2_pull','easy_v2_push','easy_v2_health_read','easy_v2_legacy_upgrade'].includes(method))throw fail('INVALID_METHOD');
     signal?.throwIfAborted();
     const sessionResult=await auth.getSession();
     if(sessionResult.error)throw sessionResult.error;

@@ -19,6 +19,9 @@ let DIR;
 const A='aaaaaaaa-0000-4000-8000-00000000000a';
 const B='bbbbbbbb-0000-4000-8000-00000000000b';
 const DEVICE_OWNER='11111111-1111-4111-8111-111111111111';
+const UP_A='a1111111-0000-4000-8000-000000000001';
+const UP_B='b2222222-0000-4000-8000-000000000002';
+const UP_C='c3333333-0000-4000-8000-000000000003';
 const ADMIN='cccccccc-0000-4000-8000-00000000000c';
 const SUSPENDED='dddddddd-0000-4000-8000-00000000000d';
 const PENDING='eeeeeeee-0000-4000-8000-00000000000e';
@@ -74,10 +77,12 @@ try{
     await client.query(readFileSync(new URL('./sql/'+file,import.meta.url),'utf8'));
   await client.query(readFileSync(new URL('./sql/health-device.sql',import.meta.url),'utf8'));
   await client.query(readFileSync(new URL('../../scripts/sql/easy_v2_health.sql',import.meta.url),'utf8'));
+  await client.query(readFileSync(new URL('../../scripts/sql/easy_v2_legacy_upgrade.sql',import.meta.url),'utf8'));
 
   const people=[[A,'13800000001','member',true,false],[B,'13800000002','member',true,false],
     [ADMIN,'13800000003','owner',true,false],[SUSPENDED,'13800000004','member',false,false],
-    [PENDING,'13800000005','member',true,true]];
+    [PENDING,'13800000005','member',true,true],[UP_A,'13800000011','member',true,false],
+    [UP_B,'13800000012','member',true,false],[UP_C,'13800000013','member',true,false]];
   for(const [id,phone,role,active,pending] of people){
     await client.query('insert into auth.users(id,phone,encrypted_password) values($1,$2,$3)',[id,phone,'hashed-temp']);
     await client.query('insert into auth.sessions(id,user_id) values($1,$2)',[session(id.slice(-1)),id]);
@@ -94,20 +99,74 @@ try{
   await client.query(`insert into public.health_daily_summary(owner_id,summary_date,source,sleep_minutes,resting_hr_bpm)
     values ($1,'2026-12-01','xiaomi_band',425,57),($2,'2026-12-01','xiaomi_band',300,90)`,[DEVICE_OWNER,B]);
 
-  const asRole=async(role,claims,fn)=>{
-    await client.query('begin');
+  const asRole=async(role,claims,fn,connection=client)=>{
+    await connection.query('begin');
     try{
-      await client.query('set local role '+role);
-      await client.query("select set_config('request.jwt.claims',$1,true)",[JSON.stringify(claims)]);
+      await connection.query('set local role '+role);
+      await connection.query("select set_config('request.jwt.claims',$1,true)",[JSON.stringify(claims)]);
       const value=await fn();
-      await client.query('commit');
+      await connection.query('commit');
       return value;
-    }catch(error){await client.query('rollback');throw error;}
+    }catch(error){await connection.query('rollback');throw error;}
   };
   const claims=(id,aal='aal1')=>({sub:id,session_id:session(id.slice(-1)),aal});
   const op=(over={})=>({kind:'set',item_id:'set-1',deleted:false,expected_seq:0,payload:{id:'set-1',profileId:A,weight:20,reps:10},...over});
   const readHealth=async(from='2026-12-01',to=from)=>(await client.query(
     'select public.easy_v2_health_read($1,$2,30) as data',[from,to])).rows[0].data;
+  const legacyProfile=id=>'legacy-'+id.slice(0,4);
+  const readClaim=(id,apply=false,connection=client)=>asRole('authenticated',claims(id),async()=>(
+    await connection.query('select public.easy_v2_legacy_upgrade($1) as result',[apply])).rows[0].result,connection);
+  const review=(id,extra=[])=>client.query(`select easy_private.prepare_legacy_upgrade($1,(
+    select jsonb_agg(jsonb_build_object('kind',kind,'item_id',item_id,'payload',payload,'deleted',deleted,'updated_at',updated_at))
+    from public.gym_items where room_id='upgrade-fixture' and (item_id=$2 or payload->>'profileId'=$2))||$3::jsonb)`,
+    [id,legacyProfile(id),JSON.stringify(extra)]);
+
+  check('verified upgrades can be completed independently, retried and recovered without replacing legacy rows',async()=>{
+    for(const id of [UP_A,UP_B,UP_C]){
+      const profile=legacyProfile(id);
+      await client.query(`insert into public.gym_items(room_id,kind,item_id,payload)
+        values('upgrade-fixture','profile',$1,jsonb_build_object('id',$1::text)),
+              ('upgrade-fixture','activity',$1||'-body',jsonb_build_object('profileId',$1::text,'weight',64,'day','2026-12-10'))`,[profile]);
+      await client.query(`select easy_private.confirm_legacy_claim('upgrade-fixture',$1,$2)`,[profile,id]);
+      await review(id);
+    }
+    await expectError(()=>asRole('anon',{},()=>client.query('select public.easy_v2_legacy_upgrade(true)')),/permission denied/);
+    await expectError(()=>asRole('authenticated',claims(B),()=>client.query(
+      'select easy_private.prepare_legacy_upgrade($1,$2)',[A,'[]'])),/permission denied/);
+    await expectError(()=>readClaim(PENDING,true),/ACCOUNT_REQUIRED/);
+    // The second prepared account can go first. A new A row after review
+    // forces a safe re-review and does not affect already-completed B.
+    if((await readClaim(UP_B,true)).count!==2||(await readClaim(UP_A)).state!=='ready')
+      throw new Error('B could not claim independently');
+    const profile=legacyProfile(UP_A);
+    await client.query(`insert into public.gym_items(room_id,kind,item_id,payload)
+      values('upgrade-fixture','set',$1,jsonb_build_object('id',$1::text,'profileId',$2::text,'weight',21))`,['upgrade-new-row',profile]);
+    await expectError(()=>readClaim(UP_A,true),/UPGRADE_SOURCE_CHANGED/);
+    const partial=await client.query('select count(*)::int as n from easy_private.account_items where owner_id=$1 and item_id like $2',[UP_A,profile+'%']);
+    if(partial.rows[0].n!==0)throw new Error('failed claim wrote partial data');
+    const day='2026-12-10',value={values:{carb:0,water:350},target:{energy:1980},meals:[{id:'meal-a',base:{protein:null}}]};
+    const healthRow={kind:'health',item_id:`manual:day:${profile}:${day}`,deleted:false,payload:{profileId:profile,part:'day',day,value}};
+    await expectError(()=>review(UP_A,[{...healthRow,item_id:`manual:day:${legacyProfile(UP_B)}:${day}`}]),/INVALID_MANUAL_HEALTH_ROW/);
+    await review(UP_A,[healthRow]);
+    const other=db.getPgClient();
+    await other.connect();
+    try{
+      const [claimed,concurrent]=await Promise.all([readClaim(UP_A,true),readClaim(UP_C,true,other)]);
+      if(claimed.count!==4||concurrent.count!==2)throw new Error('concurrent claims did not stay independent');
+      const repeated=await Promise.all([readClaim(UP_A,true),readClaim(UP_A,true,other)]);
+      if(repeated.some(result=>result.count!==4))throw new Error('claim was not idempotent');
+    }finally{await other.end();}
+    const legacy=(await client.query(`select count(*)::int as n from public.gym_items where room_id='upgrade-fixture'`)).rows[0].n;
+    if(legacy!==7)throw new Error('upgrade altered legacy source');
+    const wrong=await client.query('select count(*)::int as n from easy_private.account_items where owner_id=$1 and item_id=$2',[UP_B,'upgrade-new-row']);
+    if(wrong.rows[0].n!==0)throw new Error('legacy row crossed accounts');
+    const readRows=async id=>(await asRole('authenticated',claims(id),()=>client.query(
+      'select public.easy_v2_pull(0,100) as r'))).rows[0].r.items;
+    const recovered=(await readRows(UP_A)).find(item=>item.item_id===healthRow.item_id);
+    if(recovered?.payload?.value?.values?.carb!==0||recovered?.payload?.value?.meals[0]?.base?.protein!==null||
+      recovered?.payload?.value?.target?.energy!==1980||(await readRows(UP_B)).some(item=>item.kind==='health'))
+      throw new Error('reviewed health payload changed or crossed accounts');
+  });
 
   check('health only reads the explicitly mapped dataset, not account UUID, unrelated rows or manual sources',async()=>{
     const result=await asRole('authenticated',claims(A),()=>readHealth());
