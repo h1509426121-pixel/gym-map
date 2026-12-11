@@ -369,8 +369,11 @@
       sourceId=movementId?(venueId()?sourceForVenue(movementId,choice?.sourceId):points.has(choice?.sourceId)?choice.sourceId:''):'';
     }
     let recordReturn=null;
-    function finishRecording(){
+    function finishRecording(force=false){
       if(savingSet||savingSport||pendingCount)return false;
+      // Leaving an exercise, the sport form or the map inside a backfilled day returns to that
+      // day's overview and keeps its date; only the explicit exit leaves backfill.
+      if(!force&&backfillMode){movementId='';sourceId='';selectedSet=null;recordContext=null;recordReturn=null;residentIds=[];clearSportForm();resetChoice();return true;}
       if(journalDate===localDate()&&profileId)writeConvenience(contextKey(),{active:false});
       const origin=backfillMode?null:recordReturn;recordReturn=null;movementId='';sourceId='';selectedSet=null;recordContext=null;backfillMode=false;journalDate=localDate();residentIds=[];clearSportForm();if(origin?.profileId===profileId&&origin.pane!=='log')showPane(origin.pane);resetChoice();const pos=origin?.profileId===profileId?origin.scroll:0;requestAnimationFrame(()=>{scroll.scrollTop=pos||0;});return true;
     }
@@ -1617,7 +1620,7 @@
       else render();
       return true;
     }
-    get('exit-backfill').addEventListener('click',()=>finishRecording());
+    get('exit-backfill').addEventListener('click',()=>finishRecording(true));
     get('pick-map').addEventListener('click', () => {
       if (!canRecord() || journalDate > localDate()) return;
       element.dispatchEvent(new CustomEvent('pick-equipment', { detail: { day: journalDate===localDate()?'':journalDate } }));

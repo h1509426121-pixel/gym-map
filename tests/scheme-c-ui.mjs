@@ -436,6 +436,30 @@ try{
   }finally{await ctx.close();}
  });
 
+ await checked('backfill keeps its day when leaving an exercise',async()=>{
+  const ctx=await context(ROOT,390,844),page=await ctx.newPage();page.setDefaultTimeout(10000);
+  const el=id=>page.locator('#'+id);
+  try{
+   await ready(page,ROOT);
+   await switchView(page,'data');await page.locator('#journal-open-history').click();await page.locator('#journal-history-panel').waitFor({state:'visible'});
+   await expand(page,'#journal-calendar-wrap');await selectValue(page,'journal-calendar-year','2020');await selectValue(page,'journal-calendar-month','1');
+   await page.locator('#journal-calendar-days [data-calendar-day="2020-01-01"]').click();
+   await el('journal-backfill').click();
+   assert.equal(await el('journal-backfill-warning').isVisible(),true);
+   assert.equal(await el('journal-backfill-date').textContent(),'2020-01-01');
+   await el('journal-open-picker').click();
+   await el('journal-movement-search').fill('平板杠铃卧推');
+   await page.locator('#journal-picker-list button[data-movement-id]').first().click();
+   await el('journal-set-form').waitFor({state:'visible'});
+   await leaveEntry(page);await page.waitForTimeout(150);
+   assert.equal(await el('journal-backfill-warning').isVisible(),true,'leaving the exercise keeps the backfilled day');
+   assert.equal(await el('journal-backfill-date').textContent(),'2020-01-01');
+   assert.equal(await el('journal-set-form').isHidden(),true,'the day overview is shown again');
+   await el('journal-exit-backfill').click();await page.waitForTimeout(150);
+   assert.equal(await el('journal-backfill-warning').isVisible(),false,'the explicit exit still leaves backfill');
+  }finally{await ctx.close();}
+ });
+
  // Exercise the new daily-only plan and real map action using isolated fixtures.
  for(const [width,height] of [[360,740],[390,844]]){
   await checked('today execution '+width+'x'+height,async()=>{
