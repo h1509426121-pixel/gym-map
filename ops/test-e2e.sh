@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Run the full browser suites from easy-pro-check.yml against local fixtures.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+node build.mjs
+baseline="$(mktemp -d "${TMPDIR:-/tmp}/easy-pro-baseline.XXXXXX")"
+trap 'rm -rf -- "$baseline"' EXIT
+git archive 8d2e3355cb0593794ba47ff626efcdfa7d4b9c48 dist | tar -x -C "$baseline"
+
+node tests/mobile-smoke.mjs &
+mobile_pid=$!
+EP_BASELINE_DIST="$baseline/dist" node tests/scheme-c-ui.mjs &
+visual_pid=$!
+mobile_status=0
+visual_status=0
+wait "$mobile_pid" || mobile_status=$?
+wait "$visual_pid" || visual_status=$?
+echo "Mobile exit: $mobile_status; visual exit: $visual_status"
+if [ "$mobile_status" -ne 0 ] || [ "$visual_status" -ne 0 ]; then
+  exit 1
+fi
+
+node tests/isolated/account-entry.browser.mjs
+node tests/isolated/account-e2e.browser.mjs
