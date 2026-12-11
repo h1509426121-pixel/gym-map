@@ -23,8 +23,10 @@ test('account entry is opt-in and never enabled by default',()=>{
   assert.equal(accountGateEnabled({search:'?x=1'}),false);
   assert.equal(accountGateEnabled({search:'?epaccount=0'}),false);
   assert.equal(accountGateEnabled({search:'?epaccount=1'}),true);
-  assert.equal(accountGateEnabled({storage:{getItem:()=>'1'}}),true);
+  assert.equal(accountGateEnabled({storage:{getItem:k=>k==='easy-pro-account-opt-in'?'1':null}}),true);
   assert.equal(accountGateEnabled({storage:{getItem:()=>{throw new Error('blocked');}}}),false);
+  // A remembered local-mode choice closes the gate even with a leftover opt-in.
+  assert.equal(accountGateEnabled({storage:{getItem:()=>'1'}}),false);
 });
 test('no session stays anonymous and exposes no scope',async()=>{
   const {session}=fixture();

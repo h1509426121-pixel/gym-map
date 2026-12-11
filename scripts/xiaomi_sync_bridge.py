@@ -119,6 +119,14 @@ def collect(days: int) -> dict:
         else:
             for source_key, target_key in BODY_FIELDS.items():
                 row[target_key] = raw.get(source_key)
+            # The device's own verified record wins for weight and BMI. A raw
+            # value is only a fallback and never overwrites a confirmed value.
+            verified_weight = getattr(record, "weight_kg", None)
+            verified_bmi = getattr(record, "bmi", None)
+            if verified_weight is not None:
+                row["weight_kg"] = verified_weight
+            if verified_bmi is not None:
+                row["bmi"] = verified_bmi
             # Provenance is passed through only when the device payload carries it;
             # nothing is invented for a field the source does not provide.
             for key in ("source_record_id", "record_id", "id"):

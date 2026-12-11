@@ -2551,6 +2551,9 @@
         await cache.rebuild();
         await runAccountSync(cache,started);
       }
+      // This device's pre-account body records enter the account once; the
+      // account-scoped marker keeps the migration idempotent.
+      if (!localStorage.getItem(scoped(measurementsMigratedKey))) await backfillAccountLegacyMeasurements(cache);
     }
     async function runAccountSync(cache,started) {
       for (let round = 0; round < 4; round++) {
@@ -2575,7 +2578,6 @@
       await cache.pull();
       if (window.EasyAccountScope?.stale(started)) throw new JournalError('账户已切换，本次同步已取消。');
       await mergeAccountState(cache);
-      await backfillAccountLegacyMeasurements(cache);
     }
 
     // Account mode migrates this device's pre-account body records once. Only a

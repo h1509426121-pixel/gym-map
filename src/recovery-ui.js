@@ -7,8 +7,9 @@
   if(!panel||!svg||!list||!journal||!window.GymJournal||!engine||!paths)return;
   const config=engine.MUSCLES,NS='http://www.w3.org/2000/svg';
   const hiddenSubgroups=new Set(['upper-chest','lower-chest','inner-quad','outer-quad','upper-abs','lower-abs','front-deltoid','rear-deltoid','upper-trapezius','lower-trapezius','serratus']);
-  const state={gender:'male',side:'front',profileId:'',snapshot:null,result:null,equipmentMap:{}};
+  const state={gender:'male',side:'both',profileId:'',snapshot:null,result:null,equipmentMap:{}};
   const feedback=$('easy-recovery-calibration-feedback');
+  const backWrap=$('easy-recovery-back-wrap'),mapWrap=svg.parentElement;
   const backSvg=svgNode('svg');backSvg.setAttribute('preserveAspectRatio','xMidYMid meet');backSvg.setAttribute('role','group');backSvg.id='easy-recovery-back-map';$('easy-recovery-back-wrap').append(backSvg);const maps=[svg,backSvg];const model=$('easy-recovery-model');
   function readEquipment(){
     try{const source=$('equipment-data'),data=JSON.parse(source?.textContent||'{}');state.equipmentMap=engine.equipmentMuscleMap(data.equipment||[]);}
@@ -31,6 +32,11 @@
   function renderControls(){
     panel.querySelectorAll('[data-recovery-gender]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.recoveryGender===state.gender)));
     panel.querySelectorAll('[data-recovery-side]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.recoverySide===state.side)));
+    // Both views stay available; choosing one side enlarges that figure.
+    const showFront=state.side!=='back',showBack=state.side!=='front';
+    svg.style.display=showFront?'':'none';
+    backWrap.style.display=showBack?'':'none';
+    if(mapWrap)mapWrap.dataset.single=String(!(showFront&&showBack));
   }
   function renderMap(){
     for(const [index,map] of maps.entries()){
@@ -152,7 +158,12 @@
     }else feedback.textContent='校准未保存，请确认训练人状态后重试。';
   }
   panel.querySelectorAll('[data-recovery-gender]').forEach(button=>button.addEventListener('click',()=>{
-    state.gender=button.dataset.recoveryGender;renderControls();renderMap();
+    state.gender=button.dataset.recoveryGender;
+    // The page control and the settings preference are one value.
+    const id=window.GymJournal.navigationState()?.profileId;
+    if(id){try{localStorage.setItem('easy-recovery-model:'+id,state.gender);}catch{}}
+    if(model)model.value=state.gender;
+    renderControls();renderMap();
   }));
   panel.querySelectorAll('[data-recovery-side]').forEach(button=>button.addEventListener('click',()=>{
     state.side=button.dataset.recoverySide;renderControls();renderMap();

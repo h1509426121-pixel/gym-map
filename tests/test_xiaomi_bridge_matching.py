@@ -83,6 +83,30 @@ class RawMatching(unittest.TestCase):
         self.assertIsNone(row["muscle_mass_kg"])
         self.assertIsNone(row["muscle_rate_pct"])
 
+    def test_verified_record_values_are_not_overwritten_by_raw(self):
+        raw = [{"time": 100, "weight": 70.0, "bmi": 21.0, "body_fat_rate": 18.0}]
+        records = [FakeRecord(100, weight_kg=70.4, bmi=21.3)]
+
+        class Client:
+            def weight(self, a, b):
+                return FakeResult(records, raw)
+            def sleep(self, a, b):
+                return FakeResult([], [])
+            def heart_rate_daily(self, a, b):
+                return FakeResult([], [])
+
+        original = bridge._client
+        bridge._client = lambda: Client()
+        try:
+            data = bridge.collect(7)
+        finally:
+            bridge._client = original
+
+        row = data["body"][0]
+        self.assertEqual(row["weight_kg"], 70.4)
+        self.assertEqual(row["bmi"], 21.3)
+        self.assertEqual(row["body_fat_pct"], 18.0)
+
     def test_muscle_fields_stay_distinct(self):
         keys = set(bridge.BODY_FIELDS.values())
         self.assertIn("skeletal_muscle_mass_kg", keys)

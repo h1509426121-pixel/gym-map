@@ -120,7 +120,12 @@ async function upgrade(fromSha,label){
   served=join(root,'current');
   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
   await page.waitForFunction(v=>document.querySelector('meta[name="easy-pro-version"]')?.content===v,currentVersion,{timeout:120000});
+  // The new page acknowledges its own boot, and only then does the worker record it as
+  // the confirmed stable version. Both steps are asynchronous, so the assertions wait
+  // for the settled state instead of reading it in the middle of that hand-over.
+  await page.waitForFunction(()=>new URL(location.href).search==='',null,{timeout:30000});
   assert.equal(new URL(page.url()).search,'','update parameters must not survive a resolved launch');
+  await page.waitForFunction(async v=>{try{const c=await caches.open('easy-pro-recovery-v1');const r=await c.match(new URL('_ep-state',location.href).href);return (await r?.json())?.good===v;}catch{return false;}},currentVersion,{timeout:30000});
   const state=await swState(page);
   assert.equal(state.good,currentVersion,'the new version must become the confirmed stable one');
   assertData(before,await checkData(page),label);

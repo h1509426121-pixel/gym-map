@@ -134,3 +134,6 @@
  #journal-data-overview>.ep-growth-note,.ep-data-section{padding:14px 12px}
  .easy-recovery-map-wrap{padding:8px}
 }
+
+/* One figure at a time when a single side is chosen. */
+.easy-recovery-map-wrap[data-single="true"]{grid-template-columns:1fr}

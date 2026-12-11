@@ -467,7 +467,8 @@ try{
  await el('easy-trash-panel').locator('summary').click();
  await el('easy-trash-list').locator('.easy-trash-row').filter({hasText:'游泳'}).getByRole('button',{name:'恢复'}).click();
  await confirmQuestion(page);
- await page.waitForFunction(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sports.some(x=>x.sportName==='游泳'&&x.id!=='sport:trash-fixture'));
+ // A restore undoes the deletion under the original id, so the record identity survives.
+ await page.waitForFunction(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sports.some(x=>x.sportName==='游泳'&&x.id==='sport:trash-fixture'));
  await el('easy-trash-list').locator('.easy-trash-row').filter({hasText:'身体记录'}).getByRole('button',{name:'恢复'}).click();
  await confirmQuestion(page);
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).bodyStats.some(x=>x.day==='2026-12-08'&&x.weight===71));
@@ -558,6 +559,7 @@ try{
  console.log('Worker diagnostic protocol answered and rendered.');
  // A page without any service worker must degrade instead of throwing.
  const noWorker=await browser.newContext({viewport:{width:360,height:800},serviceWorkers:'block'});
+ await noWorker.addInitScript(()=>{try{if(!localStorage.getItem('easy-pro-account-local-mode'))localStorage.setItem('easy-pro-account-local-mode','1');}catch{}});
  await noWorker.route('**/*',route=>{const u=new URL(route.request().url());if(u.origin==='http://127.0.0.1:8764')return route.continue();if(u.pathname.endsWith('/rpc/gym_pull'))return route.fulfill({json:{items:[],server_seq:0}});return route.abort();});
  const nw=await noWorker.newPage();
  const nwErrors=[];nw.on('pageerror',e=>nwErrors.push(e.message));
@@ -600,6 +602,7 @@ try{
  // An ephemeral port keeps this suite independent of the parallel visual suite.
  const LEGACY=`http://127.0.0.1:${legacyServer.address().port}`;
  const legacy=await browser.newContext({viewport:{width:360,height:800},serviceWorkers:'allow'});
+ await legacy.addInitScript(()=>{try{if(!localStorage.getItem('easy-pro-account-local-mode'))localStorage.setItem('easy-pro-account-local-mode','1');}catch{}});
  await legacy.route('**/*',route=>{const url=new URL(route.request().url());if(url.origin===LEGACY)return route.continue();if(url.pathname.endsWith('/rpc/gym_pull'))return route.fulfill({json:{items:[],server_seq:0}});return route.abort();});
  const lp=await legacy.newPage();
  const state=()=>lp.evaluate(async()=>{try{const c=await caches.open('easy-pro-recovery-v1');return await (await c.match(new URL('_ep-state',location.href).href)).json();}catch{return null;}});

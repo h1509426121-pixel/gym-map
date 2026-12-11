@@ -273,6 +273,17 @@ window.EasyInteraction=(()=>{
   <section id="easy-recovery-dialog" class="easy-recovery-panel easy-recovery-dialog" hidden aria-label="恢复">
     <div class="easy-recovery-scroll">
       <p id="easy-recovery-summary" class="easy-recovery-summary"></p>
+      <div class="easy-recovery-controls">
+        <div class="easy-recovery-segment" role="group" aria-label="人体图方向">
+          <button type="button" data-recovery-side="both" aria-pressed="true">双图</button>
+          <button type="button" data-recovery-side="front" aria-pressed="false">正面</button>
+          <button type="button" data-recovery-side="back" aria-pressed="false">背面</button>
+        </div>
+        <div class="easy-recovery-segment" role="group" aria-label="人体模型">
+          <button type="button" data-recovery-gender="male" aria-pressed="true">男性</button>
+          <button type="button" data-recovery-gender="female" aria-pressed="false">女性</button>
+        </div>
+      </div>
       <div class="easy-recovery-map-wrap">
         <svg id="easy-recovery-map" viewBox="0 0 727 1280" role="group" aria-label="人体肌群图" preserveAspectRatio="xMidYMid meet"></svg><div id="easy-recovery-back-wrap"></div>
       </div>

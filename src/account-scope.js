@@ -8,6 +8,8 @@
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   // Account mode is opt-in. With the flag closed, the legacy app must behave
   // exactly as before, including reading the historical shared storage keys.
+  // A deliberate local-mode choice closes the scope as well, so a leftover
+  // opt-in flag can never lock the app into an empty account view.
   const enabled = (() => {
     try {
       if (typeof location !== 'undefined') {
@@ -15,6 +17,7 @@
         if (params.get('epaccount') === '1') return true;
         if (params.get('epaccount') === '0') return false;
       }
+      if (localStorage.getItem('easy-pro-account-local-mode') === '1') return false;
       return localStorage.getItem('easy-pro-account-opt-in') === '1';
     } catch { return false; }
   })();

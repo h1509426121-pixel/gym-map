@@ -8,9 +8,10 @@ fi
 cd "$(dirname "$0")/.."
 for f in src/*.js tests/*.mjs tests/isolated/*.mjs; do node --check "$f"; done
 node build.mjs
-node --test tests/*.test.mjs
+node --test tests/*.test.mjs tests/audit/final-requirements.test.mjs
 if [ "$mode" != "--iteration" ]; then
   python3 -m unittest discover -s tests -p 'test_release*.py'
+  python3 -m unittest tests.test_xiaomi_bridge_matching
 fi
 python3 ops/release_checks.py web dist
 if [ "$mode" = "--fast" ]; then

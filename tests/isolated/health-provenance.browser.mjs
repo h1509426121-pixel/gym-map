@@ -233,6 +233,26 @@ try{
     (await text(second.page,'measure-device-provenance'))===provenance&&await text(second.page,'measure-device-weight')==='68.6',
     JSON.stringify({provenance:await text(second.page,'measure-device-provenance'),weight:await text(second.page,'measure-device-weight')}));
 
+  // ---- authorization lifecycle: cancel keeps history, re-authorize restores access
+  const manualBefore=await first.page.evaluate(()=>JSON.parse(localStorage.getItem('gym-map-measurements-v1')||'[]').length);
+  check('an authorized device offers the cancel action',await first.page.locator('#measure-device-revoke').isVisible());
+  await first.page.evaluate(()=>{window.EasyInteraction.confirm=async()=>true;});
+  await first.page.locator('#measure-device-revoke').click();
+  const revokedState=await first.page.evaluate(()=>({
+    badge:document.getElementById('measure-device-badge')?.textContent??'',
+    note:document.getElementById('measure-device-auth-note')?.textContent??'',
+    weight:document.getElementById('measure-device-weight')?.textContent??'',
+    snapshot:localStorage.getItem('easy-pro-account-scope:'+window.EasyAccountScope.owner.toLowerCase()+':easypro_health_device_snapshot_v1'),
+  }));
+  check('cancelling the local authorization clears device data and explains the state',
+    revokedState.badge.includes('无授权')&&revokedState.note.includes('授权')&&revokedState.weight==='—'&&revokedState.snapshot===null,
+    JSON.stringify(revokedState));
+  const manualAfter=await first.page.evaluate(()=>JSON.parse(localStorage.getItem('gym-map-measurements-v1')||'[]').length);
+  check('cancelling never removes manual history',manualAfter===manualBefore,JSON.stringify({manualBefore,manualAfter}));
+  await first.page.locator('#measure-device-refresh').click();
+  const reauthorized=await first.page.waitForFunction(()=>document.getElementById('measure-device-weight')?.textContent==='68.6',{timeout:15000}).then(()=>true,()=>false);
+  check('a later read re-authorizes the device',reauthorized,await text(first.page,'measure-device-weight'));
+
   check('no uncaught page errors',[...shanghai.errors,...utc.errors,...first.errors,...second.errors].length===0,
     [...shanghai.errors,...utc.errors,...first.errors,...second.errors].join(' | '));
 }catch(error){

@@ -75,7 +75,9 @@
         </div>
         <div class="journal-actions measure-device-actions">
           <button class="journal-quiet" id="measure-device-refresh" type="button">刷新云端数据</button>
+          <button class="journal-quiet" id="measure-device-revoke" type="button" hidden>取消本机授权</button>
         </div>
+        <p class="journal-history-meta" id="measure-device-auth-note" role="status"></p>
         <div id="measure-device-bound" hidden>
           <p class="journal-history-meta measure-device-provenance" id="measure-device-provenance"></p>
           <div class="measure-device-section">
@@ -161,6 +163,9 @@
     let healthState = 'unauthorized', cachedAt = null, lastRead = 0;
     let context = null, request = null, grant = null, expiryTimer = null;
     let legacy = null, legacyExpired = false, publishedStatus = '';
+    // A cancelled authorization keeps the panel visible with its explanation, so
+    // the user can always re-authorize from the same place.
+    let revoked = false;
     let healthChartObserver = null;
     let healthThemeObserver = null;
 
@@ -362,6 +367,7 @@
       const account = accountCurrent();
       if (grant && (grant.context.owner !== account?.owner || grant.context.epoch !== account.epoch)) clearGrant();
       context = next;
+      revoked = false;
       lastRead = 0;
       healthData = emptyHealth();cachedAt = null;
       healthState = next ? 'idle' : 'unauthorized';
@@ -376,9 +382,19 @@
       unauthorized:'无授权',idle:'',unbound:'未绑定',loading:'正在读取',connected:'已连接',
       empty:'暂无记录','offline-cache':'离线缓存',expired:'授权过期',failed:'读取失败',
     };
+    // Every authorization state explains the next step. Binding and unbinding a
+    // device is a server-side decision, so the app never pretends to own it.
+    const authNotes = {
+      unauthorized:'当前训练人没有设备数据授权。设备绑定与解绑由账户管理员在服务端完成；手动记录不受影响。',
+      unbound:'账户尚未绑定设备。绑定由账户管理员在服务端完成，完成后点击「刷新云端数据」。',
+      expired:'授权已过期。点击「刷新云端数据」重新授权读取；手动记录与历史设备数据不会被删除。',
+      failed:'读取失败，可稍后重试。本机缓存与手动记录不受影响。',
+      'offline-cache':'当前离线，显示的是本机上次读取的缓存。',
+      empty:'已授权，设备暂无记录。',
+    };
     function deviceStatus() {
       const same = sameContext(context,healthContext());
-      const visible = same && (context?.kind === 'legacy' || matchesGrant(context));
+      const visible = same && (context?.kind === 'legacy' || matchesGrant(context) || revoked);
       const state = same ? healthState : 'unauthorized';
       const stale = state === 'offline-cache' || state === 'failed';
       const time = stale && cachedAt ? new Date(cachedAt).toISOString() : healthData.lastSyncAt;
@@ -409,6 +425,7 @@
         throw Object.assign(new Error('无效的设备读取结果'),{code:'OWNER_MISMATCH'});
       }
       rememberDeviceGrant(start,payload);
+      revoked = false;
       healthData = normalizeHealthPayload(payload);
       cachedAt = Date.now();
       try { localStorage.setItem(accountCacheKey(start.owner),JSON.stringify({profile:start.profile,cachedAt,payload})); }
@@ -541,6 +558,14 @@
       get('device-bound').hidden = !allowed;
       get('device-badge').textContent = status.visible ? status.label : '';
       get('device-refresh').disabled = status.state === 'loading' || navigator.onLine === false;
+      // Authorization is a visible state with a next step, never a silent blank panel.
+      const authNote = get('device-auth-note');
+      if (authNote) {
+        authNote.textContent = authNotes[status.state] ?? '';
+        authNote.hidden = !authNote.textContent;
+      }
+      const revoke = get('device-revoke');
+      if (revoke) revoke.hidden = !(status.visible && (status.state === 'connected' || status.state === 'empty' || status.state === 'offline-cache'));
       const signature = JSON.stringify(status);
       if (signature !== publishedStatus) {
         publishedStatus = signature;
@@ -599,7 +624,7 @@
         if (start.kind === 'account') {
           applyAccountRead(start,next);
         } else {
-          legacyExpired = false;
+          legacyExpired = false;revoked = false;
           healthData = next;cachedAt = Date.now();
           try { localStorage.setItem(scoped(healthKeys.cache),JSON.stringify({...next,owner:start.profile,cachedAt})); } catch {}
           healthState = hasRecords() ? 'connected' : 'empty';
@@ -976,6 +1001,26 @@
     get('mode-manual').addEventListener('click', () => setMeasurementMode('manual'));
     get('mode-device').addEventListener('click', () => setMeasurementMode('device'));
     get('device-refresh').addEventListener('click', () => { void refreshDeviceHealth(); });
+    // Cancelling the local authorization drops only this device's grant and its
+    // cached device snapshot. Manual records, synced records and the cloud rows
+    // are never touched, so history stays intact and a later read re-authorizes.
+    get('device-revoke')?.addEventListener('click', async () => {
+      if (!await window.EasyInteraction?.confirm?.('取消本机授权后，这台设备将不再显示设备数据；手动记录与云端历史不会被删除。确定取消？')) return;
+      const start = context;
+      request?.controller.abort();
+      request = null;
+      clearGrant();
+      try {
+        if (start?.kind === 'account') localStorage.removeItem(accountCacheKey(start.owner));
+        else localStorage.removeItem(scoped(healthKeys.cache));
+      } catch {}
+      healthData = emptyHealth(); cachedAt = null;
+      healthState = 'unauthorized';
+      revoked = true;
+      if (start?.kind === 'legacy') legacyExpired = true;
+      lastRead = 0;
+      syncOverview(false);
+    });
     window.addEventListener('easy-account-access-change', () => {
       if (healthState === 'expired' && accountCurrent()?.expiresAt > Date.now()) lastRead = 0;
       syncOverview();

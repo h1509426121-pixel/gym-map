@@ -11,7 +11,12 @@ export function accountGateEnabled({search='',storage}={}){
   if(typeof search==='string'){
     try{const params=new URLSearchParams(search);if(params.get('epaccount')==='1')return true;if(params.get('epaccount')==='0')return false;}catch{}
   }
-  try{return storage?.getItem('easy-pro-account-opt-in')==='1';}catch{return false;}
+  try{
+    // A remembered local-mode choice keeps the account entry unmounted, exactly
+    // like a closed opt-in flag.
+    if(storage?.getItem('easy-pro-account-local-mode')==='1')return false;
+    return storage?.getItem('easy-pro-account-opt-in')==='1';
+  }catch{return false;}
 }
 
 export function createAccountSession({service,storage,registry,createScope,prefix}){

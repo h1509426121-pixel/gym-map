@@ -29,3 +29,6 @@ node tests/isolated/account-entry.browser.mjs
 node tests/isolated/account-e2e.browser.mjs
 node tests/isolated/sync-scenarios.browser.mjs
 node tests/isolated/health-provenance.browser.mjs
+node tests/isolated/nav-contract.browser.mjs
+# The cross-version run needs the whole machine: it must not overlap the screenshot suites.
+node tests/update-cross-version.mjs
