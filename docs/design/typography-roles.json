@@ -747,16 +747,6 @@
       ]
     },
     {
-      "role": "section-bold",
-      "selectors": [
-        ".journal-person-dock .journal-person-select"
-      ],
-      "properties": [
-        "font-size",
-        "font-weight"
-      ]
-    },
-    {
       "role": "glyph",
       "selectors": [
         ".journal-person-dock .journal-people-manage"

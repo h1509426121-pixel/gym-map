@@ -76,7 +76,6 @@ button,input,select,textarea{font:inherit}
 .journal-dock-context .journal-record-context{line-height:var(--ep-leading-role-meta-compact)}
 .journal-profile-choices button{font-size:var(--ep-role-profile-large-size);font-weight:var(--ep-weight-role-profile-large)}
 .journal-dock-people button{font-size:var(--ep-role-body-bold-size);font-weight:var(--ep-weight-role-body-bold)}
-.journal-person-dock .journal-person-select{font-size:var(--ep-role-section-bold-size);font-weight:var(--ep-weight-role-section-bold)}
 .journal-person-dock .journal-people-manage{font-size:var(--ep-role-glyph-size);line-height:var(--ep-leading-role-glyph)}
 .journal-people-manage span{font-size:var(--ep-role-caption-strong-size);font-weight:var(--ep-weight-role-caption-strong);line-height:var(--ep-leading-role-caption-strong)}
 .journal-machine-settings{font-size:var(--ep-role-helper-size)}

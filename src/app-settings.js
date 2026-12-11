@@ -225,6 +225,8 @@
   $('easy-check-update').addEventListener('click',()=>void checkVersion(true));
   $('easy-reload').addEventListener('click',()=>void applyUpdate(true));
   const currentOwner=()=>window.EasyAccountScope?.owner??null;
+  // Diagnostics and snapshot pre-checks must read the same key the app writes.
+  const scopedTrainingKey=()=>window.EasyAccountScope?.key?.(storage.training)??storage.training;
   // In account mode a backup may only contain the verified account's data. A
   // locked device would otherwise export the shared legacy keys as if they were
   // the account's own records.
@@ -284,7 +286,7 @@
     const stale=()=>startedOwner!==snapshotOwner()||startedEpoch!==snapshotEpoch();
     snapshotBusy=true;
     try{
-      const raw=localStorage.getItem('gym-map-training-v1');if(raw!==null){const d=JSON.parse(raw);if(!Array.isArray(d.profiles)||!Array.isArray(d.sets)||!Array.isArray(d.movements)||d._schemaVersion!==undefined&&d._schemaVersion!==1)throw Error('当前训练数据格式异常');}
+      const raw=localStorage.getItem(scopedTrainingKey());if(raw!==null){const d=JSON.parse(raw);if(!Array.isArray(d.profiles)||!Array.isArray(d.sets)||!Array.isArray(d.movements)||d._schemaVersion!==undefined&&d._schemaVersion!==1)throw Error('当前训练数据格式异常');}
       const text=await checkedBackup(),b=JSON.parse(text),size=new TextEncoder().encode(text).length;if(size>12000000)throw Error('备份过大');
       const all=await snapshots(),rows=[],now=Date.now();for(const row of all){try{await verifySnapshot(row);rows.push(row);}catch{/* Keep damaged originals out of normal retention/deduplication. */}}
       if(!force&&rows.length&&now-Date.parse(rows[0].createdAt)<3600000){snapshotLast=Date.parse(rows[0].createdAt);snapshotFailures=0;clearStorageAlert('snapshot');return;}
@@ -424,7 +426,7 @@
     const reply=await workerReply;
     if(reply){workerVersion=reply.worker||'';if(reply.state)workerState=reply.state;}
     let usage=null,quota=null,persisted=null,cacheVersions=[],localBytes=0,storageStatus='正常',lastBackup=null;
-    try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k)localBytes+=(k.length+(localStorage.getItem(k)||'').length)*2;}lastBackup=localStorage.getItem('easy-pro-last-backup');JSON.parse(localStorage.getItem('gym-map-training-v1')||'{}');}catch{storageStatus='读取异常';}
+    try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k)localBytes+=(k.length+(localStorage.getItem(k)||'').length)*2;}lastBackup=localStorage.getItem('easy-pro-last-backup');JSON.parse(localStorage.getItem(scopedTrainingKey())||'{}');}catch{storageStatus='读取异常';}
     try{const e=await navigator.storage?.estimate();usage=e?.usage??null;quota=e?.quota??null;persisted=await navigator.storage?.persisted()??null;}catch{}
     try{cacheVersions=(await caches.keys()).filter(k=>/^easy-pro-shell-\d+\.\d+\.\d+$/.test(k)).map(k=>k.slice('easy-pro-shell-'.length));}catch{}
     let localSnapshots=null;try{localSnapshots=(await snapshots()).map(x=>({时间:x.createdAt,字节:x.size}));}catch{}

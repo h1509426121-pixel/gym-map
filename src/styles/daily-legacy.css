@@ -186,12 +186,11 @@
 .journal-person-dock{display:flex;align-items:stretch;gap:8px;min-width:0;padding:7px 8px;border:1px solid var(--line);border-radius:13px 13px 0 0;background:var(--surface)}
 .journal-person-dock .journal-profile-choices{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(56px,100%),1fr));gap:6px;min-width:0;align-items:stretch}
 .journal-person-dock .journal-profile-choices button{min-height:54px;min-width:0;max-width:none;padding:6px 5px}
-.journal-person-dock .journal-person-select{min-height:54px;border-color:var(--accent);background-color:var(--tint);color:var(--accent)}
 .journal-person-dock .journal-people-manage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;flex:none;width:52px;min-height:54px;padding:5px}
 .journal > .journal-entry-dock{border-radius:12px 12px 0 0}
 .journal-entry-dock:not([hidden]) + .journal-person-dock{border-top:0;border-radius:0}
 @media(min-width:42rem){.journal{grid-template-rows:minmax(0,1fr) auto}}
-@media(max-height:500px) and (orientation:landscape){.journal-person-dock .journal-profile-choices button,.journal-person-dock .journal-person-select,.journal-person-dock .journal-people-manage{min-height:44px}}
+@media(max-height:500px) and (orientation:landscape){.journal-person-dock .journal-profile-choices button,.journal-person-dock .journal-people-manage{min-height:44px}}
 @media(display-mode:standalone){.app{padding-top:max(6px,env(safe-area-inset-top,0px))}.header{padding-top:6px}}
 
 /* Easy Pro 2.0: one primary navigation, compact training, contextual data. */

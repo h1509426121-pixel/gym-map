@@ -245,12 +245,13 @@ button { display: inline-block; width: auto; }
 }
 html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal; }
 
-/* Dialogs open with one short motion. Closing stays instant because the native
-   dialog API has no transition hook, and reduced motion removes the entry. */
+/* Dialogs open with one short fade. The entry never moves the box: a fullscreen
+   dialog must stay inside the viewport at every frame of the animation. Closing
+   stays instant because the native dialog API has no transition hook. */
 @media (prefers-reduced-motion: no-preference) {
   dialog[open] { animation: ep-dialog-enter var(--ep-duration-sheet, 300ms) var(--ep-ease-enter, cubic-bezier(.32,.72,0,1)) both; }
 }
 @keyframes ep-dialog-enter {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: none; }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }

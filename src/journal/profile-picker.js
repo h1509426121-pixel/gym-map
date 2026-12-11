@@ -52,7 +52,9 @@
       viewingArchived = false;
       profileId = id;
       recentPeople=[id,...recentPeople.filter(x=>x!==id)].slice(0,30);writeConvenience('recent-people',recentPeople);
-      try { localStorage.setItem(profileKey, id); } catch { /* Selection still works in this page. */ }
+      // The selection belongs to the current account scope, exactly like the read
+      // in the journal; writing the unscoped key leaked it across accounts.
+      try { localStorage.setItem(scoped(profileKey), id); } catch { /* Selection still works in this page. */ }
     }
 
     function profileHasHistory(source, id) {

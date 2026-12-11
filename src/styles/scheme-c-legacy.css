@@ -22,7 +22,7 @@
 .journal-person-dock .journal-profile-choices button[aria-pressed="true"],.journal-dock-people button[aria-pressed="true"]{background:var(--profile-active-bg);color:var(--profile-active-text);border-color:var(--profile-active-bg)}
 .journal-single-person{display:flex;align-items:center;justify-content:center;min-height:48px;background:var(--profile-active-bg);color:var(--profile-active-text);border-radius:10px;overflow-wrap:anywhere}
 .journal-person-dock .journal-profile-choices button{white-space:normal;overflow-wrap:anywhere;min-height:48px}
-.journal-person-dock .journal-people-manage,.journal-person-dock .journal-person-select{min-height:48px}
+.journal-person-dock .journal-people-manage{min-height:48px}
 .journal-log-actions .journal-quiet,.plan-banner-head>.journal-quiet,.plan-alternate{min-height:44px}
 .plan-today-progress progress{height:4px}
 .journal input:not([type=checkbox]):not([type=radio]),.journal select,.journal textarea,#search{border-color:var(--control-border)}
@@ -55,7 +55,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .plan-insight-copy{margin-top:8px}
 .map-record-context{margin:6px 0;color:var(--muted);overflow-wrap:anywhere}
 @media(max-width:40rem){.easy-app-settings[open]{width:100%;max-width:none;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0;padding:calc(12px + env(safe-area-inset-top,0px)) calc(12px + var(--safe-right)) calc(8px + env(safe-area-inset-bottom,0px)) calc(12px + var(--safe-left))}}
-@media(max-height:500px) and (orientation:landscape){.app>.journal-person-dock{min-height:48px}.journal-person-dock .journal-profile-choices button,.journal-person-dock .journal-person-select,.journal-person-dock .journal-people-manage{min-height:44px}}
+@media(max-height:500px) and (orientation:landscape){.app>.journal-person-dock{min-height:48px}.journal-person-dock .journal-profile-choices button,.journal-person-dock .journal-people-manage{min-height:44px}}
 /* 3.3.1 visual polish: one control language, no native disclosure markers. */
 :root{--field-surface:var(--bg-surface-2);--field-line:var(--border-subtle)}
 #search,.journal input:not([type=checkbox]):not([type=radio]),.journal select,.journal textarea,.easy-settings-scroll input:not([type=checkbox]):not([type=radio]),.easy-settings-scroll select,.easy-settings-scroll textarea,.journal-person-dock select,.journal-profile-manager input,.journal-profile-manager select{
