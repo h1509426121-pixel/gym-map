@@ -85,7 +85,9 @@ jobs:
           fi
       - name: Install system CJK fonts for accurate visual evidence
         if: steps.proof.outputs.reuse != 'true'
-        timeout-minutes: 6
+        # The 61 MB font archive intermittently stalls on the runner mirror; the install
+        # itself finished in a run that still hit this bound, so allow a realistic window.
+        timeout-minutes: 10
         run: |
           if ! fc-list :lang=zh | grep -q .; then
             # The 61 MB archive download intermittently stalls on the runner mirror; retry the
