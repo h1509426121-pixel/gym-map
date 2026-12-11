@@ -901,9 +901,11 @@
         } catch {}
       }
     });
-    function drawOverviewTrend(useManual,allowed){
-      const canvas=document.getElementById('ep-body-trend');if(!canvas)return;let points=[];
-      try{const rows=useManual?read().filter(x=>x.profileId===actor()).map(x=>({date:x.day,weight:x.weight})):allowed?healthData.body.map(x=>({date:x.measuredAt,weight:x.weight})):[];const cutoff=Date.now()-31*86400000;points=rows.map(x=>({t:Date.parse(x.date),w:x.weight})).filter(x=>Number.isFinite(x.t)&&x.t>=cutoff&&Number.isFinite(x.w)).sort((a,b)=>a.t-b.t).slice(-30);}catch{}
+    function drawOverviewTrend(rows,source){
+      const canvas=document.getElementById('ep-body-trend');if(!canvas)return;
+      const cutoff=Date.now()-31*86400000;
+      const points=rows.map(row=>({t:Date.parse(source==='manual'?row.day:row.measuredAt),w:GymRecordCore.bodyMetricValue(row.weight)}))
+        .filter(point=>point.t>=cutoff&&point.w!==null).sort((a,b)=>a.t-b.t).slice(-30);
       const ctx=canvas.getContext('2d');canvas.hidden=points.length<2;if(!ctx)return;ctx.clearRect(0,0,canvas.width,canvas.height);if(canvas.hidden||!canvas.getClientRects().length)return;
       const width=Math.max(120,canvas.clientWidth),height=52,ratio=Math.min(3,window.devicePixelRatio||1);canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);
       const lo=Math.min(...points.map(x=>x.w)),hi=Math.max(...points.map(x=>x.w)),span=Math.max(1,hi-lo),start=points[0].t,end=points.at(-1).t;ctx.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--accent-link').trim();ctx.lineWidth=1.8;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();points.forEach((p,i)=>{const x=4+(width-8)*(end===start?i/Math.max(1,points.length-1):(p.t-start)/(end-start)),y=height/2+(hi+lo-2*p.w)/2/span*(height-12);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);});ctx.stroke();
@@ -913,22 +915,36 @@
       if(quickOwner&&(quickOwner.profile!==person()?.id||quickOwner.epoch!==window.EasyAccountScope?.epoch||!canRecord()))closeQuick();
       quickButton.hidden=!canRecord();
       const bodyBox=document.getElementById('ep-body-metrics'),sleepBox=document.getElementById('ep-body-health-metrics'),source=document.getElementById('ep-body-source');if(!bodyBox||!sleepBox)return;
-      const allowed=authorized(),device=allowed?healthData.body[0]:null;
-      let manual=null;try{manual=actor()?read().filter(x=>x.profileId===actor()&&(x.weight!=null||x.bodyFat!=null||x.skeletalMuscle!=null)).sort((a,b)=>b.day.localeCompare(a.day))[0]:null;}catch{}
-      const manualNewer=manual&&(!device||manual.day>String(device.measuredAt).slice(0,10)),body=manualNewer?manual:device;
+      const allowed=authorized(),profileId=actor(),device=allowed?healthData.body:[];
+      let manual=[];
+      try{if(profileId)manual=read().filter(row=>row.profileId===profileId&&GymRecordCore.validDate(row.day));}catch{}
+      const latest=GymRecordCore.latestBodyMetrics(manual,device,profileId,localDate);
       bodyBox.replaceChildren();sleepBox.replaceChildren();
-      const metric=(box,label,value,unit)=>{if(value==null)return;const item=node('div','ep-data-metric');item.append(node('span','journal-history-meta',label),node('strong',null,String(value)+(unit?' '+unit:'')));box.append(item);};
-      if(body){
-        metric(bodyBox,'体重',body.weight,'kg');
-        metric(bodyBox,'体脂率',manualNewer?body.bodyFat:body.bodyFatPct,'%');
-        metric(bodyBox,'骨骼肌量',body.skeletalMuscle,'kg');
-        if(!manualNewer){metric(bodyBox,'肌肉量',body.muscleMass,'kg');metric(bodyBox,'脂肪量',body.fatMass,'kg');}
+      const metric=(box,label,value,detail)=>{
+        const item=node('div','ep-data-metric');
+        item.append(node('span','journal-history-meta',label),node('strong',null,value));
+        if(detail)item.append(node('small','journal-history-meta',detail));
+        box.append(item);
+      };
+      const bodyFields=[...fields,{key:'muscleMass',label:'肌肉量',unit:'kg'},{key:'fatMass',label:'脂肪量',unit:'kg'}];
+      for(const {key,label,unit,group} of bodyFields){
+        const hit=latest[key];
+        if(!hit&&group!=='body')continue;
+        const detail=hit?.source==='device'?'小米体脂秤 · '+healthTimeLabel(hit.measuredAt):
+          hit?'手动记录 · '+dateLabel(hit.day):'';
+        metric(bodyBox,label,hit?window.EasyPresentation.quantity(hit.value,unit):'未记录',detail);
       }
-      drawOverviewTrend(manualNewer,allowed);
-      source.textContent=body?(manualNewer?'手动记录 · '+dateLabel(body.day):'小米体脂秤 · '+healthTimeLabel(body.measuredAt)+(navigator.onLine===false?' · 离线缓存':healthFeedback.includes('失败')?' · 上次缓存':'')):'暂无身体记录';
-      if(allowed&&healthData.lastSyncAt)source.textContent+=' · 更新 '+healthTimeLabel(healthData.lastSyncAt);
+      const weightSource=latest.weight?.source;
+      drawOverviewTrend(weightSource==='manual'?manual:weightSource==='device'?device:[],weightSource);
       const sleep=allowed?healthData.daily.find(x=>x.sleepMin>0):null,heart=allowed?healthData.daily.find(x=>x.restingHr!=null):null;
-      if(sleep)metric(sleepBox,'睡眠 · '+dateLabel(sleep.date),healthSleepText(sleep.sleepMin),'');if(heart)metric(sleepBox,'静息心率 · '+dateLabel(heart.date),heart.restingHr,'bpm');
+      const showDevice=sleep||heart||Object.values(latest).some(hit=>hit.source==='device');
+      source.textContent=showDevice?[
+        navigator.onLine===false?'离线缓存':healthFeedback.includes('失败')?'上次缓存':'',
+        healthData.lastSyncAt?'更新 '+healthTimeLabel(healthData.lastSyncAt):'',
+      ].filter(Boolean).join(' · '):'';
+      source.hidden=!source.textContent;
+      if(sleep)metric(sleepBox,'睡眠 · '+dateLabel(sleep.date),healthSleepText(sleep.sleepMin));
+      if(heart)metric(sleepBox,'静息心率 · '+dateLabel(heart.date),window.EasyPresentation.quantity(heart.restingHr,'bpm'));
       sleepBox.hidden=!sleep&&!heart;
       renderDevice();if(refresh&&allowed&&Date.now()-lastRead>300000&&!healthLoading)void refreshDeviceHealth();
     }

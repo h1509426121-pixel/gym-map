@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {mkdir} from 'node:fs/promises';
 import {openSettings,openSettingsPage,choosePerson,leaveEntry,expand,selectValue,confirmQuestion,openLegacyNutrition} from './ui-driver.mjs';
+import {checkBodyMetrics} from './body-quick-entry.mjs';
 
 import {spawn} from 'node:child_process';
 const server=spawn('python3',['-m','http.server','8764','--bind','127.0.0.1','--directory','dist'],{stdio:'ignore'});
@@ -287,6 +288,7 @@ try{
  await quick.waitFor({state:'hidden'});
  await page.setViewportSize({width:360,height:800});
  await el('ep-body-trend').waitFor({state:'visible'});
+ await checkBodyMetrics(page,context,previous);
  await leaveEntry(page);await el('view-journal').click();await el('view-plan').click();
  await el('journal-plan-panel').waitFor({state:'visible'});
  await openLegacyNutrition(page);
