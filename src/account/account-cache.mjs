@@ -13,7 +13,7 @@ function validateItem(item){
   if(!item||!kinds.has(item.kind)||typeof item.item_id!=='string'||!item.item_id.length||item.item_id.length>250||typeof item.deleted!=='boolean')throw fail('INVALID_ITEM');
   if(!item.deleted&&(!item.payload||typeof item.payload!=='object'||Array.isArray(item.payload)||Object.hasOwn(item.payload,'owner_id')||Object.hasOwn(item.payload,'user_id')))throw fail('INVALID_PAYLOAD');
 }
-function empty(owner){return {schema:1,owner_id:owner,cursor:0,rows:{},pending:{},conflicts:{}};}
+function empty(owner){return {schema:1,owner_id:owner,cursor:0,rows:{},pending:{},conflicts:{},recycle:{}};}
 // Conflict records are persisted inside the same owner-scoped cache. They are
 // never inferred from DOM state and never keyed by a mutable natural key alone:
 // the key is the exact [kind,item_id] pair that identifies the pending operation.
@@ -85,6 +85,14 @@ function readState(storage,key,owner){
         (typeof ack!=='string'&&(!ack||typeof ack.version!=='string'||!integer(ack.seq)||
           (ack.lineage!==undefined&&typeof ack.lineage!=='string'))))
         throw fail('CACHE_UNREADABLE');
+    }
+  }
+  if(s.recycle!==undefined){
+    if(!s.recycle||Array.isArray(s.recycle)||typeof s.recycle!=='object')throw fail('CACHE_UNREADABLE');
+    for(const [k,body] of Object.entries(s.recycle)){
+      let pair;try{pair=JSON.parse(k);}catch{throw fail('CACHE_UNREADABLE');}
+      if(!Array.isArray(pair)||pair.length!==2||!kinds.has(pair[0])||typeof pair[1]!=='string')throw fail('CACHE_UNREADABLE');
+      if(!body||typeof body!=='object'||Array.isArray(body))throw fail('CACHE_UNREADABLE');
     }
   }
   if(s.conflicts!==undefined){
@@ -313,6 +321,7 @@ export function createAccountCache({owner,storage,transport,locks=globalThis.nav
         delete s.pending[k];rememberAcknowledgement(s,k,journalVersion,0);save(s);
         return {...snapshot(s),alreadyAcknowledged:true};
       }
+      if(item.deleted&&base&&!base.deleted)(s.recycle??={})[k]=clone(base.payload);
       s.pending[k]={kind:item.kind,item_id:item.item_id,deleted:item.deleted,payload:item.deleted?{}:clone(item.payload),expected_seq:revision?.baseSeq??existing?.expected_seq??base?.seq??0};
       if(journalVersion)s.pending[k].journal_version=journalVersion;
       if(revision)s.pending[k].lineage=revision.lineage;
@@ -334,6 +343,7 @@ export function createAccountCache({owner,storage,transport,locks=globalThis.nav
           validateItem(row);
           if(!integer(row.seq)||row.seq<=last)throw fail('INVALID_PULL');
           last=row.seq;const k=keyOf(row.kind,row.item_id);
+          if(row.deleted&&s.rows[k]&&!s.rows[k].deleted)(s.recycle??={})[k]=clone(s.rows[k].payload);
           s.rows[k]=clone(row);
           // Keep the user's uncommitted overlay and its ORIGINAL revision.
           // A conflicting edit is never silently rebased onto the new server row.
@@ -372,6 +382,7 @@ export function createAccountCache({owner,storage,transport,locks=globalThis.nav
       for(const op of ops){
         const k=keyOf(op.kind,op.item_id),seq=ack.get(k);
         if(!seq||seq<op.expected_seq)throw fail('INVALID_PUSH');
+        if(op.deleted&&s.rows[k]&&!s.rows[k].deleted)(s.recycle??={})[k]=clone(s.rows[k].payload);
         s.rows[k]={kind:op.kind,item_id:op.item_id,payload:op.payload,deleted:op.deleted,seq};delete s.pending[k];
         rememberAcknowledgement(s,k,op.journal_version,seq,op.lineage);
       }
@@ -384,7 +395,15 @@ export function createAccountCache({owner,storage,transport,locks=globalThis.nav
     tombstones:()=>locked(()=>{
       const s=load();
       return Object.values(s.rows).filter(row=>row.deleted)
-        .map(row=>({kind:row.kind,item_id:row.item_id,seq:row.seq,payload:clone(row.payload)}))
+        .map(row=>{
+          const k=keyOf(row.kind,row.item_id);
+          const server=clone(row.payload);
+          const kept=s.recycle?.[k];
+          const hasServer=server&&typeof server==='object'&&Object.keys(server).length>0;
+          return {kind:row.kind,item_id:row.item_id,seq:row.seq,
+            payload:hasServer?server:(kept?clone(kept):server),
+            restorable:hasServer||Boolean(kept)};
+        })
         .sort((a,b)=>a.seq-b.seq);
     }),
     // Restore writes the record back under a fresh id, so the original tombstone
@@ -392,12 +411,16 @@ export function createAccountCache({owner,storage,transport,locks=globalThis.nav
     restoreTombstone:(kind,item_id,payload)=>locked(()=>{
       if(!kinds.has(kind)||typeof item_id!=='string'||!item_id)throw fail('INVALID_ITEM');
       if(!payload||typeof payload!=='object'||Array.isArray(payload))throw fail('INVALID_PAYLOAD');
+      // A natural key identifies the record itself; a copy under another id would
+      // create a second record for the same day or plan. Those stay in the bin.
+      const natural=kind==='activity'&&[...NATURAL,'sport:'].some(prefix=>String(item_id).startsWith(prefix));
+      if(natural||kind==='profile'||kind==='movement'||kind==='health'||kind==='measurement')throw fail('RESTORE_UNSUPPORTED');
       const s=load(),row=s.rows[keyOf(kind,item_id)];
       if(!row||!row.deleted)throw fail('UNKNOWN_DELETE');
       const now=Date.now();
-      const nextId=kind==='set'?`restored:${owner.slice(0,8)}:${now.toString(36)}`:item_id;
+      const nextId=`restored:${owner.slice(0,8)}:${now.toString(36)}`;
       const body=clone(payload);
-      if(kind==='set')body.id=nextId;
+      if(kind==='set'||Object.hasOwn(body,'id'))body.id=nextId;
       const item={kind,item_id:nextId,deleted:false,payload:body};
       validateItem(item);
       s.pending[keyOf(kind,nextId)]={...item,expected_seq:0};

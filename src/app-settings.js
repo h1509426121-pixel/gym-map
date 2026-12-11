@@ -395,7 +395,7 @@
       label.textContent=(conflictKindLabels[row.kind]??row.kind)+' · '+row.item_id;
       const actions=document.createElement('div');actions.className='ep-detail-actions';
       const restore=document.createElement('button');restore.type='button';restore.className='journal-quiet';restore.textContent='恢复为新记录';
-      const hasContent=row.payload&&typeof row.payload==='object'&&Object.keys(row.payload).length>0;
+      const hasContent=Boolean(row.restorable)&&row.payload&&typeof row.payload==='object'&&Object.keys(row.payload).length>0;
       restore.disabled=!hasContent;
       restore.addEventListener('click',async()=>{
         restore.disabled=true;
@@ -405,6 +405,7 @@
           const now=ownerEpoch();
           if(now.owner!==started.owner||now.epoch!==started.epoch)throw Error('账户已变化');
           await cache.restoreTombstone(row.kind,row.item_id,row.payload);
+          if(row.kind!=='set'&&row.kind!=='backup')cloudStatus.textContent='已恢复为新记录并进入同步队列。';
           await window.GymJournal?.syncNow?.({interactive:true});
           cloudStatus.textContent='已恢复为新记录并进入同步队列。';
         }catch(error){cloudStatus.textContent='未恢复：'+(error?.message||'请重试');}
@@ -427,7 +428,7 @@
         }catch(error){cloudStatus.textContent='未删除：'+(error?.message||'请重试');}
         finally{await renderCloudTrash();}
       });
-      if(!hasContent){const note=document.createElement('p');note.className='ep-group-note';note.textContent='云端未保留这条记录的内容，无法直接恢复；本机回收站或备份中仍可恢复。';item.append(label,note,actions);}else item.append(label,actions);
+      if(!hasContent){const note=document.createElement('p');note.className='ep-group-note';note.textContent='这条记录的内容已不在本机，且云端未保留删除前的内容，无法直接恢复；本机回收站或备份中仍可恢复。';item.append(label,note,actions);}else item.append(label,actions);
       actions.append(restore,purge);
       cloudList.append(item);
     }
