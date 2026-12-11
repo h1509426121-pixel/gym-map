@@ -451,7 +451,7 @@
           </div>
         </div>
         <section id="journal-plan-banner" class="journal-plan-banner" aria-label="当天训练计划" hidden></section>
-        <div class="ep-extra-action"><button class="journal-quiet ep-text-action" id="journal-open-picker" type="button" aria-haspopup="dialog">@@icon:plus:detail@@添加动作</button><details class="ep-warmup" id="journal-warmup" hidden><summary class="ep-warmup-bar" id="journal-warmup-summary">热身建议</summary><ul id="journal-warmup-list" class="ep-warmup-list"></ul></details></div>
+        <div class="ep-extra-action"><button class="journal-quiet ep-text-action" id="journal-open-picker" type="button" aria-haspopup="dialog">@@icon:plus:detail@@添加动作</button></div>
         <section id="journal-sport-entry" class="journal-card journal-sport-entry" aria-labelledby="journal-sport-heading" hidden>
           <div class="journal-card-head">
             <div>
@@ -567,15 +567,13 @@
           </form>
           <section id="journal-completed" class="journal-completed" aria-label="这个动作已完成的组" hidden></section>
         </section>
-        <p id="journal-empty-log" class="journal-empty">选一个动作，就能开始记组。</p>
+        <p id="journal-empty-log" class="journal-empty">选择动作后开始记录。</p>
       </section>
-      <section id="journal-data-panel" class="journal-card journal-data" aria-labelledby="journal-data-heading" hidden>
-        <div class="journal-card-head"><h2 id="journal-data-heading">数据</h2></div>
-        <details class="journal-card easy-week" id="journal-week-report" open><summary>训练趋势</summary><div class="easy-report-filters"><label for="journal-report-range">时间范围</label><select id="journal-report-range"><option value="week">本周</option><option value="previous">上周</option><option value="30">近30天</option><option value="90">近90天</option><option value="all">全部</option><option value="custom">自选日期</option></select><div id="journal-report-custom" hidden><label>开始<input type="date" id="journal-report-start"></label><label>结束<input type="date" id="journal-report-end"></label></div></div><div id="journal-week-report-content"></div></details>
+      <section id="journal-data-panel" class="journal-data" aria-label="数据" hidden>
         <div id="journal-data-overview" class="easy-week-grid" aria-label="训练概览"></div>
+        <details class="easy-week" id="journal-week-report" open><summary>训练统计</summary><div class="easy-report-filters"><label for="journal-report-range">时间范围</label><select id="journal-report-range"><option value="week">本周</option><option value="previous">上周</option><option value="30">近30天</option><option value="90">近90天</option><option value="all">全部</option><option value="custom">自选日期</option></select><div id="journal-report-custom" hidden><label>开始<input type="date" id="journal-report-start"></label><label>结束<input type="date" id="journal-report-end"></label></div></div><div id="journal-week-report-content"></div></details>
         <section class="ep-data-section" id="ep-body-summary"><button type="button" class="ep-data-heading" id="ep-body-open">身体数据<span class="journal-history-meta">查看详情</span></button><div id="ep-body-metrics" class="ep-data-metrics"></div><canvas id="ep-body-trend" role="img" aria-label="近期体重趋势" hidden></canvas><p id="ep-body-source" class="journal-history-meta"></p><div id="ep-body-health-metrics" class="ep-data-metrics" hidden></div></section>
-        <details class="journal-card" id="journal-health-insights"><summary>健康数据</summary><div id="health-data-date-row" class="health-date-line"><label for="health-data-date">补录日期</label><input type="date" id="health-data-date"><button id="health-data-today" class="journal-quiet" type="button">今天</button></div><p id="health-data-feedback" class="journal-history-meta" role="status"></p></details>
-        <section class="ep-data-section ep-recovery-summary" id="ep-recovery-summary"><div><h3>肌群恢复</h3><p id="ep-recovery-label" class="journal-history-meta" aria-live="polite">暂无近期训练可供估算</p></div><button type="button" class="journal-quiet ep-recovery-trigger" id="journal-open-recovery-data" aria-controls="easy-recovery-dialog">查看详情</button></section>
+        <details id="journal-health-insights"><summary>健康数据</summary><div id="health-data-date-row" class="health-date-line"><label for="health-data-date">补录日期</label><input type="date" id="health-data-date"><button id="health-data-today" class="journal-quiet" type="button">今天</button></div><p id="health-data-feedback" class="journal-history-meta" role="status"></p></details>
         <button type="button" class="journal-open-history" id="journal-open-history"><span><strong>训练历史</strong><small>按日期查看训练日历和每组记录</small></span><span aria-hidden="true">›</span></button>
       </section>
       <section id="journal-history-panel" class="journal-card journal-history" aria-labelledby="journal-history-heading" hidden>
@@ -1586,7 +1584,6 @@
     get('show-data').addEventListener('click',()=>{if(pane!=='data'){showPane('data');render();}});
     get('show-recovery').addEventListener('click',()=>{if(pane!=='recovery'){showPane('recovery');render();}});
     get('open-history').addEventListener('click',()=>get('show-history').click());
-    get('open-recovery-data').addEventListener('click',()=>get('show-recovery').click());
     get('back-data').addEventListener('click',()=>get('show-data').click());
     controls['show-history'].addEventListener('click', () => {
       if (pane === 'history') return;

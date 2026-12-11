@@ -40,7 +40,7 @@ async function context(origin,width,height,options={}){
  return ctx;
 }
 const views=['journal','plan','recovery','data','health','map'];
-async function ready(page,origin){await page.goto(origin+'/');await page.waitForFunction(()=>window.EasyBoot?.readyState===true);await page.locator('#view-journal').waitFor({state:'visible'});}
+async function ready(page,origin){const errors=[];page.on('pageerror',e=>errors.push(e.stack||e.message));page.on('console',m=>{if(m.type()==='error')errors.push('console: '+m.text());});await page.goto(origin+'/');try{await page.waitForFunction(()=>window.EasyBoot?.readyState===true,{timeout:10000});}catch(error){const state=await page.evaluate(()=>({boot:typeof window.EasyBoot,ready:window.EasyBoot?.readyState,updateView:typeof window.EasyProUpdateView,journal:typeof window.GymJournal,profile:!!document.querySelector('#journal-profile'),nav:document.querySelector('#view-journal')?.getAttribute('aria-pressed'),scripts:[...document.scripts].map(s=>s.src||'inline').slice(-8)}));throw Error(error.message+'; state='+JSON.stringify(state)+'; errors='+JSON.stringify(errors));}await page.locator('#view-journal').waitFor({state:'visible'});}
 async function switchView(page,id){await leaveEntry(page);if(id==='health'){await openLegacyNutrition(page);assert.equal(await page.locator('#view-health').getAttribute('aria-pressed'),'true');return;}if((id==='plan'||id==='map')&&!await page.locator('#view-'+id).isVisible())await page.locator('#view-journal').click();await page.locator('#view-'+id).click();assert.equal(await page.locator('#view-'+id).getAttribute('aria-pressed'),'true');}
 async function geometry(page,width,height,desc){
  const result=await page.evaluate(()=>{
@@ -132,7 +132,7 @@ try{
     if(view==='health'){assert.equal(await page.locator('#health-summary .health-metric small').filter({hasText:/^未记录$/}).count(),0);}
     if(view==='journal'){assert.equal(await page.locator('#journal-empty-log').isVisible(),false);}
     if(view==='plan'){assert.equal(await page.locator('.plan-week-sub').filter({hasText:/^(今天|已记)$/}).count(),0);}
-    const targetSizes=await page.locator('#journal-warmup-summary:visible,#journal-alt-switch:visible,#journal-source-label:visible,.ep-icon-button:visible,.measure-metric-select:not(.ep-native-select):visible').evaluateAll(nodes=>nodes.map(n=>({id:n.id||n.className,height:n.getBoundingClientRect().height})));
+    const targetSizes=await page.locator('#journal-alt-switch:visible,#journal-source-label:visible,.ep-icon-button:visible,.measure-metric-select:not(.ep-native-select):visible').evaluateAll(nodes=>nodes.map(n=>({id:n.id||n.className,height:n.getBoundingClientRect().height})));
     assert.ok(targetSizes.every(n=>n.height>=43.5),'high-frequency touch target below 44px '+JSON.stringify(targetSizes));
     const markers=await page.locator('details>summary:visible').evaluateAll(rows=>rows.map(x=>getComputedStyle(x).listStyleType));assert.ok(markers.every(x=>x==='none'));
     if(width===390)await page.screenshot({path:OUT+'/after-'+theme+'-'+view+'.png'});
@@ -418,12 +418,10 @@ try{
     assert.equal(await el('measure-more').evaluate(d=>d.open),false,'secondary measurements collapsed by default');
     assert.equal(await el('measure-metric-select').inputValue(),'weight');
     await switchView(page,'journal');
-    await el('journal-warmup').waitFor({state:'visible'});assert.equal(await el('journal-warmup').evaluate(d=>d.open),false);
-    assert.equal(await el('journal-warmup-summary').textContent(),'热身建议');assert.equal(await el('journal-warmup-done').count(),0);assert.equal(await page.locator('#journal-warmup-list .ep-warmup-row').count(),3);
-    await el('journal-warmup-summary').click();assert.equal(await el('journal-warmup').evaluate(d=>d.open),true);await el('journal-warmup-summary').click();assert.equal(await el('journal-warmup').evaluate(d=>d.open),false);
+    assert.equal(await el('journal-warmup').count(),0,'warmup suggestions are not part of the primary training workflow');
     const locate=page.locator('#journal-plan-banner [data-locate-today]').first(),point=await locate.getAttribute('data-locate-point');
     await locate.click();await el('map-panel').waitFor({state:'visible'});assert.equal(await page.locator('#map .is-selected').getAttribute('id'),point);
-    await el('view-journal').click();await el('journal-log').waitFor({state:'visible'});assert.equal(await el('journal-set-form').isVisible(),false);assert.equal(await el('journal-warmup').evaluate(d=>d.open),false);
+    await el('view-journal').click();await el('journal-log').waitFor({state:'visible'});assert.equal(await el('journal-set-form').isVisible(),false);assert.equal(await el('journal-warmup').count(),0);
     const move=page.locator('#journal-plan-banner [data-plan-move="preset:leg-press"]').first();assert.match(await move.textContent(),/0\/3/);
     await move.click();assert.equal(await el('journal-active-count').textContent(),'0/3 组');
     assert.equal(await el('journal-save-set').textContent(),'记录第 1 组');

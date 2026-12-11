@@ -1,5 +1,3 @@
-.easy-recovery-dialog{width:min(480px,calc(100vw - 24px));max-width:480px;max-height:min(90dvh,820px);padding:0;overflow:hidden;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:var(--ep-action-radius)}
-.easy-recovery-dialog[open]{display:flex;flex-direction:column}
 .easy-recovery-dialog .journal-picker-head{flex:none;padding:12px var(--ep-page-gutter);border-bottom:1px solid var(--ep-list-line)}
 .easy-recovery-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 var(--ep-page-gutter) 18px}
 .easy-recovery-controls{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 8px}
@@ -30,7 +28,6 @@
 .easy-recovery-row-main{display:grid;gap:2px;min-width:0}
 .easy-recovery-row-main strong{font-size:var(--ep-role-body-size);font-weight:var(--ep-weight-semibold)}
 .easy-recovery-row-main small{color:var(--muted);font-size:var(--ep-role-meta-size)}
-.easy-recovery-value{flex:none;font-size:var(--ep-role-metric-small-size);font-variant-numeric:tabular-nums}
 .easy-recovery-detail{margin-top:12px;padding-top:12px;border-top:1px solid var(--ep-list-line)}
 .easy-recovery-detail h3{margin:0 0 5px;font-size:var(--ep-role-subheading-size)}
 #easy-recovery-detail-status{margin:0 0 5px;color:var(--accent-link)}
@@ -63,7 +60,6 @@
 #ep-body-source{margin:6px 0 0}
 #measure-device-panel .measure-device-actions{margin:8px 0}
 #measure-device-panel .journal-form{margin-top:12px}
-.easy-recovery-dialog{border:0;width:min(480px,100vw);max-height:100dvh;border-radius:0}
 .easy-recovery-scroll{padding:12px var(--ep-page-gutter) 20px}
 .easy-recovery-summary{margin:4px 0 12px;font-size:var(--ep-role-subheading-size);font-weight:var(--ep-weight-semibold)}
 .easy-recovery-map-wrap{display:grid;grid-template-columns:1fr 1fr;gap:8px;height:270px;min-height:0;margin:0 0 8px}
@@ -75,7 +71,7 @@
 .easy-recovery-muscle[data-state=ready] path{fill:color-mix(in srgb,var(--color-success) 37%,var(--surface));stroke:var(--surface)}
 .easy-recovery-muscle[data-selected=true] path{stroke:var(--ink);stroke-width:1.8}
 .easy-recovery-list-head{border:0}
-.easy-recovery-value{font-size:var(--ep-role-meta-size)}
+.easy-recovery-value{flex:none;font-size:var(--ep-role-meta-size);font-variant-numeric:tabular-nums}
 #easy-recovery-other,.easy-recovery-explanation{margin-top:12px;padding:10px 0;color:var(--muted)}
 .easy-recovery-detail{padding:14px;margin-top:12px;background:var(--soft);border:0;border-radius:var(--ep-action-radius)}
 @media(max-width:480px){.easy-recovery-dialog{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0}.easy-recovery-map-wrap{height:255px}}
@@ -110,13 +106,14 @@
 
 /* Recovery, data and history are full-height primary/secondary pages. */
 .easy-recovery-dialog{display:flex;flex-direction:column;width:100%;max-width:none;max-height:none;min-width:0;min-height:0;margin:0;padding:0;overflow:visible;border:0;border-radius:0;background:transparent;color:var(--ink)}
-.easy-recovery-dialog .journal-picker-head{position:sticky;top:0;z-index:1;flex:none;padding:10px 0;border-bottom:1px solid var(--ep-list-line);background:var(--app-bg)}
+.easy-recovery-dialog .journal-picker-head{position:sticky;top:0;z-index:1;display:flex;justify-content:flex-end;flex:none;padding:10px 0;border-bottom:1px solid var(--ep-list-line);background:var(--app-bg)}
 .easy-recovery-scroll{min-height:0;overflow:visible;overscroll-behavior:auto;padding:8px 0 max(20px,env(safe-area-inset-bottom))}
 .journal-toolbar{display:none!important}
 .app>.view-switch{grid-template-columns:repeat(3,minmax(0,1fr))}
 .app>.view-switch button{min-width:0;white-space:nowrap}
 #journal-data-panel,#journal-history-panel{min-width:0;padding-block:0}
-#journal-data-panel>.journal-card-head{margin:0 0 8px}
+#journal-data-panel{border:0;background:transparent;padding:0;box-shadow:none}
+#journal-data-panel #journal-week-report,#journal-data-panel #journal-health-insights{margin:0 0 10px;padding:0;border:0;background:transparent;box-shadow:none}
 #journal-history-panel>.journal-history-topbar{display:flex;align-items:center;gap:12px;min-height:48px;margin:0 0 12px;border-bottom:1px solid var(--ep-list-line)}
 .journal-history-topbar h2{margin:0;font-size:var(--ep-role-subheading-size)}
 .journal-history-topbar button{flex:none;min-height:44px;padding-inline:0;color:var(--accent-link)}
