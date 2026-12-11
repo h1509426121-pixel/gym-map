@@ -884,7 +884,7 @@
     }
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncOverview();});
     setMeasurementMode(authorized()?'device':'manual');
-    return {syncOverview,openPreferred:()=>setMeasurementMode(authorized()?'device':'manual'),render, setDay: selectDay, captureDate:()=>draftDay, hasDrafts: () => dirty || saving || Boolean(deleteDay) };
+    return {syncOverview,openPreferred:()=>setMeasurementMode(authorized()?'device':'manual'),render, setDay: selectDay, captureDate:()=>draftDay, hasDrafts: () => dirty || saving || Boolean(deleteDay), writing: () => saving };
   }
 
   window.GymMeasurements = { mount, fields };

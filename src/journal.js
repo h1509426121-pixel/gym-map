@@ -2676,11 +2676,14 @@
       },
       diagnostic(){return {queue:queueCount(),sync:syncState,lastSyncSuccess:lastSyncSuccess||null,failures:syncFailures,records:{profiles:data.profiles.length,sets:data.sets.length,sports:data.sports.length,bodyStats:data.bodyStats.length},schema:1};},
       updateBlocked() {
-        // No automatic reload during writes, edits, unsaved training input, health/measurement entry or active rest.
-        if(savingSet||savingSport||pendingCount||selectedSet||sportContext||(!element.hidden&&pane==='log'&&movementId)||backfillMode||health.hasDrafts()||measurements.hasDrafts())return true;
-        // Health and measurement drafts are checked above; a clean form need not block updates.
-        if(drafts.has(draftKey()))return true;
-        if(get('machine-settings').open)return true;
+        // Level 1 only: a write in flight must never be interrupted by a version switch.
+        if(savingSet||savingSport||pendingCount||measurements.writing())return true;
+        return false;
+      },
+      updateSoftBlocked() {
+        // Level 2: drafts and entry modes are written to local storage on every input, so an explicit
+        // update may still proceed after the state snapshot. Selection and browsing never block.
+        if(sportContext||backfillMode||health.hasDrafts()||measurements.hasDrafts()||drafts.has(draftKey()))return true;
         return false;
       },
       captureUpdateState() {saveTrainingContext();return {profileId,journalDate,backfillMode,pane,plan:plans.capture?.(),historyDate,calendarMonth,historyMove,healthDate:health.captureDate(),measurementDate:measurements.captureDate(),measurementOrigin,reportRange:get('report-range').value,reportStart:get('report-start').value,reportEnd:get('report-end').value,scroll:scroll.scrollTop};},
@@ -2774,6 +2777,7 @@
     navigationState(){return journal?.navigationState()??{pane:'log',recording:false,context:'',journalDate:null,backfillMode:false};},
     writing(){return journal?.writing()??false;},
     updateBlocked(){return journal?.updateBlocked()??true;},
+    updateSoftBlocked(){return journal?.updateSoftBlocked()??true;},
     diagnostic(){return journal?.diagnostic()??null;},
     resumeSwitch(ctx){return journal?.resumeSwitch(ctx)??false;},
     switchContext(moveId,pointId,date){return journal?.switchContext(moveId,pointId,date)??null;},

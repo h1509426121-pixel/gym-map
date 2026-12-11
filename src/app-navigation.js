@@ -99,7 +99,9 @@
   window.EasyProUpdateView={
     capture(){return {map:activeView==='map',journal:GymJournal.captureUpdateState(),mapOrigin,...picker.capture()};},
     restore(s){if(!s)return;if(s.map&&GymJournal.navigationState().hasMap){setView(false);const actor=GymJournal.navigationState().profileId;if(s.mapOrigin?.profileId===actor)mapOrigin=s.mapOrigin;picker.restore(s,actor);}else GymJournal.restoreUpdateState(s.journal);updateNavigation();},
-    blocked(){return picker.blocked()||GymJournal.updateBlocked();}
+    // blocked(): a write in flight. soft(): persisted drafts or an active map gesture; only automatic updates wait.
+    blocked(){return GymJournal.updateBlocked();},
+    soft(){return picker.blocked()||GymJournal.updateSoftBlocked();}
   };
   try{const raw=sessionStorage.getItem('easy-pro-update-view');if(raw){sessionStorage.removeItem('easy-pro-update-view');window.EasyProUpdateView.restore(JSON.parse(raw));}}catch{}
 })();

@@ -282,7 +282,7 @@ try{
  assert.equal(await el('easy-rest-duration').count(),0);
  await openSettingsPage(page,'about');
  await el('easy-check-update').click();
- await page.waitForFunction(()=>document.querySelector('#easy-version-status').textContent.includes('当前在线版本'));
+ await page.waitForFunction(()=>document.querySelector('#easy-version-status').textContent.includes('已是最新版本'));
  // Non-overwrite recovery, including legacy health and modern tombstone precedence.
  await openSettingsPage(page,'backup');
  await el('easy-restore-panel').locator('summary').click();
