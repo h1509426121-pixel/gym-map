@@ -107,7 +107,7 @@
 #ep-recovery-summary .ep-recovery-trigger{flex:none}
 .journal-open-history{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:60px;padding:8px 0;border:0;border-top:1px solid var(--ep-list-line);border-radius:0;background:transparent;color:var(--ink);text-align:left}
 .journal-open-history>span:first-child{display:grid;gap:3px}
-.journal-open-history strong{font-size:var(--ep-role-body-size);font-weight:var(--ep-weight-role-section)}
+/* Row titles take the list-title role from the role block. */
 .journal-open-history small{color:var(--muted);font-size:var(--ep-role-meta-size)}
 .journal-open-history>span:last-child{font-size:var(--ep-role-detail-heading-size);color:var(--muted)}
 .easy-settings-people h3{margin:0 0 8px}

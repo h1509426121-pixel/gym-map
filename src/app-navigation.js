@@ -111,18 +111,25 @@
   }
   // One entry animation that starts from the offset the surface already shows. The release of a drag
   // keeps the dragged position, so the new pane continues the same movement instead of jumping to the
-  // opposite side; a tap starts from the small entry shift. The start state is written before the first
-  // paint, so a pane that needs a long layout pass cannot land its first frame in mid-animation.
+  // opposite side; a tap starts from the small entry shift and fades in as it arrives. The page heading
+  // travels with the content, so a page change reads as one movement instead of a title that flips
+  // while the body slides. The start state is written before the first paint, so a pane that needs a
+  // long layout pass cannot land its first frame in mid-animation.
+  const heading=document.querySelector('.easy-page-heading');
   let slideToken=0;
-  function slide(from){
+  function slide(from,isTap){
     if(!from||!window.EasyInteraction||window.EasyInteraction.reduced?.())return;
     const token=++slideToken;
-    journal.style.transform='translateX('+from+'px)';
-    const settle=()=>{if(token===slideToken)journal.style.transform='';};
+    const targets=[journal,heading].filter(Boolean);
+    const start=isTap?{transform:'translateX('+from+'px)',opacity:.6}:{transform:'translateX('+from+'px)'};
+    const end=isTap?{transform:'none',opacity:1}:{transform:'none'};
+    for(const el of targets){el.style.transform=start.transform;if(isTap)el.style.opacity=start.opacity;}
+    const settle=()=>{if(token===slideToken)for(const el of targets){el.style.transform='';el.style.opacity='';}};
     requestAnimationFrame(()=>{
       if(token!==slideToken)return;
-      const animation=window.EasyInteraction.animate(journal,[{transform:'translateX('+from+'px)'},{transform:'none'}],navigationDuration());
-      if(animation?.finished)animation.finished.then(settle,settle);else settle();
+      let last=null;
+      for(const el of targets)last=window.EasyInteraction.animate(el,[start,end],navigationDuration());
+      if(last?.finished)last.finished.then(settle,settle);else settle();
     });
   }
   // Taps and swipes share this path: the page changes once, and only an actual page change animates.
@@ -134,7 +141,8 @@
     try{activate();}finally{committing--;}
     const after=pageIndex();
     if(committing||after<0||after===before)return;
-    slide(from??(after>before?NAV_SHIFT:-NAV_SHIFT));
+    const isTap=from===undefined;
+    slide(from??(after>before?NAV_SHIFT:-NAV_SHIFT),isTap);
   }
   // The drag distance of the gesture that just committed, so the release continues the same single movement.
   let drag=null;

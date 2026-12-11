@@ -72,6 +72,9 @@
     const known=rows.filter(item=>item?.recovery!=null).length;
     $('easy-recovery-summary').textContent=attention?[rest?rest+' 个需要休息':'',recovering?recovering+' 个恢复中':''].filter(Boolean).join(' · '):known?'肌群状态平稳':'暂无近期训练，恢复状态会在记录后出现';
     list.hidden=attention===0;
+    // An empty body map is noise; the summary already says there is nothing to show yet.
+    const mapWrap=document.querySelector('#easy-recovery-dialog .easy-recovery-map-wrap');
+    if(mapWrap)mapWrap.hidden=known===0;
     for(const item of rows){
       const button=document.createElement('button');
       button.type='button';button.className='easy-recovery-row';button.dataset.muscle=item.id;
