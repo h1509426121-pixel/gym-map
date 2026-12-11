@@ -7,7 +7,7 @@ const html=readFileSync('dist/index.html','utf8');
 test('compiled JS parses and HTML ids are unique',()=>{
  const ids=[...html.matchAll(/\bid="([A-Za-z][\w-]*)"/g)].map(x=>x[1]);
  // SVG and dynamic templates may contain repeated text attributes; check the static primary navigation.
- for(const id of ['view-journal','view-plan','view-data','view-health','view-map'])assert.equal(ids.filter(x=>x===id).length,1,id);
+ for(const id of ['view-journal','view-plan','view-data','view-map','journal-open-health'])assert.equal(ids.filter(x=>x===id).length,1,id);
  for(const s of html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)){if(!s[1].includes('application/json'))new vm.Script(s[2]);}
 });
 test('new explicit plan types override names',()=>{

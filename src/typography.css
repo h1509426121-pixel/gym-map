@@ -104,6 +104,10 @@
   --ep-role-primary-action-size: var(--ep-body-size);
   --ep-weight-role-primary-action: var(--ep-weight-semibold);
   --ep-leading-role-primary-action: var(--ep-leading-body);
+  /* Compact stepper control: the section size and weight with single leading for a numeric row. */
+  --ep-role-step-size: var(--ep-section-size);
+  --ep-weight-role-step: var(--ep-weight-semibold);
+  --ep-leading-role-step: var(--ep-leading-single);
   --ep-leading-role-single: var(--ep-leading-single);
   --ep-leading-role-tight: var(--ep-leading-tight);
   --ep-leading-role-compact: var(--ep-leading-compact);

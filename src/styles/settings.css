@@ -5,7 +5,7 @@
 .ep-settings-head h2{flex:1;min-width:0;overflow-wrap:anywhere}
 .ep-settings-head>#easy-settings-back{flex:none;margin-inline-start:-4px}
 .ep-group{margin:0 0 var(--ep-gap-lg);min-width:0}
-.easy-settings-scroll .ep-group-label{margin:0 0 6px;padding:0 12px;color:var(--muted);font-size:var(--ep-role-group-label-size);font-weight:var(--ep-weight-role-group-label);line-height:var(--ep-leading-role-group-label);letter-spacing:var(--ep-tracking-normal)}
+.easy-settings-scroll .ep-group-label{margin:0 0 6px;padding:0 12px;color:var(--muted)}
 .ep-group-note{margin:8px 0 0;padding:0 12px;color:var(--muted);font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-meta);line-height:var(--ep-leading-role-meta);letter-spacing:var(--ep-tracking-normal);overflow-wrap:anywhere}
 .ep-list{display:block;min-width:0;border-radius:12px;background:var(--surface);overflow:hidden}
 .ep-list>*+*{border-top:1px solid var(--border-subtle)}

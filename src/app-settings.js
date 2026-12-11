@@ -221,7 +221,6 @@
   window.EasyInteraction.choices(theme);
   const haptic=$('easy-haptic');haptic.checked=true;try{haptic.checked=localStorage.getItem('easy-pro-haptic')!=='off';}catch{}if(typeof navigator.vibrate!=='function'){haptic.disabled=true;$('easy-haptic-note').hidden=false;$('easy-haptic-note').textContent='当前设备不支持震动';}haptic.addEventListener('change',()=>{try{localStorage.setItem('easy-pro-haptic',haptic.checked?'on':'off');}catch{}});
   const delight=$('easy-delight');try{delight.checked=localStorage.getItem('easy-pro-delight')!=='off';}catch{delight.checked=false;}delight.addEventListener('change',()=>{try{localStorage.setItem('easy-pro-delight',delight.checked?'on':'off');}catch{delight.checked=false;}if(!delight.checked)window.EasyInteraction.clearDelight();});
-  window.EasyInteraction.segment($('easy-training-tabs'));
   $('easy-check-update').addEventListener('click',()=>void checkVersion(true));
   $('easy-reload').addEventListener('click',()=>void applyUpdate(true));
   const currentOwner=()=>window.EasyAccountScope?.owner??null;

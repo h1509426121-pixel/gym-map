@@ -45,7 +45,6 @@ body {
 }
 button, input, select, textarea { font-family: var(--ep-font-family); }
 button { display: inline-block; width: auto; }
-.framework7-root .page, .framework7-root .page-content { background: transparent; }
 
 :root {
   --f7-theme-color: var(--accent-primary);
@@ -64,10 +63,6 @@ button { display: inline-block; width: auto; }
   --f7-preloader-color: var(--accent-link);
   --f7-modal-backdrop-color: var(--overlay);
 }
-
-/* F7 toast/preloader inherit the same radius and motion as Easy Pro overlays. */
-.toast { border-radius: var(--ep-control-radius); }
-.ios .toast.toast-bottom { bottom: calc(var(--ep-tabbar-safe-height) + 12px); }
 
 /* ---------- 3. Bottom tab bar (classic iOS) ---------- */
 .app > .view-switch {
@@ -103,7 +98,6 @@ button { display: inline-block; width: auto; }
   color: var(--text-tertiary);
   box-shadow: none;
   white-space: nowrap;
-  font-weight:var(--ep-weight-role-body);
   transition: color var(--ep-duration-tab) var(--ep-ease-standard);
 }
 .app > .view-switch button .ep-icon { width: var(--ep-icon-nav); height: var(--ep-icon-nav); }
@@ -112,7 +106,6 @@ button { display: inline-block; width: auto; }
   color: var(--accent-link);
   border: 0;
   box-shadow: none;
-  font-weight:var(--ep-weight-role-section);
 }
 .app > .view-switch button:active { transform: none; opacity: .72; }
 .app[data-recording="true"] > .view-switch { display: none !important; }
@@ -122,7 +115,6 @@ button { display: inline-block; width: auto; }
 .easy-title-row { flex-wrap: nowrap; gap: 8px; }
 .easy-page-heading { flex: 1 1 0; min-width: 0; }
 .easy-page-subtitle { color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.easy-title-row h1 { letter-spacing: var(--ep-tracking-normal); }
 .easy-header-actions { flex-wrap: nowrap; gap: 4px; }
 .easy-header-actions > * { flex: none; }
 .easy-header-actions #view-map { min-width: var(--ep-tap); padding-inline: 4px; white-space: nowrap; gap: 4px; }
@@ -142,7 +134,6 @@ button { display: inline-block; width: auto; }
   box-shadow: none;
   padding: 0;
   justify-content: center;
-  font-weight:var(--ep-weight-role-section);
 }
 
 /* Segmented control: today / weekly plan and other mode switches. */
@@ -164,7 +155,6 @@ button { display: inline-block; width: auto; }
   background: var(--control-selected);
   color: var(--text-primary);
   box-shadow: var(--ep-shadow-nav);
-  font-weight:var(--ep-weight-role-section);
 }
 
 /* ---------- 5. Grouped surfaces, cards and rows ---------- */
@@ -232,15 +222,14 @@ button { display: inline-block; width: auto; }
 .easy-recovery-muscle[data-selected="true"] { filter: none; }
 .easy-recovery-row { min-height: 48px; padding: 8px 2px; }
 .easy-recovery-row-main { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.easy-recovery-row-main strong { font-size:var(--ep-role-body-size); font-weight:var(--ep-weight-role-body); line-height:var(--ep-leading-role-body); overflow-wrap: anywhere; }
-.easy-recovery-row[aria-pressed="true"] .easy-recovery-row-main strong { font-weight:var(--ep-weight-role-section); }
-.easy-recovery-row-status { flex: none; margin-inline-start: auto; color: var(--text-secondary); font-size:var(--ep-role-meta-size); line-height:var(--ep-leading-role-body); }
+.easy-recovery-row-main strong { overflow-wrap: anywhere; }
+.easy-recovery-row-status { flex: none; margin-inline-start: auto; color: var(--text-secondary); }
 .easy-recovery-state-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--bg-surface-3); }
 .easy-recovery-state-dot[data-state="rest"] { background: var(--color-danger); }
 .easy-recovery-state-dot[data-state="recovering"] { background: var(--color-warning); }
 .easy-recovery-state-dot[data-state="ready"] { background: var(--color-success); }
 .easy-recovery-state-dot[data-state="unknown"] { background: var(--bg-surface-3); }
-.easy-recovery-summary { color: var(--text-primary); font-size:var(--ep-role-subheading-size); font-weight:var(--ep-weight-role-section); line-height:var(--ep-leading-role-subheading); }
+.easy-recovery-summary { color: var(--text-primary); }
 
 /* ---------- 7. Overlays ---------- */
 .journal-picker, .ep-choice-dialog, .ep-question-dialog {

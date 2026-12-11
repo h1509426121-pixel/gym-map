@@ -143,7 +143,7 @@ try{
       await page.locator('#journal-history-panel').waitFor({state:'visible'});
       await shot(page,dir,'12-history');
       await page.locator('#journal-back-data').click();
-      await page.evaluate(()=>document.getElementById('view-health')?.click());
+      await page.locator('#journal-open-health').click();
       await page.locator('#journal-health').waitFor({state:'visible'});
       await shot(page,dir,'13-nutrition');
       await leaveEntry(page);
