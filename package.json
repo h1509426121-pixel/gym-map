@@ -4,6 +4,10 @@
   "version": "0.0.0",
   "description": "Build-time and test-only tooling for Easy Pro. Not shipped to the browser runtime.",
   "license": "UNLICENSED",
+  "scripts": {
+    "test:fast": "bash ops/preflight.sh --iteration",
+    "test:e2e": "bash ops/test-e2e.sh"
+  },
   "devDependencies": {
     "@supabase/supabase-js": "2.120.0",
     "embedded-postgres": "19.0.0-beta.20",
