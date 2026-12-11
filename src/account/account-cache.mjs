@@ -53,6 +53,34 @@ function validConflict(record,owner){
   return true;
 }
 function availableSide(snap){return snap?.available===true;}
+const isPlain=value=>Boolean(value)&&typeof value==='object'&&!Array.isArray(value);
+function canonical(value){
+  if(Array.isArray(value))return value.map(canonical);
+  if(!isPlain(value))return value;
+  return Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])]));
+}
+const sameValue=(a,b)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b));
+// Write markers are not user data: both devices always advance them, so they
+// never decide a merge and never turn a lossless merge into a conflict.
+const VOLATILE_KEYS=new Set(['updatedAt','updated_at']);
+// Three-way merge of one record. It returns null unless the result provably
+// keeps every change from both sides: a key both sides changed differently is
+// never guessed, and nothing is overwritten silently.
+function mergeThreeWay(base,local,server){
+  if(!isPlain(base)||!isPlain(local)||!isPlain(server))return null;
+  const out={};
+  for(const key of new Set([...Object.keys(base),...Object.keys(local),...Object.keys(server)])){
+    const b=base[key],l=local[key],s=server[key];
+    const localChanged=!sameValue(b,l),serverChanged=!sameValue(b,s);
+    if(VOLATILE_KEYS.has(key)){out[key]=localChanged?l:s;continue;}
+    if(localChanged&&serverChanged){
+      if(!sameValue(l,s))return null;
+      out[key]=l;
+    }else if(localChanged)out[key]=l;
+    else out[key]=s;
+  }
+  return out;
+}
 function conflictSummary(record,row){
   return {id:record.key,key:record.key,kind:record.kind,item_id:record.item_id,status:record.status,
     reason:record.reason,stale:Boolean(row&&record.server?.available&&row.seq!==record.server.seq),
@@ -76,6 +104,7 @@ function readState(storage,key,owner){
     if(op.journal_version!==undefined&&typeof op.journal_version!=='string')throw fail('CACHE_UNREADABLE');
     if(op.lineage!==undefined&&typeof op.lineage!=='string')throw fail('CACHE_UNREADABLE');
     if(op.conflicted!==undefined&&typeof op.conflicted!=='boolean')throw fail('CACHE_UNREADABLE');
+    if(op.base_payload!==undefined&&op.base_payload!==null&&!isPlain(op.base_payload))throw fail('CACHE_UNREADABLE');
   }
   if(s.acknowledged!==undefined){
     if(!s.acknowledged||Array.isArray(s.acknowledged)||typeof s.acknowledged!=='object')throw fail('CACHE_UNREADABLE');
@@ -152,6 +181,54 @@ export function createAccountCache({owner,storage,transport,locks=globalThis.nav
     for(const [k,op] of Object.entries(s.pending))rows[k]={...op,seq:s.rows[k]?.seq??0};
     return {owner_id:owner,cursor:s.cursor,pending:Object.keys(s.pending).length,items:clone(Object.values(rows).filter(x=>!x.deleted))};
   }
+  // One pass over the pending operations whose expected revision no longer
+  // matches the confirmed row. `auto` enables the provably lossless cases:
+  // an operation the server already holds is acknowledged, and a three-way
+  // merge that keeps every change from both sides replaces the local version.
+  // Everything else is persisted as a conflict with both versions and paused.
+  function reconcile(s,now,auto){
+    const raised=[],merged=[];
+    let dirty=false;
+    for(const [k,op] of Object.entries(s.pending)){
+      const row=s.rows[k];
+      if(!row||row.seq===op.expected_seq)continue;
+      if((op.attempted||auto)&&row.deleted===op.deleted&&sameValue(row.payload,op.payload)){
+        rememberAcknowledgement(s,k,op.journal_version,row.seq,op.lineage);
+        delete s.pending[k];dirty=true;
+        continue;
+      }
+      if(auto&&!op.deleted&&!row.deleted&&op.base_payload&&!s.conflicts?.[k]){
+        const next=mergeThreeWay(op.base_payload,op.payload,row.payload);
+        if(next){
+          merged.push({key:k,kind:op.kind,item_id:op.item_id,payload:clone(next),seq:row.seq,
+            local:clone(op.payload),server:clone(row.payload),base:clone(op.base_payload)});
+          op.payload=clone(next);op.expected_seq=row.seq;delete op.conflicted;dirty=true;
+          continue;
+        }
+      }
+      if(s.conflicts?.[k]){op.conflicted=true;continue;}
+      const local={available:true,kind:op.kind,item_id:op.item_id,deleted:op.deleted,
+        payload:clone(op.payload),expected_seq:op.expected_seq};
+      if(op.journal_version!==undefined)local.journal_version=op.journal_version;
+      if(op.lineage!==undefined)local.lineage=op.lineage;
+      if(op.attempted!==undefined)local.attempted=op.attempted;
+      const server=row?{available:true,kind:row.kind,item_id:row.item_id,deleted:row.deleted,
+        payload:clone(row.payload),seq:row.seq}:{available:false};
+      const record={key:k,id:k,owner_id:owner,kind:op.kind,item_id:op.item_id,status:'open',
+        reason:conflictReason(op,row),created_at:now,updated_at:now,base_seq:op.expected_seq,
+        server_seq:row?.seq??0,local,server,resolution:null};
+      (s.conflicts??={})[k]=record;
+      op.conflicted=true;dirty=true;
+      raised.push(conflictDetail(record,row));
+    }
+    if(dirty)save(s);
+    if(raised.length){
+      const count=Object.values(s.conflicts??{}).filter(x=>x.status==='open').length;
+      queueMicrotask(()=>emitConflict('conflict-raised',owner,raised[0].id,count));
+    }
+    if(merged.length)queueMicrotask(()=>emitConflict('conflict-auto-merged',owner,merged[0].key,merged.length));
+    return {raised,merged};
+  }
   return Object.freeze({
     owner,
     inspect:()=>locked(()=>snapshot(load())),
@@ -196,44 +273,12 @@ export function createAccountCache({owner,storage,transport,locks=globalThis.nav
     // operation whose expected revision no longer matches the confirmed row,
     // and pauses those operations so unrelated writes keep syncing. Raising is
     // idempotent: repeated calls never overwrite an existing snapshot.
-    conflictRaiseAll:()=>locked(()=>{
-      const s=load(),now=Date.now(),raised=[];
-      for(const [k,op] of Object.entries(s.pending)){
-        const row=s.rows[k];
-        // A write with no confirmed server row is an ordinary create, not a
-        // conflict; it must keep retrying even after a failed batch.
-        if(!row||row.seq===op.expected_seq)continue;
-        // An uncertain push may have committed on the server even though the
-        // client saw a failure. If the confirmed row already equals our exact
-        // operation, acknowledge it instead of reporting a false conflict.
-        if(op.attempted&&row.deleted===op.deleted&&JSON.stringify(row.payload)===JSON.stringify(op.payload)){
-          rememberAcknowledgement(s,k,op.journal_version,row.seq,op.lineage);
-          delete s.pending[k];
-          save(s);
-          continue;
-        }
-        if(s.conflicts?.[k]){op.conflicted=true;continue;}
-        const local={available:true,kind:op.kind,item_id:op.item_id,deleted:op.deleted,
-          payload:clone(op.payload),expected_seq:op.expected_seq};
-        if(op.journal_version!==undefined)local.journal_version=op.journal_version;
-        if(op.lineage!==undefined)local.lineage=op.lineage;
-        if(op.attempted!==undefined)local.attempted=op.attempted;
-        const server=row?{available:true,kind:row.kind,item_id:row.item_id,deleted:row.deleted,
-          payload:clone(row.payload),seq:row.seq}:{available:false};
-        const record={key:k,id:k,owner_id:owner,kind:op.kind,item_id:op.item_id,status:'open',
-          reason:conflictReason(op,row),created_at:now,updated_at:now,base_seq:op.expected_seq,
-          server_seq:row?.seq??0,local,server,resolution:null};
-        (s.conflicts??={})[k]=record;
-        op.conflicted=true;
-        raised.push(conflictDetail(record,row));
-      }
-      if(raised.length){
-        save(s);
-        const count=Object.values(s.conflicts).filter(x=>x.status==='open').length;
-        queueMicrotask(()=>emitConflict('conflict-raised',owner,raised[0].id,count));
-      }
-      return raised;
-    }),
+    conflictRaiseAll:()=>locked(()=>reconcile(load(),Date.now(),false).raised),
+    // Same pass with automatic handling of the cases that are provably lossless:
+    // an operation the server already holds is acknowledged, and a three-way
+    // merge that keeps every change from both sides replaces the local version.
+    // Anything else is still raised for a human decision.
+    conflictReconcile:()=>locked(()=>reconcile(load(),Date.now(),true)),
     // Apply a user decision. Resolved conflicts return the stored result without
     // touching the queue again (idempotent). Stale conflicts are never written.
     conflictResolve:(id,choice)=>locked(()=>{
@@ -312,6 +357,11 @@ export function createAccountCache({owner,storage,transport,locks=globalThis.nav
       // A conflicted operation is paused until the user decides. Re-staging the
       // same journal outbox entry must not re-arm it or overwrite its snapshot.
       if(existing?.conflicted)return {...snapshot(s),conflictPaused:true};
+      // A resolved conflict owns this key. Re-staging the same local version under
+      // the original id would resurrect exactly what the user decided against.
+      const resolved=s.conflicts?.[k];
+      if(resolved?.status==='resolved'&&resolved.resolution?.choice!=='keep_local')
+        return {...snapshot(s),conflictResolved:resolved.resolution?.choice??'resolved'};
       // A timed-out request may have committed on the server. Keep its exact
       // operation until the server acknowledges an idempotent retry; never
       // cancel an uncertain create or overwrite its original revision.
@@ -325,6 +375,10 @@ export function createAccountCache({owner,storage,transport,locks=globalThis.nav
       s.pending[k]={kind:item.kind,item_id:item.item_id,deleted:item.deleted,payload:item.deleted?{}:clone(item.payload),expected_seq:revision?.baseSeq??existing?.expected_seq??base?.seq??0};
       if(journalVersion)s.pending[k].journal_version=journalVersion;
       if(revision)s.pending[k].lineage=revision.lineage;
+      // The confirmed version this edit was based on. It is kept for a later
+      // lossless three-way merge and never sent to the server.
+      const basePayload=existing?.base_payload!==undefined?existing.base_payload:(base?clone(base.payload):null);
+      if(basePayload!==null&&basePayload!==undefined)s.pending[k].base_payload=basePayload;
       save(s);return snapshot(s);
     }),
     pull:()=>locked(async()=>{
@@ -362,7 +416,7 @@ export function createAccountCache({owner,storage,transport,locks=globalThis.nav
         // A conflicted operation is paused until the user confirms; other
         // operations in the same queue continue normally.
         if(pending.conflicted)continue;
-        const {attempted,journal_version,lineage,conflicted,...wire}=pending;
+        const {attempted,journal_version,lineage,conflicted,base_payload,...wire}=pending;
         const size=encoder.encode(JSON.stringify(wire)).length;
         if(ops.length&&bytes+size>450000)break;
         ops.push(pending);wireOps.push(wire);bytes+=size;
@@ -390,6 +444,17 @@ export function createAccountCache({owner,storage,transport,locks=globalThis.nav
       save(s);return snapshot(s);
     }),
     invalidate(){active=false;},
+    // Recovery for an unreadable cache. The damaged material is preserved under
+    // a review key instead of being discarded silently, and the confirmed rows
+    // and cursor are rebuilt from the server on the next pull. The journal's own
+    // durable outbox is untouched, so no unsynced record is lost.
+    rebuild:()=>locked(()=>{
+      const raw=storage.getItem(key);
+      let preserved=null;
+      if(raw!==null){preserved=key+':unreadable:'+Date.now();storage.setItem(preserved,raw);}
+      save(empty(owner));
+      return {rebuilt:true,preserved};
+    }),
     // Deleted rows are the cross-device recycle bin. The payload is whatever the
     // server kept; older servers erase it, so a restore may need local content.
     tombstones:()=>locked(()=>{

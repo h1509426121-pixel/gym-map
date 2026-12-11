@@ -2364,6 +2364,7 @@
       if (Object.keys(readLegacyQueue()).length) throw new JournalError('旧版待同步操作需要先核对；本机记录已保留。');
       const outbox = readSyncQueue();
       let acknowledged=false;
+      const settled=[];
       for (const [key, op] of Object.entries(outbox)) {
         if (!op || typeof op !== 'object' || typeof op.kind !== 'string' || typeof op.item_id !== 'string'||typeof op.deleted!=='boolean'||typeof op.ver!=='string')
           throw new JournalError('同步队列存在未核验的旧操作，请保留备份。');
@@ -2371,13 +2372,28 @@
           const result=await cache.stage({ kind: op.kind, item_id: op.item_id, deleted: op.deleted, payload: op.deleted ? {} : op.payload },op.ver,
             op.kind==='health'?{baseSeq:op.baseSeq,lineage:op.lineage}:undefined);
           if(result.alreadyAcknowledged)acknowledged=true;
+          // The user already decided this key. Keeping the operation queued would
+          // block logout forever and could resurrect a version that was dropped.
+          if(result.conflictResolved)settled.push(key);
         } catch (error) {
           if (error?.code === 'SYNC_PENDING_RETRY') continue;
           if (error?.code === 'UNKNOWN_DELETE') throw new JournalError('删除记录的云端版本尚未核验，本机待同步记录已保留。');
           throw error;
         }
       }
+      if(settled.length)await dropSettledOutbox(cache,settled);
       if(acknowledged)await clearAcknowledgedOutbox(cache,await cache.acknowledgements());
+    }
+    // A key whose conflict the user already resolved must leave the durable
+    // outbox, otherwise logout stays blocked and the dropped version could return.
+    async function dropSettledOutbox(cache,keys){
+      if(!keys.length)return;
+      await withStorageLock(cache,() => {
+        const next=readData(aliases),queue=readSyncQueue(next);
+        let changed=false;
+        for(const key of keys)if(Object.hasOwn(queue,key)){delete queue[key];changed=true;}
+        if(changed){commitLocal(next,[],queue);data=next;}
+      });
     }
     async function clearAcknowledgedOutbox(cache,acknowledgements) {
       await withStorageLock(cache,() => {
@@ -2422,13 +2438,41 @@
         render();
       }
     }
+    // A lossless three-way merge replaces the local version. The local record
+    // and its queued operation adopt exactly the merged payload, so the next
+    // push sends the union of both devices' changes under the server revision.
+    async function applyMergedOperations(cache,merged){
+      if(!merged.length)return;
+      await withStorageLock(cache,() => {
+        const next=readData(aliases),queue=readSyncQueue(next);
+        for(const entry of merged){
+          const key=itemKey(entry.kind,entry.item_id);
+          if(!Object.hasOwn(queue,key))continue;
+          applyItemsToData(next,[{kind:entry.kind,item_id:entry.item_id,deleted:false,payload:entry.payload,seq:entry.seq}],new Set());
+          queue[key]={...queue[key],payload:JSON.parse(JSON.stringify(entry.payload)),ver:newId()};
+        }
+        commitLocal(next,[],queue);data=next;
+      });
+      render();
+    }
     async function performAccountSync() {
       const started = window.EasyAccountScope?.epoch ?? 0;
       if (queueCount() < 0) throw new JournalError('本机同步队列无法读取');
       if (navigator.onLine === false) throw new JournalError('网络离线，记录保留在本机');
       const cache = accountCache();
       syncState = 'syncing'; updateSyncUi();
-      for (let round = 0; round < 3; round++) {
+      try{await runAccountSync(cache,started);}
+      catch(error){
+        // An unreadable cache is recoverable: the damaged material is preserved
+        // for review, the confirmed rows come back from the server and the
+        // journal's own outbox still holds every unsynced record.
+        if(error?.code!=='CACHE_UNREADABLE')throw error;
+        await cache.rebuild();
+        await runAccountSync(cache,started);
+      }
+    }
+    async function runAccountSync(cache,started) {
+      for (let round = 0; round < 4; round++) {
         await clearAcknowledgedOutbox(cache,await cache.acknowledgements());
         await stageAccountOutbox(cache);
         if (!(await cache.pendingKeys()).length) break;
@@ -2436,10 +2480,11 @@
           await cache.push();
         } catch (error) {
           if (error?.code !== 'SYNC_CONFLICT') throw error;
-          // Persist both versions and pause only the conflicting operations.
-          // Other pending writes continue in the next round; nothing is
-          // overwritten until the user explicitly confirms through the UI.
-          await cache.conflictRaiseAll();
+          // Provably lossless cases are handled automatically; everything else
+          // persists both versions and pauses only the conflicting operations.
+          const {merged}=await cache.conflictReconcile();
+          if(merged.length){await applyMergedOperations(cache,merged);continue;}
+          if(!(await cache.pendingKeys()).length)break;
           continue;
         }
         await clearAcknowledgedOutbox(cache,await cache.acknowledgements());
@@ -2669,6 +2714,9 @@
       }catch{}
     }
     window.EasyJournalConflictSettlement=settleSyncConflict;
+    // A resolved conflict can leave new operations queued in the account cache,
+    // which the journal's own outbox does not see. Push them right away.
+    window.addEventListener('easy-sync-conflict-settled',()=>{nextSyncAt=0;void syncNow({interactive:true});});
 
     return {
       recoverySnapshot(){
