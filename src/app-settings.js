@@ -80,19 +80,15 @@
   const validVersion=v=>typeof v==='string'&&/^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/.test(v);
   function noCacheUrl(file){const u=new URL(file,location.href);u.searchParams.set('_ep',String(Date.now()));return u;}
   function recentlyAttempted(target){try{const v=JSON.parse(sessionStorage.getItem('easy-pro-update-attempt')||'null');return v?.target===target&&Date.now()-v.time<120000;}catch{return true;}}
-  const updateFailureLabels={page:'网页暂不可用',integrity:'网页与发布清单不一致',deployment:'发布尚未同步',manifest:'发布清单已变化',session:'无法保存更新前的页面状态'};
-  async function verifyRelease(target,hash){
-    const r=await fetch(noCacheUrl('version.json'),{cache:'no-store',signal:AbortSignal.timeout(20000)});
+  const updateFailureLabels={manifest:'发布清单已变化',session:'无法保存更新前的页面状态'};
+  // The service worker downloads the new page once and verifies its exact SHA-256 before
+  // showing it, so the page only re-reads the tiny manifest. Downloading the whole page
+  // here as well doubled the transfer and was the main reason slow links never updated.
+  async function confirmRelease(target,hash){
+    const r=await fetch(noCacheUrl('version.json'),{cache:'no-store',signal:AbortSignal.timeout(15000)});
     if(!r.ok)throw Error('manifest');
     const info=await r.json();
     if(info.version!==target||info.schema!==1||info.sha256!==hash||!/^[a-f0-9]{64}$/.test(hash))throw Error('manifest');
-    const res=await fetch(noCacheUrl('index.html'),{cache:'no-store',signal:AbortSignal.timeout(60000)});
-    if(!res.ok)throw Error('page');
-    const bytes=await res.arrayBuffer();
-    const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
-    if(digest!==hash)throw Error('integrity');
-    const doc=new DOMParser().parseFromString(new TextDecoder().decode(bytes),'text/html');
-    if(doc.querySelector('meta[name="easy-pro-version"]')?.content!==target)throw Error('deployment');
   }
   async function applyUpdate(manual=false){
     const target=available;
@@ -100,9 +96,8 @@
     if(!manual&&(!safeToReload()||recentlyAttempted(target)||blockedTarget===target))return;
     checkingPage=true;
     try{
-      // A Pages rollout can expose version.json before index.html; confirm both agree.
       const hash=availableHash;
-      await verifyRelease(target,hash);
+      await confirmRelease(target,hash);
       if(availableHash!==hash)return;
       if(available!==target||(!manual&&!safeToReload()))return;
       if(manual&&!await window.EasyInteraction.confirm('更新将重新加载页面，请确认当前输入已保存。继续？'))return;
