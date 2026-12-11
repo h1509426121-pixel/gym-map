@@ -419,6 +419,9 @@ try{
     assert.ok(await el('plan-moves-list').locator('.plan-move-item').count()>0,'weekly plan must render non-free day movements');
     assert.equal(await el('plan-moves-list').locator('button').count(),0,'weekly plan must be read-only');
     assert.equal(await el('journal-plan-panel').locator('.ep-plan-count').count(),0,'weekly plan must not show live execution counts');
+    await page.locator('#plan-week-strip [data-weekday="6"]').click();
+    assert.equal(await el('plan-moves-list').innerText(),'没有固定训练任务，按自己的节奏安排。','a free day keeps one short state');
+    await page.locator('#plan-week-strip [data-weekday="1"]').click();
     assert.equal(await page.locator('.plan-overview-card').count(),0,'standalone template card must be removed');
     assert.equal(await page.locator('#plan-editor #plan-insight').count(),1,'rules belong inside plan editor');assert.equal(await page.locator('.plan-week-recorded,#plan-edit-add-btn').count(),0,'weekly status and second add action are retired');
     assert.equal(await el('plan-map-category').count(),0);assert.equal(await el('view-map').isVisible(),true);

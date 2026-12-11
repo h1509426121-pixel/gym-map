@@ -425,7 +425,7 @@
 .plan-free-actions button { flex: 1 1 auto; }
 .plan-week-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-bottom: 12px; }
 .plan-week-tab{min-height:58px;min-width:0;height:auto;padding:6px 2px;border:0;border-radius:var(--ep-control-radius);background:transparent;display:grid;grid-template-rows:auto 1fr;justify-items:center;align-content:start;align-items:start;gap:3px;color:var(--ink);line-height:var(--ep-leading-compact)}
-.plan-week-tab[data-today="true"] .plan-week-char{text-decoration:underline;text-underline-offset:3px}
+.plan-week-tab[data-today="true"] .plan-week-char{text-decoration:underline;text-underline-offset:3px;color:var(--accent-link);font-weight:var(--ep-weight-semibold)}
 .plan-week-tab[aria-selected="true"]{background:var(--accent-soft);color:var(--accent-link)}
 
 .plan-week-sub{;color:var(--muted);max-width:100%;overflow-wrap:anywhere;white-space:normal;text-align:center}
@@ -433,7 +433,7 @@
 .plan-day-head { margin-bottom: 6px; }
 .plan-day-card{min-width:0}
 #plan-edit-day{min-height:var(--ep-tap);background:transparent;border:0;color:var(--accent-link);padding-inline:8px}
-.plan-day-note { font-size: var(--ep-action-size); line-height: var(--ep-leading-body); color: #364556; margin-bottom: 8px; }
+.plan-day-note { font-size: var(--ep-action-size); line-height: var(--ep-leading-body); color: var(--text-secondary); margin-bottom: 8px; }
 .plan-day-progress {
   margin-bottom: 9px;
   padding: 7px 10px;

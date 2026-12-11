@@ -1023,7 +1023,7 @@ h1{ margin: 0;;; }
 .plan-free-actions button { flex: 1 1 auto; }
 .plan-week-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-bottom: 12px; }
 .plan-week-tab{min-height:58px;min-width:0;height:auto;padding:6px 2px;border:0;border-radius:var(--ep-control-radius);background:transparent;display:grid;grid-template-rows:auto 1fr;justify-items:center;align-content:start;align-items:start;gap:3px;color:var(--ink);line-height:var(--ep-leading-compact)}
-.plan-week-tab[data-today="true"] .plan-week-char{text-decoration:underline;text-underline-offset:3px}
+.plan-week-tab[data-today="true"] .plan-week-char{text-decoration:underline;text-underline-offset:3px;color:var(--accent-link);font-weight:var(--ep-weight-semibold)}
 .plan-week-tab[aria-selected="true"]{background:var(--accent-soft);color:var(--accent-link)}
 
 .plan-week-sub{;color:var(--muted);max-width:100%;overflow-wrap:anywhere;white-space:normal;text-align:center}
@@ -1031,7 +1031,7 @@ h1{ margin: 0;;; }
 .plan-day-head { margin-bottom: 6px; }
 .plan-day-card{min-width:0}
 #plan-edit-day{min-height:var(--ep-tap);background:transparent;border:0;color:var(--accent-link);padding-inline:8px}
-.plan-day-note { font-size: var(--ep-action-size); line-height: var(--ep-leading-body); color: #364556; margin-bottom: 8px; }
+.plan-day-note { font-size: var(--ep-action-size); line-height: var(--ep-leading-body); color: var(--text-secondary); margin-bottom: 8px; }
 .plan-day-progress {
   margin-bottom: 9px;
   padding: 7px 10px;
@@ -6006,7 +6006,7 @@ dialog.easy-login::backdrop{background:var(--overlay)}
   </script>
   <script>
 (() => {
-  const dayNames = ['', '周一', '周二', '三', '周四', '周五', '周六', '周日'];
+  const dayNames = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日'];
   const categoryOptions = ['胸', '背', '肩', '腿', '臀', '腹', '臂', '综合', '休息'];
 
   function cloneDay(item) {
@@ -6634,8 +6634,10 @@ dialog.easy-login::backdrop{background:var(--overlay)}
       movesBox.replaceChildren();
       if (!active.isFreeDay && active.moves.length) {
         for(const move of active.moves)appendMoveCard(movesBox,move);
+      } else if (active.isFreeDay) {
+        movesBox.append(node('p', 'journal-history-meta', '没有固定训练任务，按自己的节奏安排。'));
       } else {
-        movesBox.append(node('p', 'journal-history-meta', '自由日'));
+        movesBox.append(node('p', 'journal-history-meta', '这一天还没有安排动作。'));
       }
 
       const quickBox = get('plan-quick-actions');
