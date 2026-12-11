@@ -29,7 +29,7 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 .journal-profile-manager[open]>*{flex-shrink:0;min-width:0}
 .journal-profile-manager[open] #journal-profile-list{overflow:visible}
 .journal-correction>form,.journal-plan-dialog>form,.journal-picker-list,.easy-person-list,.journal-trend-content{min-height:0;min-width:0;overscroll-behavior:contain;scroll-padding-block:12px}
-@media(max-height:500px){.app{gap:4px}.app>.header{gap:2px;padding-block:0}.easy-title-row{min-height:44px}.app>.view-switch{padding-top:0}.app>.main{min-height:0;flex:1 1 0}}
+@media(max-height:500px){.app{gap:4px}.app>.header{gap:2px;padding-block:0}.easy-title-row{min-height:44px}.app>.main{min-height:0;flex:1 1 0}}
 
 /* Stage 1A: persistent date warning and the existing single viewport owner. */
 .journal>.journal-backfill-warning{flex:0 0 auto;min-width:0;margin:0 0 4px;line-height:var(--ep-leading-compact)}

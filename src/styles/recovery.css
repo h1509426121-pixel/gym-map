@@ -33,7 +33,6 @@
 @media(prefers-reduced-motion:reduce){.easy-recovery-dialog *{scroll-behavior:auto}}
 
 /* Product hierarchy: three primary destinations, results before configuration. */
-.app>.view-switch{grid-template-columns:repeat(3,minmax(0,1fr))}
 .ep-data-section{margin:12px 0;padding:14px;background:var(--surface);border-radius:var(--ep-action-radius);border:0}
 .ep-data-section h3{margin:0 0 10px;font-size:var(--ep-role-subheading-size)}
 .ep-data-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:var(--ep-tap);padding:0;border:0;background:transparent;text-align:start;color:var(--ink);font-weight:var(--ep-weight-semibold);font-size:var(--ep-role-subheading-size)}
@@ -92,8 +91,6 @@
 .easy-recovery-dialog{display:flex;flex-direction:column;width:100%;max-width:none;max-height:none;min-width:0;min-height:0;margin:0;padding:0;overflow:visible;border:0;border-radius:0;background:transparent;color:var(--ink)}
 .easy-recovery-dialog .journal-picker-head{position:sticky;top:0;z-index:1;display:flex;justify-content:flex-end;flex:none;padding:10px 0;border-bottom:1px solid var(--ep-list-line);background:var(--app-bg)}
 .easy-recovery-scroll{min-height:0;overflow:visible;overscroll-behavior:auto;padding:8px 0 max(20px,env(safe-area-inset-bottom))}
-.app>.view-switch{grid-template-columns:repeat(3,minmax(0,1fr))}
-.app>.view-switch button{min-width:0;white-space:nowrap}
 #journal-data-panel,#journal-history-panel{min-width:0;padding-block:0}
 #journal-data-panel{border:0;background:transparent;padding:0;box-shadow:none}
 #journal-data-panel #journal-week-report,#journal-data-panel #journal-health-insights{margin:0 0 10px;padding:0;border:0;background:transparent;box-shadow:none}

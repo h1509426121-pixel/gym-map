@@ -55,8 +55,7 @@
 :root[data-theme="dark"] .plan-safety-note{color:#f4b4a4}
 @media(prefers-color-scheme:dark){
   :root[data-theme="system"]{color-scheme:dark;--ink:#eff0f3;--app-bg:#141517;--surface:#202226;--soft:#2a2d32;--muted:#b8bcc5;--line:#40444d;--accent:#4773fb;--accent-hover:#a4baff;--tint:#23345c;--danger:#ff929e}
-  :root[data-theme="system"] .view-switch{background:var(--soft)}
-  :root[data-theme="system"] .view-switch button,:root[data-theme="system"] .category-filters button,:root[data-theme="system"] .journal-last summary,:root[data-theme="system"] .details-cue,:root[data-theme="system"] .details-guide,:root[data-theme="system"] .calendar-day,:root[data-theme="system"] .plan-week-tab{color:var(--ink)}
+  :root[data-theme="system"] .category-filters button,:root[data-theme="system"] .journal-last summary,:root[data-theme="system"] .details-cue,:root[data-theme="system"] .details-guide,:root[data-theme="system"] .calendar-day,:root[data-theme="system"] .plan-week-tab{color:var(--ink)}
   :root[data-theme="system"] .journal-picker-choice,:root[data-theme="system"] .map-backfill button{background:var(--surface)}
   :root[data-theme="system"] .journal-feedback[data-state="success"],:root[data-theme="system"] .journal-history-sports h3{color:#99d6b4}
   :root[data-theme="system"] .journal-day-sports,:root[data-theme="system"] .journal-plan-banner,:root[data-theme="system"] .plan-day-progress{background:var(--soft);border-color:var(--line);color:var(--ink)}
@@ -68,8 +67,6 @@
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 
 /* Daily-use simplification: primary destinations and progressive disclosure. */
-.view-switch{grid-template-columns:repeat(3,minmax(0,1fr));box-shadow:none}
-.view-switch button[aria-pressed="true"]{box-shadow:none}
 .header{gap:8px;padding-top:10px}
 
 .journal-sync:not([data-state="error"]){padding-block:0;margin-block:0;border:0;background:transparent}
@@ -129,8 +126,6 @@
 /* Shared daily-use visual system: one list, one main action, restrained hierarchy. */
 .app{gap:8px}
 .header{gap:8px}
-.view-switch{border:1px solid var(--line);border-radius:12px;background:var(--soft)}
-.view-switch button[aria-pressed="true"]{border-color:var(--line)}
 .journal-profile-choices button{min-height:44px}
 .journal-sync:not([data-state="error"]) .journal-sync-actions .journal-quiet{min-height:40px}
 .journal-day-head{gap:8px}
@@ -219,8 +214,6 @@
 @media(display-mode:standalone){.app{padding-top:max(6px,env(safe-area-inset-top,0px))}.header{padding-top:6px}}
 
 /* Easy Pro 2.0: one primary navigation, compact training, contextual data. */
-.view-switch{grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
-.view-switch button{min-width:0;padding:4px 2px;min-height:44px}
 .header{gap:6px;padding-top:6px}
 .app{gap:8px}
 .journal-machine-settings{padding:6px 0;color:var(--muted);font-size:var(--ep-action-size)}.journal-machine-settings summary{cursor:pointer;min-height:36px;display:flex;align-items:center}
@@ -248,10 +241,6 @@
 .header{gap:7px;padding-top:6px}
 
 .easy-title-row{min-height:42px}
-.view-switch{padding:2px 0 5px;gap:2px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent}
-.view-switch button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:48px;;border:0;border-radius:10px;color:var(--muted);background:transparent;padding:3px}
-
-.view-switch button[aria-pressed="true"]{background:var(--tint);color:var(--accent);box-shadow:none;border:0;font-weight:var(--ep-weight-bold)}
 .journal-scroll{padding:0 0 10px;scrollbar-width:none}
 .journal-sync:not([data-state="error"]){margin:0 0 4px;padding:0 2px}
 .journal-sync-row{justify-content:space-between;gap:4px}
@@ -290,7 +279,6 @@
 .journal[data-recording="true"][data-pane="log"] .journal-day-head{margin-bottom:5px}
 .journal[data-recording="true"][data-pane="log"] .journal-plan-banner{padding:8px 10px}
 @media(max-width:360px){.app{padding-inline:10px}.journal-log-actions .journal-quiet{;padding-inline:7px}}
-@media(max-height:460px) and (orientation:landscape){.view-switch button{min-height:44px;gap:1px}}
 
 /* Update notice occupies its own row and never overlays input or the person dock. */
 .app:has(.easy-update-notice:not([hidden])){grid-template-rows:auto auto minmax(0,1fr)}
