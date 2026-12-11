@@ -19,13 +19,17 @@ const LEGACY_CACHE='easypro_health_cloud_cache_v1';
 // The newest record deliberately has no fat_mass_kg, and the same measurement
 // is delivered twice with different revisions, as a repeated import would be.
 const BODY_ROWS=[
-  {measured_at:'2026-12-11T00:30:00+08:00',source:'xiaomi_scale',source_record_id:'rec-1',device:'scale-abc',time_precision:'exact',
+  {measured_at:'2026-12-11T00:30:00+08:00',source:'xiaomi_scale',source_record_id:'rec-1',device:'scale-abc',device_id:'dev-9911',
+    recorded_timezone:'Asia/Shanghai',units:{weight_kg:'kg',body_fat_pct:'%'},time_precision:'exact',
     updated_at:'2026-12-11T09:00:00+00:00',weight_kg:68.6,body_fat_pct:18.3,skeletal_muscle_mass_kg:31.8,muscle_mass_kg:52.1,
     bmi:22.4,muscle_rate_pct:44.5,bone_mass_kg:3.1,visceral_fat_level:6,basal_metabolism_kcal:1520,body_score:88,whr:0.84},
   {measured_at:'2026-12-11T00:30:00+08:00',source:'xiaomi_scale',source_record_id:'rec-1',device:'scale-abc',time_precision:'exact',
     updated_at:'2026-12-11T08:00:00+00:00',weight_kg:68.0,body_fat_pct:18.0,skeletal_muscle_mass_kg:31.0},
   {measured_at:'2026-12-10T07:00:00+08:00',source:'xiaomi_scale',source_record_id:'rec-0',device:'scale-abc',time_precision:'exact',
     updated_at:'2026-12-10T09:00:00+00:00',weight_kg:69.2,body_fat_pct:18.9,fat_mass_kg:13},
+  ...Array.from({length:12},(_,index)=>({measured_at:new Date(Date.parse('2026-11-20T07:00:00+08:00')-index*86400000).toISOString().replace('Z','+00:00'),
+    source:'xiaomi_scale',source_record_id:'rec-old-'+index,device:'scale-abc',device_id:'dev-9911',recorded_timezone:'Asia/Shanghai',
+    time_precision:'exact',updated_at:'2026-11-20T09:00:00+00:00',weight_kg:70+index*0.1})),
 ];
 const DAILY_ROWS=[
   {summary_date:'2026-12-10',source:'xiaomi_band',steps:8123,sleep_minutes:430,sleep_deep_minutes:90,sleep_light_minutes:300,
@@ -33,6 +37,7 @@ const DAILY_ROWS=[
 ];
 const LAST_SYNC='2026-12-11T09:05:00+00:00';
 
+const healthRequests=[];
 const tokens=new Map();
 let tokenSerial=0;
 const userOf=token=>tokens.get(token)??null;
@@ -99,8 +104,10 @@ const routeFixture=async route=>{
       }
       return json(route,200,{owner_id:account.id,applied});
     }
-    if(method==='easy_v2_health_read')
+    if(method==='easy_v2_health_read'){
+      healthRequests.push({from:body.p_from,to:body.p_to,limit:body.p_limit});
       return json(route,200,{ok:true,owner_id:account.id,binding:'bound',health_owner_id:DEVICE_OWNER,body_measurements:BODY_ROWS,daily_summaries:DAILY_ROWS,last_sync_at:LAST_SYNC});
+    }
     return json(route,404,{message:'unknown rpc'});
   }
   return route.fulfill({status:404,body:'not found'});
@@ -223,6 +230,21 @@ try{
   check('the account path shows the same provenance',(await text(first.page,'measure-device-provenance'))===provenance,await text(first.page,'measure-device-provenance'));
   const snapshotKey=SERVER_KEY+A.id.toLowerCase()+':'+DEVICE_CACHE;
   const snapshot=await first.page.evaluate(key=>JSON.parse(localStorage.getItem(key)||'null'),snapshotKey);
+  const range=healthRequests.at(-1);
+  const rangeDays=range?Math.round((Date.parse(range.to)-Date.parse(range.from))/86400000):-1;
+  check('the account read asks for the imported 90 days',rangeDays===89&&Number(range?.limit)>0&&Number(range?.limit)<=500,JSON.stringify(range));
+  const moreDetails=first.page.locator('#measure-device-more');
+  if(!(await moreDetails.evaluate(d=>d.open)))await moreDetails.locator('> summary').click();
+  await first.page.locator('#measure-device-history-list').waitFor({state:'attached',timeout:10000});
+  const accountHistory=(await first.page.locator('#measure-device-history-list').textContent())??'';
+  check('the account history keeps the device identity and the recorded zone',
+    accountHistory.includes('dev-9911')&&accountHistory.includes('Asia/Shanghai'),accountHistory.slice(0,240));
+  const toggle=first.page.locator('#measure-device-history-list button');
+  check('a long history is collapsed and can be expanded',await toggle.count()===1&&/显示全部/.test(await toggle.first().textContent()));
+  // The panel is not on screen in this fixture page, so the control is activated through the DOM.
+  await first.page.evaluate(()=>document.querySelector('#measure-device-history-list button')?.click());
+  const expanded=await first.page.locator('#measure-device-history-list .measure-device-row').count();
+  check('expanding shows every imported record',expanded>=14,'rows='+expanded);
   check('the account snapshot keeps the raw device payload',
     snapshot?.payload?.body_measurements?.[0]?.source==='xiaomi_scale'&&snapshot?.payload?.body_measurements?.[0]?.device==='scale-abc',
     JSON.stringify(snapshot?.payload?.body_measurements?.[0]??null));

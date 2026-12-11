@@ -185,3 +185,25 @@ test('normalizeHealthPayload and callHealthRead behavioral tests in source code 
   assert.match(source, /request === pending && sameContext\(start,healthContext\(\)\)/);
 });
 
+
+test('the device read covers the imported 90 days and a failure schedules a bounded retry',()=>{
+  // History import is 90 days, so the read must not stop at a shorter window.
+  assert.match(source,/const HEALTH_WINDOW_DAYS = 90;/);
+  assert.match(source,/p_from:healthDateString\(HEALTH_WINDOW_DAYS-1\)/);
+  assert.match(source,/callHealthRead\(legacy\.password, HEALTH_WINDOW_DAYS - 1, 200, signal\)/);
+  // A transient failure must not silence the next attempt.
+  assert.match(source,/let succeeded = false, retryable = true;/);
+  assert.match(source,/if \(succeeded\) \{ lastRead = Date\.now\(\); readFailures = 0; clearRetry\(\); \}/);
+  assert.match(source,/if \(retryable\) \{ readFailures = Math\.min\(readFailures \+ 1, 6\); scheduleRetry\(\); \}/);
+  assert.match(source,/const retryDue=readFailures>0&&Date\.now\(\)-lastAttempt>retryDelay\(\);/);
+  assert.match(source,/window\.addEventListener\('online', \(\) => \{\s*lastRead = 0; lastAttempt = 0; readFailures = 0; clearRetry\(\);/);
+  // An authorization failure is not retried in a loop.
+  assert.match(source,/OWNER_MISMATCH'\) retryable = false;/);
+  // The device identity, the recorded zone and the stored units survive the read.
+  assert.match(source,/deviceId: text\(record\?\.device_id\)/);
+  assert.match(source,/recordedTimezone: text\(record\?\.recorded_timezone\)/);
+  assert.match(source,/units: record\?\.units/);
+  // A long imported history stays inspectable.
+  assert.match(source,/showAllDeviceHistory/);
+  assert.match(source,/显示全部/);
+});
