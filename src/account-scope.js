@@ -24,7 +24,10 @@
   })();
   let owner = null;
   let epoch = 0;
-  let phase = enabled ? 'locked' : 'local';
+  // A device that already chose local mode must stay usable, including offline.
+  // Every other device stays locked until the session is resolved.
+  const localChosen=(()=>{try{return localStorage.getItem('easy-pro-account-local-mode')==='1';}catch{return false;}})();
+  let phase = enabled && !localChosen ? 'locked' : 'local';
   const listeners = new Set();
   const notify = () => { for (const fn of listeners) { try { fn(owner, epoch); } catch {} } };
 

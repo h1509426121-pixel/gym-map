@@ -237,7 +237,8 @@ function start(){
       // A definite sign-out returns to local mode. An unverified session, a
       // pending activation or an in-flight switch keeps private data locked.
       const state=session.state;
-      window.EasyAccountScope.setPhase(state===ACCOUNT_STATES.ANONYMOUS||state===ACCOUNT_STATES.DISABLED?'local':'locked');
+      const local=state===ACCOUNT_STATES.ANONYMOUS||state===ACCOUNT_STATES.DISABLED||(readLocalMode()&&state!==ACCOUNT_STATES.SWITCHING);
+      window.EasyAccountScope.setPhase(local?'local':'locked');
     }
     renderAccount();
     publishAccess();
