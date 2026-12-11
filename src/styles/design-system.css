@@ -188,7 +188,7 @@ button { display: inline-block; width: auto; }
 /* Data destinations share one grouped list instead of stacked oversized cards. */
 #journal-data-panel #journal-week-report,
 #journal-data-panel #ep-body-summary,
-#journal-data-panel #journal-open-history {
+#journal-data-panel .journal-open-history {
   border: 0;
   border-bottom: 1px solid var(--ep-list-line);
   border-radius: 0;

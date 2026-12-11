@@ -2154,7 +2154,7 @@ h1,.header h1,.easy-title-row h1,.easy-title-row h1#easy-page-title,.easy-app-se
 .journal h2,.plan-banner-title,#journal-today-title,.journal-picker-head h2,.ep-dialog-head h2,.ep-question-dialog h2{font-size:var(--ep-role-section-size);font-weight:var(--ep-weight-role-section);line-height:var(--ep-leading-role-section);letter-spacing:var(--ep-tracking-normal)}
 .journal h3,.health-card h3,.easy-recovery-summary{font-size:var(--ep-role-subheading-size);font-weight:var(--ep-weight-role-subheading);line-height:var(--ep-leading-role-subheading);letter-spacing:var(--ep-tracking-normal)}
 #details-title{font-size:var(--ep-role-detail-heading-size);font-weight:var(--ep-weight-role-detail-heading);line-height:var(--ep-leading-role-detail-heading);letter-spacing:var(--ep-tracking-normal)}
-.plan-move-label strong,.plan-move-info strong{font-size:var(--ep-role-list-title-size);font-weight:var(--ep-weight-role-list-title);line-height:var(--ep-leading-role-list-title);letter-spacing:var(--ep-tracking-normal)}
+.plan-move-label strong,.plan-move-info strong,.ep-row-label,.ep-field-row label,.journal-open-history strong{font-size:var(--ep-role-list-title-size);font-weight:var(--ep-weight-role-list-title);line-height:var(--ep-leading-role-list-title);letter-spacing:var(--ep-tracking-normal)}
 .details-cue,.details-guide,.easy-recovery-row-main strong{font-size:var(--ep-role-body-size);font-weight:var(--ep-weight-role-body);line-height:var(--ep-leading-role-body);letter-spacing:var(--ep-tracking-normal)}
 .plan-alternate,.plan-move-row>.plan-alternate,.ep-move-secondary .plan-alternate,.plan-move-item button,.journal-log-actions .journal-quiet,.journal-type-switch button,.plan-insight-copy,.journal-quiet{font-size:var(--ep-role-action-size);font-weight:var(--ep-weight-role-action);line-height:var(--ep-leading-role-action);letter-spacing:var(--ep-tracking-normal)}
 .journal-history-meta,.plan-move-label small,.journal-history-group .ep-list-count,.easy-page-subtitle,.health-status,.health-metric .health-status,#details-id,.easy-recovery-row-status,.journal-badge,#easy-recovery-note{font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-meta);line-height:var(--ep-leading-role-meta);letter-spacing:var(--ep-tracking-normal)}
@@ -2220,7 +2220,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
 .ep-row-icon[data-tone="red"]{background:#ff3b30}
 .ep-row-icon[data-tone="indigo"]{background:#5856d6}
 .ep-row-icon[data-tone="gray"]{background:#8e8e93}
-.ep-row-label{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;font-size:var(--ep-role-body-size);font-weight:var(--ep-weight-role-body);line-height:var(--ep-leading-role-body);letter-spacing:var(--ep-tracking-normal)}
+.ep-row-label{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
 .ep-row-value{flex:0 1 auto;max-width:50%;overflow:hidden;color:var(--muted);text-overflow:ellipsis;white-space:nowrap;font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-meta);line-height:var(--ep-leading-role-meta);letter-spacing:var(--ep-tracking-normal)}
 .ep-row-chevron{display:inline-flex;flex:none;color:var(--text-tertiary)}
 .ep-info-row{display:flex;align-items:center;gap:12px;min-height:48px;padding:12px}
@@ -2242,7 +2242,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
 .ep-settings-footnote{margin:var(--ep-gap-lg) 0 4px;text-align:center;color:var(--muted);font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-meta);line-height:var(--ep-leading-role-meta);letter-spacing:var(--ep-tracking-normal)}
 .ep-list .easy-pref-row{padding:10px 12px;border-bottom:0}
 .ep-field-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(104px,42%);gap:12px;align-items:center;padding:10px 12px;min-width:0}
-.ep-field-row label{min-width:0;color:var(--text-primary);font-size:var(--ep-role-body-size);font-weight:var(--ep-weight-role-body);line-height:var(--ep-leading-role-body);letter-spacing:var(--ep-tracking-normal)}
+.ep-field-row label{min-width:0;color:var(--text-primary)}
 .ep-list-stack>.ep-detail,.ep-list-stack>.journal-sync{background:transparent}
 .ep-sync-host>.journal-sync{margin:0;padding:10px 12px;background:transparent;border-radius:0}
 @media(max-width:360px){.ep-row{gap:9px;padding-inline:10px}.ep-row-icon{width:26px;height:26px}.ep-row-value{max-width:42%}}
@@ -2506,7 +2506,7 @@ dialog.easy-login::backdrop{background:var(--overlay)}
 #ep-recovery-summary .ep-recovery-trigger{flex:none}
 .journal-open-history{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:60px;padding:8px 0;border:0;border-top:1px solid var(--ep-list-line);border-radius:0;background:transparent;color:var(--ink);text-align:left}
 .journal-open-history>span:first-child{display:grid;gap:3px}
-.journal-open-history strong{font-size:var(--ep-role-body-size);font-weight:var(--ep-weight-role-section)}
+/* Row titles take the list-title role from the role block. */
 .journal-open-history small{color:var(--muted);font-size:var(--ep-role-meta-size)}
 .journal-open-history>span:last-child{font-size:var(--ep-role-detail-heading-size);color:var(--muted)}
 .easy-settings-people h3{margin:0 0 8px}
@@ -2726,7 +2726,7 @@ button { display: inline-block; width: auto; }
 /* Data destinations share one grouped list instead of stacked oversized cards. */
 #journal-data-panel #journal-week-report,
 #journal-data-panel #ep-body-summary,
-#journal-data-panel #journal-open-history {
+#journal-data-panel .journal-open-history {
   border: 0;
   border-bottom: 1px solid var(--ep-list-line);
   border-radius: 0;
@@ -5353,28 +5353,38 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
         ySurface.style.transform = `translateY(${Math.max(0, Math.round(dy * 0.72))}px)`;
       }
     });
+    // A released drag that does not commit must glide home; snapping back reads as a jump.
+    const glideHome = (el, should, from) => {
+      el.style.transition = '';
+      const animate = window.EasyInteraction?.animate;
+      if (!should || !from || from === 'none' || !animate || window.EasyInteraction?.reduced?.()) { el.style.transform = ''; return; }
+      // Keep the released offset until the animation really starts, so no frame rests at zero.
+      el.style.transform = from;
+      const animation = animate(el, [{ transform: from }, { transform: 'none' }], 180);
+      const clear = () => { if (el.style.transform === from) el.style.transform = ''; };
+      if (animation?.finished) animation.finished.then(clear, clear); else clear();
+    };
     const finishSwipe = event => {
       if (!swipe || event.pointerId !== swipe.id) return;
-      const { dx, dy, locked } = swipe;
+      const { dx, dy, locked, startTarget } = swipe;
       swipe = null;
-      surface.style.transition = '';
-      surface.style.transform = '';
-      surface.style.userSelect = '';
-      ySurface.style.transition = '';
-      ySurface.style.transform = '';
-      if (!locked || event.type==='pointercancel') return;
+      const cancelled = !locked || event.type === 'pointercancel';
       // The callback may activate a control through the same click path; suppress only the browser's own
       // follow-up click from this touch, never the navigation this gesture just decided.
       const threshold = Math.min(72, Math.max(40, target.clientWidth * 0.16));
       const verticalThreshold = Math.min(88, Math.max(52, ySurface.clientHeight * 0.2));
+      const commitX = !cancelled && locked === 'x' && (!canHorizontal || canHorizontal(dx)) && (dx <= -threshold || dx >= threshold);
+      const commitY = !cancelled && locked === 'y' && dy >= verticalThreshold && (!canVertical || canVertical(dy, startTarget));
+      // Read the released offset before the vertical surface is reset: it is the same element here.
+      const released = surface.style.transform;
+      surface.style.userSelect = '';
+      ySurface.style.transition = '';
+      ySurface.style.transform = '';
+      glideHome(surface, locked === 'x' && !commitX, released);
+      if (cancelled) return;
       const suppress=()=>{suppressClick = true;setTimeout(() => { suppressClick = false; }, 60);};
-      if (locked === 'x') {
-        if(canHorizontal&&!canHorizontal(dx))return;
-        if (dx <= -threshold) { onHorizontal(1); suppress(); }
-        else if (dx >= threshold) { onHorizontal(-1); suppress(); }
-      } else if (locked === 'y') {
-        if (dy >= verticalThreshold) { onVertical(); suppress(); }
-      }
+      if (commitX) { onHorizontal(dx <= -threshold ? 1 : -1); suppress(); }
+      else if (commitY) { onVertical(); suppress(); }
     };
     window.addEventListener('pointerup', finishSwipe);
     window.addEventListener('pointercancel', finishSwipe);
@@ -13345,18 +13355,25 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
   }
   // One entry animation that starts from the offset the surface already shows. The release of a drag
   // keeps the dragged position, so the new pane continues the same movement instead of jumping to the
-  // opposite side; a tap starts from the small entry shift. The start state is written before the first
-  // paint, so a pane that needs a long layout pass cannot land its first frame in mid-animation.
+  // opposite side; a tap starts from the small entry shift and fades in as it arrives. The page heading
+  // travels with the content, so a page change reads as one movement instead of a title that flips
+  // while the body slides. The start state is written before the first paint, so a pane that needs a
+  // long layout pass cannot land its first frame in mid-animation.
+  const heading=document.querySelector('.easy-page-heading');
   let slideToken=0;
-  function slide(from){
+  function slide(from,isTap){
     if(!from||!window.EasyInteraction||window.EasyInteraction.reduced?.())return;
     const token=++slideToken;
-    journal.style.transform='translateX('+from+'px)';
-    const settle=()=>{if(token===slideToken)journal.style.transform='';};
+    const targets=[journal,heading].filter(Boolean);
+    const start=isTap?{transform:'translateX('+from+'px)',opacity:.6}:{transform:'translateX('+from+'px)'};
+    const end=isTap?{transform:'none',opacity:1}:{transform:'none'};
+    for(const el of targets){el.style.transform=start.transform;if(isTap)el.style.opacity=start.opacity;}
+    const settle=()=>{if(token===slideToken)for(const el of targets){el.style.transform='';el.style.opacity='';}};
     requestAnimationFrame(()=>{
       if(token!==slideToken)return;
-      const animation=window.EasyInteraction.animate(journal,[{transform:'translateX('+from+'px)'},{transform:'none'}],navigationDuration());
-      if(animation?.finished)animation.finished.then(settle,settle);else settle();
+      let last=null;
+      for(const el of targets)last=window.EasyInteraction.animate(el,[start,end],navigationDuration());
+      if(last?.finished)last.finished.then(settle,settle);else settle();
     });
   }
   // Taps and swipes share this path: the page changes once, and only an actual page change animates.
@@ -13368,7 +13385,8 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     try{activate();}finally{committing--;}
     const after=pageIndex();
     if(committing||after<0||after===before)return;
-    slide(from??(after>before?NAV_SHIFT:-NAV_SHIFT));
+    const isTap=from===undefined;
+    slide(from??(after>before?NAV_SHIFT:-NAV_SHIFT),isTap);
   }
   // The drag distance of the gesture that just committed, so the release continues the same single movement.
   let drag=null;
@@ -15247,6 +15265,9 @@ const femaleBackPaths = [
     const known=rows.filter(item=>item?.recovery!=null).length;
     $('easy-recovery-summary').textContent=attention?[rest?rest+' 个需要休息':'',recovering?recovering+' 个恢复中':''].filter(Boolean).join(' · '):known?'肌群状态平稳':'暂无近期训练，恢复状态会在记录后出现';
     list.hidden=attention===0;
+    // An empty body map is noise; the summary already says there is nothing to show yet.
+    const mapWrap=document.querySelector('#easy-recovery-dialog .easy-recovery-map-wrap');
+    if(mapWrap)mapWrap.hidden=known===0;
     for(const item of rows){
       const button=document.createElement('button');
       button.type='button';button.className='easy-recovery-row';button.dataset.muscle=item.id;

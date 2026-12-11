@@ -24,7 +24,10 @@
   ],
   "list-title": [
     ".plan-move-label strong",
-    ".plan-move-info strong"
+    ".plan-move-info strong",
+    ".ep-row-label",
+    ".ep-field-row label",
+    ".journal-open-history strong"
   ],
   "body": [
     ".details-cue",
