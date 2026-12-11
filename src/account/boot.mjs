@@ -5,7 +5,7 @@
 // production cutover is approved.
 const fail=code=>Object.assign(new Error(code),{code});
 
-export const ACCOUNT_STATES=Object.freeze({DISABLED:'disabled',ANONYMOUS:'anonymous',RESTORING:'restoring',AUTHENTICATED:'authenticated',UNVERIFIED:'unverified'});
+export const ACCOUNT_STATES=Object.freeze({DISABLED:'disabled',ANONYMOUS:'anonymous',RESTORING:'restoring',SWITCHING:'switching',AUTHENTICATED:'authenticated',UNVERIFIED:'unverified'});
 
 export function accountGateEnabled({search='',storage}={}){
   if(typeof search==='string'){
@@ -21,6 +21,7 @@ export function createAccountSession({service,storage,registry,createScope,prefi
 
   const assertCurrent=started=>{if(started!==epoch)throw fail('STALE_RESULT');};
   const dropScope=()=>{if(scope){try{scope.freeze();}catch{}scope=null;}};
+  const lock=next=>{dropScope();account=null;state=next;};
 
   return Object.freeze({
     get state(){return state;},
@@ -56,12 +57,13 @@ export function createAccountSession({service,storage,registry,createScope,prefi
     // The previous scope is frozen and the session fails closed to anonymous if the
     // target credentials are rejected, so no stale scope can survive the attempt.
     async switchTo({phone,password}={}){
-      if(state!==ACCOUNT_STATES.AUTHENTICATED)throw fail('NOT_AUTHENTICATED');
+      if(state!==ACCOUNT_STATES.AUTHENTICATED&&state!==ACCOUNT_STATES.SWITCHING)throw fail('NOT_AUTHENTICATED');
       if(typeof phone!=='string'||!phone||typeof password!=='string'||!password)throw fail('REAUTH_REQUIRED');
       const started=++epoch;
+      lock(ACCOUNT_STATES.SWITCHING);
       let result;
       try{result=await service.login(phone,password);}
-      catch(error){dropScope();account=null;state=ACCOUNT_STATES.ANONYMOUS;throw error;}
+      catch(error){assertCurrent(started);lock(ACCOUNT_STATES.ANONYMOUS);throw error;}
       assertCurrent(started);
       dropScope();
       account=result;
@@ -76,10 +78,16 @@ export function createAccountSession({service,storage,registry,createScope,prefi
     // Any async work must present the epoch it started with.
     guard(started){return ()=>assertCurrent(started);},
     currentEpoch:()=>epoch,
+    invalidate(){
+      if(state===ACCOUNT_STATES.ANONYMOUS)return;
+      epoch++;
+      lock(ACCOUNT_STATES.ANONYMOUS);
+    },
     async logout({hasUnsyncedChanges=()=>false}={}){
       if(state===ACCOUNT_STATES.AUTHENTICATED&&hasUnsyncedChanges())throw fail('UNSYNCED_CHANGES');
       epoch++;
-      try{await service.logout();}finally{dropScope();account=null;state=ACCOUNT_STATES.ANONYMOUS;}
+      lock(ACCOUNT_STATES.ANONYMOUS);
+      await service.logout();
       return {state};
     },
   });

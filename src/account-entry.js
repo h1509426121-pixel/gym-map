@@ -81,18 +81,25 @@ function start(){
   const homeState=$('easy-account-state');
   const say=(message,error=false)=>{ui.status.textContent=message;ui.status.dataset.state=message?(error?'error':'success'):'';};
   const sayCard=(message,error=false)=>{card.status.textContent=message;card.status.hidden=!message;card.status.dataset.state=error?'error':'success';};
-  const live=()=>({authenticated:session.state===ACCOUNT_STATES.AUTHENTICATED,account:session.account});
+  const live=()=>({authenticated:session.state===ACCOUNT_STATES.AUTHENTICATED&&!session.account?.must_change_password,account:session.account});
 
   // Minimal interface for other business modules (health and future views).
   // It reuses this verified session: no second sign-in, no client-supplied owner.
   const accessListeners=new Set();
-  const accessState=()=>({owner:session.state===ACCOUNT_STATES.AUTHENTICATED?(session.account?.user_id??null):null,state:session.state,epoch:session.epoch});
+  let tokenOwner=null,tokenExpiresAt=null;
+  const accessState=()=>{
+    const {authenticated:verified}=live();
+    const owner=verified?(session.account?.user_id?.toLowerCase()??null):null;
+    return {owner,profileId:owner?(session.account.legacy_profile_id||owner):null,
+      state:session.state,epoch:session.epoch,expiresAt:owner&&owner===tokenOwner?tokenExpiresAt:null};
+  };
   let lastAccess='';
   const publishAccess=()=>{
-    const next=accessState(),signature=next.owner+'|'+next.state;
+    const next=accessState(),signature=JSON.stringify(next);
     if(signature===lastAccess)return;
     lastAccess=signature;
     for(const listener of accessListeners){try{listener(next);}catch{}}
+    window.dispatchEvent(new Event('easy-account-access-change'));
   };
   const dateKey=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)?value:null;
   window.EasyAccountAccess=Object.freeze({
@@ -102,14 +109,13 @@ function start(){
       accessListeners.add(listener);
       return ()=>accessListeners.delete(listener);
     },
-    async readHealth(params={}){
+    async readHealth(params={},signal){
       const started=accessState();
       if(!started.owner)throw new Error('请先登录账户');
       const from=dateKey(params.p_from),to=dateKey(params.p_to),limit=params.p_limit;
       if(!from||!to)throw new Error('健康数据日期格式不正确');
       if(!Number.isInteger(limit)||limit<1||limit>500)throw new Error('健康数据读取条数不正确');
-      const {data,error}=await client.rpc('easy_v2_health_read',{p_from:from,p_to:to,p_limit:limit});
-      if(error)throw Object.assign(new Error(error.message||'健康数据读取失败'),{code:error.code});
+      const data=await transport(started.owner,'easy_v2_health_read',{p_from:from,p_to:to,p_limit:limit},signal);
       const after=accessState();
       if(after.owner!==started.owner||after.epoch!==started.epoch)throw new Error('账户已变化，本次健康读取已取消');
       return data;
@@ -225,18 +231,21 @@ function start(){
   }
   // Restore may only auto-open the page when the user has not chosen local mode.
   function promptLoginWhenAnonymous(){
-    if(session.state===ACCOUNT_STATES.AUTHENTICATED)return;
+    if(live().authenticated)return;
     if(skipped||readLocalMode())return;
     // An unverified session is a network problem, not a signed-out device.
     if(session.state===ACCOUNT_STATES.UNVERIFIED){sayCard('暂时无法确认登录状态，本机记录不受影响。',true);return;}
     openLogin('login');
+    if(session.account?.must_change_password&&!session.account.activation_expired)showActivation();
   }
 
   async function submitLogin(phone,password){
     setFormBusy(true,switching?'切换中…':'登录中…');
     const target=switching;
     try{
-      const result=target?await session.switchTo({phone,password}):await session.login(phone,password);
+      const pending=target?session.switchTo({phone,password}):session.login(phone,password);
+      render();
+      const result=await pending;
       ui.password.value='';
       skipped=false;writeLocalMode(false);
       if(result.account?.must_change_password===true){
@@ -296,14 +305,22 @@ function start(){
   });
   card.out.addEventListener('click',()=>run(async()=>{
     // The verified session and view close; local records stay untouched.
-    await session.logout({hasUnsyncedChanges});
+    const pending=session.logout({hasUnsyncedChanges});
+    render();
+    await pending;
     skipped=true;writeLocalMode(true);
     sayCard('已退出登录，本机记录仍然保留。');
   }));
-  service.subscribe(()=>render());
+  service.subscribe((event,owner,expiresAt)=>{
+    tokenOwner=owner?.toLowerCase()??null;
+    tokenExpiresAt=Number.isFinite(expiresAt)?expiresAt*1000:null;
+    if(event==='SIGNED_OUT'||(event==='SIGNED_IN'&&session.account&&session.account.user_id.toLowerCase()!==tokenOwner))
+      session.invalidate();
+    render();
+  });
   // A rejected token must not leave the private view open on a dead session.
   window.addEventListener('easy-account-session-invalid',()=>{
-    void run(()=>session.logout({hasUnsyncedChanges:()=>false}))
+    void run(async()=>{const pending=session.logout({hasUnsyncedChanges:()=>false});render();await pending;})
       .then(()=>{sayCard('登录已失效，请重新登录。',true);openLogin('login');say('登录已失效，请重新登录。',true);});
   });
 

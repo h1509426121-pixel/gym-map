@@ -7,8 +7,10 @@ import xiaomi_sync_bridge as bridge
 
 
 class FakeRecord:
-    def __init__(self, epoch_s):
+    def __init__(self, epoch_s, weight_kg=None, bmi=None):
         self.epoch_s = epoch_s
+        self.weight_kg = weight_kg
+        self.bmi = bmi
 
 
 class FakeResult:
@@ -48,13 +50,13 @@ class RawMatching(unittest.TestCase):
         self.assertEqual(len(body), 3)
         self.assertEqual([r["measured_at"] for r in body], [100, 200, 300])
         self.assertEqual([r["body_fat_pct"] for r in body], [18.0, 19.0, 20.0])
-        self.assertEqual([r["skeletal_muscle_kg"] for r in body], [30.0, 30.5, 31.0])
+        self.assertEqual([r["skeletal_muscle_mass_kg"] for r in body], [30.0, 30.5, 31.0])
         self.assertEqual([r["muscle_mass_kg"] for r in body], [54.0, 55.0, 56.0])
         self.assertEqual([r["muscle_rate_pct"] for r in body], [75.0, 76.0, 77.0])
         self.assertEqual([r["bmi"] for r in body], [21.0, 21.5, 22.0])
 
     def test_record_without_matching_raw_keeps_unknown_values(self):
-        records = [FakeRecord(999)]
+        records = [FakeRecord(999, weight_kg=72.0, bmi=22.0), FakeRecord(1000)]
 
         class Client:
             def weight(self, a, b):
@@ -71,18 +73,21 @@ class RawMatching(unittest.TestCase):
         finally:
             bridge._client = original
 
+        self.assertEqual(len(data["body"]), 1, "a record with no valid weight must not be imported")
         row = data["body"][0]
+        self.assertEqual(row["measured_at"], 999)
+        self.assertEqual(row["weight_kg"], 72.0)
+        self.assertEqual(row["bmi"], 22.0)
         self.assertIsNone(row["body_fat_pct"])
-        self.assertIsNone(row["skeletal_muscle_kg"])
+        self.assertIsNone(row["skeletal_muscle_mass_kg"])
         self.assertIsNone(row["muscle_mass_kg"])
         self.assertIsNone(row["muscle_rate_pct"])
 
     def test_muscle_fields_stay_distinct(self):
         keys = set(bridge.BODY_FIELDS.values())
-        self.assertIn("skeletal_muscle_kg", keys)
+        self.assertIn("skeletal_muscle_mass_kg", keys)
         self.assertIn("muscle_mass_kg", keys)
         self.assertIn("muscle_rate_pct", keys)
-        self.assertEqual(len({"skeletal_muscle_kg", "muscle_mass_kg", "muscle_rate_pct"}), 3)
 
 
 if __name__ == "__main__":

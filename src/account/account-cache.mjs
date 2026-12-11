@@ -33,9 +33,10 @@ export function createPinnedAccountTransport({url,publishableKey,auth,fetcher=fe
   const origin=new URL(url);
   if(origin.protocol!=='https:'||origin.username||origin.password||origin.pathname!=='/'||origin.search||origin.hash)throw fail('INVALID_API_ORIGIN');
   if(typeof publishableKey!=='string'||!publishableKey)throw fail('INVALID_API_KEY');
-  return async function transport(owner,method,args){
+  return async function transport(owner,method,args,signal){
     owner=assertOwner(owner);
-    if(!['easy_v2_pull','easy_v2_push'].includes(method))throw fail('INVALID_METHOD');
+    if(!['easy_v2_pull','easy_v2_push','easy_v2_health_read'].includes(method))throw fail('INVALID_METHOD');
+    signal?.throwIfAborted();
     const sessionResult=await auth.getSession();
     if(sessionResult.error)throw sessionResult.error;
     const session=sessionResult.data?.session;
@@ -44,7 +45,8 @@ export function createPinnedAccountTransport({url,publishableKey,auth,fetcher=fe
     const identity=await auth.getUser(token);
     if(identity.error||identity.data?.user?.id?.toLowerCase()!==owner)throw fail('SESSION_CHANGED');
     const response=await fetcher(new URL('/rest/v1/rpc/'+method,origin),{
-      method:'POST',headers:{apikey:publishableKey,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(args),cache:'no-store',signal:AbortSignal.timeout(20000)
+      method:'POST',headers:{apikey:publishableKey,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(args),cache:'no-store',
+      signal:signal?AbortSignal.any([signal,AbortSignal.timeout(20000)]):AbortSignal.timeout(20000)
     });
     if(!response.ok){let code='SYNC_FAILED';try{const e=await response.json();if(e.code==='40001')code='SYNC_CONFLICT';else if(String(e.message??'').includes('CURSOR_RESET_REQUIRED'))code='CURSOR_RESET_REQUIRED';else if(response.status===401||response.status===403)code='SESSION_REQUIRED';}catch{}throw fail(code);}
     const result=await response.json();
