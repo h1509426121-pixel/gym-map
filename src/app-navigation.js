@@ -82,7 +82,7 @@
   const PAGE_ORDER=['view-recovery','easy-training-today','view-plan','view-data'];
   // Surfaces that own their own horizontal gesture, plus the navigation bars themselves. The week-plan
   // card pages its own dates; the header and the rest of the page stay a wide global navigation area.
-  const LOCAL_GESTURES='#map,.journal-calendar,.journal-history-day,.journal-card-head,.health-date-line,.journal-trend-content,.measure-chart,.plan-day-card,input,textarea,select,[contenteditable="true"]';
+  const LOCAL_GESTURES='#map,.details-heading,.details-sheet,.journal-calendar,.journal-history-day,.journal-card-head,.health-date-line,.journal-trend-content,.measure-chart,.plan-day-card,input,textarea,select,[contenteditable="true"]';
   const NAV_BARS='.view-switch,.easy-training-tabs,.easy-header-actions';
   function pageIndex(){
     const nav=currentNavigation();
