@@ -929,7 +929,7 @@
       const sleep=allowed?healthData.daily.find(x=>x.sleepMin>0):null,heart=allowed?healthData.daily.find(x=>x.restingHr!=null):null;
       const showDevice=sleep||heart||Object.values(latest).some(hit=>hit.source==='device');
       source.textContent=showDevice?[
-        navigator.onLine===false?'离线缓存':healthFeedback.includes('失败')?'上次缓存':'',
+        navigator.onLine===false?'离线缓存':status.state==='failed'?'上次缓存':'',
         healthData.lastSyncAt?'更新 '+healthTimeLabel(healthData.lastSyncAt):'',
       ].filter(Boolean).join(' · '):'';
       source.hidden=!source.textContent;
