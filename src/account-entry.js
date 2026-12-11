@@ -82,36 +82,39 @@ function mountSyncConflictApi(getCache){
   });
   return facade;
 }
-// First launch without the account gate: the same standalone login page, an honest closed door
-// for sign-in and a remembered local-mode choice. It never fakes a session or a registration.
-function startLocalEntry(){
-  const loginDialog=$('easy-login-dialog');
-  if(!loginDialog)return;
-  const ui=mountLogin(loginDialog);
-  const readLocalMode=()=>{try{return localStorage.getItem('easy-pro-account-local-mode')==='1';}catch{return false;}};
-  const writeLocalMode=on=>{try{if(on)localStorage.setItem('easy-pro-account-local-mode','1');else localStorage.removeItem('easy-pro-account-local-mode');}catch{}};
-  const say=(message,error=false)=>{ui.status.textContent=message;ui.status.dataset.state=message?(error?'error':'success'):'';};
-  const note=loginDialog.querySelector('.easy-login-note');
-  if(note)note.textContent='本机模式的数据只保存在这台设备。';
-  ui.local.textContent='继续本机使用';
-  ui.form.addEventListener('submit',event=>{event.preventDefault();say('账户登录尚未开放，请继续本机使用。',true);});
-  ui.local.addEventListener('click',()=>{writeLocalMode(true);say('');if(loginDialog.open)loginDialog.close();});
-  // The first launch asks for a deliberate choice; the page behind stays unreachable by accident.
-  loginDialog.addEventListener('cancel',event=>event.preventDefault());
-  if(readLocalMode())return;
-  if(!loginDialog.open)loginDialog.showModal();
-  // A neutral notice, not a success state: sign-in is simply not open yet.
-  ui.status.textContent='账户登录尚未开放，可继续本机使用。';ui.status.dataset.state='';
-  window.EasyViewport?.schedule();
+// The account feature itself can be turned off on this device. Turning it off
+// keeps every record where it is; the app simply stops offering accounts.
+function mountAccountModeSwitch(host,gate){
+  const card=el('section',{className:'journal-card ep-account-card'});card.id='easy-account-mode-card';
+  const list=el('div',{className:'ep-list'});
+  const row=el('button',{type:'button',className:'ep-row'},gate?'停用账户功能':'启用账户功能');
+  row.id='easy-account-mode-toggle';row.dataset.accountMode=gate?'off':'on';
+  row.insertAdjacentHTML('beforeend','<span class="ep-row-chevron">'+((window.EasyIcons?.markup('chevron-right','detail'))??'')+'</span>');
+  const status=el('p',{className:'ep-account-status journal-history-meta'});status.setAttribute('role','status');status.hidden=true;
+  list.append(row);card.append(list,status);host.append(card);
+  row.addEventListener('click',()=>{
+    if(!window.EasyInteraction?.confirm)return;
+    void window.EasyInteraction.confirm(gate?'停用后本机记录保持不变，但不再提供登录、云同步与账户隔离。确定停用账户功能？':'启用账户功能后需要登录账户或选择在本机使用。确定启用？').then(ok=>{
+      if(!ok)return;
+      try{if(gate)localStorage.setItem('easy-pro-account-opt-in','0');else localStorage.removeItem('easy-pro-account-opt-in');}catch{}
+      const url=new URL(location.href);url.searchParams.delete('epaccount');location.replace(url.href);
+    });
+  });
+  return {card,row,status};
 }
 
 function start(){
-  if(!accountGateEnabled({search:location.search,storage:localStorage})){startLocalEntry();return;}
-  const upgradePilot=new URLSearchParams(location.search).get('epupgrade')==='1';
+  const gate=accountGateEnabled({search:location.search,storage:localStorage});
+  const scope=window.EasyAccountScope;
   const settingsDialog=$('easy-settings-dialog');
   const host=settingsDialog?.querySelector('#easy-settings-account-host')??settingsDialog?.querySelector('#easy-settings-scroll');
   const loginDialog=$('easy-login-dialog');
-  if(!host||!loginDialog)return;
+  // Without a settings host or a login page the account feature cannot be
+  // offered, so the app must never stay locked behind a transition.
+  if(!host||!loginDialog){scope?.setPhase('local');return;}
+  mountAccountModeSwitch(host,gate);
+  if(!gate){scope?.setPhase('local');return;}
+  const upgradePilot=new URLSearchParams(location.search).get('epupgrade')==='1';
   const note=$('easy-account-note');if(note)note.hidden=true;
   const ui=mountLogin(loginDialog),card=mountAccountCard(host);
   const client=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
@@ -195,6 +198,24 @@ function start(){
     if(homeState)homeState.textContent=authenticated?(account?.role==='owner'?'已登录 · 所有者':'已登录'):'本机使用';
     if(note)note.hidden=authenticated;
     if(authenticated&&card.status.dataset.state==='error'){card.status.hidden=true;}
+    if(authenticated)reportLegacyGap(account);
+  }
+  // Legacy records stay isolated until the server confirms the claim. Never hide
+  // that silently: say where the records are and how to see them again.
+  function reportLegacyGap(account){
+    if(!card.status.hidden&&card.status.dataset.state==='error')return;
+    try{
+      const legacyKey=storageRegistry.training;
+      const scopedKey=window.EasyAccountScope.keyFor(account.user_id,legacyKey);
+      const legacy=JSON.parse(localStorage.getItem(legacyKey)||'null');
+      const own=JSON.parse(localStorage.getItem(scopedKey)||'null');
+      const legacyCount=Array.isArray(legacy?.sets)?legacy.sets.length:0;
+      const ownCount=Array.isArray(own?.sets)?own.sets.length:0;
+      if(legacyCount>0&&ownCount===0){
+        card.status.textContent='本机旧记录尚未迁入此账户（需管理员完成档案认领）。原记录仍保存在本机，退出登录后可在本机模式查看。';
+        card.status.hidden=false;card.status.dataset.state='';
+      }
+    }catch{}
   }
   const render=()=>{
     const {authenticated,account}=live();
@@ -209,9 +230,14 @@ function start(){
           localStorage.setItem(window.EasyAccountScope.keyFor(account.user_id,storageRegistry.selectedTrainee),account.legacy_profile_id);
       }catch{}
       window.EasyAccountScope.setOwner(account.user_id);void scope;
+      window.EasyAccountScope.setPhase('account');
     }else{
       closeCache();
       window.EasyAccountScope.setOwner(null);
+      // A definite sign-out returns to local mode. An unverified session, a
+      // pending activation or an in-flight switch keeps private data locked.
+      const state=session.state;
+      window.EasyAccountScope.setPhase(state===ACCOUNT_STATES.ANONYMOUS||state===ACCOUNT_STATES.DISABLED?'local':'locked');
     }
     renderAccount();
     publishAccess();

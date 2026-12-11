@@ -143,10 +143,12 @@
     return data;
   }
 
-  // Account mode: without a verified owner no private business data may be read.
-  // Outside account mode the legacy shared keys stay readable.
+  // Account phases: 'locked' (transition in flight) may not read or write any
+  // private business data; 'account' is a verified owner; 'local' keeps the
+  // historical shared keys and behaviour.
   const accountMode = () => Boolean(window.EasyAccountScope?.enabled);
-  const accountLocked = () => accountMode() && !window.EasyAccountScope.owner;
+  const accountLocked = () => Boolean(window.EasyAccountScope?.locked);
+  const accountActive = () => Boolean(window.EasyAccountScope?.account);
   const manualHealthId = (profile,part,day) => `manual:${part}:${profile}${part==='day'?':'+day:''}`;
   const manualHealthProfileAllowed = id => {
     const account=window.EasyAccountAccess?.current();
@@ -729,12 +731,12 @@
     let residentIds=[],recentPeople=[];try{const saved=readConvenience()['recent-people'];if(Array.isArray(saved))recentPeople=saved.filter(v=>typeof v==='string').slice(0,30);}catch{}
     // One account is one person: account mode never offers switching or managing other profiles.
     function refreshAccountPeopleGate(){
-      const locked=accountMode();
+      const locked=accountActive();
       for(const id of ['journal-manage-profiles','easy-settings-people-open','easy-settings-people-manage']){const target=document.getElementById(id);if(target)target.hidden=locked;}
     }
     window.addEventListener('easy-account-access-change',refreshAccountPeopleGate);
     refreshAccountPeopleGate();
-    function showPeople(){if(accountMode()||savingSet||savingSport||pendingCount)return;renderPeopleList();if(!peopleDialog.open)peopleDialog.showModal();}
+    function showPeople(){if(accountActive()||savingSet||savingSport||pendingCount)return;renderPeopleList();if(!peopleDialog.open)peopleDialog.showModal();}
     function renderPeopleList(){
       const list=get('person-list');list.replaceChildren();
       const profiles=activeProfiles();
@@ -1511,7 +1513,7 @@
     });
 
     get('manage-profiles').addEventListener('click', () => {
-      if(accountMode())return;
+      if(accountActive())return;
       changeProfileForm();
       renderProfileManager();
       feedback('', false, get('profile-feedback'));
@@ -1529,7 +1531,7 @@
       const owns=x=>chosen.has(x?.profileId);
       const ops=new Map(),addOp=op=>ops.set(`${op.kind}:${op.item_id}`,op);
       const deleteHealth=next=>{
-        if(!accountMode())return;
+        if(!accountActive())return;
         const healthOps=[];
         for(const {payload} of Object.values(next._manualHealth??{})){
           if(owns(payload)&&payload.value!==null)writeManualHealth(next,payload.profileId,payload.part,payload.day,null,healthOps);
@@ -2134,9 +2136,9 @@
     function readSyncQueue(source=readData(aliases)){
       const q=source._syncOutbox??{};
       if(!q||typeof q!=='object'||Array.isArray(q))throw new JournalError('本地同步队列格式异常。');
-      return accountMode()?{...q}:{...readLegacyQueue(),...q};
+      return accountActive()?{...q}:{...readLegacyQueue(),...q};
     }
-    const queueCount=()=>{try{return Object.keys(readSyncQueue()).length+(accountMode()&&!accountLocked()?Object.keys(readLegacyQueue()).length:0);}catch{return -1;}};
+    const queueCount=()=>{try{return Object.keys(readSyncQueue()).length+(accountActive()?Object.keys(readLegacyQueue()).length:0);}catch{return -1;}};
     function commitLocal(next,ops=[],queue=readSyncQueue(next)){
       const q={...queue};
       for(const op of ops)q[`${op.kind}:${op.item_id}`]={...op,ver:newId()};
@@ -2214,7 +2216,7 @@
       for (const item of remoteItems) {
         const key = `${item.kind}:${item.item_id}`;
         if (skipKeys.has(key)) continue;
-        if(accountMode()&&item.kind==='health'&&item.item_id.startsWith('manual:')){
+        if(accountActive()&&item.kind==='health'&&item.item_id.startsWith('manual:')){
           const records=target._manualHealth??={};
           if((records[item.item_id]?.seq??-1)>=item.seq)continue;
           if(item.deleted){
@@ -2493,8 +2495,10 @@
     }
 
     // Account mode has no shared-room fallback: the account transport is required.
-    function sharedRpcForbidden(){return accountMode();}
+    function sharedRpcForbidden(){return accountActive();}
     async function performSync(interactive){
+      // A transition in flight must not touch any cloud space or private key.
+      if(accountLocked()){syncState='idle';syncErrors=[];updateSyncUi();return;}
       if(sharedRpcForbidden()){
         if(!window.EasyAccountScope?.owner){syncState='error';syncErrors=['请先登录账户，本机私人记录已锁定'];updateSyncUi();return;}
         const started=window.EasyAccountScope.epoch;
@@ -2694,6 +2698,7 @@
         const current=Array.isArray(saved)?saved.filter(x=>x&&typeof x==='object'&&Object.hasOwn(allowed,x.muscleId)&&['sore','reset'].includes(x.type)&&Number.isFinite(x.timestamp)):[];
         return writeConvenience(key,[...current,{muscleId,type,timestamp:Date.now()}].slice(-120));
       },
+      syncNow(options){return syncNow(options);},
       trashList(){return (Array.isArray(data._localTrash)?data._localTrash:[]).filter(x=>x&&(x.set||x.sport||x.body)&&Number.isFinite(x.deletedAt)&&Date.now()-x.deletedAt<30*86400000).map(x=>{const person=data.profiles.find(p=>p.id===(x.set?.profileId??x.sport?.profileId??x.body?.profileId))?.name||'未找到人员';if(x.sport)return{id:x.id,kind:'sport',day:x.sport.day,person,summary:(x.sport.sportName||'其它运动')+' · '+(x.sport.durationMinutes??'—')+' 分钟',deletedAt:x.deletedAt};if(x.body)return{id:x.id,kind:'body',day:x.body.day,person,summary:'身体记录'+(x.body.weight!=null?' · '+x.body.weight+' kg':''),deletedAt:x.deletedAt};return{id:x.id,kind:'set',day:x.set.day,person,summary:(x.set.movementName||movement(x.set.movementId)?.name||'训练组')+' · '+(x.set.weight??'—')+' kg × '+(x.set.reps??'—'),deletedAt:x.deletedAt};}).reverse();},
       async restoreTrash(id){let ops=[];const ok=await persist(next=>{ops=[];const entries=Array.isArray(next._localTrash)?next._localTrash:[];const entry=entries.find(x=>x.id===id);if(!entry||Date.now()-entry.deletedAt>=30*86400000)throw new JournalError('该记录已恢复或超过保留期');if(entry.sport){const s=entry.sport;if(!activeProfiles(next).some(p=>p.id===s.profileId))throw new JournalError('原训练人不可用，请先恢复人员档案');if(next.sports.some(x=>x.id===s.id))throw new JournalError('原运动记录已经存在，不重复恢复');const restored={...s,id:newId(),updatedAt:newId()};next.sports.push(restored);ops=[GymRecordCore.sportOperation(restored)];}else if(entry.body){const b=entry.body;if(!activeProfiles(next).some(p=>p.id===b.profileId))throw new JournalError('原训练人不可用，请先恢复人员档案');if(next.bodyStats.some(x=>x.profileId===b.profileId&&x.day===b.day))throw new JournalError('当天身体记录已经存在，不覆盖现有记录');const restored={...b,updatedAt:newId()};next.bodyStats.push(restored);ops=[GymRecordCore.bodyOperation(restored)];}else{const s=entry.set;if(!activeProfiles(next).some(p=>p.id===s.profileId))throw new JournalError('原训练人不可用，请先恢复人员档案');if(next.sets.some(x=>x.id===s.id))throw new JournalError('原训练组已经存在，不重复恢复');if(!movement(s.movementId))throw new JournalError('原训练动作不可用，请先核对动作');const restored={...s,id:newId(),updatedAt:newId()};next.sets.push(restored);ops=[GymRecordCore.setOperation(restored)];}next._localTrash=entries.filter(x=>x.id!==id);},controls.feedback,()=>ops);if(ok)render();return ok;},
       resumeSwitch(ctx){
@@ -2853,6 +2858,7 @@
     recoverySnapshot(){return journal?.recoverySnapshot()??null;},
     recoveryCalibrations(){return journal?.recoveryCalibrations()??[];},
     saveRecoveryCalibration(muscleId,type){return journal?.saveRecoveryCalibration(muscleId,type)??false;},
+    syncNow(options){return journal?.syncNow?.(options)??Promise.resolve();},
     trashList(){return journal?.trashList()??[];},
     restoreTrash(id){return journal?.restoreTrash(id)??Promise.resolve(false);},
     captureUpdateState(){return journal?.captureUpdateState();},

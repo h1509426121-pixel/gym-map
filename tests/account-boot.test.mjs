@@ -18,13 +18,15 @@ function fixture({restore,login,logout}={}){
   const session=createAccountSession({service,storage,registry,createScope:createAccountScopedStorage});
   return {m,storage,session};
 }
-test('account entry is opt-in and never enabled by default',()=>{
-  assert.equal(accountGateEnabled({}),false);
-  assert.equal(accountGateEnabled({search:'?x=1'}),false);
+test('accounts are on by default and only an explicit opt-out disables them',()=>{
+  assert.equal(accountGateEnabled({}),true);
+  assert.equal(accountGateEnabled({search:'?x=1'}),true);
   assert.equal(accountGateEnabled({search:'?epaccount=0'}),false);
   assert.equal(accountGateEnabled({search:'?epaccount=1'}),true);
   assert.equal(accountGateEnabled({storage:{getItem:()=>'1'}}),true);
-  assert.equal(accountGateEnabled({storage:{getItem:()=>{throw new Error('blocked');}}}),false);
+  assert.equal(accountGateEnabled({storage:{getItem:()=>'0'}}),false);
+  // An unreadable preference must not silently drop the account feature.
+  assert.equal(accountGateEnabled({storage:{getItem:()=>{throw new Error('blocked');}}}),true);
 });
 test('no session stays anonymous and exposes no scope',async()=>{
   const {session}=fixture();

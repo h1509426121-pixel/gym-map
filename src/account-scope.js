@@ -1,13 +1,17 @@
 (() => {
   // Account scope resolution for local business storage.
-  // With no active account every key resolves to its historical name, so the
-  // existing app behaves byte-identically. With an account, business keys move
-  // into an owner namespace; device preferences stay global.
+  // Three explicit phases replace the old "enabled but nobody signed in" state:
+  //   local   - no account is active; every key resolves to its historical name
+  //             and the legacy app behaves exactly as before.
+  //   locked  - an account transition is in flight (restore, switch, sign-out).
+  //             No private business data may be read or written.
+  //   account - a verified owner is active; business keys live in its namespace
+  //             and device preferences stay global.
   const DEVICE = new Set(['easy-pro-theme', 'easy-pro-haptic', 'easy-pro-delight']);
   const PREFIX = 'easy-pro-account-scope:';
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  // Account mode is opt-in. With the flag closed, the legacy app must behave
-  // exactly as before, including reading the historical shared storage keys.
+  // Accounts are the default. A device may still opt out explicitly, and the
+  // legacy query switches keep working for old clients and diagnostics.
   const enabled = (() => {
     try {
       if (typeof location !== 'undefined') {
@@ -15,17 +19,24 @@
         if (params.get('epaccount') === '1') return true;
         if (params.get('epaccount') === '0') return false;
       }
-      return localStorage.getItem('easy-pro-account-opt-in') === '1';
-    } catch { return false; }
+      return localStorage.getItem('easy-pro-account-opt-in') !== '0';
+    } catch { return true; }
   })();
   let owner = null;
   let epoch = 0;
+  let phase = enabled ? 'locked' : 'local';
   const listeners = new Set();
+  const notify = () => { for (const fn of listeners) { try { fn(owner, epoch); } catch {} } };
 
   window.EasyAccountScope = Object.freeze({
     get enabled() { return enabled; },
     get owner() { return owner; },
     get epoch() { return epoch; },
+    get phase() { return phase; },
+    // True only while an account transition is in flight.
+    get locked() { return enabled && phase === 'locked'; },
+    // True only while a verified owner is active.
+    get account() { return enabled && phase === 'account' && Boolean(owner); },
     isDeviceKey(base) { return DEVICE.has(base); },
     key(base) {
       if (typeof base !== 'string' || !base) return base;
@@ -44,8 +55,21 @@
       if (normalized === owner) return owner;
       owner = normalized;
       epoch++;
-      for (const fn of listeners) { try { fn(owner, epoch); } catch {} }
+      notify();
       return owner;
+    },
+    // The entry owns the phase. 'account' requires an owner; anything else
+    // clears it, so a locked or local phase can never expose an owner namespace.
+    setPhase(next) {
+      if (!enabled) { phase = 'local'; return phase; }
+      if (!['local', 'locked', 'account'].includes(next)) throw new Error('无效的账户阶段');
+      if (next === 'account' && !owner) throw new Error('账户阶段需要已验证的身份');
+      if (next === phase) return phase;
+      phase = next;
+      if (next !== 'account' && owner) { owner = null; }
+      epoch++;
+      notify();
+      return phase;
     },
     // A request must present the epoch it started with, or it may not write.
     stale(started) { return started !== epoch; },

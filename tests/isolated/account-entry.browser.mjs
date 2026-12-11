@@ -23,24 +23,19 @@ try{
 
   const off=await offContext.newPage();
   const offErrors=[];off.on('pageerror',e=>offErrors.push(e.message));
-  await off.goto(`http://127.0.0.1:${PORT}/`);
+  // An explicit opt-out is a deliberate device choice: no sign-in page, no account card.
+  await off.goto(`http://127.0.0.1:${PORT}/?epaccount=0`);
   await off.locator('#view-journal').waitFor({state:'visible',timeout:15000});
-  // The first launch shows the same standalone page even without the account flag; it never fakes a session.
-  await off.locator('#easy-login-dialog').waitFor({state:'visible',timeout:15000});
-  check('flag off: first launch still shows the standalone sign-in page',await off.locator('#easy-login-dialog').evaluate(d=>d.open)===true);
-  check('flag off: app works and no account card is mounted',await off.locator('#easy-account-card').count()===0);
-  await off.locator('#easy-login-phone').fill('13800138000');
-  await off.locator('#easy-login-password').fill('a-wrong-password');
-  await off.locator('#easy-login-submit').click();
-  const offStatus=await off.locator('#easy-login-status').textContent();
-  check('flag off: sign-in is refused honestly instead of faking a session',/尚未开放/.test(offStatus)&&await off.locator('#easy-login-dialog').evaluate(d=>d.open)===true,offStatus);
-  await off.locator('#easy-login-local').click();
-  await off.locator('#easy-login-dialog').waitFor({state:'hidden',timeout:15000});
-  check('flag off: local entry closes the page and is remembered',await off.evaluate(()=>localStorage.getItem('easy-pro-account-local-mode'))==='1'&&await off.locator('#view-journal').isVisible());
-  await off.reload();
-  await off.locator('#view-journal').waitFor({state:'visible',timeout:15000});
-  await off.waitForTimeout(600);
-  check('flag off: a remembered local mode does not ask again',await off.locator('#easy-login-dialog').evaluate(d=>d.open)===false);
+  await off.waitForTimeout(400);
+  check('flag off: an opted-out device is never forced into the sign-in page',await off.locator('#easy-login-dialog').evaluate(d=>d.open)===false);
+  check('flag off: the app works in local mode and mounts no account card',await off.locator('#easy-account-card').count()===0&&await off.locator('#view-journal').isVisible());
+  const offScope=await off.evaluate(()=>({phase:window.EasyAccountScope?.phase,key:window.EasyAccountScope?.key('gym-map-training-v1')}));
+  check('flag off: business keys stay on their historical names',offScope.phase==='local'&&offScope.key==='gym-map-training-v1',JSON.stringify(offScope));
+  await off.locator('#easy-open-settings').click();
+  await off.locator('#easy-settings-dialog').waitFor({state:'visible',timeout:15000});
+  await off.locator('#easy-settings-scroll [data-settings-open="account"]').click();
+  await off.locator('#easy-settings-page-account').waitFor({state:'visible',timeout:15000});
+  check('flag off: settings offers to enable accounts again',await off.locator('#easy-account-mode-toggle').isVisible());
   check('flag off: no page errors',offErrors.length===0,offErrors.join(' | '));
   await offContext.close();
 
@@ -89,6 +84,8 @@ try{
   await on.locator('#easy-login-local').click();
   await on.locator('#easy-login-dialog').waitFor({state:'hidden',timeout:15000});
   check('local entry closes the page and keeps the app usable',await on.locator('#view-journal').isVisible());
+  const localScope=await on.evaluate(()=>({phase:window.EasyAccountScope?.phase,locked:window.EasyAccountScope?.locked,account:window.EasyAccountScope?.account,key:window.EasyAccountScope?.key('gym-map-training-v1')}));
+  check('local mode keeps the legacy keys readable instead of an empty locked app',localScope.phase==='local'&&!localScope.locked&&!localScope.account&&localScope.key==='gym-map-training-v1',JSON.stringify(localScope));
   check('local mode is remembered on this device',await on.evaluate(()=>localStorage.getItem('easy-pro-account-local-mode'))==='1');
 
   await on.reload();

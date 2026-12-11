@@ -458,8 +458,14 @@ window.EasyInteraction=(()=>{
         <div id="easy-settings-sync-host" class="ep-list ep-list-stack"></div>
       </section>
       <section class="ep-group">
+        <h3 class="ep-group-label">同步冲突</h3>
+        <div class="ep-list ep-list-stack" id="easy-conflict-host"></div>
+        <p class="ep-group-note" id="easy-conflict-status" role="status"></p>
+        <p class="ep-group-note">无法自动合并的记录会保留双方版本并暂停上传，由你决定保留哪一方；其它记录继续同步。</p>
+      </section>
+      <section class="ep-group">
         <h3 class="ep-group-label">删除记录</h3>
-        <div class="ep-list ep-list-stack"><details id="easy-trash-panel" class="ep-detail"><summary class="ep-row"><span class="ep-row-label">回收站</span><span class="ep-row-chevron">@@icon:chevron-down:detail@@</span></summary><div class="ep-detail-body"><p class="ep-group-note">仅包含本设备删除的训练组、其它运动与身体记录，保留 30 天。恢复会新建一条记录，不覆盖云端原记录。</p><div id="easy-trash-list"></div><p id="easy-trash-status" class="ep-group-note" role="status"></p></div></details></div>
+        <div class="ep-list ep-list-stack"><details id="easy-trash-panel" class="ep-detail"><summary class="ep-row"><span class="ep-row-label">回收站</span><span class="ep-row-chevron">@@icon:chevron-down:detail@@</span></summary><div class="ep-detail-body"><p class="ep-group-note">包含本设备删除的训练组、其它运动与身体记录（保留 30 天），以及账户云端已删除的记录。恢复会新建一条记录，不覆盖云端原记录；永久删除不可撤销。</p><div id="easy-trash-list"></div><p id="easy-trash-status" class="ep-group-note" role="status"></p><h4 class="ep-group-label">云端已删除</h4><div id="easy-cloud-trash-list"></div><p id="easy-cloud-trash-status" class="ep-group-note" role="status"></p></div></details></div>
       </section>
     </div>
 

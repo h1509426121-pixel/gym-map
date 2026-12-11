@@ -101,7 +101,7 @@ export function createPinnedAccountTransport({url,publishableKey,auth,fetcher=fe
   if(typeof publishableKey!=='string'||!publishableKey)throw fail('INVALID_API_KEY');
   return async function transport(owner,method,args,signal){
     owner=assertOwner(owner);
-    if(!['easy_v2_pull','easy_v2_push','easy_v2_health_read','easy_v2_legacy_upgrade'].includes(method))throw fail('INVALID_METHOD');
+    if(!['easy_v2_pull','easy_v2_push','easy_v2_health_read','easy_v2_legacy_upgrade','easy_v2_purge'].includes(method))throw fail('INVALID_METHOD');
     signal?.throwIfAborted();
     const sessionResult=await auth.getSession();
     if(sessionResult.error)throw sessionResult.error;
@@ -379,6 +379,46 @@ export function createAccountCache({owner,storage,transport,locks=globalThis.nav
       save(s);return snapshot(s);
     }),
     invalidate(){active=false;},
+    // Deleted rows are the cross-device recycle bin. The payload is whatever the
+    // server kept; older servers erase it, so a restore may need local content.
+    tombstones:()=>locked(()=>{
+      const s=load();
+      return Object.values(s.rows).filter(row=>row.deleted)
+        .map(row=>({kind:row.kind,item_id:row.item_id,seq:row.seq,payload:clone(row.payload)}))
+        .sort((a,b)=>a.seq-b.seq);
+    }),
+    // Restore writes the record back under a fresh id, so the original tombstone
+    // and its history stay intact and nothing is overwritten.
+    restoreTombstone:(kind,item_id,payload)=>locked(()=>{
+      if(!kinds.has(kind)||typeof item_id!=='string'||!item_id)throw fail('INVALID_ITEM');
+      if(!payload||typeof payload!=='object'||Array.isArray(payload))throw fail('INVALID_PAYLOAD');
+      const s=load(),row=s.rows[keyOf(kind,item_id)];
+      if(!row||!row.deleted)throw fail('UNKNOWN_DELETE');
+      const now=Date.now();
+      const nextId=kind==='set'?`restored:${owner.slice(0,8)}:${now.toString(36)}`:item_id;
+      const body=clone(payload);
+      if(kind==='set')body.id=nextId;
+      const item={kind,item_id:nextId,deleted:false,payload:body};
+      validateItem(item);
+      s.pending[keyOf(kind,nextId)]={...item,expected_seq:0};
+      save(s);
+      return {...snapshot(s),restored_item_id:nextId};
+    }),
+    // Permanent deletion is server-side and irreversible. A server without the
+    // purge function reports PURGE_UNSUPPORTED and keeps the tombstone.
+    purge:(kind,item_id)=>locked(async()=>{
+      if(!kinds.has(kind)||typeof item_id!=='string'||!item_id)throw fail('INVALID_ITEM');
+      const s=load(),k=keyOf(kind,item_id);
+      if(!s.rows[k]?.deleted)throw fail('UNKNOWN_DELETE');
+      try{await transport(owner,'easy_v2_purge',{p_kind:kind,p_item_id:item_id});}
+      catch(error){
+        if(error?.code==='SYNC_FAILED')throw fail('PURGE_UNSUPPORTED');
+        throw error;
+      }
+      check();
+      const next=load();delete next.rows[k];delete next.pending[k];if(next.conflicts)delete next.conflicts[k];save(next);
+      return snapshot(next);
+    }),
     clearForLogout:()=>locked(()=>{
       const s=load();
       if(Object.keys(s.pending).length)throw fail('UNSYNCED_CHANGES');
