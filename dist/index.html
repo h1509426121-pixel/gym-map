@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.9.3">
+  <meta name="easy-pro-version" content="3.9.4">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -2034,6 +2034,10 @@ html,body,.app,.header{background:var(--bg-canvas)}
 .health-quick-nav button{border:0;border-radius:var(--ep-control-radius);background:var(--bg-surface-2);color:var(--accent-link)}
 .measure-device-metric{padding:14px;border:0;border-radius:var(--ep-action-radius);background:var(--bg-surface-2)}
 .measure-device-section,.measure-device-history{border-top-color:var(--border-subtle)}
+.ep-body-summary-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ep-body-summary-head .ep-data-heading{width:auto}
+.ep-body-summary-head #ep-body-record{display:inline-flex;align-items:center;gap:4px;flex-shrink:0}
+.measure-quick .measure-entry{padding:0;border:0;background:none;box-shadow:none}
 
 .journal-picker,.ep-choice-dialog,.ep-question-dialog{border:1px solid var(--border-subtle);border-radius:24px;background:var(--surface);box-shadow:var(--ep-shadow-modal)}
 .easy-app-settings{background:var(--bg-canvas)}
@@ -5108,8 +5112,8 @@ dialog.easy-login::backdrop{background:var(--overlay)}
   function mount({ element, person, canRecord, localDate, dateLabel, drawChart, readAll, writeEntry }) {
     const reg = window.GymRecordCore?.storageRegistry;
     const measureStorageKey = reg?.measurements || storageKey;
-    const coreFields = fields.filter(field => field.key === 'weight' || field.key === 'bodyFat');
-    const extraFields = fields.filter(field => field.key !== 'weight' && field.key !== 'bodyFat');
+    const coreFields = fields.filter(field => field.group === 'body');
+    const extraFields = fields.filter(field => field.group === 'girth');
     const fieldHtml = field => `
       <div class="journal-field">
         <label for="measure-${field.key}">${field.label}（${field.unit}）</label>
@@ -5225,6 +5229,12 @@ dialog.easy-login::backdrop{background:var(--overlay)}
     get('back-data').addEventListener('click',()=>window.GymJournal?.openPane?.('history'));
     const form = get('form');
     const date = get('date');
+    const quick = get('quick');
+    const entry = form.closest('.measure-entry');
+    const entryHead = entry.querySelector('.journal-card-head');
+    const entrySlot = document.createComment('measurement entry');
+    entry.before(entrySlot);
+    const quickButton = document.getElementById('ep-body-record');
     const fieldsById = new Map(fields.map(field => [field.key, get(field.key)]));
     const healthConfig = Object.freeze({
       supabaseUrl: 'https://imamiqvdqyhhxbzabnao.supabase.co',
@@ -5588,13 +5598,46 @@ dialog.easy-login::backdrop{background:var(--overlay)}
     let deleteDay = '';
     let saving = false;
     const draftStorage=reg?.measureDrafts||'easy-pro-measure-drafts-v1';
-    let draftDay='';
-    const drafts=new Map();
-    try{const rows=JSON.parse(localStorage.getItem(scoped(draftStorage))||'[]');if(Array.isArray(rows))for(const row of rows)if(Array.isArray(row)&&row.length===2&&typeof row[0]==='string'&&row[1]&&typeof row[1]==='object')drafts.set(row[0],row[1]);}catch{}
+    let draftDay='', draftKey, quickOwner;
+    let drafts=new Map();
+    function loadDraftScope() {
+      const key=scoped(draftStorage);
+      if (key===draftKey) return;
+      draftKey=key;
+      currentProfile='';
+      drafts=new Map();
+      try { drafts=window.GymRecordCore.readDraftRows(JSON.parse(localStorage.getItem(key)||'[]')); } catch {}
+    }
     const draftId=(id=currentProfile,day=draftDay)=>JSON.stringify([id,day]);
     function persistDrafts(){try{localStorage.setItem(scoped(draftStorage),JSON.stringify([...drafts]));}catch{window.dispatchEvent(new Event('easy-storage-warning'));message('身体草稿暂存在当前页面，无法写入本机。',true);}}
     function clearDraft(id,day){if(drafts.delete(draftId(id,day)))persistDrafts();}
     function rememberDraft(){if(!currentProfile||!draftDay)return;drafts.set(draftId(),{baseline,values:Object.fromEntries([...fieldsById].map(([k,v])=>[k,v.value]))});persistDrafts();}
+    function closeQuick() {
+      if (quick.open) quick.close();
+      entrySlot.after(entry);
+      entryHead.hidden=false;
+      quickOwner=null;
+    }
+    quick.requestCloseSafely=()=>{if(!saving)closeQuick();};
+    quick.addEventListener('cancel',event=>{event.preventDefault();quick.requestCloseSafely();});
+    quick.addEventListener('close',()=>{if(!quick.open)closeQuick();});
+    get('quick-close').addEventListener('click',quick.requestCloseSafely);
+    function openQuick() {
+      if (quick.open || saving || !canRecord()) return;
+      loadDraftScope();
+      const profile=person();
+      currentProfile=profile.id;
+      metric=readSavedMetric(profile.id);
+      selectDay(localDate());
+      quickOwner={profile:profile.id,epoch:window.EasyAccountScope?.epoch};
+      get('quick-person').textContent=profile.name;
+      entryHead.hidden=true;
+      get('start').hidden=true;
+      form.hidden=false;
+      quick.append(entry);
+      quick.showModal();
+      window.EasyViewport.schedule();
+    }
 
     function node(tag, className, text) {
       const item = document.createElement(tag);
@@ -5675,6 +5718,9 @@ dialog.easy-login::backdrop{background:var(--overlay)}
     async function write(day, values, expected) {
       if (saving || !currentProfile || !canRecord()) return;
       const profileId = currentProfile;
+      const epoch=window.EasyAccountScope?.epoch;
+      const stillCurrent=()=>person()?.id===profileId&&window.EasyAccountScope?.epoch===epoch;
+      const startedQuick=quickOwner;
       saving = true;
       get('save').disabled = true;
       try {
@@ -5683,20 +5729,24 @@ dialog.easy-login::backdrop{background:var(--overlay)}
           if (!ok) return;
         } else {
           const update = () => {
-            if (person()?.id !== profileId || !canRecord()) throw new Error('训练人已切换，请核对后重试。');
+            if (!stillCurrent() || !canRecord()) throw new Error('训练人已切换，请核对后重试。');
             updateRecords(read(), profileId, day, values, expected);
           };
           if (navigator.locks?.request) await navigator.locks.request(measureStorageKey, update);
           else update();
         }
+        if (!stillCurrent()) return;
         if(values)clearDraft(profileId,day);
         if (currentProfile === profileId && draftDay===day) {
           selectDay(day);
           render();
-          message(values ? '已保存' : '已删除');
+          if (startedQuick && startedQuick===quickOwner) {
+            closeQuick();
+            syncOverview(false);
+          } else message(values ? '已保存' : '已删除');
         }
       } catch (error) {
-        message(error instanceof DOMException ? '保存失败，请检查浏览器存储设置。' : error.message, true);
+        if (stillCurrent()) message(error instanceof DOMException ? '保存失败，请检查浏览器存储设置。' : error.message, true);
       } finally {
         saving = false;
         get('save').disabled = !canRecord();
@@ -5709,6 +5759,7 @@ dialog.easy-login::backdrop{background:var(--overlay)}
     }
 
     function render() {
+      loadDraftScope();
       if (element.hidden) return;
       const profile = person();
       const profileId = profile?.id ?? '';
@@ -5799,7 +5850,7 @@ dialog.easy-login::backdrop{background:var(--overlay)}
         const input = fieldsById.get(field.key);
         const text = input.value.trim();
         if (!text) {
-          values[field.key] = null;
+          values[field.key] = valueFor(baseline,field.key);
           continue;
         }
         const parsed = Number(text);
@@ -5957,6 +6008,9 @@ dialog.easy-login::backdrop{background:var(--overlay)}
       const lo=Math.min(...points.map(x=>x.w)),hi=Math.max(...points.map(x=>x.w)),span=Math.max(1,hi-lo),start=points[0].t,end=points.at(-1).t;ctx.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--accent-link').trim();ctx.lineWidth=1.8;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();points.forEach((p,i)=>{const x=4+(width-8)*(end===start?i/Math.max(1,points.length-1):(p.t-start)/(end-start)),y=height/2+(hi+lo-2*p.w)/2/span*(height-12);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);});ctx.stroke();
     }
     function syncOverview(refresh=true){
+      loadDraftScope();
+      if(quickOwner&&(quickOwner.profile!==person()?.id||quickOwner.epoch!==window.EasyAccountScope?.epoch||!canRecord()))closeQuick();
+      quickButton.hidden=!canRecord();
       const bodyBox=document.getElementById('ep-body-metrics'),sleepBox=document.getElementById('ep-body-health-metrics'),source=document.getElementById('ep-body-source');if(!bodyBox||!sleepBox)return;
       const allowed=authorized(),device=allowed?healthData.body[0]:null;
       let manual=null;try{manual=actor()?read().filter(x=>x.profileId===actor()&&(x.weight!=null||x.bodyFat!=null||x.skeletalMuscle!=null)).sort((a,b)=>b.day.localeCompare(a.day))[0]:null;}catch{}
@@ -5979,7 +6033,7 @@ dialog.easy-login::backdrop{background:var(--overlay)}
     }
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncOverview();});
     setMeasurementMode(authorized()?'device':'manual');
-    return {syncOverview,openPreferred:()=>setMeasurementMode(authorized()?'device':'manual'),render, setDay: selectDay, captureDate:()=>draftDay, hasDrafts: () => dirty || saving || Boolean(deleteDay), writing: () => saving };
+    return {syncOverview,openQuick,openPreferred:()=>setMeasurementMode(authorized()?'device':'manual'),render, setDay: selectDay, captureDate:()=>draftDay, hasDrafts: () => dirty || saving || Boolean(deleteDay), writing: () => saving };
   }
 
   window.GymMeasurements = { mount, fields };
@@ -7716,7 +7770,11 @@ dialog.easy-login::backdrop{background:var(--overlay)}
       <section id="journal-data-panel" class="journal-data" aria-label="数据" hidden>
         <div id="journal-data-overview" class="easy-week-grid" aria-label="训练概览"></div>
         <details class="easy-week" id="journal-week-report"><summary>训练统计</summary><div class="easy-report-filters"><label for="journal-report-range">时间范围</label><select id="journal-report-range"><option value="week">本周</option><option value="previous">上周</option><option value="30">近30天</option><option value="90">近90天</option><option value="all">全部</option><option value="custom">自选日期</option></select><div id="journal-report-custom" hidden><label>开始<input type="date" id="journal-report-start"></label><label>结束<input type="date" id="journal-report-end"></label></div></div><div id="journal-week-report-content"></div></details>
-        <section class="ep-data-section" id="ep-body-summary"><button type="button" class="ep-data-heading" id="ep-body-open">身体数据<span class="journal-history-meta">查看详情</span></button><div id="ep-body-metrics" class="ep-data-metrics"></div><canvas id="ep-body-trend" role="img" aria-label="近期体重趋势" hidden></canvas><p id="ep-body-source" class="journal-history-meta"></p><div id="ep-body-health-metrics" class="ep-data-metrics" hidden></div></section>
+        <section class="ep-data-section" id="ep-body-summary"><div class="ep-body-summary-head"><button type="button" class="ep-data-heading" id="ep-body-open">身体数据<span class="journal-history-meta">查看详情</span></button><button type="button" class="journal-quiet" id="ep-body-record" aria-label="记录身体数据" aria-haspopup="dialog" hidden><svg class="ep-icon" data-ep-icon="plus" data-size="detail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14" /><path d="M12 5v14" /></svg> 记录</button></div><div id="ep-body-metrics" class="ep-data-metrics"></div><canvas id="ep-body-trend" role="img" aria-label="近期体重趋势" hidden></canvas><p id="ep-body-source" class="journal-history-meta"></p><div id="ep-body-health-metrics" class="ep-data-metrics" hidden></div></section>
+        <dialog id="measure-quick" class="ep-choice-dialog measure-quick" aria-labelledby="measure-quick-title">
+          <div class="ep-dialog-head"><h2 id="measure-quick-title">记录身体数据</h2><button id="measure-quick-close" type="button" class="ep-icon-button" aria-label="关闭身体数据录入" autofocus><svg class="ep-icon" data-ep-icon="x" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg></button></div>
+          <p class="journal-history-meta" id="measure-quick-person"></p>
+        </dialog>
         <details id="journal-health-insights"><summary>健康数据</summary><div id="health-data-date-row" class="health-date-line"><label for="health-data-date">补录日期</label><input type="date" id="health-data-date"><button id="health-data-today" class="journal-quiet" type="button">今天</button></div><p id="health-data-feedback" class="journal-history-meta" role="status"></p></details>
         <button type="button" class="journal-open-history" id="journal-open-history"><span><strong>训练历史</strong><small>按日期查看训练日历和每组记录</small></span><span aria-hidden="true">›</span></button>
       </section>
@@ -7946,10 +8004,13 @@ dialog.easy-login::backdrop{background:var(--overlay)}
     const sameBodyValues = (first, second) => bodyKeys.every(key => (first?.[key] ?? null) === (second?.[key] ?? null));
 
     async function saveBodyEntry(targetProfileId, targetDay, values, expected) {
-      const targetFeedback = get('measurements')?.querySelector('#measure-feedback') ?? controls.feedback;
+      const targetFeedback = document.getElementById('measure-feedback') ?? controls.feedback;
+      const epoch = window.EasyAccountScope?.epoch;
       let ops=[];
       return persist(next => {
         ops=[];
+        if (person()?.id !== targetProfileId || window.EasyAccountScope?.epoch !== epoch)
+          throw new JournalError('训练人或账户已切换，请核对后重试。');
         if (!activeProfiles(next).some(p => p.id === targetProfileId)) throw new JournalError('训练人已归档，请核对后重试。');
         const index = next.bodyStats.findIndex(item => item.profileId === targetProfileId && item.day === targetDay);
         const current = index >= 0 ? next.bodyStats[index] : null;
@@ -8505,6 +8566,7 @@ dialog.easy-login::backdrop{background:var(--overlay)}
       writeEntry: saveBodyEntry,
     });
     get('data-panel').querySelector('#ep-body-open').addEventListener('click',()=>{showPane('measurements');measurements.openPreferred();measurements.render();});
+    get('data-panel').querySelector('#ep-body-record').addEventListener('click',measurements.openQuick);
     const plans = GymPlans.mount({
       element: get('plan-panel'),
       person,
