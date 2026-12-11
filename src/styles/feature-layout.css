@@ -145,6 +145,10 @@ html,body,.app,.header{background:var(--bg-canvas)}
 .health-quick-nav button{border:0;border-radius:var(--ep-control-radius);background:var(--bg-surface-2);color:var(--accent-link)}
 .measure-device-metric{padding:14px;border:0;border-radius:var(--ep-action-radius);background:var(--bg-surface-2)}
 .measure-device-section,.measure-device-history{border-top-color:var(--border-subtle)}
+.ep-body-summary-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ep-body-summary-head .ep-data-heading{width:auto}
+.ep-body-summary-head #ep-body-record{display:inline-flex;align-items:center;gap:4px;flex-shrink:0}
+.measure-quick .measure-entry{padding:0;border:0;background:none;box-shadow:none}
 
 .journal-picker,.ep-choice-dialog,.ep-question-dialog{border:1px solid var(--border-subtle);border-radius:24px;background:var(--surface);box-shadow:var(--ep-shadow-modal)}
 .easy-app-settings{background:var(--bg-canvas)}
