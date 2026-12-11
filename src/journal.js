@@ -729,16 +729,11 @@
     }
     peopleDialog.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-close-people'))peopleDialog.close();else if(b.id==='easy-open-settings'){peopleDialog.close();}else if(b.hasAttribute('data-manage-people')){peopleDialog.close();get('manage-profiles').click();}else if(b.dataset.choosePerson&&(b.dataset.choosePerson===profileId||switchTrainingPerson(b.dataset.choosePerson)))peopleDialog.close();});
     document.getElementById('easy-person-menu').addEventListener('click',showPeople);
-    let pressTimer=null,longPressed=false;
-    avatar.addEventListener('pointerdown',e=>{if(e.button!==0)return;longPressed=false;pressTimer=setTimeout(()=>{longPressed=true;showPeople();},500);});
-    for(const type of ['pointerup','pointercancel','pointerleave'])avatar.addEventListener(type,()=>{clearTimeout(pressTimer);pressTimer=null;});
-    avatar.addEventListener('contextmenu',e=>{e.preventDefault();clearTimeout(pressTimer);longPressed=true;showPeople();});
-    avatar.addEventListener('click',()=>{if(longPressed){longPressed=false;return;}if(savingSet||savingSport||pendingCount)return;const profiles=activeProfiles();if(profiles.length===2&&!viewingArchived){switchTrainingPerson(profiles.find(p=>p.id!==profileId).id);}else showPeople();});
+    // One interaction for the trainee entry: the avatar always opens the same list.
+    avatar.addEventListener('click',()=>{if(savingSet||savingSport||pendingCount)return;showPeople();});
     document.body.append(get('profile-manager'));
-    const settingsScroll=document.getElementById('easy-settings-scroll');
-    settingsScroll?.prepend(get('sync'));
-    const peopleSettings=settingsScroll?.querySelector('#easy-settings-people');
-    if(settingsScroll&&peopleSettings)settingsScroll.insertBefore(peopleSettings,get('sync'));
+    // One sync implementation, owned by the settings "数据与同步" page.
+    document.getElementById('easy-settings-sync-host')?.append(get('sync'));
     document.getElementById('easy-settings-people-open')?.addEventListener('click',showPeople);
     const compact = window.matchMedia('(max-width: 41.99rem)');
 

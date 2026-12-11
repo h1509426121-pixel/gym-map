@@ -27,7 +27,15 @@ export async function confirmQuestion(page,label='确认'){
  await dialog.waitFor({state:'hidden'});
 }
 export async function openSettings(page){const b=page.locator('#easy-open-settings');if(!await b.isVisible())await page.locator('#easy-person-menu').click();await b.click();}
-export async function choosePerson(page,id){const b=page.locator('#journal-profile button[data-profile-id="'+id+'"]');if(await b.isVisible()){await b.click();return;}if(await b.getAttribute('aria-pressed')==='true')return;await page.locator('#easy-person-avatar').click();assert.equal(await b.getAttribute('aria-pressed'),'true');}
+// Settings opens on the grouped list; every panel lives on exactly one secondary page.
+export async function openSettingsPage(page,section){
+ if(!await page.locator('#easy-settings-dialog').evaluate(d=>d.open))await openSettings(page);
+ const back=page.locator('#easy-settings-back');
+ if(await back.isVisible())await back.click();
+ await page.locator('#easy-settings-scroll [data-settings-open="'+section+'"]').click();
+ await page.locator('#easy-settings-dialog [data-settings-page="'+section+'"]').waitFor({state:'visible'});
+}
+export async function choosePerson(page,id){const b=page.locator('#journal-profile button[data-profile-id="'+id+'"]');if(await b.isVisible()){await b.click();return;}if(await b.getAttribute('aria-pressed')==='true')return;await page.locator('#easy-person-avatar').click();const option=page.locator('#journal-person-list button[data-choose-person="'+id+'"]');await option.waitFor({state:'visible'});await option.click();assert.equal(await b.getAttribute('aria-pressed'),'true');}
 export async function leaveEntry(page){const finish=page.locator('#easy-finish-recording');if(await finish.isVisible())await finish.click();}
 
 export async function openLegacyNutrition(page){await leaveEntry(page);await page.evaluate(()=>document.getElementById('view-health')?.click());await page.locator('#journal-health').waitFor({state:'visible'});}

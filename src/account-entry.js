@@ -33,8 +33,9 @@ function mount(root){
 function start(){
   if(!accountGateEnabled({search:location.search,storage:localStorage}))return;
   const dialog=document.getElementById('easy-settings-dialog');
-  const host=dialog?.querySelector('#easy-settings-scroll')??dialog;
+  const host=dialog?.querySelector('#easy-settings-account-host')??dialog?.querySelector('#easy-settings-scroll')??dialog;
   if(!host)return;
+  const note=document.getElementById('easy-account-note');if(note)note.hidden=true;
   const ui=mount(host);
   const client=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
   const service=createAccountService(client);
@@ -88,6 +89,8 @@ function start(){
 
   const render=()=>{
     const authenticated=session.state===ACCOUNT_STATES.AUTHENTICATED;
+    const stateLabel=document.getElementById('easy-account-state');
+    if(stateLabel)stateLabel.textContent=authenticated?(session.account?.role==='owner'?'已登录 · 所有者':'已登录'):'本机使用';
     ui.form.hidden=authenticated&&!switching;ui.info.hidden=!authenticated;
     if(authenticated){
       const {account,scope}=session.requireSession();

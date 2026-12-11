@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.8.56">
+  <meta name="easy-pro-version" content="3.9.0">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -276,24 +276,215 @@ window.EasyInteraction=(()=>{
     </div>
   </section>
   <dialog id="easy-settings-dialog" class="journal-picker easy-app-settings" aria-labelledby="easy-settings-title">
-    <div class="journal-picker-head"><h2 id="easy-settings-title">设置</h2><button type="button" class="journal-quiet" id="easy-close-settings" aria-label="关闭设置">@@icon:x:action@@</button></div>
+    <div class="journal-picker-head ep-settings-head">
+      <button type="button" class="ep-icon-button" id="easy-settings-back" aria-label="返回设置" hidden>@@icon:chevron-left:action@@</button>
+      <h2 id="easy-settings-title">设置</h2>
+      <button type="button" class="journal-quiet" id="easy-close-settings" aria-label="关闭设置">@@icon:x:action@@</button>
+    </div>
     <div class="easy-settings-scroll" id="easy-settings-scroll">
-    <section class="journal-card easy-settings-people" id="easy-settings-people">
-      <h3>训练人</h3>
-      <button type="button" class="easy-settings-row" id="easy-settings-people-open" aria-haspopup="dialog">
-        <strong id="easy-settings-person-current">当前训练人</strong><span class="journal-history-meta">切换或管理　›</span>
-      </button>
-    </section>
-    <section class="journal-card easy-settings-venue"><details id="easy-venue-panel"><summary>训练场馆 <span id="easy-venue-current" class="journal-history-meta"></span></summary><div class="journal-form"><label for="easy-venue-select">当前场馆</label><select id="easy-venue-select"></select><form id="easy-venue-form" class="journal-inline-form"><label for="easy-venue-name">新场馆名称</label><input id="easy-venue-name" maxlength="32" required placeholder="例如：公司健身房"><button class="journal-quiet" type="submit">添加并切换</button></form><p id="easy-venue-feedback" role="status" class="journal-history-meta"></p></div></details></section>
-    <section class="journal-card"><h3>使用偏好</h3><div class="easy-pref-row"><label for="easy-recovery-model">人体模型</label><select id="easy-recovery-model"><option value="male">男性</option><option value="female">女性</option></select></div></section>
-    
-    <section class="journal-card"><h3>外观</h3><div class="easy-pref-row"><label for="easy-theme">主题</label><select id="easy-theme"><option value="light">浅色</option><option value="dark">深色</option><option value="system">跟随系统</option></select></div><div class="easy-pref-row"><label for="easy-haptic">震动反馈</label><input id="easy-haptic" type="checkbox" role="switch" aria-label="记录成功时轻震"></div><p class="journal-history-meta" id="easy-haptic-note" hidden></p><div class="easy-pref-row ep-delight-pref"><label for="easy-delight">庆祝动效</label><input id="easy-delight" type="checkbox" role="switch" checked aria-label="庆祝动效"></div></section>
-    
-    
-    <section class="journal-card"><h3>数据管理</h3><details id="easy-trash-panel"><summary>回收站（本机30天）</summary><p class="journal-history-meta">仅包含本设备单独删除或撤销的训练组。恢复将新建一条记录，不覆盖云端原记录。跨设备删除及批量纠正不在此回收站内。</p><div id="easy-trash-list"></div><p id="easy-trash-status" class="journal-history-meta" role="status"></p></details></section>
-    <section class="journal-card"><h3>备份与恢复</h3><div class="journal-actions"><details class="easy-advanced-copy"><summary>高级导出</summary><button id="easy-backup-copy" type="button" class="journal-quiet">复制备份</button></details><button id="easy-backup-download" type="button" class="journal-quiet">导出备份</button></div><p id="easy-backup-status" role="status" class="journal-history-meta"></p><details><summary>备份范围与换机说明</summary><p class="journal-history-meta">包含本机训练缓存、体测、健康、器械记忆、草稿及待同步记录。备份不代表云端已同步。换机先确认训练同步，再恢复本机数据；恢复只补充缺失项目。</p></details><details id="easy-snapshot-panel"><summary>本机快照</summary><p class="journal-history-meta">在此设备的独立 IndexedDB 中保留最近7份有变化的本机备份；卸载或清理应用数据仍可能丢失，请另外导出备份文件。</p><p id="easy-snapshot-status" role="status" class="journal-history-meta"></p><label for="easy-snapshot-list">快照</label><select id="easy-snapshot-list"></select><button type="button" class="journal-quiet" id="easy-snapshot-create">新建快照</button><button type="button" class="journal-quiet" id="easy-snapshot-restore">预览恢复</button><button type="button" class="journal-quiet" id="easy-snapshot-copy">复制快照</button></details><details id="easy-restore-panel"><summary>恢复本机备份</summary><p class="journal-history-meta">不会覆盖现有记录，也不会自动上传旧训练记录或重放删除操作。请保留原始备份，供核对未同步训练。</p><label for="easy-restore-input">粘贴备份文本</label><textarea id="easy-restore-input" rows="5"></textarea><label for="easy-restore-file">或选择备份文件</label><input id="easy-restore-file" type="file" accept=".json,application/json"><button class="journal-quiet" id="easy-restore-preview" type="button">检查备份</button><p id="easy-restore-status" role="status" class="journal-history-meta"></p><button class="journal-primary" id="easy-restore-apply" type="button" hidden>仅补充缺失项目</button><button class="journal-quiet" id="easy-restore-pending" type="button" hidden>查看待同步训练对账材料</button><button class="journal-quiet" id="easy-restore-reload" type="button" hidden>重新加载</button></details><textarea id="easy-backup-text" aria-label="可手动复制的备份文本" rows="5" readonly hidden></textarea></section>
-    <section class="journal-card"><h3>高级设置</h3><details id="easy-diagnostic-panel"><summary>诊断与恢复</summary><p class="journal-history-meta">报告仅包含技术状态，不包含训练明细、姓名、访问口令或密钥。</p><pre id="easy-diagnostic-report" class="easy-diagnostic-report"></pre><div class="journal-actions"><button type="button" class="journal-quiet" id="easy-diagnostic-refresh">刷新</button><button type="button" class="journal-quiet" id="easy-diagnostic-copy">复制报告</button><button type="button" class="journal-quiet" id="easy-recover">恢复稳定版</button><button type="button" class="journal-quiet" id="easy-persist">申请持久存储</button></div><p id="easy-diagnostic-status" role="status" class="journal-history-meta"></p></details></section>
-    <section class="journal-card"><details id="easy-about-panel"><summary>关于 <span id="easy-version-label" class="journal-history-meta"></span></summary><p id="easy-offline-label" class="journal-history-meta"></p><p id="easy-version-status" class="journal-history-meta" role="status"></p><div class="journal-actions"><button type="button" class="journal-quiet" id="easy-check-update">检查更新</button><button type="button" class="journal-quiet" id="easy-reload" hidden>更新</button></div></details></section>
+    <div class="ep-settings-page" id="easy-settings-home" data-settings-page="home">
+      <section class="ep-group">
+        <h3 class="ep-group-label">账户</h3>
+        <div class="ep-list">
+          <button type="button" class="ep-row" data-settings-open="account">
+            <span class="ep-row-icon" data-tone="blue">@@icon:user:action@@</span><span class="ep-row-label">Easy Pro 账户</span><span class="ep-row-value" id="easy-account-state">本机使用</span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span>
+          </button>
+        </div>
+      </section>
+      <section class="ep-group">
+        <h3 class="ep-group-label">训练</h3>
+        <div class="ep-list">
+          <button type="button" class="ep-row" data-settings-open="people">
+            <span class="ep-row-icon" data-tone="green">@@icon:users:action@@</span><span class="ep-row-label">训练人管理</span><span class="ep-row-value" id="easy-settings-person-home"></span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span>
+          </button>
+          <button type="button" class="ep-row" data-settings-open="venue">
+            <span class="ep-row-icon" data-tone="orange">@@icon:map-pin:action@@</span><span class="ep-row-label">训练场馆</span><span class="ep-row-value" id="easy-venue-current"></span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span>
+          </button>
+          <button type="button" class="ep-row" data-settings-open="prefs">
+            <span class="ep-row-icon" data-tone="gray">@@icon:sliders-horizontal:action@@</span><span class="ep-row-label">训练偏好</span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span>
+          </button>
+        </div>
+      </section>
+      <section class="ep-group">
+        <h3 class="ep-group-label">数据</h3>
+        <div class="ep-list">
+          <button type="button" class="ep-row" data-settings-open="device">
+            <span class="ep-row-icon" data-tone="green">@@icon:smartphone:action@@</span><span class="ep-row-label">设备与健康</span><span class="ep-row-value" id="easy-settings-device-home"></span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span>
+          </button>
+          <button type="button" class="ep-row" data-settings-open="sync">
+            <span class="ep-row-icon" data-tone="blue">@@icon:refresh-cw:action@@</span><span class="ep-row-label">数据与同步</span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span>
+          </button>
+          <button type="button" class="ep-row" data-settings-open="backup">
+            <span class="ep-row-icon" data-tone="indigo">@@icon:download:action@@</span><span class="ep-row-label">备份与恢复</span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span>
+          </button>
+        </div>
+      </section>
+      <section class="ep-group">
+        <h3 class="ep-group-label">使用体验</h3>
+        <div class="ep-list">
+          <button type="button" class="ep-row" data-settings-open="appearance">
+            <span class="ep-row-icon" data-tone="orange">@@icon:sun:action@@</span><span class="ep-row-label">外观</span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span>
+          </button>
+          <button type="button" class="ep-row" data-settings-open="feedback">
+            <span class="ep-row-icon" data-tone="red">@@icon:bell:action@@</span><span class="ep-row-label">交互反馈</span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span>
+          </button>
+        </div>
+      </section>
+      <section class="ep-group">
+        <h3 class="ep-group-label">其他</h3>
+        <div class="ep-list">
+          <button type="button" class="ep-row" data-settings-open="privacy">
+            <span class="ep-row-icon" data-tone="gray">@@icon:lock:action@@</span><span class="ep-row-label">隐私与安全</span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span>
+          </button>
+          <button type="button" class="ep-row" data-settings-open="about">
+            <span class="ep-row-icon" data-tone="blue">@@icon:info:action@@</span><span class="ep-row-label">关于 Easy Pro</span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span>
+          </button>
+        </div>
+      </section>
+      <p class="ep-settings-footnote" id="easy-settings-version"></p>
+    </div>
+
+    <div class="ep-settings-page" id="easy-settings-page-account" data-settings-page="account" hidden>
+      <div id="easy-settings-account-host"></div>
+      <p class="ep-group-note" id="easy-account-note">当前使用本机模式：训练与健康数据只保存在这台设备。正式账户能力通过真实验证后才开放。</p>
+    </div>
+
+    <div class="ep-settings-page" id="easy-settings-people" data-settings-page="people" hidden>
+      <section class="ep-group">
+        <h3 class="ep-group-label">当前训练人</h3>
+        <div class="ep-list">
+          <button type="button" class="ep-row" id="easy-settings-people-open" aria-haspopup="dialog">
+            <span class="ep-row-icon" data-tone="green">@@icon:users:action@@</span><span class="ep-row-label">切换训练人</span><span class="ep-row-value" id="easy-settings-person-current"></span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span>
+          </button>
+          <button type="button" class="ep-row" id="easy-settings-people-manage" aria-haspopup="dialog">
+            <span class="ep-row-icon" data-tone="gray">@@icon:pencil:action@@</span><span class="ep-row-label">添加或编辑训练人</span><span class="ep-row-value">档案与归档</span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span>
+          </button>
+        </div>
+      </section>
+      <p class="ep-group-note">账户决定登录身份与数据归属；训练人是当前记录训练的对象。切换训练人不会切换账户。</p>
+    </div>
+
+    <div class="ep-settings-page" id="easy-settings-page-venue" data-settings-page="venue" hidden>
+      <section class="ep-group">
+        <h3 class="ep-group-label">当前场馆</h3>
+        <div class="ep-list">
+          <div class="ep-field-row"><label for="easy-venue-select">训练场馆</label><select id="easy-venue-select"></select></div>
+        </div>
+        <p id="easy-venue-feedback" class="ep-group-note" role="status"></p>
+      </section>
+      <section class="ep-group">
+        <h3 class="ep-group-label">添加场馆</h3>
+        <form id="easy-venue-form" class="ep-form">
+          <div class="ep-field"><label for="easy-venue-name">场馆名称</label><input id="easy-venue-name" maxlength="32" required placeholder="例如：公司健身房"></div>
+          <button class="journal-quiet ep-form-submit" type="submit">添加并切换</button>
+        </form>
+      </section>
+    </div>
+
+    <div class="ep-settings-page" id="easy-settings-page-prefs" data-settings-page="prefs" hidden>
+      <section class="ep-group">
+        <h3 class="ep-group-label">人体模型</h3>
+        <div class="ep-list">
+          <div class="easy-pref-row"><label for="easy-recovery-model">人体模型</label><select id="easy-recovery-model"><option value="male">男性</option><option value="female">女性</option></select></div>
+        </div>
+        <p class="ep-group-note">只影响身体页面的肌群估算图示，按训练人分别保存。</p>
+      </section>
+    </div>
+
+    <div class="ep-settings-page" id="easy-settings-page-device" data-settings-page="device" hidden>
+      <section class="ep-group">
+        <h3 class="ep-group-label">小米健康</h3>
+        <div class="ep-list">
+          <div class="ep-info-row"><span class="ep-row-label">连接状态</span><span class="ep-row-value" id="easy-settings-device-state">未连接</span></div>
+          <div class="ep-info-row"><span class="ep-row-label">最近同步</span><span class="ep-row-value" id="easy-settings-device-sync">暂无</span></div>
+          <button type="button" class="ep-row" id="easy-settings-device-open">
+            <span class="ep-row-label">打开设备管理</span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span>
+          </button>
+        </div>
+      </section>
+      <section class="ep-group">
+        <h3 class="ep-group-label">授权说明</h3>
+        <p class="ep-group-note">体脂秤与手环记录通过已绑定的健康口令或账户授权读取，只在本机展示，不改写云端原始记录。解绑只清除本机口令。</p>
+      </section>
+    </div>
+
+    <div class="ep-settings-page" id="easy-settings-page-sync" data-settings-page="sync" hidden>
+      <section class="ep-group">
+        <h3 class="ep-group-label">同步</h3>
+        <div id="easy-settings-sync-host" class="ep-list ep-list-stack"></div>
+      </section>
+      <section class="ep-group">
+        <h3 class="ep-group-label">删除记录</h3>
+        <div class="ep-list ep-list-stack"><details id="easy-trash-panel" class="ep-detail"><summary class="ep-row"><span class="ep-row-label">回收站</span><span class="ep-row-chevron">@@icon:chevron-down:detail@@</span></summary><div class="ep-detail-body"><p class="ep-group-note">仅包含本设备单独删除或撤销的训练组，保留 30 天。恢复会新建一条记录，不覆盖云端原记录。</p><div id="easy-trash-list"></div><p id="easy-trash-status" class="ep-group-note" role="status"></p></div></details></div>
+      </section>
+    </div>
+
+    <div class="ep-settings-page" id="easy-settings-page-backup" data-settings-page="backup" hidden>
+      <section class="ep-group">
+        <h3 class="ep-group-label">本机备份</h3>
+        <div class="ep-list">
+          <button id="easy-backup-download" type="button" class="ep-row"><span class="ep-row-label">导出完整备份</span></button>
+          <details id="easy-snapshot-panel" class="ep-detail"><summary class="ep-row"><span class="ep-row-label">本机自动快照</span><span class="ep-row-chevron">@@icon:chevron-down:detail@@</span></summary><div class="ep-detail-body"><p class="ep-group-note">在此设备的独立存储中保留最近 7 份有变化的本机备份；卸载或清理应用数据仍可能丢失，请另外导出备份文件。</p><p id="easy-snapshot-status" role="status" class="ep-group-note"></p><label for="easy-snapshot-list">快照</label><select id="easy-snapshot-list"></select><div class="ep-detail-actions"><button type="button" class="journal-quiet" id="easy-snapshot-create">新建快照</button><button type="button" class="journal-quiet" id="easy-snapshot-restore">预览恢复</button><button type="button" class="journal-quiet" id="easy-snapshot-copy">复制快照</button></div></div></details>
+          <details id="easy-restore-panel" class="ep-detail"><summary class="ep-row"><span class="ep-row-label">恢复本机备份</span><span class="ep-row-chevron">@@icon:chevron-down:detail@@</span></summary><div class="ep-detail-body"><p class="ep-group-note">不会覆盖现有记录，也不会自动上传旧训练记录或重放删除操作。请保留原始备份，供核对未同步训练。</p><label for="easy-restore-file">选择备份文件</label><input id="easy-restore-file" type="file" accept=".json,application/json"><label for="easy-restore-input">或粘贴备份文本</label><textarea id="easy-restore-input" rows="4"></textarea><button class="journal-quiet" id="easy-restore-preview" type="button">检查备份</button><p id="easy-restore-status" role="status" class="ep-group-note"></p><button class="journal-primary" id="easy-restore-apply" type="button" hidden>恢复缺失数据</button><button class="journal-quiet" id="easy-restore-pending" type="button" hidden>查看未同步记录明细</button><button class="journal-quiet" id="easy-restore-reload" type="button" hidden>重新加载</button></div></details>
+          <details class="ep-detail easy-advanced-copy"><summary class="ep-row"><span class="ep-row-label">高级选项</span><span class="ep-row-chevron">@@icon:chevron-down:detail@@</span></summary><div class="ep-detail-body"><p class="ep-group-note">备份包含本机训练缓存、体测、健康、器械记忆、草稿及待同步记录；不代表云端已同步。换机先确认训练同步，再恢复本机数据。</p><button id="easy-backup-copy" type="button" class="journal-quiet">复制备份 JSON</button><textarea id="easy-backup-text" aria-label="可手动复制的备份文本" rows="4" readonly hidden></textarea></div></details>
+        </div>
+        <p id="easy-backup-status" role="status" class="ep-group-note"></p>
+      </section>
+    </div>
+
+    <div class="ep-settings-page" id="easy-settings-page-appearance" data-settings-page="appearance" hidden>
+      <section class="ep-group">
+        <h3 class="ep-group-label">主题</h3>
+        <div class="ep-list">
+          <div class="easy-pref-row"><label for="easy-theme">外观</label><select id="easy-theme"><option value="light">浅色</option><option value="dark">深色</option><option value="system">跟随系统</option></select></div>
+        </div>
+        <p class="ep-group-note">切换后立即生效。</p>
+      </section>
+    </div>
+
+    <div class="ep-settings-page" id="easy-settings-page-feedback" data-settings-page="feedback" hidden>
+      <section class="ep-group">
+        <h3 class="ep-group-label">交互反馈</h3>
+        <div class="ep-list">
+          <div class="easy-pref-row"><label for="easy-haptic">触觉反馈</label><input id="easy-haptic" type="checkbox" role="switch" aria-label="记录成功时轻震"></div>
+          <div class="easy-pref-row ep-delight-pref"><label for="easy-delight">庆祝动效</label><input id="easy-delight" type="checkbox" role="switch" checked aria-label="庆祝动效"></div>
+        </div>
+        <p class="ep-group-note" id="easy-haptic-note" hidden></p>
+        <p class="ep-group-note">关闭后不影响训练记录的保存与结果提示，并遵循系统“减少动态效果”设置。</p>
+      </section>
+    </div>
+
+    <div class="ep-settings-page" id="easy-settings-page-privacy" data-settings-page="privacy" hidden>
+      <section class="ep-group">
+        <h3 class="ep-group-label">数据保存位置</h3>
+        <p class="ep-group-note">训练、体测、健康与草稿默认只保存在这台设备的浏览器存储中；导出备份是唯一可带离设备的方式。</p>
+      </section>
+      <section class="ep-group">
+        <h3 class="ep-group-label">账户数据隔离</h3>
+        <p class="ep-group-note">每个账户使用独立的存储命名空间。退出或切换账户不会删除上一账户在本机的记录，也不会把数据写到其他账户。</p>
+      </section>
+      <section class="ep-group">
+        <h3 class="ep-group-label">健康数据</h3>
+        <p class="ep-group-note">小米体脂秤与手环数据通过健康口令或账户授权读取，只读展示，不改写云端原始记录。</p>
+      </section>
+    </div>
+
+    <div class="ep-settings-page" id="easy-settings-page-about" data-settings-page="about" hidden>
+      <section class="ep-group">
+        <h3 class="ep-group-label">版本</h3>
+        <div class="ep-list">
+          <div class="ep-info-row"><span class="ep-row-label">当前版本</span><span class="ep-row-value" id="easy-version-label"></span></div>
+          <button type="button" class="ep-row" id="easy-check-update"><span class="ep-row-label">检查更新</span></button>
+          <button type="button" class="ep-row" id="easy-reload" hidden><span class="ep-row-label">更新到新版本</span></button>
+        </div>
+        <p id="easy-offline-label" class="ep-group-note"></p>
+        <p id="easy-version-status" class="ep-group-note" role="status"></p>
+      </section>
+      <section class="ep-group">
+        <h3 class="ep-group-label">高级诊断与软件修复</h3>
+        <div class="ep-list ep-list-stack"><details id="easy-diagnostic-panel" class="ep-detail"><summary class="ep-row"><span class="ep-row-label">高级诊断</span><span class="ep-row-chevron">@@icon:chevron-down:detail@@</span></summary><div class="ep-detail-body"><p class="ep-group-note">报告仅包含技术状态，不包含训练明细、姓名、访问口令或密钥。</p><pre id="easy-diagnostic-report" class="easy-diagnostic-report"></pre><div class="journal-actions"><button type="button" class="journal-quiet" id="easy-diagnostic-refresh">刷新</button><button type="button" class="journal-quiet" id="easy-diagnostic-copy">复制报告</button><button type="button" class="journal-quiet" id="easy-recover">软件修复</button><button type="button" class="journal-quiet" id="easy-persist">存储保护</button></div><p id="easy-diagnostic-status" role="status" class="ep-group-note"></p></div></details></div>
+      </section>
+    </div>
     </div>
   </dialog>
   <div hidden><button id="view-health" type="button" aria-controls="journal" aria-pressed="false">历史营养兼容入口</button></div>

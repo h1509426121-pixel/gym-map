@@ -35,6 +35,9 @@ try{
   if(!await opener.isVisible())await on.locator('#easy-person-menu').click();
   await opener.click();
   await on.locator('#easy-settings-dialog').waitFor({state:'visible',timeout:15000});
+  // The account card lives on the settings "Easy Pro 账户" page.
+  await on.locator('#easy-settings-scroll [data-settings-open="account"]').click();
+  await on.locator('#easy-settings-page-account').waitFor({state:'visible',timeout:15000});
   check('flag on: login form is visible inside settings before authentication',await on.locator('#easy-account-card input[type=password]').isVisible());
   const accountGeometry=await on.locator('#easy-account-card').evaluate(card=>{
     const tel=card.querySelector('input[type=tel]').getBoundingClientRect();

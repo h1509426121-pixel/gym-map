@@ -134,6 +134,10 @@ try{
     if(!await page.locator('#easy-open-settings').isVisible())await page.evaluate(()=>document.getElementById('easy-person-menu').click());
     await page.locator('#easy-open-settings').click();
     await page.locator('#easy-settings-dialog').waitFor({state:'visible',timeout:15000});
+    // The account card lives on the settings "Easy Pro 账户" page.
+    const row=page.locator('#easy-settings-scroll [data-settings-open="account"]');
+    if(await row.isVisible())await row.click();
+    await page.locator('#easy-settings-page-account').waitFor({state:'visible',timeout:15000});
   };
   const login=async(account)=>{
     await openSettings();

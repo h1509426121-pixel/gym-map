@@ -13,11 +13,55 @@
   };
   try{const u=new URL(location.href);if(u.searchParams.has('eprecover')){u.searchParams.delete('eprecover');history.replaceState(history.state,'',u.href);}}catch{}
   const dialog=$('easy-settings-dialog');
+  // Settings is one list plus secondary pages: a single state owner, one back target.
+  const settingsScroll=$('easy-settings-scroll');
+  const settingsTitles={home:'设置',account:'Easy Pro 账户',people:'训练人管理',venue:'训练场馆',prefs:'训练偏好',device:'设备与健康',sync:'数据与同步',backup:'备份与恢复',appearance:'外观',feedback:'交互反馈',privacy:'隐私与安全',about:'关于 Easy Pro'};
+  const settingsPages=[...settingsScroll.querySelectorAll('[data-settings-page]')];
+  const settingsScrollMemory={};
+  let settingsPage='home';
+  function refreshDeviceStatus(){
+    const badge=$('measure-device-badge');
+    $('easy-settings-device-state').textContent=(badge?.textContent||'').trim()||'未连接';
+    $('easy-settings-device-sync').textContent=($('measure-device-last-sync')?.textContent||'').trim()||'暂无';
+    $('easy-settings-device-home').textContent=badge&&!/未绑定|未连接/.test(badge.textContent||'')?'已连接':'未连接';
+  }
+  function showSettingsPage(name){
+    const next=Object.hasOwn(settingsTitles,name)?name:'home';
+    if(next===settingsPage)return;
+    settingsScrollMemory[settingsPage]=settingsScroll.scrollTop;
+    settingsPage=next;
+    for(const page of settingsPages)page.hidden=page.dataset.settingsPage!==next;
+    $('easy-settings-title').textContent=settingsTitles[next];
+    $('easy-settings-back').hidden=next==='home';
+    settingsScroll.scrollTop=settingsScrollMemory[next]||0;
+    if(next==='device')refreshDeviceStatus();
+    window.EasyViewport.schedule();
+  }
+  function openSettings(name='home'){
+    $('journal-person-switcher')?.close();
+    showConnectivity();
+    renderVenues();
+    refreshDeviceStatus();
+    for(const key of Object.keys(settingsScrollMemory))delete settingsScrollMemory[key];
+    settingsPage='';
+    showSettingsPage(name);
+    if(!dialog.open)dialog.showModal();
+    settingsScroll.scrollTop=0;
+  }
+  settingsScroll.addEventListener('click',event=>{const row=event.target.closest('[data-settings-open]');if(row&&settingsScroll.contains(row))showSettingsPage(row.dataset.settingsOpen);});
+  $('easy-settings-back').addEventListener('click',()=>{showSettingsPage('home');$('easy-settings-back').blur();});
+  // Hardware or browser back returns to the list before closing the whole dialog.
+  const previousBack=window.EasyProBack;
+  window.EasyProBack=()=>{
+    if(dialog.open&&settingsPage!=='home'){showSettingsPage('home');return true;}
+    return typeof previousBack==='function'?previousBack():false;
+  };
   function showConnectivity(){
     const controlled=!!navigator.serviceWorker?.controller;
     $('easy-offline-label').textContent=(navigator.onLine?'网络在线':'网络离线')+' · '+(controlled?'快速启动缓存已启用':'离线启动尚未确认');
   }
   $('easy-version-label').textContent='V'+version;
+  $('easy-settings-version').textContent='V'+version;
   let checking=false,checkingPage=false,available='',availableHash='',lastInteraction=Date.now(),lastChecked=0,pollTimer=null,updateFailures=0,nextApplyAt=0,lastCheckResult='未检查',blockedTarget='';
   for(const event of ['pointerdown','keydown','touchstart','scroll'])document.addEventListener(event,()=>{lastInteraction=Date.now();},{capture:true,passive:true});
   function notice(message,action=true){$('easy-update-message').textContent=message;$('easy-update-notice').hidden=false;$('easy-update-action').hidden=!action;}
@@ -92,7 +136,7 @@
       if(info.schema!==1){lastCheckResult='数据结构不兼容';return;}
       if(!/^[a-f0-9]{64}$/.test(info.sha256||'')){lastCheckResult='清单格式异常';return;}
       if(available!==info.version){updateFailures=0;nextApplyAt=0;}available=info.version;availableHash=info.sha256||'';$('easy-open-settings').dataset.update='true';$('easy-open-settings').setAttribute('aria-label','设置：有新版本');
-      status.textContent='发现在线版本 '+available+'，保存输入后可更新。';$('easy-reload').hidden=false;if(dialog.open)$('easy-about-panel').open=true;
+      status.textContent='发现在线版本 '+available+'，保存输入后可更新。';$('easy-reload').hidden=false;
       blockedTarget='';try{const c=await caches.open('easy-pro-recovery-v1'),r=await c.match(new URL('_ep-state',location.href).href),s=await r?.json();blockedTarget=s?.blocked||'';}catch{}
       if(blockedTarget===available){notice('新版 '+available+' 曾恢复失败 · 暂停自动更新');}else {$('easy-update-notice').hidden=true;$('easy-person-menu').dataset.update='true';}
       syncApplyTimer();
@@ -107,12 +151,14 @@
   window.addEventListener('focus',()=>void checkVersion());
   startPolling();
   $('easy-update-action').addEventListener('click',()=>void applyUpdate(true));
-  $('easy-storage-action')?.addEventListener('click',()=>{$('easy-open-settings').click();window.EasyViewport.reveal($('easy-backup-download'),$('easy-settings-scroll'),'start');});
+  $('easy-storage-action')?.addEventListener('click',()=>{openSettings('backup');window.EasyViewport.reveal($('easy-backup-download'),settingsScroll,'start');});
   function renderVenues(){const state=window.GymJournal.venueState(),select=$('easy-venue-select');select.replaceChildren();for(const v of [{id:'',name:'原健身房 · 地图'},...state.venues]){const o=document.createElement('option');o.value=v.id;o.textContent=v.name;select.append(o);}select.value=state.id;$('easy-venue-current').textContent=select.selectedOptions[0]?.textContent||'';}
   $('easy-venue-select').addEventListener('change',()=>{const ok=window.GymJournal.selectVenue($('easy-venue-select').value);renderVenues();$('easy-venue-feedback').textContent=ok?'':'请先结束当前记录，或检查本机存储。';});
   $('easy-venue-form').addEventListener('submit',e=>{e.preventDefault();const ok=window.GymJournal.addVenue($('easy-venue-name').value.trim());renderVenues();$('easy-venue-feedback').textContent=ok?'':'名称已存在、正在记录或本机存储失败。';if(ok)e.target.reset();});
-  $('easy-open-settings').addEventListener('click',()=>{$('journal-person-switcher')?.close();showConnectivity();renderVenues();if(!dialog.open)dialog.showModal();$('easy-settings-scroll').scrollTop=0;});
-  $('easy-sync-summary').addEventListener('click',()=>{$('easy-open-settings').click();window.EasyViewport.reveal($('journal-sync'),$('easy-settings-scroll'),'start');});
+  $('easy-open-settings').addEventListener('click',()=>openSettings('home'));
+  $('easy-sync-summary').addEventListener('click',()=>{openSettings('sync');window.EasyViewport.reveal($('journal-sync'),settingsScroll,'start');});
+  $('easy-settings-people-manage').addEventListener('click',()=>{$('journal-manage-profiles')?.click();});
+  $('easy-settings-device-open').addEventListener('click',()=>{dialog.close();$('view-data')?.click();$('journal-show-measurements')?.click();requestAnimationFrame(()=>requestAnimationFrame(()=>{const panel=$('measure-device-panel'),scroll=$('journal-scroll');if(panel&&scroll)window.EasyViewport.reveal(panel,scroll,'start');}));});
   $('easy-close-settings').addEventListener('click',()=>dialog.close());
   const theme=$('easy-theme');theme.value=document.documentElement.dataset.theme||'light';theme.addEventListener('change',()=>{document.documentElement.dataset.theme=theme.value;try{localStorage.setItem('easy-pro-theme',theme.value);}catch{}});
 

@@ -2,7 +2,7 @@ import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {mkdir} from 'node:fs/promises';
-import {openSettings,choosePerson,leaveEntry,expand,selectValue,confirmQuestion,openLegacyNutrition} from './ui-driver.mjs';
+import {openSettings,openSettingsPage,choosePerson,leaveEntry,expand,selectValue,confirmQuestion,openLegacyNutrition} from './ui-driver.mjs';
 
 import {spawn} from 'node:child_process';
 const server=spawn('python3',['-m','http.server','8764','--bind','127.0.0.1','--directory','dist'],{stdio:'ignore'});
@@ -43,19 +43,25 @@ try{
  assert.equal(await el('easy-open-settings').isVisible(),false);
  assert.equal(await el('easy-person-menu').isVisible(),true);
  assert.equal(await el('easy-page-subtitle').textContent(),await page.evaluate(()=>{const plans=window.GymPlans,d=plans.localDate();return plans.shortDate(d)+' · '+plans.dayNames[plans.weekdayNumber(d)];}));
- // Scheme C: settings cards are in document flow, including expanded sections.
+ // 3.9: settings is one grouped list; every panel lives on exactly one secondary page.
  await openSettings(page);
  await el('easy-settings-dialog').waitFor({state:'visible'});
- await el('easy-diagnostic-panel').locator('summary').click();
- await el('easy-trash-panel').locator('summary').click();
- await el('easy-snapshot-panel').locator('summary').click();
- await el('easy-restore-panel').locator('summary').click();
- const overlap=await el('easy-settings-scroll').evaluate(s=>{const cards=[...s.querySelectorAll(':scope > .journal-card')];return cards.some((c,i)=>i&&c.getBoundingClientRect().top<cards[i-1].getBoundingClientRect().bottom-1)});
- assert.equal(overlap,false);
- await el('easy-diagnostic-panel').locator('summary').click();
- await el('easy-trash-panel').locator('summary').click();
- await el('easy-snapshot-panel').locator('summary').click();
- await el('easy-restore-panel').locator('summary').click();
+ const settingsOverlap=()=>el('easy-settings-scroll').evaluate(s=>{const rows=[...s.querySelectorAll('.ep-row,.ep-info-row,.easy-pref-row,.ep-field-row')].filter(n=>n.getClientRects().length);return rows.some((n,i)=>i&&n.getBoundingClientRect().top<rows[i-1].getBoundingClientRect().bottom-1)});
+ assert.equal(await settingsOverlap(),false);
+ for(const section of ['account','people','venue','prefs','device','sync','backup','appearance','feedback','privacy','about']){
+  await el('easy-settings-scroll').locator('[data-settings-open="'+section+'"]').click();
+  assert.equal(await page.locator('#easy-settings-dialog [data-settings-page="'+section+'"]').isVisible(),true,section);
+  assert.equal(await el('easy-settings-back').isVisible(),true,section);
+  assert.equal(await settingsOverlap(),false,section);
+  await el('easy-settings-back').click();
+  assert.equal(await page.locator('#easy-settings-home').isVisible(),true,section);
+ }
+ for(const [section,ids] of [['sync',['easy-trash-panel']],['backup',['easy-snapshot-panel','easy-restore-panel']],['about',['easy-diagnostic-panel']]]){
+  await el('easy-settings-scroll').locator('[data-settings-open="'+section+'"]').click();
+  for(const id of ids){const detail=el(id);if(await detail.getAttribute('open')===null)await detail.locator('summary').click();}
+  assert.equal(await settingsOverlap(),false,section);
+  await el('easy-settings-back').click();
+ }
  await el('easy-close-settings').click();
  assert.equal(await el('journal-sync').count(),1);
  assert.equal(await el('easy-sync-summary').isVisible(),(await el('easy-sync-summary').getAttribute('data-quiet'))!=='true');
@@ -163,7 +169,7 @@ try{
  await page.screenshot({path:'test-artifacts/pr85-review/recovery-360.png'});
  assert.equal(await page.locator('#easy-recovery-dialog').getByText(/小时|预计约/).count(),0);
  await el('view-data').click();
- await openSettings(page);
+ await openSettingsPage(page,'prefs');
  await selectValue(page,'easy-recovery-model','female');
  await el('easy-close-settings').click();
  await el('view-recovery').click();
@@ -269,13 +275,16 @@ try{
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
  await openSettings(page);
  await el('easy-settings-dialog').waitFor({state:'visible'});
+ await openSettingsPage(page,'appearance');
  await selectValue(page,'easy-theme','dark');
  assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
  await selectValue(page,'easy-theme','light');
  assert.equal(await el('easy-rest-duration').count(),0);
- await el('easy-about-panel').locator('summary').click();await el('easy-check-update').click();
+ await openSettingsPage(page,'about');
+ await el('easy-check-update').click();
  await page.waitForFunction(()=>document.querySelector('#easy-version-status').textContent.includes('当前在线版本'));
  // Non-overwrite recovery, including legacy health and modern tombstone precedence.
+ await openSettingsPage(page,'backup');
  await el('easy-restore-panel').locator('summary').click();
  const bk='gym-map-health-local-v1';
  const healthDay=bk+':day:fixture-a:2020-01-01';
@@ -322,6 +331,7 @@ try{
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('easy-pro-measure-metric-v1'))['fixture-b']),'bodyFat');
  assert.equal(await page.evaluate(()=>localStorage.getItem('easy-pro-haptic')),'off');
  assert.equal(await page.evaluate(()=>localStorage.getItem('easy-pro-theme')),'light');
+ await openSettingsPage(page,'about');
  await el('easy-diagnostic-panel').locator('summary').click();
  await page.waitForFunction(()=>document.querySelector('#easy-diagnostic-report').textContent.includes('数据结构'));
  assert.match(await el('easy-diagnostic-report').textContent(),/待同步操作/);
@@ -356,7 +366,7 @@ try{
  // Individual undo is reversible via the local 30-day trash.
  await el('journal-undo').waitFor({state:'visible'});await el('journal-undo').click();
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sets.length===1);
- await leaveEntry(page);await openSettings(page);await el('easy-trash-panel').locator('summary').click();
+ await leaveEntry(page);await openSettingsPage(page,'sync');await el('easy-trash-panel').locator('summary').click();
  await el('easy-trash-list').getByRole('button',{name:'恢复'}).waitFor();
  await el('easy-trash-list').getByRole('button',{name:'恢复'}).click();
  await confirmQuestion(page);
@@ -390,7 +400,7 @@ try{
  });
  await page.reload();
  await el('view-journal').waitFor({state:'visible'});
- await openSettings(page);
+ await openSettingsPage(page,'sync');
  await el('easy-trash-panel').locator('summary').click();
  await el('easy-trash-list').locator('.easy-trash-row').filter({hasText:'游泳'}).getByRole('button',{name:'恢复'}).click();
  await confirmQuestion(page);

@@ -13,6 +13,7 @@ export const sourceIncludes=Object.freeze({
     "/* @ep-include:src/styles/feature-layout.css */\n": "src/styles/feature-layout.css",
     "/* @ep-include:src/styles/icons.css */\n": "src/styles/icons.css",
     "/* @ep-include:src/styles/typography-roles.css */\n": "src/styles/typography-roles.css",
+    "/* @ep-include:src/styles/settings.css */\n": "src/styles/settings.css",
     "/* @ep-include:src/styles/map.css */\n": "src/styles/map.css",
     "/* @ep-include:src/styles/recovery.css */\n": "src/styles/recovery.css"
   },
