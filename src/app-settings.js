@@ -86,7 +86,7 @@
     if(!r.ok)throw Error('manifest');
     const info=await r.json();
     if(info.version!==target||info.schema!==1||info.sha256!==hash||!/^[a-f0-9]{64}$/.test(hash))throw Error('manifest');
-    const res=await fetch(noCacheUrl('index.html'),{cache:'no-store',signal:AbortSignal.timeout(25000)});
+    const res=await fetch(noCacheUrl('index.html'),{cache:'no-store',signal:AbortSignal.timeout(60000)});
     if(!res.ok)throw Error('page');
     const bytes=await res.arrayBuffer();
     const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
@@ -130,7 +130,7 @@
     checking=true;lastChecked=Date.now();const status=$('easy-version-status'),button=$('easy-check-update');
     if(manual){button.disabled=true;status.textContent='正在检查…';}
     try{
-      const r=await fetch(noCacheUrl('version.json'),{cache:'no-store',signal:AbortSignal.timeout(8000)});
+      const r=await fetch(noCacheUrl('version.json'),{cache:'no-store',signal:AbortSignal.timeout(15000)});
       if(!r.ok)throw Error('version');const info=await r.json();if(!validVersion(info.version))throw Error('version');
       lastCheckResult='成功';if(info.version===version){available='';availableHash='';updateFailures=0;nextApplyAt=0;syncApplyTimer();clearNotice();$('easy-reload').hidden=true;status.textContent=manual?'已是当前在线版本':'';return;}
       if(info.schema!==1){lastCheckResult='数据结构不兼容';return;}
