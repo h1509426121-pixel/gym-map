@@ -1872,11 +1872,6 @@
       const button = event.target.closest('button[data-profile-id]');
       if (button) switchTrainingPerson(button.dataset.profileId);
     });
-    controls.profile.addEventListener('change', event => {
-      if (event.target.matches('.journal-person-select') && !switchTrainingPerson(event.target.value)) {
-        event.target.value = viewingArchived ? '' : profileId;
-      }
-    });
     controls['history-movement'].addEventListener('change', () => {
       historyMove = controls['history-movement'].value;
       controls['copy-fallback'].hidden = true;

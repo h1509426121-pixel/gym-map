@@ -86,7 +86,7 @@
     const training=visible&&['log','plan'].includes(pane),recovery=visible&&pane==='recovery';
     const primary=training?'training':recovery?'recovery':visible?'data':'map';
     const title=activeRecording?'训练中':visible?({log:'训练',plan:'训练',data:'数据',history:'训练历史',measurements:'身体数据',health:'健康数据',recovery:'恢复'}[pane]||'训练'):'器械地图';
-    return {visible,recording:activeRecording,training,primary,title,back:!visible,selectedTab:training||!visible?'view-journal':recovery?'view-recovery':'view-data'};
+    return {visible,recording:activeRecording,training,primary,title,back:!visible};
   }
   const macroIds=['energy','protein','carb','fat'];
   const known=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0;

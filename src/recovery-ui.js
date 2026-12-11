@@ -28,10 +28,6 @@
       [...restoreListFocus.querySelectorAll('button[data-muscle]')].find(node=>node.dataset.muscle===id)?.focus({preventScroll:true});
     }
   }
-  function renderControls(){
-    panel.querySelectorAll('[data-recovery-gender]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.recoveryGender===state.gender)));
-    panel.querySelectorAll('[data-recovery-side]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.recoverySide===state.side)));
-  }
   function renderMap(){
     for(const [index,map] of maps.entries()){
     const side=index===0?'front':'back',view=paths.getViewBox(state.gender,side),parts=paths.getPaths(state.gender,side);
@@ -131,12 +127,12 @@
       state.snapshot=null;state.result=null;state.profileId='';state.selected='chest';panel.dataset.profileId='';
     }else{
       if(state.profileId&&state.profileId!==snapshot.profileId)state.selected='chest';
-      state.profileId=snapshot.profileId;state.snapshot=snapshot;try{state.gender=localStorage.getItem('easy-recovery-model:'+state.profileId)==='female'?'female':'male';}catch{}model.value=state.gender;
+      state.profileId=snapshot.profileId;state.snapshot=snapshot;try{state.gender=localStorage.getItem((window.EasyAccountScope?.key('easy-recovery-model:'+state.profileId))??('easy-recovery-model:'+state.profileId))==='female'?'female':'male';}catch{}model.value=state.gender;
       state.result=engine.calculateRecovery(snapshot.sets,window.GymJournal.recoveryCalibrations(),Date.now(),state.equipmentMap);
       if(!Object.hasOwn(config,state.selected))state.selected='chest';
       panel.dataset.profileId=snapshot.profileId;
     }
-    renderControls();renderMap();renderList();renderDetail();renderNote();
+    renderMap();renderList();renderDetail();renderNote();
   }
   function calibrate(type){
     const snapshot=window.GymJournal.recoverySnapshot();
@@ -151,12 +147,6 @@
       feedback.textContent='已记录体感，恢复估算已更新。';
     }else feedback.textContent='校准未保存，请确认训练人状态后重试。';
   }
-  panel.querySelectorAll('[data-recovery-gender]').forEach(button=>button.addEventListener('click',()=>{
-    state.gender=button.dataset.recoveryGender;renderControls();renderMap();
-  }));
-  panel.querySelectorAll('[data-recovery-side]').forEach(button=>button.addEventListener('click',()=>{
-    state.side=button.dataset.recoverySide;renderControls();renderMap();
-  }));
   for(const container of [list,$('easy-recovery-other-list')])container.addEventListener('click',event=>{
     const button=event.target.closest('button[data-muscle]');
     if(button)selectMuscle(button.dataset.muscle);
@@ -175,5 +165,5 @@
   $('easy-recovery-reset').addEventListener('click',()=>calibrate('reset'));
   model.addEventListener('change',()=>{const id=window.GymJournal.navigationState()?.profileId;if(!id)return;try{localStorage.setItem((window.EasyAccountScope?.key('easy-recovery-model:'+id))??('easy-recovery-model:'+id),model.value);}catch{}refresh();});
   journal.addEventListener('journal-context',()=>{const pane=window.GymJournal.navigationState()?.pane;if(!panel.hidden||pane==='data'||pane==='recovery')refresh();});journal.addEventListener('journal-pane',()=>{const pane=window.GymJournal.navigationState()?.pane;if(pane==='data'||pane==='recovery')refresh();});
-  readEquipment();renderControls();
+  readEquipment();
 })();

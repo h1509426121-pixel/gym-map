@@ -127,7 +127,7 @@
       </section>`;
 
     const get = id => document.getElementById('measure-' + id);
-    get('back-data').addEventListener('click',()=>window.GymJournal?.openPane?.('history'));
+    get('back-data').addEventListener('click',()=>window.GymJournal?.openPane?.('data'));
     const form = get('form');
     const date = get('date');
     const quick = get('quick');
