@@ -8373,7 +8373,14 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     peopleDialog.innerHTML='<div class="journal-picker-head"><h2>切换训练人</h2><button type="button" class="ep-icon-button" data-close-people aria-label="关闭"><svg class="ep-icon" data-ep-icon="x" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg></button></div><div id="journal-person-list" class="easy-person-list"></div><button type="button" class="ep-person-manage" data-manage-people><span>管理训练人</span><svg class="ep-icon" data-ep-icon="chevron-right" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6" /></svg></button>';
     document.body.append(peopleDialog);
     let residentIds=[],recentPeople=[];try{const saved=readConvenience()['recent-people'];if(Array.isArray(saved))recentPeople=saved.filter(v=>typeof v==='string').slice(0,30);}catch{}
-    function showPeople(){if(savingSet||savingSport||pendingCount)return;renderPeopleList();if(!peopleDialog.open)peopleDialog.showModal();}
+    // One account is one person: account mode never offers switching or managing other profiles.
+    function refreshAccountPeopleGate(){
+      const locked=accountMode();
+      for(const id of ['journal-manage-profiles','easy-settings-people-open','easy-settings-people-manage']){const target=document.getElementById(id);if(target)target.hidden=locked;}
+    }
+    window.addEventListener('easy-account-access-change',refreshAccountPeopleGate);
+    refreshAccountPeopleGate();
+    function showPeople(){if(accountMode()||savingSet||savingSport||pendingCount)return;renderPeopleList();if(!peopleDialog.open)peopleDialog.showModal();}
     function renderPeopleList(){
       const list=get('person-list');list.replaceChildren();
       const profiles=activeProfiles();
@@ -9261,12 +9268,16 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       if(!residentIds.length&&profileId&&activeIds.has(profileId))residentIds.push(profileId);
       for(const id of [...recentPeople,...profiles.map(p=>p.id)])if(residentIds.length<2&&activeIds.has(id)&&!residentIds.includes(id))residentIds.push(id);
       if(profileId&&activeIds.has(profileId)&&!residentIds.includes(profileId))residentIds[Math.min(1,residentIds.length)]=profileId;
-      const signature = JSON.stringify([profileId, viewingArchived, residentIds, profiles.map(p => [p.id,p.name])]);
+      const locked = accountMode();
+      const signature = JSON.stringify([profileId, viewingArchived, residentIds, profiles.map(p => [p.id,p.name]), locked]);
       if (controls.profile.dataset.signature === signature) return;
       controls.profile.dataset.signature = signature;
       controls.profile.replaceChildren();
       if (!profiles.length) {
         controls.profile.append(node('span', 'journal-history-meta', '请添加训练人'));
+      } else if (locked) {
+        // The account's own person is shown, never a switch or a manager entry.
+        controls.profile.append(node('span','journal-single-person',person()?.name??profiles[0].name));
       } else if (profiles.length === 1 && !viewingArchived) {
         controls.profile.append(node('span','journal-single-person',profiles[0].name));
       } else {
@@ -10515,6 +10526,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     });
 
     get('manage-profiles').addEventListener('click', () => {
+      if(accountMode())return;
       changeProfileForm();
       renderProfileManager();
       feedback('', false, get('profile-feedback'));
@@ -12999,7 +13011,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     const app=document.querySelector('.app');app.dataset.recording=String(recording);
     document.querySelector('.view-switch').hidden=recording;
     byId('journal-person-dock').hidden=!recording;
-    byId('easy-person-avatar').hidden=recording;byId('easy-open-settings').hidden=recording;
+    byId('easy-person-avatar').hidden=recording||Boolean(window.EasyAccountScope?.enabled);byId('easy-open-settings').hidden=recording;
     byId('easy-finish-recording').hidden=!recording;
     byId('easy-training-tabs').hidden=!training||recording;byId('easy-training-today').setAttribute('aria-pressed',String(training&&pane==='log'));byId('view-map').hidden=!training||recording||!GymJournal.navigationState().hasMap;byId('easy-map-back').hidden=!back;
     app.dataset.primary=primary;
@@ -13140,6 +13152,14 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
   const settingsPages=[...settingsScroll.querySelectorAll('[data-settings-page]')];
   const settingsScrollMemory={};
   let settingsPage='home';
+  // One account is one person: account mode hides the training-person entry entirely.
+  const accountMode=()=>Boolean(window.EasyAccountScope?.enabled);
+  function refreshAccountModeRows(){
+    const row=settingsScroll.querySelector('[data-settings-open="people"]');
+    if(row)row.hidden=accountMode();
+  }
+  window.addEventListener('easy-account-access-change',refreshAccountModeRows);
+  refreshAccountModeRows();
   function refreshDeviceStatus(){
     const status=window.GymJournal?.deviceHealthStatus();
     const visible=Boolean(status?.visible);
@@ -13152,7 +13172,8 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
   }
   window.addEventListener('easy-device-health',refreshDeviceStatus);
   function showSettingsPage(name){
-    const next=Object.hasOwn(settingsTitles,name)?name:'home';
+    // Account mode is one account per person: the training-person page is not offered there.
+    const next=Object.hasOwn(settingsTitles,name)&&!(name==='people'&&accountMode())?name:'home';
     if(next===settingsPage)return;
     settingsScrollMemory[settingsPage]=settingsScroll.scrollTop;
     settingsPage=next;
@@ -13168,6 +13189,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     showConnectivity();
     renderVenues();
     refreshDeviceStatus();
+    refreshAccountModeRows();
     for(const key of Object.keys(settingsScrollMemory))delete settingsScrollMemory[key];
     settingsPage='';
     showSettingsPage(name);

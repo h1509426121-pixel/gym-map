@@ -727,7 +727,14 @@
     peopleDialog.innerHTML='<div class="journal-picker-head"><h2>切换训练人</h2><button type="button" class="ep-icon-button" data-close-people aria-label="关闭">@@icon:x:action@@</button></div><div id="journal-person-list" class="easy-person-list"></div><button type="button" class="ep-person-manage" data-manage-people><span>管理训练人</span>@@icon:chevron-right:action@@</button>';
     document.body.append(peopleDialog);
     let residentIds=[],recentPeople=[];try{const saved=readConvenience()['recent-people'];if(Array.isArray(saved))recentPeople=saved.filter(v=>typeof v==='string').slice(0,30);}catch{}
-    function showPeople(){if(savingSet||savingSport||pendingCount)return;renderPeopleList();if(!peopleDialog.open)peopleDialog.showModal();}
+    // One account is one person: account mode never offers switching or managing other profiles.
+    function refreshAccountPeopleGate(){
+      const locked=accountMode();
+      for(const id of ['journal-manage-profiles','easy-settings-people-open','easy-settings-people-manage']){const target=document.getElementById(id);if(target)target.hidden=locked;}
+    }
+    window.addEventListener('easy-account-access-change',refreshAccountPeopleGate);
+    refreshAccountPeopleGate();
+    function showPeople(){if(accountMode()||savingSet||savingSport||pendingCount)return;renderPeopleList();if(!peopleDialog.open)peopleDialog.showModal();}
     function renderPeopleList(){
       const list=get('person-list');list.replaceChildren();
       const profiles=activeProfiles();
@@ -1504,6 +1511,7 @@
     });
 
     get('manage-profiles').addEventListener('click', () => {
+      if(accountMode())return;
       changeProfileForm();
       renderProfileManager();
       feedback('', false, get('profile-feedback'));

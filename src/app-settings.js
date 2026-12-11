@@ -21,6 +21,14 @@
   const settingsPages=[...settingsScroll.querySelectorAll('[data-settings-page]')];
   const settingsScrollMemory={};
   let settingsPage='home';
+  // One account is one person: account mode hides the training-person entry entirely.
+  const accountMode=()=>Boolean(window.EasyAccountScope?.enabled);
+  function refreshAccountModeRows(){
+    const row=settingsScroll.querySelector('[data-settings-open="people"]');
+    if(row)row.hidden=accountMode();
+  }
+  window.addEventListener('easy-account-access-change',refreshAccountModeRows);
+  refreshAccountModeRows();
   function refreshDeviceStatus(){
     const status=window.GymJournal?.deviceHealthStatus();
     const visible=Boolean(status?.visible);
@@ -33,7 +41,8 @@
   }
   window.addEventListener('easy-device-health',refreshDeviceStatus);
   function showSettingsPage(name){
-    const next=Object.hasOwn(settingsTitles,name)?name:'home';
+    // Account mode is one account per person: the training-person page is not offered there.
+    const next=Object.hasOwn(settingsTitles,name)&&!(name==='people'&&accountMode())?name:'home';
     if(next===settingsPage)return;
     settingsScrollMemory[settingsPage]=settingsScroll.scrollTop;
     settingsPage=next;
@@ -49,6 +58,7 @@
     showConnectivity();
     renderVenues();
     refreshDeviceStatus();
+    refreshAccountModeRows();
     for(const key of Object.keys(settingsScrollMemory))delete settingsScrollMemory[key];
     settingsPage='';
     showSettingsPage(name);
