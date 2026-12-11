@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.9.2">
+  <meta name="easy-pro-version" content="3.9.3">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -15,13 +15,23 @@
   <script>try{document.documentElement.dataset.theme=localStorage.getItem("easy-pro-theme")||"light"}catch{document.documentElement.dataset.theme="light"}</script>
   <script>
   // Independent early watchdog: business scripts must acknowledge successful initialization.
-  (()=>{let ready=false;const started=performance.now();window.EasyBoot={ready(){ready=true;window.EasyBoot.ms=Math.round(performance.now()-started);},get readyState(){return ready;}};
-  setTimeout(()=>{if(ready)return;const u=new URL(location.href);if(navigator.serviceWorker?.controller&&!u.searchParams.has('eprecover')){u.searchParams.delete('epv');u.searchParams.set('eprecover',document.querySelector('meta[name="easy-pro-version"]')?.content||'1');location.replace(u.href);return;}
+  // The timer starts only after the document is parsed, so a slow download is never read as a failed start.
+  (()=>{let ready=false,panel=null,watch=null;const started=performance.now();
+  window.EasyBoot={ready(){ready=true;window.EasyBoot.ms=Math.round(performance.now()-started);if(panel){panel.remove();panel=null;}if(watch){clearInterval(watch);watch=null;}},get readyState(){return ready;}};
+  const currentVersion=()=>document.querySelector('meta[name="easy-pro-version"]')?.content||'1';
+  // One automatic rollback per version and session; two failing shells must never bounce between each other.
+  function rollbackAllowed(){try{const seen=JSON.parse(sessionStorage.getItem('easy-pro-rollback')||'null');if(seen?.version===currentVersion())return false;sessionStorage.setItem('easy-pro-rollback',JSON.stringify({version:currentVersion(),at:Date.now()}));return true;}catch{return false;}}
+  function showSafeMode(){
   const p=document.createElement('section');p.style.cssText='position:fixed;inset:0;z-index:99999;background:#f3f5f9;color:#192334;padding:24px;font:16px system-ui;overflow:auto';const title=document.createElement('h2');title.textContent='Easy Pro 安全模式';p.append(title);
   const message=document.createElement('p');message.textContent='核心页面未完成启动。不要清除应用数据，可先复制本机备份。';p.append(message);
   const b=document.createElement('button');b.textContent='显示本机备份';b.onclick=()=>{try{const values={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&/^(gym-map-|easy-pro-)/.test(k)&&!k.includes('diagnostic'))values[k]=localStorage.getItem(k);}const area=document.createElement('textarea');area.style.cssText='width:100%;height:45vh';area.readOnly=true;area.value=JSON.stringify({format:'easy-pro-device-backup',version:1,values});p.append(area);area.select();}catch{message.textContent='存储不可读取，请勿卸载应用。';}};p.append(b);
-  const reload=document.createElement('button');reload.textContent='重试';reload.onclick=()=>{const next=new URL(location.href);next.searchParams.delete('eprecover');next.searchParams.delete('epv');location.replace(next.href);};p.append(reload);document.body.append(p);
-  },10000);})();
+  const reload=document.createElement('button');reload.textContent='重试';reload.onclick=()=>{const next=new URL(location.href);next.searchParams.delete('eprecover');next.searchParams.delete('epv');location.replace(next.href);};p.append(reload);document.body.append(p);panel=p;
+  // A start that completes later must remove the overlay instead of covering a working app.
+  watch=setInterval(()=>{if(ready&&panel){panel.remove();panel=null;}if(ready&&watch){clearInterval(watch);watch=null;}},500);
+  }
+  function arm(){setTimeout(()=>{if(ready)return;const u=new URL(location.href);if(navigator.serviceWorker?.controller&&!u.searchParams.has('eprecover')&&rollbackAllowed()){u.searchParams.delete('epv');u.searchParams.set('eprecover',currentVersion());location.replace(u.href);return;}showSafeMode();},10000);}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',arm,{once:true});else arm();
+  })();
   </script>
 <script>/* ICONS */</script>
 <script>

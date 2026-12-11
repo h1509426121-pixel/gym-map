@@ -1,8 +1,10 @@
 (() => {
   const $=id=>document.getElementById(id);
   const version=document.querySelector('meta[name="easy-pro-version"]')?.content||'unknown';
-  // Once a requested version has loaded, subsequent launches use the fast cached path.
-  try{const u=new URL(location.href);if(u.searchParams.get('epv')===version||u.searchParams.has('epfallback')){if(u.searchParams.get('epv')===version){u.searchParams.delete('epv');u.searchParams.delete('epforce');}u.searchParams.delete('epfallback');history.replaceState(history.state,'',u.href);}}catch{}
+  // A launch that carried update parameters has already been resolved by the service worker. Clean the
+  // address so a later reload cannot repeat the same download, and keep what was requested for the record.
+  let launchTarget='',launchRecover=false;
+  try{const u=new URL(location.href);launchTarget=u.searchParams.get('epv')||'';launchRecover=u.searchParams.has('eprecover');if(u.searchParams.has('epv')||u.searchParams.has('epforce')||u.searchParams.has('eprecover')||u.searchParams.has('epfallback')){for(const k of ['epv','epforce','eprecover','epfallback'])u.searchParams.delete(k);history.replaceState(history.state,'',u.href);}}catch{}
   const storage=window.GymRecordCore?.storageRegistry||{
     training:'gym-map-training-v1',health:'gym-map-health-local-v1',healthPrefix:'gym-map-health-local-v1:',
     convenience:'easy-pro-convenience-v1',trainingDrafts:'easy-pro-training-drafts-v1',
@@ -11,7 +13,7 @@
     syncQueue:'gym-map-sync-queue-v1',
     backupKeys:['gym-map-training-v1','gym-map-measurements-v1','gym-map-measurements-legacy-backup-v2','gym-map-measurements-migrated-v1','gym-map-health-local-v1','gym-map-selected-trainee','gym-map-sync-queue-v1','gym-map-sync-seq-v1','gym-map-sync-connected-v1','easy-pro-training-drafts-v1','easy-pro-measure-drafts-v1','easy-pro-health-drafts-v1','easy-pro-convenience-v1','easy-pro-theme','easy-pro-measure-metric-v1','easy-pro-haptic','easy-pro-delight'],
   };
-  try{const u=new URL(location.href);if(u.searchParams.has('eprecover')){u.searchParams.delete('eprecover');history.replaceState(history.state,'',u.href);}}catch{}
+
   const dialog=$('easy-settings-dialog');
   // Settings is one list plus secondary pages: a single state owner, one back target.
   const settingsScroll=$('easy-settings-scroll');
@@ -62,7 +64,18 @@
   }
   $('easy-version-label').textContent='V'+version;
   $('easy-settings-version').textContent='V'+version;
-  let checking=false,checkingPage=false,available='',availableHash='',lastInteraction=Date.now(),lastChecked=0,pollTimer=null,updateFailures=0,nextApplyAt=0,lastCheckResult='未检查',blockedTarget='';
+  // One update state owner. Phase, attempts and the last failure survive reloads and other windows.
+  const UPDATE_KEY='easy-pro-update-state-v1';
+  const validVersion=v=>typeof v==='string'&&/^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/.test(v);
+  const versionParts=v=>String(v).split(/[-+]/)[0].split('.').map(Number);
+  // Only a genuinely newer release is offered; an online rollback is never treated as an update.
+  function compareVersions(a,b){if(!validVersion(a)||!validVersion(b))return 0;const x=versionParts(a),y=versionParts(b);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0)?1:-1;}return 0;}
+  function loadUpdateState(){try{const v=JSON.parse(localStorage.getItem(UPDATE_KEY)||'null');return v&&typeof v==='object'&&!Array.isArray(v)?v:{};}catch{return {};}}
+  let updateState=loadUpdateState();
+  function saveUpdateState(patch){updateState={...updateState,...patch,at:Date.now()};try{localStorage.setItem(UPDATE_KEY,JSON.stringify(updateState));}catch{}}
+  // AbortSignal.timeout is missing in older Safari and WebView builds; keep the same bound everywhere.
+  function withTimeout(ms){if(typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function')return AbortSignal.timeout(ms);const c=new AbortController();setTimeout(()=>c.abort(),ms);return c.signal;}
+  let checking=false,checkingPage=false,available='',availableHash='',lastInteraction=Date.now(),lastChecked=0,pollTimer=null,updateFailures=0,nextApplyAt=0,lastCheckResult='未检查',blockedTarget='',storageRisk=false,workerVersion='',workerState=null;
   for(const event of ['pointerdown','keydown','touchstart','scroll'])document.addEventListener(event,()=>{lastInteraction=Date.now();},{capture:true,passive:true});
   function notice(message,action=true){$('easy-update-message').textContent=message;$('easy-update-notice').hidden=false;$('easy-update-action').hidden=!action;}
   function clearNotice(){$('easy-update-notice').hidden=true;delete $('easy-open-settings').dataset.update;$('easy-open-settings').setAttribute('aria-label','软件设置与版本');}
@@ -70,14 +83,16 @@
   function showStorageAlert(kind,msg){storageAlertKind=kind;const box=$('easy-storage-notice'),label=$('easy-storage-message');if(label)label.textContent=msg;if(box)box.hidden=false;}
   function clearStorageAlert(kind){if(kind&&storageAlertKind!==kind)return;storageAlertKind='';const box=$('easy-storage-notice');if(box)box.hidden=true;}
   let applyTimer=null;
-  function syncApplyTimer(){if(available&&blockedTarget!==available){if(!applyTimer)applyTimer=setInterval(()=>{if(available&&safeToReload())void applyUpdate();else if(!available)syncApplyTimer();},3000);}else if(applyTimer){clearInterval(applyTimer);applyTimer=null;}}
+  function syncApplyTimer(){if(available&&blockedTarget!==available){if(!applyTimer)applyTimer=setInterval(()=>{if(available&&autoSafe())void applyUpdate();else if(!available)syncApplyTimer();},3000);}else if(applyTimer){clearInterval(applyTimer);applyTimer=null;}}
+  // Only an in-flight write stops a version switch. Persisted drafts never do, so an explicit update can proceed.
   function safeToReload(){
     const active=document.activeElement;
     return document.visibilityState==='visible'&&navigator.onLine!==false&&
       !document.querySelector('dialog[open]')&&!active?.matches('input,textarea,select,[contenteditable="true"]')&&
-      !window.EasyProUpdateView?.blocked()&&Date.now()-lastInteraction>=3000;
+      !window.EasyProUpdateView?.blocked()&&!storageRisk&&Date.now()-lastInteraction>=3000;
   }
-  const validVersion=v=>typeof v==='string'&&/^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/.test(v);
+  // Automatic updates additionally wait for unsaved drafts; the user is never interrupted mid-entry.
+  function autoSafe(){return safeToReload()&&!window.EasyProUpdateView?.soft?.();}
   function noCacheUrl(file){const u=new URL(file,location.href);u.searchParams.set('_ep',String(Date.now()));return u;}
   function recentlyAttempted(target){try{const v=JSON.parse(sessionStorage.getItem('easy-pro-update-attempt')||'null');return v?.target===target&&Date.now()-v.time<120000;}catch{return true;}}
   const updateFailureLabels={manifest:'发布清单已变化',session:'无法保存更新前的页面状态'};
@@ -85,37 +100,48 @@
   // showing it, so the page only re-reads the tiny manifest. Downloading the whole page
   // here as well doubled the transfer and was the main reason slow links never updated.
   async function confirmRelease(target,hash){
-    const r=await fetch(noCacheUrl('version.json'),{cache:'no-store',signal:AbortSignal.timeout(15000)});
+    const r=await fetch(noCacheUrl('version.json'),{cache:'no-store',signal:withTimeout(15000)});
     if(!r.ok)throw Error('manifest');
     const info=await r.json();
     if(info.version!==target||info.schema!==1||info.sha256!==hash||!/^[a-f0-9]{64}$/.test(hash))throw Error('manifest');
   }
+  // One window installs a version at a time; other windows fall back to their own check later.
+  async function withUpdateLock(job){try{if(navigator.locks?.request)return await navigator.locks.request('easy-pro-update',{ifAvailable:true},lock=>lock?job():false);}catch{}return job();}
   async function applyUpdate(manual=false){
     const target=available;
     if(!target||checkingPage||navigator.onLine===false||document.visibilityState!=='visible'||(!manual&&Date.now()<nextApplyAt))return;
-    if(!manual&&(!safeToReload()||recentlyAttempted(target)||blockedTarget===target))return;
+    // Automatic attempts stop after three failures; the manual entry always stays available.
+    if(!manual&&(!autoSafe()||recentlyAttempted(target)||blockedTarget===target||updateFailures>=3))return;
     checkingPage=true;
     try{
+      saveUpdateState({phase:'checking',target});
       const hash=availableHash;
       await confirmRelease(target,hash);
       if(availableHash!==hash)return;
-      if(available!==target||(!manual&&!safeToReload()))return;
+      if(available!==target||(!manual&&!autoSafe()))return;
       if(manual&&!await window.EasyInteraction.confirm('更新将重新加载页面，请确认当前输入已保存。继续？'))return;
-      if(available!==target||document.visibilityState!=='visible'||navigator.onLine===false||window.EasyProUpdateView?.blocked()){notice('请先结束训练记录或保存当前输入，再更新。');return;}
-      const snapshot=window.EasyProUpdateView?.capture();
-      try{
-        sessionStorage.setItem('easy-pro-update-view',JSON.stringify(snapshot||null));
-        sessionStorage.setItem('easy-pro-update-attempt',JSON.stringify({target,time:Date.now()}));
-      }catch{throw Error('session');}
-      notice('正在载入新版…',false);
-      const url=new URL(location.href);url.searchParams.delete('eprecover');url.searchParams.set('epv',target);if(manual)url.searchParams.set('epforce','1');location.replace(url.href);
+      if(available!==target||document.visibilityState!=='visible'||navigator.onLine===false||window.EasyProUpdateView?.blocked()||storageRisk){notice('当前训练尚未保存，完成记录后将继续更新。',false);return;}
+      const started=await withUpdateLock(async()=>{
+        if(available!==target)return false;
+        const snapshot=window.EasyProUpdateView?.capture();
+        try{
+          sessionStorage.setItem('easy-pro-update-view',JSON.stringify(snapshot||null));
+          sessionStorage.setItem('easy-pro-update-attempt',JSON.stringify({target,time:Date.now()}));
+        }catch{throw Error('session');}
+        saveUpdateState({phase:'booting',target,attemptAt:Date.now(),stage:null,reason:null});
+        notice('正在更新…',false);
+        const url=new URL(location.href);url.searchParams.delete('eprecover');url.searchParams.set('epv',target);if(manual)url.searchParams.set('epforce','1');location.replace(url.href);
+        return true;
+      });
+      if(started===false)notice('另一个窗口正在更新，请稍后查看。',false);
     }catch(error){
       updateFailures++;
       nextApplyAt=Date.now()+Math.min(120000,3000*2**Math.min(updateFailures,5));
       const reason=updateFailureLabels[error?.message]||(error?.name==='TimeoutError'||error?.name==='AbortError'?'网络请求超时':'网络或校验服务暂不可用');
       lastCheckResult='更新未完成：'+reason;
-      $('easy-version-status').textContent=lastCheckResult+'，当前版本可继续使用。';
-      if(manual||updateFailures>=3)notice(reason+'，保留当前版本。');
+      saveUpdateState({phase:'failed',target,stage:'prepare',reason,lastFailureAt:Date.now()});
+      $('easy-version-status').textContent='更新暂未完成，请重试。当前版本仍可正常使用。';
+      if(manual||updateFailures>=3)notice('暂时无法完成更新，当前版本仍可正常使用。');
     }
     finally{checkingPage=false;}
   }
@@ -125,20 +151,38 @@
     checking=true;lastChecked=Date.now();const status=$('easy-version-status'),button=$('easy-check-update');
     if(manual){button.disabled=true;status.textContent='正在检查…';}
     try{
-      const r=await fetch(noCacheUrl('version.json'),{cache:'no-store',signal:AbortSignal.timeout(15000)});
+      const r=await fetch(noCacheUrl('version.json'),{cache:'no-store',signal:withTimeout(15000)});
       if(!r.ok)throw Error('version');const info=await r.json();if(!validVersion(info.version))throw Error('version');
-      lastCheckResult='成功';if(info.version===version){available='';availableHash='';updateFailures=0;nextApplyAt=0;syncApplyTimer();clearNotice();$('easy-reload').hidden=true;status.textContent=manual?'已是当前在线版本':'';return;}
+      lastCheckResult='成功';saveUpdateState({lastCheckAt:Date.now(),online:info.version});
+      if(compareVersions(info.version,version)<=0){available='';availableHash='';updateFailures=0;nextApplyAt=0;syncApplyTimer();clearNotice();$('easy-reload').hidden=true;saveUpdateState({phase:'idle',target:null,reason:null});status.textContent=manual?'已是最新版本':'';return;}
       if(info.schema!==1){lastCheckResult='数据结构不兼容';return;}
       if(!/^[a-f0-9]{64}$/.test(info.sha256||'')){lastCheckResult='清单格式异常';return;}
       if(available!==info.version){updateFailures=0;nextApplyAt=0;}available=info.version;availableHash=info.sha256||'';$('easy-open-settings').dataset.update='true';$('easy-open-settings').setAttribute('aria-label','设置：有新版本');
-      status.textContent='发现在线版本 '+available+'，保存输入后可更新。';$('easy-reload').hidden=false;
-      blockedTarget='';try{const c=await caches.open('easy-pro-recovery-v1'),r=await c.match(new URL('_ep-state',location.href).href),s=await r?.json();blockedTarget=s?.blocked||'';}catch{}
+      status.textContent='发现新版本 '+available+'，保存输入后可更新。';$('easy-reload').hidden=false;
+      saveUpdateState({phase:'available',target:available});
+      blockedTarget='';try{const c=await caches.open('easy-pro-recovery-v1'),r=await c.match(new URL('_ep-state',location.href).href),s=await r?.json();blockedTarget=s?.blocked||'';if(s)workerState=s;}catch{}
       if(blockedTarget===available){notice('新版 '+available+' 曾恢复失败 · 暂停自动更新');}else {$('easy-update-notice').hidden=true;$('easy-open-settings').dataset.update='true';}
       syncApplyTimer();
       if(!manual)void applyUpdate();
     }catch{lastCheckResult='检查失败';status.textContent='暂时无法检查在线版本，当前功能不受影响。';}
     finally{checking=false;button.disabled=false;}
   }
+  // Resolve the previous attempt: this page runs the requested version, or a stable one was restored.
+  if(launchRecover)saveUpdateState({phase:'rollback',target:updateState.target||'',stage:'boot',reason:'recovery',lastFailureAt:Date.now()});
+  else if(launchTarget&&launchTarget!==version){saveUpdateState({phase:'failed',target:launchTarget,stage:'install',reason:'fallback',lastFailureAt:Date.now()});updateFailures=Math.max(updateFailures,1);}
+  else if(launchTarget)saveUpdateState({phase:'success',target:launchTarget,lastSuccessAt:Date.now(),reason:null});
+  if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',event=>{
+    const d=event.data;if(!d||typeof d!=='object')return;
+    if(d.type==='ep-update-state'){workerVersion=d.worker||'';if(d.state)workerState=d.state;return;}
+    if(d.type!=='ep-update-status'||!validVersion(d.target))return;
+    // A late message about an older target must not overwrite the attempt in progress.
+    if(updateState.target&&d.target!==updateState.target&&compareVersions(d.target,updateState.target)<0)return;
+    if(d.phase==='downloading')saveUpdateState({phase:'downloading',target:d.target});
+    else if(d.phase==='installing')saveUpdateState({phase:'installing',target:d.target,verified:d.verified||null});
+    else if(d.phase==='failed')saveUpdateState({phase:'failed',target:d.target,stage:d.stage||'download',reason:d.reason||'download',lastFailureAt:Date.now()});
+    else if(d.phase==='rollback'){saveUpdateState({phase:'rollback',target:d.target,restored:d.restored||'',lastFailureAt:Date.now()});notice('已恢复至稳定版本，你的个人数据未被清除。',false);}
+    else if(d.phase==='success')saveUpdateState({phase:'success',target:d.target,lastSuccessAt:Date.now(),reason:null});
+  });
   function startPolling(){if(pollTimer)clearInterval(pollTimer);pollTimer=null;if(document.visibilityState!=='visible')return;void checkVersion();pollTimer=setInterval(()=>void checkVersion(),45000);}
   document.addEventListener('visibilitychange',startPolling);
   window.addEventListener('online',()=>void checkVersion());
@@ -237,19 +281,20 @@
   $('easy-snapshot-copy').addEventListener('click',async()=>{try{const text=await selectedSnapshot();try{await navigator.clipboard.writeText(text);$('easy-snapshot-status').textContent='快照已复制，请保存到设备外部。';}catch{revealBackup(text);}}catch{$('easy-snapshot-status').textContent='快照无法通过校验。';}});
   setTimeout(()=>void createSnapshot(),5000);setInterval(()=>void createSnapshot(),300000);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void createSnapshot();});
-  window.addEventListener('easy-storage-warning',()=>{$('easy-backup-status').textContent='草稿未能写入本机存储，请保留当前页面并尽快备份。';showStorageAlert('storage','本机存储写入受限，请保留当前页面并导出备份。');});
+  window.addEventListener('easy-storage-warning',()=>{storageRisk=true;$('easy-backup-status').textContent='草稿未能写入本机存储，请保留当前页面并尽快备份。';showStorageAlert('storage','本机存储写入受限，请保留当前页面并导出备份。');});
   const trashPanel=$('easy-trash-panel');
   function renderTrash(){const list=$('easy-trash-list');list.replaceChildren();const rows=window.GymJournal?.trashList()||[];if(!rows.length){list.textContent='暂无可恢复记录';return;}for(const x of rows){const item=document.createElement('div'),label=document.createElement('p'),btn=document.createElement('button');item.className='easy-trash-row';label.textContent=x.day+' · '+x.person+' · '+x.summary;btn.type='button';btn.className='journal-quiet';btn.textContent='恢复';btn.addEventListener('click',async()=>{if(!await window.EasyInteraction.confirm(x.kind==='set'?'恢复此训练组为一条新记录？':'恢复此记录为一条新记录？'))return;btn.disabled=true;const ok=await window.GymJournal.restoreTrash(x.id);$('easy-trash-status').textContent=ok?'已恢复并进入正常同步队列。':'无法恢复，请核对原人员和记录。';renderTrash();});item.append(label,btn);list.append(item);}}
   trashPanel.addEventListener('toggle',()=>{if(trashPanel.open)renderTrash();});
   const diagPanel=$('easy-diagnostic-panel');
   async function diagnostic(){
+    navigator.serviceWorker?.controller?.postMessage({type:'ep-update-request'});
     let usage=null,quota=null,persisted=null,cacheVersions=[],localBytes=0,storageStatus='正常',lastBackup=null;
     try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k)localBytes+=(k.length+(localStorage.getItem(k)||'').length)*2;}lastBackup=localStorage.getItem('easy-pro-last-backup');JSON.parse(localStorage.getItem('gym-map-training-v1')||'{}');}catch{storageStatus='读取异常';}
     try{const e=await navigator.storage?.estimate();usage=e?.usage??null;quota=e?.quota??null;persisted=await navigator.storage?.persisted()??null;}catch{}
     try{cacheVersions=(await caches.keys()).filter(k=>/^easy-pro-shell-\d+\.\d+\.\d+$/.test(k)).map(k=>k.slice('easy-pro-shell-'.length));}catch{}
     let localSnapshots=null;try{localSnapshots=(await snapshots()).map(x=>({时间:x.createdAt,字节:x.size}));}catch{}
     const d=window.GymJournal?.diagnostic();
-    const report={网页版本:version,数据结构:1,启动初始化毫秒:window.EasyBoot?.ms??null,网络:navigator.onLine?'在线':'离线',本机存储:storageStatus,本机数据估算字节:localBytes,站点占用字节:usage,站点配额字节:quota,持久存储:persisted,待同步操作:d?.queue>=0?d.queue:'无法读取',训练同步状态:d?.sync??'未知',最近同步时间:d?.lastSyncSuccess?new Date(d.lastSyncSuccess).toISOString():null,连续同步失败:d?.failures??null,记录数量:d?.records??null,缓存版本:cacheVersions,本机快照:localSnapshots,更新检查:lastCheckResult,最近备份操作:lastBackup};
+    const report={网页版本:version,数据结构:1,启动初始化毫秒:window.EasyBoot?.ms??null,网络:navigator.onLine?'在线':'离线',本机存储:storageStatus,本机数据估算字节:localBytes,站点占用字节:usage,站点配额字节:quota,持久存储:persisted,待同步操作:d?.queue>=0?d.queue:'无法读取',训练同步状态:d?.sync??'未知',最近同步时间:d?.lastSyncSuccess?new Date(d.lastSyncSuccess).toISOString():null,连续同步失败:d?.failures??null,记录数量:d?.records??null,缓存版本:cacheVersions,本机快照:localSnapshots,更新检查:lastCheckResult,软件更新:{当前阶段:updateState.phase||'idle',目标版本:updateState.target??null,在线版本:updateState.online??null,服务进程版本:workerVersion||'未确认',待安装版本:workerState?.pending??null,最近稳定版本:workerState?.good??null,被阻止版本:workerState?.blocked??null,最近检查时间:updateState.lastCheckAt?new Date(updateState.lastCheckAt).toISOString():null,最近失败阶段:updateState.stage??null,最近失败原因:updateState.reason??null,重试次数:updateFailures,更新拦截:window.EasyProUpdateView?.blocked()?'正在写入数据':storageRisk?'本机存储写入受限':window.EasyProUpdateView?.soft?.()?'存在未提交草稿':null,恢复模式:launchRecover,完整性校验:updateState.verified??null,最近成功启动确认:updateState.lastSuccessAt?new Date(updateState.lastSuccessAt).toISOString():null},最近备份操作:lastBackup};
     $('easy-diagnostic-report').textContent=JSON.stringify(report,null,2);
     return report;
   }
@@ -261,7 +306,7 @@
   window.addEventListener('online',showConnectivity);window.addEventListener('offline',showConnectivity);
   if('serviceWorker' in navigator&&location.protocol!=='file:'){
     navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(showConnectivity).catch(showConnectivity);
-    function acknowledge(){navigator.serviceWorker.controller?.postMessage({type:'ep-boot-ok',version});}
+    function acknowledge(){navigator.serviceWorker.controller?.postMessage({type:'ep-boot-ok',version});navigator.serviceWorker.controller?.postMessage({type:'ep-update-request'});}
     navigator.serviceWorker.addEventListener('controllerchange',()=>{showConnectivity();if(window.EasyBoot?.readyState)acknowledge();});
     navigator.serviceWorker.ready.then(()=>{if(window.EasyBoot?.readyState)acknowledge();}).catch(()=>{});
   }else showConnectivity();
