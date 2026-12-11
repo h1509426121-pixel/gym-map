@@ -155,7 +155,7 @@ try{
  assert.equal(await el('easy-recovery-dialog').getAttribute('data-profile-id'),'fixture-a');
  const chestRow=page.locator('#easy-recovery-dialog button[data-muscle="chest"]');
  assert.equal(await chestRow.count(),1);
- assert.match(await chestRow.textContent(),/需要更多恢复|正在恢复|状态平稳/,'one recorded set must produce a known estimate, even if already ready');
+ assert.match(await chestRow.textContent(),/需要休息|恢复中|状态平稳/,'one recorded set must produce a known estimate, even if already ready');
  const chestStatus=await chestRow.locator('small').textContent();
  assert.equal(await page.locator('#easy-recovery-list button[data-muscle="chest"]').count(),chestStatus==='状态平稳'?0:1,'only outstanding muscles belong in the priority list');
  const chestShape=page.locator('#easy-recovery-map g[data-muscle="chest"]');
@@ -190,7 +190,7 @@ try{
  await el('easy-recovery-dialog').waitFor({state:'visible'});
  assert.equal(await el('easy-recovery-dialog').getAttribute('data-profile-id'),'fixture-b');
  assert.equal(await page.locator('#easy-recovery-list button[data-muscle="chest"]').count(),0,'another profile must not inherit outstanding recovery');
- assert.match(await page.locator('#easy-recovery-other-list button[data-muscle="chest"] small').textContent(),/暂无近期记录/,'another profile has no estimate');
+ assert.match(await page.locator('#easy-recovery-other-list button[data-muscle="chest"] small').textContent(),/暂无记录/,'another profile has no estimate');
  assert.match(await el('easy-recovery-map').getAttribute('aria-label'),/男性/,'model preference must be scoped to profile');
  await el('view-data').click();
  await el('view-journal').click();

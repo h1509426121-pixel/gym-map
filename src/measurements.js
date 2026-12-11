@@ -99,7 +99,7 @@
             <div class="measure-device-grid">
               <div class="measure-device-metric"><span>体重</span><div><strong id="measure-device-weight">—</strong><small>kg</small></div></div>
               <div class="measure-device-metric"><span>体脂率</span><div><strong id="measure-device-fat">—</strong><small>%</small></div></div>
-              <div class="measure-device-metric"><span>骨骼肌</span><div><strong id="measure-device-skeletal">—</strong><small>kg</small></div></div>
+              <div class="measure-device-metric"><span>骨骼肌量</span><div><strong id="measure-device-skeletal">—</strong><small>kg</small></div></div>
               <div class="measure-device-metric"><span>脂肪量</span><div><strong id="measure-device-muscle">—</strong><small>kg</small></div></div>
             </div>
           </div>
@@ -127,7 +127,7 @@
       </section>`;
 
     const get = id => document.getElementById('measure-' + id);
-    get('back-data').addEventListener('click',()=>document.getElementById('journal-show-history').click());
+    get('back-data').addEventListener('click',()=>window.GymJournal?.openPane?.('history'));
     const form = get('form');
     const date = get('date');
     const fieldsById = new Map(fields.map(field => [field.key, get(field.key)]));
@@ -868,7 +868,12 @@
       const manualNewer=manual&&(!device||manual.day>String(device.measuredAt).slice(0,10)),body=manualNewer?manual:device;
       bodyBox.replaceChildren();sleepBox.replaceChildren();
       const metric=(box,label,value,unit)=>{if(value==null)return;const item=node('div','ep-data-metric');item.append(node('span','journal-history-meta',label),node('strong',null,String(value)+(unit?' '+unit:'')));box.append(item);};
-      if(body){metric(bodyBox,'体重',body.weight,'kg');metric(bodyBox,'体脂率',manualNewer?body.bodyFat:body.bodyFatPct,'%');metric(bodyBox,'骨骼肌',body.skeletalMuscle,'kg');}
+      if(body){
+        metric(bodyBox,'体重',body.weight,'kg');
+        metric(bodyBox,'体脂率',manualNewer?body.bodyFat:body.bodyFatPct,'%');
+        metric(bodyBox,'骨骼肌量',body.skeletalMuscle,'kg');
+        if(!manualNewer){metric(bodyBox,'肌肉量',body.muscleMass,'kg');metric(bodyBox,'脂肪量',body.fatMass,'kg');}
+      }
       drawOverviewTrend(manualNewer,allowed);
       source.textContent=body?(manualNewer?'手动记录 · '+dateLabel(body.day):'小米体脂秤 · '+healthTimeLabel(body.measuredAt)+(navigator.onLine===false?' · 离线缓存':healthFeedback.includes('失败')?' · 上次缓存':'')):'暂无身体记录';
       if(allowed&&healthData.lastSyncAt)source.textContent+=' · 更新 '+healthTimeLabel(healthData.lastSyncAt);

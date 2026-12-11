@@ -148,7 +148,7 @@
       }
       fatigue=Math.max(0,fatigue-(now-cursor)/HOUR*100/config.hours);
       if(!lastWorkout){
-        muscles[id]={id,name:config.name,maxHours:config.hours,fatigue:null,recovery:null,status:'unknown',statusLabel:'暂无近期记录',hoursTo85:null,lastWorkout:null,evidenceCount:0,stimulusHistory:[]};
+        muscles[id]={id,name:config.name,maxHours:config.hours,fatigue:null,recovery:null,status:'unknown',statusLabel:'暂无记录',hoursTo85:null,lastWorkout:null,evidenceCount:0,stimulusHistory:[]};
         continue;
       }
       // Read-only presentation evidence from the exact events used by the unchanged estimator.

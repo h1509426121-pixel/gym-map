@@ -158,7 +158,7 @@
   $('easy-open-settings').addEventListener('click',()=>openSettings('home'));
   $('easy-sync-summary').addEventListener('click',()=>{openSettings('sync');window.EasyViewport.reveal($('journal-sync'),settingsScroll,'start');});
   $('easy-settings-people-manage').addEventListener('click',()=>{$('journal-manage-profiles')?.click();});
-  $('easy-settings-device-open').addEventListener('click',()=>{dialog.close();$('view-data')?.click();$('journal-show-measurements')?.click();requestAnimationFrame(()=>requestAnimationFrame(()=>{const panel=$('measure-device-panel'),scroll=$('journal-scroll');if(panel&&scroll)window.EasyViewport.reveal(panel,scroll,'start');}));});
+  $('easy-settings-device-open').addEventListener('click',()=>{dialog.close();$('view-data')?.click();window.GymJournal?.openPane?.('measurements');requestAnimationFrame(()=>requestAnimationFrame(()=>{const panel=$('measure-device-panel'),scroll=$('journal-scroll');if(panel&&scroll)window.EasyViewport.reveal(panel,scroll,'start');}));});
   $('easy-close-settings').addEventListener('click',()=>dialog.close());
   const theme=$('easy-theme');theme.value=document.documentElement.dataset.theme||'light';theme.addEventListener('change',()=>{document.documentElement.dataset.theme=theme.value;try{localStorage.setItem('easy-pro-theme',theme.value);}catch{}});
 

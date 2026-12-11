@@ -37,7 +37,7 @@
     if(showJournal){
       picker.clearScope();picker.clearTransient();if(!item)mapOrigin=null;
       if(restoreState)GymJournal.restoreUpdateState(restoreState);
-      else{GymJournal.open(item,moveId,recordDay);if(destination)byId('journal-show-'+destination).click();}
+      else{GymJournal.open(item,moveId,recordDay);if(destination)GymJournal.openPane(destination);}
     }
     updateNavigation();
   }

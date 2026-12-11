@@ -1166,9 +1166,6 @@ h1{ margin: 0;;; }
 .view-switch button[aria-pressed="true"],.journal-tabs button[aria-pressed="true"]{box-shadow:none}
 .header{gap:8px;padding-top:10px}
 
-.journal-toolbar{gap:8px}
-.journal[data-pane="health"] .journal-tabs{display:none}
-.journal[data-pane="health"] .journal-toolbar{justify-content:flex-start}
 .journal-sync:not([data-state="error"]){padding-block:0;margin-block:0;border:0;background:transparent}
 .journal-sync:not([data-state="error"]) .journal-sync-status{font-size:var(--ep-small-size)}
 .journal-set-type-row{margin-top:8px}
@@ -1326,9 +1323,6 @@ h1{ margin: 0;;; }
 .view-switch button{min-width:0;padding:4px 2px;min-height:44px}
 .header{gap:6px;padding-top:6px}
 .app{gap:8px}
-.journal:not([data-pane="history"]):not([data-pane="measurements"]) .journal-toolbar{display:none}
-.journal[data-pane="history"] .journal-tabs button:not(#journal-show-history):not(#journal-show-measurements),.journal[data-pane="measurements"] .journal-tabs button:not(#journal-show-history):not(#journal-show-measurements){display:none}
-.journal[data-pane="history"] .journal-tabs,.journal[data-pane="measurements"] .journal-tabs{max-width:none}
 .journal-machine-settings{padding:6px 0;color:var(--muted);font-size:var(--ep-action-size)}.journal-machine-settings summary{cursor:pointer;min-height:36px;display:flex;align-items:center}
 .easy-settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px 0}.easy-settings-grid label{display:grid;gap:4px;min-width:0}.easy-settings-grid input{min-width:0;width:100%;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:6px;background:var(--surface);color:var(--ink)}
 .easy-week{margin-bottom:12px}.easy-week summary{cursor:pointer;font-weight:var(--ep-weight-bold);min-height:42px;padding:9px 0}.easy-week-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}.easy-week-stat{background:var(--soft);padding:9px;border-radius:10px;display:grid;gap:4px}.easy-week-stat strong{;font-variant-numeric:tabular-nums}.easy-muscle-row{display:grid;grid-template-columns:68px minmax(0,1fr) 45px;gap:8px;align-items:center;font-size:var(--ep-meta-size);margin-block:6px}.easy-muscle-row progress{width:100%;accent-color:var(--accent)}.easy-week textarea{width:100%;min-width:0;margin-top:8px}
@@ -1637,7 +1631,7 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
 /* Geometry and type tokens are owned by the shared component root below. */
 .app>.view-switch{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.app>.view-switch button{;min-height:48px}
 .easy-training-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--soft);border-radius:var(--ep-action-radius);padding:3px}.easy-training-tabs button{border:0;border-radius:9px;background:transparent;min-height:44px;color:var(--muted);}.easy-training-tabs button[aria-pressed=true]{background:var(--surface);color:var(--accent)}
-#view-map{display:flex;align-items:center;justify-content:center;gap:4px;min-width:44px;min-height:44px;border:0;background:transparent;color:var(--accent);padding:4px}#easy-map-back{min-height:44px;white-space:nowrap}.app[data-primary=training] .journal-toolbar{display:none}.app[data-primary=training] .journal-day-head{padding-top:0}
+#view-map{display:flex;align-items:center;justify-content:center;gap:4px;min-width:44px;min-height:44px;border:0;background:transparent;color:var(--accent);padding:4px}#easy-map-back{min-height:44px;white-space:nowrap}.app[data-primary=training] .journal-day-head{padding-top:0}
 .main,.journal-scroll,.plan-week-strip,.journal-history-day,.health-date-line{touch-action:pan-y pinch-zoom}.journal-calendar,.journal-trend-content,.measure-chart{touch-action:pan-y pinch-zoom}.app[data-primary=map] .main{touch-action:auto}#map{touch-action:none}
 .journal-card,.journal-plan-banner{border-radius:var(--ep-action-radius)}
 .history-fold{padding:8px 0;border-bottom:1px solid var(--line)}.history-fold-title,.measure-row-title{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;font-weight:var(--ep-weight-semibold);gap:6px;list-style:none} .history-fold-title::after,.measure-row-title::after{content:'';color:var(--muted);font-size:inherit}.history-fold-title::-webkit-details-marker,.measure-row-title::-webkit-details-marker{display:none}.history-fold .journal-history-group-head{align-items:center}.history-fold .journal-set-list{margin-top:4px}.history-fold .journal-history-row-menu>summary{font-size:var(--ep-action-size)}.history-fold .journal-actions button{min-height:44px}.measure-row{display:block}.measure-row>.journal-actions{margin-top:6px}.plan-edit-move-row{grid-template-columns:62px minmax(0,1fr) auto}.plan-edit-move-row strong{grid-column:1/-1}.plan-edit-move-row input{min-width:0;width:100%}
@@ -2398,7 +2392,6 @@ dialog.easy-login::backdrop{background:var(--overlay)}
 
 /* Product hierarchy: three primary destinations, results before configuration. */
 .app>.view-switch{grid-template-columns:repeat(3,minmax(0,1fr))}
-.journal[data-pane=history] .journal-tabs,.journal[data-pane=measurements] .journal-tabs,.journal[data-pane=health] .journal-tabs{display:none}
 .ep-data-section{margin:12px 0;padding:14px;background:var(--surface);border-radius:var(--ep-action-radius);border:0}
 .ep-data-section h3{margin:0 0 10px;font-size:var(--ep-role-subheading-size)}
 .ep-data-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:var(--ep-tap);padding:0;border:0;background:transparent;text-align:start;color:var(--ink);font-weight:var(--ep-weight-semibold);font-size:var(--ep-role-subheading-size)}
@@ -2464,7 +2457,6 @@ dialog.easy-login::backdrop{background:var(--overlay)}
 .easy-recovery-dialog{display:flex;flex-direction:column;width:100%;max-width:none;max-height:none;min-width:0;min-height:0;margin:0;padding:0;overflow:visible;border:0;border-radius:0;background:transparent;color:var(--ink)}
 .easy-recovery-dialog .journal-picker-head{position:sticky;top:0;z-index:1;display:flex;justify-content:flex-end;flex:none;padding:10px 0;border-bottom:1px solid var(--ep-list-line);background:var(--app-bg)}
 .easy-recovery-scroll{min-height:0;overflow:visible;overscroll-behavior:auto;padding:8px 0 max(20px,env(safe-area-inset-bottom))}
-.journal-toolbar{display:none!important}
 .app>.view-switch{grid-template-columns:repeat(3,minmax(0,1fr))}
 .app>.view-switch button{min-width:0;white-space:nowrap}
 #journal-data-panel,#journal-history-panel{min-width:0;padding-block:0}
@@ -2488,7 +2480,6 @@ dialog.easy-login::backdrop{background:var(--overlay)}
 .easy-settings-row strong{font-size:var(--ep-role-body-size);font-weight:var(--ep-weight-medium)}
 #easy-settings-scroll>.journal-sync h3{margin:0 0 8px}
 #easy-settings-scroll>.journal-card>h3{margin:0 0 8px;font-size:var(--ep-role-subheading-size)}
-.journal[data-pane=data] .journal-tabs,.journal[data-pane=recovery] .journal-tabs,.journal[data-pane=history] .journal-tabs,.journal[data-pane=measurements] .journal-tabs,.journal[data-pane=health] .journal-tabs{display:none}
 @media(prefers-reduced-motion:reduce){.easy-recovery-dialog *{scroll-behavior:auto}}
 
 /* Health-style grouped data surfaces and calm recovery anatomy. */
@@ -3094,8 +3085,8 @@ dialog.easy-login::backdrop{background:var(--overlay)}
         <svg id="easy-recovery-map" viewBox="0 0 727 1280" role="group" aria-label="人体肌群图" preserveAspectRatio="xMidYMid meet"></svg><div id="easy-recovery-back-wrap"></div>
       </div>
       <div class="easy-recovery-legend" aria-label="恢复状态说明">
-        <span data-state="rest">需要更多恢复</span>
-        <span data-state="recovering">正在恢复</span>
+        <span data-state="rest">需要休息</span>
+        <span data-state="recovering">恢复中</span>
         <span data-state="ready">状态平稳</span>
         <span data-state="unknown">暂无记录</span>
       </div>
@@ -3279,7 +3270,7 @@ dialog.easy-login::backdrop{background:var(--overlay)}
       </section>
       <section class="ep-group">
         <h3 class="ep-group-label">删除记录</h3>
-        <div class="ep-list ep-list-stack"><details id="easy-trash-panel" class="ep-detail"><summary class="ep-row"><span class="ep-row-label">回收站</span><span class="ep-row-chevron"><svg class="ep-icon" data-ep-icon="chevron-down" data-size="detail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg></span></summary><div class="ep-detail-body"><p class="ep-group-note">仅包含本设备单独删除或撤销的训练组，保留 30 天。恢复会新建一条记录，不覆盖云端原记录。</p><div id="easy-trash-list"></div><p id="easy-trash-status" class="ep-group-note" role="status"></p></div></details></div>
+        <div class="ep-list ep-list-stack"><details id="easy-trash-panel" class="ep-detail"><summary class="ep-row"><span class="ep-row-label">回收站</span><span class="ep-row-chevron"><svg class="ep-icon" data-ep-icon="chevron-down" data-size="detail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg></span></summary><div class="ep-detail-body"><p class="ep-group-note">仅包含本设备删除的训练组、其它运动与身体记录，保留 30 天。恢复会新建一条记录，不覆盖云端原记录。</p><div id="easy-trash-list"></div><p id="easy-trash-status" class="ep-group-note" role="status"></p></div></details></div>
       </section>
     </div>
 
@@ -5230,7 +5221,7 @@ dialog.easy-login::backdrop{background:var(--overlay)}
             <div class="measure-device-grid">
               <div class="measure-device-metric"><span>体重</span><div><strong id="measure-device-weight">—</strong><small>kg</small></div></div>
               <div class="measure-device-metric"><span>体脂率</span><div><strong id="measure-device-fat">—</strong><small>%</small></div></div>
-              <div class="measure-device-metric"><span>骨骼肌</span><div><strong id="measure-device-skeletal">—</strong><small>kg</small></div></div>
+              <div class="measure-device-metric"><span>骨骼肌量</span><div><strong id="measure-device-skeletal">—</strong><small>kg</small></div></div>
               <div class="measure-device-metric"><span>脂肪量</span><div><strong id="measure-device-muscle">—</strong><small>kg</small></div></div>
             </div>
           </div>
@@ -5258,7 +5249,7 @@ dialog.easy-login::backdrop{background:var(--overlay)}
       </section>`;
 
     const get = id => document.getElementById('measure-' + id);
-    get('back-data').addEventListener('click',()=>document.getElementById('journal-show-history').click());
+    get('back-data').addEventListener('click',()=>window.GymJournal?.openPane?.('history'));
     const form = get('form');
     const date = get('date');
     const fieldsById = new Map(fields.map(field => [field.key, get(field.key)]));
@@ -5999,7 +5990,12 @@ dialog.easy-login::backdrop{background:var(--overlay)}
       const manualNewer=manual&&(!device||manual.day>String(device.measuredAt).slice(0,10)),body=manualNewer?manual:device;
       bodyBox.replaceChildren();sleepBox.replaceChildren();
       const metric=(box,label,value,unit)=>{if(value==null)return;const item=node('div','ep-data-metric');item.append(node('span','journal-history-meta',label),node('strong',null,String(value)+(unit?' '+unit:'')));box.append(item);};
-      if(body){metric(bodyBox,'体重',body.weight,'kg');metric(bodyBox,'体脂率',manualNewer?body.bodyFat:body.bodyFatPct,'%');metric(bodyBox,'骨骼肌',body.skeletalMuscle,'kg');}
+      if(body){
+        metric(bodyBox,'体重',body.weight,'kg');
+        metric(bodyBox,'体脂率',manualNewer?body.bodyFat:body.bodyFatPct,'%');
+        metric(bodyBox,'骨骼肌量',body.skeletalMuscle,'kg');
+        if(!manualNewer){metric(bodyBox,'肌肉量',body.muscleMass,'kg');metric(bodyBox,'脂肪量',body.fatMass,'kg');}
+      }
       drawOverviewTrend(manualNewer,allowed);
       source.textContent=body?(manualNewer?'手动记录 · '+dateLabel(body.day):'小米体脂秤 · '+healthTimeLabel(body.measuredAt)+(navigator.onLine===false?' · 离线缓存':healthFeedback.includes('失败')?' · 上次缓存':'')):'暂无身体记录';
       if(allowed&&healthData.lastSyncAt)source.textContent+=' · 更新 '+healthTimeLabel(healthData.lastSyncAt);
@@ -7580,17 +7576,6 @@ dialog.easy-login::backdrop{background:var(--overlay)}
     let persistQueue = Promise.resolve();
 
     element.innerHTML = `
-      <div class="journal-toolbar">
-        <nav class="journal-tabs" aria-label="训练记录">
-          <button id="journal-show-log" type="button" aria-pressed="true" aria-controls="journal-log">记训练</button>
-          <button id="journal-show-plan" type="button" aria-pressed="false" aria-controls="journal-plan-panel">周计划</button>
-          <button id="journal-show-history" type="button" aria-pressed="false" aria-controls="journal-history-panel">历史</button>
-          <button id="journal-show-data" type="button" aria-pressed="false" aria-controls="journal-data-panel" hidden>数据</button>
-          <button id="journal-show-recovery" type="button" aria-pressed="false" aria-controls="easy-recovery-dialog" hidden>恢复</button>
-          <button id="journal-show-measurements" type="button" aria-pressed="false" aria-controls="journal-measurements">身体</button>
-          <button id="journal-show-health" type="button" aria-pressed="false" aria-controls="journal-health" hidden>营养</button>
-        </nav>
-      </div>
       <dialog class="journal-picker journal-profile-manager" id="journal-profile-manager" aria-labelledby="journal-profile-manager-title">
         <div class="journal-picker-head">
           <h2 id="journal-profile-manager-title">训练人</h2>
@@ -7612,7 +7597,7 @@ dialog.easy-login::backdrop{background:var(--overlay)}
         <div class="journal-sync-row">
           <div>
             <p class="journal-sync-status" id="journal-sync-status" role="status"></p>
-            <p class="journal-history-meta" id="journal-sync-detail" hidden></p><p class="journal-history-meta">营养等健康数据仅本机</p>
+            <p class="journal-history-meta" id="journal-sync-detail" hidden></p>
           </div>
           <div class="journal-sync-actions">
             <button class="journal-quiet" type="button" id="journal-sync-now">立即同步</button>
@@ -7887,7 +7872,7 @@ dialog.easy-login::backdrop{background:var(--overlay)}
       'summary', 'active-count', 'weight-field', 'weight-label', 'copy-day', 'export-day',
       'export-all', 'export-feedback', 'copy-fallback', 'copy-text',
       'log', 'log-date', 'entry', 'empty-log', 'edit-label', 'completed', 'undo',
-      'history-panel', 'show-log', 'show-history', 'open-picker', 'picker', 'picker-list', 'movement-search',
+      'history-panel', 'open-picker', 'picker', 'picker-list', 'movement-search',
       'source-label', 'value-origin', 'return-today', 'reps-label',
       'history-movement', 'correction', 'correction-form', 'correction-profile', 'correction-date',
       'correction-move', 'correction-point', 'correction-handling', 'correction-feedback',
@@ -9697,7 +9682,6 @@ dialog.easy-login::backdrop{background:var(--overlay)}
       pane = next;
       element.dataset.pane=pane;
       for (const [key, panel] of [['log', 'log'], ['plan', 'plan-panel'], ['data', 'data-panel'], ['history', 'history-panel'], ['measurements', 'measurements'], ['health', 'health'], ['recovery', 'recovery-dialog']]) {
-        const tab=get('show-'+key);if(tab)tab.setAttribute('aria-pressed',String(pane===key));
         const target=panel==='recovery-dialog'?document.getElementById('easy-recovery-dialog'):get(panel);
         if(target)target.hidden=pane!==key;
       }
@@ -10028,14 +10012,33 @@ dialog.easy-login::backdrop{background:var(--overlay)}
       const set = activeSets().find(entry => entry.id === id);
       if (set) edit(set);
     });
-    controls['show-log'].addEventListener('click', () => {
-      if(isSaving())return;if(pane==='log'&&!viewingArchived&&!backfillMode&&!selectedSet)return;
-      if (viewingArchived) selectProfile(activeProfiles()[0]?.id ?? '');
-      showPane('log');
-      journalDate=localDate();backfillMode=false;
-      movementId='';sourceId='';
-      resetChoice();
-    });
+    // One pane router. Header tabs and the bottom navigation call this same entry,
+    // so no second navigation layer has to exist inside the journal.
+    function openPane(next) {
+      if (!['log', 'plan', 'history', 'data', 'measurements', 'recovery', 'health'].includes(next)) return false;
+      if (isSaving()) return false;
+      if (next === 'log') {
+        if(pane==='log'&&!viewingArchived&&!backfillMode&&!selectedSet)return true;
+        if (viewingArchived) selectProfile(activeProfiles()[0]?.id ?? '');
+        showPane('log');
+        journalDate=localDate();backfillMode=false;
+        movementId='';sourceId='';
+        resetChoice();
+        return true;
+      }
+      if (pane === next) {
+        if (next === 'measurements') measurements.render();
+        else if (next === 'plan') plans.render();
+        return true;
+      }
+      showPane(next);
+      if (next === 'history') changeDate(historyDate || latestHistoryDate(), false);
+      else if (next === 'plan') plans.render();
+      else if (next === 'measurements') measurements.render();
+      else if (next === 'health') health.render();
+      else render();
+      return true;
+    }
     controls['return-today'].addEventListener('click', () => {
       finishRecording();
     });
@@ -10044,31 +10047,8 @@ dialog.easy-login::backdrop{background:var(--overlay)}
       if (!canRecord() || journalDate > localDate()) return;
       element.dispatchEvent(new CustomEvent('pick-equipment', { detail: { day: journalDate===localDate()?'':journalDate } }));
     });
-    get('show-data').addEventListener('click',()=>{if(pane!=='data'){showPane('data');render();}});
-    get('show-recovery').addEventListener('click',()=>{if(pane!=='recovery'){showPane('recovery');render();}});
-    get('open-history').addEventListener('click',()=>get('show-history').click());
-    get('back-data').addEventListener('click',()=>get('show-data').click());
-    controls['show-history'].addEventListener('click', () => {
-      if (pane === 'history') return;
-      const destination = historyDate || latestHistoryDate();
-      saveTrainingContext();
-      showPane('history');
-      changeDate(destination, false);
-    });
-    get('show-plan').addEventListener('click', () => {
-      if (pane === 'plan') return;
-      showPane('plan');
-      plans.render();
-    });
-    get('show-measurements').addEventListener('click', () => {
-      if (pane === 'measurements') return;
-      showPane('measurements');
-      measurements.render();
-    });
-    get('show-health').addEventListener('click', () => {
-      showPane('health');
-      health.render();
-    });
+    get('open-history').addEventListener('click',()=>openPane('history'));
+    get('back-data').addEventListener('click',()=>openPane('data'));
     get('open-sport').addEventListener('click', () => {if(controls.picker.open)controls.picker.close();openSportForm();});
     get('close-sport').addEventListener('click', closeSportForm);
     get('cancel-sport-edit').addEventListener('click', () => {
@@ -11397,6 +11377,7 @@ dialog.easy-login::backdrop{background:var(--overlay)}
         const key=positionKey();requestAnimationFrame(()=>{if(positionKey()===key)scroll.scrollTop=Number(s.scroll)||0;});
       },
       finishRecording,
+      openPane,
       venueState(){return {id:venueId(),venues:venueList()};},
       selectVenue(id){return setVenue(id);},
       addVenue(name){return setVenue(newId(),name);},
@@ -11445,6 +11426,7 @@ dialog.easy-login::backdrop{background:var(--overlay)}
     mount(options) { journal = mount(options); },
     open(record, moveId, recordDay) { journal?.open(record, moveId, recordDay); },
     finishRecording(){return journal?.finishRecording()??false;},
+    openPane(pane){return journal?.openPane(pane)??false;},
     venueState(){return journal?.venueState()??{id:'',venues:[]};},
     selectVenue(id){return journal?.selectVenue(id)??false;},
     addVenue(name){return journal?.addVenue(name)??false;},
@@ -12334,7 +12316,7 @@ dialog.easy-login::backdrop{background:var(--overlay)}
     if(showJournal){
       picker.clearScope();picker.clearTransient();if(!item)mapOrigin=null;
       if(restoreState)GymJournal.restoreUpdateState(restoreState);
-      else{GymJournal.open(item,moveId,recordDay);if(destination)byId('journal-show-'+destination).click();}
+      else{GymJournal.open(item,moveId,recordDay);if(destination)GymJournal.openPane(destination);}
     }
     updateNavigation();
   }
@@ -12562,7 +12544,7 @@ dialog.easy-login::backdrop{background:var(--overlay)}
   $('easy-open-settings').addEventListener('click',()=>openSettings('home'));
   $('easy-sync-summary').addEventListener('click',()=>{openSettings('sync');window.EasyViewport.reveal($('journal-sync'),settingsScroll,'start');});
   $('easy-settings-people-manage').addEventListener('click',()=>{$('journal-manage-profiles')?.click();});
-  $('easy-settings-device-open').addEventListener('click',()=>{dialog.close();$('view-data')?.click();$('journal-show-measurements')?.click();requestAnimationFrame(()=>requestAnimationFrame(()=>{const panel=$('measure-device-panel'),scroll=$('journal-scroll');if(panel&&scroll)window.EasyViewport.reveal(panel,scroll,'start');}));});
+  $('easy-settings-device-open').addEventListener('click',()=>{dialog.close();$('view-data')?.click();window.GymJournal?.openPane?.('measurements');requestAnimationFrame(()=>requestAnimationFrame(()=>{const panel=$('measure-device-panel'),scroll=$('journal-scroll');if(panel&&scroll)window.EasyViewport.reveal(panel,scroll,'start');}));});
   $('easy-close-settings').addEventListener('click',()=>dialog.close());
   const theme=$('easy-theme');theme.value=document.documentElement.dataset.theme||'light';theme.addEventListener('change',()=>{document.documentElement.dataset.theme=theme.value;try{localStorage.setItem('easy-pro-theme',theme.value);}catch{}});
 
@@ -13921,7 +13903,7 @@ const femaleBackPaths = [
       }
       fatigue=Math.max(0,fatigue-(now-cursor)/HOUR*100/config.hours);
       if(!lastWorkout){
-        muscles[id]={id,name:config.name,maxHours:config.hours,fatigue:null,recovery:null,status:'unknown',statusLabel:'暂无近期记录',hoursTo85:null,lastWorkout:null,evidenceCount:0,stimulusHistory:[]};
+        muscles[id]={id,name:config.name,maxHours:config.hours,fatigue:null,recovery:null,status:'unknown',statusLabel:'暂无记录',hoursTo85:null,lastWorkout:null,evidenceCount:0,stimulusHistory:[]};
         continue;
       }
       // Read-only presentation evidence from the exact events used by the unchanged estimator.
@@ -13966,7 +13948,7 @@ const femaleBackPaths = [
   }
   function muscle(id){return state.result?.muscles?.[id]||null;}
   function svgNode(tag){return document.createElementNS(NS,tag);}
-  function stateLabel(item){const s=item?.status;return s==='rest'?'需要更多恢复':s==='recovering'?'正在恢复':s==='ready'?'状态平稳':'暂无近期记录';}
+  function stateLabel(item){const s=item?.status;return s==='rest'?'需要休息':s==='recovering'?'恢复中':s==='ready'?'状态平稳':'暂无记录';}
   function selectMuscle(id){
     if(!Object.hasOwn(config,id))return;
     const restoreMapFocus=maps.find(map=>map.contains(document.activeElement));
@@ -14021,7 +14003,7 @@ const femaleBackPaths = [
       return av-bv||(a?.name||'').localeCompare(b?.name||'');
     });
     let known=0;const attention=rows.filter(item=>item.status==='rest'||item.status==='recovering');
-    $('easy-recovery-summary').textContent=attention.length?attention.map(item=>item.name).slice(0,3).join('、')+' 需要更多恢复':rows.some(item=>item.recovery!=null)?'肌群状态平稳，可按计划训练':'暂无近期训练可供估算';
+    $('easy-recovery-summary').textContent=attention.length?attention.length+' 个肌群需要休息':rows.some(item=>item.recovery!=null)?'肌群状态平稳':'暂无近期训练可供估算';
     for(const item of rows){
       if(item?.recovery!=null)known++;
       const button=document.createElement('button');
@@ -14033,7 +14015,7 @@ const femaleBackPaths = [
       detail.textContent=stateLabel(item);
       main.append(name,detail);button.append(main);(item.status==='rest'||item.status==='recovering'?list:other).append(button);
     }
-    $('easy-recovery-ready-count').textContent=known?(attention.length?attention.length+' 个需要更多恢复':'暂无需要留意的肌群'):'暂无近期记录';
+    $('easy-recovery-ready-count').textContent=known?(attention.length?attention.length+' 个需要休息':'暂无需要留意的肌群'):'暂无记录';
   }
   const stimulusList=document.createElement('div');stimulusList.className='easy-recovery-stimuli';
   $('easy-recovery-detail-meta').after(stimulusList);

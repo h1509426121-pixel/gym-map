@@ -16,7 +16,7 @@
   }
   function muscle(id){return state.result?.muscles?.[id]||null;}
   function svgNode(tag){return document.createElementNS(NS,tag);}
-  function stateLabel(item){const s=item?.status;return s==='rest'?'需要更多恢复':s==='recovering'?'正在恢复':s==='ready'?'状态平稳':'暂无近期记录';}
+  function stateLabel(item){const s=item?.status;return s==='rest'?'需要休息':s==='recovering'?'恢复中':s==='ready'?'状态平稳':'暂无记录';}
   function selectMuscle(id){
     if(!Object.hasOwn(config,id))return;
     const restoreMapFocus=maps.find(map=>map.contains(document.activeElement));
@@ -71,7 +71,7 @@
       return av-bv||(a?.name||'').localeCompare(b?.name||'');
     });
     let known=0;const attention=rows.filter(item=>item.status==='rest'||item.status==='recovering');
-    $('easy-recovery-summary').textContent=attention.length?attention.map(item=>item.name).slice(0,3).join('、')+' 需要更多恢复':rows.some(item=>item.recovery!=null)?'肌群状态平稳，可按计划训练':'暂无近期训练可供估算';
+    $('easy-recovery-summary').textContent=attention.length?attention.length+' 个肌群需要休息':rows.some(item=>item.recovery!=null)?'肌群状态平稳':'暂无近期训练可供估算';
     for(const item of rows){
       if(item?.recovery!=null)known++;
       const button=document.createElement('button');
@@ -83,7 +83,7 @@
       detail.textContent=stateLabel(item);
       main.append(name,detail);button.append(main);(item.status==='rest'||item.status==='recovering'?list:other).append(button);
     }
-    $('easy-recovery-ready-count').textContent=known?(attention.length?attention.length+' 个需要更多恢复':'暂无需要留意的肌群'):'暂无近期记录';
+    $('easy-recovery-ready-count').textContent=known?(attention.length?attention.length+' 个需要休息':'暂无需要留意的肌群'):'暂无记录';
   }
   const stimulusList=document.createElement('div');stimulusList.className='easy-recovery-stimuli';
   $('easy-recovery-detail-meta').after(stimulusList);
