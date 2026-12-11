@@ -79,3 +79,12 @@ test('stimulus history derives only from the supplied workout snapshot',()=>{
   assert.equal(b.muscles.chest.stimulusHistory.length,0);
   assert.equal(b.muscles.quadriceps.stimulusHistory[0].movementName,'倒蹬');
 });
+test('the recovery estimate is a whole-hour countdown that only exists for outstanding muscles',()=>{
+  const fresh=engine.calculateRecovery([set()],[],now,{}).muscles.chest;
+  assert.ok(Number.isInteger(fresh.hoursTo85)&&fresh.hoursTo85>0,'a just-trained muscle still needs whole hours');
+  assert.equal(fresh.status==='ready',fresh.hoursTo85===0,'the countdown exists exactly while the muscle is not ready');
+  const recovered=engine.calculateRecovery([set()],[],now+6*3600000,{}).muscles.chest;
+  assert.equal(recovered.hoursTo85,0);
+  const unknown=engine.calculateRecovery([],[],now,{}).muscles.chest;
+  assert.equal(unknown.hoursTo85,null,'no evidence means no estimate at all');
+});

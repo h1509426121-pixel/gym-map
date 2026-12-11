@@ -186,7 +186,11 @@ try{
  assert.match(await page.locator('.easy-recovery-stimuli').textContent(),/平板杠铃卧推.*主要刺激.*1 组/);
  await el('journal-scroll').evaluate(d=>{d.scrollTop=0;});
  await page.screenshot({path:'test-artifacts/pr85-review/recovery-360.png'});
- assert.equal(await page.locator('#easy-recovery-dialog').getByText(/小时|预计约/).count(),0);
+ // The estimate is part of the page again: it stays in the selected muscle detail and is labelled as an estimate.
+ const detailStatus=(await el('easy-recovery-detail-status').textContent())??'';
+ if(chestStatus==='状态平稳')assert.doesNotMatch(detailStatus,/预计约/,'a recovered muscle shows no countdown');
+ else assert.match(detailStatus,/预计约 \d+ 小时后恢复（估算）/,'an outstanding muscle shows the engine estimate, labelled as an estimate');
+ assert.equal(await page.locator('#easy-recovery-dialog .easy-recovery-row').getByText(/预计约/).count(),0,'list rows keep the status only');
  await el('view-data').click();
  await openSettingsPage(page,'prefs');
  await selectValue(page,'easy-recovery-model','female');

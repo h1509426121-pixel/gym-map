@@ -69,12 +69,10 @@
           const bar=node('div','plan-today-progress');
           if(!movementId&&!backfillMode){
             const headRow=node('div','ep-today-head');
-            headRow.append(node('strong','plan-banner-title',status.complete?'计划已完成':title.textContent),node('span','journal-history-meta',window.EasyPresentation.groups(done,total)));
+            headRow.append(node('strong','plan-banner-title',status.complete?'计划已完成':title.textContent));
             bar.append(headRow);
-          }else{
-            bar.append(node('span','journal-history-meta',(status.complete?'计划已完成 · ':'')+done+' / '+total+' 组'));
           }
-          const p=node('progress');p.max=total;p.value=done;if(sameView&&Number.isFinite(priorProgress)&&priorProgress!==done&&!window.EasyInteraction.reduced()){const start=performance.now(),from=priorProgress,duration=window.EasyInteraction.motion('state');const tick=now=>{if(!p.isConnected)return;const t=Math.min(1,(now-start)/duration);p.value=from+(done-from)*(1-(1-t)**3);if(t<1)requestAnimationFrame(tick);};p.value=from;requestAnimationFrame(tick);}p.setAttribute('aria-label','今日组数进度');bar.append(p);banner.append(bar);
+          const p=node('progress');p.max=total;p.value=done;if(sameView&&Number.isFinite(priorProgress)&&priorProgress!==done&&!window.EasyInteraction.reduced()){const start=performance.now(),from=priorProgress,duration=window.EasyInteraction.motion('state');const tick=now=>{if(!p.isConnected)return;const t=Math.min(1,(now-start)/duration);p.value=from+(done-from)*(1-(1-t)**3);if(t<1)requestAnimationFrame(tick);};p.value=from;requestAnimationFrame(tick);}p.setAttribute('aria-label','今日组数进度 '+done+' / '+total+' 组');bar.append(p);banner.append(bar);
         }else if(!movementId&&!backfillMode){title.hidden=false;}
         const makeMove=x=>{
           const row=node('div','plan-move-row'),btn=node('button','journal-quiet plan-move-tile');
@@ -137,21 +135,13 @@
     }
 
     function renderLog() {
-      const sets = todaySets();
-      const sportsToday = todaySports();
-      const groups = dayGroups();
       const item = movement(movementId);
       const active = activeSets();
       const backfill=backfillMode;
       const writable = canRecord();
       get('heading').textContent = backfill ? '补记训练' : '今天训练';
       get('heading').hidden=!backfill;
-      const sportNote = sportsToday.length ? ` · ${sportsToday.length} 项其他运动` : '';
-      const hasRecords=Boolean(sets.length||sportsToday.length);
-      const activeDayPlan=writable?executionPlan():null,hasPlannedList=Boolean(activeDayPlan&&!activeDayPlan.isFreeDay&&activeDayPlan.moves?.length);
-      controls['log-date'].hidden=(!hasRecords&&!backfill)||(!backfill&&hasPlannedList&&!sportsToday.length)||(!backfill&&!movementId&&writable&&!hasPlannedList);
-      controls['log-date'].textContent = hasRecords ? `${backfill ? dateLabel(journalDate)+' · ' : ''}${groups.size} 个动作 · ${sets.length} 组${sportNote}` : (backfill ? dateLabel(journalDate) : '');
-      controls['return-today'].hidden=!backfill;get('backfill-warning').hidden=!backfill;get('backfill-date').textContent=journalDate;
+      get('backfill-warning').hidden=!backfill;get('backfill-date').textContent=journalDate;
       get('pick-map').hidden = Boolean(venueId()) || !backfill || !writable || Boolean(selectedSet);
       get('open-sport').disabled = !writable;
       controls['open-picker'].disabled = !writable;

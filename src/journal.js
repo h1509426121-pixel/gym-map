@@ -442,10 +442,8 @@
           <div>
             <h2 id="journal-heading">今天训练</h2>
             <strong id="journal-today-title" class="plan-banner-title" hidden></strong>
-            <p id="journal-log-date" class="journal-history-meta"></p>
           </div>
           <div class="journal-log-actions">
-            <button class="journal-quiet" id="journal-return-today" type="button" hidden>回到今天</button>
             <button class="journal-quiet" id="journal-pick-map" type="button" hidden>从地图选器械</button>
 
             
@@ -572,14 +570,14 @@
       </section>
       <section id="journal-data-panel" class="journal-data" aria-label="数据" hidden>
         <div id="journal-data-overview" class="easy-week-grid" aria-label="训练概览"></div>
-        <details class="easy-week" id="journal-week-report"><summary>训练统计</summary><div class="easy-report-filters"><label for="journal-report-range">时间范围</label><select id="journal-report-range"><option value="week">本周</option><option value="previous">上周</option><option value="30">近30天</option><option value="90">近90天</option><option value="all">全部</option><option value="custom">自选日期</option></select><div id="journal-report-custom" hidden><label>开始<input type="date" id="journal-report-start"></label><label>结束<input type="date" id="journal-report-end"></label></div></div><div id="journal-week-report-content"></div></details>
         <section class="ep-data-section" id="ep-body-summary"><div class="ep-body-summary-head"><button type="button" class="ep-data-heading" id="ep-body-open">身体数据<span class="journal-history-meta">查看详情</span></button><button type="button" class="journal-quiet" id="ep-body-record" aria-label="记录身体数据" aria-haspopup="dialog" hidden>@@icon:plus:detail@@ 记录</button></div><div id="ep-body-metrics" class="ep-data-metrics"></div><canvas id="ep-body-trend" role="img" aria-label="近期体重趋势" hidden></canvas><p id="ep-body-source" class="journal-history-meta"></p><div id="ep-body-health-metrics" class="ep-data-metrics" hidden></div></section>
         <dialog id="measure-quick" class="ep-choice-dialog measure-quick" aria-labelledby="measure-quick-title">
           <div class="ep-dialog-head"><h2 id="measure-quick-title">记录身体数据</h2><button id="measure-quick-close" type="button" class="ep-icon-button" aria-label="关闭身体数据录入" autofocus>@@icon:x:action@@</button></div>
           <p class="journal-history-meta" id="measure-quick-person"></p>
         </dialog>
-        <details id="journal-health-insights"><summary>健康数据</summary><div id="health-data-date-row" class="health-date-line"><label for="health-data-date">补录日期</label><input type="date" id="health-data-date"><button id="health-data-today" class="journal-quiet" type="button">今天</button></div><p id="health-data-feedback" class="journal-history-meta" role="status"></p></details>
         <button type="button" class="journal-open-history" id="journal-open-history"><span><strong>训练历史</strong><small>按日期查看训练日历和每组记录</small></span><span aria-hidden="true">›</span></button>
+        <details class="easy-week" id="journal-week-report"><summary>训练统计</summary><div class="easy-report-filters"><label for="journal-report-range">时间范围</label><select id="journal-report-range"><option value="week">本周</option><option value="previous">上周</option><option value="30">近30天</option><option value="90">近90天</option><option value="all">全部</option><option value="custom">自选日期</option></select><div id="journal-report-custom" hidden><label>开始<input type="date" id="journal-report-start"></label><label>结束<input type="date" id="journal-report-end"></label></div></div><div id="journal-week-report-content"></div></details>
+        <details id="journal-health-insights"><summary>健康数据</summary><div id="health-data-date-row" class="health-date-line"><label for="health-data-date">补录日期</label><input type="date" id="health-data-date"><button id="health-data-today" class="journal-quiet" type="button">今天</button></div><p id="health-data-feedback" class="journal-history-meta" role="status"></p></details>
       </section>
       <section id="journal-history-panel" class="journal-card journal-history" aria-labelledby="journal-history-heading" hidden>
         <div class="journal-history-topbar"><button type="button" class="journal-quiet" id="journal-back-data">‹ 返回数据</button><h2 id="journal-history-heading">训练历史</h2></div>
@@ -707,9 +705,9 @@
       'movement-form', 'movement-name', 'add-movement',
       'summary', 'active-count', 'weight-field', 'weight-label', 'copy-day', 'export-day',
       'export-all', 'export-feedback', 'copy-fallback', 'copy-text',
-      'log', 'log-date', 'entry', 'empty-log', 'edit-label', 'completed', 'undo',
+      'log', 'entry', 'empty-log', 'edit-label', 'completed', 'undo',
       'history-panel', 'open-picker', 'picker', 'picker-list', 'movement-search',
-      'source-label', 'value-origin', 'return-today', 'reps-label',
+      'source-label', 'value-origin', 'reps-label',
       'history-movement', 'correction', 'correction-form', 'correction-profile', 'correction-date',
       'correction-move', 'correction-point', 'correction-handling', 'correction-feedback',
       'sync-status', 'sync-now',
@@ -1619,10 +1617,7 @@
       else render();
       return true;
     }
-    controls['return-today'].addEventListener('click', () => {
-      finishRecording();
-    });
-    get('exit-backfill').addEventListener('click',()=>controls['return-today'].click());
+    get('exit-backfill').addEventListener('click',()=>finishRecording());
     get('pick-map').addEventListener('click', () => {
       if (!canRecord() || journalDate > localDate()) return;
       element.dispatchEvent(new CustomEvent('pick-equipment', { detail: { day: journalDate===localDate()?'':journalDate } }));

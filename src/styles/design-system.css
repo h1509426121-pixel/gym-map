@@ -230,7 +230,6 @@ button { display: inline-block; width: auto; }
 .easy-recovery-state-dot[data-state="ready"] { background: var(--color-success); }
 .easy-recovery-state-dot[data-state="unknown"] { background: var(--bg-surface-3); }
 .easy-recovery-summary { color: var(--text-primary); font-size: var(--ep-role-subheading-size); font-weight: var(--ep-weight-semibold); line-height: var(--ep-leading-role-subheading); }
-.easy-recovery-list-head > span:empty { display: none; }
 
 /* ---------- 7. Overlays ---------- */
 .journal-picker, .ep-choice-dialog, .ep-question-dialog {

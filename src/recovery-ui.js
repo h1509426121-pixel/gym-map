@@ -75,7 +75,6 @@
     const rest=rows.filter(item=>item.status==='rest').length,recovering=rows.filter(item=>item.status==='recovering').length,attention=rest+recovering;
     const known=rows.filter(item=>item?.recovery!=null).length;
     $('easy-recovery-summary').textContent=attention?[rest?rest+' 个需要休息':'',recovering?recovering+' 个恢复中':''].filter(Boolean).join(' · '):known?'肌群状态平稳':'暂无近期训练，恢复状态会在记录后出现';
-    const head=list.previousElementSibling;if(head&&head.classList.contains('easy-recovery-list-head'))head.hidden=attention===0;
     list.hidden=attention===0;
     for(const item of rows){
       const button=document.createElement('button');
@@ -88,14 +87,15 @@
       const detail=document.createElement('small');detail.className='easy-recovery-row-status';detail.textContent=stateLabel(item);
       button.append(main,detail);(item.status==='rest'||item.status==='recovering'?list:other).append(button);
     }
-    $('easy-recovery-ready-count').textContent=known?(attention?'共 '+known+' 个肌群有记录':'暂无需要留意的肌群'):'';
   }
   const stimulusList=document.createElement('div');stimulusList.className='easy-recovery-stimuli';
   $('easy-recovery-detail-meta').after(stimulusList);
   function renderDetail(){
     const item=muscle(state.selected),cfg=config[state.selected];
     $('easy-recovery-detail-name').textContent=cfg?.name||'选择肌群';
-    $('easy-recovery-detail-status').textContent=item?.recovery==null?'暂无近期可识别刺激':stateLabel(item);
+    // The engine's own estimate stays the only source; an unknown muscle never shows a time.
+    const hours=Number.isFinite(item?.hoursTo85)?item.hoursTo85:0;
+    $('easy-recovery-detail-status').textContent=item?.recovery==null?'暂无近期可识别刺激':stateLabel(item)+(hours>0?' · 预计约 '+hours+' 小时后恢复（估算）':'');
     const history=item?.stimulusHistory||[];
     $('easy-recovery-detail-meta').textContent=history.length?'近期训练刺激 · 近 10 天':'暂无可识别的近期训练刺激，不代表已经恢复。';
     stimulusList.replaceChildren();stimulusList.hidden=!history.length;
