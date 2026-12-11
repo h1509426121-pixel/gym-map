@@ -126,7 +126,8 @@ try{
  await page.evaluate(()=>{
   const nativeFetch=window.fetch, nativeTimeout=window.setTimeout;
   let attempt=0;
-  window.setTimeout=(callback,delay,...args)=>nativeTimeout(callback,delay===12000?80:delay,...args);
+  // The stalled-read guard is 20s in the app; the fixture keeps it observable.
+  window.setTimeout=(callback,delay,...args)=>nativeTimeout(callback,delay===12000||delay===20000?80:delay,...args);
   window.fetch=(url,options)=>{
    if(!String(url).endsWith('/rpc/health_read'))return nativeFetch.call(window,url,options);
    attempt++;
