@@ -131,6 +131,8 @@ jobs:
           mkdir -p test-artifacts
           node tests/isolated/account-entry.browser.mjs | tee test-artifacts/account-entry.log
           node tests/isolated/account-e2e.browser.mjs | tee test-artifacts/account-e2e.log
+          node tests/isolated/conflict-review.browser.mjs | tee test-artifacts/conflict-review.log
+          node tests/isolated/nutrition-entry.browser.mjs | tee test-artifacts/nutrition-entry.log
       - name: Cross-version automatic update from historical releases
         if: steps.proof.outputs.reuse != 'true'
         timeout-minutes: 8
@@ -146,6 +148,14 @@ jobs:
           mkdir -p test-artifacts
           node tests/isolated/sync-scenarios.browser.mjs | tee test-artifacts/sync-scenarios.log
           node tests/isolated/health-provenance.browser.mjs | tee test-artifacts/health-provenance.log
+      - name: Health sync contract and isolated SQL
+        if: steps.proof.outputs.reuse != 'true'
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          mkdir -p test-artifacts
+          node --test tests/isolated/health-edge-contract.mjs | tee test-artifacts/health-edge-contract.log
+          node tests/isolated/health-sync-sql.db.mjs | tee test-artifacts/health-sync-sql.log
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always() && steps.browser_setup.outcome == 'success'
         with:

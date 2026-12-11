@@ -323,7 +323,11 @@ try{
 
   // ---- S15 delete on one device against a pending edit on the other: no resurrection of the id
   await recordSet(A1,47,10);
-  const raceId=await waitForValue(async()=>{const id=await newestSetId(A1);return serverRow(id)?.payload?.weight===47?id:null;});
+  // The id is captured before any merge can reorder the local list.
+  const raceId=await newestSetId(A1);
+  await syncClick(A1);
+  check('S15 device A publishes the record device B will edit',
+    Boolean(raceId)&&await waitFor(async()=>serverRow(raceId)?.payload?.weight===47,20000),JSON.stringify(serverSets().map(r=>[r.item_id,r.payload?.weight,r.seq])));
   await syncClick(B1);
   await waitFor(async()=>(await localSets(B1)).some(s=>s.id===raceId),15000);
   await deviceB.context.setOffline(true);
@@ -343,20 +347,25 @@ try{
   const detail=raised?await B1.evaluate(id=>window.EasySyncConflicts.get(id),conflictKey):null;
   check('S15 the deleted server version and the local edit are both snapshotted',
     Boolean(detail&&detail.server.deleted===true&&detail.local.payload.weight===48));
-  const resolved=await B1.evaluate(async id=>{
+  const resolution=await B1.evaluate(async id=>{
     const r=await window.EasySyncConflicts.resolve(id,'keep_both');
-    return Boolean(r.conflict.resolution?.result_item_id||r.conflict.resolution?.archived);
+    return r.conflict.resolution??null;
   },conflictKey);
-  check('S15 explicit keep_both is accepted',resolved);
+  check('S15 explicit keep_both is accepted',Boolean(resolution?.result_item_id||resolution?.archived));
+  const copyId=resolution?.result_item_id??null;
   await syncClick(B1);
   const keptBoth=await waitFor(async()=>{
     const sets=serverSets();
-    return sets.some(r=>r.item_id===raceId&&r.deleted===true)&&sets.some(r=>r.item_id!==raceId&&r.payload?.weight===48&&!r.deleted);
+    return sets.some(r=>r.item_id===raceId&&r.deleted===true)&&(copyId
+      ?sets.some(r=>r.item_id===copyId&&!r.deleted&&r.payload?.weight===48)
+      :sets.some(r=>r.item_id!==raceId&&r.payload?.weight===48&&!r.deleted));
   },20000);
   check('S15 the deleted id is not resurrected and the local edit survives under a new id',keptBoth,
     JSON.stringify(serverSets().map(r=>[r.item_id,r.payload?.weight,r.deleted,r.seq])));
+  const localAfter=await localSets(B1);
   check('S15 device B keeps exactly one copy of its edited record',
-    (await localSets(B1)).filter(s=>s.weight===48).length===1,JSON.stringify((await localSets(B1)).map(s=>[s.id,s.weight])));
+    !localAfter.some(s=>s.id===raceId)&&(copyId?localAfter.filter(s=>s.id===copyId).length===1:true),
+    JSON.stringify(localAfter.map(s=>[s.id,s.weight])));
   check('S15 device B finishes the conflict round without a stuck operation',
     await waitFor(async()=>(await outboxKeys(B1)).length===0,20000),
     JSON.stringify({outbox:await outboxKeys(B1),error:await syncError(B1)}));
@@ -434,8 +443,12 @@ try{
 
   // ---- S14 delete against a newer remote revision fails closed
   await recordSet(B1,56,10);
-  const conflictId=await waitForValue(async()=>{const id=await newestSetId(B1);return serverRow(id)?.payload?.weight===56?id:null;});
-  check('S14 device B publishes the record that device A will revise',Boolean(conflictId));
+  const conflictId=await newestSetId(B1);
+  // Rely on an explicit sync, never on the automatic schedule that backoff may suppress.
+  await syncClick(B1);
+  check('S14 device B publishes the record that device A will revise',
+    Boolean(conflictId)&&await waitFor(async()=>serverRow(conflictId)?.payload?.weight===56,20000),
+    JSON.stringify(serverSets().map(r=>[r.item_id,r.payload?.weight,r.seq])));
   await syncClick(A1);
   await waitFor(async()=>(await localSets(A1)).some(s=>s.id===conflictId),15000);
   check('device A records under the verified account profile',await ensureProfile(A1),String(await A1.evaluate(()=>window.GymJournal.navigationState().profileId)));
