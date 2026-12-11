@@ -582,6 +582,7 @@
         </dialog>
         <button type="button" class="journal-open-history" id="journal-open-history"><span><strong>训练历史</strong><small>按日期查看训练日历和每组记录</small></span><span aria-hidden="true">›</span></button>
         <details class="easy-week" id="journal-week-report"><summary>训练统计</summary><div class="easy-report-filters"><label for="journal-report-range">时间范围</label><select id="journal-report-range"><option value="week">本周</option><option value="previous">上周</option><option value="30">近30天</option><option value="90">近90天</option><option value="all">全部</option><option value="custom">自选日期</option></select><div id="journal-report-custom" hidden><label>开始<input type="date" id="journal-report-start"></label><label>结束<input type="date" id="journal-report-end"></label></div></div><div id="journal-week-report-content"></div></details>
+        <button type="button" class="journal-open-history" id="journal-open-health"><span><strong>营养与健康记录</strong><small>饮食、饮水、睡眠与每日营养</small></span><span aria-hidden="true">›</span></button>
         <details id="journal-health-insights"><summary>健康数据</summary><div id="health-data-date-row" class="health-date-line"><label for="health-data-date">补录日期</label><input type="date" id="health-data-date"><button id="health-data-today" class="journal-quiet" type="button">今天</button></div><p id="health-data-feedback" class="journal-history-meta" role="status"></p></details>
       </section>
       <section id="journal-history-panel" class="journal-card journal-history" aria-labelledby="journal-history-heading" hidden>
@@ -1636,6 +1637,8 @@
       element.dispatchEvent(new CustomEvent('pick-equipment', { detail: { day: journalDate===localDate()?'':journalDate } }));
     });
     get('open-history').addEventListener('click',()=>openPane('history'));
+    // Nutrition keeps a plain entry on the data page; the bottom bar stays at three entries.
+    get('open-health').addEventListener('click',()=>openPane('health'));
     get('back-data').addEventListener('click',()=>openPane('data'));
     get('open-sport').addEventListener('click', () => {if(controls.picker.open)controls.picker.close();openSportForm();});
     get('close-sport').addEventListener('click', closeSportForm);
