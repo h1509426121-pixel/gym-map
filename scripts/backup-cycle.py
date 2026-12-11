@@ -296,6 +296,25 @@ def failure_alert(item, log_path, ready, code):
     return "throttled", None, True
 
 
+def remove_stale_incomplete(target, hours=6):
+    """A killed writer can leave its staging directory behind. The verifier refuses
+    to run while one is stale, so the cycle clears them itself instead of deadlocking
+    the whole chain until an operator intervenes."""
+    removed = []
+    cutoff = dt.datetime.now(UTC).timestamp() - hours * 3600
+    for path in target.iterdir():
+        if not path.name.startswith(".easy-pro-incomplete.") or path.is_symlink():
+            continue
+        try:
+            if path.lstat().st_mtime > cutoff:
+                continue
+            shutil.rmtree(path)
+            removed.append(path.name)
+        except OSError:
+            continue
+    return removed
+
+
 def cycle(mode, options):
     started = time.monotonic()
     target = Path(os.environ.get("EASY_BACKUP_DIR", ""))
@@ -314,6 +333,7 @@ def cycle(mode, options):
         if staging and options.apply_retention and os.environ.get("EASY_BACKUP_ALLOW_STAGING_PRUNE") != "1":
             raise CycleError(4, "staging retention needs verified cloud deletion behavior")
         target, free_mb = check_target(target, ROOT, options.allow_same_device, cloud_staging=bool(staging))
+        stale_removed = remove_stale_incomplete(target)
         ready_to_log = True
         lock = acquire_lock(target)
         check_recipient(os.environ.get("EASY_BACKUP_AGE_RECIPIENT", ""))
