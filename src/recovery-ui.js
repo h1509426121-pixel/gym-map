@@ -75,7 +75,6 @@
     const rest=rows.filter(item=>item.status==='rest').length,recovering=rows.filter(item=>item.status==='recovering').length,attention=rest+recovering;
     const known=rows.filter(item=>item?.recovery!=null).length;
     $('easy-recovery-summary').textContent=attention?[rest?rest+' 个需要休息':'',recovering?recovering+' 个恢复中':''].filter(Boolean).join(' · '):known?'肌群状态平稳':'暂无近期训练，恢复状态会在记录后出现';
-    const head=list.previousElementSibling;if(head&&head.classList.contains('easy-recovery-list-head'))head.hidden=attention===0;
     list.hidden=attention===0;
     for(const item of rows){
       const button=document.createElement('button');
@@ -88,7 +87,6 @@
       const detail=document.createElement('small');detail.className='easy-recovery-row-status';detail.textContent=stateLabel(item);
       button.append(main,detail);(item.status==='rest'||item.status==='recovering'?list:other).append(button);
     }
-    $('easy-recovery-ready-count').textContent=known?(attention?'共 '+known+' 个肌群有记录':'暂无需要留意的肌群'):'';
   }
   const stimulusList=document.createElement('div');stimulusList.className='easy-recovery-stimuli';
   $('easy-recovery-detail-meta').after(stimulusList);
@@ -116,13 +114,8 @@
       note.textContent=nav?.profileId?'当前训练人记录暂不可读取，估算已暂停；请先检查本机数据状态。':'请先选择训练人。恢复估算只读取当前训练人的记录。';
       return;
     }
-    const s=state.result.summary,parts=['近 10 天纳入 '+s.mappedSetCount+' 组可识别训练'];
-    if(s.unmappedSetCount)parts.push(s.unmappedSetCount+' 组未识别动作未纳入');
-    if(s.dateOnlyCount)parts.push(s.dateOnlyCount+' 组旧记录只有日期，按当天结束时保守估算');
-    if(s.rirMissingCount)parts.push(s.rirMissingCount+' 组未记录 RIR，使用默认强度系数');
-    if(state.snapshot.otherSportsCount)parts.push(state.snapshot.otherSportsCount+' 项其他运动未纳入');
-    parts.push('体感校准仅保存在本机');
-    note.textContent=parts.join(' · ')+'。恢复度是训练模型估算，不是生理检测；实际酸痛、睡眠和动作质量优先。';
+    const s=state.result.summary;
+    note.textContent='近 10 天纳入 '+s.mappedSetCount+' 组可识别训练'+(s.unmappedSetCount?'，另有 '+s.unmappedSetCount+' 组未识别动作未纳入':'')+'。恢复度仅为训练模型估算，实际酸痛、睡眠和动作质量优先。';
   }
   function refresh(){
     const snapshot=window.GymJournal.recoverySnapshot();
@@ -173,6 +166,7 @@
   });}
   $('easy-recovery-sore').addEventListener('click',()=>calibrate('sore'));
   $('easy-recovery-reset').addEventListener('click',()=>calibrate('reset'));
+  $('easy-recovery-back').addEventListener('click',()=>window.GymJournal.openPane('data'));
   model.addEventListener('change',()=>{const id=window.GymJournal.navigationState()?.profileId;if(!id)return;try{localStorage.setItem('easy-recovery-model:'+id,model.value);}catch{}refresh();});
   journal.addEventListener('journal-context',()=>{const pane=window.GymJournal.navigationState()?.pane;if(!panel.hidden||pane==='data'||pane==='recovery')refresh();});journal.addEventListener('journal-pane',()=>{const pane=window.GymJournal.navigationState()?.pane;if(pane==='data'||pane==='recovery')refresh();});
   readEquipment();renderControls();

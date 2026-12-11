@@ -68,7 +68,7 @@
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 
 /* Daily-use simplification: primary destinations and progressive disclosure. */
-.view-switch{grid-template-columns:repeat(3,minmax(0,1fr));box-shadow:none}
+.view-switch{grid-template-columns:repeat(2,minmax(0,1fr));box-shadow:none}
 .view-switch button[aria-pressed="true"]{box-shadow:none}
 .header{gap:8px;padding-top:10px}
 
@@ -219,7 +219,7 @@
 @media(display-mode:standalone){.app{padding-top:max(6px,env(safe-area-inset-top,0px))}.header{padding-top:6px}}
 
 /* Easy Pro 2.0: one primary navigation, compact training, contextual data. */
-.view-switch{grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
+.view-switch{grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
 .view-switch button{min-width:0;padding:4px 2px;min-height:44px}
 .header{gap:6px;padding-top:6px}
 .app{gap:8px}

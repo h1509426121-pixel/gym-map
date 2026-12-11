@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.9.4">
+  <meta name="easy-pro-version" content="3.9.5">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -252,22 +252,16 @@ window.EasyInteraction=(()=>{
       <section id="journal" class="journal" aria-label="训练记录" hidden></section>
     </main>
     <nav class="view-switch" aria-label="主要功能">
-      <button id="view-recovery" type="button" aria-controls="journal" aria-pressed="false">@@icon:heart-pulse:nav@@<span>身体</span></button>
       <button id="view-journal" type="button" aria-controls="journal" aria-pressed="false">@@icon:training:nav@@<span>训练</span></button>
       <button id="view-data" type="button" aria-controls="journal" aria-pressed="false">@@icon:chart-no-axes-column-increasing:nav@@<span>数据</span></button>
     </nav>
   </div>
-  <section id="easy-recovery-dialog" class="easy-recovery-panel easy-recovery-dialog" hidden aria-label="身体状态">
+  <section id="easy-recovery-dialog" class="easy-recovery-panel easy-recovery-dialog" hidden aria-label="身体恢复">
+    <div class="journal-history-topbar"><button type="button" class="journal-quiet" id="easy-recovery-back">‹ 返回数据</button><h2>身体恢复</h2></div>
     <div class="easy-recovery-scroll">
       <p id="easy-recovery-summary" class="easy-recovery-summary"></p>
       <div class="easy-recovery-map-wrap">
         <svg id="easy-recovery-map" viewBox="0 0 727 1280" role="group" aria-label="人体肌群图" preserveAspectRatio="xMidYMid meet"></svg><div id="easy-recovery-back-wrap"></div>
-      </div>
-      <div class="easy-recovery-legend" aria-label="恢复状态说明">
-        <span data-state="rest">需要休息</span>
-        <span data-state="recovering">恢复中</span>
-        <span data-state="ready">状态平稳</span>
-        <span data-state="unknown">暂无记录</span>
       </div>
       <section class="easy-recovery-detail" id="easy-recovery-detail" aria-live="polite" hidden>
         <h3 id="easy-recovery-detail-name">选择肌群</h3>
@@ -279,11 +273,7 @@ window.EasyInteraction=(()=>{
         </div>
         <p id="easy-recovery-calibration-feedback" role="status" aria-live="polite"></p>
       </section>
-      <div class="easy-recovery-list-head">
-        <strong>重点肌群</strong>
-        <span id="easy-recovery-ready-count">暂无可估算肌群</span>
-      </div>
-      <div id="easy-recovery-list" class="easy-recovery-list" role="group" aria-label="重点肌群"></div><details id="easy-recovery-other"><summary>全部肌群</summary><div id="easy-recovery-other-list" class="easy-recovery-list"></div></details>
+      <div id="easy-recovery-list" class="easy-recovery-list" role="group" aria-label="需要留意的肌群"></div><details id="easy-recovery-other"><summary>全部肌群</summary><div id="easy-recovery-other-list" class="easy-recovery-list"></div></details>
       <details class="easy-recovery-explanation"><summary>关于恢复估算</summary><p id="easy-recovery-note" role="status"></p></details>
     </div>
   </section>
@@ -367,9 +357,6 @@ window.EasyInteraction=(()=>{
       <section class="ep-group">
         <h3 class="ep-group-label">其他</h3>
         <div class="ep-list">
-          <button type="button" class="ep-row" data-settings-open="privacy">
-            <span class="ep-row-icon" data-tone="gray">@@icon:lock:action@@</span><span class="ep-row-label">隐私与安全</span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span>
-          </button>
           <button type="button" class="ep-row" data-settings-open="update">
             <span class="ep-row-icon" data-tone="green">@@icon:download:action@@</span><span class="ep-row-label">软件更新</span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span>
           </button>
@@ -491,21 +478,6 @@ window.EasyInteraction=(()=>{
       </section>
     </div>
 
-    <div class="ep-settings-page" id="easy-settings-page-privacy" data-settings-page="privacy" hidden>
-      <section class="ep-group">
-        <h3 class="ep-group-label">数据保存位置</h3>
-        <p class="ep-group-note">训练、体测、健康与草稿默认只保存在这台设备的浏览器存储中；导出备份是唯一可带离设备的方式。</p>
-      </section>
-      <section class="ep-group">
-        <h3 class="ep-group-label">账户数据隔离</h3>
-        <p class="ep-group-note">每个账户使用独立的存储命名空间。退出或切换账户不会删除上一账户在本机的记录，也不会把数据写到其他账户。</p>
-      </section>
-      <section class="ep-group">
-        <h3 class="ep-group-label">健康数据</h3>
-        <p class="ep-group-note">小米体脂秤与手环数据通过健康口令或账户授权读取，只读展示，不改写云端原始记录。</p>
-      </section>
-    </div>
-
     <div class="ep-settings-page" id="easy-settings-page-update" data-settings-page="update" hidden>
       <section class="ep-group">
         <h3 class="ep-group-label">软件更新</h3>
@@ -525,10 +497,9 @@ window.EasyInteraction=(()=>{
         <h3 class="ep-group-label">关于 Easy Pro</h3>
         <div class="ep-list">
           <div class="ep-info-row"><span class="ep-row-label">应用</span><span class="ep-row-value">Easy Pro</span></div>
-          <div class="ep-info-row"><span class="ep-row-label">版本</span><span class="ep-row-value" id="easy-settings-version-about"></span></div>
           <div class="ep-info-row"><span class="ep-row-label">数据存储</span><span class="ep-row-value">本机优先</span></div>
         </div>
-        <p class="ep-group-note">训练与健康数据默认只保存在这台设备；更新、备份与恢复均在设置内完成。</p>
+        <p class="ep-group-note">训练与健康数据默认只保存在这台设备；每个账户使用独立存储，备份、恢复与更新均在设置内完成。</p>
       </section>
       <section class="ep-group">
         <h3 class="ep-group-label">高级诊断与软件修复</h3>
