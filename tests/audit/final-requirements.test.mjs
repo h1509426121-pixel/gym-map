@@ -1,5 +1,5 @@
 // 独立验收测试（Qoder 审计）：只覆盖当前仓库没有任何测试的重要功能。
-// 运行：node --test tests/audit/
+// 运行：node --test tests/audit/final-requirements.test.mjs（目录形式在 Node 下会报 MODULE_NOT_FOUND）
 //
 // 这些用例按"最终需求"编写，不是按当前实现编写。因此在缺陷修复前它们会失败，
 // 失败即证据。它们位于 tests/audit/，不在 ops/preflight.sh 的 tests/*.test.mjs 范围内，

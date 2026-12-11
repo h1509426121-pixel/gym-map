@@ -9,7 +9,7 @@ import {spawn} from 'node:child_process';
 const PORT = 8796;
 const ORIGIN = `http://127.0.0.1:${PORT}`;
 const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1', '--directory', 'dist'], {stdio: 'ignore'});
-const browser = await chromium.launch({headless: true});
+const browser = await chromium.launch({headless: true}).catch(error => { server.kill(); throw error; });
 let failed = 0;
 const check = (name, ok, detail = '') => { console.log((ok ? 'PASS  ' : 'FAIL  ') + name + (ok ? '' : ' :: ' + detail)); if (!ok) failed++; };
 

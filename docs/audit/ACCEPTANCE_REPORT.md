@@ -2,9 +2,9 @@
 
 - 审计人：Qoder（独立审计角色，不参与 TRAE / CodeBuddy 的开发分工）
 - 审计日期：2026-12-11
-- 审计工作树：`qoder/easypro-work`（基线 `origin/main` = `2fe2b52`，Easy Pro 3.9.7）
-- 本次**未修改任何生产源码、未提交、未推送、未创建 PR、未连接生产数据库**
-- 本次新增（仅本工作树，未提交）：`docs/audit/ACCEPTANCE_REPORT.md`、`docs/audit/MASTER_REQUIREMENTS.md`、`tests/audit/final-requirements.test.mjs`、`tests/audit/local-mode-usable.browser.mjs`
+- 审计工作树：`qoder/easypro-work`（基线 `origin/main` = `2fe2b52`，Easy Pro 3.9.7）；交付分支：`audit/final-acceptance-20261211`（基准 `2fe2b52`）
+- 本次**未修改任何生产源码、未合并、未发布、未连接生产数据库**；四份审计交付物提交于独立审计分支 `audit/final-acceptance-20261211`，仅含审计材料
+- 本次新增（已提交于独立审计分支，未进入 `main`）：`docs/audit/ACCEPTANCE_REPORT.md`、`docs/audit/MASTER_REQUIREMENTS.md`、`tests/audit/final-requirements.test.mjs`、`tests/audit/local-mode-usable.browser.mjs`
 
 ## 0. 基线与核验方法
 
@@ -143,7 +143,7 @@ PR #77（`dev/account-isolation`，2026-12-10 合并，merge commit `25bcda0`）
 | `node tests/isolated/health-write.db.mjs` | **无法运行**：依赖仓库外 `HEALTH_JSON` 夹具（`tests/isolated/health-write.db.mjs:104`） |
 | `npm run test:e2e` | `scheme-c-ui` 通过；`interaction-gestures` 通过；`mobile-smoke` 在第 520 行离线断言失败 —— **已证明为浏览器替换导致的环境差异**（见下）；脚本因此提前退出，未执行其内置的两个账户套件（已单独运行并通过） |
 | `node --test tests/audit/final-requirements.test.mjs`（本次新增） | **8/8 失败**：按最终需求编写，失败即缺陷证据 |
-| `node tests/audit/local-mode-usable.browser.mjs`（本次新增） | 7 通过 / **3 失败**（账户模式本机路径） |
+| `node tests/audit/local-mode-usable.browser.mjs`（本次新增） | **5 通过 / 3 失败**：旧版本机模式 4 项通过；账户模式本机路径 3 项失败、1 项通过（无页面错误）。运行所用浏览器为替代版本（见 P3-5） |
 | CI：PR #109 run `48793720198`（同一 commit 树） | 浏览器三套件全部成功 |
 
 关于本地 E2E 的说明（必须如实记录）：Playwright 1.51.1 锁定 Chromium build 1161，本机只有 build 1223；三次 `npx playwright install --only-shell chromium` 均未完成（网络侧未返回完整包）。我改用本机已安装的 Chromium 148 作为替代运行。最小复现证明：**该组合下 `context.setOffline(true)` 在导航后失效**（同一文档内 `navigator.onLine=false`，`reload()` 后恢复为 `true`），因此 `tests/mobile-smoke.mjs:520` 期望"网络离线"失败属于环境差异，不是产品缺陷；同一 commit 的 CI 浏览器套件全部成功可作为反证。
@@ -187,7 +187,7 @@ PR #77（`dev/account-isolation`，2026-12-10 合并，merge commit `25bcda0`）
 补充说明：
 
 - 线上 3.9.7 与 main 一致、产物校验通过，作为**遗留版本继续运行**没有新增风险；但它不能被当作"最终方案"发布。
-- 本次审计**没有**修改生产代码、**没有**合并、**没有**发布、**没有**触碰生产数据库；所有新增文件仅存在于 `qoder/easypro-work` 工作树且未提交。
+- 本次审计**没有**修改生产代码、**没有**合并、**没有**发布、**没有**触碰生产数据库；所有新增文件提交于独立审计分支 `audit/final-acceptance-20261211`，未进入 `main`。
 - 仓库中不存在权威的"17 条云同步场景"清单（已检索 `docs/`、`tests/`、`AGENTS.md`、`docs/development/contract.md`）。本报告按用户列出的场景逐条核验，结果见 `docs/audit/MASTER_REQUIREMENTS.md`。
 
 ---
@@ -327,7 +327,7 @@ PR #77（`dev/account-isolation`，2026-12-10 合并，merge commit `25bcda0`）
 - **复现步骤**：在 Windows 以默认 `core.autocrlf=true` 检出后运行 `node build.mjs`。
 - **预期结果**：构建成功。
 - **实际结果**：`Expected one source include: src/styles/shell-map-base.css`（`scripts/source-bundle.mjs:5-44` 使用 LF 精确标记）；仓库无 `.gitattributes`。
-- **测试证据**：本工作树首次检出即失败；将 187 个文件规范化为 LF 后构建通过且 `git diff` 为空。
+- **测试证据**：本工作树首次检出即失败；将 187 个文件恢复为与索引 blob 字节一致（消除 `core.autocrlf=true` 检出时额外插入的 CR）后构建通过且 `git diff` 为空。此后这 187 个文件在 `git status` 中仍显示 ` M`：索引条目的 `size` 字段陈旧（`src/index.html` 记录 51707、实际 51124），git 在 size 不匹配且非零时直接判定为已修改而不再比对内容；逐文件哈希比对确认 187/187 与索引 blob 字节一致，内容差异为 0。
 - **修复建议**：新增 `.gitattributes`（`* text=auto eol=lf`）或让打包脚本容忍 CRLF。**属仓库级变更，需授权。**
 
 ### P3-2 `ops/dev.py` 路径分隔符
@@ -359,7 +359,7 @@ PR #77（`dev/account-isolation`，2026-12-10 合并，merge commit `25bcda0`）
 | 文件 | 覆盖 | 当前结果 |
 | --- | --- | --- |
 | `tests/audit/final-requirements.test.mjs` | 导航最终方案、切换失败会话、本机模式作用域、恢复页控件、登录页视口、健康契约一致性、缓存恢复、账户同步迁移 | 8 项全部失败（按最终需求编写，失败即缺陷证据） |
-| `tests/audit/local-mode-usable.browser.mjs` | 账户模式"在本机使用"后本机数据可见且可记录 | 旧版 4 项通过；账户模式 3 项失败 |
+| `tests/audit/local-mode-usable.browser.mjs` | 账户模式"在本机使用"后本机数据可见且可记录 | 旧版本机模式 4 项通过；账户模式 3 项失败、1 项通过（无页面错误） |
 
 两个文件位于 `tests/audit/`，**不在** `ops/preflight.sh` 的 `tests/*.test.mjs` 范围内，也不会被 CI 收集，因此不会影响其他 AI 的迭代门禁。缺陷修复后应把它们接入 `easy-pro-check.yml`。
 
