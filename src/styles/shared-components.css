@@ -74,9 +74,6 @@
 .journal-quiet,.journal select,.journal input:not([type=checkbox]):not([type=radio]),.journal textarea{border-radius:var(--ep-control-radius)}
 .journal-primary,.primary-button{border-radius:var(--ep-action-radius);font-weight:var(--ep-weight-semibold);min-height:var(--ep-primary-tap)}
 button:disabled{opacity:.55;cursor:default;filter:none}
-.app>.view-switch{border-top:1px solid var(--ep-list-line);gap:4px;padding-top:4px}
-.app>.view-switch button{;min-height:48px;gap:3px}
-.app>.view-switch button[aria-pressed=true]{font-weight:var(--ep-weight-semibold)}
 @media(max-width:360px){:root{--ep-page-gutter:12px}.easy-title-row{min-height:60px}.plan-move-row .plan-move-tile{column-gap:5px}.ep-move-secondary{gap:4px}}
 @media(min-width:720px){.app{padding-inline:calc(24px + var(--safe-left)) calc(24px + var(--safe-right))}}
 @media(max-height:500px) and (orientation:landscape){.easy-title-row{min-height:48px}.easy-page-heading{grid-template-rows:auto auto}}

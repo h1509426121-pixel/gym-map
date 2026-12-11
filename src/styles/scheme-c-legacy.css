@@ -135,8 +135,6 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
 }
 
 /* App shell: one footer owner at a time. */
-.app>.view-switch{width:100%;max-width:65rem;margin-inline:auto;border-top:1px solid var(--line);border-bottom:0;padding:4px 0 0;grid-template-columns:repeat(5,minmax(0,1fr));align-self:end}
-.app>.view-switch button{min-height:48px}
 .easy-page-heading{min-width:0;flex:1}
 .easy-page-subtitle{;color:var(--muted);margin:0 0 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .easy-title-row h1#easy-page-title{;;overflow-wrap:anywhere}
@@ -210,7 +208,6 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
 
 /* 3.4.0: stable mobile information architecture and gesture zones */
 /* Geometry and type tokens are owned by the shared component root below. */
-.app>.view-switch{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.app>.view-switch button{;min-height:48px}
 .easy-training-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--soft);border-radius:var(--ep-action-radius);padding:3px}.easy-training-tabs button{border:0;border-radius:9px;background:transparent;min-height:44px;color:var(--muted);}.easy-training-tabs button[aria-pressed=true]{background:var(--surface);color:var(--accent)}
 #view-map{display:flex;align-items:center;justify-content:center;gap:4px;min-width:44px;min-height:44px;border:0;background:transparent;color:var(--accent);padding:4px}#easy-map-back{min-height:44px;white-space:nowrap}.app[data-primary=training] .journal-day-head{padding-top:0}
 .main,.journal-scroll,.plan-week-strip,.journal-history-day,.health-date-line{touch-action:pan-y pinch-zoom}.journal-calendar,.journal-trend-content,.measure-chart{touch-action:pan-y pinch-zoom}.app[data-primary=map] .main{touch-action:auto}#map{touch-action:none}
@@ -222,14 +219,14 @@ button:active:not(:disabled){filter:brightness(.94)}button,summary{-webkit-tap-h
 
 /* 3.6.1: owner screenshot palette, sampled #F3F5F9 and #4773FB. */
 
-.easy-person-avatar,.app>.view-switch button[aria-pressed=true]{background:var(--accent-primary);color:var(--accent-on-primary)}
+.easy-person-avatar{background:var(--accent-primary);color:var(--accent-on-primary)}
 .journal-card,.journal-plan-banner{padding:12px;gap:8px}.journal-calendar{padding:4px;border:0;background:var(--surface);border-radius:8px}.journal-calendar-head{gap:4px;margin-bottom:2px}.calendar-weekday{padding:2px 0}.calendar-day{min-height:44px;padding-block:2px 8px}.journal-calendar-legend{padding-top:4px;gap:4px 8px}.history-fold{padding:0;border-bottom:1px solid var(--line)}.history-fold-title{font-weight:var(--ep-weight-semibold)}.journal-history-group.history-fold{margin:0}.journal-history-group.history-fold>summary{border-bottom:0}.health-summary{gap:4px 12px}.health-metric-action{padding:6px 2px}.health-more>h3{font-size:var(--ep-action-size);color:var(--muted)}.health-more>details{margin:0}.health-card .health-water-actions button{min-height:44px}.easy-app-settings .journal-card{padding:12px;margin:0 0 8px}.easy-settings-scroll>.journal-card>details>summary{font-size:var(--ep-body-size);font-weight:var(--ep-weight-medium)}.easy-settings-scroll>.journal-card>details{padding:0}.easy-settings-scroll>.journal-card>details>summary{min-height:44px}.easy-settings-scroll .journal-sync{padding:8px;margin-bottom:8px}.journal-primary,.primary-button{min-height:48px}.plan-move-count{font-weight:var(--ep-weight-medium)}.app[data-primary=training][data-recording=false] #journal-open-picker{background:transparent;color:var(--accent-link);border:1px solid var(--line);font-weight:var(--ep-weight-medium)}
 
 /* 3.6.0: one training list, trend-first data and nutrition diary. */
 #journal-data-overview{grid-template-columns:repeat(2,minmax(0,1fr));margin:0 0 8px}.journal-calendar-wrap>summary,#journal-health-insights>summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-weight:var(--ep-weight-semibold)}.journal-calendar-wrap{padding:0 4px;margin-block:4px}.journal-calendar-wrap>.journal-calendar{margin:0}#journal-health-insights{margin-bottom:8px}#journal-health-insights .health-card{margin:6px 0;padding:8px}#health-data-date-row{flex-wrap:wrap;gap:4px}#health-data-date-row input{min-width:0;flex:1}#health-food-card #health-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}.health-macro-progress{width:100%;height:4px;accent-color:var(--accent-primary)}.health-meal-head{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--line);min-height:44px}.health-meal-head h4{margin:0;font-size:var(--ep-action-size);font-weight:var(--ep-weight-semibold)}.health-meal-head button{min-width:44px;min-height:44px;color:var(--accent)}#health-food-library .health-recent-chips{margin:8px 0}#health-settings>summary{min-height:44px;cursor:pointer}.plan-move-count{white-space:normal;max-width:9em;text-align:right}.app[data-primary=training] .journal-log-actions:has(>button[hidden]):not(:has(>button:not([hidden]))){display:none}
 
 /* Unified light canvas and accessible blue text; dark mode retains its own canvas. */
-html,body,.app,.header,.app>.view-switch{background:var(--bg-canvas)}.app>.view-switch button[aria-pressed=true]{background:transparent;color:var(--accent-link)}.easy-person-avatar{background:var(--accent-soft);color:var(--accent-link)}.journal-primary,.primary-button{background:var(--accent-primary);color:var(--accent-on-primary)}
+html,body,.app,.header{background:var(--bg-canvas)}.easy-person-avatar{background:var(--accent-soft);color:var(--accent-link)}.journal-primary,.primary-button{background:var(--accent-primary);color:var(--accent-on-primary)}
 
 /* 3.6.2: sampled low-contrast canvas; no pure-white light-mode content panels. */
 /* Theme values are owned by the semantic token declarations above. */
