@@ -166,6 +166,12 @@ const newestSetId=async page=>(await localSets(page)).at(-1)?.id??null;
 async function openDevice(){
   const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
   await context.route('**/*',routeFixture);
+  // This device still holds a pre-account body record for the profile the
+  // account will claim; it must enter the account exactly once.
+  await context.addInitScript(profile=>{
+    if(localStorage.getItem('gym-map-measurements-v1'))return;
+    localStorage.setItem('gym-map-measurements-v1',JSON.stringify([{profileId:profile,day:'2026-12-01',weight:66.4,bodyFat:17.2}]));
+  },A.legacy);
   const page=await context.newPage();
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
@@ -256,6 +262,15 @@ try{
   const deviceA=await openDevice();
   const A1=deviceA.page;
   check('device A signs in and claims its verified profile',await login(deviceA));
+  const bodyKey=`activity:body:${A.legacy}:2026-12-01`;
+  const migrated=await waitFor(async()=>{
+    const row=rows.get(A.id).get(bodyKey);
+    return Boolean(row&&!row.deleted&&Number(row.payload?.weight)===66.4);
+  },30000);
+  check('the pre-account body record enters the account',migrated,
+    JSON.stringify([...rows.get(A.id).keys()].filter(k=>k.startsWith('activity:')).slice(0,12)));
+  check('the migration never duplicates the record',
+    [...rows.get(A.id).keys()].filter(k=>k===bodyKey).length===1);
   check('device A pulls the account profile',await waitFor(async()=>(await localData(A1))?.profiles?.some(p=>p.id===A.legacy),15000));
   check('device A records under the verified account profile',await ensureProfile(A1),String(await A1.evaluate(()=>window.GymJournal.navigationState().profileId)));
 
