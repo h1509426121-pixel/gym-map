@@ -27,7 +27,7 @@
 <script>
 // Single viewport owner. Never scroll the document, app shell, main or journal wrapper.
 window.EasyViewport=(()=>{
- const scrollers='.journal-scroll,.journal-entry-dock,.map-panel,.easy-settings-scroll,.ep-choice-list,.journal-picker-list,.easy-person-list,.journal-trend-content,.easy-recovery-scroll,.journal-correction>form,.journal-plan-dialog>form,.details-content,.journal-picker,.ep-question-dialog,.ep-choice-dialog';
+ const scrollers='.journal-scroll,.journal-entry-dock,.map-panel,.easy-settings-scroll,.ep-choice-list,.journal-picker-list,.easy-person-list,.journal-trend-content,.easy-recovery-scroll,.journal-correction>form,.journal-plan-dialog>form,.details-content,.journal-picker,.ep-question-dialog,.ep-choice-dialog,.easy-login';
  const editable='input:not([type]),input[type=text],input[type=number],input[type=search],input[type=email],input[type=tel],input[type=url],input[type=password],textarea,[contenteditable=true]';
  let app=null,queued=false,lastWidth=0,restHeight=0,lastHeight=0,lastTop=0,lastInput=null;
  function ownerFor(target){
@@ -275,6 +275,28 @@ window.EasyInteraction=(()=>{
       <details class="easy-recovery-explanation"><summary>关于恢复估算</summary><p id="easy-recovery-note" role="status"></p></details>
     </div>
   </section>
+  <dialog id="easy-login-dialog" class="easy-login" aria-labelledby="easy-login-title">
+    <div class="easy-login-body">
+      <img class="easy-login-logo" src="./gym-icon-192.svg" alt="" width="72" height="72" decoding="async">
+      <h2 id="easy-login-title">Easy Pro</h2>
+      <p class="easy-login-tagline">记录每一次训练</p>
+      <form id="easy-login-form" class="easy-login-form" novalidate>
+        <label class="easy-login-field"><span>手机号</span><input id="easy-login-phone" type="tel" inputmode="numeric" autocomplete="username" name="username" placeholder="请输入手机号" enterkeyhint="next" maxlength="20"></label>
+        <label class="easy-login-field"><span>密码</span><input id="easy-login-password" type="password" autocomplete="current-password" name="password" placeholder="请输入密码" enterkeyhint="go"></label>
+        <button type="button" class="easy-login-reveal" id="easy-login-reveal" aria-pressed="false" aria-controls="easy-login-password">显示密码</button>
+        <button type="submit" class="easy-login-submit" id="easy-login-submit">登录</button>
+      </form>
+      <form id="easy-login-activate" class="easy-login-form" hidden>
+        <p class="easy-login-hint">首次登录需要设置只有你知道的密码，至少 12 个字符。</p>
+        <label class="easy-login-field"><span>新密码</span><input id="easy-login-new-password" type="password" autocomplete="new-password" minlength="12"></label>
+        <label class="easy-login-field"><span>确认新密码</span><input id="easy-login-confirm-password" type="password" autocomplete="new-password" minlength="12"></label>
+        <button type="submit" class="easy-login-submit" id="easy-login-activate-submit">设置密码</button>
+      </form>
+      <p id="easy-login-status" class="easy-login-status" role="status" aria-live="polite"></p>
+      <button type="button" class="easy-login-local" id="easy-login-local">在本机使用</button>
+      <p class="easy-login-note">本机模式的数据只保存在这台设备。忘记密码请联系管理员重置。</p>
+    </div>
+  </dialog>
   <dialog id="easy-settings-dialog" class="journal-picker easy-app-settings" aria-labelledby="easy-settings-title">
     <div class="journal-picker-head ep-settings-head">
       <button type="button" class="ep-icon-button" id="easy-settings-back" aria-label="返回设置" hidden>@@icon:chevron-left:action@@</button>
