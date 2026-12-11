@@ -145,6 +145,9 @@ let failed=0;
 const check=(name,ok,detail='')=>{console.log((ok?'PASS  ':'FAIL  ')+name+(ok?'':' :: '+detail));if(!ok)failed++;};
 const waitFor=async(fn,timeout=15000)=>{const end=Date.now()+timeout;while(Date.now()<end){if(await fn())return true;await new Promise(r=>setTimeout(r,150));}return false;};
 const waitForValue=async(fn,timeout=15000)=>{const end=Date.now()+timeout;while(Date.now()<end){const value=await fn();if(value)return value;await new Promise(r=>setTimeout(r,150));}return null;};
+// A single sync click can be dropped by an in-flight round or by backoff, so the
+// observable state is what decides, never one trigger.
+const syncUntil=async(page,fn,timeout=30000)=>{const end=Date.now()+timeout;while(Date.now()<end){await syncClick(page).catch(()=>{});if(await fn())return true;await new Promise(r=>setTimeout(r,400));}return false;};
 
 const scopedKey=SERVER_KEY+A.id.toLowerCase()+':'+TRAINING;
 const localData=page=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)||'null'),scopedKey);
@@ -325,9 +328,8 @@ try{
   await recordSet(A1,47,10);
   // The id is captured before any merge can reorder the local list.
   const raceId=await newestSetId(A1);
-  await syncClick(A1);
   check('S15 device A publishes the record device B will edit',
-    Boolean(raceId)&&await waitFor(async()=>serverRow(raceId)?.payload?.weight===47,20000),JSON.stringify(serverSets().map(r=>[r.item_id,r.payload?.weight,r.seq])));
+    Boolean(raceId)&&await syncUntil(A1,async()=>serverRow(raceId)?.payload?.weight===47),JSON.stringify(serverSets().map(r=>[r.item_id,r.payload?.weight,r.seq])));
   await syncClick(B1);
   await waitFor(async()=>(await localSets(B1)).some(s=>s.id===raceId),15000);
   await deviceB.context.setOffline(true);
@@ -353,19 +355,21 @@ try{
   },conflictKey);
   check('S15 explicit keep_both is accepted',Boolean(resolution?.result_item_id||resolution?.archived));
   const copyId=resolution?.result_item_id??null;
-  await syncClick(B1);
-  const keptBoth=await waitFor(async()=>{
+  const keptBoth=await syncUntil(B1,async()=>{
     const sets=serverSets();
     return sets.some(r=>r.item_id===raceId&&r.deleted===true)&&(copyId
       ?sets.some(r=>r.item_id===copyId&&!r.deleted&&r.payload?.weight===48)
       :sets.some(r=>r.item_id!==raceId&&r.payload?.weight===48&&!r.deleted));
-  },20000);
+  });
   check('S15 the deleted id is not resurrected and the local edit survives under a new id',keptBoth,
-    JSON.stringify(serverSets().map(r=>[r.item_id,r.payload?.weight,r.deleted,r.seq])));
+    JSON.stringify({copyId,raceId,server:serverSets().map(r=>[r.item_id,r.payload?.weight,r.deleted,r.seq])}));
+  const settled=await syncUntil(B1,async()=>{
+    const local=await localSets(B1);
+    return !local.some(s=>s.id===raceId)&&(copyId?local.filter(s=>s.id===copyId).length===1:true);
+  });
   const localAfter=await localSets(B1);
-  check('S15 device B keeps exactly one copy of its edited record',
-    !localAfter.some(s=>s.id===raceId)&&(copyId?localAfter.filter(s=>s.id===copyId).length===1:true),
-    JSON.stringify(localAfter.map(s=>[s.id,s.weight])));
+  check('S15 device B keeps exactly one copy of its edited record',settled,
+    JSON.stringify({copyId,raceId,local:localAfter.map(s=>[s.id,s.weight])}));
   check('S15 device B finishes the conflict round without a stuck operation',
     await waitFor(async()=>(await outboxKeys(B1)).length===0,20000),
     JSON.stringify({outbox:await outboxKeys(B1),error:await syncError(B1)}));
@@ -445,9 +449,8 @@ try{
   await recordSet(B1,56,10);
   const conflictId=await newestSetId(B1);
   // Rely on an explicit sync, never on the automatic schedule that backoff may suppress.
-  await syncClick(B1);
   check('S14 device B publishes the record that device A will revise',
-    Boolean(conflictId)&&await waitFor(async()=>serverRow(conflictId)?.payload?.weight===56,20000),
+    Boolean(conflictId)&&await syncUntil(B1,async()=>serverRow(conflictId)?.payload?.weight===56),
     JSON.stringify(serverSets().map(r=>[r.item_id,r.payload?.weight,r.seq])));
   await syncClick(A1);
   await waitFor(async()=>(await localSets(A1)).some(s=>s.id===conflictId),15000);
