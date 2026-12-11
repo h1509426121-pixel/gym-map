@@ -1,11 +1,14 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {mkdir} from 'node:fs/promises';
+import {mkdir,mkdtemp,cp,readFile,writeFile,rm} from 'node:fs/promises';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
 import {openSettings,openSettingsPage,choosePerson,leaveEntry,expand,selectValue,confirmQuestion,openLegacyNutrition} from './ui-driver.mjs';
 import {checkBodyMetrics} from './body-quick-entry.mjs';
 
 import {spawn} from 'node:child_process';
+import {createServer} from 'node:http';
 const server=spawn('python3',['-m','http.server','8764','--bind','127.0.0.1','--directory','dist'],{stdio:'ignore'});
 let browser;
 try{
@@ -519,4 +522,99 @@ try{
  await openSettings(p);
  assert.match(await p.locator('#easy-offline-label').textContent(),/网络离线/);
  console.log('Offline cached shell reload passed.');
+
+ // Legacy WebView compatibility inside a real Service Worker scope. The served worker deletes
+ // AbortSignal.timeout before the shipped code runs, so the AbortController fallback is the only
+ // path available; every assertion below therefore runs without that API.
+ const legacyDir=await mkdtemp(join(tmpdir(),'ep-legacy-'));
+ await cp('dist',legacyDir,{recursive:true});
+ const swSource=await readFile(join(legacyDir,'sw.js'),'utf8');
+ const shim="try{Object.defineProperty(AbortSignal,'timeout',{value:undefined,configurable:true,writable:true});}catch{}\nself.addEventListener('message',e=>{if(e.data&&e.data.type==='ep-probe'&&e.source)e.source.postMessage({type:'ep-probe-result',timeout:typeof AbortSignal.timeout,controller:typeof AbortController});});\n";
+ await writeFile(join(legacyDir,'sw.js'),shim+swSource);
+ const control={fail:new Set(),hang:new Set(),hits:[],tamper:false};
+ const legacyServer=createServer(async (req,res)=>{
+  const url=new URL(req.url,'http://127.0.0.1');
+  const path=url.pathname==='/'?'/index.html':url.pathname;
+  control.hits.push(path);
+  if(control.hang.has(path))return;
+  if(control.fail.has(path)){res.writeHead(503,{'content-type':'text/plain'});res.end('fail');return;}
+  try{
+   const body=await readFile(join(legacyDir,path.replace(/^\//,'')));
+   const type=path.endsWith('.js')?'application/javascript':path.endsWith('.json')?'application/json':path.endsWith('.svg')?'image/svg+xml':path.endsWith('.webmanifest')?'application/manifest+json':'text/html; charset=utf-8';
+   res.writeHead(200,{'content-type':type,'cache-control':'no-store'});
+   res.end(control.tamper&&path==='/index.html'?Buffer.concat([body,Buffer.from('<!--tamper-->')]):body);
+  }catch{res.writeHead(404,{'content-type':'text/plain'});res.end('not found');}
+ });
+ await new Promise(r=>legacyServer.listen(8765,'127.0.0.1',r));
+ const legacy=await browser.newContext({viewport:{width:360,height:800},serviceWorkers:'allow'});
+ await legacy.route('**/*',route=>{const url=new URL(route.request().url());if(url.origin==='http://127.0.0.1:8765')return route.continue();if(url.pathname.endsWith('/rpc/gym_pull'))return route.fulfill({json:{items:[],server_seq:0}});return route.abort();});
+ const lp=await legacy.newPage();
+ const state=()=>lp.evaluate(async()=>{try{const c=await caches.open('easy-pro-recovery-v1');return await (await c.match(new URL('_ep-state',location.href).href)).json();}catch{return null;}});
+ const seedStale=(blocked)=>lp.evaluate(async ({v,html,blocked})=>{const url=new URL('index.html',location.href).href,c=await caches.open('easy-pro-shell-3.0.0');await c.put(url,new Response(html,{headers:{'Content-Type':'text/html'}}));await caches.delete('easy-pro-shell-'+v);const m=await caches.open('easy-pro-recovery-v1');await m.put(new URL('_ep-state',location.href).href,new Response(JSON.stringify({good:'3.0.0',previous:null,blocked,pending:null})));},{v:currentVersion,html:staleShell,blocked});
+ // Personal data must survive every transition below.
+ await lp.goto('http://127.0.0.1:8765/');
+ await lp.evaluate(async()=>{
+  localStorage.setItem('gym-map-training-v1',JSON.stringify({profiles:[{id:'self',name:'我'}],movements:[],sets:[{id:'legacy-set',profileId:'self',day:'2026-12-01',weight:60,reps:10}],activities:[],sports:[],bodyStats:[],plans:[],correctionBackups:[]}));
+  localStorage.setItem('gym-map-sync-queue-v1',JSON.stringify([{id:'legacy-op',op:'push'}]));
+  localStorage.setItem('gym-map-health-local-v1',JSON.stringify({self:{records:{'2026-12-01':{values:{water:500}}}}}));
+  localStorage.setItem('easy-pro-theme','dark');
+  await new Promise((resolve,reject)=>{const req=indexedDB.open('ep-legacy-db',1);req.onupgradeneeded=()=>req.result.createObjectStore('s');req.onsuccess=()=>{const db=req.result,tx=db.transaction('s','readwrite');tx.objectStore('s').put('legacy-idb','k');tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>reject(tx.error);};req.onerror=()=>reject(req.error);});
+ });
+ // 1. The worker really runs without AbortSignal.timeout, and still installs and downloads.
+ await lp.reload();
+ await lp.waitForFunction(()=>!!navigator.serviceWorker.controller,{},{timeout:30000});
+ const probe=await lp.evaluate(()=>new Promise(resolve=>{navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.type==='ep-probe-result')resolve(e.data);},{once:true});navigator.serviceWorker.controller.postMessage({type:'ep-probe'});}));
+ assert.equal(probe.timeout,'undefined');
+ assert.equal(probe.controller,'function');
+ assert.equal(await lp.evaluate(async v=>!!(await caches.has('easy-pro-shell-'+v)),currentVersion),true);
+ assert.equal((await state()).good,currentVersion);
+ console.log('Legacy worker without AbortSignal.timeout installed and downloaded.');
+ // 2. A failed download keeps the previous shell usable.
+ await seedStale(null);
+ control.fail.add('/version.json');control.fail.add('/index.html');
+ await lp.goto('http://127.0.0.1:8765/');
+ assert.equal(await lp.title(),'Easy Pro stale shell');
+ control.fail.clear();
+ console.log('Failed download kept the previous shell.');
+ // 3. A slow download keeps the previous shell instead of hanging the start.
+ await seedStale(null);
+ control.hang.add('/version.json');
+ await lp.goto('http://127.0.0.1:8765/');
+ assert.equal(await lp.title(),'Easy Pro stale shell');
+ control.hang.clear();
+ console.log('Slow download kept the previous shell.');
+ // 4. SHA-256 verification still rejects a tampered release.
+ await seedStale(null);
+ control.tamper=true;
+ await lp.goto('http://127.0.0.1:8765/');
+ assert.equal(await lp.title(),'Easy Pro stale shell');
+ assert.equal(await lp.evaluate(async v=>!!(await caches.has('easy-pro-shell-'+v)),currentVersion),false);
+ control.tamper=false;
+ console.log('Tampered release rejected by integrity check.');
+ // 5. A blocked version is never retried automatically.
+ await seedStale(currentVersion);
+ control.hits.length=0;
+ await lp.goto('http://127.0.0.1:8765/');
+ assert.equal(await lp.title(),'Easy Pro stale shell');
+ assert.equal(control.hits.includes('/version.json'),false);
+ console.log('Blocked version not retried.');
+ // 6. A new shell that fails to boot still rolls back through ?eprecover.
+ const realHtml=await readFile(join(legacyDir,'index.html'),'utf8');
+ const brokenHtml=realHtml.replace('window.EasyBoot?.ready()','void 0');
+ await writeFile(join(legacyDir,'index.html'),brokenHtml);
+ await writeFile(join(legacyDir,'version.json'),JSON.stringify({version:currentVersion,channel:'stable',schema:1,sha256:createHash('sha256').update(brokenHtml,'utf8').digest('hex')},null,2)+'\n');
+ await seedStale(null);
+ await lp.goto('http://127.0.0.1:8765/');
+ await lp.waitForFunction(()=>document.title==='Easy Pro stale shell',{},{timeout:30000});
+ assert.equal((await state()).blocked,currentVersion);
+ console.log('Failed boot rolled back and blocked the version.');
+ // 7. Personal data is untouched by every transition above.
+ const data=await lp.evaluate(async()=>{
+  const training=JSON.parse(localStorage.getItem('gym-map-training-v1'));
+  const idb=await new Promise((resolve,reject)=>{const req=indexedDB.open('ep-legacy-db',1);req.onsuccess=()=>{const db=req.result,tx=db.transaction('s','readonly'),g=tx.objectStore('s').get('k');g.onsuccess=()=>{db.close();resolve(g.result);};g.onerror=()=>reject(g.error);};req.onerror=()=>reject(req.error);});
+  return {set:training.sets[0].id,queue:JSON.parse(localStorage.getItem('gym-map-sync-queue-v1'))[0].id,water:JSON.parse(localStorage.getItem('gym-map-health-local-v1')).self.records['2026-12-01'].values.water,theme:localStorage.getItem('easy-pro-theme'),idb};
+ });
+ assert.deepEqual(data,{set:'legacy-set',queue:'legacy-op',water:500,theme:'dark',idb:'legacy-idb'});
+ console.log('Legacy worker regression passed: no AbortSignal.timeout, failed and slow downloads, integrity, blocked, rollback and data safety.');
+ await legacy.close();legacyServer.close();await rm(legacyDir,{recursive:true,force:true});
 }finally{await browser?.close();server.kill();}
