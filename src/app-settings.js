@@ -130,7 +130,7 @@
     checking=true;lastChecked=Date.now();const status=$('easy-version-status'),button=$('easy-check-update');
     if(manual){button.disabled=true;status.textContent='正在检查…';}
     try{
-      const r=await fetch(noCacheUrl('version.json'),{cache:'no-store',signal:AbortSignal.timeout(8000)});
+      const r=await fetch(noCacheUrl('version.json'),{cache:'no-store',signal:AbortSignal.timeout(15000)});
       if(!r.ok)throw Error('version');const info=await r.json();if(!validVersion(info.version))throw Error('version');
       lastCheckResult='成功';if(info.version===version){available='';availableHash='';updateFailures=0;nextApplyAt=0;syncApplyTimer();clearNotice();$('easy-reload').hidden=true;status.textContent=manual?'已是当前在线版本':'';return;}
       if(info.schema!==1){lastCheckResult='数据结构不兼容';return;}
