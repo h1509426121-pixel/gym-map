@@ -28,6 +28,7 @@ const tokens=new Map();
 let tokenSerial=0;
 let rejectRpc=false;
 let healthReply='data',holdHealth=false,releaseHealth=null,legacyCalls=0;
+const claimedProfiles=new Set();
 const userOf=token=>tokens.get(token)??null;
 const authOf=req=>{
   const value=req.headers()['authorization']??'';
@@ -114,6 +115,12 @@ try{
       let body={};try{body=JSON.parse(req.postData()||'{}');}catch{}
       if(method==='easy_v2_me')return json(route,200,{user_id:account.id,name:account.name,role:'member',legacy_profile_id:account.legacy,must_change_password:false,activation_expired:false});
       if(method==='easy_v2_partners')return json(route,200,[]);
+      if(method==='easy_v2_legacy_upgrade'){
+        if(Object.keys(body).some(key=>key!=='p_apply'))return json(route,400,{code:'22023',message:'INVALID_UPGRADE'});
+        if(body.p_apply)claimedProfiles.add(account.id);
+        const result=claimedProfiles.has(account.id)?{state:'claimed',count:2}:{state:'ready',label:account.name};
+        return json(route,200,{owner_id:account.id,...result});
+      }
       if(method==='easy_v2_pull'){
         const since=Number(body.p_since)||0,limit=Number(body.p_limit)||100;
         const max=seqs.get(account.id);
@@ -157,7 +164,7 @@ try{
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error')console.log('PAGE CONSOLE',m.text());});
-  await page.goto(ORIGIN+'/?epaccount=1');
+  await page.goto(ORIGIN+'/?epaccount=1&epupgrade=1');
   await page.locator('#view-journal').waitFor({state:'visible',timeout:15000});
 
   const openSettings=async()=>{
@@ -181,6 +188,13 @@ try{
     await page.locator('#easy-login-phone').fill(account.phone.replace('+86',''));
     await page.locator('#easy-login-password').fill(account.password);
     await page.locator('#easy-login-submit').click();
+    if(!claimedProfiles.has(account.id)){
+      const claim=page.locator('#easy-login-claim');
+      await claim.waitFor({state:'visible'});
+      check('unclaimed account shows only the verified eligible profile',await page.locator('#easy-login-upgrade-profile').textContent()===account.name&&
+        await page.evaluate(()=>window.EasyAccountScope.owner===null));
+      await claim.click();
+    }
     const loggedIn=await waitFor(async()=>await page.evaluate(()=>Boolean(window.EasyAccountScope?.owner)).catch(()=>false),15000);
     // The standalone page closes on success; reopen settings to read the account card.
     if(loggedIn)await openSettings();
@@ -353,6 +367,11 @@ try{
   await refreshDevice();
   if (!await waitFor(()=>Boolean(releaseHealth)))throw new Error('fixture did not hold the health response');
   await page.locator('#easy-login-submit').click();
+  const claim=page.locator('#easy-login-claim');
+  await claim.waitFor({state:'visible'});
+  check('the second user can upgrade later without being offered the first profile',
+    await page.locator('#easy-login-upgrade-profile').textContent()===B.name&&await page.evaluate(()=>window.EasyAccountScope.owner===null));
+  await claim.click();
   const switchStart=Date.now();
   const seenOwners=[];
   let switched=false;

@@ -144,3 +144,99 @@ export function reconcilePending({pending,owners}={}){
   }
   return {safe,conflicts,rejected};
 }
+
+function readLegacyBackup({backup,profileId,owner}){
+  const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+  const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+  if(typeof profileId!=='string'||!profileId||['__proto__','constructor','prototype'].includes(profileId)||
+    typeof owner!=='string'||!uuid.test(owner)||backup?.format!=='easy-pro-device-backup'||backup.version!==1||
+    backup.owner!=null||!object(backup.values))throw fail('INVALID_LEGACY_BACKUP');
+  const input=backup.values;
+  const get=key=>{
+    if(!Object.hasOwn(input,key))return null;
+    if(typeof input[key]!=='string')throw fail('INVALID_LEGACY_BACKUP');
+    return JSON.parse(input[key]);
+  };
+  return {get,input,object,owner:owner.toLowerCase()};
+}
+
+// Only the verified profile's committed manual data enters the reviewed batch.
+// Modern per-part keys supersede the legacy aggregate, including explicit nulls.
+export function legacyManualHealthRows(options){
+  const {profileId}=options;
+  const {get,input,object}=readLegacyBackup(options);
+  const storageKey='gym-map-health-local-v1';
+  const rows=new Map();
+  function add(part,value,day){
+    if(day!==undefined){
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(day))throw fail('INVALID_HEALTH_DATE');
+      const date=new Date(day+'T00:00:00Z');
+      if(!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==day)throw fail('INVALID_HEALTH_DATE');
+    }
+    if(value!==null&&(!object(value)||(part==='day'&&!object(value.values))))throw fail('INVALID_HEALTH_RECORD');
+    const item_id=`manual:${part}:${profileId}${day===undefined?'':':'+day}`;
+    if(item_id.length>250)throw fail('INVALID_HEALTH_RECORD');
+    rows.set(item_id,{kind:'health',item_id,deleted:false,payload:{profileId,part,...(day===undefined?{}:{day}),value}});
+  }
+  const legacy=get(storageKey);
+  if(legacy!==null){
+    if(!object(legacy))throw fail('INVALID_LEGACY_BACKUP');
+    if(Object.hasOwn(legacy,profileId)){
+      const entry=legacy[profileId];
+      if(!object(entry)||(entry.records!=null&&!object(entry.records)))throw fail('INVALID_HEALTH_RECORD');
+      for(const part of ['profile','library'])if(entry[part]!=null)add(part,entry[part]);
+      for(const [day,value] of Object.entries(entry.records??{}))add('day',value,day);
+    }
+  }
+  const actor=encodeURIComponent(profileId);
+  const dayPrefix=`${storageKey}:day:${actor}:`;
+  for(const key of Object.keys(input)){
+    if(key===`${storageKey}:profile:${actor}`)add('profile',get(key));
+    else if(key===`${storageKey}:library:${actor}`)add('library',get(key));
+    else if(key.startsWith(dayPrefix))add('day',get(key),key.slice(dayPrefix.length));
+  }
+  return [...rows.values()].sort((first,second)=>first.item_id.localeCompare(second.item_id));
+}
+
+// Device-only companion restore. Committed rows and pending operations have
+// separate review paths; neither is copied into this package.
+export function legacyCompanionBackup(options){
+  const {backup,profileId}=options;
+  const {get,object,owner}=readLegacyBackup(options);
+  const prefix='easy-pro-account-scope:'+owner+':', values={};
+  const put=(key,value)=>{values[prefix+key]=JSON.stringify(value);};
+  const parsedKey=key=>{try{return JSON.parse(key);}catch{return null;}};
+  const entryList=(rows,match)=>{
+    if(!Array.isArray(rows))throw fail('INVALID_LEGACY_BACKUP');
+    return rows.filter(row=>Array.isArray(row)&&row.length===2&&typeof row[0]==='string'&&match(row[0]));
+  };
+  const ownDraft=key=>{const parts=parsedKey(key);return Array.isArray(parts)&&parts[0]===profileId;};
+  for(const key of ['easy-pro-training-drafts-v1','easy-pro-measure-drafts-v1']){
+    const rows=get(key);
+    if(rows===null)continue;
+    const own=entryList(rows,ownDraft);
+    if(own.length)put(key,own);
+  }
+  const healthDrafts=get('easy-pro-health-drafts-v1');
+  if(healthDrafts!==null){
+    if(!object(healthDrafts))throw fail('INVALID_LEGACY_BACKUP');
+    const groups={};
+    for(const kind of ['manual','food','profile','sleep']){
+      if(!Object.hasOwn(healthDrafts,kind))continue;
+      const own=entryList(healthDrafts[kind],kind==='profile'?key=>key===profileId:ownDraft);
+      if(own.length)groups[kind]=own;
+    }
+    if(Object.keys(groups).length)put('easy-pro-health-drafts-v1',groups);
+  }
+  const metric=get('easy-pro-measure-metric-v1');
+  if(object(metric)&&Object.hasOwn(metric,profileId))put('easy-pro-measure-metric-v1',{[profileId]:metric[profileId]});
+  const convenience=get('easy-pro-convenience-v1');
+  if(object(convenience)){
+    const own=Object.entries(convenience).filter(([key])=>{
+      const parts=parsedKey(key);
+      return Array.isArray(parts)&&parts[1]===profileId&&['water-capacity','weight-step'].includes(parts[0]);
+    });
+    if(own.length)put('easy-pro-convenience-v1',Object.fromEntries(own));
+  }
+  return {format:backup.format,version:1,appVersion:backup.appVersion,owner,values};
+}

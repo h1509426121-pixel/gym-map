@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.9.4">
+  <meta name="easy-pro-version" content="3.9.5">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -302,6 +302,10 @@ window.EasyInteraction=(()=>{
         <label class="easy-login-field"><span>确认新密码</span><input id="easy-login-confirm-password" type="password" autocomplete="new-password" minlength="12"></label>
         <button type="submit" class="easy-login-submit" id="easy-login-activate-submit">设置密码</button>
       </form>
+      <div id="easy-login-upgrade" class="easy-login-form" hidden>
+        <p id="easy-login-upgrade-profile" class="easy-login-hint"></p>
+        <button type="button" class="easy-login-submit" id="easy-login-claim">升级我的账户</button>
+      </div>
       <p id="easy-login-status" class="easy-login-status" role="status" aria-live="polite"></p>
       <button type="button" class="easy-login-local" id="easy-login-local">在本机使用</button>
       <p class="easy-login-note">本机模式的数据只保存在这台设备。忘记密码请联系管理员重置。</p>

@@ -48,6 +48,10 @@ export function createAccountService(client){
       return meAt(started);
     },
     restore,me,
+    changePassword:async password=>{
+      validateNewPassword(password);
+      unwrap(await client.auth.updateUser({password}));
+    },
     // Activation is a privileged server workflow, not a client-side flag.
     // The server must verify the current session, change the password with
     // Auth, revoke older sessions and clear the mandatory-change gate.
