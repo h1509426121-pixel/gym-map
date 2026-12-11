@@ -12,12 +12,14 @@
     const journalState=GymJournal.navigationState();
     return {...journalState,...GymRecordCore.navigationModel({...journalState,view:activeView})};
   }
+  let settling=false;
   function updateNavigation() {
+    if(settling)return;
     const {pane,visible,recording,training,primary,title,back,backfillMode,journalDate}=currentNavigation();
     const app=document.querySelector('.app');app.dataset.recording=String(recording);
     document.querySelector('.view-switch').hidden=recording;
     byId('journal-person-dock').hidden=!recording;
-    byId('easy-person-avatar').hidden=recording||Boolean(window.EasyAccountScope?.enabled);byId('easy-open-settings').hidden=recording;
+    byId('easy-person-avatar').hidden=recording||Boolean(window.EasyAccountScope?.enabled&&window.EasyAccountScope?.phase!=='local');byId('easy-open-settings').hidden=recording;
     byId('easy-finish-recording').hidden=!recording;
     byId('easy-training-tabs').hidden=!training||recording;byId('easy-training-today').setAttribute('aria-pressed',String(training&&pane==='log'));byId('view-map').hidden=!training||recording||!GymJournal.navigationState().hasMap;byId('easy-map-back').hidden=!back;
     app.dataset.primary=primary;
@@ -36,8 +38,12 @@
     picker.hideOverlays();activeView=showJournal?'journal':'map';mapPanel.hidden=showJournal;journal.hidden=!showJournal;picker.setActive(!showJournal);
     if(showJournal){
       picker.clearScope();picker.clearTransient();if(!item)mapOrigin=null;
-      if(restoreState)GymJournal.restoreUpdateState(restoreState);
-      else{GymJournal.open(item,moveId,recordDay);if(destination)GymJournal.openPane(destination);}
+      // One navigation refresh per committed switch: the pane event fired inside the journal is redundant here.
+      settling=true;
+      try{
+        if(restoreState)GymJournal.restoreUpdateState(restoreState);
+        else{GymJournal.open(item,moveId,recordDay);if(destination)GymJournal.openPane(destination);}
+      }finally{settling=false;}
     }
     updateNavigation();
   }
@@ -66,12 +72,12 @@
   }
   byId('easy-map-back').addEventListener('click',returnFromMap);
   byId('easy-finish-recording').addEventListener('click',finishActiveRecording);
-  byId('easy-training-today').addEventListener('click',()=>{picker.clearDay();setView(true,undefined,undefined,undefined,'log');});
-  byId('view-recovery').addEventListener('click',()=>{if(activeView==='journal'&&GymJournal.navigationState().pane==='recovery')return;picker.clearDay();setView(true,undefined,undefined,undefined,'recovery');});
-  byId('view-journal').addEventListener('click', () => {
+  byId('easy-training-today').addEventListener('click',()=>commitPage(()=>{picker.clearDay();setView(true,undefined,undefined,undefined,'log');}));
+  byId('view-recovery').addEventListener('click',()=>commitPage(()=>{if(activeView==='journal'&&GymJournal.navigationState().pane==='recovery')return;picker.clearDay();setView(true,undefined,undefined,undefined,'recovery');}));
+  byId('view-journal').addEventListener('click', () => commitPage(()=>{
     picker.clearDay();
     setView(true,undefined,undefined,undefined,'log');
-  });
+  }));
   // One continuous page sequence for taps and swipes alike: 恢复 ↔ 今日训练 ↔ 周计划 ↔ 数据.
   const PAGE_ORDER=['view-recovery','easy-training-today','view-plan','view-data'];
   // Surfaces that own their own horizontal gesture, plus the navigation bars themselves. The week-plan
@@ -92,22 +98,56 @@
     if(index<0||next<0||next>=PAGE_ORDER.length)return null;
     return {kind:'page',delta};
   }
-  GymCatalog.attachSwipe?.(document.querySelector('.app'),{
+  // One transition for taps and swipes. The duration token is read once, so a committed switch never
+  // forces a synchronous style or layout pass while the page animation is starting.
+  const NAV_SHIFT=28,NAV_SHIFT_MAX=96;
+  let navigationMs=0;
+  function navigationDuration(){
+    if(!navigationMs){
+      const raw=getComputedStyle(document.documentElement).getPropertyValue('--ep-navigation').trim();
+      navigationMs=/^\d+(?:\.\d+)?ms$/.test(raw)?parseFloat(raw):240;
+    }
+    return navigationMs;
+  }
+  function slide(delta,shift=NAV_SHIFT){
+    if(!delta||!window.EasyInteraction)return;
+    window.EasyInteraction.animate(journal,[{transform:'translateX('+delta*shift+'px)',opacity:.85},{transform:'none',opacity:1}],navigationDuration());
+  }
+  // Taps and swipes share this path: the page changes once, and only an actual page change animates.
+  // A swipe activates its destination through the same click handler, so nested commits never animate twice.
+  let committing=0;
+  function commitPage(activate,shift){
+    const before=pageIndex();
+    committing++;
+    try{activate();}finally{committing--;}
+    const after=pageIndex();
+    if(committing||after<0||after===before)return;
+    slide(after>before?1:-1,shift);
+  }
+  // The drag distance of the gesture that just committed, so the release continues the same single movement.
+  let drag=null;
+  const app=document.querySelector('.app');
+  app.addEventListener('pointerdown',event=>{drag=event.isPrimary===false||event.pointerType==='mouse'?null:{id:event.pointerId,x:event.clientX,dx:0};},{capture:true,passive:true});
+  app.addEventListener('pointermove',event=>{if(drag&&event.pointerId===drag.id)drag.dx=event.clientX-drag.x;},{capture:true,passive:true});
+  GymCatalog.attachSwipe?.(app,{
     surface:journal,
-    canStart:e=>!journal.hidden&&document.querySelector('.app').dataset.recording!=='true'&&!GymJournal.writing()&&!document.querySelector('dialog[open]')&&!e.target.closest(LOCAL_GESTURES)&&!e.target.closest(NAV_BARS)&&!document.activeElement?.matches('input,textarea,select,[contenteditable]'),
+    canStart:e=>!journal.hidden&&app.dataset.recording!=='true'&&!GymJournal.writing()&&!document.querySelector('dialog[open]')&&!e.target.closest(LOCAL_GESTURES)&&!e.target.closest(NAV_BARS)&&!document.activeElement?.matches('input,textarea,select,[contenteditable]'),
     canHorizontal:dx=>Boolean(gestureOwner(dx<0?1:-1)),
     onHorizontal:delta=>{
       const owner=gestureOwner(delta);if(!owner)return;
-      byId(PAGE_ORDER[pageIndex()+delta]).click();
-      GymCatalog.animateSlide?.(journal,delta);
+      const shift=Math.max(NAV_SHIFT,Math.min(NAV_SHIFT_MAX,Math.round(Math.abs(drag?.dx||0)*0.45)));
+      commitPage(()=>byId(PAGE_ORDER[pageIndex()+delta]).click(),shift);
+      drag=null;
     }
   });
-  byId('view-plan').addEventListener('click',()=>{picker.clearDay();setView(true,undefined,undefined,undefined,'plan');});
-  byId('view-data').addEventListener('click',()=>{if(activeView==='journal'&&GymJournal.navigationState().pane==='data')return;picker.clearDay();setView(true,undefined,undefined,undefined,'data');});
-  byId('view-health').addEventListener('click',()=>{
+  window.addEventListener('pointerup',()=>{drag=null;});
+  window.addEventListener('pointercancel',()=>{drag=null;});
+  byId('view-plan').addEventListener('click',()=>commitPage(()=>{picker.clearDay();setView(true,undefined,undefined,undefined,'plan');}));
+  byId('view-data').addEventListener('click',()=>commitPage(()=>{if(activeView==='journal'&&GymJournal.navigationState().pane==='data')return;picker.clearDay();setView(true,undefined,undefined,undefined,'data');}));
+  byId('view-health').addEventListener('click',()=>commitPage(()=>{
     byId('easy-settings-dialog').close();picker.clearDay();
     setView(true,undefined,undefined,undefined,'health');
-  });
+  }));
   journal.addEventListener('pick-equipment',event=>{if(GymJournal.writing()||!GymJournal.navigationState().hasMap)return;setView(false);picker.locate(event.detail.day);updateNavigation();});
   journal.addEventListener('switch-equipment',event=>{if(!GymJournal.navigationState().hasMap)return;const {id,moveId,day}=event.detail,ctx=GymJournal.switchContext(moveId,id,day||GymPlans.localDate());if(!ctx||GymJournal.writing())return;setView(false);picker.switch(ctx,day);updateNavigation();});
   journal.addEventListener('locate-equipment',event=>{if(!equipmentById.has(event.detail.id)||GymJournal.writing()||!GymJournal.navigationState().hasMap)return;setView(false);picker.locate(event.detail.day,event.detail.id,event.detail.moveId);updateNavigation();});

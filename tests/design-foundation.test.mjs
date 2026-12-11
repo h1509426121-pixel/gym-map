@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,existsSync} from 'node:fs';
 import {readSource} from '../scripts/source-bundle.mjs';
 const css=readSource('src/styles.css');
 const typography=readFileSync(new URL('../src/typography.css',import.meta.url),'utf8');
@@ -26,5 +26,11 @@ test('high-frequency controls consume the shared touch target token',()=>{
 });
 
 test('typography guard rejects raw or undefined declarations in the main stylesheet',async()=>{ await import('../scripts/check-typography.mjs'); });
+
+test('retired legacy stylesheets never return',()=>{
+  assert.doesNotMatch(readFileSync(new URL('../src/styles.css',import.meta.url),'utf8'),/legacy/);
+  for(const name of ['daily-legacy.css','scheme-c-legacy.css'])assert.equal(existsSync(new URL('../src/styles/'+name,import.meta.url)),false,name);
+  assert.match(css,/\.journal-quiet\{font-size:var\(--ep-role-action-size\)/,'secondary buttons take the action role');
+});
 
 test('semantic roles, independent SVG labels and chart typography',()=>{const roles=JSON.parse(readFileSync(new URL('../docs/design/typography-roles.json',import.meta.url),'utf8'));assert.ok(Object.keys(roles).length>=20);assert.doesNotMatch(css,/body\s*\{[^}]*font-variant-numeric\s*:\s*tabular-nums/);const floor=readFileSync(new URL('../floorplan.svg',import.meta.url),'utf8');assert.equal([...floor.matchAll(/<text\b/g)].length,[...floor.matchAll(/<text data-map-text-role=/g)].length);assert.match(css,/html\[data-ep-large-type=true\]/);});

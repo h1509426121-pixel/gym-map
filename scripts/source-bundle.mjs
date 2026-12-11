@@ -6,8 +6,6 @@ export const sourceIncludes=Object.freeze({
   "src/styles.css": {
     "/* @ep-include:src/styles/shell-map-base.css */\n": "src/styles/shell-map-base.css",
     "/* @ep-include:src/styles/journal-base.css */\n": "src/styles/journal-base.css",
-    "/* @ep-include:src/styles/daily-legacy.css */\n": "src/styles/daily-legacy.css",
-    "/* @ep-include:src/styles/scheme-c-legacy.css */\n": "src/styles/scheme-c-legacy.css",
     "/* @ep-include:src/styles/shared-components.css */\n": "src/styles/shared-components.css",
     "/* @ep-include:src/styles/viewport.css */\n": "src/styles/viewport.css",
     "/* @ep-include:src/styles/feature-layout.css */\n": "src/styles/feature-layout.css",
