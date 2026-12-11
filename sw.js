@@ -1,5 +1,5 @@
 // Static shell only. Never cache personal data or API requests.
-const VERSION='3.9.7',PREFIX='easy-pro-shell-',CACHE=PREFIX+VERSION,META='easy-pro-recovery-v1';
+const VERSION='3.9.9',PREFIX='easy-pro-shell-',CACHE=PREFIX+VERSION,META='easy-pro-recovery-v1';
 const ROOT=new URL('./',self.registration.scope),SHELL=new URL('index.html',ROOT).href,STATE=new URL('_ep-state',ROOT).href;
 const ASSETS=['manifest.webmanifest','gym-icon-192.svg','gym-icon-512.svg'].map(p=>new URL(p,ROOT).href);
 const valid=v=>typeof v==='string'&&/^\d+\.\d+\.\d+$/.test(v);
@@ -51,6 +51,14 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{await download
 self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
 self.addEventListener('message',event=>{
   const d=event.data;
+  // Answer the diagnostic probe with this worker's version and recovery state. Read-only: it
+  // never changes which shell is served, cached, pruned or rolled back.
+  if(d?.type==='ep-update-request'){
+    const source=event.source;
+    if(!source?.url||new URL(source.url).origin!==ROOT.origin)return;
+    event.waitUntil((async()=>{try{source.postMessage({type:'ep-update-state',worker:VERSION,state:await state()});}catch{}})());
+    return;
+  }
   if(d?.type!=='ep-boot-ok'||!valid(d.version)||!event.source?.url||new URL(event.source.url).origin!==ROOT.origin)return;
   event.waitUntil(serialized(async()=>{
     const r=await cached(d.version);if(!r||await pageVersion(r)!==d.version)return;
