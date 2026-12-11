@@ -1,8 +1,22 @@
 // Static shell only. Never cache personal data or API requests.
-const VERSION='3.9.6',PREFIX='easy-pro-shell-',CACHE=PREFIX+VERSION,META='easy-pro-recovery-v1';
+const VERSION='3.9.7',PREFIX='easy-pro-shell-',CACHE=PREFIX+VERSION,META='easy-pro-recovery-v1';
 const ROOT=new URL('./',self.registration.scope),SHELL=new URL('index.html',ROOT).href,STATE=new URL('_ep-state',ROOT).href;
 const ASSETS=['manifest.webmanifest','gym-icon-192.svg','gym-icon-512.svg'].map(p=>new URL(p,ROOT).href);
 const valid=v=>typeof v==='string'&&/^\d+\.\d+\.\d+$/.test(v);
+const newer=(a,b)=>{if(!valid(a)||!valid(b))return false;const x=a.split('.').map(Number),y=b.split('.').map(Number);for(let i=0;i<3;i++){if(x[i]!==y[i])return x[i]>y[i];}return false;};
+// AbortSignal.timeout is missing in WebViews before Chrome 103. Without this fallback the install
+// handler and every explicit update threw before downloading anything, so an old client could
+// never replace its worker or its cached shell.
+function bounded(ms){
+  if(typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function')return {cache:'no-store',signal:AbortSignal.timeout(ms)};
+  if(typeof AbortController!=='function')return {cache:'no-store'};
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
+  c.signal.addEventListener('abort',()=>clearTimeout(t));
+  return {cache:'no-store',signal:c.signal};
+}
+// A start must never hang behind a slow release download: the previous shell stays usable and the
+// next navigation retries.
+function within(ms,job){return new Promise((resolve,reject)=>{const t=setTimeout(()=>reject(Error('slow')),ms);Promise.resolve(job).then(v=>{clearTimeout(t);resolve(v);},e=>{clearTimeout(t);reject(e);});});}
 async function pageVersion(response){if(!response?.ok||!response.headers.get('content-type')?.includes('text/html'))return '';return (await response.clone().text()).match(/<meta\s+name="easy-pro-version"\s+content="([^"]+)"/)?.[1]||'';}
 async function state(){try{return await (await (await caches.open(META)).match(STATE)).json();}catch{return {};}}
 async function setState(s){await (await caches.open(META)).put(STATE,new Response(JSON.stringify(s),{headers:{'Content-Type':'application/json'}}));}
@@ -17,12 +31,12 @@ async function checked(response,v,hash){
 }
 async function download(v){
   const fresh=file=>{const u=new URL(file,ROOT);u.searchParams.set('_ep',String(Date.now()));return u;};
-  const m=await fetch(fresh('version.json'),{cache:'no-store',signal:AbortSignal.timeout(20000)});
+  const m=await fetch(fresh('version.json'),bounded(20000));
   if(!m.ok)throw Error('manifest');
   const info=await m.json();if(info.version!==v||info.schema!==1)throw Error('manifest version');
   const existing=await cached(v);
   if(existing&&await checked(existing,v,info.sha256))return existing;
-  const r=await fetch(fresh('index.html'),{cache:'no-store',signal:AbortSignal.timeout(60000)});
+  const r=await fetch(fresh('index.html'),bounded(60000));
   if(!await checked(r,v,info.sha256))throw Error('integrity');
   await (await caches.open(PREFIX+v)).put(SHELL,r.clone());return r;
 }
@@ -65,7 +79,22 @@ self.addEventListener('fetch',event=>{
         await setState({good:null,previous:null,blocked:excluded,pending:null});return safePage();
       }
       if(!target){
-        const r=await cached(s.good);if(r)return r;
+        const good=await cached(s.good);
+        // A client stuck on an older acknowledged shell cannot advance by itself when its page no
+        // longer runs the current update logic, so the worker offers the verified current shell on
+        // this fresh navigation. A shell that fails to boot still rolls back through ?eprecover, a
+        // blocked version is never retried here, and a slow or failed download keeps the previous
+        // shell so the app always starts.
+        if(s.blocked!==VERSION&&newer(VERSION,s.good)){
+          const current=await cached(VERSION);
+          if(current){if(s.pending!==VERSION)await setState({...s,pending:VERSION});return current;}
+          const prior=good||await fallback(s);
+          if(prior){
+            try{const r=await within(10000,download(VERSION));await setState({...s,pending:VERSION});return r;}catch{}
+            return prior;
+          }
+        }
+        if(good)return good;
         if(s.blocked===VERSION){return (await fallback(s,VERSION))||safePage();}
         const local=await cached(VERSION);
         if(local){if(s.pending!==VERSION)await setState({...s,pending:VERSION});return local;}
