@@ -222,7 +222,13 @@ try{
   const waitDevice=state=>page.waitForFunction(expected=>window.GymJournal.deviceHealthStatus()?.state===expected,state);
   const refreshDevice=()=>page.evaluate(()=>window.dispatchEvent(new Event('online')));
   const bodyWeight=()=>page.locator('#measure-device-weight').textContent();
-  const recordSet=async(weight,reps)=>{
+  const recordSet=async(weight,reps,account)=>{
+    // open() is a no-op while the account scope is still restoring, and the entry form then stays
+    // hidden. The verified scope with its own profile is the observable precondition for recording.
+    await page.waitForFunction(expected=>{
+      const owner=window.EasyAccountScope?.owner;
+      return Boolean(owner)&&owner.toLowerCase()===expected.id&&window.GymJournal.navigationState().profileId===expected.profile;
+    },{id:account.id.toLowerCase(),profile:account.legacy},{timeout:15000});
     await page.evaluate(()=>{
       const parsed=JSON.parse(document.getElementById('equipment-data').textContent);
       const equipment=Array.isArray(parsed)?parsed:parsed.equipment;
@@ -234,6 +240,14 @@ try{
     await page.locator('#journal-reps').fill(String(reps));
     await page.locator('#journal-save-set').click();
   };
+  // Records that would block an account transition, read from the same stores the transition checks.
+  const unsynced=account=>page.evaluate(owner=>{
+    const read=key=>{try{return JSON.parse(localStorage.getItem(key)||'null');}catch{return null;}};
+    const cache=read('easy-pro-account-v2:'+owner);
+    const training=read(window.EasyAccountScope.keyFor(owner,'gym-map-training-v1'));
+    const queue=read(window.EasyAccountScope.keyFor(owner,'gym-map-sync-queue-v1'));
+    return Object.keys(cache?.pending??{}).length+Object.keys(training?._syncOutbox??{}).length+Object.keys(queue??{}).length;
+  },account.id.toLowerCase());
   const serverSets=account=>[...rows.get(account.id).values()].filter(r=>r.kind==='set'&&!r.deleted);
 
   if(!await login(A))throw new Error('login A failed');
@@ -301,7 +315,7 @@ try{
   check('legacy upgrade leaves its prior credential untouched without making a legacy RPC',
     Boolean(ownSnapshot)&&legacyCalls===0&&await page.evaluate(()=>localStorage.getItem('easypro_health_sync_code_v1')==='x'.repeat(24)));
 
-  await recordSet(42.5,8);
+  await recordSet(42.5,8,A);
   const recorded=await waitFor(()=>serverSets(A).some(r=>r.payload.weight===42.5&&r.payload.reps===8),15000);
   check('new set reaches the account RPC and is acknowledged',recorded,JSON.stringify(serverSets(A).map(r=>r.payload.weight)));
   const outboxEmpty=await waitFor(async()=>{const d=await localData(A);return !d?._syncOutbox||Object.keys(d._syncOutbox).length===0;},10000);
@@ -315,7 +329,7 @@ try{
   check('refresh restores the verified session and history',restored);
 
   await context.setOffline(true);
-  await recordSet(50,5);
+  await recordSet(50,5,A);
   const pending=await waitFor(async()=>{const d=await localData(A);return Object.keys(d?._syncOutbox??{}).length>0;},10000);
   check('offline record stays in the durable local outbox',pending);
   check('offline record is not uploaded',!serverSets(A).some(r=>r.payload.weight===50));
@@ -327,6 +341,10 @@ try{
 
   const target=serverSets(A).find(r=>r.payload.weight===42.5);
   if(target){
+    // A sync that is still running would either overwrite the staged entry with its own commit or
+    // adopt the changed server row before the local edit is staged, so the app's own settled state
+    // is awaited before the conflict is created.
+    await page.waitForFunction(()=>{const d=window.GymJournal.diagnostic();return Boolean(d)&&d.sync!=='syncing'&&d.queue===0&&navigator.onLine!==false;},null,{timeout:15000});
     const nextSeq=seqs.get(A.id)+1;
     rows.get(A.id).set(`set:${target.item_id}`,{...target,payload:{...target.payload,weight:35,updatedAt:'other-device'},seq:nextSeq,updated_at:new Date().toISOString()});
     seqs.set(A.id,nextSeq);
@@ -361,6 +379,9 @@ try{
         sameId:first.conflict.resolution?.result_item_id===again.conflict.resolution?.result_item_id};
     },JSON.stringify(['set',target.item_id]));
     check('explicit keep_both resolution is idempotent',resolved.choice==='keep_both'&&resolved.status==='resolved'&&resolved.sameId,JSON.stringify(resolved));
+    // The resolved copy lives in the account cache only. Retiring the journal outbox entry leaves
+    // the passive poll idle, so the app's own reconnect trigger is what uploads the second version.
+    await page.evaluate(()=>window.dispatchEvent(new Event('online')));
     const localCopy=await waitFor(()=>serverSets(A).some(r=>r.payload.weight===32&&r.item_id!==target.item_id),20000);
     check('user-confirmed keep_both creates the second version',localCopy);
   }else check('conflict keeps both server and local versions',false,'target set missing');
@@ -374,6 +395,9 @@ try{
   check('an account backup cannot be restored without the verified owner',backup.rejected);
 
   await page.evaluate(()=>{window.__accessChanges=[];window.EasyAccountAccess.onChange(s=>window.__accessChanges.push(s.owner));});
+  // An account transition is refused while either queue still holds records, so the drain the
+  // resolution started is awaited as an observable state instead of being raced by the switch.
+  if(!await waitFor(async()=>await unsynced(A)===0,20000))throw new Error('the resolved conflict left unsynced records: '+await unsynced(A));
   await openSettings();
   await page.getByRole('button',{name:'切换账户',exact:true}).click();
   await page.locator('#easy-login-dialog').waitFor({state:'visible',timeout:15000});
@@ -456,7 +480,7 @@ try{
   // The transition has two queues: the account cache and the journal outbox.
   // Logout must be blocked by either one, not just the cache.
   await context.setOffline(true);
-  await recordSet(60,3);
+  await recordSet(60,3,B);
   const bOutbox=await waitFor(async()=>{const d=await localData(B);return Object.keys(d?._syncOutbox??{}).length>0;},10000);
   check('offline B record stays in the journal outbox',bOutbox);
   await openSettings();

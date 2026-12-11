@@ -9,6 +9,7 @@ cd "$(dirname "$0")/.."
 for f in src/*.js tests/*.mjs tests/isolated/*.mjs; do node --check "$f"; done
 node build.mjs
 node --test tests/*.test.mjs
+python3 -m unittest discover -s tests -p 'test_xiaomi_bridge_matching.py'
 if [ "$mode" != "--iteration" ]; then
   python3 -m unittest discover -s tests -p 'test_release*.py'
 fi
