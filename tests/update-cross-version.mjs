@@ -56,6 +56,8 @@ function seed(){
     localStorage.setItem('easy-pro-theme','dark');
     localStorage.setItem('easy-pro-haptic','off');
     localStorage.setItem('easy-pro-update-sentinel','keep');
+    // This device already chose local mode, so the first-launch login page stays out of the way.
+    localStorage.setItem('easy-pro-account-local-mode','1');
   };
 }
 async function newClient(){
@@ -85,6 +87,11 @@ async function settle(page){
 }
 async function checkData(page){
   return page.evaluate(()=>{const out={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k)out[k]=localStorage.getItem(k);}return out;});
+}
+// The launch sync is ordinary app behaviour, not an update effect. Snapshot storage only after it
+// settled, so a refused update is measured on its own instead of racing an in-flight upload.
+async function quiesce(page){
+  await page.waitForFunction(()=>{try{const d=JSON.parse(localStorage.getItem('gym-map-training-v1')||'{}');return !d._syncOutbox||Object.keys(d._syncOutbox).length===0;}catch{return true;}},null,{timeout:10000}).catch(()=>{});
 }
 // Every pre-existing record must survive a version switch byte for byte. Only the update bookkeeping
 // and the training-context convenience slot may legitimately change during a launch.
@@ -167,6 +174,7 @@ async function mismatch(){
   const {context,page,navigations,errors,external}=await newClient();
   await page.goto(origin+'/',{timeout:120000});
   await settle(page);
+  await quiesce(page);
   const before=await checkData(page);
   served=broken;
   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));

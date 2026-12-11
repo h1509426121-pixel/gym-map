@@ -6,7 +6,7 @@
 //   node tests/isolated/account-e2e.browser.mjs
 import {chromium} from 'playwright';
 import {spawn} from 'node:child_process';
-import {choosePerson,openLegacyNutrition,expand} from '../ui-driver.mjs';
+import {openLegacyNutrition,expand} from '../ui-driver.mjs';
 
 const PORT=8792;
 const ORIGIN=`http://127.0.0.1:${PORT}`;
@@ -261,13 +261,12 @@ try{
   await waitDevice('offline-cache');
   check('offline A displays only the verified snapshot and its time',
     await bodyWeight()==='67.6'&&Boolean((await deviceState()).syncText));
-  await choosePerson(page,OTHER_PROFILE);
-  await waitDevice('unauthorized');
-  check('switching training person inside the same account immediately clears the device data',
-    await bodyWeight()==='—'&&await sleep.isHidden()&&await page.locator('#ep-body-trend').isHidden());
-  await choosePerson(page,A.legacy);
-  await waitDevice('offline-cache');
-  check('restoring the mapped training person recovers only that verified offline snapshot',await bodyWeight()==='67.6');
+  // One account is one person: another profile may exist in the namespace but is never reachable.
+  check('account mode exposes no training-person switcher or profile management',
+    await page.locator('#easy-person-avatar').isHidden()&&
+    await page.evaluate(()=>document.getElementById('journal-manage-profiles')?.hidden===true&&
+      document.querySelector('#easy-settings-scroll [data-settings-open="people"]')?.hidden===true));
+  check('the mapped training person keeps only that verified offline snapshot',await bodyWeight()==='67.6');
   await context.setOffline(false);
   await waitDevice('connected');
   await page.evaluate(key=>localStorage.setItem(key,'broken JSON'),deviceKey(A));
