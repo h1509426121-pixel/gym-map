@@ -3,7 +3,21 @@
 本文件是本轮开发的唯一进度与交接记录。需求来源：《2026-12-11 Easy Pro 最终产品需求与开发规范》（27 节）及后续补充指令。
 状态取值：已实现 / 部分实现 / 未实现 / 实现但不符合需求 / 待用户确认 / 待生产验证。
 
-## 1. 基线与分支
+## 0. 当前状态（2026-12-12，取代下方历史基线）
+
+| 项目 | 值 |
+|---|---|
+| 线上版本 | **3.14.5**（PUBLIC_VERIFIED） |
+| main / gh-pages | `642c83b9` / `63a69db3` |
+| 说明 | 下方 3.9.6 基线与「未发布」记录为历史，已被本节取代 |
+
+已实现并发布：账户与一账户一人隔离、离线队列与联网补传、同步冲突 A 方案与跨设备回收站（3.11–3.13）；小米健康 90 天读取窗口、断网有界重试与来源字段（3.14.0）；字体单一所有权与角色注册表、滑动连续性、手势边界、废弃入口清理（3.14.1–3.14.5）；登录错误中文化、登录超时保护与忘记密码提示（3.14.3）。
+
+待生产验证 / 阻塞（需管理员凭据或真机）：Supabase Phone 提供方未启用、`disable_signup` 未开启、`easy-account-activate` 未部署；`easy_v2_purge` / `easy_v2_legacy_upgrade` / `easy_v2_health_read` 未部署；小米健康 Supabase 原生采集（Edge Function + cron）未部署（现有 GitHub Actions 采集链路在生产正常运行）；OPPO 真机验收。
+
+本轮工程收尾：移除无引用的历史样式（`#journal-history-date`、`#plan-map-category`、`#ep-recovery-summary`、`#ep-recovery-label`、`#plan-day-progress`、`.plan-day-progress`、`.ep-recovery-trigger` 与一条重复的减少动态效果重置），新增 `tests/dead-references.test.mjs` 守卫与三入口结构断言。
+
+## 1. 基线与分支（历史，3.9.6 时期）
 
 | 项目 | 值 |
 |---|---|
