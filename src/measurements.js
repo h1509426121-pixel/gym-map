@@ -77,6 +77,7 @@
           <button class="journal-quiet" id="measure-device-refresh" type="button">刷新云端数据</button>
         </div>
         <div id="measure-device-bound" hidden>
+          <p class="journal-history-meta measure-device-provenance" id="measure-device-provenance"></p>
           <div class="measure-device-section">
             <div class="journal-card-head"><h4>最近一次体成分</h4><span class="journal-history-meta" id="measure-device-body-date"></span></div>
             <div class="measure-device-grid">
@@ -85,7 +86,23 @@
               <div class="measure-device-metric"><span>骨骼肌量</span><div><strong id="measure-device-skeletal">—</strong><small>kg</small></div></div>
               <div class="measure-device-metric"><span>脂肪量</span><div><strong id="measure-device-muscle">—</strong><small>kg</small></div></div>
             </div>
+            <p class="journal-history-meta" id="measure-device-missing-note" hidden></p>
           </div>
+          <details class="measure-device-more" id="measure-device-more">
+            <summary>更多设备指标</summary>
+            <div class="measure-device-grid">
+              <div class="measure-device-metric"><span>BMI</span><div><strong id="measure-device-bmi">—</strong></div></div>
+              <div class="measure-device-metric"><span>肌肉率</span><div><strong id="measure-device-muscle-rate">—</strong><small>%</small></div></div>
+              <div class="measure-device-metric"><span>肌肉量</span><div><strong id="measure-device-muscle-mass">—</strong><small>kg</small></div></div>
+              <div class="measure-device-metric"><span>骨量</span><div><strong id="measure-device-bone">—</strong><small>kg</small></div></div>
+              <div class="measure-device-metric"><span>内脏脂肪</span><div><strong id="measure-device-visceral">—</strong><small>级</small></div></div>
+              <div class="measure-device-metric"><span>基础代谢</span><div><strong id="measure-device-basal">—</strong><small>kcal</small></div></div>
+              <div class="measure-device-metric"><span>身体评分</span><div><strong id="measure-device-score">—</strong></div></div>
+              <div class="measure-device-metric"><span>腰臀比</span><div><strong id="measure-device-whr">—</strong></div></div>
+              <div class="measure-device-metric"><span>步数</span><div><strong id="measure-device-steps">—</strong></div></div>
+            </div>
+            <p class="journal-history-meta">设备未提供的指标显示为 —，不做换算或估算。</p>
+          </details>
           <div class="measure-device-section">
             <div class="journal-card-head"><h4>最近睡眠与恢复</h4><span class="journal-history-meta" id="measure-device-sleep-date"></span></div>
             <div class="measure-device-grid">
@@ -154,8 +171,6 @@
     }
     legacy = readLegacyBinding();
 
-    const healthNum = (value, digits = 1) => value === null || value === undefined || value === '' || !Number.isFinite(Number(value))
-      ? null : Number(Number(value).toFixed(digits));
     const healthDateString = (offsetDays = 0) => new Date(Date.now() + 8 * 3600000 - offsetDays * 86400000).toISOString().slice(0, 10);
     const healthSleepText = minutes => {
       const value = Number(minutes);
@@ -170,27 +185,93 @@
       const day = [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
       return dateLabel(day) + ' ' + String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0');
     }
+    // The stored instant is shown exactly as recorded. The viewer's own
+    // rendering is added only when it would land on a different calendar day,
+    // so a timezone difference can never silently move a measurement's date.
+    function healthRecordedTimeLabel(value) {
+      if (!value) return '暂无记录';
+      if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return dateLabel(value);
+      const match = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(?::(\d{2}))?(?:\.\d+)?\s*(Z|[+-]\d{2}:?\d{2})?$/.exec(String(value).trim());
+      if (!match) return healthTimeLabel(value);
+      const offset = match[4] === 'Z' ? 'UTC+00:00' : match[4] ? 'UTC' + match[4].replace(/^([+-]\d{2})(\d{2})$/, '$1:$2') : '无时区标记';
+      const label = dateLabel(match[1]) + ' ' + match[2] + (match[3] ? ':' + match[3] : '') + '（' + offset + '）';
+      const local = new Date(value);
+      if (Number.isNaN(local.getTime())) return label;
+      const localDay = [local.getFullYear(), String(local.getMonth() + 1).padStart(2, '0'), String(local.getDate()).padStart(2, '0')].join('-');
+      return localDay === match[1] ? label : label + ' · 本机时区显示为 ' + dateLabel(localDay);
+    }
+    const healthSourceLabels = { xiaomi_scale: '小米体脂秤', xiaomi_band: '小米手环' };
+    function healthProvenanceText(body, daily) {
+      const source = body?.source ?? daily?.source ?? null;
+      const parts = [source ? '来源：' + (healthSourceLabels[source] ?? source) + '（' + source + '）' : '来源：未知（历史记录）'];
+      if (body?.device) parts.push('设备：' + body.device);
+      if (body?.sourceRecordId) parts.push('原始记录：' + body.sourceRecordId);
+      if (body?.timePrecision) parts.push('时间精度：' + body.timePrecision);
+      return parts.join(' · ');
+    }
+    // Device rows keep every field the cloud returns, including provenance.
+    // Nothing is derived here: a value the device did not provide stays null,
+    // and a missing source is reported as unknown instead of being assumed.
     function normalizeHealthPayload(raw) {
       const payload = Array.isArray(raw) ? raw[0] : raw;
       const rawBody = Array.isArray(payload?.body_measurements) ? payload.body_measurements : [];
       const rawDaily = Array.isArray(payload?.daily_summaries) ? payload.daily_summaries : [];
-      const body = rawBody.map(record => ({
-        measuredAt: record.measured_at,
-        weight: healthNum(record.weight_kg),
-        bodyFatPct: healthNum(record.body_fat_pct),
-        skeletalMuscle: healthNum(record.skeletal_muscle_mass_kg),
-        muscleMass: healthNum(record.muscle_mass_kg),
-        fatMass: healthNum(record.fat_mass_kg) ?? (healthNum(record.weight_kg) != null && healthNum(record.body_fat_pct) != null ? Math.round(Number(record.weight_kg)*Number(record.body_fat_pct))/100 : null),
-      })).filter(record => record.weight !== null)
-        .sort((a, b) => new Date(b.measuredAt) - new Date(a.measuredAt));
-      const daily = rawDaily.map(record => ({
-        date: record.summary_date,
-        sleepMin: healthNum(record.sleep_minutes, 0),
-        sleepDeepMin: healthNum(record.sleep_deep_minutes, 0),
-        sleepLightMin: healthNum(record.sleep_light_minutes, 0),
-        sleepScore: healthNum(record.sleep_score, 0),
-        restingHr: healthNum(record.resting_hr_bpm, 0),
-      })).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+      const num = (value, digits = 1) => value === null || value === undefined || value === '' || !Number.isFinite(Number(value))
+        ? null : Number(Number(value).toFixed(digits));
+      const text = value => (typeof value === 'string' && value.trim() !== '' ? value.trim() : null);
+      const knownSource = value => (value === 'xiaomi_scale' || value === 'xiaomi_band' ? value : null);
+      // The cloud key is (owner, measured_at); a repeated import must not be shown twice.
+      const bodyByTime = new Map();
+      for (const record of rawBody) {
+        const measuredAt = text(record?.measured_at);
+        if (!measuredAt) continue;
+        const row = {
+          measuredAt,
+          source: knownSource(text(record?.source)),
+          sourceRecordId: text(record?.source_record_id),
+          device: text(record?.device),
+          timePrecision: text(record?.time_precision),
+          updatedAt: text(record?.updated_at),
+          weight: num(record?.weight_kg),
+          bodyFatPct: num(record?.body_fat_pct),
+          skeletalMuscle: num(record?.skeletal_muscle_mass_kg),
+          muscleMass: num(record?.muscle_mass_kg),
+          fatMass: num(record?.fat_mass_kg),
+          bmi: num(record?.bmi),
+          muscleRate: num(record?.muscle_rate_pct),
+          boneMass: num(record?.bone_mass_kg),
+          visceralFat: num(record?.visceral_fat_level, 0),
+          basalMetabolism: num(record?.basal_metabolism_kcal, 0),
+          bodyScore: num(record?.body_score, 0),
+          whr: num(record?.whr, 2),
+          raw: record,
+        };
+        const previous = bodyByTime.get(measuredAt);
+        if (!previous || String(row.updatedAt ?? '') > String(previous.updatedAt ?? '')) bodyByTime.set(measuredAt, row);
+      }
+      const body = [...bodyByTime.values()].sort((a, b) => (Date.parse(b.measuredAt) || 0) - (Date.parse(a.measuredAt) || 0));
+      const dailyByDate = new Map();
+      for (const record of rawDaily) {
+        const date = text(record?.summary_date);
+        if (!date) continue;
+        const row = {
+          date,
+          source: knownSource(text(record?.source)),
+          updatedAt: text(record?.updated_at),
+          sleepMin: num(record?.sleep_minutes, 0),
+          sleepDeepMin: num(record?.sleep_deep_minutes, 0),
+          sleepLightMin: num(record?.sleep_light_minutes, 0),
+          sleepRemMin: num(record?.sleep_rem_minutes, 0),
+          sleepAwakeMin: num(record?.sleep_awake_minutes, 0),
+          sleepScore: num(record?.sleep_score, 0),
+          restingHr: num(record?.resting_hr_bpm, 0),
+          steps: num(record?.steps, 0),
+          raw: record,
+        };
+        const previous = dailyByDate.get(date);
+        if (!previous || String(row.updatedAt ?? '') > String(previous.updatedAt ?? '')) dailyByDate.set(date, row);
+      }
+      const daily = [...dailyByDate.values()].sort((a, b) => String(b.date).localeCompare(String(a.date)));
       return {
         body,
         daily,
@@ -253,7 +334,7 @@
         if (context?.kind === 'legacy' && !legacyExpired) {
           const saved = JSON.parse(localStorage.getItem(scoped(healthKeys.cache)) || 'null');
           if (saved?.owner !== context.profile || !Array.isArray(saved.body) || !Array.isArray(saved.daily) ||
-            !saved.body.every(row => validTime(row?.measuredAt) && Number.isFinite(row.weight)) ||
+            !saved.body.every(row => validTime(row?.measuredAt) && (row.weight === null || Number.isFinite(row.weight))) ||
             !saved.daily.every(row => validTime(row?.date))) return;
           healthData = {body:saved.body,daily:saved.daily,lastSyncAt:saved.lastSyncAt||null};
           cachedAt = Number.isFinite(saved.cachedAt) ? saved.cachedAt : null;
@@ -339,6 +420,7 @@
       const list = get('device-history-list');
       if (!list) return;
       list.replaceChildren();
+      const sourceText = record => (record.source ? (healthSourceLabels[record.source] ?? record.source) : '来源未知');
       if (healthData.body.length) {
         list.append(node('h4', 'measure-device-history-title', '体成分'));
         for (const record of healthData.body.slice(0, 10)) {
@@ -347,8 +429,12 @@
             record.bodyFatPct == null ? null : '体脂 ' + record.bodyFatPct + '%',
             record.skeletalMuscle == null ? null : '骨骼肌 ' + record.skeletalMuscle + ' kg',
             record.muscleMass == null ? null : '肌肉量 ' + record.muscleMass + ' kg',
+            record.fatMass == null ? null : '脂肪量 ' + record.fatMass + ' kg',
+            record.bmi == null ? null : 'BMI ' + record.bmi,
+            record.visceralFat == null ? null : '内脏脂肪 ' + record.visceralFat + ' 级',
           ].filter(Boolean);
-          list.append(node('div', 'measure-device-row', healthTimeLabel(record.measuredAt) + ' · ' + values.join(' · ')));
+          const device = record.device ? ' · 设备 ' + record.device : '';
+          list.append(node('div', 'measure-device-row', healthRecordedTimeLabel(record.measuredAt) + ' · ' + sourceText(record) + device + ' · ' + (values.length ? values.join(' · ') : '无数值')));
         }
       }
       if (healthData.daily.length) {
@@ -358,10 +444,13 @@
             '睡眠 ' + healthSleepText(record.sleepMin),
             '深睡 ' + (record.sleepDeepMin == null ? '—' : record.sleepDeepMin + ' 分钟'),
             '浅睡 ' + (record.sleepLightMin == null ? '—' : record.sleepLightMin + ' 分钟'),
+            record.sleepRemMin == null ? null : 'REM ' + record.sleepRemMin + ' 分钟',
+            record.sleepAwakeMin == null ? null : '清醒 ' + record.sleepAwakeMin + ' 分钟',
             '评分 ' + (record.sleepScore == null ? '—' : record.sleepScore),
             '静息 ' + (record.restingHr == null ? '—' : record.restingHr + ' bpm'),
-          ];
-          list.append(node('div', 'measure-device-row', dateLabel(record.date) + ' · ' + values.join(' · ')));
+            record.steps == null ? null : '步数 ' + record.steps,
+          ].filter(Boolean);
+          list.append(node('div', 'measure-device-row', dateLabel(record.date) + ' · ' + sourceText(record) + ' · ' + values.join(' · ')));
         }
       }
       if (!healthData.body.length && !healthData.daily.length) {
@@ -454,17 +543,32 @@
         publishedStatus = signature;
         window.dispatchEvent(new Event('easy-device-health'));
       }
-      if(!allowed){for(const id of ['weight','fat','skeletal','muscle','sleep-total','sleep-detail','sleep-score','resting','body-date','sleep-date','last-sync'])setHealthText('device-'+id,'—');get('device-history-list').replaceChildren();const canvas=get('device-weight-chart');canvas.getContext('2d')?.clearRect(0,0,canvas.width,canvas.height);return;}
-      const body = healthData.body[0] || null;
+      if(!allowed){for(const id of ['weight','fat','skeletal','muscle','bmi','muscle-rate','muscle-mass','bone','visceral','basal','score','whr','steps','sleep-total','sleep-detail','sleep-score','resting','body-date','sleep-date','last-sync','provenance'])setHealthText('device-'+id,'—');const note=get('device-missing-note');if(note){note.hidden=true;note.textContent='';}get('device-history-list').replaceChildren();const canvas=get('device-weight-chart');canvas.getContext('2d')?.clearRect(0,0,canvas.width,canvas.height);return;}
+      // The most recent record that actually carries a body-composition value.
+      const body = healthData.body.find(row => row.weight !== null || row.bodyFatPct !== null || row.skeletalMuscle !== null || row.muscleMass !== null || row.fatMass !== null) ?? null;
+      const latestDaily = healthData.daily[0] ?? null;
       const sleep = healthData.daily.find(record => record.sleepMin != null && record.sleepMin > 0) || healthData.daily[0] || null;
       const resting = healthData.daily.find(record => record.restingHr != null) || sleep;
       setHealthText('device-weight', body?.weight);
       setHealthText('device-fat', body?.bodyFatPct);
       setHealthText('device-skeletal', body?.skeletalMuscle);
       setHealthText('device-muscle', body?.fatMass);
-      setHealthText('device-body-date', body ? healthTimeLabel(body.measuredAt) : '暂无测量');
+      setHealthText('device-bmi', body?.bmi);
+      setHealthText('device-muscle-rate', body?.muscleRate);
+      setHealthText('device-muscle-mass', body?.muscleMass);
+      setHealthText('device-bone', body?.boneMass);
+      setHealthText('device-visceral', body?.visceralFat);
+      setHealthText('device-basal', body?.basalMetabolism);
+      setHealthText('device-score', body?.bodyScore);
+      setHealthText('device-whr', body?.whr);
+      setHealthText('device-steps', latestDaily?.steps);
+      setHealthText('device-body-date', body ? healthRecordedTimeLabel(body.measuredAt) : '暂无测量');
+      setHealthText('device-provenance', healthProvenanceText(body, latestDaily));
+      const missing = body ? [['体重','weight'],['体脂率','bodyFatPct'],['骨骼肌量','skeletalMuscle'],['脂肪量','fatMass']].filter(([,key]) => body[key] === null).map(([label]) => label) : [];
+      const missingNote = get('device-missing-note');
+      if (missingNote) { missingNote.hidden = missing.length === 0; missingNote.textContent = missing.length ? '设备未提供：' + missing.join('、') + '（不做换算或估算）' : ''; }
       setHealthText('device-sleep-total', sleep ? healthSleepText(sleep.sleepMin) : '—');
-      setHealthText('device-sleep-detail', sleep ? '深睡 ' + (sleep.sleepDeepMin == null ? '—' : sleep.sleepDeepMin + ' 分钟') + ' · 浅睡 ' + (sleep.sleepLightMin == null ? '—' : sleep.sleepLightMin + ' 分钟') : '暂无睡眠记录');
+      setHealthText('device-sleep-detail', sleep ? ['深睡 ' + (sleep.sleepDeepMin == null ? '—' : sleep.sleepDeepMin + ' 分钟'), '浅睡 ' + (sleep.sleepLightMin == null ? '—' : sleep.sleepLightMin + ' 分钟'), sleep.sleepRemMin == null ? null : 'REM ' + sleep.sleepRemMin + ' 分钟', sleep.sleepAwakeMin == null ? null : '清醒 ' + sleep.sleepAwakeMin + ' 分钟'].filter(Boolean).join(' · ') : '暂无睡眠记录');
       setHealthText('device-sleep-score', sleep?.sleepScore);
       setHealthText('device-resting', resting?.restingHr);
       setHealthText('device-sleep-date', sleep ? dateLabel(sleep.date) : '暂无记录');
@@ -920,8 +1024,9 @@
       for(const {key,label,unit,group} of bodyFields){
         const hit=latest[key];
         if(!hit&&group!=='body')continue;
-        const detail=hit?.source==='device'?'小米体脂秤 · '+healthTimeLabel(hit.measuredAt):
-          hit?'手动记录 · '+dateLabel(hit.day):'';
+        const detail=hit?.source==='device'
+          ? (hit.deviceSource ? (healthSourceLabels[hit.deviceSource] ?? hit.deviceSource) : '设备（来源未知）') + ' · ' + healthRecordedTimeLabel(hit.measuredAt)
+          : hit?'手动记录 · '+dateLabel(hit.day):'';
         metric(bodyBox,label,hit?window.EasyPresentation.quantity(hit.value,unit):'未记录',detail);
       }
       const weightSource=latest.weight?.source;

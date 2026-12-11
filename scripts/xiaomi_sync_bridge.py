@@ -5,9 +5,9 @@ Reads the owner's own Mi Fitness data through the `mifit` SDK (QR-authorised
 session in ~/.mifit). No credential, token or password is handled here, and no
 mock or sample payload exists in this module.
 
-Writing to Supabase is intentionally NOT implemented: health_read is read-only and
-no authorised write path exists yet. This module therefore only produces
-normalised records; it never reports a successful sync it did not perform.
+`--sync` writes through the restricted collector role and reports success only
+after the database confirms the write; without it the module only produces
+normalised records and never claims a sync it did not perform.
 """
 from __future__ import annotations
 
@@ -119,6 +119,18 @@ def collect(days: int) -> dict:
         else:
             for source_key, target_key in BODY_FIELDS.items():
                 row[target_key] = raw.get(source_key)
+            # Provenance is passed through only when the device payload carries it;
+            # nothing is invented for a field the source does not provide.
+            for key in ("source_record_id", "record_id", "id"):
+                value = raw.get(key)
+                if value not in (None, ""):
+                    row["source_record_id"] = str(value)
+                    break
+            for key in ("device_id", "deviceId", "device", "mac"):
+                value = raw.get(key)
+                if value not in (None, ""):
+                    row["device"] = str(value)
+                    break
         # weight_kg is NOT NULL and must be > 0 in production; drop unusable rows.
         if row.get("weight_kg") is None or float(row["weight_kg"]) <= 0:
             continue
@@ -220,6 +232,7 @@ def push(data: dict, dsn: str) -> dict:
     body = [{
         "measured_at": datetime.fromtimestamp(int(r["measured_at"]), tz=timezone.utc).isoformat(),
         "time_precision": "exact", "source": "xiaomi_scale",
+        "source_record_id": r.get("source_record_id"), "device": r.get("device"),
         "weight_kg": r.get("weight_kg"), "bmi": r.get("bmi"),
         "body_fat_pct": r.get("body_fat_pct"), "muscle_rate_pct": r.get("muscle_rate_pct"),
         "muscle_mass_kg": r.get("muscle_mass_kg"),
@@ -296,7 +309,7 @@ def main() -> int:
     os.chmod(args.out, 0o600)
     print(f"body={len(data['body'])} sleep={len(data['sleep'])} "
           f"heart_rate_daily={len(data['heart_rate_daily'])} -> {args.out}")
-    print("未写入 Supabase：尚无授权的健康数据写入路径。")
+    print("未写入 Supabase：本次仅导出；使用 --sync 才会通过受限角色写入。")
     return 0
 
 
