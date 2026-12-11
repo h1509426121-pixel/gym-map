@@ -24,6 +24,7 @@ const sources = {
   '/* APP NAVIGATION */': 'src/app-navigation.js',
   '/* UI ADAPTER */': 'src/ui-adapter.js',
   '/* APP SETTINGS */': 'src/app-settings.js',
+  '/* SYNC CONFLICT UI */': 'src/sync-conflict-ui.js',
   '/* TYPOGRAPHY JS */': 'src/typography.js',
   '/* RECOVERY MAP DATA */': 'src/recovery-map-data.js',
   '/* RECOVERY ENGINE */': 'src/recovery-engine.js',

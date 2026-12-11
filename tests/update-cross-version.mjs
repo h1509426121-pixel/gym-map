@@ -86,6 +86,11 @@ async function settle(page){
 async function checkData(page){
   return page.evaluate(()=>{const out={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k)out[k]=localStorage.getItem(k);}return out;});
 }
+// The launch sync is ordinary app behaviour, not an update effect. Snapshot storage only after it
+// settled, so a refused update is measured on its own instead of racing an in-flight upload.
+async function quiesce(page){
+  await page.waitForFunction(()=>{try{const d=JSON.parse(localStorage.getItem('gym-map-training-v1')||'{}');return !d._syncOutbox||Object.keys(d._syncOutbox).length===0;}catch{return true;}},null,{timeout:10000}).catch(()=>{});
+}
 // Every pre-existing record must survive a version switch byte for byte. Only the update bookkeeping
 // and the training-context convenience slot may legitimately change during a launch.
 const VOLATILE=new Set(['easy-pro-update-state-v1','easy-pro-update-attempt','easy-pro-update-view','easy-pro-convenience-v1','easy-pro-last-backup']);
@@ -167,6 +172,7 @@ async function mismatch(){
   const {context,page,navigations,errors,external}=await newClient();
   await page.goto(origin+'/',{timeout:120000});
   await settle(page);
+  await quiesce(page);
   const before=await checkData(page);
   served=broken;
   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));

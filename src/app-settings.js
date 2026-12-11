@@ -17,7 +17,7 @@
   const dialog=$('easy-settings-dialog');
   // Settings is one list plus secondary pages: a single state owner, one back target.
   const settingsScroll=$('easy-settings-scroll');
-  const settingsTitles={home:'设置',account:'Easy Pro 账户',people:'训练人管理',venue:'训练场馆',prefs:'训练偏好',device:'设备与健康',sync:'数据与同步',backup:'备份与恢复',appearance:'外观',feedback:'交互反馈',privacy:'隐私与安全',update:'软件更新',about:'关于 Easy Pro'};
+  const settingsTitles={home:'设置',account:'Easy Pro 账户',people:'训练人管理',venue:'训练场馆',prefs:'训练偏好',device:'设备与健康',sync:'数据与同步',conflicts:'同步冲突',backup:'备份与恢复',appearance:'外观',feedback:'交互反馈',privacy:'隐私与安全',update:'软件更新',about:'关于 Easy Pro'};
   const settingsPages=[...settingsScroll.querySelectorAll('[data-settings-page]')];
   const settingsScrollMemory={};
   let settingsPage='home';
@@ -55,6 +55,8 @@
     if(!dialog.open)dialog.showModal();
     settingsScroll.scrollTop=0;
   }
+  // Other modules reach a settings page through this single state owner.
+  window.EasySettings=Object.freeze({open:openSettings});
   settingsScroll.addEventListener('click',event=>{const row=event.target.closest('[data-settings-open]');if(row&&settingsScroll.contains(row))showSettingsPage(row.dataset.settingsOpen);});
   $('easy-settings-back').addEventListener('click',()=>{showSettingsPage('home');$('easy-settings-back').blur();});
   // Hardware or browser back returns to the list before closing the whole dialog.

@@ -12,8 +12,9 @@ This is an entry-point map, not a copied source tree or a fixed line-number inde
 | Nutrition / sleep / water | src/journal/nutrition.js | src/record-core.js; renderTargets, renderReview, renderMeals |
 | History and charts | src/journal/history-calendar.js, history-report.js, trend.js | src/journal/chart-observer.js; src/measurements.js |
 | Settings / recovery / snapshots | src/app-settings.js | src/journal.js; protected data rules |
+| Sync conflict UI | src/sync-conflict-ui.js | src/styles/sync-conflict.css; window.EasySyncConflicts in src/account/account-cache.mjs; docs/development/sync-conflict-protocol.md |
 | Build | build.mjs | scripts/source-bundle.mjs assembles source fragments, then expands page markers; never manually maintain dist |
-| Tests | tests/*.test.mjs | tests/mobile-smoke.mjs, tests/scheme-c-ui.mjs, tests/ui-driver.mjs |
+| Tests | tests/*.test.mjs | tests/mobile-smoke.mjs, tests/scheme-c-ui.mjs, tests/ui-driver.mjs, tests/sync-conflict-ui.test.mjs |
 | Web release | ops/release_pr.py, ops/pages_release.py | ops/pr_regression_proof.py, .github/workflows/easy-pro-check.yml |
 | Development workflow | ops/dev.py | AGENTS.md, docs/development/workflow.md |
 

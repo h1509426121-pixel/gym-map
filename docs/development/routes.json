@@ -588,6 +588,38 @@
         "tests/mobile-smoke.mjs",
         "tests/icons.test.mjs"
       ]
+    },
+    {
+      "id": "sync-conflict",
+      "keywords": [
+        "同步冲突",
+        "冲突",
+        "双方版本",
+        "人工确认",
+        "conflict"
+      ],
+      "files": [
+        "src/sync-conflict-ui.js",
+        "src/styles/sync-conflict.css",
+        "src/account/account-cache.mjs",
+        "src/app-settings.js",
+        "src/index.html",
+        "src/styles.css",
+        "build.mjs",
+        "scripts/source-bundle.mjs"
+      ],
+      "symbols": [
+        "EasySyncConflicts",
+        "EasySyncConflictUI"
+      ],
+      "docs": [
+        "docs/development/sync-conflict-protocol.md"
+      ],
+      "tests": [
+        "tests/sync-conflict-ui.test.mjs",
+        "tests/sync-conflict.test.mjs",
+        "tests/mobile-smoke.mjs"
+      ]
     }
   ]
 }

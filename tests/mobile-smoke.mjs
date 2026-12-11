@@ -189,7 +189,11 @@ try{
  assert.match(await page.locator('.easy-recovery-stimuli').textContent(),/平板杠铃卧推.*主要刺激.*1 组/);
  await el('journal-scroll').evaluate(d=>{d.scrollTop=0;});
  await page.screenshot({path:'test-artifacts/pr85-review/recovery-360.png'});
- assert.equal(await page.locator('#easy-recovery-dialog').getByText(/小时|预计约/).count(),0);
+ // The estimate is part of the page again: it stays in the selected muscle detail and is labelled as an estimate.
+ const detailStatus=(await el('easy-recovery-detail-status').textContent())??'';
+ if(chestStatus==='状态平稳')assert.doesNotMatch(detailStatus,/预计约/,'a recovered muscle shows no countdown');
+ else assert.match(detailStatus,/预计约 \d+ 小时后恢复（估算）/,'an outstanding muscle shows the engine estimate, labelled as an estimate');
+ assert.equal(await page.locator('#easy-recovery-dialog .easy-recovery-row').getByText(/预计约/).count(),0,'list rows keep the status only');
  await el('view-data').click();
  await openSettingsPage(page,'prefs');
  await selectValue(page,'easy-recovery-model','female');
@@ -619,4 +623,109 @@ try{
  assert.deepEqual(data,{set:'legacy-set',queue:'legacy-op',water:500,theme:'dark',idb:'legacy-idb'});
  console.log('Legacy worker regression passed: no AbortSignal.timeout, failed and slow downloads, integrity, blocked, rollback and data safety.');
  await legacy.close();legacyServer.close();await rm(legacyDir,{recursive:true,force:true});
+
+ // Sync conflicts: the alert, both preserved versions, the choice and its result all live in the UI.
+ const conflictCtx=await browser.newContext({viewport:{width:360,height:800},isMobile:true,deviceScaleFactor:2,hasTouch:true,serviceWorkers:'block'});
+ await conflictCtx.route('**/*',route=>{
+  const url=new URL(route.request().url());
+  if(url.origin==='http://127.0.0.1:8764')return route.continue();
+  if(url.pathname.endsWith('/rpc/gym_pull'))return route.fulfill({json:{items:[],server_seq:0}});
+  if(url.pathname.endsWith('/rpc/gym_push'))return route.fulfill({json:{ok:true}});
+  return route.abort();
+ });
+ await conflictCtx.addInitScript(()=>{
+  localStorage.setItem('gym-map-training-v1',JSON.stringify({profiles:[{id:'self',name:'我'}],movements:[],sets:[],activities:[],sports:[],bodyStats:[],plans:[],correctionBackups:[]}));
+  localStorage.setItem('gym-map-selected-trainee','self');
+  const created=Date.UTC(2026,11,12,2,30);
+  const record=over=>({id:'["set","set-1"]',key:'["set","set-1"]',owner_id:'owner-1',kind:'set',item_id:'set-1',status:'open',reason:'CONCURRENT_UPDATE',
+   created_at:created,updated_at:created,base_seq:1,server_seq:2,stale:false,
+   local:{available:true,kind:'set',item_id:'set-1',deleted:false,payload:{id:'set-1',movementName:'平板杠铃卧推',weight:60,reps:12},expected_seq:1},
+   server:{available:true,kind:'set',item_id:'set-1',deleted:false,payload:{id:'set-1',movementName:'平板杠铃卧推',weight:65,reps:10},seq:2},
+   resolution:null,...over});
+  const records=new Map([
+   ['["set","set-1"]',record({})],
+   ['["activity","body:self:2026-12-12"]',record({id:'["activity","body:self:2026-12-12"]',key:'["activity","body:self:2026-12-12"]',kind:'activity',item_id:'body:self:2026-12-12',reason:'NATURAL_KEY',stale:true,
+    local:{available:true,kind:'activity',item_id:'body:self:2026-12-12',deleted:false,payload:{day:'2026-12-12',weight:67.6},expected_seq:1},
+    server:{available:true,kind:'activity',item_id:'body:self:2026-12-12',deleted:false,payload:{day:'2026-12-12',weight:68.1},seq:2}})]
+  ]);
+  const listeners=new Set(),clone=value=>JSON.parse(JSON.stringify(value));
+  const emit=(type,id)=>window.dispatchEvent(new CustomEvent('easy-sync-conflict',{detail:{type,owner_id:'owner-1',id,openCount:[...records.values()].filter(r=>r.status==='open').length}}));
+  window.addEventListener('easy-sync-conflict',event=>{for(const listener of listeners){try{listener(event.detail);}catch{}}});
+  const summary=r=>({id:r.id,key:r.key,kind:r.kind,item_id:r.item_id,status:r.status,reason:r.reason,stale:r.stale,created_at:r.created_at,updated_at:r.updated_at,base_seq:r.base_seq,server_seq:r.server_seq,hasResolution:Boolean(r.resolution)});
+  const fail=code=>Object.assign(new Error(code),{code});
+  window.EasySyncConflicts={
+   list:async()=>[...records.values()].sort((a,b)=>a.created_at-b.created_at).map(summary),
+   get:async id=>{const r=records.get(id);if(!r)throw fail('CONFLICT_NOT_FOUND');return clone(r);},
+   getLocalSnapshot:async id=>clone(records.get(id).local),
+   getServerSnapshot:async id=>clone(records.get(id).server),
+   refresh:async id=>{const r=records.get(id);if(!r)throw fail('CONFLICT_NOT_FOUND');r.stale=false;emit('conflict-refreshed',id);return clone(r);},
+   resolve:async(id,choice)=>{
+    const r=records.get(id);if(!r)throw fail('CONFLICT_NOT_FOUND');
+    if(r.status==='resolved')return {ok:true,conflict:clone(r)};
+    if(r.stale)throw fail('CONFLICT_STALE');
+    r.resolution={choice,at:Date.now(),note:''};r.updated_at=Date.now();
+    if(choice!=='retain')r.status='resolved';
+    emit('conflict-resolved',id);
+    return {ok:true,conflict:clone(r)};
+   },
+   clearResolved:async()=>0,
+   subscribe(listener){listeners.add(listener);return()=>listeners.delete(listener);}
+  };
+ });
+ const conflictPage=await conflictCtx.newPage();
+ const conflictErrors=[];conflictPage.on('pageerror',e=>conflictErrors.push(e.message));
+ await conflictPage.goto('http://127.0.0.1:8764/');
+ await conflictPage.locator('#view-journal').waitFor({state:'visible'});
+ await conflictPage.waitForFunction(()=>!document.getElementById('easy-conflict-notice').hidden,null,{timeout:8000});
+ assert.equal(await conflictPage.locator('#easy-conflict-message').textContent(),'有 2 条同步冲突待确认，本机与云端版本都已保留。');
+ assert.equal(await conflictPage.locator('#easy-settings-conflict-row').isVisible(),false,'the conflict row lives inside the settings dialog');
+ // The alert opens the single settings state owner on the conflict page.
+ await conflictPage.locator('#easy-conflict-action').click();
+ await conflictPage.locator('#easy-settings-dialog').waitFor({state:'visible'});
+ assert.equal(await conflictPage.locator('#easy-settings-page-conflicts').isVisible(),true);
+ assert.equal(await conflictPage.locator('#easy-settings-title').textContent(),'同步冲突');
+ assert.equal(await conflictPage.locator('#easy-settings-conflict-count').textContent(),'2 条待确认');
+ assert.equal(await conflictPage.locator('#easy-conflict-open-list > details').count(),2);
+ assert.equal(await conflictPage.locator('#easy-conflict-resolved-group').isVisible(),false);
+ // Both versions are readable before any decision.
+ const first=conflictPage.locator('#easy-conflict-open-list > details').first();
+ await expand(conflictPage,'#easy-conflict-open-list > details:first-child');
+ assert.equal(await first.locator('.ep-row-label').textContent(),'训练组 · 平板杠铃卧推');
+ assert.match(await first.locator('.ep-conflict-side[data-side=local]').textContent(),/本机版本[\s\S]*60[\s\S]*12/);
+ assert.match(await first.locator('.ep-conflict-side[data-side=server]').textContent(),/云端版本[\s\S]*65[\s\S]*10/);
+ assert.match(await first.locator('.ep-detail-body').textContent(),/本机与云端各自修改了同一条记录/);
+ // A stale conflict never offers a write; refreshing restores the choice.
+ const second=conflictPage.locator('#easy-conflict-open-list > details').nth(1);
+ await expand(conflictPage,'#easy-conflict-open-list > details:nth-child(2)');
+ assert.equal(await second.locator('.ep-row-value').textContent(),'需刷新');
+ await second.locator('.ep-conflict-choice').nth(3).waitFor();
+ assert.deepEqual(await second.locator('.ep-conflict-choice').evaluateAll(nodes=>nodes.map(n=>n.disabled)),[true,true,true,true]);
+ await second.locator('[data-conflict-refresh]').click();
+ await conflictPage.waitForFunction(()=>document.querySelectorAll('#easy-conflict-open-list > details')[1].querySelector('.ep-conflict-choice:not([disabled])'));
+ // The preserving choice needs no confirmation and reports what happened to each version.
+ await first.locator('[data-conflict-choice="keep_both"]').click();
+ await conflictPage.waitForFunction(()=>document.querySelector('#easy-conflict-resolved-list > details .ep-conflict-status')?.textContent.includes('已保留双方'));
+ assert.equal(await conflictPage.locator('#easy-conflict-resolved-list > details').count(),1);
+ assert.equal(await conflictPage.locator('#easy-conflict-message').textContent(),'有 1 条同步冲突待确认，本机与云端版本都已保留。');
+ assert.equal(await conflictPage.locator('#easy-settings-conflict-count').textContent(),'1 条待确认');
+ // A discarding choice always asks first, and cancelling changes nothing.
+ const remaining=conflictPage.locator('#easy-conflict-open-list > details').first();
+ await remaining.locator('[data-conflict-choice="keep_server"]').click();
+ await conflictPage.locator('.ep-question-dialog[open]').waitFor({state:'visible'});
+ await conflictPage.locator('.ep-question-dialog[open]').getByRole('button',{name:'取消',exact:true}).click();
+ await conflictPage.locator('.ep-question-dialog').waitFor({state:'hidden'});
+ assert.equal(await conflictPage.locator('#easy-conflict-open-list > details').count(),1,'cancelling must not resolve anything');
+ await remaining.locator('[data-conflict-choice="keep_server"]').click();
+ await confirmQuestion(conflictPage);
+ await conflictPage.waitForFunction(()=>document.getElementById('easy-conflict-open-list').children.length===0);
+ assert.equal(await conflictPage.locator('#easy-conflict-open-empty').isVisible(),true);
+ assert.equal(await conflictPage.locator('#easy-conflict-notice').isVisible(),false);
+ assert.equal(await conflictPage.locator('#easy-settings-conflict-count').textContent(),'已处理 2');
+ // Resolved records keep both versions; nothing is cleared automatically.
+ assert.equal(await conflictPage.locator('#easy-conflict-resolved-list > details').count(),2);
+ await conflictPage.waitForFunction(()=>document.querySelector('#easy-conflict-resolved-list > details .ep-conflict-side[data-side=server]'));
+ assert.match(await conflictPage.locator('#easy-conflict-resolved-list > details').first().textContent(),/本机版本[\s\S]*云端版本/);
+ assert.deepEqual(conflictErrors,[]);
+ console.log('Sync conflict UI passed: alert, both versions, guarded choices and result feedback.');
+ await conflictCtx.close();
 }finally{await browser?.close();server.kill();}
