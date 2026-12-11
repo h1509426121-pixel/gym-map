@@ -56,6 +56,8 @@ function seed(){
     localStorage.setItem('easy-pro-theme','dark');
     localStorage.setItem('easy-pro-haptic','off');
     localStorage.setItem('easy-pro-update-sentinel','keep');
+    // This device already chose local mode, so the first-launch login page stays out of the way.
+    localStorage.setItem('easy-pro-account-local-mode','1');
   };
 }
 async function newClient(){

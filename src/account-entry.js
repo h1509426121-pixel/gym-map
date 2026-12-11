@@ -53,8 +53,28 @@ function mountLogin(dialog){
   return {dialog,phone,password,reveal,form,submit,activate,activateSubmit,newPassword,confirmPassword,status,local,title};
 }
 
+// First launch without the account gate: the same standalone login page, an honest closed door
+// for sign-in and a remembered local-mode choice. It never fakes a session or a registration.
+function startLocalEntry(){
+  const loginDialog=$('easy-login-dialog');
+  if(!loginDialog)return;
+  const ui=mountLogin(loginDialog);
+  const readLocalMode=()=>{try{return localStorage.getItem('easy-pro-account-local-mode')==='1';}catch{return false;}};
+  const writeLocalMode=on=>{try{if(on)localStorage.setItem('easy-pro-account-local-mode','1');else localStorage.removeItem('easy-pro-account-local-mode');}catch{}};
+  const say=(message,error=false)=>{ui.status.textContent=message;ui.status.dataset.state=message?(error?'error':'success'):'';};
+  ui.local.textContent='继续本机使用';
+  ui.form.addEventListener('submit',event=>{event.preventDefault();say('账户登录尚未开放，请继续本机使用。',true);});
+  ui.local.addEventListener('click',()=>{writeLocalMode(true);say('');if(loginDialog.open)loginDialog.close();});
+  // The first launch asks for a deliberate choice; the page behind stays unreachable by accident.
+  loginDialog.addEventListener('cancel',event=>event.preventDefault());
+  if(readLocalMode())return;
+  if(!loginDialog.open)loginDialog.showModal();
+  say('账户登录尚未开放，可继续本机使用。');
+  window.EasyViewport?.schedule();
+}
+
 function start(){
-  if(!accountGateEnabled({search:location.search,storage:localStorage}))return;
+  if(!accountGateEnabled({search:location.search,storage:localStorage})){startLocalEntry();return;}
   const upgradePilot=new URLSearchParams(location.search).get('epupgrade')==='1';
   const settingsDialog=$('easy-settings-dialog');
   const host=settingsDialog?.querySelector('#easy-settings-account-host')??settingsDialog?.querySelector('#easy-settings-scroll');
@@ -225,7 +245,7 @@ function start(){
     changingPassword=false;
     upgradePanel.hidden=true;
     ui.title.textContent=mode==='upgrade'?'升级你的 Easy Pro 账户':'Easy Pro';
-    ui.local.textContent=mode==='upgrade'?'暂时继续使用':'在本机使用';
+    ui.local.textContent=mode==='upgrade'?'暂时继续使用':'继续本机使用';
     ui.form.hidden=false;ui.activate.hidden=true;ui.activate.reset();
     ui.password.value='';ui.password.type='password';ui.reveal.textContent='显示密码';ui.reveal.setAttribute('aria-pressed','false');
     setFormBusy(false);
