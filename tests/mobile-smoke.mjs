@@ -280,7 +280,7 @@ try{
  assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
  await selectValue(page,'easy-theme','light');
  assert.equal(await el('easy-rest-duration').count(),0);
- await openSettingsPage(page,'about');
+ await openSettingsPage(page,'update');
  await el('easy-check-update').click();
  await page.waitForFunction(()=>document.querySelector('#easy-version-status').textContent.includes('已是最新版本'));
  // Non-overwrite recovery, including legacy health and modern tombstone precedence.
