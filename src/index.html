@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.9.7">
+  <meta name="easy-pro-version" content="3.9.9">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -12,6 +12,19 @@
   <meta name="apple-mobile-web-app-title" content="Easy Pro">
   <meta name="application-name" content="Easy Pro">
   <title>Easy Pro</title>
+  <script>
+  // Boot compatibility for WebViews older than the built-ins this shell uses. Defines only what is
+  // missing and never overrides an existing implementation. Without it an old installed client can
+  // receive the current shell and fail to start, which would roll back and block the version.
+  (function(){
+    var g=typeof globalThis!=='undefined'?globalThis:window;
+    if(typeof Object.hasOwn!=='function'){Object.hasOwn=function(o,k){return Object.prototype.hasOwnProperty.call(o,k);};}
+    if(typeof Array.prototype.at!=='function'){Array.prototype.at=function(i){i=Math.trunc(i)||0;if(i<0)i+=this.length;return i>=0&&i<this.length?this[i]:undefined;};}
+    if(typeof String.prototype.replaceAll!=='function'){String.prototype.replaceAll=function(s,r){if(s instanceof RegExp){if(!s.global)throw new TypeError('replaceAll must be called with a global RegExp');return this.replace(s,r);}return this.split(s).join(r);};}
+    if(typeof Array.prototype.findLast!=='function'){Array.prototype.findLast=function(f,t){for(var i=this.length-1;i>=0;i--){var v=this[i];if(f.call(t,v,i,this))return v;}return undefined;};}
+    if(g.crypto&&typeof g.crypto.randomUUID!=='function'){g.crypto.randomUUID=function(){var b=new Uint8Array(16);g.crypto.getRandomValues(b);b[6]=b[6]&0x0f|0x40;b[8]=b[8]&0x3f|0x80;var h=[];for(var i=0;i<16;i++)h.push((b[i]+0x100).toString(16).slice(1));return h.slice(0,4).join('')+'-'+h.slice(4,6).join('')+'-'+h.slice(6,8).join('')+'-'+h.slice(8,10).join('')+'-'+h.slice(10,16).join('');};}
+  })();
+  </script>
   <script>try{document.documentElement.dataset.theme=localStorage.getItem("easy-pro-theme")||"light"}catch{document.documentElement.dataset.theme="light"}</script>
   <script>
   // Independent early watchdog: business scripts must acknowledge successful initialization.

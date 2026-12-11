@@ -522,6 +522,49 @@ try{
  await openSettings(p);
  assert.match(await p.locator('#easy-offline-label').textContent(),/网络离线/);
  console.log('Offline cached shell reload passed.');
+ // Worker diagnostic protocol: the page must receive the worker version and the recovery state,
+ // and the probe must never change what is served, cached or rolled back.
+ await p.evaluate(async v=>{const c=await caches.open('easy-pro-recovery-v1');await c.put(new URL('_ep-state',location.href).href,new Response(JSON.stringify({good:v,previous:'3.9.8',blocked:'3.9.7',pending:null})));},currentVersion);
+ const stateProbe=await p.evaluate(()=>new Promise(resolve=>{
+  const timer=setTimeout(()=>resolve(null),5000);
+  navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.type==='ep-update-state'){clearTimeout(timer);resolve(e.data);}},{once:true});
+  navigator.serviceWorker.controller.postMessage({type:'ep-update-request'});
+ }));
+ assert.equal(stateProbe?.type,'ep-update-state');
+ assert.equal(stateProbe.worker,currentVersion);
+ assert.equal(stateProbe.state.good,currentVersion);
+ assert.equal(stateProbe.state.previous,'3.9.8');
+ assert.equal(stateProbe.state.blocked,'3.9.7');
+ // The probe is read-only.
+ const afterProbe=await p.evaluate(async()=>{const c=await caches.open('easy-pro-recovery-v1');return (await (await c.match(new URL('_ep-state',location.href).href)).json());});
+ assert.deepEqual(afterProbe,{good:currentVersion,previous:'3.9.8',blocked:'3.9.7',pending:null});
+ // The diagnostic panel renders those values instead of placeholders.
+ await openSettingsPage(p,'about');
+ await p.locator('#easy-diagnostic-panel').locator('summary').click();
+ await p.waitForFunction(v=>document.querySelector('#easy-diagnostic-report').textContent.includes(v),currentVersion,{timeout:10000});
+ const report=JSON.parse(await p.locator('#easy-diagnostic-report').textContent());
+ assert.equal(report.软件更新.服务进程版本,currentVersion);
+ assert.equal(report.软件更新.最近稳定版本,currentVersion);
+ assert.equal(report.软件更新.被阻止版本,'3.9.7');
+ await p.locator('#easy-close-settings').click();
+ console.log('Worker diagnostic protocol answered and rendered.');
+ // A page without any service worker must degrade instead of throwing.
+ const noWorker=await browser.newContext({viewport:{width:360,height:800},serviceWorkers:'block'});
+ await noWorker.route('**/*',route=>{const u=new URL(route.request().url());if(u.origin==='http://127.0.0.1:8764')return route.continue();if(u.pathname.endsWith('/rpc/gym_pull'))return route.fulfill({json:{items:[],server_seq:0}});return route.abort();});
+ const nw=await noWorker.newPage();
+ const nwErrors=[];nw.on('pageerror',e=>nwErrors.push(e.message));
+ await nw.goto('http://127.0.0.1:8764/');
+ await nw.locator('#view-journal').waitFor({state:'visible',timeout:20000});
+ await openSettings(nw);
+ await openSettingsPage(nw,'about');
+ await nw.locator('#easy-diagnostic-panel').locator('summary').click();
+ await nw.waitForFunction(()=>document.querySelector('#easy-diagnostic-report').textContent.includes('数据结构'),{},{timeout:10000});
+ const nwReport=JSON.parse(await nw.locator('#easy-diagnostic-report').textContent());
+ assert.equal(nwReport.软件更新.服务进程版本,'未确认');
+ assert.equal(nwReport.软件更新.最近稳定版本,null);
+ assert.deepEqual(nwErrors,[]);
+ await noWorker.close();
+ console.log('Diagnostic degrades without a service worker.');
 
  // Legacy WebView compatibility inside a real Service Worker scope. The served worker deletes
  // AbortSignal.timeout before the shipped code runs, so the AbortController fallback is the only
@@ -618,5 +661,20 @@ try{
  });
  assert.deepEqual(data,{set:'legacy-set',queue:'legacy-op',water:500,theme:'dark',idb:'legacy-idb'});
  console.log('Legacy worker regression passed: no AbortSignal.timeout, failed and slow downloads, integrity, blocked, rollback and data safety.');
+ // G. Rollback from the candidate back to the immediately previous shell, with data intact.
+ await writeFile(join(legacyDir,'index.html'),realHtml);
+ const previousHtml=realHtml.replace('content="'+currentVersion+'"','content="3.9.8"');
+ await lp.evaluate(async ({html,v})=>{const url=new URL('index.html',location.href).href,c=await caches.open('easy-pro-shell-3.9.8');await c.put(url,new Response(html,{headers:{'Content-Type':'text/html'}}));await caches.delete('easy-pro-shell-'+v);const m=await caches.open('easy-pro-recovery-v1');await m.put(new URL('_ep-state',location.href).href,new Response(JSON.stringify({good:'3.9.8',previous:null,blocked:null,pending:null})));},{html:previousHtml,v:currentVersion});
+ await writeFile(join(legacyDir,'index.html'),brokenHtml);
+ await writeFile(join(legacyDir,'version.json'),JSON.stringify({version:currentVersion,channel:'stable',schema:1,sha256:createHash('sha256').update(brokenHtml,'utf8').digest('hex')},null,2)+'\n');
+ await lp.evaluate(()=>sessionStorage.clear());
+ await lp.goto(LEGACY+'/');
+ await lp.waitForFunction(()=>document.querySelector('meta[name="easy-pro-version"]')?.content==='3.9.8',{},{timeout:30000});
+ const rollbackState=await lp.evaluate(async()=>{const c=await caches.open('easy-pro-recovery-v1');return (await (await c.match(new URL('_ep-state',location.href).href)).json());});
+ assert.equal(rollbackState.good,'3.9.8');
+ assert.equal(rollbackState.blocked,currentVersion);
+ const rollbackData=await lp.evaluate(()=>({set:JSON.parse(localStorage.getItem('gym-map-training-v1')).sets[0].id,queue:JSON.parse(localStorage.getItem('gym-map-sync-queue-v1'))[0].id}));
+ assert.deepEqual(rollbackData,{set:'legacy-set',queue:'legacy-op'});
+ console.log('Rolled back from '+currentVersion+' to 3.9.8 with data intact.');
  await legacy.close();legacyServer.close();await rm(legacyDir,{recursive:true,force:true});
 }finally{await browser?.close();server.kill();}
