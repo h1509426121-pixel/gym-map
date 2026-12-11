@@ -187,7 +187,7 @@ try{
     await ready(page,ROOT);
     await el('journal-open-picker').click();await check('journal-picker');await focusCheck('journal-movement-search','journal-picker','#journal-picker');
     await el('journal-add-movement').click();await focusCheck('journal-movement-name','journal-picker','#journal-picker');await el('journal-close-picker').click();
-    await el('easy-person-menu').click();await check('journal-person-switcher');await page.locator('[data-manage-people]').click();await check('journal-profile-manager');
+    await el('easy-person-avatar').click();await check('journal-person-switcher');await page.locator('[data-manage-people]').click();await check('journal-profile-manager');
     await el('journal-add-profile').click();await focusCheck('journal-profile-name','journal-profile-manager','#journal-profile-manager');await el('journal-close-profiles').click();
     await switchView(page,'plan');await el('plan-edit-day').click();await check('plan-editor');await el('plan-advanced').locator('summary').click();await focusCheck('plan-edit-note','plan-editor','#plan-editor-form');
     await page.locator('#plan-edit-category + .ep-select-trigger').click();await page.setViewportSize({width,height:360});await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));

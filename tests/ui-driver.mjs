@@ -26,7 +26,7 @@ export async function confirmQuestion(page,label='确认'){
  await dialog.getByRole('button',{name:label,exact:true}).click();
  await dialog.waitFor({state:'hidden'});
 }
-export async function openSettings(page){const b=page.locator('#easy-open-settings');if(!await b.isVisible())await page.locator('#easy-person-menu').click();await b.click();}
+export async function openSettings(page){await page.locator('#easy-open-settings').click();}
 // Settings opens on the grouped list; every panel lives on exactly one secondary page.
 export async function openSettingsPage(page,section){
  if(!await page.locator('#easy-settings-dialog').evaluate(d=>d.open))await openSettings(page);

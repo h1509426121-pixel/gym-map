@@ -131,7 +131,12 @@ try{
   await page.locator('#view-journal').waitFor({state:'visible',timeout:15000});
 
   const openSettings=async()=>{
-    if(!await page.locator('#easy-open-settings').isVisible())await page.evaluate(()=>document.getElementById('easy-person-menu').click());
+    // A successful sign-in closes its own page; a first anonymous launch offers the local entry.
+    await page.waitForFunction(()=>{const page=document.getElementById('easy-login-dialog'),local=document.getElementById('easy-login-local');return !page?.open||Boolean(local&&!local.disabled);},{timeout:15000});
+    if(await page.locator('#easy-login-dialog').evaluate(d=>d.open))await page.locator('#easy-login-local').click();
+    // Recording keeps the header quiet; settings is one tap away after it ends.
+    const finishing=page.locator('#easy-finish-recording');
+    if(await finishing.isVisible())await finishing.click();
     await page.locator('#easy-open-settings').click();
     await page.locator('#easy-settings-dialog').waitFor({state:'visible',timeout:15000});
     // The account card lives on the settings "Easy Pro 账户" page.

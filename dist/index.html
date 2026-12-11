@@ -1329,8 +1329,7 @@ h1{ margin: 0;;; }
 @media(max-width:360px){.easy-week-stat{padding:7px}}
 
 .easy-title-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.easy-settings-button{min-height:40px;border:1px solid var(--line);border-radius:9px;padding:5px 9px;background:var(--surface);color:var(--ink);font:inherit;font-size:var(--ep-section-size);white-space:nowrap}
-.easy-settings-button span{font-size:var(--ep-meta-size)}.easy-app-settings{max-width:min(34rem,calc(100% - 22px));max-height:min(85dvh,760px);overflow:auto;color:var(--ink);background:var(--surface);border:1px solid var(--line)}
+.easy-app-settings{max-width:min(34rem,calc(100% - 22px));max-height:min(85dvh,760px);overflow:auto;color:var(--ink);background:var(--surface);border:1px solid var(--line)}
 .easy-app-settings .journal-card{margin-top:10px;padding:12px}.easy-app-settings h3{margin:0 0 8px}.easy-app-settings p{margin:8px 0}.easy-app-settings select{min-height:44px;max-width:100%;margin:8px 0;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
 .easy-app-settings textarea{width:100%;min-width:0;margin-top:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
 
@@ -1339,7 +1338,6 @@ h1{ margin: 0;;; }
 .easy-report-filters select,.easy-report-filters input{min-width:0;max-width:100%;min-height:44px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;color:var(--ink);background:var(--surface)}
 #journal-report-custom:not([hidden]){flex:1 1 100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #journal-report-custom label{display:grid;gap:3px;min-width:0}
-.easy-settings-button[data-update="true"]::after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#de9a32;margin-left:4px;vertical-align:middle}
 .easy-muscle-row{grid-template-columns:76px minmax(0,1fr) 44px}
 
 /* 2.2: a restrained, phone-first design system. */
@@ -1350,7 +1348,6 @@ h1{ margin: 0;;; }
 .header{gap:7px;padding-top:6px}
 
 .easy-title-row{min-height:42px}
-.easy-settings-button{display:flex;align-items:center;gap:5px;border:0;background:transparent;color:var(--muted);padding:6px 8px}
 .view-switch{padding:2px 0 5px;gap:2px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent}
 .view-switch button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:48px;;border:0;border-radius:10px;color:var(--muted);background:transparent;padding:3px}
 
@@ -1422,7 +1419,7 @@ h1{ margin: 0;;; }
 --ink:var(--text-primary);--app-bg:var(--bg-canvas);--surface:var(--bg-surface-1);--soft:var(--bg-surface-2);--muted:var(--text-secondary);--line:var(--border-strong);--accent:var(--accent-link);--accent-hover:var(--accent-primary-active);--tint:var(--accent-soft);--danger:var(--color-danger)}
 .easy-title-row{min-width:0;gap:6px}.easy-title-row h1{;flex:none}
 .easy-header-actions{display:flex;align-items:center;justify-content:flex-end;gap:4px;min-width:0}
-.easy-settings-button,.easy-sync-summary{min-height:44px}
+.easy-sync-summary{min-height:44px}
 .easy-sync-summary{min-width:0;max-width:100%;border:0;background:transparent;color:var(--muted);padding:4px 6px;overflow-wrap:anywhere}
 .easy-sync-summary[data-state="synced"]{color:var(--color-success)}.easy-sync-summary[data-state="error"],.easy-sync-summary[data-state="offline"]{color:var(--color-warning)}
 .easy-app-settings[open]{display:grid;grid-template-rows:auto minmax(0,1fr);gap:8px;overflow:hidden;max-height:min(90dvh,760px);height:min(90dvh,760px);padding:12px}
@@ -1452,7 +1449,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .health-quick-nav{display:flex;justify-content:flex-start}.health-quick-nav button{padding-inline:12px}
 .journal-scroll{min-height:0;min-width:0;overflow-x:hidden}
 #journal-save-set{white-space:normal;overflow-wrap:anywhere;min-height:48px}
-@media(max-width:360px){.app{padding-inline:calc(12px + var(--safe-left)) calc(12px + var(--safe-right))}.easy-header-actions{gap:0}.easy-settings-button{padding-inline:4px}.health-date-line{flex-wrap:wrap}}
+@media(max-width:360px){.app{padding-inline:calc(12px + var(--safe-left)) calc(12px + var(--safe-right))}.easy-header-actions{gap:0}.health-date-line{flex-wrap:wrap}}
 @media(max-height:500px) and (orientation:landscape){.easy-app-settings[open]{height:90dvh;max-height:90dvh}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 /* Scheme C second batch: shared person footer and progressive disclosure. */
@@ -1493,8 +1490,8 @@ details>summary::after{content:"";display:inline-block;width:var(--ep-icon-detai
 details[open]>summary::after{mask-image:var(--ep-mask-chevron-down);transform:none}
 
 .health-card .health-add-food>summary{justify-content:space-between}.health-card .health-add-food>summary::after{color:inherit}
-.easy-header-actions{gap:8px}.easy-settings-button{min-height:44px;border:1px solid var(--border-subtle);background:var(--surface);border-radius:10px;padding:7px 9px;gap:6px;color:var(--ink)}
-.easy-settings-button svg{flex:none}.easy-sync-summary{padding:4px 5px}
+.easy-header-actions{gap:8px}
+.easy-sync-summary{padding:4px 5px}
 #journal-open-picker{background:var(--accent-soft);color:var(--accent-link);border:1px solid transparent}
 .plan-today-progress progress,.easy-muscle-row progress,.health-progress{appearance:none;-webkit-appearance:none;background:var(--bg-surface-3);border:0;border-radius:999px;overflow:hidden}
 .plan-today-progress progress{height:5px}
@@ -1533,7 +1530,7 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
 .health-quick-nav{display:block;margin-top:10px}
 .health-quick-nav button{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left;min-height:44px;background:var(--soft);border:0}
 .health-metric-action{align-content:start;gap:3px;padding:12px 4px}
-@media(max-width:360px){.easy-header-actions{gap:3px}.easy-settings-button{padding-inline:5px}.easy-pref-row{gap:6px}.plan-move-row .plan-move-tile{gap:6px}}
+@media(max-width:360px){.easy-header-actions{gap:3px}.easy-pref-row{gap:6px}.plan-move-row .plan-move-tile{gap:6px}}
 
 /* Recording context and compact controls. The dock consumes layout space. */
 .journal-backfill-warning{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;margin-bottom:8px;border:1px solid #b7791f;border-radius:8px;background:#fff1cc;color:#754000;font-size:var(--ep-action-size)}
@@ -1561,7 +1558,7 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
 .easy-person-list button{min-height:48px;text-align:left;overflow-wrap:anywhere;background:transparent;border:0;border-bottom:1px solid var(--ep-list-line);border-radius:0}.easy-person-list button[aria-pressed=true]::after{content:'✓';float:right}
 .easy-person-list button[aria-pressed=true]{background:var(--tint);color:var(--accent)}
 #easy-finish-recording{min-height:48px;font-weight:var(--ep-weight-bold);color:var(--accent)}
-.app[data-recording=true] .easy-header-actions #easy-sync-summary,.app[data-recording=true] .easy-header-actions #easy-open-settings{display:none}
+.app[data-recording=true] .easy-header-actions #easy-sync-summary{display:none}
 .app[data-recording=true] .journal-day-head{padding-block:2px;margin-block:0}
 .app[data-recording=true] .journal-day-head h2{display:none}
 .app[data-recording=true] .journal-plan-banner{padding:5px 8px;gap:3px}
@@ -1576,8 +1573,6 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
 /* 3.3.4 — fewer primary actions, preserve data and recovery paths. */
 .ep-visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important;border:0!important}
 .easy-sync-summary[data-state="synced"]{display:none!important}
-.easy-settings-button{border:0;background:transparent;min-width:44px;justify-content:center;padding:8px}
-.easy-settings-button span{display:none}
 #easy-offline-label,#journal-quick-body,.health-quick-nav[hidden],#health-activity-today[hidden],#health-copy-meals[hidden],#health-log[hidden],#health-sleep-form[hidden],#plan-insight[hidden],#plan-map-category[hidden]{display:none!important}
 #health-sleep-card>details:has(#health-sleep-form){display:none!important}
 #health-settings label[hidden]{display:none!important}
@@ -1608,11 +1603,7 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
 
 /* 3.3.5 — one person menu, one calendar source, compact daily information. */
 .easy-page-subtitle:empty{display:none}
-.easy-person-menu{border:0;background:transparent;color:var(--muted);min-width:44px;min-height:44px;padding:8px;display:grid;place-items:center}
-.easy-person-menu[hidden]{display:none!important}
-.easy-header-actions{gap:0}
-.easy-person-picker #easy-open-settings,.easy-person-picker [data-manage-people]{min-height:var(--ep-tap);width:100%;text-align:left;justify-content:flex-start;background:transparent;border:0;color:var(--accent-link);padding-inline:8px}
-.easy-person-picker #easy-open-settings[data-update=true]::after{content:' · 有新版本';color:var(--accent)}
+.easy-person-picker [data-manage-people]{min-height:var(--ep-tap);width:100%;text-align:left;justify-content:flex-start;background:transparent;border:0;color:var(--accent-link);padding-inline:8px}
 #health-person[hidden]{display:none!important}
 .health-metric[data-empty=true]{min-height:48px;padding-block:5px}
 
@@ -1675,7 +1666,9 @@ html,body,.app,.header,.app>.view-switch{background:var(--bg-canvas)}.app>.view-
 .easy-page-subtitle:empty{display:block;visibility:hidden}
 .easy-title-row h1#easy-page-title{;;margin:0;overflow-wrap:anywhere}
 .easy-header-actions{gap:var(--ep-gap-sm);align-items:center}.easy-person-avatar{min-width:44px;min-height:44px;height:auto;}
-.easy-person-menu{position:relative}.easy-person-menu[data-update=true]::after{content:"";position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%;background:var(--accent-primary)}
+.easy-header-actions #easy-open-settings{position:relative;color:var(--text-secondary)}
+.easy-header-actions #easy-open-settings[hidden]{display:none!important}
+.easy-header-actions #easy-open-settings[data-update=true]::after{content:"";position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%;background:var(--accent-primary)}
 .easy-training-tabs,.journal-tabs{width:100%;max-width:none;border:0;border-radius:var(--ep-action-radius);padding:3px;gap:4px;background:var(--soft)}
 .easy-training-tabs button,.journal-tabs button{;min-height:var(--ep-tap);border-radius:var(--ep-control-radius);border:0}
 .easy-training-tabs button[aria-pressed=true],.journal-tabs button[aria-pressed=true]{font-weight:var(--ep-weight-semibold);background:var(--surface);color:var(--accent-link)}
@@ -2033,7 +2026,6 @@ html,body,.app,.header{background:var(--bg-canvas)}
 .app{gap:12px}.header{gap:10px;padding-top:10px}.easy-title-row{min-height:64px}
 .easy-page-subtitle{color:var(--text-secondary)}
 .easy-person-avatar{border:0;border-radius:999px;background:var(--surface);color:var(--accent-link);box-shadow:var(--ep-shadow-card);padding-inline:14px;font-weight:var(--ep-weight-semibold)}
-.easy-person-menu{border-radius:999px;color:var(--text-secondary)}
 .easy-training-tabs,.journal-tabs,.journal-type-switch,.measure-mode-switch:not([hidden]){padding:3px;border:0;border-radius:var(--ep-action-radius);background:var(--bg-surface-2)}
 .easy-training-tabs button,.journal-tabs button,.journal-type-switch button,.measure-mode-switch button{border-radius:10px;color:var(--text-secondary)}
 .easy-training-tabs button[aria-pressed=true],.journal-tabs button[aria-pressed=true],.journal-type-switch button[aria-pressed=true],.measure-mode-switch button[aria-pressed=true]{border:0;background:var(--control-selected);color:var(--ink);box-shadow:var(--ep-shadow-nav);font-weight:var(--ep-weight-semibold)}
@@ -2508,7 +2500,7 @@ dialog.easy-login::backdrop{background:var(--overlay)}
 <body>
   <div class="app">
     <header class="header">
-      <div class="easy-title-row"><button id="easy-map-back" type="button" class="ep-icon-button" hidden aria-label="返回上一级"><svg class="ep-icon" data-ep-icon="chevron-left" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6" /></svg></button><button type="button" id="easy-finish-recording" class="ep-icon-button" hidden aria-label="返回上一级"><svg class="ep-icon" data-ep-icon="chevron-left" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6" /></svg></button><div class="easy-page-heading"><p id="easy-page-subtitle" class="easy-page-subtitle"></p><h1 id="easy-page-title">训练</h1></div><div class="easy-header-actions"><button id="view-map" type="button" aria-controls="map-panel" aria-pressed="true"><svg class="ep-icon" data-ep-icon="map" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z" /><path d="M15 5.764v15" /><path d="M9 3.236v15" /></svg><span>地图</span></button><button type="button" id="easy-person-avatar" class="easy-person-avatar" aria-label="切换训练人"><svg class="ep-icon" data-ep-icon="plus" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14" /><path d="M12 5v14" /></svg></button><button type="button" id="easy-sync-summary" class="easy-sync-summary" aria-label="训练与体测同步详情">同步未确认</button><button type="button" id="easy-person-menu" class="easy-person-menu" aria-label="人员与设置菜单" aria-haspopup="dialog"><svg class="ep-icon" data-ep-icon="chevron-down" data-size="detail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg></button></div></div>
+      <div class="easy-title-row"><button id="easy-map-back" type="button" class="ep-icon-button" hidden aria-label="返回上一级"><svg class="ep-icon" data-ep-icon="chevron-left" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6" /></svg></button><button type="button" id="easy-finish-recording" class="ep-icon-button" hidden aria-label="返回上一级"><svg class="ep-icon" data-ep-icon="chevron-left" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6" /></svg></button><div class="easy-page-heading"><p id="easy-page-subtitle" class="easy-page-subtitle"></p><h1 id="easy-page-title">训练</h1></div><div class="easy-header-actions"><button id="view-map" type="button" aria-controls="map-panel" aria-pressed="true"><svg class="ep-icon" data-ep-icon="map" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z" /><path d="M15 5.764v15" /><path d="M9 3.236v15" /></svg><span>地图</span></button><button type="button" id="easy-person-avatar" class="easy-person-avatar" aria-label="切换训练人"><svg class="ep-icon" data-ep-icon="plus" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14" /><path d="M12 5v14" /></svg></button><button type="button" id="easy-sync-summary" class="easy-sync-summary" aria-label="训练与体测同步详情">同步未确认</button><button type="button" id="easy-open-settings" class="ep-icon-button" aria-label="软件设置与版本"><svg class="ep-icon" data-ep-icon="settings" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" /><circle cx="12" cy="12" r="3" /></svg></button></div></div>
       <nav id="easy-training-tabs" class="easy-training-tabs" aria-label="训练页面"><button type="button" id="easy-training-today" aria-pressed="true">今日</button><button id="view-plan" type="button" aria-controls="journal" aria-pressed="false"><span>周计划</span></button></nav>
       <nav class="view-switch" aria-label="主要功能">
         <button id="view-recovery" type="button" aria-controls="journal" aria-pressed="false"><svg class="ep-icon" data-ep-icon="heart-pulse" data-size="nav" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" /><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27" /></svg><span>身体</span></button>
@@ -7887,7 +7879,7 @@ dialog.easy-login::backdrop{background:var(--overlay)}
     peopleDialog.className='journal-picker easy-person-picker';
     peopleDialog.id='journal-person-switcher';
     peopleDialog.setAttribute('aria-label','切换训练人');
-    peopleDialog.innerHTML='<div class="journal-picker-head"><h2>训练人</h2><button type="button" class="ep-icon-button" data-close-people aria-label="关闭"><svg class="ep-icon" data-ep-icon="x" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg></button></div><div id="journal-person-list" class="easy-person-list"></div><button type="button" class="ep-text-action" data-manage-people>管理训练人</button><button type="button" id="easy-open-settings" class="ep-text-action" aria-label="软件设置与版本">设置</button>';
+    peopleDialog.innerHTML='<div class="journal-picker-head"><h2>训练人</h2><button type="button" class="ep-icon-button" data-close-people aria-label="关闭"><svg class="ep-icon" data-ep-icon="x" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg></button></div><div id="journal-person-list" class="easy-person-list"></div><button type="button" class="ep-text-action" data-manage-people>管理训练人</button>';
     document.body.append(peopleDialog);
     let residentIds=[],recentPeople=[];try{const saved=readConvenience()['recent-people'];if(Array.isArray(saved))recentPeople=saved.filter(v=>typeof v==='string').slice(0,30);}catch{}
     function showPeople(){if(savingSet||savingSport||pendingCount)return;renderPeopleList();if(!peopleDialog.open)peopleDialog.showModal();}
@@ -7896,8 +7888,7 @@ dialog.easy-login::backdrop{background:var(--overlay)}
       const profiles=activeProfiles();
       for(const p of profiles){const button=rowButton(p.name,'choosePerson',p.id);button.setAttribute('aria-pressed',String(p.id===profileId));list.append(button);}
     }
-    peopleDialog.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-close-people'))peopleDialog.close();else if(b.id==='easy-open-settings'){peopleDialog.close();}else if(b.hasAttribute('data-manage-people')){peopleDialog.close();get('manage-profiles').click();}else if(b.dataset.choosePerson&&(b.dataset.choosePerson===profileId||switchTrainingPerson(b.dataset.choosePerson)))peopleDialog.close();});
-    document.getElementById('easy-person-menu').addEventListener('click',showPeople);
+    peopleDialog.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-close-people'))peopleDialog.close();else if(b.hasAttribute('data-manage-people')){peopleDialog.close();get('manage-profiles').click();}else if(b.dataset.choosePerson&&(b.dataset.choosePerson===profileId||switchTrainingPerson(b.dataset.choosePerson)))peopleDialog.close();});
     // One interaction for the trainee entry: the avatar always opens the same list.
     avatar.addEventListener('click',()=>{if(savingSet||savingSport||pendingCount)return;showPeople();});
     document.body.append(get('profile-manager'));
@@ -12296,7 +12287,7 @@ dialog.easy-login::backdrop{background:var(--overlay)}
     const app=document.querySelector('.app');app.dataset.recording=String(recording);
     document.querySelector('.view-switch').hidden=recording;
     byId('journal-person-dock').hidden=!recording;
-    byId('easy-person-avatar').hidden=recording;byId('easy-person-menu').hidden=recording;
+    byId('easy-person-avatar').hidden=recording;byId('easy-open-settings').hidden=recording;
     byId('easy-finish-recording').hidden=!recording;
     byId('easy-training-tabs').hidden=!training||recording;byId('easy-training-today').setAttribute('aria-pressed',String(training&&pane==='log'));byId('view-map').hidden=!training||recording||!GymJournal.navigationState().hasMap;byId('easy-map-back').hidden=!back;
     app.dataset.primary=primary;
@@ -12451,7 +12442,7 @@ dialog.easy-login::backdrop{background:var(--overlay)}
   let checking=false,checkingPage=false,available='',availableHash='',lastInteraction=Date.now(),lastChecked=0,pollTimer=null,updateFailures=0,nextApplyAt=0,lastCheckResult='未检查',blockedTarget='';
   for(const event of ['pointerdown','keydown','touchstart','scroll'])document.addEventListener(event,()=>{lastInteraction=Date.now();},{capture:true,passive:true});
   function notice(message,action=true){$('easy-update-message').textContent=message;$('easy-update-notice').hidden=false;$('easy-update-action').hidden=!action;}
-  function clearNotice(){$('easy-update-notice').hidden=true;delete $('easy-person-menu').dataset.update;delete $('easy-open-settings').dataset.update;$('easy-open-settings').setAttribute('aria-label','软件设置与版本');}
+  function clearNotice(){$('easy-update-notice').hidden=true;delete $('easy-open-settings').dataset.update;$('easy-open-settings').setAttribute('aria-label','软件设置与版本');}
   let storageAlertKind='';
   function showStorageAlert(kind,msg){storageAlertKind=kind;const box=$('easy-storage-notice'),label=$('easy-storage-message');if(label)label.textContent=msg;if(box)box.hidden=false;}
   function clearStorageAlert(kind){if(kind&&storageAlertKind!==kind)return;storageAlertKind='';const box=$('easy-storage-notice');if(box)box.hidden=true;}
@@ -12524,7 +12515,7 @@ dialog.easy-login::backdrop{background:var(--overlay)}
       if(available!==info.version){updateFailures=0;nextApplyAt=0;}available=info.version;availableHash=info.sha256||'';$('easy-open-settings').dataset.update='true';$('easy-open-settings').setAttribute('aria-label','设置：有新版本');
       status.textContent='发现在线版本 '+available+'，保存输入后可更新。';$('easy-reload').hidden=false;
       blockedTarget='';try{const c=await caches.open('easy-pro-recovery-v1'),r=await c.match(new URL('_ep-state',location.href).href),s=await r?.json();blockedTarget=s?.blocked||'';}catch{}
-      if(blockedTarget===available){notice('新版 '+available+' 曾恢复失败 · 暂停自动更新');}else {$('easy-update-notice').hidden=true;$('easy-person-menu').dataset.update='true';}
+      if(blockedTarget===available){notice('新版 '+available+' 曾恢复失败 · 暂停自动更新');}else {$('easy-update-notice').hidden=true;$('easy-open-settings').dataset.update='true';}
       syncApplyTimer();
       if(!manual)void applyUpdate();
     }catch{lastCheckResult='检查失败';status.textContent='暂时无法检查在线版本，当前功能不受影响。';}

@@ -78,7 +78,6 @@ try{
   check('a remembered local mode does not ask for login again',await on.locator('#easy-login-dialog').evaluate(d=>d.open)===false);
 
   const opener=on.locator('#easy-open-settings');
-  if(!await opener.isVisible())await on.locator('#easy-person-menu').click();
   await opener.click();
   await on.locator('#easy-settings-dialog').waitFor({state:'visible',timeout:15000});
   await on.locator('#easy-settings-scroll [data-settings-open="account"]').click();

@@ -6,7 +6,7 @@
 --ink:var(--text-primary);--app-bg:var(--bg-canvas);--surface:var(--bg-surface-1);--soft:var(--bg-surface-2);--muted:var(--text-secondary);--line:var(--border-strong);--accent:var(--accent-link);--accent-hover:var(--accent-primary-active);--tint:var(--accent-soft);--danger:var(--color-danger)}
 .easy-title-row{min-width:0;gap:6px}.easy-title-row h1{;flex:none}
 .easy-header-actions{display:flex;align-items:center;justify-content:flex-end;gap:4px;min-width:0}
-.easy-settings-button,.easy-sync-summary{min-height:44px}
+.easy-sync-summary{min-height:44px}
 .easy-sync-summary{min-width:0;max-width:100%;border:0;background:transparent;color:var(--muted);padding:4px 6px;overflow-wrap:anywhere}
 .easy-sync-summary[data-state="synced"]{color:var(--color-success)}.easy-sync-summary[data-state="error"],.easy-sync-summary[data-state="offline"]{color:var(--color-warning)}
 .easy-app-settings[open]{display:grid;grid-template-rows:auto minmax(0,1fr);gap:8px;overflow:hidden;max-height:min(90dvh,760px);height:min(90dvh,760px);padding:12px}
@@ -36,7 +36,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .health-quick-nav{display:flex;justify-content:flex-start}.health-quick-nav button{padding-inline:12px}
 .journal-scroll{min-height:0;min-width:0;overflow-x:hidden}
 #journal-save-set{white-space:normal;overflow-wrap:anywhere;min-height:48px}
-@media(max-width:360px){.app{padding-inline:calc(12px + var(--safe-left)) calc(12px + var(--safe-right))}.easy-header-actions{gap:0}.easy-settings-button{padding-inline:4px}.health-date-line{flex-wrap:wrap}}
+@media(max-width:360px){.app{padding-inline:calc(12px + var(--safe-left)) calc(12px + var(--safe-right))}.easy-header-actions{gap:0}.health-date-line{flex-wrap:wrap}}
 @media(max-height:500px) and (orientation:landscape){.easy-app-settings[open]{height:90dvh;max-height:90dvh}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 /* Scheme C second batch: shared person footer and progressive disclosure. */
@@ -77,8 +77,8 @@ details>summary::after{content:"";display:inline-block;width:var(--ep-icon-detai
 details[open]>summary::after{mask-image:var(--ep-mask-chevron-down);transform:none}
 
 .health-card .health-add-food>summary{justify-content:space-between}.health-card .health-add-food>summary::after{color:inherit}
-.easy-header-actions{gap:8px}.easy-settings-button{min-height:44px;border:1px solid var(--border-subtle);background:var(--surface);border-radius:10px;padding:7px 9px;gap:6px;color:var(--ink)}
-.easy-settings-button svg{flex:none}.easy-sync-summary{padding:4px 5px}
+.easy-header-actions{gap:8px}
+.easy-sync-summary{padding:4px 5px}
 #journal-open-picker{background:var(--accent-soft);color:var(--accent-link);border:1px solid transparent}
 .plan-today-progress progress,.easy-muscle-row progress,.health-progress{appearance:none;-webkit-appearance:none;background:var(--bg-surface-3);border:0;border-radius:999px;overflow:hidden}
 .plan-today-progress progress{height:5px}
@@ -117,7 +117,7 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
 .health-quick-nav{display:block;margin-top:10px}
 .health-quick-nav button{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left;min-height:44px;background:var(--soft);border:0}
 .health-metric-action{align-content:start;gap:3px;padding:12px 4px}
-@media(max-width:360px){.easy-header-actions{gap:3px}.easy-settings-button{padding-inline:5px}.easy-pref-row{gap:6px}.plan-move-row .plan-move-tile{gap:6px}}
+@media(max-width:360px){.easy-header-actions{gap:3px}.easy-pref-row{gap:6px}.plan-move-row .plan-move-tile{gap:6px}}
 
 /* Recording context and compact controls. The dock consumes layout space. */
 .journal-backfill-warning{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;margin-bottom:8px;border:1px solid #b7791f;border-radius:8px;background:#fff1cc;color:#754000;font-size:var(--ep-action-size)}
@@ -145,7 +145,7 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
 .easy-person-list button{min-height:48px;text-align:left;overflow-wrap:anywhere;background:transparent;border:0;border-bottom:1px solid var(--ep-list-line);border-radius:0}.easy-person-list button[aria-pressed=true]::after{content:'✓';float:right}
 .easy-person-list button[aria-pressed=true]{background:var(--tint);color:var(--accent)}
 #easy-finish-recording{min-height:48px;font-weight:var(--ep-weight-bold);color:var(--accent)}
-.app[data-recording=true] .easy-header-actions #easy-sync-summary,.app[data-recording=true] .easy-header-actions #easy-open-settings{display:none}
+.app[data-recording=true] .easy-header-actions #easy-sync-summary{display:none}
 .app[data-recording=true] .journal-day-head{padding-block:2px;margin-block:0}
 .app[data-recording=true] .journal-day-head h2{display:none}
 .app[data-recording=true] .journal-plan-banner{padding:5px 8px;gap:3px}
@@ -160,8 +160,6 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
 /* 3.3.4 — fewer primary actions, preserve data and recovery paths. */
 .ep-visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important;border:0!important}
 .easy-sync-summary[data-state="synced"]{display:none!important}
-.easy-settings-button{border:0;background:transparent;min-width:44px;justify-content:center;padding:8px}
-.easy-settings-button span{display:none}
 #easy-offline-label,#journal-quick-body,.health-quick-nav[hidden],#health-activity-today[hidden],#health-copy-meals[hidden],#health-log[hidden],#health-sleep-form[hidden],#plan-insight[hidden],#plan-map-category[hidden]{display:none!important}
 #health-sleep-card>details:has(#health-sleep-form){display:none!important}
 #health-settings label[hidden]{display:none!important}
@@ -192,11 +190,7 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
 
 /* 3.3.5 — one person menu, one calendar source, compact daily information. */
 .easy-page-subtitle:empty{display:none}
-.easy-person-menu{border:0;background:transparent;color:var(--muted);min-width:44px;min-height:44px;padding:8px;display:grid;place-items:center}
-.easy-person-menu[hidden]{display:none!important}
-.easy-header-actions{gap:0}
-.easy-person-picker #easy-open-settings,.easy-person-picker [data-manage-people]{min-height:var(--ep-tap);width:100%;text-align:left;justify-content:flex-start;background:transparent;border:0;color:var(--accent-link);padding-inline:8px}
-.easy-person-picker #easy-open-settings[data-update=true]::after{content:' · 有新版本';color:var(--accent)}
+.easy-person-picker [data-manage-people]{min-height:var(--ep-tap);width:100%;text-align:left;justify-content:flex-start;background:transparent;border:0;color:var(--accent-link);padding-inline:8px}
 #health-person[hidden]{display:none!important}
 .health-metric[data-empty=true]{min-height:48px;padding-block:5px}
 

@@ -235,8 +235,7 @@
 @media(max-width:360px){.easy-week-stat{padding:7px}}
 
 .easy-title-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.easy-settings-button{min-height:40px;border:1px solid var(--line);border-radius:9px;padding:5px 9px;background:var(--surface);color:var(--ink);font:inherit;font-size:var(--ep-section-size);white-space:nowrap}
-.easy-settings-button span{font-size:var(--ep-meta-size)}.easy-app-settings{max-width:min(34rem,calc(100% - 22px));max-height:min(85dvh,760px);overflow:auto;color:var(--ink);background:var(--surface);border:1px solid var(--line)}
+.easy-app-settings{max-width:min(34rem,calc(100% - 22px));max-height:min(85dvh,760px);overflow:auto;color:var(--ink);background:var(--surface);border:1px solid var(--line)}
 .easy-app-settings .journal-card{margin-top:10px;padding:12px}.easy-app-settings h3{margin:0 0 8px}.easy-app-settings p{margin:8px 0}.easy-app-settings select{min-height:44px;max-width:100%;margin:8px 0;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
 .easy-app-settings textarea{width:100%;min-width:0;margin-top:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
 
@@ -245,7 +244,6 @@
 .easy-report-filters select,.easy-report-filters input{min-width:0;max-width:100%;min-height:44px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;color:var(--ink);background:var(--surface)}
 #journal-report-custom:not([hidden]){flex:1 1 100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #journal-report-custom label{display:grid;gap:3px;min-width:0}
-.easy-settings-button[data-update="true"]::after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#de9a32;margin-left:4px;vertical-align:middle}
 .easy-muscle-row{grid-template-columns:76px minmax(0,1fr) 44px}
 
 /* 2.2: a restrained, phone-first design system. */
@@ -256,7 +254,6 @@
 .header{gap:7px;padding-top:6px}
 
 .easy-title-row{min-height:42px}
-.easy-settings-button{display:flex;align-items:center;gap:5px;border:0;background:transparent;color:var(--muted);padding:6px 8px}
 .view-switch{padding:2px 0 5px;gap:2px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent}
 .view-switch button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:48px;;border:0;border-radius:10px;color:var(--muted);background:transparent;padding:3px}
 

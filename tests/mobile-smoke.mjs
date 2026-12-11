@@ -40,8 +40,8 @@ try{
  assert.equal(await page.locator('h1').textContent(),'训练');
  assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
  assert.equal(await page.locator('.view-switch button').count(),3);
- assert.equal(await el('easy-open-settings').isVisible(),false);
- assert.equal(await el('easy-person-menu').isVisible(),true);
+ assert.equal(await el('easy-open-settings').isVisible(),true);
+ assert.equal(await page.locator('#easy-person-menu').count(),0);
  assert.equal(await el('easy-page-subtitle').textContent(),await page.evaluate(()=>{const plans=window.GymPlans,d=plans.localDate();return plans.shortDate(d)+' · '+plans.dayNames[plans.weekdayNumber(d)];}));
  // 3.9: settings is one grouped list; every panel lives on exactly one secondary page.
  await openSettings(page);

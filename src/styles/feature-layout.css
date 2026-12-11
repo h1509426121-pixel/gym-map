@@ -118,7 +118,6 @@ html,body,.app,.header{background:var(--bg-canvas)}
 .app{gap:12px}.header{gap:10px;padding-top:10px}.easy-title-row{min-height:64px}
 .easy-page-subtitle{color:var(--text-secondary)}
 .easy-person-avatar{border:0;border-radius:999px;background:var(--surface);color:var(--accent-link);box-shadow:var(--ep-shadow-card);padding-inline:14px;font-weight:var(--ep-weight-semibold)}
-.easy-person-menu{border-radius:999px;color:var(--text-secondary)}
 .easy-training-tabs,.journal-tabs,.journal-type-switch,.measure-mode-switch:not([hidden]){padding:3px;border:0;border-radius:var(--ep-action-radius);background:var(--bg-surface-2)}
 .easy-training-tabs button,.journal-tabs button,.journal-type-switch button,.measure-mode-switch button{border-radius:10px;color:var(--text-secondary)}
 .easy-training-tabs button[aria-pressed=true],.journal-tabs button[aria-pressed=true],.journal-type-switch button[aria-pressed=true],.measure-mode-switch button[aria-pressed=true]{border:0;background:var(--control-selected);color:var(--ink);box-shadow:var(--ep-shadow-nav);font-weight:var(--ep-weight-semibold)}
