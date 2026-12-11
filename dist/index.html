@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.11.0">
+  <meta name="easy-pro-version" content="3.11.2">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -5762,6 +5762,15 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     const accountCacheKey = owner => window.EasyAccountScope.keyFor(owner, 'easypro_health_device_snapshot_v1');
     let healthData = emptyHealth();
     let healthState = 'unauthorized', cachedAt = null, lastRead = 0;
+    // A failed read must not silence the next attempt: the success clock and the
+    // attempt clock are separate, and a transient failure schedules a bounded retry.
+    let lastAttempt = 0, readFailures = 0, retryTimer = null, showAllDeviceHistory = false;
+    const retryDelay = () => Math.min(300000, 15000 * 2 ** Math.max(0, readFailures - 1));
+    function clearRetry(){ if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; } }
+    function scheduleRetry(){
+      if (retryTimer || navigator.onLine === false || !context) return;
+      retryTimer = setTimeout(() => { retryTimer = null; if (context && navigator.onLine !== false) void refreshDeviceHealth(); }, retryDelay());
+    }
     let context = null, request = null, grant = null, expiryTimer = null;
     let legacy = null, legacyExpired = false, publishedStatus = '';
     let healthChartObserver = null;
@@ -5836,6 +5845,9 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
           source: knownSource(text(record?.source)),
           sourceRecordId: text(record?.source_record_id),
           device: text(record?.device),
+          deviceId: text(record?.device_id),
+          recordedTimezone: text(record?.recorded_timezone),
+          units: record?.units && typeof record.units === 'object' && !Array.isArray(record.units) ? record.units : null,
           timePrecision: text(record?.time_precision),
           updatedAt: text(record?.updated_at),
           weight: num(record?.weight_kg),
@@ -5912,6 +5924,16 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
         return normalizeHealthPayload(data);
     }
 
+    const HEALTH_WINDOW_DAYS = 90;
+    // An older collector endpoint may refuse the wider window; the previous
+    // window is then used instead of failing the whole read.
+    async function legacyRead(signal){
+      try { return await callHealthRead(legacy.password, HEALTH_WINDOW_DAYS - 1, 200, signal); }
+      catch (error) {
+        if (!/日期参数无效|INVALID_ARGUMENTS/.test(String(error?.message ?? ''))) throw error;
+        return callHealthRead(legacy.password, 30, 60, signal);
+      }
+    }
     // The authenticated account and its server-confirmed training profile are
     // independent of the owner of the historical Xiaomi rows.
     function healthContext() {
@@ -5965,7 +5987,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       const account = accountCurrent();
       if (grant && (grant.context.owner !== account?.owner || grant.context.epoch !== account.epoch)) clearGrant();
       context = next;
-      lastRead = 0;
+      lastRead = 0; lastAttempt = 0; readFailures = 0; clearRetry();
       healthData = emptyHealth();cachedAt = null;
       healthState = next ? 'idle' : 'unauthorized';
       if (next?.kind === 'legacy' || navigator.onLine === false) readDeviceCache();
@@ -6027,9 +6049,19 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       if (!list) return;
       list.replaceChildren();
       const sourceText = record => (record.source ? (healthSourceLabels[record.source] ?? record.source) : '来源未知');
+      // The recorded zone is part of the measurement, so it is shown when the server returns it.
+      const zoneText = record => (record.recordedTimezone ? ' · 记录时区 ' + record.recordedTimezone : '');
+      const moreButton = (total, shown, label) => {
+        if (total <= shown && !showAllDeviceHistory) return;
+        const more = node('button', 'journal-quiet', showAllDeviceHistory ? '收起' : '显示全部 ' + total + ' 条' + label);
+        more.type = 'button';
+        more.addEventListener('click', () => { showAllDeviceHistory = !showAllDeviceHistory; renderDeviceHistory(); });
+        list.append(more);
+      };
       if (healthData.body.length) {
         list.append(node('h4', 'measure-device-history-title', '体成分'));
-        for (const record of healthData.body.slice(0, 10)) {
+        const rows = showAllDeviceHistory ? healthData.body : healthData.body.slice(0, 10);
+        for (const record of rows) {
           const values = [
             record.weight == null ? null : '体重 ' + record.weight + ' kg',
             record.bodyFatPct == null ? null : '体脂 ' + record.bodyFatPct + '%',
@@ -6039,13 +6071,15 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
             record.bmi == null ? null : 'BMI ' + record.bmi,
             record.visceralFat == null ? null : '内脏脂肪 ' + record.visceralFat + ' 级',
           ].filter(Boolean);
-          const device = record.device ? ' · 设备 ' + record.device : '';
-          list.append(node('div', 'measure-device-row', healthRecordedTimeLabel(record.measuredAt) + ' · ' + sourceText(record) + device + ' · ' + (values.length ? values.join(' · ') : '无数值')));
+          const device = record.device ? ' · 设备 ' + record.device + (record.deviceId ? '（' + record.deviceId + '）' : '') : (record.deviceId ? ' · 设备 ' + record.deviceId : '');
+          list.append(node('div', 'measure-device-row', healthRecordedTimeLabel(record.measuredAt) + ' · ' + sourceText(record) + device + zoneText(record) + ' · ' + (values.length ? values.join(' · ') : '无数值')));
         }
+        moreButton(healthData.body.length, 10, '体成分');
       }
       if (healthData.daily.length) {
         list.append(node('h4', 'measure-device-history-title', '睡眠与心率'));
-        for (const record of healthData.daily.slice(0, 7)) {
+        const dailyRows = showAllDeviceHistory ? healthData.daily : healthData.daily.slice(0, 7);
+        for (const record of dailyRows) {
           const values = [
             '睡眠 ' + healthSleepText(record.sleepMin),
             '深睡 ' + (record.sleepDeepMin == null ? '—' : record.sleepDeepMin + ' 分钟'),
@@ -6056,8 +6090,9 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
             '静息 ' + (record.restingHr == null ? '—' : record.restingHr + ' bpm'),
             record.steps == null ? null : '步数 ' + record.steps,
           ].filter(Boolean);
-          list.append(node('div', 'measure-device-row', dateLabel(record.date) + ' · ' + sourceText(record) + ' · ' + values.join(' · ')));
+          list.append(node('div', 'measure-device-row', dateLabel(record.date) + ' · ' + sourceText(record) + zoneText(record) + ' · ' + values.join(' · ')));
         }
+        moreButton(healthData.daily.length, 7, '睡眠与心率');
       }
       if (!healthData.body.length && !healthData.daily.length) {
         list.append(node('p', 'journal-empty', '暂无设备记录。手动记录不受影响。'));
@@ -6189,16 +6224,19 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       const pending = {controller};
       request = pending;
       const current = () => request === pending && sameContext(start,healthContext());
-      const timer = setTimeout(() => controller.abort(),12000);
+      const timer = setTimeout(() => controller.abort(),20000);
       const aborted = new Promise((_,reject) => controller.signal.addEventListener('abort',() => reject(controller.signal.reason),{once:true}));
       healthState = 'loading';
       syncOverview(false);
+      let succeeded = false, retryable = true;
       try {
+        // The imported history is 90 days; reading less would hide most of it.
         const read = start.kind === 'account'
-          ? window.EasyAccountAccess.readHealth({p_from:healthDateString(29),p_to:healthDateString(),p_limit:500},controller.signal)
-          : callHealthRead(legacy.password,30,60,controller.signal);
+          ? window.EasyAccountAccess.readHealth({p_from:healthDateString(HEALTH_WINDOW_DAYS-1),p_to:healthDateString(),p_limit:500},controller.signal)
+          : legacyRead(controller.signal);
         const next = await Promise.race([aborted,read]);
         if (!current()) return;
+        succeeded = true;
         if (start.kind === 'account') {
           applyAccountRead(start,next);
         } else {
@@ -6209,6 +6247,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
         }
       } catch (error) {
         if (!current()) return;
+        if (error?.code === 'SESSION_REQUIRED' || error?.code === 'SESSION_CHANGED' || error?.code === 'OWNER_MISMATCH') retryable = false;
         if (error?.code === 'SESSION_REQUIRED' || error?.code === 'SESSION_CHANGED') {
           if (start.kind === 'legacy') legacyExpired = true;
           if (matchesGrant(start)) {
@@ -6228,7 +6267,11 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
         clearTimeout(timer);
         if (current()) {
           request = null;
-          lastRead = Date.now();
+          if (succeeded) { lastRead = Date.now(); readFailures = 0; clearRetry(); }
+          else {
+            lastAttempt = Date.now();
+            if (retryable) { readFailures = Math.min(readFailures + 1, 6); scheduleRetry(); }
+          }
           syncOverview(false);
         }
       }
@@ -6581,7 +6624,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       syncOverview();
     });
     window.addEventListener('online', () => {
-      lastRead = 0;
+      lastRead = 0; lastAttempt = 0; readFailures = 0; clearRetry();
       syncOverview();
     });
     window.addEventListener('offline', () => {
@@ -6656,7 +6699,9 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       if(heart)metric(sleepBox,'静息心率 · '+dateLabel(heart.date),window.EasyPresentation.quantity(heart.restingHr,'bpm'));
       sleepBox.hidden=!sleep&&!heart;
       renderDevice();
-      if(refresh && context && (!lastRead || Date.now()-lastRead>300000)) void refreshDeviceHealth();
+      const due=!lastRead||Date.now()-lastRead>300000;
+      const retryDue=readFailures>0&&Date.now()-lastAttempt>retryDelay();
+      if(refresh && context && (due||retryDue)) void refreshDeviceHealth();
     }
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncOverview();});
     return {syncOverview,deviceStatus,openQuick,openPreferred:()=>setMeasurementMode('device'),render, setDay: selectDay, captureDate:()=>draftDay, hasDrafts: () => dirty || saving || Boolean(deleteDay), writing: () => saving };
