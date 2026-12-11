@@ -85,6 +85,24 @@ async function settle(page){
   await page.waitForFunction(()=>!!navigator.serviceWorker.controller,null,{timeout:60000});
   await page.waitForFunction(async()=>{try{const c=await caches.open('easy-pro-recovery-v1');const r=await c.match(new URL('_ep-state',location.href).href);return !!(await r?.json())?.good;}catch{return false;}},null,{timeout:60000});
 }
+// A launch is only finished once the page cleaned its update parameters and the worker confirmed
+// the shell. Both are observable states, so neither is read while the new page is still booting.
+const shellConfirmed=async v=>{try{const c=await caches.open('easy-pro-recovery-v1');const r=await c.match(new URL('_ep-state',location.href).href);return (await r?.json())?.good===v;}catch{return false;}};
+async function until(page,fn,arg,message,timeout=120000){
+  const ok=await page.waitForFunction(fn,arg,{timeout}).then(()=>true,()=>false);
+  assert.ok(ok,message);
+}
+// The client ignores an automatic check while one is in flight and throttles the rest to one per
+// second, so a single focus event can be dropped. Re-arm it until the state it produces is
+// observable instead of assuming the first event was accepted.
+async function rearmFocus(page,predicate,arg,message,timeout=120000,window=3000){
+  const deadline=Date.now()+timeout;
+  while(Date.now()<deadline){
+    await page.evaluate(()=>window.dispatchEvent(new Event('focus'))).catch(()=>{});
+    if(await page.waitForFunction(predicate,arg,{timeout:window}).then(()=>true,()=>false))return;
+  }
+  assert.fail(message);
+}
 async function checkData(page){
   return page.evaluate(()=>{const out={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k)out[k]=localStorage.getItem(k);}return out;});
 }
@@ -116,13 +134,18 @@ async function upgrade(fromSha,label){
   await page.goto(origin+'/',{timeout:120000});
   await settle(page);
   assert.equal(await version(page),old.version,label+' must start on its own release');
+  await quiesce(page);
   const before=await checkData(page);
   served=join(root,'current');
-  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
-  await page.waitForFunction(v=>document.querySelector('meta[name="easy-pro-version"]')?.content===v,currentVersion,{timeout:120000});
+  await rearmFocus(page,v=>document.querySelector('meta[name="easy-pro-version"]')?.content===v,currentVersion,'the client never reached '+currentVersion);
+  // The version meta sits in the head, while the launch parameters are cleaned by the app itself
+  // while it boots, so the finished boot is the observable that must precede reading the address.
+  await until(page,()=>window.EasyBoot?.readyState===true,null,'the new release must finish its own boot');
   assert.equal(new URL(page.url()).search,'','update parameters must not survive a resolved launch');
+  await until(page,shellConfirmed,currentVersion,'the new version must become the confirmed stable one');
   const state=await swState(page);
   assert.equal(state.good,currentVersion,'the new version must become the confirmed stable one');
+  await quiesce(page);
   assertData(before,await checkData(page),label);
   assert.deepEqual(errors,[],'no script error during '+label+' upgrade');
   assertIsolated(external,label);
@@ -132,9 +155,11 @@ async function upgrade(fromSha,label){
   if(process.env.EP_UPDATE_ENGINE==='webkit'){console.log('WebKit: second launch and offline start not verified in this harness (reproduces on unmodified 3.9.2).');await context.close();return;}
   const second=await context.newPage();
   await second.goto(origin+'/',{timeout:120000});
+  await until(second,shellConfirmed,currentVersion,'a second launch must stay on the confirmed release');
   assert.equal(await version(second),currentVersion);
   await context.setOffline(true);
   await second.goto(origin+'/',{timeout:120000});
+  await until(second,shellConfirmed,currentVersion,'the cached shell must still start offline');
   assert.equal(await version(second),currentVersion,'cached shell must still start offline');
   await context.setOffline(false);
   await second.close();
@@ -148,6 +173,7 @@ async function manual(){
   const {context,page,errors,external}=await newClient();
   await page.goto(origin+'/',{timeout:120000});
   await settle(page);
+  await quiesce(page);
   const before=await checkData(page);
   served=join(root,'current');
   await openSettingsPage(page,'about');
@@ -157,6 +183,8 @@ async function manual(){
   await page.locator('.ep-question-dialog[open]').waitFor({state:'visible',timeout:20000});
   await confirmQuestion(page);
   await page.waitForFunction(v=>document.querySelector('meta[name="easy-pro-version"]')?.content===v,currentVersion,{timeout:120000});
+  await until(page,shellConfirmed,currentVersion,'a manual update must become the confirmed stable one');
+  await quiesce(page);
   assertData(before,await checkData(page),'manual');
   assert.deepEqual(errors,[]);
   assertIsolated(external,'manual');
@@ -177,17 +205,19 @@ async function mismatch(){
   await quiesce(page);
   const before=await checkData(page);
   served=broken;
-  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
-  await page.waitForFunction(()=>document.querySelector('#easy-version-status')?.textContent.length>0,null,{timeout:60000});
-  await page.waitForTimeout(8000);
+  // The running client reports the refused release itself. Waiting for that report replaces a fixed
+  // pause that both missed a slow refusal and let extra retries pile up before the recovery below.
+  await rearmFocus(page,()=>/未完成/.test(document.querySelector('#easy-version-status')?.textContent||''),null,'the mismatched release must be refused by the running client');
+  await until(page,()=>window.EasyBoot?.readyState===true,null,'the refused attempt must leave a booted page');
   assert.equal(await version(page),old.version,'a manifest/HTML mismatch must keep a working old page');
   assert.equal(new URL(page.url()).search,'','a resolved attempt must not leave update parameters behind');
   assert.ok(navigations.filter(s=>s.includes('epv')).length<=1,'a failed attempt must not loop');
+  await quiesce(page);
   assertData(before,await checkData(page),'mismatch');
   assertIsolated(external,'mismatch');
   served=join(root,'current');
-  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
-  await page.waitForFunction(v=>document.querySelector('meta[name="easy-pro-version"]')?.content===v,currentVersion,{timeout:120000});
+  await rearmFocus(page,v=>document.querySelector('meta[name="easy-pro-version"]')?.content===v,currentVersion,'the client never recovered to '+currentVersion);
+  await until(page,shellConfirmed,currentVersion,'the recovered version must become the confirmed stable one');
   assert.deepEqual(errors,[]);
   await context.close();
   console.log('Rollout mismatch passed: old page kept, then recovered to',currentVersion);
@@ -200,11 +230,13 @@ async function downgrade(){
   await page.goto(origin+'/',{timeout:120000});
   await settle(page);
   served=old.dir;
-  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
-  await page.waitForTimeout(6000);
+  // The client records the online version it checked and closes the offer for an older one; that
+  // recorded check is the observable end of the attempt instead of a fixed pause.
+  await rearmFocus(page,v=>{try{const s=JSON.parse(localStorage.getItem('easy-pro-update-state-v1')||'null');return s?.online===v&&s?.phase==='idle';}catch{return false;}},old.version,'the client never completed a version check against the older release');
   assert.equal(await version(page),currentVersion,'an older online version must never replace the running one');
   assert.notEqual(await page.locator('#easy-open-settings').getAttribute('data-update'),'true','a lower version is not an update');
   await page.goto(origin+'/',{timeout:120000});
+  await until(page,shellConfirmed,currentVersion,'a start against an older online release must keep the confirmed shell');
   assert.equal(await version(page),currentVersion);
   assert.deepEqual(errors,[]);
   assertIsolated(external,'downgrade');
@@ -220,9 +252,11 @@ async function slowLink(){
   await page.goto(origin+'/',{timeout:180000});
   await page.waitForFunction(()=>window.EasyBoot?.readyState===true,null,{timeout:120000});
   const bootMs=await page.evaluate(()=>window.EasyBoot?.ms??0);
+  // The worker confirmation ends the start, so the rollback and overlay checks run against a start
+  // that can no longer replace itself instead of against a boot that is still settling.
+  await settle(page);
   assert.equal(await page.evaluate(()=>document.body.innerText.includes('核心页面未完成启动')),false,'a slow download must not raise the safe-mode overlay');
   assert.equal(navigations.filter(s=>s.includes('eprecover')).length,0,'a slow download must not trigger a rollback');
-  await settle(page);
   throttle=0;
   assert.deepEqual(errors,[]);
   assertIsolated(external,'slow');

@@ -15,7 +15,7 @@ concurrency:
 jobs:
   regression:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -27,6 +27,8 @@ jobs:
       - name: Check exact tested PR tree on main
         id: proof
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        # A proof that cannot be established must degrade to the full regression, never to a skip.
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 ops/pr_regression_proof.py
@@ -50,12 +52,14 @@ jobs:
           git diff --exit-code -- dist docs/icon-reference.html
           python3 ops/pages_release.py receipt dist "$GITHUB_SHA" "$GITHUB_RUN_ID" "$RUNNER_TEMP/pages-receipt.json"
       - name: Unit regression
-        if: steps.proof.outputs.reuse != 'true'
         run: node --test tests/*.test.mjs
       - name: Check test code for undefined variables
-        if: steps.proof.outputs.reuse != 'true'
         timeout-minutes: 1
         run: ./node_modules/.bin/eslint --config ops/test-eslint.config.mjs 'tests/*.mjs'
+      - name: Xiaomi health bridge matching
+        if: steps.proof.outputs.reuse != 'true'
+        timeout-minutes: 1
+        run: python3 -m unittest discover -s tests -p 'test_xiaomi_bridge_matching.py'
       - name: Verify release metadata and workflow configuration
         if: steps.proof.outputs.reuse != 'true'
         run: |
@@ -127,6 +131,21 @@ jobs:
           mkdir -p test-artifacts
           node tests/isolated/account-entry.browser.mjs | tee test-artifacts/account-entry.log
           node tests/isolated/account-e2e.browser.mjs | tee test-artifacts/account-e2e.log
+      - name: Cross-version automatic update from historical releases
+        if: steps.proof.outputs.reuse != 'true'
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          mkdir -p test-artifacts
+          node tests/update-cross-version.mjs | tee test-artifacts/update-cross-version.log
+      - name: Isolated sync scenarios and device provenance
+        if: steps.proof.outputs.reuse != 'true'
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          mkdir -p test-artifacts
+          node tests/isolated/sync-scenarios.browser.mjs | tee test-artifacts/sync-scenarios.log
+          node tests/isolated/health-provenance.browser.mjs | tee test-artifacts/health-provenance.log
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always() && steps.browser_setup.outcome == 'success'
         with:
