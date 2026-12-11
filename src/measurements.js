@@ -13,8 +13,8 @@
   function mount({ element, person, canRecord, localDate, dateLabel, drawChart, readAll, writeEntry }) {
     const reg = window.GymRecordCore?.storageRegistry;
     const measureStorageKey = reg?.measurements || storageKey;
-    const coreFields = fields.filter(field => field.key === 'weight' || field.key === 'bodyFat');
-    const extraFields = fields.filter(field => field.key !== 'weight' && field.key !== 'bodyFat');
+    const coreFields = fields.filter(field => field.group === 'body');
+    const extraFields = fields.filter(field => field.group === 'girth');
     const fieldHtml = field => `
       <div class="journal-field">
         <label for="measure-${field.key}">${field.label}（${field.unit}）</label>
@@ -130,6 +130,12 @@
     get('back-data').addEventListener('click',()=>window.GymJournal?.openPane?.('history'));
     const form = get('form');
     const date = get('date');
+    const quick = get('quick');
+    const entry = form.closest('.measure-entry');
+    const entryHead = entry.querySelector('.journal-card-head');
+    const entrySlot = document.createComment('measurement entry');
+    entry.before(entrySlot);
+    const quickButton = document.getElementById('ep-body-record');
     const fieldsById = new Map(fields.map(field => [field.key, get(field.key)]));
     const healthConfig = Object.freeze({
       supabaseUrl: 'https://imamiqvdqyhhxbzabnao.supabase.co',
@@ -493,13 +499,46 @@
     let deleteDay = '';
     let saving = false;
     const draftStorage=reg?.measureDrafts||'easy-pro-measure-drafts-v1';
-    let draftDay='';
-    const drafts=new Map();
-    try{const rows=JSON.parse(localStorage.getItem(scoped(draftStorage))||'[]');if(Array.isArray(rows))for(const row of rows)if(Array.isArray(row)&&row.length===2&&typeof row[0]==='string'&&row[1]&&typeof row[1]==='object')drafts.set(row[0],row[1]);}catch{}
+    let draftDay='', draftKey, quickOwner;
+    let drafts=new Map();
+    function loadDraftScope() {
+      const key=scoped(draftStorage);
+      if (key===draftKey) return;
+      draftKey=key;
+      currentProfile='';
+      drafts=new Map();
+      try { drafts=window.GymRecordCore.readDraftRows(JSON.parse(localStorage.getItem(key)||'[]')); } catch {}
+    }
     const draftId=(id=currentProfile,day=draftDay)=>JSON.stringify([id,day]);
     function persistDrafts(){try{localStorage.setItem(scoped(draftStorage),JSON.stringify([...drafts]));}catch{window.dispatchEvent(new Event('easy-storage-warning'));message('身体草稿暂存在当前页面，无法写入本机。',true);}}
     function clearDraft(id,day){if(drafts.delete(draftId(id,day)))persistDrafts();}
     function rememberDraft(){if(!currentProfile||!draftDay)return;drafts.set(draftId(),{baseline,values:Object.fromEntries([...fieldsById].map(([k,v])=>[k,v.value]))});persistDrafts();}
+    function closeQuick() {
+      if (quick.open) quick.close();
+      entrySlot.after(entry);
+      entryHead.hidden=false;
+      quickOwner=null;
+    }
+    quick.requestCloseSafely=()=>{if(!saving)closeQuick();};
+    quick.addEventListener('cancel',event=>{event.preventDefault();quick.requestCloseSafely();});
+    quick.addEventListener('close',()=>{if(!quick.open)closeQuick();});
+    get('quick-close').addEventListener('click',quick.requestCloseSafely);
+    function openQuick() {
+      if (quick.open || saving || !canRecord()) return;
+      loadDraftScope();
+      const profile=person();
+      currentProfile=profile.id;
+      metric=readSavedMetric(profile.id);
+      selectDay(localDate());
+      quickOwner={profile:profile.id,epoch:window.EasyAccountScope?.epoch};
+      get('quick-person').textContent=profile.name;
+      entryHead.hidden=true;
+      get('start').hidden=true;
+      form.hidden=false;
+      quick.append(entry);
+      quick.showModal();
+      window.EasyViewport.schedule();
+    }
 
     function node(tag, className, text) {
       const item = document.createElement(tag);
@@ -580,6 +619,9 @@
     async function write(day, values, expected) {
       if (saving || !currentProfile || !canRecord()) return;
       const profileId = currentProfile;
+      const epoch=window.EasyAccountScope?.epoch;
+      const stillCurrent=()=>person()?.id===profileId&&window.EasyAccountScope?.epoch===epoch;
+      const startedQuick=quickOwner;
       saving = true;
       get('save').disabled = true;
       try {
@@ -588,20 +630,24 @@
           if (!ok) return;
         } else {
           const update = () => {
-            if (person()?.id !== profileId || !canRecord()) throw new Error('训练人已切换，请核对后重试。');
+            if (!stillCurrent() || !canRecord()) throw new Error('训练人已切换，请核对后重试。');
             updateRecords(read(), profileId, day, values, expected);
           };
           if (navigator.locks?.request) await navigator.locks.request(measureStorageKey, update);
           else update();
         }
+        if (!stillCurrent()) return;
         if(values)clearDraft(profileId,day);
         if (currentProfile === profileId && draftDay===day) {
           selectDay(day);
           render();
-          message(values ? '已保存' : '已删除');
+          if (startedQuick && startedQuick===quickOwner) {
+            closeQuick();
+            syncOverview(false);
+          } else message(values ? '已保存' : '已删除');
         }
       } catch (error) {
-        message(error instanceof DOMException ? '保存失败，请检查浏览器存储设置。' : error.message, true);
+        if (stillCurrent()) message(error instanceof DOMException ? '保存失败，请检查浏览器存储设置。' : error.message, true);
       } finally {
         saving = false;
         get('save').disabled = !canRecord();
@@ -614,6 +660,7 @@
     }
 
     function render() {
+      loadDraftScope();
       if (element.hidden) return;
       const profile = person();
       const profileId = profile?.id ?? '';
@@ -704,7 +751,7 @@
         const input = fieldsById.get(field.key);
         const text = input.value.trim();
         if (!text) {
-          values[field.key] = null;
+          values[field.key] = valueFor(baseline,field.key);
           continue;
         }
         const parsed = Number(text);
@@ -854,37 +901,56 @@
         } catch {}
       }
     });
-    function drawOverviewTrend(useManual,allowed){
-      const canvas=document.getElementById('ep-body-trend');if(!canvas)return;let points=[];
-      try{const rows=useManual?read().filter(x=>x.profileId===actor()).map(x=>({date:x.day,weight:x.weight})):allowed?healthData.body.map(x=>({date:x.measuredAt,weight:x.weight})):[];const cutoff=Date.now()-31*86400000;points=rows.map(x=>({t:Date.parse(x.date),w:x.weight})).filter(x=>Number.isFinite(x.t)&&x.t>=cutoff&&Number.isFinite(x.w)).sort((a,b)=>a.t-b.t).slice(-30);}catch{}
+    function drawOverviewTrend(rows,source){
+      const canvas=document.getElementById('ep-body-trend');if(!canvas)return;
+      const cutoff=Date.now()-31*86400000;
+      const points=rows.map(row=>({t:Date.parse(source==='manual'?row.day:row.measuredAt),w:GymRecordCore.bodyMetricValue(row.weight)}))
+        .filter(point=>point.t>=cutoff&&point.w!==null).sort((a,b)=>a.t-b.t).slice(-30);
       const ctx=canvas.getContext('2d');canvas.hidden=points.length<2;if(!ctx)return;ctx.clearRect(0,0,canvas.width,canvas.height);if(canvas.hidden||!canvas.getClientRects().length)return;
       const width=Math.max(120,canvas.clientWidth),height=52,ratio=Math.min(3,window.devicePixelRatio||1);canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);
       const lo=Math.min(...points.map(x=>x.w)),hi=Math.max(...points.map(x=>x.w)),span=Math.max(1,hi-lo),start=points[0].t,end=points.at(-1).t;ctx.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--accent-link').trim();ctx.lineWidth=1.8;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();points.forEach((p,i)=>{const x=4+(width-8)*(end===start?i/Math.max(1,points.length-1):(p.t-start)/(end-start)),y=height/2+(hi+lo-2*p.w)/2/span*(height-12);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);});ctx.stroke();
     }
     function syncOverview(refresh=true){
+      loadDraftScope();
+      if(quickOwner&&(quickOwner.profile!==person()?.id||quickOwner.epoch!==window.EasyAccountScope?.epoch||!canRecord()))closeQuick();
+      quickButton.hidden=!canRecord();
       const bodyBox=document.getElementById('ep-body-metrics'),sleepBox=document.getElementById('ep-body-health-metrics'),source=document.getElementById('ep-body-source');if(!bodyBox||!sleepBox)return;
-      const allowed=authorized(),device=allowed?healthData.body[0]:null;
-      let manual=null;try{manual=actor()?read().filter(x=>x.profileId===actor()&&(x.weight!=null||x.bodyFat!=null||x.skeletalMuscle!=null)).sort((a,b)=>b.day.localeCompare(a.day))[0]:null;}catch{}
-      const manualNewer=manual&&(!device||manual.day>String(device.measuredAt).slice(0,10)),body=manualNewer?manual:device;
+      const allowed=authorized(),profileId=actor(),device=allowed?healthData.body:[];
+      let manual=[];
+      try{if(profileId)manual=read().filter(row=>row.profileId===profileId&&GymRecordCore.validDate(row.day));}catch{}
+      const latest=GymRecordCore.latestBodyMetrics(manual,device,profileId,localDate);
       bodyBox.replaceChildren();sleepBox.replaceChildren();
-      const metric=(box,label,value,unit)=>{if(value==null)return;const item=node('div','ep-data-metric');item.append(node('span','journal-history-meta',label),node('strong',null,String(value)+(unit?' '+unit:'')));box.append(item);};
-      if(body){
-        metric(bodyBox,'体重',body.weight,'kg');
-        metric(bodyBox,'体脂率',manualNewer?body.bodyFat:body.bodyFatPct,'%');
-        metric(bodyBox,'骨骼肌量',body.skeletalMuscle,'kg');
-        if(!manualNewer){metric(bodyBox,'肌肉量',body.muscleMass,'kg');metric(bodyBox,'脂肪量',body.fatMass,'kg');}
+      const metric=(box,label,value,detail)=>{
+        const item=node('div','ep-data-metric');
+        item.append(node('span','journal-history-meta',label),node('strong',null,value));
+        if(detail)item.append(node('small','journal-history-meta',detail));
+        box.append(item);
+      };
+      const bodyFields=[...fields,{key:'muscleMass',label:'肌肉量',unit:'kg'},{key:'fatMass',label:'脂肪量',unit:'kg'}];
+      for(const {key,label,unit,group} of bodyFields){
+        const hit=latest[key];
+        if(!hit&&group!=='body')continue;
+        const detail=hit?.source==='device'?'小米体脂秤 · '+healthTimeLabel(hit.measuredAt):
+          hit?'手动记录 · '+dateLabel(hit.day):'';
+        metric(bodyBox,label,hit?window.EasyPresentation.quantity(hit.value,unit):'未记录',detail);
       }
-      drawOverviewTrend(manualNewer,allowed);
-      source.textContent=body?(manualNewer?'手动记录 · '+dateLabel(body.day):'小米体脂秤 · '+healthTimeLabel(body.measuredAt)+(navigator.onLine===false?' · 离线缓存':healthFeedback.includes('失败')?' · 上次缓存':'')):'暂无身体记录';
-      if(allowed&&healthData.lastSyncAt)source.textContent+=' · 更新 '+healthTimeLabel(healthData.lastSyncAt);
+      const weightSource=latest.weight?.source;
+      drawOverviewTrend(weightSource==='manual'?manual:weightSource==='device'?device:[],weightSource);
       const sleep=allowed?healthData.daily.find(x=>x.sleepMin>0):null,heart=allowed?healthData.daily.find(x=>x.restingHr!=null):null;
-      if(sleep)metric(sleepBox,'睡眠 · '+dateLabel(sleep.date),healthSleepText(sleep.sleepMin),'');if(heart)metric(sleepBox,'静息心率 · '+dateLabel(heart.date),heart.restingHr,'bpm');
+      const showDevice=sleep||heart||Object.values(latest).some(hit=>hit.source==='device');
+      source.textContent=showDevice?[
+        navigator.onLine===false?'离线缓存':healthFeedback.includes('失败')?'上次缓存':'',
+        healthData.lastSyncAt?'更新 '+healthTimeLabel(healthData.lastSyncAt):'',
+      ].filter(Boolean).join(' · '):'';
+      source.hidden=!source.textContent;
+      if(sleep)metric(sleepBox,'睡眠 · '+dateLabel(sleep.date),healthSleepText(sleep.sleepMin));
+      if(heart)metric(sleepBox,'静息心率 · '+dateLabel(heart.date),window.EasyPresentation.quantity(heart.restingHr,'bpm'));
       sleepBox.hidden=!sleep&&!heart;
       renderDevice();if(refresh&&allowed&&Date.now()-lastRead>300000&&!healthLoading)void refreshDeviceHealth();
     }
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncOverview();});
     setMeasurementMode(authorized()?'device':'manual');
-    return {syncOverview,openPreferred:()=>setMeasurementMode(authorized()?'device':'manual'),render, setDay: selectDay, captureDate:()=>draftDay, hasDrafts: () => dirty || saving || Boolean(deleteDay), writing: () => saving };
+    return {syncOverview,openQuick,openPreferred:()=>setMeasurementMode(authorized()?'device':'manual'),render, setDay: selectDay, captureDate:()=>draftDay, hasDrafts: () => dirty || saving || Boolean(deleteDay), writing: () => saving };
   }
 
   window.GymMeasurements = { mount, fields };

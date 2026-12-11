@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import {choosePerson,expand} from './ui-driver.mjs';
+
+// Called by mobile-smoke after the #100 flow has saved today's weight and
+// body fat and yesterday's weight for fixture-a.
+export async function checkBodyMetrics(page,context,previous){
+  const el=id=>page.locator('#'+id);
+  const quick=el('measure-quick');
+  const open=async()=>{
+    await el('ep-body-record').click();
+    await quick.waitFor({state:'visible'});
+  };
+  const save=async()=>{
+    await el('measure-save').click();
+    await quick.waitFor({state:'hidden'});
+  };
+  const metric=label=>el('ep-body-metrics').locator('.ep-data-metric')
+    .filter({has:page.getByText(label,{exact:true})});
+  const bodyRow=day=>page.evaluate(date=>JSON.parse(localStorage.getItem('gym-map-training-v1'))
+    .bodyStats.find(row=>row.profileId==='fixture-a'&&row.day===date),day);
+
+  assert.equal(await metric('骨骼肌量').locator('strong').textContent(),'未记录');
+  await open();
+  assert.equal(await el('measure-form').count(),1,'the dialog uses the existing form');
+  const today=await el('measure-date').inputValue();
+  await el('measure-date').fill(previous);
+  await el('measure-skeletalMuscle').fill('31');
+  await save();
+
+  const label=day=>{
+    const [year,month,date]=day.split('-').map(Number);
+    return (year===Number(today.slice(0,4))?'':`${year}年`)+`${month}月${date}日`;
+  };
+  for(const [name,value,date] of [['体重','71.2 kg',today],['体脂率','24.5 %',today],['骨骼肌量','31 kg',previous]]){
+    assert.equal(await metric(name).locator('strong').textContent(),value);
+    assert.equal(await metric(name).locator('small').textContent(),'手动记录 · '+label(date));
+  }
+  // A historical metric without a weight must leave the two actual weight points visible.
+  const trend=el('ep-body-trend');
+  await trend.waitFor({state:'visible'});
+
+  await open();
+  await expand(page,'#measure-more');
+  await el('measure-waist').fill('80');
+  await page.reload();
+  await el('view-data').click();
+  await open();
+  await expand(page,'#measure-more');
+  assert.equal(await el('measure-waist').inputValue(),'80','the unsaved draft survives reload');
+
+  await context.setOffline(true);
+  const itemId=`body:fixture-a:${today}`;
+  const key=`activity:${itemId}`;
+  let upload;
+  try{
+    await save();
+    await metric('腰围').getByText('80 cm').waitFor();
+    const row=await bodyRow(today);
+    assert.equal(row.weight,71.2);
+    assert.equal(row.bodyFat,24.5);
+    assert.equal(row.waist,80);
+    assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem('gym-map-training-v1'))
+      ._syncOutbox?.[key]?.payload?.waist,key),80,'offline edit uses the durable journal outbox');
+    upload=page.waitForRequest(request=>new URL(request.url()).pathname.endsWith('/rpc/gym_push')&&
+      request.postDataJSON()?.p_ops.some(op=>op.item_id===itemId&&op.payload?.waist===80));
+  }finally{
+    await context.setOffline(false);
+  }
+  await upload;
+  await page.waitForFunction(key=>!JSON.parse(localStorage.getItem('gym-map-training-v1'))._syncOutbox?.[key],key);
+  await page.reload();
+  await el('view-data').click();
+  await metric('腰围').getByText('80 cm').waitFor();
+  await choosePerson(page,'fixture-b');
+  assert.equal(await metric('骨骼肌量').locator('strong').textContent(),'未记录');
+  assert.equal(await metric('腰围').count(),0);
+  assert.equal(await trend.isVisible(),false);
+  await choosePerson(page,'fixture-a');
+  await metric('骨骼肌量').getByText('31 kg').waitFor();
+  console.log('Body metric regression passed: independent provenance, trend, draft reload, queue and trainee isolation.');
+}

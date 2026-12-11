@@ -240,6 +240,40 @@
   });
   function sportOperation(sport,deleted=false){const itemId=sport.id?.startsWith('sport:')?sport.id:`sport:${sport.id}`;return deleted?{kind:'activity',item_id:itemId,deleted:true}:{kind:'activity',item_id:itemId,deleted:false,payload:{...sport,entryType:'sport'}};}
   function bodyOperation(stat,deleted=false){const itemId=`body:${stat.profileId}:${stat.day}`;return deleted?{kind:'activity',item_id:itemId,deleted:true}:{kind:'activity',item_id:itemId,deleted:false,payload:{...stat,entryType:'body'}};}
+  const bodyMetricKeys=['weight','bodyFat','skeletalMuscle','chest','waist','hips','muscleMass','fatMass'];
+  function bodyMetricValue(raw){
+    if(typeof raw!=='number'&&(typeof raw!=='string'||!raw.trim()))return null;
+    const value=Number(raw);
+    return Number.isFinite(value)&&value>0?value:null;
+  }
+  // One newest valid record per metric. Device rows must already be authorized for this person.
+  function latestBodyMetrics(manualRecords,deviceRecords,profileId,localDate){
+    if(!profileId)return {};
+    const latest={};
+    for(const record of manualRecords){
+      if(record?.profileId!==profileId||!validDate(record.day))continue;
+      for(const key of bodyMetricKeys){
+        const value=bodyMetricValue(record[key]);
+        if(value!==null&&(!latest[key]||record.day>latest[key].day))
+          latest[key]={value,day:record.day,source:'manual'};
+      }
+    }
+    for(const record of deviceRecords){
+      const measuredAt=record?.measuredAt;
+      if(typeof measuredAt!=='string'||!validDate(measuredAt.slice(0,10)))continue;
+      const time=Date.parse(measuredAt);
+      if(!Number.isFinite(time))continue;
+      const day=measuredAt.length===10?measuredAt:localDate(new Date(time));
+      for(const key of bodyMetricKeys){
+        const value=bodyMetricValue(record[key==='bodyFat'?'bodyFatPct':key]);
+        const previous=latest[key];
+        if(value!==null&&(!previous||day>previous.day||
+          (day===previous.day&&previous.source==='device'&&time>Date.parse(previous.measuredAt))))
+          latest[key]={value,day,source:'device',measuredAt};
+      }
+    }
+    return latest;
+  }
   // Credentials must never leave the device, in any scope.
   const CREDENTIAL_KEY=/token|password|secret|credential|session|auth|sync_code/i;
   const UUID_OWNER=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -390,5 +424,5 @@
   function pendingBackupEntries(training,queue){
     const result=[];for(const [source,ops] of [['legacy-queue',queue],['durable-outbox',training?._syncOutbox]]){if(ops==null)continue;if(typeof ops!=='object'||Array.isArray(ops))throw Error('待同步数据格式异常');for(const [key,op] of Object.entries(ops)){if(!op||typeof op!=='object'||Array.isArray(op))throw Error('待同步操作格式异常');result.push({source,key,kind:op.kind,item_id:op.item_id,deleted:!!op.deleted,payload:op.deleted?null:op.payload});}}return result;
   }
-  window.GymRecordCore=Object.freeze({applyDeviceRestore,pendingBackupEntries,venueEquipment,venuePreference,setReference,equipmentRelation,growthEligible,growthKey,growthDelta,growthSummary,delightMilestones,sportContext,sportDraftKey,sportContextError,writeSport,shouldSyncPassively,validDate,context,draftKey,recordError,setOperation,sportOperation,bodyOperation,writeSet,readDraftRows,trainingProgress,navigationModel,mealProjection,mealChange,manualNutrition,sameContext,isPlanVersion,planEntryType,storageRegistry,collectDeviceBackup,planDeviceRestore});
+  window.GymRecordCore=Object.freeze({applyDeviceRestore,pendingBackupEntries,venueEquipment,venuePreference,setReference,equipmentRelation,growthEligible,growthKey,growthDelta,growthSummary,delightMilestones,sportContext,sportDraftKey,sportContextError,writeSport,shouldSyncPassively,validDate,context,draftKey,recordError,setOperation,sportOperation,bodyOperation,bodyMetricValue,latestBodyMetrics,writeSet,readDraftRows,trainingProgress,navigationModel,mealProjection,mealChange,manualNutrition,sameContext,isPlanVersion,planEntryType,storageRegistry,collectDeviceBackup,planDeviceRestore});
 })();
