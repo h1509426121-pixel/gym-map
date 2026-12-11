@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.13.0">
+  <meta name="easy-pro-version" content="3.14.1">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -190,7 +190,7 @@ window.EasyInteraction=(()=>{
  const reduced=()=>!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,running=new WeakMap();
  // Shared interaction policy: one semantic feedback per committed action.
  const motion=(role='state')=>{const [token,fallback]=({micro:['--ep-fast',100],state:['--ep-normal',180],navigation:['--ep-navigation',240],milestone:['--ep-milestone',480]})[role]||['--ep-normal',180];const raw=getComputedStyle(document.documentElement).getPropertyValue(token).trim();return /^\d+(?:\.\d+)?ms$/.test(raw)?parseFloat(raw):fallback;};
- function animate(el,frames,ms=motion()){if(!el||reduced()||!el.animate)return;running.get(el)?.cancel();running.set(el,el.animate(frames,{duration:ms,easing:'cubic-bezier(.2,.75,.3,1)'}));}
+ function animate(el,frames,ms=motion()){if(!el||reduced()||!el.animate)return null;running.get(el)?.cancel();const animation=el.animate(frames,{duration:ms,easing:'cubic-bezier(.2,.75,.3,1)'});running.set(el,animation);return animation;}
  function vibrate(ms=10){try{if(localStorage.getItem('easy-pro-haptic')!=='off'&&document.visibilityState==='visible'&&navigator.vibrate)navigator.vibrate(ms);}catch{}}
  function success(el,ms=10){vibrate(ms);}
  // No random rewards. Persist only event delivery, not a second source of training facts.
@@ -368,6 +368,10 @@ window.EasyInteraction=(()=>{
   --ep-role-primary-action-size: var(--ep-body-size);
   --ep-weight-role-primary-action: var(--ep-weight-semibold);
   --ep-leading-role-primary-action: var(--ep-leading-body);
+  /* Compact stepper control: the section size and weight with single leading for a numeric row. */
+  --ep-role-step-size: var(--ep-section-size);
+  --ep-weight-role-step: var(--ep-weight-semibold);
+  --ep-leading-role-step: var(--ep-leading-single);
   --ep-leading-role-single: var(--ep-leading-single);
   --ep-leading-role-tight: var(--ep-leading-tight);
   --ep-leading-role-compact: var(--ep-leading-compact);
@@ -711,7 +715,7 @@ h1{ margin: 0;;; }
 .journal input[type="number"]::-webkit-inner-spin-button, .journal input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; }
 .journal textarea { display: block; resize: vertical; }
 .journal-inline-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px; margin-block: 7px 3px; }
-.journal-inline-form label { grid-column: 1 / -1; color: var(--muted); font-size:var(--ep-role-action-size); }
+.journal-inline-form label { grid-column: 1 / -1; color: var(--muted); }
 .journal-inline-form .journal-feedback { grid-column: 1 / -1; }
 .journal-last{margin:4px 0;padding:0;background:transparent}
 .journal-last-preview{min-width:0;flex:1}
@@ -784,7 +788,7 @@ h1{ margin: 0;;; }
 .journal-set .journal-quiet { background: transparent; padding-inline: 7px; }
 .journal-set .journal-quiet:hover { background: var(--tint); }
 .journal-set [data-confirm-delete] { color: var(--danger); }
-.journal-badge { color: var(--accent); background: var(--tint); padding: 4px 8px; border-radius: 999px; font-size:var(--ep-role-meta-size); }
+.journal-badge { color: var(--accent); background: var(--tint); padding: 4px 8px; border-radius: 999px; }
 .journal-history-meta{ color: var(--muted); margin-top: 4px !important; }
 .journal-history h3 { padding-block: 1px 4px; }
 .journal-history-group + .journal-history-group { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
@@ -1009,7 +1013,6 @@ h1{ margin: 0;;; }
 .journal-calendar-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; padding-top: 8px; font-size:var(--ep-role-caption-size); color: var(--muted); }
 .journal-calendar-legend span:first-child { color: var(--accent); }
 .journal-calendar-legend .legend-sport { color: #196b4b; }
-.journal-calendar, #journal-history, .journal-trend-content, .measure-chart, .journal-entry .journal-card-head, .plan-day-body { touch-action:pan-y pinch-zoom; }
 .journal-history-day { margin-top: 11px; }
 .journal-history-day .journal-actions { margin-left: auto; }
 .journal-step { min-width: 40px; padding: 6px 10px; font-size:var(--ep-role-section-size); line-height:var(--ep-leading-role-single); }
@@ -1137,7 +1140,7 @@ h1{ margin: 0;;; }
  * consolidation). Only rules that can still match markup produced by src/ or tests/ are kept, in their
  * original cascade slot; selectors with no remaining producer were dropped. */
 .journal-card{border-radius:var(--ep-action-radius);box-shadow:none}
-.journal-card-head h2,.journal-card-head h3{letter-spacing:var(--ep-tracking-normal);font-weight:var(--ep-weight-role-title)}
+/* Card-head headings take the section/subheading roles from the role block; no local weight here. */
 .plan-insight{border-color:var(--line)}
 .plan-insight-copy{;gap:8px;color:var(--muted)}
 .plan-insight h3{font-size:var(--ep-role-body-size);color:var(--ink)}
@@ -1225,7 +1228,7 @@ h1{ margin: 0;;; }
 .health-recent-chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
 .health-food-chip{min-height:44px;max-width:100%;overflow-wrap:anywhere}
 .health-inline-form{margin-top:10px;display:grid;gap:4px}
-.health-inline-form label{font-size:var(--ep-role-action-size);color:var(--muted)}
+.health-inline-form label{color:var(--muted)}
 .health-inline-form>div{display:flex;gap:8px}
 .health-inline-form input{flex:1;min-width:0;min-height:44px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);padding:8px 10px}
 .health-inline-form button{min-height:44px;flex-shrink:0}
@@ -1405,7 +1408,7 @@ h1{ margin: 0;;; }
 .easy-update-notice button{min-height:36px;border:0;background:var(--surface);color:var(--accent);border-radius:7px;padding:5px 10px;font-weight:var(--ep-weight-role-title);white-space:nowrap}
 #easy-restore-panel{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}
 #easy-restore-panel summary{cursor:pointer;font-weight:var(--ep-weight-role-title);min-height:40px;padding:8px 0}
-#easy-restore-panel label{display:block;margin:7px 0;font-size:var(--ep-role-meta-size)}
+#easy-restore-panel label{display:block;margin:7px 0}
 #easy-restore-panel input{width:100%;max-width:100%;margin-bottom:8px}
 #easy-restore-panel button{margin:4px 0}
 #easy-restore-panel .journal-primary{min-height:44px;padding:8px 12px}
@@ -1622,10 +1625,7 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
 #view-map{display:flex;align-items:center;justify-content:center;gap:4px;min-width:44px;min-height:44px;border:0;background:transparent;color:var(--accent);padding:4px}
 #easy-map-back{min-height:44px;white-space:nowrap}
 .app[data-primary=training] .journal-day-head{padding-top:0}
-.main,.journal-scroll,.plan-week-strip,.journal-history-day,.health-date-line{touch-action:pan-y pinch-zoom}
-.journal-calendar,.journal-trend-content,.measure-chart{touch-action:pan-y pinch-zoom}
 .app[data-primary=map] .main{touch-action:auto}
-#map{touch-action:none}
 .journal-card,.journal-plan-banner{border-radius:var(--ep-action-radius)}
 .history-fold{padding:8px 0;border-bottom:1px solid var(--line)}
 .history-fold-title,.measure-row-title{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;font-weight:var(--ep-weight-role-section);gap:6px;list-style:none}
@@ -1725,7 +1725,7 @@ html,body,.app,.header,.app>.view-switch{background:var(--bg-canvas)}
 .easy-header-actions #easy-open-settings[data-update=true]::after{content:"";position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%;background:var(--accent-primary)}
 .easy-training-tabs{width:100%;max-width:none;border:0;border-radius:var(--ep-action-radius);padding:3px;gap:4px;background:var(--soft)}
 .easy-training-tabs button{;min-height:var(--ep-tap);border-radius:var(--ep-control-radius);border:0}
-.easy-training-tabs button[aria-pressed=true]{font-weight:var(--ep-weight-role-section);background:var(--surface);color:var(--accent-link)}
+.easy-training-tabs button[aria-pressed=true]{background:var(--surface);color:var(--accent-link)}
 .journal-scroll{padding:0 0 var(--ep-gap-lg);scroll-padding-block:var(--ep-gap-lg);min-width:0;scrollbar-width:none}
 .journal-card,.journal-plan-banner,.health-card{box-shadow:none}
 #journal-history-panel,#journal-plan-banner,#journal-health>.health-card,#journal-health>.health-more,#journal-measurements>.journal-card{border:0;background:transparent;padding-inline:0;border-radius:0}
@@ -1783,7 +1783,6 @@ html,body,.app,.header,.app>.view-switch{background:var(--bg-canvas)}
 button:disabled{opacity:.55;cursor:default;filter:none}
 .app>.view-switch{border-top:1px solid var(--ep-list-line);gap:4px;padding-top:4px}
 .app>.view-switch button{;min-height:48px;gap:3px}
-.app>.view-switch button[aria-pressed=true]{font-weight:var(--ep-weight-role-section)}
 @media(max-width:360px){:root{--ep-page-gutter:12px}.easy-title-row{min-height:60px}.plan-move-row .plan-move-tile{column-gap:5px}.ep-move-secondary{gap:4px}}
 @media(min-width:720px){.app{padding-inline:calc(24px + var(--safe-left)) calc(24px + var(--safe-right))}}
 @media(max-height:500px) and (orientation:landscape){.easy-title-row{min-height:48px}.easy-page-heading{grid-template-rows:auto auto}}
@@ -1804,7 +1803,7 @@ button:active:not(:disabled){transform:scale(.98)}
 .journal-profile-row{padding:8px 0;gap:8px;border-bottom:1px solid var(--border-subtle);flex-wrap:wrap}.ep-person-actions>summary{min-width:44px;justify-content:center;font-size:var(--ep-role-metric-input-size)}.ep-person-actions>summary::after,.ep-food-menu>summary::after{display:none;content:none}.ep-person-actions[open] .journal-actions{display:grid;gap:4px}.ep-delete-action{color:var(--color-danger)!important}
 #journal-inactive-profiles{border-top:1px solid var(--border-strong);margin-block:8px}.journal-picker::backdrop,.easy-app-settings::backdrop{background:var(--overlay)}
 #journal-profile-template[hidden],#easy-theme[hidden]{display:none!important}.easy-pref-row:has(.ep-choice-group){grid-template-columns:1fr}.easy-pref-row:has(#easy-haptic){grid-template-columns:1fr auto}#easy-haptic,#easy-delight{appearance:none;position:relative;width:42px;height:26px;min-height:26px;border:1px solid var(--control-border);border-radius:20px;background:var(--soft);margin:0;cursor:pointer}#easy-haptic:checked,#easy-delight:checked{background:var(--accent-primary);border-color:var(--accent-primary)}#easy-haptic::after,#easy-delight::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--ink)}#easy-haptic:checked::after,#easy-delight:checked::after{left:19px;background:var(--accent-on-primary)}#easy-haptic:disabled{opacity:.5}
-.ep-segment{position:relative;isolation:isolate}.ep-segment::before{content:'';position:absolute;z-index:-1;left:0;top:0;transform:translate(var(--ep-segment-x),var(--ep-segment-y));width:var(--ep-segment-w);height:var(--ep-segment-h);background:var(--surface);border-radius:8px;pointer-events:none}.ep-segment-ready::before{transition:transform var(--ep-normal) var(--ep-ease),width var(--ep-normal),height var(--ep-normal)}.easy-training-tabs.ep-segment button[aria-pressed=true]{background:transparent}
+/* The segmented pill was never enabled (EasyInteraction.segment only removes the classes). */
 .ep-plan-check,#plan-day-progress[data-complete=true]{color:var(--color-success)}
 .ep-plan-check{font-size:var(--ep-role-meta-size);white-space:nowrap;font-weight:var(--ep-weight-role-section)}.ep-plan-count{font-size:var(--ep-role-meta-size);color:var(--muted);display:block} .plan-move-item[data-complete=true]{grid-template-columns:minmax(0,1fr) auto}.plan-move-item[data-complete=true] .plan-move-btns{grid-column:1/-1;justify-content:flex-end}.plan-move-item .plan-move-info{min-width:0}.plan-move-btns{flex-wrap:wrap}.plan-record-action{min-height:44px}
 progress::-webkit-progress-value{transition:width var(--ep-normal) var(--ep-ease)}progress::-moz-progress-bar{transition:width var(--ep-normal) var(--ep-ease)}
@@ -1822,11 +1821,12 @@ progress::-webkit-progress-value{transition:width var(--ep-normal) var(--ep-ease
 html,body{overscroll-behavior:none;max-width:100%;background:var(--bg-canvas);-webkit-text-size-adjust:100%}
 .app,.main,.journal,.journal-scroll{min-width:0;min-height:0}
 .app,.main{overflow:hidden}.journal-scroll{overflow-x:hidden;overflow-y:auto;padding-bottom:24px;scroll-padding-bottom:24px}
-.main,.journal-scroll,.header,.view-switch,dialog{touch-action:pan-y pinch-zoom}
+/* One owner for touch-action: the page shell scrolls vertically, every surface that owns a
+   horizontal gesture is listed here, and the map keeps its own rules. */
+.main,.journal-scroll,.header,.view-switch,dialog,.plan-week-strip,.journal-history-day,.health-date-line,.journal-calendar,#journal-history,.journal-trend-content,.measure-chart,.journal-entry .journal-card-head,.plan-day-body{touch-action:pan-y pinch-zoom}
 button,summary,.ep-select-trigger{touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-#map{touch-action:none;-webkit-touch-callout:none}.app[data-primary=map] .main{touch-action:pan-y pinch-zoom}
+#map{-webkit-touch-callout:none}
 /* The day summary and its action are ordinary flow content, not isolated paint layers. */
-.ep-segment::before{display:none}
 #journal-plan-banner{padding-bottom:8px;overflow:visible}
 .ep-move-secondary{grid-column:1/-1;margin-top:0;gap:4px;padding-bottom:0}.ep-move-secondary .plan-alternate{min-height:44px;padding-inline:4px}
 .ep-native-select{position:absolute!important;inline-size:1px!important;block-size:1px!important;min-inline-size:0!important;min-block-size:0!important;max-inline-size:1px!important;padding:0!important;margin:0!important;opacity:0!important;clip-path:inset(50%)!important;pointer-events:none!important;border:0!important}
@@ -2109,10 +2109,9 @@ html,body,.app,.header{background:var(--bg-canvas)}
 .ep-body-summary-head #ep-body-record{display:inline-flex;align-items:center;gap:4px;flex-shrink:0}
 .measure-quick .measure-entry{padding:0;border:0;background:none;box-shadow:none}
 
-.journal-picker,.ep-choice-dialog,.ep-question-dialog{border:1px solid var(--border-subtle);border-radius:24px;background:var(--surface);box-shadow:var(--ep-shadow-modal)}
-.easy-app-settings{background:var(--bg-canvas)}
+/* Overlay chrome (border, radius, surface, shadow) and the settings surface belong to design-system.css. */
 .easy-app-settings .journal-picker-head{padding:4px 2px 8px;border:0}
-.easy-app-settings .journal-picker-head h2{font-size:var(--ep-role-title-size);font-weight:var(--ep-weight-role-title);line-height:var(--ep-leading-role-title)}
+/* The settings page title takes the title role from the role block, like every full-screen page. */
 #easy-close-settings{width:44px;min-width:44px;padding:0;border-radius:50%;background:var(--bg-surface-2);color:var(--text-secondary)}
 .easy-settings-scroll{padding:4px 2px 20px}
 .easy-settings-scroll>.journal-card{margin:0 0 12px;padding:16px;border:1px solid var(--border-subtle);border-radius:var(--ep-card-radius);background:var(--surface);box-shadow:var(--ep-shadow-card)}
@@ -2152,40 +2151,36 @@ html,body,.app,.header{background:var(--bg-canvas)}
 .ep-food-menu>summary,.ep-person-actions>summary{min-width:var(--ep-tap);min-height:var(--ep-tap);display:grid;place-items:center}
 
 /* Typography role bindings — sole owner of the migrated selectors. */
-h1,.header h1,.easy-title-row h1,.easy-title-row h1#easy-page-title{font-size:var(--ep-role-title-size);font-weight:var(--ep-weight-role-title);line-height:var(--ep-leading-role-title);letter-spacing:var(--ep-tracking-normal)}
+/* One line per registered role; docs/design/typography-roles.json is the registry the build gate verifies. */
+h1,.header h1,.easy-title-row h1,.easy-title-row h1#easy-page-title,.easy-app-settings .journal-picker-head h2{font-size:var(--ep-role-title-size);font-weight:var(--ep-weight-role-title);line-height:var(--ep-leading-role-title);letter-spacing:var(--ep-tracking-normal)}
 .journal h2,.plan-banner-title,#journal-today-title,.journal-picker-head h2,.ep-dialog-head h2,.ep-question-dialog h2{font-size:var(--ep-role-section-size);font-weight:var(--ep-weight-role-section);line-height:var(--ep-leading-role-section);letter-spacing:var(--ep-tracking-normal)}
-.journal h3,.health-card h3,.easy-settings-scroll h3{font-size:var(--ep-role-subheading-size);font-weight:var(--ep-weight-role-subheading);line-height:var(--ep-leading-role-subheading);letter-spacing:var(--ep-tracking-normal)}
+.journal h3,.health-card h3,.easy-recovery-summary{font-size:var(--ep-role-subheading-size);font-weight:var(--ep-weight-role-subheading);line-height:var(--ep-leading-role-subheading);letter-spacing:var(--ep-tracking-normal)}
 #details-title{font-size:var(--ep-role-detail-heading-size);font-weight:var(--ep-weight-role-detail-heading);line-height:var(--ep-leading-role-detail-heading);letter-spacing:var(--ep-tracking-normal)}
 .plan-move-label strong,.plan-move-info strong{font-size:var(--ep-role-list-title-size);font-weight:var(--ep-weight-role-list-title);line-height:var(--ep-leading-role-list-title);letter-spacing:var(--ep-tracking-normal)}
-.details-cue,.details-guide{font-size:var(--ep-role-body-size);font-weight:var(--ep-weight-role-body);line-height:var(--ep-leading-role-body);letter-spacing:var(--ep-tracking-normal)}
-.plan-alternate,.plan-move-row>.plan-alternate,.ep-move-secondary .plan-alternate,.plan-move-item button,.journal-log-actions .journal-quiet,.journal-type-switch button,.plan-insight-copy{font-size:var(--ep-role-action-size);font-weight:var(--ep-weight-role-action);line-height:var(--ep-leading-role-action);letter-spacing:var(--ep-tracking-normal)}
-.journal-history-meta,.plan-move-label small,.journal-history-group .ep-list-count,.easy-page-subtitle,.health-status,.health-metric .health-status,#details-id{font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-meta);line-height:var(--ep-leading-role-meta);letter-spacing:var(--ep-tracking-normal)}
+.details-cue,.details-guide,.easy-recovery-row-main strong{font-size:var(--ep-role-body-size);font-weight:var(--ep-weight-role-body);line-height:var(--ep-leading-role-body);letter-spacing:var(--ep-tracking-normal)}
+.plan-alternate,.plan-move-row>.plan-alternate,.ep-move-secondary .plan-alternate,.plan-move-item button,.journal-log-actions .journal-quiet,.journal-type-switch button,.plan-insight-copy,.journal-quiet{font-size:var(--ep-role-action-size);font-weight:var(--ep-weight-role-action);line-height:var(--ep-leading-role-action);letter-spacing:var(--ep-tracking-normal)}
+.journal-history-meta,.plan-move-label small,.journal-history-group .ep-list-count,.easy-page-subtitle,.health-status,.health-metric .health-status,#details-id,.easy-recovery-row-status,.journal-badge,#easy-recovery-note{font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-meta);line-height:var(--ep-leading-role-meta);letter-spacing:var(--ep-tracking-normal)}
 .view-switch button,.app>.view-switch button{font-size:var(--ep-role-nav-size);font-weight:var(--ep-weight-role-nav);line-height:var(--ep-leading-role-nav);letter-spacing:var(--ep-tracking-normal)}
 .easy-training-tabs button{font-size:var(--ep-role-tab-size);font-weight:var(--ep-weight-role-tab);line-height:var(--ep-leading-role-tab);letter-spacing:var(--ep-tracking-normal)}
 .plan-week-char{font-size:var(--ep-role-week-day-size);font-weight:var(--ep-weight-role-week-day);line-height:var(--ep-leading-role-week-day);letter-spacing:var(--ep-tracking-normal)}
 .plan-week-sub{font-size:var(--ep-role-week-caption-size);font-weight:var(--ep-weight-role-week-caption);line-height:var(--ep-leading-role-week-caption);letter-spacing:var(--ep-tracking-normal)}
 .health-number{font-size:var(--ep-role-metric-size);font-weight:var(--ep-weight-role-metric);line-height:var(--ep-leading-role-metric);letter-spacing:var(--ep-tracking-normal)}
 .health-secondary-metrics .health-number,.easy-week-stat strong{font-size:var(--ep-role-metric-small-size);font-weight:var(--ep-weight-role-metric-small);line-height:var(--ep-leading-role-metric-small);letter-spacing:var(--ep-tracking-normal)}
-.journal-plusminus input,.health-water-count{font-size:var(--ep-role-metric-input-size);font-weight:var(--ep-weight-role-metric-input);line-height:var(--ep-leading-role-metric-input);letter-spacing:var(--ep-tracking-normal)}
+.journal-plusminus input,.health-water-count,.journal .journal-plusminus input{font-size:var(--ep-role-metric-input-size);font-weight:var(--ep-weight-role-metric-input);line-height:var(--ep-leading-role-metric-input);letter-spacing:var(--ep-tracking-normal)}
 .health-metric[data-empty=true] .health-number{font-size:var(--ep-role-metric-empty-size);font-weight:var(--ep-weight-role-metric-empty);line-height:var(--ep-leading-role-metric-empty);letter-spacing:var(--ep-tracking-normal)}
 .health-chart,.journal-trend-chart{font-size:var(--ep-role-chart-axis-size);font-weight:var(--ep-weight-role-chart-axis);line-height:var(--ep-leading-role-chart-axis);letter-spacing:var(--ep-tracking-normal)}
-.easy-sync-summary{font-size:var(--ep-role-status-size);font-weight:var(--ep-weight-role-status);line-height:var(--ep-leading-role-status);letter-spacing:var(--ep-tracking-normal)}
+.easy-sync-summary,.journal-sync-status,.journal-sync:not([data-state="error"]) .journal-sync-status,#easy-version-status,.journal-feedback{font-size:var(--ep-role-status-size);font-weight:var(--ep-weight-role-status);line-height:var(--ep-leading-role-status);letter-spacing:var(--ep-tracking-normal)}
 .journal-person-dock .journal-profile-choices button,.easy-person-avatar{font-size:var(--ep-role-profile-size);font-weight:var(--ep-weight-role-profile);line-height:var(--ep-leading-role-profile);letter-spacing:var(--ep-tracking-normal)}
-.journal-field label{font-size:var(--ep-role-label-size);font-weight:var(--ep-weight-role-label);line-height:var(--ep-leading-role-label);letter-spacing:var(--ep-tracking-normal)}
-.plan-group-label,.journal-picker-group h3{font-size:var(--ep-role-group-label-size);font-weight:var(--ep-weight-role-group-label);line-height:var(--ep-leading-role-group-label);letter-spacing:var(--ep-tracking-normal)}
+.journal-field label,.easy-pref-row label,.journal-inline-form label,.health-inline-form label{font-size:var(--ep-role-label-size);font-weight:var(--ep-weight-role-label);line-height:var(--ep-leading-role-label);letter-spacing:var(--ep-tracking-normal)}
+.plan-group-label,.journal-picker-group h3,.easy-settings-scroll .ep-group-label,.easy-settings-scroll .ep-account-card>h3{font-size:var(--ep-role-group-label-size);font-weight:var(--ep-weight-role-group-label);line-height:var(--ep-leading-role-group-label);letter-spacing:var(--ep-tracking-normal)}
 #view-map{font-size:var(--ep-role-compact-action-size);font-weight:var(--ep-weight-role-compact-action);line-height:var(--ep-leading-role-compact-action);letter-spacing:var(--ep-tracking-normal)}
 .health-metric small{font-size:var(--ep-role-unit-size);font-weight:var(--ep-weight-role-unit);line-height:var(--ep-leading-role-unit);letter-spacing:var(--ep-tracking-normal)}
 .calendar-marker{font-size:var(--ep-role-calendar-marker-size);font-weight:var(--ep-weight-role-calendar-marker);line-height:var(--ep-leading-role-calendar-marker);letter-spacing:var(--ep-tracking-normal)}
-/* 3.10.0 consolidation: buttons, inputs and status text take their typography from one role each. */
-.journal-quiet{font-size:var(--ep-role-action-size);font-weight:var(--ep-weight-role-action);line-height:var(--ep-leading-role-action);letter-spacing:var(--ep-tracking-normal)}
-.journal-quiet.journal-step{font-size:var(--ep-role-section-size);font-weight:var(--ep-weight-role-section);line-height:var(--ep-leading-role-single);letter-spacing:var(--ep-tracking-normal)}
-.journal-primary,.primary-button{font-size:var(--ep-role-primary-action-size);font-weight:var(--ep-weight-role-primary-action);line-height:var(--ep-leading-role-primary-action);letter-spacing:var(--ep-tracking-normal)}
 .journal input,.journal select,.journal textarea,.easy-settings-scroll input,.easy-settings-scroll select,.easy-settings-scroll textarea,.easy-pref-row select,.measure-metric-select,.ep-choice-search,.health-fields input,.health-fields select,.health-card input[type=date],.journal-person-dock select,.journal-profile-manager input,.journal-profile-manager select,.easy-login-field>input{font-size:var(--ep-role-input-size);font-weight:var(--ep-weight-role-input);line-height:var(--ep-leading-role-input);letter-spacing:var(--ep-tracking-normal)}
-.journal .journal-plusminus input{font-size:var(--ep-role-metric-input-size);font-weight:var(--ep-weight-role-metric-input);line-height:var(--ep-leading-role-metric-input);letter-spacing:var(--ep-tracking-normal)}
-.easy-pref-row label,.journal-inline-form label,.health-inline-form label{font-size:var(--ep-role-label-size);font-weight:var(--ep-weight-role-label);line-height:var(--ep-leading-role-label);letter-spacing:var(--ep-tracking-normal)}
-.journal-sync-status,.journal-sync:not([data-state="error"]) .journal-sync-status,#easy-version-status,.journal-feedback{font-size:var(--ep-role-status-size);font-weight:var(--ep-weight-role-status);line-height:var(--ep-leading-role-status);letter-spacing:var(--ep-tracking-normal)}
+.journal-primary,.primary-button{font-size:var(--ep-role-primary-action-size);font-weight:var(--ep-weight-role-primary-action);line-height:var(--ep-leading-role-primary-action);letter-spacing:var(--ep-tracking-normal)}
+.journal-quiet.journal-step{font-size:var(--ep-role-step-size);font-weight:var(--ep-weight-role-step);line-height:var(--ep-leading-role-step);letter-spacing:var(--ep-tracking-normal)}
 /* Selected controls */
-.app>.view-switch button[aria-pressed=true],.easy-training-tabs button[aria-pressed=true]{font-weight:var(--ep-weight-role-section)}
+.app>.view-switch button[aria-pressed=true],.easy-training-tabs button[aria-pressed=true],.journal-type-switch button[aria-pressed=true],.measure-mode-switch button[aria-pressed=true],.easy-recovery-row[aria-pressed="true"] .easy-recovery-row-main strong{font-weight:var(--ep-weight-role-section)}
 /* Large text adaptation: normal-size shell scroll ownership is unchanged. */
 html[data-ep-large-type=true],html[data-ep-large-type=true] body{height:auto;min-height:100%;overflow:auto;overscroll-behavior:auto}
 html[data-ep-large-type=true] .app,html[data-ep-large-type=true] .app:has(.journal:not([hidden])){position:relative;inset:auto;height:auto;min-height:100dvh;max-height:none;overflow:visible}
@@ -2210,7 +2205,7 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
 .ep-settings-head h2{flex:1;min-width:0;overflow-wrap:anywhere}
 .ep-settings-head>#easy-settings-back{flex:none;margin-inline-start:-4px}
 .ep-group{margin:0 0 var(--ep-gap-lg);min-width:0}
-.easy-settings-scroll .ep-group-label{margin:0 0 6px;padding:0 12px;color:var(--muted);font-size:var(--ep-role-group-label-size);font-weight:var(--ep-weight-role-group-label);line-height:var(--ep-leading-role-group-label);letter-spacing:var(--ep-tracking-normal)}
+.easy-settings-scroll .ep-group-label{margin:0 0 6px;padding:0 12px;color:var(--muted)}
 .ep-group-note{margin:8px 0 0;padding:0 12px;color:var(--muted);font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-meta);line-height:var(--ep-leading-role-meta);letter-spacing:var(--ep-tracking-normal);overflow-wrap:anywhere}
 .ep-list{display:block;min-width:0;border-radius:12px;background:var(--surface);overflow:hidden}
 .ep-list>*+*{border-top:1px solid var(--border-subtle)}
@@ -2277,7 +2272,7 @@ dialog.easy-login::backdrop{background:var(--overlay)}
 .easy-login-hint,.easy-login-note{margin:0;max-width:380px;color:var(--muted);text-align:center;font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-meta);line-height:var(--ep-leading-role-meta);letter-spacing:var(--ep-tracking-normal);overflow-wrap:anywhere}
 /* Account management card inside the settings account page. */
 .ep-account-card{margin:0;padding:0;border:0;background:transparent;box-shadow:none}
-.easy-settings-scroll .ep-account-card>h3{margin:0 0 6px;padding:0 12px;color:var(--muted);font-size:var(--ep-role-group-label-size);font-weight:var(--ep-weight-role-group-label);line-height:var(--ep-leading-role-group-label);letter-spacing:var(--ep-tracking-normal)}
+.easy-settings-scroll .ep-account-card>h3{margin:0 0 6px;padding:0 12px;color:var(--muted)}
 .ep-account-card .ep-list{overflow:hidden;border-radius:12px;background:var(--surface)}
 .ep-account-card .ep-row{width:100%}
 .ep-account-card .ep-account-signout{color:var(--color-danger)}
@@ -2424,7 +2419,7 @@ dialog.easy-login::backdrop{background:var(--overlay)}
 .easy-recovery-row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:52px;padding:6px 2px;border:0;border-bottom:1px solid var(--ep-list-line);border-radius:0;background:transparent;color:var(--ink);text-align:start}
 .easy-recovery-row[aria-pressed=true]{background:var(--soft)}
 .easy-recovery-row-main{display:grid;gap:2px;min-width:0}
-.easy-recovery-row-main strong{font-size:var(--ep-role-body-size);font-weight:var(--ep-weight-role-section)}
+/* Row names take the body role from the role block. */
 .easy-recovery-row-main small{color:var(--muted);font-size:var(--ep-role-meta-size)}
 .easy-recovery-detail{margin-top:12px;padding-top:12px;border-top:1px solid var(--ep-list-line)}
 .easy-recovery-detail h3{margin:0 0 5px;font-size:var(--ep-role-subheading-size)}
@@ -2434,7 +2429,7 @@ dialog.easy-login::backdrop{background:var(--overlay)}
 .easy-recovery-calibration button{min-height:var(--ep-tap);padding:6px 8px;border:1px solid var(--line);border-radius:var(--ep-control-radius);background:transparent;color:var(--ink);font-size:var(--ep-role-action-size)}
 .easy-recovery-calibration button:disabled{opacity:.45}
 #easy-recovery-calibration-feedback{min-height:1.4em;margin:6px 0 0;color:var(--muted);font-size:var(--ep-role-meta-size)}
-#easy-recovery-note{margin:12px 0 0;color:var(--muted);font-size:var(--ep-role-meta-size);line-height:var(--ep-leading-role-relaxed)}
+#easy-recovery-note{margin:12px 0 0;color:var(--muted)}
 @media(max-width:360px){.easy-recovery-controls{grid-template-columns:1fr}.easy-recovery-map-wrap{height:270px}}
 @media(prefers-reduced-motion:reduce){.easy-recovery-dialog *{scroll-behavior:auto}}
 
@@ -2458,7 +2453,7 @@ dialog.easy-login::backdrop{background:var(--overlay)}
 #measure-device-panel .measure-device-actions{margin:8px 0}
 #measure-device-panel .journal-form{margin-top:12px}
 .easy-recovery-scroll{padding:12px var(--ep-page-gutter) 20px}
-.easy-recovery-summary{margin:4px 0 12px;font-size:var(--ep-role-subheading-size);font-weight:var(--ep-weight-role-section)}
+.easy-recovery-summary{margin:4px 0 12px}
 .easy-recovery-map-wrap{display:grid;grid-template-columns:1fr 1fr;gap:8px;height:270px;min-height:0;margin:0 0 8px}
 #easy-recovery-back-wrap{height:100%;min-width:0}
 #easy-recovery-map,#easy-recovery-back-map{display:block;width:100%;height:100%;overflow:visible}
@@ -2590,7 +2585,6 @@ body {
 }
 button, input, select, textarea { font-family: var(--ep-font-family); }
 button { display: inline-block; width: auto; }
-.framework7-root .page, .framework7-root .page-content { background: transparent; }
 
 :root {
   --f7-theme-color: var(--accent-primary);
@@ -2609,10 +2603,6 @@ button { display: inline-block; width: auto; }
   --f7-preloader-color: var(--accent-link);
   --f7-modal-backdrop-color: var(--overlay);
 }
-
-/* F7 toast/preloader inherit the same radius and motion as Easy Pro overlays. */
-.toast { border-radius: var(--ep-control-radius); }
-.ios .toast.toast-bottom { bottom: calc(var(--ep-tabbar-safe-height) + 12px); }
 
 /* ---------- 3. Bottom tab bar (classic iOS) ---------- */
 .app > .view-switch {
@@ -2648,7 +2638,6 @@ button { display: inline-block; width: auto; }
   color: var(--text-tertiary);
   box-shadow: none;
   white-space: nowrap;
-  font-weight:var(--ep-weight-role-body);
   transition: color var(--ep-duration-tab) var(--ep-ease-standard);
 }
 .app > .view-switch button .ep-icon { width: var(--ep-icon-nav); height: var(--ep-icon-nav); }
@@ -2657,7 +2646,6 @@ button { display: inline-block; width: auto; }
   color: var(--accent-link);
   border: 0;
   box-shadow: none;
-  font-weight:var(--ep-weight-role-section);
 }
 .app > .view-switch button:active { transform: none; opacity: .72; }
 .app[data-recording="true"] > .view-switch { display: none !important; }
@@ -2667,7 +2655,6 @@ button { display: inline-block; width: auto; }
 .easy-title-row { flex-wrap: nowrap; gap: 8px; }
 .easy-page-heading { flex: 1 1 0; min-width: 0; }
 .easy-page-subtitle { color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.easy-title-row h1 { letter-spacing: var(--ep-tracking-normal); }
 .easy-header-actions { flex-wrap: nowrap; gap: 4px; }
 .easy-header-actions > * { flex: none; }
 .easy-header-actions #view-map { min-width: var(--ep-tap); padding-inline: 4px; white-space: nowrap; gap: 4px; }
@@ -2687,7 +2674,6 @@ button { display: inline-block; width: auto; }
   box-shadow: none;
   padding: 0;
   justify-content: center;
-  font-weight:var(--ep-weight-role-section);
 }
 
 /* Segmented control: today / weekly plan and other mode switches. */
@@ -2709,7 +2695,6 @@ button { display: inline-block; width: auto; }
   background: var(--control-selected);
   color: var(--text-primary);
   box-shadow: var(--ep-shadow-nav);
-  font-weight:var(--ep-weight-role-section);
 }
 
 /* ---------- 5. Grouped surfaces, cards and rows ---------- */
@@ -2777,15 +2762,14 @@ button { display: inline-block; width: auto; }
 .easy-recovery-muscle[data-selected="true"] { filter: none; }
 .easy-recovery-row { min-height: 48px; padding: 8px 2px; }
 .easy-recovery-row-main { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.easy-recovery-row-main strong { font-size:var(--ep-role-body-size); font-weight:var(--ep-weight-role-body); line-height:var(--ep-leading-role-body); overflow-wrap: anywhere; }
-.easy-recovery-row[aria-pressed="true"] .easy-recovery-row-main strong { font-weight:var(--ep-weight-role-section); }
-.easy-recovery-row-status { flex: none; margin-inline-start: auto; color: var(--text-secondary); font-size:var(--ep-role-meta-size); line-height:var(--ep-leading-role-body); }
+.easy-recovery-row-main strong { overflow-wrap: anywhere; }
+.easy-recovery-row-status { flex: none; margin-inline-start: auto; color: var(--text-secondary); }
 .easy-recovery-state-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--bg-surface-3); }
 .easy-recovery-state-dot[data-state="rest"] { background: var(--color-danger); }
 .easy-recovery-state-dot[data-state="recovering"] { background: var(--color-warning); }
 .easy-recovery-state-dot[data-state="ready"] { background: var(--color-success); }
 .easy-recovery-state-dot[data-state="unknown"] { background: var(--bg-surface-3); }
-.easy-recovery-summary { color: var(--text-primary); font-size:var(--ep-role-subheading-size); font-weight:var(--ep-weight-role-section); line-height:var(--ep-leading-role-subheading); }
+.easy-recovery-summary { color: var(--text-primary); }
 
 /* ---------- 7. Overlays ---------- */
 .journal-picker, .ep-choice-dialog, .ep-question-dialog {
@@ -3679,7 +3663,6 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     </div>
     </div>
   </dialog>
-  <div hidden><button id="view-health" type="button" aria-controls="journal" aria-pressed="false">历史营养兼容入口</button></div>
   <!-- 器械数据和定位边界在此维护。id、displayCode 对应原图的 id、data-code。 -->
   <script type="application/json" id="equipment-data">
 {
@@ -13182,7 +13165,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     const iso=GymPlans.localDate(),date=GymPlans.shortDate(iso)+' · '+GymPlans.dayNames[GymPlans.weekdayNumber(iso)];
     byId('easy-page-subtitle').textContent=recording?(backfillMode?journalDate:''):!visible?'':training?date:'';
     byId('easy-page-subtitle').hidden=!byId('easy-page-subtitle').textContent;
-    for(const [id,selected] of [['view-map',!visible],['view-recovery',visible&&pane==='recovery'],['view-journal',training||activeView==='map'],['view-plan',visible&&pane==='plan'],['view-data',visible&&['data','history','measurements','health'].includes(pane)],['view-health',visible&&pane==='health']]) byId(id).setAttribute('aria-pressed',String(selected));
+    for(const [id,selected] of [['view-map',!visible],['view-recovery',visible&&pane==='recovery'],['view-journal',training||activeView==='map'],['view-plan',visible&&pane==='plan'],['view-data',visible&&['data','history','measurements','health'].includes(pane)]]) byId(id).setAttribute('aria-pressed',String(selected));
   }
   let mapOrigin=null;
   function setView(showJournal,item,moveId,recordDay,destination,restoreState){
@@ -13264,20 +13247,32 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     }
     return navigationMs;
   }
-  function slide(delta,shift=NAV_SHIFT){
-    if(!delta||!window.EasyInteraction)return;
-    window.EasyInteraction.animate(journal,[{transform:'translateX('+delta*shift+'px)',opacity:.85},{transform:'none',opacity:1}],navigationDuration());
+  // One entry animation that starts from the offset the surface already shows. The release of a drag
+  // keeps the dragged position, so the new pane continues the same movement instead of jumping to the
+  // opposite side; a tap starts from the small entry shift. The start state is written before the first
+  // paint, so a pane that needs a long layout pass cannot land its first frame in mid-animation.
+  let slideToken=0;
+  function slide(from){
+    if(!from||!window.EasyInteraction||window.EasyInteraction.reduced?.())return;
+    const token=++slideToken;
+    journal.style.transform='translateX('+from+'px)';
+    const settle=()=>{if(token===slideToken)journal.style.transform='';};
+    requestAnimationFrame(()=>{
+      if(token!==slideToken)return;
+      const animation=window.EasyInteraction.animate(journal,[{transform:'translateX('+from+'px)'},{transform:'none'}],navigationDuration());
+      if(animation?.finished)animation.finished.then(settle,settle);else settle();
+    });
   }
   // Taps and swipes share this path: the page changes once, and only an actual page change animates.
   // A swipe activates its destination through the same click handler, so nested commits never animate twice.
   let committing=0;
-  function commitPage(activate,shift){
+  function commitPage(activate,from){
     const before=pageIndex();
     committing++;
     try{activate();}finally{committing--;}
     const after=pageIndex();
     if(committing||after<0||after===before)return;
-    slide(after>before?1:-1,shift);
+    slide(from??(after>before?NAV_SHIFT:-NAV_SHIFT));
   }
   // The drag distance of the gesture that just committed, so the release continues the same single movement.
   let drag=null;
@@ -13290,8 +13285,10 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     canHorizontal:dx=>Boolean(gestureOwner(dx<0?1:-1)),
     onHorizontal:delta=>{
       const owner=gestureOwner(delta);if(!owner)return;
-      const shift=Math.max(NAV_SHIFT,Math.min(NAV_SHIFT_MAX,Math.round(Math.abs(drag?.dx||0)*0.45)));
-      commitPage(()=>byId(PAGE_ORDER[pageIndex()+delta]).click(),shift);
+      // attachSwipe clears the drag transform before this callback runs, so carry the released offset
+      // into the entry animation; the new pane then continues the gesture instead of restarting it.
+      const released=Math.max(-NAV_SHIFT_MAX,Math.min(NAV_SHIFT_MAX,Math.round((drag?.dx||0)*0.45)));
+      commitPage(()=>byId(PAGE_ORDER[pageIndex()+delta]).click(),released||(delta>0?-NAV_SHIFT:NAV_SHIFT));
       drag=null;
     }
   });
@@ -13299,10 +13296,6 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
   window.addEventListener('pointercancel',()=>{drag=null;});
   byId('view-plan').addEventListener('click',()=>commitPage(()=>{picker.clearDay();setView(true,undefined,undefined,undefined,'plan');}));
   byId('view-data').addEventListener('click',()=>commitPage(()=>{if(activeView==='journal'&&GymJournal.navigationState().pane==='data')return;picker.clearDay();setView(true,undefined,undefined,undefined,'data');}));
-  byId('view-health').addEventListener('click',()=>commitPage(()=>{
-    byId('easy-settings-dialog').close();picker.clearDay();
-    setView(true,undefined,undefined,undefined,'health');
-  }));
   journal.addEventListener('pick-equipment',event=>{if(GymJournal.writing()||!GymJournal.navigationState().hasMap)return;setView(false);picker.locate(event.detail.day);updateNavigation();});
   journal.addEventListener('switch-equipment',event=>{if(!GymJournal.navigationState().hasMap)return;const {id,moveId,day}=event.detail,ctx=GymJournal.switchContext(moveId,id,day||GymPlans.localDate());if(!ctx||GymJournal.writing())return;setView(false);picker.switch(ctx,day);updateNavigation();});
   journal.addEventListener('locate-equipment',event=>{if(!equipmentById.has(event.detail.id)||GymJournal.writing()||!GymJournal.navigationState().hasMap)return;setView(false);picker.locate(event.detail.day,event.detail.id,event.detail.moveId);updateNavigation();});

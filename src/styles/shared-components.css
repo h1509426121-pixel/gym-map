@@ -18,7 +18,7 @@
 .easy-header-actions #easy-open-settings[data-update=true]::after{content:"";position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%;background:var(--accent-primary)}
 .easy-training-tabs{width:100%;max-width:none;border:0;border-radius:var(--ep-action-radius);padding:3px;gap:4px;background:var(--soft)}
 .easy-training-tabs button{;min-height:var(--ep-tap);border-radius:var(--ep-control-radius);border:0}
-.easy-training-tabs button[aria-pressed=true]{font-weight:var(--ep-weight-role-section);background:var(--surface);color:var(--accent-link)}
+.easy-training-tabs button[aria-pressed=true]{background:var(--surface);color:var(--accent-link)}
 .journal-scroll{padding:0 0 var(--ep-gap-lg);scroll-padding-block:var(--ep-gap-lg);min-width:0;scrollbar-width:none}
 .journal-card,.journal-plan-banner,.health-card{box-shadow:none}
 #journal-history-panel,#journal-plan-banner,#journal-health>.health-card,#journal-health>.health-more,#journal-measurements>.journal-card{border:0;background:transparent;padding-inline:0;border-radius:0}
@@ -76,7 +76,6 @@
 button:disabled{opacity:.55;cursor:default;filter:none}
 .app>.view-switch{border-top:1px solid var(--ep-list-line);gap:4px;padding-top:4px}
 .app>.view-switch button{;min-height:48px;gap:3px}
-.app>.view-switch button[aria-pressed=true]{font-weight:var(--ep-weight-role-section)}
 @media(max-width:360px){:root{--ep-page-gutter:12px}.easy-title-row{min-height:60px}.plan-move-row .plan-move-tile{column-gap:5px}.ep-move-secondary{gap:4px}}
 @media(min-width:720px){.app{padding-inline:calc(24px + var(--safe-left)) calc(24px + var(--safe-right))}}
 @media(max-height:500px) and (orientation:landscape){.easy-title-row{min-height:48px}.easy-page-heading{grid-template-rows:auto auto}}
@@ -97,7 +96,7 @@ button:active:not(:disabled){transform:scale(.98)}
 .journal-profile-row{padding:8px 0;gap:8px;border-bottom:1px solid var(--border-subtle);flex-wrap:wrap}.ep-person-actions>summary{min-width:44px;justify-content:center;font-size:var(--ep-role-metric-input-size)}.ep-person-actions>summary::after,.ep-food-menu>summary::after{display:none;content:none}.ep-person-actions[open] .journal-actions{display:grid;gap:4px}.ep-delete-action{color:var(--color-danger)!important}
 #journal-inactive-profiles{border-top:1px solid var(--border-strong);margin-block:8px}.journal-picker::backdrop,.easy-app-settings::backdrop{background:var(--overlay)}
 #journal-profile-template[hidden],#easy-theme[hidden]{display:none!important}.easy-pref-row:has(.ep-choice-group){grid-template-columns:1fr}.easy-pref-row:has(#easy-haptic){grid-template-columns:1fr auto}#easy-haptic,#easy-delight{appearance:none;position:relative;width:42px;height:26px;min-height:26px;border:1px solid var(--control-border);border-radius:20px;background:var(--soft);margin:0;cursor:pointer}#easy-haptic:checked,#easy-delight:checked{background:var(--accent-primary);border-color:var(--accent-primary)}#easy-haptic::after,#easy-delight::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--ink)}#easy-haptic:checked::after,#easy-delight:checked::after{left:19px;background:var(--accent-on-primary)}#easy-haptic:disabled{opacity:.5}
-.ep-segment{position:relative;isolation:isolate}.ep-segment::before{content:'';position:absolute;z-index:-1;left:0;top:0;transform:translate(var(--ep-segment-x),var(--ep-segment-y));width:var(--ep-segment-w);height:var(--ep-segment-h);background:var(--surface);border-radius:8px;pointer-events:none}.ep-segment-ready::before{transition:transform var(--ep-normal) var(--ep-ease),width var(--ep-normal),height var(--ep-normal)}.easy-training-tabs.ep-segment button[aria-pressed=true]{background:transparent}
+/* The segmented pill was never enabled (EasyInteraction.segment only removes the classes). */
 .ep-plan-check,#plan-day-progress[data-complete=true]{color:var(--color-success)}
 .ep-plan-check{font-size:var(--ep-role-meta-size);white-space:nowrap;font-weight:var(--ep-weight-role-section)}.ep-plan-count{font-size:var(--ep-role-meta-size);color:var(--muted);display:block} .plan-move-item[data-complete=true]{grid-template-columns:minmax(0,1fr) auto}.plan-move-item[data-complete=true] .plan-move-btns{grid-column:1/-1;justify-content:flex-end}.plan-move-item .plan-move-info{min-width:0}.plan-move-btns{flex-wrap:wrap}.plan-record-action{min-height:44px}
 progress::-webkit-progress-value{transition:width var(--ep-normal) var(--ep-ease)}progress::-moz-progress-bar{transition:width var(--ep-normal) var(--ep-ease)}
@@ -115,11 +114,12 @@ progress::-webkit-progress-value{transition:width var(--ep-normal) var(--ep-ease
 html,body{overscroll-behavior:none;max-width:100%;background:var(--bg-canvas);-webkit-text-size-adjust:100%}
 .app,.main,.journal,.journal-scroll{min-width:0;min-height:0}
 .app,.main{overflow:hidden}.journal-scroll{overflow-x:hidden;overflow-y:auto;padding-bottom:24px;scroll-padding-bottom:24px}
-.main,.journal-scroll,.header,.view-switch,dialog{touch-action:pan-y pinch-zoom}
+/* One owner for touch-action: the page shell scrolls vertically, every surface that owns a
+   horizontal gesture is listed here, and the map keeps its own rules. */
+.main,.journal-scroll,.header,.view-switch,dialog,.plan-week-strip,.journal-history-day,.health-date-line,.journal-calendar,#journal-history,.journal-trend-content,.measure-chart,.journal-entry .journal-card-head,.plan-day-body{touch-action:pan-y pinch-zoom}
 button,summary,.ep-select-trigger{touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-#map{touch-action:none;-webkit-touch-callout:none}.app[data-primary=map] .main{touch-action:pan-y pinch-zoom}
+#map{-webkit-touch-callout:none}
 /* The day summary and its action are ordinary flow content, not isolated paint layers. */
-.ep-segment::before{display:none}
 #journal-plan-banner{padding-bottom:8px;overflow:visible}
 .ep-move-secondary{grid-column:1/-1;margin-top:0;gap:4px;padding-bottom:0}.ep-move-secondary .plan-alternate{min-height:44px;padding-inline:4px}
 .ep-native-select{position:absolute!important;inline-size:1px!important;block-size:1px!important;min-inline-size:0!important;min-block-size:0!important;max-inline-size:1px!important;padding:0!important;margin:0!important;opacity:0!important;clip-path:inset(50%)!important;pointer-events:none!important;border:0!important}

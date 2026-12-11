@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.13.0">
+  <meta name="easy-pro-version" content="3.14.1">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -111,7 +111,7 @@ window.EasyInteraction=(()=>{
  const reduced=()=>!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,running=new WeakMap();
  // Shared interaction policy: one semantic feedback per committed action.
  const motion=(role='state')=>{const [token,fallback]=({micro:['--ep-fast',100],state:['--ep-normal',180],navigation:['--ep-navigation',240],milestone:['--ep-milestone',480]})[role]||['--ep-normal',180];const raw=getComputedStyle(document.documentElement).getPropertyValue(token).trim();return /^\d+(?:\.\d+)?ms$/.test(raw)?parseFloat(raw):fallback;};
- function animate(el,frames,ms=motion()){if(!el||reduced()||!el.animate)return;running.get(el)?.cancel();running.set(el,el.animate(frames,{duration:ms,easing:'cubic-bezier(.2,.75,.3,1)'}));}
+ function animate(el,frames,ms=motion()){if(!el||reduced()||!el.animate)return null;running.get(el)?.cancel();const animation=el.animate(frames,{duration:ms,easing:'cubic-bezier(.2,.75,.3,1)'});running.set(el,animation);return animation;}
  function vibrate(ms=10){try{if(localStorage.getItem('easy-pro-haptic')!=='off'&&document.visibilityState==='visible'&&navigator.vibrate)navigator.vibrate(ms);}catch{}}
  function success(el,ms=10){vibrate(ms);}
  // No random rewards. Persist only event delivery, not a second source of training facts.
@@ -549,7 +549,6 @@ window.EasyInteraction=(()=>{
     </div>
     </div>
   </dialog>
-  <div hidden><button id="view-health" type="button" aria-controls="journal" aria-pressed="false">历史营养兼容入口</button></div>
   <!-- 器械数据和定位边界在此维护。id、displayCode 对应原图的 id、data-code。 -->
   <script type="application/json" id="equipment-data">
 <!-- EQUIPMENT -->

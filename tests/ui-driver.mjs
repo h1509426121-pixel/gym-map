@@ -38,4 +38,6 @@ export async function openSettingsPage(page,section){
 export async function choosePerson(page,id){const b=page.locator('#journal-profile button[data-profile-id="'+id+'"]');if(await b.isVisible()){await b.click();return;}if(await b.getAttribute('aria-pressed')==='true')return;await page.locator('#easy-person-avatar').click();const option=page.locator('#journal-person-list button[data-choose-person="'+id+'"]');await option.waitFor({state:'visible'});await option.click();assert.equal(await b.getAttribute('aria-pressed'),'true');}
 export async function leaveEntry(page){const finish=page.locator('#easy-finish-recording');if(await finish.isVisible())await finish.click();}
 
-export async function openLegacyNutrition(page){await leaveEntry(page);await page.evaluate(()=>document.getElementById('view-health')?.click());await page.locator('#journal-health').waitFor({state:'visible'});}
+// The nutrition page has exactly one entry in the current app: the row in the data page. Older
+// builds (the visual baseline) only have the hidden compatibility button, so fall back to it there.
+export async function openLegacyNutrition(page){await leaveEntry(page);await page.evaluate(()=>{document.getElementById('view-data')?.click();(document.getElementById('journal-open-health')||document.getElementById('view-health'))?.click();});await page.locator('#journal-health').waitFor({state:'visible'});}
