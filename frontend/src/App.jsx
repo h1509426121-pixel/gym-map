@@ -75,7 +75,6 @@ import { useRoutineLinks } from './components/RoutineShare.jsx'
 import Login from './views/Login.jsx'
 import MobileOnboarding from './views/MobileOnboarding.jsx'
 import PermissionSteps from './views/PermissionSteps.jsx'
-import Home from './views/Home.jsx'
 import { tintCss } from './lib/streak-icons.js'
 import Plan from './views/Plan.jsx'
 import Workout from './views/Workout.jsx'
@@ -423,7 +422,10 @@ function Shell() {
 
   const view = l => (!authed ? <Login /> : needsMobileOnboarding ? <MobileOnboarding /> : permSteps ? <PermissionSteps /> : (
     <Routes location={l}>
-      <Route path="/home" element={<Home />} />
+      {/* The base's own home (weekly quota, check-in, its brand) is not part of Easy Pro: the three
+          primary destinations are 恢复 / 训练 / 数据. Anything that still says "/home" — the
+          settings back button, a stale link, a bookmark — lands on 训练. */}
+      <Route path="/home" element={<Navigate to="/training" replace />} />
       <Route path="/recovery" element={<Recovery />} />
       <Route path="/training" element={<EasyTraining />} />
       <Route path="/gym-map" element={<EasyGymMap />} />

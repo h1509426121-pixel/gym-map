@@ -402,3 +402,17 @@ Easy Pro 需要：
 - `scripts/migrate/rehearse.mjs` 的合成备份补上计时 / 单侧 / 身体指标 / 计划日（含自由日、整周旧项、版本历史、读不出的目标与有歧义的单侧写法），不变量增加：写出的 id 都在源数据里、测量日期都在源数据里、计划动作都在动作库里、`week` 的键是 `getDay()` 索引且指向存在的计划；演练把合成备份也写进输出目录，可直接喂给 `migrate.mjs`。
 - 验证：vitest `easy-migrate` 21 个用例通过；演练（合成备份 56 组）：已迁移 48 组 / 12 次训练、未迁移 8 组（未映射动作），身体指标 12 天 / 37 个读数、读不了 1 行，计划 3 个个性化日（自由日 1）→ 2 个计划 / 4 个动作、未迁 3 个动作（`unmapped-move`、`sets`、`per-side-ambiguous`），换算 24 条，不变量全部成立；`migrate.mjs` 对同一份备份跑通（`complete=false`）。
 - 已知缺口（下一刀）：迁移结果写进本机状态的浏览器验收随集成主线一并做；旧 APK 覆盖升级与真机验证；Supabase 账户与同步；计划 / 动作库 / 历史 / 身体数据 / 设置页统一。
+
+### 集成：并行刀（第二轮分支 dev/gen4-round2-20261213）并入本主线
+- 两个 PR 不能直接合并的原因：PR #146 的基线是 `rebuild/opengym-base`（第四代底座），不是 `main` —— 合并到 main 等于用第四代替换稳定的第三代主线，按所有者要求暂不发生；PR #165 的首个提交 `eb1dc29` 与本主线的第八刀**重复实现了跨设备回收站**（同一批文件：`App.jsx`、`sync-merge.js`、`api/sync-stamps.js`、`useStore.js`、`sheets.jsx`、`EasyData.jsx`、`locales/zh.js`），所以 GitHub 判定 CONFLICTING。
+- 处理：`dev/gen4-round1-20261213` 是唯一集成主线。`cb5ef68`（并行刀 B）与 `de6feff`（训练页去掉重复入口）原样摘入本主线；`eb1dc29` 不整体并入 —— 回收站以第八刀为准（`lib/easy-recover.js`：回收站 + 冲突双方版本，`/recover` 一页；彻底删除已带二次确认），只把它独有的两处修正带过来：
+  - 逐条合并表被整体覆盖的缺陷：本主线的 `gymMaps` / `planBackups` / 小米四张图进了 `STAMPED_MAPS` 却没进 `OWN_MERGE`，改动时会被盖上 `edited.<字段>`，合并时整张表听最后改动的那一份，另一台设备改的场馆、计划快照或小米读数会丢。客户端与服务端都改为**从 `STAMPED_MAPS` 推导**，不再靠手抄。
+  - 演示构建的默认外观：`resetDemo` 原来用 `clone(DEF)` 建档，显示底座的深色 + 绿色；改为 `freshState()`，与任何新副本一致（浅色、Easy Pro 蓝、整页训练列表）。
+
+### 阶段三：并行刀 B — 关掉上游首页入口、补上设置入口、修正返回键根页面（已提交）
+- **上游首页不再是产品的一部分**：`/home` 原来可由设置页的返回按钮直接到达，页面上是底座的品牌（openGym）、每周次数目标（「本周还剩 1/3 次」）、签到 —— 都不属于 Easy Pro。现在 `/home` 重定向到 `/training`，`views/Home.jsx` 不再进入构建。
+- **设置入口**：三个一级页头栏右上角各有一个齿轮（`components/EasySettingsLink.jsx`），设置仍是独立全屏页；设置根页的返回按钮从「首页」改为「返回」，有历史就回到来处，没有就回到恢复。
+- **返回键根页面**：`lib/back.js` 的 `atRoot` 从上游的 home/plan/stats/library 改成 Easy Pro 的 恢复 / 训练 / 数据 —— 否则安卓壳在三个一级页按返回会回放历史而不是提示退出。`lib/back.test.js` 同步到新契约。
+- 真实浏览器（390×844）10 项全部通过，无控制台错误：直链 `/home` 落到训练、上游首页的品牌与每周目标消失、三个一级页都有设置入口、齿轮进设置、返回回到来处、无历史时回到恢复。
+- 测试：`back` + `App` + `lib/easy-*` + `views/Recovery` 合计 18 个文件 176 个用例通过；`VITE_DEMO=1 vite build` 通过。
+- 已知缺口：`views/settings-pages.test.jsx` 在十二月会失败（上游主题页的「雪球」「圣诞日历」两行不在搜索里）—— 该页在 Easy Pro 里已因策略隐藏，与本刀无关，未改。
