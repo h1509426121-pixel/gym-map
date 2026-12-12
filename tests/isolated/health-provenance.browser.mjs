@@ -6,14 +6,19 @@
 //   node tests/isolated/health-provenance.browser.mjs
 import {chromium} from 'playwright';
 import {spawn} from 'node:child_process';
+import {expand,selectValue} from '../ui-driver.mjs';
 
 const PORT=8795;
 const ORIGIN=`http://127.0.0.1:${PORT}`;
 const UUID=(n)=>`${String(n).repeat(8)}-0000-4000-8000-${String(n).repeat(12)}`;
 const A={id:UUID(1),phone:'13800000001',email:'p8613800000001@phone.easypro.local',password:'alpha-password-1',name:'甲',legacy:'aaaaaaaa-0000-4000-8000-00000000000a'};
+const B={id:UUID(2),phone:'13800000002',email:'p8613800000002@phone.easypro.local',password:'bravo-password-2',name:'乙',legacy:'bbbbbbbb-0000-4000-8000-00000000000b'};
+const ACCOUNTS=[A,B];
 const DEVICE_OWNER=UUID(7);
+const DEVICE_OWNER_B=UUID(8);
 const SERVER_KEY='easy-pro-account-scope:';
 const DEVICE_CACHE='easypro_health_device_snapshot_v1';
+const REVOKED_CACHE='easypro_health_revoked_v1';
 
 // The newest record deliberately has no fat_mass_kg, and the same measurement
 // is delivered twice with different revisions, as a repeated import would be.
@@ -34,6 +39,11 @@ const DAILY_ROWS=[
   {summary_date:'2026-12-10',source:'xiaomi_band',steps:8123,sleep_minutes:430,sleep_deep_minutes:90,sleep_light_minutes:300,
     sleep_rem_minutes:40,sleep_awake_minutes:12,sleep_score:81,resting_hr_bpm:57},
 ];
+// The second account owns different device rows, so a leak between accounts is visible.
+const B_BODY_ROWS=[
+  {measured_at:'2026-12-11T06:00:00+08:00',source:'mi_fitness_cloud',device:'band-xyz',device_id:'dev-2200',
+    updated_at:'2026-12-11T09:00:00+00:00',weight_kg:61.2,body_fat_pct:21.4,skeletal_muscle_mass_kg:29.1},
+];
 const LAST_SYNC='2026-12-11T09:05:00+00:00';
 
 const healthRequests=[];
@@ -51,13 +61,13 @@ function session(account){
   return {access_token:token,token_type:'bearer',expires_in:3600,expires_at:now+3600,refresh_token:`refresh-${account.id}`,user:{id:account.id,aud:'authenticated',role:'authenticated',phone:account.phone,app_metadata:{},user_metadata:{}}};
 }
 const claimed=new Set();
-const serverRows=new Map();
-let serverSeq=0;
-function seed(kind,itemId,payload){
-  serverSeq+=1;
-  serverRows.set(`${kind}:${itemId}`,{kind,item_id:itemId,payload,deleted:false,seq:serverSeq,updated_at:new Date().toISOString()});
+const serverRows=new Map(ACCOUNTS.map(account=>[account.id,new Map()]));
+const serverSeq=new Map(ACCOUNTS.map(account=>[account.id,0]));
+function seed(account,kind,itemId,payload){
+  const seq=serverSeq.get(account.id)+1;serverSeq.set(account.id,seq);
+  serverRows.get(account.id).set(`${kind}:${itemId}`,{kind,item_id:itemId,payload,deleted:false,seq,updated_at:new Date().toISOString()});
 }
-seed('profile',A.legacy,{id:A.legacy,name:A.name,updatedAt:'seed'});
+for(const account of ACCOUNTS)seed(account,'profile',account.legacy,{id:account.legacy,name:account.name,updatedAt:'seed'});
 
 const routeFixture=async route=>{
   const req=route.request(),url=new URL(req.url());
@@ -67,11 +77,12 @@ const routeFixture=async route=>{
   if(path==='/functions/v1/easy-phone-auth'){
     let body={};try{body=JSON.parse(req.postData()||'{}');}catch{}
     if(body.action==='register')return json(route,200,{ok:true});
-    return json(route,200,{ok:true,email:body.phone===A.phone?A.email:'p'+String(body.phone??'').replace(/^\+/,'')+'@phone.easypro.local'});
+    const known=ACCOUNTS.find(account=>account.phone===body.phone);
+    return json(route,200,{ok:true,email:known?known.email:'p'+String(body.phone??'').replace(/^\+/,'')+'@phone.easypro.local'});
   }
   if(path==='/auth/v1/token'||path==='/auth/v1/signup'){
     let body={};try{body=JSON.parse(req.postData()||'{}');}catch{}
-    const account=body.email===A.email&&body.password===A.password?A:null;
+    const account=ACCOUNTS.find(item=>item.email===body.email&&item.password===body.password)??null;
     if(!account)return json(route,400,{error:'invalid_grant',error_description:'Invalid login credentials'});
     return json(route,200,session(account));
   }
@@ -94,20 +105,21 @@ const routeFixture=async route=>{
     }
     if(method==='easy_v2_pull'){
       const since=Number(body.p_since)||0,limit=Number(body.p_limit)||100;
-      const items=[...serverRows.values()].filter(row=>row.seq>since).sort((a,b)=>a.seq-b.seq);
-      return json(route,200,{owner_id:account.id,server_seq:serverSeq,has_more:items.length>limit,items:items.slice(0,limit)});
+      const items=[...serverRows.get(account.id).values()].filter(row=>row.seq>since).sort((a,b)=>a.seq-b.seq);
+      return json(route,200,{owner_id:account.id,server_seq:serverSeq.get(account.id),has_more:items.length>limit,items:items.slice(0,limit)});
     }
     if(method==='easy_v2_push'){
       const applied=[];
       for(const op of Array.isArray(body.p_ops)?body.p_ops:[]){
-        serverSeq+=1;
-        serverRows.set(`${op.kind}:${op.item_id}`,{kind:op.kind,item_id:op.item_id,payload:op.deleted?{}:op.payload,deleted:!!op.deleted,seq:serverSeq,updated_at:new Date().toISOString()});
-        applied.push({kind:op.kind,item_id:op.item_id,seq:serverSeq});
+        const seq=serverSeq.get(account.id)+1;serverSeq.set(account.id,seq);
+        serverRows.get(account.id).set(`${op.kind}:${op.item_id}`,{kind:op.kind,item_id:op.item_id,payload:op.deleted?{}:op.payload,deleted:!!op.deleted,seq,updated_at:new Date().toISOString()});
+        applied.push({kind:op.kind,item_id:op.item_id,seq});
       }
       return json(route,200,{owner_id:account.id,applied});
     }
     if(method==='easy_v2_health_read'){
-      healthRequests.push({from:body.p_from,to:body.p_to,limit:body.p_limit});
+      healthRequests.push({account:account.id,from:body.p_from,to:body.p_to,limit:body.p_limit});
+      if(account.id===B.id)return json(route,200,{ok:true,owner_id:account.id,binding:'bound',health_owner_id:DEVICE_OWNER_B,body_measurements:B_BODY_ROWS,daily_summaries:[],last_sync_at:LAST_SYNC});
       return json(route,200,{ok:true,owner_id:account.id,binding:'bound',health_owner_id:DEVICE_OWNER,body_measurements:BODY_ROWS,daily_summaries:DAILY_ROWS,last_sync_at:LAST_SYNC});
     }
     return json(route,404,{message:'unknown rpc'});
@@ -164,6 +176,31 @@ async function openAccountDevice(timezoneId='Asia/Shanghai'){
   await page.evaluate(()=>{const d=document.getElementById('easy-login-dialog');if(d.open)d.close();});
   await page.locator('#easy-close-settings').click({timeout:2000}).catch(()=>{});
   return {context,page,errors,ok};
+}
+// The same browser storage switches to another verified account through the
+// real settings page, so an account-scoped state can be observed on both sides.
+async function switchAccount(page,account){
+  await page.evaluate(()=>{const d=document.getElementById('easy-login-dialog');if(d?.open)d.close();});
+  await page.locator('#easy-open-settings').click();
+  await page.locator('#easy-settings-dialog').waitFor({state:'visible',timeout:15000});
+  const row=page.locator('#easy-settings-scroll [data-settings-open="account"]');
+  if(await row.isVisible())await row.click();
+  await page.locator('#easy-settings-page-account').waitFor({state:'visible',timeout:15000});
+  await page.getByRole('button',{name:'切换账户',exact:true}).click();
+  const dialog=page.locator('#easy-login-dialog');
+  await dialog.waitFor({state:'visible',timeout:15000});
+  await page.locator('#easy-login-phone').fill(account.phone.replace('+86',''));
+  await page.locator('#easy-login-password').fill(account.password);
+  await page.locator('#easy-login-submit').click();
+  if(!claimed.has(account.id)){
+    const claim=page.locator('#easy-login-claim');
+    await claim.waitFor({state:'visible',timeout:15000});
+    await claim.click();
+  }
+  const ok=await waitFor(async()=>String(await page.evaluate(()=>window.EasyAccountScope?.owner??'')).toLowerCase()===account.id.toLowerCase(),20000);
+  await page.evaluate(()=>{const d=document.getElementById('easy-login-dialog');if(d?.open)d.close();});
+  await page.locator('#easy-close-settings').click({timeout:2000}).catch(()=>{});
+  return ok;
 }
 
 try{
@@ -261,6 +298,45 @@ try{
     overview.meta.some(m=>m.includes('UTC+08:00')&&m.includes('小米体脂秤')),
     JSON.stringify(overview));
 
+  // ---- one read-only view per day: the manual value and the device value stay side by side
+  await second.page.locator('#ep-body-record').click();
+  await second.page.locator('#measure-quick').waitFor({state:'visible',timeout:10000});
+  await second.page.locator('#measure-date').fill('2026-12-11');
+  await second.page.locator('#measure-weight').fill('70.5');
+  await second.page.locator('#measure-save').click();
+  await second.page.locator('#measure-quick').waitFor({state:'hidden',timeout:10000});
+  const trendNote=(await second.page.locator('#ep-body-trend-note').textContent())??'';
+  check('the overview trend states both sources for the same day',
+    /手动 1 次/.test(trendNote)&&/设备 \d+ 次/.test(trendNote)&&await second.page.locator('#ep-body-trend').isVisible(),trendNote);
+  await second.page.locator('#ep-body-open').click();
+  await second.page.locator('#measure-mode-manual').click();
+  await second.page.locator('#measure-chart').waitFor({state:'visible',timeout:10000});
+  const chartText=(await second.page.locator('#measure-chart').textContent())??'';
+  check('the body page lists the manual and the device value of one day without choosing between them',
+    chartText.includes('来源对照')&&/手动 70\.5 kg/.test(chartText)&&/设备 68\.6 kg（小米体脂秤）/.test(chartText)&&chartText.includes('线：手动记录'),chartText.slice(0,300));
+  check('the body page chart draws the device series as its own points',await second.page.locator('#measure-chart canvas').count()===1);
+  await second.page.locator('#measure-back-data').click();
+  await second.page.locator('#journal-open-health').click();
+  await second.page.locator('#journal-health').waitFor({state:'visible',timeout:15000});
+  const healthTrend=(await second.page.locator('#health-trend').textContent())??'';
+  check('the nutrition trend shows device weight as its own points and keeps it out of the average',
+    healthTrend.includes('空心点：设备')&&healthTrend.includes('设备值只作对照，不参与目标计算。'),healthTrend.slice(0,300));
+  const manualCopy=(await second.page.locator('#health-manual-details').textContent())??'';
+  check('the manual nutrition form states the whole-day total and what meals do not cover',
+    manualCopy.includes('这里填写的是当天总量（已包含上面记录的餐食），不是额外补充量')&&manualCopy.includes('餐食只累计热量、蛋白质、碳水、脂肪'),manualCopy.slice(0,200));
+  check('the meal part of the day is stated above the form',(await text(second.page,'health-manual-meals'))==='还没有记录餐食。',await text(second.page,'health-manual-meals'));
+  // A saved personal goal takes its reference weight from the manual record
+  // only; the device readings on the same day never enter the calculation.
+  await expand(second.page,'#health-nutrition-settings');
+  await expand(second.page,'#health-settings');
+  await second.page.locator('#health-height').fill('178');
+  await second.page.locator('#health-birth-year').fill(String(new Date().getFullYear()-30));
+  await selectValue(second.page,'health-sex','m');
+  await second.page.locator('#health-adult').check();
+  await second.page.locator('#health-profile button[type="submit"]').click();
+  const manualReference=await waitFor(async()=>(await text(second.page,'health-weight-source')).includes('身体记录 · 2026-12-11'),15000);
+  check('the reference weight for a goal still comes from the manual record',manualReference,await text(second.page,'health-weight-source'));
+
   // ---- authorization lifecycle: cancel keeps history, a later read re-authorizes
   const manualBefore=await first.page.evaluate(()=>JSON.parse(localStorage.getItem('gym-map-measurements-v1')||'[]').length);
   check('an authorized device offers the cancel action',await first.page.locator('#measure-device-revoke').isVisible());
@@ -277,9 +353,55 @@ try{
     JSON.stringify(revokedState));
   const manualAfter=await first.page.evaluate(()=>JSON.parse(localStorage.getItem('gym-map-measurements-v1')||'[]').length);
   check('cancelling never removes manual history',manualAfter===manualBefore,JSON.stringify({manualBefore,manualAfter}));
+
+  // ---- the cancellation is remembered for this account until an explicit read
+  const readsBefore=healthRequests.length;
+  const revokedMarker=await first.page.evaluate(key=>localStorage.getItem(key),SERVER_KEY+A.id.toLowerCase()+':'+REVOKED_CACHE);
+  check('the cancellation is stored for this account',revokedMarker==='1',String(revokedMarker));
+  await first.page.locator('#view-data').click();
+  await first.page.waitForTimeout(300);
+  await first.page.locator('#ep-body-open').click();
+  await first.page.waitForTimeout(300);
+  await first.page.evaluate(()=>{window.dispatchEvent(new Event('online'));document.dispatchEvent(new Event('visibilitychange'));});
+  await first.page.waitForTimeout(600);
+  await first.page.reload();
+  await first.page.locator('#view-journal').waitFor({state:'visible',timeout:15000});
+  await waitDevice(first.page,'revoked');
+  const afterReload=await first.page.evaluate(()=>({state:window.GymJournal.deviceHealthStatus()?.state??null,weight:document.getElementById('measure-device-weight')?.textContent??''}));
+  check('a page switch, a reconnect and a reload do not bring the device data back',
+    afterReload.state==='revoked'&&afterReload.weight==='—'&&healthRequests.length===readsBefore,
+    JSON.stringify({afterReload,newReads:healthRequests.length-readsBefore}));
+  await first.context.setOffline(true);
+  await first.page.waitForTimeout(500);
+  const offlineState=await deviceState(first.page);
+  await first.context.setOffline(false);
+  await first.page.waitForTimeout(700);
+  const onlineState=await deviceState(first.page);
+  check('going offline and back keeps the cancellation',
+    offlineState?.state==='revoked'&&onlineState?.state==='revoked'&&healthRequests.length===readsBefore,
+    JSON.stringify({offlineState,onlineState,newReads:healthRequests.length-readsBefore}));
+
+  // ---- another account on the same device is unaffected, and the first one stays cancelled
+  const switched=await switchAccount(first.page,B);
+  check('the device switches to another verified account',switched);
+  await waitDevice(first.page,'connected');
+  const otherWeight=await waitFor(async()=>(await text(first.page,'measure-device-weight'))==='61.2',15000);
+  check('the other account reads its own device data',
+    otherWeight&&(await text(first.page,'measure-device-provenance-detail')).includes('mi_fitness_cloud'),
+    JSON.stringify({weight:await text(first.page,'measure-device-weight'),provenance:await text(first.page,'measure-device-provenance-detail')}));
+  const backToA=await switchAccount(first.page,A);
+  await waitDevice(first.page,'revoked');
+  const readsForA=healthRequests.filter(request=>request.account===A.id).length;
+  check('switching back leaves the first account cancelled and unread',backToA&&readsForA===readsBefore,JSON.stringify({backToA,readsForA,readsBefore}));
+
+  // ---- an explicit read is the only way back
+  await first.page.evaluate(()=>window.GymJournal.openDeviceMeasurements());
+  await first.page.locator('#measure-device-panel').waitFor({state:'visible',timeout:10000});
   await first.page.locator('#measure-device-refresh').click();
   const reauthorized=await first.page.waitForFunction(()=>document.getElementById('measure-device-weight')?.textContent==='68.6',{timeout:15000}).then(()=>true,()=>false);
-  check('a later read re-authorizes the device',reauthorized,await text(first.page,'measure-device-weight'));
+  check('an explicit read re-authorizes the device',reauthorized,await text(first.page,'measure-device-weight'));
+  const markerAfter=await first.page.evaluate(key=>localStorage.getItem(key),SERVER_KEY+A.id.toLowerCase()+':'+REVOKED_CACHE);
+  check('the explicit read lifts the cancellation',markerAfter===null,String(markerAfter));
 
   check('no uncaught page errors',[...shanghai.errors,...utc.errors,...first.errors,...second.errors].length===0,
     [...shanghai.errors,...utc.errors,...first.errors,...second.errors].join(' | '));

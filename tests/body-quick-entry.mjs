@@ -87,6 +87,34 @@ export async function checkBodyMetrics(page,context,previous){
   assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem('gym-map-training-v1'))._syncOutbox?.[key]?.payload?.waist,key),80,'the pending entry is still there after going back online');
   await el('view-data').click();
   await metric('腰围').getByText('80 cm').waitFor();
+  // A single saved metric is cleared by its own action on save; an empty input alone keeps the stored value.
+  await open();
+  const clearFat=page.locator('#measure-form [data-clear="bodyFat"]');
+  await clearFat.waitFor({state:'visible'});
+  assert.equal(await el('measure-bodyFat').inputValue(),'24.5');
+  await clearFat.click();
+  assert.equal(await el('measure-bodyFat').inputValue(),'');
+  assert.equal(await clearFat.textContent(),'撤销清除');
+  // Marking and unmarking before saving changes nothing.
+  await clearFat.click();
+  assert.equal(await el('measure-bodyFat').inputValue(),'24.5');
+  await clearFat.click();
+  await save();
+  await metric('体脂率').locator('strong').waitFor();
+  assert.equal(await metric('体脂率').locator('strong').textContent(),'未记录');
+  const cleared=await bodyRow(today);
+  assert.equal(cleared.weight,71.2);
+  assert.equal(cleared.waist,80);
+  assert.equal(cleared.bodyFat??null,null);
+  // The cleared metric can be recorded again on the same day.
+  await open();
+  assert.equal(await clearFat.isVisible(),false);
+  await el('measure-bodyFat').fill('24.5');
+  await save();
+  const restored=await bodyRow(today);
+  assert.equal(restored.bodyFat,24.5);
+  assert.equal(restored.weight,71.2);
+  assert.equal(restored.waist,80);
   await choosePerson(page,'fixture-b');
   assert.equal(await metric('骨骼肌量').locator('strong').textContent(),'未记录');
   assert.equal(await metric('腰围').count(),0);

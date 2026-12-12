@@ -66,13 +66,14 @@
           <form id="health-sleep-form" hidden class="health-fields"><label>入睡<input id="health-bed" type="time" required></label><label>起床<input id="health-wake" type="time" required></label><label>夜间清醒（分钟）<input id="health-awake" type="number" min="0" max="600" step="1" value="0" required></label><button type="submit" class="journal-primary">计算并保存</button></form>
           </details><p class="journal-history-meta" id="health-sleep-details"></p></details>
         <section class="journal-card health-card health-more">
-          <details id="health-manual-details"><summary>补记营养</summary><p class="journal-history-meta">这里填写的是当天总量（已包含上面记录的餐食），不是额外补充量；留空的项只累计已记录的餐食。</p><p id="health-manual-meals" class="journal-history-meta"></p><form id="health-log" class="health-fields">
+          <details id="health-manual-details"><summary>补记营养</summary><p class="journal-history-meta">这里填写的是当天总量（已包含上面记录的餐食），不是额外补充量；留空的项只累计已记录的餐食。</p><p class="journal-history-meta">餐食只累计热量、蛋白质、碳水、脂肪；饮水、睡眠、步数、力量训练耗时、蔬菜、水果、膳食纤维在这里单独填写。</p><p id="health-manual-meals" class="journal-history-meta"></p><form id="health-log" class="health-fields">
             ${metrics.map(([id,label,unit,max,step]) => (id==='trainingMinutes'?'<label hidden style="display:none">':'<label>')+label+'（'+unit+'）<input id="health-log-'+id+'" type="number" min="0" max="'+max+'" step="'+step+'" inputmode="decimal" placeholder="未记录"><span class="health-field-target" id="health-target-'+id+'"></span></label>').join('')}
             <button class="journal-primary health-wide" type="submit">保存当天记录</button>
           </form>
           
           <button type="button" class="journal-quiet" id="health-delete-day">删除当天健康记录</button></details>
           <details class="health-compact-detail" id="health-review-details"><summary>健康趋势</summary><button type="button" id="health-body-link" class="journal-quiet" hidden>记录身体数据</button><div id="health-review"></div><div id="health-trend"></div><p class="journal-history-meta">体脂秤存在测量误差。缺失不补零；改变热量策略或训练量需要本人确认。</p><p class="journal-history-meta">异常胸痛、头晕、心悸或气短时停止训练并及时就医。</p></details>
+          <details class="health-compact-detail" id="health-conflicts" hidden><summary>冲突版本</summary><p class="journal-history-meta">同一天出现两份健康记录时，两版都保留在这里；恢复其中一版不会删除另一版。</p><div id="health-conflict-list"></div></details>
           <details class="health-compact-detail" hidden><summary>最近7天记录</summary><div id="health-history"></div></details>
           <details class="health-compact-detail" id="health-legacy-backup"><summary>旧版健康备份兼容</summary><div class="journal-actions"><button type="button" class="journal-quiet" id="health-reload">重新读取</button><button type="button" class="journal-quiet" id="health-export">导出备份</button><button type="button" class="journal-quiet" id="health-import">导入备份</button><input type="file" id="health-import-file" accept=".json,application/json" hidden></div><p class="journal-history-meta">健康记录暂存本机。换手机或清理浏览器前，请导出备份；导入仅补充缺失日期，不覆盖已有记录。</p></details></section>`;
       const legacyBackup=el('legacy-backup'),backupAdvanced=document.querySelector('#easy-settings-page-backup .easy-advanced-copy .ep-detail-body');if(backupAdvanced)backupAdvanced.append(legacyBackup);
@@ -252,13 +253,20 @@
       }
       function renderReview(){
         const box=el('review'),today=localDate(),days=Array.from({length:14},(_,i)=>shiftDate(today,-i)),recent=days.map(d=>records()[d]?.values||{}),start28=shiftDate(today,-27);
-        const signature=JSON.stringify([active,today,recent,profile()?.goal,data.bodyStats.filter(x=>x.profileId===active&&x.day>=start28&&x.day<=today),data.sports.filter(x=>x.profileId===active&&x.day>=days.at(-1)&&x.day<=today),data.sets.filter(x=>x.profileId===active&&x.day>=days.at(-1)&&x.day<=today)]);
+        // Device readings of the authorized account and trainee are shown as
+        // their own points; the day is the date of the stored timestamp.
+        const deviceWeights=new Map();
+        for(const row of (globalThis.GymJournal?.deviceBodyRecords?.()??[])){
+          const day=String(row.measuredAt??'').slice(0,10);
+          if(GymRecordCore.validDate(day)&&safe(row.weight)&&!deviceWeights.has(day))deviceWeights.set(day,row.weight);
+        }
+        const signature=JSON.stringify([active,today,recent,profile()?.goal,data.bodyStats.filter(x=>x.profileId===active&&x.day>=start28&&x.day<=today),data.sports.filter(x=>x.profileId===active&&x.day>=days.at(-1)&&x.day<=today),data.sets.filter(x=>x.profileId===active&&x.day>=days.at(-1)&&x.day<=today),[...deviceWeights]]);
         if(signature===reviewSignature)return;reviewSignature=signature;box.replaceChildren();
         const average=id=>{const v=recent.map(r=>r[id]).filter(safe);return {n:v.length,mean:v.length?v.reduce((s,x)=>s+x,0)/v.length:null};};
         for(const [id,label,unit] of [['sleep','睡眠均值','小时'],['energy','登记热量均值','kcal'],['protein','登记蛋白均值','g'],['steps','步数均值','步']]){const z=average(id);box.append(node('p','health-review-line',label+' · '+(z.n?fmt(z.mean)+' '+unit:'—')+'（'+z.n+'/14 天）'));}
         const all=data.bodyStats.filter(x=>x.profileId===active&&x.day<=localDate()).sort((a,b)=>a.day.localeCompare(b.day));
         const weightMap=new Map(all.filter(x=>safe(x.weight)).map(x=>[x.day,x.weight]));
-        const window=Array.from({length:28},(_,i)=>{const d=shiftDate(localDate(),i-27);return {day:d,value:weightMap.get(d)??null};});
+        const window=Array.from({length:28},(_,i)=>{const d=shiftDate(localDate(),i-27);return {day:d,value:weightMap.get(d)??null,device:deviceWeights.get(d)??null};});
         const reviewStart=shiftDate(localDate(),-13),split=shiftDate(localDate(),-6);
         const waist=all.filter(x=>x.day>=reviewStart&&safe(x.waist));
         const waistOld=waist.filter(x=>x.day<split),waistNew=waist.filter(x=>x.day>=split);
@@ -277,19 +285,19 @@
         box.append(node('p','health-review-line','可比较力量表现 · '+(paired.length?paired.length+' 个同器械/次数组合，提高 '+up+'、持平 '+(paired.length-up-down)+'、下降 '+down:'数据不足')));
         // Facts only. This product never generates training or diet advice from logged data.
         const trend=el('trend');trend.replaceChildren(node('h4',null,'体重 · 近28天（kg）'));
-        const v=window.map(x=>x.value).filter(safe);
-        if(v.length<2)trend.append(node('p','journal-history-meta',v.length?'再记录一次，即可查看趋势。':'记录实测体重后查看趋势。'));
+        const v=window.map(x=>x.value).filter(safe),deviceShown=window.some(x=>safe(x.device));
+        if(v.length<2&&!deviceShown)trend.append(node('p','journal-history-meta',v.length?'再记录一次，即可查看趋势。':'记录实测体重后查看趋势。'));
         else{
-          const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('role','img');svg.setAttribute('aria-label','近28日实测体重及连续7日移动均值');svg.classList.add('health-chart');
-          const lo=Math.min(...v)-.3,hi=Math.max(...v)+.3;
-          trend.append(svg,node('p','journal-history-meta','灰点：实测；蓝绿色线：连续7日均值；缺失不连线。'));
+          const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('role','img');svg.setAttribute('aria-label',deviceShown?'近28日手动与设备体重及手动连续7日移动均值':'近28日实测体重及连续7日移动均值');svg.classList.add('health-chart');
+          const shown=window.flatMap(x=>[x.value,x.device]).filter(safe),lo=Math.min(...shown)-.3,hi=Math.max(...shown)+.3;
+          trend.append(svg,node('p','journal-history-meta',deviceShown?'灰点：手动实测；空心点：设备；蓝绿色线：手动连续7日均值；缺失不连线。设备值只作对照，不参与目标计算。':'灰点：实测；蓝绿色线：连续7日均值；缺失不连线。'));
           epObserveChart(svg,()=>{
             const {width,axis}=epChartMetrics(svg),height=Math.max(116,Math.ceil(axis*9)),left=Math.min(width*.44,Math.max(axis*4,42)),right=width-8,top=axis+4,bottom=height-axis*2.1;
             svg.setAttribute('viewBox','0 0 '+width+' '+height);svg.setAttribute('width',String(width));svg.setAttribute('height',String(height));svg.replaceChildren();
             const x=i=>left+i*(right-left)/27,y=w=>bottom-(w-lo)*(bottom-top)/(hi-lo);
             const add=(tag,attr)=>{const e=document.createElementNS(ns,tag);for(const [k,z] of Object.entries(attr))e.setAttribute(k,String(z));svg.append(e);return e;};
             for(const w of [lo,hi]){add('line',{x1:left,y1:y(w),x2:right,y2:y(w),stroke:'var(--line)'});add('text',{x:left-6,y:y(w)+axis*.32,fill:'var(--muted)','text-anchor':'end'}).textContent=fmt(w);}
-            let prev=null;for(let i=0;i<28;i++){if(safe(window[i].value))add('circle',{cx:x(i),cy:y(window[i].value),r:2.4,fill:'var(--muted)'});const w=window.slice(i-6,i+1).map(q=>q.value);if(i<6||w.length!==7||!w.every(safe)){prev=null;continue;}const p={x:x(i),y:y(w.reduce((s,z)=>s+z,0)/7)};if(prev)add('line',{x1:prev.x,y1:prev.y,x2:p.x,y2:p.y,stroke:'var(--accent)','stroke-width':2});add('circle',{cx:p.x,cy:p.y,r:2,fill:'var(--accent)'});prev=p;}
+            let prev=null;for(let i=0;i<28;i++){if(safe(window[i].value))add('circle',{cx:x(i),cy:y(window[i].value),r:2.4,fill:'var(--muted)'});if(safe(window[i].device))add('circle',{cx:x(i),cy:y(window[i].device),r:2.4,fill:'none',stroke:'var(--muted)','stroke-width':1.2});const w=window.slice(i-6,i+1).map(q=>q.value);if(i<6||w.length!==7||!w.every(safe)){prev=null;continue;}const p={x:x(i),y:y(w.reduce((s,z)=>s+z,0)/7)};if(prev)add('line',{x1:prev.x,y1:prev.y,x2:p.x,y2:p.y,stroke:'var(--accent)','stroke-width':2});add('circle',{cx:p.x,cy:p.y,r:2,fill:'var(--accent)'});prev=p;}
             add('text',{x:0,y:height-axis*.35,fill:'var(--muted)'}).textContent=window[0].day.slice(5);add('text',{x:right,y:height-axis*.35,'text-anchor':'end',fill:'var(--muted)'}).textContent=window[27].day.slice(5);
           });
         }
@@ -306,12 +314,64 @@
         const dates=Array.from({length:7},(_,i)=>shiftDate(localDate(),-i));
         for(const d of dates){const row=records()[d]?.values||{};const b=node('button','journal-quiet health-history-row');b.type='button';b.append(node('strong',null,d),node('span','journal-history-meta',[safe(row.energy)?row.energy+' kcal':'',safe(row.protein)?row.protein+'g 蛋白':'',safe(row.water)?row.water+'ml 水':'',safe(row.sleep)?row.sleep+'h 睡眠':''].filter(Boolean).join(' · ')||(Object.keys(row).length?'已记其他指标':'未记录')));b.addEventListener('click',()=>chooseHealthDate(d));target.append(b);}
       }
+      // A day edited on two devices keeps both versions here after the conflict
+      // is handled, so either one can still be read and written back.
+      let conflictSignature='';
+      const healthVersionText=payload=>{
+        const saved=payload?.value?.values||{};
+        const parts=metrics.filter(([id])=>safe(saved[id])).map(([id,label,unit])=>label+' '+saved[id]+' '+unit);
+        const count=Array.isArray(payload?.value?.meals)?payload.value.meals.length:0;
+        return (parts.join(' · ')||'无数值')+(count?' · 餐食 '+count+' 条':'');
+      };
+      async function renderConflictVersions(){
+        const host=el('conflicts'),box=el('conflict-list');
+        if(!host||!box)return;
+        const api=window.EasySyncConflicts;
+        if(!api||!accountActive()||!active){host.hidden=true;box.replaceChildren();conflictSignature='';return;}
+        const prefix='manual:day:'+active+':';
+        let summaries=[];
+        try{summaries=(await api.list()).filter(item=>item.kind==='health'&&String(item.item_id).startsWith(prefix));}catch{host.hidden=true;return;}
+        host.hidden=!summaries.length;
+        const signature=JSON.stringify([active,summaries.map(item=>[item.id,item.status,item.updated_at,item.archived??false])]);
+        if(signature===conflictSignature)return;
+        conflictSignature=signature;
+        box.replaceChildren();
+        for(const summary of summaries){
+          let detail;try{detail=await api.get(summary.id);}catch{continue;}
+          const day=String(summary.item_id).slice(prefix.length);
+          const row=node('div','health-conflict-row');
+          row.append(node('p','health-review-line',day+' · '+(summary.status==='open'?'待处理':'已处理')));
+          for(const [side,label] of [['local','本机版本'],['server','云端版本']]){
+            const snap=detail[side];
+            if(!snap?.available)continue;
+            row.append(node('p','journal-history-meta',label+'：'+(snap.deleted?'已删除':healthVersionText(snap.payload))));
+            if(summary.status!=='open'&&!snap.deleted&&snap.payload?.part==='day'&&snap.payload.value&&typeof snap.payload.value==='object'){
+              const button=node('button','journal-quiet','恢复为本天记录');button.type='button';button.dataset.conflictRestore=side;
+              button.addEventListener('click',()=>{void restoreConflictVersion(day,snap.payload.value);});
+              row.append(button);
+            }
+          }
+          if(summary.status==='open')row.append(node('p','journal-history-meta','请先在设置 › 同步 里处理这条冲突。'));
+          box.append(row);
+        }
+      }
+      // The chosen version is written back as a new revision of that day. The
+      // decided versions stay in the conflict record, so the other side is still
+      // readable afterwards.
+      async function restoreConflictVersion(day,value){
+        if(!active||!canRecord())return;
+        if(!await window.EasyInteraction.confirm('用这一版作为 '+day+' 的记录？另一版仍保留在冲突版本里。'))return;
+        const actor=active,epoch=window.EasyAccountScope?.epoch;
+        if(window.EasyAccountScope?.stale(epoch)||active!==actor)return;
+        if(await savePart('day',records()[day]??null,value,day)){conflictSignature='';loadDay();history();await renderConflictVersions();message('已恢复为 '+day+' 的记录。');}
+      }
+      window.addEventListener('easy-sync-conflict',()=>{void renderConflictVersions();});
       function render({resetDate=false}={}) {
         loadDraftScope();
         // The badge must tell the truth about where the records live: an account syncs them.
         const scopeBadge=el('scope-badge');if(scopeBadge)scopeBadge.textContent=accountActive()?'健康随账户同步':'健康仅本机';
         const available=Boolean(person()&&canRecord());healthInsights.hidden=!available;if(pane!=='health'){el('toast').hidden=true;clearTimeout(toastTimer);}
-        if(!available){root.hidden=true;return;}
+        if(!available){root.hidden=true;void renderConflictVersions();return;}
         root.hidden=pane!=='health';
         const id=person().id;
         if(id!==active){if(active)healthViews.set(active,healthDate);active=id;healthDate=localDate();state=load();lastToday=localDate();el('day').max=localDate();el('day').value=healthDate;el('person').textContent=person().name;fillSettings();restoreFields(profileDrafts.get(active));if(profileDrafts.has(active)){el('nutrition-settings').open=true;el('settings').open=true;}loadDay();history();if(!storageOk)message('本地记录无法读取，已暂停写入。',true);else message('');}
@@ -324,6 +384,7 @@
           else if(changed){fillSettings();restoreFields(profileDrafts.get(active));loadDay();history();}
           lastToday=localDate();renderTargets();
         }
+        void renderConflictVersions();
       }
       el('profile').addEventListener('submit',async e=>{
         e.preventDefault();if(!active||!canRecord()||!storageOk)return;
