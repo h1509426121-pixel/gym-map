@@ -14,13 +14,17 @@
       const all=personSets(), sets=all.filter(s=>s.day>=start&&s.day<=last);
       const sports=personSports().filter(s=>s.day>=start&&s.day<=last);
       const days=new Set([...sets,...sports].map(x=>x.day)).size;
-      let warm=0,formal=0,unknown=0;
+      let warm=0,formal=0,unknown=0,reps=0,perSide=0,timed=0,uncounted=0;
       const improvements=GymRecordCore.growthSummary(all,{start,end:last,canonical:canonicalExercise,isTimed:timedSet});
       for(const s of sets){
         if(s.setType==='warmup'){warm++;continue;}
         if(s.setType==='work')formal++;else unknown++;
+        // 训练量只数已记录的事实：计时动作的「次数」是秒，不混入；每侧按记录的每侧次数计，不翻倍。
+        if(timedSet(s)){timed++;continue;}
+        if(Number.isInteger(s.reps)&&s.reps>0&&s.reps<=999){reps+=s.reps;if(s.perSide)perSide++;}
+        else uncounted++;
       }
-      return {days,sets,formal,unknown,warm,improvements,start,last};
+      return {days,sets,formal,unknown,warm,improvements,start,last,reps,perSide,timed,uncounted};
     }
     function growthLabel(g){const s=g.set,point=pointOf(s)?.code,condition=g.type==='duration'?'':g.type==='reps'?' · 同重量 '+g.basis+(s.mode==='plates'?' kg/侧':s.mode==='dumbbell'?' kg/只':' kg'):' · 同 '+g.basis+' 次'+(s.perSide?'/侧':'');return movementName(s)+(point?' · '+point:'')+' · '+(g.type==='assistance'?'助力 ':g.type==='duration'?'时长 ':g.type==='reps'?'次数 ':'重量 ')+g.from+' → '+g.to+g.unit+condition;}
     let overviewSnapshot=null,overviewKey='',reportSnapshot=null,reportKey='',movementFilterSignature='';
@@ -43,7 +47,13 @@
       if(!r){box.append(node('p','journal-history-meta','请选择有效日期范围，结束日期不能晚于今天。'));return;}
       box.append(node('p','journal-history-meta',r.start+' — '+r.last+' · '+(person()?.name||'未选训练人')));
       const grid=node('div','easy-week-grid');
-      for(const [label,value] of [['训练天数',r.days+' 天'],['训练组数',r.sets.length+' 组'],['进步项目',r.improvements.length+' 项']]){const b=node('div','easy-week-stat');b.append(node('span','journal-history-meta',label),node('strong',null,value));grid.append(b);}box.append(grid);
+      for(const [label,value] of [['训练天数',r.days+' 天'],['训练组数',r.sets.length+' 组'],['总次数',r.reps+' 次'],['进步项目',r.improvements.length+' 项']]){const b=node('div','easy-week-stat');b.append(node('span','journal-history-meta',label),node('strong',null,value));grid.append(b);}box.append(grid);
+      const notes=[];
+      if(r.warm)notes.push(`热身 ${r.warm} 组不计入总次数`);
+      if(r.timed)notes.push('计时动作按秒记录，不计入总次数');
+      if(r.perSide)notes.push('每侧动作按记录的每侧次数计入，没有翻倍');
+      if(r.uncounted)notes.push(`有 ${r.uncounted} 组没记有效次数，没有计入总次数`);
+      if(notes.length)box.append(node('p','journal-history-meta',notes.join('；')+'。'));
       if(r.improvements.length){box.append(node('h4',null,'同条件进步'));for(const x of r.improvements)box.append(node('p','journal-history-meta',growthLabel(x)));}
     }
     get('report-range').addEventListener('change',()=>{const custom=get('report-range').value==='custom';get('report-custom').hidden=!custom;if(custom){get('report-start').value||=GymPlans.currentWeekDates(localDate(),localDate)[1];get('report-end').value||=localDate();}renderWeekReport();});

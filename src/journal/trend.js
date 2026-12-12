@@ -21,6 +21,11 @@
         || second.records.at(-1).day.localeCompare(first.records.at(-1).day));
     }
 
+    // 同条件最佳只陈述已记录的事实：助力越低越难，其余取最高；条件未确认时只说「记录中…」，不称为个人最佳。
+    function bestRecord(records, value, lower = false) {
+      return records.reduce((top, set) => (lower ? value(set) < value(top) : value(set) > value(top)) ? set : top, records[0]);
+    }
+
     function drawTrend(records, { unit = 'kg', value = set => set.weight, connectMissing=true, connect=true, secondary = null } = {}) {
       const canvas=node('canvas','journal-trend-chart');
       canvas.setAttribute('aria-hidden','true');
@@ -96,7 +101,7 @@
         const series=[...groups.values()].map(g=>({...g,rows:[...g.days.values()].sort((a,b)=>a.day.localeCompare(b.day))})).sort((a,b)=>b.rows.at(-1).day.localeCompare(a.rows.at(-1).day));
         if(!series.length)content.append(node('p','journal-empty','还没有时长记录'));
         else{const filter=node('select'),plot=node('div');filter.setAttribute('aria-label','选择时长记录条件');series.forEach((g,i)=>appendOption(filter,String(i),(pointOf(g.sample)?.code??'未标器械')+' · '+(weightTypes[g.sample.mode]?.name??'未知计重')+(g.sample.perSide?' · 每侧':'')));
-          const render=()=>{const {rows}=series[Number(filter.value)];const comparable=rows.every(s=>GymRecordCore.growthEligible(s,{timed:true}));plot.replaceChildren(node('p','journal-trend-summary','最近 '+rows.at(-1).reps+' 秒 · '+(comparable?'同条件每日最长记录':'条件未确认，仅查看记录')),drawTrend(rows,{unit:'秒',value:s=>s.reps,connectMissing:false,connect:comparable}));const list=node('ul','journal-set-list');for(const s of [...rows].reverse())list.append(node('li','journal-set',dateLabel(s.day)+' · '+setText(s)));plot.append(list);};
+          const render=()=>{const {rows}=series[Number(filter.value)];const comparable=rows.every(s=>GymRecordCore.growthEligible(s,{timed:true}));const best=bestRecord(rows,s=>s.reps);plot.replaceChildren(node('p','journal-trend-summary','最近 '+rows.at(-1).reps+' 秒 · '+(comparable?'同条件每日最长记录':'条件未确认，仅查看记录')),node('p','journal-history-meta',(comparable?'个人最佳':'记录中最长')+' · '+best.reps+' 秒 · '+dateLabel(best.day)),drawTrend(rows,{unit:'秒',value:s=>s.reps,connectMissing:false,connect:comparable}));const list=node('ul','journal-set-list');for(const s of [...rows].reverse())list.append(node('li','journal-set',dateLabel(s.day)+' · '+setText(s)));plot.append(list);};
           if(series.length>1){filter.addEventListener('change',render);content.append(filter);}content.append(plot);render();}
 
         modal.showModal();return;
@@ -116,8 +121,10 @@
           (pointOf(group.sample)?.code ?? '未标器械') + ' · ' + (weightTypes[group.sample.mode]?.name ?? '自重') + (group.sample.perSide ? ' · 每侧' : '')));
         const renderReps = () => {
           const { rows } = reps[Number(repsFilter.value)];
+          const best = bestRecord(rows, s => s.reps);
           repsPlot.replaceChildren(
             node('p', 'journal-trend-summary', '最近 ' + rows.at(-1).reps + ' 次 · ' + (rows.length < 2 ? '样本不足，暂不比较进步' : '仅查看记录，无可比重量依据，暂不比较进步')),
+            node('p', 'journal-history-meta', '记录中最多 · ' + best.reps + ' 次 · ' + dateLabel(best.day)),
             drawTrend(rows, { unit: '次', value: s => s.reps, connectMissing: false, connect: false }));
           const list = node('ul', 'journal-set-list');
           for (const set of [...rows].reverse()) list.append(node('li', 'journal-set', dateLabel(set.day) + ' · ' + setText(set)));
@@ -149,7 +156,11 @@
           summary = '条件未确认，仅显示原始记录点，不比较进步。';
         }
         const caption = mode === 'assisted' ? '每日最低助力 · 同次数下助力越低越难' : '每日最高记录重量';
-        plot.replaceChildren(node('p', 'journal-trend-summary', summary), node('p', 'journal-history-meta', caption), drawTrend(records,{connect:comparable}));
+        const best = bestRecord(records, set => set.weight, mode === 'assisted');
+        const bestLine = mode === 'assisted'
+          ? `${comparable ? '个人最佳 · 最低助力' : '记录中最低助力'} ${best.weight} kg`
+          : `${comparable ? '个人最佳' : '记录中最高'} · ${weightText(best)}`;
+        plot.replaceChildren(node('p', 'journal-trend-summary', summary), node('p', 'journal-history-meta', bestLine + ' · ' + dateLabel(best.day)), node('p', 'journal-history-meta', caption), drawTrend(records,{connect:comparable}));
         const list = node('ul', 'journal-set-list');
         for (const set of [...records].reverse()) {
           list.append(node('li', 'journal-set', `${dateLabel(set.day)} · ${setText(set)}`));

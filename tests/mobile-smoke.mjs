@@ -259,6 +259,7 @@ try{
  if(await el('journal-week-report').getAttribute('open')===null)await el('journal-week-report').locator('summary').click();
  await el('journal-week-report-content').waitFor({state:'visible'});
  assert.match(await el('journal-week-report-content').textContent(),/1 组/);
+ assert.match(await el('journal-week-report-content').textContent(),/总次数\d+ 次/);
  await selectValue(page,'journal-report-range','previous');
  assert.match(await el('journal-week-report-content').textContent(),/0 组/);
  await selectValue(page,'journal-report-range','custom');
@@ -509,6 +510,23 @@ try{
  await repsGroup.locator('[data-show-trend]').click();await el('journal-trend').waitFor({state:'visible'});
  assert.equal(await el('journal-trend-title').textContent(),'核心训练 · 次数趋势');
  assert.match(await el('journal-trend-content').textContent(),/最近 15 次 · 仅查看记录，无可比重量依据，暂不比较进步/);
+ assert.match(await el('journal-trend-content').textContent(),/记录中最多 · 15 次/);
+ await el('journal-close-trend').click();await el('journal-back-data').click();
+ // A marked apparatus names the best set under that condition, which is not necessarily the latest one.
+ const stationId=await page.evaluate(()=>JSON.parse(document.getElementById('equipment-data').textContent).equipment.find(item=>item.category!=='收纳').id);
+ await page.evaluate(station=>{
+  const key='gym-map-training-v1',d=JSON.parse(localStorage.getItem(key)),today=window.GymPlans.localDate(),yesterday=window.GymPlans.localDate(new Date(Date.now()-86400000));
+  const row=(id,day,weight)=>({id,profileId:'fixture-a',day,movementId:'preset:leg-press',movementName:'倒蹬',mode:'total',weight,reps:10,equipmentId:station,perSide:false,setType:'work',updatedAt:id});
+  d.sets.push(row('best-trend-old',yesterday,120),row('best-trend-new',today,100));
+  localStorage.setItem(key,JSON.stringify(d));
+ },stationId);
+ await page.reload();await page.waitForFunction(()=>window.EasyBoot?.readyState===true);
+ await el('view-data').click();await el('journal-open-history').click();await el('journal-history-panel').waitFor({state:'visible'});
+ const bestGroup=page.locator('details[data-history-group="preset:leg-press"]');
+ if(await bestGroup.getAttribute('open')===null)await bestGroup.locator(':scope > summary').click();
+ await bestGroup.locator('[data-show-trend]').click();await el('journal-trend').waitFor({state:'visible'});
+ assert.equal(await el('journal-trend-title').textContent(),'倒蹬 · 重量趋势');
+ assert.match(await el('journal-trend-content').textContent(),/个人最佳 · 120 kg/);
  await el('journal-close-trend').click();await el('journal-back-data').click();
  // The plan editor lists training movements only, and a new timed movement is planned in seconds.
  await el('view-journal').click();await el('view-plan').click();await el('journal-plan-panel').waitFor({state:'visible'});
