@@ -106,9 +106,10 @@ button { display: inline-block; width: auto; }
 }
 .app > .view-switch button .ep-icon { width: var(--ep-icon-nav); height: var(--ep-icon-nav); }
 .app > .view-switch button[aria-pressed="true"] {
-  /* The selected entry needs a cue that is not colour alone; a filled pill reuses the same
-     selected surface as the segmented control and never re-measures the label. */
-  background: var(--control-selected);
+  /* The selected entry needs a cue that is not colour alone. The pill is the neutral second
+     surface, so it is visible on the bar in both themes (the segmented control's own selected
+     surface is the bar's colour in the light theme and would vanish there). */
+  background: var(--bg-surface-2);
   color: var(--accent-link);
   border: 0;
   box-shadow: none;
