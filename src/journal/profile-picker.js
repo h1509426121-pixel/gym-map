@@ -5,8 +5,17 @@
     }
 
     function ensureSelectedProfile() {
-      const selected = person();
       const profiles = activeProfiles();
+      // One account is one person: an active account always shows its own verified
+      // profile. Falling back to profiles[0] would select the empty placeholder
+      // created at sign-up and hide the records the account actually holds.
+      const accountProfile = accountActive() ? window.EasyAccountAccess?.current?.()?.profileId : null;
+      if (accountProfile && profiles.some(profile => profile.id === accountProfile)) {
+        if (profileId === accountProfile) return false;
+        profileId = accountProfile;
+        return true;
+      }
+      const selected = person();
       if (!selected || (!viewingArchived && !profiles.some(profile => profile.id === profileId))) {
         viewingArchived = false;
         const fallback = profiles[0]?.id ?? '';
