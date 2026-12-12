@@ -33,9 +33,11 @@
     function renderOptions() {
       const profiles = activeProfiles();
       if(person())avatar.textContent=Array.from(person().name.trim())[0]||'我';else window.EasyIcons.set(avatar,'plus');
-      const personName=person()?.name||'未选择训练人';
+      // 身份确认期间读不到档案 ≠ 没有训练人：设置行与头像说明都不能说「未选择」。
+      const pendingName=accountPending()?'正在确认账户数据…':null;
+      const personName=person()?.name||pendingName||'未选择训练人';
       for(const id of ['easy-settings-person-current','easy-settings-person-home']){const target=document.getElementById(id);if(target)target.textContent=personName;}
-      avatar.setAttribute('aria-label','当前训练人 '+(person()?.name??'未选择')+'，点击切换训练人');
+      avatar.setAttribute('aria-label','当前训练人 '+(person()?.name??pendingName??'未选择')+'，点击切换训练人');
       if(peopleDialog.open)renderPeopleList();
       const activeIds=new Set(profiles.map(p=>p.id));
       residentIds=residentIds.filter(id=>activeIds.has(id));

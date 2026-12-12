@@ -77,6 +77,25 @@ test('an unverified transition keeps private data locked',()=>{
   assert.equal(scope.account,false);
 });
 
+// 身份确认期间（冷启动、切换、离线无法验证）读不到档案 ≠ 没有训练人：任何页面都不能把它说成空态。
+test('a pending identity never reads as an empty person or empty training',()=>{
+  const recovery=readFileSync('src/recovery-ui.js','utf8');
+  const picker=readFileSync('src/journal/profile-picker.js','utf8');
+  const journal=readFileSync('src/journal.js','utf8');
+  const execution=readFileSync('src/journal/daily-execution.js','utf8');
+  // 恢复页：摘要按真实状态说明，说明区不再重复一句「请先选择训练人」。
+  assert.match(recovery,/function emptySummary\(\)/);
+  assert.match(recovery,/easy-recovery-summary'\)\.textContent=!state\.snapshot\s*\?\s*emptySummary\(\)/);
+  assert.doesNotMatch(recovery,/请先选择训练人。恢复估算只读取当前训练人的记录。/);
+  assert.match(recovery,/scope\?\.locked/);
+  // 训练页与人员坞：确认中、无法确认、存储读不出、确实没有档案各说各的。
+  assert.match(execution,/const verifying=accountPending\(\)/);
+  assert.match(picker,/accountPending\(\)\?'正在确认账户数据…':null/);
+  assert.match(picker,/accountPending\(\) \? '正在确认账户数据…' : '请添加训练人'/);
+  // 恢复页要能区分「本机记录读不出来」和「没有训练人」。
+  assert.match(journal,/hasMap:!venueId\(\),storageReadable/);
+});
+
 function cacheFixture(transport){
   const m=new Map();
   const storage={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};
