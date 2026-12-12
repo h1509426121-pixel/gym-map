@@ -364,15 +364,6 @@ input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webki
 .ep-row-chevron, details > summary::after { transition: transform var(--ep-duration-state) var(--ep-ease-standard); }
 
 /* ---------- 8. Accessibility and motion ---------- */
-/* One focus language: a 2px ring in the focus colour. Controls that live inside a clipped
-   surface (rows, calendar cells, search results, steppers) use the same ring drawn inside. */
-button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible, textarea:focus-visible, .ep-select-trigger:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-input:focus, textarea:focus, select:focus { border-color: var(--focus-ring); }
-.ep-row:focus-visible, .journal-picker-choice:focus-visible, .calendar-day:focus-visible,
-.category-filters button:focus-visible, .result:focus-visible, .journal-plusminus input:focus { outline-offset: -2px; }
 .ep-nowrap { white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) {
   .app > .view-switch button, .easy-recovery-muscle { transition: none; }
