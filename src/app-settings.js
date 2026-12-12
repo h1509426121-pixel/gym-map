@@ -234,19 +234,24 @@
   $('easy-check-update').addEventListener('click',()=>void checkVersion(true));
   $('easy-reload').addEventListener('click',()=>void applyUpdate(true));
   const currentOwner=()=>window.EasyAccountScope?.owner??null;
+  // An account transition in flight (locked): no verified owner, so no private data may be
+  // exported as this person's backup and nothing may be restored into the legacy shared keys.
+  const scopeLocked=()=>Boolean(window.EasyAccountScope?.locked);
+  const LOCKED_BACKUP_NOTE='账户状态未确认：本次只导出设备偏好，不含个人数据；请登录账户或切换到本机模式后重新导出。';
+  const backupStatus=message=>scopeLocked()?LOCKED_BACKUP_NOTE:message;
   // Snapshots and diagnostics must inspect the store the current phase really uses.
   const trainingKey=()=>window.EasyAccountScope?.key?.('gym-map-training-v1')??'gym-map-training-v1';
-  function backupText(){return window.GymRecordCore.collectDeviceBackup(localStorage,version,currentOwner());}
+  function backupText(){return window.GymRecordCore.collectDeviceBackup(localStorage,version,currentOwner(),{locked:scopeLocked()});}
   const hashText=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),b=>b.toString(16).padStart(2,'0')).join('');
   const canonicalValues=v=>JSON.stringify(Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])));
   async function checkedBackup(){const b=JSON.parse(backupText());b.schema=1;b.sha256=await hashText(canonicalValues(b.values));return JSON.stringify(b,null,2);}
   async function verifyBackup(text){if(typeof text!=='string'||text.length>12000000)throw Error('备份过大或格式不正确');const b=JSON.parse(text);if(!b||b.format!=='easy-pro-device-backup'||b.version!==1||!b.values||typeof b.values!=='object'||Array.isArray(b.values))throw Error('不是受支持的 Easy Pro 备份');if(b.schema!==undefined&&b.schema!==1)throw Error('备份数据结构版本不兼容');if(b.sha256!==undefined&&(!/^[a-f0-9]{64}$/.test(b.sha256)||await hashText(canonicalValues(b.values))!==b.sha256))throw Error('备份完整性校验失败，请使用原始文件');return b;}
   function revealBackup(text){const a=$('easy-backup-text');a.value=text;a.hidden=false;window.EasyViewport.focus(a);a.select();}
-  $('easy-backup-copy').addEventListener('click',async()=>{try{const text=await checkedBackup();try{await navigator.clipboard.writeText(text);try{localStorage.setItem('easy-pro-last-backup',new Date().toISOString());}catch{}$('easy-backup-status').textContent='本机备份已复制；请另存到独立设备，复制不代表已完成灾备。';clearStorageAlert();}catch{revealBackup(text);$('easy-backup-status').textContent='请长按复制下方文本。';}}catch{$('easy-backup-status').textContent='读取本机数据失败。';}});
-  $('easy-backup-download').addEventListener('click',async()=>{try{const text=await checkedBackup(),url=URL.createObjectURL(new Blob([text],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='Easy-Pro-backup-'+new Date().toISOString().slice(0,10)+'.json';dialog.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);revealBackup(text);$('easy-backup-status').textContent='已发起文件保存；若手机未出现下载，可复制下方文本。';clearStorageAlert();}catch{$('easy-backup-status').textContent='生成备份失败。';}});
+  $('easy-backup-copy').addEventListener('click',async()=>{try{const text=await checkedBackup();try{await navigator.clipboard.writeText(text);try{localStorage.setItem('easy-pro-last-backup',new Date().toISOString());}catch{}$('easy-backup-status').textContent=backupStatus('本机备份已复制；请另存到独立设备，复制不代表已完成灾备。');clearStorageAlert();}catch{revealBackup(text);$('easy-backup-status').textContent='请长按复制下方文本。';}}catch{$('easy-backup-status').textContent='读取本机数据失败。';}});
+  $('easy-backup-download').addEventListener('click',async()=>{try{const text=await checkedBackup(),url=URL.createObjectURL(new Blob([text],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='Easy-Pro-backup-'+new Date().toISOString().slice(0,10)+'.json';dialog.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);revealBackup(text);$('easy-backup-status').textContent=backupStatus('已发起文件保存；若手机未出现下载，可复制下方文本。');clearStorageAlert();}catch{$('easy-backup-status').textContent='生成备份失败。';}});
   // Non-destructive device-only restore. Never import cloud sequence, tombstones or sync queues.
   let restoreSource=null;
-  const planRestore=text=>window.GymRecordCore.planDeviceRestore(text,k=>localStorage.getItem(k),currentOwner());
+  const planRestore=text=>window.GymRecordCore.planDeviceRestore(text,k=>localStorage.getItem(k),currentOwner(),{locked:scopeLocked()});
   function describeRestore(p){return '可补充健康 '+p.healthCount+' 项、器械/偏好 '+p.settingsCount+' 项、训练草稿 '+p.draftCount+' 项；跳过已有 '+p.skipped+' 项。备份含 '+p.training+' 组训练、'+p.pending+' 项待同步操作，仅供核对，不会自动上传。';}
   $('easy-restore-file').addEventListener('change',async()=>{const file=$('easy-restore-file').files?.[0];if(!file)return;try{if(file.size>12000000)throw Error('文件过大');$('easy-restore-input').value=await file.text();restoreSource=null;$('easy-restore-apply').hidden=true;$('easy-restore-status').textContent='文件已读取，请检查。';}catch(e){$('easy-restore-status').textContent=e.message;}});
   $('easy-restore-input').addEventListener('input',()=>{restoreSource=null;$('easy-restore-apply').hidden=true;$('easy-restore-pending').hidden=true;});
