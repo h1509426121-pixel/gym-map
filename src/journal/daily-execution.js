@@ -163,7 +163,12 @@
         if(!storageReadable){
           emptyLog.append(node('span',null,'本机训练记录读不出来，记录已暂停。先到设置里导出备份，再看系统诊断。'));
         }else if(verifying){
-          emptyLog.append(node('span',null,unverified?'暂时无法确认账户数据，历史记录仍保存在这台设备上。':'正在确认账户数据，记录暂时不可用；历史记录没有被清除。'));
+          // 只读预览已经拿到这个账号自己的缓存时，记录是看得见的：这时要说「只能查看」，
+          // 不能说「记录暂时不可用」，否则和页面上正在显示的历史互相矛盾。
+          const preview=Boolean(person());
+          emptyLog.append(node('span',null,unverified
+            ? (preview?'暂时无法确认账户数据：现在只能查看历史，暂时不能记录。':'暂时无法确认账户数据，历史记录仍保存在这台设备上。')
+            : (preview?'正在确认账户数据：现在只能查看，暂时不能记录。':'正在确认账户数据，记录暂时不可用；历史记录没有被清除。')));
           // 确认失败（而不是还在进行中）时给一个安全的重试入口：此时没有可写内容。
           if(unverified){
             const retry=node('button','journal-quiet','重试');

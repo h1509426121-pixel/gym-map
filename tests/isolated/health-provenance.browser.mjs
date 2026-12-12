@@ -172,9 +172,12 @@ try{
   // ---- account authorization, viewer in the recording timezone
   const shanghai=await openAccountDevice('Asia/Shanghai');
   await openDevicePanel(shanghai.page);
-  const provenance=await text(shanghai.page,'measure-device-provenance');
+  const provenance=await text(shanghai.page,'measure-device-provenance-detail');
   check('provenance keeps source, device, original record id and time precision',
     provenance.includes('小米体脂秤')&&provenance.includes('xiaomi_scale')&&provenance.includes('scale-abc')&&provenance.includes('rec-1')&&provenance.includes('exact'),provenance);
+  const provenanceLine=await text(shanghai.page,'measure-device-provenance');
+  check('the card states the source in one short line and keeps raw identifiers collapsed',
+    provenanceLine==='来源：小米体脂秤'&&await shanghai.page.locator('#measure-device-provenance-more').evaluate(d=>!d.open),provenanceLine);
   check('a metric the device did not provide is shown as unknown, not derived',
     await text(shanghai.page,'measure-device-muscle')==='—'&&(await text(shanghai.page,'measure-device-missing-note')).includes('脂肪量'),
     JSON.stringify({fat:await text(shanghai.page,'measure-device-muscle'),note:await text(shanghai.page,'measure-device-missing-note')}));
@@ -191,6 +194,13 @@ try{
   const history=await shanghai.page.locator('#measure-device-history-list').textContent();
   check('history rows keep their source and device',history.includes('小米体脂秤')&&history.includes('设备 scale-abc')&&history.includes('脂肪量 13 kg'),history.slice(0,200));
   check('a repeated import is listed once',(history.match(/00:30/g)??[]).length===1,history.slice(0,200));
+  check('the sleep breakdown sits under the cards instead of stretching them',
+    await shanghai.page.evaluate(()=>!document.querySelector('.measure-device-metric #measure-device-sleep-detail'))&&
+    (await text(shanghai.page,'measure-device-sleep-detail')).includes('深睡'),
+    await text(shanghai.page,'measure-device-sleep-detail'));
+  check('the weight trend states its range in text instead of drawing it over the plot',
+    /^最低 \d+\.\d kg · 最高 \d+\.\d kg$/.test(await text(shanghai.page,'measure-device-chart-note')),
+    await text(shanghai.page,'measure-device-chart-note'));
 
   // ---- same data, viewer in another timezone
   const utc=await openAccountDevice('UTC');
@@ -199,12 +209,12 @@ try{
   check('the recorded day does not move with the viewer timezone',
     utcDate.includes('12月11日')&&utcDate.includes('UTC+08:00')&&utcDate.includes('本机时区显示为 12月10日'),utcDate);
   check('provenance is identical across viewer timezones',
-    (await text(utc.page,'measure-device-provenance'))===provenance,await text(utc.page,'measure-device-provenance'));
+    (await text(utc.page,'measure-device-provenance-detail'))===provenance,await text(utc.page,'measure-device-provenance-detail'));
 
   // ---- the first account device, used for the cache and lifecycle checks
   const first=shanghai;
   check('device one signs in to the verified account',first.ok);
-  check('the account path shows the same provenance',(await text(first.page,'measure-device-provenance'))===provenance,await text(first.page,'measure-device-provenance'));
+  check('the account path shows the same provenance',(await text(first.page,'measure-device-provenance-detail'))===provenance,await text(first.page,'measure-device-provenance-detail'));
   const snapshotKey=SERVER_KEY+A.id.toLowerCase()+':'+DEVICE_CACHE;
   const snapshot=await first.page.evaluate(key=>JSON.parse(localStorage.getItem(key)||'null'),snapshotKey);
   const range=healthRequests.at(-1);
@@ -229,8 +239,8 @@ try{
   check('device two signs in to the same account',second.ok);
   await openDevicePanel(second.page);
   check('a second device receives the same provenance from the cloud',
-    (await text(second.page,'measure-device-provenance'))===provenance&&await text(second.page,'measure-device-weight')==='68.6',
-    JSON.stringify({provenance:await text(second.page,'measure-device-provenance'),weight:await text(second.page,'measure-device-weight')}));
+    (await text(second.page,'measure-device-provenance-detail'))===provenance&&await text(second.page,'measure-device-weight')==='68.6',
+    JSON.stringify({provenance:await text(second.page,'measure-device-provenance-detail'),weight:await text(second.page,'measure-device-weight')}));
 
   // ---- the data-page overview: one batch line per measurement, nothing leaving its column
   await second.page.locator('#view-data').click();
