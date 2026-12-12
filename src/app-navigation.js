@@ -102,13 +102,24 @@
   // One transition for taps and swipes. The duration token is read once, so a committed switch never
   // forces a synchronous style or layout pass while the page animation is starting.
   const NAV_SHIFT=28,NAV_SHIFT_MAX=240;
-  let navigationMs=0;
+  // 今日 ↔ 周计划 are two views inside the training area, not two primary destinations: the same
+  // whole-page travel and fade reads as jumping to another module. They keep a short horizontal
+  // continuity (smaller shift, no fade, shorter duration) and stay on the same gesture path.
+  const INNER_SHIFT=10;
+  let navigationMs=0,innerMs=0;
   function navigationDuration(){
     if(!navigationMs){
       const raw=getComputedStyle(document.documentElement).getPropertyValue('--ep-navigation').trim();
       navigationMs=/^\d+(?:\.\d+)?ms$/.test(raw)?parseFloat(raw):240;
     }
     return navigationMs;
+  }
+  function innerDuration(){
+    if(!innerMs){
+      const raw=getComputedStyle(document.documentElement).getPropertyValue('--ep-normal').trim();
+      innerMs=/^\d+(?:\.\d+)?ms$/.test(raw)?parseFloat(raw):160;
+    }
+    return innerMs;
   }
   // One entry animation that starts from the offset the surface already shows. The release of a drag
   // keeps the dragged position, so the new pane continues the same movement instead of jumping to the
@@ -118,20 +129,22 @@
   // long layout pass cannot land its first frame in mid-animation.
   const heading=document.querySelector('.easy-page-heading');
   let slideToken=0;
-  function slide(from,isTap){
+  function slide(from,isTap,inner){
     if(!from||!window.EasyInteraction||window.EasyInteraction.reduced?.())return;
     const token=++slideToken;
     const targets=[journal,heading].filter(Boolean);
-    const start=isTap?{transform:'translateX('+from+'px)',opacity:.6}:{transform:'translateX('+from+'px)'};
-    const end=isTap?{transform:'none',opacity:1}:{transform:'none'};
+    // Only a real page change fades in; an inner switch of the training area stays opaque.
+    const fade=isTap&&!inner;
+    const start=fade?{transform:'translateX('+from+'px)',opacity:.6}:{transform:'translateX('+from+'px)'};
+    const end=fade?{transform:'none',opacity:1}:{transform:'none'};
     // The page change animates on the compositor: promote the two moving surfaces for the
     // transition only, so a large page does not repaint on every frame of the slide.
-    for(const el of targets){el.style.willChange='transform,opacity';el.style.transform=start.transform;if(isTap)el.style.opacity=start.opacity;}
+    for(const el of targets){el.style.willChange='transform,opacity';el.style.transform=start.transform;if(fade)el.style.opacity=start.opacity;}
     const settle=()=>{if(token===slideToken)for(const el of targets){el.style.transform='';el.style.opacity='';el.style.willChange='';}};
     requestAnimationFrame(()=>{
       if(token!==slideToken)return;
       let last=null;
-      for(const el of targets)last=window.EasyInteraction.animate(el,[start,end],navigationDuration());
+      for(const el of targets)last=window.EasyInteraction.animate(el,[start,end],inner?innerDuration():navigationDuration());
       if(last?.finished)last.finished.then(settle,settle);else settle();
     });
   }
@@ -145,7 +158,10 @@
     const after=pageIndex();
     if(committing||after<0||after===before)return;
     const isTap=from===undefined;
-    slide(from??(after>before?NAV_SHIFT:-NAV_SHIFT),isTap);
+    // 今日（1）↔ 周计划（2）stay inside the training area.
+    const inner=before>=0&&Math.min(before,after)===1&&Math.max(before,after)===2;
+    const shift=inner?INNER_SHIFT:NAV_SHIFT;
+    slide(from??(after>before?shift:-shift),isTap,inner);
   }
   // The drag distance of the gesture that just committed, so the release continues the same single movement.
   let drag=null;

@@ -230,7 +230,13 @@
   $('easy-settings-people-manage').addEventListener('click',()=>{$('journal-manage-profiles')?.click();});
   $('easy-settings-device-open').addEventListener('click',()=>{dialog.close();$('view-data')?.click();if(window.GymJournal?.openDeviceMeasurements())requestAnimationFrame(()=>requestAnimationFrame(()=>{const panel=$('measure-device-panel'),scroll=$('journal-scroll');if(panel&&!panel.hidden&&scroll)window.EasyViewport.reveal(panel,scroll,'start');}));});
   $('easy-close-settings').addEventListener('click',()=>dialog.close());
-  const theme=$('easy-theme');theme.value=document.documentElement.dataset.theme||'light';theme.addEventListener('change',()=>{document.documentElement.dataset.theme=theme.value;try{localStorage.setItem('easy-pro-theme',theme.value);}catch{}});
+  // 浏览器与 Android 壳的状态栏颜色取自 theme-color：切换主题、系统主题变化时都要同步，
+  // 否则深色模式下顶栏仍是浅色，与页面割裂。
+  const themeColorMeta=document.querySelector('meta[name="theme-color"]');
+  const syncThemeColor=()=>{if(!themeColorMeta)return;const mode=document.documentElement.dataset.theme||'light';const dark=mode==='dark'||(mode==='system'&&window.matchMedia?.('(prefers-color-scheme: dark)').matches);const next=dark?'#000000':'#f2f2f7';if(themeColorMeta.getAttribute('content')!==next)themeColorMeta.setAttribute('content',next);};
+  window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change',syncThemeColor);
+  syncThemeColor();
+  const theme=$('easy-theme');theme.value=document.documentElement.dataset.theme||'light';theme.addEventListener('change',()=>{document.documentElement.dataset.theme=theme.value;try{localStorage.setItem('easy-pro-theme',theme.value);}catch{}syncThemeColor();});
 
   window.EasyInteraction.choices(theme);
   const haptic=$('easy-haptic');haptic.checked=true;try{haptic.checked=localStorage.getItem('easy-pro-haptic')!=='off';}catch{}if(typeof navigator.vibrate!=='function'){haptic.disabled=true;$('easy-haptic-note').hidden=false;$('easy-haptic-note').textContent='当前设备不支持震动';}haptic.addEventListener('change',()=>{try{localStorage.setItem('easy-pro-haptic',haptic.checked?'on':'off');}catch{}});
