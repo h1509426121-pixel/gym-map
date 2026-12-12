@@ -11,6 +11,7 @@ import {
   normalizeItem, newItemId, parseGymMap, exportMap, sanitizeSvg,
   KIND_LABEL, ITEM_KINDS, MAX_BASEMAP_CHARS,
 } from '../lib/easy-gymmap.js'
+import { musclesOfMap, itemsForMuscle, musclesOfItem } from '../lib/easy-gymmap-surface.js'
 import { gymItemSheet, gymImportSheet, gymVenueSheet } from '../components/GymMapSheets.jsx'
 
 // 器械地图 —— 训练下的二级页：场馆平面图 + 器械热区，器械与动作、训练记录连在一起。
@@ -36,6 +37,7 @@ export default function EasyGymMap() {
   const [wanted, setWanted] = useState(() => readActive())
   const [q, setQ] = useState('')
   const [kind, setKind] = useState('all')
+  const [muscle, setMuscle] = useState('')
   const [editing, setEditing] = useState(false)
   const [zoom, setZoom] = useState(() => (typeof window !== 'undefined' && window.innerWidth < 700 ? 2 : 1))
   const [width, setWidth] = useState(0)
@@ -51,7 +53,13 @@ export default function EasyGymMap() {
   const exId = params.get('ex') || null
   const nameOf = useCallback(id => exerciseNameFor(exOr(id)), [])
   const summary = useMemo(() => (map ? mapSummary(map) : null), [map])
-  const items = useMemo(() => (map ? searchItems(map, { q, kind, exId, nameOf }) : []), [map, q, kind, exId, nameOf])
+  const muscleRows = useMemo(() => (map ? musclesOfMap(map) : []), [map])
+  const muscleNames = useMemo(() => new Map((map?.items || []).map(it => [it.id, musclesOfItem(it, { limit: 2 })])), [map])
+  const items = useMemo(() => {
+    if (!map) return []
+    const base = searchItems(map, { q, kind, exId, nameOf })
+    return muscle ? itemsForMuscle({ items: base }, muscle) : base
+  }, [map, q, kind, exId, nameOf, muscle])
 
   useEffect(() => { if (mapId && mapId !== wanted) { setWanted(mapId); writeActive(mapId) } }, [mapId, wanted])
   useEffect(() => {
@@ -237,6 +245,17 @@ export default function EasyGymMap() {
                 <button type="button" className="ep-link" onClick={() => setParams({})}>显示全部</button>
               </p>
             )}
+            {muscleRows.length > 0 && (
+              <>
+                <p className="ep-note" style={{ marginTop: 10 }}>按肌群找器械</p>
+                <div className="ep-chips" role="group" aria-label="按肌群找器械">
+                  <button type="button" aria-pressed={!muscle} className="ep-chip" data-on={!muscle || undefined} onClick={() => setMuscle('')}>全部肌群</button>
+                  {muscleRows.map(m => (
+                    <button key={m.id} type="button" aria-pressed={muscle === m.id} className="ep-chip" data-on={muscle === m.id || undefined} onClick={() => setMuscle(muscle === m.id ? '' : m.id)}>{m.name}（{m.items}）</button>
+                  ))}
+                </div>
+              </>
+            )}
           </section>
 
           <section className="ep-card ep-gymmap-card" aria-label="场馆平面图">
@@ -293,6 +312,9 @@ export default function EasyGymMap() {
                         <span className="ep-row-sub">
                           {[item.zone ? `${item.zone} 区` : '', KIND_LABEL[item.kind] || '', (item.exIds || []).length ? `${item.exIds.length} 个动作` : '未关联动作'].filter(Boolean).join(' · ')}
                         </span>
+                        {(muscleNames.get(item.id) || []).length > 0 && (
+                          <span className="ep-row-sub">练：{muscleNames.get(item.id).map(m => m.name).join('、')}</span>
+                        )}
                       </span>
                       <span className="ep-row-value">
                         {item.off ? <span className="ep-badge" data-tone="warn">不可用</span> : (item.exIds || []).length ? <span className="ep-badge" data-tone="done">可练</span> : null}
@@ -302,7 +324,7 @@ export default function EasyGymMap() {
                 ))}
               </ul>
             ) : (
-              <p className="ep-note">{q || kind !== 'all' || exId ? '没有符合条件的器械。' : '这张地图还没有器械。'}</p>
+              <p className="ep-note">{q || kind !== 'all' || exId || muscle ? '没有符合条件的器械。' : '这张地图还没有器械。'}</p>
             )}
           </section>
         </>

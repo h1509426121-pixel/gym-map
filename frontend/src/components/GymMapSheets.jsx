@@ -6,6 +6,8 @@ import { exerciseNameFor } from '../lib/i18n.js'
 import { pickedExerciseConfig } from '../lib/history.js'
 import { suggestedSubstitutes, relatedSubstitutes } from '../lib/exercise-substitutes.js'
 import { startBuiltSession, exerciseHistorySheet, exercisePicker, confirmSheet } from '../sheets.jsx'
+import { musclesOfItem, lastUseOfItem, planUseOfItem } from '../lib/easy-gymmap-surface.js'
+import { todayISO } from '../lib/format.js'
 import {
   mapById, withItemPatch, withoutItem, linkExercise, unlinkExercise, normalizeItem,
   KIND_LABEL, ITEM_KINDS, ITEM_LABEL_MAX, ITEM_CODE_MAX, ITEM_ZONE_MAX, ITEM_NOTE_MAX, MAP_NAME_MAX, cleanText,
@@ -25,6 +27,7 @@ export const gymVenueSheet = ({ mode = 'new', mapId = null, onDone }) =>
   ui().openSheet(close => <GymVenue mode={mode} mapId={mapId} onDone={onDone} close={close} />)
 
 const exName = id => exerciseNameFor(exOr(id))
+const cnDate = iso => { const d = new Date(iso + 'T12:00:00'); return `${d.getMonth() + 1}月${d.getDate()}日` }
 
 function GymItem({ mapId, itemId, editing: startEditing, close }) {
   const S = useStore(s => s.S)
@@ -41,6 +44,11 @@ function GymItem({ mapId, itemId, editing: startEditing, close }) {
 
   const all = useMemo(() => allExercises(S), [S])
   const linked = useMemo(() => (item?.exIds || []).map(id => exOr(id)).filter(Boolean), [item])
+  const today = todayISO()
+  // 这台器械练什么、上次怎么练的、接下来几天用不用得上：都从已有数据读，读不到就不写。
+  const muscles = useMemo(() => musclesOfItem(item), [item])
+  const lastUse = useMemo(() => (item ? lastUseOfItem(S, item, { today }) : null), [S, item, today])
+  const planUse = useMemo(() => (item ? planUseOfItem(S, item, { today }) : { known: false }), [S, item, today])
   // 器械不可用时的替代动作：先用同族动作，没有再用同类型同肌群的近似动作。
   const substitutes = useMemo(() => {
     if (!item?.off) return []
@@ -117,6 +125,21 @@ function GymItem({ mapId, itemId, editing: startEditing, close }) {
       {[item.zone ? `${item.zone} 区` : '', KIND_LABEL[item.kind] || '', item.off ? '不可用' : ''].filter(Boolean).join(' · ')}
     </p>
     {item.note && <p className="ep-note">{item.note}</p>}
+
+    {muscles.length > 0 && <p className="ep-note">主要训练：{muscles.map(m => m.name).join('、')}</p>}
+    {lastUse && (
+      <p className="ep-note">
+        上次使用：{exName(lastUse.exId)} · {lastUse.w != null ? `${lastUse.w} ${S.unit === 'lb' ? 'lb' : 'kg'} × ${lastUse.r}` : '练过'} · {cnDate(lastUse.d)}
+        <button type="button" className="ep-link" onClick={() => exerciseHistorySheet(lastUse.exId)}>看记录</button>
+      </p>
+    )}
+    {planUse.known && (
+      <p className="ep-note">
+        {planUse.used
+          ? `未来 7 天的计划里用到：${planUse.days.map(d => (d === today ? '今天' : cnDate(d))).join('、')}`
+          : '未来 7 天的计划里没有这台器械上的动作。'}
+      </p>
+    )}
 
     <h3 style={{ marginTop: 14 }}>关联动作</h3>
     {linked.length ? <>
