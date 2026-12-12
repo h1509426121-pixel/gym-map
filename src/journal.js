@@ -164,8 +164,18 @@
       (value===null||(value&&typeof value==='object'&&!Array.isArray(value)&&
         (part!=='day'||(value.values&&typeof value.values==='object'&&!Array.isArray(value.values)))));
   }
+  // Identity not confirmed yet (boot, switch, sign-out in flight): no view may present a real
+  // empty state. Reads may only show the account's own local cache, read-only.
+  const accountPending = () => Boolean(window.EasyAccountScope?.locked);
   function readData(aliases) {
-    if (accountLocked()) return emptyData();
+    if (accountLocked()) {
+      // Read-only preview of the last verified identity's own cache. Writes never use this key:
+      // they stay in the quarantine namespace and persist() refuses while locked.
+      const key = window.EasyAccountScope?.readKey?.(storageKey);
+      const raw = key ? localStorage.getItem(key) : null;
+      if (!raw) return emptyData();
+      try { return normalizeData(JSON.parse(raw), aliases); } catch { return emptyData(); }
+    }
     const raw = localStorage.getItem(scoped(storageKey));
     if (!raw) return emptyData();
     return normalizeData(JSON.parse(raw), aliases);
@@ -789,7 +799,9 @@
 
     const activeProfiles = (source = data) => source.profiles.filter(profile => profile.id !== self.id && !profile.archived);
     const person = () => data.profiles.find(profile => profile.id === profileId);
-    const canRecord = () => Boolean(storageReadable&&person() && !viewingArchived && activeProfiles().some(profile => profile.id === profileId));
+    // A locked scope may read its own cache for display, never write: a save would land in the
+    // quarantine namespace and look saved while being lost.
+    const canRecord = () => Boolean(storageReadable&&!accountLocked()&&person() && !viewingArchived && activeProfiles().some(profile => profile.id === profileId));
     const updateDock = () => { dock.hidden = pane !== 'log' || controls.entry.hidden; };
     const personSports = () => data.sports.filter(sport => sport.profileId === profileId);
     const sportsForDate = date => personSports().filter(sport => sport.day === date);
@@ -1985,12 +1997,14 @@
       if(oldSet?.recordedAt)set.recordedAt=oldSet.recordedAt;
       else if(!oldSet&&ctx.mode==='normal')set.recordedAt=new Date().toISOString();
       if (oldSet?.note) set.note = oldSet.note;
-      if (!oldSet && weightTypes[mode].field && set.weight === null) {
+      // 编辑已保存的组走同一套必填校验：清空后保存出来的「一组」没有任何内容，历史与统计
+      // 却仍然把它算作一组。要去掉这一组请用撤销或删除，不要把它清空。
+      if (weightTypes[mode].field && set.weight === null) {
         feedback('请填写本组实际重量；空杆或自重请选择对应计重方式。', true);
         controls.weight.focus({ preventScroll: true });
         return;
       }
-      if (!oldSet && set.reps === null) {
+      if (set.reps === null) {
         feedback(item.timed ? '请填写实际持续秒数。' : '请填写实际次数。', true);
         controls.reps.focus({ preventScroll: true });
         return;
@@ -2214,7 +2228,7 @@
       const badgeState=(label,state)=>{if(badge){badge.textContent=label;badge.dataset.state=state;badge.dataset.quiet=String(state==='synced'||state==='syncing'||((state==='pending'||state==='offline')&&!pendingCount));badge.setAttribute('aria-label',label+'，查看训练与体测同步详情');}};
       if(pendingCount<0){status.textContent='同步队列读不出来 · 记录都在本机，先备份';status.dataset.state='error';badgeState('同步异常','error');return;}
       if (accountLocked()) {
-        message = '登录后同步个人记录';
+        message = window.EasyAccountScope?.boot==='unverified' ? '暂时无法确认账户数据，记录仍保存在这台设备上' : '正在确认账户数据…';
       } else if (localPhase()) {
         message = '本机模式 · 记录只保存在这台设备';
         badgeState('本机模式','local');
@@ -2232,6 +2246,15 @@
         message = pendingCount ? `训练与体测待同步 ${pendingCount} 项` : '正在连接云端…';
       }
       if (status.textContent !== message) status.textContent = message;
+      // 本机模式没有云端：徽标已经写明「本机模式」，不能再显示待同步数量，同步页也不给
+      // 「立即同步」——它永远不会上传任何东西，只会让人以为有东西没传上去。
+      if (localPhase()) {
+        const now=controls['sync-now'];
+        if(now)now.hidden=true;
+        return;
+      }
+      const now=controls['sync-now'];
+      if(now)now.hidden=false;
       if(navigator.onLine===false)badgeState(pendingCount?'本机已保存 · 待同步':'离线','offline');
       else if(syncState==='error')badgeState(pendingCount?'待同步 '+pendingCount:'未同步','error');
       else if(syncState==='syncing')badgeState('同步中','syncing');
@@ -2405,6 +2428,7 @@
       const outbox = readSyncQueue();
       let acknowledged=false;
       const settled=[];
+      const unverified=[];
       for (const [key, op] of Object.entries(outbox)) {
         if (!op || typeof op !== 'object' || typeof op.kind !== 'string' || typeof op.item_id !== 'string'||typeof op.deleted!=='boolean'||typeof op.ver!=='string')
           throw new JournalError('同步队列存在未核验的旧操作，请保留备份。');
@@ -2415,14 +2439,17 @@
           // The user already decided this key. Keeping the operation queued would
           // block logout forever and could resurrect a version that was dropped.
           if(result.conflictResolved)settled.push(key);
+          // A delete whose server row is not known yet (typically: created offline, then undone).
+          // It must not hold back every other record; it is re-checked after the pull.
+          if(result.unknownDelete)unverified.push(key);
         } catch (error) {
           if (error?.code === 'SYNC_PENDING_RETRY') continue;
-          if (error?.code === 'UNKNOWN_DELETE') throw new JournalError('删除记录的云端版本尚未核验，本机待同步记录已保留。');
           throw error;
         }
       }
       if(settled.length)await dropSettledOutbox(cache,settled);
       if(acknowledged)await clearAcknowledgedOutbox(cache,await cache.acknowledgements());
+      return unverified;
     }
     // A key whose conflict the user already resolved must leave the durable
     // outbox, otherwise logout stays blocked and the dropped version could return.
@@ -2512,9 +2539,10 @@
       }
     }
     async function runAccountSync(cache,started) {
+      let unverified=[];
       for (let round = 0; round < 4; round++) {
         await clearAcknowledgedOutbox(cache,await cache.acknowledgements());
-        await stageAccountOutbox(cache);
+        unverified = await stageAccountOutbox(cache);
         if (!(await cache.pendingKeys()).length) break;
         try {
           await cache.push();
@@ -2532,6 +2560,16 @@
       await cache.pull();
       if (window.EasyAccountScope?.stale(started)) throw new JournalError('账户已切换，本次同步已取消。');
       await mergeAccountState(cache);
+      // 删除一条云端没有的记录是空操作：pull 之后云端仍然没有它，就把它从队列里去掉，
+      // 这样「离线新建后又撤销」不会再卡住退出，也不会误删任何云端记录。
+      if(unverified.length){
+        const still=await stageAccountOutbox(cache);
+        if(still.length)await dropSettledOutbox(cache,still);
+        if((await cache.pendingKeys()).length){
+          try{await cache.push();}catch(error){if(error?.code!=='SYNC_CONFLICT')throw error;}
+          await clearAcknowledgedOutbox(cache,await cache.acknowledgements());
+        }
+      }
       // This device's pre-account body records enter the account once; the
       // account-scoped marker keeps the migration idempotent.
       if (!localStorage.getItem(scoped(measurementsMigratedKey))) await backfillAccountLegacyMeasurements(cache);
@@ -2771,7 +2809,14 @@
       updateSyncUi();
       void syncNow({interactive:true});
     }
-    if(typeof window.EasyAccountScope?.onChange==='function')window.EasyAccountScope.onChange(resetAccountState);
+    // Only an identity-scope change (owner / phase) resets the business view. The startup state
+    // and the read-only preview identity only require re-reading: the cold start learns which
+    // account's cache it may show after the first read, and that must not clear drafts, the
+    // current selection or the sync state, nor trigger a sync.
+    if(typeof window.EasyAccountScope?.onChange==='function')window.EasyAccountScope.onChange((owner,epoch,why)=>{
+      if(why==='scope'){resetAccountState();return;}
+      refresh();ensureSelectedProfile();render();updateSyncUi();
+    });
     // A resolved conflict owns its local overlay: the journal outbox entry must
     // be retired so the next sync cannot re-arm the same operation under its
     // original id. The conflict record keeps both versions for audit.

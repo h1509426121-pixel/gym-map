@@ -9,7 +9,11 @@
       // One account is one person: an active account always shows its own verified
       // profile. Falling back to profiles[0] would select the empty placeholder
       // created at sign-up and hide the records the account actually holds.
-      const accountProfile = accountActive() ? window.EasyAccountAccess?.current?.()?.profileId : null;
+      // While the identity is still being confirmed the same rule applies to the
+      // read-only preview, so an offline cold start does not fall back either.
+      const accountProfile = accountActive()
+        ? window.EasyAccountAccess?.current?.()?.profileId
+        : (accountPending() ? window.EasyAccountScope?.previewProfileId : null);
       if (accountProfile && profiles.some(profile => profile.id === accountProfile)) {
         if (profileId === accountProfile) return false;
         profileId = accountProfile;
@@ -44,7 +48,8 @@
       controls.profile.dataset.signature = signature;
       controls.profile.replaceChildren();
       if (!profiles.length) {
-        controls.profile.append(node('span', 'journal-history-meta', '请添加训练人'));
+        // 身份确认期间读不到档案 ≠ 没有训练人：只有身份与数据都确认完成后才能说这句话。
+        controls.profile.append(node('span', 'journal-history-meta', accountPending() ? '正在确认账户数据…' : '请添加训练人'));
       } else if (locked) {
         // The account's own person is shown, never a switch or a manager entry.
         controls.profile.append(node('span','journal-single-person',person()?.name??profiles[0].name));

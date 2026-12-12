@@ -38,7 +38,9 @@
 .ep-form input,.ep-form textarea,.ep-form select{min-height:var(--ep-tap,44px)}
 .ep-field{display:grid;gap:4px;min-width:0}
 .ep-field label{color:var(--muted);font-size:var(--ep-role-label-size);font-weight:var(--ep-weight-role-label);line-height:var(--ep-leading-role-label);letter-spacing:var(--ep-tracking-normal)}
-.ep-form-submit{justify-self:start;min-height:var(--ep-tap)}
+/* A form's only submit is that form's primary action: it spans the form like every other field,
+   so it never reads as a stray blue tag beside the input. */
+.ep-form-submit{justify-self:stretch;width:100%;min-height:var(--ep-tap)}
 .ep-settings-footnote{margin:var(--ep-gap-lg) 0 4px;text-align:center;color:var(--muted);font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-meta);line-height:var(--ep-leading-role-meta);letter-spacing:var(--ep-tracking-normal)}
 .ep-list .easy-pref-row{padding:10px 12px;border-bottom:0}
 .ep-field-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(104px,42%);gap:12px;align-items:center;padding:10px 12px;min-width:0}

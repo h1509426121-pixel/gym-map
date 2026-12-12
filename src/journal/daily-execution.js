@@ -152,10 +152,31 @@
       controls['open-picker'].disabled = !writable;
       renderPlanBanner();
       renderDaySports();
+      // 身份确认期间（冷启动、切换账户、离线无法验证）读不到档案 ≠ 没有训练人：
+      // 这时不能显示真实空状态，也不能让人以为历史被清空。
+      const scope=window.EasyAccountScope;
+      const verifying=accountPending();
+      const unverified=scope?.boot==='unverified';
       const emptyLog=controls['empty-log'];emptyLog.hidden = writable;
       if(!writable){
         emptyLog.replaceChildren();
-        if(storageReadable){
+        if(!storageReadable){
+          emptyLog.append(node('span',null,'本机训练记录读不出来，记录已暂停。先到设置里导出备份，再看系统诊断。'));
+        }else if(verifying){
+          // 只读预览已经拿到这个账号自己的缓存时，记录是看得见的：这时要说「只能查看」，
+          // 不能说「记录暂时不可用」，否则和页面上正在显示的历史互相矛盾。
+          const preview=Boolean(person());
+          emptyLog.append(node('span',null,unverified
+            ? (preview?'暂时无法确认账户数据：现在只能查看历史，暂时不能记录。':'暂时无法确认账户数据，历史记录仍保存在这台设备上。')
+            : (preview?'正在确认账户数据：现在只能查看，暂时不能记录。':'正在确认账户数据，记录暂时不可用；历史记录没有被清除。')));
+          // 确认失败（而不是还在进行中）时给一个安全的重试入口：此时没有可写内容。
+          if(unverified){
+            const retry=node('button','journal-quiet','重试');
+            retry.type='button';
+            retry.addEventListener('click',()=>location.reload());
+            emptyLog.append(retry);
+          }
+        }else{
           // The first thing a new device can do is create a person; make that the primary action.
           emptyLog.append(node('span',null,accountActive()?'这个账户还没有训练档案。':'请先添加训练人。'));
           if(!accountActive()){
@@ -164,7 +185,7 @@
             create.addEventListener('click',()=>{if(isSaving())return;changeProfileForm('',true);renderProfileManager();feedback('',false,get('profile-feedback'));get('profile-manager').showModal();window.EasyViewport.focus(controls['profile-name']);});
             emptyLog.append(create);
           }
-        }else emptyLog.append(node('span',null,'本机训练记录读不出来，记录已暂停。先到设置里导出备份，再看系统诊断。'));
+        }
       }
       controls.entry.hidden = !item || !writable;
       controls['set-form'].hidden = !item || !writable;
@@ -198,7 +219,17 @@
       element.dataset.recording=String(Boolean(item&&writable));
       controls['edit-label'].hidden = !selectedSet;
       controls['edit-label'].textContent = selectedSet ? `正在编辑第 ${active.findIndex(set => set.id === selectedSet.id) + 1} 组` : '';
-      controls.undo.hidden = Boolean(selectedSet)||!lastSaved || !todaySets().some(set => set.id === lastSaved.id && set.updatedAt === lastSaved.updatedAt);
+      // 撤销的是「最近一次保存的那一组」，切换动作后它可能属于上一个动作——
+      // 按钮上直接写清是哪个动作的第几组，避免在 B 的页面上撤掉 A 的组。
+      const undoable=!selectedSet&&lastSaved&&todaySets().some(set=>set.id===lastSaved.id&&set.updatedAt===lastSaved.updatedAt)?lastSaved:null;
+      controls.undo.hidden = !undoable;
+      if(undoable){
+        const owner=movement(undoable.movementId);
+        const order=todaySets().filter(set=>set.movementId===undoable.movementId).findIndex(set=>set.id===undoable.id)+1;
+        const label=`撤销${owner?.name?' '+owner.name:''}第 ${order} 组`;
+        controls.undo.textContent=label;
+        controls.undo.setAttribute('aria-label',label);
+      }
       updateSaveLabel();
       renderLast();
 

@@ -24,12 +24,24 @@
   })();
   let owner = null;
   let epoch = 0;
+  // The identity this device last verified, used ONLY to read its own local cache while
+  // locked (offline cold start). Writes never use it: they stay in the quarantine namespace.
+  let previewOwner = null;
+  let previewProfileId = null;
   // A device that already chose local mode must stay usable, including offline.
   // Every other device stays locked until the session is resolved.
   const localChosen=(()=>{try{return localStorage.getItem('easy-pro-account-local-mode')==='1';}catch{return false;}})();
   let phase = enabled && !localChosen ? 'locked' : 'local';
+  // Boot state, separate from the phase: 'pending' while the identity is still being
+  // confirmed, 'unverified' when it could not be confirmed, 'ready' once it is settled.
+  // Business views must not present a real empty state while this is not 'ready'.
+  // Local mode is settled from the first frame; only a device that must confirm an identity
+  // starts pending.
+  let boot = phase === 'local' ? 'ready' : 'pending';
   const listeners = new Set();
-  const notify = () => { for (const fn of listeners) { try { fn(owner, epoch); } catch {} } };
+  // `why` tells listeners what moved: 'scope' (owner or phase) or 'boot' (startup state and
+  // read-only preview identity). A view that must reset on an identity change listens for 'scope'.
+  const notify = (why = 'scope') => { for (const fn of listeners) { try { fn(owner, epoch, why); } catch {} } };
 
   window.EasyAccountScope = Object.freeze({
     get enabled() { return enabled; },
@@ -40,6 +52,38 @@
     get locked() { return enabled && phase === 'locked'; },
     // True only while a verified owner is active.
     get account() { return enabled && phase === 'account' && Boolean(owner); },
+    // 'pending' | 'unverified' | 'ready'. Not 'ready' means: do not show a real empty state.
+    get boot() { return boot; },
+    setBoot(next) {
+      if (!['pending', 'unverified', 'ready'].includes(next)) throw new Error('无效的启动状态');
+      if (next === boot) return boot;
+      boot = next;
+      notify('boot');
+      return boot;
+    },
+    // The last verified identity, for read-only cache display while locked. null clears it.
+    // `profileId` is the training profile that identity selected when it was last verified
+    // (legacy_profile_id or the account id) — never guessed from a name.
+    get previewOwner() { return previewOwner; },
+    get previewProfileId() { return previewProfileId; },
+    setPreviewOwner(next, profileId = null) {
+      const normalized = typeof next === 'string' && UUID.test(next) ? next.toLowerCase() : null;
+      const pid = normalized && typeof profileId === 'string' && profileId ? profileId : null;
+      if (normalized === previewOwner && pid === previewProfileId) return previewOwner;
+      previewOwner = normalized;
+      previewProfileId = pid;
+      notify('boot');
+      return previewOwner;
+    },
+    // Read-only key: while locked it resolves to the preview owner's namespace so an offline
+    // cold start can show that account's own cache. Never use this to write.
+    readKey(base) {
+      if (typeof base !== 'string' || !base) return base;
+      if (DEVICE.has(base)) return base;
+      if (owner) return PREFIX + owner + ':' + base;
+      if (phase === 'locked' && previewOwner) return PREFIX + previewOwner + ':' + base;
+      return phase === 'locked' ? PREFIX + 'locked:' + base : base;
+    },
     isDeviceKey(base) { return DEVICE.has(base); },
     key(base) {
       if (typeof base !== 'string' || !base) return base;

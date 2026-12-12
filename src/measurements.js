@@ -19,6 +19,7 @@
       <div class="journal-field">
         <label for="measure-${field.key}">${field.label}（${field.unit}）</label>
         <input id="measure-${field.key}" type="number" min="${field.min}" max="${field.max}" step="0.1" inputmode="decimal" placeholder="—">
+        <button type="button" class="journal-quiet measure-clear" data-clear="${field.key}" aria-pressed="false" hidden>清除此项</button>
       </div>`;
 
     element.innerHTML = `
@@ -332,6 +333,12 @@
       clearTimeout(expiryTimer);
       grant = null;
     }
+    // 「取消本机授权」是这台设备上的停读开关，必须按账户记住：只存在内存里的话，
+    // 切回数据页或刷新页面就会自动再读一遍，设备数据又回到总览，与确认文案矛盾。
+    const REVOKED_KEY = 'easypro_health_revoked_v1';
+    const revokedKey = () => window.EasyAccountScope?.keyFor?.(accountCurrent()?.owner, REVOKED_KEY) ?? REVOKED_KEY;
+    const readRevoked = () => { try { return localStorage.getItem(revokedKey()) === '1'; } catch { return false; } };
+    const writeRevoked = value => { try { if (value) localStorage.setItem(revokedKey(), '1'); else localStorage.removeItem(revokedKey()); } catch {} };
     function resetHealthContext(next) {
       const pending = request;
       request = null;
@@ -339,7 +346,7 @@
       const account = accountCurrent();
       if (grant && (grant.context.owner !== account?.owner || grant.context.epoch !== account.epoch)) clearGrant();
       context = next;
-      revoked = false;
+      revoked = readRevoked();
       lastRead = 0; lastAttempt = 0; readFailures = 0; clearRetry();
       healthData = emptyHealth();cachedAt = null;
       healthError = '';
@@ -408,6 +415,7 @@
       }
       rememberDeviceGrant(start,payload);
       revoked = false;
+      writeRevoked(false);
       healthData = normalizeHealthPayload(payload);
       cachedAt = Date.now();
       try { localStorage.setItem(accountCacheKey(start.owner),JSON.stringify({profile:start.profile,cachedAt,payload})); }
@@ -603,7 +611,10 @@
       renderDeviceHistory();
       drawHealthWeightTrend();
     }
-    async function refreshDeviceHealth() {
+    async function refreshDeviceHealth({ explicit = false } = {}) {
+      // 停读期间不自动读取；只有用户明确点「刷新云端数据」才恢复读取。
+      if (revoked && !explicit) { lastRead = Date.now(); return; }
+      if (revoked && explicit) { revoked = false; writeRevoked(false); }
       const start = context;
       if (!start || request || !sameContext(start,healthContext()) || navigator.onLine === false) return;
       const controller = new AbortController();
@@ -727,9 +738,12 @@
       get('feedback').dataset.state = error ? 'error' : 'success';
     }
 
+    // Reads may show the account's own cache while the identity is still being confirmed;
+    // every write keeps using scoped(), which stays in the quarantine namespace until verified.
+    const scopedRead = k => (window.EasyAccountScope?.readKey ? window.EasyAccountScope.readKey(k) : scoped(k));
     function read() {
       if (readAll) return readAll();
-      const records = JSON.parse(localStorage.getItem(scoped(measureStorageKey)) ?? '[]');
+      const records = JSON.parse(localStorage.getItem(scopedRead(measureStorageKey)) ?? '[]');
       if (!Array.isArray(records)) throw new Error('身体数据无法读取。');
       return records;
     }
@@ -752,13 +766,29 @@
         localStorage.setItem(scoped(metricStorage), JSON.stringify(map));
       } catch {}
     }
+    // 空输入默认保留原值（防止误删整项）；点「清除此项」才会在保存时把这一项写成空，
+    // 再点一次撤销。这样用户能修正误录，也不会因为清空输入框而意外丢掉某一项。
+    const clearedKeys = new Set();
+    function syncClearButtons() {
+      for (const [key, input] of fieldsById) {
+        const button = form.querySelector(`[data-clear="${key}"]`);
+        if (!button) continue;
+        const marked = clearedKeys.has(key);
+        button.hidden = valueFor(baseline, key) == null && !marked;
+        button.textContent = marked ? '撤销清除' : '清除此项';
+        button.setAttribute('aria-pressed', String(marked));
+        input.placeholder = marked ? '保存后清除' : '—';
+      }
+    }
     function syncInputsFromRecord(record) {
       baseline = record;
       dirty = false;
+      clearedKeys.clear();
       get('discard').hidden=true;
       for (const [key, input] of fieldsById) input.value = valueFor(baseline, key) ?? '';
       get('more').open = extraFields.some(f => valueFor(baseline, f.key) != null);
       get('save').textContent = baseline ? '保存修改' : '保存';
+      syncClearButtons();
     }
 
     function selectDay(day) {
@@ -775,6 +805,7 @@
           baseline=d.baseline??null;dirty=true;get('discard').hidden=false;
           for(const [k,input] of fieldsById)if(typeof d.values[k]==='string')input.value=d.values[k];
           if (extraFields.some(f => typeof d.values[f.key] === 'string' && d.values[f.key] !== '')) get('more').open = true;
+          syncClearButtons();
           message('已恢复未保存的身体数据。');
         }else message('');
       } catch {
@@ -916,6 +947,25 @@
       selectDay(localDate());
       render();
     });
+    form.addEventListener('click', event => {
+      const button = event.target.closest('[data-clear]');
+      if (!button || !canRecord()) return;
+      const key = button.dataset.clear;
+      const input = fieldsById.get(key);
+      if (!input) return;
+      if (clearedKeys.has(key)) { clearedKeys.delete(key); input.value = valueFor(baseline, key) ?? ''; }
+      else { clearedKeys.add(key); input.value = ''; }
+      dirty = true;
+      get('discard').hidden = false;
+      syncClearButtons();
+    });
+    // 标记清除后又手动填了值：按填写的值保存，取消清除标记。
+    form.addEventListener('input', event => {
+      const input = event.target;
+      if (!(input instanceof HTMLInputElement)) return;
+      const key = [...fieldsById].find(([, el]) => el === input)?.[0];
+      if (key && clearedKeys.has(key) && input.value.trim() !== '') { clearedKeys.delete(key); syncClearButtons(); }
+    });
     form.addEventListener('submit', event => {
       event.preventDefault();
       if (!date.value || date.value > localDate()) return;
@@ -924,7 +974,7 @@
         const input = fieldsById.get(field.key);
         const text = input.value.trim();
         if (!text) {
-          values[field.key] = valueFor(baseline,field.key);
+          values[field.key] = clearedKeys.has(field.key) ? null : valueFor(baseline,field.key);
           continue;
         }
         const parsed = Number(text);
@@ -998,7 +1048,7 @@
 
     get('mode-manual').addEventListener('click', () => setMeasurementMode('manual'));
     get('mode-device').addEventListener('click', () => setMeasurementMode('device'));
-    get('device-refresh').addEventListener('click', () => { void refreshDeviceHealth(); });
+    get('device-refresh').addEventListener('click', () => { void refreshDeviceHealth({ explicit: true }); });
     // Cancelling the local authorization drops only this device's grant and its
     // cached device snapshot. Manual records, synced records and the cloud rows
     // are never touched, so history stays intact and a later read re-authorizes.
@@ -1015,6 +1065,7 @@
       healthError = '';
       healthState = 'revoked';
       revoked = true;
+      writeRevoked(true);
       lastRead = 0;
       syncOverview(false);
     });
