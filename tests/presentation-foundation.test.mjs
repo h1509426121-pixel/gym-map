@@ -29,3 +29,19 @@ test('device details keep the last update above the folded sleep and trend block
   const bound=m.indexOf('id="measure-device-bound"'),rest=m.indexOf('id="measure-device-rest"'),sync=m.indexOf('id="measure-device-last-sync"');
   assert.ok(bound>=0&&rest>bound&&sync>bound&&sync<rest,'the last update belongs to the first screen');
 });
+test('the trend names the best recorded set under one condition and the report counts reps as recorded',()=>{
+  const trend=readFileSync('src/journal/trend.js','utf8'),report=readFileSync('src/journal/history-report.js','utf8'),css=readFileSync('src/styles/journal-base.css','utf8');
+  // 最佳只在同一条件内取已记录的事实；条件未确认时只说「记录中…」，不称为个人最佳，也不跨条件比较。
+  assert.match(trend,/function bestRecord\(records, value, lower = false\)/);
+  assert.match(trend,/\(comparable\?'个人最佳':'记录中最长'\)/);
+  assert.match(trend,/'记录中最多 · ' \+ best\.reps \+ ' 次 · '/);
+  assert.match(trend,/\$\{comparable \? '个人最佳 · 最低助力' : '记录中最低助力'\} \$\{best\.weight\} kg/);
+  assert.match(trend,/\$\{comparable \? '个人最佳' : '记录中最高'\} · \$\{weightText\(best\)\}/);
+  // 训练量不推断负荷：不乘重量、不把每侧翻倍、不把计时秒数当次数。
+  assert.match(report,/Number\.isInteger\(s\.reps\)&&s\.reps>0&&s\.reps<=999\)\{reps\+=s\.reps;if\(s\.perSide\)perSide\+\+;\}/);
+  assert.match(report,/if\(timedSet\(s\)\)\{timed\+\+;continue;\}/);
+  assert.match(report,/\['总次数',r\.reps\+' 次'\]/);
+  assert.doesNotMatch(report,/reps\+=s\.reps\*2/);
+  // 四个统计格两列排布，窄屏与大字号都不溢出。
+  assert.match(css,/\.easy-week-grid\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+});
