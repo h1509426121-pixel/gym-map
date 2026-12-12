@@ -154,9 +154,11 @@ describe('Settings — reset everything', () => {
 })
 
 describe('Settings — footer', () => {
-  it('links the source code to its home on GitHub, on About & updates', () => {
+  it('offers the source of this build and the upstream project as rows, not as the old footer link', () => {
     act(() => root.render(<Settings page="about" />))
-    const link = [...host.querySelectorAll('a')].find(a => a.textContent === 'Source code')
-    expect(link.getAttribute('href')).toBe('https://github.com/DuarteSantos8/openGym')
+    const row = title => [...host.querySelectorAll('.lrow')].find(r => r.querySelector('.lrow-t')?.textContent === title)
+    expect([...host.querySelectorAll('a')].some(a => a.textContent === 'Source code')).toBe(false)
+    expect(row('Source code')).toBeTruthy()
+    expect(row('openGym')).toBeTruthy()
   })
 })

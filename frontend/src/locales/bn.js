@@ -6148,4 +6148,5 @@ export default {
   "No earlier version of this workout is kept yet.": "এই ওয়ার্কআউটের আগের কোনো সংস্করণ এখনো রাখা হয়নি।",
   "Restore this version": "এই সংস্করণটি ফিরিয়ে আনুন",
   "Earlier version restored": "আগের সংস্করণ ফিরিয়ে আনা হয়েছে",
+  "Easy Pro is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.": "Easy Pro একটি মুক্ত সফটওয়্যার: আপনি গ্নু অ্যাফেরো জেনারেল পাবলিক লাইসেন্সের শর্তাবলী অনুসারে এটি পুনরায় বিতরণ এবং/অথবা পরিবর্তন করতে পারেন, যা ফ্রি সফটওয়্যার ফাউন্ডেশন প্রকাশ করেছে, লাইসেন্সের সংস্করণ 3 অথবা (আপনার পছন্দ অনুসারে) যেকোনো পরবর্তী সংস্করণ।",
 }

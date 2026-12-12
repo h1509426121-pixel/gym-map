@@ -96,12 +96,12 @@ const checkRow = () => [...host.querySelectorAll('.lrow')].find(r => r.textConte
 const webRow = () => [...host.querySelectorAll('.lrow')].find(r => r.textContent.includes('Get the Android app'))
 
 describe('Settings — in-app update check', () => {
-  it('web build: never asks for releases; the Updates section points at the APK instead', async () => {
+  it('web build: never asks for releases and offers no APK download', async () => {
     await mount()
     expect(mocks.checkForUpdate).not.toHaveBeenCalled()
     expect(updateRow()).toBeUndefined()
     expect(checkRow()).toBeUndefined()
-    expect(webRow()).toBeTruthy()
+    expect(webRow()).toBeUndefined()
   })
 
   it('mobile build on iOS: no check, no row, no section', async () => {
@@ -170,79 +170,45 @@ describe('Settings — in-app update check', () => {
   })
 })
 
-const versionRow = () => [...host.querySelectorAll('.lrow')].find(r => r.textContent.includes('Version'))
-describe('Settings → About: which APK this is', () => {
-  it('the sideloaded APK names its kind and the animation size built in', async () => {
-    mocks.MOBILE = true
-    mocks.android = true
-    await mount()
-    expect(versionRow().textContent).toContain('Standard APK, animations at 180 px')
-  })
-
-  it('not on the web, iOS or the Google Play build', async () => {
-    await mount()
-    expect(versionRow().textContent).not.toContain('APK,')
-    for (const [android, channel] of [[false, 'sideload'], [true, 'play']]) {
+const row = text => [...host.querySelectorAll('.lrow')].find(r => r.querySelector('.lrow-t')?.textContent === text)
+describe('Settings → About: Easy Pro version, licence and source', () => {
+  it('names Easy Pro, the openGym base and the licence on every build', async () => {
+    for (const [mobile, android, channel] of [[false, false, 'sideload'], [true, true, 'sideload'], [true, true, 'play']]) {
       act(() => root.unmount())
       root = createRoot(host)
-      mocks.MOBILE = true
+      mocks.MOBILE = mobile
       mocks.android = android
       mocks.channel = channel
       await mount()
-      expect(versionRow().textContent).not.toContain('APK,')
+      const version = row('Version')
+      expect(version.textContent).toContain('Easy Pro')
+      expect(version.textContent).toContain('openGym v')
+      expect(version.textContent).toContain('AGPL-3.0-or-later')
+    }
+  })
+
+  it('links the licence, the source of this build, the notices and the upstream project', async () => {
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+    try {
+      await mount()
+      const link = text => { act(() => { row(text).click() }); return open.mock.calls.at(-1)[0] }
+      const licence = link('free & open source (AGPL v3)')
+      const source = link('Source code')
+      const notice = link('NOTICE.md')
+      expect(source).toMatch(/^https:\/\/github\.com\/h1509426121-pixel\/gym-map\/tree\/[^/]+$/)
+      // All three point at one and the same commit: the source of this build.
+      const id = source.split('/tree/')[1]
+      expect(licence).toBe(`https://github.com/h1509426121-pixel/gym-map/blob/${id}/LICENSE`)
+      expect(notice).toBe(`https://github.com/h1509426121-pixel/gym-map/blob/${id}/NOTICE.md`)
+      expect(link('openGym')).toBe('https://github.com/DuarteSantos8/openGym')
+      expect(host.textContent).toContain('Easy Pro is free software')
+    } finally { open.mockRestore() }
+  })
+
+  it('carries no upstream donation, bug-report, tour or APK rows', async () => {
+    await mount()
+    for (const text of ['Buy me a coffee', 'Ko-fi', 'GitHub Sponsors', 'Report a problem', 'Show the tour again', 'Get the Android app', 'What’s new in this version']) {
+      expect(row(text), text).toBeUndefined()
     }
   })
 })
-
-// Google Play's payments policy: no links to pay outside Play billing for anything but a
-// registered charity, so the Play build has no coffee links, only its own rating row.
-describe('Settings: support links', () => {
-  const row = text => [...host.querySelectorAll('.lrow')].find(r => r.textContent.includes(text))
-  it('the APK keeps the donation links and has no Play rating row', async () => {
-    mocks.MOBILE = true
-    mocks.android = true
-    await mount()
-    expect(row('Buy me a coffee')).toBeTruthy()
-    expect(row('Ko-fi')).toBeTruthy()
-    expect(row('GitHub Sponsors')).toBeTruthy()
-    expect(row('Rate openGym on Google Play')).toBeUndefined()
-  })
-  it('the Google Play build shows only the rating row', async () => {
-    mocks.MOBILE = true
-    mocks.android = true
-    mocks.channel = 'play'
-    await mount()
-    expect(row('Buy me a coffee')).toBeUndefined()
-    expect(row('Ko-fi')).toBeUndefined()
-    expect(row('GitHub Sponsors')).toBeUndefined()
-    expect(row('Rate openGym on Google Play')).toBeTruthy()
-    expect(host.textContent).not.toContain('A coffee keeps it that way')
-  })
-  it('the web keeps the donation links', async () => {
-    await mount()
-    expect(row('Buy me a coffee')).toBeTruthy()
-    expect(row('Rate openGym on Google Play')).toBeUndefined()
-  })
-})
-
-// #1482: Report a problem opens GitHub's bug form with the version and device filled in, and that is all.
-describe('Settings — Report a problem', () => {
-  const row = () => [...host.querySelectorAll('.lrow')].find(r => r.textContent.includes('Report a problem'))
-  it('opens the bug form, prefilled, in the browser', async () => {
-    const open = vi.spyOn(window, 'open').mockImplementation(() => null)
-    try {
-      mocks.MOBILE = true
-      mocks.android = true
-      mocks.channel = 'play'
-      await mount()
-      act(() => { row().click() })
-      const u = new URL(open.mock.calls.at(-1)[0])
-      expect(u.pathname).toMatch(/\/issues\/new$/)
-      expect(u.searchParams.get('template')).toBe('bug_report.yml')
-      expect(u.searchParams.get('version')).toBe(__APP_VERSION__ + ' (Google Play)')
-      expect(u.searchParams.get('environment')).toMatch(/^openGym app/)
-      expect([...u.searchParams.keys()].sort()).toEqual(['environment', 'template', 'version'])
-    } finally { open.mockRestore() }
-  })
-})
-

@@ -37,14 +37,12 @@ describe('tap targets of small controls', () => {
     expect(15 + 2 * v).toBeGreaterThanOrEqual(43)
     expect(rulesFor('.sp-version a').join(';')).not.toMatch(/padding|font-size|line-height|display/)
   })
-  it('the words of an About link lie above its neighbours’ targets', () => {
-    expect(rulesFor('.sp-version').join(';')).toMatch(/z-index:0/)
-    expect(rulesFor('.sp-version a>span').join(';')).toMatch(/position:relative;z-index:1/)
+  it('the About page has no small text links left to keep apart', () => {
     const jsx = readFileSync(fileURLToPath(new URL('./views/Settings.jsx', import.meta.url)), 'utf8')
-    const block = jsx.slice(jsx.indexOf('sp-version'), jsx.indexOf('sp-version') + 1200)
-    const links = block.match(/<a [^>]*>(.*?)<\/a>/g) || []
-    expect(links.length).toBe(3)
-    for (const a of links) expect(a).toMatch(/><span>.*<\/span><\/a>$/)
+    const about = jsx.slice(jsx.indexOf('about: () => <>'), jsx.indexOf('account: () => <>'))
+    // Every way out of Easy Pro's about page is a full row now; the old footer's 15 px links are gone.
+    expect(about).not.toMatch(/<a /)
+    expect(about).not.toContain('sp-version')
   })
   it.each([
     ['.btn.sm', 35], ['button.conn', 34], ['.sp-back', 34], ['.sw', 31], ['.bw-rate', 32], ['.weekly-volume-toggle', 22], ['.slevel-about', 18],

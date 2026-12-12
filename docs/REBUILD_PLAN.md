@@ -542,3 +542,12 @@ Easy Pro 需要：
 - 测试：`settings-pages` 3 处断言更新（首页行、分组标题、管理员的 Coach 行后面不再有订阅行），`easy-policy` 新增「不提供 Easy Pro 没有的设置页」一条；53 项通过。
 - 验证：`VITE_DEMO=1 vite build` 通过；真实浏览器（390×844，演示构建，中文）四项走通，无控制台错误：设置首页 9 行、没有「集成」；`#/settings/integrations` 落到 `#/settings`；搜「webhook」显示「没有匹配的设置」；「数据与备份」仍有 CSV 导出与导入。截图 `docs/rebuild-evidence/easy-settings-root-390.png`。
 - 已知缺口（下一刀）：设置页其余项目仍是上游设置页，未按 Easy Pro 分类重排；「关于与更新」仍显示上游版本号（v1.4.6），关于页的 AGPL 源码地址与许可说明未落地（`docs/EASY_PRO_TASKS.md` §7.6）；二级页面正文仍是上游样式；健康读数真实来源仍是生产侧未部署的 `easy_v2_health_*`；本机多档案。
+
+### 阶段三：第二十一刀 — 关于页：Easy Pro 自己的版本、许可与源码
+- 背景：第二十刀列出的缺口之一是「关于与更新仍显示上游版本号（v1.4.6），关于页的 AGPL 源码地址与许可说明未落地」（`docs/EASY_PRO_TASKS.md` §7.6）。实测关于页仍是上游内容：「获取 Android 应用」（指向 opengym.ch 的 APK）、「此版本新功能」（上游发布说明）、「报告问题」（上游 GitHub 的 bug 表单）、「导览」（策略早已关闭）、「支持 openGym」（上游作者的赞助链接）、安装提示，以及本构建并不携带的动作媒体署名；页脚写的是「openGym v1.4.6 · 免费且开源（AGPL v3）」与上游源码地址。
+- 页面改为 Easy Pro 自己的五行：版本（`Easy Pro · <构建提交的前 7 位>`，副标题 `openGym v1.4.6 · AGPL-3.0-or-later`）、许可（`免费且开源（AGPL v3）` → `AGPL-3.0-or-later`，打开本次构建的 `LICENSE`）、源代码（打开本次构建的仓库树）、openGym（`© 2026 Duarte Santos · AGPL-3.0-or-later`，指向上游仓库）、`NOTICE.md`（本次构建的第三方声明）。第二组底部是 AGPL 声明原文，26 个语言包各自翻译。
+- 「本次构建」是真的：`vite.config.js` 在构建时取 `git rev-parse HEAD`（取不到时退回集成分支名）并定义为 `__BUILD_COMMIT__`，许可、源码、声明三个链接指向同一个提交。
+- 侧载 APK 的「检查更新」行保留（那个构建仍从这里安装更新）；网页构建不显示它，也不显示任何上游专属行。设置搜索里关于页的条目同步为版本、许可、源代码三项；`openGym` 与 `NOTICE.md` 是专有名词，按上游对品牌名的做法不进搜索索引。
+- 测试：`Settings.update` 的三组上游断言（APK 版本说明、赞助链接、报告问题）改为 Easy Pro 关于页的契约（版本行、四个链接指向同一提交、没有任何上游行）；`settings-pages` 的「每行都能搜到」把两个专有名词登记为例外，「曾漏掉的行」里关于安装提示的三条断言改为「不出现」；`pt-br-locale` 的继承指纹按新增的 pt-PT 文案复核后更新（`b9167016…`）。`check-locales`：26 个语言包 5978 键一致；`check-source-strings --strict` 通过；`Settings.tour`（导览与四段引导）与 `Settings.reset`（页脚源码链接）改为 Easy Pro 关于页的契约，`tap-targets` 里关于页小字链接的断言改为「关于页不再有小字链接」。全量 `npx vitest run`：987 个文件里 985 通过、2 跳过，11194 个用例全部通过、0 失败（退出码 0）。
+- 验证：`VITE_DEMO=1 vite build` 通过；真实浏览器（390×844，演示构建，中文）18 项全部通过，无控制台错误：设置首页有「关于与更新」；关于页恰好五行；版本行写明 Easy Pro、openGym 底座与许可；AGPL 声明在页面上；许可 / 源代码 / NOTICE.md 三个链接指向同一提交，上游链接指向 openGym；没有任何上游专属行；搜索「开源」找到许可行、搜「source code」找到源代码行。截图 `docs/rebuild-evidence/easy-about-390.png`。
+- 已知缺口（下一刀）：设置页其余项目仍是上游设置页，未按 Easy Pro 分类重排；搜索「许可」「源码」这两个中文词还找不到关于页的对应行（索引只有英文关键词与已翻译的标题）；二级页面正文仍是上游样式；健康读数真实来源仍是生产侧未部署的 `easy_v2_health_*`；本机多档案。
