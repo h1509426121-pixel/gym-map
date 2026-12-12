@@ -6116,4 +6116,5 @@ export default {
   "No earlier version of this workout is kept yet.": "Ingen tidigare version av det här passet är sparad än.",
   "Restore this version": "Återställ den här versionen",
   "Earlier version restored": "Tidigare version återställd",
+  "Easy Pro is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.": "Easy Pro är fri programvara: du kan distribuera och/eller ändra den enligt villkoren i GNU Affero General Public License så som den publicerats av Free Software Foundation, antingen version 3 av licensen eller (enligt ditt val) valfri senare version.",
 }

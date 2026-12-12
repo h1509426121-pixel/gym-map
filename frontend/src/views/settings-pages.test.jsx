@@ -313,6 +313,7 @@ describe('the search lands on a row', () => {
     'voice: Try it', // plays a sample
     'zepp: Install the watch app', // a link to the install guide
     'integrations: Strava', 'integrations: openNutrition', // brand names, not translated: the Integrations page's own words find them
+    'about: openGym', 'about: NOTICE.md', // proper nouns on Easy Pro's about page: the licence row above them is the searchable one
     'live: Effort', // reads "Effort (RIR)" once effort is on; "Effort per set" answers the word
     'themes: Advent calendar', // a link to the December theme's own screen, not a setting
   ])
@@ -385,10 +386,10 @@ describe('the search lands on a row', () => {
     expect(searchSettings('loop', web, tr).map(h => h.title)).toContain('How you train')
     expect(searchSettings('swipe', web, tr)[0].title).toBe('Swipe actions')
     expect(searchSettings('gesture', web, tr).map(h => h.title)).toEqual(['Swipe actions'])
-    expect(searchSettings('home screen', { ...web, desktopWeb: false }, tr).map(h => h.title)).toEqual(['In Safari: Share → Add to Home Screen'])
-    expect(searchSettings('install', { ...web, androidWeb: true, desktopWeb: false }, tr).map(h => h.title)).toEqual(['In Chrome: ⋮ menu → Add to Home screen'])
-    // Windows and Linux are neither: Chrome's install icon, not an iPhone's Share menu (night QA 10-19).
-    expect(searchSettings('install', web, tr).map(h => h.title)).toEqual(['In Chrome or Edge: the install icon in the address bar'])
+    // Easy Pro's about page carries no openGym install tip, so no row answers those words.
+    expect(searchSettings('home screen', { ...web, desktopWeb: false }, tr).map(h => h.title)).not.toContain('In Safari: Share → Add to Home Screen')
+    expect(searchSettings('install', { ...web, androidWeb: true, desktopWeb: false }, tr).map(h => h.title)).not.toContain('In Chrome: ⋮ menu → Add to Home screen')
+    expect(searchSettings('install', web, tr).map(h => h.title)).not.toContain('In Chrome or Edge: the install icon in the address bar')
     expect(searchSettings('backup folder', { ...guestWeb, mobile: true, android: true, autoBackup: true }, tr).map(h => h.title)).toEqual(['Backup folder'])
     expect(searchSettings('backup folder', { ...guestWeb, mobile: true, android: true }, tr)).toEqual([])
   })

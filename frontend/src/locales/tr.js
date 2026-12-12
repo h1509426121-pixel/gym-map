@@ -6069,4 +6069,5 @@ export default {
   "No earlier version of this workout is kept yet.": "Bu antrenman için henüz saklanmış bir önceki sürüm yok.",
   "Restore this version": "Bu sürümü geri yükle",
   "Earlier version restored": "Önceki sürüm geri yüklendi",
+  "Easy Pro is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.": "Easy Pro özgür bir yazılımdır: Free Software Foundation tarafından yayımlanan GNU Affero General Public License koşulları altında, lisansın 3. sürümüyle veya (kendi seçiminizle) sonraki herhangi bir sürümüyle yeniden dağıtabilir ve/veya değiştirebilirsiniz.",
 }

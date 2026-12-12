@@ -6001,4 +6001,5 @@ export default {
   "No earlier version of this workout is kept yet.": "このトレーニングには以前版がまだありません。",
   "Restore this version": "この版を復元",
   "Earlier version restored": "以前版を復元しました",
+  "Easy Pro is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.": "Easy Pro は自由ソフトウェアです。Free Software Foundation が公開した GNU Affero General Public License の条件（バージョン 3、またはあなたの選択によりそれ以降のバージョン）に従って、再配布および/または改変することができます。",
 }

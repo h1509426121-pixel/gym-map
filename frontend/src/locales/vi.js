@@ -6035,4 +6035,5 @@ export default {
   "No earlier version of this workout is kept yet.": "Chưa có phiên bản trước nào của buổi tập này được lưu.",
   "Restore this version": "Khôi phục phiên bản này",
   "Earlier version restored": "Đã khôi phục phiên bản trước",
+  "Easy Pro is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.": "Easy Pro là phần mềm tự do: bạn có thể phân phối lại và/hoặc sửa đổi nó theo các điều khoản của Giấy phép Công cộng Chung GNU Affero do Free Software Foundation công bố, hoặc phiên bản 3 của Giấy phép, hoặc (theo lựa chọn của bạn) bất kỳ phiên bản nào mới hơn.",
 };

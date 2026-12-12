@@ -6035,4 +6035,5 @@ export default {
   "No earlier version of this workout is kept yet.": "هنوز نسخهٔ پیشینی برای این تمرین نگه‌داری نشده است.",
   "Restore this version": "بازگردانی این نسخه",
   "Earlier version restored": "نسخهٔ پیشین بازگردانی شد",
+  "Easy Pro is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.": "Easy Pro نرم‌افزار آزاد است: می‌توانید آن را تحت شرایط پروانه عمومی همگانی گنو آفرو که بنیاد نرم‌افزار آزاد منتشر کرده است، چه نسخه ۳ پروانه و چه (به انتخاب شما) هر نسخه بعدی، بازتوزیع و/یا تغییر دهید.",
 }

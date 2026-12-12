@@ -6072,4 +6072,5 @@ export default {
   "No earlier version of this workout is kept yet.": "Ehhez a tréninghez még nincs mentett korábbi verzió.",
   "Restore this version": "Ennek a verziónak a visszaállítása",
   "Earlier version restored": "Korábbi verzió visszaállítva",
+  "Easy Pro is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.": "Az Easy Pro szabad szoftver: terjesztheti és/vagy módosíthatja a Free Software Foundation által közzétett GNU Affero General Public License feltételei szerint, akár a licenc 3. verziója, akár (saját választása szerint) bármelyik későbbi verzió alapján.",
 }

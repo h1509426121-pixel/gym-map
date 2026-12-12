@@ -6065,4 +6065,5 @@ export default {
   "No earlier version of this workout is kept yet.": "Šios treniruotės ankstesnės versijos dar nesaugomos.",
   "Restore this version": "Atkurti šią versiją",
   "Earlier version restored": "Ankstesnė versija atkurta",
+  "Easy Pro is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.": "Easy Pro yra laisvoji programinė įranga: galite ją platinti ir (arba) keisti pagal GNU Affero General Public License sąlygas, kaip paskelbė Free Software Foundation, arba pagal 3-ąją licencijos versiją, arba (savo pasirinkimu) pagal bet kurią vėlesnę versiją.",
 }
