@@ -27,7 +27,10 @@ export function loginMessage(error){
   if(/email_not_confirmed/i.test(text))return '该邮箱尚未完成验证，请联系管理员。';
   if(/invalid_credentials|invalid login credentials|user_not_found/i.test(text))return '手机号或密码不正确。';
   if(/session_expired|refresh_token_not_found|bad_jwt|jwt expired/i.test(text))return '登录状态已过期，请重新登录。';
-  if(status===404||/requested function was not found/i.test(text))return '账户服务未部署（激活接口缺失），请联系管理员。';
+  if(code==='NOT_CONFIGURED'||/account service not configured/i.test(text))return '账户服务未配置，请联系管理员。';
+  if(code==='FINALIZE_FAILED')return '注册暂时未完成，请稍后重试。';
+  if(code==='WEAK_PASSWORD')return '密码至少12个字符，且不超过72字节。';
+  if(status===404||/requested function was not found/i.test(text))return '账户服务未部署（手机号账户接口缺失），请联系管理员。';
   if(/edge function|non-2xx/i.test(text))return '账户服务暂时不可用，请稍后重试或联系管理员。';
   if(/fetch|network|abort/i.test(text))return '网络连接失败，本机数据未受影响，请稍后重试。';
   if(/phone.*(valid|format)|invalid.*phone/i.test(text))return '手机号格式不正确。';
@@ -58,11 +61,34 @@ export function createAccountService(client){
     return meAt(started);
   }
   return Object.freeze({
+    // The person types a phone number; the account exists as a server-derived email
+    // identity. Email sign-in stays available unchanged for pre-existing accounts.
     login:async(phone,password)=>{
       if(typeof password!=='string'||!password)throw new Error('请输入密码');
       const started=++epoch;
-      unwrap(await client.auth.signInWithPassword({phone:normalizePhone(phone),password}));
+      const value=String(phone??'').trim();
+      let email;
+      if(value.includes('@'))email=value.toLowerCase();
+      else{
+        const resolved=unwrap(await client.functions.invoke('easy-phone-auth',{body:{action:'resolve',phone:normalizePhone(value)}}));
+        email=typeof resolved?.email==='string'&&resolved.email?resolved.email:'';
+        if(!email)throw Object.assign(new Error('账户服务未配置，请联系管理员。'),{code:'NOT_CONFIGURED'});
+      }
+      unwrap(await client.auth.signInWithPassword({email,password}));
       return meAt(started);
+    },
+    // Registration is a server workflow: the phone is mapped server-side and a
+    // confirmed identity is created; the caller never supplies role, id or metadata.
+    register:async(phone,password)=>{
+      validateNewPassword(password);
+      const result=unwrap(await client.functions.invoke('easy-phone-auth',{body:{action:'register',phone:normalizePhone(phone),password}}));
+      if(!result?.ok){
+        const code=String(result?.code??'');
+        if(code==='FINALIZE_FAILED')throw Object.assign(new Error('注册暂时未完成，请稍后重试。'),{code});
+        if(code==='WEAK_PASSWORD')throw Object.assign(new Error('密码至少12个字符，且不超过72字节。'),{code});
+        if(code==='NOT_CONFIGURED')throw Object.assign(new Error('账户服务未配置，请联系管理员。'),{code});
+        throw new Error('注册失败，请稍后重试或联系管理员。');
+      }
     },
     restore,me,
     changePassword:async password=>{

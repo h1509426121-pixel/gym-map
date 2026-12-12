@@ -26,6 +26,7 @@ if [ "$mobile_status" -ne 0 ] || [ "$visual_status" -ne 0 ] || [ "$interaction_s
 fi
 
 node tests/isolated/account-entry.browser.mjs
+node tests/isolated/account-register.browser.mjs
 node tests/isolated/account-e2e.browser.mjs
 node tests/isolated/conflict-review.browser.mjs
 node tests/isolated/nutrition-entry.browser.mjs

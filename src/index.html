@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.14.21">
+  <meta name="easy-pro-version" content="3.14.22">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -325,11 +325,20 @@ window.EasyInteraction=(()=>{
       <h2 id="easy-login-title">Easy Pro</h2>
       <p class="easy-login-tagline">记录每一次训练</p>
       <form id="easy-login-form" class="easy-login-form" novalidate>
-        <label class="easy-login-field"><span>手机号</span><input id="easy-login-phone" type="tel" inputmode="numeric" autocomplete="username" name="username" placeholder="请输入手机号" enterkeyhint="next" maxlength="20"></label>
+        <label class="easy-login-field"><span>手机号或邮箱</span><input id="easy-login-phone" type="text" autocomplete="username" name="username" placeholder="请输入手机号或邮箱" enterkeyhint="next" maxlength="64"></label>
         <label class="easy-login-field"><span>密码</span><input id="easy-login-password" type="password" autocomplete="current-password" name="password" placeholder="请输入密码" enterkeyhint="go"></label>
         <button type="button" class="easy-login-reveal" id="easy-login-reveal" aria-pressed="false" aria-controls="easy-login-password">显示密码</button>
         <button type="submit" class="easy-login-submit" id="easy-login-submit">登录</button>
-        <p class="easy-login-note" id="easy-login-forgot">忘记密码？请联系账户管理员重置。账户为邀请制，不开放自助注册。</p>
+        <p class="easy-login-note" id="easy-login-forgot">忘记密码？请联系账户管理员重置。</p>
+        <button type="button" class="easy-login-register-link" id="easy-login-register-link">注册新账户</button>
+      </form>
+      <form id="easy-login-register" class="easy-login-form" hidden novalidate>
+        <p class="easy-login-hint">使用手机号和自设密码注册，无需短信验证码。</p>
+        <label class="easy-login-field"><span>手机号</span><input id="easy-register-phone" type="tel" inputmode="numeric" autocomplete="username" placeholder="请输入手机号" enterkeyhint="next" maxlength="20"></label>
+        <label class="easy-login-field"><span>密码</span><input id="easy-register-password" type="password" autocomplete="new-password" minlength="12" enterkeyhint="next" placeholder="至少 12 个字符"></label>
+        <label class="easy-login-field"><span>确认密码</span><input id="easy-register-confirm" type="password" autocomplete="new-password" minlength="12" enterkeyhint="go" placeholder="再输入一次密码"></label>
+        <button type="submit" class="easy-login-submit" id="easy-login-register-submit">注册并登录</button>
+        <button type="button" class="easy-login-back" id="easy-login-register-back">返回登录</button>
       </form>
       <form id="easy-login-activate" class="easy-login-form" hidden>
         <p class="easy-login-hint">首次登录需要设置只有你知道的密码，至少 12 个字符。</p>

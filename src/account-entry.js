@@ -43,7 +43,11 @@ function mountLogin(dialog){
     form=$('easy-login-form'),submit=$('easy-login-submit'),activate=$('easy-login-activate'),
     activateSubmit=$('easy-login-activate-submit'),newPassword=$('easy-login-new-password'),
     confirmPassword=$('easy-login-confirm-password'),status=$('easy-login-status'),local=$('easy-login-local'),
-    title=$('easy-login-title');
+    title=$('easy-login-title'),
+    registerForm=$('easy-login-register'),registerPhone=$('easy-register-phone'),
+    registerPassword=$('easy-register-password'),registerConfirm=$('easy-register-confirm'),
+    registerSubmit=$('easy-login-register-submit'),registerBack=$('easy-login-register-back'),
+    registerLink=$('easy-login-register-link');
   reveal.addEventListener('click',()=>{
     const shown=password.type==='text';
     password.type=shown?'password':'text';
@@ -51,7 +55,8 @@ function mountLogin(dialog){
     reveal.setAttribute('aria-pressed',String(!shown));
     password.focus({preventScroll:true});
   });
-  return {dialog,phone,password,reveal,form,submit,activate,activateSubmit,newPassword,confirmPassword,status,local,title};
+  return {dialog,phone,password,reveal,form,submit,activate,activateSubmit,newPassword,confirmPassword,status,local,title,
+    registerForm,registerPhone,registerPassword,registerConfirm,registerSubmit,registerBack,registerLink};
 }
 
 // Stable UI-facing facade for sync conflicts. It contains no DOM and no auth
@@ -157,7 +162,7 @@ function start(){
   const clearAccountCache=async()=>{
     try{if(hasUnsyncedChanges())return;await cache?.clearForLogout?.();}catch{}
   };
-  let busy=false,switching=false,activating=false,changingPassword=false,skipped=false;
+  let busy=false,switching=false,activating=false,changingPassword=false,registering=false,skipped=false;
   let claimEpoch=-1,lastPhone='';
   const upgradePanel=$('easy-login-upgrade'),claim=$('easy-login-claim'),upgradeProfile=$('easy-login-upgrade-profile');
   // Local mode is a deliberate choice, remembered per device until a real sign-in.
@@ -250,9 +255,11 @@ function start(){
       // read and sync the new scope immediately.
       try{openCache(account.user_id.toLowerCase());}catch{closeCache();}
       // Select the account's preserved training profile before the scope activates.
+      // A fresh phone account has no legacy alias: its default profile "我" lives
+      // under the account id itself.
       try{
-        if(typeof account.legacy_profile_id==='string'&&account.legacy_profile_id)
-          localStorage.setItem(window.EasyAccountScope.keyFor(account.user_id,storageRegistry.selectedTrainee),account.legacy_profile_id);
+        const pid=typeof account.legacy_profile_id==='string'&&account.legacy_profile_id?account.legacy_profile_id:account.user_id;
+        localStorage.setItem(window.EasyAccountScope.keyFor(account.user_id,storageRegistry.selectedTrainee),pid);
       }catch{}
       window.EasyAccountScope.setOwner(account.user_id);void scope;
       window.EasyAccountScope.setPhase('account');
@@ -317,14 +324,16 @@ function start(){
   const run=async(action)=>{try{await action();}catch(error){sayCard(friendly(error),true);}finally{render();}};
 
   function setFormBusy(on,label){
-    const submit=activating?ui.activateSubmit:ui.submit;
+    const submit=activating?ui.activateSubmit:registering?ui.registerSubmit:ui.submit;
     busy=on;
     // A server that cannot sign anyone in keeps the button disabled; 本机模式 is unaffected.
-    submit.disabled=on||(!activating&&Boolean(authProblem));
+    submit.disabled=on||(!activating&&!registering&&Boolean(authProblem));
     submit.dataset.state=on?'loading':'';
-    submit.textContent=on?(label||'处理中…'):(activating?'设置密码':(switching?'切换账户':'登录'));
+    submit.textContent=on?(label||'处理中…'):(activating?'设置密码':(registering?'注册并登录':(switching?'切换账户':'登录')));
     ui.phone.readOnly=on;ui.password.readOnly=on;ui.local.disabled=on;
     ui.newPassword.readOnly=on;ui.confirmPassword.readOnly=on;
+    ui.registerPhone.readOnly=on;ui.registerPassword.readOnly=on;ui.registerConfirm.readOnly=on;
+    ui.registerBack.disabled=on;ui.registerLink.disabled=on;
   }
   function openLogin(mode='login'){
     // Never stack the sign-in page on top of the settings dialog.
@@ -333,10 +342,13 @@ function start(){
     switching=mode==='switch';
     activating=false;
     changingPassword=false;
+    registering=false;
     upgradePanel.hidden=true;
     ui.title.textContent=mode==='upgrade'?'升级你的 Easy Pro 账户':'Easy Pro';
     ui.local.textContent=mode==='upgrade'?'暂时继续使用':'继续本机使用';
     ui.form.hidden=false;ui.activate.hidden=true;ui.activate.reset();
+    ui.registerForm.hidden=true;
+    ui.registerPhone.value='';ui.registerPassword.value='';ui.registerConfirm.value='';
     ui.password.value='';ui.password.type='password';ui.reveal.textContent='显示密码';ui.reveal.setAttribute('aria-pressed','false');
     setFormBusy(false);
     say(mode==='upgrade'?'保留已有训练记录，开启云端同步。':switching?'请输入目标账户的手机号与密码。':'');
@@ -351,15 +363,37 @@ function start(){
     void checkAuthConfig().then(problem=>{
       if(!problem||!loginDialog.open||busy)return;
       say(problem.message,true);
-      ui.submit.disabled=true;
+      setFormBusy(false);
     });
+  }
+  // Self-service registration: phone + self-chosen password, no SMS code. The account
+  // is created by the server flow, then the same credentials sign the person in.
+  function openRegister(){
+    const settings=$('easy-settings-dialog');
+    if(settings?.open)settings.close();
+    switching=false;
+    activating=false;
+    changingPassword=false;
+    registering=true;
+    upgradePanel.hidden=true;
+    ui.title.textContent='注册 Easy Pro 账户';
+    ui.form.hidden=true;ui.activate.hidden=true;ui.activate.reset();
+    ui.registerForm.hidden=false;
+    ui.registerPhone.value='';ui.registerPassword.value='';ui.registerConfirm.value='';
+    setFormBusy(false);
+    say('使用手机号和自设密码注册，无需短信验证码。');
+    if(!loginDialog.open){loginDialog.showModal();
+      const focused=document.activeElement;if(focused&&focused.matches?.('input,textarea'))focused.blur();
+    }
+    window.EasyViewport?.schedule();
   }
   function showActivation(change=false){
     activating=true;
     changingPassword=change;
+    registering=false;
     upgradePanel.hidden=true;
     if(change)ui.title.textContent='修改密码';
-    ui.form.hidden=true;ui.activate.hidden=false;
+    ui.form.hidden=true;ui.activate.hidden=false;ui.registerForm.hidden=true;
     ui.newPassword.value='';ui.confirmPassword.value='';
     setFormBusy(false);
     say('');
@@ -442,9 +476,30 @@ function start(){
     if(busy)return;
     if(authProblem){say(authProblem.message,true);return;}
     const phone=ui.phone.value.trim(),password=ui.password.value;
-    if(!phone){say('请输入手机号。',true);ui.phone.focus({preventScroll:true});return;}
+    if(!phone){say('请输入手机号或邮箱。',true);ui.phone.focus({preventScroll:true});return;}
     if(!password){say('请输入密码。',true);ui.password.focus({preventScroll:true});return;}
     void submitLogin(phone,password);
+  });
+  ui.registerLink.addEventListener('click',()=>{if(!busy)openRegister();});
+  ui.registerBack.addEventListener('click',()=>{if(!busy)openLogin('login');});
+  ui.registerForm.addEventListener('submit',event=>{
+    event.preventDefault();
+    if(busy)return;
+    if(authProblem){say(authProblem.message,true);return;}
+    const phone=ui.registerPhone.value.trim().replace(/[\s-]/g,'');
+    const password=ui.registerPassword.value,confirm=ui.registerConfirm.value;
+    if(!phone){say('请输入手机号。',true);ui.registerPhone.focus({preventScroll:true});return;}
+    if(!/^1[3-9]\d{9}$/.test(phone)){say('请输入 11 位中国大陆手机号。',true);ui.registerPhone.focus({preventScroll:true});return;}
+    try{validateNewPassword(password);}
+    catch(error){say(error.message,true);ui.registerPassword.focus({preventScroll:true});return;}
+    if(password!==confirm){say('两次输入的密码不一致。',true);ui.registerConfirm.focus({preventScroll:true});return;}
+    setFormBusy(true,'注册中…');
+    void (async()=>{
+      try{
+        await withTimeout(service.register('+86'+phone,password));
+        await submitLogin('+86'+phone,password);
+      }catch(error){setFormBusy(false);say(friendly(error),true);}
+    })();
   });
   ui.activate.addEventListener('submit',event=>{
     event.preventDefault();

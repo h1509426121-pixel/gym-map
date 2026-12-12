@@ -11,6 +11,7 @@ try{
   const routeFixture=route=>{
     const url=new URL(route.request().url());
     if(url.origin===`http://127.0.0.1:${PORT}`)return route.continue();
+    if(url.pathname.includes('/functions/v1/easy-phone-auth'))return route.fulfill({json:{ok:true,email:'p0@phone.easypro.local'}});
     if(url.pathname.includes('/auth/v1/token'))return route.fulfill({status:400,json:{error:'invalid_grant',error_description:'Invalid login credentials'}});
     if(url.pathname.includes('/rest/v1/rpc/'))return route.fulfill({status:401,json:{message:'no session'}});
     return route.abort();
@@ -55,11 +56,11 @@ try{
   }));
   check('flag on: brand mark, name, one-line promise and local entry are present',brand.logo&&brand.title==='Easy Pro'&&brand.tagline&&brand.local,JSON.stringify(brand));
   const loginGeometry=await on.locator('#easy-login-form').evaluate(form=>{
-    const tel=form.querySelector('input[type=tel]').getBoundingClientRect();
+    const phone=form.querySelector('#easy-login-phone').getBoundingClientRect();
     const password=form.querySelector('input[type=password]').getBoundingClientRect();
     const submit=form.querySelector('.easy-login-submit').getBoundingClientRect();
     const bounds=form.getBoundingClientRect();
-    return {stacked:tel.bottom<=password.top&&password.bottom<=submit.top,fullWidth:Math.abs(tel.width-password.width)<1&&Math.abs(password.width-submit.width)<1&&tel.left>=bounds.left-1&&submit.right<=bounds.right+1,minTarget:submit.height>=44};
+    return {stacked:phone.bottom<=password.top&&password.bottom<=submit.top,fullWidth:Math.abs(phone.width-password.width)<1&&Math.abs(password.width-submit.width)<1&&phone.left>=bounds.left-1&&submit.right<=bounds.right+1,minTarget:submit.height>=44};
   });
   check('flag on: phone, password and action are full-width, stacked and touch-sized',Object.values(loginGeometry).every(Boolean),JSON.stringify(loginGeometry));
 

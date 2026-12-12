@@ -1,0 +1,111 @@
+// The phone-auth handler the Edge Function runs: derivation determinism, enumaration
+// safety, idempotent registration and adapter isolation. No network is involved.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {normalizePhone,validatePhonePassword,derivePhoneEmail,createPhoneAuthHandler} from '../src/account/phone-auth.mjs';
+
+test('normalize mainland numbers and reject other identifiers',()=>{
+  assert.equal(normalizePhone(' +86 138-0013-8000 '),'+8613800138000');
+  assert.equal(normalizePhone('13800138000'),'+8613800138000');
+  for(const p of ['123','+1 5551234567','13800138000a',''])assert.throws(()=>normalizePhone(p));
+});
+
+test('password policy counts characters and bytes',()=>{
+  assert.equal(validatePhonePassword(' a long password '),' a long password ');
+  assert.throws(()=>validatePhonePassword('short'));
+  assert.throws(()=>validatePhonePassword(123));
+  assert.throws(()=>validatePhonePassword('密'.repeat(25)));
+});
+
+test('the derived address is deterministic per secret and phone',async()=>{
+  const a=await derivePhoneEmail('secret-one','+8613800138000');
+  const b=await derivePhoneEmail('secret-one','+8613800138000');
+  assert.equal(a,b);
+  assert.match(a,/^p[0-9a-f]{64}@phone\.easypro\.local$/);
+  assert.equal(await derivePhoneEmail('secret-one','+8613800138000','alt.example'),'p'+a.slice(1,a.indexOf('@'))+'@alt.example');
+  assert.notEqual(await derivePhoneEmail('secret-two','+8613800138000'),a);
+  assert.notEqual(await derivePhoneEmail('secret-one','+8613800138001'),a);
+});
+
+test('resolve answers the derived address without checking existence',async()=>{
+  const calls=[];
+  const handler=createPhoneAuthHandler({
+    deriveEmail:async phone=>'p-x@phone.easypro.local',
+    createUser:async()=>{calls.push('createUser');},
+    finalize:async()=>{calls.push('finalize');},
+  });
+  const result=await handler({body:{action:'resolve',phone:'13800138000',password:'ignored'}});
+  assert.deepEqual(result,{ok:true,status:200,email:'p-x@phone.easypro.local'});
+  assert.deepEqual(calls,[]);
+});
+
+test('register ignores caller-supplied roles, user ids and metadata',async()=>{
+  let seen=null;
+  const handler=createPhoneAuthHandler({
+    deriveEmail:async phone=>'p-'+phone.replace('+','')+'@phone.easypro.local',
+    createUser:async arg=>{seen=arg;},
+    finalize:async()=>{},
+  });
+  const result=await handler({body:{action:'register',phone:'13800138000',password:'a-long-enough-password',
+    role:'owner',user_id:'forged',app_metadata:{admin:true}}});
+  assert.equal(result.ok,true);
+  assert.deepEqual(seen,{email:'p-8613800138000@phone.easypro.local',phone:'+8613800138000',password:'a-long-enough-password'});
+});
+
+test('register rejects a weak password or bad phone before any adapter runs',async()=>{
+  const calls=[];
+  const handler=createPhoneAuthHandler({
+    deriveEmail:async()=>{calls.push('derive');return 'p-x@phone.easypro.local';},
+    createUser:async()=>{calls.push('createUser');},
+    finalize:async()=>{calls.push('finalize');},
+  });
+  const weak=await handler({body:{action:'register',phone:'13800138000',password:'short'}});
+  assert.equal(weak.ok,false);
+  assert.equal(weak.code,'WEAK_PASSWORD');
+  const badPhone=await handler({body:{action:'register',phone:'123',password:'a-long-enough-password'}});
+  assert.equal(badPhone.ok,false);
+  assert.equal(badPhone.code,'INVALID_REQUEST');
+  assert.deepEqual(calls,[]);
+});
+
+test('an already registered number answers exactly like a new one and re-runs finalize',async()=>{
+  const calls=[];
+  const handler=createPhoneAuthHandler({
+    deriveEmail:async phone=>'p-'+phone+'@phone.easypro.local',
+    createUser:async()=>{calls.push('createUser');const error=new Error('User already registered');throw error;},
+    finalize:async()=>{calls.push('finalize');},
+  });
+  const result=await handler({body:{action:'register',phone:'13800138000',password:'a-long-enough-password'}});
+  assert.deepEqual(result,{ok:true,status:200});
+  assert.deepEqual(calls,['createUser','finalize']);
+});
+
+test('a failed finalize is retryable and never reported as registered',async()=>{
+  const handler=createPhoneAuthHandler({
+    deriveEmail:async phone=>'p-'+phone+'@phone.easypro.local',
+    createUser:async()=>{},
+    finalize:async()=>{throw new Error('FINALIZE_FAILED');},
+  });
+  const result=await handler({body:{action:'register',phone:'13800138000',password:'a-long-enough-password'}});
+  assert.equal(result.ok,false);
+  assert.equal(result.status,502);
+  assert.equal(result.code,'FINALIZE_FAILED');
+});
+
+test('an unexpected identity failure is mapped and never leaks details',async()=>{
+  const handler=createPhoneAuthHandler({
+    deriveEmail:async phone=>'p-'+phone+'@phone.easypro.local',
+    createUser:async()=>{throw new Error('Database error reaching authentication schema');},
+    finalize:async()=>{},
+  });
+  const result=await handler({body:{action:'register',phone:'13800138000',password:'a-long-enough-password'}});
+  assert.equal(result.ok,false);
+  assert.equal(result.status,502);
+  assert.equal(result.code,'REGISTER_FAILED');
+});
+
+test('an unknown action is refused',async()=>{
+  const handler=createPhoneAuthHandler({deriveEmail:async()=>'',createUser:async()=>{},finalize:async()=>{}});
+  const result=await handler({body:{action:'admin',phone:'13800138000',password:'a-long-enough-password'}});
+  assert.deepEqual(result,{ok:false,status:400,code:'INVALID_REQUEST'});
+});
