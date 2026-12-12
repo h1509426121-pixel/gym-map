@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { recentSummary, progressHighlights, todayHealth, dataStatus, focusOf, recoveryBrief } from './easy-surface.js'
+import { recentSummary, progressHighlights, todayHealth, dataStatus, focusOf, recoveryBrief, weekPlan } from './easy-surface.js'
 
 // 2026-12-12 是周六。
 const TODAY = '2026-12-12'
@@ -192,5 +192,43 @@ describe('dataStatus', () => {
 
   it('is empty, not zero-filled with fake data, for a fresh copy', () => {
     expect(dataStatus({ workouts: [] })).toMatchObject({ sessions: 0, sets: 0, exercises: 0, lastDate: null, devices: 0, trash: 0, conflicts: 0 })
+  })
+})
+
+describe('weekPlan', () => {
+  const routines = [{ id: 'r1', name: '推' }, { id: 'r2', name: '拉' }]
+
+  it('says there is no plan instead of showing 0 / 0', () => {
+    expect(weekPlan({ workouts: [], routines: [], week: {} }, { today: TODAY })).toEqual({ planned: 0, done: 0, hasPlan: false, left: 0 })
+    expect(weekPlan({}, { today: TODAY })).toEqual({ planned: 0, done: 0, hasPlan: false, left: 0 })
+  })
+
+  it('counts planned weekdays and this week\'s finished workouts', () => {
+    // 2026-12-12 是周六，本周（周一起）是 12-07 … 12-13；周二排了「推」，周四排了「拉」。
+    const S2 = {
+      ...S,
+      routines,
+      week: { 2: ['r1'], 4: ['r2'] },
+      workouts: [workout('a', '2026-12-08', [entry(BENCH, [done(50, 5)])])],
+    }
+    expect(weekPlan(S2, { today: TODAY })).toEqual({ planned: 2, done: 1, hasPlan: true, left: 1 })
+  })
+
+  it('a weekday pointing at a routine that no longer exists is not a planned day', () => {
+    const S2 = { ...S, routines, week: { 2: ['gone'], 4: ['r2'] }, workouts: [] }
+    expect(weekPlan(S2, { today: TODAY })).toEqual({ planned: 1, done: 0, hasPlan: true, left: 1 })
+  })
+
+  it('never reports a negative remainder when more was trained than planned', () => {
+    const S2 = {
+      ...S,
+      routines,
+      week: { 2: ['r1'] },
+      workouts: [
+        workout('a', '2026-12-08', [entry(BENCH, [done(50, 5)])]),
+        workout('b', '2026-12-09', [entry(SQUAT, [done(80, 5)])]),
+      ],
+    }
+    expect(weekPlan(S2, { today: TODAY })).toEqual({ planned: 1, done: 2, hasPlan: true, left: 0 })
   })
 })
