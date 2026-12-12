@@ -935,11 +935,21 @@ export default function Stats() {
   </div>
 
   return <>
-    <div className="hdr"><SeasonDeco spot="stats-hdr" /><div><h1>{t('Stats')}</h1><div className="sub">{t('Progress & history')}</div></div>
-      <div className="row" style={{ gap: 8 }}>
-        <button className="iconbtn" onClick={reportSheet} aria-label={t('Performance report')} title={t('Performance report')}><Icon name="note" /></button>
-        <button className="iconbtn" data-tour="stats-history" onClick={() => nav('/history')} aria-label={t('History')}><Icon name="history" /></button>
-      </div></div>
+    <SeasonDeco spot="stats-hdr" />
+    <header className="ep-page-head">
+      {/* In Easy Pro this is a second-level page under 数据, so it gets the same back line. */}
+      <button type="button" className="ep-back" data-back="/data" onClick={() => nav('/data')}>‹ 数据</button>
+      <div className="ep-page-head-row">
+        <div>
+          <h1 className="ep-page-title">{t('Stats')}</h1>
+          <p className="ep-page-summary">{t('Progress & history')}</p>
+        </div>
+        <div className="ep-head-actions">
+          <button className="iconbtn" onClick={reportSheet} aria-label={t('Performance report')} title={t('Performance report')}><Icon name="note" /></button>
+          <button className="iconbtn" data-tour="stats-history" onClick={() => nav('/history')} aria-label={t('History')}><Icon name="history" /></button>
+        </div>
+      </div>
+    </header>
 
     {/* The page in four parts (redesign 1.4.5, P5), each with its own heading, and a sticky index
         that jumps to them and follows the scroll. It is still one page: every card is where a

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-const PAGES = ['Admin', 'History', 'CheckIn', 'Measurements', 'CoachSetup', 'Muscles', 'ProgressPhotos', 'StructuralBalance']
+const PAGES = ['Admin', 'CheckIn', 'CoachSetup', 'Muscles', 'ProgressPhotos', 'StructuralBalance']
 
 const titleAfterBack = name => {
   const src = readFileSync(fileURLToPath(new URL(`./${name}.jsx`, import.meta.url)), 'utf8')
@@ -22,6 +22,20 @@ describe('the title beside a page back button', () => {
       expect(head).toMatch(/<div style=\{\{ flex: 1, marginInlineStart: 12 \}\}>/)
       expect(head).not.toMatch(/marginLeft/)
       expect(head).not.toMatch(/<h1 style=\{\{[^}]*fontSize/)
+    })
+  }
+})
+
+// History and Measurements left the list above: with Stats, Plan and Library they now carry Easy
+// Pro's second-level head — one back line to the parent the three primary destinations offer, then
+// the title. The back line is what the edge swipe presses (lib/edge-swipe-back.js).
+describe("Easy Pro's second-level head", () => {
+  const EASY = { History: '/data', Stats: '/data', Measurements: '/data', Plan: '/training', Library: '/training' }
+  for (const [name, parent] of Object.entries(EASY)) {
+    it(`${name}: a back line to ${parent}, then the title`, () => {
+      const src = readFileSync(fileURLToPath(new URL(`./${name}.jsx`, import.meta.url)), 'utf8')
+      expect(src).toContain(`className="ep-back" data-back="${parent}"`)
+      expect(src).toMatch(/<h1 className="ep-page-title">/)
     })
   }
 })

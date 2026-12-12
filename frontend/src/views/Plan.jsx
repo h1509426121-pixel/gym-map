@@ -181,14 +181,20 @@ export default function Plan() {
   const progChip = programmeChip(S)
 
   return <div className="narrow plan">
-    <div className="hdr">
-      <SeasonDeco spot="header-bats" />
-      <div><h1>{t('Plan')}</h1><div className="sub">{mode === 'rotation' ? t('Your routines in a loop') : t('Your weekly routine')}</div></div>
-      <div className="hdr-actions">
-        {showCoach && <Button size="sm" variant="tinted" icon="sparkles" onClick={() => nav('/coach')}>{t('Coach')}</Button>}
-        <button className="iconbtn" data-tour="plan-menu" onClick={openMenu} aria-label={t('Plan options')} title={t('Plan options')}><Icon name="share" /></button>
+    <SeasonDeco spot="header-bats" />
+    <header className="ep-page-head">
+      <button type="button" className="ep-back" data-back="/training" onClick={() => nav('/training')}>‹ 训练</button>
+      <div className="ep-page-head-row">
+        <div>
+          <h1 className="ep-page-title">{t('Plan')}</h1>
+          <p className="ep-page-summary">{mode === 'rotation' ? t('Your routines in a loop') : t('Your weekly routine')}</p>
+        </div>
+        <div className="ep-head-actions">
+          {showCoach && <Button size="sm" variant="tinted" icon="sparkles" onClick={() => nav('/coach')}>{t('Coach')}</Button>}
+          <button className="iconbtn" data-tour="plan-menu" onClick={openMenu} aria-label={t('Plan options')} title={t('Plan options')}><Icon name="share" /></button>
+        </div>
       </div>
-    </div>
+    </header>
     <input ref={fileRef} type="file" accept="application/json,.json" onChange={pickFile} hidden />
     <Segmented className="plan-views" tour="plan-views" value={view} onChange={setView}
       options={[{ value: 'schedule', label: t('Schedule') }, { value: 'routines', label: t('Routines') }]} />

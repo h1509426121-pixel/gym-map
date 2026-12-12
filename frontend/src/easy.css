@@ -40,6 +40,8 @@
 .ep-page-head { margin: 4px 0 12px; }
 /* First-level pages: the title block on the left, the one settings entry on the right. */
 .ep-page-head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+/* A second-level page's own buttons (report, menu, gear) sit beside the title block and never squeeze it. */
+.ep-head-actions { flex: none; display: flex; align-items: center; gap: 4px; }
 .ep-gear {
   flex: none; display: grid; place-items: center;
   width: var(--ep-tap); height: var(--ep-tap); margin: -6px -8px 0 0;

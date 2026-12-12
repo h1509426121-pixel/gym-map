@@ -31,17 +31,18 @@ const appear = async find => {
   for (let i = 0; i < 500 && !get(); i++) await act(async () => { await new Promise(r => setTimeout(r, 10)) })
   return get()
 }
+const row = text => [...document.querySelectorAll('#app button, #app [role="button"]')].find(b => b.textContent.trim().startsWith(text))
 
 beforeEach(async () => {
   originalS = useStore.getState().S
   useStore.setState({ S: JSON.parse(JSON.stringify(DEF)) })
   localStorage.setItem('gym_guest', '1')
-  window.location.hash = '#/stats'
+  window.location.hash = '#/data'
   host = document.createElement('div'); document.body.appendChild(host); root = createRoot(host)
   scrolls = []
   window.scrollTo = vi.fn((x, y) => { scrolls.push([x, y]); Object.defineProperty(window, 'scrollY', { configurable: true, value: y }) })
   await act(async () => { root.render(<App />) })
-  await appear('#app .hdr button[aria-label="History"]')   // Stats loads on demand too
+  await appear(() => row('全部历史'))   // the data page, with the row that opens History
 })
 afterEach(() => {
   act(() => root.unmount())
@@ -51,26 +52,25 @@ afterEach(() => {
 })
 
 describe("a page's own back button", () => {
-  it('brings Stats back where it was scrolled, not at the top', async () => {
+  it('brings the data page back where it was scrolled, not at the top', async () => {
     await scrolledTo(900)
-    await tap(document.querySelector('#app .hdr button[aria-label="History"]'))
+    await tap(row('全部历史'))
     expect(window.location.hash).toBe('#/history')
     expect(scrolls.at(-1)).toEqual([0, 0])          // a page you open starts at the top
     await tap(await appear('#app [data-back]'))
-    expect(window.location.hash).toBe('#/stats')
+    expect(window.location.hash).toBe('#/data')
     expect(scrolls.at(-1)).toEqual([0, 900])
   })
 
-  it('takes Body measurements back to Stats, the screen it is opened from', async () => {
+  it('takes Body measurements back to the data page, the screen it is opened from', async () => {
     await go('#/measurements')
     const back = await appear('#app [data-back]')
-    expect(back.getAttribute('data-back')).toBe('/stats')
+    expect(back.getAttribute('data-back')).toBe('/data')
     await tap(back)
-    expect(window.location.hash).toBe('#/stats')
+    expect(window.location.hash).toBe('#/data')
   })
 
   it('a page opened at the top is remembered at the top, though no scroll event says so', async () => {
-    const row = text => [...document.querySelectorAll('#app button, #app [role="button"]')].find(b => b.textContent.trim().startsWith(text))
     await go('#/settings/workout')
     await scrolledTo(400)                                    // an earlier visit, left halfway down
     await go('#/settings')
