@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.14.31">
+  <meta name="easy-pro-version" content="3.14.32">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -25,7 +25,10 @@
     if(g.crypto&&typeof g.crypto.randomUUID!=='function'){g.crypto.randomUUID=function(){var b=new Uint8Array(16);g.crypto.getRandomValues(b);b[6]=b[6]&0x0f|0x40;b[8]=b[8]&0x3f|0x80;var h=[];for(var i=0;i<16;i++)h.push((b[i]+0x100).toString(16).slice(1));return h.slice(0,4).join('')+'-'+h.slice(4,6).join('')+'-'+h.slice(6,8).join('')+'-'+h.slice(8,10).join('')+'-'+h.slice(10,16).join('');};}
   })();
   </script>
-  <script>try{document.documentElement.dataset.theme=localStorage.getItem("easy-pro-theme")||"light"}catch{document.documentElement.dataset.theme="light"}</script>
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("easy-pro-theme")||"light"}catch{document.documentElement.dataset.theme="light"}
+  // 状态栏主题色必须跟随主题：固定写浅色时，深色模式下系统顶栏与页面会割裂。
+  // 首帧之前就同步一次，之后由 app-settings.js 在切换主题和系统主题变化时再同步。
+  (function(){try{var m=document.querySelector('meta[name="theme-color"]');if(!m)return;var t=document.documentElement.dataset.theme;var dark=t==='dark'||(t==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);m.setAttribute('content',dark?'#000000':'#f2f2f7');}catch{}})();</script>
   <script>
   // Independent early watchdog: business scripts must acknowledge successful initialization.
   // The timer starts only after the document is parsed, so a slow download is never read as a failed start.
@@ -1807,7 +1810,8 @@ html,body,.app,.header,.app>.view-switch{background:var(--bg-canvas)}
 .journal-quiet,.journal select,.journal input:not([type=checkbox]):not([type=radio]),.journal textarea{border-radius:var(--ep-control-radius)}
 .journal-primary,.primary-button{border-radius:var(--ep-action-radius);min-height:var(--ep-primary-tap)}
 button:disabled{opacity:.55;cursor:default;filter:none}
-.app>.view-switch{border-top:1px solid var(--ep-list-line);gap:4px;padding-top:4px}
+/* The bar's surface belongs to design-system.css (concatenated last). No border here: a second
+   owner is how the grey line above the bar came back. */
 .app>.view-switch button{;min-height:48px;gap:3px}
 @media(max-width:360px){:root{--ep-page-gutter:12px}.easy-title-row{min-height:60px}.plan-move-row .plan-move-tile{column-gap:5px}.ep-move-secondary{gap:4px}}
 @media(min-width:720px){.app{padding-inline:calc(24px + var(--safe-left)) calc(24px + var(--safe-right))}}
@@ -1828,7 +1832,9 @@ button:active:not(:disabled){transform:scale(.98)}
 .ep-person-identity{display:flex;align-items:center;gap:10px;min-width:0;overflow-wrap:anywhere}.ep-profile-avatar{display:grid;place-items:center;min-width:40px;height:40px;background:var(--accent-soft);color:var(--accent-link);border-radius:50%;font-size:var(--ep-role-body-size)}
 .journal-profile-row{padding:8px 0;gap:8px;border-bottom:1px solid var(--border-subtle);flex-wrap:wrap}.ep-person-actions>summary{min-width:44px;justify-content:center;font-size:var(--ep-role-metric-input-size)}.ep-person-actions>summary::after,.ep-food-menu>summary::after{display:none;content:none}.ep-person-actions[open] .journal-actions{display:grid;gap:4px}.ep-delete-action{color:var(--color-danger)!important}
 #journal-inactive-profiles{border-top:1px solid var(--border-strong);margin-block:8px}.journal-picker::backdrop,.easy-app-settings::backdrop{background:var(--overlay)}
-#journal-profile-template[hidden],#easy-theme[hidden]{display:none!important}.easy-pref-row:has(.ep-choice-group){grid-template-columns:1fr}.easy-pref-row:has(#easy-haptic){grid-template-columns:1fr auto}#easy-haptic,#easy-delight{appearance:none;position:relative;width:42px;height:26px;min-height:26px;border:1px solid var(--control-border);border-radius:20px;background:var(--soft);margin:0;cursor:pointer}#easy-haptic:checked,#easy-delight:checked{background:var(--accent-primary);border-color:var(--accent-primary)}#easy-haptic::after,#easy-delight::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--ink)}#easy-haptic:checked::after,#easy-delight:checked::after{left:19px;background:var(--accent-on-primary)}#easy-haptic:disabled{opacity:.5}
+#journal-profile-template[hidden],#easy-theme[hidden]{display:none!important}.easy-pref-row:has(.ep-choice-group){grid-template-columns:1fr}/* Switch rows are one component: same columns, same height, same box. border-top:0 keeps the
+   second row from growing 1px taller than the first (.ep-list>*+* adds a divider to every row but the first). */
+.easy-pref-row.ep-switch-row{grid-template-columns:minmax(0,1fr) auto;align-items:center;min-height:var(--ep-tap);border-top:0}.ep-switch-row label{display:flex;align-items:center;min-height:var(--ep-tap);cursor:pointer}#easy-haptic,#easy-delight{appearance:none;position:relative;width:42px;height:26px;min-height:26px;border:1px solid var(--control-border);border-radius:20px;background:var(--soft);margin:0;cursor:pointer}#easy-haptic:checked,#easy-delight:checked{background:var(--accent-primary);border-color:var(--accent-primary)}#easy-haptic::after,#easy-delight::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--ink)}#easy-haptic:checked::after,#easy-delight:checked::after{left:19px;background:var(--accent-on-primary)}#easy-haptic:disabled{opacity:.5}
 /* The segmented pill was never enabled; its classes and helper are gone. */
 .ep-plan-check{color:var(--color-success)}
 .ep-plan-check{font-size:var(--ep-role-meta-size);white-space:nowrap;font-weight:var(--ep-weight-role-section)}.ep-plan-count{font-size:var(--ep-role-meta-size);color:var(--muted);display:block} .plan-move-item[data-complete=true]{grid-template-columns:minmax(0,1fr) auto}.plan-move-item[data-complete=true] .plan-move-btns{grid-column:1/-1;justify-content:flex-end}.plan-move-item .plan-move-info{min-width:0}.plan-move-btns{flex-wrap:wrap}.plan-record-action{min-height:44px}
@@ -2032,8 +2038,8 @@ dialog[open].easy-app-settings{--ep-dialog-limit:760px}
 .ep-delight-layer{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:30;contain:strict}
 .ep-delight-ring{position:absolute;pointer-events:none;will-change:transform,opacity;width:20px;height:20px;border:1.5px solid var(--color-success);border-radius:50%}
 .ep-delight-layer[data-kind=record] .ep-delight-ring{border-color:#b58a36}
-.easy-pref-row.ep-delight-pref{grid-template-columns:minmax(0,1fr) auto;min-height:var(--ep-tap)}
-.ep-delight-pref label{display:flex;align-items:center;min-height:var(--ep-tap);cursor:pointer}
+/* Switch rows share one explicit component class (.ep-switch-row in shared-components.css);
+   a per-row exception here is how the two preference rows came to differ in height. */
 @media(prefers-reduced-motion:reduce){.ep-delight-layer{display:none!important}}
 
 /* Contextual map: muted points remain interactive; outlines are not occupancy indicators. */
@@ -2268,7 +2274,9 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
 .ep-form input,.ep-form textarea,.ep-form select{min-height:var(--ep-tap,44px)}
 .ep-field{display:grid;gap:4px;min-width:0}
 .ep-field label{color:var(--muted);font-size:var(--ep-role-label-size);font-weight:var(--ep-weight-role-label);line-height:var(--ep-leading-role-label);letter-spacing:var(--ep-tracking-normal)}
-.ep-form-submit{justify-self:start;min-height:var(--ep-tap)}
+/* A form's only submit is that form's primary action: it spans the form like every other field,
+   so it never reads as a stray blue tag beside the input. */
+.ep-form-submit{justify-self:stretch;width:100%;min-height:var(--ep-tap)}
 .ep-settings-footnote{margin:var(--ep-gap-lg) 0 4px;text-align:center;color:var(--muted);font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-meta);line-height:var(--ep-leading-role-meta);letter-spacing:var(--ep-tracking-normal)}
 .ep-list .easy-pref-row{padding:10px 12px;border-bottom:0}
 .ep-field-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(104px,42%);gap:12px;align-items:center;padding:10px 12px;min-width:0}
@@ -2569,7 +2577,12 @@ button { display: inline-block; width: auto; }
   --f7-modal-backdrop-color: var(--overlay);
 }
 
-/* ---------- 3. Bottom tab bar (classic iOS) ---------- */
+/* ---------- 3. Bottom tab bar (classic iOS) ----------
+ * Single owner of the bar's surface. It is one continuous surface with the page: no top
+ * border, no second divider. Earlier files used to re-declare this bar (shared-components.css
+ * set a border-top, feature-layout.css cancelled it); because this file is concatenated last
+ * its border won, and a grey line sat right above the bar on every page. Keep the surface,
+ * drop the line, and leave geometry to the tokens below. */
 .app > .view-switch {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2581,7 +2594,6 @@ button { display: inline-block; width: auto; }
   margin: 0 calc(50% - 50vw) calc(-1 * env(safe-area-inset-bottom, 0px));
   padding: 5px max(var(--ep-page-gutter), 8px) calc(5px + env(safe-area-inset-bottom, 0px));
   border: 0;
-  border-top: 1px solid var(--border-subtle);
   border-radius: 0;
   background: color-mix(in srgb, var(--surface) 88%, transparent);
   -webkit-backdrop-filter: saturate(180%) blur(18px);
@@ -2877,9 +2889,13 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
 
 /* Dialogs open with one short fade. The entry never moves the box: a fullscreen
    dialog must stay inside the viewport at every frame of the animation. Closing
-   stays instant because the native dialog API has no transition hook. */
+   stays instant because the native dialog API has no transition hook.
+   Settings is a tool panel opened many times a day: it appears stable and at once,
+   so it does not inherit the shared fade (a fade on a full-screen panel reads as a
+   reload, and any concurrent layout change shows up as a flash). */
 @media (prefers-reduced-motion: no-preference) {
   dialog[open] { animation: ep-dialog-enter var(--ep-duration-sheet, 300ms) var(--ep-ease-enter, cubic-bezier(.32,.72,0,1)) both; }
+  #easy-settings-dialog[open] { animation: none; }
 }
 @keyframes ep-dialog-enter {
   from { opacity: 0; }
@@ -3697,8 +3713,8 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       <section class="ep-group">
         <h3 class="ep-group-label">交互反馈</h3>
         <div class="ep-list">
-          <div class="easy-pref-row"><label for="easy-haptic">触觉反馈</label><input id="easy-haptic" type="checkbox" role="switch" aria-label="记录成功时轻震"></div>
-          <div class="easy-pref-row ep-delight-pref"><label for="easy-delight">庆祝动效</label><input id="easy-delight" type="checkbox" role="switch" checked aria-label="庆祝动效"></div>
+          <div class="easy-pref-row ep-switch-row"><label for="easy-haptic">触觉反馈</label><input id="easy-haptic" type="checkbox" role="switch" aria-label="记录成功时轻震"></div>
+          <div class="easy-pref-row ep-switch-row"><label for="easy-delight">庆祝动效</label><input id="easy-delight" type="checkbox" role="switch" checked aria-label="庆祝动效"></div>
         </div>
         <p class="ep-group-note" id="easy-haptic-note" hidden></p>
         <p class="ep-group-note">关闭后不影响训练记录的保存与结果提示，并遵循系统“减少动态效果”设置。</p>
@@ -13597,13 +13613,24 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
   // One transition for taps and swipes. The duration token is read once, so a committed switch never
   // forces a synchronous style or layout pass while the page animation is starting.
   const NAV_SHIFT=28,NAV_SHIFT_MAX=240;
-  let navigationMs=0;
+  // 今日 ↔ 周计划 are two views inside the training area, not two primary destinations: the same
+  // whole-page travel and fade reads as jumping to another module. They keep a short horizontal
+  // continuity (smaller shift, no fade, shorter duration) and stay on the same gesture path.
+  const INNER_SHIFT=10;
+  let navigationMs=0,innerMs=0;
   function navigationDuration(){
     if(!navigationMs){
       const raw=getComputedStyle(document.documentElement).getPropertyValue('--ep-navigation').trim();
       navigationMs=/^\d+(?:\.\d+)?ms$/.test(raw)?parseFloat(raw):240;
     }
     return navigationMs;
+  }
+  function innerDuration(){
+    if(!innerMs){
+      const raw=getComputedStyle(document.documentElement).getPropertyValue('--ep-normal').trim();
+      innerMs=/^\d+(?:\.\d+)?ms$/.test(raw)?parseFloat(raw):160;
+    }
+    return innerMs;
   }
   // One entry animation that starts from the offset the surface already shows. The release of a drag
   // keeps the dragged position, so the new pane continues the same movement instead of jumping to the
@@ -13613,20 +13640,22 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
   // long layout pass cannot land its first frame in mid-animation.
   const heading=document.querySelector('.easy-page-heading');
   let slideToken=0;
-  function slide(from,isTap){
+  function slide(from,isTap,inner){
     if(!from||!window.EasyInteraction||window.EasyInteraction.reduced?.())return;
     const token=++slideToken;
     const targets=[journal,heading].filter(Boolean);
-    const start=isTap?{transform:'translateX('+from+'px)',opacity:.6}:{transform:'translateX('+from+'px)'};
-    const end=isTap?{transform:'none',opacity:1}:{transform:'none'};
+    // Only a real page change fades in; an inner switch of the training area stays opaque.
+    const fade=isTap&&!inner;
+    const start=fade?{transform:'translateX('+from+'px)',opacity:.6}:{transform:'translateX('+from+'px)'};
+    const end=fade?{transform:'none',opacity:1}:{transform:'none'};
     // The page change animates on the compositor: promote the two moving surfaces for the
     // transition only, so a large page does not repaint on every frame of the slide.
-    for(const el of targets){el.style.willChange='transform,opacity';el.style.transform=start.transform;if(isTap)el.style.opacity=start.opacity;}
+    for(const el of targets){el.style.willChange='transform,opacity';el.style.transform=start.transform;if(fade)el.style.opacity=start.opacity;}
     const settle=()=>{if(token===slideToken)for(const el of targets){el.style.transform='';el.style.opacity='';el.style.willChange='';}};
     requestAnimationFrame(()=>{
       if(token!==slideToken)return;
       let last=null;
-      for(const el of targets)last=window.EasyInteraction.animate(el,[start,end],navigationDuration());
+      for(const el of targets)last=window.EasyInteraction.animate(el,[start,end],inner?innerDuration():navigationDuration());
       if(last?.finished)last.finished.then(settle,settle);else settle();
     });
   }
@@ -13640,7 +13669,10 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     const after=pageIndex();
     if(committing||after<0||after===before)return;
     const isTap=from===undefined;
-    slide(from??(after>before?NAV_SHIFT:-NAV_SHIFT),isTap);
+    // 今日（1）↔ 周计划（2）stay inside the training area.
+    const inner=before>=0&&Math.min(before,after)===1&&Math.max(before,after)===2;
+    const shift=inner?INNER_SHIFT:NAV_SHIFT;
+    slide(from??(after>before?shift:-shift),isTap,inner);
   }
   // The drag distance of the gesture that just committed, so the release continues the same single movement.
   let drag=null;
@@ -13925,7 +13957,13 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
   $('easy-settings-people-manage').addEventListener('click',()=>{$('journal-manage-profiles')?.click();});
   $('easy-settings-device-open').addEventListener('click',()=>{dialog.close();$('view-data')?.click();if(window.GymJournal?.openDeviceMeasurements())requestAnimationFrame(()=>requestAnimationFrame(()=>{const panel=$('measure-device-panel'),scroll=$('journal-scroll');if(panel&&!panel.hidden&&scroll)window.EasyViewport.reveal(panel,scroll,'start');}));});
   $('easy-close-settings').addEventListener('click',()=>dialog.close());
-  const theme=$('easy-theme');theme.value=document.documentElement.dataset.theme||'light';theme.addEventListener('change',()=>{document.documentElement.dataset.theme=theme.value;try{localStorage.setItem('easy-pro-theme',theme.value);}catch{}});
+  // 浏览器与 Android 壳的状态栏颜色取自 theme-color：切换主题、系统主题变化时都要同步，
+  // 否则深色模式下顶栏仍是浅色，与页面割裂。
+  const themeColorMeta=document.querySelector('meta[name="theme-color"]');
+  const syncThemeColor=()=>{if(!themeColorMeta)return;const mode=document.documentElement.dataset.theme||'light';const dark=mode==='dark'||(mode==='system'&&window.matchMedia?.('(prefers-color-scheme: dark)').matches);const next=dark?'#000000':'#f2f2f7';if(themeColorMeta.getAttribute('content')!==next)themeColorMeta.setAttribute('content',next);};
+  window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change',syncThemeColor);
+  syncThemeColor();
+  const theme=$('easy-theme');theme.value=document.documentElement.dataset.theme||'light';theme.addEventListener('change',()=>{document.documentElement.dataset.theme=theme.value;try{localStorage.setItem('easy-pro-theme',theme.value);}catch{}syncThemeColor();});
 
   window.EasyInteraction.choices(theme);
   const haptic=$('easy-haptic');haptic.checked=true;try{haptic.checked=localStorage.getItem('easy-pro-haptic')!=='off';}catch{}if(typeof navigator.vibrate!=='function'){haptic.disabled=true;$('easy-haptic-note').hidden=false;$('easy-haptic-note').textContent='当前设备不支持震动';}haptic.addEventListener('change',()=>{try{localStorage.setItem('easy-pro-haptic',haptic.checked?'on':'off');}catch{}});
