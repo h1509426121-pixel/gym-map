@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.14.30">
+  <meta name="easy-pro-version" content="3.14.31">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -103,7 +103,7 @@ window.EasyPresentation=(()=>{
  function dayState({rest=false,actions=0,sets=0,sports=0}={}){
    if(actions||sets||sports)return {kind:'recorded',title:'今日已记录',detail:[actions?actions+' 个动作':'',sets?sets+' 组':'',sports?sports+' 项其他运动':''].filter(Boolean).join(' · ')};
    // The sub-line carries the tone; the title stays a factual state label.
-   return rest?{kind:'rest',title:'今日休息',detail:'今天合法躺平，肌肉是歇出来的'}:{kind:'free',title:'今日无计划',detail:'没排计划，想练就练，想歇就歇'};
+   return rest?{kind:'rest',title:'今日休息',detail:'今天没有固定训练安排，按状态选择训练或休息'}:{kind:'free',title:'今日无计划',detail:'没排计划，想练就练，想歇就歇'};
  }
  function state(node,model){const el=node('div','ep-state');el.dataset.state=model.kind;el.append(node('h2','ep-state-title',model.title));if(model.detail)el.append(node('p','ep-state-detail journal-history-meta',model.detail));return el;}
  // A day without a plan is one quiet status line, never a card that fills the screen.

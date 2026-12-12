@@ -150,8 +150,40 @@
       controls['open-picker'].disabled = !writable;
       renderPlanBanner();
       renderDaySports();
+      // 账户数据还在确认时（离线启动、首次登录、同步未完成），读到的训练数据是空的：
+      // 这时不能说「请先添加训练人」，否则用户会以为历史被清空。
+      const scope=window.EasyAccountScope;
+      const verifying=Boolean(scope?.enabled&&scope?.locked);
       controls['empty-log'].hidden = writable;
-      controls['empty-log'].textContent = storageReadable?'请先添加训练人。':'本机数据读取失败，已暂停记录，请检查备份与诊断。';
+      controls['empty-log'].textContent = !storageReadable
+        ? '本机数据读取失败，已暂停记录，请检查备份与诊断。'
+        : verifying
+          ? '正在确认账户数据，记录暂时不可用；历史记录没有被清除。如果长时间没有恢复，请检查网络后重试。'
+          : '请先添加训练人。';
+      // 锁定时给一个安全的重试入口：此时没有可写内容，重新加载只会重新确认账户。
+      let retry=controls['empty-retry'];
+      if(verifying&&!writable&&storageReadable){
+        if(!retry){
+          retry=document.createElement('button');
+          retry.type='button';retry.className='journal-quiet';retry.textContent='重试';
+          retry.addEventListener('click',()=>location.reload());
+          controls['empty-log'].insertAdjacentElement('afterend',retry);
+          controls['empty-retry']=retry;
+        }
+        retry.hidden=false;
+      }else if(retry)retry.hidden=true;
+      // 真的一个训练人都没有时，空态直接给入口：以前只有一行文字，用户得先找到头像菜单。
+      let add=controls['empty-add'];
+      if(!writable&&storageReadable&&!verifying&&!person()){
+        if(!add){
+          add=document.createElement('button');
+          add.type='button';add.className='journal-quiet';add.textContent='添加训练人';
+          add.addEventListener('click',()=>{const avatar=document.getElementById('easy-person-avatar');if(avatar)avatar.click();else document.getElementById('journal-manage-profiles')?.click();});
+          controls['empty-log'].insertAdjacentElement('afterend',add);
+          controls['empty-add']=add;
+        }
+        add.hidden=false;
+      }else if(add)add.hidden=true;
       controls.entry.hidden = !item || !writable;
       controls['set-form'].hidden = !item || !writable;
       updateDock();
@@ -184,7 +216,17 @@
       element.dataset.recording=String(Boolean(item&&writable));
       controls['edit-label'].hidden = !selectedSet;
       controls['edit-label'].textContent = selectedSet ? `正在编辑第 ${active.findIndex(set => set.id === selectedSet.id) + 1} 组` : '';
-      controls.undo.hidden = Boolean(selectedSet)||!lastSaved || !todaySets().some(set => set.id === lastSaved.id && set.updatedAt === lastSaved.updatedAt);
+      // 撤销的是「最近一次保存的那一组」，切换动作后它可能属于上一个动作——
+      // 按钮上直接写清是哪个动作的第几组，避免在 B 的页面上撤掉 A 的组。
+      const undoable=!selectedSet&&lastSaved&&todaySets().some(set=>set.id===lastSaved.id&&set.updatedAt===lastSaved.updatedAt)?lastSaved:null;
+      controls.undo.hidden = !undoable;
+      if(undoable){
+        const owner=movement(undoable.movementId);
+        const order=todaySets().filter(set=>set.movementId===undoable.movementId).findIndex(set=>set.id===undoable.id)+1;
+        const label=`撤销${owner?.name?' '+owner.name:''}第 ${order} 组`;
+        controls.undo.textContent=label;
+        controls.undo.setAttribute('aria-label',label);
+      }
       updateSaveLabel();
       renderLast();
 

@@ -108,10 +108,18 @@
     const item=muscle(state.selected),cfg=config[state.selected];
     $('easy-recovery-detail-name').textContent=cfg?.name||'选择肌群';
     // The engine's own estimate stays the only source; an unknown muscle never shows a time.
+    // The model reads sets, reps and time only — no heart rate, no sleep — so a single exact
+    // hour reads as more precise than the evidence is. Show a range and say what it is based on.
     const hours=Number.isFinite(item?.hoursTo85)?item.hoursTo85:0;
-    $('easy-recovery-detail-status').textContent=item?.recovery==null?'还没有能识别的近期训练刺激':stateLabel(item)+(hours>0?' · 预计约 '+hours+' 小时后恢复（估算）':'');
+    const rangeText=h=>{
+      if(!(h>0))return '';
+      if(h<=2)return `预计 ${Math.max(1,Math.round(h))} 小时内恢复`;
+      const lo=Math.max(1,Math.round(h*0.8)),hi=Math.round(h*1.25);
+      return lo===hi?`预计约 ${lo} 小时后恢复`:`预计约 ${lo}–${hi} 小时后恢复`;
+    };
+    $('easy-recovery-detail-status').textContent=item?.recovery==null?'还没有能识别的近期训练刺激':stateLabel(item)+(hours>0?' · '+rangeText(hours)+'（估算）':'');
     const history=item?.stimulusHistory||[];
-    $('easy-recovery-detail-meta').textContent=history.length?'近期训练刺激 · 近 10 天':'没有可识别的近期训练刺激，这不代表已经恢复。';
+    $('easy-recovery-detail-meta').textContent=(history.length?'近期训练刺激 · 近 10 天':'没有可识别的近期训练刺激，这不代表已经恢复。')+'。恢复时间按训练组数与时间估算，未使用心率或睡眠；实际酸痛与动作质量优先。';
     stimulusList.replaceChildren();stimulusList.hidden=!history.length;
     for(const source of history){
       const row=document.createElement('div');row.className='easy-recovery-stimulus';
@@ -163,7 +171,9 @@
       refresh();feedback.textContent='当前肌群没有可校准的近期记录。';return;
     }
     const recent=window.GymJournal.recoveryCalibrations().find(x=>x.muscleId===state.selected&&x.type===type&&Date.now()-x.timestamp<12*3600000&&x.timestamp>(muscle(state.selected)?.lastWorkout?.timestamp||0));
-    if(recent){feedback.textContent='本次体感已记录。';return;}
+    // 一小时内同样的反馈只记一条：这里必须说清楚这次没有写入、估算不会变，
+    // 否则用户看到「已记录」而状态没动，会以为反馈被吞掉或估算坏了。
+    if(recent){feedback.textContent='一小时内已经记录过同样的反馈，这次没有重复写入，恢复估算保持不变。';return;}
     const saved=window.GymJournal.saveRecoveryCalibration(state.selected,type);
     if(saved){
       refresh();
