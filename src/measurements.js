@@ -202,6 +202,17 @@
       const localDay = [local.getFullYear(), String(local.getMonth() + 1).padStart(2, '0'), String(local.getDate()).padStart(2, '0')].join('-');
       return localDay === match[1] ? label : label + ' · 本机时区显示为 ' + dateLabel(localDay);
     }
+    function healthOverviewTimeLabel(value) {
+      if (!value) return '还没有记录';
+      if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return dateLabel(value);
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return healthRecordedTimeLabel(value);
+      try {
+        return new Intl.DateTimeFormat('zh-CN', {
+          month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hourCycle:'h23',
+        }).format(date) + '（本地时间）';
+      } catch { return healthRecordedTimeLabel(value); }
+    }
     const healthSourceLabels = { xiaomi_scale: '小米体脂秤', xiaomi_band: '小米手环', mi_fitness_cloud: '小米运动健康' };
     function healthProvenanceText(body, daily) {
       const source = body?.source ?? daily?.source ?? null;
@@ -1102,28 +1113,45 @@
       try{if(profileId)manual=read().filter(row=>row.profileId===profileId&&GymRecordCore.validDate(row.day));}catch{}
       const latest=GymRecordCore.latestBodyMetrics(manual,device,profileId,localDate);
       bodyBox.replaceChildren();sleepBox.replaceChildren();
-      const metric=(box,label,value,source,when)=>{
+      const metric=(box,label,value)=>{
         const item=node('div','ep-data-metric');
         item.append(node('span','journal-history-meta',label),node('strong',null,value));
-        if(source){
-          // Date and source are two deliberate lines; no dangling separator at a wrap point.
-          const meta=node('small','journal-history-meta ep-data-meta');
-          if(when)meta.append(node('span','ep-nowrap',when));
-          meta.append(node('span','ep-nowrap',source));
-          item.append(meta);
-        }
         box.append(item);
       };
       const bodyFields=[...fields,{key:'muscleMass',label:'肌肉量',unit:'kg'},{key:'fatMass',label:'脂肪量',unit:'kg'}];
+      const batches=new Map(),unrecorded=[];
       for(const {key,label,unit,group} of bodyFields){
         const hit=latest[key];
-        if(!hit&&group!=='body')continue;
-        // Source and date stay whole; the separator is the only wrap point.
-        const source=hit?.source==='device'
-          ? (hit.deviceSource ? (healthSourceLabels[hit.deviceSource] ?? hit.deviceSource) : '设备（来源未知）')
-          : hit?'手动记录':'';
-        const when=hit?.source==='device'?healthRecordedTimeLabel(hit.measuredAt):hit?dateLabel(hit.day):'';
-        metric(bodyBox,label,hit?window.EasyPresentation.quantity(hit.value,unit):'未记录',source,when);
+        if(!hit){if(group==='body')unrecorded.push({key,label,unit});continue;}
+        // A batch is exact provenance, not merely the same calendar day. Device
+        // fields share a group only when the measured instant/source/device match;
+        // manual fields share a group only when they came from the same profile day.
+        const batchKey=hit.source==='device'
+          ? JSON.stringify(['device',hit.measuredAt,hit.deviceSource,hit.deviceIdentity,hit.sourceRecordId,hit.recordedTimezone])
+          : JSON.stringify(['manual',hit.day]);
+        if(!batches.has(batchKey))batches.set(batchKey,{hit,source:hit.source==='device'
+          ? (hit.deviceSource?(healthSourceLabels[hit.deviceSource]??hit.deviceSource):'设备来源未知')
+          : '手动记录',entries:[]});
+        batches.get(batchKey).entries.push({key,label,unit,hit});
+      }
+      const orderedBatches=[...batches.values()].sort((a,b)=>{
+        const time=hit=>Date.parse(hit.source==='device'?hit.measuredAt:hit.day)||0;
+        return time(b.hit)-time(a.hit);
+      });
+      for(const batch of orderedBatches){
+        const section=node('div','ep-data-batch');
+        const meta=node('small','journal-history-meta ep-data-batch-meta');
+        meta.append(node('span',null,batch.hit.source==='device'?healthOverviewTimeLabel(batch.hit.measuredAt):dateLabel(batch.hit.day)));
+        meta.append(node('span',null,batch.source));
+        section.append(meta);
+        const grid=node('div','ep-data-batch-grid');
+        for(const entry of batch.entries)metric(grid,entry.label,window.EasyPresentation.quantity(entry.hit.value,entry.unit));
+        section.append(grid);bodyBox.append(section);
+      }
+      if(unrecorded.length){
+        const section=node('div','ep-data-batch'),grid=node('div','ep-data-batch-grid');
+        for(const entry of unrecorded)metric(grid,entry.label,'未记录');
+        section.append(grid);bodyBox.append(section);
       }
       const weightSource=latest.weight?.source;
       drawOverviewTrend(weightSource==='manual'?manual:weightSource==='device'?device:[],weightSource);

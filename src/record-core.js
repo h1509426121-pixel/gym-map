@@ -272,7 +272,9 @@
         const previous=latest[key];
         if(value!==null&&(!previous||day>previous.day||
           (day===previous.day&&previous.source==='device'&&time>Date.parse(previous.measuredAt))))
-          latest[key]={value,day,source:'device',measuredAt,deviceSource:record.source??null,deviceId:record.device??null};
+          latest[key]={value,day,source:'device',measuredAt,deviceSource:record.source??null,
+            deviceId:record.device??null,device:record.device??null,deviceIdentity:record.deviceId??record.device??null,
+            sourceRecordId:record.sourceRecordId??null,recordedTimezone:record.recordedTimezone??null};
       }
     }
     return latest;
