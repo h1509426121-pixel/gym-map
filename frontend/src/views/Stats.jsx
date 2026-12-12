@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { scrollToTop } from '../lib/scroll-top.js'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { countedS } from '../lib/counted-log.js'
 import { dayPhotosOf, serverTakesDayPhotos } from '../lib/day-photos.js'
@@ -587,6 +587,9 @@ export function StatsIndex({ sections }) {
 
 export default function Stats() {
   const nav = useNavigate()
+  const loc = useLocation()
+  const fromData = new URLSearchParams(loc.search).get('from') === 'data'
+  const secondaryPath = path => fromData ? `${path}?from=data` : path
   // Exercises kept out of progression are kept out of the statistics too (lib/counted-log.js).
   // What only says you trained that day, the Activity heatmap by time and Recent workouts, reads
   // the log as it is, like History and the calendar: a workout kept out of progression was still
@@ -916,7 +919,7 @@ export default function Stats() {
   const linkRows = [
     keep('measurements') && bodyOn && <Row key="m" title={t('Body measurements')} accessory="chevron" tour="stats-measure" className="stats-link"
       value={(S.measurements || []).length ? fmtDate(S.measurements[S.measurements.length - 1].d, true) : null}
-      onClick={() => nav('/measurements')} />,
+      onClick={() => nav(secondaryPath('/measurements'))} />,
     // Also before the first workout wherever a photo can be filed under a day: else the gallery,
     // and its camera, could not be reached to add the very first one.
     keep('photos') && bodyOn && (workouts.length > 0 || dayPhotosOf(S).length > 0 || serverTakesDayPhotos(photoUser, photoConfig)) && <Row key="p" title={t('Progress photos')} accessory="chevron" className="stats-link" onClick={() => nav('/progress-photos')} />,
@@ -937,8 +940,9 @@ export default function Stats() {
   return <>
     <div className="hdr"><SeasonDeco spot="stats-hdr" /><div><h1>{t('Stats')}</h1><div className="sub">{t('Progress & history')}</div></div>
       <div className="row" style={{ gap: 8 }}>
+        {fromData && <button className="iconbtn" data-back="/data" onClick={() => nav('/data')} aria-label="数据"><Icon name="chevronLeft" /></button>}
         <button className="iconbtn" onClick={reportSheet} aria-label={t('Performance report')} title={t('Performance report')}><Icon name="note" /></button>
-        <button className="iconbtn" data-tour="stats-history" onClick={() => nav('/history')} aria-label={t('History')}><Icon name="history" /></button>
+        <button className="iconbtn" data-tour="stats-history" onClick={() => nav(secondaryPath('/history'))} aria-label={t('History')}><Icon name="history" /></button>
       </div></div>
 
     {/* The page in four parts (redesign 1.4.5, P5), each with its own heading, and a sticky index

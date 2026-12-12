@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { t, tn } from '../lib/i18n.js'
 import { WorkoutRow, DayNoteRow, workoutDetailSheet, logPastWorkoutSheet } from '../sheets.jsx'
@@ -34,6 +34,8 @@ let grownTo = HISTORY_PAGE
 
 export default function History() {
   const nav = useNavigate()
+  const loc = useLocation()
+  const fromData = new URLSearchParams(loc.search).get('from') === 'data'
   const S = useStore(s => s.S)
   const rows = historyRows(S)
   const [shown, setShown] = useState(() => Math.max(HISTORY_PAGE, grownTo))
@@ -50,7 +52,7 @@ export default function History() {
     return () => io.disconnect()
   }, [more, shown])
   return <>
-    <div className="hdr"><button className="iconbtn" data-back="/stats" data-tour="history-back" onClick={() => nav('/stats')} aria-label={t('Stats')}><Icon name="chevronLeft" /></button>
+    <div className="hdr"><button className="iconbtn" data-back={fromData ? '/data' : '/stats'} data-tour="history-back" onClick={() => nav(fromData ? '/data' : '/stats')} aria-label={fromData ? '数据' : t('Stats')}><Icon name="chevronLeft" /></button>
       <div style={{ flex: 1, marginInlineStart: 12 }}><h1>{t('History')}</h1><div className="sub">{tn('{0} workout', '{0} workouts', S.workouts.length)}</div></div>
       {/* A sauna, an ice bath (components/RecoverySheet.jsx): logged from here, listed below with the workouts. */}
       {rows.length > 0 && <button className="iconbtn" onClick={() => recoverySheet()} aria-label={t('Log recovery')} title={t('Log recovery')} style={{ marginInlineEnd: 8 }}><Icon name="sparkles" /></button>}

@@ -470,4 +470,6 @@ Easy Pro 需要：
 - 验证：`easy-summary`、`session-repeat`、`EasyTraining`、`sheets.workout-detail`、`sync-merge` 等相关测试通过；`VITE_DEMO=1 vite build` 通过。真实 Chromium 390×844：最近 3 条、无横向溢出、44px 按钮、详情、6 动作/20 组草稿、0 完成组、历史 35→35、原记录不变、上次参考与配重、刷新恢复、无外部请求/控制台错误；截图 `easy-quick-repeat-{training,detail,workout}-390.png`。
 - 回收站从训练/计划扩展到 `customEx`、`bodyweight`、`measurements`、`gymCards`、`equipProfiles`。训练/计划继续生成新 id；其余记录保留原 id/日期，避免历史训练、计划和动作引用失联。恢复时写入晚于原删除及记录时间的负向 `deleted` 加回标记，客户端与服务端的 `highestStamp` 同时纳入 `trash` / `conflicts` 时间；同 id 或同日已有记录时拒绝覆盖并保留待处理条目。
 - 验证：`easy-recover`、`EasyRecover`、`sync-merge`、`sync-merge.property` 共 142 个用例及 `sync-stamps-parity` 9 个用例通过；构建通过。真实浏览器 8 项通过：删除身体测量 → 回收站 → 原日期/数值恢复、加回标记、条目清空；同日已有 77.7 时不覆盖待恢复的 99.9，条目保留；无外部请求/控制台错误。截图 `easy-recover-extended-390.png`。
+- 数据页的二级页面返回来源已修正：从「数据」进入全部历史、详细图表或身体围度时携带 `from=data`，页面提供「‹ 数据」并返回 `/data`；详细统计里的历史和身体围度继续保留该来源。从统计页/旧入口进入时仍返回 `/stats`，不改变原契约。
+- 验证：`App.back-button` 4 个用例（新增来源往返）及既有导航/历史/测量 17 个相关用例通过；`VITE_DEMO=1 vite build` 通过。真实 Chromium 390×844 验证数据 → 历史 / 详细图表 / 身体围度 → 数据、旧历史入口 → 统计，共 7 项通过，无外部请求与控制台错误。
 - 尚未完成：Supabase 账户/同步与真实小米设备授权；旧 APK 同 origin/签名覆盖升级和 OPPO 真机验收；计划/动作库/历史/身体数据/设置页的进一步统一；完整全量回归最终汇总（单 worker 运行中，结果另记）。未发布到 main / gh-pages。

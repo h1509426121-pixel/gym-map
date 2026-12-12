@@ -69,6 +69,24 @@ describe("a page's own back button", () => {
     expect(window.location.hash).toBe('#/stats')
   })
 
+  it('History and Measurements return to Easy Data when opened from it, and to Stats otherwise', async () => {
+    await go('#/history?from=data')
+    let back = await appear('#app [data-back="/data"]')
+    expect(back.getAttribute('aria-label')).toBe('数据')
+    await tap(back)
+    expect(window.location.hash).toBe('#/data')
+
+    await go('#/measurements?from=data')
+    back = await appear('#app [data-back="/data"]')
+    await tap(back)
+    expect(window.location.hash).toBe('#/data')
+
+    await go('#/history')
+    back = await appear('#app [data-back="/stats"]')
+    await tap(back)
+    expect(window.location.hash).toBe('#/stats')
+  })
+
   it('a page opened at the top is remembered at the top, though no scroll event says so', async () => {
     const row = text => [...document.querySelectorAll('#app button, #app [role="button"]')].find(b => b.textContent.trim().startsWith(text))
     await go('#/settings/workout')

@@ -221,7 +221,7 @@ export default function EasyData() {
         <h2 className="ep-card-title">身体数据</h2>
         <ul className="ep-list-reset">
           <li>
-            <button type="button" className="ep-row" onClick={() => nav('/measurements')}>
+            <button type="button" className="ep-row" onClick={() => nav('/measurements?from=data')}>
               <span className="ep-row-label">体重</span>
               <span className="ep-row-value">
                 {bw ? `${bw.w} ${unit} · ${cnDate(bw.d)}${bwDelta ? `（${bwDelta > 0 ? '+' : ''}${Math.round(bwDelta * 10) / 10}）` : ''}` : '暂无记录'}
@@ -268,13 +268,13 @@ export default function EasyData() {
         )}
         <ul className="ep-list-reset">
           <li>
-            <button type="button" className="ep-row" onClick={() => nav('/history')}>
+            <button type="button" className="ep-row" onClick={() => nav('/history?from=data')}>
               <span className="ep-row-label">全部历史</span>
               <span className="ep-row-value">按日期查看</span>
             </button>
           </li>
           <li>
-            <button type="button" className="ep-row" onClick={() => nav('/stats')}>
+            <button type="button" className="ep-row" onClick={() => nav('/stats?from=data')}>
               <span className="ep-row-label">详细图表与趋势</span>
               <span className="ep-row-value">力量、容量、肌群</span>
             </button>
