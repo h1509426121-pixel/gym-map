@@ -18,8 +18,10 @@
   ],
   "subheading": [
     ".journal h3",
+    ".journal h4",
     ".health-card h3",
-    ".easy-recovery-summary"
+    ".easy-recovery-summary",
+    ".journal-sync>h3"
   ],
   "detail-heading": [
     "#details-title"
