@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.14.30">
+  <meta name="easy-pro-version" content="3.15.0">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -800,6 +800,9 @@ h1{ margin: 0;;; }
 .journal-entry-dock { display: grid; gap: 7px; }
 #journal-actions-slot:empty { display: none; }
 .journal-empty { font-size:var(--ep-role-action-size); line-height:var(--ep-leading-role-body); color: var(--muted); }
+.journal-empty { display:flex; flex-direction:column; align-items:flex-start; gap:12px; }
+.journal-empty .ep-first-person { min-height:48px; padding:0 20px; }
+.plan-move-sets { color:var(--muted); }
 .journal-feedback { color: var(--muted); }
 .journal-feedback:empty { display: none; }
 .journal-feedback[data-state="success"] { color: #23663d; }
@@ -3418,7 +3421,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
                 <div>
                   <div class="details-meta">
                     <h2 id="details-title" tabindex="-1"></h2><span id="details-id"></span>
-                    <span id="details-name-status" hidden>名称待核</span>
+                    <span id="details-name-status" hidden>名称未核实</span>
                   </div>
                   <p id="details-record-context" class="map-record-context journal-history-meta" hidden></p>
                 </div>
@@ -5351,7 +5354,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
 
   function labelSvg(group, record) {
     const { code, displayCode, name, nameStatus } = record;
-    const status = nameStatus === '待核' ? '，名称待核' : '';
+    const status = nameStatus === '待核' ? '，名称未核实' : '';
     const label = `${code} ${name}${status}`;
     group.setAttribute('aria-label', label);
     for (const child of group.children) {
@@ -9161,13 +9164,9 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
         if(signature===reviewSignature)return;reviewSignature=signature;box.replaceChildren();
         const average=id=>{const v=recent.map(r=>r[id]).filter(safe);return {n:v.length,mean:v.length?v.reduce((s,x)=>s+x,0)/v.length:null};};
         for(const [id,label,unit] of [['sleep','睡眠均值','小时'],['energy','登记热量均值','kcal'],['protein','登记蛋白均值','g'],['steps','步数均值','步']]){const z=average(id);box.append(node('p','health-review-line',label+' · '+(z.n?fmt(z.mean)+' '+unit:'—')+'（'+z.n+'/14 天）'));}
-        const start=shiftDate(localDate(),-6),aerobicEntries=data.sports.filter(s=>s.profileId===active&&s.day>=start&&s.day<=localDate()&&['medium','high'].includes(s.intensity)&&safe(s.durationMinutes)&&/跑步|游泳|骑行|爬坡|羽毛球|网球|快走|有氧|椭圆|划船/.test(s.sportName));
-        const aerobic=aerobicEntries.reduce((s,x)=>s+x.durationMinutes*(x.intensity==='high'?2:1),0);
-        box.append(node('p','health-review-line','近7日中等强度等效有氧 · '+(aerobicEntries.length?fmt(aerobic)+' 分钟':'还没有符合条件的登记')+'；长期参考 150 分钟（高强度按2倍时长折算）'));
         const all=data.bodyStats.filter(x=>x.profileId===active&&x.day<=localDate()).sort((a,b)=>a.day.localeCompare(b.day));
         const weightMap=new Map(all.filter(x=>safe(x.weight)).map(x=>[x.day,x.weight]));
         const window=Array.from({length:28},(_,i)=>{const d=shiftDate(localDate(),i-27);return {day:d,value:weightMap.get(d)??null};});
-        const last=window.slice(-7).map(x=>x.value).filter(safe),before=window.slice(-14,-7).map(x=>x.value).filter(safe);
         const reviewStart=shiftDate(localDate(),-13),split=shiftDate(localDate(),-6);
         const waist=all.filter(x=>x.day>=reviewStart&&safe(x.waist));
         const waistOld=waist.filter(x=>x.day<split),waistNew=waist.filter(x=>x.day>=split);
@@ -9184,18 +9183,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
         }
         const paired=[...comparable.values()].filter(g=>g.old!==null&&g.recent!==null),up=paired.filter(g=>g.recent>g.old).length,down=paired.filter(g=>g.recent<g.old).length;
         box.append(node('p','health-review-line','可比较力量表现 · '+(paired.length?paired.length+' 个同器械/次数组合，提高 '+up+'、持平 '+(paired.length-up-down)+'、下降 '+down:'数据不足')));
-        let advice='暂不调整策略：继续记录两周体重、饮食与睡眠。';
-        if(last.length>=4&&before.length>=4&&average('energy').n>=10&&average('sleep').n>=7){
-          const delta=last.reduce((s,x)=>s+x,0)/last.length-before.reduce((s,x)=>s+x,0)/before.length;
-          const sleep=average('sleep').mean;
-          advice='两段7日已记录体重均值差 '+(delta>=0?'+':'')+fmt(delta)+' kg。';
-          if(sleep<7)advice+='睡眠均值偏短，优先改善恢复，不急于加量或减少热量。';
-          else if(safe(waistDelta)&&waistDelta<0&&paired.length&&down===0&&profile()?.goal==='cut')advice+='腰围下降且可比较力量未下降，可考虑维持当前减脂策略。';
-          else if(paired.length&&down>up)advice+='部分同条件力量下降，先核对恢复和实际训练负荷。';
-          else advice+='结合腰围、同条件力量与恢复复核；数据不足时维持策略。';
-          advice+=' 不自动改变目标。';
-        }
-        box.append(node('p','health-advice',advice));
+        // Facts only. This product never generates training or diet advice from logged data.
         const trend=el('trend');trend.replaceChildren(node('h4',null,'体重 · 近28天（kg）'));
         const v=window.map(x=>x.value).filter(safe);
         if(v.length<2)trend.append(node('p','journal-history-meta',v.length?'再记录一次，即可查看趋势。':'记录实测体重后查看趋势。'));
@@ -9566,7 +9554,12 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
           if (diffOps.length) void syncNow();
           return true;
         } catch (error) {
-          if (!stale()) feedback(error instanceof JournalError ? error.message : '未能保存。请检查浏览器存储设置后重试。', true, errorTarget);
+          if (!stale()) {
+            // A full device store is recoverable only if the user knows what to do next.
+            const quota=error?.name==='QuotaExceededError'||error?.code===22||/quota/i.test(String(error?.message||''));
+            if(quota)window.dispatchEvent(new Event('easy-storage-warning'));
+            feedback(quota?'本机存储已满，这一组没有保存。先到设置里导出备份或清理回收站，再继续记录。':error instanceof JournalError ? error.message : '未能保存。请检查浏览器存储设置后重试。', true, errorTarget);
+          }
           return false;
         } finally {
           pendingCount--;
@@ -10273,7 +10266,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       const extras=[...dayGroups()].filter(([id])=>!plannedIds.has(aliases.get(id)??id));
       const appendExtras=list=>{for(const [id,group] of extras){
         const row=node('div','plan-move-row'),btn=rowButton('', 'resumeMove',id),goal=activeGoal(id),complete=Boolean(goal&&goal.done>=goal.target);row.dataset.complete=String(complete);
-        btn.classList.add('plan-move-tile');btn.setAttribute('aria-pressed',String(id===movementId));const label=node('span','plan-move-label');label.append(node('strong',null,movementName(group.sample)));if(plannedMoves.length)label.append(node('small',null,'额外训练'));btn.append(label,node('span','plan-move-count',goal?`${goal.actual}/${goal.target}`:`${group.sets.length} 组`));const mark=node('span','ep-completion-slot');mark.setAttribute('aria-hidden','true');if(complete)mark.append(window.EasyIcons.node('check','detail'));btn.append(mark);row.append(btn);
+        btn.classList.add('plan-move-tile');btn.setAttribute('aria-pressed',String(id===movementId));const label=node('span','plan-move-label');label.append(node('strong',null,movementName(group.sample)));if(plannedMoves.length)label.append(node('small',null,'额外训练'));const logged=group.sets.map(s=>setText(s));if(logged.length)label.append(node('small','plan-move-sets',logged.slice(0,8).join(' · ')+(logged.length>8?' · …':'')));btn.append(label,node('span','plan-move-count',goal?`${goal.actual}/${goal.target}`:`${group.sets.length} 组`));const mark=node('span','ep-completion-slot');mark.setAttribute('aria-hidden','true');if(complete)mark.append(window.EasyIcons.node('check','detail'));btn.append(mark);row.append(btn);
         list.append(row);
       }};
       if (plannedMoves.length) {
@@ -10302,6 +10295,8 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
           const check=complete?window.EasyIcons.node('check','detail'):null;
           const label=node('span','plan-move-label');let target=GymPlans.formatTarget(x.move);if(x.planned!==null)target=target.replace(/^\d+\s*组\s*[×xX·]?\s*/,'');if(x.move.altId)target=target.replace(/（可改[^（）]+）|\(可改[^()]+\)/g,'').trim();label.append(node('strong',null,x.move.name));if(target)label.append(node('small',null,target));
           const point=planPointFor(x.move.id,x.move.pointId,journalDate,{fallbackFirst:true});
+          // Today's actual sets stay visible on the day view, so a finished session can be read without entering a mode.
+          const logged=todaySets().filter(s=>canonicalExercise(s.movementId)===canonicalExercise(x.move.id)).map(s=>setText(s));if(logged.length)label.append(node('small','plan-move-sets',logged.slice(0,8).join(' · ')+(logged.length>8?' · …':'')));
           
           btn.append(label,node('span','plan-move-count',x.planned!==null?x.actual+'/'+x.planned:x.actual+' 组'));const mark=node('span','ep-completion-slot');mark.setAttribute('aria-hidden','true');if(check)mark.append(check);btn.append(mark);
           if(complete){btn.setAttribute('aria-label',x.move.name+'，记录组数达到参考目标，'+x.actual+'组');}
@@ -10366,8 +10361,20 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       controls['open-picker'].disabled = !writable;
       renderPlanBanner();
       renderDaySports();
-      controls['empty-log'].hidden = writable;
-      controls['empty-log'].textContent = storageReadable?'请先添加训练人。':'本机数据读取失败，已暂停记录，请检查备份与诊断。';
+      const emptyLog=controls['empty-log'];emptyLog.hidden = writable;
+      if(!writable){
+        emptyLog.replaceChildren();
+        if(storageReadable){
+          // The first thing a new device can do is create a person; make that the primary action.
+          emptyLog.append(node('span',null,accountActive()?'这个账户还没有训练档案。':'请先添加训练人。'));
+          if(!accountActive()){
+            const create=node('button','journal-primary ep-first-person','创建训练人');
+            create.type='button';
+            create.addEventListener('click',()=>{if(isSaving())return;changeProfileForm('',true);renderProfileManager();feedback('',false,get('profile-feedback'));get('profile-manager').showModal();window.EasyViewport.focus(controls['profile-name']);});
+            emptyLog.append(create);
+          }
+        }else emptyLog.append(node('span',null,'本机训练记录读不出来，记录已暂停。先到设置里导出备份，再看系统诊断。'));
+      }
       controls.entry.hidden = !item || !writable;
       controls['set-form'].hidden = !item || !writable;
       updateDock();
@@ -11182,6 +11189,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       const name = controls['profile-name'].value.trim();
       if (!name) return;
       const editId = profileEditId;
+      const firstPerson = !editId && !activeProfiles().length;
       const template = get('profile-template').value;
       const id = editId || newId();
       let ops=[];
@@ -11210,6 +11218,8 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       renderProfileManager();
       resetChoice();
       feedback(editId ? '档案已更新。' : '训练人已添加。', false, get('profile-feedback'));
+      // The very first person is the end of onboarding: return to the day view instead of leaving a dialog open.
+      if (firstPerson && get('profile-manager').open) { get('profile-manager').close(); render(); }
     });
     controls['movement-form'].addEventListener('submit', async event => {
       event.preventDefault();
@@ -12393,7 +12403,9 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
         const mode=fixed??(Object.hasOwn(weightTypes,saved)?saved:null);
         const entries=personSets().filter(s=>s.day<=recordDay&&pointIdOf(s)===pointId&&(!id||s.movementId===id)&&(!mode||s.mode===mode));
         const last=entries.reduce((best,s)=>!best||s.day>=best.day?s:best,null);
-        return {personId:profileId,personName,modeConfirmed:Boolean(mode),mode:mode?weightTypes[mode]?.name:'计重方式待确认',last:last?dateLabel(last.day)+' · '+setText(last):'',lastValue:last?setText(last):''};
+        // An unconfigured machine still has an observed weighing method once the user has recorded there.
+        const observed=!mode&&last&&weightTypes[last.mode]?.name?weightTypes[last.mode].name+'（按上次记录）':'';
+        return {personId:profileId,personName,modeConfirmed:Boolean(mode||observed),mode:mode?weightTypes[mode]?.name:(observed||'计重方式待确认'),last:last?dateLabel(last.day)+' · '+setText(last):'',lastValue:last?setText(last):''};
       },
       diagnostic(){return {queue:queueCount(),sync:syncState,lastSyncSuccess:lastSyncSuccess||null,failures:syncFailures,records:{profiles:data.profiles.length,sets:data.sets.length,sports:data.sports.length,bodyStats:data.bodyStats.length},schema:1};},
       updateBlocked() {
@@ -12840,7 +12852,12 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     byId('details-id').textContent = item.code;
     byId('details-id').hidden = sameNameCount(item)<2;
     byId('details-title').textContent = GymCatalog.displayName(item);
-    byId('details-name-status').hidden = item.nameStatus !== '待核';
+    // The catalogue is a schematic: say so where the user reads the machine, without adding new layout rows.
+    const unverifiedName=item.nameStatus==='待核',schematic=item.locationStatus==='示意位置，未实测';
+    const statusChip=byId('details-name-status');
+    statusChip.hidden=!(unverifiedName||schematic);
+    statusChip.textContent=[unverifiedName?'名称未核实':'',schematic?'位置为示意':''].filter(Boolean).join(' · ');
+    statusChip.title='器械位置来自示意坐标，未实测；名称与计重方式以现场为准。';
     const storage = item.category === '收纳';
     let { visible, other } = categoryMovesFor(item);
     const all=movesFor.get(item.id),compatible=switchReturn?all.filter(move=>relation(item,move.id)!=='unrelated'):[];
