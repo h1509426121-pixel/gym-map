@@ -48,6 +48,24 @@
       return canvas;
     }
 
+    // Bodyweight movements have no weight to compare: show the reps trend instead.
+    // Unknown values stay unknown and nothing is invented.
+    function repsSeries(movementId) {
+      const groups = new Map();
+      for (const set of personEntries()) {
+        if (set.movementId !== movementId || set.day > localDate() || set.setType === 'warmup' || !Number.isInteger(set.reps) || set.reps < 1
+            || /估计|待确认|待核|重量待补/.test(set.note ?? '')) continue;
+        if (weightTypes[set.mode]?.field && Number.isFinite(set.weight)) continue;
+        const key = GymRecordCore.growthKey(set, canonicalExercise);
+        if (!groups.has(key)) groups.set(key, { sample: set, days: new Map() });
+        const days = groups.get(key).days;
+        if (!days.has(set.day) || days.get(set.day).reps < set.reps) days.set(set.day, set);
+      }
+      return [...groups.values()]
+        .map(group => ({ ...group, rows: [...group.days.values()].sort((a, b) => a.day.localeCompare(b.day)) }))
+        .sort((a, b) => b.rows.at(-1).day.localeCompare(a.rows.at(-1).day));
+    }
+
     let trendStep = null;
 
     function showTrend(id) {
@@ -73,7 +91,29 @@
       }
       const series = trendSeries(id);
       if (!series.length) {
-        content.append(node('p', 'journal-empty', '还没有可用的重量记录；待补和估算值在历史里能看到。'));
+        const reps = repsSeries(id);
+        if (!reps.length) {
+          content.append(node('p', 'journal-empty', '还没有可用的重量或次数记录；待补和估算值在历史里能看到。'));
+          modal.showModal();
+          return;
+        }
+        get('trend-title').textContent = movementName(sample) + ' · 次数趋势';
+        const repsFilter = node('select'), repsPlot = node('div');
+        repsFilter.setAttribute('aria-label', '选择次数记录条件');
+        reps.forEach((group, index) => appendOption(repsFilter, String(index),
+          (pointOf(group.sample)?.code ?? '未标器械') + ' · ' + (weightTypes[group.sample.mode]?.name ?? '自重') + (group.sample.perSide ? ' · 每侧' : '')));
+        const renderReps = () => {
+          const { rows } = reps[Number(repsFilter.value)];
+          repsPlot.replaceChildren(
+            node('p', 'journal-trend-summary', '最近 ' + rows.at(-1).reps + ' 次 · ' + (rows.length < 2 ? '样本不足，暂不比较进步' : '仅查看记录，无可比重量依据，暂不比较进步')),
+            drawTrend(rows, { unit: '次', value: s => s.reps, connectMissing: false, connect: false }));
+          const list = node('ul', 'journal-set-list');
+          for (const set of [...rows].reverse()) list.append(node('li', 'journal-set', dateLabel(set.day) + ' · ' + setText(set)));
+          repsPlot.append(list);
+        };
+        if (reps.length > 1) { repsFilter.addEventListener('change', renderReps); content.append(repsFilter); }
+        content.append(repsPlot);
+        renderReps();
         modal.showModal();
         return;
       }
@@ -137,7 +177,9 @@
         return;
       }
       if (button.dataset.locatePoint) {
-        element.dispatchEvent(new CustomEvent('locate-equipment', { detail: { id: button.dataset.locatePoint } }));
+        // Locating a recorded point keeps the movement whose history is on screen.
+        const group = button.closest('[data-history-group]')?.dataset.historyGroup ?? '';
+        element.dispatchEvent(new CustomEvent('locate-equipment', { detail: { id: button.dataset.locatePoint, moveId: group } }));
         return;
       }
       if (button.dataset.correctMovement) {

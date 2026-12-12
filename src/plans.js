@@ -544,7 +544,7 @@
         const target = node('input');
         target.type = 'text';
         target.maxLength = 40;
-        target.placeholder = '次数或说明';
+        target.placeholder = allMovements().some(entry => entry.id === move.id && entry.timed) ? '秒数或说明' : '次数或说明';
         target.value = targetSets(move)!=null?String(move.target??'').replace(/^\d+\s*组\s*[×xX·]?\s*/,''):String(move.target??'');
         target.dataset.editMoveIdx = String(idx);
         const del = node('button', 'ep-icon-button');window.EasyIcons.set(del,'circle-minus');del.classList.add('ep-delete-action');del.setAttribute('aria-label','移除'+move.name);
@@ -683,7 +683,10 @@
       const group = get('plan-edit-add-group').value || 'shared';
       const item = allMovements().find(entry => entry.id === id);
       if (!item||editingMoves.some(m=>canonicalMove(m.id)===canonicalMove(id)))return;
-      editingMoves.push({ id: item.id, name: item.name, target: '3 组 × 12 次', targetSets:3, group });
+      // A new plan movement starts in the unit it is actually recorded in: timed movements
+      // are planned in seconds, per-side movements per side, everything else in reps.
+      const target = item.timed ? '3 组 × 30–45 秒' : item.perSide ? '3 组 × 每侧 10 次' : '3 组 × 12 次';
+      editingMoves.push({ id: item.id, name: item.name, target, targetSets:3, group });
       refreshAddOptions();renderEditMoves();
       syncInferredCategory();
     });

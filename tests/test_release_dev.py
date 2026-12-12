@@ -26,6 +26,11 @@ class DevelopmentContract(unittest.TestCase):
         result = dev.locate(ROOT, "easy-pro-version", "")
         self.assertTrue(any(x.startswith("src/index.html:") for x in result))
         self.assertTrue(all(x.rsplit(":", 1)[1].isdigit() for x in result))
+    def test_source_names_use_repository_separators(self):
+        names = dev.source_files(ROOT)
+        self.assertTrue(names)
+        self.assertIn("src/index.html", names)
+        self.assertTrue(all("\\" not in name for name in names))
     def test_scope_rejects_unrelated_and_protected(self):
         dev.validate_scope({"src/styles.css", "dist/index.html"}, {"src/styles.css"})
         with self.assertRaisesRegex(ValueError, "Unrelated"):
