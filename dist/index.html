@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.14.13">
+  <meta name="easy-pro-version" content="3.14.14">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -1398,7 +1398,7 @@ h1{ margin: 0;;; }
 .journal-day-head{padding:0;margin:0 0 9px;gap:8px}
 .journal-log-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px;justify-content:flex-start}
 .journal-log-actions .journal-quiet{flex:1 1 auto;min-height:40px;padding:6px 9px;background:var(--soft);color:var(--ink);border:0;border-radius:9px}
-#journal-open-picker{background:var(--accent-primary);color:var(--accent-on-primary);flex:1.2 1 auto;order:-1}
+/* #journal-open-picker is owned by shared-components.css (today page, not recording). */
 .journal-card,.journal-plan-banner{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 8px #14243a05}
 .journal-plan-banner{padding:12px;margin-bottom:10px}
 .plan-banner-head{gap:8px;align-items:center}
@@ -1466,7 +1466,7 @@ h1{ margin: 0;;; }
 .easy-settings-scroll pre{max-height:none;overflow-wrap:anywhere}
 .easy-settings-scroll input,.easy-settings-scroll select,.easy-settings-scroll textarea{max-width:100%;border-color:var(--control-border)}
 .easy-app-settings::backdrop{background:var(--overlay)}
-.journal-primary,.primary-button,#journal-open-picker,.health-card .health-add-food>summary{background:var(--accent-primary);color:var(--accent-on-primary)}
+.journal-primary,.primary-button,.health-card .health-add-food>summary{background:var(--accent-primary);color:var(--accent-on-primary)}
 .journal-primary:not(:disabled):hover,.primary-button:not(:disabled):hover{background:var(--accent-primary-active);color:var(--accent-on-primary)}
 .journal-person-dock .journal-profile-choices button[aria-pressed="true"]{background:var(--profile-active-bg);color:var(--profile-active-text);border-color:var(--profile-active-bg)}
 .journal-single-person{display:flex;align-items:center;justify-content:center;min-height:48px;background:var(--profile-active-bg);color:var(--profile-active-text);border-radius:10px;font-weight:var(--ep-weight-role-title);overflow-wrap:anywhere}
@@ -1538,7 +1538,7 @@ details[open]>summary::after{mask-image:var(--ep-mask-chevron-down);transform:no
 .health-card .health-add-food>summary::after{color:inherit}
 .easy-header-actions{gap:8px}
 .easy-sync-summary{padding:4px 5px}
-#journal-open-picker{background:var(--accent-soft);color:var(--accent-link);border:1px solid transparent}
+/* The picker's own colours live with its owner in shared-components.css. */
 .plan-today-progress progress,.health-progress{appearance:none;-webkit-appearance:none;background:var(--bg-surface-3);border:0;border-radius:999px;overflow:hidden}
 .plan-today-progress progress{height:5px}
 progress::-webkit-progress-bar{background:var(--bg-surface-3);border-radius:999px}
@@ -1700,7 +1700,7 @@ input,select,textarea{max-width:100%}
 .easy-settings-scroll .journal-sync{padding:8px;margin-bottom:8px}
 .journal-primary,.primary-button{min-height:48px}
 .plan-move-count{font-weight:var(--ep-weight-role-action)}
-.app[data-primary=training][data-recording=false] #journal-open-picker{background:transparent;color:var(--accent-link);border:1px solid var(--line);font-weight:var(--ep-weight-role-action)}
+/* The today page's add-action row is a quiet action, not a filled button: see shared-components.css. */
 #journal-data-overview{grid-template-columns:repeat(2,minmax(0,1fr));margin:0 0 8px}
 .journal-calendar-wrap>summary,#journal-health-insights>summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-weight:var(--ep-weight-role-section)}
 .journal-calendar-wrap{padding:0 4px;margin-block:4px}
@@ -1759,7 +1759,7 @@ html,body,.app,.header,.app>.view-switch{background:var(--bg-canvas)}
 .journal-history-meta,.plan-move-label small,.journal-history-group .ep-list-count{;;color:var(--muted)}
 .journal-day-head{display:flex;flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--ep-gap-sm);padding:0;margin:0 0 var(--ep-gap-sm)}
 .journal-day-head>div:first-child{flex:1 1 120px;min-width:0}.journal-day-head .journal-log-actions{flex:0 1 auto;justify-content:flex-end}
-.app[data-primary=training][data-recording=false] #journal-open-picker{width:auto;flex:none;border:0;background:transparent;padding-inline:4px;font-size:var(--ep-role-body-size);font-weight:var(--ep-weight-role-action);min-height:var(--ep-tap)}
+.app[data-primary=training][data-recording=false] #journal-open-picker{width:auto;flex:none;border:0;background:transparent;padding-inline:4px;font-size:var(--ep-role-action-size);font-weight:var(--ep-weight-role-action);min-height:var(--ep-tap)}
 .ep-text-action{display:inline-flex;align-items:center;justify-content:center;gap:6px}
 #journal-plan-banner{padding-block:8px 0;gap:8px;margin:0 0 var(--ep-gap-lg)}
 .plan-banner-head{margin:0;min-height:0}.plan-today-progress{display:flex;flex-direction:column;align-items:stretch;gap:6px;margin:4px 0 8px}
@@ -5421,8 +5421,8 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       if (swipe.locked === 'x') {
         const active = !canHorizontal || canHorizontal(dx);
         surface.style.transition = 'none';
-        // The page tracks the finger closely; a direction with no destination only resists.
-        surface.style.transform = `translateX(${Math.round(dx * (active ? 0.8 : 0.2))}px)`;
+        // The page tracks the finger exactly; a direction with no destination only resists.
+        surface.style.transform = `translateX(${Math.round(dx * (active ? 1 : 0.25))}px)`;
       } else {
         ySurface.style.transition = 'none';
         ySurface.style.transform = `translateY(${Math.max(0, Math.round(dy * 0.72))}px)`;
@@ -13506,7 +13506,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       const owner=gestureOwner(delta);if(!owner)return;
       // attachSwipe clears the drag transform before this callback runs, so carry the released offset
       // into the entry animation; the new pane then continues the gesture instead of restarting it.
-      const released=Math.max(-NAV_SHIFT_MAX,Math.min(NAV_SHIFT_MAX,Math.round((drag?.dx||0)*0.8)));
+      const released=Math.max(-NAV_SHIFT_MAX,Math.min(NAV_SHIFT_MAX,Math.round(drag?.dx||0)));
       commitPage(()=>byId(PAGE_ORDER[pageIndex()+delta]).click(),released||(delta>0?-NAV_SHIFT:NAV_SHIFT));
       drag=null;
     }
