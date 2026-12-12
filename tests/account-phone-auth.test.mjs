@@ -80,6 +80,23 @@ test('an already registered number answers exactly like a new one and re-runs fi
   assert.deepEqual(calls,['createUser','finalize']);
 });
 
+test('the real GoTrue duplicate-identity error is treated as already registered',async()=>{
+  const calls=[];
+  const handler=createPhoneAuthHandler({
+    deriveEmail:async phone=>'p-'+phone+'@phone.easypro.local',
+    createUser:async()=>{
+      calls.push('createUser');
+      // Exactly what GoTrue returns for an existing email identity: "already" and
+      // "registered" are separated by "been", and the machine-readable code is email_exists.
+      throw Object.assign(new Error('A user with this email address has already been registered'),{error_code:'email_exists',status:422});
+    },
+    finalize:async()=>{calls.push('finalize');},
+  });
+  const result=await handler({body:{action:'register',phone:'13800138000',password:'a-long-enough-password'}});
+  assert.deepEqual(result,{ok:true,status:200});
+  assert.deepEqual(calls,['createUser','finalize']);
+});
+
 test('a failed finalize is retryable and never reported as registered',async()=>{
   const handler=createPhoneAuthHandler({
     deriveEmail:async phone=>'p-'+phone+'@phone.easypro.local',
