@@ -19,8 +19,14 @@ test('ordinary sign-in failures stay short and actionable',()=>{
 });
 
 test('a missing activation service and an unavailable one are told apart',()=>{
-  assert.equal(loginMessage({context:{status:404},message:'Edge Function returned a non-2xx status code'}),'账户服务未部署（激活接口缺失），请联系管理员。');
+  assert.equal(loginMessage({context:{status:404},message:'Edge Function returned a non-2xx status code'}),'账户服务未部署（手机号账户接口缺失），请联系管理员。');
   assert.equal(loginMessage({context:{status:500},message:'Edge Function returned a non-2xx status code'}),'账户服务暂时不可用，请稍后重试或联系管理员。');
+});
+
+test('phone registration outcomes keep their actionable Chinese text',()=>{
+  assert.equal(loginMessage({code:'NOT_CONFIGURED',message:'Account service not configured'}),'账户服务未配置，请联系管理员。');
+  assert.equal(loginMessage({code:'FINALIZE_FAILED',message:'finalize failed'}),'注册暂时未完成，请稍后重试。');
+  assert.equal(loginMessage({code:'WEAK_PASSWORD',message:'weak password'}),'密码至少12个字符，且不超过72字节。');
 });
 
 test('an unrecognized English message never reaches the person signing in',()=>{

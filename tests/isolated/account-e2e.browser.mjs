@@ -11,8 +11,8 @@ import {openLegacyNutrition,expand} from '../ui-driver.mjs';
 const PORT=8792;
 const ORIGIN=`http://127.0.0.1:${PORT}`;
 const UUID=(n)=>`${String(n).repeat(8)}-0000-4000-8000-${String(n).repeat(12)}`;
-const A={id:UUID(1),phone:'+8613800000001',password:'alpha-password-1',name:'甲',legacy:'aaaaaaaa-0000-4000-8000-00000000000a'};
-const B={id:UUID(2),phone:'+8613800000002',password:'bravo-password-2',name:'乙',legacy:'bbbbbbbb-0000-4000-8000-00000000000b'};
+const A={id:UUID(1),phone:'+8613800000001',email:'p8613800000001@phone.easypro.local',password:'alpha-password-1',name:'甲',legacy:'aaaaaaaa-0000-4000-8000-00000000000a'};
+const B={id:UUID(2),phone:'+8613800000002',email:'p8613800000002@phone.easypro.local',password:'bravo-password-2',name:'乙',legacy:'bbbbbbbb-0000-4000-8000-00000000000b'};
 const ACCOUNTS=[A,B];
 const SERVER_KEY='easy-pro-account-scope:';
 const TRAINING='gym-map-training-v1';
@@ -106,9 +106,16 @@ try{
     if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'}});
     const path=url.pathname;
     if(path==='/rest/v1/rpc/health_read')legacyCalls++;
+    if(path==='/functions/v1/easy-phone-auth'){
+      let body={};try{body=JSON.parse(req.postData()||'{}');}catch{}
+      if(body.action==='register')return json(route,200,{ok:true});
+      // resolve never leaks existence: every phone maps to its derived address.
+      const account=ACCOUNTS.find(a=>a.phone===body.phone);
+      return json(route,200,{ok:true,email:account?account.email:'p'+String(body.phone??'').replace(/^\+/,'')+'@phone.easypro.local'});
+    }
     if(path==='/auth/v1/token'||path==='/auth/v1/signup'){
       let body={};try{body=JSON.parse(req.postData()||'{}');}catch{}
-      const account=ACCOUNTS.find(a=>a.phone===body.phone&&a.password===body.password);
+      const account=ACCOUNTS.find(a=>a.email===body.email&&a.password===body.password);
       if(!account)return json(route,400,{error:'invalid_grant',error_description:'Invalid login credentials'});
       return json(route,200,session(account));
     }

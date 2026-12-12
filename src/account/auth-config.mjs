@@ -1,9 +1,11 @@
 // What the account server can actually do, read from the public auth settings endpoint.
 //
 // The sign-in page must not make someone type a phone number and a password only to be told
-// "Phone logins are disabled" after a round trip. The settings endpoint is public (it needs the
-// publishable key only), so the app can know beforehand that phone sign-in is switched off and
-// say so, with the one action that fixes it, while 本机模式 stays available.
+// "Email logins are disabled" after a round trip. Phone accounts are served through the email
+// provider under the hood (server-side phone → email identity mapping), so the email provider
+// is the one capability sign-in depends on. The settings endpoint is public (it needs the
+// publishable key only), so the app can know beforehand that it is switched off and say so,
+// with the one action that fixes it, while 本机模式 stays available.
 
 export const AUTH_SETTINGS_PATH = '/auth/v1/settings'
 
@@ -16,7 +18,8 @@ export function readAuthCapabilities(settings) {
   return {
     phone: external?.phone === true,
     email: external?.email === true,
-    // Supabase reports `disable_signup`; Easy Pro is invite-only, so a false here is a finding.
+    // Supabase reports `disable_signup`; a false here is a finding, because phone
+    // registration already runs through a secure server flow.
     signupDisabled: settings?.disable_signup === true,
     phoneAutoconfirm: settings?.phone_autoconfirm === true,
   }
@@ -27,24 +30,24 @@ export function readAuthCapabilities(settings) {
  * @returns {{code: string, message: string}|null}
  */
 export function authConfigProblem(capabilities) {
-  if (!capabilities?.phone) {
+  if (!capabilities?.email) {
     return {
-      code: 'PHONE_LOGIN_DISABLED',
-      message: '服务器尚未开通手机号登录：请管理员在 Supabase 认证设置中启用 Phone 提供方。当前可继续在本机使用。',
+      code: 'EMAIL_LOGIN_DISABLED',
+      message: '服务器尚未开通邮箱密码登录：请管理员在 Supabase 认证设置中启用 Email 提供方。当前可继续在本机使用。',
     }
   }
   return null
 }
 
 /**
- * The policy gap that does not block sign-in but breaks the invite-only rule.
+ * The policy gap that does not block sign-in but breaks the invitation-only rule.
  * @returns {{code: string, message: string}|null}
  */
 export function authPolicyWarning(capabilities) {
-  if (capabilities?.phone && capabilities?.signupDisabled === false) {
+  if (capabilities?.email && capabilities?.signupDisabled === false) {
     return {
       code: 'PUBLIC_SIGNUP_OPEN',
-      message: '服务器仍允许公开注册：账户应为邀请制，请管理员在 Supabase 认证设置中关闭自助注册。',
+      message: '服务器仍允许公开邮箱注册：手机号注册走安全服务端流程，邮箱自助注册建议由管理员关闭。',
     }
   }
   return null

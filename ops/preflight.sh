@@ -10,6 +10,7 @@ for f in src/*.js tests/*.mjs tests/isolated/*.mjs; do node --check "$f"; done
 node build.mjs
 node --test tests/*.test.mjs
 node scripts/sync-activation-function.mjs --check
+node scripts/sync-phone-auth-function.mjs --check
 python3 -m unittest discover -s tests -p 'test_xiaomi_bridge_matching.py'
 if [ "$mode" != "--iteration" ]; then
   python3 -m unittest discover -s tests -p 'test_release*.py'
