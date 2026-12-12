@@ -196,3 +196,29 @@ test('the device read covers the imported 90 days and a failure schedules a boun
   assert.match(source,/showAllDeviceHistory/);
   assert.match(source,/显示全部/);
 });
+
+test('a cancelled authorization stays cancelled for the account until an explicit read',()=>{
+  assert.match(source,/const REVOKED_KEY = 'easypro_health_revoked_v1';/);
+  assert.match(source,/revoked = readRevoked\(\);/);
+  assert.match(source,/if \(revoked && !explicit\) \{ lastRead = Date\.now\(\); return; \}/);
+  assert.match(source,/void refreshDeviceHealth\(\{ explicit: true \}\);/);
+  assert.match(source,/writeRevoked\(true\);/);
+  assert.match(source,/writeRevoked\(false\);/);
+  // The cancelled state is shown with its explanation, and no cached snapshot is read back.
+  assert.match(source,/healthState = next \? \(revoked \? 'revoked' : 'idle'\) : 'unauthorized';/);
+  assert.match(source,/if \(navigator\.onLine === false && !revoked\) readDeviceCache\(\);/);
+});
+
+test('a single saved metric is cleared only by its own action, and an empty input keeps the stored value',()=>{
+  assert.match(source,/data-clear="\$\{field\.key\}"/);
+  assert.match(source,/values\[field\.key\] = clearedKeys\.has\(field\.key\) \? null : valueFor\(baseline,field\.key\);/);
+  assert.match(source,/button\.textContent = marked \? '撤销清除' : '清除此项';/);
+});
+
+test('manual and device values share one read-only view per day',()=>{
+  assert.match(source,/GymRecordCore\.bodySourceRows\(records, healthData\.body, currentProfile, activeField\.key\)/);
+  assert.match(source,/来源对照（按日期，最多 10 天）/);
+  assert.match(source,/secondary: deviceRows\.length \? \{ records: deviceRows, value: row => row\.value \} : null/);
+  assert.match(source,/function deviceBodyRecords\(\)/);
+  assert.match(source,/drawOverviewTrend\(manual,device\);/);
+});

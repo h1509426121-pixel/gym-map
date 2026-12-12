@@ -68,6 +68,7 @@
           <button class="journal-quiet" id="measure-export" type="button">导出</button>
         </div>
         <div id="measure-list"></div>
+        <details class="measure-conflicts" id="measure-conflicts" hidden><summary class="measure-row-title">冲突版本</summary><p class="journal-history-meta">同一天出现两份记录时，两版都保留在这里；恢复其中一版不会删除另一版。</p><div id="measure-conflict-list"></div></details>
       </section>
       </div>
       <section class="journal-card measure-device-card" id="measure-device-panel" hidden>
@@ -350,9 +351,9 @@
       lastRead = 0; lastAttempt = 0; readFailures = 0; clearRetry();
       healthData = emptyHealth();cachedAt = null;
       healthError = '';
-      healthState = next ? 'idle' : 'unauthorized';
-      if (navigator.onLine === false) readDeviceCache();
-      if (navigator.onLine === false && next) healthState = offlineState();
+      healthState = next ? (revoked ? 'revoked' : 'idle') : 'unauthorized';
+      if (navigator.onLine === false && !revoked) readDeviceCache();
+      if (navigator.onLine === false && next && !revoked) healthState = offlineState();
     }
     function offlineState() {
       if (matchesGrant(context) && !grantIsCurrent()) return 'expired';
@@ -672,6 +673,82 @@
       syncOverview();
     }
 
+    // Read-only device values for one body metric, keyed by the day of the
+    // stored timestamp. Only metrics the scale actually reports are mapped;
+    // the others stay unknown instead of being estimated.
+    const deviceMetricKey = { weight: 'weight', bodyFat: 'bodyFatPct', skeletalMuscle: 'skeletalMuscle' };
+    function deviceRowsFor(key) {
+      if (!deviceMetricKey[key] || !deviceStatus().visible || !hasRecords()) return [];
+      return healthData.body
+        .filter(record => GymRecordCore.bodyMetricValue(record[deviceMetricKey[key]]) !== null)
+        .map(record => ({ day: record.measuredAt.slice(0, 10), value: GymRecordCore.bodyMetricValue(record[deviceMetricKey[key]]), measuredAt: record.measuredAt, source: record.source, device: record.device, deviceId: record.deviceId, recordedTimezone: record.recordedTimezone }))
+        .sort((first, second) => first.day.localeCompare(second.day));
+    }
+    function deviceBodyRecords() {
+      if (!deviceStatus().visible || !hasRecords()) return [];
+      return healthData.body.map(record => ({ measuredAt: record.measuredAt, source: record.source, device: record.device, deviceId: record.deviceId, recordedTimezone: record.recordedTimezone, weight: record.weight, bodyFatPct: record.bodyFatPct, skeletalMuscle: record.skeletalMuscle, muscleMass: record.muscleMass, fatMass: record.fatMass }));
+    }
+    // A day edited on two devices keeps both versions here after the conflict
+    // is handled, so either one can still be read and written back.
+    let conflictSignature = '';
+    const bodyVersionText = payload => {
+      const values = fields.filter(field => typeof payload?.[field.key] === 'number').map(field => `${field.label} ${payload[field.key]} ${field.unit}`);
+      return values.join(' · ') || '无数值';
+    };
+    async function renderConflictVersions() {
+      const host = get('conflicts'), list = get('conflict-list');
+      if (!host || !list) return;
+      const api = window.EasySyncConflicts;
+      if (!api || !window.EasyAccountScope?.account || !currentProfile) { host.hidden = true; list.replaceChildren(); conflictSignature = ''; return; }
+      const prefix = 'body:' + currentProfile + ':';
+      let summaries = [];
+      try { summaries = (await api.list()).filter(item => item.kind === 'activity' && String(item.item_id).startsWith(prefix)); }
+      catch { host.hidden = true; return; }
+      host.hidden = !summaries.length;
+      const signature = JSON.stringify([currentProfile, summaries.map(item => [item.id, item.status, item.updated_at, item.archived ?? false])]);
+      if (signature === conflictSignature) return;
+      conflictSignature = signature;
+      list.replaceChildren();
+      for (const summary of summaries) {
+        let detail;
+        try { detail = await api.get(summary.id); } catch { continue; }
+        const day = String(summary.item_id).slice(prefix.length);
+        const row = node('div', 'measure-conflict-row');
+        row.append(node('p', 'measure-row-title', dateLabel(day) + ' · ' + (summary.status === 'open' ? '待处理' : '已处理')));
+        for (const [side, label] of [['local', '本机版本'], ['server', '云端版本']]) {
+          const snap = detail[side];
+          if (!snap?.available) continue;
+          row.append(node('p', 'journal-history-meta', label + '：' + (snap.deleted ? '已删除' : bodyVersionText(snap.payload))));
+          if (summary.status !== 'open' && !snap.deleted && fields.some(field => typeof snap.payload?.[field.key] === 'number')) {
+            const button = node('button', 'journal-quiet', '恢复为本天记录');
+            button.type = 'button';
+            button.dataset.conflictRestore = side;
+            button.addEventListener('click', () => { void restoreConflictVersion(day, snap.payload); });
+            row.append(button);
+          }
+        }
+        if (summary.status === 'open') row.append(node('p', 'journal-history-meta', '请先在设置 › 同步 里处理这条冲突。'));
+        list.append(row);
+      }
+    }
+    // The chosen version is written back as a new revision of that day. The
+    // decided versions stay in the conflict record, so the other side is still
+    // readable afterwards.
+    async function restoreConflictVersion(day, payload) {
+      if (saving || !canRecord()) return;
+      if (dirty) return message('先保存或放弃当前修改，再恢复冲突版本。', true);
+      if (!await window.EasyInteraction.confirm('用这一版作为 ' + dateLabel(day) + ' 的记录？另一版仍保留在冲突版本里。')) return;
+      const profileId = currentProfile, epoch = window.EasyAccountScope?.epoch;
+      if (currentProfile !== profileId || window.EasyAccountScope?.stale(epoch)) return;
+      let current;
+      try { current = read().find(item => item.profileId === profileId && item.day === day) ?? null; }
+      catch { return message('无法读取身体数据记录，请重试。', true); }
+      const values = Object.fromEntries(fields.map(field => [field.key, typeof payload?.[field.key] === 'number' ? payload[field.key] : null]));
+      if (!await write(day, values, current, { message: '已恢复为 ' + dateLabel(day) + ' 的记录。' })) return;
+      conflictSignature = '';
+      void renderConflictVersions();
+    }
+
     let currentProfile = '';
     let metric = 'weight';
     let baseline = null;
@@ -822,8 +899,8 @@
       localStorage.setItem(scoped(measureStorageKey), JSON.stringify(remaining));
     }
 
-    async function write(day, values, expected) {
-      if (saving || !currentProfile || !canRecord()) return;
+    async function write(day, values, expected, options = {}) {
+      if (saving || !currentProfile || !canRecord()) return false;
       const profileId = currentProfile;
       const epoch=window.EasyAccountScope?.epoch;
       const stillCurrent=()=>person()?.id===profileId&&window.EasyAccountScope?.epoch===epoch;
@@ -833,7 +910,7 @@
       try {
         if (writeEntry) {
           const ok = await writeEntry(profileId, day, values, expected);
-          if (!ok) return;
+          if (!ok) return false;
         } else {
           const update = () => {
             if (!stillCurrent() || !canRecord()) throw new Error('训练人已切换，请核对后重试。');
@@ -842,7 +919,7 @@
           if (navigator.locks?.request) await navigator.locks.request(measureStorageKey, update);
           else update();
         }
-        if (!stillCurrent()) return;
+        if (!stillCurrent()) return false;
         if(values)clearDraft(profileId,day);
         if (currentProfile === profileId && draftDay===day) {
           selectDay(day);
@@ -850,10 +927,13 @@
           if (startedQuick && startedQuick===quickOwner) {
             closeQuick();
             syncOverview(false);
-          } else message(values ? '已保存' : '已删除');
+            if (options.message) message(options.message);
+          } else message(options.message ?? (values ? '已保存' : '已删除'));
         }
+        return true;
       } catch (error) {
         if (stillCurrent()) message(error instanceof DOMException ? '保存失败，请检查浏览器存储设置。' : error.message, true);
+        return false;
       } finally {
         saving = false;
         get('save').disabled = !canRecord();
@@ -893,6 +973,8 @@
       const activeField = fields.find(field => field.key === metric) ?? fields[0];
       const readings = records.filter(item => item[activeField.key] != null).slice().reverse();
       const latest = readings.at(-1);
+      const deviceRows = deviceRowsFor(activeField.key);
+      const plotted = readings.length > 1 || deviceRows.length > 1 || (readings.length >= 1 && deviceRows.length >= 1);
       get('history').hidden=!records.length;const start=get('start');start.hidden=Boolean(records.length)||!canRecord();start.replaceChildren();if(!start.hidden)start.append(window.EasyPresentation.state(node,{kind:'first',title:'记录此刻'}));
       get('metric-select').value = activeField.key;
       if (latest) {
@@ -902,10 +984,27 @@
         plot.append(
           node('p', 'journal-trend-summary', `${activeField.label} ${latest[activeField.key]} ${activeField.unit} · ${difference}`),
           node('p', 'journal-history-meta', `最近测量 · ${dateLabel(latest.day)}`),
-          ...(readings.length>1?[drawChart(readings, { unit: activeField.unit, value: item => item[activeField.key], connectMissing: false })]:[]),
+          ...(plotted ? [drawChart(readings, { unit: activeField.unit, value: item => item[activeField.key], connectMissing: false, secondary: deviceRows.length ? { records: deviceRows, value: row => row.value } : null })] : []),
         );
+      } else if (deviceRows.length) {
+        plot.append(node('p', 'journal-empty', `还没有手动${activeField.label}记录；设备记录见下方来源对照。`));
       } else {
         plot.append(node('p', 'journal-empty', `还没有${activeField.label}记录。`));
+      }
+      if (deviceRows.length) {
+        // One line for both sources: the manual series is joined, every device
+        // reading stays its own point, and a day with both keeps both values.
+        plot.append(node('p', 'journal-history-meta', '线：手动记录 · 灰点：设备记录（同一天并存，不互相覆盖）。'));
+        const sourceRows = GymRecordCore.bodySourceRows(records, healthData.body, currentProfile, activeField.key).slice(0, 10);
+        const list = node('ul', 'journal-set-list');
+        for (const row of sourceRows) {
+          const manualText = row.manual === null ? '手动未记录' : `手动 ${row.manual} ${activeField.unit}`;
+          const deviceText = row.device.length
+            ? '设备 ' + row.device.map(hit => `${hit.value} ${activeField.unit}（${hit.source ? (healthSourceLabels[hit.source] ?? hit.source) : '来源未知'}）`).join('、')
+            : '设备未记录';
+          list.append(node('li', 'journal-set', `${dateLabel(row.day)} · ${manualText} · ${deviceText}`));
+        }
+        plot.append(node('p', 'journal-history-meta', '来源对照（按日期，最多 10 天）'), list);
       }
 
       const list = get('list');
@@ -933,6 +1032,7 @@
         }
         list.append(row);
       }
+      void renderConflictVersions();
     }
 
     form.addEventListener('input', event => {
@@ -1083,20 +1183,33 @@
         syncOverview(false);
       }
     });
-    function drawOverviewTrend(rows,source){
+    window.addEventListener('easy-sync-conflict', () => { void renderConflictVersions(); });
+    function drawOverviewTrend(manual,device){
       const canvas=document.getElementById('ep-body-trend'),note=document.getElementById('ep-body-trend-note');if(!canvas)return;
       const cutoff=Date.now()-31*86400000;
-      const points=rows.map(row=>({t:Date.parse(source==='manual'?row.day:row.measuredAt),w:GymRecordCore.bodyMetricValue(row.weight)}))
-        .filter(point=>point.t>=cutoff&&point.w!==null).sort((a,b)=>a.t-b.t).slice(-30);
+      const pointOf=(rows,timeOf)=>rows.map(row=>({t:timeOf(row),w:GymRecordCore.bodyMetricValue(row.weight)}))
+        .filter(point=>Number.isFinite(point.t)&&point.t>=cutoff&&point.w!==null).sort((a,b)=>a.t-b.t).slice(-30);
+      const manualPoints=pointOf(manual,row=>Date.parse(row.day));
+      const devicePoints=pointOf(device,row=>Date.parse(row.measuredAt));
+      const points=[...manualPoints,...devicePoints].sort((a,b)=>a.t-b.t);
       const shown=points.length>=2;canvas.hidden=!shown;if(note){note.hidden=!shown;if(!shown)note.textContent='';}
       const ctx=canvas.getContext('2d');if(!ctx)return;ctx.clearRect(0,0,canvas.width,canvas.height);if(!shown||!canvas.getClientRects().length)return;
       const width=Math.max(120,canvas.clientWidth),height=52,ratio=Math.min(3,window.devicePixelRatio||1);canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);
       const lo=Math.min(...points.map(x=>x.w)),hi=Math.max(...points.map(x=>x.w)),span=Math.max(1,hi-lo),start=points[0].t,end=points.at(-1).t;
       const root=getComputedStyle(document.documentElement);
+      const xOf=t=>4+(width-8)*(end===start?0.5:(t-start)/(end-start)),yOf=w=>height/2+(hi+lo-2*w)/2/span*(height-12);
       // One quiet axis line, one trend line; the range and extremes are stated in the caption instead of drawn text.
       ctx.strokeStyle=root.getPropertyValue('--border-subtle').trim()||'#e5e5ea';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(4,height-1.5);ctx.lineTo(width-4,height-1.5);ctx.stroke();
-      ctx.strokeStyle=root.getPropertyValue('--accent-link').trim();ctx.lineWidth=1.8;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();points.forEach((p,i)=>{const x=4+(width-8)*(end===start?i/Math.max(1,points.length-1):(p.t-start)/(end-start)),y=height/2+(hi+lo-2*p.w)/2/span*(height-12);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);});ctx.stroke();
-      const caption='近 30 天体重趋势 · 最低 '+lo.toFixed(1)+' kg · 最高 '+hi.toFixed(1)+' kg';
+      const accent=root.getPropertyValue('--accent-link').trim();
+      ctx.strokeStyle=accent;ctx.lineWidth=1.8;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();manualPoints.forEach((p,i)=>{if(i)ctx.lineTo(xOf(p.t),yOf(p.w));else ctx.moveTo(xOf(p.t),yOf(p.w));});ctx.stroke();
+      if(devicePoints.length){
+        // Both sources stay on the same day: the manual series is joined and
+        // every device reading is drawn as its own point.
+        ctx.fillStyle=accent;for(const p of manualPoints){ctx.beginPath();ctx.arc(xOf(p.t),yOf(p.w),2,0,Math.PI*2);ctx.fill();}
+        ctx.fillStyle=root.getPropertyValue('--muted').trim()||'#626670';for(const p of devicePoints){ctx.beginPath();ctx.arc(xOf(p.t),yOf(p.w),2,0,Math.PI*2);ctx.fill();}
+      }
+      const sources=devicePoints.length?' · 手动 '+manualPoints.length+' 次 · 设备 '+devicePoints.length+' 次':'';
+      const caption='近 30 天体重趋势'+sources+' · 最低 '+lo.toFixed(1)+' kg · 最高 '+hi.toFixed(1)+' kg';
       if(note)note.textContent=caption;
       canvas.setAttribute('aria-label',caption);
     }
@@ -1158,8 +1271,7 @@
         section.append(grid);
         bodyBox.append(section);
       }
-      const weightSource=latest.weight?.source;
-      drawOverviewTrend(weightSource==='manual'?manual:weightSource==='device'?device:[],weightSource);
+      drawOverviewTrend(manual,device);
       const sleep=allowed?healthData.daily.find(x=>x.sleepMin>0):null,heart=allowed?healthData.daily.find(x=>x.restingHr!=null):null;
       const showDevice=sleep||heart||Object.values(latest).some(hit=>hit.source==='device');
       source.textContent=showDevice?[
@@ -1176,7 +1288,7 @@
       if(refresh && context && (due||retryDue)) void refreshDeviceHealth();
     }
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncOverview();});
-    return {syncOverview,deviceStatus,openQuick,openPreferred:()=>setMeasurementMode('device'),render, setDay: selectDay, captureDate:()=>draftDay, hasDrafts: () => dirty || saving || Boolean(deleteDay), writing: () => saving };
+    return {syncOverview,deviceStatus,deviceBodyRecords,openQuick,openPreferred:()=>setMeasurementMode('device'),render, setDay: selectDay, captureDate:()=>draftDay, hasDrafts: () => dirty || saving || Boolean(deleteDay), writing: () => saving };
   }
 
   window.GymMeasurements = { mount, fields };

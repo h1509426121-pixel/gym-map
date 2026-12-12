@@ -225,6 +225,26 @@ test('a resolved conflict can no longer be staged under its original key',async(
   assert.equal(again.conflictResolved,'keep_both');
   assert.equal((await cache.pendingKeys()).length,1);
 });
+test('a later revision after a resolved conflict is staged and the decided versions stay archived',async()=>{
+ const f=fixture();
+ const remote={kind:'set',item_id:'set-1',deleted:true,payload:{},seq:2};
+ const cache=createAccountCache({...f,owner:a,transport:conflictOnce(remote)});
+ await cache.stage({kind:'set',item_id:'set-1',deleted:false,payload:{id:'set-1',weight:31}},'v1');
+ await cache.pull();
+ await assert.rejects(cache.push(),/SYNC_CONFLICT/);
+ await cache.conflictRaiseAll();
+ const [raised]=await cache.conflictList();
+ await cache.conflictResolve(raised.id,'keep_both');
+ const later=await cache.stage({kind:'set',item_id:'set-1',deleted:false,payload:{id:'set-1',weight:33}},'v2');
+ assert.equal(later.conflictResolved,undefined);
+ assert.equal((await cache.pendingKeys()).length,2);
+ const list=await cache.conflictList();
+ assert.equal(list.length,1);
+ assert.equal(list[0].archived,true);
+ const kept=await cache.conflictDetail(raised.id);
+ assert.equal(kept.local.payload.weight,31);
+ assert.equal(kept.server.deleted,true);
+});
 test('an unreadable cache can be rebuilt without discarding the damaged material',async()=>{
   const f=fixture();
   f.storage.setItem('easy-pro-account-v2:'+a,'{"schema":1,"owner_id":"'+a+'","cursor":"broken"');

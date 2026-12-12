@@ -104,23 +104,73 @@ test('keep_both copies local under a fresh id, keeps the server row, and resolve
   assert.equal((await cache.conflictList()).length,0);
 });
 
-test('natural key conflict archives both versions instead of inventing a colliding id',async()=>{
+// A record identified by its own date has no second id to live under: the
+// decision keeps both versions in the conflict record, and a later edit of the
+// same day is a new revision that can be queued again.
+test('natural key conflict keeps both versions readable and accepts a later revision',async()=>{
   const f=fixture();
   const row={kind:'activity',item_id:'body:p1:2026-12-11',deleted:false,payload:{profileId:'p1',day:'2026-12-11',weight:70},seq:3};
   const transport=conflictTransport(row);
   const cache=createAccountCache({...f,owner:A,transport});
-  await cache.stage({kind:'activity',item_id:'body:p1:2026-12-11',deleted:false,payload:{profileId:'p1',day:'2026-12-11',weight:71}});
+  await cache.stage({kind:'activity',item_id:'body:p1:2026-12-11',deleted:false,payload:{profileId:'p1',day:'2026-12-11',weight:71}},'v1');
   await cache.pull();await assert.rejects(cache.push(),/SYNC_CONFLICT/);
   const [raised]=await cache.conflictRaiseAll();
   assert.equal(raised.reason,'NATURAL_KEY');
-  const resolved=await cache.conflictResolve(raised.id,'keep_both');
-  assert.equal(resolved.conflict.resolution.archived,true);
-  assert.equal(resolved.conflict.resolution.result_item_id,undefined);
-  const stillPending=await cache.pendingKeys();
-  assert.equal(stillPending.length,1,'local version stays paused in queue, not duplicated');
-  assert.equal(stillPending[0],'activity:body:p1:2026-12-11');
-  assert.equal((await cache.conflictDetail(raised.id)).local.payload.weight,71);
-  assert.equal((await cache.conflictDetail(raised.id)).server.payload.weight,70);
+  const resolved=await cache.conflictResolve(raised.id,'keep_server');
+  assert.equal(resolved.conflict.status,'resolved');
+  assert.equal((await cache.pendingKeys()).length,0);
+  // The exact version that was dropped cannot come back under the same key.
+  const dropped=await cache.stage({kind:'activity',item_id:'body:p1:2026-12-11',deleted:false,payload:{profileId:'p1',day:'2026-12-11',weight:71}},'v1');
+  assert.equal(dropped.conflictResolved,'keep_server');
+  assert.equal((await cache.pendingKeys()).length,0);
+  // A later edit is a new revision; the decided versions stay in the record.
+  const next=await cache.stage({kind:'activity',item_id:'body:p1:2026-12-11',deleted:false,payload:{profileId:'p1',day:'2026-12-11',weight:72}},'v2');
+  assert.equal(next.conflictResolved,undefined);
+  assert.deepEqual(await cache.pendingKeys(),['activity:body:p1:2026-12-11']);
+  const list=await cache.conflictList();
+  assert.equal(list.length,1);
+  assert.equal(list[0].archived,true);
+  const kept=await cache.conflictDetail(raised.id);
+  assert.equal(kept.archived,true);
+  assert.equal(kept.local.payload.weight,71);
+  assert.equal(kept.server.payload.weight,70);
+  assert.equal(await cache.conflictClearResolved(),1);
+  assert.equal((await cache.conflictList()).length,0);
+});
+
+// A manual health day is projected by its date id. After the decision, writing
+// the dropped version back as a new edit must be possible, and a later mismatch
+// must be raised as a new conflict instead of pausing silently.
+test('a decided health day accepts the dropped version as a new edit and raises a new conflict later',async()=>{
+  const f=fixture();
+  const itemId='manual:day:p1:2026-12-11';
+  const key=JSON.stringify(['health',itemId]);
+  const row={kind:'health',item_id:itemId,deleted:false,payload:{profileId:'p1',part:'day',day:'2026-12-11',value:{values:{energy:1800}}},seq:4};
+  const cache=createAccountCache({...f,owner:A,transport:conflictTransport(row)});
+  await cache.stage({kind:'health',item_id:itemId,deleted:false,payload:{profileId:'p1',part:'day',day:'2026-12-11',value:{values:{energy:2000}}}},'v1');
+  await cache.pull();await assert.rejects(cache.push(),/SYNC_CONFLICT/);
+  const [raised]=await cache.conflictRaiseAll();
+  assert.equal(raised.kind,'health');
+  await cache.conflictResolve(raised.id,'keep_server');
+  const staged=await cache.stage({kind:'health',item_id:itemId,deleted:false,payload:{profileId:'p1',part:'day',day:'2026-12-11',value:{values:{energy:2000}}}},'v2');
+  assert.equal(staged.conflictResolved,undefined);
+  assert.deepEqual(await cache.pendingKeys(),['health:'+itemId]);
+  const detail=await cache.conflictDetail(raised.id);
+  assert.equal(detail.archived,true);
+  assert.equal(detail.local.payload.value.values.energy,2000);
+  assert.equal(detail.server.payload.value.values.energy,1800);
+  // Another device advances the same day again while the new edit is queued.
+  const raw=JSON.parse(f.storage.getItem('easy-pro-account-v2:'+A));
+  raw.rows[key].seq=5;raw.rows[key].payload={profileId:'p1',part:'day',day:'2026-12-11',value:{values:{energy:1900}}};
+  f.storage.setItem('easy-pro-account-v2:'+A,JSON.stringify(raw));
+  const again=await cache.conflictRaiseAll();
+  assert.equal(again.length,1,'the later revision is raised, not silently paused');
+  assert.equal(again[0].id,raised.id);
+  assert.equal(again[0].local.payload.value.values.energy,2000);
+  assert.equal(again[0].server.payload.value.values.energy,1900);
+  const list=await cache.conflictList();
+  assert.equal(list.length,2,'both rounds stay readable');
+  assert.equal(list.filter(entry=>entry.archived).length,1);
 });
 
 test('delete vs update keeps the tombstone authoritative and refuses resurrection',async()=>{

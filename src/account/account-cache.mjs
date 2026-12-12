@@ -53,6 +53,15 @@ function validConflict(record,owner){
   return true;
 }
 function availableSide(snap){return snap?.available===true;}
+// A decided conflict leaves the live map but stays readable: both versions are
+// kept under the same key, or under a suffixed key when the key is taken again.
+function archiveConflict(s,record,now){
+  const store=s.conflictsArchived??={};
+  let key=record.key;
+  if(store[key])key=record.key+'|'+now;
+  store[key]=clone(record);
+  return key;
+}
 const isPlain=value=>Boolean(value)&&typeof value==='object'&&!Array.isArray(value);
 function canonical(value){
   if(Array.isArray(value))return value.map(canonical);
@@ -87,9 +96,15 @@ function conflictSummary(record,row){
     created_at:record.created_at,updated_at:record.updated_at,base_seq:record.base_seq,server_seq:record.server_seq,
     hasResolution:Boolean(record.resolution)};
 }
-function conflictDetail(record,row){
-  return Object.assign(conflictSummary(record,row),{owner_id:record.owner_id,
+function conflictDetail(record,row,archived=false){
+  return Object.assign(conflictSummary(record,row),{owner_id:record.owner_id,archived,
     local:clone(record.local),server:clone(record.server),resolution:record.resolution?clone(record.resolution):null});
+}
+function findConflict(s,id){
+  const live=s.conflicts?.[id];
+  if(live)return {record:live,archived:false};
+  const kept=s.conflictsArchived?.[id];
+  return kept?{record:kept,archived:true}:null;
 }
 function readState(storage,key,owner){
   const raw=storage.getItem(key);
@@ -127,6 +142,12 @@ function readState(storage,key,owner){
   if(s.conflicts!==undefined){
     if(!s.conflicts||Array.isArray(s.conflicts)||typeof s.conflicts!=='object')throw fail('CACHE_UNREADABLE');
     for(const [k,record] of Object.entries(s.conflicts))if(k!==record?.key||!validConflict(record,owner))throw fail('CACHE_UNREADABLE');
+  }
+  if(s.conflictsArchived!==undefined){
+    if(!s.conflictsArchived||Array.isArray(s.conflictsArchived)||typeof s.conflictsArchived!=='object')throw fail('CACHE_UNREADABLE');
+    for(const [k,record] of Object.entries(s.conflictsArchived)){
+      if(!validConflict(record,owner)||!(k===record.key||k.startsWith(record.key+'|')))throw fail('CACHE_UNREADABLE');
+    }
   }
   return s;
 }
@@ -258,26 +279,27 @@ export function createAccountCache({owner,storage,transport,locks=globalThis.nav
     // it is not retried until a user explicitly resolves it.
     conflictList:()=>locked(()=>{
       const s=load();
-      return Object.values(s.conflicts??{}).sort((a,b)=>a.created_at-b.created_at||(a.key<b.key?-1:1))
-        .map(record=>conflictSummary(record,s.rows[record.key]));
+      const live=Object.values(s.conflicts??{}).map(record=>conflictSummary(record,s.rows[record.key]));
+      const kept=Object.values(s.conflictsArchived??{}).map(record=>Object.assign(conflictSummary(record,s.rows[record.key]),{archived:true}));
+      return [...live,...kept].sort((a,b)=>a.created_at-b.created_at||(a.key<b.key?-1:1));
     }),
     conflictDetail:(id)=>locked(()=>{
       if(typeof id!=='string'||!id)throw conflictError('CONFLICT_NOT_FOUND');
-      const s=load(),record=s.conflicts?.[id];
-      if(!record||record.owner_id!==owner)throw conflictError('CONFLICT_NOT_FOUND');
-      return conflictDetail(record,s.rows[id]);
+      const s=load(),found=findConflict(s,id);
+      if(!found||found.record.owner_id!==owner)throw conflictError('CONFLICT_NOT_FOUND');
+      return conflictDetail(found.record,s.rows[found.record.key],found.archived);
     }),
     conflictSnapshots:(id)=>locked(()=>{
       if(typeof id!=='string'||!id)throw conflictError('CONFLICT_NOT_FOUND');
-      const s=load(),record=s.conflicts?.[id];
-      if(!record||record.owner_id!==owner)throw conflictError('CONFLICT_NOT_FOUND');
-      return {local:clone(record.local),server:clone(record.server)};
+      const s=load(),found=findConflict(s,id);
+      if(!found||found.record.owner_id!==owner)throw conflictError('CONFLICT_NOT_FOUND');
+      return {local:clone(found.record.local),server:clone(found.record.server)};
     }),
     conflictRefresh:(id)=>locked(()=>{
       if(typeof id!=='string'||!id)throw conflictError('CONFLICT_NOT_FOUND');
-      const s=load(),record=s.conflicts?.[id];
-      if(!record||record.owner_id!==owner)throw conflictError('CONFLICT_NOT_FOUND');
-      return conflictDetail(record,s.rows[id]);
+      const s=load(),found=findConflict(s,id);
+      if(!found||found.record.owner_id!==owner)throw conflictError('CONFLICT_NOT_FOUND');
+      return conflictDetail(found.record,s.rows[found.record.key],found.archived);
     }),
     // Called by the sync loop after SYNC_CONFLICT. It snapshots every pending
     // operation whose expected revision no longer matches the confirmed row,
@@ -353,6 +375,7 @@ export function createAccountCache({owner,storage,transport,locks=globalThis.nav
     conflictClearResolved:()=>locked(()=>{
       const s=load();let cleared=0;
       for(const [k,record] of Object.entries(s.conflicts??{}))if(record.status==='resolved'){delete s.conflicts[k];cleared++;}
+      for(const k of Object.keys(s.conflictsArchived??{})){delete s.conflictsArchived[k];cleared++;}
       if(cleared){save(s);queueMicrotask(()=>emitConflict('conflicts-cleared',owner,'',0));}
       return cleared;
     }),
@@ -377,10 +400,14 @@ export function createAccountCache({owner,storage,transport,locks=globalThis.nav
       // but only that exact version is held back. An edit made after the decision
       // is a new intent and must be staged and pushed like any other change.
       const resolved=s.conflicts?.[k];
-      if(resolved?.status==='resolved'&&resolved.resolution?.choice!=='keep_local'){
+      if(resolved?.status==='resolved'){
         const decided=resolved.resolution?.journal_version;
-        if(!journalVersion||decided===undefined||decided===null||decided===journalVersion)
+        if(resolved.resolution?.choice!=='keep_local'&&(!journalVersion||decided===undefined||decided===null||decided===journalVersion))
           return {...snapshot(s),conflictResolved:resolved.resolution?.choice??'resolved'};
+        // A later revision starts a new round for this key: the decided versions
+        // stay readable as history, and a new mismatch can be raised again.
+        archiveConflict(s,resolved,Date.now());
+        delete s.conflicts[k];
       }
       // A timed-out request may have committed on the server. Keep its exact
       // operation until the server acknowledges an idempotent retry; never
@@ -527,7 +554,7 @@ export function createAccountCache({owner,storage,transport,locks=globalThis.nav
         throw error;
       }
       check();
-      const next=load();delete next.rows[k];delete next.pending[k];if(next.conflicts)delete next.conflicts[k];save(next);
+      const next=load();delete next.rows[k];delete next.pending[k];if(next.conflicts)delete next.conflicts[k];if(next.conflictsArchived)delete next.conflictsArchived[k];save(next);
       return snapshot(next);
     }),
     clearForLogout:()=>locked(()=>{

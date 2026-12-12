@@ -12,6 +12,7 @@
 // docs/development/sync-scenarios.md.
 import {chromium} from 'playwright';
 import {spawn} from 'node:child_process';
+import {expand,openLegacyNutrition,openSettingsPage} from '../ui-driver.mjs';
 
 const PORT=8794;
 const ORIGIN=`http://127.0.0.1:${PORT}`;
@@ -492,6 +493,126 @@ try{
     JSON.stringify({row:serverRow(conflictId)}));
   check('S14 the refused delete stays visible as an unsynced local operation',
     (await outboxKeys(B1)).includes(`set:${conflictId}`),JSON.stringify(await outboxKeys(B1)));
+
+  // ---- S17 manual health day edited on two devices: both versions stay readable and either can be restored
+  const openManualNutrition=async page=>{
+    await openLegacyNutrition(page);
+    await expand(page,'#health-nutrition-settings');
+    await expand(page,'#health-manual-details');
+  };
+  const saveSteps=async(page,steps)=>{
+    await page.locator('#health-log-steps').fill(String(steps));
+    await page.locator('#health-log button[type="submit"]').click();
+  };
+  const localHealth=async(page,id)=>(await localData(page))?._manualHealth?.[id]?.payload?.value?.values?.steps??null;
+  // The settings page must not offer "keep both" for a record that is identified
+  // by its own date, because a second copy could never be shown back.
+  const keepBothOffered=async(page,itemId)=>{
+    await openSettingsPage(page,'sync');
+    await page.waitForFunction(id=>{const host=document.getElementById('easy-conflict-host');return Boolean(host)&&host.textContent.includes(id);},itemId,{timeout:15000});
+    const disabled=await page.evaluate(id=>{
+      const row=[...document.querySelectorAll('#easy-conflict-host .easy-trash-row')].find(node=>node.textContent.includes(id));
+      const button=[...(row?.querySelectorAll('button')??[])].find(node=>node.textContent==='保留双方');
+      return Boolean(button)&&button.disabled;
+    },itemId);
+    await page.locator('#easy-close-settings').click();
+    return !disabled;
+  };
+  await openManualNutrition(A1);
+  const healthDay=await A1.locator('#health-day').inputValue();
+  const healthItemId=`manual:day:${A.legacy}:${healthDay}`;
+  const healthKey='health:'+healthItemId;
+  const healthConflictKey=JSON.stringify(['health',healthItemId]);
+  const serverHealth=()=>rows.get(A.id).get(healthKey)??null;
+  await saveSteps(A1,1111);
+  check('S17 device A publishes a manual health day',
+    await waitFor(async()=>serverHealth()?.payload?.value?.values?.steps===1111,20000),JSON.stringify(serverHealth()));
+  await syncClick(B1);
+  check('S17 device B receives the published day',await waitFor(async()=>await localHealth(B1,healthItemId)===1111,20000),String(await localHealth(B1,healthItemId)));
+  await deviceB.context.setOffline(true);
+  await openManualNutrition(B1);
+  await saveSteps(B1,2222);
+  check('S17 the offline health edit waits in the durable outbox',
+    (await outboxKeys(B1)).includes(healthKey),JSON.stringify(await outboxKeys(B1)));
+  await saveSteps(A1,3333);
+  check('S17 device A publishes its own edit of the same day',
+    await waitFor(async()=>serverHealth()?.payload?.value?.values?.steps===3333,20000),JSON.stringify(serverHealth()));
+  await deviceB.context.setOffline(false);
+  await clearSyncError(B1);
+  await syncClick(B1);
+  const healthRaised=await waitFor(async()=>await B1.evaluate(async id=>(await window.EasySyncConflicts.list()).some(c=>c.item_id===id&&c.status==='open'),healthItemId),20000);
+  check('S17 the two edits of one day are persisted as a conflict with both versions',healthRaised);
+  const healthKeepBoth=await keepBothOffered(B1,healthItemId);
+  check('S17 a date-keyed record is not offered as two records',healthKeepBoth===false);
+  await B1.evaluate(id=>window.EasySyncConflicts.resolve(id,'keep_server'),healthConflictKey);
+  check('S17 the decision retires the local operation and adopts the cloud version',
+    await waitFor(async()=>!(await outboxKeys(B1)).includes(healthKey)&&await localHealth(B1,healthItemId)===3333,20000),
+    JSON.stringify({outbox:await outboxKeys(B1),steps:await localHealth(B1,healthItemId)}));
+  await B1.waitForFunction(()=>{const d=document.getElementById('health-conflicts');return Boolean(d)&&!d.hidden;},{timeout:15000});
+  await expand(B1,'#health-conflicts');
+  const healthConflictText=(await B1.locator('#health-conflict-list').textContent())??'';
+  check('S17 both decided versions stay readable on the health page',
+    healthConflictText.includes('本机版本：步数 2222 步')&&healthConflictText.includes('云端版本：步数 3333 步'),healthConflictText.slice(0,300));
+  await B1.evaluate(()=>{window.EasyInteraction.confirm=async()=>true;});
+  await B1.locator('#health-conflict-list button',{hasText:'恢复为本天记录'}).first().click();
+  check('S17 the chosen version is written back as the record of that day',
+    await waitFor(async()=>serverHealth()?.payload?.value?.values?.steps===2222,20000),JSON.stringify(serverHealth()));
+  const bothHealthVersions=await waitFor(async()=>{
+    const text=(await B1.locator('#health-conflict-list').textContent())??'';
+    return text.includes('云端版本：步数 3333 步')&&text.includes('本机版本：步数 2222 步');
+  },15000);
+  check('S17 the other version is still readable after the restore',bothHealthVersions,(await B1.locator('#health-conflict-list').textContent())??'');
+
+  // ---- S18 body day edited on two devices: the date-keyed record refuses keep_both and stays restorable
+  const bodyDay='2026-12-01';
+  const s18ItemId=`body:${A.legacy}:${bodyDay}`;
+  const s18Key='activity:'+s18ItemId;
+  const s18ConflictKey=JSON.stringify(['activity',s18ItemId]);
+  const serverBody=()=>rows.get(A.id).get(s18Key)??null;
+  const saveBodyWeight=async(page,weight)=>{
+    await page.evaluate(()=>document.getElementById('view-data')?.click());
+    await page.locator('#ep-body-open').click();
+    await page.locator('#measure-date').fill(bodyDay);
+    await page.locator('#measure-weight').fill(String(weight));
+    await page.locator('#measure-save').click();
+  };
+  const localBodyWeight=async page=>(await localData(page))?.bodyStats?.find(row=>row.id===s18ItemId)?.weight??null;
+  await syncClick(B1);
+  check('S18 device B holds the shared body day',await waitFor(async()=>await localBodyWeight(B1)===66.4,20000),String(await localBodyWeight(B1)));
+  await deviceB.context.setOffline(true);
+  await saveBodyWeight(B1,66.9);
+  check('S18 the offline body edit waits in the durable outbox',
+    (await outboxKeys(B1)).includes(s18Key),JSON.stringify(await outboxKeys(B1)));
+  await saveBodyWeight(A1,67.4);
+  check('S18 device A publishes its own edit of the same day',
+    await waitFor(async()=>serverBody()?.payload?.weight===67.4,20000),JSON.stringify(serverBody()));
+  await deviceB.context.setOffline(false);
+  await clearSyncError(B1);
+  await syncClick(B1);
+  const bodyRaised=await waitFor(async()=>await B1.evaluate(async id=>(await window.EasySyncConflicts.list()).some(c=>c.item_id===id&&c.status==='open'),s18ItemId),20000);
+  check('S18 the two edits of one body day are persisted as a conflict with both versions',bodyRaised);
+  const bodyKeepBoth=await keepBothOffered(B1,s18ItemId);
+  check('S18 a body day is not offered as two records',bodyKeepBoth===false);
+  await B1.evaluate(id=>window.EasySyncConflicts.resolve(id,'keep_server'),s18ConflictKey);
+  check('S18 the decision adopts the cloud version of that day',
+    await waitFor(async()=>!(await outboxKeys(B1)).includes(s18Key)&&await localBodyWeight(B1)===67.4,20000),
+    JSON.stringify({outbox:await outboxKeys(B1),weight:await localBodyWeight(B1)}));
+  await B1.evaluate(()=>document.getElementById('view-data')?.click());
+  await B1.locator('#ep-body-open').click();
+  await B1.waitForFunction(()=>{const d=document.getElementById('measure-conflicts');return Boolean(d)&&!d.hidden;},{timeout:15000});
+  await expand(B1,'#measure-conflicts');
+  const bodyConflictText=(await B1.locator('#measure-conflict-list').textContent())??'';
+  check('S18 both decided versions stay readable on the body page',
+    bodyConflictText.includes('本机版本：体重 66.9 kg')&&bodyConflictText.includes('云端版本：体重 67.4 kg'),bodyConflictText.slice(0,300));
+  await B1.evaluate(()=>{window.EasyInteraction.confirm=async()=>true;});
+  await B1.locator('#measure-conflict-list button',{hasText:'恢复为本天记录'}).first().click();
+  check('S18 the chosen version is written back as the record of that day',
+    await waitFor(async()=>serverBody()?.payload?.weight===66.9,20000),JSON.stringify(serverBody()));
+  const bothBodyVersions=await waitFor(async()=>{
+    const text=(await B1.locator('#measure-conflict-list').textContent())??'';
+    return text.includes('云端版本：体重 67.4 kg')&&text.includes('本机版本：体重 66.9 kg');
+  },15000);
+  check('S18 the other version is still readable after the restore',bothBodyVersions,(await B1.locator('#measure-conflict-list').textContent())??'');
 
   check('no uncaught page errors',deviceA.errors.length===0&&deviceB.errors.length===0,[...deviceA.errors,...deviceB.errors].join(' | '));
 }catch(error){
