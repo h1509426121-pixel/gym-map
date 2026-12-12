@@ -149,6 +149,9 @@
   const accountMode = () => Boolean(window.EasyAccountScope?.enabled);
   const accountLocked = () => Boolean(window.EasyAccountScope?.locked);
   const accountActive = () => Boolean(window.EasyAccountScope?.account);
+  // Local mode: no account is active and no transition is in flight. Records stay on this device
+  // and nothing is queued for, or sent to, any cloud — the legacy anonymous room included.
+  const localPhase = () => !accountActive() && !accountLocked();
   const manualHealthId = (profile,part,day) => `manual:${part}:${profile}${part==='day'?':'+day:''}`;
   const manualHealthProfileAllowed = id => {
     const account=window.EasyAccountAccess?.current();
@@ -2142,12 +2145,13 @@
     function readSyncQueue(source=readData(aliases)){
       const q=source._syncOutbox??{};
       if(!q||typeof q!=='object'||Array.isArray(q))throw new JournalError('本地同步队列格式异常。');
-      return accountActive()?{...q}:{...readLegacyQueue(),...q};
+      return accountActive()?{...q}:localPhase()?{}:{...readLegacyQueue(),...q};
     }
     const queueCount=()=>{try{return Object.keys(readSyncQueue()).length+(accountActive()?Object.keys(readLegacyQueue()).length:0);}catch{return -1;}};
     function commitLocal(next,ops=[],queue=readSyncQueue(next)){
-      const q={...queue};
-      for(const op of ops)q[`${op.kind}:${op.item_id}`]={...op,ver:newId()};
+      // Local mode has no cloud to queue for: a save writes the record and nothing else.
+      const q=localPhase()?{}:{...queue};
+      for(const op of ops)if(!localPhase())q[`${op.kind}:${op.item_id}`]={...op,ver:newId()};
       next._schemaVersion=1;
       if(Array.isArray(next._localTrash))next._localTrash=next._localTrash.filter(x=>Number.isFinite(x?.deletedAt)&&Date.now()-x.deletedAt<30*86400000).slice(-200);
       next._syncOutbox=q;
@@ -2186,6 +2190,9 @@
       if(pendingCount<0){status.textContent='同步队列无法读取 · 已保护原数据，请备份';status.dataset.state='error';badgeState('同步异常','error');return;}
       if (accountLocked()) {
         message = '登录后同步个人记录';
+      } else if (localPhase()) {
+        message = '本机模式 · 记录只保存在这台设备';
+        badgeState('本机模式','local');
       } else if (navigator.onLine===false) {
         message = pendingCount ? `离线使用中 · ${pendingCount} 项待同步` : '离线使用中';
       } else if (syncState === 'error') {
@@ -2584,6 +2591,8 @@
     async function performSync(interactive){
       // A transition in flight must not touch any cloud space or private key.
       if(accountLocked()){syncState='idle';syncErrors=[];updateSyncUi();return;}
+      // Local mode never contacts a cloud: no legacy anonymous room, no shared passcode.
+      if(localPhase()){syncState='local';syncErrors=[];updateSyncUi();return;}
       if(sharedRpcForbidden()){
         if(!window.EasyAccountScope?.owner){syncState='error';syncErrors=['请先登录账户，本机私人记录已锁定'];updateSyncUi();return;}
         const started=window.EasyAccountScope.epoch;
