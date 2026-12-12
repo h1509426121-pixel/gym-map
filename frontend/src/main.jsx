@@ -20,6 +20,7 @@ import { guardFocusZoom } from './lib/viewport-zoom.js'
 import { initBuildCaps } from './lib/channel.js'
 import { startNetLog } from './lib/net-log.js'
 import { applyDisplay } from './lib/display-prefs.js'
+import { getEasyAccount } from './lib/easy-account-singleton.js'
 
 // App.jsx restores per-route scroll itself; the browser's own attempt races it.
 // A script that dies before the app draws would otherwise leave the boot logo lifting forever.
@@ -53,6 +54,10 @@ const render = () => createRoot(document.getElementById('root')).render(
 // answers still gets its app after a moment.
 if (MOBILE) Promise.race([initBuildCaps().catch(() => {}), new Promise(r => setTimeout(r, 700))]).then(render)
 else render()
+
+// 统一账户：启动时把会话恢复回来。会话失效就回到本机模式（账户数据不会留在工作副本里）；
+// 网络失败保持现状，不清任何数据。
+getEasyAccount().restore().catch(() => {})
 
 // The photos and videos of custom exercises, in every build (the phone and the demo included):
 // uploads of what the server lacks, the local clean-up, and the plan's files kept offline.

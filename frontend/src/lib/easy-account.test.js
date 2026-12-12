@@ -1,0 +1,151 @@
+import { describe, it, expect } from 'vitest'
+import { createEasyAccount } from './easy-account.js'
+
+const memoryStorage = () => {
+  const m = new Map()
+  return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)) }, removeItem: k => { m.delete(k) }, get length() { return m.size }, key: i => [...m.keys()][i] ?? null }
+}
+const freshState = () => ({ unit: 'kg', lang: 'zh', workouts: [], routines: [], week: {}, bodyweight: [], measurements: [], customMeasurements: [], healthDays: {}, healthGoal: null, trash: {}, conflicts: {} })
+const restartedState = cur => ({ ...freshState(), lang: cur?.lang || 'zh' })
+
+function fakeStore(initial) {
+  const box = { S: initial }
+  return { box, store: { getState: () => ({ S: box.S, update: mut => { mut(box.S); return box.S } }), subscribe: () => () => {} } }
+}
+
+const profileRow = (id, seq) => ({ kind: 'profile', item_id: id, payload: { id, name: '何' }, deleted: false, seq })
+const setRow = (id, profileId, seq) => ({ kind: 'set', item_id: id, payload: { id, profileId, day: '2026-12-01', movementId: 'm-unknown', mode: 'total', weight: 60, reps: 8 }, deleted: false, seq })
+
+function fakeClient({ rows = [], health = null, doc = null, account = { user_id: 'u1', legacy_profile_id: 'p1', display_name: '何' }, identity = 'u1' } = {}) {
+  const calls = []
+  return {
+    calls,
+    localIdentity: () => identity,
+    async login(number) { calls.push(['login', number]); return account },
+    async register(number) { calls.push(['register', number]); return account },
+    async logout() { calls.push(['logout']) },
+    async restore() { calls.push(['restore']); return account },
+    async changePassword() { calls.push(['changePassword']) },
+    async rpc(name, params) {
+      calls.push([name, params])
+      if (name === 'easy_v2_pull') return { owner_id: account.user_id, server_seq: rows.length, has_more: false, items: rows }
+      if (name === 'easy_v2_health_read') return health || { ok: true, owner_id: account.user_id, binding: 'unbound' }
+      if (name === 'easy_v2_doc_pull') {
+        if (!doc) throw Object.assign(new Error('missing'), { code: 'RPC_UNAVAILABLE', status: 404 })
+        return { owner_id: account.user_id, rev: doc.rev, state: doc.state }
+      }
+      if (name === 'easy_v2_doc_push') return { owner_id: account.user_id, rev: (doc?.rev ?? 0) + 1 }
+      throw new Error('unexpected rpc ' + name)
+    },
+  }
+}
+
+const make = (opts = {}) => {
+  const storage = opts.storage || memoryStorage()
+  const { store, box } = fakeStore(opts.initial || { ...freshState(), workouts: [{ id: 'local-1', entries: [] }] })
+  const client = opts.client || fakeClient(opts)
+  const account = createEasyAccount({ store, storage, client, freshState, restartedState, now: () => Date.parse('2026-12-13T12:00:00Z') })
+  return { account, storage, box, client }
+}
+
+describe('统一账户的门面', () => {
+  it('登录后读取账户全部历史，并把它存成这个账户自己的副本', async () => {
+    const { account, storage, box, client } = make({ rows: [profileRow('p1', 1), setRow('s1', 'p1', 2)] })
+    const r = await account.login('13800138000', 'secret123')
+    expect(r.account.user_id).toBe('u1')
+    expect(r.imported.ok).toBe(true)
+    expect(r.imported.counts.sets).toBe(1)
+    expect(client.calls.some(c => c[0] === 'easy_v2_pull')).toBe(true)
+    // 工作副本里不再有本机那条记录，账户副本已经存下来。
+    expect(box.S.workouts.some(w => w.id === 'local-1')).toBe(false)
+    expect(JSON.parse(storage.getItem('easy_account_state_v1:u1'))).toBeTruthy()
+    expect(JSON.parse(storage.getItem('easy_account_local_state_v1')).workouts[0].id).toBe('local-1')
+    expect(account.status().signedIn).toBe(true)
+  })
+
+  it('退出登录回到本机模式：本机副本原样回来，账户数据不留在工作副本里', async () => {
+    const { account, box } = make({ rows: [profileRow('p1', 1), setRow('s1', 'p1', 2)] })
+    await account.login('13800138000', 'secret123')
+    await account.logout()
+    expect(account.status().signedIn).toBe(false)
+    expect(box.S.workouts.map(w => w.id)).toEqual(['local-1'])
+  })
+
+  it('两个账户的副本互不混合', async () => {
+    const storage = memoryStorage()
+    const a = make({ storage, rows: [profileRow('p1', 1), setRow('s1', 'p1', 2)] })
+    await a.account.login('13800138000', 'secret123')
+    await a.account.logout()
+    const b = make({ storage, initial: a.box.S, client: fakeClient({ rows: [profileRow('p2', 1)], account: { user_id: 'u2', legacy_profile_id: 'p2', display_name: '玉' } }) })
+    await b.account.login('13900139000', 'secret123')
+    expect(b.account.status().account.user_id).toBe('u2')
+    // 两个账户各存各的副本；第二个账户的工作副本里没有第一个账户的记录，也没有本机那条记录。
+    expect(JSON.parse(storage.getItem('easy_account_state_v1:u1'))).toBeTruthy()
+    expect(JSON.parse(storage.getItem('easy_account_state_v1:u2'))).toBeTruthy()
+    expect(b.box.S.workouts).toEqual([])
+    // 本机副本还在自己的键下，登录第二个账户不会把它带走。
+    expect(JSON.parse(storage.getItem('easy_account_local_state_v1')).workouts.map(w => w.id)).toEqual(['local-1'])
+  })
+
+  it('云同步没部署时如实报告，不发推送', async () => {
+    const { account, client } = make({ rows: [profileRow('p1', 1)] })
+    await account.login('13800138000', 'secret123')
+    const r = await account.syncDocument()
+    expect(r).toEqual({ available: false })
+    expect(account.status().docSync).toBe('unavailable')
+    expect(client.calls.some(c => c[0] === 'easy_v2_doc_push')).toBe(false)
+  })
+
+  it('云同步可用时：先拉、合并、再推，并记下修订', async () => {
+    const { account, client } = make({ rows: [profileRow('p1', 1)], doc: { rev: 7, state: { ...freshState(), workouts: [{ id: 'remote-1', entries: [] }] } } })
+    await account.login('13800138000', 'secret123')
+    const r = await account.syncDocument()
+    expect(r).toEqual({ available: true, rev: 8 })
+    expect(client.calls.some(c => c[0] === 'easy_v2_doc_push' && c[1].p_base_rev === 7)).toBe(true)
+    expect(account.status().docRev).toBe(8)
+  })
+
+  it('设备健康数据：没绑定就如实说没有，绑定就把读数落进状态', async () => {
+    const unbound = make({ rows: [profileRow('p1', 1)] })
+    await unbound.account.login('13800138000', 'secret123')
+    expect((await unbound.account.syncHealth()).binding).toBe('unbound')
+
+    const bound = make({
+      rows: [profileRow('p1', 1)],
+      health: { ok: true, owner_id: 'u1', binding: 'bound', last_sync_at: '2026-12-13T08:00:00Z', body_measurements: [{ measured_at: '2026-12-13T07:30:00+08:00', source: 'mi_fitness_cloud', weight_kg: 70.2 }], daily_summaries: [] },
+    })
+    await bound.account.login('13800138000', 'secret123')
+    const r = await bound.account.syncHealth()
+    expect(r.binding).toBe('bound')
+    expect(r.lastSyncAt).toBe('2026-12-13T08:00:00Z')
+    expect(r.out.weights).toBeGreaterThan(0)
+    expect(bound.box.S.bodyweight.length).toBeGreaterThan(0)
+  })
+
+  it('启动恢复：没有登录过就不问服务端；会话失效回到本机模式', async () => {
+    const idle = make()
+    expect(await idle.account.restore()).toBe(null)
+    expect(idle.client.calls).toEqual([])
+
+    const storage = memoryStorage()
+    const first = make({ storage, rows: [profileRow('p1', 1)] })
+    await first.account.login('13800138000', 'secret123')
+    // 重新打开 App：同一个存储、同一份工作副本（App 自己持久化的那份）。
+    const again = make({ storage, initial: first.box.S })
+    expect((await again.account.restore()).user_id).toBe('u1')
+
+    const gone = make({ storage, initial: first.box.S, client: fakeClient({ identity: null }) })
+    expect(await gone.account.restore()).toBe(null)
+    expect(gone.account.status().signedIn).toBe(false)
+  })
+
+  it('读取历史失败不影响登录：账户已登录，失败原因如实记在结果里', async () => {
+    const client = fakeClient({ rows: [] })
+    client.rpc = async name => { if (name === 'easy_v2_pull') throw new Error('boom'); throw new Error('unexpected') }
+    const { account } = make({ client })
+    const r = await account.login('13800138000', 'secret123')
+    expect(r.account.user_id).toBe('u1')
+    expect(r.imported.ok).toBe(false)
+    expect(r.imported.reason).toBe('import-failed')
+  })
+})

@@ -1,0 +1,208 @@
+import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { getEasyAccount } from '../lib/easy-account-singleton.js'
+import { loginMessage } from '../lib/easy-account-auth.js'
+
+// 账户 —— 设置下的二级页：数字账号 + 密码登录、读取账户全部历史、设备健康数据、云同步状态。
+//
+// 一个账户只对应一个本人身份；本机模式照旧保留（不登录也能完整使用）。
+// 这里不放假数据：没读到就是没读到，云同步没部署就写没部署。
+
+const REASON = {
+  'no-profile': '这个账户里没有训练档案。',
+  'ambiguous-profile': '这个账户里有多个训练档案，无法确定是哪一个，所以没有导入。',
+  'import-failed': '读取账户历史失败。',
+}
+const PENDING_REASON = {
+  'unmapped-movement': '动作没能对应到动作库',
+  'timed-per-side': '既计时又单侧',
+  'unknown-mode': '计重方式读不出来',
+  'plates-no-bar': '挂片记录缺杠铃重量',
+  'per-side-ambiguous': '单侧写法有歧义',
+}
+
+function groupReasons(list) {
+  const out = new Map()
+  for (const p of list || []) {
+    const key = PENDING_REASON[p?.reason] || p?.reason || '其它原因'
+    out.set(key, (out.get(key) || 0) + 1)
+  }
+  return [...out.entries()].map(([k, n]) => `${k} ${n} 条`).join('、')
+}
+
+function importText(r) {
+  if (!r) return ''
+  if (!r.ok) return (REASON[r.reason] || '没有导入。') + (r.error ? ` ${r.error}` : '')
+  const c = r.counts || {}
+  const a = r.added || {}
+  const s = r.skipped || {}
+  const lines = [
+    `云端读到：训练记录 ${c.sets ?? 0} 组、体重 ${c.bodyStats ?? 0} 天、计划 ${c.plans ?? 0} 个、健康记录 ${c.manualHealth ?? 0} 条、已删除 ${c.tombstones ?? 0} 条。`,
+    `已并入这台设备：训练 ${a.workoutIds?.length ?? 0} 次、计划 ${a.routineIds?.length ?? 0} 个、体重 ${a.bodyweightDays?.length ?? 0} 天、身体指标 ${a.measurementDays?.length ?? 0} 天、健康记录 ${a.healthDays?.length ?? 0} 天。`,
+  ]
+  const skipped = (s.workouts ?? 0) + (s.routines ?? 0) + (s.bodyweight ?? 0) + (s.measurements ?? 0) + (s.healthDays ?? 0) + (s.planDays ?? 0)
+  if (skipped) lines.push(`这台设备上已经有了、没有覆盖：${skipped} 项。`)
+  const pending = [...(r.report?.pending || []), ...(r.report?.planPending || []), ...(r.report?.metricPending || [])]
+  if (pending.length) lines.push(`没有迁移 ${pending.length} 条，原记录仍在云端：${groupReasons(pending)}。`)
+  lines.push('云端记录一条都没有改动。')
+  return lines.join('\n')
+}
+
+function healthText(r) {
+  if (!r) return ''
+  if (r.binding !== 'bound') return '这个账户还没有绑定任何设备数据，所以没有读到读数。'
+  const out = r.out || {}
+  const parts = []
+  if (out.weights) parts.push(`新增体重 ${out.weights} 条`)
+  if (out.fields) parts.push(`更新测量值 ${out.fields} 项`)
+  const skipped = out.skipped || []
+  const manual = skipped.filter(x => x.reason === 'manual-wins').length
+  const removed = skipped.filter(x => x.reason === 'removed').length
+  if (manual) parts.push(`${manual} 条体重因当天已有手填记录而没有写入`)
+  if (removed) parts.push(`${removed} 条体重已被你删除，没有恢复`)
+  return (parts.length ? parts.join('；') + '。' : '没有新的读数。') + (r.lastSyncAt ? ` 设备最近一次同步：${r.lastSyncAt}。` : '')
+}
+
+export default function EasyAccount() {
+  const nav = useNavigate()
+  const account = getEasyAccount()
+  const [st, setSt] = useState(() => account.status())
+  const [mode, setMode] = useState('login')
+  const [number, setNumber] = useState('')
+  const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [showChange, setShowChange] = useState(false)
+  const [busy, setBusy] = useState('')
+  const [msg, setMsg] = useState(null)
+
+  const refresh = () => setSt(account.status())
+  useEffect(() => { refresh() }, [])
+
+  const run = async (name, fn) => {
+    setBusy(name); setMsg(null)
+    try { await fn() } catch (e) { setMsg({ tone: 'error', text: loginMessage(e) }) }
+    finally { setBusy(''); refresh() }
+  }
+
+  const submit = e => {
+    e.preventDefault()
+    if (mode === 'register' && password !== confirm) { setMsg({ tone: 'error', text: '两次输入的密码不一致。' }); return }
+    run(mode, async () => {
+      const r = mode === 'login' ? await account.login(number, password) : await account.register(number, password)
+      setNumber(''); setPassword(''); setConfirm('')
+      setMsg({ tone: 'ok', text: mode === 'login' ? (r.imported ? importText(r.imported) : '登录成功。') : '注册成功，已登录。' })
+    })
+  }
+
+  const acc = st.account
+  return (
+    <div className="ep-page ep-account">
+      <header className="ep-page-head">
+        <button type="button" className="ep-back" onClick={() => nav('/data')}>‹ 数据</button>
+        <h1 className="ep-page-title">账户</h1>
+        <p className="ep-page-summary">
+          {acc ? `已登录${acc.display_name ? ' · ' + acc.display_name : ''}。一个账户对应一个人。` : '当前是本机模式：数据只在这台设备上，不登录也能完整使用。'}
+        </p>
+      </header>
+
+      {msg && <p className={msg.tone === 'error' ? 'ep-error' : 'ep-note'} role="status" style={{ whiteSpace: 'pre-line' }}>{msg.text}</p>}
+
+      {!acc && (
+        <section className="ep-card" aria-label="登录">
+          <h2 className="ep-card-title">{mode === 'login' ? '登录账户' : '注册新账户'}</h2>
+          <p className="ep-note">用 11 位数字账号和密码登录，不收短信验证码。登录后直接读取这个账户的全部历史数据。</p>
+          <form onSubmit={submit} noValidate>
+            <label className="ep-field">
+              数字账号
+              <input className="ep-input" type="text" inputMode="numeric" autoComplete="username" value={number} onChange={e => setNumber(e.target.value)} />
+            </label>
+            <label className="ep-field">
+              密码
+              <input className="ep-input" type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={e => setPassword(e.target.value)} />
+            </label>
+            {mode === 'register' && (
+              <label className="ep-field">
+                再输一遍密码
+                <input className="ep-input" type="password" autoComplete="new-password" value={confirm} onChange={e => setConfirm(e.target.value)} />
+              </label>
+            )}
+            <div className="ep-row-actions">
+              <button type="submit" className="ep-btn ep-btn-primary" disabled={!!busy}>{busy === mode ? '处理中…' : mode === 'login' ? '登录' : '注册并登录'}</button>
+              <button type="button" className="ep-btn" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setMsg(null) }}>
+                {mode === 'login' ? '没有账户？注册' : '已有账户？登录'}
+              </button>
+            </div>
+          </form>
+        </section>
+      )}
+
+      {acc && (
+        <>
+          <section className="ep-card" aria-label="账户">
+            <h2 className="ep-card-title">这个账户</h2>
+            <ul className="ep-list-reset">
+              <li><div className="ep-row ep-row-static"><span className="ep-row-label">身份</span><span className="ep-row-value">{acc.display_name || '未填写'}</span></div></li>
+              <li><div className="ep-row ep-row-static"><span className="ep-row-label">训练档案</span><span className="ep-row-value">{acc.legacy_profile_id || '未关联'}</span></div></li>
+            </ul>
+            <div className="ep-row-actions">
+              <button type="button" className="ep-btn" onClick={() => run('import', async () => { setMsg({ tone: 'ok', text: importText(await account.importHistory()) }) })} disabled={!!busy}>
+                {busy === 'import' ? '读取中…' : '重新读取账户历史'}
+              </button>
+              <button type="button" className="ep-btn" onClick={() => run('logout', async () => { await account.logout(); setMsg({ tone: 'ok', text: '已退出登录，回到本机模式。' }) })} disabled={!!busy}>
+                退出登录
+              </button>
+            </div>
+          </section>
+
+          <section className="ep-card" aria-label="设备健康数据">
+            <h2 className="ep-card-title">设备健康数据</h2>
+            <p className="ep-note">小米手环 11 与米家 S800 体脂秤的读数通过这个账户读取（只读，不改云端）。</p>
+            <div className="ep-row-actions">
+              <button type="button" className="ep-btn" onClick={() => run('health', async () => { setMsg({ tone: 'ok', text: healthText(await account.syncHealth()) }) })} disabled={!!busy}>
+                {busy === 'health' ? '读取中…' : '读取设备数据'}
+              </button>
+            </div>
+          </section>
+
+          <section className="ep-card" aria-label="云同步">
+            <h2 className="ep-card-title">云同步</h2>
+            <p className="ep-note">
+              {st.docSync === 'ready'
+                ? '这台设备的新数据会与云端同步。'
+                : st.docSync === 'unavailable'
+                  ? '服务器还没有部署文档同步：新数据先保存在这台设备上，账户历史已经可以读取。'
+                  : '还没有检测服务器是否支持云同步。'}
+            </p>
+            <div className="ep-row-actions">
+              <button type="button" className="ep-btn" onClick={() => run('sync', async () => {
+                const r = await account.syncDocument()
+                setMsg({ tone: 'ok', text: !r.available ? '服务器还没有部署文档同步，新数据先保存在这台设备上。' : r.conflict ? '云端一直在被另一台设备修改，这次没有同步成功，稍后再试。' : `已与云端同步（修订 ${r.rev}）。` })
+              })} disabled={!!busy}>
+                {busy === 'sync' ? '同步中…' : '立即同步'}
+              </button>
+            </div>
+          </section>
+
+          <section className="ep-card" aria-label="密码">
+            <h2 className="ep-card-title">密码</h2>
+            {!showChange
+              ? <button type="button" className="ep-btn" onClick={() => setShowChange(true)}>修改密码</button>
+              : (
+                <form onSubmit={e => { e.preventDefault(); run('pwd', async () => { await account.changePassword(newPassword); setNewPassword(''); setShowChange(false); setMsg({ tone: 'ok', text: '密码已修改。' }) }) }} noValidate>
+                  <label className="ep-field">
+                    新密码（至少 8 个字符）
+                    <input className="ep-input" type="password" autoComplete="new-password" value={newPassword} onChange={e => setNewPassword(e.target.value)} />
+                  </label>
+                  <div className="ep-row-actions">
+                    <button type="submit" className="ep-btn ep-btn-primary" disabled={!!busy}>保存新密码</button>
+                    <button type="button" className="ep-btn" onClick={() => { setShowChange(false); setNewPassword('') }}>取消</button>
+                  </div>
+                </form>
+              )}
+          </section>
+        </>
+      )}
+    </div>
+  )
+}

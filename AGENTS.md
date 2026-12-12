@@ -1,6 +1,13 @@
-# Easy Pro 重建分支（rebuild/opengym-base）工作规则
+# Easy Pro 统一底座（rebuild/opengym-base）工作规则
 
-本分支以 openGym v1.4.6 为底座重建 Easy Pro。**原 Easy Pro 仓库的 main / gh-pages 保持不动**，随时可回退。
+**只有一个 Easy Pro、一套技术架构、一套正式业务代码、一套账户与数据、一条正式主线。**
+
+- 唯一集成主线：本分支 `rebuild/opengym-base`（以 openGym v1.4.6 为底座的产品化改造）。
+- 唯一产品任务清单：`docs/EASY_PRO_TASKS.md`。所有历史需求汇总在那里，完成度按真实可用性判断。
+- 旧底座（`main` / `gh-pages`，现网 3.16.0）**冻结**：只做必要修复，不再加功能；替代能力完成并验收前不删除、不覆盖生产数据、不发布不完整版本。
+- 不再建立长期并行分支；不再用「第 N 代」称呼产品，文档与汇报统一用 **Easy Pro**。
+- 账户与数据：沿用现有 Supabase 项目，数字账号 + 密码（不引入短信验证码），一个账户对应一个人，保留本机独立模式；登录后读取该账户全部历史。实现见 `frontend/src/lib/easy-account-*.js`，服务端文档同步契约（未部署）见 `scripts/sql/easy_v2_doc_sync.sql`。
+- 对现有账户表 `easy_private.account_items` **只读**：新数据不写进旧表（旧客户端会把不认识的记录当成自己的数据处理）。
 
 ## 许可与素材（不可协商）
 

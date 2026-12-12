@@ -8,6 +8,7 @@ import { xiaomiSummary } from '../lib/easy-xiaomi.js'
 import { healthLine } from '../lib/easy-health.js'
 import { recoverableOf } from '../lib/easy-recover.js'
 import { syncNowWithToast } from '../components/ServerSync.jsx'
+import { getEasyAccount } from '../lib/easy-account-singleton.js'
 import EasySettingsLink from '../components/EasySettingsLink.jsx'
 import { exOr } from '../lib/exercises.js'
 import { exerciseNameClass, exerciseNameFor } from '../lib/i18n.js'
@@ -64,6 +65,7 @@ export default function EasyData() {
   const S = useStore(s => s.S)
   const update = useStore(s => s.update)
   const user = useStore(s => s.user)
+  const account = getEasyAccount().status()
   const sync = useStore(s => s.sync)
   const today = todayISO()
   const overview = useMemo(() => trainingOverview(S, today), [S, today])
@@ -121,7 +123,7 @@ export default function EasyData() {
 
       <section className="ep-card" aria-label="我的数据">
         <h2 className="ep-card-title">我的数据</h2>
-        <p className="ep-note" style={{ marginTop: -6 }}>{user?.name ? `已登录到 ${user.name}` : '本机模式（没有登录账户）'}</p>
+        <p className="ep-note" style={{ marginTop: -6 }}>{account.signedIn ? `已登录${account.account?.display_name ? ' · ' + account.account.display_name : ''}` : '本机模式（没有登录账户）'}</p>
         {owned ? (
           <p className="ep-lead">
             {user ? '已恢复' : '这台设备上有'} {status.sets} 组训练记录 · 共 {status.sessions} 次训练 · {status.exercises} 个动作
@@ -153,6 +155,12 @@ export default function EasyData() {
             <button type="button" className="ep-row" onClick={() => nav('/migrate')}>
               <span className="ep-row-label">导入旧版数据</span>
               <span className="ep-row-value">备份文件</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" className="ep-row" onClick={() => nav('/account')}>
+              <span className="ep-row-label">账户</span>
+              <span className="ep-row-value">{account.signedIn ? '已登录 · 读取历史与设备数据' : '登录 / 注册'}</span>
             </button>
           </li>
         </ul>
