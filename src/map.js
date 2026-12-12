@@ -310,7 +310,12 @@
     byId('details-id').textContent = item.code;
     byId('details-id').hidden = sameNameCount(item)<2;
     byId('details-title').textContent = GymCatalog.displayName(item);
-    byId('details-name-status').hidden = item.nameStatus !== '待核';
+    // The catalogue is a schematic: say so where the user reads the machine, without adding new layout rows.
+    const unverifiedName=item.nameStatus==='待核',schematic=item.locationStatus==='示意位置，未实测';
+    const statusChip=byId('details-name-status');
+    statusChip.hidden=!(unverifiedName||schematic);
+    statusChip.textContent=[unverifiedName?'名称未核实':'',schematic?'位置为示意':''].filter(Boolean).join(' · ');
+    statusChip.title='器械位置来自示意坐标，未实测；名称与计重方式以现场为准。';
     const storage = item.category === '收纳';
     let { visible, other } = categoryMovesFor(item);
     const all=movesFor.get(item.id),compatible=switchReturn?all.filter(move=>relation(item,move.id)!=='unrelated'):[];

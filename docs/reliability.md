@@ -79,3 +79,14 @@ See [Disaster recovery operations](disaster-recovery-runbook.md). This is a docu
 - **验证**：单元 208 通过；Python 84（2 跳过）+ 小米 18；eslint、release_checks 通过；dist 可复现。浏览器套件（mobile-smoke、scheme-c-ui、interaction-gestures、account-entry、account-e2e、conflict-review、nutrition-entry、sync-scenarios、health-provenance、update-cross-version）本地全部通过；PR CI 回归 job 通过（run `48842629601`），账户隔离数据库门禁通过。
 - **发布**：`python3 ops/release_pr.py 119 --head 9b81d73… --base 38a8c0d… --publish` 合并并发布；`PUBLIC_VERIFIED 3.10.0`；main `dist` 与 gh-pages 六个文件逐字节一致，公开 `version.json` sha256 `1fa54b2ca1e652d5b6a2e55bf0361b2f39b398d8c68db4ad4fd2ba13ea4f6df2`，公开 `sw.js` 为 `VERSION='3.10.0'`。
 - **剩余阻塞（需所有者）**：生产库执行 `easy_v2_health.sql`、`easy_v2_recycle_bin.sql`、`xiaomi_health_cron.sql`；部署 `easy-account-activate` Edge Function 与 `easy_v2_legacy_upgrade`；提供健康采集连接串、小米会话凭据（Vault）与 cron 共享密钥；真机验收（S800 实测口径、OPPO 滑动手感、正式账号真机登录）。`keepalive.yml` 为只读检查：每 5 天用公开 publishable key 对共享表做一次 `select=seq&limit=1`，不写入、不打印凭据，但同时说明旧共享入口仍开放，切换账户体系后应改为无害探测或移除。
+
+## 3.15.0 — 产品体检修复（首次使用 / 训练复盘 / 健康边界 / 地图诚实度 / 存储写满）
+- 来源：`docs/product-review-2026-12-13.md`。该报告第一轮审查的是 3.8.8 分支；复核 `main` 3.14.29 后，账户、本机模式、恢复页、小米健康、文案语气与数据页结构已解决，剩余问题在本次修复。
+- **首次使用（本机模式）**：无训练人时，今日页空态由一句提示改为提示 + 主按钮「创建训练人」，一次点击打开表单并聚焦姓名；创建首个训练人后自动关闭管理弹窗并回到今日页（`src/journal/daily-execution.js`、`src/journal.js`、`src/styles/journal-base.css`）。账户模式不显示该按钮（账户固定为本人档案）。
+- **训练复盘**：今日页每个动作行直接列出当天各组（重量×次数，最多 8 组），无需进入记录态（`src/journal/daily-execution.js`）。
+- **健康边界**：删除营养复盘中的自动建议与「等效有氧×2」折算，只保留可核对的事实（`src/journal/nutrition.js`）。与 `PRODUCT.md` 3.3.3「不做自动充足性建议」一致。
+- **地图诚实度**：器械详情标签由「名称待核」改为「名称未核实 · 位置为示意」，并带悬停说明「位置来自示意坐标，未实测」；未配置计重方式但已有记录的器械显示「按上次记录」，不再与已有记录矛盾（`src/map.js`、`src/map-catalog.js`、`src/index.html`）。未新增地图布局行，避免影响既有视觉回归。
+- **存储写满**：保存因配额失败时给出可执行提示「本机存储已满，这一组没有保存。先到设置里导出备份或清理回收站，再继续记录。」并派发 `easy-storage-warning`（`src/journal.js`）。
+- **未改动**：schema 1、记录 ID、同步协议与冲突策略、账户与权限、计划与营养数据结构、任何生产数据库。
+- **验证**：`node build.mjs` 可复现；`node --test tests/*.test.mjs` 259 通过 / 0 失败；`bash ops/test-e2e.sh` 全部通过（mobile-smoke、scheme-c-ui、interaction-gestures、account-entry、account-register、account-e2e、conflict-review、nutrition-entry、update-cross-version、sync-scenarios、health-provenance、health SQL/写入、local-mode 审计、账户配置）。隔离浏览器复核：首启 CTA 一键建人并自动关闭弹窗、今日页组明细、无自动建议、器械详情诚实标签、计重方式回退、存储写满提示，均符合预期且无控制台错误。
+- **剩余阻塞**：器械数据仍需现场核实（49 个点位全部「示意位置，未实测」，48 个型号「待核」）；权威存储仍在 localStorage，IndexedDB 迁移属冻结的 Stage 2A；历史编辑仍会进入记录态；未标器械的记录仍不产生进步结论（既有测试契约）；旧共享口令同步链路仍在代码中，账户模式下走账户同步、本机模式不发请求；真机与生产 Supabase 配置仍待所有者处理。
