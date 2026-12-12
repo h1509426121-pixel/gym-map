@@ -129,7 +129,12 @@ function start(){
   // offered, so the app must never stay locked behind a transition.
   if(!host||!loginDialog){scope?.setPhase('local');scope?.setBoot('ready');return;}
   mountAccountModeSwitch(host,gate);
-  if(!gate){scope?.setPhase('local');scope?.setBoot('ready');return;}
+  if(!gate){
+    // 这一行就在它上面：说明不能说「正式账户能力未开放」，否则与「启用账户功能」互相矛盾。
+    const offNote=$('easy-account-note');
+    if(offNote)offNote.textContent='当前使用本机模式：训练与健康数据只保存在这台设备。需要登录与云同步时，可在上方启用账户功能。';
+    scope?.setPhase('local');scope?.setBoot('ready');return;
+  }
   const upgradePilot=new URLSearchParams(location.search).get('epupgrade')==='1';
   const note=$('easy-account-note');if(note)note.hidden=true;
   const ui=mountLogin(loginDialog),card=mountAccountCard(host);
