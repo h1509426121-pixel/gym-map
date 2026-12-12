@@ -5,7 +5,7 @@ import {
 } from './easy-xiaomi.js'
 import { readingsOf, removeWeighIn } from './weigh-ins.js'
 
-// health_read 的返回形状（与原 Easy Pro 的服务端契约一致）。
+// 一份健康数据的形状（与原 Easy Pro 的服务端返回一致）。
 const body = (over = {}) => ({
   measured_at: '2026-12-10T07:30:00+08:00', source: 'xiaomi_scale', source_record_id: 'rec-1',
   device: '米家八电极体脂秤 S800', device_id: 'dev-1', time_precision: 'minute', updated_at: '2026-12-10T07:31:00Z',

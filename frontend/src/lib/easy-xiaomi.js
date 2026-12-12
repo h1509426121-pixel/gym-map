@@ -1,9 +1,9 @@
 // 小米健康（手环 / 八电极体脂秤）—— 客户端数据模型、来源标记与落库。
 //
-// 服务端契约与原 Easy Pro 完全一致（Supabase RPC `health_read`，只读）：请求体
-// `{ p_health_password, p_from, p_to, p_limit }`，返回 `{ ok, body_measurements: [...],
-// daily_summaries: [...], last_sync_at }`（`body` / `daily` 这两个短名也认，方便导入旧导出文件）。
-// body 一条的字段：measured_at / source('xiaomi_scale'|'xiaomi_band') / source_record_id / device /
+// 读数来自一份健康数据 JSON：`{ body_measurements: [...], daily_summaries: [...], last_sync_at }`
+// （`body` / `daily` 这两个短名也认，方便导入旧导出文件）。账户读取随第四代的 Supabase 账户体系接入，
+// 在那之前这里不做任何网络请求 —— 旧的口令读取（`health_read` + `p_health_password`）已经删除。
+// body 一条的字段：measured_at / source('xiaomi_scale'|'xiaomi_band'|'mi_fitness_cloud') / source_record_id / device /
 // device_id / recorded_timezone / units / time_precision / updated_at / weight_kg / body_fat_pct /
 // skeletal_muscle_mass_kg / muscle_mass_kg / fat_mass_kg / bmi / muscle_rate_pct / bone_mass_kg /
 // visceral_fat_level / basal_metabolism_kcal / body_score / whr；
@@ -21,13 +21,14 @@
 //     S.xiaomiDaily（手环日摘要按天盖章），因为测量条目会被 normalizeMeasurementEntry 丢掉未知字段。
 //   · 「解绑」只是把这台设备从本机列表里拿掉（快照留在 S.xiaomiUnbound，可放回）；服务端绑定没有变，
 //     历史读数与来源标记一律保留。
-//   · 授权口令只留在本机（localStorage），**绝不进同步文档**。
+//   · 这里不保存任何口令或连接凭据。
 
 import { isoOf } from './format.js'
 import { readingsOf, addWeighIn } from './weigh-ins.js'
 import { emptyMeasurement, normalizeMeasurementEntry, measurementValue } from './measurements.js'
 
-export const XIAOMI_SOURCES = Object.freeze(['xiaomi_scale', 'xiaomi_band'])
+// 真实采集端写入的行标的是 mi_fitness_cloud；xiaomi_scale / xiaomi_band 是旧契约的设备标签。
+export const XIAOMI_SOURCES = Object.freeze(['xiaomi_scale', 'xiaomi_band', 'mi_fitness_cloud'])
 const LB_PER_KG = 2.2046226218
 
 // 小米专有字段 → 自定义测量。unit 只用 openGym 认识的值：kg / % / none。
@@ -119,7 +120,7 @@ export function normalizeDailyRecord(record) {
   return { date, source, updatedAt: text(record.updated_at), device: text(record.device), deviceId: text(record.device_id), fields }
 }
 
-/** 整个 health_read 返回 → 规范读数；同一测量时刻只留 updated_at 最新的一条。 */
+/** 整份健康数据 → 规范读数；同一测量时刻只留 updated_at 最新的一条。 */
 export function normalizeXiaomiPayload(payload) {
   const root = Array.isArray(payload) ? payload[0] : payload
   // 服务端叫 body_measurements / daily_summaries；短名 body / daily 也认（导入的旧文件）。
@@ -161,9 +162,9 @@ export function ensureXiaomiFields(S) {
 const deviceKeyOf = r => r.deviceId || r.device || r.source
 const deviceOf = r => ({
   id: deviceKeyOf(r),
-  name: r.device || (r.source === 'xiaomi_band' ? '小米手环' : '小米体脂秤'),
+  name: r.device || (r.source === 'xiaomi_band' ? '小米手环' : r.source === 'mi_fitness_cloud' ? '小米运动健康' : '小米体脂秤'),
   model: r.device || null,
-  kind: r.source === 'xiaomi_band' ? 'band' : 'scale',
+  kind: r.source === 'xiaomi_band' ? 'band' : r.source === 'mi_fitness_cloud' ? 'cloud' : 'scale',
   lastSeenAt: r.measuredAt || r.date,
 })
 
@@ -185,7 +186,7 @@ function upsertDeviceWeight(S, r, unit) {
 }
 
 /**
- * 把一份 health_read 返回落进状态（call inside store.update）。返回 { weights, fields, skipped }。
+ * 把一份健康数据落进状态（call inside store.update）。返回 { weights, fields, skipped }。
  * skipped 逐条说明为什么没写：手填优先、这条读数已被用户删掉。
  */
 export function applyXiaomiPayload(S, payload, { now = Date.now() } = {}) {
