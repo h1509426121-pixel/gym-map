@@ -150,8 +150,29 @@
       controls['open-picker'].disabled = !writable;
       renderPlanBanner();
       renderDaySports();
+      // 身份确认期间（冷启动、切换账户、离线无法验证）读不到档案 ≠ 没有训练人：
+      // 这时不能显示真实空状态，也不能让人以为历史被清空。
+      const scope=window.EasyAccountScope;
+      const verifying=accountPending();
+      const unverified=scope?.boot==='unverified';
       controls['empty-log'].hidden = writable;
-      controls['empty-log'].textContent = storageReadable?'请先添加训练人。':'本机数据读取失败，已暂停记录，请检查备份与诊断。';
+      controls['empty-log'].textContent = !storageReadable
+        ? '本机数据读取失败，已暂停记录，请检查备份与诊断。'
+        : verifying
+          ? (unverified?'暂时无法确认账户数据，历史记录仍保存在这台设备上。':'正在确认账户数据，记录暂时不可用；历史记录没有被清除。')
+          : '请先添加训练人。';
+      // 确认失败（而不是还在进行中）时给一个安全的重试入口：此时没有可写内容。
+      let retry=controls['empty-retry'];
+      if(unverified&&!writable&&storageReadable){
+        if(!retry){
+          retry=document.createElement('button');
+          retry.type='button';retry.className='journal-quiet';retry.textContent='重试';
+          retry.addEventListener('click',()=>location.reload());
+          controls['empty-log'].insertAdjacentElement('afterend',retry);
+          controls['empty-retry']=retry;
+        }
+        retry.hidden=false;
+      }else if(retry)retry.hidden=true;
       controls.entry.hidden = !item || !writable;
       controls['set-form'].hidden = !item || !writable;
       updateDock();

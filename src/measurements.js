@@ -719,9 +719,12 @@
       get('feedback').dataset.state = error ? 'error' : 'success';
     }
 
+    // Reads may show the account's own cache while the identity is still being confirmed;
+    // every write keeps using scoped(), which stays in the quarantine namespace until verified.
+    const scopedRead = k => (window.EasyAccountScope?.readKey ? window.EasyAccountScope.readKey(k) : scoped(k));
     function read() {
       if (readAll) return readAll();
-      const records = JSON.parse(localStorage.getItem(scoped(measureStorageKey)) ?? '[]');
+      const records = JSON.parse(localStorage.getItem(scopedRead(measureStorageKey)) ?? '[]');
       if (!Array.isArray(records)) throw new Error('身体数据无法读取。');
       return records;
     }
@@ -1057,26 +1060,34 @@
       const metric=(box,label,value,source,when)=>{
         const item=node('div','ep-data-metric');
         item.append(node('span','journal-history-meta',label),node('strong',null,value));
-        if(source){
+        if(source||when){
           // Date and source are two deliberate lines; no dangling separator at a wrap point.
           const meta=node('small','journal-history-meta ep-data-meta');
           if(when)meta.append(node('span','ep-nowrap',when));
-          meta.append(node('span','ep-nowrap',source));
+          if(source)meta.append(node('span','ep-nowrap',source));
           item.append(meta);
         }
         box.append(item);
+      };
+      // 同一批设备读数的批次时间、UTC 与设备来源只写一次（在整组指标下方的说明行里）。
+      // 每项指标下面只留日期——否则窄屏上每个指标都重复一整行时间戳，文字会互相压住。
+      const dayOfDevice=hit=>{
+        const ms=Date.parse(hit?.measuredAt??'');
+        if(Number.isFinite(ms))return dateLabel(localDate(new Date(ms)));
+        return hit?.day?dateLabel(hit.day):'';
       };
       const bodyFields=[...fields,{key:'muscleMass',label:'肌肉量',unit:'kg'},{key:'fatMass',label:'脂肪量',unit:'kg'}];
       for(const {key,label,unit,group} of bodyFields){
         const hit=latest[key];
         if(!hit&&group!=='body')continue;
-        // Source and date stay whole; the separator is the only wrap point.
-        const source=hit?.source==='device'
-          ? (hit.deviceSource ? (healthSourceLabels[hit.deviceSource] ?? hit.deviceSource) : '设备（来源未知）')
-          : hit?'手动记录':'';
-        const when=hit?.source==='device'?healthRecordedTimeLabel(hit.measuredAt):hit?dateLabel(hit.day):'';
+        const source=hit?.source==='device'?'':hit?'手动记录':'';
+        const when=hit?(hit.source==='device'?dayOfDevice(hit):dateLabel(hit.day)):'';
         metric(bodyBox,label,hit?window.EasyPresentation.quantity(hit.value,unit):'未记录',source,when);
       }
+      const deviceHits=Object.values(latest).filter(hit=>hit?.source==='device');
+      const batchAt=deviceHits.map(hit=>hit.measuredAt).filter(Boolean).sort().at(-1);
+      const batchSource=deviceHits.find(hit=>hit.deviceSource)?.deviceSource??null;
+      const batchInfo=deviceHits.length?['设备读数',batchAt?healthRecordedTimeLabel(batchAt):'',batchSource?(healthSourceLabels[batchSource]??batchSource):'来源未知'].filter(Boolean).join(' · '):'';
       const weightSource=latest.weight?.source;
       drawOverviewTrend(weightSource==='manual'?manual:weightSource==='device'?device:[],weightSource);
       const sleep=allowed?healthData.daily.find(x=>x.sleepMin>0):null,heart=allowed?healthData.daily.find(x=>x.restingHr!=null):null;
@@ -1084,6 +1095,7 @@
       source.textContent=showDevice?[
         navigator.onLine===false?'离线缓存':status.state==='failed'?'上次缓存':'',
         healthData.lastSyncAt?'更新 '+healthTimeLabel(healthData.lastSyncAt):'',
+        batchInfo,
       ].filter(Boolean).join(' · '):'';
       source.hidden=!source.textContent;
       if(sleep)metric(sleepBox,'睡眠 · '+dateLabel(sleep.date),healthSleepText(sleep.sleepMin));

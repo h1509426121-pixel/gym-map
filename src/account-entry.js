@@ -120,9 +120,9 @@ function start(){
   const loginDialog=$('easy-login-dialog');
   // Without a settings host or a login page the account feature cannot be
   // offered, so the app must never stay locked behind a transition.
-  if(!host||!loginDialog){scope?.setPhase('local');return;}
+  if(!host||!loginDialog){scope?.setPhase('local');scope?.setBoot('ready');return;}
   mountAccountModeSwitch(host,gate);
-  if(!gate){scope?.setPhase('local');return;}
+  if(!gate){scope?.setPhase('local');scope?.setBoot('ready');return;}
   const upgradePilot=new URLSearchParams(location.search).get('epupgrade')==='1';
   const note=$('easy-account-note');if(note)note.hidden=true;
   const ui=mountLogin(loginDialog),card=mountAccountCard(host);
@@ -263,6 +263,9 @@ function start(){
       }catch{}
       window.EasyAccountScope.setOwner(account.user_id);void scope;
       window.EasyAccountScope.setPhase('account');
+      // Identity and data are settled now: real empty states may be shown again.
+      window.EasyAccountScope.setPreviewOwner(null);
+      window.EasyAccountScope.setBoot('ready');
     }else{
       closeCache();
       window.EasyAccountScope.setOwner(null);
@@ -271,6 +274,12 @@ function start(){
       const state=session.state;
       const local=state===ACCOUNT_STATES.ANONYMOUS||state===ACCOUNT_STATES.DISABLED||(readLocalMode()&&state!==ACCOUNT_STATES.SWITCHING);
       window.EasyAccountScope.setPhase(local?'local':'locked');
+      // Boot state: while the identity is still being confirmed (or a switch is in flight)
+      // no view may present a real empty state; a session that could not be verified says so.
+      window.EasyAccountScope.setBoot(local?'ready':(state===ACCOUNT_STATES.UNVERIFIED?'unverified':'pending'));
+      // Switching accounts or leaving one must never show the previous account's data,
+      // not even for a frame: drop the read-only preview identity immediately.
+      if(local||state===ACCOUNT_STATES.SWITCHING)window.EasyAccountScope.setPreviewOwner(null);
     }
     renderAccount();
     publishAccess();
@@ -573,6 +582,18 @@ function start(){
     if(session.state===ACCOUNT_STATES.UNVERIFIED&&!skipped&&!readLocalMode())restoreSession();
   });
   render();
+  // Cold start: before the identity is confirmed, remember which identity this device's stored
+  // session belongs to, so a slow or offline start can read that account's own cache instead of
+  // showing an empty app. This is read-only — writes and sync stay locked until restore() verifies.
+  void service.localIdentity?.().then(id=>{
+    if(!id)return;
+    if(session.state===ACCOUNT_STATES.AUTHENTICATED||session.state===ACCOUNT_STATES.SWITCHING||readLocalMode())return;
+    // The profile this identity selected when it was last verified (legacy_profile_id or the
+    // account id), written by render() above. Never inferred from a name.
+    let pid=null;
+    try{pid=localStorage.getItem(window.EasyAccountScope.keyFor(id,storageRegistry.selectedTrainee));}catch{}
+    window.EasyAccountScope.setPreviewOwner(id,pid);
+  }).catch(()=>{});
   void session.restore().then(async()=>{
     if(upgradePilot&&session.account&&!session.account.must_change_password){
       if(await confirmUpgrade())render();

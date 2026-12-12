@@ -27,12 +27,14 @@
     function renderDataOverview(){
       const key=JSON.stringify([profileId,localDate(),venueId(),venueList().map(v=>[v.id,v.name])]);if(overviewSnapshot===data&&overviewKey===key)return;overviewSnapshot=data;overviewKey=key;
       const box=get('data-overview');box.replaceChildren();const end=localDate(),start=GymPlans.currentWeekDates(end,localDate)[1],all=personSets().filter(s=>s.day<=end),allSports=personSports().filter(s=>s.day<=end),sets=all.filter(s=>s.day>=start),sports=allSports.filter(s=>s.day>=start),days=(a,b)=>new Set([...a,...b].map(x=>x.day)).size;
-      for(const [label,value,detail] of [['本周训练',days(sets,sports)+' 天',sets.length+' 组'],['累计训练',days(all,allSports)+' 天',all.length+' 组']]){const b=node('div','easy-week-stat');b.append(node('span','journal-history-meta',label),node('strong',null,value),node('small','journal-history-meta',detail));box.append(b);}
+      // 身份确认期间读不到档案：不能把「0 天 / 0 组」当成真实统计展示。
+      const confirming=accountPending()&&!data.profiles.length;
+      for(const [label,value,detail] of [['本周训练',days(sets,sports)+' 天',sets.length+' 组'],['累计训练',days(all,allSports)+' 天',all.length+' 组']]){const b=node('div','easy-week-stat');b.append(node('span','journal-history-meta',label),node('strong',null,confirming?'—':value),node('small','journal-history-meta',confirming?'正在确认账户数据…':detail));box.append(b);}
       const [yy,mm,dd]=end.split('-').map(Number),recentStart=localDate(new Date(yy,mm-1,dd-29)),growth=GymRecordCore.growthSummary(all,{start:recentStart,end,canonical:canonicalExercise,isTimed:timedSet});
       // Recent progress is its own section between the overview and the body data.
       const progress=get('data-progress');progress.replaceChildren();progress.append(node('h3',null,'近期进步 · 近30天'));
       if(growth.length){for(const row of growth.slice(0,3)){const line=node('div','ep-data-progress');line.append(node('span',null,movementName(row.set)),node('strong',null,(row.type==='assistance'?'−':'+')+Math.abs(Number((row.to-row.from).toFixed(2)))+row.unit));progress.append(line);}}
-      else progress.append(node('p','journal-history-meta','近 30 天还没有可比较的进步记录。'));
+      else progress.append(node('p','journal-history-meta',confirming?'正在确认账户数据…':'近 30 天还没有可比较的进步记录。'));
       measurements.syncOverview();
     }
     function renderWeekReport(){
@@ -72,7 +74,8 @@
       const openGroups=new Set([...controls.history.querySelectorAll('details[data-history-group][open]')].map(d=>d.dataset.historyGroup));
       controls.history.replaceChildren();
       if (dateSelected && !visibleGroups.length && !sportsOnDay.length) {
-        const empty = historyMove ? '没有匹配记录' : '这一天还是白的，没有记录。';
+        const confirming=accountPending()&&!data.profiles.length;
+        const empty = confirming ? '正在确认账户数据…' : historyMove ? '没有匹配记录' : '这一天还是白的，没有记录。';
         controls.history.append(node('p', 'journal-empty', empty));if(historyMove){const clear=node('button','journal-quiet','清除筛选');clear.type='button';clear.addEventListener('click',()=>{controls['history-movement'].value='';controls['history-movement'].dispatchEvent(new Event('change',{bubbles:true}));});controls.history.append(clear);}
       }
       for (const [id, group] of visibleGroups) {
