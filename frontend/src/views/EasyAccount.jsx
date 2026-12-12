@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getEasyAccount } from '../lib/easy-account-singleton.js'
 import { loginMessage } from '../lib/easy-account-auth.js'
+import { useStore } from '../store/useStore.js'
+import { DEMO } from '../lib/demo.js'
+import { confirmSheet } from '../sheets.jsx'
 
 // 账户 —— 设置下的二级页：数字账号 + 密码登录、读取账户全部历史、设备健康数据、云同步状态。
 //
@@ -66,6 +69,7 @@ function healthText(r) {
 export default function EasyAccount() {
   const nav = useNavigate()
   const account = getEasyAccount()
+  const resetDemo = useStore(s => s.resetDemo)
   const [st, setSt] = useState(() => account.status())
   const [mode, setMode] = useState('login')
   const [number, setNumber] = useState('')
@@ -202,6 +206,22 @@ export default function EasyAccount() {
               )}
           </section>
         </>
+      )}
+
+      {/* 演示构建里「重置演示数据」原本在上游账号页；那一页现在改去统一账户页，入口跟着搬到这里。 */}
+      {DEMO && (
+        <section className="ep-card" aria-label="演示数据">
+          <h2 className="ep-card-title">演示数据</h2>
+          <p className="ep-note">示例计划、训练与体重只保存在这个浏览器里，可以随时放回初始状态。</p>
+          <div className="ep-row-actions">
+            <button type="button" className="ep-btn" onClick={() => confirmSheet({
+              title: '重置演示数据？',
+              message: '把示例计划、训练与体重放回初始状态。',
+              confirmText: '重置',
+              onConfirm: async () => { await resetDemo(); nav('/training') },
+            })}>重置演示数据</button>
+          </div>
+        </section>
       )}
     </div>
   )
