@@ -118,59 +118,19 @@ try{
  assert.equal(await page.locator('#ep-recovery-summary').count(),0,'recovery is a top-level page; no duplicate entry on the data page');
  assert.equal(await page.locator('#journal-open-recovery').count(),0,'training page has no duplicate recovery entry');
  assert.equal(await el('journal-open-recovery-data').count(),0,'recovery is reached from the bottom tab, not a data-page entry');
- // An upgraded legacy device can still use its previously saved authorization.
- // A stalled response must release the refresh action without overwriting it.
+ // Device data is read through the signed-in account only: a device that never
+ // signed in is told why instead of being offered a password.
  await el('ep-body-open').click();
  await el('measure-form').waitFor({state:'visible'});
  await page.screenshot({path:'test-artifacts/pr85-review/body-360.png'});
- await page.evaluate(()=>{
-  const nativeFetch=window.fetch, nativeTimeout=window.setTimeout;
-  let attempt=0;
-  // The stalled-read guard is 20s in the app; the fixture keeps it observable.
-  window.setTimeout=(callback,delay,...args)=>nativeTimeout(callback,delay===12000||delay===20000?80:delay,...args);
-  window.fetch=(url,options)=>{
-   if(!String(url).endsWith('/rpc/health_read'))return nativeFetch.call(window,url,options);
-   attempt++;
-   const stall=()=>new Promise((resolve,reject)=>{
-    const signal=options?.signal;
-    if(signal?.aborted)reject(new DOMException('Aborted','AbortError'));
-    else signal?.addEventListener('abort',()=>reject(new DOMException('Aborted','AbortError')),{once:true});
-   });
-   if(attempt===1)return stall();
-   if(attempt===2)return Promise.resolve({ok:true,json:stall});
-   return Promise.resolve(new Response(JSON.stringify({ok:false,error:'HEALTH_AUTH_FAILED'}),{status:200}));
-  };
-  const ownerKey='easypro_health_owner_v1',codeKey='easypro_health_sync_code_v1';
-  localStorage.setItem(ownerKey,'fixture-a');
-  localStorage.setItem(codeKey,'x'.repeat(24));
-  window.dispatchEvent(new StorageEvent('storage',{key:ownerKey}));
-  window.restoreHealthTimeoutFixture=()=>{
-   window.fetch=nativeFetch;window.setTimeout=nativeTimeout;
-   localStorage.removeItem(ownerKey);localStorage.removeItem(codeKey);
-   window.dispatchEvent(new StorageEvent('storage',{key:ownerKey}));
-   delete window.restoreHealthTimeoutFixture;
-  };
- });
- try{
-  const badge=el('measure-device-badge'),refresh=el('measure-device-refresh');
-  for(let i=0;i<2;i++){
-   await badge.filter({hasText:'读取失败'}).waitFor({timeout:5000});
-   assert.equal(await refresh.isEnabled(),true);
-   await refresh.click();
-  }
-  await badge.filter({hasText:'授权过期'}).waitFor({timeout:5000});
-  assert.equal(await page.evaluate(()=>localStorage.getItem('easypro_health_sync_code_v1')==='x'.repeat(24)),true);
-  assert.equal(await el('measure-device-bind-form').count(),0);
-  await openSettings(page);
-  await el('easy-settings-device-row').click();
-  assert.equal(await el('easy-settings-page-device').isVisible(),true);
-  assert.equal(await el('easy-settings-device-state').textContent(),'授权过期');
-  assert.equal(await el('easy-settings-back').isVisible(),true);
-  assert.equal(await settingsOverlap(),false);
-  await el('easy-settings-back').click();
-  assert.equal(await el('easy-settings-home').isVisible(),true);
-  await el('easy-close-settings').click();
- }finally{await page.evaluate(()=>window.restoreHealthTimeoutFixture());}
+ assert.equal(await el('measure-device-gate-note').isVisible(),true);
+ assert.equal((await el('measure-device-gate-note').textContent()).includes('需要登录账户'),true);
+ assert.equal(await el('measure-mode-manual').isHidden(),true);
+ assert.equal(await el('measure-device-bind-form').count(),0);
+ await openSettings(page);
+ assert.equal(await el('easy-settings-device-row').isHidden(),true);
+ assert.equal((await el('easy-settings-device-state').textContent()).includes('需要登录账户'),true);
+ await el('easy-close-settings').click();
  await el('measure-back-data').click();
  await el('view-data').click();
 

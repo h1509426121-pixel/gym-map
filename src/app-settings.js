@@ -34,7 +34,7 @@
     const visible=Boolean(status?.visible);
     $('easy-settings-device-row').hidden=!visible;
     $('easy-settings-device-open').hidden=!visible;
-    $('easy-settings-device-state').textContent=visible?status.label:'当前训练人无设备数据可访问';
+    $('easy-settings-device-state').textContent=visible?(status.label+(status.error?'：'+status.error:'')):(status?.gateText??'小米设备数据需要登录账户后读取；本机模式不读取设备数据。');
     $('easy-settings-device-sync').parentElement.hidden=!visible||!status.syncText;
     $('easy-settings-device-sync').textContent=visible?status.syncText:'';
     $('easy-settings-device-home').textContent=visible?status.label:'';
