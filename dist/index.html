@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.14.32">
+  <meta name="easy-pro-version" content="3.14.33">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -14101,14 +14101,20 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       if(summary.status==='open'){
         let detail;
         try{detail=await api.get(summary.id);}catch{continue;}
-        // 「保留双方」只有在能真正另存为一条新记录时才提供。健康记录与身体数据的云端投影按
-        // 日期 / 自然键识别，另存出来的副本不会出现在用户可见的记录里——不能承诺做不到的事。
-        const keepBothSafe=!['health','measurement'].includes(summary.kind);
+        // 「保留双方」只有在能真正另存为一条新记录时才提供：
+        // · 健康记录与身体数据的云端投影按日期识别，另存的副本不会出现在用户可见的记录里；
+        // · 自然键（body: / plan:）冲突无法安全改 ID，两版不能共存；
+        // · 删除与修改冲突里有一方是删除，另存会把已删除的记录复活。
+        // 这三种情况都要给出可完成的出口（保留本机 / 保留云端），不能让人卡在一个做不到的选项上。
+        const itemId=String(detail.local?.item_id??detail.server?.item_id??'');
+        const natural=summary.kind==='activity'&&['body:','plan:'].some(prefix=>itemId.startsWith(prefix));
+        const deleteConflict=Boolean(detail.local?.deleted||detail.server?.deleted);
+        const keepBothSafe=!['health','measurement'].includes(summary.kind)&&!natural&&!deleteConflict;
         const versions=document.createElement('pre');versions.className='easy-diagnostic-report';
         versions.textContent='本机版本：'+describeSnapshot(detail.local,!keepBothSafe)+'\n\n云端版本：'+describeSnapshot(detail.server,!keepBothSafe);
         row.append(versions);
         if(detail.stale){const note=document.createElement('p');note.className='ep-group-note';note.textContent='云端已有更新的版本，请先刷新再决定。';row.append(note);}
-        if(!keepBothSafe){const note=document.createElement('p');note.className='ep-group-note';note.textContent='这类记录按日期合并，不能另存为新记录。请选择保留本机或保留云端；两版原文都完整列在上面。';row.append(note);}
+        if(!keepBothSafe){const note=document.createElement('p');note.className='ep-group-note';note.textContent=natural?'同一自然键的两版不能并存，不能另存为新记录。请选择保留本机或保留云端；两版原文都完整列在上面。':deleteConflict?'这条冲突有一方是删除，另存会把已删除的记录带回来。请选择保留本机或保留云端；两版原文都完整列在上面。':'这类记录按日期合并，不能另存为新记录。请选择保留本机或保留云端；两版原文都完整列在上面。';row.append(note);}
         const actions=document.createElement('div');actions.className='ep-detail-actions';
         for(const choice of ['keep_both','keep_local','keep_server','retain']){
           const button=document.createElement('button');button.type='button';button.className=choice==='keep_server'?'journal-quiet':'journal-primary';

@@ -321,6 +321,9 @@ export function createAccountCache({owner,storage,transport,locks=globalThis.nav
         delete s.pending[id];
         note='本地版本已另存为新记录，服务器原记录保留';
       }else if(choice==='keep_both'){
+        // 自然键或删除冲突无法另存为新记录：两版原文完整留在冲突记录里，本机这条待同步操作
+        // 保持暂停而不是被丢弃（丢掉本地版本等于静默覆盖）。界面不再提供这个选项，
+        // 可完成的出口是「保留本机」或「保留云端」——见 app-settings.js 的 keepBothSafe。
         if(alreadySurvives&&op){delete s.pending[id];note='本地版本已在云端保留，无需重复新建；双方版本归档于冲突记录';}
         else note='双方版本已归档；自然键或删除不能安全改 ID，不自动覆盖';
       }else if(choice==='keep_local'){
