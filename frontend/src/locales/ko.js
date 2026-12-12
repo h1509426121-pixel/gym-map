@@ -492,6 +492,7 @@ export default {
   'no sets': '세트 없음',
   'Delete workout?': '운동을 삭제할까요?',
   'This removes it from your history for good.': '기록에서 영구히 삭제됩니다.',
+  'This moves it to the recycle bin, where you can restore it.': '휴지통으로 이동하며, 나중에 복원할 수 있습니다.',
   'Workout deleted': '운동 삭제됨',
   'Delete workout': '운동 삭제',
   'Rename workout': '운동 이름 변경',

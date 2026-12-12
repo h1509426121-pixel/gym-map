@@ -510,6 +510,7 @@ export default {
   'no sets': 'žádné série',
   'Delete workout?': 'Smazat trénink?',
   'This removes it from your history for good.': 'Tím ho natrvalo odstraníš z historie.',
+  'This moves it to the recycle bin, where you can restore it.': 'Přesune se do koše, odkud jej můžeš obnovit.',
   'Workout deleted': 'Trénink smazán',
   'Delete workout': 'Smazat trénink',
   'Rename workout': 'Přejmenovat trénink',

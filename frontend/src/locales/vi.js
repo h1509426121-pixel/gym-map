@@ -510,6 +510,7 @@ export default {
   'no sets': 'không có hiệp nào',
   'Delete workout?': 'Xóa buổi tập?',
   'This removes it from your history for good.': 'Thao tác này sẽ xóa vĩnh viễn buổi tập khỏi lịch sử.',
+  'This moves it to the recycle bin, where you can restore it.': 'Thao tác này sẽ chuyển buổi tập vào thùng rác, nơi bạn có thể khôi phục nó.',
   'Workout deleted': 'Đã xóa buổi tập',
   'Delete workout': 'Xóa buổi tập',
   'Rename workout': 'Đổi tên buổi tập',

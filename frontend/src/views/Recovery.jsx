@@ -3,6 +3,7 @@ import { useStore } from '../store/useStore.js'
 import { fatigueOf, strengthOf, STRENGTH_FLOOR, LB_TO_KG } from '../lib/recovery.js'
 import { activityStimuli } from '../lib/activities.js'
 import EasyBodyMap from '../components/EasyBodyMap.jsx'
+import EasySettingsLink from '../components/EasySettingsLink.jsx'
 import { EASY_MUSCLES, EASY_BY_ID, EASY_STATES, EASY_STATE_LABEL, easyFatigue, hoursToReady } from '../lib/easy-muscles.js'
 
 // 恢复 — the first of Easy Pro's three primary destinations.
@@ -57,9 +58,12 @@ export default function Recovery() {
 
   return (
     <div className="ep-page ep-recovery">
-      <header className="ep-page-head">
-        <h1 className="ep-page-title">恢复</h1>
-        <p className="ep-page-summary">{summary}</p>
+      <header className="ep-page-head ep-page-head-row">
+        <div>
+          <h1 className="ep-page-title">恢复</h1>
+          <p className="ep-page-summary">{summary}</p>
+        </div>
+        <EasySettingsLink />
       </header>
 
       <section className="ep-card ep-recovery-map" aria-label="人体肌群恢复图">

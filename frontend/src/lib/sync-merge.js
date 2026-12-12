@@ -45,6 +45,11 @@
  *   - challenges: per month, the picks made first and the union of the ones done (mergeChallenges)
  *   - `_ts`: the later of the two; `_rev` dropped (the server sets it); `active` left to the caller
  *
+ * What no rule can keep is not dropped: when both copies changed the same field of a workout or a
+ * routine to different values, the version that lost is kept whole in `S.conflicts`
+ * (lib/easy-recover.js), to be read and restored as a record of its own. `S.trash` (the recycle
+ * bin) is merged the same way, by entry.
+ *
  * Two rules come before all of these:
  *
  *   - Units. Every weight in a copy is in its `unit`, so two copies in different units are never
@@ -86,6 +91,7 @@ import { mergePrizes } from './prizes.js'
 import { mergeChallenges } from './challenges.js'
 import { mergeDay, dailyModeOf, settleAll } from './weigh-ins.js'
 import { applyExerciseMerges } from './exercise-merge.js'
+import { addConflict, conflictEntry } from './easy-recover.js'
 
 const clone = o => JSON.parse(JSON.stringify(o))
 const list = v => (Array.isArray(v) ? v : [])
@@ -95,7 +101,12 @@ const list = v => (Array.isArray(v) ? v : [])
 // recoverySessions is a sauna or an ice bath (lib/recovery-sessions.js), one entry per session;
 // gymNotes a note pinned at one gym, journalFolders a saved journal filter (lib/journal.js),
 // activities a run or a football match (lib/activities.js), one entry per session.
-export const STAMPED_MAPS = ['balanceOverrides', 'loadKind', 'plates', 'dbLoad', 'dumbbells', 'stackWeights', 'exUnit', 'dayNotes', 'dayPhotos', 'exMerged', 'exGym', 'sessionTargets', 'exMedia', 'recoverySessions', 'gymNotes', 'journalFolders', 'dayForm', 'activities']
+// gymMaps an Easy Pro venue map (lib/easy-gymmap.js), one entry per venue: the whole map — basemap
+// and every item — moves as one, so an edit on one device is not half-undone by the other.
+// planBackups a snapshot of the plan taken before an import replaced it (lib/easy-plan-import.js).
+// xiaomiDevices / xiaomiReadings / xiaomiDaily / xiaomiUnbound the Xiaomi health devices, the per-day
+// source of a reading (scale / band), and the devices taken off this device's list (lib/easy-xiaomi.js).
+export const STAMPED_MAPS = ['balanceOverrides', 'loadKind', 'plates', 'dbLoad', 'dumbbells', 'stackWeights', 'exUnit', 'dayNotes', 'dayPhotos', 'exMerged', 'exGym', 'sessionTargets', 'exMedia', 'recoverySessions', 'gymNotes', 'journalFolders', 'dayForm', 'activities', 'gymMaps', 'planBackups', 'xiaomiDevices', 'xiaomiReadings', 'xiaomiDaily', 'xiaomiUnbound']
 
 /** The copy with the later `_ts`; on a tie the first argument (callers pass local first). */
 export const newerOf = (a, b) => ((b?._ts || 0) > (a?._ts || 0) ? b : a)
@@ -462,6 +473,58 @@ export function mergeEntry(a, b) {
   return out
 }
 
+// ---- What a merge could not keep -----------------------------------------------------------------
+//
+// mergeEntry takes every field from the side that changed it last, so two devices that changed
+// different fields both keep their edit. Two devices that changed the SAME field to different
+// values cannot both be kept in one record: one of them has to go. Rather than drop it unseen, the
+// version that lost is kept whole in `S.conflicts` (lib/easy-recover.js), where it can be read and
+// restored as a record of its own.
+//
+//   - a field both sides stamped at different times, with different values, counts — unless an
+//     Undo's mark settles it (undoPick) or the field is worked out again from the sets (`vol`,
+//     `prs`) or merged by itself (a workout's `media`, the union of both lists);
+//   - a copy from before per-field stamps (`_f`) does not say what it changed: a stamped version
+//     that is not what the merge kept is kept whole as well, when it is the newer of the two.
+function clashingFields(x, y) {
+  const out = []
+  for (const k of new Set([...Object.keys(x || {}), ...Object.keys(y || {})])) {
+    if (ENTRY_META.has(k) || k === 'media' || k === 'vol' || k === 'prs') continue
+    const tx = fieldTime(x, k), ty = fieldTime(y, k)
+    if (!(tx > 0 && ty > 0) || tx === ty) continue
+    if (sameJSON(x[k], y[k])) continue
+    if (undoOf(x._u, k, tx) || undoOf(y._u, k, ty)) continue
+    out.push(k)
+  }
+  return out
+}
+const CONTENT_SKIP = new Set(['_ts', '_f', '_u', 'media', 'vol', 'prs'])
+const canonical = v => (Array.isArray(v) ? v.map(canonical) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canonical(v[k])])) : v)
+/** What an entry holds, apart from its stamps and what is worked out again from it. */
+const contentOf = w => JSON.stringify(canonical(Object.fromEntries(
+  Object.entries(w || {}).filter(([k]) => !CONTENT_SKIP.has(k)),
+)))
+
+/** The versions of one entry whose change `kept` (mergeEntry of `x` and `y`) could not keep. */
+function droppedVersions(kept, x, y) {
+  const out = []
+  const fields = clashingFields(x, y)
+  if (fields.length) {
+    if (fields.some(k => !sameJSON(kept[k], x[k]))) out.push(x)
+    if (fields.some(k => !sameJSON(kept[k], y[k]))) out.push(y)
+    return out
+  }
+  const blind = [x, y].filter(v => !isMap(v?._f))
+  if (blind.length === 1) {
+    const v = blind[0], other = v === x ? y : x
+    if ((Number(v._ts) || 0) > (Number(other._ts) || 0) && contentOf(v) !== contentOf(kept)) out.push(v)
+  } else if (blind.length === 2) {
+    const [last, first] = (Number(y._ts) || 0) > (Number(x._ts) || 0) ? [y, x] : [x, y]
+    if ((Number(last._ts) || 0) > 0 && (Number(first._ts) || 0) > 0 && contentOf(last) !== contentOf(first)) out.push(first)
+  }
+  return out
+}
+
 /**
  * A settings map whose entries carry their own edit time (`{ …, _ts }`), such as the Structural
  * Balance overrides or the plate-loading choices: every key of either side, and of a key both have, the entry set last — the
@@ -722,7 +785,13 @@ const OWN_MERGE = new Set([
   '_ts', '_rev', '_wid', '_wids', '_unstamped', '_prior', 'active', 'unit', 'unitSet', 'resetAt', 'resetIds', 'deleted', 'edited', 'undone', 'routineOrder',
   'workouts', 'routines', 'customEx', 'equipProfiles', 'gymCards', 'bodyweight', 'measurements', 'favEx',
   'exWeights', 'balanceOverrides', 'loadKind', 'plates', 'dbLoad', 'dumbbells', 'stackWeights', 'exUnit', 'dayNotes', 'dayPhotos', 'exMerged', 'exGym', 'sessionTargets', 'exMedia', 'recoverySessions', 'gymNotes', 'journalFolders', 'dayForm', 'activities',
+  // 回收站与冲突版本（lib/easy-recover.js）：按条目盖章合并，不走「较新副本的设置」那一套。
+  'trash', 'conflicts',
 ])
+// 每一张逐条盖章的表（STAMPED_MAPS）都按条目合并（mergeStampedMap），所以一张也不能再被当成
+// 「整个设置」盖章：否则 `edited.<字段>` 会把整张表交给最后改动的那一份，另一台设备改的条目就没了
+// （gymMaps、planBackups 和小米四张图都漏过）。这里从 STAMPED_MAPS 推导，以后新增的表不会再漏。
+for (const f of STAMPED_MAPS) OWN_MERGE.add(f)
 // Stamped per key instead of whole: one day of the plan, one exercise's note or bar, one programme
 // (lib/programmes.js; the running one, `programme`, is a plain setting).
 // `modules` (lib/modules.js): one switch per feature area, so Body off on the phone and Seasonal off
@@ -868,6 +937,8 @@ export function mergeStates(a0, b0, { prefer } = {}) {
   // edit of its sets was kept, for the kept loads below. `prefer` (sign-in) keeps the preferred
   // side's version as it is.
   const editedBy = new Map()
+  // Versions this merge could not keep (see "What a merge could not keep" above): [{ of, key, version }].
+  const dropped = []
   if (!prefer) {
     const mine = new Set(list(n.workouts).map(workoutKey))
     const other = new Map(list(o.workouts).map(w => [workoutKey(w), w]))
@@ -878,6 +949,7 @@ export function mergeStates(a0, b0, { prefer } = {}) {
       // Field by field (mergeEntry): the sets from the side that edited them last, the note from
       // the side that edited it last.
       const kept = mergeEntry(w, alt)
+      for (const v of droppedVersions(kept, w, alt)) dropped.push({ of: 'workouts', key, version: v })
       const [last, first, byLast, byFirst] = (alt._ts || 0) > (w._ts || 0) ? [alt, w, o, n] : [w, alt, n, o]
       if ((last._ts || 0) !== (first._ts || 0) && JSON.stringify(last.entries) !== JSON.stringify(first.entries)) {
         const by = JSON.stringify(kept.entries) === JSON.stringify(first.entries) ? byFirst : byLast
@@ -926,7 +998,10 @@ export function mergeStates(a0, b0, { prefer } = {}) {
       const other = new Map(list(o[f]).filter(x => x?.id != null).map(x => [x.id, x]))
       out[f] = out[f].map(x => {
         const alt = x?.id != null && other.get(x.id)
-        return alt ? mergeEntry(x, alt) : x
+        if (!alt) return x
+        const kept = mergeEntry(x, alt)
+        if (f === 'routines') for (const v of droppedVersions(kept, x, alt)) dropped.push({ of: 'routines', key: x.id, version: v })
+        return kept
       })
     }
   }
@@ -1013,6 +1088,15 @@ export function mergeStates(a0, b0, { prefer } = {}) {
   // An exercise merged into another on either copy (#656, lib/exercise-merge.js exMerged): what
   // the other copy still logged against it moves over too.
   applyExerciseMerges(out)
+  // 回收站与冲突版本（lib/easy-recover.js）：两边已有的原样合并；这次合并不下的版本记进 conflicts。
+  for (const f of ['trash', 'conflicts']) {
+    if (n[f] || o[f]) out[f] = clone(mergeStampedMap(n[f], o[f], prefer))
+  }
+  if (dropped.length) {
+    let conflicts = isMap(out.conflicts) ? out.conflicts : {}
+    for (const d of dropped) conflicts = addConflict(conflicts, conflictEntry(d.of, d.key, d.version))
+    out.conflicts = conflicts
+  }
   return out
 }
 

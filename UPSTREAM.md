@@ -32,6 +32,10 @@
 | `website/`、`assets/` | openGym 官网与宣传素材。 |
 | `helm/`、`kubernetes/`、`cloudflare/`、`contrib/` | 上游部署选项，Easy Pro 不使用。 |
 
+## 导入后的修正（2026-12-13）
+
+首次导入（`3f28c2f`）实际仍带有 `.gitlab/`、`.gitlab-ci.yml`、`.coderabbit.yaml`、`renovate.json` 四个上游 CI / 机器人配置，与上表的排除声明不符。它们已从本分支删除：仓库内不再有任何上游 CI 配置，Easy Pro 的发布流程必须自行建立，**不会**再向上游的 GitLab、镜像或机器人触发任何任务。
+
 ## 仍然保留但**禁止执行**的脚本
 
 - `scripts/catalogue/stage-media.mjs`：会把授权媒体拷进构建产物。Easy Pro 的任何构建都不得调用它（`frontend/package.json` 的 `build:mobile` 已在本分支改为不调用）。

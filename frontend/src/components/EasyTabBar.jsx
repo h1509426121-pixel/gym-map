@@ -6,7 +6,7 @@ import { retapTab } from '../lib/scroll-top.js'
 //
 // The upstream TabBar has five tabs plus a centre Start button. Easy Pro keeps exactly three
 // first-level entries and puts everything else one level deeper (训练: 今日训练 / 每周计划 /
-// 器械地图 / 动作选择与记录; 数据: 训练概览 / 近期进步 / 身体数据 / 训练历史), so there is one
+// 动作选择与记录; 数据: 训练概览 / 近期进步 / 身体数据 / 训练历史), so there is one
 // navigation system, not two.
 //
 // A running workout still owns the whole screen (App.jsx hides this bar while one is open). When
@@ -15,9 +15,17 @@ import { retapTab } from '../lib/scroll-top.js'
 
 const TABS = [
   { key: 'recovery', label: '恢复', path: '/recovery', match: ['recovery'] },
-  { key: 'training', label: '训练', path: '/home', match: ['home', 'plan', 'workout', 'library', 'muscles'] },
-  { key: 'data', label: '数据', path: '/stats', match: ['stats', 'history', 'measurements', 'structural-balance', 'tools', 'progress-photos', 'journal'] },
+  { key: 'training', label: '训练', path: '/training', match: ['training', 'home', 'plan', 'workout', 'library', 'muscles', 'gym-map'] },
+  { key: 'data', label: '数据', path: '/data', match: ['data', 'stats', 'history', 'measurements', 'structural-balance', 'tools', 'progress-photos', 'journal', 'xiaomi', 'recover'] },
 ]
+
+// One line-icon family: 24px box, 1.8 stroke, round caps, currentColor. The only colour a tab
+// gets is the selected state (accent) — no per-tab tints.
+const ICONS = {
+  recovery: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20.5s-7.5-4.4-7.5-10.3A4.2 4.2 0 0 1 12 7.6a4.2 4.2 0 0 1 7.5 2.6c0 5.9-7.5 10.3-7.5 10.3z" /></svg>,
+  training: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M2.5 9.5v5M5.5 7v10M18.5 7v10M21.5 9.5v5M5.5 12h13" /></svg>,
+  data: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M5 20V11M12 20V5M19 20v-6" /></svg>,
+}
 
 export default function EasyTabBar() {
   const nav = useNavigate()
@@ -26,7 +34,7 @@ export default function EasyTabBar() {
   const user = useStore(s => s.user)
   const isGuest = useStore(s => s.isGuest())
   if (!user && !isGuest) return null
-  const cur = loc.pathname.split('/')[1] || 'home'
+  const cur = loc.pathname.split('/')[1] || 'recovery'
   const running = !!S?.active && cur !== 'workout' && !S.active.editingWorkoutId && !S.active.backfill && S.active.start > 0
   return (
     <nav className="ep-tabbar" aria-label="主导航">
@@ -50,6 +58,7 @@ export default function EasyTabBar() {
             }}
           >
             <span className="ep-tab-ic" data-tab={tab.key} aria-hidden="true">
+              {ICONS[tab.key]}
               {resume && <span className="ep-tab-dot" aria-hidden="true" />}
             </span>
             <span>{tab.label}</span>

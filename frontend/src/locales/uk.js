@@ -476,6 +476,7 @@ export default {
   'no sets': 'немає підходів',
   'Delete workout?': 'Видалити тренування?',
   'This removes it from your history for good.': 'Його буде назавжди видалено з історії.',
+  'This moves it to the recycle bin, where you can restore it.': 'Його буде переміщено до кошика, звідки його можна відновити.',
   'Workout deleted': 'Тренування видалено',
   'Delete workout': 'Видалити тренування',
   'Save': 'Зберегти',

@@ -15,6 +15,9 @@ const mocks = vi.hoisted(() => ({
   S: { gifSize: 'full', exFigure: 'female', workouts: [{ id: 'w1', entries: [{ id: '0001' }] }] },
 }))
 vi.mock('../lib/mobile.js', () => ({ get MOBILE() { return mocks.MOBILE } }))
+// The Easy Pro build ships no built-in exercise media (lib/easy-defaults.js); these cover the
+// path itself, so the flag is switched on here. Media.easy.test.jsx covers the build as it ships.
+vi.mock('../lib/easy-defaults.js', () => ({ EASY_EXERCISE_MEDIA: true }))
 vi.mock('../lib/channel.js', () => ({ getChannel: async () => mocks.channel }))
 vi.mock('../store/useStore.js', () => {
   const snapshot = () => ({ S: mocks.S, update: () => { mocks.writes++ } })

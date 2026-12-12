@@ -38,6 +38,16 @@
 }
 
 .ep-page-head { margin: 4px 0 12px; }
+/* First-level pages: the title block on the left, the one settings entry on the right. */
+.ep-page-head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.ep-gear {
+  flex: none; display: grid; place-items: center;
+  width: var(--ep-tap); height: var(--ep-tap); margin: -6px -8px 0 0;
+  background: transparent; border: 0; border-radius: 12px; color: var(--ep-ink-2);
+}
+.ep-gear svg { display: block; width: 22px; height: 22px; }
+.ep-gear:active { opacity: 0.6; }
+.ep-gear:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; }
 .ep-page-title { margin: 0; font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -0.01em; }
 .ep-page-summary { margin: 4px 0 0; color: var(--ep-ink-2); font-size: 15px; line-height: 20px; }
 
@@ -87,11 +97,13 @@
 .ep-dot[data-state='recovering'] { background: var(--ep-recovering); }
 .ep-dot[data-state='ready'] { background: var(--ep-ready); }
 
-/* Three primary destinations, fixed order, always reachable. */
+/* Three primary destinations, fixed order, always reachable. The bottom inset comes from the
+   shared variable (index.css: the larger of env() and what the Android app passes), never from
+   env(safe-area-inset-*) directly — Android 15 reports none, and the bar would sit under ◀ ● ■. */
 .ep-tabbar {
   position: fixed; inset: auto 0 0 0; z-index: 20;
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-  padding-bottom: env(safe-area-inset-bottom);
+  padding-bottom: var(--sab, 0px);
   background: var(--ep-card);
   border-top: 1px solid var(--ep-sep);
   font-family: var(--ep-font);
@@ -103,8 +115,140 @@
   font: inherit; font-size: 11px; line-height: 13px;
 }
 .ep-tabbar button.on { color: var(--ep-accent); font-weight: 600; }
-.ep-tab-ic { position: relative; width: 24px; height: 24px; border-radius: 6px; background: currentColor; opacity: 0.9; }
-.ep-tab-ic[data-tab='recovery'] { border-radius: 50%; }
-.ep-tab-ic[data-tab='training'] { border-radius: 6px; }
-.ep-tab-ic[data-tab='data'] { border-radius: 3px; }
+.ep-tab-ic { position: relative; display: grid; place-items: center; width: 24px; height: 24px; }
+.ep-tab-ic svg { display: block; width: 24px; height: 24px; }
 .ep-tab-dot { position: absolute; top: -2px; right: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--ep-rest); border: 2px solid var(--ep-card); }
+
+/* Buttons: one primary action per card, everything else secondary. 44px targets everywhere. */.ep-actions { display: grid; gap: 8px; }
+.ep-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 100%; min-height: var(--ep-tap); padding: 10px 14px;
+  background: var(--ep-card); border: 1px solid var(--ep-sep); border-radius: 12px;
+  color: var(--ep-accent); font: inherit; font-size: 16px; font-weight: 600;
+}
+.ep-btn-primary { background: var(--ep-accent); border-color: var(--ep-accent); color: #fff; }
+.ep-btn:active { opacity: 0.75; }
+.ep-btn:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; }
+
+.ep-card-strong { border-color: color-mix(in srgb, var(--ep-accent) 40%, var(--ep-sep)); }
+.ep-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+
+.ep-row-static { cursor: default; }
+.ep-stack { flex-direction: column; align-items: flex-start; gap: 2px; }
+.ep-row-sub { color: var(--ep-ink-2); font-size: 13px; line-height: 18px; }
+.ep-row-actions { display: flex; gap: 8px; padding: 0 2px 10px; }
+.ep-row-actions .ep-btn { flex: 1; }
+
+.ep-badge {
+  display: inline-block; padding: 2px 8px; border-radius: 999px;
+  background: color-mix(in srgb, var(--ep-ink-2) 14%, transparent);
+  color: var(--ep-ink-2); font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap;
+}
+.ep-badge[data-tone='done'] { background: color-mix(in srgb, var(--ep-ready) 18%, transparent); color: color-mix(in srgb, var(--ep-ready) 70%, var(--ep-ink)); }
+.ep-badge[data-tone='warn'] { background: color-mix(in srgb, var(--ep-recovering) 20%, transparent); color: color-mix(in srgb, var(--ep-recovering) 70%, var(--ep-ink)); }
+
+.ep-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ep-tile { display: grid; gap: 2px; padding: 10px 12px; background: var(--ep-bg); border-radius: 12px; }
+.ep-tile strong { font-size: 22px; line-height: 26px; font-weight: 700; }
+.ep-tile span { color: var(--ep-ink-2); font-size: 12px; line-height: 16px; }
+
+/* First screen: Easy Pro's own name, with the base it is built on stated underneath. */
+.ep-brand { margin: 0 0 4px; font-family: var(--ep-font); font-size: 30px; line-height: 36px; font-weight: 700; letter-spacing: -0.01em; color: var(--ep-ink); }
+.ep-brand-note { margin: 0 0 18px; font-family: var(--ep-font); font-size: 12px; line-height: 16px; color: var(--ep-ink-2); }
+
+/* Second-level pages: one back line, then the page title. */
+.ep-back {
+  display: inline-flex; align-items: center; min-height: var(--ep-tap); padding: 0 6px 0 0;
+  background: transparent; border: 0; color: var(--ep-accent); font: inherit; font-size: 16px;
+}
+.ep-back:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; border-radius: 8px; }
+
+/* Inputs: 16px so a phone never zooms on focus, 44px tall like every other target. */
+.ep-input {
+  width: 100%; min-height: var(--ep-tap); padding: 10px 12px;
+  background: var(--ep-bg); border: 1px solid var(--ep-sep); border-radius: 12px;
+  color: var(--ep-ink); font: inherit; font-size: 16px;
+}
+.ep-input:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 1px; }
+.ep-field { display: grid; gap: 6px; margin: 0 0 12px; color: var(--ep-ink-2); font-size: 13px; line-height: 18px; }
+.ep-field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ep-link { min-height: var(--ep-tap); padding: 0 8px; background: transparent; border: 0; color: var(--ep-accent); font: inherit; font-size: 15px; }
+.ep-link:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; border-radius: 8px; }
+.ep-row-actions-inline { display: inline-flex; align-items: center; gap: 4px; }
+.ep-btn-danger { color: var(--ep-rest); }
+.ep-btn[disabled] { opacity: 0.45; }
+
+/* Filter chips: one row, wraps on a narrow screen, never a horizontal scroller to hunt through. */
+.ep-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.ep-chip {
+  min-height: var(--ep-tap); padding: 6px 14px;
+  background: var(--ep-bg); border: 1px solid var(--ep-sep); border-radius: 999px;
+  color: var(--ep-ink); font: inherit; font-size: 14px;
+}
+.ep-chip[data-on] { background: var(--ep-accent); border-color: var(--ep-accent); color: #fff; font-weight: 600; }
+.ep-chip:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; }
+
+/* Venue map: the plan scrolls inside its card, hotspots are drawn over the basemap. */
+.ep-gymmap-card { padding: 12px; }
+.ep-gymmap-scroll {
+  overflow: auto; max-height: 70vh; border-radius: 12px; background: var(--ep-bg);
+  -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+}
+.ep-gymmap-svg { display: block; height: auto; touch-action: pan-x pan-y; }
+.ep-gymmap-hot {
+  fill: color-mix(in srgb, var(--ep-accent) 8%, transparent);
+  stroke: color-mix(in srgb, var(--ep-accent) 55%, transparent);
+  stroke-width: 2; vector-effect: non-scaling-stroke; cursor: pointer;
+}
+.ep-gymmap-hot:hover { fill: color-mix(in srgb, var(--ep-accent) 16%, transparent); }
+.ep-gymmap-hot:focus-visible { outline: none; stroke: var(--ep-ink); stroke-width: 3; }
+.ep-gymmap-hot[data-hit] { fill: color-mix(in srgb, var(--ep-accent) 22%, transparent); stroke: var(--ep-accent); stroke-width: 3; }
+.ep-gymmap-hot[data-off] { fill: color-mix(in srgb, var(--ep-rest) 14%, transparent); stroke: var(--ep-rest); stroke-dasharray: 4 3; }
+.ep-gymmap-hot[data-drag] { fill: color-mix(in srgb, var(--ep-accent) 30%, transparent); }
+.ep-gymmap-svg[data-editing] .ep-gymmap-hot { touch-action: none; }
+.ep-gymmap-zoom { display: flex; gap: 8px; margin-top: 10px; }
+.ep-gymmap-zoom .ep-btn { flex: 1; }
+
+/* 数据页：估算 1RM 的走势小折线，以及肌群训练量条。 */
+.ep-trend { flex-direction: column; align-items: stretch; gap: 6px; }
+.ep-trend-line { display: flex; align-items: center; gap: 8px; }
+.ep-spark { display: block; flex: 1; width: 100%; height: 36px; color: var(--ep-accent); }
+.ep-spark path { vector-effect: non-scaling-stroke; }
+.ep-bars { display: grid; gap: 6px; }
+.ep-bar-row { display: grid; grid-template-columns: 96px 1fr 56px; align-items: center; gap: 8px; min-height: 28px; font-size: 13px; line-height: 18px; }
+.ep-bar-label { color: var(--ep-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ep-bar-track { height: 8px; border-radius: 4px; background: var(--ep-bg); overflow: hidden; }
+.ep-bar-fill { display: block; height: 100%; border-radius: 4px; background: var(--ep-accent); }
+.ep-bar-value { color: var(--ep-ink-2); text-align: end; font-variant-numeric: tabular-nums; }
+
+/* 小米健康：连接状态一行；读数按天一行，日期与来源在第一行，数值与出处在下面。 */
+.ep-xm-status { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; font-size: 15px; line-height: 20px; }
+.ep-xm-result { margin: 10px 0 0; color: var(--ep-ink-2); font-size: 13px; line-height: 18px; }
+.ep-xm-result[data-tone='warn'] { color: var(--ep-rest); }
+.ep-xm-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.ep-fold { margin-top: 12px; }
+.ep-fold > summary { display: flex; align-items: center; min-height: var(--ep-tap); color: var(--ep-accent); font-size: 15px; cursor: pointer; }
+.ep-fold > summary:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; border-radius: 8px; }
+
+/* 回收站与冲突版本：一行里左边是说明（可换行），右边两个动作不换行、各自够宽。 */
+.ep-recover .ep-row-label { flex: 1; min-width: 0; }
+.ep-recover .ep-row-actions-inline { flex: none; }
+.ep-recover .ep-link { white-space: nowrap; }
+
+/* Safari before 16.2 has no color-mix(): a plain stand-in for every mix above, in the form the
+   minifier cannot drop (the same selector and property inside an @supports-not block). */
+@supports not (color: color-mix(in srgb, red 50%, blue)) {
+  .ep-bm-muscle[data-state='rest'] path { fill: var(--ep-rest); fill-opacity: 0.62; }
+  .ep-bm-muscle[data-state='recovering'] path { fill: var(--ep-recovering); fill-opacity: 0.48; }
+  .ep-bm-muscle[data-state='ready'] path { fill: var(--ep-ready); fill-opacity: 0.37; }
+  .ep-row[aria-pressed='true'] { background: var(--ep-sep); }
+  .ep-card-strong { border-color: var(--ep-accent); }
+  .ep-badge { background: var(--ep-sep); }
+  .ep-badge[data-tone='done'] { background: var(--ep-sep); color: var(--ep-ready); }
+  .ep-badge[data-tone='warn'] { background: var(--ep-sep); color: var(--ep-recovering); }
+  .ep-gymmap-hot { fill: var(--ep-accent); fill-opacity: 0.08; stroke: var(--ep-accent); stroke-opacity: 0.55; }
+  .ep-gymmap-hot:hover { fill: var(--ep-accent); fill-opacity: 0.16; }
+  .ep-gymmap-hot[data-hit] { fill: var(--ep-accent); fill-opacity: 0.22; }
+  .ep-gymmap-hot[data-off] { fill: var(--ep-rest); fill-opacity: 0.14; }
+  .ep-gymmap-hot[data-drag] { fill: var(--ep-accent); fill-opacity: 0.3; }
+}

@@ -52,8 +52,8 @@ import { installChipDrag } from './lib/hchips.js'
 import { syncPushSubscription } from './lib/push.js'
 import { MOBILE, nativePlatform } from './lib/mobile.js'
 import { isOn } from './lib/modules.js'
+import { easyRouteOff } from './lib/easy-policy.js'
 import { useTour } from './lib/tour.js'
-import { useTourOffer } from './lib/tour-offer.js'
 import { exitWorkoutEdit, startFlow, beginWorkout, bwSheet, finishWorkoutNow, confirmSheet } from './sheets.jsx'
 import { BrandMark } from './components/BrandLogo.jsx'
 import TabBar from './components/TabBar.jsx'
@@ -75,7 +75,6 @@ import { useRoutineLinks } from './components/RoutineShare.jsx'
 import Login from './views/Login.jsx'
 import MobileOnboarding from './views/MobileOnboarding.jsx'
 import PermissionSteps from './views/PermissionSteps.jsx'
-import Home from './views/Home.jsx'
 import { tintCss } from './lib/streak-icons.js'
 import Plan from './views/Plan.jsx'
 import Workout from './views/Workout.jsx'
@@ -123,6 +122,16 @@ const Community = lazyView(() => import('./views/Community.jsx'))
 const SettingsRoute = lazyView(() => import('./views/Settings.jsx').then(m => ({ default: m.SettingsRoute })))
 // Easy Pro's first primary destination (恢复 → 训练 → 数据).
 const Recovery = lazyView(() => import('./views/Recovery.jsx'))
+// The other two primary destinations: 训练 (today / start / plan & library) and 数据 (overview /
+// progress / body / history). Everything else they link to stays a second-level page.
+const EasyTraining = lazyView(() => import('./views/EasyTraining.jsx'))
+const EasyData = lazyView(() => import('./views/EasyData.jsx'))
+// The venue map: a second-level page under 训练 (器械地图), fetched when it is opened.
+const EasyGymMap = lazyView(() => import('./views/EasyGymMap.jsx'))
+// 小米健康：数据下的二级页（手环 / 体脂秤的读数与来源），同样是打开时才取。
+const EasyXiaomi = lazyView(() => import('./views/EasyXiaomi.jsx'))
+// 回收站与冲突版本：数据下的二级页，被删掉或合并不下的记录在这里恢复。
+const EasyRecover = lazyView(() => import('./views/EasyRecover.jsx'))
 // The app tour's overlay (components/Tour.jsx): fetched when it opens, never before.
 const loadTour = () => import('./components/Tour.jsx')
 const Tour = lazy(loadTour)
@@ -396,8 +405,11 @@ function Shell() {
   // A tapped NFC sticker (components/Nfc.jsx): one that opened the app waits for the setup.
   useNfcTagLinks(setupDone)
   // A friend's routine link (components/RoutineShare.jsx): the same wait for the setup.
+  // Easy Pro offers no tour: no "How much app do you want?" chooser and no "Want a 1-minute
+  // tour?" card over the first screen (the product rules ask for no mandatory tutorials and no
+  // feature-count prompts). The tour itself stays in the code for a build that wants it; nothing
+  // opens it here.
   useRoutineLinks(setupDone)
-  useTourOffer(setupDone, loadTour)
   // The boot screen in index.html covers the start; it goes once there is something to show.
   useEffect(() => { if (ready || authed) hideBoot() }, [ready, authed])
   if (!ready && !authed) return (
@@ -410,8 +422,16 @@ function Shell() {
 
   const view = l => (!authed ? <Login /> : needsMobileOnboarding ? <MobileOnboarding /> : permSteps ? <PermissionSteps /> : (
     <Routes location={l}>
-      <Route path="/home" element={<Home />} />
+      {/* The base's own home (weekly quota, check-in, its brand) is not part of Easy Pro: the three
+          primary destinations are 恢复 / 训练 / 数据. Anything that still says "/home" — the
+          settings back button, a stale link, a bookmark — lands on 训练. */}
+      <Route path="/home" element={<Navigate to="/training" replace />} />
       <Route path="/recovery" element={<Recovery />} />
+      <Route path="/training" element={<EasyTraining />} />
+      <Route path="/gym-map" element={<EasyGymMap />} />
+      <Route path="/data" element={<EasyData />} />
+      <Route path="/xiaomi" element={<EasyXiaomi />} />
+      <Route path="/recover" element={<EasyRecover />} />
       {/* A module switched off (Settings → Modules, lib/modules.js) takes its screens with it: the
           route falls through to the catch-all redirect below. The data stays where it is. */}
       {isOn(S, 'checkin') && <Route path="/checkin" element={<CheckIn />} />}
@@ -430,10 +450,11 @@ function Shell() {
       <Route path="/journal" element={<Journal />} />
       {isOn(S, 'body') && <Route path="/progress-photos" element={<ProgressPhotos />} />}
       {isOn(S, 'body') && <Route path="/measurements" element={<Measurements />} />}
-      {/* The MCP connector's consent screen (api/oauth.js): an assistant sent the browser here. */}
-      <Route path="/connect/:id" element={<Connect />} />
-      {/* Use your subscription: openGym as a connector in Claude, ChatGPT or Gemini (sub-connect-146). */}
-      <Route path="/assistants" element={<Assistants />} />
+      {/* The MCP connector's consent screen (api/oauth.js): an assistant sent the browser here.
+          Easy Pro serves no connector, admin or trainer screens (lib/easy-policy.js): their
+          routes fall through to the catch-all below, like a module switched off. */}
+      {!easyRouteOff('/connect') && <Route path="/connect/:id" element={<Connect />} />}
+      {!easyRouteOff('/assistants') && <Route path="/assistants" element={<Assistants />} />}
       <Route path="/settings" element={<SettingsRoute />} />
       <Route path="/settings/:page" element={<SettingsRoute />} />
       {/* The Coach screens gate themselves on the instance config; the routes exist whenever the
@@ -445,11 +466,11 @@ function Shell() {
       {isOn(S, 'coach') && <Route path="/coach/setup" element={<CoachSetup />} />}
       {/* Until boot has asked /api/me, the cached user may be from before an admin grant (or there is
           none yet): a reload on /admin waits for the answer instead of bouncing to Home. */}
-      <Route path="/admin" element={user?.admin ? <Admin /> : ready ? <Navigate to="/home" replace /> : null} />
+      {!easyRouteOff('/admin') && <Route path="/admin" element={user?.admin ? <Admin /> : ready ? <Navigate to="/recovery" replace /> : null} />}
       {/* The dashboard decides for itself once the config is in, so a deep link survives the boot. */}
-      {user && <Route path="/trainer" element={<Trainer />} />}
-      {user && <Route path="/trainer/m/:id" element={<Trainer />} />}
-      <Route path="*" element={<Navigate to="/home" replace />} />
+      {!easyRouteOff('/trainer') && user && <Route path="/trainer" element={<Trainer />} />}
+      {!easyRouteOff('/trainer') && user && <Route path="/trainer/m/:id" element={<Trainer />} />}
+      <Route path="*" element={<Navigate to="/recovery" replace />} />
     </Routes>
   ))
   const showPreview = !!preview && preview !== loc.pathname && authed && !needsMobileOnboarding && !permSteps
@@ -588,7 +609,7 @@ export default function App() {
           markDiscarded(useStore.getState().S.active?.id)
           useStore.getState().update(s => { s.active = null })
           useUI.getState().stopRest(); useUI.getState().stopWork()
-          nav('/home')
+          nav('/training')
         },
       }),
       openPrompt: openForgottenPrompt(useUI),

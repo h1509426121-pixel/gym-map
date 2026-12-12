@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { highestStamp, stampChange, keepReset, localExtras, mergeDeletions, stampDeletions, stampEdits, mergeBodyweight, mergeResetIds, mergeStampedMap, mergeStates, newerOf, resetIdsOf, RESET_ID_MAX, sinceReset, stampCustomEx, stampRoutines, stampWorkout, unionById } from './sync-merge.js'
+import { highestStamp, stampChange, keepReset, localExtras, mergeDeletions, stampDeletions, stampEdits, mergeBodyweight, mergeResetIds, mergeStampedMap, mergeStates, newerOf, resetIdsOf, RESET_ID_MAX, sinceReset, stampCustomEx, stampRoutines, stampWorkout, unionById, STAMPED_MAPS } from './sync-merge.js'
 import { mergeImport } from './import-csv.js'
+import { recoverableOf } from './easy-recover.js'
 import { convertBodyWeight, convertStateUnit, convertWeight } from './units.js'
 import { retimeWorkout } from './workout-date.js'
 import { inventoryFor, loadKindFor, withLoadKind, withPlatePairs, withStandardPlates } from './plates.js'
@@ -864,12 +865,14 @@ describe('an entry edited on two devices keeps both edits, field by field', () =
     expect(view(mergeStates(mergeStates(C, A), B))).toEqual(left)
   })
 
-  it('the same field edited on both: the later edit wins, a removal included', () => {
+  it('the same field edited on both: the later edit wins, a removal included, the other version is kept in conflicts', () => {
     const A = change(S0, 1000, S => { S.workouts[0].note = 'first'; stampWorkout(S.workouts[0], 1000) })
     const B = change(A, 2000, S => { delete S.workouts[0].note; stampWorkout(S.workouts[0], 2000) })
     const A2 = change(A, 3000, S => { S.bodyweight = [{ d: '2026-10-06', w: 80, t: 3000 }] })
-    expect(mergeStates(A2, B).workouts[0].note).toBeUndefined()
-    expect(mergeStates(B, A2).workouts[0].note).toBeUndefined()
+    for (const m of [mergeStates(A2, B), mergeStates(B, A2)]) {
+      expect(m.workouts[0].note).toBeUndefined()
+      expect(Object.values(m.conflicts).map(e => e.record.note)).toEqual(['first'])
+    }
   })
 
   it('a card or profile edited after a delete elsewhere is kept, as other entries are', () => {
@@ -995,4 +998,103 @@ describe('body measurements across devices (#82)', () => {
     stampChange(prev, next, 1000)
     expect(next.measurements[0].t).toBe(1000)
   })
+})
+
+
+describe('what a merge could not keep goes to conflicts (lib/easy-recover.js)', () => {
+  const change = (prev, wall, mut) => { const n = clone(prev); mut(n); n._ts = stampChange(prev, n, wall); return n }
+  const S0 = base({ _ts: 100,
+    workouts: [{ id: 'w1', d: '2026-09-30', start: 1, end: 2, entries: [{ id: 'bench', sets: [{ w: 100, r: 5 }] }] }],
+    routines: [{ id: 'r1', name: 'Push', ex: [{ id: 'bench', sets: 3 }], _ts: 50 }] })
+  const toSets = (wall, w) => change(S0, wall, S => { S.workouts[0].entries[0].sets[0].w = w; stampWorkout(S.workouts[0], wall) })
+
+  it('keeps the version that lost a field both devices changed', () => {
+    const A = toSets(1000, 110), B = toSets(2000, 120)
+    for (const m of [mergeStates(A, B), mergeStates(B, A)]) {
+      expect(m.workouts).toHaveLength(1)
+      expect(m.workouts[0].entries[0].sets[0].w).toBe(120)
+      const kept = Object.values(m.conflicts)
+      expect(kept).toHaveLength(1)
+      expect(kept[0]).toMatchObject({ of: 'workouts', key: 'w1', at: 1000 })
+      expect(kept[0].record.entries[0].sets[0].w).toBe(110)
+    }
+  })
+
+  it('notes nothing when the two devices changed different fields', () => {
+    const A = toSets(1000, 110)
+    const B = change(S0, 2000, S => { S.workouts[0].note = 'shoulder hurt'; stampWorkout(S.workouts[0], 2000) })
+    const m = mergeStates(A, B)
+    expect(m.workouts[0]).toMatchObject({ note: 'shoulder hurt' })
+    expect(m.workouts[0].entries[0].sets[0].w).toBe(110)
+    expect(m.conflicts).toBeUndefined()
+  })
+
+  it('notes the same conflict once, whichever copies meet, in whichever order', () => {
+    const A = toSets(1000, 110), B = toSets(2000, 120)
+    const M = mergeStates(A, B)
+    expect(Object.keys(mergeStates(M, A).conflicts)).toEqual(Object.keys(M.conflicts))
+    expect(Object.keys(mergeStates(B, M).conflicts)).toEqual(Object.keys(M.conflicts))
+    expect(mergeStates(M, M).conflicts).toEqual(M.conflicts)
+  })
+
+  it('leaves a conflict the user handled alone', () => {
+    const A = toSets(1000, 110), B = toSets(2000, 120)
+    const M = clone(mergeStates(A, B))
+    for (const [id, e] of Object.entries(M.conflicts)) M.conflicts[id] = { ...e, record: null, cleared: true, _ts: 5000 }
+    expect(recoverableOf(mergeStates(M, A)).conflicts).toEqual([])
+    expect(recoverableOf(mergeStates(A, M)).conflicts).toEqual([])
+  })
+
+  it('keeps a plan version that lost the same way', () => {
+    const A = change(S0, 1000, S => { S.routines[0].ex[0].sets = 5 })
+    const B = change(S0, 2000, S => { S.routines[0].ex[0].sets = 6 })
+    const m = mergeStates(A, B)
+    expect(m.routines).toHaveLength(1)
+    expect(m.routines[0].ex[0].sets).toBe(6)
+    const kept = Object.values(m.conflicts)
+    expect(kept).toHaveLength(1)
+    expect(kept[0]).toMatchObject({ of: 'routines', key: 'r1' })
+    expect(kept[0].record.ex[0].sets).toBe(5)
+  })
+
+  it('keeps a stamped version from before per-field stamps, which does not say what it changed', () => {
+    const a = base({ _ts: 300, workouts: [stampWorkout({ ...workout('w1'), entries: [{ id: 'sq', sets: [{ w: 80, r: 5 }] }] }, 150)] })
+    const b = base({ _ts: 100, workouts: [stampWorkout({ ...workout('w1'), entries: [{ id: 'sq', sets: [{ w: 90, r: 5 }] }] }, 250)] })
+    const m = mergeStates(a, b)
+    expect(m.workouts[0].entries[0].sets[0].w).toBe(90)
+    expect(Object.values(m.conflicts).map(e => e.record.entries[0].sets[0].w)).toEqual([80])
+    // an older copy that was never edited is not a conflict
+    const stale = base({ _ts: 200, workouts: [{ ...workout('w1'), entries: [{ id: 'sq', sets: [{ w: 100, r: 5 }] }] }] })
+    expect(mergeStates(b, stale).conflicts).toBeUndefined()
+  })
+
+  it('sign-in makes no conflict entries', () => {
+    expect(mergeStates(toSets(1000, 110), toSets(2000, 120), { prefer: 'a' }).conflicts).toBeUndefined()
+  })
+
+  it('merges the recycle bin of both copies by entry', () => {
+    const A = base({ _ts: 100, trash: { 'workouts:w1': { id: 'workouts:w1', of: 'workouts', key: 'w1', at: 100, record: { id: 'w1' }, _ts: 100 } } })
+    const B = base({ _ts: 200, trash: { 'workouts:w2': { id: 'workouts:w2', of: 'workouts', key: 'w2', at: 200, record: { id: 'w2' }, _ts: 200 } } })
+    expect(Object.keys(mergeStates(A, B).trash).sort()).toEqual(['workouts:w1', 'workouts:w2'])
+  })
+})
+
+// 逐条盖章的表（STAMPED_MAPS）按条目合并，所以一张也不能再被当成「整个设置」盖章（OWN_MERGE）：
+// 否则 `edited.<字段>` 会把整张表交给最后改动的那一份，另一台设备改的条目就没了。
+describe('a stamped map is never handed over whole', () => {
+  for (const f of STAMPED_MAPS) {
+    it(`${f}: keeps the entry each device changed`, () => {
+      const start = base({ _ts: 1, [f]: { a: { v: 1, _ts: 1 }, b: { v: 1, _ts: 1 } } })
+      const phone = clone(start)
+      phone[f].a = { v: 2, _ts: 2 }
+      phone._ts = stampChange(start, phone, 2)
+      const laptop = clone(start)
+      laptop[f].b = { v: 3, _ts: 3 }
+      laptop._ts = stampChange(start, laptop, 3)
+      expect(phone.edited?.[f]).toBeUndefined()
+      const m = mergeStates(phone, laptop)
+      expect(m[f].a.v).toBe(2)
+      expect(m[f].b.v).toBe(3)
+    })
+  }
 })

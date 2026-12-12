@@ -14,6 +14,8 @@ import './index.css'
 // Easy Pro's own design system sits last so its tokens win over the upstream stylesheet.
 import './easy.css'
 import { hideBoot, handOverFromLaunchScreen } from './lib/boot.js'
+import { applyEasyLanguageDefault, EASY_EXERCISE_MEDIA } from './lib/easy-defaults.js'
+import { applyEasyPolicy } from './lib/easy-policy.js'
 import { guardFocusZoom } from './lib/viewport-zoom.js'
 import { initBuildCaps } from './lib/channel.js'
 import { startNetLog } from './lib/net-log.js'
@@ -31,6 +33,14 @@ if (!MOBILE) guardFocusZoom()
 
 // Settings → Look & Home → Motion and Text size, before anything draws.
 applyDisplay()
+
+// Easy Pro's product policy (lib/easy-policy.js): the modules and screens that are not part of
+// this product are off in every profile, whatever that profile chose. Applied before the first
+// render, so no screen can paint a streak or a seasonal card for a frame.
+applyEasyPolicy()
+
+// Easy Pro starts in Simplified Chinese on a device that never picked a language.
+applyEasyLanguageDefault()
 
 // Settings → About → Network log (lib/net-log.js): from the very first request on.
 if (MOBILE) startNetLog()
@@ -59,5 +69,6 @@ if (!MOBILE && 'serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js').catch(() => {})
   // The plan's exercise media, kept by the worker for a workout opened without a network (#281).
   // It only fetches ahead while the page runs as the installed app; a tab keeps what it has shown.
-  import('./lib/media-prefetch.js').then(m => m.startMediaPrefetch(useStore)).catch(() => {})
+  // Easy Pro ships no exercise media, so there is nothing to fetch ahead.
+  if (EASY_EXERCISE_MEDIA) import('./lib/media-prefetch.js').then(m => m.startMediaPrefetch(useStore)).catch(() => {})
 }

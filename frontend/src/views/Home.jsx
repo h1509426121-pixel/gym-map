@@ -1,6 +1,5 @@
 import TrainerNotice from '../components/TrainerNotice.jsx'
-import { lookOnStart } from '../components/WhatsNew.jsx'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { effectiveRoutines, effectiveRoutineIds, nextTrainingDay, lastBW, setsDoneActive } from '../lib/history.js'
@@ -48,10 +47,9 @@ export default function Home() {
   // The banner switched off and the sync stuck: a dot on the gear (Settings → Show connection status).
   const trouble = useConnectionTrouble()
   const [weekOffset, setWeekOffset] = useState(0)
-  // Once per app start: What's new after an update, or that a newer APK is out (components/WhatsNew.jsx).
-  // Only once the profile is in: before that an upgrade looks like a fresh install and its notes are lost.
-  const ready = useStore(s => s.ready)
-  useEffect(() => { if (ready) lookOnStart(useStore.getState().S, () => nav('/settings/about')) }, [ready])
+  // Easy Pro shows no upstream release notes ("What's new in 1.4.6") and no APK update card:
+  // this build is not openGym, and its own changes are not upstream's. The screen itself stays
+  // as the upstream training home, one level under 训练.
 
   const today = new Date()
   // A weekday can hold several routines. `todayRoutines` is the whole day; `routine` is the

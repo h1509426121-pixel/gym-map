@@ -12,6 +12,7 @@ import { useAnimSources } from './Animations.jsx'
 import { OwnMediaFlip } from './OwnExerciseMedia.jsx'
 import { exMediaOf } from '../lib/ex-media.js'
 import { reducedMotion } from '../lib/seasonal.js'
+import { EASY_EXERCISE_MEDIA } from '../lib/easy-defaults.js'
 
 // Your own photo or video on this built-in exercise (lib/ex-media.js), or null. The raw entry is
 // selected, then read, so the store hands back the same value until it changes.
@@ -31,10 +32,12 @@ export default function Media(p) {
   const own = useOwnMedia(p.ex)
   const links = youtubeLinks(p.notes).filter(url => !custom || youtubeId(url) !== youtubeId(p.ex?.url))
   // Yours or the animation, whichever the exercise shows first, with a switch on the picture.
-  const flip = own && p.ex?.gif ? <OwnMediaFlip exId={p.ex.id} showing={own.show} /> : null
+  // Easy Pro ships no built-in media, so an own picture is simply the picture.
+  const flip = own && p.ex?.gif && EASY_EXERCISE_MEDIA ? <OwnMediaFlip exId={p.ex.id} showing={own.show} /> : null
+  const showOwn = own && (own.show === 'own' || !p.ex?.gif || !EASY_EXERCISE_MEDIA)
   return <>
     {custom ? <CustomMedia {...p} />
-      : own && (own.show === 'own' || !p.ex?.gif)
+      : showOwn
         ? <div className="own-wrap"><CustomMedia {...p} ex={{ ...p.ex, custom: true, media: own.m, url: undefined }} />{flip}</div>
         : own ? <div className="own-wrap"><BuiltinMedia {...p} />{flip}</div> : <BuiltinMedia {...p} />}
     {(!p.minimizable || size !== 'off') && links.map(url => <LinkCard key={url} url={url} compact={p.compact} mini={p.minimizable && size === 'mini'} />)}
@@ -72,7 +75,7 @@ function BuiltinMedia({ ex, id, compact, minimizable, sayAs }) {
   const clip = ex.gif && isVideoSrc(gif) ? gif : null
   const clipSrc = useClipInMemory(clip)
   const mini = minimizable && gifSize === 'mini'
-  const hidden = !ex.gif || (minimizable && gifSize === 'off')
+  const hidden = !ex.gif || (minimizable && gifSize === 'off') || !EASY_EXERCISE_MEDIA
   const hasClip = !hidden && failed == null && !anim.still && Boolean(clip && clipSrc)
   const videoRef = useRef(null)
   useEffect(() => {
@@ -229,7 +232,7 @@ export function Thumb(p) {
 }
 function BuiltinThumb({ ex }) {
   const body = useStore(s => figureOf(s.S))
-  const src = ex.img ? imgSrc(ex, body) : null
+  const src = ex.img && EASY_EXERCISE_MEDIA ? imgSrc(ex, body) : null
   const [broken, setBroken] = useState(null)
   if (!src || broken === src) return <div className="thumb thumb-x"><Icon name="dumbbell" /></div>
   return <img className="thumb" loading="lazy" decoding="async" draggable={false} src={src} alt="" onError={() => setBroken(src)} />

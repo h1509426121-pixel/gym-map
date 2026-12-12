@@ -14,6 +14,7 @@ import { initHealthSync, syncHealth, readHealth } from '../lib/health-sync.js'
 import { refillIfComplete } from '../lib/rotation.js'
 import { liftLegacy } from '../lib/sync-legacy.js'
 import { mergeStates, localExtras, stampChange, highestStamp, stampRestore, stampReplace, inUnitOf, keepReset, resetIdsOf, mergeResetIds, entryKey } from '../lib/sync-merge.js'
+import { stampTrash } from '../lib/easy-recover.js'
 import { convertStateUnit } from '../lib/units.js'
 import { pendingRefCount, settleMedia, loadPending } from '../lib/media-owed.js'
 import { keptHashes } from '../lib/media-refs.js'
@@ -31,7 +32,7 @@ import { RTL_LANGS } from '../lib/i18n-core.js'
 import { DEFAULT_TEMPLATE_ID } from '../lib/structuralBalanceTemplates.js'
 
 import { WC_DEFAULT } from '../lib/workout-controls.js'
-import { sanitizeAccent, NEW_ACCENT } from '../lib/accent.js'
+import { sanitizeAccent } from '../lib/accent.js'
 import { registerExerciseAliases } from '../lib/exercise-aliases.js'
 import { pushSupported, disablePush } from '../lib/push.js'
 
@@ -125,6 +126,10 @@ export const DEF = {
   // running ({ id, startedOn, pausedOn?, cycle, bump, saved }) or null. Starting one writes its
   // schedule into `week` or `rotation` above, so everything that reads those follows it.
   programmes: {}, programme: null,
+  // Snapshots of the plan taken right before an import replaced it (lib/easy-plan-import.js):
+  // { [id]: { at, routines, week, dayPlan, rotation, queue, programmes, programme, _ts } }, the
+  // newest few kept. Restoring one puts the whole plan back; workouts are never part of a snapshot.
+  planBackups: {},
   exWeights: {}, workouts: [], active: null, customEx: [], gifSize: 'full',
   // Stats activity heatmap metric. Profiles without this key continue to open on time.
   heatmapMetric: 'time',
@@ -166,6 +171,16 @@ export const DEF = {
   // gym's copy, and `invGym` (absent until there is a profile) names the gym that copy belongs to.
   // How the two are kept in step, and why: lib/gym-inventory.js.
   equipProfiles: [], activeEquipId: null, equipFilterOn: false,
+  // Easy Pro venue maps (lib/easy-gymmap.js): { [mapId]: { v, name, basemap, items, _ts } }, one
+  // entry per venue, each merged as a whole (lib/sync-merge.js STAMPED_MAPS). Item ids are the
+  // venue's own and never change; the basemap is stored sanitized (SVG) or as a data URL (image).
+  gymMaps: {},
+  // 小米健康（lib/easy-xiaomi.js）：设备、每天读数的来源标记（体脂秤等按天、手环日摘要按天）、
+  // 已从本机列表移除的设备，各按条目盖章同步；授权口令只留在本机，绝不进这份文档。
+  xiaomiDevices: {}, xiaomiReadings: {}, xiaomiDaily: {}, xiaomiUnbound: {}, xiaomiLastSync: null,
+  // 回收站与冲突版本（lib/easy-recover.js）：被拿掉的训练 / 计划（trash）与合并时换下来的版本
+  // （conflicts），各按条目盖章同步；恢复时生成新的记录 id。
+  trash: {}, conflicts: {},
   // Standing per-exercise notes, keyed by exercise id: the gym-specific facts that are true
   // every time you do the movement ("seat 4, pin 7"). Distinct from a routine's `note`, which
   // belongs to one exercise in one plan, and from a session note, which belongs to one day.
@@ -355,9 +370,15 @@ export function freshState() {
   s.streakRuleAsk = true
   // The first workout asks once how it should look, one exercise per page or the whole list
   // (components/LayoutPick.jsx). DEF has no mark: a profile from before never gets asked.
-  s.layoutAsk = true
+  // Easy Pro keeps the whole session on one page (the old app's 今日训练 shape) and never asks:
+  // the choice stays available under ⋯ → Layout and in Settings → Workout.
+  s.layoutAsk = false
+  s.workoutView = 'list'
   // The brand's green (1.4.5). DEF stays on the old green, so only a copy made here gets this.
-  s.accent = NEW_ACCENT
+  // Easy Pro wears its own blue and starts light (the Apple Fitness / Health direction): a copy
+  // made here, never one that already exists, so nothing changes under an existing profile.
+  s.accent = 'sky'
+  s.theme = 'light'
   return s
 }
 
@@ -1619,7 +1640,10 @@ export const useStore = create((set, get) => {
       // each with one time that comes after every stamp the copy already carries: a conflict then
       // keeps a removal and the edit made last, even from a device whose clock runs behind
       // (lib/sync-merge.js stampChange).
-      S._ts = stampChange(prev, S, Date.now())
+      const now = stampChange(prev, S, Date.now())
+      S._ts = now
+      // 这次改动拿掉的训练 / 计划原样进回收站（lib/easy-recover.js）：删掉不等于消失。
+      stampTrash(prev, S, now)
       if (prevJson !== null && JSON.stringify(prev) !== prevJson) throw new Error('update(): the previous state was changed in place')
       persist(S, push)
       // A photo or video added to a workout is a change worth the day's backup too: the one
@@ -2207,7 +2231,10 @@ export const useStore = create((set, get) => {
     async resetDemo() {
       const { buildDemoState } = await import('../lib/demoSeed.js')
       markOwed(false)
-      persist(Object.assign(clone(DEF), { accent: NEW_ACCENT }, buildDemoState()), false)
+      // The demo is a new copy like any other: Easy Pro's own defaults (light, its blue, the whole
+      // session on one page), not the base's dark green — the public preview is the first thing
+      // anyone sees of Easy Pro.
+      persist(Object.assign(freshState(), buildDemoState()), false)
       // The demo's photos and videos were only ever in this browser, and the reset takes them too.
       await mediaStore.clearAll().catch(() => {})
     },

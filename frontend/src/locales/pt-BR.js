@@ -1056,6 +1056,7 @@ export const PT_BR_OVERRIDES = {
   'Tap a trained day for details · tap any other day to plan a session': 'Toque em um dia treinado para ver detalhes · toque em outro dia para planejar uma sessão',
   'Delete workout?': 'Excluir treino?',
   'This removes it from your history for good.': 'Isso remove o treino definitivamente do seu histórico.',
+  'This moves it to the recycle bin, where you can restore it.': 'Isso move o treino para a lixeira, de onde você pode restaurá-lo.',
   'Delete workout': 'Excluir treino',
   'All exercises done. Nice work! Finish up, or add another one if you’ve got more in you.': 'Todos os exercícios feitos. Mandou bem! Finalize, ou adicione mais um se ainda tiver gás.',
   'Keep going: tap “+ Add exercise” below': 'Bora continuar: toque em “+ Adicionar exercício” abaixo',
