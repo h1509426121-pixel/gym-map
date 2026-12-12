@@ -48,7 +48,9 @@
     settingsPage=next;
     for(const page of settingsPages)page.hidden=page.dataset.settingsPage!==next;
     $('easy-settings-title').textContent=settingsTitles[next];
-    $('easy-settings-back').hidden=next==='home';
+    // The back chevron keeps its place on the home page (reserved, not removed), so the title
+    // stays where it is when a secondary page opens and closes.
+    const back=$('easy-settings-back');back.hidden=false;back.classList.toggle('is-reserved',next==='home');back.tabIndex=next==='home'?-1:0;back.setAttribute('aria-hidden',String(next==='home'));
     settingsScroll.scrollTop=settingsScrollMemory[next]||0;
     if(next==='device')refreshDeviceStatus();
     if(next==='sync')void renderConflicts();
@@ -217,6 +219,8 @@
   $('easy-venue-select').addEventListener('change',()=>{const ok=window.GymJournal.selectVenue($('easy-venue-select').value);renderVenues();$('easy-venue-feedback').textContent=ok?'':'请先结束当前记录，或检查本机存储。';});
   // The venue form validates in the app: no native required bubble, no focus jump, no keyboard reset.
   const venueName=$('easy-venue-name'),venueError=$('easy-venue-error'),venueSubmit=$('easy-venue-submit');
+  // The soft keyboard covers the lower part of the sheet: keep the field and its submit in view.
+  venueName.addEventListener('focus',()=>{setTimeout(()=>{try{window.EasyViewport?.reveal?.(venueName,settingsScroll,'nearest');venueSubmit.scrollIntoView?.({block:'nearest'});}catch{}},260);});
   const venueProblem=value=>{const name=value.trim();if(!name)return '请输入场馆名称。';if(name.length>32)return '场馆名称不能超过 32 个字符。';if(window.GymJournal.venueState().venues.some(v=>v.name===name))return '这个场馆已经存在。';return '';};
   const syncVenueForm=()=>{const typed=venueName.value.trim().length>0,problem=venueProblem(venueName.value);venueSubmit.disabled=!typed;venueError.textContent=typed&&problem?problem:'';venueError.hidden=!venueError.textContent;venueName.setAttribute('aria-invalid',String(Boolean(venueError.textContent)));};
   venueName.addEventListener('input',syncVenueForm);

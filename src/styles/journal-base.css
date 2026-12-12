@@ -686,7 +686,8 @@
   .easy-week-stat{padding:7px}
 }
 .easy-title-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.easy-app-settings{max-width:min(34rem,calc(100% - 22px));max-height:min(85dvh,760px);overflow:auto;color:var(--ink);background:var(--surface);border:1px solid var(--line)}
+/* The settings dialog box is owned by design-system.css §9 (one header, one scroll area, one
+   safe-area owner). The historical card-style box that used to live here is gone. */
 .easy-app-settings .journal-card{margin-top:10px;padding:12px}
 .easy-app-settings h3{margin:0 0 8px}
 .easy-app-settings p{margin:8px 0}
@@ -765,9 +766,8 @@
 .easy-sync-summary{min-width:0;max-width:100%;border:0;background:transparent;color:var(--muted);padding:4px 6px;overflow-wrap:anywhere}
 .easy-sync-summary[data-state="synced"]{color:var(--color-success)}
 .easy-sync-summary[data-state="error"],.easy-sync-summary[data-state="offline"]{color:var(--color-warning)}
-.easy-app-settings[open]{display:grid;grid-template-rows:auto minmax(0,1fr);gap:8px;overflow:hidden;max-height:min(90dvh,760px);height:min(90dvh,760px);padding:12px}
+/* The open-state grid, its height and the scroll area belong to design-system.css §9 as well. */
 .easy-app-settings .journal-picker-head{min-width:0;flex-shrink:0}
-.easy-settings-scroll{min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;display:block;padding:0 2px 12px}
 .easy-settings-scroll>.journal-card{display:block;position:static;height:auto;min-height:0;margin:0;padding:8px 2px;border:0;border-bottom:1px solid var(--ep-list-line);border-radius:0;background:transparent;overflow-wrap:anywhere}
 .easy-settings-scroll #easy-version-label{margin-left:auto;padding-inline:8px;font-weight:var(--ep-weight-role-body)}
 .easy-settings-scroll .journal-sync{margin:0 0 12px;padding:12px;background:var(--soft);border-radius:10px}

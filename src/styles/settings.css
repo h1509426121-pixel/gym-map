@@ -4,9 +4,8 @@
 .ep-settings-head{display:flex;align-items:center;gap:6px;min-width:0}
 .ep-settings-head h2{flex:1;min-width:0;overflow-wrap:anywhere}
 .ep-settings-head>#easy-settings-back{flex:none;margin-inline-start:-4px}
-/* The title area and the scrolling list have an explicit boundary; content never slides under the title. */
-.easy-app-settings .journal-picker-head{padding:4px 2px 10px;border-bottom:1px solid var(--border-subtle)}
-.easy-settings-scroll{scroll-padding-block:12px}
+/* The title area and the scrolling list have an explicit boundary; content never slides under the
+   title. The header padding and the scroll padding are owned by design-system.css §9. */
 .ep-group{margin:0 0 var(--ep-gap-lg);min-width:0}
 .easy-settings-scroll .ep-group-label{margin:0 0 6px;padding:0 12px;color:var(--muted)}
 .ep-group-note{margin:8px 0 0;padding:0 12px;color:var(--muted);font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-meta);line-height:var(--ep-leading-role-meta);letter-spacing:var(--ep-tracking-normal);overflow-wrap:anywhere}
