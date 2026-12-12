@@ -105,7 +105,7 @@ export default function EasyRecover() {
         ) : (
           <p className="ep-note" style={{ marginTop: 0 }}>删掉的训练、计划、自定义动作、身体数据和器械档案会留在这里，可以恢复。</p>
         )}
-        <p className="ep-note">训练和计划恢复为新记录；动作、身体数据与器械档案保留原身份，避免历史关联失效。同 ID 或同一天已有记录时不会覆盖。最多保留最近 50 条，永久删除需再次确认。</p>
+        <p className="ep-note">训练和计划恢复为新记录；动作、身体数据与器械档案保留原身份，避免历史关联失效。同 ID 或同一天已有记录时不会覆盖。未处理的记录不会自动清空，永久删除需再次确认。</p>
       </section>
     </div>
   )

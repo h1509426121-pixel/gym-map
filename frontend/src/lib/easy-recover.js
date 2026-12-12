@@ -27,8 +27,11 @@ const NAMES = Object.freeze({
   measurements: '身体测量', gymCards: '场馆卡', equipProfiles: '器械档案',
 })
 export const recoverableName = of => NAMES[of] || '记录'
-/** 回收站最多留几条；超出时最旧的先走。 */
-export const TRASH_MAX = 50
+/**
+ * 待处理回收站不设条数上限：自动淘汰最旧记录等于让用户无法恢复它。
+ * 仅清理已经恢复 / 永久删除的空壳标记；每次删除的记录正文仍原样保留。
+ */
+export const TRASH_MAX = 50 // retained for old tests/readers; no automatic eviction of records
 /** 处理完的空壳留多久（过了就清掉，免得状态越攒越大）。 */
 export const CLEARED_KEEP = 90 * 86400000
 
@@ -75,15 +78,12 @@ export function stampTrash(prev, next, now = Date.now()) {
     }
   }
   if (trash) {
-    // 处理完的空壳过一阵清掉；其余只留最近的几条。
+    // 只清理已处理的空壳；未处理记录不按时间或条数淘汰。
     for (const [id, e] of Object.entries(trash)) {
       if (isMap(e) && e.record == null && Number(e._ts) > 0 && now - Number(e._ts) > CLEARED_KEEP) { write(); delete trash[id] }
     }
-    const ids = Object.keys(trash)
-    if (ids.length > TRASH_MAX) {
-      ids.sort((a, b) => (Number(trash[a]._ts) || 0) - (Number(trash[b]._ts) || 0))
-      for (const id of ids.slice(0, ids.length - TRASH_MAX)) { write(); delete trash[id] }
-    }
+    // Do not evict record-bearing entries by age or count: that would permanently delete
+    // the only recoverable copy. Only handled shells are bounded (above).
   }
   if (touched) next.trash = trash
   return next

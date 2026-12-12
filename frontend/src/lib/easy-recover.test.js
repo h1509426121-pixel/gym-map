@@ -54,12 +54,12 @@ describe('stampTrash', () => {
     expect(next.trash['workouts:2026-09-01|5'].record).toEqual(legacy)
   })
 
-  it('keeps only the newest entries, and drops handled shells once they are old', () => {
+  it('keeps every unhandled entry, and drops handled shells once they are old', () => {
     const prev = { workouts: Array.from({ length: TRASH_MAX + 3 }, (_, i) => workout(`w${i}`)), routines: [] }
     const next = { workouts: [], routines: [] }
     stampTrash(prev, next, 1000)
-    expect(Object.keys(next.trash)).toHaveLength(TRASH_MAX)
-    expect(next.trash['workouts:w0']).toBeUndefined()
+    expect(Object.keys(next.trash)).toHaveLength(TRASH_MAX + 3)
+    expect(next.trash['workouts:w0']).toBeDefined()
     expect(next.trash[`workouts:w${TRASH_MAX + 2}`]).toBeDefined()
     const old = { workouts: [], routines: [], trash: { 'workouts:x': { id: 'workouts:x', of: 'workouts', key: 'x', record: null, cleared: true, _ts: 1 } } }
     stampTrash({ workouts: [], routines: [] }, old, 200 * 86400000)
