@@ -39,6 +39,13 @@
     map.setAttribute('viewBox',[view.originX-view.width*pad,view.originY-view.height*pad,view.width*(1+pad*2),view.height*(1+pad*2)].join(' '));
     map.setAttribute('aria-label',(state.gender==='female'?'女性':'男性')+'人体'+(side==='front'?'正面':'背面')+'肌群图');
     const fragment=document.createDocumentFragment();
+    // The enlarged tap targets live in their own layer below every painted shape: a tap on a
+    // painted pixel always resolves to the muscle that is painted there, and only a tap on empty
+    // space falls through to the wider target of the nearest muscle.
+    const hits=svgNode('g');
+    hits.setAttribute('class','easy-recovery-hits');
+    hits.setAttribute('aria-hidden','true');
+    fragment.append(hits);
     for(const part of parts){
       if(hiddenSubgroups.has(part.slug))continue;
       const known=Object.hasOwn(config,part.slug),group=svgNode('g');
@@ -52,6 +59,11 @@
         group.setAttribute('tabindex','0');
         group.setAttribute('aria-pressed',String(state.selected===part.slug));
         group.setAttribute('aria-label',config[part.slug].name+'，'+stateLabel(item));
+        const hit=svgNode('path');
+        hit.setAttribute('d',[...(part.common||[]),...(part.left||[]),...(part.right||[])].join(' '));
+        hit.setAttribute('class','easy-recovery-hit');
+        hit.dataset.muscle=part.slug;
+        hits.append(hit);
       }else group.classList.add('easy-recovery-anatomy');
       for(const d of [...(part.common||[]),...(part.left||[]),...(part.right||[])]){
         const path=svgNode('path');
@@ -59,12 +71,6 @@
         path.setAttribute('fill-rule','evenodd');
         path.setAttribute('vector-effect','non-scaling-stroke');
         group.append(path);
-        // A wider invisible contour keeps small muscles tappable without changing what is painted.
-        const hit=svgNode('path');
-        hit.setAttribute('d',d);
-        hit.setAttribute('class','easy-recovery-hit');
-        hit.setAttribute('vector-effect','non-scaling-stroke');
-        group.append(hit);
       }
       fragment.append(group);
     }
@@ -169,8 +175,9 @@
     if(button)selectMuscle(button.dataset.muscle);
   });
   for(const map of maps){map.addEventListener('click',event=>{
-    const group=event.target.closest('g[data-muscle]');
-    if(group)selectMuscle(group.dataset.muscle);
+    // A painted muscle or its enlarged target below the painted layer both carry data-muscle.
+    const node=event.target.closest('[data-muscle]');
+    if(node)selectMuscle(node.dataset.muscle);
   });
   map.addEventListener('keydown',event=>{
     if(event.key!=='Enter'&&event.key!==' ')return;

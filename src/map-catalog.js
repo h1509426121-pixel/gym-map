@@ -197,6 +197,9 @@
           return;
         }
         surface.style.userSelect = 'none';
+        // Promote the dragged surface for the gesture only: the drag then runs on the compositor
+        // instead of repainting the whole page content on every move.
+        surface.style.willChange = 'transform';
         try { target.setPointerCapture(event.pointerId); } catch {}
       }
       swipe.dx = dx;
@@ -219,7 +222,7 @@
       // Keep the released offset until the animation really starts, so no frame rests at zero.
       el.style.transform = from;
       const animation = animate(el, [{ transform: from }, { transform: 'none' }], 180);
-      const clear = () => { if (el.style.transform === from) el.style.transform = ''; };
+      const clear = () => { if (el.style.transform === from) el.style.transform = ''; el.style.willChange = ''; };
       if (animation?.finished) animation.finished.then(clear, clear); else clear();
     };
     const finishSwipe = event => {
@@ -241,10 +244,12 @@
       const shouldGlide = locked === 'x' && !commitX;
       glideHome(surface, shouldGlide, released);
       for (const el of companions) if (el && el !== surface && el !== ySurface) glideHome(el, shouldGlide, released);
-      if (cancelled) return;
+      if (cancelled) { surface.style.willChange = ''; return; }
       const suppress=()=>{suppressClick = true;setTimeout(() => { suppressClick = false; }, 60);};
       if (commitX) { onHorizontal(dx <= -threshold ? 1 : -1); suppress(); }
       else if (commitY) { onVertical(); suppress(); }
+      // A committed page keeps its layer while the navigation animation runs, then gives it back.
+      setTimeout(() => { surface.style.willChange = ''; }, 600);
     };
     window.addEventListener('pointerup', finishSwipe);
     window.addEventListener('pointercancel', finishSwipe);
