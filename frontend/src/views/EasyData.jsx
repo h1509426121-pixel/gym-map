@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { recentWorkouts, trainingOverview } from '../lib/easy-summary.js'
 import { yearActivity, strengthTrends, personalBests, muscleVolume } from '../lib/easy-analytics.js'
-import { recentSummary, progressHighlights, todayHealth, dataStatus } from '../lib/easy-surface.js'
+import { recentSummary, progressHighlights, todayHealth, dataStatus, weekPlan } from '../lib/easy-surface.js'
 import { xiaomiSummary } from '../lib/easy-xiaomi.js'
 import { healthLine } from '../lib/easy-health.js'
 import { recoverableOf } from '../lib/easy-recover.js'
@@ -72,6 +72,7 @@ export default function EasyData() {
   const progress = useMemo(() => progressHighlights(S, { limit: 3, today }), [S, today])
   const health = useMemo(() => todayHealth(S, { today }), [S, today])
   const status = useMemo(() => dataStatus(S), [S])
+  const week = useMemo(() => weekPlan(S, { today }), [S, today])
   const year = useMemo(() => yearActivity(S, today), [S, today])
   const trends = useMemo(() => strengthTrends(S, { limit: 3, today }), [S, today])
   const bests = useMemo(() => personalBests(S, { limit: 5, today }), [S, today])
@@ -218,7 +219,22 @@ export default function EasyData() {
             : '近 30 天还没有训练记录。'}
           {month.lastDate && month.lastFocus.length ? ` · 最近一次 ${cnDate(month.lastDate)}：${month.lastFocus.map(f => f.name).join('、')}` : ''}
         </p>
-        <p className="ep-note">组数是所有已完成的组（含热身）；容量只统计已完成的正式组。</p>
+        <ul className="ep-list-reset">
+          <li>
+            <div className="ep-row ep-row-static">
+              <span className="ep-row-label ep-stack">
+                <span>本周计划</span>
+                <span className="ep-row-sub">
+                  {week.hasPlan
+                    ? (week.left ? `还差 ${week.left} 次` : '本周计划已完成')
+                    : '本周没有排计划；到训练页排一个周计划或开始轮换'}
+                </span>
+              </span>
+              <span className="ep-row-value">{week.hasPlan ? `${week.done} / ${week.planned} 次` : '暂无'}</span>
+            </div>
+          </li>
+        </ul>
+        <p className="ep-note">组数是所有已完成的组（含热身）；容量只统计已完成的正式组。计划次数按排了计划的天数算，有轮换队列时按队列的课次算。</p>
       </section>
 
       <section className="ep-card" aria-label="年度活动">
