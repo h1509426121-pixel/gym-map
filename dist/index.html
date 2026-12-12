@@ -11711,13 +11711,15 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     function readSyncQueue(source=readData(aliases)){
       const q=source._syncOutbox??{};
       if(!q||typeof q!=='object'||Array.isArray(q))throw new JournalError('本地同步队列格式异常。');
-      return accountActive()?{...q}:localPhase()?{}:{...readLegacyQueue(),...q};
+      return accountActive()?{...q}:{...readLegacyQueue(),...q};
     }
     const queueCount=()=>{try{return Object.keys(readSyncQueue()).length+(accountActive()?Object.keys(readLegacyQueue()).length:0);}catch{return -1;}};
     function commitLocal(next,ops=[],queue=readSyncQueue(next)){
-      // Local mode has no cloud to queue for: a save writes the record and nothing else.
-      const q=localPhase()?{}:{...queue};
-      for(const op of ops)if(!localPhase())q[`${op.kind}:${op.item_id}`]={...op,ver:newId()};
+      // The outbox stays the durable record of what has not reached a cloud yet — including in
+      // local mode, so nothing is lost when the person later connects an account. Local mode
+      // simply never sends it (performSync returns before any request).
+      const q={...queue};
+      for(const op of ops)q[`${op.kind}:${op.item_id}`]={...op,ver:newId()};
       next._schemaVersion=1;
       if(Array.isArray(next._localTrash))next._localTrash=next._localTrash.filter(x=>Number.isFinite(x?.deletedAt)&&Date.now()-x.deletedAt<30*86400000).slice(-200);
       next._syncOutbox=q;
