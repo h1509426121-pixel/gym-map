@@ -45,27 +45,27 @@
 - 默认只提 PR：不直推 `main`、不强推、不合并、不发布。
 - 缺权限 / 生产配置 / 真机 / 产品决策时：记录缺少的条件、最小下一步、验收步骤与预期结果，然后继续其他可独立推进的项。
 
-## 现状快照（2026-12-13 实测）
+## 现状快照（2026-12-13 复核）
+
+> 本节已按 2026-12-13 的实测复核。01–171 的「待核实」仍是 3.14.10 时期的记录：3.15.0–3.16.6 实际完成了什么，以 `docs/development/final-requirements-status.md`（0 当前状态、0.3 生产实测）为准；172–200 以第四代主线的 `docs/EASY_PRO_TASKS.md` 为准（已到第二十刀）。本表其余行未逐项复核，不据旧状态判断已完成。
 
 | 事实 | 值 | 证据 |
 | --- | --- | --- |
-| `origin/main` | `f62e009`（合并 PR #142） | `git log -1 origin/main` |
-| `origin/gh-pages` | `7e60759`「Publish tested Easy Pro 3.14.10 from f62e009」 | `git log -1 origin/gh-pages` |
-| 线上版本 | 3.14.10 | gh-pages 提交信息 |
-| PR #143 | OPEN，**CONFLICTING**，标题版本号 3.14.10 与已发布版本重复 | `gh pr view 143` |
-| Issue #71 | OPEN（独立灾备验收证据） | `gh issue view 71` |
-| Issue #79 | OPEN（账户迁移备份与对账契约） | `gh issue view 79` |
-| 既有任务表 | 无（任何分支都没有 `docs/audit/EASY_PRO_200.md`） | `git log --all -- docs/audit/EASY_PRO_200.md` |
-| 第四代分支 | `rebuild/opengym-base` = `2444f43`（3 个提交） | `git log origin/rebuild/opengym-base` |
+| `origin/main` | `f515e10`（合并 PR #206） | `git log -1 origin/main` |
+| `origin/gh-pages` | `0a4b995`（3.16.6） | `git log -1 origin/gh-pages` |
+| 线上版本 | 3.16.6（公开 `version.json` 实测，sha256 `aad910c7…` 与 main 产物一致） | 公开地址实测 |
+| 开放 PR | 无 | `gh pr list --state open` |
+| Issue #71 / #79 | 仍 OPEN（独立灾备验收证据 / 账户迁移备份与对账契约） | `gh issue view 71`、`gh issue view 79` |
+| 第四代分支 | `rebuild/opengym-base` = `ec37e66`（第二十刀） | `git log origin/rebuild/opengym-base` |
 
-### 账户接口实测（只读探测，2026-12-13）
+### 账户接口实测（只读探测，2026-12-13 复核）
 
-`node scripts/probe-account-interfaces.mjs`（仅 publishable key，不带会话，不改数据）：**13 个已部署，10 个缺失**。
+`node scripts/probe-account-interfaces.mjs`（仅 publishable key，不带会话，不改数据）：**15 个已部署，8 个缺失**。
 
-- 已部署：`easy_v2_me`、`easy_v2_push`、`easy_v2_pull`、`easy_v2_partners`、`easy_v2_partner_invite`、`easy_v2_partner_cancel`、`easy_v2_partner_accept`、`easy_v2_partner_set`、`easy_v2_admin_users`、`easy_v2_admin_health`、`easy_v2_admin_set_active`、`easy_v2_activation_begin`、`easy_v2_activation_finish`。
-- 缺失：`easy_v2_purge`、`easy_v2_legacy_upgrade`、`easy_v2_health_ingest`、`easy_v2_health_read`、`easy_v2_health_sync_state`、`easy_v2_health_sync_credential_read`、`easy_v2_health_sync_credential_write`、`easy_v2_health_sync_cursor_advance`、`easy_v2_health_provenance_upsert`、`easy_v2_health_derived_upsert`。
+- 已部署：`easy_v2_me`、`easy_v2_push`、`easy_v2_pull`、`easy_v2_partners`、`easy_v2_partner_invite`、`easy_v2_partner_cancel`、`easy_v2_partner_accept`、`easy_v2_partner_set`、`easy_v2_admin_users`、`easy_v2_admin_health`、`easy_v2_admin_set_active`、`easy_v2_activation_begin`、`easy_v2_activation_finish`、`easy_v2_legacy_upgrade`、`easy_v2_health_read`。
+- 缺失：`easy_v2_purge`、`easy_v2_health_ingest`、`easy_v2_health_sync_state`、`easy_v2_health_sync_credential_read`、`easy_v2_health_sync_credential_write`、`easy_v2_health_sync_cursor_advance`、`easy_v2_health_provenance_upsert`、`easy_v2_health_derived_upsert`。
 
-> 与原表的历史线索相比，**任务 11 的激活函数现已部署**（`activation_begin` / `activation_finish` 探测为已部署），状态以本实测为准。
+> 与第一轮（3.14.10 时期）相比，`easy_v2_legacy_upgrade` 与 `easy_v2_health_read` 现已部署；旧共享房间 `gym_pull` / `gym_push` 仍可被匿名调用（见任务 01–03 与 `docs/development/final-requirements-status.md` 0.3）。
 
 ---
 
@@ -73,14 +73,14 @@
 
 | 编号 | 任务 | 原状态 | 当前状态 | 优先级 | 验收条件 · 依赖 · 证据 · 下一步 |
 | --- | --- | --- | --- | --- | --- |
-| 01 | 旧共享房间仍存在匿名读取风险 | 未解决 | 受阻 | P0 | 依赖：生产库撤销 `anon` 授权（受保护操作，需授权+独立备份+演练+回滚）。证据：`docs/audit/ACCEPTANCE_REPORT.md` P0-1；`docs/account-isolation.md:43-50`。下一步：管理员撤销 `anon` 对 `gym_pull` / `gym_push` / `health_read` / `header_room_id()` 的授权并下线旧路径 |
-| 02 | 旧共享房间仍存在匿名写入风险 | 未解决 | 受阻 | P0 | 同任务 01（同一次授权收紧） |
-| 03 | 旧共享口令访问机制尚未彻底退出 | 未解决 | 受阻 | P0 | 依赖：任务 01/02 的生产收紧 + 旧共享退役前置（备份、归属核实、增量对账、兼容与回滚）。证据：客户端仍随包携带共享口令（`src/journal.js` 头部常量与 `gymRpc` 请求头；具体值不记录）。下一步：生产收紧后，客户端停止旧共享传输 |
+| 01 | 旧共享房间仍存在匿名读取风险 | 未解决 | 受阻 | P0 | 依赖：生产库撤销 `anon` 授权（受保护操作，需授权+独立备份+演练+回滚）。证据：`docs/audit/ACCEPTANCE_REPORT.md` P0-1；`docs/account-isolation.md:43-50`。下一步：管理员撤销 `anon` 对 `gym_pull` / `gym_push` / `health_read` / `header_room_id()` 的授权并下线旧路径。2026-12-13 只读实测：`gym_pull` / `gym_push` 的 `anon` 仍可执行（PUBLIC 保留 EXECUTE，2026-12-12 的撤销未生效），房间内仍有 339 行；`health_read` 已退役。修复脚本 `scripts/sql/easy_v2_legacy_room_lockdown.sql` 已隔离演练（`scripts/rehearse-legacy-room-lockdown.mjs`），待所有者授权执行 |
+| 02 | 旧共享房间仍存在匿名写入风险 | 未解决 | 受阻 | P0 | 同任务 01（同一次授权收紧）；2026-12-13 实测 `gym_push` 同样仍可被 `anon` 调用（PUBLIC 保留 EXECUTE） |
+| 03 | 旧共享口令访问机制尚未彻底退出 | 未解决 | 受阻 | P0 | 依赖：任务 01/02 的生产收紧 + 旧共享退役前置（备份、归属核实、增量对账、兼容与回滚）。证据：客户端仍随包携带共享口令（`src/journal.js` 头部常量与 `gymRpc` 请求头；具体值不记录）。下一步：生产收紧后，客户端停止旧共享传输。现状：3.16.6 的同步路径已不再调用旧共享房间（`performSync` 在本机阶段直接返回，属死代码），只有旧客户端会；口令常量仍在包内 |
 | 04 | 小米健康数据尚未全面按独立账户隔离 | 未解决 | 受阻 | P0 | 依赖：8 个健康接口部署（任务 31–38）+ 账户化改造。证据：本次探测 8 个健康接口全部缺失；`health_read` 仍为单例 owner + 共享口令 |
 | 05 | 旧健康数据仍依赖单一所有者模型 | 未解决 | 受阻 | P0 | 同任务 04；需在账户化前完成旧健康数据的归属核实与迁移方案 |
 | 06 | 生产数据库旧接口权限尚未完成收紧验收 | 待验收 | 受阻 | P0 | 依赖：任务 01–03 的授权收紧完成后的生产验收（需授权） |
 | 07 | 已不需要的跨账户伙伴 RPC 仍存在于服务端 | 未解决 | 受阻 | P1 | 依赖：生产库变更授权。证据：探测显示 `easy_v2_partner_*` 四个接口仍在线。下一步：确认产品是否保留训练搭子代记，再决定停用或保留 |
-| 08 | 锁定状态下导出旧共享数据的归属容易混淆 | 部分完成 | 待合并 | P0 | 本轮修复：账户模式锁定态导出的备份只含设备偏好，不再混入旧共享键；锁定态拒绝恢复。证据：提交 `9eea6cc`、PR #145；`tests/data-reliability.test.mjs` 新增 4 个锁定态用例，`node --test tests/*.test.mjs` 239 通过 / 0 失败。验收：锁定态导出文件 `owner=null` 且 `values` 只含设备偏好键；恢复按钮给出明确拒绝原因 |
+| 08 | 锁定状态下导出旧共享数据的归属容易混淆 | 部分完成 | 已验收 | P0 | 本轮修复：账户模式锁定态导出的备份只含设备偏好，不再混入旧共享键；锁定态拒绝恢复。证据：提交 `9eea6cc`、PR #145；`tests/data-reliability.test.mjs` 新增 4 个锁定态用例，`node --test tests/*.test.mjs` 239 通过 / 0 失败。验收：锁定态导出文件 `owner=null` 且 `values` 只含设备偏好键；恢复按钮给出明确拒绝原因；已并入 #182（3.15.3） |
 | 09 | 关闭旧共享机制后，旧客户端的数据兼容方案 | 待验收 | 待核实 | P1 | 依赖：任务 01–03 的退役前置验证（备份、归属核实、增量对账、兼容与回滚） |
 
 ## 02 / 账号、登录与身份管理（10–24）
@@ -115,7 +115,7 @@
 | 30 | 小米云端授权过期自动处理 | 未解决 | 受阻 | P1 | 依赖：任务 35 凭据接口 |
 | 31 | 小米健康原生 Edge Function 部署 | 未解决 | 待部署 | P1 | 依赖：生产部署授权。注：现有 GitHub Actions 采集链路仍可用（任务 B3 历史证据） |
 | 32 | 小米数据写入接口部署 | 未解决 | 待部署 | P1 | 证据：`easy_v2_health_ingest` 缺失 |
-| 33 | 小米数据读取接口部署 | 未解决 | 待部署 | P1 | 证据：`easy_v2_health_read` 缺失 |
+| 33 | 小米数据读取接口部署 | 未解决 | 待真机验收 | P1 | 2026-12-13 只读实测：已部署，定义与 `scripts/sql/easy_v2_health_account_read.sql` 一致；2 个已认领账户中 1 个已绑定，11 条体测与 32 条日摘要都在 90 天窗口内。下一步：真机读取验收；第二位用户的绑定需所有者在服务端登记 |
 | 34 | 小米同步状态接口部署 | 未解决 | 待部署 | P1 | 证据：`easy_v2_health_sync_state` 缺失 |
 | 35 | 小米授权凭据读取与写回接口部署 | 未解决 | 待部署 | P1 | 证据：`easy_v2_health_sync_credential_read` / `_write` 缺失 |
 | 36 | 小米增量同步游标接口部署 | 未解决 | 待部署 | P1 | 证据：`easy_v2_health_sync_cursor_advance` 缺失 |
@@ -303,7 +303,7 @@
 | 163 | Windows符号链接权限导致测试失败 | 待核验 | 待核实 | P3 | — |
 | 164 | 本地Playwright浏览器版本不一致 | 待核验 | 待核实 | P3 | — |
 | 165 | Service Worker测试偶发超时 | 待核验 | 待核实 | P3 | — |
-| 166 | PR #143与正式版本号重复 | 未解决 | 未解决 | P2 | 证据：`gh pr view 143` → OPEN、CONFLICTING、标题为「Easy Pro 3.14.10…」，与已发布 3.14.10 重复。下一步：按任务 167 重建分支并改版本号；**禁止强推原分支** |
+| 166 | PR #143与正式版本号重复 | 未解决 | 已验收 | P2 | #143 已关闭（内容已在 main，由另一条线发版）；按 167 重建的分支未再使用 |
 | 167 | PR #143重新基于最新main合并 | 未完成 | 未完成 | P2 | 下一步：从 `origin/main` 新建分支重放 PR #143 的两个提交，解决冲突并把版本改为 3.14.11，测试通过后提新 PR 并在 PR #143 说明替代关系（不代关外部 PR） |
 | 168 | 最新版本公网产物独立校验 | 待验收 | 待核实 | P2 | — |
 | 169 | 旧APK从3.9.9自动升级至3.14.10 | 待真机验收 | 待核实 | P2 | 需真机 |
@@ -373,3 +373,11 @@
 - 本轮未验证：第三代完整 Chromium 回归（本机无 bash，等价步骤已手工执行）；第四代页面级截图（本批无页面改动）。
 - 剩余阻塞：生产授权类（任务 01–07、10、12、14、24、31–38、63、72）；真机类（任务 48、105–107、112–113、116、169–171 等）；产品决策类（任务 99、184、197）。
 - 下轮首选编号：**NEW-001**（锁定态读写旧共享键）→ 任务 166/167（PR #143 重建，不强推原分支）→ 任务 160/161（Windows 构建与测试）→ 第四代滑动带页面（任务 176/177）。
+
+### 2026-12-13（复核，3.16.6）
+
+- 现状：`origin/main` = `f515e10`（3.16.6），线上 3.16.6，**无开放 PR**；第四代 `rebuild/opengym-base` = `ec37e66`（第二十刀）。
+- 3.15.0–3.16.6 已发布内容与生产只读实测见 `docs/development/final-requirements-status.md`（0、0.3 节）；本表 01–171 的「待核实」未逐项复核，不据旧状态判断已完成。
+- 任务 01–03（旧共享房间）：2026-12-13 实测仍可匿名读写（PUBLIC 保留 EXECUTE）；修复脚本 `scripts/sql/easy_v2_legacy_room_lockdown.sql` 已隔离演练，待所有者授权执行。
+- 任务 33（小米读取）：接口已部署，待真机验收。
+- 下轮首选：等待所有者对旧共享房间与跨设备回收站 SQL 的授权；其余按 `final-requirements-status.md` 0.2 的唯一待办清单推进。
