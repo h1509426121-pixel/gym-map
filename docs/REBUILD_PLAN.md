@@ -365,3 +365,8 @@ Easy Pro 需要：
 - 身体成分与围度：`lib/measurements.js` 的 `normalizeMeasurementEntry` **只保留已知字段**（内置字段 + `note` + `other`），条目上挂的 `src` / `device` 会被丢掉 —— 所以「来源 / 设备型号 / 同步状态」不能骑在测量条目上，需要单独的盖章映射（STAMPED_MAPS）。
 - 小米专有字段（骨骼肌量、肌肉量、肌肉率、脂肪量、内脏脂肪、身体评分、腰臀比、睡眠评分）用 openGym 的**自定义测量**（`customMeasurements` + 条目 `other`）承载，原生参与同步；`lean`（去脂体重）不得换算成骨骼肌量。
 - 真正的数据通路仍是原 Easy Pro 的 Supabase Edge Function（`supabase/functions/xiaomi-health-sync/`）与 `health_read` RPC：第四代仓库里没有它们，客户端适配与隔离验证可以先做完，真实设备同步属于外部条件。
+
+#### 第七刀（进行中）：小米健康的数据模型与来源标记已落地，界面与真实连接未做
+- 已完成并提交：`lib/easy-xiaomi.js`（14 个用例）——`health_read` 契约的规范化（`normalizeXiaomiPayload`）、落库（`applyXiaomiPayload`）、设备解绑（`unbindXiaomiDevice`）、页面汇总（`xiaomiSummary`）；状态接线 `S.xiaomiDevices` / `S.xiaomiReadings` / `S.xiaomiUnbound` / `S.xiaomiLastSync`（前三者进 STAMPED_MAPS，按条目盖章同步；授权口令只留本机，不进文档）。
+- 落库规则：体重带 `src` / `sid` 写进 `S.bodyweight`，重复导入同一原始记录只更新不新增；**手填体重永远优先于设备读数**；体脂与小米专有字段写进当天测量条目（专有字段用自定义测量），字段为空才写、已有值只有「当天已是设备来源且这条更新」才覆盖；未知值保持 null，零只在评分 / 等级 / 步数这类字段保留；`lean` 不换算成骨骼肌量。
+- **还没做（下一刀从这里接）**：`views/EasyXiaomi.jsx` 页面（连接状态、设备列表与解绑、最近读数与来源、立即同步、导入 `health_read` JSON）、`/xiaomi` 路由与数据页入口、真实浏览器验收；真实连接需要所有者的小米健康口令与 Supabase 地址（外部条件），页面在未连接时必须如实显示「未连接」而不是假装已同步。

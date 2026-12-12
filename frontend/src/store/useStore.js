@@ -174,6 +174,9 @@ export const DEF = {
   // entry per venue, each merged as a whole (lib/sync-merge.js STAMPED_MAPS). Item ids are the
   // venue's own and never change; the basemap is stored sanitized (SVG) or as a data URL (image).
   gymMaps: {},
+  // 小米健康（lib/easy-xiaomi.js）：设备、每天读数的来源标记、已解绑设备，各按条目盖章同步；
+  // 授权口令只留在本机，绝不进这份文档。
+  xiaomiDevices: {}, xiaomiReadings: {}, xiaomiUnbound: {}, xiaomiLastSync: null,
   // Standing per-exercise notes, keyed by exercise id: the gym-specific facts that are true
   // every time you do the movement ("seat 4, pin 7"). Distinct from a routine's `note`, which
   // belongs to one exercise in one plan, and from a session note, which belongs to one day.
