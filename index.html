@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.16.5">
+  <meta name="easy-pro-version" content="3.16.6">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -1387,7 +1387,7 @@ h1{ margin: 0;;; }
 .easy-settings-grid input{min-width:0;width:100%;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:6px;background:var(--surface);color:var(--ink)}
 .easy-week{margin-bottom:12px}
 .easy-week summary{cursor:pointer;font-weight:var(--ep-weight-role-title);min-height:42px;padding:9px 0}
-.easy-week-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}
+.easy-week-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:10px 0}
 .easy-week-stat{background:var(--soft);padding:9px;border-radius:10px;display:grid;gap:4px}
 .easy-week-stat strong{;font-variant-numeric:tabular-nums}
 .easy-week textarea{width:100%;min-width:0;margin-top:8px}
@@ -10908,13 +10908,17 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       const all=personSets(), sets=all.filter(s=>s.day>=start&&s.day<=last);
       const sports=personSports().filter(s=>s.day>=start&&s.day<=last);
       const days=new Set([...sets,...sports].map(x=>x.day)).size;
-      let warm=0,formal=0,unknown=0;
+      let warm=0,formal=0,unknown=0,reps=0,perSide=0,timed=0,uncounted=0;
       const improvements=GymRecordCore.growthSummary(all,{start,end:last,canonical:canonicalExercise,isTimed:timedSet});
       for(const s of sets){
         if(s.setType==='warmup'){warm++;continue;}
         if(s.setType==='work')formal++;else unknown++;
+        // 训练量只数已记录的事实：计时动作的「次数」是秒，不混入；每侧按记录的每侧次数计，不翻倍。
+        if(timedSet(s)){timed++;continue;}
+        if(Number.isInteger(s.reps)&&s.reps>0&&s.reps<=999){reps+=s.reps;if(s.perSide)perSide++;}
+        else uncounted++;
       }
-      return {days,sets,formal,unknown,warm,improvements,start,last};
+      return {days,sets,formal,unknown,warm,improvements,start,last,reps,perSide,timed,uncounted};
     }
     function growthLabel(g){const s=g.set,point=pointOf(s)?.code,condition=g.type==='duration'?'':g.type==='reps'?' · 同重量 '+g.basis+(s.mode==='plates'?' kg/侧':s.mode==='dumbbell'?' kg/只':' kg'):' · 同 '+g.basis+' 次'+(s.perSide?'/侧':'');return movementName(s)+(point?' · '+point:'')+' · '+(g.type==='assistance'?'助力 ':g.type==='duration'?'时长 ':g.type==='reps'?'次数 ':'重量 ')+g.from+' → '+g.to+g.unit+condition;}
     let overviewSnapshot=null,overviewKey='',reportSnapshot=null,reportKey='',movementFilterSignature='';
@@ -10937,7 +10941,13 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       if(!r){box.append(node('p','journal-history-meta','请选择有效日期范围，结束日期不能晚于今天。'));return;}
       box.append(node('p','journal-history-meta',r.start+' — '+r.last+' · '+(person()?.name||'未选训练人')));
       const grid=node('div','easy-week-grid');
-      for(const [label,value] of [['训练天数',r.days+' 天'],['训练组数',r.sets.length+' 组'],['进步项目',r.improvements.length+' 项']]){const b=node('div','easy-week-stat');b.append(node('span','journal-history-meta',label),node('strong',null,value));grid.append(b);}box.append(grid);
+      for(const [label,value] of [['训练天数',r.days+' 天'],['训练组数',r.sets.length+' 组'],['总次数',r.reps+' 次'],['进步项目',r.improvements.length+' 项']]){const b=node('div','easy-week-stat');b.append(node('span','journal-history-meta',label),node('strong',null,value));grid.append(b);}box.append(grid);
+      const notes=[];
+      if(r.warm)notes.push(`热身 ${r.warm} 组不计入总次数`);
+      if(r.timed)notes.push('计时动作按秒记录，不计入总次数');
+      if(r.perSide)notes.push('每侧动作按记录的每侧次数计入，没有翻倍');
+      if(r.uncounted)notes.push(`有 ${r.uncounted} 组没记有效次数，没有计入总次数`);
+      if(notes.length)box.append(node('p','journal-history-meta',notes.join('；')+'。'));
       if(r.improvements.length){box.append(node('h4',null,'同条件进步'));for(const x of r.improvements)box.append(node('p','journal-history-meta',growthLabel(x)));}
     }
     get('report-range').addEventListener('change',()=>{const custom=get('report-range').value==='custom';get('report-custom').hidden=!custom;if(custom){get('report-start').value||=GymPlans.currentWeekDates(localDate(),localDate)[1];get('report-end').value||=localDate();}renderWeekReport();});
@@ -11921,6 +11931,11 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
         || second.records.at(-1).day.localeCompare(first.records.at(-1).day));
     }
 
+    // 同条件最佳只陈述已记录的事实：助力越低越难，其余取最高；条件未确认时只说「记录中…」，不称为个人最佳。
+    function bestRecord(records, value, lower = false) {
+      return records.reduce((top, set) => (lower ? value(set) < value(top) : value(set) > value(top)) ? set : top, records[0]);
+    }
+
     function drawTrend(records, { unit = 'kg', value = set => set.weight, connectMissing=true, connect=true, secondary = null } = {}) {
       const canvas=node('canvas','journal-trend-chart');
       canvas.setAttribute('aria-hidden','true');
@@ -11996,7 +12011,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
         const series=[...groups.values()].map(g=>({...g,rows:[...g.days.values()].sort((a,b)=>a.day.localeCompare(b.day))})).sort((a,b)=>b.rows.at(-1).day.localeCompare(a.rows.at(-1).day));
         if(!series.length)content.append(node('p','journal-empty','还没有时长记录'));
         else{const filter=node('select'),plot=node('div');filter.setAttribute('aria-label','选择时长记录条件');series.forEach((g,i)=>appendOption(filter,String(i),(pointOf(g.sample)?.code??'未标器械')+' · '+(weightTypes[g.sample.mode]?.name??'未知计重')+(g.sample.perSide?' · 每侧':'')));
-          const render=()=>{const {rows}=series[Number(filter.value)];const comparable=rows.every(s=>GymRecordCore.growthEligible(s,{timed:true}));plot.replaceChildren(node('p','journal-trend-summary','最近 '+rows.at(-1).reps+' 秒 · '+(comparable?'同条件每日最长记录':'条件未确认，仅查看记录')),drawTrend(rows,{unit:'秒',value:s=>s.reps,connectMissing:false,connect:comparable}));const list=node('ul','journal-set-list');for(const s of [...rows].reverse())list.append(node('li','journal-set',dateLabel(s.day)+' · '+setText(s)));plot.append(list);};
+          const render=()=>{const {rows}=series[Number(filter.value)];const comparable=rows.every(s=>GymRecordCore.growthEligible(s,{timed:true}));const best=bestRecord(rows,s=>s.reps);plot.replaceChildren(node('p','journal-trend-summary','最近 '+rows.at(-1).reps+' 秒 · '+(comparable?'同条件每日最长记录':'条件未确认，仅查看记录')),node('p','journal-history-meta',(comparable?'个人最佳':'记录中最长')+' · '+best.reps+' 秒 · '+dateLabel(best.day)),drawTrend(rows,{unit:'秒',value:s=>s.reps,connectMissing:false,connect:comparable}));const list=node('ul','journal-set-list');for(const s of [...rows].reverse())list.append(node('li','journal-set',dateLabel(s.day)+' · '+setText(s)));plot.append(list);};
           if(series.length>1){filter.addEventListener('change',render);content.append(filter);}content.append(plot);render();}
 
         modal.showModal();return;
@@ -12016,8 +12031,10 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
           (pointOf(group.sample)?.code ?? '未标器械') + ' · ' + (weightTypes[group.sample.mode]?.name ?? '自重') + (group.sample.perSide ? ' · 每侧' : '')));
         const renderReps = () => {
           const { rows } = reps[Number(repsFilter.value)];
+          const best = bestRecord(rows, s => s.reps);
           repsPlot.replaceChildren(
             node('p', 'journal-trend-summary', '最近 ' + rows.at(-1).reps + ' 次 · ' + (rows.length < 2 ? '样本不足，暂不比较进步' : '仅查看记录，无可比重量依据，暂不比较进步')),
+            node('p', 'journal-history-meta', '记录中最多 · ' + best.reps + ' 次 · ' + dateLabel(best.day)),
             drawTrend(rows, { unit: '次', value: s => s.reps, connectMissing: false, connect: false }));
           const list = node('ul', 'journal-set-list');
           for (const set of [...rows].reverse()) list.append(node('li', 'journal-set', dateLabel(set.day) + ' · ' + setText(set)));
@@ -12049,7 +12066,11 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
           summary = '条件未确认，仅显示原始记录点，不比较进步。';
         }
         const caption = mode === 'assisted' ? '每日最低助力 · 同次数下助力越低越难' : '每日最高记录重量';
-        plot.replaceChildren(node('p', 'journal-trend-summary', summary), node('p', 'journal-history-meta', caption), drawTrend(records,{connect:comparable}));
+        const best = bestRecord(records, set => set.weight, mode === 'assisted');
+        const bestLine = mode === 'assisted'
+          ? `${comparable ? '个人最佳 · 最低助力' : '记录中最低助力'} ${best.weight} kg`
+          : `${comparable ? '个人最佳' : '记录中最高'} · ${weightText(best)}`;
+        plot.replaceChildren(node('p', 'journal-trend-summary', summary), node('p', 'journal-history-meta', bestLine + ' · ' + dateLabel(best.day)), node('p', 'journal-history-meta', caption), drawTrend(records,{connect:comparable}));
         const list = node('ul', 'journal-set-list');
         for (const set of [...records].reverse()) {
           list.append(node('li', 'journal-set', `${dateLabel(set.day)} · ${setText(set)}`));
