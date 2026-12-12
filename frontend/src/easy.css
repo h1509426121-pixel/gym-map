@@ -196,3 +196,15 @@
 .ep-gymmap-svg[data-editing] .ep-gymmap-hot { touch-action: none; }
 .ep-gymmap-zoom { display: flex; gap: 8px; margin-top: 10px; }
 .ep-gymmap-zoom .ep-btn { flex: 1; }
+
+/* 数据页：估算 1RM 的走势小折线，以及肌群训练量条。 */
+.ep-trend { flex-direction: column; align-items: stretch; gap: 6px; }
+.ep-trend-line { display: flex; align-items: center; gap: 8px; }
+.ep-spark { display: block; flex: 1; width: 100%; height: 36px; color: var(--ep-accent); }
+.ep-spark path { vector-effect: non-scaling-stroke; }
+.ep-bars { display: grid; gap: 6px; }
+.ep-bar-row { display: grid; grid-template-columns: 96px 1fr 56px; align-items: center; gap: 8px; min-height: 28px; font-size: 13px; line-height: 18px; }
+.ep-bar-label { color: var(--ep-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ep-bar-track { height: 8px; border-radius: 4px; background: var(--ep-bg); overflow: hidden; }
+.ep-bar-fill { display: block; height: 100%; border-radius: 4px; background: var(--ep-accent); }
+.ep-bar-value { color: var(--ep-ink-2); text-align: end; font-variant-numeric: tabular-nums; }
