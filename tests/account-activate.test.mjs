@@ -14,12 +14,14 @@ function harness({begin,jobs=[]}={}){
   return {calls,admin,handler:createActivationHandler({admin,authenticate})};
 }
 const dbError=code=>Object.assign(new Error(code),{code:'42501'});
-test('password accepts any non-empty value and rejects non-strings',()=>{
+test('a new activation password needs eight characters and rejects non-strings',()=>{
   assert.equal(validateActivationPassword(GOOD),GOOD);
   assert.equal(validateActivationPassword(' a long password '),' a long password ');
   assert.equal(validateActivationPassword('88888888'),'88888888');
-  assert.equal(validateActivationPassword('a'),'a');
+  assert.equal(validateActivationPassword('密码密码密码密码'),'密码密码密码密码');
   assert.throws(()=>validateActivationPassword(''),/WEAK_PASSWORD/);
+  assert.throws(()=>validateActivationPassword('1234567'),/WEAK_PASSWORD/);
+  assert.throws(()=>validateActivationPassword('密码密码密码密'),/WEAK_PASSWORD/);
   assert.throws(()=>validateActivationPassword(null),/INVALID_REQUEST/);
 });
 test('successful activation uses only server-derived identity and requires re-login',async()=>{
@@ -52,10 +54,12 @@ test('gate refusals map to explicit states without leaking server detail',async(
     assert.ok(!JSON.stringify(result).includes('service_role'));
   }
 });
-test('an empty password never reaches the database gate',async()=>{
+test('a short password never reaches the database gate',async()=>{
   const {calls,handler}=harness();
-  const result=await handler({body:{password:''}});
-  assert.deepEqual(result,{ok:false,status:400,code:ACTIVATION_CODES.WEAK_PASSWORD,recoverable:true});
+  for(const password of ['','1234567']){
+    const result=await handler({body:{password}});
+    assert.deepEqual(result,{ok:false,status:400,code:ACTIVATION_CODES.WEAK_PASSWORD,recoverable:true});
+  }
   assert.deepEqual(calls,[]);
 });
 test('password update failure leaves the job for operator recovery',async()=>{

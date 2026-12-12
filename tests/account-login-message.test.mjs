@@ -26,7 +26,7 @@ test('a missing activation service and an unavailable one are told apart',()=>{
 test('account registration outcomes keep their actionable Chinese text',()=>{
   assert.equal(loginMessage({code:'NOT_CONFIGURED',message:'Account service not configured'}),'账户服务未配置，请联系管理员。');
   assert.equal(loginMessage({code:'FINALIZE_FAILED',message:'finalize failed'}),'注册暂时未完成，请稍后重试。');
-  assert.equal(loginMessage({code:'WEAK_PASSWORD',message:'weak password'}),'密码不符合认证服务要求，请更换后重试。');
+  assert.equal(loginMessage({code:'WEAK_PASSWORD',message:'weak password'}),'密码至少 8 个字符，请更换后重试。');
 });
 
 test('an unrecognized English message never reaches the person signing in',()=>{

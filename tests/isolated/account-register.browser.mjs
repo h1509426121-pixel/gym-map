@@ -103,7 +103,7 @@ try{
     await page.locator('#easy-register-password').fill('short');
     await page.locator('#easy-register-confirm').fill('short');
     await page.locator('#easy-login-register-submit').click();
-    check('弱密码被拒绝',/至少12个字符/.test((await status(page))??''),await status(page));
+    check('弱密码被拒绝',/至少 8 个字符/.test((await status(page))??''),await status(page));
     await page.locator('#easy-register-password').fill('brand-new-password-3');
     await page.locator('#easy-register-confirm').fill('brand-new-password-4');
     await page.locator('#easy-login-register-submit').click();

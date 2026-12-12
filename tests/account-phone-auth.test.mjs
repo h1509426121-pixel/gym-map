@@ -10,12 +10,14 @@ test('normalize 11-digit account numbers and reject other identifiers',()=>{
   for(const p of ['123','+8613800138000','+1 5551234567','13800138000a',''])assert.throws(()=>normalizePhone(p));
 });
 
-test('password accepts any non-empty value and is never trimmed',()=>{
+test('a registration password needs eight characters and is never trimmed',()=>{
   assert.equal(validatePhonePassword(' a long password '),' a long password ');
   assert.equal(validatePhonePassword('88888888'),'88888888');
-  assert.equal(validatePhonePassword('a'),'a');
+  assert.equal(validatePhonePassword('密码密码密码密码'),'密码密码密码密码');
   assert.throws(()=>validatePhonePassword(123));
   assert.throws(()=>validatePhonePassword(''));
+  assert.throws(()=>validatePhonePassword('1234567'));
+  assert.throws(()=>validatePhonePassword('密码密码密码密'));
 });
 
 test('the derived address is deterministic per secret and account number',async()=>{
@@ -63,6 +65,9 @@ test('register rejects a weak password or bad phone before any adapter runs',asy
   const weak=await handler({body:{action:'register',phone:'13800138000',password:''}});
   assert.equal(weak.ok,false);
   assert.equal(weak.code,'WEAK_PASSWORD');
+  const short=await handler({body:{action:'register',phone:'13800138000',password:'1234567'}});
+  assert.equal(short.ok,false);
+  assert.equal(short.code,'WEAK_PASSWORD');
   const badPhone=await handler({body:{action:'register',phone:'123',password:'a-long-enough-password'}});
   assert.equal(badPhone.ok,false);
   assert.equal(badPhone.code,'INVALID_REQUEST');

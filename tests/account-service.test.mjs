@@ -19,11 +19,14 @@ test('normalize 11-digit account numbers and reject other identifiers',()=>{
   assert.equal(normalizePhone('13800138000'),'13800138000');
   for(const p of ['123','+8613800138000','+1 5551234567','13800138000a',''])assert.throws(()=>normalizePhone(p));
 });
-test('password accepts any non-empty length and does not trim it',()=>{
+test('a new password needs eight characters and is never trimmed',()=>{
   assert.equal(validateNewPassword(' a long password '),' a long password ');
-  assert.equal(validateNewPassword('a'),'a');
+  assert.equal(validateNewPassword('12345678'),'12345678');
+  assert.equal(validateNewPassword('密码密码密码密码'),'密码密码密码密码');
   assert.equal(validateNewPassword('密'.repeat(100)),'密'.repeat(100));
-  assert.throws(()=>validateNewPassword(''));
+  assert.throws(()=>validateNewPassword(''),/请输入密码/);
+  assert.throws(()=>validateNewPassword('1234567'),/至少 8 个字符/);
+  assert.throws(()=>validateNewPassword('密码密码密码密'),/至少 8 个字符/);
 });
 test('password login maps the account number server-side, then uses native auth; no SMS or automatic signup',async()=>{
   const {service,calls}=fixture();
@@ -36,9 +39,10 @@ test('an email still signs in directly without the account-number mapping',async
   assert.equal(await service.login(' User@Example.com ','password'),account);
   assert.deepEqual(calls,[['password',{email:'user@example.com',password:'password'}],['easy_v2_me',{}]]);
 });
-test('registration goes through the server mapping and only an empty password is refused locally',async()=>{
+test('registration goes through the server mapping and a short password is refused locally',async()=>{
   const {service,calls}=fixture();
   await assert.rejects(service.register('13800138000',''));
+  await assert.rejects(service.register('13800138000','1234567'),/至少 8 个字符/);
   assert.equal(calls.length,0);
   await service.register('13800138000','88888888');
   assert.deepEqual(calls,[['invoke:easy-phone-auth',{body:{action:'register',phone:'13800138000',password:'88888888'}}]]);
@@ -68,6 +72,7 @@ test('mismatched or inactive account fails closed',async()=>{
 test('mandatory activation delegates password update to backend and exits local session',async()=>{
   const {service,calls}=fixture();
   await assert.rejects(service.activate(''));
+  await assert.rejects(service.activate('1234567'),/至少 8 个字符/);
   assert.equal(calls.length,0);
   await service.activate('a strong temporary test password');
   assert.deepEqual(calls,[['invoke:easy-account-activate',{body:{password:'a strong temporary test password'}}],['logout',{scope:'local'}]]);
