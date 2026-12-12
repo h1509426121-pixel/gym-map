@@ -6075,4 +6075,9 @@ export default {
   "Yours. Pick it in the app on your phone: Settings, Look & Home, App icon.": "เป็นของคุณแล้ว เลือกได้ในแอปบนมือถือ: ตั้งค่า, หน้าตาและหน้าหลัก, ไอคอนแอป",
   "Yours. Settings, Look & Home, App icon.": "เป็นของคุณแล้ว ตั้งค่า, หน้าตาและหน้าหลัก, ไอคอนแอป",
   "openGym has a little sister. Food, supplements and body weight, on your own server like openGym, no ads, nobody reading along. It is in private beta, and you are early.": "openGym มีน้องสาวแล้ว อาหาร อาหารเสริม และน้ำหนักตัว บนเซิร์ฟเวอร์ของคุณเองเหมือน openGym ไม่มีโฆษณา ไม่มีใครแอบดู ตอนนี้อยู่ในเบต้าแบบปิด และคุณมาก่อนใคร",
+  "Earlier versions of this workout": "เวอร์ชันก่อนหน้าของการฝึกนี้",
+  "Kept on this device only. Restoring one puts it back as this workout, and the version it replaces is kept too.": "เก็บไว้เฉพาะบนอุปกรณ์นี้ การกู้คืนเวอร์ชันหนึ่งจะทำให้กลับมาเป็นการฝึกนี้ และเวอร์ชันที่ถูกแทนที่จะถูกเก็บไว้ด้วย",
+  "No earlier version of this workout is kept yet.": "ยังไม่มีเวอร์ชันก่อนหน้าของการฝึกนี้",
+  "Restore this version": "กู้คืนเวอร์ชันนี้",
+  "Earlier version restored": "กู้คืนเวอร์ชันก่อนหน้าแล้ว",
 }

@@ -6068,4 +6068,9 @@ export default {
   "Yours. Pick it in the app on your phone: Settings, Look & Home, App icon.": "Он твой. Выбери его в приложении на телефоне: Настройки, Вид и Главная, Значок приложения.",
   "Yours. Settings, Look & Home, App icon.": "Он твой. Настройки, Вид и Главная, Значок приложения.",
   "openGym has a little sister. Food, supplements and body weight, on your own server like openGym, no ads, nobody reading along. It is in private beta, and you are early.": "У openGym появилась младшая сестра. Еда, добавки и вес тела, на твоём собственном сервере, как openGym, без рекламы и без посторонних глаз. Она в закрытой бете, и ты здесь одним из первых.",
+  "Earlier versions of this workout": "Предыдущие версии этой тренировки",
+  "Kept on this device only. Restoring one puts it back as this workout, and the version it replaces is kept too.": "Хранятся только на этом устройстве. Восстановленная версия снова становится этой тренировкой, а заменённая тоже сохраняется.",
+  "No earlier version of this workout is kept yet.": "Предыдущих версий этой тренировки пока нет.",
+  "Restore this version": "Восстановить эту версию",
+  "Earlier version restored": "Предыдущая версия восстановлена",
 }

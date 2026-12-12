@@ -6030,4 +6030,9 @@ export default {
   "Yours. Pick it in the app on your phone: Settings, Look & Home, App icon.": "مال توست. در برنامهٔ گوشی‌ات انتخابش کن: تنظیمات، ظاهر و خانه، نماد برنامه.",
   "Yours. Settings, Look & Home, App icon.": "مال توست. تنظیمات، ظاهر و خانه، نماد برنامه.",
   "openGym has a little sister. Food, supplements and body weight, on your own server like openGym, no ads, nobody reading along. It is in private beta, and you are early.": "openGym یک خواهر کوچک دارد. غذا، مکمل‌ها و وزن بدن، روی سرور خودت مثل openGym، بدون تبلیغ و بدون اینکه کسی سرک بکشد. در بتای خصوصی است و تو زود آمده‌ای.",
+  "Earlier versions of this workout": "نسخه‌های پیشین این تمرین",
+  "Kept on this device only. Restoring one puts it back as this workout, and the version it replaces is kept too.": "فقط روی همین دستگاه نگه‌داری می‌شوند. با بازگردانی یکی، دوباره همین تمرین می‌شود و نسخهٔ جایگزین‌شده هم می‌ماند.",
+  "No earlier version of this workout is kept yet.": "هنوز نسخهٔ پیشینی برای این تمرین نگه‌داری نشده است.",
+  "Restore this version": "بازگردانی این نسخه",
+  "Earlier version restored": "نسخهٔ پیشین بازگردانی شد",
 }

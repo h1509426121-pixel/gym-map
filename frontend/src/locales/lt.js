@@ -6060,4 +6060,9 @@ export default {
   "Yours. Pick it in the app on your phone: Settings, Look & Home, App icon.": "Ji tavo. Pasirink ją programėlėje telefone: Nustatymai, Išvaizda ir namai, Programėlės piktograma.",
   "Yours. Settings, Look & Home, App icon.": "Ji tavo. Nustatymai, Išvaizda ir namai, Programėlės piktograma.",
   "openGym has a little sister. Food, supplements and body weight, on your own server like openGym, no ads, nobody reading along. It is in private beta, and you are early.": "openGym turi mažąją sesę. Maistas, papildai ir kūno svoris, tavo paties serveryje kaip openGym, be reklamų ir be smalsių akių. Ji privačioje beta versijoje, o tu čia anksti.",
+  "Earlier versions of this workout": "Ankstesnės šios treniruotės versijos",
+  "Kept on this device only. Restoring one puts it back as this workout, and the version it replaces is kept too.": "Saugomos tik šiame įrenginyje. Atkūrus vieną ji vėl tampa šia treniruote, o pakeista versija taip pat lieka.",
+  "No earlier version of this workout is kept yet.": "Šios treniruotės ankstesnės versijos dar nesaugomos.",
+  "Restore this version": "Atkurti šią versiją",
+  "Earlier version restored": "Ankstesnė versija atkurta",
 }

@@ -16,6 +16,8 @@ import { fatigueWithFeedback, soreActiveOf } from './easy-recovery-feedback.js'
 import { healthDayOf } from './easy-health.js'
 import { xiaomiSummary } from './easy-xiaomi.js'
 import { recoverableOf } from './easy-recover.js'
+import { weekTally } from './queue.js'
+import { activitiesOf, SPORT_LABEL } from './activities.js'
 import { isoOf, todayISO } from './format.js'
 
 const atNoon = iso => new Date(iso + 'T12:00:00')
@@ -228,5 +230,58 @@ export function dataStatus(S, { today = todayISO() } = {}) {
     lastHealthSyncAt: xiaomi.lastSyncAt || null,
     trash: rec.trash.length,
     conflicts: rec.conflicts.length,
+  }
+}
+
+/**
+ * 本周计划完成度：计划次数与已完成次数都来自 lib/queue.js 的 weekTally（固定周计划按「排了计划的工作日」算，
+ * 有浮动周队列时按队列的课次算，自己的训练另计）。没有排计划就是没有计划：planned 为 0 时页面写
+ * 「本周没有排计划」，不摆「0 / 0」。这里只读，不改任何状态。
+ */
+export function weekPlan(S, { today = todayISO() } = {}) {
+  const safe = {
+    ...S,
+    workouts: list(S?.workouts),
+    routines: list(S?.routines),
+    week: isMap(S?.week) ? S.week : {},
+  }
+  const tally = weekTally(safe, today)
+  const planned = Math.max(0, Number(tally?.planned) || 0)
+  const done = Math.max(0, Number(tally?.done) || 0)
+  return { planned, done, hasPlan: planned > 0, left: Math.max(0, planned - done) }
+}
+
+/**
+ * 近 N 天的其它运动（跑步、骑行、球类等，在历史里逐天登记）：次数、天数、总时长、里程与项目分布。
+ * 没有记录就是没有；`label` 是 i18n 键（英文原文），由页面用 t() 翻译。
+ * 日期晚于今天的登记不算（写错的未来记录不进统计）。
+ */
+export function activitySummary(S, { days = 30, today = todayISO() } = {}) {
+  const from = daysAgo(today, days - 1)
+  const all = activitiesOf(S).filter(a => inRange(a.d, from, today))
+  const bySport = new Map()
+  let minutes = 0, km = 0
+  for (const a of all) {
+    minutes += a.min
+    if (a.km) km += a.km
+    const row = bySport.get(a.sport) || { sport: a.sport, label: SPORT_LABEL[a.sport] || SPORT_LABEL.other, sessions: 0, minutes: 0, km: 0 }
+    row.sessions += 1
+    row.minutes += a.min
+    if (a.km) row.km += a.km
+    bySport.set(a.sport, row)
+  }
+  const rows = [...bySport.values()]
+    .map(r => ({ ...r, km: Math.round(r.km * 100) / 100 }))
+    .sort((a, b) => b.minutes - a.minutes || a.sport.localeCompare(b.sport))
+  const newest = all[0] || null
+  return {
+    window: days, from, to: today,
+    sessions: all.length,
+    days: new Set(all.map(a => a.d)).size,
+    minutes,
+    km: Math.round(km * 100) / 100,
+    rows,
+    lastDate: newest?.d ?? null,
+    lastSport: newest ? (SPORT_LABEL[newest.sport] || SPORT_LABEL.other) : null,
   }
 }

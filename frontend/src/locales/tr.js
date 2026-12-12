@@ -6064,4 +6064,9 @@ export default {
   "Yours. Pick it in the app on your phone: Settings, Look & Home, App icon.": "Senin. Telefonundaki uygulamada seç: Ayarlar, Görünüm ve Ana sayfa, Uygulama simgesi.",
   "Yours. Settings, Look & Home, App icon.": "Senin. Ayarlar, Görünüm ve Ana sayfa, Uygulama simgesi.",
   "openGym has a little sister. Food, supplements and body weight, on your own server like openGym, no ads, nobody reading along. It is in private beta, and you are early.": "openGym'in bir küçük kız kardeşi var. Yemek, takviyeler ve vücut ağırlığı, openGym gibi kendi sunucunda, reklamsız ve kimse okumadan. Kapalı betada ve sen erken geldin.",
+  "Earlier versions of this workout": "Bu antrenmanın önceki sürümleri",
+  "Kept on this device only. Restoring one puts it back as this workout, and the version it replaces is kept too.": "Yalnızca bu cihazda saklanır. Birini geri yüklediğinde yeniden bu antrenman olur ve değiştirilen sürüm de saklanır.",
+  "No earlier version of this workout is kept yet.": "Bu antrenman için henüz saklanmış bir önceki sürüm yok.",
+  "Restore this version": "Bu sürümü geri yükle",
+  "Earlier version restored": "Önceki sürüm geri yüklendi",
 }

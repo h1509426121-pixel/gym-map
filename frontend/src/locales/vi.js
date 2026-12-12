@@ -6030,4 +6030,9 @@ export default {
   "Yours. Pick it in the app on your phone: Settings, Look & Home, App icon.": "Của bạn. Chọn nó trong ứng dụng trên điện thoại: Cài đặt, Giao diện & Trang chủ, Biểu tượng ứng dụng.",
   "Yours. Settings, Look & Home, App icon.": "Của bạn. Cài đặt, Giao diện & Trang chủ, Biểu tượng ứng dụng.",
   "openGym has a little sister. Food, supplements and body weight, on your own server like openGym, no ads, nobody reading along. It is in private beta, and you are early.": "openGym có một cô em gái. Ăn uống, thực phẩm bổ sung và cân nặng, trên máy chủ của riêng bạn như openGym, không quảng cáo và không ai nhòm ngó. Đang trong bản beta riêng, và bạn đến sớm đấy.",
+  "Earlier versions of this workout": "Các phiên bản trước của buổi tập này",
+  "Kept on this device only. Restoring one puts it back as this workout, and the version it replaces is kept too.": "Chỉ lưu trên thiết bị này. Khôi phục một phiên bản sẽ đưa nó trở lại thành buổi tập này, và phiên bản bị thay thế cũng được giữ lại.",
+  "No earlier version of this workout is kept yet.": "Chưa có phiên bản trước nào của buổi tập này được lưu.",
+  "Restore this version": "Khôi phục phiên bản này",
+  "Earlier version restored": "Đã khôi phục phiên bản trước",
 };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { recentSummary, progressHighlights, todayHealth, dataStatus, focusOf, recoveryBrief } from './easy-surface.js'
+import { recentSummary, progressHighlights, todayHealth, dataStatus, focusOf, recoveryBrief, weekPlan, activitySummary } from './easy-surface.js'
 
 // 2026-12-12 是周六。
 const TODAY = '2026-12-12'
@@ -192,5 +192,79 @@ describe('dataStatus', () => {
 
   it('is empty, not zero-filled with fake data, for a fresh copy', () => {
     expect(dataStatus({ workouts: [] })).toMatchObject({ sessions: 0, sets: 0, exercises: 0, lastDate: null, devices: 0, trash: 0, conflicts: 0 })
+  })
+})
+
+describe('weekPlan', () => {
+  const routines = [{ id: 'r1', name: '推' }, { id: 'r2', name: '拉' }]
+
+  it('says there is no plan instead of showing 0 / 0', () => {
+    expect(weekPlan({ workouts: [], routines: [], week: {} }, { today: TODAY })).toEqual({ planned: 0, done: 0, hasPlan: false, left: 0 })
+    expect(weekPlan({}, { today: TODAY })).toEqual({ planned: 0, done: 0, hasPlan: false, left: 0 })
+  })
+
+  it('counts planned weekdays and this week\'s finished workouts', () => {
+    // 2026-12-12 是周六，本周（周一起）是 12-07 … 12-13；周二排了「推」，周四排了「拉」。
+    const S2 = {
+      ...S,
+      routines,
+      week: { 2: ['r1'], 4: ['r2'] },
+      workouts: [workout('a', '2026-12-08', [entry(BENCH, [done(50, 5)])])],
+    }
+    expect(weekPlan(S2, { today: TODAY })).toEqual({ planned: 2, done: 1, hasPlan: true, left: 1 })
+  })
+
+  it('a weekday pointing at a routine that no longer exists is not a planned day', () => {
+    const S2 = { ...S, routines, week: { 2: ['gone'], 4: ['r2'] }, workouts: [] }
+    expect(weekPlan(S2, { today: TODAY })).toEqual({ planned: 1, done: 0, hasPlan: true, left: 1 })
+  })
+
+  it('never reports a negative remainder when more was trained than planned', () => {
+    const S2 = {
+      ...S,
+      routines,
+      week: { 2: ['r1'] },
+      workouts: [
+        workout('a', '2026-12-08', [entry(BENCH, [done(50, 5)])]),
+        workout('b', '2026-12-09', [entry(SQUAT, [done(80, 5)])]),
+      ],
+    }
+    expect(weekPlan(S2, { today: TODAY })).toEqual({ planned: 1, done: 2, hasPlan: true, left: 0 })
+  })
+})
+
+describe('activitySummary', () => {
+  const act = (d, sport, min, km) => ({ d, sport, min, src: 'manual', ...(km ? { km } : {}) })
+
+  it('is empty, not zero-filled, without activities', () => {
+    expect(activitySummary({ workouts: [] }, { today: TODAY }))
+      .toMatchObject({ sessions: 0, days: 0, minutes: 0, km: 0, rows: [], lastDate: null, lastSport: null })
+  })
+
+  it('counts sessions, days, minutes, distance and the per-sport split', () => {
+    const S2 = {
+      ...S,
+      activities: {
+        a1: act('2026-12-11', 'run', 30, 5.25),
+        a2: act('2026-12-11', 'run', 20, 3),
+        a3: act('2026-12-09', 'yoga', 45),
+      },
+    }
+    const r = activitySummary(S2, { today: TODAY })
+    expect(r).toMatchObject({ sessions: 3, days: 2, minutes: 95, km: 8.25, lastDate: '2026-12-11', lastSport: 'Run' })
+    expect(r.rows.map(x => [x.sport, x.sessions, x.minutes])).toEqual([['run', 2, 50], ['yoga', 1, 45]])
+  })
+
+  it('leaves out days outside the window, future days and broken entries', () => {
+    const S2 = {
+      ...S,
+      activities: {
+        old: act('2026-10-01', 'run', 60),
+        future: act('2026-12-20', 'run', 60),
+        broken: { d: '2026-12-10', sport: 'run', min: 0 },
+        good: act('2026-12-10', 'ride', 40),
+      },
+    }
+    expect(activitySummary(S2, { today: TODAY })).toMatchObject({ sessions: 1, days: 1, minutes: 40, lastDate: '2026-12-10' })
   })
 })

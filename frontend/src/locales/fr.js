@@ -6064,4 +6064,9 @@ export default {
   "Yours. Pick it in the app on your phone: Settings, Look & Home, App icon.": "À vous. Choisissez-la dans l’app sur votre téléphone : Réglages, Apparence et Accueil, Icône de l’app.",
   "Yours. Settings, Look & Home, App icon.": "À vous. Réglages, Apparence et Accueil, Icône de l’app.",
   "openGym has a little sister. Food, supplements and body weight, on your own server like openGym, no ads, nobody reading along. It is in private beta, and you are early.": "openGym a une petite sœur. Repas, compléments et poids, sur votre propre serveur comme openGym, sans pub, sans personne qui lit par-dessus votre épaule. Elle est en bêta privée, et vous êtes en avance.",
+  "Earlier versions of this workout": "Versions précédentes de cet entraînement",
+  "Kept on this device only. Restoring one puts it back as this workout, and the version it replaces is kept too.": "Conservées uniquement sur cet appareil. En restaurer une la remet comme cet entraînement, et la version remplacée est conservée aussi.",
+  "No earlier version of this workout is kept yet.": "Aucune version précédente de cet entraînement n'est conservée pour l'instant.",
+  "Restore this version": "Restaurer cette version",
+  "Earlier version restored": "Version précédente restaurée",
 }

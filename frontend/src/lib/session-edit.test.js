@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { editCompletedSession, saveWorkoutEdit, editLeftEmpty, deleteEditedWorkout, editChangesNothing } from './session-edit.js'
+import { editCompletedSession, saveWorkoutEdit, editLeftEmpty, deleteEditedWorkout, editChangesNothing, restoreWorkoutVersion, workoutKey } from './session-edit.js'
 import { mergeStates } from './sync-merge.js'
 import { entryExcluded, lastEntryFor } from './history.js'
 
@@ -355,5 +355,47 @@ describe('editChangesNothing', () => {
     gone.workouts = []
     expect(editChangesNothing(gone)).toBe(false)
     expect(editChangesNothing({ active: null, workouts: [] })).toBe(false)
+  })
+})
+
+describe('restoring an earlier version of a saved workout', () => {
+  it('puts the kept version back, keeping the record identity, its clock and its media, and restamps it', () => {
+    const state = fixture()
+    state.workouts[0].media = [{ id: 'p1' }]
+    const version = structuredClone(state.workouts[0])
+    editCompletedSession(state, 'workout')
+    state.active.entries[0].sets[0].w = 80
+    state.active.note = ''
+    const saved = saveWorkoutEdit(state, 1000)
+    expect(saved.entries[0].sets[0].w).toBe(80)
+    expect(saved).not.toHaveProperty('note')
+
+    const restored = restoreWorkoutVersion(state, 'workout', version, 2000)
+    expect(restored.entries[0].sets[0].w).toBe(40)
+    expect(restored).toMatchObject({ id: 'workout', d: '2026-09-01', start: 1000, end: 2000, vol: 200, note: 'old', _ts: 2000 })
+    expect(restored.media).toEqual([{ id: 'p1' }])
+    expect(state.workouts).toHaveLength(1)
+    expect(state.active).toBeNull()
+  })
+
+  it('a workout logged before ids kept its key through the restore', () => {
+    const state = fixture()
+    delete state.workouts[0].id
+    const key = workoutKey(state.workouts[0])
+    const version = structuredClone(state.workouts[0])
+    editCompletedSession(state, state.workouts[0])
+    state.active.entries[0].sets[0].w = 80
+    saveWorkoutEdit(state, 1000)
+    const restored = restoreWorkoutVersion(state, key, version, 2000)
+    expect(restored.entries[0].sets[0].w).toBe(40)
+    expect(workoutKey(restored)).toBe(key)
+  })
+
+  it('refuses a workout that is gone, and a version that is not a record', () => {
+    const state = fixture()
+    const version = structuredClone(state.workouts[0])
+    state.workouts = []
+    expect(() => restoreWorkoutVersion(state, 'workout', version)).toThrow('deleted on another device')
+    expect(() => restoreWorkoutVersion(fixture(), 'nope', version)).toThrow('deleted on another device')
   })
 })

@@ -6057,4 +6057,9 @@ export default {
   "Yours. Pick it in the app on your phone: Settings, Look & Home, App icon.": "歸你了。在手機上的 App 裡選擇：設定、外觀與首頁、App 圖示。",
   "Yours. Settings, Look & Home, App icon.": "歸你了。設定、外觀與首頁、App 圖示。",
   "openGym has a little sister. Food, supplements and body weight, on your own server like openGym, no ads, nobody reading along. It is in private beta, and you are early.": "openGym 有了一個妹妹。飲食、補充品和體重，像 openGym 一樣放在你自己的伺服器上，沒有廣告，也沒人偷看。目前是私人測試版，你來得很早。",
+  "Earlier versions of this workout": "這條訓練更正前的版本",
+  "Kept on this device only. Restoring one puts it back as this workout, and the version it replaces is kept too.": "只留在這台裝置上。復原其中一版會把它換回這條訓練，被換下的那一版也會留下。",
+  "No earlier version of this workout is kept yet.": "這條訓練還沒有留過更正前的版本。",
+  "Restore this version": "復原這一版",
+  "Earlier version restored": "已復原到更正前的版本",
 }

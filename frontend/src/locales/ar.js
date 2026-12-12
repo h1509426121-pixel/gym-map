@@ -6119,4 +6119,9 @@ export default {
   "Yours. Pick it in the app on your phone: Settings, Look & Home, App icon.": "إنها لك. اخترها في التطبيق على هاتفك: الإعدادات، المظهر والرئيسية، أيقونة التطبيق.",
   "Yours. Settings, Look & Home, App icon.": "إنها لك. الإعدادات، المظهر والرئيسية، أيقونة التطبيق.",
   "openGym has a little sister. Food, supplements and body weight, on your own server like openGym, no ads, nobody reading along. It is in private beta, and you are early.": "لـ openGym أخت صغيرة. الطعام والمكملات ووزن الجسم، على خادمك الخاص مثل openGym، بلا إعلانات ولا أحد يتطفّل. إنها في نسخة تجريبية خاصة، وأنت من الأوائل.",
+  "Earlier versions of this workout": "الإصدارات السابقة لهذا التمرين",
+  "Kept on this device only. Restoring one puts it back as this workout, and the version it replaces is kept too.": "تُحفظ على هذا الجهاز فقط. عند استعادة أحدها يعود هذا التمرين، ويبقى الإصدار الذي تم استبداله أيضًا.",
+  "No earlier version of this workout is kept yet.": "لا يوجد إصدار سابق محفوظ لهذا التمرين بعد.",
+  "Restore this version": "استعادة هذا الإصدار",
+  "Earlier version restored": "تمت استعادة الإصدار السابق",
 }

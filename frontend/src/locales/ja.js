@@ -5996,4 +5996,9 @@ export default {
   "Yours. Pick it in the app on your phone: Settings, Look & Home, App icon.": "あなたのものです。スマホのアプリで選んでください：設定、表示とホーム、アプリアイコン。",
   "Yours. Settings, Look & Home, App icon.": "あなたのものです。設定、表示とホーム、アプリアイコン。",
   "openGym has a little sister. Food, supplements and body weight, on your own server like openGym, no ads, nobody reading along. It is in private beta, and you are early.": "openGymに妹ができました。食事、サプリ、体重を、openGymと同じく自分のサーバーで。広告なし、誰にも見られません。いまはプライベートベータで、あなたは一足早い参加者です。",
+  "Earlier versions of this workout": "このトレーニングの以前版",
+  "Kept on this device only. Restoring one puts it back as this workout, and the version it replaces is kept too.": "この端末にのみ保存されます。復元するとこのトレーニングに戻り、置き換えられた版も残ります。",
+  "No earlier version of this workout is kept yet.": "このトレーニングには以前版がまだありません。",
+  "Restore this version": "この版を復元",
+  "Earlier version restored": "以前版を復元しました",
 }
