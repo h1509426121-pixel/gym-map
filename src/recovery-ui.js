@@ -77,6 +77,17 @@
     map.replaceChildren(fragment);
     }
   }
+  // A missing snapshot is never "no recent training": name the real state, exactly as the training page does.
+  function emptySummary(){
+    const scope=window.EasyAccountScope;
+    const nav=window.GymJournal.navigationState?.()??{};
+    if(nav.storageReadable===false)return '本机训练记录读不出来，恢复估算已暂停。先到设置里导出备份，再看系统诊断。';
+    if(scope?.locked)return scope.boot==='unverified'
+      ? '暂时无法确认账户数据，恢复估算已暂停；历史记录仍保存在这台设备上。'
+      : '正在确认账户数据，恢复估算暂时不可用。';
+    if(nav.profileId)return '当前训练人记录暂不可读取，估算已暂停；请先检查本机数据状态。';
+    return scope?.account?'这个账户还没有训练档案，恢复估算暂不可用。':'请先添加训练人，恢复估算只读取当前训练人的记录。';
+  }
   function renderList(){
     list.replaceChildren();const other=$('easy-recovery-other-list');other.replaceChildren();
     const rows=Object.keys(config).map(id=>muscle(id)||{id,name:config[id].name,recovery:null,status:'unknown'}).sort((a,b)=>{
@@ -85,11 +96,17 @@
     });
     const rest=rows.filter(item=>item.status==='rest').length,recovering=rows.filter(item=>item.status==='recovering').length,attention=rest+recovering;
     const known=rows.filter(item=>item?.recovery!=null).length;
-    $('easy-recovery-summary').textContent=attention?[rest?rest+' 个需要休息':'',recovering?recovering+' 个恢复中':''].filter(Boolean).join(' · '):known?'肌群状态平稳':'还没有近期训练，练过之后这里才会有估算';
+    $('easy-recovery-summary').textContent=!state.snapshot
+      ? emptySummary()
+      : attention?[rest?rest+' 个需要休息':'',recovering?recovering+' 个恢复中':''].filter(Boolean).join(' · ')
+        : known?'肌群状态平稳':'还没有近期训练，练过之后这里才会有估算';
     list.hidden=attention===0;
     // An empty body map is noise; the summary already says there is nothing to show yet.
     const mapWrap=document.querySelector('#easy-recovery-dialog .easy-recovery-map-wrap');
     if(mapWrap)mapWrap.hidden=known===0;
+    // Without any evidence every row would read 暂无记录, so the full list has nothing to offer.
+    const otherDetails=$('easy-recovery-other');
+    if(otherDetails)otherDetails.hidden=known===0;
     for(const item of rows){
       const button=document.createElement('button');
       button.type='button';button.className='easy-recovery-row';button.dataset.muscle=item.id;
@@ -136,9 +153,9 @@
   }
   function renderNote(){
     const note=$('easy-recovery-note');
+    // The visible summary already states why there is no estimate; the note keeps only the disclaimer.
     if(!state.snapshot||!state.result){
-      const nav=window.GymJournal.navigationState?.();
-      note.textContent=nav?.profileId?'当前训练人记录暂不可读取，估算已暂停；请先检查本机数据状态。':'请先选择训练人。恢复估算只读取当前训练人的记录。';
+      note.textContent='恢复度是训练模型估算，不是生理检测；实际酸痛、睡眠和动作质量优先。';
       return;
     }
     const s=state.result.summary,parts=['近 10 天纳入 '+s.mappedSetCount+' 组可识别训练'];

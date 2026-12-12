@@ -28,3 +28,10 @@ test('reduced-motion delivery merges true events, suppresses repeat, and respect
  assert.equal(vibrations.length,4);
  storage.set('easy-pro-haptic','off');d(null,[],day);assert.equal(vibrations.length,4);
 });
+test('empty and device copy names the real state instead of a cloud that does not exist',()=>{
+  const recovery=readFileSync('src/recovery-ui.js','utf8'),entry=readFileSync('src/account-entry.js','utf8');
+  assert.match(recovery,/function emptySummary\(\)/);
+  assert.match(recovery,/请先添加训练人，恢复估算只读取当前训练人的记录。/);
+  assert.doesNotMatch(recovery,/请先选择训练人。恢复估算只读取当前训练人的记录。/);
+  assert.match(entry,/仅这台设备/);
+});

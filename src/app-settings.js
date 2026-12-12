@@ -17,7 +17,7 @@
   const dialog=$('easy-settings-dialog');
   // Settings is one list plus secondary pages: a single state owner, one back target.
   const settingsScroll=$('easy-settings-scroll');
-  const settingsTitles={home:'设置',profile:'我的资料',account:'Easy Pro 账户',people:'训练人管理',venue:'训练场馆',prefs:'训练偏好',device:'设备与健康',sync:'数据与同步',backup:'备份与恢复',appearance:'外观',feedback:'交互反馈',privacy:'隐私与安全',update:'软件更新',about:'关于 Easy Pro'};
+  const settingsTitles={home:'设置',profile:'我的资料',account:'Easy Pro 账户',people:'训练人管理',venue:'训练场馆',prefs:'训练偏好',device:'设备与健康',sync:'数据与同步',backup:'备份与恢复',appearance:'外观与反馈',update:'软件更新',about:'关于与隐私'};
   const settingsPages=[...settingsScroll.querySelectorAll('[data-settings-page]')];
   const settingsScrollMemory={};
   let settingsPage='home';
@@ -26,6 +26,12 @@
   function refreshAccountModeRows(){
     const row=settingsScroll.querySelector('[data-settings-open="people"]');
     if(row)row.hidden=accountMode();
+    // A device without an account has no cloud: conflicts and cloud tombstones cannot exist,
+    // so those blocks are not offered instead of explaining something that never happens.
+    for(const id of ['easy-settings-conflict-group','easy-cloud-trash-block']){
+      const block=$(id);
+      if(block)block.hidden=!accountMode();
+    }
   }
   window.addEventListener('easy-account-access-change',refreshAccountModeRows);
   refreshAccountModeRows();
@@ -42,6 +48,7 @@
   window.addEventListener('easy-device-health',refreshDeviceStatus);
   function showSettingsPage(name){
     // Account mode is one account per person: the training-person page is not offered there.
+    refreshAccountModeRows();
     const next=Object.hasOwn(settingsTitles,name)&&!(name==='people'&&accountMode())?name:'home';
     if(next===settingsPage)return;
     settingsScrollMemory[settingsPage]=settingsScroll.scrollTop;

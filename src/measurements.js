@@ -81,6 +81,7 @@
         </div>
         <p class="journal-history-meta" id="measure-device-auth-note" role="status"></p>
         <div id="measure-device-bound" hidden>
+          <p class="journal-history-meta measure-device-last-sync" id="measure-device-last-sync"></p>
           <p class="journal-history-meta measure-device-provenance" id="measure-device-provenance"></p>
           <details class="measure-device-provenance-more" id="measure-device-provenance-more"><summary>来源详情</summary><p class="journal-history-meta" id="measure-device-provenance-detail"></p></details>
           <div class="measure-device-section">
@@ -108,28 +109,32 @@
             </div>
             <p class="journal-history-meta">设备未提供的指标显示为 —，不做换算或估算。</p>
           </details>
-          <div class="measure-device-section">
-            <div class="journal-card-head"><h4>最近睡眠与恢复</h4><span class="journal-history-meta" id="measure-device-sleep-date"></span></div>
-            <div class="measure-device-grid">
-              <div class="measure-device-metric"><span>睡眠时长</span><div><strong id="measure-device-sleep-total">—</strong></div></div>
-              <div class="measure-device-metric"><span>睡眠评分</span><div><strong id="measure-device-sleep-score">—</strong><small>/ 100</small></div></div>
-              <div class="measure-device-metric"><span>静息心率</span><div><strong id="measure-device-resting">—</strong><small>bpm</small></div></div>
+          <!-- Sleep, recovery and the trend stay folded: the first screen keeps the authorization,
+               the last update and the latest body composition. -->
+          <details class="measure-device-rest" id="measure-device-rest">
+            <summary>睡眠、恢复与体重趋势</summary>
+            <div class="measure-device-section">
+              <div class="journal-card-head"><h4>最近睡眠与恢复</h4><span class="journal-history-meta" id="measure-device-sleep-date"></span></div>
+              <div class="measure-device-grid">
+                <div class="measure-device-metric"><span>睡眠时长</span><div><strong id="measure-device-sleep-total">—</strong></div></div>
+                <div class="measure-device-metric"><span>睡眠评分</span><div><strong id="measure-device-sleep-score">—</strong><small>/ 100</small></div></div>
+                <div class="measure-device-metric"><span>静息心率</span><div><strong id="measure-device-resting">—</strong><small>bpm</small></div></div>
+              </div>
+              <p class="journal-history-meta" id="measure-device-sleep-detail"></p>
             </div>
-            <p class="journal-history-meta" id="measure-device-sleep-detail"></p>
-          </div>
-          <div class="measure-device-section">
-            <div class="journal-card-head"><h4>体重趋势</h4><span class="journal-history-meta">近 30 天</span></div>
-            <div class="measure-device-chart-wrap">
-              <canvas id="measure-device-weight-chart" class="measure-device-weight-chart" role="img" aria-label="近 30 天体重趋势折线图"></canvas>
-              <p class="journal-history-meta" id="measure-device-chart-note"></p>
-              <p class="journal-empty" id="measure-device-chart-empty" hidden>有两次以上设备测量后显示趋势。</p>
+            <div class="measure-device-section">
+              <div class="journal-card-head"><h4>体重趋势</h4><span class="journal-history-meta">近 30 天</span></div>
+              <div class="measure-device-chart-wrap">
+                <canvas id="measure-device-weight-chart" class="measure-device-weight-chart" role="img" aria-label="近 30 天体重趋势折线图"></canvas>
+                <p class="journal-history-meta" id="measure-device-chart-note"></p>
+                <p class="journal-empty" id="measure-device-chart-empty" hidden>有两次以上设备测量后显示趋势。</p>
+              </div>
             </div>
-          </div>
+          </details>
           <details class="measure-device-history">
             <summary>查看近期设备记录</summary>
             <div id="measure-device-history-list"></div>
           </details>
-          <p class="journal-history-meta measure-device-last-sync" id="measure-device-last-sync"></p>
         </div>
       </section>`;
 

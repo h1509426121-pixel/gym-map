@@ -55,7 +55,7 @@ try{
  const settingsOverlap=()=>el('easy-settings-scroll').evaluate(s=>{const rows=[...s.querySelectorAll('.ep-row,.ep-info-row,.easy-pref-row,.ep-field-row')].filter(n=>n.getClientRects().length);return rows.some((n,i)=>i&&n.getBoundingClientRect().top<rows[i-1].getBoundingClientRect().bottom-1)});
  assert.equal(await settingsOverlap(),false);
  assert.equal(await el('easy-settings-device-row').isHidden(),true,'no device settings for an unbound profile');
- for(const section of ['account','people','venue','prefs','sync','backup','appearance','feedback','privacy','about']){
+ for(const section of ['account','people','venue','prefs','sync','backup','appearance','about']){
   await el('easy-settings-scroll').locator('[data-settings-open="'+section+'"]').click();
   assert.equal(await page.locator('#easy-settings-dialog [data-settings-page="'+section+'"]').isVisible(),true,section);
   assert.equal(await el('easy-settings-back').isVisible(),true,section);
@@ -63,6 +63,16 @@ try{
   await el('easy-settings-back').click();
   assert.equal(await page.locator('#easy-settings-home').isVisible(),true,section);
  }
+ assert.equal(await page.locator('#easy-settings-scroll [data-settings-open="feedback"]').count(),0,'the separate feedback page stays merged');
+ assert.equal(await page.locator('#easy-settings-scroll [data-settings-open="privacy"]').count(),0,'the separate privacy page stays merged');
+ // 本机模式没有云端：同步页只留本机说明与回收站，不出现云端标题、冲突分组和云端回收站。
+ await el('easy-settings-scroll').locator('[data-settings-open="sync"]').click();
+ assert.equal(await el('easy-settings-conflict-group').isHidden(),true,'local mode has no conflicts to show');
+ assert.equal(await el('easy-cloud-trash-block').isHidden(),true,'local mode has no cloud tombstones');
+ assert.equal(await page.locator('#journal-sync h3').isHidden(),true,'local mode must not title the block 云端同步');
+ assert.equal(await el('journal-sync-now').isHidden(),true,'local mode has nothing to sync now');
+ assert.match(await el('journal-sync-status').textContent(),/本机模式/);
+ await el('easy-settings-back').click();
  for(const [section,ids] of [['sync',['easy-trash-panel']],['backup',['easy-snapshot-panel','easy-restore-panel']],['about',['easy-diagnostic-panel']]]){
   await el('easy-settings-scroll').locator('[data-settings-open="'+section+'"]').click();
   for(const id of ids){const detail=el(id);if(await detail.getAttribute('open')===null)await detail.locator('summary').click();}
