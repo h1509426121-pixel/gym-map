@@ -20,7 +20,8 @@ import { pendingRefCount, settleMedia, loadPending } from '../lib/media-owed.js'
 import { keptHashes } from '../lib/media-refs.js'
 import { mediaStore, mediaStoreInUse } from '../lib/media-store.js'
 import { countChanges, syncFingerprint } from '../lib/sync-changes.js'
-import { saveWorkoutEdit, deleteEditedWorkout } from '../lib/session-edit.js'
+import { saveWorkoutEdit, deleteEditedWorkout, restoreWorkoutVersion, workoutKey } from '../lib/session-edit.js'
+import { appendCorrection, correctionsOf } from '../lib/easy-corrections.js'
 import { appBase } from '../lib/app-base.js'
 import { linkTokenFromSearch, stripLinkFromUrl } from '../lib/device-link.js'
 import { loadRemote, chooseLocal, forgetRemote, connect, connectWithProvider, normalizeServerUrl, renewToken } from '../lib/remote.js'
@@ -1666,7 +1667,26 @@ export const useStore = create((set, get) => {
     // is written, and the editor stays open with the edits.
     saveHistoryEdit() {
       let saved = null
-      get().update(S => { saved = saveWorkoutEdit(S) })
+      get().update(S => {
+        const key = S.active?.editingWorkoutId
+        const before = key == null ? null : (S.workouts || []).find(w => workoutKey(w) === key)
+        const beforeData = before ? JSON.stringify({ ...before, media: undefined }) : null
+        saved = saveWorkoutEdit(S)
+        // 原始记录保护：这次保存真的改了记录，就把改动前的那一版留在这台设备上。
+        if (before && saved && JSON.stringify({ ...saved, media: undefined }) !== beforeData) appendCorrection(key, before, saved)
+      })
+      return saved
+    },
+    // 把留着的某一版换回去（原始记录保护）。被换下的那一版同样留下，两边都还能再换。
+    restoreCorrection(key, id) {
+      const entry = correctionsOf(key).find(c => c.id === id)
+      if (!entry) throw new Error('No earlier version of this workout is kept yet.')
+      let saved = null
+      get().update(S => {
+        const current = (S.workouts || []).find(w => workoutKey(w) === key)
+        saved = restoreWorkoutVersion(S, key, entry.before)
+        if (current && saved) appendCorrection(key, current, saved)
+      })
       return saved
     },
     discardHistoryEdit() { get().update(S => { S.active = null }) },

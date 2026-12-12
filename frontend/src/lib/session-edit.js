@@ -181,6 +181,40 @@ export function editChangesNothing(state) {
   return sameData(comparable(draftRecord(active, current, key)), comparable(current))
 }
 
+/** Which record a workout is keyed by — its id, or its day and start for one logged before ids. */
+export const workoutKey = keyOf
+
+/**
+ * Puts an earlier version of a saved workout back as its current record（原始记录保护）.
+ *
+ * `version` is a whole record kept by lib/easy-corrections.js. The restored record keeps the id
+ * history knows it by, the day and time the record holds now (the editor never moves a session in
+ * time) and the photos and videos it holds now — the log keeps sets and notes, not media another
+ * device may have added since. It is stamped like any other edit, and the badges and the kept
+ * working weights follow the same rules as Save.
+ */
+export function restoreWorkoutVersion(state, key, version, now = Date.now()) {
+  const index = key == null ? -1 : list(state.workouts).findIndex(w => keyOf(w) === key)
+  if (index < 0) throw new Error('This workout was deleted on another device.')
+  const current = state.workouts[index]
+  const record = clone(version)
+  if (current.id != null) record.id = current.id
+  else delete record.id
+  if (Array.isArray(current.media)) record.media = clone(current.media)
+  else delete record.media
+  record.d = current.d
+  record.start = current.start
+  record.end = current.end
+  record.vol = workoutVolume(record)
+  stampWorkout(record, now)
+  state.workouts[index] = record
+  const touched = [...new Set([...list(current.entries), ...record.entries].map(e => e?.id).filter(id => id != null))]
+  state.workouts = rebuildPrHistory(state.workouts, touched, record)
+  const saved = state.workouts.find(w => keyOf(w) === key)
+  lowerKeptWeights(state, touched, current, saved)
+  return saved
+}
+
 // The record Save would write for this draft over `current`, before its volume and stamp.
 function draftRecord(active, current, key) {
   const updated = buildCompletedWorkout(active, {

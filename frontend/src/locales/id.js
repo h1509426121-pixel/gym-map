@@ -6029,4 +6029,9 @@ export default {
   "Yours. Pick it in the app on your phone: Settings, Look & Home, App icon.": "Milikmu. Pilih di aplikasi di ponselmu: Pengaturan, Tampilan & Beranda, Ikon aplikasi.",
   "Yours. Settings, Look & Home, App icon.": "Milikmu. Pengaturan, Tampilan & Beranda, Ikon aplikasi.",
   "openGym has a little sister. Food, supplements and body weight, on your own server like openGym, no ads, nobody reading along. It is in private beta, and you are early.": "openGym punya adik perempuan. Makanan, suplemen, dan berat badan, di servermu sendiri seperti openGym, tanpa iklan dan tanpa ada yang mengintip. Masih beta privat, dan kamu datang lebih awal.",
+  "Earlier versions of this workout": "Versi sebelumnya dari latihan ini",
+  "Kept on this device only. Restoring one puts it back as this workout, and the version it replaces is kept too.": "Hanya disimpan di perangkat ini. Memulihkan salah satunya menjadikannya latihan ini lagi, dan versi yang digantikan juga disimpan.",
+  "No earlier version of this workout is kept yet.": "Belum ada versi sebelumnya dari latihan ini yang disimpan.",
+  "Restore this version": "Pulihkan versi ini",
+  "Earlier version restored": "Versi sebelumnya dipulihkan",
 };

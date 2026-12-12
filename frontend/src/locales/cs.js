@@ -6030,4 +6030,9 @@ export default {
   "Yours. Pick it in the app on your phone: Settings, Look & Home, App icon.": "Je tvoje. Vyber si ji v aplikaci v telefonu: Nastavení, Vzhled a obrazovka Domů, Ikona aplikace.",
   "Yours. Settings, Look & Home, App icon.": "Je tvoje. Nastavení, Vzhled a obrazovka Domů, Ikona aplikace.",
   "openGym has a little sister. Food, supplements and body weight, on your own server like openGym, no ads, nobody reading along. It is in private beta, and you are early.": "openGym má mladší sestru. Jídlo, doplňky a tělesná váha, na tvém vlastním serveru jako openGym, bez reklam a bez šmírování. Je v soukromé betě a ty jsi tu brzy.",
+  "Earlier versions of this workout": "Dřívější verze tohoto tréninku",
+  "Kept on this device only. Restoring one puts it back as this workout, and the version it replaces is kept too.": "Ukládají se pouze na tomto zařízení. Obnovená verze se znovu stane tímto tréninkem a nahrazená verze zůstane také.",
+  "No earlier version of this workout is kept yet.": "Zatím není uložena žádná dřívější verze tohoto tréninku.",
+  "Restore this version": "Obnovit tuto verzi",
+  "Earlier version restored": "Dřívější verze obnovena",
 }

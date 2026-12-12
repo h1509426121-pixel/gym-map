@@ -136,6 +136,9 @@ import { recoveryDays, recoveryOn } from './lib/recovery-sessions.js'
 import { recoverySheet, RecoveryRow } from './components/RecoverySheet.jsx'
 import { activityDays, activitiesOn, mergeImportedActivities } from './lib/activities.js'
 import { activitySheet, ActivityRow } from './components/ActivitySheet.jsx'
+import { correctionSheet } from './components/CorrectionSheet.jsx'
+import { correctionsOf } from './lib/easy-corrections.js'
+import { workoutKey } from './lib/session-edit.js'
 import { StreakSummary, StreakLegend, WeekMark, WeekNote } from './components/StreakCalendar.jsx'
 import { copyText } from './lib/clipboard.js'
 import { queueRemaining, pinState } from './lib/queue.js'
@@ -3885,6 +3888,8 @@ function WorkoutDetail({ w, close, again }) {
           { icon: 'calendar', label: t('Change date & time'), onClick: () => workoutDateSheet(w, close) },
           { icon: 'stopwatch', label: t('Change duration'), onClick: () => workoutDurationSheet(w, close) },
           { icon: 'plus', label: t('Save as routine'), onClick: saveAsRoutine },
+          // 只在这条训练确实留过更正版时出现（原始记录保护）。
+          correctionsOf(workoutKey(w)).length > 0 && { icon: 'history', label: t('Earlier versions of this workout'), onClick: () => correctionSheet({ w }) },
         ] },
         { title: t('Share'), items: [
           { icon: 'person', label: t('Share with a friend'), sub: t('As a routine they can do too'), onClick: shareWithFriend },

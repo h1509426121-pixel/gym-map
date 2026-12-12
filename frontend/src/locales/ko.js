@@ -6064,4 +6064,9 @@ export default {
   "Yours. Pick it in the app on your phone: Settings, Look & Home, App icon.": "당신의 것이에요. 휴대폰 앱에서 고르세요: 설정, 화면과 홈, 앱 아이콘.",
   "Yours. Settings, Look & Home, App icon.": "당신의 것이에요. 설정, 화면과 홈, 앱 아이콘.",
   "openGym has a little sister. Food, supplements and body weight, on your own server like openGym, no ads, nobody reading along. It is in private beta, and you are early.": "openGym에 여동생이 생겼어요. 식단, 보충제, 체중을 openGym처럼 내 서버에서, 광고도 엿보는 사람도 없이. 지금은 비공개 베타이고, 당신은 남들보다 빨라요.",
+  "Earlier versions of this workout": "이 운동의 이전 버전",
+  "Kept on this device only. Restoring one puts it back as this workout, and the version it replaces is kept too.": "이 기기에만 보관됩니다. 복원하면 이 운동으로 돌아가고, 대체된 버전도 함께 남습니다.",
+  "No earlier version of this workout is kept yet.": "이 운동에는 아직 보관된 이전 버전이 없습니다.",
+  "Restore this version": "이 버전 복원",
+  "Earlier version restored": "이전 버전을 복원했습니다",
 }
