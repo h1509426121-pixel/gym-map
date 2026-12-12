@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { recentWorkouts, trainingOverview } from '../lib/easy-summary.js'
 import { yearActivity, strengthTrends, personalBests, muscleVolume } from '../lib/easy-analytics.js'
-import { recentSummary, progressHighlights, todayHealth, dataStatus, weekPlan } from '../lib/easy-surface.js'
+import { recentSummary, progressHighlights, todayHealth, dataStatus, weekPlan, activitySummary } from '../lib/easy-surface.js'
 import { xiaomiSummary } from '../lib/easy-xiaomi.js'
 import { healthLine } from '../lib/easy-health.js'
 import { recoverableOf } from '../lib/easy-recover.js'
@@ -11,11 +11,12 @@ import { syncNowWithToast } from '../components/ServerSync.jsx'
 import { getEasyAccount } from '../lib/easy-account-singleton.js'
 import EasySettingsLink from '../components/EasySettingsLink.jsx'
 import { exOr } from '../lib/exercises.js'
-import { exerciseNameClass, exerciseNameFor } from '../lib/i18n.js'
+import { exerciseNameClass, exerciseNameFor, t } from '../lib/i18n.js'
 import { lastBW, workoutDay } from '../lib/history.js'
 import { todayISO } from '../lib/format.js'
 import { workoutDetailSheet, exerciseHistorySheet, calendarSheet, dayOverrideSheet } from '../sheets.jsx'
 import Heatmap from '../components/Heatmap.jsx'
+import { distText, activitySheet } from '../components/ActivitySheet.jsx'
 
 // 数据 — Easy Pro 三个一级入口之一。
 //
@@ -75,6 +76,7 @@ export default function EasyData() {
   const health = useMemo(() => todayHealth(S, { today }), [S, today])
   const status = useMemo(() => dataStatus(S), [S])
   const week = useMemo(() => weekPlan(S, { today }), [S, today])
+  const acts = useMemo(() => activitySummary(S, { days: 30, today }), [S, today])
   const year = useMemo(() => yearActivity(S, today), [S, today])
   const trends = useMemo(() => strengthTrends(S, { limit: 3, today }), [S, today])
   const bests = useMemo(() => personalBests(S, { limit: 5, today }), [S, today])
@@ -342,6 +344,35 @@ export default function EasyData() {
           <p className="ep-note">占比偏高：{muscles.high.map(id => muscles.rows.find(r => r.id === id)?.name).join('、')}；偏低：{muscles.low.map(id => muscles.rows.find(r => r.id === id)?.name).join('、') || '无'}</p>
         )}
         <p className="ep-note">只统计已完成的正式组；肌群按动作的主要与辅助肌群折算。</p>
+      </section>
+
+      <section className="ep-card" aria-label="其它运动">
+        <h2 className="ep-card-title">其它运动（近 {acts.window} 天）</h2>
+        {acts.sessions ? (
+          <>
+            <div className="ep-tiles">
+              <div className="ep-tile"><strong>{acts.sessions}</strong><span>次数</span></div>
+              <div className="ep-tile"><strong>{acts.days}</strong><span>天数</span></div>
+              <div className="ep-tile"><strong>{hm(acts.minutes)}</strong><span>总时长</span></div>
+            </div>
+            <ul className="ep-list-reset">
+              {acts.rows.map(r => (
+                <li key={r.sport}>
+                  <div className="ep-row ep-row-static">
+                    <span className="ep-row-label">{t(r.label)}</span>
+                    <span className="ep-row-value">{r.sessions} 次 · {hm(r.minutes)}{r.km ? ` · ${distText(S, r.km)}` : ''}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <p className="ep-note">在历史里逐天登记的其它运动；它会进入恢复估算，但不增加训练组数。{acts.lastDate ? `最近一次 ${cnDate(acts.lastDate)}：${t(acts.lastSport)}` : ''}</p>
+          </>
+        ) : (
+          <p className="ep-note">近 {acts.window} 天还没有登记其它运动。跑步、骑行、球类、瑜伽都可以记在这里。</p>
+        )}
+        <div className="ep-actions">
+          <button type="button" className="ep-btn" onClick={() => activitySheet({ day: today })}>记录其它运动</button>
+        </div>
       </section>
 
       <section className="ep-card" aria-label="最近进步">
