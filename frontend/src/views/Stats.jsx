@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { scrollToTop } from '../lib/scroll-top.js'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
+import { openedFromData } from '../lib/nav.js'
 import { useStore } from '../store/useStore.js'
 import { countedS } from '../lib/counted-log.js'
 import { dayPhotosOf, serverTakesDayPhotos } from '../lib/day-photos.js'
@@ -587,8 +588,7 @@ export function StatsIndex({ sections }) {
 
 export default function Stats() {
   const nav = useNavigate()
-  const loc = useLocation()
-  const fromData = new URLSearchParams(loc.search).get('from') === 'data'
+  const fromData = openedFromData()
   const secondaryPath = path => fromData ? `${path}?from=data` : path
   // Exercises kept out of progression are kept out of the statistics too (lib/counted-log.js).
   // What only says you trained that day, the Activity heatmap by time and Recent workouts, reads

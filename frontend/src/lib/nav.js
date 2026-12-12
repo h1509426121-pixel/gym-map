@@ -4,6 +4,19 @@ export const setNav = fn => { _nav = fn }
 // `opts` goes to the router as is ({ replace: true }).
 export const nav = (to, opts) => (opts ? _nav(to, opts) : _nav(to))
 
+/**
+ * Whether a second-level Easy Pro screen was opened from 数据 (`?from=data`).
+ * Reads the HashRouter location directly so views remain renderable in isolation
+ * (several upstream tests mock only useNavigate) and so the source survives a
+ * hash-route query that is not part of window.location.search.
+ */
+export function openedFromData() {
+  if (typeof globalThis.location === 'undefined') return false
+  const hash = String(globalThis.location.hash || '')
+  const query = hash.includes('?') ? hash.slice(hash.indexOf('?') + 1) : String(globalThis.location.search || '')
+  return new URLSearchParams(query).get('from') === 'data'
+}
+
 // The route each history entry showed, by the router's index for it (App.jsx notes every one), so a
 // back button that walks history (Settings) can say where it goes: the edge swipe back shows that
 // page underneath while the finger moves (lib/edge-swipe-back.js).

@@ -1,10 +1,29 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest'
 import { decideBack, makeBackHandler, EXIT_WINDOW } from './back.js'
+import { openedFromData } from './nav.js'
 
 // Back on Android has to serve three layers with one event: the sheet stack on top, the
 // page history under it, and — because a registered listener stops the plugin from ever
 // finishing the activity itself — a deliberate way out of the app at the bottom.
+describe('openedFromData', () => {
+  it('reads the HashRouter query first and falls back to the ordinary search', () => {
+    const oldHash = window.location.hash
+    const oldSearch = window.location.search
+    try {
+      window.location.hash = '#/history?from=data'
+      expect(openedFromData()).toBe(true)
+      window.location.hash = '#/history'
+      expect(openedFromData()).toBe(false)
+      window.history.replaceState(null, '', '/history?from=data')
+      expect(openedFromData()).toBe(true)
+    } finally {
+      window.history.replaceState(null, '', oldSearch || '/')
+      window.location.hash = oldHash
+    }
+  })
+})
+
 describe('decideBack', () => {
   it('dismisses the top sheet before touching history', () => {
     expect(decideBack({ top: { id: 's1' }, canGoBack: true, exitArmed: false })).toBe('sheet')

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
+import { openedFromData } from '../lib/nav.js'
 import { useStore } from '../store/useStore.js'
 import { t, tn } from '../lib/i18n.js'
 import { WorkoutRow, DayNoteRow, workoutDetailSheet, logPastWorkoutSheet } from '../sheets.jsx'
@@ -34,8 +35,7 @@ let grownTo = HISTORY_PAGE
 
 export default function History() {
   const nav = useNavigate()
-  const loc = useLocation()
-  const fromData = new URLSearchParams(loc.search).get('from') === 'data'
+  const fromData = openedFromData()
   const S = useStore(s => s.S)
   const rows = historyRows(S)
   const [shown, setShown] = useState(() => Math.max(HISTORY_PAGE, grownTo))
