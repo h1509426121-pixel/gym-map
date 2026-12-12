@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { recentWorkouts, trainingOverview } from '../lib/easy-summary.js'
-import { yearActivity, strengthTrends, personalBests, muscleVolume } from '../lib/easy-analytics.js'
+import { yearActivity, strengthTrends, personalBests, muscleVolume, muscleBalance } from '../lib/easy-analytics.js'
 import { recentSummary, progressHighlights, todayHealth, dataStatus, weekPlan, activitySummary } from '../lib/easy-surface.js'
 import { xiaomiSummary } from '../lib/easy-xiaomi.js'
 import { healthLine } from '../lib/easy-health.js'
@@ -90,6 +90,8 @@ export default function EasyData() {
   const byId = useMemo(() => new Map((S.workouts || []).map(w => [w.id, w])), [S.workouts])
   const maxSets = Math.max(1, ...muscles.rows.map(r => r.sets))
   const trained = muscles.rows.filter(r => r.sets > 0)
+  const balance = muscleBalance(muscles)
+  const muscleName = id => muscles.rows.find(r => r.id === id)?.name
 
   // 数据在这台设备上、而且用户知道它可信：没有记录就直说没有，不摆一排 0。
   const owned = status.sessions > 0
@@ -338,10 +340,20 @@ export default function EasyData() {
           <p className="ep-note">近 {muscles.days} 天还没有已完成的正式组。</p>
         )}
         {muscles.neglected.length > 0 && (
-          <p className="ep-note">上个周期练过、这个周期没练：{muscles.neglected.map(id => muscles.rows.find(r => r.id === id)?.name).join('、')}</p>
+          <p className="ep-note">上个周期练过、这个周期没练：{muscles.neglected.map(muscleName).join('、')}</p>
         )}
-        {muscles.high.length > 0 && (
-          <p className="ep-note">占比偏高：{muscles.high.map(id => muscles.rows.find(r => r.id === id)?.name).join('、')}；偏低：{muscles.low.map(id => muscles.rows.find(r => r.id === id)?.name).join('、') || '无'}</p>
+        {(muscles.high.length > 0 || muscles.low.length > 0) && (
+          <p className="ep-note">
+            {muscles.high.length > 0 ? `占比偏高：${muscles.high.map(muscleName).join('、')}` : ''}
+            {muscles.high.length > 0 && muscles.low.length > 0 ? '；' : ''}
+            {muscles.low.length > 0 ? `占比偏低：${muscles.low.map(muscleName).join('、')}` : ''}
+          </p>
+        )}
+        {balance.kind === 'even' && (
+          <p className="ep-note">练到的 {balance.trained} 个肌群占比都在 5%–35% 之间，没有明显偏科。</p>
+        )}
+        {balance.kind === 'thin' && trained.length > 0 && (
+          <p className="ep-note">近 {muscles.days} 天完成的组数还不够（不到 10 组），暂不判断是否均衡。</p>
         )}
         <p className="ep-note">只统计已完成的正式组；肌群按动作的主要与辅助肌群折算。</p>
       </section>
