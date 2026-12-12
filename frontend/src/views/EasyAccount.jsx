@@ -130,7 +130,7 @@ export default function EasyAccount() {
             <div className="ep-row-actions">
               <button type="submit" className="ep-btn ep-btn-primary" disabled={!!busy}>{busy === mode ? '处理中…' : mode === 'login' ? '登录' : '注册并登录'}</button>
               <button type="button" className="ep-btn" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setMsg(null) }}>
-                {mode === 'login' ? '没有账户？注册' : '已有账户？登录'}
+                {mode === 'login' ? '注册新账户' : '已有账户'}
               </button>
             </div>
           </form>
