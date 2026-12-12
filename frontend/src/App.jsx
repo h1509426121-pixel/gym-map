@@ -127,6 +127,8 @@ const Recovery = lazyView(() => import('./views/Recovery.jsx'))
 // progress / body / history). Everything else they link to stays a second-level page.
 const EasyTraining = lazyView(() => import('./views/EasyTraining.jsx'))
 const EasyData = lazyView(() => import('./views/EasyData.jsx'))
+// The venue map: a second-level page under 训练 (器械地图), fetched when it is opened.
+const EasyGymMap = lazyView(() => import('./views/EasyGymMap.jsx'))
 // The app tour's overlay (components/Tour.jsx): fetched when it opens, never before.
 const loadTour = () => import('./components/Tour.jsx')
 const Tour = lazy(loadTour)
@@ -420,6 +422,7 @@ function Shell() {
       <Route path="/home" element={<Home />} />
       <Route path="/recovery" element={<Recovery />} />
       <Route path="/training" element={<EasyTraining />} />
+      <Route path="/gym-map" element={<EasyGymMap />} />
       <Route path="/data" element={<EasyData />} />
       {/* A module switched off (Settings → Modules, lib/modules.js) takes its screens with it: the
           route falls through to the catch-all redirect below. The data stays where it is. */}

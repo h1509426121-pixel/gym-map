@@ -15,7 +15,7 @@ import { retapTab } from '../lib/scroll-top.js'
 
 const TABS = [
   { key: 'recovery', label: '恢复', path: '/recovery', match: ['recovery'] },
-  { key: 'training', label: '训练', path: '/training', match: ['training', 'home', 'plan', 'workout', 'library', 'muscles'] },
+  { key: 'training', label: '训练', path: '/training', match: ['training', 'home', 'plan', 'workout', 'library', 'muscles', 'gym-map'] },
   { key: 'data', label: '数据', path: '/data', match: ['data', 'stats', 'history', 'measurements', 'structural-balance', 'tools', 'progress-photos', 'journal'] },
 ]
 

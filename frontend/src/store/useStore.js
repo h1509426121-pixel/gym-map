@@ -166,6 +166,10 @@ export const DEF = {
   // gym's copy, and `invGym` (absent until there is a profile) names the gym that copy belongs to.
   // How the two are kept in step, and why: lib/gym-inventory.js.
   equipProfiles: [], activeEquipId: null, equipFilterOn: false,
+  // Easy Pro venue maps (lib/easy-gymmap.js): { [mapId]: { v, name, basemap, items, _ts } }, one
+  // entry per venue, each merged as a whole (lib/sync-merge.js STAMPED_MAPS). Item ids are the
+  // venue's own and never change; the basemap is stored sanitized (SVG) or as a data URL (image).
+  gymMaps: {},
   // Standing per-exercise notes, keyed by exercise id: the gym-specific facts that are true
   // every time you do the movement ("seat 4, pin 7"). Distinct from a routine's `note`, which
   // belongs to one exercise in one plan, and from a session note, which belongs to one day.

@@ -11,6 +11,7 @@ import { setLabel } from '../lib/history.js'
 import { isWarmupRow } from '../lib/workout-model.js'
 import { speedUnitOf } from '../lib/speed.js'
 import { todayISO } from '../lib/format.js'
+import { mapsOf } from '../lib/easy-gymmap.js'
 import MiniBodyMap from '../components/MiniBodyMap.jsx'
 
 // 训练 — Easy Pro 三个一级入口之一。
@@ -47,6 +48,10 @@ export default function EasyTraining() {
   const speedUnit = speedUnitOf(S)
   const pending = sessions.filter(s => !s.done)
   const hasRoutines = (S.routines || []).length > 0
+  // 场馆地图（lib/easy-gymmap.js）：哪些动作在某个场馆有对应器械，以及一共几台器械。
+  const venues = useMemo(() => mapsOf(S), [S.gymMaps]) // eslint-disable-line react-hooks/exhaustive-deps
+  const mappedEx = useMemo(() => new Set(venues.flatMap(v => (v.map.items || []).flatMap(i => i.exIds || []))), [venues])
+  const itemCount = useMemo(() => venues.reduce((n, v) => n + (v.map.items || []).length, 0), [venues])
 
   const summary = running
     ? '训练进行中'
@@ -135,7 +140,12 @@ export default function EasyTraining() {
                 <li key={e.id + ':' + i}>
                   <div className="ep-row ep-row-static">
                     <span className={'ep-row-label ' + exerciseNameClass(ex)}>{exerciseNameFor(ex)}</span>
-                    <span className="ep-row-value">{setsLine(e, speedUnit)}</span>
+                    <span className="ep-row-actions-inline">
+                      <span className="ep-row-value">{setsLine(e, speedUnit)}</span>
+                      {mappedEx.has(e.id) && (
+                        <button type="button" className="ep-link" onClick={() => nav('/gym-map?ex=' + encodeURIComponent(e.id))}>器械</button>
+                      )}
+                    </span>
                   </div>
                 </li>
               )
@@ -157,6 +167,12 @@ export default function EasyTraining() {
             <button type="button" className="ep-row" onClick={() => nav('/library')}>
               <span className="ep-row-label">动作库</span>
               <span className="ep-row-value">按肌群与器械筛选</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" className="ep-row" onClick={() => nav('/gym-map')}>
+              <span className="ep-row-label">器械地图</span>
+              <span className="ep-row-value">{itemCount ? `${venues.length} 个场馆 · ${itemCount} 台器械` : '导入场馆平面图'}</span>
             </button>
           </li>
         </ul>

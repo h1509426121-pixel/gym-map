@@ -143,3 +143,56 @@
 /* First screen: Easy Pro's own name, with the base it is built on stated underneath. */
 .ep-brand { margin: 0 0 4px; font-family: var(--ep-font); font-size: 30px; line-height: 36px; font-weight: 700; letter-spacing: -0.01em; color: var(--ep-ink); }
 .ep-brand-note { margin: 0 0 18px; font-family: var(--ep-font); font-size: 12px; line-height: 16px; color: var(--ep-ink-2); }
+
+/* Second-level pages: one back line, then the page title. */
+.ep-back {
+  display: inline-flex; align-items: center; min-height: var(--ep-tap); padding: 0 6px 0 0;
+  background: transparent; border: 0; color: var(--ep-accent); font: inherit; font-size: 16px;
+}
+.ep-back:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; border-radius: 8px; }
+
+/* Inputs: 16px so a phone never zooms on focus, 44px tall like every other target. */
+.ep-input {
+  width: 100%; min-height: var(--ep-tap); padding: 10px 12px;
+  background: var(--ep-bg); border: 1px solid var(--ep-sep); border-radius: 12px;
+  color: var(--ep-ink); font: inherit; font-size: 16px;
+}
+.ep-input:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 1px; }
+.ep-field { display: grid; gap: 6px; margin: 0 0 12px; color: var(--ep-ink-2); font-size: 13px; line-height: 18px; }
+.ep-field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ep-link { min-height: var(--ep-tap); padding: 0 8px; background: transparent; border: 0; color: var(--ep-accent); font: inherit; font-size: 15px; }
+.ep-link:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; border-radius: 8px; }
+.ep-row-actions-inline { display: inline-flex; align-items: center; gap: 4px; }
+.ep-btn-danger { color: var(--ep-rest); }
+.ep-btn[disabled] { opacity: 0.45; }
+
+/* Filter chips: one row, wraps on a narrow screen, never a horizontal scroller to hunt through. */
+.ep-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.ep-chip {
+  min-height: var(--ep-tap); padding: 6px 14px;
+  background: var(--ep-bg); border: 1px solid var(--ep-sep); border-radius: 999px;
+  color: var(--ep-ink); font: inherit; font-size: 14px;
+}
+.ep-chip[data-on] { background: var(--ep-accent); border-color: var(--ep-accent); color: #fff; font-weight: 600; }
+.ep-chip:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; }
+
+/* Venue map: the plan scrolls inside its card, hotspots are drawn over the basemap. */
+.ep-gymmap-card { padding: 12px; }
+.ep-gymmap-scroll {
+  overflow: auto; max-height: 70vh; border-radius: 12px; background: var(--ep-bg);
+  -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+}
+.ep-gymmap-svg { display: block; height: auto; touch-action: pan-x pan-y; }
+.ep-gymmap-hot {
+  fill: color-mix(in srgb, var(--ep-accent) 8%, transparent);
+  stroke: color-mix(in srgb, var(--ep-accent) 55%, transparent);
+  stroke-width: 2; vector-effect: non-scaling-stroke; cursor: pointer;
+}
+.ep-gymmap-hot:hover { fill: color-mix(in srgb, var(--ep-accent) 16%, transparent); }
+.ep-gymmap-hot:focus-visible { outline: none; stroke: var(--ep-ink); stroke-width: 3; }
+.ep-gymmap-hot[data-hit] { fill: color-mix(in srgb, var(--ep-accent) 22%, transparent); stroke: var(--ep-accent); stroke-width: 3; }
+.ep-gymmap-hot[data-off] { fill: color-mix(in srgb, var(--ep-rest) 14%, transparent); stroke: var(--ep-rest); stroke-dasharray: 4 3; }
+.ep-gymmap-hot[data-drag] { fill: color-mix(in srgb, var(--ep-accent) 30%, transparent); }
+.ep-gymmap-svg[data-editing] .ep-gymmap-hot { touch-action: none; }
+.ep-gymmap-zoom { display: flex; gap: 8px; margin-top: 10px; }
+.ep-gymmap-zoom .ep-btn { flex: 1; }
