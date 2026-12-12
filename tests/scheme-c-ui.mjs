@@ -672,9 +672,9 @@ try{
    await el('record-equipment').click();await el('journal-set-form').waitFor({state:'visible'});
    assert.equal(await el('journal-entry-heading').textContent(),'坐姿绳索划船');
    await leaveEntry(page);await switchView(page,'map');
-   // One movement on the station stays a direct action.
+   // One movement on the station stays a direct action, and the action still names what it records.
    await el('search').fill('器械提踵');await page.locator('#search-results button[data-equipment-id="eq-12"]').click();
-   assert.equal(await el('record-equipment').textContent(),'记录训练');assert.equal(await el('record-equipment').isEnabled(),true);
+   assert.equal(await el('record-equipment').textContent(),'记录「器械提踵」');assert.equal(await el('record-equipment').isEnabled(),true);
    // Locating a recorded point from history keeps the movement whose records are on screen.
    await page.evaluate(()=>{
     const key='gym-map-training-v1',d=JSON.parse(localStorage.getItem(key));

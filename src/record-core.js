@@ -301,9 +301,13 @@
   // any other owner, unknown logical names and credential-bearing keys are refused.
   // Device-level preferences are the only non-account keys an account backup may carry.
   const DEVICE_PREFERENCE_KEYS=new Set(['easy-pro-theme','easy-pro-haptic','easy-pro-delight']);
-  function collectDeviceBackup(storage,appVersion,owner=null){
+  function collectDeviceBackup(storage,appVersion,owner=null,opts={}){
     const allowed=new Set(storageRegistry.backupKeys),values={};
     const scopeOwner=validOwner(owner),prefix=scopeOwner?ACCOUNT_SCOPE_PREFIX+scopeOwner+':':null;
+    // An account transition is in flight (src/account-scope.js `locked`): the legacy shared keys
+    // belong to no verified owner, so they must not leave the device as if they were this
+    // person's backup. Only device preferences are exported, and the file says what it is.
+    const locked=Boolean(opts&&opts.locked)&&!scopeOwner;
     for(let i=0;i<storage.length;i++){
       const k=storage.key(i);
       if(!k)continue;
@@ -317,12 +321,16 @@
         values[k]=storage.getItem(k);
         continue;
       }
+      if(locked){if(DEVICE_PREFERENCE_KEYS.has(k))values[k]=storage.getItem(k);continue;}
       // Feature off: unchanged legacy behaviour.
       if(allowed.has(k)||k.startsWith(storageRegistry.healthPrefix)){if(!CREDENTIAL_KEY.test(k))values[k]=storage.getItem(k);}
     }
-    return JSON.stringify({format:'easy-pro-device-backup',version:1,appVersion,owner:scopeOwner,createdAt:new Date().toISOString(),values},null,2);
+    return JSON.stringify({format:'easy-pro-device-backup',version:1,appVersion,owner:scopeOwner,locked:locked?true:undefined,createdAt:new Date().toISOString(),values},null,2);
   }
-  function planDeviceRestore(text,getLocal,owner=null){
+  function planDeviceRestore(text,getLocal,owner=null,opts={}){
+    // A locked account phase must not write anything: a restore here would land in the legacy
+    // shared keys, which is exactly what that phase forbids.
+    if(opts&&opts.locked)throw Error('账户状态未确认，暂不能恢复；请登录账户或切换到本机模式后重试。');
     const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v),own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
     const safeKey=k=>typeof k==='string'&&k.length<=300&&!['__proto__','constructor','prototype'].includes(k);
     const readJson=k=>{const raw=getLocal(k);return raw===null||raw===undefined?null:JSON.parse(raw);};
