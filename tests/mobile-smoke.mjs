@@ -69,6 +69,31 @@ try{
   assert.equal(await settingsOverlap(),false,section);
   await el('easy-settings-back').click();
  }
+ // 我的资料：头像与名字可以改，并且只保存在这台设备。
+ await el('easy-profile-open').click();
+ await el('easy-settings-page-profile').waitFor({state:'visible'});
+ assert.equal(await el('easy-profile-name-input').inputValue(),'测试甲','the card starts from the current person name');
+ await el('easy-profile-name-input').fill('   ');
+ await el('easy-profile-save').click();
+ assert.equal(await el('easy-profile-error').isVisible(),true,'an empty name is refused');
+ assert.equal(await el('easy-settings-page-profile').isVisible(),true,'a refused save stays on the page');
+ await el('easy-profile-name-input').fill('阿腾阿');
+ await el('easy-profile-file').setInputFiles({name:'avatar.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==','base64')});
+ await page.waitForFunction(()=>Boolean(document.querySelector('#easy-profile-preview img')));
+ await el('easy-profile-save').click();
+ await el('easy-settings-home').waitFor({state:'visible'});
+ assert.equal(await el('easy-profile-name').textContent(),'阿腾阿');
+ assert.equal(await el('easy-profile-avatar').locator('img').count(),1,'the saved avatar is shown on the card');
+ await page.reload();
+ await openSettings(page);
+ assert.equal(await el('easy-profile-name').textContent(),'阿腾阿','the name survives a reload');
+ assert.equal(await el('easy-profile-avatar').locator('img').count(),1,'the avatar survives a reload');
+ await el('easy-profile-open').click();
+ await el('easy-profile-avatar-reset').click();
+ await el('easy-profile-save').click();
+ await el('easy-settings-home').waitFor({state:'visible'});
+ assert.equal(await el('easy-profile-avatar').locator('img').count(),0,'the default avatar is restored');
+ assert.equal(await el('easy-profile-avatar').textContent(),'阿');
  await el('easy-close-settings').click();
  assert.equal(await el('journal-sync').count(),1);
  assert.equal(await el('easy-sync-summary').isVisible(),(await el('easy-sync-summary').getAttribute('data-quiet'))!=='true');
