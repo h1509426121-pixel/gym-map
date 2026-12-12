@@ -101,6 +101,12 @@ function mountAccountModeSwitch(host,gate){
   row.insertAdjacentHTML('beforeend','<span class="ep-row-chevron">'+((window.EasyIcons?.markup('chevron-right','detail'))??'')+'</span>');
   const status=el('p',{className:'ep-account-status journal-history-meta'});status.setAttribute('role','status');status.hidden=true;
   list.append(row);card.append(list,status);host.append(card);
+  // 已登录时这一行不出现：它只是把账户功能关掉，并不会退出账户会话，留在这里会让人
+  // 以为点一下就退出了。已登录的账户操作只有「退出登录」和「切换账户」。
+  const syncVisibility=()=>{row.hidden=Boolean(window.EasyAccountScope?.account);};
+  window.addEventListener('easy-account-access-change',syncVisibility);
+  window.EasyAccountScope?.onChange?.(syncVisibility);
+  syncVisibility();
   row.addEventListener('click',()=>{
     if(!window.EasyInteraction?.confirm)return;
     void window.EasyInteraction.confirm(gate?'停用后本机记录保持不变，但不再提供登录、云同步与账户隔离。确定停用账户功能？':'启用账户功能后需要登录账户或选择在本机使用。确定启用？').then(ok=>{
@@ -465,6 +471,14 @@ function start(){
       if(loginDialog.open)loginDialog.close();
     }catch(error){
       setFormBusy(false);
+      // 切换失败后原账户会话按安全设计已经退出。继续留在「切换账户」模式只会让下一次
+      // 提交反复提示「请先登录账户」：回到普通登录，让用户直接登录目标账户。
+      if(target&&(error?.code==='NOT_AUTHENTICATED'||session.state==='anonymous')){
+        switching=false;
+        say('切换失败：原账户已退出登录。请重新输入目标账户完成登录。',true);
+        render();
+        return;
+      }
       // Keep the phone number so a retry is one change away.
       say(friendly(error),true);
       render();

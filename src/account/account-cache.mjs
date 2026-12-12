@@ -337,6 +337,8 @@ export function createAccountCache({owner,storage,transport,locks=globalThis.nav
       }
       record.resolution={choice,at:now,note};
       if(result_item_id)record.resolution.result_item_id=result_item_id;
+      // 记下当时被解决的那个本地版本：解决之后对同一条记录的新编辑必须能重新入队（见 stage）。
+      record.resolution.journal_version=op?.journal_version??null;
       if(choice==='keep_both'&&!result_item_id)record.resolution.archived=true;
       if(choice!=='retain')record.status='resolved';
       record.updated_at=now;
@@ -368,15 +370,23 @@ export function createAccountCache({owner,storage,transport,locks=globalThis.nav
       // same journal outbox entry must not re-arm it or overwrite its snapshot.
       if(existing?.conflicted)return {...snapshot(s),conflictPaused:true};
       // A resolved conflict owns this key. Re-staging the same local version under
-      // the original id would resurrect exactly what the user decided against.
+      // the original id would resurrect exactly what the user decided against —
+      // but only that exact version is held back. An edit made after the decision
+      // is a new intent and must be staged and pushed like any other change.
       const resolved=s.conflicts?.[k];
-      if(resolved?.status==='resolved'&&resolved.resolution?.choice!=='keep_local')
-        return {...snapshot(s),conflictResolved:resolved.resolution?.choice??'resolved'};
+      if(resolved?.status==='resolved'&&resolved.resolution?.choice!=='keep_local'){
+        const decided=resolved.resolution?.journal_version;
+        if(!journalVersion||decided===undefined||decided===null||decided===journalVersion)
+          return {...snapshot(s),conflictResolved:resolved.resolution?.choice??'resolved'};
+      }
       // A timed-out request may have committed on the server. Keep its exact
       // operation until the server acknowledges an idempotent retry; never
       // cancel an uncertain create or overwrite its original revision.
       if(existing?.attempted)throw fail('SYNC_PENDING_RETRY');
-      if(item.deleted&&!base&&!existing)throw fail('UNKNOWN_DELETE');
+      // 删除一条云端没有、缓存里也没有待同步版本的记录：最常见的原因是本机新建后又撤销
+      //（outbox 按 key 覆盖，只剩下这条删除）。这不再整批报错——调用方先继续传输其它无关
+      //记录，等 pull 核对过云端之后再决定：云端确实没有这条记录时删除是空操作，可以安全丢弃。
+      if(item.deleted&&!base&&!existing)return {...snapshot(s),unknownDelete:true};
       if(item.deleted&&!base&&existing){
         delete s.pending[k];rememberAcknowledgement(s,k,journalVersion,0);save(s);
         return {...snapshot(s),alreadyAcknowledged:true};

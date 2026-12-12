@@ -65,7 +65,7 @@
           <form id="health-sleep-form" hidden class="health-fields"><label>入睡<input id="health-bed" type="time" required></label><label>起床<input id="health-wake" type="time" required></label><label>夜间清醒（分钟）<input id="health-awake" type="number" min="0" max="600" step="1" value="0" required></label><button type="submit" class="journal-primary">计算并保存</button></form>
           </details><p class="journal-history-meta" id="health-sleep-details"></p></details>
         <section class="journal-card health-card health-more">
-          <details id="health-manual-details"><summary>补记营养</summary><p class="journal-history-meta">与餐食分开累计，仅补充未逐餐记录的营养总量。</p><form id="health-log" class="health-fields">
+          <details id="health-manual-details"><summary>补记营养</summary><p class="journal-history-meta">这里填写的是当天总量（已包含上面记录的餐食），不是额外补充量；留空的项只累计已记录的餐食。</p><p id="health-manual-meals" class="journal-history-meta"></p><form id="health-log" class="health-fields">
             ${metrics.map(([id,label,unit,max,step]) => (id==='trainingMinutes'?'<label hidden style="display:none">':'<label>')+label+'（'+unit+'）<input id="health-log-'+id+'" type="number" min="0" max="'+max+'" step="'+step+'" inputmode="decimal" placeholder="未记录"><span class="health-field-target" id="health-target-'+id+'"></span></label>').join('')}
             <button class="journal-primary health-wide" type="submit">保存当天记录</button>
           </form>
@@ -236,6 +236,13 @@
         if(focusMetric)summary.querySelector('[data-metric="'+focusMetric+'"]')?.focus({preventScroll:true});
         }
         for(const [id,,unit] of metrics){const r=rangeFor(id,target);el('target-'+id).textContent=r&&r.every(safe)?'参考 '+(r[0]===r[1]?fmt(r[0]):fmt(r[0])+'–'+fmt(r[1]))+' '+unit:'';}
+        // 「补记营养」填的是当天总量：把已记录的餐食合计写在表单上方，避免重复记账或误以为总量被覆盖。
+        const mealLine=el('manual-meals');
+        if(mealLine){
+          const list=meals(),projection=GymRecordCore.mealProjection(list);
+          const parts=macros.map(([id,label,unit])=>projection[id]?.known>0?label+' '+fmt(projection[id].known)+' '+unit:null).filter(Boolean);
+          mealLine.textContent=list.length?('已记录餐食合计：'+parts.join(' · ')+'。这里填的总量不能低于它。'):'还没有记录餐食。';
+        }
         const d=healthDate||localDate(),plan=GymPlans.resolveDayPlan(planProfile(active),customDaysFor(active),d),sets=data.sets.filter(x=>x.profileId===active&&x.day===d),sports=data.sports.filter(x=>x.profileId===active&&x.day===d);
         el('activity-today').hidden=true;el('activity-today').textContent=(d===localDate()?'今日计划：':'按当前周计划参考：')+plan.title+' · '+(sets.length?'已登记 '+sets.length+' 组':'还没登记训练')+' · '+(safe(v.steps)?fmt(v.steps)+' 步':'步数没记')+(sports.length?' · '+sports.map(x=>x.sportName).join('、'):'');
         const pg=el('water-progress');pg.hidden=!target||!safe(v.water);pg.max=target?.water||100;pg.value=Math.min(v.water||0,pg.max);
