@@ -19,10 +19,11 @@ test('normalize 11-digit account numbers and reject other identifiers',()=>{
   assert.equal(normalizePhone('13800138000'),'13800138000');
   for(const p of ['123','+8613800138000','+1 5551234567','13800138000a',''])assert.throws(()=>normalizePhone(p));
 });
-test('new password length policy and no accidental trimming',()=>{
+test('password accepts any non-empty length and does not trim it',()=>{
   assert.equal(validateNewPassword(' a long password '),' a long password ');
-  assert.throws(()=>validateNewPassword('short'));
-  assert.throws(()=>validateNewPassword('密'.repeat(25)));
+  assert.equal(validateNewPassword('a'),'a');
+  assert.equal(validateNewPassword('密'.repeat(100)),'密'.repeat(100));
+  assert.throws(()=>validateNewPassword(''));
 });
 test('password login maps the account number server-side, then uses native auth; no SMS or automatic signup',async()=>{
   const {service,calls}=fixture();
