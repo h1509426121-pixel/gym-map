@@ -4,6 +4,7 @@ import { useStore } from '../store/useStore.js'
 import { daySessionsStatus, nextSessionIds } from '../lib/day-sessions.js'
 import { buildCombinedEntries, deriveSessionName } from '../lib/session-merge.js'
 import { startOrPreview, startPickerSheet } from '../components/StartSheets.jsx'
+import EasySettingsLink from '../components/EasySettingsLink.jsx'
 import { startFlow, starterPlanSheet, workoutDetailSheet } from '../sheets.jsx'
 import { exOr } from '../lib/exercises.js'
 import { exerciseNameClass, exerciseNameFor } from '../lib/i18n.js'
@@ -59,9 +60,12 @@ export default function EasyTraining() {
 
   return (
     <div className="ep-page ep-training">
-      <header className="ep-page-head">
-        <h1 className="ep-page-title">训练</h1>
-        <p className="ep-page-summary">{cnDate(today)} · {cnWeekday(today)} · {summary}</p>
+      <header className="ep-page-head ep-page-head-row">
+        <div>
+          <h1 className="ep-page-title">训练</h1>
+          <p className="ep-page-summary">{cnDate(today)} · {cnWeekday(today)} · {summary}</p>
+        </div>
+        <EasySettingsLink />
       </header>
 
       {running && (

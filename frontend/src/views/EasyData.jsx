@@ -4,6 +4,7 @@ import { useStore } from '../store/useStore.js'
 import { recentLifts, recentWorkouts, trainingOverview } from '../lib/easy-summary.js'
 import { yearActivity, strengthTrends, personalBests, muscleVolume } from '../lib/easy-analytics.js'
 import { listTrash } from '../lib/easy-trash.js'
+import EasySettingsLink from '../components/EasySettingsLink.jsx'
 import { exOr } from '../lib/exercises.js'
 import { exerciseNameClass, exerciseNameFor } from '../lib/i18n.js'
 import { lastBW, workoutDay } from '../lib/history.js'
@@ -65,9 +66,12 @@ export default function EasyData() {
 
   return (
     <div className="ep-page ep-data">
-      <header className="ep-page-head">
-        <h1 className="ep-page-title">数据</h1>
-        <p className="ep-page-summary">{summary}</p>
+      <header className="ep-page-head ep-page-head-row">
+        <div>
+          <h1 className="ep-page-title">数据</h1>
+          <p className="ep-page-summary">{summary}</p>
+        </div>
+        <EasySettingsLink />
       </header>
 
       <section className="ep-card" aria-label="训练概览">
