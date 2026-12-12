@@ -75,6 +75,7 @@ import { importHevyData, parseHevyAccount, HevyApiError, HEVY_DEV_SETTINGS, merg
 import { aliasMatches, choiceOpts, combineNames, rememberPicks } from './lib/import-choices.js'
 import ImportChoices, { freshChoices, choicesChanged } from './components/ImportChoices.jsx'
 import { buildPlanBundle, buildProgrammeBundle, parsePlan, mergePlan } from './lib/plan-share.js'
+import { planPreview, replacePlan, restorePlanBackup } from './lib/easy-plan-import.js'
 import PrintPlanSheet from './components/PrintPlanSheet.jsx'
 import { printWorkout } from './lib/report-print.js'
 import { estimate1RM, best1RM, is1RMRecord, REP_CAP, formulaOf, FORMULA_NAMES } from './lib/onerm.js'
@@ -3409,17 +3410,37 @@ export function importPlanFile(f, onRead) {
 
 export const planImportSheet = bundle => ui().openSheet(close => <PlanImport bundle={bundle} close={close} />)
 
+// 导入训练计划（Easy Pro）：先看完整清单，再二选一 —— 新增到我的计划（上游 mergePlan，不动现有
+// 计划）或替换现有计划（lib/easy-plan-import.js replacePlan：先存快照、可撤销、同名计划沿用原编号）。
+// 两种方式都不写训练记录。
+const CN_DAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 function PlanImport({ bundle, close }) {
+  const st = useStore(s => s.S)
   const [schedule, setSchedule] = useState(false)
-  const apply = () => {
+  const preview = useMemo(() => planPreview(bundle, { nameOf: id => exerciseNameFor(exOr(id)) }), [bundle])
+  const mine = (st.routines || []).length
+  const add = () => {
     update(s => mergePlan(s, bundle, { schedule }))
     close()
     toast(tn('Added {0} routine to your plan', 'Added {0} routines to your plan', bundle.routineCount))
     nav('/plan')
   }
+  const replace = () => confirmSheet({
+    title: '替换现有计划？',
+    message: `现有的 ${mine} 个计划会被这份文件里的 ${preview.routines.length} 个计划替换；同名计划沿用原编号，进阶历史不断。训练记录不受影响，替换前会自动保存快照，可以撤销。`,
+    confirmText: '替换', danger: true,
+    onConfirm: () => {
+      let out = null
+      update(s => { out = replacePlan(s, bundle) })
+      close()
+      // ui().toast, not the local one-argument toast: this one carries the Undo action.
+      ui().toast(`已替换为「${preview.name || '导入的计划'}」`, { action: '撤销', onAction: () => update(s => { restorePlanBackup(s, out.backupId) }) })
+      nav('/plan')
+    },
+  })
   return <>
     <h3>{bundle.name ? t('Import “{0}”', bundle.name) : t('Import this plan')}</h3>
-    <div className="muted small" style={{ marginBottom: 14 }}>
+    <div className="muted small" style={{ marginBottom: 12 }}>
       {bundle.from ? t('From {0}', bundle.from) + ' · ' : ''}
       {routineCount(bundle.routineCount)}
       {' · ' + exCount(bundle.exerciseCount)}
@@ -3428,19 +3449,33 @@ function PlanImport({ bundle, close }) {
         : ''}
       {bundle.programmes?.length > 0 ? ' · ' + tn('{0} programme', '{0} programmes', bundle.programmes.length) : ''}
     </div>
-    <div className="dim small" style={{ marginBottom: 14, lineHeight: 1.4 }}>{t('These are added as new routines. Nothing you already have is touched.')}</div>
-    {bundle.dropped > 0 && <div className="small" style={{ color: 'var(--gold-ink)', marginBottom: 14, lineHeight: 1.4 }}>
-      {t(bundle.dropped === 1
-        ? '{0} exercise in the file isn’t in your library and was left out.'
-        : '{0} exercises in the file aren’t in your library and were left out.', bundle.dropped)}
-    </div>}
+    {/* 完整预览：逐计划、逐动作，先看清楚再决定 */}
+    {preview.routines.map(r => <section className="ep-card" key={r.id} aria-label={r.name}>
+      <h4 className="ep-card-title">{r.name}{r.days.length ? ` · ${r.days.map(d => CN_DAYS[d]).join('、')}` : ''}</h4>
+      <ul className="ep-list-reset">
+        {r.exercises.map((e, i) => <li key={e.id + ':' + i}>
+          <div className="ep-row ep-row-static">
+            <span className="ep-row-label ep-stack">
+              <span>{e.name}{e.prog && <span className="ep-badge" style={{ marginInlineStart: 8 }}>进阶</span>}</span>
+              <span className="ep-row-sub">{e.text}{e.note ? ` · ${e.note}` : ''}</span>
+            </span>
+          </div>
+        </li>)}
+      </ul>
+    </section>)}
+    {preview.dropped.length > 0 && <p className="ep-note" style={{ marginBottom: 12 }}>
+      文件里有 {preview.dropped.length} 个动作不在你的动作库里，没有导入：{preview.dropped.map(d => d.name || d.id).filter(Boolean).join('、')}
+    </p>}
     {bundle.scheduledDays > 0 && <div className="row between" style={{ padding: '10px 2px', borderTop: '1px solid var(--sep)', borderBottom: '1px solid var(--sep)', marginBottom: 16, gap: 12 }}>
-      <div><div className="tt" style={{ fontSize: 'var(--fs-subhead)' }}>{t('Use this weekly schedule')}</div><div className="small dim">{t('Replaces your current Mon–Sun assignments.')}</div></div>
+      <div><div className="tt" style={{ fontSize: 'var(--fs-subhead)' }}>{t('Use this weekly schedule')}</div><div className="small dim">{t('Replaces your current Mon–Sun assignments.')} {mine > 0 ? '仅用于「新增」；替换时每周安排以文件为准。' : ''}</div></div>
       <Switch checked={schedule} onChange={setSchedule} />
     </div>}
-    <Button variant="primary" onClick={apply}>{t('Add to my plan')}</Button>
-    <div style={{ height: 8 }} />
-    <Button variant="ghost" className="dim" onClick={close}>{t('Cancel')}</Button>
+    <div className="ep-actions">
+      <button type="button" className="ep-btn ep-btn-primary" onClick={add}>新增到我的计划</button>
+      {mine > 0 && <button type="button" className="ep-btn ep-btn-danger" onClick={replace}>替换现有计划</button>}
+      <button type="button" className="ep-btn" onClick={close}>取消</button>
+    </div>
+    <p className="ep-note">新增不会改动你已有的计划；替换会先保存一份快照，可在提示里撤销。两种方式都不会改动训练记录。</p>
   </>
 }
 

@@ -97,7 +97,8 @@ const list = v => (Array.isArray(v) ? v : [])
 // activities a run or a football match (lib/activities.js), one entry per session.
 // gymMaps an Easy Pro venue map (lib/easy-gymmap.js), one entry per venue: the whole map — basemap
 // and every item — moves as one, so an edit on one device is not half-undone by the other.
-export const STAMPED_MAPS = ['balanceOverrides', 'loadKind', 'plates', 'dbLoad', 'dumbbells', 'stackWeights', 'exUnit', 'dayNotes', 'dayPhotos', 'exMerged', 'exGym', 'sessionTargets', 'exMedia', 'recoverySessions', 'gymNotes', 'journalFolders', 'dayForm', 'activities', 'gymMaps']
+// planBackups a snapshot of the plan taken before an import replaced it (lib/easy-plan-import.js).
+export const STAMPED_MAPS = ['balanceOverrides', 'loadKind', 'plates', 'dbLoad', 'dumbbells', 'stackWeights', 'exUnit', 'dayNotes', 'dayPhotos', 'exMerged', 'exGym', 'sessionTargets', 'exMedia', 'recoverySessions', 'gymNotes', 'journalFolders', 'dayForm', 'activities', 'gymMaps', 'planBackups']
 
 /** The copy with the later `_ts`; on a tie the first argument (callers pass local first). */
 export const newerOf = (a, b) => ((b?._ts || 0) > (a?._ts || 0) ? b : a)

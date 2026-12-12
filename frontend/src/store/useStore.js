@@ -125,6 +125,10 @@ export const DEF = {
   // running ({ id, startedOn, pausedOn?, cycle, bump, saved }) or null. Starting one writes its
   // schedule into `week` or `rotation` above, so everything that reads those follows it.
   programmes: {}, programme: null,
+  // Snapshots of the plan taken right before an import replaced it (lib/easy-plan-import.js):
+  // { [id]: { at, routines, week, dayPlan, rotation, queue, programmes, programme, _ts } }, the
+  // newest few kept. Restoring one puts the whole plan back; workouts are never part of a snapshot.
+  planBackups: {},
   exWeights: {}, workouts: [], active: null, customEx: [], gifSize: 'full',
   // Stats activity heatmap metric. Profiles without this key continue to open on time.
   heatmapMetric: 'time',
