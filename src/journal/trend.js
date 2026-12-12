@@ -21,11 +21,18 @@
         || second.records.at(-1).day.localeCompare(first.records.at(-1).day));
     }
 
-    function drawTrend(records, { unit = 'kg', value = set => set.weight, connectMissing=true, connect=true } = {}) {
+    function drawTrend(records, { unit = 'kg', value = set => set.weight, connectMissing=true, connect=true, secondary = null } = {}) {
       const canvas=node('canvas','journal-trend-chart');
       canvas.setAttribute('aria-hidden','true');
-      const times=records.map(set=>Date.parse(set.day)),span=times.at(-1)-times[0],weights=records.map(value);
-      const low=Math.min(...weights),high=Math.max(...weights),minimum=low===high?Math.max(0,low-1):low,maximum=low===high?high+1:high;
+      const times=records.map(set=>Date.parse(set.day)),weights=records.map(value);
+      // A second series is drawn as points only: it never joins the first line
+      // and never replaces a value of the same day.
+      const other=(secondary?.records??[]).map(row=>({day:row.day,time:Date.parse(row.day),weight:secondary.value(row)}))
+        .filter(row=>Number.isFinite(row.time)&&Number.isFinite(row.weight));
+      const ordered=[...records.map((set,index)=>({day:set.day,time:times[index]})),...other].filter(row=>Number.isFinite(row.time)).sort((a,b)=>a.time-b.time);
+      const start=ordered[0]?.time??0,end=ordered.at(-1)?.time??0,span=end-start;
+      const allWeights=[...weights,...other.map(row=>row.weight)];
+      const low=Math.min(...allWeights),high=Math.max(...allWeights),minimum=low===high?Math.max(0,low-1):low,maximum=low===high?high+1:high;
       epObserveChart(canvas,()=>{
         const {width,axis,family,root}=epChartMetrics(canvas,320),height=Math.max(118,Math.ceil(axis*9)),dpr=Math.max(1,Math.min(3,window.devicePixelRatio||1));
         canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
@@ -34,16 +41,21 @@
         const muted=root.getPropertyValue('--muted').trim()||'#5c6b7f',line=root.getPropertyValue('--line').trim()||'#dfe1e7',accent=root.getPropertyValue('--accent-link').trim()||'#3156c9';
         const labels=[String(Number(maximum.toFixed(2))),String(Number(minimum.toFixed(2))),unit];
         const left=Math.min(width*.45,Math.ceil(Math.max(...labels.map(t=>context.measureText(t).width)))+9),right=width-8,top=axis*1.65,bottom=height-axis*2;
-        const coordinates=weights.map((weight,index)=>[span?left+(times[index]-times[0])/span*(right-left):(left+right)/2,bottom-(weight-minimum)/(maximum-minimum)*(bottom-top)]);
+        const xOf=time=>span?left+(time-start)/span*(right-left):(left+right)/2,yOf=weight=>bottom-(weight-minimum)/(maximum-minimum)*(bottom-top);
+        const coordinates=weights.map((weight,index)=>[xOf(times[index]),yOf(weight)]);
         context.strokeStyle=line;context.fillStyle=muted;context.textAlign='right';
         for(const [y,weight] of [[top,maximum],[bottom,minimum]]){context.beginPath();context.moveTo(left,y);context.lineTo(right,y);context.stroke();context.fillText(String(Number(weight.toFixed(2))),left-6,y+axis*.32);}
         context.fillText(unit,left-6,axis*.95);
         const axisDate=date=>date.slice(5).replace('-','/');
-        context.textAlign='left';context.fillText(axisDate(records[0].day),0,height-axis*.3);
-        if(span){context.textAlign='right';context.fillText(axisDate(records.at(-1).day),right,height-axis*.3);}
+        context.textAlign='left';context.fillText(axisDate(ordered[0]?.day??records[0].day),0,height-axis*.3);
+        if(span){context.textAlign='right';context.fillText(axisDate(ordered.at(-1)?.day??records.at(-1).day),right,height-axis*.3);}
         context.strokeStyle=accent;context.fillStyle=accent;context.lineWidth=2;
         context.beginPath();coordinates.forEach(([x,y],index)=>index&&connect&&(connectMissing||times[index]-times[index-1]<=86400000)?context.lineTo(x,y):context.moveTo(x,y));context.stroke();
         for(const [x,y] of coordinates){context.beginPath();context.arc(x,y,2.5,0,Math.PI*2);context.fill();}
+        if(other.length){
+          context.strokeStyle=muted;context.lineWidth=1.5;
+          for(const row of other){context.beginPath();context.arc(xOf(row.time),yOf(row.weight),2.5,0,Math.PI*2);context.stroke();}
+        }
       });
       return canvas;
     }

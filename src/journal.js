@@ -2977,6 +2977,7 @@
       finishRecording,
       openPane,
       deviceHealthStatus:measurements.deviceStatus,
+      deviceBodyRecords:measurements.deviceBodyRecords,
       openDeviceMeasurements(){
         if (!measurements.deviceStatus().visible || !openPane('measurements')) return false;
         measurements.openPreferred();
@@ -3033,6 +3034,8 @@
     openPane(pane){return journal?.openPane(pane)??false;},
     openHistoryDay(day){return journal?.openHistoryDay?.(day)??false;},
     deviceHealthStatus(){return journal?.deviceHealthStatus()??null;},
+    // Read-only device body readings of the authorized account and trainee.
+    deviceBodyRecords(){return journal?.deviceBodyRecords()??[];},
     openDeviceMeasurements(){return journal?.openDeviceMeasurements()??false;},
     venueState(){return journal?.venueState()??{id:'',venues:[]};},
     selectVenue(id){return journal?.selectVenue(id)??false;},

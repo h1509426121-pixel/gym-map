@@ -277,6 +277,32 @@
     }
     return latest;
   }
+  // One read-only row per calendar day for a single metric: the manual value and
+  // every device value of that day stay side by side. Nothing is chosen between
+  // them and nothing is written back. The device day is the date of the stored
+  // timestamp in its own offset, so two viewers never attribute a measurement to
+  // different days. A value the source did not provide is skipped, never zero.
+  function bodySourceRows(manualRecords,deviceRecords,profileId,key){
+    if(!profileId||!bodyMetricKeys.includes(key))return [];
+    const days=new Map();
+    const row=day=>{let hit=days.get(day);if(!hit){hit={day,manual:null,device:[]};days.set(day,hit);}return hit;};
+    for(const record of manualRecords){
+      if(record?.profileId!==profileId||!validDate(record.day))continue;
+      const value=bodyMetricValue(record[key]);
+      if(value!==null)row(record.day).manual=value;
+    }
+    const deviceKey=key==='bodyFat'?'bodyFatPct':key;
+    for(const record of deviceRecords){
+      const measuredAt=record?.measuredAt;
+      if(typeof measuredAt!=='string'||!validDate(measuredAt.slice(0,10))||!Number.isFinite(Date.parse(measuredAt)))continue;
+      const value=bodyMetricValue(record[deviceKey]);
+      if(value===null)continue;
+      row(measuredAt.slice(0,10)).device.push({value,measuredAt,source:record.source??null,device:record.device??null,deviceId:record.deviceId??null,recordedTimezone:record.recordedTimezone??null});
+    }
+    return [...days.values()]
+      .map(hit=>({...hit,device:hit.device.sort((first,second)=>Date.parse(second.measuredAt)-Date.parse(first.measuredAt))}))
+      .sort((first,second)=>second.day.localeCompare(first.day));
+  }
   // Credentials must never leave the device, in any scope.
   const CREDENTIAL_KEY=/token|password|secret|credential|session|auth|sync_code/i;
   // A restored training store must be a schema-1 record, never a foreign or truncated
@@ -499,5 +525,5 @@
   function pendingBackupEntries(training,queue){
     const result=[];for(const [source,ops] of [['legacy-queue',queue],['durable-outbox',training?._syncOutbox]]){if(ops==null)continue;if(typeof ops!=='object'||Array.isArray(ops))throw Error('待同步数据格式异常');for(const [key,op] of Object.entries(ops)){if(!op||typeof op!=='object'||Array.isArray(op))throw Error('待同步操作格式异常');result.push({source,key,kind:op.kind,item_id:op.item_id,deleted:!!op.deleted,payload:op.deleted?null:op.payload});}}return result;
   }
-  window.GymRecordCore=Object.freeze({applyDeviceRestore,pendingBackupEntries,venueEquipment,venuePreference,setReference,equipmentRelation,growthEligible,growthKey,growthDelta,growthSummary,delightMilestones,sportContext,sportDraftKey,sportContextError,writeSport,shouldSyncPassively,validDate,context,draftKey,recordError,setOperation,sportOperation,bodyOperation,bodyMetricValue,latestBodyMetrics,writeSet,readDraftRows,trainingProgress,navigationModel,mealProjection,mealChange,manualNutrition,sameContext,isPlanVersion,planEntryType,storageRegistry,collectDeviceBackup,planDeviceRestore});
+  window.GymRecordCore=Object.freeze({applyDeviceRestore,pendingBackupEntries,venueEquipment,venuePreference,setReference,equipmentRelation,growthEligible,growthKey,growthDelta,growthSummary,delightMilestones,sportContext,sportDraftKey,sportContextError,writeSport,shouldSyncPassively,validDate,context,draftKey,recordError,setOperation,sportOperation,bodyOperation,bodyMetricValue,latestBodyMetrics,bodySourceRows,writeSet,readDraftRows,trainingProgress,navigationModel,mealProjection,mealChange,manualNutrition,sameContext,isPlanVersion,planEntryType,storageRegistry,collectDeviceBackup,planDeviceRestore});
 })();

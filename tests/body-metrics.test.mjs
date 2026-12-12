@@ -70,6 +70,42 @@ test('device provenance reaches the overview hit',()=>{
   assert.equal(select([],[{measuredAt:'2026-12-11T09:00:00Z',weight:72}]).weight.deviceSource,null);
 });
 
+const rowsOf=(manual,device=[],owner='a',key='weight')=>scope.window.GymRecordCore.bodySourceRows(manual,device,owner,key);
+
+test('manual and device values of the same day stay side by side',()=>{
+  const device=[
+    {measuredAt:'2026-12-11T09:00:00Z',weight:72,bodyFatPct:19,source:'xiaomi_scale',device:'scale-abc',deviceId:'dev-1'},
+    {measuredAt:'2026-12-11T08:00:00Z',weight:71,bodyFatPct:null,source:'xiaomi_scale'},
+    {measuredAt:'2026-12-10T21:00:00Z',weight:69.4,bodyFatPct:18},
+  ];
+  const rows=rowsOf([yesterday,today],device);
+  assert.equal(rows.map(row=>row.day).join('|'),'2026-12-11|2026-12-10');
+  assert.equal(rows[0].manual,70.5);
+  assert.equal(rows[0].device.length,2);
+  assert.equal(rows[0].device[0].value,72);
+  assert.equal(rows[0].device[0].source,'xiaomi_scale');
+  assert.equal(rows[0].device[0].deviceId,'dev-1');
+  assert.equal(rows[0].device[1].value,71);
+  assert.equal(rows[1].manual,70);
+  // The day of a device reading follows the stored timestamp, not the viewer.
+  assert.equal(rows[1].device[0].measuredAt,'2026-12-10T21:00:00Z');
+  // A metric the device did not provide is absent for that reading.
+  assert.equal(rowsOf([yesterday],device,'a','bodyFat')[0].device.length,1);
+  // Another trainee keeps its own manual row; an absent profile and an unknown metric contribute nothing.
+  const otherRows=rowsOf([other],[],'b');
+  assert.equal(otherRows.length,1);
+  assert.equal(otherRows[0].manual,90);
+  assert.equal(otherRows[0].device.length,0);
+  assert.equal(rowsOf([yesterday],device,'').length,0);
+  assert.equal(rowsOf([yesterday],device,'a','height').length,0);
+});
+
+test('invalid device instants and values never create a row',()=>{
+  const device=[{measuredAt:'nonsense',weight:70},{measuredAt:'2026-12-11T08:00:00Z',weight:null},{measuredAt:'2026-12-32T08:00:00Z',weight:70}];
+  assert.equal(rowsOf([],device).length,0);
+  assert.equal(rowsOf([{profileId:'a',day:'2026-12-32',weight:70}],[]).length,0);
+});
+
 test('invalid values and dates do not hide an older valid record or produce a zero',()=>{
   const rows=[
     {profileId:'a',day:'2026-12-11',weight:null,bodyFat:'',chest:' ',waist:false,hips:-2,skeletalMuscle:0},
