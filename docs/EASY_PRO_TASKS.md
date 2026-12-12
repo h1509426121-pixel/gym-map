@@ -49,7 +49,7 @@
 | 需求 | 状态 | 证据 / 缺口 |
 |---|---|---|
 | 沿用现有 Supabase 项目，不新建数据库 | 实际可用 | `lib/easy-account-config.js`（项目地址 + publishable 密钥） |
-| 数字账号 + 密码登录，不引入短信验证码 | 实际可用（单测） | `lib/easy-account-auth.js`：服务端映射账号 → 内部邮箱；注册 / 登录 / 恢复 / 退出 / 改密 |
+| 数字账号 + 密码登录，不引入短信验证码 | 实际可用（单测 + 页面验收） | `lib/easy-account-auth.js`：服务端映射账号 → 内部邮箱；注册 / 登录 / 恢复 / 退出 / 改密；页面 `docs/rebuild-evidence/easy-account-page-390.png` |
 | 一个账户只对应一个本人身份，无训练人选择、无重复档案 | 实际可用（单测） | 登录后工作副本即账户副本；档案只取账户自己的 `legacy_profile_id` |
 | 登录后读取该账户所属的全部历史数据 | 实际可用（单测） | `lib/easy-account-items.js` 只读分页拉取 → 旧版转换 → 并入；未迁移项进报告，不猜不丢 |
 | 本机独立使用模式保留 | 实际可用（单测） | `lib/easy-account-scope.js`：退出登录原样回到本机副本 |
