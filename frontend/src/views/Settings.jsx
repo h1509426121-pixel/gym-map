@@ -108,6 +108,7 @@ import { libraryOn } from '../lib/shared-api.js'
 import ZeppSettingsPage from './ZeppSettings.jsx'
 import ModulesPage from './Modules.jsx'
 import { isOn, presetOf } from '../lib/modules.js'
+import { EASY_OFF_PAGES, easyRouteOff } from '../lib/easy-policy.js'
 import { getEasyAccount } from '../lib/easy-account-singleton.js'
 import { presetCopy } from '../lib/modules-copy.js'
 import { reportSheet } from '../components/ReportSheet.jsx'
@@ -153,7 +154,7 @@ export function SettingsRoute() {
   const modules = useStore(s => s.S.modules), checkIn = useStore(s => s.S.checkIn)
   const trainers = useStore(s => !!s.config?.trainers?.on)
   const apiTokens = useStore(s => !!s.config?.api_tokens)
-  const ctx = { user: useStore(s => s.user), mobile: MOBILE, offline: offlineBuild(), demo: DEMO, trainers, apiTokens, ios: MOBILE && platformNow() !== 'android', android: MOBILE && platformNow() !== 'ios', mod: id => isOn({ modules, checkIn }, id) }
+  const ctx = { user: useStore(s => s.user), mobile: MOBILE, offline: offlineBuild(), demo: DEMO, trainers, apiTokens, ios: MOBILE && platformNow() !== 'android', android: MOBILE && platformNow() !== 'ios', mod: id => isOn({ modules, checkIn }, id), offPages: EASY_OFF_PAGES }
   if (page && (!PAGES[page] || !pageVisible(PAGES[page].parent || page, ctx) || !pageVisible(page, ctx))) return <Navigate to="/settings" replace />
   if (page === 'coach') return <Navigate to="/coach/setup" replace />
   return <Settings key={page || 'root'} page={page || null} find={loc.state?.find || null} via={loc.state?.via || null} entryKey={loc.key} />
@@ -497,6 +498,8 @@ export default function Settings({ page = null, find = null, via = null, entryKe
     spokenCues: S.spokenCues === true,
     // Settings → Modules: which feature areas are on (pageVisible and the search ask it).
     mod: id => isOn(S, id),
+    // Settings pages this build does not serve (Easy Pro's policy).
+    offPages: EASY_OFF_PAGES,
   }
   const on = id => isOn(S, id)
   const mode = scheduleModeOf(S)
@@ -1518,7 +1521,9 @@ function SettingsRoot({ ctx, preview, open, user, sync, home, go, entryKey }) {
   const [key] = useState(() => (entryKey && entryKey !== 'default' && entryKey !== 'back-preview' ? entryKey : window.history.state?.key || null))
   const [q, setQ] = useState(() => (key && lastQuery.key === key ? lastQuery.q : ''))
   const set = v => { lastQuery = { q: v, key }; setQ(v) }
-  const hits = q.trim() ? searchSettings(q, ctx) : null
+  // A hit that leads to a screen this build does not serve (the assistants connector in Easy Pro)
+  // is not offered: the search index is shared with builds that have it.
+  const hits = q.trim() ? searchSettings(q, ctx).filter(h => !h.route || !easyRouteOff(h.route)) : null
   // The account card: who this is, and the one line that matters about it.
   // Easy Pro 只有一套账户（lib/easy-account.js）：这张卡通向它，而不是上游的「连接自托管服务器」页。
   // 读不到账户门面（离线启动、测试里的精简 store）就按未登录显示，不猜。
@@ -1568,8 +1573,9 @@ function SettingsRoot({ ctx, preview, open, user, sync, home, go, entryKey }) {
           {g.title === 'Connections' && adminCoach && <Row icon={PAGES.coach.icon} iconTint={PAGES.coach.tint} title={t(PAGES.coach.title)}
             value={t('Admin')} accessory="chevron" onClick={() => nav('/admin', { state: { section: 'coach' } })} className="sp-root-row" />}
           {/* Claude, ChatGPT or Gemini on the plan people already pay for, with openGym as their
-              connector (views/Assistants.jsx). Everywhere but the offline build and the demo. */}
-          {g.title === 'Connections' && !DEMO && !ctx.offline && <Row icon="chat" iconTint="var(--acc)" title={t('Use your subscription')}
+              connector (views/Assistants.jsx). Everywhere but the offline build and the demo — and
+              nowhere in a build that does not serve that screen (Easy Pro). */}
+          {g.title === 'Connections' && !DEMO && !ctx.offline && !easyRouteOff('/assistants') && <Row icon="chat" iconTint="var(--acc)" title={t('Use your subscription')}
             accessory="chevron" onClick={() => nav('/assistants')} className="sp-root-row" />}
         </Section>
       ))}

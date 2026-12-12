@@ -7,7 +7,7 @@
 // and checks that each entry below really is a row there.
 import { t } from '../lib/i18n.js'
 import { ACCENT_NAMES } from '../lib/format.js'
-import { MODULES } from '../lib/modules.js'
+import { MODULES, moduleBuilt } from '../lib/modules.js'
 import { OFFLINE_OFF_MODULES } from '../lib/build-caps.js'
 import { available, shownThemes } from '../lib/seasonal.js'
 import { hasMotion } from '../lib/shake.js'
@@ -83,6 +83,8 @@ export const onRoot = (page, ctx) => pageVisible(page, ctx) && !(page === 'zepp'
  * runs on the server, set up by its admin).
  */
 export function pageVisible(page, ctx) {
+  // A page this build does not serve at all (Easy Pro passes its own list in ctx.offPages).
+  if (ctx.offPages?.includes(page)) return false
   // A page of a module that is off (ctx.mod answers isOn for this profile; absent: all on).
   if (PAGES[page]?.mod && ctx.mod && !ctx.mod(PAGES[page].mod)) return false
   if (page === 'reminders') return !!(ctx.user || ctx.mobile)
@@ -148,7 +150,7 @@ const SEASON_KW = { christmas: 'christmas xmas advent calendar snow santa decemb
 const seasonKw = () => shownThemes().map(th => SEASON_KW[th.id] || '').join(' ')
 export const SEARCH = [
   // Modules
-  ...MODULES.map(m => ({ page: 'modules', title: m.title, icon: m.icon, tint: m.tint,
+  ...MODULES.map(m => ({ page: 'modules', moduleId: m.id, title: m.title, icon: m.icon, tint: m.tint,
     // Community is a row only where the server has a library (views/Modules.jsx).
     ...(m.id === 'community' ? { when: c => !!c.library } : {}),
     // Not built into openGym Offline at all (lib/build-caps.js).
@@ -440,6 +442,9 @@ export function searchSettings(query, ctx, tr = t) {
   }
   for (const e of SEARCH) {
     if (!pageVisible(PAGES[e.page].parent || e.page, ctx)) continue
+    // A module this build lacks is not a row on the Modules page either (Easy Pro's policy, openGym
+    // Offline): the search must not offer a row the page will not show.
+    if (e.moduleId && !moduleBuilt(e.moduleId)) continue
     // A page under another that its own module hides (Look & Home → Seasonal themes).
     if (PAGES[e.page].mod && !pageVisible(e.page, ctx)) continue
     if (e.when && !e.when(ctx)) continue
