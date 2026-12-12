@@ -208,6 +208,30 @@ test('server tombstone cannot be revived by keep_local',async()=>{
   assert.equal((await cache.conflictDetail(raised.id)).status,'open');
 });
 
+test('a local update survives a server tombstone through keep_both',async()=>{
+  const f=fixture();
+  const remote={kind:'set',item_id:'set-1',deleted:true,payload:{},seq:3};
+  const transport=async(owner,method,args)=>{
+    if(method==='easy_v2_pull')return {owner_id:owner,server_seq:3,has_more:false,items:[remote]};
+    throw Object.assign(new Error('SYNC_CONFLICT'),{code:'SYNC_CONFLICT'});
+  };
+  const cache=createAccountCache({...f,owner:A,transport});
+  await cache.stage(item('set-1',50));await cache.pull();await assert.rejects(cache.push(),/SYNC_CONFLICT/);
+  const [raised]=await cache.conflictRaiseAll();
+  assert.equal(raised.reason,'DELETE_VS_UPDATE');
+  // 云端已删除、本机是修改：保留双方把本机版本另存为新记录，原记录保持墓碑，不复活也不静默丢弃。
+  const resolved=await cache.conflictResolve(raised.id,'keep_both');
+  assert.equal(resolved.conflict.status,'resolved');
+  const copyId=resolved.conflict.resolution.result_item_id;
+  assert.ok(copyId,'本机版本另存为新记录');
+  const state=await cache.read();
+  assert.equal(Object.keys(state.pending).length,1);
+  const copy=Object.values(state.pending)[0];
+  assert.equal(copy.item_id,copyId);
+  assert.equal(copy.payload.weight,50);
+  assert.equal(state.rows[JSON.stringify(['set','set-1'])].deleted,true,'原记录保持墓碑');
+});
+
 test('stale conflict blocks writes until refreshed; resolved response stays immutable',async()=>{
   const f=fixture();
   const remote={...item('set-1',40),seq:2};

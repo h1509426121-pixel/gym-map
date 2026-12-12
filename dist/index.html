@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.16.2">
+  <meta name="easy-pro-version" content="3.16.3">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -10029,9 +10029,11 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     function renderOptions() {
       const profiles = activeProfiles();
       if(person())avatar.textContent=Array.from(person().name.trim())[0]||'我';else window.EasyIcons.set(avatar,'plus');
-      const personName=person()?.name||'未选择训练人';
+      // 身份确认期间读不到档案 ≠ 没有训练人：设置行与头像说明都不能说「未选择」。
+      const pendingName=accountPending()?'正在确认账户数据…':null;
+      const personName=person()?.name||pendingName||'未选择训练人';
       for(const id of ['easy-settings-person-current','easy-settings-person-home']){const target=document.getElementById(id);if(target)target.textContent=personName;}
-      avatar.setAttribute('aria-label','当前训练人 '+(person()?.name??'未选择')+'，点击切换训练人');
+      avatar.setAttribute('aria-label','当前训练人 '+(person()?.name??pendingName??'未选择')+'，点击切换训练人');
       if(peopleDialog.open)renderPeopleList();
       const activeIds=new Set(profiles.map(p=>p.id));
       residentIds=residentIds.filter(id=>activeIds.has(id));
@@ -14555,11 +14557,14 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     const file=$('easy-restore-file');if(file)file.value='';
     restoreSource=null;
     for(const id of ['easy-restore-apply','easy-restore-pending','easy-restore-reload']){const el=$(id);if(el)el.hidden=true;}
-    for(const id of ['easy-restore-status','easy-backup-status','easy-conflict-status','easy-cloud-trash-status']){const el=$(id);if(el)el.textContent='';}
+    for(const id of ['easy-restore-status','easy-backup-status','easy-conflict-status','easy-cloud-trash-status','easy-trash-status']){const el=$(id);if(el)el.textContent='';}
     const snaps=$('easy-snapshot-list');if(snaps)snaps.replaceChildren();
     const snapshotStatus=$('easy-snapshot-status');if(snapshotStatus)snapshotStatus.textContent='';
     if(typeof conflictHost!=='undefined'&&conflictHost)conflictHost.replaceChildren();
     if(typeof cloudList!=='undefined'&&cloudList)cloudList.replaceChildren();
+    // 回收站只在展开时重绘：面板开着时切换账户，上一位使用者的删除记录会一直留在页面上。
+    const trashList=$('easy-trash-list');if(trashList)trashList.replaceChildren();
+    const trash=$('easy-trash-panel');if(trash)trash.open=false;
   }
   const planRestore=text=>window.GymRecordCore.planDeviceRestore(text,k=>localStorage.getItem(k),currentOwner(),{locked:scopeLocked()});
   function describeRestore(p){return '可补充健康 '+p.healthCount+' 项、器械/偏好 '+p.settingsCount+' 项、训练草稿 '+p.draftCount+' 项；跳过已有 '+p.skipped+' 项。备份含 '+p.training+' 组训练、'+p.pending+' 项待同步操作，仅供核对，不会自动上传。';}
@@ -14639,6 +14644,16 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
   const conflictKindLabels={set:'训练组',activity:'其它运动/身体/计划',backup:'更正备份',health:'健康记录',measurement:'身体数据',profile:'训练人',movement:'动作'};
   const conflictReasonLabels={CONCURRENT_UPDATE:'另一台设备更新了这条记录',DELETE_VS_UPDATE:'一条记录被删除，另一条被修改',NATURAL_KEY:'同一自然键无法安全改 ID',UNSUPPORTED:'这条记录无法自动合并'};
   const conflictChoiceLabels={keep_both:'保留双方',keep_local:'保留本机',keep_server:'保留云端',retain:'稍后处理'};
+  // 缓存抛出的冲突码不直接给用户看：界面只说这次为什么没处理完、下一步能做什么。
+  const conflictErrorText=error=>{
+    const code=String(error?.code??'');
+    if(code==='CONFLICT_DELETION_REVIVAL')return '云端这条记录已被删除，不能把已删除的记录改回来。';
+    if(code==='CONFLICT_NO_PENDING')return '这条冲突已经没有待同步的本机版本。';
+    if(code==='CONFLICT_STALE')return '云端版本已变化，请刷新后重新确认。';
+    if(code==='CONFLICT_NOT_FOUND')return '这条冲突已经处理或不存在。';
+    if(code==='CONFLICT_UNSUPPORTED_CHOICE')return '这个选项不适用于这条冲突。';
+    return error?.message||'请重试';
+  };
   const describeSnapshot=(side,full=false)=>{
     if(!side?.available)return '（无此版本）';
     const head=(side.deleted?'已删除':'已修改')+' · '+(conflictKindLabels[side.kind]??side.kind)+' · '+side.item_id;
@@ -14668,22 +14683,27 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
         // 「保留双方」只有在能真正另存为一条新记录时才提供：
         // · 健康记录与身体数据的云端投影按日期识别，另存的副本不会出现在用户可见的记录里；
         // · 自然键（body: / plan:）冲突无法安全改 ID，两版不能共存；
-        // · 删除与修改冲突里有一方是删除，另存会把已删除的记录复活。
-        // 这三种情况都要给出可完成的出口（保留本机 / 保留云端），不能让人卡在一个做不到的选项上。
+        // · 本机这条是删除：没有可另存的版本。
+        // 云端已删除而本机是修改时，缓存会把本机版本另存为新记录、原记录保持墓碑，保留双方安全且可完成。
         const itemId=String(detail.local?.item_id??detail.server?.item_id??'');
         const natural=summary.kind==='activity'&&['body:','plan:'].some(prefix=>itemId.startsWith(prefix));
-        const deleteConflict=Boolean(detail.local?.deleted||detail.server?.deleted);
-        const keepBothSafe=!['health','measurement'].includes(summary.kind)&&!natural&&!deleteConflict;
+        const localDelete=Boolean(detail.local?.deleted),serverDelete=Boolean(detail.server?.deleted);
+        const keepBothSafe=!['health','measurement'].includes(summary.kind)&&!natural&&!localDelete;
+        // 云端已删除、本机是修改：缓存拒绝把已删除的记录改回来，界面不能给出一个必然失败的按钮。
+        const keepLocalBlocked=serverDelete&&!localDelete;
+        // 涉及删除或不能另存的冲突，两版原文都要完整列出，用户才看得懂该选哪一边。
+        const showFull=!keepBothSafe||serverDelete||localDelete;
         const versions=document.createElement('pre');versions.className='easy-diagnostic-report';
-        versions.textContent='本机版本：'+describeSnapshot(detail.local,!keepBothSafe)+'\n\n云端版本：'+describeSnapshot(detail.server,!keepBothSafe);
+        versions.textContent='本机版本：'+describeSnapshot(detail.local,showFull)+'\n\n云端版本：'+describeSnapshot(detail.server,showFull);
         row.append(versions);
         if(detail.stale){const note=document.createElement('p');note.className='ep-group-note';note.textContent='云端已有更新的版本，请先刷新再决定。';row.append(note);}
-        if(!keepBothSafe){const note=document.createElement('p');note.className='ep-group-note';note.textContent=natural?'同一自然键的两版不能并存，不能另存为新记录。请选择保留本机或保留云端；两版原文都完整列在上面。':deleteConflict?'这条冲突有一方是删除，另存会把已删除的记录带回来。请选择保留本机或保留云端；两版原文都完整列在上面。':'这类记录按日期合并，不能另存为新记录。请选择保留本机或保留云端；两版原文都完整列在上面。';row.append(note);}
+        if(!keepBothSafe){const note=document.createElement('p');note.className='ep-group-note';note.textContent=natural?'同一自然键的两版不能并存，不能另存为新记录。请选择保留本机或保留云端；两版原文都完整列在上面。':localDelete?'本机这条是删除，不能另存为新记录。请选择保留本机（按云端最新版本执行这次删除）或保留云端；两版原文都完整列在上面。':'这类记录按日期合并，不能另存为新记录。请选择保留本机或保留云端；两版原文都完整列在上面。';row.append(note);}
+        if(keepLocalBlocked){const note=document.createElement('p');note.className='ep-group-note';note.textContent='云端这条记录已被删除，不能把已删除的记录改回来。可以保留双方（本机版本另存为新记录）或保留云端。';row.append(note);}
         const actions=document.createElement('div');actions.className='ep-detail-actions';
         for(const choice of ['keep_both','keep_local','keep_server','retain']){
           const button=document.createElement('button');button.type='button';button.className=choice==='keep_server'?'journal-quiet':'journal-primary';
           button.textContent=conflictChoiceLabels[choice];
-          if(choice==='keep_both'&&!keepBothSafe){button.disabled=true;button.setAttribute('aria-disabled','true');}
+          if((choice==='keep_both'&&!keepBothSafe)||(choice==='keep_local'&&keepLocalBlocked)){button.disabled=true;button.setAttribute('aria-disabled','true');}
           button.addEventListener('click',async()=>{
             button.disabled=true;
             try{
@@ -14698,7 +14718,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
               const result=await api.resolve(summary.id,choice);
               conflictStatus.textContent=result?.conflict?.resolution?.note||'已处理。';
               await window.GymJournal?.syncNow?.({interactive:true});
-            }catch(error){conflictStatus.textContent='未处理：'+(error?.message||'请重试');}
+            }catch(error){conflictStatus.textContent='未处理：'+conflictErrorText(error);}
             finally{button.disabled=false;await renderConflicts();}
           });
           actions.append(button);

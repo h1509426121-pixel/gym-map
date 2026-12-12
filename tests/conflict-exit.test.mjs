@@ -72,13 +72,18 @@ test('keep_both on these conflicts archives both versions and never drops the lo
   assert.equal((await cache.pendingKeys()).length,1,'本机版本留在队列里，不静默丢弃');
 });
 
-test('the interface does not offer keep_both where it cannot be honoured',()=>{
+test('the interface only offers choices the cache can complete',()=>{
   const s=readFileSync('src/app-settings.js','utf8');
   assert.match(s,/const natural=summary\.kind==='activity'&&\['body:','plan:'\]\.some\(prefix=>itemId\.startsWith\(prefix\)\);/);
-  assert.match(s,/const deleteConflict=Boolean\(detail\.local\?\.deleted\|\|detail\.server\?\.deleted\);/);
-  assert.match(s,/const keepBothSafe=!\['health','measurement'\]\.includes\(summary\.kind\)&&!natural&&!deleteConflict;/);
+  // 只有本机这条是删除时「保留双方」才做不到；云端已删除而本机是修改时，缓存能另存为新记录。
+  assert.match(s,/const localDelete=Boolean\(detail\.local\?\.deleted\),serverDelete=Boolean\(detail\.server\?\.deleted\);/);
+  assert.match(s,/const keepBothSafe=!\['health','measurement'\]\.includes\(summary\.kind\)&&!natural&&!localDelete;/);
+  // 云端已删除、本机是修改：「保留本机」必然被缓存拒绝，界面不能给出一个做不到的按钮。
+  assert.match(s,/const keepLocalBlocked=serverDelete&&!localDelete;/);
   assert.match(s,/同一自然键的两版不能并存/);
-  assert.match(s,/这条冲突有一方是删除/);
-  assert.match(s,/if\(choice==='keep_both'&&!keepBothSafe\)\{button\.disabled=true;/);
+  assert.match(s,/本机这条是删除，不能另存为新记录/);
+  assert.match(s,/云端这条记录已被删除，不能把已删除的记录改回来/);
+  assert.match(s,/if\(\(choice==='keep_both'&&!keepBothSafe\)\|\|\(choice==='keep_local'&&keepLocalBlocked\)\)\{button\.disabled=true;/);
   assert.match(s,/保留本机或保留云端/,'说明里给出真正可用的两个出口');
+  assert.match(s,/conflictErrorText\(error\)/,'冲突码不直接显示给用户');
 });
