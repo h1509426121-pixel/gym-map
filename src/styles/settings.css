@@ -45,6 +45,16 @@
 .ep-list .easy-pref-row{padding:10px 12px;border-bottom:0}
 .ep-field-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(104px,42%);gap:12px;align-items:center;padding:10px 12px;min-width:0}
 .ep-field-row label{min-width:0;color:var(--text-primary)}
+/* 我的资料：头像与名字卡片（只保存在本机）。 */
+.ep-profile-card{display:flex;align-items:center;gap:12px;width:100%;min-height:72px;margin:0;padding:12px;border:0;border-radius:12px;background:var(--surface);color:var(--text-primary);text-align:left;font:inherit}
+.ep-profile-card:active{background:var(--soft)}
+.ep-profile-card:focus-visible{outline:2px solid var(--focus-ring);outline-offset:-2px}
+.ep-profile-text{display:grid;gap:2px;flex:1 1 auto;min-width:0}
+.ep-profile-text strong{font-size:var(--ep-role-profile-size);font-weight:var(--ep-weight-role-profile);line-height:var(--ep-leading-role-profile);letter-spacing:var(--ep-tracking-normal);overflow-wrap:anywhere}
+.ep-profile-avatar-lg{min-width:56px;width:56px;height:56px;font-size:var(--ep-role-subheading-size);overflow:hidden}
+.ep-profile-avatar-lg img{display:block;width:100%;height:100%;object-fit:cover}
+.ep-profile-edit{display:flex;align-items:center;gap:12px;padding:12px;min-width:0}
+.ep-profile-edit-actions{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
 .ep-list-stack>.ep-detail,.ep-list-stack>.journal-sync{background:transparent}
 .ep-sync-host>.journal-sync{margin:0;padding:10px 12px;background:transparent;border-radius:0}
 @media(max-width:360px){.ep-row{gap:9px;padding-inline:10px}.ep-row-value{max-width:42%}}
