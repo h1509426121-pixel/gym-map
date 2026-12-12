@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.14.21">
+  <meta name="easy-pro-version" content="3.14.22">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -1108,6 +1108,10 @@ h1{ margin: 0;;; }
 
 .plan-week-sub{;color:var(--muted);max-width:100%;overflow-wrap:anywhere;white-space:normal;text-align:center}
 .plan-week-tab[aria-selected="true"] .plan-week-sub{color:var(--accent-link)}
+/* Below 360px seven columns leave a 39px target and break a three-character body part across two lines. */
+@media (max-width: 359px) {
+  .plan-week-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 .plan-day-head { margin-bottom: 6px; }
 .plan-day-card{min-width:0}
 #plan-edit-day{min-height:var(--ep-tap);background:transparent;border:0;color:var(--accent-link);padding-inline:8px}
@@ -1827,7 +1831,7 @@ button:active:not(:disabled){transform:scale(.98)}
 .ep-person-identity{display:flex;align-items:center;gap:10px;min-width:0;overflow-wrap:anywhere}.ep-profile-avatar{display:grid;place-items:center;min-width:40px;height:40px;background:var(--accent-soft);color:var(--accent-link);border-radius:50%;font-size:var(--ep-role-body-size)}
 .journal-profile-row{padding:8px 0;gap:8px;border-bottom:1px solid var(--border-subtle);flex-wrap:wrap}.ep-person-actions>summary{min-width:44px;justify-content:center;font-size:var(--ep-role-metric-input-size)}.ep-person-actions>summary::after,.ep-food-menu>summary::after{display:none;content:none}.ep-person-actions[open] .journal-actions{display:grid;gap:4px}.ep-delete-action{color:var(--color-danger)!important}
 #journal-inactive-profiles{border-top:1px solid var(--border-strong);margin-block:8px}.journal-picker::backdrop,.easy-app-settings::backdrop{background:var(--overlay)}
-#journal-profile-template[hidden],#easy-theme[hidden]{display:none!important}.easy-pref-row:has(.ep-choice-group){grid-template-columns:1fr}.easy-pref-row:has(#easy-haptic){grid-template-columns:1fr auto}#easy-haptic,#easy-delight{appearance:none;position:relative;width:42px;height:26px;min-height:26px;border:1px solid var(--control-border);border-radius:20px;background:var(--soft);margin:0;cursor:pointer}#easy-haptic:checked,#easy-delight:checked{background:var(--accent-primary);border-color:var(--accent-primary)}#easy-haptic::after,#easy-delight::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--ink)}#easy-haptic:checked::after,#easy-delight:checked::after{left:19px;background:var(--accent-on-primary)}#easy-haptic:disabled{opacity:.5}
+#journal-profile-template[hidden],#easy-theme[hidden]{display:none!important}.easy-pref-row:has(.ep-choice-group){grid-template-columns:1fr}.easy-pref-row:has(#easy-haptic){grid-template-columns:1fr auto}#easy-haptic,#easy-delight{appearance:none;position:relative;width:44px;height:44px;min-height:44px;border:0;background:transparent;margin:0;cursor:pointer}#easy-haptic::before,#easy-delight::before{content:'';position:absolute;top:50%;left:50%;width:42px;height:26px;transform:translate(-50%,-50%);border:1px solid var(--control-border);border-radius:20px;background:var(--soft)}#easy-haptic:checked::before,#easy-delight:checked::before{background:var(--accent-primary);border-color:var(--accent-primary)}#easy-haptic::after,#easy-delight::after{content:'';position:absolute;top:calc(50% - 9px);left:calc(50% - 17px);width:18px;height:18px;border-radius:50%;background:var(--ink)}#easy-haptic:checked::after,#easy-delight:checked::after{left:calc(50% - 1px);background:var(--accent-on-primary)}#easy-haptic:disabled{opacity:.5}
 /* The segmented pill was never enabled; its classes and helper are gone. */
 .ep-plan-check{color:var(--color-success)}
 .ep-plan-check{font-size:var(--ep-role-meta-size);white-space:nowrap;font-weight:var(--ep-weight-role-section)}.ep-plan-count{font-size:var(--ep-role-meta-size);color:var(--muted);display:block} .plan-move-item[data-complete=true]{grid-template-columns:minmax(0,1fr) auto}.plan-move-item[data-complete=true] .plan-move-btns{grid-column:1/-1;justify-content:flex-end}.plan-move-item .plan-move-info{min-width:0}.plan-move-btns{flex-wrap:wrap}.plan-record-action{min-height:44px}
@@ -2445,7 +2449,6 @@ dialog.easy-login::backdrop{background:var(--overlay)}
 .ep-data-progress strong { color: var(--color-success); white-space: nowrap; }
 #ep-body-trend { display: block; width: 100%; height: 52px; margin: 6px 0; }
 #ep-body-trend[hidden] { display: none; }
-.ep-data-history-heading { margin: 16px 0 8px; font-size: var(--ep-role-subheading-size); }
 .measure-mode-switch:not([hidden]) { background: transparent; border: 0; padding: 0; margin-top: 8px; }
 .measure-mode-switch[hidden] { display: none; }
 #ep-body-source { margin: 6px 0 0; }
@@ -2474,9 +2477,6 @@ dialog.easy-login::backdrop{background:var(--overlay)}
 .journal-open-history > span:first-child { display: grid; gap: 3px; }
 .journal-open-history small { color: var(--muted); font-size: var(--ep-role-meta-size); }
 .journal-open-history > span:last-child { font-size: var(--ep-role-detail-heading-size); color: var(--muted); }
-#journal-history-panel > .journal-history-topbar { display: flex; align-items: center; gap: 12px; min-height: 48px; margin: 0 0 12px; border-bottom: 1px solid var(--ep-list-line); }
-.journal-history-topbar h2 { margin: 0; font-size: var(--ep-role-subheading-size); }
-.journal-history-topbar button { flex: none; min-height: 44px; padding-inline: 0; color: var(--accent-link); }
 
 /* ---------- Settings rows shared by the people and data pages ---------- */
 .easy-settings-people h3 { margin: 0 0 8px; }
@@ -2705,11 +2705,19 @@ button { display: inline-block; width: auto; }
 .ep-row, .ep-info-row { min-height: 48px; }
 .ep-row:active, .ep-info-row:active { background: var(--bg-surface-2); }
 .ep-row-chevron .ep-icon { color: var(--text-tertiary); }
+/* Secondary data pages share one back row: one 44px target with the registry chevron. The page title
+   belongs to the app header, so this row never repeats it. */
+.ep-back-row { display: flex; align-items: center; gap: 12px; min-height: 48px; margin: 0 0 12px; border-bottom: 1px solid var(--ep-list-line); }
+.ep-back-row button { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: var(--ep-tap); padding-inline: 0; background: transparent; color: var(--accent-link); }
 /* In-app field validation replaces the native required bubble; the message is announced, not decorative. */
 .ep-field-error { margin: 2px 0 0; color: var(--color-danger); font-size: var(--ep-role-meta-size); font-weight: var(--ep-weight-role-meta); line-height: var(--ep-leading-role-meta); letter-spacing: var(--ep-tracking-normal); overflow-wrap: anywhere; }
 .ep-field-error[hidden] { display: none; }
 /* A browser search clear button is not part of the shared field. */
 input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; appearance: none; display: none; }
+/* A native file picker paints the browser's own control in the browser's own language, so the app's own
+   button opens it instead. The input stays focusable and keeps its accessible name. */
+.ep-detail-body .ep-file-trigger { display: flex; align-items: center; gap: 6px; min-height: var(--ep-tap); }
+#easy-restore-file:focus-visible + .ep-file-trigger { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 /* Body metrics state the measurement date and the source on two deliberate lines. */
 .ep-data-meta { display: grid; gap: 1px; }
 [aria-invalid="true"] { border-color: var(--color-danger); }
@@ -3661,7 +3669,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
         <div class="ep-list">
           <button id="easy-backup-download" type="button" class="ep-row"><span class="ep-row-label">导出完整备份</span></button>
           <details id="easy-snapshot-panel" class="ep-detail"><summary class="ep-row"><span class="ep-row-label">本机自动快照</span><span class="ep-row-chevron"><svg class="ep-icon" data-ep-icon="chevron-down" data-size="detail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg></span></summary><div class="ep-detail-body"><p class="ep-group-note">在此设备的独立存储中保留最近 7 份有变化的本机备份；卸载或清理应用数据仍可能丢失，请另外导出备份文件。</p><p id="easy-snapshot-status" role="status" class="ep-group-note"></p><label for="easy-snapshot-list">快照</label><select id="easy-snapshot-list"></select><div class="ep-detail-actions"><button type="button" class="journal-quiet" id="easy-snapshot-create">新建快照</button><button type="button" class="journal-quiet" id="easy-snapshot-restore">预览恢复</button><button type="button" class="journal-quiet" id="easy-snapshot-copy">复制快照</button></div></div></details>
-          <details id="easy-restore-panel" class="ep-detail"><summary class="ep-row"><span class="ep-row-label">恢复本机备份</span><span class="ep-row-chevron"><svg class="ep-icon" data-ep-icon="chevron-down" data-size="detail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg></span></summary><div class="ep-detail-body"><p class="ep-group-note">不会覆盖现有记录，也不会自动上传旧训练记录或重放删除操作。请保留原始备份，供核对未同步训练。</p><label for="easy-restore-file">选择备份文件</label><input id="easy-restore-file" type="file" accept=".json,application/json"><label for="easy-restore-input">或粘贴备份文本</label><textarea id="easy-restore-input" rows="4"></textarea><button class="journal-quiet" id="easy-restore-preview" type="button">检查备份</button><p id="easy-restore-status" role="status" class="ep-group-note"></p><button class="journal-primary" id="easy-restore-apply" type="button" hidden>恢复缺失数据</button><button class="journal-quiet" id="easy-restore-pending" type="button" hidden>查看未同步记录明细</button><button class="journal-quiet" id="easy-restore-reload" type="button" hidden>重新加载</button></div></details>
+          <details id="easy-restore-panel" class="ep-detail"><summary class="ep-row"><span class="ep-row-label">恢复本机备份</span><span class="ep-row-chevron"><svg class="ep-icon" data-ep-icon="chevron-down" data-size="detail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg></span></summary><div class="ep-detail-body"><p class="ep-group-note">不会覆盖现有记录，也不会自动上传旧训练记录或重放删除操作。请保留原始备份，供核对未同步训练。</p><input id="easy-restore-file" class="ep-visually-hidden" type="file" accept=".json,application/json"><label for="easy-restore-file" class="journal-quiet ep-file-trigger">选择备份文件</label><label for="easy-restore-input">或粘贴备份文本</label><textarea id="easy-restore-input" rows="4"></textarea><button class="journal-quiet" id="easy-restore-preview" type="button">检查备份</button><p id="easy-restore-status" role="status" class="ep-group-note"></p><button class="journal-primary" id="easy-restore-apply" type="button" hidden>恢复缺失数据</button><button class="journal-quiet" id="easy-restore-pending" type="button" hidden>查看未同步记录明细</button><button class="journal-quiet" id="easy-restore-reload" type="button" hidden>重新加载</button></div></details>
           <details class="ep-detail easy-advanced-copy"><summary class="ep-row"><span class="ep-row-label">高级选项</span><span class="ep-row-chevron"><svg class="ep-icon" data-ep-icon="chevron-down" data-size="detail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg></span></summary><div class="ep-detail-body"><p class="ep-group-note">备份包含本机训练缓存、体测、健康、器械记忆、草稿及待同步记录；不代表云端已同步。换机先确认训练同步，再恢复本机数据。</p><button id="easy-backup-copy" type="button" class="journal-quiet">复制备份 JSON</button><textarea id="easy-backup-text" aria-label="可手动复制的备份文本" rows="4" readonly hidden></textarea></div></details>
         </div>
         <p id="easy-backup-status" role="status" class="ep-group-note"></p>
@@ -5590,7 +5598,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       </div>`;
 
     element.innerHTML = `
-      <button type="button" class="journal-quiet" id="measure-back-data">返回数据</button><div class="measure-mode-switch" role="group" aria-label="身体数据记录方式" hidden>
+      <div class="ep-back-row"><button type="button" class="journal-quiet" id="measure-back-data"><svg class="ep-icon" data-ep-icon="chevron-left" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6" /></svg> 返回数据</button></div><div class="measure-mode-switch" role="group" aria-label="身体数据记录方式" hidden>
         <button class="journal-quiet" id="measure-mode-manual" type="button" aria-pressed="true">手动补录</button>
         <button class="journal-quiet" id="measure-mode-device" type="button" aria-pressed="false">设备数据</button>
       </div>
@@ -5598,7 +5606,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       <section class="journal-card measure-entry">
         <div class="journal-card-head">
           <div>
-            <h2 id="journal-measurements-title" tabindex="-1">身体数据</h2>
+            <h2 id="journal-measurements-title" class="ep-visually-hidden" tabindex="-1">身体数据</h2>
             <p class="journal-history-meta" id="measure-person" hidden></p>
           </div>
           <span class="journal-badge" id="measure-sync-badge">${writeEntry ? '本机保存' : '仅存本机'}</span>
@@ -8583,14 +8591,14 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
           <div class="ep-dialog-head"><h2 id="measure-quick-title">记录身体数据</h2><button id="measure-quick-close" type="button" class="ep-icon-button" aria-label="关闭身体数据录入" autofocus><svg class="ep-icon" data-ep-icon="x" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg></button></div>
           <p class="journal-history-meta" id="measure-quick-person"></p>
         </dialog>
-        <button type="button" class="journal-open-history" id="journal-open-history"><span><strong>训练历史</strong><small>按日期查看训练日历和每组记录</small></span><span aria-hidden="true">›</span></button>
+        <button type="button" class="journal-open-history" id="journal-open-history"><span><strong>训练历史</strong><small>按日期查看训练日历和每组记录</small></span><span class="ep-row-chevron"><svg class="ep-icon" data-ep-icon="chevron-right" data-size="detail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6" /></svg></span></button>
         <details class="easy-week" id="journal-week-report"><summary>训练统计</summary><div class="easy-report-filters"><label for="journal-report-range">时间范围</label><select id="journal-report-range"><option value="week">本周</option><option value="previous">上周</option><option value="30">近30天</option><option value="90">近90天</option><option value="all">全部</option><option value="custom">自选日期</option></select><div id="journal-report-custom" hidden><label>开始<input type="date" id="journal-report-start"></label><label>结束<input type="date" id="journal-report-end"></label></div></div><div id="journal-week-report-content"></div></details>
-        <button type="button" class="journal-open-history" id="journal-open-health"><span><strong>营养与健康记录</strong><small>饮食、饮水、睡眠与每日营养</small></span><span aria-hidden="true">›</span></button>
+        <button type="button" class="journal-open-history" id="journal-open-health"><span><strong>营养与健康记录</strong><small>饮食、饮水、睡眠与每日营养</small></span><span class="ep-row-chevron"><svg class="ep-icon" data-ep-icon="chevron-right" data-size="detail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6" /></svg></span></button>
         <details id="journal-health-insights"><summary>健康数据</summary><div id="health-data-date-row" class="health-date-line"><label for="health-data-date">补录日期</label><input type="date" id="health-data-date"><button id="health-data-today" class="journal-quiet" type="button">今天</button></div><p id="health-data-feedback" class="journal-history-meta" role="status"></p></details>
       </section>
       <section id="journal-history-panel" class="journal-card journal-history" aria-labelledby="journal-history-heading" hidden>
-        <div class="journal-history-topbar"><button type="button" class="journal-quiet" id="journal-back-data">‹ 返回数据</button><h2 id="journal-history-heading">训练历史</h2></div>
-        <h3 class="ep-data-history-heading">训练日历</h3><details class="journal-calendar-wrap" id="journal-calendar-wrap"><summary>训练日历</summary><section class="journal-calendar" aria-label="训练月历">
+        <div class="ep-back-row"><button type="button" class="journal-quiet" id="journal-back-data"><svg class="ep-icon" data-ep-icon="chevron-left" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6" /></svg> 返回数据</button><h2 id="journal-history-heading" class="ep-visually-hidden">训练历史</h2></div>
+        <details class="journal-calendar-wrap" id="journal-calendar-wrap"><summary>训练日历</summary><section class="journal-calendar" aria-label="训练月历">
           <div class="journal-calendar-head">
             <button class="journal-quiet" id="journal-calendar-prev" type="button" aria-label="上个月"><svg class="ep-icon" data-ep-icon="chevron-left" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6" /></svg></button>
             <div class="journal-calendar-selects">
@@ -8945,6 +8953,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       const macros=metrics.slice(0,4);
       const el = id => root.querySelector('#health-' + id)||document.getElementById('health-'+id);
       root.innerHTML = `
+        <div class="ep-back-row"><button type="button" class="journal-quiet" id="health-back-data"><svg class="ep-icon" data-ep-icon="chevron-left" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6" /></svg> 返回数据</button></div>
         <section class="journal-card health-card">
           <div class="journal-card-head"><div><h2 id="journal-health-title" class="ep-visually-hidden">营养</h2><p class="journal-history-meta" id="health-person" hidden></p></div><span class="journal-badge" id="health-scope-badge">健康仅本机</span></div>
           <div class="health-date-line"><button type="button" class="journal-quiet" id="health-prev" aria-label="上一天"><svg class="ep-icon" data-ep-icon="chevron-left" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6" /></svg></button><input id="health-day" aria-label="健康记录日期" type="date"><button type="button" class="journal-quiet" id="health-next" aria-label="下一天"><svg class="ep-icon" data-ep-icon="chevron-right" data-size="action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6" /></svg></button><button type="button" class="journal-quiet" id="health-today">今天</button></div>
@@ -9368,6 +9377,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
         }else window.EasyViewport.reveal(el(id),scroll);
       });
       el('quick-body').addEventListener('click',()=>{showPane('measurements');measurements.render();});
+      el('back-data').addEventListener('click',()=>window.GymJournal?.openPane?.('data'));
       el('recent').addEventListener('change',async()=>{if(el('recent').value!==''){const f=recentFoods()[Number(el('recent').value)];el('recent').value='';if(f)await fillFood(f);}});
       el('food-form').addEventListener('submit',async e=>{
         e.preventDefault();if(el('food-save').disabled)return;const base=Object.fromEntries(macros.map(([id])=>[id,el('food-'+id).value===''?null:el('food-'+id).valueAsNumber]));

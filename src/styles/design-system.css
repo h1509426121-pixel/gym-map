@@ -212,11 +212,19 @@ button { display: inline-block; width: auto; }
 .ep-row, .ep-info-row { min-height: 48px; }
 .ep-row:active, .ep-info-row:active { background: var(--bg-surface-2); }
 .ep-row-chevron .ep-icon { color: var(--text-tertiary); }
+/* Secondary data pages share one back row: one 44px target with the registry chevron. The page title
+   belongs to the app header, so this row never repeats it. */
+.ep-back-row { display: flex; align-items: center; gap: 12px; min-height: 48px; margin: 0 0 12px; border-bottom: 1px solid var(--ep-list-line); }
+.ep-back-row button { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: var(--ep-tap); padding-inline: 0; background: transparent; color: var(--accent-link); }
 /* In-app field validation replaces the native required bubble; the message is announced, not decorative. */
 .ep-field-error { margin: 2px 0 0; color: var(--color-danger); font-size: var(--ep-role-meta-size); font-weight: var(--ep-weight-role-meta); line-height: var(--ep-leading-role-meta); letter-spacing: var(--ep-tracking-normal); overflow-wrap: anywhere; }
 .ep-field-error[hidden] { display: none; }
 /* A browser search clear button is not part of the shared field. */
 input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; appearance: none; display: none; }
+/* A native file picker paints the browser's own control in the browser's own language, so the app's own
+   button opens it instead. The input stays focusable and keeps its accessible name. */
+.ep-detail-body .ep-file-trigger { display: flex; align-items: center; gap: 6px; min-height: var(--ep-tap); }
+#easy-restore-file:focus-visible + .ep-file-trigger { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 /* Body metrics state the measurement date and the source on two deliberate lines. */
 .ep-data-meta { display: grid; gap: 1px; }
 [aria-invalid="true"] { border-color: var(--color-danger); }

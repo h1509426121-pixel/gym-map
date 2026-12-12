@@ -11,6 +11,7 @@
       const macros=metrics.slice(0,4);
       const el = id => root.querySelector('#health-' + id)||document.getElementById('health-'+id);
       root.innerHTML = `
+        <div class="ep-back-row"><button type="button" class="journal-quiet" id="health-back-data">@@icon:chevron-left:action@@ 返回数据</button></div>
         <section class="journal-card health-card">
           <div class="journal-card-head"><div><h2 id="journal-health-title" class="ep-visually-hidden">营养</h2><p class="journal-history-meta" id="health-person" hidden></p></div><span class="journal-badge" id="health-scope-badge">健康仅本机</span></div>
           <div class="health-date-line"><button type="button" class="journal-quiet" id="health-prev" aria-label="上一天">@@icon:chevron-left:action@@</button><input id="health-day" aria-label="健康记录日期" type="date"><button type="button" class="journal-quiet" id="health-next" aria-label="下一天">@@icon:chevron-right:action@@</button><button type="button" class="journal-quiet" id="health-today">今天</button></div>
@@ -434,6 +435,7 @@
         }else window.EasyViewport.reveal(el(id),scroll);
       });
       el('quick-body').addEventListener('click',()=>{showPane('measurements');measurements.render();});
+      el('back-data').addEventListener('click',()=>window.GymJournal?.openPane?.('data'));
       el('recent').addEventListener('change',async()=>{if(el('recent').value!==''){const f=recentFoods()[Number(el('recent').value)];el('recent').value='';if(f)await fillFood(f);}});
       el('food-form').addEventListener('submit',async e=>{
         e.preventDefault();if(el('food-save').disabled)return;const base=Object.fromEntries(macros.map(([id])=>[id,el('food-'+id).value===''?null:el('food-'+id).valueAsNumber]));

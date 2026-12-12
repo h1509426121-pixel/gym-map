@@ -417,6 +417,10 @@
 
 .plan-week-sub{;color:var(--muted);max-width:100%;overflow-wrap:anywhere;white-space:normal;text-align:center}
 .plan-week-tab[aria-selected="true"] .plan-week-sub{color:var(--accent-link)}
+/* Below 360px seven columns leave a 39px target and break a three-character body part across two lines. */
+@media (max-width: 359px) {
+  .plan-week-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 .plan-day-head { margin-bottom: 6px; }
 .plan-day-card{min-width:0}
 #plan-edit-day{min-height:var(--ep-tap);background:transparent;border:0;color:var(--accent-link);padding-inline:8px}
