@@ -1083,13 +1083,21 @@
       }
     });
     function drawOverviewTrend(rows,source){
-      const canvas=document.getElementById('ep-body-trend');if(!canvas)return;
+      const canvas=document.getElementById('ep-body-trend'),note=document.getElementById('ep-body-trend-note');if(!canvas)return;
       const cutoff=Date.now()-31*86400000;
       const points=rows.map(row=>({t:Date.parse(source==='manual'?row.day:row.measuredAt),w:GymRecordCore.bodyMetricValue(row.weight)}))
         .filter(point=>point.t>=cutoff&&point.w!==null).sort((a,b)=>a.t-b.t).slice(-30);
-      const ctx=canvas.getContext('2d');canvas.hidden=points.length<2;if(!ctx)return;ctx.clearRect(0,0,canvas.width,canvas.height);if(canvas.hidden||!canvas.getClientRects().length)return;
+      const shown=points.length>=2;canvas.hidden=!shown;if(note){note.hidden=!shown;if(!shown)note.textContent='';}
+      const ctx=canvas.getContext('2d');if(!ctx)return;ctx.clearRect(0,0,canvas.width,canvas.height);if(!shown||!canvas.getClientRects().length)return;
       const width=Math.max(120,canvas.clientWidth),height=52,ratio=Math.min(3,window.devicePixelRatio||1);canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);
-      const lo=Math.min(...points.map(x=>x.w)),hi=Math.max(...points.map(x=>x.w)),span=Math.max(1,hi-lo),start=points[0].t,end=points.at(-1).t;ctx.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--accent-link').trim();ctx.lineWidth=1.8;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();points.forEach((p,i)=>{const x=4+(width-8)*(end===start?i/Math.max(1,points.length-1):(p.t-start)/(end-start)),y=height/2+(hi+lo-2*p.w)/2/span*(height-12);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);});ctx.stroke();
+      const lo=Math.min(...points.map(x=>x.w)),hi=Math.max(...points.map(x=>x.w)),span=Math.max(1,hi-lo),start=points[0].t,end=points.at(-1).t;
+      const root=getComputedStyle(document.documentElement);
+      // One quiet axis line, one trend line; the range and extremes are stated in the caption instead of drawn text.
+      ctx.strokeStyle=root.getPropertyValue('--border-subtle').trim()||'#e5e5ea';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(4,height-1.5);ctx.lineTo(width-4,height-1.5);ctx.stroke();
+      ctx.strokeStyle=root.getPropertyValue('--accent-link').trim();ctx.lineWidth=1.8;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();points.forEach((p,i)=>{const x=4+(width-8)*(end===start?i/Math.max(1,points.length-1):(p.t-start)/(end-start)),y=height/2+(hi+lo-2*p.w)/2/span*(height-12);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);});ctx.stroke();
+      const caption='近 30 天体重趋势 · 最低 '+lo.toFixed(1)+' kg · 最高 '+hi.toFixed(1)+' kg';
+      if(note)note.textContent=caption;
+      canvas.setAttribute('aria-label',caption);
     }
     function syncOverview(refresh=true){
       syncDraftScope();

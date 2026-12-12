@@ -63,6 +63,9 @@
       if (plannedMoves.length) {
         const status=GymPlans.planStatus(dayPlan,progressFor(profileId,journalDate),id=>aliases.get(id)??id);
         const moves=status.moves.map(x=>({...x,planned:x.target}));
+        // Unfinished work first: completed movements sink to the bottom, keeping their own order.
+        const isDone=x=>x.planned!==null&&x.done>=x.planned;
+        const ordered=[...moves.filter(x=>!isDone(x)),...moves.filter(isDone)];
         const known=moves.every(x=>x.planned!==null&&x.planned>0);
         if(known){
           const total=moves.reduce((n,x)=>n+x.planned,0),done=moves.reduce((n,x)=>n+Math.min(x.done,x.planned),0);
@@ -92,8 +95,8 @@
         };
         if(movementId){
           // The map and existing today list are the only action-switch entries.
-          const details=node('details','plan-today-details');details.open=keepExpanded;details.append(node('summary',null,'今日动作'));const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));appendExtras(list);details.append(list);banner.append(details);
-        }else{const list=node('div','plan-today-grid');for(const x of moves)list.append(makeMove(x));appendExtras(list);banner.append(list);}
+          const details=node('details','plan-today-details');details.open=keepExpanded;details.append(node('summary',null,'今日动作'));const list=node('div','plan-today-grid');for(const x of ordered)list.append(makeMove(x));appendExtras(list);details.append(list);banner.append(details);
+        }else{const list=node('div','plan-today-grid');for(const x of ordered)list.append(makeMove(x));appendExtras(list);banner.append(list);}
       } else {
         if(!movementId&&!backfillMode){title.hidden=true;const model=window.EasyPresentation.dayState({rest:dayPlan.category==='休息',actions:extras.length,sets:todaySets().length,sports:todaySports().length});banner.dataset.presentation=model.kind;banner.append(window.EasyPresentation.statusLine(node,model));}
         if(extras.length){const list=node('div','plan-today-grid');appendExtras(list);banner.append(list);}

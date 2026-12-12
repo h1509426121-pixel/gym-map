@@ -90,7 +90,7 @@ h1{ margin: 0;;; }
   flex: 0 0 auto;
   min-width: 44px;
   min-height: 44px;
-  border: 1px solid #dedfe6;
+  border: 1px solid var(--border-subtle);
   border-radius: var(--ep-control-radius);
   padding: 4px;
   background: var(--surface);
@@ -133,7 +133,7 @@ h1{ margin: 0;;; }
 .result-id { flex: 0 0 4em; font-weight:var(--ep-weight-role-title); color: var(--accent); white-space: nowrap; }
 .result-name { min-width: 0; flex: 1; overflow-wrap: anywhere; }
 .result small { flex: none; color: var(--muted); font-size:var(--ep-role-caption-size); }
-.result .result-status { color: #815200; }
+.result .result-status { color: var(--color-warning); }
 .no-results { padding: 13px; color: var(--muted); }
 .map-card {
   flex: 1 1 0;
@@ -212,7 +212,7 @@ h1{ margin: 0;;; }
 .details-heading > div { flex: 1; min-width: 0; }
 .details-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 #details-id{ color: var(--accent);; }
-#details-name-status { padding: 2px 6px; border-radius: 5px; background: #fff1d9; color: #734900; font-size:var(--ep-role-meta-size); }
+#details-name-status { padding: 2px 6px; border-radius: 5px; background: var(--color-warning-bg); color: var(--color-warning); font-size:var(--ep-role-meta-size); }
 #details-title{ margin: 4px 0 0; overflow-wrap: anywhere;; }
 #close-details { background: var(--soft); color: var(--muted); }
 .training { display: flex; flex-wrap: wrap; gap: 3px 9px; margin: 7px 0 11px; font-size:var(--ep-role-action-size); }
@@ -257,7 +257,7 @@ h1{ margin: 0;;; }
   font-size:var(--ep-role-metric-small-size);
   line-height:var(--ep-leading-role-single);
 }
-.details-nav:not(:disabled):hover { background: var(--tint); border-color: #dbe5ff; color: var(--accent); }
+.details-nav:not(:disabled):hover { background: var(--tint); border-color: var(--accent-soft); color: var(--accent); }
 .details-nav:disabled { opacity: .45; cursor: default; }
 .details-moves { display: flex; gap: 7px; margin-block: 7px 3px; overflow-x: auto; }
 .details-moves button { flex: 0 0 auto; white-space: nowrap; }

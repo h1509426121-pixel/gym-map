@@ -106,7 +106,7 @@
 }
 .journal-plusminus button { padding: 0; background: transparent; font-size:var(--ep-role-section-size); }
 .journal-quiet:hover, .journal-plusminus button:hover { background: var(--tint); }
-.journal-quiet:disabled { opacity: .74; color: #6e7380; border-color: var(--line); }
+.journal-quiet:disabled { opacity: .74; color: var(--disabled-text); border-color: var(--line); }
 .journal-entry-actions .journal-primary { flex: 1; }
 .journal-entry-dock { display: grid; gap: 7px; }
 #journal-actions-slot:empty { display: none; }
@@ -209,9 +209,9 @@
 }
 .journal-sync[data-state="error"] {
   padding: 6px 9px;
-  border: 1px solid #ebd3af;
+  border: 1px solid color-mix(in srgb, var(--color-warning) 35%, var(--surface));
   border-radius: 12px;
-  background: #fff8ed;
+  background: var(--color-warning-bg);
 }
 .journal-sync-row { display: flex; align-items: center; gap: 5px 9px; flex-wrap: wrap; }
 .journal-sync-status { color: var(--muted); }
@@ -259,10 +259,10 @@
 .map-info-row button { flex: none; }
 .map-backfill {
   padding: 5px 8px;
-  border: 1px solid #e4c995;
-  background: #fff4dc;
+  border: 1px solid color-mix(in srgb, var(--color-warning) 40%, var(--surface));
+  background: var(--color-warning-bg);
   border-radius: 11px;
-  color: #694b15;
+  color: var(--color-warning);
 }
 .map-backfill button { background: var(--surface); }
 .result-location, .map-location {
@@ -883,7 +883,7 @@ progress::-moz-progress-bar{background:var(--accent-primary);border-radius:999px
   .easy-pref-row{gap:6px}
   .plan-move-row .plan-move-tile{gap:6px}
 }
-.journal-backfill-warning{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;margin-bottom:8px;border:1px solid #b7791f;border-radius:8px;background:#fff1cc;color:#754000;font-size:var(--ep-role-action-size)}
+.journal-backfill-warning{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;margin-bottom:8px;border:1px solid color-mix(in srgb,var(--color-warning) 55%,var(--surface));border-radius:8px;background:var(--color-warning-bg);color:var(--color-warning);font-size:var(--ep-role-action-size)}
 .journal-backfill-warning button{min-height:48px;color:inherit;background:transparent}
 .journal-dock-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
 .journal-dock-meta .journal-record-context{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
