@@ -27,8 +27,9 @@ test('accounts are on by default and the app starts locked until the session res
   assert.equal(scope.phase,'locked');
   assert.equal(scope.locked,true);
   assert.equal(scope.account,false);
-  // A locked phase must never expose an owner namespace.
-  assert.equal(scope.key('gym-map-training-v1'),'gym-map-training-v1');
+  // A locked phase must never expose an owner namespace, and must never reach the legacy shared
+  // keys either: reads see nothing and writes land in a quarantine namespace.
+  assert.equal(scope.key('gym-map-training-v1'),'easy-pro-account-scope:locked:gym-map-training-v1');
 });
 
 test('an explicit opt-out keeps the historical local behaviour',()=>{

@@ -43,8 +43,12 @@
     isDeviceKey(base) { return DEVICE.has(base); },
     key(base) {
       if (typeof base !== 'string' || !base) return base;
-      if (!owner || DEVICE.has(base)) return base;
-      return PREFIX + owner + ':' + base;
+      if (DEVICE.has(base)) return base;
+      if (owner) return PREFIX + owner + ':' + base;
+      // No verified owner. In a locked transition no private business data may be read or
+      // written, and the legacy shared keys are nobody's to touch: reads see nothing and writes
+      // land in a quarantine namespace that is never synced, exported or migrated.
+      return phase === 'locked' ? PREFIX + 'locked:' + base : base;
     },
     // Resolve a business key for an owner before that owner is activated.
     keyFor(next, base) {
