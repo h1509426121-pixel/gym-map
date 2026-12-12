@@ -584,14 +584,14 @@
           <div class="ep-dialog-head"><h2 id="measure-quick-title">记录身体数据</h2><button id="measure-quick-close" type="button" class="ep-icon-button" aria-label="关闭身体数据录入" autofocus>@@icon:x:action@@</button></div>
           <p class="journal-history-meta" id="measure-quick-person"></p>
         </dialog>
-        <button type="button" class="journal-open-history" id="journal-open-history"><span><strong>训练历史</strong><small>按日期查看训练日历和每组记录</small></span><span aria-hidden="true">›</span></button>
+        <button type="button" class="journal-open-history" id="journal-open-history"><span><strong>训练历史</strong><small>按日期查看训练日历和每组记录</small></span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span></button>
         <details class="easy-week" id="journal-week-report"><summary>训练统计</summary><div class="easy-report-filters"><label for="journal-report-range">时间范围</label><select id="journal-report-range"><option value="week">本周</option><option value="previous">上周</option><option value="30">近30天</option><option value="90">近90天</option><option value="all">全部</option><option value="custom">自选日期</option></select><div id="journal-report-custom" hidden><label>开始<input type="date" id="journal-report-start"></label><label>结束<input type="date" id="journal-report-end"></label></div></div><div id="journal-week-report-content"></div></details>
-        <button type="button" class="journal-open-history" id="journal-open-health"><span><strong>营养与健康记录</strong><small>饮食、饮水、睡眠与每日营养</small></span><span aria-hidden="true">›</span></button>
+        <button type="button" class="journal-open-history" id="journal-open-health"><span><strong>营养与健康记录</strong><small>饮食、饮水、睡眠与每日营养</small></span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span></button>
         <details id="journal-health-insights"><summary>健康数据</summary><div id="health-data-date-row" class="health-date-line"><label for="health-data-date">补录日期</label><input type="date" id="health-data-date"><button id="health-data-today" class="journal-quiet" type="button">今天</button></div><p id="health-data-feedback" class="journal-history-meta" role="status"></p></details>
       </section>
       <section id="journal-history-panel" class="journal-card journal-history" aria-labelledby="journal-history-heading" hidden>
-        <div class="journal-history-topbar"><button type="button" class="journal-quiet" id="journal-back-data">‹ 返回数据</button><h2 id="journal-history-heading">训练历史</h2></div>
-        <h3 class="ep-data-history-heading">训练日历</h3><details class="journal-calendar-wrap" id="journal-calendar-wrap"><summary>训练日历</summary><section class="journal-calendar" aria-label="训练月历">
+        <div class="ep-back-row"><button type="button" class="journal-quiet" id="journal-back-data">@@icon:chevron-left:action@@ 返回数据</button><h2 id="journal-history-heading" class="ep-visually-hidden">训练历史</h2></div>
+        <details class="journal-calendar-wrap" id="journal-calendar-wrap"><summary>训练日历</summary><section class="journal-calendar" aria-label="训练月历">
           <div class="journal-calendar-head">
             <button class="journal-quiet" id="journal-calendar-prev" type="button" aria-label="上个月">@@icon:chevron-left:action@@</button>
             <div class="journal-calendar-selects">

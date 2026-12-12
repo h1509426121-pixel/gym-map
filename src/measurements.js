@@ -22,7 +22,7 @@
       </div>`;
 
     element.innerHTML = `
-      <button type="button" class="journal-quiet" id="measure-back-data">返回数据</button><div class="measure-mode-switch" role="group" aria-label="身体数据记录方式" hidden>
+      <div class="ep-back-row"><button type="button" class="journal-quiet" id="measure-back-data">@@icon:chevron-left:action@@ 返回数据</button></div><div class="measure-mode-switch" role="group" aria-label="身体数据记录方式" hidden>
         <button class="journal-quiet" id="measure-mode-manual" type="button" aria-pressed="true">手动补录</button>
         <button class="journal-quiet" id="measure-mode-device" type="button" aria-pressed="false">设备数据</button>
       </div>
@@ -30,7 +30,7 @@
       <section class="journal-card measure-entry">
         <div class="journal-card-head">
           <div>
-            <h2 id="journal-measurements-title" tabindex="-1">身体数据</h2>
+            <h2 id="journal-measurements-title" class="ep-visually-hidden" tabindex="-1">身体数据</h2>
             <p class="journal-history-meta" id="measure-person" hidden></p>
           </div>
           <span class="journal-badge" id="measure-sync-badge">${writeEntry ? '本机保存' : '仅存本机'}</span>
