@@ -2731,6 +2731,10 @@ button { display: inline-block; width: auto; }
    muscle boundary stays readable without raising the saturation of the whole figure. */
 .easy-recovery-anatomy path, .easy-recovery-muscle path { fill: var(--ep-body-fill); stroke: var(--ep-body-stroke); stroke-width: 1; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .easy-recovery-muscle { cursor: pointer; outline: none; transition: opacity var(--ep-duration-state) var(--ep-ease-standard); }
+/* The tap target is larger than the painted shape, so a thin muscle stays reachable on a phone.
+   It sits below every painted path, so it never steals a tap from the muscle that is visible. */
+.easy-recovery-hits { pointer-events: none; }
+.easy-recovery-hit { fill: transparent; stroke: transparent; stroke-width: 14px; pointer-events: all; vector-effect: non-scaling-stroke; }
 .easy-recovery-muscle[data-state="rest"] path { fill: color-mix(in srgb, var(--color-danger) 62%, var(--surface)); }
 .easy-recovery-muscle[data-state="recovering"] path { fill: color-mix(in srgb, var(--color-warning) 48%, var(--surface)); }
 .easy-recovery-muscle[data-state="ready"] path { fill: color-mix(in srgb, var(--color-success) 37%, var(--surface)); }
@@ -5387,6 +5391,9 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
           return;
         }
         surface.style.userSelect = 'none';
+        // Promote the dragged surface for the gesture only: the drag then runs on the compositor
+        // instead of repainting the whole page content on every move.
+        surface.style.willChange = 'transform';
         try { target.setPointerCapture(event.pointerId); } catch {}
       }
       swipe.dx = dx;
@@ -5409,7 +5416,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       // Keep the released offset until the animation really starts, so no frame rests at zero.
       el.style.transform = from;
       const animation = animate(el, [{ transform: from }, { transform: 'none' }], 180);
-      const clear = () => { if (el.style.transform === from) el.style.transform = ''; };
+      const clear = () => { if (el.style.transform === from) el.style.transform = ''; el.style.willChange = ''; };
       if (animation?.finished) animation.finished.then(clear, clear); else clear();
     };
     const finishSwipe = event => {
@@ -5429,10 +5436,12 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       ySurface.style.transition = '';
       ySurface.style.transform = '';
       glideHome(surface, locked === 'x' && !commitX, released);
-      if (cancelled) return;
+      if (cancelled) { surface.style.willChange = ''; return; }
       const suppress=()=>{suppressClick = true;setTimeout(() => { suppressClick = false; }, 60);};
       if (commitX) { onHorizontal(dx <= -threshold ? 1 : -1); suppress(); }
       else if (commitY) { onVertical(); suppress(); }
+      // A committed page keeps its layer while the navigation animation runs, then gives it back.
+      setTimeout(() => { surface.style.willChange = ''; }, 600);
     };
     window.addEventListener('pointerup', finishSwipe);
     window.addEventListener('pointercancel', finishSwipe);
@@ -13440,8 +13449,10 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     const targets=[journal,heading].filter(Boolean);
     const start=isTap?{transform:'translateX('+from+'px)',opacity:.6}:{transform:'translateX('+from+'px)'};
     const end=isTap?{transform:'none',opacity:1}:{transform:'none'};
-    for(const el of targets){el.style.transform=start.transform;if(isTap)el.style.opacity=start.opacity;}
-    const settle=()=>{if(token===slideToken)for(const el of targets){el.style.transform='';el.style.opacity='';}};
+    // The page change animates on the compositor: promote the two moving surfaces for the
+    // transition only, so a large page does not repaint on every frame of the slide.
+    for(const el of targets){el.style.willChange='transform,opacity';el.style.transform=start.transform;if(isTap)el.style.opacity=start.opacity;}
+    const settle=()=>{if(token===slideToken)for(const el of targets){el.style.transform='';el.style.opacity='';el.style.willChange='';}};
     requestAnimationFrame(()=>{
       if(token!==slideToken)return;
       let last=null;
@@ -15315,6 +15326,13 @@ const femaleBackPaths = [
     map.setAttribute('viewBox',[view.originX-view.width*pad,view.originY-view.height*pad,view.width*(1+pad*2),view.height*(1+pad*2)].join(' '));
     map.setAttribute('aria-label',(state.gender==='female'?'女性':'男性')+'人体'+(side==='front'?'正面':'背面')+'肌群图');
     const fragment=document.createDocumentFragment();
+    // The enlarged tap targets live in their own layer below every painted shape: a tap on a
+    // painted pixel always resolves to the muscle that is painted there, and only a tap on empty
+    // space falls through to the wider target of the nearest muscle.
+    const hits=svgNode('g');
+    hits.setAttribute('class','easy-recovery-hits');
+    hits.setAttribute('aria-hidden','true');
+    fragment.append(hits);
     for(const part of parts){
       if(hiddenSubgroups.has(part.slug))continue;
       const known=Object.hasOwn(config,part.slug),group=svgNode('g');
@@ -15328,6 +15346,11 @@ const femaleBackPaths = [
         group.setAttribute('tabindex','0');
         group.setAttribute('aria-pressed',String(state.selected===part.slug));
         group.setAttribute('aria-label',config[part.slug].name+'，'+stateLabel(item));
+        const hit=svgNode('path');
+        hit.setAttribute('d',[...(part.common||[]),...(part.left||[]),...(part.right||[])].join(' '));
+        hit.setAttribute('class','easy-recovery-hit');
+        hit.dataset.muscle=part.slug;
+        hits.append(hit);
       }else group.classList.add('easy-recovery-anatomy');
       for(const d of [...(part.common||[]),...(part.left||[]),...(part.right||[])]){
         const path=svgNode('path');
@@ -15439,8 +15462,9 @@ const femaleBackPaths = [
     if(button)selectMuscle(button.dataset.muscle);
   });
   for(const map of maps){map.addEventListener('click',event=>{
-    const group=event.target.closest('g[data-muscle]');
-    if(group)selectMuscle(group.dataset.muscle);
+    // A painted muscle or its enlarged target below the painted layer both carry data-muscle.
+    const node=event.target.closest('[data-muscle]');
+    if(node)selectMuscle(node.dataset.muscle);
   });
   map.addEventListener('keydown',event=>{
     if(event.key!=='Enter'&&event.key!==' ')return;

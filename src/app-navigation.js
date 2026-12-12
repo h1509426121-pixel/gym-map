@@ -123,8 +123,10 @@
     const targets=[journal,heading].filter(Boolean);
     const start=isTap?{transform:'translateX('+from+'px)',opacity:.6}:{transform:'translateX('+from+'px)'};
     const end=isTap?{transform:'none',opacity:1}:{transform:'none'};
-    for(const el of targets){el.style.transform=start.transform;if(isTap)el.style.opacity=start.opacity;}
-    const settle=()=>{if(token===slideToken)for(const el of targets){el.style.transform='';el.style.opacity='';}};
+    // The page change animates on the compositor: promote the two moving surfaces for the
+    // transition only, so a large page does not repaint on every frame of the slide.
+    for(const el of targets){el.style.willChange='transform,opacity';el.style.transform=start.transform;if(isTap)el.style.opacity=start.opacity;}
+    const settle=()=>{if(token===slideToken)for(const el of targets){el.style.transform='';el.style.opacity='';el.style.willChange='';}};
     requestAnimationFrame(()=>{
       if(token!==slideToken)return;
       let last=null;
