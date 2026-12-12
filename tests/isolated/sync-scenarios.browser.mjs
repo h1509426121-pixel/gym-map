@@ -16,7 +16,7 @@ import {spawn} from 'node:child_process';
 const PORT=8794;
 const ORIGIN=`http://127.0.0.1:${PORT}`;
 const UUID=(n)=>`${String(n).repeat(8)}-0000-4000-8000-${String(n).repeat(12)}`;
-const A={id:UUID(1),phone:'+8613800000001',email:'p8613800000001@phone.easypro.local',password:'alpha-password-1',name:'甲',legacy:'aaaaaaaa-0000-4000-8000-00000000000a'};
+const A={id:UUID(1),phone:'13800000001',email:'p8613800000001@phone.easypro.local',password:'alpha-password-1',name:'甲',legacy:'aaaaaaaa-0000-4000-8000-00000000000a'};
 const ACCOUNTS=[A];
 const SERVER_KEY='easy-pro-account-scope:';
 const TRAINING='gym-map-training-v1';

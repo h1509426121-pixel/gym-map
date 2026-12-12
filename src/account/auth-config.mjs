@@ -1,10 +1,10 @@
 // What the account server can actually do, read from the public auth settings endpoint.
 //
-// The sign-in page must not make someone type a phone number and a password only to be told
-// "Email logins are disabled" after a round trip. Phone accounts are served through the email
-// provider under the hood (server-side phone → email identity mapping), so the email provider
-// is the one capability sign-in depends on. The settings endpoint is public (it needs the
-// publishable key only), so the app can know beforehand that it is switched off and say so,
+// The sign-in page must not make someone type an account number and a password only to be told
+// "Email logins are disabled" after a round trip. Numeric accounts are served through the email
+// provider under the hood (server-side account number → email identity mapping), so the email
+// provider is the one capability sign-in depends on. The settings endpoint is public (it needs
+// the publishable key only), so the app can know beforehand that it is switched off and say so,
 // with the one action that fixes it, while 本机模式 stays available.
 
 export const AUTH_SETTINGS_PATH = '/auth/v1/settings'
@@ -18,7 +18,7 @@ export function readAuthCapabilities(settings) {
   return {
     phone: external?.phone === true,
     email: external?.email === true,
-    // Supabase reports `disable_signup`; a false here is a finding, because phone
+    // Supabase reports `disable_signup`; a false here is a finding, because account
     // registration already runs through a secure server flow.
     signupDisabled: settings?.disable_signup === true,
     phoneAutoconfirm: settings?.phone_autoconfirm === true,
@@ -47,7 +47,7 @@ export function authPolicyWarning(capabilities) {
   if (capabilities?.email && capabilities?.signupDisabled === false) {
     return {
       code: 'PUBLIC_SIGNUP_OPEN',
-      message: '服务器仍允许公开邮箱注册：手机号注册走安全服务端流程，邮箱自助注册建议由管理员关闭。',
+      message: '服务器仍允许公开邮箱注册：数字账号注册走安全服务端流程，邮箱自助注册建议由管理员关闭。',
     }
   }
   return null

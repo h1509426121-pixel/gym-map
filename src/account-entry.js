@@ -23,7 +23,7 @@ function mountAccountCard(host){
   whoRow.append(el('span',{className:'ep-row-label'},'当前身份'),whoValue);
   const phoneRow=el('div',{className:'ep-info-row'});phoneRow.hidden=true;
   const phoneValue=el('span',{className:'ep-row-value'});
-  phoneRow.append(el('span',{className:'ep-row-label'},'手机号'),phoneValue);
+  phoneRow.append(el('span',{className:'ep-row-label'},'数字账号'),phoneValue);
   const arrow=()=>window.EasyIcons?.markup('chevron-right','detail')??'';
   const login=el('button',{type:'button',className:'ep-row'},'登录账户');login.dataset.accountAction='login';login.insertAdjacentHTML('beforeend','<span class="ep-row-chevron">'+arrow()+'</span>');
   const switchBtn=el('button',{type:'button',className:'ep-row'},'切换账户');switchBtn.dataset.accountAction='switch';switchBtn.insertAdjacentHTML('beforeend','<span class="ep-row-chevron">'+arrow()+'</span>');
@@ -309,9 +309,8 @@ function start(){
   const friendly=error=>{
     const code=String(error?.code??'');
     if(code==='UNSYNCED_CHANGES')return '还有记录尚未同步，请联网后再退出。';
-    if(code==='REAUTH_REQUIRED')return '请输入目标账户的手机号与密码。';
+    if(code==='REAUTH_REQUIRED')return '请输入目标账户的数字账号与密码。';
     if(code==='NOT_AUTHENTICATED')return '请先登录账户。';
-    if(/请输入中国大陆手机号/.test(String(error?.message??'')))return '请输入 11 位中国大陆手机号。';
     return loginMessage(error);
   };
   // A stalled network must never leave the form disabled forever.
@@ -351,7 +350,7 @@ function start(){
     ui.registerPhone.value='';ui.registerPassword.value='';ui.registerConfirm.value='';
     ui.password.value='';ui.password.type='password';ui.reveal.textContent='显示密码';ui.reveal.setAttribute('aria-pressed','false');
     setFormBusy(false);
-    say(mode==='upgrade'?'保留已有训练记录，开启云端同步。':switching?'请输入目标账户的手机号与密码。':'');
+    say(mode==='upgrade'?'保留已有训练记录，开启云端同步。':switching?'请输入目标账户的数字账号与密码。':'');
     if(!loginDialog.open){loginDialog.showModal();
       // showModal() focuses the first field, which would raise the soft keyboard on a phone
       // before the person has chosen between signing in and staying local. The first screen
@@ -366,7 +365,7 @@ function start(){
       setFormBusy(false);
     });
   }
-  // Self-service registration: phone + self-chosen password, no SMS code. The account
+  // Self-service registration: a numeric account id + self-chosen password. The account
   // is created by the server flow, then the same credentials sign the person in.
   function openRegister(){
     const settings=$('easy-settings-dialog');
@@ -381,7 +380,7 @@ function start(){
     ui.registerForm.hidden=false;
     ui.registerPhone.value='';ui.registerPassword.value='';ui.registerConfirm.value='';
     setFormBusy(false);
-    say('使用手机号和自设密码注册，无需短信验证码。');
+    say('设置数字账号和密码，注册后立即登录。');
     if(!loginDialog.open){loginDialog.showModal();
       const focused=document.activeElement;if(focused&&focused.matches?.('input,textarea'))focused.blur();
     }
@@ -476,7 +475,7 @@ function start(){
     if(busy)return;
     if(authProblem){say(authProblem.message,true);return;}
     const phone=ui.phone.value.trim(),password=ui.password.value;
-    if(!phone){say('请输入手机号或邮箱。',true);ui.phone.focus({preventScroll:true});return;}
+    if(!phone){say('请输入数字账号或邮箱。',true);ui.phone.focus({preventScroll:true});return;}
     if(!password){say('请输入密码。',true);ui.password.focus({preventScroll:true});return;}
     void submitLogin(phone,password);
   });
@@ -488,16 +487,16 @@ function start(){
     if(authProblem){say(authProblem.message,true);return;}
     const phone=ui.registerPhone.value.trim().replace(/[\s-]/g,'');
     const password=ui.registerPassword.value,confirm=ui.registerConfirm.value;
-    if(!phone){say('请输入手机号。',true);ui.registerPhone.focus({preventScroll:true});return;}
-    if(!/^1[3-9]\d{9}$/.test(phone)){say('请输入 11 位中国大陆手机号。',true);ui.registerPhone.focus({preventScroll:true});return;}
+    if(!phone){say('请输入数字账号。',true);ui.registerPhone.focus({preventScroll:true});return;}
+    if(!/^\d{11}$/.test(phone)){say('请输入 11 位数字账号。',true);ui.registerPhone.focus({preventScroll:true});return;}
     try{validateNewPassword(password);}
     catch(error){say(error.message,true);ui.registerPassword.focus({preventScroll:true});return;}
     if(password!==confirm){say('两次输入的密码不一致。',true);ui.registerConfirm.focus({preventScroll:true});return;}
     setFormBusy(true,'注册中…');
     void (async()=>{
       try{
-        await withTimeout(service.register('+86'+phone,password));
-        await submitLogin('+86'+phone,password);
+        await withTimeout(service.register(phone,password));
+        await submitLogin(phone,password);
       }catch(error){setFormBusy(false);say(friendly(error),true);}
     })();
   });

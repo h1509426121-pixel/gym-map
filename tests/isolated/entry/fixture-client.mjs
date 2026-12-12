@@ -18,7 +18,7 @@ export function createFixtureClient(){
       getSession:async()=>ok({session:current?{user:{id:current.user_id}}:null}),
       signInWithPassword:async({email,password})=>{
         const account=ACCOUNTS[phoneOf(email)]??null;
-        if(!account||password!==PASSWORD)return {data:null,error:new Error('手机号或密码不正确')};
+        if(!account||password!==PASSWORD)return {data:null,error:new Error('账号或密码不正确')};
         current=account;emit('SIGNED_IN',{user:{id:account.user_id}});
         return ok({user:{id:account.user_id}});
       },

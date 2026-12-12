@@ -1,19 +1,21 @@
-// Easy Pro — phone sign-up and phone sign-in without an SMS provider (easy-phone-auth).
+// Easy Pro — numeric-account sign-up and sign-in without any SMS provider (easy-phone-auth).
 //
 // Deploy with:  supabase functions deploy easy-phone-auth
 // Secrets (set in the Supabase dashboard, never committed):
 //   supabase secrets set PHONE_AUTH_HMAC_KEY=<random 32+ bytes>
 //   supabase secrets set PHONE_EMAIL_DOMAIN=phone.easypro.local   (optional override)
 //
-// The Auth provider underneath is the already-enabled email+password provider. This
-// function is the only place that maps a phone number to its internal email identity;
-// the HMAC key and the service role key never reach the client. resolve answers the
-// same derived address whether or not an account exists, and register answers the same
-// ok for a new and an already-registered number, so the response leaks no existence.
-// Registration creates a confirmed identity (email_confirm: true — global email
-// confirmation stays on) and then calls the server-only finalize RPC, which creates the
-// account row and the default training profile "我". Retrying register after a partial
-// failure re-runs finalize; it never changes an existing password.
+// The account number ("数字账号") is a memorable 11-digit identifier, not a phone line:
+// no SMS, no ownership or carrier checks, no contact/recovery usage. The Auth provider
+// underneath is the already-enabled email+password provider. This function is the only
+// place that maps an account number to its internal email identity; the HMAC key and the
+// service role key never reach the client. resolve answers the same derived address
+// whether or not an account exists, and register answers the same ok for a new and an
+// already-registered number, so the response leaks no existence. Registration creates a
+// confirmed identity (email_confirm: true — global email confirmation stays on) and then
+// calls the server-only finalize RPC, which creates the account row and the default
+// training profile "我". Retrying register after a partial failure re-runs finalize; it
+// never changes an existing password.
 //
 // phone-auth.mjs is a copy of src/account/phone-auth.mjs, the same pure handler the
 // app's tests use. scripts/sync-phone-auth-function.mjs refreshes the copy and fails

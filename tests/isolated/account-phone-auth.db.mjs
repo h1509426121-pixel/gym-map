@@ -1,4 +1,4 @@
-// Real PostgreSQL verification of the phone-signup finalize migration
+﻿// Real PostgreSQL verification of the phone-signup finalize migration
 // (scripts/sql/easy_v2_phone_auth.sql) against the deployed account DDL.
 // Opt-in: not matched by `node --test tests/*.test.mjs`, so CI stays unchanged.
 //
@@ -103,15 +103,15 @@ try{
   const pull=id=>asRole('authenticated',claims(id),()=>client.query('select public.easy_v2_pull(0,100) as r'));
   const adminUsers=()=>asRole('authenticated',claims(OWNER,'aal2'),()=>client.query('select public.easy_v2_admin_users() as r'));
 
-  // Two fresh phone identities, one phone identity whose account row already exists
+  // Two fresh account numbers, one account number whose account row already exists
   // (what the legacy trigger or an earlier partial run leaves behind), a legacy
   // phone identity provisioned outside this flow, and an owner account.
   await client.query('insert into auth.users(id,phone,email,encrypted_password,raw_user_meta_data) values($1,$2,$3,$4,$5)',
-    [PH1,null,PH1_EMAIL,'hashed-1',JSON.stringify({phone:'+8613900000001',phone_auth:'true'})]);
+    [PH1,null,PH1_EMAIL,'hashed-1',JSON.stringify({phone:'13900000001',phone_auth:'true'})]);
   await client.query('insert into auth.users(id,phone,email,encrypted_password,raw_user_meta_data) values($1,$2,$3,$4,$5)',
-    [PH2,null,PH2_EMAIL,'hashed-2',JSON.stringify({phone:'+8613900000002',phone_auth:'true'})]);
+    [PH2,null,PH2_EMAIL,'hashed-2',JSON.stringify({phone:'13900000002',phone_auth:'true'})]);
   await client.query('insert into auth.users(id,phone,email,encrypted_password,raw_user_meta_data) values($1,$2,$3,$4,$5)',
-    [OLD,null,OLD_EMAIL,'hashed-3',JSON.stringify({phone:'+8613900000003',phone_auth:'true'})]);
+    [OLD,null,OLD_EMAIL,'hashed-3',JSON.stringify({phone:'13900000003',phone_auth:'true'})]);
   await client.query('insert into auth.users(id,phone,email,encrypted_password,raw_user_meta_data) values($1,$2,$3,$4,$5)',
     [LEGACY,'+8613800000005','legacy@example.com','hashed-5',JSON.stringify({})]);
   await client.query('insert into auth.users(id,phone,email,encrypted_password,raw_user_meta_data) values($1,$2,$3,$4,$5)',
@@ -129,7 +129,7 @@ try{
     values($1,'所有者',null,'owner',true,false,null)`,[OWNER]);
 
   check('finalize creates an active account with the default trainer profile for a fresh phone identity',async()=>{
-    const result=(await finalize(PH1_EMAIL,'+8613900000001')).rows[0].r;
+    const result=(await finalize(PH1_EMAIL,'13900000001')).rows[0].r;
     if(result.user_id!==PH1||result.account_created!==true||result.profile_created!==true)
       throw new Error('finalize did not create both rows: '+JSON.stringify(result));
     const account=(await accountRow(PH1)).rows[0];
@@ -143,7 +143,7 @@ try{
   });
 
   check('a repeated finalize changes nothing and never bumps the sequence',async()=>{
-    const again=(await finalize(PH1_EMAIL,'+8613900000001')).rows[0].r;
+    const again=(await finalize(PH1_EMAIL,'13900000001')).rows[0].r;
     if(again.account_created!==false||again.profile_created!==false)
       throw new Error('re-run reported new rows: '+JSON.stringify(again));
     const count=(await client.query('select count(*)::int as n from easy_private.account_items where owner_id=$1',[PH1])).rows[0].n;
@@ -153,7 +153,7 @@ try{
   });
 
   check('finalize never overwrites an account row that already exists for the identity',async()=>{
-    const result=(await finalize(OLD_EMAIL,'+8613900000003')).rows[0].r;
+    const result=(await finalize(OLD_EMAIL,'13900000003')).rows[0].r;
     if(result.account_created!==false)throw new Error('existing account was rewritten: '+JSON.stringify(result));
     const account=(await accountRow(OLD)).rows[0];
     if(account.display_name!=='旧账户')
@@ -168,7 +168,7 @@ try{
   });
 
   check('the second phone identity is fully independent and reads only its own rows',async()=>{
-    await finalize(PH2_EMAIL,'+8613900000002');
+    await finalize(PH2_EMAIL,'13900000002');
     const own=await pull(PH2);
     const items=own.rows[0].r.items;
     if(items.length!==1||items[0].item_id!==PH2||items[0].payload.name!=='我')
@@ -179,17 +179,17 @@ try{
   });
 
   check('the finalize interface is service_role only',async()=>{
-    await expectError(()=>asRole('anon',{},()=>client.query('select public.easy_v2_phone_signup_finalize($1,$2)',[PH1_EMAIL,'+8613900000001'])),/permission denied/);
-    await expectError(()=>asRole('authenticated',claims(PH1),()=>client.query('select public.easy_v2_phone_signup_finalize($1,$2)',[PH1_EMAIL,'+8613900000001'])),/permission denied/);
-    await expectError(()=>asRole('authenticated',claims(PH1),()=>client.query('select easy_private.phone_signup_finalize($1,$2)',[PH1_EMAIL,'+8613900000001'])),/permission denied/);
-    const ok=await asRole('service_role',{},()=>client.query('select public.easy_v2_phone_signup_finalize($1,$2) as r',[PH1_EMAIL,'+8613900000001']));
+    await expectError(()=>asRole('anon',{},()=>client.query('select public.easy_v2_phone_signup_finalize($1,$2)',[PH1_EMAIL,'13900000001'])),/permission denied/);
+    await expectError(()=>asRole('authenticated',claims(PH1),()=>client.query('select public.easy_v2_phone_signup_finalize($1,$2)',[PH1_EMAIL,'13900000001'])),/permission denied/);
+    await expectError(()=>asRole('authenticated',claims(PH1),()=>client.query('select easy_private.phone_signup_finalize($1,$2)',[PH1_EMAIL,'13900000001'])),/permission denied/);
+    const ok=await asRole('service_role',{},()=>client.query('select public.easy_v2_phone_signup_finalize($1,$2) as r',[PH1_EMAIL,'13900000001']));
     if(ok.rows[0].r.user_id!==PH1)throw new Error('service_role could not finalize: '+JSON.stringify(ok.rows));
   });
 
   check('finalize fails closed on unknown identities, phone mismatch and bad inputs',async()=>{
-    await expectError(()=>finalize('nobody@phone.easypro.local','+8613900000009'),/PHONE_USER_NOT_FOUND/);
-    await expectError(()=>finalize(PH1_EMAIL,'+8613900000099'),/PHONE_MISMATCH/);
-    await expectError(()=>finalize('not-an-email','+8613900000001'),/INVALID_EMAIL/);
+    await expectError(()=>finalize('nobody@phone.easypro.local','13900000009'),/PHONE_USER_NOT_FOUND/);
+    await expectError(()=>finalize(PH1_EMAIL,'13900000099'),/PHONE_MISMATCH/);
+    await expectError(()=>finalize('not-an-email','13900000001'),/INVALID_EMAIL/);
     await expectError(()=>finalize(PH1_EMAIL,'123'),/INVALID_PHONE/);
     // Failed validations must not create anything anywhere.
     const countAfter=(await client.query('select count(*)::int as n from easy_private.accounts',[])).rows[0].n;

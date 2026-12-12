@@ -1,4 +1,9 @@
--- Easy Pro — phone sign-up finalization for the no-SMS phone+password flow.
+-- Easy Pro — account-number sign-up finalization for the no-SMS flow.
+--
+-- The account number ("数字账号") is a memorable 11-digit identifier used only for
+-- identification and sign-in. It is never treated as a real phone number: no SMS, no
+-- carrier/ownership checks, no contact or recovery usage. Internal field names keep
+-- the historical "phone" naming for compatibility only.
 --
 -- Deployment order (production, by an administrator, after an independent backup):
 --   1. Deploy the easy-phone-auth Edge Function and set PHONE_AUTH_HMAC_KEY (random
@@ -33,7 +38,7 @@ begin
   if p_email is null or p_email !~ '^[^[:space:]@]+@[^[:space:]@]+$' or length(p_email)>320 then
     raise exception 'INVALID_EMAIL' using errcode='22023';
   end if;
-  if p_phone is null or p_phone !~ '^\+86[0-9]{11}$' then
+  if p_phone is null or p_phone !~ '^[0-9]{11}$' then
     raise exception 'INVALID_PHONE' using errcode='22023';
   end if;
   select * into u from auth.users where email=lower(p_email);

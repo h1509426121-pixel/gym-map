@@ -35,7 +35,7 @@ test('账户切换失败后不得保留旧账户的可恢复会话', async () =>
     async login(phone, password) {
       if (phone === 'A' && password === 'ok') { persisted = {user_id: A}; return persisted; }
       if (phone === 'B' && password === 'ok') { persisted = {user_id: B}; return persisted; }
-      throw new Error('手机号或密码不正确');
+      throw new Error('账号或密码不正确');
     },
     async logout() { logoutCalls++; persisted = null; },
   };
@@ -43,7 +43,7 @@ test('账户切换失败后不得保留旧账户的可恢复会话', async () =>
   const session = createAccountSession({service, storage, registry: {}, createScope: ({owner}) => ({owner, freeze() {}}), prefix: 'audit:'});
 
   await session.login('A', 'ok');
-  await assert.rejects(session.switchTo({phone: 'B', password: 'wrong'}), /手机号或密码不正确/);
+  await assert.rejects(session.switchTo({phone: 'B', password: 'wrong'}), /账号或密码不正确/);
   assert.equal(session.state, 'anonymous', '失败的切换必须关闭私有视图');
 
   const restored = await session.restore();

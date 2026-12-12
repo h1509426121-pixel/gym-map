@@ -1,10 +1,12 @@
-// easy-phone-auth: server-side phone → internal login identity mapping.
+// easy-phone-auth: server-side account number → internal login identity mapping.
 //
-// Phone numbers stay the only thing a person types; the Auth provider underneath is
-// the already-enabled email+password provider. The internal email address is derived
-// server-side with an HMAC key that never reaches the client, so a phone number alone
-// cannot be used to enumerate or impersonate an account:
-//   email = 'p' + hex(hmac_sha256(PHONE_AUTH_HMAC_KEY, '+86…')) + '@' + domain
+// What the person types is a memorable numeric account identifier ("数字账号"), not a
+// verified phone line. It is used only for identification and sign-in, never as contact
+// info or a recovery credential. The Auth provider underneath is the already-enabled
+// email+password provider. The internal email address is derived server-side with an
+// HMAC key that never reaches the client, so an account number alone cannot be used to
+// enumerate or impersonate an account:
+//   email = 'p' + hex(hmac_sha256(PHONE_AUTH_HMAC_KEY, accountNumber)) + '@' + domain
 //
 // resolve never checks existence: it answers the same derived address for a number
 // that has an account and one that does not, and sign-in then fails uniformly with
@@ -13,7 +15,7 @@
 // fills any missing account/profile row without ever touching an existing password.
 //
 // Every caller-supplied role, user id or metadata field is ignored. The handler only
-// forwards the normalized phone number and the password to the injected adapters.
+// forwards the normalized account number and the password to the injected adapters.
 const fail=(code,status=400)=>Object.assign(new Error(code),{code,status});
 
 export const PHONE_AUTH_CODES=Object.freeze({
@@ -23,12 +25,13 @@ export const PHONE_AUTH_CODES=Object.freeze({
   FINALIZE_FAILED:'FINALIZE_FAILED',
 });
 
-// One canonical form for mainland numbers; the same rule the account service uses.
+// The account-number format rule: exactly 11 digits, spaces and hyphens ignored.
+// No prefix, carrier, ownership or "real phone" checks — it is an account id, not a
+// phone line. The name keeps the historical field name for compatibility only.
 export function normalizePhone(value){
-  const phone=String(value??'').trim().replace(/[\s-]/g,'');
-  const cn=phone.startsWith('+86')?phone.slice(3):phone;
-  if(!/^1[3-9]\d{9}$/.test(cn))throw fail(PHONE_AUTH_CODES.INVALID_REQUEST);
-  return '+86'+cn;
+  const account=String(value??'').trim().replace(/[\s-]/g,'');
+  if(!/^\d{11}$/.test(account))throw fail(PHONE_AUTH_CODES.INVALID_REQUEST);
+  return account;
 }
 
 // Byte length matters: the Auth provider truncates beyond 72 bytes.

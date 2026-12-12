@@ -4,10 +4,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {normalizePhone,validatePhonePassword,derivePhoneEmail,createPhoneAuthHandler} from '../src/account/phone-auth.mjs';
 
-test('normalize mainland numbers and reject other identifiers',()=>{
-  assert.equal(normalizePhone(' +86 138-0013-8000 '),'+8613800138000');
-  assert.equal(normalizePhone('13800138000'),'+8613800138000');
-  for(const p of ['123','+1 5551234567','13800138000a',''])assert.throws(()=>normalizePhone(p));
+test('normalize 11-digit account numbers and reject other identifiers',()=>{
+  assert.equal(normalizePhone(' 138-0013-8000 '),'13800138000');
+  assert.equal(normalizePhone('13800138000'),'13800138000');
+  for(const p of ['123','+8613800138000','+1 5551234567','13800138000a',''])assert.throws(()=>normalizePhone(p));
 });
 
 test('password policy counts characters and bytes',()=>{
@@ -17,14 +17,14 @@ test('password policy counts characters and bytes',()=>{
   assert.throws(()=>validatePhonePassword('密'.repeat(25)));
 });
 
-test('the derived address is deterministic per secret and phone',async()=>{
-  const a=await derivePhoneEmail('secret-one','+8613800138000');
-  const b=await derivePhoneEmail('secret-one','+8613800138000');
+test('the derived address is deterministic per secret and account number',async()=>{
+  const a=await derivePhoneEmail('secret-one','13800138000');
+  const b=await derivePhoneEmail('secret-one','13800138000');
   assert.equal(a,b);
   assert.match(a,/^p[0-9a-f]{64}@phone\.easypro\.local$/);
-  assert.equal(await derivePhoneEmail('secret-one','+8613800138000','alt.example'),'p'+a.slice(1,a.indexOf('@'))+'@alt.example');
-  assert.notEqual(await derivePhoneEmail('secret-two','+8613800138000'),a);
-  assert.notEqual(await derivePhoneEmail('secret-one','+8613800138001'),a);
+  assert.equal(await derivePhoneEmail('secret-one','13800138000','alt.example'),'p'+a.slice(1,a.indexOf('@'))+'@alt.example');
+  assert.notEqual(await derivePhoneEmail('secret-two','13800138000'),a);
+  assert.notEqual(await derivePhoneEmail('secret-one','13800138001'),a);
 });
 
 test('resolve answers the derived address without checking existence',async()=>{
@@ -49,7 +49,7 @@ test('register ignores caller-supplied roles, user ids and metadata',async()=>{
   const result=await handler({body:{action:'register',phone:'13800138000',password:'a-long-enough-password',
     role:'owner',user_id:'forged',app_metadata:{admin:true}}});
   assert.equal(result.ok,true);
-  assert.deepEqual(seen,{email:'p-8613800138000@phone.easypro.local',phone:'+8613800138000',password:'a-long-enough-password'});
+  assert.deepEqual(seen,{email:'p-13800138000@phone.easypro.local',phone:'13800138000',password:'a-long-enough-password'});
 });
 
 test('register rejects a weak password or bad phone before any adapter runs',async()=>{

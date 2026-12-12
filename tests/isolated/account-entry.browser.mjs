@@ -78,7 +78,7 @@ try{
   await on.locator('#easy-login-submit').click();
   await on.waitForFunction(()=>document.getElementById('easy-login-status').textContent.length>0,{timeout:15000});
   const failure=await on.evaluate(()=>({status:document.getElementById('easy-login-status').textContent,state:document.getElementById('easy-login-status').dataset.state,phone:document.getElementById('easy-login-phone').value,open:document.getElementById('easy-login-dialog').open,submit:document.getElementById('easy-login-submit').disabled}));
-  check('wrong credentials show one short message and keep the phone number',/手机号或密码不正确/.test(failure.status)&&failure.state==='error'&&failure.phone==='13800138000'&&failure.open&&!failure.submit,JSON.stringify(failure));
+  check('wrong credentials show one short message and keep the account number',/账号或密码不正确/.test(failure.status)&&failure.state==='error'&&failure.phone==='13800138000'&&failure.open&&!failure.submit,JSON.stringify(failure));
   check('flag on: no session means no account data is exposed',await on.getByRole('button',{name:'退出登录',exact:true}).isVisible()===false);
 
   // Local mode is a real, remembered choice.

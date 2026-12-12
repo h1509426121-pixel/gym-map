@@ -11,7 +11,7 @@ import {spawn} from 'node:child_process';
 
 const PORT=8798;
 const ORIGIN=`http://127.0.0.1:${PORT}`;
-const C={id:'cccccccc-0000-4000-8000-000000000003',phone:'+8613800000003',email:'p8613800000003@phone.easypro.local',password:'brand-new-password-3'};
+const C={id:'cccccccc-0000-4000-8000-000000000003',phone:'13800000003',email:'p13800000003@phone.easypro.local',password:'brand-new-password-3'};
 const tokens=new Map();
 let tokenSerial=0;
 let registerCalls=0;
@@ -92,13 +92,13 @@ try{
     await page.locator('#easy-login-register-link').click();
     check('注册入口切换到注册表单',await page.locator('#easy-login-register').isVisible()&&await page.locator('#easy-login-form').isHidden());
     check('注册页标题说明注册',/注册 Easy Pro 账户/.test(await page.locator('#easy-login-title').textContent()));
-    check('注册说明无需短信验证码',/无需短信验证码/.test(await page.locator('#easy-login-register').textContent()));
+    check('注册说明以数字账号表述',/数字账号/.test(await page.locator('#easy-login-register').textContent()));
     const before={register:registerCalls,resolve:resolveCalls};
     await page.locator('#easy-register-phone').fill('123');
     await page.locator('#easy-register-password').fill('brand-new-password-3');
     await page.locator('#easy-register-confirm').fill('brand-new-password-3');
     await page.locator('#easy-login-register-submit').click();
-    check('非法手机号被拒绝',/11 位中国大陆手机号/.test((await status(page))??''),await status(page));
+    check('非法数字账号被拒绝',/11 位数字账号/.test((await status(page))??''),await status(page));
     await page.locator('#easy-register-phone').fill('13800000003');
     await page.locator('#easy-register-password').fill('short');
     await page.locator('#easy-register-confirm').fill('short');
@@ -126,7 +126,7 @@ try{
     check('登录页自动关闭',await waitFor(async()=>await page.locator('#easy-login-dialog').evaluate(d=>!d.open)));
     const profileOk=await waitFor(async()=>await page.evaluate(id=>window.GymJournal.navigationState().profileId===id,C.id).catch(()=>false));
     check('新账户自动选中默认训练者「我」档案',profileOk);
-    // 退出登录后可以用同一手机号和密码重新登录。
+    // 退出登录后可以用同一数字账号和密码重新登录。
     await page.locator('#easy-open-settings').click();
     await page.locator('#easy-settings-dialog').waitFor({state:'visible',timeout:15000});
     await page.locator('#easy-settings-scroll [data-settings-open="account"]').click();
@@ -145,7 +145,7 @@ try{
     await page.locator('#easy-login-password').fill('a-wrong-password');
     await page.locator('#easy-login-submit').click();
     await page.waitForFunction(()=>document.getElementById('easy-login-status').textContent.length>0,{timeout:15000});
-    check('错误密码显示统一提示',/手机号或密码不正确/.test((await status(page))??''),await status(page));
+    check('错误密码显示统一提示',/账号或密码不正确/.test((await status(page))??''),await status(page));
     await page.locator('#easy-login-password').fill(C.password);
     await page.locator('#easy-login-submit').click();
     check('重新登录成功',await waitFor(async()=>await page.evaluate(id=>window.EasyAccountScope?.owner?.toLowerCase()===id,C.id.toLowerCase()).catch(()=>false)));

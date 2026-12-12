@@ -14,23 +14,23 @@ function fixture({session={user:{id:'user-a'}},accountResult=account,networkErro
   functions:{invoke:async(name,params)=>{calls.push(['invoke:'+name,params]);return ok({ok:true,email:'p-test@phone.easypro.local'});}}};
   return {calls,service:createAccountService(client)};
 }
-test('normalize mainland numbers and reject other identifiers',()=>{
-  assert.equal(normalizePhone(' +86 138-0013-8000 '),'+8613800138000');
-  assert.equal(normalizePhone('13800138000'),'+8613800138000');
-  for(const p of ['123','+1 5551234567','13800138000a',''])assert.throws(()=>normalizePhone(p));
+test('normalize 11-digit account numbers and reject other identifiers',()=>{
+  assert.equal(normalizePhone(' 138-0013-8000 '),'13800138000');
+  assert.equal(normalizePhone('13800138000'),'13800138000');
+  for(const p of ['123','+8613800138000','+1 5551234567','13800138000a',''])assert.throws(()=>normalizePhone(p));
 });
 test('new password length policy and no accidental trimming',()=>{
   assert.equal(validateNewPassword(' a long password '),' a long password ');
   assert.throws(()=>validateNewPassword('short'));
   assert.throws(()=>validateNewPassword('密'.repeat(25)));
 });
-test('password login maps the phone server-side, then uses native auth; no SMS or automatic signup',async()=>{
+test('password login maps the account number server-side, then uses native auth; no SMS or automatic signup',async()=>{
   const {service,calls}=fixture();
   assert.equal(await service.login('13800138000',' password '),account);
-  assert.deepEqual(calls,[['invoke:easy-phone-auth',{body:{action:'resolve',phone:'+8613800138000'}}],
+  assert.deepEqual(calls,[['invoke:easy-phone-auth',{body:{action:'resolve',phone:'13800138000'}}],
     ['password',{email:'p-test@phone.easypro.local',password:' password '}],['easy_v2_me',{}]]);
 });
-test('an email still signs in directly without the phone mapping',async()=>{
+test('an email still signs in directly without the account-number mapping',async()=>{
   const {service,calls}=fixture();
   assert.equal(await service.login(' User@Example.com ','password'),account);
   assert.deepEqual(calls,[['password',{email:'user@example.com',password:'password'}],['easy_v2_me',{}]]);
@@ -40,7 +40,7 @@ test('registration goes through the server mapping with local password policy fi
   await assert.rejects(service.register('13800138000','short'));
   assert.equal(calls.length,0);
   await service.register('13800138000','a-long-enough-password');
-  assert.deepEqual(calls,[['invoke:easy-phone-auth',{body:{action:'register',phone:'+8613800138000',password:'a-long-enough-password'}}]]);
+  assert.deepEqual(calls,[['invoke:easy-phone-auth',{body:{action:'register',phone:'13800138000',password:'a-long-enough-password'}}]]);
 });
 test('a refused registration maps to its friendly code',async()=>{
   const ok=data=>({data,error:null});

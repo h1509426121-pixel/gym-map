@@ -80,14 +80,14 @@ test('switching accounts requires the target password and freezes the previous s
   const {session,storage}=fixture({
     restore:async()=>({user_id:A,name:'A',role:'member',must_change_password:false}),
     login:async(phone,password)=>{
-      if(phone!=='13900000000'||password!=='target-password-ok')throw new Error('手机号或密码不正确');
+      if(phone!=='13900000000'||password!=='target-password-ok')throw new Error('账号或密码不正确');
       return {user_id:B,name:'B',role:'member',must_change_password:false};
     },
   });
   await session.restore();
   const first=session.requireSession().scope;
   first.write(registry.training,{sets:[{id:'a1'}]});
-  await assert.rejects(session.switchTo({phone:'13900000000',password:'wrong-password'}),/手机号或密码不正确/);
+  await assert.rejects(session.switchTo({phone:'13900000000',password:'wrong-password'}),/账号或密码不正确/);
   assert.equal(session.state,ACCOUNT_STATES.ANONYMOUS);
   assert.equal(session.scope,null);
   assert.throws(()=>first.read(registry.training),/SCOPE_FROZEN/);
