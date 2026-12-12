@@ -129,6 +129,8 @@ const EasyTraining = lazyView(() => import('./views/EasyTraining.jsx'))
 const EasyData = lazyView(() => import('./views/EasyData.jsx'))
 // The venue map: a second-level page under 训练 (器械地图), fetched when it is opened.
 const EasyGymMap = lazyView(() => import('./views/EasyGymMap.jsx'))
+// The recycle bin: a second-level page under 数据 (回收站), fetched when it is opened.
+const EasyTrash = lazyView(() => import('./views/EasyTrash.jsx'))
 // The app tour's overlay (components/Tour.jsx): fetched when it opens, never before.
 const loadTour = () => import('./components/Tour.jsx')
 const Tour = lazy(loadTour)
@@ -424,6 +426,7 @@ function Shell() {
       <Route path="/training" element={<EasyTraining />} />
       <Route path="/gym-map" element={<EasyGymMap />} />
       <Route path="/data" element={<EasyData />} />
+      <Route path="/trash" element={<EasyTrash />} />
       {/* A module switched off (Settings → Modules, lib/modules.js) takes its screens with it: the
           route falls through to the catch-all redirect below. The data stays where it is. */}
       {isOn(S, 'checkin') && <Route path="/checkin" element={<CheckIn />} />}

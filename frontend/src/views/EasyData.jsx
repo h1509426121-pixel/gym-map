@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { recentLifts, recentWorkouts, trainingOverview } from '../lib/easy-summary.js'
 import { yearActivity, strengthTrends, personalBests, muscleVolume } from '../lib/easy-analytics.js'
+import { listTrash } from '../lib/easy-trash.js'
 import { exOr } from '../lib/exercises.js'
 import { exerciseNameClass, exerciseNameFor } from '../lib/i18n.js'
 import { lastBW, workoutDay } from '../lib/history.js'
@@ -49,6 +50,7 @@ export default function EasyData() {
   const trends = useMemo(() => strengthTrends(S, { limit: 3, today }), [S, today])
   const bests = useMemo(() => personalBests(S, { limit: 5, today }), [S, today])
   const muscles = useMemo(() => muscleVolume(S, { days: 30, today }), [S, today])
+  const trashCount = useMemo(() => listTrash(S).length, [S])
   const unit = S.unit === 'lb' ? 'lb' : 'kg'
   const bw = lastBW(S)
   const prevBw = (S.bodyweight || []).length > 1 ? S.bodyweight[S.bodyweight.length - 2] : null
@@ -252,6 +254,12 @@ export default function EasyData() {
             <button type="button" className="ep-row" onClick={() => nav('/stats')}>
               <span className="ep-row-label">详细图表与趋势</span>
               <span className="ep-row-value">力量、容量、肌群</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" className="ep-row" onClick={() => nav('/trash')}>
+              <span className="ep-row-label">回收站</span>
+              <span className="ep-row-value">{trashCount ? `${trashCount} 条可恢复` : '空'}</span>
             </button>
           </li>
         </ul>

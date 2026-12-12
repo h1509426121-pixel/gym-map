@@ -14,6 +14,7 @@ import { initHealthSync, syncHealth, readHealth } from '../lib/health-sync.js'
 import { refillIfComplete } from '../lib/rotation.js'
 import { liftLegacy } from '../lib/sync-legacy.js'
 import { mergeStates, localExtras, stampChange, highestStamp, stampRestore, stampReplace, inUnitOf, keepReset, resetIdsOf, mergeResetIds, entryKey } from '../lib/sync-merge.js'
+import { captureTrash } from '../lib/easy-trash.js'
 import { convertStateUnit } from '../lib/units.js'
 import { pendingRefCount, settleMedia, loadPending } from '../lib/media-owed.js'
 import { keptHashes } from '../lib/media-refs.js'
@@ -31,7 +32,7 @@ import { RTL_LANGS } from '../lib/i18n-core.js'
 import { DEFAULT_TEMPLATE_ID } from '../lib/structuralBalanceTemplates.js'
 
 import { WC_DEFAULT } from '../lib/workout-controls.js'
-import { sanitizeAccent, NEW_ACCENT } from '../lib/accent.js'
+import { sanitizeAccent } from '../lib/accent.js'
 import { registerExerciseAliases } from '../lib/exercise-aliases.js'
 import { pushSupported, disablePush } from '../lib/push.js'
 
@@ -129,6 +130,9 @@ export const DEF = {
   // { [id]: { at, routines, week, dayPlan, rotation, queue, programmes, programme, _ts } }, the
   // newest few kept. Restoring one puts the whole plan back; workouts are never part of a snapshot.
   planBackups: {},
+  // Easy Pro's recycle bin (lib/easy-trash.js): what a deletion removed, kept as it was, and the
+  // marks of the entries that were restored or deleted for good. Never expires on its own.
+  trash: {}, trashGone: {},
   exWeights: {}, workouts: [], active: null, customEx: [], gifSize: 'full',
   // Stats activity heatmap metric. Profiles without this key continue to open on time.
   heatmapMetric: 'time',
@@ -1634,6 +1638,8 @@ export const useStore = create((set, get) => {
       // keeps a removal and the edit made last, even from a device whose clock runs behind
       // (lib/sync-merge.js stampChange).
       S._ts = stampChange(prev, S, Date.now())
+      // Easy Pro: what this change removed goes to the recycle bin, as it was (lib/easy-trash.js).
+      captureTrash(prev, S, S._ts)
       if (prevJson !== null && JSON.stringify(prev) !== prevJson) throw new Error('update(): the previous state was changed in place')
       persist(S, push)
       // A photo or video added to a workout is a change worth the day's backup too: the one
@@ -2221,7 +2227,10 @@ export const useStore = create((set, get) => {
     async resetDemo() {
       const { buildDemoState } = await import('../lib/demoSeed.js')
       markOwed(false)
-      persist(Object.assign(clone(DEF), { accent: NEW_ACCENT }, buildDemoState()), false)
+      // The demo is a new copy like any other: Easy Pro's own defaults (light, its blue, the whole
+      // session on one page), not the base's dark green — the public preview is the first thing
+      // anyone sees of Easy Pro.
+      persist(Object.assign(freshState(), buildDemoState()), false)
       // The demo's photos and videos were only ever in this browser, and the reset takes them too.
       await mediaStore.clearAll().catch(() => {})
     },
