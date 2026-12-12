@@ -81,6 +81,8 @@
 
 ## 3. 需求逐项对照
 
+> 本表是 3.9.6 时期的需求对照，状态列不再逐行维护；当前状态以第 0 节、各 PR 记录与 `docs/development/sync-scenarios.md` 为准。
+
 | 编号 | 最终需求（摘要） | 当前实现位置 | 状态 | 本轮修改 / 所需修改 | 测试 |
 |---|---|---|---|---|---|
 | 01 | 产品定位与原则 | 全局 | 已实现 | 无 | — |
@@ -98,8 +100,8 @@
 | 13 | 本机模式长期保留，不得误述为已云备份 | `src/account-entry.js`、设置与隐私文案 | 已实现 | 文案如实描述本机与账户两种模式 | — |
 | 14 | 小米健康：设置内管理，仅何账户可读，来源区分 | `src/measurements.js`、设置设备页 | 部分实现 / 待生产验证 | 设备页说明改为模式中立；本机旧授权只读、无新绑定入口（#99 设计如此）；生产绑定需单独授权 | 截图确认 |
 | 15 | 云同步：本地优先、离线队列、自动补传、换机恢复 | `src/account/account-cache.mjs`、`src/journal.js` | 部分实现 | 17 类场景待验证 | 隔离账户 e2e 覆盖部分场景 |
-| 16 | 同步冲突：能无损自动解决则自动，否则保留双方 | `src/account/account-cache.mjs` | 待用户确认 | 现有策略为保留双方并隔离；合并规则需技术方案与隔离测试（阶段 5） | 未执行 |
-| 17 | 跨设备回收站：删除与恢复状态跨设备一致 | `src/index.html` 回收站、`src/journal.js` `_localTrash` | 未实现 | 现有仅本机回收站，恢复会新建记录；跨设备方案待设计与隔离测试（阶段 5） | 截图确认现状 |
+| 16 | 同步冲突：能无损自动解决则自动，否则保留双方 | `src/account/account-cache.mjs`、`src/app-settings.js` 冲突页 | 已实现（隔离已验证，真实未验收） | 无损情况自动合并；其余保留双方，并在设置内提供可完成的出口（保留本机 / 保留云端 / 保留双方 / 稍后处理） | `tests/sync-conflict.test.mjs`、`tests/conflict-exit.test.mjs`、`tests/isolated/conflict-review.browser.mjs` |
+| 17 | 跨设备回收站：删除与恢复状态跨设备一致 | `src/index.html` 回收站、`src/journal.js` `_localTrash`、`src/account/account-cache.mjs` 墓碑 | 部分实现（隔离已验证，真实未验收） | 云端墓碑与「恢复为新记录」已跨设备；可恢复副本仍只保存在本机 | `tests/account-phase.test.mjs`、`tests/isolated/conflict-review.browser.mjs` |
 | 18 | 历史迁移：按唯一 ID 认领，先备份后迁移 | `src/account/migrate.mjs`、`scripts/sql/*`、`docs/development/b02-account-cutover.md` | 待生产验证 | 代码与手册已备；生产操作需授权 | 隔离测试在 CI |
 | 19 | 设置：独立全屏、iOS 分组、二级页面统一返回 | `src/index.html`、`src/app-settings.js`、`src/styles/*` | 部分实现 | 手机端已全屏；宽屏仍为居中面板（待确认）；分组排序待确认 | 截图确认 |
 | 20 | 隐私与安全：保留独立二级页面，真实反映隔离/授权/存储 | `src/index.html` 隐私页 | 已实现 | 更新为真实描述（云同步范围、草稿不上传、账户默认关闭、切换需验证密码） | 截图确认 |

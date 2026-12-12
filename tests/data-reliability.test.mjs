@@ -166,3 +166,20 @@ test('local mode keeps the legacy backup behaviour when nothing is locked',()=>{
   assert.ok(Object.hasOwn(backup.values,'gym-map-training-v1'));
   assert.equal(backup.locked,undefined);
 });
+
+// 账户变化、退出、会话失效或关闭设置页时，页面上属于上一位使用者的内容必须全部清掉。
+// 回收站只在展开时重绘，所以它既要清空也要收起，否则下一位使用者会看到上一账户的删除记录。
+test('the settings page drops every previous-account surface when the identity changes',()=>{
+  const s=readFileSync('src/app-settings.js','utf8');
+  const fn=s.slice(s.indexOf('function clearSensitiveViews()'),s.indexOf('const planRestore='));
+  assert.ok(fn.length>0,'clearSensitiveViews must exist');
+  for(const id of ['easy-backup-text','easy-restore-input','easy-restore-file','easy-restore-apply','easy-restore-pending','easy-restore-reload','easy-restore-status','easy-backup-status','easy-conflict-status','easy-cloud-trash-status','easy-trash-status','easy-snapshot-list','easy-snapshot-status','easy-trash-list','easy-trash-panel'])
+    assert.ok(fn.includes(id),id+' must be cleared');
+  assert.match(fn,/restoreSource=null/);
+  assert.match(fn,/conflictHost\.replaceChildren\(\)/);
+  assert.match(fn,/cloudList\.replaceChildren\(\)/);
+  assert.match(fn,/trash\.open=false/);
+  assert.match(s,/window\.EasyAccountScope\?\.onChange\?\.\(clearSensitiveViews\)/);
+  assert.match(s,/window\.addEventListener\('easy-account-access-change',clearSensitiveViews\)/);
+  assert.match(s,/dialog\.addEventListener\('close',clearSensitiveViews\)/);
+});
