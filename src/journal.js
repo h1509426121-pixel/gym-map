@@ -947,13 +947,27 @@
     });
     get('data-panel').querySelector('#ep-body-open').addEventListener('click',()=>{showPane('measurements');measurements.openPreferred();measurements.render();});
     get('data-panel').querySelector('#ep-body-record').addEventListener('click',measurements.openQuick);
+    // The plan editor lists training movements only. Equipment stations are execution
+    // locations chosen on the map or in the picker, not plan entries; a plan that already
+    // references an old equipment ID keeps working through the existing alias mapping.
+    function planMovements() {
+      const seenIds = new Set(), seenNames = new Set(), list = [];
+      for (const item of [...presets, ...data.movements, ...items.filter(item => !item.isStation)]) {
+        const id = aliases.get(item.id) ?? item.id;
+        const name = item.name.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+        if (seenIds.has(id) || seenNames.has(name)) continue;
+        seenIds.add(id); seenNames.add(name);
+        list.push(item);
+      }
+      return list;
+    }
     const plans = GymPlans.mount({
       element: get('plan-panel'),
       person,
       canRecord,
       localDate,
       dateLabel,
-      allMovements: () => [...presets, ...data.movements, ...items.filter(item => !aliases.has(item.id))],
+      allMovements: planMovements,
       readCustomDays: customDaysFor,
       readPlanProfile: id=>planProfile(id),
       saveCustomDay,
@@ -1963,12 +1977,14 @@
       if(oldSet?.recordedAt)set.recordedAt=oldSet.recordedAt;
       else if(!oldSet&&ctx.mode==='normal')set.recordedAt=new Date().toISOString();
       if (oldSet?.note) set.note = oldSet.note;
-      if (!oldSet && weightTypes[mode].field && set.weight === null) {
+      // Editing reuses the creation rules: a saved set may not be emptied into an
+      // invalid record. Removing a set stays a separate, explicit action.
+      if (weightTypes[mode].field && set.weight === null) {
         feedback('请填写本组实际重量；空杆或自重请选择对应计重方式。', true);
         controls.weight.focus({ preventScroll: true });
         return;
       }
-      if (!oldSet && set.reps === null) {
+      if (set.reps === null) {
         feedback(item.timed ? '请填写实际持续秒数。' : '请填写实际次数。', true);
         controls.reps.focus({ preventScroll: true });
         return;
@@ -2018,7 +2034,8 @@
     });
 
     controls.undo.addEventListener('click', async () => {
-      const set = lastSaved;
+      // Only the set of the movement on screen can be undone here.
+      const set = lastSaved && lastSaved.movementId===movementId ? lastSaved : null;
       if (!set||savingSet||savingSport||pendingCount) return;
       const saved = await deleteSet(set);
       if (!saved) return;

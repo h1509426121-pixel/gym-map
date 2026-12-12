@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.14.30">
+  <meta name="easy-pro-version" content="3.14.31">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -7258,7 +7258,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
         const target = node('input');
         target.type = 'text';
         target.maxLength = 40;
-        target.placeholder = '次数或说明';
+        target.placeholder = allMovements().some(entry => entry.id === move.id && entry.timed) ? '秒数或说明' : '次数或说明';
         target.value = targetSets(move)!=null?String(move.target??'').replace(/^\d+\s*组\s*[×xX·]?\s*/,''):String(move.target??'');
         target.dataset.editMoveIdx = String(idx);
         const del = node('button', 'ep-icon-button');window.EasyIcons.set(del,'circle-minus');del.classList.add('ep-delete-action');del.setAttribute('aria-label','移除'+move.name);
@@ -7397,7 +7397,10 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       const group = get('plan-edit-add-group').value || 'shared';
       const item = allMovements().find(entry => entry.id === id);
       if (!item||editingMoves.some(m=>canonicalMove(m.id)===canonicalMove(id)))return;
-      editingMoves.push({ id: item.id, name: item.name, target: '3 组 × 12 次', targetSets:3, group });
+      // A new plan movement starts in the unit it is actually recorded in: timed movements
+      // are planned in seconds, per-side movements per side, everything else in reps.
+      const target = item.timed ? '3 组 × 30–45 秒' : item.perSide ? '3 组 × 每侧 10 次' : '3 组 × 12 次';
+      editingMoves.push({ id: item.id, name: item.name, target, targetSets:3, group });
       refreshAddOptions();renderEditMoves();
       syncInferredCategory();
     });
@@ -9466,13 +9469,27 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     });
     get('data-panel').querySelector('#ep-body-open').addEventListener('click',()=>{showPane('measurements');measurements.openPreferred();measurements.render();});
     get('data-panel').querySelector('#ep-body-record').addEventListener('click',measurements.openQuick);
+    // The plan editor lists training movements only. Equipment stations are execution
+    // locations chosen on the map or in the picker, not plan entries; a plan that already
+    // references an old equipment ID keeps working through the existing alias mapping.
+    function planMovements() {
+      const seenIds = new Set(), seenNames = new Set(), list = [];
+      for (const item of [...presets, ...data.movements, ...items.filter(item => !item.isStation)]) {
+        const id = aliases.get(item.id) ?? item.id;
+        const name = item.name.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+        if (seenIds.has(id) || seenNames.has(name)) continue;
+        seenIds.add(id); seenNames.add(name);
+        list.push(item);
+      }
+      return list;
+    }
     const plans = GymPlans.mount({
       element: get('plan-panel'),
       person,
       canRecord,
       localDate,
       dateLabel,
-      allMovements: () => [...presets, ...data.movements, ...items.filter(item => !aliases.has(item.id))],
+      allMovements: planMovements,
       readCustomDays: customDaysFor,
       readPlanProfile: id=>planProfile(id),
       saveCustomDay,
@@ -10231,7 +10248,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       const day=executionPlan(),progress=progressFor(profileId,journalDate),canonical=canonicalExercise(id);
       const status=GymPlans.planStatus(day,progress,canonicalExercise);
       const match=status.moves.find(x=>canonicalExercise(x.move.id)===canonical)||status.moves.find(x=>x.move.altId&&canonicalExercise(x.move.altId)===canonical);
-      if(match)return {id:canonicalExercise(match.move.id),target:match.target??3,done:match.done,actual:match.actual};
+      if(match)return {id:canonicalExercise(match.move.id),target:match.target,done:match.done,actual:match.actual};
       const saved=readConvenience()[dailyTargetKey(profileId,journalDate,canonical)];
       if(Number.isInteger(saved)&&saved>0&&saved<=99){
         const actual=progress.validSets.filter(s=>canonicalExercise(s.movementId)===canonical).length;
@@ -10242,7 +10259,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     function addDailyGroup(id,point,open=false){
       if(isSaving()||!canRecord()||journalDate!==localDate()||backfillMode||!movement(id))return;
       const goal=activeGoal(id);
-      if(!goal)return;
+      if(!goal||goal.target===null)return;
       const target=Math.min(99,Math.max(goal.target,goal.done)+1);
       if(target<=goal.target)return;
       if(!writeConvenience(dailyTargetKey(profileId,journalDate,goal.id),target)){feedback('加组目标没存上，检查一下存储。',true);return;}
@@ -10272,8 +10289,8 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       const plannedIds=new Set(plannedMoves.flatMap(m=>[m.id,m.altId].filter(Boolean).map(id=>aliases.get(id)??id)));
       const extras=[...dayGroups()].filter(([id])=>!plannedIds.has(aliases.get(id)??id));
       const appendExtras=list=>{for(const [id,group] of extras){
-        const row=node('div','plan-move-row'),btn=rowButton('', 'resumeMove',id),goal=activeGoal(id),complete=Boolean(goal&&goal.done>=goal.target);row.dataset.complete=String(complete);
-        btn.classList.add('plan-move-tile');btn.setAttribute('aria-pressed',String(id===movementId));const label=node('span','plan-move-label');label.append(node('strong',null,movementName(group.sample)));if(plannedMoves.length)label.append(node('small',null,'额外训练'));btn.append(label,node('span','plan-move-count',goal?`${goal.actual}/${goal.target}`:`${group.sets.length} 组`));const mark=node('span','ep-completion-slot');mark.setAttribute('aria-hidden','true');if(complete)mark.append(window.EasyIcons.node('check','detail'));btn.append(mark);row.append(btn);
+        const row=node('div','plan-move-row'),btn=rowButton('', 'resumeMove',id),goal=activeGoal(id),known=Boolean(goal&&goal.target!==null),complete=known&&goal.done>=goal.target;row.dataset.complete=String(complete);
+        btn.classList.add('plan-move-tile');btn.setAttribute('aria-pressed',String(id===movementId));const label=node('span','plan-move-label');label.append(node('strong',null,movementName(group.sample)));if(plannedMoves.length)label.append(node('small',null,'额外训练'));btn.append(label,node('span','plan-move-count',known?`${goal.actual}/${goal.target}`:`${group.sets.length} 组`));const mark=node('span','ep-completion-slot');mark.setAttribute('aria-hidden','true');if(complete)mark.append(window.EasyIcons.node('check','detail'));btn.append(mark);row.append(btn);
         list.append(row);
       }};
       if (plannedMoves.length) {
@@ -10379,7 +10396,8 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       controls.reps.placeholder = timed ? '秒' : '12';
       for(const b of controls['set-form'].querySelectorAll('[data-adjust="reps"]'))b.setAttribute('aria-label',(b.dataset.direction==='1'?'增加':'减少')+(timed?'5秒':'次数'));
       controls['active-count'].textContent = active.length?'已记录 '+active.length+' 组':'';
-      const goal=item&&writable?activeGoal(movementId):null;const showGoal=goal&&!backfillMode;if(showGoal)controls['active-count'].textContent=goal.actual+'/'+goal.target+' 组';controls['active-count'].hidden=!showGoal&&!active.length;get('add-one').hidden=!goal||backfillMode||Boolean(selectedSet)||goal.done<goal.target||goal.target>=99;
+      // A plan without a target for this movement shows what was recorded, never an invented "1/3".
+      const goal=item&&writable?activeGoal(movementId):null;const showGoal=Boolean(goal&&goal.target!==null&&!backfillMode);if(showGoal)controls['active-count'].textContent=goal.actual+'/'+goal.target+' 组';controls['active-count'].hidden=!showGoal&&!active.length;get('add-one').hidden=!showGoal||Boolean(selectedSet)||goal.done<goal.target||goal.target>=99;
       const altBtn = get('alt-switch');
       if (altBtn) {
         let altTarget = null;
@@ -10400,7 +10418,14 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       element.dataset.recording=String(Boolean(item&&writable));
       controls['edit-label'].hidden = !selectedSet;
       controls['edit-label'].textContent = selectedSet ? `正在编辑第 ${active.findIndex(set => set.id === selectedSet.id) + 1} 组` : '';
-      controls.undo.hidden = Boolean(selectedSet)||!lastSaved || !todaySets().some(set => set.id === lastSaved.id && set.updatedAt === lastSaved.updatedAt);
+      // Undo belongs to the movement on screen: after switching movement it is hidden,
+      // and it always names the movement and the set it will remove.
+      const undoSet=lastSaved&&lastSaved.movementId===movementId?todaySets().find(set=>set.id===lastSaved.id&&set.updatedAt===lastSaved.updatedAt):null;
+      controls.undo.hidden = Boolean(selectedSet)||!undoSet;
+      if(undoSet){
+        const ordinal=todaySets().filter(set=>set.movementId===movementId).findIndex(set=>set.id===undoSet.id)+1;
+        controls.undo.textContent=`撤销「${item?.name??undoSet.movementName??'本动作'}」第 ${ordinal} 组`;
+      }
       updateSaveLabel();
       renderLast();
 
@@ -11327,12 +11352,14 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       if(oldSet?.recordedAt)set.recordedAt=oldSet.recordedAt;
       else if(!oldSet&&ctx.mode==='normal')set.recordedAt=new Date().toISOString();
       if (oldSet?.note) set.note = oldSet.note;
-      if (!oldSet && weightTypes[mode].field && set.weight === null) {
+      // Editing reuses the creation rules: a saved set may not be emptied into an
+      // invalid record. Removing a set stays a separate, explicit action.
+      if (weightTypes[mode].field && set.weight === null) {
         feedback('请填写本组实际重量；空杆或自重请选择对应计重方式。', true);
         controls.weight.focus({ preventScroll: true });
         return;
       }
-      if (!oldSet && set.reps === null) {
+      if (set.reps === null) {
         feedback(item.timed ? '请填写实际持续秒数。' : '请填写实际次数。', true);
         controls.reps.focus({ preventScroll: true });
         return;
@@ -11382,7 +11409,8 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     });
 
     controls.undo.addEventListener('click', async () => {
-      const set = lastSaved;
+      // Only the set of the movement on screen can be undone here.
+      const set = lastSaved && lastSaved.movementId===movementId ? lastSaved : null;
       if (!set||savingSet||savingSport||pendingCount) return;
       const saved = await deleteSet(set);
       if (!saved) return;
@@ -11464,6 +11492,24 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       return canvas;
     }
 
+    // Bodyweight movements have no weight to compare: show the reps trend instead.
+    // Unknown values stay unknown and nothing is invented.
+    function repsSeries(movementId) {
+      const groups = new Map();
+      for (const set of personEntries()) {
+        if (set.movementId !== movementId || set.day > localDate() || set.setType === 'warmup' || !Number.isInteger(set.reps) || set.reps < 1
+            || /估计|待确认|待核|重量待补/.test(set.note ?? '')) continue;
+        if (weightTypes[set.mode]?.field && Number.isFinite(set.weight)) continue;
+        const key = GymRecordCore.growthKey(set, canonicalExercise);
+        if (!groups.has(key)) groups.set(key, { sample: set, days: new Map() });
+        const days = groups.get(key).days;
+        if (!days.has(set.day) || days.get(set.day).reps < set.reps) days.set(set.day, set);
+      }
+      return [...groups.values()]
+        .map(group => ({ ...group, rows: [...group.days.values()].sort((a, b) => a.day.localeCompare(b.day)) }))
+        .sort((a, b) => b.rows.at(-1).day.localeCompare(a.rows.at(-1).day));
+    }
+
     let trendStep = null;
 
     function showTrend(id) {
@@ -11489,7 +11535,29 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       }
       const series = trendSeries(id);
       if (!series.length) {
-        content.append(node('p', 'journal-empty', '还没有可用的重量记录；待补和估算值在历史里能看到。'));
+        const reps = repsSeries(id);
+        if (!reps.length) {
+          content.append(node('p', 'journal-empty', '还没有可用的重量或次数记录；待补和估算值在历史里能看到。'));
+          modal.showModal();
+          return;
+        }
+        get('trend-title').textContent = movementName(sample) + ' · 次数趋势';
+        const repsFilter = node('select'), repsPlot = node('div');
+        repsFilter.setAttribute('aria-label', '选择次数记录条件');
+        reps.forEach((group, index) => appendOption(repsFilter, String(index),
+          (pointOf(group.sample)?.code ?? '未标器械') + ' · ' + (weightTypes[group.sample.mode]?.name ?? '自重') + (group.sample.perSide ? ' · 每侧' : '')));
+        const renderReps = () => {
+          const { rows } = reps[Number(repsFilter.value)];
+          repsPlot.replaceChildren(
+            node('p', 'journal-trend-summary', '最近 ' + rows.at(-1).reps + ' 次 · ' + (rows.length < 2 ? '样本不足，暂不比较进步' : '仅查看记录，无可比重量依据，暂不比较进步')),
+            drawTrend(rows, { unit: '次', value: s => s.reps, connectMissing: false, connect: false }));
+          const list = node('ul', 'journal-set-list');
+          for (const set of [...rows].reverse()) list.append(node('li', 'journal-set', dateLabel(set.day) + ' · ' + setText(set)));
+          repsPlot.append(list);
+        };
+        if (reps.length > 1) { repsFilter.addEventListener('change', renderReps); content.append(repsFilter); }
+        content.append(repsPlot);
+        renderReps();
         modal.showModal();
         return;
       }
@@ -11553,7 +11621,9 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
         return;
       }
       if (button.dataset.locatePoint) {
-        element.dispatchEvent(new CustomEvent('locate-equipment', { detail: { id: button.dataset.locatePoint } }));
+        // Locating a recorded point keeps the movement whose history is on screen.
+        const group = button.closest('[data-history-group]')?.dataset.historyGroup ?? '';
+        element.dispatchEvent(new CustomEvent('locate-equipment', { detail: { id: button.dataset.locatePoint, moveId: group } }));
         return;
       }
       if (button.dataset.correctMovement) {
@@ -12600,6 +12670,9 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
   let selectedGroup = null;
   let activeCategory = '';
   let selectedMoveId = '';
+  // A station with several movements only records a movement that was actually chosen.
+  let moveChosen = false;
+  let moveChoiceCount = 0;
   let mapRecordDay = '';
   let switchContext=null, switchReturn=null;
   let mapIntent='browse',browseState=null;
@@ -12845,7 +12918,8 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     let { visible, other } = categoryMovesFor(item);
     const all=movesFor.get(item.id),compatible=switchReturn?all.filter(move=>relation(item,move.id)!=='unrelated'):[];
     if(compatible.length){visible=compatible;other=all.filter(move=>!compatible.includes(move));}
-    if(preferredMove&&!visible.some(m=>m.id===preferredMove)){const chosen=all.find(m=>m.id===preferredMove);if(chosen){visible=[chosen,...visible];other=other.filter(m=>m.id!==preferredMove);}}
+    const preferred = all.some(move => move.id === preferredMove) ? preferredMove : '';
+    if(preferred&&!visible.some(m=>m.id===preferred)){const chosen=all.find(m=>m.id===preferred);if(chosen){visible=[chosen,...visible];other=other.filter(m=>m.id!==preferred);}}
     byId('details-usage').hidden = !storage;
     byId('details-muscles').textContent = item.muscleNote || item.primaryMuscles.join('、') || '按所选动作而定';
     byId('details-more').open = false;
@@ -12867,7 +12941,12 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       button.textContent = move.name;
       moveButtons.append(button);
     }
-    showMove(item, visible.find(m=>m.id===preferredMove)?.id||visible.find(m=>m.id===switchReturn?.moveId)?.id||visible[0]?.id);
+    // Several movements on one station: the search hit, the training context or the
+    // user's own tap decides what is recorded. An unnamed default is never written.
+    moveChoiceCount = storage ? 0 : visible.length;
+    moveChosen = Boolean(switchReturn) || moveChoiceCount < 2 || Boolean(preferred);
+    const current = visible.find(m=>m.id===preferred)?.id || visible.find(m=>m.id===switchReturn?.moveId)?.id || (moveChosen ? visible[0]?.id : '');
+    showMove(item, current);
     updateDetailsPager(item);
     details.hidden = false;renderSuggestions();
     if(!restoreCamera)camera.ensureVisible(item.bounds);
@@ -12884,7 +12963,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     const index = items.findIndex(entry => entry.id === current.id);
     const target = items[index + delta];
     if (!target) return;
-    showItem(target, delta);
+    showItem(target, delta, namedMove(target, search.value));
     camera.focus(target.bounds);
   }
 
@@ -12897,7 +12976,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     const guide = byId('details-guide');
     const storage = item.category === '收纳';
     const instructions = move && GymCatalog.movements[move.name];
-    byId('details-cue').hidden = storage;
+    byId('details-cue').hidden = storage || (!move && moveChoiceCount > 1);
     const actionSummary = byId('details-action-summary');
     actionSummary.textContent = move?.name ?? '动作待补';
     actionSummary.hidden = Boolean(move && (move.name === GymCatalog.displayName(item) || !byId('details-moves').hidden));
@@ -12919,7 +12998,10 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     note.hidden=!switchReturn||kind==='current'||kind==='same';
     note.textContent=kind==='alternative'?'这是计划中的备选动作，原训练记录保留，重量按新动作独立填写。':kind==='unrelated'?'此器械不能直接替换当前动作，可返回后另选动作。':'';
     record.hidden=storage||Boolean(switchReturn&&kind==='unrelated');
-    record.textContent=kind==='current'?'返回训练':kind==='same'?'使用此器械':kind==='alternative'?'确认改练 '+move.name:'记录训练';
+    // The action that writes a record names the movement it will save; an unnamed default never records.
+    const needsChoice=!switchReturn&&moveChoiceCount>1&&!moveChosen;
+    record.disabled=needsChoice;
+    record.textContent=kind==='current'?'返回训练':kind==='same'?'使用此器械':kind==='alternative'?'确认改练 '+move.name:needsChoice?'请先选择动作':moveChoiceCount>1&&move?'记录「'+move.name+'」':'记录训练';
     record.setAttribute('aria-label',record.textContent);
     renderRecordContext(item,selectedMoveId);
   }
@@ -12968,6 +13050,14 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
   function queryEquipment(query) {
     const matches=findEquipment(query);
     return activeCategory?matches.filter(item=>matchesCategory(item,activeCategory)):matches;
+  }
+
+  // Search text that names exactly one movement on this station carries that intent into training.
+  function namedMove(item, query) {
+    const key = normalize(query ?? '');
+    if (!key) return '';
+    const hits = (movesFor.get(item.id) ?? []).filter(move => normalize(move.name) === key);
+    return hits.length === 1 ? hits[0].id : '';
   }
 
   function appendResultItem(item) {
@@ -13190,10 +13280,10 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     if(switchContext)highlightSwitch(switchContext);else syncVisualStates();
   }
 
-  function locate(item) {
+  function locate(item, moveId = '') {
     hideSearchResults();setFilters(false);
     search.blur();
-    showItem(item);
+    showItem(item,0,moveId);
     camera.focus(item.bounds);
     window.EasyViewport.focus(byId('details-title'),{scroll:false});
   }
@@ -13205,7 +13295,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       hideSearchResults();
       setFilters(false);
       if(switchReturn){const kind=relation(item);if(kind==='same'||kind==='current'){selectSwitch(item,switchReturn.moveId);return;}}
-      showItem(item);
+      showItem(item,0,namedMove(item,search.value));
     }else if(point&&!details.hidden)closeDetails();
   }
 
@@ -13230,12 +13320,12 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
   searchForm.addEventListener('submit', event => {
     event.preventDefault();
     const matches = queryEquipment(search.value);
-    if (matches.length === 1) {if(switchContext){activateEquipment(byId(matches[0].id));}else locate(matches[0]);}
+    if (matches.length === 1) {if(switchContext){activateEquipment(byId(matches[0].id));}else locate(matches[0],namedMove(matches[0],search.value));}
     else showSearchResults();
   });
   searchResults.addEventListener('click', event => {
     const result = event.target.closest('.result');
-    if(result){const item=equipmentById.get(result.dataset.equipmentId);if(switchContext){activateEquipment(byId(item.id));}else locate(item);}
+    if(result){const item=equipmentById.get(result.dataset.equipmentId);if(switchContext){activateEquipment(byId(item.id));}else locate(item,namedMove(item,search.value));}
   });
   categoryFilters.addEventListener('click', event => {
     const button = event.target.closest('button[data-category]');
@@ -13312,13 +13402,13 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     if (!selectedGroup) return;
     const item=equipmentById.get(selectedGroup.id);
     if(switchReturn){selectSwitch(item,selectedMoveId,true);return;}
-    if(!item||item.category==='收纳')return;
+    if(!item||item.category==='收纳'||(moveChoiceCount>1&&!moveChosen))return;
     const recordDay=mapRecordDay;
     onPick({item,moveId:selectedMoveId,day:recordDay});
   });
   byId('details-moves').addEventListener('click', event => {
     const button = event.target.closest('button[data-move-id]');
-    if (button && selectedGroup) {const item=equipmentById.get(selectedGroup.id);showMove(item,button.dataset.moveId);}
+    if (button && selectedGroup) {const item=equipmentById.get(selectedGroup.id);moveChosen=true;showMove(item,button.dataset.moveId);}
   });
   suggestions.addEventListener('click',event=>{const b=event.target.closest('button[data-equipment-id]'),item=b&&equipmentById.get(b.dataset.equipmentId);if(!item)return;hideSearchResults();setFilters(false);showItem(item,0,b.dataset.moveId);camera.focus(item.bounds);});
   byId('map-cancel-backfill').addEventListener('click',()=>{
@@ -15231,13 +15321,20 @@ const femaleBackPaths = [
     return date.getFullYear()===y&&date.getMonth()===m-1&&date.getDate()===d;
   }
   function eventTime(set,now){
-    if(typeof set.recordedAt==='string'){
-      const stamp=Date.parse(set.recordedAt);
-      if(Number.isFinite(stamp)&&stamp>=0&&stamp<=now+300000)return {stamp:Math.min(stamp,now),precision:'minute'};
-    }
     if(!validDay(set.day))return null;
     const [y,m,d]=set.day.split('-').map(Number);
-    return {stamp:Math.min(new Date(y,m-1,d,23,59,59,999).getTime(),now),precision:'day'};
+    const dayStamp=new Date(y,m-1,d,23,59,59,999).getTime();
+    if(typeof set.recordedAt==='string'){
+      const stamp=Date.parse(set.recordedAt);
+      if(Number.isFinite(stamp)&&stamp>=0&&stamp<=now+300000){
+        // A corrected training date wins over the entry time: the estimate follows the day
+        // the training happened, at day precision. recordedAt itself stays for audit.
+        const recorded=new Date(stamp);
+        const recordedDay=[recorded.getFullYear(),String(recorded.getMonth()+1).padStart(2,'0'),String(recorded.getDate()).padStart(2,'0')].join('-');
+        if(recordedDay===set.day)return {stamp:Math.min(stamp,now),precision:'minute'};
+      }
+    }
+    return {stamp:Math.min(dayStamp,now),precision:'day'};
   }
   function effort(rir){
     if(!Number.isInteger(rir)||rir<0||rir>10)return 0.9;
