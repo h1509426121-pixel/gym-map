@@ -492,6 +492,7 @@ export default {
   'no sets': 'set yok',
   'Delete workout?': 'Antrenman silinsin mi?',
   'This removes it from your history for good.': 'Geçmişinden kalıcı olarak kaldırılır.',
+  'This moves it to the recycle bin, where you can restore it.': 'Geri dönüşüm kutusuna taşınır ve oradan geri yükleyebilirsiniz.',
   'Workout deleted': 'Antrenman silindi',
   'Delete workout': 'Antrenmanı sil',
   'Rename workout': 'Antrenmanı yeniden adlandır',

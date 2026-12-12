@@ -485,6 +485,7 @@ export default {
   "no sets": "بدون ست",
   "Delete workout?": "تمرین حذف شود؟",
   "This removes it from your history for good.": "این آن را برای همیشه از تاریخچه شما حذف می‌کند.",
+  "This moves it to the recycle bin, where you can restore it.": "به سطل زباله منتقل می‌شود و از آنجا می‌توانید آن را بازیابی کنید.",
   "Workout deleted": "تمرین حذف شد",
   "Delete workout": "حذف تمرین",
   "That's the whole workout!": "همه تمرین‌ها تمام شد!",

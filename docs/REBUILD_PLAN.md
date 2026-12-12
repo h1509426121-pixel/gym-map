@@ -417,3 +417,16 @@ Easy Pro 需要：
 - 真实浏览器（390×844）10 项全部通过，无控制台错误：直链 `/home` 落到训练、上游首页的品牌与每周目标消失、三个一级页都有设置入口、齿轮进设置、返回回到来处、无历史时回到恢复。
 - 测试：`back` + `App` + `lib/easy-*` + `views/Recovery` 合计 18 个文件 176 个用例通过；`VITE_DEMO=1 vite build` 通过。
 - 已知缺口：`views/settings-pages.test.jsx` 在十二月会失败（上游主题页的「雪球」「圣诞日历」两行不在搜索里）—— 该页在 Easy Pro 里已因策略隐藏，与本刀无关，未改。
+
+### 集成修正：合并缺陷、演示外观、旧 Safari 兜底、语言包与全量回归（已提交）
+- 逐条合并表不再被整体覆盖：`gymMaps` / `planBackups` / 小米四张图进了 `STAMPED_MAPS` 却没进 `OWN_MERGE`，改动时会被盖上 `edited.<字段>`，合并时整张表听最后改动的那一份 —— 另一台设备改的场馆、计划快照或小米读数会丢。客户端与服务端（`api/sync-stamps.js`）都改为从 `STAMPED_MAPS` 推导 `OWN_MERGE`，不再靠手抄；新增 24 个回归用例（每张表一个），去掉修复即有 6 个失败（`gymMaps`、`planBackups`、`xiaomiDevices`、`xiaomiReadings`、`xiaomiDaily`、`xiaomiUnbound`）。
+- 演示构建的默认外观：`resetDemo` 原来用 `clone(DEF)` 建档，显示底座的深色 + 绿色；改为 `freshState()`，与任何新副本一致（浅色、Easy Pro 蓝、整页训练列表）。
+- 旧 Safari（< 16.2）没有 `color-mix()`：`easy.css` 里 16 处混色（人体图状态色、选中行、强调卡片、徽标、场馆热区）原来没有兜底，旧版 Safari 上这些颜色会整个消失；补上 `@supports not (color: color-mix(...))` 块里的纯色兜底（带透明度），源码与压缩后都通过 `color-mix-fallback` 检查。
+- 语言包补齐：第八刀新增的回收站提示语只加进了 `zh.js`，`check-locales` 因此一直失败；25 个语言包补上各自译文（26 个语言包 5972 个键一致）。
+- 设置搜索补齐：十二月才出现的「摇一摇，雪花水晶球」开关原来搜不到，补上搜索条目；圣诞日历入口是主题自己的页面、不是设置项，在用例里注明不参与搜索。
+- 旧契约的用例跟上新契约（之前一直红着没人管）：`back.native` 的根页面（`/stats` → `/data`）、`Workout` 最小化后回到训练页（`/home` → `/training`）、计划导入按钮的新文案、删除训练的确认文案；`rest-alert.native` 不再要求已被删除的 iOS CI 工作流；内置动作媒体的三个用例文件在用例里打开 `EASY_EXERCISE_MEDIA`（本构建不携带内置动作图，`Media.easy` 覆盖实际构建）。
+- 跨平台：`color-mix-fallback`、`Seasonal.lazy`、`android-asset-packs`、`check-mobile-bundle` 四个用例文件里的路径分隔符改为与平台无关。
+- 本仓库不携带的东西：`web/`（nginx 模板、Dockerfile）与 `website/`（apple-app-site-association）不在第四代仓库里，`api-base` / `csp` / `app-links` 三个用例文件在文件缺失时跳过相关用例并写明原因（其余用例照常运行）。
+- 验证：`src` 全量 976 个文件 11062 个用例通过、34 个跳过（2 个文件整体跳过：`csp`、`app-links`）；`scripts/check-locales` 26 个语言包 5972 个键一致；`VITE_DEMO=1 vite build` 通过；迁移演练与 `migrate.mjs` 跑通。vitest 收尾时还报了一个与用例无关的 worker 竞态（`Closing rpc while "onUserConsoleLog" was pending`，来自 `App.workout-tabbar.test.jsx` 的控制台转发），不是用例失败。
+- 真实浏览器（390×844，演示构建，中文）13 项全部通过，无控制台错误，截图 `docs/rebuild-evidence/easy-integration-*.png` 与 `easy-migrate2-*.png`：演示默认浅色 + Easy Pro 蓝；直链 `/home` 落到训练；恢复 / 训练 / 数据三页各有且只有一个设置入口，进设置后「返回」回到来处；训练页「开始训练」不再重复今日入口；把第九刀的迁移结果写进本机状态后，数据页显示 12 次训练、历史列出 12 天，训练详情里平板支撑按 `1:00` 显示、单臂划船左右分开（`左 20×10 · 右 20×10`），身体数据页有腰围 / 臀围 / 胸部与自定义测量「骨骼肌量 31.2 kg」，计划页有迁移过来的两个计划并排进每周安排。
+- 已知缺口（下一刀）：Supabase 账户与同步（现在仍走上游 Node API）；旧 APK 覆盖升级与真机验证；计划 / 动作库 / 历史 / 身体数据 / 设置页统一；自定义动作、器械档案、场馆卡与体测 / 体重同一天的冲突仍按「后写的赢」。

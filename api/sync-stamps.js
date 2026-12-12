@@ -68,10 +68,9 @@ const OWN_MERGE = new Set([
   '_ts', '_rev', '_wid', '_wids', '_unstamped', '_prior', 'active', 'unit', 'unitSet', 'resetAt', 'resetIds', 'deleted', 'edited', 'undone', 'routineOrder',
   'workouts', 'routines', 'customEx', 'equipProfiles', 'gymCards', 'bodyweight', 'measurements', 'favEx',
   'exWeights', 'balanceOverrides', 'loadKind', 'plates', 'dbLoad', 'dumbbells', 'stackWeights', 'exUnit', 'dayNotes', 'dayPhotos', 'exMerged', 'exGym', 'sessionTargets', 'exMedia', 'recoverySessions', 'gymNotes', 'journalFolders', 'dayForm', 'activities',
-  // Easy Pro's own maps (frontend/src/lib/sync-merge.js OWN_MERGE): venue maps, plan snapshots, the
-  // Xiaomi health maps, the recycle bin and the conflict versions. Merged by the app per entry, so
-  // never stamped here as a whole setting.
-  'gymMaps', 'planBackups', 'xiaomiDevices', 'xiaomiReadings', 'xiaomiDaily', 'xiaomiUnbound', 'trash', 'conflicts',
+  // The recycle bin and the conflict versions (frontend/src/lib/easy-recover.js) are merged per
+  // entry by the app too, but are not in STAMPED_MAPS below (the app merges them with its own loop).
+  'trash', 'conflicts',
 ]);
 // `modules` (frontend lib/modules.js) per module, as the app stamps it.
 const PER_KEY = new Set(['week', 'dayPlan', 'exNotes', 'barWeights', 'exAliases', 'exShownName', 'programmes', 'modules']);
@@ -79,6 +78,9 @@ const PER_KEY = new Set(['week', 'dayPlan', 'exNotes', 'barWeights', 'exAliases'
 // key by the app, so never stamped here as a whole setting. dayNotes is a note per day off,
 // dayPhotos a progress photo filed under a day (#557), one entry per photo.
 export const STAMPED_MAPS = ['balanceOverrides', 'loadKind', 'plates', 'dbLoad', 'dumbbells', 'stackWeights', 'exUnit', 'dayNotes', 'dayPhotos', 'exMerged', 'exGym', 'sessionTargets', 'exMedia', 'recoverySessions', 'gymNotes', 'journalFolders', 'dayForm', 'activities', 'gymMaps', 'planBackups', 'xiaomiDevices', 'xiaomiReadings', 'xiaomiDaily', 'xiaomiUnbound'];
+// Same rule as the app (sync-merge.js): a stamped map is merged per entry by the client, so the
+// server never stamps it as a whole setting. Derived, so a map added above cannot be missed here.
+for (const f of STAMPED_MAPS) OWN_MERGE.add(f);
 const ENTRY_META = new Set(['id', '_ts', '_f', '_u']);
 const ENTRY_LISTS = ['routines', 'customEx', 'equipProfiles', 'gymCards', 'workouts'];
 

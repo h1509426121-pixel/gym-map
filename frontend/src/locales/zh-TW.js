@@ -488,6 +488,7 @@ export default {
   'no sets': '無組數',
   'Delete workout?': '刪除本次訓練？',
   'This removes it from your history for good.': '這將從歷史紀錄中永久刪除。',
+  'This moves it to the recycle bin, where you can restore it.': '它會移入回收筒，可以隨時復原。',
   'Workout deleted': '訓練已刪除',
   'Delete workout': '刪除訓練',
   'Rename workout': '重新命名訓練',

@@ -788,6 +788,10 @@ const OWN_MERGE = new Set([
   // 回收站与冲突版本（lib/easy-recover.js）：按条目盖章合并，不走「较新副本的设置」那一套。
   'trash', 'conflicts',
 ])
+// 每一张逐条盖章的表（STAMPED_MAPS）都按条目合并（mergeStampedMap），所以一张也不能再被当成
+// 「整个设置」盖章：否则 `edited.<字段>` 会把整张表交给最后改动的那一份，另一台设备改的条目就没了
+// （gymMaps、planBackups 和小米四张图都漏过）。这里从 STAMPED_MAPS 推导，以后新增的表不会再漏。
+for (const f of STAMPED_MAPS) OWN_MERGE.add(f)
 // Stamped per key instead of whole: one day of the plan, one exercise's note or bar, one programme
 // (lib/programmes.js; the running one, `programme`, is a plain setting).
 // `modules` (lib/modules.js): one switch per feature area, so Body off on the phone and Seasonal off

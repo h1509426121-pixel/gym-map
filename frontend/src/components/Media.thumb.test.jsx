@@ -8,6 +8,9 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true
 // A still that will not load (offline and never cached, a lapsed session on a gated instance)
 // gets the neutral tile an exercise without media has, not the browser's broken-image glyph (#281).
 vi.mock('../store/useStore.js', () => ({ useStore: () => null }))
+// The Easy Pro build ships no built-in exercise media (lib/easy-defaults.js); this covers the
+// path itself, so the flag is switched on here. Media.easy.test.jsx covers the build as it ships.
+vi.mock('../lib/easy-defaults.js', () => ({ EASY_EXERCISE_MEDIA: true }))
 const { Thumb } = await import('./Media.jsx')
 
 const mounted = []

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { highestStamp, stampChange, keepReset, localExtras, mergeDeletions, stampDeletions, stampEdits, mergeBodyweight, mergeResetIds, mergeStampedMap, mergeStates, newerOf, resetIdsOf, RESET_ID_MAX, sinceReset, stampCustomEx, stampRoutines, stampWorkout, unionById } from './sync-merge.js'
+import { highestStamp, stampChange, keepReset, localExtras, mergeDeletions, stampDeletions, stampEdits, mergeBodyweight, mergeResetIds, mergeStampedMap, mergeStates, newerOf, resetIdsOf, RESET_ID_MAX, sinceReset, stampCustomEx, stampRoutines, stampWorkout, unionById, STAMPED_MAPS } from './sync-merge.js'
 import { mergeImport } from './import-csv.js'
 import { recoverableOf } from './easy-recover.js'
 import { convertBodyWeight, convertStateUnit, convertWeight } from './units.js'
@@ -1077,4 +1077,24 @@ describe('what a merge could not keep goes to conflicts (lib/easy-recover.js)', 
     const B = base({ _ts: 200, trash: { 'workouts:w2': { id: 'workouts:w2', of: 'workouts', key: 'w2', at: 200, record: { id: 'w2' }, _ts: 200 } } })
     expect(Object.keys(mergeStates(A, B).trash).sort()).toEqual(['workouts:w1', 'workouts:w2'])
   })
+})
+
+// 逐条盖章的表（STAMPED_MAPS）按条目合并，所以一张也不能再被当成「整个设置」盖章（OWN_MERGE）：
+// 否则 `edited.<字段>` 会把整张表交给最后改动的那一份，另一台设备改的条目就没了。
+describe('a stamped map is never handed over whole', () => {
+  for (const f of STAMPED_MAPS) {
+    it(`${f}: keeps the entry each device changed`, () => {
+      const start = base({ _ts: 1, [f]: { a: { v: 1, _ts: 1 }, b: { v: 1, _ts: 1 } } })
+      const phone = clone(start)
+      phone[f].a = { v: 2, _ts: 2 }
+      phone._ts = stampChange(start, phone, 2)
+      const laptop = clone(start)
+      laptop[f].b = { v: 3, _ts: 3 }
+      laptop._ts = stampChange(start, laptop, 3)
+      expect(phone.edited?.[f]).toBeUndefined()
+      const m = mergeStates(phone, laptop)
+      expect(m[f].a.v).toBe(2)
+      expect(m[f].b.v).toBe(3)
+    })
+  }
 })

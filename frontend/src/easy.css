@@ -234,3 +234,21 @@
 .ep-recover .ep-row-label { flex: 1; min-width: 0; }
 .ep-recover .ep-row-actions-inline { flex: none; }
 .ep-recover .ep-link { white-space: nowrap; }
+
+/* Safari before 16.2 has no color-mix(): a plain stand-in for every mix above, in the form the
+   minifier cannot drop (the same selector and property inside an @supports-not block). */
+@supports not (color: color-mix(in srgb, red 50%, blue)) {
+  .ep-bm-muscle[data-state='rest'] path { fill: var(--ep-rest); fill-opacity: 0.62; }
+  .ep-bm-muscle[data-state='recovering'] path { fill: var(--ep-recovering); fill-opacity: 0.48; }
+  .ep-bm-muscle[data-state='ready'] path { fill: var(--ep-ready); fill-opacity: 0.37; }
+  .ep-row[aria-pressed='true'] { background: var(--ep-sep); }
+  .ep-card-strong { border-color: var(--ep-accent); }
+  .ep-badge { background: var(--ep-sep); }
+  .ep-badge[data-tone='done'] { background: var(--ep-sep); color: var(--ep-ready); }
+  .ep-badge[data-tone='warn'] { background: var(--ep-sep); color: var(--ep-recovering); }
+  .ep-gymmap-hot { fill: var(--ep-accent); fill-opacity: 0.08; stroke: var(--ep-accent); stroke-opacity: 0.55; }
+  .ep-gymmap-hot:hover { fill: var(--ep-accent); fill-opacity: 0.16; }
+  .ep-gymmap-hot[data-hit] { fill: var(--ep-accent); fill-opacity: 0.22; }
+  .ep-gymmap-hot[data-off] { fill: var(--ep-rest); fill-opacity: 0.14; }
+  .ep-gymmap-hot[data-drag] { fill: var(--ep-accent); fill-opacity: 0.3; }
+}

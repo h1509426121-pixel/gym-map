@@ -212,6 +212,7 @@ export default {
   "no sets": "セットなし",
   "Delete workout?": "トレーニングを削除しますか？",
   "This removes it from your history for good.": "履歴から完全に削除されます。",
+  "This moves it to the recycle bin, where you can restore it.": "ごみ箱に移動します。後から復元できます。",
   "Workout deleted": "トレーニングを削除しました",
   "Delete workout": "トレーニングを削除",
   "Rename workout": "トレーニング名を変更",
