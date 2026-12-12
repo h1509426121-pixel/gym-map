@@ -285,6 +285,12 @@ export default function EasyData() {
               <span className="ep-row-value">{pending ? `${pending} 条待处理` : '暂无'}</span>
             </button>
           </li>
+          <li>
+            <button type="button" className="ep-row" onClick={() => nav('/migrate')}>
+              <span className="ep-row-label">导入旧版数据</span>
+              <span className="ep-row-value">备份文件</span>
+            </button>
+          </li>
         </ul>
       </section>
     </div>

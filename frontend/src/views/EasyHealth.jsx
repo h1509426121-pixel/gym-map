@@ -52,7 +52,7 @@ function DayForm({ day, onSave }) {
           </label>
         ))}
       </div>
-      {error && <p className="ep-health-error" role="alert">{error}</p>}
+      {error && <p className="ep-error" role="alert">{error}</p>}
       <button type="submit" className="ep-btn ep-btn-primary">保存这一天的数字</button>
     </form>
   )
