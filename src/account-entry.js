@@ -340,7 +340,12 @@ function start(){
     ui.password.value='';ui.password.type='password';ui.reveal.textContent='显示密码';ui.reveal.setAttribute('aria-pressed','false');
     setFormBusy(false);
     say(mode==='upgrade'?'保留已有训练记录，开启云端同步。':switching?'请输入目标账户的手机号与密码。':'');
-    if(!loginDialog.open)loginDialog.showModal();
+    if(!loginDialog.open){loginDialog.showModal();
+      // showModal() focuses the first field, which would raise the soft keyboard on a phone
+      // before the person has chosen between signing in and staying local. The first screen
+      // stays calm until they tap a field.
+      const focused=document.activeElement;if(focused&&focused.matches?.('input,textarea'))focused.blur();
+    }
     window.EasyViewport?.schedule();
     // Never make someone type credentials the server will refuse: ask the server first.
     void checkAuthConfig().then(problem=>{
