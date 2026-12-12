@@ -17,7 +17,9 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript','
 function historyDist(sha,name){
   const dir=join(root,name);
   mkdirSync(dir,{recursive:true});
-  execFileSync('bash',['-c',`git archive ${sha} dist | tar -x -C ${dir} --strip-components=1`]);
+  // The extraction runs through bash, where a Windows separator would be read as an escape.
+  const target=dir.split('\\').join('/');
+  execFileSync('bash',['-c',`git archive ${sha} dist | tar -x -C "${target}" --strip-components=1`]);
   const version=JSON.parse(readFileSync(join(dir,'version.json'),'utf8')).version;
   return {dir,version};
 }
