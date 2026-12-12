@@ -66,7 +66,7 @@
 
 **第三代正式版（main / 线上）**
 
-6. 跨设备回收站的可恢复副本仍只保存在本机（`docs/development/sync-scenarios.md` 2.3）。
+6. 跨设备回收站：界面与服务端脚本都已备好，只差生产部署——`scripts/sql/easy_v2_recycle_bin.sql`（墓碑保留删除前内容 + `easy_v2_purge`）需生产复核、备份与演练后执行；部署前另一台设备只能看到「已删除」，无法直接恢复（界面如实说明）。本机回收站仍只保存在本机。
 7. 服务端回退后已确认记录不会自动补传，需要人工对账（`sync-scenarios.md` 2.2）。
 8. 生产同步、真实多设备与真实小米采集未验收（`sync-scenarios.md` 第 3 节）。
 
@@ -127,7 +127,7 @@
 | 14 | 小米健康：设置内管理，仅何账户可读，来源区分 | `src/measurements.js`、设置设备页 | 部分实现 / 待生产验证 | 设备页说明改为模式中立；本机旧授权只读、无新绑定入口（#99 设计如此）；生产绑定需单独授权 | 截图确认 |
 | 15 | 云同步：本地优先、离线队列、自动补传、换机恢复 | `src/account/account-cache.mjs`、`src/journal.js` | 部分实现 | 17 类场景待验证 | 隔离账户 e2e 覆盖部分场景 |
 | 16 | 同步冲突：能无损自动解决则自动，否则保留双方 | `src/account/account-cache.mjs`、`src/app-settings.js` 冲突页 | 已实现（隔离已验证，真实未验收） | 无损情况自动合并；其余保留双方，并在设置内提供可完成的出口（保留本机 / 保留云端 / 保留双方 / 稍后处理） | `tests/sync-conflict.test.mjs`、`tests/conflict-exit.test.mjs`、`tests/isolated/conflict-review.browser.mjs` |
-| 17 | 跨设备回收站：删除与恢复状态跨设备一致 | `src/index.html` 回收站、`src/journal.js` `_localTrash`、`src/account/account-cache.mjs` 墓碑 | 部分实现（隔离已验证，真实未验收） | 云端墓碑与「恢复为新记录」已跨设备；可恢复副本仍只保存在本机 | `tests/account-phase.test.mjs`、`tests/isolated/conflict-review.browser.mjs` |
+| 17 | 跨设备回收站：删除与恢复状态跨设备一致 | `src/index.html` 回收站、`src/journal.js` `_localTrash`、`src/app-settings.js` 云端回收站、`src/account/account-cache.mjs` 墓碑 / `restoreTombstone` / `purge` | 部分实现（隔离已验证，真实未验收） | 云端墓碑、「恢复为新记录」与「永久删除」都已接入设置页；跨设备能否恢复取决于服务端是否保留删除前内容（`scripts/sql/easy_v2_recycle_bin.sql` 待生产部署）；本机回收站只保存在本机 | `tests/account-phase.test.mjs`、`tests/isolated/conflict-review.browser.mjs` |
 | 18 | 历史迁移：按唯一 ID 认领，先备份后迁移 | `src/account/migrate.mjs`、`scripts/sql/*`、`docs/development/b02-account-cutover.md` | 待生产验证 | 代码与手册已备；生产操作需授权 | 隔离测试在 CI |
 | 19 | 设置：独立全屏、iOS 分组、二级页面统一返回 | `src/index.html`、`src/app-settings.js`、`src/styles/*` | 部分实现 | 手机端已全屏；宽屏仍为居中面板（待确认）；分组排序待确认 | 截图确认 |
 | 20 | 隐私与安全：保留独立二级页面，真实反映隔离/授权/存储 | `src/index.html` 隐私页 | 已实现 | 更新为真实描述（云同步范围、草稿不上传、账户默认关闭、切换需验证密码） | 截图确认 |
