@@ -235,6 +235,17 @@
 .ep-recover .ep-row-actions-inline { flex: none; }
 .ep-recover .ep-link { white-space: nowrap; }
 
+/* 健康记录：日期切换一行（两个 44px 的箭头夹着日期），饮水数字在左，三个加减按钮在下面。 */
+.ep-health-date { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; }
+.ep-health-date .ep-btn { flex: none; width: var(--ep-tap); padding: 0; font-size: 22px; line-height: 1; }
+.ep-health-day { flex: 1; display: grid; justify-items: center; gap: 2px; }
+.ep-health-day strong { font-size: 17px; line-height: 22px; font-weight: 600; }
+.ep-health-day span { color: var(--ep-ink-2); font-size: 12px; line-height: 16px; }
+.ep-health-today { margin: 0 0 8px; text-align: center; }
+.ep-health-water-count { font-size: 28px; line-height: 34px; font-weight: 700; }
+.ep-health-water-count small { margin-left: 4px; color: var(--ep-ink-2); font-size: 13px; font-weight: 400; }
+.ep-health-error { margin: 0 0 10px; color: var(--ep-rest); font-size: 13px; line-height: 18px; }
+
 /* Safari before 16.2 has no color-mix(): a plain stand-in for every mix above, in the form the
    minifier cannot drop (the same selector and property inside an @supports-not block). */
 @supports not (color: color-mix(in srgb, red 50%, blue)) {

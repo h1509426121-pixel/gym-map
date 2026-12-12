@@ -4,6 +4,7 @@ import { useStore } from '../store/useStore.js'
 import { recentLifts, recentWorkouts, trainingOverview } from '../lib/easy-summary.js'
 import { yearActivity, strengthTrends, personalBests, muscleVolume } from '../lib/easy-analytics.js'
 import { xiaomiSummary } from '../lib/easy-xiaomi.js'
+import { healthLine } from '../lib/easy-health.js'
 import { recoverableOf } from '../lib/easy-recover.js'
 import EasySettingsLink from '../components/EasySettingsLink.jsx'
 import { exOr } from '../lib/exercises.js'
@@ -232,6 +233,14 @@ export default function EasyData() {
               <span className="ep-row-label">小米健康</span>
               <span className="ep-row-value">
                 {xiaomi.readings.length ? `${xiaomi.devices.length} 台设备 · 最近 ${cnDate(xiaomi.readings[0].d)}` : '手环 / 体脂秤'}
+              </span>
+            </button>
+          </li>
+          <li>
+            <button type="button" className="ep-row" onClick={() => nav('/health')}>
+              <span className="ep-row-label ep-stack">
+                <span>健康记录</span>
+                <span className="ep-row-sub">{healthLine(S, today) || '饮水 · 睡眠 · 营养'}</span>
               </span>
             </button>
           </li>

@@ -106,7 +106,9 @@ const list = v => (Array.isArray(v) ? v : [])
 // planBackups a snapshot of the plan taken before an import replaced it (lib/easy-plan-import.js).
 // xiaomiDevices / xiaomiReadings / xiaomiDaily / xiaomiUnbound the Xiaomi health devices, the per-day
 // source of a reading (scale / band), and the devices taken off this device's list (lib/easy-xiaomi.js).
-export const STAMPED_MAPS = ['balanceOverrides', 'loadKind', 'plates', 'dbLoad', 'dumbbells', 'stackWeights', 'exUnit', 'dayNotes', 'dayPhotos', 'exMerged', 'exGym', 'sessionTargets', 'exMedia', 'recoverySessions', 'gymNotes', 'journalFolders', 'dayForm', 'activities', 'gymMaps', 'planBackups', 'xiaomiDevices', 'xiaomiReadings', 'xiaomiDaily', 'xiaomiUnbound']
+// healthDays the lightweight health log (lib/easy-health.js), one entry per day; a cleared day is a
+// stamped tombstone ({ gone: true, _ts }), so the other device's copy of that day does not bring it back.
+export const STAMPED_MAPS = ['balanceOverrides', 'loadKind', 'plates', 'dbLoad', 'dumbbells', 'stackWeights', 'exUnit', 'dayNotes', 'dayPhotos', 'exMerged', 'exGym', 'sessionTargets', 'exMedia', 'recoverySessions', 'gymNotes', 'journalFolders', 'dayForm', 'activities', 'gymMaps', 'planBackups', 'xiaomiDevices', 'xiaomiReadings', 'xiaomiDaily', 'xiaomiUnbound', 'healthDays']
 
 /** The copy with the later `_ts`; on a tie the first argument (callers pass local first). */
 export const newerOf = (a, b) => ((b?._ts || 0) > (a?._ts || 0) ? b : a)

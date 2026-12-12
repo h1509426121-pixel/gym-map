@@ -130,6 +130,8 @@ const EasyData = lazyView(() => import('./views/EasyData.jsx'))
 const EasyGymMap = lazyView(() => import('./views/EasyGymMap.jsx'))
 // 小米健康：数据下的二级页（手环 / 体脂秤的读数与来源），同样是打开时才取。
 const EasyXiaomi = lazyView(() => import('./views/EasyXiaomi.jsx'))
+// 健康记录：数据下的二级页（饮水 / 睡眠 / 营养四项 / 步数与身体目标）。
+const EasyHealth = lazyView(() => import('./views/EasyHealth.jsx'))
 // 回收站与冲突版本：数据下的二级页，被删掉或合并不下的记录在这里恢复。
 const EasyRecover = lazyView(() => import('./views/EasyRecover.jsx'))
 // The app tour's overlay (components/Tour.jsx): fetched when it opens, never before.
@@ -431,6 +433,7 @@ function Shell() {
       <Route path="/gym-map" element={<EasyGymMap />} />
       <Route path="/data" element={<EasyData />} />
       <Route path="/xiaomi" element={<EasyXiaomi />} />
+      <Route path="/health" element={<EasyHealth />} />
       <Route path="/recover" element={<EasyRecover />} />
       {/* A module switched off (Settings → Modules, lib/modules.js) takes its screens with it: the
           route falls through to the catch-all redirect below. The data stays where it is. */}

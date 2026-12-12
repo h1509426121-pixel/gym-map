@@ -14,6 +14,9 @@
 //     写成自定义测量 `xm-skeletal-muscle`（与小米健康读到的同一个量共用同一个字段）。
 //   · 个性化计划日 → openGym 的 routines + week（周一=1 … 周六=6、周日=0）。组数取 `targetSets`
 //     或目标文本开头的「N 组」；读不出、映射不到动作、或单侧写法有歧义的条目进 `planPending`。
+//   · 健康记录（账户模式在 `backup._manualHealth`，本机模式是另给的一份导出文件 `healthExport`）
+//     → `healthDays` / `healthGoal`（lib/easy-health.js）：只迁饮水 / 睡眠 / 营养四项 / 步数与身体目标，
+//     餐食与食物库不迁、只计数。
 //   · 未知计重方式、没能映射到动作库的动作、读不出的数值……一律进报告（`pending` / `planPending` /
 //     `metricPending`），原记录留在报告里，**不写进新状态、不丢弃**。
 //   · 计划版本历史、其它运动、更正备份、待同步队列本刀不迁，报告里给出条数。
@@ -23,6 +26,7 @@
 
 import { EXIDX, isAssisted, isBodyweightEq } from './exercises.js'
 import { LEGACY_MOVE_EXIDS } from './easy-gymmap-venue.js'
+import { migrateHealthExport, migrateManualHealth } from './easy-health.js'
 import { normalizeMeasurementEntry } from './measurements.js'
 import { syncSideAggregate } from './workout-model.js'
 
@@ -233,10 +237,39 @@ function convertPlanMove(move, movement, moveExIds) {
 }
 
 /**
- * 迁移一个档案。`barWeights` 给出杠铃重量（按 equipmentId、movementId 或 '*'），
- * 没有就不换算 plates 记录。返回 { state, report }；state 是不带训练历史的其余字段由应用补齐的片段。
+ * 旧版健康记录 → 第四代的 `healthDays` / `healthGoal`。两个来源都有时，账户记录优先于导出文件
+ * （同一档案），导出文件只补账户记录里没有的日子；没有来源就返回 null（不写任何健康字段）。
  */
-export function migrateProfile(backup, { profileId = null, barWeights = {}, moveExIds = LEGACY_MOVE_EXIDS, now = Date.now() } = {}) {
+function migrateHealth(backup, profileId, healthExport, now) {
+  const parts = []
+  if (isMap(backup._manualHealth)) parts.push(migrateManualHealth(backup._manualHealth, { profileId, now }))
+  if (healthExport != null) parts.push(migrateHealthExport(healthExport, { profileId, now }))
+  if (!parts.length) return null
+  const healthDays = {}
+  for (const p of [...parts].reverse()) Object.assign(healthDays, p.healthDays)
+  const healthGoal = parts.find(p => p.healthGoal)?.healthGoal || null
+  const values = Object.values(healthDays)
+  const notMigrated = {}
+  for (const p of parts) for (const [k, n] of Object.entries(p.report.notMigrated)) notMigrated[k] = (notMigrated[k] || 0) + n
+  return {
+    healthGoal, healthDays,
+    report: {
+      sources: parts.map(p => p.report.source),
+      days: values.filter(v => !v.gone).length,
+      tombstones: values.filter(v => v.gone).length,
+      goal: !!healthGoal,
+      pending: parts.flatMap(p => p.report.pending),
+      notMigrated,
+    },
+  }
+}
+
+/**
+ * 迁移一个档案。`barWeights` 给出杠铃重量（按 equipmentId、movementId 或 '*'），
+ * 没有就不换算 plates 记录。`healthExport` 是旧版本机模式导出的健康文件（本机模式的健康数据
+ * 不在训练备份里）。返回 { state, report }；state 是不带训练历史的其余字段由应用补齐的片段。
+ */
+export function migrateProfile(backup, { profileId = null, barWeights = {}, moveExIds = LEGACY_MOVE_EXIDS, now = Date.now(), healthExport = null } = {}) {
   if (!isMap(backup) || !Array.isArray(backup.profiles) || !Array.isArray(backup.sets)) throw new Error('not-a-backup')
   if (backup._schemaVersion !== undefined && backup._schemaVersion !== 1) throw new Error('unsupported-schema')
   const profiles = backup.profiles.filter(isMap)
@@ -322,9 +355,12 @@ export function migrateProfile(backup, { profileId = null, barWeights = {}, move
     week[w === 7 ? 0 : w] = [id]
   }
 
+  const health = migrateHealth(backup, profile.id, healthExport, now)
+
   const state = {
     unit: 'kg', workouts, bodyweight, measurements: metrics.measurements, customMeasurements: metrics.customMeasurements,
     routines, week, customEx: [], gymMaps: {},
+    ...(health ? { healthGoal: health.healthGoal, healthDays: health.healthDays } : {}),
   }
   const report = {
     version: MIGRATION_VERSION,
@@ -335,6 +371,7 @@ export function migrateProfile(backup, { profileId = null, barWeights = {}, move
       profiles: profiles.length, sets: own.length, movements: movements.size,
       bodyStats: bodyRows.length, plans: plans.length, sports: list(backup.sports).length,
       activities: list(backup.activities).length, correctionBackups: list(backup.correctionBackups).length,
+      manualHealth: isMap(backup._manualHealth) ? Object.keys(backup._manualHealth).length : 0,
     },
     migrated: {
       workouts: workouts.length, entries: workouts.reduce((n, w) => n + w.entries.length, 0), sets: migratedSets, weighIns: bodyweight.length,
@@ -353,6 +390,7 @@ export function migrateProfile(backup, { profileId = null, barWeights = {}, move
     metricPending: metrics.invalid,
     planPending,
     planDroppedAlts: droppedAlts,
+    health: health ? health.report : null,
     notMigrated: {
       bodyMetricRows: metrics.invalid.length,
       planMoves: planPending.length,
@@ -367,6 +405,7 @@ export function migrateProfile(backup, { profileId = null, barWeights = {}, move
       '计时动作：旧版 reps 是秒数，写成 openGym 的 sec；Σ(重量×次数) 对计时行按 0 计。',
       '单侧动作：旧版 reps 是每侧次数，写成一条 sides 行，标量 r 是两侧之和。',
       '计划只迁个性化日：模板默认日与计划版本历史不迁；读不出组数、映射不到动作或单侧写法有歧义的动作列在 planPending。',
+      '健康记录只迁饮水 / 睡眠 / 营养四项 / 步数与身体目标；餐食、食物库与每天的目标快照不迁（报告里给出条数），旧版导出文件仍是它们的唯一来源。',
       '未迁移的记录原样保留在本报告里，旧版数据仍是唯一来源。',
     ],
   }

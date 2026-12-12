@@ -77,7 +77,7 @@ const PER_KEY = new Set(['week', 'dayPlan', 'exNotes', 'barWeights', 'exAliases'
 // The maps whose every entry carries its own edit time (sync-merge.js STAMPED_MAPS): merged per
 // key by the app, so never stamped here as a whole setting. dayNotes is a note per day off,
 // dayPhotos a progress photo filed under a day (#557), one entry per photo.
-export const STAMPED_MAPS = ['balanceOverrides', 'loadKind', 'plates', 'dbLoad', 'dumbbells', 'stackWeights', 'exUnit', 'dayNotes', 'dayPhotos', 'exMerged', 'exGym', 'sessionTargets', 'exMedia', 'recoverySessions', 'gymNotes', 'journalFolders', 'dayForm', 'activities', 'gymMaps', 'planBackups', 'xiaomiDevices', 'xiaomiReadings', 'xiaomiDaily', 'xiaomiUnbound'];
+export const STAMPED_MAPS = ['balanceOverrides', 'loadKind', 'plates', 'dbLoad', 'dumbbells', 'stackWeights', 'exUnit', 'dayNotes', 'dayPhotos', 'exMerged', 'exGym', 'sessionTargets', 'exMedia', 'recoverySessions', 'gymNotes', 'journalFolders', 'dayForm', 'activities', 'gymMaps', 'planBackups', 'xiaomiDevices', 'xiaomiReadings', 'xiaomiDaily', 'xiaomiUnbound', 'healthDays'];
 // Same rule as the app (sync-merge.js): a stamped map is merged per entry by the client, so the
 // server never stamps it as a whole setting. Derived, so a map added above cannot be missed here.
 for (const f of STAMPED_MAPS) OWN_MERGE.add(f);

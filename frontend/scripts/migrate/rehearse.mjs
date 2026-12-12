@@ -28,6 +28,13 @@ const PLAN = [
   ['preset:dumbbell-row', 'dumbbell', 20, 10],
   ['custom:home', 'total', 30, 10],
 ]
+// 旧版一天的健康记录：values 是当天合计，meals 是逐餐记录，sleepDetails 是入睡 / 起床 / 夜间清醒。
+const healthRow = (over = {}) => ({
+  values: { energy: 2100, protein: 150, carb: 220, fat: 70, water: 0, sleep: 7.5, steps: 8200, trainingMinutes: 60, vegetables: 300, fruit: 150, fiber: 25, ...over },
+  target: { energy: 2000 },
+  meals: [{ id: 'm1', name: '鸡腿饭', meal: '午餐', unit: '100g', source: 'label', quantity: 300, base: { energy: 180, protein: 12, carb: 20, fat: 8 } }],
+  nutritionRemainder: { energy: 100 }, nutritionOverride: {}, sleepDetails: { bed: '23:30', wake: '07:10', awake: 20 }, waterRevision: 3,
+})
 
 const sets = []
 let n = 0
@@ -86,10 +93,27 @@ const backup = {
     { id: 'plan:p1:revision:2026-10-01', profileId: 'p1', entryType: 'planVersion', version: { from: '2026-10-01', days: {} } },
   ],
   sports: [{ id: 'sport-1' }], activities: [], correctionBackups: [],
+  // 账户模式的健康记录（每项一条 { seq, payload: { profileId, part, day, value } }）。
+  _manualHealth: {
+    'manual:day:p1:2026-11-01': { seq: 1, payload: { profileId: 'p1', part: 'day', day: '2026-11-01', value: healthRow({ water: 1500 }) } },
+    'manual:day:p1:2026-11-02': { seq: 1, payload: { profileId: 'p1', part: 'day', day: '2026-11-02', value: null } },
+    'manual:day:p1:2026-11-03': { seq: 1, payload: { profileId: 'p1', part: 'day', day: '2026-11-03', value: healthRow({ sleep: 'abc' }) } },
+    'manual:profile:p1': { seq: 2, payload: { profileId: 'p1', part: 'profile', value: { goal: 'cut', height: 178, birthYear: 1990, sex: 'm', activity: 1.45, offset: -300, fatPercent: 30, extraWater: 500, stepsGoal: 8000, adult: true } } },
+    'manual:library:p1': { seq: 1, payload: { profileId: 'p1', part: 'library', value: [{ name: '牛奶' }, { name: '鸡蛋' }] } },
+    'manual:day:p2:2026-11-01': { seq: 1, payload: { profileId: 'p2', part: 'day', day: '2026-11-01', value: healthRow({ water: 9999 }) } },
+  },
+}
+// 本机模式的健康导出文件（本机模式的健康数据不在训练备份里）。
+const healthExport = {
+  version: 3, profileId: 'p1', profileName: '演练档案',
+  profile: { goal: 'maintain', height: 180, adult: true },
+  records: { '2026-11-01': healthRow({ water: 111 }), '2026-11-04': healthRow({ water: 500, steps: 8200 }) },
+  library: [{ name: '燕麦' }],
 }
 
 const before = JSON.stringify(backup)
-const { state, report } = migrateProfile(backup, { profileId: 'p1', barWeights: { '*': 20 }, now: 1 })
+const beforeHealth = JSON.stringify(healthExport)
+const { state, report } = migrateProfile(backup, { profileId: 'p1', barWeights: { '*': 20 }, now: 1, healthExport })
 
 // 不变量
 const problems = []
@@ -114,7 +138,21 @@ if (state.routines.some(r => r.ex.some(e => !EXIDX[e.id]))) problems.push('计�
 if (Object.keys(state.week).some(d => !/^[0-6]$/.test(d))) problems.push('week 的键不是 getDay() 索引')
 if (Object.values(state.week).flat().some(id => !routineIds.has(id))) problems.push('week 指向了不存在的计划')
 if (JSON.stringify(backup) !== before) problems.push('备份被改动了')
+if (JSON.stringify(healthExport) !== beforeHealth) problems.push('健康导出文件被改动了')
 if (report.complete !== false) problems.push('报告不应声称迁移已完成')
+
+// 健康记录
+const healthDays = Object.keys(state.healthDays).sort()
+const healthSource = new Set([...Object.values(backup._manualHealth).map(r => r.payload?.day), ...Object.keys(healthExport.records)])
+if (healthDays.some(d => !healthSource.has(d))) problems.push('健康记录里有源数据没有的日期')
+if (healthDays.join() !== '2026-11-01,2026-11-02,2026-11-03,2026-11-04') problems.push(`健康记录的天数不对：${healthDays.join()}`)
+if (state.healthDays['2026-11-02'].gone !== true) problems.push('旧版已删除的一天没有保持删除')
+if (state.healthDays['2026-11-01'].water !== 1500) problems.push('同一天账户记录没有优先于导出文件')
+if (JSON.stringify(state.healthDays).includes('9999')) problems.push('写进了别的档案的健康记录')
+if (report.health.days + report.health.tombstones !== healthDays.length) problems.push('健康记录条数与报告不一致')
+if (report.health.notMigrated.otherProfiles !== 1) problems.push('别的档案的健康记录条数与报告不一致')
+if (state.healthGoal?.type !== 'cut') problems.push('身体目标没有取账户记录里的那个')
+if (!report.health.pending.some(p => p.day === '2026-11-03' && p.field === 'sleep')) problems.push('读不了的健康数值没有进报告')
 
 const dir = mkdtempSync(join(tmpdir(), 'easy-pro-migrate-'))
 writeFileSync(join(dir, 'backup.json'), JSON.stringify(backup))
@@ -128,6 +166,7 @@ console.log('未迁移原因：' + Object.entries(byReason).map(([k, v]) => `${k
 console.log(`身体指标：${report.migrated.measurements} 天 / ${report.migrated.metricValues} 个读数；读不了 ${report.metricPending.length} 行`)
 console.log(`计划：${report.migrated.plan.days} 个个性化日（自由日 ${report.migrated.plan.freeDays}）→ ${report.migrated.plan.routines} 个计划 / ${report.migrated.plan.moves} 个动作；未迁 ${report.planPending.length} 个动作（${report.planPending.map(p => p.reason).join('，')}）`)
 console.log(`换算 ${report.conversions.length} 条，例：${report.conversions.slice(0, 2).map(c => `${c.id} ${c.from}→${c.to}（${c.detail}）`).join('；')}`)
+console.log(`健康记录：${report.health.days} 天 · 已删除 ${report.health.tombstones} 天 · 身体目标${report.health.goal ? '已迁' : '无'} · 读不了 ${report.health.pending.length} 项 · 未迁餐食 ${report.health.notMigrated.mealItems} 条 / 食物库 ${report.health.notMigrated.library} 条`)
 console.log(`校验值：setIds ${report.checksums.setIds} · Σ ${report.checksums.sumWR} · pending ${report.checksums.pendingSetIds}`)
 console.log(`输出：${dir}`)
 if (problems.length) { console.error('演练失败：\n' + problems.join('\n')); process.exit(1) }

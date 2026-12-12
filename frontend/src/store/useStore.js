@@ -178,6 +178,9 @@ export const DEF = {
   // 小米健康（lib/easy-xiaomi.js）：设备、每天读数的来源标记（体脂秤等按天、手环日摘要按天）、
   // 已从本机列表移除的设备，各按条目盖章同步；授权口令只留在本机，绝不进这份文档。
   xiaomiDevices: {}, xiaomiReadings: {}, xiaomiDaily: {}, xiaomiUnbound: {}, xiaomiLastSync: null,
+  // 轻量健康记录（lib/easy-health.js）：每天一条 { water, sleep, energy, protein, carb, fat, steps, _ts }，
+  // 清空一天写成带章的墓碑（{ gone: true, _ts }），按天逐条盖章同步；身体目标是普通设置。
+  healthDays: {}, healthGoal: null,
   // 回收站与冲突版本（lib/easy-recover.js）：被拿掉的训练 / 计划（trash）与合并时换下来的版本
   // （conflicts），各按条目盖章同步；恢复时生成新的记录 id。
   trash: {}, conflicts: {},

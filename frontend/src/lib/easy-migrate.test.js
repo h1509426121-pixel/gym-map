@@ -240,3 +240,54 @@ describe('migrateProfile', () => {
     expect(() => migrateProfile({ profiles: [{ id: 'p1' }], sets: [] }, { profileId: 'zzz' })).not.toThrow()
   })
 })
+
+describe('migrateProfile — 健康记录', () => {
+  const row = (over = {}) => ({
+    values: { water: 1500, sleep: 7.5, energy: 2100, protein: 150, carb: 220, fat: 70, steps: 8200, ...over },
+    meals: [{ id: 'm1' }], target: { energy: 2000 }, sleepDetails: { bed: '23:30', wake: '07:10', awake: 20 },
+  })
+  const withHealth = {
+    ...backup,
+    _manualHealth: {
+      'manual:day:p1:2026-12-01': { seq: 1, payload: { profileId: 'p1', part: 'day', day: '2026-12-01', value: row() } },
+      'manual:day:p1:2026-12-02': { seq: 1, payload: { profileId: 'p1', part: 'day', day: '2026-12-02', value: null } },
+      'manual:profile:p1': { seq: 2, payload: { profileId: 'p1', part: 'profile', value: { goal: 'cut', height: 178, adult: true } } },
+      'manual:library:p1': { seq: 1, payload: { profileId: 'p1', part: 'library', value: [{ name: '牛奶' }] } },
+      'manual:day:p2:2026-12-01': { seq: 1, payload: { profileId: 'p2', part: 'day', day: '2026-12-01', value: row({ water: 9999 }) } },
+    },
+  }
+  const healthExport = { version: 3, profileId: 'p1', profileName: '我', profile: { goal: 'maintain', height: 180 }, records: { '2026-12-01': row({ water: 111 }), '2026-12-03': row({ water: 500 }) }, library: [] }
+
+  it('takes the account records of this profile and leaves the other profile alone', () => {
+    const { state, report } = migrateProfile(withHealth, { profileId: 'p1', ...base, now: 1 })
+    expect(Object.keys(state.healthDays).sort()).toEqual(['2026-12-01', '2026-12-02'])
+    expect(state.healthDays['2026-12-01']).toMatchObject({ water: 1500, sleep: 7.5, sleepDetails: { bed: '23:30' }, _ts: 1 })
+    expect(state.healthDays['2026-12-02']).toEqual({ gone: true, _ts: 1 })
+    expect(state.healthGoal).toEqual({ type: 'cut', height: 178, adult: true })
+    expect(report.source.manualHealth).toBe(5)
+    expect(report.health).toEqual({ sources: ['manual'], days: 1, tombstones: 1, goal: true, pending: [], notMigrated: { mealDays: 1, mealItems: 1, auxFields: 1, library: 1, otherProfiles: 1 } })
+  })
+
+  it('lets the account records win and fills the rest from a local export', () => {
+    const { state, report } = migrateProfile(withHealth, { profileId: 'p1', ...base, now: 1, healthExport })
+    expect(Object.keys(state.healthDays).sort()).toEqual(['2026-12-01', '2026-12-02', '2026-12-03'])
+    expect(state.healthDays['2026-12-01'].water).toBe(1500)
+    expect(state.healthDays['2026-12-03'].water).toBe(500)
+    expect(state.healthGoal).toEqual({ type: 'cut', height: 178, adult: true })
+    expect(report.health.sources).toEqual(['manual', 'export'])
+    expect(report.health.days).toBe(2)
+    expect(report.health.tombstones).toBe(1)
+  })
+
+  it('writes no health fields at all when there is nothing to migrate', () => {
+    const { state, report } = migrateProfile(backup, { profileId: 'p1', ...base, now: 1 })
+    expect('healthDays' in state).toBe(false)
+    expect('healthGoal' in state).toBe(false)
+    expect(report.health).toBeNull()
+    expect(report.source.manualHealth).toBe(0)
+  })
+
+  it('refuses a health export that belongs to another profile', () => {
+    expect(() => migrateProfile(backup, { profileId: 'p1', ...base, healthExport: { ...healthExport, profileId: 'p2' } })).toThrow('profile-mismatch')
+  })
+})
