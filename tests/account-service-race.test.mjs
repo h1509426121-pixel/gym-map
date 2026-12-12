@@ -15,7 +15,7 @@ function client({getUser,getSession,signIn,signOut,rpc,onAuth}={}){
       onAuthStateChange:onAuth??(()=>({data:{subscription:{unsubscribe(){}}}})),
     },
     rpc:rpc??(async name=>ok(name==='easy_v2_me'?{user_id:'user-a',name:'A',role:'member',must_change_password:false}:null)),
-    functions:{invoke:async()=>ok(null)},
+    functions:{invoke:async()=>ok({ok:true,email:'p-test@phone.easypro.local'})},
   };
 }
 const deferred=()=>{let resolve;const promise=new Promise(r=>{resolve=r;});return {promise,resolve};};

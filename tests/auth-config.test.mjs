@@ -13,18 +13,25 @@ test('a server with phone sign-in and no public sign-up is ready', () => {
 });
 
 test('the production configuration is reported as blocked, with the one action that fixes it', () => {
-  // What GET /auth/v1/settings answers on the live project today.
-  const caps = readAuthCapabilities({ external: { phone: false, email: true }, disable_signup: false, phone_autoconfirm: false });
+  // Phone accounts are served through the email provider; without it nothing can sign in.
+  const caps = readAuthCapabilities({ external: { phone: false, email: false }, disable_signup: false, phone_autoconfirm: false });
   const problem = authConfigProblem(caps);
-  assert.equal(problem.code, 'PHONE_LOGIN_DISABLED');
-  assert.match(problem.message, /启用 Phone 提供方/);
+  assert.equal(problem.code, 'EMAIL_LOGIN_DISABLED');
+  assert.match(problem.message, /启用 Email 提供方/);
   assert.match(problem.message, /本机使用/);
 });
 
+test('the phone provider is irrelevant now; only the email provider gates sign-in', () => {
+  const caps = readAuthCapabilities({ external: { phone: false, email: true }, disable_signup: true });
+  assert.equal(authConfigProblem(caps), null);
+  assert.equal(authPolicyWarning(caps), null);
+});
+
 test('public sign-up is a policy warning, never a sign-in block', () => {
-  const caps = readAuthCapabilities({ external: { phone: true }, disable_signup: false });
+  const caps = readAuthCapabilities({ external: { email: true }, disable_signup: false });
   assert.equal(authConfigProblem(caps), null);
   assert.equal(authPolicyWarning(caps).code, 'PUBLIC_SIGNUP_OPEN');
+  assert.match(authPolicyWarning(caps).message, /邮箱自助注册建议由管理员关闭/);
 });
 
 test('an unreadable or failed settings answer is not a verdict', async () => {

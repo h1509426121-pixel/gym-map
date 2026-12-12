@@ -19,6 +19,7 @@ dialog.easy-login::backdrop{background:var(--overlay)}
 .easy-login-status[data-state=error]{color:var(--color-danger)}
 .easy-login-status[data-state=success]{color:var(--color-success)}
 .easy-login-local{min-height:44px;padding:6px 14px;border:0;background:transparent;color:var(--accent-link);font-size:var(--ep-role-body-size);font-weight:var(--ep-weight-role-action);line-height:var(--ep-leading-role-body);letter-spacing:var(--ep-tracking-normal)}
+.easy-login-register-link,.easy-login-back{min-height:44px;padding:6px 14px;border:0;background:transparent;color:var(--accent-link);font-size:var(--ep-role-body-size);font-weight:var(--ep-weight-role-action);line-height:var(--ep-leading-role-body);letter-spacing:var(--ep-tracking-normal)}
 .easy-login-hint,.easy-login-note{margin:0;max-width:380px;color:var(--muted);text-align:center;font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-meta);line-height:var(--ep-leading-role-meta);letter-spacing:var(--ep-tracking-normal);overflow-wrap:anywhere}
 /* Account management card inside the settings account page. */
 .ep-account-card{margin:0;padding:0;border:0;background:transparent;box-shadow:none}
