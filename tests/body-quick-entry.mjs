@@ -54,7 +54,6 @@ export async function checkBodyMetrics(page,context,previous){
   await context.setOffline(true);
   const itemId=`body:fixture-a:${today}`;
   const key=`activity:${itemId}`;
-  let upload;
   try{
     await save();
     await metric('腰围').getByText('80 cm').waitFor();
@@ -64,14 +63,19 @@ export async function checkBodyMetrics(page,context,previous){
     assert.equal(row.waist,80);
     assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem('gym-map-training-v1'))
       ._syncOutbox?.[key]?.payload?.waist,key),80,'offline edit uses the durable journal outbox');
-    upload=page.waitForRequest(request=>new URL(request.url()).pathname.endsWith('/rpc/gym_push')&&
-      request.postDataJSON()?.p_ops.some(op=>op.item_id===itemId&&op.payload?.waist===80));
   }finally{
     await context.setOffline(false);
   }
-  await upload;
-  await page.waitForFunction(key=>!JSON.parse(localStorage.getItem('gym-map-training-v1'))._syncOutbox?.[key],key);
+  // Local mode never contacts a cloud: the legacy anonymous room must receive nothing, and the
+  // pending entry stays in the durable outbox instead of being silently dropped.
+  const anonymous=[];
+  const onRequest=request=>{const path=new URL(request.url()).pathname;if(path.endsWith('/rpc/gym_push')||path.endsWith('/rpc/gym_pull'))anonymous.push(path);};
+  page.on('request',onRequest);
+  await page.waitForTimeout(1500);
+  page.off('request',onRequest);
+  assert.deepEqual(anonymous,[],'local mode must not send anything to the legacy shared room');
   await page.reload();
+  assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem('gym-map-training-v1'))._syncOutbox?.[key]?.payload?.waist,key),80,'the pending entry is still there after going back online');
   await el('view-data').click();
   await metric('腰围').getByText('80 cm').waitFor();
   await choosePerson(page,'fixture-b');
