@@ -15,7 +15,7 @@
       const day=executionPlan(),progress=progressFor(profileId,journalDate),canonical=canonicalExercise(id);
       const status=GymPlans.planStatus(day,progress,canonicalExercise);
       const match=status.moves.find(x=>canonicalExercise(x.move.id)===canonical)||status.moves.find(x=>x.move.altId&&canonicalExercise(x.move.altId)===canonical);
-      if(match)return {id:canonicalExercise(match.move.id),target:match.target??3,done:match.done,actual:match.actual};
+      if(match)return {id:canonicalExercise(match.move.id),target:match.target,done:match.done,actual:match.actual};
       const saved=readConvenience()[dailyTargetKey(profileId,journalDate,canonical)];
       if(Number.isInteger(saved)&&saved>0&&saved<=99){
         const actual=progress.validSets.filter(s=>canonicalExercise(s.movementId)===canonical).length;
@@ -26,7 +26,7 @@
     function addDailyGroup(id,point,open=false){
       if(isSaving()||!canRecord()||journalDate!==localDate()||backfillMode||!movement(id))return;
       const goal=activeGoal(id);
-      if(!goal)return;
+      if(!goal||goal.target===null)return;
       const target=Math.min(99,Math.max(goal.target,goal.done)+1);
       if(target<=goal.target)return;
       if(!writeConvenience(dailyTargetKey(profileId,journalDate,goal.id),target)){feedback('加组目标没存上，检查一下存储。',true);return;}
@@ -56,8 +56,8 @@
       const plannedIds=new Set(plannedMoves.flatMap(m=>[m.id,m.altId].filter(Boolean).map(id=>aliases.get(id)??id)));
       const extras=[...dayGroups()].filter(([id])=>!plannedIds.has(aliases.get(id)??id));
       const appendExtras=list=>{for(const [id,group] of extras){
-        const row=node('div','plan-move-row'),btn=rowButton('', 'resumeMove',id),goal=activeGoal(id),complete=Boolean(goal&&goal.done>=goal.target);row.dataset.complete=String(complete);
-        btn.classList.add('plan-move-tile');btn.setAttribute('aria-pressed',String(id===movementId));const label=node('span','plan-move-label');label.append(node('strong',null,movementName(group.sample)));if(plannedMoves.length)label.append(node('small',null,'额外训练'));const logged=group.sets.map(s=>setText(s));if(logged.length)label.append(node('small','plan-move-sets',logged.slice(0,8).join(' · ')+(logged.length>8?' · …':'')));btn.append(label,node('span','plan-move-count',goal?`${goal.actual}/${goal.target}`:`${group.sets.length} 组`));const mark=node('span','ep-completion-slot');mark.setAttribute('aria-hidden','true');if(complete)mark.append(window.EasyIcons.node('check','detail'));btn.append(mark);row.append(btn);
+        const row=node('div','plan-move-row'),btn=rowButton('', 'resumeMove',id),goal=activeGoal(id),known=Boolean(goal&&goal.target!==null),complete=known&&goal.done>=goal.target;row.dataset.complete=String(complete);
+        btn.classList.add('plan-move-tile');btn.setAttribute('aria-pressed',String(id===movementId));const label=node('span','plan-move-label');label.append(node('strong',null,movementName(group.sample)));if(plannedMoves.length)label.append(node('small',null,'额外训练'));const logged=group.sets.map(s=>setText(s));if(logged.length)label.append(node('small','plan-move-sets',logged.slice(0,8).join(' · ')+(logged.length>8?' · …':'')));btn.append(label,node('span','plan-move-count',known?`${goal.actual}/${goal.target}`:`${group.sets.length} 组`));const mark=node('span','ep-completion-slot');mark.setAttribute('aria-hidden','true');if(complete)mark.append(window.EasyIcons.node('check','detail'));btn.append(mark);row.append(btn);
         list.append(row);
       }};
       if (plannedMoves.length) {
@@ -152,10 +152,31 @@
       controls['open-picker'].disabled = !writable;
       renderPlanBanner();
       renderDaySports();
+      // 身份确认期间（冷启动、切换账户、离线无法验证）读不到档案 ≠ 没有训练人：
+      // 这时不能显示真实空状态，也不能让人以为历史被清空。
+      const scope=window.EasyAccountScope;
+      const verifying=accountPending();
+      const unverified=scope?.boot==='unverified';
       const emptyLog=controls['empty-log'];emptyLog.hidden = writable;
       if(!writable){
         emptyLog.replaceChildren();
-        if(storageReadable){
+        if(!storageReadable){
+          emptyLog.append(node('span',null,'本机训练记录读不出来，记录已暂停。先到设置里导出备份，再看系统诊断。'));
+        }else if(verifying){
+          // 只读预览已经拿到这个账号自己的缓存时，记录是看得见的：这时要说「只能查看」，
+          // 不能说「记录暂时不可用」，否则和页面上正在显示的历史互相矛盾。
+          const preview=Boolean(person());
+          emptyLog.append(node('span',null,unverified
+            ? (preview?'暂时无法确认账户数据：现在只能查看历史，暂时不能记录。':'暂时无法确认账户数据，历史记录仍保存在这台设备上。')
+            : (preview?'正在确认账户数据：现在只能查看，暂时不能记录。':'正在确认账户数据，记录暂时不可用；历史记录没有被清除。')));
+          // 确认失败（而不是还在进行中）时给一个安全的重试入口：此时没有可写内容。
+          if(unverified){
+            const retry=node('button','journal-quiet','重试');
+            retry.type='button';
+            retry.addEventListener('click',()=>location.reload());
+            emptyLog.append(retry);
+          }
+        }else{
           // The first thing a new device can do is create a person; make that the primary action.
           emptyLog.append(node('span',null,accountActive()?'这个账户还没有训练档案。':'请先添加训练人。'));
           if(!accountActive()){
@@ -164,7 +185,7 @@
             create.addEventListener('click',()=>{if(isSaving())return;changeProfileForm('',true);renderProfileManager();feedback('',false,get('profile-feedback'));get('profile-manager').showModal();window.EasyViewport.focus(controls['profile-name']);});
             emptyLog.append(create);
           }
-        }else emptyLog.append(node('span',null,'本机训练记录读不出来，记录已暂停。先到设置里导出备份，再看系统诊断。'));
+        }
       }
       controls.entry.hidden = !item || !writable;
       controls['set-form'].hidden = !item || !writable;
@@ -177,7 +198,8 @@
       controls.reps.placeholder = timed ? '秒' : '12';
       for(const b of controls['set-form'].querySelectorAll('[data-adjust="reps"]'))b.setAttribute('aria-label',(b.dataset.direction==='1'?'增加':'减少')+(timed?'5秒':'次数'));
       controls['active-count'].textContent = active.length?'已记录 '+active.length+' 组':'';
-      const goal=item&&writable?activeGoal(movementId):null;const showGoal=goal&&!backfillMode;if(showGoal)controls['active-count'].textContent=goal.actual+'/'+goal.target+' 组';controls['active-count'].hidden=!showGoal&&!active.length;get('add-one').hidden=!goal||backfillMode||Boolean(selectedSet)||goal.done<goal.target||goal.target>=99;
+      // A plan without a target for this movement shows what was recorded, never an invented "1/3".
+      const goal=item&&writable?activeGoal(movementId):null;const showGoal=Boolean(goal&&goal.target!==null&&!backfillMode);if(showGoal)controls['active-count'].textContent=goal.actual+'/'+goal.target+' 组';controls['active-count'].hidden=!showGoal&&!active.length;get('add-one').hidden=!showGoal||Boolean(selectedSet)||goal.done<goal.target||goal.target>=99;
       const altBtn = get('alt-switch');
       if (altBtn) {
         let altTarget = null;
@@ -198,7 +220,16 @@
       element.dataset.recording=String(Boolean(item&&writable));
       controls['edit-label'].hidden = !selectedSet;
       controls['edit-label'].textContent = selectedSet ? `正在编辑第 ${active.findIndex(set => set.id === selectedSet.id) + 1} 组` : '';
-      controls.undo.hidden = Boolean(selectedSet)||!lastSaved || !todaySets().some(set => set.id === lastSaved.id && set.updatedAt === lastSaved.updatedAt);
+      // Undo belongs to the movement on screen: after switching movement it is hidden,
+      // and it always names the movement and the set it will remove.
+      const undoSet=lastSaved&&lastSaved.movementId===movementId?todaySets().find(set=>set.id===lastSaved.id&&set.updatedAt===lastSaved.updatedAt):null;
+      controls.undo.hidden = Boolean(selectedSet)||!undoSet;
+      if(undoSet){
+        const ordinal=todaySets().filter(set=>set.movementId===movementId).findIndex(set=>set.id===undoSet.id)+1;
+        const label=`撤销「${item?.name??undoSet.movementName??'本动作'}」第 ${ordinal} 组`;
+        controls.undo.textContent=label;
+        controls.undo.setAttribute('aria-label',label);
+      }
       updateSaveLabel();
       renderLast();
 

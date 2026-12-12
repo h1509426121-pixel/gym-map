@@ -70,6 +70,9 @@
   let selectedGroup = null;
   let activeCategory = '';
   let selectedMoveId = '';
+  // A station with several movements only records a movement that was actually chosen.
+  let moveChosen = false;
+  let moveChoiceCount = 0;
   let mapRecordDay = '';
   let switchContext=null, switchReturn=null;
   let mapIntent='browse',browseState=null;
@@ -320,7 +323,8 @@
     let { visible, other } = categoryMovesFor(item);
     const all=movesFor.get(item.id),compatible=switchReturn?all.filter(move=>relation(item,move.id)!=='unrelated'):[];
     if(compatible.length){visible=compatible;other=all.filter(move=>!compatible.includes(move));}
-    if(preferredMove&&!visible.some(m=>m.id===preferredMove)){const chosen=all.find(m=>m.id===preferredMove);if(chosen){visible=[chosen,...visible];other=other.filter(m=>m.id!==preferredMove);}}
+    const preferred = all.some(move => move.id === preferredMove) ? preferredMove : '';
+    if(preferred&&!visible.some(m=>m.id===preferred)){const chosen=all.find(m=>m.id===preferred);if(chosen){visible=[chosen,...visible];other=other.filter(m=>m.id!==preferred);}}
     byId('details-usage').hidden = !storage;
     byId('details-muscles').textContent = item.muscleNote || item.primaryMuscles.join('、') || '按所选动作而定';
     byId('details-more').open = false;
@@ -342,7 +346,12 @@
       button.textContent = move.name;
       moveButtons.append(button);
     }
-    showMove(item, visible.find(m=>m.id===preferredMove)?.id||visible.find(m=>m.id===switchReturn?.moveId)?.id||visible[0]?.id);
+    // Several movements on one station: the search hit, the training context or the
+    // user's own tap decides what is recorded. An unnamed default is never written.
+    moveChoiceCount = storage ? 0 : visible.length;
+    moveChosen = Boolean(switchReturn) || moveChoiceCount < 2 || Boolean(preferred);
+    const current = visible.find(m=>m.id===preferred)?.id || visible.find(m=>m.id===switchReturn?.moveId)?.id || (moveChosen ? visible[0]?.id : '');
+    showMove(item, current);
     updateDetailsPager(item);
     details.hidden = false;renderSuggestions();
     if(!restoreCamera)camera.ensureVisible(item.bounds);
@@ -359,7 +368,7 @@
     const index = items.findIndex(entry => entry.id === current.id);
     const target = items[index + delta];
     if (!target) return;
-    showItem(target, delta);
+    showItem(target, delta, matchedMoveId(target));
     camera.focus(target.bounds);
   }
 
@@ -372,7 +381,7 @@
     const guide = byId('details-guide');
     const storage = item.category === '收纳';
     const instructions = move && GymCatalog.movements[move.name];
-    byId('details-cue').hidden = storage;
+    byId('details-cue').hidden = storage || (!move && moveChoiceCount > 1);
     const actionSummary = byId('details-action-summary');
     actionSummary.textContent = move?.name ?? '动作待补';
     actionSummary.hidden = Boolean(move && (move.name === GymCatalog.displayName(item) || !byId('details-moves').hidden));
@@ -394,7 +403,10 @@
     note.hidden=!switchReturn||kind==='current'||kind==='same';
     note.textContent=kind==='alternative'?'这是计划中的备选动作，原训练记录保留，重量按新动作独立填写。':kind==='unrelated'?'此器械不能直接替换当前动作，可返回后另选动作。':'';
     record.hidden=storage||Boolean(switchReturn&&kind==='unrelated');
-    record.textContent=kind==='current'?'返回训练':kind==='same'?'使用此器械':kind==='alternative'?'确认改练 '+move.name:'记录训练';
+    // The action that writes a record names the movement it will save; an unnamed default never records.
+    const needsChoice=!switchReturn&&moveChoiceCount>1&&!moveChosen;
+    record.disabled=needsChoice;
+    record.textContent=kind==='current'?'返回训练':kind==='same'?'使用此器械':kind==='alternative'?'确认改练 '+move.name:needsChoice?'请先选择动作':move?.name?'记录「'+move.name+'」':'记录训练';
     record.setAttribute('aria-label',record.textContent);
     renderRecordContext(item,selectedMoveId);
   }
@@ -445,6 +457,14 @@
     return activeCategory?matches.filter(item=>matchesCategory(item,activeCategory)):matches;
   }
 
+  // 搜索词命中这个器械上的动作时记住它：选中器械后默认就是这个动作，而不是器械的默认动作，
+  // 否则搜「反向飞鸟」却会记成器械夹胸。只有唯一命中才带意图；命中多个时由用户自己选。
+  function matchedMoveId(item) {
+    const tokens = search.value.normalize('NFKC').toLowerCase().trim().split(/\s+/).filter(Boolean);
+    if (!tokens.length) return '';
+    const hits = (movesFor.get(item.id) || []).filter(move => { const name = normalize(move.name); return tokens.every(token => name.includes(token)); });
+    return hits.length === 1 ? hits[0].id : '';
+  }
   function appendResultItem(item) {
     const row = document.createElement('li');
     const button = document.createElement('button');
@@ -459,6 +479,13 @@
     name.textContent = GymCatalog.displayName(item);
     button.append(name);
     if(sameNameCount(item)>1)button.append(number);
+    const hitMove = matchedMoveId(item);
+    if (hitMove) {
+      button.dataset.moveId = hitMove;
+      const hint = document.createElement('small');
+      hint.textContent = '动作：' + ((movesFor.get(item.id) || []).find(move => move.id === hitMove)?.name ?? '');
+      button.append(hint);
+    }
     if(switchReturn){const kind=relation(item);if(kind==='alternative'||kind==='current'){const hint=document.createElement('small');hint.textContent=kind==='current'?'当前':'备选';button.append(hint);}}
     if (activeCategory && item.category !== activeCategory) {
       const related = document.createElement('small');
@@ -665,10 +692,10 @@
     if(switchContext)highlightSwitch(switchContext);else syncVisualStates();
   }
 
-  function locate(item) {
+  function locate(item, moveId = '') {
     hideSearchResults();setFilters(false);
     search.blur();
-    showItem(item);
+    showItem(item, 0, moveId);
     camera.focus(item.bounds);
     window.EasyViewport.focus(byId('details-title'),{scroll:false});
   }
@@ -680,7 +707,7 @@
       hideSearchResults();
       setFilters(false);
       if(switchReturn){const kind=relation(item);if(kind==='same'||kind==='current'){selectSwitch(item,switchReturn.moveId);return;}}
-      showItem(item);
+      showItem(item,0,matchedMoveId(item));
     }else if(point&&!details.hidden)closeDetails();
   }
 
@@ -705,12 +732,12 @@
   searchForm.addEventListener('submit', event => {
     event.preventDefault();
     const matches = queryEquipment(search.value);
-    if (matches.length === 1) {if(switchContext){activateEquipment(byId(matches[0].id));}else locate(matches[0]);}
+    if (matches.length === 1) {if(switchContext){activateEquipment(byId(matches[0].id));}else locate(matches[0],matchedMoveId(matches[0]));}
     else showSearchResults();
   });
   searchResults.addEventListener('click', event => {
     const result = event.target.closest('.result');
-    if(result){const item=equipmentById.get(result.dataset.equipmentId);if(switchContext){activateEquipment(byId(item.id));}else locate(item);}
+    if(result){const item=equipmentById.get(result.dataset.equipmentId);if(switchContext){activateEquipment(byId(item.id));}else locate(item,result.dataset.moveId||'');}
   });
   categoryFilters.addEventListener('click', event => {
     const button = event.target.closest('button[data-category]');
@@ -787,13 +814,13 @@
     if (!selectedGroup) return;
     const item=equipmentById.get(selectedGroup.id);
     if(switchReturn){selectSwitch(item,selectedMoveId,true);return;}
-    if(!item||item.category==='收纳')return;
+    if(!item||item.category==='收纳'||(moveChoiceCount>1&&!moveChosen))return;
     const recordDay=mapRecordDay;
     onPick({item,moveId:selectedMoveId,day:recordDay});
   });
   byId('details-moves').addEventListener('click', event => {
     const button = event.target.closest('button[data-move-id]');
-    if (button && selectedGroup) {const item=equipmentById.get(selectedGroup.id);showMove(item,button.dataset.moveId);}
+    if (button && selectedGroup) {const item=equipmentById.get(selectedGroup.id);moveChosen=true;showMove(item,button.dataset.moveId);}
   });
   suggestions.addEventListener('click',event=>{const b=event.target.closest('button[data-equipment-id]'),item=b&&equipmentById.get(b.dataset.equipmentId);if(!item)return;hideSearchResults();setFilters(false);showItem(item,0,b.dataset.moveId);camera.focus(item.bounds);});
   byId('map-cancel-backfill').addEventListener('click',()=>{

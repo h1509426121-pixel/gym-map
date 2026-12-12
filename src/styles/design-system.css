@@ -67,7 +67,12 @@ button { display: inline-block; width: auto; }
   --f7-modal-backdrop-color: var(--overlay);
 }
 
-/* ---------- 3. Bottom tab bar (classic iOS) ---------- */
+/* ---------- 3. Bottom tab bar (classic iOS) ----------
+ * Single owner of the bar's surface. It is one continuous surface with the page: no top
+ * border, no second divider. Earlier files used to re-declare this bar (shared-components.css
+ * set a border-top, feature-layout.css cancelled it); because this file is concatenated last
+ * its border won, and a grey line sat right above the bar on every page. Keep the surface,
+ * drop the line, and leave geometry to the tokens below. */
 .app > .view-switch {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -79,7 +84,6 @@ button { display: inline-block; width: auto; }
   margin: 0 calc(50% - 50vw) calc(-1 * env(safe-area-inset-bottom, 0px));
   padding: 5px max(var(--ep-page-gutter), 8px) calc(5px + env(safe-area-inset-bottom, 0px));
   border: 0;
-  border-top: 1px solid var(--border-subtle);
   border-radius: 0;
   background: color-mix(in srgb, var(--surface) 88%, transparent);
   -webkit-backdrop-filter: saturate(180%) blur(18px);
@@ -212,11 +216,19 @@ button { display: inline-block; width: auto; }
 .ep-row, .ep-info-row { min-height: 48px; }
 .ep-row:active, .ep-info-row:active { background: var(--bg-surface-2); }
 .ep-row-chevron .ep-icon { color: var(--text-tertiary); }
+/* Secondary data pages share one back row: one 44px target with the registry chevron. The page title
+   belongs to the app header, so this row never repeats it. */
+.ep-back-row { display: flex; align-items: center; gap: 12px; min-height: 48px; margin: 0 0 12px; border-bottom: 1px solid var(--ep-list-line); }
+.ep-back-row button { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: var(--ep-tap); padding-inline: 0; background: transparent; color: var(--accent-link); }
 /* In-app field validation replaces the native required bubble; the message is announced, not decorative. */
 .ep-field-error { margin: 2px 0 0; color: var(--color-danger); font-size: var(--ep-role-meta-size); font-weight: var(--ep-weight-role-meta); line-height: var(--ep-leading-role-meta); letter-spacing: var(--ep-tracking-normal); overflow-wrap: anywhere; }
 .ep-field-error[hidden] { display: none; }
 /* A browser search clear button is not part of the shared field. */
 input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; appearance: none; display: none; }
+/* A native file picker paints the browser's own control in the browser's own language, so the app's own
+   button opens it instead. The input stays focusable and keeps its accessible name. */
+.ep-detail-body .ep-file-trigger { display: flex; align-items: center; gap: 6px; min-height: var(--ep-tap); }
+#easy-restore-file:focus-visible + .ep-file-trigger { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 [aria-invalid="true"] { border-color: var(--color-danger); }
 /* A settings row that owns a select keeps the row language: label left, value right, one chevron. */
 .ep-row-select { align-items: center; }
@@ -375,9 +387,13 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
 
 /* Dialogs open with one short fade. The entry never moves the box: a fullscreen
    dialog must stay inside the viewport at every frame of the animation. Closing
-   stays instant because the native dialog API has no transition hook. */
+   stays instant because the native dialog API has no transition hook.
+   Settings is a tool panel opened many times a day: it appears stable and at once,
+   so it does not inherit the shared fade (a fade on a full-screen panel reads as a
+   reload, and any concurrent layout change shows up as a flash). */
 @media (prefers-reduced-motion: no-preference) {
   dialog[open] { animation: ep-dialog-enter var(--ep-duration-sheet, 300ms) var(--ep-ease-enter, cubic-bezier(.32,.72,0,1)) both; }
+  #easy-settings-dialog[open] { animation: none; }
 }
 @keyframes ep-dialog-enter {
   from { opacity: 0; }

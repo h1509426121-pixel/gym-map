@@ -25,7 +25,10 @@
     if(g.crypto&&typeof g.crypto.randomUUID!=='function'){g.crypto.randomUUID=function(){var b=new Uint8Array(16);g.crypto.getRandomValues(b);b[6]=b[6]&0x0f|0x40;b[8]=b[8]&0x3f|0x80;var h=[];for(var i=0;i<16;i++)h.push((b[i]+0x100).toString(16).slice(1));return h.slice(0,4).join('')+'-'+h.slice(4,6).join('')+'-'+h.slice(6,8).join('')+'-'+h.slice(8,10).join('')+'-'+h.slice(10,16).join('');};}
   })();
   </script>
-  <script>try{document.documentElement.dataset.theme=localStorage.getItem("easy-pro-theme")||"light"}catch{document.documentElement.dataset.theme="light"}</script>
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("easy-pro-theme")||"light"}catch{document.documentElement.dataset.theme="light"}
+  // 状态栏主题色必须跟随主题：固定写浅色时，深色模式下系统顶栏与页面会割裂。
+  // 首帧之前就同步一次，之后由 app-settings.js 在切换主题和系统主题变化时再同步。
+  (function(){try{var m=document.querySelector('meta[name="theme-color"]');if(!m)return;var t=document.documentElement.dataset.theme;var dark=t==='dark'||(t==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);m.setAttribute('content',dark?'#000000':'#f2f2f7');}catch{}})();</script>
   <script>
   // Independent early watchdog: business scripts must acknowledge successful initialization.
   // The timer starts only after the document is parsed, so a slow download is never read as a failed start.
@@ -103,7 +106,7 @@ window.EasyPresentation=(()=>{
  function dayState({rest=false,actions=0,sets=0,sports=0}={}){
    if(actions||sets||sports)return {kind:'recorded',title:'今日已记录',detail:[actions?actions+' 个动作':'',sets?sets+' 组':'',sports?sports+' 项其他运动':''].filter(Boolean).join(' · ')};
    // The sub-line carries the tone; the title stays a factual state label.
-   return rest?{kind:'rest',title:'今日休息',detail:'今天合法躺平，肌肉是歇出来的'}:{kind:'free',title:'今日无计划',detail:'没排计划，想练就练，想歇就歇'};
+   return rest?{kind:'rest',title:'今日休息',detail:'今天没有固定训练安排，按状态选择训练或休息'}:{kind:'free',title:'今日无计划',detail:'没排计划，想练就练，想歇就歇'};
  }
  function state(node,model){const el=node('div','ep-state');el.dataset.state=model.kind;el.append(node('h2','ep-state-title',model.title));if(model.detail)el.append(node('p','ep-state-detail journal-history-meta',model.detail));return el;}
  // A day without a plan is one quiet status line, never a card that fills the screen.
@@ -504,7 +507,6 @@ window.EasyInteraction=(()=>{
 
     <div class="ep-settings-page" id="easy-settings-page-prefs" data-settings-page="prefs" hidden>
       <section class="ep-group">
-        <h3 class="ep-group-label">人体模型</h3>
         <div class="ep-list">
           <div class="easy-pref-row"><label for="easy-recovery-model">人体模型</label><select id="easy-recovery-model"><option value="male">男性</option><option value="female">女性</option></select></div>
         </div>
@@ -552,7 +554,7 @@ window.EasyInteraction=(()=>{
         <div class="ep-list">
           <button id="easy-backup-download" type="button" class="ep-row"><span class="ep-row-label">导出完整备份</span></button>
           <details id="easy-snapshot-panel" class="ep-detail"><summary class="ep-row"><span class="ep-row-label">本机自动快照</span><span class="ep-row-chevron">@@icon:chevron-down:detail@@</span></summary><div class="ep-detail-body"><p class="ep-group-note">在此设备的独立存储中保留最近 7 份有变化的本机备份；卸载或清理应用数据仍可能丢失，请另外导出备份文件。</p><p id="easy-snapshot-status" role="status" class="ep-group-note"></p><label for="easy-snapshot-list">快照</label><select id="easy-snapshot-list"></select><div class="ep-detail-actions"><button type="button" class="journal-quiet" id="easy-snapshot-create">新建快照</button><button type="button" class="journal-quiet" id="easy-snapshot-restore">预览恢复</button><button type="button" class="journal-quiet" id="easy-snapshot-copy">复制快照</button></div></div></details>
-          <details id="easy-restore-panel" class="ep-detail"><summary class="ep-row"><span class="ep-row-label">恢复本机备份</span><span class="ep-row-chevron">@@icon:chevron-down:detail@@</span></summary><div class="ep-detail-body"><p class="ep-group-note">不会覆盖现有记录，也不会自动上传旧训练记录或重放删除操作。请保留原始备份，供核对未同步训练。</p><label for="easy-restore-file">选择备份文件</label><input id="easy-restore-file" type="file" accept=".json,application/json"><label for="easy-restore-input">或粘贴备份文本</label><textarea id="easy-restore-input" rows="4"></textarea><button class="journal-quiet" id="easy-restore-preview" type="button">检查备份</button><p id="easy-restore-status" role="status" class="ep-group-note"></p><button class="journal-primary" id="easy-restore-apply" type="button" hidden>恢复缺失数据</button><button class="journal-quiet" id="easy-restore-pending" type="button" hidden>查看未同步记录明细</button><button class="journal-quiet" id="easy-restore-reload" type="button" hidden>重新加载</button></div></details>
+          <details id="easy-restore-panel" class="ep-detail"><summary class="ep-row"><span class="ep-row-label">恢复本机备份</span><span class="ep-row-chevron">@@icon:chevron-down:detail@@</span></summary><div class="ep-detail-body"><p class="ep-group-note">不会覆盖现有记录，也不会自动上传旧训练记录或重放删除操作。请保留原始备份，供核对未同步训练。</p><input id="easy-restore-file" class="ep-visually-hidden" type="file" accept=".json,application/json"><label for="easy-restore-file" class="journal-quiet ep-file-trigger">选择备份文件</label><label for="easy-restore-input">或粘贴备份文本</label><textarea id="easy-restore-input" rows="4"></textarea><button class="journal-quiet" id="easy-restore-preview" type="button">检查备份</button><p id="easy-restore-status" role="status" class="ep-group-note"></p><button class="journal-primary" id="easy-restore-apply" type="button" hidden>恢复缺失数据</button><button class="journal-quiet" id="easy-restore-pending" type="button" hidden>查看未同步记录明细</button><button class="journal-quiet" id="easy-restore-reload" type="button" hidden>重新加载</button></div></details>
           <details class="ep-detail easy-advanced-copy"><summary class="ep-row"><span class="ep-row-label">高级选项</span><span class="ep-row-chevron">@@icon:chevron-down:detail@@</span></summary><div class="ep-detail-body"><p class="ep-group-note">备份包含本机训练缓存、体测、健康、器械记忆、草稿及待同步记录；不代表云端已同步。换机先确认训练同步，再恢复本机数据。</p><button id="easy-backup-copy" type="button" class="journal-quiet">复制备份 JSON</button><textarea id="easy-backup-text" aria-label="可手动复制的备份文本" rows="4" readonly hidden></textarea></div></details>
         </div>
         <p id="easy-backup-status" role="status" class="ep-group-note"></p>
@@ -571,10 +573,9 @@ window.EasyInteraction=(()=>{
 
     <div class="ep-settings-page" id="easy-settings-page-feedback" data-settings-page="feedback" hidden>
       <section class="ep-group">
-        <h3 class="ep-group-label">交互反馈</h3>
         <div class="ep-list">
-          <div class="easy-pref-row"><label for="easy-haptic">触觉反馈</label><input id="easy-haptic" type="checkbox" role="switch" aria-label="记录成功时轻震"></div>
-          <div class="easy-pref-row ep-delight-pref"><label for="easy-delight">庆祝动效</label><input id="easy-delight" type="checkbox" role="switch" checked aria-label="庆祝动效"></div>
+          <div class="easy-pref-row ep-switch-row"><label for="easy-haptic">触觉反馈</label><input id="easy-haptic" type="checkbox" role="switch" aria-label="记录成功时轻震"></div>
+          <div class="easy-pref-row ep-switch-row"><label for="easy-delight">庆祝动效</label><input id="easy-delight" type="checkbox" role="switch" checked aria-label="庆祝动效"></div>
         </div>
         <p class="ep-group-note" id="easy-haptic-note" hidden></p>
         <p class="ep-group-note">关闭后不影响训练记录的保存与结果提示，并遵循系统“减少动态效果”设置。</p>
@@ -598,7 +599,6 @@ window.EasyInteraction=(()=>{
 
     <div class="ep-settings-page" id="easy-settings-page-update" data-settings-page="update" hidden>
       <section class="ep-group">
-        <h3 class="ep-group-label">软件更新</h3>
         <div class="ep-list">
           <div class="ep-info-row"><span class="ep-row-label">当前版本</span><span class="ep-row-value" id="easy-version-label"></span></div>
           <button type="button" class="ep-row" id="easy-check-update"><span class="ep-row-label">检查更新</span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span></button>
@@ -612,7 +612,6 @@ window.EasyInteraction=(()=>{
 
     <div class="ep-settings-page" id="easy-settings-page-about" data-settings-page="about" hidden>
       <section class="ep-group">
-        <h3 class="ep-group-label">关于 Easy Pro</h3>
         <div class="ep-list">
           <div class="ep-info-row"><span class="ep-row-label">应用</span><span class="ep-row-value">Easy Pro</span></div>
           <div class="ep-info-row"><span class="ep-row-label">版本</span><span class="ep-row-value" id="easy-settings-version-about"></span></div>

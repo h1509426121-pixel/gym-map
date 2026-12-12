@@ -83,13 +83,20 @@
     return date.getFullYear()===y&&date.getMonth()===m-1&&date.getDate()===d;
   }
   function eventTime(set,now){
-    if(typeof set.recordedAt==='string'){
-      const stamp=Date.parse(set.recordedAt);
-      if(Number.isFinite(stamp)&&stamp>=0&&stamp<=now+300000)return {stamp:Math.min(stamp,now),precision:'minute'};
-    }
     if(!validDay(set.day))return null;
     const [y,m,d]=set.day.split('-').map(Number);
-    return {stamp:Math.min(new Date(y,m-1,d,23,59,59,999).getTime(),now),precision:'day'};
+    const dayStamp=new Date(y,m-1,d,23,59,59,999).getTime();
+    if(typeof set.recordedAt==='string'){
+      const stamp=Date.parse(set.recordedAt);
+      if(Number.isFinite(stamp)&&stamp>=0&&stamp<=now+300000){
+        // A corrected training date wins over the entry time: the estimate follows the day
+        // the training happened, at day precision. recordedAt itself stays for audit.
+        const recorded=new Date(stamp);
+        const recordedDay=[recorded.getFullYear(),String(recorded.getMonth()+1).padStart(2,'0'),String(recorded.getDate()).padStart(2,'0')].join('-');
+        if(recordedDay===set.day)return {stamp:Math.min(stamp,now),precision:'minute'};
+      }
+    }
+    return {stamp:Math.min(dayStamp,now),precision:'day'};
   }
   function effort(rir){
     if(!Number.isInteger(rir)||rir<0||rir>10)return 0.9;

@@ -49,6 +49,12 @@ test('date-only legacy records are not assigned invented clock times',()=>{
   assert.equal(r.muscles.chest.lastWorkout.precision,'day');
   assert.equal(r.muscles.chest.lastWorkout.timestamp,now);
 });
+test('a corrected training date is estimated at day precision, not at the entry time',()=>{
+  const r=engine.calculateRecovery([set({id:'corrected',day:'2026-12-07',recordedAt:new Date(now).toISOString()})],[],now,{});
+  assert.equal(r.summary.dateOnlyCount,1);
+  assert.equal(r.muscles.chest.lastWorkout.precision,'day');
+  assert.equal(r.muscles.chest.lastWorkout.day,'2026-12-07');
+});
 test('equipment labels marked provisional are not mapped',()=>{
   const map=engine.equipmentMuscleMap([{id:'eq-test',primaryMuscles:['胸大肌','肱三头肌（暂定）']}]);
   assert.deepEqual(Array.from(map['equipment:eq-test'].primary),['chest']);

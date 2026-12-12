@@ -326,7 +326,13 @@
   $('easy-settings-people-manage').addEventListener('click',()=>{$('journal-manage-profiles')?.click();});
   $('easy-settings-device-open').addEventListener('click',()=>{dialog.close();$('view-data')?.click();if(window.GymJournal?.openDeviceMeasurements())requestAnimationFrame(()=>requestAnimationFrame(()=>{const panel=$('measure-device-panel'),scroll=$('journal-scroll');if(panel&&!panel.hidden&&scroll)window.EasyViewport.reveal(panel,scroll,'start');}));});
   $('easy-close-settings').addEventListener('click',()=>dialog.close());
-  const theme=$('easy-theme');theme.value=document.documentElement.dataset.theme||'light';theme.addEventListener('change',()=>{document.documentElement.dataset.theme=theme.value;try{localStorage.setItem('easy-pro-theme',theme.value);}catch{}});
+  // 浏览器与 Android 壳的状态栏颜色取自 theme-color：切换主题、系统主题变化时都要同步，
+  // 否则深色模式下顶栏仍是浅色，与页面割裂。
+  const themeColorMeta=document.querySelector('meta[name="theme-color"]');
+  const syncThemeColor=()=>{if(!themeColorMeta)return;const mode=document.documentElement.dataset.theme||'light';const dark=mode==='dark'||(mode==='system'&&window.matchMedia?.('(prefers-color-scheme: dark)').matches);const next=dark?'#000000':'#f2f2f7';if(themeColorMeta.getAttribute('content')!==next)themeColorMeta.setAttribute('content',next);};
+  window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change',syncThemeColor);
+  syncThemeColor();
+  const theme=$('easy-theme');theme.value=document.documentElement.dataset.theme||'light';theme.addEventListener('change',()=>{document.documentElement.dataset.theme=theme.value;try{localStorage.setItem('easy-pro-theme',theme.value);}catch{}syncThemeColor();});
 
   window.EasyInteraction.choices(theme);
   const haptic=$('easy-haptic');haptic.checked=true;try{haptic.checked=localStorage.getItem('easy-pro-haptic')!=='off';}catch{}if(typeof navigator.vibrate!=='function'){haptic.disabled=true;$('easy-haptic-note').hidden=false;$('easy-haptic-note').textContent='当前设备不支持震动';}haptic.addEventListener('change',()=>{try{localStorage.setItem('easy-pro-haptic',haptic.checked?'on':'off');}catch{}});
@@ -334,19 +340,38 @@
   $('easy-check-update').addEventListener('click',()=>void checkVersion(true));
   $('easy-reload').addEventListener('click',()=>void applyUpdate(true));
   const currentOwner=()=>window.EasyAccountScope?.owner??null;
+  // An account transition in flight (locked): no verified owner, so no private data may be
+  // exported as this person's backup and nothing may be restored into the legacy shared keys.
+  const scopeLocked=()=>Boolean(window.EasyAccountScope?.locked);
+  const LOCKED_BACKUP_NOTE='账户状态未确认：本次只导出设备偏好，不含个人数据；请登录账户或切换到本机模式后重新导出。';
+  const backupStatus=message=>scopeLocked()?LOCKED_BACKUP_NOTE:message;
   // Snapshots and diagnostics must inspect the store the current phase really uses.
   const trainingKey=()=>window.EasyAccountScope?.key?.('gym-map-training-v1')??'gym-map-training-v1';
-  function backupText(){return window.GymRecordCore.collectDeviceBackup(localStorage,version,currentOwner());}
+  function backupText(){return window.GymRecordCore.collectDeviceBackup(localStorage,version,currentOwner(),{locked:scopeLocked()});}
   const hashText=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),b=>b.toString(16).padStart(2,'0')).join('');
   const canonicalValues=v=>JSON.stringify(Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])));
   async function checkedBackup(){const b=JSON.parse(backupText());b.schema=1;b.sha256=await hashText(canonicalValues(b.values));return JSON.stringify(b,null,2);}
   async function verifyBackup(text){if(typeof text!=='string'||text.length>12000000)throw Error('备份过大或格式不正确');const b=JSON.parse(text);if(!b||b.format!=='easy-pro-device-backup'||b.version!==1||!b.values||typeof b.values!=='object'||Array.isArray(b.values))throw Error('不是受支持的 Easy Pro 备份');if(b.schema!==undefined&&b.schema!==1)throw Error('备份数据结构版本不兼容');if(b.sha256!==undefined&&(!/^[a-f0-9]{64}$/.test(b.sha256)||await hashText(canonicalValues(b.values))!==b.sha256))throw Error('备份完整性校验失败，请使用原始文件');return b;}
   function revealBackup(text){const a=$('easy-backup-text');a.value=text;a.hidden=false;window.EasyViewport.focus(a);a.select();}
-  $('easy-backup-copy').addEventListener('click',async()=>{try{const text=await checkedBackup();try{await navigator.clipboard.writeText(text);try{localStorage.setItem('easy-pro-last-backup',new Date().toISOString());}catch{}$('easy-backup-status').textContent='本机备份已复制；请另存到独立设备，复制不代表已完成灾备。';clearStorageAlert();}catch{revealBackup(text);$('easy-backup-status').textContent='请长按复制下方文本。';}}catch{$('easy-backup-status').textContent='读取本机数据失败。';}});
-  $('easy-backup-download').addEventListener('click',async()=>{try{const text=await checkedBackup(),url=URL.createObjectURL(new Blob([text],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='Easy-Pro-backup-'+new Date().toISOString().slice(0,10)+'.json';dialog.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);revealBackup(text);$('easy-backup-status').textContent='已发起文件保存；若手机未出现下载，可复制下方文本。';clearStorageAlert();}catch{$('easy-backup-status').textContent='生成备份失败。';}});
+  $('easy-backup-copy').addEventListener('click',async()=>{try{const text=await checkedBackup();try{await navigator.clipboard.writeText(text);try{localStorage.setItem('easy-pro-last-backup',new Date().toISOString());}catch{}$('easy-backup-status').textContent=backupStatus('本机备份已复制；请另存到独立设备，复制不代表已完成灾备。');clearStorageAlert();}catch{revealBackup(text);$('easy-backup-status').textContent='请长按复制下方文本。';}}catch{$('easy-backup-status').textContent='读取本机数据失败。';}});
+  $('easy-backup-download').addEventListener('click',async()=>{try{const text=await checkedBackup(),url=URL.createObjectURL(new Blob([text],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='Easy-Pro-backup-'+new Date().toISOString().slice(0,10)+'.json';dialog.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);revealBackup(text);$('easy-backup-status').textContent=backupStatus('已发起文件保存；若手机未出现下载，可复制下方文本。');clearStorageAlert();}catch{$('easy-backup-status').textContent='生成备份失败。';}});
   // Non-destructive device-only restore. Never import cloud sequence, tombstones or sync queues.
   let restoreSource=null;
-  const planRestore=text=>window.GymRecordCore.planDeviceRestore(text,k=>localStorage.getItem(k),currentOwner());
+  // 备份、恢复与对账材料只属于当前这一次请求：账户变化、退出或关闭设置页时全部清掉，
+  // 同设备的下一位使用者不能在页面上看到上一账户的训练与健康记录。
+  function clearSensitiveViews(){
+    const backup=$('easy-backup-text');if(backup){backup.value='';backup.hidden=true;}
+    const input=$('easy-restore-input');if(input)input.value='';
+    const file=$('easy-restore-file');if(file)file.value='';
+    restoreSource=null;
+    for(const id of ['easy-restore-apply','easy-restore-pending','easy-restore-reload']){const el=$(id);if(el)el.hidden=true;}
+    for(const id of ['easy-restore-status','easy-backup-status','easy-conflict-status','easy-cloud-trash-status']){const el=$(id);if(el)el.textContent='';}
+    const snaps=$('easy-snapshot-list');if(snaps)snaps.replaceChildren();
+    const snapshotStatus=$('easy-snapshot-status');if(snapshotStatus)snapshotStatus.textContent='';
+    if(typeof conflictHost!=='undefined'&&conflictHost)conflictHost.replaceChildren();
+    if(typeof cloudList!=='undefined'&&cloudList)cloudList.replaceChildren();
+  }
+  const planRestore=text=>window.GymRecordCore.planDeviceRestore(text,k=>localStorage.getItem(k),currentOwner(),{locked:scopeLocked()});
   function describeRestore(p){return '可补充健康 '+p.healthCount+' 项、器械/偏好 '+p.settingsCount+' 项、训练草稿 '+p.draftCount+' 项；跳过已有 '+p.skipped+' 项。备份含 '+p.training+' 组训练、'+p.pending+' 项待同步操作，仅供核对，不会自动上传。';}
   $('easy-restore-file').addEventListener('change',async()=>{const file=$('easy-restore-file').files?.[0];if(!file)return;try{if(file.size>12000000)throw Error('文件过大');$('easy-restore-input').value=await file.text();restoreSource=null;$('easy-restore-apply').hidden=true;$('easy-restore-status').textContent='文件已读取，请检查。';}catch(e){$('easy-restore-status').textContent=e.message;}});
   $('easy-restore-input').addEventListener('input',()=>{restoreSource=null;$('easy-restore-apply').hidden=true;$('easy-restore-pending').hidden=true;});
@@ -424,11 +449,13 @@
   const conflictKindLabels={set:'训练组',activity:'其它运动/身体/计划',backup:'更正备份',health:'健康记录',measurement:'身体数据',profile:'训练人',movement:'动作'};
   const conflictReasonLabels={CONCURRENT_UPDATE:'另一台设备更新了这条记录',DELETE_VS_UPDATE:'一条记录被删除，另一条被修改',NATURAL_KEY:'同一自然键无法安全改 ID',UNSUPPORTED:'这条记录无法自动合并'};
   const conflictChoiceLabels={keep_both:'保留双方',keep_local:'保留本机',keep_server:'保留云端',retain:'稍后处理'};
-  const describeSnapshot=side=>{
+  const describeSnapshot=(side,full=false)=>{
     if(!side?.available)return '（无此版本）';
     const head=(side.deleted?'已删除':'已修改')+' · '+(conflictKindLabels[side.kind]??side.kind)+' · '+side.item_id;
-    const body=side.deleted?'':'\n'+JSON.stringify(side.payload??{},null,1).slice(0,600);
-    return head+body;
+    if(side.deleted)return head;
+    const text=JSON.stringify(side.payload??{},null,1);
+    // 健康记录与身体数据按日期合并：两版原文必须完整列出，用户才看得懂该选哪一边。
+    return head+'\n'+(full?text:text.slice(0,600)+(text.length>600?'…':''));
   };
   const ownerEpoch=()=>({owner:window.EasyAccountScope?.owner??null,epoch:window.EasyAccountScope?.epoch??0});
   async function renderConflicts(){
@@ -448,14 +475,25 @@
       if(summary.status==='open'){
         let detail;
         try{detail=await api.get(summary.id);}catch{continue;}
+        // 「保留双方」只有在能真正另存为一条新记录时才提供：
+        // · 健康记录与身体数据的云端投影按日期识别，另存的副本不会出现在用户可见的记录里；
+        // · 自然键（body: / plan:）冲突无法安全改 ID，两版不能共存；
+        // · 删除与修改冲突里有一方是删除，另存会把已删除的记录复活。
+        // 这三种情况都要给出可完成的出口（保留本机 / 保留云端），不能让人卡在一个做不到的选项上。
+        const itemId=String(detail.local?.item_id??detail.server?.item_id??'');
+        const natural=summary.kind==='activity'&&['body:','plan:'].some(prefix=>itemId.startsWith(prefix));
+        const deleteConflict=Boolean(detail.local?.deleted||detail.server?.deleted);
+        const keepBothSafe=!['health','measurement'].includes(summary.kind)&&!natural&&!deleteConflict;
         const versions=document.createElement('pre');versions.className='easy-diagnostic-report';
-        versions.textContent='本机版本：'+describeSnapshot(detail.local)+'\n\n云端版本：'+describeSnapshot(detail.server);
+        versions.textContent='本机版本：'+describeSnapshot(detail.local,!keepBothSafe)+'\n\n云端版本：'+describeSnapshot(detail.server,!keepBothSafe);
         row.append(versions);
         if(detail.stale){const note=document.createElement('p');note.className='ep-group-note';note.textContent='云端已有更新的版本，请先刷新再决定。';row.append(note);}
+        if(!keepBothSafe){const note=document.createElement('p');note.className='ep-group-note';note.textContent=natural?'同一自然键的两版不能并存，不能另存为新记录。请选择保留本机或保留云端；两版原文都完整列在上面。':deleteConflict?'这条冲突有一方是删除，另存会把已删除的记录带回来。请选择保留本机或保留云端；两版原文都完整列在上面。':'这类记录按日期合并，不能另存为新记录。请选择保留本机或保留云端；两版原文都完整列在上面。';row.append(note);}
         const actions=document.createElement('div');actions.className='ep-detail-actions';
         for(const choice of ['keep_both','keep_local','keep_server','retain']){
           const button=document.createElement('button');button.type='button';button.className=choice==='keep_server'?'journal-quiet':'journal-primary';
           button.textContent=conflictChoiceLabels[choice];
+          if(choice==='keep_both'&&!keepBothSafe){button.disabled=true;button.setAttribute('aria-disabled','true');}
           button.addEventListener('click',async()=>{
             button.disabled=true;
             try{
@@ -582,6 +620,11 @@
   $('easy-persist').addEventListener('click',async()=>{try{const ok=await navigator.storage?.persist();$('easy-diagnostic-status').textContent=ok?'已获得持久存储许可，仍需独立备份。':'系统未授予持久存储，仍可正常使用。';await diagnostic();}catch{$('easy-diagnostic-status').textContent='当前运行环境不支持此功能。';}});
   $('easy-recover').addEventListener('click',async()=>{if(!navigator.serviceWorker?.controller){$('easy-diagnostic-status').textContent='恢复服务尚未就绪；请先备份数据。';return;}if(!await window.EasyInteraction.confirm('恢复程序不会清理个人数据。请先保存输入，继续？'))return;const url=new URL(location.href);url.searchParams.delete('epv');url.searchParams.set('eprecover','1');location.replace(url.href);});
   window.addEventListener('online',showConnectivity);window.addEventListener('offline',showConnectivity);
+  // 账户身份一变（登录、切换、退出、会话失效）就清掉页面上属于上一位使用者的内容；
+  // 关闭设置页同样清掉，备份文本只在这次请求期间留在页面里。
+  window.EasyAccountScope?.onChange?.(clearSensitiveViews);
+  window.addEventListener('easy-account-access-change',clearSensitiveViews);
+  dialog.addEventListener('close',clearSensitiveViews);
   if('serviceWorker' in navigator&&location.protocol!=='file:'){
     navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(showConnectivity).catch(showConnectivity);
     function acknowledge(){navigator.serviceWorker.controller?.postMessage({type:'ep-boot-ok',version});navigator.serviceWorker.controller?.postMessage({type:'ep-update-request'});}

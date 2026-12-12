@@ -650,6 +650,48 @@ try{
    await page.locator('#easy-map-back').click();assert.equal(await page.locator('#journal').isVisible(),true);
   }finally{await ctx.close();}
  });
+ // A station with several movements records the movement the search or the history names; an unnamed default is never written.
+ await checked('map search intent names the recorded movement',async()=>{
+  const ctx=await context(ROOT,390,844),page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const el=id=>page.locator('#'+id);
+  try{
+   await ready(page,ROOT);await switchView(page,'map');
+   // An exact movement name in the search selects that movement on a multi-movement station.
+   await el('search').fill('高位下拉');await page.locator('#search-results button[data-equipment-id="eq-03"]').click();
+   assert.equal(await page.locator('#details-moves button[data-move-id="preset:lat-pulldown"]').getAttribute('aria-pressed'),'true');
+   assert.equal(await el('record-equipment').textContent(),'记录「高位下拉」');assert.equal(await el('record-equipment').isEnabled(),true);
+   await el('record-equipment').click();await el('journal-set-form').waitFor({state:'visible'});
+   assert.equal(await el('journal-entry-heading').textContent(),'高位下拉');
+   await leaveEntry(page);await switchView(page,'map');
+   // The station name alone is ambiguous: nothing is preselected and the action waits for a choice.
+   await el('search').fill('综合训练器');await page.locator('#search-results button[data-equipment-id="eq-03"]').click();
+   assert.equal(await page.locator('#details-moves button[aria-pressed="true"]').count(),0);
+   assert.equal(await el('record-equipment').textContent(),'请先选择动作');assert.equal(await el('record-equipment').isDisabled(),true);
+   await page.locator('#details-moves button[data-move-id="preset:seated-cable-row"]').click();
+   assert.equal(await el('record-equipment').textContent(),'记录「坐姿绳索划船」');assert.equal(await el('record-equipment').isEnabled(),true);
+   await el('record-equipment').click();await el('journal-set-form').waitFor({state:'visible'});
+   assert.equal(await el('journal-entry-heading').textContent(),'坐姿绳索划船');
+   await leaveEntry(page);await switchView(page,'map');
+   // One movement on the station stays a direct action, and the action still names what it records.
+   await el('search').fill('器械提踵');await page.locator('#search-results button[data-equipment-id="eq-12"]').click();
+   assert.equal(await el('record-equipment').textContent(),'记录「器械提踵」');assert.equal(await el('record-equipment').isEnabled(),true);
+   // Locating a recorded point from history keeps the movement whose records are on screen.
+   await page.evaluate(()=>{
+    const key='gym-map-training-v1',d=JSON.parse(localStorage.getItem(key));
+    d.sets.push({id:'map-intent-row',profileId:'fixture-a',day:window.GymPlans.localDate(),movementId:'preset:cable-lateral-raise',movementName:'绳索侧平举',mode:'total',weight:10,reps:15,equipmentId:'eq-03',perSide:false,setType:'unknown',updatedAt:'map-intent-revision'});
+    localStorage.setItem(key,JSON.stringify(d));
+   });
+   await page.reload();await page.waitForFunction(()=>window.EasyBoot?.readyState===true);
+   await switchView(page,'data');await page.locator('#journal-open-history').click();await page.locator('#journal-history-panel').waitFor({state:'visible'});
+   const group=page.locator('details[data-history-group="preset:cable-lateral-raise"]');
+   if(await group.getAttribute('open')===null)await group.locator(':scope > summary').click();
+   await group.locator('[data-locate-point="eq-03"]').click();await page.locator('#map-panel').waitFor({state:'visible'});
+   assert.equal(await page.locator('#map .is-selected').getAttribute('id'),'eq-03');
+   assert.equal(await page.locator('#details-moves button[data-move-id="preset:cable-lateral-raise"]').getAttribute('aria-pressed'),'true');
+   assert.equal(await el('record-equipment').textContent(),'记录「绳索侧平举」');
+   assert.deepEqual(errors,[]);
+  }finally{await ctx.close();}
+ });
  // Verify map/details single scroll owner, landscape split, pinned footer CTA, touch independence and unified picker.
  for(const [width,height] of [[320,568],[360,740],[740,360]]){
   await checked('map details layout & picker '+width+'x'+height,async()=>{
@@ -720,6 +762,9 @@ try{
     assert.equal(await el('details').isVisible(),true);
 
     // Direct entry from machine details after choosing action, then return to map.
+    assert.equal(await el('record-equipment').isDisabled(),true,'a station with several movements waits for a choice');
+    await page.locator('#details-moves button[data-move-id="preset:lat-pulldown"]').click();
+    assert.equal(await el('record-equipment').textContent(),'记录「高位下拉」');
     await el('record-equipment').click();
     await el('journal-set-form').waitFor({state:'visible'});
     await leaveEntry(page);

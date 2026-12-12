@@ -139,3 +139,30 @@ test('account mode pending review reads only the current account scope',()=>{
   assert.ok(!JSON.stringify(training).includes('b1'));
   assert.ok(!JSON.stringify(training).includes('legacy'));
 });
+
+// 任务 08：账户模式锁定态（恢复 / 切换 / 退出进行中，没有已验证的 owner）既不能把旧共享键
+// 当成本人的备份导出，也不能恢复任何东西——恢复会写进旧共享键，正是该阶段禁止的。
+test('locked phase exports device preferences only, never legacy shared data',()=>{
+  const backup=JSON.parse(core.collectDeviceBackup(storeOf(mixed),'3.14.10',null,{locked:true}));
+  assert.deepEqual(Object.keys(backup.values),['easy-pro-theme']);
+  assert.equal(backup.owner,null);
+  assert.equal(backup.locked,true);
+  const raw=JSON.stringify(backup.values);
+  for(const forbidden of ['LEGACY-SHARED-PRIVATE','"a1"','"b1"','HEALTH-SECRET','SESSION-SECRET'])assert.ok(!raw.includes(forbidden),forbidden);
+});
+test('locked phase restore is refused instead of writing legacy shared keys',()=>{
+  const text=core.collectDeviceBackup(storeOf(mixed),'3.14.10',OWNER_A);
+  assert.throws(()=>core.planDeviceRestore(text,()=>null,null,{locked:true}),/账户状态未确认/);
+  assert.throws(()=>core.planDeviceRestore(text,()=>null,OWNER_A,{locked:true}),/账户状态未确认/);
+});
+test('a verified owner is unaffected by the locked flag',()=>{
+  const backup=JSON.parse(core.collectDeviceBackup(storeOf(mixed),'3.14.10',OWNER_A,{locked:true}));
+  assert.equal(backup.owner,OWNER_A);
+  assert.equal(backup.locked,undefined);
+  assert.ok(Object.hasOwn(backup.values,scopeKey(OWNER_A,'gym-map-training-v1')));
+});
+test('local mode keeps the legacy backup behaviour when nothing is locked',()=>{
+  const backup=JSON.parse(core.collectDeviceBackup(storeOf(mixed),'3.14.10',null,{}));
+  assert.ok(Object.hasOwn(backup.values,'gym-map-training-v1'));
+  assert.equal(backup.locked,undefined);
+});
