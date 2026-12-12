@@ -111,9 +111,7 @@ export default function EasyTraining() {
       <section className="ep-card" aria-label="开始训练">
         <h2 className="ep-card-title">开始训练</h2>
         <div className="ep-actions">
-          {nextIds && !running && (
-            <button type="button" className="ep-btn ep-btn-primary" onClick={() => startOrPreview(nextIds)}>开始今日训练</button>
-          )}
+          {/* 今日待完成的训练上面已经各有一个「开始训练」；这里不再重复同一个入口。 */}
           <button type="button" className="ep-btn" onClick={() => startPickerSheet()}>选择计划或动作</button>
           <button type="button" className="ep-btn" onClick={() => startFlow([])}>自由训练（边练边选）</button>
         </div>
