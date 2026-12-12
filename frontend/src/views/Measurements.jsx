@@ -301,11 +301,18 @@ export default function Measurements() {
   })
 
   return <div className="narrow">
-    <div className="hdr">
-      <button className="iconbtn" data-back="/stats" onClick={() => nav('/stats')} aria-label={t('Stats')}><Icon name="chevronLeft" /></button>
-      <div style={{ flex: 1, marginInlineStart: 12 }}><h1>{t('Body measurements')}</h1><div className="sub">{t('Circumference & composition')}</div></div>
-      <button className="iconbtn" onClick={manageMeasurementsSheet} aria-label={t('Choose measurements')}><Icon name="gear" /></button>
-    </div>
+    <header className="ep-page-head">
+      <button type="button" className="ep-back" data-back="/data" onClick={() => nav('/data')}>‹ 数据</button>
+      <div className="ep-page-head-row">
+        <div>
+          <h1 className="ep-page-title">{t('Body measurements')}</h1>
+          <p className="ep-page-summary">{t('Circumference & composition')}</p>
+        </div>
+        <div className="ep-head-actions">
+          <button className="iconbtn" onClick={manageMeasurementsSheet} aria-label={t('Choose measurements')}><Icon name="gear" /></button>
+        </div>
+      </div>
+    </header>
 
     <div className="card">
       <div className="row between" style={{ marginBottom: 10 }}>

@@ -60,7 +60,7 @@ afterEach(() => {
 describe('on a long page', () => {
   it('the button comes in far down, and a tap glides to the top', async () => {
     await start('#/stats')
-    await appear('#app .hdr button[aria-label="History"]')
+    await appear('#app button[aria-label="History"]')
     expect(document.querySelector('#totop.on')).toBeNull()
     await scrolledTo(2400)
     expect(document.querySelector('#totop.on')).toBeTruthy()
@@ -74,7 +74,7 @@ describe('on a long page', () => {
   it('keeps the bottom room while the page glides up, and lets it go near the top', async () => {
     window.scrollTo = vi.fn(x => { scrolls.push(x) })   // a glide: nothing moves yet
     await start('#/stats')
-    await appear('#app .hdr button[aria-label="History"]')
+    await appear('#app button[aria-label="History"]')
     await scrolledTo(2400)
     expect(document.body.classList.contains('totop-on')).toBe(true)
     await tap(document.querySelector('#totop'))
@@ -94,15 +94,15 @@ describe('on a long page', () => {
     expect(scrolls.at(-1)).toEqual({ top: 0, left: 0, behavior: 'smooth' })
   })
 
-  it('leaves the remembered position alone: back from History lands where Stats was', async () => {
-    await start('#/stats')
-    await appear('#app .hdr button[aria-label="History"]')
+  it('leaves the remembered position alone: back from History lands where 数据 was', async () => {
+    await start('#/data')
+    await appear('#app .ep-page-title')
     await scrolledTo(3000)
-    await tap(document.querySelector('#app .hdr button[aria-label="History"]'))
+    await tap([...document.querySelectorAll('#app button')].find(b => b.textContent.trim().startsWith('全部历史')))
     expect(window.location.hash).toBe('#/history')
     expect(scrolls.at(-1)).toEqual([0, 0])
     await tap(await appear('#app [data-back]'))
-    expect(window.location.hash).toBe('#/stats')
+    expect(window.location.hash).toBe('#/data')
     expect(scrolls.at(-1)).toEqual([0, 3000])
   })
 })

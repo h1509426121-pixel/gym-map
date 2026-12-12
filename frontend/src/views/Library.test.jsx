@@ -58,21 +58,16 @@ describe('Library favourites', () => {
     expect(rows[2].querySelector('.fav-star')).toBeNull()
   })
 
-  // The Library is the one page whose header puts a text button beside the title, so it leaves the
-  // title the least room of anywhere in the app — 95px for Polish, 125px for Russian on a 320px
-  // screen. The button must stay reachable (it is flex:none, the title block shrinks), but a title
-  // squeezed that far must not come apart: at 34px "Упражнения" broke into three lines, so the
-  // title drops a step on phone widths and breaks a word only as a last resort.
-  it('keeps the header button reachable without shredding the title', () => {
-    expect(cssSource).toContain('.hdr>div{min-width:0}')
-    expect(cssSource).toContain('.hdr>.btn{flex:none}')
-    // the page title is --fs-large, which drops from 34 to 30 px on phone widths (P1 type scale)
-    expect(cssSource).toMatch(/\.hdr h1\{font-size:var\(--fs-large\)/)
-    expect(cssSource).toMatch(/@media \(max-width:420px\)\{:root\{--fs-large:1\.875rem\}\}/)
-    const h1 = cssSource.match(/^\.hdr h1\{([^}]*)\}/m)
-    expect(h1?.[1]).toContain('overflow-wrap:break-word')
-    expect(h1[1]).not.toContain('overflow-wrap:anywhere')
-    expect(h1[1]).not.toContain('hyphens:auto')
+  // The Library header used to put a text button beside the title, which left the title the least
+  // room of anywhere in the app (95px for Polish on a 320px screen). With Easy Pro's second-level
+  // head the buttons are their own row under the title, so nothing squeezes it any more.
+  it('gives the title the full width and keeps the buttons in their own row', () => {
+    const head = render().querySelector('.ep-page-head')
+    expect(head.querySelector('.ep-page-title').textContent).toBe('Exercises')
+    expect(head.querySelector('.ep-back')?.getAttribute('data-back')).toBe('/training')
+    const row = head.querySelector('.lib-hdr-btns')
+    expect(row).not.toBeNull()
+    expect(row.parentElement).toBe(head)
   })
 
   it('keeps a favourite on top inside a body-part filter, but never pulls one in from elsewhere', () => {
@@ -114,7 +109,7 @@ describe('Library exercise-name casing per language', () => {
 // request for v1.3.10): "1324 animated exercises + 5 of your own". It has to stay one line on a
 // phone, so it runs under the title row at full width, never wraps, and ellipsizes as a last resort.
 describe('Library header count', () => {
-  const sub = host => host.querySelector('.hdr .sub').textContent
+  const sub = host => host.querySelector('.ep-page-summary').textContent
   const own = n => Array.from({ length: n }, (_, i) => ({ id: 'c' + i, n: 'my move ' + i, bp: 'chest', eq: '', custom: true }))
   afterEach(() => _setLangState('en', {}, null, null))
 
@@ -147,18 +142,17 @@ describe('Library header count', () => {
     expect(one).not.toBe(five.replace('5', '1'))
   })
 
-  it('keeps the subtitle on one line on wider screens, clipping with an ellipsis', () => {
+  it('keeps the count on one line on wider screens, clipping with an ellipsis', () => {
     expect(sub(render())).toBeTruthy()
-    const rule = cssSource.match(/^\.hdr\.lib-hdr>\.sub\.lib-count\{([^}]*)\}/m)?.[1] || ''
+    const rule = cssSource.match(/^\.ep-page-head \.lib-count\{([^}]*)\}/m)?.[1] || ''
     expect(rule).toContain('white-space:nowrap')
     expect(rule).toContain('overflow:hidden')
     expect(rule).toContain('text-overflow:ellipsis')
-    expect(rule).toContain('flex:1 0 100%')
-    expect(cssSource).toMatch(/^\.hdr\.lib-hdr\{[^}]*flex-wrap:wrap/m)
+    expect(cssSource).toMatch(/^\.lib-hdr-btns\{[^}]*flex-wrap:wrap/m)
   })
 
-  it('lets the subtitle wrap on narrow phones so nothing is cut at 320 px', () => {
-    const narrow = cssSource.match(/@media \(max-width:360px\)\{\.hdr\.lib-hdr>\.sub\.lib-count\{([^}]*)\}\}/)?.[1] || ''
+  it('lets the count wrap on narrow phones so nothing is cut at 320 px', () => {
+    const narrow = cssSource.match(/@media \(max-width:360px\)\{\.ep-page-head \.lib-count\{([^}]*)\}\}/)?.[1] || ''
     expect(narrow).toContain('white-space:normal')
     expect(narrow).toContain('overflow:visible')
   })

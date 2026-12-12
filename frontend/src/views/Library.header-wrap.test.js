@@ -9,7 +9,7 @@ describe('the Library header buttons', () => {
   const jsx = readFileSync(resolve(process.cwd(), 'src/views/Library.jsx'), 'utf8')
   it('wrap as a row and keep each label on one line', () => {
     expect(jsx).toContain('className="row lib-hdr-btns"')
-    expect(css).toMatch(/\.hdr\.lib-hdr \.lib-hdr-btns\{flex-wrap:wrap;row-gap:6px;min-width:0\}/)
-    expect(css).toMatch(/\.hdr\.lib-hdr \.lib-hdr-btns \.btn\{white-space:nowrap\}/)
+    expect(css).toMatch(/\.lib-hdr-btns\{flex-wrap:wrap;row-gap:6px;min-width:0\}/)
+    expect(css).toMatch(/\.lib-hdr-btns \.btn\{white-space:nowrap\}/)
   })
 })

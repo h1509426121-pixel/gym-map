@@ -514,3 +514,13 @@ Easy Pro 需要：
 - 顺带修掉两处底座上的长期红灯：① `lib/pt-br-locale.test.js` 的继承快照指纹自 `3f28c2f`（底座导入）起没有再更新，第十六刀给 `pt.js` 加的 5 个键由 pt-BR 直接继承，指纹因此对不上——逐条审阅这 5 条 pt-PT 文案（无 `ficheiro` / `telemóvel` / `ecrã` / `registo` / `definições` 等欧洲葡语用词，阴阳性一致），接受新指纹 `24ba6994…`；② `views/History.grow.test.jsx` 的 `beforeEach` 要 `vi.resetModules()` 后重新导入 store 与 History，全量并发下超过默认 10 秒钩子超时而失败（单独运行 4 个用例全过），按仓库自身惯例（`season-clock.build` / `voice-strings` 等）给它 30 秒钩子超时，断言一条没改。
 - 验证：vitest `easy-analytics` 16、`pt-br-locale` 5、`History.grow` 4 通过；全量 `npx vitest run`：987 个文件里 985 通过、2 跳过，11197 个用例全部通过、0 失败（进程仍以非零退出，原因是 `legacy-state.test.jsx` 在 worker 拆卸时 `onUserConsoleLog` 尚未完成的竞态，不是用例失败）；`VITE_DEMO=1 vite build` 通过；真实浏览器（390×844，演示构建，中文）四种情形逐一走通，无控制台错误，截图 `docs/rebuild-evidence/easy-balance-390.png`：四个肌群各 4 组 → 「练到的 4 个肌群占比都在 5%–35% 之间，没有明显偏科。」；只练 3 组 → 「近 30 天完成的组数还不够（不到 10 组），暂不判断是否均衡。」；只练一个肌群 12 组 → 「占比偏高：胸大肌」；演示数据本身 → 出现此前被挡住的「占比偏低：斜方肌、下背部、腹肌 / 核心、腹斜肌」。
 - 已知缺口（下一刀）：健康读数真实来源仍是生产侧未部署的 `easy_v2_health_*`；账户与同步仍走上游 Node API；本机多档案；二级页面统一。
+
+### 阶段三：第十八刀 — 二级页面页头与返回统一
+- 背景：Easy Pro 的一级页（恢复 / 训练 / 数据）和自己的二级页（健康记录、小米健康、器械地图、回收站、导入旧版数据、账户）用同一套页头（`ep-page-head` + `‹ 返回` + 标题 + 一句说明）。但从三个一级页点进去的**上游二级页**仍是上游页头：历史与身体数据返回的是上游「统计」页，计划、动作库、统计页干脆没有返回行。在 Easy Pro 里它们真正的父级是 数据 / 训练，返回目标不对，用户会被带到一个没见过的页面。
+- 五个可达二级页统一成 Easy Pro 二级页头，返回指向真正的父级：历史 / 统计 / 身体数据 → `‹ 数据`；计划 / 动作库 → `‹ 训练`。标题与说明沿用原有 i18n 文案（不写死中文，其它语言照常），各自的按钮（表现报告、历史、选择测量项、计划菜单、按肌肉 / 阶梯）收进标题右侧的 `ep-head-actions`；动作库的按钮改成标题下独立一行（原来挤在标题旁，320px 上波兰语标题只剩 95px），数量说明仍在整行位置并保持单行省略。
+- 返回按钮带 `data-back`：边缘滑动返回照旧「按下这个按钮」（`lib/edge-swipe-back.js`），并落回父页面原先滚动到的位置；系统返回（`lib/back.js`）与历史栈行为不变。
+- 训练中页面（`/workout`）**不加**返回行：上游刻意让它没有返回（避免误触退出训练），边缘滑动也因此不生效，保持原样。
+- 样式：`easy.css` 新增 `.ep-head-actions`（不挤压标题）；`index.css` 里只给动作库用的 `.hdr.lib-hdr*` 规则改为不再依赖 `.hdr`（`.lib-hdr-btns` / `.ep-page-head .lib-count`），旧的 `.hdr.lib-hdr` 规则已无人使用，删除。
+- 测试：6 个用例更新到新结构（`App.back-button` 改为从数据页进历史再返回数据页、`App.scroll-top`、`Library`、`Library.header-wrap`、`Plan.rotation`、`Plan.day-rows`），`subscreen-header` 把历史与身体数据移出上游页头清单并新增 5 条「Easy Pro 二级页头」契约；其余断言未动。
+- 验证：全量 `npx vitest run`：987 个文件里 985 通过、2 跳过，11200 个用例全部通过（退出码 0）；`VITE_DEMO=1 vite build` 通过；真实浏览器（390×844，演示构建，中文）五个页面逐一走通——读出页头文字与 `data-back`，点返回行后 hash 落到 `#/data` / `#/training`，无控制台错误。截图 `docs/rebuild-evidence/easy-pagehead-{history,stats,measurements,plan,library}-390.png`。
+- 已知缺口（下一刀）：二级页面**正文**仍是上游卡片与列表样式（这一刀只统一页头与返回）；健康读数真实来源仍是生产侧未部署的 `easy_v2_health_*`；账户与同步仍走上游 Node API；本机多档案。
