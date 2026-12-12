@@ -204,6 +204,9 @@ try{
  await el('view-recovery').click();
  assert.match(await el('easy-recovery-back-map').getAttribute('aria-label'),/女性.*背面/);
  assert.match(await el('easy-recovery-map').getAttribute('aria-label'),/女性.*正面/);
+ // Tapping the selected muscle again clears the selection; tapping it once more reveals the detail.
+ await page.locator('#easy-recovery-map g[data-muscle="chest"] path').first().click();
+ assert.equal(await el('easy-recovery-detail').isVisible(),false,'tapping the selected muscle again clears the selection');
  await page.locator('#easy-recovery-map g[data-muscle="chest"] path').first().click();
  assert.equal(await el('easy-recovery-detail').isVisible(),true,'touching a painted muscle reveals its details');
  await el('easy-recovery-sore').click();

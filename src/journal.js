@@ -575,6 +575,7 @@
       </section>
       <section id="journal-data-panel" class="journal-data" aria-label="数据" hidden>
         <div id="journal-data-overview" class="easy-week-grid" aria-label="训练概览"></div>
+        <section id="journal-data-progress" class="ep-data-section" aria-label="近期进步"></section>
         <section class="ep-data-section" id="ep-body-summary"><div class="ep-body-summary-head"><button type="button" class="ep-data-heading" id="ep-body-open">身体数据<span class="ep-row-chevron">@@icon:chevron-right:detail@@</span></button><button type="button" class="journal-quiet" id="ep-body-record" aria-label="记录身体数据" aria-haspopup="dialog" hidden>@@icon:plus:detail@@ 记录</button></div><div id="ep-body-metrics" class="ep-data-metrics"></div><canvas id="ep-body-trend" role="img" aria-label="近期体重趋势" hidden></canvas><p id="ep-body-source" class="journal-history-meta"></p><div id="ep-body-health-metrics" class="ep-data-metrics" hidden></div></section>
         <dialog id="measure-quick" class="ep-choice-dialog measure-quick" aria-labelledby="measure-quick-title">
           <div class="ep-dialog-head"><h2 id="measure-quick-title">记录身体数据</h2><button id="measure-quick-close" type="button" class="ep-icon-button" aria-label="关闭身体数据录入" autofocus>@@icon:x:action@@</button></div>
@@ -1629,6 +1630,13 @@
       else if (next === 'measurements') measurements.render();
       else if (next === 'health') health.render();
       else render();
+      return true;
+    }
+    // A recovery stimulus can open the records of the day that produced it.
+    function openHistoryDay(day){
+      if(!GymRecordCore.validDate(day))return false;
+      if(pane!=='history'&&!openPane('history'))return false;
+      historyDate=day;calendarMonth=day.slice(0,7);deleteId=null;sportDeleteId=null;renderHistory();
       return true;
     }
     get('exit-backfill').addEventListener('click',()=>finishRecording(true));
@@ -2921,6 +2929,7 @@
     open(record, moveId, recordDay) { journal?.open(record, moveId, recordDay); },
     finishRecording(){return journal?.finishRecording()??false;},
     openPane(pane){return journal?.openPane(pane)??false;},
+    openHistoryDay(day){return journal?.openHistoryDay?.(day)??false;},
     deviceHealthStatus(){return journal?.deviceHealthStatus()??null;},
     openDeviceMeasurements(){return journal?.openDeviceMeasurements()??false;},
     venueState(){return journal?.venueState()??{id:'',venues:[]};},

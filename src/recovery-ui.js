@@ -7,7 +7,7 @@
   if(!panel||!svg||!list||!journal||!window.GymJournal||!engine||!paths)return;
   const config=engine.MUSCLES,NS='http://www.w3.org/2000/svg';
   const hiddenSubgroups=new Set(['upper-chest','lower-chest','inner-quad','outer-quad','upper-abs','lower-abs','front-deltoid','rear-deltoid','upper-trapezius','lower-trapezius','serratus']);
-  const state={gender:'male',side:'front',profileId:'',snapshot:null,result:null,equipmentMap:{}};
+  const state={gender:'male',side:'front',profileId:'',snapshot:null,result:null,equipmentMap:{},selected:null};
   const feedback=$('easy-recovery-calibration-feedback');
   const backSvg=svgNode('svg');backSvg.setAttribute('preserveAspectRatio','xMidYMid meet');backSvg.setAttribute('role','group');backSvg.id='easy-recovery-back-map';$('easy-recovery-back-wrap').append(backSvg);const maps=[svg,backSvg];const model=$('easy-recovery-model');
   function readEquipment(){
@@ -19,9 +19,12 @@
   function stateLabel(item){const s=item?.status;return s==='rest'?'需要休息':s==='recovering'?'恢复中':s==='ready'?'状态平稳':'暂无记录';}
   function selectMuscle(id){
     if(!Object.hasOwn(config,id))return;
+    const detail=$('easy-recovery-detail');
+    // Tapping the selected muscle again clears the selection and closes the detail panel.
+    if(state.selected===id&&!detail.hidden){state.selected=null;renderMap();renderList();detail.hidden=true;return;}
     const restoreMapFocus=maps.find(map=>map.contains(document.activeElement));
     const restoreListFocus=[list,$('easy-recovery-other-list')].find(container=>container.contains(document.activeElement));
-    state.selected=id;renderMap();renderList();renderDetail();$('easy-recovery-detail').hidden=false;window.EasyViewport.reveal($('easy-recovery-detail'),document.getElementById('journal-scroll'),'nearest');
+    state.selected=id;renderMap();renderList();renderDetail();detail.hidden=false;window.EasyViewport.reveal(detail,document.getElementById('journal-scroll'),'nearest');
     if(restoreMapFocus){
       [...restoreMapFocus.querySelectorAll('g[data-muscle]')].find(node=>node.dataset.muscle===id)?.focus({preventScroll:true});
     }else if(restoreListFocus){
@@ -100,9 +103,12 @@
     stimulusList.replaceChildren();stimulusList.hidden=!history.length;
     for(const source of history){
       const row=document.createElement('div');row.className='easy-recovery-stimulus';
-      const main=document.createElement('div'),name=document.createElement('strong'),meta=document.createElement('small'),count=document.createElement('span');
-      name.textContent=source.movementName;meta.textContent=source.day+' · '+source.role;count.textContent=source.effectiveSets+' 组';
-      main.append(name,meta);row.append(main,count);stimulusList.append(row);
+      const main=document.createElement('div'),name=document.createElement('strong'),meta=document.createElement('small'),open=document.createElement('button');
+      name.textContent=source.movementName;meta.textContent=source.day+' · '+source.role;
+      open.type='button';open.className='journal-quiet ep-recovery-record';open.textContent=source.effectiveSets+' 组 · 查看记录';
+      open.setAttribute('aria-label','查看 '+source.day+' 的训练记录');
+      open.addEventListener('click',()=>{window.GymJournal.openHistoryDay?.(source.day);});
+      main.append(name,meta);row.append(main,open);stimulusList.append(row);
     }
     const enabled=Boolean(state.snapshot&&item?.recovery!=null);
     $('easy-recovery-sore').disabled=!enabled;
@@ -127,15 +133,17 @@
     const snapshot=window.GymJournal.recoverySnapshot();
     if(state.profileId!==(snapshot?.profileId||''))feedback.textContent='';
     if(!snapshot){
-      state.snapshot=null;state.result=null;state.profileId='';state.selected='chest';panel.dataset.profileId='';
+      state.snapshot=null;state.result=null;state.profileId='';state.selected=null;panel.dataset.profileId='';
     }else{
-      if(state.profileId&&state.profileId!==snapshot.profileId)state.selected='chest';
+      // Nothing is selected until the person taps a muscle; a different profile clears it.
+      if(state.profileId&&state.profileId!==snapshot.profileId)state.selected=null;
       state.profileId=snapshot.profileId;state.snapshot=snapshot;try{state.gender=localStorage.getItem((window.EasyAccountScope?.key('easy-recovery-model:'+state.profileId))??('easy-recovery-model:'+state.profileId))==='female'?'female':'male';}catch{}model.value=state.gender;
       state.result=engine.calculateRecovery(snapshot.sets,window.GymJournal.recoveryCalibrations(),Date.now(),state.equipmentMap);
-      if(!Object.hasOwn(config,state.selected))state.selected='chest';
+      if(state.selected&&!Object.hasOwn(config,state.selected))state.selected=null;
       panel.dataset.profileId=snapshot.profileId;
     }
     renderMap();renderList();renderDetail();renderNote();
+    $('easy-recovery-detail').hidden=!state.selected;
   }
   function calibrate(type){
     const snapshot=window.GymJournal.recoverySnapshot();
