@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.14.30">
+  <meta name="easy-pro-version" content="3.14.31">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -1150,7 +1150,7 @@ h1{ margin: 0;;; }
 .measure-device-card .journal-card-head h4{margin:0}
 .measure-device-section{padding-top:12px;margin-top:12px;border-top:1px solid var(--line)}
 .measure-device-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.measure-device-metric{min-width:0;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:var(--muted);display:grid;gap:5px}
+.measure-device-metric{min-width:0;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:var(--muted);display:grid;gap:5px;align-content:start}
 .measure-device-metric>div{display:flex;align-items:baseline;gap:4px;color:var(--ink);min-width:0}
 .measure-device-metric strong{font-size:var(--ep-role-metric-input-size);font-weight:var(--ep-weight-role-section);line-height:var(--ep-leading-role-tight);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .measure-device-metric small{font-size:var(--ep-role-meta-size);color:var(--muted)}
@@ -1158,7 +1158,10 @@ h1{ margin: 0;;; }
 .measure-device-weight-chart{display:block;width:100%;height:116px;max-width:100%;touch-action:pan-y pinch-zoom}
 .measure-device-chart-wrap{min-width:0}
 .measure-device-history{margin-top:12px;border-top:1px solid var(--line);padding-top:4px}
-.measure-device-history>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--muted);font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-section)}
+.measure-device-history>summary,.measure-device-provenance-more>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--muted);font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-section)}
+/* Raw identifiers stay one tap away instead of filling the card. */
+.measure-device-provenance-more{margin-top:2px}
+#measure-device-sleep-detail,#measure-device-chart-note{margin-bottom:0}
 .measure-device-history-title{margin:10px 0 4px;color:var(--muted)}
 .measure-device-row{padding:8px 0;border-top:1px solid var(--line);color:var(--ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .measure-device-last-sync{margin-top:10px}
@@ -5664,6 +5667,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
         <p class="journal-history-meta" id="measure-device-auth-note" role="status"></p>
         <div id="measure-device-bound" hidden>
           <p class="journal-history-meta measure-device-provenance" id="measure-device-provenance"></p>
+          <details class="measure-device-provenance-more" id="measure-device-provenance-more"><summary>来源详情</summary><p class="journal-history-meta" id="measure-device-provenance-detail"></p></details>
           <div class="measure-device-section">
             <div class="journal-card-head"><h4>最近一次体成分</h4><span class="journal-history-meta" id="measure-device-body-date"></span></div>
             <div class="measure-device-grid">
@@ -5692,15 +5696,17 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
           <div class="measure-device-section">
             <div class="journal-card-head"><h4>最近睡眠与恢复</h4><span class="journal-history-meta" id="measure-device-sleep-date"></span></div>
             <div class="measure-device-grid">
-              <div class="measure-device-metric"><span>睡眠时长</span><div><strong id="measure-device-sleep-total">—</strong></div><small id="measure-device-sleep-detail">深睡 — · 浅睡 —</small></div>
+              <div class="measure-device-metric"><span>睡眠时长</span><div><strong id="measure-device-sleep-total">—</strong></div></div>
               <div class="measure-device-metric"><span>睡眠评分</span><div><strong id="measure-device-sleep-score">—</strong><small>/ 100</small></div></div>
               <div class="measure-device-metric"><span>静息心率</span><div><strong id="measure-device-resting">—</strong><small>bpm</small></div></div>
             </div>
+            <p class="journal-history-meta" id="measure-device-sleep-detail"></p>
           </div>
           <div class="measure-device-section">
             <div class="journal-card-head"><h4>体重趋势</h4><span class="journal-history-meta">近 30 天</span></div>
             <div class="measure-device-chart-wrap">
               <canvas id="measure-device-weight-chart" class="measure-device-weight-chart" role="img" aria-label="近 30 天体重趋势折线图"></canvas>
+              <p class="journal-history-meta" id="measure-device-chart-note"></p>
               <p class="journal-empty" id="measure-device-chart-empty" hidden>有两次以上设备测量后显示趋势。</p>
             </div>
           </div>
@@ -5785,6 +5791,12 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       return localDay === match[1] ? label : label + ' · 本机时区显示为 ' + dateLabel(localDay);
     }
     const healthSourceLabels = { xiaomi_scale: '小米体脂秤', xiaomi_band: '小米手环', mi_fitness_cloud: '小米运动健康' };
+    // The card states where the numbers came from in one short line; the raw
+    // identifiers stay available in the collapsed detail instead of filling the page.
+    function healthProvenanceSummary(body, daily) {
+      const source = body?.source ?? daily?.source ?? null;
+      return '来源：' + (source ? (healthSourceLabels[source] ?? source) : '未知（历史记录）');
+    }
     function healthProvenanceText(body, daily) {
       const source = body?.source ?? daily?.source ?? null;
       const parts = [source ? '来源：' + (healthSourceLabels[source] ?? source) + '（' + source + '）' : '来源：未知（历史记录）'];
@@ -6051,8 +6063,10 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       if (!canvas || element.hidden || healthMode !== 'device') return;
       const records = healthData.body.filter(record => Number.isFinite(record.weight)).slice(0, 14).reverse();
       const empty = get('device-chart-empty');
+      const note = get('device-chart-note');
       canvas.hidden = records.length < 2;
       empty.hidden = records.length >= 2;
+      if (note) note.textContent = '';
       if (records.length < 2) return;
       const bounds = canvas.getBoundingClientRect();
       const width = Math.max(160, Math.round(bounds.width || canvas.parentElement?.clientWidth || 320));
@@ -6065,9 +6079,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
       context.clearRect(0, 0, width, height);
       const rootStyle = getComputedStyle(document.documentElement);
-      const canvasStyle = getComputedStyle(canvas);
       const accent = rootStyle.getPropertyValue('--accent-link').trim() || rootStyle.getPropertyValue('--accent').trim() || '#4773fb';
-      const muted = rootStyle.getPropertyValue('--muted').trim() || '#626670';
       const grid = rootStyle.getPropertyValue('--line').trim() || '#dfe1e7';
       const values = records.map(record => record.weight);
       const minimum = Math.min(...values);
@@ -6100,12 +6112,10 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
         context.arc(point.x, point.y, 3, 0, Math.PI * 2);
         context.fill();
       }
-      context.fillStyle = muted;
-      context.font = canvasStyle.fontSize + ' ' + canvasStyle.fontFamily;
-      context.textAlign = 'left';
-      context.fillText(maximum.toFixed(1) + ' kg', left, 11);
-      context.textAlign = 'right';
-      context.fillText(minimum.toFixed(1) + ' kg', right, height - 2);
+      // The range is stated in text under the chart; drawing it over the plot only added clutter.
+      const range = '最低 ' + minimum.toFixed(1) + ' kg · 最高 ' + maximum.toFixed(1) + ' kg';
+      if (note) note.textContent = range;
+      canvas.setAttribute('aria-label', '近 30 天体重趋势折线图 · ' + range);
       if (!healthChartObserver && typeof ResizeObserver === 'function' && canvas.parentElement) {
         healthChartObserver = new ResizeObserver(() => drawHealthWeightTrend());
         healthChartObserver.observe(canvas.parentElement);
@@ -6145,7 +6155,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
         publishedStatus = signature;
         window.dispatchEvent(new Event('easy-device-health'));
       }
-      if(!allowed){for(const id of ['weight','fat','skeletal','muscle','bmi','muscle-rate','muscle-mass','bone','visceral','basal','score','whr','steps','sleep-total','sleep-detail','sleep-score','resting','body-date','sleep-date','last-sync','provenance'])setHealthText('device-'+id,'—');const note=get('device-missing-note');if(note){note.hidden=true;note.textContent='';}get('device-history-list').replaceChildren();const canvas=get('device-weight-chart');canvas.getContext('2d')?.clearRect(0,0,canvas.width,canvas.height);return;}
+      if(!allowed){for(const id of ['weight','fat','skeletal','muscle','bmi','muscle-rate','muscle-mass','bone','visceral','basal','score','whr','steps','sleep-total','sleep-detail','sleep-score','resting','body-date','sleep-date','last-sync','provenance','provenance-detail'])setHealthText('device-'+id,'—');const note=get('device-missing-note');if(note){note.hidden=true;note.textContent='';}const range=get('device-chart-note');if(range)range.textContent='';get('device-history-list').replaceChildren();const canvas=get('device-weight-chart');canvas.getContext('2d')?.clearRect(0,0,canvas.width,canvas.height);return;}
       // The most recent record that actually carries a body-composition value.
       const body = healthData.body.find(row => row.weight !== null || row.bodyFatPct !== null || row.skeletalMuscle !== null || row.muscleMass !== null || row.fatMass !== null) ?? null;
       const latestDaily = healthData.daily[0] ?? null;
@@ -6165,7 +6175,8 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       setHealthText('device-whr', body?.whr);
       setHealthText('device-steps', latestDaily?.steps);
       setHealthText('device-body-date', body ? healthRecordedTimeLabel(body.measuredAt) : '还没有测量');
-      setHealthText('device-provenance', healthProvenanceText(body, latestDaily));
+      setHealthText('device-provenance', healthProvenanceSummary(body, latestDaily));
+      setHealthText('device-provenance-detail', healthProvenanceText(body, latestDaily));
       const missing = body ? [['体重','weight'],['体脂率','bodyFatPct'],['骨骼肌量','skeletalMuscle'],['脂肪量','fatMass']].filter(([,key]) => body[key] === null).map(([label]) => label) : [];
       const missingNote = get('device-missing-note');
       if (missingNote) { missingNote.hidden = missing.length === 0; missingNote.textContent = missing.length ? '设备未提供：' + missing.join('、') + '（不做换算或估算）' : ''; }
@@ -6174,7 +6185,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       setHealthText('device-sleep-score', sleep?.sleepScore);
       setHealthText('device-resting', resting?.restingHr);
       setHealthText('device-sleep-date', sleep ? dateLabel(sleep.date) : '还没有记录');
-      setHealthText('device-last-sync', status.syncText || null);
+      setHealthText('device-last-sync', status.syncText ? '最近同步 ' + status.syncText : null);
       renderDeviceHistory();
       drawHealthWeightTrend();
     }
