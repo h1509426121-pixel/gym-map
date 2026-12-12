@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.14.31">
+  <meta name="easy-pro-version" content="3.15.2">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -25,7 +25,10 @@
     if(g.crypto&&typeof g.crypto.randomUUID!=='function'){g.crypto.randomUUID=function(){var b=new Uint8Array(16);g.crypto.getRandomValues(b);b[6]=b[6]&0x0f|0x40;b[8]=b[8]&0x3f|0x80;var h=[];for(var i=0;i<16;i++)h.push((b[i]+0x100).toString(16).slice(1));return h.slice(0,4).join('')+'-'+h.slice(4,6).join('')+'-'+h.slice(6,8).join('')+'-'+h.slice(8,10).join('')+'-'+h.slice(10,16).join('');};}
   })();
   </script>
-  <script>try{document.documentElement.dataset.theme=localStorage.getItem("easy-pro-theme")||"light"}catch{document.documentElement.dataset.theme="light"}</script>
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("easy-pro-theme")||"light"}catch{document.documentElement.dataset.theme="light"}
+  // 状态栏主题色必须跟随主题：固定写浅色时，深色模式下系统顶栏与页面会割裂。
+  // 首帧之前就同步一次，之后由 app-settings.js 在切换主题和系统主题变化时再同步。
+  (function(){try{var m=document.querySelector('meta[name="theme-color"]');if(!m)return;var t=document.documentElement.dataset.theme;var dark=t==='dark'||(t==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);m.setAttribute('content',dark?'#000000':'#f2f2f7');}catch{}})();</script>
   <script>
   // Independent early watchdog: business scripts must acknowledge successful initialization.
   // The timer starts only after the document is parsed, so a slow download is never read as a failed start.
@@ -103,7 +106,7 @@ window.EasyPresentation=(()=>{
  function dayState({rest=false,actions=0,sets=0,sports=0}={}){
    if(actions||sets||sports)return {kind:'recorded',title:'今日已记录',detail:[actions?actions+' 个动作':'',sets?sets+' 组':'',sports?sports+' 项其他运动':''].filter(Boolean).join(' · ')};
    // The sub-line carries the tone; the title stays a factual state label.
-   return rest?{kind:'rest',title:'今日休息',detail:'今天合法躺平，肌肉是歇出来的'}:{kind:'free',title:'今日无计划',detail:'没排计划，想练就练，想歇就歇'};
+   return rest?{kind:'rest',title:'今日休息',detail:'今天没有固定训练安排，按状态选择训练或休息'}:{kind:'free',title:'今日无计划',detail:'没排计划，想练就练，想歇就歇'};
  }
  function state(node,model){const el=node('div','ep-state');el.dataset.state=model.kind;el.append(node('h2','ep-state-title',model.title));if(model.detail)el.append(node('p','ep-state-detail journal-history-meta',model.detail));return el;}
  // A day without a plan is one quiet status line, never a card that fills the screen.
@@ -258,7 +261,7 @@ window.EasyInteraction=(()=>{
                 <div>
                   <div class="details-meta">
                     <h2 id="details-title" tabindex="-1"></h2><span id="details-id"></span>
-                    <span id="details-name-status" hidden>名称待核</span>
+                    <span id="details-name-status" hidden>名称未核实</span>
                   </div>
                   <p id="details-record-context" class="map-record-context journal-history-meta" hidden></p>
                 </div>
@@ -537,8 +540,8 @@ window.EasyInteraction=(()=>{
       <section class="ep-group">
         <h3 class="ep-group-label">交互反馈</h3>
         <div class="ep-list">
-          <div class="easy-pref-row"><label for="easy-haptic">触觉反馈</label><input id="easy-haptic" type="checkbox" role="switch" aria-label="记录成功时轻震"></div>
-          <div class="easy-pref-row ep-delight-pref"><label for="easy-delight">庆祝动效</label><input id="easy-delight" type="checkbox" role="switch" checked aria-label="庆祝动效"></div>
+          <div class="easy-pref-row ep-switch-row"><label for="easy-haptic">触觉反馈</label><input id="easy-haptic" type="checkbox" role="switch" aria-label="记录成功时轻震"></div>
+          <div class="easy-pref-row ep-switch-row"><label for="easy-delight">庆祝动效</label><input id="easy-delight" type="checkbox" role="switch" checked aria-label="庆祝动效"></div>
         </div>
         <p class="ep-group-note" id="easy-haptic-note" hidden></p>
         <p class="ep-group-note">关闭后不影响训练记录的保存与结果提示，并遵循系统“减少动态效果”设置。</p>

@@ -313,7 +313,12 @@
     byId('details-id').textContent = item.code;
     byId('details-id').hidden = sameNameCount(item)<2;
     byId('details-title').textContent = GymCatalog.displayName(item);
-    byId('details-name-status').hidden = item.nameStatus !== '待核';
+    // The catalogue is a schematic: say so where the user reads the machine, without adding new layout rows.
+    const unverifiedName=item.nameStatus==='待核',schematic=item.locationStatus==='示意位置，未实测';
+    const statusChip=byId('details-name-status');
+    statusChip.hidden=!(unverifiedName||schematic);
+    statusChip.textContent=[unverifiedName?'名称未核实':'',schematic?'位置为示意':''].filter(Boolean).join(' · ');
+    statusChip.title='器械位置来自示意坐标，未实测；名称与计重方式以现场为准。';
     const storage = item.category === '收纳';
     let { visible, other } = categoryMovesFor(item);
     const all=movesFor.get(item.id),compatible=switchReturn?all.filter(move=>relation(item,move.id)!=='unrelated'):[];
@@ -363,7 +368,7 @@
     const index = items.findIndex(entry => entry.id === current.id);
     const target = items[index + delta];
     if (!target) return;
-    showItem(target, delta, namedMove(target, search.value));
+    showItem(target, delta, matchedMoveId(target));
     camera.focus(target.bounds);
   }
 
@@ -401,7 +406,7 @@
     // The action that writes a record names the movement it will save; an unnamed default never records.
     const needsChoice=!switchReturn&&moveChoiceCount>1&&!moveChosen;
     record.disabled=needsChoice;
-    record.textContent=kind==='current'?'返回训练':kind==='same'?'使用此器械':kind==='alternative'?'确认改练 '+move.name:needsChoice?'请先选择动作':moveChoiceCount>1&&move?'记录「'+move.name+'」':'记录训练';
+    record.textContent=kind==='current'?'返回训练':kind==='same'?'使用此器械':kind==='alternative'?'确认改练 '+move.name:needsChoice?'请先选择动作':move?.name?'记录「'+move.name+'」':'记录训练';
     record.setAttribute('aria-label',record.textContent);
     renderRecordContext(item,selectedMoveId);
   }
@@ -452,14 +457,14 @@
     return activeCategory?matches.filter(item=>matchesCategory(item,activeCategory)):matches;
   }
 
-  // Search text that names exactly one movement on this station carries that intent into training.
-  function namedMove(item, query) {
-    const key = normalize(query ?? '');
-    if (!key) return '';
-    const hits = (movesFor.get(item.id) ?? []).filter(move => normalize(move.name) === key);
+  // 搜索词命中这个器械上的动作时记住它：选中器械后默认就是这个动作，而不是器械的默认动作，
+  // 否则搜「反向飞鸟」却会记成器械夹胸。只有唯一命中才带意图；命中多个时由用户自己选。
+  function matchedMoveId(item) {
+    const tokens = search.value.normalize('NFKC').toLowerCase().trim().split(/\s+/).filter(Boolean);
+    if (!tokens.length) return '';
+    const hits = (movesFor.get(item.id) || []).filter(move => { const name = normalize(move.name); return tokens.every(token => name.includes(token)); });
     return hits.length === 1 ? hits[0].id : '';
   }
-
   function appendResultItem(item) {
     const row = document.createElement('li');
     const button = document.createElement('button');
@@ -474,6 +479,13 @@
     name.textContent = GymCatalog.displayName(item);
     button.append(name);
     if(sameNameCount(item)>1)button.append(number);
+    const hitMove = matchedMoveId(item);
+    if (hitMove) {
+      button.dataset.moveId = hitMove;
+      const hint = document.createElement('small');
+      hint.textContent = '动作：' + ((movesFor.get(item.id) || []).find(move => move.id === hitMove)?.name ?? '');
+      button.append(hint);
+    }
     if(switchReturn){const kind=relation(item);if(kind==='alternative'||kind==='current'){const hint=document.createElement('small');hint.textContent=kind==='current'?'当前':'备选';button.append(hint);}}
     if (activeCategory && item.category !== activeCategory) {
       const related = document.createElement('small');
@@ -683,7 +695,7 @@
   function locate(item, moveId = '') {
     hideSearchResults();setFilters(false);
     search.blur();
-    showItem(item,0,moveId);
+    showItem(item, 0, moveId);
     camera.focus(item.bounds);
     window.EasyViewport.focus(byId('details-title'),{scroll:false});
   }
@@ -695,7 +707,7 @@
       hideSearchResults();
       setFilters(false);
       if(switchReturn){const kind=relation(item);if(kind==='same'||kind==='current'){selectSwitch(item,switchReturn.moveId);return;}}
-      showItem(item,0,namedMove(item,search.value));
+      showItem(item,0,matchedMoveId(item));
     }else if(point&&!details.hidden)closeDetails();
   }
 
@@ -720,12 +732,12 @@
   searchForm.addEventListener('submit', event => {
     event.preventDefault();
     const matches = queryEquipment(search.value);
-    if (matches.length === 1) {if(switchContext){activateEquipment(byId(matches[0].id));}else locate(matches[0],namedMove(matches[0],search.value));}
+    if (matches.length === 1) {if(switchContext){activateEquipment(byId(matches[0].id));}else locate(matches[0],matchedMoveId(matches[0]));}
     else showSearchResults();
   });
   searchResults.addEventListener('click', event => {
     const result = event.target.closest('.result');
-    if(result){const item=equipmentById.get(result.dataset.equipmentId);if(switchContext){activateEquipment(byId(item.id));}else locate(item,namedMove(item,search.value));}
+    if(result){const item=equipmentById.get(result.dataset.equipmentId);if(switchContext){activateEquipment(byId(item.id));}else locate(item,result.dataset.moveId||'');}
   });
   categoryFilters.addEventListener('click', event => {
     const button = event.target.closest('button[data-category]');

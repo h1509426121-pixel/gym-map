@@ -94,6 +94,10 @@ export function createAccountService(client){
       }
     },
     restore,me,
+    // The identity this device's stored session belongs to, read locally without any network
+    // call. It is NOT a verification: it only lets an offline or slow cold start read that
+    // account's own cache. Writes and sync stay locked until restore() actually verifies.
+    localIdentity:async()=>{try{return unwrap(await client.auth.getSession())?.session?.user?.id??null;}catch{return null;}},
     changePassword:async password=>{
       validateNewPassword(password);
       unwrap(await client.auth.updateUser({password}));
