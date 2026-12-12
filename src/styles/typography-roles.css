@@ -28,8 +28,9 @@ h1,.header h1,.easy-title-row h1,.easy-title-row h1#easy-page-title{font-size:va
 .journal input,.journal select,.journal textarea,.easy-settings-scroll input,.easy-settings-scroll select,.easy-settings-scroll textarea,.easy-pref-row select,.measure-metric-select,.ep-choice-search,.health-fields input,.health-fields select,.health-card input[type=date],.journal-person-dock select,.journal-profile-manager input,.journal-profile-manager select,.easy-login-field>input{font-size:var(--ep-role-input-size);font-weight:var(--ep-weight-role-input);line-height:var(--ep-leading-role-input);letter-spacing:var(--ep-tracking-normal)}
 .journal-primary,.primary-button{font-size:var(--ep-role-primary-action-size);font-weight:var(--ep-weight-role-primary-action);line-height:var(--ep-leading-role-primary-action);letter-spacing:var(--ep-tracking-normal)}
 .journal-quiet.journal-step{font-size:var(--ep-role-step-size);font-weight:var(--ep-weight-role-step);line-height:var(--ep-leading-role-step);letter-spacing:var(--ep-tracking-normal)}
-/* Selected controls */
-.app>.view-switch button[aria-pressed=true],.easy-training-tabs button[aria-pressed=true],.journal-type-switch button[aria-pressed=true],.measure-mode-switch button[aria-pressed=true],.easy-recovery-row[aria-pressed="true"] .easy-recovery-row-main strong{font-weight:var(--ep-weight-role-section)}
+/* Selected controls: selection is carried by colour and surface only. Changing the weight of a
+   selected tab, chip or row re-measures the label and shifts the layout, so it is never used;
+   the bottom bar therefore relies on its selected surface, not on a bolder label. */
 /* Unstyled emphasis must not fall back to the browser default "bolder". */
 strong,b{font-weight:var(--ep-weight-role-list-title)}
 /* Large text adaptation: normal-size shell scroll ownership is unchanged. */

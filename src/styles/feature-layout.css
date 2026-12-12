@@ -6,7 +6,7 @@
 .journal-entry .journal-setup>.journal-mode-row,.journal-entry .journal-setup>.journal-mode-options{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;padding:4px 0;border-bottom:1px solid var(--ep-list-line);margin:0;width:100%}
 .journal-entry .journal-setup>.journal-mode-options{display:block;padding:0}
 .journal-entry .journal-setup>.journal-mode-options>summary{min-height:48px;display:flex;align-items:center;justify-content:space-between}
-.journal-entry .journal-setup select{flex:1;min-width:0;max-width:100%;min-height:38px;border:0;background:transparent;text-align:right;text-align-last:right;text-overflow:clip;white-space:normal;overflow:visible}
+.journal-entry .journal-setup select{flex:1;min-width:0;max-width:100%;border:0;background:transparent;text-align:right;text-align-last:right;text-overflow:clip;white-space:normal;overflow:visible}
 .journal-entry{padding-bottom:16px}
 .ep-today-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:2px}
 .journal-day-head:not(:has(#journal-today-title:not([hidden]))):not(:has(#journal-heading:not([hidden]))){margin:0}
@@ -120,10 +120,10 @@ html,body,.app,.header{background:var(--bg-canvas)}
 .easy-person-avatar{border:0;border-radius:999px;background:var(--surface);color:var(--accent-link);box-shadow:var(--ep-shadow-card);padding-inline:14px;font-weight:var(--ep-weight-role-section)}
 .easy-training-tabs,.journal-type-switch,.measure-mode-switch:not([hidden]){padding:3px;border:0;border-radius:var(--ep-action-radius);background:var(--bg-surface-2)}
 .easy-training-tabs button,.journal-type-switch button,.measure-mode-switch button{border-radius:10px;color:var(--text-secondary)}
-.easy-training-tabs button[aria-pressed=true],.journal-type-switch button[aria-pressed=true],.measure-mode-switch button[aria-pressed=true]{border:0;background:var(--control-selected);color:var(--ink);box-shadow:var(--ep-shadow-nav);font-weight:var(--ep-weight-role-section)}
+.easy-training-tabs button[aria-pressed=true],.journal-type-switch button[aria-pressed=true],.measure-mode-switch button[aria-pressed=true]{border:0;background:var(--control-selected);color:var(--ink);box-shadow:var(--ep-shadow-nav)}
 .app>.view-switch{gap:4px;margin-top:4px;padding:4px;border:0;border-radius:18px;background:var(--bg-surface-2);box-shadow:none}
 .app>.view-switch button{min-height:52px;border:0;border-radius:14px;color:var(--text-secondary)}
-.app>.view-switch button[aria-pressed=true]{border:0;background:var(--control-selected);color:var(--accent-link);box-shadow:var(--ep-shadow-nav);font-weight:var(--ep-weight-role-section)}
+.app>.view-switch button[aria-pressed=true]{border:0;background:var(--control-selected);color:var(--accent-link);box-shadow:var(--ep-shadow-nav)}
 
 .journal-primary,.primary-button{border:0;border-radius:var(--ep-action-radius);box-shadow:none}
 .journal-quiet{border:0;border-radius:var(--ep-control-radius);background:var(--bg-surface-2);color:var(--accent-link)}

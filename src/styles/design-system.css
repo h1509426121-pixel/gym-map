@@ -106,7 +106,9 @@ button { display: inline-block; width: auto; }
 }
 .app > .view-switch button .ep-icon { width: var(--ep-icon-nav); height: var(--ep-icon-nav); }
 .app > .view-switch button[aria-pressed="true"] {
-  background: transparent;
+  /* The selected entry needs a cue that is not colour alone; a filled pill reuses the same
+     selected surface as the segmented control and never re-measures the label. */
+  background: var(--control-selected);
   color: var(--accent-link);
   border: 0;
   box-shadow: none;
@@ -299,6 +301,29 @@ input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webki
 .easy-app-settings .journal-picker-head { display: flex; align-items: center; gap: 6px; min-height: 48px; padding: 4px 2px 8px; border: 0; border-bottom: 1px solid var(--border-subtle); background: var(--bg-canvas); }
 .easy-app-settings .journal-picker-head h2 { margin: 0; }
 .easy-settings-scroll { min-height: 0; min-width: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scroll-padding-block: 12px; padding: 12px 2px 20px; }
+
+/* ---------- 9b. Interaction targets and residual typography ----------
+ * Every interactive control reaches the shared 44px target, and no visible text falls back to a
+ * browser default size. Both were spread over a dozen historical rules; they are owned here.
+ */
+.journal-sync-actions .journal-quiet,
+.journal-sync:not([data-state="error"]) .journal-sync-actions .journal-quiet,
+.journal-entry-dock .journal-save-feedback .journal-quiet,
+.journal-sport-presets button,
+.plan-banner-head button, .plan-banner-chips button,
+.plan-banner-head > .journal-quiet,
+.plan-move-item button,
+.plan-alternate,
+.plan-today-details summary,
+.plan-rules-details summary,
+.journal-machine-settings summary,
+.journal-correction-backup summary,
+.easy-update-notice button,
+.journal-entry .journal-setup select { min-height: var(--ep-tap); }
+/* The equipment code in the movement picker had no role and fell back to the browser's <small>. */
+.journal-picker-choice small { font-size: var(--ep-role-meta-size); font-weight: var(--ep-weight-role-meta); line-height: var(--ep-leading-role-meta); letter-spacing: var(--ep-tracking-normal); }
+/* Row icons use the 16px icon step, not an in-between size. */
+.ep-row-icon > .ep-icon { width: 16px; height: 16px; }
 
 /* ---------- 7. Overlays ---------- */
 .journal-picker, .ep-choice-dialog, .ep-question-dialog {
