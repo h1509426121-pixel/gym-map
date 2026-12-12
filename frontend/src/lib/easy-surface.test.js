@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { recentSummary, progressHighlights, todayHealth, dataStatus, focusOf, recoveryBrief, weekPlan } from './easy-surface.js'
+import { recentSummary, progressHighlights, todayHealth, dataStatus, focusOf, recoveryBrief, weekPlan, activitySummary } from './easy-surface.js'
 
 // 2026-12-12 是周六。
 const TODAY = '2026-12-12'
@@ -230,5 +230,41 @@ describe('weekPlan', () => {
       ],
     }
     expect(weekPlan(S2, { today: TODAY })).toEqual({ planned: 1, done: 2, hasPlan: true, left: 0 })
+  })
+})
+
+describe('activitySummary', () => {
+  const act = (d, sport, min, km) => ({ d, sport, min, src: 'manual', ...(km ? { km } : {}) })
+
+  it('is empty, not zero-filled, without activities', () => {
+    expect(activitySummary({ workouts: [] }, { today: TODAY }))
+      .toMatchObject({ sessions: 0, days: 0, minutes: 0, km: 0, rows: [], lastDate: null, lastSport: null })
+  })
+
+  it('counts sessions, days, minutes, distance and the per-sport split', () => {
+    const S2 = {
+      ...S,
+      activities: {
+        a1: act('2026-12-11', 'run', 30, 5.25),
+        a2: act('2026-12-11', 'run', 20, 3),
+        a3: act('2026-12-09', 'yoga', 45),
+      },
+    }
+    const r = activitySummary(S2, { today: TODAY })
+    expect(r).toMatchObject({ sessions: 3, days: 2, minutes: 95, km: 8.25, lastDate: '2026-12-11', lastSport: 'Run' })
+    expect(r.rows.map(x => [x.sport, x.sessions, x.minutes])).toEqual([['run', 2, 50], ['yoga', 1, 45]])
+  })
+
+  it('leaves out days outside the window, future days and broken entries', () => {
+    const S2 = {
+      ...S,
+      activities: {
+        old: act('2026-10-01', 'run', 60),
+        future: act('2026-12-20', 'run', 60),
+        broken: { d: '2026-12-10', sport: 'run', min: 0 },
+        good: act('2026-12-10', 'ride', 40),
+      },
+    }
+    expect(activitySummary(S2, { today: TODAY })).toMatchObject({ sessions: 1, days: 1, minutes: 40, lastDate: '2026-12-10' })
   })
 })
