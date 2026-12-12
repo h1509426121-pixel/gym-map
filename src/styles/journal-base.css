@@ -986,7 +986,7 @@ input,select,textarea{max-width:100%}
   .easy-header-actions{gap:0}
   .easy-person-avatar{max-width:100px}
 }
-.easy-person-avatar,.app>.view-switch button[aria-pressed=true]{background:var(--accent-primary);color:var(--accent-on-primary)}
+.easy-person-avatar{background:var(--accent-primary);color:var(--accent-on-primary)}
 .journal-card,.journal-plan-banner{padding:12px;gap:8px}
 .journal-calendar{padding:4px;border:0;background:var(--surface);border-radius:8px}
 .journal-calendar-head{gap:4px;margin-bottom:2px}
@@ -1028,7 +1028,7 @@ input,select,textarea{max-width:100%}
 .plan-move-count{white-space:normal;max-width:9em;text-align:right}
 .app[data-primary=training] .journal-log-actions:has(>button[hidden]):not(:has(>button:not([hidden]))){display:none}
 html,body,.app,.header,.app>.view-switch{background:var(--bg-canvas)}
-.app>.view-switch button[aria-pressed=true]{background:transparent;color:var(--accent-link)}
+/* The selected bottom-bar entry is owned by design-system.css §3. */
 .easy-person-avatar{background:var(--accent-soft);color:var(--accent-link)}
 .journal-primary,.primary-button{background:var(--accent-primary);color:var(--accent-on-primary)}
 .journal-card,.journal-plan-banner,.health-card,.journal-calendar,.journal-picker,.easy-app-settings{background:var(--surface);box-shadow:none}
