@@ -89,7 +89,6 @@ try{
     if(u.origin===ORIGIN)return route.continue();
     if(u.pathname.endsWith('/rpc/gym_pull'))return route.fulfill({json:{items:[],server_seq:0}});
     if(u.pathname.endsWith('/rpc/gym_push'))return route.fulfill({json:{ok:true}});
-    if(u.pathname.endsWith('/rpc/health_read'))return route.fulfill({json:{ok:true,body_measurements:[],daily_summaries:[],last_sync_at:null}});
     return route.abort();
   });
   await ctx.addInitScript(data=>{

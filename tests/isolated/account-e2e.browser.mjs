@@ -96,10 +96,6 @@ const waitFor=async(fn,timeout=10000)=>{const end=Date.now()+timeout;while(Date.
 try{
   for(let i=0;i<40;i++){try{if((await fetch(ORIGIN+'/')).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
   const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
-  await context.addInitScript(()=>{
-    localStorage.setItem('easypro_health_owner_v1','self');
-    localStorage.setItem('easypro_health_sync_code_v1','x'.repeat(24));
-  });
   const routeFixture=async route=>{
     const req=route.request(),url=new URL(req.url());
     if(url.origin===ORIGIN)return route.continue();
@@ -319,8 +315,8 @@ try{
   healthReply='data';
   await context.setOffline(false);
   await waitDevice('connected');
-  check('legacy upgrade leaves its prior credential untouched without making a legacy RPC',
-    Boolean(ownSnapshot)&&legacyCalls===0&&await page.evaluate(()=>localStorage.getItem('easypro_health_sync_code_v1')==='x'.repeat(24)));
+  check('the account flow never calls the password interface and stores no health password',
+    Boolean(ownSnapshot)&&legacyCalls===0&&await page.evaluate(()=>localStorage.getItem('easypro_health_sync_code_v1')===null));
 
   await recordSet(42.5,8,A);
   const recorded=await waitFor(()=>serverSets(A).some(r=>r.payload.weight===42.5&&r.payload.reps===8),15000);

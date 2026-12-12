@@ -35,7 +35,6 @@ async function context(width,height,{localMode=true}={}){
     if(u.origin===ORIGIN)return route.continue();
     if(u.pathname.endsWith('/rpc/gym_pull'))return route.fulfill({json:{items:[],server_seq:0}});
     if(u.pathname.endsWith('/rpc/gym_push'))return route.fulfill({json:{ok:true}});
-    if(u.pathname.endsWith('/rpc/health_read'))return route.fulfill({json:{ok:true,body_measurements:[{measured_at:new Date(Date.now()-7200000).toISOString(),weight_kg:67.6,body_fat_pct:18.3,skeletal_muscle_mass_kg:31.8,muscle_mass_kg:48.2,fat_mass_kg:12.4}],daily_summaries:[{summary_date:today,sleep_minutes:430,sleep_deep_minutes:95,sleep_light_minutes:300,sleep_score:82,resting_hr_bpm:57}],last_sync_at:new Date(Date.now()-3600000).toISOString()}});
     return route.abort();
   });
   await ctx.addInitScript(({data,localMode})=>{
@@ -60,14 +59,6 @@ async function shot(page,dir,name){
   console.log('shot',path);
 }
 async function setTheme(page,theme){await page.evaluate(t=>{document.documentElement.dataset.theme=t;localStorage.setItem('easy-pro-theme',t);},theme);}
-async function deviceFixture(page){
-  await page.evaluate(()=>{
-    const key='easypro_health_owner_v1';
-    localStorage.setItem(key,'fixture-a');
-    localStorage.setItem('easypro_health_sync_code_v1','x'.repeat(24));
-    window.dispatchEvent(new StorageEvent('storage',{key}));
-  });
-}
 async function openSettingsPage(page,section){
   if(!await page.locator('#easy-settings-dialog').evaluate(d=>d.open))await page.locator('#easy-open-settings').click();
   const back=page.locator('#easy-settings-back');
@@ -148,7 +139,6 @@ try{
       await shot(page,dir,'13-nutrition');
       await leaveEntry(page);
       await page.locator('#view-journal').click();
-      await deviceFixture(page);
       await page.locator('#easy-open-settings').click();
       await page.locator('#easy-settings-dialog').waitFor({state:'visible'});
       await shot(page,dir,'14-settings-home');

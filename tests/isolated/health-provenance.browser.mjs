@@ -14,7 +14,6 @@ const A={id:UUID(1),phone:'13800000001',email:'p8613800000001@phone.easypro.loca
 const DEVICE_OWNER=UUID(7);
 const SERVER_KEY='easy-pro-account-scope:';
 const DEVICE_CACHE='easypro_health_device_snapshot_v1';
-const LEGACY_CACHE='easypro_health_cloud_cache_v1';
 
 // The newest record deliberately has no fat_mass_kg, and the same measurement
 // is delivered twice with different revisions, as a repeated import would be.
@@ -82,8 +81,6 @@ const routeFixture=async route=>{
     return json(route,200,{id:account.id,aud:'authenticated',role:'authenticated',phone:account.phone,app_metadata:{},user_metadata:{}});
   }
   if(path==='/auth/v1/logout')return route.fulfill({status:204,headers:{'access-control-allow-origin':'*'}});
-  if(path==='/rest/v1/rpc/health_read')
-    return json(route,200,{ok:true,owner_id:'self',binding:'bound',health_owner_id:DEVICE_OWNER,body_measurements:BODY_ROWS,daily_summaries:DAILY_ROWS,last_sync_at:LAST_SYNC});
   if(path.startsWith('/rest/v1/rpc/')){
     const account=authOf(req);
     if(!account)return json(route,401,{code:'42501',message:'invalid token'});
@@ -136,28 +133,8 @@ const openDevicePanel=async page=>{
   }),10000);
   await page.locator('#measure-device-panel').waitFor({state:'visible',timeout:10000});
 };
-async function openLegacyDevice(timezoneId){
+async function openAccountDevice(timezoneId='Asia/Shanghai'){
   const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',timezoneId});
-  await context.addInitScript(()=>{
-    // A real training profile is required: the built-in self row can never record.
-    localStorage.setItem('gym-map-training-v1',JSON.stringify({_schemaVersion:1,
-      profiles:[{id:'self',name:'我'},{id:'person-1',name:'测试人',updatedAt:'fixture'}],
-      movements:[],sets:[],activities:[],sports:[],bodyStats:[],plans:[],correctionBackups:[]}));
-    localStorage.setItem('easypro_health_owner_v1','person-1');
-    localStorage.setItem('easypro_health_sync_code_v1','x'.repeat(24));
-    // This fixture is a device that never signed in: it stays in local mode.
-    localStorage.setItem('easy-pro-account-opt-in','0');
-  });
-  await context.route('**/*',routeFixture);
-  const page=await context.newPage();
-  const errors=[];
-  page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(ORIGIN+'/');
-  await page.locator('#view-journal').waitFor({state:'visible',timeout:15000});
-  return {context,page,errors};
-}
-async function openAccountDevice(){
-  const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',timezoneId:'Asia/Shanghai'});
   await context.route('**/*',routeFixture);
   const page=await context.newPage();
   const errors=[];
@@ -192,8 +169,8 @@ async function openAccountDevice(){
 try{
   for(let i=0;i<40;i++){try{if((await fetch(ORIGIN+'/')).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
 
-  // ---- legacy authorization, viewer in the recording timezone
-  const shanghai=await openLegacyDevice('Asia/Shanghai');
+  // ---- account authorization, viewer in the recording timezone
+  const shanghai=await openAccountDevice('Asia/Shanghai');
   await openDevicePanel(shanghai.page);
   const provenance=await text(shanghai.page,'measure-device-provenance');
   check('provenance keeps source, device, original record id and time precision',
@@ -214,13 +191,9 @@ try{
   const history=await shanghai.page.locator('#measure-device-history-list').textContent();
   check('history rows keep their source and device',history.includes('小米体脂秤')&&history.includes('设备 scale-abc')&&history.includes('脂肪量 13 kg'),history.slice(0,200));
   check('a repeated import is listed once',(history.match(/00:30/g)??[]).length===1,history.slice(0,200));
-  const legacyCache=await shanghai.page.evaluate(key=>JSON.parse(localStorage.getItem(key)||'null'),LEGACY_CACHE);
-  check('the local cache keeps provenance for later reads',
-    legacyCache?.body?.[0]?.source==='xiaomi_scale'&&legacyCache?.body?.[0]?.device==='scale-abc'&&legacyCache?.body?.[0]?.sourceRecordId==='rec-1',
-    JSON.stringify(legacyCache?.body?.[0]??null));
 
   // ---- same data, viewer in another timezone
-  const utc=await openLegacyDevice('UTC');
+  const utc=await openAccountDevice('UTC');
   await openDevicePanel(utc.page);
   const utcDate=await text(utc.page,'measure-device-body-date');
   check('the recorded day does not move with the viewer timezone',
@@ -228,10 +201,9 @@ try{
   check('provenance is identical across viewer timezones',
     (await text(utc.page,'measure-device-provenance'))===provenance,await text(utc.page,'measure-device-provenance'));
 
-  // ---- account authorization, two devices of one account
-  const first=await openAccountDevice();
+  // ---- the first account device, used for the cache and lifecycle checks
+  const first=shanghai;
   check('device one signs in to the verified account',first.ok);
-  await openDevicePanel(first.page);
   check('the account path shows the same provenance',(await text(first.page,'measure-device-provenance'))===provenance,await text(first.page,'measure-device-provenance'));
   const snapshotKey=SERVER_KEY+A.id.toLowerCase()+':'+DEVICE_CACHE;
   const snapshot=await first.page.evaluate(key=>JSON.parse(localStorage.getItem(key)||'null'),snapshotKey);
@@ -272,7 +244,7 @@ try{
     snapshot:localStorage.getItem('easy-pro-account-scope:'+window.EasyAccountScope.owner.toLowerCase()+':easypro_health_device_snapshot_v1'),
   }));
   check('cancelling the local authorization clears device data and explains the state',
-    revokedState.badge.includes('无授权')&&revokedState.note.includes('授权')&&revokedState.weight==='—'&&revokedState.snapshot===null,
+    revokedState.badge.includes('已取消')&&revokedState.note.includes('取消')&&revokedState.weight==='—'&&revokedState.snapshot===null,
     JSON.stringify(revokedState));
   const manualAfter=await first.page.evaluate(()=>JSON.parse(localStorage.getItem('gym-map-measurements-v1')||'[]').length);
   check('cancelling never removes manual history',manualAfter===manualBefore,JSON.stringify({manualBefore,manualAfter}));

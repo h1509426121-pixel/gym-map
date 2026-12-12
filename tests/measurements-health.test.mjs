@@ -4,16 +4,13 @@ import {readSource} from '../scripts/source-bundle.mjs';
 
 const source=readSource('src/measurements.js');
 
-test('Xiaomi health reader follows the exact health_read RPC contract',()=>{
-  assert.match(source,/\/rest\/v1\/rpc\/health_read/);
-  assert.match(source,/method:\s*'POST'/);
-  assert.match(source,/headers:\s*\{\s*apikey:\s*healthConfig\.supabasePublishableKey,\s*'Content-Type':\s*'application\/json'/s);
-  assert.doesNotMatch(source,/Authorization\s*:/i);
-  assert.match(source,/p_health_password:\s*password/);
-  assert.match(source,/p_from:\s*healthDateString\(days\)/);
-  assert.match(source,/p_to:\s*healthDateString\(0\)/);
-  assert.match(source,/p_limit:\s*limit/);
-  assert.match(source,/data\?\.ok\s*!==\s*true/);
+test('the device read goes through the verified account session and carries no health password',()=>{
+  assert.match(source,/window\.EasyAccountAccess\.readHealth\(\{p_from:healthDateString\(HEALTH_WINDOW_DAYS-1\),p_to:healthDateString\(\),p_limit:500\}/);
+  assert.doesNotMatch(source,/health_read/);
+  assert.doesNotMatch(source,/p_health_password/);
+  assert.doesNotMatch(source,/健康口令/);
+  assert.doesNotMatch(source,/easypro_health_sync_code_v1/);
+  assert.doesNotMatch(source,/easypro_health_owner_v1/);
   assert.doesNotMatch(source,/\/functions\/v1\//);
 });
 
@@ -149,39 +146,31 @@ test('the recorded timestamp is shown in its own offset and never silently moved
   assert.equal(healthRecordedTimeLabel('2026-12-09'),'DAY:2026-12-09');
 });
 
-test('device mode exposes all requested metrics and preserves existing legacy credentials without a binding form',()=>{
+test('device mode exposes all requested metrics and keeps no password storage or binding form',()=>{
   for(const field of ['weight_kg','body_fat_pct','skeletal_muscle_mass_kg','muscle_mass_kg','sleep_minutes','sleep_deep_minutes','sleep_light_minutes','sleep_score','resting_hr_bpm']){
     assert.ok(source.includes(field),'missing field '+field);
   }
-  // Only a verified, active account leaves the legacy device binding alone.
-  assert.match(source,/if \(accountActive\(\)\) return null/);
-  assert.match(source,/localStorage\.getItem\(scoped\(healthKeys\.syncCode\)\)/);
-  assert.doesNotMatch(source,/localStorage\.(?:setItem|removeItem)\(scoped\(healthKeys\.syncCode\)|measure-device-bind|measure-device-code/);
-  assert.match(source,/legacy\?\.owner === profile/);
+  assert.doesNotMatch(source,/easypro_health_sync_code_v1|easypro_health_owner_v1|measure-device-bind|measure-device-code/);
   assert.match(source,/<canvas\b/);
   assert.match(source,/window\.EasyAccountScope\.keyFor\(owner, 'easypro_health_device_snapshot_v1'\)/);
 });
 
-test('normalizeHealthPayload and callHealthRead behavioral tests in source code contract', () => {
-  // Array wrapping & object normalization
+test('rows written by the live collector keep their source instead of being dropped',()=>{
+  const out=normalizeHealthPayload({body_measurements:[{measured_at:'2026-12-11T00:30:00+08:00',source:'mi_fitness_cloud',weight_kg:70}],daily_summaries:[{summary_date:'2026-12-11',source:'mi_fitness_cloud',sleep_minutes:400}]});
+  assert.equal(out.body[0].source,'mi_fitness_cloud');
+  assert.equal(out.daily[0].source,'mi_fitness_cloud');
+  assert.ok(source.includes("mi_fitness_cloud: '小米运动健康'"));
+});
+
+test('the account payload is validated before anything is displayed', () => {
   assert.match(source, /Array\.isArray\(raw\)\s*\?\s*raw\[0\]\s*:\s*raw/);
   assert.match(source, /Array\.isArray\(payload\?\.body_measurements\)/);
   assert.match(source, /Array\.isArray\(payload\?\.daily_summaries\)/);
-
-  // ok !== true checks & error messages
-  assert.match(source, /data\?\.ok\s*!==\s*true\s*&&\s*payload\?\.ok\s*!==\s*true/);
-  assert.match(source, /INVALID_ARGUMENTS/);
-  assert.match(source, /HEALTH_AUTH_FAILED/);
-  assert.match(source, /HEALTH_ACCESS_NOT_CONFIGURED/);
-
-  // HTTP error handling
-  assert.match(source, /if\s*\(!resp\.ok\)\s*throw\s*new\s*Error/);
-
-  // Cache pollution protection & owner verification
   assert.match(source, /account\.profileId === profile/);
   assert.match(source, /payload\.owner_id === owner/);
+  assert.match(source, /payload\.binding === 'bound'/);
   assert.match(source, /saved\.payload\.health_owner_id !== grant\.healthOwner/);
-  assert.match(source, /else if \(grantIsCurrent\(\)\)/);
+  assert.match(source, /if \(grantIsCurrent\(\)\)/);
   assert.match(source, /request === pending && sameContext\(start,healthContext\(\)\)/);
 });
 
@@ -190,7 +179,7 @@ test('the device read covers the imported 90 days and a failure schedules a boun
   // History import is 90 days, so the read must not stop at a shorter window.
   assert.match(source,/const HEALTH_WINDOW_DAYS = 90;/);
   assert.match(source,/p_from:healthDateString\(HEALTH_WINDOW_DAYS-1\)/);
-  assert.match(source,/callHealthRead\(legacy\.password, HEALTH_WINDOW_DAYS - 1, 200, signal\)/);
+  assert.match(source,/window\.EasyAccountAccess\.readHealth\(\{p_from:healthDateString\(HEALTH_WINDOW_DAYS-1\)/);
   // A transient failure must not silence the next attempt.
   assert.match(source,/let succeeded = false, retryable = true;/);
   assert.match(source,/if \(succeeded\) \{ lastRead = Date\.now\(\); readFailures = 0; clearRetry\(\); \}/);

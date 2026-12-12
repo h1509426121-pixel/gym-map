@@ -105,25 +105,10 @@ async function settings(page,shot){
  // Every secondary page opens with its own panels and returns to the same list.
  const deviceRow=page.locator('#easy-settings-device-row');
  assert.equal(await deviceRow.isHidden(),true,'unbound trainees have no device settings');
- for(const section of ['account','people','venue','prefs','device','sync','backup','appearance','feedback','privacy','about']){
-  if(section==='device')await page.evaluate(()=>{
-   const key='easypro_health_owner_v1';
-   const fetchBeforeFixture=window.fetch;
-   window.fetch=(url,options)=>String(url).endsWith('/rpc/health_read')
-    ?Promise.resolve(new Response(JSON.stringify({ok:true,body_measurements:[],daily_summaries:[]})))
-    :fetchBeforeFixture.call(window,url,options);
-   window.restoreDeviceFixtureFetch=()=>{window.fetch=fetchBeforeFixture;delete window.restoreDeviceFixtureFetch;};
-   localStorage.setItem(key,'fixture-a');
-   localStorage.setItem('easypro_health_sync_code_v1','x'.repeat(24));
-   window.dispatchEvent(new StorageEvent('storage',{key}));
-  });
+ for(const section of ['account','people','venue','prefs','sync','backup','appearance','feedback','privacy','about']){
   await page.locator('#easy-settings-scroll [data-settings-open="'+section+'"]').click();
   assert.equal(await page.locator('#easy-settings-dialog [data-settings-page="'+section+'"]').isVisible(),true,section);
   assert.notEqual(await page.locator('#easy-settings-title').textContent(),'设置',section);
-  if(section==='device'){
-   await page.locator('#easy-settings-device-state').filter({hasText:'暂无记录'}).waitFor();
-   assert.equal(await page.locator('#measure-device-bind-form').count(),0);
-  }
   assert.equal(await noOverlap(),false,section);
   for(const id of section==='sync'?['easy-trash-panel']:section==='backup'?['easy-snapshot-panel','easy-restore-panel']:section==='about'?['easy-diagnostic-panel']:[]){
    const detail=page.locator('#'+id);if(await detail.getAttribute('open')===null)await detail.locator('summary').click();
@@ -131,17 +116,10 @@ async function settings(page,shot){
   if(['sync','backup','about'].includes(section))assert.equal(await noOverlap(),false,section+' expanded');
   await page.locator('#easy-settings-back').click();
   assert.equal(await page.locator('#easy-settings-home').isVisible(),true,section+' back');
-  if(section==='device'){
-   await page.evaluate(()=>{
-    const key='easypro_health_owner_v1';
-    window.restoreDeviceFixtureFetch();
-    localStorage.removeItem(key);
-    localStorage.removeItem('easypro_health_sync_code_v1');
-    window.dispatchEvent(new StorageEvent('storage',{key}));
-   });
-   assert.equal(await deviceRow.isHidden(),true);
-  }
  }
+ // Device data is account-only: a device that never signed in keeps the entry hidden and says why.
+ assert.equal(await deviceRow.isHidden(),true);
+ assert.equal((await page.locator('#easy-settings-device-state').textContent()).includes('需要登录账户'),true);
  // The timer was intentionally removed in 3.3.3; verify the remaining theme control and layout.
  assert.deepEqual(await page.locator('.easy-pref-row select').evaluateAll(rows=>rows.map(x=>x.id)),['easy-recovery-model','easy-theme']);
  assert.equal(await page.locator('#easy-rest-duration,#journal-rest,#journal-rir').count(),0);
