@@ -464,6 +464,9 @@ function Shell() {
       {!easyRouteOff('/connect') && <Route path="/connect/:id" element={<Connect />} />}
       {!easyRouteOff('/assistants') && <Route path="/assistants" element={<Assistants />} />}
       <Route path="/settings" element={<SettingsRoute />} />
+      {/* Easy Pro 只有一套账户（数字账号 + 密码，lib/easy-account.js）：设置里的「账号」不再通向
+          上游的「连接自托管服务器 / 通行密钥」页，任何落到那里的链接都改去统一账户页。 */}
+      <Route path="/settings/account" element={<Navigate to="/account" replace />} />
       <Route path="/settings/:page" element={<SettingsRoute />} />
       {/* The Coach screens gate themselves on the instance config; the routes exist whenever the
           AI Coach module is on, so a deep link from a notification lands somewhere sane rather

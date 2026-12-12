@@ -513,7 +513,7 @@ Easy Pro 需要：
 - 数据页「肌群训练量」卡片：偏高 / 偏低各自成句（只有偏低时也显示）；`even` 写「练到的 N 个肌群占比都在 5%–35% 之间，没有明显偏科。」；`thin` 写「近 30 天完成的组数还不够（不到 10 组），暂不判断是否均衡。」；一条记录都没有时仍然只说「还没有已完成的正式组」。
 - 顺带修掉两处底座上的长期红灯：① `lib/pt-br-locale.test.js` 的继承快照指纹自 `3f28c2f`（底座导入）起没有再更新，第十六刀给 `pt.js` 加的 5 个键由 pt-BR 直接继承，指纹因此对不上——逐条审阅这 5 条 pt-PT 文案（无 `ficheiro` / `telemóvel` / `ecrã` / `registo` / `definições` 等欧洲葡语用词，阴阳性一致），接受新指纹 `24ba6994…`；② `views/History.grow.test.jsx` 的 `beforeEach` 要 `vi.resetModules()` 后重新导入 store 与 History，全量并发下超过默认 10 秒钩子超时而失败（单独运行 4 个用例全过），按仓库自身惯例（`season-clock.build` / `voice-strings` 等）给它 30 秒钩子超时，断言一条没改。
 - 验证：vitest `easy-analytics` 16、`pt-br-locale` 5、`History.grow` 4 通过；全量 `npx vitest run`：987 个文件里 985 通过、2 跳过，11197 个用例全部通过、0 失败（进程仍以非零退出，原因是 `legacy-state.test.jsx` 在 worker 拆卸时 `onUserConsoleLog` 尚未完成的竞态，不是用例失败）；`VITE_DEMO=1 vite build` 通过；真实浏览器（390×844，演示构建，中文）四种情形逐一走通，无控制台错误，截图 `docs/rebuild-evidence/easy-balance-390.png`：四个肌群各 4 组 → 「练到的 4 个肌群占比都在 5%–35% 之间，没有明显偏科。」；只练 3 组 → 「近 30 天完成的组数还不够（不到 10 组），暂不判断是否均衡。」；只练一个肌群 12 组 → 「占比偏高：胸大肌」；演示数据本身 → 出现此前被挡住的「占比偏低：斜方肌、下背部、腹肌 / 核心、腹斜肌」。
-- 已知缺口（下一刀）：健康读数真实来源仍是生产侧未部署的 `easy_v2_health_*`；账户与同步仍走上游 Node API；本机多档案；二级页面统一。
+- 已知缺口（下一刀）：健康读数真实来源仍是生产侧未部署的 `easy_v2_health_*`；上游 Node API 的账户 / 同步 / 通行密钥 / 设备配对一套仍与统一账户并存（见 `docs/EASY_PRO_TASKS.md` §6）；本机多档案；二级页面统一。
 
 ### 阶段三：第十八刀 — 二级页面页头与返回统一
 - 背景：Easy Pro 的一级页（恢复 / 训练 / 数据）和自己的二级页（健康记录、小米健康、器械地图、回收站、导入旧版数据、账户）用同一套页头（`ep-page-head` + `‹ 返回` + 标题 + 一句说明）。但从三个一级页点进去的**上游二级页**仍是上游页头：历史与身体数据返回的是上游「统计」页，计划、动作库、统计页干脆没有返回行。在 Easy Pro 里它们真正的父级是 数据 / 训练，返回目标不对，用户会被带到一个没见过的页面。
@@ -523,4 +523,13 @@ Easy Pro 需要：
 - 样式：`easy.css` 新增 `.ep-head-actions`（不挤压标题）；`index.css` 里只给动作库用的 `.hdr.lib-hdr*` 规则改为不再依赖 `.hdr`（`.lib-hdr-btns` / `.ep-page-head .lib-count`），旧的 `.hdr.lib-hdr` 规则已无人使用，删除。
 - 测试：6 个用例更新到新结构（`App.back-button` 改为从数据页进历史再返回数据页、`App.scroll-top`、`Library`、`Library.header-wrap`、`Plan.rotation`、`Plan.day-rows`），`subscreen-header` 把历史与身体数据移出上游页头清单并新增 5 条「Easy Pro 二级页头」契约；其余断言未动。
 - 验证：全量 `npx vitest run`：987 个文件里 985 通过、2 跳过，11200 个用例全部通过（退出码 0）；`VITE_DEMO=1 vite build` 通过；真实浏览器（390×844，演示构建，中文）五个页面逐一走通——读出页头文字与 `data-back`，点返回行后 hash 落到 `#/data` / `#/training`，无控制台错误。截图 `docs/rebuild-evidence/easy-pagehead-{history,stats,measurements,plan,library}-390.png`。
-- 已知缺口（下一刀）：二级页面**正文**仍是上游卡片与列表样式（这一刀只统一页头与返回）；健康读数真实来源仍是生产侧未部署的 `easy_v2_health_*`；账户与同步仍走上游 Node API；本机多档案。
+- 已知缺口（下一刀）：二级页面**正文**仍是上游卡片与列表样式（这一刀只统一页头与返回）；健康读数真实来源仍是生产侧未部署的 `easy_v2_health_*`；上游 Node API 的账户 / 同步 / 通行密钥 / 设备配对一套仍与统一账户并存（见 `docs/EASY_PRO_TASKS.md` §6）；本机多档案。
+
+### 阶段三：第十九刀 — 设置里的账户入口接到 Easy Pro 统一账户
+- 背景：Easy Pro 的统一账户页在 `/account`（数字账号 + 密码登录、读取账户全部历史、设备健康数据、云同步状态），但设置首页顶部那张账户卡打开的是**上游**「账号」页（自托管 openGym、通行密钥登录、多设备同步），数字账号登录在设置里根本到不了——只能从数据页绕进去。实测：设置 → 账号显示「自托管 openGym / 通行密钥登录」，`/account` 才是「用 11 位数字账号和密码登录，不收短信验证码」。
+- 设置首页的账户卡改读 Easy Pro 的账户门面（`lib/easy-account-singleton.js`）：已登录写「已登录 · 名字 / 一个账户对应一个人。」，未登录写「账户 / 本机模式：数据只在这台设备上。登录后读取这个账户的全部历史。」，点击进 `/account`。读不到账户门面（离线启动、测试里的精简 store）就按未登录显示，不猜。上游的服务器用户（`user`）不再影响这张卡。
+- 任何落到 `/settings/account` 的链接（设置搜索、其它上游页里的账号入口）都改去 `/account`（`App.jsx` 在 `/settings/:page` 之前加一条重定向）。
+- 演示构建里的「重置演示数据」原本在上游账号页，跟着搬到统一账户页（`views/EasyAccount.jsx` 的「演示数据」卡片，确认后 `resetDemo()` 并回到训练页）。
+- 测试：`settings-pages` 的 4 处断言改为新行为（卡片文案、已登录显示名字、点击进 `/account`），并把账户门面换成可控的 mock；其余 49 项通过。
+- 验证：`VITE_DEMO=1 vite build` 通过；真实浏览器（390×844，演示构建，中文）三项走通，无控制台错误：设置卡片显示「账户 / 本机模式…」并点进 `#/account`；直接打开 `#/settings/account` 落到 `#/account` 且登录卡片在；演示账户页出现「重置演示数据」。截图 `docs/rebuild-evidence/easy-settings-account-card-390.png`、`easy-account-demo-reset-390.png`。
+- 已知缺口（下一刀）：设置页其余项目仍是上游设置页，未按 Easy Pro 分类重排；「关于与更新」仍显示上游版本号（v1.4.6），关于页的 AGPL 源码地址与许可说明未落地（`docs/EASY_PRO_TASKS.md` §7.6）；二级页面正文仍是上游样式；健康读数真实来源仍是生产侧未部署的 `easy_v2_health_*`；本机多档案。

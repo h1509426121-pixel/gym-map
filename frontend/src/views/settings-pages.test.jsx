@@ -11,7 +11,7 @@ import { PAGES, PAGE_IDS, ROOT_GROUPS, SEARCH, pageVisible, onRoot, searchSettin
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
 const mocks = vi.hoisted(() => {
-  const state = { S: null, user: null, sync: null, config: null, MOBILE: false, push: false, sheets: [], navs: [], toast: null }
+  const state = { S: null, user: null, sync: null, config: null, MOBILE: false, push: false, sheets: [], navs: [], toast: null, easyStatus: { account: null } }
   state.snapshot = () => ({
     S: state.S, user: state.user, coachLocal: null, sync: state.sync, config: state.config,
     update: mut => { const next = structuredClone(state.S); mut(next); state.S = next },
@@ -25,6 +25,7 @@ vi.mock('../store/useStore.js', () => {
   useStore.getState = mocks.snapshot
   return { useStore, DEF: { reminder: { time: '17:30' } }, hasData: () => false }
 })
+vi.mock('../lib/easy-account-singleton.js', () => ({ getEasyAccount: () => ({ status: () => mocks.easyStatus }) }))
 vi.mock('../store/useUI.js', () => {
   const snap = () => ({ toast: mocks.toast, openSheet: render => { mocks.sheets.push(render); return { close: vi.fn() } } })
   const useUI = selector => selector ? selector(snap()) : snap()
@@ -65,6 +66,7 @@ beforeEach(() => {
   mocks.toast = vi.fn()
   mocks.sheets = []
   mocks.navs = []
+  mocks.easyStatus = { account: null }
   Object.defineProperty(navigator, 'vibrate', { value: () => true, configurable: true, writable: true })
   host = document.createElement('div')
   document.body.appendChild(host)
@@ -98,11 +100,12 @@ const guestWeb = {
 describe('the root', () => {
   it('is an account card and one row per page, in the four groups, with value previews', () => {
     mount()
-    expect(host.querySelector('.sp-acct .lrow-t').textContent).toBe('Guest')
-    expect(host.querySelector('.sp-acct .lrow-s').textContent).toBe('Your data lives on this device. Sign in to sync.')
+    // Easy Pro has one account (lib/easy-account.js): the card speaks for it, never for the base's server.
+    expect(host.querySelector('.sp-acct .lrow-t').textContent).toBe('账户')
+    expect(host.querySelector('.sp-acct .lrow-s').textContent).toBe('本机模式：数据只在这台设备上。登录后读取这个账户的全部历史。')
     // a guest in a browser has no reminders (no push server) and no Coach page (the server's Coach)
     // #1105: what you change each week, then what you set once, then connections (option C)
-    expect(titles()).toEqual(['Guest', 'Workout', 'Timer alerts', 'Plan & schedule', 'Units & language', 'Equipment', 'Look & Home', 'Modules', 'Integrations', 'Use your subscription', 'Data & backup', 'About & updates'])
+    expect(titles()).toEqual(['账户', 'Workout', 'Timer alerts', 'Plan & schedule', 'Units & language', 'Equipment', 'Look & Home', 'Modules', 'Integrations', 'Use your subscription', 'Data & backup', 'About & updates'])
     expect([...host.querySelectorAll('.sect-t')].map(h => h.textContent)).toEqual(['Training', 'Set once', 'Connections'])
     expect(rowTitled('Workout').querySelector('.lrow-v').textContent).toBe('1:30 rest · Cards')
     expect(rowTitled('Timer alerts').querySelector('.lrow-v').textContent).toBe('Sound · Vibrate')
@@ -141,19 +144,25 @@ describe('the root', () => {
     expect(rowTitled('Workout').querySelector('.lrow-v').textContent).toBe('No rest timer · Cards')
   })
 
-  it('signed in, Reminders is there and the card names the account; on the phone app the Coach too', () => {
+  it('signed in to Easy Pro, the card names that account; the base\'s server user no longer speaks for it', () => {
     mocks.user = { id: 'u1', name: 'Dana' }
     mount()
     expect(titles()).toContain('Reminders')
     expect(titles()).not.toContain('AI Coach')
-    expect(host.querySelector('.sp-acct .lrow-t').textContent).toBe('Dana')
+    // the base's server user is not Easy Pro's account: the card stays on 本机模式
+    expect(host.querySelector('.sp-acct .lrow-t').textContent).toBe('账户')
+    mocks.easyStatus = { account: { display_name: 'Dana' } }
+    mount()
+    expect(host.querySelector('.sp-acct .lrow-t').textContent).toBe('已登录 · Dana')
+    expect(host.querySelector('.sp-acct .lrow-s').textContent).toBe('一个账户对应一个人。')
     expect(host.querySelector('.sp-avatar').textContent).toBe('D')
+    mocks.easyStatus = { account: null }
     mocks.user = null
     mocks.MOBILE = true
     mount()
     expect(titles()).toContain('Reminders')
     expect(titles()).toContain('AI Coach')
-    expect(host.querySelector('.sp-acct .lrow-t').textContent).toBe('This phone')
+    expect(host.querySelector('.sp-acct .lrow-t').textContent).toBe('账户')
   })
 
   // #1105: one Watches row on the phones; the web has only Zepp, so its row stays on the root.
@@ -187,13 +196,13 @@ describe('the root', () => {
     expect(titles()).not.toContain('Watches')
   })
 
-  it('a row opens its page; the Coach row opens the phone Coach setup; the card opens Account', () => {
+  it('a row opens its page; the Coach row opens the phone Coach setup; the card opens Easy Pro\'s account page', () => {
     mocks.MOBILE = true
     mount()
     act(() => rowTitled('Timer alerts').click())
     act(() => rowTitled('AI Coach').click())
     act(() => host.querySelector('.sp-acct').click())
-    expect(mocks.navs).toEqual([['/settings/alerts'], ['/coach/setup'], ['/settings/account']])
+    expect(mocks.navs).toEqual([['/settings/alerts'], ['/coach/setup'], ['/account']])
   })
 
   it('in a hosted app, an admin gets the Coach row too, straight to the Coach card of the admin dashboard', () => {
