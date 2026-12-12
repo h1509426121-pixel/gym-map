@@ -160,7 +160,7 @@
       const owner=gestureOwner(delta);if(!owner)return;
       // attachSwipe clears the drag transform before this callback runs, so carry the released offset
       // into the entry animation; the new pane then continues the gesture instead of restarting it.
-      const released=Math.max(-NAV_SHIFT_MAX,Math.min(NAV_SHIFT_MAX,Math.round((drag?.dx||0)*0.8)));
+      const released=Math.max(-NAV_SHIFT_MAX,Math.min(NAV_SHIFT_MAX,Math.round(drag?.dx||0)));
       commitPage(()=>byId(PAGE_ORDER[pageIndex()+delta]).click(),released||(delta>0?-NAV_SHIFT:NAV_SHIFT));
       drag=null;
     }
