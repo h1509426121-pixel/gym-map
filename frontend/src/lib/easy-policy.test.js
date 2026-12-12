@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { isOn, moduleBuilt } from './modules.js'
-import { applyEasyPolicy, easyRouteOff, EASY_OFF_MODULES, EASY_OFF_ROUTES } from './easy-policy.js'
+import { applyEasyPolicy, easyRouteOff, EASY_OFF_MODULES, EASY_OFF_PAGES, EASY_OFF_ROUTES } from './easy-policy.js'
+import { pageVisible } from '../views/settings-pages.js'
 
 describe('the Easy Pro product policy', () => {
   it('switches off the upstream modules that are not part of Easy Pro', () => {
@@ -27,6 +28,17 @@ describe('the Easy Pro product policy', () => {
     }
     for (const route of ['/home', '/plan', '/stats', '/settings', '/workout', '/history', '/admin-tools']) {
       expect(easyRouteOff(route), route).toBe(false)
+    }
+  })
+
+  // The Integrations module is off, but its settings page carries no `mod` of its own, so the
+  // module switch alone left it on the root and in the search. The policy list closes that gap.
+  it('does not serve the settings pages Easy Pro has no entry for', () => {
+    expect(EASY_OFF_PAGES).toEqual(['integrations'])
+    const ctx = { offPages: EASY_OFF_PAGES }
+    expect(pageVisible('integrations', ctx)).toBe(false)
+    for (const page of ['workout', 'alerts', 'plan', 'units', 'equipment', 'look', 'modules', 'data', 'about']) {
+      expect(pageVisible(page, ctx), page).toBe(true)
     }
   })
 })

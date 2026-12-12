@@ -20,6 +20,12 @@ export const EASY_OFF_MODULES = Object.freeze(['motivation', 'coach', 'community
 // and the MCP consent screen. Their routes fall through to the catch-all redirect (App.jsx).
 export const EASY_OFF_ROUTES = Object.freeze(['/admin', '/trainer', '/assistants', '/connect'])
 
+// Settings pages Easy Pro does not serve. `integrations` is off as a module, but its settings page
+// carries no `mod` of its own, so the module switch alone leaves it on the root and in the search:
+// it offers Apple Health / Health Connect / Garmin / webhooks / MCP — none of which Easy Pro has.
+// What is useful there (CSV export, importing from another app) is already in 数据与备份.
+export const EASY_OFF_PAGES = Object.freeze(['integrations'])
+
 /** Whether a path is one Easy Pro does not serve. */
 export const easyRouteOff = pathname => {
   const p = String(pathname || '')

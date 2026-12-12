@@ -533,3 +533,12 @@ Easy Pro 需要：
 - 测试：`settings-pages` 的 4 处断言改为新行为（卡片文案、已登录显示名字、点击进 `/account`），并把账户门面换成可控的 mock；其余 49 项通过。
 - 验证：`VITE_DEMO=1 vite build` 通过；真实浏览器（390×844，演示构建，中文）三项走通，无控制台错误：设置卡片显示「账户 / 本机模式…」并点进 `#/account`；直接打开 `#/settings/account` 落到 `#/account` 且登录卡片在；演示账户页出现「重置演示数据」。截图 `docs/rebuild-evidence/easy-settings-account-card-390.png`、`easy-account-demo-reset-390.png`。
 - 已知缺口（下一刀）：设置页其余项目仍是上游设置页，未按 Easy Pro 分类重排；「关于与更新」仍显示上游版本号（v1.4.6），关于页的 AGPL 源码地址与许可说明未落地（`docs/EASY_PRO_TASKS.md` §7.6）；二级页面正文仍是上游样式；健康读数真实来源仍是生产侧未部署的 `easy_v2_health_*`；本机多档案。
+
+### 阶段三：第二十刀 — 设置里不再出现 Easy Pro 没有的东西
+- 背景：Easy Pro 的产品策略（`lib/easy-policy.js`）早已把 `integrations` 模块关掉，但**设置页本身没有标 `mod`**，所以模块开关管不到它：设置首页照常显示「集成」，点进去是 Apple Health / Health Connect / Garmin / COROS / Polar / Fitbit / Samsung Health / Oura / Withings / Renpho、Webhooks、MCP、日历订阅——全是 Easy Pro 没有的东西；设置搜索里搜「webhook」也能搜到它。实测（演示构建）：设置首页 10 行里有「集成」，页面可打开。
+- `lib/easy-policy.js` 新增 `EASY_OFF_PAGES = ['integrations']`；`views/settings-pages.js` 的 `pageVisible` 增加一条 `ctx.offPages`（构建不提供的设置页），`views/Settings.jsx` 的两处 ctx 带上它。于是「集成」从设置首页消失，直接打开 `/settings/integrations` 会被送回设置首页，搜索也不再命中。
+- 同一类漏洞还有两处，一并补上：① 设置首页的「使用你的订阅」行通向 `/assistants`，而 Easy Pro 不提供这个页面（点进去只会落到兜底重定向）——该行与搜索里的同名条目现在按 `easyRouteOff` 过滤；② 搜索会给出「模块」页里已关闭模块的那一行（搜「webhook」返回「集成 · 模块」），而模块页并不提供它——搜索索引现在按 `moduleBuilt` 过滤。
+- 有用的东西没有丢：CSV 导出、从其他应用导入、导入备份都在「数据与备份」里，实测仍在。「模块」页保留：它的开关（强度、杠铃片和热身、动作视频、手表、签到、自重、健康）对应真实功能，Easy Pro 自己的页面不读这些开关，所以不存在关掉就坏的问题。
+- 测试：`settings-pages` 3 处断言更新（首页行、分组标题、管理员的 Coach 行后面不再有订阅行），`easy-policy` 新增「不提供 Easy Pro 没有的设置页」一条；53 项通过。
+- 验证：`VITE_DEMO=1 vite build` 通过；真实浏览器（390×844，演示构建，中文）四项走通，无控制台错误：设置首页 9 行、没有「集成」；`#/settings/integrations` 落到 `#/settings`；搜「webhook」显示「没有匹配的设置」；「数据与备份」仍有 CSV 导出与导入。截图 `docs/rebuild-evidence/easy-settings-root-390.png`。
+- 已知缺口（下一刀）：设置页其余项目仍是上游设置页，未按 Easy Pro 分类重排；「关于与更新」仍显示上游版本号（v1.4.6），关于页的 AGPL 源码地址与许可说明未落地（`docs/EASY_PRO_TASKS.md` §7.6）；二级页面正文仍是上游样式；健康读数真实来源仍是生产侧未部署的 `easy_v2_health_*`；本机多档案。

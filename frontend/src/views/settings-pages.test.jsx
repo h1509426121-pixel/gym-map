@@ -105,8 +105,10 @@ describe('the root', () => {
     expect(host.querySelector('.sp-acct .lrow-s').textContent).toBe('本机模式：数据只在这台设备上。登录后读取这个账户的全部历史。')
     // a guest in a browser has no reminders (no push server) and no Coach page (the server's Coach)
     // #1105: what you change each week, then what you set once, then connections (option C)
-    expect(titles()).toEqual(['账户', 'Workout', 'Timer alerts', 'Plan & schedule', 'Units & language', 'Equipment', 'Look & Home', 'Modules', 'Integrations', 'Use your subscription', 'Data & backup', 'About & updates'])
-    expect([...host.querySelectorAll('.sect-t')].map(h => h.textContent)).toEqual(['Training', 'Set once', 'Connections'])
+    // Easy Pro's policy: no Integrations page (the module is off, but the page carried no `mod` of
+    // its own) and no assistants row (that screen is not served).
+    expect(titles()).toEqual(['账户', 'Workout', 'Timer alerts', 'Plan & schedule', 'Units & language', 'Equipment', 'Look & Home', 'Modules', 'Data & backup', 'About & updates'])
+    expect([...host.querySelectorAll('.sect-t')].map(h => h.textContent)).toEqual(['Training', 'Set once'])
     expect(rowTitled('Workout').querySelector('.lrow-v').textContent).toBe('1:30 rest · Cards')
     expect(rowTitled('Timer alerts').querySelector('.lrow-v').textContent).toBe('Sound · Vibrate')
     expect(rowTitled('Plan & schedule').querySelector('.lrow-v').textContent).toMatch(/^Fixed Week · Mon/)
@@ -213,8 +215,8 @@ describe('the root', () => {
     mocks.user = { id: 'u1', name: 'Dana', admin: true }
     mount()
     expect(rowTitled('AI Coach').textContent).toContain('Admin')
-    // in Connections, just before the assistants' row (no longer bolted onto Look & Home)
-    expect(rowTitled('AI Coach').nextElementSibling).toBe(rowTitled('Use your subscription'))
+    // in Connections; the assistants' row is not offered in a build that does not serve that screen
+    expect(rowTitled('Use your subscription')).toBeUndefined()
     act(() => rowTitled('AI Coach').click())
     expect(mocks.navs).toEqual([['/admin', { state: { section: 'coach' } }]])
   })
