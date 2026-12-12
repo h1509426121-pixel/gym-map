@@ -100,7 +100,7 @@
   }
   // One transition for taps and swipes. The duration token is read once, so a committed switch never
   // forces a synchronous style or layout pass while the page animation is starting.
-  const NAV_SHIFT=28,NAV_SHIFT_MAX=96;
+  const NAV_SHIFT=28,NAV_SHIFT_MAX=240;
   let navigationMs=0;
   function navigationDuration(){
     if(!navigationMs){
@@ -157,7 +157,7 @@
       const owner=gestureOwner(delta);if(!owner)return;
       // attachSwipe clears the drag transform before this callback runs, so carry the released offset
       // into the entry animation; the new pane then continues the gesture instead of restarting it.
-      const released=Math.max(-NAV_SHIFT_MAX,Math.min(NAV_SHIFT_MAX,Math.round((drag?.dx||0)*0.45)));
+      const released=Math.max(-NAV_SHIFT_MAX,Math.min(NAV_SHIFT_MAX,Math.round((drag?.dx||0)*0.8)));
       commitPage(()=>byId(PAGE_ORDER[pageIndex()+delta]).click(),released||(delta>0?-NAV_SHIFT:NAV_SHIFT));
       drag=null;
     }

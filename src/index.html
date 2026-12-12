@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.14.8">
+  <meta name="easy-pro-version" content="3.14.9">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -101,11 +101,13 @@ window.EasyPresentation=(()=>{
  const groups=(actual,target)=>Number.isFinite(target)?number(actual)+'/'+number(target)+' 组':number(actual)+' 组';
  const duration=hours=>{if(!Number.isFinite(hours)||hours<0)return '—';const minutes=Math.round(hours*60),h=Math.floor(minutes/60),m=minutes%60;return (h?h+'小时':'')+(m?m+'分钟':h?'':'0分钟');};
  function dayState({rest=false,actions=0,sets=0,sports=0}={}){
-   if(actions||sets||sports)return {kind:'recorded',title:'今天的积累',detail:[actions?actions+' 个动作':'',sets?sets+' 组':'',sports?sports+' 项其他运动':''].filter(Boolean).join(' · ')};
-   return rest?{kind:'rest',title:'好好休息'}:{kind:'free',title:'按自己的节奏'};
+   if(actions||sets||sports)return {kind:'recorded',title:'今日已记录',detail:[actions?actions+' 个动作':'',sets?sets+' 组':'',sports?sports+' 项其他运动':''].filter(Boolean).join(' · ')};
+   return rest?{kind:'rest',title:'今日休息'}:{kind:'free',title:'今日无计划'};
  }
  function state(node,model){const el=node('div','ep-state');el.dataset.state=model.kind;el.append(node('h2','ep-state-title',model.title));if(model.detail)el.append(node('p','ep-state-detail journal-history-meta',model.detail));return el;}
- return Object.freeze({number,quantity,groups,duration,dayState,state});
+ // A day without a plan is one quiet status line, never a card that fills the screen.
+ function statusLine(node,model){const el=node('p','ep-status-line');el.dataset.state=model.kind;el.textContent=model.detail?model.title+' · '+model.detail:model.title;return el;}
+ return Object.freeze({number,quantity,groups,duration,dayState,state,statusLine});
 })();
 window.EasyInteraction=(()=>{
  const reduced=()=>!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,running=new WeakMap();
@@ -160,6 +162,31 @@ window.EasyInteraction=(()=>{
  document.addEventListener('DOMContentLoaded',install,{once:true});
  let questionBusy=false;
  function ask(message,initial=null){if(questionBusy)return Promise.resolve(initial===null?false:null);questionBusy=true;return new Promise(resolve=>{const d=make('dialog','ep-question-dialog');d.setAttribute('aria-labelledby','ep-question-title');const h=make('h2',null,initial===null?'请确认':'输入名称');h.id='ep-question-title';const text=make('p',null,message),input=make('input','ep-choice-search');input.value=initial??'';input.hidden=initial===null;input.setAttribute('aria-label',message);const actions=make('div','ep-question-actions'),cancel=make('button','journal-quiet','取消'),ok=make('button','journal-primary',/永久删除|仅删除/.test(message)?'删除':'确认');cancel.type=ok.type='button';if(/永久删除|仅删除/.test(message))ok.classList.add('ep-danger-confirm');actions.append(cancel,ok);d.append(h,text,input,actions);document.body.append(d);let answer=initial===null?false:null;cancel.addEventListener('click',()=>d.close());ok.addEventListener('click',()=>{answer=initial===null?true:input.value;d.close();});input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ok.click();}});d.addEventListener('close',()=>{questionBusy=false;d.remove();resolve(answer);},{once:true});try{d.showModal();cancel.focus({preventScroll:true});}catch{d.remove();questionBusy=false;resolve(answer);}});}
+ // Native constraint bubbles are replaced by one in-app message. Validation itself is untouched:
+ // the form still cannot submit until the field is valid, and the message is announced.
+ let fieldErrorSeq=0,firstInvalidFocused=false;
+ function fieldMessage(field){
+  const v=field.validity;
+  if(v.valueMissing)return field.type==='checkbox'?'请先勾选这一项。':'请填写这一项。';
+  if(v.typeMismatch)return '格式不正确，请检查后重试。';
+  if(v.rangeUnderflow||v.rangeOverflow)return '数值超出允许范围。';
+  if(v.stepMismatch)return '请输入符合步长的数值。';
+  if(v.tooLong)return '内容过长，请精简后再试。';
+  if(v.patternMismatch)return '格式不正确，请检查后重试。';
+  return field.validationMessage||'请检查这一项。';
+ }
+ function fieldErrorNode(field){
+  let node=field.dataset.epErrorId?document.getElementById(field.dataset.epErrorId):null;
+  if(node&&node.isConnected)return node;
+  node=document.createElement('p');node.className='ep-field-error';node.id='ep-field-error-'+(++fieldErrorSeq);node.setAttribute('role','status');
+  field.dataset.epErrorId=node.id;
+  (field.closest('label')||field).insertAdjacentElement('afterend',node);
+  return node;
+ }
+ function showFieldError(field){const node=fieldErrorNode(field);node.textContent=fieldMessage(field);node.hidden=false;field.setAttribute('aria-invalid','true');}
+ function clearFieldError(field){const node=field.dataset.epErrorId?document.getElementById(field.dataset.epErrorId):null;if(node){node.textContent='';node.hidden=true;}field.removeAttribute('aria-invalid');}
+ document.addEventListener('invalid',event=>{const field=event.target;if(!(field instanceof HTMLElement))return;event.preventDefault();showFieldError(field);if(!firstInvalidFocused){firstInvalidFocused=true;field.focus({preventScroll:true});}},true);
+ for(const type of ['input','change'])document.addEventListener(type,event=>{firstInvalidFocused=false;const field=event.target;if(field?.dataset?.epErrorId)clearFieldError(field);},true);
  return {motion,animate,number,vibrate,success,delight,clearDelight,choices,sync,reduced,refresh,confirm:message=>ask(message),prompt:(message,initial)=>ask(message,initial??'')};
 })();
 </script>
@@ -410,15 +437,19 @@ window.EasyInteraction=(()=>{
       <section class="ep-group">
         <h3 class="ep-group-label">当前场馆</h3>
         <div class="ep-list">
-          <div class="ep-field-row"><label for="easy-venue-select">训练场馆</label><select id="easy-venue-select"></select></div>
+          <div class="ep-row ep-row-select"><label class="ep-row-label" for="easy-venue-select">使用中</label><select id="easy-venue-select"></select></div>
         </div>
         <p id="easy-venue-feedback" class="ep-group-note" role="status"></p>
       </section>
       <section class="ep-group">
         <h3 class="ep-group-label">添加场馆</h3>
-        <form id="easy-venue-form" class="ep-form">
-          <div class="ep-field"><label for="easy-venue-name">场馆名称</label><input id="easy-venue-name" maxlength="32" required placeholder="例如：公司健身房"></div>
-          <button class="journal-quiet ep-form-submit" type="submit">添加并切换</button>
+        <form id="easy-venue-form" class="ep-form" novalidate>
+          <div class="ep-field">
+            <label for="easy-venue-name">场馆名称</label>
+            <input id="easy-venue-name" maxlength="32" placeholder="例如：公司健身房" autocomplete="off" aria-describedby="easy-venue-error">
+            <p class="ep-field-error" id="easy-venue-error" role="status" hidden></p>
+          </div>
+          <button class="journal-primary ep-form-submit" type="submit" id="easy-venue-submit" disabled>添加并切换</button>
         </form>
       </section>
     </div>

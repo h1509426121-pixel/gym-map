@@ -3,7 +3,9 @@
     "h1",
     ".header h1",
     ".easy-title-row h1",
-    ".easy-title-row h1#easy-page-title",
+    ".easy-title-row h1#easy-page-title"
+  ],
+  "secondary-title": [
     ".easy-app-settings .journal-picker-head h2"
   ],
   "section": [
@@ -27,12 +29,12 @@
     ".plan-move-info strong",
     ".ep-row-label",
     ".ep-field-row label",
-    ".journal-open-history strong"
+    ".journal-open-history strong",
+    ".easy-recovery-row-main strong"
   ],
   "body": [
     ".details-cue",
-    ".details-guide",
-    ".easy-recovery-row-main strong"
+    ".details-guide"
   ],
   "action": [
     ".plan-alternate",

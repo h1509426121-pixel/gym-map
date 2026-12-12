@@ -9,6 +9,7 @@
   --ep-metric-small-size: 1.25rem;
   --ep-metric-medium-size: 1.5rem;
   --ep-title-size: 1.75rem;
+  --ep-secondary-title-size: 1.375rem;
   --ep-metric-large-size: 2rem;
   --ep-weight-regular: 400;
   --ep-weight-medium: 500;
@@ -25,6 +26,10 @@
   --ep-role-title-size: var(--ep-title-size);
   --ep-weight-role-title: var(--ep-weight-bold);
   --ep-leading-role-title: var(--ep-leading-tight);
+  /* A full-screen secondary page (settings and its sub-pages) is not a first-level title. */
+  --ep-role-secondary-title-size: var(--ep-secondary-title-size);
+  --ep-weight-role-secondary-title: var(--ep-weight-semibold);
+  --ep-leading-role-secondary-title: var(--ep-leading-tight);
   --ep-role-section-size: var(--ep-section-size);
   --ep-weight-role-section: var(--ep-weight-semibold);
   --ep-leading-role-section: var(--ep-leading-body);

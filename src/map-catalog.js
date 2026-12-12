@@ -201,7 +201,8 @@
       if (swipe.locked === 'x') {
         const active = !canHorizontal || canHorizontal(dx);
         surface.style.transition = 'none';
-        surface.style.transform = `translateX(${Math.round(dx * (active ? 0.45 : 0.2))}px)`;
+        // The page tracks the finger closely; a direction with no destination only resists.
+        surface.style.transform = `translateX(${Math.round(dx * (active ? 0.8 : 0.2))}px)`;
       } else {
         ySurface.style.transition = 'none';
         ySurface.style.transform = `translateY(${Math.max(0, Math.round(dy * 0.72))}px)`;

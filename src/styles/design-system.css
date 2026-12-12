@@ -31,6 +31,8 @@
 }
 :root,:root[data-theme="light"],:root[data-theme="dark"],:root[data-theme="system"]{--ink:var(--text-primary);--app-bg:var(--bg-canvas);--surface:var(--bg-surface-1);--soft:var(--bg-surface-2);--muted:var(--text-secondary);--line:var(--border-strong);--accent:var(--accent-link);--accent-hover:var(--accent-primary-active);--tint:var(--accent-soft);--danger:var(--color-danger)}
 :root{--field-surface:var(--bg-surface-2);--field-line:var(--border-subtle)}
+/* Body map neutrals: untracked anatomy stays readable without competing with the state colours. */
+:root{--ep-body-fill:color-mix(in srgb,var(--text-tertiary) 20%,var(--surface));--ep-body-stroke:var(--border-strong)}
 
 /* ---------- 2. Framework7 compatibility layer ----------
  * F7's stylesheet contains a document-level reset. Easy Pro stays the single
@@ -206,30 +208,93 @@ button { display: inline-block; width: auto; }
 .ep-row, .ep-info-row { min-height: 48px; }
 .ep-row:active, .ep-info-row:active { background: var(--bg-surface-2); }
 .ep-row-chevron .ep-icon { color: var(--text-tertiary); }
+/* In-app field validation replaces the native required bubble; the message is announced, not decorative. */
+.ep-field-error { margin: 2px 0 0; color: var(--color-danger); font-size: var(--ep-role-meta-size); font-weight: var(--ep-weight-role-meta); line-height: var(--ep-leading-role-meta); letter-spacing: var(--ep-tracking-normal); overflow-wrap: anywhere; }
+.ep-field-error[hidden] { display: none; }
+[aria-invalid="true"] { border-color: var(--color-danger); }
+/* A settings row that owns a select keeps the row language: label left, value right, one chevron. */
+.ep-row-select { align-items: center; }
+.ep-row-select .ep-select-trigger { flex: 1 1 auto; width: auto; min-width: 0; min-height: 44px; padding: 0; border: 0; border-radius: 0; background: transparent; justify-content: flex-end; gap: 6px; }
+.ep-row-select .ep-select-text { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; color: var(--muted); font-size: var(--ep-role-meta-size); font-weight: var(--ep-weight-role-meta); line-height: var(--ep-leading-role-meta); }
+.ep-row-select .ep-select-trigger:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: 6px; }
 
-/* ---------- 6. Body page ---------- */
-.easy-recovery-map-wrap { padding: 10px 8px; overflow: hidden; box-sizing: border-box; }
-.easy-recovery-map-wrap > svg, .easy-recovery-map-wrap > div { min-height: 0; }
-#easy-recovery-map, #easy-recovery-back-map { width: 100%; height: auto; max-height: 100%; overflow: visible; }
-#easy-recovery-back-wrap { display: flex; align-items: center; justify-content: center; }
-#easy-recovery-back-wrap > svg { width: 100%; height: auto; max-height: 100%; }
-.easy-recovery-muscle { transition: opacity var(--ep-duration-state) var(--ep-ease-standard); }
+/* ---------- 6. Recovery page (single owner) ----------
+ * Every recovery rule lives here. src/styles/recovery.css keeps only data, history and
+ * settings layout, so a state colour or a selection style has exactly one definition.
+ */
+.easy-recovery-dialog { display: flex; flex-direction: column; width: 100%; max-width: none; max-height: none; min-width: 0; min-height: 0; margin: 0; padding: 0; overflow: visible; border: 0; border-radius: 0; background: transparent; color: var(--ink); }
+.easy-recovery-dialog .journal-picker-head { position: sticky; top: 0; z-index: 1; display: flex; justify-content: flex-end; flex: none; padding: 10px 0; border-bottom: 1px solid var(--border-subtle); background: var(--bg-canvas); }
+.easy-recovery-scroll { min-height: 0; overflow: visible; overscroll-behavior: auto; padding: 8px var(--ep-page-gutter) max(20px, env(safe-area-inset-bottom, 0px)); }
+.easy-recovery-summary { margin: 4px 0 12px; color: var(--text-primary); }
+/* Front and back share one optical scale: same height, same padding, same centring. */
+.easy-recovery-map-wrap { display: grid; grid-template-columns: 1fr 1fr; align-items: stretch; gap: 4px; height: clamp(255px, 73vw, 320px); min-height: 0; margin: 8px 0 16px; padding: 12px; border: 1px solid var(--border-subtle); border-radius: var(--ep-card-radius); background: var(--surface); box-shadow: var(--ep-shadow-card); overflow: hidden; box-sizing: border-box; }
+.easy-recovery-map-wrap > svg, .easy-recovery-map-wrap > div { min-width: 0; min-height: 0; height: 100%; }
+#easy-recovery-map, #easy-recovery-back-map { display: block; width: 100%; height: 100%; overflow: visible; }
+#easy-recovery-back-wrap { display: flex; align-items: center; justify-content: center; height: 100%; min-width: 0; }
+/* Untracked anatomy and tracked muscles share one neutral fill and one visible contour, so a
+   muscle boundary stays readable without raising the saturation of the whole figure. */
+.easy-recovery-anatomy path, .easy-recovery-muscle path { fill: var(--ep-body-fill); stroke: var(--ep-body-stroke); stroke-width: 1; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.easy-recovery-muscle { cursor: pointer; outline: none; transition: opacity var(--ep-duration-state) var(--ep-ease-standard); }
+.easy-recovery-muscle[data-state="rest"] path { fill: color-mix(in srgb, var(--color-danger) 62%, var(--surface)); }
+.easy-recovery-muscle[data-state="recovering"] path { fill: color-mix(in srgb, var(--color-warning) 48%, var(--surface)); }
+.easy-recovery-muscle[data-state="ready"] path { fill: color-mix(in srgb, var(--color-success) 37%, var(--surface)); }
+/* Selection is a quiet contour: it never repaints or hides the recovery colour underneath. */
 .easy-recovery-muscle[data-selected="true"] path,
 .easy-recovery-muscle:focus-visible path {
-  stroke: var(--accent-link);
-  stroke-width: 2;
+  stroke: var(--text-primary);
+  stroke-width: 1.5;
 }
 .easy-recovery-muscle[data-selected="true"] { filter: none; }
-.easy-recovery-row { min-height: 48px; padding: 8px 2px; }
+.easy-recovery-list { display: grid; grid-template-columns: minmax(0, 1fr); }
+.easy-recovery-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; padding: 8px 2px; border: 0; border-bottom: 1px solid var(--ep-list-line); border-radius: 0; background: transparent; color: var(--ink); text-align: start; }
+.easy-recovery-row[aria-pressed="true"] { background: var(--bg-surface-2); }
 .easy-recovery-row-main { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .easy-recovery-row-main strong { overflow-wrap: anywhere; }
+.easy-recovery-row-main small { color: var(--muted); font-size: var(--ep-role-meta-size); }
 .easy-recovery-row-status { flex: none; margin-inline-start: auto; color: var(--text-secondary); }
 .easy-recovery-state-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--bg-surface-3); }
 .easy-recovery-state-dot[data-state="rest"] { background: var(--color-danger); }
 .easy-recovery-state-dot[data-state="recovering"] { background: var(--color-warning); }
 .easy-recovery-state-dot[data-state="ready"] { background: var(--color-success); }
 .easy-recovery-state-dot[data-state="unknown"] { background: var(--bg-surface-3); }
-.easy-recovery-summary { color: var(--text-primary); }
+.easy-recovery-detail { margin: 12px 0; padding: 14px; border: 1px solid var(--border-subtle); border-radius: 16px; background: var(--surface); }
+.easy-recovery-detail h3 { margin: 0 0 5px; font-size: var(--ep-role-subheading-size); }
+#easy-recovery-detail-status { margin: 0 0 5px; color: var(--text-primary); }
+#easy-recovery-detail-meta { margin: 0; color: var(--muted); font-size: var(--ep-role-meta-size); line-height: var(--ep-leading-role-relaxed); }
+.easy-recovery-stimuli[hidden] { display: none; }
+.easy-recovery-stimulus { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 10px 0; border-top: 1px solid var(--ep-list-line); }
+.easy-recovery-stimulus > div { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.easy-recovery-stimulus small { color: var(--muted); font-size: var(--ep-role-meta-size); }
+.easy-recovery-stimulus > span { flex: none; font-size: var(--ep-role-action-size); font-variant-numeric: tabular-nums; }
+.easy-recovery-calibration { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.easy-recovery-calibration button { min-height: var(--ep-tap); padding: 6px 8px; border: 0; border-radius: var(--ep-control-radius); background: var(--bg-surface-2); color: var(--accent-link); font-size: var(--ep-role-action-size); }
+.easy-recovery-calibration button:disabled { opacity: .45; }
+#easy-recovery-calibration-feedback { min-height: 1.4em; margin: 6px 0 0; color: var(--muted); font-size: var(--ep-role-meta-size); }
+#easy-recovery-note { margin: 12px 0 0; color: var(--muted); }
+#easy-recovery-other, .easy-recovery-explanation { margin-top: 12px; padding: 10px 0; color: var(--muted); }
+@media (max-width: 360px) {
+  .easy-recovery-map-wrap { height: 255px; padding: 8px; }
+}
+@media (max-width: 480px) {
+  .easy-recovery-dialog { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; }
+}
+
+/* ---------- 6b. Day without a plan ----------
+ * The plan banner keeps its own layout for planned days. A day without a plan shows one quiet
+ * status line instead of a card, so a rest day stays calm and the add action stays reachable.
+ */
+.app:not([data-recording="true"]) #journal-plan-banner[data-presentation] { gap: 8px; margin: 0 0 8px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.ep-status-line { margin: 0; padding: 2px 0; color: var(--text-secondary); font-size: var(--ep-role-meta-size); font-weight: var(--ep-weight-role-meta); line-height: var(--ep-leading-role-meta); letter-spacing: var(--ep-tracking-normal); }
+.ep-recovery-record { flex: none; min-height: 44px; padding: 6px 10px; font-variant-numeric: tabular-nums; }
+
+/* ---------- 9. Settings skeleton (single owner) ----------
+ * One header, one scroll area, one safe-area owner. The header and the scroll area are separated
+ * by a real boundary, so a row can never slide under the title while the list scrolls.
+ */
+.easy-app-settings[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 0; padding: max(8px, env(safe-area-inset-top, 0px)) 12px max(12px, env(safe-area-inset-bottom, 0px)); }
+.easy-app-settings .journal-picker-head { display: flex; align-items: center; gap: 6px; min-height: 48px; padding: 4px 2px 8px; border: 0; border-bottom: 1px solid var(--border-subtle); background: var(--bg-canvas); }
+.easy-app-settings .journal-picker-head h2 { margin: 0; }
+.easy-settings-scroll { min-height: 0; min-width: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scroll-padding-block: 12px; padding: 12px 2px 20px; }
 
 /* ---------- 7. Overlays ---------- */
 .journal-picker, .ep-choice-dialog, .ep-question-dialog {
