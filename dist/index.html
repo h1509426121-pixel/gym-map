@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.14.19">
+  <meta name="easy-pro-version" content="3.14.20">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -706,9 +706,6 @@ h1{ margin: 0;;; }
   scrollbar-width: thin;
 }
 .journal h2, .journal h3, .journal h4, .journal p { margin: 0; }
-
-
-.journal h4 { font-size:var(--ep-role-action-size); font-weight:var(--ep-weight-role-title); }
 .journal-card {
   padding: 13px;
   border: 1px solid var(--line);
@@ -1029,6 +1026,10 @@ h1{ margin: 0;;; }
 .journal-calendar-head button { font-size:var(--ep-role-metric-small-size); }
 .journal-calendar-selects { display: grid; grid-template-columns: 1.2fr 1fr; gap: 6px; }
 .journal-calendar-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; text-align: center; }
+/* Narrow phones: the week grid uses the full width so every day keeps a 44px target. */
+@media (max-width: 360px) {
+  .journal-calendar-days { margin-inline: -12px; grid-template-columns: repeat(7, minmax(44px, 1fr)); gap: 0; }
+}
 .calendar-weekday { padding: 5px 0; color: var(--muted); font-size:var(--ep-role-meta-size); }
 .calendar-day {
   position: relative;
@@ -1139,7 +1140,7 @@ h1{ margin: 0;;; }
 .plan-check-label { display: flex; align-items: center; gap: 7px; font-size:var(--ep-role-action-size); color: var(--ink); align-self: end; min-height: 44px; }
 .plan-check-label input { width: 18px; min-height: 18px; flex: none; }
 
-.health-card{margin-bottom:12px}.health-card details{margin:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:12px 0}.health-card summary{cursor:pointer;font-weight:var(--ep-weight-role-section);min-height:32px}.health-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}.health-fields label{display:grid;gap:4px;min-width:0;font-size:var(--ep-role-action-size)}.health-fields input:not([type=checkbox]),.health-fields select,.health-card input[type=date]{width:100%;min-width:0;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:inherit}.health-wide{grid-column:1/-1}.health-fields .health-check{display:flex;align-items:center;gap:8px}.health-check input{width:18px;height:18px;flex:none}.health-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 16px}.health-metric{display:grid;align-content:start;gap:3px;padding:12px 0;border-bottom:1px solid var(--line);min-width:0}.health-number{;font-variant-numeric:tabular-nums;}.health-field-target{font-size:var(--ep-role-caption-size);color:var(--muted);min-height:1em}.health-water{padding:12px 0;border-bottom:1px solid var(--line)}.health-water-count{;font-variant-numeric:tabular-nums}.health-water-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.health-water-actions button{min-height:44px;flex:1}.health-history-row{width:100%;display:flex;justify-content:space-between;gap:10px;align-items:center;text-align:left;border-bottom:1px solid var(--line);border-radius:0;padding:10px 0;min-height:44px}.health-card .journal-card-head input[type=date]{width:auto;max-width:55%}.health-card h3{margin:0}.health-card p{margin-block:8px}.health-card #health-error:empty{display:none}@media(max-width:420px){.health-summary{gap:6px 10px}.health-card .journal-card-head{flex-wrap:wrap}}
+.health-card{margin-bottom:12px}.health-card details{margin:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:12px 0}.health-card summary{cursor:pointer;font-weight:var(--ep-weight-role-section);min-height:32px}.health-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}.health-fields label{display:grid;gap:4px;min-width:0;font-size:var(--ep-role-action-size)}.health-fields input:not([type=checkbox]),.health-fields select,.health-card input[type=date]{width:100%;min-width:0;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:inherit}.health-wide{grid-column:1/-1}.health-fields .health-check{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}.health-check input{width:20px;height:20px;flex:none}.health-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 16px}.health-metric{display:grid;align-content:start;gap:3px;padding:12px 0;border-bottom:1px solid var(--line);min-width:0}.health-number{;font-variant-numeric:tabular-nums;}.health-field-target{font-size:var(--ep-role-caption-size);color:var(--muted);min-height:1em}.health-water{padding:12px 0;border-bottom:1px solid var(--line)}.health-water-count{;font-variant-numeric:tabular-nums}.health-water-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.health-water-actions button{min-height:44px;flex:1}.health-history-row{width:100%;display:flex;justify-content:space-between;gap:10px;align-items:center;text-align:left;border-bottom:1px solid var(--line);border-radius:0;padding:10px 0;min-height:44px}.health-card .journal-card-head input[type=date]{width:auto;max-width:55%}.health-card h3{margin:0}.health-card p{margin-block:8px}.health-card #health-error:empty{display:none}@media(max-width:420px){.health-summary{gap:6px 10px}.health-card .journal-card-head{flex-wrap:wrap}}
 
 .measure-mode-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:4px;margin:0 0 10px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}
 .measure-mode-switch button{min-height:40px;background:transparent;color:var(--muted);border-color:transparent}
@@ -2179,7 +2180,7 @@ html,body,.app,.header{background:var(--bg-canvas)}
 h1,.header h1,.easy-title-row h1,.easy-title-row h1#easy-page-title{font-size:var(--ep-role-title-size);font-weight:var(--ep-weight-role-title);line-height:var(--ep-leading-role-title);letter-spacing:var(--ep-tracking-normal)}
 .easy-app-settings .journal-picker-head h2{font-size:var(--ep-role-secondary-title-size);font-weight:var(--ep-weight-role-secondary-title);line-height:var(--ep-leading-role-secondary-title);letter-spacing:var(--ep-tracking-normal)}
 .journal h2,.plan-banner-title,#journal-today-title,.journal-picker-head h2,.ep-dialog-head h2,.ep-question-dialog h2{font-size:var(--ep-role-section-size);font-weight:var(--ep-weight-role-section);line-height:var(--ep-leading-role-section);letter-spacing:var(--ep-tracking-normal)}
-.journal h3,.health-card h3,.easy-recovery-summary{font-size:var(--ep-role-subheading-size);font-weight:var(--ep-weight-role-subheading);line-height:var(--ep-leading-role-subheading);letter-spacing:var(--ep-tracking-normal)}
+.journal h3,.journal h4,.health-card h3,.easy-recovery-summary,.journal-sync>h3{font-size:var(--ep-role-subheading-size);font-weight:var(--ep-weight-role-subheading);line-height:var(--ep-leading-role-subheading);letter-spacing:var(--ep-tracking-normal)}
 #details-title{font-size:var(--ep-role-detail-heading-size);font-weight:var(--ep-weight-role-detail-heading);line-height:var(--ep-leading-role-detail-heading);letter-spacing:var(--ep-tracking-normal)}
 .plan-move-label strong,.plan-move-info strong,.ep-row-label,.ep-field-row label,.journal-open-history strong,.easy-recovery-row-main strong{font-size:var(--ep-role-list-title-size);font-weight:var(--ep-weight-role-list-title);line-height:var(--ep-leading-role-list-title);letter-spacing:var(--ep-tracking-normal)}
 .details-cue,.details-guide{font-size:var(--ep-role-body-size);font-weight:var(--ep-weight-role-body);line-height:var(--ep-leading-role-body);letter-spacing:var(--ep-tracking-normal)}
@@ -2207,6 +2208,8 @@ h1,.header h1,.easy-title-row h1,.easy-title-row h1#easy-page-title{font-size:va
 /* Selected controls: selection is carried by colour and surface only. Changing the weight of a
    selected tab, chip or row re-measures the label and shifts the layout, so it is never used;
    the bottom bar therefore relies on its selected surface, not on a bolder label. */
+/* Unstyled emphasis must not fall back to the browser default "bolder". */
+strong,b{font-weight:var(--ep-weight-role-list-title)}
 /* Large text adaptation: normal-size shell scroll ownership is unchanged. */
 html[data-ep-large-type=true],html[data-ep-large-type=true] body{height:auto;min-height:100%;overflow:auto;overscroll-behavior:auto}
 html[data-ep-large-type=true] .app,html[data-ep-large-type=true] .app:has(.journal:not([hidden])){position:relative;inset:auto;height:auto;min-height:100dvh;max-height:none;overflow:visible}
@@ -2397,11 +2400,14 @@ dialog.easy-login::backdrop{background:var(--overlay)}
 #map-panel .map-info-row{grid-column:1/-1}
 #map-panel #map-filter-list{min-height:44px}
 #map-panel #map-filter-summary:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:8px;padding-inline:8px}
-.app[data-primary=map] .easy-title-row{min-height:48px}
-.app[data-primary=map]>.header{padding-block-start:4px}
-.app[data-primary=map] .easy-title-row h1#easy-page-title{font-size:var(--ep-role-metric-small-size);font-weight:var(--ep-weight-role-action)}
+/* The map is a first-level view: it keeps the shared header, title and page gutter.
+   Only a short viewport trades header height for map height, because the search results
+   open upwards and need the vertical room. */
+@media (max-height: 500px) {
+ .app[data-primary=map] .easy-title-row{min-height:48px}
+ .app[data-primary=map]>.header{padding-block-start:4px}
+}
 @media(orientation:portrait){
- .app[data-primary=map]{padding-inline:calc(8px + var(--safe-left)) calc(8px + var(--safe-right))}
  #map-panel .map-card{display:flex;flex-direction:column;overflow:hidden}
  #map-panel .map-card>.stage{flex:1 1 0;height:auto;min-height:0}
  #map-panel #details{flex:0 1 auto;min-height:0;max-height:36dvh}
@@ -2702,6 +2708,10 @@ button { display: inline-block; width: auto; }
 /* In-app field validation replaces the native required bubble; the message is announced, not decorative. */
 .ep-field-error { margin: 2px 0 0; color: var(--color-danger); font-size: var(--ep-role-meta-size); font-weight: var(--ep-weight-role-meta); line-height: var(--ep-leading-role-meta); letter-spacing: var(--ep-tracking-normal); overflow-wrap: anywhere; }
 .ep-field-error[hidden] { display: none; }
+/* A browser search clear button is not part of the shared field. */
+input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; appearance: none; display: none; }
+/* Body metrics state the measurement date and the source on two deliberate lines. */
+.ep-data-meta { display: grid; gap: 1px; }
 [aria-invalid="true"] { border-color: var(--color-danger); }
 /* A settings row that owns a select keeps the row language: label left, value right, one chevron. */
 .ep-row-select { align-items: center; }
@@ -2714,8 +2724,7 @@ button { display: inline-block; width: auto; }
  * settings layout, so a state colour or a selection style has exactly one definition.
  */
 .easy-recovery-dialog { display: flex; flex-direction: column; width: 100%; max-width: none; max-height: none; min-width: 0; min-height: 0; margin: 0; padding: 0; overflow: visible; border: 0; border-radius: 0; background: transparent; color: var(--ink); }
-.easy-recovery-dialog .journal-picker-head { position: sticky; top: 0; z-index: 1; display: flex; justify-content: flex-end; flex: none; padding: 10px 0; border-bottom: 1px solid var(--border-subtle); background: var(--bg-canvas); }
-.easy-recovery-scroll { min-height: 0; overflow: visible; overscroll-behavior: auto; padding: 8px var(--ep-page-gutter) max(20px, env(safe-area-inset-bottom, 0px)); }
+.easy-recovery-scroll { min-height: 0; overflow: visible; overscroll-behavior: auto; padding: 8px 0 max(20px, env(safe-area-inset-bottom, 0px)); }
 .easy-recovery-summary { margin: 4px 0 12px; color: var(--text-primary); }
 /* Front and back share one optical scale: same height, same padding, same centring. */
 .easy-recovery-map-wrap { display: grid; grid-template-columns: 1fr 1fr; align-items: stretch; gap: 4px; height: clamp(255px, 82vw, 360px); min-height: 0; margin: 8px 0 16px; padding: 12px; border: 1px solid var(--border-subtle); border-radius: var(--ep-card-radius); background: var(--surface); box-shadow: var(--ep-shadow-card); overflow: hidden; box-sizing: border-box; }
@@ -2774,9 +2783,6 @@ button { display: inline-block; width: auto; }
 #easy-recovery-other[open] > summary .ep-row-chevron, .easy-recovery-explanation[open] > summary .ep-row-chevron { transform: rotate(90deg); }
 @media (max-width: 360px) {
   .easy-recovery-map-wrap { height: 255px; padding: 8px; }
-}
-@media (max-width: 480px) {
-  .easy-recovery-dialog { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; }
 }
 
 /* ---------- 6b. Day without a plan ----------
@@ -5367,6 +5373,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
   function attachSwipe(target, {
     surface = target,
     ySurface = surface,
+    companions = [],
     canStart,
     canHorizontal,
     canVertical,
@@ -5374,6 +5381,8 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     onVertical,
   } = {}) {
     if (!target) return;
+    // Everything that belongs to the page travels together while a horizontal drag is in progress.
+    const followers = [surface, ...companions].filter(Boolean);
     let swipe = null;
     let suppressClick = false;
     target.addEventListener('click', event => {
@@ -5417,9 +5426,9 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       swipe.dy = dy;
       if (swipe.locked === 'x') {
         const active = !canHorizontal || canHorizontal(dx);
-        surface.style.transition = 'none';
         // The page tracks the finger exactly; a direction with no destination only resists.
-        surface.style.transform = `translateX(${Math.round(dx * (active ? 1 : 0.25))}px)`;
+        const value = `translateX(${Math.round(dx * (active ? 1 : 0.25))}px)`;
+        for (const el of followers) { el.style.transition = 'none'; el.style.transform = value; }
       } else {
         ySurface.style.transition = 'none';
         ySurface.style.transform = `translateY(${Math.max(0, Math.round(dy * 0.72))}px)`;
@@ -5452,7 +5461,9 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       surface.style.userSelect = '';
       ySurface.style.transition = '';
       ySurface.style.transform = '';
-      glideHome(surface, locked === 'x' && !commitX, released);
+      const shouldGlide = locked === 'x' && !commitX;
+      glideHome(surface, shouldGlide, released);
+      for (const el of companions) if (el && el !== surface && el !== ySurface) glideHome(el, shouldGlide, released);
       if (cancelled) { surface.style.willChange = ''; return; }
       const suppress=()=>{suppressClick = true;setTimeout(() => { suppressClick = false; }, 60);};
       if (commitX) { onHorizontal(dx <= -threshold ? 1 : -1); suppress(); }
@@ -6669,10 +6680,10 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
         const item=node('div','ep-data-metric');
         item.append(node('span','journal-history-meta',label),node('strong',null,value));
         if(source){
-          // Source and date stay whole; the only wrap point is the space between them.
-          const meta=node('small','journal-history-meta');
-          meta.append(node('span','ep-nowrap',source+(when?' ·':'')));
-          if(when){meta.append(' ');meta.append(node('span','ep-nowrap',when));}
+          // Date and source are two deliberate lines; no dangling separator at a wrap point.
+          const meta=node('small','journal-history-meta ep-data-meta');
+          if(when)meta.append(node('span','ep-nowrap',when));
+          meta.append(node('span','ep-nowrap',source));
           item.append(meta);
         }
         box.append(item);
@@ -13506,6 +13517,8 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
   app.addEventListener('pointermove',event=>{if(drag&&event.pointerId===drag.id)drag.dx=event.clientX-drag.x;},{capture:true,passive:true});
   GymCatalog.attachSwipe?.(app,{
     surface:journal,
+    // The page heading travels with the content, so a drag reads as one page movement.
+    companions:[heading],
     canStart:e=>!journal.hidden&&app.dataset.recording!=='true'&&!GymJournal.writing()&&!document.querySelector('dialog[open]')&&!e.target.closest(LOCAL_GESTURES)&&!e.target.closest(NAV_BARS)&&!document.activeElement?.matches('input,textarea,select,[contenteditable]'),
     canHorizontal:dx=>Boolean(gestureOwner(dx<0?1:-1)),
     onHorizontal:delta=>{
