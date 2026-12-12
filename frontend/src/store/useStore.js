@@ -176,7 +176,7 @@ export const DEF = {
   // venue's own and never change; the basemap is stored sanitized (SVG) or as a data URL (image).
   gymMaps: {},
   // 小米健康（lib/easy-xiaomi.js）：设备、每天读数的来源标记（体脂秤等按天、手环日摘要按天）、
-  // 已从本机列表移除的设备，各按条目盖章同步；授权口令只留在本机，绝不进这份文档。
+  // 已从本机列表移除的设备，各按条目盖章同步；这里不保存任何口令或连接凭据。
   xiaomiDevices: {}, xiaomiReadings: {}, xiaomiDaily: {}, xiaomiUnbound: {}, xiaomiLastSync: null,
   // 轻量健康记录（lib/easy-health.js）：每天一条 { water, sleep, energy, protein, carb, fat, steps, _ts }，
   // 清空一天写成带章的墓碑（{ gone: true, _ts }），按天逐条盖章同步；身体目标是普通设置。

@@ -1,23 +1,21 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { confirmSheet } from '../sheets.jsx'
 import { applyXiaomiPayload, restoreXiaomiDevice, unbindXiaomiDevice, xiaomiSummary } from '../lib/easy-xiaomi.js'
-import { HEALTH_WINDOW_DAYS, parseHealthFile, readConnection, readHealth, writeConnection } from '../lib/easy-xiaomi-client.js'
+import { parseHealthFile } from '../lib/easy-xiaomi-client.js'
 
-// 小米健康 —— 数据下的二级页：手环 / 体脂秤读到的数据、它们的来源，以及怎么连上。
+// 小米健康 —— 数据下的二级页：手环 / 体脂秤读到的数据、它们的来源，以及设备列表。
 //
-// 读数本身在状态里（lib/easy-xiaomi.js 落库、随账户同步），这里只负责看与取：
-// 「立即同步」走原 Easy Pro 的只读 RPC health_read；「导入 JSON」把一份 health_read 的返回落库。
-// 没有读到数据就是没有读到 —— 页面不会用任何假数据假装设备已经连上。
-// 口令与连接地址只留在这台设备上（localStorage），不进同步文档。
+// 读数本身在状态里（lib/easy-xiaomi.js 落库、随账户同步），这里只负责看与导入：
+// 「导入 JSON」把一份健康数据落库。账户读取随第四代的 Supabase 账户体系接入，
+// 在那之前页面不做任何网络请求，也没有「健康口令」这种东西 —— 没有读到数据就是没有读到，
+// 页面不会用任何假数据假装设备已经连上。
 
-const SOURCE_LABEL = { xiaomi_scale: '小米体脂秤', xiaomi_band: '小米手环' }
-const KIND_LABEL = { scale: '体脂秤', band: '手环' }
+const SOURCE_LABEL = { xiaomi_scale: '小米体脂秤', xiaomi_band: '小米手环', mi_fitness_cloud: '小米运动健康' }
+const KIND_LABEL = { scale: '体脂秤', band: '手环', cloud: '云端同步' }
 const PRECISION_LABEL = { minute: '分钟', date: '仅日期', second: '秒' }
 const PAGE = 10
-// 打开页面时，距离上次读取超过这么久才自动读一次。
-const AUTO_AFTER = 6 * 3600000
 
 const pad = n => String(n).padStart(2, '0')
 const cnDate = iso => { const d = new Date(String(iso) + 'T12:00:00'); return `${d.getMonth() + 1}月${d.getDate()}日` }
@@ -49,61 +47,23 @@ export default function EasyXiaomi() {
   const update = useStore(s => s.update)
   const sum = useMemo(() => xiaomiSummary(S), [S])
   const unit = S.unit === 'lb' ? 'lb' : 'kg'
-  const [conn, setConn] = useState(readConnection)
-  const [busy, setBusy] = useState(false)
   const [result, setResult] = useState(null)
   const [showAll, setShowAll] = useState(false)
   const fileRef = useRef(null)
-  const started = useRef(false)
-  // 每次「取数据」都换一个号：后到的旧回应不覆盖更新的结果（数据照常落库，只是不抢话）。
-  const seq = useRef(0)
 
-  const hasPassword = conn.password.length > 0
   const apply = payload => {
     let out = null
     update(s => { out = applyXiaomiPayload(s, payload) })
     return out
   }
 
-  const sync = async () => {
-    if (busy) return
-    const mine = (seq.current += 1)
-    setBusy(true)
-    const out = await readHealth({ url: conn.url, key: conn.key, password: conn.password })
-    setBusy(false)
-    if (out.ok) {
-      const applied = apply(out.payload)
-      if (mine === seq.current) setResult({ ok: true, via: 'sync', text: '读取成功：' + describe(applied) })
-    } else if (mine === seq.current) {
-      setResult({ ok: false, via: 'sync', text: out.error })
-    }
-  }
-
-  // 打开页面时补一次：口令在、且距离上次读取已经超过 AUTO_AFTER（或从没读过）。
-  useEffect(() => {
-    if (started.current) return
-    started.current = true
-    if (!hasPassword || (typeof navigator !== 'undefined' && navigator.onLine === false)) return
-    const last = sum.lastSyncAt ? Date.parse(sum.lastSyncAt) : 0
-    if (Number.isFinite(last) && Date.now() - last < AUTO_AFTER) return
-    sync()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  const setField = (k, v) => setConn(prev => {
-    const next = { ...prev, [k]: v }
-    writeConnection(next)
-    return next
-  })
-
   const onImport = file => {
     if (!file) return
     const rd = new FileReader()
     rd.onload = () => {
       const parsed = parseHealthFile(String(rd.result || ''))
-      if (!parsed.ok) { seq.current += 1; setResult({ ok: false, via: 'import', text: parsed.error }); return }
-      seq.current += 1
-      setResult({ ok: true, via: 'import', text: '已导入：' + describe(apply(parsed.payload)) })
+      if (!parsed.ok) { setResult({ ok: false, text: parsed.error }); return }
+      setResult({ ok: true, text: '已导入：' + describe(apply(parsed.payload)) })
     }
     rd.readAsText(file)
   }
@@ -115,16 +75,12 @@ export default function EasyXiaomi() {
     onConfirm: () => update(s => { unbindXiaomiDevice(s, d.id) }),
   })
 
-  // 状态只说真话：没有读到就是没有读到；最后一次是导入就说导入，是读取就说读取。
+  // 状态只说真话：没有读到就是没有读到。
   const status = result && !result.ok
-    ? { tone: 'warn', label: result.via === 'import' ? '导入失败' : '读取失败' }
-    : result?.ok
-      ? { tone: 'done', label: result.via === 'import' ? '已导入' : '已读取' }
-      : sum.readings.length
-        ? { tone: 'done', label: hasPassword ? '已读取' : '已导入' }
-        : hasPassword
-          ? { tone: undefined, label: '尚未读取' }
-          : { tone: 'warn', label: '未连接' }
+    ? { tone: 'warn', label: '导入失败' }
+    : result?.ok || sum.readings.length
+      ? { tone: 'done', label: '已导入' }
+      : { tone: 'warn', label: '未连接' }
   const summary = sum.readings.length
     ? `${sum.devices.length} 台设备 · ${sum.readings.length} 天读数${sum.lastSyncAt ? ' · 上次同步 ' + when(sum.lastSyncAt) : ''}`
     : '还没有读到任何设备数据'
@@ -138,41 +94,16 @@ export default function EasyXiaomi() {
         <p className="ep-page-summary">{summary}</p>
       </header>
 
-      <section className="ep-card" aria-label="连接">
+      <section className="ep-card" aria-label="数据来源">
         <p className="ep-xm-status">
           <span className="ep-badge" data-tone={status.tone}>{status.label}</span>
-          <span>{hasPassword ? '已在这台设备上保存健康口令' : '还没有健康口令'}</span>
+          <span>账户读取尚未接入本分支</span>
         </p>
         <div className="ep-actions">
-          <button type="button" className="ep-btn ep-btn-primary" onClick={sync} disabled={busy || !hasPassword}>
-            {busy ? '正在读取…' : '立即同步'}
-          </button>
-          <button type="button" className="ep-btn" onClick={() => fileRef.current?.click()} disabled={busy}>导入 JSON 文件</button>
+          <button type="button" className="ep-btn ep-btn-primary" onClick={() => fileRef.current?.click()}>导入 JSON 文件</button>
         </div>
         {result && <p className="ep-xm-result" role="status" data-tone={result.ok ? undefined : 'warn'}>{result.text}</p>}
-        {!hasPassword && !sum.readings.length && (
-          <p className="ep-note">在下面的「连接设置」里填入健康口令后即可读取；也可以直接导入一份 health_read 的 JSON。</p>
-        )}
-        <details className="ep-fold">
-          <summary>连接设置</summary>
-          <label className="ep-field">
-            Supabase 地址
-            <input className="ep-input" type="url" inputMode="url" autoComplete="off" value={conn.url} onChange={e => setField('url', e.target.value)} />
-          </label>
-          <label className="ep-field">
-            Publishable key
-            <input className="ep-input" type="text" autoComplete="off" spellCheck={false} value={conn.key} onChange={e => setField('key', e.target.value)} />
-          </label>
-          <label className="ep-field">
-            健康口令（至少 24 位）
-            <input className="ep-input" type="password" autoComplete="off" value={conn.password} onChange={e => setField('password', e.target.value)} />
-          </label>
-          <p className="ep-note" style={{ marginTop: 0 }}>
-            口令与地址只保存在这台设备上，不会上传，也不会进入同步数据。
-            {hasPassword && <button type="button" className="ep-link" onClick={() => setField('password', '')}>清除口令</button>}
-          </p>
-        </details>
-        <p className="ep-note">读取最近 {HEALTH_WINDOW_DAYS} 天；打开页面时距离上次读取超过 6 小时会自动读一次。设备绑定与解绑由服务端决定，这里只能读到已授权的数据。</p>
+        <p className="ep-note">设备数据由登录账户读取，随第四代的账户体系一起接入；在此之前可以导入一份健康数据 JSON 查看。设备绑定与解绑由服务端决定。</p>
       </section>
 
       <section className="ep-card" aria-label="设备">
@@ -248,7 +179,7 @@ export default function EasyXiaomi() {
             })}
           </ul>
         ) : (
-          <p className="ep-note" style={{ marginTop: 0 }}>读取或导入之后，这里会按天列出体重、体脂与其它测量值，并标明来源。</p>
+          <p className="ep-note" style={{ marginTop: 0 }}>导入之后，这里会按天列出体重、体脂与其它测量值，并标明来源。</p>
         )}
         {sum.readings.length > PAGE && (
           <div className="ep-row-actions" style={{ paddingTop: 10 }}>

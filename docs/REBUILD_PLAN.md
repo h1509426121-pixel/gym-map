@@ -382,6 +382,12 @@ Easy Pro 需要：
 - 测试：`easy-xiaomi` 22、`easy-xiaomi-client` 8、`sync-merge` 86、store 60 个文件 430 个用例、App 6 个文件 17 个用例全部通过；`npm run build` 通过。
 - 已知缺口（下一刀）：冲突双方版本与回收站恢复生成新 ID；迁移剩余部分（身体指标、计划、计时 / 单侧规则）；Supabase 账户与同步；计划 / 动作库 / 历史 / 身体数据 / 设置页统一。
 
+#### 小米健康口令清理（本次）
+- 删除 `views/EasyXiaomi.jsx` 的口令输入框、连接设置（地址 / key / 口令）、「立即同步」与自动同步；`lib/easy-xiaomi-client.js` 只保留 `parseHealthFile`，不再有 `MIN_PASSWORD`、`p_health_password` 与本机连接存储。
+- 原因：小米官方没有「健康口令」，那只是旧 Easy Pro 自加的一层访问口令；服务端 `health_read` 已退役，账户读取走 `easy_v2_health_read`（随第四代 Supabase 账户体系接入）。
+- 来源口径补上真实采集端写入的 `mi_fitness_cloud`（此前只认 `xiaomi_scale` / `xiaomi_band`，真实数据会被整条丢弃）。
+- 页面如实说明「账户读取尚未接入本分支」，不放假数据、不发任何网络请求。
+
 ### 阶段三：第八刀 — 冲突双方版本与回收站（已提交）
 - 新增：`lib/easy-recover.js`（10 个用例）、`views/EasyRecover.jsx`（数据 →「回收站与冲突版本」，`/recover`）。
 - 回收站（`S.trash`）：一次改动从训练 / 计划里拿掉的记录原样留一份（`stampTrash`，store 的 update 每次都跑；合并、导入备份、登录时对方副本里没有的记录同样进回收站），跨设备按 `of:key` 盖章合并，最多留最近 50 条。删除确认的文案改为「移入回收站，可以随时恢复」。
