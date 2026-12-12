@@ -162,6 +162,15 @@ export const LEGACY_MOVE_EXIDS = {
  "器械举腿": [
   "5107"
  ],
+ "平板支撑": [
+  "0463"
+ ],
+ "死虫式": [
+  "0276"
+ ],
+ "鸟狗式": [
+  "1241"
+ ],
  "machine-chest-press": [
   "10671"
  ],
@@ -310,6 +319,15 @@ export const LEGACY_MOVE_EXIDS = {
  ],
  "machine-leg-raise": [
   "5107"
+ ],
+ "plank": [
+  "0463"
+ ],
+ "dead-bug": [
+  "0276"
+ ],
+ "bird-dog": [
+  "1241"
  ]
 }
 
