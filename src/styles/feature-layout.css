@@ -47,8 +47,8 @@
 .ep-delight-layer{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:30;contain:strict}
 .ep-delight-ring{position:absolute;pointer-events:none;will-change:transform,opacity;width:20px;height:20px;border:1.5px solid var(--color-success);border-radius:50%}
 .ep-delight-layer[data-kind=record] .ep-delight-ring{border-color:#b58a36}
-.easy-pref-row.ep-delight-pref{grid-template-columns:minmax(0,1fr) auto;min-height:var(--ep-tap)}
-.ep-delight-pref label{display:flex;align-items:center;min-height:var(--ep-tap);cursor:pointer}
+/* Switch rows share one explicit component class (.ep-switch-row in shared-components.css);
+   a per-row exception here is how the two preference rows came to differ in height. */
 @media(prefers-reduced-motion:reduce){.ep-delight-layer{display:none!important}}
 
 /* Contextual map: muted points remain interactive; outlines are not occupancy indicators. */

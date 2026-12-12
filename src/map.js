@@ -394,7 +394,7 @@
     note.hidden=!switchReturn||kind==='current'||kind==='same';
     note.textContent=kind==='alternative'?'这是计划中的备选动作，原训练记录保留，重量按新动作独立填写。':kind==='unrelated'?'此器械不能直接替换当前动作，可返回后另选动作。':'';
     record.hidden=storage||Boolean(switchReturn&&kind==='unrelated');
-    record.textContent=kind==='current'?'返回训练':kind==='same'?'使用此器械':kind==='alternative'?'确认改练 '+move.name:'记录训练';
+    record.textContent=kind==='current'?'返回训练':kind==='same'?'使用此器械':kind==='alternative'?'确认改练 '+move.name:(move?.name?'记录「'+move.name+'」':'记录训练');
     record.setAttribute('aria-label',record.textContent);
     renderRecordContext(item,selectedMoveId);
   }
@@ -445,6 +445,14 @@
     return activeCategory?matches.filter(item=>matchesCategory(item,activeCategory)):matches;
   }
 
+  // 搜索词命中某个动作时记住它：选中器械后默认就是这个动作，而不是器械的默认动作，
+  // 否则搜「反向飞鸟」却会记成器械夹胸。
+  function matchedMoveId(item) {
+    const tokens = search.value.normalize('NFKC').toLowerCase().trim().split(/\s+/).filter(Boolean);
+    if (!tokens.length) return '';
+    const hit = (movesFor.get(item.id) || []).find(move => { const name = normalize(move.name); return tokens.every(token => name.includes(token)); });
+    return hit?.id ?? '';
+  }
   function appendResultItem(item) {
     const row = document.createElement('li');
     const button = document.createElement('button');
@@ -459,6 +467,13 @@
     name.textContent = GymCatalog.displayName(item);
     button.append(name);
     if(sameNameCount(item)>1)button.append(number);
+    const hitMove = matchedMoveId(item);
+    if (hitMove) {
+      button.dataset.moveId = hitMove;
+      const hint = document.createElement('small');
+      hint.textContent = '动作：' + ((movesFor.get(item.id) || []).find(move => move.id === hitMove)?.name ?? '');
+      button.append(hint);
+    }
     if(switchReturn){const kind=relation(item);if(kind==='alternative'||kind==='current'){const hint=document.createElement('small');hint.textContent=kind==='current'?'当前':'备选';button.append(hint);}}
     if (activeCategory && item.category !== activeCategory) {
       const related = document.createElement('small');
@@ -665,10 +680,10 @@
     if(switchContext)highlightSwitch(switchContext);else syncVisualStates();
   }
 
-  function locate(item) {
+  function locate(item, moveId = '') {
     hideSearchResults();setFilters(false);
     search.blur();
-    showItem(item);
+    showItem(item, 0, moveId);
     camera.focus(item.bounds);
     window.EasyViewport.focus(byId('details-title'),{scroll:false});
   }
@@ -710,7 +725,7 @@
   });
   searchResults.addEventListener('click', event => {
     const result = event.target.closest('.result');
-    if(result){const item=equipmentById.get(result.dataset.equipmentId);if(switchContext){activateEquipment(byId(item.id));}else locate(item);}
+    if(result){const item=equipmentById.get(result.dataset.equipmentId);if(switchContext){activateEquipment(byId(item.id));}else locate(item,result.dataset.moveId||'');}
   });
   categoryFilters.addEventListener('click', event => {
     const button = event.target.closest('button[data-category]');
