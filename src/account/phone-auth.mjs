@@ -52,7 +52,11 @@ export async function derivePhoneEmail(secret,phone,domain='phone.easypro.local'
   return 'p'+toHex(signature)+'@'+domain;
 }
 
-const registeredAlready=error=>/already\s+registered|already\s+exists/i.test(String(error?.message??''));
+const registeredAlready=error=>{
+  const text=String(error?.message??'');
+  const code=String(error?.error_code??'');
+  return /already\s+been\s+registered|already\s+registered|already\s+exists/i.test(text)||code==='email_exists';
+};
 
 export function createPhoneAuthHandler({deriveEmail,createUser,finalize}){
   if(typeof deriveEmail!=='function'||typeof createUser!=='function'||typeof finalize!=='function')
