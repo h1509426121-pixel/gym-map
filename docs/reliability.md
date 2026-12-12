@@ -90,3 +90,13 @@ See [Disaster recovery operations](disaster-recovery-runbook.md). This is a docu
 - **未改动**：schema 1、记录 ID、同步协议与冲突策略、账户与权限、计划与营养数据结构、任何生产数据库。
 - **验证**：`node build.mjs` 可复现；`node --test tests/*.test.mjs` 259 通过 / 0 失败；`bash ops/test-e2e.sh` 全部通过（mobile-smoke、scheme-c-ui、interaction-gestures、account-entry、account-register、account-e2e、conflict-review、nutrition-entry、update-cross-version、sync-scenarios、health-provenance、health SQL/写入、local-mode 审计、账户配置）。隔离浏览器复核：首启 CTA 一键建人并自动关闭弹窗、今日页组明细、无自动建议、器械详情诚实标签、计重方式回退、存储写满提示，均符合预期且无控制台错误。
 - **剩余阻塞**：器械数据仍需现场核实（49 个点位全部「示意位置，未实测」，48 个型号「待核」）；权威存储仍在 localStorage，IndexedDB 迁移属冻结的 Stage 2A；历史编辑仍会进入记录态；未标器械的记录仍不产生进步结论（既有测试契约）；旧共享口令同步链路仍在代码中，账户模式下走账户同步、本机模式不发请求；真机与生产 Supabase 配置仍待所有者处理。
+
+## 3.16.0 — 体检第二轮：纠错与补记回到原处、器械绑定提示、计划说明精简
+- **历史纠错不再把人留在记录态**：从历史进入编辑时记住来源页；保存或取消后自动回到历史页并给出确认（`src/journal.js` `editOrigin` / `returnToPane`）。手动切换页面或改选动作会放弃该返回，避免误跳。
+- **补记退出回到历史**：从历史点「记录」进入补记后，「退出补记」回到历史页（原先落到今日训练）。
+- **器械绑定提示**：动作有候选器械但未绑定时，入口文案改为「选择器械 · 未标器械不计入进步」，并同步 aria-label；选择器械后仍显示器械编号。
+- **计划说明精简**：说明由 4 段减为 2 段、规则由 8 条减为 5 条，保留安全提示（`src/plans.js`）。
+- **触控目标**：`.journal-log-actions button` 与 `.measure-mode-switch button` 由 40px 提升到 44px。
+- **未改动**：schema 1、记录 ID、同步与冲突策略、账户与权限、进步统计规则（未标器械不产生进步结论的既有契约）、任何生产数据库。
+- **验证**：`node build.mjs` 可复现；`node --test tests/*.test.mjs` 259 通过；`bash ops/test-e2e.sh` 全部通过。隔离浏览器复核：历史编辑保存后回到「训练历史」并提示「这一组已改好」、补记退出回到历史、器械提示文案正确、计划说明渲染为 2 段 + 5 条规则，无控制台错误。
+- **剩余阻塞**：同 3.15.0（器械数据待现场核实；权威存储仍在 localStorage，IndexedDB 属冻结 Stage 2A；旧共享口令链路仍在代码中；真机与生产配置待所有者）。共享口令链路经复核在当前三种阶段（local / locked / account）下均不可达（`performSync` 在 local 与 locked 直接返回，account 走账户同步），属死代码，可在确认服务端共享房间下线后一并删除。
