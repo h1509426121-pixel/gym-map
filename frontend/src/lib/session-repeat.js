@@ -18,6 +18,13 @@ import { weightIncrement, defaultIncrement } from './progression.js'
 const sourceEntries = w => (Array.isArray(w?.entries) ? w.entries : []).filter(entry => entry?.sets?.length)
 
 /**
+ * The parts of a saved session that "repeat" copies. A weigh-in confirmation is asynchronous:
+ * if another tab/account sync edits these meanwhile, the sheet must not seed a new draft from a
+ * stale snapshot. Notes, PR badges, media and sync stamps are deliberately not part of the key.
+ */
+export const repeatSourceSignature = w => JSON.stringify([w?.d, w?.start, w?.name, w?.entries])
+
+/**
  * @returns {{ entries: object[], skipped: number }} the new session's entries (every row
  *   unchecked), and how many exercises were left out because they no longer exist (a deleted
  *   custom exercise).

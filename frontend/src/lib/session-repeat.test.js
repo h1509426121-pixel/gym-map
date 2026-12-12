@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { repeatSessionEntries } from './session-repeat.js'
+import { repeatSessionEntries, repeatSourceSignature } from './session-repeat.js'
 import { makeSideSet, toggleSide, isWarmupRow, isSideSet } from './workout-model.js'
 
 const row = (patch = {}) => ({ w: 40, r: 8, done: true, ...patch })
@@ -7,6 +7,17 @@ const entry = (id, target, sets, extra = {}) => ({ id, target, sets, ...extra })
 const exists = () => true
 const state = (over = {}) => ({ unit: 'kg', workouts: [], exWeights: {}, routines: [], ...over })
 const work = e => e.sets.filter(s => !isWarmupRow(s))
+
+describe('repeatSourceSignature', () => {
+  const w = { id: 'w1', d: '2026-12-11', start: 123, name: 'Legs', note: 'old', _ts: 1, entries: [entry('squat', {}, [row()])] }
+
+  it('ignores note, sync stamps and PR badges but detects changes to the copied session', () => {
+    expect(repeatSourceSignature({ ...w, note: 'new', _ts: 999, prs: ['squat'] })).toBe(repeatSourceSignature(w))
+    expect(repeatSourceSignature({ ...w, name: 'Legs again' })).not.toBe(repeatSourceSignature(w))
+    expect(repeatSourceSignature({ ...w, d: '2026-12-10' })).not.toBe(repeatSourceSignature(w))
+    expect(repeatSourceSignature({ ...w, entries: [entry('squat', {}, [row({ w: 62.5 })])] })).not.toBe(repeatSourceSignature(w))
+  })
+})
 
 describe('repeatSessionEntries (#58)', () => {
   it('seeds the rows from this workout, not from a later one of the same exercise', () => {

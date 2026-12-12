@@ -108,7 +108,7 @@ import { saveSessionAsRoutine, routineFromSession, routineAdditions, addToRoutin
 import { shareRoutineSheet } from './components/RoutineShare.jsx'
 import { youtubeSearchUrl } from './lib/youtube.js'
 import { openExternal } from './components/CustomMedia.jsx'
-import { repeatSessionEntries } from './lib/session-repeat.js'
+import { repeatSessionEntries, repeatSourceSignature } from './lib/session-repeat.js'
 import { swapActiveExercise } from './lib/active-exercise-swap.js'
 import WarmupConfig from './components/WarmupConfig.jsx'
 import { warmupModeOf, ownRowsOf } from './lib/warmup-ramp.js'
@@ -4189,11 +4189,23 @@ export function beginWorkout(routineIds, bw, { id = null, start = null, lead = n
 // way starting any workout does.
 export function repeatWorkout(w, close) {
   const st = S()
+  const account = useStore.getState().user?.id ?? null
+  const day = todayISO()
+  // The note can be flushed just before this opens; only fields that define the session to repeat
+  // must stay unchanged while the weigh-in sheet is open.
+  const sourceSignature = repeatSourceSignature(w)
   if (st.active) { toast(t('Finish the current workout first.')); return }
   const { entries, skipped } = repeatSessionEntries(st, w)
   if (!entries.length) { toast(t('Nothing to repeat. Its exercises no longer exist.')); return }
   const go = bw => {
-    if (S().active) { toast(t('Finish the current workout first.')); return }
+    const current = S()
+    // A weigh-in sheet can stay open through sign-out / account switch and a sync that removes or
+    // edits the source. Never write the copied draft into another profile or from a stale record.
+    if ((useStore.getState().user?.id ?? null) !== account || todayISO() !== day) { toast(t('It changed in the meantime. Open it again.')); return false }
+    if (current.active) { toast(t('Finish the current workout first.')); return false }
+    const source = (current.workouts || []).find(x => sameWorkout(x, w))
+    const currentSignature = source && repeatSourceSignature(source)
+    if (!source || currentSignature !== sourceSignature) { toast(t('It changed in the meantime. Open it again.')); return false }
     update(s => {
       s.active = {
         id: uid(), d: todayISO(), start: Date.now(), routineIds: [],
@@ -4205,8 +4217,9 @@ export function repeatWorkout(w, close) {
     if (close) closeThenNav(close, '/workout'); else navToWorkout()
     autoGymHere()
     if (skipped) toast(tn('{0} exercise no longer exists and was left out.', '{0} exercises no longer exist and were left out.', skipped))
+    return true
   }
-  if (st.weighIn === false) { go(null); return }
+  if (st.weighIn === false || !isOn(st, 'body')) { go(null); return }
   if (close) close()
   bwSheet({ required: true, onDone: go })
 }

@@ -3,9 +3,10 @@ import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { daySessionsStatus, nextSessionIds } from '../lib/day-sessions.js'
 import { buildCombinedEntries, deriveSessionName } from '../lib/session-merge.js'
+import { recentTraining } from '../lib/easy-summary.js'
 import { startOrPreview, startPickerSheet } from '../components/StartSheets.jsx'
 import EasySettingsLink from '../components/EasySettingsLink.jsx'
-import { startFlow, starterPlanSheet, workoutDetailSheet } from '../sheets.jsx'
+import { startFlow, starterPlanSheet, workoutDetailSheet, repeatWorkout } from '../sheets.jsx'
 import { exOr } from '../lib/exercises.js'
 import { exerciseNameClass, exerciseNameFor } from '../lib/i18n.js'
 import { setLabel } from '../lib/history.js'
@@ -46,6 +47,7 @@ export default function EasyTraining() {
   // A saved workout being edited also holds S.active; it is not a session in progress.
   const running = !!S.active && !S.active.editingWorkoutId && !S.active.backfill
   const preview = useMemo(() => (nextIds ? buildCombinedEntries(S, nextIds) : null), [S, nextIds])
+  const recent = useMemo(() => recentTraining(S, 3), [S])
   const speedUnit = speedUnitOf(S)
   const pending = sessions.filter(s => !s.done)
   const hasRoutines = (S.routines || []).length > 0
@@ -117,6 +119,32 @@ export default function EasyTraining() {
         </div>
         <p className="ep-note">训练结束后记录会保存到本机，并出现在「数据」的训练历史里。</p>
       </section>
+
+      {recent.length > 0 && !running && (
+        <section className="ep-card" aria-label="最近训练">
+          <h2 className="ep-card-title">最近训练</h2>
+          <ul className="ep-list-reset">
+            {recent.map(w => {
+              const workSets = (w.entries || []).reduce((n, e) => n + (e.sets || []).filter(s => s.done).length, 0)
+              return (
+                <li key={w.id || `${w.d}:${w.start}`} className="ep-recent-workout">
+                  <button type="button" className="ep-row ep-recent-main" onClick={() => workoutDetailSheet(w)}>
+                    <span className="ep-row-label ep-stack">
+                      <span>{w.name || '自由训练'}</span>
+                      <span className="ep-row-sub">{cnDate(w.d)} · {(w.entries || []).length} 个动作 · {workSets} 组</span>
+                    </span>
+                    <span className="ep-row-value">详情</span>
+                  </button>
+                  <div className="ep-recent-actions">
+                    <button type="button" className="ep-btn ep-btn-primary" onClick={() => repeatWorkout(w)}>再练一次</button>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+          <p className="ep-note">「再练一次」会复制上次的动作和重量作为新草稿；完成组需要重新勾选，原记录不会改动。</p>
+        </section>
+      )}
 
       {!hasRoutines && (
         <section className="ep-card" aria-label="训练计划">

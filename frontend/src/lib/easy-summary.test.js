@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { recentLifts, recentWorkouts, trainingOverview, workoutsNewestFirst, weekStartISO } from './easy-summary.js'
+import { recentLifts, recentTraining, recentWorkouts, trainingOverview, workoutsNewestFirst, weekStartISO } from './easy-summary.js'
 
 // 2026-12-12 is a Saturday; with the default Monday start the week begins on 2026-12-07.
 const TODAY = '2026-12-12'
@@ -75,6 +75,30 @@ describe('trainingOverview', () => {
     expect(trainingOverview({ workouts: [] }, TODAY)).toEqual({
       total: 0, weekSessions: 0, monthSessions: 0, monthVolume: 0, lastDate: null, lastName: null,
     })
+  })
+})
+
+describe('recentTraining', () => {
+  it('keeps the full source records for repeat, newest first', () => {
+    const rows = recentTraining(S, 2)
+    expect(rows.map(w => w.id)).toEqual(['today', 'today-early'])
+    expect(rows[0].entries).toBe(S.workouts.find(w => w.id === 'today').entries)
+  })
+
+  it('skips records without a completed set instead of offering an empty repeat', () => {
+    const empty = workout('empty', '2026-12-13', '空记录', [entry(BENCH, [{ w: 60, r: 8, done: false }])])
+    const warmupOnly = workout('warm', '2026-12-11', '只有热身', [entry(BENCH, [{ w: 20, r: 10, done: true, phase: 'warmup' }])])
+    const rows = recentTraining({ workouts: [empty, ...S.workouts, warmupOnly] }, 8)
+    // 热身也是真实完成的组，可以复制；完全未完成的空训练被排除。
+    expect(rows[0].id).toBe('today')
+    expect(rows.map(w => w.id)).toContain('warm')
+    expect(rows.map(w => w.id)).not.toContain('empty')
+  })
+
+  it('honours zero and negative limits without mutating the log', () => {
+    expect(recentTraining(S, 0)).toEqual([])
+    expect(recentTraining(S, -1)).toEqual([])
+    expect(S.workouts.map(w => w.id)).toEqual(['old', 'month', 'week', 'today', 'today-early'])
   })
 })
 

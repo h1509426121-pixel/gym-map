@@ -48,6 +48,16 @@ export function trainingOverview(S, today = todayISO()) {
   }
 }
 
+/**
+ * 训练首页的「最近训练」：只取确实记下过完成组的记录，未开始的空训练不占用快速再练入口。
+ * 返回原始记录，调用方可以直接把它交给 repeatWorkout；排序与历史页一致，且不改原数组。
+ */
+export function recentTraining(S, limit = 3) {
+  return workoutsNewestFirst(S)
+    .filter(w => Array.isArray(w.entries) && w.entries.some(e => Array.isArray(e?.sets) && e.sets.some(s => s?.done)))
+    .slice(0, Math.max(0, limit))
+}
+
 /** 最近 n 次训练，供历史列表直接渲染。 */
 export function recentWorkouts(S, limit = 8) {
   return workoutsNewestFirst(S).slice(0, limit).map(w => ({

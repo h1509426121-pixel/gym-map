@@ -138,6 +138,11 @@
 .ep-row-sub { color: var(--ep-ink-2); font-size: 13px; line-height: 18px; }
 .ep-row-actions { display: flex; gap: 8px; padding: 0 2px 10px; }
 .ep-row-actions .ep-btn { flex: 1; }
+.ep-recent-workout { border-bottom: 1px solid var(--ep-sep); padding: 4px 0 10px; }
+.ep-list-reset .ep-recent-workout:last-child { border-bottom: 0; padding-bottom: 0; }
+.ep-recent-main { border-bottom: 0; }
+.ep-recent-actions { display: flex; gap: 8px; padding: 0 2px; }
+.ep-recent-actions .ep-btn { flex: 1; }
 
 .ep-badge {
   display: inline-block; padding: 2px 8px; border-radius: 999px;

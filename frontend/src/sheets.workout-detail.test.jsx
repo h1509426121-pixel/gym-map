@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRoot } from 'react-dom/client'
 import { DEF, useStore } from './store/useStore.js'
 import { useUI } from './store/useUI.js'
-import { workoutDetailSheet } from './sheets.jsx'
+import { repeatWorkout, workoutDetailSheet } from './sheets.jsx'
 import { EXDB } from './lib/exercises-data.js'
 import { workoutOption } from './lib/workout-options.test-util.js'
 
@@ -197,6 +197,43 @@ describe('export as .fit', () => {
     const option = workoutOption(host, 'Export as .fit file')
     await act(async () => { option.click() })
     expect(toast).toHaveBeenCalledWith('Could not create the file')
+  })
+})
+
+describe('repeat today: confirmation cannot cross a changed record or account', () => {
+  const source = () => workout([{ id: lifts[0], target: { mode: 'reps' }, sets: [done(60, 5)] }])
+
+  it('starts from an unchanged record and skips weigh-in when the body module is off', () => {
+    const w = source()
+    useStore.setState(s => ({ S: { ...s.S, workouts: [w], weighIn: false }, user: null }))
+    repeatWorkout(w)
+    expect(useStore.getState().S.active).toMatchObject({ d: expect.any(String), name: 'Push' })
+    expect(useStore.getState().S.active.entries[0].sets.every(s => !s.done)).toBe(true)
+    expect(useUI.getState().sheets).toHaveLength(0)
+  })
+
+  it('refuses to start when the source workout changed while the weigh-in sheet was open', () => {
+    const w = source()
+    useStore.setState(s => ({ S: { ...s.S, workouts: [w], weighIn: true }, user: { id: 'u1' } }))
+    repeatWorkout(w)
+    const sheet = useUI.getState().sheets.at(-1)
+    expect(sheet).toBeTruthy()
+    useStore.setState(s => ({ S: { ...s.S, workouts: [{ ...w, entries: [{ ...w.entries[0], sets: [done(62.5, 5)] }] }] } }))
+    const host = mountTopSheet()
+    act(() => { button(host, 'Save & start workout').click() })
+    expect(useStore.getState().S.active).toBeNull()
+    expect(toast).toHaveBeenCalledWith('It changed in the meantime. Open it again.')
+  })
+
+  it('refuses to write the draft after the signed-in account changes', () => {
+    const w = source()
+    useStore.setState(s => ({ S: { ...s.S, workouts: [w], weighIn: true }, user: { id: 'u1' } }))
+    repeatWorkout(w)
+    useStore.setState({ user: { id: 'u2' } })
+    const host = mountTopSheet()
+    act(() => { button(host, 'Save & start workout').click() })
+    expect(useStore.getState().S.active).toBeNull()
+    expect(toast).toHaveBeenCalledWith('It changed in the meantime. Open it again.')
   })
 })
 
