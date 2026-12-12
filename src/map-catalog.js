@@ -116,7 +116,7 @@
 
   function labelSvg(group, record) {
     const { code, displayCode, name, nameStatus } = record;
-    const status = nameStatus === '待核' ? '，名称待核' : '';
+    const status = nameStatus === '待核' ? '，名称未核实' : '';
     const label = `${code} ${name}${status}`;
     group.setAttribute('aria-label', label);
     for (const child of group.children) {

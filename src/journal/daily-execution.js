@@ -57,7 +57,7 @@
       const extras=[...dayGroups()].filter(([id])=>!plannedIds.has(aliases.get(id)??id));
       const appendExtras=list=>{for(const [id,group] of extras){
         const row=node('div','plan-move-row'),btn=rowButton('', 'resumeMove',id),goal=activeGoal(id),complete=Boolean(goal&&goal.done>=goal.target);row.dataset.complete=String(complete);
-        btn.classList.add('plan-move-tile');btn.setAttribute('aria-pressed',String(id===movementId));const label=node('span','plan-move-label');label.append(node('strong',null,movementName(group.sample)));if(plannedMoves.length)label.append(node('small',null,'额外训练'));btn.append(label,node('span','plan-move-count',goal?`${goal.actual}/${goal.target}`:`${group.sets.length} 组`));const mark=node('span','ep-completion-slot');mark.setAttribute('aria-hidden','true');if(complete)mark.append(window.EasyIcons.node('check','detail'));btn.append(mark);row.append(btn);
+        btn.classList.add('plan-move-tile');btn.setAttribute('aria-pressed',String(id===movementId));const label=node('span','plan-move-label');label.append(node('strong',null,movementName(group.sample)));if(plannedMoves.length)label.append(node('small',null,'额外训练'));const logged=group.sets.map(s=>setText(s));if(logged.length)label.append(node('small','plan-move-sets',logged.slice(0,8).join(' · ')+(logged.length>8?' · …':'')));btn.append(label,node('span','plan-move-count',goal?`${goal.actual}/${goal.target}`:`${group.sets.length} 组`));const mark=node('span','ep-completion-slot');mark.setAttribute('aria-hidden','true');if(complete)mark.append(window.EasyIcons.node('check','detail'));btn.append(mark);row.append(btn);
         list.append(row);
       }};
       if (plannedMoves.length) {
@@ -86,6 +86,8 @@
           const check=complete?window.EasyIcons.node('check','detail'):null;
           const label=node('span','plan-move-label');let target=GymPlans.formatTarget(x.move);if(x.planned!==null)target=target.replace(/^\d+\s*组\s*[×xX·]?\s*/,'');if(x.move.altId)target=target.replace(/（可改[^（）]+）|\(可改[^()]+\)/g,'').trim();label.append(node('strong',null,x.move.name));if(target)label.append(node('small',null,target));
           const point=planPointFor(x.move.id,x.move.pointId,journalDate,{fallbackFirst:true});
+          // Today's actual sets stay visible on the day view, so a finished session can be read without entering a mode.
+          const logged=todaySets().filter(s=>canonicalExercise(s.movementId)===canonicalExercise(x.move.id)).map(s=>setText(s));if(logged.length)label.append(node('small','plan-move-sets',logged.slice(0,8).join(' · ')+(logged.length>8?' · …':'')));
           
           btn.append(label,node('span','plan-move-count',x.planned!==null?x.actual+'/'+x.planned:x.actual+' 组'));const mark=node('span','ep-completion-slot');mark.setAttribute('aria-hidden','true');if(check)mark.append(check);btn.append(mark);
           if(complete){btn.setAttribute('aria-label',x.move.name+'，记录组数达到参考目标，'+x.actual+'组');}
@@ -150,40 +152,36 @@
       controls['open-picker'].disabled = !writable;
       renderPlanBanner();
       renderDaySports();
-      // 账户数据还在确认时（离线启动、首次登录、同步未完成），读到的训练数据是空的：
-      // 这时不能说「请先添加训练人」，否则用户会以为历史被清空。
+      // 身份确认期间（冷启动、切换账户、离线无法验证）读不到档案 ≠ 没有训练人：
+      // 这时不能显示真实空状态，也不能让人以为历史被清空。
       const scope=window.EasyAccountScope;
-      const verifying=Boolean(scope?.enabled&&scope?.locked);
-      controls['empty-log'].hidden = writable;
-      controls['empty-log'].textContent = !storageReadable
-        ? '本机数据读取失败，已暂停记录，请检查备份与诊断。'
-        : verifying
-          ? '正在确认账户数据，记录暂时不可用；历史记录没有被清除。如果长时间没有恢复，请检查网络后重试。'
-          : '请先添加训练人。';
-      // 锁定时给一个安全的重试入口：此时没有可写内容，重新加载只会重新确认账户。
-      let retry=controls['empty-retry'];
-      if(verifying&&!writable&&storageReadable){
-        if(!retry){
-          retry=document.createElement('button');
-          retry.type='button';retry.className='journal-quiet';retry.textContent='重试';
-          retry.addEventListener('click',()=>location.reload());
-          controls['empty-log'].insertAdjacentElement('afterend',retry);
-          controls['empty-retry']=retry;
+      const verifying=accountPending();
+      const unverified=scope?.boot==='unverified';
+      const emptyLog=controls['empty-log'];emptyLog.hidden = writable;
+      if(!writable){
+        emptyLog.replaceChildren();
+        if(!storageReadable){
+          emptyLog.append(node('span',null,'本机训练记录读不出来，记录已暂停。先到设置里导出备份，再看系统诊断。'));
+        }else if(verifying){
+          emptyLog.append(node('span',null,unverified?'暂时无法确认账户数据，历史记录仍保存在这台设备上。':'正在确认账户数据，记录暂时不可用；历史记录没有被清除。'));
+          // 确认失败（而不是还在进行中）时给一个安全的重试入口：此时没有可写内容。
+          if(unverified){
+            const retry=node('button','journal-quiet','重试');
+            retry.type='button';
+            retry.addEventListener('click',()=>location.reload());
+            emptyLog.append(retry);
+          }
+        }else{
+          // The first thing a new device can do is create a person; make that the primary action.
+          emptyLog.append(node('span',null,accountActive()?'这个账户还没有训练档案。':'请先添加训练人。'));
+          if(!accountActive()){
+            const create=node('button','journal-primary ep-first-person','创建训练人');
+            create.type='button';
+            create.addEventListener('click',()=>{if(isSaving())return;changeProfileForm('',true);renderProfileManager();feedback('',false,get('profile-feedback'));get('profile-manager').showModal();window.EasyViewport.focus(controls['profile-name']);});
+            emptyLog.append(create);
+          }
         }
-        retry.hidden=false;
-      }else if(retry)retry.hidden=true;
-      // 真的一个训练人都没有时，空态直接给入口：以前只有一行文字，用户得先找到头像菜单。
-      let add=controls['empty-add'];
-      if(!writable&&storageReadable&&!verifying&&!person()){
-        if(!add){
-          add=document.createElement('button');
-          add.type='button';add.className='journal-quiet';add.textContent='添加训练人';
-          add.addEventListener('click',()=>{const avatar=document.getElementById('easy-person-avatar');if(avatar)avatar.click();else document.getElementById('journal-manage-profiles')?.click();});
-          controls['empty-log'].insertAdjacentElement('afterend',add);
-          controls['empty-add']=add;
-        }
-        add.hidden=false;
-      }else if(add)add.hidden=true;
+      }
       controls.entry.hidden = !item || !writable;
       controls['set-form'].hidden = !item || !writable;
       updateDock();

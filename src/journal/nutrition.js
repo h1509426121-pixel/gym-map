@@ -255,13 +255,9 @@
         if(signature===reviewSignature)return;reviewSignature=signature;box.replaceChildren();
         const average=id=>{const v=recent.map(r=>r[id]).filter(safe);return {n:v.length,mean:v.length?v.reduce((s,x)=>s+x,0)/v.length:null};};
         for(const [id,label,unit] of [['sleep','睡眠均值','小时'],['energy','登记热量均值','kcal'],['protein','登记蛋白均值','g'],['steps','步数均值','步']]){const z=average(id);box.append(node('p','health-review-line',label+' · '+(z.n?fmt(z.mean)+' '+unit:'—')+'（'+z.n+'/14 天）'));}
-        const start=shiftDate(localDate(),-6),aerobicEntries=data.sports.filter(s=>s.profileId===active&&s.day>=start&&s.day<=localDate()&&['medium','high'].includes(s.intensity)&&safe(s.durationMinutes)&&/跑步|游泳|骑行|爬坡|羽毛球|网球|快走|有氧|椭圆|划船/.test(s.sportName));
-        const aerobic=aerobicEntries.reduce((s,x)=>s+x.durationMinutes*(x.intensity==='high'?2:1),0);
-        box.append(node('p','health-review-line','近7日中等强度等效有氧 · '+(aerobicEntries.length?fmt(aerobic)+' 分钟':'还没有符合条件的登记')+'；长期参考 150 分钟（高强度按2倍时长折算）'));
         const all=data.bodyStats.filter(x=>x.profileId===active&&x.day<=localDate()).sort((a,b)=>a.day.localeCompare(b.day));
         const weightMap=new Map(all.filter(x=>safe(x.weight)).map(x=>[x.day,x.weight]));
         const window=Array.from({length:28},(_,i)=>{const d=shiftDate(localDate(),i-27);return {day:d,value:weightMap.get(d)??null};});
-        const last=window.slice(-7).map(x=>x.value).filter(safe),before=window.slice(-14,-7).map(x=>x.value).filter(safe);
         const reviewStart=shiftDate(localDate(),-13),split=shiftDate(localDate(),-6);
         const waist=all.filter(x=>x.day>=reviewStart&&safe(x.waist));
         const waistOld=waist.filter(x=>x.day<split),waistNew=waist.filter(x=>x.day>=split);
@@ -278,18 +274,7 @@
         }
         const paired=[...comparable.values()].filter(g=>g.old!==null&&g.recent!==null),up=paired.filter(g=>g.recent>g.old).length,down=paired.filter(g=>g.recent<g.old).length;
         box.append(node('p','health-review-line','可比较力量表现 · '+(paired.length?paired.length+' 个同器械/次数组合，提高 '+up+'、持平 '+(paired.length-up-down)+'、下降 '+down:'数据不足')));
-        let advice='暂不调整策略：继续记录两周体重、饮食与睡眠。';
-        if(last.length>=4&&before.length>=4&&average('energy').n>=10&&average('sleep').n>=7){
-          const delta=last.reduce((s,x)=>s+x,0)/last.length-before.reduce((s,x)=>s+x,0)/before.length;
-          const sleep=average('sleep').mean;
-          advice='两段7日已记录体重均值差 '+(delta>=0?'+':'')+fmt(delta)+' kg。';
-          if(sleep<7)advice+='睡眠均值偏短，优先改善恢复，不急于加量或减少热量。';
-          else if(safe(waistDelta)&&waistDelta<0&&paired.length&&down===0&&profile()?.goal==='cut')advice+='腰围下降且可比较力量未下降，可考虑维持当前减脂策略。';
-          else if(paired.length&&down>up)advice+='部分同条件力量下降，先核对恢复和实际训练负荷。';
-          else advice+='结合腰围、同条件力量与恢复复核；数据不足时维持策略。';
-          advice+=' 不自动改变目标。';
-        }
-        box.append(node('p','health-advice',advice));
+        // Facts only. This product never generates training or diet advice from logged data.
         const trend=el('trend');trend.replaceChildren(node('h4',null,'体重 · 近28天（kg）'));
         const v=window.map(x=>x.value).filter(safe);
         if(v.length<2)trend.append(node('p','journal-history-meta',v.length?'再记录一次，即可查看趋势。':'记录实测体重后查看趋势。'));

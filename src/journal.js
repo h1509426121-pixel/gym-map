@@ -1047,7 +1047,12 @@
           if (diffOps.length) void syncNow();
           return true;
         } catch (error) {
-          if (!stale()) feedback(error instanceof JournalError ? error.message : '未能保存。请检查浏览器存储设置后重试。', true, errorTarget);
+          if (!stale()) {
+            // A full device store is recoverable only if the user knows what to do next.
+            const quota=error?.name==='QuotaExceededError'||error?.code===22||/quota/i.test(String(error?.message||''));
+            if(quota)window.dispatchEvent(new Event('easy-storage-warning'));
+            feedback(quota?'本机存储已满，这一组没有保存。先到设置里导出备份或清理回收站，再继续记录。':error instanceof JournalError ? error.message : '未能保存。请检查浏览器存储设置后重试。', true, errorTarget);
+          }
           return false;
         } finally {
           pendingCount--;
@@ -1818,6 +1823,7 @@
       const name = controls['profile-name'].value.trim();
       if (!name) return;
       const editId = profileEditId;
+      const firstPerson = !editId && !activeProfiles().length;
       const template = get('profile-template').value;
       const id = editId || newId();
       let ops=[];
@@ -1846,6 +1852,8 @@
       renderProfileManager();
       resetChoice();
       feedback(editId ? '档案已更新。' : '训练人已添加。', false, get('profile-feedback'));
+      // The very first person is the end of onboarding: return to the day view instead of leaving a dialog open.
+      if (firstPerson && get('profile-manager').open) { get('profile-manager').close(); render(); }
     });
     controls['movement-form'].addEventListener('submit', async event => {
       event.preventDefault();
@@ -2861,7 +2869,9 @@
         const mode=fixed??(Object.hasOwn(weightTypes,saved)?saved:null);
         const entries=personSets().filter(s=>s.day<=recordDay&&pointIdOf(s)===pointId&&(!id||s.movementId===id)&&(!mode||s.mode===mode));
         const last=entries.reduce((best,s)=>!best||s.day>=best.day?s:best,null);
-        return {personId:profileId,personName,modeConfirmed:Boolean(mode),mode:mode?weightTypes[mode]?.name:'计重方式待确认',last:last?dateLabel(last.day)+' · '+setText(last):'',lastValue:last?setText(last):''};
+        // An unconfigured machine still has an observed weighing method once the user has recorded there.
+        const observed=!mode&&last&&weightTypes[last.mode]?.name?weightTypes[last.mode].name+'（按上次记录）':'';
+        return {personId:profileId,personName,modeConfirmed:Boolean(mode||observed),mode:mode?weightTypes[mode]?.name:(observed||'计重方式待确认'),last:last?dateLabel(last.day)+' · '+setText(last):'',lastValue:last?setText(last):''};
       },
       diagnostic(){return {queue:queueCount(),sync:syncState,lastSyncSuccess:lastSyncSuccess||null,failures:syncFailures,records:{profiles:data.profiles.length,sets:data.sets.length,sports:data.sports.length,bodyStats:data.bodyStats.length},schema:1};},
       updateBlocked() {
