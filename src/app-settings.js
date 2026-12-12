@@ -71,7 +71,12 @@
   // Hardware or browser back returns to the list before closing the whole dialog.
   const previousBack=window.EasyProBack;
   window.EasyProBack=()=>{
-    if(dialog.open&&settingsPage!=='home'){showSettingsPage('home');return true;}
+    if(dialog.open){
+      // A raised keyboard closes first: back never leaves the settings page while an input is focused.
+      const active=document.activeElement;
+      if(active&&dialog.contains(active)&&active.matches('input:not([type=checkbox]):not([type=radio]),textarea,[contenteditable=true]')){active.blur();return true;}
+      if(settingsPage!=='home'){showSettingsPage('home');return true;}
+    }
     return typeof previousBack==='function'?previousBack():false;
   };
   function showConnectivity(){
@@ -208,9 +213,23 @@
   startPolling();
   $('easy-update-action').addEventListener('click',()=>void applyUpdate(true));
   $('easy-storage-action')?.addEventListener('click',()=>{openSettings('backup');window.EasyViewport.reveal($('easy-backup-download'),settingsScroll,'start');});
-  function renderVenues(){const state=window.GymJournal.venueState(),select=$('easy-venue-select');select.replaceChildren();for(const v of [{id:'',name:'原健身房 · 地图'},...state.venues]){const o=document.createElement('option');o.value=v.id;o.textContent=v.name;select.append(o);}select.value=state.id;$('easy-venue-current').textContent=select.selectedOptions[0]?.textContent||'';}
+  function renderVenues(){const state=window.GymJournal.venueState(),select=$('easy-venue-select');select.replaceChildren();for(const v of [{id:'',name:'原健身房 · 地图'},...state.venues]){const o=document.createElement('option');o.value=v.id;o.textContent=v.name;select.append(o);}select.value=state.id;$('easy-venue-current').textContent=select.selectedOptions[0]?.textContent||'';window.EasyInteraction.sync?.(select);}
   $('easy-venue-select').addEventListener('change',()=>{const ok=window.GymJournal.selectVenue($('easy-venue-select').value);renderVenues();$('easy-venue-feedback').textContent=ok?'':'请先结束当前记录，或检查本机存储。';});
-  $('easy-venue-form').addEventListener('submit',e=>{e.preventDefault();const ok=window.GymJournal.addVenue($('easy-venue-name').value.trim());renderVenues();$('easy-venue-feedback').textContent=ok?'':'名称已存在、正在记录或本机存储失败。';if(ok)e.target.reset();});
+  // The venue name is validated in the app: no native required bubble, no focus jump, real validation kept.
+  const venueName=$('easy-venue-name'),venueError=$('easy-venue-name-error'),venueSubmit=$('easy-venue-submit');
+  function venueIssue(){const value=venueName.value.trim();if(!value)return '请输入场馆名称';if([...value].length>32)return '场馆名称不能超过 32 个字符';if(window.GymJournal.venueState().venues.some(v=>v.name===value))return '该场馆名称已存在';return '';}
+  function showVenueIssue(issue){venueError.textContent=issue;venueError.hidden=!issue;venueName.setAttribute('aria-invalid',issue?'true':'false');}
+  function syncVenueSubmit(){venueSubmit.disabled=!venueName.value.trim();if(!venueSubmit.disabled)showVenueIssue('');}
+  venueName.addEventListener('input',syncVenueSubmit);
+  $('easy-venue-form').addEventListener('submit',e=>{
+    e.preventDefault();
+    const issue=venueIssue();
+    if(issue){showVenueIssue(issue);return;}
+    const ok=window.GymJournal.addVenue(venueName.value.trim());
+    renderVenues();
+    if(ok){showVenueIssue('');$('easy-venue-feedback').textContent='已添加并切换到新场馆。';e.target.reset();syncVenueSubmit();}
+    else $('easy-venue-feedback').textContent='请先结束当前记录，或检查本机存储。';
+  });
   $('easy-open-settings').addEventListener('click',()=>openSettings('home'));
   $('easy-sync-summary').addEventListener('click',()=>{openSettings('sync');window.EasyViewport.reveal($('journal-sync'),settingsScroll,'start');});
   $('easy-settings-people-manage').addEventListener('click',()=>{$('journal-manage-profiles')?.click();});

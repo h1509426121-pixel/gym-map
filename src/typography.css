@@ -1,6 +1,7 @@
 /* Easy Pro typography tokens; see docs/design/TYPOGRAPHY_SPEC.md. */
 :root {
-  --ep-font-family: -apple-system, BlinkMacSystemFont, system-ui, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+  /* Latin first, then the Chinese system faces actually shipped by Android vendors, then generic. */
+  --ep-font-family: -apple-system, BlinkMacSystemFont, system-ui, "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", sans-serif;
   --ep-small-size: 0.75rem;
   --ep-meta-size: 0.8125rem;
   --ep-action-size: 0.875rem;

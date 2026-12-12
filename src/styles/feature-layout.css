@@ -84,9 +84,9 @@
 #journal-data-overview>.ep-body-link{grid-column:1/-1;text-align:start;min-height:44px}
 /* State presentation: one spacing owner, fixed columns. */
 #journal-log:has(#journal-plan-banner[data-presentation]) .journal-day-head:not(:has(#journal-heading:not([hidden]))):not(:has(#journal-today-title:not([hidden]))){display:none}
-#journal-plan-banner[data-presentation]{padding:var(--ep-gap-section) 0 0;margin:0 0 var(--ep-gap-section);gap:var(--ep-gap-lg);border:0;background:transparent}
-.ep-state{display:grid;gap:var(--ep-gap-sm);min-width:0;text-align:start}
-.ep-state .ep-state-title{margin:0;font-size:var(--ep-role-title-size);font-weight:var(--ep-weight-role-section);line-height:var(--ep-leading-role-title);color:var(--ink)}
+#journal-plan-banner[data-presentation]{padding:0;margin:0 0 var(--ep-gap-md);gap:var(--ep-gap-sm);border:0;border-radius:0;background:transparent;box-shadow:none}
+.ep-state{display:grid;gap:var(--ep-gap-xs);min-width:0;text-align:start}
+.ep-state .ep-state-title{margin:0;font-size:var(--ep-role-section-size);font-weight:var(--ep-weight-role-section);line-height:var(--ep-leading-role-body);letter-spacing:var(--ep-tracking-normal);color:var(--ink)}
 .ep-state .ep-state-detail{margin:0;font-size:var(--ep-role-meta-size);line-height:var(--ep-leading-role-body);color:var(--muted)}
 #journal-plan-banner[data-presentation]+.ep-extra-action{margin:0;gap:0}
 #journal-plan-banner[data-presentation]+.ep-extra-action #journal-open-picker{padding-inline:0}
@@ -135,7 +135,6 @@ html,body,.app,.header{background:var(--bg-canvas)}
 .ep-select-trigger{border:0;border-radius:var(--ep-control-radius);background:var(--bg-surface-2)}
 .easy-pref-row{border-bottom-color:var(--border-subtle)}
 
-.app:not([data-recording=true]) #journal-plan-banner[data-presentation]{gap:12px;margin:4px 0 20px;padding:18px 16px 8px;border:1px solid var(--border-subtle);border-radius:var(--ep-card-radius);background:var(--surface);box-shadow:var(--ep-shadow-card)}
 #journal-plan-banner .plan-move-row:last-child{border-bottom:0}
 .plan-today-progress progress{height:6px}
 #journal-health>.health-card,#journal-measurements>.journal-card{margin:0 0 16px;padding:18px 16px;border:1px solid var(--border-subtle);border-radius:var(--ep-card-radius);background:var(--surface);box-shadow:var(--ep-shadow-card)}
@@ -175,7 +174,6 @@ html,body,.app,.header{background:var(--bg-canvas)}
 @media(max-width:360px){
  .app{gap:8px}.header{gap:8px;padding-top:6px}.easy-title-row{min-height:56px}
  .easy-settings-scroll>.journal-card,#journal-health>.health-card,#journal-health>.health-card:has(#health-day),#journal-measurements>.journal-card{padding:14px 12px}
- .app:not([data-recording=true]) #journal-plan-banner[data-presentation]{padding:16px 12px 6px}
 }
 @media(max-height:500px){.app{gap:4px}.header{gap:4px;padding-top:2px}.easy-title-row{min-height:48px}.app>.view-switch{padding:2px}.app>.view-switch button{min-height:44px}}
 

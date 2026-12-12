@@ -4,6 +4,13 @@
 .ep-settings-head{display:flex;align-items:center;gap:6px;min-width:0}
 .ep-settings-head h2{flex:1;min-width:0;overflow-wrap:anywhere}
 .ep-settings-head>#easy-settings-back{flex:none;margin-inline-start:-4px}
+/* The title area and the scrolling list have an explicit boundary; content never slides under the title. */
+.easy-app-settings .journal-picker-head{padding:4px 2px 10px;border-bottom:1px solid var(--border-subtle)}
+.easy-settings-scroll{scroll-padding-block:12px}
+/* Venue choice uses the shared row language: label left, current name and chevron right, one line. */
+.ep-venue-row{gap:12px}
+.ep-venue-row .ep-select-trigger{flex:0 1 auto;min-width:0;max-width:62%;min-height:44px;padding:0;border:0;background:transparent;justify-content:flex-end}
+.ep-venue-row .ep-select-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ep-group{margin:0 0 var(--ep-gap-lg);min-width:0}
 .easy-settings-scroll .ep-group-label{margin:0 0 6px;padding:0 12px;color:var(--muted)}
 .ep-group-note{margin:8px 0 0;padding:0 12px;color:var(--muted);font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-meta);line-height:var(--ep-leading-role-meta);letter-spacing:var(--ep-tracking-normal);overflow-wrap:anywhere}
@@ -14,14 +21,14 @@
 .ep-row{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;margin:0;padding:10px 12px;border:0;border-radius:0;background:transparent;color:var(--text-primary);text-align:left;font:inherit}
 .ep-row:active{background:var(--soft)}
 .ep-row:focus-visible{outline:2px solid var(--focus-ring);outline-offset:-2px}
-.ep-row-icon{display:inline-flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;border-radius:7px;color:#fff;background:var(--text-tertiary)}
+.ep-row-icon{display:inline-flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;border-radius:7px;color:var(--accent-on-primary);background:var(--text-tertiary)}
 .ep-row-icon>.ep-icon{width:17px;height:17px}
-.ep-row-icon[data-tone="blue"]{background:#007aff}
-.ep-row-icon[data-tone="green"]{background:#34c759}
-.ep-row-icon[data-tone="orange"]{background:#ff9500}
-.ep-row-icon[data-tone="red"]{background:#ff3b30}
-.ep-row-icon[data-tone="indigo"]{background:#5856d6}
-.ep-row-icon[data-tone="gray"]{background:#8e8e93}
+.ep-row-icon[data-tone="blue"]{background:var(--ep-tone-blue)}
+.ep-row-icon[data-tone="green"]{background:var(--ep-tone-green)}
+.ep-row-icon[data-tone="orange"]{background:var(--ep-tone-orange)}
+.ep-row-icon[data-tone="red"]{background:var(--ep-tone-red)}
+.ep-row-icon[data-tone="indigo"]{background:var(--ep-tone-indigo)}
+.ep-row-icon[data-tone="gray"]{background:var(--ep-tone-gray)}
 .ep-row-label{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
 .ep-row-value{flex:0 1 auto;max-width:50%;overflow:hidden;color:var(--muted);text-overflow:ellipsis;white-space:nowrap;font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-meta);line-height:var(--ep-leading-role-meta);letter-spacing:var(--ep-tracking-normal)}
 .ep-row-chevron{display:inline-flex;flex:none;color:var(--text-tertiary)}

@@ -31,6 +31,10 @@
 }
 :root,:root[data-theme="light"],:root[data-theme="dark"],:root[data-theme="system"]{--ink:var(--text-primary);--app-bg:var(--bg-canvas);--surface:var(--bg-surface-1);--soft:var(--bg-surface-2);--muted:var(--text-secondary);--line:var(--border-strong);--accent:var(--accent-link);--accent-hover:var(--accent-primary-active);--tint:var(--accent-soft);--danger:var(--color-danger)}
 :root{--field-surface:var(--bg-surface-2);--field-line:var(--border-subtle)}
+/* Body map neutrals: untracked anatomy stays readable without competing with the state colours. */
+:root{--ep-body-fill:color-mix(in srgb,var(--text-tertiary) 16%,var(--surface));--ep-body-stroke:var(--border-strong)}
+/* Settings row icon tiles: one shared palette instead of per-page literals. */
+:root{--ep-tone-blue:#007aff;--ep-tone-green:#34c759;--ep-tone-orange:#ff9500;--ep-tone-red:#ff3b30;--ep-tone-indigo:#5856d6;--ep-tone-gray:#8e8e93}
 
 /* ---------- 2. Framework7 compatibility layer ----------
  * F7's stylesheet contains a document-level reset. Easy Pro stays the single
@@ -113,7 +117,8 @@ button { display: inline-block; width: auto; }
 /* ---------- 4. Page chrome ---------- */
 .app > .header { padding-top: max(10px, env(safe-area-inset-top, 0px)); }
 .easy-title-row { flex-wrap: nowrap; gap: 8px; }
-.easy-page-heading { flex: 1 1 0; min-width: 0; }
+/* The subtitle row keeps one height on every first-level page, so the title never jumps when a page has no date. */
+.easy-page-heading { flex: 1 1 0; min-width: 0; grid-template-rows: var(--ep-subtitle-height) auto; }
 .easy-page-subtitle { color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .easy-header-actions { flex-wrap: nowrap; gap: 4px; }
 .easy-header-actions > * { flex: none; }
@@ -158,7 +163,7 @@ button { display: inline-block; width: auto; }
 }
 
 /* ---------- 5. Grouped surfaces, cards and rows ---------- */
-#journal-plan-banner[data-presentation],
+/* A rest or free day is a status line, not a card: #journal-plan-banner[data-presentation] stays unboxed. */
 #journal-health > .health-card,
 #journal-measurements > .journal-card,
 #journal-data-panel #journal-week-report,
@@ -206,21 +211,30 @@ button { display: inline-block; width: auto; }
 .ep-row, .ep-info-row { min-height: 48px; }
 .ep-row:active, .ep-info-row:active { background: var(--bg-surface-2); }
 .ep-row-chevron .ep-icon { color: var(--text-tertiary); }
+/* In-app field validation replaces the native required bubble; the message is announced, not decorative. */
+.ep-field-error { margin: 2px 0 0; color: var(--color-danger); font-size: var(--ep-role-meta-size); font-weight: var(--ep-weight-role-meta); line-height: var(--ep-leading-role-meta); letter-spacing: var(--ep-tracking-normal); overflow-wrap: anywhere; }
+.ep-field-error[hidden] { display: none; }
 
 /* ---------- 6. Body page ---------- */
-.easy-recovery-map-wrap { padding: 10px 8px; overflow: hidden; box-sizing: border-box; }
+.easy-recovery-map-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; height: clamp(255px, 73vw, 320px); min-height: 0; margin: 8px 0 16px; padding: 12px; border: 1px solid var(--border-subtle); border-radius: var(--ep-card-radius); background: var(--surface); box-shadow: var(--ep-shadow-card); overflow: hidden; box-sizing: border-box; }
 .easy-recovery-map-wrap > svg, .easy-recovery-map-wrap > div { min-height: 0; }
 #easy-recovery-map, #easy-recovery-back-map { width: 100%; height: auto; max-height: 100%; overflow: visible; }
-#easy-recovery-back-wrap { display: flex; align-items: center; justify-content: center; }
+#easy-recovery-back-wrap { display: flex; align-items: center; justify-content: center; height: 100%; min-width: 0; }
 #easy-recovery-back-wrap > svg { width: 100%; height: auto; max-height: 100%; }
-.easy-recovery-muscle { transition: opacity var(--ep-duration-state) var(--ep-ease-standard); }
+.easy-recovery-anatomy path, .easy-recovery-muscle path { fill: var(--ep-body-fill); stroke: var(--ep-body-stroke); stroke-width: 1; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.easy-recovery-muscle { cursor: pointer; outline: none; transition: opacity var(--ep-duration-state) var(--ep-ease-standard); }
+.easy-recovery-muscle[data-state="rest"] path { fill: color-mix(in srgb, var(--color-danger) 62%, var(--surface)); }
+.easy-recovery-muscle[data-state="recovering"] path { fill: color-mix(in srgb, var(--color-warning) 48%, var(--surface)); }
+.easy-recovery-muscle[data-state="ready"] path { fill: color-mix(in srgb, var(--color-success) 37%, var(--surface)); }
+/* Selection is a quiet outline: it never repaints or hides the recovery colour underneath. */
 .easy-recovery-muscle[data-selected="true"] path,
 .easy-recovery-muscle:focus-visible path {
-  stroke: var(--accent-link);
-  stroke-width: 2;
+  stroke: var(--text-primary);
+  stroke-width: 1.5;
 }
 .easy-recovery-muscle[data-selected="true"] { filter: none; }
-.easy-recovery-row { min-height: 48px; padding: 8px 2px; }
+.easy-recovery-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; padding: 8px 2px; border: 0; border-bottom: 1px solid var(--ep-list-line); border-radius: 0; background: transparent; color: var(--ink); text-align: start; }
+.easy-recovery-row[aria-pressed="true"] { background: var(--bg-surface-2); }
 .easy-recovery-row-main { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .easy-recovery-row-main strong { overflow-wrap: anywhere; }
 .easy-recovery-row-status { flex: none; margin-inline-start: auto; color: var(--text-secondary); }
