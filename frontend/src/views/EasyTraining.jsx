@@ -136,7 +136,7 @@ export default function EasyTraining() {
                     <span className="ep-row-value">详情</span>
                   </button>
                   <div className="ep-recent-actions">
-                    <button type="button" className="ep-btn ep-btn-primary" onClick={() => repeatWorkout(w)}>再练一次</button>
+                    <button type="button" className="ep-btn" onClick={() => repeatWorkout(w)}>再练一次</button>
                   </div>
                 </li>
               )
