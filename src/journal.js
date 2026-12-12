@@ -164,8 +164,18 @@
       (value===null||(value&&typeof value==='object'&&!Array.isArray(value)&&
         (part!=='day'||(value.values&&typeof value.values==='object'&&!Array.isArray(value.values)))));
   }
+  // Identity not confirmed yet (boot, switch, sign-out in flight): no view may present a real
+  // empty state. Reads may only show the account's own local cache, read-only.
+  const accountPending = () => Boolean(window.EasyAccountScope?.locked);
   function readData(aliases) {
-    if (accountLocked()) return emptyData();
+    if (accountLocked()) {
+      // Read-only preview of the last verified identity's own cache. Writes never use this key:
+      // they stay in the quarantine namespace and persist() refuses while locked.
+      const key = window.EasyAccountScope?.readKey?.(storageKey);
+      const raw = key ? localStorage.getItem(key) : null;
+      if (!raw) return emptyData();
+      try { return normalizeData(JSON.parse(raw), aliases); } catch { return emptyData(); }
+    }
     const raw = localStorage.getItem(scoped(storageKey));
     if (!raw) return emptyData();
     return normalizeData(JSON.parse(raw), aliases);
@@ -781,7 +791,9 @@
 
     const activeProfiles = (source = data) => source.profiles.filter(profile => profile.id !== self.id && !profile.archived);
     const person = () => data.profiles.find(profile => profile.id === profileId);
-    const canRecord = () => Boolean(storageReadable&&person() && !viewingArchived && activeProfiles().some(profile => profile.id === profileId));
+    // A locked scope may read its own cache for display, never write: a save would land in the
+    // quarantine namespace and look saved while being lost.
+    const canRecord = () => Boolean(storageReadable&&!accountLocked()&&person() && !viewingArchived && activeProfiles().some(profile => profile.id === profileId));
     const updateDock = () => { dock.hidden = pane !== 'log' || controls.entry.hidden; };
     const personSports = () => data.sports.filter(sport => sport.profileId === profileId);
     const sportsForDate = date => personSports().filter(sport => sport.day === date);
@@ -2201,7 +2213,7 @@
       const badgeState=(label,state)=>{if(badge){badge.textContent=label;badge.dataset.state=state;badge.dataset.quiet=String(state==='synced'||state==='syncing'||((state==='pending'||state==='offline')&&!pendingCount));badge.setAttribute('aria-label',label+'，查看训练与体测同步详情');}};
       if(pendingCount<0){status.textContent='同步队列读不出来 · 记录都在本机，先备份';status.dataset.state='error';badgeState('同步异常','error');return;}
       if (accountLocked()) {
-        message = '登录后同步个人记录';
+        message = window.EasyAccountScope?.boot==='unverified' ? '暂时无法确认账户数据，记录仍保存在这台设备上' : '正在确认账户数据…';
       } else if (localPhase()) {
         message = '本机模式 · 记录只保存在这台设备';
         badgeState('本机模式','local');
@@ -2782,7 +2794,14 @@
       updateSyncUi();
       void syncNow({interactive:true});
     }
-    if(typeof window.EasyAccountScope?.onChange==='function')window.EasyAccountScope.onChange(resetAccountState);
+    // Only an identity-scope change (owner / phase) resets the business view. The startup state
+    // and the read-only preview identity only require re-reading: the cold start learns which
+    // account's cache it may show after the first read, and that must not clear drafts, the
+    // current selection or the sync state, nor trigger a sync.
+    if(typeof window.EasyAccountScope?.onChange==='function')window.EasyAccountScope.onChange((owner,epoch,why)=>{
+      if(why==='scope'){resetAccountState();return;}
+      refresh();ensureSelectedProfile();render();updateSyncUi();
+    });
     // A resolved conflict owns its local overlay: the journal outbox entry must
     // be retired so the next sync cannot re-arm the same operation under its
     // original id. The conflict record keeps both versions for audit.

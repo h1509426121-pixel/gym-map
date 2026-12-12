@@ -730,9 +730,12 @@
       get('feedback').dataset.state = error ? 'error' : 'success';
     }
 
+    // Reads may show the account's own cache while the identity is still being confirmed;
+    // every write keeps using scoped(), which stays in the quarantine namespace until verified.
+    const scopedRead = k => (window.EasyAccountScope?.readKey ? window.EasyAccountScope.readKey(k) : scoped(k));
     function read() {
       if (readAll) return readAll();
-      const records = JSON.parse(localStorage.getItem(scoped(measureStorageKey)) ?? '[]');
+      const records = JSON.parse(localStorage.getItem(scopedRead(measureStorageKey)) ?? '[]');
       if (!Array.isArray(records)) throw new Error('身体数据无法读取。');
       return records;
     }
