@@ -49,11 +49,16 @@ test('foreign response and invalidated in-flight pull cannot populate cache',asy
  const B=createAccountCache({...f,owner:b,transport:async()=>({owner_id:a,server_seq:0,has_more:false,items:[]})});
  await assert.rejects(B.pull(),/INVALID_PULL/);assert.equal(f.m.size,0);
 });
-test('quota failures do not report a saved mutation; unsafe lockless mode rejects',async()=>{
+test('quota failures do not report a saved mutation; lockless mode still serializes',async()=>{
  const f=fixture();const storage={...f.storage,setItem(){throw Error('quota');}};
  const A=createAccountCache({...f,storage,owner:a,transport:offline});
  await assert.rejects(A.stage(item()),/quota/);assert.equal((await A.inspect()).pending,0);
- assert.throws(()=>createAccountCache({owner:a,storage,transport:offline,locks:null}),/SAFE_STORAGE_UNAVAILABLE/);
+ assert.throws(()=>createAccountCache({owner:a,transport:offline}),/SAFE_STORAGE_UNAVAILABLE/);
+ const L=createAccountCache({owner:a,storage:f.storage,transport:offline,locks:null});
+ const order=[];
+ await Promise.all([L.stage(item('one')).then(()=>order.push('one')),L.stage(item('two')).then(()=>order.push('two'))]);
+ assert.deepEqual(order,['one','two']);
+ assert.equal((await L.inspect()).pending,2);
 });
 test('transport uses captured bearer token, not a later SDK session',async()=>{
  let fetched=false,session={user:{id:a},access_token:'token-a'};
