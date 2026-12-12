@@ -24,6 +24,10 @@
 --   1. A fresh production backup exists and was restored once in an isolated place.
 --   2. No device that is still in daily use depends on the shared room (owner confirms).
 --   3. easy_v2_legacy_upgrade stays executable by authenticated (checked below).
+--
+-- Rehearsal: `node scripts/rehearse-legacy-room-lockdown.mjs` recreates the production
+-- privileges on an isolated PostgreSQL and proves the effect, the untouched rows and the
+-- rollback (10 checks, all passing on 2026-12-13). It never connects to production.
 begin;
 
 -- Pre-check: the account migration path must not depend on the anonymous room.
