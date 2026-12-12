@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.15.3">
+  <meta name="easy-pro-version" content="3.16.0">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -846,7 +846,7 @@ h1{ margin: 0;;; }
   .journal-day-head { flex-direction: column; align-items: stretch; gap: 8px; }
   .journal-day-head > div:first-child { flex: none; }
   .journal-log-actions { justify-content: flex-start; }
-  .journal-log-actions button { min-height: 40px; padding: 6px 11px; }
+  .journal-log-actions button { min-height: 44px; padding: 6px 11px; }
 }
 .journal-entry h3 { font-size:var(--ep-role-metric-small-size); }
 .journal-entry .journal-card-head { flex-wrap: nowrap; }
@@ -1154,7 +1154,7 @@ h1{ margin: 0;;; }
 .health-card{margin-bottom:12px}.health-card details{margin:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:12px 0}.health-card summary{cursor:pointer;font-weight:var(--ep-weight-role-section);min-height:32px}.health-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}.health-fields label{display:grid;gap:4px;min-width:0;font-size:var(--ep-role-action-size)}.health-fields input:not([type=checkbox]),.health-fields select,.health-card input[type=date]{width:100%;min-width:0;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:inherit}.health-wide{grid-column:1/-1}.health-fields .health-check{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}.health-check input{width:20px;height:20px;flex:none}.health-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 16px}.health-metric{display:grid;align-content:start;gap:3px;padding:12px 0;border-bottom:1px solid var(--line);min-width:0}.health-number{;font-variant-numeric:tabular-nums;}.health-field-target{font-size:var(--ep-role-caption-size);color:var(--muted);min-height:1em}.health-water{padding:12px 0;border-bottom:1px solid var(--line)}.health-water-count{;font-variant-numeric:tabular-nums}.health-water-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.health-water-actions button{min-height:44px;flex:1}.health-history-row{width:100%;display:flex;justify-content:space-between;gap:10px;align-items:center;text-align:left;border-bottom:1px solid var(--line);border-radius:0;padding:10px 0;min-height:44px}.health-card .journal-card-head input[type=date]{width:auto;max-width:55%}.health-card h3{margin:0}.health-card p{margin-block:8px}.health-card #health-error:empty{display:none}@media(max-width:420px){.health-summary{gap:6px 10px}.health-card .journal-card-head{flex-wrap:wrap}}
 
 .measure-mode-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:4px;margin:0 0 10px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}
-.measure-mode-switch button{min-height:40px;background:transparent;color:var(--muted);border-color:transparent}
+.measure-mode-switch button{min-height:44px;background:transparent;color:var(--muted);border-color:transparent}
 .measure-mode-switch button[aria-pressed=true]{background:var(--surface);color:var(--accent-link);border-color:var(--line)}
 .measure-device-card .journal-card-head{align-items:center}
 .measure-device-card .journal-card-head h4{margin:0}
@@ -6909,20 +6909,15 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
   const sharedOverview = {
     title: '计划说明',
     paragraphs: [
-      '按实际记录评估训练分配，避免重复训练相同肌群，兼顾全身力量与恢复。',
-      '新方案在周一、二、四、五交替安排上下肢训练，主要动作模式每周练两次，同类训练间隔约 72 小时。绝大多数计划组共同轮换，单次目标 45–55 分钟；周三和周末自由安排。',
-      '共同训练可轮换器械，各自选择适合的负荷，个人计划按实际需要调整。',
-      '常规动作默认 3 组，核心等特殊动作保留原目标；按实际恢复与动作质量调整训练量，不强制完成或加组。',
+      '周一、二、四、五交替安排上下肢训练，同类训练间隔约 72 小时；周三和周末自由安排。',
+      '常规动作默认 3 组，核心等特殊动作保留原目标；按实际恢复与动作质量调整，不强制完成或加组。',
     ],
     rules: [
       '训练前按需要热身，按实际完成情况记录。',
       '复合动作歇 2–3 分钟，孤立动作歇 60–120 秒。',
-      '前两周每组保留约 3 次余力，不主动追求力竭。',
-      '所有正式组均能标准完成目标次数上限且仍有余力时，再小幅增加重量。',
-      '睡眠不足、明显疲劳或肌肉酸痛影响动作时，适当减少组数或重量。',
-      '每次按实际情况记录动作、重量及次数，其他运动按需补充。',
-      '身体状态允许时，利用剩余时间进行 10–15 分钟轻至中等强度有氧。',
-      '每两周根据力量进步、肌肉恢复和身体反馈调整训练量。',
+      '每组保留约 3 次余力；能标准完成目标次数上限且仍有余力时，再小幅加重量。',
+      '睡眠不足、明显疲劳或肌肉酸痛影响动作时，减少组数或重量。',
+      '每两周根据力量进步、恢复和身体反馈调整训练量。',
     ],
     safetyNotice: '如出现异常头晕、心悸、胸痛或气短，应立即停止训练并及时进行医疗评估。',
   };
@@ -8548,8 +8543,16 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       sourceId=movementId?(venueId()?sourceForVenue(movementId,choice?.sourceId):points.has(choice?.sourceId)?choice.sourceId:''):'';
     }
     let recordReturn=null;
+    // Editing or backfilling from history must return to history, not strand the user on today's log.
+    let editOrigin=null;
+    function returnToPane(origin){
+      if(!origin||origin.profileId!==profileId||origin.pane==='log'||savingSet||savingSport||pendingCount)return false;
+      showPane(origin.pane);render();
+      return true;
+    }
     function finishRecording(force=false){
       if(savingSet||savingSport||pendingCount)return false;
+      editOrigin=null;
       // Leaving an exercise, the sport form or the map inside a backfilled day returns to that
       // day's overview and keeps its date; only the explicit exit leaves backfill.
       if(!force&&backfillMode){movementId='';sourceId='';selectedSet=null;recordContext=null;recordReturn=null;residentIds=[];clearSportForm();resetChoice();return true;}
@@ -10004,6 +10007,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
 
     function chooseMovement(id, pointId) {
       if(savingSet||savingSport||pendingCount)return;
+      editOrigin=null;
       if(!movementId&&!recordReturn)recordReturn={profileId,pane,scroll:scroll.scrollTop};movementId = aliases.get(id) ?? id;
       sourceId = sourceForVenue(movementId,pointId);
       if (controls.picker.open) controls.picker.close();
@@ -10365,9 +10369,9 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       const recentPoint = latestAtPoint ? pointIdOf(latestAtPoint) : '';
       if (recentPoint) possible.set(recentPoint, points.get(recentPoint));
       controls['source-label'].hidden = selectedSet ? !point : !possible.size;
-      controls['source-label'].textContent = point ? point.code : '选择器械';if(point&&!selectedSet)controls['source-label'].append(window.EasyIcons.node('arrow-left-right','detail'));
+      controls['source-label'].textContent = point ? point.code : '选择器械 · 未标器械不计入进步';if(point&&!selectedSet)controls['source-label'].append(window.EasyIcons.node('arrow-left-right','detail'));
       controls['source-label'].disabled=Boolean(selectedSet);
-      controls['source-label'].setAttribute('aria-label',point?`当前器材 ${point.code} ${point.name}，更换器材`:'在地图选择器械');
+      controls['source-label'].setAttribute('aria-label',point?`当前器材 ${point.code} ${point.name}，更换器材`:'在地图选择器械；未标器械的记录不计入进步比较');
     }
 
     const sportFields=['sport-name','sport-duration','sport-intensity','sport-note'];
@@ -10886,6 +10890,8 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     const positionKey=(id=profileId,p=pane)=>JSON.stringify([id,p]);
     function showPane(next) {
       if (pane === next || savingSet || savingSport || pendingCount) return;
+      // A manual navigation abandons any pending "return to where I came from".
+      if(pane!=='log')editOrigin=null;
       viewPositions.set(positionKey(),scroll.scrollTop);
       if(next==='measurements')measurementOrigin={profileId,pane,healthDate:health.captureDate(),scroll:scroll.scrollTop};
       else if(pane==='measurements')measurementOrigin=null;
@@ -10966,7 +10972,9 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     }
 
     function edit(set) {
-      if(isSaving()||!canRecord()||set.profileId!==profileId||!GymRecordCore.validDate(set.day)||set.day>localDate())return;showPane('log');journalDate=set.day;backfillMode=set.day<localDate();selectedSet=set;
+      if(isSaving()||!canRecord()||set.profileId!==profileId||!GymRecordCore.validDate(set.day)||set.day>localDate())return;
+      const origin=pane!=='log'?{profileId,pane}:null;
+      showPane('log');editOrigin=origin;journalDate=set.day;backfillMode=set.day<localDate();selectedSet=set;
       movementId = set.movementId;
       sourceId = pointIdOf(set);
       deleteId = null;
@@ -11270,7 +11278,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       historyDate=day;calendarMonth=day.slice(0,7);deleteId=null;sportDeleteId=null;renderHistory();
       return true;
     }
-    get('exit-backfill').addEventListener('click',()=>finishRecording(true));
+    get('exit-backfill').addEventListener('click',()=>{const origin=recordReturn;recordReturn=null;if(origin&&returnToPane(origin))return;finishRecording(true);});
     get('pick-map').addEventListener('click', () => {
       if (!canRecord() || journalDate > localDate()) return;
       element.dispatchEvent(new CustomEvent('pick-equipment', { detail: { day: journalDate===localDate()?'':journalDate } }));
@@ -11437,6 +11445,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     get('backfill').addEventListener('click', () => {
       if (isSaving() || !canRecord() || !GymRecordCore.validDate(historyDate) || !historyDate.startsWith(calendarMonth) || historyDate > localDate()) return;
       const target=historyDate;
+      recordReturn=pane!=='log'?{profileId,pane}:null;
       showPane('log');journalDate=target;backfillMode=target<localDate();
       resetChoice();
       window.EasyViewport.focus(controls['open-picker']);
@@ -11544,7 +11553,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     controls.weight.addEventListener('input', () => rememberDraft());
     controls.reps.addEventListener('input', () => rememberDraft());
     get('repeat-set').addEventListener('click',()=>{const last=activeSets().filter(comparable).at(-1);if(!last||selectedSet)return;populate(last);rememberDraft('沿用上一组');renderLast();feedback('');});
-    controls['cancel-edit'].addEventListener('click',()=>{if(!savingSet){if(backfillMode){journalDate=localDate();backfillMode=false;restoreTrainingContext();}resetChoice();}});
+    controls['cancel-edit'].addEventListener('click',()=>{if(!savingSet){const origin=editOrigin;editOrigin=null;if(origin&&returnToPane(origin)){feedback('已取消编辑',false,controls['export-feedback']);return;}if(backfillMode){journalDate=localDate();backfillMode=false;restoreTrainingContext();}resetChoice();}});
     function adjustSet(button){
       if(!button||savingSet||savingSport||pendingCount||controls.entry.hidden||pane!=='log')return false;
       const field = button.dataset.adjust;
@@ -11641,6 +11650,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
         return;
       }
       stopEditing();
+      if(oldSet&&editOrigin){const origin=editOrigin;editOrigin=null;if(returnToPane(origin)){feedback('这一组已改好',false,controls['export-feedback']);return;}}
       lastSaved = oldSet ? null : set;
       suggestSet(set.mode);
       render();
