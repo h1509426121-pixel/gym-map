@@ -32,7 +32,7 @@
 | 11 | 账户切换期间不串号 | `src/account-scope.js`（`epoch` / `stale`）、`src/account/storage-scope.mjs`（`freeze`）、`account-cache.mjs:42-70` | 既有 e2e：切换采用目标账户、B 只看到自己的历史、A 本机数据完好 | — | VERIFIED（隔离） |
 | 12 | 多设备新增 / 修改一致性 | `account-cache.mjs:132-157` `pull` + `src/journal.js:2397-2418` `mergeAccountState` | 单设备拉取已有覆盖 | `sync-scenarios` S12：A 新增 → B 收到；B 修改 → A 收到；服务端仍只有一行 | VERIFIED（隔离） |
 | 13 | 多设备同记录冲突（保留双方） | `src/journal.js:2422-2468` `conflictCopy` / `resolveAccountConflicts` | 既有 e2e：冲突保留服务端与本地两个版本 | `sync-scenarios` S15 复用同一路径（本地版本以新 ID 保留） | VERIFIED（隔离） |
-| 14 | 删除与更新冲突（fail-closed） | `src/journal.js:2457-2459`（删除对旧修订直接返回失败） | `tests/account-cache.test.mjs`：陈旧手动日删除保留原修订与双方 | `sync-scenarios` S14：过期删除被拒绝，服务端保留较新修订，本地删除仍作为未同步操作可见 | VERIFIED（隔离），**存在未解决缺口（见 2.1）** |
+| 14 | 删除与更新冲突（fail-closed） | `src/journal.js:2457-2459`（删除对旧修订直接返回失败） | `tests/account-cache.test.mjs`：陈旧手动日删除保留原修订与双方 | `sync-scenarios` S14：过期删除被拒绝，服务端保留较新修订，本地删除仍作为未同步操作可见 | VERIFIED（隔离），出口见 2.1 |
 | 15 | 跨设备删除同步与防复活 | `applyItemsToData`（`skipKeys` 保护本地未同步键）+ 冲突复制为新 ID | 无 | `sync-scenarios` S15：A 删除、B 持有未同步修改 → 被删 ID 不复活，B 的修改以新 ID 保留且只有一份 | VERIFIED（隔离） |
 | 16 | 游标重置与全量重拉 | `account-cache.mjs:132-157`（`CURSOR_RESET_REQUIRED` → 游标归零重拉） | 无 | `sync-scenarios` S16：服务端回退到更早点后客户端重置并全量重拉，本地无重复、无错误 | VERIFIED（隔离），**注意见 2.2** |
 | 17 | 账户间数据隔离 | `storage-scope.mjs`、`account-cache.mjs`、`tests/isolated/sql/account-scoped-sync.sql` | `tests/isolated/account-isolation.db.mjs`（真实 PostgreSQL：越权读写、伪造 owner、暂停账户、撤销会话、直接表访问、管理接口）；既有 e2e 双账户 | — | VERIFIED（隔离 + 真实 PostgreSQL） |
