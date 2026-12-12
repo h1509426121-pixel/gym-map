@@ -130,3 +130,19 @@ export function muscleVolume(S, { days = 30, today = todayISO() } = {}) {
     high: total >= 10 ? rows.filter(r => r.share > 0.35).map(r => r.id) : [],
   }
 }
+
+/**
+ * 肌群平衡的结论：只说站得住的那一句。
+ *   · uneven —— 有上个周期练过而这个周期没练的肌群，或占比超出 5%–35%；页面逐条说明；
+ *   · thin   —— 折算量不足 10，占比没有参考意义，不做判断；
+ *   · even   —— 练到的肌群占比都在 5%–35% 之间，且没有「上个周期练过、这个周期没练」的肌群。
+ * trained 是这个周期练到的肌群个数；没练到的肌群不参与占比，也不算「偏科」。
+ */
+export function muscleBalance(mv) {
+  const total = Number(mv?.total) || 0
+  const trained = (mv?.rows || []).filter(r => r.sets > 0).length
+  const flagged = (mv?.neglected?.length || 0) + (mv?.high?.length || 0) + (mv?.low?.length || 0) > 0
+  if (flagged) return { kind: 'uneven', enough: total >= 10, trained }
+  if (total < 10) return { kind: 'thin', enough: false, trained }
+  return { kind: 'even', enough: true, trained }
+}
