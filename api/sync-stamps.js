@@ -128,6 +128,10 @@ export function highestStamp(S) {
   for (const f of STAMPED_MAPS) {
     if (isMap(S[f])) for (const v of Object.values(S[f])) see(isMap(v) ? v._ts : 0);
   }
+  // Keep the server's causal clock in step with the app's recycle/conflict entries.
+  for (const f of ['trash', 'conflicts']) {
+    if (isMap(S[f])) for (const v of Object.values(S[f])) see(isMap(v) ? v._ts : 0);
+  }
   return m;
 }
 

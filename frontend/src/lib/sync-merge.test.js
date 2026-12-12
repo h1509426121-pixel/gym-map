@@ -814,6 +814,7 @@ describe('a change is stamped after everything the copy it was made on carries (
 
   it('highestStamp reads every kind of stamp', () => {
     expect(highestStamp({ _ts: 1, edited: { a: 5 }, deleted: { workouts: { x: -9 } }, routines: [{ _ts: 3, _f: { name: 12 } }], plates: { kg: { _ts: 7 } } })).toBe(12)
+    expect(highestStamp({ trash: { a: { _ts: 30 } }, conflicts: { b: { _ts: 40 } } })).toBe(40)
     expect(highestStamp(null)).toBe(0)
   })
 })
@@ -1076,6 +1077,25 @@ describe('what a merge could not keep goes to conflicts (lib/easy-recover.js)', 
     const A = base({ _ts: 100, trash: { 'workouts:w1': { id: 'workouts:w1', of: 'workouts', key: 'w1', at: 100, record: { id: 'w1' }, _ts: 100 } } })
     const B = base({ _ts: 200, trash: { 'workouts:w2': { id: 'workouts:w2', of: 'workouts', key: 'w2', at: 200, record: { id: 'w2' }, _ts: 200 } } })
     expect(Object.keys(mergeStates(A, B).trash).sort()).toEqual(['workouts:w1', 'workouts:w2'])
+  })
+
+  it('keeps an in-place restore when an offline copy still carries the old deletion', () => {
+    const deleted = { bodyweight: { '2026-09-01': 1000 } }
+    const restored = base({
+      _ts: 1001,
+      bodyweight: [{ d: '2026-09-01', w: 80, t: 1001 }],
+      deleted: { bodyweight: { '2026-09-01': -1001 } },
+    })
+    const offline = base({
+      _ts: 900,
+      bodyweight: [],
+      deleted,
+      trash: { 'bodyweight:2026-09-01': { id: 'bodyweight:2026-09-01', of: 'bodyweight', key: '2026-09-01', at: 1000, record: { d: '2026-09-01', w: 80, t: 100 }, _ts: 1000 } },
+    })
+    for (const m of [mergeStates(restored, offline), mergeStates(offline, restored)]) {
+      expect(m.bodyweight.map(e => e.d)).toEqual(['2026-09-01'])
+      expect(m.deleted.bodyweight['2026-09-01']).toBe(-1001)
+    }
   })
 })
 

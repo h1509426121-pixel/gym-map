@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  TRASH_MAX, addConflict, conflictEntry, discardEntry, recoverableOf, restoreEntry, stampTrash, trashEntry,
+  TRASH_MAX, addConflict, conflictEntry, discardEntry, recoverableOf, restoreEntry, restoreEntryExists, stampTrash, trashEntry,
 } from './easy-recover.js'
 
 const workout = (id, over = {}) => ({ id, d: '2026-09-01', start: 1, entries: [{ id: 'sq', sets: [{ w: 80, r: 5 }] }], ...over })
@@ -28,6 +28,23 @@ describe('stampTrash', () => {
     stampTrash({ workouts: [workout('w1')], routines: [] }, next, 1000)
     expect(Object.keys(next.trash)).toEqual(['workouts:w1'])
     expect(next.trash['workouts:w1']._ts).toBe(1000)
+  })
+
+  it('captures custom exercises, body data and equipment without changing their ids', () => {
+    const records = {
+      customEx: { id: 'cfn', n: 'My press' },
+      bodyweight: { d: '2026-09-01', w: 80, t: 100 },
+      measurements: { d: '2026-09-01', waist: 80, t: 100 },
+      gymCards: { id: 'card1', name: 'AirPass' },
+      equipProfiles: { id: 'gym1', name: 'Home' },
+    }
+    const prev = Object.fromEntries(Object.entries(records).map(([f, r]) => [f, [r]]))
+    const next = Object.fromEntries(Object.keys(records).map(f => [f, []]))
+    stampTrash(prev, next, 1000)
+    for (const [f, record] of Object.entries(records)) {
+      const key = record.id || record.d
+      expect(next.trash[`${f}:${key}`]).toMatchObject({ of: f, key: String(key), record })
+    }
   })
 
   it('keeps a workout without an id under its day and start', () => {
@@ -83,6 +100,47 @@ describe('restoreEntry / discardEntry', () => {
     const back = restoreEntry(P, 'trash', 'routines:r1', 2000)
     expect(back.id).toBe(`r1~r${(2000).toString(36)}`)
     expect(P.routines.map(r => r.name)).toEqual(['Push', 'Push heavy'])
+  })
+
+  it('restores references and day-keyed records in place, with a later add-back stamp', () => {
+    const cases = [
+      ['customEx', { id: 'cfn', n: 'My press', _ts: 100 }, '_ts'],
+      ['gymCards', { id: 'card1', name: 'AirPass', _ts: 100 }, '_ts'],
+      ['equipProfiles', { id: 'gym1', name: 'Home', _ts: 100 }, '_ts'],
+      ['bodyweight', { d: '2026-09-01', w: 80, t: 100 }, 't'],
+      ['measurements', { d: '2026-09-01', waist: 80, t: 100 }, 't'],
+    ]
+    for (const [of, record, timeField] of cases) {
+      const key = record.id || record.d
+      const id = `${of}:${key}`
+      const S = {
+        [of]: [],
+        trash: { [id]: trashEntry(of, record, 1000) },
+        deleted: { [of]: { [key]: 1000 } },
+      }
+      const back = restoreEntry(S, 'trash', id, 500) // clock behind the deletion
+      const { [timeField]: _oldTime, ...original } = record
+      expect(back).toMatchObject(original)
+      expect(back[timeField]).toBe(1001)
+      expect(S[of]).toHaveLength(1)
+      expect(S.deleted[of][key]).toBe(-1001)
+      expect(S.trash[id].record).toBeNull()
+    }
+  })
+
+  it('never overwrites an existing same-id or same-day record', () => {
+    const record = { d: '2026-09-01', w: 80, t: 100 }
+    const id = 'bodyweight:2026-09-01'
+    const S = {
+      bodyweight: [{ d: '2026-09-01', w: 79, t: 200 }],
+      trash: { [id]: trashEntry('bodyweight', record, 1000) },
+      deleted: { bodyweight: { '2026-09-01': 1000 } },
+    }
+    expect(restoreEntryExists(S, 'trash', id)).toBe(true)
+    expect(restoreEntry(S, 'trash', id, 2000)).toBeNull()
+    expect(S.bodyweight[0].w).toBe(79)
+    expect(S.trash[id].record).not.toBeNull()
+    expect(S.deleted.bodyweight['2026-09-01']).toBe(1000)
   })
 
   it('discards by leaving a stamped shell, and refuses what is not there', () => {

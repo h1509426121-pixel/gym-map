@@ -462,3 +462,12 @@ Easy Pro 需要：
 - 验证：vitest `easy-migrate-import` 12 通过；`VITE_DEMO=1 vite build` 通过。
 - 真实浏览器（390×844，演示构建，中文）21 项全部通过，无控制台错误，截图 `docs/rebuild-evidence/easy-migrate-{preview,done}-390.png`：不是 JSON / 不是旧版备份的文件如实说明且不进入导入 → 演练备份预览「已迁移 12 次训练 · 48 组 · 2 个计划，未迁移 8 组训练」，加上健康导出后「健康记录 3 天 · 已删除 1 天」，预览期间什么都不写 → 导入后训练 35 → 47、原有记录一条没改、演示数据里已有的 3 天体重与 1 天身体指标被跳过 → 同一份文件再导入一次没有新增 → 撤销第一次导入后训练 / 计划 / 体重 / 身体指标 / 健康记录全部回到导入前 → 刷新后导入记录仍在。
 - 已知缺口（下一刀）：Supabase 账户与同步（等只读 MCP 接入后先看表结构 / RLS / RPC）；旧 APK 覆盖升级与真机验证；设置页与计划 / 动作库 / 历史等页面的统一。
+
+### 第四代续接：快速再练与回收站保护（2026-12-13）
+- 集成基线：`dev/gen4-round1-20261213` 的 `45239e5f`；`round2` 的导航与去重提交已通过等价改动进入主线，回收站采用本主线的「冲突版本 + 回收站」合并模型，不另建竞争性底座。本地/远端续接分支：`dev/gen4-continue-20261213`。
+- 训练首页新增最近 3 条有完成组的训练（`recentTraining`），可直接打开原训练详情（含同动作上次对比）或「再练一次」。复用 `repeatWorkout` / `repeatSessionEntries`：复制该次动作顺序、组数、重量、次数、RIR、计时/单侧/超级组配置，所有新组保持未完成；原记录不变，刷新后草稿可恢复。
+- `repeatWorkout` 的称重确认是异步边界：启动时记录账户、日期与源训练签名，回调重新检查账户、日期、当前训练和源训练的日期/名称/动作内容；切换账户、跨天、已有训练或源记录被修改/删除时不创建草稿。身体模块关闭时与普通开始训练一致，不再强制称重。
+- 验证：`easy-summary`、`session-repeat`、`EasyTraining`、`sheets.workout-detail`、`sync-merge` 等相关测试通过；`VITE_DEMO=1 vite build` 通过。真实 Chromium 390×844：最近 3 条、无横向溢出、44px 按钮、详情、6 动作/20 组草稿、0 完成组、历史 35→35、原记录不变、上次参考与配重、刷新恢复、无外部请求/控制台错误；截图 `easy-quick-repeat-{training,detail,workout}-390.png`。
+- 回收站从训练/计划扩展到 `customEx`、`bodyweight`、`measurements`、`gymCards`、`equipProfiles`。训练/计划继续生成新 id；其余记录保留原 id/日期，避免历史训练、计划和动作引用失联。恢复时写入晚于原删除及记录时间的负向 `deleted` 加回标记，客户端与服务端的 `highestStamp` 同时纳入 `trash` / `conflicts` 时间；同 id 或同日已有记录时拒绝覆盖并保留待处理条目。
+- 验证：`easy-recover`、`EasyRecover`、`sync-merge`、`sync-merge.property` 共 142 个用例及 `sync-stamps-parity` 9 个用例通过；构建通过。真实浏览器 8 项通过：删除身体测量 → 回收站 → 原日期/数值恢复、加回标记、条目清空；同日已有 77.7 时不覆盖待恢复的 99.9，条目保留；无外部请求/控制台错误。截图 `easy-recover-extended-390.png`。
+- 尚未完成：Supabase 账户/同步与真实小米设备授权；旧 APK 同 origin/签名覆盖升级和 OPPO 真机验收；计划/动作库/历史/身体数据/设置页的进一步统一；完整全量回归最终汇总（单 worker 运行中，结果另记）。未发布到 main / gh-pages。

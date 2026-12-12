@@ -14,15 +14,29 @@ const list = v => (Array.isArray(v) ? v : [])
 const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v)
 const clone = o => JSON.parse(JSON.stringify(o))
 
-/** 哪些列表进回收站：训练与计划（有内容、删错了会心疼的）。 */
-export const RECOVERABLE = Object.freeze(['workouts', 'routines'])
+/**
+ * 哪些列表进回收站。训练 / 计划恢复为新 id；其余记录被历史训练、动作引用或按天唯一，
+ * 必须保留原身份（见 RESTORE_IN_PLACE）。
+ */
+export const RECOVERABLE = Object.freeze(['workouts', 'routines', 'customEx', 'bodyweight', 'measurements', 'gymCards', 'equipProfiles'])
+/** 这些类型沿用原 id / 日期；恢复时只补一条晚于删除的加回印记，不换身份。 */
+export const RESTORE_IN_PLACE = new Set(['customEx', 'bodyweight', 'measurements', 'gymCards', 'equipProfiles'])
+const BY_DAY = new Set(['bodyweight', 'measurements'])
+const NAMES = Object.freeze({
+  workouts: '训练', routines: '计划', customEx: '自定义动作', bodyweight: '体重记录',
+  measurements: '身体测量', gymCards: '场馆卡', equipProfiles: '器械档案',
+})
+export const recoverableName = of => NAMES[of] || '记录'
 /** 回收站最多留几条；超出时最旧的先走。 */
 export const TRASH_MAX = 50
 /** 处理完的空壳留多久（过了就清掉，免得状态越攒越大）。 */
 export const CLEARED_KEEP = 90 * 86400000
 
 /** 一条记录在它所属列表里的键：训练没有 id 的老记录按「日期|开始时间」。 */
-export const keyOf = (of, x) => (x?.id != null ? String(x.id) : `${x?.d}|${x?.start}`)
+export const keyOf = (of, x) => {
+  if (BY_DAY.has(of)) return String(x?.d)
+  return x?.id != null ? String(x.id) : `${x?.d}|${x?.start}`
+}
 
 function hashOf(v) {
   const s = JSON.stringify(v) || ''
@@ -101,17 +115,39 @@ export function restoreEntry(S, mapName, id, now = Date.now()) {
   const entry = map?.[id]
   if (!isMap(entry) || entry.record == null || !RECOVERABLE.includes(entry.of)) return null
   const record = clone(entry.record)
-  const fresh = `${entry.key}~r${now.toString(36)}`
-  record.id = fresh
-  // 放回去的是一条自己的记录：不带它原来那个版本的编辑戳。
-  delete record._ts; delete record._f; delete record._u
+  const inPlace = mapName === 'trash' && RESTORE_IN_PLACE.has(entry.of)
+  const fresh = inPlace ? null : `${entry.key}~r${now.toString(36)}`
+  if (!inPlace) record.id = fresh
+  // 新 id 的副本不带原版本戳；原地恢复则保留原始内容与时间，另用更晚的 deleted 加回印记
+  // 告诉其他设备「这条记录是在删除之后恢复的」，不能只靠旧的 _ts / t。
+  if (!inPlace) { delete record._ts; delete record._f; delete record._u }
   const target = list(S[entry.of]).slice()
-  if (target.some(x => x && typeof x === 'object' && keyOf(entry.of, x) === fresh)) return null
+  const alreadyThere = x => x && typeof x === 'object' && keyOf(entry.of, x) === (inPlace ? entry.key : fresh)
+  if (target.some(alreadyThere)) return null
+  // 时钟回拨时也必须晚于原删除印记和记录自身时间，否则下一次合并仍会把它删掉。
+  const deletedAt = Number(S.deleted?.[entry.of]?.[entry.key]) || 0
+  const restoredAt = Math.max(now, Math.abs(deletedAt) + 1, (Number(record._ts) || 0) + 1, (Number(record.t) || 0) + 1)
+  if (inPlace) {
+    if (BY_DAY.has(entry.of)) record.t = restoredAt
+    else record._ts = restoredAt
+    S.deleted = {
+      ...(isMap(S.deleted) ? S.deleted : {}),
+      [entry.of]: { ...(isMap(S.deleted?.[entry.of]) ? S.deleted[entry.of] : {}), [entry.key]: -restoredAt },
+    }
+  }
   target.push(record)
   if (entry.of === 'workouts') target.sort((a, b) => (a.d === b.d ? (a.start || 0) - (b.start || 0) : a.d < b.d ? -1 : 1))
+  if (BY_DAY.has(entry.of)) target.sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0))
   S[entry.of] = target
-  S[mapName] = { ...map, [id]: { ...entry, record: null, cleared: true, _ts: now } }
+  S[mapName] = { ...map, [id]: { ...entry, record: null, cleared: true, _ts: restoredAt } }
   return record
+}
+
+/** 原地恢复是否会撞上同 ID / 同日的现有记录；调用方据此提示，绝不静默覆盖。 */
+export function restoreEntryExists(S, mapName, id) {
+  const entry = isMap(S?.[mapName]) ? S[mapName][id] : null
+  if (!isMap(entry) || entry.record == null || mapName !== 'trash' || !RESTORE_IN_PLACE.has(entry.of)) return false
+  return list(S[entry.of]).some(x => x && typeof x === 'object' && keyOf(entry.of, x) === String(entry.key))
 }
 
 /** 放弃 / 彻底删除：条目留一个带时间戳的空壳。 */

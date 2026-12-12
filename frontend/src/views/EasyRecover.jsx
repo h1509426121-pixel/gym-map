@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { confirmSheet } from '../sheets.jsx'
-import { discardEntry, recoverableOf, restoreEntry } from '../lib/easy-recover.js'
+import { discardEntry, recoverableName, recoverableOf, restoreEntry, restoreEntryExists } from '../lib/easy-recover.js'
 
 // 回收站与冲突版本 —— 数据下的二级页：被删掉的记录，和两台设备改出不同结果时被换下来的版本。
 //
@@ -23,6 +23,10 @@ const when = ms => {
 function describeRecord(entry) {
   const r = entry.record || {}
   if (entry.of === 'routines') return `${r.name || '未命名计划'} · ${list(r.ex).length} 个动作`
+  if (entry.of === 'customEx') return r.n || r.name || '未命名自定义动作'
+  if (entry.of === 'bodyweight') return `${r.d ? cnDate(r.d) : '无日期'}${r.w != null ? ` · ${r.w} kg` : ''}`
+  if (entry.of === 'measurements') return `${r.d ? cnDate(r.d) : '无日期'} · 身体测量`
+  if (entry.of === 'gymCards' || entry.of === 'equipProfiles') return r.name || r.title || r.value || '未命名档案'
   const sets = list(r.entries).reduce((n, e) => n + list(e?.sets).length, 0)
   return `${r.d ? cnDate(r.d) : '无日期'} · ${list(r.entries).length} 个动作 · ${sets} 组${r.note ? ` · 备注「${String(r.note).slice(0, 24)}」` : ''}`
 }
@@ -36,9 +40,17 @@ export default function EasyRecover() {
   const total = trash.length + conflicts.length
 
   const restore = (mapName, e) => {
+    if (restoreEntryExists(S, mapName, e.id)) {
+      toast(e.of === 'bodyweight' || e.of === 'measurements' ? '这一天已有记录，未覆盖；请先查看或整理现有记录。' : '相同 ID 的记录已经存在，未覆盖；请先查看或整理现有记录。')
+      return
+    }
     let rec = null
     update(s => { rec = restoreEntry(s, mapName, e.id) })
-    toast(rec ? (e.of === 'routines' ? '已恢复为一条新计划' : '已恢复为一条新训练') : '这条记录已经处理过了')
+    toast(rec
+      ? (mapName === 'conflicts' || e.of === 'workouts' || e.of === 'routines'
+        ? `已作为新记录恢复：${recoverableName(e.of)}`
+        : `已恢复：${recoverableName(e.of)}`)
+      : '这条记录已经处理过了')
   }
   const discard = (mapName, e) => confirmSheet({
     title: mapName === 'trash' ? '彻底删除这条记录？' : '放弃这个版本？',
@@ -52,7 +64,7 @@ export default function EasyRecover() {
     <li key={e.id}>
       <div className="ep-row ep-row-static">
         <span className="ep-row-label ep-stack">
-          <span>{e.of === 'routines' ? '计划' : '训练'}</span>
+          <span>{recoverableName(e.of)}</span>
           <span className="ep-row-sub">{describeRecord(e)}</span>
           <span className="ep-row-sub">
             {mapName === 'trash' ? `删除于 ${when(e.at) || '未知时间'}` : `另一台设备上的版本 · ${when(e.at) || '时间未知'}`}
@@ -91,9 +103,9 @@ export default function EasyRecover() {
         {trash.length ? (
           <ul className="ep-list-reset">{trash.map(e => row('trash', e))}</ul>
         ) : (
-          <p className="ep-note" style={{ marginTop: 0 }}>删掉的训练和计划会留在这里，可以随时恢复。</p>
+          <p className="ep-note" style={{ marginTop: 0 }}>删掉的训练、计划、自定义动作、身体数据和器械档案会留在这里，可以恢复。</p>
         )}
-        <p className="ep-note">恢复会生成新的记录 id；原来的删除记录保持不变，所以不会和别的设备上的同名记录冲突。最多保留最近 50 条。</p>
+        <p className="ep-note">训练和计划恢复为新记录；动作、身体数据与器械档案保留原身份，避免历史关联失效。同 ID 或同一天已有记录时不会覆盖。最多保留最近 50 条，永久删除需再次确认。</p>
       </section>
     </div>
   )

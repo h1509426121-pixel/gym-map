@@ -1232,6 +1232,8 @@ export function highestStamp(S) {
     }
   }
   for (const f of STAMPED_MAPS) if (isMap(S[f])) for (const v of Object.values(S[f])) see(stampOf(v))
+  // 回收站与冲突条目各有自己的处理时间；新的删除 / 恢复必须排在它们之后。
+  for (const f of ['trash', 'conflicts']) if (isMap(S[f])) for (const v of Object.values(S[f])) see(stampOf(v))
   for (const e of [...list(S.bodyweight), ...list(S.measurements)]) if (e && typeof e === 'object') see(e.t)
   return m
 }
