@@ -71,12 +71,6 @@
         path.setAttribute('fill-rule','evenodd');
         path.setAttribute('vector-effect','non-scaling-stroke');
         group.append(path);
-        // A wider invisible contour keeps small muscles tappable without changing what is painted.
-        const hit=svgNode('path');
-        hit.setAttribute('d',d);
-        hit.setAttribute('class','easy-recovery-hit');
-        hit.setAttribute('vector-effect','non-scaling-stroke');
-        group.append(hit);
       }
       fragment.append(group);
     }
