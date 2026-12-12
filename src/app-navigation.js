@@ -25,7 +25,8 @@
     app.dataset.primary=primary;
     byId('easy-page-title').textContent=activeView==='map'?(picker.state().switchReturn?'更换器械':'地图'):title;
     const iso=GymPlans.localDate(),date=GymPlans.shortDate(iso)+' · '+GymPlans.dayNames[GymPlans.weekdayNumber(iso)];
-    byId('easy-page-subtitle').textContent=recording?(backfillMode?journalDate:''):!visible?'':training?date:'';
+    // The three first-level pages share one top area: the same date line above the same title.
+    byId('easy-page-subtitle').textContent=recording?(backfillMode?journalDate:''):!visible?'':date;
     byId('easy-page-subtitle').hidden=!byId('easy-page-subtitle').textContent;
     for(const [id,selected] of [['view-map',!visible],['view-recovery',visible&&pane==='recovery'],['view-journal',training||activeView==='map'],['view-plan',visible&&pane==='plan'],['view-data',visible&&['data','history','measurements','health'].includes(pane)]]) byId(id).setAttribute('aria-pressed',String(selected));
   }
@@ -123,8 +124,10 @@
     const targets=[journal,heading].filter(Boolean);
     const start=isTap?{transform:'translateX('+from+'px)',opacity:.6}:{transform:'translateX('+from+'px)'};
     const end=isTap?{transform:'none',opacity:1}:{transform:'none'};
-    for(const el of targets){el.style.transform=start.transform;if(isTap)el.style.opacity=start.opacity;}
-    const settle=()=>{if(token===slideToken)for(const el of targets){el.style.transform='';el.style.opacity='';}};
+    // The page change animates on the compositor: promote the two moving surfaces for the
+    // transition only, so a large page does not repaint on every frame of the slide.
+    for(const el of targets){el.style.willChange='transform,opacity';el.style.transform=start.transform;if(isTap)el.style.opacity=start.opacity;}
+    const settle=()=>{if(token===slideToken)for(const el of targets){el.style.transform='';el.style.opacity='';el.style.willChange='';}};
     requestAnimationFrame(()=>{
       if(token!==slideToken)return;
       let last=null;

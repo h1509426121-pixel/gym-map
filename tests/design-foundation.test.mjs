@@ -34,3 +34,18 @@ test('retired legacy stylesheets never return',()=>{
 });
 
 test('semantic roles, independent SVG labels and chart typography',()=>{const roles=JSON.parse(readFileSync(new URL('../docs/design/typography-roles.json',import.meta.url),'utf8'));assert.ok(Object.keys(roles).length>=20);assert.doesNotMatch(css,/body\s*\{[^}]*font-variant-numeric\s*:\s*tabular-nums/);const floor=readFileSync(new URL('../floorplan.svg',import.meta.url),'utf8');assert.equal([...floor.matchAll(/<text\b/g)].length,[...floor.matchAll(/<text data-map-text-role=/g)].length);assert.match(css,/html\[data-ep-large-type=true\]/);});
+test('selection never changes text weight',()=>{assert.doesNotMatch(css,/aria-pressed=true\][^{}]*\{[^}]*font-weight/);assert.doesNotMatch(css,/aria-pressed="true"\][^{}]*\{[^}]*font-weight/);});
+test('every interactive control reaches the shared touch target',()=>{
+  // The touch-target block is the single owner; every control it lists must be inside that one rule.
+  const owner=readFileSync(new URL('../src/styles/design-system.css',import.meta.url),'utf8');
+  const start=owner.indexOf('9b. Interaction targets');
+  assert.ok(start>0,'the touch-target block must exist');
+  const block=owner.slice(start,owner.indexOf('/* ----------',start+10));
+  assert.match(block,/min-height: var\(--ep-tap\);/,'the block must apply the shared target');
+  for(const target of ['.journal-sync-actions .journal-quiet','.journal-sport-presets button','.plan-move-item button','.plan-alternate','.plan-today-details summary','.plan-rules-details summary','.journal-machine-settings summary','.journal-correction-backup summary','.easy-update-notice button','.journal-entry .journal-setup select'])
+    assert.ok(block.includes(target),target+' must be owned by the touch-target block');
+  // The segmented control is a control too, so it must not keep its own smaller height.
+  assert.match(owner,/\.easy-training-tabs button, \.journal-type-switch button, \.measure-mode-switch button \{\s*min-height: var\(--ep-tap\);/);
+});
+test('no visible text falls back to a browser default size',()=>{assert.match(css,/\.journal-picker-choice small \{[^}]*font-size: var\(--ep-role-meta-size\)/);assert.match(css,/\.ep-row-icon > \.ep-icon \{ width: 16px; height: 16px; \}/);});
+test('a full-screen secondary page uses the secondary title role',()=>{const account=readFileSync(new URL('../src/styles/account.css',import.meta.url),'utf8');assert.match(account,/\.easy-login-body>h2\{[^}]*--ep-role-secondary-title-size/);assert.doesNotMatch(account,/--ep-role-title-size/);});
