@@ -16,14 +16,8 @@
 .ep-row{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;margin:0;padding:10px 12px;border:0;border-radius:0;background:transparent;color:var(--text-primary);text-align:left;font:inherit}
 .ep-row:active{background:var(--soft)}
 .ep-row:focus-visible{outline:2px solid var(--focus-ring);outline-offset:-2px}
-.ep-row-icon{display:inline-flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;border-radius:7px;color:#fff;background:var(--text-tertiary)}
-.ep-row-icon>.ep-icon{width:17px;height:17px}
-.ep-row-icon[data-tone="blue"]{background:var(--ep-tone-blue)}
-.ep-row-icon[data-tone="green"]{background:var(--ep-tone-green)}
-.ep-row-icon[data-tone="orange"]{background:var(--ep-tone-orange)}
-.ep-row-icon[data-tone="red"]{background:var(--ep-tone-red)}
-.ep-row-icon[data-tone="indigo"]{background:var(--ep-tone-indigo)}
-.ep-row-icon[data-tone="gray"]{background:var(--ep-tone-gray)}
+/* The settings row icon is owned by design-system.css §9b: one monochrome line glyph, no
+   coloured tile. The per-tone tiles that used to live here are gone. */
 .ep-row-label{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
 .ep-row-value{flex:0 1 auto;max-width:50%;overflow:hidden;color:var(--muted);text-overflow:ellipsis;white-space:nowrap;font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-meta);line-height:var(--ep-leading-role-meta);letter-spacing:var(--ep-tracking-normal)}
 .ep-row-chevron{display:inline-flex;flex:none;color:var(--text-tertiary)}
@@ -51,4 +45,4 @@
 .ep-field-row label{min-width:0;color:var(--text-primary)}
 .ep-list-stack>.ep-detail,.ep-list-stack>.journal-sync{background:transparent}
 .ep-sync-host>.journal-sync{margin:0;padding:10px 12px;background:transparent;border-radius:0}
-@media(max-width:360px){.ep-row{gap:9px;padding-inline:10px}.ep-row-icon{width:26px;height:26px}.ep-row-value{max-width:42%}}
+@media(max-width:360px){.ep-row{gap:9px;padding-inline:10px}.ep-row-value{max-width:42%}}

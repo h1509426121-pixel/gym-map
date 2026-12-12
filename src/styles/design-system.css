@@ -33,8 +33,7 @@
 :root{--field-surface:var(--bg-surface-2);--field-line:var(--border-subtle)}
 /* Body map neutrals: untracked anatomy stays readable without competing with the state colours. */
 :root{--ep-body-fill:color-mix(in srgb,var(--text-tertiary) 26%,var(--surface));--ep-body-stroke:color-mix(in srgb,var(--text-tertiary) 55%,var(--border-strong))}
-/* Settings row icon tiles: one shared palette instead of per-page literals. */
-:root{--ep-tone-blue:#007aff;--ep-tone-green:#34c759;--ep-tone-orange:#ff9500;--ep-tone-red:#ff3b30;--ep-tone-indigo:#5856d6;--ep-tone-gray:#8e8e93}
+/* Settings row icons no longer carry a per-row colour tile, so the tone palette is gone. */
 
 /* ---------- 2. Framework7 compatibility layer ----------
  * F7's stylesheet contains a document-level reset. Easy Pro stays the single
@@ -344,7 +343,10 @@ button { display: inline-block; width: auto; }
 .journal-entry .journal-setup select { min-height: var(--ep-tap); }
 /* The equipment code in the movement picker had no role and fell back to the browser's <small>. */
 .journal-picker-choice small { font-size: var(--ep-role-meta-size); font-weight: var(--ep-weight-role-meta); line-height: var(--ep-leading-role-meta); letter-spacing: var(--ep-tracking-normal); }
-/* Row icons use the 16px icon step, not an in-between size. */
+/* ---------- 9b. Settings row icon (single owner) ----------
+ * A plain line glyph in the secondary text colour: no coloured tile, so colour stays reserved
+ * for selection, explicit actions and real states. One size at every width. */
+.ep-row-icon { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 24px; height: 24px; color: var(--text-secondary); }
 .ep-row-icon > .ep-icon { width: 16px; height: 16px; }
 
 /* ---------- 7. Overlays ---------- */
