@@ -9,8 +9,7 @@ export const normalizePhone = value => {
   return account;
 };
 export function validateNewPassword(value){
-  if(typeof value!=='string'||Array.from(value).length<12||new TextEncoder().encode(value).length>72)
-    throw new Error('密码至少12个字符，且不超过72字节');
+  if(typeof value!=='string'||value.length===0) throw new Error('请输入密码');
   return value;
 }
 // One place that turns an authentication or account-service failure into actionable Chinese text.
@@ -29,7 +28,7 @@ export function loginMessage(error){
   if(/session_expired|refresh_token_not_found|bad_jwt|jwt expired/i.test(text))return '登录状态已过期，请重新登录。';
   if(code==='NOT_CONFIGURED'||/account service not configured/i.test(text))return '账户服务未配置，请联系管理员。';
   if(code==='FINALIZE_FAILED')return '注册暂时未完成，请稍后重试。';
-  if(code==='WEAK_PASSWORD')return '密码至少12个字符，且不超过72字节。';
+  if(code==='WEAK_PASSWORD')return '密码不符合认证服务要求，请更换后重试。';
   if(status===404||/requested function was not found/i.test(text))return '账户服务未部署（数字账号接口缺失），请联系管理员。';
   if(/edge function|non-2xx/i.test(text))return '账户服务暂时不可用，请稍后重试或联系管理员。';
   if(/fetch|network|abort/i.test(text))return '网络连接失败，本机数据未受影响，请稍后重试。';
@@ -85,7 +84,7 @@ export function createAccountService(client){
       if(!result?.ok){
         const code=String(result?.code??'');
         if(code==='FINALIZE_FAILED')throw Object.assign(new Error('注册暂时未完成，请稍后重试。'),{code});
-        if(code==='WEAK_PASSWORD')throw Object.assign(new Error('密码至少12个字符，且不超过72字节。'),{code});
+        if(code==='WEAK_PASSWORD')throw Object.assign(new Error('密码不符合认证服务要求，请更换后重试。'),{code});
         if(code==='NOT_CONFIGURED')throw Object.assign(new Error('账户服务未配置，请联系管理员。'),{code});
         throw new Error('注册失败，请稍后重试或联系管理员。');
       }
