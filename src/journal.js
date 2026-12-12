@@ -2909,7 +2909,7 @@
         const recording=pane==='log'&&canRecord()&&(sport||strength);
         const date=journalDate===localDate()?'今天':dateLabel(journalDate);
         const context=[person()?.name??'训练人',date,...(sport?[]:[(points.get(sourceId)??externalPoint(sourceId))?.code??'未标器械'])].join(' · ');
-        return {pane,recording,context,journalDate,backfillMode,profileId,hasMap:!venueId()};
+        return {pane,recording,context,journalDate,backfillMode,profileId,profileName:person()?.name??'',hasMap:!venueId()};
       },
       writing(){return Boolean(savingSet||savingSport||pendingCount);},
       open(record, moveId, recordDay) {

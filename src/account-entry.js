@@ -182,7 +182,10 @@ function start(){
     const {authenticated:verified}=live();
     const owner=verified?(session.account?.user_id?.toLowerCase()??null):null;
     return {owner,profileId:owner?(session.account.legacy_profile_id||owner):null,
-      state:session.state,epoch:session.epoch,expiresAt:owner&&owner===tokenOwner?tokenExpiresAt:null};
+      state:session.state,epoch:session.epoch,expiresAt:owner&&owner===tokenOwner?tokenExpiresAt:null,
+      // The display name and masked account are already shown in the account card; other modules may read them.
+      name:verified&&typeof session.account?.name==='string'?session.account.name:null,
+      phoneMask:verified&&typeof session.account?.phone_mask==='string'?session.account.phone_mask:null};
   };
   let lastAccess='';
   const publishAccess=()=>{

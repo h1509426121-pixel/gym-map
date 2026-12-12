@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.15.0">
+  <meta name="easy-pro-version" content="3.15.1">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -364,6 +364,13 @@ window.EasyInteraction=(()=>{
     </div>
     <div class="easy-settings-scroll" id="easy-settings-scroll">
     <div class="ep-settings-page" id="easy-settings-home" data-settings-page="home">
+      <section class="ep-group ep-profile-group">
+        <button type="button" class="ep-profile-card" id="easy-profile-open" data-settings-open="profile">
+          <span class="ep-profile-avatar ep-profile-avatar-lg" id="easy-profile-avatar" aria-hidden="true"></span>
+          <span class="ep-profile-text"><strong id="easy-profile-name"></strong><small class="journal-history-meta" id="easy-profile-sub"></small></span>
+          <span class="ep-row-chevron">@@icon:chevron-right:detail@@</span>
+        </button>
+      </section>
       <section class="ep-group">
         <h3 class="ep-group-label">账户</h3>
         <div class="ep-list">
@@ -426,6 +433,35 @@ window.EasyInteraction=(()=>{
         </div>
       </section>
       <p class="ep-settings-footnote" id="easy-settings-version"></p>
+    </div>
+
+    <div class="ep-settings-page" id="easy-settings-page-profile" data-settings-page="profile" hidden>
+      <section class="ep-group">
+        <h3 class="ep-group-label">头像</h3>
+        <div class="ep-list">
+          <div class="ep-profile-edit">
+            <span class="ep-profile-avatar ep-profile-avatar-lg" id="easy-profile-preview" aria-hidden="true"></span>
+            <div class="ep-profile-edit-actions">
+              <button type="button" class="journal-quiet" id="easy-profile-upload">选择照片</button>
+              <button type="button" class="journal-quiet" id="easy-profile-avatar-reset">恢复默认</button>
+              <input type="file" id="easy-profile-file" accept="image/*" hidden>
+            </div>
+          </div>
+        </div>
+        <p class="ep-group-note">头像只保存在这台设备，不会上传。</p>
+      </section>
+      <section class="ep-group">
+        <h3 class="ep-group-label">名字</h3>
+        <form id="easy-profile-form" class="ep-form" novalidate>
+          <div class="ep-field">
+            <label for="easy-profile-name-input">显示名称</label>
+            <input id="easy-profile-name-input" maxlength="24" autocomplete="off" aria-describedby="easy-profile-error">
+            <p class="ep-field-error" id="easy-profile-error" role="status" hidden></p>
+          </div>
+          <button class="journal-primary ep-form-submit" type="submit" id="easy-profile-save">保存</button>
+        </form>
+        <p class="ep-group-note">名字只保存在这台设备，不改动训练档案和云端记录。</p>
+      </section>
     </div>
 
     <div class="ep-settings-page" id="easy-settings-page-account" data-settings-page="account" hidden>
