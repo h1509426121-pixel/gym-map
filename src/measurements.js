@@ -195,7 +195,7 @@
       return Math.floor(value / 60) + '小时' + Math.round(value % 60) + '分';
     };
     function healthTimeLabel(value) {
-      if (!value) return '暂无记录';
+      if (!value) return '还没有记录';
       if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return dateLabel(value);
       const date = new Date(value);
       if (Number.isNaN(date.getTime())) return String(value);
@@ -206,7 +206,7 @@
     // rendering is added only when it would land on a different calendar day,
     // so a timezone difference can never silently move a measurement's date.
     function healthRecordedTimeLabel(value) {
-      if (!value) return '暂无记录';
+      if (!value) return '还没有记录';
       if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return dateLabel(value);
       const match = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(?::(\d{2}))?(?:\.\d+)?\s*(Z|[+-]\d{2}:?\d{2})?$/.exec(String(value).trim());
       if (!match) return healthTimeLabel(value);
@@ -412,7 +412,7 @@
       expired:'授权已过期。点击「刷新云端数据」重新授权读取；手动记录与历史设备数据不会被删除。',
       failed:'读取失败，可稍后重试。本机缓存与手动记录不受影响。',
       'offline-cache':'当前离线，显示的是本机上次读取的缓存。',
-      empty:'已授权，设备暂无记录。',
+      empty:'已授权，设备还没有记录。',
     };
     function deviceStatus() {
       const same = sameContext(context,healthContext());
@@ -509,7 +509,7 @@
         moreButton(healthData.daily.length, 7, '睡眠与心率');
       }
       if (!healthData.body.length && !healthData.daily.length) {
-        list.append(node('p', 'journal-empty', '暂无设备记录。手动记录不受影响。'));
+        list.append(node('p', 'journal-empty', '还没有设备记录，手动记录不受影响。'));
       }
     }
     function drawHealthWeightTrend() {
@@ -624,16 +624,16 @@
       setHealthText('device-score', body?.bodyScore);
       setHealthText('device-whr', body?.whr);
       setHealthText('device-steps', latestDaily?.steps);
-      setHealthText('device-body-date', body ? healthRecordedTimeLabel(body.measuredAt) : '暂无测量');
+      setHealthText('device-body-date', body ? healthRecordedTimeLabel(body.measuredAt) : '还没有测量');
       setHealthText('device-provenance', healthProvenanceText(body, latestDaily));
       const missing = body ? [['体重','weight'],['体脂率','bodyFatPct'],['骨骼肌量','skeletalMuscle'],['脂肪量','fatMass']].filter(([,key]) => body[key] === null).map(([label]) => label) : [];
       const missingNote = get('device-missing-note');
       if (missingNote) { missingNote.hidden = missing.length === 0; missingNote.textContent = missing.length ? '设备未提供：' + missing.join('、') + '（不做换算或估算）' : ''; }
       setHealthText('device-sleep-total', sleep ? healthSleepText(sleep.sleepMin) : '—');
-      setHealthText('device-sleep-detail', sleep ? ['深睡 ' + (sleep.sleepDeepMin == null ? '—' : sleep.sleepDeepMin + ' 分钟'), '浅睡 ' + (sleep.sleepLightMin == null ? '—' : sleep.sleepLightMin + ' 分钟'), sleep.sleepRemMin == null ? null : 'REM ' + sleep.sleepRemMin + ' 分钟', sleep.sleepAwakeMin == null ? null : '清醒 ' + sleep.sleepAwakeMin + ' 分钟'].filter(Boolean).join(' · ') : '暂无睡眠记录');
+      setHealthText('device-sleep-detail', sleep ? ['深睡 ' + (sleep.sleepDeepMin == null ? '—' : sleep.sleepDeepMin + ' 分钟'), '浅睡 ' + (sleep.sleepLightMin == null ? '—' : sleep.sleepLightMin + ' 分钟'), sleep.sleepRemMin == null ? null : 'REM ' + sleep.sleepRemMin + ' 分钟', sleep.sleepAwakeMin == null ? null : '清醒 ' + sleep.sleepAwakeMin + ' 分钟'].filter(Boolean).join(' · ') : '还没有睡眠记录');
       setHealthText('device-sleep-score', sleep?.sleepScore);
       setHealthText('device-resting', resting?.restingHr);
-      setHealthText('device-sleep-date', sleep ? dateLabel(sleep.date) : '暂无记录');
+      setHealthText('device-sleep-date', sleep ? dateLabel(sleep.date) : '还没有记录');
       setHealthText('device-last-sync', status.syncText || null);
       renderDeviceHistory();
       drawHealthWeightTrend();
@@ -915,7 +915,7 @@
           ...(readings.length>1?[drawChart(readings, { unit: activeField.unit, value: item => item[activeField.key], connectMissing: false })]:[]),
         );
       } else {
-        plot.append(node('p', 'journal-empty', `暂无${activeField.label}记录。`));
+        plot.append(node('p', 'journal-empty', `还没有${activeField.label}记录。`));
       }
 
       const list = get('list');

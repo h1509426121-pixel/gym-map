@@ -152,7 +152,7 @@
   function growthBetter(d,x,y){return d.lower?x<y:x>y;}
   function describeGrowth(d,from,to){
     const delta=Math.round(Math.abs(to-from)*100)/100;
-    return {from,to,delta,type:d.type,unit:d.unit,basis:d.basis,message:(d.type==='assistance'?'助力新纪录 · −':d.type==='duration'?'时长新纪录 · +':d.type==='reps'?'同重量次数新纪录 · +':'同次数重量新纪录 · +')+delta+d.unit};
+    return {from,to,delta,type:d.type,unit:d.unit,basis:d.basis,message:(d.type==='assistance'?'新纪录 · 助力 −':d.type==='duration'?'新纪录 · 时长 +':d.type==='reps'?'新纪录 · 同重量次数 +':'新纪录 · 同次数重量 +')+delta+d.unit};
   }
   function growthDelta(set,history,canonical=id=>id,timed=false){
     if(!growthEligible(set,{timed}))return null;

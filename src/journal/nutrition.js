@@ -237,7 +237,7 @@
         }
         for(const [id,,unit] of metrics){const r=rangeFor(id,target);el('target-'+id).textContent=r&&r.every(safe)?'参考 '+(r[0]===r[1]?fmt(r[0]):fmt(r[0])+'–'+fmt(r[1]))+' '+unit:'';}
         const d=healthDate||localDate(),plan=GymPlans.resolveDayPlan(planProfile(active),customDaysFor(active),d),sets=data.sets.filter(x=>x.profileId===active&&x.day===d),sports=data.sports.filter(x=>x.profileId===active&&x.day===d);
-        el('activity-today').hidden=true;el('activity-today').textContent=(d===localDate()?'今日计划：':'按当前周计划参考：')+plan.title+' · '+(sets.length?'已登记 '+sets.length+' 组':'暂无训练登记')+' · '+(safe(v.steps)?fmt(v.steps)+' 步':'步数未记录')+(sports.length?' · '+sports.map(x=>x.sportName).join('、'):'');
+        el('activity-today').hidden=true;el('activity-today').textContent=(d===localDate()?'今日计划：':'按当前周计划参考：')+plan.title+' · '+(sets.length?'已登记 '+sets.length+' 组':'还没登记训练')+' · '+(safe(v.steps)?fmt(v.steps)+' 步':'步数没记')+(sports.length?' · '+sports.map(x=>x.sportName).join('、'):'');
         const pg=el('water-progress');pg.hidden=!target||!safe(v.water);pg.max=target?.water||100;pg.value=Math.min(v.water||0,pg.max);
         el('next').disabled=d>=localDate();el('data-date').max=localDate();el('data-date').value=d;
         renderReview();
@@ -250,7 +250,7 @@
         for(const [id,label,unit] of [['sleep','睡眠均值','小时'],['energy','登记热量均值','kcal'],['protein','登记蛋白均值','g'],['steps','步数均值','步']]){const z=average(id);box.append(node('p','health-review-line',label+' · '+(z.n?fmt(z.mean)+' '+unit:'—')+'（'+z.n+'/14 天）'));}
         const start=shiftDate(localDate(),-6),aerobicEntries=data.sports.filter(s=>s.profileId===active&&s.day>=start&&s.day<=localDate()&&['medium','high'].includes(s.intensity)&&safe(s.durationMinutes)&&/跑步|游泳|骑行|爬坡|羽毛球|网球|快走|有氧|椭圆|划船/.test(s.sportName));
         const aerobic=aerobicEntries.reduce((s,x)=>s+x.durationMinutes*(x.intensity==='high'?2:1),0);
-        box.append(node('p','health-review-line','近7日中等强度等效有氧 · '+(aerobicEntries.length?fmt(aerobic)+' 分钟':'暂无符合条件的登记')+'；长期参考 150 分钟（高强度按2倍时长折算）'));
+        box.append(node('p','health-review-line','近7日中等强度等效有氧 · '+(aerobicEntries.length?fmt(aerobic)+' 分钟':'还没有符合条件的登记')+'；长期参考 150 分钟（高强度按2倍时长折算）'));
         const all=data.bodyStats.filter(x=>x.profileId===active&&x.day<=localDate()).sort((a,b)=>a.day.localeCompare(b.day));
         const weightMap=new Map(all.filter(x=>safe(x.weight)).map(x=>[x.day,x.weight]));
         const window=Array.from({length:28},(_,i)=>{const d=shiftDate(localDate(),i-27);return {day:d,value:weightMap.get(d)??null};});

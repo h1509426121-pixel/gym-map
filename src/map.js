@@ -480,7 +480,7 @@
     if (!matches.length) {
       const row = document.createElement('li');
       row.className = 'no-results';
-      row.textContent = activeCategory ? '当前部位无匹配结果，可取消筛选后再查找' : '无搜索结果';
+      row.textContent = activeCategory ? '这个部位没有匹配的器械，取消筛选再找找' : '没搜到，换个词试试';
       searchResults.append(row);syncVisualStates();
       return;
     }

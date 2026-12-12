@@ -29,7 +29,7 @@
       if(!goal)return;
       const target=Math.min(99,Math.max(goal.target,goal.done)+1);
       if(target<=goal.target)return;
-      if(!writeConvenience(dailyTargetKey(profileId,journalDate,goal.id),target)){feedback('加组目标未能保存。',true);return;}
+      if(!writeConvenience(dailyTargetKey(profileId,journalDate,goal.id),target)){feedback('加组目标没存上，检查一下存储。',true);return;}
       if(open)chooseMovement(id,point||undefined);else renderLog();
     }
     function renderPlanBanner() {

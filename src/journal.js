@@ -962,7 +962,7 @@
       onApplyToday({actorId,today,sourceDate,day}) {
         if(isSaving()||!canRecord()||profileId!==actorId||today!==localDate()||!GymRecordCore.validDate(sourceDate)||!day||!Array.isArray(day.moves))return;
         if(!writeConvenience(dailyPlanKey(actorId,today),{sourceDate,day:JSON.parse(JSON.stringify(day))})){
-          feedback('本机课表未能保存，请检查存储。',true);return;
+          feedback('课表没存上，检查一下存储。',true);return;
         }
         showPane('log');journalDate=today;backfillMode=false;recordReturn=null;movementId='';sourceId='';resetChoice();
       },
@@ -1149,7 +1149,7 @@
       const input=get('weight-step'),step=input.value===''?null:input.valueAsNumber;
       if(!get('weight-step-row').hidden&&step!==null&&(!Number.isFinite(step)||step<.01||step>100)){get('machine-feedback').textContent='请填写实际重量步长（0.01–100 kg）';return;}
       const ok=writeConvenience(setupKey(),seat||backrest?{seat,backrest}:null)&& (get('weight-step-row').hidden||writeConvenience(machineStepKey(),step));
-      get('machine-feedback').textContent=ok?'设置已保存到此设备':'保存失败，请检查本机存储';
+      get('machine-feedback').textContent=ok?'设置已记在这台设备':'没存上，检查一下本机存储';
       if(ok)renderMachineSettings();
     });
     function renderSource() {
@@ -1897,13 +1897,13 @@
       if(!item){get('venue-gear-feedback').textContent='请输入器械名称';return;}
       const existing=gearList(venue,movementId).find(g=>g.name===name);
       if(existing){chooseVenueGear(existing.id);return;}
-      try{const raw=localStorage.getItem(scoped(convenienceKey));const v=raw===null?{}:JSON.parse(raw);if(!v||typeof v!=='object'||Array.isArray(v))throw Error('invalid');v[gearKey(id)]=item;localStorage.setItem(scoped(convenienceKey),JSON.stringify(v));}catch{get('venue-gear-feedback').textContent='保存失败，请检查本机存储';return;}
+      try{const raw=localStorage.getItem(scoped(convenienceKey));const v=raw===null?{}:JSON.parse(raw);if(!v||typeof v!=='object'||Array.isArray(v))throw Error('invalid');v[gearKey(id)]=item;localStorage.setItem(scoped(convenienceKey),JSON.stringify(v));}catch{get('venue-gear-feedback').textContent='没存上，检查一下本机存储';return;}
       chooseVenueGear(id);
     });
     controls.mode.addEventListener('change', () => {
       controls.weight.value = '';
       if(!selectedSet&&sourceId&&!fixedWeightMode()&&Object.hasOwn(weightTypes,controls.mode.value)){
-        if(!writeConvenience(modePreferenceKey(),controls.mode.value))feedback('计重偏好未能记忆，请检查存储。',true);
+        if(!writeConvenience(modePreferenceKey(),controls.mode.value))feedback('计重偏好没记住，检查一下存储。',true);
       }
       updateWeightMode();
       renderMachineSettings();
@@ -2011,7 +2011,7 @@
       lastSaved = oldSet ? null : set;
       suggestSet(set.mode);
       render();
-      let message=oldSet ? '修改已保存' : `第 ${activeSets().length} 组已记录`;
+      let message=oldSet ? '这一组已改好' : `第 ${activeSets().length} 组已记录`;
       feedback(message);
       if(!oldSet&&ctx.mode==='normal'&&ctx.localDate===localDate())try{const milestone=window.EasyInteraction.delight(controls.feedback,delight,set.day);if(milestone)feedback(milestone);}catch{}
       else window.EasyInteraction.success(controls.feedback,10);
@@ -2189,7 +2189,7 @@
       status.dataset.state = '';
       const badge=document.getElementById('easy-sync-summary');
       const badgeState=(label,state)=>{if(badge){badge.textContent=label;badge.dataset.state=state;badge.dataset.quiet=String(state==='synced'||state==='syncing'||((state==='pending'||state==='offline')&&!pendingCount));badge.setAttribute('aria-label',label+'，查看训练与体测同步详情');}};
-      if(pendingCount<0){status.textContent='同步队列无法读取 · 已保护原数据，请备份';status.dataset.state='error';badgeState('同步异常','error');return;}
+      if(pendingCount<0){status.textContent='同步队列读不出来 · 记录都在本机，先备份';status.dataset.state='error';badgeState('同步异常','error');return;}
       if (accountLocked()) {
         message = '登录后同步个人记录';
       } else if (localPhase()) {
@@ -2199,18 +2199,18 @@
         message = pendingCount ? `离线使用中 · ${pendingCount} 项待同步` : '离线使用中';
       } else if (syncState === 'error') {
         message = pendingCount ? `训练与体测待上传 ${pendingCount} 项 · 已保存在此浏览器`
-          : '同步失败';
+          : '这次没同步上，记录都在本机';
         status.dataset.state = 'error';
       } else if (syncState === 'syncing') {
         message = pendingCount ? `训练与体测同步 ${pendingCount} 项…` : '同步中…';
       } else if (syncState === 'synced' && !pendingCount) {
         message = syncTimeLabel ? `训练与体测已同步 · ${syncTimeLabel}` : '训练与体测已同步';
       } else {
-        message = pendingCount ? `训练与体测待同步 ${pendingCount} 项` : '正在连接训练与体测云端…';
+        message = pendingCount ? `训练与体测待同步 ${pendingCount} 项` : '正在连接云端…';
       }
       if (status.textContent !== message) status.textContent = message;
       if(navigator.onLine===false)badgeState(pendingCount?'本机已保存 · 待同步':'离线','offline');
-      else if(syncState==='error')badgeState(pendingCount?'待同步 '+pendingCount:'同步失败','error');
+      else if(syncState==='error')badgeState(pendingCount?'待同步 '+pendingCount:'未同步','error');
       else if(syncState==='syncing')badgeState('同步中','syncing');
       else if(syncState==='synced'&&!pendingCount)badgeState('已同步','synced');
       else badgeState(pendingCount?'待同步 '+pendingCount:'同步未确认','pending');
@@ -2579,13 +2579,13 @@
     function syncError(phase, error) {
       if (error?.code === 'SESSION_REQUIRED' || error?.code === 'SESSION_CHANGED') return '登录已失效，请重新登录';
       if (error?.code === 'SYNC_CONFLICT') return '云端版本冲突，本地记录已保留';
-      if (error?.code === 'CURSOR_RESET_REQUIRED') return '同步位置已重置，请稍后重试';
+      if (error?.code === 'CURSOR_RESET_REQUIRED') return '同步位置已重置，联网后再试';
       if (error.status === 401 || error.status === 403) return `${phase}被拒绝（HTTP ${error.status}）`;
-      if (error.status) return `${phase}失败（HTTP ${error.status}）`;
+      if (error.status) return `${phase}没完成（HTTP ${error.status}）`;
       if (error.name === 'AbortError') return `${phase}超时`;
       if (error instanceof JournalError) return error.message;
       if (error instanceof DOMException) return '浏览器存储暂不可用';
-      return `${phase}失败，暂时无法连接云端`;
+      return `${phase}没成功，暂时连不上云端；记录都在本机`;
     }
 
     // Account mode has no shared-room fallback: the account transport is required.

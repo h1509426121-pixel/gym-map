@@ -32,7 +32,7 @@
     ],
     rules: [
       '训练前按需要热身，按实际完成情况记录。',
-      '复合动作组间休息 2–3 分钟，孤立动作休息 60–120 秒。',
+      '复合动作歇 2–3 分钟，孤立动作歇 60–120 秒。',
       '前两周每组保留约 3 次余力，不主动追求力竭。',
       '所有正式组均能标准完成目标次数上限且仍有余力时，再小幅增加重量。',
       '睡眠不足、明显疲劳或肌肉酸痛影响动作时，适当减少组数或重量。',
@@ -81,7 +81,7 @@
         3: {
           title: '周三自由日（不设计划）',
           category: '休息',
-          note: '不设置固定训练任务，可自行休息、散步或进行任何其它运动，需要记录点下方入口即可。',
+          note: '今天不排固定任务，歇着、散步或随便动动都行；要记录用下面的入口。',
           moves: [],
           isFreeDay: true,
         },
@@ -114,14 +114,14 @@
         6: {
           title: '周末自由日（不设计划）',
           category: '休息',
-          note: '不预设训练项目，休息、自由加练或任意运动均可；需要记录直接用下方三个通用入口。',
+          note: '今天不排项目，歇着、加练或随便动动都行；要记录用下面三个入口。',
           moves: [],
           isFreeDay: true,
         },
         7: {
           title: '周末自由日（不设计划）',
           category: '休息',
-          note: '不预设训练项目，休息、自由加练或任意运动均可；需要记录直接用下方三个通用入口。',
+          note: '今天不排项目，歇着、加练或随便动动都行；要记录用下面三个入口。',
           moves: [],
           isFreeDay: true,
         },
@@ -540,7 +540,7 @@
       container.replaceChildren();
       if (free) return;
       if (!editingMoves.length) {
-        container.append(node('p', 'journal-empty', '暂无动作'));
+        container.append(node('p', 'journal-empty', '还没有动作'));
         return;
       }
       editingMoves.forEach((move, idx) => {
@@ -628,9 +628,9 @@
       if (!active.isFreeDay && active.moves.length) {
         for(const move of active.moves)appendMoveCard(movesBox,move);
       } else if (active.isFreeDay) {
-        movesBox.append(node('p', 'journal-history-meta', '没有固定训练任务，按自己的节奏安排。'));
+        movesBox.append(node('p', 'journal-history-meta', '今天不排固定任务，按自己的节奏来。'));
       } else {
-        movesBox.append(node('p', 'journal-history-meta', '这一天还没有安排动作。'));
+        movesBox.append(node('p', 'journal-history-meta', '这一天还没排动作。'));
       }
 
       const quickBox = get('plan-quick-actions');
