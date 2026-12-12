@@ -24,6 +24,10 @@ vi.mock('../store/useStore.js', () => {
   useStore.getState = mocks.snapshot
   return { useStore }
 })
+// The Easy Pro build ships no exercise media (lib/easy-defaults.js). These tests cover the
+// component's own behaviour with the media switched on; Media.easy.test.jsx covers the build
+// that has none.
+vi.mock('../lib/easy-defaults.js', () => ({ EASY_EXERCISE_MEDIA: true }))
 
 const EX = { id: 'bench', n: 'bench press', gif: 'bench.gif', img: 'bench.jpg' }
 

@@ -308,3 +308,13 @@ Easy Pro 需要：
   - 无控制台错误、无失败请求。
 - 测试：`src/lib/easy-muscles.test.js`（9）+ `App.*` 相关 13 个用例全部通过。
 - 已知缺口（下一刀处理）：默认主题仍是 openGym 的深色 + lime；训练/数据两个入口暂时直接指向 openGym 的 Home/Stats，尚未做二级页与去重；场馆地图、计划导入增强、小米测量模型、搭子界面、冲突与回收站扩展均未开始。
+
+### 阶段三：第二刀 — 训练与数据两个一级页面（已提交）
+- 新增：`views/EasyTraining.jsx`（今日训练 / 开始训练 / 今日训练内容 / 计划与动作；无计划时可载入入门计划）、`views/EasyData.jsx`（训练概览 / 近期进步 / 身体数据 / 训练历史）、`lib/easy-summary.js`（纯函数 + 14 个用例）、`lib/easy-defaults.js`。
+- 导航：底栏三入口指向 `/recovery`、`/training`、`/data`，图标换成单色线性图标；默认落点由上游 `/home` 改为 `/recovery`；训练结束、最小化、放弃后回到 `/training`；`lib/easy-pager.js` 的站点表同步。
+- 策略接线（此前只有纯函数）：`main.jsx` 应用 `lib/easy-policy.js`——激励、季节、教练、集成、社区模块在所有档案中关闭，`/admin`、`/trainer`、`/assistants`、`/connect` 不再提供；不再提供导览（“想要多少功能”“1 分钟导览”）与上游“新功能”卡片；首次训练不再询问布局（固定整页列表）；新副本默认简体中文、浅色与 Easy Pro 蓝；登录页品牌改为 Easy Pro 并注明基于 openGym（AGPL-3.0）。
+- 许可：本构建不携带动作图片/动画，内置动作图不再请求（`components/Media.jsx` + `Media.easy.test.jsx`），用户自己的动作媒体不受影响。
+- 真实浏览器（390×844）走通核心流程并留证：`docs/rebuild-evidence/easy-{login,training,workout,data}-390.png`。
+  流程：不用账号继续 → 训练 → 载入入门计划 → 选择计划或动作 → 开始 → 记录 60 kg × 8 → 结束并保存 → 训练页显示已完成 → 数据页显示 1 次训练、480 kg 与该动作最佳组（估算 1RM 76 kg）。
+- 测试：`easy-summary` 14、`Media` 28 + `Media.easy` 4、`accent.migration` 20、`App.*`/`Home` 21、`sheets` 48 全部通过；`npm run build` 通过。
+- 已知缺口（下一刀）：训练、计划、动作库、历史、身体数据等二级页仍是上游界面；场馆地图、计划导入增强、小米测量模型、搭子、冲突双方版本与回收站新 ID 仍未开始；本机模式仍是 openGym 访客模式；账户与同步仍走上游 Node API（未接 Supabase）。

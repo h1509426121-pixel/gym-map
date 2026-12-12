@@ -48,9 +48,9 @@ export function offsetOf({ index, dx, width, count }) {
 /** The station a path belongs to; an unknown one lands on today's training. */
 export const STATIONS = Object.freeze([
   Object.freeze({ key: 'recovery', path: '/recovery' }),
-  Object.freeze({ key: 'today', path: '/home' }),
+  Object.freeze({ key: 'today', path: '/training' }),
   Object.freeze({ key: 'week', path: '/plan' }),
-  Object.freeze({ key: 'data', path: '/stats' }),
+  Object.freeze({ key: 'data', path: '/data' }),
 ])
 
 export const stationOf = pathname => {

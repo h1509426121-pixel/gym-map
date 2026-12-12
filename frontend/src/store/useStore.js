@@ -355,9 +355,15 @@ export function freshState() {
   s.streakRuleAsk = true
   // The first workout asks once how it should look, one exercise per page or the whole list
   // (components/LayoutPick.jsx). DEF has no mark: a profile from before never gets asked.
-  s.layoutAsk = true
+  // Easy Pro keeps the whole session on one page (the old app's 今日训练 shape) and never asks:
+  // the choice stays available under ⋯ → Layout and in Settings → Workout.
+  s.layoutAsk = false
+  s.workoutView = 'list'
   // The brand's green (1.4.5). DEF stays on the old green, so only a copy made here gets this.
-  s.accent = NEW_ACCENT
+  // Easy Pro wears its own blue and starts light (the Apple Fitness / Health direction): a copy
+  // made here, never one that already exists, so nothing changes under an existing profile.
+  s.accent = 'sky'
+  s.theme = 'light'
   return s
 }
 

@@ -56,14 +56,14 @@ describe('offsetOf', () => {
 
 describe('the stations', () => {
   it('are the three entries with 训练 split into its two halves', () => {
-    expect(STATIONS.map(s => s.path)).toEqual(['/recovery', '/home', '/plan', '/stats'])
+    expect(STATIONS.map(s => s.path)).toEqual(['/recovery', '/training', '/plan', '/data'])
   })
 
   it('reads a path as its station, and an unknown one as today', () => {
     expect(stationOf('/recovery')).toBe(0)
-    expect(stationOf('/home')).toBe(1)
+    expect(stationOf('/training')).toBe(1)
     expect(stationOf('/plan')).toBe(2)
-    expect(stationOf('/stats')).toBe(3)
+    expect(stationOf('/data')).toBe(3)
     expect(stationOf('/history')).toBe(1)
     expect(stationOf(undefined)).toBe(1)
   })
