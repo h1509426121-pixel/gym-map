@@ -707,7 +707,7 @@
 .journal-day-head{padding:0;margin:0 0 9px;gap:8px}
 .journal-log-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px;justify-content:flex-start}
 .journal-log-actions .journal-quiet{flex:1 1 auto;min-height:40px;padding:6px 9px;background:var(--soft);color:var(--ink);border:0;border-radius:9px}
-#journal-open-picker{background:var(--accent-primary);color:var(--accent-on-primary);flex:1.2 1 auto;order:-1}
+/* #journal-open-picker is owned by shared-components.css (today page, not recording). */
 .journal-card,.journal-plan-banner{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 8px #14243a05}
 .journal-plan-banner{padding:12px;margin-bottom:10px}
 .plan-banner-head{gap:8px;align-items:center}
@@ -775,7 +775,7 @@
 .easy-settings-scroll pre{max-height:none;overflow-wrap:anywhere}
 .easy-settings-scroll input,.easy-settings-scroll select,.easy-settings-scroll textarea{max-width:100%;border-color:var(--control-border)}
 .easy-app-settings::backdrop{background:var(--overlay)}
-.journal-primary,.primary-button,#journal-open-picker,.health-card .health-add-food>summary{background:var(--accent-primary);color:var(--accent-on-primary)}
+.journal-primary,.primary-button,.health-card .health-add-food>summary{background:var(--accent-primary);color:var(--accent-on-primary)}
 .journal-primary:not(:disabled):hover,.primary-button:not(:disabled):hover{background:var(--accent-primary-active);color:var(--accent-on-primary)}
 .journal-person-dock .journal-profile-choices button[aria-pressed="true"]{background:var(--profile-active-bg);color:var(--profile-active-text);border-color:var(--profile-active-bg)}
 .journal-single-person{display:flex;align-items:center;justify-content:center;min-height:48px;background:var(--profile-active-bg);color:var(--profile-active-text);border-radius:10px;font-weight:var(--ep-weight-role-title);overflow-wrap:anywhere}
@@ -847,7 +847,7 @@ details[open]>summary::after{mask-image:var(--ep-mask-chevron-down);transform:no
 .health-card .health-add-food>summary::after{color:inherit}
 .easy-header-actions{gap:8px}
 .easy-sync-summary{padding:4px 5px}
-#journal-open-picker{background:var(--accent-soft);color:var(--accent-link);border:1px solid transparent}
+/* The picker's own colours live with its owner in shared-components.css. */
 .plan-today-progress progress,.health-progress{appearance:none;-webkit-appearance:none;background:var(--bg-surface-3);border:0;border-radius:999px;overflow:hidden}
 .plan-today-progress progress{height:5px}
 progress::-webkit-progress-bar{background:var(--bg-surface-3);border-radius:999px}
@@ -1009,7 +1009,7 @@ input,select,textarea{max-width:100%}
 .easy-settings-scroll .journal-sync{padding:8px;margin-bottom:8px}
 .journal-primary,.primary-button{min-height:48px}
 .plan-move-count{font-weight:var(--ep-weight-role-action)}
-.app[data-primary=training][data-recording=false] #journal-open-picker{background:transparent;color:var(--accent-link);border:1px solid var(--line);font-weight:var(--ep-weight-role-action)}
+/* The today page's add-action row is a quiet action, not a filled button: see shared-components.css. */
 #journal-data-overview{grid-template-columns:repeat(2,minmax(0,1fr));margin:0 0 8px}
 .journal-calendar-wrap>summary,#journal-health-insights>summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-weight:var(--ep-weight-role-section)}
 .journal-calendar-wrap{padding:0 4px;margin-block:4px}
