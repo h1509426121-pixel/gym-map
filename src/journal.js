@@ -2263,13 +2263,19 @@
       if (status.textContent !== message) status.textContent = message;
       // 本机模式没有云端：徽标已经写明「本机模式」，不能再显示待同步数量，同步页也不给
       // 「立即同步」——它永远不会上传任何东西，只会让人以为有东西没传上去。
+      // 同一区块的标题也不能再叫「云端同步」：它下面只有一句本机说明。
+      const syncSection=get('sync'),syncHeading=syncSection?.querySelector('h3');
       if (localPhase()) {
         const now=controls['sync-now'];
         if(now)now.hidden=true;
+        if(syncHeading)syncHeading.hidden=true;
+        syncSection?.setAttribute('aria-label','本机数据');
         return;
       }
       const now=controls['sync-now'];
       if(now)now.hidden=false;
+      if(syncHeading)syncHeading.hidden=false;
+      syncSection?.setAttribute('aria-label','云端同步');
       if(navigator.onLine===false)badgeState(pendingCount?'本机已保存 · 待同步':'离线','offline');
       else if(syncState==='error')badgeState(pendingCount?'待同步 '+pendingCount:'未同步','error');
       else if(syncState==='syncing')badgeState('同步中','syncing');

@@ -7,3 +7,25 @@ test('format preserves unknown and zero',()=>{assert.equal(p.quantity(null,'kg')
 test('fixed completion slot and no duplicate free day status',()=>{const j=readFileSync('src/journal/daily-execution.js','utf8'),css=readFileSync('src/styles/feature-layout.css','utf8');assert.doesNotMatch(j,/自由安排 · 可休息/);assert.match(j,/if\(extras.length\)\{const list/);assert.equal((j.match(/node\('span','ep-completion-slot'\)/g)||[]).length,2);assert.match(css,/grid-template-columns:minmax\(0,1fr\) minmax\(44px,auto\) 20px/);});
 test('secondary data pages share one back row and never repeat the page title',()=>{const j=readFileSync('src/journal.js','utf8'),m=readFileSync('src/measurements.js','utf8'),n=readFileSync('src/journal/nutrition.js','utf8'),css=readFileSync('src/styles/design-system.css','utf8');for(const s of [j,m,n])assert.match(s,/class="ep-back-row"/);assert.match(css,/\.ep-back-row \{/);assert.match(j,/id="journal-history-heading" class="ep-visually-hidden"/);assert.match(m,/id="journal-measurements-title" class="ep-visually-hidden"/);assert.doesNotMatch(j,/journal-history-topbar|ep-data-history-heading/);assert.doesNotMatch(j,/aria-hidden="true">›/);});
 test('narrow week strip and settings switches keep the shared touch target',()=>{const base=readFileSync('src/styles/journal-base.css','utf8'),shared=readFileSync('src/styles/shared-components.css','utf8');assert.match(base,/@media \(max-width: 359px\) \{\s*\.plan-week-strip \{ grid-template-columns: repeat\(4, minmax\(0, 1fr\)\); \}/);assert.match(shared,/#easy-haptic,#easy-delight\{[^}]*min-height:44px/);});
+test('settings keeps one page for appearance and feedback and one for about and privacy',()=>{
+  const html=readFileSync('src/index.html','utf8'),settings=readFileSync('src/app-settings.js','utf8');
+  assert.doesNotMatch(html,/data-settings-(?:open|page)="(?:feedback|privacy)"/);
+  assert.match(html,/data-settings-open="appearance"/);assert.match(html,/data-settings-open="about"/);
+  assert.match(settings,/appearance:'外观与反馈'/);assert.match(settings,/about:'关于与隐私'/);
+});
+test('a body measurement states time and source on separate lines on a narrow screen',()=>{
+  const css=readFileSync('src/styles/recovery.css','utf8');
+  assert.match(css,/\.ep-data-batch-meta \{[^}]*word-break: keep-all/);
+  assert.match(css,/@media \(max-width: 380px\) \{[\s\S]*?\.ep-data-batch-meta \{ flex-direction: column; gap: 0; \}/);
+});
+test('local mode offers no cloud block on the sync page',()=>{
+  const html=readFileSync('src/index.html','utf8'),settings=readFileSync('src/app-settings.js','utf8'),journal=readFileSync('src/journal.js','utf8');
+  assert.match(html,/id="easy-settings-conflict-group"/);assert.match(html,/id="easy-cloud-trash-block"/);
+  assert.match(settings,/block\.hidden=!accountMode\(\)/);
+  assert.match(journal,/syncHeading\.hidden=true/);
+});
+test('device details keep the last update above the folded sleep and trend block',()=>{
+  const m=readFileSync('src/measurements.js','utf8');
+  const bound=m.indexOf('id="measure-device-bound"'),rest=m.indexOf('id="measure-device-rest"'),sync=m.indexOf('id="measure-device-last-sync"');
+  assert.ok(bound>=0&&rest>bound&&sync>bound&&sync<rest,'the last update belongs to the first screen');
+});

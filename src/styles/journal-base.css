@@ -473,7 +473,10 @@
 .measure-device-weight-chart{display:block;width:100%;height:116px;max-width:100%;touch-action:pan-y pinch-zoom}
 .measure-device-chart-wrap{min-width:0}
 .measure-device-history{margin-top:12px;border-top:1px solid var(--line);padding-top:4px}
-.measure-device-history>summary,.measure-device-provenance-more>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--muted);font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-section)}
+.measure-device-rest{margin-top:12px;border-top:1px solid var(--line);padding-top:4px}
+/* The folded block starts right under its own summary, so its first section brings no second rule. */
+.measure-device-rest>.measure-device-section:first-of-type{margin-top:4px;padding-top:0;border-top:0}
+.measure-device-history>summary,.measure-device-provenance-more>summary,.measure-device-rest>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--muted);font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-section)}
 /* Raw identifiers stay one tap away instead of filling the card. */
 .measure-device-provenance-more{margin-top:2px}
 #measure-device-sleep-detail,#measure-device-chart-note{margin-bottom:0}

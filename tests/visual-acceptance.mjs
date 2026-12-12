@@ -152,8 +152,8 @@ try{
         await shot(page,dir,'16-settings-device');
       }
       else console.log('skip 16-settings-device: device row hidden for this fixture');
-      await openSettingsPage(page,'privacy');
-      await shot(page,dir,'17-settings-privacy');
+      await openSettingsPage(page,'about');
+      await shot(page,dir,'17-settings-about-privacy');
       await openSettingsPage(page,'sync');
       await shot(page,dir,'18-settings-sync');
       const trash=page.locator('#easy-trash-panel');

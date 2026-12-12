@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.16.2">
+  <meta name="easy-pro-version" content="3.16.3">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -414,24 +414,18 @@ window.EasyInteraction=(()=>{
         <h3 class="ep-group-label">使用体验</h3>
         <div class="ep-list">
           <button type="button" class="ep-row" data-settings-open="appearance">
-            <span class="ep-row-icon">@@icon:sun:action@@</span><span class="ep-row-label">外观</span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span>
-          </button>
-          <button type="button" class="ep-row" data-settings-open="feedback">
-            <span class="ep-row-icon">@@icon:bell:action@@</span><span class="ep-row-label">交互反馈</span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span>
+            <span class="ep-row-icon">@@icon:sun:action@@</span><span class="ep-row-label">外观与反馈</span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span>
           </button>
         </div>
       </section>
       <section class="ep-group">
         <h3 class="ep-group-label">其他</h3>
         <div class="ep-list">
-          <button type="button" class="ep-row" data-settings-open="privacy">
-            <span class="ep-row-icon">@@icon:lock:action@@</span><span class="ep-row-label">隐私与安全</span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span>
-          </button>
           <button type="button" class="ep-row" data-settings-open="update">
             <span class="ep-row-icon">@@icon:refresh-cw:action@@</span><span class="ep-row-label">软件更新</span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span>
           </button>
           <button type="button" class="ep-row" data-settings-open="about">
-            <span class="ep-row-icon">@@icon:info:action@@</span><span class="ep-row-label">关于 Easy Pro</span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span>
+            <span class="ep-row-icon">@@icon:info:action@@</span><span class="ep-row-label">关于与隐私</span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span>
           </button>
         </div>
       </section>
@@ -536,7 +530,7 @@ window.EasyInteraction=(()=>{
         <h3 class="ep-group-label">同步</h3>
         <div id="easy-settings-sync-host" class="ep-list ep-list-stack"></div>
       </section>
-      <section class="ep-group">
+      <section class="ep-group" id="easy-settings-conflict-group">
         <h3 class="ep-group-label">同步冲突</h3>
         <div class="ep-list ep-list-stack" id="easy-conflict-host"></div>
         <p class="ep-group-note" id="easy-conflict-status" role="status"></p>
@@ -544,7 +538,7 @@ window.EasyInteraction=(()=>{
       </section>
       <section class="ep-group">
         <h3 class="ep-group-label">删除记录</h3>
-        <div class="ep-list ep-list-stack"><details id="easy-trash-panel" class="ep-detail"><summary class="ep-row"><span class="ep-row-label">回收站</span><span class="ep-row-chevron">@@icon:chevron-down:detail@@</span></summary><div class="ep-detail-body"><p class="ep-group-note">包含本设备删除的训练组、其它运动与身体记录（保留 30 天），以及账户云端已删除的记录。恢复会新建一条记录，不覆盖云端原记录；永久删除不可撤销。</p><div id="easy-trash-list"></div><p id="easy-trash-status" class="ep-group-note" role="status"></p><h4 class="ep-group-label">云端已删除</h4><div id="easy-cloud-trash-list"></div><p id="easy-cloud-trash-status" class="ep-group-note" role="status"></p></div></details></div>
+        <div class="ep-list ep-list-stack"><details id="easy-trash-panel" class="ep-detail"><summary class="ep-row"><span class="ep-row-label">回收站</span><span class="ep-row-chevron">@@icon:chevron-down:detail@@</span></summary><div class="ep-detail-body"><p class="ep-group-note">包含本设备删除的训练组、其它运动与身体记录（保留 30 天）。恢复会新建一条记录，不覆盖原记录；永久删除不可撤销。</p><div id="easy-trash-list"></div><p id="easy-trash-status" class="ep-group-note" role="status"></p><div id="easy-cloud-trash-block"><p class="ep-group-note">账户云端已删除的记录也列在这里；恢复会新建一条记录，不覆盖云端原记录。</p><h4 class="ep-group-label">云端已删除</h4><div id="easy-cloud-trash-list"></div><p id="easy-cloud-trash-status" class="ep-group-note" role="status"></p></div></div></details></div>
       </section>
     </div>
 
@@ -569,31 +563,14 @@ window.EasyInteraction=(()=>{
         </div>
         <p class="ep-group-note">切换后立即生效。</p>
       </section>
-    </div>
-
-    <div class="ep-settings-page" id="easy-settings-page-feedback" data-settings-page="feedback" hidden>
       <section class="ep-group">
+        <h3 class="ep-group-label">反馈</h3>
         <div class="ep-list">
           <div class="easy-pref-row ep-switch-row"><label for="easy-haptic">触觉反馈</label><input id="easy-haptic" type="checkbox" role="switch" aria-label="记录成功时轻震"></div>
           <div class="easy-pref-row ep-switch-row"><label for="easy-delight">庆祝动效</label><input id="easy-delight" type="checkbox" role="switch" checked aria-label="庆祝动效"></div>
         </div>
         <p class="ep-group-note" id="easy-haptic-note" hidden></p>
         <p class="ep-group-note">关闭后不影响训练记录的保存与结果提示，并遵循系统“减少动态效果”设置。</p>
-      </section>
-    </div>
-
-    <div class="ep-settings-page" id="easy-settings-page-privacy" data-settings-page="privacy" hidden>
-      <section class="ep-group">
-        <h3 class="ep-group-label">数据保存位置</h3>
-        <p class="ep-group-note">本机模式下，训练、体测、健康与草稿只保存在这台设备的浏览器存储中，导出备份是唯一可带离设备的方式。登录账户后，已同步的记录才会保存在该账户的云端；草稿与本机偏好不上传。账户功能默认关闭，未登录时不会上传任何记录。</p>
-      </section>
-      <section class="ep-group">
-        <h3 class="ep-group-label">账户数据隔离</h3>
-        <p class="ep-group-note">每个账户使用独立的存储命名空间，账户数据的访问权限由服务端校验，不依赖前端隐藏。退出或切换账户不会删除上一账户在本机的记录，也不会把数据写到其他账户；切换账户需要重新验证目标账户密码。</p>
-      </section>
-      <section class="ep-group">
-        <h3 class="ep-group-label">健康数据</h3>
-        <p class="ep-group-note">只有获得设备授权的账户及对应训练人可以查看小米记录。手动身体记录不需要设备授权。</p>
       </section>
     </div>
 
@@ -618,6 +595,18 @@ window.EasyInteraction=(()=>{
           <div class="ep-info-row"><span class="ep-row-label">数据存储</span><span class="ep-row-value">本机优先</span></div>
         </div>
         <p class="ep-group-note">训练与健康数据默认只保存在这台设备；更新、备份与恢复均在设置内完成。</p>
+      </section>
+      <section class="ep-group">
+        <h3 class="ep-group-label">数据保存位置</h3>
+        <p class="ep-group-note">本机模式下，训练、体测、健康与草稿只保存在这台设备的浏览器存储中，导出备份是唯一可带离设备的方式。登录账户后，已同步的记录才会保存在该账户的云端；草稿与本机偏好不上传；未登录时不会上传任何记录。</p>
+      </section>
+      <section class="ep-group">
+        <h3 class="ep-group-label">账户数据隔离</h3>
+        <p class="ep-group-note">每个账户使用独立的存储命名空间，账户数据的访问权限由服务端校验，不依赖前端隐藏。退出或切换账户不会删除上一账户在本机的记录，也不会把数据写到其他账户；切换账户需要重新验证目标账户密码。</p>
+      </section>
+      <section class="ep-group">
+        <h3 class="ep-group-label">健康数据</h3>
+        <p class="ep-group-note">只有获得设备授权的账户及对应训练人可以查看小米记录。手动身体记录不需要设备授权。</p>
       </section>
       <section class="ep-group">
         <h3 class="ep-group-label">高级诊断与软件修复</h3>

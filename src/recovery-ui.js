@@ -104,6 +104,9 @@
     // An empty body map is noise; the summary already says there is nothing to show yet.
     const mapWrap=document.querySelector('#easy-recovery-dialog .easy-recovery-map-wrap');
     if(mapWrap)mapWrap.hidden=known===0;
+    // Without any evidence every row would read 暂无记录, so the full list has nothing to offer.
+    const otherDetails=$('easy-recovery-other');
+    if(otherDetails)otherDetails.hidden=known===0;
     for(const item of rows){
       const button=document.createElement('button');
       button.type='button';button.className='easy-recovery-row';button.dataset.muscle=item.id;
