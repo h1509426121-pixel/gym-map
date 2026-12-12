@@ -21,10 +21,12 @@ export const ACTIVATION_CODES=Object.freeze({
   ACTIVATION_FAILED:'ACTIVATION_FAILED',
 });
 
-// Easy Pro only rejects an empty password. The Auth provider keeps its own platform safeguards.
+// A new password needs at least this many characters. Only this privileged workflow and
+// registration are gated; signing in with an existing password is never affected.
+export const MIN_ACTIVATION_PASSWORD_LENGTH=8;
 export function validateActivationPassword(value){
   if(typeof value!=='string')throw fail(ACTIVATION_CODES.INVALID_REQUEST);
-  if(value.length===0)throw fail(ACTIVATION_CODES.WEAK_PASSWORD);
+  if(Array.from(value).length<MIN_ACTIVATION_PASSWORD_LENGTH)throw fail(ACTIVATION_CODES.WEAK_PASSWORD);
   return value;
 }
 

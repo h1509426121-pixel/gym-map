@@ -34,9 +34,13 @@ export function normalizePhone(value){
   return account;
 }
 
-// Easy Pro only rejects an empty password. The Auth provider keeps its own platform safeguards.
+// Registration needs at least this many characters; sign-in is never checked here,
+// so an existing account with a shorter password keeps working.
+export const MIN_PHONE_PASSWORD_LENGTH=8;
 export function validatePhonePassword(value){
   if(typeof value!=='string'||value.length===0)
+    throw fail(PHONE_AUTH_CODES.WEAK_PASSWORD);
+  if(Array.from(value).length<MIN_PHONE_PASSWORD_LENGTH)
     throw fail(PHONE_AUTH_CODES.WEAK_PASSWORD);
   return value;
 }
