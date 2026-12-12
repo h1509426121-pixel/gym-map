@@ -237,6 +237,10 @@ button { display: inline-block; width: auto; }
    muscle boundary stays readable without raising the saturation of the whole figure. */
 .easy-recovery-anatomy path, .easy-recovery-muscle path { fill: var(--ep-body-fill); stroke: var(--ep-body-stroke); stroke-width: 1; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .easy-recovery-muscle { cursor: pointer; outline: none; transition: opacity var(--ep-duration-state) var(--ep-ease-standard); }
+/* The tap target is larger than the painted shape, so a thin muscle stays reachable on a phone.
+   It sits below every painted path, so it never steals a tap from the muscle that is visible. */
+.easy-recovery-hits { pointer-events: none; }
+.easy-recovery-hit { fill: transparent; stroke: transparent; stroke-width: 14px; pointer-events: all; vector-effect: non-scaling-stroke; }
 .easy-recovery-muscle[data-state="rest"] path { fill: color-mix(in srgb, var(--color-danger) 62%, var(--surface)); }
 .easy-recovery-muscle[data-state="recovering"] path { fill: color-mix(in srgb, var(--color-warning) 48%, var(--surface)); }
 .easy-recovery-muscle[data-state="ready"] path { fill: color-mix(in srgb, var(--color-success) 37%, var(--surface)); }
