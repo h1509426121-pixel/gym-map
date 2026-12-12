@@ -12,7 +12,7 @@
       const el = id => root.querySelector('#health-' + id)||document.getElementById('health-'+id);
       root.innerHTML = `
         <section class="journal-card health-card">
-          <div class="journal-card-head"><div><h2 id="journal-health-title" class="ep-visually-hidden">营养</h2><p class="journal-history-meta" id="health-person" hidden></p></div><span class="journal-badge">健康仅本机</span></div>
+          <div class="journal-card-head"><div><h2 id="journal-health-title" class="ep-visually-hidden">营养</h2><p class="journal-history-meta" id="health-person" hidden></p></div><span class="journal-badge" id="health-scope-badge">健康仅本机</span></div>
           <div class="health-date-line"><button type="button" class="journal-quiet" id="health-prev" aria-label="上一天">@@icon:chevron-left:action@@</button><input id="health-day" aria-label="健康记录日期" type="date"><button type="button" class="journal-quiet" id="health-next" aria-label="下一天">@@icon:chevron-right:action@@</button><button type="button" class="journal-quiet" id="health-today">今天</button></div>
           
           
@@ -315,6 +315,8 @@
       }
       function render({resetDate=false}={}) {
         loadDraftScope();
+        // The badge must tell the truth about where the records live: an account syncs them.
+        const scopeBadge=el('scope-badge');if(scopeBadge)scopeBadge.textContent=accountActive()?'健康随账户同步':'健康仅本机';
         const available=Boolean(person()&&canRecord());healthInsights.hidden=!available;if(pane!=='health'){el('toast').hidden=true;clearTimeout(toastTimer);}
         if(!available){root.hidden=true;return;}
         root.hidden=pane!=='health';

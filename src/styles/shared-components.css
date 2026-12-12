@@ -89,7 +89,7 @@ button:active:not(:disabled){transform:scale(.98)}
 #easy-map-back{min-width:44px;flex:0 0 44px}.easy-title-row:has(#easy-map-back:not([hidden])){gap:0}
 .ep-choice-group{display:grid;gap:4px;min-width:0;width:100%}
 .ep-choice-group button{display:flex;align-items:center;justify-content:space-between;min-height:44px;text-align:left;padding:8px 12px;border:1px solid var(--border-subtle);border-radius:8px;background:var(--surface);color:var(--ink);white-space:normal}
-.ep-choice-group button[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent-primary);color:var(--accent-link);font-weight:var(--ep-weight-role-section)}
+.ep-choice-group button[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent-primary);color:var(--accent-link)}
 .ep-choice-group button[aria-pressed=true]::after{content:'✓';margin-left:8px}
 .journal-profile-manager #journal-profile-form{margin-top:12px;gap:8px}.ep-add-person{width:100%;min-height:44px;margin-block:8px;border:0;background:transparent;color:var(--accent-link)}
 .ep-person-identity{display:flex;align-items:center;gap:10px;min-width:0;overflow-wrap:anywhere}.ep-profile-avatar{display:grid;place-items:center;min-width:40px;height:40px;background:var(--accent-soft);color:var(--accent-link);border-radius:50%;font-size:var(--ep-role-body-size)}

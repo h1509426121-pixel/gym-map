@@ -3,7 +3,7 @@ dialog.easy-login{width:100%;max-width:none;height:var(--ep-viewport-height,100d
 dialog.easy-login::backdrop{background:var(--overlay)}
 .easy-login-body{display:grid;justify-items:center;align-content:center;gap:var(--ep-gap-md);min-height:100%;padding:calc(28px + env(safe-area-inset-top,0px)) calc(24px + var(--safe-right)) calc(24px + env(safe-area-inset-bottom,0px)) calc(24px + var(--safe-left))}
 .easy-login-logo{width:72px;height:72px;border-radius:18px}
-.easy-login-body>h2{margin:0;text-align:center;font-size:var(--ep-role-title-size);font-weight:var(--ep-weight-role-title);line-height:var(--ep-leading-role-title);letter-spacing:var(--ep-tracking-normal)}
+.easy-login-body>h2{margin:0;text-align:center;font-size:var(--ep-role-secondary-title-size);font-weight:var(--ep-weight-role-secondary-title);line-height:var(--ep-leading-role-secondary-title);letter-spacing:var(--ep-tracking-normal)}
 .easy-login-tagline{margin:0;color:var(--muted);text-align:center;font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-meta);line-height:var(--ep-leading-role-meta);letter-spacing:var(--ep-tracking-normal)}
 .easy-login-form{display:grid;gap:12px;width:100%;max-width:380px;margin-top:var(--ep-gap-lg);min-width:0}
 .easy-login-field{display:grid;gap:6px;min-width:0}
