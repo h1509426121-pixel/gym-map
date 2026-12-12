@@ -126,7 +126,7 @@ html,body,.app,.header{background:var(--bg-canvas)}
 .app>.view-switch button[aria-pressed=true]{border:0;background:var(--control-selected);color:var(--accent-link);box-shadow:var(--ep-shadow-nav)}
 
 .journal-primary,.primary-button{border:0;border-radius:var(--ep-action-radius);box-shadow:none}
-.journal-quiet{border:0;border-radius:var(--ep-control-radius);background:var(--bg-surface-2);color:var(--accent-link)}
+.journal-quiet{border:0;border-radius:var(--ep-control-radius);background:var(--bg-surface-2);color:var(--accent-link);min-width:var(--ep-tap,44px)}
 .journal-quiet:hover,.journal-plusminus button:hover{background:var(--accent-soft)}
 .journal-log-actions .journal-quiet{border:0;color:var(--accent-link)}
 .journal-plusminus{border:0;border-radius:var(--ep-action-radius);background:var(--bg-surface-2)}

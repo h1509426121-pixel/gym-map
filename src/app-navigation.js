@@ -25,7 +25,8 @@
     app.dataset.primary=primary;
     byId('easy-page-title').textContent=activeView==='map'?(picker.state().switchReturn?'更换器械':'地图'):title;
     const iso=GymPlans.localDate(),date=GymPlans.shortDate(iso)+' · '+GymPlans.dayNames[GymPlans.weekdayNumber(iso)];
-    byId('easy-page-subtitle').textContent=recording?(backfillMode?journalDate:''):!visible?'':training?date:'';
+    // The three first-level pages share one top area: the same date line above the same title.
+    byId('easy-page-subtitle').textContent=recording?(backfillMode?journalDate:''):!visible?'':date;
     byId('easy-page-subtitle').hidden=!byId('easy-page-subtitle').textContent;
     for(const [id,selected] of [['view-map',!visible],['view-recovery',visible&&pane==='recovery'],['view-journal',training||activeView==='map'],['view-plan',visible&&pane==='plan'],['view-data',visible&&['data','history','measurements','health'].includes(pane)]]) byId(id).setAttribute('aria-pressed',String(selected));
   }

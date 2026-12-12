@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.14.10">
+  <meta name="easy-pro-version" content="3.14.12">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -2109,7 +2109,7 @@ html,body,.app,.header{background:var(--bg-canvas)}
 .app>.view-switch button[aria-pressed=true]{border:0;background:var(--control-selected);color:var(--accent-link);box-shadow:var(--ep-shadow-nav)}
 
 .journal-primary,.primary-button{border:0;border-radius:var(--ep-action-radius);box-shadow:none}
-.journal-quiet{border:0;border-radius:var(--ep-control-radius);background:var(--bg-surface-2);color:var(--accent-link)}
+.journal-quiet{border:0;border-radius:var(--ep-control-radius);background:var(--bg-surface-2);color:var(--accent-link);min-width:var(--ep-tap,44px)}
 .journal-quiet:hover,.journal-plusminus button:hover{background:var(--accent-soft)}
 .journal-log-actions .journal-quiet{border:0;color:var(--accent-link)}
 .journal-plusminus{border:0;border-radius:var(--ep-action-radius);background:var(--bg-surface-2)}
@@ -2267,6 +2267,8 @@ html[data-ep-large-type=true] .details-content{overflow-wrap:anywhere}
 .ep-detail-body input[type="file"],.ep-detail-body textarea,.ep-detail-body select{width:100%;max-width:100%}
 .ep-detail-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .ep-form{display:grid;gap:10px;padding:12px;border-radius:12px;background:var(--surface);min-width:0}
+/* A form field is a control: it keeps the shared 44px tap height like every other input row. */
+.ep-form input,.ep-form textarea,.ep-form select{min-height:var(--ep-tap,44px)}
 .ep-field{display:grid;gap:4px;min-width:0}
 .ep-field label{color:var(--muted);font-size:var(--ep-role-label-size);font-weight:var(--ep-weight-role-label);line-height:var(--ep-leading-role-label);letter-spacing:var(--ep-tracking-normal)}
 .ep-form-submit{justify-self:start;min-height:var(--ep-tap)}
@@ -2723,7 +2725,7 @@ button { display: inline-block; width: auto; }
 .easy-recovery-scroll { min-height: 0; overflow: visible; overscroll-behavior: auto; padding: 8px var(--ep-page-gutter) max(20px, env(safe-area-inset-bottom, 0px)); }
 .easy-recovery-summary { margin: 4px 0 12px; color: var(--text-primary); }
 /* Front and back share one optical scale: same height, same padding, same centring. */
-.easy-recovery-map-wrap { display: grid; grid-template-columns: 1fr 1fr; align-items: stretch; gap: 4px; height: clamp(255px, 73vw, 320px); min-height: 0; margin: 8px 0 16px; padding: 12px; border: 1px solid var(--border-subtle); border-radius: var(--ep-card-radius); background: var(--surface); box-shadow: var(--ep-shadow-card); overflow: hidden; box-sizing: border-box; }
+.easy-recovery-map-wrap { display: grid; grid-template-columns: 1fr 1fr; align-items: stretch; gap: 4px; height: clamp(255px, 82vw, 360px); min-height: 0; margin: 8px 0 16px; padding: 12px; border: 1px solid var(--border-subtle); border-radius: var(--ep-card-radius); background: var(--surface); box-shadow: var(--ep-shadow-card); overflow: hidden; box-sizing: border-box; }
 .easy-recovery-map-wrap > svg, .easy-recovery-map-wrap > div { min-width: 0; min-height: 0; height: 100%; }
 #easy-recovery-map, #easy-recovery-back-map { display: block; width: 100%; height: 100%; overflow: visible; }
 #easy-recovery-back-wrap { display: flex; align-items: center; justify-content: center; height: 100%; min-width: 0; }
@@ -2742,7 +2744,7 @@ button { display: inline-block; width: auto; }
 .easy-recovery-muscle[data-selected="true"] path,
 .easy-recovery-muscle:focus-visible path {
   stroke: var(--text-primary);
-  stroke-width: 1.5;
+  stroke-width: 1.25;
 }
 .easy-recovery-muscle[data-selected="true"] { filter: none; }
 .easy-recovery-list { display: grid; grid-template-columns: minmax(0, 1fr); }
@@ -2772,6 +2774,11 @@ button { display: inline-block; width: auto; }
 #easy-recovery-calibration-feedback { min-height: 1.4em; margin: 6px 0 0; color: var(--muted); font-size: var(--ep-role-meta-size); }
 #easy-recovery-note { margin: 12px 0 0; color: var(--muted); }
 #easy-recovery-other, .easy-recovery-explanation { margin-top: 12px; padding: 10px 0; color: var(--muted); }
+/* The two folded sections read as rows, not as orphan headings: one tap target, one chevron on the right. */
+#easy-recovery-other > summary, .easy-recovery-explanation > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: var(--ep-tap, 44px); padding: 0 2px; color: var(--text-primary); cursor: pointer; }
+#easy-recovery-other > summary::after, .easy-recovery-explanation > summary::after { display: none; content: none; }
+#easy-recovery-other > summary .ep-row-chevron, .easy-recovery-explanation > summary .ep-row-chevron { transition: transform var(--ep-duration-state) var(--ep-ease-standard); }
+#easy-recovery-other[open] > summary .ep-row-chevron, .easy-recovery-explanation[open] > summary .ep-row-chevron { transform: rotate(90deg); }
 @media (max-width: 360px) {
   .easy-recovery-map-wrap { height: 255px; padding: 8px; }
 }
@@ -3447,8 +3454,8 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
         </div>
         <p id="easy-recovery-calibration-feedback" role="status" aria-live="polite"></p>
       </section>
-      <div id="easy-recovery-list" class="easy-recovery-list" role="group" aria-label="需要留意的肌群"></div><details id="easy-recovery-other"><summary>全部肌群</summary><div id="easy-recovery-other-list" class="easy-recovery-list"></div></details>
-      <details class="easy-recovery-explanation"><summary>关于恢复估算</summary><p id="easy-recovery-note" role="status"></p></details>
+      <div id="easy-recovery-list" class="easy-recovery-list" role="group" aria-label="需要留意的肌群"></div><details id="easy-recovery-other"><summary><span>全部肌群</span><span class="ep-row-chevron"><svg class="ep-icon" data-ep-icon="chevron-right" data-size="detail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6" /></svg></span></summary><div id="easy-recovery-other-list" class="easy-recovery-list"></div></details>
+      <details class="easy-recovery-explanation"><summary><span>关于恢复估算</span><span class="ep-row-chevron"><svg class="ep-icon" data-ep-icon="chevron-right" data-size="detail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6" /></svg></span></summary><p id="easy-recovery-note" role="status"></p></details>
     </div>
   </section>
   <dialog id="easy-login-dialog" class="easy-login" aria-labelledby="easy-login-title">
@@ -13351,7 +13358,8 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     app.dataset.primary=primary;
     byId('easy-page-title').textContent=activeView==='map'?(picker.state().switchReturn?'更换器械':'地图'):title;
     const iso=GymPlans.localDate(),date=GymPlans.shortDate(iso)+' · '+GymPlans.dayNames[GymPlans.weekdayNumber(iso)];
-    byId('easy-page-subtitle').textContent=recording?(backfillMode?journalDate:''):!visible?'':training?date:'';
+    // The three first-level pages share one top area: the same date line above the same title.
+    byId('easy-page-subtitle').textContent=recording?(backfillMode?journalDate:''):!visible?'':date;
     byId('easy-page-subtitle').hidden=!byId('easy-page-subtitle').textContent;
     for(const [id,selected] of [['view-map',!visible],['view-recovery',visible&&pane==='recovery'],['view-journal',training||activeView==='map'],['view-plan',visible&&pane==='plan'],['view-data',visible&&['data','history','measurements','health'].includes(pane)]]) byId(id).setAttribute('aria-pressed',String(selected));
   }

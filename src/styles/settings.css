@@ -41,6 +41,8 @@
 .ep-detail-body input[type="file"],.ep-detail-body textarea,.ep-detail-body select{width:100%;max-width:100%}
 .ep-detail-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .ep-form{display:grid;gap:10px;padding:12px;border-radius:12px;background:var(--surface);min-width:0}
+/* A form field is a control: it keeps the shared 44px tap height like every other input row. */
+.ep-form input,.ep-form textarea,.ep-form select{min-height:var(--ep-tap,44px)}
 .ep-field{display:grid;gap:4px;min-width:0}
 .ep-field label{color:var(--muted);font-size:var(--ep-role-label-size);font-weight:var(--ep-weight-role-label);line-height:var(--ep-leading-role-label);letter-spacing:var(--ep-tracking-normal)}
 .ep-form-submit{justify-self:start;min-height:var(--ep-tap)}
