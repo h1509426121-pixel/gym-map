@@ -499,6 +499,7 @@ export default {
   'no sets': 'inga set',
   'Delete workout?': 'Ta bort passet?',
   'This removes it from your history for good.': 'Det här tar bort det från din historik för gott.',
+  'This moves it to the recycle bin, where you can restore it.': 'Den flyttas till papperskorgen, där du kan återställa den.',
   'Workout deleted': 'Passet borttaget',
   'Delete workout': 'Ta bort pass',
   'Rename workout': 'Byt namn på passet',

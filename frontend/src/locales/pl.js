@@ -492,6 +492,7 @@ export default {
   'no sets': 'brak serii',
   'Delete workout?': 'Usunąć trening?',
   'This removes it from your history for good.': 'To usunie go z historii na zawsze.',
+  'This moves it to the recycle bin, where you can restore it.': 'Zostanie przeniesiony do kosza, skąd możesz go przywrócić.',
   'Workout deleted': 'Trening usunięty',
   'Delete workout': 'Usuń trening',
   'Rename workout': 'Zmień nazwę treningu',

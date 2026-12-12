@@ -24,13 +24,13 @@ afterEach(() => {
 
 describe('the native back listener', () => {
   it('reads the current hash route without its query and checks the current navigation key', async () => {
-    history.replaceState({ key: 'stats-1' }, '', '#/stats?range=month')
+    history.replaceState({ key: 'data-1' }, '', '#/data?range=month')
     const stop = await initBackButton()
     expect(App.addListener.mock.calls[0][0]).toBe('backButton')
     const handler = App.addListener.mock.calls[0][1]
     expect(handler({ canGoBack: true })).toBe('arm-exit')
     // Router replacements change the key even if navigation returned to the same URL.
-    history.replaceState({ key: 'stats-2' }, '', '#/stats?range=month')
+    history.replaceState({ key: 'data-2' }, '', '#/data?range=month')
     expect(handler({ canGoBack: true })).toBe('arm-exit')
     expect(App.exitApp).not.toHaveBeenCalled()
     expect(handler({ canGoBack: true })).toBe('exit')

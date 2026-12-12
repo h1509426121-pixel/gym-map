@@ -498,6 +498,7 @@ export default {
   'no sets': 'بدون مجموعات',
   'Delete workout?': 'حذف التمرين؟',
   'This removes it from your history for good.': 'سيزيله هذا من سجلك نهائيًا.',
+  'This moves it to the recycle bin, where you can restore it.': 'سيتم نقله إلى سلة المحذوفات، حيث يمكنك استعادته.',
   'Workout deleted': 'تم حذف التمرين',
   'Delete workout': 'حذف التمرين',
   'That\'s the whole workout!': 'أنجزت كل تمارين اليوم!',

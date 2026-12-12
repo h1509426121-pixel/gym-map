@@ -492,6 +492,7 @@ export default {
   'no sets': 'कोई सेट नहीं',
   'Delete workout?': 'वर्कआउट हटाएँ?',
   'This removes it from your history for good.': 'यह आपके इतिहास से हमेशा के लिए हट जाएगा।',
+  'This moves it to the recycle bin, where you can restore it.': 'यह रीसायकल बिन में चला जाएगा, जहाँ से आप इसे वापस ला सकते हैं।',
   'Workout deleted': 'वर्कआउट हटाया गया',
   'Delete workout': 'वर्कआउट हटाएँ',
   'Rename workout': 'वर्कआउट का नाम बदलें',

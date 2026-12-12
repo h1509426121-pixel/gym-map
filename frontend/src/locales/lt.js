@@ -510,6 +510,7 @@ export default {
   "no sets": "nėra serijų",
   "Delete workout?": "Ištrinti treniruotę?",
   "This removes it from your history for good.": "Tai galutinai pašalins jį iš jūsų istorijos.",
+  "This moves it to the recycle bin, where you can restore it.": "Jis bus perkeltas į šiukšliadėžę, iš kurios galėsite jį atkurti.",
   "Workout deleted": "Treniruotė ištrinta",
   "Delete workout": "Ištrinti treniruotę",
   "Rename workout": "Pervadinti treniruotę",

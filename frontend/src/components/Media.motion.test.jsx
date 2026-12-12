@@ -13,6 +13,9 @@ vi.mock('../store/useStore.js', () => {
   useStore.getState = snap
   return { useStore }
 })
+// The Easy Pro build ships no built-in exercise media (lib/easy-defaults.js); this covers the
+// path itself, so the flag is switched on here. Media.easy.test.jsx covers the build as it ships.
+vi.mock('../lib/easy-defaults.js', () => ({ EASY_EXERCISE_MEDIA: true }))
 
 const EX = { id: 'bench', n: 'bench press', gif: 'bench.gif', img: 'bench.jpg' }
 let host, root, reduce

@@ -519,6 +519,7 @@ export default {
   "no sets": "ingen sæt",
   "Delete workout?": "Slet passet?",
   "This removes it from your history for good.": "Dette fjerner det permanent fra din historik.",
+  "This moves it to the recycle bin, where you can restore it.": "Den flyttes til papirkurven, hvor du kan gendanne den.",
   "Workout deleted": "Pas slettet",
   "Delete workout": "Slet pas",
   "Rename workout": "Omdøb pas",

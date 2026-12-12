@@ -85,12 +85,12 @@ describe('on a long page', () => {
   })
 
   it('the tab you are on, tapped again, glides to the top too', async () => {
-    await start('#/stats')
-    await appear('#app .hdr button[aria-label="History"]')
+    await start('#/data')
+    await appear('#app .ep-page-title')
     await scrolledTo(1500)
-    // Easy Pro's three-entry bar: 数据 is the tab that owns /stats.
+    // Easy Pro's three-entry bar: 数据 is the tab that owns /data.
     await tap(document.querySelector('.ep-tabbar button[data-tab="data"]'))
-    expect(window.location.hash).toBe('#/stats')
+    expect(window.location.hash).toBe('#/data')
     expect(scrolls.at(-1)).toEqual({ top: 0, left: 0, behavior: 'smooth' })
   })
 

@@ -490,6 +490,7 @@ export default {
   'no sets': 'nincs sorozat',
   'Delete workout?': 'Törlöd az edzést?',
   'This removes it from your history for good.': 'Ez véglegesen eltávolítja az előzményeidből.',
+  'This moves it to the recycle bin, where you can restore it.': 'Ez a kukába kerül, ahonnan visszaállíthatod.',
   'Workout deleted': 'Edzés törölve',
   'Delete workout': 'Edzés törlése',
   'Rename workout': 'Edzés átnevezése',

@@ -42,7 +42,7 @@ describe('Plan import sheet — the toast counts what it added', () => {
   it('says "1 routine" for a single routine', () => {
     planImportSheet(bundleOf([routine('a', 'Push')]))
     const host = renderTop()
-    act(() => { buttonFor(host, 'Add to my plan').click() })
+    act(() => { buttonFor(host, '新增到我的计划').click() })
     expect(useStore.getState().S.routines).toHaveLength(1)
     expect(useUI.getState().toastMsg).toBe('Added 1 routine to your plan')
   })
@@ -50,7 +50,7 @@ describe('Plan import sheet — the toast counts what it added', () => {
   it('keeps the plural for several', () => {
     planImportSheet(bundleOf([routine('a', 'Push'), routine('b', 'Pull')]))
     const host = renderTop()
-    act(() => { buttonFor(host, 'Add to my plan').click() })
+    act(() => { buttonFor(host, '新增到我的计划').click() })
     expect(useUI.getState().toastMsg).toBe('Added 2 routines to your plan')
   })
 })

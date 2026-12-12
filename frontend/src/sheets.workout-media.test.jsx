@@ -240,7 +240,7 @@ describe('a workout\'s photos and videos', () => {
     const host = renderTop()
     const option = workoutOption(host, 'Delete workout')
     act(() => option.click())
-    expect(renderTop().textContent).toContain('This removes it from your history for good. Its photo or video is deleted with it.')
+    expect(renderTop().textContent).toContain('This moves it to the recycle bin, where you can restore it. Its photo or video is deleted with it.')
     // Let the media store's async answers land inside act, not after the test.
     await settle()
   })

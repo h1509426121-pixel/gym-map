@@ -523,6 +523,7 @@ export default {
   'no sets': 'কোনো সেট নেই',
   'Delete workout?': 'ওয়ার্কআউট মুছবেন?',
   'This removes it from your history for good.': 'এটি আপনার ইতিহাস থেকে স্থায়ীভাবে সরিয়ে দেয়।',
+  'This moves it to the recycle bin, where you can restore it.': 'এটি রিসাইকেল বিনে চলে যাবে, যেখান থেকে আপনি এটি পুনরুদ্ধার করতে পারবেন।',
   'Workout deleted': 'ওয়ার্কআউট মুছে ফেলা হয়েছে',
   'Delete workout': 'ওয়ার্কআউট মুছুন',
   'Rename workout': 'ওয়ার্কআউটের নাম বদলান',

@@ -1,0 +1,32 @@
+// What Easy Pro ships — one place, so every surface asks the same question.
+//
+// openGym is a toolbox: whole feature areas can be switched on and off, and the upstream build
+// ships streaks, challenges, a year recap, seasonal themes, an AI coach, a community library and
+// webhook / MCP integrations. Easy Pro is a fixed product (恢复 → 训练 → 数据) and the owner has
+// ruled out points, leaderboards and challenges, so none of those belong in it.
+//
+// Nothing is deleted: the code and the data stay, the surfaces go. `setUnavailableModules` is
+// openGym's own switch for "this build does not have that module at all" (lib/modules.js), so
+// every `isOn(S, id)` in the app answers false for these ids — in every profile, whatever
+// S.modules says — and Settings → Modules stops offering them. A profile that had them on keeps
+// its data, and a later build that wants one back only has to take it off this list.
+
+import { setUnavailableModules } from './modules.js'
+
+export const EASY_OFF_MODULES = Object.freeze(['motivation', 'coach', 'community', 'seasonal', 'integrations'])
+
+// Screens that are not part of Easy Pro's product and have no entry anywhere in it: the instance
+// admin dashboard, the trainer dashboard (Easy Pro has 训练搭子 instead), the assistant connector
+// and the MCP consent screen. Their routes fall through to the catch-all redirect (App.jsx).
+export const EASY_OFF_ROUTES = Object.freeze(['/admin', '/trainer', '/assistants', '/connect'])
+
+/** Whether a path is one Easy Pro does not serve. */
+export const easyRouteOff = pathname => {
+  const p = String(pathname || '')
+  return EASY_OFF_ROUTES.some(route => p === route || p.startsWith(route + '/'))
+}
+
+/** Applies the policy. Idempotent, so it is safe to call from a module scope. */
+export function applyEasyPolicy() {
+  setUnavailableModules([...EASY_OFF_MODULES])
+}

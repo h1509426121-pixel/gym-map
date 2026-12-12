@@ -523,6 +523,7 @@ export default {
   "no sets": "tidak ada set",
   "Delete workout?": "Hapus sesi latihan?",
   "This removes it from your history for good.": "Tindakan ini akan menghapusnya dari riwayatmu secara permanen.",
+  "This moves it to the recycle bin, where you can restore it.": "Ini akan dipindahkan ke tempat sampah, dari mana kamu dapat memulihkannya.",
   "Workout deleted": "Sesi latihan dihapus",
   "Delete workout": "Hapus sesi latihan",
   "Rename workout": "Ubah nama sesi latihan",

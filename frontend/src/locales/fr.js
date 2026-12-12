@@ -492,6 +492,7 @@ export default {
   'no sets': 'aucune série',
   'Delete workout?': 'Supprimer la séance ?',
   'This removes it from your history for good.': 'Elle sera retirée de ton historique pour de bon.',
+  'This moves it to the recycle bin, where you can restore it.': 'Elle sera déplacée dans la corbeille, où tu pourras la restaurer.',
   'Workout deleted': 'Séance supprimée',
   'Delete workout': 'Supprimer la séance',
   'Rename workout': 'Renommer la séance',

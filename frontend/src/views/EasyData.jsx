@@ -1,0 +1,416 @@
+import { useMemo } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useStore } from '../store/useStore.js'
+import { recentWorkouts, trainingOverview } from '../lib/easy-summary.js'
+import { yearActivity, strengthTrends, personalBests, muscleVolume } from '../lib/easy-analytics.js'
+import { recentSummary, progressHighlights, todayHealth, dataStatus } from '../lib/easy-surface.js'
+import { xiaomiSummary } from '../lib/easy-xiaomi.js'
+import { healthLine } from '../lib/easy-health.js'
+import { recoverableOf } from '../lib/easy-recover.js'
+import { syncNowWithToast } from '../components/ServerSync.jsx'
+import EasySettingsLink from '../components/EasySettingsLink.jsx'
+import { exOr } from '../lib/exercises.js'
+import { exerciseNameClass, exerciseNameFor } from '../lib/i18n.js'
+import { lastBW, workoutDay } from '../lib/history.js'
+import { todayISO } from '../lib/format.js'
+import { workoutDetailSheet, exerciseHistorySheet, calendarSheet, dayOverrideSheet } from '../sheets.jsx'
+import Heatmap from '../components/Heatmap.jsx'
+
+// 数据 — Easy Pro 三个一级入口之一。
+//
+// 只放真实可用的分析，不做入口堆砌：我的数据（确认数据在这里）、今日状态、近 30 天、年度活动
+// （热力图）、力量趋势、个人最佳、肌群训练量、最近进步、身体数据、训练历史。所有数字都来自
+// 已保存的记录（lib/easy-summary.js、lib/easy-analytics.js、lib/easy-surface.js 的纯函数）；
+// 上游更细的图表仍在 /stats。
+
+const dateOf = iso => new Date(iso + 'T12:00:00')
+const cnDate = iso => `${dateOf(iso).getMonth() + 1}月${dateOf(iso).getDate()}日`
+const num = n => Math.round(Number(n) || 0).toLocaleString('en-US')
+const signed = n => `${n > 0 ? '+' : ''}${Math.round(n * 10) / 10}`
+const pad2 = n => String(n).padStart(2, '0')
+
+/** 分钟 → 「7 小时 20 分」。 */
+const hm = minutes => {
+  const total = Math.max(0, Math.round(minutes))
+  const h = Math.floor(total / 60), m = total % 60
+  return h ? `${h} 小时${m ? ` ${m} 分` : ''}` : `${m} 分`
+}
+
+/** 同步时刻：今天只写时间，更早的写日期加时间。 */
+const clock = ms => {
+  const d = new Date(ms)
+  const time = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`
+  return d.toDateString() === new Date().toDateString() ? `今天 ${time}` : `${d.getMonth() + 1}月${d.getDate()}日 ${time}`
+}
+
+/** 一条估算 1RM 曲线的小折线：只表达走势，具体数字在旁边的文字里。 */
+function Sparkline({ points }) {
+  const w = 240, h = 36, pad = 3
+  const ys = points.map(p => p.y)
+  const min = Math.min(...ys), max = Math.max(...ys)
+  const span = max - min || 1
+  const x = i => pad + (i / Math.max(1, points.length - 1)) * (w - pad * 2)
+  const y = v => h - pad - ((v - min) / span) * (h - pad * 2)
+  const d = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(p.y).toFixed(1)}`).join(' ')
+  return (
+    <svg className="ep-spark" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">
+      <path d={d} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+export default function EasyData() {
+  const nav = useNavigate()
+  const S = useStore(s => s.S)
+  const update = useStore(s => s.update)
+  const user = useStore(s => s.user)
+  const sync = useStore(s => s.sync)
+  const today = todayISO()
+  const overview = useMemo(() => trainingOverview(S, today), [S, today])
+  const workouts = useMemo(() => recentWorkouts(S, 8), [S])
+  const month = useMemo(() => recentSummary(S, { days: 30, today }), [S, today])
+  const progress = useMemo(() => progressHighlights(S, { limit: 3, today }), [S, today])
+  const health = useMemo(() => todayHealth(S, { today }), [S, today])
+  const status = useMemo(() => dataStatus(S), [S])
+  const year = useMemo(() => yearActivity(S, today), [S, today])
+  const trends = useMemo(() => strengthTrends(S, { limit: 3, today }), [S, today])
+  const bests = useMemo(() => personalBests(S, { limit: 5, today }), [S, today])
+  const muscles = useMemo(() => muscleVolume(S, { days: 30, today }), [S, today])
+  const xiaomi = useMemo(() => xiaomiSummary(S), [S])
+  const pending = useMemo(() => { const r = recoverableOf(S); return r.trash.length + r.conflicts.length }, [S])
+  const unit = S.unit === 'lb' ? 'lb' : 'kg'
+  const bw = lastBW(S)
+  const prevBw = (S.bodyweight || []).length > 1 ? S.bodyweight[S.bodyweight.length - 2] : null
+  const bwDelta = bw && prevBw ? bw.w - prevBw.w : null
+  const byId = useMemo(() => new Map((S.workouts || []).map(w => [w.id, w])), [S.workouts])
+  const maxSets = Math.max(1, ...muscles.rows.map(r => r.sets))
+  const trained = muscles.rows.filter(r => r.sets > 0)
+
+  // 数据在这台设备上、而且用户知道它可信：没有记录就直说没有，不摆一排 0。
+  const owned = status.sessions > 0
+  const syncLine = (() => {
+    const st = sync?.status
+    if (!user || st === 'local') return { text: '当前仅显示本机数据', tone: null, retry: false }
+    if (st === 'ok') return { text: sync.lastSynced ? `数据已同步 · 最近同步 ${clock(sync.lastSynced)}` : '数据已同步', tone: 'done', retry: false }
+    if (st === 'pending') return { text: '有改动正在同步', tone: null, retry: false }
+    if (st === 'offline') return { text: '当前离线，改动保存在这台设备', tone: 'warn', retry: true }
+    if (st === 'held') return { text: '这台设备上的记录还没确认如何并入账户', tone: 'warn', retry: false }
+    if (st === 'auth') return { text: '登录已失效，数据仍在这台设备上', tone: 'warn', retry: true }
+    return { text: '同步失败，数据仍在这台设备上', tone: 'warn', retry: true }
+  })()
+  const recoveryLine = (() => {
+    const r = health.recovery
+    if (!r.known) return '暂无近期训练，恢复状态会在记录后出现'
+    const parts = [r.rest.length ? `${r.rest.length} 个需要休息` : '', r.recovering.length ? `${r.recovering.length} 个恢复中` : ''].filter(Boolean)
+    return parts.length ? parts.join(' · ') : '肌群状态平稳'
+  })()
+
+  const summary = overview.total
+    ? `累计 ${overview.total} 次训练 · 最近一次 ${cnDate(overview.lastDate)}`
+    : '还没有训练记录'
+
+  return (
+    <div className="ep-page ep-data">
+      <header className="ep-page-head ep-page-head-row">
+        <div>
+          <h1 className="ep-page-title">数据</h1>
+          <p className="ep-page-summary">{summary}</p>
+        </div>
+        <EasySettingsLink />
+      </header>
+
+      <section className="ep-card" aria-label="我的数据">
+        <h2 className="ep-card-title">我的数据</h2>
+        <p className="ep-note" style={{ marginTop: -6 }}>{user?.name ? `已登录到 ${user.name}` : '本机模式（没有登录账户）'}</p>
+        {owned ? (
+          <p className="ep-lead">
+            {user ? '已恢复' : '这台设备上有'} {status.sets} 组训练记录 · 共 {status.sessions} 次训练 · {status.exercises} 个动作
+            {status.lastDate ? ` · 最近训练 ${cnDate(status.lastDate)}` : ''}
+          </p>
+        ) : (
+          <p className="ep-lead">这台设备上还没有训练记录。记录第一条训练，或把旧版备份导入进来。</p>
+        )}
+        <ul className="ep-list-reset">
+          <li>
+            <div className="ep-row ep-row-static">
+              <span className="ep-row-label ep-stack">
+                <span>
+                  同步
+                  {syncLine.tone ? <span className="ep-badge" data-tone={syncLine.tone}>{syncLine.tone === 'done' ? '已同步' : '需注意'}</span> : null}
+                </span>
+                <span className="ep-row-sub">{syncLine.text}</span>
+              </span>
+              {syncLine.retry && <button type="button" className="ep-link" onClick={() => { syncNowWithToast() }}>重试</button>}
+            </div>
+          </li>
+          <li>
+            <button type="button" className="ep-row" onClick={() => nav('/recover')}>
+              <span className="ep-row-label">回收站与冲突版本</span>
+              <span className="ep-row-value">{pending ? `${pending} 条待处理` : '暂无'}</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" className="ep-row" onClick={() => nav('/migrate')}>
+              <span className="ep-row-label">导入旧版数据</span>
+              <span className="ep-row-value">备份文件</span>
+            </button>
+          </li>
+        </ul>
+        {!owned && (
+          <div className="ep-actions">
+            <button type="button" className="ep-btn ep-btn-primary" onClick={() => nav('/training')}>去训练</button>
+            <button type="button" className="ep-btn" onClick={() => nav('/migrate')}>导入旧版数据</button>
+          </div>
+        )}
+      </section>
+
+      <section className="ep-card" aria-label="今日状态">
+        <h2 className="ep-card-title">今日状态</h2>
+        <div className="ep-tiles">
+          <div className="ep-tile">
+            <strong>{health.sleep ? hm(health.sleep.minutes) : '暂无'}</strong>
+            <span>睡眠{health.sleep ? ` · ${cnDate(health.sleep.d)}${health.sleep.source === 'device' ? ' · 设备' : ' · 手填'}` : ''}</span>
+          </div>
+          <div className="ep-tile">
+            <strong>{health.restingHr ? `${health.restingHr.bpm}` : '暂无'}</strong>
+            <span>静息心率{health.restingHr ? ` · ${cnDate(health.restingHr.d)}` : ''}</span>
+          </div>
+          <div className="ep-tile">
+            <strong>{health.weight ? `${health.weight.w} ${unit}` : '暂无'}</strong>
+            <span>体重{health.weight ? ` · ${cnDate(health.weight.d)}` : ''}</span>
+          </div>
+          <div className="ep-tile">
+            <strong>{health.bodyFat ? `${health.bodyFat.v}%` : '暂无'}</strong>
+            <span>体脂率{health.bodyFat ? ` · ${cnDate(health.bodyFat.d)}` : ''}</span>
+          </div>
+        </div>
+        <ul className="ep-list-reset">
+          <li>
+            <div className="ep-row ep-row-static">
+              <span className="ep-row-label">近 7 天训练</span>
+              <span className="ep-row-value">{health.load.sessions} 次 · {health.load.sets} 组 · {num(health.load.volume)} {unit}</span>
+            </div>
+          </li>
+          <li>
+            <div className="ep-row ep-row-static">
+              <span className="ep-row-label ep-stack">
+                恢复
+                {health.recovery.rest.length ? <span className="ep-row-sub">需要休息：{health.recovery.rest.slice(0, 3).map(r => r.name).join('、')}{health.recovery.rest.length > 3 ? '…' : ''}</span> : null}
+              </span>
+              <span className="ep-row-value">{recoveryLine}</span>
+            </div>
+          </li>
+        </ul>
+        <p className="ep-note">没有读数的就是还没有记录。设备测量存在误差，趋势仅供参考；恢复度是估算，不是生理检测。</p>
+      </section>
+
+      <section className="ep-card" aria-label="近 30 天">
+        <h2 className="ep-card-title">近 30 天</h2>
+        <div className="ep-tiles">
+          <div className="ep-tile"><strong>{month.days}</strong><span>训练天数</span></div>
+          <div className="ep-tile"><strong>{month.sets}</strong><span>完成组数</span></div>
+          <div className="ep-tile"><strong>{month.exercises}</strong><span>动作数</span></div>
+          <div className="ep-tile"><strong>{month.perWeek}</strong><span>平均每周次数</span></div>
+        </div>
+        <p className="ep-note">
+          {month.sessions
+            ? `${month.sessions} 次训练 · 容量 ${num(month.volume)} ${unit} · 本周 ${overview.weekSessions} 次`
+            : '近 30 天还没有训练记录。'}
+          {month.lastDate && month.lastFocus.length ? ` · 最近一次 ${cnDate(month.lastDate)}：${month.lastFocus.map(f => f.name).join('、')}` : ''}
+        </p>
+        <p className="ep-note">组数是所有已完成的组（含热身）；容量只统计已完成的正式组。</p>
+      </section>
+
+      <section className="ep-card" aria-label="年度活动">
+        <h2 className="ep-card-title">年度活动</h2>
+        <Heatmap
+          S={S}
+          metric={S.heatmapMetric}
+          onMetricChange={metric => update(s => { s.heatmapMetric = metric })}
+          onDay={iso => {
+            const ws = (S.workouts || []).filter(w => workoutDay(w) === iso)
+            if (ws.length === 1) workoutDetailSheet(ws[0])
+            else if (ws.length) calendarSheet(iso)
+            else dayOverrideSheet(iso)
+          }}
+        />
+        <p className="ep-note">
+          近一年 {year.sessions} 次训练 · {year.days} 个训练日 · 最长连续 {year.longest} 天
+          {year.current > 0 ? ` · 当前连续 ${year.current} 天` : ''}
+        </p>
+      </section>
+
+      <section className="ep-card" aria-label="力量趋势">
+        <h2 className="ep-card-title">力量趋势</h2>
+        {trends.length ? (
+          <ul className="ep-list-reset">
+            {trends.map(t => {
+              const ex = exOr(t.exId)
+              return (
+                <li key={t.exId}>
+                  <button type="button" className="ep-row ep-trend" onClick={() => exerciseHistorySheet(t.exId)}>
+                    <span className="ep-row-label ep-stack">
+                      <span className={exerciseNameClass(ex)}>{exerciseNameFor(ex)}</span>
+                      <span className="ep-row-sub">估算 1RM {t.last.y} {unit} · {cnDate(t.last.d)}</span>
+                    </span>
+                    <span className="ep-trend-line">
+                      <Sparkline points={t.points} />
+                      {t.delta != null && (
+                        <span className="ep-badge" data-tone={t.improved ? 'done' : 'warn'}>{signed(t.delta)}</span>
+                      )}
+                    </span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        ) : (
+          <p className="ep-note">同一动作练过两次以上，这里会画出估算 1RM 的走势。</p>
+        )}
+        <p className="ep-note">估算 1RM 由重量与次数推算，只在相同动作、相同计重方式之间比较。</p>
+      </section>
+
+      <section className="ep-card" aria-label="个人最佳">
+        <h2 className="ep-card-title">个人最佳</h2>
+        {bests.length ? (
+          <ul className="ep-list-reset">
+            {bests.map(b => {
+              const ex = exOr(b.exId)
+              return (
+                <li key={b.exId}>
+                  <button type="button" className="ep-row" onClick={() => exerciseHistorySheet(b.exId)}>
+                    <span className="ep-row-label ep-stack">
+                      <span className={exerciseNameClass(ex)}>{exerciseNameFor(ex)}</span>
+                      <span className="ep-row-sub">{b.w} {unit} × {b.r} · {cnDate(b.d)}</span>
+                    </span>
+                    <span className="ep-row-value">
+                      {b.recent ? <span className="ep-badge" data-tone="done">新纪录</span> : null} {b.est} {unit}
+                    </span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        ) : (
+          <p className="ep-note">完成训练后，这里会列出每个动作的历史最佳。</p>
+        )}
+      </section>
+
+      <section className="ep-card" aria-label="肌群训练量">
+        <h2 className="ep-card-title">肌群训练量（近 {muscles.days} 天）</h2>
+        {trained.length ? (
+          <ul className="ep-list-reset ep-bars">
+            {trained.map(r => (
+              <li key={r.id} className="ep-bar-row">
+                <span className="ep-bar-label">{r.name}</span>
+                <span className="ep-bar-track"><span className="ep-bar-fill" style={{ width: `${Math.round((r.sets / maxSets) * 100)}%` }} /></span>
+                <span className="ep-bar-value">{r.sets} 组</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="ep-note">近 {muscles.days} 天还没有已完成的正式组。</p>
+        )}
+        {muscles.neglected.length > 0 && (
+          <p className="ep-note">上个周期练过、这个周期没练：{muscles.neglected.map(id => muscles.rows.find(r => r.id === id)?.name).join('、')}</p>
+        )}
+        {muscles.high.length > 0 && (
+          <p className="ep-note">占比偏高：{muscles.high.map(id => muscles.rows.find(r => r.id === id)?.name).join('、')}；偏低：{muscles.low.map(id => muscles.rows.find(r => r.id === id)?.name).join('、') || '无'}</p>
+        )}
+        <p className="ep-note">只统计已完成的正式组；肌群按动作的主要与辅助肌群折算。</p>
+      </section>
+
+      <section className="ep-card" aria-label="最近进步">
+        <h2 className="ep-card-title">最近进步</h2>
+        {progress.length ? (
+          <ul className="ep-list-reset">
+            {progress.map(p => {
+              const ex = exOr(p.exId)
+              return (
+                <li key={p.exId}>
+                  <button type="button" className="ep-row" onClick={() => exerciseHistorySheet(p.exId)}>
+                    <span className="ep-row-label ep-stack">
+                      <span className={exerciseNameClass(ex)}>{exerciseNameFor(ex)}</span>
+                      <span className="ep-row-sub">{p.from.w} {unit} × {p.from.r} → {p.to.w} {unit} × {p.to.r} · {cnDate(p.to.d)}</span>
+                    </span>
+                    <span className="ep-row-value">
+                      <span className="ep-badge" data-tone="done">+{p.delta} {unit}</span>
+                    </span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        ) : (
+          <p className="ep-note">同一个动作练过两次以上、并且最近一次比上一次更重或更多次，这里会列出进步最大的几个。</p>
+        )}
+        <p className="ep-note">按估算 1RM 比较，只在相同动作、相同计重方式之间比；点一行看这个动作的完整记录。</p>
+      </section>
+
+      <section className="ep-card" aria-label="身体数据">
+        <h2 className="ep-card-title">身体数据</h2>
+        <ul className="ep-list-reset">
+          <li>
+            <button type="button" className="ep-row" onClick={() => nav('/measurements')}>
+              <span className="ep-row-label">体重</span>
+              <span className="ep-row-value">
+                {bw ? `${bw.w} ${unit} · ${cnDate(bw.d)}${bwDelta ? `（${bwDelta > 0 ? '+' : ''}${Math.round(bwDelta * 10) / 10}）` : ''}` : '暂无记录'}
+              </span>
+            </button>
+          </li>
+          <li>
+            <button type="button" className="ep-row" onClick={() => nav('/xiaomi')}>
+              <span className="ep-row-label">小米健康</span>
+              <span className="ep-row-value">
+                {xiaomi.readings.length ? `${xiaomi.devices.length} 台设备 · 最近 ${cnDate(xiaomi.readings[0].d)}` : '手环 / 体脂秤'}
+              </span>
+            </button>
+          </li>
+          <li>
+            <button type="button" className="ep-row" onClick={() => nav('/health')}>
+              <span className="ep-row-label ep-stack">
+                <span>健康记录</span>
+                <span className="ep-row-sub">{healthLine(S, today) || '饮水 · 睡眠 · 营养'}</span>
+              </span>
+            </button>
+          </li>
+        </ul>
+      </section>
+
+      <section className="ep-card" aria-label="训练历史">
+        <h2 className="ep-card-title">训练历史</h2>
+        {workouts.length ? (
+          <ul className="ep-list-reset">
+            {workouts.map(w => (
+              <li key={w.id}>
+                <button type="button" className="ep-row" onClick={() => { const full = byId.get(w.id); if (full) workoutDetailSheet(full) }}>
+                  <span className="ep-row-label ep-stack">
+                    {w.name || '训练'}
+                    <span className="ep-row-sub">{cnDate(w.d)} · {w.exercises} 个动作 · {w.sets} 组完成</span>
+                  </span>
+                  <span className="ep-row-value">{num(w.volume)} {unit}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="ep-note">保存的第一条训练会出现在这里。</p>
+        )}
+        <ul className="ep-list-reset">
+          <li>
+            <button type="button" className="ep-row" onClick={() => nav('/history')}>
+              <span className="ep-row-label">全部历史</span>
+              <span className="ep-row-value">按日期查看</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" className="ep-row" onClick={() => nav('/stats')}>
+              <span className="ep-row-label">详细图表与趋势</span>
+              <span className="ep-row-value">力量、容量、肌群</span>
+            </button>
+          </li>
+        </ul>
+      </section>
+    </div>
+  )
+}

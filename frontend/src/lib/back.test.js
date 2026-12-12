@@ -116,7 +116,7 @@ describe('makeBackHandler', () => {
 
   it('leaves a root tab whatever the router history holds', () => {
     const h = harness()
-    h.setLocation({ pathname: '/home', key: 'home', idx: 5 })
+    h.setLocation({ pathname: '/training', key: 'training', idx: 5 })
     expect(h.handler({ canGoBack: false })).toBe('arm-exit')
   })
 
@@ -128,21 +128,23 @@ describe('makeBackHandler', () => {
 
 // Tab history is not a parent page: Android must be able to leave from any root tab,
 // even after earlier navigation has left entries below it in the WebView.
+// Easy Pro's roots are 恢复 / 训练 / 数据; the base's own tabs (plan, stats, library) are
+// second-level pages here, so back walks history from them.
 describe('back from a root tab', () => {
-  it.each(['/home', '/plan', '/stats', '/library', '/stats/', '/PLAN', '/'])(
+  it.each(['/recovery', '/training', '/data', '/data/', '/TRAINING', '/'])(
     'arms exit on %s even when the WebView can go back', pathname => {
       expect(decideBack({ pathname, canGoBack: true, exitArmed: false })).toBe('arm-exit')
       expect(decideBack({ pathname, canGoBack: true, exitArmed: true })).toBe('exit')
     })
 
-  it.each(['/plan/r/one', '/settings', '/settings/workout', '/history', '/workout', '/coach'])(
+  it.each(['/plan', '/stats', '/library', '/gym-map', '/trash', '/plan/r/one', '/settings', '/settings/workout', '/history', '/workout', '/coach'])(
     'still goes back from the child or workout page %s', pathname => {
       expect(decideBack({ pathname, canGoBack: true, exitArmed: false })).toBe('history')
     })
 
   it('closes a sheet on a root tab before offering to exit', () => {
     const h = harness()
-    h.setLocation({ pathname: '/home', key: 'home' })
+    h.setLocation({ pathname: '/training', key: 'training' })
     h.setSheets([{ id: 'sheet' }])
     expect(h.handler({ canGoBack: true })).toBe('sheet')
     expect(h.calls.back).toBe(0)
@@ -156,11 +158,11 @@ describe('back from a root tab', () => {
 
   it('requires a fresh exit warning after switching tabs, including a round trip', () => {
     const h = harness()
-    h.setLocation({ pathname: '/home', key: 'home-1' })
+    h.setLocation({ pathname: '/recovery', key: 'recovery-1' })
     expect(h.handler({ canGoBack: true })).toBe('arm-exit')
     h.tick(100)
-    h.setLocation({ pathname: '/plan', key: 'plan' })
-    h.setLocation({ pathname: '/home', key: 'home-2' })
+    h.setLocation({ pathname: '/data', key: 'data' })
+    h.setLocation({ pathname: '/recovery', key: 'recovery-2' })
     expect(h.handler({ canGoBack: true })).toBe('arm-exit')
     expect(h.calls.exit).toBe(0)
     expect(h.calls.toasts).toHaveLength(2)

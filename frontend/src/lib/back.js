@@ -21,7 +21,9 @@ export const EXIT_WINDOW = 2000
 export function decideBack({ top, pathname, canGoBack, exitArmed }) {
   if (top) return top.locked ? 'ignore' : 'sheet'   // a locked sheet swallows back on purpose
   // A root tab must not replay older tabs or abandoned detail pages before it can exit.
-  const atRoot = pathname === '/' || /^\/(home|plan|stats|library)\/?$/i.test(pathname)
+  // Easy Pro's roots are its three primary destinations (恢复 / 训练 / 数据); the base's own tabs
+  // (home, plan, stats, library) are second-level pages here, so back walks history from them.
+  const atRoot = pathname === '/' || /^\/(recovery|training|data)\/?$/i.test(pathname)
   if (canGoBack && !atRoot) return 'history'
   return exitArmed ? 'exit' : 'arm-exit'
 }

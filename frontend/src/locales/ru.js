@@ -488,6 +488,7 @@ export default {
   'no sets': 'нет подходов',
   'Delete workout?': 'Удалить тренировку?',
   'This removes it from your history for good.': 'Она будет навсегда удалена из истории.',
+  'This moves it to the recycle bin, where you can restore it.': 'Она будет перемещена в корзину, откуда её можно восстановить.',
   'Workout deleted': 'Тренировка удалена',
   'Delete workout': 'Удалить тренировку',
   'Rename workout': 'Переименовать тренировку',

@@ -324,11 +324,16 @@ export function parsePlan(raw, destinationUnit = 'kg') {
   const customEx = (Array.isArray(data.customEx) ? data.customEx : []).filter(c => c && c.id)
   const known = new Set(customEx.map(c => c.id))
   let dropped = 0
+  // Which ones went (Easy Pro's import preview names them; the count alone cannot be acted on).
+  const droppedList = []
   const routines = data.routines.filter(r => r && Array.isArray(r.ex)).map(r => ({
     ...r,
     ex: r.ex.filter(e => {
       const ok = !!e && (known.has(e.id) || !!EXIDX[e.id])
-      if (!ok) dropped++
+      if (!ok) {
+        dropped++
+        droppedList.push({ id: e?.id ?? null, name: typeof e?.n === 'string' ? e.n : typeof e?.name === 'string' ? e.name : '', routine: typeof r.name === 'string' ? r.name : '' })
+      }
       return ok
     }).map(e => {
       // The exercises pass through as written, so the fields that carry numbers into the
@@ -372,6 +377,7 @@ export function parsePlan(raw, destinationUnit = 'kg') {
     exUnit,
     customEx,
     dropped,
+    droppedList,
     routineCount: routines.length,
     exerciseCount: routines.reduce((n, r) => n + r.ex.length, 0),
     scheduledDays: WEEK_DAYS.filter(d => data.week?.[d]?.length).length,
@@ -450,6 +456,10 @@ export function mergePlan(s, bundle, { schedule } = {}) {
   // `ids`: the new routines' ids in the plan's order, for a caller that puts them in a rotation.
   return { routines: source.routines.length, ids: source.routines.map(r => ridMap[r.id]), programmes }
 }
+
+// Easy Pro's plan import (lib/easy-plan-import.js) reuses these two: the unit conversion of a
+// parsed bundle, and the cleaning of a custom exercise that came from someone else's file.
+export { convertedBundle, cleanCustom }
 
 /* ------------------------------- printable PDF ------------------------------- */
 

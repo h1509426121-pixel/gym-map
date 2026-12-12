@@ -490,6 +490,7 @@ export default {
   'no sets': 'ไม่มีเซ็ต',
   'Delete workout?': 'ลบการออกกำลังกายนี้?',
   'This removes it from your history for good.': 'จะลบออกจากประวัติอย่างถาวร',
+  'This moves it to the recycle bin, where you can restore it.': 'จะย้ายไปที่ถังขยะ ซึ่งสามารถกู้คืนได้',
   'Workout deleted': 'ลบการออกกำลังกายแล้ว',
   'Delete workout': 'ลบการออกกำลังกาย',
   'Rename workout': 'เปลี่ยนชื่อการออกกำลังกาย',

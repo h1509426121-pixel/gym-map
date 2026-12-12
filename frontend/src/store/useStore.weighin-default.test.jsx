@@ -14,8 +14,9 @@ describe('weigh-in default', () => {
     expect(freshState().weighIn).toBe(false)
   })
 
-  it('a fresh profile asks for a workout layout once, an existing one never (LayoutPick)', () => {
-    expect(freshState().layoutAsk).toBe(true)
+  it('a fresh profile shows the whole workout as a list and is never asked (Easy Pro)', () => {
+    expect(freshState().layoutAsk).toBe(false)
+    expect(freshState().workoutView).toBe('list')
     expect(DEF.layoutAsk).toBeUndefined()
   })
 
