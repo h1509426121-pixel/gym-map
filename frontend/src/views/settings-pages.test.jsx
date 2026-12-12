@@ -114,7 +114,8 @@ describe('the root', () => {
     expect(rowTitled('Plan & schedule').querySelector('.lrow-v').textContent).toMatch(/^Fixed Week · Mon/)
     expect(rowTitled('Units & language').querySelector('.lrow-v').textContent).toBe('kg · English')
     expect(rowTitled('Equipment').querySelector('.lrow-v').textContent).toBe('Everything')
-    expect(rowTitled('About & updates').querySelector('.lrow-v').textContent).toMatch(/^v\d|^vtest/)
+    // Easy Pro shows its own build, not the upstream version (knife 22).
+    expect(rowTitled('About & updates').querySelector('.lrow-v').textContent).toMatch(/^Easy Pro · ([0-9a-f]{7}|rebuild)/)
   })
 
   it('marks the page rows so a long preview wraps instead of losing its second half', () => {

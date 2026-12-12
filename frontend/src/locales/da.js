@@ -6010,4 +6010,6 @@ export default {
   "Restore this version": "Gendan denne version",
   "Earlier version restored": "Tidligere version gendannet",
   "Easy Pro is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.": "Easy Pro er fri software: du kan redistribuere og/eller ændre det under vilkårene i GNU Affero General Public License, som udgivet af Free Software Foundation, enten version 3 af licensen eller (efter eget valg) enhver senere version.",
+  "Licence": "Licens",
+  "Source": "Kilde",
 }

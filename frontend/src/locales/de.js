@@ -6090,4 +6090,6 @@ export default {
   "Restore this version": "Diese Version wiederherstellen",
   "Earlier version restored": "Frühere Version wiederhergestellt",
   "Easy Pro is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.": "Easy Pro ist freie Software: Sie können es unter den Bedingungen der GNU Affero General Public License, wie von der Free Software Foundation veröffentlicht, weitergeben und/oder verändern, entweder gemäß Version 3 der Lizenz oder (nach Ihrer Wahl) jeder späteren Version.",
+  "Licence": "Lizenz",
+  "Source": "Quelle",
 }

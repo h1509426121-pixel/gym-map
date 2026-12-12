@@ -6035,4 +6035,6 @@ export default {
   "Restore this version": "Pulihkan versi ini",
   "Earlier version restored": "Versi sebelumnya dipulihkan",
   "Easy Pro is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.": "Easy Pro adalah perangkat lunak bebas: Anda dapat mendistribusikan ulang dan/atau memodifikasinya berdasarkan ketentuan Lisensi Publik Umum Affero GNU sebagaimana diterbitkan oleh Free Software Foundation, baik versi 3 Lisensi atau (sesuai pilihan Anda) versi mana pun yang lebih baru.",
+  "Licence": "Lisensi",
+  "Source": "Sumber",
 };
