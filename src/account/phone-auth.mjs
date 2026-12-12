@@ -34,9 +34,9 @@ export function normalizePhone(value){
   return account;
 }
 
-// Byte length matters: the Auth provider truncates beyond 72 bytes.
+// Easy Pro only rejects an empty password. The Auth provider keeps its own platform safeguards.
 export function validatePhonePassword(value){
-  if(typeof value!=='string'||Array.from(value).length<12||new TextEncoder().encode(value).length>72)
+  if(typeof value!=='string'||value.length===0)
     throw fail(PHONE_AUTH_CODES.WEAK_PASSWORD);
   return value;
 }
