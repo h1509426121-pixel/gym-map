@@ -1,18 +1,26 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '../store/useStore.js'
-import { fatigueOf, strengthOf, STRENGTH_FLOOR, LB_TO_KG } from '../lib/recovery.js'
+import { strengthOf, STRENGTH_FLOOR, LB_TO_KG } from '../lib/recovery.js'
 import { activityStimuli } from '../lib/activities.js'
 import EasyBodyMap from '../components/EasyBodyMap.jsx'
 import EasySettingsLink from '../components/EasySettingsLink.jsx'
 import { EASY_MUSCLES, EASY_BY_ID, EASY_STATES, EASY_STATE_LABEL, easyFatigue, hoursToReady } from '../lib/easy-muscles.js'
+import { easyStimulusSources, STIMULUS_WINDOW_DAYS } from '../lib/easy-stimulus.js'
+import { FEEDBACK_LABEL, clearRecoveryFeedback, fatigueWithFeedback, lastFeedbackOf, setRecoveryFeedback, soreActiveOf } from '../lib/easy-recovery-feedback.js'
 
 // 恢复 — the first of Easy Pro's three primary destinations.
 //
 // The estimate is openGym's fatigue model (lib/recovery.js: per-muscle half-life, quality-weighted
 // effective sets, saturating curve), folded onto Easy Pro's 16 muscles by lib/easy-muscles.js.
 // It is an estimate, not a measurement, and the page says so.
+//
+// The person's own report is part of the estimate, as events on the model's timeline
+// (lib/easy-recovery-feedback.js): 「仍有明显酸痛」 adds one stimulus that then fades with the
+// muscle's half-life, 「感觉已经恢复」 drops everything the model held from before that moment.
+// The detail card also names what loaded the muscle recently (lib/easy-stimulus.js).
 
 const ORDER = { [EASY_STATES.REST]: 0, [EASY_STATES.RECOVERING]: 1, [EASY_STATES.READY]: 2, [EASY_STATES.UNKNOWN]: 3 }
+const pad = n => String(n).padStart(2, '0')
 
 // The user's own last registered bodyweight, in kg: the body-mass part of a bodyweight exercise's
 // load, exactly as Stats.jsx reads it, so both screens score the same set the same way.
@@ -24,16 +32,26 @@ function profileBodyweightKg(S) {
   return S.unit === 'lb' ? last.w * LB_TO_KG : last.w
 }
 
+/** 一个时刻：今天只写时间，更早的写日期加时间。 */
+function when(at) {
+  const d = new Date(at)
+  const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`
+  return d.toDateString() === new Date().toDateString() ? `今天 ${time}` : `${d.getMonth() + 1}月${d.getDate()}日 ${time}`
+}
+
 export default function Recovery() {
   const S = useStore(s => s.S)
+  const update = useStore(s => s.update)
   const [selected, setSelected] = useState('chest')
   const body = S.body === 'female' ? 'female' : 'male'
 
-  const { states, rows, rest, recovering, known } = useMemo(() => {
+  const { states, rows, rest, recovering, known, sources } = useMemo(() => {
     const now = Date.now()
     const workouts = S.workouts || []
     const opts = { unit: S.unit, bodyweightKg: profileBodyweightKg(S), activities: activityStimuli(S, now) }
-    const states = easyFatigue(fatigueOf(workouts, now, opts), strengthOf(workouts, now, opts), STRENGTH_FLOOR)
+    // 自己报过「仍有明显酸痛」的肌群，即使没有可识别的训练可读，也不是「暂无记录」。
+    const reported = new Set(EASY_MUSCLES.map(m => m.id).filter(id => soreActiveOf(S, id, now)))
+    const states = easyFatigue(fatigueWithFeedback(workouts, now, opts, S), strengthOf(workouts, now, opts), STRENGTH_FLOOR, reported)
     const rows = EASY_MUSCLES
       .map(m => ({ id: m.id, name: m.name, ...states[m.id] }))
       .sort((a, b) => ORDER[a.state] - ORDER[b.state] || a.name.localeCompare(b.name, 'zh-Hans-CN'))
@@ -43,8 +61,9 @@ export default function Recovery() {
       rest: rows.filter(r => r.state === EASY_STATES.REST).length,
       recovering: rows.filter(r => r.state === EASY_STATES.RECOVERING).length,
       known: rows.filter(r => r.state !== EASY_STATES.UNKNOWN).length,
+      sources: easyStimulusSources(workouts, now),
     }
-  }, [S.workouts, S.unit, S.bodyweight, S.activities, S.activityRecovery]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [S.workouts, S.unit, S.bodyweight, S.activities, S.activityRecovery, S.recoveryFeedback]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const summary = rest || recovering
     ? [rest ? `${rest} 个需要休息` : '', recovering ? `${recovering} 个恢复中` : ''].filter(Boolean).join(' · ')
@@ -55,6 +74,10 @@ export default function Recovery() {
   const detailStatus = current.state === EASY_STATES.UNKNOWN
     ? '暂无近期可识别刺激，不代表已经恢复。'
     : EASY_STATE_LABEL[current.state] + (hours ? ` · 预计约 ${hours} 小时后恢复（估算）` : '')
+  const muscleSources = sources[selected] || []
+  const lastFeedback = lastFeedbackOf(S, selected)
+  // 没有可识别的刺激、也没有自己的反馈时，「感觉已经恢复」没有东西可清。
+  const canReset = current.state !== EASY_STATES.UNKNOWN || !!lastFeedback
 
   return (
     <div className="ep-page ep-recovery">
@@ -74,6 +97,20 @@ export default function Recovery() {
       <section className="ep-card ep-recovery-detail" aria-live="polite">
         <h2 className="ep-card-title">{EASY_BY_ID[selected]?.name || '选择肌群'}</h2>
         <p className="ep-recovery-status" data-state={current.state}>{detailStatus}</p>
+        {muscleSources.length > 0 && (
+          <p className="ep-note">近 {STIMULUS_WINDOW_DAYS} 天主要来自：{muscleSources.map(s => `${s.name} ${s.sets} 组`).join('、')}</p>
+        )}
+        <div className="ep-row-actions" style={{ paddingTop: 10 }}>
+          <button type="button" className="ep-btn" onClick={() => update(s => { setRecoveryFeedback(s, selected, 'sore') })}>仍有明显酸痛</button>
+          <button type="button" className="ep-btn" onClick={() => update(s => { setRecoveryFeedback(s, selected, 'reset') })} disabled={!canReset}>感觉已经恢复</button>
+        </div>
+        {lastFeedback && (
+          <p className="ep-note" role="status">
+            你上次反馈：{FEEDBACK_LABEL[lastFeedback.type]}（{when(lastFeedback.at)}）
+            <button type="button" className="ep-link" style={{ marginLeft: 4 }} onClick={() => update(s => { clearRecoveryFeedback(s, selected) })}>撤销</button>
+          </p>
+        )}
+        <p className="ep-note">反馈只调整这一页的估算，不改训练记录。</p>
       </section>
 
       <section className="ep-card ep-recovery-list" aria-label="全部肌群">

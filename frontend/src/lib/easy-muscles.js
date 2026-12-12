@@ -66,13 +66,16 @@ export function easyStateOf(value) {
  * A muscle reads 暂无记录 when openGym has no retained strength for it (strengthOf's floor): that
  * is "no identifiable training to read", which is what the old engine showed as 暂无记录. A
  * muscle that was trained and has since recovered keeps its estimate and reads 状态平稳.
+ * `alsoKnown` names muscles the person reported themselves (lib/easy-recovery-feedback.js: a
+ * muscle with nothing to read but still sore is not 暂无记录).
  *
  * @param {Record<string, number>} fatigue fatigueOf() output, keyed by drawable slug.
  * @param {Record<string, number>} strength strengthOf() output, keyed by drawable slug.
  * @param {number} floor strengthOf's untrained floor (STRENGTH_FLOOR).
+ * @param {Set<string>|null} [alsoKnown] Easy Pro muscle ids to read as known whatever strength says.
  * @returns {Record<string, {value: number, slug: string|null, state: string, toReadyMs: number|null}>}
  */
-export function easyFatigue(fatigue, strength, floor) {
+export function easyFatigue(fatigue, strength, floor, alsoKnown = null) {
   const out = {}
   for (const muscle of EASY_MUSCLES) {
     let best = -1
@@ -83,6 +86,7 @@ export function easyFatigue(fatigue, strength, floor) {
       if (Number.isFinite(v) && v > best) { best = v; slug = s }
       if (Number(strength?.[s] ?? floor) > floor) known = true
     }
+    if (alsoKnown?.has(muscle.id)) known = true
     const value = best > 0 ? best : 0
     out[muscle.id] = {
       value,

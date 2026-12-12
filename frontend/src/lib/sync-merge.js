@@ -108,7 +108,10 @@ const list = v => (Array.isArray(v) ? v : [])
 // source of a reading (scale / band), and the devices taken off this device's list (lib/easy-xiaomi.js).
 // healthDays the lightweight health log (lib/easy-health.js), one entry per day; a cleared day is a
 // stamped tombstone ({ gone: true, _ts }), so the other device's copy of that day does not bring it back.
-export const STAMPED_MAPS = ['balanceOverrides', 'loadKind', 'plates', 'dbLoad', 'dumbbells', 'stackWeights', 'exUnit', 'dayNotes', 'dayPhotos', 'exMerged', 'exGym', 'sessionTargets', 'exMedia', 'recoverySessions', 'gymNotes', 'journalFolders', 'dayForm', 'activities', 'gymMaps', 'planBackups', 'xiaomiDevices', 'xiaomiReadings', 'xiaomiDaily', 'xiaomiUnbound', 'healthDays']
+// recoveryFeedback the person's own "still sore" / "feel recovered" reports per muscle
+// (lib/easy-recovery-feedback.js), one entry per muscle holding its last few reports; an undo is a
+// stamped empty log.
+export const STAMPED_MAPS = ['balanceOverrides', 'loadKind', 'plates', 'dbLoad', 'dumbbells', 'stackWeights', 'exUnit', 'dayNotes', 'dayPhotos', 'exMerged', 'exGym', 'sessionTargets', 'exMedia', 'recoverySessions', 'gymNotes', 'journalFolders', 'dayForm', 'activities', 'gymMaps', 'planBackups', 'xiaomiDevices', 'xiaomiReadings', 'xiaomiDaily', 'xiaomiUnbound', 'healthDays', 'recoveryFeedback']
 
 /** The copy with the later `_ts`; on a tie the first argument (callers pass local first). */
 export const newerOf = (a, b) => ((b?._ts || 0) > (a?._ts || 0) ? b : a)

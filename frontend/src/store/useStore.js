@@ -181,6 +181,9 @@ export const DEF = {
   // 轻量健康记录（lib/easy-health.js）：每天一条 { water, sleep, energy, protein, carb, fat, steps, _ts }，
   // 清空一天写成带章的墓碑（{ gone: true, _ts }），按天逐条盖章同步；身体目标是普通设置。
   healthDays: {}, healthGoal: null,
+  // 恢复体感反馈（lib/easy-recovery-feedback.js）：每个肌群最近几条「仍有明显酸痛 / 感觉已经恢复」
+  // （{ log: [{ type, at }], _ts }），按肌群逐条盖章同步；撤销写一条带章的空记录。
+  recoveryFeedback: {},
   // 回收站与冲突版本（lib/easy-recover.js）：被拿掉的训练 / 计划（trash）与合并时换下来的版本
   // （conflicts），各按条目盖章同步；恢复时生成新的记录 id。
   trash: {}, conflicts: {},

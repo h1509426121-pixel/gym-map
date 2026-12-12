@@ -394,7 +394,11 @@ export function resolveSetRir(row, set, entry, workout, anchors, opts = {}) {
 // through their anchors and gains (adaptation is history-dependent by design).
 // Deleting the latest session still never increases anything: earlier windows end
 // before it.
-function fatigueStimuli(workouts, current, opts = {}) {
+//
+// Exported for lib/easy-recovery-feedback.js, which applies the user's own
+// "still sore" / "feel recovered" reports to this event sequence before the values
+// are read (fatigueOf itself never sees them).
+export function fatigueStimuli(workouts, current, opts = {}) {
   const scanCutoff = current - FATIGUE_SCAN_MS
   // The pool covers every window a scored session can read: its anchor reaches 90d
   // back from its own timestamp, and the oldest scored session is 30d old, so the
@@ -451,7 +455,9 @@ function fatigueStimuli(workouts, current, opts = {}) {
 
 const MUSCLES_BY_SLUG = Object.fromEntries(MUSCLES.map(slug => [slug, true]))
 
-function fatigueValue(events, now, slug) {
+// The fatigue value of one muscle from its own stimulus events (fatigueOf's last
+// step). Exported with fatigueStimuli for lib/easy-recovery-feedback.js.
+export function fatigueValue(events, now, slug) {
   if (!events.length) return 0
   const halfLife = fatigueHalfLifeOf(slug)
   events.sort((a, b) => a.timestamp - b.timestamp)
