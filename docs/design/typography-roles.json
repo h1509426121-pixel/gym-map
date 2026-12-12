@@ -18,6 +18,7 @@
   ],
   "subheading": [
     ".journal h3",
+    ".journal h4",
     ".health-card h3",
     ".easy-recovery-summary"
   ],
