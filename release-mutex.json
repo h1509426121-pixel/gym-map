@@ -1,8 +1,6 @@
 {
-  "base": "2b4f9c33d149b0b7191c66fbf3057ea5de89edc3",
-  "head": "e53d69bac140792ff0abf84d6b4079ca138a8de9",
-  "nonce": "a1c1b8ede7e240ca9877c33908979c12",
-  "pr": 176,
+  "nonce": "ef7ee0e8884d49a98a5e29990d1e99e3",
+  "previous": "064a5feec23a308227269b813b710e7078b44c5a",
   "schema": 1,
-  "state": "held"
+  "state": "free"
 }
