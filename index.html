@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.14.28">
+  <meta name="easy-pro-version" content="3.14.29">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -5605,6 +5605,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
         <button class="journal-quiet" id="measure-mode-manual" type="button" aria-pressed="true">手动补录</button>
         <button class="journal-quiet" id="measure-mode-device" type="button" aria-pressed="false">设备数据</button>
       </div>
+      <p class="journal-history-meta" id="measure-device-gate-note" role="status" hidden></p>
       <div id="measure-manual-panel">
       <section class="journal-card measure-entry">
         <div class="journal-card-head">
@@ -5718,16 +5719,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     entry.before(entrySlot);
     const quickButton = document.getElementById('ep-body-record');
     const fieldsById = new Map(fields.map(field => [field.key, get(field.key)]));
-    const healthConfig = Object.freeze({
-      supabaseUrl: 'https://imamiqvdqyhhxbzabnao.supabase.co',
-      supabasePublishableKey: 'sb_publishable_fHXqlbBUM2WFbl2mHdja6w_AqmoT0bW',
-    });
     const scoped = k => (window.EasyAccountScope ? window.EasyAccountScope.key(k) : k);
-    const healthKeys = {
-      syncCode: 'easypro_health_sync_code_v1',
-      cache: 'easypro_health_cloud_cache_v1',
-      owner: 'easypro_health_owner_v1',
-    };
     let healthMode = 'manual', preferDevice = false;
     const actor = () => person()?.id || '';
     const accountMode = () => Boolean(window.EasyAccountScope?.enabled);
@@ -5740,6 +5732,8 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     const accountCacheKey = owner => window.EasyAccountScope.keyFor(owner, 'easypro_health_device_snapshot_v1');
     let healthData = emptyHealth();
     let healthState = 'unauthorized', cachedAt = null, lastRead = 0;
+    // The last failure is kept verbatim so the panel can show the real reason.
+    let healthError = '';
     // A failed read must not silence the next attempt: the success clock and the
     // attempt clock are separate, and a transient failure schedules a bounded retry.
     let lastAttempt = 0, readFailures = 0, retryTimer = null, showAllDeviceHistory = false;
@@ -5750,22 +5744,12 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       retryTimer = setTimeout(() => { retryTimer = null; if (context && navigator.onLine !== false) void refreshDeviceHealth(); }, retryDelay());
     }
     let context = null, request = null, grant = null, expiryTimer = null;
-    let legacy = null, legacyExpired = false, publishedStatus = '';
+    let publishedStatus = '';
     // A cancelled authorization keeps the panel visible with its explanation, so
     // the user can always re-authorize from the same place.
     let revoked = false;
     let healthChartObserver = null;
     let healthThemeObserver = null;
-
-    function readLegacyBinding() {
-      if (accountActive()) return null;
-      try {
-        const owner = localStorage.getItem(scoped(healthKeys.owner));
-        const password = localStorage.getItem(scoped(healthKeys.syncCode));
-        return owner && password ? { owner, password } : null;
-      } catch { return null; }
-    }
-    legacy = readLegacyBinding();
 
     const healthDateString = (offsetDays = 0) => new Date(Date.now() + 8 * 3600000 - offsetDays * 86400000).toISOString().slice(0, 10);
     const healthSleepText = minutes => {
@@ -5796,7 +5780,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       const localDay = [local.getFullYear(), String(local.getMonth() + 1).padStart(2, '0'), String(local.getDate()).padStart(2, '0')].join('-');
       return localDay === match[1] ? label : label + ' · 本机时区显示为 ' + dateLabel(localDay);
     }
-    const healthSourceLabels = { xiaomi_scale: '小米体脂秤', xiaomi_band: '小米手环' };
+    const healthSourceLabels = { xiaomi_scale: '小米体脂秤', xiaomi_band: '小米手环', mi_fitness_cloud: '小米运动健康' };
     function healthProvenanceText(body, daily) {
       const source = body?.source ?? daily?.source ?? null;
       const parts = [source ? '来源：' + (healthSourceLabels[source] ?? source) + '（' + source + '）' : '来源：未知（历史记录）'];
@@ -5815,7 +5799,9 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       const num = (value, digits = 1) => value === null || value === undefined || value === '' || !Number.isFinite(Number(value))
         ? null : Number(Number(value).toFixed(digits));
       const text = value => (typeof value === 'string' && value.trim() !== '' ? value.trim() : null);
-      const knownSource = value => (value === 'xiaomi_scale' || value === 'xiaomi_band' ? value : null);
+      // The collector that actually writes these rows labels them mi_fitness_cloud;
+      // the two device-specific labels are the older contract and stay accepted.
+      const knownSource = value => (value === 'xiaomi_scale' || value === 'xiaomi_band' || value === 'mi_fitness_cloud' ? value : null);
       // The cloud key is (owner, measured_at); a repeated import must not be shown twice.
       const bodyByTime = new Map();
       for (const record of rawBody) {
@@ -5877,50 +5863,12 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
         lastSyncAt: payload?.last_sync_at || null,
       };
     }
-    async function callHealthRead(password, days, limit, signal) {
-        const resp = await fetch(healthConfig.supabaseUrl.replace(/\/$/, '') + '/rest/v1/rpc/health_read', {
-          method: 'POST',
-          signal,
-          headers: {
-            apikey: healthConfig.supabasePublishableKey,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            p_health_password: password,
-            p_from: healthDateString(days),
-            p_to: healthDateString(0),
-            p_limit: limit,
-          }),
-        });
-        const data = await resp.json().catch(() => null);
-        if (!resp.ok) throw new Error(data?.message || '请求失败（HTTP ' + resp.status + '）');
-        const payload = Array.isArray(data) ? data[0] : data;
-        if (data?.ok !== true && payload?.ok !== true) {
-          const err = payload?.error || data?.error;
-          if (err === 'INVALID_ARGUMENTS') throw new Error('健康口令至少需要 24 位，或日期参数无效。');
-          if (err === 'HEALTH_AUTH_FAILED' || err === 'HEALTH_ACCESS_NOT_CONFIGURED')
-            throw Object.assign(new Error('健康授权已失效'), {code:'SESSION_REQUIRED'});
-          throw new Error(err || '健康数据读取失败。');
-        }
-        return normalizeHealthPayload(data);
-    }
-
     const HEALTH_WINDOW_DAYS = 90;
-    // An older collector endpoint may refuse the wider window; the previous
-    // window is then used instead of failing the whole read.
-    async function legacyRead(signal){
-      try { return await callHealthRead(legacy.password, HEALTH_WINDOW_DAYS - 1, 200, signal); }
-      catch (error) {
-        if (!/日期参数无效|INVALID_ARGUMENTS/.test(String(error?.message ?? ''))) throw error;
-        return callHealthRead(legacy.password, 30, 60, signal);
-      }
-    }
     // The authenticated account and its server-confirmed training profile are
     // independent of the owner of the historical Xiaomi rows.
     function healthContext() {
       const profile = actor();
-      if (!profile || !canRecord()) return null;
-      if (!accountActive()) return legacy?.owner === profile ? { kind:'legacy', profile } : null;
+      if (!profile || !canRecord() || !accountActive()) return null;
       const account = accountCurrent();
       if (account?.owner && account.owner === window.EasyAccountScope.owner && account.profileId === profile)
         return { kind:'account', profile, owner:account.owner, epoch:account.epoch };
@@ -5940,14 +5888,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     function readDeviceCache() {
       healthData = emptyHealth();cachedAt = null;
       try {
-        if (context?.kind === 'legacy' && !legacyExpired) {
-          const saved = JSON.parse(localStorage.getItem(scoped(healthKeys.cache)) || 'null');
-          if (saved?.owner !== context.profile || !Array.isArray(saved.body) || !Array.isArray(saved.daily) ||
-            !saved.body.every(row => validTime(row?.measuredAt) && (row.weight === null || Number.isFinite(row.weight))) ||
-            !saved.daily.every(row => validTime(row?.date))) return;
-          healthData = {body:saved.body,daily:saved.daily,lastSyncAt:saved.lastSyncAt||null};
-          cachedAt = Number.isFinite(saved.cachedAt) ? saved.cachedAt : null;
-        } else if (grantIsCurrent()) {
+        if (grantIsCurrent()) {
           const saved = JSON.parse(localStorage.getItem(accountCacheKey(context.owner)) || 'null');
           if (saved?.profile !== context.profile || !Number.isFinite(saved.cachedAt) || saved.cachedAt <= 0 || saved.cachedAt > Date.now() ||
             !validDevicePayload(saved.payload,context.owner) || saved.payload.health_owner_id !== grant.healthOwner) return;
@@ -5971,36 +5912,46 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       revoked = false;
       lastRead = 0; lastAttempt = 0; readFailures = 0; clearRetry();
       healthData = emptyHealth();cachedAt = null;
+      healthError = '';
       healthState = next ? 'idle' : 'unauthorized';
-      if (next?.kind === 'legacy' || navigator.onLine === false) readDeviceCache();
+      if (navigator.onLine === false) readDeviceCache();
       if (navigator.onLine === false && next) healthState = offlineState();
     }
     function offlineState() {
-      if ((context?.kind === 'legacy' && legacyExpired) || (matchesGrant(context) && !grantIsCurrent())) return 'expired';
+      if (matchesGrant(context) && !grantIsCurrent()) return 'expired';
       return hasRecords() ? 'offline-cache' : 'failed';
     }
     const deviceLabels = {
       unauthorized:'无授权',idle:'',unbound:'未绑定',loading:'正在读取',connected:'已连接',
-      empty:'暂无记录','offline-cache':'离线缓存',expired:'授权过期',failed:'读取失败',
+      empty:'暂无记录','offline-cache':'离线缓存',expired:'授权过期',failed:'读取失败',revoked:'已取消本机授权',
     };
     // Every authorization state explains the next step. Binding and unbinding a
     // device is a server-side decision, so the app never pretends to own it.
     const authNotes = {
-      unauthorized:'当前训练人没有设备数据授权。设备绑定与解绑由账户管理员在服务端完成；手动记录不受影响。',
+      unauthorized:'未登录账户，无法读取小米设备数据。登录后由服务端决定该账户是否已绑定设备；手动记录不受影响。',
       unbound:'账户尚未绑定设备。绑定由账户管理员在服务端完成，完成后点击「刷新云端数据」。',
       expired:'授权已过期。点击「刷新云端数据」重新授权读取；手动记录与历史设备数据不会被删除。',
       failed:'读取失败，可稍后重试。本机缓存与手动记录不受影响。',
       'offline-cache':'当前离线，显示的是本机上次读取的缓存。',
       empty:'已授权，设备还没有记录。',
+      revoked:'已在这台设备上取消显示设备数据；云端历史与手动记录都没有被删除。点击「刷新云端数据」可重新读取。',
     };
+    // Why the device entry is not offered. It never hides a failure behind "no data".
+    function gateText(state, error) {
+      if (!context) return '小米设备数据需要登录账户后读取；本机模式不读取设备数据。';
+      if (state === 'unbound') return '账户尚未绑定设备。绑定由账户管理员在服务端完成；手动记录不受影响。';
+      if (navigator.onLine === false) return '当前离线，无法读取设备数据。';
+      if (error) return '设备数据读取失败：' + error;
+      return '正在读取设备数据…';
+    }
     function deviceStatus() {
       const same = sameContext(context,healthContext());
-      const visible = same && (context?.kind === 'legacy' || matchesGrant(context) || revoked);
+      const visible = same && (matchesGrant(context) || revoked);
       const state = same ? healthState : 'unauthorized';
       const stale = state === 'offline-cache' || state === 'failed';
       const time = stale && cachedAt ? new Date(cachedAt).toISOString() : healthData.lastSyncAt;
       const syncText = visible && time ? healthTimeLabel(time) : '';
-      return {state,label:deviceLabels[state],visible,lastSyncAt:visible?healthData.lastSyncAt:null,syncText};
+      return {state,label:deviceLabels[state],visible,lastSyncAt:visible?healthData.lastSyncAt:null,syncText,error:healthError,gateText:visible?'':gateText(state,healthError)};
     }
     function expireDeviceGrant(activeGrant) {
       if (grant !== activeGrant || !sameContext(context,activeGrant.context)) return;
@@ -6174,8 +6125,14 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       get('device-refresh').disabled = status.state === 'loading' || navigator.onLine === false;
       const authNote = get('device-auth-note');
       if (authNote) {
-        authNote.textContent = status.visible ? (authNotes[status.state] ?? '') : '';
+        const reason = status.visible && status.error ? ' 原因：' + status.error : '';
+        authNote.textContent = status.visible ? (authNotes[status.state] ?? '') + reason : '';
         authNote.hidden = !authNote.textContent;
+      }
+      const gateNote = get('device-gate-note');
+      if (gateNote) {
+        gateNote.textContent = status.gateText;
+        gateNote.hidden = !status.gateText;
       }
       const revokeButton = get('device-revoke');
       if (revokeButton) revokeButton.hidden = !(status.visible && (status.state === 'connected' || status.state === 'empty' || status.state === 'offline-cache'));
@@ -6231,25 +6188,19 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       let succeeded = false, retryable = true;
       try {
         // The imported history is 90 days; reading less would hide most of it.
-        const read = start.kind === 'account'
-          ? window.EasyAccountAccess.readHealth({p_from:healthDateString(HEALTH_WINDOW_DAYS-1),p_to:healthDateString(),p_limit:500},controller.signal)
-          : legacyRead(controller.signal);
+        const read = window.EasyAccountAccess.readHealth({p_from:healthDateString(HEALTH_WINDOW_DAYS-1),p_to:healthDateString(),p_limit:500},controller.signal);
         const next = await Promise.race([aborted,read]);
         if (!current()) return;
         succeeded = true;
-        if (start.kind === 'account') {
-          applyAccountRead(start,next);
-        } else {
-          legacyExpired = false;revoked = false;
-          healthData = next;cachedAt = Date.now();
-          try { localStorage.setItem(scoped(healthKeys.cache),JSON.stringify({...next,owner:start.profile,cachedAt})); } catch {}
-          healthState = hasRecords() ? 'connected' : 'empty';
-        }
+        healthError = '';
+        applyAccountRead(start,next);
       } catch (error) {
         if (!current()) return;
+        // The real reason stays on screen: a missing interface, a rejected
+        // session or a refused read must never look like "no data".
+        healthError = String(error?.message || error || '未知错误');
         if (error?.code === 'SESSION_REQUIRED' || error?.code === 'SESSION_CHANGED' || error?.code === 'OWNER_MISMATCH') retryable = false;
         if (error?.code === 'SESSION_REQUIRED' || error?.code === 'SESSION_CHANGED') {
-          if (start.kind === 'legacy') legacyExpired = true;
           if (matchesGrant(start)) {
             clearTimeout(expiryTimer);
             grant.until = 0;
@@ -6257,7 +6208,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
           healthData = emptyHealth();cachedAt = null;
           healthState = 'expired';
         } else {
-          if (error?.code === 'OWNER_MISMATCH' || (start.kind === 'account' && !grantIsCurrent())) {
+          if (error?.code === 'OWNER_MISMATCH' || !grantIsCurrent()) {
             clearGrant();
             healthData = emptyHealth();cachedAt = null;
           }
@@ -6630,12 +6581,11 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       clearGrant();
       try {
         if (start?.kind === 'account') localStorage.removeItem(accountCacheKey(start.owner));
-        else localStorage.removeItem(scoped(healthKeys.cache));
       } catch {}
       healthData = emptyHealth(); cachedAt = null;
-      healthState = 'unauthorized';
+      healthError = '';
+      healthState = 'revoked';
       revoked = true;
-      if (start?.kind === 'legacy') legacyExpired = true;
       lastRead = 0;
       syncOverview(false);
     });
@@ -6651,14 +6601,6 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
       if (context) {
         resetHealthContext(healthContext());
         syncOverview(false);
-      }
-    });
-    window.addEventListener('storage', event => {
-      if (!accountActive() && (event.key === null || event.key === healthKeys.syncCode || event.key === healthKeys.owner)) {
-        legacy = readLegacyBinding();
-        legacyExpired = false;
-        resetHealthContext(healthContext());
-        syncOverview();
       }
     });
     function drawOverviewTrend(rows,source){
@@ -13623,7 +13565,7 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
     const visible=Boolean(status?.visible);
     $('easy-settings-device-row').hidden=!visible;
     $('easy-settings-device-open').hidden=!visible;
-    $('easy-settings-device-state').textContent=visible?status.label:'当前训练人无设备数据可访问';
+    $('easy-settings-device-state').textContent=visible?(status.label+(status.error?'：'+status.error:'')):(status?.gateText??'小米设备数据需要登录账户后读取；本机模式不读取设备数据。');
     $('easy-settings-device-sync').parentElement.hidden=!visible||!status.syncText;
     $('easy-settings-device-sync').textContent=visible?status.syncText:'';
     $('easy-settings-device-home').textContent=visible?status.label:'';
