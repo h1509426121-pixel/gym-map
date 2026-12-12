@@ -137,6 +137,31 @@
       box.append(list);
     }
 
+    // An account whose data is not verified yet must never look like an empty profile:
+    // say what is happening and what the person can do next. Ownership is never guessed.
+    function renderEmptyLog() {
+      const box = controls['empty-log'];
+      box.replaceChildren();
+      const line = text => { const node = document.createElement('span'); node.textContent = text; box.append(node); };
+      if (!storageReadable) { line('本机数据读取失败，已暂停记录，请检查备份与诊断。'); return; }
+      const scope = window.EasyAccountScope;
+      if (scope?.enabled && scope.phase !== 'local') {
+        if (scope.locked) line('正在核验账户数据…');
+        else if (navigator.onLine === false) line('当前离线，账户数据尚未核验；联网后会自动同步。');
+        else if (window.__easyAccountSyncError) line('账户数据同步失败，尚未核验；可以重试，或稍后再试。');
+        else line('账户数据尚未核验，正在同步…');
+        const retry = document.createElement('button');
+        retry.type = 'button';
+        retry.className = 'journal-quiet';
+        retry.textContent = '重试同步';
+        retry.addEventListener('click', () => { void window.GymJournal?.syncNow?.({ interactive: true }); });
+        box.append(retry);
+        line('也可以在设置里选择继续本机使用。');
+        return;
+      }
+      line('请先添加训练人。');
+    }
+
     function renderLog() {
       const item = movement(movementId);
       const active = activeSets();
@@ -151,7 +176,7 @@
       renderPlanBanner();
       renderDaySports();
       controls['empty-log'].hidden = writable;
-      controls['empty-log'].textContent = storageReadable?'请先添加训练人。':'本机数据读取失败，已暂停记录，请检查备份与诊断。';
+      renderEmptyLog();
       controls.entry.hidden = !item || !writable;
       controls['set-form'].hidden = !item || !writable;
       updateDock();

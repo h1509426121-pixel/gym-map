@@ -464,9 +464,13 @@ function start(){
       await new Promise(resolve=>setTimeout(resolve,240));
       if(loginDialog.open)loginDialog.close();
     }catch(error){
+      // A rejected switch fails closed to an anonymous session, so repeating a
+      // "switch" would only answer 请先登录账户. The same form now signs in to the
+      // target account; the previous account's private data stays locked.
+      if(target)switching=false;
       setFormBusy(false);
       // Keep the phone number so a retry is one change away.
-      say(friendly(error),true);
+      say(target?'切换未完成：'+friendly(error)+' 请重新输入目标账户的账号与密码。':friendly(error),true);
       render();
     }
   }

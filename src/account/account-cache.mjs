@@ -21,7 +21,25 @@ const CONFLICT_STATUSES=new Set(['open','resolved']);
 const CONFLICT_REASONS=new Set(['CONCURRENT_UPDATE','DELETE_VS_UPDATE','NATURAL_KEY','UNSUPPORTED']);
 const CONFLICT_CHOICES=new Set(['keep_both','keep_local','keep_server','retain']);
 const NATURAL=new Set(['body:','plan:']);
+// A second copy is only useful where the app can display it again by its own id.
+const NO_COPY_KINDS=new Set(['profile','movement','health','measurement']);
 function conflictError(code){return fail(code);}
+// A decision ends one revision, not the record. Only the exact version the user decided
+// may be dropped silently; a later edit of the same key is new work and must be staged.
+function sameAsDecided(item,journalVersion,record){
+  const local=record?.local;
+  if(!local?.available)return false;
+  if(local.deleted!==item.deleted)return false;
+  if(journalVersion&&local.journal_version&&journalVersion!==local.journal_version)return false;
+  return item.deleted?true:sameValue(local.payload,item.payload);
+}
+// The decided record is kept for audit; the key is released for the next revision.
+function archiveConflict(s,k){
+  const record=s.conflicts[k];
+  if(!record)return;
+  delete s.conflicts[k];
+  (s.conflictsArchived??={})[`${k}|${record.updated_at}`]=record;
+}
 function emitConflict(type,owner_id,id,openCount){
   const detail={type,owner_id,id:id??'',openCount};
   try{globalThis.dispatchEvent?.(new CustomEvent('easy-sync-conflict',{detail}));}catch{}
@@ -128,6 +146,10 @@ function readState(storage,key,owner){
     if(!s.conflicts||Array.isArray(s.conflicts)||typeof s.conflicts!=='object')throw fail('CACHE_UNREADABLE');
     for(const [k,record] of Object.entries(s.conflicts))if(k!==record?.key||!validConflict(record,owner))throw fail('CACHE_UNREADABLE');
   }
+  if(s.conflictsArchived!==undefined){
+    if(!s.conflictsArchived||Array.isArray(s.conflictsArchived)||typeof s.conflictsArchived!=='object')throw fail('CACHE_UNREADABLE');
+    for(const [k,record] of Object.entries(s.conflictsArchived))if(!k.startsWith(String(record?.key)+'|')||!validConflict(record,owner))throw fail('CACHE_UNREADABLE');
+  }
   return s;
 }
 // Pin the exact access token to the RPC. A changing SDK session must never
@@ -216,6 +238,9 @@ export function createAccountCache({owner,storage,transport,locks=globalThis.nav
           continue;
         }
       }
+      // An earlier decision on this key is archived, never lost, so the new revision
+      // can raise its own conflict instead of being paused behind a closed one.
+      if(s.conflicts?.[k]?.status==='resolved'){archiveConflict(s,k);dirty=true;}
       if(s.conflicts?.[k]){op.conflicted=true;continue;}
       const local={available:true,kind:op.kind,item_id:op.item_id,deleted:op.deleted,
         payload:clone(op.payload),expected_seq:op.expected_seq};
@@ -311,7 +336,10 @@ export function createAccountCache({owner,storage,transport,locks=globalThis.nav
         k!==id&&row.kind===op.kind&&!row.deleted&&JSON.stringify(row.payload)===localJson);
       // keep_both writes the local version under a fresh id, so a deleted
       // server row is safe: the original id stays tombstoned and is not revived.
-      if(choice==='keep_both'&&op&&!op.deleted&&!natural&&!alreadySurvives){
+      // Records that are projected by their own id (health, body, profile, movement)
+      // could not show such a copy, so both versions are archived instead.
+      const unprojectable=op&&NO_COPY_KINDS.has(op.kind);
+      if(choice==='keep_both'&&op&&!op.deleted&&!natural&&!alreadySurvives&&!unprojectable){
         // Copy the local version under a fresh stable id so both versions can
         // coexist on the server without overwriting a confirmed row.
         result_item_id=`conflict:${owner.slice(0,8)}:${now.toString(36)}`;
@@ -322,6 +350,7 @@ export function createAccountCache({owner,storage,transport,locks=globalThis.nav
         note='本地版本已另存为新记录，服务器原记录保留';
       }else if(choice==='keep_both'){
         if(alreadySurvives&&op){delete s.pending[id];note='本地版本已在云端保留，无需重复新建；双方版本归档于冲突记录';}
+        else if(unprojectable)note='这类记录无法另存可见副本，双方版本已归档；请选择保留本机或保留云端';
         else note='双方版本已归档；自然键或删除不能安全改 ID，不自动覆盖';
       }else if(choice==='keep_local'){
         if(row?.deleted&&!op?.deleted)throw conflictError('CONFLICT_DELETION_REVIVAL');
@@ -367,10 +396,10 @@ export function createAccountCache({owner,storage,transport,locks=globalThis.nav
       // A conflicted operation is paused until the user decides. Re-staging the
       // same journal outbox entry must not re-arm it or overwrite its snapshot.
       if(existing?.conflicted)return {...snapshot(s),conflictPaused:true};
-      // A resolved conflict owns this key. Re-staging the same local version under
-      // the original id would resurrect exactly what the user decided against.
+      // A resolved conflict owns the revision that was decided. Re-staging that exact
+      // version would resurrect what the user decided against; a later edit is new work.
       const resolved=s.conflicts?.[k];
-      if(resolved?.status==='resolved'&&resolved.resolution?.choice!=='keep_local')
+      if(resolved?.status==='resolved'&&resolved.resolution?.choice!=='keep_local'&&sameAsDecided(item,journalVersion,resolved))
         return {...snapshot(s),conflictResolved:resolved.resolution?.choice??'resolved'};
       // A timed-out request may have committed on the server. Keep its exact
       // operation until the server acknowledges an idempotent retry; never

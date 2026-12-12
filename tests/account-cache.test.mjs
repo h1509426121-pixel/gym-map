@@ -225,6 +225,28 @@ test('a resolved conflict can no longer be staged under its original key',async(
   assert.equal(again.conflictResolved,'keep_both');
   assert.equal((await cache.pendingKeys()).length,1);
 });
+test('a later edit after a resolved conflict is new work, and the decided record is archived',async()=>{
+  const f=fixture();
+  const remote={kind:'set',item_id:'set-1',deleted:true,payload:{},seq:2};
+  const cache=createAccountCache({...f,owner:a,transport:conflictOnce(remote)});
+  await cache.stage({kind:'set',item_id:'set-1',deleted:false,payload:{id:'set-1',weight:31}});
+  await cache.pull();
+  await assert.rejects(cache.push(),/SYNC_CONFLICT/);
+  await cache.conflictRaiseAll();
+  const [raised]=await cache.conflictList();
+  await cache.conflictResolve(raised.id,'keep_server');
+  // A different version of the same record is new work, not the revision that was decided.
+  const later=await cache.stage({kind:'set',item_id:'set-1',deleted:false,payload:{id:'set-1',weight:45}});
+  assert.equal(later.conflictResolved,undefined);
+  assert.deepEqual((await cache.pendingKeys()).sort(),['set:set-1']);
+  // A new conflict on the same key archives the decided record instead of overwriting it.
+  await cache.stage({kind:'set',item_id:'set-1',deleted:false,payload:{id:'set-1',weight:46}},undefined,{baseSeq:1,lineage:'later'});
+  const again=await cache.conflictRaiseAll();
+  assert.equal(again.length,1);
+  const stored=JSON.parse(f.storage.getItem('easy-pro-account-v2:'+a));
+  assert.equal(Object.keys(stored.conflictsArchived??{}).length,1);
+  assert.equal(stored.conflicts['["set","set-1"]'].status,'open');
+});
 test('an unreadable cache can be rebuilt without discarding the damaged material',async()=>{
   const f=fixture();
   f.storage.setItem('easy-pro-account-v2:'+a,'{"schema":1,"owner_id":"'+a+'","cursor":"broken"');

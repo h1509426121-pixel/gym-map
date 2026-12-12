@@ -546,6 +546,52 @@ try{
       (await newDevice.locator('#health-meals').textContent()).includes(historyMeal.name)&&
       (await newDevice.locator('#health-water-count').textContent()).includes('250'));
   }finally{await fresh.close();}
+  // ---- stage one: sensitive text, switch retry, isolated outbox entry, unverified start
+  await page.locator('#easy-close-settings').click().catch(()=>{});
+  if(!await login(A))throw new Error('login A for the stage-one checks failed');
+  await openSettings();
+  await page.locator('#easy-settings-back').click();
+  await page.locator('#easy-settings-scroll [data-settings-open="backup"]').click();
+  await page.locator('#easy-settings-page-backup').waitFor({state:'visible',timeout:15000});
+  await page.locator('#easy-backup-download').click();
+  const p0Revealed=await page.locator('#easy-backup-text').inputValue();
+  check('a backup can be revealed for the current account',p0Revealed.includes('easy-pro-device-backup'),p0Revealed.slice(0,60));
+  await page.locator('#easy-settings-back').click();
+  await page.locator('#easy-settings-scroll [data-settings-open="account"]').click();
+  await page.getByRole('button',{name:'退出登录',exact:true}).click();
+  const p0Wiped=await page.evaluate(()=>({value:document.getElementById('easy-backup-text').value,hidden:document.getElementById('easy-backup-text').hidden,restore:document.getElementById('easy-restore-input').value}));
+  check('signing out wipes the previous account backup and restore text',p0Wiped.value===''&&p0Wiped.hidden===true&&p0Wiped.restore==='',JSON.stringify(p0Wiped));
+  await page.locator('#easy-close-settings').click().catch(()=>{});
+
+  if(!await login(A))throw new Error('re-login A failed');
+  await openSettings();
+  await page.locator('#easy-account-card [data-account-action="switch"]').click();
+  await page.locator('#easy-login-dialog').waitFor({state:'visible',timeout:15000});
+  await page.locator('#easy-login-phone').fill(B.phone.replace('+86',''));
+  await page.locator('#easy-login-password').fill('wrong-password');
+  await page.locator('#easy-login-submit').click();
+  await page.waitForFunction(()=>/切换未完成/.test(document.getElementById('easy-login-status')?.textContent??''),null,{timeout:20000});
+  const p0RejectedText=(await page.locator('#easy-login-status').textContent())??'';
+  check('a rejected switch offers a retry instead of a dead end',p0RejectedText.includes('切换未完成')&&!p0RejectedText.includes('请先登录账户'),p0RejectedText.slice(0,140));
+  const p0Form=await page.evaluate(()=>({label:document.getElementById('easy-login-submit').textContent,disabled:document.getElementById('easy-login-submit').disabled,phone:document.getElementById('easy-login-phone').value}));
+  check('the rejected switch leaves a usable sign-in form for a retry',p0Form.label==='登录'&&!p0Form.disabled&&p0Form.phone.includes(B.phone.replace('+86','')),JSON.stringify(p0Form));
+  await page.evaluate(()=>{const d=document.getElementById('easy-login-dialog');if(d.open)d.close();});
+  await page.locator('#easy-close-settings').click().catch(()=>{});
+  if(!await login(B))throw new Error('sign in to B after the rejected switch failed');
+
+  await context.setOffline(true);
+  await recordSet(70,5,B);
+  await page.locator('#journal-undo').click();
+  await recordSet(71,6,B);
+  await context.setOffline(false);
+  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  const p0SecondSynced=await waitFor(()=>serverSets(B).some(r=>r.payload.weight===71),20000);
+  check('an offline record that was undone no longer blocks the other records',p0SecondSynced,
+    JSON.stringify(serverSets(B).map(r=>r.payload.weight)));
+  check('the undone record never reaches the cloud',!serverSets(B).some(r=>r.payload.weight===70));
+
+  // Leave the page idle so the browser can close even if a sync pass is still scheduled.
+  await page.goto('about:blank').catch(()=>{});
   check('no uncaught page errors',errors.length===0,errors.join(' | '));
 }finally{
   await browser.close();

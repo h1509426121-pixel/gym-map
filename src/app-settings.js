@@ -250,6 +250,20 @@
   $('easy-backup-download').addEventListener('click',async()=>{try{const text=await checkedBackup(),url=URL.createObjectURL(new Blob([text],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='Easy-Pro-backup-'+new Date().toISOString().slice(0,10)+'.json';dialog.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);revealBackup(text);$('easy-backup-status').textContent='已发起文件保存；若手机未出现下载，可复制下方文本。';clearStorageAlert();}catch{$('easy-backup-status').textContent='生成备份失败。';}});
   // Non-destructive device-only restore. Never import cloud sequence, tombstones or sync queues.
   let restoreSource=null;
+  // Backup, restore and review material belongs to the person who produced it in this
+  // session only. Any identity change (sign-in, switch, sign-out, invalidated session)
+  // and closing the settings page wipe it, so the next person on this device can never
+  // read the previous account's training or health text. Nothing stored on the device
+  // or in the cloud is deleted by this.
+  function clearSensitiveViews(){
+    const backup=$('easy-backup-text');if(backup){backup.value='';backup.hidden=true;}
+    const input=$('easy-restore-input');if(input)input.value='';
+    const file=$('easy-restore-file');if(file)file.value='';
+    restoreSource=null;
+    for(const id of ['easy-restore-apply','easy-restore-pending','easy-restore-reload']){const node=$(id);if(node)node.hidden=true;}
+    for(const id of ['easy-restore-status','easy-backup-status','easy-conflict-status','easy-cloud-trash-status','easy-snapshot-status','easy-diagnostic-status']){const node=$(id);if(node)node.textContent='';}
+    for(const id of ['easy-snapshot-list','easy-conflict-host','easy-cloud-trash-list']){const node=$(id);if(node)node.replaceChildren();}
+  }
   const planRestore=text=>window.GymRecordCore.planDeviceRestore(text,k=>localStorage.getItem(k),currentOwner());
   function describeRestore(p){return '可补充健康 '+p.healthCount+' 项、器械/偏好 '+p.settingsCount+' 项、训练草稿 '+p.draftCount+' 项；跳过已有 '+p.skipped+' 项。备份含 '+p.training+' 组训练、'+p.pending+' 项待同步操作，仅供核对，不会自动上传。';}
   $('easy-restore-file').addEventListener('change',async()=>{const file=$('easy-restore-file').files?.[0];if(!file)return;try{if(file.size>12000000)throw Error('文件过大');$('easy-restore-input').value=await file.text();restoreSource=null;$('easy-restore-apply').hidden=true;$('easy-restore-status').textContent='文件已读取，请检查。';}catch(e){$('easy-restore-status').textContent=e.message;}});
@@ -328,6 +342,10 @@
   const conflictKindLabels={set:'训练组',activity:'其它运动/身体/计划',backup:'更正备份',health:'健康记录',measurement:'身体数据',profile:'训练人',movement:'动作'};
   const conflictReasonLabels={CONCURRENT_UPDATE:'另一台设备更新了这条记录',DELETE_VS_UPDATE:'一条记录被删除，另一条被修改',NATURAL_KEY:'同一自然键无法安全改 ID',UNSUPPORTED:'这条记录无法自动合并'};
   const conflictChoiceLabels={keep_both:'保留双方',keep_local:'保留本机',keep_server:'保留云端',retain:'稍后处理'};
+  // A second copy can only be offered where the app can actually show it again.
+  // Health, body, profile and movement records are projected by their own id, so a
+  // copy under a fresh id would stay invisible; those conflicts must be decided.
+  const keepBothUnsupported=new Set(['health','measurement','profile','movement']);
   const describeSnapshot=side=>{
     if(!side?.available)return '（无此版本）';
     const head=(side.deleted?'已删除':'已修改')+' · '+(conflictKindLabels[side.kind]??side.kind)+' · '+side.item_id;
@@ -357,7 +375,9 @@
         row.append(versions);
         if(detail.stale){const note=document.createElement('p');note.className='ep-group-note';note.textContent='云端已有更新的版本，请先刷新再决定。';row.append(note);}
         const actions=document.createElement('div');actions.className='ep-detail-actions';
-        for(const choice of ['keep_both','keep_local','keep_server','retain']){
+        const choices=keepBothUnsupported.has(summary.kind)?['keep_local','keep_server','retain']:['keep_both','keep_local','keep_server','retain'];
+        if(choices.length<4){const note=document.createElement('p');note.className='ep-group-note';note.textContent='这类记录无法另存一份可见的副本，请在保留本机与保留云端之间选择。';row.append(note);}
+        for(const choice of choices){
           const button=document.createElement('button');button.type='button';button.className=choice==='keep_server'?'journal-quiet':'journal-primary';
           button.textContent=conflictChoiceLabels[choice];
           button.addEventListener('click',async()=>{
@@ -486,6 +506,12 @@
   $('easy-persist').addEventListener('click',async()=>{try{const ok=await navigator.storage?.persist();$('easy-diagnostic-status').textContent=ok?'已获得持久存储许可，仍需独立备份。':'系统未授予持久存储，仍可正常使用。';await diagnostic();}catch{$('easy-diagnostic-status').textContent='当前运行环境不支持此功能。';}});
   $('easy-recover').addEventListener('click',async()=>{if(!navigator.serviceWorker?.controller){$('easy-diagnostic-status').textContent='恢复服务尚未就绪；请先备份数据。';return;}if(!await window.EasyInteraction.confirm('恢复程序不会清理个人数据。请先保存输入，继续？'))return;const url=new URL(location.href);url.searchParams.delete('epv');url.searchParams.set('eprecover','1');location.replace(url.href);});
   window.addEventListener('online',showConnectivity);window.addEventListener('offline',showConnectivity);
+  // A different identity, an invalidated session or closing the page all wipe the
+  // previous person's backup / restore / review material from the page.
+  window.EasyAccountScope?.onChange?.(clearSensitiveViews);
+  window.addEventListener('easy-account-access-change',clearSensitiveViews);
+  window.addEventListener('easy-account-session-invalid',clearSensitiveViews);
+  dialog.addEventListener('close',clearSensitiveViews);
   if('serviceWorker' in navigator&&location.protocol!=='file:'){
     navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(showConnectivity).catch(showConnectivity);
     function acknowledge(){navigator.serviceWorker.controller?.postMessage({type:'ep-boot-ok',version});navigator.serviceWorker.controller?.postMessage({type:'ep-update-request'});}

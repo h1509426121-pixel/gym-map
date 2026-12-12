@@ -2132,6 +2132,10 @@
     let syncState = 'idle';
     let syncTimeLabel = '';
     let syncErrors = [],syncFailures=0,nextSyncAt=0,lastSyncSuccess=0;
+    // Outbox entries the last pass could not hand to the account cache. They stay queued
+    // for verification and must never stop the other records from syncing.
+    let syncNotices = [];
+    const isolatedOutboxKeys = new Set();
 
     const readSyncConnected = () => {
       try { return Boolean(localStorage.getItem(scoped(syncConfig.connectedKey))); } catch { return false; }
@@ -2153,7 +2157,13 @@
       // local mode, so nothing is lost when the person later connects an account. Local mode
       // simply never sends it (performSync returns before any request).
       const q={...queue};
-      for(const op of ops)q[`${op.kind}:${op.item_id}`]={...op,ver:newId()};
+      for(const op of ops){
+        const key=`${op.kind}:${op.item_id}`,prior=q[key];
+        // A create that has never been handed to the account cache can still be cancelled
+        // by its own delete; anything that already left this device must be verified.
+        const neverSent=op.deleted?(prior?.neverSent===true&&prior.deleted===false):(prior?prior.neverSent===true:true);
+        q[key]={...op,ver:newId(),neverSent};
+      }
       next._schemaVersion=1;
       if(Array.isArray(next._localTrash))next._localTrash=next._localTrash.filter(x=>Number.isFinite(x?.deletedAt)&&Date.now()-x.deletedAt<30*86400000).slice(-200);
       next._syncOutbox=q;
@@ -2182,8 +2192,8 @@
       const status = controls['sync-status'];
       const detail = get('sync-detail');
       get('sync').dataset.state = syncState;
-      detail.hidden = syncState !== 'error' || !syncErrors.length;
-      const explanation = detail.hidden ? '' : syncErrors.join(' · ');
+      const explanation = [...syncErrors, ...syncNotices].join(' · ');
+      detail.hidden = !explanation;
       if (detail.textContent !== explanation) detail.textContent = explanation;
       let message;
       status.dataset.state = '';
@@ -2381,7 +2391,8 @@
       if (Object.keys(readLegacyQueue()).length) throw new JournalError('旧版待同步操作需要先核对；本机记录已保留。');
       const outbox = readSyncQueue();
       let acknowledged=false;
-      const settled=[];
+      const settled=[],staged=[],cancelled=[];
+      isolatedOutboxKeys.clear();
       for (const [key, op] of Object.entries(outbox)) {
         if (!op || typeof op !== 'object' || typeof op.kind !== 'string' || typeof op.item_id !== 'string'||typeof op.deleted!=='boolean'||typeof op.ver!=='string')
           throw new JournalError('同步队列存在未核验的旧操作，请保留备份。');
@@ -2392,14 +2403,35 @@
           // The user already decided this key. Keeping the operation queued would
           // block logout forever and could resurrect a version that was dropped.
           if(result.conflictResolved)settled.push(key);
+          else staged.push(key);
         } catch (error) {
-          if (error?.code === 'SYNC_PENDING_RETRY') continue;
-          if (error?.code === 'UNKNOWN_DELETE') throw new JournalError('删除记录的云端版本尚未核验，本机待同步记录已保留。');
+          // One operation that cannot be verified must not stop the others: it stays in
+          // the durable outbox and the rest of the queue keeps syncing.
+          if (error?.code === 'SYNC_PENDING_RETRY') { isolatedOutboxKeys.add(key); continue; }
+          if (error?.code === 'UNKNOWN_DELETE') {
+            // Nothing is queued and the server has no row. Only a create that provably
+            // never left this device may be cancelled here; anything else waits.
+            if (op.neverSent === true) cancelled.push(key);
+            else isolatedOutboxKeys.add(key);
+            continue;
+          }
           throw error;
         }
       }
+      if(staged.length||cancelled.length)await markOutboxStaged(cache,staged,cancelled);
       if(settled.length)await dropSettledOutbox(cache,settled);
       if(acknowledged)await clearAcknowledgedOutbox(cache,await cache.acknowledgements());
+    }
+    // Staged operations have left this device, so a later delete of the same key can no
+    // longer be cancelled locally. Cancelled keys never reached the cloud and are removed.
+    async function markOutboxStaged(cache,staged,cancelled){
+      await withStorageLock(cache,() => {
+        const next=readData(aliases),queue=readSyncQueue(next);
+        let changed=false;
+        for(const key of staged)if(queue[key]&&queue[key].neverSent!==false){queue[key]={...queue[key],neverSent:false};changed=true;}
+        for(const key of cancelled)if(Object.hasOwn(queue,key)){delete queue[key];changed=true;}
+        if(changed){commitLocal(next,[],queue);data=next;}
+      });
     }
     // A key whose conflict the user already resolved must leave the durable
     // outbox, otherwise logout stays blocked and the dropped version could return.
@@ -2591,6 +2623,7 @@
     // Account mode has no shared-room fallback: the account transport is required.
     function sharedRpcForbidden(){return accountActive();}
     async function performSync(interactive){
+      syncNotices=[];
       // A transition in flight must not touch any cloud space or private key.
       if(accountLocked()){syncState='idle';syncErrors=[];updateSyncUi();return;}
       // Local mode never contacts a cloud: no legacy anonymous room, no shared passcode.
@@ -2601,9 +2634,11 @@
         try{
           await performAccountSync();
           if(window.EasyAccountScope.stale(started))return;
-          const pending=queueCount();
+          const pending=queueCount(),isolated=isolatedOutboxKeys.size;
           syncErrors=[];syncState=pending===0?'synced':'idle';syncTimeLabel=formatSyncClock();lastSyncSuccess=Date.now();syncFailures=0;nextSyncAt=0;
-          if(pending>0)rerunSync=true;
+          syncNotices=isolated?[`${isolated} 条操作的云端版本尚未核验，已单独保留；其余记录继续同步。`]:[];
+          // Only stageable work may trigger another pass; isolated entries would loop forever.
+          if(pending>isolated)rerunSync=true;
         }catch(error){
           if(window.EasyAccountScope.stale(started))return;
           window.__easyAccountSyncError={code:error?.code??'',name:error?.name??'',message:String(error?.message??'').slice(0,120)};
