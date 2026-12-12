@@ -2319,6 +2319,9 @@
         const map = maps[mapKey];
         if (!map) continue;
         if (item.deleted) {
+          // 另一台设备删除的记录：本机这份内容先留进回收站（30 天），否则这台设备永远无法恢复它。
+          const existing = map.get(item.item_id);
+          if (existing && (mapKey === 'set' || mapKey === 'sport' || mapKey === 'body')) pushTrash(target, { [mapKey]: existing });
           if (map.delete(item.item_id)) changed = true;
         } else if (item.payload && typeof item.payload === 'object') {
           const nextValue = item.kind === 'backup' && !item.payload.id

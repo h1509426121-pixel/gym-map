@@ -314,6 +314,11 @@ try{
   const deleteId=await waitForValue(async()=>{const id=await newestSetId(A1);return serverRow(id)?.payload?.weight===45?id:null;});
   check('S03 the delete target exists on the server',Boolean(deleteId));
   await waitFor(async()=>(await outboxKeys(A1)).length===0,15000);
+  // 设备 B 必须先拿到这条记录，删除之后它才有一份可以恢复的内容。
+  await syncClick(B1);
+  check('S03 device B holds the record before it is deleted',
+    await waitFor(async()=>(await localSets(B1)).some(s=>s.id===deleteId),15000),
+    JSON.stringify((await localSets(B1)).map(s=>s.id)));
   check('S03 the undo action is available for the saved set',await undoLast(A1));
   const tombstoned=await waitFor(async()=>serverRow(deleteId)?.deleted===true,15000);
   check('S03 undo uploads a tombstone for the same item id',tombstoned,JSON.stringify(serverRow(deleteId)));
@@ -321,6 +326,8 @@ try{
   check('S03 device B removes the deleted record',
     await waitFor(async()=>!(await localSets(B1)).some(s=>s.id===deleteId),15000),
     JSON.stringify((await localSets(B1)).map(s=>s.id)));
+  const bTrash=await B1.evaluate(()=>window.GymJournal.trashList().find(entry=>entry.kind==='set'&&String(entry.summary).includes('45'))??null);
+  check('S03 device B keeps a recoverable copy of the record deleted on device A',Boolean(bTrash),JSON.stringify(bTrash));
   const trashEntry=await A1.evaluate(()=>window.GymJournal.trashList().find(entry=>entry.kind==='set')??null);
   check('S03 device A keeps a local trash entry',Boolean(trashEntry)&&String(trashEntry.summary).includes('45'),JSON.stringify(trashEntry));
 
