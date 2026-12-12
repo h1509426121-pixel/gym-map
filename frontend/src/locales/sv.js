@@ -6111,4 +6111,9 @@ export default {
   "Yours. Pick it in the app on your phone: Settings, Look & Home, App icon.": "Den är din. Välj den i appen på telefonen: Inställningar, Utseende och Hem, Appikon.",
   "Yours. Settings, Look & Home, App icon.": "Den är din. Inställningar, Utseende och Hem, Appikon.",
   "openGym has a little sister. Food, supplements and body weight, on your own server like openGym, no ads, nobody reading along. It is in private beta, and you are early.": "openGym har fått en lillasyster. Mat, kosttillskott och kroppsvikt, på din egen server precis som openGym, utan reklam och utan att någon läser med. Den är i privat beta, och du är tidigt ute.",
+  "Earlier versions of this workout": "Tidigare versioner av det här passet",
+  "Kept on this device only. Restoring one puts it back as this workout, and the version it replaces is kept too.": "Sparas bara på den här enheten. Återställer du en blir den det här passet igen, och den ersatta versionen sparas också.",
+  "No earlier version of this workout is kept yet.": "Ingen tidigare version av det här passet är sparad än.",
+  "Restore this version": "Återställ den här versionen",
+  "Earlier version restored": "Tidigare version återställd",
 }

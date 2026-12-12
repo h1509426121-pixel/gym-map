@@ -6143,4 +6143,9 @@ export default {
   "Yours. Pick it in the app on your phone: Settings, Look & Home, App icon.": "এটা আপনার। ফোনের অ্যাপে বেছে নিন: সেটিংস, চেহারা ও হোম, অ্যাপ আইকন।",
   "Yours. Settings, Look & Home, App icon.": "এটা আপনার। সেটিংস, চেহারা ও হোম, অ্যাপ আইকন।",
   "openGym has a little sister. Food, supplements and body weight, on your own server like openGym, no ads, nobody reading along. It is in private beta, and you are early.": "openGym-এর একটি ছোট বোন আছে। খাবার, সাপ্লিমেন্ট আর শরীরের ওজন, openGym-এর মতোই আপনার নিজের সার্ভারে, বিজ্ঞাপন ছাড়া, কেউ উঁকি দেয় না। এটি প্রাইভেট বেটায় আছে, আর আপনি আগেভাগে এসেছেন।",
+  "Earlier versions of this workout": "এই ওয়ার্কআউটের আগের সংস্করণ",
+  "Kept on this device only. Restoring one puts it back as this workout, and the version it replaces is kept too.": "শুধু এই ডিভাইসে রাখা হয়। একটি ফিরিয়ে আনলে সেটি আবার এই ওয়ার্কআউট হয়ে যায়, আর যে সংস্করণটি প্রতিস্থাপিত হয়েছিল সেটিও থেকে যায়।",
+  "No earlier version of this workout is kept yet.": "এই ওয়ার্কআউটের আগের কোনো সংস্করণ এখনো রাখা হয়নি।",
+  "Restore this version": "এই সংস্করণটি ফিরিয়ে আনুন",
+  "Earlier version restored": "আগের সংস্করণ ফিরিয়ে আনা হয়েছে",
 }

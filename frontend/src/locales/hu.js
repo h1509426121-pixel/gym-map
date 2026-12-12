@@ -6067,4 +6067,9 @@ export default {
   "Yours. Pick it in the app on your phone: Settings, Look & Home, App icon.": "A tiéd. Válaszd ki a telefonos alkalmazásban: Beállítások, Megjelenés és Kezdőlap, Alkalmazásikon.",
   "Yours. Settings, Look & Home, App icon.": "A tiéd. Beállítások, Megjelenés és Kezdőlap, Alkalmazásikon.",
   "openGym has a little sister. Food, supplements and body weight, on your own server like openGym, no ads, nobody reading along. It is in private beta, and you are early.": "Az openGymnek van egy húga. Étel, étrend-kiegészítők és testsúly, a saját szervereden, mint az openGym, reklám és kíváncsi szemek nélkül. Zárt bétában van, és te korán érkeztél.",
+  "Earlier versions of this workout": "A tréning korábbi verziói",
+  "Kept on this device only. Restoring one puts it back as this workout, and the version it replaces is kept too.": "Csak ezen az eszközön tárolódnak. Ha visszaállítasz egyet, az lesz újra ez a tréning, és a lecserélt verzió is megmarad.",
+  "No earlier version of this workout is kept yet.": "Ehhez a tréninghez még nincs mentett korábbi verzió.",
+  "Restore this version": "Ennek a verziónak a visszaállítása",
+  "Earlier version restored": "Korábbi verzió visszaállítva",
 }
