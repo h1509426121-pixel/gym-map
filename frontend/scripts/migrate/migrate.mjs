@@ -41,9 +41,9 @@ writeFileSync(join(out, `${safeId}.report.json`), JSON.stringify(result.report, 
 const r = result.report
 console.log(`档案 ${r.profile.id}（${r.profile.name || '未命名'}）`)
 console.log(`源数据：${r.source.sets} 组训练 · ${r.source.bodyStats} 条身体数据 · ${r.source.movements} 个动作`)
-console.log(`已迁移：${r.migrated.workouts} 次训练 · ${r.migrated.entries} 个动作条目 · ${r.migrated.sets} 组 · ${r.migrated.weighIns} 条体重`)
+console.log(`已迁移：${r.migrated.workouts} 次训练 · ${r.migrated.entries} 个动作条目 · ${r.migrated.sets} 组 · ${r.migrated.weighIns} 条体重 · ${r.migrated.measurements} 天身体指标（${r.migrated.metricValues} 个读数）· ${r.migrated.plan.routines} 个计划（${r.migrated.plan.moves} 个动作）`)
 console.log(`校验值：setIds ${r.checksums.setIds} · Σ(重量×次数) ${r.checksums.sumWR}`)
 console.log(`未迁移：${r.pending.length} 组（${r.checksums.pendingSetIds}）· 换算 ${r.conversions.length} 条 · 未映射动作 ${r.unmappedMovements.length} 个`)
-console.log(`本刀未覆盖：身体指标 ${r.notMigrated.bodyMetrics} · 计划 ${r.notMigrated.plans} · 其它运动 ${r.notMigrated.sports} · 活动 ${r.notMigrated.activities} · 更正备份 ${r.notMigrated.correctionBackups}`)
+console.log(`未写进新状态：读不了的身体指标 ${r.notMigrated.bodyMetricRows} 行 · 计划动作 ${r.notMigrated.planMoves} 个 · 计划版本历史 ${r.notMigrated.planVersions} 份 · 其它运动 ${r.notMigrated.sports} · 活动 ${r.notMigrated.activities} · 更正备份 ${r.notMigrated.correctionBackups}`)
 console.log(`complete=${r.complete}（本工具不声称迁移已完成）`)
 console.log(`输出：${join(out, `${safeId}.state.json`)} · ${join(out, `${safeId}.report.json`)}`)

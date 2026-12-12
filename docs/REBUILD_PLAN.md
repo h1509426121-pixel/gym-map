@@ -392,3 +392,13 @@ Easy Pro 需要：
 - 真实浏览器（390×844）验收 17 项全部通过，无控制台错误，截图 `docs/rebuild-evidence/easy-recover-*.png`：数据页入口初始「暂无」→ 从界面删掉一条训练 → 历史少一条、入口显示「1 条待处理」→ 回收站里看得到 → 恢复后历史多一条（新 id）、回收站清空 → 冲突版本列出一条并写明「另一台设备上的版本」→ 恢复后多一条新记录、原记录还在、条目变成空壳 → 彻底删除后全部清空 → 刷新后仍是空的。
 - 测试：`easy-recover` 10、`sync-merge` 94、`sync-merge.property` 7、`sync-stamps-parity` 9、`ex-unit` 28、`gym-split` 10、`machine-stack` 16、`android-system-bars` 5、store 60 个文件 430 个用例、App 17 个用例通过；`src/lib` + `src/store` 全量 583 个文件 7747 个用例通过，剩下 5 个文件 3 个用例失败都是环境原因（`web/`、`.github/workflows/ios.yml` 不在这个工作树里；素材包用例在 Windows 上路径分隔符不同）。`npm run build` 通过。
 - 已知缺口（下一刀）：迁移剩余部分（身体指标、计划、计时 / 单侧规则）；Supabase 账户与同步；计划 / 动作库 / 历史 / 身体数据 / 设置页统一；自定义动作、器械档案、场馆卡与体测 / 体重同一天的冲突仍按「后写的赢」，没有双方版本。
+
+### 阶段三：第九刀 — 迁移剩余部分：计时 / 单侧、身体指标与个性化计划（已提交）
+- `lib/easy-migrate.js`（现 21 个用例，`MIGRATION_VERSION` 升为 2）补齐此前「不迁」的四类内容，仍然只做没有歧义的转换：
+  - 计时动作（`movement.timed` 或 `preset:plank`）：旧版 `reps` 是**秒数** → openGym 的 `{ sec, w }` 行 + 条目 `mode: 'time'`；Σ(重量×次数) 对计时行按 0 计。
+  - 单侧动作（`set.perSide` / `movement.perSide`）：旧版 `reps` 是**每侧次数** → 一条 `sides: { L, R }` 行（两侧各记各的，标量 `r` 是两侧之和、`w` 取较重一侧，由 `lib/workout-model.js` 的 `syncSideAggregate` 算），条目 `side: true`；「既计时又单侧」在 openGym 里是另一种排法，不迁，进 `pending`（`timed-per-side`）。
+  - 身体指标：体脂 / 胸围 / 腰围 / 臀围 → 测量记录的内置字段；骨骼肌量不在内置字段里，写成自定义测量 `xm-skeletal-muscle`（kg，与小米健康读到的同一个量共用同一个字段，不另起字段）。读不了的读数（超出范围、长度为 0）不写，逐行进 `metricPending`。
+  - 个性化计划日（`customDaysOf` 与旧版 `customDaysFor` 同序：先整周 `days`，再让 `planDay` 覆盖同一天）→ `routines` + `week`（周一=1 … 周六=6、周日=0）。组数取 `targetSets` 或目标文本开头的「N 组」；次数 / 秒数读「N 组」之后的部分（可带范围，单侧按两侧合计写 `reps`）；备选动作 `altId` → `subs`；自由日、模板默认日与计划版本历史不迁（只计数）；映射不到动作、读不出组数或目标、单侧写法有歧义（动作本身是单侧但目标文本没写「每侧」）的条目进 `planPending`。
+- `scripts/migrate/rehearse.mjs` 的合成备份补上计时 / 单侧 / 身体指标 / 计划日（含自由日、整周旧项、版本历史、读不出的目标与有歧义的单侧写法），不变量增加：写出的 id 都在源数据里、测量日期都在源数据里、计划动作都在动作库里、`week` 的键是 `getDay()` 索引且指向存在的计划；演练把合成备份也写进输出目录，可直接喂给 `migrate.mjs`。
+- 验证：vitest `easy-migrate` 21 个用例通过；演练（合成备份 56 组）：已迁移 48 组 / 12 次训练、未迁移 8 组（未映射动作），身体指标 12 天 / 37 个读数、读不了 1 行，计划 3 个个性化日（自由日 1）→ 2 个计划 / 4 个动作、未迁 3 个动作（`unmapped-move`、`sets`、`per-side-ambiguous`），换算 24 条，不变量全部成立；`migrate.mjs` 对同一份备份跑通（`complete=false`）。
+- 已知缺口（下一刀）：迁移结果写进本机状态的浏览器验收随集成主线一并做；旧 APK 覆盖升级与真机验证；Supabase 账户与同步；计划 / 动作库 / 历史 / 身体数据 / 设置页统一。

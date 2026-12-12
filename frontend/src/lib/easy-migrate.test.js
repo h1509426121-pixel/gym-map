@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { EXIDX, isAssisted } from './exercises.js'
-import { migrateProfile, convertSet, resolveExercise, checksum } from './easy-migrate.js'
+import { migrateProfile, convertSet, resolveExercise, customDaysOf, checksum, MIGRATION_VERSION } from './easy-migrate.js'
 
 // 旧版 schema 1 的备份形状（src/journal.js）：profiles / movements / sets / bodyStats / plans …
 const ASSISTED = Object.keys(EXIDX).find(id => isAssisted(id))
@@ -35,11 +35,32 @@ const backup = {
     { ...set('s11', '2026-12-03', 'preset:barbell-bench-press', 'total', 50, 5), profileId: 'p2' },
   ],
   bodyStats: [
-    { id: 'body:p1:2026-12-01', profileId: 'p1', day: '2026-12-01', weight: 70.4, bodyFat: 18.2, chest: null, waist: 80, hips: null, skeletalMuscle: null },
-    { id: 'body:p1:2026-12-02', profileId: 'p1', day: '2026-12-02', weight: null, bodyFat: 18.0, chest: null, waist: null, hips: null, skeletalMuscle: null },
+    { id: 'body:p1:2026-12-01', profileId: 'p1', day: '2026-12-01', weight: 70.4, bodyFat: 18.2, chest: null, waist: 80, hips: null, skeletalMuscle: 31.2 },
+    { id: 'body:p1:2026-12-02', profileId: 'p1', day: '2026-12-02', weight: null, bodyFat: 18.0, chest: 100, waist: null, hips: 95, skeletalMuscle: null },
+    { id: 'body:p1:2026-12-03', profileId: 'p1', day: '2026-12-03', weight: null, bodyFat: 180, chest: null, waist: null, hips: null, skeletalMuscle: 0 },
     { id: 'body:p2:2026-12-01', profileId: 'p2', day: '2026-12-01', weight: 60, bodyFat: null, chest: null, waist: null, hips: null, skeletalMuscle: null },
   ],
-  plans: [{ id: 'plan1' }], sports: [{ id: 'sp1' }], activities: [{ id: 'a1' }], correctionBackups: [{ id: 'cb1' }],
+  plans: [
+    {
+      id: 'pd-1', profileId: 'p1', entryType: 'planDay', weekday: 1,
+      dayPlan: {
+        title: '上肢A：胸部＋背部', category: '胸', note: '', isFreeDay: false,
+        moves: [
+          { id: 'preset:barbell-bench-press', name: '平板杠铃卧推', target: '3 组 × 8–12 次（保留约 3 次余力）', targetSets: 3, group: 'shared', altId: 'preset:machine-chest-press', altName: '坐姿器械推胸' },
+          { id: 'preset:plank', name: '平板支撑', target: '1 组 × 30–45 秒', targetSets: 1, group: 'solo' },
+          { id: 'preset:bird-dog', name: '鸟狗式', target: '2 组 × 每侧 10 次', targetSets: 2, group: 'solo' },
+          { id: 'custom:1', name: '我自己建的动作', target: '3 组 × 10 次', targetSets: 3 },
+          { id: 'preset:dumbbell-curl', name: '哑铃弯举', target: '练到爽', targetSets: null },
+        ],
+      },
+    },
+    { id: 'pd-3', profileId: 'p1', entryType: 'planDay', weekday: 3, dayPlan: { title: '周三自由日', category: '休息', note: '', isFreeDay: true, moves: [] } },
+    { id: 'pd-7', profileId: 'p1', entryType: 'planDay', weekday: 7, dayPlan: { title: '', category: '腿', note: '', isFreeDay: false, moves: [{ id: 'preset:leg-press', name: '倒蹬', target: '3 组 × 10–12 次' }] } },
+    { id: 'pw-1', profileId: 'p1', days: { 2: { title: '整周旧项', category: '背', note: '', isFreeDay: false, moves: [{ id: 'preset:lat-pulldown', name: '高位下拉', target: '3 组 × 10–12 次', targetSets: 3 }] } } },
+    { id: 'plan:p1:revision:2026-11-01', profileId: 'p1', entryType: 'planVersion', version: { from: '2026-11-01', days: {} } },
+    { id: 'pd-p2', profileId: 'p2', entryType: 'planDay', weekday: 1, dayPlan: { title: '别人的计划', category: '腿', note: '', isFreeDay: false, moves: [{ id: 'preset:leg-press', name: '倒蹬', target: '3 组 × 10 次', targetSets: 3 }] } },
+  ],
+  sports: [{ id: 'sp1' }], activities: [{ id: 'a1' }], correctionBackups: [{ id: 'cb1' }],
 }
 
 const base = { barWeights: { '*': 20 } }
@@ -56,6 +77,16 @@ describe('resolveExercise', () => {
   })
 })
 
+describe('customDaysOf', () => {
+  it('merges whole-week items first, lets a planDay win on the same weekday, and skips versions and other profiles', () => {
+    const days = customDaysOf(backup.plans, 'p1')
+    expect(Object.keys(days).sort()).toEqual(['1', '2', '3', '7'])
+    expect(days['1'].title).toBe('上肢A：胸部＋背部')
+    expect(days['2'].title).toBe('整周旧项')
+    expect(customDaysOf([{ profileId: 'p1', entryType: 'planDay', weekday: 2, dayPlan: { title: '覆盖' } }, { profileId: 'p1', days: { 2: { title: '整周' } } }], 'p1')['2'].title).toBe('覆盖')
+  })
+})
+
 describe('convertSet', () => {
   const m = id => movement(id, id)
 
@@ -63,6 +94,7 @@ describe('convertSet', () => {
     const out = convertSet(set('x', '2026-12-01', 'a', 'total', 60, 8, { rir: 2, note: '稳' }), m('a'), '0025')
     expect(out.row).toMatchObject({ w: 60, r: 8, done: true, sid: 'x', rir: 2, note: '稳' })
     expect(out.target).toEqual({})
+    expect(out.mode).toBe('reps')
   })
 
   it('marks a warm-up row as a warm-up', () => {
@@ -93,13 +125,29 @@ describe('convertSet', () => {
     expect(out.conversion.detail).toBe('20 + 2 × 25 = 70')
   })
 
+  it('reads a timed movement’s reps as seconds', () => {
+    const out = convertSet(set('x', '2026-12-01', 'preset:plank', 'body', null, 60), movement('preset:plank', '平板支撑', { timed: true }), '0463')
+    expect(out.mode).toBe('time')
+    expect(out.row).toMatchObject({ sec: 60, w: 0, done: true, sid: 'x' })
+    expect(out.row.r).toBeUndefined()
+    expect(out.target).toEqual({ bodyweight: true })
+  })
+
+  it('reads a per-side set as one row with both sides, and totals its reps', () => {
+    const out = convertSet(set('x', '2026-12-01', 'a', 'dumbbell', 20, 10, { perSide: true, rir: 2 }), m('a'), '0292')
+    expect(out.target).toEqual({ side: true, dbLoad: 'each' })
+    expect(out.row.sides.L).toEqual({ w: 20, r: 10, done: true, rir: 2 })
+    expect(out.row.sides.R).toEqual({ w: 20, r: 10, done: true, rir: 2 })
+    expect(out.row).toMatchObject({ r: 20, w: 20, done: true, sid: 'x', rir: 2 })
+  })
+
   it('refuses what it cannot read, without guessing', () => {
     expect(convertSet(set('x', '2026-12-01', 'a', 'total', 60, null), m('a'), '0025').pending).toBe('reps')
     expect(convertSet(set('x', '2026-12-01', 'a', 'total', 60, 8, { setType: 'other' }), m('a'), '0025').pending).toBe('set-type')
     expect(convertSet(set('x', '2026-12-01', 'a', 'weird', 60, 8), m('a'), '0025').pending).toBe('mode')
     expect(convertSet(set('x', '2026-12-01', 'a', 'total', null, 8), m('a'), '0025').pending).toBe('weight')
-    expect(convertSet(set('x', '2026-12-01', 'preset:plank', 'body', null, 60), movement('preset:plank', '平板支撑', { timed: true }), '0652').pending).toBe('timed')
-    expect(convertSet(set('x', '2026-12-01', 'a', 'dumbbell', 20, 10, { perSide: true }), m('a'), '0294').pending).toBe('per-side')
+    expect(convertSet(set('x', '2026-12-01', 'a', 'total', 60, 1000), m('a'), '0025').pending).toBe('reps')
+    expect(convertSet(set('x', '2026-12-01', 'a', 'body', null, 60), movement('a', 'a', { timed: true, perSide: true }), '0463').pending).toBe('timed-per-side')
   })
 })
 
@@ -110,22 +158,26 @@ describe('migrateProfile', () => {
     expect(state.workouts.map(w => w.d)).toEqual(['2026-12-01', '2026-12-02'])
     expect(state.workouts[0].entries.map(e => e.id)).toEqual(['0025', '0294'])
     expect(state.workouts[0].entries[0].sets.map(s => s.sid)).toEqual(['s1', 's2'])
-    expect(state.workouts[1].entries.map(e => e.id)).toEqual(['0652', '0770'])
+    expect(state.workouts[1].entries.map(e => e.id)).toEqual(['0652', '0770', '0463', '0292'])
+    expect(state.workouts[1].entries[2]).toMatchObject({ target: { mode: 'time', bodyweight: true } })
+    expect(state.workouts[1].entries[2].sets[0]).toMatchObject({ sec: 60, w: 0, sid: 's6' })
+    expect(state.workouts[1].entries[3]).toMatchObject({ target: { mode: 'reps', side: true, dbLoad: 'each' } })
+    expect(state.workouts[1].entries[3].sets[0].sides.L).toMatchObject({ w: 20, r: 10 })
   })
 
   it('never writes another profile’s records', () => {
     expect(JSON.stringify(state)).not.toContain('s11')
+    expect(JSON.stringify(state)).not.toContain('别人的计划')
     expect(report.source.sets).toBe(10)
   })
 
   it('keeps the id of every migrated set, and lists every record it did not write', () => {
-    expect(report.migrated.sets).toBe(5)
-    expect(report.checksums.setIds).toBe(checksum(['s1', 's2', 's3', 's4', 's5']))
-    expect(reasons(report)).toEqual({
-      s6: 'timed', s7: 'per-side', s8: 'unmapped-movement', s9: 'unmapped-movement', s10: 'mode',
-    })
-    expect(report.checksums.pendingSetIds).toBe(checksum(['s10', 's6', 's7', 's8', 's9']))
-    expect(report.checksums.sumWR).toBe(60 * 8 + 40 * 10 + 12 * 12 + 0 * 8 + 70 * 5)
+    expect(report.migrated.sets).toBe(7)
+    expect(report.checksums.setIds).toBe(checksum(['s1', 's2', 's3', 's4', 's5', 's6', 's7']))
+    expect(reasons(report)).toEqual({ s8: 'unmapped-movement', s9: 'unmapped-movement', s10: 'mode' })
+    expect(report.checksums.pendingSetIds).toBe(checksum(['s10', 's8', 's9']))
+    // 计时行按 0 计；单侧行按两侧合计（20 次 × 20 kg）。
+    expect(report.checksums.sumWR).toBe(60 * 8 + 40 * 10 + 12 * 12 + 0 * 8 + 70 * 5 + 20 * 20)
   })
 
   it('names the movements it could not map, with how many sets each holds', () => {
@@ -136,12 +188,42 @@ describe('migrateProfile', () => {
   })
 
   it('records every conversion it made', () => {
-    expect(report.conversions.map(c => c.id)).toEqual(['s3', 's5'])
+    expect(report.conversions.map(c => c.id)).toEqual(['s3', 's5', 's7'])
   })
 
-  it('takes body weight, and says what it left out', () => {
+  it('takes body weight and body metrics, and says what it could not read', () => {
     expect(state.bodyweight).toEqual([{ d: '2026-12-01', w: 70.4, t: 0 }])
-    expect(report.notMigrated).toEqual({ bodyMetrics: 2, plans: 1, sports: 1, activities: 1, correctionBackups: 1 })
+    expect(state.measurements.map(e => e.d)).toEqual(['2026-12-01', '2026-12-02'])
+    expect(state.measurements[0]).toMatchObject({ bodyFat: 18.2, waist: 80, chest: null, hips: null })
+    expect(state.measurements[0].other).toEqual([{ id: 'xm-skeletal-muscle', name: '骨骼肌量', value: 31.2, unit: 'kg' }])
+    expect(state.measurements[1]).toMatchObject({ bodyFat: 18, chest: 100, hips: 95 })
+    expect(state.customMeasurements).toEqual([{ id: 'xm-skeletal-muscle', name: '骨骼肌量', unit: 'kg', enabled: true }])
+    expect(report.migrated).toMatchObject({ weighIns: 1, measurements: 2, metricValues: 6 })
+    expect(report.metricPending).toEqual([{ id: 'body:p1:2026-12-03', day: '2026-12-03', fields: ['bodyFat', 'skeletalMuscle'] }])
+  })
+
+  it('turns custom plan days into routines and a week, and lists what it left out', () => {
+    expect(state.routines.map(r => r.id)).toEqual(['mig-p1-plan-1', 'mig-p1-plan-2', 'mig-p1-plan-7'])
+    expect(state.routines[0].name).toBe('上肢A：胸部＋背部')
+    expect(state.routines[0].ex).toEqual([
+      { id: '0025', sets: 3, mode: 'reps', reps: 12, repsMin: 8, subs: ['10671'] },
+      { id: '0463', sets: 1, mode: 'time', sec: 45, bodyweight: true },
+      { id: '1241', sets: 2, mode: 'reps', reps: 20, side: true },
+    ])
+    expect(state.routines[2]).toEqual({ id: 'mig-p1-plan-7', name: '周日', ex: [{ id: '8375', sets: 3, mode: 'reps', reps: 12, repsMin: 10 }] })
+    // 周一=1 … 周六=6、周日=0
+    expect(state.week).toEqual({ 1: ['mig-p1-plan-1'], 0: ['mig-p1-plan-7'], 2: ['mig-p1-plan-2'] })
+    expect(report.migrated.plan).toEqual({ days: 4, freeDays: 1, routines: 3, moves: 5 })
+    expect(report.planPending).toEqual([
+      { weekday: 1, id: 'custom:1', name: '我自己建的动作', reason: 'unmapped-move' },
+      { weekday: 1, id: 'preset:dumbbell-curl', name: '哑铃弯举', reason: 'sets' },
+    ])
+    expect(report.planDroppedAlts).toEqual([])
+  })
+
+  it('says what it did not migrate, and never claims to be complete', () => {
+    expect(report.notMigrated).toEqual({ bodyMetricRows: 1, planMoves: 2, planVersions: 1, sports: 1, activities: 1, correctionBackups: 1 })
+    expect(report.version).toBe(MIGRATION_VERSION)
     expect(report.complete).toBe(false)
   })
 
