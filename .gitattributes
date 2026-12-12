@@ -1,0 +1,6 @@
+# Every tracked text file is stored and checked out with LF endings.
+#
+# scripts/source-bundle.mjs matches the exact include markers with a trailing "\n",
+# and the shell scripts in ops/ and scripts/ cannot run with CRLF, so a Windows
+# checkout with the system default core.autocrlf=true must not convert them.
+* text=auto eol=lf
