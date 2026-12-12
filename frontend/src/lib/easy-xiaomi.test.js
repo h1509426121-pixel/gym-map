@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   readingValue, parseMeasuredAt, normalizeBodyRecord, normalizeDailyRecord, normalizeXiaomiPayload,
-  applyXiaomiPayload, unbindXiaomiDevice, xiaomiSummary, ensureXiaomiFields, XIAOMI_FIELDS,
+  applyXiaomiPayload, unbindXiaomiDevice, restoreXiaomiDevice, xiaomiSummary, ensureXiaomiFields, XIAOMI_FIELDS,
 } from './easy-xiaomi.js'
-import { readingsOf } from './weigh-ins.js'
+import { readingsOf, removeWeighIn } from './weigh-ins.js'
 
 // health_read 的返回形状（与原 Easy Pro 的服务端契约一致）。
 const body = (over = {}) => ({
@@ -62,6 +62,15 @@ describe('normalize', () => {
     expect(Object.values(r.fields)).not.toContain(57.6)
   })
 
+  it('keeps the waist-hip ratio at two decimals, outside the one-decimal measurements', () => {
+    expect(normalizeBodyRecord(body({ whr: 0.84 })).whr).toBe(0.84)
+    expect(normalizeBodyRecord(body({ whr: 0 })).whr).toBeNull()
+    const S = emptyState()
+    applyXiaomiPayload(S, payload(), { now: 1 })
+    expect(S.customMeasurements.some(c => c.id === 'xm-whr')).toBe(false)
+    expect(xiaomiSummary(S).readings[0].whr).toBe(0.84)
+  })
+
   it('keeps one record per measurement time, the latest update winning', () => {
     const out = normalizeXiaomiPayload(payload({ body: [body({ updated_at: '2026-12-10T07:31:00Z', weight_kg: 70.4 }), body({ updated_at: '2026-12-10T09:00:00Z', weight_kg: 70.9 })] }))
     expect(out.body).toHaveLength(1)
@@ -73,6 +82,16 @@ describe('normalize', () => {
     expect(normalizeDailyRecord(daily()).fields['xm-sleep-score']).toBe(81)
     expect(normalizeDailyRecord(daily({ summary_date: '2026-13-01' }))).toBeNull()
     expect(normalizeDailyRecord(daily({ source: 'other' }))).toBeNull()
+  })
+
+  it('reads the shape the server really returns', () => {
+    const server = { ok: true, body_measurements: [body()], daily_summaries: [daily()], last_sync_at: '2026-12-10T08:05:00Z' }
+    const out = normalizeXiaomiPayload(server)
+    expect(out.body).toHaveLength(1)
+    expect(out.daily).toHaveLength(1)
+    expect(out.lastSyncAt).toBe('2026-12-10T08:05:00Z')
+    expect(normalizeXiaomiPayload([server]).body[0].weight).toBe(70.4)
+    expect(normalizeXiaomiPayload({ ok: true, body_measurements: [], daily_summaries: [] }).body).toEqual([])
   })
 })
 
@@ -138,6 +157,64 @@ describe('applyXiaomiPayload', () => {
     applyXiaomiPayload(S2, payload({ body: [body({ measured_at: '2026-12-10T08:00:00+08:00', skeletal_muscle_mass_kg: 29 })] }), { now: 3 })
     expect(S2.measurements.find(e => e.d === '2026-12-10').other.find(o => o.id === 'xm-skeletal-muscle').value).toBe(31.5)
   })
+
+  it('writes the weight in the unit of the profile', () => {
+    const S = { ...emptyState(), unit: 'lb' }
+    applyXiaomiPayload(S, payload(), { now: 1 })
+    expect(readingsOf(S.bodyweight.find(e => e.d === '2026-12-10'))[0].w).toBe(155.2)   // 70.4 kg
+  })
+
+  it('does not bring back a weight the user deleted', () => {
+    const two = [body({ source_record_id: 'rec-1' }), body({ measured_at: '2026-12-10T21:40:00+08:00', source_record_id: 'rec-2', weight_kg: 71 })]
+    const S = emptyState()
+    applyXiaomiPayload(S, payload({ body: two }), { now: 1 })
+    expect(readingsOf(S.bodyweight.find(e => e.d === '2026-12-10'))).toHaveLength(2)
+    removeWeighIn(S, '2026-12-10', 'rec-2', Date.parse('2026-12-11T00:00:00Z'))
+    const out = applyXiaomiPayload(S, payload({ body: [two[1]] }), { now: 2 })
+    expect(out.weights).toBe(0)
+    expect(out.skipped).toEqual([{ d: '2026-12-10', field: 'weight', reason: 'removed' }])
+    expect(readingsOf(S.bodyweight.find(e => e.d === '2026-12-10')).map(x => x.id)).toEqual(['rec-1'])
+    // 整天删掉之后再导入同一份数据，同样不复活。
+    const S2 = { ...emptyState(), deleted: { bodyweight: { '2026-12-10': Date.parse('2026-12-11T00:00:00Z') } } }
+    const out2 = applyXiaomiPayload(S2, payload(), { now: 1 })
+    expect(out2.weights).toBe(0)
+    expect(out2.skipped[0].reason).toBe('removed')
+    expect(S2.bodyweight).toEqual([])
+  })
+
+  it('lets the later reading of a day win, and never lets an older one undo it', () => {
+    const S = emptyState()
+    applyXiaomiPayload(S, payload({ body: [
+      body({ measured_at: '2026-12-10T21:40:00+08:00', source_record_id: 'rec-2', weight_kg: 71, skeletal_muscle_mass_kg: 31.6 }),
+      body({ measured_at: '2026-12-10T07:30:00+08:00', source_record_id: 'rec-1', weight_kg: 70.4, skeletal_muscle_mass_kg: 31.2 }),
+    ] }), { now: 1 })
+    expect(S.measurements.find(e => e.d === '2026-12-10').other.find(o => o.id === 'xm-skeletal-muscle').value).toBe(31.6)
+    expect(S.xiaomiReadings['2026-12-10'].measuredAt).toBe('2026-12-10T21:40:00+08:00')
+    expect(readingsOf(S.bodyweight.find(e => e.d === '2026-12-10'))).toHaveLength(2)
+    applyXiaomiPayload(S, payload({ body: [body({ source_record_id: 'rec-1', skeletal_muscle_mass_kg: 29 })] }), { now: 2 })
+    expect(S.measurements.find(e => e.d === '2026-12-10').other.find(o => o.id === 'xm-skeletal-muscle').value).toBe(31.6)
+    expect(S.xiaomiReadings['2026-12-10'].measuredAt).toBe('2026-12-10T21:40:00+08:00')
+  })
+
+  it('keeps the source of a day that only has band data', () => {
+    const S = emptyState()
+    applyXiaomiPayload(S, payload({ body: [], daily: [daily({ summary_date: '2026-12-09' })] }), { now: 1 })
+    expect(S.xiaomiDaily['2026-12-09']).toMatchObject({ source: 'xiaomi_band' })
+    const sum = xiaomiSummary(S)
+    expect(sum.readings).toHaveLength(1)
+    expect(sum.readings[0]).toMatchObject({ d: '2026-12-09', kind: 'daily', source: 'xiaomi_band' })
+    expect(sum.readings[0].values['xm-sleep-score']).toBe(81)
+    expect(sum.devices.map(d => d.kind)).toEqual(['band'])
+  })
+
+  it('never moves the last sync time backwards', () => {
+    const S = emptyState()
+    applyXiaomiPayload(S, payload({ last_sync_at: '2026-12-10T08:05:00Z' }), { now: 1 })
+    applyXiaomiPayload(S, payload({ last_sync_at: '2026-12-01T08:05:00Z' }), { now: 2 })
+    expect(S.xiaomiLastSync).toBe('2026-12-10T08:05:00Z')
+    applyXiaomiPayload(S, payload({ last_sync_at: '2026-12-11T08:05:00Z' }), { now: 3 })
+    expect(S.xiaomiLastSync).toBe('2026-12-11T08:05:00Z')
+  })
 })
 
 describe('devices and summary', () => {
@@ -161,5 +238,19 @@ describe('devices and summary', () => {
     expect(sum.readings[0].values['xm-skeletal-muscle']).toBe(31.2)
     expect(sum.lastSyncAt).toBe('2026-12-10T08:05:00Z')
     expect(xiaomiSummary({}).readings).toEqual([])
+  })
+
+  it('keeps a removed device out of the list until it is put back', () => {
+    const S = emptyState()
+    applyXiaomiPayload(S, payload(), { now: 1 })
+    const id = Object.keys(S.xiaomiDevices)[0]
+    unbindXiaomiDevice(S, id, { now: 2 })
+    applyXiaomiPayload(S, payload(), { now: 3 })
+    expect(S.xiaomiDevices[id]).toBeUndefined()
+    expect(xiaomiSummary(S).unbound.map(d => d.id)).toEqual([id])
+    expect(restoreXiaomiDevice(S, id, { now: 4 })).toBe(true)
+    expect(S.xiaomiDevices[id].name).toBeTruthy()
+    expect(S.xiaomiUnbound[id]).toBeUndefined()
+    expect(restoreXiaomiDevice(S, id, { now: 5 })).toBe(false)
   })
 })

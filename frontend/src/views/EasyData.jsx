@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { recentLifts, recentWorkouts, trainingOverview } from '../lib/easy-summary.js'
 import { yearActivity, strengthTrends, personalBests, muscleVolume } from '../lib/easy-analytics.js'
+import { xiaomiSummary } from '../lib/easy-xiaomi.js'
 import { exOr } from '../lib/exercises.js'
 import { exerciseNameClass, exerciseNameFor } from '../lib/i18n.js'
 import { lastBW, workoutDay } from '../lib/history.js'
@@ -49,6 +50,7 @@ export default function EasyData() {
   const trends = useMemo(() => strengthTrends(S, { limit: 3, today }), [S, today])
   const bests = useMemo(() => personalBests(S, { limit: 5, today }), [S, today])
   const muscles = useMemo(() => muscleVolume(S, { days: 30, today }), [S, today])
+  const xiaomi = useMemo(() => xiaomiSummary(S), [S])
   const unit = S.unit === 'lb' ? 'lb' : 'kg'
   const bw = lastBW(S)
   const prevBw = (S.bodyweight || []).length > 1 ? S.bodyweight[S.bodyweight.length - 2] : null
@@ -216,6 +218,14 @@ export default function EasyData() {
               <span className="ep-row-label">体重</span>
               <span className="ep-row-value">
                 {bw ? `${bw.w} ${unit} · ${cnDate(bw.d)}${bwDelta ? `（${bwDelta > 0 ? '+' : ''}${Math.round(bwDelta * 10) / 10}）` : ''}` : '暂无记录'}
+              </span>
+            </button>
+          </li>
+          <li>
+            <button type="button" className="ep-row" onClick={() => nav('/xiaomi')}>
+              <span className="ep-row-label">小米健康</span>
+              <span className="ep-row-value">
+                {xiaomi.readings.length ? `${xiaomi.devices.length} 台设备 · 最近 ${cnDate(xiaomi.readings[0].d)}` : '手环 / 体脂秤'}
               </span>
             </button>
           </li>
