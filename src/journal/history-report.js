@@ -72,7 +72,7 @@
       const openGroups=new Set([...controls.history.querySelectorAll('details[data-history-group][open]')].map(d=>d.dataset.historyGroup));
       controls.history.replaceChildren();
       if (dateSelected && !visibleGroups.length && !sportsOnDay.length) {
-        const empty = historyMove ? '没有匹配记录' : '这一天还没有训练记录。';
+        const empty = historyMove ? '没有匹配记录' : '这一天还是白的，没有记录。';
         controls.history.append(node('p', 'journal-empty', empty));if(historyMove){const clear=node('button','journal-quiet','清除筛选');clear.type='button';clear.addEventListener('click',()=>{controls['history-movement'].value='';controls['history-movement'].dispatchEvent(new Event('change',{bubbles:true}));});controls.history.append(clear);}
       }
       for (const [id, group] of visibleGroups) {

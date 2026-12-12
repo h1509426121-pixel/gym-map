@@ -85,7 +85,7 @@
     });
     const rest=rows.filter(item=>item.status==='rest').length,recovering=rows.filter(item=>item.status==='recovering').length,attention=rest+recovering;
     const known=rows.filter(item=>item?.recovery!=null).length;
-    $('easy-recovery-summary').textContent=attention?[rest?rest+' 个需要休息':'',recovering?recovering+' 个恢复中':''].filter(Boolean).join(' · '):known?'肌群状态平稳':'暂无近期训练，恢复状态会在记录后出现';
+    $('easy-recovery-summary').textContent=attention?[rest?rest+' 个需要休息':'',recovering?recovering+' 个恢复中':''].filter(Boolean).join(' · '):known?'肌群状态平稳':'还没有近期训练，练过之后这里才会有估算';
     list.hidden=attention===0;
     // An empty body map is noise; the summary already says there is nothing to show yet.
     const mapWrap=document.querySelector('#easy-recovery-dialog .easy-recovery-map-wrap');
@@ -109,9 +109,9 @@
     $('easy-recovery-detail-name').textContent=cfg?.name||'选择肌群';
     // The engine's own estimate stays the only source; an unknown muscle never shows a time.
     const hours=Number.isFinite(item?.hoursTo85)?item.hoursTo85:0;
-    $('easy-recovery-detail-status').textContent=item?.recovery==null?'暂无近期可识别刺激':stateLabel(item)+(hours>0?' · 预计约 '+hours+' 小时后恢复（估算）':'');
+    $('easy-recovery-detail-status').textContent=item?.recovery==null?'还没有能识别的近期训练刺激':stateLabel(item)+(hours>0?' · 预计约 '+hours+' 小时后恢复（估算）':'');
     const history=item?.stimulusHistory||[];
-    $('easy-recovery-detail-meta').textContent=history.length?'近期训练刺激 · 近 10 天':'暂无可识别的近期训练刺激，不代表已经恢复。';
+    $('easy-recovery-detail-meta').textContent=history.length?'近期训练刺激 · 近 10 天':'没有可识别的近期训练刺激，这不代表已经恢复。';
     stimulusList.replaceChildren();stimulusList.hidden=!history.length;
     for(const source of history){
       const row=document.createElement('div');row.className='easy-recovery-stimulus';

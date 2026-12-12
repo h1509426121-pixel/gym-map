@@ -30,7 +30,7 @@ test('account registration outcomes keep their actionable Chinese text',()=>{
 });
 
 test('an unrecognized English message never reaches the person signing in',()=>{
-  assert.equal(loginMessage({message:'Something went wrong'}),'操作失败，请稍后重试或联系管理员。');
-  assert.equal(loginMessage(new Error('boom')),'操作失败，请稍后重试或联系管理员。');
+  assert.equal(loginMessage({message:'Something went wrong'}),'这次没成功，稍后再试或联系管理员。');
+  assert.equal(loginMessage(new Error('boom')),'这次没成功，稍后再试或联系管理员。');
   assert.equal(loginMessage({message:'账户未激活或已停用'}),'账户未激活或已停用');
 });

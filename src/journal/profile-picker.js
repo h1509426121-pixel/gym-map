@@ -144,7 +144,7 @@
         }
         list.append(section);
       }
-      if (!list.children.length) list.append(node('p', 'journal-empty', '无匹配动作'));
+      if (!list.children.length) list.append(node('p', 'journal-empty', '没找到匹配的动作'));
     }
 
     function openPicker() {

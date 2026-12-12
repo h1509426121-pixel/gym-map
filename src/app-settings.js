@@ -290,7 +290,7 @@
   async function refreshSnapshots(){
     const startedOwner=snapshotOwner(),startedEpoch=snapshotEpoch();
     const status=$('easy-snapshot-status'),list=$('easy-snapshot-list'),old=list.value;
-    try{const all=await snapshots(),rows=[];let damaged=0;for(const row of all){try{await verifySnapshot(row);rows.push(row);}catch{damaged++;}}list.replaceChildren();for(const row of rows){const opt=document.createElement('option');opt.value=row.id;opt.textContent=new Date(row.createdAt).toLocaleString()+' · '+Math.round(row.size/1024)+' KB';list.append(opt);}if(rows.some(x=>x.id===old))list.value=old;status.textContent=(rows.length?'本机保留 '+rows.length+' 份已校验快照 · 最新 '+new Date(rows[0].createdAt).toLocaleString():'暂无已校验快照')+(damaged?'；'+damaged+' 份无法校验，原件保留':'');$('easy-snapshot-restore').disabled=!rows.length;$('easy-snapshot-copy').disabled=!rows.length;}
+    try{const all=await snapshots(),rows=[];let damaged=0;for(const row of all){try{await verifySnapshot(row);rows.push(row);}catch{damaged++;}}list.replaceChildren();for(const row of rows){const opt=document.createElement('option');opt.value=row.id;opt.textContent=new Date(row.createdAt).toLocaleString()+' · '+Math.round(row.size/1024)+' KB';list.append(opt);}if(rows.some(x=>x.id===old))list.value=old;status.textContent=(rows.length?'本机保留 '+rows.length+' 份已校验快照 · 最新 '+new Date(rows[0].createdAt).toLocaleString():'还没有已校验快照')+(damaged?'；'+damaged+' 份无法校验，原件保留':'');$('easy-snapshot-restore').disabled=!rows.length;$('easy-snapshot-copy').disabled=!rows.length;}
     catch{status.textContent='快照存储不可用，仍可手动导出备份。';}
   }
   async function createSnapshot(force=false){
@@ -453,7 +453,7 @@
       cloudList.append(item);
     }
   }
-  function renderTrash(){const list=$('easy-trash-list');list.replaceChildren();const rows=window.GymJournal?.trashList()||[];if(!rows.length){list.textContent='暂无可恢复记录';return;}for(const x of rows){const item=document.createElement('div'),label=document.createElement('p'),btn=document.createElement('button');item.className='easy-trash-row';label.textContent=x.day+' · '+x.person+' · '+x.summary;btn.type='button';btn.className='journal-quiet';btn.textContent='恢复';btn.addEventListener('click',async()=>{if(!await window.EasyInteraction.confirm(x.kind==='set'?'恢复此训练组为一条新记录？':'恢复此记录为一条新记录？'))return;btn.disabled=true;const ok=await window.GymJournal.restoreTrash(x.id);$('easy-trash-status').textContent=ok?'已恢复并进入正常同步队列。':'无法恢复，请核对原人员和记录。';renderTrash();});item.append(label,btn);list.append(item);}}
+  function renderTrash(){const list=$('easy-trash-list');list.replaceChildren();const rows=window.GymJournal?.trashList()||[];if(!rows.length){list.textContent='没有可恢复的记录';return;}for(const x of rows){const item=document.createElement('div'),label=document.createElement('p'),btn=document.createElement('button');item.className='easy-trash-row';label.textContent=x.day+' · '+x.person+' · '+x.summary;btn.type='button';btn.className='journal-quiet';btn.textContent='恢复';btn.addEventListener('click',async()=>{if(!await window.EasyInteraction.confirm(x.kind==='set'?'恢复此训练组为一条新记录？':'恢复此记录为一条新记录？'))return;btn.disabled=true;const ok=await window.GymJournal.restoreTrash(x.id);$('easy-trash-status').textContent=ok?'已恢复并进入正常同步队列。':'无法恢复，请核对原人员和记录。';renderTrash();});item.append(label,btn);list.append(item);}}
   trashPanel.addEventListener('toggle',()=>{if(trashPanel.open){renderTrash();void renderCloudTrash();}});
   const diagPanel=$('easy-diagnostic-panel');
   async function diagnostic(){

@@ -64,7 +64,7 @@
           const key=GymRecordCore.growthKey(s,canonicalExercise);if(!groups.has(key))groups.set(key,{sample:s,days:new Map()});const days=groups.get(key).days;if(!days.has(s.day)||days.get(s.day).reps<s.reps)days.set(s.day,s);
         }
         const series=[...groups.values()].map(g=>({...g,rows:[...g.days.values()].sort((a,b)=>a.day.localeCompare(b.day))})).sort((a,b)=>b.rows.at(-1).day.localeCompare(a.rows.at(-1).day));
-        if(!series.length)content.append(node('p','journal-empty','暂无时长记录'));
+        if(!series.length)content.append(node('p','journal-empty','还没有时长记录'));
         else{const filter=node('select'),plot=node('div');filter.setAttribute('aria-label','选择时长记录条件');series.forEach((g,i)=>appendOption(filter,String(i),(pointOf(g.sample)?.code??'未标器械')+' · '+(weightTypes[g.sample.mode]?.name??'未知计重')+(g.sample.perSide?' · 每侧':'')));
           const render=()=>{const {rows}=series[Number(filter.value)];const comparable=rows.every(s=>GymRecordCore.growthEligible(s,{timed:true}));plot.replaceChildren(node('p','journal-trend-summary','最近 '+rows.at(-1).reps+' 秒 · '+(comparable?'同条件每日最长记录':'条件未确认，仅查看记录')),drawTrend(rows,{unit:'秒',value:s=>s.reps,connectMissing:false,connect:comparable}));const list=node('ul','journal-set-list');for(const s of [...rows].reverse())list.append(node('li','journal-set',dateLabel(s.day)+' · '+setText(s)));plot.append(list);};
           if(series.length>1){filter.addEventListener('change',render);content.append(filter);}content.append(plot);render();}
@@ -73,7 +73,7 @@
       }
       const series = trendSeries(id);
       if (!series.length) {
-        content.append(node('p', 'journal-empty', '暂无有效重量记录。待补和估算值仍可在历史中查看。'));
+        content.append(node('p', 'journal-empty', '还没有可用的重量记录；待补和估算值在历史里能看到。'));
         modal.showModal();
         return;
       }
@@ -88,7 +88,7 @@
         const { records, comparable, reps, mode } = series[Number(filter.value)];
         const recent = records.at(-1);
         const previous = records.at(-2);
-        let summary = '暂无更多可比记录。';
+        let summary = '没有更多能对比的记录了。';
         if (previous && comparable) {
           const delta = Number((recent.weight - previous.weight).toFixed(2));
           summary = delta === 0 ? `同样做 ${reps} 次，${weightTypes[mode].name}与上次相同。`

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.14.24">
+  <meta name="easy-pro-version" content="3.14.25">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -36,8 +36,8 @@
   function rollbackAllowed(){try{const seen=JSON.parse(sessionStorage.getItem('easy-pro-rollback')||'null');if(seen?.version===currentVersion())return false;sessionStorage.setItem('easy-pro-rollback',JSON.stringify({version:currentVersion(),at:Date.now()}));return true;}catch{return false;}}
   function showSafeMode(){
   const p=document.createElement('section');p.style.cssText='position:fixed;inset:0;z-index:99999;background:#f3f5f9;color:#192334;padding:24px;font:16px system-ui;overflow:auto';const title=document.createElement('h2');title.textContent='Easy Pro 安全模式';p.append(title);
-  const message=document.createElement('p');message.textContent='核心页面未完成启动。不要清除应用数据，可先复制本机备份。';p.append(message);
-  const b=document.createElement('button');b.textContent='显示本机备份';b.onclick=()=>{try{const values={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&/^(gym-map-|easy-pro-)/.test(k)&&!k.includes('diagnostic'))values[k]=localStorage.getItem(k);}const area=document.createElement('textarea');area.style.cssText='width:100%;height:45vh';area.readOnly=true;area.value=JSON.stringify({format:'easy-pro-device-backup',version:1,values});p.append(area);area.select();}catch{message.textContent='存储不可读取，请勿卸载应用。';}};p.append(b);
+  const message=document.createElement('p');message.textContent='核心页面没启动完成。别清应用数据，先把本机备份复制出来。';p.append(message);
+  const b=document.createElement('button');b.textContent='显示本机备份';b.onclick=()=>{try{const values={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&/^(gym-map-|easy-pro-)/.test(k)&&!k.includes('diagnostic'))values[k]=localStorage.getItem(k);}const area=document.createElement('textarea');area.style.cssText='width:100%;height:45vh';area.readOnly=true;area.value=JSON.stringify({format:'easy-pro-device-backup',version:1,values});p.append(area);area.select();}catch{message.textContent='存储读不出来，先别卸载应用。';}};p.append(b);
   const reload=document.createElement('button');reload.textContent='重试';reload.onclick=()=>{const next=new URL(location.href);next.searchParams.delete('eprecover');next.searchParams.delete('epv');location.replace(next.href);};p.append(reload);document.body.append(p);panel=p;
   // A start that completes later must remove the overlay instead of covering a working app.
   watch=setInterval(()=>{if(ready&&panel){panel.remove();panel=null;}if(ready&&watch){clearInterval(watch);watch=null;}},500);
@@ -102,7 +102,8 @@ window.EasyPresentation=(()=>{
  const duration=hours=>{if(!Number.isFinite(hours)||hours<0)return '—';const minutes=Math.round(hours*60),h=Math.floor(minutes/60),m=minutes%60;return (h?h+'小时':'')+(m?m+'分钟':h?'':'0分钟');};
  function dayState({rest=false,actions=0,sets=0,sports=0}={}){
    if(actions||sets||sports)return {kind:'recorded',title:'今日已记录',detail:[actions?actions+' 个动作':'',sets?sets+' 组':'',sports?sports+' 项其他运动':''].filter(Boolean).join(' · ')};
-   return rest?{kind:'rest',title:'今日休息'}:{kind:'free',title:'今日无计划'};
+   // The sub-line carries the tone; the title stays a factual state label.
+   return rest?{kind:'rest',title:'今日休息',detail:'今天合法躺平，肌肉是歇出来的'}:{kind:'free',title:'今日无计划',detail:'没排计划，想练就练，想歇就歇'};
  }
  function state(node,model){const el=node('div','ep-state');el.dataset.state=model.kind;el.append(node('h2','ep-state-title',model.title));if(model.detail)el.append(node('p','ep-state-detail journal-history-meta',model.detail));return el;}
  // A day without a plan is one quiet status line, never a card that fills the screen.

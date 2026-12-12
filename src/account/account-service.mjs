@@ -34,7 +34,7 @@ export function loginMessage(error){
   if(/fetch|network|abort/i.test(text))return '网络连接失败，本机数据未受影响，请稍后重试。';
   if(/phone.*(valid|format)|invalid.*phone/i.test(text))return '数字账号格式不正确。';
   if(/[\u4e00-\u9fff]/.test(message))return message;
-  return '操作失败，请稍后重试或联系管理员。';
+  return '这次没成功，稍后再试或联系管理员。';
 }
 export function createAccountService(client){
   const unwrap=({data,error})=>{if(error)throw error;return data;};
@@ -86,7 +86,7 @@ export function createAccountService(client){
         if(code==='FINALIZE_FAILED')throw Object.assign(new Error('注册暂时未完成，请稍后重试。'),{code});
         if(code==='WEAK_PASSWORD')throw Object.assign(new Error('密码不符合认证服务要求，请更换后重试。'),{code});
         if(code==='NOT_CONFIGURED')throw Object.assign(new Error('账户服务未配置，请联系管理员。'),{code});
-        throw new Error('注册失败，请稍后重试或联系管理员。');
+        throw new Error('注册没成功，稍后再试或联系管理员。');
       }
     },
     restore,me,
