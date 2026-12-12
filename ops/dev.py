@@ -128,10 +128,15 @@ def start(root, slug, task):
     write_state(target, {"base": base, "pages": pages, "branch": branch, "mode": scope["mode"], "domains": scope["domains"], "started_at_unix": int(time.time())})
     print(json.dumps({"worktree": str(target), "branch": branch, "base": base, "pages": pages, "route": scope}, ensure_ascii=False, indent=2))
 
+def source_files(root):
+    """Repository-relative source names, always with '/' so the scope rules and the
+    protected-path pattern see the same separators on every platform."""
+    return [p.relative_to(root).as_posix() for p in sorted((root / "src").rglob("*")) if p.is_file()]
+
 def locate(root, literal, task):
     require(bool(literal.strip()) and len(literal) <= 200, "Provide a short exact selector or symbol.")
     scope = routing(root, task)
-    paths = scope["files"] or [str(p.relative_to(root)) for p in sorted((root / "src").rglob("*")) if p.is_file()]
+    paths = scope["files"] or source_files(root)
     hits = []
     for name in paths:
         p = root / name
@@ -182,7 +187,7 @@ def task_context(root, task, literals=()):
     require(len(needles) <= 4 and all(0 < len(x.strip()) <= 160 for x in needles), "Use up to four short exact identifiers or labels.")
     candidates = list(dict.fromkeys(scope["files"]))
     if not candidates:
-        candidates = [str(p.relative_to(root)) for p in sorted((root / "src").rglob("*")) if p.is_file()]
+        candidates = source_files(root)
     def readable(name):
         p = root / name
         return p.is_file() and not PROTECTED.search(name) and p.resolve().is_relative_to(root.resolve())
