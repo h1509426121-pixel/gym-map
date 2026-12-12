@@ -22,3 +22,18 @@ test('the retired navigation and page ids stay retired',()=>{
   for(const legacy of ['view-health','easy-person-menu','ep-recovery-summary','ep-recovery-label','plan-map-category','journal-history-date'])
     assert.ok(!html.includes(`id="${legacy}"`),legacy+' must not come back');
 });
+test('the unmounted account panel stays removed',()=>{
+  const service=read('src/account/account-service.mjs');
+  assert.doesNotMatch(service,/mountAccountPanel/,'the panel was never mounted');
+  assert.doesNotMatch(service,/capacityStatus/,'its only helper had no other caller');
+  // The server RPCs still exist; what must not come back is a client surface that offers them.
+  for(const file of walk('src').filter(f=>/\.(js|mjs|html)$/.test(f)))
+    assert.doesNotMatch(read(file),/代记邀请|训练伙伴/,file+' must not offer cross-account recording');
+});
+test('the health scope badge states where the records actually live',()=>{
+  const nutrition=read('src/journal/nutrition.js');
+  assert.match(nutrition,/id="health-scope-badge"/);
+  assert.match(nutrition,/scopeBadge\.textContent\s*=\s*accountActive\(\)\s*\?/);
+  assert.match(nutrition,/健康随账户同步/);
+  assert.match(nutrition,/健康仅本机/);
+});
