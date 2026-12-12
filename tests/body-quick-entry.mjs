@@ -16,6 +16,7 @@ export async function checkBodyMetrics(page,context,previous){
   };
   const metric=label=>el('ep-body-metrics').locator('.ep-data-metric')
     .filter({has:page.getByText(label,{exact:true})});
+  const batchOf=name=>metric(name).locator('xpath=ancestor::div[contains(@class,"ep-data-batch")]');
   const bodyRow=day=>page.evaluate(date=>JSON.parse(localStorage.getItem('gym-map-training-v1'))
     .bodyStats.find(row=>row.profileId==='fixture-a'&&row.day===date),day);
 
@@ -33,11 +34,19 @@ export async function checkBodyMetrics(page,context,previous){
   };
   for(const [name,value,date] of [['体重','71.2 kg',today],['体脂率','24.5 %',today],['骨骼肌量','31 kg',previous]]){
     assert.equal(await metric(name).locator('strong').textContent(),value);
-    // The measurement date and the source are two deliberate lines, never a wrapped separator.
-    const meta=metric(name).locator('small');
+    // One measurement states its time and source once, on the batch line above its values.
+    const meta=batchOf(name).locator('.ep-data-batch-meta');
     assert.equal(await meta.locator('span').first().textContent(),label(date));
     assert.equal(await meta.locator('span').nth(1).textContent(),'手动记录');
   }
+  // No overview text may leave the body section: a long timestamp that overflowed its
+  // column is what used to print over the neighbouring metric.
+  assert.equal(await el('ep-body-metrics').evaluate(box=>{
+    const limit=box.getBoundingClientRect();
+    return [...box.querySelectorAll('.ep-data-metric,.ep-data-batch-meta > span')]
+      .filter(n=>n.getClientRects().length)
+      .filter(n=>{const r=n.getBoundingClientRect();return r.left<limit.left-1||r.right>limit.right+1;}).length;
+  }),0,'overview text must stay inside the body section');
   // A historical metric without a weight must leave the two actual weight points visible.
   const trend=el('ep-body-trend');
   await trend.waitFor({state:'visible'});

@@ -1054,28 +1054,50 @@
       try{if(profileId)manual=read().filter(row=>row.profileId===profileId&&GymRecordCore.validDate(row.day));}catch{}
       const latest=GymRecordCore.latestBodyMetrics(manual,device,profileId,localDate);
       bodyBox.replaceChildren();sleepBox.replaceChildren();
-      const metric=(box,label,value,source,when)=>{
+      const metric=(box,label,value)=>{
         const item=node('div','ep-data-metric');
         item.append(node('span','journal-history-meta',label),node('strong',null,value));
-        if(source){
-          // Date and source are two deliberate lines; no dangling separator at a wrap point.
-          const meta=node('small','journal-history-meta ep-data-meta');
-          if(when)meta.append(node('span','ep-nowrap',when));
-          meta.append(node('span','ep-nowrap',source));
-          item.append(meta);
-        }
         box.append(item);
       };
       const bodyFields=[...fields,{key:'muscleMass',label:'肌肉量',unit:'kg'},{key:'fatMass',label:'脂肪量',unit:'kg'}];
+      // One measurement is one batch: device fields share a batch only when the recorded
+      // instant, source and device match, manual fields only when they come from the same day.
+      // The batch states its time and source once on its own line, so a narrow column never
+      // has to hold a long timestamp underneath every single value.
+      const batches=new Map(),unrecorded=[];
       for(const {key,label,unit,group} of bodyFields){
         const hit=latest[key];
-        if(!hit&&group!=='body')continue;
-        // Source and date stay whole; the separator is the only wrap point.
-        const source=hit?.source==='device'
-          ? (hit.deviceSource ? (healthSourceLabels[hit.deviceSource] ?? hit.deviceSource) : '设备（来源未知）')
-          : hit?'手动记录':'';
-        const when=hit?.source==='device'?healthRecordedTimeLabel(hit.measuredAt):hit?dateLabel(hit.day):'';
-        metric(bodyBox,label,hit?window.EasyPresentation.quantity(hit.value,unit):'未记录',source,when);
+        if(!hit){if(group==='body')unrecorded.push({label,unit});continue;}
+        const batchKey=hit.source==='device'
+          ? JSON.stringify(['device',hit.measuredAt,hit.deviceSource,hit.deviceId])
+          : JSON.stringify(['manual',hit.day]);
+        if(!batches.has(batchKey))batches.set(batchKey,{
+          hit,
+          source:hit.source==='device'
+            ? (hit.deviceSource ? (healthSourceLabels[hit.deviceSource] ?? hit.deviceSource) : '设备（来源未知）')
+            : '手动记录',
+          entries:[],
+        });
+        batches.get(batchKey).entries.push({label,unit,hit});
+      }
+      const timeOf=hit=>Date.parse(hit.source==='device'?hit.measuredAt:hit.day)||0;
+      for(const batch of [...batches.values()].sort((a,b)=>timeOf(b.hit)-timeOf(a.hit))){
+        const section=node('div','ep-data-batch');
+        const meta=node('p','journal-history-meta ep-data-batch-meta');
+        meta.append(
+          node('span',null,batch.hit.source==='device'?healthRecordedTimeLabel(batch.hit.measuredAt):dateLabel(batch.hit.day)),
+          node('span',null,batch.source),
+        );
+        const grid=node('div','ep-data-batch-grid');
+        for(const entry of batch.entries)metric(grid,entry.label,window.EasyPresentation.quantity(entry.hit.value,entry.unit));
+        section.append(meta,grid);
+        bodyBox.append(section);
+      }
+      if(unrecorded.length){
+        const section=node('div','ep-data-batch'),grid=node('div','ep-data-batch-grid');
+        for(const entry of unrecorded)metric(grid,entry.label,'未记录');
+        section.append(grid);
+        bodyBox.append(section);
       }
       const weightSource=latest.weight?.source;
       drawOverviewTrend(weightSource==='manual'?manual:weightSource==='device'?device:[],weightSource);

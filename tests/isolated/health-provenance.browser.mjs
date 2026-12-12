@@ -232,6 +232,25 @@ try{
     (await text(second.page,'measure-device-provenance'))===provenance&&await text(second.page,'measure-device-weight')==='68.6',
     JSON.stringify({provenance:await text(second.page,'measure-device-provenance'),weight:await text(second.page,'measure-device-weight')}));
 
+  // ---- the data-page overview: one batch line per measurement, nothing leaving its column
+  await second.page.locator('#view-data').click();
+  await second.page.locator('#ep-body-metrics .ep-data-batch').first().waitFor({state:'visible',timeout:10000});
+  const overview=await second.page.evaluate(()=>{
+    const box=document.getElementById('ep-body-metrics');
+    const limit=box.getBoundingClientRect();
+    const parts=[...box.querySelectorAll('.ep-data-metric,.ep-data-batch-meta > span')].filter(n=>n.getClientRects().length);
+    return {
+      batches:box.querySelectorAll('.ep-data-batch').length,
+      outside:parts.filter(n=>{const r=n.getBoundingClientRect();return r.left<limit.left-1||r.right>limit.right+1;}).length,
+      meta:[...box.querySelectorAll('.ep-data-batch-meta')].map(n=>n.textContent),
+      text:box.textContent,
+    };
+  });
+  check('the overview states each measurement once and keeps every line inside the section',
+    overview.batches>=1&&overview.outside===0&&/68\.6 kg/.test(overview.text)&&
+    overview.meta.some(m=>m.includes('UTC+08:00')&&m.includes('小米体脂秤')),
+    JSON.stringify(overview));
+
   // ---- authorization lifecycle: cancel keeps history, a later read re-authorizes
   const manualBefore=await first.page.evaluate(()=>JSON.parse(localStorage.getItem('gym-map-measurements-v1')||'[]').length);
   check('an authorized device offers the cancel action',await first.page.locator('#measure-device-revoke').isVisible());
