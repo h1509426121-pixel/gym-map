@@ -14,6 +14,7 @@ import { initHealthSync, syncHealth, readHealth } from '../lib/health-sync.js'
 import { refillIfComplete } from '../lib/rotation.js'
 import { liftLegacy } from '../lib/sync-legacy.js'
 import { mergeStates, localExtras, stampChange, highestStamp, stampRestore, stampReplace, inUnitOf, keepReset, resetIdsOf, mergeResetIds, entryKey } from '../lib/sync-merge.js'
+import { stampTrash } from '../lib/easy-recover.js'
 import { convertStateUnit } from '../lib/units.js'
 import { pendingRefCount, settleMedia, loadPending } from '../lib/media-owed.js'
 import { keptHashes } from '../lib/media-refs.js'
@@ -177,6 +178,9 @@ export const DEF = {
   // 小米健康（lib/easy-xiaomi.js）：设备、每天读数的来源标记（体脂秤等按天、手环日摘要按天）、
   // 已从本机列表移除的设备，各按条目盖章同步；授权口令只留在本机，绝不进这份文档。
   xiaomiDevices: {}, xiaomiReadings: {}, xiaomiDaily: {}, xiaomiUnbound: {}, xiaomiLastSync: null,
+  // 回收站与冲突版本（lib/easy-recover.js）：被拿掉的训练 / 计划（trash）与合并时换下来的版本
+  // （conflicts），各按条目盖章同步；恢复时生成新的记录 id。
+  trash: {}, conflicts: {},
   // Standing per-exercise notes, keyed by exercise id: the gym-specific facts that are true
   // every time you do the movement ("seat 4, pin 7"). Distinct from a routine's `note`, which
   // belongs to one exercise in one plan, and from a session note, which belongs to one day.
@@ -1636,7 +1640,10 @@ export const useStore = create((set, get) => {
       // each with one time that comes after every stamp the copy already carries: a conflict then
       // keeps a removal and the edit made last, even from a device whose clock runs behind
       // (lib/sync-merge.js stampChange).
-      S._ts = stampChange(prev, S, Date.now())
+      const now = stampChange(prev, S, Date.now())
+      S._ts = now
+      // 这次改动拿掉的训练 / 计划原样进回收站（lib/easy-recover.js）：删掉不等于消失。
+      stampTrash(prev, S, now)
       if (prevJson !== null && JSON.stringify(prev) !== prevJson) throw new Error('update(): the previous state was changed in place')
       persist(S, push)
       // A photo or video added to a workout is a change worth the day's backup too: the one

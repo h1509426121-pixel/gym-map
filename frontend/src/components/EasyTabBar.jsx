@@ -16,7 +16,7 @@ import { retapTab } from '../lib/scroll-top.js'
 const TABS = [
   { key: 'recovery', label: '恢复', path: '/recovery', match: ['recovery'] },
   { key: 'training', label: '训练', path: '/training', match: ['training', 'home', 'plan', 'workout', 'library', 'muscles', 'gym-map'] },
-  { key: 'data', label: '数据', path: '/data', match: ['data', 'stats', 'history', 'measurements', 'structural-balance', 'tools', 'progress-photos', 'journal', 'xiaomi'] },
+  { key: 'data', label: '数据', path: '/data', match: ['data', 'stats', 'history', 'measurements', 'structural-balance', 'tools', 'progress-photos', 'journal', 'xiaomi', 'recover'] },
 ]
 
 // One line-icon family: 24px box, 1.8 stroke, round caps, currentColor. The only colour a tab
