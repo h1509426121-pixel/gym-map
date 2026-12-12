@@ -36,12 +36,12 @@ test('an email still signs in directly without the account-number mapping',async
   assert.equal(await service.login(' User@Example.com ','password'),account);
   assert.deepEqual(calls,[['password',{email:'user@example.com',password:'password'}],['easy_v2_me',{}]]);
 });
-test('registration goes through the server mapping with local password policy first',async()=>{
+test('registration goes through the server mapping and only an empty password is refused locally',async()=>{
   const {service,calls}=fixture();
-  await assert.rejects(service.register('13800138000','short'));
+  await assert.rejects(service.register('13800138000',''));
   assert.equal(calls.length,0);
-  await service.register('13800138000','a-long-enough-password');
-  assert.deepEqual(calls,[['invoke:easy-phone-auth',{body:{action:'register',phone:'13800138000',password:'a-long-enough-password'}}]]);
+  await service.register('13800138000','88888888');
+  assert.deepEqual(calls,[['invoke:easy-phone-auth',{body:{action:'register',phone:'13800138000',password:'88888888'}}]]);
 });
 test('a refused registration maps to its friendly code',async()=>{
   const ok=data=>({data,error:null});
@@ -67,7 +67,7 @@ test('mismatched or inactive account fails closed',async()=>{
 });
 test('mandatory activation delegates password update to backend and exits local session',async()=>{
   const {service,calls}=fixture();
-  await assert.rejects(service.activate('short'));
+  await assert.rejects(service.activate(''));
   assert.equal(calls.length,0);
   await service.activate('a strong temporary test password');
   assert.deepEqual(calls,[['invoke:easy-account-activate',{body:{password:'a strong temporary test password'}}],['logout',{scope:'local'}]]);
