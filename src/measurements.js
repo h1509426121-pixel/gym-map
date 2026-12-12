@@ -1116,10 +1116,10 @@
         const item=node('div','ep-data-metric');
         item.append(node('span','journal-history-meta',label),node('strong',null,value));
         if(source){
-          // Source and date stay whole; the only wrap point is the space between them.
-          const meta=node('small','journal-history-meta');
-          meta.append(node('span','ep-nowrap',source+(when?' ·':'')));
-          if(when){meta.append(' ');meta.append(node('span','ep-nowrap',when));}
+          // Date and source are two deliberate lines; no dangling separator at a wrap point.
+          const meta=node('small','journal-history-meta ep-data-meta');
+          if(when)meta.append(node('span','ep-nowrap',when));
+          meta.append(node('span','ep-nowrap',source));
           item.append(meta);
         }
         box.append(item);
