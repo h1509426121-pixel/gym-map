@@ -374,8 +374,16 @@
       sourceId=movementId?(venueId()?sourceForVenue(movementId,choice?.sourceId):points.has(choice?.sourceId)?choice.sourceId:''):'';
     }
     let recordReturn=null;
+    // Editing or backfilling from history must return to history, not strand the user on today's log.
+    let editOrigin=null;
+    function returnToPane(origin){
+      if(!origin||origin.profileId!==profileId||origin.pane==='log'||savingSet||savingSport||pendingCount)return false;
+      showPane(origin.pane);render();
+      return true;
+    }
     function finishRecording(force=false){
       if(savingSet||savingSport||pendingCount)return false;
+      editOrigin=null;
       // Leaving an exercise, the sport form or the map inside a backfilled day returns to that
       // day's overview and keeps its date; only the explicit exit leaves backfill.
       if(!force&&backfillMode){movementId='';sourceId='';selectedSet=null;recordContext=null;recordReturn=null;residentIds=[];clearSportForm();resetChoice();return true;}
@@ -1109,6 +1117,7 @@
 
     function chooseMovement(id, pointId) {
       if(savingSet||savingSport||pendingCount)return;
+      editOrigin=null;
       if(!movementId&&!recordReturn)recordReturn={profileId,pane,scroll:scroll.scrollTop};movementId = aliases.get(id) ?? id;
       sourceId = sourceForVenue(movementId,pointId);
       if (controls.picker.open) controls.picker.close();
@@ -1166,9 +1175,9 @@
       const recentPoint = latestAtPoint ? pointIdOf(latestAtPoint) : '';
       if (recentPoint) possible.set(recentPoint, points.get(recentPoint));
       controls['source-label'].hidden = selectedSet ? !point : !possible.size;
-      controls['source-label'].textContent = point ? point.code : '选择器械';if(point&&!selectedSet)controls['source-label'].append(window.EasyIcons.node('arrow-left-right','detail'));
+      controls['source-label'].textContent = point ? point.code : '选择器械 · 未标器械不计入进步';if(point&&!selectedSet)controls['source-label'].append(window.EasyIcons.node('arrow-left-right','detail'));
       controls['source-label'].disabled=Boolean(selectedSet);
-      controls['source-label'].setAttribute('aria-label',point?`当前器材 ${point.code} ${point.name}，更换器材`:'在地图选择器械');
+      controls['source-label'].setAttribute('aria-label',point?`当前器材 ${point.code} ${point.name}，更换器材`:'在地图选择器械；未标器械的记录不计入进步比较');
     }
 
     const sportFields=['sport-name','sport-duration','sport-intensity','sport-note'];
@@ -1263,6 +1272,8 @@
     const positionKey=(id=profileId,p=pane)=>JSON.stringify([id,p]);
     function showPane(next) {
       if (pane === next || savingSet || savingSport || pendingCount) return;
+      // A manual navigation abandons any pending "return to where I came from".
+      if(pane!=='log')editOrigin=null;
       viewPositions.set(positionKey(),scroll.scrollTop);
       if(next==='measurements')measurementOrigin={profileId,pane,healthDate:health.captureDate(),scroll:scroll.scrollTop};
       else if(pane==='measurements')measurementOrigin=null;
@@ -1343,7 +1354,9 @@
     }
 
     function edit(set) {
-      if(isSaving()||!canRecord()||set.profileId!==profileId||!GymRecordCore.validDate(set.day)||set.day>localDate())return;showPane('log');journalDate=set.day;backfillMode=set.day<localDate();selectedSet=set;
+      if(isSaving()||!canRecord()||set.profileId!==profileId||!GymRecordCore.validDate(set.day)||set.day>localDate())return;
+      const origin=pane!=='log'?{profileId,pane}:null;
+      showPane('log');editOrigin=origin;journalDate=set.day;backfillMode=set.day<localDate();selectedSet=set;
       movementId = set.movementId;
       sourceId = pointIdOf(set);
       deleteId = null;
@@ -1647,7 +1660,7 @@
       historyDate=day;calendarMonth=day.slice(0,7);deleteId=null;sportDeleteId=null;renderHistory();
       return true;
     }
-    get('exit-backfill').addEventListener('click',()=>finishRecording(true));
+    get('exit-backfill').addEventListener('click',()=>{const origin=recordReturn;recordReturn=null;if(origin&&returnToPane(origin))return;finishRecording(true);});
     get('pick-map').addEventListener('click', () => {
       if (!canRecord() || journalDate > localDate()) return;
       element.dispatchEvent(new CustomEvent('pick-equipment', { detail: { day: journalDate===localDate()?'':journalDate } }));
@@ -1814,6 +1827,7 @@
     get('backfill').addEventListener('click', () => {
       if (isSaving() || !canRecord() || !GymRecordCore.validDate(historyDate) || !historyDate.startsWith(calendarMonth) || historyDate > localDate()) return;
       const target=historyDate;
+      recordReturn=pane!=='log'?{profileId,pane}:null;
       showPane('log');journalDate=target;backfillMode=target<localDate();
       resetChoice();
       window.EasyViewport.focus(controls['open-picker']);
@@ -1921,7 +1935,7 @@
     controls.weight.addEventListener('input', () => rememberDraft());
     controls.reps.addEventListener('input', () => rememberDraft());
     get('repeat-set').addEventListener('click',()=>{const last=activeSets().filter(comparable).at(-1);if(!last||selectedSet)return;populate(last);rememberDraft('沿用上一组');renderLast();feedback('');});
-    controls['cancel-edit'].addEventListener('click',()=>{if(!savingSet){if(backfillMode){journalDate=localDate();backfillMode=false;restoreTrainingContext();}resetChoice();}});
+    controls['cancel-edit'].addEventListener('click',()=>{if(!savingSet){const origin=editOrigin;editOrigin=null;if(origin&&returnToPane(origin)){feedback('已取消编辑',false,controls['export-feedback']);return;}if(backfillMode){journalDate=localDate();backfillMode=false;restoreTrainingContext();}resetChoice();}});
     function adjustSet(button){
       if(!button||savingSet||savingSport||pendingCount||controls.entry.hidden||pane!=='log')return false;
       const field = button.dataset.adjust;
@@ -2016,6 +2030,7 @@
         return;
       }
       stopEditing();
+      if(oldSet&&editOrigin){const origin=editOrigin;editOrigin=null;if(returnToPane(origin)){feedback('这一组已改好',false,controls['export-feedback']);return;}}
       lastSaved = oldSet ? null : set;
       suggestSet(set.mode);
       render();
