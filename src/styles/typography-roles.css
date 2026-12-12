@@ -3,7 +3,7 @@
 h1,.header h1,.easy-title-row h1,.easy-title-row h1#easy-page-title{font-size:var(--ep-role-title-size);font-weight:var(--ep-weight-role-title);line-height:var(--ep-leading-role-title);letter-spacing:var(--ep-tracking-normal)}
 .easy-app-settings .journal-picker-head h2{font-size:var(--ep-role-secondary-title-size);font-weight:var(--ep-weight-role-secondary-title);line-height:var(--ep-leading-role-secondary-title);letter-spacing:var(--ep-tracking-normal)}
 .journal h2,.plan-banner-title,#journal-today-title,.journal-picker-head h2,.ep-dialog-head h2,.ep-question-dialog h2{font-size:var(--ep-role-section-size);font-weight:var(--ep-weight-role-section);line-height:var(--ep-leading-role-section);letter-spacing:var(--ep-tracking-normal)}
-.journal h3,.health-card h3,.easy-recovery-summary{font-size:var(--ep-role-subheading-size);font-weight:var(--ep-weight-role-subheading);line-height:var(--ep-leading-role-subheading);letter-spacing:var(--ep-tracking-normal)}
+.journal h3,.journal h4,.health-card h3,.easy-recovery-summary{font-size:var(--ep-role-subheading-size);font-weight:var(--ep-weight-role-subheading);line-height:var(--ep-leading-role-subheading);letter-spacing:var(--ep-tracking-normal)}
 #details-title{font-size:var(--ep-role-detail-heading-size);font-weight:var(--ep-weight-role-detail-heading);line-height:var(--ep-leading-role-detail-heading);letter-spacing:var(--ep-tracking-normal)}
 .plan-move-label strong,.plan-move-info strong,.ep-row-label,.ep-field-row label,.journal-open-history strong,.easy-recovery-row-main strong{font-size:var(--ep-role-list-title-size);font-weight:var(--ep-weight-role-list-title);line-height:var(--ep-leading-role-list-title);letter-spacing:var(--ep-tracking-normal)}
 .details-cue,.details-guide{font-size:var(--ep-role-body-size);font-weight:var(--ep-weight-role-body);line-height:var(--ep-leading-role-body);letter-spacing:var(--ep-tracking-normal)}
@@ -31,6 +31,8 @@ h1,.header h1,.easy-title-row h1,.easy-title-row h1#easy-page-title{font-size:va
 /* Selected controls: selection is carried by colour and surface only. Changing the weight of a
    selected tab, chip or row re-measures the label and shifts the layout, so it is never used;
    the bottom bar therefore relies on its selected surface, not on a bolder label. */
+/* Unstyled emphasis must not fall back to the browser default "bolder". */
+strong,b{font-weight:var(--ep-weight-role-list-title)}
 /* Large text adaptation: normal-size shell scroll ownership is unchanged. */
 html[data-ep-large-type=true],html[data-ep-large-type=true] body{height:auto;min-height:100%;overflow:auto;overscroll-behavior:auto}
 html[data-ep-large-type=true] .app,html[data-ep-large-type=true] .app:has(.journal:not([hidden])){position:relative;inset:auto;height:auto;min-height:100dvh;max-height:none;overflow:visible}

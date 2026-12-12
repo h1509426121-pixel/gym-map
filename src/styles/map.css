@@ -91,11 +91,14 @@
 #map-panel .map-info-row{grid-column:1/-1}
 #map-panel #map-filter-list{min-height:44px}
 #map-panel #map-filter-summary:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:8px;padding-inline:8px}
-.app[data-primary=map] .easy-title-row{min-height:48px}
-.app[data-primary=map]>.header{padding-block-start:4px}
-.app[data-primary=map] .easy-title-row h1#easy-page-title{font-size:var(--ep-role-metric-small-size);font-weight:var(--ep-weight-role-action)}
+/* The map is a first-level view: it keeps the shared header, title and page gutter.
+   Only a short viewport trades header height for map height, because the search results
+   open upwards and need the vertical room. */
+@media (max-height: 500px) {
+ .app[data-primary=map] .easy-title-row{min-height:48px}
+ .app[data-primary=map]>.header{padding-block-start:4px}
+}
 @media(orientation:portrait){
- .app[data-primary=map]{padding-inline:calc(8px + var(--safe-left)) calc(8px + var(--safe-right))}
  #map-panel .map-card{display:flex;flex-direction:column;overflow:hidden}
  #map-panel .map-card>.stage{flex:1 1 0;height:auto;min-height:0}
  #map-panel #details{flex:0 1 auto;min-height:0;max-height:36dvh}

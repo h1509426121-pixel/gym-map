@@ -33,7 +33,10 @@ export async function checkBodyMetrics(page,context,previous){
   };
   for(const [name,value,date] of [['体重','71.2 kg',today],['体脂率','24.5 %',today],['骨骼肌量','31 kg',previous]]){
     assert.equal(await metric(name).locator('strong').textContent(),value);
-    assert.equal(await metric(name).locator('small').textContent(),'手动记录 · '+label(date));
+    // The measurement date and the source are two deliberate lines, never a wrapped separator.
+    const meta=metric(name).locator('small');
+    assert.equal(await meta.locator('span').first().textContent(),label(date));
+    assert.equal(await meta.locator('span').nth(1).textContent(),'手动记录');
   }
   // A historical metric without a weight must leave the two actual weight points visible.
   const trend=el('ep-body-trend');

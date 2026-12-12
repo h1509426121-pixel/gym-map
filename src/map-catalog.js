@@ -153,6 +153,7 @@
   function attachSwipe(target, {
     surface = target,
     ySurface = surface,
+    companions = [],
     canStart,
     canHorizontal,
     canVertical,
@@ -160,6 +161,8 @@
     onVertical,
   } = {}) {
     if (!target) return;
+    // Everything that belongs to the page travels together while a horizontal drag is in progress.
+    const followers = [surface, ...companions].filter(Boolean);
     let swipe = null;
     let suppressClick = false;
     target.addEventListener('click', event => {
@@ -203,9 +206,9 @@
       swipe.dy = dy;
       if (swipe.locked === 'x') {
         const active = !canHorizontal || canHorizontal(dx);
-        surface.style.transition = 'none';
         // The page tracks the finger exactly; a direction with no destination only resists.
-        surface.style.transform = `translateX(${Math.round(dx * (active ? 1 : 0.25))}px)`;
+        const value = `translateX(${Math.round(dx * (active ? 1 : 0.25))}px)`;
+        for (const el of followers) { el.style.transition = 'none'; el.style.transform = value; }
       } else {
         ySurface.style.transition = 'none';
         ySurface.style.transform = `translateY(${Math.max(0, Math.round(dy * 0.72))}px)`;
@@ -238,7 +241,9 @@
       surface.style.userSelect = '';
       ySurface.style.transition = '';
       ySurface.style.transform = '';
-      glideHome(surface, locked === 'x' && !commitX, released);
+      const shouldGlide = locked === 'x' && !commitX;
+      glideHome(surface, shouldGlide, released);
+      for (const el of companions) if (el && el !== surface && el !== ySurface) glideHome(el, shouldGlide, released);
       if (cancelled) { surface.style.willChange = ''; return; }
       const suppress=()=>{suppressClick = true;setTimeout(() => { suppressClick = false; }, 60);};
       if (commitX) { onHorizontal(dx <= -threshold ? 1 : -1); suppress(); }
