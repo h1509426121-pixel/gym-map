@@ -16,6 +16,7 @@ import { fatigueWithFeedback, soreActiveOf } from './easy-recovery-feedback.js'
 import { healthDayOf } from './easy-health.js'
 import { xiaomiSummary } from './easy-xiaomi.js'
 import { recoverableOf } from './easy-recover.js'
+import { weekTally } from './queue.js'
 import { isoOf, todayISO } from './format.js'
 
 const atNoon = iso => new Date(iso + 'T12:00:00')
@@ -229,4 +230,22 @@ export function dataStatus(S, { today = todayISO() } = {}) {
     trash: rec.trash.length,
     conflicts: rec.conflicts.length,
   }
+}
+
+/**
+ * 本周计划完成度：计划次数与已完成次数都来自 lib/queue.js 的 weekTally（固定周计划按「排了计划的工作日」算，
+ * 有浮动周队列时按队列的课次算，自己的训练另计）。没有排计划就是没有计划：planned 为 0 时页面写
+ * 「本周没有排计划」，不摆「0 / 0」。这里只读，不改任何状态。
+ */
+export function weekPlan(S, { today = todayISO() } = {}) {
+  const safe = {
+    ...S,
+    workouts: list(S?.workouts),
+    routines: list(S?.routines),
+    week: isMap(S?.week) ? S.week : {},
+  }
+  const tally = weekTally(safe, today)
+  const planned = Math.max(0, Number(tally?.planned) || 0)
+  const done = Math.max(0, Number(tally?.done) || 0)
+  return { planned, done, hasPlan: planned > 0, left: Math.max(0, planned - done) }
 }
