@@ -33,6 +33,8 @@
 :root{--field-surface:var(--bg-surface-2);--field-line:var(--border-subtle)}
 /* Body map neutrals: untracked anatomy stays readable without competing with the state colours. */
 :root{--ep-body-fill:color-mix(in srgb,var(--text-tertiary) 20%,var(--surface));--ep-body-stroke:var(--border-strong)}
+/* Settings row icon tiles: one shared palette instead of per-page literals. */
+:root{--ep-tone-blue:#007aff;--ep-tone-green:#34c759;--ep-tone-orange:#ff9500;--ep-tone-red:#ff3b30;--ep-tone-indigo:#5856d6;--ep-tone-gray:#8e8e93}
 
 /* ---------- 2. Framework7 compatibility layer ----------
  * F7's stylesheet contains a document-level reset. Easy Pro stays the single
@@ -115,7 +117,7 @@ button { display: inline-block; width: auto; }
 /* ---------- 4. Page chrome ---------- */
 .app > .header { padding-top: max(10px, env(safe-area-inset-top, 0px)); }
 .easy-title-row { flex-wrap: nowrap; gap: 8px; }
-.easy-page-heading { flex: 1 1 0; min-width: 0; }
+.easy-page-heading { flex: 1 1 0; min-width: 0; grid-template-rows: var(--ep-subtitle-height) auto; }
 .easy-page-subtitle { color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .easy-header-actions { flex-wrap: nowrap; gap: 4px; }
 .easy-header-actions > * { flex: none; }

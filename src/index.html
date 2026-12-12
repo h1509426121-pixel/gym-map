@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.14.9">
+  <meta name="easy-pro-version" content="3.14.10">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -187,6 +187,11 @@ window.EasyInteraction=(()=>{
  function clearFieldError(field){const node=field.dataset.epErrorId?document.getElementById(field.dataset.epErrorId):null;if(node){node.textContent='';node.hidden=true;}field.removeAttribute('aria-invalid');}
  document.addEventListener('invalid',event=>{const field=event.target;if(!(field instanceof HTMLElement))return;event.preventDefault();showFieldError(field);if(!firstInvalidFocused){firstInvalidFocused=true;field.focus({preventScroll:true});}},true);
  for(const type of ['input','change'])document.addEventListener(type,event=>{firstInvalidFocused=false;const field=event.target;if(field?.dataset?.epErrorId)clearFieldError(field);},true);
+ // A candidate word confirmed with Enter must never submit the form behind it.
+ let composing=false;
+ document.addEventListener('compositionstart',()=>{composing=true;},true);
+ document.addEventListener('compositionend',()=>{composing=false;},true);
+ document.addEventListener('submit',event=>{if(composing)event.preventDefault();},true);
  return {motion,animate,number,vibrate,success,delight,clearDelight,choices,sync,reduced,refresh,confirm:message=>ask(message),prompt:(message,initial)=>ask(message,initial??'')};
 })();
 </script>
@@ -420,17 +425,14 @@ window.EasyInteraction=(()=>{
 
     <div class="ep-settings-page" id="easy-settings-people" data-settings-page="people" hidden>
       <section class="ep-group">
-        <h3 class="ep-group-label">当前训练人</h3>
+        <h3 class="ep-group-label">训练人档案</h3>
         <div class="ep-list">
-          <button type="button" class="ep-row" id="easy-settings-people-open" aria-haspopup="dialog">
-            <span class="ep-row-icon" data-tone="green">@@icon:users:action@@</span><span class="ep-row-label">切换训练人</span><span class="ep-row-value" id="easy-settings-person-current"></span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span>
-          </button>
           <button type="button" class="ep-row" id="easy-settings-people-manage" aria-haspopup="dialog">
             <span class="ep-row-icon" data-tone="gray">@@icon:pencil:action@@</span><span class="ep-row-label">添加或编辑训练人</span><span class="ep-row-value">档案与归档</span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span>
           </button>
         </div>
       </section>
-      <p class="ep-group-note">账户决定登录身份与数据归属；训练人是当前记录训练的对象。切换训练人不会切换账户。</p>
+      <p class="ep-group-note">当前训练人在首页头像处切换；这里只管理档案与归档。账户决定登录身份与数据归属，切换训练人不会切换账户。</p>
     </div>
 
     <div class="ep-settings-page" id="easy-settings-page-venue" data-settings-page="venue" hidden>
