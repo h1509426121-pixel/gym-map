@@ -17,7 +17,7 @@
   const dialog=$('easy-settings-dialog');
   // Settings is one list plus secondary pages: a single state owner, one back target.
   const settingsScroll=$('easy-settings-scroll');
-  const settingsTitles={home:'设置',account:'Easy Pro 账户',people:'训练人管理',venue:'训练场馆',prefs:'训练偏好',device:'设备与健康',sync:'数据与同步',backup:'备份与恢复',appearance:'外观',feedback:'交互反馈',privacy:'隐私与安全',update:'软件更新',about:'关于 Easy Pro'};
+  const settingsTitles={home:'设置',profile:'我的资料',account:'Easy Pro 账户',people:'训练人管理',venue:'训练场馆',prefs:'训练偏好',device:'设备与健康',sync:'数据与同步',backup:'备份与恢复',appearance:'外观',feedback:'交互反馈',privacy:'隐私与安全',update:'软件更新',about:'关于 Easy Pro'};
   const settingsPages=[...settingsScroll.querySelectorAll('[data-settings-page]')];
   const settingsScrollMemory={};
   let settingsPage='home';
@@ -54,14 +54,110 @@
     settingsScroll.scrollTop=settingsScrollMemory[next]||0;
     if(next==='device')refreshDeviceStatus();
     if(next==='sync')void renderConflicts();
+    if(next==='profile')openProfilePage();
     window.EasyViewport.schedule();
   }
+  // ---- 我的资料：头像与名字只保存在这台设备，不上传，也不改动训练档案 ----
+  const PROFILE_KEY='easy-pro-my-profile-v1';
+  const profileKey=()=>window.EasyAccountScope?.key?.(PROFILE_KEY)??PROFILE_KEY;
+  const readMyProfile=()=>{try{const raw=JSON.parse(localStorage.getItem(profileKey())||'{}');return raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{};}catch{return {};}};
+  const saveMyProfile=value=>{try{localStorage.setItem(profileKey(),JSON.stringify(value));return true;}catch{window.dispatchEvent(new Event('easy-storage-warning'));return false;}};
+  const accountIdentity=()=>window.EasyAccountAccess?.current?.()??null;
+  const identityName=()=>{
+    const access=accountIdentity();
+    if(access?.owner&&typeof access.name==='string'&&access.name.trim())return access.name.trim();
+    return window.GymJournal?.navigationState?.()?.profileName??'';
+  };
+  const displayName=profile=>(typeof profile.name==='string'&&profile.name.trim())||identityName()||'我';
+  function paintAvatar(target,avatar,name){
+    target.replaceChildren();
+    if(typeof avatar==='string'&&avatar.startsWith('data:image/')){
+      const image=document.createElement('img');
+      image.src=avatar;image.alt='';image.decoding='async';
+      target.append(image);
+      return;
+    }
+    target.textContent=Array.from(name)[0]??'我';
+  }
+  function renderMyProfile(){
+    const profile=readMyProfile(),name=displayName(profile),access=accountIdentity();
+    $('easy-profile-name').textContent=name;
+    $('easy-profile-sub').textContent=access?.owner?(access.phoneMask?'账号：'+access.phoneMask:'已登录'):'本机模式';
+    paintAvatar($('easy-profile-avatar'),profile.avatar,name);
+  }
+  // undefined keeps the stored avatar, null falls back to the initial letter.
+  let pendingAvatar;
+  function openProfilePage(){
+    const profile=readMyProfile();
+    pendingAvatar=typeof profile.avatar==='string'?profile.avatar:null;
+    const input=$('easy-profile-name-input');
+    input.value=displayName(profile);
+    $('easy-profile-error').hidden=true;
+    paintAvatar($('easy-profile-preview'),pendingAvatar,input.value.trim()||'我');
+  }
+  // A picked photo is cropped to a square and kept small; the original file never leaves this device.
+  function readAvatar(file){
+    return new Promise((resolve,reject)=>{
+      if(!file||!/^image\//.test(file.type)){reject(new Error('请选择图片文件。'));return;}
+      if(file.size>8*1024*1024){reject(new Error('图片太大，请换一张。'));return;}
+      const reader=new FileReader();
+      reader.onerror=()=>reject(new Error('图片读取失败。'));
+      reader.onload=()=>{
+        const image=new Image();
+        image.onerror=()=>reject(new Error('这张图片无法使用。'));
+        image.onload=()=>{
+          const side=Math.min(image.naturalWidth,image.naturalHeight);
+          const context=document.createElement('canvas').getContext('2d');
+          if(!side||!context){reject(new Error('这张图片无法处理。'));return;}
+          context.canvas.width=192;context.canvas.height=192;
+          context.drawImage(image,(image.naturalWidth-side)/2,(image.naturalHeight-side)/2,side,side,0,0,192,192);
+          try{resolve(context.canvas.toDataURL('image/jpeg',0.82));}catch{reject(new Error('这张图片无法处理。'));}
+        };
+        image.src=String(reader.result);
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+  $('easy-profile-upload').addEventListener('click',()=>$('easy-profile-file').click());
+  $('easy-profile-file').addEventListener('change',async event=>{
+    const file=event.target.files?.[0];
+    event.target.value='';
+    if(!file)return;
+    const error=$('easy-profile-error');
+    try{
+      pendingAvatar=await readAvatar(file);
+      paintAvatar($('easy-profile-preview'),pendingAvatar,$('easy-profile-name-input').value.trim()||'我');
+      error.hidden=true;
+    }catch(failure){
+      error.textContent=failure.message;error.hidden=false;
+    }
+  });
+  $('easy-profile-avatar-reset').addEventListener('click',()=>{
+    pendingAvatar=null;
+    $('easy-profile-error').hidden=true;
+    paintAvatar($('easy-profile-preview'),null,$('easy-profile-name-input').value.trim()||'我');
+  });
+  $('easy-profile-form').addEventListener('submit',event=>{
+    event.preventDefault();
+    const input=$('easy-profile-name-input'),error=$('easy-profile-error'),name=input.value.trim();
+    if(!name){error.textContent='名字不能为空。';error.hidden=false;window.EasyViewport?.focus?.(input);return;}
+    const next={name};
+    if(typeof pendingAvatar==='string')next.avatar=pendingAvatar;
+    if(!saveMyProfile(next)){error.textContent='保存失败，请检查浏览器存储设置。';error.hidden=false;return;}
+    error.hidden=true;
+    renderMyProfile();
+    showSettingsPage('home');
+  });
+  window.addEventListener('easy-account-access-change',renderMyProfile);
+  window.addEventListener('journal-context',renderMyProfile);
+
   function openSettings(name='home'){
     $('journal-person-switcher')?.close();
     showConnectivity();
     renderVenues();
     refreshDeviceStatus();
     refreshAccountModeRows();
+    renderMyProfile();
     for(const key of Object.keys(settingsScrollMemory))delete settingsScrollMemory[key];
     settingsPage='';
     showSettingsPage(name);
