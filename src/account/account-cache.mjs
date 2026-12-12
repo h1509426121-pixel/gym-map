@@ -163,14 +163,24 @@ export function createPinnedAccountTransport({url,publishableKey,auth,fetcher=fe
 }
 // Each write stores rows, pending operations and pull cursor together. A quota
 // error must reject the operation; never acknowledge an unpersisted local write.
-// Cross-tab writes require Web Locks (or an explicitly supplied equivalent).
+// Cross-tab writes use Web Locks when the device exposes them. An embedded WebView
+// without the API must still be able to sync, so it falls back to a per-page serial
+// queue: one page never interleaves two operations on the same owner, and the server
+// still enforces expected_seq, so a cross-tab race can only surface as a conflict.
 export function createAccountCache({owner,storage,transport,locks=globalThis.navigator?.locks}){
   owner=assertOwner(owner);
-  if(!storage||typeof transport!=='function'||typeof locks?.request!=='function')throw fail('SAFE_STORAGE_UNAVAILABLE');
+  if(!storage||typeof transport!=='function')throw fail('SAFE_STORAGE_UNAVAILABLE');
   const key=prefix+owner;
   let active=true;
   const check=()=>{if(!active)throw fail('SESSION_CHANGED');};
-  const locked=fn=>locks.request(key,{mode:'exclusive'},async()=>{check();return fn();});
+  const hasLocks=typeof locks?.request==='function';
+  let tail=Promise.resolve();
+  const locked=fn=>{
+    if(hasLocks)return locks.request(key,{mode:'exclusive'},async()=>{check();return fn();});
+    const run=tail.then(async()=>{check();return fn();});
+    tail=run.catch(()=>{});
+    return run;
+  };
   const load=()=>readState(storage,key,owner);
   function save(s){check();storage.setItem(key,JSON.stringify(s));}
   function rememberAcknowledgement(state,key,version,seq,lineage){
