@@ -33,11 +33,15 @@ export async function checkBodyMetrics(page,context,previous){
   };
   for(const [name,value,date] of [['体重','71.2 kg',today],['体脂率','24.5 %',today],['骨骼肌量','31 kg',previous]]){
     assert.equal(await metric(name).locator('strong').textContent(),value);
-    // The measurement date and the source are two deliberate lines, never a wrapped separator.
-    const meta=metric(name).locator('small');
+    // Batch provenance appears once above related measurements, avoiding repeated timestamps
+    // that used to collide in the three-column overview.
+    const meta=metric(name).locator('xpath=../..').locator('.ep-data-batch-meta');
     assert.equal(await meta.locator('span').first().textContent(),label(date));
     assert.equal(await meta.locator('span').nth(1).textContent(),'手动记录');
   }
+  const sameDayBatch=metric('体重').locator('xpath=../..');
+  assert.equal(await sameDayBatch.locator('.ep-data-metric').count(),2,'same-day metrics share one provenance label');
+  assert.equal(await el('ep-body-metrics').locator('.ep-data-batch-meta').count(),2,'separate days keep separate provenance labels');
   // A historical metric without a weight must leave the two actual weight points visible.
   const trend=el('ep-body-trend');
   await trend.waitFor({state:'visible'});
