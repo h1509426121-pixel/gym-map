@@ -32,7 +32,7 @@
 :root,:root[data-theme="light"],:root[data-theme="dark"],:root[data-theme="system"]{--ink:var(--text-primary);--app-bg:var(--bg-canvas);--surface:var(--bg-surface-1);--soft:var(--bg-surface-2);--muted:var(--text-secondary);--line:var(--border-strong);--accent:var(--accent-link);--accent-hover:var(--accent-primary-active);--tint:var(--accent-soft);--danger:var(--color-danger)}
 :root{--field-surface:var(--bg-surface-2);--field-line:var(--border-subtle)}
 /* Body map neutrals: untracked anatomy stays readable without competing with the state colours. */
-:root{--ep-body-fill:color-mix(in srgb,var(--text-tertiary) 20%,var(--surface));--ep-body-stroke:var(--border-strong)}
+:root{--ep-body-fill:color-mix(in srgb,var(--text-tertiary) 26%,var(--surface));--ep-body-stroke:color-mix(in srgb,var(--text-tertiary) 55%,var(--border-strong))}
 /* Settings row icon tiles: one shared palette instead of per-page literals. */
 :root{--ep-tone-blue:#007aff;--ep-tone-green:#34c759;--ep-tone-orange:#ff9500;--ep-tone-red:#ff3b30;--ep-tone-indigo:#5856d6;--ep-tone-gray:#8e8e93}
 
@@ -245,7 +245,7 @@ button { display: inline-block; width: auto; }
 .easy-recovery-hit { fill: transparent; stroke: transparent; stroke-width: 14px; pointer-events: all; vector-effect: non-scaling-stroke; }
 .easy-recovery-muscle[data-state="rest"] path { fill: color-mix(in srgb, var(--color-danger) 62%, var(--surface)); }
 .easy-recovery-muscle[data-state="recovering"] path { fill: color-mix(in srgb, var(--color-warning) 48%, var(--surface)); }
-.easy-recovery-muscle[data-state="ready"] path { fill: color-mix(in srgb, var(--color-success) 37%, var(--surface)); }
+.easy-recovery-muscle[data-state="ready"] path { fill: color-mix(in srgb, var(--color-success) 42%, var(--surface)); }
 /* Selection is a quiet contour: it never repaints or hides the recovery colour underneath. */
 .easy-recovery-muscle[data-selected="true"] path,
 .easy-recovery-muscle:focus-visible path {
@@ -307,6 +307,20 @@ button { display: inline-block; width: auto; }
 .easy-app-settings[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 0; padding: max(8px, env(safe-area-inset-top, 0px)) 12px max(12px, env(safe-area-inset-bottom, 0px)); }
 .easy-app-settings .journal-picker-head { display: flex; align-items: center; gap: 6px; min-height: 48px; padding: 4px 2px 8px; border: 0; border-bottom: 1px solid var(--border-subtle); background: var(--bg-canvas); }
 .easy-app-settings .journal-picker-head h2 { margin: 0; }
+/* On a phone the settings sheet is the page: it fills the viewport, so the title sits under the
+   status bar and the list ends at the bottom inset instead of floating in a centred card. */
+@media (max-width: 480px) {
+  .easy-app-settings[open] { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; }
+}
+@supports not (height: 100dvh) {
+  .easy-app-settings[open] { height: 100vh; max-height: 100vh; }
+}
+/* The back chevron keeps its place on the settings home, so the title never shifts sideways
+   between the home page and a secondary page. */
+#easy-settings-back.is-reserved { visibility: hidden; pointer-events: none; }
+/* A focused field shows the app's own ring, never the browser's default outline. */
+.ep-form input:focus, .ep-form textarea:focus, .ep-form select:focus,
+.easy-settings-scroll input:focus, .easy-settings-scroll textarea:focus, .easy-settings-scroll select:focus { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 .easy-settings-scroll { min-height: 0; min-width: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scroll-padding-block: 12px; padding: 12px 2px 20px; }
 
 /* ---------- 9b. Interaction targets and residual typography ----------
