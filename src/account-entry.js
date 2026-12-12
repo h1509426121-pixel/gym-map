@@ -98,7 +98,8 @@ function mountAccountModeSwitch(host,gate){
   const list=el('div',{className:'ep-list'});
   const row=el('button',{type:'button',className:'ep-row'},gate?'停用账户功能':'启用账户功能');
   row.id='easy-account-mode-toggle';row.dataset.accountMode=gate?'off':'on';
-  row.insertAdjacentHTML('beforeend','<span class="ep-row-chevron">'+((window.EasyIcons?.markup('chevron-right','detail'))??'')+'</span>');
+  // The row must not read as "deactivate my account": the switch only changes this device.
+  row.insertAdjacentHTML('beforeend','<span class="ep-row-value">仅这台设备</span><span class="ep-row-chevron">'+((window.EasyIcons?.markup('chevron-right','detail'))??'')+'</span>');
   const status=el('p',{className:'ep-account-status journal-history-meta'});status.setAttribute('role','status');status.hidden=true;
   list.append(row);card.append(list,status);host.append(card);
   // 已登录时这一行不出现：它只是把账户功能关掉，并不会退出账户会话，留在这里会让人

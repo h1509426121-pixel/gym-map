@@ -29,11 +29,17 @@
 #ep-body-metrics { display: flex; flex-direction: column; gap: 12px; }
 .ep-data-batch { min-width: 0; }
 .ep-data-batch + .ep-data-batch { padding-top: 12px; border-top: 1px solid var(--ep-list-line); }
-/* Time and source belong to the whole batch, so they wrap on their own line instead of under every value. */
-.ep-data-batch-meta { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-bottom: 6px; overflow-wrap: anywhere; }
+/* Time and source belong to the whole batch, so they wrap on their own line instead of under every value.
+ * A recorded time breaks at its own spaces, never inside 00:30 or UTC+08:00: a mid-token break is what
+ * reads as garbled text on a narrow screen. overflow-wrap stays as the last resort for an over-long token. */
+.ep-data-batch-meta { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-bottom: 6px; word-break: keep-all; overflow-wrap: anywhere; }
 .ep-data-batch-meta > span { min-width: 0; }
 .ep-data-batch-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px; }
-@media (max-width: 380px) { .ep-data-batch-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Narrow screens: the source gets its own line, so a long recorded time never crowds it. */
+@media (max-width: 380px) {
+  .ep-data-batch-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ep-data-batch-meta { flex-direction: column; gap: 0; }
+}
 #ep-body-health-metrics { border-top: 1px solid var(--ep-list-line); margin-top: 8px; padding-top: 10px; gap: 8px; }
 #ep-body-health-metrics[hidden] { display: none; }
 #journal-data-panel #journal-week-report,

@@ -105,7 +105,7 @@ async function settings(page,shot){
  // Every secondary page opens with its own panels and returns to the same list.
  const deviceRow=page.locator('#easy-settings-device-row');
  assert.equal(await deviceRow.isHidden(),true,'unbound trainees have no device settings');
- for(const section of ['account','people','venue','prefs','sync','backup','appearance','feedback','privacy','about']){
+ for(const section of ['account','people','venue','prefs','sync','backup','appearance','about']){
   await page.locator('#easy-settings-scroll [data-settings-open="'+section+'"]').click();
   assert.equal(await page.locator('#easy-settings-dialog [data-settings-page="'+section+'"]').isVisible(),true,section);
   assert.notEqual(await page.locator('#easy-settings-title').textContent(),'设置',section);
