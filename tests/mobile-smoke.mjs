@@ -415,6 +415,15 @@ try{
  assert.match(await el('journal-active-count').textContent(),/^(?:已记录 2 组|2\/\d+ 组)$/);
  assert.match(await el('journal-entry-heading').textContent(),/卧推/);
  assert.equal(await page.locator('#journal-profile button[data-profile-id="fixture-a"]').getAttribute('aria-pressed'),'true');
+ // Undo belongs to the movement on screen: it names that movement and set, and it never reaches another movement.
+ const undoState=()=>page.evaluate(()=>{const today=window.GymPlans.localDate(),d=JSON.parse(localStorage.getItem('gym-map-training-v1')),c=JSON.parse(localStorage.getItem('easy-pro-convenience-v1')||'{}');return JSON.stringify({version:document.querySelector('meta[name="easy-pro-version"]').content,undo:c[JSON.stringify(['undo','fixture-a',today])]??null,sets:d.sets.map(s=>[s.id.slice(-6),s.profileId,s.movementId,s.day,s.updatedAt.slice(-6)])});});
+ assert.equal(await el('journal-undo').textContent(),'撤销「平板杠铃卧推」第 2 组',await undoState());
+ await leaveEntry(page);
+ await el('journal-open-picker').click();await el('journal-movement-search').fill('高位下拉');await page.locator('#journal-picker-list button[data-movement-id]').first().click();
+ assert.equal(await el('journal-undo').isVisible(),false,'undo must not target another movement');
+ await leaveEntry(page);
+ await el('journal-open-picker').click();await el('journal-movement-search').fill('平板杠铃卧推');await page.locator('#journal-picker-list button[data-movement-id]').first().click();
+ assert.equal(await el('journal-undo').textContent(),'撤销「平板杠铃卧推」第 2 组');
  // Individual undo is reversible via the local 30-day trash.
  await el('journal-undo').waitFor({state:'visible'});await el('journal-undo').click();
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sets.length===1);
@@ -462,6 +471,78 @@ try{
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).bodyStats.some(x=>x.day==='2026-12-08'&&x.weight===71));
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('gym-map-training-v1'))._localTrash.length),0);
  await el('easy-close-settings').click();
+ // The remaining checks run on the current release; the simulated rollout above must not reload the page again.
+ await page.unroute('**/version.json?*');await page.unroute('**/index.html?_ep=*');await page.unroute(`**/?epv=${nextVersion}`);
+ // Editing a saved set reuses the creation rules: an emptied required value is refused and the record stays intact.
+ await el('journal-open-picker').click();await el('journal-movement-search').fill('哑铃锤式弯举');await page.locator('#journal-picker-list button[data-movement-id]').first().click();
+ await el('journal-weight').fill('10');await el('journal-reps').fill('12');await el('journal-save-set').click();
+ await page.waitForFunction(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sets.some(s=>s.movementId==='preset:hammer-curl'));
+ const editId=await page.evaluate(()=>JSON.parse(localStorage.getItem('gym-map-training-v1')).sets.find(s=>s.movementId==='preset:hammer-curl').id);
+ await page.locator('#journal-completed [data-edit="'+editId+'"]').click();
+ await el('journal-reps').fill('');await el('journal-save-set').click();
+ assert.equal(await el('journal-feedback').textContent(),'请填写实际次数。');
+ await el('journal-weight').fill('');await el('journal-reps').fill('12');await el('journal-save-set').click();
+ assert.equal(await el('journal-feedback').textContent(),'请填写本组实际重量；空杆或自重请选择对应计重方式。');
+ assert.deepEqual(await page.evaluate(id=>{const s=JSON.parse(localStorage.getItem('gym-map-training-v1')).sets.find(x=>x.id===id);return [s.reps,s.weight];},editId),[12,10]);
+ await el('journal-cancel-edit').click();await leaveEntry(page);
+ // A bodyweight movement without weights shows its reps trend instead of an empty weight trend.
+ await page.evaluate(()=>{
+  const key='gym-map-training-v1',d=JSON.parse(localStorage.getItem(key)),today=window.GymPlans.localDate(),yesterday=window.GymPlans.localDate(new Date(Date.now()-86400000));
+  const row=(id,day,reps)=>({id,profileId:'fixture-a',day,movementId:'preset:core-training',movementName:'核心训练',mode:'body',weight:null,reps,equipmentId:'',perSide:false,setType:'unknown',updatedAt:id});
+  d.sets.push(row('reps-trend-old',yesterday,12),row('reps-trend-new',today,15));
+  localStorage.setItem(key,JSON.stringify(d));
+ });
+ await page.reload();await page.waitForFunction(()=>window.EasyBoot?.readyState===true);
+ await el('view-data').click();await el('journal-open-history').click();await el('journal-history-panel').waitFor({state:'visible'});
+ const repsGroup=page.locator('details[data-history-group="preset:core-training"]');
+ if(await repsGroup.getAttribute('open')===null)await repsGroup.locator(':scope > summary').click();
+ await repsGroup.locator('[data-show-trend]').click();await el('journal-trend').waitFor({state:'visible'});
+ assert.equal(await el('journal-trend-title').textContent(),'核心训练 · 次数趋势');
+ assert.match(await el('journal-trend-content').textContent(),/最近 15 次 · 仅查看记录，无可比重量依据，暂不比较进步/);
+ await el('journal-close-trend').click();await el('journal-back-data').click();
+ // The plan editor lists training movements only, and a new timed movement is planned in seconds.
+ await el('view-journal').click();await el('view-plan').click();await el('journal-plan-panel').waitFor({state:'visible'});
+ await page.locator('#plan-week-strip [data-weekday="2"]').click();
+ await el('plan-edit-day').click();await el('plan-editor').waitFor({state:'visible'});
+ const planOptions=await el('plan-edit-add-move').locator('option').evaluateAll(options=>options.map(option=>({id:option.value,name:option.textContent.trim()})));
+ const planEquipment=JSON.parse(await readFile('equipment.json','utf8')).equipment;
+ const stationIds=planEquipment.filter(item=>item.suggestedMoves?.length).map(item=>'equipment:'+item.id);
+ for(const id of stationIds)assert.equal(planOptions.some(option=>option.id===id),false,'equipment station in the plan catalogue: '+id);
+ assert.equal(new Set(planOptions.map(option=>option.name)).size,planOptions.length,'the plan catalogue has duplicate names');
+ for(const name of ['平板支撑','坐姿腿弯举','器械臀桥','哈克深蹲'])assert.equal(planOptions.some(option=>option.name===name),true,'missing plan movement: '+name);
+ // The add control resets itself after each pick, so the added row is the assertion source.
+ const addPlanMove=async(id,name)=>{
+  assert.equal(planOptions.some(option=>option.id===id),true,'plan movement not offered: '+id);
+  const trigger=page.locator('#plan-edit-add-move + .ep-select-trigger');
+  if(await trigger.count()){
+   await trigger.click();
+   const sheet=page.locator('.ep-choice-dialog[open]');await sheet.waitFor({state:'visible'});
+   await sheet.locator('.ep-choice-option').getByText(name,{exact:true}).click();
+   await sheet.waitFor({state:'hidden'});
+  }else await el('plan-edit-add-move').selectOption(id);
+  const row=el('plan-edit-moves').locator('.plan-edit-move-row').last();
+  assert.equal(await row.locator('strong').textContent(),name,'plan movement was not added: '+id);
+  return row;
+ };
+ const plankRow=await addPlanMove('preset:plank','平板支撑');
+ assert.equal(await plankRow.locator('input[data-edit-move-idx]').inputValue(),'30–45 秒');
+ assert.equal(await plankRow.locator('input[data-edit-sets-idx]').inputValue(),'3');
+ const birdDogRow=await addPlanMove('preset:bird-dog','鸟狗式');
+ assert.equal(await birdDogRow.locator('input[data-edit-move-idx]').inputValue(),'每侧 10 次');
+ const legPressRow=await addPlanMove('preset:leg-press','倒蹬');
+ assert.equal(await legPressRow.locator('input[data-edit-move-idx]').inputValue(),'12 次');
+ await el('plan-close-editor').click();await confirmQuestion(page);await el('plan-editor').waitFor({state:'hidden'});
+ // A plan without a target for a movement shows what was recorded, never an invented "1/3".
+ await page.evaluate(()=>{
+  const key='gym-map-training-v1',d=JSON.parse(localStorage.getItem(key)),weekday=window.GymPlans.weekdayNumber(window.GymPlans.localDate());
+  d.plans.push({entryType:'planDay',id:'plan:fixture-a:'+weekday,profileId:'fixture-a',weekday,dayPlan:{title:'无目标日',category:'胸',note:'',isFreeDay:false,moves:[{id:'preset:bench-press',name:'平板杠铃卧推',target:''}]},updatedAt:'plan-no-target'});
+  localStorage.setItem(key,JSON.stringify(d));
+ });
+ await page.reload();await page.waitForFunction(()=>window.EasyBoot?.readyState===true);
+ await el('journal-open-picker').click();await el('journal-movement-search').fill('平板杠铃卧推');await page.locator('#journal-picker-list button[data-movement-id]').first().click();
+ assert.equal(await el('journal-active-count').textContent(),'已记录 2 组');
+ assert.equal(await el('journal-add-one').isVisible(),false);
+ await leaveEntry(page);
  assert.deepEqual(errors,[]);
  console.log('Mobile flow passed: boot, recording, default reps, per-user records, removed timer controls, week report, body, plan, health, map, navigation and overflow.');
  // Separate no-data context for offline shell verification. External requests are never allowed.

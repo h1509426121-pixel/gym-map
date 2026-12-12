@@ -28,6 +28,7 @@ export function selectedCheck(label,focus){
   if(label.startsWith('first launch shows the standalone login page'))return has('settings');
   if(label.startsWith('recording geometry '))return has('training','layout','typography');
   if(label==='map label renderer and camera')return has('map','layout','typography');
+ if(label==='map search intent names the recorded movement')return has('map','training');
   if(label.startsWith('map details layout & picker '))return has('map','layout','icons','training');
   if(label==='mapless venue and stable custom equipment identity')return has('map','training');
   if(label==='aligned historical recording reference')return has('training','data');
