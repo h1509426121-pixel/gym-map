@@ -472,4 +472,7 @@ Easy Pro 需要：
 - 验证：`easy-recover`、`EasyRecover`、`sync-merge`、`sync-merge.property` 共 142 个用例及 `sync-stamps-parity` 9 个用例通过；构建通过。真实浏览器 8 项通过：删除身体测量 → 回收站 → 原日期/数值恢复、加回标记、条目清空；同日已有 77.7 时不覆盖待恢复的 99.9，条目保留；无外部请求/控制台错误。截图 `easy-recover-extended-390.png`。
 - 数据页的二级页面返回来源已修正：从「数据」进入全部历史、详细图表或身体围度时携带 `from=data`，页面提供「‹ 数据」并返回 `/data`；详细统计里的历史和身体围度继续保留该来源。从统计页/旧入口进入时仍返回 `/stats`，不改变原契约。
 - 验证：`App.back-button` 4 个用例（新增来源往返）及既有导航/历史/测量 17 个相关用例通过；`VITE_DEMO=1 vite build` 通过。真实 Chromium 390×844 验证数据 → 历史 / 详细图表 / 身体围度 → 数据、旧历史入口 → 统计，共 7 项通过，无外部请求与控制台错误。
+- 本轮服务端回归：`api/` 使用 `node --test --test-concurrency=1 test/*.test.js`，1132 项中 1125 通过、0 失败、7 跳过（root 下无法验证只读目录等既有环境跳过），耗时约 454 秒；`sync-stamps-parity` 9 项通过。
+- 独立预览：私有部署 `Easy Pro 第四代预览`（site `37pc3ugohpsroe186tb`，deployment `dep_6b1d73d8e70ca0afec4a0423`）已成功上线，地址 `https://37pc3ugohpsroe186tb.traesite.cn`，访问需站点账号，未绕过。它是 `VITE_DEMO=1` 隔离演示，不是 stable main / gh-pages 发布，也不代表真实账户、小米设备或 Android 已验收。可下载静态包 `dist/easy-pro-gen4-preview-1c4c4655.zip`（约 10.5 MB，SHA-256 `c8069a85e4de96b529dc7bc7d39eec22896785bf120fdc7af8d4a58fdc55838c`），解压后需用静态 HTTP 服务打开。部署卡片工具在当前会话未注册，未能显示卡片。
+- 远端状态：本地分支 `dev/gen4-continue-20261213` 已提交至 `1c4c4655`；直接 `git push` 因没有 GitHub 凭据失败，远端同名分支目前只确认到自动检查点 `3e962945`。需要所有者恢复 GitHub 授权后推送 `8ca3da0a`、`6787a63b`、`f4c69956`、`1c4c4655` 等后续提交；未触碰 main / gh-pages。
 - 尚未完成：Supabase 账户/同步与真实小米设备授权；旧 APK 同 origin/签名覆盖升级和 OPPO 真机验收；计划/动作库/历史/身体数据/设置页的进一步统一；完整全量回归最终汇总（单 worker 运行中，结果另记）。未发布到 main / gh-pages。
