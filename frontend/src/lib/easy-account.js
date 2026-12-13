@@ -10,12 +10,16 @@
 import { createAccountClient, loginMessage } from './easy-account-auth.js'
 import { pullAllItems, migrateAccountRows } from './easy-account-items.js'
 import { readAccountHealth, applyAccountHealth, healthReadArgs } from './easy-account-health.js'
-import { probeDocumentSync, pullDocument, pushDocument, mergeDocuments } from './easy-account-doc.js'
+import { createDocSync } from './easy-account-sync.js'
 import { activeOwner, setActiveOwner, loadAccountState, saveAccountState, dropAccountState, stashLocalState, takeLocalState, dropLocalState } from './easy-account-scope.js'
 import { applyMigratedState } from './easy-migrate-import.js'
 import { announceIdentityChange, watchIdentityChanges, freezeWrites } from './easy-account-tabs.js'
-import { replaceDocument, switchDocument } from './easy-doc-replace.js'
+import { switchDocument } from './easy-doc-replace.js'
 import { noteLocalDoc } from './easy-local-profiles.js'
+
+// 账户历史（现有账户表）的读取游标：登录时只拉上次之后的新记录，没有新记录就不重读整份。
+const itemsCursorKey = owner => `easy_account_items_cursor_v1:${owner}`
+const SAVE_FAILED = 'SAVE_FAILED'
 
 /**
  * @param {{store: object, storage?: Storage, client?: object, now?: () => number,
@@ -23,7 +27,7 @@ import { noteLocalDoc } from './easy-local-profiles.js'
  *   store 是 zustand 的 useStore（用到 getState().S / getState().update / subscribe）；
  *   freshState / restartedState 由调用方从 store 传入，这个模块自己不依赖 store。
  */
-export function createEasyAccount({ store, storage = globalThis.localStorage, client = createAccountClient({ storage }), now = () => Date.now(), freshState, restartedState } = {}) {
+export function createEasyAccount({ store, storage = globalThis.localStorage, client = createAccountClient({ storage }), now = () => Date.now(), freshState, restartedState, syncOptions = {} } = {}) {
   if (!store || typeof store.getState !== 'function') throw new Error('store-required')
   if (typeof freshState !== 'function' || typeof restartedState !== 'function') throw new Error('state-factories-required')
   let account = null          // 服务端确认过的账户身份
@@ -33,9 +37,23 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
   let lastHealth = null
   let lastError = null
   let saveTimer = null
+  let saveFailed = false
+  let sync = null             // 云同步闭环（lib/easy-account-sync.js）
 
   const state = () => store.getState().S
-  const persistAccount = () => { if (account) saveAccountState(storage, account.user_id, state()) }
+  // 存不下就如实返回 false：调用方据此拒绝「会丢数据」的动作（退出登录、换身份）。
+  const persistAccount = () => {
+    if (!account) return true
+    const ok = saveAccountState(storage, account.user_id, state())
+    saveFailed = !ok
+    return ok
+  }
+  const startSync = () => {
+    sync?.stop()
+    sync = createDocSync({ store, rpc: client.rpc, ownerId: account.user_id, now, ...syncOptions })
+    sync.start()
+  }
+  const stopSync = () => { sync?.stop(); sync = null }
 
   // 其它标签页切换身份时，这个标签页不能把新身份的文档合并进来：先封住自己的写入，再重新加载
   // （原因与顺序见 easy-account-tabs.js）。只在真正的浏览器存储上监听，测试注入的存储不碰全局。
@@ -45,9 +63,7 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
     watchIdentityChanges(window, { freeze: freezeWrites, reload: () => window.location.reload() })
   }
 
-  // 整份换掉工作副本（lib/easy-doc-replace.js）：被拿掉的记录会进回收站，所以换完把回收站
-  // 与冲突版本恢复成目标副本自己的内容。
-  const replaceState = next => replaceDocument(store, next)
+  // 整份换掉工作副本由 lib/easy-doc-replace.js 负责（身份切换用 switchDocument，同步合并用 replaceDocument）。
 
   if (typeof store.subscribe === 'function') {
     store.subscribe(() => {
@@ -57,10 +73,19 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
     })
   }
 
-  async function importHistory() {
+  async function importHistory({ force = false } = {}) {
     if (!account) throw new Error('请先登录')
-    const { rows } = await pullAllItems(client.rpc, account.user_id)
-    const migrated = migrateAccountRows(rows, { profileId: account.legacy_profile_id, now: now() })
+    const owner = account.user_id
+    let cursor = 0
+    try { cursor = Number(storage.getItem(itemsCursorKey(owner))) || 0 } catch { cursor = 0 }
+    // 上次读过之后云端没有新记录：不重读整份（几年的记录每次登录都重拉一遍没有必要）。
+    let pulled = await pullAllItems(client.rpc, owner, { since: cursor })
+    if (!force && cursor > 0 && pulled.rows.length === 0) {
+      lastImport = { ok: true, unchanged: true, at: now() }
+      return lastImport
+    }
+    if (cursor > 0) pulled = await pullAllItems(client.rpc, owner)
+    const migrated = migrateAccountRows(pulled.rows, { profileId: account.legacy_profile_id, now: now() })
     if (!migrated.state) {
       lastImport = { ok: false, reason: migrated.report.reason, counts: migrated.counts }
       return lastImport
@@ -68,6 +93,7 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
     let applied = null
     store.getState().update(S => { applied = applyMigratedState(S, migrated.state, { now: now() }); Object.assign(S, applied.patch) }, false)
     persistAccount()
+    try { storage.setItem(itemsCursorKey(owner), String(pulled.serverSeq)) } catch { /* 存不下游标：下次登录重读整份，不会丢数据 */ }
     lastImport = { ok: true, counts: migrated.counts, report: migrated.report, added: applied.added, skipped: applied.skipped, at: now() }
     return lastImport
   }
@@ -83,32 +109,33 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
     return lastHealth
   }
 
+  /** 立刻同步一次。返回 { available, rev, pulled, pushed, conflict, offline, error }。 */
   async function syncDocument() {
     if (!account) throw new Error('请先登录')
-    if (docSync === 'unknown') docSync = (await probeDocumentSync(client.rpc)) ? 'ready' : 'unavailable'
-    if (docSync !== 'ready') return { available: false }
-    // 推的时候云端已经变了：再拉一次、按同一套规则合并、再推；连续三次都撞上就如实报告冲突。
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const remote = await pullDocument(client.rpc, account.user_id)
-      if (remote.state) replaceState(mergeDocuments(state(), remote.state))
-      const pushed = await pushDocument(client.rpc, account.user_id, { baseRev: remote.rev, state: state() })
-      if (pushed.ok) { docRev = pushed.rev; persistAccount(); return { available: true, rev: docRev } }
-    }
-    return { available: true, conflict: true }
+    if (!sync) startSync()
+    const out = await sync.syncNow()
+    const s = sync.status()
+    docSync = s.available === false ? 'unavailable' : s.available === true ? 'ready' : 'unknown'
+    docRev = s.rev
+    return out
   }
 
   function activate(acc) {
     const hadOwner = activeOwner(storage)
+    // 换身份前把当前账户的副本存好；存不下就拒绝切换（否则这份账户数据会被下一份文档盖掉）。
+    if (account && !persistAccount()) throw Object.assign(new Error('这台设备的存储空间不够，当前账户的副本没能存下来。为避免丢失数据，先不切换身份。'), { code: SAVE_FAILED })
     if (!hadOwner) stashLocalState(storage, state())
     account = acc
     setActiveOwner(storage, acc.user_id)
     announceIdentityChange(storage)
     switchDocument(store, loadAccountState(storage, acc.user_id) || freshState(), storage)
     docSync = 'unknown'; docRev = null; lastImport = null; lastHealth = null
+    startSync()
   }
 
   /** 回到本机模式：有本机副本就原样放回去，没有就开一份干净的本机副本（账户数据不会留在里面）。 */
   function backToLocal() {
+    stopSync()
     const local = takeLocalState(storage)
     setActiveOwner(storage, null)
     dropLocalState(storage)
@@ -127,7 +154,7 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
   }
 
   return Object.freeze({
-    status: () => ({ signedIn: !!account, account, docSync, docRev, lastImport, lastHealth, lastError, owner: activeOwner(storage) }),
+    status: () => ({ signedIn: !!account, account, docSync, docRev, lastImport, lastHealth, lastError, saveFailed, sync: sync ? sync.status() : null, owner: activeOwner(storage) }),
     importHistory: guard(importHistory),
     syncHealth: guard(syncHealth),
     syncDocument: guard(syncDocument),
@@ -140,6 +167,7 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
         const acc = await client.restore()
         if (!acc) { backToLocal(); return null }
         account = acc
+        startSync()
         return acc
       } catch (e) { lastError = loginMessage(e); return null }
     },
@@ -161,7 +189,8 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
      * （共享设备、转让手机前用）：这台设备上还没同步到云端的数据会一起消失，调用方必须先说清楚。
      */
     logout: guard(async ({ forget = false } = {}) => {
-      if (account) persistAccount()
+      // 退出前必须把账户副本存下来；存不下就拒绝退出（`forget` 是用户明确放弃这份本机副本的出口）。
+      if (account && !forget && !persistAccount()) throw Object.assign(new Error('这台设备的存储空间不够，账户副本没能存下来。为避免丢失数据，先不退出登录。'), { code: SAVE_FAILED })
       await client.logout()
       if (forget && account) dropAccountState(storage, account.user_id)
       backToLocal()

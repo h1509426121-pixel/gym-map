@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getEasyAccount } from '../lib/easy-account-singleton.js'
 import { loginMessage } from '../lib/easy-account-auth.js'
+import { syncStatusText } from '../lib/easy-account-sync.js'
 import { useStore } from '../store/useStore.js'
 import { DEMO } from '../lib/demo.js'
 import { confirmSheet } from '../sheets.jsx'
@@ -36,6 +37,7 @@ function groupReasons(list) {
 function importText(r) {
   if (!r) return ''
   if (!r.ok) return (REASON[r.reason] || '没有导入。') + (r.error ? ` ${r.error}` : '')
+  if (r.unchanged) return '云端没有新的记录，这台设备上的账户历史已经是最新。'
   const c = r.counts || {}
   const a = r.added || {}
   const s = r.skipped || {}
@@ -79,14 +81,18 @@ export default function EasyAccount() {
   const [showChange, setShowChange] = useState(false)
   const [busy, setBusy] = useState('')
   const [msg, setMsg] = useState(null)
+  const [saveBlocked, setSaveBlocked] = useState(false)
 
   const refresh = () => setSt(account.status())
   useEffect(() => { refresh() }, [])
 
   const run = async (name, fn) => {
     setBusy(name); setMsg(null)
-    try { await fn() } catch (e) { setMsg({ tone: 'error', text: loginMessage(e) }) }
-    finally { setBusy(''); refresh() }
+    try { await fn() } catch (e) {
+      setMsg({ tone: 'error', text: loginMessage(e) })
+      // 存储写满时退出被拒绝（否则账户副本会丢）：给出「仍要退出」的明确出口。
+      setSaveBlocked(e?.code === 'SAVE_FAILED')
+    } finally { setBusy(''); refresh() }
   }
 
   const submit = e => {
@@ -153,11 +159,18 @@ export default function EasyAccount() {
               <button type="button" className="ep-btn" onClick={() => run('import', async () => { setMsg({ tone: 'ok', text: importText(await account.importHistory()) }) })} disabled={!!busy}>
                 {busy === 'import' ? '读取中…' : '重新读取账户历史'}
               </button>
-              <button type="button" className="ep-btn" onClick={() => run('logout', async () => { await account.logout(); setMsg({ tone: 'ok', text: '已退出登录，回到本机模式。' }) })} disabled={!!busy}>
+              <button type="button" className="ep-btn" onClick={() => run('logout', async () => { await account.logout(); setSaveBlocked(false); setMsg({ tone: 'ok', text: '已退出登录，回到本机模式。' }) })} disabled={!!busy}>
                 退出登录
               </button>
             </div>
             <p className="ep-note">退出后，这个账户在这台设备上的副本会留着，下次登录同一账户直接接着用。</p>
+            {saveBlocked && (
+              <div className="ep-row-actions">
+                <button type="button" className="ep-btn" onClick={() => run('logout', async () => { await account.logout({ forget: true }); setSaveBlocked(false); setMsg({ tone: 'ok', text: '已退出登录，这台设备上的账户副本已放弃。' }) })} disabled={!!busy}>
+                  仍要退出（放弃这台设备上没存下的账户副本）
+                </button>
+              </div>
+            )}
           </section>
 
           <section className="ep-card" aria-label="设备健康数据">
@@ -172,17 +185,11 @@ export default function EasyAccount() {
 
           <section className="ep-card" aria-label="云同步">
             <h2 className="ep-card-title">云同步</h2>
-            <p className="ep-note">
-              {st.docSync === 'ready'
-                ? '这台设备的新数据会与云端同步。'
-                : st.docSync === 'unavailable'
-                  ? '服务器还没有部署文档同步：新数据先保存在这台设备上，账户历史已经可以读取。'
-                  : '还没有检测服务器是否支持云同步。'}
-            </p>
+            <p className="ep-note">{syncStatusText(st.sync, st.docSync).text}</p>
             <div className="ep-row-actions">
               <button type="button" className="ep-btn" onClick={() => run('sync', async () => {
                 const r = await account.syncDocument()
-                setMsg({ tone: 'ok', text: !r.available ? '服务器还没有部署文档同步，新数据先保存在这台设备上。' : r.conflict ? '云端一直在被另一台设备修改，这次没有同步成功，稍后再试。' : `已与云端同步（修订 ${r.rev}）。` })
+                setMsg({ tone: r.conflict || r.error || r.offline ? 'error' : 'ok', text: !r.available ? '服务器还没有部署文档同步，新数据先保存在这台设备上。' : r.conflict ? '云端一直在被另一台设备修改，这次没有同步成功，稍后自动重试。' : r.offline ? '当前离线，改动保存在这台设备，联网后自动同步。' : r.error ? `同步失败：${r.error}` : `已与云端同步（修订 ${r.rev}）。` })
               })} disabled={!!busy}>
                 {busy === 'sync' ? '同步中…' : '立即同步'}
               </button>

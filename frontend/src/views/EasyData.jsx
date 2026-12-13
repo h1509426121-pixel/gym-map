@@ -8,6 +8,7 @@ import { xiaomiSummary } from '../lib/easy-xiaomi.js'
 import { healthLine } from '../lib/easy-health.js'
 import { recoverableOf } from '../lib/easy-recover.js'
 import { getEasyAccount } from '../lib/easy-account-singleton.js'
+import { syncStatusText } from '../lib/easy-account-sync.js'
 import EasySettingsLink from '../components/EasySettingsLink.jsx'
 import { exOr } from '../lib/exercises.js'
 import { exerciseNameClass, exerciseNameFor, t } from '../lib/i18n.js'
@@ -87,12 +88,9 @@ export default function EasyData() {
   const owned = status.sessions > 0
   // 云同步只有一套：统一账户的文档同步（lib/easy-account-doc.js）。上游自托管服务器的同步状态
   // 不再显示 —— Easy Pro 不携带那台服务器。
-  const syncLine = (() => {
-    if (!account.signedIn) return { text: '当前仅显示本机数据 · 登录后可读取账户历史', tone: null }
-    if (account.docSync === 'ready') return { text: account.docRev != null ? `数据已与云端同步 · 修订 ${account.docRev}` : '云同步已就绪，还没有同步过', tone: 'done' }
-    if (account.docSync === 'unavailable') return { text: '服务器尚未部署云同步：新数据先保存在这台设备', tone: 'warn' }
-    return { text: '还没有检测云同步', tone: null }
-  })()
+  const syncLine = account.signedIn
+    ? syncStatusText(account.sync, account.docSync)
+    : { text: '当前仅显示本机数据 · 登录后可读取账户历史', tone: null }
   const recoveryLine = (() => {
     const r = health.recovery
     if (!r.known) return '暂无近期训练，恢复状态会在记录后出现'

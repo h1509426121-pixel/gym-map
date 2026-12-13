@@ -20,10 +20,10 @@ export function validRow(row) {
     typeof row.deleted === 'boolean' && Number.isSafeInteger(row.seq) && row.seq > 0 && (row.deleted || isMap(row.payload))
 }
 
-/** 分页读完账户里的每一条记录（含墓碑）。服务端每页最多 100 条。 */
-export async function pullAllItems(rpc, ownerId, { pageSize = 100, maxPages = 50 } = {}) {
+/** 分页读完账户里的每一条记录（含墓碑）。服务端每页最多 100 条；`since` 之后没有新记录就只读到空。 */
+export async function pullAllItems(rpc, ownerId, { pageSize = 100, maxPages = 50, since: from = 0 } = {}) {
   const rows = []
-  let since = 0
+  let since = Number.isSafeInteger(from) && from > 0 ? from : 0
   for (let page = 0; page < maxPages; page++) {
     const r = await rpc('easy_v2_pull', { p_since: since, p_limit: pageSize })
     if (!isMap(r) || String(r.owner_id) !== String(ownerId) || !Array.isArray(r.items) || !Number.isSafeInteger(r.server_seq) ||

@@ -96,13 +96,14 @@ describe('统一账户的门面', () => {
     expect(client.calls.some(c => c[0] === 'easy_v2_doc_push')).toBe(false)
   })
 
-  it('云同步可用时：先拉、合并、再推，并记下修订', async () => {
+  it('云同步可用时：登录后自动同步，先拉、合并、再推，并记下修订', async () => {
     const { account, client } = make({ rows: [profileRow('p1', 1)], doc: { rev: 7, state: { ...freshState(), workouts: [{ id: 'remote-1', entries: [] }] } } })
     await account.login('13800138000', 'secret123')
     const r = await account.syncDocument()
-    expect(r).toEqual({ available: true, rev: 8 })
+    expect(r).toMatchObject({ available: true, rev: 8 })
     expect(client.calls.some(c => c[0] === 'easy_v2_doc_push' && c[1].p_base_rev === 7)).toBe(true)
     expect(account.status().docRev).toBe(8)
+    expect(account.status().sync.status).toBe('synced')
   })
 
   it('设备健康数据：没绑定就如实说没有，绑定就把读数落进状态', async () => {
