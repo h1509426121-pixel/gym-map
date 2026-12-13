@@ -51,19 +51,17 @@ export function syncStatusText(sync, docSync) {
 }
 
 /**
- * 云同步的四句话状态：已同步 / 同步中 / 失败待重试 / 尚未连接。
- * 界面上只给这一种明确状态（账户页首屏、设置首页那一行）；要说清楚原因时再用 syncStatusText。
+ * 云同步只有三种结果：已同步 / 正在同步 / 暂时未同步。
+ * 界面上只给这一种状态（账户页首屏、设置首页那一行、数据与同步页）；原因与细节在同步详情里
+ * （describe / syncStatusText），正常状态下用户不需要理解后台是怎么实现的。
  */
 export function syncStateLabel(sync, docSync) {
-  if (docSync === 'unavailable' || !sync) return '尚未连接'
+  if (docSync === 'unavailable' || !sync) return '暂时未同步'
   switch (sync.status) {
     case 'synced': return '已同步'
     case 'syncing':
-    case 'pending': return '同步中'
-    case 'offline':
-    case 'conflict':
-    case 'error': return '失败待重试'
-    default: return '尚未连接'
+    case 'pending': return '正在同步'
+    default: return '暂时未同步'
   }
 }
 

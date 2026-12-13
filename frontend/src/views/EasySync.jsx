@@ -1,18 +1,21 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { getEasyAccount } from '../lib/easy-account-singleton.js'
 import { historyStatus, useEasyAccountStatus } from '../lib/easy-account-status.js'
+import { syncStateLabel } from '../lib/easy-account-sync.js'
+import { itemsCursorKey } from '../lib/easy-account.js'
 import { recoverableOf } from '../lib/easy-recover.js'
 import SpNav from '../components/SpNav.jsx'
 import { Section, Row, Button } from '../components/ui.jsx'
+import Icon from '../components/Icon.jsx'
 
-// 数据与同步 —— 设置首页「数据与同步」入口的二级页（产品指令 §14）。
+// 数据与同步 —— 账户页「同步详情」与设置首页「数据与同步」入口的二级页。
 //
-// 只让用户看懂三件事：数据保存在哪里、是否已经同步、要不要用户处理。
-// 状态只有七种：已同步 / 正在同步 / 等待联网 / 同步失败 / 尚未登录 / 云同步暂不可用 / 有冲突待处理。
-// 云同步不可用时不摆「立即同步」按钮；可重试的失败保留重试；不显示修订编号这类技术表达。
-// 备份、导入、回收站与冲突统一放在「数据管理」里，不在别的页面再开一套。
+// 正常状态下只给一个结果：已同步 / 正在同步 / 暂时未同步（syncStateLabel），外加一句原因。
+// 立即同步、手动读取旧记录、读取游标、服务器修订版本这些技术操作收在「诊断」里，默认收起：
+// 它们有存在的必要，但不应该出现在正常使用界面里。
+// 备份、导入、回收站与冲突各一个入口，不在别的页面再开一套；旧数据导入只在「备份与恢复」里。
 
 /** 同步状态 → 一句说明。只说事实，不掩盖服务端没部署、没读到、同步失败这些真实情况。 */
 function describe(st, conflicts) {
@@ -31,15 +34,17 @@ function describe(st, conflicts) {
   }
 }
 
-const STATE_OF = { synced: '已同步', syncing: '正在同步', pending: '正在同步', offline: '等待联网', conflict: '同步失败', error: '同步失败' }
-
 export default function EasySync() {
   const nav = useNavigate()
+  // 从账户页的「同步详情」进来时，返回键回到账户；其它情况回到设置。
+  const from = useLocation().state?.from
+  const fromAccount = from === '/account'
   const S = useStore(s => s.S)
   const st = useEasyAccountStatus()
   const account = getEasyAccount()
   const [busy, setBusy] = useState('')
   const [msg, setMsg] = useState(null)
+  const [diagOpen, setDiagOpen] = useState(false)
   const workouts = (S.workouts || []).length
   const history = historyStatus(st, { workouts })
   const pending = recoverableOf(S)
@@ -47,11 +52,12 @@ export default function EasySync() {
   const total = pending.trash.length + conflicts
 
   const available = st.signedIn && st.docSync !== 'unavailable' && !!st.sync
-  const state = !st.signedIn ? '尚未登录'
-    : st.docSync === 'unavailable' || !st.sync ? '云同步暂不可用'
-      : conflicts > 0 ? '有冲突待处理'
-        : STATE_OF[st.sync.status] || '云同步暂不可用'
+  const state = syncStateLabel(st.sync, st.docSync)
   const failed = available && (st.sync.status === 'error' || st.sync.status === 'conflict')
+  // 诊断里的两个只读数字：服务器修订版本、账户历史的读取游标（没有就是还没有）。
+  const rev = st.sync?.rev ?? st.docRev ?? null
+  let cursor = 0
+  try { cursor = Number(localStorage.getItem(itemsCursorKey(st.account?.user_id))) || 0 } catch { /* 存储不可用：按还没读过显示 */ }
 
   const run = async (name, fn) => {
     setBusy(name); setMsg(null)
@@ -68,41 +74,59 @@ export default function EasySync() {
 
   return (
     <div className="narrow">
-      <SpNav title="数据与同步" backLabel="设置" backTo="/settings" />
+      <SpNav title="数据与同步" backLabel={fromAccount ? '账户' : '设置'} backTo={fromAccount ? undefined : '/settings'} onBack={fromAccount ? () => nav(-1) : undefined} />
 
       {msg && <p className={msg.tone === 'error' ? 'small err' : 'small dim'} role="status" style={{ marginBottom: 12 }}>{msg.text}</p>}
 
       <Section footer={describe(st, conflicts)}>
         <Row icon="reset" iconTint="var(--acc)" title="同步状态"
-          value={<span className="tag" data-tone={state === '已同步' ? 'done' : state === '同步失败' || state === '有冲突待处理' || state === '云同步暂不可用' ? 'warn' : undefined}>{state}</span>} />
-        {st.signedIn && (
-          <Row icon="clock" iconTint="var(--indigo)" title="账户历史" subtitle={`${history.title} · ${history.detail}`}
-            value={history.tone ? <span className="tag" data-tone={history.tone}>{history.tone === 'warn' ? '需处理' : '已读到'}</span> : null} />
-        )}
+          value={<span className="tag" data-tone={state === '已同步' ? 'done' : state === '暂时未同步' ? 'warn' : undefined}>{state}</span>} />
       </Section>
 
-      {(available || history.read) && (
-        <div className="row" style={{ marginBottom: 22 }}>
-          {/* 云同步不可用时不摆「立即同步」；读取账户历史与云同步无关，读不到时照样可以重试。 */}
-          {available && (
-            <Button variant="primary" onClick={sync} disabled={!!busy || st.sync.status === 'syncing'}>
-              {busy === 'sync' ? '同步中…' : failed ? '重试同步' : '立即同步'}
-            </Button>
-          )}
-          {history.read && <Button variant="tinted" onClick={read} disabled={!!busy}>{busy === 'read' ? '读取中…' : '重新读取'}</Button>}
-        </div>
+      {/* 同步没成功时才给一个重试；平时不需要用户按任何按钮。 */}
+      {failed && (
+        <Button variant="primary" onClick={sync} disabled={!!busy || st.sync.status === 'syncing'} style={{ marginBottom: 22 }}>
+          {busy === 'sync' ? '同步中…' : '重试同步'}
+        </Button>
       )}
       {!st.signedIn && (
         <Button variant="primary" onClick={() => nav('/account', { state: { from: '/sync' } })} style={{ marginBottom: 22 }}>去登录</Button>
       )}
 
-      {/* 数据管理：备份、导入、回收站与冲突各一个入口，不在别的页面重复。 */}
+      {/* 数据管理：备份与恢复、回收站与冲突各一个入口，不在别的页面重复。 */}
       <Section title="数据管理">
         <Row icon="folder" iconTint="var(--blue)" title="备份与恢复" accessory="chevron" onClick={() => nav('/backup', { state: { from: '/sync' } })} />
-        <Row icon="download" iconTint="var(--teal)" title="导入旧版数据" accessory="chevron" onClick={() => nav('/migrate', { state: { from: '/sync' } })} />
         <Row icon="trash" iconTint="var(--orange)" title="回收站与冲突记录" value={total ? `${total} 条待处理` : '没有待处理'} accessory="chevron"
           onClick={() => nav('/recover', { state: { from: '/sync' } })} />
       </Section>
+
+      {/* 诊断：技术细节只在需要时展开。正常状态下这里什么都不用管。 */}
+      <div className={'fold' + (diagOpen ? ' open' : '')}>
+        <button type="button" className="fold-h" aria-expanded={diagOpen} onClick={() => setDiagOpen(o => !o)}>
+          <span>诊断</span><Icon name={diagOpen ? 'chevronUp' : 'chevronDown'} />
+        </button>
+        <div className="fold-b" hidden={!diagOpen}>
+          <Section>
+            <Row icon="info" iconTint="var(--grey)" title="服务器修订版本" value={rev != null ? String(rev) : '还没有'} />
+            <Row icon="clock" iconTint="var(--indigo)" title="读取游标" value={cursor > 0 ? String(cursor) : '还没有读过'} />
+            {st.signedIn && (
+              <Row icon="history" iconTint="var(--indigo)" title="账户历史" subtitle={`${history.title} · ${history.detail}`}
+                value={history.tone ? <span className="tag" data-tone={history.tone}>{history.tone === 'warn' ? '需处理' : '已读到'}</span> : null} />
+            )}
+          </Section>
+          {(available || history.read) && (
+            <div className="row" style={{ marginBottom: 22 }}>
+              {/* 云同步不可用时不摆「立即同步」；读取账户历史与云同步无关，读不到时照样可以重试。 */}
+              {available && (
+                <Button variant="tinted" onClick={sync} disabled={!!busy || st.sync.status === 'syncing'}>
+                  {busy === 'sync' ? '同步中…' : '立即同步'}
+                </Button>
+              )}
+              {history.read && <Button variant="tinted" onClick={read} disabled={!!busy}>{busy === 'read' ? '读取中…' : '重新读取'}</Button>}
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   )
 }

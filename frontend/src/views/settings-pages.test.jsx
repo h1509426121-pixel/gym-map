@@ -135,41 +135,50 @@ describe('the root', () => {
     expect(rowTitled('关于').querySelector('.lrow-v').textContent).toMatch(/^版本 \d+\.\d+\.\d+/)
   })
 
-  it('Easy Pro 的设置首页是它自己的四组入口：没有搜索框，每一行都通向一个页面', () => {
+  it('Easy Pro 的设置首页是它自己的十项入口：没有搜索框，每一行都通向一个页面', () => {
     applyEasyPolicy()
     mount()
-    // 个人资料卡（账户只有这一个入口）+ 训练 / 数据与设备 / 其他
-    expect(titles()).toEqual(['本机模式', '训练场馆', '训练偏好', '计时提醒', '设备与健康', '数据与同步', '外观', '隐私与安全', '关于'])
-    expect([...host.querySelectorAll('.sect-t')].map(h => h.textContent)).toEqual(['训练', '数据与设备', '其他'])
+    // 我的账户（卡片）+ 九行入口；备份与恢复有了自己的入口，账户只有卡片这一个入口。
+    expect(titles()).toEqual(['我的账户', '训练场馆', '训练设置', '休息提醒', '小米健康', '数据与同步', '备份与恢复', '外观', '隐私与安全', '关于与更新'])
+    expect([...host.querySelectorAll('.sect-t')].map(h => h.textContent)).toEqual([])
     expect(host.querySelector('.sp-search')).toBeNull()
     expect(host.querySelectorAll('.sp-version')).toHaveLength(0)
     // 账户只有个人资料卡一个入口：卡片与「Easy Pro 账户」那一行原来都通向 /account。
     expect(host.querySelectorAll('.sp-acct')).toHaveLength(1)
     expect([...host.querySelectorAll('.lrow-t')].map(h => h.textContent)).not.toContain('Easy Pro 账户')
+    // 登录状态只在账户页里写一次：首页不重复「已登录」。
+    expect(host.querySelector('.sp-acct .lrow-s').textContent).toBe('本机模式')
+    // 同步状态只给一个结果。
+    expect(rowTitled('数据与同步').querySelector('.lrow-v').textContent).toBe('暂时未同步')
     // 每一行都通向一个页面：独立页面带来源，设置页走 /settings/<page>。
     act(() => host.querySelector('.sp-acct').click())
     expect(mocks.navs.at(-1)).toEqual(['/account', { state: { from: '/settings' } }])
     act(() => rowTitled('训练场馆').click())
     expect(mocks.navs.at(-1)).toEqual(['/gym-map', { state: { from: '/settings' } }])
-    act(() => rowTitled('训练偏好').click())
+    act(() => rowTitled('训练设置').click())
     expect(mocks.navs.at(-1)).toEqual(['/training-prefs', { state: { from: '/settings' } }])
-    act(() => rowTitled('设备与健康').click())
+    act(() => rowTitled('小米健康').click())
     expect(mocks.navs.at(-1)).toEqual(['/xiaomi', { state: { from: '/settings' } }])
     act(() => rowTitled('数据与同步').click())
     expect(mocks.navs.at(-1)).toEqual(['/sync', { state: { from: '/settings' } }])
+    act(() => rowTitled('备份与恢复').click())
+    expect(mocks.navs.at(-1)).toEqual(['/backup', { state: { from: '/settings' } }])
     act(() => rowTitled('外观').click())
     expect(mocks.navs.at(-1)).toEqual(['/settings/look'])
-    act(() => rowTitled('计时提醒').click())
+    act(() => rowTitled('休息提醒').click())
     expect(mocks.navs.at(-1)).toEqual(['/settings/alerts'])
-    act(() => rowTitled('关于').click())
+    act(() => rowTitled('关于与更新').click())
     expect(mocks.navs.at(-1)).toEqual(['/settings/about'])
     act(() => rowTitled('隐私与安全').click())
     expect(mocks.navs.at(-1)).toEqual(['/settings/privacy'])
-    // 登录后个人资料卡写的是这个账户。
-    mocks.easyStatus = { account: { user_id: 'u1', display_name: 'Dana' } }
+    // 登录后个人资料卡写的是这个账户的名字，仍然不重复登录状态。
+    mocks.easyStatus = { account: { user_id: 'u1', display_name: 'Dana' }, sync: { status: 'synced' }, docSync: 'ready' }
     mount()
-    expect(host.querySelector('.sp-acct .lrow-t').textContent).toBe('Dana')
-    expect(host.querySelector('.sp-acct .lrow-s').textContent).toBe('已登录')
+    expect(host.querySelector('.sp-acct .lrow-t').textContent).toBe('我的账户')
+    expect(host.querySelector('.sp-acct .lrow-s').textContent).toBe('Dana')
+    expect(host.textContent).not.toContain('已登录')
+    expect(rowTitled('数据与同步').querySelector('.lrow-v').textContent).toBe('已同步')
+    mocks.easyStatus = { account: null }
     // 策略生效时 Zepp 那一页不再提供：它只能通过上游服务器配对，而策略把那个服务器关掉了。
     expect(pageVisible('zepp', { user: { id: 'u' }, offPages: ['integrations', 'zepp'] })).toBe(false)
     // 搜「zepp」仍会命中「模块」页里手表那一行（它的说明里提到 Zepp），但不会再有 Zepp 设置页。
