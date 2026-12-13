@@ -151,7 +151,7 @@ export const warmupEffortOn = S => S?.warmupEffort !== false
 // The "(RIR 2)" / "(RPE 8)" tail on a set summary, empty when nothing was logged.
 const effortTail = s => {
   const k = s.rir != null ? 'rir' : s.rpe != null ? 'rpe' : null
-  return k ? ` (${EFFORT[k].hd} ${fmtNum(s[k])})` : ''
+  return k ? ` (${t(EFFORT[k].hd)} ${fmtNum(s[k])})` : ''
 }
 
 // One-line summary of a logged set. `cfg` carries the mode when the caller has it (a routine

@@ -26,7 +26,7 @@ import { beep, vibrate } from './lib/sound.js'
 import { t, tn, dateLocale, instrFor, instrTranslated, descFor, exerciseNameFor, exerciseNameClass, getLang, useLang } from './lib/i18n.js'
 import { nameIn, said } from './lib/a11y-name.js'
 import { nav, closeThenNav, navToWorkout } from './lib/nav.js'
-import { buildStarterPlan, starterPlanDays, starterPlanOptions, AWAY_PLANS } from './lib/starter.js'
+import { buildStarterPlan, starterPlanDays, starterPlanOptions, AWAY_PLANS, STARTER_ROUTINE_NAMES } from './lib/starter.js'
 import OwnExerciseMedia from './components/OwnExerciseMedia.jsx'
 import Media, { Thumb } from './components/Media.jsx'
 import CustomMediaField from './components/CustomMediaField.jsx'
@@ -296,9 +296,12 @@ export function loadStarterPlan(planId, profile) {
     const idOf = {}
     const sameLift = (a, b) => a.ex.length === b.ex.length && a.ex.every((e, i) => e.id === b.ex[i].id)
     plan.routines.forEach(r => {
-      const have = st.routines.find(x => x.name === r.name && sameLift(x, r))
+      // 入门计划的训练日名字在建成时就写成界面语言（Easy Pro 是简体中文）。以前用英文名建过的那一份
+      // 仍然认（同一个名字、同一组动作），所以再加载一次不会多出一份。
+      const name = getLang() === 'zh' ? STARTER_ROUTINE_NAMES[r.name] || r.name : r.name
+      const have = st.routines.find(x => (x.name === name || x.name === r.name) && sameLift(x, r))
       if (have) idOf[r.id] = have.id
-      else { st.routines.push(r); idOf[r.id] = r.id }
+      else { st.routines.push({ ...r, name }); idOf[r.id] = r.id }
     })
     plan.schedule.forEach(({ day, routineId }) => { st.week[day] = [idOf[routineId]] })
   })
@@ -687,7 +690,7 @@ function ImportSummary({ parsed: initial, text, close }) {
     {/* The file rated its sets. Say so: the column is off by default, so the ratings would
         otherwise arrive invisibly and look like they had been dropped. */}
     {!isBW && (parsed.rirSets + parsed.rpeSets) > 0 && <div className="small dim" style={{ marginBottom: 10 }}>
-      {effortLine(effortOf(st), parsed.rirSets || parsed.rpeSets, parsed.rirSets ? 'RIR' : 'RPE')}
+      {effortLine(effortOf(st), parsed.rirSets || parsed.rpeSets, t(parsed.rirSets ? 'RIR' : 'RPE'))}
     </div>}
     {/* Rows the parser could not use (no date or name, nothing measured, impossible numbers)
         are left out; say how many, so a short history does not look like a lost one. */}
@@ -942,7 +945,7 @@ function HevyImportSheet({ close }) {
       {t('Hevy stores weights in kg, so they’ll be converted to {0}.', st.unit)}
     </div>}
     {wantWorkouts && (w.rirSets + w.rpeSets) > 0 && <div className="small dim" style={{ marginBottom: 10 }}>
-      {effortLine(effortOf(st), w.rirSets || w.rpeSets, w.rirSets ? 'RIR' : 'RPE')}
+      {effortLine(effortOf(st), w.rirSets || w.rpeSets, t(w.rirSets ? 'RIR' : 'RPE'))}
     </div>}
     {unmatched.length > 0 && <>
       <h4 className="sec">{t('Not in the library, so they’re added as your own exercises')}</h4>

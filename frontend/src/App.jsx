@@ -11,8 +11,8 @@ import { setWeightDecimals, isoOf } from './lib/format.js'
 import { withWatchForm } from './lib/daily-form.js'
 import { accentValue, applyAccent } from './lib/accent.js'
 import { seasonAccent } from './lib/seasonal.js'
-import { setLang, useLang, baseLang, t } from './lib/i18n.js'
-import { effectiveLang } from './lib/default-lang.js'
+import { useLang, t } from './lib/i18n.js'
+import { EASY_LANG } from './lib/easy-defaults.js'
 import { setPlayOnSilent, setVibrate, setAlarmBuzzer, setNativeBuzzer } from './lib/sound.js'
 import { setKnownBands } from './lib/bands.js'
 import { buzzAsAlarm } from './lib/rest-alert.js'
@@ -292,11 +292,8 @@ function Shell() {
     mql.addEventListener('change', onChange)
     return () => mql.removeEventListener('change', onChange)
   }, [S.theme, accent])
-  // A profile that never picked a language follows the instance default or the browser (#303) —
-  // worked out here, on this device, and never written into the synced state (lib/default-lang.js).
-  const config = useStore(s => s.config)
-  const lang = effectiveLang(S, config)
-  useEffect(() => { setLang(lang, S.enParens?.[baseLang(lang)] ?? true, S.enOnly?.[baseLang(lang)] === true) }, [lang, S.enParens, S.enOnly])
+  // Easy Pro 只有一种界面语言：简体中文。语言包在第一次绘制之前就加载好（main.jsx），档案里存的
+  // 语言、浏览器语言都不再决定显示语言；这里只把页面的 lang 属性跟着语言包走。
   // Same shape as the language: a module-level display setting, pushed when it changes (#139).
   // The profile's weight step (Settings → Weight step, lib/weight-step.js) stands in for each lift's
   // default step. Set while the shell renders, before the screens under it work out a step, and
@@ -305,7 +302,7 @@ function Shell() {
   applyProfileSteps(S)
   const ownStep = profileStep(S)
   useEffect(() => { setWeightDecimals(ownStep && stepPlaces(ownStep) >= 2 ? 2 : S.wdec) }, [S.wdec, ownStep])
-  useEffect(() => { document.documentElement.lang = lang }, [langV, lang])
+  useEffect(() => { document.documentElement.lang = EASY_LANG }, [langV])
   // Forward navigation starts at the top; going back lands where you left off.
   // The position is recorded from scroll events rather than read at route
   // change, because by then a shorter page may already have clamped it.

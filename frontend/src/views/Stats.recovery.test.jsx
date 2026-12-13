@@ -242,7 +242,7 @@ describe('Stats muscle recovery view runtime', () => {
     expectPressed(viewButton('Sets'))
     expectPeriod('Week')
 
-    await pickPeriod('30d')
+    await pickPeriod('30 days')
     await click(buttonWithText(muscleCard(), 'All'))
     await click(muscleCard().querySelector('[data-muscle="chest"]'))
     expect(buttonWithText(muscleCard(), 'Hard')).toBeTruthy()
@@ -259,7 +259,7 @@ describe('Stats muscle recovery view runtime', () => {
     expect(container.textContent).toContain('Strength shows retained muscle strength. Train again to reset it.')
 
     await click(viewButton('Sets'))
-    expectPeriod('30d')
+    expectPeriod('30 days')
     expect(buttonWithText(muscleCard(), 'Hard')).toBeTruthy()
     expect(lastMap().selected).toBe('chest')
     expect(lastMap().load.chest).toBe(7)
@@ -267,7 +267,7 @@ describe('Stats muscle recovery view runtime', () => {
 
   it('updates the rendered Fatigue map and Balance window on the real 60-second interval', async () => {
     await mountStats()
-    await pickPeriod('30d')
+    await pickPeriod('30 days')
     await click(viewButton('Fatigue'))
     await click(muscleCard().querySelector('[data-muscle="chest"]'))
 
@@ -459,7 +459,7 @@ describe('Stats estimated effort', () => {
     expect(zeroBin?.querySelector('.slegend-v').textContent).toMatch(/^6 · /)
 
     // The resolver applies on every window, not just the default 90d.
-    await click(buttonWithText(card.querySelector('.seg'), '30d'))
+    await click(buttonWithText(card.querySelector('.seg'), '30 days'))
     expect(card.textContent).toContain('2 rated · 6 estimated of 8 sets')
   })
 })

@@ -73,7 +73,7 @@ describe('Stats: body weight reads the weigh-in\'s own date', () => {
   it('counts only the weigh-ins dated inside the window, however they were stamped', () => {
     mount([...imported, { d: ago(5), w: 76.7, t: stamp }, { d: ago(0), w: 76.5, t: stamp }])
     expect(tile().querySelector('.v').textContent).toBe(deltaTile(76.5 - 76.7))
-    press('1M')
+    press('30 days')
     expect(bwChart().points.map(p => p.d)).toEqual([ago(5), ago(0)])
   })
 
@@ -84,15 +84,15 @@ describe('Stats: body weight reads the weigh-in\'s own date', () => {
     const corrected = { d: '2021-01-05', w: 90, t: Date.now() }   // edited a moment ago
     mount([corrected, { d: ago(3), w: 76.7, t: stamp }, { d: ago(0), w: 76.5, t: stamp }])
     expect(tile().querySelector('.v').textContent).toBe(deltaTile(76.5 - 76.7))
-    press('1M')
+    press('30 days')
     expect(bwChart().points.map(p => p.d)).toEqual([ago(3), ago(0)])
   })
 
   it('the ranges cut by date: a 2021-2022 import has no month and no year, and All still shows it all', () => {
     mount(imported)
-    press('1M')
+    press('30 days')
     expect(bwChart().points).toEqual([])
-    press('1Y')
+    press('365 days')
     expect(bwChart().points).toEqual([])
     press('All')
     expect(bwChart().points).toHaveLength(5)

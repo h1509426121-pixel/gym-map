@@ -53,9 +53,9 @@ describe('Stats: exercise progress date range', () => {
     expect([...card.querySelectorAll('.lrow-v')].map(v => v.textContent)).toContain('Top set')
     expect(exChart().points.map(p => p.y)).toEqual([100, 90, 70, 75, 80])
 
-    press(card, '1M')
+    press(card, '30 days')
     expect(exChart().points.map(p => p.y)).toEqual([75, 80])
-    press(card, '3M')
+    press(card, '90 days')
     expect(exChart().points.map(p => p.y)).toEqual([70, 75, 80])
     expect(card.textContent).toContain('Best: 100 kg')
   })
@@ -65,7 +65,7 @@ describe('Stats: exercise progress date range', () => {
     const card = exCard()
     pickFrom(card, 'Chart', 'Est. 1RM')
     const all = exChart().points.length
-    press(card, '1M')
+    press(card, '30 days')
     expect(all).toBe(5)
     expect(exChart().points).toHaveLength(2)
     pickFrom(card, 'Chart', 'Per set')
@@ -77,10 +77,10 @@ describe('Stats: exercise progress date range', () => {
   it('shows a hint instead of the chart when the range holds fewer than two workouts', () => {
     mount([session(400, 100), session(200, 90), session(5, 80)])
     const card = exCard()
-    press(card, '1M')
+    press(card, '30 days')
     expect(card.textContent).toContain('Fewer than two workouts in this period. Pick a longer one.')
     mocks.charts = []
-    press(card, '1Y')
+    press(card, '365 days')
     expect(card.textContent).not.toContain('Fewer than two workouts')
     expect(exChart().points.map(p => p.y)).toEqual([90, 80])
   })
@@ -88,7 +88,7 @@ describe('Stats: exercise progress date range', () => {
   it('leaves the body weight range alone', () => {
     mount([session(400, 100), session(200, 90), session(5, 80)])
     const bwCard = [...host.querySelectorAll('.card')].find(c => c.querySelector('h2')?.textContent === 'Body weight')
-    press(exCard(), '1M')
-    expect([...bwCard.querySelectorAll('.seg button.on')].map(b => b.textContent)).toEqual(['3M'])
+    press(exCard(), '30 days')
+    expect([...bwCard.querySelectorAll('.seg button.on')].map(b => b.textContent)).toEqual(['90 days'])
   })
 })

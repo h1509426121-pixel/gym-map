@@ -18,6 +18,18 @@ export { AWAY_PLANS }
 const PLANS = STARTER_PLANS
 const PPL = PLANS.ppl.routines
 
+// 入门计划的训练日名字在目录里是英文原名（api/coach/core/starter-plans.js，教练端共用）。
+// Easy Pro 的界面只有简体中文：建成用户自己的训练日时写成中文，名字存在训练日上，之后不再翻译。
+// 别的语言仍用英文原名。
+export const STARTER_ROUTINE_NAMES = {
+  'Push Day': '推日', 'Pull Day': '拉日', 'Leg Day': '腿日',
+  'Upper A': '上肢 A', 'Lower A': '下肢 A', 'Upper B': '上肢 B', 'Lower B': '下肢 B',
+  'Full Body A': '全身 A', 'Full Body B': '全身 B', 'Full Body C': '全身 C',
+  'Bodyweight A': '自重 A', 'Bodyweight B': '自重 B',
+  'Dumbbells A': '哑铃 A', 'Dumbbells B': '哑铃 B',
+  'Bands A': '弹力带 A', 'Bands B': '弹力带 B',
+}
+
 // One catalogue line as a routine entry: reps by default, seconds when the line says 'time'.
 export function starterEntry([id, sets, amount, mode]) {
   if (mode === 'time') return { ...defaultConfig(id, 'time'), id, sets, sec: amount, weight: 0 }

@@ -356,7 +356,7 @@ export default function LiveWidgetSettings () {
         checked={G.buttons.nextEx} onChange={sw('buttons', 'nextEx')} />
       <Opt id="pause" icon="pause" tint="var(--grey)" title={t('Pause')} note={notes.pause} sub={t('Pauses the whole workout, clock and all.')}
         checked={G.buttons.pause} onChange={sw('buttons', 'pause')} />
-      {effortOn && <Opt id="effort" icon="gauge" tint="var(--purple)" title={effortWord ? t('Effort ({0})', effortWord) : t('Effort')} name={t('Effort')} note={notes.effort}
+      {effortOn && <Opt id="effort" icon="gauge" tint="var(--purple)" title={effortWord ? t('Effort ({0})', t(effortWord)) : t('Effort')} name={t('Effort')} note={notes.effort}
         sub={t('How hard the last set was, until you rate this one.')} checked={G.show.effort} onChange={sw('show', 'effort')} />}
       {recordHintsOn(S) && <Opt id="record" icon="trophy" tint="var(--yellow)" title={t('Record hints')} note={notes.record}
         sub={android ? t('“2 more reps for a record”, on the Home Screen widget.') : t('“2 more reps for a record”, in the detailed look.')}

@@ -129,10 +129,10 @@ describe('the root', () => {
     expect(rowTitled('Workout').querySelector('.lrow-v').textContent).toBe('1:30 rest · Cards')
     expect(rowTitled('Timer alerts').querySelector('.lrow-v').textContent).toBe('Sound · Vibrate')
     expect(rowTitled('Plan & schedule').querySelector('.lrow-v').textContent).toMatch(/^Fixed Week · Mon/)
-    expect(rowTitled('Units & language').querySelector('.lrow-v').textContent).toBe('kg · English')
+    expect(rowTitled('Units & language').querySelector('.lrow-v').textContent).toBe('kg')
     expect(rowTitled('Equipment').querySelector('.lrow-v').textContent).toBe('Everything')
     // The About row shows Easy Pro's release version; the build id lives in 版本详情 on that page.
-    expect(rowTitled('关于').querySelector('.lrow-v').textContent).toMatch(/^v\d+\.\d+\.\d+/)
+    expect(rowTitled('关于').querySelector('.lrow-v').textContent).toMatch(/^版本 \d+\.\d+\.\d+/)
   })
 
   it('Easy Pro 的设置首页是它自己的四组入口：没有搜索框，每一行都通向一个页面', () => {

@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
-import { t, tn } from '../lib/i18n.js'
+import { t, tn, getLang } from '../lib/i18n.js'
 import { DAYS, exerciseNameText, fmtNum, todayISO, weekOrder, weekStartOf } from '../lib/format.js'
 import { confirmSheet, exportProgrammeFile } from '../sheets.jsx'
 import Icon from '../components/Icon.jsx'
@@ -14,7 +14,7 @@ import { effortOf, modeOf, isBw } from '../lib/history.js'
 import { exOr } from '../lib/exercises.js'
 import { weightIncrement } from '../lib/progression.js'
 import { REST } from '../lib/rotation.js'
-import { starterProgrammeOptions, buildStarterProgramme } from '../lib/starter.js'
+import { starterProgrammeOptions, buildStarterProgramme, STARTER_ROUTINE_NAMES } from '../lib/starter.js'
 import { exView, viewTarget, exUnitOf } from '../lib/ex-unit.js'
 import {
   programmesOf, programmeById, programmeStatus, newProgramme, saveProgramme, deleteProgramme, resizeWeeks,
@@ -30,7 +30,7 @@ const STARTER_COPY = {
 }
 
 const RPES = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10]
-const rpeText = (rpe, S) => { const r = rpeAs(rpe, effortOf(S)); return `${r.k} ${fmtNum(r.v)}` }
+const rpeText = (rpe, S) => { const r = rpeAs(rpe, effortOf(S)); return `${t(r.k)} ${fmtNum(r.v)}` }
 
 export function weekSummary(w, S) {
   const c = cleanWeek(w)
@@ -119,7 +119,7 @@ export default function Programmes() {
     const built = buildStarterProgramme(id, STARTER_COPY[id]().name)
     if (!built) return
     update(s => {
-      s.routines = [...(s.routines || []), ...built.routines]
+      s.routines = [...(s.routines || []), ...built.routines.map(r => (getLang() === 'zh' ? { ...r, name: STARTER_ROUTINE_NAMES[r.name] || r.name } : r))]
       saveProgramme(s, built.programme)
     })
     useUI.getState().toast(tn('Added with {0} new routine.', 'Added with {0} new routines.', built.routines.length))
