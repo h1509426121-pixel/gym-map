@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 're
 import { DEMO } from './lib/demo.js'
 import { useDailyWebdav } from './lib/use-daily-webdav.js'
 import { offlineBuild } from './lib/build-caps.js'
-import { hideBoot } from './lib/boot.js'
+import { handOverFromLaunchScreen } from './lib/boot.js'
 import { HashRouter, Routes, Route, Navigate, useNavigate, useLocation, useNavigationType } from 'react-router-dom'
 import { useStore } from './store/useStore.js'
 import { useUI } from './store/useUI.js'
@@ -135,6 +135,8 @@ const EasyRecoveryAbout = lazyView(() => import('./views/EasyRecoveryAbout.jsx')
 // The other two primary destinations: 训练 (today / start / plan & library) and 数据 (overview /
 // progress / body / history). Everything else they link to stays a second-level page.
 const EasyTraining = lazyView(() => import('./views/EasyTraining.jsx'))
+// 周计划站点（/plan）：和训练首页同一套 .ep-page 骨架的 Easy Pro 页面，按天设置计划。
+const EasyPlan = lazyView(() => import('./views/EasyPlan.jsx'))
 const EasyData = lazyView(() => import('./views/EasyData.jsx'))
 // 数据首页的二级页：训练分析（训练量、进步、周报、日历、力量趋势、个人最佳、肌群分布）。
 const EasyAnalysis = lazyView(() => import('./views/EasyAnalysis.jsx'))
@@ -454,8 +456,8 @@ function Shell() {
   // feature-count prompts). The tour itself stays in the code for a build that wants it; nothing
   // opens it here.
   useRoutineLinks(setupDone)
-  // The boot screen in index.html covers the start; it goes once there is something to show.
-  useEffect(() => { if (ready || authed) hideBoot() }, [ready, authed])
+  // The phone's own launch screen covers the start; it goes once there is something to show.
+  useEffect(() => { if (ready || authed) handOverFromLaunchScreen() }, [ready, authed])
   if (!ready && !authed) return (
     <div id="app">
       <div style={{ paddingTop: '44vh', display: 'flex', justifyContent: 'center' }}>
@@ -491,7 +493,10 @@ function Shell() {
       {/* A module switched off (Settings → Modules, lib/modules.js) takes its screens with it: the
           route falls through to the catch-all redirect below. The data stays where it is. */}
       {isOn(S, 'checkin') && <Route path="/checkin" element={<CheckIn />} />}
-      <Route path="/plan" element={<Plan />} />
+      {/* 周计划站点是 Easy Pro 自己的页面；上游的完整计划页只作为「管理循环」的二级页留在
+          /plan/loop（循环计划的人才需要它），不再是「今日 / 周计划」切换落到的页面。 */}
+      <Route path="/plan" element={<EasyPlan />} />
+      <Route path="/plan/loop" element={<Plan />} />
       <Route path="/plan/r/:id" element={<RoutineEdit />} />
       <Route path="/plan/programmes" element={<Programmes />} />
       <Route path="/plan/prog/:id" element={<ProgrammeEdit />} />

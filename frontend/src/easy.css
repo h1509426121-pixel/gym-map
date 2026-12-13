@@ -538,6 +538,13 @@
 .ep-today-list > li[data-complete] { opacity: 0.55; }
 .ep-panel-title { margin: 0 0 8px; font-size: 17px; line-height: 22px; font-weight: 600; }
 
+/* 周计划：七天一行一天，下面是计划清单与两个低频入口；和训练首页同一套平铺列表。 */
+.ep-week-days { margin: 0 0 14px; }
+.ep-plan-loop { margin: 0 0 10px; }
+.ep-plan-routines { margin: 0 0 12px; }
+.ep-plan-routines .ep-panel-title { margin-top: 14px; }
+.ep-plan-empty { margin: 0 0 4px; }
+
 /* 数据首页：本周 / 累计两格、近期进步、身体数据三项与三个入口。 */
 .ep-data-avatar {
   flex: none; display: grid; place-items: center;
