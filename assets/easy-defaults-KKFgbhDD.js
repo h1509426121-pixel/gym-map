@@ -1,0 +1,1 @@
+import{F as e,I as t}from"./useStore-BxYUH1Mo.js";function n(){try{e()||t(`zh`)}catch{}}export{n as t};
