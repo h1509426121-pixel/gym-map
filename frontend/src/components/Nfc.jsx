@@ -38,7 +38,7 @@ const errorText = code => ({
   'read-only': t('This sticker is locked. Try a blank one.'),
   'too-small': t('This sticker is too small. NTAG213 or bigger works.'),
   disabled: t('NFC is off. Turn it on in your phone’s settings and try again.'),
-  denied: t('openGym isn’t allowed to use NFC here.'),
+  denied: t('Easy Pro isn’t allowed to use NFC here.'),
   unsupported: t('This sticker can’t hold a link. Try an NTAG sticker.'),
 }[code] || t('That didn’t work. Hold your phone still on the sticker and try again.'))
 
@@ -183,11 +183,27 @@ export function handleTagLink(url, now = Date.now()) {
 /**
  * Listens for sticker links for the whole app. One that arrives before the app is set up (a cold
  * start, the sign-in screen) waits until it is.
+ *
+ * The address the app was opened with counts as one: a sticker written by Easy Pro is a plain
+ * https link to the app itself (`?nfc=…`, lib/nfc-tags.js), so a tap opens the page and the tag
+ * has to be read from the address bar. It is taken out of the address afterwards, so a reload
+ * does not repeat it.
  */
 export function useNfcTagLinks(ready) {
   const readyRef = useRef(ready)
   const pending = useRef(null)
   readyRef.current = ready
+  useEffect(() => {
+    const href = globalThis.location?.href
+    if (!href || !parseTagUrl(href)) return
+    try {
+      const u = new URL(href)
+      u.searchParams.delete('nfc')
+      globalThis.history?.replaceState(globalThis.history.state, '', u.toString())
+    } catch { /* the address stays as it is; the tag is still handled once */ }
+    if (readyRef.current) handleTagLink(href)
+    else pending.current = href
+  }, [])
   useEffect(() => onTagLink(url => {
     if (!parseTagUrl(url)) return
     if (readyRef.current) handleTagLink(url)

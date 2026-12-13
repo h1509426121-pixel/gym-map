@@ -20,12 +20,37 @@ describe('tagUrl / parseTagUrl', () => {
     ]) expect(parseTagUrl(tagUrl(tag))).toEqual(tag)
   })
 
-  it('writes short https links on opengym.ch', () => {
-    expect(tagUrl({ kind: 'checkin', start: true })).toBe('https://opengym.ch/nfc?do=start')
-    expect(tagUrl({ kind: 'checkin', start: false, card: 'c1' })).toBe('https://opengym.ch/nfc?do=checkin&card=c1')
-    expect(tagUrl({ kind: 'exercise', id: '0025' })).toBe('https://opengym.ch/nfc?ex=0025')
-    // NTAG213 holds 137 bytes of NDEF: even a long custom id stays far below.
-    expect(tagUrl({ kind: 'exercise', id: 'x'.repeat(64) }).length).toBeLessThan(110)
+  it('writes short https links on Easy Pro’s own address', () => {
+    expect(tagUrl({ kind: 'checkin', start: true })).toBe('https://h1509426121-pixel.github.io/gym-map/?nfc=do%3Dstart')
+    expect(tagUrl({ kind: 'checkin', start: false, card: 'c1' })).toBe('https://h1509426121-pixel.github.io/gym-map/?nfc=do%3Dcheckin%26card%3Dc1')
+    expect(tagUrl({ kind: 'exercise', id: '0025' })).toBe('https://h1509426121-pixel.github.io/gym-map/?nfc=ex%3D0025')
+    // NTAG213 holds 137 bytes of NDEF: even a long custom id stays below it.
+    expect(tagUrl({ kind: 'exercise', id: 'x'.repeat(64) }).length).toBeLessThan(137)
+  })
+
+  it('reads its own address: the page, index.html, http and a trailing slash', () => {
+    for (const url of [
+      'https://h1509426121-pixel.github.io/gym-map/?nfc=do%3Dstart',
+      'https://h1509426121-pixel.github.io/gym-map/index.html?nfc=do%3Dstart',
+      'https://h1509426121-pixel.github.io/gym-map?nfc=do%3Dstart',
+      'http://h1509426121-pixel.github.io/gym-map/?nfc=do%3Dstart',
+    ]) expect(parseTagUrl(url), url).toEqual({ kind: 'checkin', start: true, card: null })
+    expect(parseTagUrl('https://h1509426121-pixel.github.io/gym-map/?nfc=ex%3D0032')).toEqual({ kind: 'exercise', id: '0032' })
+    expect(parseTagUrl('https://h1509426121-pixel.github.io/gym-map/?nfc=do%3Dcheckin%26card%3Dc1')).toEqual({ kind: 'checkin', start: false, card: 'c1' })
+  })
+
+  it('answers null for its own address without a sticker in it', () => {
+    for (const raw of [
+      'https://h1509426121-pixel.github.io/gym-map/',
+      'https://h1509426121-pixel.github.io/gym-map/?nfc=',
+      'https://h1509426121-pixel.github.io/gym-map/?nfc=do%3Dlaunch-missiles',
+      'https://h1509426121-pixel.github.io/gym-map/?nfc=ex%3D',
+      'https://h1509426121-pixel.github.io/gym-map/?nfc=' + 'x'.repeat(300),
+      'https://h1509426121-pixel.github.io/other/?nfc=do%3Dstart',
+      'https://h1509426121-pixel.github.io/gym-map/?do=start',
+      'https://evil.example/gym-map/?nfc=do%3Dstart',
+      'https://h1509426121-pixel.github.io.evil.example/gym-map/?nfc=do%3Dstart',
+    ]) expect(parseTagUrl(raw), raw).toBeNull()
   })
 
   it('refuses to write what it could not read back', () => {
@@ -33,7 +58,7 @@ describe('tagUrl / parseTagUrl', () => {
     expect(() => tagUrl({ kind: 'exercise', id: '' })).toThrow()
     expect(() => tagUrl({ kind: 'nope' })).toThrow()
     // A card id that is not one is left off, not written.
-    expect(tagUrl({ kind: 'checkin', card: 'a b' })).toBe('https://opengym.ch/nfc?do=checkin')
+    expect(tagUrl({ kind: 'checkin', card: 'a b' })).toBe('https://h1509426121-pixel.github.io/gym-map/?nfc=do%3Dcheckin')
   })
 
   it('reads the opengym:// forms, from opengym.ch/nfc and written by hand', () => {

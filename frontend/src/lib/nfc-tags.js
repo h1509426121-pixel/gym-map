@@ -1,18 +1,20 @@
-// NFC stickers (v1.4.4): what an openGym sticker says, and what a tap on one does.
+// NFC stickers (v1.4.4): what an Easy Pro sticker says, and what a tap on one does.
 //
 // The app writes plain NDEF URI records itself (lib/nfc.js, NfcTagsPlugin on the phones, Web NFC
-// in Chrome on Android). Two kinds:
+// in Chrome on Android). Two kinds, on Easy Pro's own address:
 //
-//   https://opengym.ch/nfc?do=start            start today's workout (or open the one running)
-//   https://opengym.ch/nfc?do=checkin&card=ID  show the gym membership code (views/CheckIn.jsx)
-//   https://opengym.ch/nfc?ex=ID               a machine: jump to that exercise in the workout
+//   https://h1509426121-pixel.github.io/gym-map/?nfc=do%3Dstart            start today's workout
+//   https://h1509426121-pixel.github.io/gym-map/?nfc=do%3Dcheckin%26card%3DID  show the gym code
+//   https://h1509426121-pixel.github.io/gym-map/?nfc=ex%3DID               a machine: jump to it
 //
 // An https link and not only our own scheme, because that is what a phone reads with the app
-// closed: Android hands the tag to the app through the NDEF_DISCOVERED filter in the manifest,
-// and iOS background tag reading only routes web links (custom schemes are not supported there);
-// until opengym.ch is an associated domain of the iPhone app, the link opens opengym.ch/nfc in
-// Safari, which hands it on as opengym://nfc?... A phone without openGym lands on that page too.
-// The short opengym:// forms (opengym://checkin, opengym://exercise/ID) are read as well.
+// closed: a tap opens the web app (or the installed one), which reads `?nfc=` at start-up
+// (components/Nfc.jsx useNfcTagLinks) and does what the sticker asks.
+//
+// Upstream's own forms are still read, so a sticker written before this change keeps working:
+// https://opengym.ch/nfc?do=… and the short opengym:// forms (opengym://checkin,
+// opengym://exercise/ID). Nothing is written to them any more: a sticker Easy Pro writes points at
+// Easy Pro, not at another product's site.
 //
 // Only our own stickers: nothing here reads, copies or emulates a gym's access card.
 import { effectiveRoutineIds, effectiveRoutines } from './history.js'
@@ -21,6 +23,10 @@ import { canonicalExId } from './exercises.js'
 export const TAG_HOST = 'opengym.ch'
 export const TAG_PATH = '/nfc'
 export const SCHEME = 'opengym'
+// Easy Pro's own web address (the one the release publishes to). A sticker has to name a public
+// address: the app's own origin is the phone's local copy, which no other device can open.
+export const EASY_TAG_HOST = 'h1509426121-pixel.github.io'
+export const EASY_TAG_PATH = '/gym-map'
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/
 const cleanId = v => (typeof v === 'string' && ID_RE.test(v) ? v : null)
 
@@ -38,7 +44,7 @@ export function tagUrl(tag) {
   } else {
     throw new Error('unknown tag')
   }
-  return `https://${TAG_HOST}${TAG_PATH}?${q}`
+  return `https://${EASY_TAG_HOST}${EASY_TAG_PATH}/?nfc=${encodeURIComponent(q.toString())}`
 }
 
 const fromQuery = q => {
@@ -51,7 +57,7 @@ const fromQuery = q => {
 }
 
 /**
- * What a link read from a sticker (or handed over by opengym.ch/nfc) asks for, or null for
+ * What a link read from a sticker (or handed over by the app's own address) asks for, or null for
  * anything that is not one of ours. Never throws.
  */
 export function parseTagUrl(raw) {
@@ -61,6 +67,15 @@ export function parseTagUrl(raw) {
   const proto = u.protocol.toLowerCase()
   if (proto === 'https:' || proto === 'http:') {
     const host = u.hostname.toLowerCase().replace(/^www\./, '')
+    if (host === EASY_TAG_HOST) {
+      // Easy Pro's own address: the sticker query travels in one `nfc` parameter, so nothing else
+      // the app puts in the address can be mistaken for a sticker.
+      const path = u.pathname.replace(/\/index\.html$/, '').replace(/\.html$/, '').replace(/\/+$/, '')
+      if (path !== EASY_TAG_PATH) return null
+      const inner = u.searchParams.get('nfc')
+      if (inner == null || inner.length > 256) return null
+      return fromQuery(new URLSearchParams(inner))
+    }
     if (host !== TAG_HOST) return null
     if (u.pathname.replace(/\.html$/, '').replace(/\/+$/, '') !== TAG_PATH) return null
     return fromQuery(u.searchParams)

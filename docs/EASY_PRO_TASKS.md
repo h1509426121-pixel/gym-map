@@ -551,3 +551,43 @@ videos（`views/Workout.jsx:616`、`components/SetVideo.jsx:225`）、watch（`l
   **回滚来源**：gh-pages 上一版 `764790f8`（3.16.19）。
   **注意**：本机构建（分支提交 `1329f4d7`）与 CI 产物字节不同——构建会把源码提交号写进「关于」页的源码链接，
   所以必须发布 CI 产物，不能用本机构建代替。
+
+### 2026-12-14 独立反向审计批次（上游域名与品牌残留、重复入口；3.16.21）
+
+第一轮之后以独立审查者的身份重新检查了源码、构建产物与可达界面（不按第一轮的台账判断完成度）。发现并修掉：
+
+- **NFC 贴纸写的是另一个产品的地址**（真实缺陷）：`lib/nfc-tags.js` 生成的贴纸链接是 `https://opengym.ch/nfc?…`——
+  Easy Pro 的用户写完贴纸，一碰打开的是 openGym 的网站，Easy Pro 自己读不到它。现在贴纸写的是 Easy Pro 自己的地址
+  （`https://h1509426121-pixel.github.io/gym-map/?nfc=…`），应用启动时从地址栏读出这张贴纸并执行
+  （`components/Nfc.jsx` 的 `useNfcTagLinks`），执行后把 `nfc` 参数从地址里去掉，刷新不会重复执行。
+  上游写法的贴纸（`opengym.ch/nfc`、`opengym://`）仍然能读，之前写过的贴纸不会失效。
+- **可达界面里的上游品牌**（13 个键，全部进 26 个语言包）：错误页的「重新加载 openGym」、NFC 权限提示、
+  CSV 导出说明、计划导入的两句提示、导出计划与分享链接的说明、打印页脚（「Made with openGym · opengym.ch」，
+  地址改成 Easy Pro 自己的）、备份导入的「这不是 openGym 的备份」、交互反馈页的三句提示与安装提示。
+  `node frontend/scripts/check-locales.mjs`：26 locales, 6018 keys each — in sync。
+- **动作详情的「建议修正」链接**原来指向上游仓库的 issue 模板（`DuarteSantos8/openGym`）：改指向 Easy Pro 自己的仓库。
+  Easy Pro 仓库还没有动作 issue 模板，链接现在带标题打开空白 issue；要不要加模板或去掉这一行由所有者决定。
+- **设置首页的账户有两个入口**：个人资料卡与「Easy Pro 账户」那一行都通向 `/account`。只留卡片（它带着头像、名字与
+  登录状态），设置首页从五组变成四组；`scripts/ci/ui-simple-acceptance.py` 与 `views/settings-pages.test.jsx` 同步。
+- **版本**：`frontend/package.json` 3.16.20 → 3.16.21；`package-lock.json` 里的版本号此前停在 3.16.19（与 package.json
+  不一致），一并对齐。
+- **验证**：受影响的用例全过（`lib/nfc-tags.test.js` 20、`components/Nfc.test.jsx` 18、`views/settings-pages.test.jsx` 50、
+  `views/Settings.sound.test.jsx` 16、`lib/backup-media.test.js` 10、`lib/import-csv.hostile.test.js` 25、
+  `lib/pt-br-locale.test.js`）；全量 `npm test --prefix frontend`：1004 个文件通过、2 个跳过、**2 个不通过**——
+  `components/StreakCalendar.test.jsx` 的 2 项是既有的日期相关用例（把本次改动 stash 掉、在干净的主线树上同样失败；
+  UTC 下通过），与本次改动无关，未改它。
+  **没有做的验证**：本机的浏览器环境装好后被环境重置（Chromium 的系统库不在了），所以这一批没有在真实浏览器里跑
+  `ui-simple-acceptance.py` / `ui-simple-states.py` / `easy-pro-acceptance.py`；设置首页的改动由单测覆盖，
+  发布前的浏览器闸门由 CI 的 `release-browser.py` 承担。NFC 贴纸的写与读没有在真机上验证。
+- **没有改、必须保留的兼容代码**：`opengym-` 前缀的文件名与记录 id（`opengym-backup-*.json`、`opengym-w-*`、
+  `opengym-bw-*`、`opengym-state.json` 等）是历史数据与备份识别的一部分（`lib/activities.js` 的 `isOwnRecord`、
+  `lib/webdav.js` 的 `NAME_RE`、`lib/mobile.js` 的 `AUTO_BACKUP_NAME`），改名会认不出旧备份与旧记录。
+- **本轮发现但没有动的（下一批）**：
+  1. 「备份与恢复」（`views/EasyBackup.jsx`）与它链接的上游数据页（`/settings/data`）有同一组操作的两套实现：
+     导出备份（Easy Pro 直接序列化状态成 `easy-pro-backup-*.json`，上游是 `opengym-backup-*.json`）、导入备份、
+     导出为表格。合并成一套需要把上游数据页里不重复的选项（WebDAV、从其它应用导入、删除训练、重置全部数据）搬进
+     Easy Pro 的页面，再删掉重复行；这一轮没有做。
+  2. `scripts/check-source-strings.mjs` 报告 `lib/api.js` 的 "This build has no server to sign in to." 没有进任何语言包；
+     它只在策略关闭上游服务器时被抛出，Easy Pro 里不可达，未改。
+  3. 其余带 openGym 的上游字符串（自托管、通行密钥、服务器同步、教练、集成、手表、年度回顾）随对应模块或页面一起关闭，
+     Easy Pro 里不可达，未改。

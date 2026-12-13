@@ -146,7 +146,10 @@ def main():
                     # ---- 设置：五组 + 二级页可返回 ----
                     page.goto(f"{url}#/settings")
                     groups = page.locator(".ep-settings-root .sect-t").all_inner_texts()
-                    assert groups == ["账户", "训练", "数据与设备", "使用体验", "其他"], f"设置分组不是五组：{groups}"
+                    assert groups == ["训练", "数据与设备", "使用体验", "其他"], f"设置分组不是四组：{groups}"
+                    # 账户只有个人资料卡一个入口（卡片与「Easy Pro 账户」行原来都通向 /account）
+                    assert page.locator('.ep-settings-root .sp-acct').count() == 1, "设置首页缺少账户卡"
+                    assert page.locator('.ep-settings-root .lrow:has-text("Easy Pro 账户")').count() == 0, "账户仍有两个入口"
                     page.locator('.ep-settings-root .lrow:has-text("外观")').click()
                     page.wait_for_url("**/#/settings/look")
                     page.locator(".sp-back").first.click()

@@ -72,7 +72,7 @@ describe('setting up a sticker', () => {
     // Without a membership code there is nothing to check in with: only the start choice shows.
     expect(host.textContent).not.toContain('Just check in')
     await click(button('Write sticker'))
-    expect(writeTag).toHaveBeenCalledWith('https://opengym.ch/nfc?do=start', expect.objectContaining({ alert: expect.any(String) }))
+    expect(writeTag).toHaveBeenCalledWith('https://h1509426121-pixel.github.io/gym-map/?nfc=do%3Dstart', expect.objectContaining({ alert: expect.any(String) }))
     expect(host.textContent).toContain('Sticker ready')
   })
 
@@ -85,7 +85,7 @@ describe('setting up a sticker', () => {
     expect(host.textContent).toContain('Which code')
     await click(button('City'))
     await click(button('Write sticker'))
-    expect(writeTag).toHaveBeenCalledWith('https://opengym.ch/nfc?do=checkin&card=c1', expect.anything())
+    expect(writeTag).toHaveBeenCalledWith('https://h1509426121-pixel.github.io/gym-map/?nfc=do%3Dcheckin%26card%3Dc1', expect.anything())
   })
 
   it('a failed write says why and offers to try again; a cancel goes quietly back', async () => {
@@ -104,7 +104,7 @@ describe('setting up a sticker', () => {
     nfcExerciseSheet(EXIDX[EX_B])
     await openSheet()
     await click(button('Write sticker'))
-    expect(writeTag).toHaveBeenCalledWith('https://opengym.ch/nfc?ex=' + EX_B, expect.anything())
+    expect(writeTag).toHaveBeenCalledWith('https://h1509426121-pixel.github.io/gym-map/?nfc=ex%3D' + EX_B, expect.anything())
   })
 })
 
@@ -189,6 +189,33 @@ describe('a tapped sticker', () => {
       await act(async () => { vi.runAllTimers() })
       expect(startFlow).toHaveBeenCalledWith(['r1'])
     } finally { vi.useRealTimers() }
+  })
+
+  it('a sticker that opened the page is read from the address and taken out of it', async () => {
+    function Probe({ ready }) { useNfcTagLinks(ready); return null }
+    const href = 'https://h1509426121-pixel.github.io/gym-map/?nfc=do%3Dstart'
+    const replaceState = vi.fn()
+    vi.stubGlobal('location', { href, hash: '#/recovery' })
+    vi.stubGlobal('history', { state: null, replaceState })
+    try {
+      await render(<Probe ready={true} />)
+      expect(startFlow).toHaveBeenCalledWith(['r1'])
+      // The sticker leaves the address, so a reload does not do it again.
+      expect(replaceState).toHaveBeenCalledTimes(1)
+      expect(String(replaceState.mock.calls[0][2])).not.toContain('nfc=')
+    } finally { vi.unstubAllGlobals() }
+  })
+
+  it('an address without a sticker in it does nothing', async () => {
+    function Probe({ ready }) { useNfcTagLinks(ready); return null }
+    const replaceState = vi.fn()
+    vi.stubGlobal('location', { href: 'https://h1509426121-pixel.github.io/gym-map/?release=abc', hash: '#/recovery' })
+    vi.stubGlobal('history', { state: null, replaceState })
+    try {
+      await render(<Probe ready={true} />)
+      expect(startFlow).not.toHaveBeenCalled()
+      expect(replaceState).not.toHaveBeenCalled()
+    } finally { vi.unstubAllGlobals() }
   })
 })
 

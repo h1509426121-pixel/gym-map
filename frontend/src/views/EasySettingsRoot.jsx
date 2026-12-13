@@ -9,9 +9,9 @@ import { syncStateLabel } from '../lib/easy-account-sync.js'
 import { mapsOf } from '../lib/easy-gymmap.js'
 import { xiaomiSummary } from '../lib/easy-xiaomi.js'
 
-// Easy Pro 的设置首页：一张个人资料卡加五组入口，不摆别的。
+// Easy Pro 的设置首页：一张个人资料卡加四组入口，不摆别的。
 //
-//   账户      Easy Pro 账户（登录状态写在右边）
+//   个人资料卡  Easy Pro 账户（登录状态写在名字下面；点进去就是账户页）
 //   训练      训练场馆、训练偏好
 //   数据与设备 设备与健康、数据与同步、备份与恢复
 //   使用体验  外观、交互反馈
@@ -19,7 +19,9 @@ import { xiaomiSummary } from '../lib/easy-xiaomi.js'
 //
 // 设备读数明细在「设备与健康」，同步状态与冲突在「数据与同步」，导入导出与回收站在「备份与恢复」，
 // 健身搭子在「Easy Pro 账户」，详细训练参数在「训练偏好」，版本、许可证、源码与声明在「关于与更新」。
-// 这里没有搜索框：首页只有这十一行，每一行都能点进去。
+// 这里没有搜索框：首页只有这十行，每一行都能点进去。
+// 账户只有这张卡一个入口：卡片和「Easy Pro 账户」那一行原来都通向 /account，是同一个操作的
+// 两个入口，现在只留卡（它带着头像、名字与登录状态）。
 
 export default function EasySettingsRoot({ open, home }) {
   const nav = useNavigate()
@@ -50,10 +52,6 @@ export default function EasySettingsRoot({ open, home }) {
           </span>
           <Icon name="chevronRight" className="lrow-c" />
         </button>
-      </Section>
-
-      <Section title="账户">
-        <Row icon="personCircle" iconTint="var(--grey)" title="Easy Pro 账户" value={acc ? '已登录' : '未登录'} accessory="chevron" onClick={() => to('/account')} />
       </Section>
 
       <Section title="训练">
