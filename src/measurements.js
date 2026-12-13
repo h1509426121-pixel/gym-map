@@ -379,6 +379,16 @@
       empty:'已授权，设备还没有记录。',
       revoked:'已在这台设备上取消显示设备数据；云端历史与手动记录都没有被删除。点击「刷新云端数据」可重新读取。',
     };
+    // A missing or refused interface must read as unavailable, never as data.
+    function healthErrorText(error) {
+      const code = error?.code;
+      if (code === 'SYNC_FAILED') return '设备数据暂不可用：服务未开通该接口或暂时连不上，稍后再试。（SYNC_FAILED）';
+      if (code === 'SESSION_REQUIRED' || code === 'SESSION_CHANGED') return '读取被拒绝：登录状态或设备数据授权已失效，请重新登录后再读取设备数据。';
+      if (code === 'OWNER_MISMATCH') return '读取被拒绝：账户与设备数据归属不一致。';
+      if (error?.name === 'AbortError' || error?.name === 'TimeoutError') return '读取超时：设备数据暂不可用，稍后再试。';
+      if (error instanceof TypeError) return '设备数据暂不可用：网络没有连上，稍后再试。';
+      return String(error?.message || error || '未知错误');
+    }
     // Why the device entry is not offered. It never hides a failure behind "no data".
     function gateText(state, error) {
       if (!context) return '小米设备数据需要登录账户后读取；本机模式不读取设备数据。';
@@ -644,7 +654,7 @@
         if (!current()) return;
         // The real reason stays on screen: a missing interface, a rejected
         // session or a refused read must never look like "no data".
-        healthError = String(error?.message || error || '未知错误');
+        healthError = healthErrorText(error);
         if (error?.code === 'SESSION_REQUIRED' || error?.code === 'SESSION_CHANGED' || error?.code === 'OWNER_MISMATCH') retryable = false;
         if (error?.code === 'SESSION_REQUIRED' || error?.code === 'SESSION_CHANGED') {
           if (matchesGrant(start)) {
@@ -764,7 +774,7 @@
     let draftDay='', draftScope, quickOwner;
     const drafts=new Map();
     function syncDraftScope() {
-      const key = window.EasyAccountScope?.locked ? null : scoped(draftStorage);
+      const key = window.EasyAccountScope?.locked && !window.EasyAccountScope?.provisional ? null : scoped(draftStorage);
       if (key === draftScope) return;
       draftScope = key;
       drafts.clear();
@@ -1190,7 +1200,7 @@
     });
     window.addEventListener('easy-sync-conflict', () => { void renderConflictVersions(); });
     function drawOverviewTrend(manual,device){
-      const canvas=document.getElementById('ep-body-trend'),note=document.getElementById('ep-body-trend-note');if(!canvas)return;
+      const canvas=document.getElementById('ep-body-trend'),note=document.getElementById('ep-body-trend-note'),axis=document.getElementById('ep-body-trend-axis'),from=document.getElementById('ep-body-trend-from'),to=document.getElementById('ep-body-trend-to');if(!canvas)return;
       const cutoff=Date.now()-31*86400000;
       const pointOf=(rows,timeOf)=>rows.map(row=>({t:timeOf(row),w:GymRecordCore.bodyMetricValue(row.weight)}))
         .filter(point=>Number.isFinite(point.t)&&point.t>=cutoff&&point.w!==null).sort((a,b)=>a.t-b.t).slice(-30);
@@ -1198,25 +1208,41 @@
       const devicePoints=pointOf(device,row=>Date.parse(row.measuredAt));
       const points=[...manualPoints,...devicePoints].sort((a,b)=>a.t-b.t);
       const shown=points.length>=2;canvas.hidden=!shown;if(note){note.hidden=!shown;if(!shown)note.textContent='';}
+      if(axis)axis.hidden=!shown;
       const ctx=canvas.getContext('2d');if(!ctx)return;ctx.clearRect(0,0,canvas.width,canvas.height);if(!shown||!canvas.getClientRects().length)return;
-      const width=Math.max(120,canvas.clientWidth),height=52,ratio=Math.min(3,window.devicePixelRatio||1);canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);
+      const width=Math.max(120,canvas.clientWidth),height=72,ratio=Math.min(3,window.devicePixelRatio||1);canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);
       const lo=Math.min(...points.map(x=>x.w)),hi=Math.max(...points.map(x=>x.w)),span=Math.max(1,hi-lo),start=points[0].t,end=points.at(-1).t;
       const root=getComputedStyle(document.documentElement);
-      const xOf=t=>4+(width-8)*(end===start?0.5:(t-start)/(end-start)),yOf=w=>height/2+(hi+lo-2*w)/2/span*(height-12);
-      // One quiet axis line, one trend line; the range and extremes are stated in the caption instead of drawn text.
-      ctx.strokeStyle=root.getPropertyValue('--border-subtle').trim()||'#e5e5ea';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(4,height-1.5);ctx.lineTo(width-4,height-1.5);ctx.stroke();
-      const accent=root.getPropertyValue('--accent-link').trim();
-      ctx.strokeStyle=accent;ctx.lineWidth=1.8;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();manualPoints.forEach((p,i)=>{if(i)ctx.lineTo(xOf(p.t),yOf(p.w));else ctx.moveTo(xOf(p.t),yOf(p.w));});ctx.stroke();
-      if(devicePoints.length){
-        // Both sources stay on the same day: the manual series is joined and
-        // every device reading is drawn as its own point.
-        ctx.fillStyle=accent;for(const p of manualPoints){ctx.beginPath();ctx.arc(xOf(p.t),yOf(p.w),2,0,Math.PI*2);ctx.fill();}
-        ctx.fillStyle=root.getPropertyValue('--muted').trim()||'#626670';for(const p of devicePoints){ctx.beginPath();ctx.arc(xOf(p.t),yOf(p.w),2,0,Math.PI*2);ctx.fill();}
+      const padX=6,top=10,bottom=height-6;
+      const xOf=t=>padX+(width-padX*2)*(end===start?0.5:(t-start)/(end-start)),yOf=w=>bottom-(w-lo)/span*(bottom-top);
+      const guide=root.getPropertyValue('--border-subtle').trim()||'#e5e5ea';
+      const accent=root.getPropertyValue('--accent-link').trim()||'#0059c6';
+      const surface=root.getPropertyValue('--surface').trim()||'#fff';
+      // One quiet axis line; the range and extremes stay in the caption instead of drawn text.
+      ctx.strokeStyle=guide;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(padX,bottom+0.5);ctx.lineTo(width-padX,bottom+0.5);ctx.stroke();
+      // The device series is the continuous one: a line plus a very light fill under it.
+      if(devicePoints.length>=2){
+        ctx.save();ctx.beginPath();devicePoints.forEach((p,i)=>{const x=xOf(p.t),y=yOf(p.w);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);});
+        ctx.lineTo(xOf(devicePoints.at(-1).t),bottom);ctx.lineTo(xOf(devicePoints[0].t),bottom);ctx.closePath();
+        ctx.globalAlpha=0.1;ctx.fillStyle=accent;ctx.fill();ctx.restore();
       }
+      const line=(rows,dashed)=>{
+        if(rows.length<2)return;
+        ctx.save();ctx.strokeStyle=accent;ctx.lineWidth=1.8;ctx.lineCap='round';ctx.lineJoin='round';if(dashed)ctx.setLineDash([3,3]);
+        ctx.beginPath();rows.forEach((p,i)=>{const x=xOf(p.t),y=yOf(p.w);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);});ctx.stroke();ctx.restore();
+      };
+      line(devicePoints,false);
+      // The manual series never pretends to be continuous: it is dashed and hollow.
+      line(manualPoints,true);
+      const latest=points.at(-1);
+      ctx.fillStyle=accent;for(const p of devicePoints){ctx.beginPath();ctx.arc(xOf(p.t),yOf(p.w),p===latest?3.4:2,0,Math.PI*2);ctx.fill();}
+      for(const p of manualPoints){ctx.beginPath();ctx.arc(xOf(p.t),yOf(p.w),p===latest?3.4:2.2,0,Math.PI*2);ctx.fillStyle=surface;ctx.fill();ctx.lineWidth=1.6;ctx.strokeStyle=accent;ctx.stroke();}
       const sources=devicePoints.length?' · 手动 '+manualPoints.length+' 次 · 设备 '+devicePoints.length+' 次':'';
       const caption='近 30 天体重趋势'+sources+' · 最低 '+lo.toFixed(1)+' kg · 最高 '+hi.toFixed(1)+' kg';
       if(note)note.textContent=caption;
       canvas.setAttribute('aria-label',caption);
+      // The two ends of the time axis are stated under the plot, where they never overlap a point.
+      if(from&&to){const dayOf=t=>dateLabel(localDate(new Date(t)));from.textContent=dayOf(points[0].t);to.textContent=dayOf(points.at(-1).t);}
     }
     function syncOverview(refresh=true){
       syncDraftScope();

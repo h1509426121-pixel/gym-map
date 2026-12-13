@@ -19,7 +19,7 @@ export function accountGateEnabled({search='',storage}={}){
 export function createAccountSession({service,storage,registry,createScope,prefix}){
   if(!service||typeof service.restore!=='function'||typeof service.logout!=='function')throw fail('INVALID_SERVICE');
   if(typeof createScope!=='function')throw fail('INVALID_SCOPE_FACTORY');
-  let epoch=0,state=ACCOUNT_STATES.ANONYMOUS,account=null,scope=null;
+  let epoch=0,state=ACCOUNT_STATES.ANONYMOUS,account=null,scope=null,restoreReason='none';
 
   const assertCurrent=started=>{if(started!==epoch)throw fail('STALE_RESULT');};
   const dropScope=()=>{if(scope){try{scope.freeze();}catch{}scope=null;}};
@@ -30,19 +30,23 @@ export function createAccountSession({service,storage,registry,createScope,prefi
     get account(){return account;},
     get scope(){return scope;},
     get epoch(){return epoch;},
+    // Why the last restore ended the way it did: 'pending' | 'verified' | 'signed_out' |
+    // 'network' | 'session_invalid'. The returned object keeps its historical shape.
+    get restoreReason(){return restoreReason;},
     // Restore never exposes data before the session is verified. Starting a restore
     // supersedes any earlier in-flight work, so only the latest result may land.
     async restore(){
       const started=++epoch;
-      state=ACCOUNT_STATES.RESTORING;account=null;dropScope();
+      state=ACCOUNT_STATES.RESTORING;account=null;dropScope();restoreReason='pending';
       let restored;
       try{restored=await service.restore();}
-      catch{assertCurrent(started);state=ACCOUNT_STATES.UNVERIFIED;return {state};}
+      catch(error){assertCurrent(started);state=ACCOUNT_STATES.UNVERIFIED;restoreReason=error?.code==='SESSION_INVALID'?'session_invalid':'network';return {state};}
       assertCurrent(started);
-      if(!restored){state=ACCOUNT_STATES.ANONYMOUS;return {state};}
+      if(!restored){state=ACCOUNT_STATES.ANONYMOUS;restoreReason='signed_out';return {state};}
       account=restored;
       scope=createScope({owner:restored.user_id,storage,registry,prefix});
       state=ACCOUNT_STATES.AUTHENTICATED;
+      restoreReason='verified';
       return {state,account};
     },
     async login(phone,password){

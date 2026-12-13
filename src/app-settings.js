@@ -46,6 +46,23 @@
     $('easy-settings-device-home').textContent=visible?status.label:'';
   }
   window.addEventListener('easy-device-health',refreshDeviceStatus);
+  // 旧身体记录迁移结果：已迁移、账户中已有、仍在本机、需要处理分别说明，不静默跳过。
+  function renderLegacyMeasurementsNote(){
+    const note=$('easy-legacy-measurements-note');
+    if(!note)return;
+    const key=window.EasyAccountScope?.key?.('easy-pro-legacy-measurements-result-v1')??'easy-pro-legacy-measurements-result-v1';
+    let result=null;
+    try{result=JSON.parse(localStorage.getItem(key)||'null');}catch{}
+    if(!result||typeof result!=='object'){note.hidden=true;note.textContent='';return;}
+    const parts=[];
+    if(result.migrated)parts.push('已迁移 '+result.migrated+' 条');
+    if(result.existing)parts.push('账户中已有 '+result.existing+' 条（无需迁移）');
+    if(result.keptLocal)parts.push('仍在本机 '+result.keptLocal+' 条（档案不匹配，未上传）');
+    if(result.needsHandling)parts.push('需要处理 '+result.needsHandling+' 条（缺少档案或日期，或没有可用数值）');
+    if(!parts.length){note.hidden=true;note.textContent='';return;}
+    note.textContent='旧身体记录迁移结果：'+parts.join('；')+'。未迁移的原始记录仍保留在本机，不会显示为已同步。';
+    note.hidden=false;
+  }
   function showSettingsPage(name){
     // Account mode is one account per person: the training-person page is not offered there.
     refreshAccountModeRows();
@@ -60,7 +77,7 @@
     const back=$('easy-settings-back');back.hidden=false;back.classList.toggle('is-reserved',next==='home');back.tabIndex=next==='home'?-1:0;back.setAttribute('aria-hidden',String(next==='home'));
     settingsScroll.scrollTop=settingsScrollMemory[next]||0;
     if(next==='device')refreshDeviceStatus();
-    if(next==='sync')void renderConflicts();
+    if(next==='sync'){void renderConflicts();renderLegacyMeasurementsNote();}
     if(next==='profile')openProfilePage();
     if(next==='account')renderMyProfile();
     window.EasyViewport.schedule();

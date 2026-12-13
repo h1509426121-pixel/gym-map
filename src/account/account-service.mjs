@@ -56,12 +56,25 @@ export function createAccountService(client){
     return account;
   }
   const me=()=>meAt(epoch);
+  // Only a transport failure keeps a stored identity usable; any answer from the server that
+  // rejects the session, the token or the account is a session problem, never a network one.
+  const isNetworkFailure=error=>{
+    const text=String(error?.message??'')+' '+String(error?.code??error?.error_code??'');
+    if(error?.name==='TypeError')return true;
+    return /fetch|network|abort|timeout|offline|failed to fetch/i.test(text);
+  };
+  // The original message stays: an administrator still needs to see "account not activated", and
+  // the caller decides what to do from the code, not from the wording.
+  const unconfirmed=error=>Object.assign(new Error(error?.message??'账户状态暂时无法确认'),{code:isNetworkFailure(error)?'NETWORK':'SESSION_INVALID',cause:error});
   async function restore(){
     const started=epoch;
     // A failed network request must not be treated as a logged-out device.
-    const session=unwrap(await client.auth.getSession())?.session;
+    let session;
+    try{session=unwrap(await client.auth.getSession())?.session;}
+    catch(error){throw unconfirmed(error);}
     if(!session)return null;
-    return meAt(started);
+    try{return await meAt(started);}
+    catch(error){throw unconfirmed(error);}
   }
   return Object.freeze({
     // The person types a numeric account id; the account exists as a server-derived

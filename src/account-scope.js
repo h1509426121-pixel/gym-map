@@ -27,6 +27,10 @@
   // The identity this device last verified, used ONLY to read its own local cache while
   // locked (offline cold start). Writes never use it: they stay in the quarantine namespace.
   let previewOwner = null;
+  // Writing into that identity's own namespace is a separate grant: it is given only after this
+  // device checked that the local cache really belongs to the stored identity, and it is revoked
+  // by any scope change, a definite sign-out, a switch, an invalid session or a foreign cache.
+  let previewWritable = false;
   let previewProfileId = null;
   // A device that already chose local mode must stay usable, including offline.
   // Every other device stays locked until the session is resolved.
@@ -66,14 +70,26 @@
     // (legacy_profile_id or the account id) — never guessed from a name.
     get previewOwner() { return previewOwner; },
     get previewProfileId() { return previewProfileId; },
+    // True while the identity is still being verified in the cloud but this device may already
+    // read AND write that identity's own namespace. Never true without a preview identity.
+    get provisional() { return enabled && phase === 'locked' && Boolean(previewOwner) && previewWritable; },
+    get previewWritable() { return previewWritable; },
     setPreviewOwner(next, profileId = null) {
       const normalized = typeof next === 'string' && UUID.test(next) ? next.toLowerCase() : null;
       const pid = normalized && typeof profileId === 'string' && profileId ? profileId : null;
       if (normalized === previewOwner && pid === previewProfileId) return previewOwner;
       previewOwner = normalized;
       previewProfileId = pid;
+      previewWritable = false;
       notify('boot');
       return previewOwner;
+    },
+    setPreviewWritable(on) {
+      const next = Boolean(on) && phase === 'locked' && Boolean(previewOwner);
+      if (next === previewWritable) return previewWritable;
+      previewWritable = next;
+      notify('boot');
+      return previewWritable;
     },
     // Read-only key: while locked it resolves to the preview owner's namespace so an offline
     // cold start can show that account's own cache. Never use this to write.
@@ -89,6 +105,9 @@
       if (typeof base !== 'string' || !base) return base;
       if (DEVICE.has(base)) return base;
       if (owner) return PREFIX + owner + ':' + base;
+      // A granted provisional identity writes into its own namespace, the same one readKey()
+      // reads, so a record made while the cloud check is still running can never land anywhere else.
+      if (phase === 'locked' && previewOwner && previewWritable) return PREFIX + previewOwner + ':' + base;
       // No verified owner. In a locked transition no private business data may be read or
       // written, and the legacy shared keys are nobody's to touch: reads see nothing and writes
       // land in a quarantine namespace that is never synced, exported or migrated.
@@ -105,6 +124,7 @@
       const normalized = typeof next === 'string' && UUID.test(next) ? next.toLowerCase() : null;
       if (normalized === owner) return owner;
       owner = normalized;
+      previewWritable = false;
       epoch++;
       notify();
       return owner;
@@ -118,6 +138,8 @@
       if (next === phase) return phase;
       phase = next;
       if (next !== 'account' && owner) { owner = null; }
+      // A write grant never survives a phase change: only a locked transition may hold one.
+      previewWritable = false;
       epoch++;
       notify();
       return phase;

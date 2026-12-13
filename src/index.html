@@ -462,7 +462,7 @@ window.EasyInteraction=(()=>{
 
     <div class="ep-settings-page" id="easy-settings-page-account" data-settings-page="account" hidden>
       <div id="easy-settings-account-host"></div>
-      <p class="ep-group-note" id="easy-account-note">当前使用本机模式：训练与健康数据只保存在这台设备。正式账户能力通过真实验证后才开放。</p>
+      <p class="ep-group-note" id="easy-account-note">当前使用本机模式：训练与健康数据只保存在这台设备，不会上传。登录账户后，训练组、只记动作的训练记录、训练计划、其它运动、手动体测、手动营养与健康、训练更正记录、训练人档案和自定义动作会同步到该账户；未保存草稿、本机偏好与场馆器械记忆不上传。</p>
     </div>
 
     <div class="ep-settings-page" id="easy-settings-people" data-settings-page="people" hidden>
@@ -528,6 +528,8 @@ window.EasyInteraction=(()=>{
       <section class="ep-group">
         <h3 class="ep-group-label">同步</h3>
         <div id="easy-settings-sync-host" class="ep-list ep-list-stack"></div>
+        <p class="ep-group-note">待同步数量包含训练组、只记动作的训练记录、训练计划、其它运动、手动体测、手动营养与健康、训练更正记录、训练人档案和自定义动作。只有云端确认收到的记录才会显示「已同步」；离线、失败或冲突时记录留在本机并保持待同步。</p>
+        <p class="ep-group-note" id="easy-legacy-measurements-note" role="status" hidden></p>
       </section>
       <section class="ep-group" id="easy-settings-conflict-group">
         <h3 class="ep-group-label">同步冲突</h3>
@@ -597,7 +599,7 @@ window.EasyInteraction=(()=>{
       </section>
       <section class="ep-group">
         <h3 class="ep-group-label">数据保存位置</h3>
-        <p class="ep-group-note">本机模式下，训练、体测、健康与草稿只保存在这台设备的浏览器存储中，导出备份是唯一可带离设备的方式。登录账户后，已同步的记录才会保存在该账户的云端；草稿与本机偏好不上传；未登录时不会上传任何记录。</p>
+        <p class="ep-group-note">本机模式下，训练、体测、健康与草稿只保存在这台设备的浏览器存储中，不会上传；导出备份是把数据带离这台设备的唯一方式。登录账户后，只有云端确认收到的记录才算已同步：训练组、只记动作的训练记录、训练计划、其它运动、手动体测、手动营养与健康、训练更正记录、训练人档案和自定义动作进入同步队列；未保存草稿、主题与触觉偏好、场馆与器械记忆、常用饮水容量和待上传队列只留在本机。云端同步与本机导出备份是两件事。</p>
       </section>
       <section class="ep-group">
         <h3 class="ep-group-label">账户数据隔离</h3>

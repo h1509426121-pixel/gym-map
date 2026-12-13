@@ -85,7 +85,7 @@
       const waterUndos=new Map(),mealUndos=new Map();let quantityByUnit={},lastFoodUnit='100g';
       let healthDraftKey;
       let draftMaps=null;
-      function persistHealthDrafts(){if(!healthDraftKey||healthDraftKey!==scoped(storageReg.healthDrafts)||accountLocked())return;try{localStorage.setItem(healthDraftKey,JSON.stringify(Object.fromEntries(Object.entries(draftMaps).map(([k,v])=>[k,[...v]]))));}catch{window.dispatchEvent(new Event('easy-storage-warning'));}}
+      function persistHealthDrafts(){if(!healthDraftKey||healthDraftKey!==scoped(storageReg.healthDrafts)||(accountLocked()&&!provisional()))return;try{localStorage.setItem(healthDraftKey,JSON.stringify(Object.fromEntries(Object.entries(draftMaps).map(([k,v])=>[k,[...v]]))));}catch{window.dispatchEvent(new Event('easy-storage-warning'));}}
       class HealthDraftMap extends Map {
         load(rows){super.clear();if(Array.isArray(rows))for(const row of rows)if(Array.isArray(row)&&typeof row[0]==='string'&&row[1]&&typeof row[1]==='object')super.set(row[0],row[1]);}
         set(k,v){super.set(k,v);persistHealthDrafts();return this;}
@@ -94,7 +94,7 @@
       const manualDrafts=new HealthDraftMap(),foodDrafts=new HealthDraftMap(),profileDrafts=new HealthDraftMap(),sleepDrafts=new HealthDraftMap();
       draftMaps={manual:manualDrafts,food:foodDrafts,profile:profileDrafts,sleep:sleepDrafts};
       function loadDraftScope(){
-        const draftKey=accountLocked()?null:scoped(storageReg.healthDrafts);
+        const draftKey=accountLocked()&&!provisional()?null:scoped(storageReg.healthDrafts);
         if(draftKey===healthDraftKey)return;
         healthDraftKey=draftKey;
         let saved={};

@@ -95,12 +95,36 @@ test('switching identities drops the previous preview immediately',()=>{
   assert.equal(scope.readKey('gym-map-training-v1'),'easy-pro-account-scope:'+OTHER+':gym-map-training-v1');
 });
 
-test('the training layer reads its own cache while locked and never writes',()=>{
+test('the training layer reads its own cache while locked and writes only into a granted identity',()=>{
   const j=readFileSync('src/journal.js','utf8');
   assert.match(j,/const accountPending = \(\) => Boolean\(window\.EasyAccountScope\?\.locked\)/);
   assert.match(j,/window\.EasyAccountScope\?\.readKey\?\.\(storageKey\)/,'locked 读取走只读预览键');
-  assert.match(j,/const canRecord = \(\) => Boolean\(storageReadable&&!accountLocked\(\)&&person\(\)/,'确认期间禁止写入');
+  assert.match(j,/const provisional = \(\) => Boolean\(window\.EasyAccountScope\?\.provisional\)/);
+  assert.match(j,/const canRecord = \(\) => Boolean\(storageReadable&&\(!accountLocked\(\)\|\|provisional\(\)\)&&person\(\)/,'没有授权的确认期间仍然禁止写入');
+  assert.match(j,/if \(accountLocked\(\) && !provisional\(\)\) throw new JournalError\('请先登录账户后再记录。'\);/,'写入闸门只在授权身份下放行');
   assert.match(j,/if\(why==='scope'\)\{resetAccountState\(\);return;\}/,'只有身份作用域变化才重置业务视图');
+});
+
+test('a write grant is explicit, scoped to the preview identity and never survives a scope change',()=>{
+  const {scope}=loadScope();
+  assert.equal(scope.provisional,false);
+  scope.setPreviewOwner(OWNER,'legacy-profile-1');
+  assert.equal(scope.provisional,false,'只有预览身份不会打开写入');
+  assert.equal(scope.key('gym-map-training-v1'),'easy-pro-account-scope:locked:gym-map-training-v1','未授权时写入仍在隔离命名空间');
+  scope.setPreviewWritable(true);
+  assert.equal(scope.provisional,true);
+  assert.equal(scope.key('gym-map-training-v1'),'easy-pro-account-scope:'+OWNER+':gym-map-training-v1');
+  assert.equal(scope.readKey('gym-map-training-v1'),scope.key('gym-map-training-v1'),'读写落在同一个账号命名空间');
+  scope.setPreviewWritable(false);
+  assert.equal(scope.key('gym-map-training-v1'),'easy-pro-account-scope:locked:gym-map-training-v1','撤销后立即回到隔离命名空间');
+  scope.setPreviewWritable(true);
+  scope.setPreviewOwner(null);
+  assert.equal(scope.provisional,false,'清空预览身份一并撤销写入');
+  scope.setPreviewOwner(OWNER,'legacy-profile-1');
+  scope.setPreviewWritable(true);
+  scope.setOwner(OWNER);
+  scope.setPhase('account');
+  assert.equal(scope.provisional,false,'身份作用域变化不继承写入授权');
 });
 
 test('no real empty state is shown before the identity and data are settled',()=>{
