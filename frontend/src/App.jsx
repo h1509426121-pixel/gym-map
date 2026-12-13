@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 're
 import { DEMO } from './lib/demo.js'
 import { useDailyWebdav } from './lib/use-daily-webdav.js'
 import { offlineBuild } from './lib/build-caps.js'
-import { hideBoot } from './lib/boot.js'
+import { handOverFromLaunchScreen } from './lib/boot.js'
 import { HashRouter, Routes, Route, Navigate, useNavigate, useLocation, useNavigationType } from 'react-router-dom'
 import { useStore } from './store/useStore.js'
 import { useUI } from './store/useUI.js'
@@ -454,8 +454,8 @@ function Shell() {
   // feature-count prompts). The tour itself stays in the code for a build that wants it; nothing
   // opens it here.
   useRoutineLinks(setupDone)
-  // The boot screen in index.html covers the start; it goes once there is something to show.
-  useEffect(() => { if (ready || authed) hideBoot() }, [ready, authed])
+  // The phone's own launch screen covers the start; it goes once there is something to show.
+  useEffect(() => { if (ready || authed) handOverFromLaunchScreen() }, [ready, authed])
   if (!ready && !authed) return (
     <div id="app">
       <div style={{ paddingTop: '44vh', display: 'flex', justifyContent: 'center' }}>

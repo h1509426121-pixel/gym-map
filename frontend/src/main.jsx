@@ -14,7 +14,7 @@ import './coach.css'
 import './index.css'
 // Easy Pro's own design system sits last so its tokens win over the upstream stylesheet.
 import './easy.css'
-import { hideBoot, handOverFromLaunchScreen } from './lib/boot.js'
+import { handOverFromLaunchScreen } from './lib/boot.js'
 import { applyEasyLanguageDefault, EASY_EXERCISE_MEDIA } from './lib/easy-defaults.js'
 import { applyEasyPolicy } from './lib/easy-policy.js'
 import { guardFocusZoom } from './lib/viewport-zoom.js'
@@ -25,9 +25,9 @@ import { getEasyAccount } from './lib/easy-account-singleton.js'
 import { resumeLocalProfileSwitch } from './lib/easy-local-profiles.js'
 
 // App.jsx restores per-route scroll itself; the browser's own attempt races it.
-// A script that dies before the app draws would otherwise leave the boot logo lifting forever.
-window.addEventListener('error', hideBoot, { once: true })
-handOverFromLaunchScreen()
+// A script that dies before the app draws would otherwise leave the phone's launch screen up.
+// The launch screen otherwise goes when the app can draw (App.jsx, where `ready` or `authed`).
+window.addEventListener('error', handOverFromLaunchScreen, { once: true })
 
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
 
