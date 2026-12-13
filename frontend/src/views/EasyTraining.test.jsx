@@ -75,8 +75,8 @@ it('训练首页：日期、标题、地图与设置入口、今日/周计划切
   expect(progress.querySelector('.ep-today-count').textContent).toContain('/ 3 组')
   expect(progress.querySelector('.ep-progress').getAttribute('aria-valuenow')).toBe('1')
   expect(container.querySelector('.sp-root-head .small.dim').textContent).toBe('推胸')
-  // 有进行中的训练才出现「继续训练」；保存也在这一页，不用先跳进完整训练页
-  expect(text()).toContain('继续训练')
+  // 没有「继续训练」这种入口：有没有没记完的训练，这一页都只有清单、记录和保存
+  expect(text()).not.toContain('继续训练')
   expect(text()).toContain('结束并保存')
   expect(text()).toContain('热身建议')
   act(() => root.unmount())

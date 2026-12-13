@@ -86,7 +86,6 @@ import { MACHINE_EQ, machinesSummary } from '../lib/machine-kinds.js'
 import { Section, Row, SelectRow, Switch, Segmented, Button, TextField, SearchField } from '../components/ui.jsx'
 import LiveWidgetSettings, { LiveWidgetCustomise } from '../components/LiveWidgetSettings.jsx'
 import { liveOff } from '../lib/live-activity.js'
-import ForgottenRows from '../components/ForgottenRows.jsx'
 import { POLICIES_FOR, POLICY_NAME, POLICY_DESC, profileRule } from '../lib/progression.js'
 import { STEPS, profileStep, stepOverrides, applyStepToAll, fmtStepLabel } from '../lib/weight-step.js'
 import { PAGES, ROOT_GROUPS, WATCH_PAGES, pageVisible, onRoot, searchSettings, pageTrail } from './settings-pages.js'
@@ -781,8 +780,8 @@ export default function Settings({ page = null, find = null, via = null, entryKe
             never synced: the profile is not touched (components/Animations.jsx). */}
         {EASY_EXERCISE_MEDIA && <AnimationQualityRow />}
       </Section>
-      {/* A workout left running (lib/forgotten-workout.js): the phone apps ask and end it, and tell the watches. */}
-      {MOBILE && <ForgottenRows mobile />}
+      {/* 「还在练吗？」那一套（lib/forgotten-workout.js）不再有了：手机不为没记完的训练询问、发通知或
+          自动结束，这三行设置也就没有东西可调，所以不摆在这里。 */}
       <Section>
         {/* The running workout away from the app: Lock Screen, Dynamic Island, notification (components/LiveWidgetSettings.jsx). */}
         <Row icon="layout" iconTint="var(--green)" title={t('Live widget')} subtitle={MOBILE && platformNow() === 'android' ? t('Notification') : t('Lock Screen, Dynamic Island, notification')}

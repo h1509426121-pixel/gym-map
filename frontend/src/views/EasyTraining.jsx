@@ -20,8 +20,8 @@ import Icon from '../components/Icon.jsx'
 // 点开动作后的记组面板里（components/EasySetPanel.jsx），首页不会变成长表单。
 //
 // 记组写的是底座唯一的那份进行中会话（S.active）：点开动作时如果今天这堂还没开始，就直接开始并留在
-// 这一页（不跳进训练页，也不问体重）；「结束并保存」走训练页同一条保存路径；「继续训练」进去的是完整
-// 训练页（超级组、递减组、组内备注都在那里）。补记、修改与撤销在历史页。
+// 这一页（不跳进训练页，也不问体重）；「结束并保存」走训练页同一条保存路径。这一页不因为有没有没记完的
+// 训练而多出任何入口或提示：没记完的训练就是这份清单本身，回来接着记。补记、修改与撤销在历史页。
 
 const list = v => (Array.isArray(v) ? v : [])
 
@@ -120,7 +120,6 @@ export function TodayBody() {
             ))}
           </div>
           <div className="stack" style={{ margin: '12px 0' }}>
-            {view.live && <Button variant="primary" onClick={() => nav('/workout')}>继续训练</Button>}
             {view.live && <Button variant="tinted" onClick={finishAndSave}>结束并保存</Button>}
             <Button variant="ghost" icon="plus" onClick={addExercise}>添加动作</Button>
             <Button variant="ghost" size="sm" onClick={openWarmups}>热身建议</Button>
