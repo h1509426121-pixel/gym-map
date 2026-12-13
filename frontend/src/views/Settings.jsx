@@ -1265,12 +1265,14 @@ export default function Settings({ page = null, find = null, via = null, entryKe
     </>,
 
     privacy: () => <>
+      {/* 三行的标题走 t()：搜索命中后按「翻译后的标题」找这一行并高亮（Settings.jsx 的 flash），
+          标题不翻译的话，换了语言的界面里搜得到、却点不亮。 */}
       <Section title="账户安全" footer="数字账号只用于登录。共用手机时，请在退出前确认记录已备份，再决定是否移除本机副本。">
-        <Row icon="key" iconTint="var(--blue)" title="登录与密码" subtitle="登录后可修改密码、退出账户或移除本机副本" accessory="chevron" onClick={() => nav('/account', { state: { from: '/settings/privacy' } })} />
+        <Row icon="key" iconTint="var(--blue)" title={t('登录与密码')} subtitle="登录后可修改密码、退出账户或移除本机副本" accessory="chevron" onClick={() => nav('/account', { state: { from: '/settings/privacy' } })} />
       </Section>
       <Section title="数据与授权" footer="搭子代记只用于训练。请勿把密码或含身体数据的备份发给搭子。">
-        <Row icon="heart" iconTint="var(--red)" title="小米健康授权" subtitle="查看设备来源和最近读取情况" accessory="chevron" onClick={() => nav('/xiaomi', { state: { from: '/settings/privacy' } })} />
-        <Row icon="folder" iconTint="var(--blue)" title="备份个人数据" subtitle="导出的文件请保存在私密位置" accessory="chevron" onClick={() => open('data')} />
+        <Row icon="heart" iconTint="var(--red)" title={t('小米健康授权')} subtitle="查看设备来源和最近读取情况" accessory="chevron" onClick={() => nav('/xiaomi', { state: { from: '/settings/privacy' } })} />
+        <Row icon="folder" iconTint="var(--blue)" title={t('备份个人数据')} subtitle="导出的文件请保存在私密位置" accessory="chevron" onClick={() => open('data')} />
       </Section>
     </>,
     data: () => <>
