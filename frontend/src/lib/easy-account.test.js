@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { createEasyAccount } from './easy-account.js'
 
 const memoryStorage = () => {
@@ -16,7 +16,7 @@ function fakeStore(initial) {
 const profileRow = (id, seq) => ({ kind: 'profile', item_id: id, payload: { id, name: '何' }, deleted: false, seq })
 const setRow = (id, profileId, seq) => ({ kind: 'set', item_id: id, payload: { id, profileId, day: '2026-12-01', movementId: 'm-unknown', mode: 'total', weight: 60, reps: 8 }, deleted: false, seq })
 
-function fakeClient({ rows = [], health = null, doc = null, account = { user_id: 'u1', legacy_profile_id: 'p1', display_name: '何' }, identity = 'u1' } = {}) {
+function fakeClient({ rows = [], health = null, doc = null, account = { user_id: 'u1', legacy_profile_id: 'p1', display_name: '何' }, identity = account.user_id } = {}) {
   const calls = []
   return {
     calls,
@@ -233,5 +233,61 @@ describe('统一账户的身份切换信号', () => {
     const afterLogout = storage.getItem('easy_account_doc_epoch_v1')
     expect(afterLogout).toBeTruthy()
     expect(afterLogout).not.toBe(afterLogin)
+  })
+})
+
+describe('恢复与异步数据隔离', () => {
+  it('同步会话恢复断网时保留工作副本，30 秒后重试', async () => {
+    vi.useFakeTimers()
+    try {
+      const { account, client, box } = make({ doc: { rev: 1, state: { workouts: [] } } })
+      await account.login('13800138000', 'secret123')
+      await account.syncDocument()
+      const rpc = client.rpc
+      const restore = client.restore
+      client.rpc = async () => { throw Object.assign(new Error('expired'), { status: 401 }) }
+      client.restore = async () => { throw Object.assign(new Error('offline'), { code: 'NETWORK', status: 0 }) }
+      await account.syncDocument()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(account.ownerId()).toBe('u1')
+      expect(account.status().sync.status).toBe('offline')
+      box.S.workouts.push({ id: 'offline-edit', entries: [] })
+      client.rpc = rpc
+      client.restore = restore
+      await vi.advanceTimersByTimeAsync(30000)
+      expect(account.status().sync.status).toBe('synced')
+      expect(box.S.workouts.some(w => w.id === 'offline-edit')).toBe(true)
+    } finally { vi.useRealTimers() }
+  })
+
+  it('退出后的设备响应不会写入本机档案', async () => {
+    const { account, client, box } = make()
+    await account.login('13800138000', 'secret123')
+    const pending = Promise.withResolvers()
+    client.rpc = () => pending.promise
+    const read = account.syncHealth()
+    await account.logout()
+    pending.resolve({ ok: true, binding: 'bound', owner_id: 'u1', body_measurements: [{ weight_kg: 72, measured_at: '2026-12-13T08:00:00Z' }] })
+    await expect(read).rejects.toMatchObject({ code: 'SESSION_CHANGED' })
+    expect(account.status().lastHealth).toBeNull()
+    expect(box.S.bodyweight).toEqual([])
+  })
+
+  it('忘记账户后重新登录会重新读取历史，不沿用已删副本的游标', async () => {
+    const id = 'preset:barbell-bench-press'
+    const row = setRow('s1', 'p1', 3)
+    row.payload.movementId = id
+    row.payload.setType = 'work'
+    const { account, client, box } = make({ rows: [
+      profileRow('p1', 1),
+      { kind: 'movement', item_id: id, payload: { id, name: '平板杠铃卧推' }, deleted: false, seq: 2 },
+      row,
+    ] })
+    await account.login('13800138000', 'secret123')
+    await account.logout({ forget: true })
+    client.calls.length = 0
+    await account.login('13800138000', 'secret123')
+    expect(client.calls.find(([n]) => n === 'easy_v2_pull')[1].p_since).toBe(0)
+    expect(box.S.workouts.length).toBe(1)
   })
 })

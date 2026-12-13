@@ -152,3 +152,20 @@ describe('登录、注册与会话', () => {
     expect(account.user_id).toBe('user-1')
   })
 })
+
+it('刷新令牌时断网不会清除会话，网络恢复后再次刷新', async () => {
+  const storage = memoryStorage()
+  storage.setItem(ACCOUNT_SESSION_KEY, JSON.stringify({ ...GRANT, expires_at: 1 }))
+  let offline = true
+  const client = createAccountClient({ url: 'https://example.supabase.co', key: 'k', storage, fetch: routes({
+    ...base,
+    'POST /auth/v1/token?grant_type=refresh_token': () => {
+      if (offline) throw new Error('offline')
+      return reply(200, { ...GRANT, access_token: 'new-token' })
+    },
+  }) })
+  await expect(client.restore()).rejects.toMatchObject({ code: 'NETWORK' })
+  expect(client.localIdentity()).toBe('user-1')
+  offline = false
+  expect((await client.restore()).user_id).toBe('user-1')
+})

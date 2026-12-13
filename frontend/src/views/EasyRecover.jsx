@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { confirmSheet } from '../sheets.jsx'
@@ -50,6 +50,8 @@ function describeRecord(entry) {
 
 export default function EasyRecover() {
   const nav = useNavigate()
+  const from = useLocation().state?.from
+  const backLabel = from === '/settings/privacy' ? '隐私与安全' : from === '/settings' ? '设置' : null
   const S = useStore(s => s.S)
   const update = useStore(s => s.update)
   const toast = useUI(s => s.toast)
@@ -90,7 +92,7 @@ export default function EasyRecover() {
   return (
     <div className="ep-page ep-recover">
       <header className="ep-page-head">
-        <button type="button" className="ep-back" onClick={() => nav('/data')}>‹ 数据</button>
+        <button type="button" className="ep-back" onClick={() => backLabel ? nav(-1) : nav('/data')}>‹ {backLabel || '数据'}</button>
         <h1 className="ep-page-title">回收站与冲突版本</h1>
         <p className="ep-page-summary">
           {total ? `${conflicts.length} 个冲突版本 · ${trash.length} 条已删除的记录` : '没有待处理的记录'}

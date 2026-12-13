@@ -167,19 +167,25 @@ export function recoveryBrief(S, now = Date.now()) {
   }
 }
 
+/** 同日设备优先，历史设备读数不遮挡今天的手填记录。 */
+export function latestSleep(S, today = todayISO(), readings = xiaomiSummary(S).readings) {
+  const manual = healthDayOf(S, today)
+  const device = latestDeviceValue(readings, 'xm-sleep-min', today)
+  if (device && device.v > 0 && device.v <= 1440 && (device.d === today || manual?.sleep == null)) {
+    return { minutes: Math.round(device.v), d: device.d, source: 'device', device: device.device }
+  }
+  return manual?.sleep != null
+    ? { minutes: Math.round(manual.sleep * 60), d: today, source: 'manual', device: null }
+    : null
+}
+
 /**
  * 今日健康摘要：睡眠、静息心率、体重、体脂、近 7 天训练负荷、恢复状态。
  * 每一项都是「有就读数、没有就是 null」；设备读数与手填分开记来源。
  */
 export function todayHealth(S, { today = todayISO(), now = Date.now() } = {}) {
   const readings = xiaomiSummary(S).readings
-  const manual = healthDayOf(S, today)
-  const deviceSleep = latestDeviceValue(readings, 'xm-sleep-min', today)
-  const sleep = deviceSleep
-    ? { minutes: Math.round(deviceSleep.v), d: deviceSleep.d, source: 'device', device: deviceSleep.device }
-    : manual?.sleep != null
-      ? { minutes: Math.round(manual.sleep * 60), d: today, source: 'manual', device: null }
-      : null
+  const sleep = latestSleep(S, today, readings)
   const resting = latestDeviceValue(readings, 'xm-resting-hr', today)
   const sleepScore = latestDeviceValue(readings, 'xm-sleep-score', today)
   const steps = latestDeviceValue(readings, 'xm-steps', today)

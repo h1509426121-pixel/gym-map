@@ -348,3 +348,26 @@ export function defaultTimeFor(S, d, today, now = Date.now()) {
   const first = day ? readingsOf(day)[0] : null
   return first?.at || DEFAULT_TIME
 }
+
+// One point per calendar day, using the same daily rule as the weigh-in log.
+// The source describes the reading(s) actually used for the plotted value.
+export function weightTrend(S, range = 0, now = Date.now()) {
+  const mode = dailyModeOf(S)
+  const start = new Date(now)
+  start.setDate(start.getDate() - range + 1)
+  const first = range ? dayOf(start) : ''
+  const points = []
+  for (const day of list(S.bodyweight)) {
+    if (!day?.d || day.d < first || day.d > dayOf(now)) continue
+    const t = new Date(day.d + 'T12:00:00').getTime()
+    if (!Number.isFinite(t) || dayOf(t) !== day.d) continue
+    const rs = readingsOf(day).filter(r => Number.isFinite(r.w) && r.w > 0)
+    if (!rs.length) continue
+    const used = mode === 'avg' ? rs : [mode === 'last' ? rs.at(-1) : rs[0]]
+    const source = [...new Set(used.map(r => r.src ? '设备' : '手填'))].join(' + ')
+    const rule = { first: '首次', last: '末次', avg: '平均' }[mode]
+    const note = rs.length > 1 ? source + ' · ' + rs.length + '次取' + rule : source
+    points.push({ t, d: day.d, y: dailyValue(rs, mode), note })
+  }
+  return points.sort((a, b) => a.t - b.t)
+}

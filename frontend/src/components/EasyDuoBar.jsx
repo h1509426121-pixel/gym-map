@@ -1,12 +1,19 @@
 import { useEffect, useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { useDuo } from '../store/useDuo.js'
+import { useLocation } from 'react-router-dom'
+import { restSecFor } from '../lib/supersetFlow.js'
+import { exOr } from '../lib/exercises.js'
+import { exerciseNameText } from '../lib/format.js'
 import { traineeOf, restLeft } from '../lib/easy-duo.js'
 
 // 双人训练条：只在用户**主动开启**双人训练、且正在进行训练时出现。
 // 复用现有训练页面：不新增一级页面、不加底部导航。搭子的组在这里记，归属在创建时就定死。
 
 export default function EasyDuoBar() {
+  const { pathname } = useLocation()
+  const end = useDuo(s => s.end)
+  const defaultRest = useStore(s => s.S.restSec)
   const session = useDuo(s => s.session)
   const note = useDuo(s => s.note)
   const switchTo = useDuo(s => s.switchTo)
@@ -26,11 +33,14 @@ export default function EasyDuoBar() {
     return () => clearInterval(id)
   }, [])
 
-  if (!session?.on || !active) return null
-  const entry = active.entries?.[active.cur ?? 0] || active.entries?.[0]
+  if (!session?.on || !active || active.editingWorkoutId || pathname !== '/workout') return null
+  const entry = (session.current === 'partner' && active.entries?.find(e => e.id === session.exercise))
+    || active.entries?.[active.cur ?? 0] || active.entries?.[0]
   const exId = entry?.id || ''
   const now = Date.now()
-  const me = traineeOf(session, 'me')
+  const weight = Number(w)
+  const reps = Number(r)
+  const valid = exId && w.trim() && Number.isFinite(weight) && weight >= 0 && Number.isSafeInteger(reps) && reps > 0
   const partner = traineeOf(session, 'partner')
   const last = exId ? lastFor(exId) : null
   const restMe = restLeft(session, 'me', now)
@@ -38,15 +48,13 @@ export default function EasyDuoBar() {
 
   const save = e => {
     e.preventDefault()
-    const weight = Number(w)
-    const reps = Number(r)
-    if (!exId || !Number.isFinite(weight) || !Number.isFinite(reps) || reps <= 0) return
-    record({ exId, set: { w: weight, r: reps }, restSec: entry?.restSec ?? 90 })
+    if (!valid) return
+    if (!record({ exId, set: { w: weight, r: reps }, restSec: restSecFor([entry], [0], defaultRest) })) return
     setW(''); setR('')
   }
 
   return (
-    <aside className="ep-card" aria-label="双人训练" style={{ position: 'fixed', left: 8, right: 8, top: 8, zIndex: 40, maxWidth: 520, margin: '0 auto' }}>
+    <aside className="ep-card" aria-label="双人训练" style={{ position: 'fixed', left: 8, right: 8, top: 'calc(8px + env(safe-area-inset-top))', maxHeight: '60dvh', overflowY: 'auto', zIndex: 40, maxWidth: 520, margin: '0 auto' }}>
       <div className="ep-card-head">
         <h2 className="ep-card-title">双人训练 · 现在轮到 {traineeOf(session).name || (session.current === 'me' ? '我' : '搭子')}</h2>
         <button type="button" className="ep-btn" onClick={() => switchTo(session.current === 'me' ? 'partner' : 'me')}>换人</button>
@@ -57,9 +65,10 @@ export default function EasyDuoBar() {
       </p>
       {session.current === 'partner' && (
         <form onSubmit={save} noValidate>
+          <p className="ep-note">{exId ? exerciseNameText(exOr(exId)) : '请先选择动作'}</p>
           <div className="ep-field-row">
             <label className="ep-field">
-              搭子的重量
+              搭子的重量（kg）
               <input className="ep-input" type="number" inputMode="decimal" step="any" value={w} onChange={e => setW(e.target.value)} placeholder={last?.w != null ? String(last.w) : ''} />
             </label>
             <label className="ep-field">
@@ -68,16 +77,17 @@ export default function EasyDuoBar() {
             </label>
           </div>
           <div className="ep-row-actions">
-            <button type="submit" className="ep-btn ep-btn-primary">记搭子这一组</button>
+            <button type="submit" disabled={!valid} className="ep-btn ep-btn-primary">记搭子这一组</button>
             {pending > 0 && <button type="button" className="ep-btn" onClick={() => { flush().catch(() => {}) }}>立即投递</button>}
           </div>
-          {last && <p className="ep-note">上次在这台设备上给他记的是 {last.w ?? '—'} × {last.r ?? '—'}（{last.d}）。</p>}
+          {last && <p className="ep-note">上次代记 {last.w ?? '—'} × {last.r ?? '—'}（{last.d}）。</p>}
         </form>
       )}
       <div className="ep-row-actions">
         <button type="button" className="ep-btn" aria-pressed={session.autoRotate} onClick={() => autoRotate(!session.autoRotate)}>
           {session.autoRotate ? '自动轮换：开' : '自动轮换：关'}
         </button>
+        <button type="button" className="ep-btn" onClick={end}>退出双人</button>
       </div>
       {note && <p className="ep-error" role="status">{note}</p>}
     </aside>

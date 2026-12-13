@@ -1,7 +1,8 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.jsx'
-import { MOBILE } from './lib/mobile.js'
+import { MOBILE, isAndroid } from './lib/mobile.js'
+import { retireLegacyWorker } from './lib/easy-upgrade.js'
 import { useStore, restartedState } from './store/useStore.js'
 import { startMediaSync } from './lib/media-sync.js'
 import { startNativeKeyboard } from './lib/native-keyboard.js'
@@ -82,6 +83,9 @@ startMediaSync(useStore)
 startNativeKeyboard()
 // The daily-form check-in feeds the automatic deload suggestion (lib/deload-cycle.js).
 registerDailyFormSource()
+
+// Best effort on each Android boot. No completion flag, so a failed cleanup retries.
+if (MOBILE) isAndroid().then(android => android && retireLegacyWorker(location.origin, navigator.serviceWorker)).catch(() => {})
 
 // Not in the mobile build: the native shell already serves everything from disk.
 if (!MOBILE && 'serviceWorker' in navigator && location.protocol === 'https:') {

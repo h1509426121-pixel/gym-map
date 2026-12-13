@@ -107,7 +107,7 @@ describe('the root', () => {
     // #1105: what you change each week, then what you set once, then connections (option C)
     // Easy Pro's policy: no Integrations page (the module is off, but the page carried no `mod` of
     // its own) and no assistants row (that screen is not served).
-    expect(titles()).toEqual(['账户', 'Workout', 'Timer alerts', 'Plan & schedule', 'Units & language', 'Equipment', 'Look & Home', 'Modules', 'Data & backup', 'About & updates'])
+    expect(titles()).toEqual(['账户', '健康设备', '回收站与冲突记录', 'Workout', 'Timer alerts', 'Plan & schedule', 'Units & language', 'Equipment', 'Look & Home', 'Modules', 'Data & backup', '隐私与安全', 'About & updates'])
     expect([...host.querySelectorAll('.sect-t')].map(h => h.textContent)).toEqual(['Training', 'Set once'])
     expect(rowTitled('Workout').querySelector('.lrow-v').textContent).toBe('1:30 rest · Cards')
     expect(rowTitled('Timer alerts').querySelector('.lrow-v').textContent).toBe('Sound · Vibrate')
@@ -205,7 +205,7 @@ describe('the root', () => {
     act(() => rowTitled('Timer alerts').click())
     act(() => rowTitled('AI Coach').click())
     act(() => host.querySelector('.sp-acct').click())
-    expect(mocks.navs).toEqual([['/settings/alerts'], ['/coach/setup'], ['/account']])
+    expect(mocks.navs).toEqual([['/settings/alerts'], ['/coach/setup'], ['/account', { state: { from: '/settings' } }]])
   })
 
   it('in a hosted app, an admin gets the Coach row too, straight to the Coach card of the admin dashboard', () => {

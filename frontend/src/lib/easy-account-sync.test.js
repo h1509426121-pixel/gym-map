@@ -160,3 +160,36 @@ describe('云同步闭环', () => {
     expect(syncStatusText(null, 'unknown').tone).toBe(null)
   })
 })
+
+it('离线启动后恢复联网能正常上传', async () => {
+  const events = { navigator: { onLine: false } }
+  const { sync, cloud } = make({ workouts: [] }, {}, { events })
+  await sync.start()
+  events.navigator.onLine = true
+  await sync.syncNow()
+  expect(pushes(cloud)).toBe(1)
+})
+
+it('上传途中新增的记录不能标记成已同步，随后自动补推', async () => {
+  const { sync, cloud, store } = make({ workouts: [] }, { onPush: (_, c) => {
+    if (c.rev === 0) store.getState().update(S => { S.workouts = [{ id: 'later', entries: [] }] })
+  } })
+  await sync.start()
+  expect(sync.status().status).toBe('pending')
+  await tick()
+  expect(pushes(cloud)).toBe(2)
+  expect(storedState(cloud).workouts[0].id).toBe('later')
+})
+
+it('退出后晚到的云文档不会合并进当前档案', async () => {
+  const pending = Promise.withResolvers()
+  let calls = 0
+  const { sync, box } = make({ workouts: [] }, {}, { rpc: async () => ++calls === 1 ? {} : pending.promise })
+  const task = sync.start()
+  await tick()
+  sync.stop()
+  pending.resolve({ owner_id: 'u1', rev: 1, state: { workouts: [{ id: 'private', entries: [] }] } })
+  await task
+  expect(box.S.workouts).toEqual([])
+  expect(sync.status().status).toBe('idle')
+})

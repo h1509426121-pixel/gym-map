@@ -172,7 +172,7 @@ describe('Settings — in-app update check', () => {
 
 const row = text => [...host.querySelectorAll('.lrow')].find(r => r.querySelector('.lrow-t')?.textContent === text)
 describe('Settings → About: Easy Pro version, licence and source', () => {
-  it('names Easy Pro, the openGym base and the licence on every build', async () => {
+  it('names Easy Pro and the licence on every build', async () => {
     for (const [mobile, android, channel] of [[false, false, 'sideload'], [true, true, 'sideload'], [true, true, 'play']]) {
       act(() => root.unmount())
       root = createRoot(host)
@@ -182,7 +182,7 @@ describe('Settings → About: Easy Pro version, licence and source', () => {
       await mount()
       const version = row('Version')
       expect(version.textContent).toContain('Easy Pro')
-      expect(version.textContent).toContain('openGym v')
+      expect(version.textContent).toContain('Easy Pro v')
       expect(version.textContent).toContain('AGPL-3.0-or-later')
     }
   })

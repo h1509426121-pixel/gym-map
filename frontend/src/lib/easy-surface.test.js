@@ -110,6 +110,12 @@ describe('todayHealth', () => {
     xiaomiDaily: { '2026-12-10': { source: 'xiaomi_band', device: '小米手环 11' } },
   })
 
+  it('uses a newer manual sleep entry but keeps same-day device priority', () => {
+    const state = { ...withDevice(), healthDays: { [TODAY]: { sleep: 5 }, '2026-12-10': { sleep: 4 } } }
+    expect(todayHealth(state, { today: TODAY, now: NOW }).sleep).toMatchObject({ minutes: 300, source: 'manual' })
+    expect(todayHealth(state, { today: '2026-12-10', now: NOW }).sleep).toMatchObject({ minutes: 430, source: 'device' })
+  })
+
   it('reads the device values with their day', () => {
     const h = todayHealth(withDevice(), { today: TODAY, now: NOW })
     expect(h.sleep).toMatchObject({ minutes: 430, d: '2026-12-10', source: 'device' })

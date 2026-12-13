@@ -36,6 +36,7 @@ export const PAGES = {
   wear: { title: 'Wear OS watch', icon: 'watch', tint: 'var(--grey)', mod: 'watch', parent: 'watches', kw: 'wear os wearos galaxy watch pixel watch samsung oneplus ticwatch fossil pair pairing connect sync wrist' },
   garmin: { title: 'Garmin', icon: 'watch', tint: 'var(--blue)', mod: 'watch', parent: 'watches', kw: 'garmin connect iq forerunner fenix epix venu vivoactive instinct enduro marq watch pair' },
   zepp: { title: 'Zepp OS watch', icon: 'watch', tint: 'var(--orange)', mod: 'watch' },
+  privacy: { title: '隐私与安全', icon: 'shield', tint: 'var(--green)', kw: '密码 本机 账户 授权 搭子' },
   data: { title: 'Data & backup', icon: 'folder', tint: 'var(--blue)' },
   about: { title: 'About & updates', icon: 'info', tint: 'var(--grey)' },
   // The phone app's own list of what it sent where this session (lib/net-log.js, views/NetworkLog.jsx).
@@ -70,7 +71,7 @@ export const ROOT_GROUPS = [
   { title: 'Training', ids: ['workout', 'alerts', 'plan', 'reminders'] },
   { title: 'Set once', ids: ['units', 'equipment', 'look', 'modules'] },
   { title: 'Connections', ids: ['watches', 'zepp', 'integrations', 'coach'] },
-  { ids: ['data', 'about'] },
+  { ids: ['data', 'privacy', 'about'] },
 ]
 
 export const WATCH_PAGES = ['watch', 'wear', 'garmin', 'zepp']
@@ -336,7 +337,7 @@ export const SEARCH = [
   { page: 'integrations', mod: 'health', title: 'Withings', icon: 'scale', tint: 'var(--grey)', kw: 'withings scale weight body' },
   { page: 'integrations', mod: 'health', title: 'Renpho', icon: 'scale', tint: 'var(--grey)', kw: 'renpho scale weight body' },
   // About & updates (Easy Pro: version, licence and the exact source of this build)
-  { page: 'about', title: 'Check for updates', net: true, icon: 'download', tint: 'var(--green)', kw: 'update apk android version', when: c => c.mobile && c.android },
+  { page: 'about', title: 'Check for updates', net: true, icon: 'download', tint: 'var(--green)', kw: 'update apk android version', when: c => c.mobile && c.android && !c.easy },
   { page: 'about', title: 'Version', icon: 'info', tint: 'var(--grey)', kw: 'version about build' },
   { page: 'about', title: 'free & open source (AGPL v3)', icon: 'shield', tint: 'var(--green)', kw: 'licence license agpl open source free', tkw: () => t('Licence') },
   { page: 'about', title: 'Source code', icon: 'folder', tint: 'var(--blue)', kw: 'source code repository github', tkw: () => t('Source') },
@@ -429,6 +430,7 @@ export function searchSettings(query, ctx, tr = t) {
     consider({ page: id, title: PAGES[id].title, icon: PAGES[id].icon, tint: PAGES[id].tint, kw: PAGES[id].kw }, true)
   }
   for (const e of SEARCH) {
+    if (ctx.easy && e.page === 'account') continue
     if (!pageVisible(PAGES[e.page].parent || e.page, ctx)) continue
     // A module this build lacks is not a row on the Modules page either (Easy Pro's policy, openGym
     // Offline): the search must not offer a row the page will not show.

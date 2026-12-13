@@ -34,7 +34,9 @@ export const easyRouteOff = pathname => {
 }
 
 /** Applies the policy. Idempotent, so it is safe to call from a module scope. */
+export let easyPolicyActive = false
 export function applyEasyPolicy() {
+  easyPolicyActive = true
   setUnavailableModules([...EASY_OFF_MODULES])
   // 账户只有一套：统一账户（lib/easy-account-*.js）。上游的自托管服务器、通行密钥、设备配对与
   // 它的同步链路不属于 Easy Pro，任何调用都在发出请求之前被拒绝（lib/api.js）。

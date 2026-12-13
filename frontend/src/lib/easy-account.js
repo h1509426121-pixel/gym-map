@@ -50,10 +50,16 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
     saveFailed = !ok
     return ok
   }
+  const assertOwner = expected => {
+    if (!expected || account !== expected || activeOwner(storage) !== expected.user_id || client.localIdentity() !== expected.user_id) {
+      throw Object.assign(new Error('账户已切换，已停止原账户的操作。'), { code: 'SESSION_CHANGED' })
+    }
+  }
   const startSync = () => {
+    const expected = account
     sync?.stop()
     sync = createDocSync({
-      store, rpc: (name, params) => client.rpc(name, params), ownerId: account.user_id, now,
+      store, rpc: (name, params) => { assertOwner(expected); return client.rpc(name, params) }, ownerId: account.user_id, now,
       // 会话在同步途中失效：账户层尝试恢复（恢复不了就回本机模式），同步引擎自己不重试。
       onChange: s => { if (s.sessionLost) recoverSession().catch(() => {}) },
       ...syncOptions,
@@ -64,6 +70,7 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
 
   let restoreRetry = null
   let sessionRecovering = false
+  let waitingForNetwork = false
   const clearRestoreRetry = () => {
     if (!restoreRetry) return
     try { clearTimeout(restoreRetry.timer) } catch { /* nothing to clear */ }
@@ -75,14 +82,30 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
   const recoveries = []
   async function recoverSession() {
     if (sessionRecovering) return
+    const expected = account
     sessionRecovering = true
     try {
       // 一分钟内反复失效：不再来回重启引擎，直接回本机模式（数据都在，等用户重新登录）。
       const t = now()
       while (recoveries.length && t - recoveries[0] > 60000) recoveries.shift()
       let acc = null
-      try { acc = await client.restore() } catch { acc = null }
-      if (!acc || recoveries.length >= 2) { if (account) persistAccount(); backToLocal(); return }
+      try { acc = await client.restore() } catch (e) {
+        if (account !== expected || activeOwner(storage) !== expected?.user_id) return
+        if (e?.code === 'NETWORK' || e?.status === 0 || e?.status === 429 || e?.status >= 500) {
+          stopSync()
+          waitingForNetwork = true
+          scheduleRestoreRetry(recoverSession)
+          return
+        }
+      }
+      if (account !== expected || activeOwner(storage) !== expected?.user_id) return
+      waitingForNetwork = false
+      clearRestoreRetry()
+      if (acc?.user_id !== expected.user_id || recoveries.length >= 2) {
+        if (persistAccount()) backToLocal()
+        else stopSync()
+        return
+      }
       recoveries.push(t)
       account = acc
       startSync()
@@ -109,16 +132,20 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
 
   async function importHistory({ force = false } = {}) {
     if (!account) throw new Error('请先登录')
+    const expected = account
+    assertOwner(expected)
     const owner = account.user_id
     let cursor = 0
     try { cursor = Number(storage.getItem(itemsCursorKey(owner))) || 0 } catch { cursor = 0 }
     // 上次读过之后云端没有新记录：不重读整份（几年的记录每次登录都重拉一遍没有必要）。
     let pulled = await pullAllItems(client.rpc, owner, { since: cursor })
+    assertOwner(expected)
     if (!force && cursor > 0 && pulled.rows.length === 0) {
       lastImport = { ok: true, unchanged: true, at: now() }
       return lastImport
     }
     if (cursor > 0) pulled = await pullAllItems(client.rpc, owner)
+    assertOwner(expected)
     const migrated = migrateAccountRows(pulled.rows, { profileId: account.legacy_profile_id, now: now() })
     if (!migrated.state) {
       lastImport = { ok: false, reason: migrated.report.reason, counts: migrated.counts }
@@ -126,7 +153,7 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
     }
     let applied = null
     store.getState().update(S => { applied = applyMigratedState(S, migrated.state, { now: now() }); Object.assign(S, applied.patch) }, false)
-    persistAccount()
+    if (!persistAccount()) throw Object.assign(new Error('历史已读取，但设备空间不足，尚未保存副本。'), { code: SAVE_FAILED })
     try { storage.setItem(itemsCursorKey(owner), String(pulled.serverSeq)) } catch { /* 存不下游标：下次登录重读整份，不会丢数据 */ }
     lastImport = { ok: true, counts: migrated.counts, report: migrated.report, added: applied.added, skipped: applied.skipped, at: now() }
     return lastImport
@@ -134,7 +161,10 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
 
   async function syncHealth() {
     if (!account) throw new Error('请先登录')
+    const expected = account
+    assertOwner(expected)
     const r = await readAccountHealth(client.rpc, healthReadArgs())
+    assertOwner(expected)
     if (r.binding !== 'bound') { lastHealth = { binding: 'unbound', at: now() }; return lastHealth }
     let out = null
     store.getState().update(S => { out = applyAccountHealth(S, r.payload, { now: now() }) }, false)
@@ -146,6 +176,10 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
   /** 立刻同步一次。返回 { available, rev, pulled, pushed, conflict, offline, error }。 */
   async function syncDocument() {
     if (!account) throw new Error('请先登录')
+    if (waitingForNetwork) {
+      await recoverSession()
+      if (!sync) return waitingForNetwork ? { offline: true } : { error: 'session' }
+    }
     if (!sync) startSync()
     // 同步途中会话失效可能已经把引擎停掉（回到本机模式）：先抓住这次的引擎，结束后不再假设它还在。
     const engine = sync
@@ -162,11 +196,18 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
     const hadOwner = activeOwner(storage)
     // 换身份前把当前账户的副本存好；存不下就拒绝切换（否则这份账户数据会被下一份文档盖掉）。
     if (account && !persistAccount()) throw Object.assign(new Error('这台设备的存储空间不够，当前账户的副本没能存下来。为避免丢失数据，先不切换身份。'), { code: SAVE_FAILED })
-    if (!hadOwner) stashLocalState(storage, state())
+    if (!hadOwner && !stashLocalState(storage, state())) throw Object.assign(new Error('设备空间不足，无法保存本机副本，暂不切换账户。'), { code: SAVE_FAILED })
+    clearRestoreRetry()
+    waitingForNetwork = false
+    recoveries.length = 0
     account = acc
     setActiveOwner(storage, acc.user_id)
     announceIdentityChange(storage)
-    switchDocument(store, loadAccountState(storage, acc.user_id) || freshState(), storage)
+    const saved = loadAccountState(storage, acc.user_id)
+    if (!saved) {
+      try { storage.removeItem(itemsCursorKey(acc.user_id)) } catch { /* 存储不可用 */ }
+    }
+    switchDocument(store, saved || freshState(), storage)
     docSync = 'unknown'; docRev = null; lastImport = null; lastHealth = null
     startSync()
   }
@@ -175,6 +216,7 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
   function backToLocal() {
     stopSync()
     clearRestoreRetry()
+    waitingForNetwork = false
     const local = takeLocalState(storage)
     setActiveOwner(storage, null)
     dropLocalState(storage)
@@ -187,11 +229,10 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
   }
 
   /** 启动恢复的网络重试：过一会儿或联网时再试一次；期间不清数据、不回本机。 */
-  function scheduleRestoreRetry() {
+  function scheduleRestoreRetry(retry = restoreAccount) {
     if (restoreRetry || !activeOwner(storage)) return
-    const again = () => { clearRestoreRetry(); restoreAccount().catch(() => {}) }
-    const onOnline = () => { clearRestoreRetry(); restoreAccount().catch(() => {}) }
-    const timer = setTimeout(again, RESTORE_RETRY_MS)
+    const onOnline = () => { clearRestoreRetry(); retry().catch(() => {}) }
+    const timer = setTimeout(onOnline, RESTORE_RETRY_MS)
     try { timer?.unref?.() } catch { /* browser timers have no unref */ }
     restoreRetry = { timer, onOnline }
     try { globalThis.window?.addEventListener?.('online', onOnline) } catch { /* no window: 只靠定时器 */ }
@@ -200,11 +241,12 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
   /** 启动时恢复会话：会话有效就保持账户模式并开始同步；会话失效回到本机模式；网络失败稍后重试。 */
   async function restoreAccount() {
     const owner = activeOwner(storage)
-    if (!owner || !client.localIdentity()) { if (owner) backToLocal(); return null }
+    if (!owner || owner !== client.localIdentity()) { if (owner) backToLocal(); return null }
     try {
       const acc = await client.restore()
+      if (activeOwner(storage) !== owner) return null
       clearRestoreRetry()
-      if (!acc) { backToLocal(); return null }
+      if (acc?.user_id !== owner) { backToLocal(); return null }
       account = acc
       startSync()
       return acc
@@ -222,7 +264,7 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
   }
 
   return Object.freeze({
-    status: () => ({ signedIn: !!account, account, docSync, docRev, lastImport, lastHealth, lastError, saveFailed, sync: sync ? sync.status() : null, owner: activeOwner(storage) }),
+    status: () => ({ signedIn: !!account, account, docSync, docRev, lastImport, lastHealth, lastError, saveFailed, sync: waitingForNetwork ? { status: 'offline', pending: true } : sync?.status() ?? null, owner: activeOwner(storage) }),
     /** 当前登录账户的 id（没登录就是 null）。搭子与代记记录按它归属。 */
     ownerId: () => account?.user_id ?? null,
     /** 带身份调用一个已部署 / staged 的 RPC（搭子关系与代记记录用）。没登录直接拒绝。 */
@@ -254,7 +296,10 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
       // 退出前必须把账户副本存下来；存不下就拒绝退出（`forget` 是用户明确放弃这份本机副本的出口）。
       if (account && !forget && !persistAccount()) throw Object.assign(new Error('这台设备的存储空间不够，账户副本没能存下来。为避免丢失数据，先不退出登录。'), { code: SAVE_FAILED })
       await client.logout()
-      if (forget && account) dropAccountState(storage, account.user_id)
+      if (forget && account) {
+        dropAccountState(storage, account.user_id)
+        try { storage.removeItem(itemsCursorKey(account.user_id)) } catch { /* 激活时还会检查副本 */ }
+      }
       backToLocal()
       return { forgot: !!forget }
     }),

@@ -1,7 +1,11 @@
 {
-  "appId": "ch.duartesantos.opengym",
-  "appName": "openGym",
+  "appId": "io.github.h1509426121pixel.easypro",
+  "appName": "Easy Pro",
   "webDir": "dist",
+  "server": {
+    "hostname": "h1509426121-pixel.github.io",
+    "androidScheme": "https"
+  },
   "backgroundColor": "#0c0e12",
   "android": {
     "allowMixedContent": true

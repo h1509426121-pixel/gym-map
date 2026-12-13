@@ -257,3 +257,16 @@ describe('关系与授权（复用已部署接口）', () => {
     expect(canRecordFor(partners, 'u4')).toBe(false)
   })
 })
+
+it('只投当前代记人的组，并保留投递途中新增的组', async () => {
+  const storage = memoryStorage()
+  enqueueRecord(storage, 'u2', makeRec({ by: 'u3', id: 'other' }))
+  enqueueRecord(storage, 'u2', makeRec({ id: 'mine' }))
+  const rpc = async (_, params) => {
+    expect(params.p_records.map(r => r.id)).toEqual(['mine'])
+    enqueueRecord(storage, 'u2', makeRec({ id: 'new' }))
+    return { owner_id: 'u2', accepted: ['mine', 'new'], rejected: [] }
+  }
+  expect(await flushOutbox({ storage, rpc, ownerId: 'u2', by: 'u1' })).toEqual({ sent: 1, pending: 1, rejected: 0 })
+  expect(readOutbox(storage, 'u2').records.map(r => r.id)).toEqual(['other', 'new'])
+})

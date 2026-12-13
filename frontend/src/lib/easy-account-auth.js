@@ -130,7 +130,15 @@ export function createAccountClient({ url = SUPABASE_URL, key = SUPABASE_PUBLISH
     if (!s.refresh_token) { clearSession(); throw fail('SESSION_REQUIRED', 401) }
     let data
     try { data = await raw('/auth/v1/token', { method: 'POST', query: { grant_type: 'refresh_token' }, body: { refresh_token: s.refresh_token } }) }
-    catch (e) { clearSession(); throw e }
+    catch (e) {
+      // 断网、限流或服务暂时不可用都不能证明令牌失效。
+      if ([400, 401, 403].includes(e?.status) && readSession()?.refresh_token === s.refresh_token) {
+        clearSession()
+        throw fail('SESSION_REQUIRED', 401)
+      }
+      throw e
+    }
+    if (readSession()?.refresh_token !== s.refresh_token || data?.user?.id !== s.user.id) throw fail('SESSION_CHANGED', 401)
     return saveGrant(data).access_token
   }
 
@@ -139,7 +147,7 @@ export function createAccountClient({ url = SUPABASE_URL, key = SUPABASE_PUBLISH
     const token = await accessToken()
     const session = readSession()
     const who = await raw('/auth/v1/user', { token })
-    if (!who?.id || who.id !== session?.user?.id) throw fail('SESSION_CHANGED', 401)
+    if (!who?.id || who.id !== session?.user?.id || who.id !== readSession()?.user?.id) throw fail('SESSION_CHANGED', 401)
     const result = await raw('/rest/v1/rpc/' + name, { method: 'POST', token, body: params })
     if (isMap(result) && result.owner_id !== undefined) {
       const expected = DELEGATED_OWNER_RPC.has(name) ? params?.p_owner : session.user.id
@@ -181,10 +189,14 @@ export function createAccountClient({ url = SUPABASE_URL, key = SUPABASE_PUBLISH
     me,
     /** 恢复会话：没有会话返回 null；会话失效（401）清掉并返回 null；网络失败照实抛出。 */
     async restore() {
-      if (!readSession()) return null
+      const session = readSession()
+      if (!session) return null
       try { return await me() }
       catch (e) {
-        if (e?.code === 'SESSION_REQUIRED' || e?.status === 401 || e?.code === 'SESSION_CHANGED') { clearSession(); return null }
+        if (e?.code === 'SESSION_REQUIRED' || e?.status === 401 || e?.code === 'SESSION_CHANGED') {
+          if (readSession()?.access_token === session.access_token) clearSession()
+          return null
+        }
         throw e
       }
     },

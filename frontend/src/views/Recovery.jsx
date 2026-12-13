@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { strengthOf, STRENGTH_FLOOR, LB_TO_KG } from '../lib/recovery.js'
 import { activityStimuli } from '../lib/activities.js'
+import { latestSleep } from '../lib/easy-surface.js'
+import { todayISO } from '../lib/format.js'
 import EasyBodyMap from '../components/EasyBodyMap.jsx'
 import EasySettingsLink from '../components/EasySettingsLink.jsx'
 import { EASY_MUSCLES, EASY_BY_ID, EASY_STATES, EASY_STATE_LABEL, easyFatigue, hoursToReady } from '../lib/easy-muscles.js'
@@ -65,6 +67,15 @@ export default function Recovery() {
     }
   }, [S.workouts, S.unit, S.bodyweight, S.activities, S.activityRecovery, S.recoveryFeedback]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const today = todayISO()
+  const sleep = useMemo(() => latestSleep(S, today), [S, today])
+  const shortSleep = sleep?.d === today && sleep.minutes < 360
+  const advice = rest
+    ? `今天先让${rows.slice(0, Math.min(3, rest)).map(r => r.name).join('、')}${rest > 3 ? '等部位' : ''}好好休息。`
+    : recovering ? '恢复中的肌群先减轻负荷，仍有明显酸痛就暂停训练。'
+    : !known ? '还缺少训练记录。先轻松热身，根据体感决定强度。'
+    : '热身后再确认状态，仍有酸痛的部位先休息。'
+
   const summary = rest || recovering
     ? [rest ? `${rest} 个需要休息` : '', recovering ? `${recovering} 个恢复中` : ''].filter(Boolean).join(' · ')
     : known ? '肌群状态平稳' : '暂无近期训练，恢复状态会在记录后出现'
@@ -91,7 +102,11 @@ export default function Recovery() {
 
       <section className="ep-card ep-recovery-map" aria-label="人体肌群恢复图">
         <EasyBodyMap body={body} states={states} selected={selected} onSelect={setSelected} />
-        <p className="ep-note">恢复度是训练模型估算，不是生理检测；实际酸痛、睡眠和动作质量优先。</p>
+        <p className="ep-lead">{advice}</p>
+        <p className="ep-note">
+          {shortSleep && '今天记录的睡眠不足 6 小时，建议降低强度或休息。'}
+          恢复时间仅为训练模型估算，请以实际感受为准。
+        </p>
       </section>
 
       <section className="ep-card ep-recovery-detail" aria-live="polite">
@@ -110,7 +125,7 @@ export default function Recovery() {
             <button type="button" className="ep-link" style={{ marginLeft: 4 }} onClick={() => update(s => { clearRecoveryFeedback(s, selected) })}>撤销</button>
           </p>
         )}
-        <p className="ep-note">反馈只调整这一页的估算，不改训练记录。</p>
+        <p className="ep-note">反馈会调整恢复估算，训练记录保持不变。</p>
       </section>
 
       <section className="ep-card ep-recovery-list" aria-label="全部肌群">

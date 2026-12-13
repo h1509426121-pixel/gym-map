@@ -254,3 +254,11 @@ describe('devices and summary', () => {
     expect(restoreXiaomiDevice(S, id, { now: 5 })).toBe(false)
   })
 })
+
+it('aligns UTC scale timestamps with the Shanghai summary day and rejects invalid values', () => {
+  expect(parseMeasuredAt('2026-12-09T23:30:00Z')).toMatchObject({ d: '2026-12-10', at: '07:30' })
+  expect(parseMeasuredAt('2026-02-30T01:00:00Z')).toBeNull()
+  expect(parseMeasuredAt('2026-12-09').at).toBeNull()
+  expect(normalizeDailyRecord(daily({ steps: ' ', sleep_minutes: 1500, resting_hr_bpm: 0, sleep_score: true })).fields)
+    .toEqual({ 'xm-steps': null, 'xm-sleep-min': null, 'xm-resting-hr': null, 'xm-sleep-score': null })
+})

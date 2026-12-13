@@ -103,7 +103,7 @@ import { libraryOn } from '../lib/shared-api.js'
 import ZeppSettingsPage from './ZeppSettings.jsx'
 import ModulesPage from './Modules.jsx'
 import { isOn, presetOf } from '../lib/modules.js'
-import { EASY_OFF_PAGES, easyRouteOff } from '../lib/easy-policy.js'
+import { easyPolicyActive, EASY_OFF_PAGES, easyRouteOff } from '../lib/easy-policy.js'
 import { getEasyAccount } from '../lib/easy-account-singleton.js'
 import { presetCopy } from '../lib/modules-copy.js'
 import { reportSheet } from '../components/ReportSheet.jsx'
@@ -279,7 +279,7 @@ export default function Settings({ page = null, find = null, via = null, entryKe
       setAndroid(ok)
       setIos(!ok)
       const channel = ok ? await getChannel() : null
-      const own = channel === 'sideload'
+      const own = !easyPolicyActive && channel === 'sideload'
       setSelfUpdate(own)
       setPlay(channel === 'play')
       setFdroid(channel === 'fdroid' || channel === 'offline')
@@ -498,6 +498,7 @@ export default function Settings({ page = null, find = null, via = null, entryKe
     // Settings → Modules: which feature areas are on (pageVisible and the search ask it).
     mod: id => isOn(S, id),
     // Settings pages this build does not serve (Easy Pro's policy).
+    easy: easyPolicyActive,
     offPages: EASY_OFF_PAGES,
   }
   const on = id => isOn(S, id)
@@ -1257,6 +1258,15 @@ export default function Settings({ page = null, find = null, via = null, entryKe
       </Section>}
     </>,
 
+    privacy: () => <>
+      <Section title="账户安全" footer="数字账号只用于登录。共用手机时，请在退出前确认记录已备份，再决定是否移除本机副本。">
+        <Row icon="key" iconTint="var(--blue)" title="登录与密码" subtitle="登录后可修改密码、退出账户或移除本机副本" accessory="chevron" onClick={() => nav('/account', { state: { from: '/settings/privacy' } })} />
+      </Section>
+      <Section title="数据与授权" footer="搭子代记只用于训练。请勿把密码或含身体数据的备份发给搭子。">
+        <Row icon="heart" iconTint="var(--red)" title="小米健康授权" subtitle="查看设备来源和最近读取情况" accessory="chevron" onClick={() => nav('/xiaomi', { state: { from: '/settings/privacy' } })} />
+        <Row icon="folder" iconTint="var(--blue)" title="备份个人数据" subtitle="导出的文件请保存在私密位置" accessory="chevron" onClick={() => open('data')} />
+      </Section>
+    </>,
     data: () => <>
       <Section title={t('Back up')}>
         <Row icon="share" iconTint="var(--blue)" title={t('Export backup (JSON)')} subtitle={hasMedia ? t('Without photos and videos') : undefined} accessory="chevron" onClick={doExport} tour="data-export" />
@@ -1307,7 +1317,7 @@ export default function Settings({ page = null, find = null, via = null, entryKe
           sideloaded APK's own update row stays: that build still installs its updates here. */}
       <Section footer={MOBILE && selfUpdate ? t('Releases are checked on GitHub. The download is verified against its checksum before the installer opens.') : null}>
         <Row icon="info" iconTint="var(--grey)" title={t('Version')} value={`Easy Pro · ${BUILD_ID.slice(0, 7)}`}
-          subtitle={`openGym v${__APP_VERSION__} · AGPL-3.0-or-later`} />
+          subtitle={`Easy Pro v${__APP_VERSION__} · AGPL-3.0-or-later`} />
         {MOBILE && selfUpdate && <Row icon="download" iconTint="var(--green)"
           title={updateInfo?.hasUpdate ? t('Update to openGym v{0}', updateInfo.latestVersion) : t('Check for updates')}
           subtitle={checking ? t('Checking…') : t('You have v{0}', __APP_VERSION__)}
@@ -1423,7 +1433,7 @@ export default function Settings({ page = null, find = null, via = null, entryKe
   return <SettingsRoot ctx={ctx} preview={preview} open={open} user={user} sync={sync} entryKey={entryKey}
     home={() => { if ((window.history.state?.idx || 0) > 0) nav(-1); else nav('/recovery', { replace: true }) }} go={(hit) => {
       if (hit.page === 'coach') { nav('/coach/setup'); return }
-      if (hit.route) { nav(hit.route); return }
+      if (hit.route) { nav(hit.route, { state: { from: '/settings' } }); return }
       nav('/settings/' + hit.page, hit.isPage ? undefined : { state: hit.via ? { find: hit.title, via: hit.via } : { find: hit.title } })
     }} />
 }
@@ -1436,7 +1446,12 @@ function SettingsRoot({ ctx, preview, open, user, sync, home, go, entryKey }) {
   const set = v => { lastQuery = { q: v, key }; setQ(v) }
   // A hit that leads to a screen this build does not serve (the assistants connector in Easy Pro)
   // is not offered: the search index is shared with builds that have it.
+  const shortcuts = [
+    { route: '/xiaomi', label: '健康设备', trail: '小米手环与体脂秤', icon: 'heart', tint: 'var(--red)' },
+    { route: '/recover', label: '回收站与冲突记录', trail: '恢复记录或查看不同版本', icon: 'trash', tint: 'var(--orange)' },
+  ]
   const hits = q.trim() ? searchSettings(q, ctx).filter(h => !h.route || !easyRouteOff(h.route)) : null
+  if (hits) hits.unshift(...shortcuts.filter(h => (h.label + h.trail).includes(q.trim())).map(h => ({ ...h, page: h.route, title: h.label })))
   // The account card: who this is, and the one line that matters about it.
   // Easy Pro 只有一套账户（lib/easy-account.js）：这张卡通向它，而不是上游的「连接自托管服务器」页。
   // 读不到账户门面（离线启动、测试里的精简 store）就按未登录显示，不猜。
@@ -1468,13 +1483,17 @@ function SettingsRoot({ ctx, preview, open, user, sync, home, go, entryKey }) {
       ))}
     </Section> : <div className="sp-empty">{t('No setting matches “{0}”.', q.trim())}</div>) : <>
       <Section>
-        <button className="lrow tap sp-acct" data-tour="settings-account" onClick={() => nav('/account')}>
+        <button className="lrow tap sp-acct" data-tour="settings-account" onClick={() => nav('/account', { state: { from: '/settings' } })}>
           <AvatarFace name={faceName} />
           <span className="lrow-m"><span className="lrow-t">{acct.title}</span><span className="lrow-s">{acct.sub}</span></span>
           {/* Badges pinned to the profile (lib/levels.js), from Stats → Week streak → Level. */}
           {ctx.mod('motivation') && <PinnedBadges />}
           <Icon name="chevronRight" className="lrow-c" />
         </button>
+      </Section>
+      <Section>
+        {shortcuts.map(h => <Row key={h.route} icon={h.icon} iconTint={h.tint} title={h.label} accessory="chevron"
+          onClick={() => nav(h.route, { state: { from: '/settings' } })} />)}
       </Section>
       {ROOT_GROUPS.map(g => ({ ...g, ids: g.ids.filter(id => onRoot(id, ctx)) })).filter(g => g.ids.length).map(g => (
         <Section key={g.ids[0]} title={g.title && t(g.title)}>

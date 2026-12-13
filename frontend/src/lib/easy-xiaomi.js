@@ -1,8 +1,7 @@
 // 小米健康（手环 / 八电极体脂秤）—— 客户端数据模型、来源标记与落库。
 //
 // 读数来自一份健康数据 JSON：`{ body_measurements: [...], daily_summaries: [...], last_sync_at }`
-// （`body` / `daily` 这两个短名也认，方便导入旧导出文件）。账户读取随第四代的 Supabase 账户体系接入，
-// 在那之前这里不做任何网络请求 —— 旧的口令读取（`health_read` + `p_health_password`）已经删除。
+// （`body` / `daily` 这两个短名也认，方便导入旧导出文件）。账户读取由 easy-account-health.js 提供， 旧的口令读取（`health_read` + `p_health_password`）已经删除。
 // body 一条的字段：measured_at / source('xiaomi_scale'|'xiaomi_band'|'mi_fitness_cloud') / source_record_id / device /
 // device_id / recorded_timezone / units / time_precision / updated_at / weight_kg / body_fat_pct /
 // skeletal_muscle_mass_kg / muscle_mass_kg / fat_mass_kg / bmi / muscle_rate_pct / bone_mass_kg /
@@ -23,7 +22,6 @@
 //     历史读数与来源标记一律保留。
 //   · 这里不保存任何口令或连接凭据。
 
-import { isoOf } from './format.js'
 import { readingsOf, addWeighIn } from './weigh-ins.js'
 import { emptyMeasurement, normalizeMeasurementEntry, measurementValue } from './measurements.js'
 
@@ -68,20 +66,22 @@ const isDay = v => {
 
 /** 设备读数：有限、非负、两位小数；不是数字就是 null（未知保持未知）。 */
 export function readingValue(v, { zeroOk = false, max = 100000 } = {}) {
+  if (typeof v !== 'number' && (typeof v !== 'string' || !v.trim())) return null
   const n = Number(v)
   if (v == null || v === '' || !Number.isFinite(n) || n < 0 || n > max) return null
   if (n === 0 && !zeroOk) return null
   return Math.round(n * 100) / 100
 }
 
-const pad = n => String(n).padStart(2, '0')
-
-/** measured_at → 本机的日期与时刻；时间精度只到天时不编造时刻。 */
+// 与账户接口和手环日摘要一致，跨设备按东八区归日，保留原始时间戳。
 export function parseMeasuredAt(measuredAt, precision) {
-  const ms = Date.parse(measuredAt)
+  if (typeof measuredAt !== 'string' || !isDay(measuredAt.slice(0, 10))) return null
+  const zoned = measuredAt.length > 10 && !/(Z|[+-]\d{2}:?\d{2})$/i.test(measuredAt)
+    ? measuredAt + '+08:00' : measuredAt
+  const ms = Date.parse(zoned)
   if (!Number.isFinite(ms)) return null
-  const dt = new Date(ms)
-  return { t: ms, d: isoOf(dt), at: precision === 'date' ? null : `${pad(dt.getHours())}:${pad(dt.getMinutes())}` }
+  const local = new Date(ms + 8 * 3600000).toISOString()
+  return { t: ms, d: local.slice(0, 10), at: precision === 'date' || measuredAt.length === 10 ? null : local.slice(11, 16) }
 }
 
 /** 一条 body 记录 → 规范读数；时间或来源不对的整条丢掉（返回 null）。 */
@@ -93,7 +93,7 @@ export function normalizeBodyRecord(record) {
   const when = parseMeasuredAt(measuredAt, text(record.time_precision))
   if (!when) return null
   const fields = {}
-  for (const f of XIAOMI_FIELDS) fields[f.id] = readingValue(record[f.from], { zeroOk: f.unit !== 'kg' })
+  for (const f of XIAOMI_FIELDS) fields[f.id] = readingValue(record[f.from], { zeroOk: f.unit !== 'kg', max: f.unit === '%' || f.id === 'xm-body-score' ? 100 : f.unit === 'kg' ? 700 : 100000 })
   return {
     measuredAt, source, ...when,
     sid: text(record.source_record_id),
@@ -116,7 +116,8 @@ export function normalizeDailyRecord(record) {
   const source = knownSource(text(record.source))
   if (!date || !isDay(date) || !source) return null
   const fields = {}
-  for (const f of XIAOMI_DAILY_FIELDS) fields[f.id] = readingValue(record[f.from], { zeroOk: true })
+  const limits = { 'xm-sleep-min': 1440, 'xm-sleep-score': 100, 'xm-resting-hr': 300 }
+  for (const f of XIAOMI_DAILY_FIELDS) fields[f.id] = readingValue(record[f.from], { zeroOk: f.id !== 'xm-resting-hr', max: limits[f.id] })
   return { date, source, updatedAt: text(record.updated_at), device: text(record.device), deviceId: text(record.device_id), fields }
 }
 
@@ -129,8 +130,8 @@ export function normalizeXiaomiPayload(payload) {
   for (const raw of rows('body', 'body_measurements')) {
     const row = normalizeBodyRecord(raw)
     if (!row) continue
-    const prev = bodyByTime.get(row.measuredAt)
-    if (!prev || String(row.updatedAt ?? '') > String(prev.updatedAt ?? '')) bodyByTime.set(row.measuredAt, row)
+    const prev = bodyByTime.get(row.t)
+    if (!prev || String(row.updatedAt ?? '') > String(prev.updatedAt ?? '')) bodyByTime.set(row.t, row)
   }
   const dailyByDate = new Map()
   for (const raw of rows('daily', 'daily_summaries')) {
@@ -210,7 +211,7 @@ export function applyXiaomiPayload(S, payload, { now = Date.now() } = {}) {
     let i = indexOfDay(d)
     if (i < 0) { measurements.push(emptyMeasurement(d, defs)); i = measurements.length - 1 }
     const entry = { ...measurements[i] }
-    const newer = !!meta && !!stamp && String(stamp) > String(meta.measuredAt || meta.updatedAt || '')
+    const newer = !!meta && !!stamp && Date.parse(stamp) > Date.parse(meta.measuredAt || meta.updatedAt || '1970-01-01')
     const before = JSON.stringify(entry)
     set(entry, { can: current => current == null || newer })
     if (JSON.stringify(entry) !== before) { measurements[i] = normalizeMeasurementEntry(entry, defs); fields += 1 }
@@ -252,7 +253,7 @@ export function applyXiaomiPayload(S, payload, { now = Date.now() } = {}) {
     })
     noteDevice(r, deviceKeyOf(r))
     const prev = sources[r.d]
-    if (!prev || String(r.measuredAt) >= String(prev.measuredAt || '')) {
+    if (!prev || r.t >= Date.parse(prev.measuredAt || '1970-01-01')) {
       sources[r.d] = { source: r.source, device: r.device, deviceId: r.deviceId, sid: r.sid, precision: r.precision, measuredAt: r.measuredAt, whr: r.whr ?? prev?.whr ?? null, _ts: now }
     }
   }

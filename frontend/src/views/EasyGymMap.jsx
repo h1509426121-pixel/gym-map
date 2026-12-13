@@ -38,6 +38,7 @@ export default function EasyGymMap() {
   const [q, setQ] = useState('')
   const [kind, setKind] = useState('all')
   const [muscle, setMuscle] = useState('')
+  const [target, setTarget] = useState(null)
   const [editing, setEditing] = useState(false)
   const [zoom, setZoom] = useState(() => (typeof window !== 'undefined' && window.innerWidth < 700 ? 2 : 1))
   const [width, setWidth] = useState(0)
@@ -71,12 +72,26 @@ export default function EasyGymMap() {
     return () => ro.disconnect()
   }, [mapId])
 
+  const filtered = Boolean(q || kind !== 'all' || exId || muscle)
+  const resetFilters = () => {
+    setQ('')
+    setKind('all')
+    setMuscle('')
+    setTarget(null)
+    if (exId) setParams({})
+  }
+  const located = target?.mapId === mapId && items.find(item => item.id === target.itemId)
+  const locate = item => {
+    setZoom(z => Math.max(z, 2))
+    setTarget({ mapId, itemId: item.id })
+  }
+
   // 从训练页带 ?ex=<动作> 进来：把用到这个动作的器械滚到视野中间。
   useEffect(() => {
-    if (!exId || !items.length) return
-    const el = rects.current.get(items[0].id)
+    if (!located && (!exId || !items.length)) return
+    const el = rects.current.get(located ? located.id : items[0].id)
     el?.scrollIntoView?.({ block: 'center', inline: 'center' })
-  }, [exId, items])
+  }, [exId, items, target, located])
 
   const setMap = next => update(s => { if (mapId) s.gymMaps = { ...(s.gymMaps || {}), [mapId]: { ...next, _ts: Date.now() } } })
   const open = item => gymItemSheet({ mapId, itemId: item.id, editing })
@@ -242,7 +257,7 @@ export default function EasyGymMap() {
             {exId && (
               <p className="ep-note">
                 只显示能做「{nameOf(exId)}」的器械。
-                <button type="button" className="ep-link" onClick={() => setParams({})}>显示全部</button>
+                <button type="button" className="ep-link" onClick={resetFilters}>显示全部</button>
               </p>
             )}
             {muscleRows.length > 0 && (
@@ -255,6 +270,16 @@ export default function EasyGymMap() {
                   ))}
                 </div>
               </>
+            )}
+            {filtered && (
+              <div className="ep-row-actions" style={{ marginTop: 10 }}>
+                {items.length ? (
+                  <button type="button" className="ep-btn" onClick={() => locate(items[0])}>
+                    {items.length === 1 ? '定位器械' : `定位首台（共 ${items.length} 台）`}
+                  </button>
+                ) : <span className="ep-note">没有符合条件的器械</span>}
+                {!exId && <button type="button" className="ep-btn" onClick={resetFilters}>清除筛选</button>}
+              </div>
             )}
           </section>
 
@@ -271,7 +296,7 @@ export default function EasyGymMap() {
                 {basemapHref(map.basemap) && <image href={basemapHref(map.basemap)} x="0" y="0" width={W} height={H} preserveAspectRatio="none" />}
                 {items.map(item => {
                   const b = boxOf(item)
-                  const hit = exId ? (item.exIds || []).includes(exId) : false
+                  const hit = located ? located.id === item.id : Boolean(exId && (item.exIds || []).includes(exId))
                   return (
                     <rect
                       key={item.id}
@@ -289,8 +314,19 @@ export default function EasyGymMap() {
                     />
                   )
                 })}
+                {located && (
+                  <rect x={located.x} y={located.y} width={located.w} height={located.h}
+                    fill="none" stroke="var(--ep-ink)" strokeWidth="3" vectorEffect="non-scaling-stroke"
+                    pointerEvents="none" aria-hidden="true" />
+                )}
               </svg>
             </div>
+            {located && (
+              <button type="button" className="ep-row" onClick={() => open(located)}>
+                <span className="ep-row-label">{located.code ? located.code + ' · ' : ''}{located.label}{located.off ? '（不可用）' : ''}</span>
+                <span className="ep-row-value">{editing ? '编辑' : '查看动作'} ›</span>
+              </button>
+            )}
             <div className="ep-gymmap-zoom">
               <button type="button" className="ep-btn" onClick={() => setZoom(z => ZOOMS[Math.max(0, ZOOMS.indexOf(z) - 1)])} disabled={zoom <= ZOOMS[0]} aria-label="缩小">−</button>
               <button type="button" className="ep-btn" onClick={() => setZoom(z => ZOOMS[Math.min(ZOOMS.length - 1, ZOOMS.indexOf(z) + 1)])} disabled={zoom >= ZOOMS[ZOOMS.length - 1]} aria-label="放大">＋</button>
@@ -305,8 +341,8 @@ export default function EasyGymMap() {
             {items.length ? (
               <ul className="ep-list-reset">
                 {items.map(item => (
-                  <li key={item.id}>
-                    <button type="button" className="ep-row" onClick={() => open(item)}>
+                  <li key={item.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <button type="button" className="ep-row" style={{ minWidth: 0, overflowWrap: 'anywhere' }} onClick={() => open(item)}>
                       <span className="ep-row-label ep-stack">
                         <span>{item.code ? `${item.code} · ` : ''}{item.label}</span>
                         <span className="ep-row-sub">
@@ -320,6 +356,7 @@ export default function EasyGymMap() {
                         {item.off ? <span className="ep-badge" data-tone="warn">不可用</span> : (item.exIds || []).length ? <span className="ep-badge" data-tone="done">可练</span> : null}
                       </span>
                     </button>
+                    <button type="button" className="ep-btn" style={{ flexShrink: 0 }} aria-label={`定位${item.label}`} onClick={() => locate(item)}>定位</button>
                   </li>
                 ))}
               </ul>

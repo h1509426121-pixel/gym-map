@@ -71,24 +71,41 @@ export const pendingCount = (storage, ownerId) => readOutbox(storage, ownerId).r
  * 投递待发箱。服务端整批拒绝（未授权等）时抛出错误，记录原样留在箱里；
  * 单条被拒（不合规）时移进 `rejected` 并带原因；服务端没提到的记录继续留在箱里等下次。
  */
-export async function flushOutbox({ storage, rpc, ownerId, batch = 50 }) {
-  const box = readOutbox(storage, ownerId)
-  if (!box.records.length) return { sent: 0, rejected: 0, pending: 0 }
-  const head = box.records.slice(0, batch)
+export async function flushOutbox({ storage, rpc, ownerId, by, batch = 50 }) {
+  const mine = r => r.owner === ownerId && (!by || r.by === by)
+  const head = readOutbox(storage, ownerId).records.filter(mine).slice(0, batch)
+  if (!head.length) return { sent: 0, rejected: 0, pending: 0 }
   const res = await rpc('easy_v2_partner_record_push', { p_owner: ownerId, p_records: head.map(r => ({ id: r.id, payload: r.payload })) })
-  if (!isMap(res) || !Array.isArray(res.accepted) || !Array.isArray(res.rejected)) throw new Error('云端返回的数据格式有误。')
+  if (!isMap(res) || res.owner_id !== ownerId || !Array.isArray(res.accepted) || !Array.isArray(res.rejected)) throw new Error('云端返回的数据格式有误。')
   const accepted = new Set(res.accepted.map(String))
   const rejected = new Map(res.rejected.filter(isMap).map(x => [String(x.id), String(x.reason || 'REJECTED')]))
-  const kept = [], newlyRejected = []
-  for (const r of head) {
-    if (accepted.has(r.id)) continue
-    if (rejected.has(r.id)) newlyRejected.push({ ...r, reason: rejected.get(r.id) })
-    else kept.push(r)
+  // 请求期间仍可连续记组。只从最新待发箱移除本批已确认的记录。
+  const ids = new Set(head.map(r => r.id))
+  const box = readOutbox(storage, ownerId)
+  let sent = 0, failed = 0
+  box.records = box.records.filter(r => {
+    if (!mine(r) || !ids.has(r.id)) return true
+    if (accepted.has(r.id)) { sent++; return false }
+    if (!rejected.has(r.id)) return true
+    box.rejected.push({ ...r, reason: rejected.get(r.id) })
+    failed++
+    return false
+  })
+  if (!writeOutbox(storage, ownerId, box)) throw new Error('无法更新本机待发箱，稍后会重新确认送达情况。')
+  return { sent, rejected: failed, pending: box.records.filter(mine).length }
+}
+
+export function pendingOwners(storage, by) {
+  const prefix = outboxKey('')
+  const owners = []
+  if (!by) return owners
+  for (let i = 0; i < storage.length; i++) {
+    const key = storage.key(i)
+    if (!key?.startsWith(prefix)) continue
+    const owner = key.slice(prefix.length)
+    if (readOutbox(storage, owner).records.some(r => r.by === by && r.owner === owner)) owners.push(owner)
   }
-  box.records = [...kept, ...box.records.slice(batch)]
-  box.rejected = [...box.rejected, ...newlyRejected].slice(-50)
-  writeOutbox(storage, ownerId, box)
-  return { sent: accepted.size, rejected: newlyRejected.length, pending: box.records.length }
+  return owners
 }
 
 // ── 这台设备上次给搭子记的组（推荐用；只含训练数据，只在本机） ─────────────────────────

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { getEasyAccount } from '../lib/easy-account-singleton.js'
 import { loginMessage } from '../lib/easy-account-auth.js'
 import { syncStatusText } from '../lib/easy-account-sync.js'
@@ -71,6 +71,8 @@ function healthText(r) {
 
 export default function EasyAccount() {
   const nav = useNavigate()
+  const from = useLocation().state?.from
+  const backLabel = from === '/settings/privacy' ? '隐私与安全' : from === '/settings' ? '设置' : null
   const account = getEasyAccount()
   const resetDemo = useStore(s => s.resetDemo)
   const [st, setSt] = useState(() => account.status())
@@ -91,7 +93,14 @@ export default function EasyAccount() {
 
   const refresh = () => setSt(account.status())
   useEffect(() => { refresh() }, [])
-  useEffect(() => { duo.refreshPartners().catch(() => {}) }, [])
+  useEffect(() => {
+    useDuo.setState({ partners: [], invite: null, note: '' })
+    if (!st.account?.user_id) return
+    const current = useDuo.getState()
+    current.refreshPartners().catch(() => {})
+    current.flush().catch(() => {})
+    current.pullInbox().catch(() => {})
+  }, [st.account?.user_id])
 
   const run = async (name, fn) => {
     setBusy(name); setMsg(null)
@@ -116,7 +125,7 @@ export default function EasyAccount() {
   return (
     <div className="ep-page ep-account">
       <header className="ep-page-head">
-        <button type="button" className="ep-back" onClick={() => nav('/data')}>‹ 数据</button>
+        <button type="button" className="ep-back" onClick={() => backLabel ? nav(-1) : nav('/data')}>‹ {backLabel || '数据'}</button>
         <h1 className="ep-page-title">账户</h1>
         <p className="ep-page-summary">
           {acc ? `已登录${acc.display_name ? ' · ' + acc.display_name : ''}。一个账户对应一个人。` : '当前是本机模式：数据只在这台设备上，不登录也能完整使用。'}

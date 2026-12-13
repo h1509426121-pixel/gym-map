@@ -10,6 +10,7 @@ import { recoverableOf } from '../lib/easy-recover.js'
 import { getEasyAccount } from '../lib/easy-account-singleton.js'
 import { syncStatusText } from '../lib/easy-account-sync.js'
 import EasySettingsLink from '../components/EasySettingsLink.jsx'
+import EasyWeeklyReport from '../components/EasyWeeklyReport.jsx'
 import { exOr } from '../lib/exercises.js'
 import { exerciseNameClass, exerciseNameFor, t } from '../lib/i18n.js'
 import { lastBW, workoutDay } from '../lib/history.js'
@@ -196,6 +197,8 @@ export default function EasyData() {
         </ul>
         <p className="ep-note">没有读数的就是还没有记录。设备测量存在误差，趋势仅供参考；恢复度是估算，不是生理检测。</p>
       </section>
+
+      <EasyWeeklyReport S={S} today={today} unit={unit} />
 
       <section className="ep-card" aria-label="近 30 天">
         <h2 className="ep-card-title">近 30 天</h2>

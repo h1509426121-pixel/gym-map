@@ -63,6 +63,7 @@ export function createDocSync({ store, rpc, ownerId, now = () => Date.now(), eve
   let available = null       // null = 还没探测
   let sessionLost = false    // 最近一次失败是会话失效（账户层据此尝试恢复或回本机）
   let attempts = 0
+  let generation = 0
   let running = null
   let again = false
   let debounce = null
@@ -89,26 +90,42 @@ export function createDocSync({ store, rpc, ownerId, now = () => Date.now(), eve
     retry = timers.setTimeout(() => { retry = null; run().catch(() => {}) }, wait)
   }
 
-  function finish() {
+  function finish(confirmed) {
     attempts = 0
     lastError = null
     sessionLost = false
     lastSyncedAt = now()
-    lastContent = contentOf(store.getState().S)
-    set('synced')
+    lastContent = confirmed
+    if (lastContent !== contentOf(store.getState().S)) {
+      set('pending')
+      schedule(0)
+    } else set('synced')
   }
 
   async function run() {
     if (running) { again = true; return running }
-    running = (async () => {
+    const epoch = generation
+    const cancelled = { cancelled: true }
+    const send = (name, params) => {
+      if (generation !== epoch) throw new Error('同步已停止')
+      return rpc(name, params)
+    }
+    // 先登记任务，再检查是否离线。同步返回的分支也必须能在 finally 清掉 running。
+    running = Promise.resolve().then(async () => {
+      if (generation !== epoch) return cancelled
       try {
         if (!online()) { set('offline'); return { available: available !== false, offline: true } }
-        if (available === null) available = await probeDocumentSync(rpc)
+        if (available === null) {
+          const ready = await probeDocumentSync(send)
+          if (generation !== epoch) return cancelled
+          available = ready
+        }
         if (!available) { set('unavailable'); return { available: false } }
         set('syncing')
         let pulled = false
         for (let i = 0; i < 3; i++) {
-          const remote = await pullDocument(rpc, ownerId)
+          const remote = await pullDocument(send, ownerId)
+          if (generation !== epoch) return cancelled
           lastPullAt = now()
           const before = store.getState().S
           if (remote.state) {
@@ -119,17 +136,20 @@ export function createDocSync({ store, rpc, ownerId, now = () => Date.now(), eve
           }
           const current = store.getState().S
           // 合并结果和云端一样：不推（云端已经有了）。
-          if (remote.state && contentOf(current) === contentOf(remote.state)) { rev = remote.rev; finish(); return { available: true, rev, pulled, pushed: false } }
+          const confirmed = contentOf(current)
+          if (remote.state && confirmed === contentOf(remote.state)) { rev = remote.rev; finish(confirmed); return { available: true, rev, pulled, pushed: false } }
           const payload = { ...current }
           delete payload.active
-          const out = await pushDocument(rpc, ownerId, { baseRev: remote.rev, state: payload })
-          if (out.ok) { rev = out.rev; finish(); return { available: true, rev, pulled, pushed: true } }
+          const out = await pushDocument(send, ownerId, { baseRev: remote.rev, state: payload })
+          if (generation !== epoch) return cancelled
+          if (out.ok) { rev = out.rev; finish(confirmed); return { available: true, rev, pulled, pushed: true } }
         }
         lastError = '云端一直在被另一台设备修改，这次没有同步成功。'
         set('conflict')
         scheduleRetry()
         return { available: true, conflict: true }
       } catch (e) {
+        if (generation !== epoch) return cancelled
         lastError = String(e?.message || e)
         if (e?.code === 'SESSION_REQUIRED' || e?.status === 401 || e?.code === 'SESSION_CHANGED') {
           // 会话失效：重试也没用，交给账户层（尝试恢复；恢复不了就回到本机模式）。
@@ -143,10 +163,12 @@ export function createDocSync({ store, rpc, ownerId, now = () => Date.now(), eve
         scheduleRetry()
         return { available: true, error: lastError }
       } finally {
-        running = null
-        if (again) { again = false; schedule(0) }
+        if (generation === epoch) {
+          running = null
+          if (again) { again = false; schedule(0) }
+        }
       }
-    })()
+    })
     return running
   }
 
@@ -188,6 +210,8 @@ export function createDocSync({ store, rpc, ownerId, now = () => Date.now(), eve
     },
     stop() {
       if (!started) return
+      generation++
+      running = null; again = false
       started = false
       clearTimers()
       unsubscribe?.(); unsubscribe = null

@@ -1,7 +1,7 @@
 // #859: several weigh-ins a day, each with its time; one value per day for everything that reads it.
 import { describe, expect, it } from 'vitest'
 import {
-  absorbLegacyEdit, addWeighIn, allReadings, cleanTime, dailyModeOf, dailyValue, dayOf, defaultTimeFor, editWeighIn,
+  weightTrend, absorbLegacyEdit, addWeighIn, allReadings, cleanTime, dailyModeOf, dailyValue, dayOf, defaultTimeFor, editWeighIn,
   mergeDay, readingAt, readingsOf, removeWeighIn, restoreWeighIn, settleAll, settleDay, timeOf,
 } from './weigh-ins.js'
 import { mergeBodyweight, mergeStates, stampChange, stampDeletions } from './sync-merge.js'
@@ -323,4 +323,17 @@ describe('CSV', () => {
     expect(lines.slice(1)).toEqual(['2026-10-27,82,', '2026-10-28 07:10,80.2,90', '2026-10-28 21:30,81.4,'])
     expect(csvCounts(s).weighIns).toBe(3)
   })
+})
+
+it('plots daily values and attributes only the readings used in the calendar range', () => {
+  const S = { bodyweight: [{ d: '2026-01-02', w: 71 }, { d: '2026-01-01', w: 72 }] }
+  const now = new Date('2026-01-03T23:00:00').getTime()
+  addWeighIn(S, { d: '2026-01-03', at: '09:00', w: 70, src: 'xiaomi_scale' })
+  addWeighIn(S, { d: '2026-01-03', at: '19:00', w: 72 })
+  expect(weightTrend(S, 2, now).map(x => x.y)).toEqual([71, 70])
+  expect(weightTrend(S, 1, now)[0].note).toBe('设备 · 2次取首次')
+  S.bwDaily = 'avg'
+  expect(weightTrend(S, 1, now)[0]).toMatchObject({ y: 71, note: '设备 + 手填 · 2次取平均' })
+  S.bwDaily = 'last'
+  expect(weightTrend(S, 1, now)[0]).toMatchObject({ y: 72, note: '手填 · 2次取末次' })
 })

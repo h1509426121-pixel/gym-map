@@ -32,3 +32,19 @@ allprojects {
 task clean(type: Delete) {
     delete rootProject.layout.buildDirectory
 }
+
+// Use the same version as Vite and the same application id as Capacitor. Keep the
+// Java namespace separate so that manifest components and existing imports resolve.
+def manifest = new groovy.json.JsonSlurper().parse(file('../package.json'))
+def shell = new groovy.json.JsonSlurper().parse(file('../capacitor.config.json'))
+def parts = manifest.version =~ /^([1-9]\d{0,5})\.(0|[1-9]\d?)\.(0|[1-9]\d?)(?:-dev)?$/
+if (!parts.matches()) throw new GradleException('Invalid Easy Pro version')
+def code = parts.group(1).toLong() * 10000 + parts.group(2).toInteger() * 100 + parts.group(3).toInteger()
+if (code <= 30103 || code > 2100000000 - 10000) throw new GradleException('Invalid Easy Pro upgrade code')
+if (shell.appId != 'io.github.h1509426121pixel.easypro' || shell.server?.hostname != 'h1509426121-pixel.github.io' ||
+        shell.server?.androidScheme != 'https' || shell.server?.url) {
+    throw new GradleException('Easy Pro upgrade requires the original package, HTTPS origin and bundled assets')
+}
+ext.easyVersion = manifest.version
+ext.easyCode = code.toInteger()
+ext.easyAppId = shell.appId

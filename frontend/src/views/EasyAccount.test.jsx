@@ -20,7 +20,7 @@ vi.mock('../lib/easy-account-auth.js', () => ({ loginMessage: e => String(e?.mes
 vi.mock('../store/useStore.js', () => ({ useStore: selector => selector({ resetDemo: vi.fn() }) }))
 vi.mock('../lib/demo.js', () => ({ DEMO: false }))
 vi.mock('../sheets.jsx', () => ({ confirmSheet: opts => mocks.confirmSheet(opts) }))
-vi.mock('react-router-dom', () => ({ useNavigate: () => (...a) => mocks.navs.push(a) }))
+vi.mock('react-router-dom', () => ({ useLocation: () => ({}), useNavigate: () => (...a) => mocks.navs.push(a) }))
 
 let host, root
 const mount = async () => {

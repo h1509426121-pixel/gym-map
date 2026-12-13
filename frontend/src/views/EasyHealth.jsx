@@ -17,26 +17,31 @@ import {
 
 const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 const dateOf = iso => new Date(iso + 'T12:00:00')
-const cnDate = iso => `${dateOf(iso).getMonth() + 1}月${dateOf(iso).getDate()}日`
+const cnDate = iso => `${iso.slice(0, 4) === todayISO().slice(0, 4) ? '' : iso.slice(0, 4) + '年'}${dateOf(iso).getMonth() + 1}月${dateOf(iso).getDate()}日`
 const shift = (iso, days) => { const d = dateOf(iso); d.setDate(d.getDate() + days); return isoOf(d) }
 const dayName = (iso, today) => `${cnDate(iso)} ${WEEKDAYS[dateOf(iso).getDay()]}${iso === today ? ' · 今天' : ''}`
 // 饮水用加减按钮记，其余几项一个表单一次保存。
 const FORM_FIELDS = HEALTH_FIELDS.filter(f => f.id !== 'water')
 
-/** 一天的表单：换一天就重新挂载（key），输入框从那一天已有的记录开始。 */
+// 只提交用户编辑过的字段。同步期间其它字段直接展示最新值，同一字段有变化先让用户选择。
 function DayForm({ day, onSave }) {
-  const [values, setValues] = useState(() => Object.fromEntries(FORM_FIELDS.map(f => [f.id, day?.[f.id] != null ? String(day[f.id]) : ''])))
+  const [draft, setDraft] = useState({})
   const [error, setError] = useState('')
+  const current = id => day?.[id] ?? null
+  const conflict = f => draft[f.id] && draft[f.id].base !== current(f.id)
   const submit = e => {
     e.preventDefault()
+    if (FORM_FIELDS.some(conflict)) return
     const patch = {}
     for (const f of FORM_FIELDS) {
-      const r = readHealthInput(f.id, values[f.id])
-      if (!r.ok) { setError(`「${f.name}」请填 0 到 ${f.max} 之间的数字`); return }
-      patch[f.id] = r.value
+      if (!draft[f.id]) continue
+      const r = readHealthInput(f.id, draft[f.id].value)
+      if (!r.ok || draft[f.id].invalid) { setError(`「${f.name}」请填 0 到 ${f.max} 之间的数字`); return }
+      if (r.value !== current(f.id)) patch[f.id] = r.value
     }
     setError('')
-    onSave(patch)
+    if (Object.keys(patch).length) onSave(patch)
+    setDraft({})
   }
   return (
     // 不用浏览器自带的气泡：范围错误用下面那一行中文说明，样式与位置和别处一致。
@@ -47,13 +52,27 @@ function DayForm({ day, onSave }) {
             {f.name}（{f.unit}）
             <input
               className="ep-input" type="number" inputMode="decimal" min="0" max={f.max} step="any"
-              value={values[f.id]} onChange={e => setValues(v => ({ ...v, [f.id]: e.target.value }))}
+              value={draft[f.id]?.value ?? current(f.id) ?? ''}
+              onChange={e => {
+                const { value, validity } = e.target
+                setDraft({ ...draft, [f.id]: { base: draft[f.id] ? draft[f.id].base : current(f.id), value, invalid: validity.badInput } })
+                setError('')
+              }}
             />
           </label>
         ))}
       </div>
+      {FORM_FIELDS.filter(conflict).map(f => (
+        <div key={f.id} role="alert">
+          <p className="ep-note">{f.name}有更新，最新记录为{current(f.id) == null ? '空' : current(f.id) + ' ' + f.unit}。</p>
+          <div className="ep-row-actions">
+            <button type="button" className="ep-btn" onClick={() => setDraft({ ...draft, [f.id]: undefined })}>用最新记录</button>
+            <button type="button" className="ep-btn" onClick={() => setDraft({ ...draft, [f.id]: { ...draft[f.id], base: current(f.id) } })}>保留我的输入</button>
+          </div>
+        </div>
+      ))}
       {error && <p className="ep-error" role="alert">{error}</p>}
-      <button type="submit" className="ep-btn ep-btn-primary">保存这一天的数字</button>
+      <button type="submit" disabled={!Object.values(draft).some(Boolean) || FORM_FIELDS.some(conflict)} className="ep-btn ep-btn-primary">保存这一天的数字</button>
     </form>
   )
 }
@@ -67,7 +86,10 @@ export default function EasyHealth() {
   const [iso, setIso] = useState(today)
   const day = healthDayOf(S, iso)
   const goal = healthGoalOf(S)
-  const recent = useMemo(() => healthDaysOf(S).slice(-7).reverse(), [S])
+  const [limit, setLimit] = useState(7)
+  const [reset, setReset] = useState(0)
+  const history = useMemo(() => healthDaysOf(S).reverse(), [S])
+  const recent = history.slice(0, limit)
   const line = healthLine(S, iso)
   const water = day?.water ?? null
   const sleepDetails = day?.sleepDetails
@@ -78,9 +100,9 @@ export default function EasyHealth() {
   }
   const clear = () => confirmSheet({
     title: `清空${iso === today ? '今天' : cnDate(iso)}的记录？`,
-    message: '这一天的饮水、睡眠、营养与步数都会清掉；其它设备上这一天的记录也不会再回来。',
+    message: '这一天的饮水、睡眠、营养与步数都会清掉；清空后无法在这里撤销。',
     confirmText: '清空', danger: true,
-    onConfirm: () => update(s => { deleteHealthDay(s, iso) }),
+    onConfirm: () => { update(s => { deleteHealthDay(s, iso) }); setReset(n => n + 1) },
   })
 
   return (
@@ -120,14 +142,14 @@ export default function EasyHealth() {
 
       <section className="ep-card" aria-label="睡眠与营养">
         <h2 className="ep-card-title">睡眠与营养</h2>
-        <DayForm key={iso} day={day} onSave={save} />
+        <DayForm key={iso + reset} day={day} onSave={save} />
         {sleepDetails && (
           <p className="ep-note">
             入睡 {sleepDetails.bed || '未记录'} · 起床 {sleepDetails.wake || '未记录'}
             {sleepDetails.awake != null ? ` · 夜间清醒 ${sleepDetails.awake} 分钟` : ''}
           </p>
         )}
-        <p className="ep-note">留空的项不会写进去；填 0 就是 0。</p>
+        <p className="ep-note">只保存改过的项目。清空数字后保存可删除该项，填 0 会保留。</p>
       </section>
 
       <section className="ep-card" aria-label="身体目标">
@@ -144,13 +166,13 @@ export default function EasyHealth() {
         </div>
       </section>
 
-      <section className="ep-card" aria-label="最近 7 天">
-        <h2 className="ep-card-title">最近 7 天</h2>
+      <section className="ep-card" aria-label="记录历史">
+        <h2 className="ep-card-title">记录历史</h2>
         {recent.length ? (
           <ul className="ep-list-reset">
             {recent.map(d => (
               <li key={d.d}>
-                <button type="button" className="ep-row" onClick={() => setIso(d.d)} aria-pressed={d.d === iso}>
+                <button type="button" className="ep-row" onClick={e => { setIso(d.d); e.currentTarget.closest('.ep-page')?.scrollIntoView?.({ block: 'start' }) }} aria-pressed={d.d === iso}>
                   <span className="ep-row-label ep-stack">
                     <span>{dayName(d.d, today)}</span>
                     <span className="ep-row-sub">{healthLine(S, d.d)}</span>
@@ -161,6 +183,9 @@ export default function EasyHealth() {
           </ul>
         ) : (
           <p className="ep-note" style={{ marginTop: 0 }}>记下的第一天会出现在这里。</p>
+        )}
+        {history.length > limit && (
+          <button type="button" className="ep-btn" onClick={() => setLimit(n => n + 14)}>查看更早的记录</button>
         )}
         {day && (
           <div className="ep-row-actions" style={{ paddingTop: 10 }}>

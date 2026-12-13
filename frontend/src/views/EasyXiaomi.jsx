@@ -1,16 +1,12 @@
-import { useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { confirmSheet } from '../sheets.jsx'
 import { applyXiaomiPayload, restoreXiaomiDevice, unbindXiaomiDevice, xiaomiSummary } from '../lib/easy-xiaomi.js'
 import { parseHealthFile } from '../lib/easy-xiaomi-client.js'
 
-// 小米健康 —— 数据下的二级页：手环 / 体脂秤读到的数据、它们的来源，以及设备列表。
-//
-// 读数本身在状态里（lib/easy-xiaomi.js 落库、随账户同步），这里只负责看与导入：
-// 「导入 JSON」把一份健康数据落库。账户读取随第四代的 Supabase 账户体系接入，
-// 在那之前页面不做任何网络请求，也没有「健康口令」这种东西 —— 没有读到数据就是没有读到，
-// 页面不会用任何假数据假装设备已经连上。
+import { getEasyAccount } from '../lib/easy-account-singleton.js'
+import { loginMessage } from '../lib/easy-account-auth.js'
 
 const SOURCE_LABEL = { xiaomi_scale: '小米体脂秤', xiaomi_band: '小米手环', mi_fitness_cloud: '小米运动健康' }
 const KIND_LABEL = { scale: '体脂秤', band: '手环', cloud: '云端同步' }
@@ -27,7 +23,8 @@ function when(value) {
   if (Number.isNaN(d.getTime())) return String(value)
   return `${d.getMonth() + 1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
-const fieldText = (f, v) => `${f.name} ${v}${f.unit === 'none' ? '' : f.unit === '%' ? '%' : ' ' + f.unit}`
+const units = { 'xm-sleep-min': ' 分钟', 'xm-resting-hr': ' 次/分', 'xm-steps': ' 步', 'xm-basal': ' 千卡' }
+const fieldText = (f, v) => `${f.name} ${v}${f.unit === 'none' ? units[f.id] || '' : f.unit === '%' ? '%' : ' ' + f.unit}`
 
 /** 落库结果 → 一句给用户看的话。 */
 function describe(out) {
@@ -43,6 +40,8 @@ function describe(out) {
 
 export default function EasyXiaomi() {
   const nav = useNavigate()
+  const from = useLocation().state?.from
+  const backLabel = from === '/settings/privacy' ? '隐私与安全' : from === '/settings' ? '设置' : null
   const S = useStore(s => s.S)
   const update = useStore(s => s.update)
   const sum = useMemo(() => xiaomiSummary(S), [S])
@@ -50,6 +49,37 @@ export default function EasyXiaomi() {
   const [result, setResult] = useState(null)
   const [showAll, setShowAll] = useState(false)
   const fileRef = useRef(null)
+
+  const account = getEasyAccount()
+  const { signedIn, lastHealth, owner } = account.status()
+  const [busy, setBusy] = useState(false)
+  const [retry, setRetry] = useState(null)
+
+  const read = async () => {
+    if (busy || !owner || owner !== account.status().owner) return
+    setBusy(true)
+    setRetry(null)
+    setResult(null)
+    try {
+      const r = await account.syncHealth()
+      if (owner !== account.status().owner) return
+      setResult({ ok: true, text: r.binding === 'bound'
+        ? '已读取近 90 天。' + describe(r.out)
+        : '这个账户还没有绑定设备数据。请联系管理员确认授权。' })
+    } catch (e) {
+      const offline = !navigator.onLine && owner === account.status().owner
+      if (offline) setRetry(owner)
+      const text = offline ? '网络已断开。留在本页，联网后会自动重试。'
+        : e?.status === 403 ? '读取权限不足，请确认设备授权。' : loginMessage(e)
+      setResult({ ok: false, text })
+    } finally { setBusy(false) }
+  }
+  useEffect(() => {
+    if (!retry || retry !== owner || busy) return
+    if (navigator.onLine) { read(); return }
+    window.addEventListener('online', read, { once: true })
+    return () => window.removeEventListener('online', read)
+  }, [retry, owner, busy])
 
   const apply = payload => {
     let out = null
@@ -60,7 +90,12 @@ export default function EasyXiaomi() {
   const onImport = file => {
     if (!file) return
     const rd = new FileReader()
+    rd.onerror = () => setResult({ ok: false, text: '无法打开文件，请重新选择。' })
     rd.onload = () => {
+      if (owner !== account.status().owner) {
+        setResult({ ok: false, text: '账户已切换，请重新选择文件。' })
+        return
+      }
       const parsed = parseHealthFile(String(rd.result || ''))
       if (!parsed.ok) { setResult({ ok: false, text: parsed.error }); return }
       setResult({ ok: true, text: '已导入：' + describe(apply(parsed.payload)) })
@@ -75,12 +110,8 @@ export default function EasyXiaomi() {
     onConfirm: () => update(s => { unbindXiaomiDevice(s, d.id) }),
   })
 
-  // 状态只说真话：没有读到就是没有读到。
-  const status = result && !result.ok
-    ? { tone: 'warn', label: '导入失败' }
-    : result?.ok || sum.readings.length
-      ? { tone: 'done', label: '已导入' }
-      : { tone: 'warn', label: '未连接' }
+  const bound = lastHealth?.binding === 'bound'
+  const label = !signedIn ? '本机模式' : !lastHealth ? '待检查授权' : bound ? '上次读取时已绑定' : '未绑定'
   const summary = sum.readings.length
     ? `${sum.devices.length} 台设备 · ${sum.readings.length} 天读数${sum.lastSyncAt ? ' · 上次同步 ' + when(sum.lastSyncAt) : ''}`
     : '还没有读到任何设备数据'
@@ -89,21 +120,24 @@ export default function EasyXiaomi() {
   return (
     <div className="ep-page ep-xiaomi">
       <header className="ep-page-head">
-        <button type="button" className="ep-back" onClick={() => nav('/data')}>‹ 数据</button>
+        <button type="button" className="ep-back" onClick={() => backLabel ? nav(-1) : nav('/data')}>‹ {backLabel || '数据'}</button>
         <h1 className="ep-page-title">小米健康</h1>
         <p className="ep-page-summary">{summary}</p>
       </header>
 
       <section className="ep-card" aria-label="数据来源">
         <p className="ep-xm-status">
-          <span className="ep-badge" data-tone={status.tone}>{status.label}</span>
-          <span>账户读取尚未接入本分支</span>
+          <span className="ep-badge" data-tone={bound ? 'done' : undefined}>{label}</span>
+          <span>{lastHealth ? '最近检查 ' + when(lastHealth.at) : '小米手环 11 · 米家 S800'}</span>
         </p>
         <div className="ep-actions">
-          <button type="button" className="ep-btn ep-btn-primary" onClick={() => fileRef.current?.click()}>导入 JSON 文件</button>
+          <button type="button" className="ep-btn ep-btn-primary" disabled={busy} onClick={signedIn ? read : () => nav('/account')}>
+            {busy ? '读取中…' : !signedIn ? '登录账户' : result && !result.ok ? '重新读取' : '读取设备数据'}
+          </button>
+          <button type="button" className="ep-btn" disabled={busy} onClick={() => fileRef.current?.click()}>导入 JSON 文件</button>
         </div>
         {result && <p className="ep-xm-result" role="status" data-tone={result.ok ? undefined : 'warn'}>{result.text}</p>}
-        <p className="ep-note">设备数据由登录账户读取，随第四代的账户体系一起接入；在此之前可以导入一份健康数据 JSON 查看。设备绑定与解绑由服务端决定。</p>
+        <p className="ep-note">登录后可读取近 90 天已授权的数据。绑定或解除授权需要管理员操作。导入文件只添加读数，不会绑定设备。</p>
       </section>
 
       <section className="ep-card" aria-label="设备">

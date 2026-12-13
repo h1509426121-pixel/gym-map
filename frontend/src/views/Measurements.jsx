@@ -19,7 +19,8 @@ import LineChart from '../components/LineChart.jsx'
 import Icon from '../components/Icon.jsx'
 import HealthBodyCard from '../components/HealthBodyCard.jsx'
 import { Button, NumberField, Section, Segmented, SelectRow, Switch, TextField } from '../components/ui.jsx'
-import { confirmSheet } from '../sheets.jsx'
+import { weightTrend } from '../lib/weigh-ins.js'
+import { bwSheet, weighInsSheet, confirmSheet } from '../sheets.jsx'
 
 // Every write leaves the list in its one-entry-per-day shape (normalizeMeasurementsState).
 const update = (fn, ...rest) => useStore.getState().update(s => { fn(s); normalizeMeasurementsState(s) }, ...rest)
@@ -276,19 +277,20 @@ export default function Measurements() {
       const key = 'other:' + custom.id
       if (latestMeasurement(S, key) && !out.some(f => f.key === key)) out.push({ key, label: custom.name, unit: custom.unit, custom: true, group: 'Other' })
     }
-    return out
+    return [{ key: 'bodyweight', label: '体重' }, ...out]
   }, [S])
-  const fallback = available.find(f => f.key === 'waist')?.key || available[0]?.key || null
+  const fallback = 'bodyweight'
   const [selected, setSelected] = useState(fallback)
   const key = available.some(f => f.key === selected) ? selected : fallback
   const field = available.find(f => f.key === key)
   const isBp = key === BP_KEY
-  const points = key && !isBp ? measurementSeries(S, key, range) : []
+  const isWeight = key === 'bodyweight'
+  const points = isWeight ? weightTrend(S, range) : isBp ? [] : measurementSeries(S, key, range)
   const bpLines = isBp ? bpSeries(S, range) : null
-  const unit = isBp ? 'mmHg' : fieldUnit(field, lengthUnitOf(S))
-  const all = key ? measurementSeries(S, isBp ? 'bpSys' : key) : []
+  const unit = isWeight ? S.unit : isBp ? 'mmHg' : fieldUnit(field, lengthUnitOf(S))
+  const all = isBp ? bpLines.sys : points
   const latest = all.at(-1)
-  const previous = all.at(-2)
+  const previous = all.length > 1 ? all[0] : null
   const delta = !isBp && latest && previous ? Math.round((latest.y - previous.y) * 10) / 10 : null
   const latestBp = isBp && latest ? bpOf(S.measurements.find(e => e.d === latest.d)) : null
   const recent = [...S.measurements].reverse()
@@ -319,21 +321,26 @@ export default function Measurements() {
         <div>
           <div className="muted small">{field ? t(field.label) : t('Body measurements')}</div>
           <div className="big" style={{ marginTop: 3 }}>{latest ? <>{latestBp ? bpText(latestBp) : fmtNum(latest.y)} <span className="muted" style={{ fontSize: 'var(--fs-callout)' }}>{unit}</span></> : '–'}</div>
+          {latest && <div className="small muted">{fmtDate(latest.d, true)}{latest.note ? ' · ' + latest.note : ''}</div>}
           {latestBp?.pulse != null && <div className="small" style={{ marginTop: 3, color: 'var(--label-2)' }}>{t('Pulse {0} bpm', latestBp.pulse)}</div>}
-          {delta != null && delta !== 0 && <div className="small" style={{ marginTop: 3, color: 'var(--label-2)' }}>{delta > 0 ? '+' : ''}{withUnit(delta, unit)} {t('since previous')}</div>}
+          {delta != null && <div className="small" style={{ marginTop: 3, color: 'var(--label-2)' }}>{delta > 0 ? '+' : ''}{withUnit(delta, unit)} 较区间首条</div>}
         </div>
-        <Button size="sm" icon="plus" onClick={() => measurementLogSheet()}>{t('Log')}</Button>
+        <Button size="sm" icon="plus" onClick={() => isWeight ? bwSheet() : measurementLogSheet()}>{t('Log')}</Button>
       </div>
       {available.length > 0 && <div className="sect-b measure-select"><SelectRow
         title={t('Measurement')} sheetTitle={t('Choose measurement')} value={key} onChange={setSelected}
         options={available.map(f => ({ value: f.key, label: t(f.label) }))} />
       </div>}
       <Segmented className="seg-range" value={range} onChange={setRange}
-        options={[{ value: 30, label: '1M' }, { value: 90, label: '3M' }, { value: 365, label: '1Y' }, { value: 0, label: t('All') }]} />
+        options={[{ value: 30, label: '30 天' }, { value: 90, label: '90 天' }, { value: 365, label: '365 天' }, { value: 0, label: t('All') }]} />
       <div className="chart">{isBp
         ? <LineChart points={bpLines.sys} h={170} unit={unit} ariaLabel={t('Blood pressure')}
           series={[{ points: bpLines.sys, color: 'var(--red)', label: t('Systolic') }, { points: bpLines.dia, color: 'var(--blue)', label: t('Diastolic') }]} />
         : <LineChart points={points} h={170} unit={unit} color="var(--teal)" ariaLabel={field ? t(field.label) : t('Body measurements')} />}</div>
+      {isWeight && <div className="row between">
+        <Button variant="ghost" onClick={weighInsSheet}>体重历史</Button>
+        <Button variant="ghost" onClick={() => measurementLogSheet()}>记录身体指标</Button>
+      </div>}
       {isBp && <div className="cal-legend" style={{ justifyContent: 'center' }}>
         <span><i style={{ background: 'var(--red)' }} />{t('Systolic')}</span>
         <span><i style={{ background: 'var(--blue)' }} />{t('Diastolic')}</span>
@@ -345,7 +352,7 @@ export default function Measurements() {
     {/* Check-in reminders (components/CheckinReminder.jsx): how often, bundled into one notification. */}
     {S.checkinShortcut !== false && <div className="sect-b" style={{ marginBottom: 14 }}><CheckinReminderRow page /></div>}
 
-    {!available.length && <div className="card">
+    {available.length === 1 && <div className="card">
       <div className="muted small">{t('Choose the measurements you want to track, then log your first check-in.')}</div>
       <div style={{ height: 10 }} /><Button onClick={manageMeasurementsSheet}>{t('Choose measurements')}</Button>
     </div>}
