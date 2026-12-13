@@ -6,16 +6,18 @@
 ## 必须由所有者先做（外部授权）
 
 1. **部署代记投递契约**：`scripts/sql/easy_v2_partner_records.sql`
-   - 前置：管理员评审 → 独立备份 → 演练库演练 → 冲突测试 → 回滚演练。
-   - 文件开头的校验块会检查 `easy_private.partner_grants` 是否有 `owner_id / partner_id / allow` 三列；
-     没有就**直接报错**，不会按错的结构执行。执行前请先核对这张表的真实列名与语义。
+   - 演练库演练、冲突测试、回滚演练已完成（`node scripts/rehearse-staged-sql.mjs`，第二十九刀）；剩下管理员评审 → 独立备份 → 执行。
+   - 授权按**已部署**的结构判断：`easy_private.partner_grants(subject_id, recorder_id)` + `easy_private.can_record`。
+     文件开头的校验块会核对这两列与这个函数是否存在，没有就**直接报错**，不会按错的结构执行。
+   - 回滚会丢掉主人还没拉走的代记记录，执行前先备份。
    - 未部署时：关系接口照常可用，代记记录只会留在本机待发箱（界面如实显示「还没送达」）。
 2. **部署文档同步契约**：`scripts/sql/easy_v2_doc_sync.sql`（新数据云同步；未部署前新数据只在本机）。
+   - 同样已完成隔离演练；执行后先推一份接近上限的文档，确认网关不会在 8MB 之前拒绝。回滚会丢掉部署后写入的文档。
 3. **登记账户与健康数据集绑定**（`easy_private.health_device_access`），否则账户读不到设备数据。
 
 ## 普通模型可以接续的任务
 
-1. **双人训练条的真实页面验收**（本环境没有可用的 Chromium，只做了单测与构建）
+1. **双人训练条的真实页面验收**（上一棒的环境没有可用的 Chromium，只做了单测与构建；本机有 Chromium，可直接做）
    - 代码：`frontend/src/components/EasyDuoBar.jsx`（挂载点 `frontend/src/App.jsx` 里 `duoOn && <EasyDuoBar />`）。
    - 做法：演示构建，390×844 与 1280×900，开双人训练 → 记录搭子的一组 → 看轮换与两个独立的休息计时 →
      结束训练后确认自动退出双人模式；截图存 `docs/rebuild-evidence/`。
@@ -36,6 +38,12 @@
    - 现状：复用已部署的邀请码流程（`easy_v2_partner_invite` / `easy_v2_partner_accept`），邀请码在两个账户之间传递。
    - 若产品坚持「输入对方数字账号直接邀请」，需要新的服务端接口（账号 → user_id 的解析在 Edge Function 的 HMAC 映射里），
      属 staged 变更，不要在客户端绕过去。
+6. **`src/App.workout-tabbar.test.jsx` 收尾时的环境性错误**（2026-12-13 全量单测里出现，与第二十九刀的改动无关：把改动 stash 掉、去掉根目录依赖后同样出现）
+   - 现象：3 个用例全部通过，但用例结束后 React 才报「A suspended resource finished loading inside a test, but the event was not wrapped in act(...)」，
+     vitest 在关闭 worker 时正好有一条控制台消息没发完，于是整次运行以 `EnvironmentTeardownError` 退出（退出码 1）。
+   - 另一条线同一份代码的全量运行是 0 失败，所以它跟机器状态 / 时序有关，不是断言失败。
+   - 做法：在这个用例里等挂起的资源加载完再结束（`await act(...)`），或把它的控制台输出在收尾前清掉；改完用
+     `npx vitest run src/App.workout-tabbar.test.jsx` 单跑确认退出码为 0。
 
 ## 不要做的事
 

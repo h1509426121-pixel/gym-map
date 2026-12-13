@@ -12,6 +12,13 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, ACCOUNT_SESSION_KEY } from './e
 
 export const MIN_PASSWORD_LENGTH = 8
 
+/**
+ * 结果里的 `owner_id` 指向**别人**的接口：只有「搭子代记投递」这一个。
+ * 它返回的是记录所属的主人（调用者正是因此才不是本人），按「owner_id 必须是调用者本人」去核对会把每一次
+ * 成功的投递都判成串号。代记以外的接口照旧核对。
+ */
+const DELEGATED_OWNER_RPC = new Set(['easy_v2_partner_record_push'])
+
 /** 数字账号：11 位数字，空格与连字符忽略。它是账号标识，不是手机号，不做任何真实号码校验。 */
 export function normalizeAccountNumber(value) {
   const account = String(value ?? '').trim().replace(/[\s-]/g, '')
@@ -134,7 +141,10 @@ export function createAccountClient({ url = SUPABASE_URL, key = SUPABASE_PUBLISH
     const who = await raw('/auth/v1/user', { token })
     if (!who?.id || who.id !== session?.user?.id) throw fail('SESSION_CHANGED', 401)
     const result = await raw('/rest/v1/rpc/' + name, { method: 'POST', token, body: params })
-    if (isMap(result) && result.owner_id !== undefined && String(result.owner_id).toLowerCase() !== String(session.user.id).toLowerCase()) throw fail('OWNER_MISMATCH')
+    if (isMap(result) && result.owner_id !== undefined) {
+      const expected = DELEGATED_OWNER_RPC.has(name) ? params?.p_owner : session.user.id
+      if (String(result.owner_id).toLowerCase() !== String(expected ?? '').toLowerCase()) throw fail('OWNER_MISMATCH')
+    }
     return result
   }
 

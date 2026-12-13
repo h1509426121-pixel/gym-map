@@ -1,25 +1,32 @@
 -- Easy Pro 健身搭子：代记记录的服务端投递（**staged，未在生产执行**）。
 --
--- 关系本身复用已部署的接口（easy_v2_partners / easy_v2_partner_invite / easy_v2_partner_cancel /
--- easy_v2_partner_accept / easy_v2_partner_set），本文件不新建关系表。
+-- 关系本身复用已部署的接口（easy_v2_partners / easy_v2_partner_invite / easy_v2_partner_accept /
+-- easy_v2_partner_cancel / easy_v2_partner_set），本文件不新建关系表，也不改已部署的表。
 -- 本文件只补「代记」这一段：搭子把**训练记录**投给账号主人，服务端校验授权，主人自己拉回并入自己的历史。
+--
+-- 授权以**已部署**的账户基础为准（2026-12-08 应用）：
+--   · easy_private.partner_grants(subject_id, recorder_id)：一行就是一次授权（没有 allow 列，撤销即删除）；
+--   · easy_private.can_record(subject, recorder)：双方都必须是已激活的账户，且存在授权（或本人）。
+--   早先的草稿假设的是 partner_grants(owner_id, partner_id, allow)，与已部署的结构不符；开头的校验块
+--   会拒绝执行，不会按错的结构建出任何东西。
 --
 -- 规则（服务端强制，客户端只是提示）：
 --   · 一个账户永久对应一个独立用户：没有共享账户、没有重复档案、没有旧共享房间。
---   · 代记必须先有授权：easy_private.partner_grants 里 owner = 主人、partner = 代记人、allow = true。
---     没有授权整批拒绝（PARTNER_NOT_AUTHORIZED）；授权撤销后同样的拒绝。
---   · 只收训练记录：payload.kind 必须是 'set'，且不得带归属字段与身体 / 健康字段；不合规的单条拒绝。
+--   · 代记必须先有授权：easy_private.can_record(主人, 代记人) 为真；没有授权整批拒绝（PARTNER_NOT_AUTHORIZED）。
+--   · 只收训练记录：payload 必须是 kind = 'set' 的对象，带 sessionId / d（YYYY-MM-DD）/ exId / set（对象），
+--     顶层与 set 内都不得带归属字段与身体 / 健康字段；不合规的单条拒绝，其余照常接收。
+--     这与客户端 lib/easy-partner-records.js 的 validPartnerRecord 是同一套判断，改一边必须改另一边。
+--     单条大小上限 65536：服务端按字节计（octet_length），客户端按字符计，非 ASCII 文本服务端更严格。
 --   · 幂等：同一 (主人, 记录 id) 只存一条，重复提交不会多出一条。
 --   · 归属在创建时就定死：记录写进主人的待收表，主人拉回后并入**主人自己的**文档。
 --   · 主人按游标拉回（不改数据）：响应丢了可以按同一游标再取一次，不会丢；客户端按记录 id 去重。
 --
 -- 执行前必须由所有者完成：管理员评审、独立备份、演练库演练、冲突测试、回滚演练。
--- 本文件开头的校验块会在 easy_private.partner_grants 的列名与假设不符时直接报错，避免按错的结构执行。
+-- 隔离演练：node scripts/rehearse-staged-sql.mjs（真实 PostgreSQL，不连生产）。
 --
--- 回滚：
+-- 回滚（主人还没拉走的代记记录会随表一起消失，执行前先备份）：
 --   drop function if exists public.easy_v2_partner_record_pull(bigint, integer);
 --   drop function if exists public.easy_v2_partner_record_push(uuid, jsonb);
---   drop function if exists easy_private.partner_can_record(uuid);
 --   drop table if exists easy_private.partner_records;
 begin;
 
@@ -27,12 +34,15 @@ do $$
 declare missing text;
 begin
   select string_agg(c, ', ') into missing
-    from unnest(array['owner_id', 'partner_id', 'allow']) c
+    from unnest(array['subject_id', 'recorder_id']) c
    where not exists (
      select 1 from information_schema.columns
       where table_schema = 'easy_private' and table_name = 'partner_grants' and column_name = c);
   if missing is not null then
     raise exception 'easy_private.partner_grants 缺少列：%。请先核对实际表结构（列名 / 语义）再执行本文件。', missing;
+  end if;
+  if to_regprocedure('easy_private.can_record(uuid,uuid)') is null then
+    raise exception '缺少 easy_private.can_record(uuid,uuid)：请先核对已部署的账户基础再执行本文件。';
   end if;
 end $$;
 
@@ -49,17 +59,8 @@ alter table easy_private.partner_records enable row level security;
 revoke all on easy_private.partner_records from public, anon, authenticated, service_role;
 create index if not exists partner_records_seq on easy_private.partner_records(owner_id, seq);
 
--- 对方现在能不能给这个账户代记。
-create or replace function easy_private.partner_can_record(p_owner uuid) returns boolean
-language sql stable security definer set search_path='' as $$
-  select exists(
-    select 1 from easy_private.partner_grants g
-     where g.owner_id = p_owner and g.partner_id = auth.uid() and g.allow
-  )
-$$;
-revoke all on function easy_private.partner_can_record(uuid) from public, anon, authenticated, service_role;
-
 -- 搭子投递代记记录。没有授权整批拒绝；不合规的单条拒绝，其余照常接收。
+-- 响应里的 owner_id 是记录所属的**主人**（调用者因此不是本人），客户端按请求里的 p_owner 核对。
 create or replace function public.easy_v2_partner_record_push(p_owner uuid, p_records jsonb) returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare u uuid := auth.uid(); r jsonb; rid text; body jsonb;
@@ -75,7 +76,7 @@ begin
      or jsonb_array_length(p_records) = 0 or jsonb_array_length(p_records) > 100 then
     raise exception 'INVALID_BATCH' using errcode='22023';
   end if;
-  if not easy_private.partner_can_record(p_owner) then
+  if not easy_private.can_record(p_owner, u) then
     raise exception 'PARTNER_NOT_AUTHORIZED' using errcode='42501';
   end if;
   for r in select value from jsonb_array_elements(p_records) loop
@@ -85,7 +86,12 @@ begin
        or body is null or jsonb_typeof(body) <> 'object'
        or octet_length(body::text) > 65536
        or coalesce(body->>'kind', '') <> 'set'
-       or (body ?| array['owner_id', 'user_id', 'weight', 'bodyweight', 'bodyFat', 'measurements', 'healthDays', 'xiaomiReadings']) then
+       or coalesce(jsonb_typeof(body->'sessionId'), '') <> 'string' or coalesce(body->>'sessionId', '') = ''
+       or coalesce(jsonb_typeof(body->'exId'), '') <> 'string' or coalesce(body->>'exId', '') = ''
+       or coalesce(body->>'d', '') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+       or jsonb_typeof(body->'set') is distinct from 'object'
+       or (body ?| array['owner_id', 'user_id', 'weight', 'bodyweight', 'bodyFat', 'measurements', 'healthDays', 'xiaomiReadings'])
+       or ((body->'set') ?| array['owner_id', 'user_id', 'weight', 'bodyweight', 'bodyFat', 'measurements', 'healthDays', 'xiaomiReadings']) then
       rejected := rejected || jsonb_build_array(jsonb_build_object('id', coalesce(rid, ''), 'reason', 'INVALID_RECORD'));
       continue;
     end if;
