@@ -541,3 +541,13 @@ videos（`views/Workout.jsx:616`、`components/SetVideo.jsx:225`）、watch（`l
   的 2 项：本机时区 Asia/Shanghai 下的既有日期相关用例，UTC 下通过，与本次改动无关）；构建通过
   （`version.json` 3.16.20）；真实浏览器（390×844 / 320×800，合并后的构建）19 项全过（无控制台错误、无横向溢出），
   截图在 `docs/rebuild-evidence/boot-plan-20261214/`。
+- **发布与公网核对（3.16.20，2026-12-14）**：本分支经 PR #237 由所有者合入主线，主线头 `a18cc729`
+  （合并提交的树与本分支 `1329f4d7` 完全相同）。CI `easy-pro-release` verify **全部通过**：单测、隔离 SQL 演练、
+  发布/回退演练、构建、Chromium 发布闸门（publish / android 作业因仓库变量未开而跳过）。
+  按既定方式由执行方用 `scripts/ci/publish-pages.py` 把 **CI 验证过的 `verified-web` 产物**（286 个文件，
+  `index.html` SHA-256 `ab9515648128f4426c86669a502ebbcbe95b795764a65c6c7af3b61f7f27269c`）提升到 gh-pages 根
+  `aded1f03`，脚本完成公网逐字节校验；随后独立复核：公网 `version.json` 为 3.16.20，`index.html` 与 `sw.js`
+  的 SHA-256 与 CI 产物一致，`release-source.json` 记录 `source = a18cc7290e…`。
+  **回滚来源**：gh-pages 上一版 `764790f8`（3.16.19）。
+  **注意**：本机构建（分支提交 `1329f4d7`）与 CI 产物字节不同——构建会把源码提交号写进「关于」页的源码链接，
+  所以必须发布 CI 产物，不能用本机构建代替。
