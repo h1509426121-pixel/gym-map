@@ -15,7 +15,8 @@ import './index.css'
 // Easy Pro's own design system sits last so its tokens win over the upstream stylesheet.
 import './easy.css'
 import { handOverFromLaunchScreen } from './lib/boot.js'
-import { applyEasyLanguageDefault, EASY_EXERCISE_MEDIA } from './lib/easy-defaults.js'
+import { applyEasyLanguageDefault, EASY_EXERCISE_MEDIA, EASY_LANG } from './lib/easy-defaults.js'
+import { setLang } from './lib/i18n.js'
 import { applyEasyPolicy } from './lib/easy-policy.js'
 import { guardFocusZoom } from './lib/viewport-zoom.js'
 import { initBuildCaps } from './lib/channel.js'
@@ -55,11 +56,14 @@ if (MOBILE) startNetLog()
 const render = () => createRoot(document.getElementById('root')).render(
   <StrictMode><App /></StrictMode>
 )
+// Easy Pro 只有一种界面语言：简体中文，动作名后面也不附英文原文（lib/easy-defaults.js）。
+// 语言包在第一次绘制之前加载好，界面不会先闪一下英文；包没到也照常启动（最多等 1.5 秒）。
+const langReady = Promise.race([setLang(EASY_LANG, false, false).catch(() => {}), new Promise(r => setTimeout(r, 1500))])
 // The phone app first asks which build it is (lib/build-caps.js): openGym Offline must never show
 // a sync button, not even for a frame. The answer is a few milliseconds; a shell that never
 // answers still gets its app after a moment.
-if (MOBILE) Promise.race([initBuildCaps().catch(() => {}), new Promise(r => setTimeout(r, 700))]).then(render)
-else render()
+const capsReady = MOBILE ? Promise.race([initBuildCaps().catch(() => {}), new Promise(r => setTimeout(r, 700))]) : null
+Promise.all([langReady, capsReady]).then(render)
 
 // 统一账户：启动时把会话恢复回来。会话失效就回到本机模式（账户数据不会留在工作副本里）；
 // 网络失败保持现状，不清任何数据。

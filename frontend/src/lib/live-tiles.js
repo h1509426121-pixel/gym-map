@@ -134,7 +134,8 @@ export function recordLine (S, e, s) {
 export function effortText (S, v) {
   const kind = effortOf(S)
   const scale = EFFORT[kind] ? kind : 'rir'
-  return num(v) == null ? EFFORT[scale].hd + ' –' : `${EFFORT[scale].hd} ${fmtNum(v)}`
+  const hd = t(EFFORT[scale].hd)
+  return num(v) == null ? hd + ' –' : `${hd} ${fmtNum(v)}`
 }
 
 /**

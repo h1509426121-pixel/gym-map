@@ -194,10 +194,10 @@ export function GlanceNotification ({ view, live, now = Date.now(), stillSrc }) 
     : [view.sub, view.big, ...view.chips.map(c => c.t)].filter(Boolean).join(' · ')
   // Android's actions are words, every one of them (no icons in a notification's action row), so
   // Log set keeps its words there; the effort action says where the set stands, as on the phone.
-  const acts = resting ? [t('Pause'), '+ 15s', t('Skip')] : view.buttons.map(k => (k === 'restAdd' ? '+15 s' : k === 'pause' && view.paused ? st.tl?.['a.resume'] : k === 'effort' && st.cur?.tv?.effort ? st.cur.tv.effort : btnLabel(k, st.tl, live.attributes.labels)))
+  const acts = resting ? [t('Pause'), t('+15 s'), t('Skip')] : view.buttons.map(k => (k === 'restAdd' ? t('+15 s') : k === 'pause' && view.paused ? st.tl?.['a.resume'] : k === 'effort' && st.cur?.tv?.effort ? st.cur.tv.effort : btnLabel(k, st.tl, live.attributes.labels)))
   return <div className="gl-android" aria-hidden="true">
     <div className="gl-and-head">
-      <Icon name="dumbbell" /><span>openGym</span>
+      <Icon name="dumbbell" /><span>Easy Pro</span>
       {view.clock && <span className="gl-and-clock">{clockValue(view.clock, now)}</span>}
     </div>
     <div className="gl-and-body">
@@ -215,10 +215,10 @@ export function GlanceNotification ({ view, live, now = Date.now(), stillSrc }) 
 /** The buttons of a surface as words, in the order it draws them (the preview's spoken label). */
 export function buttonWords (view, live, surface) {
   const st = live.state
-  if (surface === 'android' && (view.phase === 'rest' || view.phase === 'switch')) return [t('Pause'), '+ 15s', t('Skip')]
+  if (surface === 'android' && (view.phase === 'rest' || view.phase === 'switch')) return [t('Pause'), t('+15 s'), t('Skip')]
   const steps = (view.steps || []).flatMap(x => [st.tl?.['a.' + x.f + 'Down'], st.tl?.['a.' + x.f + 'Up']])
   const list = view.buttons.filter(k => k !== 'log' && k !== 'finish').concat(view.buttons.filter(k => k === 'log' || k === 'finish'))
-  return [...steps, ...list.map(k => (k === 'restAdd' ? '+15 s' : k === 'pause' && view.paused ? st.tl?.['a.resume'] || t('Resume') : btnLabel(k, st.tl, live.attributes.labels)))].filter(Boolean)
+  return [...steps, ...list.map(k => (k === 'restAdd' ? t('+15 s') : k === 'pause' && view.paused ? st.tl?.['a.resume'] || t('Resume') : btnLabel(k, st.tl, live.attributes.labels)))].filter(Boolean)
 }
 
 /**

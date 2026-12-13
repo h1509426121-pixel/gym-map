@@ -183,7 +183,7 @@ describe('Settings → About: Easy Pro version, licence and source', () => {
       // The name and the release version lead the page; the licence is the first row under 开源信息.
       const head = host.querySelector('.ep-about')
       expect(head.textContent).toContain('Easy Pro')
-      expect(head.textContent).toContain('v')
+      expect(head.textContent).toContain('版本')
       expect(row('许可证').textContent).toContain('AGPL-3.0-or-later')
     }
   })

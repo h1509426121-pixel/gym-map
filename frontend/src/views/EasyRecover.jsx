@@ -118,7 +118,7 @@ export default function EasyRecover() {
         ) : (
           <p className="ep-note" style={{ marginTop: 0 }}>删掉的训练和计划会留在这里，可以随时恢复。</p>
         )}
-        <p className="ep-note">恢复会生成新的记录 id；原来的删除记录保持不变，所以不会和别的设备上的同名记录冲突。最多保留最近 50 条。</p>
+        <p className="ep-note">恢复会生成新的记录编号；原来的删除记录保持不变，所以不会和别的设备上的同名记录冲突。最多保留最近 50 条。</p>
       </section>
     </div>
   )

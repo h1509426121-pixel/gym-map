@@ -35,7 +35,7 @@ const PROBLEM = {
   limit: () => t('That’s more than a workout holds. Check the numbers.'),
 }
 
-const effortOf = s => (s.rir != null ? ` · ${EFFORT.rir.hd} ${fmtNum(s.rir)}` : s.rpe != null ? ` · ${EFFORT.rpe.hd} ${fmtNum(s.rpe)}` : '')
+const effortOf = s => (s.rir != null ? ` · ${t(EFFORT.rir.hd)} ${fmtNum(s.rir)}` : s.rpe != null ? ` · ${t(EFFORT.rpe.hd)} ${fmtNum(s.rpe)}` : '')
 
 // What a line was read as, the same sets in a row said once: "2 × 8 reps · 60 kg, 6 reps · 62.5 kg",
 // "3 × 1:00", "20 min · 3 km".

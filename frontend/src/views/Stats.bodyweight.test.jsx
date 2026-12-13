@@ -121,7 +121,7 @@ describe('Stats: Bodyweight view of exercise progress', () => {
     const card = exCard()
     pickChart(card, 'Bodyweight')
     expect(lastChart().points).toHaveLength(3)
-    press(card, '1M')
+    press(card, '30 days')
     expect(lastChart().points).toHaveLength(2)
   })
 })

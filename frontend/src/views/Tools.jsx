@@ -201,9 +201,9 @@ function BodyCard({ S, update, unit, toKg, bwNow, lenUnit, toCm, fromCm, neck, w
     </div>
     {!h && <div className="small dim" style={{ marginBottom: 8 }}>{t('Add your height once and every body number below fills in. It stays on this profile.')}</div>}
     <div className="tiles tools-tiles">
-      <div className="tile"><div className="l">BMI</div><div className="v v-sm">{b == null ? '–' : fmtNum(b)}</div>
+      <div className="tile"><div className="l">身体质量指数</div><div className="v v-sm">{b == null ? '–' : fmtNum(b)}</div>
         {b != null && <div className="small dim">{t(BMI_LABEL[bmiBand(b)])}</div>}</div>
-      <div className="tile"><div className="l">FFMI</div><div className="v v-sm">{f ? fmtNum(f.normalized) : '–'}</div>
+      <div className="tile"><div className="l">去脂体重指数</div><div className="v v-sm">{f ? fmtNum(f.normalized) : '–'}</div>
         {f ? <div className="small dim">{t('Lean mass {0}', fmtNum(Math.round(lean * 10) / 10) + ' ' + unit)}</div>
           : <div className="small dim">{t('Needs your body fat')}</div>}</div>
     </div>
@@ -248,4 +248,4 @@ function PaceCard({ S }) {
   </section>
 }
 
-const RACE_NAME = { '5k': '5K', '10k': '10K', half: 'Half marathon', marathon: 'Marathon' }
+const RACE_NAME = { '5k': '5 公里', '10k': '10 公里', half: 'Half marathon', marathon: 'Marathon' }

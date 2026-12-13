@@ -38,7 +38,7 @@ export const XIAOMI_FIELDS = Object.freeze([
   { id: 'xm-fat-mass', name: '脂肪量', unit: 'kg', from: 'fat_mass_kg' },
   { id: 'xm-bone-mass', name: '骨量', unit: 'kg', from: 'bone_mass_kg' },
   { id: 'xm-muscle-rate', name: '肌肉率', unit: '%', from: 'muscle_rate_pct' },
-  { id: 'xm-bmi', name: 'BMI', unit: 'none', from: 'bmi' },
+  { id: 'xm-bmi', name: '身体质量指数', unit: 'none', from: 'bmi' },
   { id: 'xm-visceral-fat', name: '内脏脂肪', unit: 'none', from: 'visceral_fat_level' },
   { id: 'xm-basal', name: '基础代谢', unit: 'none', from: 'basal_metabolism_kcal' },
   { id: 'xm-body-score', name: '身体评分', unit: 'none', from: 'body_score' },

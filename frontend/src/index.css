@@ -4864,11 +4864,6 @@ button.wl-summary{width:100%;padding:0 0 10px;text-align:start;border-radius:var
   .exmedia .gifhint,.exmedia .giftoggle{background:rgba(0,0,0,.8)}
 }
 
-/* #1037: the language on the first screen (components/LanguageChip.jsx), top corner, clear of the
-   notch. The button's own ::before already widens the hit area; min-height keeps it at 44 px. */
-.lang-chip{position:fixed;top:calc(var(--sat) + 10px);inset-inline-end:16px;z-index:5;min-height:44px;max-width:calc(100vw - 32px)}
-.lang-chip>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-
 /* The first workout's layout question (components/LayoutPick.jsx): two pictures of the screen. */
 .lp-opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 6px}
 .lp-opt{display:flex;flex-direction:column;align-items:stretch;gap:3px;text-align:start;padding:10px 10px 12px;border:1px solid var(--sep);border-radius:var(--r);background:var(--surface-2);color:var(--label);font:inherit;cursor:pointer;transition:transform 160ms cubic-bezier(.23,1,.32,1),border-color 160ms ease;touch-action:manipulation}
