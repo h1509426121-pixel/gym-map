@@ -22,6 +22,10 @@ import { noteLocalDoc } from './easy-local-profiles.js'
 const itemsCursorKey = owner => `easy_account_items_cursor_v1:${owner}`
 const legacyCacheKey = owner => `easy_account_legacy_sets_v1:${owner}`
 const LEGACY_FRESH_MS = 5 * 60_000
+// 缓存行的形状版本：数据首页按旧版口径统计需要 profileId / perSide / 其它运动日期，
+// 更早写下的缓存缺这些字段——按「还没读过」处理，重新只读一遍，不拿旧形状充数。
+const LEGACY_CACHE_SHAPE = 2
+const isDay = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
 const SAVE_FAILED = 'SAVE_FAILED'
 // 启动恢复因网络失败后的重试间隔（联网事件会立刻重试，不等这个时间）。
 const RESTORE_RETRY_MS = 30000
@@ -69,7 +73,7 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
   function legacySnapshot(owner) {
     const key = legacyCacheKey(owner)
     const hit = legacyCache?.key === key ? legacyCache : JSON.parse(storage.getItem(key) || 'null')
-    return hit?.key === key && Array.isArray(hit.rows) && Number.isFinite(hit.at) ? hit : null
+    return hit?.key === key && hit?.shape === LEGACY_CACHE_SHAPE && Array.isArray(hit.rows) && Number.isFinite(hit.at) ? hit : null
   }
   function cachedLegacy(expected) {
     if (!expected) return null
@@ -79,6 +83,7 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
       return hit?.profileId === expected.legacy_profile_id ? hit : null
     } catch { return null }
   }
+  const snapshotOf = hit => ({ rows: hit.rows, sportDays: Array.isArray(hit.sportDays) ? hit.sportDays : [] })
 
   function rememberLegacy(expected, pulled) {
     assertOwner(expected)
@@ -89,6 +94,7 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
     const names = new Map(backup.movements.map(move => [move.id, move.name]))
     const rows = backup.sets.filter(set => String(set.profileId) === String(profileId)).map(set => ({
       id: set.id,
+      profileId: String(set.profileId),
       day: set.day,
       movementId: set.movementId,
       equipmentId: set.equipmentId,
@@ -101,13 +107,18 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
       timed: set.movementId === 'preset:plank',
       mode: set.mode,
       setType: set.setType,
+      perSide: Boolean(set.perSide),
     }))
+    // 旧版统计天数时把「已记录其它运动」的日期也算进去：只留日期，不留内容。
+    const sportDays = [...new Set(backup.sports
+      .filter(sport => String(sport.profileId) === String(profileId) && isDay(sport.day))
+      .map(sport => sport.day))]
     const key = legacyCacheKey(expected.user_id)
     const prior = cachedLegacy(expected)
-    if (prior?.seq > pulled.serverSeq) return prior.rows
-    legacyCache = { key, profileId: expected.legacy_profile_id, rows, at: now(), seq: pulled.serverSeq }
+    if (prior?.seq > pulled.serverSeq) return snapshotOf(prior)
+    legacyCache = { key, profileId: expected.legacy_profile_id, rows, sportDays, shape: LEGACY_CACHE_SHAPE, at: now(), seq: pulled.serverSeq }
     try { storage.setItem(key, JSON.stringify(legacyCache)) } catch { /* in-memory cache still works */ }
-    return rows
+    return snapshotOf(legacyCache)
   }
   /** 一次账户状态的快照（界面读的就是它）。 */
   const snapshot = () => ({
@@ -260,6 +271,28 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
   }
 
   /**
+   * 读这个账户的原始旧记录（训练组 + 已记录其它运动的日期）。
+   * 刚读过（缓存还新鲜）就直接用缓存；同一账户并发只拉一次；换号 / 退出后旧请求不再写入。
+   */
+  async function readLegacySnapshot({ force = false } = {}) {
+    const expected = account
+    if (!expected) throw new Error('请先登录')
+    assertOwner(expected)
+    const hit = cachedLegacy(expected)
+    if (!force && hit && now() >= hit.at && now() - hit.at < LEGACY_FRESH_MS) return snapshotOf(hit)
+    if (legacyRequest?.expected === expected) return legacyRequest.promise
+    const request = pullAllItems(client.rpc, expected.user_id).then(pulled => {
+      const snapshot = rememberLegacy(expected, pulled)
+      if (!snapshot) throw new Error('无法确认旧训练档案归属')
+      return snapshot
+    }).finally(() => {
+      if (legacyRequest?.promise === request) legacyRequest = null
+    })
+    legacyRequest = { expected, promise: request }
+    return request
+  }
+
+  /**
    * 这台设备还没成功读过这个账户的历史（没有读取游标）时读一次。
    * 启动恢复会话后调用：上次登录时读取失败、或换了设备登录过的人，不会一直停在空历史。
    */
@@ -404,6 +437,8 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
     rpc: (name, params = {}) => { if (!account) throw new Error('请先登录'); return client.rpc(name, params) },
     importHistory: guard(importHistory),
     cachedLegacySets: () => cachedLegacy(account)?.rows ?? null,
+    /** 这个账户已经读到的旧记录（原始训练组 + 已记录其它运动的日期）；没读过就是 null。 */
+    cachedLegacySnapshot: () => { const hit = cachedLegacy(account); return hit ? snapshotOf(hit) : null },
     // Preview only the device's last confirmed scope while the same local session is restoring.
     // Record details and network operations still require the confirmed account.
     previewLegacyRecovery() {
@@ -414,22 +449,10 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
           ({ id, day, movementId, equipmentId, recordedAt, rir, note, reps, setType, name })) ?? null
       } catch { return null }
     },
+    /** 读这个账户的原始旧记录（训练组 + 其它运动日期）。刚读过就先用缓存；同一账户并发只拉一次。 */
+    readLegacySnapshot,
     async readLegacySets({ force = false } = {}) {
-      const expected = account
-      if (!expected) throw new Error('请先登录')
-      assertOwner(expected)
-      const hit = cachedLegacy(expected)
-      if (!force && hit && now() >= hit.at && now() - hit.at < LEGACY_FRESH_MS) return hit.rows
-      if (legacyRequest?.expected === expected) return legacyRequest.promise
-      const request = pullAllItems(client.rpc, expected.user_id).then(pulled => {
-        const rows = rememberLegacy(expected, pulled)
-        if (!rows) throw new Error('无法确认旧训练档案归属')
-        return rows
-      }).finally(() => {
-        if (legacyRequest?.promise === request) legacyRequest = null
-      })
-      legacyRequest = { expected, promise: request }
-      return request
+      return (await readLegacySnapshot({ force })).rows
     },
     ensureHistory,
     syncHealth: guard(syncHealth),

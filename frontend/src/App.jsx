@@ -138,6 +138,8 @@ const EasyTraining = lazyView(() => import('./views/EasyTraining.jsx'))
 const EasyData = lazyView(() => import('./views/EasyData.jsx'))
 // 数据首页的二级页：训练分析（训练量、进步、周报、日历、力量趋势、个人最佳、肌群分布）。
 const EasyAnalysis = lazyView(() => import('./views/EasyAnalysis.jsx'))
+// 数据首页的二级页：身体数据详情（体重趋势、睡眠、心率与设备记录入口）。
+const EasyDataBody = lazyView(() => import('./views/EasyDataBody.jsx'))
 // 设置首页的三个二级页：训练偏好、数据与同步、备份与恢复。
 const EasyTrainingPrefs = lazyView(() => import('./views/EasyTrainingPrefs.jsx'))
 const EasySync = lazyView(() => import('./views/EasySync.jsx'))
@@ -476,6 +478,7 @@ function Shell() {
       <Route path="/gym-map" element={<EasyGymMap />} />
       <Route path="/data" element={<EasyData />} />
       <Route path="/data/analysis" element={<EasyAnalysis />} />
+      <Route path="/data/body" element={<EasyDataBody />} />
       <Route path="/training-prefs" element={<EasyTrainingPrefs />} />
       <Route path="/sync" element={<EasySync />} />
       <Route path="/backup" element={<EasyBackup />} />

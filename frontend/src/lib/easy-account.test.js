@@ -280,8 +280,62 @@ describe('统一账户的门面', () => {
   })
 })
 
-describe('统一账户的身份切换信号', () => {
-  it('登录与退出都会先发出信号，其它标签页据此重新加载', async () => {
+describe('账户旧记录快照（数据首页统计用）', () => {
+  const sportRow = (id, profileId, day, seq) => ({ kind: 'activity', item_id: 'sport:' + id, payload: { id: 'sport:' + id, profileId, day, entryType: 'sport' }, deleted: false, seq })
+
+  it('快照带原始训练组的档案、单侧标记与其它运动日期', async () => {
+    const mine = setRow('mine', 'p1', 2)
+    mine.payload.perSide = true
+    const { account } = make({ rows: [profileRow('p1', 1), mine, sportRow('s1', 'p1', '2026-12-02', 3), sportRow('s2', 'p2', '2026-12-03', 4)] })
+    await account.login('13800138000', 'secret123')
+    const snapshot = await account.readLegacySnapshot()
+    expect(snapshot.rows).toEqual([expect.objectContaining({ id: 'mine', profileId: 'p1', perSide: true })])
+    // 其它档案的运动不算进来。
+    expect(snapshot.sportDays).toEqual(['2026-12-02'])
+    expect(account.cachedLegacySnapshot()).toEqual(snapshot)
+  })
+
+  it('旧形状的缓存按「还没读过」处理：重新只读一遍，不拿缺字段的行充数', async () => {
+    const { account, storage, client } = make({ rows: [profileRow('p1', 1), setRow('old', 'p1', 2)] })
+    await account.login('13800138000', 'secret123')
+    const cached = JSON.parse(storage.getItem('easy_account_legacy_sets_v1:u1'))
+    storage.setItem('easy_account_legacy_sets_v1:u1', JSON.stringify({ ...cached, shape: undefined, rows: cached.rows.map(({ perSide, profileId, ...rest }) => rest) }))
+    const reopened = make({ storage, client })
+    await reopened.account.restore()
+    expect(reopened.account.cachedLegacySnapshot()).toBeNull()
+    const snapshot = await reopened.account.readLegacySnapshot()
+    expect(snapshot.rows[0]).toMatchObject({ id: 'old', profileId: 'p1', perSide: false })
+  })
+
+  it('换号与退出不串号：另一个账户读不到上一个账户的旧记录', async () => {
+    const storage = memoryStorage()
+    const a = make({ storage, rows: [profileRow('p1', 1), setRow('s1', 'p1', 2)] })
+    await a.account.login('13800138000', 'secret123')
+    expect(a.account.cachedLegacySnapshot().rows).toHaveLength(1)
+    await a.account.logout()
+    expect(a.account.cachedLegacySnapshot()).toBeNull()
+    const b = make({ storage, initial: a.box.S, client: fakeClient({ rows: [profileRow('p2', 1), setRow('s2', 'p2', 2)], account: { user_id: 'u2', legacy_profile_id: 'p2', display_name: '玉' } }) })
+    await b.account.login('13900139000', 'secret123')
+    const snapshot = await b.account.readLegacySnapshot()
+    expect(snapshot.rows.map(row => row.id)).toEqual(['s2'])
+    // 第一个账户的缓存还在自己的键下，没有被第二个账户改写。
+    expect(JSON.parse(storage.getItem('easy_account_legacy_sets_v1:u1')).rows.map(row => row.id)).toEqual(['s1'])
+  })
+
+  it('重复刷新：刚读过的账户用缓存，不再拉云端；强制刷新才重读', async () => {
+    const { account, client } = make({ rows: [profileRow('p1', 1), setRow('s1', 'p1', 2)] })
+    await account.login('13800138000', 'secret123')
+    const pulls = () => client.calls.filter(([name]) => name === 'easy_v2_pull').length
+    const before = pulls()
+    await account.readLegacySnapshot()
+    await account.readLegacySnapshot()
+    expect(pulls()).toBe(before)
+    await account.readLegacySnapshot({ force: true })
+    expect(pulls()).toBe(before + 1)
+  })
+})
+
+describe('统一账户的身份切换信号', () => {  it('登录与退出都会先发出信号，其它标签页据此重新加载', async () => {
     const { account, storage } = make({ rows: [profileRow('p1', 1)] })
     expect(storage.getItem('easy_account_doc_epoch_v1')).toBe(null)
     await account.login('13800138000', 'secret123')

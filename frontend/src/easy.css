@@ -536,6 +536,47 @@
 .ep-today-list > li[data-complete] { opacity: 0.55; }
 .ep-panel-title { margin: 0 0 8px; font-size: 17px; line-height: 22px; font-weight: 600; }
 
+/* 数据首页：本周 / 累计两格、近期进步、身体数据三项与三个入口。 */
+.ep-data-avatar {
+  flex: none; display: grid; place-items: center;
+  width: var(--ep-tap); height: var(--ep-tap); margin: -6px 0 0; padding: 0;
+  background: transparent; border: 0; border-radius: 50%;
+}
+.ep-data-avatar:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; }
+.ep-data-avatar-face {
+  width: 34px; height: 34px; border-radius: 50%; overflow: hidden; position: relative;
+  display: grid; place-items: center; font-size: 15px; font-weight: 700;
+  background: linear-gradient(160deg, var(--ep-lead-bg), var(--ep-bg)); color: var(--ep-accent);
+}
+.ep-data-avatar-face.on { background: var(--ep-lead-bg); color: var(--ep-accent); }
+.ep-data-avatar-face > img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ep-data-avatar-face svg { display: block; width: 20px; height: 20px; }
+.ep-data-overview { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0 0 12px; }
+.ep-data-overview .ep-tile {
+  min-height: 96px; gap: 4px; padding: 14px 16px;
+  background: var(--ep-card); border: 1px solid var(--ep-sep); border-radius: var(--ep-radius);
+}
+.ep-data-overview .ep-tile strong { font-size: 28px; line-height: 34px; font-variant-numeric: tabular-nums; }
+.ep-data-progress {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 40px; border-bottom: 1px solid var(--ep-sep);
+}
+.ep-data-progress:last-child { border-bottom: 0; }
+.ep-data-progress-name { min-width: 0; overflow-wrap: anywhere; font-size: 16px; line-height: 22px; }
+.ep-data-progress-delta { flex: none; color: color-mix(in srgb, var(--ep-ready) 72%, var(--ep-ink)); font-variant-numeric: tabular-nums; }
+.ep-data-section { margin: 0 0 12px; padding: 4px 2px 6px; border-top: 1px solid var(--ep-sep); border-bottom: 1px solid var(--ep-sep); }
+.ep-body-summary-head { display: flex; align-items: center; gap: 8px; }
+.ep-data-heading {
+  flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 4px;
+  min-height: var(--ep-tap); padding: 0; background: transparent; border: 0;
+  color: inherit; font: inherit; font-size: 20px; line-height: 26px; font-weight: 700; text-align: start;
+}
+.ep-data-heading:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; border-radius: 8px; }
+.ep-data-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 2px 0 6px; }
+.ep-data-metric { display: grid; gap: 2px; min-width: 0; }
+.ep-data-metric strong { font-size: 20px; line-height: 26px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ep-data-metric-empty { color: var(--ep-ink-2); }
+
 /* 数据首页：睡眠与恢复的少量读数卡、体重折线。 */
 .ep-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
 .ep-metric { display: grid; gap: 2px; padding: 12px; background: var(--ep-bg); border-radius: 12px; }
