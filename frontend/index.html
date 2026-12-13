@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script>
-  // 第一帧之前把外观定下来：主题（浅色 / 深色 / 跟随系统）与语言方向都从本机保存的状态读，
-  // 页面底色直接就是 Easy Pro 自己的页面底色。启动时看到的那一块底色和随后出现的界面是同一块，
-  // 没有黑屏、没有白闪，也不需要任何启动动画来遮。
+  // 第一帧之前把外观定下来：主题（浅色 / 深色 / 跟随系统）从本机保存的状态读，页面底色直接就是
+  // Easy Pro 自己的页面底色。启动时看到的那一块底色和随后出现的界面是同一块，没有黑屏、没有白闪，
+  // 也不需要任何启动动画来遮。界面只有简体中文（main.jsx），语言与方向直接写在标签上。
   (function () {
     var LIGHT = '#f2f5f9', DARK = '#111925';
     var s = {};
@@ -14,14 +14,9 @@
     var theme = s.theme === 'light' || s.theme === 'dark' ? s.theme
       : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
     var de = document.documentElement;
-    de.dataset.theme = theme;
-    var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = theme === 'dark' ? DARK : LIGHT;
-    // i18n-core RTL_LANGS is the runtime source of truth — keep this list in sync.
-    var browserLang = (navigator.language || 'en').slice(0, 2).toLowerCase();
-    var l = s.lang || (browserLang === 'ar' || browserLang === 'fa' ? browserLang : 'en');
-    de.lang = l;
-    de.dir = l === 'ar' || l === 'fa' ? 'rtl' : 'ltr';
+    de.setAttribute('data-theme', theme);
+    var meta = document.querySelector ? document.querySelector('meta[name="theme-color"]') : null;
+    if (meta) meta.setAttribute('content', theme === 'dark' ? DARK : LIGHT);
   })();
 </script>
 <style>

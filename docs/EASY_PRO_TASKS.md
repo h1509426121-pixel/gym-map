@@ -753,3 +753,84 @@ videos（`views/Workout.jsx:616`、`components/SetVideo.jsx:225`）、watch（`l
   为 3.16.25，`index.html` / `sw.js` 的 SHA-256 与 `gh-pages` 头、与发布回执一致，公开的 `assets/EasyGymMap-*.js` 里带着竖版
   示意图。**现网就是 3.16.25，本批已在其中。**
   教训：公网 CDN 的分发可能超过三分钟，校验窗口要按分钟级放宽（脚本默认 180 秒）；失败时脚本会自己回滚，不需要人工补救。
+
+### 2026-12-14 十四项底层改造（3.16.26）
+
+**基线**：开工时的主线头是 `fa5dff7b`（3.16.22）。本线工作期间另外两条线先后合入并发布了「全局简体中文」（PR #239，3.16.23）、
+「器械地图竖版示意图」（PR #240，3.16.24）与「集中收尾与上线」（PR #241，3.16.25）。按「重复的部分以先合入的为准」，本线两次把改动整体挪到新的主线头上继续
+（先到 `1002f350`，再到 `ec4b6d23`），只保留不重复的部分；版本递增到 **3.16.26**（3.16.24、3.16.25 已被另外两条线发布）。
+没有改数据模型、账户与同步契约、历史数据与不可变 ID；没有碰生产数据库与安卓工程。
+
+**1 启动闪屏**（`frontend/index.html`、`App.jsx`、`lib/page-motion.js`）
+- 第一帧之前把主题定下来：内联脚本从本机状态读「浅色 / 深色 / 跟随系统」，写 `data-theme` 与 `theme-color`；
+  内联样式把 `html` / `body` 的底色直接设成 Easy Pro 自己的页面底色（`#f2f5f9` / `#111925`），样式表加载前后都是这一块颜色。
+  以前第一帧是底座默认的深色（主题属性在应用挂载之后才写），随后才切到浅色。
+- 去掉启动图标页：应用还不知道是谁的时候不再画图标，只留已经上好色的页面底色。不恢复任何启动动画。
+- 首次加载的页面不再整页淡入（`pageMotion` 对首次加载返回 `none`）；主题与强调色改在布局阶段应用。
+- 界面只有简体中文，方向不再需要在启动时判断：`boot-lang.test.js` 随那段逻辑一起去掉，改为 `boot-theme.test.js`（3 项）。
+
+**2 / 3 今日训练与周计划合并、周计划排版**（`views/EasyTraining.jsx`、`components/EasyWeekPanel.jsx`、`App.jsx`、`easy.css`）
+- `/training` 与 `/plan` 渲染的是同一个组件：一份页头（日期、「训练」、器械地图、设置）、一条切换栏，切换只换下面的内容区域。
+  `App.jsx` 在这两个网址之间不重新挂载页面、不做整页动画，所以背景、字体、标题与按钮位置不会跳。
+- 周计划七天一行一天（星期、训练名、动作数、箭头），休息日就是一行「休息」，不再占两行；390×844 下七行底边在 476px，首屏放得下。
+- 原来的 `views/EasyPlan.jsx` 变成内容区 `components/EasyWeekPanel.jsx`；计划工具里的「开始训练」（进独立训练页）去掉。
+
+**4 身体数据记录入口**（`components/EasyBodyLogSheet.jsx`、`lib/easy-body-log.js`）
+- 数据首页「身体数据」的「＋ 记录」与身体数据详情页的三个记录入口，打开的是体重、体脂率、骨骼肌量、肌肉量、脂肪量；
+  围度测量留在「测量历史与全部指标」里。
+- 写入位置与设备读数一致：体重进体重记录（手填优先于设备读数），体脂率与三项质量进当天那一条测量
+  （三项质量与小米体脂秤共用 `xm-skeletal-muscle` / `xm-muscle-mass` / `xm-fat-mass`）。只写填了的项，不补零、不覆盖已有读数。
+
+**5 弹窗打开时闪屏**（`easy.css`、`components/EasyExercisePicker.jsx`）
+- 遮罩不再做背景模糊（模糊要整页重绘，是打开时闪一下的来源）；遮罩、底部面板、居中对话框走同一条短时间线
+  （180 / 220ms），只动 `opacity` 与 `transform`，动画结束后不保留任何值，下拉关闭照常工作。
+- 选择器打开时不再对五千多个动作预热搜索词，也不再在首帧里排整个动作库。
+
+**6 / 8 / 9 动作库、添加动作、动作与器械 / 肌肉的关联**（`lib/easy-exercise-links.js`、`lib/easy-exercise-list.js`、
+`components/EasyExercisePicker.jsx`、`views/Library.jsx`、`lib/exercise-name-clean.js`、`lib/i18n-core.js`）
+- 动作清单只有一处来源（`relevantExercises`）：器械地图关联的动作、历史训练里的动作、计划里的动作（模板、当天单独安排、进行中的训练）、
+  收藏的和自己建的。底座自带的 5632 个动作不再出现在任何清单里；数据本身不动，历史记录、导出与备份照旧认得。
+- 添加动作的选择器只剩三样：一个搜索框、旁边一个「器械地图」入口、按用途分段的清单（最近使用 / 常用动作 / 计划里的动作 /
+  器械地图上的动作，一台器械一段 / 自己建的动作）。占位图片、筛选面板、分类标签、视图切换按钮全部去掉。
+- 动作库页换成同一份清单，按主要肌群分组。器械地图的「关联动作」、完整训练页里的替换、模板编辑的替换与补记的选动作也用同一份清单。
+- 动作 ↔ 肌群 ↔ 器械地图是同一套关联（`lib/easy-exercise-links.js`）：动作库、器械地图、肌群详情、今日训练、周计划都读它。
+  肌群详情页多了「练这个肌群的动作」；周计划的当天面板每条计划写出主要肌群。
+- 动作名称显示时去掉版本号、括号里的补充与视角词（`cleanExerciseName`，只动显示，搜索仍认原名）。主线 3.16.23 把「v. 2」改成了「(版本2)」，
+  这一步把括号一并去掉，所以最终显示里两者都没有。名称里的中文与单位不动；自己建的动作与别名按原样显示。
+
+**10 / 11 / 12 自动开练、红点与强制跳转、独立自由训练页**
+- 「添加动作」只打开选择器；选了动作才开今天这堂（`lib/easy-quick-record.js`）。选的就是今天计划里的动作时只开练，不加第二遍。
+- 底部导航去掉红点与「进行中的训练」跳转：点「训练」永远回训练首页（`components/EasyTabBar.jsx`）。
+- 常规操作里没有独立的自由训练页：进行中的训练一律在训练首页记（`lib/nav.js` 的 `sessionPath`、`App.jsx` 的 `WorkoutScreen`），
+  「继续训练」「完整训练页」两个入口去掉，没有总计时、没有「提前结束」询问、没有「0/0 组」。
+  完整训练页只留给「编辑已保存的训练」与「补记过去的训练」。
+
+**13 设计系统统一**（`easy.css`、`App.jsx`）
+- 今日训练页的色板改成全局变量；弹窗（`#modal-root`）与仍用底座界面的页面（设置子页、模板编辑、围度测量、完整训练页的编辑模式等，
+  `App.jsx` 标 `data-ep-legacy`）在这一层把底座自己的变量换成 Easy Pro 的那一套：同一套颜色、圆角、字号与强调色。
+  状态栏下面那一截不再用毛玻璃。
+
+**14 文案**：训练页空状态按真实情况说话——「今天好好休息」「今天的训练完成啦」「还没有排计划，想练就加一个动作」
+「今天排了训练，但还没有动作」「这堂训练里还没有动作」。
+
+**验证（本机构建，Chromium；账户请求全部由本地替身应答，不碰生产）**
+- 单测：`npx vitest run --maxWorkers=2`（重放到 `1002f350` 之后）**1011 个文件通过、2 个跳过、0 个不通过**；
+  `npm run check:native-localizations` 通过；`node scripts/check-locales.mjs`：26 locales, 6018 keys each — in sync。
+  随本轮改写或新增的用例：`lib/easy-exercise-links.test.js`（10）、`lib/easy-body-log.test.js`（11）、
+  `lib/exercise-name-clean.test.js`（7）、`lib/boot-theme.test.js`（3）、`components/EasyBodyLogSheet.test.jsx`（3）、
+  `components/EasyWeekPanel.test.jsx`（8）、`views/EasyTraining.test.jsx`（7）、`components/EasyExercisePicker.test.jsx`（6）、
+  `views/Library.test.jsx`（28）、`lib/easy-exercise-list.home.test.js`（10）、`lib/nav.test.js`（7）、
+  `lib/easy-quick-record.test.js`（14）、`App.workout-tabbar.test.jsx`（3）；`views/EasyPlan.test.jsx` 随页面合并去掉。
+- `scripts/ci/release-browser.py frontend/dist`：通过（exit 0）。
+- `scripts/ci/ui-simple-states.py frontend/dist`：**34 / 34**。新增的状态覆盖：添加动作不自动开练、选择器的形态、遮罩不做背景模糊、
+  `#/workout` 回到训练首页、底部「训练」不跳转、周计划七天在首屏内且休息日一行、记录身体数据的五项与落库、动作库只列用得上的动作。
+- `scripts/ci/ui-simple-acceptance.py frontend/dist`：**30 / 30**；`scripts/ci/easy-pro-acceptance.py frontend/dist`：**17 / 17**。
+- 验收脚本里改掉的两处是脚本自己的问题，不是产品问题：一处选择器同时匹配到按钮和它里面的图标（严格模式报错），
+  一处用 UTC 日期去找当天的测量条目（应用用的是本机日期）。
+
+**没有做的 / 边界**
+- 真实账户、真实设备、真实网络都没有验证；安卓工程的启动画面颜色没有改（网页这一侧已改）。
+- 底座自己的选择器仍列全部动作的地方：导入其它应用时「从动作库里选」、合并动作，以及不可达的页面（工具、周期化、结构平衡）。
+- 「强调色」设置仍在；弹窗与底座页面里强调色统一成 Easy Pro 的蓝，它现在只影响休息条、提示与原生状态栏。
+- 去掉版本号与括号后，个别只在括号里不同的动作在清单里会读成同一个名字。
+- 超级组、递减组、组内备注仍在完整训练页（编辑已保存的训练时），不在训练首页的记组面板里。

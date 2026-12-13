@@ -5,6 +5,7 @@ import React, { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRoot } from 'react-dom/client'
 import { EXDB } from './lib/exercises.js'
+import { cleanExerciseName } from './lib/exercise-name-clean.js'
 import { DEF, useStore } from './store/useStore.js'
 import { useUI } from './store/useUI.js'
 import { exConfigSheet, exerciseDetailSheet, exercisePicker } from './sheets.jsx'
@@ -84,8 +85,11 @@ describe('exercise picker', () => {
   it('lists favourites first and marks them, keeping the rest in catalogue order', () => {
     const plain = names((exercisePicker(vi.fn()), renderTop())).slice(1)   // drop "Create your own"
     useUI.setState({ sheets: [] })
-    const fav = [plain[7], plain[3]]
-    const favIds = fav.map(n => EXDB.find(e => e.n === n).id)
+    // Displayed names come cleaned (no version marks or parentheticals), so several catalogue entries
+    // can read the same: star two names that each appear exactly once.
+    const once = plain.filter(n => plain.filter(m => m === n).length === 1)
+    const fav = [once[7], once[3]]
+    const favIds = fav.map(n => EXDB.find(e => cleanExerciseName(e.n) === n).id)
     useStore.setState(s => ({ S: { ...s.S, favEx: favIds } }))
     exercisePicker(vi.fn())
     const host = renderTop()

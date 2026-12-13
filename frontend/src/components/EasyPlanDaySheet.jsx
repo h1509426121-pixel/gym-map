@@ -60,7 +60,7 @@ export default function EasyPlanDaySheet({ day, iso, close }) {
       {editable && (
         <button type="button" className="ep-row ep-day-add" onClick={add}>
           <span className="ep-row-label"><Icon name="plus" />给这一天加动作</span>
-          <span className="ep-row-value">常用 · 按肌群 · 器械地图</span>
+          <span className="ep-row-value">搜索 · 器械地图 · 新建</span>
         </button>
       )}
 

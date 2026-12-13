@@ -13,6 +13,7 @@ import { useUI } from './store/useUI.js'
 import { todayISO } from './lib/format.js'
 import { RecapHomeCard } from './components/Recap.jsx'
 import { exercisePicker, workoutDetailSheet, calendarSheet } from './sheets.jsx'
+import { EXDB } from './lib/exercises.js'
 import Library from './views/Library.jsx'
 import MuscleExplorer from './components/MuscleExplorer.jsx'
 import Home from './views/Home.jsx'
@@ -116,6 +117,8 @@ describe('Home: the streak card and check-in', () => {
 
 describe('exercise rows with a trailing button', () => {
   it('动作库：加入计划不会打开动作，点名称才打开', () => {
+    // 动作库只列用得上的动作：收藏几个，列表里才有行。
+    useStore.setState(s => ({ S: { ...s.S, favEx: Array.from({ length: 8 }, (_, i) => EXDB[i * 7].id) } }))
     const host = render(<Library />)
     const row = host.querySelector('.ep-ex-row')
     expect(row.getAttribute('role')).toBeNull()

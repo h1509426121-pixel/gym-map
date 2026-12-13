@@ -108,10 +108,10 @@ describe('on a long page', () => {
   })
 })
 
-it('never shows inside a workout', async () => {
+it('never shows inside the full editor (editing a saved workout)', async () => {
   const S = JSON.parse(JSON.stringify(DEF))
   S.sound = false
-  S.active = { id: 'test', name: 'Test', start: Date.now(), cur: 0, entries: [
+  S.active = { id: 'test', name: 'Test', start: Date.now(), cur: 0, editingWorkoutId: 'saved', entries: [
     { id: '1001', target: { mode: 'reps' }, sets: [{ w: 10, r: 5, done: false }] },
   ] }
   await start('#/workout', S)

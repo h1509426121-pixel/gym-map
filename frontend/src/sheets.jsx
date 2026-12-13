@@ -2091,14 +2091,14 @@ function ExercisePicker({ onPick, title, close, like, actionIcon, backups, askCo
   // can use does, and "All" is one tap back to everything. Suggested substitutes (#674) lead
   // whichever list that is. `relevant`: Easy Pro's own list only (map-linked, logged, planned and
   // custom exercises) instead of the base's whole catalogue.
-  const base = relevant ? relevantExercises(st) : allExercises(st)
-  const likeEx = like ? (EXIDX[like] || base.find(e => e.id === like) || null) : null
+  const source = relevant ? relevantExercises(st) : allExercises(st)
+  const likeEx = like ? (EXIDX[like] || source.find(e => e.id === like) || null) : null
   // A muscle nothing else trains gets no chip at all rather than one that lists nothing.
-  const likeTg = swapMuscleOf(likeEx) && sameMuscleFirst(base, likeEx).length ? swapMuscleOf(likeEx) : ''
+  const likeTg = swapMuscleOf(likeEx) && sameMuscleFirst(source, likeEx).length ? swapMuscleOf(likeEx) : ''
   const [bp, setBp] = useState(() => {
     if (!likeTg) return ''
     const prof = activeProfile(st)
-    return sameMuscleFirst(base, likeEx).some(e => !prof || exAvailable(st, e)) ? SAME : ''
+    return sameMuscleFirst(source, likeEx).some(e => !prof || exAvailable(st, e)) ? SAME : ''
   })                                        // '' = all, '★' = chosen, '☆' = favourites, '≈' = same muscle, else a body part
   const [eq, setEq] = useState([])          // [] = any equipment, else any of the picks (Discord)
   const [cat, setCat] = useState([])        // [] = any type, likewise
@@ -2114,7 +2114,7 @@ function ExercisePicker({ onPick, title, close, like, actionIcon, backups, askCo
   const bpStrip = useRef(null), eqStrip = useRef(null), catStrip = useRef(null)
   const onSearchFocus = useSheetKeyboard(searchRef)
   const moreRef = useAutoMore(() => setShown(s => s + 50))
-  const all = base.filter(e => e.id !== like)
+  const all = source.filter(e => e.id !== like)
   // The search words, built while the phone is idle before the first letter (review 1.4.6).
   useEffect(() => { warmSearch(all) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const gymS = gym == null ? st : { ...st, equipFilterOn: !!gym, activeEquipId: gym || st.activeEquipId }

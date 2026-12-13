@@ -205,7 +205,7 @@ def main():
             page.goto(f"{url}#/workout")
             page.wait_for_timeout(600)
             record("5c 进行中的训练没有独立页面：#/workout 回到训练首页", page.url.endswith("#/training") and page.locator(".ep-training").count() == 1, page.url[-30:])
-            page.locator('.ep-tabbar [data-tab="training"]').click()
+            page.locator('.ep-tabbar button[data-tab="training"]').click()
             page.wait_for_timeout(300)
             record("5c 点底部「训练」留在训练首页", page.url.endswith("#/training") and page.locator(".ep-tab-dot").count() == 0, page.url[-30:])
             page.close()
@@ -239,8 +239,11 @@ def main():
             page.locator('.sheet input[aria-label="体脂率"]').fill("15")
             page.get_by_role("button", name="保存", exact=True).click()
             page.wait_for_timeout(500)
+            # 按本机日期找当天的测量条目（应用用的是本机日期，不是 UTC 日期）。
             saved = page.evaluate("""() => { const s = JSON.parse(localStorage.getItem('gym_state_v1'));
-                return { w: s.bodyweight[0]?.w, fat: s.measurements.find(e => e.d === new Date().toISOString().slice(0, 10))?.bodyFat } }""")
+                const d = new Date(), p = n => String(n).padStart(2, '0');
+                const iso = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+                return { w: s.bodyweight[0]?.w, d: s.measurements[0]?.d, fat: s.measurements.find(e => e.d === iso)?.bodyFat } }""")
             record("5e 保存后体重与体脂率落库", saved["w"] == 70.5 and saved["fat"] == 15, str(saved))
             page.close()
 

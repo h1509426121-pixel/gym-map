@@ -933,6 +933,20 @@ body.ep-no-tabs .ep-page { padding-bottom: calc(var(--ep-tap) + 24px); }
   color: var(--ep-ink);
   font-family: var(--ep-font);
 }
+/* Safari before 16.2 has no color-mix(): plain stand-ins for the mixes above (same selector and
+   property inside an @supports-not block, the form the minifier cannot drop). */
+@supports not (color: color-mix(in srgb, red 50%, blue)) {
+  #modal-root,
+  .page[data-ep-legacy] {
+    --surface-2: var(--ep-sep);
+    --surface-3: var(--ep-sep);
+    --label-3: var(--ep-ink-2);
+    --label-4: var(--ep-sep);
+    --acc-2: var(--ep-accent);
+    --acc-soft: var(--ep-sep);
+    --acc-line: var(--ep-sep);
+  }
+}
 
 /* ── 弹窗外壳：打开时不闪 ──
    遮罩不做背景模糊（模糊要整页重绘，正是打开时闪一下的来源）；遮罩、底部面板、居中对话框走同一条
@@ -951,7 +965,6 @@ body.ep-no-tabs .ep-page { padding-bottom: calc(var(--ep-tap) + 24px); }
   font-size: var(--ep-body);
   line-height: 1.4;
   letter-spacing: 0;
-  will-change: auto;
   animation: ep-sheet-in 220ms cubic-bezier(.2, .75, .3, 1);
 }
 :where(#modal-root) .sheet { padding-inline: var(--ep-gutter); }

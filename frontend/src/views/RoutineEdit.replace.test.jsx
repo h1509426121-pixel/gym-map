@@ -45,8 +45,9 @@ function openReplace() {
   act(() => onReplace())
   expect(sheets.exercisePicker).toHaveBeenCalledOnce()
   const [onPick, opts] = sheets.exercisePicker.mock.calls[0]
-  // #473: the picker is told what it replaces, so it opens on the same muscle.
-  expect(opts).toEqual({ title: 'Replace exercise', like: BENCH })
+  // #473: the picker is told what it replaces, so it opens on the same muscle. Easy Pro lists only
+  // the exercises that are in use (map-linked, logged, planned, custom).
+  expect(opts).toMatchObject({ title: 'Replace exercise', like: BENCH, relevant: true })
   return onPick
 }
 

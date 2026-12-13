@@ -63,6 +63,10 @@ describe('swap picker opens on the same muscle', () => {
   it('mid-workout: Swap exercise starts on the target muscle, same equipment first, All goes back', () => {
     expect(CABLE_TRI).toBeTruthy()
     const S = structuredClone(DEF)
+    // Easy Pro 的替换只列用得上的动作：这里把同肌群的（绳索与其它器械）与别的肌群的动作都放进收藏。
+    S.favEx = [...EXDB.filter(e => e.tg === 'triceps' && e.eq === 'cable'),
+      ...EXDB.filter(e => e.tg === 'triceps' && e.eq !== 'cable').slice(0, 6),
+      ...EXDB.filter(e => e.tg === 'biceps').slice(0, 3)].map(e => e.id)
     S.active = {
       id: 'w', d: '2026-10-08', start: Date.now(), routineId: null, name: 'Push', bw: null, cur: 0,
       entries: [{ id: CABLE_TRI.id, target: { mode: 'reps', sets: 3, reps: 10, weight: 20 }, sets: [{ w: 20, r: 10, done: false }] }]
