@@ -519,7 +519,7 @@ export default function Settings({ page = null, find = null, via = null, entryKe
     coach: () => (coachLocal?.mode === 'server' ? t('Your server') : coachLocal?.mode === 'byok' ? t('Your API key') : t('Off')),
     data: () => '',
     integrations: () => '',
-    about: () => 'v' + __APP_VERSION__,
+    about: () => `Easy Pro · ${BUILD_ID.slice(0, 7)}`,
     watch: () => '',
     wear: () => '',
     garmin: () => '',
@@ -1509,7 +1509,7 @@ function SettingsRoot({ ctx, preview, open, user, sync, home, go, entryKey }) {
             accessory="chevron" onClick={() => nav('/assistants')} className="sp-root-row" />}
         </Section>
       ))}
-      <div className="dim small sp-version">openGym v{__APP_VERSION__}</div>
+      <div className="dim small sp-version">Easy Pro · {BUILD_ID.slice(0, 7)}</div>
     </>}
   </div>
 }

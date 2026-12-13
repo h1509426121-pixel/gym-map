@@ -6081,4 +6081,6 @@ export default {
   "Restore this version": "กู้คืนเวอร์ชันนี้",
   "Earlier version restored": "กู้คืนเวอร์ชันก่อนหน้าแล้ว",
   "Easy Pro is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.": "Easy Pro เป็นซอฟต์แวร์เสรี: คุณสามารถแจกจ่ายซ้ำและ/หรือแก้ไขได้ภายใต้เงื่อนไขของ GNU Affero General Public License ตามที่ Free Software Foundation เผยแพร่ ไม่ว่าจะเป็นรุ่น 3 ของสัญญาอนุญาต หรือ (ตามที่คุณเลือก) รุ่นใดก็ตามที่ใหม่กว่า",
+  "Licence": "สัญญาอนุญาต",
+  "Source": "ซอร์ส",
 }

@@ -341,8 +341,8 @@ export const SEARCH = [
   // About & updates (Easy Pro: version, licence and the exact source of this build)
   { page: 'about', title: 'Check for updates', net: true, icon: 'download', tint: 'var(--green)', kw: 'update apk android version', when: c => c.mobile && c.android },
   { page: 'about', title: 'Version', icon: 'info', tint: 'var(--grey)', kw: 'version about build' },
-  { page: 'about', title: 'free & open source (AGPL v3)', icon: 'shield', tint: 'var(--green)', kw: 'licence license agpl open source free' },
-  { page: 'about', title: 'Source code', icon: 'folder', tint: 'var(--blue)', kw: 'source code repository github' },
+  { page: 'about', title: 'free & open source (AGPL v3)', icon: 'shield', tint: 'var(--green)', kw: 'licence license agpl open source free', tkw: () => t('Licence') },
+  { page: 'about', title: 'Source code', icon: 'folder', tint: 'var(--blue)', kw: 'source code repository github', tkw: () => t('Source') },
   // Account
   { page: 'account', title: 'Sync now', net: true, icon: 'reset', tint: 'var(--acc)', kw: 'server sync upload refresh status connection', when: c => !!c.user && !c.demo && c.synced },
   { page: 'account', title: 'Cloudflare Access', net: true, icon: 'key', tint: 'var(--orange)', kw: 'cloudflare access zero trust service token header proxy', when: c => c.mobile && !!c.user && !c.demo && c.synced },

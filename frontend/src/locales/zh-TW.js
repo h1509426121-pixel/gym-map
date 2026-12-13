@@ -6063,4 +6063,6 @@ export default {
   "Restore this version": "復原這一版",
   "Earlier version restored": "已復原到更正前的版本",
   "Easy Pro is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.": "Easy Pro 是自由軟體：您可以依自由軟體基金會所公布的 GNU Affero 通用公眾授權條款重新散布及/或修改它，授權版本為第 3 版，或（由您選擇）任何後續版本。",
+  "Licence": "授權",
+  "Source": "原始碼",
 }
