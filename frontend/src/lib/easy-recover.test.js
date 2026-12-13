@@ -113,6 +113,11 @@ describe('conflictEntry / addConflict', () => {
     expect(conflictEntry('workouts', 'w1', v).record).not.toBe(v)
   })
 
+  it('takes the time of a version of a day of measurements from its `t`', () => {
+    const e = conflictEntry('measurements', '2026-10-01', { d: '2026-10-01', t: 900, waist: 80 })
+    expect(e).toMatchObject({ of: 'measurements', key: '2026-10-01', at: 900, _ts: 900 })
+  })
+
   it('does not overwrite an entry that is already there, or one that was handled', () => {
     const entry = conflictEntry('workouts', 'w1', workout('w1', { _ts: 900 }))
     const map = addConflict({}, entry)
@@ -121,5 +126,55 @@ describe('conflictEntry / addConflict', () => {
     expect(addConflict(handled, entry)[entry.id].record).toBeNull()
     const newer = conflictEntry('workouts', 'w1', workout('w1', { _ts: 950 }))
     expect(addConflict(handled, newer)[newer.id]).toBe(newer)
+  })
+})
+
+describe('restoreEntry — the kinds a merge can leave behind', () => {
+  it('puts a custom exercise, a gym profile and a gym card back as records of their own', () => {
+    const S = {
+      customEx: [{ id: 'c1', n: 'now' }], equipProfiles: [{ id: 'eq1', name: 'now' }], gymCards: [{ id: 'g1', label: 'now' }],
+      conflicts: {
+        c: conflictEntry('customEx', 'c1', { id: 'c1', n: 'other device', _ts: 900 }),
+        e: conflictEntry('equipProfiles', 'eq1', { id: 'eq1', name: 'other gym', _ts: 900 }),
+        g: conflictEntry('gymCards', 'g1', { id: 'g1', label: 'other card', _ts: 900 }),
+      },
+    }
+    for (const id of ['c', 'e', 'g']) expect(restoreEntry(S, 'conflicts', id, 2000)).not.toBeNull()
+    expect(S.customEx.map(x => x.n)).toEqual(['now', 'other device'])
+    expect(S.customEx[1].id).toBe(`c1~r${(2000).toString(36)}`)
+    expect(S.equipProfiles.map(x => x.name)).toEqual(['now', 'other gym'])
+    expect(S.gymCards.map(x => x.label)).toEqual(['now', 'other card'])
+    expect(recoverableOf(S).conflicts).toEqual([])
+  })
+
+  it('swaps the two versions of a day of measurements and of a venue map, keeping the one it took off', () => {
+    const S = {
+      measurements: [{ d: '2026-10-01', t: 2000, waist: 80 }],
+      gymMaps: { 'map-1': { name: 'now', items: [{ id: 'a' }], _ts: 2000 } },
+      conflicts: {
+        m: conflictEntry('measurements', '2026-10-01', { d: '2026-10-01', t: 1000, waist: 82 }),
+        p: conflictEntry('gymMaps', 'map-1', { name: 'other', items: [{ id: 'b' }], _ts: 1000 }),
+      },
+    }
+    expect(restoreEntry(S, 'conflicts', 'm', 3000)).toMatchObject({ d: '2026-10-01', t: 3000, waist: 82 })
+    expect(S.measurements).toEqual([{ d: '2026-10-01', t: 3000, waist: 82 }])
+    // 换下来的那份同样留着，场馆地图那条还没处理
+    let left = recoverableOf(S).conflicts
+    expect(left).toHaveLength(2)
+    expect(left.find(e => e.of === 'measurements').record.waist).toBe(80)
+    expect(restoreEntry(S, 'conflicts', 'p', 4000)).toMatchObject({ name: 'other', _ts: 4000 })
+    expect(S.gymMaps['map-1']).toMatchObject({ name: 'other', _ts: 4000 })
+    left = recoverableOf(S).conflicts
+    expect(left).toHaveLength(2)
+    expect(left.find(e => e.of === 'measurements').record.waist).toBe(80)
+    expect(left.find(e => e.of === 'gymMaps').record.name).toBe('now')
+    // 处理过的条目不再出现
+    expect(Object.values(S.conflicts).filter(e => e.record == null)).toHaveLength(2)
+  })
+
+  it('refuses what it cannot put back', () => {
+    const S = { conflicts: { x: conflictEntry('exNotes', '0025', { v: 1, _ts: 900 }) } }
+    expect(restoreEntry(S, 'conflicts', 'x', 2000)).toBeNull()
+    expect(S.conflicts.x.record).not.toBeNull()
   })
 })

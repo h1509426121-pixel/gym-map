@@ -491,10 +491,16 @@ export function mergeEntry(a, b) {
 //     `prs`) or merged by itself (a workout's `media`, the union of both lists);
 //   - a copy from before per-field stamps (`_f`) does not say what it changed: a stamped version
 //     that is not what the merge kept is kept whole as well, when it is the newer of the two.
-function clashingFields(x, y) {
+// What a merge works out again or joins by itself, so that a clash on it is not a lost version: a
+// workout's `media` (the union of both lists) and its `vol` / `prs` (read off its sets). A custom
+// exercise, a gym profile or a gym card has none of these — a custom exercise's `media` is its own
+// photo, two different photos are two different versions — so for them only the stamps are skipped.
+const CONTENT_SKIP = new Set(['_ts', '_f', '_u', 'media', 'vol', 'prs'])
+const WHOLE_ENTRY_SKIP = new Set(['_ts', '_f', '_u'])
+function clashingFields(x, y, skip = CONTENT_SKIP) {
   const out = []
   for (const k of new Set([...Object.keys(x || {}), ...Object.keys(y || {})])) {
-    if (ENTRY_META.has(k) || k === 'media' || k === 'vol' || k === 'prs') continue
+    if (ENTRY_META.has(k) || skip.has(k)) continue
     const tx = fieldTime(x, k), ty = fieldTime(y, k)
     if (!(tx > 0 && ty > 0) || tx === ty) continue
     if (sameJSON(x[k], y[k])) continue
@@ -503,17 +509,16 @@ function clashingFields(x, y) {
   }
   return out
 }
-const CONTENT_SKIP = new Set(['_ts', '_f', '_u', 'media', 'vol', 'prs'])
 const canonical = v => (Array.isArray(v) ? v.map(canonical) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canonical(v[k])])) : v)
 /** What an entry holds, apart from its stamps and what is worked out again from it. */
-const contentOf = w => JSON.stringify(canonical(Object.fromEntries(
-  Object.entries(w || {}).filter(([k]) => !CONTENT_SKIP.has(k)),
+const contentOf = (w, skip = CONTENT_SKIP) => JSON.stringify(canonical(Object.fromEntries(
+  Object.entries(w || {}).filter(([k]) => !skip.has(k)),
 )))
 
 /** The versions of one entry whose change `kept` (mergeEntry of `x` and `y`) could not keep. */
-function droppedVersions(kept, x, y) {
+function droppedVersions(kept, x, y, skip = CONTENT_SKIP) {
   const out = []
-  const fields = clashingFields(x, y)
+  const fields = clashingFields(x, y, skip)
   if (fields.length) {
     if (fields.some(k => !sameJSON(kept[k], x[k]))) out.push(x)
     if (fields.some(k => !sameJSON(kept[k], y[k]))) out.push(y)
@@ -522,12 +527,55 @@ function droppedVersions(kept, x, y) {
   const blind = [x, y].filter(v => !isMap(v?._f))
   if (blind.length === 1) {
     const v = blind[0], other = v === x ? y : x
-    if ((Number(v._ts) || 0) > (Number(other._ts) || 0) && contentOf(v) !== contentOf(kept)) out.push(v)
+    if ((Number(v._ts) || 0) > (Number(other._ts) || 0) && contentOf(v, skip) !== contentOf(kept, skip)) out.push(v)
   } else if (blind.length === 2) {
     const [last, first] = (Number(y._ts) || 0) > (Number(x._ts) || 0) ? [y, x] : [x, y]
-    if ((Number(last._ts) || 0) > 0 && (Number(first._ts) || 0) > 0 && contentOf(last) !== contentOf(first)) out.push(first)
+    if ((Number(last._ts) || 0) > 0 && (Number(first._ts) || 0) > 0 && contentOf(last, skip) !== contentOf(first, skip)) out.push(first)
   }
   return out
+}
+
+// Nothing is empty the way a blank field is: a missing key, null, '' and an empty list say the
+// same thing, that there is nothing there to lose.
+const blank = v => v == null || v === '' || (Array.isArray(v) && v.length === 0)
+/**
+ * Does `loser` hold something `kept` does not have? For a record that exists once (a day's body
+ * measurements, a venue's map) the merge keeps one version whole, so the other's values are lost
+ * unless they are the same: a field the kept version holds differently, or one it does not have
+ * at all while this version has something in it. A field only the kept version has says nothing
+ * this version knew — an older app's copy simply never had it.
+ */
+function holdsWhatKeptLacks(loser, kept) {
+  for (const [k, v] of Object.entries(loser || {})) {
+    if (ENTRY_META.has(k) || k === 'd' || k === 't') continue
+    if (!(k in (kept || {}))) { if (!blank(v)) return true; continue }
+    if (!sameJSON(v, kept[k]) && !(blank(v) && blank(kept[k]))) return true
+  }
+  return false
+}
+
+/**
+ * Two copies' body measurements, one entry per day as mergeBodyweight keeps them, with the days
+ * both copies changed to different values: the version the merge did not keep goes into `dropped`
+ * (the conflicts, lib/easy-recover.js) instead of disappearing. `dropped` null (a sign-in, where
+ * the account's copy is the truth) records nothing.
+ */
+function mergeMeasurements(a = [], b = [], dropped) {
+  const byDay = new Map()
+  for (const e of [...list(a), ...list(b)]) {
+    if (!e || e.d == null) continue
+    const cur = byDay.get(e.d)
+    if (!cur) { byDay.set(e.d, e); continue }
+    const m = mergeDay(cur, e)
+    // A day with readings is joined reading by reading, nothing is lost. Two plain days keep one
+    // whole (mergeDay), so the other is a version of its own.
+    if (dropped && !Array.isArray(cur.ins) && !Array.isArray(e.ins)) {
+      const loser = m === cur ? e : m === e ? cur : null
+      if (loser && holdsWhatKeptLacks(loser, m)) dropped.push({ of: 'measurements', key: e.d, version: loser })
+    }
+    if (m) byDay.set(e.d, m); else byDay.delete(e.d)
+  }
+  return [...byDay.values()].sort((x, y) => (x.d < y.d ? -1 : 1))
 }
 
 /**
@@ -1005,14 +1053,19 @@ export function mergeStates(a0, b0, { prefer } = {}) {
         const alt = x?.id != null && other.get(x.id)
         if (!alt) return x
         const kept = mergeEntry(x, alt)
-        if (f === 'routines') for (const v of droppedVersions(kept, x, alt)) dropped.push({ of: 'routines', key: x.id, version: v })
+        // The version this merge could not keep goes into the conflicts, as a workout's does. A
+        // custom exercise, a gym profile and a gym card have no field the merge joins by itself
+        // (a custom exercise's photo is its own), so every field of theirs counts.
+        const skip = f === 'routines' ? undefined : WHOLE_ENTRY_SKIP
+        for (const v of droppedVersions(kept, x, alt, skip)) dropped.push({ of: f, key: x.id, version: v })
         return kept
       })
     }
   }
   out.bodyweight = mergeBodyweight(n.bodyweight, o.bodyweight, dailyModeOf(out)).map(clone)
-  // A day's body measurements are one check-in, kept and merged the way a weigh-in is.
-  if (list(n.measurements).length || list(o.measurements).length) out.measurements = mergeBodyweight(n.measurements, o.measurements).map(clone)
+  // A day's body measurements are one check-in, kept and merged the way a weigh-in is; a day both
+  // copies changed to different values leaves the other version in the conflicts.
+  if (list(n.measurements).length || list(o.measurements).length) out.measurements = mergeMeasurements(n.measurements, o.measurements, prefer ? null : dropped).map(clone)
   if (list(n.favEx).length || list(o.favEx).length) out.favEx = [...new Set([...list(n.favEx), ...list(o.favEx)])]
   // What either device removed stays removed (the `deleted` section above). A workout taken out
   // this way leaves its exercises' kept loads to be read again, as an edit of it would: from the
@@ -1044,6 +1097,18 @@ export function mergeStates(a0, b0, { prefer } = {}) {
   // the other must not undo.
   for (const f of STAMPED_MAPS) {
     if (n[f] || o[f]) out[f] = clone(mergeStampedMap(n[f], o[f], prefer))
+  }
+  // A venue's map (gymMaps) moves as one whole entry, so an edit on one device is not half-undone
+  // by the other — and when both devices changed the same venue to different maps, the map that
+  // lost is kept in the conflicts like any other version, not dropped unseen.
+  if (!prefer && (isMap(n.gymMaps) || isMap(o.gymMaps))) {
+    const mine = isMap(n.gymMaps) ? n.gymMaps : {}, theirs = isMap(o.gymMaps) ? o.gymMaps : {}
+    for (const k of Object.keys(mine)) {
+      const x = mine[k], y = theirs[k]
+      if (!isMap(x) || !isMap(y)) continue
+      const [kept, loser] = stampOf(y) > stampOf(x) ? [y, x] : [x, y]
+      if (holdsWhatKeptLacks(loser, kept)) dropped.push({ of: 'gymMaps', key: k, version: loser })
+    }
   }
   // Each stamped setting and plan day from the copy that changed it last (the `edited` section
   // above). `prefer` (sign-in) keeps the preferred side's, stamps and all.

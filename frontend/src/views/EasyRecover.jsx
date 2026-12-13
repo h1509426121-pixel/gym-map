@@ -19,10 +19,31 @@ const when = ms => {
   return Number(ms) > 0 ? `${d.getMonth() + 1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}` : ''
 }
 
+/** 一条记录属于哪一类。 */
+const KIND = {
+  workouts: '训练', routines: '计划', customEx: '自定义动作', equipProfiles: '场馆档案',
+  gymCards: '场馆卡', measurements: '身体测量', gymMaps: '场馆地图',
+}
+const kindOf = of => KIND[of] || '记录'
+/** 恢复之后告诉用户发生了什么。 */
+const RESTORED = {
+  workouts: '已恢复为一条新训练', routines: '已恢复为一条新计划', customEx: '已恢复为一个新的自定义动作',
+  equipProfiles: '已恢复为一份新的场馆档案', gymCards: '已恢复为一张新的场馆卡',
+  measurements: '已换成这个版本，原来的版本留在了冲突版本里', gymMaps: '已换成这个版本，原来的版本留在了冲突版本里',
+}
+
 /** 一条记录的一行说明：计划写名字与动作数，训练写日期、动作数与组数。 */
 function describeRecord(entry) {
   const r = entry.record || {}
   if (entry.of === 'routines') return `${r.name || '未命名计划'} · ${list(r.ex).length} 个动作`
+  if (entry.of === 'customEx') return r.n || r.name || '未命名动作'
+  if (entry.of === 'equipProfiles') return `${r.name || '未命名场馆'} · ${list(r.equipment).length} 种器械`
+  if (entry.of === 'gymCards') return r.label || '场馆卡'
+  if (entry.of === 'measurements') {
+    const n = Object.entries(r).filter(([k, v]) => k !== 'd' && k !== 't' && v != null && v !== '' && !(Array.isArray(v) && !v.length)).length
+    return `${r.d ? cnDate(r.d) : '无日期'} · ${n} 项数值`
+  }
+  if (entry.of === 'gymMaps') return `${r.name || '未命名场馆'} · ${list(r.items).length} 个器械`
   const sets = list(r.entries).reduce((n, e) => n + list(e?.sets).length, 0)
   return `${r.d ? cnDate(r.d) : '无日期'} · ${list(r.entries).length} 个动作 · ${sets} 组${r.note ? ` · 备注「${String(r.note).slice(0, 24)}」` : ''}`
 }
@@ -38,7 +59,7 @@ export default function EasyRecover() {
   const restore = (mapName, e) => {
     let rec = null
     update(s => { rec = restoreEntry(s, mapName, e.id) })
-    toast(rec ? (e.of === 'routines' ? '已恢复为一条新计划' : '已恢复为一条新训练') : '这条记录已经处理过了')
+    toast(rec ? (RESTORED[e.of] || '已恢复') : '这条记录已经处理过了')
   }
   const discard = (mapName, e) => confirmSheet({
     title: mapName === 'trash' ? '彻底删除这条记录？' : '放弃这个版本？',
@@ -52,7 +73,7 @@ export default function EasyRecover() {
     <li key={e.id}>
       <div className="ep-row ep-row-static">
         <span className="ep-row-label ep-stack">
-          <span>{e.of === 'routines' ? '计划' : '训练'}</span>
+          <span>{kindOf(e.of)}</span>
           <span className="ep-row-sub">{describeRecord(e)}</span>
           <span className="ep-row-sub">
             {mapName === 'trash' ? `删除于 ${when(e.at) || '未知时间'}` : `另一台设备上的版本 · ${when(e.at) || '时间未知'}`}
@@ -83,7 +104,7 @@ export default function EasyRecover() {
         ) : (
           <p className="ep-note" style={{ marginTop: 0 }}>两台设备把同一条记录改成了不同的结果时，被换下来的那个版本会留在这里。</p>
         )}
-        <p className="ep-note">恢复会把它作为一条新记录放回去，不会覆盖当前那条。</p>
+        <p className="ep-note">恢复会把它作为一条新记录放回去，不会覆盖当前那条；身体测量和场馆地图每天、每个场馆只有一份，恢复是把两个版本对调，换下来的那份同样留在这里。</p>
       </section>
 
       <section className="ep-card" aria-label="回收站">
