@@ -98,9 +98,9 @@ self.addEventListener('activate', e => {
     // next load with a network.
     const c = await caches.open(CACHE)
     if (await c.match('index.html')) {
-      // DEVICE_CACHE holds this browser's device id (the push re-register below needs it): not a
-      // build, so an update never sweeps it.
-      const old = (await caches.keys()).filter(k => k !== CACHE && k !== MEDIA && k !== DEVICE_CACHE)
+      // Cache Storage is shared across the origin, including the legacy site and other apps.
+      // Only retire cache names issued by this app's runtime builds.
+      const old = (await caches.keys()).filter(k => k.startsWith('opengym-rt-') && k !== CACHE)
       // A build from before MEDIA existed kept its media in its own cache: move it across first,
       // so the first update to this worker does not cost what the device already had offline.
       await Promise.all(old.map(k => adoptMedia(k).catch(() => {})))
