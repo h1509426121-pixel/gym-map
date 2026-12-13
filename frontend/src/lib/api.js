@@ -58,8 +58,17 @@ function refusal(status, body) {
   return (body && body.error) || ('HTTP ' + status)
 }
 
+// Easy Pro ships no self-hosted server: the unified account (lib/easy-account-*.js) is the only
+// account system, so every upstream account / sync / pairing call is refused here, before a
+// request is made (lib/easy-policy.js turns it off). status 0 like a phone with no pairing:
+// this is not "offline", and the store must not show it as such.
+let upstreamServer = true
+export function setUpstreamServer(on) { upstreamServer = on !== false }
+export const upstreamServerEnabled = () => upstreamServer
+
 export async function api(path, opts) {
   const { timeout, ...init } = opts || {}
+  if (!upstreamServer) throw failure(t('This build has no server to sign in to.'), 'no-server', 0)
   // A phone with no server to talk to: local mode, or a pairing that is gone. There is no
   // relative URL to fall back on here — the WebView's own origin is Capacitor's local asset
   // server, which answers ANY path, PUT included, with index.html and a 200, so a push "landed"

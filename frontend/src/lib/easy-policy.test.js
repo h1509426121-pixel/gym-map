@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { isOn, moduleBuilt } from './modules.js'
 import { applyEasyPolicy, easyRouteOff, EASY_OFF_MODULES, EASY_OFF_PAGES, EASY_OFF_ROUTES } from './easy-policy.js'
+import { api, upstreamServerEnabled, setUpstreamServer } from './api.js'
 import { pageVisible } from '../views/settings-pages.js'
 
 describe('the Easy Pro product policy', () => {
@@ -39,6 +40,23 @@ describe('the Easy Pro product policy', () => {
     expect(pageVisible('integrations', ctx)).toBe(false)
     for (const page of ['workout', 'alerts', 'plan', 'units', 'equipment', 'look', 'modules', 'data', 'about']) {
       expect(pageVisible(page, ctx), page).toBe(true)
+    }
+  })
+
+  // 账户只有一套：统一账户（lib/easy-account-*.js）。上游自托管服务器的账户、同步与设备配对调用
+  // 在发出请求之前就被拒绝 —— Easy Pro 不携带那台服务器。
+  it('refuses every upstream server call, without making a request', async () => {
+    applyEasyPolicy()
+    expect(upstreamServerEnabled()).toBe(false)
+    const before = globalThis.fetch
+    let called = 0
+    globalThis.fetch = (...args) => { called += 1; return before(...args) }
+    try {
+      await expect(api('/api/me')).rejects.toMatchObject({ code: 'no-server', status: 0 })
+      expect(called).toBe(0)
+    } finally {
+      globalThis.fetch = before
+      setUpstreamServer(true)
     }
   })
 })

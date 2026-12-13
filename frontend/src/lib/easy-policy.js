@@ -12,6 +12,7 @@
 // its data, and a later build that wants one back only has to take it off this list.
 
 import { setUnavailableModules } from './modules.js'
+import { setUpstreamServer } from './api.js'
 
 export const EASY_OFF_MODULES = Object.freeze(['motivation', 'coach', 'community', 'seasonal', 'integrations'])
 
@@ -35,4 +36,7 @@ export const easyRouteOff = pathname => {
 /** Applies the policy. Idempotent, so it is safe to call from a module scope. */
 export function applyEasyPolicy() {
   setUnavailableModules([...EASY_OFF_MODULES])
+  // 账户只有一套：统一账户（lib/easy-account-*.js）。上游的自托管服务器、通行密钥、设备配对与
+  // 它的同步链路不属于 Easy Pro，任何调用都在发出请求之前被拒绝（lib/api.js）。
+  setUpstreamServer(false)
 }

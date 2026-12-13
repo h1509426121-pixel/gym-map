@@ -7,7 +7,6 @@ import { recentSummary, progressHighlights, todayHealth, dataStatus, weekPlan, a
 import { xiaomiSummary } from '../lib/easy-xiaomi.js'
 import { healthLine } from '../lib/easy-health.js'
 import { recoverableOf } from '../lib/easy-recover.js'
-import { syncNowWithToast } from '../components/ServerSync.jsx'
 import { getEasyAccount } from '../lib/easy-account-singleton.js'
 import EasySettingsLink from '../components/EasySettingsLink.jsx'
 import { exOr } from '../lib/exercises.js'
@@ -38,13 +37,6 @@ const hm = minutes => {
   return h ? `${h} 小时${m ? ` ${m} 分` : ''}` : `${m} 分`
 }
 
-/** 同步时刻：今天只写时间，更早的写日期加时间。 */
-const clock = ms => {
-  const d = new Date(ms)
-  const time = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`
-  return d.toDateString() === new Date().toDateString() ? `今天 ${time}` : `${d.getMonth() + 1}月${d.getDate()}日 ${time}`
-}
-
 /** 一条估算 1RM 曲线的小折线：只表达走势，具体数字在旁边的文字里。 */
 function Sparkline({ points }) {
   const w = 240, h = 36, pad = 3
@@ -65,9 +57,7 @@ export default function EasyData() {
   const nav = useNavigate()
   const S = useStore(s => s.S)
   const update = useStore(s => s.update)
-  const user = useStore(s => s.user)
   const account = getEasyAccount().status()
-  const sync = useStore(s => s.sync)
   const today = todayISO()
   const overview = useMemo(() => trainingOverview(S, today), [S, today])
   const workouts = useMemo(() => recentWorkouts(S, 8), [S])
@@ -95,15 +85,13 @@ export default function EasyData() {
 
   // 数据在这台设备上、而且用户知道它可信：没有记录就直说没有，不摆一排 0。
   const owned = status.sessions > 0
+  // 云同步只有一套：统一账户的文档同步（lib/easy-account-doc.js）。上游自托管服务器的同步状态
+  // 不再显示 —— Easy Pro 不携带那台服务器。
   const syncLine = (() => {
-    const st = sync?.status
-    if (!user || st === 'local') return { text: '当前仅显示本机数据', tone: null, retry: false }
-    if (st === 'ok') return { text: sync.lastSynced ? `数据已同步 · 最近同步 ${clock(sync.lastSynced)}` : '数据已同步', tone: 'done', retry: false }
-    if (st === 'pending') return { text: '有改动正在同步', tone: null, retry: false }
-    if (st === 'offline') return { text: '当前离线，改动保存在这台设备', tone: 'warn', retry: true }
-    if (st === 'held') return { text: '这台设备上的记录还没确认如何并入账户', tone: 'warn', retry: false }
-    if (st === 'auth') return { text: '登录已失效，数据仍在这台设备上', tone: 'warn', retry: true }
-    return { text: '同步失败，数据仍在这台设备上', tone: 'warn', retry: true }
+    if (!account.signedIn) return { text: '当前仅显示本机数据 · 登录后可读取账户历史', tone: null }
+    if (account.docSync === 'ready') return { text: account.docRev != null ? `数据已与云端同步 · 修订 ${account.docRev}` : '云同步已就绪，还没有同步过', tone: 'done' }
+    if (account.docSync === 'unavailable') return { text: '服务器尚未部署云同步：新数据先保存在这台设备', tone: 'warn' }
+    return { text: '还没有检测云同步', tone: null }
   })()
   const recoveryLine = (() => {
     const r = health.recovery
@@ -131,7 +119,7 @@ export default function EasyData() {
         <p className="ep-note" style={{ marginTop: -6 }}>{account.signedIn ? `已登录${account.account?.display_name ? ' · ' + account.account.display_name : ''}` : '本机模式（没有登录账户）'}</p>
         {owned ? (
           <p className="ep-lead">
-            {user ? '已恢复' : '这台设备上有'} {status.sets} 组训练记录 · 共 {status.sessions} 次训练 · {status.exercises} 个动作
+            这台设备上有 {status.sets} 组训练记录 · 共 {status.sessions} 次训练 · {status.exercises} 个动作
             {status.lastDate ? ` · 最近训练 ${cnDate(status.lastDate)}` : ''}
           </p>
         ) : (
@@ -139,16 +127,16 @@ export default function EasyData() {
         )}
         <ul className="ep-list-reset">
           <li>
-            <div className="ep-row ep-row-static">
+            <button type="button" className="ep-row" onClick={() => nav('/account')}>
               <span className="ep-row-label ep-stack">
                 <span>
-                  同步
+                  账户与云同步
                   {syncLine.tone ? <span className="ep-badge" data-tone={syncLine.tone}>{syncLine.tone === 'done' ? '已同步' : '需注意'}</span> : null}
                 </span>
                 <span className="ep-row-sub">{syncLine.text}</span>
               </span>
-              {syncLine.retry && <button type="button" className="ep-link" onClick={() => { syncNowWithToast() }}>重试</button>}
-            </div>
+              <span className="ep-row-value">{account.signedIn ? '管理' : '登录 / 注册'}</span>
+            </button>
           </li>
           <li>
             <button type="button" className="ep-row" onClick={() => nav('/recover')}>
@@ -160,12 +148,6 @@ export default function EasyData() {
             <button type="button" className="ep-row" onClick={() => nav('/migrate')}>
               <span className="ep-row-label">导入旧版数据</span>
               <span className="ep-row-value">备份文件</span>
-            </button>
-          </li>
-          <li>
-            <button type="button" className="ep-row" onClick={() => nav('/account')}>
-              <span className="ep-row-label">账户</span>
-              <span className="ep-row-value">{account.signedIn ? '已登录 · 读取历史与设备数据' : '登录 / 注册'}</span>
             </button>
           </li>
         </ul>

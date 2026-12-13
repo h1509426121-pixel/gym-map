@@ -72,7 +72,7 @@ import { openDeviceLinkRedeem } from './components/Passkeys.jsx'
 import { useAnimPacksBoot, useAnimOffer } from './components/Animations.jsx'
 import { useNfcTagLinks } from './components/Nfc.jsx'
 import { useRoutineLinks } from './components/RoutineShare.jsx'
-import Login from './views/Login.jsx'
+import { upstreamServerEnabled } from './lib/api.js'
 import MobileOnboarding from './views/MobileOnboarding.jsx'
 import PermissionSteps from './views/PermissionSteps.jsx'
 import { tintCss } from './lib/streak-icons.js'
@@ -136,6 +136,8 @@ const EasyHealth = lazyView(() => import('./views/EasyHealth.jsx'))
 const EasyMigrate = lazyView(() => import('./views/EasyMigrate.jsx'))
 // 回收站与冲突版本：数据下的二级页，被删掉或合并不下的记录在这里恢复。
 const EasyRecover = lazyView(() => import('./views/EasyRecover.jsx'))
+// Easy Pro 的入口：统一账户（数字账号 + 密码）或本机模式。上游登录页不是本产品的一部分。
+const EasyEntry = lazyView(() => import('./views/EasyEntry.jsx'))
 const EasyAccount = lazyView(() => import('./views/EasyAccount.jsx'))
 // 本机档案：训练下的二级页（同一台设备上多个人轮流记录），打开时才取。
 const EasyProfiles = lazyView(() => import('./views/EasyProfiles.jsx'))
@@ -304,7 +306,8 @@ function Shell() {
   const linkCode = useStore(s => s.linkCode)
   const linkOffered = useRef(false)
   useEffect(() => {
-    if (!ready || !linkCode || linkOffered.current) return
+    // Easy Pro has no server to pair with: a device-link code is not redeemed here.
+    if (!ready || !linkCode || linkOffered.current || !upstreamServerEnabled()) return
     linkOffered.current = true
     openDeviceLinkRedeem()
   }, [ready, linkCode])
@@ -427,7 +430,7 @@ function Shell() {
     </div>
   )
 
-  const view = l => (!authed ? <Login /> : needsMobileOnboarding ? <MobileOnboarding /> : permSteps ? <PermissionSteps /> : (
+  const view = l => (!authed ? <EasyEntry /> : needsMobileOnboarding ? <MobileOnboarding /> : permSteps ? <PermissionSteps /> : (
     <Routes location={l}>
       {/* The base's own home (weekly quota, check-in, its brand) is not part of Easy Pro: the three
           primary destinations are 恢复 / 训练 / 数据. Anything that still says "/home" — the
