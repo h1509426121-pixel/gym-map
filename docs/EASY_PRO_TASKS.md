@@ -59,7 +59,7 @@
 | 回收站（恢复生成新 ID、永久删除需确认、不自动过期） | 实际可用 | `lib/easy-recover.js`、`views/EasyRecover.jsx` |
 | 冲突处理：能无损合并的自动处理，否则保留双方版本 | 实际可用 | `lib/sync-merge.js` + `S.conflicts`；训练、计划、自定义动作、场馆档案、场馆卡、每天的体测与每个场馆的地图，被换下来的那个版本都留在冲突版本里（第二十七刀） |
 | 备份与恢复（整份导出 / 导入、校验） | 实际可用 | 上游备份能力 + `lib/easy-migrate-import.js`（旧版备份叠加导入、可撤销） |
-| 新数据的跨设备云同步 | **待部署** | 客户端已就绪（`lib/easy-account-doc.js`，探测不到就如实说未部署）；服务端契约 `scripts/sql/easy_v2_doc_sync.sql` **未执行**，需所有者评审 + 备份 + 演练 + 回滚 |
+| 新数据的跨设备云同步 | **待部署**（客户端闭环已完成） | `lib/easy-account-sync.js`：改动去抖自动同步、离线挂起与联网补推、冲突拉回合并后重推（最多三次并退避）、只接收时不推、进行中的训练不上传、会话失效时尝试恢复（恢复不了就把账户副本存好回到本机模式）、启动恢复遇网络失败自动重试；`lib/easy-account-doc.js`：文档压缩上传、探测不到服务端就如实说未部署。退出 / 换身份前必须存下账户副本，存不下就拒绝。服务端契约 `scripts/sql/easy_v2_doc_sync.sql` **未执行**，需所有者评审 + 备份 + 演练 + 回滚 |
 | 小米手环 11 / 米家 S800 通过统一账户读取真实数据 | **待部署 + 待真机** | 客户端已接 `easy_v2_health_read`（`lib/easy-account-health.js`）；账户与健康数据集的绑定（`easy_private.health_device_access`）需所有者在服务端登记 |
 | 训练搭子（轻量化双人协同、代记） | 代码存在（单测通过；服务端 **待部署**） | 关系复用已部署接口（`lib/easy-partner.js`）；代记记录 `lib/easy-partner-records.js`（创建时定归属、只带训练数据、幂等、离线待发箱、主人按游标拉回并入自己的历史）；双人训练会话 `lib/easy-duo.js` + `store/useDuo.js`；训练页上的双人条 `components/EasyDuoBar.jsx`（不新增一级页面、不加底部导航）；账户页的搭子卡片。服务端投递契约 `scripts/sql/easy_v2_partner_records.sql` **未执行**（授权校验、不合规单条拒绝、幂等、游标拉回）。19 个用例覆盖归属、授权、撤销、幂等、离线、去重、伪造记录。**未做**：真实页面验收（本环境无 Chromium）、我的组记完后的轮换钩子、i18n |
 

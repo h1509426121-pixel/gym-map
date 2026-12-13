@@ -20,6 +20,8 @@ import { noteLocalDoc } from './easy-local-profiles.js'
 // 账户历史（现有账户表）的读取游标：登录时只拉上次之后的新记录，没有新记录就不重读整份。
 const itemsCursorKey = owner => `easy_account_items_cursor_v1:${owner}`
 const SAVE_FAILED = 'SAVE_FAILED'
+// 启动恢复因网络失败后的重试间隔（联网事件会立刻重试，不等这个时间）。
+const RESTORE_RETRY_MS = 30000
 
 /**
  * @param {{store: object, storage?: Storage, client?: object, now?: () => number,
@@ -50,10 +52,42 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
   }
   const startSync = () => {
     sync?.stop()
-    sync = createDocSync({ store, rpc: client.rpc, ownerId: account.user_id, now, ...syncOptions })
+    sync = createDocSync({
+      store, rpc: (name, params) => client.rpc(name, params), ownerId: account.user_id, now,
+      // 会话在同步途中失效：账户层尝试恢复（恢复不了就回本机模式），同步引擎自己不重试。
+      onChange: s => { if (s.sessionLost) recoverSession().catch(() => {}) },
+      ...syncOptions,
+    })
     sync.start()
   }
   const stopSync = () => { sync?.stop(); sync = null }
+
+  let restoreRetry = null
+  let sessionRecovering = false
+  const clearRestoreRetry = () => {
+    if (!restoreRetry) return
+    try { clearTimeout(restoreRetry.timer) } catch { /* nothing to clear */ }
+    try { globalThis.window?.removeEventListener?.('online', restoreRetry.onOnline) } catch { /* nothing to remove */ }
+    restoreRetry = null
+  }
+
+  /** 同步途中会话失效：先试着恢复会话；恢复不了就把账户副本存好、回到本机模式（不丢数据）。 */
+  const recoveries = []
+  async function recoverSession() {
+    if (sessionRecovering) return
+    sessionRecovering = true
+    try {
+      // 一分钟内反复失效：不再来回重启引擎，直接回本机模式（数据都在，等用户重新登录）。
+      const t = now()
+      while (recoveries.length && t - recoveries[0] > 60000) recoveries.shift()
+      let acc = null
+      try { acc = await client.restore() } catch { acc = null }
+      if (!acc || recoveries.length >= 2) { if (account) persistAccount(); backToLocal(); return }
+      recoveries.push(t)
+      account = acc
+      startSync()
+    } finally { sessionRecovering = false }
+  }
 
   // 其它标签页切换身份时，这个标签页不能把新身份的文档合并进来：先封住自己的写入，再重新加载
   // （原因与顺序见 easy-account-tabs.js）。只在真正的浏览器存储上监听，测试注入的存储不碰全局。
@@ -113,10 +147,14 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
   async function syncDocument() {
     if (!account) throw new Error('请先登录')
     if (!sync) startSync()
-    const out = await sync.syncNow()
-    const s = sync.status()
-    docSync = s.available === false ? 'unavailable' : s.available === true ? 'ready' : 'unknown'
-    docRev = s.rev
+    // 同步途中会话失效可能已经把引擎停掉（回到本机模式）：先抓住这次的引擎，结束后不再假设它还在。
+    const engine = sync
+    const out = await engine.syncNow()
+    if (sync === engine) {
+      const s = engine.status()
+      docSync = s.available === false ? 'unavailable' : s.available === true ? 'ready' : 'unknown'
+      docRev = s.rev
+    }
     return out
   }
 
@@ -136,6 +174,7 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
   /** 回到本机模式：有本机副本就原样放回去，没有就开一份干净的本机副本（账户数据不会留在里面）。 */
   function backToLocal() {
     stopSync()
+    clearRestoreRetry()
     const local = takeLocalState(storage)
     setActiveOwner(storage, null)
     dropLocalState(storage)
@@ -145,6 +184,35 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
     // 放回来的这份就是当前本机档案的文档（lib/easy-local-profiles.js）：把归属记上，
     // 免得启动恢复把它当成一次没做完的档案切换。
     noteLocalDoc(storage)
+  }
+
+  /** 启动恢复的网络重试：过一会儿或联网时再试一次；期间不清数据、不回本机。 */
+  function scheduleRestoreRetry() {
+    if (restoreRetry || !activeOwner(storage)) return
+    const again = () => { clearRestoreRetry(); restoreAccount().catch(() => {}) }
+    const onOnline = () => { clearRestoreRetry(); restoreAccount().catch(() => {}) }
+    const timer = setTimeout(again, RESTORE_RETRY_MS)
+    try { timer?.unref?.() } catch { /* browser timers have no unref */ }
+    restoreRetry = { timer, onOnline }
+    try { globalThis.window?.addEventListener?.('online', onOnline) } catch { /* no window: 只靠定时器 */ }
+  }
+
+  /** 启动时恢复会话：会话有效就保持账户模式并开始同步；会话失效回到本机模式；网络失败稍后重试。 */
+  async function restoreAccount() {
+    const owner = activeOwner(storage)
+    if (!owner || !client.localIdentity()) { if (owner) backToLocal(); return null }
+    try {
+      const acc = await client.restore()
+      clearRestoreRetry()
+      if (!acc) { backToLocal(); return null }
+      account = acc
+      startSync()
+      return acc
+    } catch (e) {
+      lastError = loginMessage(e)
+      scheduleRestoreRetry()
+      return null
+    }
   }
 
   const guard = fn => async (...args) => {
@@ -163,18 +231,8 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
     syncHealth: guard(syncHealth),
     syncDocument: guard(syncDocument),
     changePassword: guard(async password => { await client.changePassword(password) }),
-    /** 启动时恢复会话：会话有效就保持账户模式；会话失效就回到本机模式；网络失败保持现状不清数据。 */
-    async restore() {
-      const owner = activeOwner(storage)
-      if (!owner || !client.localIdentity()) { if (owner) backToLocal(); return null }
-      try {
-        const acc = await client.restore()
-        if (!acc) { backToLocal(); return null }
-        account = acc
-        startSync()
-        return acc
-      } catch (e) { lastError = loginMessage(e); return null }
-    },
+    /** 启动时恢复会话（见 restoreAccount）。 */
+    restore: restoreAccount,
     login: guard(async (number, password) => {
       const acc = await client.login(number, password)
       activate(acc)

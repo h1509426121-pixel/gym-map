@@ -61,6 +61,7 @@ export function createDocSync({ store, rpc, ownerId, now = () => Date.now(), eve
   let lastSyncedAt = null
   let lastError = null
   let available = null       // null = 还没探测
+  let sessionLost = false    // 最近一次失败是会话失效（账户层据此尝试恢复或回本机）
   let attempts = 0
   let running = null
   let again = false
@@ -71,7 +72,7 @@ export function createDocSync({ store, rpc, ownerId, now = () => Date.now(), eve
   let lastContent = null
   let lastPullAt = 0
 
-  const snapshot = () => ({ status, rev, lastSyncedAt, lastError, available, pending: status === 'pending' || status === 'offline' || status === 'conflict' || status === 'error' })
+  const snapshot = () => ({ status, rev, lastSyncedAt, lastError, available, sessionLost, pending: status === 'pending' || status === 'offline' || status === 'conflict' || status === 'error' })
   const emit = () => { try { onChange(snapshot()) } catch { /* a listener must not break the loop */ } }
   const set = next => { if (status !== next) { status = next; emit() } }
   const online = () => !(events?.navigator && events.navigator.onLine === false)
@@ -91,6 +92,7 @@ export function createDocSync({ store, rpc, ownerId, now = () => Date.now(), eve
   function finish() {
     attempts = 0
     lastError = null
+    sessionLost = false
     lastSyncedAt = now()
     lastContent = contentOf(store.getState().S)
     set('synced')
@@ -130,9 +132,12 @@ export function createDocSync({ store, rpc, ownerId, now = () => Date.now(), eve
       } catch (e) {
         lastError = String(e?.message || e)
         if (e?.code === 'SESSION_REQUIRED' || e?.status === 401 || e?.code === 'SESSION_CHANGED') {
+          // 会话失效：重试也没用，交给账户层（尝试恢复；恢复不了就回到本机模式）。
+          sessionLost = true
           set('error')
           return { available: true, error: 'session' }
         }
+        sessionLost = false
         if (e?.code === 'NETWORK' || e?.status === 0) set('offline')
         else set('error')
         scheduleRetry()
@@ -191,7 +196,7 @@ export function createDocSync({ store, rpc, ownerId, now = () => Date.now(), eve
         events.removeEventListener('offline', onOffline)
         events.document?.removeEventListener?.('visibilitychange', onVisible)
       }
-      status = 'idle'; rev = null; lastSyncedAt = null; lastError = null; available = null; attempts = 0; lastContent = null
+      status = 'idle'; rev = null; lastSyncedAt = null; lastError = null; available = null; sessionLost = false; attempts = 0; lastContent = null
       emit()
     },
   })

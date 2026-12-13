@@ -163,6 +163,63 @@ describe('统一账户的门面', () => {
     expect(r.imported.ok).toBe(false)
     expect(r.imported.reason).toBe('import-failed')
   })
+
+  it('启动恢复时网络失败：不回本机、不清数据，稍后重试能恢复', async () => {
+    const storage = memoryStorage()
+    const first = make({ storage, rows: [profileRow('p1', 1)] })
+    await first.account.login('13800138000', 'secret123')
+    // 重新打开 App：同一份存储与工作副本；这次恢复会话时网络不通。
+    const client = fakeClient({ rows: [profileRow('p1', 1)] })
+    let offline = true
+    client.restore = async () => {
+      if (offline) { offline = false; throw Object.assign(new Error('offline'), { code: 'NETWORK', status: 0 }) }
+      return { user_id: 'u1', legacy_profile_id: 'p1', display_name: '何', active: true }
+    }
+    const again = make({ storage, initial: first.box.S, client })
+    expect(await again.account.restore()).toBe(null)
+    expect(again.account.status().signedIn).toBe(false)
+    // 工作副本没有被换回本机，账户副本也还在。
+    expect(again.box.S.workouts.some(w => w.id === 'local-1')).toBe(false)
+    expect(JSON.parse(storage.getItem('easy_account_state_v1:u1'))).toBeTruthy()
+    // 定时器 / 联网事件 / 用户操作都会再试一次：这次恢复成功并开始同步。
+    expect((await again.account.restore()).user_id).toBe('u1')
+    expect(again.account.status().signedIn).toBe(true)
+  })
+
+  it('同步途中会话失效且恢复不了：账户副本存好，回到本机模式', async () => {
+    const storage = memoryStorage()
+    const client = fakeClient({ rows: [profileRow('p1', 1)], doc: { rev: 1, state: { v: 1, state: { workouts: [] } } } })
+    const { account, box } = make({ storage, client })
+    await account.login('13800138000', 'secret123')
+    const baseRpc = client.rpc
+    client.rpc = async (name, params) => {
+      if (name.startsWith('easy_v2_doc')) throw Object.assign(new Error('expired'), { code: 'SESSION_REQUIRED', status: 401 })
+      return baseRpc(name, params)
+    }
+    client.restore = async () => null
+    await account.syncDocument()
+    await new Promise(r => setTimeout(r, 15))
+    expect(account.status().signedIn).toBe(false)
+    expect(JSON.parse(storage.getItem('easy_account_state_v1:u1'))).toBeTruthy()
+    expect(box.S.workouts.map(w => w.id)).toEqual(['local-1'])
+  })
+
+  it('同步途中会话失效但会话还能恢复：继续同步，不回本机', async () => {
+    const storage = memoryStorage()
+    const client = fakeClient({ rows: [profileRow('p1', 1)], doc: { rev: 1, state: { v: 1, state: { workouts: [] } } } })
+    const { account } = make({ storage, client })
+    await account.login('13800138000', 'secret123')
+    const baseRpc = client.rpc
+    let expired = true
+    client.rpc = async (name, params) => {
+      if (expired && name.startsWith('easy_v2_doc')) { expired = false; throw Object.assign(new Error('expired'), { code: 'SESSION_REQUIRED', status: 401 }) }
+      return baseRpc(name, params)
+    }
+    await account.syncDocument()
+    await new Promise(r => setTimeout(r, 15))
+    expect(account.status().signedIn).toBe(true)
+    expect(account.status().sync?.status).not.toBe('error')
+  })
 })
 
 describe('统一账户的身份切换信号', () => {
