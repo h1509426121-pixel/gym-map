@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import EasySubHead from '../components/EasySubHead.jsx'
+import SpNav from '../components/SpNav.jsx'
+import { Section, Row, Button } from '../components/ui.jsx'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { confirmSheet } from '../sheets.jsx'
@@ -49,6 +50,11 @@ function describeRecord(entry) {
   return `${r.d ? cnDate(r.d) : '无日期'} · ${list(r.entries).length} 个动作 · ${sets} 组${r.note ? ` · 备注「${String(r.note).slice(0, 24)}」` : ''}`
 }
 
+const CONFLICT_EMPTY = '两台设备把同一条记录改成了不同的结果时，被换下来的那个版本会留在这里。'
+const CONFLICT_NOTE = '恢复会把它作为一条新记录放回去，不会覆盖当前那条；身体测量和场馆地图每天、每个场馆只有一份，恢复是把两个版本对调，换下来的那份同样留在这里。'
+const TRASH_EMPTY = '删掉的训练和计划会留在这里，可以随时恢复。'
+const TRASH_NOTE = '恢复会生成新的记录编号；原来的删除记录保持不变，所以不会和别的设备上的同名记录冲突。最多保留最近 50 条。'
+
 export default function EasyRecover() {
   const nav = useNavigate()
   const from = useLocation().state?.from
@@ -74,26 +80,18 @@ export default function EasyRecover() {
   })
 
   const row = (mapName, e) => (
-    <li key={e.id}>
-      <div className="ep-row ep-row-static">
-        <span className="ep-row-label ep-stack">
-          <span>{kindOf(e.of)}</span>
-          <span className="ep-row-sub">{describeRecord(e)}</span>
-          <span className="ep-row-sub">
-            {mapName === 'trash' ? `删除于 ${when(e.at) || '未知时间'}` : `另一台设备上的版本 · ${when(e.at) || '时间未知'}`}
-          </span>
-        </span>
-        <span className="ep-row-actions-inline">
-          <button type="button" className="ep-link" onClick={() => restore(mapName, e)}>恢复</button>
-          <button type="button" className="ep-link" onClick={() => discard(mapName, e)}>{mapName === 'trash' ? '彻底删除' : '放弃'}</button>
-        </span>
-      </div>
-    </li>
+    <Row key={e.id} title={kindOf(e.of)}
+      subtitle={<>{describeRecord(e)}<br />{mapName === 'trash' ? `删除于 ${when(e.at) || '未知时间'}` : `另一台设备上的版本 · ${when(e.at) || '时间未知'}`}</>}>
+      <span className="row">
+        <Button variant="ghost" size="sm" onClick={() => restore(mapName, e)}>恢复</Button>
+        <Button variant="ghost" size="sm" onClick={() => discard(mapName, e)}>{mapName === 'trash' ? '彻底删除' : '放弃'}</Button>
+      </span>
+    </Row>
   )
 
   return (
-    <div className="ep-page ep-recover">
-      <EasySubHead
+    <div className="narrow">
+      <SpNav
         title="回收站与冲突记录"
         backLabel={backLabel || '数据'}
         backTo={backLabel ? undefined : '/data'}
@@ -101,25 +99,13 @@ export default function EasyRecover() {
         summary={total ? `${conflicts.length} 个冲突版本 · ${trash.length} 条已删除的记录` : '没有待处理的记录'}
       />
 
-      <section className="ep-card" aria-label="冲突版本">
-        <h2 className="ep-card-title">冲突版本</h2>
-        {conflicts.length ? (
-          <ul className="ep-list-reset">{conflicts.map(e => row('conflicts', e))}</ul>
-        ) : (
-          <p className="ep-note" style={{ marginTop: 0 }}>两台设备把同一条记录改成了不同的结果时，被换下来的那个版本会留在这里。</p>
-        )}
-        <p className="ep-note">恢复会把它作为一条新记录放回去，不会覆盖当前那条；身体测量和场馆地图每天、每个场馆只有一份，恢复是把两个版本对调，换下来的那份同样留在这里。</p>
-      </section>
+      <Section title="冲突版本" footer={conflicts.length ? CONFLICT_NOTE : `${CONFLICT_EMPTY}${CONFLICT_NOTE}`}>
+        {conflicts.map(e => row('conflicts', e))}
+      </Section>
 
-      <section className="ep-card" aria-label="回收站">
-        <h2 className="ep-card-title">回收站</h2>
-        {trash.length ? (
-          <ul className="ep-list-reset">{trash.map(e => row('trash', e))}</ul>
-        ) : (
-          <p className="ep-note" style={{ marginTop: 0 }}>删掉的训练和计划会留在这里，可以随时恢复。</p>
-        )}
-        <p className="ep-note">恢复会生成新的记录编号；原来的删除记录保持不变，所以不会和别的设备上的同名记录冲突。最多保留最近 50 条。</p>
-      </section>
+      <Section title="回收站" footer={trash.length ? TRASH_NOTE : `${TRASH_EMPTY}${TRASH_NOTE}`}>
+        {trash.map(e => row('trash', e))}
+      </Section>
     </div>
   )
 }

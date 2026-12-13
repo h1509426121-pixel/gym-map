@@ -7,6 +7,7 @@ import { t } from '../lib/i18n.js'
 import { customExSheet, exerciseDetailSheet } from '../sheets.jsx'
 import EasyExerciseRow from './EasyExerciseRow.jsx'
 import EasyExerciseFilters from './EasyExerciseFilters.jsx'
+import { Button, SearchField } from './ui.jsx'
 import Icon from './Icon.jsx'
 
 // 添加动作 —— 今日训练、周计划、模板编辑共用的同一个选择器（产品指令 §2、§3）。
@@ -51,14 +52,12 @@ export default function EasyExercisePicker({ title = '添加动作', onPick, clo
 
   const go = next => { setView(next); setQ(''); setSearching(false); setShown(PAGE) }
   const rows = items => (
-    <ul className="ep-list-reset ep-picker-list" aria-label="动作">
+    <div className="ep-picker-list" aria-label="动作">
       {items.map(ex => (
-        <li key={ex.id}>
-          <EasyExerciseRow ex={ex} actionIcon={actionIcon} actionLabel={actionLabel}
-            onOpen={onOpen || (e => exerciseDetailSheet(e))} onAction={e => onPick(e, true)} />
-        </li>
+        <EasyExerciseRow key={ex.id} ex={ex} actionIcon={actionIcon} actionLabel={actionLabel}
+          onOpen={onOpen || (e => exerciseDetailSheet(e))} onAction={e => onPick(e, true)} />
       ))}
-    </ul>
+    </div>
   )
 
   const showHome = view === 'home' && !qNow
@@ -66,23 +65,23 @@ export default function EasyExercisePicker({ title = '添加动作', onPick, clo
 
   return (
     <div className="ep-picker">
-      <div className="ep-picker-head">
-        <h3 className="ep-picker-title">{title}</h3>
-        <span className="ep-picker-links">
-          <button type="button" className="ep-link" aria-expanded={searching}
-            onClick={() => setSearching(v => { if (v) setQ(''); return !v })}>{searching ? '收起搜索' : '搜索'}</button>
-          <button type="button" className="ep-link" onClick={() => customExSheet(null, ex => onPick(ex, true), qNow)}>新建动作</button>
+      <div className="row between">
+        <h3 style={{ margin: 0 }}>{title}</h3>
+        <span className="row ep-picker-links" style={{ gap: 4 }}>
+          <Button variant="ghost" size="sm" aria-expanded={searching}
+            onClick={() => setSearching(v => { if (v) setQ(''); return !v })}>{searching ? '收起搜索' : '搜索'}</Button>
+          <Button variant="ghost" size="sm" onClick={() => customExSheet(null, ex => onPick(ex, true), qNow)}>新建动作</Button>
         </span>
       </div>
 
       {searching && (
-        <div className="ep-picker-search">
-          <input ref={searchRef} className="ep-input" type="search" value={q} placeholder="搜动作名称" aria-label="搜索动作"
-            onChange={e => { setQ(e.target.value); setShown(PAGE) }} />
+        <div className="row">
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <SearchField ref={searchRef} value={q} onChange={e => { setQ(e.target.value); setShown(PAGE) }} onClear={() => setQ('')}
+              placeholder="搜动作名称" aria-label="搜索动作" inputMode="search" />
+          </div>
           {!showHome && (
-            <button type="button" className="ep-btn ep-picker-filter" aria-haspopup="dialog" onClick={openFilters}>
-              <Icon name="slider" />筛选{filtersOn ? `（${filtersOn}）` : ''}
-            </button>
+            <Button size="sm" icon="slider" aria-haspopup="dialog" onClick={openFilters}>筛选{filtersOn ? `（${filtersOn}）` : ''}</Button>
           )}
         </div>
       )}
@@ -105,52 +104,52 @@ export default function EasyExercisePicker({ title = '添加动作', onPick, clo
 
           {home.map(sec => (
             <section key={sec.key} className="ep-picker-sec" aria-label={sec.title}>
-              <h4 className="ep-picker-sec-h">{sec.title}</h4>
+              <h4 className="sec">{sec.title}</h4>
               {rows(sec.items)}
             </section>
           ))}
 
-          <button type="button" className="ep-btn" onClick={() => go('all')}>查看全部动作</button>
+          <Button variant="tinted" onClick={() => go('all')}>查看全部动作</Button>
         </>
       ) : (
         <>
           {qNow ? (
-            <p className="ep-note" style={{ marginTop: 0 }}>「{qNow}」的搜索结果</p>
+            <p className="small dim">「{qNow}」的搜索结果</p>
           ) : (
-            <div className="ep-picker-bar">
-              <button type="button" className="ep-link" onClick={() => go('home')}>‹ 返回</button>
+            <div className="row between">
+              <Button variant="ghost" size="sm" icon="chevronLeft" onClick={() => go('home')}>返回</Button>
               <span className="ep-picker-bar-title">{VIEW_TITLE[view] || '动作'}</span>
-              {view === 'all' && (
-                <button type="button" className="ep-link" aria-haspopup="dialog" onClick={openFilters}>筛选{filtersOn ? `（${filtersOn}）` : ''}</button>
-              )}
+              {view === 'all' ? (
+                <Button variant="ghost" size="sm" aria-haspopup="dialog" onClick={openFilters}>筛选{filtersOn ? `（${filtersOn}）` : ''}</Button>
+              ) : <span />}
             </div>
           )}
 
           {(view === 'muscle' || view === 'all') && !qNow && (
-            <div className="ep-chips ep-picker-chips" role="group" aria-label="部位">
+            <div className="chips" role="group" aria-label="部位">
               {view === 'all' && (
-                <button type="button" className="ep-chip" aria-pressed={!bp} data-on={!bp || undefined} onClick={() => { setBp(''); setShown(PAGE) }}>全部</button>
+                <button type="button" className={'chip' + (!bp ? ' on' : '')} aria-pressed={!bp} onClick={() => { setBp(''); setShown(PAGE) }}>全部</button>
               )}
               {BODYPARTS.map(b => (
-                <button key={b} type="button" className="ep-chip" aria-pressed={bp === b} data-on={bp === b || undefined}
+                <button key={b} type="button" className={'chip' + (bp === b ? ' on' : '')} aria-pressed={bp === b}
                   onClick={() => { setBp(bp === b ? '' : b); setShown(PAGE) }}>{t(b)}</button>
               ))}
             </div>
           )}
 
-          {profile && <p className="ep-note" style={{ marginTop: 0 }}>只列出「{profile.name}」里有的器械。</p>}
+          {profile && <p className="small dim">只列出「{profile.name}」里有的器械。</p>}
 
           {items.length
             ? rows(items.slice(0, shown))
             : (
-              <p className="ep-note">
+              <p className="small dim">
                 {qNow ? '没有匹配的动作。换个词，或者放宽筛选。'
                   : view === 'frequent' ? '还没有常用的动作。练过、收藏过或放进模板的动作会出现在这里。'
                     : '没有匹配的动作。'}
               </p>
             )}
-          {items.length > shown && <button type="button" className="ep-btn" onClick={() => setShown(n => n + PAGE)}>显示更多</button>}
-          {hidden > 0 && <p className="ep-note">还有 {hidden} 个匹配的动作不在当前场馆的器械里。</p>}
+          {items.length > shown && <Button variant="tinted" onClick={() => setShown(n => n + PAGE)}>显示更多</Button>}
+          {hidden > 0 && <p className="small dim">还有 {hidden} 个匹配的动作不在当前场馆的器械里。</p>}
         </>
       )}
     </div>

@@ -1,4 +1,4 @@
-// Easy Pro 的触控热区补齐（easy.css 最后一段）：分段选项、.btn.xs 与「?」按钮的看不见热区
+﻿// Easy Pro 的触控热区补齐（easy.css 最后一段）：分段选项、.btn.xs 与「?」按钮的看不见热区
 // 补到 44px，可见尺寸不变。真实的点按范围由浏览器实测（elementFromPoint）验收，这里只守住规则本身。
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
@@ -13,7 +13,7 @@ describe('Easy Pro 的触控热区', () => {
     const rule = block('.seg button::before,\n.btn.xs::before')
     expect(rule).toMatch(/top:\s*50%/)
     expect(rule).toMatch(/bottom:\s*auto/)
-    expect(rule).toMatch(/height:\s*var\(--ep-tap\)/)
+    expect(rule).toMatch(/height:\s*var\(--tap\)/)
     expect(rule).toMatch(/transform:\s*translateY\(-50%\)/)
   })
 
@@ -28,8 +28,8 @@ describe('Easy Pro 的触控热区', () => {
 
   it('「?」按钮的热区是 44×44', () => {
     const rule = block('.helpbtn::before', true)
-    expect(rule).toMatch(/width:\s*var\(--ep-tap\)/)
-    expect(rule).toMatch(/height:\s*var\(--ep-tap\)/)
+    expect(rule).toMatch(/width:\s*var\(--tap\)/)
+    expect(rule).toMatch(/height:\s*var\(--tap\)/)
     expect(rule).toMatch(/transform:\s*translate\(-50%,\s*-50%\)/)
   })
 
@@ -42,7 +42,7 @@ describe('Easy Pro 的触控热区', () => {
     // 标签（.chip）：上游把滚动标签条里的纵向热区裁成 0，2026-12-13 起直接做成 44px 高
     // （可见尺寸跟着变）；这一段里只给它补高度，不画任何东西。
     const chip = block('.chips .chip,\n.chips-row .chip')
-    expect(chip).toMatch(/min-height:\s*var\(--ep-tap\)/)
+    expect(chip).toMatch(/min-height:\s*var\(--tap\)/)
     expect(chip).not.toMatch(/background|border|padding|font-size|box-shadow|outline/)
   })
 })

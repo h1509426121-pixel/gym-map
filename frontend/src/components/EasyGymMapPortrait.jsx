@@ -177,7 +177,7 @@ export default function EasyGymMapPortrait({ items, selectedId, matchIds = null,
             )}
           </g>
         ))}
-        <g className="ep-gmap-labels" aria-hidden="true">
+        <g aria-hidden="true">
           {labels.map(l => {
             const lineHeight = l.size * 1.25
             const total = l.lines.length * lineHeight

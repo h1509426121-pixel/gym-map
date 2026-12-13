@@ -10,6 +10,7 @@ import { speedUnitOf } from '../lib/speed.js'
 import { liveActive, lastLine } from '../lib/easy-today.js'
 import { toggleRow, setRowField, addRow, removeRow, addWarmup } from '../lib/easy-quick-record.js'
 import { exerciseDetailSheet } from '../sheets.jsx'
+import { Button, Check } from './ui.jsx'
 import Icon from './Icon.jsx'
 
 // 记组面板 —— 训练首页点开一个动作后出现的底部操作面板。
@@ -59,11 +60,9 @@ export default function EasySetPanel({ exId, idx = -1, close }) {
 
   if (!stored) {
     return <>
-      <h3 className="ep-panel-title">{name}</h3>
-      <p className="ep-note" style={{ marginTop: 0 }}>这个动作已经不在当前训练里。</p>
-      <div className="ep-actions">
-        <button type="button" className="ep-btn ep-btn-primary" onClick={close}>完成</button>
-      </div>
+      <h3>{name}</h3>
+      <p className="small dim">这个动作已经不在当前训练里。</p>
+      <Button variant="primary" onClick={close} style={{ marginTop: 12 }}>完成</Button>
     </>
   }
 
@@ -74,8 +73,8 @@ export default function EasySetPanel({ exId, idx = -1, close }) {
   let n = 0
 
   return <>
-    <h3 className={'ep-panel-title ' + exerciseNameClass(ex)}>{name}</h3>
-    {last && <p className="ep-set-last">{last}</p>}
+    <h3 className={exerciseNameClass(ex)}>{name}</h3>
+    {last && <p className="small dim" style={{ margin: '-8px 0 10px' }}>{last}</p>}
     <div className="ep-set-editor">
       {sets.map((set, i) => {
         const warm = isWarmupRow(set)
@@ -94,13 +93,7 @@ export default function EasySetPanel({ exId, idx = -1, close }) {
                     <span className="ep-set-unit">{unit}</span>
                     <NumField value={set.sides[k].r} integer label={`${name} ${label}${k === 'L' ? '左' : '右'}次数`} onCommit={v => setRowField(at, i, 'r', v, k)} />
                     <span className="ep-set-unit">次</span>
-                    <button
-                      type="button"
-                      className="ep-set-check"
-                      aria-pressed={set.sides[k].done === true}
-                      aria-label={`${name} ${label}${k === 'L' ? '左' : '右'}完成`}
-                      onClick={() => toggleRow(at, i, k)}
-                    ><Icon name="check" /></button>
+                    <Check checked={set.sides[k].done === true} onChange={() => toggleRow(at, i, k)} label={`${name} ${label}${k === 'L' ? '左' : '右'}完成`} />
                   </div>
                 ))}
               </div>
@@ -136,13 +129,7 @@ export default function EasySetPanel({ exId, idx = -1, close }) {
                     <span className="ep-set-unit">米</span>
                   </>
                 )}
-                <button
-                  type="button"
-                  className="ep-set-check"
-                  aria-pressed={set.done === true}
-                  aria-label={`${name} ${label}完成`}
-                  onClick={() => toggleRow(at, i)}
-                ><Icon name="check" /></button>
+                <Check checked={set.done === true} onChange={() => toggleRow(at, i)} label={`${name} ${label}完成`} />
               </>
             )}
             <button type="button" className="ep-set-del" aria-label={`删除${name}${label}`} onClick={() => removeRow(at, i)}><Icon name="xmark" /></button>
@@ -150,16 +137,14 @@ export default function EasySetPanel({ exId, idx = -1, close }) {
         )
       })}
     </div>
-    <div className="ep-set-actions">
-      <button type="button" className="ep-btn" onClick={() => addRow(at)}>加一组</button>
-      <button type="button" className="ep-btn" onClick={() => addWarmup(at)}>加热身组</button>
+    <div className="row" style={{ marginTop: 4 }}>
+      <Button variant="tinted" onClick={() => addRow(at)}>加一组</Button>
+      <Button variant="tinted" onClick={() => addWarmup(at)}>加热身组</Button>
     </div>
-    <div className="ep-set-links">
-      <button type="button" className="ep-link" onClick={() => exerciseDetailSheet(ex)}>动作指导</button>
-      <button type="button" className="ep-link" onClick={() => { close(); nav('/workout') }}>完整训练页</button>
+    <div className="row" style={{ marginTop: 6 }}>
+      <Button variant="ghost" size="sm" onClick={() => exerciseDetailSheet(ex)}>动作指导</Button>
+      <Button variant="ghost" size="sm" onClick={() => { close(); nav('/workout') }}>完整训练页</Button>
     </div>
-    <div className="ep-actions" style={{ marginTop: 6 }}>
-      <button type="button" className="ep-btn ep-btn-primary" onClick={close}>完成</button>
-    </div>
+    <Button variant="primary" onClick={close} style={{ marginTop: 10 }}>完成</Button>
   </>
 }

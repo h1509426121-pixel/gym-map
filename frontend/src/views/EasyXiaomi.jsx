@@ -6,8 +6,8 @@ import { applyXiaomiPayload, restoreXiaomiDevice, unbindXiaomiDevice, xiaomiSumm
 import { parseHealthFile } from '../lib/easy-xiaomi-client.js'
 import { getEasyAccount } from '../lib/easy-account-singleton.js'
 import { loginMessage } from '../lib/easy-account-auth.js'
-import EasySubHead from '../components/EasySubHead.jsx'
-import Icon from '../components/Icon.jsx'
+import SpNav from '../components/SpNav.jsx'
+import { Section, Row, Button } from '../components/ui.jsx'
 
 // 小米健康 —— 数据下的二级页（产品指令 §13）。
 //
@@ -147,133 +147,91 @@ export default function EasyXiaomi() {
   const fieldOf = id => sum.fields.find(f => f.id === id)
 
   return (
-    <div className="ep-page ep-xiaomi">
-      <EasySubHead
+    <div className="narrow">
+      <SpNav
         title="小米健康"
         backLabel={backLabel || '数据'}
         backTo={backLabel ? undefined : '/data'}
         onBack={backLabel ? () => nav(-1) : undefined}
-        actions={<button type="button" className="ep-link" onClick={openMore}>更多</button>}
+        actions={<Button variant="ghost" size="sm" onClick={openMore}>更多</Button>}
       />
 
-      <section className="ep-card" aria-label="授权与读取">
-        <ul className="ep-list-reset">
-          <li>
-            <div className="ep-row ep-row-static">
-              <span className="ep-row-label">授权状态</span>
-              <span className="ep-row-value">
-                <span className="ep-badge" data-tone={bound ? 'done' : undefined}>{authLabel}</span>
+      <Section footer={
+        <>
+          {result && <span className={result.ok ? '' : 'err'} role="status">{result.ok ? result.text : `读取失败：${result.text}`} </span>}
+          登录后可读取近 90 天已授权的数据。绑定或解除授权需要管理员操作。
+        </>
+      }>
+        <Row icon="shield" iconTint="var(--green)" title="授权状态" value={<span className="tag" data-tone={bound ? 'done' : undefined}>{authLabel}</span>} />
+        <Row icon="clock" iconTint="var(--indigo)" title="最近成功更新" value={lastUpdate} />
+        <Row icon="list" iconTint="var(--teal)" title="数据来源" value={sources.length ? sources.join(' · ') : '还没有读数'} />
+      </Section>
+      <Button variant="primary" disabled={busy} onClick={signedIn ? read : () => nav('/account')} style={{ marginBottom: 22 }}>
+        {busy ? '读取中…' : !signedIn ? '登录账户' : result && !result.ok ? '重新读取' : '更新健康数据'}
+      </Button>
+
+      {/* 设备读不到时，手动记录照常可用：这一行永远在。 */}
+      <Section>
+        <Row icon="heart" iconTint="var(--red)" title="手动健康与营养记录" subtitle="饮水 · 睡眠 · 营养 · 步数，不依赖设备" accessory="chevron"
+          onClick={() => nav('/health', { state: { from: '/xiaomi' } })} />
+      </Section>
+
+      <Section title={sum.readings.length > 0 ? `健康记录 · ${sum.readings.length} 天` : '健康记录'}
+        footer={(shown.length ? '' : '更新之后，这里会按天列出体重、体脂率、睡眠与其它测量值，并标明来源。') + '设备读数不会覆盖你手填的体重；设备没有提供的值不显示，也不换算。'}>
+        {shown.map(r => {
+          const common = COMMON.map(id => { const f = fieldOf(id), v = r.values[id]; return f && v != null ? `${f.name} ${fieldText(f, v)}` : null }).filter(Boolean)
+          const parts = []
+          if (r.weight) parts.push(`体重 ${r.weight.w} ${unit}${r.weight.src ? '' : ' · 手填'}`)
+          if (r.bodyFat != null) parts.push(`体脂率 ${r.bodyFat}%`)
+          parts.push(...common)
+          const rest = sum.fields.filter(f => !COMMON.includes(f.id) && r.values[f.id] != null)
+            .map(f => `${f.name} ${fieldText(f, r.values[f.id])}`)
+          if (r.whr != null) rest.push(`腰臀比 ${r.whr}`)
+          return (
+            <div className="lrow" key={r.d}>
+              <span className="lrow-m">
+                <span className="lrow-t ep-xm-head">
+                  {cnDate(r.d)}
+                  <span className="tag" data-tone={r.kind === 'body' ? 'done' : undefined}>{SOURCE_LABEL[r.source] || r.source}</span>
+                </span>
+                <span className="lrow-s">{parts.length ? parts.join(' · ') : '这一天没有可显示的数值'}</span>
+                {rest.length > 0 && (
+                  <details className="disclose">
+                    <summary>更多指标（{rest.length}）</summary>
+                    <span className="lrow-s">{rest.join(' · ')}</span>
+                  </details>
+                )}
               </span>
             </div>
-          </li>
-          <li><div className="ep-row ep-row-static"><span className="ep-row-label">最近成功更新</span><span className="ep-row-value">{lastUpdate}</span></div></li>
-          <li><div className="ep-row ep-row-static"><span className="ep-row-label">数据来源</span><span className="ep-row-value">{sources.length ? sources.join(' · ') : '还没有读数'}</span></div></li>
-        </ul>
-        {result && <p className={result.ok ? 'ep-xm-result' : 'ep-error'} role="status" data-tone={result.ok ? undefined : 'warn'} style={{ marginTop: 10 }}>{result.ok ? result.text : `读取失败：${result.text}`}</p>}
-        <div className="ep-actions" style={{ marginTop: 10 }}>
-          <button type="button" className="ep-btn ep-btn-primary" disabled={busy} onClick={signedIn ? read : () => nav('/account')}>
-            {busy ? '读取中…' : !signedIn ? '登录账户' : result && !result.ok ? '重新读取' : '更新健康数据'}
-          </button>
-        </div>
-        <p className="ep-note">登录后可读取近 90 天已授权的数据。绑定或解除授权需要管理员操作。</p>
-        {/* 设备读不到时，手动记录照常可用：这一行永远在。 */}
-        <button type="button" className="ep-row" onClick={() => nav('/health', { state: { from: '/xiaomi' } })}>
-          <span className="ep-row-label ep-stack">
-            <span>手动健康与营养记录</span>
-            <span className="ep-row-sub">饮水 · 睡眠 · 营养 · 步数，不依赖设备</span>
-          </span>
-          <span className="ep-chevron" aria-hidden="true"><Icon name="chevronRight" /></span>
-        </button>
-      </section>
-
-      <section className="ep-card" aria-label="健康记录">
-        <div className="ep-card-head">
-          <h2 className="ep-card-title">健康记录</h2>
-          {sum.readings.length > 0 && <span className="ep-period">{sum.readings.length} 天</span>}
-        </div>
-        {shown.length ? (
-          <ul className="ep-list-reset">
-            {shown.map(r => {
-              const common = COMMON.map(id => { const f = fieldOf(id), v = r.values[id]; return f && v != null ? `${f.name} ${fieldText(f, v)}` : null }).filter(Boolean)
-              const parts = []
-              if (r.weight) parts.push(`体重 ${r.weight.w} ${unit}${r.weight.src ? '' : ' · 手填'}`)
-              if (r.bodyFat != null) parts.push(`体脂率 ${r.bodyFat}%`)
-              parts.push(...common)
-              const rest = sum.fields.filter(f => !COMMON.includes(f.id) && r.values[f.id] != null)
-                .map(f => `${f.name} ${fieldText(f, r.values[f.id])}`)
-              if (r.whr != null) rest.push(`腰臀比 ${r.whr}`)
-              return (
-                <li key={r.d}>
-                  <div className="ep-row ep-row-static">
-                    <span className="ep-row-label ep-stack">
-                      <span className="ep-xm-head">
-                        {cnDate(r.d)}
-                        <span className="ep-badge" data-tone={r.kind === 'body' ? 'done' : undefined}>{SOURCE_LABEL[r.source] || r.source}</span>
-                      </span>
-                      <span className="ep-row-sub">{parts.length ? parts.join(' · ') : '这一天没有可显示的数值'}</span>
-                      {rest.length > 0 && (
-                        <details className="ep-xm-more">
-                          <summary>更多指标（{rest.length}）</summary>
-                          <span className="ep-row-sub">{rest.join(' · ')}</span>
-                        </details>
-                      )}
-                    </span>
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
-        ) : (
-          <p className="ep-note" style={{ marginTop: 0 }}>更新之后，这里会按天列出体重、体脂率、睡眠与其它测量值，并标明来源。</p>
-        )}
-        {sum.readings.length > PAGE && (
-          <div className="ep-row-actions" style={{ paddingTop: 10 }}>
-            <button type="button" className="ep-btn" onClick={() => setShowAll(v => !v)}>{showAll ? `只看最近 ${PAGE} 天` : `显示全部 ${sum.readings.length} 天`}</button>
-          </div>
-        )}
-        <p className="ep-note">设备读数不会覆盖你手填的体重；设备没有提供的值不显示，也不换算。</p>
-      </section>
+          )
+        })}
+      </Section>
+      {sum.readings.length > PAGE && (
+        <Button variant="tinted" onClick={() => setShowAll(v => !v)} style={{ marginBottom: 22 }}>{showAll ? `只看最近 ${PAGE} 天` : `显示全部 ${sum.readings.length} 天`}</Button>
+      )}
 
       {showSources && (
-        <section className="ep-card" aria-label="数据来源">
-          <h2 className="ep-card-title">数据来源</h2>
-          {sum.devices.length ? (
-            <ul className="ep-list-reset">
-              {sum.devices.map(d => (
-                <li key={d.id}>
-                  <div className="ep-row ep-row-static">
-                    <span className="ep-row-label ep-stack">
-                      <span>{d.name}</span>
-                      <span className="ep-row-sub">{KIND_LABEL[d.kind] || ''}{d.lastSeenAt ? ' · 最近 ' + when(d.lastSeenAt) : ''}</span>
-                    </span>
-                    <button type="button" className="ep-link" onClick={() => hideSource(d)}>隐藏</button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="ep-note" style={{ marginTop: 0 }}>还没有读到任何来源。</p>
-          )}
+        <>
+          <Section title="数据来源" footer={sum.devices.length ? null : '还没有读到任何来源。'}>
+            {sum.devices.map(d => (
+              <Row key={d.id} icon="watch" iconTint="var(--grey)" title={d.name}
+                subtitle={`${KIND_LABEL[d.kind] || ''}${d.lastSeenAt ? ' · 最近 ' + when(d.lastSeenAt) : ''}`}>
+                <Button variant="ghost" size="sm" onClick={() => hideSource(d)}>隐藏</Button>
+              </Row>
+            ))}
+          </Section>
           {sum.unbound.length > 0 && (
-            <>
-              <p className="ep-note">已在这台设备上隐藏（历史读数保留）：</p>
-              <ul className="ep-list-reset">
-                {sum.unbound.map(d => (
-                  <li key={d.id}>
-                    <div className="ep-row ep-row-static">
-                      <span className="ep-row-label ep-stack">
-                        <span>{d.name}</span>
-                        <span className="ep-row-sub">{KIND_LABEL[d.kind] || ''}{d.lastSeenAt ? ' · 最近 ' + when(d.lastSeenAt) : ''}</span>
-                      </span>
-                      <button type="button" className="ep-link" onClick={() => update(s => { restoreXiaomiDevice(s, d.id) })}>放回列表</button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </>
+            <Section title="已在这台设备上隐藏（历史读数保留）">
+              {sum.unbound.map(d => (
+                <Row key={d.id} icon="watch" iconTint="var(--grey)" title={d.name}
+                  subtitle={`${KIND_LABEL[d.kind] || ''}${d.lastSeenAt ? ' · 最近 ' + when(d.lastSeenAt) : ''}`}>
+                  <Button variant="ghost" size="sm" onClick={() => update(s => { restoreXiaomiDevice(s, d.id) })}>放回列表</Button>
+                </Row>
+              ))}
+            </Section>
           )}
-          <p className="ep-note">隐藏的只是这台设备上的列表；授权没有变，同步不会把它带回来，直到你把它放回。</p>
-        </section>
+          <p className="small dim" style={{ margin: '-8px 4px 22px' }}>隐藏的只是这台设备上的列表；授权没有变，同步不会把它带回来，直到你把它放回。</p>
+        </>
       )}
 
       <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={e => { onImport(e.target.files?.[0]); e.target.value = '' }} />

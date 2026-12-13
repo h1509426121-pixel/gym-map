@@ -56,7 +56,7 @@ import { SeasonDeco } from './components/Seasonal.jsx'
 import { useNfcSupported, nfcExerciseSheet } from './components/Nfc.jsx'
 import { usesBands, withBandEx, setBandsOf, toggleSetBand, bandText } from './lib/bands.js'
 import { BandChips } from './components/Bands.jsx'
-import { Button, Slider, Switch, Segmented, SelectRow, Row, TextField, NumberField, MultiSelectRow } from './components/ui.jsx'
+import { Button, Slider, Switch, Segmented, SelectRow, Row, Section, TextField, NumberField, MultiSelectRow } from './components/ui.jsx'
 import { glyphOf, GLYPH_GROUPS, DEFAULT_GLYPH } from './lib/glyphs.js'
 import BodyMap from './components/BodyMap.jsx'
 import MuscleExplorer from './components/MuscleExplorer.jsx'
@@ -1956,32 +1956,34 @@ function CustomExForm({ existing, prefill, onDone, close }) {
   }
   return <>
     {/* 顶部：取消、标题、保存（产品指令 §9）。默认只显示三项必填，其余收在「更多设置」里。 */}
-    <div className="ep-form-head">
-      <button type="button" className="ep-link" onClick={close}>{t('Cancel')}</button>
-      <h3 className="ep-form-title">{existing ? t('Edit custom exercise') : t('Create your own exercise')}</h3>
-      <button type="button" className="ep-link ep-form-save" data-tour="cx-save" onClick={save}>{existing ? t('Save') : t('Create exercise')}</button>
+    <div className="sp-nav">
+      <Button variant="ghost" size="sm" onClick={close} style={{ justifySelf: 'start' }}>{t('Cancel')}</Button>
+      <h3 className="sp-title">{existing ? t('Edit custom exercise') : t('Create your own exercise')}</h3>
+      <div className="sp-nav-actions">
+        <Button variant="ghost" size="sm" data-tour="cx-save" onClick={save}>{existing ? t('Save') : t('Create exercise')}</Button>
+      </div>
     </div>
-    <label className="ep-form-field">
-      <span className="ep-form-label">{t('Exercise name')}<em aria-hidden="true">*</em></span>
-      <input ref={nameRef} className="input" data-tour="cx-name" placeholder={t('Exercise name')} maxLength={80} value={n} onFocus={onNameFocus} onChange={e => setN(e.target.value)} />
+    <label className="stack" style={{ marginBottom: 12 }}>
+      <span className="small dim">{t('Exercise name')} <b className="err" aria-hidden="true">*</b></span>
+      <TextField ref={nameRef} data-tour="cx-name" placeholder={t('Exercise name')} maxLength={80} value={n} onFocus={onNameFocus} onChange={e => setN(e.target.value)} />
     </label>
-    <div className="ep-form-field">
-      <span className="ep-form-label">{t('Body part')}<em aria-hidden="true">*</em></span>
-      <div className="chips" data-tour="cx-bp">
+    <div className="stack" style={{ marginBottom: 12 }}>
+      <span className="small dim">{t('Body part')} <b className="err" aria-hidden="true">*</b></span>
+      <div className="chips wrap" data-tour="cx-bp">
         {BODYPARTS.map(b => <button key={b} className={'chip' + (bp === b ? ' on' : '')} onClick={() => setBp(b)}>{t(b)}</button>)}
       </div>
     </div>
-    <div className="ep-form-field">
-      <span className="ep-form-label">{t('Equipment')}<em aria-hidden="true">*</em></span>
-      <div className="chips" data-tour="cx-eq">
+    <div className="stack" style={{ marginBottom: 12 }}>
+      <span className="small dim">{t('Equipment')} <b className="err" aria-hidden="true">*</b></span>
+      <div className="chips wrap" data-tour="cx-eq">
         {ALL_EQUIPMENT.map(k => (<button key={k} className={'chip' + (eq === k ? ' on' : '')} onClick={() => setEq(k)}>{t(k)}</button>))}
         {/* An imported exercise can carry equipment the list does not have (`custom` from a CSV or
             Hevy import). It stays a chip of its own, picked, so Save does not stop on "Pick equipment". */}
         {storedEq && <button key={storedEq} className={'chip' + (eq === storedEq ? ' on' : '')} onClick={() => setEq(storedEq)}>{t(storedEq)}</button>}
       </div>
     </div>
-    <details className="ep-form-more">
-      <summary>{t('More settings')}<span className="ep-form-opt">{t('optional')}</span></summary>
+    <details className="disclose" style={{ marginBottom: 12 }}>
+      <summary>更多设置<span className="small dim">可选</span></summary>
       {aliasesOpen ? <ExerciseAliasesField value={aliases} onChange={setAliases} autoFocus />
         : <div><ExerciseAliasesLink names={normalizeAliases(aliases)} onOpen={() => setAliasesOpen(true)} /></div>}
       <KitChips value={kit} onChange={setKit} known={knownKitList} label={t('Needs your own kit (optional)')} />
@@ -3472,32 +3474,24 @@ function PlanImport({ bundle, close }) {
       {bundle.programmes?.length > 0 ? ' · ' + tn('{0} programme', '{0} programmes', bundle.programmes.length) : ''}
     </div>
     {/* 完整预览：逐计划、逐动作，先看清楚再决定 */}
-    {preview.routines.map(r => <section className="ep-card" key={r.id} aria-label={r.name}>
-      <h4 className="ep-card-title">{r.name}{r.days.length ? ` · ${r.days.map(d => CN_DAYS[d]).join('、')}` : ''}</h4>
-      <ul className="ep-list-reset">
-        {r.exercises.map((e, i) => <li key={e.id + ':' + i}>
-          <div className="ep-row ep-row-static">
-            <span className="ep-row-label ep-stack">
-              <span>{e.name}{e.prog && <span className="ep-badge" style={{ marginInlineStart: 8 }}>进阶</span>}</span>
-              <span className="ep-row-sub">{e.text}{e.note ? ` · ${e.note}` : ''}</span>
-            </span>
-          </div>
-        </li>)}
-      </ul>
-    </section>)}
-    {preview.dropped.length > 0 && <p className="ep-note" style={{ marginBottom: 12 }}>
+    {preview.routines.map(r => <Section key={r.id} title={r.name + (r.days.length ? ` · ${r.days.map(d => CN_DAYS[d]).join('、')}` : '')}>
+      {r.exercises.map((e, i) => <Row key={e.id + ':' + i}
+        title={<>{e.name}{e.prog && <span className="tag" style={{ marginInlineStart: 8 }}>进阶</span>}</>}
+        subtitle={e.text + (e.note ? ` · ${e.note}` : '')} />)}
+    </Section>)}
+    {preview.dropped.length > 0 && <p className="small dim" style={{ marginBottom: 12 }}>
       文件里有 {preview.dropped.length} 个动作不在你的动作库里，没有导入：{preview.dropped.map(d => d.name || d.id).filter(Boolean).join('、')}
     </p>}
     {bundle.scheduledDays > 0 && <div className="row between" style={{ padding: '10px 2px', borderTop: '1px solid var(--sep)', borderBottom: '1px solid var(--sep)', marginBottom: 16, gap: 12 }}>
       <div><div className="tt" style={{ fontSize: 'var(--fs-subhead)' }}>{t('Use this weekly schedule')}</div><div className="small dim">{t('Replaces your current Mon–Sun assignments.')} {mine > 0 ? '仅用于「新增」；替换时每周安排以文件为准。' : ''}</div></div>
       <Switch checked={schedule} onChange={setSchedule} />
     </div>}
-    <div className="ep-actions">
-      <button type="button" className="ep-btn ep-btn-primary" onClick={add}>新增到我的计划</button>
-      {mine > 0 && <button type="button" className="ep-btn ep-btn-danger" onClick={replace}>替换现有计划</button>}
-      <button type="button" className="ep-btn" onClick={close}>取消</button>
+    <div className="stack">
+      <Button variant="primary" onClick={add}>新增到我的计划</Button>
+      {mine > 0 && <Button variant="danger" onClick={replace}>替换现有计划</Button>}
+      <Button variant="tinted" onClick={close}>取消</Button>
     </div>
-    <p className="ep-note">新增不会改动你已有的计划；替换会先保存一份快照，可在提示里撤销。两种方式都不会改动训练记录。</p>
+    <p className="small dim" style={{ marginTop: 10 }}>新增不会改动你已有的计划；替换会先保存一份快照，可在提示里撤销。两种方式都不会改动训练记录。</p>
   </>
 }
 

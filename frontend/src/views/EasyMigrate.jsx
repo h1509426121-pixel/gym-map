@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import EasySubHead from '../components/EasySubHead.jsx'
+import SpNav from '../components/SpNav.jsx'
+import { Section, Row, SelectRow, Button, TextField } from '../components/ui.jsx'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { confirmSheet } from '../sheets.jsx'
@@ -123,36 +124,41 @@ function MigrateForOwner({ owner, account }) {
   ].filter(Boolean).join(' · ')
 
   return (
-    <div className="ep-page ep-migrate">
-      <EasySubHead title="导入旧版数据" backLabel={backLabel || '数据'} backTo={backLabel ? undefined : '/data'} onBack={backLabel ? () => nav(-1) : undefined} summary="把第三代的备份文件迁进这台设备；只新增，不覆盖已有记录。" />
+    <div className="narrow">
+      <SpNav title="导入旧版数据" backLabel={backLabel || '数据'} backTo={backLabel ? undefined : '/data'} onBack={backLabel ? () => nav(-1) : undefined}
+        summary="把第三代的备份文件迁进这台设备；只新增，不覆盖已有记录。" />
 
       {/* 升级到新版后看不到旧数据，多半是旧记录还留在这台设备上（旧版用另一套存储键）。这里只读地把它找出来。 */}
-      <section className="ep-card ep-card-strong" aria-label="这台设备上的旧版数据">
-        <h2 className="ep-card-title">这台设备上的旧版数据</h2>
+      <section className="card" aria-label="这台设备上的旧版数据">
+        <h2>这台设备上的旧版数据</h2>
         {legacy.length ? (
           <>
-            <p className="ep-note" style={{ marginTop: 0 }}>旧版（升级前的界面）在这台设备上留有记录，新版默认不显示它们。读出来以后先看预览，确认才会导入；旧数据本身不会被改动。</p>
+            <p>旧版（升级前的界面）在这台设备上留有记录，新版默认不显示它们。读出来以后先看预览，确认才会导入；旧数据本身不会被改动。</p>
             {legacy.map(item => (
-              <div key={item.key} className="ep-row-actions">
-                <button type="button" className="ep-btn ep-btn-primary" onClick={() => useLegacy(item)}>
-                  {item.scoped ? '读取旧账户副本' : '读取旧版数据'}（{legacyLine(item)}）
-                </button>
-              </div>
+              <Button key={item.key} variant="primary" onClick={() => useLegacy(item)} style={{ marginTop: 10 }}>
+                {item.scoped ? '读取旧账户副本' : '读取旧版数据'}（{legacyLine(item)}）
+              </Button>
             ))}
           </>
         ) : (
-          <p className="ep-note" style={{ marginTop: 0 }}>这台设备上没有找到旧版留下的记录。如果你有旧版导出的备份文件，用下面的按钮导入；旧数据在账户里的话，登录后会自动读取。</p>
+          <p>这台设备上没有找到旧版留下的记录。如果你有旧版导出的备份文件，用下面的按钮导入；旧数据在账户里的话，登录后会自动读取。</p>
         )}
       </section>
 
-      <section className="ep-card" aria-label="选择文件">
-        <h2 className="ep-card-title">选择文件</h2>
-        <div className="ep-row-actions">
-          <button type="button" className="ep-btn" onClick={() => backupRef.current?.click()}>旧版备份文件</button>
-          <button type="button" className="ep-btn" onClick={() => healthRef.current?.click()}>健康导出文件（可选）</button>
-        </div>
-        {backupName && <p className="ep-note" role="status">备份：{backupName}{backupError ? ` —— ${backupError}` : ''}</p>}
-        {healthName && <p className="ep-note" role="status">健康导出：{healthName}{healthError ? ` —— ${healthError}` : ''}</p>}
+      <Section title="选择文件" footer="旧版按「每侧挂片」记的动作，要靠它才能换算成总重量；不知道就留空，这些记录会留在未迁移清单里。">
+        <Row icon="folder" iconTint="var(--blue)" title="旧版备份文件" value={backupName || null} subtitle={backupError || undefined}
+          accessory="chevron" onClick={() => backupRef.current?.click()} />
+        <Row icon="heart" iconTint="var(--red)" title="健康导出文件（可选）" value={healthName || null} subtitle={healthError || undefined}
+          accessory="chevron" onClick={() => healthRef.current?.click()} />
+        {profiles.length > 1 && (
+          <SelectRow icon="person" iconTint="var(--teal)" title="训练人" value={profileId || profiles[0].id}
+            options={profiles.map(p => ({ value: p.id, label: p.name || p.id }))}
+            onChange={v => { setProfileId(v); setDone(null) }} />
+        )}
+        <label className="lrow">
+          <span className="lrow-m"><span className="lrow-t">杠铃重量（kg）</span></span>
+          <span className="measure-input" style={{ width: 120 }}><TextField className="num" type="number" inputMode="decimal" min="0" step="0.5" value={bar} onChange={e => setBar(e.target.value)} /></span>
+        </label>
         <input ref={backupRef} type="file" accept=".json,application/json" hidden onChange={e => {
           readJson(e.target.files?.[0], (v, name) => { setBackup(v); setBackupName(name); setBackupError(''); setProfileId(''); setDone(null) }, name => { setBackup(null); setBackupName(name); setBackupError('这个文件不是 JSON。') })
           e.target.value = ''
@@ -161,82 +167,54 @@ function MigrateForOwner({ owner, account }) {
           readJson(e.target.files?.[0], (v, name) => { setHealth(v); setHealthName(name); setHealthError(''); setDone(null) }, name => { setHealth(null); setHealthName(name); setHealthError('这个文件不是 JSON。') })
           e.target.value = ''
         }} />
-        {profiles.length > 1 && (
-          <label className="ep-field">
-            训练人
-            <select className="ep-input" value={profileId} onChange={e => { setProfileId(e.target.value); setDone(null) }}>
-              {profiles.map(p => <option key={p.id} value={p.id}>{p.name || p.id}</option>)}
-            </select>
-          </label>
-        )}
-        <label className="ep-field">
-          杠铃重量（kg）
-          <input className="ep-input" type="number" inputMode="decimal" min="0" step="0.5" value={bar} onChange={e => setBar(e.target.value)} />
-        </label>
-        <p className="ep-note">旧版按「每侧挂片」记的动作，要靠它才能换算成总重量；不知道就留空，这些记录会留在未迁移清单里。</p>
-      </section>
+      </Section>
 
       {preview && !preview.ok && (
-        <section className="ep-card" aria-label="预览">
-          <p className="ep-error" role="alert" style={{ margin: 0 }}>{preview.error}</p>
+        <section className="card" aria-label="预览">
+          <p className="small err" role="alert">{preview.error}</p>
         </section>
       )}
 
       {report && (
-        <section className="ep-card" aria-label="预览">
-          <h2 className="ep-card-title">预览</h2>
-          <p className="ep-note" style={{ marginTop: 0 }}>
+        <section className="card" aria-label="预览">
+          <h2>预览</h2>
+          <p>
             训练人「{report.profile.name || report.profile.id}」：已迁移 {report.migrated.workouts} 次训练 · {report.migrated.entries} 个动作条目 · {report.migrated.sets} 组 · {report.migrated.weighIns} 条体重 · {report.migrated.measurements} 天身体指标 · {report.migrated.plan.routines} 个计划（{report.migrated.plan.moves} 个动作）
           </p>
-          <p className="ep-note">
+          <p className="small dim">
             未迁移：{report.pending.length} 组训练 · 读不了的身体指标 {report.metricPending.length} 行 · 计划动作 {report.planPending.length} 个 · 计划版本历史 {report.notMigrated.planVersions} 份 · 其它运动 / 活动 / 更正备份 {report.notMigrated.sports + report.notMigrated.activities + report.notMigrated.correctionBackups} 条
           </p>
           {report.health && (
-            <p className="ep-note">
+            <p className="small dim">
               健康记录：{report.health.days} 天 · 已删除 {report.health.tombstones} 天 · 身体目标{report.health.goal ? '已迁' : '无'} · 读不了 {report.health.pending.length} 项 · 未迁餐食 {report.health.notMigrated.mealItems} 条
             </p>
           )}
-          {report.conversions.length > 0 && <p className="ep-note">计重方式不同的记录换算了 {report.conversions.length} 条。</p>}
-          <div className="ep-row-actions" style={{ paddingTop: 10 }}>
-            <button type="button" className="ep-btn ep-btn-primary" onClick={apply}>导入到这台设备</button>
-          </div>
-          <p className="ep-note">没迁的记录不会写入；原始文件不会被修改。</p>
+          {report.conversions.length > 0 && <p className="small dim">计重方式不同的记录换算了 {report.conversions.length} 条。</p>}
+          <Button variant="primary" onClick={apply} style={{ marginTop: 10 }}>导入到这台设备</Button>
+          <p className="small dim" style={{ marginTop: 10 }}>没迁的记录不会写入；原始文件不会被修改。</p>
         </section>
       )}
 
       {done && (
-        <section className="ep-card" aria-label="导入结果">
-          <h2 className="ep-card-title">已导入</h2>
-          <p className="ep-note" style={{ marginTop: 0 }} role="status">{countsLine(done.counts) || '没有新增任何记录'}</p>
+        <section className="card" aria-label="导入结果">
+          <h2>已导入</h2>
+          <p role="status">{countsLine(done.counts) || '没有新增任何记录'}</p>
           {Object.values(done.skipped).some(n => n > 0) && (
-            <p className="ep-note">
+            <p className="small dim">
               这台设备上已经有了、所以跳过：训练 {done.skipped.workouts} · 计划 {done.skipped.routines} · 体重 {done.skipped.bodyweight} · 身体指标 {done.skipped.measurements} · 健康记录 {done.skipped.healthDays} · 每周安排 {done.skipped.planDays} 天
             </p>
           )}
         </section>
       )}
 
-      <section className="ep-card" aria-label="导入记录">
-        <h2 className="ep-card-title">这台设备上的导入记录</h2>
-        {log.length ? (
-          <ul className="ep-list-reset">
-            {log.map(entry => (
-              <li key={entry.id}>
-                <div className="ep-row ep-row-static">
-                  <span className="ep-row-label ep-stack">
-                    <span>{when(entry.at)} · {entry.file || '备份'}</span>
-                    <span className="ep-row-sub">{entry.profileName || entry.profileId}：{countsLine(entry.counts || {}) || '没有新增'}</span>
-                  </span>
-                  <button type="button" className="ep-link" onClick={() => undo(entry)}>撤销</button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="ep-note" style={{ marginTop: 0 }}>还没有导入过。记录只留在这台设备上，不进同步数据。</p>
-        )}
-        <p className="ep-note">撤销只删那次导入新增的记录。建议先在设置里导出一份当前数据的备份。</p>
-      </section>
+      <Section title="这台设备上的导入记录" footer={(log.length ? '' : '还没有导入过。记录只留在这台设备上，不进同步数据。') + '撤销只删那次导入新增的记录。建议先在设置里导出一份当前数据的备份。'}>
+        {log.map(entry => (
+          <Row key={entry.id} title={`${when(entry.at)} · ${entry.file || '备份'}`}
+            subtitle={`${entry.profileName || entry.profileId}：${countsLine(entry.counts || {}) || '没有新增'}`}>
+            <Button variant="ghost" size="sm" onClick={() => undo(entry)}>撤销</Button>
+          </Row>
+        ))}
+      </Section>
     </div>
   )
 }

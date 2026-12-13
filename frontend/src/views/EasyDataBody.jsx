@@ -7,8 +7,8 @@ import { todayHealth } from '../lib/easy-surface.js'
 import { xiaomiSummary } from '../lib/easy-xiaomi.js'
 import { weightTrend } from '../lib/weigh-ins.js'
 import { measurementLogSheet } from './Measurements.jsx'
-import EasySubHead from '../components/EasySubHead.jsx'
-import Icon from '../components/Icon.jsx'
+import SpNav from '../components/SpNav.jsx'
+import { Section, Row, Button } from '../components/ui.jsx'
 
 // 身体数据详情 —— 数据首页「身体数据」那一行点进来的二级页。
 //
@@ -70,37 +70,31 @@ export default function EasyDataBody() {
   const updated = stamp ? cnDateTime(Date.parse(stamp)) : ''
 
   return (
-    <div className="ep-page ep-data">
-      <EasySubHead title="身体数据" backLabel="数据" backTo="/data" summary="体重趋势、睡眠、心率与设备记录。" />
+    <div className="narrow">
+      <SpNav title="身体数据" backLabel="数据" backTo="/data" summary="体重趋势、睡眠、心率与设备记录。" />
 
-      <section className="ep-card" aria-label="体重趋势">
-        <div className="ep-card-head">
-          <h2 className="ep-card-title">体重趋势</h2>
-          <span className="ep-period">近 30 天</span>
-        </div>
+      <section className="card" aria-label="体重趋势">
+        <h2>体重趋势 · 近 30 天</h2>
         {weights.length > 1 ? (
           <>
             <WeightChart points={weights} unit={unit} />
-            <p className="ep-note" style={{ marginTop: 4 }}>最近一次 {cnDate(latest.d)} · {latest.y} {unit}</p>
+            <p className="small dim" style={{ marginTop: 4 }}>最近一次 {cnDate(latest.d)} · {latest.y} {unit}</p>
           </>
         ) : latest ? (
-          <p className="ep-note" style={{ marginTop: 0 }}>
+          <p className="small dim">
             最近一次 {cnDate(latest.d)} · {latest.y} {unit}
-            <button type="button" className="ep-link" onClick={() => measurementLogSheet()}>再记一次</button>
+            <Button variant="ghost" size="sm" onClick={() => measurementLogSheet()}>再记一次</Button>
           </p>
         ) : (
-          <p className="ep-note" style={{ marginTop: 0 }}>
+          <p className="small dim">
             还没有体重记录。
-            <button type="button" className="ep-link" onClick={() => measurementLogSheet()}>记录体重</button>
+            <Button variant="ghost" size="sm" onClick={() => measurementLogSheet()}>记录体重</Button>
           </p>
         )}
       </section>
 
-      <section className="ep-card" aria-label="最近睡眠与恢复">
-        <div className="ep-card-head">
-          <h2 className="ep-card-title">最近睡眠与恢复</h2>
-          {sleepDate && <span className="ep-period">{cnDate(sleepDate)}</span>}
-        </div>
+      <section className="card" aria-label="最近睡眠与恢复">
+        <h2>{sleepDate ? `最近睡眠与恢复 · ${cnDate(sleepDate)}` : '最近睡眠与恢复'}</h2>
         {tiles.length > 0 ? (
           <div className="ep-metrics">
             {tiles.map(m => (
@@ -112,34 +106,19 @@ export default function EasyDataBody() {
             ))}
           </div>
         ) : (
-          <p className="ep-note" style={{ marginTop: 0 }}>
+          <p className="small dim">
             还没有睡眠或心率记录。
-            <button type="button" className="ep-link" onClick={() => nav('/health')}>手动记录</button>
+            <Button variant="ghost" size="sm" onClick={() => nav('/health')}>手动记录</Button>
           </p>
         )}
       </section>
 
-      <ul className="ep-list-reset ep-entries">
-        <li>
-          <button type="button" className="ep-row" onClick={() => nav('/xiaomi')}>
-            <span className="ep-row-label">查看近期设备记录</span>
-            <span className="ep-chevron" aria-hidden="true"><Icon name="chevronRight" /></span>
-          </button>
-        </li>
-        <li>
-          <button type="button" className="ep-row" onClick={() => nav('/measurements')}>
-            <span className="ep-row-label">测量历史与全部指标</span>
-            <span className="ep-chevron" aria-hidden="true"><Icon name="chevronRight" /></span>
-          </button>
-        </li>
-        <li>
-          <button type="button" className="ep-row" onClick={() => measurementLogSheet()}>
-            <span className="ep-row-label">＋ 记录身体数据</span>
-            <span className="ep-chevron" aria-hidden="true"><Icon name="chevronRight" /></span>
-          </button>
-        </li>
-      </ul>
-      {updated && <p className="ep-note ep-updated">{updated}</p>}
+      <Section>
+        <Row icon="watch" iconTint="var(--grey)" title="查看近期设备记录" accessory="chevron" onClick={() => nav('/xiaomi')} />
+        <Row icon="ruler" iconTint="var(--teal)" title="测量历史与全部指标" accessory="chevron" onClick={() => nav('/measurements')} />
+        <Row icon="plusCircle" iconTint="var(--green)" title="记录身体数据" accessory="chevron" onClick={() => measurementLogSheet()} />
+      </Section>
+      {updated && <p className="small dim" style={{ margin: '-8px 4px 22px' }}>{updated}</p>}
     </div>
   )
 }

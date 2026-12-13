@@ -26,17 +26,30 @@ describe('the title beside a page back button', () => {
   }
 })
 
-// Every Easy Pro second-level page goes through the one shared head: a back button with data-back
-// (the edge swipe presses it), a centred 17px title and optional actions.
-describe('the shared second-level head', () => {
+// Every second-level page goes through the one shared nav (components/SpNav.jsx): a back button
+// with data-back (the edge swipe presses it), a centred title and optional actions. Settings'
+// own sub-pages and the upstream pages that hang under 数据 / 训练 use the same one.
+describe('the shared second-level nav', () => {
   const PAGES = ['EasyAnalysis', 'EasyBackup', 'EasySync', 'EasyXiaomi', 'EasyHealth', 'EasyMigrate', 'EasyRecover',
     'EasyRecoveryMuscle', 'EasyRecoveryMuscles', 'EasyRecoveryAbout', 'EasyTrainingPrefs', 'EasyGymMap', 'EasyAccount',
     'EasyProfiles', 'EasyHistory', 'EasyDataBody', 'Library', 'Stats', 'Measurements', 'Plan', 'RoutineEdit']
   for (const name of PAGES) {
-    it(`${name}: uses components/EasySubHead.jsx`, () => {
+    it(`${name}: uses components/SpNav.jsx`, () => {
       const src = readFileSync(fileURLToPath(new URL(`./${name}.jsx`, import.meta.url)), 'utf8')
-      expect(src).toContain("import EasySubHead from '../components/EasySubHead.jsx'")
-      expect(src).toContain('<EasySubHead')
+      expect(src).toContain("import SpNav from '../components/SpNav.jsx'")
+      expect(src).toContain('<SpNav')
     })
   }
+  it('Settings uses it for its own sub-pages too', () => {
+    const src = readFileSync(fileURLToPath(new URL('./Settings.jsx', import.meta.url)), 'utf8')
+    expect(src).toContain("import SpNav from '../components/SpNav.jsx'")
+    expect(src).toContain('<SpNav')
+  })
+  it('the nav itself is the one Settings had: .sp-nav, .sp-back with data-back, .sp-title', () => {
+    const src = readFileSync(fileURLToPath(new URL('../components/SpNav.jsx', import.meta.url)), 'utf8')
+    expect(src).toContain('className="sp-nav"')
+    expect(src).toContain('className="sp-back"')
+    expect(src).toContain('data-back=')
+    expect(src).toContain('className="sp-title"')
+  })
 })

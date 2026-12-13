@@ -8,7 +8,7 @@ import { useEasyRecovery } from '../lib/use-easy-recovery.js'
 import { EASY_STATES, EASY_STATE_LABEL, hoursToReady } from '../lib/easy-muscles.js'
 import EasyBodyMap from '../components/EasyBodyMap.jsx'
 import EasySettingsLink from '../components/EasySettingsLink.jsx'
-import Icon from '../components/Icon.jsx'
+import { Section, Row, Button } from '../components/ui.jsx'
 
 // 恢复 — Easy Pro 三个一级入口之一。
 //
@@ -39,19 +39,19 @@ export default function Recovery() {
   const open = id => nav('/recovery/muscle/' + id)
 
   return (
-    <div className="ep-page ep-recovery">
-      <header className="ep-page-head ep-page-head-row">
+    <div className="narrow">
+      <header className="sp-root-head">
         <div>
-          <p className="ep-page-date">{cnDateWeek(today)}</p>
-          <h1 className="ep-page-title">恢复</h1>
+          <p className="sp-root-kicker">{cnDateWeek(today)}</p>
+          <h1 className="sp-root-title">恢复</h1>
         </div>
         <EasySettingsLink />
       </header>
 
-      <p className="ep-status">{!known && legacyLoading ? '正在读取训练记录…' : !known && legacyError ? '暂时读不到训练记录' : status}</p>
-      {legacyError && <button type="button" className="ep-link" onClick={retryLegacy}>重新读取</button>}
+      <p className="sp-root-lead">{!known && legacyLoading ? '正在读取训练记录…' : !known && legacyError ? '暂时读不到训练记录' : status}</p>
+      {legacyError && <Button variant="ghost" size="sm" onClick={retryLegacy} style={{ marginBottom: 12 }}>重新读取</Button>}
 
-      <section className="ep-card ep-recovery-map" aria-label="人体肌群恢复图">
+      <section className="card" aria-label="人体肌群恢复图">
         <div className="ep-recovery-figure">
           <EasyBodyMap body={body} states={states} onSelect={open} />
           <div className="ep-recovery-orientation" aria-hidden="true"><span>正面</span><span>背面</span></div>
@@ -67,40 +67,22 @@ export default function Recovery() {
       </section>
 
       {attention.length > 0 && (
-        <ul className="ep-list-reset ep-attention" aria-label="需要关注的肌群">
+        <Section>
           {attention.map(row => {
             const hours = hoursToReady(row)
             return (
-              <li key={row.id}>
-                <button type="button" className="ep-row" onClick={() => open(row.id)}>
-                  <span className="ep-row-label">
-                    <span className="ep-dot" data-state={row.state} aria-hidden="true" />
-                    {row.name}
-                  </span>
-                  <span className="ep-row-value">
-                    {EASY_STATE_LABEL[row.state]}{hours ? ` · 预计约 ${hours} 小时后恢复` : ''}
-                  </span>
-                </button>
-              </li>
+              <Row key={row.id} accessory="chevron" onClick={() => open(row.id)}
+                title={<><span className="ep-dot" data-state={row.state} aria-hidden="true" />{row.name}</>}
+                value={EASY_STATE_LABEL[row.state] + (hours ? ` · 预计约 ${hours} 小时后恢复` : '')} />
             )
           })}
-        </ul>
+        </Section>
       )}
 
-      <ul className="ep-list-reset ep-entries">
-        <li>
-          <button type="button" className="ep-row" onClick={() => nav('/recovery/muscles')}>
-            <span className="ep-row-label">全部肌群</span>
-            <span className="ep-chevron" aria-hidden="true"><Icon name="chevronRight" /></span>
-          </button>
-        </li>
-        <li>
-          <button type="button" className="ep-row" onClick={() => nav('/recovery/about')}>
-            <span className="ep-row-label">关于恢复估算</span>
-            <span className="ep-chevron" aria-hidden="true"><Icon name="chevronRight" /></span>
-          </button>
-        </li>
-      </ul>
+      <Section>
+        <Row title="全部肌群" accessory="chevron" onClick={() => nav('/recovery/muscles')} />
+        <Row title="关于恢复估算" accessory="chevron" onClick={() => nav('/recovery/about')} />
+      </Section>
     </div>
   )
 }

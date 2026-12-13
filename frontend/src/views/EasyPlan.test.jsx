@@ -42,8 +42,12 @@ const state = over => ({
 let host, root
 const mount = () => act(() => root.render(<EasyTrainingPage station="week" />))
 const click = el => act(() => el.click())
-const row = d => host.querySelector(`.ep-week-days [data-day="${d}"]`)
-const rows = () => [...host.querySelectorAll('.ep-week-days [data-day]')]
+const row = d => host.querySelector(`[data-day="${d}"]`)
+const rows = () => [...host.querySelectorAll('[data-day]')]
+/** 「我的计划」那一组：按分组标题找。 */
+const mine = () => [...host.querySelectorAll('.sect')].find(s => s.querySelector('.sect-t')?.textContent === '我的计划')
+/** 最后那一组：动作库与计划工具两个入口。 */
+const entries = () => [...[...host.querySelectorAll('.sect')].at(-1).querySelectorAll('.lrow')]
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -63,15 +67,14 @@ afterEach(() => { act(() => root.unmount()); host.remove() })
 
 it('和训练首页同一套骨架：日期、标题、设置入口、今日 ↔ 周计划切换', () => {
   mount()
-  expect(host.querySelector('.ep-page').className).toContain('ep-plan')
-  expect(host.querySelector('.ep-page-date').textContent).toMatch(/月.*日 · 周/)
-  expect(host.querySelector('.ep-page-title').textContent).toBe('周计划')
+  expect(host.querySelector('.narrow')).toBeTruthy()
+  expect(host.querySelector('.sp-root-kicker').textContent).toMatch(/月.*日 · 周/)
+  expect(host.querySelector('.sp-root-title').textContent).toBe('周计划')
   expect(host.querySelector('[aria-label="设置"]')).toBeTruthy()
-  const sw = host.querySelector('.ep-switch')
-  expect(sw.querySelector('[data-switch="today"]').textContent).toBe('今日')
-  expect(sw.querySelector('[data-switch="week"]').textContent).toBe('周计划')
-  expect(sw.querySelector('[data-switch="week"]').getAttribute('aria-pressed')).toBe('true')
-  expect(sw.querySelector('[data-switch="today"]').getAttribute('aria-pressed')).toBe('false')
+  const sw = host.querySelector('.seg')
+  const tab = label => [...sw.querySelectorAll('button')].find(b => b.textContent === label)
+  expect(tab('今日').getAttribute('aria-pressed')).toBe('false')
+  expect(tab('周计划').getAttribute('aria-pressed')).toBe('true')
 })
 
 it('周一到周日七行；排了计划的一天写计划名和动作数，没排的一天写「休息」，今天有标记', () => {
@@ -116,21 +119,21 @@ it('给今天加一个动作：只影响今天，周列表显示这一天的单�
   act(() => { opened.render(vi.fn()) })
   expect(addExerciseToDate(iso, '0293')).toBe(true)
   mount()
-  const own = host.querySelector('.ep-week-days [data-own]')
+  const own = host.querySelector('[data-own]')
   expect(own).toBeTruthy()
   expect(own.textContent).toContain('单独安排')
-  expect(host.querySelector('.ep-plan-routines').textContent).not.toContain('单独安排')
+  expect(mine().textContent).not.toContain('单独安排')
   useUI.setState({ sheets: [] })
 })
 
 it('我的计划：点一个计划进它的编辑页；新建一个空计划并直接进编辑页', () => {
   mount()
-  const list = host.querySelector('.ep-plan-routines')
+  const list = mine()
   expect(list.textContent).toContain('推胸')
   expect(list.textContent).toContain('周一、周三')
-  click([...list.querySelectorAll('.ep-row')].find(b => b.textContent.includes('拉背')))
+  click([...list.querySelectorAll('.lrow')].find(b => b.textContent.includes('拉背')))
   expect(mocks.nav).toHaveBeenCalledWith('/plan/r/r2')
-  click([...list.querySelectorAll('button')].find(b => b.textContent.includes('新建计划')))
+  click([...host.querySelectorAll('button')].find(b => b.textContent.includes('新建计划')))
   expect(mocks.S.routines).toHaveLength(3)
   expect(mocks.S.routines[2]).toMatchObject({ name: '新计划', ex: [] })
   expect(mocks.nav).toHaveBeenLastCalledWith('/plan/r/' + mocks.S.routines[2].id)
@@ -139,17 +142,17 @@ it('我的计划：点一个计划进它的编辑页；新建一个空计划并�
 it('没有计划时只有一句说明和一个新建入口；七个入口仍然在', () => {
   mocks.S = state()
   mount()
-  expect(host.querySelector('.ep-plan-routines').textContent).toContain('还没有计划')
-  expect(host.querySelector('.ep-week-days').textContent.match(/休息/g)).toHaveLength(7)
-  const entries = [...host.querySelectorAll('.ep-entries .ep-row')].map(b => b.textContent)
-  expect(entries).toHaveLength(2)
-  expect(entries[0]).toContain('动作库')
-  expect(entries[1]).toContain('计划工具')
+  expect(mine().textContent).toContain('还没有计划')
+  expect(rows().map(r => r.textContent).join('').match(/休息/g)).toHaveLength(7)
+  const list = entries().map(b => b.textContent)
+  expect(list).toHaveLength(2)
+  expect(list[0]).toContain('动作库')
+  expect(list[1]).toContain('计划工具')
 })
 
 it('计划工具收在菜单里：导入导出、打印、扫码、入门计划、从过去的训练、周期化计划', () => {
   mount()
-  click([...host.querySelectorAll('.ep-entries .ep-row')].find(b => b.textContent.includes('计划工具')))
+  click(entries().find(b => b.textContent.includes('计划工具')))
   const menu = menuSheet.mock.calls.at(-1)[0]
   const item = label => menu.items.find(i => i.label === label)
   expect(menu.items.map(i => i.label)).toEqual([

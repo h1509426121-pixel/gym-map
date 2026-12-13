@@ -14,7 +14,7 @@ import {
 import { startPickerSheet } from '../components/StartSheets.jsx'
 import { routineFromWorkoutSheet } from '../components/RoutineFromWorkout.jsx'
 import EasyPlanDaySheet from '../components/EasyPlanDaySheet.jsx'
-import Icon from '../components/Icon.jsx'
+import { Section, Row, Button } from '../components/ui.jsx'
 
 // 周计划的正文（周计划这一站）——页头、日期与今日/周计划切换在容器 views/EasyTrainingPage.jsx 里，
 // 和今日共用一套。
@@ -72,76 +72,38 @@ export function WeekBody() {
   return (
     <>
       {rotation && (
-        <p className="ep-note ep-plan-loop" role="status">
+        <p className="small dim" role="status" style={{ margin: '0 4px 14px' }}>
           循环计划进行中：每天练的是循环里的下一堂，下面是固定到某一天的训练。
-          <button type="button" className="ep-link" onClick={() => nav('/plan/loop')}>管理循环</button>
+          <Button variant="ghost" size="sm" onClick={() => nav('/plan/loop')}>管理循环</Button>
         </p>
       )}
 
-      <ul className="ep-list-reset ep-week-days" aria-label="每周安排">
+      <Section>
         {order.map(d => {
           const own = oneOffFor(S, isoOfDay(d))
           const rs = own ? [own] : routinesOf(d)
           const names = rs.map(r => r.name)
           const count = rs.reduce((n, r) => n + (r.ex?.length || 0), 0)
           return (
-            <li key={d}>
-              <button type="button" className="ep-row" data-day={d} data-own={own ? 'true' : undefined} onClick={() => openDay(d)}>
-                <span className="ep-row-label ep-stack">
-                  <span>{CN_DAYS[d]}{d === todayDow ? ' · 今天' : ''}</span>
-                  <span className="ep-row-sub">
-                    {names.length ? `${names.join(' + ')} · ${exCount(count)}${own ? ' · 单独安排' : ''}` : '休息'}
-                  </span>
-                </span>
-                <span className="ep-chevron" aria-hidden="true"><Icon name="chevronRight" /></span>
-              </button>
-            </li>
+            <Row key={d} data-day={d} data-own={own ? 'true' : undefined} accessory="chevron" onClick={() => openDay(d)}
+              title={`${CN_DAYS[d]}${d === todayDow ? ' · 今天' : ''}`}
+              subtitle={names.length ? `${names.join(' + ')} · ${exCount(count)}${own ? ' · 单独安排' : ''}` : '休息'} />
           )
         })}
-      </ul>
+      </Section>
 
-      <section className="ep-plan-routines" aria-label="我的计划">
-        <h2 className="ep-panel-title">我的计划</h2>
-        {routines.length ? (
-          <ul className="ep-list-reset">
-            {routines.map(r => (
-              <li key={r.id}>
-                <button type="button" className="ep-row" onClick={() => nav('/plan/r/' + r.id)}>
-                  <span className="ep-row-label ep-stack">
-                    <span>{r.name}</span>
-                    <span className="ep-row-sub">{[exCount(r.ex?.length || 0), daysOf(r.id).join('、')].filter(Boolean).join(' · ')}</span>
-                  </span>
-                  <span className="ep-chevron" aria-hidden="true"><Icon name="chevronRight" /></span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="ep-note ep-plan-empty">还没有计划。新建一个，或在「计划工具」里载入入门计划。</p>
-        )}
-        <button type="button" className="ep-add-link" onClick={newRoutine}><Icon name="plus" />新建计划</button>
-      </section>
+      <Section title="我的计划" footer={routines.length ? null : '还没有计划。新建一个，或在「计划工具」里载入入门计划。'}>
+        {routines.map(r => (
+          <Row key={r.id} title={r.name} subtitle={[exCount(r.ex?.length || 0), daysOf(r.id).join('、')].filter(Boolean).join(' · ')}
+            accessory="chevron" onClick={() => nav('/plan/r/' + r.id)} />
+        ))}
+      </Section>
+      <Button variant="ghost" icon="plus" onClick={newRoutine} style={{ marginBottom: 22 }}>新建计划</Button>
 
-      <ul className="ep-list-reset ep-entries">
-        <li>
-          <button type="button" className="ep-row" onClick={() => nav('/library')}>
-            <span className="ep-row-label ep-stack">
-              <span>动作库</span>
-              <span className="ep-row-sub">按部位找动作</span>
-            </span>
-            <span className="ep-chevron" aria-hidden="true"><Icon name="chevronRight" /></span>
-          </button>
-        </li>
-        <li>
-          <button type="button" className="ep-row" onClick={openTools}>
-            <span className="ep-row-label ep-stack">
-              <span>计划工具</span>
-              <span className="ep-row-sub">导入、导出、打印、扫码与入门计划</span>
-            </span>
-            <span className="ep-chevron" aria-hidden="true"><Icon name="chevronRight" /></span>
-          </button>
-        </li>
-      </ul>
+      <Section>
+        <Row title="动作库" subtitle="按部位找动作" accessory="chevron" onClick={() => nav('/library')} />
+        <Row title="计划工具" subtitle="导入、导出、打印、扫码与入门计划" accessory="chevron" onClick={openTools} />
+      </Section>
 
       <input ref={fileRef} type="file" accept="application/json,.json" onChange={pickFile} hidden />
     </>

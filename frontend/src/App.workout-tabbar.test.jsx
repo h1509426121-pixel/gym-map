@@ -1,4 +1,4 @@
-// @vitest-environment happy-dom
+﻿// @vitest-environment happy-dom
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -52,22 +52,22 @@ afterEach(async () => {
 // the 训练 tab carries a minimised session back into the workout.
 it('a running workout has no tab bar and no bottom action; minimized, three tabs and 训练 resumes it', async () => {
   await act(async () => root.render(<App />))
-  expect(host.querySelector('.ep-tabbar')).toBeNull()
+  expect(host.querySelector('#tabbar')).toBeNull()
   expect(document.body.classList.contains('no-tabbar')).toBe(true)
   await act(async () => host.querySelector('.whdr button[aria-label="Minimize"]').click())
-  const tabs = host.querySelectorAll('.ep-tabbar button')
+  const tabs = host.querySelectorAll('#tabbar button')
   expect(tabs).toHaveLength(3)
   expect([...tabs].map(b => b.dataset.tab)).toEqual(['recovery', 'training', 'data'])
-  const training = host.querySelector('.ep-tabbar button[data-tab="training"]')
+  const training = host.querySelector('#tabbar button[data-tab="training"]')
   expect(training.getAttribute('data-running')).toBe('true')
   await act(async () => training.click())
-  expect(host.querySelector('.ep-tabbar')).toBeNull()
+  expect(host.querySelector('#tabbar')).toBeNull()
   expect(useStore.getState().S.active.entries[0].sets.map(s => s.done)).toEqual([false, false])
 })
 
 it.each([{ editingWorkoutId: 'saved' }, { backfill: true }])('past workouts have no tab bar either: %j', async flags => {
   useStore.getState().update(s => Object.assign(s.active, flags), false)
   await act(async () => root.render(<App />))
-  expect(host.querySelector('.ep-tabbar')).toBeNull()
+  expect(host.querySelector('#tabbar')).toBeNull()
   expect(document.body.classList.contains('no-tabbar')).toBe(true)
 })

@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom'
-import EasySubHead from '../components/EasySubHead.jsx'
+import SpNav from '../components/SpNav.jsx'
+import { Section, Row } from '../components/ui.jsx'
 import { useStore } from '../store/useStore.js'
 import { useEasyRecovery } from '../lib/use-easy-recovery.js'
 import { EASY_STATE_LABEL } from '../lib/easy-muscles.js'
@@ -15,22 +16,16 @@ export default function EasyRecoveryMuscles() {
   const { rows } = useEasyRecovery(S)
 
   return (
-    <div className="ep-page ep-recovery-muscles">
-      <EasySubHead title="全部肌群" backLabel="恢复" backTo="/recovery" summary={`${rows.length} 个肌群 · 点一行看详情`} />
+    <div className="narrow">
+      <SpNav title="全部肌群" backLabel="恢复" backTo="/recovery" summary={`${rows.length} 个肌群 · 点一行看详情`} />
 
-      <ul className="ep-list-reset">
+      <Section>
         {rows.map(row => (
-          <li key={row.id}>
-            <button type="button" className="ep-row" onClick={() => nav('/recovery/muscle/' + row.id)}>
-              <span className="ep-row-label">
-                <span className="ep-dot" data-state={row.state} aria-hidden="true" />
-                {row.name}
-              </span>
-              <span className="ep-row-value">{EASY_STATE_LABEL[row.state]}</span>
-            </button>
-          </li>
+          <Row key={row.id} accessory="chevron" onClick={() => nav('/recovery/muscle/' + row.id)}
+            title={<><span className="ep-dot" data-state={row.state} aria-hidden="true" />{row.name}</>}
+            value={EASY_STATE_LABEL[row.state]} />
         ))}
-      </ul>
+      </Section>
     </div>
   )
 }

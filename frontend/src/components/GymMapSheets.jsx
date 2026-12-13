@@ -8,6 +8,7 @@ import { exerciseHistorySheet, exercisePicker, confirmSheet } from '../sheets.js
 import { recordFromMap } from '../lib/easy-quick-record.js'
 import { musclesOfItem, lastUseOfItem, planUseOfItem } from '../lib/easy-gymmap-surface.js'
 import { todayISO } from '../lib/format.js'
+import { Button, Row, SelectRow, TextField } from './ui.jsx'
 import {
   mapById, withItemPatch, withoutItem, linkExercise, unlinkExercise, normalizeItem,
   KIND_LABEL, ITEM_KINDS, ITEM_LABEL_MAX, ITEM_CODE_MAX, ITEM_ZONE_MAX, ITEM_NOTE_MAX, MAP_NAME_MAX, cleanText,
@@ -64,7 +65,7 @@ function GymItem({ mapId, itemId, editing: startEditing, close }) {
     return out.slice(0, 6)
   }, [all, item, linked])
 
-  if (!map || !item) return <><h3>器械不存在</h3><p className="ep-note">这张地图里已经没有这台器械。</p></>
+  if (!map || !item) return <><h3>器械不存在</h3><p className="small dim">这张地图里已经没有这台器械。</p></>
 
   const patch = p => update(s => { const m = mapById(s, mapId); if (m) s.gymMaps = { ...s.gymMaps, [mapId]: withItemPatch(m, itemId, p) } })
   // 从器械开始训练：已经在练就加进那一堂，没有才按今天开一堂（lib/easy-quick-record.js）。
@@ -84,54 +85,59 @@ function GymItem({ mapId, itemId, editing: startEditing, close }) {
 
   if (editing) return <>
     <h3>编辑器械</h3>
-    <label className="ep-field"><span>名称</span><input className="ep-input" value={label} maxLength={ITEM_LABEL_MAX} onChange={e => setLabel(e.target.value)} /></label>
-    <div className="ep-field-row">
-      <label className="ep-field"><span>编号</span><input className="ep-input" value={code} maxLength={ITEM_CODE_MAX} onChange={e => setCode(e.target.value)} /></label>
-      <label className="ep-field"><span>区域</span><input className="ep-input" value={zone} maxLength={ITEM_ZONE_MAX} onChange={e => setZone(e.target.value)} /></label>
-    </div>
-    <label className="ep-field"><span>分类</span>
-      <select className="ep-input" value={kind} onChange={e => setKind(e.target.value)}>
-        {ITEM_KINDS.map(k => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
-      </select>
-    </label>
-    <label className="ep-field"><span>备注</span><input className="ep-input" value={note} maxLength={ITEM_NOTE_MAX} placeholder="例如：座椅 4 档、插销 7" onChange={e => setNote(e.target.value)} /></label>
-    <div className="ep-actions">
-      <button type="button" className="ep-btn ep-btn-primary" onClick={saveFields}>保存</button>
-      <button type="button" className="ep-btn" onClick={() => setEditing(false)}>取消</button>
+    <div className="stack">
+      <label className="measure-field"><span>名称</span>
+        <span className="measure-input"><TextField className="num" value={label} maxLength={ITEM_LABEL_MAX} onChange={e => setLabel(e.target.value)} /></span>
+      </label>
+      <div className="measure-form">
+        <label className="measure-field"><span>编号</span>
+          <span className="measure-input"><TextField className="num" value={code} maxLength={ITEM_CODE_MAX} onChange={e => setCode(e.target.value)} /></span>
+        </label>
+        <label className="measure-field"><span>区域</span>
+          <span className="measure-input"><TextField className="num" value={zone} maxLength={ITEM_ZONE_MAX} onChange={e => setZone(e.target.value)} /></span>
+        </label>
+      </div>
+      <div className="sect-b">
+        <SelectRow title="分类" value={kind} options={ITEM_KINDS.map(k => ({ value: k, label: KIND_LABEL[k] }))} onChange={setKind} />
+      </div>
+      <label className="measure-field"><span>备注</span>
+        <span className="measure-input"><TextField className="num" value={note} maxLength={ITEM_NOTE_MAX} placeholder="例如：座椅 4 档、插销 7" onChange={e => setNote(e.target.value)} /></span>
+      </label>
+      <Button variant="primary" onClick={saveFields}>保存</Button>
+      <Button variant="tinted" onClick={() => setEditing(false)}>取消</Button>
     </div>
     <h3 style={{ marginTop: 18 }}>关联动作</h3>
-    {linked.length ? <ul className="ep-list-reset">
+    {linked.length ? <div className="sect-b">
       {linked.map(ex => (
-        <li key={ex.id}>
-          <div className="ep-row ep-row-static">
-            <span className="ep-row-label">{exerciseNameFor(ex)}</span>
-            <button type="button" className="ep-link" onClick={() => { update(s => { const m = mapById(s, mapId); if (m) s.gymMaps = { ...s.gymMaps, [mapId]: unlinkExercise(m, itemId, ex.id) } }) }}>移除</button>
-          </div>
-        </li>
+        <Row key={ex.id} title={exerciseNameFor(ex)}>
+          <Button variant="ghost" size="sm" onClick={() => { update(s => { const m = mapById(s, mapId); if (m) s.gymMaps = { ...s.gymMaps, [mapId]: unlinkExercise(m, itemId, ex.id) } }) }}>移除</Button>
+        </Row>
       ))}
-    </ul> : <p className="ep-note">还没有关联动作。关联后可以从地图直接开始训练。</p>}
-    <button type="button" className="ep-btn" onClick={() => exercisePicker(ex => {
-      update(s => { const m = mapById(s, mapId); if (m) s.gymMaps = { ...s.gymMaps, [mapId]: linkExercise(m, itemId, ex.id) } })
-    }, { title: '关联动作' })}>添加关联动作</button>
-    <button type="button" className="ep-btn ep-btn-danger" onClick={remove}>删除这台器械</button>
+    </div> : <p className="small dim">还没有关联动作。关联后可以从地图直接开始训练。</p>}
+    <div className="stack" style={{ marginTop: 12 }}>
+      <Button variant="tinted" onClick={() => exercisePicker(ex => {
+        update(s => { const m = mapById(s, mapId); if (m) s.gymMaps = { ...s.gymMaps, [mapId]: linkExercise(m, itemId, ex.id) } })
+      }, { title: '关联动作' })}>添加关联动作</Button>
+      <Button variant="danger" onClick={remove}>删除这台器械</Button>
+    </div>
   </>
 
   return <>
     <h3>{item.code ? `${item.code} · ` : ''}{item.label}</h3>
-    <p className="ep-note" style={{ marginTop: -8 }}>
+    <p className="small dim" style={{ marginTop: -8 }}>
       {[item.zone ? `${item.zone} 区` : '', KIND_LABEL[item.kind] || '', item.off ? '不可用' : ''].filter(Boolean).join(' · ')}
     </p>
-    {item.note && <p className="ep-note">{item.note}</p>}
+    {item.note && <p className="small dim">{item.note}</p>}
 
-    {muscles.length > 0 && <p className="ep-note">主要训练：{muscles.map(m => m.name).join('、')}</p>}
+    {muscles.length > 0 && <p className="small dim">主要训练：{muscles.map(m => m.name).join('、')}</p>}
     {lastUse && (
-      <p className="ep-note">
+      <p className="small dim">
         上次使用：{exName(lastUse.exId)} · {lastUse.w != null ? `${lastUse.w} ${S.unit === 'lb' ? 'lb' : 'kg'} × ${lastUse.r}` : '练过'} · {cnDate(lastUse.d)}
-        <button type="button" className="ep-link" onClick={() => exerciseHistorySheet(lastUse.exId)}>看记录</button>
+        <Button variant="ghost" size="sm" onClick={() => exerciseHistorySheet(lastUse.exId)}>看记录</Button>
       </p>
     )}
     {planUse.known && (
-      <p className="ep-note">
+      <p className="small dim">
         {planUse.used
           ? `未来 7 天的计划里用到：${planUse.days.map(d => (d === today ? '今天' : cnDate(d))).join('、')}`
           : '未来 7 天的计划里没有这台器械上的动作。'}
@@ -140,43 +146,34 @@ function GymItem({ mapId, itemId, editing: startEditing, close }) {
 
     <h3 style={{ marginTop: 14 }}>关联动作</h3>
     {linked.length ? <>
-      <ul className="ep-list-reset">
+      <div className="sect-b">
         {linked.map(ex => (
-          <li key={ex.id}>
-            <div className="ep-row ep-row-static">
-              <span className="ep-row-label">{exerciseNameFor(ex)}</span>
-              <span className="ep-row-actions-inline">
-                <button type="button" className="ep-link" onClick={() => exerciseHistorySheet(ex.id)}>记录</button>
-                {/* 器械不可用时，这台器械上的动作只给看记录；要练就点下面的替代动作。 */}
-                {!item.off && <button type="button" className="ep-link" onClick={() => start([ex.id])}>开始</button>}
-              </span>
-            </div>
-          </li>
+          <Row key={ex.id} title={exerciseNameFor(ex)}>
+            <span className="row" style={{ gap: 4 }}>
+              <Button variant="ghost" size="sm" onClick={() => exerciseHistorySheet(ex.id)}>记录</Button>
+              {/* 器械不可用时，这台器械上的动作只给看记录；要练就点下面的替代动作。 */}
+              {!item.off && <Button variant="ghost" size="sm" onClick={() => start([ex.id])}>开始</Button>}
+            </span>
+          </Row>
         ))}
-      </ul>
-      {!item.off && <button type="button" className="ep-btn ep-btn-primary" onClick={() => start(linked.map(e => e.id))}>开始训练（{linked.length} 个动作）</button>}
-    </> : <p className="ep-note">还没有关联动作。点「编辑」可以把这台器械和动作连起来。</p>}
+      </div>
+      {!item.off && <Button variant="primary" onClick={() => start(linked.map(e => e.id))} style={{ marginTop: 12 }}>开始训练（{linked.length} 个动作）</Button>}
+    </> : <p className="small dim">还没有关联动作。点「编辑」可以把这台器械和动作连起来。</p>}
 
     {item.off && <>
       <h3 style={{ marginTop: 14 }}>这台器械不可用，替代动作</h3>
-      {substitutes.length ? <ul className="ep-list-reset">
+      {substitutes.length ? <div className="sect-b">
         {substitutes.map(({ forId, ex }) => (
-          <li key={forId + ':' + ex.id}>
-            <div className="ep-row ep-row-static">
-              <span className="ep-row-label ep-stack">
-                {exerciseNameFor(ex)}
-                <span className="ep-row-sub">替代：{exName(forId)}</span>
-              </span>
-              <button type="button" className="ep-link" onClick={() => start([ex.id])}>开始</button>
-            </div>
-          </li>
+          <Row key={forId + ':' + ex.id} title={exerciseNameFor(ex)} subtitle={`替代：${exName(forId)}`}>
+            <Button variant="ghost" size="sm" onClick={() => start([ex.id])}>开始</Button>
+          </Row>
         ))}
-      </ul> : <p className="ep-note">动作库里没有找到同类的替代动作，可以在动作库中手动挑选。</p>}
+      </div> : <p className="small dim">动作库里没有找到同类的替代动作，可以在动作库中手动挑选。</p>}
     </>}
 
-    <div className="ep-actions" style={{ marginTop: 14 }}>
-      <button type="button" className="ep-btn" onClick={() => patch({ off: !item.off })}>{item.off ? '恢复为可用' : '标记为不可用'}</button>
-      <button type="button" className="ep-btn" onClick={() => setEditing(true)}>编辑</button>
+    <div className="row" style={{ marginTop: 14 }}>
+      <Button variant="tinted" onClick={() => patch({ off: !item.off })}>{item.off ? '恢复为可用' : '标记为不可用'}</Button>
+      <Button variant="tinted" onClick={() => setEditing(true)}>编辑</Button>
     </div>
   </>
 }
@@ -201,18 +198,20 @@ function GymImport({ parsed, currentId, onDone, close }) {
   }
   return <>
     <h3>导入场馆地图</h3>
-    <p className="ep-note" style={{ marginTop: -8 }}>
+    <p className="small dim" style={{ marginTop: -8 }}>
       {report.source === 'legacy' ? '旧版器械清单' : 'Easy Pro 地图文件'} · {report.items} 台器械
       {map.basemap.kind === 'svg' ? ' · SVG 底图' : map.basemap.kind === 'image' ? ' · 图片底图' : ' · 无底图'}
     </p>
-    <label className="ep-field"><span>场馆名称</span><input className="ep-input" value={name} maxLength={MAP_NAME_MAX} onChange={e => setName(e.target.value)} /></label>
-    {report.dropped.length > 0 && <p className="ep-note">有 {report.dropped.length} 条记录缺少编号或坐标，没有导入：{report.dropped.slice(0, 5).map(d => d.label || d.id).join('、')}{report.dropped.length > 5 ? '…' : ''}</p>}
-    {report.unmapped.length > 0 && <p className="ep-note">{report.unmapped.length} 个旧动作在动作库里没有对应项，相关器械已导入但暂未关联动作：{report.unmapped.join('、')}</p>}
-    {report.warnings.includes('basemap-rejected') && <p className="ep-note">底图未通过安全检查（不是有效的 SVG / 图片），已忽略；器械照常导入。</p>}
-    <div className="ep-actions">
-      <button type="button" className="ep-btn ep-btn-primary" onClick={() => save(false)}>导入为新场馆</button>
-      {current && <button type="button" className="ep-btn" onClick={() => save(true)}>替换「{current.name}」</button>}
-      <button type="button" className="ep-btn" onClick={close}>取消</button>
+    <label className="measure-field"><span>场馆名称</span>
+      <span className="measure-input"><TextField className="num" value={name} maxLength={MAP_NAME_MAX} onChange={e => setName(e.target.value)} /></span>
+    </label>
+    {report.dropped.length > 0 && <p className="small dim" style={{ marginTop: 10 }}>有 {report.dropped.length} 条记录缺少编号或坐标，没有导入：{report.dropped.slice(0, 5).map(d => d.label || d.id).join('、')}{report.dropped.length > 5 ? '…' : ''}</p>}
+    {report.unmapped.length > 0 && <p className="small dim" style={{ marginTop: 10 }}>{report.unmapped.length} 个旧动作在动作库里没有对应项，相关器械已导入但暂未关联动作：{report.unmapped.join('、')}</p>}
+    {report.warnings.includes('basemap-rejected') && <p className="small dim" style={{ marginTop: 10 }}>底图未通过安全检查（不是有效的 SVG / 图片），已忽略；器械照常导入。</p>}
+    <div className="stack" style={{ marginTop: 12 }}>
+      <Button variant="primary" onClick={() => save(false)}>导入为新场馆</Button>
+      {current && <Button variant="tinted" onClick={() => save(true)}>替换「{current.name}」</Button>}
+      <Button variant="tinted" onClick={close}>取消</Button>
     </div>
   </>
 }
@@ -236,11 +235,13 @@ function GymVenue({ mode, mapId, onDone, close }) {
   }
   return <>
     <h3>{mode === 'rename' ? '场馆改名' : '新建场馆'}</h3>
-    <label className="ep-field"><span>场馆名称</span><input className="ep-input" value={name} maxLength={MAP_NAME_MAX} placeholder="例如：二楼健身房" onChange={e => setName(e.target.value)} /></label>
-    {mode === 'new' && <p className="ep-note">新场馆是空白地图：可以在编辑模式里上传 SVG / 图片底图，再添加器械。</p>}
-    <div className="ep-actions">
-      <button type="button" className="ep-btn ep-btn-primary" onClick={save}>保存</button>
-      <button type="button" className="ep-btn" onClick={close}>取消</button>
+    <label className="measure-field"><span>场馆名称</span>
+      <span className="measure-input"><TextField className="num" value={name} maxLength={MAP_NAME_MAX} placeholder="例如：二楼健身房" onChange={e => setName(e.target.value)} /></span>
+    </label>
+    {mode === 'new' && <p className="small dim" style={{ marginTop: 10 }}>新场馆是空白地图：可以在编辑模式里上传 SVG / 图片底图，再添加器械。</p>}
+    <div className="stack" style={{ marginTop: 12 }}>
+      <Button variant="primary" onClick={save}>保存</Button>
+      <Button variant="tinted" onClick={close}>取消</Button>
     </div>
   </>
 }

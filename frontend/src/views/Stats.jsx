@@ -22,7 +22,7 @@ import WeightRate from '../components/WeightRate.jsx'
 import Heatmap from '../components/Heatmap.jsx'
 import { SeasonDeco } from '../components/Seasonal.jsx'
 import Icon from '../components/Icon.jsx'
-import EasySubHead from '../components/EasySubHead.jsx'
+import SpNav from '../components/SpNav.jsx'
 import { StreakCard } from '../components/Streak.jsx'
 import { ChallengesStatsCard } from '../components/Challenges.jsx'
 import { wrappedYears } from '../lib/wrapped.js'
@@ -935,13 +935,13 @@ export default function Stats() {
     <div className="sect-b stats-links" data-stats-links>{linkRows}</div>
   </div>
 
-  return <div className="ep-page ep-stats">
+  return <>
     <SeasonDeco spot="stats-hdr" />
-    {/* In Easy Pro this is a second-level page under 数据, so it gets the shared second-level head. */}
-    <EasySubHead title={t('Stats')} backLabel="数据" backTo="/data" summary={t('Progress & history')}
+    {/* In Easy Pro this is a second-level page under 数据, so it gets the shared second-level nav. */}
+    <SpNav title={t('Stats')} backLabel="数据" backTo="/data" summary={t('Progress & history')}
       actions={<>
-        <button type="button" className="ep-icon-btn" onClick={reportSheet} aria-label={t('Performance report')} title={t('Performance report')}><Icon name="note" /></button>
-        <button type="button" className="ep-icon-btn" data-tour="stats-history" onClick={() => nav('/history')} aria-label={t('History')}><Icon name="history" /></button>
+        <button className="iconbtn" onClick={reportSheet} aria-label={t('Performance report')} title={t('Performance report')}><Icon name="note" /></button>
+        <button className="iconbtn" data-tour="stats-history" onClick={() => nav('/history')} aria-label={t('History')}><Icon name="history" /></button>
       </>} />
 
     {/* The page in four parts (redesign 1.4.5, P5), each with its own heading, and a sticky index
@@ -1105,5 +1105,5 @@ export default function Stats() {
     ]} />
     </section>}
     <CustomizeLink page="stats" />
-  </div>
+  </>
 }

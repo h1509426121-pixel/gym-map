@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import EasySubHead from '../components/EasySubHead.jsx'
+import SpNav from '../components/SpNav.jsx'
+import { Section, Row, Button, TextField } from '../components/ui.jsx'
 import { getEasyAccount } from '../lib/easy-account-singleton.js'
 import { historyStatus } from '../lib/easy-account-status.js'
 import { loginMessage } from '../lib/easy-account-auth.js'
@@ -74,6 +75,8 @@ export default function EasyAccount() {
   const [busy, setBusy] = useState('')
   const [msg, setMsg] = useState(null)
   const [saveBlocked, setSaveBlocked] = useState(false)
+  // 健身搭子默认收起：首屏只留账户、登录状态与同步状态。
+  const [partnersOpen, setPartnersOpen] = useState(false)
   const [token, setToken] = useState('')
   const [linkNumber, setLinkNumber] = useState('')
   const partners = useDuo(s => s.partners)
@@ -139,8 +142,8 @@ export default function EasyAccount() {
   const history = historyStatus(st, { workouts })
   const syncState = syncStateLabel(st.sync, st.docSync)
   return (
-    <div className="ep-page ep-account">
-      <EasySubHead
+    <div className="narrow">
+      <SpNav
         title="账户"
         backLabel={backLabel || '数据'}
         backTo={backLabel ? undefined : '/data'}
@@ -148,263 +151,236 @@ export default function EasyAccount() {
         summary={acc ? `已登录${acc.display_name ? ' · ' + acc.display_name : ''}。一个账户对应一个人。` : '当前是本机模式：数据只在这台设备上，不登录也能完整使用。'}
       />
 
-      {msg && <p className={msg.tone === 'error' ? 'ep-error' : 'ep-note'} role="status" style={{ whiteSpace: 'pre-line' }}>{msg.text}</p>}
+      {msg && <p className={msg.tone === 'error' ? 'small err' : 'small dim'} role="status" style={{ whiteSpace: 'pre-line', marginBottom: 12 }}>{msg.text}</p>}
 
       {!acc && (
         <>
-          <section className="ep-card" aria-label="登录">
-            <h2 className="ep-card-title">{mode === 'login' ? '登录账户' : '注册新账户'}</h2>
-            <p className="ep-note">用 11 位数字账号和密码登录，不收短信验证码。登录后直接读取这个账户的全部历史数据。</p>
+          <Section title={mode === 'login' ? '登录账户' : '注册新账户'} footer="用 11 位数字账号和密码登录，不收短信验证码。登录后直接读取这个账户的全部历史数据。">
             <form onSubmit={submit} noValidate>
-              <label className="ep-field">
-                数字账号
-                <input className="ep-input" type="text" inputMode="numeric" autoComplete="username" value={number} onChange={e => setNumber(e.target.value)} />
+              <label className="lrow">
+                <span className="lrow-m">
+                  <span className="lrow-t">数字账号</span>
+                  <span className="measure-input"><TextField className="num" type="text" inputMode="numeric" autoComplete="username" value={number} onChange={e => setNumber(e.target.value)} /></span>
+                </span>
               </label>
-              <label className="ep-field">
-                密码
-                <input className="ep-input" type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={e => setPassword(e.target.value)} />
+              <label className="lrow">
+                <span className="lrow-m">
+                  <span className="lrow-t">密码</span>
+                  <span className="measure-input"><TextField className="num" type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={e => setPassword(e.target.value)} /></span>
+                </span>
               </label>
               {mode === 'register' && (
-                <label className="ep-field">
-                  再输一遍密码
-                  <input className="ep-input" type="password" autoComplete="new-password" value={confirm} onChange={e => setConfirm(e.target.value)} />
+                <label className="lrow">
+                  <span className="lrow-m">
+                    <span className="lrow-t">再输一遍密码</span>
+                    <span className="measure-input"><TextField className="num" type="password" autoComplete="new-password" value={confirm} onChange={e => setConfirm(e.target.value)} /></span>
+                  </span>
                 </label>
               )}
-              <div className="ep-row-actions">
-                <button type="submit" className="ep-btn ep-btn-primary" disabled={!!busy}>{busy === mode ? '处理中…' : mode === 'login' ? '登录' : '注册并登录'}</button>
-                <button type="button" className="ep-btn" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setMsg(null) }}>
-                  {mode === 'login' ? '注册新账户' : '已有账户'}
-                </button>
+              <div className="lrow">
+                <div className="row" style={{ width: '100%' }}>
+                  <Button variant="primary" type="submit" disabled={!!busy}>{busy === mode ? '处理中…' : mode === 'login' ? '登录' : '注册并登录'}</Button>
+                  <Button type="button" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setMsg(null) }}>
+                    {mode === 'login' ? '注册新账户' : '已有账户'}
+                  </Button>
+                </div>
               </div>
             </form>
-          </section>
+          </Section>
 
           {/* 本机档案（lib/easy-local-profiles.js）：同一台设备上多个人轮流记录。登录后一个账户就是一个人，这一行不再出现。 */}
-          <ul className="ep-list-reset">
-            <li>
-              <button type="button" className="ep-row" onClick={() => nav('/profiles', { state: { from: '/account' } })}>
-                <span className="ep-row-label ep-stack">
-                  <span>本机档案</span>
-                  <span className="ep-row-sub">同一台设备上多人轮流记录，互不混合</span>
-                </span>
-                <span className="ep-chevron" aria-hidden="true"><Icon name="chevronRight" /></span>
-              </button>
-            </li>
-          </ul>
+          <Section>
+            <Row icon="person" iconTint="var(--indigo)" title="本机档案" subtitle="同一台设备上多人轮流记录，互不混合" accessory="chevron"
+              onClick={() => nav('/profiles', { state: { from: '/account' } })} />
+          </Section>
         </>
       )}
 
       {acc && (
         <>
           {/* 首屏只回答三件事：当前账户、登录状态、同步状态。旧记录与冲突在「数据与同步」。 */}
-          <section className="ep-card" aria-label="账户">
-            <ul className="ep-list-reset">
-              <li><div className="ep-row ep-row-static"><span className="ep-row-label">账户</span><span className="ep-row-value">{acc.display_name || '未填写'}</span></div></li>
-              <li><div className="ep-row ep-row-static"><span className="ep-row-label">登录状态</span><span className="ep-row-value">已登录</span></div></li>
-              <li>
-                <div className="ep-row ep-row-static">
-                  <span className="ep-row-label">云同步</span>
-                  <span className="ep-row-value">
-                    <span className="ep-badge" data-tone={syncState === '已同步' ? 'done' : syncState === '失败待重试' ? 'warn' : undefined}>{syncState}</span>
-                  </span>
-                </div>
-              </li>
-            </ul>
-            <div className="ep-row-actions">
-              <button type="button" className="ep-btn ep-btn-primary" onClick={() => run('sync', async () => {
-                const r = await account.syncDocument()
-                setMsg({ tone: r.conflict || r.error || r.offline ? 'error' : 'ok', text: !r.available ? '服务器还没有部署云同步，新数据先保存在这台设备上。' : r.conflict ? '云端一直在被另一台设备修改，这次没有同步成功，稍后自动重试。' : r.offline ? '当前离线，改动保存在这台设备，联网后自动同步。' : r.error ? `同步失败：${r.error}` : `已与云端同步（修订 ${r.rev}）。` })
-              })} disabled={!!busy}>
-                {busy === 'sync' ? '同步中…' : '立即同步'}
-              </button>
-              <button type="button" className="ep-btn" onClick={() => run('logout', async () => { await duo.end().catch(() => {}); await account.logout(); setSaveBlocked(false); setMsg({ tone: 'ok', text: '已退出登录，回到本机模式。' }) })} disabled={!!busy}>
-                退出登录
-              </button>
-            </div>
-            <p className="ep-note">退出后，这个账户在这台设备上的副本会留着，下次登录同一账户直接接着用。</p>
-            {saveBlocked && (
-              <div className="ep-row-actions">
-                <button type="button" className="ep-btn" onClick={() => run('logout', async () => { await duo.end().catch(() => {}); await account.logout({ forget: true }); setSaveBlocked(false); setMsg({ tone: 'ok', text: '已退出登录，这台设备上的账户副本已放弃。' }) })} disabled={!!busy}>
-                  仍要退出（放弃这台设备上没存下的账户副本）
-                </button>
-              </div>
-            )}
-          </section>
+          <Section footer="退出后，这个账户在这台设备上的副本会留着，下次登录同一账户直接接着用。">
+            <Row icon="personCircle" iconTint="var(--grey)" title="账户" value={acc.display_name || '未填写'} />
+            <Row icon="lock" iconTint="var(--green)" title="登录状态" value="已登录" />
+            <Row icon="reset" iconTint="var(--acc)" title="云同步"
+              value={<span className="tag" data-tone={syncState === '已同步' ? 'done' : syncState === '失败待重试' ? 'warn' : undefined}>{syncState}</span>} />
+          </Section>
+          <div className="row" style={{ marginBottom: 22 }}>
+            <Button variant="primary" onClick={() => run('sync', async () => {
+              const r = await account.syncDocument()
+              setMsg({ tone: r.conflict || r.error || r.offline ? 'error' : 'ok', text: !r.available ? '服务器还没有部署云同步，新数据先保存在这台设备上。' : r.conflict ? '云端一直在被另一台设备修改，这次没有同步成功，稍后自动重试。' : r.offline ? '当前离线，改动保存在这台设备，联网后自动同步。' : r.error ? `同步失败：${r.error}` : `已与云端同步（修订 ${r.rev}）。` })
+            })} disabled={!!busy}>
+              {busy === 'sync' ? '同步中…' : '立即同步'}
+            </Button>
+            <Button variant="tinted" onClick={() => run('logout', async () => { await duo.end().catch(() => {}); await account.logout(); setSaveBlocked(false); setMsg({ tone: 'ok', text: '已退出登录，回到本机模式。' }) })} disabled={!!busy}>
+              退出登录
+            </Button>
+          </div>
+          {saveBlocked && (
+            <Button variant="tinted" onClick={() => run('logout', async () => { await duo.end().catch(() => {}); await account.logout({ forget: true }); setSaveBlocked(false); setMsg({ tone: 'ok', text: '已退出登录，这台设备上的账户副本已放弃。' }) })} disabled={!!busy}
+              style={{ marginBottom: 22 }}>
+              仍要退出（放弃这台设备上没存下的账户副本）
+            </Button>
+          )}
 
-          <ul className="ep-list-reset">
-            <li>
-              <button type="button" className="ep-row" onClick={() => nav('/sync', { state: { from: '/account' } })}>
-                <span className="ep-row-label ep-stack">
-                  <span>旧记录与同步</span>
-                  <span className="ep-row-sub">{history.title}</span>
-                </span>
-                {history.tone ? <span className="ep-badge" data-tone={history.tone}>{history.tone === 'warn' ? '需处理' : '已读到'}</span> : null}
-                <span className="ep-chevron" aria-hidden="true"><Icon name="chevronRight" /></span>
-              </button>
-            </li>
-            <li>
-              <button type="button" className="ep-row" onClick={() => nav('/xiaomi', { state: { from: '/account' } })}>
-                <span className="ep-row-label">设备与健康</span>
-                <span className="ep-chevron" aria-hidden="true"><Icon name="chevronRight" /></span>
-              </button>
-            </li>
-          </ul>
+          <Section>
+            <Row icon="reset" iconTint="var(--blue)" title="旧记录与同步" subtitle={history.title} accessory="chevron"
+              value={history.tone ? <span className="tag" data-tone={history.tone}>{history.tone === 'warn' ? '需处理' : '已读到'}</span> : null}
+              onClick={() => nav('/sync', { state: { from: '/account' } })} />
+            <Row icon="heart" iconTint="var(--red)" title="设备与健康" accessory="chevron" onClick={() => nav('/xiaomi', { state: { from: '/account' } })} />
+          </Section>
 
-          <details className="ep-card ep-fold ep-account-partners" onToggle={e => { if (e.currentTarget.open) reloadDuo() }}>
-            <summary>健身搭子</summary>
-            <p className="ep-note">轻量化双人协同：一个账户一个人。搭子只能帮你记训练记录，看不到你的身体、健康数据；代记由服务端校验授权，随时可以撤销。想让对方帮你记：生成邀请码发给他，他在自己的账户页输入确认。</p>
-            {partners.length === 0 && <p className="ep-note">还没有搭子。生成邀请码发给对方，或输入对方给你的邀请码。</p>}
-            <ul className="ep-list-reset">
-              {partners.map(p => (
-                <li key={p.id}>
-                  <div className="ep-row ep-row-static">
-                    <span className="ep-row-label ep-stack">
-                      <span>{p.name || p.id}</span>
-                      <span className="ep-row-sub">
-                        {p.allow && '你可以帮他记训练记录'}
-                        {p.allow && p.allowForMe && ' · '}
-                        {p.allowForMe && '他可以帮你记训练记录'}
-                        {!p.allow && !p.allowForMe && '还没有代记授权'}
-                      </span>
-                    </span>
-                    {p.allowForMe && (
-                      <button type="button" className="ep-btn" onClick={() => run('allow', () => duo.setAllow(p.id, false))} disabled={!!busy}>撤销他的代记</button>
+          {/* 健身搭子默认收起：首屏只留账户、登录状态与同步状态。展开时重新读一遍搭子关系。 */}
+          <div className={'fold' + (partnersOpen ? ' open' : '')}>
+            <button type="button" className="fold-h" aria-expanded={partnersOpen}
+              onClick={() => setPartnersOpen(o => { const next = !o; if (next) reloadDuo(); return next })}>
+              <span>健身搭子</span><Icon name={partnersOpen ? 'chevronUp' : 'chevronDown'} />
+            </button>
+            <div className="fold-b" hidden={!partnersOpen}>
+              <p className="small dim">轻量化双人协同：一个账户一个人。搭子只能帮你记训练记录，看不到你的身体、健康数据；代记由服务端校验授权，随时可以撤销。想让对方帮你记：生成邀请码发给他，他在自己的账户页输入确认。</p>
+              <Section footer={partners.length ? null : '还没有搭子。生成邀请码发给对方，或输入对方给你的邀请码。'}>
+                {partners.map(p => (
+                  <div key={p.id}>
+                    <Row icon="person" iconTint="var(--indigo)" title={p.name || p.id}
+                      subtitle={
+                        <>
+                          {p.allow && '你可以帮他记训练记录'}
+                          {p.allow && p.allowForMe && ' · '}
+                          {p.allowForMe && '他可以帮你记训练记录'}
+                          {!p.allow && !p.allowForMe && '还没有代记授权'}
+                        </>
+                      }>
+                      {p.allowForMe && (
+                        <Button variant="ghost" size="sm" onClick={() => run('allow', () => duo.setAllow(p.id, false))} disabled={!!busy}>撤销他的代记</Button>
+                      )}
+                    </Row>
+                    {(p.allow || linksAvailable) && (
+                      <div className="lrow">
+                        <div className="row" style={{ width: '100%' }}>
+                          {p.allow && <Button variant="tinted" onClick={() => run('duo', async () => { duo.start(p); nav('/training') })} disabled={!!busy}>开始双人训练</Button>}
+                          {linksAvailable && (
+                            <Button variant="tinted" disabled={!!busy} onClick={() => confirmSheet({
+                              title: `和「${p.name || p.id}」解除绑定？`,
+                              message: '两个方向的代记授权都会删掉：他不能再帮你记，你也不能再帮他记。对方还没拉走的代记记录不受影响。',
+                              confirmText: '解除绑定',
+                              danger: true,
+                              onConfirm: () => run('unlink', async () => { await duo.unlink(p.id); setMsg({ tone: 'ok', text: '已解除绑定。' }) }),
+                            })}>解除绑定</Button>
+                          )}
+                        </div>
+                      </div>
                     )}
                   </div>
-                  {p.allow && (
-                    <div className="ep-row-actions">
-                      <button type="button" className="ep-btn" onClick={() => run('duo', async () => { duo.start(p); nav('/training') })} disabled={!!busy}>开始双人训练</button>
-                    </div>
+                ))}
+              </Section>
+              <div className="row" style={{ marginBottom: 22 }}>
+                <Button variant="tinted" onClick={() => run('invite', () => duo.createInvite())} disabled={!!busy}>生成邀请码</Button>
+                {invite?.token && <Button variant="tinted" onClick={() => run('cancel', () => duo.cancelInvite())} disabled={!!busy}>撤销邀请</Button>}
+              </div>
+              {invite?.token && <p className="small dim" style={{ marginBottom: 22 }}>把这串邀请码发给搭子，他在自己的账户页输入即可：<strong>{invite.token}</strong></p>}
+              {linksAvailable === false && <p className="small dim" style={{ marginBottom: 22 }}>服务器还没有部署「按数字账号邀请」和「解除绑定」，暂时只能用邀请码。</p>}
+              {linksAvailable && (
+                <>
+                  <Section title="按账号邀请">
+                    <form onSubmit={e => { e.preventDefault(); run('link', async () => { await duo.requestLink(linkNumber); setLinkNumber(''); setMsg({ tone: 'ok', text: '邀请已发出，对方在自己的账户页确认后生效。' }) }) }} noValidate>
+                      <label className="lrow">
+                        <span className="lrow-m">
+                          <span className="lrow-t">对方的数字账号</span>
+                          <span className="measure-input"><TextField className="num" type="text" inputMode="numeric" autoComplete="off" value={linkNumber} onChange={e => setLinkNumber(e.target.value)} /></span>
+                        </span>
+                      </label>
+                      <div className="lrow">
+                        <Button variant="tinted" type="submit" disabled={!!busy || !linkNumber.trim()}>按账号发出邀请</Button>
+                      </div>
+                    </form>
+                  </Section>
+                  {links.length > 0 && (
+                    <Section title="邀请">
+                      {links.map(l => (
+                        <div key={l.id}>
+                          <Row icon="person" iconTint="var(--grey)" title={l.otherName || l.otherId}
+                            subtitle={l.incoming ? '邀请你做搭子：确认后你可以帮他记训练记录' : '已发出邀请，等对方确认'} />
+                          <div className="lrow">
+                            <div className="row" style={{ width: '100%' }}>
+                              {l.incoming
+                                ? (
+                                  <>
+                                    <Button variant="primary" onClick={() => run('link-accept', () => duo.respondLink(l.id, true))} disabled={!!busy}>确认</Button>
+                                    <Button variant="tinted" onClick={() => run('link-decline', () => duo.respondLink(l.id, false))} disabled={!!busy}>拒绝</Button>
+                                  </>
+                                )
+                                : <Button variant="tinted" onClick={() => run('link-cancel', () => duo.cancelLink(l.id))} disabled={!!busy}>撤回邀请</Button>}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </Section>
                   )}
-                  {linksAvailable && (
-                    <div className="ep-row-actions">
-                      <button type="button" className="ep-btn" disabled={!!busy} onClick={() => confirmSheet({
-                        title: `和「${p.name || p.id}」解除绑定？`,
-                        message: '两个方向的代记授权都会删掉：他不能再帮你记，你也不能再帮他记。对方还没拉走的代记记录不受影响。',
-                        confirmText: '解除绑定',
-                        danger: true,
-                        onConfirm: () => run('unlink', async () => { await duo.unlink(p.id); setMsg({ tone: 'ok', text: '已解除绑定。' }) }),
-                      })}>解除绑定</button>
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
-            <div className="ep-row-actions">
-              <button type="button" className="ep-btn" onClick={() => run('invite', () => duo.createInvite())} disabled={!!busy}>生成邀请码</button>
-              {invite?.token && <button type="button" className="ep-btn" onClick={() => run('cancel', () => duo.cancelInvite())} disabled={!!busy}>撤销邀请</button>}
-            </div>
-            {invite?.token && <p className="ep-note">把这串邀请码发给搭子，他在自己的账户页输入即可：<strong>{invite.token}</strong></p>}
-            {linksAvailable === false && <p className="ep-note">服务器还没有部署「按数字账号邀请」和「解除绑定」，暂时只能用邀请码。</p>}
-            {linksAvailable && (
-              <>
-                <form onSubmit={e => { e.preventDefault(); run('link', async () => { await duo.requestLink(linkNumber); setLinkNumber(''); setMsg({ tone: 'ok', text: '邀请已发出，对方在自己的账户页确认后生效。' }) }) }} noValidate>
-                  <label className="ep-field">
-                    对方的数字账号
-                    <input className="ep-input" type="text" inputMode="numeric" autoComplete="off" value={linkNumber} onChange={e => setLinkNumber(e.target.value)} />
+                </>
+              )}
+              <Section title="用邀请码建立关系">
+                <form onSubmit={e => { e.preventDefault(); run('accept', async () => { await duo.accept(token); setToken('') }) }} noValidate>
+                  <label className="lrow">
+                    <span className="lrow-m">
+                      <span className="lrow-t">搭子给你的邀请码</span>
+                      <span className="measure-input"><TextField className="num" type="text" value={token} onChange={e => setToken(e.target.value)} /></span>
+                    </span>
                   </label>
-                  <button type="submit" className="ep-btn" disabled={!!busy || !linkNumber.trim()}>按账号发出邀请</button>
+                  <div className="lrow">
+                    <Button variant="tinted" type="submit" disabled={!!busy || !token.trim()}>确认并建立关系</Button>
+                  </div>
                 </form>
-                {links.length > 0 && (
-                  <ul className="ep-list-reset">
-                    {links.map(l => (
-                      <li key={l.id}>
-                        <div className="ep-row ep-row-static">
-                          <span className="ep-row-label ep-stack">
-                            <span>{l.otherName || l.otherId}</span>
-                            <span className="ep-row-sub">{l.incoming ? '邀请你做搭子：确认后你可以帮他记训练记录' : '已发出邀请，等对方确认'}</span>
-                          </span>
-                        </div>
-                        <div className="ep-row-actions">
-                          {l.incoming
-                            ? (
-                              <>
-                                <button type="button" className="ep-btn ep-btn-primary" onClick={() => run('link-accept', () => duo.respondLink(l.id, true))} disabled={!!busy}>确认</button>
-                                <button type="button" className="ep-btn" onClick={() => run('link-decline', () => duo.respondLink(l.id, false))} disabled={!!busy}>拒绝</button>
-                              </>
-                            )
-                            : <button type="button" className="ep-btn" onClick={() => run('link-cancel', () => duo.cancelLink(l.id))} disabled={!!busy}>撤回邀请</button>}
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </>
-            )}
-            <form onSubmit={e => { e.preventDefault(); run('accept', async () => { await duo.accept(token); setToken('') }) }} noValidate>
-              <label className="ep-field">
-                搭子给你的邀请码
-                <input className="ep-input" type="text" value={token} onChange={e => setToken(e.target.value)} />
-              </label>
-              <button type="submit" className="ep-btn" disabled={!!busy || !token.trim()}>确认并建立关系</button>
-            </form>
-            {duoNote && <p className="ep-error" role="status">{duoNote}</p>}
-          </details>
+              </Section>
+              {duoNote && <p className="small err" role="status">{duoNote}</p>}
+            </div>
+          </div>
 
-          <section className="ep-card" aria-label="密码">
-            <h2 className="ep-card-title">密码</h2>
+          <Section title="密码">
             {!showChange
-              ? <button type="button" className="ep-btn" onClick={() => setShowChange(true)}>修改密码</button>
+              ? <Row icon="key" iconTint="var(--blue)" title="修改密码" accessory="chevron" onClick={() => setShowChange(true)} />
               : (
                 <form onSubmit={e => { e.preventDefault(); run('pwd', async () => { await account.changePassword(newPassword); setNewPassword(''); setShowChange(false); setMsg({ tone: 'ok', text: '密码已修改。' }) }) }} noValidate>
-                  <label className="ep-field">
-                    新密码（至少 8 个字符）
-                    <input className="ep-input" type="password" autoComplete="new-password" value={newPassword} onChange={e => setNewPassword(e.target.value)} />
+                  <label className="lrow">
+                    <span className="lrow-m">
+                      <span className="lrow-t">新密码（至少 8 个字符）</span>
+                      <span className="measure-input"><TextField className="num" type="password" autoComplete="new-password" value={newPassword} onChange={e => setNewPassword(e.target.value)} /></span>
+                    </span>
                   </label>
-                  <div className="ep-row-actions">
-                    <button type="submit" className="ep-btn ep-btn-primary" disabled={!!busy}>保存新密码</button>
-                    <button type="button" className="ep-btn" onClick={() => { setShowChange(false); setNewPassword('') }}>取消</button>
+                  <div className="lrow">
+                    <div className="row" style={{ width: '100%' }}>
+                      <Button variant="primary" type="submit" disabled={!!busy}>保存新密码</Button>
+                      <Button type="button" onClick={() => { setShowChange(false); setNewPassword('') }}>取消</Button>
+                    </div>
                   </div>
                 </form>
               )}
-          </section>
+          </Section>
 
-          <section className="ep-card" aria-label="隐私与数据">
-            <h2 className="ep-card-title">隐私与数据</h2>
-            <ul className="ep-list-reset">
-              <li>
-                <div className="ep-row ep-row-static">
-                  <span className="ep-row-label ep-stack">
-                    这个账户的数据
-                    <span className="ep-row-sub">训练、身体、健康与营养记录属于这个账户，别的账户读不到。</span>
-                  </span>
-                </div>
-              </li>
-              <li>
-                <div className="ep-row ep-row-static">
-                  <span className="ep-row-label ep-stack">
-                    本机档案
-                    <span className="ep-row-sub">留在本机，登录不会把它们带到账户里。</span>
-                  </span>
-                </div>
-              </li>
-            </ul>
-            <div className="ep-row-actions">
-              <button type="button" className="ep-btn ep-btn-danger" disabled={!!busy} onClick={() => confirmSheet({
-                title: '移除这个账户在这台设备上的数据？',
-                message: '会退出登录，并删掉这个账户在这台设备上的副本。这台设备上还没同步到云端的数据会一起消失，无法恢复。',
-                confirmText: '移除并退出',
-                danger: true,
-                onConfirm: () => run('forget', async () => { await account.logout({ forget: true }); setMsg({ tone: 'ok', text: '已退出登录，并移除了这个账户在这台设备上的数据。' }) }),
-              })}>从这台设备上移除这个账户的数据</button>
-            </div>
-          </section>
+          <Section title="隐私与数据">
+            <Row icon="shield" iconTint="var(--green)" title="这个账户的数据" subtitle="训练、身体、健康与营养记录属于这个账户，别的账户读不到。" />
+            <Row icon="person" iconTint="var(--indigo)" title="本机档案" subtitle="留在本机，登录不会把它们带到账户里。" />
+          </Section>
+          <Button variant="danger" disabled={!!busy} onClick={() => confirmSheet({
+            title: '移除这个账户在这台设备上的数据？',
+            message: '会退出登录，并删掉这个账户在这台设备上的副本。这台设备上还没同步到云端的数据会一起消失，无法恢复。',
+            confirmText: '移除并退出',
+            danger: true,
+            onConfirm: () => run('forget', async () => { await account.logout({ forget: true }); setMsg({ tone: 'ok', text: '已退出登录，并移除了这个账户在这台设备上的数据。' }) }),
+          })}>从这台设备上移除这个账户的数据</Button>
         </>
       )}
 
       {/* 演示构建里「重置演示数据」原本在上游账号页；那一页现在改去统一账户页，入口跟着搬到这里。 */}
       {DEMO && (
-        <section className="ep-card" aria-label="演示数据">
-          <h2 className="ep-card-title">演示数据</h2>
-          <p className="ep-note">示例计划、训练与体重只保存在这个浏览器里，可以随时放回初始状态。</p>
-          <div className="ep-row-actions">
-            <button type="button" className="ep-btn" onClick={() => confirmSheet({
-              title: '重置演示数据？',
-              message: '把示例计划、训练与体重放回初始状态。',
-              confirmText: '重置',
-              onConfirm: async () => { await resetDemo(); nav('/training') },
-            })}>重置演示数据</button>
-          </div>
+        <section className="card" aria-label="演示数据">
+          <h2>演示数据</h2>
+          <p className="small dim">示例计划、训练与体重只保存在这个浏览器里，可以随时放回初始状态。</p>
+          <Button variant="tinted" onClick={() => confirmSheet({
+            title: '重置演示数据？',
+            message: '把示例计划、训练与体重放回初始状态。',
+            confirmText: '重置',
+            onConfirm: async () => { await resetDemo(); nav('/training') },
+          })}>重置演示数据</Button>
         </section>
       )}
     </div>

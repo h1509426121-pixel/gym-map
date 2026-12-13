@@ -5,8 +5,8 @@ import { EXDB, BODYPARTS, allExercises, warmSearch, similarExercises } from '../
 import { exerciseList, filterOptions, rowName } from '../lib/easy-exercise-list.js'
 import { t, tn } from '../lib/i18n.js'
 import { addToRoutineSheet, customExSheet, exerciseDetailSheet } from '../sheets.jsx'
-import Icon from '../components/Icon.jsx'
-import EasySubHead from '../components/EasySubHead.jsx'
+import SpNav from '../components/SpNav.jsx'
+import { Button, SearchField } from '../components/ui.jsx'
 import EasyExerciseRow from '../components/EasyExerciseRow.jsx'
 import EasyExerciseFilters from '../components/EasyExerciseFilters.jsx'
 import { laddersSheet } from '../components/Ladders.jsx'
@@ -52,52 +52,49 @@ export default function Library() {
     : t('{0} exercises', EXDB.length + ownCount)
 
   const row = ex => (
-    <li key={ex.id}>
-      <EasyExerciseRow ex={ex} actionLabel={t('Add “{0}” to my plan', rowName(ex))}
-        onOpen={e => exerciseDetailSheet(e)} onAction={e => addToRoutineSheet(e)} />
-    </li>
+    <EasyExerciseRow key={ex.id} ex={ex} actionLabel={t('Add “{0}” to my plan', rowName(ex))}
+      onOpen={e => exerciseDetailSheet(e)} onAction={e => addToRoutineSheet(e)} />
   )
 
   return (
-    <div className="ep-page ep-library">
-      <EasySubHead title={t('Exercises')} backLabel="训练" backTo="/training" summary={summary}
-        actions={<button type="button" className="ep-link" onClick={laddersSheet}>{t('Ladders')}</button>} />
+    <div className="narrow">
+      <SpNav title={t('Exercises')} backLabel="训练" backTo="/training" summary={summary}
+        actions={<Button variant="ghost" size="sm" onClick={laddersSheet}>{t('Ladders')}</Button>} />
 
-      <div className="ep-picker-search">
-        <input className="ep-input" type="search" value={q} placeholder={t('Search…')} aria-label={t('Search…')}
-          onChange={e => { setQ(e.target.value); setShown(40) }} />
-        <button type="button" className="ep-btn ep-picker-filter" aria-haspopup="dialog" onClick={openFilters}>
-          <Icon name="slider" />{t('Filters')}{filtersOn ? `（${filtersOn}）` : ''}
-        </button>
+      <div className="row" style={{ marginBottom: 12 }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <SearchField value={q} onChange={e => { setQ(e.target.value); setShown(40) }} onClear={() => { setQ(''); setShown(40) }}
+            placeholder={t('Search…')} aria-label={t('Search…')} inputMode="search" />
+        </div>
+        <Button size="sm" icon="slider" aria-haspopup="dialog" onClick={openFilters}>{t('Filters')}{filtersOn ? `（${filtersOn}）` : ''}</Button>
       </div>
 
-      <div className="ep-chips" role="group" aria-label="常用与部位">
-        <button type="button" className="ep-chip" aria-pressed={!bp} data-on={!bp || undefined} onClick={() => { setBp(''); setShown(40) }}>常用</button>
+      <div className="chips wrap" role="group" aria-label="常用与部位">
+        <button type="button" className={'chip' + (!bp ? ' on' : '')} aria-pressed={!bp} onClick={() => { setBp(''); setShown(40) }}>常用</button>
         {BODYPARTS.map(b => (
-          <button key={b} type="button" className="ep-chip" aria-pressed={bp === b} data-on={bp === b || undefined}
+          <button key={b} type="button" className={'chip' + (bp === b ? ' on' : '')} aria-pressed={bp === b}
             onClick={() => { setBp(bp === b ? '' : b); setShown(40) }}>{t(b)}</button>
         ))}
       </div>
 
-      {profile && <p className="ep-note" style={{ marginTop: 0 }}>只列出「{profile.name}」里有的器械。</p>}
+      {profile && <p className="small dim" style={{ margin: '10px 4px 0' }}>只列出「{profile.name}」里有的器械。</p>}
 
-      <ul className="ep-list-reset ep-picker-list" aria-label="动作">
+      <div className="sect-b ep-picker-list" aria-label="动作" style={{ marginTop: 12 }}>
         {list.slice(0, shown).map(row)}
-      </ul>
+      </div>
 
-      {!list.length && !similar.length && <p className="ep-note">没有匹配的动作。换个词，或者放宽筛选。</p>}
+      {!list.length && !similar.length && <p className="small dim" style={{ margin: '12px 4px 0' }}>没有匹配的动作。换个词，或者放宽筛选。</p>}
       {similar.length > 0 && (
         <>
           <h4 className="sec similar-label">{list.length ? t('Similar exercises') : t('No exact match. These come close:')}</h4>
-          <ul className="ep-list-reset ep-picker-list" aria-label="相近的动作">{similar.map(row)}</ul>
+          <div className="sect-b ep-picker-list" aria-label="相近的动作">{similar.map(row)}</div>
         </>
       )}
-      {list.length > shown && <button ref={moreRef} type="button" className="ep-btn" onClick={() => setShown(s => s + 40)}>{t('Show more')}</button>}
-      {hidden > 0 && <p className="ep-note">还有 {hidden} 个匹配的动作不在当前场馆的器械里。</p>}
+      {/* 自动加载更多靠这个按钮上的 ref（lib/use-auto-more.js），所以这里用原生按钮挂第二套的按钮样式。 */}
+      {list.length > shown && <button type="button" ref={moreRef} className="btn tinted" onClick={() => setShown(s => s + 40)} style={{ marginTop: 12 }}>{t('Show more')}</button>}
+      {hidden > 0 && <p className="small dim" style={{ margin: '12px 4px 0' }}>还有 {hidden} 个匹配的动作不在当前场馆的器械里。</p>}
 
-      <button type="button" className="ep-add-link" onClick={() => customExSheet(null, ex => exerciseDetailSheet(ex), q.trim())}>
-        <Icon name="plus" />新建动作
-      </button>
+      <Button variant="ghost" icon="plus" onClick={() => customExSheet(null, ex => exerciseDetailSheet(ex), q.trim())} style={{ marginTop: 8 }}>新建动作</Button>
     </div>
   )
 }

@@ -35,7 +35,7 @@ function render() {
 }
 const names = host => [...host.querySelectorAll('.ep-ex-name')].map(el => el.textContent)
 const search = (host, text) => {
-  const input = host.querySelector('.ep-picker-search input')
+  const input = host.querySelector('.searchf input')
   const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
   act(() => { setter.call(input, text); input.dispatchEvent(new Event('input', { bubbles: true })) })
 }
@@ -71,9 +71,9 @@ describe('动作库的排序', () => {
 describe('动作库的头部与筛选', () => {
   it('用统一的二级页面头部：返回键、居中标题、数量说明', () => {
     const host = render()
-    expect(host.querySelector('.ep-subhead-title').textContent).toBe('Exercises')
-    expect(host.querySelector('.ep-back')?.getAttribute('data-back')).toBe('/training')
-    expect(host.querySelector('.ep-subhead-summary')).not.toBeNull()
+    expect(host.querySelector('.sp-title').textContent).toBe('Exercises')
+    expect(host.querySelector('.sp-back')?.getAttribute('data-back')).toBe('/training')
+    expect(host.querySelector('.sp-summary')).not.toBeNull()
   })
 
   it('部位筛选只留该部位，不会把别处的动作拉进来', () => {
@@ -81,7 +81,7 @@ describe('动作库的头部与筛选', () => {
     const legs = EXDB.find(e => e.bp !== 'chest')
     mocks.S.favEx = [chest[4].id, legs.id]
     const host = render()
-    const chip = [...host.querySelectorAll('.ep-chips .ep-chip')].find(b => b.textContent === 'chest')
+    const chip = [...host.querySelectorAll('.chips .chip')].find(b => b.textContent === 'chest')
     act(() => chip.click())
     const shown = names(host)
     expect(shown[0]).toBe(chest[4].n)
@@ -92,17 +92,17 @@ describe('动作库的头部与筛选', () => {
     const { useUI } = await import('../store/useUI.js')
     useUI.setState({ sheets: [] })
     const host = render()
-    act(() => { host.querySelector('.ep-picker-filter').click() })
+    act(() => { host.querySelector('.row > .btn').click() })
     const sheet = useUI.getState().sheets.at(-1)
     const sh = document.createElement('div'); document.body.appendChild(sh)
     const root = createRoot(sh); mounted.push(root)
     act(() => root.render(sheet.render(() => {})))
-    const chip = text => [...sh.querySelectorAll('.ep-chip')].find(b => b.textContent.trim() === text)
+    const chip = text => [...sh.querySelectorAll('.chip')].find(b => b.textContent.trim() === text)
     act(() => { chip('dumbbell').click() })
     act(() => { chip('cable').click() })
     expect(chip('dumbbell').getAttribute('aria-pressed')).toBe('true')
     expect(chip('cable').getAttribute('aria-pressed')).toBe('true')
-    expect(host.querySelector('.ep-picker-filter').textContent).toContain('2')
+    expect(host.querySelector('.row > .btn').textContent).toContain('2')
     const eqs = new Set([...host.querySelectorAll('.ep-ex-sub')].map(x => x.textContent.split(' · ').at(-1)))
     expect([...eqs].sort()).toEqual(['cable', 'dumbbell'])
   })
@@ -129,7 +129,7 @@ describe('动作名在各种语言下的大小写', () => {
 })
 
 describe('动作库页头的数量', () => {
-  const sub = host => host.querySelector('.ep-subhead-summary').textContent
+  const sub = host => host.querySelector('.sp-summary').textContent
   const own = n => Array.from({ length: n }, (_, i) => ({ id: 'c' + i, n: 'my move ' + i, bp: 'chest', eq: '', custom: true }))
   afterEach(() => _setLangState('en', {}, null, null))
 
@@ -183,7 +183,7 @@ describe('场馆筛选', () => {
     mocks.S.activeEquipId = 'home'
     mocks.S.equipFilterOn = true
   }
-  const note = host => [...host.querySelectorAll('.ep-note')].map(el => el.textContent).join(' | ')
+  const note = host => [...host.querySelectorAll('p.small.dim')].map(el => el.textContent).join(' | ')
 
   it('搜索时说明有多少匹配的动作不在当前场馆', () => {
     homeOnlyDumbbells()

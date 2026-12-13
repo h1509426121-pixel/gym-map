@@ -4,8 +4,8 @@ import { useStore } from '../store/useStore.js'
 import { getEasyAccount } from '../lib/easy-account-singleton.js'
 import { historyStatus, useEasyAccountStatus } from '../lib/easy-account-status.js'
 import { recoverableOf } from '../lib/easy-recover.js'
-import EasySubHead from '../components/EasySubHead.jsx'
-import Icon from '../components/Icon.jsx'
+import SpNav from '../components/SpNav.jsx'
+import { Section, Row, Button } from '../components/ui.jsx'
 
 // 数据与同步 —— 设置首页「数据与同步」入口的二级页（产品指令 §14）。
 //
@@ -66,72 +66,43 @@ export default function EasySync() {
     if (!result.ok) setMsg({ tone: 'error', text: '账户历史没有读到，请稍后重试。' })
   })
 
-  const row = (label, value, onClick) => (
-    <li>
-      <button type="button" className="ep-row" onClick={onClick}>
-        <span className="ep-row-label">{label}</span>
-        {value && <span className="ep-row-value">{value}</span>}
-        <span className="ep-chevron" aria-hidden="true"><Icon name="chevronRight" /></span>
-      </button>
-    </li>
-  )
-
   return (
-    <div className="ep-page ep-sync">
-      <EasySubHead title="数据与同步" backLabel="设置" backTo="/settings" />
+    <div className="narrow">
+      <SpNav title="数据与同步" backLabel="设置" backTo="/settings" />
 
-      {msg && <p className={msg.tone === 'error' ? 'ep-error' : 'ep-note'} role="status">{msg.text}</p>}
+      {msg && <p className={msg.tone === 'error' ? 'small err' : 'small dim'} role="status" style={{ marginBottom: 12 }}>{msg.text}</p>}
 
-      <section className="ep-card" aria-label="同步状态">
-        <ul className="ep-list-reset">
-          <li>
-            <div className="ep-row ep-row-static">
-              <span className="ep-row-label">同步状态</span>
-              <span className="ep-row-value">
-                <span className="ep-badge" data-tone={state === '已同步' ? 'done' : state === '同步失败' || state === '有冲突待处理' || state === '云同步暂不可用' ? 'warn' : undefined}>{state}</span>
-              </span>
-            </div>
-          </li>
-          {st.signedIn && (
-            <li>
-              <div className="ep-row ep-row-static">
-                <span className="ep-row-label ep-stack">
-                  <span>账户历史</span>
-                  <span className="ep-row-sub">{history.title} · {history.detail}</span>
-                </span>
-                {history.tone ? <span className="ep-badge" data-tone={history.tone}>{history.tone === 'warn' ? '需处理' : '已读到'}</span> : null}
-              </div>
-            </li>
+      <Section footer={describe(st, conflicts)}>
+        <Row icon="reset" iconTint="var(--acc)" title="同步状态"
+          value={<span className="tag" data-tone={state === '已同步' ? 'done' : state === '同步失败' || state === '有冲突待处理' || state === '云同步暂不可用' ? 'warn' : undefined}>{state}</span>} />
+        {st.signedIn && (
+          <Row icon="clock" iconTint="var(--indigo)" title="账户历史" subtitle={`${history.title} · ${history.detail}`}
+            value={history.tone ? <span className="tag" data-tone={history.tone}>{history.tone === 'warn' ? '需处理' : '已读到'}</span> : null} />
+        )}
+      </Section>
+
+      {(available || history.read) && (
+        <div className="row" style={{ marginBottom: 22 }}>
+          {/* 云同步不可用时不摆「立即同步」；读取账户历史与云同步无关，读不到时照样可以重试。 */}
+          {available && (
+            <Button variant="primary" onClick={sync} disabled={!!busy || st.sync.status === 'syncing'}>
+              {busy === 'sync' ? '同步中…' : failed ? '重试同步' : '立即同步'}
+            </Button>
           )}
-        </ul>
-        <p className="ep-note">{describe(st, conflicts)}</p>
-        {(available || history.read) && (
-          <div className="ep-row-actions">
-            {/* 云同步不可用时不摆「立即同步」；读取账户历史与云同步无关，读不到时照样可以重试。 */}
-            {available && (
-              <button type="button" className="ep-btn ep-btn-primary" onClick={sync} disabled={!!busy || st.sync.status === 'syncing'}>
-                {busy === 'sync' ? '同步中…' : failed ? '重试同步' : '立即同步'}
-              </button>
-            )}
-            {history.read && <button type="button" className="ep-btn" onClick={read} disabled={!!busy}>{busy === 'read' ? '读取中…' : '重新读取'}</button>}
-          </div>
-        )}
-        {!st.signedIn && (
-          <div className="ep-actions" style={{ marginTop: 10 }}>
-            <button type="button" className="ep-btn ep-btn-primary" onClick={() => nav('/account', { state: { from: '/sync' } })}>去登录</button>
-          </div>
-        )}
-      </section>
+          {history.read && <Button variant="tinted" onClick={read} disabled={!!busy}>{busy === 'read' ? '读取中…' : '重新读取'}</Button>}
+        </div>
+      )}
+      {!st.signedIn && (
+        <Button variant="primary" onClick={() => nav('/account', { state: { from: '/sync' } })} style={{ marginBottom: 22 }}>去登录</Button>
+      )}
 
       {/* 数据管理：备份、导入、回收站与冲突各一个入口，不在别的页面重复。 */}
-      <section className="ep-card" aria-label="数据管理">
-        <h2 className="ep-card-title">数据管理</h2>
-        <ul className="ep-list-reset">
-          {row('备份与恢复', null, () => nav('/backup', { state: { from: '/sync' } }))}
-          {row('导入旧版数据', null, () => nav('/migrate', { state: { from: '/sync' } }))}
-          {row('回收站与冲突记录', total ? `${total} 条待处理` : '没有待处理', () => nav('/recover', { state: { from: '/sync' } }))}
-        </ul>
-      </section>
+      <Section title="数据管理">
+        <Row icon="folder" iconTint="var(--blue)" title="备份与恢复" accessory="chevron" onClick={() => nav('/backup', { state: { from: '/sync' } })} />
+        <Row icon="download" iconTint="var(--teal)" title="导入旧版数据" accessory="chevron" onClick={() => nav('/migrate', { state: { from: '/sync' } })} />
+        <Row icon="trash" iconTint="var(--orange)" title="回收站与冲突记录" value={total ? `${total} 条待处理` : '没有待处理'} accessory="chevron"
+          onClick={() => nav('/recover', { state: { from: '/sync' } })} />
+      </Section>
     </div>
   )
 }
