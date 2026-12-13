@@ -149,3 +149,17 @@ describe('统一账户的门面', () => {
     expect(r.imported.reason).toBe('import-failed')
   })
 })
+
+describe('统一账户的身份切换信号', () => {
+  it('登录与退出都会先发出信号，其它标签页据此重新加载', async () => {
+    const { account, storage } = make({ rows: [profileRow('p1', 1)] })
+    expect(storage.getItem('easy_account_doc_epoch_v1')).toBe(null)
+    await account.login('13800138000', 'secret123')
+    const afterLogin = storage.getItem('easy_account_doc_epoch_v1')
+    expect(afterLogin).toBeTruthy()
+    await account.logout()
+    const afterLogout = storage.getItem('easy_account_doc_epoch_v1')
+    expect(afterLogout).toBeTruthy()
+    expect(afterLogout).not.toBe(afterLogin)
+  })
+})
