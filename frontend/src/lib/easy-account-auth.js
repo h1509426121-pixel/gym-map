@@ -177,8 +177,12 @@ export function createAccountClient({ url = SUPABASE_URL, key = SUPABASE_PUBLISH
   /** 账户身份（服务端 easy_v2_me）。返回 { user_id, legacy_profile_id, display_name }。 */
   async function me() {
     const token = await accessToken()
+    const owner = readSession()?.user?.id
     const who = await raw('/auth/v1/user', { token })
-    const account = await rpc('easy_v2_me')
+    if (!owner || who?.id !== owner || readSession()?.user?.id !== owner) throw fail('SESSION_CHANGED', 401)
+    // This is already the verified token; routing through rpc() repeats /auth/v1/user.
+    const account = await raw('/rest/v1/rpc/easy_v2_me', { method: 'POST', token, body: {} })
+    if (readSession()?.user?.id !== owner) throw fail('SESSION_CHANGED', 401)
     if (!isMap(account) || String(account.user_id) !== String(who.id)) throw new Error('账户未激活或已停用')
     return {
       user_id: String(account.user_id),

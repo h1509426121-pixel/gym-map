@@ -12,6 +12,8 @@ import Icon from '../components/Icon.jsx'
 import { exOr } from '../lib/exercises.js'
 import { exerciseNameClass, exerciseNameFor } from '../lib/i18n.js'
 import { workoutDetailSheet, exerciseHistorySheet } from '../sheets.jsx'
+import { findLegacyTraining, legacyCounts, legacyHasRecords } from '../lib/easy-legacy-device.js'
+import { useEasyAccountStatus } from '../lib/easy-account-status.js'
 
 // 数据 — Easy Pro 三个一级入口之一。
 //
@@ -68,6 +70,12 @@ export default function EasyData() {
   const recent = useMemo(() => recentWorkouts(S, 3), [S])
   const total = (S.workouts || []).length
   const byId = useMemo(() => new Map((S.workouts || []).map(w => [w.id, w])), [S.workouts])
+  // 这台设备上旧版（升级前的界面）留下的记录：只读地找一次，页面只提示、不自动导入。
+  const { account, owner } = useEasyAccountStatus()
+  const legacy = useMemo(() => findLegacyTraining(undefined, {
+    owner, profileId: account?.legacy_profile_id, pending: !!owner && account?.user_id !== owner,
+  }).filter(item => legacyHasRecords(item.data)), [account, owner])
+  const legacySets = legacy.reduce((n, item) => n + (legacyCounts(item.data)?.sets || 0), 0)
 
   // 最近睡眠与恢复：只摆真的有的读数；一项都没有就只留一句话。
   const tiles = [
@@ -97,6 +105,13 @@ export default function EasyData() {
         <section className="ep-card" aria-label="还没有记录">
           <p className="ep-lead" style={{ marginTop: 0 }}>还没有训练、体重或睡眠记录</p>
           <p className="ep-note" style={{ marginTop: 0 }}>开始第一次训练后，这里会出现你的训练、身体数据与历史。</p>
+          {/* 升级到新版后「以前的数据看不到」最常见的原因：旧版记录还在这台设备上（旧版用另一套存储键），新版默认不读。 */}
+          {legacySets > 0 && (
+            <p className="ep-note" role="status">
+              这台设备上有更早版本留下的记录（{legacySets} 组训练），新版默认不显示。
+              <button type="button" className="ep-link" onClick={() => nav('/migrate')}>导入更早版本的数据</button>
+            </p>
+          )}
           <div className="ep-actions" style={{ marginTop: 10 }}>
             <button type="button" className="ep-btn ep-btn-primary" onClick={() => nav('/training')}>去训练</button>
           </div>
