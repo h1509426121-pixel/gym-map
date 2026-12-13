@@ -36,10 +36,12 @@
 4. **主人一侧并入后的呈现**
    - 现在别人代记的记录会并成一次名为「双人训练」的训练（`mergePartnerRecords`），每组带 `pid`（记录 id）与 `by`（代记人）。
    - 待产品确认：主人自己同一天也练了同名动作时，是保留两条独立训练，还是合并成一条（当前是两条，互不覆盖）。
-5. **按数字账号直接邀请**
-   - 现状：复用已部署的邀请码流程（`easy_v2_partner_invite` / `easy_v2_partner_accept`），邀请码在两个账户之间传递。
-   - 若产品坚持「输入对方数字账号直接邀请」，需要新的服务端接口（账号 → user_id 的解析在 Edge Function 的 HMAC 映射里），
-     属 staged 变更，不要在客户端绕过去。
+5. **按数字账号直接邀请**（已写成 staged 契约，**未部署**）
+   - 契约：`scripts/sql/easy_v2_partner_link.sql`（按账号邀请 + 一次解除绑定），客户端 `lib/easy-partner.js`、`store/useDuo.js`、
+     账户页界面都已接上；隔离演练三份契约共 103 项全过。
+   - 账号 → 登录邮箱由已部署的 `easy-phone-auth` 解析（HMAC 映射），服务端按邮箱找对方，不把邮箱返回给任何人；
+     对方确认后写入与已部署 accept 完全相同的一行授权。
+   - 剩下的是所有者评审、备份、执行，以及真实账户下的页面验收（见 `docs/EASY_PRO_TASKS.md` §7 第 9 条）。
 6. **`src/App.workout-tabbar.test.jsx` 收尾时的环境性错误**（2026-12-13 全量单测里出现，与第二十九刀的改动无关：把改动 stash 掉、去掉根目录依赖后同样出现）
    - 现象：3 个用例全部通过，但用例结束后 React 才报「A suspended resource finished loading inside a test, but the event was not wrapped in act(...)」，
      vitest 在关闭 worker 时正好有一条控制台消息没发完，于是整次运行以 `EnvironmentTeardownError` 退出（退出码 1）。
