@@ -305,3 +305,70 @@
 /* 双人训练条固定在窗口顶部（components/EasyDuoBar.jsx）：页面内容整体让出它的高度，训练页顶部的
    「结束」等按钮才不会被盖住。高度由组件实测后写进 --ep-duo-offset。 */
 :root.ep-duo-on #app { padding-top: calc(var(--sat) + var(--conn) + 8px + var(--ep-duo-offset, 0px)); }
+
+/* Lead sections share one quiet accent. The muscle graphic and training numbers carry the page. */
+.ep-recovery,
+.ep-training,
+.ep-data {
+  --ep-ink: #172437;
+  --ep-ink-2: #53647a;
+  --ep-bg: #f2f5f9;
+  --ep-accent: #075bcc;
+  --ep-sep: #dbe4ef;
+  --ep-lead-bg: #e9f2ff;
+}
+[data-theme='dark'] :is(.ep-recovery, .ep-training, .ep-data) {
+  --ep-ink: #edf3fc;
+  --ep-ink-2: #a8b9d1;
+  --ep-bg: #111925;
+  --ep-accent: #80b6ff;
+  --ep-sep: #334156;
+  --ep-lead-bg: #1c2c44;
+}
+:is(.ep-recovery, .ep-training, .ep-data) .ep-page-head { margin-block: 6px 18px; }
+:is(.ep-recovery, .ep-training, .ep-data) .ep-page-title {
+  font-size: 32px;
+  line-height: 1.12;
+  letter-spacing: -.035em;
+}
+:is(.ep-recovery, .ep-training, .ep-data) .ep-page-summary { font-size: 14px; }
+:is(.ep-recovery, .ep-training, .ep-data) .ep-head-actions { max-width: 45%; }
+.ep-training .ep-profile-btn { min-width: 0; padding-inline: 6px; }
+
+.ep-feature, .ep-recovery-advice {
+  background: var(--ep-lead-bg);
+  border-color: var(--ep-sep);
+}
+[data-theme='dark'] :is(.ep-recovery, .ep-training, .ep-data) .ep-btn-primary { color: #11243f; }
+.ep-recovery-advice { border-radius: 12px; padding: 12px 14px; }
+.ep-recovery-advice .ep-card-title { margin-bottom: 4px; font-size: 14px; }
+.ep-recovery-advice .ep-lead { margin-bottom: 0; line-height: 1.55; }
+.ep-recovery-figure { padding-block: 14px 0; }
+.ep-recovery-orientation {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  text-align: center;
+  color: var(--ep-ink-2);
+  font-size: 12px;
+  padding-block: 6px 0;
+}
+.ep-period { color: var(--ep-ink-2); font-size: 13px; white-space: nowrap; }
+.ep-data-overview .ep-tile { background: var(--ep-card); }
+.ep-data-overview .ep-tile strong { font-variant-numeric: tabular-nums; }
+.ep-data-overview .ep-btn { margin-top: 8px; }
+.ep-data-overview .ep-row-sub { max-width: 28ch; }
+
+.ep-settings-root .sp-root-title {
+  font-size: 32px;
+  letter-spacing: -.035em;
+  margin-block: 4px 16px;
+}
+.ep-settings-root .sp-search { margin-bottom: 18px; }
+.ep-settings-root .sp-acct {
+  background: color-mix(in srgb, var(--acc) 9%, transparent);
+}
+.ep-settings-root .sect-t {
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0;
+}

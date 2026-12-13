@@ -113,59 +113,17 @@ export default function EasyData() {
         <EasySettingsLink />
       </header>
 
-      <section className="ep-card" aria-label="我的数据">
-        <h2 className="ep-card-title">我的数据</h2>
-        <p className="ep-note" style={{ marginTop: -6 }}>{account.signedIn ? `已登录${account.account?.display_name ? ' · ' + account.account.display_name : ''}` : '本机模式（没有登录账户）'}</p>
-        {owned ? (
-          <p className="ep-lead">
-            这台设备上有 {status.sets} 组训练记录 · 共 {status.sessions} 次训练 · {status.exercises} 个动作
-            {status.lastDate ? ` · 最近训练 ${cnDate(status.lastDate)}` : ''}
-          </p>
-        ) : (
-          <p className="ep-lead">这台设备上还没有训练记录。记录第一条训练，或把旧版备份导入进来。</p>
-        )}
-        <ul className="ep-list-reset">
-          <li>
-            <button type="button" className="ep-row" onClick={() => nav('/account')}>
-              <span className="ep-row-label ep-stack">
-                <span>
-                  账户与云同步
-                  {syncLine.tone ? <span className="ep-badge" data-tone={syncLine.tone}>{syncLine.tone === 'done' ? '已同步' : '需注意'}</span> : null}
-                </span>
-                <span className="ep-row-sub">{syncLine.text}</span>
-              </span>
-              <span className="ep-row-value">{account.signedIn ? '管理' : '登录 / 注册'}</span>
-            </button>
-          </li>
-          <li>
-            <button type="button" className="ep-row" onClick={() => nav('/recover')}>
-              <span className="ep-row-label">回收站与冲突版本</span>
-              <span className="ep-row-value">{pending ? `${pending} 条待处理` : '暂无'}</span>
-            </button>
-          </li>
-          <li>
-            <button type="button" className="ep-row" onClick={() => nav('/migrate')}>
-              <span className="ep-row-label">导入旧版数据</span>
-              <span className="ep-row-value">备份文件</span>
-            </button>
-          </li>
-        </ul>
-        {!owned && (
-          <div className="ep-actions">
-            <button type="button" className="ep-btn ep-btn-primary" onClick={() => nav('/training')}>去训练</button>
-            <button type="button" className="ep-btn" onClick={() => nav('/migrate')}>导入旧版数据</button>
-          </div>
-        )}
-      </section>
-
-      <section className="ep-card" aria-label="近 30 天">
-        <h2 className="ep-card-title">近 30 天</h2>
-        <div className="ep-tiles">
+      <section className="ep-card ep-feature ep-data-overview" aria-label="近 30 天">
+        <div className="ep-card-head">
+          <h2 className="ep-card-title">训练概览</h2>
+          <span className="ep-period">近 30 天</span>
+        </div>
+        {month.sessions > 0 && <div className="ep-tiles">
           <div className="ep-tile"><strong>{month.days}</strong><span>训练天数</span></div>
           <div className="ep-tile"><strong>{month.sets}</strong><span>完成组数</span></div>
           <div className="ep-tile"><strong>{month.minutes ? hm(month.minutes) : '–'}</strong><span>训练时长</span></div>
           <div className="ep-tile"><strong>{month.perWeek}</strong><span>平均每周次数</span></div>
-        </div>
+        </div>}
         <p className="ep-note">
           {month.sessions
             ? `${month.sessions} 次训练 · ${month.exercises} 个动作 · 容量 ${num(month.volume)} ${unit} · 本周 ${overview.weekSessions} 次`
@@ -187,8 +145,11 @@ export default function EasyData() {
             </div>
           </li>
         </ul>
-        <p className="ep-note">组数是所有已完成的组（含热身）；容量只统计已完成的正式组。计划次数按排了计划的天数算，有轮换队列时按队列的课次算。</p>
+        {month.sessions > 0 && <p className="ep-note">组数含热身，训练容量按正式组计算。</p>}
+        {!owned && <button type="button" className="ep-btn ep-btn-primary" onClick={() => nav('/training')}>去训练</button>}
       </section>
+
+      <EasyWeeklyReport S={S} today={today} unit={unit} />
 
       <section className="ep-card" aria-label="年度活动">
         <h2 className="ep-card-title">年度活动</h2>
@@ -356,7 +317,6 @@ export default function EasyData() {
       </section>
 
       {/* 每周训练总结：按真实记录算，和上一周期比；放在「最近进步」后面，属于同一组内容。 */}
-      <EasyWeeklyReport S={S} today={today} unit={unit} />
 
       <section className="ep-card" aria-label="今日状态">
         <h2 className="ep-card-title">今日状态</h2>
@@ -462,6 +422,37 @@ export default function EasyData() {
           </li>
         </ul>
       </section>
+      <section className="ep-card" aria-label="我的数据">
+        <h2 className="ep-card-title">我的数据</h2>
+        <p className="ep-note" style={{ marginTop: -6 }}>{account.signedIn ? `已登录${account.account?.display_name ? ' · ' + account.account.display_name : ''}` : '本机模式（没有登录账户）'}</p>
+        <ul className="ep-list-reset">
+          <li>
+            <button type="button" className="ep-row" onClick={() => nav('/account')}>
+              <span className="ep-row-label ep-stack">
+                <span>
+                  账户与云同步
+                  {syncLine.tone ? <span className="ep-badge" data-tone={syncLine.tone}>{syncLine.tone === 'done' ? '已同步' : '需注意'}</span> : null}
+                </span>
+                <span className="ep-row-sub">{syncLine.text}</span>
+              </span>
+              <span className="ep-row-value">{account.signedIn ? '管理' : '登录 / 注册'}</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" className="ep-row" onClick={() => nav('/recover')}>
+              <span className="ep-row-label">回收站与冲突版本</span>
+              <span className="ep-row-value">{pending ? `${pending} 条待处理` : '暂无'}</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" className="ep-row" onClick={() => nav('/migrate')}>
+              <span className="ep-row-label">导入旧版数据</span>
+              <span className="ep-row-value">备份文件</span>
+            </button>
+          </li>
+        </ul>
+      </section>
+
     </div>
   )
 }

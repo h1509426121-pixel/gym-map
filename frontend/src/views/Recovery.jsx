@@ -78,7 +78,7 @@ export default function Recovery() {
 
   const summary = rest || recovering
     ? [rest ? `${rest} 个需要休息` : '', recovering ? `${recovering} 个恢复中` : ''].filter(Boolean).join(' · ')
-    : known ? '肌群状态平稳' : '暂无近期训练，恢复状态会在记录后出现'
+    : known ? '肌群状态平稳' : '近期训练与体感反馈'
 
   const current = states[selected] || states.chest
   const hours = hoursToReady(current)
@@ -101,8 +101,14 @@ export default function Recovery() {
       </header>
 
       <section className="ep-card ep-recovery-map" aria-label="人体肌群恢复图">
-        <EasyBodyMap body={body} states={states} selected={selected} onSelect={setSelected} />
-        <p className="ep-lead">{advice}</p>
+        <div className="ep-recovery-advice">
+          <h2 className="ep-card-title">今日建议</h2>
+          <p className="ep-lead">{advice}</p>
+        </div>
+        <div className="ep-recovery-figure">
+          <EasyBodyMap body={body} states={states} selected={selected} onSelect={setSelected} />
+          <div className="ep-recovery-orientation" aria-hidden="true"><span>正面</span><span>背面</span></div>
+        </div>
         <p className="ep-note">
           {shortSleep && '今天记录的睡眠不足 6 小时，建议降低强度或休息。'}
           恢复时间仅为训练模型估算，请以实际感受为准。

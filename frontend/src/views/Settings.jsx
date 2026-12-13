@@ -1479,7 +1479,7 @@ function SettingsRoot({ ctx, preview, open, user, sync, home, go, entryKey }) {
   // it the admin dashboard has no Coach card to land on.
   const config = useStore(s => s.config)
   const adminCoach = !MOBILE && !DEMO && !!user?.admin && coachAvailable(config, user) && (!ctx.mod || ctx.mod('coach'))
-  return <div className="narrow">
+  return <div className={easy ? "narrow ep-settings-root" : "narrow"}>
     <div className="sp-nav">
       <button className="sp-back" data-back="/recovery" onClick={home} aria-label={t('Back')}><Icon name="chevronLeft" /><span>{t('Back')}</span></button>
     </div>

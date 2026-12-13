@@ -26,10 +26,8 @@ import MiniBodyMap from '../components/MiniBodyMap.jsx'
 // 开始训练一律走 openGym 自己的开始路径（startOrPreview / startFlow），所以这里的按钮与上游
 // 「开始」按钮走同一套预览、遗留动作与训练记录写入逻辑，不会出现第二套训练状态。
 
-const CN_DAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 const dateOf = iso => new Date(iso + 'T12:00:00')
 const cnDate = iso => `${dateOf(iso).getMonth() + 1}月${dateOf(iso).getDate()}日`
-const cnWeekday = iso => CN_DAYS[dateOf(iso).getDay()]
 
 /** 一条动作的组数与重量说明，和训练预览用的是同一套读法。 */
 function setsLine(entry, speedUnit) {
@@ -69,7 +67,7 @@ export default function EasyTraining() {
       <header className="ep-page-head ep-page-head-row">
         <div>
           <h1 className="ep-page-title">训练</h1>
-          <p className="ep-page-summary">{cnDate(today)} · {cnWeekday(today)} · {summary}</p>
+          <p className="ep-page-summary">{cnDate(today)} · {summary}</p>
         </div>
         <div className="ep-head-actions">
           {!account.signedIn && (
@@ -90,53 +88,49 @@ export default function EasyTraining() {
         </section>
       )}
 
-      <section className="ep-card" aria-label="今日训练">
+      {sessions.length > 0 && <section className="ep-card" aria-label="今日训练">
         <h2 className="ep-card-title">今日训练</h2>
-        {sessions.length ? (
-          <ul className="ep-list-reset">
-            {sessions.map(s => {
-              const name = deriveSessionName(s.routines.map(r => r.name)) || '训练'
-              const count = s.routines.reduce((n, r) => n + (r.ex || []).length, 0)
-              return (
-                <li key={s.ids.join('+')}>
-                  <div className="ep-row ep-row-static">
-                    <span className="ep-row-label ep-stack">
-                      {name}
-                      <span className="ep-row-sub">{count} 个动作</span>
-                    </span>
-                    <span className="ep-row-value">
-                      {s.done ? <span className="ep-badge" data-tone="done">已完成</span> : <span className="ep-badge">待完成</span>}
-                    </span>
-                  </div>
-                  <div className="ep-row-actions">
-                    {s.done
-                      ? <button type="button" className="ep-btn" onClick={() => workoutDetailSheet(s.done)}>查看记录</button>
-                      : <button type="button" className="ep-btn ep-btn-primary" onClick={() => startOrPreview(s.ids)}>开始训练</button>}
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
-        ) : (
-          <p className="ep-note">今天没有安排训练。可以选择任意计划或动作开始，记录同样会保存。</p>
-        )}
-      </section>
+        <ul className="ep-list-reset">
+          {[...pending, ...sessions.filter(s => s.done)].map(s => {
+            const name = deriveSessionName(s.routines.map(r => r.name)) || '训练'
+            const count = s.routines.reduce((n, r) => n + (r.ex || []).length, 0)
+            return (
+              <li key={s.ids.join('+')}>
+                <div className="ep-row ep-row-static">
+                  <span className="ep-row-label ep-stack">
+                    {name}
+                    <span className="ep-row-sub">{count} 个动作</span>
+                  </span>
+                  <span className="ep-row-value">
+                    {s.done ? <span className="ep-badge" data-tone="done">已完成</span> : <span className="ep-badge">待完成</span>}
+                  </span>
+                </div>
+                <div className="ep-row-actions">
+                  {s.done
+                    ? <button type="button" className="ep-btn" onClick={() => workoutDetailSheet(s.done)}>查看记录</button>
+                    : <button type="button" className="ep-btn ep-btn-primary" onClick={() => startOrPreview(s.ids)}>开始训练</button>}
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      </section>}
 
-      <section className="ep-card" aria-label="开始训练">
+      <section className={'ep-card' + (!running && !pending.length ? ' ep-feature' : '')} aria-label="开始训练">
         <h2 className="ep-card-title">开始训练</h2>
         <div className="ep-actions">
           {/* 今日待完成的训练上面已经各有一个「开始训练」；这里不再重复同一个入口。 */}
-          <button type="button" className="ep-btn" onClick={() => startPickerSheet()}>选择计划或动作</button>
-          <button type="button" className="ep-btn" onClick={() => startFlow([])}>自由训练（边练边选）</button>
+          <button type="button" className={'ep-btn' + (!running && !pending.length ? ' ep-btn-primary' : '')} onClick={() => startPickerSheet()}>选择计划或动作</button>
+          <button type="button" className="ep-btn" onClick={() => startFlow([])}>自由训练</button>
         </div>
-        <p className="ep-note">训练结束后记录会保存到本机，并出现在「数据」的训练历史里。</p>
+        <p className="ep-note">保存后可在「数据」查看训练历史。</p>
       </section>
 
       {!hasRoutines && (
         <section className="ep-card" aria-label="训练计划">
           <h2 className="ep-card-title">还没有训练计划</h2>
           <div className="ep-actions">
-            <button type="button" className="ep-btn ep-btn-primary" onClick={() => starterPlanSheet()}>载入入门计划</button>
+            <button type="button" className="ep-btn" onClick={() => starterPlanSheet()}>载入入门计划</button>
             <button type="button" className="ep-btn" onClick={() => nav('/plan')}>自己建立计划</button>
           </div>
           <p className="ep-note">入门计划载入后就是普通计划，可以随时修改；已有的训练记录不会受影响。</p>
