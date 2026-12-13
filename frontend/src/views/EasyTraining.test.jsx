@@ -69,14 +69,22 @@ it('训练首页：日期、标题、地图与设置入口、今日/周计划切
   expect(row.querySelector('.ep-today-suggest').textContent).toMatch(/^3 组 · /)
   expect(row.querySelector('.ep-today-sets').textContent).toBe('1/3')
   expect(container.querySelector('.ep-set-input')).toBeNull()
-  // 有进行中的训练才出现「继续训练」
+  // 今日完成组数与总组数 + 横向进度条；训练标题写在标题下面
+  const progress = container.querySelector('.ep-today-progress')
+  expect(progress.querySelector('.ep-today-count strong').textContent).toBe('1')
+  expect(progress.querySelector('.ep-today-count').textContent).toContain('/ 3 组')
+  expect(progress.querySelector('.ep-progress').getAttribute('aria-valuenow')).toBe('1')
+  expect(container.querySelector('.ep-page-summary').textContent).toBe('推胸')
+  // 有进行中的训练才出现「继续训练」；保存也在这一页，不用先跳进完整训练页
   expect(text()).toContain('继续训练')
+  expect(text()).toContain('结束并保存')
+  expect(text()).toContain('热身建议')
   act(() => root.unmount())
 })
 
 it('点动作打开记组面板：勾一组、改重量都写进同一份会话，首页的组数跟着变', () => {
   render()
-  click(container.querySelector('.ep-today-row'))
+  click(container.querySelector('.ep-today-main'))
   const panel = openPanel()
   const checks = panel.host.querySelectorAll('.ep-set-check')
   expect(checks).toHaveLength(3)
@@ -124,7 +132,7 @@ it('还没有会话时点动作：直接开始今天这堂并留在本页，再�
   useStore.setState({ S: state({ active: null, week: { [weekday]: ['r1'] } }) })
   render()
   expect(useStore.getState().S.active).toBeNull()
-  click(container.querySelector('.ep-today-row'))
+  click(container.querySelector('.ep-today-main'))
   expect(useStore.getState().S.active).toBeTruthy()
   const panel = openPanel()
   expect(panel.host.querySelectorAll('.ep-set-check').length).toBeGreaterThan(0)
