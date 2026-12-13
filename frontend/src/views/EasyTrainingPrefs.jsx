@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom'
+import EasySubHead from '../components/EasySubHead.jsx'
 import { useStore } from '../store/useStore.js'
 import { MOBILE } from '../lib/mobile.js'
 import { DEMO } from '../lib/demo.js'
@@ -34,10 +35,7 @@ export default function EasyTrainingPrefs() {
 
   return (
     <div className="ep-page ep-training-prefs">
-      <header className="ep-page-head">
-        <button type="button" className="ep-back" onClick={() => nav('/settings')}>‹ 设置</button>
-        <h1 className="ep-page-title">训练偏好</h1>
-      </header>
+      <EasySubHead title="训练偏好" backLabel="设置" backTo="/settings" />
 
       <ul className="ep-list-reset">
         {rows.map(r => (

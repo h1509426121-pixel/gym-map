@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import EasySubHead from '../components/EasySubHead.jsx'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { confirmSheet } from '../sheets.jsx'
@@ -110,11 +111,7 @@ export default function EasyHealth() {
 
   return (
     <div className="ep-page ep-health">
-      <header className="ep-page-head">
-        <button type="button" className="ep-back" onClick={() => backLabel ? nav(-1) : nav('/data')}>‹ {backLabel || '数据'}</button>
-        <h1 className="ep-page-title">健康记录</h1>
-        <p className="ep-page-summary">{line ? line : `${iso === today ? '今天' : cnDate(iso)}还没有记录`}</p>
-      </header>
+      <EasySubHead title="健康记录" backLabel={backLabel || '数据'} backTo={backLabel ? undefined : '/data'} onBack={backLabel ? () => nav(-1) : undefined} summary={line ? line : `${iso === today ? '今天' : cnDate(iso)}还没有记录`} />
 
       <div className="ep-health-date">
         <button type="button" className="ep-btn" aria-label="前一天" onClick={() => setIso(shift(iso, -1))}>‹</button>

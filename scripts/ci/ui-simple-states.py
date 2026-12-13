@@ -119,7 +119,7 @@ def main():
             page.goto(f"{url}#/training")
             expect(page.get_by_role("heading", name="训练", exact=True).first).to_be_visible()
             body = page.locator(".ep-training").inner_text()
-            record("1 没有计划、没有训练记录", "今日休息" in body and "添加动作" in body, body[:120])
+            record("1 没有计划、没有训练记录", "还没有训练计划" in body and "去安排训练" in body, body[:120])
             page.goto(f"{url}#/data")
             body = page.locator(".ep-data").inner_text()
             record("1 没有训练记录时数据页如实写 0 天 0 组、入口照常在",
@@ -327,7 +327,7 @@ def main():
                 page.wait_for_timeout(1500)
 
             login("13800000001")
-            a_text = page.locator(".ep-account .ep-page-summary").inner_text()
+            a_text = page.locator(".ep-account .ep-subhead-summary").inner_text()
             a_workouts = page.evaluate("JSON.parse(localStorage.getItem('gym_state_v1')).workouts.length")
             record("13 登录甲账户：看到的是甲的副本", "甲账户" in a_text and a_workouts == 1, f"{a_text[:40]} workouts={a_workouts}")
 
@@ -337,7 +337,7 @@ def main():
             record("13 退出后回到本机副本（不是甲的记录）", local_workouts == 0, f"workouts={local_workouts}")
 
             login("13800000002")
-            b_text = page.locator(".ep-account .ep-page-summary").inner_text()
+            b_text = page.locator(".ep-account .ep-subhead-summary").inner_text()
             b_workouts = page.evaluate("JSON.parse(localStorage.getItem('gym_state_v1')).workouts.length")
             record("13 再登录乙账户：看不到甲的训练记录", "乙账户" in b_text and b_workouts == 0, f"{b_text[:40]} workouts={b_workouts}")
             page.close()

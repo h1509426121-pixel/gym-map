@@ -1,15 +1,14 @@
 // @vitest-environment happy-dom
-// The × in the exercise search (Library and the exercise picker), beside the live result
-// count (search-count.test.jsx). It shows while there is text, one tap empties the search, and it
-// clears only the text: a body-part filter that also narrows the list keeps its count.
+// The × in the exercise search of the upstream picker (swap / replace flows), beside the live
+// result count (search-count.test.jsx). It shows while there is text, one tap empties the search,
+// and it clears only the text: a body-part filter that also narrows the list keeps its count.
+// Easy Pro's own 动作库 and 添加动作弹窗 use their own search field (views/Library.test.jsx).
 import React, { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRoot } from 'react-dom/client'
-import { MemoryRouter } from 'react-router-dom'
 import { DEF, useStore } from './store/useStore.js'
 import { useUI } from './store/useUI.js'
 import { exercisePicker } from './sheets.jsx'
-import Library from './views/Library.jsx'
 import { EXDB } from './lib/exercises.js'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
@@ -43,7 +42,6 @@ afterEach(() => { act(() => { mounted.splice(0).forEach(root => root.unmount()) 
 
 describe('exercise search clear button', () => {
   for (const [where, open] of [
-    ['Library', () => mount(<MemoryRouter><Library /></MemoryRouter>)],
     ['exercise picker', () => { exercisePicker(vi.fn()); return renderTopSheet() }],
   ]) {
     it(`${where}: shows with text, and one tap empties the search`, () => {

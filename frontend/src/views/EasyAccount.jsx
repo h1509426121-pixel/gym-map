@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import EasySubHead from '../components/EasySubHead.jsx'
 import { getEasyAccount } from '../lib/easy-account-singleton.js'
 import { historyStatus } from '../lib/easy-account-status.js'
 import { loginMessage } from '../lib/easy-account-auth.js'
@@ -120,13 +121,13 @@ export default function EasyAccount() {
   const syncState = syncStateLabel(st.sync, st.docSync)
   return (
     <div className="ep-page ep-account">
-      <header className="ep-page-head">
-        <button type="button" className="ep-back" onClick={() => backLabel ? nav(-1) : nav('/data')}>‹ {backLabel || '数据'}</button>
-        <h1 className="ep-page-title">账户</h1>
-        <p className="ep-page-summary">
-          {acc ? `已登录${acc.display_name ? ' · ' + acc.display_name : ''}。一个账户对应一个人。` : '当前是本机模式：数据只在这台设备上，不登录也能完整使用。'}
-        </p>
-      </header>
+      <EasySubHead
+        title="账户"
+        backLabel={backLabel || '数据'}
+        backTo={backLabel ? undefined : '/data'}
+        onBack={backLabel ? () => nav(-1) : undefined}
+        summary={acc ? `已登录${acc.display_name ? ' · ' + acc.display_name : ''}。一个账户对应一个人。` : '当前是本机模式：数据只在这台设备上，不登录也能完整使用。'}
+      />
 
       {msg && <p className={msg.tone === 'error' ? 'ep-error' : 'ep-note'} role="status" style={{ whiteSpace: 'pre-line' }}>{msg.text}</p>}
 

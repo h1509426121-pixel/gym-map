@@ -482,7 +482,7 @@ function EditRoutines({ list, update, sub, remove, folder }) {
     </div>)}</div>
 }
 
-function Routines({ S, update, nav }) {
+export function Routines({ S, update, nav }) {
   const [edit, setEdit] = useState(false)
   const [flash, setFlash] = useState(null)
   // Which folders are open on this device (lib/routine-folders.js), keyed by lower-case name.

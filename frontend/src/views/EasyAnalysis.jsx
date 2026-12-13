@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
+import EasySubHead from '../components/EasySubHead.jsx'
 import { useStore } from '../store/useStore.js'
 import { trainingOverview } from '../lib/easy-summary.js'
 import { yearActivity, strengthTrends, personalBests, muscleVolume, muscleBalance } from '../lib/easy-analytics.js'
@@ -79,13 +80,9 @@ export default function EasyAnalysis() {
 
   return (
     <div className="ep-page ep-analysis">
-      <header className="ep-page-head">
-        <button type="button" className="ep-back" onClick={() => nav('/data')}>‹ 数据</button>
-        <h1 className="ep-page-title">训练分析</h1>
-        <p className="ep-page-summary">{summary}</p>
-      </header>
+      <EasySubHead title="训练分析" backLabel="数据" backTo="/data" summary={summary} />
 
-      <section className="ep-card ep-data-overview" aria-label="训练概览">
+      <section className="ep-card ep-analysis-overview" aria-label="训练概览">
         <div className="ep-card-head">
           <h2 className="ep-card-title">训练概览</h2>
           <span className="ep-period">近 30 天</span>
@@ -95,7 +92,9 @@ export default function EasyAnalysis() {
             <div className="ep-tiles">
               <div className="ep-tile"><strong>{month.days}</strong><span>训练天数</span></div>
               <div className="ep-tile"><strong>{month.sets}</strong><span>完成组数</span></div>
-              <div className="ep-tile"><strong>{month.minutes ? hm(month.minutes) : '–'}</strong><span>训练时长</span></div>
+              <div className={'ep-tile' + (String(month.minutes ? hm(month.minutes) : '–').length > 5 ? ' ep-tile-long' : '')}>
+                <strong>{month.minutes ? hm(month.minutes) : '–'}</strong><span>训练时长</span>
+              </div>
               <div className="ep-tile"><strong>{month.perWeek}</strong><span>平均每周次数</span></div>
             </div>
             <p className="ep-note">
@@ -265,7 +264,7 @@ export default function EasyAnalysis() {
             <div className="ep-tiles">
               <div className="ep-tile"><strong>{acts.sessions}</strong><span>次数</span></div>
               <div className="ep-tile"><strong>{acts.days}</strong><span>天数</span></div>
-              <div className="ep-tile"><strong>{hm(acts.minutes)}</strong><span>总时长</span></div>
+              <div className={'ep-tile' + (hm(acts.minutes).length > 5 ? ' ep-tile-long' : '')}><strong>{hm(acts.minutes)}</strong><span>总时长</span></div>
             </div>
             <ul className="ep-list-reset">
               {acts.rows.map(r => (

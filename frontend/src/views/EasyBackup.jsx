@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import EasySubHead from '../components/EasySubHead.jsx'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { MOBILE, shareExport } from '../lib/mobile.js'
 import { todayISO } from '../lib/format.js'
 import { confirmBackupImport } from '../components/backup-restore.js'
 import { csvExportSheet } from '../components/CsvExportSheet.jsx'
-import { recoverableOf } from '../lib/easy-recover.js'
 import Icon from '../components/Icon.jsx'
 
 // 备份与恢复 —— 设置首页「备份与恢复」入口的二级页。
@@ -21,7 +21,6 @@ export default function EasyBackup() {
   const toast = useUI(s => s.toast)
   const fileRef = useRef(null)
   const [busy, setBusy] = useState(false)
-  const pending = recoverableOf(S)
 
   const exportJson = async () => {
     const json = JSON.stringify(useStore.getState().S, null, 2)
@@ -52,10 +51,7 @@ export default function EasyBackup() {
 
   return (
     <div className="ep-page ep-backup">
-      <header className="ep-page-head">
-        <button type="button" className="ep-back" onClick={() => nav('/settings')}>‹ 设置</button>
-        <h1 className="ep-page-title">备份与恢复</h1>
-      </header>
+      <EasySubHead title="备份与恢复" backLabel="数据与同步" backTo="/sync" />
 
       <section className="ep-card" aria-label="导出">
         <h2 className="ep-card-title">导出</h2>
@@ -85,24 +81,12 @@ export default function EasyBackup() {
               <span className="ep-chevron" aria-hidden="true"><Icon name="chevronRight" /></span>
             </button>
           </li>
-          <li>
-            <button type="button" className="ep-row" onClick={() => nav('/migrate', { state: { from: '/backup' } })}>
-              <span className="ep-row-label">导入旧版数据</span>
-              <span className="ep-chevron" aria-hidden="true"><Icon name="chevronRight" /></span>
-            </button>
-          </li>
         </ul>
         <p className="ep-note">导入前会先问清楚是替换还是合并，不会悄悄覆盖这台设备上多出来的记录。</p>
       </section>
 
+      {/* 回收站、冲突与旧版导入都在「数据与同步」的数据管理里，这里不重复入口。 */}
       <ul className="ep-list-reset">
-        <li>
-          <button type="button" className="ep-row" onClick={() => nav('/recover', { state: { from: '/backup' } })}>
-            <span className="ep-row-label">回收站与冲突记录</span>
-            <span className="ep-row-value">{pending.trash.length + pending.conflicts.length ? `${pending.trash.length + pending.conflicts.length} 条待处理` : '没有待处理'}</span>
-            <span className="ep-chevron" aria-hidden="true"><Icon name="chevronRight" /></span>
-          </button>
-        </li>
         <li>
           <button type="button" className="ep-row" onClick={() => nav('/settings/data')}>
             <span className="ep-row-label">全部备份与清理选项</span>

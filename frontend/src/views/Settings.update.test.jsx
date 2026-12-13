@@ -203,8 +203,13 @@ describe('Settings → About: Easy Pro version, licence and source', () => {
       expect(notice).toBe(`https://github.com/h1509426121-pixel/gym-map/blob/${id}/NOTICE.md`)
       expect(link('openGym')).toBe('https://github.com/DuarteSantos8/openGym')
       expect(host.textContent).toContain('AGPL-3.0-or-later')
-      // The build id is in 版本详情, not on the licence rows.
-      expect(row('构建号').textContent).toContain(id)
+      // 构建号在「版本详情」里，默认只显示短编号（产品指令 §17），点一下复制完整编号。
+      expect(row('构建号').textContent).toContain(id.slice(0, 7))
+      expect(row('构建号').textContent).not.toContain(id)
+      const clip = navigator.clipboard
+      const writeText = clip ? vi.spyOn(clip, 'writeText').mockResolvedValue() : null
+      act(() => { row('构建号').click() })
+      if (writeText) { expect(writeText).toHaveBeenCalledWith(id); writeText.mockRestore() }
     } finally { open.mockRestore() }
   })
 

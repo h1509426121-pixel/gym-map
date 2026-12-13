@@ -9,19 +9,16 @@ import { syncStateLabel } from '../lib/easy-account-sync.js'
 import { mapsOf } from '../lib/easy-gymmap.js'
 import { xiaomiSummary } from '../lib/easy-xiaomi.js'
 
-// Easy Pro 的设置首页：一张个人资料卡加四组入口，不摆别的。
+// Easy Pro 的设置首页：一张个人资料卡加三组入口，不摆别的（产品指令 §4）。
 //
-//   个人资料卡  Easy Pro 账户（登录状态写在名字下面；点进去就是账户页）
-//   训练      训练场馆、训练偏好
-//   数据与设备 设备与健康、数据与同步、备份与恢复
-//   使用体验  外观、交互反馈
-//   其他      关于与更新、隐私与安全
+//   个人资料卡  Easy Pro 账户（登录状态写在名字下面；点进去就是账户页，搭子也在里面）
+//   训练        训练场馆、训练偏好、计时提醒
+//   数据与设备  设备与健康、数据与同步
+//   其他        外观、隐私与安全、关于
 //
-// 设备读数明细在「设备与健康」，同步状态与冲突在「数据与同步」，导入导出与回收站在「备份与恢复」，
-// 健身搭子在「Easy Pro 账户」，详细训练参数在「训练偏好」，版本、许可证、源码与声明在「关于与更新」。
-// 这里没有搜索框：首页只有这十行，每一行都能点进去。
-// 账户只有这张卡一个入口：卡片和「Easy Pro 账户」那一行原来都通向 /account，是同一个操作的
-// 两个入口，现在只留卡（它带着头像、名字与登录状态）。
+// 每个功能只有一个主要管理位置：设备读数明细在「设备与健康」，同步状态、备份、导入、回收站与冲突
+// 都在「数据与同步」，详细训练参数在「训练偏好」，版本、许可证、源码与声明在「关于」。
+// 账户只有资料卡这一个入口（主线 3.16.21 去掉了与它重复的「Easy Pro 账户」行）。
 
 export default function EasySettingsRoot({ open, home }) {
   const nav = useNavigate()
@@ -54,25 +51,32 @@ export default function EasySettingsRoot({ open, home }) {
         </button>
       </Section>
 
+// Easy Pro 的设置首页：一张个人资料卡加三组入口，不摆别的（产品指令 §4）。
+//
+//   个人资料卡  Easy Pro 账户（登录状态写在名字下面；点进去就是账户页，搭子也在里面）
+//   训练        训练场馆、训练偏好、计时提醒
+//   数据与设备  设备与健康、数据与同步
+//   其他        外观、隐私与安全、关于
+//
+// 每个功能只有一个主要管理位置：设备读数明细在「设备与健康」，同步状态、备份、导入、回收站与冲突
+// 都在「数据与同步」，详细训练参数在「训练偏好」，版本、许可证、源码与声明在「关于」。
+// 账户只有资料卡这一个入口（主线 3.16.21 去掉了与它重复的「Easy Pro 账户」行）。
       <Section title="训练">
         <Row icon="mapPin" iconTint="var(--green)" title="训练场馆" value={venue ? `${venue} · 地图` : '还没有地图'} accessory="chevron" onClick={() => to('/gym-map')} />
         <Row icon="slider" iconTint="var(--indigo)" title="训练偏好" accessory="chevron" onClick={() => to('/training-prefs')} />
+        <Row icon="bell" iconTint="var(--red)" title="计时提醒" accessory="chevron" onClick={() => open('alerts')} />
       </Section>
 
       <Section title="数据与设备">
         <Row icon="heart" iconTint="var(--red)" title="设备与健康" value={connected ? '已连接' : '未连接'} accessory="chevron" onClick={() => to('/xiaomi')} />
+        {/* 备份、导入、回收站与冲突都在「数据与同步」的数据管理里，这里不再重复入口。 */}
         <Row icon="reset" iconTint="var(--blue)" title="数据与同步" value={syncValue} accessory="chevron" onClick={() => to('/sync')} />
-        <Row icon="download" iconTint="var(--teal)" title="备份与恢复" accessory="chevron" onClick={() => to('/backup')} />
-      </Section>
-
-      <Section title="使用体验">
-        <Row icon="sun" iconTint="var(--orange)" title="外观" accessory="chevron" onClick={() => open('look')} />
-        <Row icon="bell" iconTint="var(--red)" title="交互反馈" accessory="chevron" onClick={() => open('alerts')} />
       </Section>
 
       <Section title="其他">
-        <Row icon="info" iconTint="var(--grey)" title="关于与更新" accessory="chevron" onClick={() => open('about')} />
+        <Row icon="sun" iconTint="var(--orange)" title="外观" accessory="chevron" onClick={() => open('look')} />
         <Row icon="shield" iconTint="var(--green)" title="隐私与安全" accessory="chevron" onClick={() => open('privacy')} />
+        <Row icon="info" iconTint="var(--grey)" title="关于" accessory="chevron" onClick={() => open('about')} />
       </Section>
     </div>
   )

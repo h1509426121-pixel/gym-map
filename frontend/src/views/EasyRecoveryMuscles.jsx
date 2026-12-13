@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom'
+import EasySubHead from '../components/EasySubHead.jsx'
 import { useStore } from '../store/useStore.js'
 import { useEasyRecovery } from '../lib/use-easy-recovery.js'
 import { EASY_STATE_LABEL } from '../lib/easy-muscles.js'
@@ -15,11 +16,7 @@ export default function EasyRecoveryMuscles() {
 
   return (
     <div className="ep-page ep-recovery-muscles">
-      <header className="ep-page-head">
-        <button type="button" className="ep-back" onClick={() => nav('/recovery')}>‹ 恢复</button>
-        <h1 className="ep-page-title">全部肌群</h1>
-        <p className="ep-page-summary">{rows.length} 个肌群 · 点一行看详情</p>
-      </header>
+      <EasySubHead title="全部肌群" backLabel="恢复" backTo="/recovery" summary={`${rows.length} 个肌群 · 点一行看详情`} />
 
       <ul className="ep-list-reset">
         {rows.map(row => (

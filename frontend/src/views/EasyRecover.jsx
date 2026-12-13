@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import EasySubHead from '../components/EasySubHead.jsx'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { confirmSheet } from '../sheets.jsx'
@@ -92,13 +93,13 @@ export default function EasyRecover() {
 
   return (
     <div className="ep-page ep-recover">
-      <header className="ep-page-head">
-        <button type="button" className="ep-back" onClick={() => backLabel ? nav(-1) : nav('/data')}>‹ {backLabel || '数据'}</button>
-        <h1 className="ep-page-title">回收站与冲突记录</h1>
-        <p className="ep-page-summary">
-          {total ? `${conflicts.length} 个冲突版本 · ${trash.length} 条已删除的记录` : '没有待处理的记录'}
-        </p>
-      </header>
+      <EasySubHead
+        title="回收站与冲突记录"
+        backLabel={backLabel || '数据'}
+        backTo={backLabel ? undefined : '/data'}
+        onBack={backLabel ? () => nav(-1) : undefined}
+        summary={total ? `${conflicts.length} 个冲突版本 · ${trash.length} 条已删除的记录` : '没有待处理的记录'}
+      />
 
       <section className="ep-card" aria-label="冲突版本">
         <h2 className="ep-card-title">冲突版本</h2>
