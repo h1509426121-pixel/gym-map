@@ -225,9 +225,6 @@
   paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round;
   vector-effect: non-scaling-stroke; user-select: none;
 }
-/* 选中器械后的轻量详情：名称一行，关联动作一行，动作指导与记录训练两个按钮。 */
-.ep-gymmap-detail { margin-top: var(--space-2); }
-.ep-gymmap-detail > .lrow { padding-inline: 0; }
 /* 多场馆时的切换。 */
 .ep-gymmap-venues { margin: 0 0 var(--space-3); }
 
