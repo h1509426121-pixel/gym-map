@@ -20,6 +20,8 @@ import { noteLocalDoc } from './easy-local-profiles.js'
 
 // 账户历史（现有账户表）的读取游标：登录时只拉上次之后的新记录，没有新记录就不重读整份。
 const itemsCursorKey = owner => `easy_account_items_cursor_v1:${owner}`
+const legacyCacheKey = owner => `easy_account_legacy_sets_v1:${owner}`
+const LEGACY_FRESH_MS = 5 * 60_000
 const SAVE_FAILED = 'SAVE_FAILED'
 // 启动恢复因网络失败后的重试间隔（联网事件会立刻重试，不等这个时间）。
 const RESTORE_RETRY_MS = 30000
@@ -61,6 +63,48 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
     if (!expected || account !== expected || activeOwner(storage) !== expected.user_id || client.localIdentity() !== expected.user_id) {
       throw Object.assign(new Error('账户已切换，已停止原账户的操作。'), { code: 'SESSION_CHANGED' })
     }
+  }
+  let legacyRequest = null
+  let legacyCache = null
+  function cachedLegacy(expected) {
+    if (!expected) return null
+    try {
+      assertOwner(expected)
+      const key = legacyCacheKey(expected.user_id)
+      const hit = legacyCache?.key === key ? legacyCache : JSON.parse(storage.getItem(key) || 'null')
+      return hit?.profileId === expected.legacy_profile_id && Array.isArray(hit.rows) && Number.isFinite(hit.at)
+        ? hit : null
+    } catch { return null }
+  }
+
+  function rememberLegacy(expected, pulled) {
+    assertOwner(expected)
+    const { backup } = buildLegacyBackup(pulled.rows)
+    const profileId = expected.legacy_profile_id ?? (backup.profiles.length === 1 ? backup.profiles[0].id : null)
+    if ((!profileId || !backup.profiles.some(profile => String(profile.id) === String(profileId))) &&
+        (backup.sets.length || backup.profiles.length)) return null
+    const names = new Map(backup.movements.map(move => [move.id, move.name]))
+    const rows = backup.sets.filter(set => String(set.profileId) === String(profileId)).map(set => ({
+      id: set.id,
+      day: set.day,
+      movementId: set.movementId,
+      equipmentId: set.equipmentId,
+      recordedAt: set.recordedAt,
+      rir: set.rir,
+      note: /估计|待确认|待核|重量待补/.test(String(set.note || '')) ? '待确认' : undefined,
+      name: names.get(set.movementId) || legacyMovement(set.movementId)?.name || set.movementId || '未知动作',
+      weight: set.weight,
+      reps: set.reps,
+      timed: set.movementId === 'preset:plank',
+      mode: set.mode,
+      setType: set.setType,
+    }))
+    const key = legacyCacheKey(expected.user_id)
+    const prior = cachedLegacy(expected)
+    if (prior?.seq > pulled.serverSeq) return prior.rows
+    legacyCache = { key, profileId: expected.legacy_profile_id, rows, at: now(), seq: pulled.serverSeq }
+    try { storage.setItem(key, JSON.stringify(legacyCache)) } catch { /* in-memory cache still works */ }
+    return rows
   }
   /** 一次账户状态的快照（界面读的就是它）。 */
   const snapshot = () => ({
@@ -187,6 +231,7 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
       }
       if (!replay && cursor > 0) pulled = await pullAllItems(client.rpc, owner)
       assertOwner(expected)
+      rememberLegacy(expected, pulled)
       const migrated = migrateAccountRows(pulled.rows, { profileId: account.legacy_profile_id, now: now() })
       if (!migrated.state) {
         lastImport = { ok: false, reason: migrated.report.reason, counts: migrated.counts }
@@ -355,35 +400,23 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
     /** 带身份调用一个已部署 / staged 的 RPC（搭子关系与代记记录用）。没登录直接拒绝。 */
     rpc: (name, params = {}) => { if (!account) throw new Error('请先登录'); return client.rpc(name, params) },
     importHistory: guard(importHistory),
-    async readLegacySets() {
+    cachedLegacySets: () => cachedLegacy(account)?.rows ?? null,
+    async readLegacySets({ force = false } = {}) {
       const expected = account
       if (!expected) throw new Error('请先登录')
       assertOwner(expected)
-      const { rows } = await pullAllItems(client.rpc, expected.user_id)
-      assertOwner(expected)
-      const { backup } = buildLegacyBackup(rows)
-      const profileId = expected.legacy_profile_id ??
-        (backup.profiles.length === 1 ? backup.profiles[0].id : null)
-      if (!profileId || !backup.profiles.some(profile => String(profile.id) === String(profileId))) {
-        if (!backup.sets.length && !backup.profiles.length) return []
-        throw new Error('无法确认旧训练档案归属')
-      }
-      const names = new Map(backup.movements.map(move => [move.id, move.name]))
-      return backup.sets.filter(set => String(set.profileId) === String(profileId)).map(set => ({
-        id: set.id,
-        day: set.day,
-        movementId: set.movementId,
-        equipmentId: set.equipmentId,
-        recordedAt: set.recordedAt,
-        rir: set.rir,
-        note: set.note,
-        name: names.get(set.movementId) || legacyMovement(set.movementId)?.name || set.movementId || '未知动作',
-        weight: set.weight,
-        reps: set.reps,
-        timed: set.movementId === 'preset:plank',
-        mode: set.mode,
-        setType: set.setType,
-      }))
+      const hit = cachedLegacy(expected)
+      if (!force && hit && now() >= hit.at && now() - hit.at < LEGACY_FRESH_MS) return hit.rows
+      if (legacyRequest?.expected === expected) return legacyRequest.promise
+      const request = pullAllItems(client.rpc, expected.user_id).then(pulled => {
+        const rows = rememberLegacy(expected, pulled)
+        if (!rows) throw new Error('无法确认旧训练档案归属')
+        return rows
+      }).finally(() => {
+        if (legacyRequest?.promise === request) legacyRequest = null
+      })
+      legacyRequest = { expected, promise: request }
+      return request
     },
     ensureHistory,
     syncHealth: guard(syncHealth),
@@ -416,6 +449,8 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
       await client.logout()
       if (forget && account) {
         dropAccountState(storage, account.user_id)
+        if (legacyCache?.key === legacyCacheKey(account.user_id)) legacyCache = null
+        try { storage.removeItem(legacyCacheKey(account.user_id)) } catch { /* no cached history */ }
         try { storage.removeItem(itemsCursorKey(account.user_id)) } catch { /* 激活时还会检查副本 */ }
       }
       backToLocal()

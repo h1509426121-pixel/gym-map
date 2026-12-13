@@ -49,6 +49,24 @@ const make = (opts = {}) => {
 }
 
 describe('统一账户的门面', () => {
+  it('恢复页重新打开可用上次的旧记录，同一账户并发刷新只拉一次', async () => {
+    const rows = [profileRow('p1', 1), setRow('old', 'p1', 2)]
+    const first = make({ rows })
+    await first.account.login('13800138000', 'secret123')
+    const reopened = make({ storage: first.storage, rows })
+    expect(reopened.account.cachedLegacySets()).toBeNull()
+    await reopened.account.restore()
+    expect(reopened.account.cachedLegacySets()).toEqual([expect.objectContaining({ id: 'old' })])
+    await reopened.account.readLegacySets()
+    const pulls = () => reopened.client.calls.filter(([name]) => name === 'easy_v2_pull')
+    expect(pulls()).toHaveLength(0)
+    await Promise.all([reopened.account.readLegacySets({ force: true }), reopened.account.readLegacySets({ force: true })])
+    expect(pulls()).toHaveLength(1)
+    await reopened.account.logout({ forget: true })
+    expect(reopened.account.cachedLegacySets()).toBeNull()
+    expect(first.storage.getItem('easy_account_legacy_sets_v1:u1')).toBeNull()
+  })
+
   it('只读旧记录保留待确认组，并排除同账户下的其它旧档案', async () => {
     const storage = memoryStorage()
     const mine = setRow('mine', 'p1', 2)
