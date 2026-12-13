@@ -243,11 +243,20 @@ describe('双人训练会话', () => {
 describe('关系与授权（复用已部署接口）', () => {
   it('认得服务端的几种返回形状，认不出的丢掉', () => {
     expect(normalizePartners([{ partner_id: 'u2', display_name: '玉', allow: true }, { user_id: 'u3', name: '何', can_record: false }, { nothing: 1 }])).toEqual([
-      { id: 'u2', name: '玉', account: null, allow: true, status: 'active' },
-      { id: 'u3', name: '何', account: null, allow: false, status: 'active' },
+      { id: 'u2', name: '玉', account: null, allow: true, allowForMe: false, status: 'active' },
+      { id: 'u3', name: '何', account: null, allow: false, allowForMe: false, status: 'active' },
     ])
     expect(normalizePartners({ partners: [{ id: 'u9' }] })).toHaveLength(1)
     expect(normalizePartners(null)).toEqual([])
+  })
+
+  it('按已部署接口的返回认出两个方向（can_record_for / can_record_for_me）', () => {
+    const out = normalizePartners([
+      { user_id: 'u2', name: '玉', can_record_for: true, can_record_for_me: false },
+      { user_id: 'u3', name: '何', can_record_for: false, can_record_for_me: true },
+      { user_id: 'u4', name: '路人', can_record_for: false, can_record_for_me: false },
+    ])
+    expect(out.map(p => [p.id, p.allow, p.allowForMe])).toEqual([['u2', true, false], ['u3', false, true], ['u4', false, false]])
   })
 
   it('只有被授权的搭子才提示可以代记', () => {

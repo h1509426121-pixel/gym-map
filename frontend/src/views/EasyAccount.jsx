@@ -191,7 +191,7 @@ export default function EasyAccount() {
 
           <section className="ep-card" aria-label="健身搭子">
             <h2 className="ep-card-title">健身搭子</h2>
-            <p className="ep-note">轻量化双人协同：一个账户一个人。搭子只能帮你记训练记录，看不到你的身体、健康数据；代记由服务端校验授权，随时可以撤销。</p>
+            <p className="ep-note">轻量化双人协同：一个账户一个人。搭子只能帮你记训练记录，看不到你的身体、健康数据；代记由服务端校验授权，随时可以撤销。想让对方帮你记：生成邀请码发给他，他在自己的账户页输入确认。</p>
             {partners.length === 0 && <p className="ep-note">还没有搭子。生成邀请码发给对方，或输入对方给你的邀请码。</p>}
             <ul className="ep-list-reset">
               {partners.map(p => (
@@ -199,9 +199,16 @@ export default function EasyAccount() {
                   <div className="ep-row ep-row-static">
                     <span className="ep-row-label ep-stack">
                       <span>{p.name || p.id}</span>
-                      <span className="ep-row-sub">{p.allow ? '可以帮你代记训练记录' : '不能代记'}</span>
+                      <span className="ep-row-sub">
+                        {p.allow && '你可以帮他记训练记录'}
+                        {p.allow && p.allowForMe && ' · '}
+                        {p.allowForMe && '他可以帮你记训练记录'}
+                        {!p.allow && !p.allowForMe && '还没有代记授权'}
+                      </span>
                     </span>
-                    <button type="button" className="ep-btn" onClick={() => run('allow', () => duo.setAllow(p.id, !p.allow))} disabled={!!busy}>{p.allow ? '撤销代记' : '允许代记'}</button>
+                    {p.allowForMe && (
+                      <button type="button" className="ep-btn" onClick={() => run('allow', () => duo.setAllow(p.id, false))} disabled={!!busy}>撤销他的代记</button>
+                    )}
                   </div>
                   {p.allow && (
                     <div className="ep-row-actions">
