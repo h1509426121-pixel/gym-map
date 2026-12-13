@@ -3,6 +3,8 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { getEasyAccount } from '../lib/easy-account-singleton.js'
 import { loginMessage } from '../lib/easy-account-auth.js'
 import { syncStatusText } from '../lib/easy-account-sync.js'
+import { readBarWeight, writeBarWeight } from '../lib/easy-legacy-bar.js'
+import { importText, needsBarWeight } from '../lib/easy-account-import-text.js'
 import { useDuo } from '../store/useDuo.js'
 import { useStore } from '../store/useStore.js'
 import { DEMO } from '../lib/demo.js'
@@ -12,47 +14,6 @@ import { confirmSheet } from '../sheets.jsx'
 //
 // 一个账户只对应一个本人身份；本机模式照旧保留（不登录也能完整使用）。
 // 这里不放假数据：没读到就是没读到，云同步没部署就写没部署。
-
-const REASON = {
-  'no-profile': '这个账户里没有训练档案。',
-  'ambiguous-profile': '这个账户里有多个训练档案，无法确定是哪一个，所以没有导入。',
-  'import-failed': '读取账户历史失败。',
-}
-const PENDING_REASON = {
-  'unmapped-movement': '动作没能对应到动作库',
-  'timed-per-side': '既计时又单侧',
-  'unknown-mode': '计重方式读不出来',
-  'plates-no-bar': '挂片记录缺杠铃重量',
-  'per-side-ambiguous': '单侧写法有歧义',
-}
-
-function groupReasons(list) {
-  const out = new Map()
-  for (const p of list || []) {
-    const key = PENDING_REASON[p?.reason] || p?.reason || '其它原因'
-    out.set(key, (out.get(key) || 0) + 1)
-  }
-  return [...out.entries()].map(([k, n]) => `${k} ${n} 条`).join('、')
-}
-
-function importText(r) {
-  if (!r) return ''
-  if (!r.ok) return (REASON[r.reason] || '没有导入。') + (r.error ? ` ${r.error}` : '')
-  if (r.unchanged) return '云端没有新的记录，这台设备上的账户历史已经是最新。'
-  const c = r.counts || {}
-  const a = r.added || {}
-  const s = r.skipped || {}
-  const lines = [
-    `云端读到：训练记录 ${c.sets ?? 0} 组、体重 ${c.bodyStats ?? 0} 天、计划 ${c.plans ?? 0} 个、健康记录 ${c.manualHealth ?? 0} 条、已删除 ${c.tombstones ?? 0} 条。`,
-    `已并入这台设备：训练 ${a.workoutIds?.length ?? 0} 次、计划 ${a.routineIds?.length ?? 0} 个、体重 ${a.bodyweightDays?.length ?? 0} 天、身体指标 ${a.measurementDays?.length ?? 0} 天、健康记录 ${a.healthDays?.length ?? 0} 天。`,
-  ]
-  const skipped = (s.workouts ?? 0) + (s.routines ?? 0) + (s.bodyweight ?? 0) + (s.measurements ?? 0) + (s.healthDays ?? 0) + (s.planDays ?? 0)
-  if (skipped) lines.push(`这台设备上已经有了、没有覆盖：${skipped} 项。`)
-  const pending = [...(r.report?.pending || []), ...(r.report?.planPending || []), ...(r.report?.metricPending || [])]
-  if (pending.length) lines.push(`没有迁移 ${pending.length} 条，原记录仍在云端：${groupReasons(pending)}。`)
-  lines.push('云端记录一条都没有改动。')
-  return lines.join('\n')
-}
 
 function healthText(r) {
   if (!r) return ''
@@ -84,6 +45,7 @@ export default function EasyAccount() {
   const [showChange, setShowChange] = useState(false)
   const [busy, setBusy] = useState('')
   const [msg, setMsg] = useState(null)
+  const [bar, setBar] = useState(() => { const v = readBarWeight(); return v == null ? '' : String(v) })
   const [saveBlocked, setSaveBlocked] = useState(false)
   const [token, setToken] = useState('')
   const [linkNumber, setLinkNumber] = useState('')
@@ -132,7 +94,7 @@ export default function EasyAccount() {
         <button type="button" className="ep-back" onClick={() => backLabel ? nav(-1) : nav('/data')}>‹ {backLabel || '数据'}</button>
         <h1 className="ep-page-title">账户</h1>
         <p className="ep-page-summary">
-          {acc ? `已登录${acc.display_name ? ' · ' + acc.display_name : ''}。一个账户对应一个人。` : '当前是本机模式：数据只在这台设备上，不登录也能完整使用。'}
+          {acc ? `已登录${acc.display_name ? ' · ' + acc.display_name : ''}。` : '当前是本机模式：数据只在这台设备上，不登录也能完整使用。'}
         </p>
       </header>
 
@@ -176,9 +138,6 @@ export default function EasyAccount() {
               <li><div className="ep-row ep-row-static"><span className="ep-row-label">训练档案</span><span className="ep-row-value">{acc.legacy_profile_id || '未关联'}</span></div></li>
             </ul>
             <div className="ep-row-actions">
-              <button type="button" className="ep-btn" onClick={() => run('import', async () => { setMsg({ tone: 'ok', text: importText(await account.importHistory()) }) })} disabled={!!busy}>
-                {busy === 'import' ? '读取中…' : '重新读取账户历史'}
-              </button>
               <button type="button" className="ep-btn" onClick={() => run('logout', async () => { await duo.end().catch(() => {}); await account.logout(); setSaveBlocked(false); setMsg({ tone: 'ok', text: '已退出登录，回到本机模式。' }) })} disabled={!!busy}>
                 退出登录
               </button>
@@ -193,9 +152,32 @@ export default function EasyAccount() {
             )}
           </section>
 
+          <section className="ep-card" aria-label="账户历史">
+            <h2 className="ep-card-title">账户历史</h2>
+            <p className="ep-note" style={{ whiteSpace: 'pre-line' }} role="status">
+              {st.lastImport ? importText(st.lastImport) : '还没有读取过这个账户的历史数据。'}
+            </p>
+            {needsBarWeight(st.lastImport) && (
+              <label className="ep-field">
+                杠铃重量（kg）
+                <input className="ep-input" type="number" inputMode="decimal" min="0" step="0.5" value={bar} onChange={e => setBar(e.target.value)} />
+              </label>
+            )}
+            <div className="ep-row-actions">
+              <button type="button" className="ep-btn" onClick={() => run('import', async () => {
+                if (needsBarWeight(st.lastImport)) writeBarWeight(globalThis.localStorage, bar)
+                setMsg({ tone: 'ok', text: importText(await account.importHistory({ force: true })) })
+              })} disabled={!!busy}>
+                {busy === 'import' ? '读取中…' : '重新读取'}
+              </button>
+              <button type="button" className="ep-btn" onClick={() => nav('/migrate')}>导入旧版数据</button>
+            </div>
+            <p className="ep-note">身体数据、训练计划和其它运动从来没有进过账户表，它们只在这台设备的旧版数据里。</p>
+          </section>
+
           <section className="ep-card" aria-label="健身搭子">
             <h2 className="ep-card-title">健身搭子</h2>
-            <p className="ep-note">轻量化双人协同：一个账户一个人。搭子只能帮你记训练记录，看不到你的身体、健康数据；代记由服务端校验授权，随时可以撤销。想让对方帮你记：生成邀请码发给他，他在自己的账户页输入确认。</p>
+            <p className="ep-note">搭子只能帮你记训练记录，看不到你的身体、健康数据；代记由服务端校验授权，随时可以撤销。想让对方帮你记：生成邀请码发给他，他在自己的账户页输入确认。</p>
             {partners.length === 0 && <p className="ep-note">还没有搭子。生成邀请码发给对方，或输入对方给你的邀请码。</p>}
             <ul className="ep-list-reset">
               {partners.map(p => (

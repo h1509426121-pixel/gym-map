@@ -290,4 +290,65 @@ describe('恢复与异步数据隔离', () => {
     expect(client.calls.find(([n]) => n === 'easy_v2_pull')[1].p_since).toBe(0)
     expect(box.S.workouts.length).toBe(1)
   })
+
+  // 真实账户表里只有自定义动作的 movement 行：预置动作是旧版应用内置的，不进账户表。
+  // 没有这一条，登录后训练历史是空的（已实测：账户里全部 335 组训练记录都迁不进来）。
+  const presetSetRow = (id, profileId, seq, movementId = 'preset:bench-press') => ({
+    kind: 'set', item_id: id, deleted: false, seq,
+    payload: { id, profileId, day: '2026-12-01', movementId, mode: 'total', weight: 60, reps: 8, setType: 'work' },
+  })
+
+  it('账户表没有 movement 行时，登录后训练历史照样迁进来', async () => {
+    const { account, box } = make({ rows: [profileRow('p1', 1), presetSetRow('s1', 'p1', 2)] })
+    const r = await account.login('13800138000', 'secret123')
+    expect(r.imported.ok).toBe(true)
+    expect(r.imported.addedCounts.workouts).toBe(1)
+    expect(box.S.workouts[0].entries[0].sets[0]).toMatchObject({ w: 60, r: 8 })
+  })
+
+  it('挂片记录缺杠铃重量时不迁；这台设备上记了杠铃重量之后重新读取就能迁', async () => {
+    const plates = presetSetRow('s1', 'p1', 2, 'preset:smith-squat')
+    plates.payload.mode = 'plates'
+    plates.payload.weight = 20
+    const storage = memoryStorage()
+    const { account, box } = make({ storage, rows: [profileRow('p1', 1), plates] })
+    const first = await account.login('13800138000', 'secret123')
+    expect(first.imported.report.pending.map(p => p.reason)).toEqual(['plates-no-bar'])
+    expect(box.S.workouts).toEqual([])
+    storage.setItem('easy_legacy_bar_weight_v1', '20')
+    const second = await account.importHistory({ force: true })
+    expect(second.report.pending).toEqual([])
+    expect(box.S.workouts[0].entries[0].sets[0]).toMatchObject({ w: 60, r: 8 })
+  })
+
+  it('重开 App 时自愈：账户副本是空的、云端有记录，就重新读一次并如实记下结果', async () => {
+    const rows = [profileRow('p1', 1), presetSetRow('s1', 'p1', 2)]
+    const account = { user_id: 'u1', legacy_profile_id: 'p1', display_name: '何' }
+    const calls = []
+    const client = {
+      localIdentity: () => 'u1',
+      async login() { return account },
+      async restore() { calls.push(['restore']); return account },
+      async logout() {},
+      async rpc(name, params) {
+        calls.push([name, params])
+        if (name === 'easy_v2_pull') return { owner_id: 'u1', server_seq: rows.length, has_more: false, items: rows.filter(r => r.seq > (params?.p_since ?? 0)) }
+        if (name === 'easy_v2_health_read') return { ok: true, owner_id: 'u1', binding: 'unbound' }
+        if (name === 'easy_v2_doc_pull') throw Object.assign(new Error('missing'), { code: 'RPC_UNAVAILABLE', status: 404 })
+        if (name === 'easy_v2_doc_push') return { owner_id: 'u1', rev: 1 }
+        throw new Error('unexpected rpc ' + name)
+      },
+    }
+    const storage = memoryStorage()
+    // 旧版本留下的现场：游标已经记下「读过了」，账户副本却是空的，也没有任何读取结果。
+    storage.setItem('easy_account_active_owner_v1', JSON.stringify({ owner: 'u1' }))
+    storage.setItem('easy_account_state_v1:u1', JSON.stringify(freshState()))
+    storage.setItem('easy_account_items_cursor_v1:u1', '2')
+    const { account: facade, box } = make({ storage, initial: { ...freshState() }, client })
+    await facade.restore()
+    await new Promise(r => setTimeout(r, 20))
+    expect(calls.some(c => c[0] === 'easy_v2_pull')).toBe(true)
+    expect(box.S.workouts.length).toBe(1)
+    expect(JSON.parse(storage.getItem('easy_account_import_v1:u1')).counts.sets).toBe(1)
+  })
 })

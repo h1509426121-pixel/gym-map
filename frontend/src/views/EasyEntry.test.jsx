@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
 import { describe, it, expect } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter } from 'react-router-dom'
 import EasyEntry from './EasyEntry.jsx'
 
 // 入口只有一套账户：数字账号 + 密码（统一账户），或者本机模式。上游的通行密钥 / 自托管服务器 /
 // 设备配对入口已经不属于这个产品（views/Login.jsx 已删除）。
 describe('Easy Pro 的入口', () => {
-  const html = renderToStaticMarkup(<EasyEntry />)
+  // 登录后要能把用户带到「导入旧版数据」，所以入口用到了路由。
+  const html = renderToStaticMarkup(<MemoryRouter><EasyEntry /></MemoryRouter>)
 
   it('提供数字账号 + 密码的登录与注册', () => {
     expect(html).toContain('登录账户')

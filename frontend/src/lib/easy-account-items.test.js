@@ -92,4 +92,39 @@ describe('账户记录 → Easy Pro 状态', () => {
     expect(out.profileId).toBe('p1')
     expect(out.state).toBeTruthy()
   })
+
+  // 真实账户里只有自定义动作的 movement 行：预置动作与器械动作是旧版应用内置的，不进账户表。
+  // 没有这一条，账户里全部训练记录都会落到「没能对应到动作库」，登录后训练历史是空的。
+  it('账户表没有 movement 行时，预置动作与器械动作按旧版内置定义迁移', () => {
+    const real = [
+      row('profile', 'p1', { id: 'p1', name: '何' }, 1),
+      row('set', 's1', { id: 's1', profileId: 'p1', day: '2026-12-01', movementId: 'preset:bench-press', mode: 'total', weight: 60, reps: 8, setType: 'work' }, 2),
+      row('set', 's2', { id: 's2', profileId: 'p1', day: '2026-12-01', movementId: 'preset:plank', mode: 'body', weight: null, reps: 60, setType: 'work' }, 3),
+      row('set', 's3', { id: 's3', profileId: 'p1', day: '2026-12-02', movementId: 'preset:dumbbell-row', mode: 'dumbbell', weight: 12, reps: 10, setType: 'work' }, 4),
+    ]
+    const out = migrateAccountRows(real, { profileId: 'p1', now: 1 })
+    expect(out.report.pending).toEqual([])
+    expect(out.report.migrated.sets).toBe(3)
+    expect(out.state.workouts).toHaveLength(2)
+    expect(out.state.workouts[0].entries[0].sets[0]).toMatchObject({ w: 60, r: 8, sid: 's1' })
+    // 计时动作：旧版 reps 是秒数。
+    expect(out.state.workouts[0].entries[1].sets[0]).toMatchObject({ sec: 60, sid: 's2' })
+    // 单侧动作：旧版 reps 是每侧次数，写成两侧各一条。
+    expect(out.state.workouts[1].entries[0].sets[0].sides.L).toMatchObject({ w: 12, r: 10 })
+  })
+
+  it('换算不了的不猜：每侧挂片没有杠铃重量、认不出的自定义动作照旧进报告', () => {
+    const real = [
+      row('profile', 'p1', { id: 'p1', name: '何' }, 1),
+      row('set', 's1', { id: 's1', profileId: 'p1', day: '2026-12-01', movementId: 'preset:smith-squat', mode: 'plates', weight: 20, reps: 8, setType: 'work' }, 2),
+      row('set', 's2', { id: 's2', profileId: 'p1', day: '2026-12-01', movementId: 'custom-1', mode: 'total', weight: 40, reps: 10, setType: 'work' }, 3),
+    ]
+    const out = migrateAccountRows(real, { profileId: 'p1', now: 1 })
+    expect(out.report.pending.map(p => p.reason)).toEqual(['plates-no-bar', 'unmapped-movement'])
+    expect(out.state.workouts).toEqual([])
+    // 给了杠铃重量就能换算。
+    const withBar = migrateAccountRows(real, { profileId: 'p1', barWeights: { '*': 20 }, now: 1 })
+    expect(withBar.report.pending.map(p => p.reason)).toEqual(['unmapped-movement'])
+    expect(withBar.state.workouts[0].entries[0].sets[0]).toMatchObject({ w: 60, r: 8 })
+  })
 })
