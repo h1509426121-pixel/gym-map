@@ -632,6 +632,77 @@ try {
   const partnerOwn = await pullPartnerRecords({ storage: memoryStorage(), rpc: clientB.rpc, ownerId: B })
   check('服务端：无关的人与代记人自己都拉不到主人的记录', others.records.length === 0 && partnerOwn.records.length === 0, JSON.stringify({ others: others.records.length, partnerOwn: partnerOwn.records.length }))
 
+  // ── 搭子代记：并发（两个连接，真实交错）──────────────────────────────────────────
+  // 这两段用两个连接按固定顺序交错事务，证明的是「不会静默丢记录」与「授权没了就落不了库」，
+  // 不是函数自己能跑（上面已经跑过一遍）。每段结束后都把自己造出来的记录清掉。
+  const pg3 = db.getPgClient()
+  await pg3.connect()
+  const openAs = async (client, uid) => {
+    await client.query('begin')
+    await client.query(`select set_config('request.jwt.claim.sub', $1, true), set_config('request.jwt.claims', $2, true)`, [uid, claims(uid, SID[uid])])
+    await client.query('set local role authenticated')
+  }
+  const settled = async client => { try { await client.query('rollback') } catch { /* 已经结束 */ } }
+  const rowIds = async (owner, ids) => (await pg.query(
+    'select record_id from easy_private.partner_records where owner_id = $1 and record_id = any($2::text[]) order by record_id', [owner, ids])).rows.map(x => x.record_id)
+
+  // 1) 游标不能跳过还没提交的记录：两个投递先后取到相邻的 seq，后取 seq 的先提交，
+  //    主人这时拉走并把游标推进到它上面；先取 seq 的那次随后提交。
+  //    有账户行锁时第二次投递会等第一次提交，顺序被强制成「先取先提交」，主人不会漏。
+  await pg.query('delete from easy_private.partner_records')
+  await openAs(pg, B)
+  await pg.query(REC_PUSH, [A, JSON.stringify([goodPayload('race-early', 's9', 'ex-bench', { w: 50, r: 10 })])])
+  await openAs(pg2, B)
+  await pg2.query("set local statement_timeout = '1500ms'")
+  let lateBlocked = false
+  try {
+    await pg2.query(REC_PUSH, [A, JSON.stringify([goodPayload('race-late', 's9', 'ex-bench', { w: 55, r: 8 })])])
+    await pg2.query('commit')                   // 没有锁时：后取 seq 的这次先提交
+  } catch (error) { lateBlocked = true; void error }
+  check('并发投递：同一主人的第二次投递要等第一次提交（seq 按提交顺序给，主人按游标拉不会漏）', lateBlocked, '第二次投递没有被拦住')
+  // 主人此刻拉一次，把游标记下来：没有锁时这里拉到的是后提交的那条，游标停在它的 seq 上。
+  const midPull = await callAs(pg3, A, REC_PULL, [0, 200])
+  const cursorAfterMid = midPull.ok ? midPull.row.r.server_seq : -1
+  await pg.query('commit')                      // 先取 seq 的那次现在才提交
+  await settled(pg2)
+  if (lateBlocked) {                            // 被拦住的那次重新发一遍（真机上就是等锁）
+    await openAs(pg2, B)
+    await pg2.query(REC_PUSH, [A, JSON.stringify([goodPayload('race-late', 's9', 'ex-bench', { w: 55, r: 8 })])])
+    await pg2.query('commit')
+  }
+  const afterPull = await callAs(pg3, A, REC_PULL, [cursorAfterMid, 200])
+  const gotAfter = afterPull.ok ? afterPull.row.r.records.map(x => x.id) : []
+  check('并发投递：按上次拉到的游标再拉，两条都在（没有一条被游标跳过）',
+    (await rowIds(A, ['race-early', 'race-late'])).length === 2 && gotAfter.includes('race-early'), JSON.stringify({ cursorAfterMid, gotAfter }))
+  await pg.query('delete from easy_private.partner_records where owner_id = $1 and record_id = any($2::text[])', [A, ['race-early', 'race-late']])
+
+  // 2) 解除绑定不能插进在途投递的中间：投递在授权还在时过了校验，
+  //    授权被删掉之后才提交，记录就落进了主人的待收表。
+  await pg.query('insert into easy_private.partner_grants(subject_id, recorder_id) values ($1,$2) on conflict do nothing', [A, B])
+  await openAs(pg, B)
+  await pg.query(REC_PUSH, [A, JSON.stringify([goodPayload('race-revoke', 's9', 'ex-bench', { w: 60, r: 6 })])])
+  await openAs(pg2, A)
+  await pg2.query("set local statement_timeout = '1500ms'")
+  let unlinkBlocked = false
+  try { await pg2.query(UNLINK, [B]); await pg2.query('commit') } catch (error) { unlinkBlocked = true; void error }
+  // 说明：这一段在**没有**账户行锁的版本上也通过——投递插入时对 accounts 的外键键共享锁，
+  // 加上解除绑定自己要对两个账户加 for update，已经把解除绑定挡在在途投递后面。
+  // 所以它确认的是「保护在」，不是「本轮的锁修好了它」（锁修好的是上面那条游标漏记录）。
+  check('并发解除绑定：解除绑定不能插进在途投递中间（否则记录会在授权消失后才落库）', unlinkBlocked, '解除绑定插到了在途投递前面')
+  await pg.query('commit')                      // 在途投递提交（此时授权仍在）
+  await settled(pg2)
+  if (unlinkBlocked) {                          // 被拦住的那次解除绑定重新做一遍（真机上就是等锁）
+    await openAs(pg2, A)
+    await pg2.query(UNLINK, [B])
+    await pg2.query('commit')
+  }
+  const afterUnlink = await callAs(pg, B, REC_PUSH, [A, JSON.stringify([goodPayload('race-after-revoke', 's9', 'ex-bench', { w: 60, r: 6 })])])
+  check('并发解除绑定：解除之后再投递整批被拒，且主人待收表里没有解除后的记录',
+    !afterUnlink.ok && afterUnlink.message === 'PARTNER_NOT_AUTHORIZED' && (await rowIds(A, ['race-after-revoke'])).length === 0, JSON.stringify(afterUnlink))
+  await pg.query('delete from easy_private.partner_records where owner_id = $1 and record_id = any($2::text[])', [A, ['race-revoke', 'race-after-revoke']])
+  await pg.query('insert into easy_private.partner_grants(subject_id, recorder_id) values ($1,$2) on conflict do nothing', [A, B])
+  await pg3.end()
+
   // ── 搭子按账号邀请与解除绑定 ────────────────────────────────────────────────────
   const linkPrivs = async () => (await pg.query(LINK_PRIVS)).rows[0]
   const grantCount = async () => (await pg.query('select count(*)::int as n from easy_private.partner_grants')).rows[0].n
@@ -660,7 +731,9 @@ try {
   await pg.query('update easy_private.accounts set must_change_password = false, activation_expires_at = null where user_id = $1', [B])
 
   r = await callAs(pg, C, LINK_REQUEST, [EMAIL[B].toUpperCase()])
-  check('按账号邀请：邮箱大小写不敏感；返回对方显示名，不泄露邮箱', r.ok && r.row.r.owner_id === C && r.row.r.status === 'pending' && r.row.r.to_name === '玉' && r.row.r.reused === false && !JSON.stringify(r.row.r).includes('@'), JSON.stringify(r))
+  check('按账号邀请：邮箱大小写不敏感；返回体不含邮箱，也不含对方的显示名',
+    r.ok && r.row.r.owner_id === C && r.row.r.status === 'pending' && r.row.r.reused === false
+      && !('to_name' in r.row.r) && !JSON.stringify(r.row.r).includes('@') && !JSON.stringify(r.row.r).includes('玉'), JSON.stringify(r))
   const rid = r.ok ? r.row.r.request_id : null
   r = await callAs(pg, C, LINK_REQUEST, [EMAIL[B]])
   check('按账号邀请：同一对账户重复发起返回同一条请求（幂等）', r.ok && r.row.r.request_id === rid && r.row.r.reused === true && (await linkPrivs()).link_rows === 1, JSON.stringify(r))
@@ -729,6 +802,36 @@ try {
   r = await callAs(pg, C, LINK_REQUEST, [EMAIL[A]])
   check('按账号邀请：待确认的请求到 5 条后拒绝继续发起', capped.every(Boolean) && !r.ok && r.message === 'TOO_MANY_REQUESTS', JSON.stringify({ capped, r }))
   await pg.query("update easy_private.partner_link_requests set status = 'cancelled' where subject_id = $1 and status = 'pending'", [C])
+
+  // 防滥用（2026-12-13 评审补）：一个人 24 小时内最多新发起 10 条邀请（撤回的也算），
+  // 对方同一时间最多攒 5 条待确认。两条都用「新账户 + 自己的会话」来测，不动上面已经验证过的关系。
+  const X = EXTRA[0][0], Y = '66666666-6666-4666-8666-666666666666'
+  const XSID = 'a0000000-0000-4000-8000-00000000000a', YSID = 'b0000000-0000-4000-8000-00000000000b'
+  await pg.query('insert into auth.users(id, email) values ($1, $2)', [Y, 'y@rehearsal.invalid'])
+  await pg.query('insert into easy_private.accounts(user_id, display_name, must_change_password) values ($1, $2, false)', [Y, '测试 Y'])
+  await pg.query('insert into auth.sessions(id, user_id) values ($1, $2), ($3, $4)', [XSID, X, YSID, Y])
+  const cancelPending = async (col, id) => pg.query(
+    `update easy_private.partner_link_requests set status = 'cancelled', responded_at = now() where ${col} = $1 and status = 'pending'`, [id])
+  let created = 0
+  for (let i = 0; i < 12; i++) {
+    const res = await callAs(pg, X, LINK_REQUEST, [i % 2 ? EXTRA[1][1] : EXTRA[2][1]], { sessionId: XSID })
+    if (!res.ok) break
+    created++
+    await cancelPending('subject_id', X)          // 每发一条就撤回：待确认永远是 0，只剩 24 小时这条在拦
+  }
+  r = await callAs(pg, X, LINK_REQUEST, [EXTRA[1][1]], { sessionId: XSID })
+  check('按账号邀请：24 小时内新发起到 10 条后拒绝（撤回的也算，防批量试探账号）',
+    created === 10 && !r.ok && r.message === 'TOO_MANY_REQUESTS', JSON.stringify({ created, r }))
+  await pg.query("update easy_private.partner_link_requests set status = 'cancelled', responded_at = now() where subject_id = $1", [X])
+
+  await cancelPending('recorder_id', B)
+  for (const [id] of EXTRA) await pg.query('insert into easy_private.partner_link_requests(subject_id, recorder_id) values ($1, $2) on conflict do nothing', [id, B])
+  r = await callAs(pg, Y, LINK_REQUEST, [EMAIL[B]], { sessionId: YSID })
+  check('按账号邀请：对方已攒 5 条待确认时拒绝（不能拿邀请刷别人的账户页）', !r.ok && r.message === 'TOO_MANY_REQUESTS', JSON.stringify(r))
+  await cancelPending('recorder_id', B)
+  r = await callAs(pg, Y, LINK_REQUEST, [EMAIL[B]], { sessionId: YSID })
+  check('按账号邀请：对方身上的待确认清掉后可以正常发出', r.ok && r.row.r.status === 'pending' && !('to_name' in r.row.r), JSON.stringify(r))
+  await pg.query("update easy_private.partner_link_requests set status = 'cancelled', responded_at = now() where subject_id = $1 or recorder_id = $1", [Y])
 
   // 解除绑定：两个方向一次删掉。
   await pg.query('insert into easy_private.partner_invites values (sha256(convert_to($2, \'UTF8\')), $1, now() + interval \'10 minutes\')', [B, 'tok-keep'])

@@ -19,8 +19,13 @@
 --   · 一个账户永久对应一个独立用户：没有共享账户、没有重复档案、没有旧共享房间。
 --   · 邀请只能由已激活账户发起；对方也必须是已激活账户（未激活 / 停用的账号一律当作不存在）。
 --   · 请求里不带任何训练、身体、健康数据；对方确认之前不产生任何授权。
---   · 邮箱只在服务端用来找到对方，不返回给任何人；返回体里只有请求 id 与对方的显示名。
+--   · 邮箱只在服务端用来找到对方，不返回给任何人；返回体里只有请求 id、状态与有效期。
 --   · 每个账户最多 5 条待确认的请求；请求 7 天后自动失效（不删行，只是不再被列出、不能被确认）。
+--   · 防枚举 / 防滥用（2026-12-13 评审补）：返回体**不含对方的显示名**；一个人 24 小时内最多新发起 10 条邀请；
+--     对方同一时间最多攒 5 条待确认请求（不能拿邀请刷别人的账户页）。
+--     仍然存在、且**不能靠本文件消除**的枚举面：调用方能区分「账号存在」（返回 request_id）与「不存在」
+--     （ACCOUNT_NOT_FOUND），因为账号 → 邮箱这一步（已部署的 easy-phone-auth）本身就只对真实账号有结果。
+--     要彻底关掉它需要产品层面的取舍（例如不告诉邀请人是否送达），属另一项决定，不在这里偷偷改。
 --   · 客户端：frontend/src/lib/easy-partner.js（没部署时探测如实回答「未部署」，继续用邀请码流程）。
 --
 -- 执行前必须由所有者完成：管理员评审、独立备份、演练库演练、冲突测试、回滚演练。
@@ -90,7 +95,7 @@ create unique index if not exists partner_link_requests_pending
 -- 主人按对方账号发起邀请。同一对账户重复发起返回同一条请求（幂等）；已经是搭子则拒绝。
 create or replace function public.easy_v2_partner_link_request(p_email text) returns jsonb
 language plpgsql security definer set search_path='' as $$
-declare u uuid := auth.uid(); target uuid; target_name text; rid uuid; exp timestamptz; pending int;
+declare u uuid := auth.uid(); target uuid; rid uuid; exp timestamptz; pending int; recent int; incoming int;
 begin
   if u is null or not coalesce(easy_private.caller_ready(), false) then
     raise exception 'ACCOUNT_REQUIRED' using errcode='42501';
@@ -98,7 +103,7 @@ begin
   if p_email is null or length(btrim(p_email)) not between 3 and 254 or position('@' in btrim(p_email)) < 2 then
     raise exception 'INVALID_EMAIL' using errcode='22023';
   end if;
-  select a.user_id, a.display_name into target, target_name
+  select a.user_id into target
     from auth.users au
     join easy_private.accounts a on a.user_id = au.id
    where lower(au.email) = lower(btrim(p_email))
@@ -130,8 +135,10 @@ begin
    where r.subject_id = u and r.recorder_id = target and r.status = 'pending' and r.expires_at > now()
    limit 1;
   if rid is not null then
+    -- 不返回对方的显示名：按账号邀请是一个「试探某个账号存不存在」的入口，
+    -- 名字是最值钱的那部分（详见文件头的「防枚举」说明）。
     return jsonb_build_object('owner_id', u, 'request_id', rid, 'status', 'pending',
-                              'to_name', target_name, 'expires_at', exp, 'reused', true);
+                              'expires_at', exp, 'reused', true);
   end if;
   select count(*) into pending
     from easy_private.partner_link_requests r
@@ -139,10 +146,25 @@ begin
   if pending >= 5 then
     raise exception 'TOO_MANY_REQUESTS' using errcode='22023';
   end if;
+  -- 防滥用：一个人 24 小时内最多新发起 10 条邀请（撤回 / 被拒的也算，按创建时间计），
+  -- 免得拿它把账号一个一个试过去。
+  select count(*) into recent
+    from easy_private.partner_link_requests r
+   where r.subject_id = u and r.created_at > now() - interval '24 hours';
+  if recent >= 10 then
+    raise exception 'TOO_MANY_REQUESTS' using errcode='22023';
+  end if;
+  -- 对方同一时间最多攒 5 条待确认请求：不能拿邀请去刷别人的账户页。
+  select count(*) into incoming
+    from easy_private.partner_link_requests r
+   where r.recorder_id = target and r.status = 'pending' and r.expires_at > now();
+  if incoming >= 5 then
+    raise exception 'TOO_MANY_REQUESTS' using errcode='22023';
+  end if;
   insert into easy_private.partner_link_requests(subject_id, recorder_id) values (u, target)
     returning request_id, expires_at into rid, exp;
   return jsonb_build_object('owner_id', u, 'request_id', rid, 'status', 'pending',
-                            'to_name', target_name, 'expires_at', exp, 'reused', false);
+                            'expires_at', exp, 'reused', false);
 end $$;
 revoke all on function public.easy_v2_partner_link_request(text) from public, anon, authenticated, service_role;
 grant execute on function public.easy_v2_partner_link_request(text) to authenticated;

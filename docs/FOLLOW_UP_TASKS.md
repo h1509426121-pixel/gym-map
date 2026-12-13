@@ -5,15 +5,26 @@
 
 ## 必须由所有者先做（外部授权）
 
+0. **先做生产数据库的独立备份**（三份契约部署前的共同前置）：`SUPABASE_DB_URL='postgresql://postgres:<密码>@db.<ref>.supabase.co:5432/postgres' node ops/prod-backup.mjs --out "$HOME/easy-pro-backup-$(date +%Y%m%d-%H%M)"`
+   - 工具与自验证结果见 `docs/PROD_BACKUP.md`；备份目录必须在仓库之外，脚本会拒绝仓库内的路径与连接池地址。
+   - 跑完看 `verify.json`：四份文件、SHA-256、清单、恢复进隔离 PostgreSQL 后逐表一致。
+   - **整集群恢复没有验证过**（`auth` / `storage` / 扩展）：如果部署前要做这一步，需要一个 Supabase 隔离项目。
+   - 复查 `manifest.json` 的行数（尤其 `public.gym_items` 339 行、账户数）与预期一致，再进入部署。
 1. **部署代记投递契约**：`scripts/sql/easy_v2_partner_records.sql`
-   - 演练库演练、冲突测试、回滚演练已完成（`node scripts/rehearse-staged-sql.mjs`，第二十九刀）；剩下管理员评审 → 独立备份 → 执行。
+   - 隔离演练 110 项全过（2026-12-13，含并发与游标）；剩下管理员评审 → 独立备份 → 执行。
    - 授权按**已部署**的结构判断：`easy_private.partner_grants(subject_id, recorder_id)` + `easy_private.can_record`。
      文件开头的校验块会核对这两列与这个函数是否存在，没有就**直接报错**，不会按错的结构执行。
+   - **本轮改过投递函数**：投递前按 `user_id` 顺序锁住主人与代记人的账户行并复查授权。评审时请确认这把锁与
+     `easy_v2_doc_push`（只锁自己）、`easy_v2_partner_set`（锁自己）、邀请 / 确认 / 解除绑定（按 `user_id` 顺序锁两个）
+     的加锁顺序一致——按 `user_id` 排序不会死锁；如需更保守，可让 `easy_v2_partner_set` 也按同样顺序锁两个账户。
    - 回滚会丢掉主人还没拉走的代记记录，执行前先备份。
    - 未部署时：关系接口照常可用，代记记录只会留在本机待发箱（界面如实显示「还没送达」）。
 2. **部署文档同步契约**：`scripts/sql/easy_v2_doc_sync.sql`（新数据云同步；未部署前新数据只在本机）。
    - 同样已完成隔离演练；执行后先推一份接近上限的文档，确认网关不会在 8MB 之前拒绝。回滚会丢掉部署后写入的文档。
 3. **登记账户与健康数据集绑定**（`easy_private.health_device_access`），否则账户读不到设备数据。
+4. **决定邀请枚举面怎么办**：按账号邀请仍然能被用来判断「某个数字账号有没有注册」（`easy-phone-auth` 已部署，
+   它只对真实账号有结果）。本轮已经去掉返回体里的显示名、加上 24 小时 10 条与对方 5 条待确认的限额，
+   但「存在 / 不存在」这个差别没有消除。要不要彻底关掉属产品取舍。
 
 ## 普通模型可以接续的任务
 

@@ -79,6 +79,17 @@ begin
   if not easy_private.can_record(p_owner, u) then
     raise exception 'PARTNER_NOT_AUTHORIZED' using errcode='42501';
   end if;
+  -- 按 user_id 的固定顺序锁住两个账户，再复查一次授权。两个后果都是必要的：
+  --   · 和邀请 / 确认 / 解除绑定（它们同样锁这两个账户、同样按 user_id 排序，不会死锁）串行化——
+  --     没有这把锁时，解除绑定可以插进在途投递的中间：投递在授权还在时通过了校验，
+  --     授权被删掉之后才提交，记录就落进了主人的待收表（授权已经不存在）。
+  --   · 同一个主人的两次投递按提交顺序取 seq——没有这把锁时，两次并发投递会先取到相邻的 seq，
+  --     后取 seq 的那次先提交，主人这时拉走并把游标推进到它上面；先取 seq 的那次随后提交，
+  --     它的 seq 比游标小，主人按 seq > 游标 再也拉不到（不报错，静默丢一条记录）。
+  perform 1 from easy_private.accounts where user_id in (u, p_owner) order by user_id for update;
+  if not coalesce(easy_private.caller_ready(), false) or not easy_private.can_record(p_owner, u) then
+    raise exception 'PARTNER_NOT_AUTHORIZED' using errcode='42501';
+  end if;
   for r in select value from jsonb_array_elements(p_records) loop
     rid := r->>'id';
     body := r->'payload';
