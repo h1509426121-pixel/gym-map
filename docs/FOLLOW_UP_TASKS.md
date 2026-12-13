@@ -17,15 +17,17 @@
 
 ## 普通模型可以接续的任务
 
-1. **双人训练条的真实页面验收**（上一棒的环境没有可用的 Chromium，只做了单测与构建；本机有 Chromium，可直接做）
-   - 代码：`frontend/src/components/EasyDuoBar.jsx`（挂载点 `frontend/src/App.jsx` 里 `duoOn && <EasyDuoBar />`）。
-   - 做法：演示构建，390×844 与 1280×900，开双人训练 → 记录搭子的一组 → 看轮换与两个独立的休息计时 →
-     结束训练后确认自动退出双人模式；截图存 `docs/rebuild-evidence/`。
-   - 验收：无控制台错误、无横向溢出、触控目标 ≥ 44px、不遮挡训练页的记组按钮。
+1. **双人训练条的真实页面验收**（已完成：另一条线在 `32c1c65` 做了一份，本会话在第三十刀做了一份）
+   - 做法：正式构建 + `vite preview`，390×844，账户请求全部本地拦截（`easy-phone-auth` / `auth/v1/*` / `rest/v1/rpc/easy_v2_*` 回假数据，不碰生产）；
+     开双人训练 → 自由训练 → 选动作 → 记搭子的一组 → 立即投递 → 结束训练。
+   - 结果（第三十刀）：22 项全过——搭子卡片按已部署接口的两个方向显示、双人条收起与展开都不盖住训练页的按钮、没有动作时如实提示且按钮不可点、
+     待发箱 / 单独计时 / 轮换 / 上次代记、服务端没部署时如实说「保存在本机」、结束训练自动退出、无控制台错误。
+     截图 `docs/rebuild-evidence/easy-account-partner-directions-390.png`、`easy-duo-bar-offset-390.png`（另一条线的截图是 `easy-{entry,duo-bar,duo-bar-recorded}-390.png`）。
+     验收脚本在系统临时目录（`gen4-duo.mjs`），没有入库。
 2. **我自己的组记完时也触发轮换与计时**（已接上）
    - 调用点：`frontend/src/views/Workout.jsx` 里「这一组是新进度」之后（`useDuo.getState().noteMySet({ restSec })`）。
    - 约束：只有双人会话开启时才有作用；个人训练不受影响（`noteMySet` 内部先看会话）。
-   - 待真实页面验收：轮换与两个独立计时在真机 / 浏览器上的表现（本环境无可用 Chromium）。
+   - 待真实页面验收：第三十刀只点到了**搭子一侧**的记组与轮换；我自己这一侧的组在浏览器里触发 `noteMySet` 的表现还没有点到。
 3. **搭子相关界面的多语言**
    - `frontend/src/views/EasyAccount.jsx`（搭子卡片）与 `frontend/src/components/EasyDuoBar.jsx` 目前是中文硬编码；
      要进 26 个语言包时走 `scripts/check-locales` 的同一套键。
@@ -47,6 +49,15 @@
      立刻把账户副本存好并回到本机模式；而启动恢复（`restoreAccount`）遇网络失败会等 30 秒或联网时重试。两条路不一致。
    - 影响判断：数据不丢（账户副本先存好），但会话过期后恰好断网会被直接退回本机模式，需要重新登录。
    - 做法：确认这是不是有意的取舍；若不是，让 `recoverSession` 在网络失败时也走重试而不是回本机。不要在没有真实复现前改这段。
+8. **底座 `66e55c2` 带来的 10 个失败用例**（2026-12-13 全量单测实测；变基前是 0 失败，全部来自另一条线刚合入的两个提交，本刀没有动这些文件）
+   - **身体数据页把数值渲染成了 `–`**（`src/views/Measurements.units.test.jsx` 1 个、`Measurements.unitless.test.jsx` 1 个）：
+     期望 `40.5 %` / `8`，实际是 `–`。`66e55c2` 改了 `Measurements.jsx` 与 `lib/weigh-ins.js`。这是用户能直接看到的问题，优先处理：
+     先在真实页面上确认自定义测量值是否真的显示不出来，再决定是修 `Measurements.jsx` 还是更新用例。
+   - **设置搜索缺了隐私页的三行**（`src/views/settings-pages.test.jsx` 6 个）：`privacy: 登录与密码`、`privacy: 小米健康授权`、`privacy: 备份个人数据`
+     不在搜索索引里。`66e55c2` 改了 `views/settings-pages.js` 与 `views/Settings.jsx`。
+   - **更新检测的两个补丁版本用例**（`src/lib/update.test.js` 2 个）：`frontend/package.json` 的版本号改成了 `3.16.8-dev`，
+     用例用 `__APP_VERSION__.split('+')[0].split('.').map(Number)` 取补丁位，`Number('8-dev')` 是 NaN，补丁版本比较因此失真。
+     做法：版本号保留 `-dev` 的话，让 `compareSemver` 与用例都按 semver 规则先去掉预发布后缀再比数字。
 
 ## 不要做的事
 

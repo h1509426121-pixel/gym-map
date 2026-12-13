@@ -4,7 +4,8 @@
 //   easy_v2_partner_invite  生成邀请码（发给搭子）
 //   easy_v2_partner_accept  搭子输入邀请码确认
 //   easy_v2_partner_cancel  撤销自己发出的邀请
-//   easy_v2_partner_set     授权 / 撤销对方代记（p_allow）
+//   easy_v2_partner_set     撤销对方代记（p_allow = false；已部署的接口在 p_allow = true 时直接拒绝，
+//                           授权只能走「邀请码 + 对方确认」）
 //
 // 一个账户永久对应一个独立用户：这里没有共享账户、没有重复训练人档案、没有旧共享房间。
 // 代记的**服务端**授权在 scripts/sql/easy_v2_partner_records.sql（staged）；客户端的 canRecordFor
@@ -20,7 +21,13 @@ export const PARTNER_RPC = Object.freeze({
   set: 'easy_v2_partner_set',
 })
 
-/** 服务端返回的形状以实际部署为准：这里只取用得上的字段，认不出的条目丢掉。 */
+/**
+ * 服务端返回的形状以实际部署为准（2026-12-13 只读核对生产）：
+ *   `[{ user_id, name, can_record_for, can_record_for_me }]`
+ *   can_record_for    = 我可以帮他代记（他授权了我）
+ *   can_record_for_me = 他可以帮我代记（我授权了他）
+ * 两个方向是独立的，界面不能只用一个标志表示。认不出的条目丢掉。
+ */
 export function normalizePartners(raw) {
   const list = Array.isArray(raw) ? raw : Array.isArray(raw?.partners) ? raw.partners : Array.isArray(raw?.grants) ? raw.grants : []
   const out = []
@@ -32,7 +39,10 @@ export function normalizePartners(raw) {
       id,
       name: String(p.display_name ?? p.name ?? ''),
       account: p.account == null ? null : String(p.account),
-      allow: p.allow === true || p.can_record === true,
+      /** 我可以帮他代记（已部署接口的 `can_record_for`）。 */
+      allow: p.can_record_for === true || p.allow === true || p.can_record === true,
+      /** 他可以帮我代记（已部署接口的 `can_record_for_me`）。 */
+      allowForMe: p.can_record_for_me === true,
       status: String(p.status ?? 'active'),
     })
   }
@@ -50,5 +60,5 @@ export const acceptPartnerInvite = (rpc, token) => rpc(PARTNER_RPC.accept, { p_t
 export const cancelPartnerInvite = rpc => rpc(PARTNER_RPC.cancel)
 export const setPartnerAllow = (rpc, partnerId, allow) => rpc(PARTNER_RPC.set, { p_partner: String(partnerId), p_allow: allow === true })
 
-/** 界面提示用：对方现在是不是被授权代记（服务端仍然会再校验一次）。 */
+/** 界面提示用：我现在能不能帮他代记（服务端仍然会再校验一次）。 */
 export const canRecordFor = (partners, partnerId) => partners.some(p => p.id === String(partnerId) && p.allow)

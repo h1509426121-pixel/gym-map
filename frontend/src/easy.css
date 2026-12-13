@@ -297,3 +297,7 @@
   .ep-gymmap-hot[data-off] { fill: var(--ep-rest); fill-opacity: 0.14; }
   .ep-gymmap-hot[data-drag] { fill: var(--ep-accent); fill-opacity: 0.3; }
 }
+
+/* 双人训练条固定在窗口顶部（components/EasyDuoBar.jsx）：页面内容整体让出它的高度，训练页顶部的
+   「结束」等按钮才不会被盖住。高度由组件实测后写进 --ep-duo-offset。 */
+:root.ep-duo-on #app { padding-top: calc(var(--sat) + var(--conn) + 8px + var(--ep-duo-offset, 0px)); }

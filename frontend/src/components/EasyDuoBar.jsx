@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { useDuo } from '../store/useDuo.js'
 import { useLocation } from 'react-router-dom'
@@ -27,6 +27,8 @@ export default function EasyDuoBar() {
   const [r, setR] = useState('')
   const [open, setOpen] = useState(false)
   const [, setTick] = useState(0)
+  const ref = useRef(null)
+  const shown = !!session?.on && !!active && !active.editingWorkoutId && pathname === '/workout'
 
   // 两个人的休息计时各自走：每秒刷新一次显示。
   useEffect(() => {
@@ -34,7 +36,20 @@ export default function EasyDuoBar() {
     return () => clearInterval(id)
   }, [])
 
-  if (!session?.on || !active || active.editingWorkoutId || pathname !== '/workout') return null
+  // 这条固定在窗口顶部：把页面内容整体往下让出它的高度，训练页顶部的「结束」等按钮才不会被盖住。
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!shown || !el) return
+    const root = document.documentElement
+    const apply = () => { root.style.setProperty('--ep-duo-offset', Math.ceil(el.getBoundingClientRect().height + 16) + 'px') }
+    apply()
+    root.classList.add('ep-duo-on')
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(apply) : null
+    observer?.observe(el)
+    return () => { observer?.disconnect(); root.classList.remove('ep-duo-on'); root.style.removeProperty('--ep-duo-offset') }
+  }, [shown, open])
+
+  if (!shown) return null
   const entry = (session.current === 'partner' && active.entries?.find(e => e.id === session.exercise))
     || active.entries?.[active.cur ?? 0] || active.entries?.[0]
   const exId = entry?.id || ''
@@ -57,7 +72,7 @@ export default function EasyDuoBar() {
   // 默认收起成一条小胶囊：不挡训练页的任何内容；点开才是完整面板。
   if (!open) {
     return (
-      <button type="button" className="ep-btn" aria-label="双人训练" aria-expanded="false" onClick={() => setOpen(true)}
+      <button ref={ref} type="button" className="ep-btn" aria-label="双人训练" aria-expanded="false" onClick={() => setOpen(true)}
         style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', top: 8, zIndex: 40, padding: '0 12px' }}>
         双人 · 轮到{traineeOf(session).name || (session.current === 'me' ? '我' : '搭子')}{pending ? ` · ${pending} 组未送达` : ''}
       </button>
@@ -65,7 +80,7 @@ export default function EasyDuoBar() {
   }
 
   return (
-    <aside className="ep-card" aria-label="双人训练" style={{ position: 'fixed', left: 8, right: 8, top: 'calc(8px + env(safe-area-inset-top))', maxHeight: '60dvh', overflowY: 'auto', zIndex: 40, maxWidth: 520, margin: '0 auto' }}>
+    <aside ref={ref} className="ep-card" aria-label="双人训练" style={{ position: 'fixed', left: 8, right: 8, top: 'calc(8px + env(safe-area-inset-top))', maxHeight: '60dvh', overflowY: 'auto', zIndex: 40, maxWidth: 520, margin: '0 auto' }}>
       <div className="ep-card-head">
         <h2 className="ep-card-title">双人训练 · 现在轮到 {traineeOf(session).name || (session.current === 'me' ? '我' : '搭子')}</h2>
         <button type="button" className="ep-btn" onClick={() => switchTo(session.current === 'me' ? 'partner' : 'me')}>换人</button>
@@ -91,7 +106,7 @@ export default function EasyDuoBar() {
             <button type="submit" disabled={!valid} className="ep-btn ep-btn-primary">记搭子这一组</button>
             {pending > 0 && <button type="button" className="ep-btn" onClick={() => { flush().catch(() => {}) }}>立即投递</button>}
           </div>
-          {last && <p className="ep-note">上次代记 {last.w ?? '—'} × {last.r ?? '—'}（{last.d}）。</p>}
+          {last && <p className="ep-note">上次代记 {last.w ?? '–'} × {last.r ?? '–'}（{last.d}）。</p>}
         </form>
       )}
       <div className="ep-row-actions">
