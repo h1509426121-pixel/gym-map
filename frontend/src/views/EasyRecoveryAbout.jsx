@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom'
+import EasySubHead from '../components/EasySubHead.jsx'
 
 // 关于恢复估算 —— 恢复首页「关于恢复估算」入口的二级页。
 //
@@ -9,10 +10,7 @@ export default function EasyRecoveryAbout() {
   const nav = useNavigate()
   return (
     <div className="ep-page ep-recovery-about">
-      <header className="ep-page-head">
-        <button type="button" className="ep-back" onClick={() => nav('/recovery')}>‹ 恢复</button>
-        <h1 className="ep-page-title">关于恢复估算</h1>
-      </header>
+      <EasySubHead title="关于恢复估算" backLabel="恢复" backTo="/recovery" />
 
       <section className="ep-card" aria-label="怎么算的">
         <h2 className="ep-card-title">怎么算的</h2>

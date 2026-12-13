@@ -171,8 +171,8 @@ describe('Stats redesign: Muscles', () => {
 
   it('reads a longer period as sets a week on average, against the same range', () => {
     mount(small({ workouts: [done('2026-09-30', 'chest', 6), done('2026-09-20', 'chest', 6)] }))
-    expect(pickerOptions(muscles(), 'Period')).toEqual(['Week', '30d', '90d', 'All'])
-    pickFrom(muscles(), 'Period', '30d')
+    expect(pickerOptions(muscles(), 'Period')).toEqual(['Week', '30 days', '90 days', 'All'])
+    pickFrom(muscles(), 'Period', '30 days')
     expect(muscles().textContent).toContain('Average sets a week')
     expect(rowOf('chest').querySelector('.sbar-v').textContent).toBe(`${Math.round(12 / (30 / 7) * 10) / 10} / 10–20`)
     // the plan tick belongs to this week only

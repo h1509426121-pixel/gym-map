@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import EasySubHead from '../components/EasySubHead.jsx'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { confirmSheet } from '../sheets.jsx'
@@ -123,11 +124,7 @@ function MigrateForOwner({ owner, account }) {
 
   return (
     <div className="ep-page ep-migrate">
-      <header className="ep-page-head">
-        <button type="button" className="ep-back" onClick={() => backLabel ? nav(-1) : nav('/data')}>‹ {backLabel || '数据'}</button>
-        <h1 className="ep-page-title">导入旧版数据</h1>
-        <p className="ep-page-summary">把第三代的备份文件迁进这台设备；只新增，不覆盖已有记录。</p>
-      </header>
+      <EasySubHead title="导入旧版数据" backLabel={backLabel || '数据'} backTo={backLabel ? undefined : '/data'} onBack={backLabel ? () => nav(-1) : undefined} summary="把第三代的备份文件迁进这台设备；只新增，不覆盖已有记录。" />
 
       {/* 升级到新版后看不到旧数据，多半是旧记录还留在这台设备上（旧版用另一套存储键）。这里只读地把它找出来。 */}
       <section className="ep-card ep-card-strong" aria-label="这台设备上的旧版数据">

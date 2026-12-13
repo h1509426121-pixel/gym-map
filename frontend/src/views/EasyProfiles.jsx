@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import EasySubHead from '../components/EasySubHead.jsx'
 import { getEasyAccount } from '../lib/easy-account-singleton.js'
 import { getLocalProfiles } from '../lib/easy-local-profiles-singleton.js'
 import { MAX_NAME } from '../lib/easy-local-profiles.js'
@@ -143,11 +144,7 @@ export default function EasyProfiles() {
 
   return (
     <div className="ep-page ep-profiles">
-      <header className="ep-page-head">
-        <button type="button" className="ep-back" onClick={() => backLabel ? nav(-1) : nav('/training')}>‹ {backLabel || '训练'}</button>
-        <h1 className="ep-page-title">本机档案</h1>
-        <p className="ep-page-summary">这台设备上的每个人各有一份档案：训练记录、计划和身体数据各归各的。</p>
-      </header>
+      <EasySubHead title="本机档案" backLabel={backLabel || '训练'} backTo={backLabel ? undefined : '/training'} onBack={backLabel ? () => nav(-1) : undefined} summary="这台设备上的每个人各有一份档案：训练记录、计划和身体数据各归各的。" />
 
       {msg && <p className={msg.tone === 'error' ? 'ep-error' : 'ep-note'} role="status">{msg.text}</p>}
 

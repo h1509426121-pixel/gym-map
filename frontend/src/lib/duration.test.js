@@ -29,11 +29,11 @@ describe('durations for the rest wheels', () => {
   })
 
   it('formats any value, not only the old 60/90/120/150/180 list', () => {
-    expect(fmtDuration(45)).toBe('45s')
+    expect(fmtDuration(45)).toBe('45 s')
     expect(fmtDuration(60)).toBe('1:00')
     expect(fmtDuration(105)).toBe('1:45')
     expect(fmtDuration(605)).toBe('10:05')
-    expect(fmtDuration(0)).toBe('0s')
+    expect(fmtDuration(0)).toBe('0 s')
     expect(fmtDuration(0, { off: 'Off' })).toBe('Off')
     expect(fmtRest(0)).toBe('Off')
     expect(fmtRest(undefined)).toBe('Off')

@@ -7,10 +7,12 @@
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { useDuo } from '../store/useDuo.js'
-import { beginWorkout, finishWorkoutNow, exercisePicker, startBuiltSession } from '../sheets.jsx'
+import { beginWorkout, finishWorkoutNow, startBuiltSession } from '../sheets.jsx'
+import { openEasyExercisePicker } from '../components/EasyExercisePicker.jsx'
 import { addExerciseToSession } from '../components/Nfc.jsx'
 import { nav } from './nav.js'
-import { liveActive } from './easy-today.js'
+import { requestMapPick } from './easy-map-pick.js'
+import { liveActive, todayIds } from './easy-today.js'
 import {
   isWarmupRow, isSideSet, toggleSide, setSideField, markWarmupEdited, makeSideSet, WEIGHT_ORIGIN_MANUAL,
 } from './workout-model.js'
@@ -177,12 +179,48 @@ export function addWarmup(idx) {
   })
 }
 
-/** 临时加一个动作进当前训练（计划外的动作也记在今天这堂里）。 */
+/** 今天这堂训练里已经有的动作 id（重复添加时用它说明，而不是悄悄加两遍）。 */
+const sessionIds = () => new Set((liveActive(store().S)?.entries || []).map(e => e?.id).filter(Boolean))
+
+/** 今天这堂相关的动作（正在练的 + 今天排的），给选择器首屏「计划里的动作」那一段用。 */
+export function currentPlanIds() {
+  const S = store().S
+  const A = liveActive(S)
+  const ids = new Set((A?.entries || []).map(e => e?.id).filter(Boolean))
+  if (!A) {
+    for (const rid of [].concat(todayIds(S) || [])) {
+      const r = (S.routines || []).find(x => x.id === rid)
+      for (const e of r?.ex || []) if (e?.id) ids.add(e.id)
+    }
+  }
+  return [...ids]
+}
+
+/** 把一个动作加进今天这堂训练；已经在里面就返回 false。 */
+function addToToday(exId) {
+  if (sessionIds().has(exId)) { ui().toast('这个动作已经在今天的训练里'); return false }
+  return addExerciseToSession(exId) >= 0
+}
+
+/** 从器械地图给今天这堂训练选动作：选完回到今日训练（地图本身不是必须步骤）。 */
+export function openMapPickForToday() {
+  requestMapPick({ title: '添加到今日训练', backTo: '/training', onPick: addToToday })
+  ui().closeAll()
+  nav('/gym-map?pick=1')
+}
+
+/** 临时加一个动作进当前训练（计划外的动作也记在今天这堂里，不动周计划）。 */
 export function pickAndAddExercise() {
-  exercisePicker(ex => {
-    const at = addExerciseToSession(ex.id)
-    if (at >= 0) ui().toast(`已添加「${exerciseNameText(ex)}」`)
-  }, { title: '添加动作' })
+  openEasyExercisePicker({
+    title: '添加动作',
+    planIds: currentPlanIds(),
+    onMap: openMapPickForToday,
+    onPick: ex => {
+      const ok = addToToday(ex.id)
+      if (ok) ui().toast(`已添加「${exerciseNameText(ex)}」`)
+      return ok
+    },
+  })
 }
 
 /** 结束并保存：走训练页同一条保存路径（生成历史记录、PR、总结）。 */

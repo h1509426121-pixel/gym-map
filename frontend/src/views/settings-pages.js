@@ -220,8 +220,8 @@ export const SEARCH = [
   { page: 'alerts', title: 'Vibrate on silent too', icon: 'vibrate', tint: 'var(--indigo)', kw: 'alarm silent vibrate android', when: c => c.mobile && c.android && c.canVibrate && c.vibrate },
   { page: 'alerts', title: 'Flash the screen', icon: 'sun', tint: 'var(--yellow)', kw: 'flash light blink screen' },
   { page: 'alerts', title: 'Light up the screen at rest end', icon: 'phoneScreen', tint: 'var(--yellow)', kw: 'wake screen lock locked light up display dark pocket battery rest end', when: c => c.android },
-  { page: 'alerts', title: 'Spoken cues', icon: 'chat', tint: 'var(--teal)', kw: 'voice speak speech talk tts announce next set countdown read aloud audio' },
-  { page: 'alerts', title: 'Voice', icon: 'chat', tint: 'var(--teal)', kw: 'voice voices speech style lines clips', when: c => c.spokenCues },
+  { page: 'alerts', title: 'Spoken cues', icon: 'chat', tint: 'var(--teal)', kw: 'voice speak speech talk tts announce next set countdown read aloud audio', when: c => c.speech },
+  { page: 'alerts', title: 'Voice', icon: 'chat', tint: 'var(--teal)', kw: 'voice voices speech style lines clips', when: c => c.speech && c.spokenCues },
   // Timer alerts → Voice
   { page: 'voice', title: 'Speed', icon: 'gauge', tint: 'var(--teal)', kw: 'voice speed speech rate slow fast speaking rate' },
   { page: 'voice', title: 'Pitch', icon: 'speaker', tint: 'var(--teal)', kw: 'voice pitch high low deep' },
@@ -252,10 +252,7 @@ export const SEARCH = [
   { page: 'plan', title: 'Week starts on', icon: 'calendar', tint: 'var(--orange)', kw: 'monday sunday first day week', opts: ['Monday', 'Sunday'], tkw: () => t('week start') },
   { page: 'plan', title: 'Weekly sets per muscle', icon: 'slider', tint: 'var(--teal)', kw: 'volume sets per week muscle target range mev mrv hypertrophy landmarks' },
   { page: 'plan', title: 'Load starter plan', icon: 'clipboard', tint: 'var(--green)', kw: 'starter template beginner program routine' },
-  // Units & language
-  { page: 'units', title: 'Language', icon: 'globe', tint: 'var(--blue)', kw: 'language translation idioma sprache langue lingua' },
-  { page: 'units', title: 'English exercise names', icon: 'globe', tint: 'var(--purple)', kw: 'exercise names english translation', when: c => c.nameLang },
-  { page: 'units', title: 'English names only', icon: 'globe', tint: 'var(--purple)', kw: 'exercise names english translation', when: c => c.nameLang },
+  // Units
   { page: 'units', title: 'Weight unit', icon: 'scale', tint: 'var(--teal)', kw: 'kg lb lbs pounds kilos kilograms unit' },
   { page: 'units', title: 'Weight decimals', icon: 'ruler', tint: 'var(--teal)', kw: 'decimals precision microplates rounding' },
   { page: 'units', title: 'Weight step', icon: 'steps', tint: 'var(--teal)', kw: 'step increment microplates 0.1 0.25 every exercise all exercises at once' },
@@ -342,7 +339,6 @@ export const SEARCH = [
   // 隐私与安全（Easy Pro 自己的页面，views/Settings.jsx 的 privacy）：三行都要搜得到。
   { page: 'privacy', title: '登录与密码', icon: 'key', tint: 'var(--blue)', kw: 'password login sign in account 密码 账号 登录 改密码 退出 账户' },
   { page: 'privacy', title: '小米健康授权', icon: 'heart', tint: 'var(--red)', kw: 'xiaomi mi band scale health device authorisation authorization 设备 授权 小米 手环 体脂秤' },
-  { page: 'privacy', title: '备份个人数据', icon: 'folder', tint: 'var(--blue)', kw: 'backup export personal data 备份 导出 数据' },
   // 关于（Easy Pro：产品名与正式版本号在最上面，许可、源码与第三方声明在开源信息区）
   { page: 'about', title: 'Check for updates', net: true, icon: 'download', tint: 'var(--green)', kw: 'update apk android version', when: c => c.mobile && c.android && !c.easy },
   { page: 'about', title: '许可证', icon: 'shield', tint: 'var(--green)', kw: 'licence license agpl open source free 许可 授权' },

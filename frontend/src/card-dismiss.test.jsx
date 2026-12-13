@@ -115,22 +115,20 @@ describe('Home: the streak card and check-in', () => {
 })
 
 describe('exercise rows with a trailing button', () => {
-  it('Library: Add to my plan does not open the exercise, the name does', () => {
+  it('动作库：加入计划不会打开动作，点名称才打开', () => {
     const host = render(<Library />)
-    const row = [...host.querySelectorAll('.list .item.tap-host')][0]
+    const row = host.querySelector('.ep-ex-row')
     expect(row.getAttribute('role')).toBeNull()
-    // Forty rows, forty plus buttons: each says which exercise it adds (P4), the tooltip stays short.
-    const adds = [...host.querySelectorAll('.lib-add')]
+    // 每一行一个添加按钮，各说各的动作。
+    const adds = [...host.querySelectorAll('.ep-ex-row .ep-icon-btn')]
     expect(adds.length).toBeGreaterThan(5)
     expect(new Set(adds.map(b => b.getAttribute('aria-label'))).size).toBe(adds.length)
-    expect(adds[0].getAttribute('aria-label')).toBe(`Add “${row.querySelector('.tt').textContent.replace(/\b\w/g, c => c.toUpperCase())}” to my plan`)
-    expect(adds[0].title).toBe('Add to my plan')
-    act(() => row.querySelector('.lib-add').click())
+    act(() => adds[0].click())
     const afterAdd = useUI.getState().sheets.slice()
     expect(afterAdd.length).toBeLessThanOrEqual(1)
     if (afterAdd.length) expect(renderTop().querySelector('.exdetail-name')).toBeNull()
     useUI.setState({ sheets: [] })
-    act(() => row.querySelector('.tap-main').click())
+    act(() => row.querySelector('.ep-ex-main').click())
     expect(sheets()).toBe(1)
     expect(renderTop().querySelector('.exdetail-name')).not.toBeNull()
     expect(nestedInteractive(host)).toEqual([])

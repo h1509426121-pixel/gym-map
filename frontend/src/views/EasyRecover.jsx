@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import EasySubHead from '../components/EasySubHead.jsx'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { confirmSheet } from '../sheets.jsx'
@@ -92,13 +93,13 @@ export default function EasyRecover() {
 
   return (
     <div className="ep-page ep-recover">
-      <header className="ep-page-head">
-        <button type="button" className="ep-back" onClick={() => backLabel ? nav(-1) : nav('/data')}>‹ {backLabel || '数据'}</button>
-        <h1 className="ep-page-title">回收站与冲突记录</h1>
-        <p className="ep-page-summary">
-          {total ? `${conflicts.length} 个冲突版本 · ${trash.length} 条已删除的记录` : '没有待处理的记录'}
-        </p>
-      </header>
+      <EasySubHead
+        title="回收站与冲突记录"
+        backLabel={backLabel || '数据'}
+        backTo={backLabel ? undefined : '/data'}
+        onBack={backLabel ? () => nav(-1) : undefined}
+        summary={total ? `${conflicts.length} 个冲突版本 · ${trash.length} 条已删除的记录` : '没有待处理的记录'}
+      />
 
       <section className="ep-card" aria-label="冲突版本">
         <h2 className="ep-card-title">冲突版本</h2>
@@ -117,7 +118,7 @@ export default function EasyRecover() {
         ) : (
           <p className="ep-note" style={{ marginTop: 0 }}>删掉的训练和计划会留在这里，可以随时恢复。</p>
         )}
-        <p className="ep-note">恢复会生成新的记录 id；原来的删除记录保持不变，所以不会和别的设备上的同名记录冲突。最多保留最近 50 条。</p>
+        <p className="ep-note">恢复会生成新的记录编号；原来的删除记录保持不变，所以不会和别的设备上的同名记录冲突。最多保留最近 50 条。</p>
       </section>
     </div>
   )

@@ -92,7 +92,7 @@ describe('Settings: rest between warm-ups', () => {
     act(() => mocks.wheel.onDone(30))
     expect(mocks.S.warmupRestSec).toBe(30)
     mount('workout')
-    expect(row('Rest between warm-ups').querySelector('.lrow-v').textContent).toBe('30s')
+    expect(row('Rest between warm-ups').querySelector('.lrow-v').textContent).toBe('30 s')
     act(() => row('Rest between warm-ups').click())
     pick('Like the work sets')
     expect('warmupRestSec' in mocks.S).toBe(false)

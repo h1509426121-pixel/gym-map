@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 // v1.3.11: "Add exercise" heads the routine's exercise list. Under the last exercise it had to be
-// scrolled to on every long routine before anything could be added. Both ways of adding still
-// work: "+" on a picker row adds at the routine's defaults, a tap opens the settings first.
+// scrolled to on every long routine before anything could be added. Adding now goes through the
+// same picker as today's training and the weekly plan (components/EasyExercisePicker.jsx):
+// picking an exercise adds it at the routine's defaults, and the map entry is the same one.
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -11,10 +12,12 @@ vi.mock('../lib/api.js', () => ({ api: vi.fn(() => Promise.resolve({})) }))
 vi.mock('../sheets.jsx', () => ({ exConfigSheet: vi.fn(), exercisePicker: vi.fn(), glyphPicker: vi.fn(), confirmSheet: vi.fn() }))
 vi.mock('../components/Media.jsx', () => ({ Thumb: () => null }))
 vi.mock('../components/BodyMap.jsx', () => ({ default: () => null }))
+vi.mock('../components/EasyExercisePicker.jsx', () => ({ openEasyExercisePicker: vi.fn() }))
 
 import RoutineEdit from './RoutineEdit.jsx'
 import { DEF, useStore } from '../store/useStore.js'
-import { exercisePicker, exConfigSheet } from '../sheets.jsx'
+import { openEasyExercisePicker } from '../components/EasyExercisePicker.jsx'
+import { peekMapPick, takeMapPick } from '../lib/easy-map-pick.js'
 import { EXIDX } from '../lib/exercises.js'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
@@ -52,18 +55,19 @@ describe('RoutineEdit — Add exercise at the top', () => {
     expect(host.textContent).toContain('No exercises yet.')
   })
 
-  it('adds at the defaults from "+", and through the settings from a tap', () => {
+  it('adds at the defaults through the shared picker, and offers the map entry', () => {
     mount([])
     act(() => addButton().click())
-    const onPick = exercisePicker.mock.calls[0][0]
+    const opts = openEasyExercisePicker.mock.calls[0][0]
     const ex = EXIDX['0025']
-    act(() => onPick(ex, true))
+    act(() => opts.onPick(ex))
     expect(stored().map(e => e.id)).toEqual(['0025'])
-    act(() => onPick(ex, false))
-    expect(exConfigSheet).toHaveBeenCalledOnce()
-    const save = exConfigSheet.mock.calls[0][2]
-    act(() => save({ sets: 4, reps: 6, mode: 'reps', weight: 50 }))
+    // 器械地图是同一个入口：记下请求后去地图页，选完回到这个模板。
+    act(() => opts.onMap())
+    const req = peekMapPick()
+    expect(req.backTo).toBe('/plan/r/r1')
+    act(() => req.onPick('0025'))
     expect(stored()).toHaveLength(2)
-    expect(stored()[1]).toMatchObject({ id: '0025', sets: 4, reps: 6 })
+    takeMapPick()
   })
 })

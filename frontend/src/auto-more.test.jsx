@@ -1,15 +1,15 @@
 // @vitest-environment happy-dom
-// The long exercise lists — the Library, the add-exercise picker and the muscle explorer — load
-// their next page by themselves once the "Show more" button at their foot comes near the screen
-// (lib/use-auto-more.js). The button stays, and without IntersectionObserver it is the way on.
-// happy-dom has no IntersectionObserver, so a fake one stands in and is fired by hand.
+// The long exercise lists — the upstream picker (swap / replace flows) and the muscle explorer —
+// load their next page by themselves once the "Show more" button at their foot comes near the
+// screen (lib/use-auto-more.js). The button stays, and without IntersectionObserver it is the way
+// on. happy-dom has no IntersectionObserver, so a fake one stands in and is fired by hand.
+// Easy Pro's own 动作库 and 添加动作弹窗 page by hand (产品指令 §8).
 import React, { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRoot } from 'react-dom/client'
 import { DEF, useStore } from './store/useStore.js'
 import { useUI } from './store/useUI.js'
 import { exercisePicker } from './sheets.jsx'
-import Library from './views/Library.jsx'
 import MuscleExplorer from './components/MuscleExplorer.jsx'
 import { BODYPARTS, EXDB } from './lib/exercises.js'
 
@@ -55,15 +55,6 @@ afterEach(() => {
 })
 
 describe('lists load their next page as you scroll', () => {
-  it('Library: the button coming into view loads the next 40', () => {
-    const host = render(<Library />)
-    expect(rows(host)).toBe(40)
-    comeIntoView()
-    expect(rows(host)).toBe(80)
-    comeIntoView()
-    expect(rows(host)).toBe(120)
-  })
-
   it('picker: the next 50, the same way', () => {
     exercisePicker(vi.fn())
     const host = renderTop()
@@ -87,10 +78,11 @@ describe('lists load their next page as you scroll', () => {
   it('stops watching once everything is shown', () => {
     // a body part with a few pages, not the whole catalogue
     const count = bp => EXDB.filter(e => e.bp === bp).length
-    const bp = BODYPARTS.filter(b => count(b) > 40).sort((a, b) => count(a) - count(b))[0]
-    const host = render(<Library />)
+    const bp = BODYPARTS.filter(b => count(b) > 50).sort((a, b) => count(a) - count(b))[0]
+    exercisePicker(vi.fn())
+    const host = renderTop()
     act(() => [...host.querySelectorAll('.chips .chip')].find(c => c.textContent === bp).click())
-    for (let i = 0; i < 10 && showMore(host); i++) comeIntoView()
+    for (let i = 0; i < 20 && showMore(host); i++) comeIntoView()
     expect(rows(host)).toBe(count(bp))
     expect(showMore(host)).toBeUndefined()
     expect(observers.every(o => o.els.size === 0)).toBe(true)
@@ -98,9 +90,10 @@ describe('lists load their next page as you scroll', () => {
 
   it('without IntersectionObserver the button still loads more, and nothing breaks', () => {
     vi.stubGlobal('IntersectionObserver', undefined)
-    const host = render(<Library />)
-    expect(rows(host)).toBe(40)
+    exercisePicker(vi.fn())
+    const host = renderTop()
+    expect(rows(host)).toBe(50)
     act(() => showMore(host).click())
-    expect(rows(host)).toBe(80)
+    expect(rows(host)).toBe(100)
   })
 })

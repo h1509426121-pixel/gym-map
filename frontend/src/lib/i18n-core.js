@@ -216,6 +216,19 @@ export function _setDetails(newEnInstr, newEnDescs, newDescs, forLang = lang) {
   return current
 }
 
+// The Chinese name pack is a generated file (scripts/catalogue/build.mjs, from catalogue/) and
+// carries a few English marks over from the source: the version mark "v. 2" and a handful of
+// terms. They are shown in Chinese instead; the generated data itself is left alone, and no
+// other language is touched.
+const ZH_NAME_FIXES = [
+  [/\s*v\.\s*(\d+)/g, '(版本$1)'],
+  [/planche/g, '俄式挺身'],
+  [/RDL/g, '罗马尼亚硬拉'],
+  [/\(setu bandhasana\)/g, ''],
+  [/\(GHR\)/g, ''],
+]
+const zhName = n => (baseLang(lang) === 'zh' && n ? ZH_NAME_FIXES.reduce((s, [re, to]) => s.replace(re, to), n) : n)
+
 // Built-in catalogue names are bilingual when a translated name pack is active. A pack need not
 // be complete: German covers the equipment exercises and not the body-weight ones, and an
 // exercise the pack has no entry for keeps its English title, one exercise at a time.
@@ -230,7 +243,7 @@ export const exerciseOwnName = ex => {
   if (enOnly) return ex?.n || ''
   const translated = exerciseNames && ex && exerciseNames[ex.id]
   if (!translated) return ex?.n || ''
-  const own = sentenceCase(translated)
+  const own = zhName(sentenceCase(translated))
   // Some names (Burpee, Pilates, brand/model terms) are the established term in the target
   // language too. Repeating an identical loanword in parentheses adds noise rather than
   // context. Compared in the active language's own casing rules, not hardcoded to one —
@@ -251,7 +264,7 @@ const ownNamePlain = ex => {
   if (enOnly) return ex?.n || ''
   const translated = exerciseNames && ex && exerciseNames[ex.id]
   if (!translated) return ex?.n || ''
-  return sentenceCase(translated)
+  return zhName(sentenceCase(translated))
 }
 export const exerciseNamePlain = ex => shownNameOf(ex) || ownNamePlain(ex)
 

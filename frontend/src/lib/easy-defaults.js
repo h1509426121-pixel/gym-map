@@ -12,9 +12,12 @@ import { langPick, rememberLangPick } from './default-lang.js'
 /** This build ships no built-in exercise media (see the licence note above). */
 export const EASY_EXERCISE_MEDIA = false
 
+/** Easy Pro 只有一种界面语言：简体中文；动作名后面也不附英文原文。 */
+export const EASY_LANG = 'zh'
+
 /** 这台设备从没选过语言时，从简体中文开始。 */
 export function applyEasyLanguageDefault() {
   try {
-    if (!langPick()) rememberLangPick('zh')
+    if (!langPick()) rememberLangPick(EASY_LANG)
   } catch { /* 存储不可用时保持上游默认 */ }
 }
