@@ -509,7 +509,8 @@ function Shell() {
       {/* Outside #app: the view's fade-in animates a transform, and a fixed element inside it
           would ride along with the page for the length of it. Decides for itself when to show —
           including on the sign-in screen, when the server has just ended the session. */}
-      <SyncBanner />
+      {/* 上游的「本机模式 / 登录」提示条：Easy Pro 的入口只有一套（数字账号 + 密码 / 本机模式），不再显示。 */}
+      {upstreamServerEnabled() && <SyncBanner />}
       {/* Easy Pro keeps exactly three first-level entries (恢复 → 训练 → 数据); the upstream
           five-tab bar with its centre Start button is not rendered. Starting a workout lives
           inside 训练. */}

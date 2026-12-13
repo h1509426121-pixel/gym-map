@@ -25,6 +25,7 @@ export default function EasyDuoBar() {
   const active = useStore(s => s.S.active)
   const [w, setW] = useState('')
   const [r, setR] = useState('')
+  const [open, setOpen] = useState(false)
   const [, setTick] = useState(0)
 
   // 两个人的休息计时各自走：每秒刷新一次显示。
@@ -51,6 +52,16 @@ export default function EasyDuoBar() {
     if (!valid) return
     if (!record({ exId, set: { w: weight, r: reps }, restSec: restSecFor([entry], [0], defaultRest) })) return
     setW(''); setR('')
+  }
+
+  // 默认收起成一条小胶囊：不挡训练页的任何内容；点开才是完整面板。
+  if (!open) {
+    return (
+      <button type="button" className="ep-btn" aria-label="双人训练" aria-expanded="false" onClick={() => setOpen(true)}
+        style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', top: 8, zIndex: 40, padding: '0 12px' }}>
+        双人 · 轮到{traineeOf(session).name || (session.current === 'me' ? '我' : '搭子')}{pending ? ` · ${pending} 组未送达` : ''}
+      </button>
+    )
   }
 
   return (
@@ -87,6 +98,7 @@ export default function EasyDuoBar() {
         <button type="button" className="ep-btn" aria-pressed={session.autoRotate} onClick={() => autoRotate(!session.autoRotate)}>
           {session.autoRotate ? '自动轮换：开' : '自动轮换：关'}
         </button>
+        <button type="button" className="ep-btn" onClick={() => setOpen(false)}>收起</button>
         <button type="button" className="ep-btn" onClick={end}>退出双人</button>
       </div>
       {note && <p className="ep-error" role="status">{note}</p>}
