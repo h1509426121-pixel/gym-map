@@ -110,8 +110,6 @@ const ProgressPhotos = lazyView(() => import('./views/ProgressPhotos.jsx'))
 // only needs Home, and these are fetched right behind it the same way.
 const CheckIn = lazyView(() => import('./views/CheckIn.jsx'))
 const RoutineEdit = lazyView(() => import('./views/RoutineEdit.jsx'))
-// 上游的完整计划页只作为「管理循环」的二级页留在 /plan/loop（循环计划的人才需要它）。
-const Plan = lazyView(() => import('./views/Plan.jsx'))
 const Programmes = lazyView(() => import('./views/Programmes.jsx'))
 const ProgrammeEdit = lazyView(() => import('./views/Programmes.jsx').then(m => ({ default: m.ProgrammeEdit })))
 const Stats = lazyView(() => import('./views/Stats.jsx'))
@@ -512,9 +510,8 @@ function Shell() {
       {/* A module switched off (Settings → Modules, lib/modules.js) takes its screens with it: the
           route falls through to the catch-all redirect below. The data stays where it is. */}
       {isOn(S, 'checkin') && <Route path="/checkin" element={<CheckIn />} />}
-      {/* 周计划站点（/plan）是训练页容器里的一个站点（Stations）；上游的完整计划页只作为「管理循环」的
-          二级页留在 /plan/loop（循环计划的人才需要它）。 */}
-      <Route path="/plan/loop" element={<Plan />} />
+      {/* 周计划站点（/plan）是训练页容器里的一个站点（Stations），也是唯一的计划页面：上游的完整计划页
+          （日程 / 训练模板两套视图、循环计划编辑器）不再有路由，也不再有入口。 */}
       <Route path="/plan/r/:id" element={<RoutineEdit />} />
       <Route path="/plan/programmes" element={<Programmes />} />
       <Route path="/plan/prog/:id" element={<ProgrammeEdit />} />

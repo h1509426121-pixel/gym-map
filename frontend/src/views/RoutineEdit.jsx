@@ -10,18 +10,17 @@ import { t, exerciseNameFor, exerciseNameClass } from '../lib/i18n.js'
 import { nameIn, said } from '../lib/a11y-name.js'
 import { supersetUnits, moveRoutineEntry, cleanupSg, exLine, pickedExerciseConfig } from '../lib/history.js'
 import { Thumb } from '../components/Media.jsx'
-import { glyphPicker, exConfigSheet, confirmSheet, supersetSheet, printPlanSheet } from '../sheets.jsx'
+import { glyphPicker, exConfigSheet, confirmSheet, supersetSheet } from '../sheets.jsx'
 import { supersetMeta, setSupersetMeta } from '../lib/superset-meta.js'
-import { circuitOf, setCircuit, roundsPerStation, defaultCircuit, rememberRegular, restoreRegular } from '../lib/circuit.js'
-import { circuitLine, modeName, MODE_HINT } from '../lib/circuit-copy.js'
+import { circuitOf, setCircuit, roundsPerStation } from '../lib/circuit.js'
+import { circuitLine } from '../lib/circuit-copy.js'
 import { fmtRest } from '../lib/duration.js'
 import Icon from '../components/Icon.jsx'
 import SpNav from '../components/SpNav.jsx'
 import { glyphOf } from '../lib/glyphs.js'
-import { Button, Row, SelectRow, Switch } from '../components/ui.jsx'
+import { Button, Row, Section, SelectRow } from '../components/ui.jsx'
 import { shareRoutineSheet } from '../components/RoutineShare.jsx'
 import SwipeRow from '../components/SwipeRow.jsx'
-import { RoutineFolderRow } from '../components/RoutineFolder.jsx'
 import { workoutControls } from '../lib/workout-controls.js'
 import { copyRoutine, deleteRoutine, replaceSlotExercise } from '../lib/routines.js'
 import { markEntryUndone } from '../lib/sync-merge.js'
@@ -389,6 +388,8 @@ export default function RoutineEdit() {
   const S = useStore(s => s.S)
   const update = useStore(s => s.update)
   const toast = useUI(s => s.toast)
+  // 进阶策略这类低频专业参数收在「高级配置」里，默认不展开。
+  const [advanced, setAdvanced] = useState(false)
   const r = S.routines.find(x => x.id === id)
   useEffect(() => { if (!r) nav('/plan') }, [!!r])
   // Editing here has no explicit "save" — every field change persists immediately. A single
@@ -412,36 +413,31 @@ export default function RoutineEdit() {
       cleanupSg(ex)
     })
   }
-  // Replace (#110): the same picker as everywhere else chooses what goes into slot `i`, and the
-  // slot keeps its sets, reps, weight and the rest (lib/routines.js replaceSlotExercise). One pick
-  // and the picker closes — it is a chooser here, not a stack you keep adding from. A slot that is
-  // no longer the exercise the sheet was opened on is left alone.
+  // Replace (#110): the shared picker (components/EasyExercisePicker.jsx) chooses what goes into
+  // slot `i`, and the slot keeps its sets, reps, weight and the rest (lib/routines.js
+  // replaceSlotExercise). One pick replaces at once and closes the picker — it is a chooser here,
+  // not a stack you keep adding from, and no settings sheet opens first. A slot that is no longer
+  // the exercise the picker was opened on is left alone.
   const replace = i => {
     const openedOn = r.ex[i]?.id
-    const sheet = openEasyExercisePicker({
-      title: t('Replace exercise'),
-      like: openedOn,
-      onPick: ex => {
-        sheet.close()
-        // The exercise that is already in the slot: nothing to replace, and no toast that says something was.
-        if (ex.id === openedOn) return
-        // The slot and the history as they are now, not as this render saw them: a sync can land
-        // while the picker is open, and the new exercise's weight comes from its own sessions.
-        const live = useStore.getState().S
-        const slot = live.routines.find(x => x.id === id)?.ex[i]
-        if (!slot || slot.id !== openedOn) return
-        let done = false
-        edit(x => { if (x[i] && x[i].id === openedOn) { x[i] = replaceSlotExercise(x[i], ex.id, live, id); done = true } })
-        if (done) toast(t('Replaced with “{0}”', exerciseNameText(ex)))
-      },
-    })
+    let picker = null
+    const pick = ex => {
+      picker?.close()
+      // The exercise already in the slot: nothing to replace, and no toast that says something was.
+      if (ex.id === openedOn) return
+      // The slot and the history as they are now, not as this render saw them: a sync can land
+      // while the picker is open, and the new exercise's weight comes from its own sessions.
+      const live = useStore.getState().S
+      const slot = live.routines.find(x => x.id === id)?.ex[i]
+      if (!slot || slot.id !== openedOn) return
+      let done = false
+      edit(x => { if (x[i] && x[i].id === openedOn) { x[i] = replaceSlotExercise(x[i], ex.id, live, id); done = true } })
+      if (done) toast(t('Replaced with “{0}”', exerciseNameText(ex)))
+    }
+    // `like`: the picker opens on the same muscle as the exercise being replaced. The row's info
+    // button still opens the details (the picker's own default); it never replaces.
+    picker = openEasyExercisePicker({ title: t('Replace exercise'), like: openedOn, onPick: pick })
   }
-  // This routine on paper (#282): the print step (sheets.jsx printPlanSheet, "With pictures"
-  // #817), then the weekly printout's page for one session through the same two print paths: the
-  // browser's print dialog (→ Save as PDF) on the web, the native Print plugin in the app.
-  // Android's print manager refuses a job without a name. The editor never leaves a name blank,
-  // but a routine that arrived from an import or another client may have none.
-  const printRoutine = () => printPlanSheet({ routineId: id, name: r.name || t('Routine') })
   const toggleLink = i => edit(ex => {
     if (i < 1) return
     const cur = ex[i], prev = ex[i - 1]
@@ -500,27 +496,8 @@ export default function RoutineEdit() {
     const sg = r.ex[i]?.sg
     if (!sg) return
     const u = unitOf.get(i)
-    supersetSheet({ ...supersetMeta(r.ex, u), circuit: circuitOf(r.ex, u) }, meta => saveGroup(sg, meta), { single: u.length < 2 })
+    supersetSheet({ ...supersetMeta(r.ex, u), circuit: circuitOf(r.ex, u) }, meta => saveGroup(sg, meta))
   }
-  // Plan → routine → Routine type: the whole routine as one circuit, AMRAP, EMOM, intervals or the
-  // run/walk program. Every exercise joins one group; Regular takes the clock off again.
-  const allCircuit = r.ex.length > 0 && units.length === 1 ? circuitOf(r.ex, units[0]) : null
-  const routineType = allCircuit ? (allCircuit.program === 'runwalk' ? 'runwalk' : allCircuit.mode) : 'regular'
-  const pickRoutineType = v => {
-    if (v === routineType) return
-    if (v === 'regular') { edit(ex => { restoreRegular(ex); cleanupSg(ex) }); return }
-    // A run/walk program with nothing in it yet starts with a run.
-    if (!r.ex.length && v === 'runwalk') edit(ex => { ex.push({ id: '0685', ...pickedExerciseConfig('0685', undefined, useStore.getState().S) }) })
-    else if (!r.ex.length) { toast(t('Add an exercise first, then pick how it runs.')); return }
-    const sg = useStore.getState().S.routines.find(x => x.id === id)?.ex.find(e => e.sg)?.sg || ('sg' + uid())
-    const cfg = defaultCircuit(v)
-    edit(ex => { if (routineType === 'regular') rememberRegular(ex); for (const e of ex) e.sg = sg })
-    saveGroup(sg, { ...supersetMeta(useStore.getState().S.routines.find(x => x.id === id).ex, units[0] || [0]), circuit: cfg })
-    // Straight to its numbers, which is what anyone picking a type wants to set next.
-    const ex2 = useStore.getState().S.routines.find(x => x.id === id).ex
-    supersetSheet({ ...supersetMeta(ex2, ex2.map((_, k) => k)), circuit: circuitOf(ex2, ex2.map((_, k) => k)) }, meta => saveGroup(sg, meta), { single: ex2.length < 2 })
-  }
-  const typeName = v => (v === 'regular' ? t('Regular') : modeName(v === 'runwalk' ? { program: 'runwalk' } : { mode: v }))
   const inSS = new Set(units.filter(grouped).flat())
   const profile = activeProfile(S)
   const missingCount = profile ? r.ex.filter(e => !exAvailable(S, exOr(e.id))).length : 0
@@ -528,48 +505,34 @@ export default function RoutineEdit() {
 
   return <div className="narrow">
     {/* 统一的二级页导航（components/SpNav.jsx）：左边返回周计划，中间就是这个计划的名字（直接在这里改），
-        右边是收藏与图标。 */}
+        右边是常用与图标。 */}
     <SpNav backLabel="周计划" backTo="/plan" tour="routine-back"
       title={<input className="input" data-tour="routine-name" aria-label={t('Routine name')} defaultValue={r.name}
         style={{ padding: '8px 10px', fontWeight: 600, textAlign: 'center' }}
         onChange={e => update(s => { s.routines.find(x => x.id === id).name = e.target.value.trim() || t('Routine') })} />}
       actions={<>
-        {/* The star (#327, lib/routine-favs.js): a favourite leads Plan's list and the Start sheet. */}
+        {/* 常用模板（lib/routine-favs.js）：星标只决定它在「我的计划」和开始训练里排在哪里。 */}
         <button type="button" className={'iconbtn fav-btn' + (isFavRoutine(r) ? ' on' : '')} aria-pressed={isFavRoutine(r)} data-routine-fav
-          aria-label={isFavRoutine(r) ? t('Remove from favourites') : t('Add to favourites')}
-          onClick={() => { let on = false; update(s => { on = toggleFavRoutine(s, id) }); toast(on ? t('Starred. It leads your routines now.') : t('No longer a favourite.')) }}>
+          aria-label={isFavRoutine(r) ? '取消常用模板' : '设为常用模板'}
+          onClick={() => { let on = false; update(s => { on = toggleFavRoutine(s, id) }); toast(on ? '已设为常用模板，排在「我的计划」最前面。' : '已取消常用模板。') }}>
           <Icon name={isFavRoutine(r) ? 'starFill' : 'star'} /></button>
         <button type="button" className="iconbtn" aria-label={t('Pick an icon')} onClick={() => glyphPicker(r.emoji, g => update(s => { s.routines.find(x => x.id === id).emoji = g }))}><Icon name={glyphOf(r.emoji)} /></button>
       </>} />
 
-    <div className="sect-b" style={{ marginBottom: 16 }}>
-      <SelectRow icon="chartLine" title={t('Progression')} sheetTitle={t('Progression')}
+    {/* 高级配置：自动进阶策略。文件夹、专项模式（AMRAP / EMOM 等）与减量训练日不再有新增入口；
+        旧计划里已经有的设置照旧生效，所以这里仍然如实说明。 */}
+    <Section>
+      <Row icon="slider" title="高级配置" subtitle="自动进阶策略" accessory="chevron" aria-expanded={advanced}
+        onClick={() => setAdvanced(v => !v)} />
+      {advanced && <SelectRow icon="chartLine" title={t('Progression')} sheetTitle={t('Progression')}
         value={r.prog || profileRule(S)} onChange={v => update(s => { s.routines.find(x => x.id === id).prog = v })}
-        options={POLICIES_FOR.reps.map(p => ({ value: p, label: t(POLICY_NAME[p]), subtitle: t(POLICY_DESC[p]) }))} />
-      {/* Its folder in Plan (Q11): a block, a goal, or Archive. */}
-      <RoutineFolderRow r={r} />
-      {/* How the routine runs (lib/circuit.js): set by set, or on the clock as one circuit. */}
-      <SelectRow icon="stopwatch" title={t('Routine type')} sheetTitle={t('Routine type')} value={routineType} onChange={pickRoutineType}
-        options={['regular', 'circuit', 'amrap', 'emom', 'intervals', 'runwalk'].map(v => ({ value: v, label: typeName(v), subtitle: t(v === 'regular' ? 'Set by set, at your own pace. Supersets welcome.' : MODE_HINT[v]) }))} />
-      {/* Two controls that read alike and are not (issue #294). Progression picks how this
-          routine's own targets move, and "No automatic progression" keeps them where they are.
-          This switch decides whether the routine's workouts count at all: a deload routine's
-          sessions open at its own numbers and are never the baseline the next regular session
-          progresses from (session-start.js, history.js entryExcluded). */}
-      <Row icon="chartLineSlash" iconTint="var(--orange)" title={t('Deload routine')}
-        subtitle={t('Its workouts do not count toward progression. They still show in history and statistics.')}>
-        <Switch checked={r.excludeFromProgression === true} onChange={v => update(s => {
-          const routine = s.routines.find(x => x.id === id)
-          if (v) routine.excludeFromProgression = true
-          else delete routine.excludeFromProgression
-        })} />
-      </Row>
-    </div>
-    <div className="small dim" style={{ margin: '-10px 2px 16px' }}>
+        options={POLICIES_FOR.reps.map(p => ({ value: p, label: t(POLICY_NAME[p]), subtitle: t(POLICY_DESC[p]) }))} />}
+    </Section>
+    {advanced && <div className="small dim" style={{ margin: '-12px 2px 16px' }}>
       {r.excludeFromProgression
         ? t('A deload routine opens at the numbers set here, so the progression above does not apply to it.') + ' ' + t('The next regular target continues from the last included workout.')
         : t(POLICY_DESC[r.prog || profileRule(S)] || POLICY_DESC.linear) + ' ' + t('Applies to every exercise in this routine that does not set its own rule.')}
-    </div>
+    </div>}
 
     {missingCount > 0 && <div className="card" style={{ marginBottom: 16, borderColor: 'var(--orange)' }}>
       <div className="row" style={{ gap: 8, alignItems: 'center' }}>
@@ -672,8 +635,8 @@ export default function RoutineEdit() {
     })()}
 
     <div className="small dim row" style={{ margin: '10px 2px', gap: 5 }}><Icon name="link" style={{ fontSize: 'var(--fs-footnote)' }} />{t('Tap the link button on an exercise to superset it with the one above. You’ll do them back-to-back.')}</div>
-    {/* The routine's own actions (P4): one grouped list instead of three stacked buttons, and
-        Delete on its own below it, a red row that says what it removes. */}
+    {/* The routine's own actions (P4): one grouped list, and Delete on its own below it, a red row
+        that says what it removes. */}
     <div className="sect-b re-acts">
       <button type="button" className="lrow tap" onClick={() => {
         const copy = copyRoutine(r, t('Copy'))
@@ -682,7 +645,6 @@ export default function RoutineEdit() {
       }}><Icon name="copy" className="re-act-i" /><span className="lrow-m"><span className="lrow-t">{t('Copy routine')}</span></span></button>
       {/* A link a friend taps to add this routine to their own openGym (components/RoutineShare.jsx). */}
       <button type="button" className="lrow tap" disabled={!r.ex.length} onClick={() => shareRoutineSheet(r)}><Icon name="share" className="re-act-i" /><span className="lrow-m"><span className="lrow-t">{t('Share with a friend')}</span></span></button>
-      <button type="button" className="lrow tap" disabled={!r.ex.length} onClick={printRoutine}><Icon name="download" className="re-act-i" /><span className="lrow-m"><span className="lrow-t">{t('Print / Save as PDF')}</span></span></button>
     </div>
     <div className="sect-b re-acts re-danger">
       <button type="button" className="lrow tap danger" onClick={() => confirmSheet({

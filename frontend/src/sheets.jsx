@@ -46,7 +46,7 @@ import KitChips from './components/KitChips.jsx'
 import { normalizeAliases } from './lib/exercise-aliases.js'
 import ExerciseAliasesEditor, { ExerciseAliasesField, ExerciseAliasesLink } from './components/ExerciseAliases.jsx'
 import { SG_NAME_MAX } from './lib/superset-meta.js'
-import { cleanCircuit, defaultCircuit, RUNWALK, RUNWALK_WARM, applyProgramAdvances, withoutAdvances } from './lib/circuit.js'
+import { cleanCircuit, RUNWALK, RUNWALK_WARM, applyProgramAdvances, withoutAdvances } from './lib/circuit.js'
 import { modeName, MODE_HINT } from './lib/circuit-copy.js'
 import { REST_MAX, fmtRest, restWheelValue, fmtDuration } from './lib/duration.js'
 import Icon from './components/Icon.jsx'
@@ -71,7 +71,6 @@ import { aliasMatches, choiceOpts, combineNames, rememberPicks } from './lib/imp
 import ImportChoices, { freshChoices, choicesChanged } from './components/ImportChoices.jsx'
 import { buildPlanBundle, buildProgrammeBundle, parsePlan, mergePlan } from './lib/plan-share.js'
 import { planPreview, replacePlan, restorePlanBackup } from './lib/easy-plan-import.js'
-import PrintPlanSheet from './components/PrintPlanSheet.jsx'
 import { printWorkout } from './lib/report-print.js'
 import { estimate1RM, best1RM, is1RMRecord, REP_CAP, formulaOf, FORMULA_NAMES } from './lib/onerm.js'
 import { setTrendOn, setTrendsFor, lastTimeBefore, trendGlyph, trendLabel } from './lib/set-trend.js'
@@ -3219,13 +3218,6 @@ export async function exportProgrammeFile(id) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); URL.revokeObjectURL(a.href)
   toast(t('Programme file saved. Send it to a friend!'))
 }
-// The print step (components/PrintPlanSheet.jsx): "With pictures", then the browser's print
-// dialog (→ Save as PDF) on the web or the OS print flow via the native Print plugin in the app
-// (Android's WebView has no window.print()). Same printable HTML both ways. Without `routineId`
-// it is the whole week; with it, that one routine (#282), and `name` names its print job.
-export const printPlanSheet = ({ routineId, name } = {}) =>
-  ui().openSheet(close => <PrintPlanSheet routineId={routineId} name={name} close={close} />)
-export const printWholePlan = () => printPlanSheet()
 // A picked plan file → the import sheet, or a toast saying why not.
 export function importPlanFile(f, onRead) {
   if (!f) return
@@ -4377,11 +4369,11 @@ export const renameWorkoutSheet = () => ui().openSheet(close => <RenameWorkout c
 
 // A superset's own name and rest between rounds (#292), from the routine editor.
 // A group's settings: its name, and how it is done (lib/circuit.js). A superset at your own pace,
-// or on the clock: a circuit, an AMRAP, an EMOM, intervals or the run/walk program. Each type shows
-// only what it needs, so an EMOM asks for two numbers and nothing else.
-const CIRCUIT_TYPES = ['superset', 'circuit', 'amrap', 'emom', 'intervals', 'runwalk']
+// or — for a group that already runs on the clock — its circuit, AMRAP, EMOM, intervals or the
+// run/walk program, whose numbers can still be changed here. Choosing a type is no longer offered:
+// a group keeps the one it has.
 const typeOf = c => (!c ? 'superset' : c.program === 'runwalk' ? 'runwalk' : c.mode)
-function SupersetSettings({ meta, onSave, close, single = false }) {
+function SupersetSettings({ meta, onSave, close }) {
   const inputRef = useRef(null)
   const onFocus = useSheetKeyboard(inputRef)
   const [name, setName] = useState(meta.name || '')
@@ -4390,7 +4382,6 @@ function SupersetSettings({ meta, onSave, close, single = false }) {
   const type = typeOf(circuit)
   const patch = p => setCircuitCfg(c => cleanCircuit({ ...c, ...p }))
   const save = () => { onSave({ name: name.trim().slice(0, SG_NAME_MAX), rest, circuit }); close() }
-  const pick = v => setCircuitCfg(v === 'superset' ? null : defaultCircuit(v))
   const typeName = v => (v === 'superset' ? t('Superset') : modeName(v === 'runwalk' ? { program: 'runwalk' } : { mode: v }))
   const timeRow = (icon, title, field, { min = 0, max = REST_MAX, off = null } = {}) => <Row icon={icon} iconTint="var(--orange)" title={title}
     value={fmtDuration(circuit[field], off ? { off } : {})} accessory="chevron"
@@ -4407,11 +4398,6 @@ function SupersetSettings({ meta, onSave, close, single = false }) {
     <input ref={inputRef} className="input" type="text" maxLength={SG_NAME_MAX} value={name}
       placeholder={t('Name, e.g. Arm finisher')} onFocus={onFocus} onChange={e => setName(e.target.value)}
       onKeyDown={e => { if (e.key === 'Enter') save() }} />
-    <div style={{ height: 12 }} />
-    <div className="list">
-      <SelectRow icon="stopwatch" title={t('How it runs')} sheetTitle={t('How it runs')} value={type} onChange={pick}
-        options={CIRCUIT_TYPES.filter(v => !(single && v === 'superset')).map(v => ({ value: v, label: typeName(v), subtitle: t(MODE_HINT[v]) }))} />
-    </div>
     {circuit && <div className="small dim" style={{ margin: '6px 2px 0' }}>{t(MODE_HINT[type])}</div>}
     <div style={{ height: 12 }} />
     <div className="list">
@@ -4428,7 +4414,7 @@ function SupersetSettings({ meta, onSave, close, single = false }) {
     <Button variant="primary" onClick={save}>{t('Save')}</Button>
   </>
 }
-export const supersetSheet = (meta, onSave, opts = {}) => ui().openSheet(close => <SupersetSettings meta={meta} onSave={onSave} close={close} single={!!opts.single} />)
+export const supersetSheet = (meta, onSave) => ui().openSheet(close => <SupersetSettings meta={meta} onSave={onSave} close={close} />)
 
 /* Drop-set drops and rest-pause bursts are edited inline on the set row itself (Workout.jsx) —
    no sheet, no timer. A planned exercise (see the "Intensifier" config below) arrives with them

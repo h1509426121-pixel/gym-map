@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
-// Issue #294: "Progression" (with its "No automatic progression" choice) and the switch below it
-// read like two settings for the same thing. They are not, and the screen now says how.
+// The routine's automatic progression is a low-frequency professional setting: it sits behind
+// 「高级配置」, out of the way until asked for. Marking a routine as a deload routine is no longer
+// offered; one that already is keeps saying what that means for its progression.
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -10,7 +11,7 @@ import { DEF, useStore } from '../store/useStore.js'
 import { POLICY_DESC } from '../lib/progression.js'
 
 vi.mock('../lib/api.js', () => ({ api: vi.fn(() => Promise.resolve({})) }))
-vi.mock('../sheets.jsx', () => ({ glyphPicker: vi.fn(), exercisePicker: vi.fn(), exConfigSheet: vi.fn(), confirmSheet: vi.fn() }))
+vi.mock('../sheets.jsx', () => ({ glyphPicker: vi.fn(), exConfigSheet: vi.fn(), confirmSheet: vi.fn() }))
 vi.mock('../components/Media.jsx', () => ({ Thumb: () => null }))
 vi.mock('../components/BodyMap.jsx', () => ({ default: () => null }))
 
@@ -35,7 +36,8 @@ function renderRoutine(routine) {
 }
 
 const rowTitled = title => [...container.querySelectorAll('.lrow')].find(r => r.querySelector('.lrow-t')?.textContent === title)
-const note = () => container.querySelector('.sect-b + .small.dim').textContent
+const note = () => container.querySelector('.sect + .small.dim')?.textContent ?? null
+const openAdvanced = () => act(() => rowTitled('高级配置').click())
 
 beforeEach(() => { localStorage.clear() })
 afterEach(() => {
@@ -45,34 +47,42 @@ afterEach(() => {
   container = null
 })
 
-describe('routine progression wording (#294)', () => {
-  it('names the switch for what it is: a deload routine, whose workouts do not count', () => {
+describe('routine progression behind 高级配置', () => {
+  it('is out of the way until asked for', () => {
     renderRoutine({})
-    expect(rowTitled('Exclude from automatic progression')).toBeUndefined()
-    const row = rowTitled('Deload routine')
+    expect(rowTitled('Progression')).toBeUndefined()
+    expect(note()).toBeNull()
+    const row = rowTitled('高级配置')
     expect(row).toBeTruthy()
-    expect(row.querySelector('.lrow-s').textContent).toBe('Its workouts do not count toward progression. They still show in history and statistics.')
+    expect(row.getAttribute('aria-expanded')).toBe('false')
+    openAdvanced()
+    expect(rowTitled('高级配置').getAttribute('aria-expanded')).toBe('true')
+    expect(rowTitled('Progression')).toBeTruthy()
   })
 
-  it('says under the section what the chosen progression does, "no automatic progression" included', () => {
+  it('says under it what the chosen progression does, "no automatic progression" included', () => {
     renderRoutine({ prog: 'off' })
+    openAdvanced()
     expect(note()).toBe(POLICY_DESC.off + ' Applies to every exercise in this routine that does not set its own rule.')
     act(() => root.unmount())
     container.remove()
     renderRoutine({})
+    openAdvanced()
     expect(note().startsWith(POLICY_DESC.linear)).toBe(true)
   })
 
   it('once it is a deload routine, says the progression choice does not apply to it', () => {
     renderRoutine({ excludeFromProgression: true })
+    openAdvanced()
     expect(note()).toBe('A deload routine opens at the numbers set here, so the progression above does not apply to it. The next regular target continues from the last included workout.')
   })
 
-  it('the switch still writes the same routine flag the session builder reads', () => {
+  it('has no switch that marks a routine as a deload routine', () => {
     renderRoutine({})
-    act(() => rowTitled('Deload routine').querySelector('[role="switch"]').click())
-    expect(useStore.getState().S.routines[0].excludeFromProgression).toBe(true)
-    act(() => rowTitled('Deload routine').querySelector('[role="switch"]').click())
+    openAdvanced()
+    expect(rowTitled('Deload routine')).toBeUndefined()
+    expect(rowTitled('Exclude from automatic progression')).toBeUndefined()
+    expect(container.querySelector('[role="switch"]')).toBeNull()
     expect(useStore.getState().S.routines[0].excludeFromProgression).toBeUndefined()
   })
 })
