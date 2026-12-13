@@ -294,7 +294,11 @@ self.addEventListener('fetch', e => {
     hit || (e.request.mode === 'navigate' ? caches.match('index.html') : undefined))
   e.respondWith(new Promise(resolve => {
     const slow = setTimeout(() => fromCache().then(hit => { if (hit) resolve(hit) }, () => {}), NET_WAIT_MS)
-    fetch(e.request).then(res => {
+    // Revalidate the HTML on each launch, including launches from the home screen.
+    const network = e.request.mode === 'navigate'
+      ? fetch(e.request, { cache: 'no-cache' })
+      : fetch(e.request)
+    network.then(res => {
       clearTimeout(slow)
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {}) }
       resolve(res)

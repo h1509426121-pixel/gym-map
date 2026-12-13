@@ -98,7 +98,36 @@ if (MOBILE) isAndroid().then(android => android && retireLegacyWorker(location.o
 
 // Not in the mobile build: the native shell already serves everything from disk.
 if (!MOBILE && 'serviceWorker' in navigator && location.protocol === 'https:') {
-  navigator.serviceWorker.register('sw.js').catch(() => {})
+  const worker = navigator.serviceWorker
+  let controller = worker.controller
+  let updatePending = false
+  let reloading = false
+  const applyUpdate = () => {
+    if (!updatePending || reloading || document.visibilityState !== 'visible') return
+    // Apply on an idle primary page. Leave editors, sign-in forms and active sessions alone.
+    if (!/^#\/(?:recovery|training|data)\/?$/.test(location.hash)) return
+    const { ready, S } = useStore.getState()
+    if (!ready || S?.active || document.querySelector('[role="dialog"]') ||
+        document.activeElement?.matches('input, textarea, select, [contenteditable]')) return
+    reloading = true
+    location.reload()
+  }
+  worker.addEventListener('controllerchange', () => {
+    if (controller && controller !== worker.controller) updatePending = true
+    controller = worker.controller
+    applyUpdate()
+  })
+  window.addEventListener('hashchange', applyUpdate)
+  worker.register('sw.js', { updateViaCache: 'none' }).then(registration => {
+    const check = () => {
+      if (document.visibilityState !== 'visible') return
+      registration.update().catch(() => {})
+      applyUpdate()
+    }
+    document.addEventListener('visibilitychange', check)
+    window.addEventListener('online', check)
+    check()
+  }).catch(() => {})
   // The plan's exercise media, kept by the worker for a workout opened without a network (#281).
   // It only fetches ahead while the page runs as the installed app; a tab keeps what it has shown.
   // Easy Pro ships no exercise media, so there is nothing to fetch ahead.

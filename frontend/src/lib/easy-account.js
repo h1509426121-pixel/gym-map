@@ -166,21 +166,25 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
     const expected = account
     assertOwner(expected)
     const owner = account.user_id
+    const repairKey = `easy_account_builtin_history_v1:${owner}`
     history = { phase: 'reading', at: now() }
     publish()
     try {
       let cursor = 0
       try { cursor = Number(storage.getItem(itemsCursorKey(owner))) || 0 } catch { cursor = 0 }
       // 上次读过之后云端没有新记录：不重读整份（几年的记录每次登录都重拉一遍没有必要）。
-      let pulled = await pullAllItems(client.rpc, owner, { since: cursor })
+      let repaired = false
+      try { repaired = storage.getItem(repairKey) === '1' } catch { /* retry on next launch */ }
+      const replay = force || (cursor > 0 && !repaired && !state()?.workouts?.length)
+      let pulled = await pullAllItems(client.rpc, owner, { since: replay ? 0 : cursor })
       assertOwner(expected)
-      if (!force && cursor > 0 && pulled.rows.length === 0) {
+      if (!replay && cursor > 0 && pulled.rows.length === 0) {
         lastImport = { ok: true, unchanged: true, at: now() }
         history = { phase: 'ok', unchanged: true, at: now(), counts: lastImport.counts ?? null }
         publish()
         return lastImport
       }
-      if (cursor > 0) pulled = await pullAllItems(client.rpc, owner)
+      if (!replay && cursor > 0) pulled = await pullAllItems(client.rpc, owner)
       assertOwner(expected)
       const migrated = migrateAccountRows(pulled.rows, { profileId: account.legacy_profile_id, now: now() })
       if (!migrated.state) {
@@ -194,6 +198,7 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
       store.getState().update(S => { applied = applyMigratedState(S, migrated.state, { now: now() }); Object.assign(S, applied.patch) }, false)
       if (!persistAccount()) throw Object.assign(new Error('历史已读取，但设备空间不足，尚未保存副本。'), { code: SAVE_FAILED })
       try { storage.setItem(itemsCursorKey(owner), String(pulled.serverSeq)) } catch { /* 存不下游标：下次登录重读整份，不会丢数据 */ }
+      try { storage.setItem(repairKey, '1') } catch { /* 已有训练记录时不触发重读 */ }
       lastImport = { ok: true, counts: migrated.counts, report: migrated.report, added: applied.added, skipped: applied.skipped, at: now() }
       history = { phase: 'ok', at: now(), counts: migrated.counts, added: applied.added, skipped: applied.skipped, report: migrated.report }
       publish()
@@ -213,7 +218,11 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
     if (!account || history.phase === 'reading') return null
     let cursor = 0
     try { cursor = Number(storage.getItem(itemsCursorKey(account.user_id))) || 0 } catch { cursor = 0 }
-    if (cursor > 0) return null
+    if (cursor > 0) {
+      try {
+        if (state()?.workouts?.length || storage.getItem(`easy_account_builtin_history_v1:${account.user_id}`) === '1') return null
+      } catch { /* 仍可试读 */ }
+    }
     try { return await importHistory() } catch { return null }
   }
 

@@ -34,7 +34,10 @@ export default function EasySync() {
     const r = await account.syncDocument()
     setMsg({ tone: r.conflict || r.error || r.offline ? 'error' : 'ok', text: !r.available ? '服务器还没有部署云同步，新数据先保存在这台设备上。' : r.conflict ? '云端一直在被另一台设备修改，这次没有同步成功，稍后自动重试。' : r.offline ? '当前离线，改动保存在这台设备，联网后自动同步。' : r.error ? `同步失败：${r.error}` : `已与云端同步（修订 ${r.rev}）。` })
   })
-  const read = () => run('read', async () => { await account.importHistory(); setMsg({ tone: 'ok', text: '已重新读取账户历史。' }) })
+  const read = () => run('read', async () => {
+    const result = await account.importHistory({ force: true })
+    if (!result.ok) setMsg({ tone: 'error', text: '旧记录没有读到，请查看账户历史的状态。' })
+  })
 
   return (
     <div className="ep-page ep-sync">

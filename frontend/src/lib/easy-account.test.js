@@ -49,6 +49,28 @@ const make = (opts = {}) => {
 }
 
 describe('统一账户的门面', () => {
+  it('已登录但只有旧游标时，重读内置动作的历史并且只导入自己的记录', async () => {
+    const first = make({ rows: [profileRow('p1', 1), setRow('old', 'p1', 2)] })
+    await first.account.login('13800138000', 'secret123')
+    first.storage.removeItem('easy_account_builtin_history_v1:u1')
+    expect(first.box.S.workouts).toHaveLength(0)
+    const known = (id, profile, seq) => {
+      const row = setRow(id, profile, seq)
+      row.payload.movementId = 'preset:bench-press'
+      row.payload.setType = 'work'
+      return row
+    }
+    const reopened = make({ storage: first.storage, initial: first.box.S, rows: [
+      profileRow('p1', 1), known('old', 'p1', 2), profileRow('p2', 3), known('other', 'p2', 4),
+    ] })
+    await reopened.account.restore()
+    await reopened.account.ensureHistory()
+    expect(reopened.box.S.workouts).toHaveLength(1)
+    expect(reopened.box.S.workouts[0].entries[0].sets).toHaveLength(1)
+    await reopened.account.importHistory({ force: true })
+    expect(reopened.box.S.workouts).toHaveLength(1)
+  })
+
   it('登录后读取账户全部历史，并把它存成这个账户自己的副本', async () => {
     const { account, storage, box, client } = make({ rows: [profileRow('p1', 1), setRow('s1', 'p1', 2)] })
     const r = await account.login('13800138000', 'secret123')

@@ -352,3 +352,5 @@ export function legacyVenue() {
   }
   return cached
 }
+
+export { LEGACY_EQUIPMENT }

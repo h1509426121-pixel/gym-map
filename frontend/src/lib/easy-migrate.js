@@ -26,6 +26,7 @@
 
 import { EXIDX, isAssisted, isBodyweightEq } from './exercises.js'
 import { LEGACY_MOVE_EXIDS } from './easy-gymmap-venue.js'
+import { legacyMovement } from './easy-legacy-moves.js'
 import { migrateHealthExport, migrateManualHealth } from './easy-health.js'
 import { normalizeMeasurementEntry } from './measurements.js'
 import { syncSideAggregate } from './workout-model.js'
@@ -286,7 +287,8 @@ export function migrateProfile(backup, { profileId = null, barWeights = {}, move
   let sumWR = 0, pendingSumWR = 0, migratedSets = 0
 
   for (const set of ordered) {
-    const movement = movements.get(set.movementId) || null
+    // 备份里没有这条 movement 行时（账户表只存自定义动作），按旧版应用的内置定义还原；认不出就是 null。
+    const movement = movements.get(set.movementId) || legacyMovement(set.movementId)
     const exId = resolveExercise(movement, moveExIds)
     const wr = (num(set.weight) ?? 0) * (num(set.reps) ?? 0)
     if (!exId) {
@@ -338,7 +340,7 @@ export function migrateProfile(backup, { profileId = null, barWeights = {}, move
     if (dayPlan.isFreeDay) { freeDays += 1; continue }
     const ex = []
     for (const move of list(dayPlan.moves).filter(isMap)) {
-      const movement = movements.get(move.id) || { id: move.id, name: move.name }
+      const movement = movements.get(move.id) || legacyMovement(move.id) || { id: move.id, name: move.name }
       const out = convertPlanMove(move, movement, moveExIds)
       if (out.pending) {
         planPending.push({ weekday: w, id: move.id, name: move.name || movement.name || '', reason: out.pending })

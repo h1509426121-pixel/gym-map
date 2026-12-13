@@ -208,7 +208,8 @@ describe('migrateProfile', () => {
     expect(state.routines[0].ex).toEqual([
       { id: '0025', sets: 3, mode: 'reps', reps: 12, repsMin: 8, subs: ['10671'] },
       { id: '0463', sets: 1, mode: 'time', sec: 45, bodyweight: true },
-      { id: '1241', sets: 2, mode: 'reps', reps: 20, side: true },
+      // 备份里没有鸟狗式的 movement 行：按旧版内置定义（自重、单侧）还原，所以带 bodyweight。
+      { id: '1241', sets: 2, mode: 'reps', reps: 20, side: true, bodyweight: true },
     ])
     expect(state.routines[2]).toEqual({ id: 'mig-p1-plan-7', name: '周日', ex: [{ id: '8375', sets: 3, mode: 'reps', reps: 12, repsMin: 10 }] })
     // 周一=1 … 周六=6、周日=0
