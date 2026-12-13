@@ -3,7 +3,7 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
-import EasyTraining from './EasyTraining.jsx'
+import EasyTrainingPage from './EasyTrainingPage.jsx'
 import { DEF, useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { todayISO } from '../lib/format.js'
@@ -31,7 +31,7 @@ const render = () => {
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
-  act(() => root.render(<MemoryRouter><EasyTraining /></MemoryRouter>))
+  act(() => root.render(<MemoryRouter><EasyTrainingPage station="today" /></MemoryRouter>))
 }
 const click = el => act(() => el.click())
 const text = () => container.textContent

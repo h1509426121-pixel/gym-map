@@ -3,22 +3,20 @@ import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { todayISO } from '../lib/format.js'
-import { cnDateWeek } from '../lib/easy-date.js'
 import { todayView, liveActive } from '../lib/easy-today.js'
 import { startToday, pickAndAddExercise, addWarmup, finishAndSave } from '../lib/easy-quick-record.js'
 import { exOr } from '../lib/exercises.js'
 import { exerciseNamePlain, exerciseNameClass } from '../lib/i18n.js'
 import { isWarmupRow } from '../lib/workout-model.js'
-import EasySettingsLink from '../components/EasySettingsLink.jsx'
-import EasyTrainingSwitch from '../components/EasyTrainingSwitch.jsx'
 import EasySetPanel from '../components/EasySetPanel.jsx'
 import Icon from '../components/Icon.jsx'
 
-// 训练 — Easy Pro 三个一级入口之一。
+// 训练首页的正文（今日这一站）——页头、日期与今日/周计划切换在容器 views/EasyTrainingPage.jsx 里，
+// 和周计划共用一套。
 //
-// 首页回答「今天该做什么」：日期与训练标题、今天练哪些肌群、今日完成组数与总组数（横向进度条）、
-// 一份平铺的动作清单（名称、建议重量与次数、右侧完成组数、绿色完成标记、器械定位图标）。
-// 重量、次数、加组、加热身组都在点开动作后的记组面板里（components/EasySetPanel.jsx），首页不会变成长表单。
+// 首页回答「今天该做什么」：今天练哪些肌群、今日完成组数与总组数（横向进度条）、一份平铺的动作清单
+// （名称、建议重量与次数、右侧完成组数、绿色完成标记、器械定位图标）。重量、次数、加组、加热身组都在
+// 点开动作后的记组面板里（components/EasySetPanel.jsx），首页不会变成长表单。
 //
 // 记组写的是底座唯一的那份进行中会话（S.active）：点开动作时如果今天这堂还没开始，就直接开始并留在
 // 这一页（不跳进训练页，也不问体重）；「结束并保存」走训练页同一条保存路径；「继续训练」进去的是完整
@@ -57,7 +55,7 @@ function WarmupSheet({ close }) {
   </>
 }
 
-export default function EasyTraining() {
+export function TodayBody() {
   const nav = useNavigate()
   const S = useStore(s => s.S)
   const today = todayISO()
@@ -82,25 +80,7 @@ export default function EasyTraining() {
   }
 
   return (
-    <div className="ep-page ep-training">
-      <header className="ep-page-head ep-page-head-row">
-        <div>
-          <p className="ep-page-date">{cnDateWeek(today)}</p>
-          <h1 className="ep-page-title">训练</h1>
-          {/* 训练标题：有今天这堂的名字就写名字；没有计划时这里不写，状态在下面的休息行里。 */}
-          {view.title && <p className="ep-page-summary">{view.title}</p>}
-        </div>
-        <div className="ep-head-actions">
-          <button type="button" className="ep-map-btn" onClick={() => nav('/gym-map')} aria-label="器械地图">
-            <Icon name="map" />
-            <span>地图</span>
-          </button>
-          <EasySettingsLink />
-        </div>
-      </header>
-
-      <EasyTrainingSwitch active="today" />
-
+    <>
       {view.rows.length > 0 && (
         <section className="ep-today-progress" aria-label="今日训练进度">
           <div className="ep-today-count">
@@ -160,6 +140,6 @@ export default function EasyTraining() {
           <button type="button" className="ep-add-link" onClick={addExercise}><Icon name="plus" />添加动作</button>
         </div>
       )}
-    </div>
+    </>
   )
 }
