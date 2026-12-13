@@ -290,3 +290,16 @@ videos（`views/Workout.jsx:616`、`components/SetVideo.jsx:225`）、watch（`l
 - **主线上两笔提交在 Actions 里失败的是「pip install playwright」这一步**（同一步在之前的运行里是成功的），不是产品问题；
   浏览器闸门这一轮在本地跑过。
 - **回滚来源**：`gh-pages` 上一版（3.16.9，`a11ff6d9`）+ `rebuild/opengym-base@f37f43ba`。
+
+### 2026-12-13 发布 3.16.11（主线最新界面 + 发布闸门对齐）
+
+- 现网 **3.16.10**（`b3735957`）已上线，公网 `version.json` / `index.html` / `sw.js` / `manifest.json` 与发布回执逐字节一致。
+- 主线在它之后还有「界面恢复简洁版并合入 PR #231 的业务能力」（`95a9f71c`）与两处返回键修正，一直没能发布：
+  主线头 `9cd82e66` 把关于页标题改回「关于与更新」，而发布闸门 `scripts/ci/release-browser.py` 找的是「关于」——
+  验证在这一行断言失败，publish 被跳过。
+- 本次：关于页标题恢复为「关于」（与现网、与产品要求一致），`ui-simple-acceptance.py` 同一处预期同步；
+  版本按流程递增到 **3.16.11**（3.16.10 已在现网，网页产物又变了）。
+- 本地验证：`release-browser.py` 通过（exit 0）；`ui-simple-acceptance.py` 30/30；`settings-pages.test.jsx` 50/50。
+- 发布方式：工作流的 publish 作业要仓库变量 `EASY_PRO_AUTO_PUBLISH=true`（目前没开，历史上每一轮都被跳过），
+  所以由执行方用同一条发布脚本 `scripts/ci/publish-pages.py` 把 **CI 验证通过的产物**提升到 gh-pages 根，
+  并做公网逐字节校验；校验不过自动回滚到上一个 Pages 文件树。
