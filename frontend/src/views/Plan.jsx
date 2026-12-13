@@ -10,7 +10,7 @@ import {
   planHasRoutines, exportPlanFile, printWholePlan, importPlanFile,
 } from '../sheets.jsx'
 import Icon from '../components/Icon.jsx'
-import EasyTrainingSwitch from '../components/EasyTrainingSwitch.jsx'
+import EasySubHead from '../components/EasySubHead.jsx'
 import { startPickerSheet } from '../components/StartSheets.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import { SeasonDeco } from '../components/Seasonal.jsx'
@@ -185,23 +185,15 @@ export default function Plan() {
   // A running programme wrote the schedule below (lib/programmes.js); the strip says whose it is.
   const progChip = programmeChip(S)
 
-  return <div className="narrow plan">
+  return <div className="ep-page plan">
     <SeasonDeco spot="header-bats" />
-    <header className="ep-page-head">
-      <button type="button" className="ep-back" data-back="/training" onClick={() => nav('/training')}>‹ 训练</button>
-      <div className="ep-page-head-row">
-        <div>
-          <h1 className="ep-page-title">{t('Plan')}</h1>
-          <p className="ep-page-summary">{mode === 'rotation' ? t('Your routines in a loop') : t('Your weekly routine')}</p>
-        </div>
-        <div className="ep-head-actions">
-          {showCoach && <Button size="sm" variant="tinted" icon="sparkles" onClick={() => nav('/coach')}>{t('Coach')}</Button>}
-          <button className="iconbtn" data-tour="plan-menu" onClick={openMenu} aria-label={t('Plan options')} title={t('Plan options')}><Icon name="share" /></button>
-        </div>
-      </div>
-    </header>
-    {/* 训练入口的两个站点：今日训练 ↔ 每周计划（左右滑动由 lib/easy-swipe-stations.js 负责）。 */}
-    <EasyTrainingSwitch active="week" className="ep-training" />
+    {/* Easy Pro 里这是「周计划 → 管理循环」进来的二级页：统一的二级页头部，返回到周计划。 */}
+    <EasySubHead title={t('Plan')} backLabel="周计划" backTo="/plan"
+      summary={mode === 'rotation' ? t('Your routines in a loop') : t('Your weekly routine')}
+      actions={<>
+        {showCoach && <Button size="sm" variant="tinted" icon="sparkles" onClick={() => nav('/coach')}>{t('Coach')}</Button>}
+        <button type="button" className="ep-icon-btn" data-tour="plan-menu" onClick={openMenu} aria-label={t('Plan options')} title={t('Plan options')}><Icon name="share" /></button>
+      </>} />
     <input ref={fileRef} type="file" accept="application/json,.json" onChange={pickFile} hidden />
     <Segmented className="plan-views" tour="plan-views" value={view} onChange={setView}
       options={[{ value: 'schedule', label: t('Schedule') }, { value: 'routines', label: t('Routines') }]} />

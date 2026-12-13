@@ -90,6 +90,7 @@ import { POLICIES_FOR, POLICY_NAME, POLICY_DESC, profileRule } from '../lib/prog
 import { STEPS, profileStep, stepOverrides, applyStepToAll, fmtStepLabel } from '../lib/weight-step.js'
 import { PAGES, ROOT_GROUPS, WATCH_PAGES, pageVisible, onRoot, searchSettings, pageTrail } from './settings-pages.js'
 import EasySettingsRoot from './EasySettingsRoot.jsx'
+import EasySubHead from '../components/EasySubHead.jsx'
 import { platformNow } from '../lib/platform-now.js'
 import { pathBefore } from '../lib/nav.js'
 import WatchSettingsPage from './WatchSettings.jsx'
@@ -1412,11 +1413,18 @@ export default function Settings({ page = null, find = null, via = null, entryKe
   /* ---------------- a page ---------------- */
   if (page && pages[page]) {
     const parent = PAGES[page].parent
+    const backTo = ((window.history.state?.idx || 0) > 0 ? pathBefore() : null) || (parent ? '/settings/' + parent : '/settings')
+    // Easy Pro 的设置二级页和它的其它二级页是同一个页面骨架（.ep-page + 统一的返回栏）：
+    // 页面里的分组卡片、行与按钮由 easy.css 收成和 Easy 自己的同一套。
+    if (ctx.easy) return <div className="ep-page ep-settings-sub" ref={body}>
+      <EasySubHead title={t(PAGES[page].title)} backLabel={parent ? t(PAGES[parent].title) : '设置'} backTo={backTo} onBack={back} backTour="sp-back" />
+      {pages[page]()}
+    </div>
     return <div className="narrow" ref={body}>
       <div className="sp-nav">
         {/* Named by what it says ("Settings", "Workout"), so a voice command for the visible
             word finds it; the chevron is hidden from assistive tech. */}
-        <button className="sp-back" data-tour="sp-back" data-back={((window.history.state?.idx || 0) > 0 ? pathBefore() : null) || (parent ? '/settings/' + parent : '/settings')} onClick={back}>
+        <button className="sp-back" data-tour="sp-back" data-back={backTo} onClick={back}>
           <Icon name="chevronLeft" /><span>{parent ? t(PAGES[parent].title) : t('Settings')}</span>
         </button>
         <h1 className="sp-title">{t(PAGES[page].title)}</h1>

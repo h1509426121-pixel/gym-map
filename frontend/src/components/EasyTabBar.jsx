@@ -30,12 +30,16 @@ const ICONS = {
 export default function EasyTabBar() {
   const nav = useNavigate()
   const loc = useLocation()
-  const S = useStore(s => s.S)
   const user = useStore(s => s.user)
   const isGuest = useStore(s => s.isGuest())
+  // 只订阅「有没有进行中的训练」这一个布尔值：记一组、勾一组都不再让底部导航重画一次。
+  const sessionOn = useStore(s => {
+    const a = s.S?.active
+    return !!a && !a.editingWorkoutId && !a.backfill && a.start > 0
+  })
   if (!user && !isGuest) return null
   const cur = loc.pathname.split('/')[1] || 'recovery'
-  const running = !!S?.active && cur !== 'workout' && !S.active.editingWorkoutId && !S.active.backfill && S.active.start > 0
+  const running = sessionOn && cur !== 'workout'
   return (
     <nav className="ep-tabbar" aria-label="主导航">
       {TABS.map(tab => {

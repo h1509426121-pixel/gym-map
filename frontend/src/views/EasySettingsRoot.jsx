@@ -1,6 +1,5 @@
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
-import { Section, Row } from '../components/ui.jsx'
 import Icon from '../components/Icon.jsx'
 import { AvatarFace } from '../components/Avatar.jsx'
 import { useEasyAccountStatus } from '../lib/easy-account-status.js'
@@ -19,6 +18,9 @@ import { xiaomiSummary } from '../lib/easy-xiaomi.js'
 // 每个功能只有一个主要管理位置：设备读数明细在「设备与健康」，同步状态、备份、导入、回收站与冲突
 // 都在「数据与同步」，详细训练参数在「训练偏好」，版本、许可证、源码与声明在「关于」。
 // 账户只有资料卡这一个入口（主线 3.16.21 去掉了与它重复的「Easy Pro 账户」行）。
+//
+// 页面骨架、行与头像和其它 Easy 页面是同一套（.ep-page / .ep-row）：设置不再是一套单独的
+// 彩色图标列表，图标块与分组卡片只在这里出现过。
 
 export default function EasySettingsRoot({ open, home }) {
   const nav = useNavigate()
@@ -33,41 +35,73 @@ export default function EasySettingsRoot({ open, home }) {
   const history = historyStatus(st, { workouts: (S.workouts || []).length })
   const syncValue = history.tone === 'warn' || history.read || history.importOld ? history.title : syncStateLabel(st.sync, st.docSync)
 
+  const groups = [
+    {
+      title: '训练',
+      rows: [
+        { title: '训练场馆', value: venue ? `${venue} · 地图` : '还没有地图', onClick: () => to('/gym-map') },
+        { title: '训练偏好', onClick: () => to('/training-prefs') },
+        { title: '计时提醒', onClick: () => open('alerts') },
+      ],
+    },
+    {
+      title: '数据与设备',
+      rows: [
+        { title: '设备与健康', value: connected ? '已连接' : '未连接', onClick: () => to('/xiaomi') },
+        // 备份、导入、回收站与冲突都在「数据与同步」的数据管理里，这里不再重复入口。
+        { title: '数据与同步', value: syncValue, onClick: () => to('/sync') },
+      ],
+    },
+    {
+      title: '其他',
+      rows: [
+        { title: '外观', onClick: () => open('look') },
+        { title: '隐私与安全', onClick: () => open('privacy') },
+        { title: '关于', onClick: () => open('about') },
+      ],
+    },
+  ]
+
   return (
-    <div className="narrow ep-settings-root">
-      <div className="ep-settings-head">
-        <h1 className="sp-root-title">设置</h1>
-        <button type="button" className="ep-settings-close" onClick={home} aria-label="关闭设置"><Icon name="xmark" /></button>
-      </div>
+    <div className="ep-page ep-settings">
+      <header className="ep-page-head ep-page-head-row">
+        <div>
+          <h1 className="ep-page-title">设置</h1>
+        </div>
+        <div className="ep-head-actions">
+          <button type="button" className="ep-gear" onClick={home} aria-label="关闭设置"><Icon name="xmark" /></button>
+        </div>
+      </header>
 
-      <Section>
-        <button className="lrow tap sp-acct" data-tour="settings-account" onClick={() => to('/account')}>
-          <AvatarFace name={faceName} />
-          <span className="lrow-m">
-            <span className="lrow-t">{acc ? (acc.display_name || '已登录') : '本机模式'}</span>
-            <span className="lrow-s">{acc ? '已登录' : '数据只在这台设备上'}</span>
+      <section className="ep-card ep-list-card" aria-label="账户">
+        <button type="button" className="ep-row" data-tour="settings-account" onClick={() => to('/account')}>
+          <AvatarFace name={faceName} className="ep-data-avatar-face" />
+          <span className="ep-row-label ep-stack">
+            <span>{acc ? (acc.display_name || '已登录') : '本机模式'}</span>
+            <span className="ep-row-sub">{acc ? '已登录' : '数据只在这台设备上'}</span>
           </span>
-          <Icon name="chevronRight" className="lrow-c" />
+          <span className="ep-chevron" aria-hidden="true"><Icon name="chevronRight" /></span>
         </button>
-      </Section>
+      </section>
 
-      <Section title="训练">
-        <Row icon="mapPin" iconTint="var(--green)" title="训练场馆" value={venue ? `${venue} · 地图` : '还没有地图'} accessory="chevron" onClick={() => to('/gym-map')} />
-        <Row icon="slider" iconTint="var(--indigo)" title="训练偏好" accessory="chevron" onClick={() => to('/training-prefs')} />
-        <Row icon="bell" iconTint="var(--red)" title="计时提醒" accessory="chevron" onClick={() => open('alerts')} />
-      </Section>
-
-      <Section title="数据与设备">
-        <Row icon="heart" iconTint="var(--red)" title="设备与健康" value={connected ? '已连接' : '未连接'} accessory="chevron" onClick={() => to('/xiaomi')} />
-        {/* 备份、导入、回收站与冲突都在「数据与同步」的数据管理里，这里不再重复入口。 */}
-        <Row icon="reset" iconTint="var(--blue)" title="数据与同步" value={syncValue} accessory="chevron" onClick={() => to('/sync')} />
-      </Section>
-
-      <Section title="其他">
-        <Row icon="sun" iconTint="var(--orange)" title="外观" accessory="chevron" onClick={() => open('look')} />
-        <Row icon="shield" iconTint="var(--green)" title="隐私与安全" accessory="chevron" onClick={() => open('privacy')} />
-        <Row icon="info" iconTint="var(--grey)" title="关于" accessory="chevron" onClick={() => open('about')} />
-      </Section>
+      {groups.map(group => (
+        <section key={group.title} aria-label={group.title}>
+          <h2 className="ep-day-head">{group.title}</h2>
+          <ul className="ep-list-reset ep-card ep-list-card">
+            {group.rows.map(row => (
+              <li key={row.title}>
+                <button type="button" className="ep-row" onClick={row.onClick}>
+                  <span className="ep-row-label ep-stack">
+                    <span>{row.title}</span>
+                  </span>
+                  {row.value && <span className="ep-row-value">{row.value}</span>}
+                  <span className="ep-chevron" aria-hidden="true"><Icon name="chevronRight" /></span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
     </div>
   )
 }
