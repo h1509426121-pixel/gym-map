@@ -1,6 +1,6 @@
 import { showsDashboard } from '../lib/trainer-api.js'
 import { recordHintsOn } from '../lib/set-records.js'
-import { setRecoveryHint } from '../lib/recovery-hint.js'
+import { EASY_EXERCISE_MEDIA } from '../lib/easy-defaults.js'
 import { useEffect, useRef, useState, forwardRef, useSyncExternalStore } from 'react'
 import { useNavigate, useParams, useLocation, Navigate } from 'react-router-dom'
 import { useStore, DEF, hasData } from '../store/useStore.js'
@@ -766,16 +766,17 @@ export default function Settings({ page = null, find = null, via = null, entryKe
         )}
         {/* 'full'/'mini' is also what the tap-toggle on the workout animation writes; 'off' hides
             workout media entirely (library, detail sheet and picker thumbs are unaffected).
-            Legacy/unknown values read as 'full'. */}
-        <Row icon="image" iconTint="var(--teal)" title={t('Exercise animations')}>
+            Legacy/unknown values read as 'full'. Easy Pro ships no exercise media
+            (lib/easy-defaults.js), so both rows only exist in a build that does. */}
+        {EASY_EXERCISE_MEDIA && <Row icon="image" iconTint="var(--teal)" title={t('Exercise animations')}>
           <Segmented className="seg-inline"
             options={[{ value: 'full', label: t('Full') }, { value: 'mini', label: t('Small') }, { value: 'off', label: t('Hidden') }]}
             value={S.gifSize === 'mini' || S.gifSize === 'off' ? S.gifSize : 'full'}
             onChange={v => update(s => { s.gifSize = v })} />
-        </Row>
+        </Row>}
         {/* Store apps: how sharp the animations are, from packs this device downloads. Per device,
             never synced: the profile is not touched (components/Animations.jsx). */}
-        <AnimationQualityRow />
+        {EASY_EXERCISE_MEDIA && <AnimationQualityRow />}
       </Section>
       {/* A workout left running (lib/forgotten-workout.js): the phone apps ask and end it, and tell the watches. */}
       {MOBILE && <ForgottenRows mobile />}
@@ -1120,13 +1121,9 @@ export default function Settings({ page = null, find = null, via = null, entryKe
         </div>
         {/* The little pictures in the app (the streak flame, medals, freezes, the advent calendar):
             openGym's own icons by default, which follow the accent and the theme, or the phone's
-            emoji for those who like them (components/Glyph.jsx). Synced like the theme. */}
-        <Row icon="sparkles" iconTint="var(--orange)" title={t('Icons')} subtitle={t('The flame, the medals and friends.')}>
-          <Segmented className="seg-inline"
-            options={[{ value: 'opengym', label: 'openGym' }, { value: 'emoji', label: t('Emoji') }]}
-            value={S.icons === 'emoji' ? 'emoji' : 'opengym'}
-            onChange={v => update(s => { if (v === 'emoji') s.icons = 'emoji'; else delete s.icons })} />
-        </Row>
+            emoji for those who like them (components/Glyph.jsx). Synced like the theme.
+            Easy Pro serves none of those surfaces (motivation and seasonal are off in every
+            profile, lib/easy-policy.js), so the switch is gone with them. */}
         {/* Your own streak flame and freeze, over either choice above (components/StreakIconPicker.jsx). */}
         {on('motivation') && <StreakIconRows />}
         {/* How forgiving the streak is (components/StreakRule.jsx), from the moment it is saved. */}
@@ -1159,8 +1156,8 @@ export default function Settings({ page = null, find = null, via = null, entryKe
         </Row>
         {/* Which figure the exercise animations show where both exist (about 940 exercises; the
             rest are drawn once). Only the picture changes: the exercise and its id stay the same,
-            so nothing logged is touched, on this device or any other. */}
-        <Row icon="figureStrength" iconTint="var(--teal)" title={t('Exercise drawings')}
+            so nothing logged is touched, on this device or any other. No media in this build. */}
+        {EASY_EXERCISE_MEDIA && <Row icon="figureStrength" iconTint="var(--teal)" title={t('Exercise drawings')}
           subtitle={t('Where an exercise is drawn on both figures. Your workouts stay exactly as they are.')}>
           <Segmented
             className="seg-inline"
@@ -1168,14 +1165,17 @@ export default function Settings({ page = null, find = null, via = null, entryKe
             value={figureOf(S)}
             onChange={v => update(s => { s.exFigure = v })}
           />
-        </Row>
+        </Row>}
       </Section>
       {/* Halloween and whatever comes after it (lib/seasonal.js), on a page of their own. */}
       {on('seasonal') && <Section>
         <Row icon="pumpkin" iconTint="var(--orange)" title={t('Seasonal themes')} subtitle={t('Little extras for the time of year.')}
           value={activeSeasonTitle(S)} accessory="chevron" onClick={() => open('themes')} />
       </Section>}
-      <Section title={t('On Home')}>
+      {/* Easy Pro 没有上游首页（/home 不进构建，App.jsx 把它指到训练页）：首页排布、首页体重卡、
+          首页恢复提示、首页每周组数这四个开关调的是一张不存在的页面，全部去掉；搜索索引同步
+          （views/settings-pages.js）。这一组剩下的行与首页无关，所以不再叫「首页上」。 */}
+      <Section>
         {/* The gym check-in's own switch moved to Settings → Modules (1.4.4, lib/modules.js). */}
         {/* NFC stickers (components/Nfc.jsx): only where the phone or the browser can write one. */}
         {nfcOK && on('checkin') && <Row icon="nfc" iconTint="var(--blue)" title={t('Set up an NFC sticker')}
@@ -1183,20 +1183,8 @@ export default function Settings({ page = null, find = null, via = null, entryKe
         {/* Siri & Shortcuts / Assistant (components/VoiceShortcuts.jsx): the phone app only. */}
         {MOBILE && platformNow() && <Row icon="chat" iconTint="var(--purple)" title={voiceRowTitle()}
           subtitle={platformNow() === 'android' ? t('Start a workout or log your weight from the app icon.') : t('Start a workout or log your weight by voice.')} accessory="chevron" onClick={voiceShortcutsSheet} />}
-        {/* Which cards Home and Stats show, folded or in which order (components/PageLayout.jsx, #1119). */}
-        <Row icon="layout" iconTint="var(--blue)" title={t('Customize')} value={t('Home')} accessory="chevron" onClick={() => layoutSheet('home')} />
+        {/* Which cards Stats shows, folded or in which order (components/PageLayout.jsx, #1119). */}
         <Row icon="layout" iconTint="var(--blue)" title={t('Customize')} value={t('Stats')} accessory="chevron" onClick={() => layoutSheet('stats')} />
-        {/* The Home summary is optional; hiding it leaves weight logging, history and Stats intact. */}
-        {on('body') && <Row icon="scale" iconTint="var(--green)" title={t('Body weight')}
-          subtitle={t('Show the body weight card on Home.')}>
-          <Switch checked={S.showWeightCard !== false} onChange={v => update(s => { s.showWeightCard = v })} />
-        </Row>}
-        {/* A small card when a muscle is still recovering or has been left out a while
-            (lib/recovery-hint.js). One at a time, and it can be put away for the day. */}
-        {on('health') && <Row icon="figureStrength" iconTint="var(--green)" title={t('Recovery tips')}
-          subtitle={t('A small hint on Home about what has rested and what is still recovering.')}>
-          <Switch aria-label={t('Recovery tips')} checked={S.recoveryHint !== false} onChange={v => update(s => { setRecoveryHint(s, v) })} />
-        </Row>}
         {/* Three goals a month on Home, sized to how you train (lib/challenges.js). Off: no card,
             no Stats progress; badges already earned stay on the shelf. */}
         {/* Monday's Your week and the 1st's Your month (lib/recap.js). On unless switched off. */}
@@ -1205,11 +1193,6 @@ export default function Settings({ page = null, find = null, via = null, entryKe
           <Switch aria-label={t('Week and month recap')} checked={S.recap !== false} onChange={v => update(s => { s.recap = v; if (v) s.recapSeen = null })} />
         </Row>}
         <WrappedBodyRow S={S} update={update} />
-        {/* This week's sets for the muscle with the most room, under the streak (components/WeeklySets.jsx). */}
-        <Row icon="figureStrength" iconTint="var(--teal)" title={t('Weekly sets on Home')}
-          subtitle={t('The muscle with the most room left this week, under your streak.')}>
-          <Switch aria-label={t('Weekly sets on Home')} checked={S.homeMuscleSets === true} onChange={v => update(s => { s.homeMuscleSets = v })} />
-        </Row>
         {on('motivation') && <Row icon="target" iconTint="var(--orange)" title={t('Monthly challenges')}
           subtitle={t('Three goals a month on Home, sized to how you train.')}>
           <Switch aria-label={t('Monthly challenges')} checked={S.monthlyChallenges !== false} onChange={v => update(s => { s.monthlyChallenges = v; if (v) s.challengesHidden = null })} />

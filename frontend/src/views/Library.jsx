@@ -24,6 +24,7 @@ import { isFav, sortFavouritesFirst, sortYoursFirst, usageOf } from '../lib/favo
 import { SeasonDeco } from '../components/Seasonal.jsx'
 import { libraryOn } from '../lib/shared-api.js'
 import { isOn } from '../lib/modules.js'
+import { EASY_EXERCISE_MEDIA } from '../lib/easy-defaults.js'
 
 export default function Library() {
   const nav = useNavigate()
@@ -109,9 +110,13 @@ export default function Library() {
         {/* Bodyweight skill chains, easiest to hardest (components/Ladders.jsx). */}
         <Button size="sm" variant="tinted" icon="stairs" onClick={laddersSheet} data-ladders>{t('Ladders')}</Button>
       </div>
-      <p className="ep-page-summary lib-count">{ownCount
-        ? tn('{1} animated exercises + 1 of your own', '{1} animated exercises + {0} of your own', ownCount, EXDB.length)
-        : t('{0} exercises with animations', EXDB.length)}</p>
+      {/* A build without exercise media (lib/easy-defaults.js) says how many exercises there are;
+          saying they are animated would be untrue. */}
+      <p className="ep-page-summary lib-count">{EASY_EXERCISE_MEDIA
+        ? (ownCount
+          ? tn('{1} animated exercises + 1 of your own', '{1} animated exercises + {0} of your own', ownCount, EXDB.length)
+          : t('{0} exercises with animations', EXDB.length))
+        : t('{0} exercises', EXDB.length + ownCount)}</p>
     </header>
     <div className="search-row" data-tour="lib-search" style={{ marginBottom: 10 }}><div className={'search' + (narrowed ? ' has-count' : '') + (q ? ' has-clear' : '')}><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
       <input className="input" placeholder={t('Search…')} value={q} onChange={e => { setQ(e.target.value); setShown(40) }} />
