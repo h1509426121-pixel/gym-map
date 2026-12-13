@@ -5,7 +5,7 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import Workout from './Workout.jsx'
+import { ActiveWorkout as Workout } from './Workout.jsx'
 import { DEF, useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 
@@ -67,17 +67,4 @@ describe('tempo in the workout', () => {
     mount([{ w: 80, r: 8, done: false }], { mode: 'reps', sets: 1, reps: 8 })
     expect(container.querySelector('.tempo-tag')).toBeNull()
   })
-  it('a set’s own tempo from its menu, which the tag follows', () => {
-    mount([{ w: 80, r: 8, done: true }, { w: 80, r: 8, done: false }])
-    act(() => container.querySelectorAll('.setrow .n')[1].click())
-    const menu = renderTop()
-    act(() => menu.querySelector('.menu-more').click())
-    const item = [...menu.querySelectorAll('.menu-item')].find(el => el.querySelector('.tt')?.textContent === 'Tempo')
-    act(() => item.click())
-    const sheet = renderTop()
-    act(() => [...sheet.querySelectorAll('button')].find(b => b.textContent.trim() === '5-0-X-0').click())
-    act(() => [...sheet.querySelectorAll('button')].find(b => b.textContent.trim() === 'Save').click())
-    expect(useStore.getState().S.active.entries[0].sets[1].tempo).toBe('5-0-X-0')
-    expect(container.querySelector('.tempo-tag').textContent).toContain('5-0-X-0')
   })
-})

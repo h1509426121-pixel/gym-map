@@ -2,7 +2,7 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { parseHTML } from 'linkedom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import Workout from './Workout.jsx'
+import { ActiveWorkout as Workout } from './Workout.jsx'
 import { makeSideSet } from '../lib/workout-model.js'
 
 // In list and compact view a superset is one `.wl-unit`, so moving the marker from one member to

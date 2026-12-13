@@ -798,7 +798,7 @@ function ExerciseBlock({ entryIdx, compact, listed, editing, onToggle, onToggleS
     {refLine}
     {/* What the progression policy decided for this session, and why: a line to read, not a button
         (the policy itself lives in the plan's advanced settings). */}
-    {guidance && <div className={'progline' + (plan.kind === 'deload' ? ' warn' : '')}>
+    {guidance && !editing && <div className={'progline' + (plan.kind === 'deload' ? ' warn' : '')}>
       <Icon name={plan.kind === 'up' ? 'arrowUp' : plan.kind === 'deload' || plan.prog?.deload ? 'arrowDown' : plan.kind === 'programme' ? 'calendar' : 'lightbulb'} />
       <span><strong>{t(guidance.policyLabel)}</strong> · {t(...guidance.why)}{guidance.prog?.rpe != null && <> · {t('aim for {0}', (r => `${t(r.k)} ${fmtNum(r.v)}`)(rpeAs(guidance.prog.rpe, effortOf(S))))}</>}</span>
     </div>}
@@ -1053,10 +1053,17 @@ const coveredTop = () => {
   return inset
 }
 
-// `embedded`: only the one exercise block of `only`, inside the single-exercise record sheet —
-// no page chrome, no navigation, no completion sheet. Without it this is the whole session as
-// one stacked list (the page history backfill and editing use).
-export function ActiveWorkout({ embedded = false, only = null }) {
+// The session itself. `embedded`: only the one exercise block of `only`, inside the single-exercise
+// record sheet — no page chrome, no navigation, no completion sheet. Without it this is the whole
+// session as one stacked list (the page history backfill and editing use).
+export function ActiveWorkout(props) {
+  const active = useStore(s => s.S.active)
+  // 会话没了（保存、放弃）就什么都不画；路由组件（Workout）负责跳回训练首页。
+  if (!active) return null
+  return <Session {...props} />
+}
+
+function Session({ embedded = false, only = null }) {
   const nav = useNavigate()
   const S = useStore(s => s.S)
   const tourSandbox = useStore(s => s.tourSandbox)

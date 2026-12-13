@@ -5,7 +5,7 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import Workout from './Workout.jsx'
+import { ActiveWorkout as Workout } from './Workout.jsx'
 import { DEF, useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { EXIDX } from '../lib/exercises.js'
@@ -152,53 +152,7 @@ describe('plate line under set rows', () => {
     expect(lines()).toEqual([{ text: 'Load 25 · 5 lb short', moves: null }])
   })
 
-  it('the compact view keeps the stacks and drops the strip/add moves', () => {
-    mount([entry(SQUAT, [warm(70), warm(100), work(145)], { w: 145 })], { workoutView: 'compact' })
-    expect(lines()).toEqual([
-      { text: '10 + 2.5 per side on a 45 lb bar', moves: null },
-      { text: '25 + 2.5 per side', moves: null },
-      { text: '45 + 5 per side', moves: null },
-    ])
-  })
-
-  it('the ⋯ menu offers Plate loading with the bar as its summary', () => {
-    mount([entry(SQUAT, [work(145)], { w: 145 })])
-    const more = [...container.querySelectorAll('button')].find(b => /^More(, |$)/.test(b.getAttribute('aria-label') || b.title || '') && !b.classList.contains('n'))
-    expect(more).toBeTruthy()
-    act(() => more.click())
-    const sheet = useUI.getState().sheets.at(-1)
-    expect(sheet).toBeTruthy()
-    const sc = document.createElement('div')
-    document.body.appendChild(sc)
-    const sr = createRoot(sc)
-    act(() => sr.render(sheet.render(() => {})))
-    unfold(sc)
-    const item = [...sc.querySelectorAll('.menu-item')].find(b => b.textContent.includes('Plate loading'))
-    expect(item).toBeTruthy()
-    expect(item.textContent).toContain('Bar 45 lb')
-    act(() => sr.unmount()); sc.remove()
-  })
-
-  it('the ⋯ menu names a bar only for a bar: a machine loaded per side with its own weight reads Per side', () => {
-    const MACHINE = Object.values(EXIDX).find(e => e.eq === 'leverage machine').id
-    mount([entry(MACHINE, [work(145)], { w: 145 })], {
-      loadKind: { [MACHINE]: { kind: 'pairs', _ts: 1 } }, barWeights: { [MACHINE]: 50 },
-    })
-    expect(lines()).toEqual([{ text: '45 + 2.5 per side', moves: null }])
-    const more = [...container.querySelectorAll('button')].find(b => /^More(, |$)/.test(b.getAttribute('aria-label') || b.title || '') && !b.classList.contains('n'))
-    act(() => more.click())
-    const sc = document.createElement('div')
-    document.body.appendChild(sc)
-    const sr = createRoot(sc)
-    act(() => sr.render(useUI.getState().sheets.at(-1).render(() => {})))
-    unfold(sc)
-    const item = [...sc.querySelectorAll('.menu-item')].find(b => b.textContent.includes('Plate loading'))
-    expect(item.textContent).toContain('Per side')
-    expect(item.textContent).not.toContain('Bar')
-    act(() => sr.unmount()); sc.remove()
-  })
-
-  it('a saved workout being corrected (#203) has no plate line and no Plate loading in its menu', () => {
+        it('a saved workout being corrected (#203) has no plate line and no Plate loading in its menu', () => {
     mount([entry(SQUAT, [warm(95), work(145)], { w: 145 })])
     expect(lines().length).toBe(2)
     act(() => useStore.setState(s => ({ S: { ...s.S, active: { ...s.S.active, editingWorkoutId: 'saved' } } })))

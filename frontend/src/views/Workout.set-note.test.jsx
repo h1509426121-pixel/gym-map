@@ -5,7 +5,7 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import Workout from './Workout.jsx'
+import { ActiveWorkout as Workout } from './Workout.jsx'
 import { DEF, useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 
@@ -51,6 +51,9 @@ describe('a note on one set', () => {
     expect(container.querySelector('.setnote-line')).toBeNull()
     act(() => container.querySelectorAll('.setrow .n')[1].click())
     const menu = renderTop()
+    // 组内备注收在「更多」里：像用户那样先展开。
+    const more = menu.querySelector('.menu-more')
+    if (more) act(() => more.click())
     const item = [...menu.querySelectorAll('button, [role="button"], .menu-item')].find(el => el.textContent.includes('A word about this set'))
     act(() => item.click())
     const sheet = renderTop()

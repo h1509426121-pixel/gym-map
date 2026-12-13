@@ -9,7 +9,7 @@ import { rowName, rowNameClass, rowSub } from '../lib/easy-exercise-list.js'
 export default function EasyExerciseRow({ ex, onOpen, onAction, added = false }) {
   const name = rowName(ex)
   return (
-    <div className="ep-ex-row" data-added={added || undefined}>
+    <div className="ep-ex-row" data-id={ex.id} data-added={added || undefined}>
       <button type="button" className="ep-ex-main" onClick={() => onAction?.(ex)}>
         <span className={'ep-ex-name ' + rowNameClass(ex)}>{name}</span>
         <span className="ep-ex-sub">{rowSub(ex)}</span>

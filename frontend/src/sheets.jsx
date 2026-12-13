@@ -2071,13 +2071,16 @@ export function swapActiveWorkoutExercise(index) {
 
   // 同一个动作选择器（components/EasyExercisePicker.jsx），默认只列练同一块肌肉的动作；点一下就换，
   // 不先弹配置、不重新选场馆（沿用当前场馆）。只改今天这一堂，不动计划。
+  // 换进来的动作沿用这个位置原来的组数与次数，重量用新动作自己上次练的：
   // One of the slot's planned backups opens at its plan (its own, #978, else the slot's), the way
-  // the ⋯ menu's one-tap swap does; anything else at its defaults.
-  const asBackup = ex => {
+  // the ⋯ menu's one-tap swap does; anything else carries the slot's own plan over.
+  const configFor = ex => {
     const cur = S().active?.entries?.[index]
-    return cur && (cur.target?.subs || []).includes(ex.id)
-      ? backupSlotConfig({ ...plannedConfigOf(cur), id: cur.id }, ex.id, S(), cur.rid, id => !!EXIDX[id])
-      : null
+    if (!cur) return pickedExerciseConfig(ex.id, undefined, S())
+    const slot = { ...plannedConfigOf(cur), id: cur.id }
+    return (cur.target?.subs || []).includes(ex.id)
+      ? backupSlotConfig(slot, ex.id, S(), cur.rid, id => !!EXIDX[id])
+      : replaceSlotExercise(slot, ex.id, S(), cur.rid)
   }
   const currentId = active.entries[index].id
   const sheet = openEasyExercisePicker({
@@ -2088,7 +2091,7 @@ export function swapActiveWorkoutExercise(index) {
       // the workout. Picking the exercise that is already there changes nothing.
       sheet.close()
       if (ex.id === currentId) return
-      commitActiveSwap(index, ex, asBackup(ex) || pickedExerciseConfig(ex.id, undefined, S()))
+      commitActiveSwap(index, ex, configFor(ex))
     },
   })
 }
