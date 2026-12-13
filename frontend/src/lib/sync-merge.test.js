@@ -1077,6 +1077,76 @@ describe('what a merge could not keep goes to conflicts (lib/easy-recover.js)', 
     const B = base({ _ts: 200, trash: { 'workouts:w2': { id: 'workouts:w2', of: 'workouts', key: 'w2', at: 200, record: { id: 'w2' }, _ts: 200 } } })
     expect(Object.keys(mergeStates(A, B).trash).sort()).toEqual(['workouts:w1', 'workouts:w2'])
   })
+
+  it('keeps the version of a custom exercise, a gym profile or a gym card that lost the same way', () => {
+    const S = base({ _ts: 100,
+      customEx: [{ id: 'c1', n: 'Landmine press', custom: true, _ts: 50 }],
+      equipProfiles: [{ id: 'eq1', name: 'Home', equipment: ['dumbbell'] }],
+      gymCards: [{ id: 'g1', name: 'FitX', code: '' }] })
+    const A = change(S, 1000, x => { x.customEx[0].n = 'Landmine press (1 arm)'; x.equipProfiles[0].name = 'Home gym'; x.gymCards[0].code = '111' })
+    const B = change(S, 2000, x => { x.customEx[0].n = 'Landmine press (2 arms)'; x.equipProfiles[0].name = 'Garage'; x.gymCards[0].code = '222' })
+    for (const m of [mergeStates(A, B), mergeStates(B, A)]) {
+      expect(m.customEx[0].n).toBe('Landmine press (2 arms)')
+      expect(m.equipProfiles[0].name).toBe('Garage')
+      expect(m.gymCards[0].code).toBe('222')
+      const kept = Object.values(m.conflicts)
+      expect(kept.map(e => e.of).sort()).toEqual(['customEx', 'equipProfiles', 'gymCards'])
+      expect(kept.find(e => e.of === 'customEx').record.n).toBe('Landmine press (1 arm)')
+      expect(kept.find(e => e.of === 'equipProfiles').record.name).toBe('Home gym')
+      expect(kept.find(e => e.of === 'gymCards').record.code).toBe('111')
+    }
+  })
+
+  it("keeps the photo of a custom exercise that lost — it is its own, not a workout's joined media", () => {
+    const S = base({ _ts: 100, customEx: [{ id: 'c1', n: 'Landmine press', custom: true, _ts: 50 }] })
+    const A = change(S, 1000, x => { x.customEx[0].media = { hash: 'aaa', kind: 'img' } })
+    const B = change(S, 2000, x => { x.customEx[0].media = { hash: 'bbb', kind: 'img' } })
+    const m = mergeStates(A, B)
+    expect(m.customEx[0].media.hash).toBe('bbb')
+    expect(Object.values(m.conflicts).map(e => e.record.media.hash)).toEqual(['aaa'])
+  })
+
+  it('keeps the other version of a day both devices measured differently', () => {
+    const S = base({ _ts: 100, measurements: [{ d: '2026-10-01', t: 50, waist: 80 }] })
+    const A = change(S, 1000, x => { x.measurements[0].waist = 82 })
+    const B = change(S, 2000, x => { x.measurements[0].bodyFat = 15 })
+    for (const m of [mergeStates(A, B), mergeStates(B, A)]) {
+      expect(m.measurements).toHaveLength(1)
+      const kept = Object.values(m.conflicts)
+      expect(kept).toHaveLength(1)
+      expect(kept[0]).toMatchObject({ of: 'measurements', key: '2026-10-01' })
+      expect(kept[0].record.waist).toBe(82)
+    }
+  })
+
+  it('notes nothing about a day the kept version covers whole', () => {
+    const S = base({ _ts: 100, measurements: [{ d: '2026-10-01', t: 50, waist: 80 }] })
+    const A = change(S, 1000, x => { x.restSec = 120 })
+    const B = change(S, 2000, x => { x.measurements[0].bodyFat = 15 })
+    const m = mergeStates(A, B)
+    expect(m.measurements[0]).toMatchObject({ waist: 80, bodyFat: 15 })
+    expect(m.conflicts).toBeUndefined()
+  })
+
+  it('keeps the venue map that lost when both devices changed the same venue', () => {
+    const S = base({ _ts: 100, gymMaps: { 'map-1': { v: 1, name: '我的场馆', items: [{ id: 'eq-1' }], _ts: 50 } } })
+    const A = change(S, 1000, x => { x.gymMaps['map-1'] = { ...x.gymMaps['map-1'], items: [{ id: 'eq-1' }, { id: 'eq-2' }], _ts: 1000 } })
+    const B = change(S, 2000, x => { x.gymMaps['map-1'] = { ...x.gymMaps['map-1'], items: [{ id: 'eq-1' }, { id: 'eq-3' }], _ts: 2000 } })
+    for (const m of [mergeStates(A, B), mergeStates(B, A)]) {
+      expect(m.gymMaps['map-1'].items.map(i => i.id)).toEqual(['eq-1', 'eq-3'])
+      const kept = Object.values(m.conflicts)
+      expect(kept).toHaveLength(1)
+      expect(kept[0]).toMatchObject({ of: 'gymMaps', key: 'map-1' })
+      expect(kept[0].record.items.map(i => i.id)).toEqual(['eq-1', 'eq-2'])
+    }
+  })
+
+  it('makes no conflict entries for these on sign-in either', () => {
+    const S = base({ _ts: 100, measurements: [{ d: '2026-10-01', t: 50, waist: 80 }], gymMaps: { 'map-1': { name: 'a', items: [], _ts: 50 } } })
+    const A = change(S, 1000, x => { x.measurements[0].waist = 82; x.gymMaps['map-1'] = { name: 'b', items: [{ id: 'x' }], _ts: 1000 } })
+    const B = change(S, 2000, x => { x.measurements[0].bodyFat = 15; x.gymMaps['map-1'] = { name: 'c', items: [{ id: 'y' }], _ts: 2000 } })
+    expect(mergeStates(A, B, { prefer: 'a' }).conflicts).toBeUndefined()
+  })
 })
 
 // 逐条盖章的表（STAMPED_MAPS）按条目合并，所以一张也不能再被当成「整个设置」盖章（OWN_MERGE）：

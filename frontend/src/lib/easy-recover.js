@@ -3,12 +3,14 @@
 // 回收站（`S.trash`）：一次改动从训练 / 计划里拿掉的记录留一份（`stampTrash`，store 的 update 每次都跑）。
 // 跨设备：按 `of:key` 盖章合并 —— 同一条记录只留一份，后删的那次为准。
 //
-// 冲突版本（`S.conflicts`）：两台设备把同一条记录的同一个字段改成了不同的值，合并只能留一个
-// （sync-merge 的 mergeEntry）。被换下来的那个版本原样记在这里，而不是悄悄丢掉。
+// 冲突版本（`S.conflicts`）：两台设备把同一条记录改出了不同的结果，合并只能留一个
+// （sync-merge 的 mergeEntry / mergeMeasurements / gymMaps）。被换下来的那个版本原样记在这里，
+// 而不是悄悄丢掉。训练、计划、自定义动作、场馆档案、场馆卡、每天的体测与每个场馆的地图都在内。
 //
 // 恢复一律**生成新的记录 id**：原来的 id 上还挂着删除记录（`S.deleted`），用旧 id 放回去会被同步
-// 再次删掉；新 id 则是一条普通的记录。放弃 / 彻底删除不删键，而是写一个带时间戳的空壳
-// （`record: null`），这样「已经处理过」在别的设备上也成立，合并时不会把旧条目带回来。
+// 再次删掉；新 id 则是一条普通的记录。每天的体测与每个场馆的地图只有一份，没有「新的一条」可
+// 放：恢复是把两个版本对调，换下来的那份同样留在这里。放弃 / 彻底删除不删键，而是写一个带
+// 时间戳的空壳（`record: null`），这样「已经处理过」在别的设备上也成立，合并时不会把旧条目带回来。
 
 const list = v => (Array.isArray(v) ? v : [])
 const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -16,6 +18,13 @@ const clone = o => JSON.parse(JSON.stringify(o))
 
 /** 哪些列表进回收站：训练与计划（有内容、删错了会心疼的）。 */
 export const RECOVERABLE = Object.freeze(['workouts', 'routines'])
+/** 冲突版本能作为一条新记录放回去的列表：恢复生成新的 id，现在那条保持不动。 */
+export const RESTORABLE = Object.freeze(['workouts', 'routines', 'customEx', 'equipProfiles', 'gymCards'])
+/**
+ * 每天 / 每个场馆只有一份的表：恢复是把两个版本对调 —— 换下来的那份同样留进冲突版本，
+ * 所以「恢复」也不会丢东西。
+ */
+export const SWAPPABLE = Object.freeze(['measurements', 'gymMaps'])
 /** 回收站最多留几条；超出时最旧的先走。 */
 export const TRASH_MAX = 50
 /** 处理完的空壳留多久（过了就清掉，免得状态越攒越大）。 */
@@ -81,7 +90,8 @@ export function stampTrash(prev, next, now = Date.now()) {
  */
 export function conflictEntry(of, key, version) {
   const record = clone(version)
-  const at = Number(version?._ts) || 0
+  // 一条训练 / 计划 / 动作 / 场馆档案 / 场馆卡的版本带 `_ts`；一天的体测带的是 `t`。
+  const at = Number(version?._ts) || Number(version?.t) || 0
   return { id: `${of}:${key}:${at}:${hashOf(record)}`, of, key: String(key), at, record, _ts: at }
 }
 
@@ -93,25 +103,62 @@ export function addConflict(map, entry) {
 }
 
 /**
- * 恢复：作为一条新记录放回它的列表（新 id），原条目记为已处理。返回放回去的记录；没有可恢复的
- * 条目时返回 null。
+ * 恢复：作为一条新记录放回它的列表（新 id），原条目记为已处理。每天 / 每个场馆只有一份的表
+ * （体测、场馆地图）则是把两个版本对调，换下来的那份同样留进冲突版本。返回放回去的记录；没有
+ * 可恢复的条目时返回 null。
  */
 export function restoreEntry(S, mapName, id, now = Date.now()) {
   const map = isMap(S?.[mapName]) ? S[mapName] : null
   const entry = map?.[id]
-  if (!isMap(entry) || entry.record == null || !RECOVERABLE.includes(entry.of)) return null
+  if (!isMap(entry) || entry.record == null) return null
   const record = clone(entry.record)
+  let put = null
+  if (RESTORABLE.includes(entry.of)) put = putBack(S, entry, record, now)
+  else if (SWAPPABLE.includes(entry.of)) put = swapIn(S, entry, record, now)
+  if (!put) return null
+  // 对调时可能刚往同一个映射里记了换下来的那份（冲突版本里放回去的也是冲突版本），所以从
+  // 现在这一份接着写，而不是从进来时拿到的那一份。
+  S[mapName] = { ...(isMap(S[mapName]) ? S[mapName] : {}), [id]: { ...entry, record: null, cleared: true, _ts: now } }
+  return put
+}
+
+/** 作为一条自己的记录放回去（新 id），不带它原来那个版本的编辑戳。 */
+function putBack(S, entry, record, now) {
   const fresh = `${entry.key}~r${now.toString(36)}`
   record.id = fresh
-  // 放回去的是一条自己的记录：不带它原来那个版本的编辑戳。
   delete record._ts; delete record._f; delete record._u
   const target = list(S[entry.of]).slice()
   if (target.some(x => x && typeof x === 'object' && keyOf(entry.of, x) === fresh)) return null
   target.push(record)
   if (entry.of === 'workouts') target.sort((a, b) => (a.d === b.d ? (a.start || 0) - (b.start || 0) : a.d < b.d ? -1 : 1))
   S[entry.of] = target
-  S[mapName] = { ...map, [id]: { ...entry, record: null, cleared: true, _ts: now } }
   return record
+}
+
+/**
+ * 只有一份的记录：这个版本换上去，现在那份换下来进冲突版本。放上去的版本盖上现在的时间，
+ * 别的设备下次合并时才会认这次恢复。
+ */
+function swapIn(S, entry, record, now) {
+  if (entry.of === 'measurements') {
+    const target = list(S.measurements).slice()
+    const i = target.findIndex(x => x && String(x.d) === String(entry.key))
+    if (i >= 0) S.conflicts = addConflict(S.conflicts, conflictEntry('measurements', entry.key, target[i]))
+    const fresh = { ...record, d: String(entry.key), t: now }
+    if (i >= 0) target[i] = fresh
+    else { target.push(fresh); target.sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0)) }
+    S.measurements = target
+    return fresh
+  }
+  if (entry.of === 'gymMaps') {
+    const maps = isMap(S.gymMaps) ? { ...S.gymMaps } : {}
+    const current = maps[entry.key]
+    if (isMap(current)) S.conflicts = addConflict(S.conflicts, conflictEntry('gymMaps', entry.key, current))
+    maps[entry.key] = { ...record, _ts: now }
+    S.gymMaps = maps
+    return maps[entry.key]
+  }
+  return null
 }
 
 /** 放弃 / 彻底删除：条目留一个带时间戳的空壳。 */
