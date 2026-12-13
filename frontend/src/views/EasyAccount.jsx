@@ -157,6 +157,7 @@ export default function EasyAccount() {
                 退出登录
               </button>
             </div>
+            <p className="ep-note">退出后，这个账户在这台设备上的副本会留着，下次登录同一账户直接接着用。</p>
           </section>
 
           <section className="ep-card" aria-label="设备健康数据">
@@ -204,6 +205,37 @@ export default function EasyAccount() {
                   </div>
                 </form>
               )}
+          </section>
+
+          <section className="ep-card" aria-label="隐私与数据">
+            <h2 className="ep-card-title">隐私与数据</h2>
+            <ul className="ep-list-reset">
+              <li>
+                <div className="ep-row ep-row-static">
+                  <span className="ep-row-label ep-stack">
+                    这个账户的数据
+                    <span className="ep-row-sub">训练、身体、健康与营养记录属于这个账户，别的账户读不到。</span>
+                  </span>
+                </div>
+              </li>
+              <li>
+                <div className="ep-row ep-row-static">
+                  <span className="ep-row-label ep-stack">
+                    本机档案
+                    <span className="ep-row-sub">留在本机，登录不会把它们带到账户里。</span>
+                  </span>
+                </div>
+              </li>
+            </ul>
+            <div className="ep-row-actions">
+              <button type="button" className="ep-btn ep-btn-danger" disabled={!!busy} onClick={() => confirmSheet({
+                title: '移除这个账户在这台设备上的数据？',
+                message: '会退出登录，并删掉这个账户在这台设备上的副本。这台设备上还没同步到云端的数据会一起消失，无法恢复。',
+                confirmText: '移除并退出',
+                danger: true,
+                onConfirm: () => run('forget', async () => { await account.logout({ forget: true }); setMsg({ tone: 'ok', text: '已退出登录，并移除了这个账户在这台设备上的数据。' }) }),
+              })}>从这台设备上移除这个账户的数据</button>
+            </div>
           </section>
         </>
       )}

@@ -11,7 +11,7 @@ import { createAccountClient, loginMessage } from './easy-account-auth.js'
 import { pullAllItems, migrateAccountRows } from './easy-account-items.js'
 import { readAccountHealth, applyAccountHealth, healthReadArgs } from './easy-account-health.js'
 import { probeDocumentSync, pullDocument, pushDocument, mergeDocuments } from './easy-account-doc.js'
-import { activeOwner, setActiveOwner, loadAccountState, saveAccountState, stashLocalState, takeLocalState, dropLocalState } from './easy-account-scope.js'
+import { activeOwner, setActiveOwner, loadAccountState, saveAccountState, dropAccountState, stashLocalState, takeLocalState, dropLocalState } from './easy-account-scope.js'
 import { applyMigratedState } from './easy-migrate-import.js'
 import { announceIdentityChange, watchIdentityChanges, freezeWrites } from './easy-account-tabs.js'
 import { replaceDocument, switchDocument } from './easy-doc-replace.js'
@@ -156,10 +156,16 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
       activate(acc)
       return { account: acc, imported: null }
     }),
-    logout: guard(async () => {
+    /**
+     * 退出登录，回到本机模式。`forget` 为真时连这个账户在这台设备上的副本一起删掉
+     * （共享设备、转让手机前用）：这台设备上还没同步到云端的数据会一起消失，调用方必须先说清楚。
+     */
+    logout: guard(async ({ forget = false } = {}) => {
       if (account) persistAccount()
       await client.logout()
+      if (forget && account) dropAccountState(storage, account.user_id)
       backToLocal()
+      return { forgot: !!forget }
     }),
   })
 }
