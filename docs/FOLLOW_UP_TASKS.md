@@ -28,7 +28,8 @@
 2. **我自己的组记完时也触发轮换与计时**（已接上）
    - 调用点：`frontend/src/views/Workout.jsx` 里「这一组是新进度」之后（`useDuo.getState().noteMySet({ restSec })`）。
    - 约束：只有双人会话开启时才有作用；个人训练不受影响（`noteMySet` 内部先看会话）。
-   - 待真实页面验收：第三十刀只点到了**搭子一侧**的记组与轮换；我自己这一侧的组在浏览器里触发 `noteMySet` 的表现还没有点到。
+   - 调用点已逐行核对（`Workout.jsx` 的「新进度」分支里，休息时长与休息计时用同一个值）；store 行为有 `useDuo.test.js` 覆盖。
+     浏览器里点「我自己这一组」的端到端验收仍然没做。
 3. **搭子相关界面的多语言**
    - `frontend/src/views/EasyAccount.jsx`（搭子卡片）与 `frontend/src/components/EasyDuoBar.jsx` 目前是中文硬编码；
      要进 26 个语言包时走 `scripts/check-locales` 的同一套键。
