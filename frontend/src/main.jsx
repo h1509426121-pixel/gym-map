@@ -2,7 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.jsx'
 import { MOBILE } from './lib/mobile.js'
-import { useStore } from './store/useStore.js'
+import { useStore, restartedState } from './store/useStore.js'
 import { startMediaSync } from './lib/media-sync.js'
 import { startNativeKeyboard } from './lib/native-keyboard.js'
 import { registerDailyFormSource } from './lib/daily-form.js'
@@ -21,6 +21,7 @@ import { initBuildCaps } from './lib/channel.js'
 import { startNetLog } from './lib/net-log.js'
 import { applyDisplay } from './lib/display-prefs.js'
 import { getEasyAccount } from './lib/easy-account-singleton.js'
+import { resumeLocalProfileSwitch } from './lib/easy-local-profiles.js'
 
 // App.jsx restores per-route scroll itself; the browser's own attempt races it.
 // A script that dies before the app draws would otherwise leave the boot logo lifting forever.
@@ -42,6 +43,10 @@ applyEasyPolicy()
 
 // Easy Pro starts in Simplified Chinese on a device that never picked a language.
 applyEasyLanguageDefault()
+
+// 本机多档案：上一次切换档案如果没做完（App 被杀在中间），按名单重做一遍，
+// 不让这一份文档顶着另一个档案的名字继续用。在第一次绘制之前做完。
+resumeLocalProfileSwitch({ store: useStore, storage: localStorage, restartedState })
 
 // Settings → About → Network log (lib/net-log.js): from the very first request on.
 if (MOBILE) startNetLog()

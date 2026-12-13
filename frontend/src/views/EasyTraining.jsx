@@ -7,6 +7,9 @@ import { startOrPreview, startPickerSheet } from '../components/StartSheets.jsx'
 import EasySettingsLink from '../components/EasySettingsLink.jsx'
 import { startFlow, starterPlanSheet, workoutDetailSheet } from '../sheets.jsx'
 import { exOr } from '../lib/exercises.js'
+import Icon from '../components/Icon.jsx'
+import { getEasyAccount } from '../lib/easy-account-singleton.js'
+import { getLocalProfiles } from '../lib/easy-local-profiles-singleton.js'
 import { exerciseNameClass, exerciseNameFor } from '../lib/i18n.js'
 import { setLabel } from '../lib/history.js'
 import { isWarmupRow } from '../lib/workout-model.js'
@@ -53,6 +56,9 @@ export default function EasyTraining() {
   const venues = useMemo(() => mapsOf(S), [S.gymMaps]) // eslint-disable-line react-hooks/exhaustive-deps
   const mappedEx = useMemo(() => new Set(venues.flatMap(v => (v.map.items || []).flatMap(i => i.exIds || []))), [venues])
   const itemCount = useMemo(() => venues.reduce((n, v) => n + (v.map.items || []).length, 0), [venues])
+  // 本机档案（lib/easy-local-profiles.js）：这台设备上是谁在记录。账户模式下只有一个人，入口不出现。
+  const account = getEasyAccount().status()
+  const profile = account.signedIn ? null : getLocalProfiles().status().current
 
   const summary = running
     ? '训练进行中'
@@ -65,7 +71,15 @@ export default function EasyTraining() {
           <h1 className="ep-page-title">训练</h1>
           <p className="ep-page-summary">{cnDate(today)} · {cnWeekday(today)} · {summary}</p>
         </div>
-        <EasySettingsLink />
+        <div className="ep-head-actions">
+          {!account.signedIn && (
+            <button type="button" className="ep-profile-btn" onClick={() => nav('/profiles')} aria-label={`本机档案：${profile?.name || '我'}`}>
+              <Icon name="person" />
+              <span>{profile?.name || '我'}</span>
+            </button>
+          )}
+          <EasySettingsLink />
+        </div>
       </header>
 
       {running && (

@@ -10,15 +10,16 @@ export const LOCAL_STATE_KEY = 'easy_account_local_state_v1'
 export const ACTIVE_OWNER_KEY = 'easy_account_active_owner_v1'
 export const accountStateKey = ownerId => `easy_account_state_v1:${String(ownerId)}`
 
-const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v)
+export const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v)
 
-function readJson(storage, key) {
+export function readJson(storage, key) {
   let text = null
   try { text = storage.getItem(key) } catch { return null }
   if (!text) return null
   try { const v = JSON.parse(text); return isMap(v) ? v : null } catch { return null }
 }
-function writeJson(storage, key, value) {
+/** 存不下（空间不足）时返回 false —— 调用方必须如实告诉用户，不能假装存好了。 */
+export function writeJson(storage, key, value) {
   try { storage.setItem(key, JSON.stringify(value)); return true } catch { return false }
 }
 

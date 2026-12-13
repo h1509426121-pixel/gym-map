@@ -13,9 +13,9 @@ import { readAccountHealth, applyAccountHealth, healthReadArgs } from './easy-ac
 import { probeDocumentSync, pullDocument, pushDocument, mergeDocuments } from './easy-account-doc.js'
 import { activeOwner, setActiveOwner, loadAccountState, saveAccountState, stashLocalState, takeLocalState, dropLocalState } from './easy-account-scope.js'
 import { applyMigratedState } from './easy-migrate-import.js'
-import { announceIdentityChange, watchIdentityChanges } from './easy-account-tabs.js'
-
-const clone = v => JSON.parse(JSON.stringify(v))
+import { announceIdentityChange, watchIdentityChanges, freezeWrites } from './easy-account-tabs.js'
+import { replaceDocument, switchDocument } from './easy-doc-replace.js'
+import { noteLocalDoc } from './easy-local-profiles.js'
 
 /**
  * @param {{store: object, storage?: Storage, client?: object, now?: () => number,
@@ -42,22 +42,12 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
   let realStorage = false
   try { realStorage = storage === globalThis.localStorage } catch { /* storage is not available here */ }
   if (realStorage && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-    watchIdentityChanges(window, {
-      freeze: () => { try { Storage.prototype.setItem = function () {}; Storage.prototype.removeItem = function () {} } catch { /* nothing to freeze */ } },
-      reload: () => window.location.reload(),
-    })
+    watchIdentityChanges(window, { freeze: freezeWrites, reload: () => window.location.reload() })
   }
 
-  // 整份换掉工作副本。用 store 自己的 update 走持久化；整份替换会让「被拿掉的记录」进回收站，
-  // 那不是用户删的，换完立刻把回收站与冲突版本恢复成目标副本自己的内容。
-  function replaceState(next) {
-    const target = clone(next)
-    store.getState().update(S => {
-      for (const k of Object.keys(S)) if (!(k in target)) delete S[k]
-      Object.assign(S, target)
-    }, false)
-    store.getState().update(S => { S.trash = clone(target.trash ?? {}); S.conflicts = clone(target.conflicts ?? {}) }, false)
-  }
+  // 整份换掉工作副本（lib/easy-doc-replace.js）：被拿掉的记录会进回收站，所以换完把回收站
+  // 与冲突版本恢复成目标副本自己的内容。
+  const replaceState = next => replaceDocument(store, next)
 
   if (typeof store.subscribe === 'function') {
     store.subscribe(() => {
@@ -113,7 +103,7 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
     account = acc
     setActiveOwner(storage, acc.user_id)
     announceIdentityChange(storage)
-    replaceState(loadAccountState(storage, acc.user_id) || freshState())
+    switchDocument(store, loadAccountState(storage, acc.user_id) || freshState(), storage)
     docSync = 'unknown'; docRev = null; lastImport = null; lastHealth = null
   }
 
@@ -124,7 +114,10 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
     dropLocalState(storage)
     account = null; docRev = null; lastImport = null; lastHealth = null
     announceIdentityChange(storage)
-    replaceState(local || restartedState(state()))
+    switchDocument(store, local || restartedState(state()), storage)
+    // 放回来的这份就是当前本机档案的文档（lib/easy-local-profiles.js）：把归属记上，
+    // 免得启动恢复把它当成一次没做完的档案切换。
+    noteLocalDoc(storage)
   }
 
   const guard = fn => async (...args) => {
