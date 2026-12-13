@@ -3,9 +3,9 @@ import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { allExercises, exOr } from '../lib/exercises.js'
 import { exerciseNameFor } from '../lib/i18n.js'
-import { pickedExerciseConfig } from '../lib/history.js'
 import { suggestedSubstitutes, relatedSubstitutes } from '../lib/exercise-substitutes.js'
-import { startBuiltSession, exerciseHistorySheet, exercisePicker, confirmSheet } from '../sheets.jsx'
+import { exerciseHistorySheet, exercisePicker, confirmSheet } from '../sheets.jsx'
+import { recordFromMap } from '../lib/easy-quick-record.js'
 import { musclesOfItem, lastUseOfItem, planUseOfItem } from '../lib/easy-gymmap-surface.js'
 import { todayISO } from '../lib/format.js'
 import {
@@ -67,11 +67,8 @@ function GymItem({ mapId, itemId, editing: startEditing, close }) {
   if (!map || !item) return <><h3>器械不存在</h3><p className="ep-note">这张地图里已经没有这台器械。</p></>
 
   const patch = p => update(s => { const m = mapById(s, mapId); if (m) s.gymMaps = { ...s.gymMaps, [mapId]: withItemPatch(m, itemId, p) } })
-  const start = ids => {
-    const cfgs = ids.map(id => ({ id, ...pickedExerciseConfig(id, undefined, S) })).filter(c => c.id)
-    if (!cfgs.length) return
-    startBuiltSession(cfgs, item.label, close)
-  }
+  // 从器械开始训练：已经在练就加进那一堂，没有才按今天开一堂（lib/easy-quick-record.js）。
+  const start = ids => recordFromMap(ids, item.label, close)
   const saveFields = () => {
     const next = normalizeItem({ ...item, label: cleanText(label, ITEM_LABEL_MAX), code: cleanText(code, ITEM_CODE_MAX), zone: cleanText(zone, ITEM_ZONE_MAX), kind, note: cleanText(note, ITEM_NOTE_MAX) })
     if (!next) { toast('名称不能为空'); return }

@@ -1499,7 +1499,8 @@ function SettingsRoot({ ctx, preview, open, user, sync, home, go, entryKey }) {
         <Row key={h.page + ':' + h.title} icon={h.icon} iconTint={h.tint} title={t(h.label)} subtitle={t(h.trail)} accessory="chevron" onClick={() => go(h)} />
       ))}
     </Section> : <div className="sp-empty">{t('No setting matches “{0}”.', q.trim())}</div>) : <>
-      <Section title={easy ? t('账户与个人资料') : undefined}>
+      {/* 「账户」这一组：账户卡自己的标题就是「账户」时不重复写一遍组名。 */}
+      <Section title={easy && acct.title !== t('账户') ? t('账户') : undefined}>
         <button className="lrow tap sp-acct" data-tour="settings-account" onClick={() => nav('/account', { state: { from: '/settings' } })}>
           <AvatarFace name={faceName} />
           <span className="lrow-m"><span className="lrow-t">{acct.title}</span><span className="lrow-s">{acct.sub}</span></span>

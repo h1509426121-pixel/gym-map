@@ -4152,7 +4152,9 @@ function dailyCheckinSheet(routineIds, opts) {
 }
 // `opts` from the Apple Watch (lib/watch-sync.js): a session started there keeps the watch's id,
 // so the sets ticked on it find it, and its start time, however late the phone hears of it.
-export function beginWorkout(routineIds, bw, { id = null, start = null, lead = null, lighter = null } = {}) {
+// `stay`: start the session without leaving the page (Easy Pro's 训练 home records right there,
+// lib/easy-quick-record.js startToday). Everything else is the same session as any other start.
+export function beginWorkout(routineIds, bw, { id = null, start = null, lead = null, lighter = null, stay = false } = {}) {
   const st = S()
   const built = buildCombinedEntries(st, routineIds)
   const { routineIds: rids, routines } = built
@@ -4181,7 +4183,7 @@ export function beginWorkout(routineIds, bw, { id = null, start = null, lead = n
     if (n) toast(lighter === 'load' ? t('Lighter day: 10% off the weights. Progression sits this one out.') : t('Lighter day: one set fewer per exercise. Progression sits this one out.'))
   }
   useUI.getState().stopRest()
-  navToWorkout()
+  if (!stay) navToWorkout()
   // Started inside a gym reminder place linked to an equipment profile: that gym's (#808).
   autoGymHere()
   // Today's rows from a coach or planner that did not fit this routine (#972): said, not applied.
@@ -4219,7 +4221,10 @@ export function repeatWorkout(w, close) {
 // A built session (components/SessionBuilder.jsx, lib/session-builder.js) as a freestyle workout
 // dated today: each exercise built the way one added to a running session is (buildSessionEntry),
 // so it opens at last time's numbers, or the pick's own sets and reps for an exercise new to you.
-export function startBuiltSession(cfgs, name, close) {
+// `opts.ask: false` starts at once without the weigh-in question, and `opts.to` says where to land
+// instead of the full workout screen — the venue map's 记录训练 goes to the 训练 home, where the
+// sets are logged (lib/easy-quick-record.js recordFromMap).
+export function startBuiltSession(cfgs, name, close, { ask = true, to = null } = {}) {
   const st = S()
   if (st.active) { toast(t('Finish the current workout first.')); return }
   const go = bw => {
@@ -4234,10 +4239,10 @@ export function startBuiltSession(cfgs, name, close) {
       }
     })
     useUI.getState().stopRest()
-    if (close) closeThenNav(close, '/workout'); else navToWorkout()
+    if (close) closeThenNav(close, to || '/workout'); else if (to) nav(to); else navToWorkout()
     autoGymHere()
   }
-  if (st.weighIn === false || !isOn(st, 'body')) { go(null); return }
+  if (!ask || st.weighIn === false || !isOn(st, 'body')) { go(null); return }
   if (close) close()
   bwSheet({ required: true, onDone: go })
 }
