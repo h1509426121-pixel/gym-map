@@ -110,10 +110,17 @@ def main():
 
                     # ---- 从地图返回训练页 ----
                     page.goto(f"{url}#/gym-map")
-                    expect(page.get_by_role("heading", name="器械地图", exact=True).first).to_be_visible()
-                    if page.get_by_role("button", name="管理").count():
+                    if page.locator(".ep-gmap-title").count():
+                        # 已有内置场馆时是竖版示意图：标题就是「‹ 地图」，没有导入按钮。
+                        expect(page.locator(".ep-gmap-title").first).to_be_visible()
+                        expect(page.locator(".ep-gmap-svg").first).to_be_visible()
                         assert page.locator('.ep-gymmap button:has-text("导入")').count() == 0, "地图首屏仍有导入按钮"
-                    page.locator(".ep-back").first.click()
+                        page.locator(".ep-gmap-title").first.click()
+                    else:
+                        expect(page.get_by_role("heading", name="器械地图", exact=True).first).to_be_visible()
+                        if page.get_by_role("button", name="管理").count():
+                            assert page.locator('.ep-gymmap button:has-text("导入")').count() == 0, "地图首屏仍有导入按钮"
+                        page.locator(".ep-back").first.click()
                     page.wait_for_url("**/#/training")
                     check(f"{width}：从地图返回训练页", lambda: None)
 

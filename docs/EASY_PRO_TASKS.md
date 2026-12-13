@@ -597,3 +597,25 @@ videos（`views/Workout.jsx:616`、`components/SetVideo.jsx:225`）、watch（`l
   （286 个文件，`index.html` SHA-256 `3f3f9321daf173999dcedf991dfffeff26f67315681c356ae33b41b7df42f2f2`）提升到
   gh-pages 根 `71ceaf15`，脚本完成公网逐字节校验；随后独立复核：公网 `version.json` 为 3.16.21，`index.html` 与 `sw.js`
   的 SHA-256 与 CI 产物一致，`release-source.json` 记录 `source = 2c8c1131e7…`。**回滚来源**：gh-pages 上一版 `aded1f03`（3.16.20）。
+
+### 2026-12-14 器械地图还原成旧版的竖版示意图（3.16.22）
+
+所有者给出两张图：现在地图的样子（平面图 + 编号热区 + 顶部搜索与筛选）与希望变回的样子（旧版手机上的竖版示意图）。
+旧版的代码还在（旧底座 `src/map.js` 的 `PORTRAIT_FLOOR` / `PORTRAIT_STATIONS` / `MAP_PRESENTATION` / `nameTypography` /
+`hitStation`，与 `src/styles/map.css` 的取值），按原样搬进统一底座：
+
+- **竖版示意图**（`lib/easy-gymmap-portrait.js`、`components/EasyGymMapPortrait.jsx`）：390 × 592 的竖版场地，49 台器械按旧版位置
+  画成圆角卡片，名字直接写在卡片上（默认两行短名，放大后写全名）；训练凳按需出现；史密斯架、杠铃杆收纳架、固定杠铃区画符号
+  不写名字；左下角是楼梯口；选中的那台蓝色描边。**这是展示层：不改任何数据**——器械 id、名称、动作关联与平面图坐标原样保留
+  （旧版原话：presentation geometry only, never persisted）。
+- **地图页**（`views/EasyGymMap.jsx`）：有内置场馆时默认显示竖版示意图，标题是「‹ 地图」；顶部不再有搜索框与筛选条，搜索与筛选
+  放在地图下面（搜索框 + 筛选按钮）；选中器械后底下是名称、动作指导、记录训练与「更多」。「管理」里可以切到平面图改位置、换底图、
+  导入导出与分享——平面图上的编辑、导入导出、分享与场馆管理都没有变。
+- **验证**：新增 `lib/easy-gymmap-portrait.test.js` 9 项、`components/EasyGymMapPortrait.test.jsx` 6 项；地图相关用例 59 项全过；
+  全量 `npm test --prefix frontend`：1007 个文件通过、2 个跳过、1 个不通过（`components/StreakCalendar.test.jsx` 的 2 项，
+  既有的日期相关用例，UTC 下通过）；构建通过（`version.json` 3.16.22）。
+  **真实浏览器**（390×844，Chromium，载入内置场馆，账户请求全部本地拦截）：49 台器械、42 个名字标签、选中后详情与「记录训练」、
+  筛选与放大、竖版 ↔ 平面图来回切换、搜索定位——无控制台错误、无横向溢出。截图在 `docs/rebuild-evidence/portrait-map-20261214/`。
+- **与图二的差别（按现在的产品不变量保留）**：底部仍是「恢复 / 训练 / 数据」三个一级入口，地图是二级页，不显示底部导航；
+  右上角是「管理」而不是训练人头像（账户制：一个账户对应一个人）。
+- **验收脚本**：`scripts/ci/ui-simple-acceptance.py` 的地图一段按两种样子都能过（没有场馆时是平面图，有内置场馆时是竖版图）。

@@ -13,6 +13,8 @@ import {
   KIND_LABEL, ITEM_KINDS, MAX_BASEMAP_CHARS,
 } from '../lib/easy-gymmap.js'
 import { musclesOfMap, itemsForMuscle } from '../lib/easy-gymmap-surface.js'
+import { hasPortraitLayout } from '../lib/easy-gymmap-portrait.js'
+import EasyGymMapPortrait from '../components/EasyGymMapPortrait.jsx'
 import { gymItemSheet, gymImportSheet, gymVenueSheet } from '../components/GymMapSheets.jsx'
 
 // 器械地图 —— 训练下的二级页：场馆平面图 + 器械热区，器械与动作、训练记录连在一起。
@@ -47,7 +49,7 @@ export default function EasyGymMap() {
   const [showMuscles, setShowMuscles] = useState(false)
   const [target, setTarget] = useState(null)
   const [editing, setEditing] = useState(false)
-  const [zoom, setZoom] = useState(() => (typeof window !== 'undefined' && window.innerWidth < 700 ? 2 : 1))
+  const [zoom, setZoom] = useState(1)
   const [width, setWidth] = useState(0)
   const [dragPos, setDragPos] = useState(null)
   const dragRef = useRef(null)
@@ -58,6 +60,18 @@ export default function EasyGymMap() {
 
   const mapId = venues.some(v => v.id === wanted) ? wanted : venues[0]?.id || null
   const map = mapId ? mapById(S, mapId) : null
+  // 竖版示意图（旧版手机上的那张图）是默认样子；平面图用来改位置、换底图。
+  const allItems = useMemo(() => (map && Array.isArray(map.items) ? map.items : []), [map])
+  const canPortrait = useMemo(() => hasPortraitLayout(allItems), [allItems])
+  const [planView, setPlanView] = useState(false)
+  const [focusKey, setFocusKey] = useState(0)
+  const [showFilters, setShowFilters] = useState(false)
+  const portrait = canPortrait && !planView
+  useEffect(() => { setPlanView(false) }, [mapId])
+  // 竖版示意图总是「适应宽度」；平面图在窄屏上默认放大一倍（底图很大，热区要够手指点）。
+  useEffect(() => {
+    setZoom(portrait ? 1 : (typeof window !== 'undefined' && window.innerWidth < 700 ? 2 : 1))
+  }, [portrait])
   const exId = params.get('ex') || null
   const nameOf = useCallback(id => exerciseNameFor(exOr(id)), [])
   const summary = useMemo(() => (map ? mapSummary(map) : null), [map])
@@ -86,8 +100,10 @@ export default function EasyGymMap() {
     setTarget(null)
     if (exId) setParams({})
   }
-  const located = target?.mapId === mapId && items.find(item => item.id === target.itemId)
+  const located = target?.mapId === mapId && (portrait ? allItems : items).find(item => item.id === target.itemId)
   const locate = item => {
+    // 竖版图里不放大：选中并把那一台滚到中间就够。
+    if (portrait) { setTarget({ mapId, itemId: item.id }); setFocusKey(k => k + 1); return }
     setZoom(z => Math.max(z, 2))
     setTarget({ mapId, itemId: item.id })
   }
@@ -97,10 +113,11 @@ export default function EasyGymMap() {
 
   // 从训练页带 ?ex=<动作> 进来：把用到这个动作的器械滚到视野中间。
   useEffect(() => {
+    if (portrait) { if (exId && items.length) setFocusKey(k => k + 1); return }
     if (!located && (!exId || !items.length)) return
     const el = rects.current.get(located ? located.id : items[0].id)
     el?.scrollIntoView?.({ block: 'center', inline: 'center' })
-  }, [exId, items, target, located])
+  }, [portrait, exId, items, target, located])
 
   const setMap = next => update(s => { if (mapId) s.gymMaps = { ...(s.gymMaps || {}), [mapId]: { ...next, _ts: Date.now() } } })
   const open = item => gymItemSheet({ mapId, itemId: item.id, editing })
@@ -185,13 +202,18 @@ export default function EasyGymMap() {
     onConfirm: () => { update(s => { const next = { ...(s.gymMaps || {}) }; delete next[mapId]; s.gymMaps = next }); writeActive(null); setWanted(null) },
   })
 
-  // 地图自己的管理功能：首页只留一个「管理」入口。
+  // 地图自己的管理功能：首页只留一个「管理」入口。竖版示意图是展示层，位置与底图在平面图上改。
   const openManage = () => menuSheet({
     title: '管理场馆',
     items: [
-      { icon: 'pencil', label: editing ? '完成编辑' : '编辑器械位置', onClick: () => setEditing(e => !e) },
-      { icon: 'plus', label: '添加器械', onClick: () => { setEditing(true); addItem() } },
-      { icon: 'image', label: map.basemap.kind === 'none' ? '上传底图' : '更换底图', onClick: () => basemapRef.current?.click() },
+      ...(portrait
+        ? [{ icon: 'map', label: '平面图（改位置、换底图）', onClick: () => setPlanView(true) }]
+        : [
+          { icon: 'pencil', label: editing ? '完成编辑' : '编辑器械位置', onClick: () => setEditing(e => !e) },
+          { icon: 'plus', label: '添加器械', onClick: () => { setEditing(true); addItem() } },
+          { icon: 'image', label: map.basemap.kind === 'none' ? '上传底图' : '更换底图', onClick: () => basemapRef.current?.click() },
+        ]),
+      ...(canPortrait && !portrait ? [{ icon: 'grid', label: '竖版示意图', onClick: () => { setPlanView(false); setEditing(false) } }] : []),
       { icon: 'download', label: '导入地图', onClick: () => fileRef.current?.click() },
       { icon: 'share', label: '导出或分享', onClick: exportNow },
       { icon: 'pencil', label: '场馆改名', onClick: () => gymVenueSheet({ mode: 'rename', mapId }) },
@@ -226,12 +248,74 @@ export default function EasyGymMap() {
     onPointerCancel: () => { dragRef.current = null; setDragPos(null) },
   } : { onClick: () => select(item) }
 
+  // 筛选条与结果列表：竖版图与平面图共用同一套。
+  const kindChips = (
+    <div className="ep-chips" role="group" aria-label="器械分类">
+      <button type="button" aria-pressed={kind === 'all'} className="ep-chip" data-on={kind === 'all' || undefined} onClick={() => setKind('all')}>全部</button>
+      {ITEM_KINDS.filter(k => summary?.kinds?.[k]).map(k => (
+        <button key={k} type="button" aria-pressed={kind === k} className="ep-chip" data-on={kind === k || undefined} onClick={() => setKind(k)}>{KIND_LABEL[k]}</button>
+      ))}
+      {muscleRows.length > 0 && (
+        <button type="button" aria-pressed={showMuscles || !!muscle} className="ep-chip" data-on={showMuscles || muscle ? true : undefined} onClick={() => setShowMuscles(v => !v)}>按肌群</button>
+      )}
+    </div>
+  )
+  const muscleChips = showMuscles && muscleRows.length > 0 ? (
+    <div className="ep-chips" role="group" aria-label="按肌群找器械">
+      <button type="button" aria-pressed={!muscle} className="ep-chip" data-on={!muscle || undefined} onClick={() => setMuscle('')}>全部肌群</button>
+      {muscleRows.map(m => (
+        <button key={m.id} type="button" aria-pressed={muscle === m.id} className="ep-chip" data-on={muscle === m.id || undefined} onClick={() => setMuscle(muscle === m.id ? '' : m.id)}>{m.name}（{m.items}）</button>
+      ))}
+    </div>
+  ) : null
+  const hits = filtered ? (
+    items.length ? (
+      <>
+        <ul className="ep-list-reset ep-gymmap-hits">
+          {items.slice(0, HITS).map(item => (
+            <li key={item.id}>
+              <button type="button" className="ep-row" onClick={() => locate(item)}>
+                <span className="ep-row-label ep-stack">
+                  <span>{item.code ? `${item.code} · ` : ''}{item.label}{item.off ? '（不可用）' : ''}</span>
+                  <span className="ep-row-sub">{[item.zone ? `${item.zone} 区` : '', KIND_LABEL[item.kind] || ''].filter(Boolean).join(' · ')}</span>
+                </span>
+                <span className="ep-row-value">定位</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <p className="ep-note">
+          {items.length > HITS ? `共 ${items.length} 台，先列前 ${HITS} 台。` : `共 ${items.length} 台。`}
+          <button type="button" className="ep-link" onClick={resetFilters}>清除筛选</button>
+        </p>
+      </>
+    ) : (
+      <p className="ep-note">
+        没有符合条件的器械。
+        <button type="button" className="ep-link" onClick={resetFilters}>清除筛选</button>
+      </p>
+    )
+  ) : null
+  const venueChips = venues.length > 1 ? (
+    <div className="ep-chips ep-gymmap-venues" role="group" aria-label="场馆">
+      {venues.map(v => (
+        <button key={v.id} type="button" aria-pressed={v.id === mapId} className="ep-chip" data-on={v.id === mapId || undefined} onClick={() => { setWanted(v.id); writeActive(v.id) }}>{v.map.name}</button>
+      ))}
+    </div>
+  ) : null
+
   return (
     <div className="ep-page ep-gymmap">
-      <header className="ep-page-head ep-page-head-row">
+      <header className={'ep-page-head ep-page-head-row' + (portrait ? ' ep-gmap-head' : '')}>
         <div>
-          <button type="button" className="ep-back" onClick={() => nav('/training')}>‹ 训练</button>
-          <h1 className="ep-page-title">器械地图</h1>
+          {portrait ? (
+            <button type="button" className="ep-gmap-title" onClick={() => nav('/training')} aria-label="返回训练">‹ 地图</button>
+          ) : (
+            <>
+              <button type="button" className="ep-back" onClick={() => nav('/training')}>‹ 训练</button>
+              <h1 className="ep-page-title">器械地图</h1>
+            </>
+          )}
           <p className="ep-page-summary">
             {map ? `${map.name} · ${summary.total} 台器械${summary.off ? ` · ${summary.off} 台不可用` : ''}` : '还没有场馆地图'}
           </p>
@@ -255,70 +339,87 @@ export default function EasyGymMap() {
         </section>
       ) : (
         <>
-          {/* 只有一个场馆时不摆场馆切换。 */}
-          {venues.length > 1 && (
-            <div className="ep-chips ep-gymmap-venues" role="group" aria-label="场馆">
-              {venues.map(v => (
-                <button key={v.id} type="button" aria-pressed={v.id === mapId} className="ep-chip" data-on={v.id === mapId || undefined} onClick={() => { setWanted(v.id); writeActive(v.id) }}>{v.map.name}</button>
-              ))}
-            </div>
-          )}
+          {venueChips}
 
-          <section className="ep-card" aria-label="搜索与筛选">
-            <input className="ep-input" type="search" value={q} placeholder="搜器械、编号、区域或动作" aria-label="搜索器械" onChange={e => setQ(e.target.value)} />
-            <div className="ep-chips" role="group" aria-label="器械分类">
-              <button type="button" aria-pressed={kind === 'all'} className="ep-chip" data-on={kind === 'all' || undefined} onClick={() => setKind('all')}>全部</button>
-              {ITEM_KINDS.filter(k => summary.kinds[k]).map(k => (
-                <button key={k} type="button" aria-pressed={kind === k} className="ep-chip" data-on={kind === k || undefined} onClick={() => setKind(k)}>{KIND_LABEL[k]}</button>
-              ))}
-              {muscleRows.length > 0 && (
-                <button type="button" aria-pressed={showMuscles || !!muscle} className="ep-chip" data-on={showMuscles || muscle ? true : undefined} onClick={() => setShowMuscles(v => !v)}>按肌群</button>
+          {portrait ? (
+            <>
+              <section className="ep-card ep-gmap-card" aria-label="器械地图">
+                <EasyGymMapPortrait
+                  items={allItems}
+                  selectedId={located?.id || null}
+                  matchIds={filtered ? new Set(items.map(i => i.id)) : null}
+                  zoom={zoom}
+                  focusId={located?.id || (exId ? items[0]?.id : null) || null}
+                  focusKey={focusKey}
+                  onSelect={select}
+                />
+                {zoom > 1 && (
+                  <div className="ep-gmap-zoom">
+                    <button type="button" className="ep-btn" onClick={() => setZoom(z => ZOOMS[Math.max(0, ZOOMS.indexOf(z) - 1)])} aria-label="缩小">−</button>
+                    <button type="button" className="ep-btn" onClick={() => setZoom(z => ZOOMS[Math.min(ZOOMS.length - 1, ZOOMS.indexOf(z) + 1)])} aria-label="放大">＋</button>
+                    <button type="button" className="ep-btn" onClick={() => setZoom(1)}>适应宽度</button>
+                  </div>
+                )}
+              </section>
+
+              {located && (
+                <section className="ep-gmap-sheet" aria-label="器械详情">
+                  <div className="ep-gmap-sheet-head">
+                    <h2>{located.label}{located.off ? '（不可用）' : ''}</h2>
+                    <button type="button" className="ep-gmap-close" aria-label="关闭详情" onClick={() => setTarget(null)}>×</button>
+                  </div>
+                  {linked.length > 0 ? (
+                    <>
+                      <button type="button" className="ep-gmap-guide" onClick={() => exerciseDetailSheet(linked[0])}>
+                        <span>动作指导</span><span aria-hidden="true">›</span>
+                      </button>
+                      {!located.off && (
+                        <button type="button" className="ep-gmap-record" onClick={() => recordFromMap(linked.map(ex => ex.id), located.label)}>记录训练</button>
+                      )}
+                    </>
+                  ) : (
+                    <p className="ep-note">还没有关联动作。</p>
+                  )}
+                  <button type="button" className="ep-gmap-more" onClick={() => open(located)}>更多：历史记录、替代动作、编辑</button>
+                </section>
               )}
-            </div>
-            {showMuscles && muscleRows.length > 0 && (
-              <div className="ep-chips" role="group" aria-label="按肌群找器械">
-                <button type="button" aria-pressed={!muscle} className="ep-chip" data-on={!muscle || undefined} onClick={() => setMuscle('')}>全部肌群</button>
-                {muscleRows.map(m => (
-                  <button key={m.id} type="button" aria-pressed={muscle === m.id} className="ep-chip" data-on={muscle === m.id || undefined} onClick={() => setMuscle(muscle === m.id ? '' : m.id)}>{m.name}（{m.items}）</button>
-                ))}
+
+              <div className="ep-gmap-search">
+                <input className="ep-gmap-search-input" type="search" value={q} placeholder="搜索器械" aria-label="搜索器械" onChange={e => setQ(e.target.value)} />
+                <button type="button" className="ep-gmap-filter" aria-label="筛选" aria-expanded={showFilters} onClick={() => setShowFilters(v => !v)}>
+                  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+                </button>
               </div>
-            )}
-            {exId && (
-              <p className="ep-note">
-                只显示能做「{nameOf(exId)}」的器械。
-                <button type="button" className="ep-link" onClick={resetFilters}>显示全部</button>
-              </p>
-            )}
-            {/* 筛选出结果时把匹配的几台列出来，点一下就在地图上定位；没有筛选时不摆长列表。 */}
-            {filtered && (
-              items.length ? (
-                <>
-                  <ul className="ep-list-reset ep-gymmap-hits">
-                    {items.slice(0, HITS).map(item => (
-                      <li key={item.id}>
-                        <button type="button" className="ep-row" onClick={() => locate(item)}>
-                          <span className="ep-row-label ep-stack">
-                            <span>{item.code ? `${item.code} · ` : ''}{item.label}{item.off ? '（不可用）' : ''}</span>
-                            <span className="ep-row-sub">{[item.zone ? `${item.zone} 区` : '', KIND_LABEL[item.kind] || ''].filter(Boolean).join(' · ')}</span>
-                          </span>
-                          <span className="ep-row-value">定位</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="ep-note">
-                    {items.length > HITS ? `共 ${items.length} 台，先列前 ${HITS} 台。` : `共 ${items.length} 台。`}
-                    <button type="button" className="ep-link" onClick={resetFilters}>清除筛选</button>
-                  </p>
-                </>
-              ) : (
+              {showFilters && (
+                <div className="ep-gmap-filters">
+                  {kindChips}
+                  {muscleChips}
+                  <button type="button" className="ep-btn" onClick={() => setZoom(z => (z > 1 ? 1 : ZOOMS[Math.min(ZOOMS.length - 1, ZOOMS.indexOf(z) + 1)]))}>{zoom > 1 ? '适应宽度' : '放大地图'}</button>
+                </div>
+              )}
+              {exId && (
                 <p className="ep-note">
-                  没有符合条件的器械。
-                  <button type="button" className="ep-link" onClick={resetFilters}>清除筛选</button>
+                  只显示能做「{nameOf(exId)}」的器械。
+                  <button type="button" className="ep-link" onClick={resetFilters}>显示全部</button>
                 </p>
-              )
-            )}
-          </section>
+              )}
+              {hits}
+            </>
+          ) : (
+            <>
+              <section className="ep-card" aria-label="搜索与筛选">
+                <input className="ep-input" type="search" value={q} placeholder="搜器械、编号、区域或动作" aria-label="搜索器械" onChange={e => setQ(e.target.value)} />
+                {kindChips}
+                {muscleChips}
+                {exId && (
+                  <p className="ep-note">
+                    只显示能做「{nameOf(exId)}」的器械。
+                    <button type="button" className="ep-link" onClick={resetFilters}>显示全部</button>
+                  </p>
+                )}
+                {/* 筛选出结果时把匹配的几台列出来，点一下就在地图上定位；没有筛选时不摆长列表。 */}
+                {hits}
+              </section>
 
           <section className="ep-card ep-gymmap-card" aria-label="场馆平面图">
             <div className="ep-gymmap-scroll" ref={scroller}>
@@ -419,6 +520,8 @@ export default function EasyGymMap() {
             )}
             {map.basemap.kind === 'none' && !editing && <p className="ep-note">还没有底图。在「管理」里上传 SVG 或图片，再把器械拖到对应位置。</p>}
           </section>
+            </>
+          )}
         </>
       )}
 
