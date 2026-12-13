@@ -75,10 +75,10 @@ it('训练首页：日期、标题、地图与设置入口、今日/周计划切
   expect(progress.querySelector('.ep-today-count').textContent).toContain('/ 3 组')
   expect(progress.querySelector('.ep-progress').getAttribute('aria-valuenow')).toBe('1')
   expect(container.querySelector('.sp-root-head .small.dim').textContent).toBe('推胸')
-  // 没有「继续训练」这种入口：有没有没记完的训练，这一页都只有清单、记录和保存
+  // 没有「继续训练」这种入口：有没有没记完的训练，这一页都只有清单、记录和保存；热身组在记组面板里
   expect(text()).not.toContain('继续训练')
+  expect(text()).not.toContain('热身建议')
   expect(text()).toContain('结束并保存')
-  expect(text()).toContain('热身建议')
   act(() => root.unmount())
 })
 
@@ -100,11 +100,11 @@ it('点动作打开记组面板：勾一组、改重量都写进同一份会话�
     inputs[2].dispatchEvent(new Event('input', { bubbles: true }))
   })
   expect(useStore.getState().S.active.entries[0].sets[1].w).toBe(65)
-  // 面板里有加组、加热身组、动作指导与完整训练页
+  // 面板里有加组、加热身组与动作指导；不再从这里跳进完整训练页（那不再是另一种记录模式）
   expect(panel.host.textContent).toContain('加一组')
   expect(panel.host.textContent).toContain('加热身组')
   expect(panel.host.textContent).toContain('动作指导')
-  expect(panel.host.textContent).toContain('完整训练页')
+  expect(panel.host.textContent).not.toContain('完整训练页')
   act(() => panel.root.unmount())
   act(() => root.unmount())
 })

@@ -9,9 +9,8 @@ import { DEFAULT_GLYPH } from '../lib/glyphs.js'
 import { oneOffFor, plannedRoutines } from '../lib/easy-plan-date.js'
 import {
   starterPlanSheet, menuSheet, planHasRoutines,
-  exportPlanFile, printWholePlan, importPlanFile,
+  exportPlanFile, importPlanFile,
 } from '../sheets.jsx'
-import { startPickerSheet } from '../components/StartSheets.jsx'
 import { routineFromWorkoutSheet } from '../components/RoutineFromWorkout.jsx'
 import EasyPlanDaySheet from '../components/EasyPlanDaySheet.jsx'
 import { Section, Row, Button } from '../components/ui.jsx'
@@ -21,9 +20,9 @@ import { Section, Row, Button } from '../components/ui.jsx'
 //
 // 只回答「这一周每天练什么」：周一到周日七行，点一天就设置那天的计划（components/EasyPlanDaySheet.jsx：
 // 选一个或多个计划、设为休息日，或者直接给这一天加动作——加的动作只属于这一天，不改模板、不改其它日子）。
-// 下面是「我的计划」（自定义计划：点开编辑、新建）与两个低频入口（动作库、计划工具：导入导出、打印、
-// 扫码、入门计划、从过去的训练、周期化计划）。这里只改安排，不碰训练记录；循环计划（上游的轮换）
-// 只在「管理循环」里编辑。
+// 下面是「我的计划」（自定义计划：点开编辑、新建）与两个低频入口（动作库、计划工具：导入导出、从过去的
+// 训练生成；还没有计划时才有入门计划）。这里只改安排，不碰训练记录；也不再从这里开始训练（今日训练
+// 就在训练首页点动作）、不管理循环 / 周期化计划、不打印、不扫码——已有的循环与多周计划照旧按原数据运行。
 
 const CN_DAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 
@@ -58,14 +57,11 @@ export function WeekBody() {
   const openTools = () => menuSheet({
     title: '计划工具',
     items: [
-      { icon: 'play', label: '开始训练', sub: '从计划里挑一堂现在练', onClick: () => startPickerSheet() },
       { icon: 'download', label: '导入计划', sub: '先完整预览，再选新增或替换', onClick: () => fileRef.current?.click() },
       { icon: 'share', label: '导出计划', sub: '只含计划，不含训练记录', disabled: !has, onClick: exportPlanFile },
-      { icon: 'note', label: '打印 / 保存为 PDF', disabled: !has, onClick: printWholePlan },
-      { icon: 'qr', label: '扫码导入', onClick: () => import('../components/ScanCode.jsx').then(m => m.scanQrCode()) },
-      { icon: 'clipboard', label: '载入入门计划', onClick: starterPlanSheet },
       { icon: 'history', label: '从过去的训练生成计划', disabled: !routineSources(S.workouts, 1).length, onClick: () => routineFromWorkoutSheet(id => nav('/plan/r/' + id)) },
-      { icon: 'calendar', label: '周期化计划', sub: '把计划排成几周一个循环', onClick: () => nav('/plan/programmes') },
+      // 入门计划只在还没有任何计划时出现：有了自己的计划就不再摆这个入口。
+      ...(routines.length ? [] : [{ icon: 'clipboard', label: '载入入门计划', onClick: starterPlanSheet }]),
     ],
   })
 
@@ -74,7 +70,6 @@ export function WeekBody() {
       {rotation && (
         <p className="small dim" role="status" style={{ margin: '0 4px 14px' }}>
           循环计划进行中：每天练的是循环里的下一堂，下面是固定到某一天的训练。
-          <Button variant="ghost" size="sm" onClick={() => nav('/plan/loop')}>管理循环</Button>
         </p>
       )}
 
@@ -102,7 +97,7 @@ export function WeekBody() {
 
       <Section>
         <Row title="动作库" subtitle="按部位找动作" accessory="chevron" onClick={() => nav('/library')} />
-        <Row title="计划工具" subtitle="导入、导出、打印、扫码与入门计划" accessory="chevron" onClick={openTools} />
+        <Row title="计划工具" subtitle={routines.length ? '导入、导出与从过去的训练生成' : '导入、导出与入门计划'} accessory="chevron" onClick={openTools} />
       </Section>
 
       <input ref={fileRef} type="file" accept="application/json,.json" onChange={pickFile} hidden />

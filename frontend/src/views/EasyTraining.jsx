@@ -3,13 +3,10 @@ import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { todayISO } from '../lib/format.js'
-import { todayView, liveActive } from '../lib/easy-today.js'
-import { startToday, pickAndAddExercise, addWarmup, finishAndSave } from '../lib/easy-quick-record.js'
-import { exOr } from '../lib/exercises.js'
-import { exerciseNamePlain, exerciseNameClass } from '../lib/i18n.js'
-import { isWarmupRow } from '../lib/workout-model.js'
+import { todayView } from '../lib/easy-today.js'
+import { startToday, pickAndAddExercise, finishAndSave } from '../lib/easy-quick-record.js'
 import EasySetPanel from '../components/EasySetPanel.jsx'
-import { Button, Row, Section } from '../components/ui.jsx'
+import { Button } from '../components/ui.jsx'
 import Icon from '../components/Icon.jsx'
 
 // 训练首页的正文（今日这一站）——页头、日期与今日/周计划切换在容器 views/EasyTrainingPage.jsx 里，
@@ -20,34 +17,9 @@ import Icon from '../components/Icon.jsx'
 // 点开动作后的记组面板里（components/EasySetPanel.jsx），首页不会变成长表单。
 //
 // 记组写的是底座唯一的那份进行中会话（S.active）：点开动作时如果今天这堂还没开始，就直接开始并留在
-// 这一页（不跳进训练页，也不问体重）；「结束并保存」走训练页同一条保存路径。这一页不因为有没有没记完的
-// 训练而多出任何入口或提示：没记完的训练就是这份清单本身，回来接着记。补记、修改与撤销在历史页。
-
-const list = v => (Array.isArray(v) ? v : [])
-
-/** 热身建议：给今天这堂里的每个动作在正式组前加一组热身。 */
-function WarmupSheet({ close }) {
-  const S = useStore(s => s.S)
-  const A = liveActive(S)
-  const rows = list(A?.entries).map((e, idx) => ({
-    idx, id: e.id, ex: exOr(e.id), warm: list(e.sets).filter(isWarmupRow).length,
-  }))
-  return <>
-    <h3>热身建议</h3>
-    <p className="small dim" style={{ marginTop: 0 }}>在正式组前面加一组轻的，重量按这个动作的梯度往上搭；自己加的热身下次会带上。</p>
-    {rows.length ? (
-      <Section>
-        {rows.map(r => (
-          <Row key={r.idx} title={<span className={exerciseNameClass(r.ex)}>{r.ex ? exerciseNamePlain(r.ex) : r.id}</span>}
-            subtitle={r.warm ? `已有 ${r.warm} 组热身` : '还没有热身'}>
-            <Button variant="ghost" size="sm" onClick={() => addWarmup(r.idx)}>加一组</Button>
-          </Row>
-        ))}
-      </Section>
-    ) : <p className="small dim">这堂训练里还没有动作。先添加动作，再加热身。</p>}
-    <Button variant="tinted" onClick={close} style={{ marginTop: 14 }}>好了</Button>
-  </>
-}
+// 这一页（不跳进训练页，也不问体重）；「结束并保存」走训练页同一条保存路径，保存后留在这一页。这一页
+// 不因为有没有没记完的训练而多出任何入口或提示：没记完的训练就是这份清单本身，回来接着记。
+// 浏览不建立会话：打开动作选择器、搜索、看动作都不会开始训练，真正添加或记录时才建立。
 
 export function TodayBody() {
   const nav = useNavigate()
@@ -58,20 +30,16 @@ export function TodayBody() {
   const doneToday = !view.live && !view.pending && view.sessions.length > 0
   const restLine = doneToday ? '今天的训练已完成' : '今日休息'
 
-  // 还没有会话：直接开始今天这堂，留在这一页。正在编辑历史记录 / 补记过去的训练时 startToday 会拒绝并说明原因。
+  // 还没有会话：点动作要记组时直接开始今天这堂，留在这一页。正在编辑历史记录 / 补记过去的训练时
+  // startToday 会拒绝并说明原因。
   const ensure = () => view.live || startToday(view.ids)
   const openRow = row => {
     if (!ensure()) return
     useUI.getState().openSheet(close => <EasySetPanel exId={row.id} idx={row.idx} close={close} />)
   }
-  const addExercise = () => {
-    if (!ensure()) return
-    pickAndAddExercise()
-  }
-  const openWarmups = () => {
-    if (!ensure()) return
-    useUI.getState().openSheet(close => <WarmupSheet close={close} />)
-  }
+  // 打开动作选择器不建立会话：浏览、搜索、看动作都不算开始训练；真正选中一个动作时才建立（见
+  // lib/easy-quick-record.js addToToday）。热身组在记组面板里每个动作自己的「加热身组」里。
+  const addExercise = () => pickAndAddExercise()
 
   return (
     <>
@@ -122,7 +90,6 @@ export function TodayBody() {
           <div className="stack" style={{ margin: '12px 0' }}>
             {view.live && <Button variant="tinted" onClick={finishAndSave}>结束并保存</Button>}
             <Button variant="ghost" icon="plus" onClick={addExercise}>添加动作</Button>
-            <Button variant="ghost" size="sm" onClick={openWarmups}>热身建议</Button>
           </div>
         </>
       ) : (

@@ -140,7 +140,7 @@ export default function EasyData() {
 
       <Section>
         <Row icon="calendar" iconTint="var(--orange)" title="训练历史" subtitle="按日期查看训练日历和每组记录" accessory="chevron" onClick={() => nav('/history')} />
-        <Row icon="chartLine" iconTint="var(--blue)" title="训练统计" subtitle="训练量、进步与周报" accessory="chevron" onClick={() => nav('/data/analysis')} />
+        <Row icon="chartLine" iconTint="var(--blue)" title="训练统计" subtitle="力量趋势、个人最佳、肌群训练量与周报" accessory="chevron" onClick={() => nav('/data/analysis')} />
         <Row icon="heart" iconTint="var(--red)" title="营养与健康记录" subtitle="饮食、饮水、睡眠与每日营养" accessory="chevron" onClick={() => nav('/health')} />
       </Section>
     </div>

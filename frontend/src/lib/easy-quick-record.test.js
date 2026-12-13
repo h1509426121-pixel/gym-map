@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEF, useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { todayISO } from './format.js'
-import { addRow, addWarmup, finishAndSave, recordFromMap, removeRow, setRowField, startToday, toggleRow } from './easy-quick-record.js'
+import { addRow, addWarmup, finishAndSave, pickAndAddExercise, recordFromMap, removeRow, setRowField, startToday, toggleRow } from './easy-quick-record.js'
 
 const iso = todayISO()
 const weekday = new Date(iso + 'T12:00:00').getDay()
@@ -19,7 +19,7 @@ const active = () => useStore.getState().S.active
 
 beforeEach(() => {
   startRest = vi.fn()
-  useUI.setState({ startRest })
+  useUI.setState({ startRest, sheets: [] })
   useStore.setState({ S: base() })
 })
 
@@ -111,6 +111,22 @@ describe('训练首页上的直接记组', () => {
     expect(S.workouts[0].entries[0].sets.some(s => s.done)).toBe(true)
     // 没有会话时没有可保存的东西。
     expect(finishAndSave()).toBe(false)
+  })
+
+  it('结束并保存后不弹总结面板：保存完就留在训练首页', () => {
+    startToday(['r1'])
+    toggleRow(0, 0)
+    expect(useUI.getState().sheets).toHaveLength(0)
+    expect(finishAndSave()).toBe(true)
+    expect(useStore.getState().S.workouts).toHaveLength(1)
+    expect(useUI.getState().sheets).toHaveLength(0)
+  })
+
+  it('打开动作选择器不建立会话：浏览、搜索、看动作都不算开始训练', () => {
+    expect(active()).toBeNull()
+    pickAndAddExercise()
+    expect(useUI.getState().sheets).toHaveLength(1)   // 选择器打开了
+    expect(active()).toBeNull()                        // 但没有训练会话
   })
 
   it('从器械地图记录训练：没有在练就按今天开一堂，动作与日期都对得上', () => {
