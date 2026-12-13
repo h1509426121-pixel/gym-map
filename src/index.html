@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.16.6">
+  <meta name="easy-pro-version" content="3.16.7">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -319,8 +319,8 @@ window.EasyInteraction=(()=>{
         </div>
         <p id="easy-recovery-calibration-feedback" role="status" aria-live="polite"></p>
       </section>
-      <div id="easy-recovery-list" class="easy-recovery-list" role="group" aria-label="需要留意的肌群"></div><details id="easy-recovery-other"><summary><span>全部肌群</span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span></summary><div id="easy-recovery-other-list" class="easy-recovery-list"></div></details>
-      <details class="easy-recovery-explanation"><summary><span>关于恢复估算</span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span></summary><p id="easy-recovery-note" role="status"></p></details>
+      <div id="easy-recovery-list" class="easy-recovery-list" role="group" aria-label="需要留意的肌群"></div><div class="ep-list ep-recovery-more"><details id="easy-recovery-other"><summary><span>全部肌群</span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span></summary><div id="easy-recovery-other-list" class="easy-recovery-list"></div></details>
+      <details class="easy-recovery-explanation"><summary><span>关于恢复估算</span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span></summary><p id="easy-recovery-note" role="status"></p></details></div>
     </div>
   </section>
   <dialog id="easy-login-dialog" class="easy-login" aria-labelledby="easy-login-title">
@@ -439,8 +439,8 @@ window.EasyInteraction=(()=>{
           <div class="ep-profile-edit">
             <span class="ep-profile-avatar ep-profile-avatar-lg" id="easy-profile-preview" aria-hidden="true"></span>
             <div class="ep-profile-edit-actions">
-              <button type="button" class="journal-quiet" id="easy-profile-upload">选择照片</button>
-              <button type="button" class="journal-quiet" id="easy-profile-avatar-reset">恢复默认</button>
+              <button type="button" class="ep-text-action" id="easy-profile-upload">选择照片</button>
+              <button type="button" class="ep-text-action" id="easy-profile-avatar-reset">恢复默认</button>
               <input type="file" id="easy-profile-file" accept="image/*" hidden>
             </div>
           </div>
@@ -452,10 +452,9 @@ window.EasyInteraction=(()=>{
         <form id="easy-profile-form" class="ep-form" novalidate>
           <div class="ep-field">
             <label for="easy-profile-name-input">显示名称</label>
-            <input id="easy-profile-name-input" maxlength="24" autocomplete="off" aria-describedby="easy-profile-error">
+            <div class="ep-profile-name-edit"><input id="easy-profile-name-input" maxlength="24" autocomplete="off" aria-describedby="easy-profile-error"><button class="ep-text-action ep-profile-save" type="submit" id="easy-profile-save">保存</button></div>
             <p class="ep-field-error" id="easy-profile-error" role="status" hidden></p>
           </div>
-          <button class="journal-primary ep-form-submit" type="submit" id="easy-profile-save">保存</button>
         </form>
         <p class="ep-group-note">名字只保存在这台设备，不改动训练档案和云端记录。</p>
       </section>

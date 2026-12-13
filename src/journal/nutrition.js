@@ -12,8 +12,8 @@
       const el = id => root.querySelector('#health-' + id)||document.getElementById('health-'+id);
       root.innerHTML = `
         <div class="ep-back-row"><button type="button" class="journal-quiet" id="health-back-data">@@icon:chevron-left:action@@ 返回数据</button></div>
-        <section class="journal-card health-card">
-          <div class="journal-card-head"><div><h2 id="journal-health-title" class="ep-visually-hidden">营养</h2><p class="journal-history-meta" id="health-person" hidden></p></div><span class="journal-badge" id="health-scope-badge">健康仅本机</span></div>
+        <div class="health-toolbar" id="health-toolbar">
+          <div class="health-toolbar-head"><h2 id="journal-health-title" class="ep-visually-hidden">营养</h2><p class="journal-history-meta" id="health-person" hidden></p><span class="journal-history-meta">记录日期</span><span class="journal-badge" id="health-scope-badge">健康仅本机</span></div>
           <div class="health-date-line"><button type="button" class="journal-quiet" id="health-prev" aria-label="上一天">@@icon:chevron-left:action@@</button><input id="health-day" aria-label="健康记录日期" type="date"><button type="button" class="journal-quiet" id="health-next" aria-label="下一天">@@icon:chevron-right:action@@</button><button type="button" class="journal-quiet" id="health-today">今天</button></div>
           
           
@@ -39,7 +39,7 @@
             </form>
             <p id="health-basis" class="journal-history-meta"></p><button type="button" class="journal-quiet" id="health-apply-today" hidden>将今日目标更新为当前设置</button><p class="journal-history-meta">热量为成人模型估算。特殊健康状况、妊娠及哺乳期不适用。</p>
           </details>
-        </section>
+        </div>
         <section class="journal-card health-card" id="health-water-card">
           <div class="journal-card-head"><h3>饮水</h3><span class="journal-history-meta" id="health-day-note"></span></div>
           <div class="health-water"><div><div id="health-water-count" class="health-water-count">未记录</div><progress id="health-water-progress" class="health-progress" max="100" value="0" aria-label="基础饮水参考进度" hidden></progress></div><div class="health-water-actions">
@@ -77,9 +77,10 @@
           <details class="health-compact-detail" hidden><summary>最近7天记录</summary><div id="health-history"></div></details>
           <details class="health-compact-detail" id="health-legacy-backup"><summary>旧版健康备份兼容</summary><div class="journal-actions"><button type="button" class="journal-quiet" id="health-reload">重新读取</button><button type="button" class="journal-quiet" id="health-export">导出备份</button><button type="button" class="journal-quiet" id="health-import">导入备份</button><input type="file" id="health-import-file" accept=".json,application/json" hidden></div><p class="journal-history-meta">健康记录暂存本机。换手机或清理浏览器前，请导出备份；导入仅补充缺失日期，不覆盖已有记录。</p></details></section>`;
       const legacyBackup=el('legacy-backup'),backupAdvanced=document.querySelector('#easy-settings-page-backup .easy-advanced-copy .ep-detail-body');if(backupAdvanced)backupAdvanced.append(legacyBackup);
-      const healthInsights=get('health-insights');root.append(healthInsights);healthInsights.append(el('sleep-card'),el('review-details'));
-      el('settings').closest('.health-card').after(el('food-card'),el('water-card'));
-      const nutritionSettings=node('details','ep-nutrition-settings');nutritionSettings.id='health-nutrition-settings';nutritionSettings.append(node('summary',null,'营养设置'),el('settings'),el('manual-details'));root.append(nutritionSettings);
+      const healthInsights=get('health-insights');healthInsights.append(el('sleep-card'),el('review-details'));
+      el('toolbar').after(el('food-card'),el('water-card'));
+      const nutritionSettings=node('details','ep-nutrition-settings');nutritionSettings.id='health-nutrition-settings';nutritionSettings.append(node('summary',null,'营养设置'),el('settings'),el('manual-details'));
+      const healthMore=node('div','ep-list ep-health-more');healthMore.append(healthInsights,nutritionSettings);root.append(healthMore);
       let active = '', healthDate = localDate(), state = {}, current = null, storageOk = true, waterUndo = null, lastToday='', mealUndo=null, editingFood=null;
       const waterUndos=new Map(),mealUndos=new Map();let quantityByUnit={},lastFoodUnit='100g';
       let healthDraftKey;
@@ -306,7 +307,7 @@
       const waterPrefKey=()=>JSON.stringify(['water-capacity',active]);
       function renderWaterPref(){const amount=readConvenience()[waterPrefKey()],button=el('custom-water'),primary=el('water-primary');const valid=Number.isInteger(amount)&&amount>=1&&amount<=2000,capacity=valid?amount:555,showCustom=valid&&![100,250,500,555].includes(amount);button.hidden=!showCustom;button.dataset.water=showCustom?String(capacity):'0';button.textContent=showCustom?'＋'+capacity+' mL':'';primary.hidden=showCustom;primary.dataset.water=showCustom?'0':String(capacity);primary.textContent='＋'+capacity+' mL';for(const b of el('water-more').querySelectorAll('button[data-water]'))b.hidden=Number(b.dataset.water)===capacity;el('water-capacity').value=valid?String(amount):'';}
       el('water-pref').addEventListener('submit',e=>{e.preventDefault();if(!active||person()?.id!==active||!canRecord())return;const field=el('water-capacity'),amount=field.value===''?null:field.valueAsNumber;if(amount!==null&&(!Number.isInteger(amount)||amount<1||amount>2000))return;if(writeConvenience(waterPrefKey(),amount)){renderWaterPref();message('容量已保存（未记饮水）');}else message('容量设置未保存。',true);});
-      function updateWater() { const raw=el('log-water').value,saved=dayRow()?.values?.water;el('water-count').textContent=raw===''?'—':window.EasyPresentation.quantity(Number(raw),'mL')+(safe(saved)&&Number(raw)===saved?'':' · 未保存');el('undo').disabled=!waterUndo;el('undo').hidden=!waterUndo; }
+      function updateWater() { const raw=el('log-water').value,saved=dayRow()?.values?.water;el('water-count').textContent=raw===''?'未记录':window.EasyPresentation.quantity(Number(raw),'mL')+(safe(saved)&&Number(raw)===saved?'':' · 未保存');el('water-count').dataset.empty=String(raw==='');el('undo').disabled=!waterUndo;el('undo').hidden=!waterUndo; }
       function loadDay() {const row=records()[healthDate]?.values||{};for(const [id] of metrics)el('log-'+id).value=safe(row[id])?String(row[id]):'';const draft=manualDrafts.get(manualKey());if(draft){for(const [id,value] of Object.entries(draft))el('log-'+id).value=value;el('manual-details').open=true;el('nutrition-settings').open=true;}waterUndo=waterUndos.get(manualKey())||null;mealUndo=mealUndos.get(manualKey())||null;el('sleep-hours').value=el('log-sleep').value;resetFood(false);restoreFood();const sd=dayRow()?.sleepDetails;el('bed').value=sd?.bed||'';el('wake').value=sd?.wake||'';el('awake').value=sd?.awake??0;restoreFields(sleepDrafts.get(manualKey()));renderMeals();renderSleep();el('day-note').textContent=healthDate===localDate()?'':healthDate+' · 历史补录';renderWaterPref();updateWater();renderTargets();}
       function history() {
         const target=el('history');target.replaceChildren();

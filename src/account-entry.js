@@ -18,23 +18,23 @@ const $=id=>document.getElementById(id);
 function mountAccountCard(host){
   const card=el('section',{className:'journal-card ep-account-card'});card.id='easy-account-card';
   const list=el('div',{className:'ep-list'});
-  const whoRow=el('div',{className:'ep-info-row'});
-  const whoValue=el('span',{className:'ep-row-value'});
-  whoRow.append(el('span',{className:'ep-row-label'},'当前身份'),whoValue);
-  const phoneRow=el('div',{className:'ep-info-row'});phoneRow.hidden=true;
-  const phoneValue=el('span',{className:'ep-row-value'});
-  phoneRow.append(el('span',{className:'ep-row-label'},'数字账号'),phoneValue);
   const arrow=()=>window.EasyIcons?.markup('chevron-right','detail')??'';
+  const identity=el('button',{type:'button',className:'ep-row ep-account-identity'});identity.id='easy-account-identity';identity.dataset.settingsOpen='profile';
+  const avatar=el('span',{className:'ep-profile-avatar ep-profile-avatar-lg'});avatar.id='easy-account-avatar';avatar.setAttribute('aria-hidden','true');
+  const identityText=el('span',{className:'ep-profile-text'});
+  const name=el('strong');name.id='easy-account-name';
+  const detail=el('small',{className:'journal-history-meta'});detail.id='easy-account-sub';
+  identityText.append(name,detail);identity.append(avatar,identityText);identity.insertAdjacentHTML('beforeend','<span class="ep-row-chevron">'+arrow()+'</span>');
   const login=el('button',{type:'button',className:'ep-row'},'登录账户');login.dataset.accountAction='login';login.insertAdjacentHTML('beforeend','<span class="ep-row-chevron">'+arrow()+'</span>');
   const switchBtn=el('button',{type:'button',className:'ep-row'},'切换账户');switchBtn.dataset.accountAction='switch';switchBtn.insertAdjacentHTML('beforeend','<span class="ep-row-chevron">'+arrow()+'</span>');
   const out=el('button',{type:'button',className:'ep-row ep-account-signout'},'退出登录');out.dataset.accountAction='logout';
   const upgrade=el('button',{type:'button',className:'ep-row',hidden:true},'升级账户');
   const changePassword=el('button',{type:'button',className:'ep-row',hidden:true},'修改密码');
-  list.append(whoRow,phoneRow,upgrade,login,changePassword,switchBtn,out);
+  list.append(identity,upgrade,login,changePassword,switchBtn,out);
   const status=el('p',{className:'ep-account-status journal-history-meta'});status.setAttribute('role','status');status.hidden=true;
   card.append(list,status);
   host.append(card);
-  return {card,list,whoValue,phoneRow,phoneValue,login,switchBtn,out,status,upgrade,changePassword};
+  return {card,list,identity,login,switchBtn,out,status,upgrade,changePassword};
 }
 
 // Standalone login page: brand, phone, password with reveal, local-mode entry.
@@ -104,7 +104,7 @@ function mountAccountModeSwitch(host,gate){
   list.append(row);card.append(list,status);host.append(card);
   // 已登录时这一行不出现：它只是把账户功能关掉，并不会退出账户会话，留在这里会让人
   // 以为点一下就退出了。已登录的账户操作只有「退出登录」和「切换账户」。
-  const syncVisibility=()=>{row.hidden=Boolean(window.EasyAccountScope?.account);};
+  const syncVisibility=()=>{row.hidden=Boolean(window.EasyAccountScope?.account);card.hidden=row.hidden&&status.hidden;};
   window.addEventListener('easy-account-access-change',syncVisibility);
   window.EasyAccountScope?.onChange?.(syncVisibility);
   syncVisibility();
@@ -128,7 +128,7 @@ function start(){
   // Without a settings host or a login page the account feature cannot be
   // offered, so the app must never stay locked behind a transition.
   if(!host||!loginDialog){scope?.setPhase('local');scope?.setBoot('ready');return;}
-  mountAccountModeSwitch(host,gate);
+  const modeSwitch=mountAccountModeSwitch(host,gate);
   if(!gate){
     // 这一行就在它上面：说明不能说「正式账户能力未开放」，否则与「启用账户功能」互相矛盾。
     const offNote=$('easy-account-note');
@@ -138,6 +138,8 @@ function start(){
   const upgradePilot=new URLSearchParams(location.search).get('epupgrade')==='1';
   const note=$('easy-account-note');if(note)note.hidden=true;
   const ui=mountLogin(loginDialog),card=mountAccountCard(host);
+  // Keep the rare device-wide account toggle after the account identity/actions.
+  host.append(modeSwitch.card);
   const client=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
   const service=createAccountService(client);
   // The server's own answer about phone sign-in, read once per page load from the public auth
@@ -195,6 +197,7 @@ function start(){
     const owner=verified?(session.account?.user_id?.toLowerCase()??null):null;
     return {owner,profileId:owner?(session.account.legacy_profile_id||owner):null,
       state:session.state,epoch:session.epoch,expiresAt:owner&&owner===tokenOwner?tokenExpiresAt:null,
+      role:verified&&typeof session.account?.role==='string'?session.account.role:null,
       // The display name and masked account are already shown in the account card; other modules may read them.
       name:verified&&typeof session.account?.name==='string'?session.account.name:null,
       phoneMask:verified&&typeof session.account?.phone_mask==='string'?session.account.phone_mask:null};
@@ -235,10 +238,6 @@ function start(){
     card.changePassword.hidden=!authenticated;
     card.switchBtn.hidden=!authenticated;
     card.out.hidden=!authenticated;
-    card.whoValue.textContent=authenticated?[account?.name,account?.role==='owner'?'所有者':'成员'].filter(Boolean).join(' · '):'本机使用';
-    const mask=authenticated&&typeof account?.phone_mask==='string'?account.phone_mask:'';
-    card.phoneRow.hidden=!mask;
-    card.phoneValue.textContent=mask;
     if(homeState)homeState.textContent=authenticated?(account?.role==='owner'?'已登录 · 所有者':'已登录'):'本机使用';
     if(note)note.hidden=authenticated;
     if(authenticated&&card.status.dataset.state==='error'){card.status.hidden=true;}
