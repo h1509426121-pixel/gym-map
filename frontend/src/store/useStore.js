@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { unlink as unlinkNutrition } from '../lib/sister-nutrition.js'
-import { api, setRemoteAuth, upstreamServerEnabled } from '../lib/api.js'
+import { api, setRemoteAuth } from '../lib/api.js'
 import { localTZ } from '../lib/format.js'
 import { t } from '../lib/i18n.js'
 import { registerCustom, healCustomEx } from '../lib/exercises.js'
@@ -2371,11 +2371,6 @@ export const useStore = create((set, get) => {
       // here for the sheet that redeems it (App.jsx, components/Passkeys.jsx).
       const linkCode = linkTokenFromSearch(window.location.search)
       if (linkCode) { stripLinkFromUrl(); set({ linkCode }) }
-      // This build has no upstream server to talk to (lib/easy-policy.js): there is no instance
-      // config to load, no session to restore, nothing to pull and no sign-out owed to anyone.
-      // What this device holds is what there is; the unified account's own restore runs in
-      // main.jsx. (Without this, every start asked for /api/config and /api/me and was refused.)
-      if (!upstreamServerEnabled()) { finishBoot(); return }
       // Guests never authenticate, so an instance that turned guest mode off has no request to
       // refuse — the only way the switch reaches someone already inside is here, on their next
       // boot. Ending the session needs a positive `allow_guest: false`; see lib/guest.js for why
