@@ -132,7 +132,7 @@ export function addExerciseToSession(id) {
   return added
 }
 
-const toWorkout = () => { if (!String(globalThis.location?.hash || '').startsWith('#/workout')) navToWorkout() }
+const toWorkout = () => navToWorkout()
 const nameOf = id => exerciseNameText(EXIDX[id] || { id, n: id })
 let fresh = tagDebouncer()
 // The phone is still on the sticker it just wrote: Android hands that sticker to the app again the

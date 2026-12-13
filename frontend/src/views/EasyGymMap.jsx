@@ -4,7 +4,7 @@ import EasySubHead from '../components/EasySubHead.jsx'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { exOr } from '../lib/exercises.js'
-import { exerciseNameFor, exerciseNamePlain } from '../lib/i18n.js'
+import { exerciseNamePlain } from '../lib/i18n.js'
 import { todayISO } from '../lib/format.js'
 import { confirmSheet, exerciseDetailSheet, menuSheet } from '../sheets.jsx'
 import { recordFromMap } from '../lib/easy-quick-record.js'
@@ -16,6 +16,7 @@ import {
 import { musclesOfMap, itemsForMuscle } from '../lib/easy-gymmap-surface.js'
 import { hasPortraitLayout } from '../lib/easy-gymmap-portrait.js'
 import EasyGymMapPortrait from '../components/EasyGymMapPortrait.jsx'
+import { exercisesOfItem } from '../lib/easy-exercise-links.js'
 import { peekMapPick, takeMapPick, readLastItem, writeLastItem } from '../lib/easy-map-pick.js'
 import { gymItemSheet, gymImportSheet, gymVenueSheet } from '../components/GymMapSheets.jsx'
 import EasyExerciseRow from '../components/EasyExerciseRow.jsx'
@@ -111,7 +112,7 @@ export default function EasyGymMap() {
   useEffect(() => { setPlanView(false) }, [mapId])
   useEffect(() => { if (portrait) setZoom(1) }, [portrait])
   const exId = params.get('ex') || null
-  const nameOf = useCallback(id => exerciseNameFor(exOr(id)), [])
+  const nameOf = useCallback(id => exerciseNamePlain(exOr(id)), [])
   const summary = useMemo(() => (map ? mapSummary(map) : null), [map])
   const muscleRows = useMemo(() => (map ? musclesOfMap(map) : []), [map])
   const items = useMemo(() => {
@@ -168,7 +169,7 @@ export default function EasyGymMap() {
     setTarget({ mapId, itemId: item.id })
     writeLastItem(mapId, item.id)
   }
-  const linked = (located?.exIds || []).map(id => exOr(id)).filter(Boolean)
+  const linked = exercisesOfItem(located)
 
   // 选动作的那一次：进来先把上一次用的那台器械选上，少翻一次地图。
   useEffect(() => {

@@ -140,7 +140,6 @@
 .ep-tabbar button.on { color: var(--ep-accent); font-weight: 600; }
 .ep-tab-ic { position: relative; display: grid; place-items: center; width: 24px; height: 24px; }
 .ep-tab-ic svg { display: block; width: 24px; height: 24px; }
-.ep-tab-dot { position: absolute; top: -2px; right: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--ep-rest); border: 2px solid var(--ep-card); }
 
 /* Buttons: one primary action per card, everything else secondary. 44px targets everywhere. */.ep-actions { display: grid; gap: 8px; }
 .ep-btn {
@@ -440,23 +439,24 @@
    「结束」等按钮才不会被盖住。高度由组件实测后写进 --ep-duo-offset。 */
 :root.ep-duo-on #app { padding-top: calc(var(--sat) + var(--conn) + 8px + var(--ep-duo-offset, 0px)); }
 
-/* Lead sections share one quiet accent. The muscle graphic and training numbers carry the page. */
-.ep-recovery,
-.ep-training,
-.ep-data {
+/* Easy Pro 的色板以今日训练页为基准，并且是全局的：三个一级页、二级页、弹窗与仍用底座控件的页面
+   都读这一套变量，不再各带一套颜色。 */
+:root {
   --ep-ink: #172437;
   --ep-ink-2: #53647a;
   --ep-bg: #f2f5f9;
   --ep-accent: #075bcc;
+  --ep-on-accent: #ffffff;
   --ep-sep: #dbe4ef;
   --ep-lead-bg: #e9f2ff;
   --ep-delta: #1a7f37;
 }
-[data-theme='dark'] :is(.ep-recovery, .ep-training, .ep-data) {
+[data-theme='dark'] {
   --ep-ink: #edf3fc;
   --ep-ink-2: #a8b9d1;
   --ep-bg: #111925;
   --ep-accent: #80b6ff;
+  --ep-on-accent: #11243f;
   --ep-sep: #334156;
   --ep-lead-bg: #1c2c44;
   --ep-delta: #4cd964;
@@ -475,7 +475,9 @@
   background: var(--ep-lead-bg);
   border-color: var(--ep-sep);
 }
-[data-theme='dark'] :is(.ep-recovery, .ep-training, .ep-data) .ep-btn-primary { color: #11243f; }
+.ep-btn-primary { color: var(--ep-on-accent); }
+/* 强调色上的字用配对的颜色（深色主题里强调色是浅蓝，白字看不清）。 */
+.ep-chip[data-on], .ep-gmap-record { color: var(--ep-on-accent); }
 .ep-recovery-advice { border-radius: 12px; padding: 12px 14px; }
 .ep-recovery-advice .ep-card-title { margin-bottom: 4px; font-size: 14px; }
 .ep-recovery-advice .ep-lead { margin-bottom: 0; line-height: 1.55; }
@@ -525,7 +527,7 @@
 .ep-meter-fill[data-state='rest'] { background: var(--ep-rest); }
 .ep-meter-fill[data-state='recovering'] { background: var(--ep-recovering); }
 
-/* 训练首页：右上角的地图入口、清单下的「添加动作」、没有训练时的一句「今日休息」。 */
+/* 训练首页：右上角的地图入口、清单下的「添加动作」、没有训练时的一句状态。 */
 .ep-map-btn {
   flex: none; display: inline-flex; align-items: center; gap: 4px;
   min-height: var(--ep-tap); margin: -6px 0 0; padding: 0 8px;
@@ -548,13 +550,6 @@
 .ep-today-row { align-items: center; }
 .ep-today-list > li[data-complete] { opacity: 0.55; }
 .ep-panel-title { margin: 0 0 8px; font-size: 17px; line-height: 22px; font-weight: 600; }
-
-/* 周计划：七天一行一天，下面是计划清单与两个低频入口；和训练首页同一套平铺列表。 */
-.ep-week-days { margin: 0 0 14px; }
-.ep-plan-loop { margin: 0 0 10px; }
-.ep-plan-routines { margin: 0 0 12px; }
-.ep-plan-routines .ep-panel-title { margin-top: 14px; }
-.ep-plan-empty { margin: 0 0 4px; }
 
 /* 数据首页：本周 / 累计两格、近期进步、身体数据三项与三个入口。 */
 .ep-data-avatar {
@@ -705,10 +700,16 @@ body.ep-no-tabs .ep-page { padding-bottom: calc(var(--ep-tap) + 24px); }
 }
 .ep-seg button[aria-pressed='true'] { background: var(--ep-card); color: var(--ep-ink); font-weight: 600; }
 .ep-seg button:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; }
-.ep-plan-week, .ep-plan-seq { margin: 0 0 var(--ep-space-3); }
+/* 训练页「周计划」内容区：七天一行一天，一屏放得下；休息日就是一行「休息」，不占两行。 */
+.ep-week { display: grid; gap: var(--ep-space-3); }
+.ep-plan-week, .ep-plan-seq { margin: 0; }
+.ep-plan-week .ep-row { min-height: var(--ep-tap); padding: 4px 2px; }
 .ep-plan-day { gap: var(--ep-space-2); }
 .ep-plan-dow { flex: none; width: 40px; color: var(--ep-ink-2); font-size: var(--ep-aux); }
 .ep-plan-day[data-today] .ep-plan-dow { color: var(--ep-accent); font-weight: 600; }
+.ep-plan-day[data-today] .ep-plan-meta { color: var(--ep-accent); }
+.ep-plan-day[data-rest] .ep-plan-name { color: var(--ep-ink-2); }
+.ep-plan-day[data-own] .ep-plan-meta { color: var(--ep-accent); }
 .ep-plan-ic { flex: none; display: grid; place-items: center; width: 24px; height: 24px; color: var(--ep-ink); }
 .ep-plan-ic.rest { color: var(--ep-ink-2); }
 .ep-plan-ic svg { display: block; width: 20px; height: 20px; }
@@ -717,9 +718,14 @@ body.ep-no-tabs .ep-page { padding-bottom: calc(var(--ep-tap) + 24px); }
   font-size: var(--ep-body); text-align: start;
 }
 .ep-plan-meta { flex: none; color: var(--ep-ink-2); font-size: var(--ep-aux); font-variant-numeric: tabular-nums; }
-.ep-plan-loop { margin: 0 0 var(--ep-space-3); }
+.ep-plan-loop { margin: 0; }
+.ep-plan-routines { margin: 0; }
+.ep-plan-routines .ep-panel-title { margin-top: 0; }
+.ep-plan-empty { margin: 0 0 4px; }
 .ep-plan-sec-h { display: flex; align-items: center; justify-content: space-between; gap: var(--ep-space-2); margin: 0 0 var(--ep-space-1); }
 .ep-plan-sec-h .ep-card-title { margin: 0; }
+/* 今日训练：训练名在内容区的第一行（页头两个内容区共用，不写训练名）。 */
+.ep-today-title { margin: 0 0 8px; font-size: 17px; line-height: 24px; font-weight: 600; }
 .ep-plan-seq > li {
   display: flex; align-items: center; gap: var(--ep-space-2);
   min-height: var(--ep-row-h); padding: var(--ep-space-1) 0;
@@ -734,14 +740,13 @@ body.ep-no-tabs .ep-page { padding-bottom: calc(var(--ep-tap) + 24px); }
 .ep-plan-order[data-state='done'] { color: var(--ep-ready); }
 .ep-plan-order svg { display: block; width: 16px; height: 16px; }
 
-/* ── 添加动作弹窗：标题 + 新建入口、搜索 + 筛选、常用与部位、紧凑列表 ── */
+/* ── 添加动作弹窗：标题 + 新建入口、搜索框 + 器械地图入口、按用途分段的紧凑列表 ── */
 .ep-picker { display: grid; gap: var(--ep-space-3); }
 .ep-picker-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ep-space-2); }
 .ep-picker-title { margin: 0; font-size: var(--ep-group-title); line-height: 24px; font-weight: 600; }
 .ep-picker-search { display: grid; grid-template-columns: 1fr auto; gap: var(--ep-space-2); align-items: center; }
 .ep-picker-filter { width: auto; padding: 0 14px; font-size: 15px; }
 .ep-picker-filter svg { display: block; width: 18px; height: 18px; margin-inline-end: 6px; }
-.ep-picker-chips { margin-top: 0; }
 .ep-picker-list > li { border-bottom: 1px solid var(--ep-sep); }
 .ep-picker-list > li:last-child { border-bottom: 0; }
 .ep-ex-row { display: flex; align-items: center; gap: var(--ep-space-2); min-height: var(--ep-row-h); }
@@ -753,6 +758,7 @@ body.ep-no-tabs .ep-page { padding-bottom: calc(var(--ep-tap) + 24px); }
 .ep-ex-main:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; border-radius: 8px; }
 .ep-ex-name { font-size: var(--ep-body); line-height: 20px; }
 .ep-ex-sub { color: var(--ep-ink-2); font-size: var(--ep-aux); line-height: 18px; }
+.ep-ex-row[data-added] .ep-icon-btn { color: var(--ep-ready); }
 .ep-picker-filters { display: grid; gap: var(--ep-space-2); }
 .ep-picker-fhead { margin: var(--ep-space-3) 0 0; color: var(--ep-ink-2); font-size: var(--ep-aux); font-weight: 600; }
 
@@ -780,33 +786,10 @@ body.ep-no-tabs .ep-page { padding-bottom: calc(var(--ep-tap) + 24px); }
 .ep-xm-more > summary:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; border-radius: 6px; }
 .ep-xm-more[open] > summary { margin-bottom: 2px; }
 
-/* ── 添加动作（统一选择器）：首屏三个入口 + 四小段；搜索与新建动作在标题右侧，不占首屏 ── */
+/* ── 添加动作：新建动作在标题右侧；下面按用途分段（最近使用 / 常用 / 计划里 / 器械地图上的 / 自己建的）── */
 .ep-picker-links { display: inline-flex; align-items: center; gap: var(--ep-space-2); }
-.ep-picker-entries { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--ep-space-2); }
-.ep-picker-entry {
-  display: grid; justify-items: center; align-content: center; gap: 6px;
-  min-height: 72px; padding: 10px 6px;
-  background: var(--ep-card); border: 1px solid var(--ep-sep); border-radius: 14px;
-  color: var(--ep-ink); font: inherit; font-size: 14px; line-height: 18px;
-}
-.ep-picker-entry svg { display: block; width: 22px; height: 22px; color: var(--ep-accent); }
-.ep-picker-entry:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; }
-.ep-picker-entry:active { background: var(--ep-bg); }
 .ep-picker-sec { display: grid; gap: 2px; }
 .ep-picker-sec-h { margin: 0; color: var(--ep-ink-2); font-size: var(--ep-aux); font-weight: 600; }
-.ep-picker-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--ep-space-2); }
-.ep-picker-bar > :last-child { justify-self: end; }
-.ep-picker-bar-title { font-size: var(--ep-body); font-weight: 600; text-align: center; }
-
-/* 动作图形：人体轮廓（点亮主要肌群）或器械图标，同一套线条与配色。 */
-.ep-ex-fig {
-  flex: none; display: grid; place-items: center; width: 44px; height: 44px;
-  background: var(--ep-bg); border-radius: 12px; color: var(--ep-ink-2); overflow: hidden;
-}
-.ep-ex-fig svg { display: block; width: 34px; height: 34px; }
-.ep-ex-fig-sil { fill: var(--ep-sep); }
-.ep-ex-fig-on { fill: var(--ep-accent); }
-.ep-ex-row[data-added] .ep-icon-btn { color: var(--ep-ready); }
 
 /* ── 周计划：点开某一天 ── */
 .ep-day-sheet { display: grid; gap: var(--ep-space-3); }
@@ -816,7 +799,6 @@ body.ep-no-tabs .ep-page { padding-bottom: calc(var(--ep-tap) + 24px); }
 .ep-day-own .ep-note { margin: 0; }
 .ep-day-on { flex: none; display: grid; place-items: center; color: var(--ep-accent); }
 .ep-day-on svg { display: block; width: 18px; height: 18px; }
-.ep-plan-day[data-own] .ep-plan-meta { color: var(--ep-accent); }
 /* 训练分析里的概览卡片：整张卡片是普通卡片，只有里面的格子分两列（数据首页的 .ep-data-overview 是
    格子容器本身，两处不能共用同一个类名）。长数字（11 小时 25 分）用小一号字，不折成竖排。 */
 .ep-analysis-overview .ep-tile { min-height: 88px; gap: 4px; padding: 12px 14px; background: var(--ep-bg); border-radius: 12px; }
@@ -900,3 +882,104 @@ body.ep-no-tabs .ep-page { padding-bottom: calc(var(--ep-tap) + 24px); }
   color: var(--ep-ink-2); cursor: pointer; display: grid; place-items: center;
 }
 .ep-gmap-filters { display: grid; gap: 8px; margin-top: 8px; }
+
+/* ── 记录身体数据：日期一行，下面五项（体重、体脂率、骨骼肌量、肌肉量、脂肪量）各一行 ── */
+.ep-body-log { display: grid; gap: var(--ep-space-3); }
+.ep-body-log .ep-field { margin: 0; }
+.ep-body-log .ep-panel-title { margin: 0; }
+.ep-body-field {
+  grid-template-columns: 1fr auto; align-items: center; gap: var(--ep-space-3);
+  color: var(--ep-ink); font-size: var(--ep-body);
+}
+.ep-body-input { display: inline-flex; align-items: center; gap: var(--ep-space-2); }
+.ep-body-input .ep-input { width: 124px; text-align: end; font-variant-numeric: tabular-nums; }
+.ep-body-input i { width: 22px; color: var(--ep-ink-2); font-size: var(--ep-aux); font-style: normal; }
+.ep-body-log .ep-note { margin: 0; }
+.ep-body-log .ep-actions { margin-top: var(--ep-space-1); }
+
+/* ── 底座控件的 Easy Pro 主题 ──
+   弹窗（#modal-root）与仍用底座界面的页面（App.jsx 给它们标了 data-ep-legacy）在这里把底座自己的
+   变量换成 Easy Pro 的那一套：以今日训练页为基准，同一套颜色、圆角、字号与强调色。
+   只换变量与外壳，不重写底座的组件。 */
+#modal-root,
+.page[data-ep-legacy] {
+  --bg: var(--ep-bg);
+  --bg-el: var(--ep-card);
+  --surface: var(--ep-card);
+  --surface-2: color-mix(in srgb, var(--ep-ink) 6%, var(--ep-card));
+  --surface-3: color-mix(in srgb, var(--ep-ink) 12%, var(--ep-card));
+  --surface-raised: var(--ep-card);
+  --raised-line: var(--ep-sep);
+  --label: var(--ep-ink);
+  --label-2: var(--ep-ink-2);
+  --label-3: color-mix(in srgb, var(--ep-ink-2) 62%, transparent);
+  --label-4: color-mix(in srgb, var(--ep-ink-2) 30%, transparent);
+  --label-dim: var(--ep-ink-2);
+  --sep: var(--ep-sep);
+  --sep-op: var(--ep-sep);
+  --acc: var(--ep-accent);
+  --acc-2: color-mix(in srgb, var(--ep-accent) 80%, #000000);
+  --on-acc: var(--ep-on-accent);
+  --acc-ink: var(--ep-accent);
+  --acc-soft: color-mix(in srgb, var(--ep-accent) 12%, transparent);
+  --acc-line: color-mix(in srgb, var(--ep-accent) 35%, transparent);
+  --blue: var(--ep-accent);
+  --green: var(--ep-ready);
+  --red: var(--ep-rest);
+  --orange: var(--ep-recovering);
+  --r-sm: 8px; --r: 12px; --r-lg: 16px; --r-xl: 20px; --r-card: 16px;
+  --fs-caption2: .6875rem; --fs-caption: .75rem; --fs-footnote: .8125rem; --fs-subhead: .9375rem;
+  --fs-callout: 1rem; --fs-body: .9375rem; --fs-title3: 1.125rem; --fs-title2: 1.25rem; --fs-large: 1.75rem;
+  color: var(--ep-ink);
+  font-family: var(--ep-font);
+}
+
+/* ── 弹窗外壳：打开时不闪 ──
+   遮罩不做背景模糊（模糊要整页重绘，正是打开时闪一下的来源）；遮罩、底部面板、居中对话框走同一条
+   短时间线，只动 opacity / transform，不触发布局。动画结束后不保留任何值，下拉关闭照常工作。
+   面板内容与遮罩在同一次提交里一起出现（components/Modals.jsx），不在打开后再补渲染。 */
+#modal-root .mback {
+  background: rgba(17, 25, 37, 0.42);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  animation: ep-back-in 180ms ease-out;
+}
+#modal-root .sheet {
+  background: var(--ep-card);
+  color: var(--ep-ink);
+  border-radius: 20px 20px 0 0;
+  font-size: var(--ep-body);
+  line-height: 1.4;
+  letter-spacing: 0;
+  will-change: auto;
+  animation: ep-sheet-in 220ms cubic-bezier(.2, .75, .3, 1);
+}
+:where(#modal-root) .sheet { padding-inline: var(--ep-gutter); }
+#modal-root .sheet .grab { background: var(--ep-sep); }
+#modal-root .sheet h3 {
+  font-size: var(--ep-group-title); line-height: 24px; font-weight: 600; letter-spacing: 0; margin-bottom: 10px;
+}
+#modal-root .center {
+  background: var(--ep-card);
+  color: var(--ep-ink);
+  font-size: var(--ep-body);
+  line-height: 1.4;
+  border-radius: var(--ep-radius-card);
+  box-shadow: 0 0 0 1px var(--ep-sep), 0 24px 60px -12px rgba(0, 0, 0, 0.35);
+  animation: ep-center-in 180ms cubic-bezier(.2, .75, .3, 1);
+}
+:root[data-theme='light'] #modal-root .sheet,
+:root[data-theme='light'] #modal-root .center { background: var(--ep-card); }
+@keyframes ep-back-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ep-sheet-in { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+@keyframes ep-center-in {
+  from { opacity: 0; transform: translate(-50%, -50%) scale(.96); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+/* 状态栏下面那一截：底座用毛玻璃，Easy Pro 不用——和页面同一块底色，没有第二层效果。 */
+body::before {
+  background: var(--ep-bg);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}

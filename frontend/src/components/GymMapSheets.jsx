@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
-import { allExercises, exOr } from '../lib/exercises.js'
-import { exerciseNameFor } from '../lib/i18n.js'
+import { exOr } from '../lib/exercises.js'
+import { exerciseNamePlain } from '../lib/i18n.js'
 import { suggestedSubstitutes, relatedSubstitutes } from '../lib/exercise-substitutes.js'
-import { exerciseHistorySheet, exercisePicker, confirmSheet } from '../sheets.jsx'
+import { exerciseHistorySheet, confirmSheet } from '../sheets.jsx'
+import { openEasyExercisePicker } from './EasyExercisePicker.jsx'
 import { recordFromMap } from '../lib/easy-quick-record.js'
+import { exercisesOfItem, relevantExercises } from '../lib/easy-exercise-links.js'
 import { musclesOfItem, lastUseOfItem, planUseOfItem } from '../lib/easy-gymmap-surface.js'
 import { todayISO } from '../lib/format.js'
 import {
@@ -26,7 +28,7 @@ export const gymImportSheet = ({ parsed, currentId = null, onDone }) =>
 export const gymVenueSheet = ({ mode = 'new', mapId = null, onDone }) =>
   ui().openSheet(close => <GymVenue mode={mode} mapId={mapId} onDone={onDone} close={close} />)
 
-const exName = id => exerciseNameFor(exOr(id))
+const exName = id => exerciseNamePlain(exOr(id))
 const cnDate = iso => { const d = new Date(iso + 'T12:00:00'); return `${d.getMonth() + 1}月${d.getDate()}日` }
 
 function GymItem({ mapId, itemId, editing: startEditing, close }) {
@@ -42,8 +44,9 @@ function GymItem({ mapId, itemId, editing: startEditing, close }) {
   const [kind, setKind] = useState(item?.kind || 'machine')
   const [note, setNote] = useState(item?.note || '')
 
-  const all = useMemo(() => allExercises(S), [S])
-  const linked = useMemo(() => (item?.exIds || []).map(id => exOr(id)).filter(Boolean), [item])
+  // 替代动作只在 Easy Pro 的动作清单里找（地图关联、练过、计划里与自己建的），不翻底座那五千多个。
+  const all = useMemo(() => relevantExercises(S), [S])
+  const linked = useMemo(() => exercisesOfItem(item), [item])
   const today = todayISO()
   // 这台器械练什么、上次怎么练的、接下来几天用不用得上：都从已有数据读，读不到就不写。
   const muscles = useMemo(() => musclesOfItem(item), [item])
@@ -104,15 +107,20 @@ function GymItem({ mapId, itemId, editing: startEditing, close }) {
       {linked.map(ex => (
         <li key={ex.id}>
           <div className="ep-row ep-row-static">
-            <span className="ep-row-label">{exerciseNameFor(ex)}</span>
+            <span className="ep-row-label">{exerciseNamePlain(ex)}</span>
             <button type="button" className="ep-link" onClick={() => { update(s => { const m = mapById(s, mapId); if (m) s.gymMaps = { ...s.gymMaps, [mapId]: unlinkExercise(m, itemId, ex.id) } }) }}>移除</button>
           </div>
         </li>
       ))}
     </ul> : <p className="ep-note">还没有关联动作。关联后可以从地图直接开始训练。</p>}
-    <button type="button" className="ep-btn" onClick={() => exercisePicker(ex => {
-      update(s => { const m = mapById(s, mapId); if (m) s.gymMaps = { ...s.gymMaps, [mapId]: linkExercise(m, itemId, ex.id) } })
-    }, { title: '关联动作' })}>添加关联动作</button>
+    <button type="button" className="ep-btn" onClick={() => openEasyExercisePicker({
+      title: '关联动作',
+      actionLabel: '关联',
+      onPick: ex => {
+        update(s => { const m = mapById(s, mapId); if (m) s.gymMaps = { ...s.gymMaps, [mapId]: linkExercise(m, itemId, ex.id) } })
+        return true
+      },
+    })}>添加关联动作</button>
     <button type="button" className="ep-btn ep-btn-danger" onClick={remove}>删除这台器械</button>
   </>
 
@@ -144,7 +152,7 @@ function GymItem({ mapId, itemId, editing: startEditing, close }) {
         {linked.map(ex => (
           <li key={ex.id}>
             <div className="ep-row ep-row-static">
-              <span className="ep-row-label">{exerciseNameFor(ex)}</span>
+              <span className="ep-row-label">{exerciseNamePlain(ex)}</span>
               <span className="ep-row-actions-inline">
                 <button type="button" className="ep-link" onClick={() => exerciseHistorySheet(ex.id)}>记录</button>
                 {/* 器械不可用时，这台器械上的动作只给看记录；要练就点下面的替代动作。 */}
@@ -164,7 +172,7 @@ function GymItem({ mapId, itemId, editing: startEditing, close }) {
           <li key={forId + ':' + ex.id}>
             <div className="ep-row ep-row-static">
               <span className="ep-row-label ep-stack">
-                {exerciseNameFor(ex)}
+                {exerciseNamePlain(ex)}
                 <span className="ep-row-sub">替代：{exName(forId)}</span>
               </span>
               <button type="button" className="ep-link" onClick={() => start([ex.id])}>开始</button>

@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEF, useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { todayISO } from './format.js'
-import { addRow, addWarmup, finishAndSave, recordFromMap, removeRow, setRowField, startToday, toggleRow } from './easy-quick-record.js'
+import { addRow, addWarmup, finishAndSave, openMapPickForToday, pickAndAddExercise, recordFromMap, removeRow, setRowField, startToday, toggleRow } from './easy-quick-record.js'
+import { peekMapPick } from './easy-map-pick.js'
 
 const iso = todayISO()
 const weekday = new Date(iso + 'T12:00:00').getDay()
@@ -125,5 +126,57 @@ describe('训练首页上的直接记组', () => {
     expect(active().entries.some(e => e.id === BENCH)).toBe(true)
     expect(recordFromMap([BENCH], '卧推架')).toEqual({ into: 'active', added: 0 })
     expect(active().entries).toHaveLength(before)
+  })
+})
+
+describe('添加动作', () => {
+  const ROW = '0293'
+
+  it('只是打开选择器：没有选动作就不开练、不开始计时', () => {
+    const openSheet = vi.fn()
+    useUI.setState({ openSheet })
+    pickAndAddExercise()
+    expect(openSheet).toHaveBeenCalledTimes(1)
+    expect(active()).toBeNull()
+  })
+
+  it('选了动作才开今天这堂，并把动作加进去', () => {
+    const openSheet = vi.fn()
+    useUI.setState({ openSheet })
+    pickAndAddExercise()
+    const onPick = openSheet.mock.calls[0][0](vi.fn()).props.onPick
+    expect(active()).toBeNull()
+    expect(onPick({ id: ROW, n: 'dumbbell bent over row' })).toBe(true)
+    expect(active().d).toBe(iso)
+    expect(active().entries.map(e => e.id)).toEqual([BENCH, ROW])
+    // 已经在里面的动作不再加一遍。
+    expect(onPick({ id: BENCH, n: 'barbell bent over row' })).toBe(false)
+  })
+
+  it('选的就是今天计划里的动作：开今天这堂，不加第二遍', () => {
+    const openSheet = vi.fn()
+    useUI.setState({ openSheet })
+    pickAndAddExercise()
+    const onPick = openSheet.mock.calls[0][0](vi.fn()).props.onPick
+    expect(onPick({ id: BENCH, n: 'barbell bent over row' })).toBe(true)
+    expect(active().entries.map(e => e.id)).toEqual([BENCH])
+  })
+
+  it('从器械地图选也一样：点开地图不开练，选了动作才开', () => {
+    openMapPickForToday()
+    expect(active()).toBeNull()
+    expect(peekMapPick().onPick(ROW)).toBe(true)
+    expect(active().entries.map(e => e.id)).toEqual([BENCH, ROW])
+  })
+
+  it('正在编辑历史记录时拒绝：绝不覆盖那一份', () => {
+    useStore.setState({ S: base({ active: { id: 'edit', d: iso, start: Date.now(), entries: [], editingWorkoutId: 'w1' } }) })
+    const openSheet = vi.fn()
+    useUI.setState({ openSheet })
+    pickAndAddExercise()
+    const onPick = openSheet.mock.calls[0][0](vi.fn()).props.onPick
+    expect(onPick({ id: ROW, n: 'dumbbell bent over row' })).toBe(false)
+    expect(active().id).toBe('edit')
+    expect(active().entries).toEqual([])
   })
 })

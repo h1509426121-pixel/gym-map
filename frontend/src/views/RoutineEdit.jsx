@@ -436,7 +436,7 @@ export default function RoutineEdit() {
       if (quick) { commit(ex, current => replaceSlotExercise(current, ex.id, live, id)); return }
       const next = replaceSlotExercise(slot, ex.id, live, id)
       exConfigSheet(ex, next, cfg => commit(ex, current => ({ id: ex.id, sg: current.sg, ...cfg })), null, r, null, null, t('Replace'), { backups: true })
-    }, { title: t('Replace exercise'), like: openedOn, backups: r.ex[i]?.subs })
+    }, { title: t('Replace exercise'), like: openedOn, backups: r.ex[i]?.subs, relevant: true })
   }
   // This routine on paper (#282): the print step (sheets.jsx printPlanSheet, "With pictures"
   // #817), then the weekly printout's page for one session through the same two print paths: the

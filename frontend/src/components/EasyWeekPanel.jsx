@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { todayISO, weekOrder, weekStartOf, weekDayOffset, startOfWeek, isoOf, exCount, uid } from '../lib/format.js'
-import { cnDateWeek } from '../lib/easy-date.js'
 import { scheduleModeOf } from '../lib/rotation.js'
 import { routineSources } from '../lib/session-routines.js'
 import { DEFAULT_GLYPH } from '../lib/glyphs.js'
@@ -12,28 +11,21 @@ import {
   starterPlanSheet, menuSheet, planHasRoutines,
   exportPlanFile, printWholePlan, importPlanFile,
 } from '../sheets.jsx'
-import { startPickerSheet } from '../components/StartSheets.jsx'
-import { routineFromWorkoutSheet } from '../components/RoutineFromWorkout.jsx'
-import EasyPlanDaySheet from '../components/EasyPlanDaySheet.jsx'
-import EasySettingsLink from '../components/EasySettingsLink.jsx'
-import EasyTrainingSwitch from '../components/EasyTrainingSwitch.jsx'
-import Icon from '../components/Icon.jsx'
+import { routineFromWorkoutSheet } from './RoutineFromWorkout.jsx'
+import EasyPlanDaySheet from './EasyPlanDaySheet.jsx'
+import Icon from './Icon.jsx'
 
-// 周计划 — 训练入口的第二个站点（今日 ↔ 周计划），和训练首页同一套 .ep-page 骨架：
-// 日期、标题、设置入口、切换栏，下面是平铺的列表。
+// 训练页「周计划」那一栏的内容：这一周每天练什么。
 //
-// 只回答「这一周每天练什么」：周一到周日七行，点一天就设置那天的计划（components/EasyPlanDaySheet.jsx：
-// 选一个或多个计划、设为休息日，或者直接给这一天加动作——加的动作只属于这一天，不改模板、不改其它日子）。
-// 下面是「我的计划」（自定义计划：点开编辑、新建）与两个低频入口（动作库、计划工具：导入导出、打印、
-// 扫码、入门计划、从过去的训练、周期化计划）。这里只改安排，不碰训练记录；循环计划（上游的轮换）
-// 只在「管理循环」里编辑。
-// 多个计划，或者设为休息日）。下面是「我的计划」（自定义计划：点开编辑、新建）与两个低频入口
-// （动作库、计划工具：导入导出、打印、扫码、入门计划、从过去的训练、周期化计划）。
-// 这里只改安排，不碰训练记录；循环计划（上游的轮换）只在「管理循环」里编辑。
+// 七天一行一天，一屏放得下：星期在左、训练名在中间、动作数在右；休息日就是一行「休息」，不占两行。
+// 点一天打开那天的设置（components/EasyPlanDaySheet.jsx：选一个或多个计划、设为休息日，或者直接给
+// 这一天加动作——加的动作只属于这一天，不改模板、不改其它日子）。
+// 下面是「我的计划」（点开进计划编辑页）与「新建计划」，和两个低频入口（动作库、计划工具：导入导出、
+// 打印、扫码、入门计划、从过去的训练、周期化计划）。这里只改安排，不碰训练记录。
 
 const CN_DAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 
-export default function EasyPlan() {
+export default function EasyWeekPanel() {
   const nav = useNavigate()
   const S = useStore(s => s.S)
   const update = useStore(s => s.update)
@@ -64,7 +56,6 @@ export default function EasyPlan() {
   const openTools = () => menuSheet({
     title: '计划工具',
     items: [
-      { icon: 'play', label: '开始训练', sub: '从计划里挑一堂现在练', onClick: () => startPickerSheet() },
       { icon: 'download', label: '导入计划', sub: '先完整预览，再选新增或替换', onClick: () => fileRef.current?.click() },
       { icon: 'share', label: '导出计划', sub: '只含计划，不含训练记录', disabled: !has, onClick: exportPlanFile },
       { icon: 'note', label: '打印 / 保存为 PDF', disabled: !has, onClick: printWholePlan },
@@ -76,19 +67,7 @@ export default function EasyPlan() {
   })
 
   return (
-    <div className="ep-page ep-plan">
-      <header className="ep-page-head ep-page-head-row">
-        <div>
-          <p className="ep-page-date">{cnDateWeek(today)}</p>
-          <h1 className="ep-page-title">周计划</h1>
-        </div>
-        <div className="ep-head-actions">
-          <EasySettingsLink />
-        </div>
-      </header>
-
-      <EasyTrainingSwitch active="week" />
-
+    <div className="ep-week">
       {rotation && (
         <p className="ep-note ep-plan-loop" role="status">
           循环计划进行中：每天练的是循环里的下一堂，下面是固定到某一天的训练。
@@ -96,20 +75,21 @@ export default function EasyPlan() {
         </p>
       )}
 
-      <ul className="ep-list-reset ep-week-days" aria-label="每周安排">
+      <ul className="ep-list-reset ep-plan-week" aria-label="每周安排">
         {order.map(d => {
           const own = oneOffFor(S, isoOfDay(d))
           const rs = own ? [own] : routinesOf(d)
           const names = rs.map(r => r.name)
           const count = rs.reduce((n, r) => n + (r.ex?.length || 0), 0)
+          const isToday = d === todayDow
           return (
             <li key={d}>
-              <button type="button" className="ep-row" data-day={d} data-own={own ? 'true' : undefined} onClick={() => openDay(d)}>
-                <span className="ep-row-label ep-stack">
-                  <span>{CN_DAYS[d]}{d === todayDow ? ' · 今天' : ''}</span>
-                  <span className="ep-row-sub">
-                    {names.length ? `${names.join(' + ')} · ${exCount(count)}${own ? ' · 单独安排' : ''}` : '休息'}
-                  </span>
+              <button type="button" className="ep-row ep-plan-day" data-day={d} data-today={isToday || undefined}
+                data-own={own ? 'true' : undefined} data-rest={!names.length || undefined} onClick={() => openDay(d)}>
+                <span className="ep-plan-dow">{CN_DAYS[d]}</span>
+                <span className="ep-plan-name">{names.length ? names.join(' + ') : '休息'}</span>
+                <span className="ep-plan-meta">
+                  {isToday ? '今天' : ''}{names.length ? `${isToday ? ' · ' : ''}${exCount(count)}${own ? ' · 单独安排' : ''}` : ''}
                 </span>
                 <span className="ep-chevron" aria-hidden="true"><Icon name="chevronRight" /></span>
               </button>
@@ -145,7 +125,7 @@ export default function EasyPlan() {
           <button type="button" className="ep-row" onClick={() => nav('/library')}>
             <span className="ep-row-label ep-stack">
               <span>动作库</span>
-              <span className="ep-row-sub">按部位找动作</span>
+              <span className="ep-row-sub">按肌群找动作</span>
             </span>
             <span className="ep-chevron" aria-hidden="true"><Icon name="chevronRight" /></span>
           </button>

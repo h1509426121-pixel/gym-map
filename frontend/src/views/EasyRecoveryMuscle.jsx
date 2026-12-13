@@ -11,7 +11,8 @@ import { useEasyRecovery } from '../lib/use-easy-recovery.js'
 import { EASY_BY_ID, EASY_STATES, EASY_STATE_LABEL, hoursToReady } from '../lib/easy-muscles.js'
 import { STIMULUS_WINDOW_DAYS } from '../lib/easy-stimulus.js'
 import { FEEDBACK_LABEL, clearRecoveryFeedback, lastFeedbackOf, setRecoveryFeedback } from '../lib/easy-recovery-feedback.js'
-import { t } from '../lib/i18n.js'
+import { exercisesOfMuscle, gearLine, relevantExercises } from '../lib/easy-exercise-links.js'
+import { exerciseNameClass, exerciseNamePlain, t } from '../lib/i18n.js'
 
 // 肌群详情 —— 恢复首页点开一个肌群后的二级页。
 //
@@ -48,6 +49,8 @@ export default function EasyRecoveryMuscle() {
   const activities = useMemo(() => activitySourcesOf(S, id), [S.activities, id]) // eslint-disable-line react-hooks/exhaustive-deps
   const sleep = useMemo(() => latestSleep(S, today), [S, today])
   const lastFeedback = lastFeedbackOf(S, id)
+  // 练这个肌群的动作：和动作库、器械地图、今日训练、周计划用的是同一套关联与同一份清单。
+  const moves = useMemo(() => exercisesOfMuscle(relevantExercises(S), id, { limit: 8 }), [S, id])
   // 没有可识别的刺激、也没有自己的反馈时，「感觉已经恢复」没有东西可清。
   const canReset = !!current && (current.state !== EASY_STATES.UNKNOWN || !!lastFeedback)
 
@@ -97,6 +100,25 @@ export default function EasyRecoveryMuscle() {
           <p className="ep-note" style={{ marginTop: 0 }}>近 {STIMULUS_WINDOW_DAYS} 天没有记录到这个肌群的正式组。</p>
         )}
       </section>
+
+      {moves.length > 0 && (
+        <section className="ep-card" aria-label="练这个肌群的动作">
+          <h2 className="ep-card-title">练这个肌群的动作</h2>
+          <ul className="ep-list-reset">
+            {moves.map(ex => (
+              <li key={ex.id}>
+                <div className="ep-row ep-row-static">
+                  <span className="ep-row-label ep-stack">
+                    <span className={exerciseNameClass(ex)}>{exerciseNamePlain(ex)}</span>
+                    <span className="ep-row-sub">{gearLine(S, ex.id) || (ex.eq ? t(ex.eq) : '')}</span>
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="ep-note">只列器械地图关联、练过、计划里和自己建的动作。</p>
+        </section>
+      )}
 
       <section className="ep-card" aria-label="其它运动">
         <h2 className="ep-card-title">其它运动（近 30 天）</h2>

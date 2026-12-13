@@ -9,6 +9,7 @@ import { useUI } from './store/useUI.js'
 import { weighInOff } from './lib/weigh-in-check.js'
 import { searchWithBrands } from './lib/brand-search.js'
 import { EXDB, EXIDX, BODYPARTS, isCardio, isBodyweightEq, allExercises, byCategories, byEquipment, togglePick, smOf, warmSearch, similarExercises, exOr, isAssisted, betterWeight, beatsWeight, isCustomEx } from './lib/exercises.js'
+import { relevantExercises } from './lib/easy-exercise-links.js'
 import { activeProfile, exAvailable, ALL_EQUIPMENT, newProfile, profileEquipment, ACC_V, kitOf, knownKit } from './lib/equipment.js'
 import { MACHINE_EQ, profileMachines, machinesOf, machineFields, machinesSummary } from './lib/machine-kinds.js'
 import { machinePickerSheet, NotHereButton } from './components/MachinePicker.jsx'
@@ -25,7 +26,7 @@ import { toScale, rirOf, EFFORT_PRESETS, effortColor } from './lib/effort.js'
 import { beep, vibrate } from './lib/sound.js'
 import { t, tn, dateLocale, instrFor, instrTranslated, descFor, exerciseNameFor, exerciseNameClass, getLang, useLang } from './lib/i18n.js'
 import { nameIn, said } from './lib/a11y-name.js'
-import { nav, closeThenNav, navToWorkout } from './lib/nav.js'
+import { nav, closeThenNav, navToWorkout, closeThenNavToWorkout } from './lib/nav.js'
 import { buildStarterPlan, starterPlanDays, starterPlanOptions, AWAY_PLANS, STARTER_ROUTINE_NAMES } from './lib/starter.js'
 import OwnExerciseMedia from './components/OwnExerciseMedia.jsx'
 import Media, { Thumb } from './components/Media.jsx'
@@ -485,7 +486,7 @@ function BwSheet({ required, onDone, close, initial, edit }) {
     <Button variant="primary" onClick={save}>{required ? t('Save & start workout') : t('Save')}</Button>
     {required && <>
       <div style={{ height: 8 }} /><Button variant="ghost" className="dim" onClick={() => { close(); onDone && onDone(null) }}>{t('Start without weighing in')}</Button>
-      <div style={{ height: 2 }} /><Button variant="ghost" className="dim" icon="swap" onClick={() => closeThenNav(close, '/workout')}>{t('Choose a different workout')}</Button>
+      <div style={{ height: 2 }} /><Button variant="ghost" className="dim" icon="swap" onClick={() => closeThenNav(close, '/training')}>{t('Choose a different workout')}</Button>
     </>}
     {!required && !editing && recent.length > 0 && <>
       <h4 className="sec">{t('Recent weigh-ins')}</h4>
@@ -2076,7 +2077,7 @@ function usageMap(st) {
 }
 // The swap pickers' own scope (#473): exercises sharing the swapped exercise's target muscle.
 const SAME = '≈'
-function ExercisePicker({ onPick, title, close, like, actionIcon, backups, askCoach }) {
+function ExercisePicker({ onPick, title, close, like, actionIcon, backups, askCoach, relevant = false }) {
   const st = useStore(s => s.S)
   const isSwap = !!like || title === t('Swap exercise') || title === t('Replace exercise') || title === 'Swap exercise' || title === 'Replace exercise'
   const quickIcon = actionIcon || (isSwap ? 'swap' : 'plus')
@@ -2088,14 +2089,16 @@ function ExercisePicker({ onPick, title, close, like, actionIcon, backups, askCo
   const backupList = (Array.isArray(backups) ? backups : []).map(id => EXIDX[id]).filter(Boolean)
   // What a swap is away from: the picker opens on what trains the same muscle, if anything you
   // can use does, and "All" is one tap back to everything. Suggested substitutes (#674) lead
-  // whichever list that is.
-  const likeEx = like ? (EXIDX[like] || allExercises(st).find(e => e.id === like) || null) : null
+  // whichever list that is. `relevant`: Easy Pro's own list only (map-linked, logged, planned and
+  // custom exercises) instead of the base's whole catalogue.
+  const base = relevant ? relevantExercises(st) : allExercises(st)
+  const likeEx = like ? (EXIDX[like] || base.find(e => e.id === like) || null) : null
   // A muscle nothing else trains gets no chip at all rather than one that lists nothing.
-  const likeTg = swapMuscleOf(likeEx) && sameMuscleFirst(allExercises(st), likeEx).length ? swapMuscleOf(likeEx) : ''
+  const likeTg = swapMuscleOf(likeEx) && sameMuscleFirst(base, likeEx).length ? swapMuscleOf(likeEx) : ''
   const [bp, setBp] = useState(() => {
     if (!likeTg) return ''
     const prof = activeProfile(st)
-    return sameMuscleFirst(allExercises(st), likeEx).some(e => !prof || exAvailable(st, e)) ? SAME : ''
+    return sameMuscleFirst(base, likeEx).some(e => !prof || exAvailable(st, e)) ? SAME : ''
   })                                        // '' = all, '★' = chosen, '☆' = favourites, '≈' = same muscle, else a body part
   const [eq, setEq] = useState([])          // [] = any equipment, else any of the picks (Discord)
   const [cat, setCat] = useState([])        // [] = any type, likewise
@@ -2111,7 +2114,7 @@ function ExercisePicker({ onPick, title, close, like, actionIcon, backups, askCo
   const bpStrip = useRef(null), eqStrip = useRef(null), catStrip = useRef(null)
   const onSearchFocus = useSheetKeyboard(searchRef)
   const moreRef = useAutoMore(() => setShown(s => s + 50))
-  const all = allExercises(st).filter(e => e.id !== like)
+  const all = base.filter(e => e.id !== like)
   // The search words, built while the phone is idle before the first letter (review 1.4.6).
   useEffect(() => { warmSearch(all) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const gymS = gym == null ? st : { ...st, equipFilterOn: !!gym, activeEquipId: gym || st.activeEquipId }
@@ -2264,7 +2267,7 @@ function ExercisePicker({ onPick, title, close, like, actionIcon, backups, askCo
 // train the same muscle, same equipment first (#473), with suggested substitutes on top and a gym
 // choice that filters only this list (#674).
 // `backups`: the slot's planned substitutes (lib/routine-backups.js), listed first in a swap.
-export const exercisePicker = (onPick, { title, like, actionIcon, backups, askCoach } = {}) => ui().openSheet(close => <ExercisePicker onPick={onPick} title={title} like={like} actionIcon={actionIcon} backups={backups} askCoach={askCoach} close={close} />)
+export const exercisePicker = (onPick, { title, like, actionIcon, backups, askCoach, relevant = false } = {}) => ui().openSheet(close => <ExercisePicker onPick={onPick} title={title} like={like} actionIcon={actionIcon} backups={backups} askCoach={askCoach} relevant={relevant} close={close} />)
 
 /** Start a safe swap for one exact active-workout occurrence. */
 // `opts.askCoach`: offered at the top of the picker when the Coach can answer (#1003).
@@ -2283,7 +2286,7 @@ export function swapActiveWorkoutExercise(index, { askCoach } = {}) {
       ? backupSlotConfig({ ...plannedConfigOf(cur), id: cur.id }, ex.id, S(), cur.rid, id => !!EXIDX[id])
       : null
   }
-  const picker = exercisePicker((ex, quick) => quick ? swapTo(ex, asBackup(ex) || pickedExerciseConfig(ex.id, undefined, S())) : exConfigSheet(ex, null, cfg => swapTo(ex, cfg), null, null, asBackup(ex), null, t('Use in this workout'), { freestyle: (S().routines || []).some(r => r.id === active.entries[index].rid) ? false : 'add' }), { title: t('Swap exercise'), like: active.entries[index].id, backups: active.entries[index].target?.subs, askCoach })
+  const picker = exercisePicker((ex, quick) => quick ? swapTo(ex, asBackup(ex) || pickedExerciseConfig(ex.id, undefined, S())) : exConfigSheet(ex, null, cfg => swapTo(ex, cfg), null, null, asBackup(ex), null, t('Use in this workout'), { freestyle: (S().routines || []).some(r => r.id === active.entries[index].rid) ? false : 'add' }), { title: t('Swap exercise'), like: active.entries[index].id, backups: active.entries[index].target?.subs, askCoach, relevant: true })
   function swapTo(ex, cfg) {
     // The picker is a chooser here, not a stack you keep adding from: one swap, then back to
     // the workout. (The add flow deliberately leaves it open.)
@@ -4228,7 +4231,7 @@ export function repeatWorkout(w, close) {
       }
     })
     useUI.getState().stopRest()
-    if (close) closeThenNav(close, '/workout'); else navToWorkout()
+    closeThenNavToWorkout(close)
     autoGymHere()
     if (skipped) toast(tn('{0} exercise no longer exists and was left out.', '{0} exercises no longer exist and were left out.', skipped))
   }
@@ -4240,10 +4243,9 @@ export function repeatWorkout(w, close) {
 // A built session (components/SessionBuilder.jsx, lib/session-builder.js) as a freestyle workout
 // dated today: each exercise built the way one added to a running session is (buildSessionEntry),
 // so it opens at last time's numbers, or the pick's own sets and reps for an exercise new to you.
-// `opts.ask: false` starts at once without the weigh-in question, and `opts.to` says where to land
-// instead of the full workout screen — the venue map's 记录训练 goes to the 训练 home, where the
-// sets are logged (lib/easy-quick-record.js recordFromMap).
-export function startBuiltSession(cfgs, name, close, { ask = true, to = null } = {}) {
+// `opts.ask: false` starts at once without the weigh-in question (the venue map's 记录训练).
+// A running session is recorded on the training home (lib/nav.js sessionPath).
+export function startBuiltSession(cfgs, name, close, { ask = true } = {}) {
   const st = S()
   if (st.active) { toast(t('Finish the current workout first.')); return }
   const go = bw => {
@@ -4258,7 +4260,7 @@ export function startBuiltSession(cfgs, name, close, { ask = true, to = null } =
       }
     })
     useUI.getState().stopRest()
-    if (close) closeThenNav(close, to || '/workout'); else if (to) nav(to); else navToWorkout()
+    closeThenNavToWorkout(close)
     autoGymHere()
   }
   if (!ask || st.weighIn === false || !isOn(st, 'body')) { go(null); return }
@@ -4352,7 +4354,7 @@ export function logPastWorkoutSheet(initial) {
 // The same sheet's "Type it out instead": one exercise per line, filed through lib/log-workout.js.
 export function typedWorkoutSheet(initial) {
   if (S().active) { toast(t('Finish the current workout first.')); return }
-  const pickExercise = (onPick, opts) => { const picker = exercisePicker(ex => { picker.close(); onPick(ex) }, opts) }
+  const pickExercise = (onPick, opts) => { const picker = exercisePicker(ex => { picker.close(); onPick(ex) }, { ...opts, relevant: true }) }
   ui().openSheet(close => <TypedWorkout initial={initial} close={close} pickExercise={pickExercise} />)
 }
 // A backfilled session is built the way a live one is (buildCombinedEntries → buildPlannedEntry),
@@ -5020,7 +5022,7 @@ export function reopenWorkout(wid) {
   if (!ok) return false
   saveReopen(null)
   useUI.getState().closeAll()
-  nav('/workout')
+  navToWorkout()
   toast(t('Back in the workout. Pick up where you left off.'))
   return true
 }

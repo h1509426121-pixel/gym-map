@@ -119,7 +119,7 @@ def main():
             page.goto(f"{url}#/training")
             expect(page.get_by_role("heading", name="训练", exact=True).first).to_be_visible()
             body = page.locator(".ep-training").inner_text()
-            record("1 没有计划、没有训练记录", "今日休息" in body and "添加动作" in body, body[:120])
+            record("1 没有计划、没有训练记录", "还没有排计划" in body and "添加动作" in body, body[:120])
             page.goto(f"{url}#/data")
             body = page.locator(".ep-data").inner_text()
             record("1 没有训练记录时数据页如实写 0 天 0 组、入口照常在",
@@ -142,7 +142,11 @@ def main():
             page, errors = new_page(seed={"routines": [routine], "week": {}, "workouts": [], "active": live, "gymMaps": {}})
             page.goto(f"{url}#/training")
             body = page.locator(".ep-training").inner_text()
-            record("3 有进行中的训练", "继续训练" in body, body[:120])
+            record("3 有进行中的训练：只有「结束并保存」，没有「继续训练」，底部没有红点",
+                   "结束并保存" in body and "继续训练" not in body and page.locator(".ep-tab-dot").count() == 0, body[:120])
+            # 动作名只显示中文名：没有英文括号、版本号与视角词
+            name = page.locator(".ep-today-name").first.inner_text()
+            record("3 动作名只显示中文名", "(" not in name and "（" not in name and " v. " not in name, name[:80])
             if SHOTS:
                 SHOTS.mkdir(parents=True, exist_ok=True)
                 page.screenshot(path=str(SHOTS / "390-training-in-progress.png"))
@@ -159,13 +163,93 @@ def main():
             if SHOTS:
                 page.screenshot(path=str(SHOTS / "390-training-one-set-done.png"))
 
-            # ---- 5. 「继续训练」进完整训练页，再回来已记的那一组还在 ----
-            page.get_by_role("button", name="继续训练").click()
-            page.wait_for_url("**/#/workout")
+            # ---- 5. 「添加动作」只是打开选择器：没选动作就不新开训练、不改进行中的那一堂 ----
+            before = page.evaluate("JSON.parse(localStorage.getItem('gym_state_v1')).active")
+            page.locator(".ep-add-link").first.click()
+            expect(page.locator(".sheet .ep-picker input[type=search]")).to_be_visible()
+            page.wait_for_timeout(300)
+            now_active = page.evaluate("JSON.parse(localStorage.getItem('gym_state_v1')).active")
+            record("5 打开「添加动作」不新开训练、进行中的那一堂原样不动",
+                   now_active["id"] == before["id"] and now_active["start"] == before["start"], "")
+            # 选择器里没有占位图、筛选面板、分类标签与视图切换；遮罩不做背景模糊
+            picker = page.locator(".sheet .ep-picker")
+            record("5 选择器只有搜索框、地图入口与清单",
+                   picker.locator(".ep-ex-fig").count() == 0 and picker.locator(".ep-chip").count() == 0
+                   and picker.locator(".ep-picker-entries").count() == 0 and picker.locator("input[type=search]").count() == 1, "")
+            blur = page.evaluate("getComputedStyle(document.querySelector('#modal-root .mback')).backdropFilter")
+            record("5 弹窗遮罩不做背景模糊", blur in ("none", ""), blur)
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(300)
+            page.close()
+
+            # ---- 5b. 没有会话时：没选动作之前不会开练；选了动作才开今天这堂 ----
+            page, errors = new_page(seed={"routines": [routine], "week": {str(weekday): ["r1"]}, "active": None, "gymMaps": {},
+                                          "workouts": [{"id": "w-0", "d": today, "start": 1, "end": 2, "name": "上次", "routineIds": [],
+                                                        "entries": [{"id": "0293", "target": {"id": "0293"}, "sets": [{"w": 20, "r": 10, "done": True}]}]}]})
             page.goto(f"{url}#/training")
+            page.locator(".ep-add-link").first.click()
+            expect(page.locator(".sheet .ep-picker input[type=search]")).to_be_visible()
+            page.wait_for_timeout(300)
+            record("5b 没选动作之前不会开练",
+                   page.evaluate("JSON.parse(localStorage.getItem('gym_state_v1')).active") is None, "")
+            page.locator(".sheet .ep-ex-row .ep-icon-btn").first.click()   # 第一行是最近练过的那个动作
+            page.wait_for_timeout(600)
+            active = page.evaluate("JSON.parse(localStorage.getItem('gym_state_v1')).active")
+            record("5b 选了动作才开今天这堂，动作加在这一堂里",
+                   bool(active) and [e["id"] for e in active["entries"]] == ["0027", "0293"],
+                   f"entries={[e['id'] for e in active['entries']] if active else None}")
+            page.close()
+
+            # ---- 5c. 打开 #/workout（进行中的训练）回到训练首页；底部「训练」不跳转 ----
+            page, errors = new_page(seed={"routines": [routine], "week": {}, "workouts": [], "active": live, "gymMaps": {}})
+            page.goto(f"{url}#/workout")
+            page.wait_for_timeout(600)
+            record("5c 进行中的训练没有独立页面：#/workout 回到训练首页", page.url.endswith("#/training") and page.locator(".ep-training").count() == 1, page.url[-30:])
+            page.locator('.ep-tabbar [data-tab="training"]').click()
+            page.wait_for_timeout(300)
+            record("5c 点底部「训练」留在训练首页", page.url.endswith("#/training") and page.locator(".ep-tab-dot").count() == 0, page.url[-30:])
+            page.close()
+
+            # ---- 5d. 周计划与今日训练是同一个页面：页头一样，七天一行一天，一屏放得下 ----
+            page, errors = new_page(seed={"routines": [routine], "week": {str(weekday): ["r1"]}, "workouts": [], "active": None, "gymMaps": {}})
+            page.goto(f"{url}#/plan")
+            expect(page.get_by_role("heading", name="训练", exact=True).first).to_be_visible()
+            rows = page.locator(".ep-plan-week [data-day]")
+            bottom = page.evaluate("document.querySelector('.ep-plan-week').getBoundingClientRect().bottom")
+            viewport = page.evaluate("window.innerHeight")
+            record("5d 周计划七天都在首屏内", rows.count() == 7 and bottom <= viewport, f"rows={rows.count()} bottom={bottom:.0f} viewport={viewport}")
+            rest_row = page.locator(".ep-plan-week [data-rest]").first
+            record("5d 休息日只占一行", rest_row.locator(".ep-plan-name").inner_text() == "休息"
+                   and rest_row.evaluate("el => el.getBoundingClientRect().height") <= 48, "")
+            record("5d 周计划的页头与今日训练是同一套", page.locator('.ep-training [aria-label="器械地图"]').count() == 1
+                   and page.locator('.ep-training [aria-label="设置"]').count() == 1, "")
+            page.locator('.ep-switch [data-switch="today"]').click()
+            page.wait_for_url("**/#/training")
+            record("5d 切换只换内容区域：页头还在，没有整页重挂", page.locator(".ep-training .ep-page-title").inner_text() == "训练", "")
+            page.close()
+
+            # ---- 5e. 「记录身体数据」打开的是体重、体脂率、骨骼肌量、肌肉量、脂肪量 ----
+            page, errors = new_page(seed={"routines": [], "week": {}, "workouts": [], "active": None, "gymMaps": {}, "bodyweight": []})
+            page.goto(f"{url}#/data")
+            page.locator('.ep-data [aria-label="身体数据"] .ep-link').click()
+            expect(page.locator(".sheet .ep-body-log").first).to_be_visible()
+            labels = page.locator(".sheet .ep-body-field > span:first-child").all_inner_texts()
+            record("5e 记录入口打开的是常用身体数据", labels == ["体重", "体脂率", "骨骼肌量", "肌肉量", "脂肪量"], str(labels))
+            page.locator('.sheet input[aria-label="体重"]').fill("70.5")
+            page.locator('.sheet input[aria-label="体脂率"]').fill("15")
+            page.get_by_role("button", name="保存", exact=True).click()
+            page.wait_for_timeout(500)
+            saved = page.evaluate("""() => { const s = JSON.parse(localStorage.getItem('gym_state_v1'));
+                return { w: s.bodyweight[0]?.w, fat: s.measurements.find(e => e.d === new Date().toISOString().slice(0, 10))?.bodyFat } }""")
+            record("5e 保存后体重与体脂率落库", saved["w"] == 70.5 and saved["fat"] == 15, str(saved))
+            page.close()
+
+            # ---- 5f. 动作库只列用得上的动作，按肌群分组 ----
+            page, errors = new_page(seed={"routines": [routine], "week": {}, "workouts": [], "active": None, "gymMaps": venue})
+            page.goto(f"{url}#/library")
             page.wait_for_timeout(400)
-            after_full = page.locator(".ep-today-row").first.inner_text()
-            record("5 进完整训练页再回来，已记的那一组还在", "1/3" in after_full, after_full[:120])
+            shown = page.locator(".ep-library .ep-ex-row").count()
+            record("5f 动作库只列用得上的动作", shown == 1 and page.locator(".ep-library section[aria-label]").count() >= 1, f"rows={shown}")
             page.close()
 
             # ---- 6. 已有体重和趋势 ----

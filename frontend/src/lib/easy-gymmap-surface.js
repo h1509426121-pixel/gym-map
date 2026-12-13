@@ -3,9 +3,8 @@
 // 全部是纯函数，不改地图、不改状态；时间由调用方注入（today），测试直接喂状态。
 // 口径与数据页一致：没有记录就是没有（读不到返回 null / 空数组），不编造重量与日期。
 
-import { exOr } from './exercises.js'
-import { musclesOf } from './muscles.js'
-import { EASY_BY_ID, SLUG_TO_EASY } from './easy-muscles.js'
+import { EASY_BY_ID } from './easy-muscles.js'
+import { exercisesOfItem, musclesOfExercise } from './easy-exercise-links.js'
 import { e1rmSeries } from './onerm.js'
 import { effectiveRoutineIds, workoutDay } from './history.js'
 import { isoOf, todayISO } from './format.js'
@@ -14,16 +13,11 @@ const list = v => (Array.isArray(v) ? v : [])
 const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v)
 const round1 = v => Math.round(v * 10) / 10
 
-/** 这台器械关联的动作一共练哪些 Easy Pro 肌群（未跟踪的 slug 不进）。 */
+/** 这台器械关联的动作一共练哪些 Easy Pro 肌群（动作与肌群的关联只有 lib/easy-exercise-links.js 一处）。 */
 function foldMuscles(item) {
   const out = {}
-  for (const id of list(item?.exIds)) {
-    const ex = exOr(id)
-    if (!ex) continue
-    for (const [slug, w] of Object.entries(musclesOf(ex) || {})) {
-      const easy = SLUG_TO_EASY[slug]
-      if (easy) out[easy] = (out[easy] || 0) + Number(w) || 0
-    }
+  for (const ex of exercisesOfItem(item)) {
+    for (const m of musclesOfExercise(ex)) out[m.id] = (out[m.id] || 0) + m.load
   }
   return out
 }

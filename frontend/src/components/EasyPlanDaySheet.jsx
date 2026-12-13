@@ -2,6 +2,7 @@ import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { openEasyExercisePicker } from './EasyExercisePicker.jsx'
 import { addExerciseToDate, clearDatePlan, dateExerciseIds, oneOffFor, plannedRoutines } from '../lib/easy-plan-date.js'
+import { muscleNamesOfEntries } from '../lib/easy-exercise-links.js'
 import { requestMapPick } from '../lib/easy-map-pick.js'
 import { nav } from '../lib/nav.js'
 import { withDayApart } from '../lib/day-sessions.js'
@@ -78,8 +79,10 @@ export default function EasyPlanDaySheet({ day, iso, close }) {
             <li key={r.id}>
               <button type="button" className="ep-row" aria-pressed={on} onClick={() => toggle(r.id)}>
                 <span className="ep-plan-ic" aria-hidden="true"><Icon name={glyphOf(r.emoji)} /></span>
-                <span className="ep-plan-name">{r.name}</span>
-                <span className="ep-plan-meta">{exCount(r.ex.length)}</span>
+                <span className="ep-row-label ep-stack">
+                  <span>{r.name}</span>
+                  <span className="ep-row-sub">{[exCount(r.ex.length), muscleNamesOfEntries(r.ex).join(' · ')].filter(Boolean).join(' · ')}</span>
+                </span>
                 {on && <span className="ep-day-on" aria-hidden="true"><Icon name="check" /></span>}
               </button>
             </li>

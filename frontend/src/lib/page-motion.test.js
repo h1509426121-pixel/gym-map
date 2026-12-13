@@ -6,8 +6,8 @@ it('slides a settings page in from the right and its parent back in from the lef
   expect(pageMotion('/settings/workout', '/settings', 'POP')).toBe('pop')
 })
 
-it('keeps the fade for tabs, fresh loads, siblings and back into a deeper page', () => {
-  expect(pageMotion(null, '/settings', 'POP')).toBe('fade')
+it('keeps the fade for tabs, siblings and back into a deeper page; a fresh load arrives as it is', () => {
+  expect(pageMotion(null, '/settings', 'POP')).toBe('none')
   expect(pageMotion('/', '/settings', 'PUSH')).toBe('fade')
   expect(pageMotion('/settings/workout', '/settings/data', 'PUSH')).toBe('fade')
   expect(pageMotion('/settings', '/settings/workout', 'POP')).toBe('fade')

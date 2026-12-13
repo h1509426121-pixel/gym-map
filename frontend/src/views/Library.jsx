@@ -1,101 +1,55 @@
-import { useEffect, useMemo, useState } from 'react'
-import { useUI } from '../store/useUI.js'
+import { useMemo, useState } from 'react'
 import { useStore } from '../store/useStore.js'
-import { EXDB, BODYPARTS, allExercises, warmSearch, similarExercises } from '../lib/exercises.js'
-import { exerciseList, filterOptions, rowName } from '../lib/easy-exercise-list.js'
-import { t, tn } from '../lib/i18n.js'
+import { exerciseList, rowName } from '../lib/easy-exercise-list.js'
+import { groupByMuscle } from '../lib/easy-exercise-links.js'
 import { addToRoutineSheet, customExSheet, exerciseDetailSheet } from '../sheets.jsx'
-import Icon from '../components/Icon.jsx'
 import EasySubHead from '../components/EasySubHead.jsx'
 import EasyExerciseRow from '../components/EasyExerciseRow.jsx'
-import EasyExerciseFilters from '../components/EasyExerciseFilters.jsx'
-import { laddersSheet } from '../components/Ladders.jsx'
-import { useAutoMore } from '../lib/use-auto-more.js'
-import { EASY_EXERCISE_MEDIA } from '../lib/easy-defaults.js'
+import Icon from '../components/Icon.jsx'
 
-// 动作库 —— 独立动作库页。
+// 动作库 —— 训练下的二级页。
 //
-// 搜索、筛选、排序、名称规范与列表样式和「添加动作」弹窗是同一套（lib/easy-exercise-list.js、
-// components/EasyExerciseRow.jsx、components/EasyExerciseFilters.jsx），不再各维护一份。
-// 这个构建不带内置动作媒体（lib/easy-defaults.js），所以没有宫格模式、没有灰色图片占位；
-// 名称默认只显示中文，英文原名与别名在动作详情里，搜索仍然认中英文与别名。
+// 和「添加动作」弹窗是同一份清单、同一套排序与名称规范（lib/easy-exercise-list.js）：
+// 只列器械地图关联的动作、练过、计划里和自己建的动作，按主要肌群分组。底座那五千多个用不上的
+// 动作不在这里出现；搜索框之外没有筛选面板、分类标签与视图切换。
 
 export default function Library() {
   const S = useStore(s => s.S)
   const [q, setQ] = useState('')
-  const [bp, setBp] = useState('')
-  const [cats, setCats] = useState([])
-  const [eqs, setEqs] = useState([])
-  const [shown, setShown] = useState(40)
-  const moreRef = useAutoMore(() => setShown(s => s + 40))
-  // 搜索词在第一次按键之前就准备好，第一次输入不卡。
-  useEffect(() => { warmSearch(allExercises(useStore.getState().S)) }, [])
-  const { list, hidden, catOn, eqOn, profile } = useMemo(
-    () => exerciseList(S, { q, bp, cats, eqs }),
-    [S, q, bp, cats, eqs])
-  // 自己的动作按清单里显示的个数算（allExercises 把自建动作排在最前）。
-  const ownCount = (S.customEx || []).filter(c => c && c.id).length
-  const filtersOn = catOn.length + eqOn.length
-  const filtersFor = (nextCats, nextEqs) => filterOptions(S, { q, bp, cats: nextCats, eqs: nextEqs })
-  const openFilters = () => useUI.getState().openSheet(close => (
-    <EasyExerciseFilters close={close} cats={cats} eqs={eqs} filtersFor={filtersFor}
-      onChange={(nextCats, nextEqs) => { setCats(nextCats); setEqs(nextEqs); setShown(40) }} />
-  ))
-  // 搜不到精确结果时给相近的，所以搜索很少以「没有匹配」结束。
-  const similar = q.trim() && list.length <= shown
-    ? similarExercises(allExercises(S).filter(e => !bp || e.bp === bp), q, list, list.length ? 12 : 30)
-    : []
-  const summary = EASY_EXERCISE_MEDIA
-    ? (ownCount
-      ? tn('{1} animated exercises + 1 of your own', '{1} animated exercises + {0} of your own', ownCount, EXDB.length)
-      : t('{0} exercises with animations', EXDB.length))
-    : t('{0} exercises', EXDB.length + ownCount)
-
-  const row = ex => (
-    <li key={ex.id}>
-      <EasyExerciseRow ex={ex} actionLabel={t('Add “{0}” to my plan', rowName(ex))}
-        onOpen={e => exerciseDetailSheet(e)} onAction={e => addToRoutineSheet(e)} />
-    </li>
-  )
+  const list = useMemo(() => exerciseList(S, { q }), [S, q])
+  const groups = useMemo(() => groupByMuscle(list), [list])
+  const qNow = q.trim()
 
   return (
     <div className="ep-page ep-library">
-      <EasySubHead title={t('Exercises')} backLabel="训练" backTo="/training" summary={summary}
-        actions={<button type="button" className="ep-link" onClick={laddersSheet}>{t('Ladders')}</button>} />
+      <EasySubHead title="动作库" backLabel="训练" backTo="/training"
+        summary={qNow ? `「${qNow}」的搜索结果 · ${list.length} 个动作` : `${list.length} 个动作 · 地图关联、练过、计划里与自己建的`} />
 
       <div className="ep-picker-search">
-        <input className="ep-input" type="search" value={q} placeholder={t('Search…')} aria-label={t('Search…')}
-          onChange={e => { setQ(e.target.value); setShown(40) }} />
-        <button type="button" className="ep-btn ep-picker-filter" aria-haspopup="dialog" onClick={openFilters}>
-          <Icon name="slider" />{t('Filters')}{filtersOn ? `（${filtersOn}）` : ''}
-        </button>
+        <input className="ep-input" type="search" value={q} placeholder="搜动作名称" aria-label="搜索动作"
+          onChange={e => setQ(e.target.value)} />
       </div>
 
-      <div className="ep-chips" role="group" aria-label="常用与部位">
-        <button type="button" className="ep-chip" aria-pressed={!bp} data-on={!bp || undefined} onClick={() => { setBp(''); setShown(40) }}>常用</button>
-        {BODYPARTS.map(b => (
-          <button key={b} type="button" className="ep-chip" aria-pressed={bp === b} data-on={bp === b || undefined}
-            onClick={() => { setBp(bp === b ? '' : b); setShown(40) }}>{t(b)}</button>
-        ))}
-      </div>
-
-      {profile && <p className="ep-note" style={{ marginTop: 0 }}>只列出「{profile.name}」里有的器械。</p>}
-
-      <ul className="ep-list-reset ep-picker-list" aria-label="动作">
-        {list.slice(0, shown).map(row)}
-      </ul>
-
-      {!list.length && !similar.length && <p className="ep-note">没有匹配的动作。换个词，或者放宽筛选。</p>}
-      {similar.length > 0 && (
-        <>
-          <h4 className="sec similar-label">{list.length ? t('Similar exercises') : t('No exact match. These come close:')}</h4>
-          <ul className="ep-list-reset ep-picker-list" aria-label="相近的动作">{similar.map(row)}</ul>
-        </>
+      {list.length ? groups.map(group => (
+        <section key={group.id || 'other'} aria-label={group.name}>
+          <h2 className="ep-day-head">{group.name}</h2>
+          <ul className="ep-list-reset ep-picker-list">
+            {group.items.map(ex => (
+              <li key={ex.id}>
+                <EasyExerciseRow ex={ex} actionLabel={`把「${rowName(ex)}」加入计划`}
+                  onOpen={e => exerciseDetailSheet(e)} onAction={e => addToRoutineSheet(e)} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )) : (
+        <p className="ep-note">
+          {qNow ? '没有匹配的动作。换个词，或者新建一个。'
+            : '还没有动作。练过的、计划里的、器械地图上关联的和自己建的动作会出现在这里。'}
+        </p>
       )}
-      {list.length > shown && <button ref={moreRef} type="button" className="ep-btn" onClick={() => setShown(s => s + 40)}>{t('Show more')}</button>}
-      {hidden > 0 && <p className="ep-note">还有 {hidden} 个匹配的动作不在当前场馆的器械里。</p>}
 
-      <button type="button" className="ep-add-link" onClick={() => customExSheet(null, ex => exerciseDetailSheet(ex), q.trim())}>
+      <button type="button" className="ep-add-link" onClick={() => customExSheet(null, ex => exerciseDetailSheet(ex), qNow)}>
         <Icon name="plus" />新建动作
       </button>
     </div>

@@ -4,13 +4,15 @@
 // to do nothing.
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { closeThenNav, nav, navToWorkout, setNav } from './nav.js'
+import { closeThenNav, nav, navToWorkout, sessionPath, setNav } from './nav.js'
+import { useStore } from '../store/useStore.js'
 
 let calls
 beforeEach(() => {
   calls = []
   setNav((...args) => { calls.push(args) })
   history.replaceState(null, '', '#/home')
+  useStore.setState({ S: { active: null } })
 })
 
 describe('nav', () => {
@@ -32,21 +34,34 @@ describe('nav', () => {
     closeThenNav(() => {}, '/home')
     expect(calls).toEqual([['/home']])
   })
+})
 
-  it('starting from the routine chooser replaces its #/workout', () => {
-    history.replaceState(null, '', '#/workout')
+describe('navToWorkout', () => {
+  it('a running session is recorded on the training home; nothing to edit goes there too', () => {
+    expect(sessionPath()).toBe('/training')
+    useStore.setState({ S: { active: { id: 'a', start: 1, entries: [] } } })
+    expect(sessionPath()).toBe('/training')
     navToWorkout()
-    expect(calls).toEqual([['/workout', { replace: true }]])
+    expect(calls).toEqual([['/training']])
   })
 
-  it('starting through the weigh-in sheet replaces the sheet\'s entry', () => {
-    history.pushState({ openGymSheet: true }, '')
-    navToWorkout()
-    expect(calls).toEqual([['/workout', { replace: true }]])
-  })
-
-  it('starting from Home pushes, so back returns there', () => {
+  it('editing a saved workout or logging a past one opens the full editor', () => {
+    useStore.setState({ S: { active: { id: 'a', start: 1, entries: [], editingWorkoutId: 'w1' } } })
+    expect(sessionPath()).toBe('/workout')
+    useStore.setState({ S: { active: { id: 'a', start: 1, entries: [], backfill: { durationMin: 30 } } } })
     navToWorkout()
     expect(calls).toEqual([['/workout']])
+  })
+
+  it('starting through a sheet replaces the sheet\'s entry', () => {
+    history.pushState({ openGymSheet: true }, '')
+    navToWorkout()
+    expect(calls).toEqual([['/training', { replace: true }]])
+  })
+
+  it('already on the session\'s screen replaces that entry', () => {
+    history.replaceState(null, '', '#/training')
+    navToWorkout()
+    expect(calls).toEqual([['/training', { replace: true }]])
   })
 })

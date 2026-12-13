@@ -1,4 +1,6 @@
 // Lets non-component modules (sheet flows) navigate. App registers the router's navigate.
+import { useStore } from '../store/useStore.js'
+
 let _nav = () => {}
 export const setNav = fn => { _nav = fn }
 // `opts` goes to the router as is ({ replace: true }).
@@ -29,9 +31,26 @@ export function closeThenNav(close, to) {
   nav(to, replace ? { replace: true } : undefined)
 }
 
-// Into the workout screen: from the routine chooser (already #/workout) or from a sheet's entry,
-// the session takes that entry, so one back leaves it rather than landing on itself.
+/**
+ * Where a session's screen is. A running session is recorded on the training home (今日训练):
+ * Easy Pro has no separate free-training page in normal use, and nothing jumps into one.
+ * Editing a saved workout or logging a past one still needs the full editor.
+ */
+export const sessionPath = () => {
+  const A = useStore.getState().S?.active
+  return A && (A.editingWorkoutId || A.backfill) ? '/workout' : '/training'
+}
+
+// Into the session's screen: from a page that already shows it or from a sheet's entry, the
+// session takes that entry, so one back leaves it rather than landing on itself.
 export function navToWorkout() {
-  const here = String(globalThis.location?.hash || '').startsWith('#/workout')
-  nav('/workout', here || onSheetEntry() ? { replace: true } : undefined)
+  const to = sessionPath()
+  const here = String(globalThis.location?.hash || '').startsWith('#' + to)
+  nav(to, here || onSheetEntry() ? { replace: true } : undefined)
+}
+
+/** Close a sheet and go to the session's screen in one step. */
+export function closeThenNavToWorkout(close) {
+  close?.()
+  navToWorkout()
 }

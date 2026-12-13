@@ -46,26 +46,27 @@ afterEach(async () => {
   localStorage.clear()
 })
 
-// The owner, 2026-10-14: no extra bottom button to complete or finish during a workout (#563 is
-// undone). The running workout has the whole screen again; Finish lives in its header.
-// Easy Pro keeps that rule with its own three-entry bar: three tabs, no centre Start button, and
-// the 训练 tab carries a minimised session back into the workout.
-it('a running workout has no tab bar and no bottom action; minimized, three tabs and 训练 resumes it', async () => {
+// Easy Pro 没有独立的自由训练页：进行中的训练在训练首页记。打开 #/workout 回到训练首页，
+// 底部三个入口照常在，没有红点；点「训练」留在训练首页，哪儿也不跳。
+it('a running session lives on the training home: three tabs, no red dot, 训练 stays on 训练', async () => {
   await act(async () => root.render(<App />))
-  expect(host.querySelector('.ep-tabbar')).toBeNull()
-  expect(document.body.classList.contains('no-tabbar')).toBe(true)
-  await act(async () => host.querySelector('.whdr button[aria-label="Minimize"]').click())
+  // 训练页是按需加载的：等它的模块落地。
+  for (let i = 0; i < 300 && !host.querySelector('.ep-training'); i++) await act(async () => { await new Promise(r => setTimeout(r, 10)) })
+  expect(window.location.hash).toBe('#/training')
+  expect(host.querySelector('.ep-training')).toBeTruthy()
   const tabs = host.querySelectorAll('.ep-tabbar button')
   expect(tabs).toHaveLength(3)
   expect([...tabs].map(b => b.dataset.tab)).toEqual(['recovery', 'training', 'data'])
+  expect(host.querySelector('.ep-tab-dot')).toBeNull()
   const training = host.querySelector('.ep-tabbar button[data-tab="training"]')
-  expect(training.getAttribute('data-running')).toBe('true')
+  expect(training.hasAttribute('data-running')).toBe(false)
   await act(async () => training.click())
-  expect(host.querySelector('.ep-tabbar')).toBeNull()
+  expect(window.location.hash).toBe('#/training')
+  expect(host.querySelector('.ep-training')).toBeTruthy()
   expect(useStore.getState().S.active.entries[0].sets.map(s => s.done)).toEqual([false, false])
 })
 
-it.each([{ editingWorkoutId: 'saved' }, { backfill: true }])('past workouts have no tab bar either: %j', async flags => {
+it.each([{ editingWorkoutId: 'saved' }, { backfill: true }])('past workouts keep the full editor and no tab bar: %j', async flags => {
   useStore.getState().update(s => Object.assign(s.active, flags), false)
   await act(async () => root.render(<App />))
   expect(host.querySelector('.ep-tabbar')).toBeNull()

@@ -1,15 +1,15 @@
-// 添加动作弹窗与动作库共用的一套：搜索、筛选、排序、名称规范（产品指令 §8）。
+// 添加动作弹窗与动作库共用的一套：清单、搜索、排序、名称规范。
 //
-// 两处不再各写各的：名称默认只显示中文（英文原名与别名在动作详情里），搜索同时认中文、英文与别名
-// （lib/exercises.js 的语料），筛选合并成「部位 / 动作类型 / 器械」一组，没有搜索词时的顺序是确定的。
+// 清单的来源只有一处（lib/easy-exercise-links.js 的 relevantExercises）：器械地图关联的动作、
+// 历史训练里的动作、计划里的动作、自己建的动作。底座那五千多个用不上的动作不再出现在任何清单里。
+// 名称默认只显示中文（英文原名与别名在动作详情里），搜索同时认中文、英文与别名。
 
-import { allExercises, searchExercises, everydayScore, byCategories, byEquipment } from './exercises.js'
 import { searchWithBrands } from './brand-search.js'
-import { activeProfile, exAvailable } from './equipment.js'
 import { isFav } from './favourites.js'
+import { isCustomEx } from './exercises.js'
 import { mapsOf } from './easy-gymmap.js'
+import { relevantExercises, muscleNamesOfExercise } from './easy-exercise-links.js'
 import { exerciseNamePlain, exerciseNameClass, t } from './i18n.js'
-import { MUSCLE_NAME } from './muscles.js'
 
 const list = v => (Array.isArray(v) ? v : [])
 const RECENT_DAYS = 30
@@ -47,30 +47,26 @@ export function plannedIdsOf(S) {
 }
 
 /**
- * 没有搜索词时的顺序：
- *   1 最近用过（30 天内）→ 2 经常练（≥2 次）→ 3 收藏或已在模板里 → 4 当前场馆有的器械 → 5 其它常规动作
- * 没有任何个人记录时按常用度（everydayScore）排、再按名称，顺序是确定的，不会随机推荐。
+ * 没有搜索词时的顺序：最近用过（30 天内）→ 经常练（≥2 次）→ 收藏或已在模板里 → 其余按名称。
+ * 顺序是确定的，不会随机推荐。
  */
 export function rankExercises(S, items, { now = Date.now() } = {}) {
   const last = lastUsedOf(S)
   const count = useCountOf(S)
   const planned = plannedIdsOf(S)
-  const profile = activeProfile(S)
   const recentFrom = now - RECENT_DAYS * 864e5
   const bucket = e => {
     const at = last.get(e.id)
     if (at && at >= recentFrom) return 0
     if ((count.get(e.id) || 0) >= 2) return 1
     if (isFav(S, e.id) || planned.has(e.id)) return 2
-    if (!profile || exAvailable(S, e)) return 3
-    return 4
+    return 3
   }
   const name = e => exerciseNamePlain(e) || e.n || e.id
   return items
     .map((e, i) => ({ e, i, b: bucket(e) }))
     .sort((x, y) => (x.b - y.b)
       || (x.b === 0 ? ((last.get(y.e.id) || 0) - (last.get(x.e.id) || 0)) : x.b === 1 ? ((count.get(y.e.id) || 0) - (count.get(x.e.id) || 0)) : 0)
-      || (everydayScore(y.e) - everydayScore(x.e))
       || name(x.e).localeCompare(name(y.e), 'zh-Hans-CN')
       || (x.i - y.i))
     .map(x => x.e)
@@ -89,78 +85,32 @@ export function searchOrder(S, items, q) {
   return [...head, ...tail]
 }
 
-/**
- * 一份动作清单：`q` 搜索、`bp` 部位、`cats` 动作类型、`eqs` 器械，`onlyAvailable` 只留当前场馆有的器械。
- * 返回 `{ list, hidden, catOpts, eqOpts, catOn, eqOn }`：`hidden` 是搜索找到但场馆没有的数量。
- */
-export function exerciseList(S, { q = '', bp = '', cats = [], eqs = [], onlyAvailable = true, all = null, now } = {}) {
-  const base = all || allExercises(S)
-  const scoped = bp ? base.filter(e => e.bp === bp) : base
-  const searched = String(q || '').trim() ? searchOrder(S, scoped, q) : scoped
-  const byCat = byCategories(searched, cats)
-  const profile = onlyAvailable ? activeProfile(S) : null
-  const inGym = profile ? byCat.list.filter(e => exAvailable(S, e)) : byCat.list
-  const hidden = String(q || '').trim() ? byCat.list.length - inGym.length : 0
-  const byEq = byEquipment(inGym, eqs)
-  const ranked = String(q || '').trim() ? byEq.list : rankExercises(S, byEq.list, { now })
-  return { list: ranked, hidden, catOpts: byCat.opts, catOn: byCat.on, eqOpts: byEq.opts, eqOn: byEq.on, profile }
+/** 一份动作清单：有搜索词就按相关性搜，没有就按个人使用顺序排。`all` 只给测试与特殊调用方用。 */
+export function exerciseList(S, { q = '', all = null, now } = {}) {
+  const base = relevantExercises(S, { all })
+  return String(q || '').trim() ? searchOrder(S, base, q) : rankExercises(S, base, { now })
 }
 
-/** 筛选面板的选项：按「如果选了这些」算一遍，所以面板里出现的每一项都有结果。 */
-export function filterOptions(S, { q = '', bp = '', cats = [], eqs = [], onlyAvailable = true, all = null } = {}) {
-  const base = all || allExercises(S)
-  const scoped = bp ? base.filter(e => e.bp === bp) : base
-  const searched = String(q || '').trim() ? searchOrder(S, scoped, q) : scoped
-  const byCat = byCategories(searched, cats)
-  const profile = onlyAvailable ? activeProfile(S) : null
-  const inGym = profile ? byCat.list.filter(e => exAvailable(S, e)) : byCat.list
-  const byEq = byEquipment(inGym, eqs)
-  return { catOpts: byCat.opts, catOn: byCat.on, eqOpts: byEq.opts, eqOn: byEq.on }
-}
-
-/** 清单里显示的名称：默认只写中文，英文原名与别名留在动作详情。 */
+/** 清单里显示的名称：中文名，不带英文括号、版本号与视角词（lib/exercise-name-clean.js）。 */
 export const rowName = e => exerciseNamePlain(e) || e?.n || e?.id || ''
 export const rowNameClass = e => exerciseNameClass(e)
 /** 第二行：主要肌群 · 器械。 */
-export const rowSub = e => [t(MUSCLE_NAME[e?.tg] || e?.tg || e?.bp || ''), t(e?.eq || '')].filter(Boolean).join(' · ')
+export const rowSub = e => [...muscleNamesOfExercise(e, { limit: 2 }), e?.eq ? t(e.eq) : ''].filter(Boolean).join(' · ')
 
 /**
- * 这个动作在器械地图上对应哪几台器械（按场馆与器械的原有顺序，不改地图）。
- * 选动作时用它告诉用户「这个动作在哪台器械上做」，也用来记住上一次用的是哪台。
- */
-export function gearOf(S, exId) {
-  const out = []
-  for (const { id: mapId, map } of mapsOf(S)) {
-    for (const it of list(map?.items)) {
-      if (!list(it.exIds).includes(exId)) continue
-      out.push({ mapId, mapName: map?.name || '', itemId: it.id, label: it.label || '', code: it.code || '', zone: it.zone || '', off: !!it.off })
-    }
-  }
-  return out
-}
-
-/** 动作行里写的器械位置，例如「A3 坐姿推胸」；没有关联器械（或都不可用）就是空串。 */
-export function gearLine(S, exId) {
-  const gear = gearOf(S, exId).filter(g => !g.off)
-  if (!gear.length) return ''
-  const first = gear[0]
-  const name = first.code ? `${first.code} ${first.label}` : first.label
-  return gear.length > 1 ? `${name} 等 ${gear.length} 台` : name
-}
-
-/**
- * 选择器首屏：只给四小段，不把整个动作库铺开（产品指令 §2）。
- *   最近使用（30 天内练过）→ 常用动作（练过两次以上或收藏）→ 计划里的动作 → 少量推荐
- * 每段最多 `limit` 条，已经出现过的动作不会在后面重复；没有任何个人记录时只有「推荐」，
- * 推荐按常用度排、不随机。`planIds` 由调用方给（今天这堂或正在编辑的那一天）。
+ * 选择器首屏的几小段，不把清单铺开：
+ *   最近使用（30 天内练过）→ 常用动作（练过两次以上或收藏）→ 计划里的动作
+ *   → 器械地图上的动作（按器械分组，一台器械一段）→ 自己建的动作
+ * 前三段每段最多 `limit` 条，已经出现过的动作不会在后面重复；地图与自建动作不设上限，
+ * 因为它们一共就那么多，而且「这个动作在哪台器械上做」正是要找的。
+ * `planIds` 由调用方给（今天这堂或正在编辑的那一天）。
  */
 export function homeSections(S, { planIds = null, now = Date.now(), limit = 5, all = null } = {}) {
-  const base = all || allExercises(S)
+  const base = relevantExercises(S, { all })
   const byId = new Map(base.map(e => [e.id, e]))
   const last = lastUsedOf(S)
   const count = useCountOf(S)
   const planned = planIds ? new Set(planIds) : plannedIdsOf(S)
-  const profile = activeProfile(S)
   const recentFrom = now - RECENT_DAYS * 864e5
   const seen = new Set()
   const take = ids => {
@@ -175,7 +125,6 @@ export function homeSections(S, { planIds = null, now = Date.now(), limit = 5, a
     }
     return out
   }
-  const name = e => exerciseNamePlain(e) || e.n || e.id
 
   const recent = take([...last.entries()].filter(([, at]) => at >= recentFrom).sort((a, b) => b[1] - a[1]).map(([id]) => id))
   const frequent = take([
@@ -183,27 +132,36 @@ export function homeSections(S, { planIds = null, now = Date.now(), limit = 5, a
     ...[...count.entries()].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).map(([id]) => id),
   ])
   const plan = take([...planned])
-  const recommend = base
-    .filter(e => !seen.has(e.id) && (!profile || exAvailable(S, e)))
-    .sort((a, b) => (everydayScore(b) - everydayScore(a)) || name(a).localeCompare(name(b), 'zh-Hans-CN'))
-    .slice(0, limit)
+
+  // 器械地图：一台器械一段，只列还没在上面出现过的动作；一台都不剩的器械不摆空标题。
+  const machines = new Map()
+  for (const { id: mapId, map } of mapsOf(S)) {
+    for (const it of list(map?.items)) {
+      if (it?.off) continue
+      const items = list(it?.exIds).filter(id => !seen.has(id)).map(id => byId.get(id)).filter(Boolean)
+      if (!items.length) continue
+      for (const e of items) seen.add(e.id)
+      machines.set(mapId + '::' + it.id, { key: 'map:' + mapId + ':' + it.id, title: it.code ? `${it.code} ${it.label}` : it.label, items })
+    }
+  }
+  const own = base.filter(e => isCustomEx(e) && !seen.has(e.id))
+  for (const e of own) seen.add(e.id)
 
   return [
     { key: 'recent', title: '最近使用', items: recent },
     { key: 'frequent', title: '常用动作', items: frequent },
     { key: 'plan', title: '计划里的动作', items: plan },
-    { key: 'recommend', title: '推荐', items: recommend },
+    ...machines.values(),
+    { key: 'custom', title: '自己建的动作', items: own },
   ].filter(sec => sec.items.length > 0)
 }
 
-/** 「常用动作」入口的完整清单：练过、收藏或已经在模板里的动作，按个人使用顺序排。 */
+/** 练过、收藏或已经在模板里的动作，按个人使用顺序排。 */
 export function frequentExercises(S, { all = null, now = Date.now() } = {}) {
-  const base = all || allExercises(S)
+  const base = relevantExercises(S, { all })
   const last = lastUsedOf(S)
   const count = useCountOf(S)
   const planned = plannedIdsOf(S)
   const mine = base.filter(e => last.has(e.id) || (count.get(e.id) || 0) >= 1 || isFav(S, e.id) || planned.has(e.id))
   return rankExercises(S, mine, { now })
 }
-
-export { searchExercises }

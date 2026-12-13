@@ -9,9 +9,7 @@ import { exOr } from './exercises.js'
 import { exerciseNamePlain, exerciseNameClass } from './i18n.js'
 import { isWarmupRow } from './workout-model.js'
 import { setUnits, doneUnits, setLabel, lastEntryFor } from './history.js'
-import { musclesOf } from './muscles.js'
-import { EASY_BY_ID, SLUG_TO_EASY } from './easy-muscles.js'
-import { mapsOf } from './easy-gymmap.js'
+import { gearLine, gearOf, muscleNamesOfEntries } from './easy-exercise-links.js'
 import { buildCombinedEntries, deriveSessionName } from './session-merge.js'
 import { daySessionsStatus, nextSessionIds } from './day-sessions.js'
 import { speedUnitOf } from './speed.js'
@@ -40,22 +38,7 @@ export function todayIds(S, today = todayISO()) {
 }
 
 /** 这堂训练主要练哪些肌群（Easy Pro 的 16 个肌群，按负荷从大到小）。 */
-export function muscleNamesOf(entries, { limit = 3 } = {}) {
-  const load = {}
-  for (const e of list(entries)) {
-    const ex = exOr(e?.id)
-    if (!ex) continue
-    for (const [slug, w] of Object.entries(musclesOf(ex) || {})) {
-      const easy = SLUG_TO_EASY[slug]
-      if (easy) load[easy] = (load[easy] || 0) + (Number(w) || 0)
-    }
-  }
-  return Object.entries(load)
-    .filter(([, v]) => v > 0)
-    .sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])))
-    .slice(0, limit)
-    .map(([id]) => EASY_BY_ID[id]?.name || id)
-}
+export const muscleNamesOf = (entries, opts) => muscleNamesOfEntries(entries, opts)
 
 /** 一条动作的建议：几组、每组多少次（或多久）。读的是会话已经排好的行，和训练页同一套读法。 */
 export function suggestLine(entry, { unit, speedUnit = null } = {}) {
@@ -126,7 +109,6 @@ export function todayView(S, today = todayISO()) {
   const ids = todayIds(S, today)
   const entries = list(A ? A.entries : (ids ? buildCombinedEntries(S, ids).entries : []))
   const speedUnit = speedUnitOf(S)
-  const mapped = new Set(mapsOf(S).flatMap(v => list(v.map?.items).flatMap(i => list(i.exIds))))
   const rows = entries.map((entry, idx) => {
     const ex = exOr(entry.id)
     // 读的时候用动作自己的单位（和训练页一样），写的时候由 lib/easy-quick-record.js 换回去。
@@ -140,7 +122,9 @@ export function todayView(S, today = todayISO()) {
       nameClass: exerciseNameClass(ex),
       suggest: suggestLine(shown, { unit: exUnitOf(S, entry.id), speedUnit }),
       last: lastLine(S, entry, { speedUnit }),
-      mapped: mapped.has(entry.id),
+      // 这台器械在地图上的位置（和动作库、器械地图用的是同一套关联）。
+      mapped: gearOf(S, entry.id).length > 0,
+      gear: gearLine(S, entry.id),
       entry: shown,
       ...entryProgress(shown),
     }

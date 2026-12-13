@@ -196,9 +196,21 @@ export function currentPlanIds() {
   return [...ids]
 }
 
-/** 把一个动作加进今天这堂训练；已经在里面就返回 false。 */
+/**
+ * 把一个动作加进今天这堂训练；已经在里面就返回 false。
+ * 没有在练才按今天开一堂——而且只在真的选了一个动作时才开：只是打开「添加动作」什么都不发生，
+ * 不会凭空多出一堂空训练、也不会开始计时。
+ */
 function addToToday(exId) {
-  if (sessionIds().has(exId)) { ui().toast('这个动作已经在今天的训练里'); return false }
+  let S = store().S
+  const started = !liveActive(S) && startToday(todayIds(S))
+  if (!started && !liveActive(S)) return false
+  S = store().S
+  // 刚开的那堂里已经排着这个动作（今天计划里本来就有）：开练就是结果，不加第二遍。
+  if (sessionIds().has(exId)) {
+    ui().toast(started ? '今天这堂已经开始，这个动作就在里面' : '这个动作已经在今天的训练里')
+    return started
+  }
   return addExerciseToSession(exId) >= 0
 }
 
@@ -209,7 +221,10 @@ export function openMapPickForToday() {
   nav('/gym-map?pick=1')
 }
 
-/** 临时加一个动作进当前训练（计划外的动作也记在今天这堂里，不动周计划）。 */
+/**
+ * 临时加一个动作进今天这堂训练（计划外的动作也记在今天这堂里，不动周计划）。
+ * 这里只打开选择器；选了动作才由 addToToday 开今天这堂。
+ */
 export function pickAndAddExercise() {
   openEasyExercisePicker({
     title: '添加动作',
@@ -254,6 +269,6 @@ export function recordFromMap(ids, name, close) {
   }
   const cfgs = wanted.map(id => ({ id, ...pickedExerciseConfig(id, undefined, S) })).filter(c => c.id)
   if (!cfgs.length) return { into: 'none', added: 0 }
-  startBuiltSession(cfgs, name, close, { ask: false, to: '/training' })
+  startBuiltSession(cfgs, name, close, { ask: false })
   return { into: 'new', added: cfgs.length }
 }

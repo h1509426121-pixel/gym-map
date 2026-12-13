@@ -28,7 +28,7 @@ export default function EasyDuoBar() {
   const [open, setOpen] = useState(false)
   const [, setTick] = useState(0)
   const ref = useRef(null)
-  const shown = !!session?.on && !!active && !active.editingWorkoutId && pathname === '/workout'
+  const shown = !!session?.on && !!active && !active.editingWorkoutId && !active.backfill && pathname === '/training'
 
   // 两个人的休息计时各自走：每秒刷新一次显示。
   useEffect(() => {

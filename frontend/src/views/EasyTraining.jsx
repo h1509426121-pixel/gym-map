@@ -1,28 +1,33 @@
 import { useMemo } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { todayISO } from '../lib/format.js'
-import { cnDateWeek } from '../lib/easy-date.js'
-import { todayView, liveActive } from '../lib/easy-today.js'
+import { todayView, todayState, liveActive } from '../lib/easy-today.js'
 import { startToday, pickAndAddExercise, addWarmup, finishAndSave } from '../lib/easy-quick-record.js'
 import { exOr } from '../lib/exercises.js'
 import { exerciseNamePlain, exerciseNameClass } from '../lib/i18n.js'
 import { isWarmupRow } from '../lib/workout-model.js'
-import EasySettingsLink from '../components/EasySettingsLink.jsx'
+import EasyTrainingHead from '../components/EasyTrainingHead.jsx'
 import EasyTrainingSwitch from '../components/EasyTrainingSwitch.jsx'
+import EasyWeekPanel from '../components/EasyWeekPanel.jsx'
 import EasySetPanel from '../components/EasySetPanel.jsx'
 import Icon from '../components/Icon.jsx'
 
-// 训练 — Easy Pro 三个一级入口之一。
+// 训练 — Easy Pro 三个一级入口之一，也是今日训练与周计划共同的页面。
 //
-// 首页回答「今天该做什么」：日期与训练标题、今天练哪些肌群、今日完成组数与总组数（横向进度条）、
-// 一份平铺的动作清单（名称、建议重量与次数、右侧完成组数、绿色完成标记、器械定位图标）。
-// 重量、次数、加组、加热身组都在点开动作后的记组面板里（components/EasySetPanel.jsx），首页不会变成长表单。
+// 一个页面、一套页头（日期、标题、器械地图、设置）与一条切换栏；切换栏只换下面的内容区域：
+// 「今日」回答今天该做什么，「周计划」回答这一周每天练什么（components/EasyWeekPanel.jsx）。
+// 两个网址（/training、/plan）渲染的是同一个组件，App.jsx 不在这两个网址之间重新挂载页面，
+// 所以页头、切换栏与背景都不会闪一下或跳一下。
+//
+// 今日的内容：训练名、今日完成组数与总组数（横向进度条）、一份平铺的动作清单（名称、建议重量与次数、
+// 这台器械在地图上的位置、右侧完成组数、绿色完成标记、器械定位图标）。重量、次数、加组、加热身组都在
+// 点开动作后的记组面板里（components/EasySetPanel.jsx），首页不会变成长表单。
 //
 // 记组写的是底座唯一的那份进行中会话（S.active）：点开动作时如果今天这堂还没开始，就直接开始并留在
-// 这一页（不跳进训练页，也不问体重）；「结束并保存」走训练页同一条保存路径；「继续训练」进去的是完整
-// 训练页（超级组、递减组、组内备注都在那里）。补记、修改与撤销在历史页。
+// 这一页（不跳进别的页面，也不问体重）；「结束并保存」走的是同一条保存路径。补记、修改与撤销在历史页。
+// 「添加动作」只是打开选择器——选了动作才开今天这堂，没选就什么都不发生。
 
 const list = v => (Array.isArray(v) ? v : [])
 
@@ -58,13 +63,13 @@ function WarmupSheet({ close }) {
 }
 
 export default function EasyTraining() {
+  const loc = useLocation()
   const nav = useNavigate()
   const S = useStore(s => s.S)
   const today = todayISO()
+  const tab = loc.pathname === '/plan' ? 'week' : 'today'
   const view = useMemo(() => todayView(S, today), [S, today])
-
-  const doneToday = !view.live && !view.pending && view.sessions.length > 0
-  const restLine = doneToday ? '今天的训练已完成' : '今日休息'
+  const state = todayState(S, today)
 
   // 还没有会话：直接开始今天这堂，留在这一页。正在编辑历史记录 / 补记过去的训练时 startToday 会拒绝并说明原因。
   const ensure = () => view.live || startToday(view.ids)
@@ -72,93 +77,87 @@ export default function EasyTraining() {
     if (!ensure()) return
     useUI.getState().openSheet(close => <EasySetPanel exId={row.id} idx={row.idx} close={close} />)
   }
-  const addExercise = () => {
-    if (!ensure()) return
-    pickAndAddExercise()
-  }
   const openWarmups = () => {
     if (!ensure()) return
     useUI.getState().openSheet(close => <WarmupSheet close={close} />)
   }
 
+  // 清单为空时的那一句话，按今天的真实情况说。
+  const emptyLine = view.live ? '这堂训练里还没有动作'
+    : state === 'done' ? '今天的训练完成啦'
+      : state === 'rest' ? '今天好好休息'
+        : state === 'noplan' ? '还没有排计划，想练就加一个动作'
+          : '今天排了训练，但还没有动作'
+  const showProgress = view.progress.total > 0
+
   return (
     <div className="ep-page ep-training">
-      <header className="ep-page-head ep-page-head-row">
-        <div>
-          <p className="ep-page-date">{cnDateWeek(today)}</p>
-          <h1 className="ep-page-title">训练</h1>
-          {/* 训练标题：有今天这堂的名字就写名字；没有计划时这里不写，状态在下面的休息行里。 */}
-          {view.title && <p className="ep-page-summary">{view.title}</p>}
-        </div>
-        <div className="ep-head-actions">
-          <button type="button" className="ep-map-btn" onClick={() => nav('/gym-map')} aria-label="器械地图">
-            <Icon name="map" />
-            <span>地图</span>
-          </button>
-          <EasySettingsLink />
-        </div>
-      </header>
+      <EasyTrainingHead />
+      <EasyTrainingSwitch active={tab} />
 
-      <EasyTrainingSwitch active="today" />
-
-      {view.rows.length > 0 && (
-        <section className="ep-today-progress" aria-label="今日训练进度">
-          <div className="ep-today-count">
-            <strong>{view.progress.done}</strong>
-            <span>/ {view.progress.total} 组</span>
-            {view.muscles.length > 0 && <span className="ep-today-status">{view.muscles.join(' · ')}</span>}
-          </div>
-          <div
-            className="ep-progress"
-            role="progressbar"
-            aria-label="今日训练完成进度"
-            aria-valuemin={0}
-            aria-valuemax={view.progress.total}
-            aria-valuenow={view.progress.done}
-          >
-            <span className="ep-progress-fill" style={{ width: `${view.progress.pct}%` }} />
-          </div>
-        </section>
-      )}
-
-      {view.rows.length > 0 ? (
+      {tab === 'week' ? <EasyWeekPanel /> : (
         <>
-          <ul className="ep-list-reset ep-today-list" aria-label="今日训练动作">
-            {view.rows.map(row => (
-              <li key={row.key} data-key={row.key} data-complete={row.complete || undefined}>
-                <div className="ep-row ep-row-static ep-today-row">
-                  <button type="button" className="ep-today-main" onClick={() => openRow(row)}>
-                    <span className={'ep-today-name ' + row.nameClass}>{row.name}</span>
-                    <span className="ep-today-suggest">{row.suggest}</span>
-                  </button>
-                  <span className="ep-today-side">
-                    {row.mapped && (
-                      <button
-                        type="button"
-                        className="ep-icon-btn"
-                        aria-label={`在器械地图上定位${row.name}`}
-                        onClick={() => nav('/gym-map?ex=' + encodeURIComponent(row.id))}
-                      ><Icon name="mapPin" /></button>
-                    )}
-                    <span className="ep-today-sets" aria-label={`${row.name}已完成 ${row.done} 组，共 ${row.total} 组`}>{row.done}/{row.total}</span>
-                    {row.complete && <span className="ep-today-done" aria-label={`${row.name}已完成`}><Icon name="checkCircle" /></span>}
-                  </span>
-                </div>
-              </li>
-            ))}
-          </ul>
-          <div className="ep-today-actions">
-            {view.live && <button type="button" className="ep-btn ep-btn-primary" onClick={() => nav('/workout')}>继续训练</button>}
-            {view.live && <button type="button" className="ep-btn" onClick={finishAndSave}>结束并保存</button>}
-            <button type="button" className="ep-add-link" onClick={addExercise}><Icon name="plus" />添加动作</button>
-            <button type="button" className="ep-link" onClick={openWarmups}>热身建议</button>
-          </div>
+          {view.title && <p className="ep-today-title">{view.title}</p>}
+
+          {showProgress && (
+            <section className="ep-today-progress" aria-label="今日训练进度">
+              <div className="ep-today-count">
+                <strong>{view.progress.done}</strong>
+                <span>/ {view.progress.total} 组</span>
+                {view.muscles.length > 0 && <span className="ep-today-status">{view.muscles.join(' · ')}</span>}
+              </div>
+              <div
+                className="ep-progress"
+                role="progressbar"
+                aria-label="今日训练完成进度"
+                aria-valuemin={0}
+                aria-valuemax={view.progress.total}
+                aria-valuenow={view.progress.done}
+              >
+                <span className="ep-progress-fill" style={{ width: `${view.progress.pct}%` }} />
+              </div>
+            </section>
+          )}
+
+          {view.rows.length > 0 ? (
+            <>
+              <ul className="ep-list-reset ep-today-list" aria-label="今日训练动作">
+                {view.rows.map(row => (
+                  <li key={row.key} data-key={row.key} data-complete={row.complete || undefined}>
+                    <div className="ep-row ep-row-static ep-today-row">
+                      <button type="button" className="ep-today-main" onClick={() => openRow(row)}>
+                        <span className={'ep-today-name ' + row.nameClass}>{row.name}</span>
+                        <span className="ep-today-suggest">{[row.suggest, row.gear].filter(Boolean).join(' · ')}</span>
+                      </button>
+                      <span className="ep-today-side">
+                        {row.mapped && (
+                          <button
+                            type="button"
+                            className="ep-icon-btn"
+                            aria-label={`在器械地图上定位${row.name}`}
+                            onClick={() => nav('/gym-map?ex=' + encodeURIComponent(row.id))}
+                          ><Icon name="mapPin" /></button>
+                        )}
+                        {row.total > 0 && <span className="ep-today-sets" aria-label={`${row.name}已完成 ${row.done} 组，共 ${row.total} 组`}>{row.done}/{row.total}</span>}
+                        {row.complete && <span className="ep-today-done" aria-label={`${row.name}已完成`}><Icon name="checkCircle" /></span>}
+                      </span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <div className="ep-today-actions">
+                {view.live && <button type="button" className="ep-btn ep-btn-primary" onClick={finishAndSave}>结束并保存</button>}
+                <button type="button" className="ep-add-link" onClick={pickAndAddExercise}><Icon name="plus" />添加动作</button>
+                <button type="button" className="ep-link" onClick={openWarmups}>热身建议</button>
+              </div>
+            </>
+          ) : (
+            <div className="ep-today-rest">
+              <p className="ep-rest-line">{emptyLine}</p>
+              <button type="button" className="ep-add-link" onClick={pickAndAddExercise}><Icon name="plus" />添加动作</button>
+            </div>
+          )}
         </>
-      ) : (
-        <div className="ep-today-rest">
-          <p className="ep-rest-line">{restLine}</p>
-          <button type="button" className="ep-add-link" onClick={addExercise}><Icon name="plus" />添加动作</button>
-        </div>
       )}
     </div>
   )

@@ -6,7 +6,7 @@ import { cnDate, cnDateTime } from '../lib/easy-date.js'
 import { todayHealth } from '../lib/easy-surface.js'
 import { xiaomiSummary } from '../lib/easy-xiaomi.js'
 import { weightTrend } from '../lib/weigh-ins.js'
-import { measurementLogSheet } from './Measurements.jsx'
+import { openEasyBodyLog } from '../components/EasyBodyLogSheet.jsx'
 import EasySubHead from '../components/EasySubHead.jsx'
 import Icon from '../components/Icon.jsx'
 
@@ -86,12 +86,12 @@ export default function EasyDataBody() {
         ) : latest ? (
           <p className="ep-note" style={{ marginTop: 0 }}>
             最近一次 {cnDate(latest.d)} · {latest.y} {unit}
-            <button type="button" className="ep-link" onClick={() => measurementLogSheet()}>再记一次</button>
+            <button type="button" className="ep-link" onClick={() => openEasyBodyLog()}>再记一次</button>
           </p>
         ) : (
           <p className="ep-note" style={{ marginTop: 0 }}>
             还没有体重记录。
-            <button type="button" className="ep-link" onClick={() => measurementLogSheet()}>记录体重</button>
+            <button type="button" className="ep-link" onClick={() => openEasyBodyLog()}>记录体重</button>
           </p>
         )}
       </section>
@@ -133,7 +133,7 @@ export default function EasyDataBody() {
           </button>
         </li>
         <li>
-          <button type="button" className="ep-row" onClick={() => measurementLogSheet()}>
+          <button type="button" className="ep-row" onClick={() => openEasyBodyLog()}>
             <span className="ep-row-label">＋ 记录身体数据</span>
             <span className="ep-chevron" aria-hidden="true"><Icon name="chevronRight" /></span>
           </button>

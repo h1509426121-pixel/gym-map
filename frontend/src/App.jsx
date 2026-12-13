@@ -56,7 +56,6 @@ import { isOn } from './lib/modules.js'
 import { easyRouteOff } from './lib/easy-policy.js'
 import { useTour } from './lib/tour.js'
 import { exitWorkoutEdit, startFlow, beginWorkout, bwSheet, finishWorkoutNow, confirmSheet } from './sheets.jsx'
-import { BrandMark } from './components/BrandLogo.jsx'
 import TabBar from './components/TabBar.jsx'
 import EasyTabBar from './components/EasyTabBar.jsx'
 import EasyDuoBar from './components/EasyDuoBar.jsx'
@@ -136,8 +135,8 @@ const EasyRecoveryAbout = lazyView(() => import('./views/EasyRecoveryAbout.jsx')
 // The other two primary destinations: 训练 (today / start / plan & library) and 数据 (overview /
 // progress / body / history). Everything else they link to stays a second-level page.
 const EasyTraining = lazyView(() => import('./views/EasyTraining.jsx'))
-// 周计划站点（/plan）：和训练首页同一套 .ep-page 骨架的 Easy Pro 页面，按天设置计划。
-const EasyPlan = lazyView(() => import('./views/EasyPlan.jsx'))
+// 周计划不是另一个页面：/plan 与 /training 渲染的是同一个训练页（views/EasyTraining.jsx），
+// 只是内容区域不同。
 const EasyData = lazyView(() => import('./views/EasyData.jsx'))
 // 数据首页的二级页：训练分析（训练量、进步、周报、日历、力量趋势、个人最佳、肌群分布）。
 const EasyAnalysis = lazyView(() => import('./views/EasyAnalysis.jsx'))
@@ -176,6 +175,29 @@ const prefetchViews = () => {
 
 // last known scrollY per route, so back-navigation can put the page where it was
 const scrollPositions = new Map()
+
+// 今日训练与周计划是同一个页面的两个内容区（views/EasyTraining.jsx）：两个网址之间不重新挂载页面、
+// 不做整页动画，页头、切换栏与背景原地不动——切换只换内容区域。
+const TRAINING_PATHS = ['/training', '/plan']
+const sameTrainingPage = (a, b) => TRAINING_PATHS.includes(a) && TRAINING_PATHS.includes(b)
+// 从完整训练页的网址回到训练首页（进行中的训练不再有独立页面，App.jsx 的 WorkoutScreen 把它转回来）：
+// 同样不重新挂载、不做整页动画。
+const arrivingFromWorkout = (a, b) => a === '/workout' && b === '/training'
+const pageKeyOf = path => (path === '/plan' || path === '/workout' ? '/training' : path)
+
+// 仍用底座界面的页面（设置的子页、模板编辑、围度测量、完整训练页的编辑模式……）。它们被标上
+// data-ep-legacy，easy.css 在这一层把底座的变量换成 Easy Pro 的那一套（以今日训练页为基准）。
+const LEGACY_PREFIXES = ['/plan/loop', '/plan/r/', '/plan/programmes', '/plan/prog/', '/workout', '/stats', '/muscles',
+  '/structural-balance', '/tools', '/journal', '/progress-photos', '/measurements', '/settings/', '/checkin',
+  '/community', '/coach', '/admin', '/trainer', '/connect', '/assistants']
+const isLegacyPage = path => LEGACY_PREFIXES.some(p => String(path || '').startsWith(p))
+
+// 进行中的训练在训练首页记（今日训练）。完整训练页只留给「编辑已保存的训练」与「补记过去的训练」，
+// 常规操作里没有独立的自由训练页。
+function WorkoutScreen() {
+  const A = useStore(s => s.S.active)
+  return A && (A.editingWorkoutId || A.backfill) ? <Workout /> : <Navigate to="/training" replace />
+}
 
 bindUI(useUI)   // lets the shared controls open sheets without importing the store at module scope
 
@@ -263,7 +285,9 @@ function Shell() {
   // seasonal theme's colours stand in for it while that theme shows, and only when chosen
   // (Settings → Look & Home → Seasonal themes); the saved accent itself is never touched.
   const accent = seasonAccent(S) || accentValue(S)
-  useEffect(() => { applyPrefs(S.theme, accent) }, [S.theme, accent])
+  // A layout effect, not a passive one: the theme and the accent have to be on the page before
+  // its first frame, or the screen paints once in the base's defaults and then in Easy Pro's.
+  useLayoutEffect(() => { applyPrefs(S.theme, accent) }, [S.theme, accent])
   // Settings → Icons: openGym's own or the emoji (components/Glyph.jsx, index.css .glyph).
   useEffect(() => { document.documentElement.dataset.icons = S.icons === 'emoji' ? 'emoji' : 'opengym' }, [S.icons])
   // Settings → Icons → your own streak flame and freeze: the tints around them come from their
@@ -456,13 +480,10 @@ function Shell() {
   useRoutineLinks(setupDone)
   // The phone's own launch screen covers the start; it goes once there is something to show.
   useEffect(() => { if (ready || authed) handOverFromLaunchScreen() }, [ready, authed])
-  if (!ready && !authed) return (
-    <div id="app">
-      <div style={{ paddingTop: '44vh', display: 'flex', justifyContent: 'center' }}>
-        <BrandMark height={28} />
-      </div>
-    </div>
-  )
+  // Before the app knows who is here it draws nothing of its own: the page behind it is already
+  // painted in the app's own background (frontend/index.html sets it before the first frame), so
+  // the start is one continuous surface — no logo screen, no second colour, nothing to fade from.
+  if (!ready && !authed) return <div id="app" />
 
   const view = l => (!authed ? <EasyEntry /> : needsMobileOnboarding ? <MobileOnboarding /> : permSteps ? <PermissionSteps /> : (
     <Routes location={l}>
@@ -475,6 +496,7 @@ function Shell() {
       <Route path="/recovery/muscle/:id" element={<EasyRecoveryMuscle />} />
       <Route path="/recovery/about" element={<EasyRecoveryAbout />} />
       <Route path="/training" element={<EasyTraining />} />
+      <Route path="/plan" element={<EasyTraining />} />
       <Route path="/gym-map" element={<EasyGymMap />} />
       <Route path="/data" element={<EasyData />} />
       <Route path="/data/analysis" element={<EasyAnalysis />} />
@@ -491,14 +513,12 @@ function Shell() {
       {/* A module switched off (Settings → Modules, lib/modules.js) takes its screens with it: the
           route falls through to the catch-all redirect below. The data stays where it is. */}
       {isOn(S, 'checkin') && <Route path="/checkin" element={<CheckIn />} />}
-      {/* 周计划站点是 Easy Pro 自己的页面；上游的完整计划页只作为「管理循环」的二级页留在
-          /plan/loop（循环计划的人才需要它），不再是「今日 / 周计划」切换落到的页面。 */}
-      <Route path="/plan" element={<EasyPlan />} />
+      {/* 上游的完整计划页只作为「管理循环」的二级页留在 /plan/loop（循环计划的人才需要它）。 */}
       <Route path="/plan/loop" element={<Plan />} />
       <Route path="/plan/r/:id" element={<RoutineEdit />} />
       <Route path="/plan/programmes" element={<Programmes />} />
       <Route path="/plan/prog/:id" element={<ProgrammeEdit />} />
-      <Route path="/workout" element={<Workout />} />
+      <Route path="/workout" element={<WorkoutScreen />} />
       <Route path="/stats" element={<Stats />} />
       <Route path="/history" element={<History />} />
       <Route path="/library" element={<Library />} />
@@ -535,7 +555,7 @@ function Shell() {
       <Route path="*" element={<Navigate to="/recovery" replace />} />
     </Routes>
   ))
-  const showPreview = !!preview && preview !== loc.pathname && authed && !needsMobileOnboarding && !permSteps
+  const showPreview = !!preview && preview !== loc.pathname && pageKeyOf(preview) !== pageKeyOf(loc.pathname) && authed && !needsMobileOnboarding && !permSteps
 
   return (
     <>
@@ -545,8 +565,9 @@ function Shell() {
           lands it simply stays: same key, same parent, so React keeps it instead of mounting
           the route again. */}
       <div id="app">
-        <Page key={loc.pathname} loc={loc} render={view} motion={pageMotion(pathRef.current, loc.pathname, navType)} />
-        {showPreview && <Page key={preview} loc={previewLoc(preview)} render={view} under scrollY={scrollPositions.get(preview) || 0} />}
+        <Page key={pageKeyOf(loc.pathname)} loc={loc} render={view} legacy={isLegacyPage(loc.pathname)}
+          motion={sameTrainingPage(pathRef.current, loc.pathname) || arrivingFromWorkout(pathRef.current, loc.pathname) ? 'none' : pageMotion(pathRef.current, loc.pathname, navType)} />
+        {showPreview && <Page key={pageKeyOf(preview)} loc={previewLoc(preview)} render={view} under legacy={isLegacyPage(preview)} scrollY={scrollPositions.get(preview) || 0} />}
       </div>
       {/* Outside #app: the view's fade-in animates a transform, and a fixed element inside it
           would ride along with the page for the length of it. Decides for itself when to show —
@@ -586,7 +607,7 @@ const previewLoc = pathname => ({ pathname, search: '', hash: '', state: null, k
    only shows. When the swipe lands it becomes the page in place (same element, same state, no
    second mount, no fade): the styles the gesture painted on it go, and App puts the window back
    at that scroll position in the same frame. */
-function Page({ loc, render, under = false, scrollY = 0, motion = 'fade' }) {
+function Page({ loc, render, under = false, scrollY = 0, motion = 'fade', legacy = false }) {
   const ref = useRef(null)
   const wasUnder = useRef(under)
   const arrival = useRef(motion)
@@ -596,8 +617,8 @@ function Page({ loc, render, under = false, scrollY = 0, motion = 'fade' }) {
     const el = ref.current
     if (el) { el.style.transform = ''; el.style.transition = ''; el.style.visibility = '' }
   }, [under])
-  return <div ref={ref} className={'page' + (under ? ' under' : wasUnder.current ? '' : arrival.current === 'push' ? ' vpush' : arrival.current === 'pop' ? ' vpop' : ' vfade')}
-    data-path={loc.pathname} data-promoted={promoted ? '' : undefined}
+  return <div ref={ref} className={'page' + (under ? ' under' : wasUnder.current ? '' : arrival.current === 'push' ? ' vpush' : arrival.current === 'pop' ? ' vpop' : arrival.current === 'none' ? '' : ' vfade')}
+    data-path={loc.pathname} data-promoted={promoted ? '' : undefined} data-ep-legacy={legacy ? '' : undefined}
     aria-hidden={under || undefined} inert={under || undefined}>
     <div className="page-in" style={under && scrollY ? { transform: `translateY(${-scrollY}px)` } : undefined}>
       <ErrorBoundary>{render(loc)}</ErrorBoundary>
@@ -657,7 +678,7 @@ export default function App() {
       // "Keep going" on a watch's "Still training?": the phone stops asking too (lib/forgotten-phone.js).
       stillHere: at => keepGoing(at),
       // Ticks from the watch are the workout screen's to apply: it opens, and drains the queue.
-      openWorkout: () => { if (!String(window.location.hash || '').startsWith('#/workout')) navToWorkout() },
+      openWorkout: () => navToWorkout(),
     })
     return () => { gone = true; stop?.(); stopRelay?.(); unbind() }
   }, [])
@@ -736,7 +757,7 @@ export default function App() {
   useEffect(() => {
     if (!MOBILE) return
     return onGymReminderOpen(() => {
-      if (!String(window.location.hash || '').startsWith('#/workout')) navToWorkout()
+      navToWorkout()
       autoGymHere()
     })
   }, [])

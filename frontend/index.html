@@ -4,24 +4,34 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script>
-  // Set direction before first paint so an RTL profile never flashes as LTR.
-  // The app re-applies this on every language change (lib/i18n.js setLang).
-  // i18n-core RTL_LANGS is the runtime source of truth — keep this list in sync.
-  try {
-    var s = JSON.parse(localStorage.getItem('gym_state_v1') || '{}');
-    var browserLang = (navigator.language || '').slice(0, 2).toLowerCase();
+  // 第一帧之前把外观定下来：主题（浅色 / 深色 / 跟随系统）与语言方向都从本机保存的状态读，
+  // 页面底色直接就是 Easy Pro 自己的页面底色。启动时看到的那一块底色和随后出现的界面是同一块，
+  // 没有黑屏、没有白闪，也不需要任何启动动画来遮。
+  (function () {
+    var LIGHT = '#f2f5f9', DARK = '#111925';
+    var s = {};
+    try { s = JSON.parse(localStorage.getItem('gym_state_v1') || '{}') || {}; } catch (e) {}
+    var theme = s.theme === 'light' || s.theme === 'dark' ? s.theme
+      : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    var de = document.documentElement;
+    de.dataset.theme = theme;
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = theme === 'dark' ? DARK : LIGHT;
+    // i18n-core RTL_LANGS is the runtime source of truth — keep this list in sync.
+    var browserLang = (navigator.language || 'en').slice(0, 2).toLowerCase();
     var l = s.lang || (browserLang === 'ar' || browserLang === 'fa' ? browserLang : 'en');
-    document.documentElement.lang = l;
-    document.documentElement.dir = l === 'ar' || l === 'fa' ? 'rtl' : 'ltr';
-  } catch (e) {}
+    de.lang = l;
+    de.dir = l === 'ar' || l === 'fa' ? 'rtl' : 'ltr';
+  })();
 </script>
+<style>
+  /* 页面底色（与 easy.css 的 --ep-bg 一致）先于样式表生效，样式表加载前后都是这一块颜色。 */
+  html, html body { background: #f2f5f9 !important; }
+  html[data-theme="dark"], html[data-theme="dark"] body { background: #111925 !important; }
+</style>
 <title>Easy Pro</title>
 <meta name="description" content="Easy Pro — 记录每一次训练">
-<meta name="theme-color" content="#0c0e12">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Easy Pro">
+<meta name="theme-color" content="#f2f5f9">
 <!-- use-credentials: browsers fetch the manifest without cookies, even same-origin; behind an auth
      proxy (Authelia, Cloudflare Access, Teleport…) that fetch is a login redirect and the Home Screen
      icon comes out generic. iOS 26 reads the icon from the manifest, so this is where it shows. -->

@@ -9,9 +9,9 @@ import { retapTab } from '../lib/scroll-top.js'
 // 动作选择与记录; 数据: 训练概览 / 近期进步 / 身体数据 / 训练历史), so there is one
 // navigation system, not two.
 //
-// A running workout still owns the whole screen (App.jsx hides this bar while one is open). When
-// the workout is minimised, the 训练 tab carries it: tapping it goes straight back into the
-// session instead of to the training home, so a session is never lost behind a navigation.
+// 训练 always goes to the training home. There is no red dot and no jump into another screen:
+// a session in progress is recorded on the training home itself, so nothing is ever lost behind
+// a navigation, and the tab never does anything but show the page it names.
 
 const TABS = [
   { key: 'recovery', label: '恢复', path: '/recovery', match: ['recovery'] },
@@ -30,37 +30,28 @@ const ICONS = {
 export default function EasyTabBar() {
   const nav = useNavigate()
   const loc = useLocation()
-  const S = useStore(s => s.S)
   const user = useStore(s => s.user)
   const isGuest = useStore(s => s.isGuest())
   if (!user && !isGuest) return null
   const cur = loc.pathname.split('/')[1] || 'recovery'
-  const running = !!S?.active && cur !== 'workout' && !S.active.editingWorkoutId && !S.active.backfill && S.active.start > 0
   return (
     <nav className="ep-tabbar" aria-label="主导航">
       {TABS.map(tab => {
         const active = tab.match.includes(cur)
-        const resume = running && tab.key === 'training'
         return (
           <button
             key={tab.key}
             type="button"
             data-tab={tab.key}
-            data-running={resume ? 'true' : undefined}
             className={active ? 'on' : ''}
             aria-current={active ? 'page' : undefined}
-            aria-label={resume ? tab.label + '，进行中的训练' : undefined}
             onClick={() => {
-              const target = resume ? '/workout' : tab.path
               // The tab you are already on takes you to the top of its page (the iOS convention).
-              if (loc.pathname === target && !loc.search) { retapTab(tab.path); return }
-              if (loc.pathname !== target) nav(target, { replace: true })
+              if (loc.pathname === tab.path && !loc.search) { retapTab(tab.path); return }
+              if (loc.pathname !== tab.path) nav(tab.path, { replace: true })
             }}
           >
-            <span className="ep-tab-ic" data-tab={tab.key} aria-hidden="true">
-              {ICONS[tab.key]}
-              {resume && <span className="ep-tab-dot" aria-hidden="true" />}
-            </span>
+            <span className="ep-tab-ic" data-tab={tab.key} aria-hidden="true">{ICONS[tab.key]}</span>
             <span>{tab.label}</span>
           </button>
         )

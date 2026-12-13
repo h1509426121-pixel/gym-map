@@ -1,14 +1,15 @@
 // @vitest-environment happy-dom
-// 周计划页（/plan）：和训练首页同一套骨架（日期、标题、设置入口、今日 ↔ 周计划切换），
-// 周一到周日七行，点一天就设置那天的计划；下面是「我的计划」与两个低频入口。
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import EasyPlan from './EasyPlan.jsx'
+import EasyWeekPanel from './EasyWeekPanel.jsx'
 import { menuSheet } from '../sheets.jsx'
 import { useUI } from '../store/useUI.js'
 import { addExerciseToDate } from '../lib/easy-plan-date.js'
 import { todayISO } from '../lib/format.js'
+
+// 训练页「周计划」内容区：周一到周日七行，一行一天，休息日不占两行；点一天就设置那天的计划；
+// 下面是「我的计划」与两个低频入口。页头与切换栏属于训练页（views/EasyTraining.jsx），不在这里。
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
@@ -27,12 +28,11 @@ vi.mock('../store/useStore.js', () => {
 })
 vi.mock('react-router-dom', () => ({ useNavigate: () => mocks.nav }))
 vi.mock('../sheets.jsx', () => ({
-  dayAssignSheet: vi.fn(), starterPlanSheet: vi.fn(), menuSheet: vi.fn(),
+  starterPlanSheet: vi.fn(), menuSheet: vi.fn(),
   planHasRoutines: s => (s.routines || []).some(r => r.ex.length),
   exportPlanFile: vi.fn(), printWholePlan: vi.fn(), importPlanFile: vi.fn(),
 }))
-vi.mock('../components/StartSheets.jsx', () => ({ startPickerSheet: vi.fn() }))
-vi.mock('../components/RoutineFromWorkout.jsx', () => ({ routineFromWorkoutSheet: vi.fn() }))
+vi.mock('./RoutineFromWorkout.jsx', () => ({ routineFromWorkoutSheet: vi.fn() }))
 
 const state = over => ({
   unit: 'kg', weekStart: 1, week: {}, dayPlan: {}, workouts: [],
@@ -40,10 +40,10 @@ const state = over => ({
 })
 
 let host, root
-const mount = () => act(() => root.render(<EasyPlan />))
+const mount = () => act(() => root.render(<EasyWeekPanel />))
 const click = el => act(() => el.click())
-const row = d => host.querySelector(`.ep-week-days [data-day="${d}"]`)
-const rows = () => [...host.querySelectorAll('.ep-week-days [data-day]')]
+const row = d => host.querySelector(`.ep-plan-week [data-day="${d}"]`)
+const rows = () => [...host.querySelectorAll('.ep-plan-week [data-day]')]
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -61,30 +61,20 @@ beforeEach(() => {
 })
 afterEach(() => { act(() => root.unmount()); host.remove() })
 
-it('和训练首页同一套骨架：日期、标题、设置入口、今日 ↔ 周计划切换', () => {
-  mount()
-  expect(host.querySelector('.ep-page').className).toContain('ep-plan')
-  expect(host.querySelector('.ep-page-date').textContent).toMatch(/月.*日 · 周/)
-  expect(host.querySelector('.ep-page-title').textContent).toBe('周计划')
-  expect(host.querySelector('[aria-label="设置"]')).toBeTruthy()
-  const sw = host.querySelector('.ep-switch')
-  expect(sw.querySelector('[data-switch="today"]').textContent).toBe('今日')
-  expect(sw.querySelector('[data-switch="week"]').textContent).toBe('周计划')
-  expect(sw.querySelector('[data-switch="week"]').getAttribute('aria-pressed')).toBe('true')
-  expect(sw.querySelector('[data-switch="today"]').getAttribute('aria-pressed')).toBe('false')
-})
-
-it('周一到周日七行；排了计划的一天写计划名和动作数，没排的一天写「休息」，今天有标记', () => {
+it('周一到周日七行；排了计划的一天写计划名和动作数，没排的一天只写「休息」，今天有标记', () => {
   mount()
   expect(rows().map(r => Number(r.dataset.day))).toEqual([1, 2, 3, 4, 5, 6, 0])
-  expect(row(1).textContent).toContain('周一')
-  expect(row(1).textContent).toContain('推胸')
-  expect(row(1).textContent).toContain('2')
-  expect(row(3).textContent).toContain('推胸 + 拉背')
-  expect(row(3).textContent).toContain('3')
-  expect(row(2).textContent).toContain('周二')
-  expect(row(2).textContent).toContain('休息')
+  expect(row(1).querySelector('.ep-plan-dow').textContent).toBe('周一')
+  expect(row(1).querySelector('.ep-plan-name').textContent).toBe('推胸')
+  expect(row(1).querySelector('.ep-plan-meta').textContent).toMatch(/2\b/)
+  expect(row(3).querySelector('.ep-plan-name').textContent).toBe('推胸 + 拉背')
+  expect(row(3).querySelector('.ep-plan-meta').textContent).toMatch(/3\b/)
+  // 休息日：一行，名称就是「休息」，右侧没有信息
+  expect(row(2).hasAttribute('data-rest')).toBe(true)
+  expect(row(2).querySelector('.ep-plan-name').textContent).toBe('休息')
+  expect(row(2).querySelector('.ep-plan-meta').textContent).toBe('')
   const today = new Date(todayISO() + 'T12:00:00').getDay()
+  expect(row(today).hasAttribute('data-today')).toBe(true)
   expect(row(today).textContent).toContain('今天')
   expect(row((today + 1) % 7).textContent).not.toContain('今天')
 })
@@ -116,7 +106,7 @@ it('给今天加一个动作：只影响今天，周列表显示这一天的单�
   act(() => { opened.render(vi.fn()) })
   expect(addExerciseToDate(iso, '0293')).toBe(true)
   mount()
-  const own = host.querySelector('.ep-week-days [data-own]')
+  const own = host.querySelector('.ep-plan-week [data-own]')
   expect(own).toBeTruthy()
   expect(own.textContent).toContain('单独安排')
   expect(host.querySelector('.ep-plan-routines').textContent).not.toContain('单独安排')
@@ -136,24 +126,24 @@ it('我的计划：点一个计划进它的编辑页；新建一个空计划并�
   expect(mocks.nav).toHaveBeenLastCalledWith('/plan/r/' + mocks.S.routines[2].id)
 })
 
-it('没有计划时只有一句说明和一个新建入口；七个入口仍然在', () => {
+it('没有计划时只有一句说明和一个新建入口；两个低频入口仍然在', () => {
   mocks.S = state()
   mount()
   expect(host.querySelector('.ep-plan-routines').textContent).toContain('还没有计划')
-  expect(host.querySelector('.ep-week-days').textContent.match(/休息/g)).toHaveLength(7)
+  expect(host.querySelector('.ep-plan-week').textContent.match(/休息/g)).toHaveLength(7)
   const entries = [...host.querySelectorAll('.ep-entries .ep-row')].map(b => b.textContent)
   expect(entries).toHaveLength(2)
   expect(entries[0]).toContain('动作库')
   expect(entries[1]).toContain('计划工具')
 })
 
-it('计划工具收在菜单里：导入导出、打印、扫码、入门计划、从过去的训练、周期化计划', () => {
+it('计划工具收在菜单里：导入导出、打印、扫码、入门计划、从过去的训练、周期化计划；没有「开始训练」', () => {
   mount()
   click([...host.querySelectorAll('.ep-entries .ep-row')].find(b => b.textContent.includes('计划工具')))
   const menu = menuSheet.mock.calls.at(-1)[0]
   const item = label => menu.items.find(i => i.label === label)
   expect(menu.items.map(i => i.label)).toEqual([
-    '开始训练', '导入计划', '导出计划', '打印 / 保存为 PDF', '扫码导入', '载入入门计划', '从过去的训练生成计划', '周期化计划',
+    '导入计划', '导出计划', '打印 / 保存为 PDF', '扫码导入', '载入入门计划', '从过去的训练生成计划', '周期化计划',
   ])
   expect(item('导出计划').disabled).toBeFalsy()
   expect(item('打印 / 保存为 PDF').disabled).toBeFalsy()

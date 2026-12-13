@@ -15,6 +15,8 @@ export const LANGS = {
 import { INSTR_LANGS, EXERCISE_NAME_LANGS } from './catalogue-langs.js'
 // Other names an exercise may be shown by (#903).
 import { shownNameOf } from './exercise-aliases.js'
+// What comes off a catalogue name before it is shown (version numbers, parentheticals, view words).
+import { cleanExerciseName } from './exercise-name-clean.js'
 export { INSTR_LANGS, EXERCISE_NAME_LANGS }
 // Languages rendered right-to-left; i18n.js setLang applies the direction from this.
 export const RTL_LANGS = new Set(['ar', 'fa'])
@@ -236,14 +238,21 @@ const zhName = n => (baseLang(lang) === 'zh' && n ? ZH_NAME_FIXES.reduce((s, [re
 // An exercise shown by one of its other names (#903) carries that name everywhere, as typed.
 export const exerciseNameFor = ex => shownNameOf(ex) || exerciseOwnName(ex)
 
+/**
+ * A catalogue name as shown: version numbers, parenthetical asides and view words are display
+ * noise and come off (lib/exercise-name-clean.js). An exercise of your own keeps its exact name.
+ * The stored name is untouched, so search, export and the exercise's own detail still have it.
+ */
+const shownOwn = (ex, name) => (isOwnExercise(ex) ? name : cleanExerciseName(name) || name)
+
 /** The exercise's own name in the active language, whatever other name it is shown by. */
 export const exerciseOwnName = ex => {
   // A language that chose "English names only" sees the canonical catalogue title, not the
   // translation — and never the parenthetical either. Custom exercises keep their exact name.
-  if (enOnly) return ex?.n || ''
+  if (enOnly) return shownOwn(ex, ex?.n || '')
   const translated = exerciseNames && ex && exerciseNames[ex.id]
-  if (!translated) return ex?.n || ''
-  const own = zhName(sentenceCase(translated))
+  if (!translated) return shownOwn(ex, ex?.n || '')
+  const own = shownOwn(ex, zhName(sentenceCase(translated)))
   // Some names (Burpee, Pilates, brand/model terms) are the established term in the target
   // language too. Repeating an identical loanword in parentheses adds noise rather than
   // context. Compared in the active language's own casing rules, not hardcoded to one —
@@ -261,10 +270,10 @@ export const exerciseOwnName = ex => {
  * the exercise's own detail. An exercise shown by one of its other names keeps that name.
  */
 const ownNamePlain = ex => {
-  if (enOnly) return ex?.n || ''
+  if (enOnly) return shownOwn(ex, ex?.n || '')
   const translated = exerciseNames && ex && exerciseNames[ex.id]
-  if (!translated) return ex?.n || ''
-  return zhName(sentenceCase(translated))
+  if (!translated) return shownOwn(ex, ex?.n || '')
+  return shownOwn(ex, zhName(sentenceCase(translated)))
 }
 export const exerciseNamePlain = ex => shownNameOf(ex) || ownNamePlain(ex)
 

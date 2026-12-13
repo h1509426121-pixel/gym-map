@@ -4,14 +4,14 @@ import { useStore } from '../store/useStore.js'
 import { todayISO } from '../lib/format.js'
 import { cnDateWeek } from '../lib/easy-date.js'
 import { exOr } from '../lib/exercises.js'
-import { exerciseNameFor } from '../lib/i18n.js'
+import { exerciseNamePlain } from '../lib/i18n.js'
 import { activityDays } from '../lib/activities.js'
 import { trainingTotals, recentProgress } from '../lib/easy-data-stats.js'
 import { bodySummary, bodyMetricText } from '../lib/easy-body-summary.js'
 import { findLegacyTraining, legacyHasRecords } from '../lib/easy-legacy-device.js'
 import { useEasyAccountStatus } from '../lib/easy-account-status.js'
 import { useEasyLegacySets } from '../lib/use-easy-legacy-sets.js'
-import { measurementLogSheet } from './Measurements.jsx'
+import { openEasyBodyLog } from '../components/EasyBodyLogSheet.jsx'
 import EasySettingsLink from '../components/EasySettingsLink.jsx'
 import { AvatarFace } from '../components/Avatar.jsx'
 import Icon from '../components/Icon.jsx'
@@ -114,7 +114,7 @@ export default function EasyData() {
           <ul className="ep-list-reset">
             {progress.map(row => (
               <li className="ep-data-progress" key={row.key}>
-                <span className="ep-data-progress-name">{row.name || exerciseNameFor(exOr(row.movementId))}</span>
+                <span className="ep-data-progress-name">{row.name || exerciseNamePlain(exOr(row.movementId))}</span>
                 <strong className="ep-data-progress-delta">{row.text}</strong>
               </li>
             ))}
@@ -130,7 +130,8 @@ export default function EasyData() {
             <span>身体数据</span>
             <span className="ep-chevron" aria-hidden="true"><Icon name="chevronRight" /></span>
           </button>
-          <button type="button" className="ep-link" onClick={() => measurementLogSheet()}>＋ 记录</button>
+          {/* 「记录」打开的是常用身体数据（体重、体脂率、骨骼肌量、肌肉量、脂肪量），不是围度测量。 */}
+          <button type="button" className="ep-link" onClick={() => openEasyBodyLog()}>＋ 记录</button>
         </div>
         <div className="ep-data-metrics">
           {body.map(metric => (
