@@ -102,6 +102,8 @@ export default function EasyData() {
   const summary = overview.total
     ? `累计 ${overview.total} 次训练 · 最近一次 ${cnDate(overview.lastDate)}`
     : '还没有训练记录'
+  // 一条训练记录都没有时，分析类卡片全是「暂无」：合并成一句引导，不铺一屏空卡片。
+  const empty = !overview.total
 
   return (
     <div className="ep-page ep-data">
@@ -149,8 +151,21 @@ export default function EasyData() {
         {!owned && <button type="button" className="ep-btn ep-btn-primary" onClick={() => nav('/training')}>去训练</button>}
       </section>
 
-      <EasyWeeklyReport S={S} today={today} unit={unit} />
+      {empty && (
+        <section className="ep-card" aria-label="还没有训练记录">
+          <h2 className="ep-card-title">还没有训练记录</h2>
+          <p className="ep-note" style={{ marginTop: 0 }}>记录第一次训练后，这里会出现训练概览、近期进步、力量趋势和个人最佳。旧版数据还在的话，可以在「导入旧版数据」里一键迁进来。</p>
+          <div className="ep-row-actions">
+            <button type="button" className="ep-btn ep-btn-primary" onClick={() => nav('/training')}>去训练</button>
+            <button type="button" className="ep-btn" onClick={() => nav('/migrate')}>导入旧版数据</button>
+          </div>
+        </section>
+      )}
 
+      {!empty && <EasyWeeklyReport S={S} today={today} unit={unit} />}
+
+      {!empty && (
+      <>
       <section className="ep-card" aria-label="年度活动">
         <h2 className="ep-card-title">年度活动</h2>
         <Heatmap
@@ -315,9 +330,12 @@ export default function EasyData() {
         )}
         <p className="ep-note">按估算 1RM 比较，只在相同动作、相同计重方式之间比；点一行看这个动作的完整记录。</p>
       </section>
+      </>
+      )}
 
       {/* 每周训练总结：按真实记录算，和上一周期比；放在「最近进步」后面，属于同一组内容。 */}
 
+      {(!empty || health.sleep || health.restingHr || health.weight || health.bodyFat) && (
       <section className="ep-card" aria-label="今日状态">
         <h2 className="ep-card-title">今日状态</h2>
         <div className="ep-tiles">
@@ -357,6 +375,7 @@ export default function EasyData() {
         </ul>
         <p className="ep-note">没有读数的就是还没有记录。设备测量存在误差，趋势仅供参考；恢复度是估算，不是生理检测。</p>
       </section>
+      )}
 
       <section className="ep-card" aria-label="身体数据">
         <h2 className="ep-card-title">身体数据</h2>

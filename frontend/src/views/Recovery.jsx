@@ -136,6 +136,10 @@ export default function Recovery() {
 
       <section className="ep-card ep-recovery-list" aria-label="全部肌群">
         <h2 className="ep-card-title">全部肌群</h2>
+        {rows.every(row => row.state === 'unknown') ? (
+          // 一个可识别的训练记录都没有时，十六行「暂无记录」只是噪音：说清楚「现在评估不了」就够了。
+          <p className="ep-note" style={{ marginTop: 0 }}>还没有可识别的训练记录，恢复状态暂时无法评估。记录一次训练后，这里会列出每个肌群还要休息多久。</p>
+        ) : (
         <ul className="ep-list-reset">
           {rows.map(row => (
             <li key={row.id}>
@@ -155,6 +159,7 @@ export default function Recovery() {
             </li>
           ))}
         </ul>
+        )}
       </section>
     </div>
   )
