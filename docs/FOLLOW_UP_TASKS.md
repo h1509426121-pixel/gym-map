@@ -25,11 +25,10 @@
      截图 `docs/rebuild-evidence/easy-account-partner-directions-390.png`、`easy-duo-bar-offset-390.png`（另一条线的截图是 `easy-{entry,duo-bar,duo-bar-recorded}-390.png`）。
      验收脚本在系统临时目录（`gen4-duo.mjs`），没有入库。
    - 仍然不算「真实账户验收」：账号请求是本地拦截的假数据。两个真实账户之间的代记与授权仍待所有者验证。
-2. **我自己的组记完时也触发轮换与计时**（已接上）
+2. **我自己的组记完时也触发轮换与计时**（已接上，并已页面验收）
    - 调用点：`frontend/src/views/Workout.jsx` 里「这一组是新进度」之后（`useDuo.getState().noteMySet({ restSec })`）。
    - 约束：只有双人会话开启时才有作用；个人训练不受影响（`noteMySet` 内部先看会话）。
-   - 调用点已逐行核对（`Workout.jsx` 的「新进度」分支里，休息时长与休息计时用同一个值）；store 行为有 `useDuo.test.js` 覆盖。
-     浏览器里点「我自己这一组」的端到端验收仍然没做。
+   - 页面验收（2026-12-13，390×844，账户请求本地拦截）：在训练页点组行上的「第 N 组完成」（`.setrow .chk`）→ 双人条立刻显示「我 休息 90s · 玉 可以练」并轮换到「现在轮到 玉」，搭子的重量 / 次数输入出现；无控制台错误。
 3. **搭子相关界面的多语言**
    - `frontend/src/views/EasyAccount.jsx`（搭子卡片）与 `frontend/src/components/EasyDuoBar.jsx` 目前是中文硬编码；
      要进 26 个语言包时走 `scripts/check-locales` 的同一套键。
