@@ -6,7 +6,7 @@ import { exOr } from '../lib/exercises.js'
 import { exerciseNameFor, exerciseNamePlain } from '../lib/i18n.js'
 import { todayISO } from '../lib/format.js'
 import { confirmSheet, exerciseDetailSheet, menuSheet } from '../sheets.jsx'
-import { recordFromMap } from '../lib/easy-quick-record.js'
+import { recordFromMap } from '../lib/active-session.js'
 import {
   mapsOf, mapById, searchItems, basemapHref, mapSummary, withItem, withItemPatch,
   normalizeItem, newItemId, parseGymMap, exportMap, sanitizeSvg,
@@ -22,7 +22,7 @@ import { gymItemSheet, gymImportSheet, gymVenueSheet } from '../components/GymMa
 // 器械编辑、导入导出、底图、分享、新建与删除场馆都收在「管理」里；历史训练关联、完整动作说明、
 // 替代动作在「更多」（器械的完整弹层）。
 //
-// 从地图记录训练复用当前训练对象（lib/easy-quick-record.js recordFromMap）：已经在练就加进那一堂，
+// 从地图记录训练复用当前训练对象（lib/active-session.js recordFromMap）：已经在练就加进那一堂，
 // 没有才按今天开一堂，不会另开重复训练，也不会动已有记录。
 
 const ACTIVE_KEY = 'easy-gym-map-id'

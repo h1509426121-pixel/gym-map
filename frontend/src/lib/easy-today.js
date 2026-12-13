@@ -17,11 +17,12 @@ import { daySessionsStatus, nextSessionIds } from './day-sessions.js'
 import { speedUnitOf } from './speed.js'
 import { exUnitOf, viewEntry } from './ex-unit.js'
 import { todayISO } from './format.js'
+import { liveActive } from './active-session.js'
 
 const list = v => (Array.isArray(v) ? v : [])
 
-/** 进行中的训练会话；编辑历史记录、补记过去的训练都不是「正在练」。 */
-export const liveActive = S => (S?.active && !S.active.editingWorkoutId && !S.active.backfill ? S.active : null)
+// 「正在练的那一堂」只有一份定义：lib/active-session.js（写操作与读法共用）。
+export { liveActive }
 
 /** 今天这堂训练的名字；休息日或没有计划时是 null。 */
 export function todayTitle(S, today = todayISO()) {
@@ -102,7 +103,7 @@ export function todayView(S, today = todayISO()) {
   const mapped = new Set(mapsOf(S).flatMap(v => list(v.map?.items).flatMap(i => list(i.exIds))))
   const rows = entries.map((entry, idx) => {
     const ex = exOr(entry.id)
-    // 读的时候用动作自己的单位（和训练页一样），写的时候由 lib/easy-quick-record.js 换回去。
+    // 读的时候用动作自己的单位（和训练页一样），写的时候由 lib/active-session.js 换回去。
     const shown = viewEntry(S, entry)
     return {
       key: `${entry.id}:${idx}`,

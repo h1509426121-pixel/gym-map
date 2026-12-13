@@ -337,93 +337,27 @@
   .ep-gymmap-hot[data-drag] { fill: var(--ep-accent); fill-opacity: 0.3; }
 }
 
-/* ── 训练首页：今日训练 ↔ 每周计划 切换、进度、平铺动作列表、页内记组 ──
-   动作列表是平铺的：每一行一条动作，用轻量分割线隔开，不堆大卡片。 */
-.ep-switch {
-  display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
-  margin: 0 0 14px; padding: 3px;
-  background: var(--ep-sep); border-radius: 12px;
-}
-.ep-switch button {
-  min-height: var(--ep-tap); padding: 6px 10px;
-  background: transparent; border: 0; border-radius: 10px;
-  color: var(--ep-ink-2); font: inherit; font-size: 15px;
-}
-.ep-switch button[aria-pressed='true'] {
-  background: var(--ep-card); color: var(--ep-ink); font-weight: 600;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
-}
-.ep-switch button:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; }
-
-.ep-today-progress { margin: 0 0 10px; }
+/* ── 训练首页：今日进度条与动作行的主按钮（页面其余部分全部用底座组件与底座类） ── */
+.ep-today-progress { margin: 14px 0 10px; }
 .ep-today-count {
   display: flex; align-items: baseline; gap: 6px; margin: 0 0 6px;
-  color: var(--ep-ink-2); font-size: 13px; line-height: 18px;
+  color: var(--label-2); font-size: var(--fs-footnote); line-height: var(--lh-small);
 }
 .ep-today-count strong {
-  color: var(--ep-ink); font-size: 22px; line-height: 26px; font-weight: 700;
+  color: var(--label); font-size: var(--fs-title2); line-height: var(--lh-title); font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-.ep-today-status { margin-left: auto; }
-.ep-progress { height: 8px; border-radius: 4px; background: var(--ep-sep); overflow: hidden; }
-.ep-progress-fill { display: block; height: 100%; border-radius: 4px; background: var(--ep-ready); transition: width 0.2s ease; }
-
-.ep-today-list { margin: 0 0 14px; }
-.ep-today-list > li { border-bottom: 1px solid var(--ep-sep); }
-.ep-today-list > li:last-child { border-bottom: 0; }
-.ep-today-row { align-items: flex-start; padding: 8px 2px; border-bottom: 0; }
-.ep-today-main {
-  flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
-  min-height: var(--ep-tap); padding: 6px 0;
-  background: transparent; border: 0; color: inherit; font: inherit; text-align: start;
+.ep-progress { height: 8px; border-radius: 4px; background: var(--surface-3); overflow: hidden; }
+.ep-progress-fill { display: block; height: 100%; border-radius: 4px; background: var(--green); transition: width var(--med) var(--ease); }
+/* 动作行里「点开记组」的那一块：文字沿用底座的 .lrow-t / .lrow-s，行本身是底座的 .lrow。 */
+.ep-row-main {
+  min-height: 44px; padding: 0; background: none; border: 0; color: inherit; font: inherit;
+  text-align: start; cursor: pointer;
 }
-.ep-today-main:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; border-radius: 8px; }
-.ep-today-name { font-size: 15px; line-height: 20px; }
-.ep-today-suggest { color: var(--ep-ink-2); font-size: 13px; line-height: 18px; }
-.ep-today-side { flex: none; display: inline-flex; align-items: center; gap: 6px; }
-.ep-today-sets { color: var(--ep-ink-2); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
-.ep-today-done { display: grid; place-items: center; color: var(--ep-ready); }
-.ep-today-done svg { display: block; width: 20px; height: 20px; }
-/* 已完成的动作沉到底部并变淡（未完成的优先展示）。 */
-.ep-today-list > li[data-complete] .ep-today-name { color: var(--ep-ink-2); }
-.ep-icon-btn {
-  display: grid; place-items: center; width: var(--ep-tap); height: var(--ep-tap);
-  background: transparent; border: 0; border-radius: 12px; color: var(--ep-accent);
-}
-.ep-icon-btn svg { display: block; width: 20px; height: 20px; }
-.ep-icon-btn:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; }
-
-.ep-set-editor { display: grid; gap: 6px; padding: 2px 0 12px; }
-.ep-set-last { margin: 0; color: var(--ep-ink-2); font-size: 12px; line-height: 16px; }
-.ep-set-row { display: flex; align-items: center; gap: 6px; min-height: var(--ep-tap); }
-.ep-set-n { flex: none; width: 22px; color: var(--ep-ink-2); font-size: 13px; font-variant-numeric: tabular-nums; }
-.ep-set-row[data-done] .ep-set-n { color: var(--ep-ready); }
-.ep-set-sides { flex: 1; min-width: 0; display: grid; gap: 6px; }
-.ep-set-side { display: flex; align-items: center; gap: 6px; min-height: var(--ep-tap); }
-.ep-set-side-k { flex: none; width: 16px; color: var(--ep-ink-2); font-size: 12px; }
-.ep-set-input {
-  width: 62px; min-height: var(--ep-tap); padding: 6px 8px; text-align: center;
-  background: var(--ep-bg); border: 1px solid var(--ep-sep); border-radius: 10px;
-  color: var(--ep-ink); font: inherit; font-size: 16px; font-variant-numeric: tabular-nums;
-}
-.ep-set-input:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 1px; }
-.ep-set-unit { flex: none; color: var(--ep-ink-2); font-size: 12px; }
-.ep-set-check {
-  flex: none; display: grid; place-items: center; width: var(--ep-tap); height: var(--ep-tap); margin-left: auto;
-  background: transparent; border: 2px solid var(--ep-sep); border-radius: 50%; color: transparent;
-}
-.ep-set-check[aria-pressed='true'] { background: var(--ep-ready); border-color: var(--ep-ready); color: #fff; }
-.ep-set-check svg { display: block; width: 20px; height: 20px; }
-.ep-set-check:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; }
-.ep-set-del {
-  flex: none; display: grid; place-items: center; width: var(--ep-tap); height: var(--ep-tap);
-  background: transparent; border: 0; border-radius: 12px; color: var(--ep-ink-2);
-}
-.ep-set-del svg { display: block; width: 18px; height: 18px; }
-.ep-set-del:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; }
-.ep-set-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
-.ep-set-links { display: flex; gap: 4px; }
-.ep-today-actions { margin: 0 0 12px; }
+.ep-row-main:active { opacity: .6; }
+.ep-row-main:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; border-radius: var(--r-sm); }
+/* 已完成的动作变淡（未完成的优先展示）。 */
+.lrow[data-complete] .lrow-t { color: var(--label-2); }
 
 /* 双人训练条固定在窗口顶部（components/EasyDuoBar.jsx）：页面内容整体让出它的高度，训练页顶部的
    「结束」等按钮才不会被盖住。高度由组件实测后写进 --ep-duo-offset。 */

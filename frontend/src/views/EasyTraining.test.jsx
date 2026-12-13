@@ -35,6 +35,7 @@ const render = () => {
 }
 const click = el => act(() => el.click())
 const text = () => container.textContent
+const rows = () => container.querySelectorAll('.sect-b > .lrow')
 /** 记组面板是底部操作面板：把首页打开的那一层渲染出来，才好点里面的控件。 */
 const openPanel = () => {
   const make = useUI.getState().openSheet.mock.calls.at(-1)[0]
@@ -52,29 +53,26 @@ beforeEach(() => {
 
 it('训练首页：日期、标题、地图与设置入口、今日/周计划切换、简洁的动作清单', () => {
   render()
-  // 左上角日期与可识别的页面标题
-  expect(container.querySelector('.ep-page-date').textContent).toMatch(/月.*日 · 周/)
-  expect(container.querySelector('.ep-page-title').textContent).toBe('训练')
+  // 左上角日期与可识别的页面标题（底座页头）
+  expect(container.querySelector('.hdr h1').textContent).toBe('训练')
+  expect(container.querySelector('.hdr .sub').textContent).toMatch(/月.*日 · 周.*推胸/)
   // 右上角器械地图与设置
   expect(container.querySelector('[aria-label="器械地图"]')).toBeTruthy()
   expect(container.querySelector('[aria-label="设置"]')).toBeTruthy()
-  // 今日 ↔ 周计划 切换栏
-  const sw = container.querySelector('.ep-switch')
-  expect(sw.querySelector('[data-switch="today"]').getAttribute('aria-pressed')).toBe('true')
-  expect(sw.querySelector('[data-switch="today"]').textContent).toBe('今日')
-  expect(sw.querySelector('[data-switch="week"]').textContent).toBe('周计划')
-  // 动作行：名称、建议重量次数、右侧完成组数；首页不铺输入框
-  const row = container.querySelector('.ep-today-row')
-  expect(row.querySelector('.ep-today-name').textContent.length).toBeGreaterThan(0)
-  expect(row.querySelector('.ep-today-suggest').textContent).toMatch(/^3 组 · /)
-  expect(row.querySelector('.ep-today-sets').textContent).toBe('1/3')
-  expect(container.querySelector('.ep-set-input')).toBeNull()
-  // 今日完成组数与总组数 + 横向进度条；训练标题写在标题下面
-  const progress = container.querySelector('.ep-today-progress')
-  expect(progress.querySelector('.ep-today-count strong').textContent).toBe('1')
-  expect(progress.querySelector('.ep-today-count').textContent).toContain('/ 3 组')
-  expect(progress.querySelector('.ep-progress').getAttribute('aria-valuenow')).toBe('1')
-  expect(container.querySelector('.ep-page-summary').textContent).toBe('推胸')
+  // 今日 ↔ 周计划：底座的分段控件
+  const seg = [...container.querySelectorAll('.seg button')]
+  expect(seg.map(b => b.textContent)).toEqual(['今日', '周计划'])
+  expect(seg[0].getAttribute('aria-pressed')).toBe('true')
+  // 动作行：底座的列表行，名称、建议重量次数、右侧完成组数；首页不铺输入框
+  const row = rows()[0]
+  expect(row.querySelector('.lrow-t').textContent.length).toBeGreaterThan(0)
+  expect(row.querySelector('.lrow-s').textContent).toMatch(/^3 组 · /)
+  expect(row.querySelector('.lrow-v').textContent).toBe('1/3')
+  expect(container.querySelector('.sect-b input')).toBeNull()
+  // 今日完成组数与总组数 + 横向进度条
+  expect(container.querySelector('.ep-today-count strong').textContent).toBe('1')
+  expect(container.querySelector('.ep-today-count').textContent).toContain('/ 3 组')
+  expect(container.querySelector('.ep-progress').getAttribute('aria-valuenow')).toBe('1')
   // 有进行中的训练才出现「继续训练」；保存也在这一页，不用先跳进完整训练页
   expect(text()).toContain('继续训练')
   expect(text()).toContain('结束并保存')
@@ -82,38 +80,31 @@ it('训练首页：日期、标题、地图与设置入口、今日/周计划切
   act(() => root.unmount())
 })
 
-it('点动作打开记组面板：勾一组、改重量都写进同一份会话，首页的组数跟着变', () => {
+it('点动作打开的是底座的训练组组件：勾一组写进同一份会话，首页的组数跟着变', () => {
   render()
-  click(container.querySelector('.ep-today-main'))
+  click(rows()[0].querySelector('.ep-row-main'))
   const panel = openPanel()
-  const checks = panel.host.querySelectorAll('.ep-set-check')
+  // 底座的组行：每一组一个勾选框
+  expect(panel.host.querySelectorAll('.setrow').length).toBe(3)
+  const checks = panel.host.querySelectorAll('[role="checkbox"]')
   expect(checks).toHaveLength(3)
-  expect(checks[0].getAttribute('aria-pressed')).toBe('true')
+  expect(checks[0].getAttribute('aria-checked')).toBe('true')
   click(checks[1])
   expect(useStore.getState().S.active.entries[0].sets[1].done).toBe(true)
-  expect(container.querySelector('.ep-today-sets').textContent).toBe('2/3')
-  // 改重量：写进同一份会话
-  const inputs = panel.host.querySelectorAll('.ep-set-input')
-  act(() => {
-    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
-    setter.call(inputs[2], '65')
-    inputs[2].dispatchEvent(new Event('input', { bubbles: true }))
-  })
-  expect(useStore.getState().S.active.entries[0].sets[1].w).toBe(65)
-  // 面板里有加组、加热身组、动作指导与完整训练页
-  expect(panel.host.textContent).toContain('加一组')
-  expect(panel.host.textContent).toContain('加热身组')
-  expect(panel.host.textContent).toContain('动作指导')
-  expect(panel.host.textContent).toContain('完整训练页')
+  expect(rows()[0].querySelector('.lrow-v').textContent).toBe('2/3')
+  // 加组在这里（底座组件自己的按钮；删组与加热身组随训练页的「组快捷按钮」设置出现）
+  expect(panel.host.querySelectorAll('.wk-add').length).toBeGreaterThanOrEqual(1)
+  // 面板里不再有第二套记组输入框
+  expect(panel.host.querySelector('.ep-set-input')).toBeNull()
   act(() => panel.root.unmount())
   act(() => root.unmount())
 })
 
-it('全部完成：动作下沉变淡并出现绿色完成标记', () => {
+it('全部完成：动作行带上完成标记', () => {
   useStore.setState({ S: state({ active: { ...live(), entries: [{ ...live().entries[0], sets: live().entries[0].sets.map(s => ({ ...s, done: true })) }] } }) })
   render()
-  expect(container.querySelector('.ep-today-list > li').hasAttribute('data-complete')).toBe(true)
-  expect(container.querySelector('.ep-today-done')).toBeTruthy()
+  expect(rows()[0].hasAttribute('data-complete')).toBe(true)
+  expect(rows()[0].querySelector('.lrow-k')).toBeTruthy()
   act(() => root.unmount())
 })
 
@@ -122,7 +113,7 @@ it('没有今日训练：只显示「今日休息」和一个「添加动作」�
   render()
   expect(text()).toContain('今日休息')
   expect(text()).toContain('添加动作')
-  expect(container.querySelector('.ep-today-list')).toBeNull()
+  expect(rows()).toHaveLength(0)
   expect(text()).not.toContain('继续训练')
   act(() => root.unmount())
 })
@@ -132,10 +123,10 @@ it('还没有会话时点动作：直接开始今天这堂并留在本页，再�
   useStore.setState({ S: state({ active: null, week: { [weekday]: ['r1'] } }) })
   render()
   expect(useStore.getState().S.active).toBeNull()
-  click(container.querySelector('.ep-today-main'))
+  click(rows()[0].querySelector('.ep-row-main'))
   expect(useStore.getState().S.active).toBeTruthy()
   const panel = openPanel()
-  expect(panel.host.querySelectorAll('.ep-set-check').length).toBeGreaterThan(0)
+  expect(panel.host.querySelectorAll('[role="checkbox"]').length).toBeGreaterThan(0)
   act(() => panel.root.unmount())
   act(() => root.unmount())
 })

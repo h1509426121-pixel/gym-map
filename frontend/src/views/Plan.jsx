@@ -10,7 +10,6 @@ import {
   planHasRoutines, exportPlanFile, printWholePlan, importPlanFile,
 } from '../sheets.jsx'
 import Icon from '../components/Icon.jsx'
-import EasyTrainingSwitch from '../components/EasyTrainingSwitch.jsx'
 import { startPickerSheet } from '../components/StartSheets.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import { SeasonDeco } from '../components/Seasonal.jsx'
@@ -138,6 +137,8 @@ export function undoTakeOut({ id, at, label, snap, mark, marks }) {
 // The flash a row lands with when a swipe brought it (a duplicate, an undo): one per new value.
 let flashSeq = 0
 
+const TRAINING_VIEWS = [{ value: 'today', label: '今日' }, { value: 'week', label: '周计划' }]
+
 export default function Plan() {
   const nav = useNavigate()
   const S = useStore(s => s.S)
@@ -201,7 +202,8 @@ export default function Plan() {
       </div>
     </header>
     {/* 训练入口的两个站点：今日训练 ↔ 每周计划（左右滑动由 lib/easy-swipe-stations.js 负责）。 */}
-    <EasyTrainingSwitch active="week" className="ep-training" />
+    {/* 训练入口的两个站点：今日 ↔ 周计划（左右滑动由 lib/easy-swipe-stations.js 负责，同一组路径）。 */}
+    <Segmented value="week" options={TRAINING_VIEWS} onChange={v => nav(v === 'week' ? '/plan' : '/training')} />
     <input ref={fileRef} type="file" accept="application/json,.json" onChange={pickFile} hidden />
     <Segmented className="plan-views" tour="plan-views" value={view} onChange={setView}
       options={[{ value: 'schedule', label: t('Schedule') }, { value: 'routines', label: t('Routines') }]} />

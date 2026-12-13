@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEF, useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { todayISO } from './format.js'
-import { addRow, addWarmup, finishAndSave, recordFromMap, removeRow, setRowField, startToday, toggleRow } from './easy-quick-record.js'
+import {
+  addSet, addWarmup, deleteActiveSet, finishSessionNow, recordFromMap, resetSessionMarks, setField, startSessionToday, toggle,
+} from './active-session.js'
 
 const iso = todayISO()
 const weekday = new Date(iso + 'T12:00:00').getDay()
@@ -21,96 +23,38 @@ beforeEach(() => {
   startRest = vi.fn()
   useUI.setState({ startRest })
   useStore.setState({ S: base() })
+  resetSessionMarks()
 })
 
-describe('训练首页上的直接记组', () => {
+describe('进入与离开一次训练会话', () => {
   it('开始今天这堂训练：留在本页，写的是底座唯一的那份进行中会话', () => {
-    expect(startToday(['r1'])).toBe(true)
+    expect(startSessionToday(['r1'])).toBe(true)
     expect(active().routineIds).toEqual(['r1'])
     expect(active().entries).toHaveLength(1)
     expect(active().entries[0].sets.length).toBeGreaterThan(0)
     // 已经在练了：不再开第二堂。
-    expect(startToday(['r1'])).toBe(false)
+    expect(startSessionToday(['r1'])).toBe(false)
   })
 
   it('正在编辑历史记录时拒绝开始，绝不覆盖那一份', () => {
     useStore.setState({ S: base({ active: { id: 'edit', d: iso, start: Date.now(), entries: [], editingWorkoutId: 'w1' } }) })
-    expect(startToday(['r1'])).toBe(false)
+    expect(startSessionToday(['r1'])).toBe(false)
     expect(active().id).toBe('edit')
     expect(active().editingWorkoutId).toBe('w1')
   })
 
-  it('勾一组：记下完成与时间，并按设置开始休息计时', () => {
-    startToday(['r1'])
-    const before = active().entries[0].sets[0]
-    expect(before.done).toBe(false)
-    expect(toggleRow(0, 0)).toBe(true)
-    const row = active().entries[0].sets[0]
-    expect(row.done).toBe(true)
-    expect(Number.isFinite(row.at)).toBe(true)
-    expect(startRest).toHaveBeenCalledTimes(1)
-    expect(startRest.mock.calls[0][0]).toBe(DEF.restSec)
-  })
-
-  it('取消勾选：不再计时，也不会改动别的组', () => {
-    startToday(['r1'])
-    toggleRow(0, 0)
-    startRest.mockClear()
-    expect(toggleRow(0, 0)).toBe(false)
-    expect(active().entries[0].sets[0].done).toBe(false)
-    expect(startRest).not.toHaveBeenCalled()
-  })
-
-  it('改重量与次数：只改这一组，手填的重量不被后面的联动覆盖', () => {
-    startToday(['r1'])
-    expect(setRowField(0, 0, 'w', 62.5)).toBe(true)
-    expect(setRowField(0, 0, 'r', 6)).toBe(true)
-    const row = active().entries[0].sets[0]
-    expect(row.w).toBe(62.5)
-    expect(row.r).toBe(6)
-    expect(row.weightOrigin).toBe('manual')
-    // 负数与空值不写进去。
-    expect(setRowField(0, 0, 'w', -1)).toBe(false)
-    expect(active().entries[0].sets[0].w).toBe(62.5)
-  })
-
-  it('加一组照着上一组来，删一组不把动作删空', () => {
-    startToday(['r1'])
-    const n = active().entries[0].sets.length
-    addRow(0)
-    expect(active().entries[0].sets).toHaveLength(n + 1)
-    const last = active().entries[0].sets[n]
-    const prev = active().entries[0].sets[n - 1]
-    expect(last.done).toBe(false)
-    expect(last.w).toBe(prev.w)
-    removeRow(0, n)
-    expect(active().entries[0].sets).toHaveLength(n)
-    for (let i = 0; i < n + 2; i++) removeRow(0, 0)
-    expect(active().entries[0].sets.length).toBeGreaterThan(0)
-  })
-
-  it('加热身组：排在正式组前面，并且标记为自己加的', () => {
-    startToday(['r1'])
-    const n = active().entries[0].sets.length
-    addWarmup(0)
-    const sets = active().entries[0].sets
-    expect(sets.length).toBe(n + 1)
-    expect(sets[0].warmup === true || sets[0].phase === 'warmup').toBe(true)
-    expect(sets[0].edited).toBe(true)
-  })
-
   it('结束并保存：走训练页同一条保存路径，历史里多一条记录、会话清空', () => {
-    startToday(['r1'])
-    toggleRow(0, 0)
+    startSessionToday(['r1'])
+    toggle(0, 0)
     expect(useStore.getState().S.workouts).toHaveLength(0)
-    expect(finishAndSave()).toBe(true)
+    expect(finishSessionNow()).toBe(true)
     const S = useStore.getState().S
     expect(S.active).toBeNull()
     expect(S.workouts).toHaveLength(1)
     expect(S.workouts[0].entries[0].id).toBe(BENCH)
     expect(S.workouts[0].entries[0].sets.some(s => s.done)).toBe(true)
     // 没有会话时没有可保存的东西。
-    expect(finishAndSave()).toBe(false)
+    expect(finishSessionNow()).toBe(false)
   })
 
   it('从器械地图记录训练：没有在练就按今天开一堂，动作与日期都对得上', () => {
@@ -120,10 +64,83 @@ describe('训练首页上的直接记组', () => {
   })
 
   it('从器械地图记录训练：已经在练就加进那一堂，已经在里面的动作不重复加', () => {
-    startToday(['r1'])
+    startSessionToday(['r1'])
     const before = active().entries.length
     expect(active().entries.some(e => e.id === BENCH)).toBe(true)
     expect(recordFromMap([BENCH], '卧推架')).toEqual({ into: 'active', added: 0 })
     expect(active().entries).toHaveLength(before)
+  })
+})
+
+describe('会话里的记组操作（训练页与训练首页共用）', () => {
+  it('勾一组：记下完成与时间，并按设置开始休息计时', () => {
+    startSessionToday(['r1'])
+    const before = active().entries[0].sets[0]
+    expect(before.done).toBe(false)
+    expect(toggle(0, 0)).toBe(true)
+    const row = active().entries[0].sets[0]
+    expect(row.done).toBe(true)
+    expect(Number.isFinite(row.at)).toBe(true)
+    expect(startRest).toHaveBeenCalledTimes(1)
+    expect(startRest.mock.calls[0][0]).toBe(DEF.restSec)
+  })
+
+  it('取消勾选：不再计时，也不会改动别的组', () => {
+    startSessionToday(['r1'])
+    toggle(0, 0)
+    startRest.mockClear()
+    expect(toggle(0, 0)).toBe(false)
+    expect(active().entries[0].sets[0].done).toBe(false)
+    expect(startRest).not.toHaveBeenCalled()
+  })
+
+  it('改重量与次数：手填的重量不被后面的联动覆盖；清空一个可选字段是删掉它', () => {
+    startSessionToday(['r1'])
+    setField(0, 0, 'w', 62.5)
+    setField(0, 0, 'r', 6)
+    const row = active().entries[0].sets[0]
+    expect(row.w).toBe(62.5)
+    expect(row.r).toBe(6)
+    expect(row.weightOrigin).toBe('manual')
+    setField(0, 0, 'r', null)
+    expect('r' in active().entries[0].sets[0]).toBe(false)
+  })
+
+  it('加一组照着上一组来，删一组不把动作删空', () => {
+    startSessionToday(['r1'])
+    const n = active().entries[0].sets.length
+    addSet(0)
+    expect(active().entries[0].sets).toHaveLength(n + 1)
+    const last = active().entries[0].sets[n]
+    const prev = active().entries[0].sets[n - 1]
+    expect(last.done).toBe(false)
+    expect(last.w).toBe(prev.w)
+    expect(deleteActiveSet(0, n)).toBe(true)
+    expect(active().entries[0].sets).toHaveLength(n)
+    for (let i = 0; i < n + 2; i++) deleteActiveSet(0, 0)
+    expect(active().entries[0].sets.length).toBeGreaterThan(0)
+  })
+
+  it('加热身组：排在正式组前面，并且标记为自己加的', () => {
+    startSessionToday(['r1'])
+    const n = active().entries[0].sets.length
+    addWarmup(0)
+    const sets = active().entries[0].sets
+    expect(sets.length).toBe(n + 1)
+    expect(sets[0].warmup === true || sets[0].phase === 'warmup').toBe(true)
+    expect(sets[0].edited).toBe(true)
+  })
+
+  it('进度只认新勾的组：取消再勾同一组不算新进度，不打断正在走的休息', () => {
+    startSessionToday(['r1'])
+    toggle(0, 0)
+    toggle(0, 1)
+    // 取消再勾：不是新进度；休息还在走的时候，它什么都不动。
+    useUI.setState({ timer: { left: 40, total: 90, endsAt: Date.now() + 40000, forIdx: 0 } })
+    startRest.mockClear()
+    toggle(0, 1)
+    toggle(0, 1)
+    expect(active().entries[0].sets[1].done).toBe(true)
+    expect(startRest).not.toHaveBeenCalled()
   })
 })
