@@ -44,6 +44,8 @@ vi.mock('../sheets.jsx', () => ({
   starterPlanSheet: vi.fn(), confirmSheet: vi.fn(), importFromApp: vi.fn(),
   importFromHevy: vi.fn(), equipmentProfileSheet: vi.fn(),
 }))
+// The row only exists in a build that ships exercise media; Easy Pro's does not (lib/easy-defaults.js).
+vi.mock('../lib/easy-defaults.js', () => ({ EASY_EXERCISE_MEDIA: true }))
 
 // The Settings view reads the build-time version constant at render time.
 globalThis.__APP_VERSION__ ??= 'test'

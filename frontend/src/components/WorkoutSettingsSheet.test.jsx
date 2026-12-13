@@ -14,6 +14,8 @@ vi.mock('../lib/sound.js', () => ({ prepareAudio: vi.fn(),
   vibrateSupported: () => sound.canVibrate, appleTouchDevice: () => sound.iPhone,
 }))
 vi.mock('../lib/wakelock.js', () => ({ wakeLockSupported: () => true }))
+// The animations row only exists in a build that ships exercise media; Easy Pro's does not (lib/easy-defaults.js).
+vi.mock('../lib/easy-defaults.js', () => ({ EASY_EXERCISE_MEDIA: true }))
 const navTo = vi.hoisted(() => vi.fn())
 vi.mock('../lib/nav.js', async importOriginal => {
   const real = await importOriginal()

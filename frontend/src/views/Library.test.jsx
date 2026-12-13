@@ -24,6 +24,9 @@ vi.mock('../store/useStore.js', () => {
 })
 vi.mock('react-router-dom', () => ({ useNavigate: () => () => {} }))
 vi.mock('../sheets.jsx', () => ({ exerciseDetailSheet: vi.fn(), addToRoutineSheet: vi.fn(), customExSheet: vi.fn() }))
+// The header counts animated exercises only in a build that ships exercise media; Easy Pro's does
+// not (lib/easy-defaults.js, see Library.easy.test.jsx for that one).
+vi.mock('../lib/easy-defaults.js', () => ({ EASY_EXERCISE_MEDIA: true }))
 
 const mounted = []
 function render() {

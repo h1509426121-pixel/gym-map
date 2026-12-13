@@ -274,6 +274,14 @@ describe('the search lands on a row', () => {
       const keys = searchSettings(q, { ...guestWeb, mobile: true, spokenCues: true }, s => s).map(h => h.page + ':' + h.title)
       expect(keys.length, q).toBe(new Set(keys).size)
     }
+    // Easy Pro serves no upstream home and ships no exercise media, and its streak and seasonal
+    // surfaces are off in every profile: the rows that only tune those are not offered at all.
+    expect(titles('animation', guestWeb)).not.toContain('Exercise animations')
+    expect(titles('drawings', guestWeb)).not.toContain('Exercise drawings')
+    expect(titles('emoji', guestWeb)).not.toContain('Icons')
+    expect(titles('home', guestWeb)).not.toContain('Weekly sets on Home')
+    expect(titles('weight card', guestWeb)).not.toContain('Body weight')
+    expect(titles('recovery tips', guestWeb)).not.toContain('Recovery tips')
   })
 
   const scenarios = {
@@ -469,11 +477,10 @@ describe('the pages', () => {
     mount('workout')
     expect([...host.querySelectorAll('.sect-t')].map(e => e.textContent)).toEqual(['Warm-ups', 'Rest', 'Logging', 'Before and during'])
     expect(titles()).toEqual(['Automatic warm-ups', 'Rest timer', 'Rest between warm-ups', 'Rest before the next exercise', 'Rest-pause rest', 'Effort per set', 'Shown under each exercise', 'Compare sets with last time', 'Record trophies', 'Cheer on a record', 'How close to a record', 'New exercises start with', 'Your warm-up ramp', 'Layout',
-      'Collapse completed exercises', 'Skip completed exercises', 'Next exercise when the rest ends', 'Start button', 'Preview before starting', 'Weigh in before workouts', 'Daily check-in', 'Keep screen awake', 'Exercise animations', 'Live widget', 'Fine-tuning'])
+      'Collapse completed exercises', 'Skip completed exercises', 'Next exercise when the rest ends', 'Start button', 'Preview before starting', 'Weigh in before workouts', 'Daily check-in', 'Keep screen awake', 'Live widget', 'Fine-tuning'])
     // QA 10-05: the "screen stays on" line is the awake row's own subtitle, not a section footer
-    // that read as if it explained the animations above it.
+    // that read as if it explained the rows above it.
     expect(rowTitled('Keep screen awake').querySelector('.lrow-s').textContent).toMatch(/^The screen stays on/)
-    expect(rowTitled('Exercise animations').querySelector('.lrow-s')).toBeNull()
     expect([...host.querySelectorAll('.sect-f')].some(f => /screen stays on/.test(f.textContent))).toBe(false)
     mount('advanced')
     expect(titles()).toEqual(['Default progression', 'Deload weeks', 'Suggest a deload when I need one', 'Planned sessions start from', 'Last time means', 'Keep timing after target', 'Timed holds start by themselves', 'Weight and reps buttons',
@@ -629,7 +636,8 @@ describe('searchSettings', () => {
     expect(searchSettings('buzz', guestWeb, tr).map(h => h.title)).toEqual(['Vibrate'])
     expect(searchSettings('pounds', guestWeb, tr).map(h => h.title)).toEqual(['Weight unit'])
     expect(searchSettings('dark mode', guestWeb, tr).map(h => h.title)).toEqual(['Theme'])
-    expect(searchSettings('gif', guestWeb, tr).map(h => h.title)).toEqual(['Exercise animations'])
+    // No exercise media in this build (lib/easy-defaults.js): nothing answers "gif".
+    expect(searchSettings('gif', guestWeb, tr)).toEqual([])
     expect(searchSettings('RÉST TIMER', guestWeb, tr)[0].title).toBe('Rest timer')
     expect(fold('Thème')).toBe('theme')
   })

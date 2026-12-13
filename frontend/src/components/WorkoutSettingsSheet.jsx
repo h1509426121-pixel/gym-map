@@ -10,6 +10,7 @@ import { closeThenNav } from '../lib/nav.js'
 import { REST_MAX, fmtRest } from '../lib/duration.js'
 import { durationSheet } from './DurationWheel.jsx'
 import { Section, Row, Switch, Segmented, Button } from './ui.jsx'
+import { EASY_EXERCISE_MEDIA } from '../lib/easy-defaults.js'
 
 // The settings people touch at the gym, without leaving the workout (v1.3.11, opened from the
 // workout's ⋯ → Workout settings). Every row writes the same S.* field as Settings → Workout and
@@ -70,11 +71,12 @@ export function WorkoutSettings({ close }) {
         <Switch aria-label={t('Swipe actions')} checked={workoutControls(S).swipeSets}
           onChange={v => update(s => { s.wc = { ...workoutControls(s), swipeSets: v } })} />
       </Row>
-      <Row icon="image" iconTint="var(--teal)" title={t('Exercise animations')}>
+      {/* No exercise media in this build (lib/easy-defaults.js): nothing to size. */}
+      {EASY_EXERCISE_MEDIA && <Row icon="image" iconTint="var(--teal)" title={t('Exercise animations')}>
         <Segmented className="seg-inline"
           options={[{ value: 'full', label: t('Full') }, { value: 'mini', label: t('Small') }, { value: 'off', label: t('Hidden') }]}
           value={gif} onChange={v => update(s => { s.gifSize = v })} />
-      </Row>
+      </Row>}
     </Section>
     <Section>
       <Row icon="gear" iconTint="var(--grey)" title={t('All settings')} accessory="chevron" onClick={allSettings} />
