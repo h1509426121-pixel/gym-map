@@ -7,10 +7,10 @@ import { parseHealthFile } from '../lib/easy-xiaomi-client.js'
 
 import { getEasyAccount } from '../lib/easy-account-singleton.js'
 import { loginMessage } from '../lib/easy-account-auth.js'
+import Icon from '../components/Icon.jsx'
 
 const SOURCE_LABEL = { xiaomi_scale: '小米体脂秤', xiaomi_band: '小米手环', mi_fitness_cloud: '小米运动健康' }
 const KIND_LABEL = { scale: '体脂秤', band: '手环', cloud: '云端同步' }
-const PRECISION_LABEL = { minute: '分钟', date: '仅日期', second: '秒' }
 const PAGE = 10
 
 const pad = n => String(n).padStart(2, '0')
@@ -156,7 +156,7 @@ export default function EasyXiaomi() {
             <span>手动健康与营养记录</span>
             <span className="ep-row-sub">饮水 · 睡眠 · 营养 · 步数，不依赖设备</span>
           </span>
-          <span className="ep-row-value">打开</span>
+          <span className="ep-chevron" aria-hidden="true"><Icon name="chevronRight" /></span>
         </button>
       </section>
 
@@ -210,11 +210,6 @@ export default function EasyXiaomi() {
               if (r.bodyFat != null) parts.push(`体脂 ${r.bodyFat}%`)
               if (r.whr != null) parts.push(`腰臀比 ${r.whr}`)
               for (const f of sum.fields) { const v = r.values[f.id]; if (v != null) parts.push(fieldText(f, v)) }
-              const prov = [
-                r.device ? '设备 ' + r.device : '',
-                r.sid ? '原始记录 ' + r.sid : '',
-                r.precision ? '时间精度 ' + (PRECISION_LABEL[r.precision] || r.precision) : '',
-              ].filter(Boolean).join(' · ')
               return (
                 <li key={r.d}>
                   <div className="ep-row ep-row-static">
@@ -225,7 +220,6 @@ export default function EasyXiaomi() {
                         {r.kind === 'daily' && <span className="ep-badge">仅手环</span>}
                       </span>
                       <span className="ep-row-sub">{parts.length ? parts.join(' · ') : '这一天没有可显示的数值'}</span>
-                      {prov && <span className="ep-row-sub">{prov}</span>}
                     </span>
                   </div>
                 </li>

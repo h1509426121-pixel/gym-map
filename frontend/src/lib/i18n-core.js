@@ -242,6 +242,19 @@ export const exerciseOwnName = ex => {
     : `${own} ${englishInParens(ex.n)}`
 }
 
+/**
+ * The exercise's name in the active language, without the English in parentheses.
+ * Easy Pro's own lists use this: the Chinese name is what people scan for, the English stays in
+ * the exercise's own detail. An exercise shown by one of its other names keeps that name.
+ */
+const ownNamePlain = ex => {
+  if (enOnly) return ex?.n || ''
+  const translated = exerciseNames && ex && exerciseNames[ex.id]
+  if (!translated) return ex?.n || ''
+  return sentenceCase(translated)
+}
+export const exerciseNamePlain = ex => shownNameOf(ex) || ownNamePlain(ex)
+
 // In a right-to-left language the English title in brackets is a left-to-right run inside
 // right-to-left text. Left loose, its closing bracket took the paragraph's direction wherever the
 // name broke across two lines, and the second line began with it turned round: "(Lunge". A

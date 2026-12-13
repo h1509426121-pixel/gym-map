@@ -1,0 +1,3336 @@
+{
+  "total": 666,
+  "failed": 0,
+  "results": [
+    {
+      "name": "recovery@320 标题",
+      "pass": true,
+      "detail": "恢复"
+    },
+    {
+      "name": "recovery@320 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "recovery@320 底部导航",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "recovery@320 只有三个入口",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "recovery@320 卡片数",
+      "pass": true,
+      "detail": "1 张"
+    },
+    {
+      "name": "recovery@320 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "recovery@320 有「全部肌群」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "recovery@320 有「关于恢复估算」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "recovery@320 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "recovery@320 底部导航不遮内容",
+      "pass": true,
+      "detail": "内容下沿超出导航 -154px"
+    },
+    {
+      "name": "recovery@320 状态句在标题下",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "recovery-muscles@320 标题",
+      "pass": true,
+      "detail": "全部肌群"
+    },
+    {
+      "name": "recovery-muscles@320 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "recovery-muscles@320 底部导航",
+      "pass": true,
+      "detail": "无"
+    },
+    {
+      "name": "recovery-muscles@320 卡片数",
+      "pass": true,
+      "detail": "0 张"
+    },
+    {
+      "name": "recovery-muscles@320 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "recovery-muscles@320 有「胸大肌」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "recovery-muscles@320 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "recovery-muscle@320 标题",
+      "pass": true,
+      "detail": "胸大肌"
+    },
+    {
+      "name": "recovery-muscle@320 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "recovery-muscle@320 底部导航",
+      "pass": true,
+      "detail": "无"
+    },
+    {
+      "name": "recovery-muscle@320 卡片数",
+      "pass": true,
+      "detail": "4 张"
+    },
+    {
+      "name": "recovery-muscle@320 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "recovery-muscle@320 有「酸痛反馈」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "recovery-muscle@320 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "recovery-about@320 标题",
+      "pass": true,
+      "detail": "关于恢复估算"
+    },
+    {
+      "name": "recovery-about@320 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "recovery-about@320 底部导航",
+      "pass": true,
+      "detail": "无"
+    },
+    {
+      "name": "recovery-about@320 卡片数",
+      "pass": true,
+      "detail": "3 张"
+    },
+    {
+      "name": "recovery-about@320 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "recovery-about@320 有「它不是检测」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "recovery-about@320 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-rest@320 标题",
+      "pass": true,
+      "detail": "训练"
+    },
+    {
+      "name": "training-rest@320 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "training-rest@320 底部导航",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "training-rest@320 只有三个入口",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "training-rest@320 卡片数",
+      "pass": true,
+      "detail": "0 张"
+    },
+    {
+      "name": "training-rest@320 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "training-rest@320 有「今日」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-rest@320 有「周计划」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-rest@320 有「添加动作」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-rest@320 没有「继续训练」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-rest@320 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-rest@320 底部导航不遮内容",
+      "pass": true,
+      "detail": "内容下沿超出导航 -154px"
+    },
+    {
+      "name": "training-rest@320 右上角只有地图与设置",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "data@320 标题",
+      "pass": true,
+      "detail": "身体数据"
+    },
+    {
+      "name": "data@320 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "data@320 底部导航",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "data@320 只有三个入口",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "data@320 卡片数",
+      "pass": true,
+      "detail": "2 张"
+    },
+    {
+      "name": "data@320 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "data@320 有「最近睡眠与恢复」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "data@320 有「体重趋势」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "data@320 有「查看近期设备记录」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "data@320 有「训练历史」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "data@320 没有「训练概览」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "data@320 没有「年度活动」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "data@320 没有「个人最佳」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "data@320 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "data@320 底部导航不遮内容",
+      "pass": true,
+      "detail": "内容下沿超出导航 -235px"
+    },
+    {
+      "name": "data-analysis@320 标题",
+      "pass": true,
+      "detail": "训练分析"
+    },
+    {
+      "name": "data-analysis@320 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "data-analysis@320 底部导航",
+      "pass": true,
+      "detail": "无"
+    },
+    {
+      "name": "data-analysis@320 卡片数",
+      "pass": true,
+      "detail": "8 张"
+    },
+    {
+      "name": "data-analysis@320 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "data-analysis@320 有「训练概览」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "data-analysis@320 有「个人最佳」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "data-analysis@320 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@320 标题",
+      "pass": true,
+      "detail": "设置"
+    },
+    {
+      "name": "settings@320 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "settings@320 底部导航",
+      "pass": true,
+      "detail": "无"
+    },
+    {
+      "name": "settings@320 卡片数",
+      "pass": true,
+      "detail": "0 张"
+    },
+    {
+      "name": "settings@320 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "settings@320 有「Easy Pro 账户」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@320 有「训练场馆」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@320 有「训练偏好」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@320 有「设备与健康」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@320 有「数据与同步」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@320 有「备份与恢复」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@320 有「外观」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@320 有「交互反馈」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@320 有「关于与更新」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@320 有「隐私与安全」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@320 没有「回收站」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@320 没有「同步日志」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@320 没有「许可证」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@320 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@320 没有搜索框",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@320 五组",
+      "pass": true,
+      "detail": "账户/训练/数据与设备/使用体验/其他"
+    },
+    {
+      "name": "about@320 标题",
+      "pass": true,
+      "detail": "关于"
+    },
+    {
+      "name": "about@320 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "about@320 底部导航",
+      "pass": true,
+      "detail": "无"
+    },
+    {
+      "name": "about@320 卡片数",
+      "pass": true,
+      "detail": "0 张"
+    },
+    {
+      "name": "about@320 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "about@320 有「许可证」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "about@320 有「对应版本源码」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "about@320 有「第三方声明」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "about@320 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "返回 /recovery/muscles → /recovery",
+      "pass": true,
+      "detail": "#/recovery"
+    },
+    {
+      "name": "返回 /recovery/muscle/chest → /recovery",
+      "pass": true,
+      "detail": "#/recovery"
+    },
+    {
+      "name": "返回 /recovery/about → /recovery",
+      "pass": true,
+      "detail": "#/recovery"
+    },
+    {
+      "name": "返回 /data/analysis → /data",
+      "pass": true,
+      "detail": "#/data"
+    },
+    {
+      "name": "返回 /training-prefs → /settings",
+      "pass": true,
+      "detail": "#/settings"
+    },
+    {
+      "name": "返回 /sync → /settings",
+      "pass": true,
+      "detail": "#/settings"
+    },
+    {
+      "name": "返回 /backup → /settings",
+      "pass": true,
+      "detail": "#/settings"
+    },
+    {
+      "name": "返回 /gym-map → /training",
+      "pass": true,
+      "detail": "#/training"
+    },
+    {
+      "name": "training-prefs@320 标题",
+      "pass": true,
+      "detail": "训练偏好"
+    },
+    {
+      "name": "training-prefs@320 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "training-prefs@320 底部导航",
+      "pass": true,
+      "detail": "无"
+    },
+    {
+      "name": "training-prefs@320 卡片数",
+      "pass": true,
+      "detail": "0 张"
+    },
+    {
+      "name": "training-prefs@320 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "training-prefs@320 有「详细训练参数」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-prefs@320 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "sync@320 标题",
+      "pass": true,
+      "detail": "数据与同步"
+    },
+    {
+      "name": "sync@320 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "sync@320 底部导航",
+      "pass": true,
+      "detail": "无"
+    },
+    {
+      "name": "sync@320 卡片数",
+      "pass": true,
+      "detail": "1 张"
+    },
+    {
+      "name": "sync@320 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "sync@320 有「冲突版本与回收站」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "sync@320 有「导入旧版数据」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "sync@320 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "sync@320 同步状态或未登录提示",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "backup@320 标题",
+      "pass": true,
+      "detail": "备份与恢复"
+    },
+    {
+      "name": "backup@320 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "backup@320 底部导航",
+      "pass": true,
+      "detail": "无"
+    },
+    {
+      "name": "backup@320 卡片数",
+      "pass": true,
+      "detail": "2 张"
+    },
+    {
+      "name": "backup@320 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "backup@320 有「导出备份文件」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "backup@320 有「导入备份文件」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "backup@320 有「回收站与冲突记录」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "backup@320 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "gym-map@320 标题",
+      "pass": true,
+      "detail": "器械地图"
+    },
+    {
+      "name": "gym-map@320 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "gym-map@320 底部导航",
+      "pass": true,
+      "detail": "无"
+    },
+    {
+      "name": "gym-map@320 卡片数",
+      "pass": true,
+      "detail": "2 张"
+    },
+    {
+      "name": "gym-map@320 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "gym-map@320 有「管理」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "gym-map@320 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "gym-map@320 点器械后有轻量详情",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "gym-map@320 详情面板有查看动作或记录训练",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-plan@320 标题",
+      "pass": true,
+      "detail": "训练"
+    },
+    {
+      "name": "training-plan@320 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "training-plan@320 底部导航",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "training-plan@320 只有三个入口",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "training-plan@320 卡片数",
+      "pass": true,
+      "detail": "0 张"
+    },
+    {
+      "name": "training-plan@320 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "training-plan@320 有「添加动作」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-plan@320 没有「今日休息」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-plan@320 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-plan@320 底部导航不遮内容",
+      "pass": true,
+      "detail": "内容下沿超出导航 -154px"
+    },
+    {
+      "name": "training-plan@320 有动作清单",
+      "pass": true,
+      "detail": "6 行"
+    },
+    {
+      "name": "training-plan@320 首页不铺输入框",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-plan@320 还没有「继续训练」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-panel@320 面板有记组控件",
+      "pass": true,
+      "detail": "杠铃卧推 (Barbell Bench Press)  上次 75 kg × 8 (RIR 3)，75 kg × 8 ("
+    },
+    {
+      "name": "training-running@320 记一组后首页组数变化",
+      "pass": true,
+      "detail": "0/4 → 1/4"
+    },
+    {
+      "name": "training-running@320 标题",
+      "pass": true,
+      "detail": "训练"
+    },
+    {
+      "name": "training-running@320 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "training-running@320 底部导航",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "training-running@320 只有三个入口",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "training-running@320 卡片数",
+      "pass": true,
+      "detail": "0 张"
+    },
+    {
+      "name": "training-running@320 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "training-running@320 有「继续训练」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-running@320 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-running@320 底部导航不遮内容",
+      "pass": true,
+      "detail": "内容下沿超出导航 -232px"
+    },
+    {
+      "name": "recovery@390 标题",
+      "pass": true,
+      "detail": "恢复"
+    },
+    {
+      "name": "recovery@390 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "recovery@390 底部导航",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "recovery@390 只有三个入口",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "recovery@390 卡片数",
+      "pass": true,
+      "detail": "1 张"
+    },
+    {
+      "name": "recovery@390 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "recovery@390 有「全部肌群」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "recovery@390 有「关于恢复估算」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "recovery@390 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "recovery@390 底部导航不遮内容",
+      "pass": true,
+      "detail": "内容下沿超出导航 -154px"
+    },
+    {
+      "name": "recovery@390 状态句在标题下",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "recovery-muscles@390 标题",
+      "pass": true,
+      "detail": "全部肌群"
+    },
+    {
+      "name": "recovery-muscles@390 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "recovery-muscles@390 底部导航",
+      "pass": true,
+      "detail": "无"
+    },
+    {
+      "name": "recovery-muscles@390 卡片数",
+      "pass": true,
+      "detail": "0 张"
+    },
+    {
+      "name": "recovery-muscles@390 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "recovery-muscles@390 有「胸大肌」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "recovery-muscles@390 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "recovery-muscle@390 标题",
+      "pass": true,
+      "detail": "胸大肌"
+    },
+    {
+      "name": "recovery-muscle@390 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "recovery-muscle@390 底部导航",
+      "pass": true,
+      "detail": "无"
+    },
+    {
+      "name": "recovery-muscle@390 卡片数",
+      "pass": true,
+      "detail": "4 张"
+    },
+    {
+      "name": "recovery-muscle@390 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "recovery-muscle@390 有「酸痛反馈」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "recovery-muscle@390 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "recovery-about@390 标题",
+      "pass": true,
+      "detail": "关于恢复估算"
+    },
+    {
+      "name": "recovery-about@390 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "recovery-about@390 底部导航",
+      "pass": true,
+      "detail": "无"
+    },
+    {
+      "name": "recovery-about@390 卡片数",
+      "pass": true,
+      "detail": "3 张"
+    },
+    {
+      "name": "recovery-about@390 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "recovery-about@390 有「它不是检测」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "recovery-about@390 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-rest@390 标题",
+      "pass": true,
+      "detail": "训练"
+    },
+    {
+      "name": "training-rest@390 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "training-rest@390 底部导航",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "training-rest@390 只有三个入口",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "training-rest@390 卡片数",
+      "pass": true,
+      "detail": "0 张"
+    },
+    {
+      "name": "training-rest@390 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "training-rest@390 有「今日」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-rest@390 有「周计划」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-rest@390 有「添加动作」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-rest@390 没有「继续训练」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-rest@390 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-rest@390 底部导航不遮内容",
+      "pass": true,
+      "detail": "内容下沿超出导航 -154px"
+    },
+    {
+      "name": "training-rest@390 右上角只有地图与设置",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "data@390 标题",
+      "pass": true,
+      "detail": "身体数据"
+    },
+    {
+      "name": "data@390 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "data@390 底部导航",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "data@390 只有三个入口",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "data@390 卡片数",
+      "pass": true,
+      "detail": "2 张"
+    },
+    {
+      "name": "data@390 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "data@390 有「最近睡眠与恢复」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "data@390 有「体重趋势」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "data@390 有「查看近期设备记录」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "data@390 有「训练历史」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "data@390 没有「训练概览」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "data@390 没有「年度活动」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "data@390 没有「个人最佳」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "data@390 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "data@390 底部导航不遮内容",
+      "pass": true,
+      "detail": "内容下沿超出导航 -206px"
+    },
+    {
+      "name": "data-analysis@390 标题",
+      "pass": true,
+      "detail": "训练分析"
+    },
+    {
+      "name": "data-analysis@390 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "data-analysis@390 底部导航",
+      "pass": true,
+      "detail": "无"
+    },
+    {
+      "name": "data-analysis@390 卡片数",
+      "pass": true,
+      "detail": "8 张"
+    },
+    {
+      "name": "data-analysis@390 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "data-analysis@390 有「训练概览」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "data-analysis@390 有「个人最佳」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "data-analysis@390 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@390 标题",
+      "pass": true,
+      "detail": "设置"
+    },
+    {
+      "name": "settings@390 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "settings@390 底部导航",
+      "pass": true,
+      "detail": "无"
+    },
+    {
+      "name": "settings@390 卡片数",
+      "pass": true,
+      "detail": "0 张"
+    },
+    {
+      "name": "settings@390 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "settings@390 有「Easy Pro 账户」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@390 有「训练场馆」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@390 有「训练偏好」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@390 有「设备与健康」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@390 有「数据与同步」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@390 有「备份与恢复」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@390 有「外观」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@390 有「交互反馈」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@390 有「关于与更新」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@390 有「隐私与安全」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@390 没有「回收站」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@390 没有「同步日志」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@390 没有「许可证」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@390 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@390 没有搜索框",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@390 五组",
+      "pass": true,
+      "detail": "账户/训练/数据与设备/使用体验/其他"
+    },
+    {
+      "name": "about@390 标题",
+      "pass": true,
+      "detail": "关于"
+    },
+    {
+      "name": "about@390 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "about@390 底部导航",
+      "pass": true,
+      "detail": "无"
+    },
+    {
+      "name": "about@390 卡片数",
+      "pass": true,
+      "detail": "0 张"
+    },
+    {
+      "name": "about@390 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "about@390 有「许可证」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "about@390 有「对应版本源码」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "about@390 有「第三方声明」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "about@390 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "返回 /recovery/muscles → /recovery",
+      "pass": true,
+      "detail": "#/recovery"
+    },
+    {
+      "name": "返回 /recovery/muscle/chest → /recovery",
+      "pass": true,
+      "detail": "#/recovery"
+    },
+    {
+      "name": "返回 /recovery/about → /recovery",
+      "pass": true,
+      "detail": "#/recovery"
+    },
+    {
+      "name": "返回 /data/analysis → /data",
+      "pass": true,
+      "detail": "#/data"
+    },
+    {
+      "name": "返回 /training-prefs → /settings",
+      "pass": true,
+      "detail": "#/settings"
+    },
+    {
+      "name": "返回 /sync → /settings",
+      "pass": true,
+      "detail": "#/settings"
+    },
+    {
+      "name": "返回 /backup → /settings",
+      "pass": true,
+      "detail": "#/settings"
+    },
+    {
+      "name": "返回 /gym-map → /training",
+      "pass": true,
+      "detail": "#/training"
+    },
+    {
+      "name": "training-prefs@390 标题",
+      "pass": true,
+      "detail": "训练偏好"
+    },
+    {
+      "name": "training-prefs@390 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "training-prefs@390 底部导航",
+      "pass": true,
+      "detail": "无"
+    },
+    {
+      "name": "training-prefs@390 卡片数",
+      "pass": true,
+      "detail": "0 张"
+    },
+    {
+      "name": "training-prefs@390 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "training-prefs@390 有「详细训练参数」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-prefs@390 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "sync@390 标题",
+      "pass": true,
+      "detail": "数据与同步"
+    },
+    {
+      "name": "sync@390 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "sync@390 底部导航",
+      "pass": true,
+      "detail": "无"
+    },
+    {
+      "name": "sync@390 卡片数",
+      "pass": true,
+      "detail": "1 张"
+    },
+    {
+      "name": "sync@390 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "sync@390 有「冲突版本与回收站」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "sync@390 有「导入旧版数据」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "sync@390 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "sync@390 同步状态或未登录提示",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "backup@390 标题",
+      "pass": true,
+      "detail": "备份与恢复"
+    },
+    {
+      "name": "backup@390 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "backup@390 底部导航",
+      "pass": true,
+      "detail": "无"
+    },
+    {
+      "name": "backup@390 卡片数",
+      "pass": true,
+      "detail": "2 张"
+    },
+    {
+      "name": "backup@390 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "backup@390 有「导出备份文件」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "backup@390 有「导入备份文件」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "backup@390 有「回收站与冲突记录」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "backup@390 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "gym-map@390 标题",
+      "pass": true,
+      "detail": "器械地图"
+    },
+    {
+      "name": "gym-map@390 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "gym-map@390 底部导航",
+      "pass": true,
+      "detail": "无"
+    },
+    {
+      "name": "gym-map@390 卡片数",
+      "pass": true,
+      "detail": "2 张"
+    },
+    {
+      "name": "gym-map@390 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "gym-map@390 有「管理」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "gym-map@390 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "gym-map@390 点器械后有轻量详情",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "gym-map@390 详情面板有查看动作或记录训练",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-plan@390 标题",
+      "pass": true,
+      "detail": "训练"
+    },
+    {
+      "name": "training-plan@390 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "training-plan@390 底部导航",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "training-plan@390 只有三个入口",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "training-plan@390 卡片数",
+      "pass": true,
+      "detail": "0 张"
+    },
+    {
+      "name": "training-plan@390 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "training-plan@390 有「添加动作」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-plan@390 没有「今日休息」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-plan@390 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-plan@390 底部导航不遮内容",
+      "pass": true,
+      "detail": "内容下沿超出导航 -154px"
+    },
+    {
+      "name": "training-plan@390 有动作清单",
+      "pass": true,
+      "detail": "6 行"
+    },
+    {
+      "name": "training-plan@390 首页不铺输入框",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-plan@390 还没有「继续训练」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-panel@390 面板有记组控件",
+      "pass": true,
+      "detail": "杠铃卧推 (Barbell Bench Press)  上次 75 kg × 8 (RIR 3)，75 kg × 8 ("
+    },
+    {
+      "name": "training-running@390 记一组后首页组数变化",
+      "pass": true,
+      "detail": "0/4 → 1/4"
+    },
+    {
+      "name": "training-running@390 标题",
+      "pass": true,
+      "detail": "训练"
+    },
+    {
+      "name": "training-running@390 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "training-running@390 底部导航",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "training-running@390 只有三个入口",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "training-running@390 卡片数",
+      "pass": true,
+      "detail": "0 张"
+    },
+    {
+      "name": "training-running@390 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "training-running@390 有「继续训练」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-running@390 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-running@390 底部导航不遮内容",
+      "pass": true,
+      "detail": "内容下沿超出导航 -232px"
+    },
+    {
+      "name": "recovery@430 标题",
+      "pass": true,
+      "detail": "恢复"
+    },
+    {
+      "name": "recovery@430 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "recovery@430 底部导航",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "recovery@430 只有三个入口",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "recovery@430 卡片数",
+      "pass": true,
+      "detail": "1 张"
+    },
+    {
+      "name": "recovery@430 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "recovery@430 有「全部肌群」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "recovery@430 有「关于恢复估算」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "recovery@430 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "recovery@430 底部导航不遮内容",
+      "pass": true,
+      "detail": "内容下沿超出导航 -154px"
+    },
+    {
+      "name": "recovery@430 状态句在标题下",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "recovery-muscles@430 标题",
+      "pass": true,
+      "detail": "全部肌群"
+    },
+    {
+      "name": "recovery-muscles@430 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "recovery-muscles@430 底部导航",
+      "pass": true,
+      "detail": "无"
+    },
+    {
+      "name": "recovery-muscles@430 卡片数",
+      "pass": true,
+      "detail": "0 张"
+    },
+    {
+      "name": "recovery-muscles@430 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "recovery-muscles@430 有「胸大肌」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "recovery-muscles@430 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "recovery-muscle@430 标题",
+      "pass": true,
+      "detail": "胸大肌"
+    },
+    {
+      "name": "recovery-muscle@430 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "recovery-muscle@430 底部导航",
+      "pass": true,
+      "detail": "无"
+    },
+    {
+      "name": "recovery-muscle@430 卡片数",
+      "pass": true,
+      "detail": "4 张"
+    },
+    {
+      "name": "recovery-muscle@430 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "recovery-muscle@430 有「酸痛反馈」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "recovery-muscle@430 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "recovery-about@430 标题",
+      "pass": true,
+      "detail": "关于恢复估算"
+    },
+    {
+      "name": "recovery-about@430 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "recovery-about@430 底部导航",
+      "pass": true,
+      "detail": "无"
+    },
+    {
+      "name": "recovery-about@430 卡片数",
+      "pass": true,
+      "detail": "3 张"
+    },
+    {
+      "name": "recovery-about@430 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "recovery-about@430 有「它不是检测」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "recovery-about@430 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-rest@430 标题",
+      "pass": true,
+      "detail": "训练"
+    },
+    {
+      "name": "training-rest@430 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "training-rest@430 底部导航",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "training-rest@430 只有三个入口",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "training-rest@430 卡片数",
+      "pass": true,
+      "detail": "0 张"
+    },
+    {
+      "name": "training-rest@430 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "training-rest@430 有「今日」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-rest@430 有「周计划」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-rest@430 有「添加动作」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-rest@430 没有「继续训练」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-rest@430 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-rest@430 底部导航不遮内容",
+      "pass": true,
+      "detail": "内容下沿超出导航 -154px"
+    },
+    {
+      "name": "training-rest@430 右上角只有地图与设置",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "data@430 标题",
+      "pass": true,
+      "detail": "身体数据"
+    },
+    {
+      "name": "data@430 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "data@430 底部导航",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "data@430 只有三个入口",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "data@430 卡片数",
+      "pass": true,
+      "detail": "2 张"
+    },
+    {
+      "name": "data@430 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "data@430 有「最近睡眠与恢复」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "data@430 有「体重趋势」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "data@430 有「查看近期设备记录」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "data@430 有「训练历史」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "data@430 没有「训练概览」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "data@430 没有「年度活动」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "data@430 没有「个人最佳」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "data@430 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "data@430 底部导航不遮内容",
+      "pass": true,
+      "detail": "内容下沿超出导航 -189px"
+    },
+    {
+      "name": "data-analysis@430 标题",
+      "pass": true,
+      "detail": "训练分析"
+    },
+    {
+      "name": "data-analysis@430 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "data-analysis@430 底部导航",
+      "pass": true,
+      "detail": "无"
+    },
+    {
+      "name": "data-analysis@430 卡片数",
+      "pass": true,
+      "detail": "8 张"
+    },
+    {
+      "name": "data-analysis@430 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "data-analysis@430 有「训练概览」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "data-analysis@430 有「个人最佳」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "data-analysis@430 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@430 标题",
+      "pass": true,
+      "detail": "设置"
+    },
+    {
+      "name": "settings@430 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "settings@430 底部导航",
+      "pass": true,
+      "detail": "无"
+    },
+    {
+      "name": "settings@430 卡片数",
+      "pass": true,
+      "detail": "0 张"
+    },
+    {
+      "name": "settings@430 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "settings@430 有「Easy Pro 账户」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@430 有「训练场馆」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@430 有「训练偏好」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@430 有「设备与健康」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@430 有「数据与同步」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@430 有「备份与恢复」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@430 有「外观」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@430 有「交互反馈」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@430 有「关于与更新」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@430 有「隐私与安全」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@430 没有「回收站」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@430 没有「同步日志」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@430 没有「许可证」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@430 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@430 没有搜索框",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "settings@430 五组",
+      "pass": true,
+      "detail": "账户/训练/数据与设备/使用体验/其他"
+    },
+    {
+      "name": "about@430 标题",
+      "pass": true,
+      "detail": "关于"
+    },
+    {
+      "name": "about@430 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "about@430 底部导航",
+      "pass": true,
+      "detail": "无"
+    },
+    {
+      "name": "about@430 卡片数",
+      "pass": true,
+      "detail": "0 张"
+    },
+    {
+      "name": "about@430 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "about@430 有「许可证」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "about@430 有「对应版本源码」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "about@430 有「第三方声明」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "about@430 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "返回 /recovery/muscles → /recovery",
+      "pass": true,
+      "detail": "#/recovery"
+    },
+    {
+      "name": "返回 /recovery/muscle/chest → /recovery",
+      "pass": true,
+      "detail": "#/recovery"
+    },
+    {
+      "name": "返回 /recovery/about → /recovery",
+      "pass": true,
+      "detail": "#/recovery"
+    },
+    {
+      "name": "返回 /data/analysis → /data",
+      "pass": true,
+      "detail": "#/data"
+    },
+    {
+      "name": "返回 /training-prefs → /settings",
+      "pass": true,
+      "detail": "#/settings"
+    },
+    {
+      "name": "返回 /sync → /settings",
+      "pass": true,
+      "detail": "#/settings"
+    },
+    {
+      "name": "返回 /backup → /settings",
+      "pass": true,
+      "detail": "#/settings"
+    },
+    {
+      "name": "返回 /gym-map → /training",
+      "pass": true,
+      "detail": "#/training"
+    },
+    {
+      "name": "training-prefs@430 标题",
+      "pass": true,
+      "detail": "训练偏好"
+    },
+    {
+      "name": "training-prefs@430 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "training-prefs@430 底部导航",
+      "pass": true,
+      "detail": "无"
+    },
+    {
+      "name": "training-prefs@430 卡片数",
+      "pass": true,
+      "detail": "0 张"
+    },
+    {
+      "name": "training-prefs@430 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "training-prefs@430 有「详细训练参数」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-prefs@430 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "sync@430 标题",
+      "pass": true,
+      "detail": "数据与同步"
+    },
+    {
+      "name": "sync@430 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "sync@430 底部导航",
+      "pass": true,
+      "detail": "无"
+    },
+    {
+      "name": "sync@430 卡片数",
+      "pass": true,
+      "detail": "1 张"
+    },
+    {
+      "name": "sync@430 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "sync@430 有「冲突版本与回收站」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "sync@430 有「导入旧版数据」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "sync@430 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "sync@430 同步状态或未登录提示",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "backup@430 标题",
+      "pass": true,
+      "detail": "备份与恢复"
+    },
+    {
+      "name": "backup@430 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "backup@430 底部导航",
+      "pass": true,
+      "detail": "无"
+    },
+    {
+      "name": "backup@430 卡片数",
+      "pass": true,
+      "detail": "2 张"
+    },
+    {
+      "name": "backup@430 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "backup@430 有「导出备份文件」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "backup@430 有「导入备份文件」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "backup@430 有「回收站与冲突记录」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "backup@430 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "gym-map@430 标题",
+      "pass": true,
+      "detail": "器械地图"
+    },
+    {
+      "name": "gym-map@430 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "gym-map@430 底部导航",
+      "pass": true,
+      "detail": "无"
+    },
+    {
+      "name": "gym-map@430 卡片数",
+      "pass": true,
+      "detail": "2 张"
+    },
+    {
+      "name": "gym-map@430 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "gym-map@430 有「管理」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "gym-map@430 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "gym-map@430 点器械后有轻量详情",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "gym-map@430 详情面板有查看动作或记录训练",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-plan@430 标题",
+      "pass": true,
+      "detail": "训练"
+    },
+    {
+      "name": "training-plan@430 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "training-plan@430 底部导航",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "training-plan@430 只有三个入口",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "training-plan@430 卡片数",
+      "pass": true,
+      "detail": "0 张"
+    },
+    {
+      "name": "training-plan@430 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "training-plan@430 有「添加动作」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-plan@430 没有「今日休息」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-plan@430 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-plan@430 底部导航不遮内容",
+      "pass": true,
+      "detail": "内容下沿超出导航 -154px"
+    },
+    {
+      "name": "training-plan@430 有动作清单",
+      "pass": true,
+      "detail": "6 行"
+    },
+    {
+      "name": "training-plan@430 首页不铺输入框",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-plan@430 还没有「继续训练」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-panel@430 面板有记组控件",
+      "pass": true,
+      "detail": "杠铃卧推 (Barbell Bench Press)  上次 75 kg × 8 (RIR 3)，75 kg × 8 ("
+    },
+    {
+      "name": "training-running@430 记一组后首页组数变化",
+      "pass": true,
+      "detail": "0/4 → 1/4"
+    },
+    {
+      "name": "training-running@430 标题",
+      "pass": true,
+      "detail": "训练"
+    },
+    {
+      "name": "training-running@430 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "training-running@430 底部导航",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "training-running@430 只有三个入口",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "training-running@430 卡片数",
+      "pass": true,
+      "detail": "0 张"
+    },
+    {
+      "name": "training-running@430 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "training-running@430 有「继续训练」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-running@430 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "training-running@430 底部导航不遮内容",
+      "pass": true,
+      "detail": "内容下沿超出导航 -232px"
+    },
+    {
+      "name": "empty-training@320 标题",
+      "pass": true,
+      "detail": "训练"
+    },
+    {
+      "name": "empty-training@320 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "empty-training@320 底部导航",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "empty-training@320 只有三个入口",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "empty-training@320 卡片数",
+      "pass": true,
+      "detail": "0 张"
+    },
+    {
+      "name": "empty-training@320 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "empty-training@320 有「今日休息」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "empty-training@320 有「添加动作」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "empty-training@320 没有「继续训练」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "empty-training@320 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "empty-training@320 底部导航不遮内容",
+      "pass": true,
+      "detail": "内容下沿超出导航 -546px"
+    },
+    {
+      "name": "empty-data@320 标题",
+      "pass": true,
+      "detail": "身体数据"
+    },
+    {
+      "name": "empty-data@320 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "empty-data@320 底部导航",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "empty-data@320 只有三个入口",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "empty-data@320 卡片数",
+      "pass": true,
+      "detail": "1 张"
+    },
+    {
+      "name": "empty-data@320 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "empty-data@320 有「还没有记录」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "empty-data@320 有「去训练」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "empty-data@320 没有「暂无」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "empty-data@320 没有「训练概览」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "empty-data@320 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "empty-data@320 底部导航不遮内容",
+      "pass": true,
+      "detail": "内容下沿超出导航 -550px"
+    },
+    {
+      "name": "empty-recovery@320 标题",
+      "pass": true,
+      "detail": "恢复"
+    },
+    {
+      "name": "empty-recovery@320 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "empty-recovery@320 底部导航",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "empty-recovery@320 只有三个入口",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "empty-recovery@320 卡片数",
+      "pass": true,
+      "detail": "1 张"
+    },
+    {
+      "name": "empty-recovery@320 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "empty-recovery@320 有「暂时没有足够记录」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "empty-recovery@320 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "empty-recovery@320 底部导航不遮内容",
+      "pass": true,
+      "detail": "内容下沿超出导航 -217px"
+    },
+    {
+      "name": "account@320 标题",
+      "pass": true,
+      "detail": "账户"
+    },
+    {
+      "name": "account@320 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "account@320 底部导航",
+      "pass": true,
+      "detail": "无"
+    },
+    {
+      "name": "account@320 卡片数",
+      "pass": true,
+      "detail": "4 张"
+    },
+    {
+      "name": "account@320 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "account@320 有「账户」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "account@320 有「登录状态」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "account@320 有「云同步」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "account@320 有「旧记录与同步」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "account@320 有「设备与健康」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "account@320 有「健身搭子」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "account@320 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "account@320 首屏第一张卡只有账户、登录状态、云同步",
+      "pass": true,
+      "detail": "账户 / 何 / 登录状态 / 已登录 / 云同步 / 尚未连接 / 立即同步 / 退出登录 /  / 退出后，这个账户在这台设备上的副本会留着，下次登录同一账"
+    },
+    {
+      "name": "account@320 同步状态是四种之一",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "account@320 搭子默认收起",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "account@320 返回到数据",
+      "pass": true,
+      "detail": "#/data"
+    },
+    {
+      "name": "xiaomi@320 标题",
+      "pass": true,
+      "detail": "小米健康"
+    },
+    {
+      "name": "xiaomi@320 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "xiaomi@320 底部导航",
+      "pass": true,
+      "detail": "无"
+    },
+    {
+      "name": "xiaomi@320 卡片数",
+      "pass": true,
+      "detail": "3 张"
+    },
+    {
+      "name": "xiaomi@320 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 100px"
+    },
+    {
+      "name": "xiaomi@320 有「是否已授权」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "xiaomi@320 有「上次更新」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "xiaomi@320 有「数据来源」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "xiaomi@320 有「手动健康与营养记录」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "xiaomi@320 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "empty-training@390 标题",
+      "pass": true,
+      "detail": "训练"
+    },
+    {
+      "name": "empty-training@390 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "empty-training@390 底部导航",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "empty-training@390 只有三个入口",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "empty-training@390 卡片数",
+      "pass": true,
+      "detail": "0 张"
+    },
+    {
+      "name": "empty-training@390 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "empty-training@390 有「今日休息」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "empty-training@390 有「添加动作」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "empty-training@390 没有「继续训练」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "empty-training@390 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "empty-training@390 底部导航不遮内容",
+      "pass": true,
+      "detail": "内容下沿超出导航 -546px"
+    },
+    {
+      "name": "empty-data@390 标题",
+      "pass": true,
+      "detail": "身体数据"
+    },
+    {
+      "name": "empty-data@390 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "empty-data@390 底部导航",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "empty-data@390 只有三个入口",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "empty-data@390 卡片数",
+      "pass": true,
+      "detail": "1 张"
+    },
+    {
+      "name": "empty-data@390 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "empty-data@390 有「还没有记录」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "empty-data@390 有「去训练」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "empty-data@390 没有「暂无」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "empty-data@390 没有「训练概览」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "empty-data@390 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "empty-data@390 底部导航不遮内容",
+      "pass": true,
+      "detail": "内容下沿超出导航 -550px"
+    },
+    {
+      "name": "empty-recovery@390 标题",
+      "pass": true,
+      "detail": "恢复"
+    },
+    {
+      "name": "empty-recovery@390 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "empty-recovery@390 底部导航",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "empty-recovery@390 只有三个入口",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "empty-recovery@390 卡片数",
+      "pass": true,
+      "detail": "1 张"
+    },
+    {
+      "name": "empty-recovery@390 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "empty-recovery@390 有「暂时没有足够记录」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "empty-recovery@390 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "empty-recovery@390 底部导航不遮内容",
+      "pass": true,
+      "detail": "内容下沿超出导航 -196px"
+    },
+    {
+      "name": "account@390 标题",
+      "pass": true,
+      "detail": "账户"
+    },
+    {
+      "name": "account@390 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "account@390 底部导航",
+      "pass": true,
+      "detail": "无"
+    },
+    {
+      "name": "account@390 卡片数",
+      "pass": true,
+      "detail": "4 张"
+    },
+    {
+      "name": "account@390 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "account@390 有「账户」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "account@390 有「登录状态」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "account@390 有「云同步」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "account@390 有「旧记录与同步」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "account@390 有「设备与健康」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "account@390 有「健身搭子」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "account@390 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "account@390 首屏第一张卡只有账户、登录状态、云同步",
+      "pass": true,
+      "detail": "账户 / 何 / 登录状态 / 已登录 / 云同步 / 尚未连接 / 立即同步 / 退出登录 /  / 退出后，这个账户在这台设备上的副本会留着，下次登录同一账"
+    },
+    {
+      "name": "account@390 同步状态是四种之一",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "account@390 搭子默认收起",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "account@390 返回到数据",
+      "pass": true,
+      "detail": "#/data"
+    },
+    {
+      "name": "xiaomi@390 标题",
+      "pass": true,
+      "detail": "小米健康"
+    },
+    {
+      "name": "xiaomi@390 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "xiaomi@390 底部导航",
+      "pass": true,
+      "detail": "无"
+    },
+    {
+      "name": "xiaomi@390 卡片数",
+      "pass": true,
+      "detail": "3 张"
+    },
+    {
+      "name": "xiaomi@390 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 100px"
+    },
+    {
+      "name": "xiaomi@390 有「是否已授权」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "xiaomi@390 有「上次更新」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "xiaomi@390 有「数据来源」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "xiaomi@390 有「手动健康与营养记录」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "xiaomi@390 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "empty-training@430 标题",
+      "pass": true,
+      "detail": "训练"
+    },
+    {
+      "name": "empty-training@430 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "empty-training@430 底部导航",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "empty-training@430 只有三个入口",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "empty-training@430 卡片数",
+      "pass": true,
+      "detail": "0 张"
+    },
+    {
+      "name": "empty-training@430 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "empty-training@430 有「今日休息」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "empty-training@430 有「添加动作」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "empty-training@430 没有「继续训练」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "empty-training@430 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "empty-training@430 底部导航不遮内容",
+      "pass": true,
+      "detail": "内容下沿超出导航 -546px"
+    },
+    {
+      "name": "empty-data@430 标题",
+      "pass": true,
+      "detail": "身体数据"
+    },
+    {
+      "name": "empty-data@430 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "empty-data@430 底部导航",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "empty-data@430 只有三个入口",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "empty-data@430 卡片数",
+      "pass": true,
+      "detail": "1 张"
+    },
+    {
+      "name": "empty-data@430 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "empty-data@430 有「还没有记录」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "empty-data@430 有「去训练」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "empty-data@430 没有「暂无」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "empty-data@430 没有「训练概览」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "empty-data@430 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "empty-data@430 底部导航不遮内容",
+      "pass": true,
+      "detail": "内容下沿超出导航 -550px"
+    },
+    {
+      "name": "empty-recovery@430 标题",
+      "pass": true,
+      "detail": "恢复"
+    },
+    {
+      "name": "empty-recovery@430 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "empty-recovery@430 底部导航",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "empty-recovery@430 只有三个入口",
+      "pass": true,
+      "detail": "恢复/训练/数据"
+    },
+    {
+      "name": "empty-recovery@430 卡片数",
+      "pass": true,
+      "detail": "1 张"
+    },
+    {
+      "name": "empty-recovery@430 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "empty-recovery@430 有「暂时没有足够记录」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "empty-recovery@430 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "empty-recovery@430 底部导航不遮内容",
+      "pass": true,
+      "detail": "内容下沿超出导航 -167px"
+    },
+    {
+      "name": "account@430 标题",
+      "pass": true,
+      "detail": "账户"
+    },
+    {
+      "name": "account@430 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "account@430 底部导航",
+      "pass": true,
+      "detail": "无"
+    },
+    {
+      "name": "account@430 卡片数",
+      "pass": true,
+      "detail": "4 张"
+    },
+    {
+      "name": "account@430 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 76px"
+    },
+    {
+      "name": "account@430 有「账户」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "account@430 有「登录状态」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "account@430 有「云同步」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "account@430 有「旧记录与同步」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "account@430 有「设备与健康」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "account@430 有「健身搭子」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "account@430 无控制台错误",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "account@430 首屏第一张卡只有账户、登录状态、云同步",
+      "pass": true,
+      "detail": "账户 / 何 / 登录状态 / 已登录 / 云同步 / 尚未连接 / 立即同步 / 退出登录 /  / 退出后，这个账户在这台设备上的副本会留着，下次登录同一账"
+    },
+    {
+      "name": "account@430 同步状态是四种之一",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "account@430 搭子默认收起",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "account@430 返回到数据",
+      "pass": true,
+      "detail": "#/data"
+    },
+    {
+      "name": "xiaomi@430 标题",
+      "pass": true,
+      "detail": "小米健康"
+    },
+    {
+      "name": "xiaomi@430 无横向溢出",
+      "pass": true,
+      "detail": "溢出 0px"
+    },
+    {
+      "name": "xiaomi@430 底部导航",
+      "pass": true,
+      "detail": "无"
+    },
+    {
+      "name": "xiaomi@430 卡片数",
+      "pass": true,
+      "detail": "3 张"
+    },
+    {
+      "name": "xiaomi@430 列表行不高",
+      "pass": true,
+      "detail": "0 行超过 100px"
+    },
+    {
+      "name": "xiaomi@430 有「是否已授权」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "xiaomi@430 有「上次更新」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "xiaomi@430 有「数据来源」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "xiaomi@430 有「手动健康与营养记录」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "xiaomi@430 无控制台错误",
+      "pass": true,
+      "detail": ""
+    }
+  ]
+}

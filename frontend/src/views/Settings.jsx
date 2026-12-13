@@ -90,7 +90,8 @@ import { liveOff } from '../lib/live-activity.js'
 import ForgottenRows from '../components/ForgottenRows.jsx'
 import { POLICIES_FOR, POLICY_NAME, POLICY_DESC, profileRule } from '../lib/progression.js'
 import { STEPS, profileStep, stepOverrides, applyStepToAll, fmtStepLabel } from '../lib/weight-step.js'
-import { PAGES, ROOT_GROUPS, EASY_ROOT_GROUPS, WATCH_PAGES, pageVisible, onRoot, searchSettings, pageTrail } from './settings-pages.js'
+import { PAGES, ROOT_GROUPS, WATCH_PAGES, pageVisible, onRoot, searchSettings, pageTrail } from './settings-pages.js'
+import EasySettingsRoot from './EasySettingsRoot.jsx'
 import { platformNow } from '../lib/platform-now.js'
 import { pathBefore } from '../lib/nav.js'
 import WatchSettingsPage from './WatchSettings.jsx'
@@ -128,8 +129,6 @@ import DisplayRows from '../components/DisplayRows.jsx'
 // Easy Pro's own about page: the licence, the exact source of this build and the notices
 // that have to travel with it (AGPL-3.0-or-later). The commit comes from vite.config.js.
 const EASY_REPO = 'https://github.com/h1509426121-pixel/gym-map'
-// 本机档案（views/EasyProfiles.jsx）：设置首页「账户与个人资料」里的入口，只在没登录账户时出现。
-const PROFILE_ROW = { route: '/profiles', label: '本机档案', trail: '同一台设备上多人轮流记录，互不混合', icon: 'person', tint: 'var(--blue)' }
 // 设置页的「这个构建不提供哪些页」：Easy Pro 自己的清单，加上只在策略生效时才关掉的那些
 // （策略没生效的构建保持上游原样）。
 const easyOffPages = () => (easyPolicyActive ? [...EASY_OFF_PAGES, ...EASY_POLICY_OFF_PAGES] : [...EASY_OFF_PAGES])
@@ -1212,6 +1211,10 @@ export default function Settings({ page = null, find = null, via = null, entryKe
           <Switch checked={S.connStatus !== false} onChange={v => update(s => { s.connStatus = v; if (v) s.connLocal = true })} />
         </Row>}
       </Section>
+      {/* Easy Pro 的设置首页在「使用体验」里只有「外观」一行：单位与语言也收在这一页。 */}
+      {ctx.easy && <Section>
+        <Row icon={PAGES.units.icon} iconTint={PAGES.units.tint} title={t(PAGES.units.title)} value={preview.units?.() || null} accessory="chevron" onClick={() => open('units')} />
+      </Section>}
     </>,
 
     // One section per seasonal theme (lib/seasonal.js). Auto shows it in its weeks; On keeps it
@@ -1443,6 +1446,8 @@ export default function Settings({ page = null, find = null, via = null, entryKe
   }
 
   /* ---------------- the root ---------------- */
+  // Easy Pro 的设置首页是它自己的五组入口（views/EasySettingsRoot.jsx）；上游那套分组只在别的构建里用。
+  if (ctx.easy) return <EasySettingsRoot open={open} home={() => { if ((window.history.state?.idx || 0) > 0) nav(-1); else nav('/recovery', { replace: true }) }} />
   return <SettingsRoot ctx={ctx} preview={preview} open={open} user={user} sync={sync} entryKey={entryKey}
     home={() => { if ((window.history.state?.idx || 0) > 0) nav(-1); else nav('/recovery', { replace: true }) }} go={(hit) => {
       if (hit.page === 'coach') { nav('/coach/setup'); return }
@@ -1463,12 +1468,9 @@ function SettingsRoot({ ctx, preview, open, user, sync, home, go, entryKey }) {
     { route: '/xiaomi', label: '健康设备', trail: '小米手环与体脂秤', icon: 'heart', tint: 'var(--red)' },
     { route: '/recover', label: '回收站与冲突记录', trail: '恢复记录或查看不同版本', icon: 'trash', tint: 'var(--orange)' },
   ]
-  // Easy Pro 按自己的分类排首页（settings-pages.js 的 EASY_ROOT_GROUPS），不沿用上游那四组。
-  // 跳独立页面的入口（健康设备 / 回收站与冲突记录 / 导入旧版数据 / 本机档案）也在这里找得到。
-  const easy = !!ctx.easy
-  const easyRoutes = easy ? [...EASY_ROOT_GROUPS.flatMap(g => g.routes || []), PROFILE_ROW] : shortcuts
+  // Easy Pro 的设置首页不在这里（views/EasySettingsRoot.jsx）；这一套是上游自己的分组。
   const hits = q.trim() ? searchSettings(q, ctx).filter(h => !h.route || !easyRouteOff(h.route)) : null
-  if (hits) hits.unshift(...easyRoutes.filter(h => (t(h.label) + t(h.trail)).includes(q.trim())).map(h => ({ ...h, page: h.route, title: h.label })))
+  if (hits) hits.unshift(...shortcuts.filter(h => (t(h.label) + t(h.trail)).includes(q.trim())).map(h => ({ ...h, page: h.route, title: h.label })))
   // The account card: who this is, and the one line that matters about it.
   // Easy Pro 只有一套账户（lib/easy-account.js）：这张卡通向它，而不是上游的「连接自托管服务器」页。
   // 读不到账户门面（离线启动、测试里的精简 store）就按未登录显示，不猜。
@@ -1485,7 +1487,7 @@ function SettingsRoot({ ctx, preview, open, user, sync, home, go, entryKey }) {
   // it the admin dashboard has no Coach card to land on.
   const config = useStore(s => s.config)
   const adminCoach = !MOBILE && !DEMO && !!user?.admin && coachAvailable(config, user) && (!ctx.mod || ctx.mod('coach'))
-  return <div className={easy ? "narrow ep-settings-root" : "narrow"}>
+  return <div className="narrow">
     <div className="sp-nav">
       <button className="sp-back" data-back="/recovery" onClick={home} aria-label={t('Back')}><Icon name="chevronLeft" /><span>{t('Back')}</span></button>
     </div>
@@ -1499,7 +1501,7 @@ function SettingsRoot({ ctx, preview, open, user, sync, home, go, entryKey }) {
         <Row key={h.page + ':' + h.title} icon={h.icon} iconTint={h.tint} title={t(h.label)} subtitle={t(h.trail)} accessory="chevron" onClick={() => go(h)} />
       ))}
     </Section> : <div className="sp-empty">{t('No setting matches “{0}”.', q.trim())}</div>) : <>
-      <Section title={easy ? t('账户与个人资料') : undefined}>
+      <Section>
         <button className="lrow tap sp-acct" data-tour="settings-account" onClick={() => nav('/account', { state: { from: '/settings' } })}>
           <AvatarFace name={faceName} />
           <span className="lrow-m"><span className="lrow-t">{acct.title}</span><span className="lrow-s">{acct.sub}</span></span>
@@ -1507,46 +1509,28 @@ function SettingsRoot({ ctx, preview, open, user, sync, home, go, entryKey }) {
           {ctx.mod('motivation') && <PinnedBadges />}
           <Icon name="chevronRight" className="lrow-c" />
         </button>
-        {/* 本机档案只在没有登录账户时出现：登录后一个账户就是一个人，不再有第二个身份。 */}
-        {easy && !easyAcc && <Row icon={PROFILE_ROW.icon} iconTint={PROFILE_ROW.tint} title={t(PROFILE_ROW.label)} subtitle={t(PROFILE_ROW.trail)}
-          accessory="chevron" onClick={() => nav(PROFILE_ROW.route, { state: { from: '/settings' } })} />}
       </Section>
-      {easy ? EASY_ROOT_GROUPS.map(g => {
-        const ids = g.ids.filter(id => onRoot(id, ctx))
-        const routes = g.routes || []
-        if (!ids.length && !routes.length) return null
-        // 一组只有一行、而且这一行的标题和组名一样（隐私与安全、关于软件）时不再重复写一遍组名。
-        const only = ids.length + routes.length === 1 ? (ids.length ? t(PAGES[ids[0]].title) : t(routes[0].label)) : null
-        return <Section key={g.title} title={only === t(g.title) ? undefined : t(g.title)}>
-          {ids.map(id => <Row key={id} icon={PAGES[id].icon} iconTint={PAGES[id].tint} title={t(PAGES[id].title)}
+      <Section>
+        {shortcuts.map(h => <Row key={h.route} icon={h.icon} iconTint={h.tint} title={h.label} accessory="chevron"
+          onClick={() => nav(h.route, { state: { from: '/settings' } })} />)}
+      </Section>
+      {ROOT_GROUPS.map(g => ({ ...g, ids: g.ids.filter(id => onRoot(id, ctx)) })).filter(g => g.ids.length).map(g => (
+        <Section key={g.ids[0]} title={g.title && t(g.title)}>
+          {g.ids.map(id => <Row key={id} icon={PAGES[id].icon} iconTint={PAGES[id].tint} title={t(PAGES[id].title)}
             value={preview[id]?.() || null} accessory="chevron" onClick={() => open(id)} className="sp-root-row" tour={'settings-' + id} />)}
-          {routes.map(h => <Row key={h.route} icon={h.icon} iconTint={h.tint} title={t(h.label)} subtitle={t(h.trail)} accessory="chevron"
-            onClick={() => nav(h.route, { state: { from: '/settings' } })} />)}
+          {/* The phone app sets up its own Coach on the Coach page in Connections; in a hosted app the
+              Coach is the server's, set up by an admin on the admin dashboard. Its admins get the
+              same row, in the same place, straight to that card; nobody else has anything to set. */}
+          {g.title === 'Connections' && adminCoach && <Row icon={PAGES.coach.icon} iconTint={PAGES.coach.tint} title={t(PAGES.coach.title)}
+            value={t('Admin')} accessory="chevron" onClick={() => nav('/admin', { state: { section: 'coach' } })} className="sp-root-row" />}
+          {/* Claude, ChatGPT or Gemini on the plan people already pay for, with openGym as their
+              connector (views/Assistants.jsx). Everywhere but the offline build and the demo — and
+              nowhere in a build that does not serve that screen (Easy Pro). */}
+          {g.title === 'Connections' && !DEMO && !ctx.offline && !easyRouteOff('/assistants') && <Row icon="chat" iconTint="var(--acc)" title={t('Use your subscription')}
+            accessory="chevron" onClick={() => nav('/assistants')} className="sp-root-row" />}
         </Section>
-      }) : <>
-        <Section>
-          {shortcuts.map(h => <Row key={h.route} icon={h.icon} iconTint={h.tint} title={h.label} accessory="chevron"
-            onClick={() => nav(h.route, { state: { from: '/settings' } })} />)}
-        </Section>
-        {ROOT_GROUPS.map(g => ({ ...g, ids: g.ids.filter(id => onRoot(id, ctx)) })).filter(g => g.ids.length).map(g => (
-          <Section key={g.ids[0]} title={g.title && t(g.title)}>
-            {g.ids.map(id => <Row key={id} icon={PAGES[id].icon} iconTint={PAGES[id].tint} title={t(PAGES[id].title)}
-              value={preview[id]?.() || null} accessory="chevron" onClick={() => open(id)} className="sp-root-row" tour={'settings-' + id} />)}
-            {/* The phone app sets up its own Coach on the Coach page in Connections; in a hosted app the
-                Coach is the server's, set up by an admin on the admin dashboard. Its admins get the
-                same row, in the same place, straight to that card; nobody else has anything to set. */}
-            {g.title === 'Connections' && adminCoach && <Row icon={PAGES.coach.icon} iconTint={PAGES.coach.tint} title={t(PAGES.coach.title)}
-              value={t('Admin')} accessory="chevron" onClick={() => nav('/admin', { state: { section: 'coach' } })} className="sp-root-row" />}
-            {/* Claude, ChatGPT or Gemini on the plan people already pay for, with openGym as their
-                connector (views/Assistants.jsx). Everywhere but the offline build and the demo — and
-                nowhere in a build that does not serve that screen (Easy Pro). */}
-            {g.title === 'Connections' && !DEMO && !ctx.offline && !easyRouteOff('/assistants') && <Row icon="chat" iconTint="var(--acc)" title={t('Use your subscription')}
-              accessory="chevron" onClick={() => nav('/assistants')} className="sp-root-row" />}
-          </Section>
-        ))}
-      </>}
-      {/* Easy Pro 的版本已经写在「关于软件」那一行里，页脚不再重复一遍。 */}
-      {!easy && <div className="dim small sp-version">Easy Pro · {BUILD_ID.slice(0, 7)}</div>}
+      ))}
+      <div className="dim small sp-version">Easy Pro · {BUILD_ID.slice(0, 7)}</div>
     </>}
   </div>
 }

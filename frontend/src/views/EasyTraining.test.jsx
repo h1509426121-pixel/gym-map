@@ -35,80 +35,99 @@ const render = () => {
 }
 const click = el => act(() => el.click())
 const text = () => container.textContent
+/** 记组面板是底部操作面板：把首页打开的那一层渲染出来，才好点里面的控件。 */
+const openPanel = () => {
+  const make = useUI.getState().openSheet.mock.calls.at(-1)[0]
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const r = createRoot(host)
+  act(() => r.render(<MemoryRouter>{make(vi.fn())}</MemoryRouter>))
+  return { host, root: r }
+}
 
 beforeEach(() => {
   useUI.setState({ startRest: vi.fn(), openSheet: vi.fn() })
   useStore.setState({ S: state({ active: live() }) })
 })
 
-it('训练首页：日期与标题、肌群、完成组数与进度条、平铺动作列表、地图与设置入口', () => {
+it('训练首页：日期、标题、地图与设置入口、今日/周计划切换、简洁的动作清单', () => {
   render()
-  // 左上角日期与训练标题
-  expect(container.querySelector('.ep-page-title').textContent).toContain('推胸')
+  // 左上角日期与可识别的页面标题
+  expect(container.querySelector('.ep-page-date').textContent).toMatch(/月.*日 · 周/)
+  expect(container.querySelector('.ep-page-title').textContent).toBe('训练')
   // 右上角器械地图与设置
   expect(container.querySelector('[aria-label="器械地图"]')).toBeTruthy()
   expect(container.querySelector('[aria-label="设置"]')).toBeTruthy()
-  // 今日训练 ↔ 每周计划 切换栏
+  // 今日 ↔ 周计划 切换栏
   const sw = container.querySelector('.ep-switch')
   expect(sw.querySelector('[data-switch="today"]').getAttribute('aria-pressed')).toBe('true')
-  expect(sw.querySelector('[data-switch="week"]').textContent).toBe('每周计划')
-  // 完成组数 / 总组数 与进度条
-  expect(container.querySelector('.ep-today-count').textContent).toContain('1')
-  expect(container.querySelector('.ep-progress').getAttribute('aria-valuenow')).toBe('1')
-  expect(container.querySelector('.ep-progress').getAttribute('aria-valuemax')).toBe('3')
-  // 平铺动作行：名称、建议次数、右侧完成组数
+  expect(sw.querySelector('[data-switch="today"]').textContent).toBe('今日')
+  expect(sw.querySelector('[data-switch="week"]').textContent).toBe('周计划')
+  // 动作行：名称、建议重量次数、右侧完成组数；首页不铺输入框
   const row = container.querySelector('.ep-today-row')
   expect(row.querySelector('.ep-today-name').textContent.length).toBeGreaterThan(0)
   expect(row.querySelector('.ep-today-suggest').textContent).toMatch(/^3 组 · /)
   expect(row.querySelector('.ep-today-sets').textContent).toBe('1/3')
+  expect(container.querySelector('.ep-set-input')).toBeNull()
+  // 有进行中的训练才出现「继续训练」
+  expect(text()).toContain('继续训练')
   act(() => root.unmount())
 })
 
-it('点开动作就能记组：勾一组后进度实时更新，不需要进入训练会话页', () => {
+it('点动作打开记组面板：勾一组、改重量都写进同一份会话，首页的组数跟着变', () => {
   render()
-  click(container.querySelector('.ep-today-main'))
-  const checks = container.querySelectorAll('.ep-set-check')
+  click(container.querySelector('.ep-today-row'))
+  const panel = openPanel()
+  const checks = panel.host.querySelectorAll('.ep-set-check')
   expect(checks).toHaveLength(3)
   expect(checks[0].getAttribute('aria-pressed')).toBe('true')
   click(checks[1])
   expect(useStore.getState().S.active.entries[0].sets[1].done).toBe(true)
-  expect(container.querySelector('.ep-progress').getAttribute('aria-valuenow')).toBe('2')
   expect(container.querySelector('.ep-today-sets').textContent).toBe('2/3')
   // 改重量：写进同一份会话
-  const inputs = container.querySelectorAll('.ep-set-input')
+  const inputs = panel.host.querySelectorAll('.ep-set-input')
   act(() => {
     const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
     setter.call(inputs[2], '65')
     inputs[2].dispatchEvent(new Event('input', { bubbles: true }))
   })
   expect(useStore.getState().S.active.entries[0].sets[1].w).toBe(65)
+  // 面板里有加组、加热身组、动作指导与完整训练页
+  expect(panel.host.textContent).toContain('加一组')
+  expect(panel.host.textContent).toContain('加热身组')
+  expect(panel.host.textContent).toContain('动作指导')
+  expect(panel.host.textContent).toContain('完整训练页')
+  act(() => panel.root.unmount())
   act(() => root.unmount())
 })
 
-it('全部完成：动作下沉变淡并出现绿色完成标记，文案说今天的训练完成啦', () => {
+it('全部完成：动作下沉变淡并出现绿色完成标记', () => {
   useStore.setState({ S: state({ active: { ...live(), entries: [{ ...live().entries[0], sets: live().entries[0].sets.map(s => ({ ...s, done: true })) }] } }) })
   render()
   expect(container.querySelector('.ep-today-list > li').hasAttribute('data-complete')).toBe(true)
   expect(container.querySelector('.ep-today-done')).toBeTruthy()
-  expect(text()).toContain('今天的训练完成啦')
   act(() => root.unmount())
 })
 
-it('休息日：说今天好好休息，不编造训练', () => {
+it('没有今日训练：只显示「今日休息」和一个「添加动作」入口', () => {
   useStore.setState({ S: state({ routines: [], active: null }) })
   render()
-  expect(text()).toContain('今天好好休息')
+  expect(text()).toContain('今日休息')
+  expect(text()).toContain('添加动作')
   expect(container.querySelector('.ep-today-list')).toBeNull()
+  expect(text()).not.toContain('继续训练')
   act(() => root.unmount())
 })
 
-it('还没有会话时点动作：直接开始今天这堂并留在本页', () => {
+it('还没有会话时点动作：直接开始今天这堂并留在本页，再打开记组面板', () => {
   const weekday = new Date(iso + 'T12:00:00').getDay()
   useStore.setState({ S: state({ active: null, week: { [weekday]: ['r1'] } }) })
   render()
   expect(useStore.getState().S.active).toBeNull()
-  click(container.querySelector('.ep-today-main'))
+  click(container.querySelector('.ep-today-row'))
   expect(useStore.getState().S.active).toBeTruthy()
-  expect(container.querySelectorAll('.ep-set-check').length).toBeGreaterThan(0)
+  const panel = openPanel()
+  expect(panel.host.querySelectorAll('.ep-set-check').length).toBeGreaterThan(0)
+  act(() => panel.root.unmount())
   act(() => root.unmount())
 })

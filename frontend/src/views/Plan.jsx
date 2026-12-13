@@ -11,6 +11,7 @@ import {
 } from '../sheets.jsx'
 import Icon from '../components/Icon.jsx'
 import EasyTrainingSwitch from '../components/EasyTrainingSwitch.jsx'
+import { startPickerSheet } from '../components/StartSheets.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import { SeasonDeco } from '../components/Seasonal.jsx'
 import { Button, Row, Section, Segmented } from '../components/ui.jsx'
@@ -165,6 +166,9 @@ export default function Plan() {
       title: t('Plan'),
       subtitle: has ? null : t('Add an exercise to a routine first. An empty plan has nothing to share.'),
       items: [
+        // Easy Pro 的训练首页只有今天这堂；想练别的计划从这里开始，动作库也从这里进。
+        { icon: 'play', label: '开始训练', onClick: () => startPickerSheet() },
+        { icon: 'list', label: '动作库', onClick: () => nav('/library') },
         { icon: 'share', label: t('Export plan file'), sub: t('A small file a friend can import into their own openGym. Routines only, none of your workouts or weigh-ins.'), disabled: !has, onClick: exportPlanFile },
         { icon: 'note', label: t('Print / Save as PDF'), disabled: !has, onClick: printWholePlan },
         { icon: 'download', label: t('Import a plan file'), onClick: () => fileRef.current?.click() },

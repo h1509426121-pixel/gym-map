@@ -51,6 +51,23 @@ export function syncStatusText(sync, docSync) {
 }
 
 /**
+ * 云同步的四句话状态：已同步 / 同步中 / 失败待重试 / 尚未连接。
+ * 界面上只给这一种明确状态（账户页首屏、设置首页那一行）；要说清楚原因时再用 syncStatusText。
+ */
+export function syncStateLabel(sync, docSync) {
+  if (docSync === 'unavailable' || !sync) return '尚未连接'
+  switch (sync.status) {
+    case 'synced': return '已同步'
+    case 'syncing':
+    case 'pending': return '同步中'
+    case 'offline':
+    case 'conflict':
+    case 'error': return '失败待重试'
+    default: return '尚未连接'
+  }
+}
+
+/**
  * @param {{store: object, rpc: Function, ownerId: string, now?: () => number, events?: object|null,
  *          timers?: object, onChange?: (s: object) => void, merge?: Function, replace?: Function,
  *          debounceMs?: number, backoffMs?: number[]}} options
