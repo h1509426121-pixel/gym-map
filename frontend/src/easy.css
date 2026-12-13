@@ -365,7 +365,7 @@
 }
 .ep-settings-root .sp-search { margin-bottom: 18px; }
 .ep-settings-root .sp-acct {
-  background: color-mix(in srgb, var(--acc) 9%, transparent);
+  background: var(--acc-soft);
 }
 .ep-settings-root .sect-t {
   font-size: 13px;

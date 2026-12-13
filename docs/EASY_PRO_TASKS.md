@@ -78,7 +78,7 @@
 
 | 事项 | 状态 | 说明 |
 |---|---|---|
-| 沿用现有版本编号体系 | 实际可用 | `frontend/package.json` 是 Easy Pro 自己的版本号（`3.16.8-dev`，接现网 3.16.7 之后），构建内联 `__APP_VERSION__`；关于页那一行实测显示「Easy Pro v3.16.8-dev · AGPL-3.0-or-later」，设置首页的版本行也写 Easy Pro。上游版本只作为技术来源保留（`UPSTREAM.md`）。**本轮**：主线的构建此前是坏的（`views/Workout.jsx` 重复导入 `useDuo`），已修复并重新验证 |
+| 沿用现有版本编号体系 | 实际可用 | `frontend/package.json` 是 Easy Pro 自己的版本号（`3.16.9-dev`，接现网 3.16.8 之后），构建内联 `__APP_VERSION__`；关于页显示「Easy Pro v3.16.9-dev · AGPL-3.0-or-later」，设置首页的版本行也写 Easy Pro。上游版本只作为技术来源保留（`UPSTREAM.md`）。**本轮**：主线的构建此前是坏的（`views/Workout.jsx` 重复导入 `useDuo`），已修复并重新验证 |
 | 保持现有软件地址与用户入口 | 事实已核对，流程未开始 | 已核对：构建是相对路径（`base: './'`，资源引用 `./assets/…`），放在 `/gym-map/` 下可用；两套底座注册的是同一个 `sw.js` 地址，新 worker 激活时会清掉旧缓存并接管页面；旧底座的 localStorage 键与统一底座不同名，旧数据会原样留在设备上，直到用「导入旧版数据」或账户登录读回。**发布流程（构建 → 提升 → 公网逐字节校验）尚未建立；在替代能力完成前不发布** |
 | 现有 APK 免重装升级 | 方案已定、**待真机** | 同包名 + 同签名 + `versionCode` 递增 + 同 origin（`server.hostname` 设为旧 host、`androidScheme: https`）+ 首次启动清旧 Service Worker；兼容安卓真机验证前不得声称可行 |
 | 切换前完成数据迁移验证、账户隔离验证、核心回归与回滚准备 | 未开始 | 依赖 §3 的云同步部署与 §4 的真实账户验收 |
