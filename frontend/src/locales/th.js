@@ -6083,4 +6083,9 @@ export default {
   "Easy Pro is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.": "Easy Pro เป็นซอฟต์แวร์เสรี: คุณสามารถแจกจ่ายซ้ำและ/หรือแก้ไขได้ภายใต้เงื่อนไขของ GNU Affero General Public License ตามที่ Free Software Foundation เผยแพร่ ไม่ว่าจะเป็นรุ่น 3 ของสัญญาอนุญาต หรือ (ตามที่คุณเลือก) รุ่นใดก็ตามที่ใหม่กว่า",
   "Licence": "สัญญาอนุญาต",
   "Source": "ซอร์ส",
+  // --- Easy Pro: 隐私与安全页（设置首页的独立页面）---
+  "隐私与安全": "ความเป็นส่วนตัวและความปลอดภัย",
+  "登录与密码": "การเข้าสู่ระบบและรหัสผ่าน",
+  "小米健康授权": "การอนุญาต Xiaomi Health",
+  "备份个人数据": "สำรองข้อมูลส่วนบุคคล",
 }

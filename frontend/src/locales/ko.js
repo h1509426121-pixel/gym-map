@@ -6072,4 +6072,9 @@ export default {
   "Easy Pro is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.": "Easy Pro은(는) 자유 소프트웨어입니다. Free Software Foundation이 공개한 GNU Affero General Public License의 조건에 따라 라이선스 버전 3 또는 (귀하의 선택에 따라) 그 이후 버전으로 재배포 및/또는 수정할 수 있습니다.",
   "Licence": "라이선스",
   "Source": "소스",
+  // --- Easy Pro: 隐私与安全页（设置首页的独立页面）---
+  "隐私与安全": "개인정보 및 보안",
+  "登录与密码": "로그인 및 비밀번호",
+  "小米健康授权": "Xiaomi Health 권한",
+  "备份个人数据": "개인 데이터 백업",
 }

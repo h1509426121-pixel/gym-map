@@ -26,6 +26,14 @@ vi.mock('../store/useStore.js', () => {
   return { useStore, DEF: { reminder: { time: '17:30' } }, hasData: () => false }
 })
 vi.mock('../lib/easy-account-singleton.js', () => ({ getEasyAccount: () => ({ status: () => mocks.easyStatus }) }))
+// Easy Pro's policy is a build-wide switch (lib/easy-policy.js). Here it is a flag this file
+// flips for the one test that needs it, so the other tests keep seeing the upstream product
+// and nothing global (unavailable modules, the upstream server switch) is changed for them.
+const policy = vi.hoisted(() => ({ on: false }))
+vi.mock('../lib/easy-policy.js', async () => {
+  const actual = await vi.importActual('../lib/easy-policy.js')
+  return { ...actual, get easyPolicyActive() { return policy.on }, applyEasyPolicy() { policy.on = true } }
+})
 vi.mock('../store/useUI.js', () => {
   const snap = () => ({ toast: mocks.toast, openSheet: render => { mocks.sheets.push(render); return { close: vi.fn() } } })
   const useUI = selector => selector ? selector(snap()) : snap()
@@ -44,6 +52,7 @@ vi.mock('../sheets.jsx', () => ({
 }))
 
 import Settings from './Settings.jsx'
+import { applyEasyPolicy } from '../lib/easy-policy.js'
 import { FLOWS } from '../lib/tour.js'
 import { bindUI } from '../components/ui.jsx'
 import { useUI } from '../store/useUI.js'
@@ -76,6 +85,7 @@ afterEach(() => {
   act(() => root.unmount())
   host.remove()
   delete navigator.vibrate
+  policy.on = false
 })
 
 const mount = (page = null, find = null, via = null) => act(() => root.render(<Settings page={page} find={find} via={via} />))
@@ -116,6 +126,28 @@ describe('the root', () => {
     expect(rowTitled('Equipment').querySelector('.lrow-v').textContent).toBe('Everything')
     // Easy Pro shows its own build, not the upstream version (knife 22).
     expect(rowTitled('About & updates').querySelector('.lrow-v').textContent).toMatch(/^Easy Pro · ([0-9a-f]{7}|rebuild)/)
+  })
+
+  it('groups the root by Easy Pro\'s own sections once its policy is on, and no longer repeats the version', () => {
+    applyEasyPolicy()
+    mount()
+    // 账户与个人资料（账户卡 + 本机档案）→ 健康设备管理 → 训练偏好 → 外观与显示 → 数据同步与备份 → 隐私与安全 → 关于软件
+    expect(titles()).toEqual(['账户', '本机档案', '小米手环与体脂秤', 'Workout', 'Timer alerts', 'Plan & schedule', 'Equipment', 'Modules', 'Look & Home', 'Units & language', 'Data & backup', '回收站与冲突记录', '导入旧版数据', '隐私与安全', 'About & updates'])
+    // A group of one row whose title says the same thing (隐私与安全) keeps no heading of its own.
+    expect([...host.querySelectorAll('.sect-t')].map(h => h.textContent)).toEqual(['健康设备管理', '训练偏好', '外观与显示', '数据同步与备份', '关于软件'])
+    // The version is on the About row; the footer line that repeated it is gone.
+    expect(host.querySelectorAll('.sp-version')).toHaveLength(0)
+    // 登录后一个账户就是一个人：本机档案不再出现。
+    mocks.easyStatus = { account: { user_id: 'u1', display_name: 'Dana' } }
+    mount()
+    expect(titles()).not.toContain('本机档案')
+    // 回收站与冲突记录 / 导入旧版数据 / 健康设备 仍然是独立页面，不是设置页。
+    act(() => rowTitled('回收站与冲突记录').click())
+    expect(mocks.navs.at(-1)).toEqual(['/recover', { state: { from: '/settings' } }])
+    // 策略生效时 Zepp 那一页不再提供：它只能通过上游服务器配对，而策略把那个服务器关掉了。
+    expect(pageVisible('zepp', { user: { id: 'u' }, offPages: ['integrations', 'zepp'] })).toBe(false)
+    // 搜「zepp」仍会命中「模块」页里手表那一行（它的说明里提到 Zepp），但不会再有 Zepp 设置页。
+    expect(searchSettings('zepp', { user: { id: 'u' }, offPages: ['integrations', 'zepp'] }).some(h => h.page === 'zepp')).toBe(false)
   })
 
   it('marks the page rows so a long preview wraps instead of losing its second half', () => {
@@ -464,7 +496,7 @@ describe('the pages', () => {
   it('each search entry is a row on its page (guest in a browser)', () => {
     const byPage = {}
     for (const e of SEARCH) if (pageVisible(PAGES[e.page].parent || e.page, guestWeb) && (!e.when || e.when(guestWeb))) (byPage[e.page] ||= []).push(e.title)
-    expect(Object.keys(byPage).sort()).toEqual(['about', 'account', 'advanced', 'alerts', 'data', 'equipment', 'integrations', 'live', 'look', 'modules', 'plan', 'themes', 'units', 'voice', 'workout'])
+    expect(Object.keys(byPage).sort()).toEqual(['about', 'account', 'advanced', 'alerts', 'data', 'equipment', 'integrations', 'live', 'look', 'modules', 'plan', 'privacy', 'themes', 'units', 'voice', 'workout'])
     for (const [page, want] of Object.entries(byPage)) {
       mount(page)
       // A row, or a button with the same words (the "Works with" chips on Integrations).

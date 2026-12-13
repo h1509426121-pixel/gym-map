@@ -4472,6 +4472,11 @@ export const PT_BR_OVERRIDES = {
   "{0} line still needs a look.": "{0} linha ainda precisa de uma olhada.",
   "{0} lines still need a look.": "{0} linhas ainda precisam de uma olhada.",
   "Save workout": "Salvar treino",
+  // --- Easy Pro: 隐私与安全页（设置首页的独立页面）---
+  "隐私与安全": "Privacidade e segurança",
+  "登录与密码": "Login e senha",
+  "小米健康授权": "Autorização do Xiaomi Health",
+  "备份个人数据": "Fazer backup dos dados pessoais",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

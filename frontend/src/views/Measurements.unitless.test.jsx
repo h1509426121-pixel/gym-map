@@ -75,7 +75,8 @@ describe('a custom measurement without a unit', () => {
     ] })
     const host = render(<MemoryRouter><Measurements /></MemoryRouter>)
     expect(host.querySelector('.big').textContent.trim()).toBe('8')
-    expect(host.textContent).toContain('-1 since previous')
+    // Easy Pro 的变化量写的是「较区间首条」（views/Measurements.jsx），不再用上游的「since previous」。
+    expect(host.textContent).toContain('-1 较区间首条')
     expect(host.querySelector('.measure-preview b').textContent.trim()).toBe('8')
   })
 })

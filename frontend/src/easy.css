@@ -267,7 +267,6 @@
    但还差一点：分段选项 28px + 上下各 6 = 40，.btn.xs 没有热区，「?」按钮宽 36。
    这里把分段选项与 .btn.xs 的热区统一成「以控件为中心、44px 高」，「?」按钮补成 44×44：
    可见尺寸不变；横向不外扩（只有「?」按钮横向补到 44），邻居之间不会互相抢点击。
-   标签（.chip）保持上游的做法不动：单独一个 42px，滚动标签条里 30px（条本身会裁掉纵向热区）。
    地图与人体图上的肌群块是设计既定（放大 / 搜索 / 列表是替代路径），也不动。 */
 .seg button::before,
 .btn.xs::before {
@@ -279,6 +278,11 @@
   top: 50%; bottom: auto; left: 50%; right: auto;
   width: var(--ep-tap); height: var(--ep-tap); transform: translate(-50%, -50%);
 }
+/* 滚动标签条里的标签：上游把纵向热区裁成 0（条本身 overflow-y:hidden，6px 的定位溢出
+   会让整条跟着手指滚走），于是这类标签只有 30px 高。这里把条里的标签直接做成 44px 高：
+   可见尺寸跟着变，热区不再依赖被裁掉的溢出，条也不会被纵向拖动。 */
+.chips .chip,
+.chips-row .chip { min-height: var(--ep-tap); }
 
 /* Safari before 16.2 has no color-mix(): a plain stand-in for every mix above, in the form the
    minifier cannot drop (the same selector and property inside an @supports-not block). */

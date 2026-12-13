@@ -74,6 +74,24 @@ export const ROOT_GROUPS = [
   { ids: ['data', 'privacy', 'about'] },
 ]
 
+// Easy Pro 自己的设置首页分类（lib/easy-policy.js 生效时使用，替代上游的四组）。
+// 产品的设置按「账户与个人资料 / 健康设备 / 训练偏好 / 外观与显示 / 数据同步与备份 / 隐私与安全 /
+// 关于软件」排；`ids` 是 PAGES 的键（按 onRoot 过滤），`routes` 是直接跳到独立页面的入口。
+// 「本机档案」「健康设备」「回收站与冲突记录」「导入旧版数据」都是独立页面，不在 PAGES 里。
+export const EASY_ROOT_GROUPS = [
+  { title: '健康设备管理', ids: ['watches'], routes: [
+    { route: '/xiaomi', label: '小米手环与体脂秤', trail: '读取已授权的体重、体成分、睡眠、心率与步数', icon: 'heart', tint: 'var(--red)' },
+  ] },
+  { title: '训练偏好', ids: ['workout', 'alerts', 'plan', 'reminders', 'equipment', 'modules'] },
+  { title: '外观与显示', ids: ['look', 'units'] },
+  { title: '数据同步与备份', ids: ['data'], routes: [
+    { route: '/recover', label: '回收站与冲突记录', trail: '恢复记录或查看不同版本', icon: 'trash', tint: 'var(--orange)' },
+    { route: '/migrate', label: '导入旧版数据', trail: '旧版备份文件，只新增不覆盖', icon: 'download', tint: 'var(--teal)' },
+  ] },
+  { title: '隐私与安全', ids: ['privacy'] },
+  { title: '关于软件', ids: ['about'] },
+]
+
 export const WATCH_PAGES = ['watch', 'wear', 'garmin', 'zepp']
 
 /** Whether a page has its own row on the root: Zepp sits inside Watches wherever Watches is. */
@@ -336,6 +354,10 @@ export const SEARCH = [
   { page: 'integrations', mod: 'health', title: 'Oura', icon: 'ring', tint: 'var(--grey)', kw: 'oura ring heart rate' },
   { page: 'integrations', mod: 'health', title: 'Withings', icon: 'scale', tint: 'var(--grey)', kw: 'withings scale weight body' },
   { page: 'integrations', mod: 'health', title: 'Renpho', icon: 'scale', tint: 'var(--grey)', kw: 'renpho scale weight body' },
+  // 隐私与安全（Easy Pro 自己的页面，views/Settings.jsx 的 privacy）：三行都要搜得到。
+  { page: 'privacy', title: '登录与密码', icon: 'key', tint: 'var(--blue)', kw: 'password login sign in account 密码 账号 登录 改密码 退出 账户' },
+  { page: 'privacy', title: '小米健康授权', icon: 'heart', tint: 'var(--red)', kw: 'xiaomi mi band scale health device authorisation authorization 设备 授权 小米 手环 体脂秤' },
+  { page: 'privacy', title: '备份个人数据', icon: 'folder', tint: 'var(--blue)', kw: 'backup export personal data 备份 导出 数据' },
   // About & updates (Easy Pro: version, licence and the exact source of this build)
   { page: 'about', title: 'Check for updates', net: true, icon: 'download', tint: 'var(--green)', kw: 'update apk android version', when: c => c.mobile && c.android && !c.easy },
   { page: 'about', title: 'Version', icon: 'info', tint: 'var(--grey)', kw: 'version about build' },

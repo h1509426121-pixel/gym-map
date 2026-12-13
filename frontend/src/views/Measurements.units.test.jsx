@@ -97,7 +97,8 @@ describe('custom measurement units in the app (#699)', () => {
     ] })
     const host = render(<MemoryRouter><Measurements /></MemoryRouter>)
     expect(host.querySelector('.big').textContent).toBe('40.5 %')
-    expect(host.textContent).toContain('+0.5 % since previous')
+    // Easy Pro 的变化量写的是「较区间首条」（views/Measurements.jsx），不再用上游的「since previous」。
+    expect(host.textContent).toContain('+0.5 % 较区间首条')
     expect(host.querySelector('.measure-preview b').textContent).toBe('40.5 %')
     expect(host.querySelector('.chart svg')).toBeTruthy()
     act(() => useStore.setState(s => ({ S: { ...s.S, unit: 'lb' } })))

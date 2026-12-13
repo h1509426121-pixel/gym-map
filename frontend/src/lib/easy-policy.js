@@ -27,6 +27,13 @@ export const EASY_OFF_ROUTES = Object.freeze(['/admin', '/trainer', '/assistants
 // What is useful there (CSV export, importing from another app) is already in 数据与备份.
 export const EASY_OFF_PAGES = Object.freeze(['integrations'])
 
+// Pages that only go away with the policy itself (applyEasyPolicy), because what they need is
+// switched off there: `zepp` pairs a watch through the upstream server (lib/watch-relay.js), and
+// `setUpstreamServer(false)` below makes that server unreachable, so the page could only ever
+// tell people to connect to a server Easy Pro does not have. Easy Pro's own device page is
+// 健康设备 (/xiaomi). Without the policy the base keeps both pages, as upstream ships them.
+export const EASY_POLICY_OFF_PAGES = Object.freeze(['zepp'])
+
 /** Whether a path is one Easy Pro does not serve. */
 export const easyRouteOff = pathname => {
   const p = String(pathname || '')

@@ -90,7 +90,7 @@ import { liveOff } from '../lib/live-activity.js'
 import ForgottenRows from '../components/ForgottenRows.jsx'
 import { POLICIES_FOR, POLICY_NAME, POLICY_DESC, profileRule } from '../lib/progression.js'
 import { STEPS, profileStep, stepOverrides, applyStepToAll, fmtStepLabel } from '../lib/weight-step.js'
-import { PAGES, ROOT_GROUPS, WATCH_PAGES, pageVisible, onRoot, searchSettings, pageTrail } from './settings-pages.js'
+import { PAGES, ROOT_GROUPS, EASY_ROOT_GROUPS, WATCH_PAGES, pageVisible, onRoot, searchSettings, pageTrail } from './settings-pages.js'
 import { platformNow } from '../lib/platform-now.js'
 import { pathBefore } from '../lib/nav.js'
 import WatchSettingsPage from './WatchSettings.jsx'
@@ -103,7 +103,7 @@ import { libraryOn } from '../lib/shared-api.js'
 import ZeppSettingsPage from './ZeppSettings.jsx'
 import ModulesPage from './Modules.jsx'
 import { isOn, presetOf } from '../lib/modules.js'
-import { easyPolicyActive, EASY_OFF_PAGES, easyRouteOff } from '../lib/easy-policy.js'
+import { easyPolicyActive, EASY_OFF_PAGES, EASY_POLICY_OFF_PAGES, easyRouteOff } from '../lib/easy-policy.js'
 import { getEasyAccount } from '../lib/easy-account-singleton.js'
 import { presetCopy } from '../lib/modules-copy.js'
 import { reportSheet } from '../components/ReportSheet.jsx'
@@ -128,6 +128,11 @@ import DisplayRows from '../components/DisplayRows.jsx'
 // Easy Pro's own about page: the licence, the exact source of this build and the notices
 // that have to travel with it (AGPL-3.0-or-later). The commit comes from vite.config.js.
 const EASY_REPO = 'https://github.com/h1509426121-pixel/gym-map'
+// 本机档案（views/EasyProfiles.jsx）：设置首页「账户与个人资料」里的入口，只在没登录账户时出现。
+const PROFILE_ROW = { route: '/profiles', label: '本机档案', trail: '同一台设备上多人轮流记录，互不混合', icon: 'person', tint: 'var(--blue)' }
+// 设置页的「这个构建不提供哪些页」：Easy Pro 自己的清单，加上只在策略生效时才关掉的那些
+// （策略没生效的构建保持上游原样）。
+const easyOffPages = () => (easyPolicyActive ? [...EASY_OFF_PAGES, ...EASY_POLICY_OFF_PAGES] : [...EASY_OFF_PAGES])
 const BUILD_ID = typeof __BUILD_COMMIT__ === 'string' ? __BUILD_COMMIT__ : 'rebuild/opengym-base'
 
 /* Settings (v1.3.11). The root is one screen: an account card, a row per page under four headings
@@ -154,7 +159,7 @@ export function SettingsRoute() {
   const modules = useStore(s => s.S.modules), checkIn = useStore(s => s.S.checkIn)
   const trainers = useStore(s => !!s.config?.trainers?.on)
   const apiTokens = useStore(s => !!s.config?.api_tokens)
-  const ctx = { user: useStore(s => s.user), mobile: MOBILE, offline: offlineBuild(), demo: DEMO, trainers, apiTokens, ios: MOBILE && platformNow() !== 'android', android: MOBILE && platformNow() !== 'ios', mod: id => isOn({ modules, checkIn }, id), offPages: EASY_OFF_PAGES }
+  const ctx = { user: useStore(s => s.user), mobile: MOBILE, offline: offlineBuild(), demo: DEMO, trainers, apiTokens, ios: MOBILE && platformNow() !== 'android', android: MOBILE && platformNow() !== 'ios', mod: id => isOn({ modules, checkIn }, id), offPages: easyOffPages() }
   if (page && (!PAGES[page] || !pageVisible(PAGES[page].parent || page, ctx) || !pageVisible(page, ctx))) return <Navigate to="/settings" replace />
   if (page === 'coach') return <Navigate to="/coach/setup" replace />
   return <Settings key={page || 'root'} page={page || null} find={loc.state?.find || null} via={loc.state?.via || null} entryKey={loc.key} />
@@ -499,7 +504,7 @@ export default function Settings({ page = null, find = null, via = null, entryKe
     mod: id => isOn(S, id),
     // Settings pages this build does not serve (Easy Pro's policy).
     easy: easyPolicyActive,
-    offPages: EASY_OFF_PAGES,
+    offPages: easyOffPages(),
   }
   const on = id => isOn(S, id)
   const mode = scheduleModeOf(S)
@@ -1201,7 +1206,8 @@ export default function Settings({ page = null, find = null, via = null, entryKe
         {/* The bar at the top that says the app is offline, kept local, or not synced (#369, #330).
             Here and not under Server & sync, which a phone kept local never shows. Switching it on
             also brings back the no-server line its × hid (#454). */}
-        {!DEMO && <Row icon="cloud" iconTint="var(--blue)" title={t('Show connection status')}
+        {/* Easy Pro 没有上游那台服务器，这条提示栏不会出现（lib/easy-policy.js 关掉它），开关也就没有东西可调。 */}
+        {!DEMO && !easyPolicyActive && <Row icon="cloud" iconTint="var(--blue)" title={t('Show connection status')}
           subtitle={t('Off: the bar at the top is hidden. A dot on Home still warns when syncing is stuck.')}>
           <Switch checked={S.connStatus !== false} onChange={v => update(s => { s.connStatus = v; if (v) s.connLocal = true })} />
         </Row>}
@@ -1450,8 +1456,12 @@ function SettingsRoot({ ctx, preview, open, user, sync, home, go, entryKey }) {
     { route: '/xiaomi', label: '健康设备', trail: '小米手环与体脂秤', icon: 'heart', tint: 'var(--red)' },
     { route: '/recover', label: '回收站与冲突记录', trail: '恢复记录或查看不同版本', icon: 'trash', tint: 'var(--orange)' },
   ]
+  // Easy Pro 按自己的分类排首页（settings-pages.js 的 EASY_ROOT_GROUPS），不沿用上游那四组。
+  // 跳独立页面的入口（健康设备 / 回收站与冲突记录 / 导入旧版数据 / 本机档案）也在这里找得到。
+  const easy = !!ctx.easy
+  const easyRoutes = easy ? [...EASY_ROOT_GROUPS.flatMap(g => g.routes || []), PROFILE_ROW] : shortcuts
   const hits = q.trim() ? searchSettings(q, ctx).filter(h => !h.route || !easyRouteOff(h.route)) : null
-  if (hits) hits.unshift(...shortcuts.filter(h => (h.label + h.trail).includes(q.trim())).map(h => ({ ...h, page: h.route, title: h.label })))
+  if (hits) hits.unshift(...easyRoutes.filter(h => (h.label + h.trail).includes(q.trim())).map(h => ({ ...h, page: h.route, title: h.label })))
   // The account card: who this is, and the one line that matters about it.
   // Easy Pro 只有一套账户（lib/easy-account.js）：这张卡通向它，而不是上游的「连接自托管服务器」页。
   // 读不到账户门面（离线启动、测试里的精简 store）就按未登录显示，不猜。
@@ -1490,28 +1500,46 @@ function SettingsRoot({ ctx, preview, open, user, sync, home, go, entryKey }) {
           {ctx.mod('motivation') && <PinnedBadges />}
           <Icon name="chevronRight" className="lrow-c" />
         </button>
+        {/* 本机档案只在没有登录账户时出现：登录后一个账户就是一个人，不再有第二个身份。 */}
+        {easy && !easyAcc && <Row icon={PROFILE_ROW.icon} iconTint={PROFILE_ROW.tint} title={PROFILE_ROW.label} subtitle={PROFILE_ROW.trail}
+          accessory="chevron" onClick={() => nav(PROFILE_ROW.route, { state: { from: '/settings' } })} />}
       </Section>
-      <Section>
-        {shortcuts.map(h => <Row key={h.route} icon={h.icon} iconTint={h.tint} title={h.label} accessory="chevron"
-          onClick={() => nav(h.route, { state: { from: '/settings' } })} />)}
-      </Section>
-      {ROOT_GROUPS.map(g => ({ ...g, ids: g.ids.filter(id => onRoot(id, ctx)) })).filter(g => g.ids.length).map(g => (
-        <Section key={g.ids[0]} title={g.title && t(g.title)}>
-          {g.ids.map(id => <Row key={id} icon={PAGES[id].icon} iconTint={PAGES[id].tint} title={t(PAGES[id].title)}
+      {easy ? EASY_ROOT_GROUPS.map(g => {
+        const ids = g.ids.filter(id => onRoot(id, ctx))
+        const routes = g.routes || []
+        if (!ids.length && !routes.length) return null
+        // 一组只有一行、而且这一行的标题和组名一样（隐私与安全、关于软件）时不再重复写一遍组名。
+        const only = ids.length + routes.length === 1 ? (ids.length ? t(PAGES[ids[0]].title) : routes[0].label) : null
+        return <Section key={g.title} title={only === g.title ? undefined : g.title}>
+          {ids.map(id => <Row key={id} icon={PAGES[id].icon} iconTint={PAGES[id].tint} title={t(PAGES[id].title)}
             value={preview[id]?.() || null} accessory="chevron" onClick={() => open(id)} className="sp-root-row" tour={'settings-' + id} />)}
-          {/* The phone app sets up its own Coach on the Coach page in Connections; in a hosted app the
-              Coach is the server's, set up by an admin on the admin dashboard. Its admins get the
-              same row, in the same place, straight to that card; nobody else has anything to set. */}
-          {g.title === 'Connections' && adminCoach && <Row icon={PAGES.coach.icon} iconTint={PAGES.coach.tint} title={t(PAGES.coach.title)}
-            value={t('Admin')} accessory="chevron" onClick={() => nav('/admin', { state: { section: 'coach' } })} className="sp-root-row" />}
-          {/* Claude, ChatGPT or Gemini on the plan people already pay for, with openGym as their
-              connector (views/Assistants.jsx). Everywhere but the offline build and the demo — and
-              nowhere in a build that does not serve that screen (Easy Pro). */}
-          {g.title === 'Connections' && !DEMO && !ctx.offline && !easyRouteOff('/assistants') && <Row icon="chat" iconTint="var(--acc)" title={t('Use your subscription')}
-            accessory="chevron" onClick={() => nav('/assistants')} className="sp-root-row" />}
+          {routes.map(h => <Row key={h.route} icon={h.icon} iconTint={h.tint} title={h.label} subtitle={h.trail} accessory="chevron"
+            onClick={() => nav(h.route, { state: { from: '/settings' } })} />)}
         </Section>
-      ))}
-      <div className="dim small sp-version">Easy Pro · {BUILD_ID.slice(0, 7)}</div>
+      }) : <>
+        <Section>
+          {shortcuts.map(h => <Row key={h.route} icon={h.icon} iconTint={h.tint} title={h.label} accessory="chevron"
+            onClick={() => nav(h.route, { state: { from: '/settings' } })} />)}
+        </Section>
+        {ROOT_GROUPS.map(g => ({ ...g, ids: g.ids.filter(id => onRoot(id, ctx)) })).filter(g => g.ids.length).map(g => (
+          <Section key={g.ids[0]} title={g.title && t(g.title)}>
+            {g.ids.map(id => <Row key={id} icon={PAGES[id].icon} iconTint={PAGES[id].tint} title={t(PAGES[id].title)}
+              value={preview[id]?.() || null} accessory="chevron" onClick={() => open(id)} className="sp-root-row" tour={'settings-' + id} />)}
+            {/* The phone app sets up its own Coach on the Coach page in Connections; in a hosted app the
+                Coach is the server's, set up by an admin on the admin dashboard. Its admins get the
+                same row, in the same place, straight to that card; nobody else has anything to set. */}
+            {g.title === 'Connections' && adminCoach && <Row icon={PAGES.coach.icon} iconTint={PAGES.coach.tint} title={t(PAGES.coach.title)}
+              value={t('Admin')} accessory="chevron" onClick={() => nav('/admin', { state: { section: 'coach' } })} className="sp-root-row" />}
+            {/* Claude, ChatGPT or Gemini on the plan people already pay for, with openGym as their
+                connector (views/Assistants.jsx). Everywhere but the offline build and the demo — and
+                nowhere in a build that does not serve that screen (Easy Pro). */}
+            {g.title === 'Connections' && !DEMO && !ctx.offline && !easyRouteOff('/assistants') && <Row icon="chat" iconTint="var(--acc)" title={t('Use your subscription')}
+              accessory="chevron" onClick={() => nav('/assistants')} className="sp-root-row" />}
+          </Section>
+        ))}
+      </>}
+      {/* Easy Pro 的版本已经写在「关于软件」那一行里，页脚不再重复一遍。 */}
+      {!easy && <div className="dim small sp-version">Easy Pro · {BUILD_ID.slice(0, 7)}</div>}
     </>}
   </div>
 }

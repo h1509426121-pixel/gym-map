@@ -279,7 +279,13 @@ export default function Measurements() {
     }
     return [{ key: 'bodyweight', label: '体重' }, ...out]
   }, [S])
-  const fallback = 'bodyweight'
+  // 默认看体重；这台设备上还没有体重记录时，看第一个有读数的指标（体脂率、围度、小米读数…），
+  // 而不是在一屏「–」前面发呆——只记体脂或围度的人打开页面要看得见自己的数字。
+  const fallback = useMemo(() => {
+    if (weightTrend(S, 0).length) return 'bodyweight'
+    const withData = available.find(f => f.key !== 'bodyweight' && latestMeasurement(S, f.key))
+    return withData?.key || available.find(f => f.key !== 'bodyweight')?.key || 'bodyweight'
+  }, [S, available])
   const [selected, setSelected] = useState(fallback)
   const key = available.some(f => f.key === selected) ? selected : fallback
   const field = available.find(f => f.key === key)
@@ -293,6 +299,9 @@ export default function Measurements() {
   const previous = all.length > 1 ? all[0] : null
   const delta = !isBp && latest && previous ? Math.round((latest.y - previous.y) * 10) / 10 : null
   const latestBp = isBp && latest ? bpOf(S.measurements.find(e => e.d === latest.d)) : null
+  // 来源：体重有自己的来源标记（手填 / 设备）；其它指标看这一天有没有设备读数（S.xiaomiReadings）。
+  const deviceDay = d => !!(S.xiaomiReadings && S.xiaomiReadings[d])
+  const latestSource = latest && !isWeight ? (deviceDay(latest.d) ? '设备' : '手填') : ''
   const recent = [...S.measurements].reverse()
 
   const remove = entry => confirmSheet({
@@ -321,7 +330,7 @@ export default function Measurements() {
         <div>
           <div className="muted small">{field ? t(field.label) : t('Body measurements')}</div>
           <div className="big" style={{ marginTop: 3 }}>{latest ? <>{latestBp ? bpText(latestBp) : fmtNum(latest.y)} <span className="muted" style={{ fontSize: 'var(--fs-callout)' }}>{unit}</span></> : '–'}</div>
-          {latest && <div className="small muted">{fmtDate(latest.d, true)}{latest.note ? ' · ' + latest.note : ''}</div>}
+          {latest && <div className="small muted">{fmtDate(latest.d, true)}{latest.note ? ' · ' + latest.note : latestSource ? ' · ' + latestSource : ''}</div>}
           {latestBp?.pulse != null && <div className="small" style={{ marginTop: 3, color: 'var(--label-2)' }}>{t('Pulse {0} bpm', latestBp.pulse)}</div>}
           {delta != null && <div className="small" style={{ marginTop: 3, color: 'var(--label-2)' }}>{delta > 0 ? '+' : ''}{withUnit(delta, unit)} 较区间首条</div>}
         </div>
@@ -365,10 +374,12 @@ export default function Measurements() {
       // Blood pressure is one reading, though two numbers (#313).
       const count = MEASUREMENT_KEYS.filter(k => k !== 'bpDia' && entry[k] != null).length + (entry.other || []).filter(o => o.value != null).length
       const bp = bpOf(entry)
-      const previewFields = enabledMeasurementFields(S).filter(f => !f.pair).map(f => ({ field: f, value: shownValue(entry, f, lengthUnitOf(S)) })).filter(x => x.value != null).slice(0, bp ? 2 : 3)
+      // Every field with a reading shows here, not only the ones switched on in 字段: 体脂率这类可选
+      // 字段即使没打开，只要记过（或设备读过）就要看得见，否则历史里只有数字没有项目。
+      const previewFields = available.filter(f => f.key !== 'bodyweight' && !f.pair).map(f => ({ field: f, value: shownValue(entry, f, lengthUnitOf(S)) })).filter(x => x.value != null).slice(0, bp ? 2 : 5)
       return <div className="card measure-history" key={entry.d}>
         <div className="row between">
-          <div><b>{fmtDate(entry.d, true)}</b><div className="small dim" style={{ marginTop: 2 }}>{t(count === 1 ? '{0} measurement' : '{0} measurements', count)}</div></div>
+          <div><b>{fmtDate(entry.d, true)}</b><div className="small dim" style={{ marginTop: 2 }}>{t(count === 1 ? '{0} measurement' : '{0} measurements', count)}{deviceDay(entry.d) ? ' · 设备' : ''}</div></div>
           <div className="row" style={{ gap: 4 }}>
             <button className="iconbtn" onClick={() => measurementLogSheet(entry.d)} aria-label={nameIn(fmtDate(entry.d, true), t('Edit'))}><Icon name="pencil" /></button>
             <button className="iconbtn" style={{ color: 'var(--red)' }} onClick={() => remove(entry)} aria-label={nameIn(fmtDate(entry.d, true), t('Delete'))}><Icon name="trash" /></button>

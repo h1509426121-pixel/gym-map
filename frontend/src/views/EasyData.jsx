@@ -158,59 +158,17 @@ export default function EasyData() {
         )}
       </section>
 
-      <section className="ep-card" aria-label="今日状态">
-        <h2 className="ep-card-title">今日状态</h2>
-        <div className="ep-tiles">
-          <div className="ep-tile">
-            <strong>{health.sleep ? hm(health.sleep.minutes) : '暂无'}</strong>
-            <span>睡眠{health.sleep ? ` · ${cnDate(health.sleep.d)}${health.sleep.source === 'device' ? ' · 设备' : ' · 手填'}` : ''}</span>
-          </div>
-          <div className="ep-tile">
-            <strong>{health.restingHr ? `${health.restingHr.bpm}` : '暂无'}</strong>
-            <span>静息心率{health.restingHr ? ` · ${cnDate(health.restingHr.d)}` : ''}</span>
-          </div>
-          <div className="ep-tile">
-            <strong>{health.weight ? `${health.weight.w} ${unit}` : '暂无'}</strong>
-            <span>体重{health.weight ? ` · ${cnDate(health.weight.d)}` : ''}</span>
-          </div>
-          <div className="ep-tile">
-            <strong>{health.bodyFat ? `${health.bodyFat.v}%` : '暂无'}</strong>
-            <span>体脂率{health.bodyFat ? ` · ${cnDate(health.bodyFat.d)}` : ''}</span>
-          </div>
-        </div>
-        <ul className="ep-list-reset">
-          <li>
-            <div className="ep-row ep-row-static">
-              <span className="ep-row-label">近 7 天训练</span>
-              <span className="ep-row-value">{health.load.sessions} 次 · {health.load.sets} 组 · {num(health.load.volume)} {unit}</span>
-            </div>
-          </li>
-          <li>
-            <div className="ep-row ep-row-static">
-              <span className="ep-row-label ep-stack">
-                恢复
-                {health.recovery.rest.length ? <span className="ep-row-sub">需要休息：{health.recovery.rest.slice(0, 3).map(r => r.name).join('、')}{health.recovery.rest.length > 3 ? '…' : ''}</span> : null}
-              </span>
-              <span className="ep-row-value">{recoveryLine}</span>
-            </div>
-          </li>
-        </ul>
-        <p className="ep-note">没有读数的就是还没有记录。设备测量存在误差，趋势仅供参考；恢复度是估算，不是生理检测。</p>
-      </section>
-
-      <EasyWeeklyReport S={S} today={today} unit={unit} />
-
       <section className="ep-card" aria-label="近 30 天">
         <h2 className="ep-card-title">近 30 天</h2>
         <div className="ep-tiles">
           <div className="ep-tile"><strong>{month.days}</strong><span>训练天数</span></div>
           <div className="ep-tile"><strong>{month.sets}</strong><span>完成组数</span></div>
-          <div className="ep-tile"><strong>{month.exercises}</strong><span>动作数</span></div>
+          <div className="ep-tile"><strong>{month.minutes ? hm(month.minutes) : '–'}</strong><span>训练时长</span></div>
           <div className="ep-tile"><strong>{month.perWeek}</strong><span>平均每周次数</span></div>
         </div>
         <p className="ep-note">
           {month.sessions
-            ? `${month.sessions} 次训练 · 容量 ${num(month.volume)} ${unit} · 本周 ${overview.weekSessions} 次`
+            ? `${month.sessions} 次训练 · ${month.exercises} 个动作 · 容量 ${num(month.volume)} ${unit} · 本周 ${overview.weekSessions} 次`
             : '近 30 天还没有训练记录。'}
           {month.lastDate && month.lastFocus.length ? ` · 最近一次 ${cnDate(month.lastDate)}：${month.lastFocus.map(f => f.name).join('、')}` : ''}
         </p>
@@ -395,6 +353,49 @@ export default function EasyData() {
           <p className="ep-note">同一个动作练过两次以上、并且最近一次比上一次更重或更多次，这里会列出进步最大的几个。</p>
         )}
         <p className="ep-note">按估算 1RM 比较，只在相同动作、相同计重方式之间比；点一行看这个动作的完整记录。</p>
+      </section>
+
+      {/* 每周训练总结：按真实记录算，和上一周期比；放在「最近进步」后面，属于同一组内容。 */}
+      <EasyWeeklyReport S={S} today={today} unit={unit} />
+
+      <section className="ep-card" aria-label="今日状态">
+        <h2 className="ep-card-title">今日状态</h2>
+        <div className="ep-tiles">
+          <div className="ep-tile">
+            <strong>{health.sleep ? hm(health.sleep.minutes) : '暂无'}</strong>
+            <span>睡眠{health.sleep ? ` · ${cnDate(health.sleep.d)}${health.sleep.source === 'device' ? ' · 设备' : ' · 手填'}` : ''}</span>
+          </div>
+          <div className="ep-tile">
+            <strong>{health.restingHr ? `${health.restingHr.bpm}` : '暂无'}</strong>
+            <span>静息心率{health.restingHr ? ` · ${cnDate(health.restingHr.d)}` : ''}</span>
+          </div>
+          <div className="ep-tile">
+            <strong>{health.weight ? `${health.weight.w} ${unit}` : '暂无'}</strong>
+            <span>体重{health.weight ? ` · ${cnDate(health.weight.d)}` : ''}</span>
+          </div>
+          <div className="ep-tile">
+            <strong>{health.bodyFat ? `${health.bodyFat.v}%` : '暂无'}</strong>
+            <span>体脂率{health.bodyFat ? ` · ${cnDate(health.bodyFat.d)}` : ''}</span>
+          </div>
+        </div>
+        <ul className="ep-list-reset">
+          <li>
+            <div className="ep-row ep-row-static">
+              <span className="ep-row-label">近 7 天训练</span>
+              <span className="ep-row-value">{health.load.sessions} 次 · {health.load.sets} 组 · {num(health.load.volume)} {unit}</span>
+            </div>
+          </li>
+          <li>
+            <div className="ep-row ep-row-static">
+              <span className="ep-row-label ep-stack">
+                恢复
+                {health.recovery.rest.length ? <span className="ep-row-sub">需要休息：{health.recovery.rest.slice(0, 3).map(r => r.name).join('、')}{health.recovery.rest.length > 3 ? '…' : ''}</span> : null}
+              </span>
+              <span className="ep-row-value">{recoveryLine}</span>
+            </div>
+          </li>
+        </ul>
+        <p className="ep-note">没有读数的就是还没有记录。设备测量存在误差，趋势仅供参考；恢复度是估算，不是生理检测。</p>
       </section>
 
       <section className="ep-card" aria-label="身体数据">

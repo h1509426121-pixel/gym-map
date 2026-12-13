@@ -24,6 +24,7 @@
      待发箱 / 单独计时 / 轮换 / 上次代记、服务端没部署时如实说「保存在本机」、结束训练自动退出、无控制台错误。
      截图 `docs/rebuild-evidence/easy-account-partner-directions-390.png`、`easy-duo-bar-offset-390.png`（另一条线的截图是 `easy-{entry,duo-bar,duo-bar-recorded}-390.png`）。
      验收脚本在系统临时目录（`gen4-duo.mjs`），没有入库。
+   - 仍然不算「真实账户验收」：账号请求是本地拦截的假数据。两个真实账户之间的代记与授权仍待所有者验证。
 2. **我自己的组记完时也触发轮换与计时**（已接上）
    - 调用点：`frontend/src/views/Workout.jsx` 里「这一组是新进度」之后（`useDuo.getState().noteMySet({ restSec })`）。
    - 约束：只有双人会话开启时才有作用；个人训练不受影响（`noteMySet` 内部先看会话）。
@@ -31,6 +32,7 @@
 3. **搭子相关界面的多语言**
    - `frontend/src/views/EasyAccount.jsx`（搭子卡片）与 `frontend/src/components/EasyDuoBar.jsx` 目前是中文硬编码；
      要进 26 个语言包时走 `scripts/check-locales` 的同一套键。
+   - 本轮已经照这套做法把隐私与安全页的四个键补进全部 26 个语言包（可作样板）。
 4. **主人一侧并入后的呈现**
    - 现在别人代记的记录会并成一次名为「双人训练」的训练（`mergePartnerRecords`），每组带 `pid`（记录 id）与 `by`（代记人）。
    - 待产品确认：主人自己同一天也练了同名动作时，是保留两条独立训练，还是合并成一条（当前是两条，互不覆盖）。
@@ -44,20 +46,22 @@
    - 另一条线同一份代码的全量运行是 0 失败，所以它跟机器状态 / 时序有关，不是断言失败。
    - 做法：在这个用例里等挂起的资源加载完再结束（`await act(...)`），或把它的控制台输出在收尾前清掉；改完用
      `npx vitest run src/App.workout-tabbar.test.jsx` 单跑确认退出码为 0。
-7. **同步途中会话失效后的网络失败（待核实，2026-12-13 只读复核 `e872e7e`）**
-   - 现状：`easy-account.js` 的 `recoverSession()` 在 `client.restore()` 抛错（网络失败也是抛错）时按「恢复不了」处理，
-     立刻把账户副本存好并回到本机模式；而启动恢复（`restoreAccount`）遇网络失败会等 30 秒或联网时重试。两条路不一致。
-   - 影响判断：数据不丢（账户副本先存好），但会话过期后恰好断网会被直接退回本机模式，需要重新登录。
-   - 做法：确认这是不是有意的取舍；若不是，让 `recoverSession` 在网络失败时也走重试而不是回本机。不要在没有真实复现前改这段。
-8. **底座 `66e55c2` 带来的 10 个失败用例**（2026-12-13 全量单测实测；变基前是 0 失败，全部来自另一条线刚合入的两个提交，本刀没有动这些文件）
+7. **同步途中会话失效后的网络失败（已核对，2026-12-13 第二轮逐行复核 `easy-account.js`）**
+   - 现状：`recoverSession()` 在 `client.restore()` 抛网络类错误（`NETWORK` / status 0 / 429 / 5xx）时 `stopSync()` 并
+     `scheduleRestoreRetry(recoverSession)`，**不会**立刻回本机；只有恢复出的账户不匹配、一分钟内反复失效或持久化失败才
+     `backToLocal()`。启动恢复 `restoreAccount()` 走同一条重试路。两条路一致，这一项关掉。
+8. **底座 `66e55c2` 带来的失败用例**（2026-12-13 全量单测实测；全部来自上一轮的两个提交）
+   - **设置搜索缺了隐私页的三行**（`src/views/settings-pages.test.jsx` 6 个）：**本轮已修**——三行进了搜索索引，
+     四个语言键补进全部 26 个语言包，该文件 50/50 通过。
    - **身体数据页把数值渲染成了 `–`**（`src/views/Measurements.units.test.jsx` 1 个、`Measurements.unitless.test.jsx` 1 个）：
-     期望 `40.5 %` / `8`，实际是 `–`。`66e55c2` 改了 `Measurements.jsx` 与 `lib/weigh-ins.js`。这是用户能直接看到的问题，优先处理：
-     先在真实页面上确认自定义测量值是否真的显示不出来，再决定是修 `Measurements.jsx` 还是更新用例。
-   - **设置搜索缺了隐私页的三行**（`src/views/settings-pages.test.jsx` 6 个）：`privacy: 登录与密码`、`privacy: 小米健康授权`、`privacy: 备份个人数据`
-     不在搜索索引里。`66e55c2` 改了 `views/settings-pages.js` 与 `views/Settings.jsx`。
-   - **更新检测的两个补丁版本用例**（`src/lib/update.test.js` 2 个）：`frontend/package.json` 的版本号改成了 `3.16.8-dev`，
-     用例用 `__APP_VERSION__.split('+')[0].split('.').map(Number)` 取补丁位，`Number('8-dev')` 是 NaN，补丁版本比较因此失真。
-     做法：版本号保留 `-dev` 的话，让 `compareSemver` 与用例都按 semver 规则先去掉预发布后缀再比数字。
+     期望 `40.5 %` / `8`，实际是 `–`。**本轮已修**——默认指标改成体重后，`available` 的第一项是合成的 `bodyweight`，
+     原来的 `field` 取到了它，`measurementSeries` 于是读不到任何值；现在按 key 精确取字段，自定义测量值恢复显示。
+   - **更新检测的两个补丁版本用例**（`src/lib/update.test.js` 2 个）：**本轮已修**——`compareSemver` 原来只去掉构建元数据（`+…`），
+     预发布后缀（`-dev`）会把补丁位读成 NaN（当作 0）；现在两边都先去掉预发布后缀再比数字，版本号可以继续带 `-dev`。
+     用例里两处「按运行版本取数字」和「标签原样回显」的期望同步改成按标签自身的数字算，56/56 通过。
+9. **设置首页的回归用例要跟着改**（本轮新增）
+   - `views/settings-pages.test.jsx` 里新增了「Easy Pro 设置首页」用例；Easy Pro 的根分类在 `views/settings-pages.js`
+     的 `EASY_ROOT_GROUPS`，改分类时连同这条用例一起改。
 
 ## 不要做的事
 

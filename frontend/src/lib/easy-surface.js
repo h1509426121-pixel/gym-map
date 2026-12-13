@@ -6,7 +6,7 @@
 //   · 没有可比对象不下结论：只练过一次的动作不算「进步」，回落不进「最近进步」。
 //   · 设备读数与手填分开记来源，页面按来源如实标注；估算值（1RM、恢复度）页面写明是估算。
 
-import { setsDone, workoutVolume, workoutDay } from './history.js'
+import { setsDone, workoutVolume, workoutDay, workoutDuration } from './history.js'
 import { e1rmSeries } from './onerm.js'
 import { loadOfWorkouts } from './muscles.js'
 import { EASY_MUSCLES, EASY_BY_ID, SLUG_TO_EASY, EASY_STATES, easyFatigue } from './easy-muscles.js'
@@ -66,10 +66,11 @@ export function recentSummary(S, { days = 30, today = todayISO() } = {}) {
   const from = daysAgo(today, days - 1)
   const inWindow = workoutsOf(S).filter(w => inRange(workoutDay(w), from, today))
   const exIds = new Set()
-  let sets = 0, volume = 0
+  let sets = 0, volume = 0, minutes = 0
   for (const w of inWindow) {
     sets += setsDone(w)
     volume += workoutVolume(w)
+    minutes += Math.max(0, Math.round(workoutDuration(w) / 60000))
     for (const e of w.entries) if (e?.id) exIds.add(e.id)
   }
   const newest = newestPastOf(S, today)
@@ -80,6 +81,8 @@ export function recentSummary(S, { days = 30, today = todayISO() } = {}) {
     sets,
     exercises: exIds.size,
     volume: Math.round(volume),
+    // 训练时长：只算有起止时间的训练（补记的没有时间就不算），与年度活动的口径一致。
+    minutes,
     perWeek: round1(inWindow.length / (days / 7)),
     lastDate: newest ? workoutDay(newest) : null,
     lastName: newest?.name ?? null,

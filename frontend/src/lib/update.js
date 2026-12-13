@@ -32,8 +32,10 @@ export const RELEASES_PAGE = `https://github.com/${REPO}/releases/latest`
  * carries it.
  */
 export function compareSemver(a, b) {
-  const pa = a.replace(/^v/, '').split('+')[0].split('.').map(Number)
-  const pb = b.replace(/^v/, '').split('+')[0].split('.').map(Number)
+  // 构建元数据（+…）与预发布后缀（-dev、-beta…）都不参与数字比较：3.16.8-dev 按 3.16.8 比，
+  // 否则补丁位会读成 NaN（当作 0），一个同号的正式版会被当成更新、同号的开发版反而不会。
+  const pa = a.replace(/^v/, '').split('+')[0].split('-')[0].split('.').map(Number)
+  const pb = b.replace(/^v/, '').split('+')[0].split('-')[0].split('.').map(Number)
   for (let i = 0; i < 3; i++) {
     const diff = (pa[i] || 0) - (pb[i] || 0)
     if (diff > 0) return 1
