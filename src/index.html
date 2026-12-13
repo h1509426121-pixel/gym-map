@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f2f7">
-  <meta name="easy-pro-version" content="3.14.28">
+  <meta name="easy-pro-version" content="3.14.29">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./gym-icon-192.svg">
   <link rel="apple-touch-icon" href="./gym-icon-192.svg">
@@ -215,7 +215,7 @@ window.EasyInteraction=(()=>{
         <div class="map-search">
           <form class="search" id="search-form" role="search" autocomplete="off">
             @@icon:search:action:search-icon@@
-            <input id="search" type="search" placeholder="搜索器械" aria-label="搜索器械、部位或编号" aria-controls="search-results" enterkeyhint="search">
+            <input id="search" type="search" placeholder="搜器械、动作或部位" aria-label="搜索器械、动作或训练部位" aria-controls="search-results" enterkeyhint="search">
           </form>
           <button id="map-filter-toggle" class="journal-quiet ep-icon-button" type="button" aria-label="按部位查找或浏览全部器械" aria-controls="category-filters" aria-expanded="false">@@icon:list-filter:action@@</button>
           <div id="category-filters" class="category-filters" aria-label="按部位查找" hidden><button id="map-zoom-start" type="button">放大地图</button></div>
@@ -309,6 +309,7 @@ window.EasyInteraction=(()=>{
       <section class="easy-recovery-detail" id="easy-recovery-detail" aria-live="polite" hidden>
         <h3 id="easy-recovery-detail-name">选择肌群</h3>
         <p id="easy-recovery-detail-status"></p>
+        <p id="easy-recovery-detail-advice" class="easy-recovery-advice"></p>
         <p id="easy-recovery-detail-meta"></p>
         <div class="easy-recovery-calibration">
           <button class="journal-quiet" id="easy-recovery-sore" type="button" disabled>仍有明显酸痛</button>
@@ -353,7 +354,7 @@ window.EasyInteraction=(()=>{
       </div>
       <p id="easy-login-status" class="easy-login-status" role="status" aria-live="polite"></p>
       <button type="button" class="easy-login-local" id="easy-login-local">在本机使用</button>
-      <p class="easy-login-note">本机模式的数据只保存在这台设备。</p>
+      <p class="easy-login-note">不登录时，数据只保存在这台设备。</p>
     </div>
   </dialog>
   <dialog id="easy-settings-dialog" class="journal-picker easy-app-settings" aria-labelledby="easy-settings-title">
@@ -393,7 +394,7 @@ window.EasyInteraction=(()=>{
             <span class="ep-row-icon">@@icon:smartphone:action@@</span><span class="ep-row-label">设备与健康</span><span class="ep-row-value" id="easy-settings-device-home"></span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span>
           </button>
           <button type="button" class="ep-row" data-settings-open="sync">
-            <span class="ep-row-icon">@@icon:arrow-left-right:action@@</span><span class="ep-row-label">数据与同步</span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span>
+            <span class="ep-row-icon">@@icon:arrow-left-right:action@@</span><span class="ep-row-label">数据管理</span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span>
           </button>
           <button type="button" class="ep-row" data-settings-open="backup">
             <span class="ep-row-icon">@@icon:download:action@@</span><span class="ep-row-label">备份与恢复</span><span class="ep-row-chevron">@@icon:chevron-right:detail@@</span>
@@ -430,7 +431,7 @@ window.EasyInteraction=(()=>{
 
     <div class="ep-settings-page" id="easy-settings-page-account" data-settings-page="account" hidden>
       <div id="easy-settings-account-host"></div>
-      <p class="ep-group-note" id="easy-account-note">当前使用本机模式：训练与健康数据只保存在这台设备。正式账户能力通过真实验证后才开放。</p>
+      <p class="ep-group-note" id="easy-account-note">当前仅保存在这台设备。登录账户后，可以在多台设备查看和恢复训练记录。</p>
     </div>
 
     <div class="ep-settings-page" id="easy-settings-people" data-settings-page="people" hidden>
@@ -452,6 +453,13 @@ window.EasyInteraction=(()=>{
           <div class="ep-row ep-row-select"><label class="ep-row-label" for="easy-venue-select">使用中</label><select id="easy-venue-select"></select></div>
         </div>
         <p id="easy-venue-feedback" class="ep-group-note" role="status"></p>
+      </section>
+      <section class="ep-group">
+        <h3 class="ep-group-label">地图维护</h3>
+        <div class="ep-list">
+          <div class="easy-pref-row"><label for="easy-map-maintenance">地图维护视图</label><input id="easy-map-maintenance" type="checkbox" role="switch" aria-label="显示内部编号与待核状态"></div>
+        </div>
+        <p class="ep-group-note">开启后地图显示内部编号、待核名称和用途待核分类，用于核对场馆数据；平时不需要打开。</p>
       </section>
       <section class="ep-group">
         <h3 class="ep-group-label">添加场馆</h3>
@@ -489,14 +497,15 @@ window.EasyInteraction=(()=>{
       </section>
       <section class="ep-group">
         <h3 class="ep-group-label">授权说明</h3>
-        <p class="ep-group-note">只读取当前训练人已获授权的设备记录，只读展示，不改写云端原始数据。</p>
+        <p class="ep-group-note">需要先在小米运动健康中完成授权；授权后这里只读展示已同步的设备记录，不改写云端原始数据。未授权时不会显示任何设备数据。</p>
       </section>
     </div>
 
     <div class="ep-settings-page" id="easy-settings-page-sync" data-settings-page="sync" hidden>
       <section class="ep-group">
-        <h3 class="ep-group-label">同步</h3>
+        <h3 class="ep-group-label">云端同步</h3>
         <div id="easy-settings-sync-host" class="ep-list ep-list-stack"></div>
+        <p class="ep-group-note">登录账户后记录会自动同步，这台设备也会保留最近的本机快照。换手机时先确认这里显示已同步，再在新设备登录。</p>
       </section>
       <section class="ep-group">
         <h3 class="ep-group-label">同步冲突</h3>
@@ -548,7 +557,7 @@ window.EasyInteraction=(()=>{
     <div class="ep-settings-page" id="easy-settings-page-privacy" data-settings-page="privacy" hidden>
       <section class="ep-group">
         <h3 class="ep-group-label">数据保存位置</h3>
-        <p class="ep-group-note">本机模式下，训练、体测、健康与草稿只保存在这台设备的浏览器存储中，导出备份是唯一可带离设备的方式。登录账户后，已同步的记录才会保存在该账户的云端；草稿与本机偏好不上传。账户功能默认关闭，未登录时不会上传任何记录。</p>
+        <p class="ep-group-note">未登录时，训练、体测、健康与草稿只保存在这台设备，导出备份是唯一可带离设备的方式。登录账户后，已同步的记录才会保存在该账户的云端；草稿与本机偏好不上传。账户功能默认关闭，未登录时不会上传任何记录。</p>
       </section>
       <section class="ep-group">
         <h3 class="ep-group-label">账户数据隔离</h3>

@@ -423,6 +423,7 @@
     saveCustomDay,
     resetCustomPlan,
     canonicalMove = id=>id,
+    readProgress = ()=>null,
     onApplyToday,
   }) {
     element.innerHTML = `
@@ -433,6 +434,7 @@
             <div>
               <p class="journal-history-meta" id="plan-day-meta"></p>
               <h2 id="plan-day-title" tabindex="-1"></h2>
+              <p class="journal-history-meta" id="plan-day-progress" hidden></p>
             </div>
             <div class="journal-actions">
               <button class="journal-quiet" type="button" id="plan-edit-day" aria-label="编辑每周计划">编辑</button>
@@ -609,6 +611,12 @@
         btn.setAttribute('aria-label',dayNames[w]+'，'+subText+(w===todayDow?'，今天':''));
         btn.append(node('span','plan-week-char',dayNames[w]));
         btn.append(node('small', 'plan-week-sub', subText));
+        // A day that already holds records says so, so the week is a record of
+        // what happened and not only of what was planned.
+        const dayProgress = profile ? readProgress(profile.id, weekDates[w]) : null;
+        const trained = Boolean(dayProgress && (dayProgress.setCount || dayProgress.sportNames?.length));
+        btn.dataset.trained = String(trained);
+        if (trained) btn.setAttribute('aria-label', btn.getAttribute('aria-label') + '，已训练');
         strip.append(btn);
       }
 
@@ -617,6 +625,23 @@
       const isToday = selectedWeekday === todayDow;
       get('plan-day-meta').textContent = [isToday?'':GymPlans.shortDate(activeDate),active.historyBasis||''].filter(Boolean).join(' · ');get('plan-day-meta').hidden=!get('plan-day-meta').textContent;
       get('plan-day-title').textContent = displayTitle(active.title);
+      // Completion is stated from the records, never inferred from the plan.
+      const progressLine = get('plan-day-progress');
+      if (progressLine) {
+        const dayProgress = profile ? readProgress(profile.id, activeDate) : null;
+        const recorded = Boolean(dayProgress && (dayProgress.setCount || dayProgress.sportNames?.length));
+        let text = '';
+        if (recorded) {
+          const status = planStatus(active, dayProgress, canonicalMove);
+          const plannedTotal = active.isFreeDay ? 0 : status.moves.reduce((n, x) => n + (x.target ?? 0), 0);
+          const done = status.moves.reduce((n, x) => n + Math.min(x.done, x.target ?? x.done), 0);
+          if (plannedTotal > 0) text = status.complete ? `已完成 · 实际 ${dayProgress.setCount} 组` : `已完成 ${done} / ${plannedTotal} 组`;
+          else text = `已记录 ${dayProgress.setCount} 组`;
+          if (dayProgress.sportNames?.length) text += ` · 其它运动 ${dayProgress.sportNames.length} 项`;
+        }
+        progressLine.textContent = text;
+        progressLine.hidden = !text;
+      }
       const dayNote = active.isFreeDay ? '' : (active.note ?? '');
       get('plan-day-note').textContent = dayNote;
       get('plan-day-note').closest('details').hidden = !dayNote;

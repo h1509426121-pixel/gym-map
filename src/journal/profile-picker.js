@@ -6,13 +6,18 @@
 
     function ensureSelectedProfile() {
       const profiles = activeProfiles();
-      // One account is one person: an active account always shows its own verified
-      // profile. Falling back to profiles[0] would select the empty placeholder
-      // created at sign-up and hide the records the account actually holds.
-      const accountProfile = accountActive() ? window.EasyAccountAccess?.current?.()?.profileId : null;
-      if (accountProfile && profiles.some(profile => profile.id === accountProfile)) {
-        if (profileId === accountProfile) return false;
-        profileId = accountProfile;
+      // One account is one person: an active account always shows the person that
+      // actually holds its records. Falling back to profiles[0] would select the
+      // empty placeholder created at sign-up and hide the account's own history.
+      if (accountActive()) {
+        const owned = accountOwnedIds();
+        // A profile that already holds this account's records always wins, even when
+        // its profile row has not arrived yet: the records must stay visible.
+        const withHistory = owned.find(id => profileHasHistory(data, id));
+        const present = owned.find(id => profiles.some(profile => profile.id === id));
+        const next = withHistory ?? present ?? '';
+        if (profileId === next) return false;
+        profileId = next;
         return true;
       }
       const selected = person();
@@ -105,6 +110,35 @@
       get('cancel-profile-rename').hidden = !(show||id);get('cancel-profile-rename').textContent='取消';
     }
 
+    // One selector for every entry point: search, body part, recent use and the
+    // equipment a movement belongs to all live in this single list.
+    let pickerPart = '';
+    const PICKER_PARTS = ['胸', '背', '肩', '腿', '臀', '腹', '臂'];
+    const partOf = item => window.GymCatalog?.movements?.[item.name]?.[0] ?? '';
+    function renderPickerParts(list) {
+      if (pickerPoint) return;
+      const available = new Set([...data.movements, ...presets, ...items.filter(item => !item.isStation)].map(partOf).filter(Boolean));
+      const offered = PICKER_PARTS.filter(part => available.has(part));
+      if (offered.length < 2) return;
+      const box = node('div', 'journal-picker-parts');
+      box.setAttribute('role', 'group');
+      box.setAttribute('aria-label', '按训练部位筛选');
+      for (const part of ['', ...offered]) {
+        const button = node('button', 'journal-quiet', part || '全部');
+        button.type = 'button';
+        button.dataset.pickerPart = part;
+        button.setAttribute('aria-pressed', String(part === pickerPart));
+        box.append(button);
+      }
+      list.append(box);
+    }
+    controls['picker-list'].addEventListener('click', event => {
+      const button = event.target.closest('button[data-picker-part]');
+      if (!button) return;
+      pickerPart = button.dataset.pickerPart;
+      renderPicker();
+    });
+
     function renderPicker() {
       const query = controls['movement-search'].value.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
       const recentSets = personEntries().slice().reverse().sort((first, second) => second.day.localeCompare(first.day));
@@ -115,6 +149,7 @@
       const seenNames = new Set();
       const list = controls['picker-list'];
       list.replaceChildren();
+      renderPickerParts(list);
       const equipmentMoves = items.filter(item => !item.isStation);
       const legacyStations = items.filter(item => item.isStation && !aliases.has(item.id) && performed.has(item.id));
       const groups = pickerPoint
@@ -132,6 +167,7 @@
           const canonicalId = aliases.get(item.id) ?? item.id;
           const nameKey = item.name.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
           if (seenIds.has(canonicalId) || (nameKey && seenNames.has(nameKey))) continue;
+          if (pickerPart && partOf(item) !== pickerPart) continue;
           const searchable = `${item.name}${item.code ?? ''}`.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
           if (!searchable.includes(query)) continue;
           seenIds.add(canonicalId);
@@ -146,20 +182,24 @@
           choice.type = 'button';
           choice.dataset.movementId = item.id;
           if (!pickerPoint) {
-            const code = venueId()?null:item.code ?? planPointFor(item.id)?.code;
+            // Internal equipment numbering stays out of the ordinary list.
+            let maintenance = false;
+            try { maintenance = localStorage.getItem('easy-pro-map-maintenance') === '1'; } catch {}
+            const code = maintenance ? (item.code ?? planPointFor(item.id)?.code) : null;
             if (code) choice.append(node('small', null, code));
           }
           section.append(choice);
         }
         list.append(section);
       }
-      if (!list.children.length) list.append(node('p', 'journal-empty', '没找到匹配的动作'));
+      if (!list.children.length) list.append(node('p', 'journal-empty', pickerPart ? '这个部位没有匹配的动作，换个部位或取消筛选。' : '没找到匹配的动作'));
     }
 
     function openPicker() {
       if(savingSet||savingSport||pendingCount)return;
       get('picker-heading').textContent = pickerPoint ? `${pickerPoint.name} · 选择动作` : '选择动作';
       controls['movement-search'].value = '';
+      pickerPart = '';
       renderPicker();
       controls.picker.showModal();
     }

@@ -162,6 +162,9 @@
 .journal-history-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 11px; }
 #journal-history-movement { grid-column: 1 / -1; }
 #journal-empty-log { padding: 18px 13px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--ep-action-radius); }
+#journal-empty-log { display: grid; gap: 10px; justify-items: start; }
+#journal-empty-log p { margin: 0; }
+#journal-empty-log[hidden] { display: none; }
 .journal-picker {
   width: min(100% - 24px, 33rem);
   max-width: calc(100% - 24px);
@@ -177,6 +180,8 @@
 .journal-picker[open] { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 8px; }
 .journal-picker::backdrop { background: #131a2c60; }
 .journal-picker-list { overflow: auto; min-height: 0; scrollbar-width: thin; }
+.journal-picker-parts { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 8px 8px; }
+.journal-picker-parts[hidden] { display: none; }
 .journal-picker-group + .journal-picker-group { margin-top: 10px; }
 .journal-picker-group h3{ padding: 6px 8px; color: var(--muted); }
 .journal-picker-choice {
@@ -414,6 +419,8 @@
 .plan-week-tab{min-height:58px;min-width:0;height:auto;padding:6px 2px;border:0;border-radius:var(--ep-control-radius);background:transparent;display:grid;grid-template-rows:auto 1fr;justify-items:center;align-content:start;align-items:start;gap:3px;color:var(--ink);line-height:var(--ep-leading-role-compact)}
 .plan-week-tab[data-today="true"] .plan-week-char{text-decoration:underline;text-underline-offset:3px;color:var(--accent-link);font-weight:var(--ep-weight-role-section)}
 .plan-week-tab[aria-selected="true"]{background:var(--accent-soft);color:var(--accent-link)}
+.plan-week-tab[data-trained="true"]{position:relative}
+.plan-week-tab[data-trained="true"]::after{content:"";position:absolute;top:4px;right:5px;width:6px;height:6px;border-radius:50%;background:var(--accent-primary)}
 
 .plan-week-sub{;color:var(--muted);max-width:100%;overflow-wrap:anywhere;white-space:normal;text-align:center}
 .plan-week-tab[aria-selected="true"] .plan-week-sub{color:var(--accent-link)}

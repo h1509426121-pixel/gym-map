@@ -114,10 +114,12 @@
     return { ...record, code, category, searchTerms };
   }
 
-  function labelSvg(group, record) {
+  function labelSvg(group, record, options = {}) {
     const { code, displayCode, name, nameStatus } = record;
+    // Internal numbering and unverified markers stay out of the ordinary label; only a
+    // maintenance view shows them.
     const status = nameStatus === '待核' ? '，名称待核' : '';
-    const label = `${code} ${name}${status}`;
+    const label = options.internal ? `${code} ${name}${status}` : name;
     group.setAttribute('aria-label', label);
     for (const child of group.children) {
       if (child.localName === 'title') {

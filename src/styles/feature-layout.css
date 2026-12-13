@@ -126,6 +126,9 @@ html,body,.app,.header{background:var(--bg-canvas)}
 .app>.view-switch button[aria-pressed=true]{border:0;background:var(--control-selected);color:var(--accent-link);box-shadow:var(--ep-shadow-nav)}
 
 .journal-primary,.primary-button{border:0;border-radius:var(--ep-action-radius);box-shadow:none}
+/* Today's single primary action sits above the plan banner and spans the row. */
+.journal-today-cta{display:block;width:100%;min-height:var(--ep-primary-tap);margin:0 0 8px}
+.journal-today-cta[hidden]{display:none}
 .journal-quiet{border:0;border-radius:var(--ep-control-radius);background:var(--bg-surface-2);color:var(--accent-link);min-width:var(--ep-tap,44px)}
 .journal-quiet:hover,.journal-plusminus button:hover{background:var(--accent-soft)}
 .journal-log-actions .journal-quiet{border:0;color:var(--accent-link)}

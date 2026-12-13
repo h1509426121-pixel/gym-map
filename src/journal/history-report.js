@@ -28,11 +28,36 @@
       const key=JSON.stringify([profileId,localDate(),venueId(),venueList().map(v=>[v.id,v.name])]);if(overviewSnapshot===data&&overviewKey===key)return;overviewSnapshot=data;overviewKey=key;
       const box=get('data-overview');box.replaceChildren();const end=localDate(),start=GymPlans.currentWeekDates(end,localDate)[1],all=personSets().filter(s=>s.day<=end),allSports=personSports().filter(s=>s.day<=end),sets=all.filter(s=>s.day>=start),sports=allSports.filter(s=>s.day>=start),days=(a,b)=>new Set([...a,...b].map(x=>x.day)).size;
       for(const [label,value,detail] of [['本周训练',days(sets,sports)+' 天',sets.length+' 组'],['累计训练',days(all,allSports)+' 天',all.length+' 组']]){const b=node('div','easy-week-stat');b.append(node('span','journal-history-meta',label),node('strong',null,value),node('small','journal-history-meta',detail));box.append(b);}
+      const empty=get('data-empty');
+      if(empty){
+        const nothing=!all.length&&!allSports.length;
+        empty.hidden=!nothing;
+        if(nothing)empty.textContent=person()?'今天还没有训练记录。记完第一组，这里会显示本周与累计训练。':'还没有训练人，先在训练页添加训练人。';
+      }
+      // One daily line for the things that are otherwise spread over four pages.
+      const summary=get('health-summary');
+      if(summary){
+        const today=end,dayValues=data._manualHealth?.[manualHealthId(profileId,'day',today)]?.payload?.value?.values??{};
+        const todaySets=all.filter(s=>s.day===today).length,todaySports=allSports.filter(s=>s.day===today).length;
+        const latestBody=[...data.bodyStats].filter(b=>b.profileId===profileId&&b.day<=end&&Number.isFinite(b.weight)).sort((a,b)=>b.day.localeCompare(a.day))[0];
+        const rows=[
+          ['训练',todaySets?todaySets+' 组':'未记录',todaySports?'其它运动 '+todaySports+' 项':''],
+          ['体重',latestBody?latestBody.weight+' kg':'未记录',latestBody?dateLabel(latestBody.day):'记录体重后显示变化'],
+          ['饮水',Number.isFinite(dayValues.water)?dayValues.water+' ml':'未记录',''],
+          ['睡眠',Number.isFinite(dayValues.sleep)?dayValues.sleep+' 小时':'未记录',''],
+        ];
+        summary.replaceChildren(node('h3',null,'今日健康摘要'));
+        for(const [label,value,detail] of rows){
+          const line=node('div','ep-data-progress');
+          line.append(node('span',null,label),node('strong',null,[value,detail].filter(Boolean).join(' · ')));
+          summary.append(line);
+        }
+      }
       const [yy,mm,dd]=end.split('-').map(Number),recentStart=localDate(new Date(yy,mm-1,dd-29)),growth=GymRecordCore.growthSummary(all,{start:recentStart,end,canonical:canonicalExercise,isTimed:timedSet});
       // Recent progress is its own section between the overview and the body data.
       const progress=get('data-progress');progress.replaceChildren();progress.append(node('h3',null,'近期进步 · 近30天'));
       if(growth.length){for(const row of growth.slice(0,3)){const line=node('div','ep-data-progress');line.append(node('span',null,movementName(row.set)),node('strong',null,(row.type==='assistance'?'−':'+')+Math.abs(Number((row.to-row.from).toFixed(2)))+row.unit));progress.append(line);}}
-      else progress.append(node('p','journal-history-meta','近 30 天还没有可比较的进步记录。'));
+      else progress.append(node('p','journal-history-meta',days(all,allSports)<3?'完成 3 次训练后，这里会出现进步趋势。':'近 30 天还没有可比较的进步记录。'));
       measurements.syncOverview();
     }
     function renderWeekReport(){

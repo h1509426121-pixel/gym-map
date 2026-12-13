@@ -59,6 +59,9 @@
   const equipmentById = new Map(equipment.map(item => [item.id, item]));
   const movesFor = new Map(equipment.map(item => [item.id, training.moves(item)]));
   const categories = ['胸', '背', '肩', '腿', '臀', '腹', '臂', '综合', '自由', '收纳', '待核'];
+  // Internal numbering and unverified markers are maintenance data. They are hidden
+  // until the venue maintainer turns the maintenance view on in settings.
+  const maintenanceOn = () => { try { return localStorage.getItem('easy-pro-map-maintenance') === '1'; } catch { return false; } };
   const categoryFilters = byId('category-filters');
   const mapPanel = byId('map-panel');
   let active=false;
@@ -308,9 +311,9 @@
       selection.append(svgElement('rect', { ...bounds, rx: 4, class: 'selection-outline' }));
     }
     byId('details-id').textContent = item.code;
-    byId('details-id').hidden = sameNameCount(item)<2;
+    byId('details-id').hidden = !maintenanceOn() && sameNameCount(item)<2;
     byId('details-title').textContent = GymCatalog.displayName(item);
-    byId('details-name-status').hidden = item.nameStatus !== '待核';
+    byId('details-name-status').hidden = !(maintenanceOn() && item.nameStatus === '待核');
     const storage = item.category === '收纳';
     let { visible, other } = categoryMovesFor(item);
     const all=movesFor.get(item.id),compatible=switchReturn?all.filter(move=>relation(item,move.id)!=='unrelated'):[];
@@ -453,7 +456,7 @@
     name.className = 'result-name';
     name.textContent = GymCatalog.displayName(item);
     button.append(name);
-    if(sameNameCount(item)>1)button.append(number);
+    if(sameNameCount(item)>1||maintenanceOn())button.append(number);
     if(switchReturn){const kind=relation(item);if(kind==='alternative'||kind==='current'){const hint=document.createElement('small');hint.textContent=kind==='current'?'当前':'备选';button.append(hint);}}
     if (activeCategory && item.category !== activeCategory) {
       const related = document.createElement('small');
@@ -607,25 +610,41 @@
       const d=type==='smith'?`M${x+w*.24} ${y+h*.15} V${y+h*.85} M${x+w*.76} ${y+h*.15} V${y+h*.85} M${x+w*.12} ${mid} H${x+w*.88} M${x+w*.15} ${mid-4} v8 M${x+w*.85} ${mid-4} v8`:type==='bar-rack'?`M${c} ${y+h*.15} V${y+h*.85} M${x+w*.25} ${y+h*.23} H${x+w*.75} M${x+w*.25} ${y+h*.77} H${x+w*.75}`:[.2,.4,.6,.8].map(t=>`M${x+w*.23} ${y+h*t} H${x+w*.77}`).join(' ');
       group.append(svgElement('path',{d,'data-map-symbol':'true',fill:'none','stroke-linecap':'round','stroke-linejoin':'round','vector-effect':'non-scaling-stroke','aria-hidden':'true'}));
     }
-    GymCatalog.labelSvg(group, item);
+    GymCatalog.labelSvg(group, item, { internal: maintenanceOn() });
   }
   GymCatalog.labelFloor(floorPlan);
+  function relabelEquipment(){
+    for(const item of equipment){const group=byId(item.id);if(group)GymCatalog.labelSvg(group,item,{internal:maintenanceOn()});}
+  }
   const camera = createCamera();
   camera.reset();
   syncVisualStates();
 
-  for (const category of categories) {
-    if (!equipment.some(item => matchesCategory(item, category))) continue;
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.dataset.category = category;
-    button.textContent = category;
-    button.setAttribute('aria-pressed', 'false');
-    categoryFilters.append(button);
+  // The zoom control is authored in HTML and owns its listener below. Filter
+  // re-renders must keep that same node instead of replacing it with a fresh one.
+  const zoomStart=byId('map-zoom-start');
+  function renderCategoryFilters(){
+    categoryFilters.replaceChildren(zoomStart);
+    for (const category of categories) {
+      // An unverified category is maintenance data, not a training filter.
+      if (category === '待核' && !maintenanceOn()) continue;
+      if (!equipment.some(item => matchesCategory(item, category))) continue;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.category = category;
+      button.textContent = category;
+      button.setAttribute('aria-pressed', String(category === activeCategory));
+      categoryFilters.append(button);
+    }
+    const allFilter=document.createElement('button');
+    allFilter.type='button';allFilter.dataset.category='';allFilter.textContent='全部';allFilter.setAttribute('aria-pressed',String(!activeCategory));categoryFilters.append(allFilter);
   }
-
-  const allFilter=document.createElement('button');
-  allFilter.type='button';allFilter.dataset.category='';allFilter.textContent='全部';allFilter.setAttribute('aria-pressed','true');categoryFilters.append(allFilter);
+  renderCategoryFilters();
+  window.addEventListener('easy-map-maintenance',()=>{
+    relabelEquipment();
+    renderCategoryFilters();
+    if(activeCategory&&![...categoryFilters.children].some(button=>button.dataset.category===activeCategory))chooseCategory('');
+  });
   const filterToggle=byId('map-filter-toggle');
   function setFilters(open){categoryFilters.hidden=!open;filterToggle.setAttribute('aria-expanded',String(open));}
   filterToggle.addEventListener('click',()=>{if(!categoryFilters.hidden){setFilters(false);return;}hideSearchResults();search.blur();setFilters(true);});

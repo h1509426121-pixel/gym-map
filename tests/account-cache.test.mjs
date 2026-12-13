@@ -235,3 +235,84 @@ test('an unreadable cache can be rebuilt without discarding the damaged material
   assert.ok(result.preserved);
   assert.deepEqual((await cache.inspect()).items,[]);
 });
+
+// ---- Reading an account that is larger than one page -------------------------
+const rows=(count,from=1)=>Array.from({length:count},(_,i)=>({kind:'set',item_id:'set-'+(from+i),deleted:false,payload:{id:'set-'+(from+i),weight:20+i},seq:from+i}));
+test('an account larger than one page is read completely',async()=>{
+  const f=fixture();const all=rows(170);
+  const transport=async(owner,method,args)=>{
+    assert.equal(method,'easy_v2_pull');
+    const page=all.filter(r=>r.seq>args.p_since).slice(0,args.p_limit);
+    // The deployed contract reports the highest sequence of the delivered page.
+    return {owner_id:owner,server_seq:page.length?page[page.length-1].seq:args.p_since,has_more:all.some(r=>r.seq>args.p_since&&!page.includes(r)),items:page};
+  };
+  const cache=createAccountCache({...f,owner:a,transport});
+  const result=await cache.pull();
+  assert.equal(result.items.length,170);
+  assert.equal(result.cursor,170);
+  assert.equal(result.rejected,0);
+  assert.equal(result.undelivered,0);
+});
+test('a server that reports a global sequence still delivers every row',async()=>{
+  const f=fixture();const all=rows(170);const max=170;
+  const transport=async(owner,method,args)=>{
+    const page=all.filter(r=>r.seq>args.p_since).slice(0,args.p_limit);
+    return {owner_id:owner,server_seq:max,has_more:page.length===args.p_limit,items:page};
+  };
+  const cache=createAccountCache({...f,owner:a,transport});
+  const result=await cache.pull();
+  assert.equal(result.items.length,170);
+  assert.equal(result.cursor,170);
+  // The cursor never moves past a row this device did not receive.
+  assert.equal((await cache.read()).cursor,170);
+});
+test('one unreadable row cannot hide the page it arrived on',async()=>{
+  const f=fixture();
+  const good=rows(3);
+  const bad={kind:'set',item_id:'set-bad',deleted:false,payload:{id:'set-bad',owner_id:a},seq:4};
+  const transport=async(owner)=>({owner_id:owner,server_seq:4,has_more:false,items:[...good,bad]});
+  const cache=createAccountCache({...f,owner:a,transport});
+  const result=await cache.pull();
+  assert.equal(result.items.length,3);
+  assert.equal(result.rejected,1);
+  assert.equal(result.cursor,4);
+  const state=JSON.parse(f.storage.getItem('easy-pro-account-v2:'+a));
+  assert.equal(state.rejected.length,1);
+  assert.equal(state.rejected[0].reason,'INVALID_PAYLOAD');
+  assert.equal(state.rejected[0].row.item_id,'set-bad');
+});
+test('a delivered page is persisted before the next request',async()=>{
+  const f=fixture();let calls=0;
+  const transport=async(owner,method,args)=>{
+    if(++calls===1)return {owner_id:owner,server_seq:100,has_more:true,items:rows(100)};
+    throw Object.assign(new Error('offline'),{code:'SYNC_FAILED'});
+  };
+  const cache=createAccountCache({...f,owner:a,transport});
+  await assert.rejects(cache.pull(),/offline/);
+  const state=JSON.parse(f.storage.getItem('easy-pro-account-v2:'+a));
+  assert.equal(Object.keys(state.rows).length,100);
+  assert.equal(state.cursor,100);
+});
+test('a cache that consumed rows but holds none re-reads the account',async()=>{
+  const f=fixture();
+  f.storage.setItem('easy-pro-account-v2:'+a,JSON.stringify({schema:1,owner_id:a,cursor:170,rows:{},pending:{}}));
+  const seen=[];const all=rows(170);
+  const transport=async(owner,method,args)=>{
+    seen.push(args.p_since);
+    const page=all.filter(r=>r.seq>args.p_since).slice(0,args.p_limit);
+    return {owner_id:owner,server_seq:page.length?page[page.length-1].seq:args.p_since,has_more:all.some(r=>r.seq>args.p_since&&!page.includes(r)),items:page};
+  };
+  const cache=createAccountCache({...f,owner:a,transport});
+  const result=await cache.pull();
+  assert.equal(seen[0],0);
+  assert.equal(result.items.length,170);
+});
+test('a server that withholds rows without paging never advances the cursor',async()=>{
+  const f=fixture();
+  const transport=async(owner)=>({owner_id:owner,server_seq:50,has_more:false,items:rows(10)});
+  const cache=createAccountCache({...f,owner:a,transport});
+  const result=await cache.pull();
+  assert.equal(result.items.length,10);
+  assert.equal(result.cursor,10);
+  assert.equal(result.undelivered,40);
+});

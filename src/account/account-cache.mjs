@@ -4,6 +4,13 @@
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const kinds=new Set(['profile','movement','set','activity','backup','health','measurement']);
 const prefix='easy-pro-account-v2:';
+// One page is requested explicitly. A server that ignores the limit must still be
+// readable: the response is bounded by a hard ceiling instead of being rejected.
+const PULL_LIMIT=100;
+const MAX_PULL_ITEMS=1000;
+// Rows this device could not read are preserved verbatim for review. They are
+// never applied and never silently dropped.
+const REJECTED_LIMIT=50;
 const clone=value=>JSON.parse(JSON.stringify(value));
 const fail=code=>Object.assign(new Error(code),{code});
 const integer=n=>Number.isSafeInteger(n)&&n>=0;
@@ -13,7 +20,15 @@ function validateItem(item){
   if(!item||!kinds.has(item.kind)||typeof item.item_id!=='string'||!item.item_id.length||item.item_id.length>250||typeof item.deleted!=='boolean')throw fail('INVALID_ITEM');
   if(!item.deleted&&(!item.payload||typeof item.payload!=='object'||Array.isArray(item.payload)||Object.hasOwn(item.payload,'owner_id')||Object.hasOwn(item.payload,'user_id')))throw fail('INVALID_PAYLOAD');
 }
-function empty(owner){return {schema:1,owner_id:owner,cursor:0,rows:{},pending:{},conflicts:{},recycle:{}};}
+function empty(owner){return {schema:1,owner_id:owner,cursor:0,rows:{},pending:{},conflicts:{},recycle:{},rejected:[],undelivered:0};}
+// A row the client cannot read is kept with its reason. The page it arrived on is
+// still applied, so one unreadable record can never hide an entire account.
+function rememberRejected(s,row,reason){
+  const list=Array.isArray(s.rejected)?s.rejected:[];
+  let body;try{body=clone(row);}catch{body=null;}
+  list.push({reason:String(reason),at:Date.now(),row:body});
+  s.rejected=list.slice(-REJECTED_LIMIT);
+}
 // Conflict records are persisted inside the same owner-scoped cache. They are
 // never inferred from DOM state and never keyed by a mutable natural key alone:
 // the key is the exact [kind,item_id] pair that identifies the pending operation.
@@ -128,6 +143,11 @@ function readState(storage,key,owner){
     if(!s.conflicts||Array.isArray(s.conflicts)||typeof s.conflicts!=='object')throw fail('CACHE_UNREADABLE');
     for(const [k,record] of Object.entries(s.conflicts))if(k!==record?.key||!validConflict(record,owner))throw fail('CACHE_UNREADABLE');
   }
+  if(s.rejected!==undefined){
+    if(!Array.isArray(s.rejected)||s.rejected.length>REJECTED_LIMIT)throw fail('CACHE_UNREADABLE');
+    for(const entry of s.rejected)if(!entry||typeof entry!=='object'||Array.isArray(entry)||typeof entry.reason!=='string'||!integer(entry.at))throw fail('CACHE_UNREADABLE');
+  }
+  if(s.undelivered!==undefined&&!integer(s.undelivered))throw fail('CACHE_UNREADABLE');
   return s;
 }
 // Pin the exact access token to the RPC. A changing SDK session must never
@@ -189,7 +209,10 @@ export function createAccountCache({owner,storage,transport,locks=globalThis.nav
   function snapshot(s){
     const rows={...s.rows};
     for(const [k,op] of Object.entries(s.pending))rows[k]={...op,seq:s.rows[k]?.seq??0};
-    return {owner_id:owner,cursor:s.cursor,pending:Object.keys(s.pending).length,items:clone(Object.values(rows).filter(x=>!x.deleted))};
+    return {owner_id:owner,cursor:s.cursor,pending:Object.keys(s.pending).length,
+      rejected:Array.isArray(s.rejected)?s.rejected.length:0,
+      undelivered:integer(s.undelivered)?s.undelivered:0,
+      items:clone(Object.values(rows).filter(x=>!x.deleted))};
   }
   // One pass over the pending operations whose expected revision no longer
   // matches the confirmed row. `auto` enables the provably lossless cases:
@@ -245,7 +268,8 @@ export function createAccountCache({owner,storage,transport,locks=globalThis.nav
     // Read-only view of the confirmed rows and the exact pending operations.
     // Used by the business layer to merge server state without inventing a
     // second queue: the cache stays the only owner of expected_seq.
-    read:()=>locked(()=>{const s=load();return {cursor:s.cursor,rows:clone(s.rows),pending:clone(s.pending)};}),
+    read:()=>locked(()=>{const s=load();return {cursor:s.cursor,rows:clone(s.rows),pending:clone(s.pending),
+      rejected:Array.isArray(s.rejected)?s.rejected.length:0,undelivered:integer(s.undelivered)?s.undelivered:0};}),
     pendingKeys:()=>locked(()=>Object.keys(load().pending).map(key=>{const [kind,item_id]=JSON.parse(key);return `${kind}:${item_id}`;})),
     acknowledgements:()=>locked(()=>Object.fromEntries(Object.entries(load().acknowledged??{}).map(([key,ack])=>{
       const [kind,itemId]=JSON.parse(key);
@@ -391,30 +415,54 @@ export function createAccountCache({owner,storage,transport,locks=globalThis.nav
       if(basePayload!==null&&basePayload!==undefined)s.pending[k].base_payload=basePayload;
       save(s);return snapshot(s);
     }),
+    // Reading is never allowed to leave the device with less than the server
+    // delivered. Every validated page is persisted before the next request, a row
+    // this client cannot read is preserved for review instead of discarding the
+    // whole page, and the cursor only ever advances to a row that actually arrived.
     pull:()=>locked(async()=>{
-      let s=load(),pages=0,reset=false;
+      let s=load(),pages=0,reset=false,rebuilt=false,stale=false;
       while(true){
+        // A cache that claims to have consumed rows while holding none can only
+        // answer with an empty page forever. Re-read this account once from zero;
+        // every row is idempotent, so nothing can be duplicated by doing so.
+        if(!rebuilt&&s.cursor>0&&!Object.keys(s.rows).length){rebuilt=true;s.cursor=0;save(s);}
         let r;
-        try{r=await transport(owner,'easy_v2_pull',{p_since:s.cursor,p_limit:100});}
+        try{r=await transport(owner,'easy_v2_pull',{p_since:s.cursor,p_limit:PULL_LIMIT});}
         catch(error){
           if(error?.code==='CURSOR_RESET_REQUIRED'&&!reset){reset=true;s.cursor=0;save(s);continue;}
           throw error;
         }
         check();
-        if(r?.owner_id!==owner||!integer(r.server_seq)||r.server_seq<s.cursor||typeof r.has_more!=='boolean'||!Array.isArray(r.items)||r.items.length>100)throw fail('INVALID_PULL');
+        if(r?.owner_id!==owner||!integer(r.server_seq)||typeof r.has_more!=='boolean'||!Array.isArray(r.items)||r.items.length>MAX_PULL_ITEMS)throw fail('INVALID_PULL');
+        // A sequence that moved backwards means the server no longer holds rows this
+        // device was told about. One restart from zero is safe; a second is a fault.
+        if(r.server_seq<s.cursor){
+          if(stale)throw fail('INVALID_PULL');
+          stale=true;s.cursor=0;save(s);continue;
+        }
+        const before=s.cursor;
         let last=s.cursor;
         for(const row of r.items){
-          validateItem(row);
-          if(!integer(row.seq)||row.seq<=last)throw fail('INVALID_PULL');
-          last=row.seq;const k=keyOf(row.kind,row.item_id);
+          if(!integer(row?.seq)||row.seq<=last){
+            // Keep what this page already delivered, then refuse the rest of it.
+            save(s);throw fail('INVALID_PULL');
+          }
+          last=row.seq;
+          try{validateItem(row);}catch(error){rememberRejected(s,row,error?.code??'INVALID_ITEM');continue;}
+          const k=keyOf(row.kind,row.item_id);
           if(row.deleted&&s.rows[k]&&!s.rows[k].deleted)(s.recycle??={})[k]=clone(s.rows[k].payload);
           s.rows[k]=clone(row);
           // Keep the user's uncommitted overlay and its ORIGINAL revision.
           // A conflicting edit is never silently rebased onto the new server row.
         }
-        if(last!==r.server_seq||(r.has_more&&last===s.cursor))throw fail('INVALID_PULL');
-        s.cursor=r.server_seq;save(s);
+        // The cursor never moves past a row this device did not receive: a server
+        // that reports a higher sequence without delivering it must not be able to
+        // make this device skip an unseen record.
+        if(last>before)s.cursor=last;
+        s.undelivered=r.server_seq>last?r.server_seq-last:0;
+        save(s);
         if(!r.has_more)return snapshot(s);
+        if(s.cursor===before)throw fail('PULL_STALLED');
         if(++pages>=50)throw fail('PULL_PAGE_LIMIT');
       }
     }),

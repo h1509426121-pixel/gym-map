@@ -151,7 +151,30 @@
       renderPlanBanner();
       renderDaySports();
       controls['empty-log'].hidden = writable;
-      controls['empty-log'].textContent = storageReadable?'请先添加训练人。':'本机数据读取失败，已暂停记录，请检查备份与诊断。';
+      const emptyText=get('empty-text'),emptyAdd=get('empty-add');
+      if(!storageReadable){emptyText.textContent='本机数据读取失败，已暂停记录，请检查备份与诊断。';emptyAdd.hidden=true;}
+      else if(accountActive()){emptyText.textContent=profileId?'这个账户下还没有可显示的训练人档案，请稍后重试同步。':'正在读取账户数据…';emptyAdd.hidden=true;}
+      else if(viewingArchived){emptyText.textContent='这个训练人已归档，恢复后才能继续记录。';emptyAdd.hidden=true;}
+      else{emptyText.textContent='先添加训练人，之后就可以开始训练并保存记录。';emptyAdd.hidden=false;}
+      // One primary action for today: start the plan, start freely, or look at what
+      // was already recorded. Nothing is guessed while a movement is being recorded.
+      const cta=get('today-cta');
+      if(cta){
+        let label='',action='';
+        if(writable&&!item&&!backfill){
+          const day=executionPlan(profileId,journalDate);
+          const planned=day.isFreeDay?[]:(day.moves||[]);
+          const status=GymPlans.planStatus(day,progressFor(profileId,journalDate),canonicalExercise);
+          const pending=status.moves.find(x=>x.target==null||x.done<(x.target??0));
+          const recorded=todaySets().length+todaySports().length>0;
+          if(planned.length&&pending){label='开始今日训练';action='start';}
+          else if(recorded){label='查看今日记录';action='history';}
+          else{label='开始自由训练';action='free';}
+        }
+        cta.hidden=!label;
+        if(label&&cta.textContent!==label)cta.textContent=label;
+        cta.dataset.action=action;
+      }
       controls.entry.hidden = !item || !writable;
       controls['set-form'].hidden = !item || !writable;
       updateDock();

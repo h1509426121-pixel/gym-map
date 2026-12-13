@@ -458,6 +458,7 @@
           </div>
         </div>
         <section id="journal-plan-banner" class="journal-plan-banner" aria-label="当天训练计划" hidden></section>
+        <button class="journal-primary journal-today-cta" id="journal-today-cta" type="button" hidden></button>
         <div class="ep-extra-action"><button class="journal-quiet ep-text-action" id="journal-open-picker" type="button" aria-haspopup="dialog">@@icon:plus:detail@@添加动作</button></div>
         <section id="journal-sport-entry" class="journal-card journal-sport-entry" aria-labelledby="journal-sport-heading" hidden>
           <div class="journal-card-head">
@@ -574,10 +575,27 @@
           </form>
           <section id="journal-completed" class="journal-completed" aria-label="这个动作已完成的组" hidden></section>
         </section>
-        <p id="journal-empty-log" class="journal-empty">选择动作后开始记录。</p>
+        <div id="journal-empty-log" class="journal-empty">
+          <p id="journal-empty-text">选择动作后开始记录。</p>
+          <button type="button" class="journal-primary" id="journal-empty-add" hidden>添加训练人</button>
+        </div>
       </section>
       <section id="journal-data-panel" class="journal-data" aria-label="数据" hidden>
+        <section id="journal-data-sync" class="ep-data-sync" aria-label="数据同步状态">
+          <p id="journal-data-sync-text" class="ep-status-line" role="status" aria-live="polite"></p>
+          <div class="journal-sync-actions">
+            <button type="button" class="journal-quiet" id="journal-data-sync-retry" hidden>重试</button>
+            <button type="button" class="journal-quiet" id="journal-data-sync-detail" hidden>查看详情</button>
+          </div>
+        </section>
+        <section id="journal-data-confirm" class="ep-data-confirm" aria-label="账户数据核对" hidden>
+          <h3 class="ep-data-confirm-title">核对一下你的云端数据</h3>
+          <dl id="journal-data-confirm-rows" class="ep-data-confirm-rows"></dl>
+          <div class="journal-sync-actions"><button type="button" class="journal-quiet" id="journal-data-confirm-ok">知道了</button></div>
+        </section>
         <div id="journal-data-overview" class="easy-week-grid" aria-label="训练概览"></div>
+        <p id="journal-data-empty" class="ep-status-line" hidden></p>
+        <section id="journal-health-summary" class="ep-data-section" aria-label="今日健康摘要"></section>
         <section id="journal-data-progress" class="ep-data-section" aria-label="近期进步"></section>
         <section class="ep-data-section" id="ep-body-summary"><div class="ep-body-summary-head"><button type="button" class="ep-data-heading" id="ep-body-open">身体数据<span class="ep-row-chevron">@@icon:chevron-right:detail@@</span></button><button type="button" class="journal-quiet" id="ep-body-record" aria-label="记录身体数据" aria-haspopup="dialog" hidden>@@icon:plus:detail@@ 记录</button></div><div id="ep-body-metrics" class="ep-data-metrics"></div><canvas id="ep-body-trend" role="img" aria-label="近期体重趋势" hidden></canvas><p id="ep-body-trend-note" class="journal-history-meta" hidden></p><p id="ep-body-source" class="journal-history-meta"></p><div id="ep-body-health-metrics" class="ep-data-metrics" hidden></div></section>
         <dialog id="measure-quick" class="ep-choice-dialog measure-quick" aria-labelledby="measure-quick-title">
@@ -779,7 +797,19 @@
     compact.addEventListener('change', placeRecordActions);
     controls['save-set'].addEventListener('pointerdown',e=>{if(document.activeElement?.matches('input,textarea')&&personDock.classList.contains('keyboard-active'))e.preventDefault();});
 
-    const activeProfiles = (source = data) => source.profiles.filter(profile => profile.id !== self.id && !profile.archived);
+    // The ids this verified account may own: its preserved legacy alias and its own
+    // account id. The server accepts no other profileId for this account.
+    const accountOwnedIds = () => {
+      if (!accountActive()) return [];
+      const access = window.EasyAccountAccess?.current?.();
+      return [access?.profileId, access?.owner].filter(id => typeof id === 'string' && id);
+    };
+    // In account mode the account's own person is always selectable: an archived
+    // flag must never hide the records the account actually holds.
+    const activeProfiles = (source = data) => {
+      const owned = accountOwnedIds();
+      return source.profiles.filter(profile => profile.id !== self.id && (!profile.archived || owned.includes(profile.id)));
+    };
     const person = () => data.profiles.find(profile => profile.id === profileId);
     const canRecord = () => Boolean(storageReadable&&person() && !viewingArchived && activeProfiles().some(profile => profile.id === profileId));
     const updateDock = () => { dock.hidden = pane !== 'log' || controls.entry.hidden; };
@@ -959,6 +989,7 @@
       saveCustomDay,
       resetCustomPlan,
       canonicalMove: id=>aliases.get(id)??id,
+      readProgress:(id,date)=>progressFor(id,date),
       onApplyToday({actorId,today,sourceDate,day}) {
         if(isSaving()||!canRecord()||profileId!==actorId||today!==localDate()||!GymRecordCore.validDate(sourceDate)||!day||!Array.isArray(day.moves))return;
         if(!writeConvenience(dailyPlanKey(actorId,today),{sourceDate,day:JSON.parse(JSON.stringify(day))})){
@@ -1250,6 +1281,7 @@
       if (pane === 'measurements') measurements.render();
       measurements.syncOverview();
       if (pane === 'health') health.render();
+      renderDataSyncState();
       element.dispatchEvent(new CustomEvent('journal-context'));
     }
 
@@ -1646,6 +1678,24 @@
     get('pick-map').addEventListener('click', () => {
       if (!canRecord() || journalDate > localDate()) return;
       element.dispatchEvent(new CustomEvent('pick-equipment', { detail: { day: journalDate===localDate()?'':journalDate } }));
+    });
+    get('empty-add')?.addEventListener('click', () => { if (accountActive()) return; get('manage-profiles').click(); get('add-profile').click(); });
+    get('today-cta')?.addEventListener('click', () => {
+      const action = get('today-cta').dataset.action;
+      if (action === 'history') { openHistoryDay(localDate()); return; }
+      if (!canRecord()) return;
+      if (action === 'start') {
+        const day = executionPlan(profileId, journalDate);
+        const status = GymPlans.planStatus(day, progressFor(profileId, journalDate), canonicalExercise);
+        const pending = status.moves.find(x => x.target == null || x.done < (x.target ?? 0));
+        const id = pending ? canonicalExercise(pending.move.id) : '';
+        if (pending && movement(id)) {
+          const point = planPointFor(pending.move.id, pending.move.pointId, journalDate, { fallbackFirst: true });
+          chooseMovement(id, point?.id);
+          return;
+        }
+      }
+      openPicker();
     });
     get('open-history').addEventListener('click',()=>openPane('history'));
     // Nutrition keeps a plain entry on the data page; the bottom bar stays at three entries.
@@ -2177,7 +2227,7 @@
       return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
     }
 
-    function updateSyncUi() {
+    function updateSyncStatus() {
       const pendingCount = queueCount();
       const status = controls['sync-status'];
       const detail = get('sync-detail');
@@ -2193,8 +2243,8 @@
       if (accountLocked()) {
         message = '登录后同步个人记录';
       } else if (localPhase()) {
-        message = '本机模式 · 记录只保存在这台设备';
-        badgeState('本机模式','local');
+        message = '仅保存在这台设备';
+        badgeState('仅本机','local');
       } else if (navigator.onLine===false) {
         message = pendingCount ? `离线使用中 · ${pendingCount} 项待同步` : '离线使用中';
       } else if (syncState === 'error') {
@@ -2215,6 +2265,57 @@
       else if(syncState==='synced'&&!pendingCount)badgeState('已同步','synced');
       else badgeState(pendingCount?'待同步 '+pendingCount:'同步未确认','pending');
     }
+
+    // What the server mirror holds for this account right now. It is refreshed on
+    // every merge so the data page can tell "there is no record" from "the records
+    // have not arrived yet".
+    let cloudSummary={sets:0,profiles:[],rejected:0,undelivered:0,at:0};
+    const dataConfirmKey='easy-pro-data-confirmed-v1';
+    const lastTrainingDay=()=>{let day='';for(const set of personSets())if(set.day>day)day=set.day;return day;};
+    function renderDataSyncState(){
+      const box=get('data-sync'),text=get('data-sync-text'),retry=get('data-sync-retry'),detail=get('data-sync-detail');
+      if(!box||!text)return;
+      const pending=queueCount();
+      let state='synced',message='',canRetry=false,canDetail=false;
+      if(accountLocked()){state='pending';message='正在切换账户…';}
+      else if(localPhase()){state='local';message='仅保存在这台设备 · 登录账户后可在多台设备查看';}
+      else if(syncState==='error'){state='error';message='同步失败：'+syncErrors.join('；');canRetry=true;canDetail=true;}
+      else if(syncState==='syncing'){state='syncing';message='正在同步…';}
+      else if(pending>0){state='pending';message=`有 ${pending} 项记录待上传`;canRetry=true;}
+      else if(accountActive()&&cloudSummary.undelivered>0){state='error';message=`云端还有 ${cloudSummary.undelivered} 条记录没有送达`;canRetry=true;canDetail=true;}
+      else if(accountActive()&&cloudSummary.rejected>0){state='error';message=`有 ${cloudSummary.rejected} 条云端记录格式异常，未能读取`;canDetail=true;}
+      else if(accountActive()&&cloudSummary.sets>0&&!person()){state='error';message='云端有记录，但当前没有选中训练人';canDetail=true;}
+      else if(accountActive()&&cloudSummary.sets>0&&!personSets().length){state='error';message='云端有记录，但当前训练人下没有显示';canRetry=true;canDetail=true;}
+      else if(syncState==='synced'){message=syncTimeLabel?`云端数据已同步 · ${syncTimeLabel}`:'云端数据已同步';}
+      else{state='pending';message='正在连接云端…';}
+      box.dataset.state=state;
+      if(text.textContent!==message)text.textContent=message;
+      if(retry)retry.hidden=!canRetry;
+      if(detail)detail.hidden=!canDetail;
+      renderDataConfirmation();
+    }
+    // After the first successful sync of an account the person sees what the cloud
+    // actually holds, so nobody has to guess from an empty page.
+    function renderDataConfirmation(){
+      const card=get('data-confirm'),rows=get('data-confirm-rows');
+      if(!card||!rows)return;
+      const access=window.EasyAccountAccess?.current?.();
+      let confirmed=true;
+      try{confirmed=localStorage.getItem(scoped(dataConfirmKey))==='1';}catch{}
+      const show=accountActive()&&Boolean(access?.owner)&&cloudSummary.at>0&&!confirmed;
+      card.hidden=!show;
+      if(!show)return;
+      const entries=[
+        ['账户',[access?.name,access?.role==='owner'?'所有者':access?.role?'成员':''].filter(Boolean).join(' · ')||'已登录'],
+        ['训练人',person()?.name??'未选中'],
+        ['云端训练组',String(cloudSummary.sets)],
+        ['本机训练组',String(personSets().length)],
+        ['最后训练日期',lastTrainingDay()||'暂无'],
+        ['同步完成时间',syncTimeLabel||'刚刚'],
+      ];
+      rows.replaceChildren(...entries.flatMap(([label,value])=>[node('dt',null,label),node('dd',null,value)]));
+    }
+    function updateSyncUi(){ updateSyncStatus(); renderDataSyncState(); }
 
     function applyItemsToData(target, remoteItems, skipKeys) {
       const maps = {
@@ -2437,6 +2538,9 @@
       const state = await cache.read();
       const pending = new Set(Object.keys(state.pending).map(key => { const [kind, itemId] = JSON.parse(key); return itemKey(kind, itemId); }));
       const rows = Object.values(state.rows);
+      cloudSummary={sets:rows.filter(row=>row.kind==='set'&&!row.deleted).length,
+        profiles:[...new Set(rows.filter(row=>row.kind==='profile'&&!row.deleted).map(row=>row.item_id))],
+        rejected:state.rejected??0,undelivered:state.undelivered??0,at:Date.now()};
       let changed = false, bodyChanged = false;
       await withStorageLock(cache,() => {
         const next = readData(aliases), queue = readSyncQueue(next);
@@ -2447,10 +2551,11 @@
         localStorage.setItem(scoped(syncConfig.seqKey), String(state.cursor));
       });
       requireCurrentCache(cache);
-      if (changed) {
-        // The account profile may arrive with the first pull; adopt it without
-        // overriding a deliberate in-session choice for the same owner.
-        try { const saved = localStorage.getItem(scoped(profileKey)); if (saved && saved !== profileId && data.profiles.some(p => p.id === saved)) profileId = saved; } catch {}
+      // The account's own profile can arrive with the first pull, and its records
+      // can arrive before its profile row. Resolve the person again after every
+      // merge so an empty placeholder is never left selected.
+      const reselected = ensureSelectedProfile();
+      if (changed || reselected) {
         mirrorMeasurements(data, bodyChanged);
         render();
       }
@@ -2488,7 +2593,15 @@
         await runAccountSync(cache,started);
       }
     }
-    async function runAccountSync(cache,started) {
+    // Reading and writing are independent. A device that cannot upload must still
+    // see the account's own records, and a device that cannot read must still try
+    // to upload what the person already saved here. Both failures are reported.
+    async function pullAccountState(cache,started){
+      await cache.pull();
+      if (window.EasyAccountScope?.stale(started)) throw new JournalError('账户已切换，本次同步已取消。');
+      await mergeAccountState(cache);
+    }
+    async function pushAccountOutbox(cache){
       for (let round = 0; round < 4; round++) {
         await clearAcknowledgedOutbox(cache,await cache.acknowledgements());
         await stageAccountOutbox(cache);
@@ -2506,9 +2619,21 @@
         }
         await clearAcknowledgedOutbox(cache,await cache.acknowledgements());
       }
-      await cache.pull();
+    }
+    async function runAccountSync(cache,started) {
+      let readError=null,uploadError=null;
+      // Push first against the revision this device currently holds: refreshing
+      // from the server before pushing would rebase a local edit onto the newer
+      // row and silently turn a real concurrent edit into a successful overwrite.
+      try{await pushAccountOutbox(cache);}
+      catch(error){uploadError=error;}
       if (window.EasyAccountScope?.stale(started)) throw new JournalError('账户已切换，本次同步已取消。');
-      await mergeAccountState(cache);
+      // Reading is independent of upload: a device the server will not accept
+      // from must still see the account's own records.
+      try{await pullAccountState(cache,started);}
+      catch(error){readError=error;}
+      if(uploadError)throw uploadError;
+      if(readError)throw readError;
       // This device's pre-account body records enter the account once; the
       // account-scoped marker keeps the migration idempotent.
       if (!localStorage.getItem(scoped(measurementsMigratedKey))) await backfillAccountLegacyMeasurements(cache);
@@ -2580,6 +2705,10 @@
       if (error?.code === 'SESSION_REQUIRED' || error?.code === 'SESSION_CHANGED') return '登录已失效，请重新登录';
       if (error?.code === 'SYNC_CONFLICT') return '云端版本冲突，本地记录已保留';
       if (error?.code === 'CURSOR_RESET_REQUIRED') return '同步位置已重置，联网后再试';
+      if (error?.code === 'OWNER_MISMATCH') return '账户身份与云端不一致，请重新登录';
+      if (error?.code === 'INVALID_PULL' || error?.code === 'PULL_STALLED' || error?.code === 'PULL_PAGE_LIMIT') return '云端返回的记录不完整，已保留本机记录';
+      if (error?.code === 'INVALID_ITEM' || error?.code === 'INVALID_PAYLOAD') return '云端有条记录格式异常，已跳过并保留原文';
+      if (error?.code === 'CACHE_UNREADABLE') return '本机云端镜像损坏，正在重建';
       if (error.status === 401 || error.status === 403) return `${phase}被拒绝（HTTP ${error.status}）`;
       if (error.status) return `${phase}没完成（HTTP ${error.status}）`;
       if (error.name === 'AbortError') return `${phase}超时`;
@@ -2688,6 +2817,9 @@
     }
 
     controls['sync-now'].addEventListener('click', () => { void syncNow({ interactive: true }); });
+    get('data-sync-retry')?.addEventListener('click', () => { nextSyncAt = 0; void syncNow({ interactive: true }); });
+    get('data-sync-detail')?.addEventListener('click', () => { document.getElementById('easy-sync-summary')?.click(); });
+    get('data-confirm-ok')?.addEventListener('click', () => { try { localStorage.setItem(scoped(dataConfirmKey), '1'); } catch {} renderDataSyncState(); });
 
     window.addEventListener('storage', event => {
       if (event.key === scoped(syncConfig.queueKey) || event.key === scoped(syncConfig.connectedKey)) updateSyncUi();
@@ -2735,6 +2867,7 @@
       try{stopEditing();}catch{}
       health.resetScope();
       syncState='idle';syncTimeLabel='';syncErrors=[];syncFailures=0;nextSyncAt=0;lastSyncSuccess=0;
+      cloudSummary={sets:0,profiles:[],rejected:0,undelivered:0,at:0};
       selectedSet=null;lastSaved=null;sportContext=null;movementId='';sourceId='';pickerPoint=null;recordReturn=null;
       drafts.clear();
       for(const [key,value] of loadDrafts())drafts.set(key,value);
@@ -2837,7 +2970,10 @@
         const last=entries.reduce((best,s)=>!best||s.day>=best.day?s:best,null);
         return {personId:profileId,personName,modeConfirmed:Boolean(mode),mode:mode?weightTypes[mode]?.name:'计重方式待确认',last:last?dateLabel(last.day)+' · '+setText(last):'',lastValue:last?setText(last):''};
       },
-      diagnostic(){return {queue:queueCount(),sync:syncState,lastSyncSuccess:lastSyncSuccess||null,failures:syncFailures,records:{profiles:data.profiles.length,sets:data.sets.length,sports:data.sports.length,bodyStats:data.bodyStats.length},schema:1};},
+      // Diagnostics stay free of raw account ids, profile ids and names: a support
+      // report must never disclose who the person is. Counts and state are enough
+      // to tell "no record" from "records not yet shown".
+      diagnostic(){const access=window.EasyAccountAccess?.current?.();return {queue:queueCount(),sync:syncState,lastSyncSuccess:lastSyncSuccess||null,failures:syncFailures,errors:[...syncErrors],account:{active:Boolean(access?.owner),role:access?.role??null},selected:{chosen:Boolean(profileId),sets:personSets().length},cloud:{sets:cloudSummary.sets,rejected:cloudSummary.rejected,undelivered:cloudSummary.undelivered,hasProfiles:cloudSummary.profiles.length>0},records:{profiles:data.profiles.length,sets:data.sets.length,sports:data.sports.length,bodyStats:data.bodyStats.length},schema:1};},
       updateBlocked() {
         // Level 1 only: a write in flight must never be interrupted by a version switch.
         if(savingSet||savingSport||pendingCount||measurements.writing())return true;

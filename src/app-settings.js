@@ -17,7 +17,7 @@
   const dialog=$('easy-settings-dialog');
   // Settings is one list plus secondary pages: a single state owner, one back target.
   const settingsScroll=$('easy-settings-scroll');
-  const settingsTitles={home:'设置',account:'Easy Pro 账户',people:'训练人管理',venue:'训练场馆',prefs:'训练偏好',device:'设备与健康',sync:'数据与同步',backup:'备份与恢复',appearance:'外观',feedback:'交互反馈',privacy:'隐私与安全',update:'软件更新',about:'关于 Easy Pro'};
+  const settingsTitles={home:'设置',account:'Easy Pro 账户',people:'训练人管理',venue:'训练场馆',prefs:'训练偏好',device:'设备与健康',sync:'数据管理',backup:'备份与恢复',appearance:'外观',feedback:'交互反馈',privacy:'隐私与安全',update:'软件更新',about:'关于 Easy Pro'};
   const settingsPages=[...settingsScroll.querySelectorAll('[data-settings-page]')];
   const settingsScrollMemory={};
   let settingsPage='home';
@@ -230,6 +230,15 @@
   $('easy-settings-people-manage').addEventListener('click',()=>{$('journal-manage-profiles')?.click();});
   $('easy-settings-device-open').addEventListener('click',()=>{dialog.close();$('view-data')?.click();if(window.GymJournal?.openDeviceMeasurements())requestAnimationFrame(()=>requestAnimationFrame(()=>{const panel=$('measure-device-panel'),scroll=$('journal-scroll');if(panel&&!panel.hidden&&scroll)window.EasyViewport.reveal(panel,scroll,'start');}));});
   $('easy-close-settings').addEventListener('click',()=>dialog.close());
+  // The map hides internal numbering and unverified markers until a maintainer asks for them.
+  const mapMaintenance=$('easy-map-maintenance');
+  if(mapMaintenance){
+    try{mapMaintenance.checked=localStorage.getItem('easy-pro-map-maintenance')==='1';}catch{}
+    mapMaintenance.addEventListener('change',()=>{
+      try{if(mapMaintenance.checked)localStorage.setItem('easy-pro-map-maintenance','1');else localStorage.removeItem('easy-pro-map-maintenance');}catch{}
+      window.dispatchEvent(new Event('easy-map-maintenance'));
+    });
+  }
   const theme=$('easy-theme');theme.value=document.documentElement.dataset.theme||'light';theme.addEventListener('change',()=>{document.documentElement.dataset.theme=theme.value;try{localStorage.setItem('easy-pro-theme',theme.value);}catch{}});
 
   window.EasyInteraction.choices(theme);
@@ -476,7 +485,7 @@
     try{cacheVersions=(await caches.keys()).filter(k=>/^easy-pro-shell-\d+\.\d+\.\d+$/.test(k)).map(k=>k.slice('easy-pro-shell-'.length));}catch{}
     let localSnapshots=null;try{localSnapshots=(await snapshots()).map(x=>({时间:x.createdAt,字节:x.size}));}catch{}
     const d=window.GymJournal?.diagnostic();
-    const report={网页版本:version,数据结构:1,启动初始化毫秒:window.EasyBoot?.ms??null,网络:navigator.onLine?'在线':'离线',本机存储:storageStatus,本机数据估算字节:localBytes,站点占用字节:usage,站点配额字节:quota,持久存储:persisted,待同步操作:d?.queue>=0?d.queue:'无法读取',训练同步状态:d?.sync??'未知',最近同步时间:d?.lastSyncSuccess?new Date(d.lastSyncSuccess).toISOString():null,连续同步失败:d?.failures??null,记录数量:d?.records??null,缓存版本:cacheVersions,本机快照:localSnapshots,更新检查:lastCheckResult,软件更新:{当前阶段:updateState.phase||'idle',目标版本:updateState.target??null,在线版本:updateState.online??null,服务进程版本:workerVersion||'未确认',待安装版本:workerState?.pending??null,最近稳定版本:workerState?.good??null,被阻止版本:workerState?.blocked??null,最近检查时间:updateState.lastCheckAt?new Date(updateState.lastCheckAt).toISOString():null,最近失败阶段:updateState.stage??null,最近失败原因:updateState.reason??null,重试次数:updateFailures,更新拦截:window.EasyProUpdateView?.blocked()?'正在写入数据':storageRisk?'本机存储写入受限':window.EasyProUpdateView?.soft?.()?'存在未提交草稿':null,恢复模式:launchRecover,完整性校验:updateState.verified??null,最近成功启动确认:updateState.lastSuccessAt?new Date(updateState.lastSuccessAt).toISOString():null},最近备份操作:lastBackup};
+    const report={网页版本:version,数据结构:1,启动初始化毫秒:window.EasyBoot?.ms??null,网络:navigator.onLine?'在线':'离线',本机存储:storageStatus,本机数据估算字节:localBytes,站点占用字节:usage,站点配额字节:quota,持久存储:persisted,待同步操作:d?.queue>=0?d.queue:'无法读取',训练同步状态:d?.sync??'未知',同步错误:d?.errors??null,当前账户:d?.account??null,当前训练人:d?.selected??null,云端镜像:d?.cloud??null,最近同步时间:d?.lastSyncSuccess?new Date(d.lastSyncSuccess).toISOString():null,连续同步失败:d?.failures??null,记录数量:d?.records??null,缓存版本:cacheVersions,本机快照:localSnapshots,更新检查:lastCheckResult,软件更新:{当前阶段:updateState.phase||'idle',目标版本:updateState.target??null,在线版本:updateState.online??null,服务进程版本:workerVersion||'未确认',待安装版本:workerState?.pending??null,最近稳定版本:workerState?.good??null,被阻止版本:workerState?.blocked??null,最近检查时间:updateState.lastCheckAt?new Date(updateState.lastCheckAt).toISOString():null,最近失败阶段:updateState.stage??null,最近失败原因:updateState.reason??null,重试次数:updateFailures,更新拦截:window.EasyProUpdateView?.blocked()?'正在写入数据':storageRisk?'本机存储写入受限':window.EasyProUpdateView?.soft?.()?'存在未提交草稿':null,恢复模式:launchRecover,完整性校验:updateState.verified??null,最近成功启动确认:updateState.lastSuccessAt?new Date(updateState.lastSuccessAt).toISOString():null},最近备份操作:lastBackup};
     $('easy-diagnostic-report').textContent=JSON.stringify(report,null,2);
     return report;
   }

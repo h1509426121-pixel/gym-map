@@ -207,6 +207,15 @@ button { display: inline-block; width: auto; }
 /* The body section keeps its section-heading weight: it is a heading, not a row label. */
 #journal-data-panel #ep-body-metrics { padding: 2px 0 8px; }
 #journal-data-panel #journal-open-history { border-bottom: 0; }
+/* The data page states where its numbers come from before it states the numbers. */
+#journal-data-panel .ep-data-sync { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 4px 0 8px; border-bottom: 1px solid var(--ep-list-line); }
+#journal-data-panel .ep-data-sync .journal-sync-actions { display: flex; gap: 6px; flex: none; }
+#journal-data-panel .ep-data-sync[data-state="error"] .ep-status-line { color: var(--color-danger); }
+#journal-data-panel .ep-data-confirm { margin: 0 0 8px; padding: 12px; border: 1px solid var(--border-subtle); border-radius: var(--ep-card-radius); background: var(--surface); }
+#journal-data-panel .ep-data-confirm-title { margin: 0 0 8px; }
+#journal-data-panel .ep-data-confirm-rows { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0 0 8px; }
+#journal-data-panel .ep-data-confirm-rows dt { color: var(--text-secondary); }
+#journal-data-panel .ep-data-confirm-rows dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 
 /* One row language for settings, body muscles and data entries. */
 .ep-row, .ep-info-row { min-height: 48px; }

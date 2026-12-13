@@ -182,6 +182,7 @@ function start(){
     const {authenticated:verified}=live();
     const owner=verified?(session.account?.user_id?.toLowerCase()??null):null;
     return {owner,profileId:owner?(session.account.legacy_profile_id||owner):null,
+      name:verified?(session.account?.name??null):null,role:verified?(session.account?.role??null):null,
       state:session.state,epoch:session.epoch,expiresAt:owner&&owner===tokenOwner?tokenExpiresAt:null};
   };
   let lastAccess='';

@@ -85,7 +85,7 @@
     });
     const rest=rows.filter(item=>item.status==='rest').length,recovering=rows.filter(item=>item.status==='recovering').length,attention=rest+recovering;
     const known=rows.filter(item=>item?.recovery!=null).length;
-    $('easy-recovery-summary').textContent=attention?[rest?rest+' 个需要休息':'',recovering?recovering+' 个恢复中':''].filter(Boolean).join(' · '):known?'肌群状态平稳':'还没有近期训练，练过之后这里才会有估算';
+    $('easy-recovery-summary').textContent=attention?[rest?rest+' 个需要休息':'',recovering?recovering+' 个恢复中':''].filter(Boolean).join(' · '):known?'肌群状态平稳':'还没有近期训练。记录一次训练后，这里会按训练组数、重量和 RIR 估算各肌群的恢复时间。';
     list.hidden=attention===0;
     // An empty body map is noise; the summary already says there is nothing to show yet.
     const mapWrap=document.querySelector('#easy-recovery-dialog .easy-recovery-map-wrap');
@@ -110,6 +110,14 @@
     // The engine's own estimate stays the only source; an unknown muscle never shows a time.
     const hours=Number.isFinite(item?.hoursTo85)?item.hoursTo85:0;
     $('easy-recovery-detail-status').textContent=item?.recovery==null?'还没有能识别的近期训练刺激':stateLabel(item)+(hours>0?' · 预计约 '+hours+' 小时后恢复（估算）':'');
+    // Every estimate ends in one actionable sentence; a time alone is not advice.
+    const advice=$('easy-recovery-detail-advice');
+    if(advice){
+      advice.textContent=item?.recovery==null?'记录一次训练后，这里会给出建议。'
+        :item.status==='rest'?'建议今天先让这个部位休息，或改练其它肌群。'
+        :item.status==='recovering'?'可以轻量训练，或改练其它肌群。'
+        :'这个部位可以正常训练。';
+    }
     const history=item?.stimulusHistory||[];
     $('easy-recovery-detail-meta').textContent=history.length?'近期训练刺激 · 近 10 天':'没有可识别的近期训练刺激，这不代表已经恢复。';
     stimulusList.replaceChildren();stimulusList.hidden=!history.length;
@@ -139,7 +147,7 @@
     if(s.rirMissingCount)parts.push(s.rirMissingCount+' 组未记录 RIR，使用默认强度系数');
     if(state.snapshot.otherSportsCount)parts.push(state.snapshot.otherSportsCount+' 项其他运动未纳入');
     parts.push('体感校准仅保存在本机');
-    note.textContent=parts.join(' · ')+'。恢复度是训练模型估算，不是生理检测；实际酸痛、睡眠和动作质量优先。';
+    note.textContent=parts.join(' · ')+'。恢复度是训练模型估算，不是生理检测；实际酸痛、睡眠和动作质量优先。没有心率或睡眠设备时，估算只依据训练组数、重量与 RIR，精度会下降。';
   }
   function refresh(){
     const snapshot=window.GymJournal.recoverySnapshot();
