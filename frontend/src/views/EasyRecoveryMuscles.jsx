@@ -1,7 +1,6 @@
-import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
-import { readRecovery } from '../lib/easy-recovery-read.js'
+import { useEasyRecovery } from '../lib/use-easy-recovery.js'
 import { EASY_STATE_LABEL } from '../lib/easy-muscles.js'
 
 // 全部肌群 —— 恢复首页「全部肌群」入口的二级页。
@@ -12,7 +11,7 @@ import { EASY_STATE_LABEL } from '../lib/easy-muscles.js'
 export default function EasyRecoveryMuscles() {
   const nav = useNavigate()
   const S = useStore(s => s.S)
-  const { rows } = useMemo(() => readRecovery(S), [S.workouts, S.unit, S.bodyweight, S.activities, S.activityRecovery, S.recoveryFeedback]) // eslint-disable-line react-hooks/exhaustive-deps
+  const { rows } = useEasyRecovery(S)
 
   return (
     <div className="ep-page ep-recovery-muscles">

@@ -49,6 +49,20 @@ const make = (opts = {}) => {
 }
 
 describe('统一账户的门面', () => {
+  it('只读旧记录保留待确认组，并排除同账户下的其它旧档案', async () => {
+    const storage = memoryStorage()
+    const mine = setRow('mine', 'p1', 2)
+    mine.payload.mode = 'plates'
+    const { account, box } = make({ storage, rows: [profileRow('p1', 1), mine, profileRow('p2', 3), setRow('other', 'p2', 4)] })
+    await account.login('13800138000', 'secret123')
+    expect(await account.readLegacySets()).toEqual([expect.objectContaining({
+      id: 'mine', weight: 60, reps: 8, mode: 'plates', name: 'm-unknown',
+    })])
+    expect(box.S.workouts).toHaveLength(0)
+    await account.logout()
+    await expect(account.readLegacySets()).rejects.toThrow('请先登录')
+  })
+
   it('已登录但只有旧游标时，重读内置动作的历史并且只导入自己的记录', async () => {
     const first = make({ rows: [profileRow('p1', 1), setRow('old', 'p1', 2)] })
     await first.account.login('13800138000', 'secret123')

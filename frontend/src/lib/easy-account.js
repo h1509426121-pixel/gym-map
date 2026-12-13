@@ -8,7 +8,8 @@
 //   · 新数据的云同步走文档契约（lib/easy-account-doc.js），服务端没部署时如实说「未部署」。
 
 import { createAccountClient, loginMessage } from './easy-account-auth.js'
-import { pullAllItems, migrateAccountRows } from './easy-account-items.js'
+import { pullAllItems, migrateAccountRows, buildLegacyBackup } from './easy-account-items.js'
+import { legacyMovement } from './easy-legacy-moves.js'
 import { readAccountHealth, applyAccountHealth, healthReadArgs } from './easy-account-health.js'
 import { createDocSync } from './easy-account-sync.js'
 import { activeOwner, setActiveOwner, loadAccountState, saveAccountState, dropAccountState, stashLocalState, takeLocalState, dropLocalState } from './easy-account-scope.js'
@@ -354,6 +355,36 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
     /** 带身份调用一个已部署 / staged 的 RPC（搭子关系与代记记录用）。没登录直接拒绝。 */
     rpc: (name, params = {}) => { if (!account) throw new Error('请先登录'); return client.rpc(name, params) },
     importHistory: guard(importHistory),
+    async readLegacySets() {
+      const expected = account
+      if (!expected) throw new Error('请先登录')
+      assertOwner(expected)
+      const { rows } = await pullAllItems(client.rpc, expected.user_id)
+      assertOwner(expected)
+      const { backup } = buildLegacyBackup(rows)
+      const profileId = expected.legacy_profile_id ??
+        (backup.profiles.length === 1 ? backup.profiles[0].id : null)
+      if (!profileId || !backup.profiles.some(profile => String(profile.id) === String(profileId))) {
+        if (!backup.sets.length && !backup.profiles.length) return []
+        throw new Error('无法确认旧训练档案归属')
+      }
+      const names = new Map(backup.movements.map(move => [move.id, move.name]))
+      return backup.sets.filter(set => String(set.profileId) === String(profileId)).map(set => ({
+        id: set.id,
+        day: set.day,
+        movementId: set.movementId,
+        equipmentId: set.equipmentId,
+        recordedAt: set.recordedAt,
+        rir: set.rir,
+        note: set.note,
+        name: names.get(set.movementId) || legacyMovement(set.movementId)?.name || set.movementId || '未知动作',
+        weight: set.weight,
+        reps: set.reps,
+        timed: set.movementId === 'preset:plank',
+        mode: set.mode,
+        setType: set.setType,
+      }))
+    },
     ensureHistory,
     syncHealth: guard(syncHealth),
     syncDocument: guard(syncDocument),

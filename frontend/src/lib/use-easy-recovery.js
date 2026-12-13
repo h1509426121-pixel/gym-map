@@ -1,0 +1,28 @@
+import { useEffect, useState } from 'react'
+import { getEasyAccount } from './easy-account-singleton.js'
+import { useEasyAccountStatus } from './easy-account-status.js'
+import { readRecovery } from './easy-recovery-read.js'
+
+export function useEasyRecovery(S) {
+  const { account } = useEasyAccountStatus()
+  const [result, setResult] = useState(null)
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    if (!account) { setResult(null); return }
+    let disposed = false
+    const facade = getEasyAccount()
+    facade.readLegacySets().then(rows => {
+      if (!disposed && facade.status().account === account) setResult({ account, attempt, rows })
+    }).catch(() => {
+      if (!disposed && facade.status().account === account) setResult({ account, attempt, error: true })
+    })
+    return () => { disposed = true }
+  }, [account, attempt])
+  const current = account && result?.account === account && result?.attempt === attempt ? result : null
+  return {
+    ...readRecovery(S, Date.now(), current?.rows),
+    legacyLoading: !!account && !current,
+    legacyError: !!current?.error,
+    retryLegacy: () => setAttempt(n => n + 1),
+  }
+}

@@ -5,7 +5,8 @@ import { useUI } from '../store/useUI.js'
 import { todayISO } from '../lib/format.js'
 import { cnDate } from '../lib/easy-date.js'
 import { latestSleep } from '../lib/easy-surface.js'
-import { readRecovery, activitySourcesOf } from '../lib/easy-recovery-read.js'
+import { activitySourcesOf } from '../lib/easy-recovery-read.js'
+import { useEasyRecovery } from '../lib/use-easy-recovery.js'
 import { EASY_BY_ID, EASY_STATES, EASY_STATE_LABEL, hoursToReady } from '../lib/easy-muscles.js'
 import { STIMULUS_WINDOW_DAYS } from '../lib/easy-stimulus.js'
 import { FEEDBACK_LABEL, clearRecoveryFeedback, lastFeedbackOf, setRecoveryFeedback } from '../lib/easy-recovery-feedback.js'
@@ -38,10 +39,10 @@ export default function EasyRecoveryMuscle() {
   const today = todayISO()
   const muscle = EASY_BY_ID[id]
 
-  const { states, sources } = useMemo(() => readRecovery(S), [S.workouts, S.unit, S.bodyweight, S.activities, S.activityRecovery, S.recoveryFeedback]) // eslint-disable-line react-hooks/exhaustive-deps
+  const { states, sources } = useEasyRecovery(S)
   const current = states[id] || null
   const hours = current ? hoursToReady(current) : null
-  const pct = current && current.state !== EASY_STATES.UNKNOWN ? Math.round((1 - Math.min(1, Math.max(0, Number(current.value) || 0))) * 100) : null
+  const pct = current && !current.legacy && current.state !== EASY_STATES.UNKNOWN ? Math.round((1 - Math.min(1, Math.max(0, Number(current.value) || 0))) * 100) : null
   const muscleSources = sources[id] || []
   const activities = useMemo(() => activitySourcesOf(S, id), [S.activities, id]) // eslint-disable-line react-hooks/exhaustive-deps
   const sleep = useMemo(() => latestSleep(S, today), [S, today])
@@ -70,6 +71,7 @@ export default function EasyRecoveryMuscle() {
 
       <section className="ep-card" aria-label="恢复估算">
         <p className="ep-recovery-status" data-state={state}>{statusText}</p>
+        {current?.legacy && <p className="ep-note">参考旧训练：{current.lastWorkout.day} · {current.lastWorkout.movementName}</p>}
         {pct != null && (
           <div className="ep-meter">
             <div className="ep-meter-track" role="progressbar" aria-label="恢复估算" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>

@@ -11,7 +11,9 @@ import { strengthOf, STRENGTH_FLOOR, LB_TO_KG } from './recovery.js'
 import { activityStimuli, activitiesOf, SPORT_LOAD, SPORT_LABEL } from './activities.js'
 import { EASY_MUSCLES, EASY_STATES, SLUG_TO_EASY, easyFatigue } from './easy-muscles.js'
 import { easyStimulusSources } from './easy-stimulus.js'
-import { fatigueWithFeedback, soreActiveOf } from './easy-recovery-feedback.js'
+import { fatigueWithFeedback, feedbackLogOf, soreActiveOf } from './easy-recovery-feedback.js'
+import { calculateRecovery, equipmentMuscleMap } from './easy-legacy-recovery.js'
+import { LEGACY_EQUIPMENT } from './easy-gymmap-venue.js'
 
 const ORDER = { [EASY_STATES.REST]: 0, [EASY_STATES.RECOVERING]: 1, [EASY_STATES.READY]: 2, [EASY_STATES.UNKNOWN]: 3 }
 const list = v => (Array.isArray(v) ? v : [])
@@ -31,12 +33,24 @@ export function profileBodyweightKg(S) {
  * @returns {{states: object, rows: Array, rest: number, recovering: number, known: number, sources: object}}
  *   rows 按「需要休息 → 恢复中 → 状态平稳 → 暂无记录」排好；sources 是每个肌群最近的训练来源。
  */
-export function readRecovery(S, now = Date.now()) {
+export function readRecovery(S, now = Date.now(), legacySets = []) {
   const workouts = list(S?.workouts)
   const opts = { unit: S?.unit, bodyweightKg: profileBodyweightKg(S), activities: activityStimuli(S, now) }
   // 自己报过「仍有明显酸痛」的肌群，即使没有可识别的训练可读，也不是「暂无记录」。
   const reported = new Set(EASY_MUSCLES.map(m => m.id).filter(id => soreActiveOf(S, id, now)))
   const states = easyFatigue(fatigueWithFeedback(workouts, now, opts, S), strengthOf(workouts, now, opts), STRENGTH_FLOOR, reported)
+  if (legacySets.length) {
+    const feedback = EASY_MUSCLES.flatMap(m => feedbackLogOf(S, m.id, now)
+      .map(event => ({ muscleId: m.id, type: event.type, timestamp: event.at })))
+    const old = calculateRecovery(legacySets.map(set => ({ ...set, movementName: set.name })), feedback, now, equipmentMuscleMap(LEGACY_EQUIPMENT.equipment))
+    for (const [id, entry] of Object.entries(old.muscles)) {
+      if (!states[id] || entry.status === EASY_STATES.UNKNOWN) continue
+      // Imported legacy sets can also appear in workouts. Compare results without adding them twice.
+      if (ORDER[entry.status] < ORDER[states[id].state]) {
+        states[id] = { state: entry.status, toReadyMs: entry.hoursTo85 * 3600000, legacy: true, lastWorkout: entry.lastWorkout }
+      }
+    }
+  }
   const rows = EASY_MUSCLES
     .map(m => ({ id: m.id, name: m.name, ...states[m.id] }))
     .sort((a, b) => ORDER[a.state] - ORDER[b.state] || a.name.localeCompare(b.name, 'zh-Hans-CN'))

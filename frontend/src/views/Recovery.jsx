@@ -1,12 +1,13 @@
-import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { todayISO } from '../lib/format.js'
 import { cnDateWeek } from '../lib/easy-date.js'
-import { readRecovery, recoveryStatusLine, attentionRows } from '../lib/easy-recovery-read.js'
+import { recoveryStatusLine, attentionRows } from '../lib/easy-recovery-read.js'
+import { useEasyRecovery } from '../lib/use-easy-recovery.js'
 import { EASY_STATE_LABEL } from '../lib/easy-muscles.js'
 import EasyBodyMap from '../components/EasyBodyMap.jsx'
 import EasySettingsLink from '../components/EasySettingsLink.jsx'
+import EasyLegacyHistory from '../components/EasyLegacyHistory.jsx'
 import Icon from '../components/Icon.jsx'
 
 // 恢复 — Easy Pro 三个一级入口之一。
@@ -20,7 +21,7 @@ export default function Recovery() {
   const S = useStore(s => s.S)
   const today = todayISO()
   const body = S.body === 'female' ? 'female' : 'male'
-  const { states, rows, rest, recovering, known } = useMemo(() => readRecovery(S), [S.workouts, S.unit, S.bodyweight, S.activities, S.activityRecovery, S.recoveryFeedback]) // eslint-disable-line react-hooks/exhaustive-deps
+  const { states, rows, rest, recovering, known, legacyLoading, legacyError, retryLegacy } = useEasyRecovery(S)
   const status = recoveryStatusLine({ rest, recovering, known })
   const attention = attentionRows(rows)
   const open = id => nav('/recovery/muscle/' + id)
@@ -35,7 +36,8 @@ export default function Recovery() {
         <EasySettingsLink />
       </header>
 
-      <p className="ep-status">{status}</p>
+      <p className="ep-status">{!known && legacyLoading ? '正在读取旧训练记录…' : !known && legacyError ? '暂时读不到旧训练记录' : status}</p>
+      {legacyError && <button type="button" className="ep-link" onClick={retryLegacy}>重新读取旧记录</button>}
 
       <section className="ep-card ep-recovery-map" aria-label="人体肌群恢复图">
         <div className="ep-recovery-figure">
@@ -61,6 +63,7 @@ export default function Recovery() {
       )}
 
       <ul className="ep-list-reset ep-entries">
+        <li><EasyLegacyHistory signIn={() => nav('/account', { state: { from: '/recovery' } })} /></li>
         <li>
           <button type="button" className="ep-row" onClick={() => nav('/recovery/muscles')}>
             <span className="ep-row-label">全部肌群</span>
