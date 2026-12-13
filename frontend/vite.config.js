@@ -122,15 +122,13 @@ const buildCommit = (() => {
 const appVersion = process.env.APP_BUILD ? `${pkgVersion}+${process.env.APP_BUILD}` : pkgVersion
 
 export default defineConfig({
-  // __SEASON_CLOCK__: the seasonal QA date hook (src/lib/season-clock.js), only in a build made
-  // with VITE_SEASON_CLOCK=1 for screenshots. false everywhere else, so the hook is compiled out.
-  define: { __APP_VERSION__: JSON.stringify(appVersion), __SEASON_CLOCK__: JSON.stringify(process.env.VITE_SEASON_CLOCK === '1'), __BUILD_COMMIT__: JSON.stringify(buildCommit) },
+  define: { __APP_VERSION__: JSON.stringify(appVersion), __BUILD_COMMIT__: JSON.stringify(buildCommit) },
   plugins: [react(), umami, flavor, swStamp, catalogueMedia],
   base: './',
   server: {
-    // The Coach's core (payload, validator, prompts, HTTP adapters) lives in ../api/coach/core
-    // and is imported by the phone build. vite build and vitest already reach it; the dev
-    // server needs to be told the workspace is wider than frontend/.
+    // Shared core modules (starter plans, the streak walk, the routines library) live in
+    // ../api/coach/core and are imported by the build. vite build and vitest already reach them;
+    // the dev server needs to be told the workspace is wider than frontend/.
     fs: { allow: ['..'] },
     proxy: {
       '/api': { target: backend, changeOrigin: true, headers: { Origin: apiOrigin } },

@@ -1,10 +1,10 @@
-/* The Coach's history across two devices (#779). `coach` is one stamped setting, so the copy that
-   changed it last used to win it whole: a device that wrote one line into its older copy dropped
-   the other device's messages, log entries and Undo snapshots. These merge two diverged copies in
-   both directions, the way a 409 does on either device. */
+/* The Coach's history an old copy still carries, across two devices (#779). `coach` is one stamped
+   setting, so the copy that changed it last used to win it whole: a device that wrote one line into
+   its older copy dropped the other device's messages, log entries and Undo snapshots. These merge
+   two diverged copies in both directions, the way a 409 does on either device. Nothing writes to
+   the namespace any more; what a profile has is joined and kept, never lost. */
 import { describe, expect, it } from 'vitest'
-import { COACH_CAPS, mergeCoach, mergeStates, stampChange } from './sync-merge.js'
-import { appendChat, appendLog, pushSnapshot, revertLast, CHAT_MAX, LOG_MAX, SNAPSHOT_MAX, CONSENT_VERSION } from './coach.js'
+import { COACH_CAPS, mergeCoach, mergeStates, stampChange, snapshotKey } from './sync-merge.js'
 import * as server from '../../../api/sync-stamps.js'
 
 const T = 1_800_000_000_000
@@ -13,7 +13,7 @@ const base = () => ({
   _ts: T, unit: 'kg', lang: 'en', workouts: [], bodyweight: [], customEx: [], exWeights: {}, dayPlan: {},
   routines: [{ id: 'r1', name: 'Push', ex: [{ id: '0001', sets: 3, reps: 10 }], _ts: T }], week: { 1: ['r1'] },
   coach: {
-    consent: { agreedAt: '2026-07-01T00:00:00Z', version: CONSENT_VERSION }, profile: { goal: 'muscle' }, cadence: 'off',
+    consent: { agreedAt: '2026-07-01T00:00:00Z', version: 3 }, profile: { goal: 'muscle' }, cadence: 'off',
     chat: [{ id: 'c0', role: 'user', kind: 'intake', at: T - 100 }], log: [], snapshots: [], timings: []
   },
   edited: { coach: T - 100 },
@@ -23,7 +23,22 @@ const change = (prev, wall, mut) => { const n = clone(prev); mut(n); n._ts = sta
 const chatIds = S => S.coach.chat.map(m => m.id)
 const logIds = S => S.coach.log.map(e => e.id)
 
-describe('two devices talking to the Coach', () => {
+// What the Coach screen used to write, with the same bounds (COACH_CAPS).
+const appendChat = (s, entry) => { s.coach.chat = [...s.coach.chat, entry].slice(-COACH_CAPS.chat) }
+const appendLog = (s, entry) => { s.coach.log = [...s.coach.log, entry].slice(-COACH_CAPS.log) }
+const pushSnapshot = (s, proposalId, label) => {
+  s.coach.snapshots = [...s.coach.snapshots, { at: T, proposalId, label: label || '', routines: clone(s.routines || []), week: clone(s.week || {}) }].slice(-COACH_CAPS.snapshots)
+}
+const revertLast = s => {
+  const snap = s.coach.snapshots.pop()
+  if (!snap) return false
+  s.routines = clone(snap.routines)
+  s.week = clone(snap.week)
+  appendLog(s, { id: 'r-' + snap.proposalId, kind: 'revert', at: T, proposalId: snap.proposalId, snap: snapshotKey(snap) })
+  return true
+}
+
+describe('two devices that talked to the Coach', () => {
   // Device A asks, B gets the proposal, applies it, asks again and applies that too; A then
   // writes its stale "nothing to change" line (the exact sequence in #779).
   const diverged = () => {
@@ -85,9 +100,9 @@ describe('two devices talking to the Coach', () => {
     })
     const A = many(S0, T + 1, 'a'), B = many(S0, T + 2, 'b')
     for (const out of [mergeStates(A, B), mergeStates(B, A)]) {
-      expect(out.coach.chat).toHaveLength(CHAT_MAX)
-      expect(out.coach.log).toHaveLength(LOG_MAX)
-      expect(out.coach.snapshots).toHaveLength(SNAPSHOT_MAX)
+      expect(out.coach.chat).toHaveLength(COACH_CAPS.chat)
+      expect(out.coach.log).toHaveLength(COACH_CAPS.log)
+      expect(out.coach.snapshots).toHaveLength(COACH_CAPS.snapshots)
       expect(chatIds(out).at(-1)).toBe('b34')                 // the newest stays
       expect(chatIds(out)).not.toContain('c0')                 // the oldest goes first
     }
@@ -118,8 +133,8 @@ describe('two devices talking to the Coach', () => {
     const { B } = diverged()
     const R = change(base(), T + 2000, s => { s.coach.chat = []; s.coach.log = []; s.coach.snapshots = [] })
     R.resetAt = T + 2000
-    const R2 = change(R, T + 2100, s => appendChat(s, { id: 'n1', role: 'user', kind: 'text', at: T + 2100 }))
-    const B2 = change(B, T + 2200, s => appendChat(s, { id: 'late', role: 'user', kind: 'text', at: T + 2200 }))
+    const R2 = change(R, T + 2100, s => { appendChat(s, { id: 'n1', role: 'user', kind: 'text', at: T + 2100 }) })
+    const B2 = change(B, T + 2200, s => { appendChat(s, { id: 'late', role: 'user', kind: 'text', at: T + 2200 }) })
     for (const out of [mergeStates(R2, B2), mergeStates(B2, R2)]) {
       expect(chatIds(out)).toEqual(['n1', 'late'])            // only what came after the reset
       expect(out.coach.snapshots).toEqual([])
@@ -154,7 +169,6 @@ describe('the server joins what an older app sends', () => {
 
   it('matches the app’s mergeCoach and caps', () => {
     expect(server.COACH_CAPS).toEqual(COACH_CAPS)
-    expect(COACH_CAPS).toEqual({ chat: CHAT_MAX, log: LOG_MAX, snapshots: SNAPSHOT_MAX })
     let seed = 7
     const R = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 }
     for (let n = 0; n < 200; n++) {

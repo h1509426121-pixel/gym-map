@@ -7,8 +7,8 @@ import { useStore, restartedState } from './store/useStore.js'
 import { startMediaSync } from './lib/media-sync.js'
 import { startNativeKeyboard } from './lib/native-keyboard.js'
 import { registerDailyFormSource } from './lib/daily-form.js'
-// The Coach's and the admin dashboard's stylesheets are not imported: Easy Pro serves neither
-// screen (lib/easy-policy.js), and nothing else is styled by them.
+// The admin dashboard's stylesheet is not imported: Easy Pro does not serve that
+// screen (lib/easy-policy.js), and nothing else is styled by it.
 import './index.css'
 // Easy Pro's own design system sits last so its tokens win over the upstream stylesheet.
 import './easy.css'
@@ -39,7 +39,7 @@ applyDisplay()
 
 // Easy Pro's product policy (lib/easy-policy.js): the modules and screens that are not part of
 // this product are off in every profile, whatever that profile chose. Applied before the first
-// render, so no screen can paint a streak or a seasonal card for a frame.
+// render, so no screen can paint a streak card for a frame.
 applyEasyPolicy()
 
 // Easy Pro starts in Simplified Chinese on a device that never picked a language.

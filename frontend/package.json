@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "build:mobile": "VITE_MOBILE=1 vite build && node scripts/check-season-clock.mjs dist && cap sync && node scripts/check-mobile-bundle.mjs",
+    "build:mobile": "VITE_MOBILE=1 vite build && cap sync && node scripts/check-mobile-bundle.mjs",
     "build:mobile:upstream-media": "echo 'Refused: catalogue/media is licensed to openGym by Gym visual and may not ship in Easy Pro.' && exit 1",
     "preview": "vite preview",
     "test": "vitest run && npm run check:native-localizations",

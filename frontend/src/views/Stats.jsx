@@ -20,7 +20,6 @@ import { bwSheet, goalSheet, calendarSheet, dayOverrideSheet, workoutDetailSheet
 import LineChart from '../components/LineChart.jsx'
 import WeightRate from '../components/WeightRate.jsx'
 import Heatmap from '../components/Heatmap.jsx'
-import { SeasonDeco } from '../components/Seasonal.jsx'
 import Icon from '../components/Icon.jsx'
 import SpNav from '../components/SpNav.jsx'
 import { StreakCard } from '../components/Streak.jsx'
@@ -936,7 +935,6 @@ export default function Stats() {
   </div>
 
   return <>
-    <SeasonDeco spot="stats-hdr" />
     {/* In Easy Pro this is a second-level page under 数据, so it gets the shared second-level nav. */}
     <SpNav title={t('Stats')} backLabel="数据" backTo="/data" summary={t('Progress & history')}
       actions={<>
@@ -963,7 +961,7 @@ export default function Stats() {
       {/* Everything ever lifted (Discord): imports included, warm-ups only when the profile
           counts them (#719). */}
       {/* With the rest of the all-time sums under it (Discord, 10-22), and a size to picture. */}
-      {lifetime > 0 && <div className="tile wide" data-lifetime-volume><SeasonDeco spot="stats-tile" /><div className="l">{t('Lifted in total')}</div><div className="v">{fmtVol(Math.round(lifetime), S.unit)}</div>
+      {lifetime > 0 && <div className="tile wide" data-lifetime-volume><div className="l">{t('Lifted in total')}</div><div className="v">{fmtVol(Math.round(lifetime), S.unit)}</div>
         <div className="small muted lifetime-sub" data-lifetime-totals>{[tn('{0} workout', '{0} workouts', totals.workouts), tn('{0} set', '{0} sets', totals.sets), ...(totals.hours >= 1 ? [t('{0} h', fmtNum(Math.round(totals.hours)))] : [])].join(' · ')}</div>
         {likeness && <div className="small lifetime-like">{likeness}</div>}
       </div>}
@@ -976,7 +974,6 @@ export default function Stats() {
       // Cardio minutes a week, with a goal if you set one (D#84).
       { id: 'cardio', node: workouts.length > 0 && <CardioWeekCard S={S} /> },
       { id: 'activity', node: <div className="card">
-      <SeasonDeco spot="stats-heatmap" />
       <h2>{t('Activity (last 12 months)')}</h2>
       <Heatmap
         S={S.heatmapMetric === 'vol' ? S : logS}
@@ -1015,7 +1012,6 @@ export default function Stats() {
       {S.bodyweight.length > 0 && <div className="row" style={{ justifyContent: 'flex-end', marginTop: 4 }}>
         <Button size="sm" variant="ghost" trailingIcon="chevronRight" onClick={weighInsSheet}>{t('All weigh-ins')}</Button>
       </div>}
-      <SeasonDeco spot="stats-web" />
     </div> },
       { id: 'links', node: statsLinks }]} />
     </section>}
@@ -1024,7 +1020,6 @@ export default function Stats() {
       <h2 className="stats-sect-h" id="stats-h-lifts">{t('Lifts')}</h2>
     <Arranged page="stats" S={S} items={[
       { id: 'progress', node: <div className="card" data-tour="stats-records">
-      <SeasonDeco spot="stats-peek" />
       <h2>{t('Exercise progress')}</h2>
       {exHist.length ? <>
         {/* What to chart, as one grouped list: the exercise, then the chart of it. */}

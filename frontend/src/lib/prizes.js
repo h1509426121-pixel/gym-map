@@ -1,6 +1,7 @@
-// Presents that are kept for good (v1.4.6): the advent calendar's Saturday presents outlive the
-// calendar, which starts empty every December (lib/advent.js). In the synced profile as a short
-// list of known ids:  S.prizes = ['xmas-icon-2026', 'festive-flame']
+// Presents that were kept for good (v1.4.6): the advent calendar's Saturday presents outlived the
+// calendar. Nothing gives one any more; what a profile already has stays, so the icon and the flame
+// it unlocked keep working. In the synced profile as a short list of known ids:
+//   S.prizes = ['xmas-icon-2026', 'festive-flame']
 // Only ids from PRIZES are kept, each once, so the field stays tiny whatever a device sends, and two
 // copies merge by union (lib/sync-merge.js): a present once given is never taken back.
 
@@ -14,13 +15,6 @@ export function cleanPrizes(v) {
 }
 
 export const hasPrize = (S, id) => !!cleanPrizes(S?.prizes)?.includes(id)
-
-/** Gives `id` inside an update(s => ...). True when it was new. */
-export function grantPrize(s, id) {
-  if (!PRIZES.includes(id) || hasPrize(s, id)) return false
-  s.prizes = cleanPrizes([...(Array.isArray(s.prizes) ? s.prizes : []), id])
-  return true
-}
 
 /** Two copies' prizes, for the sync merge: everything either one was given. */
 export const mergePrizes = (a, b) => cleanPrizes([...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])]) || undefined

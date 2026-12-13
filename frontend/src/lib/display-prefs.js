@@ -4,8 +4,8 @@
 //
 // Motion 'less' does what the system's "Reduce motion" does: every CSS animation and transition
 // ends at once (the .reduce-motion rule in index.css), and every place in the app that asks
-// matchMedia('(prefers-reduced-motion: reduce)') hears yes, which is how the swipes, the tour,
-// the seasonal snow and the timers already decide. One switch, no second code path to forget.
+// matchMedia('(prefers-reduced-motion: reduce)') hears yes, which is how the swipes, the tour
+// and the timers already decide. One switch, no second code path to forget.
 // Text size scales the root font size: the type scale (--fs-* in index.css) is in rem.
 //
 // "Default" follows the phone's own text size where the shell tells us (systemTextScale):

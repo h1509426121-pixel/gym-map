@@ -33,7 +33,7 @@ const cleanName = n => String(n ?? '').replace(/\s+/g, ' ').trim().slice(0, NAME
 
 /** The profile's own sounds as they may be used: each with a usable WAV ref, ids unique, at most SOUNDS_MAX. */
 // A voice clip (lib/voice-clips.js) lives in the same list, marked with the moment it is for
-// (`voice`): it is not a sound for a slot, and never offered to the community library.
+// (`voice`): it is not a sound for a slot.
 export const isVoiceClip = e => !!e && typeof e === 'object' && typeof e.voice === 'string' && !!e.voice
 
 export function soundsOf (S) {
