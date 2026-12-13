@@ -556,6 +556,6 @@ Easy Pro 需要：
 - 背景：第二十一刀把关于页改成了 Easy Pro 自己的版本、许可与源码，但设置首页仍有两处显示上游版本号：「关于与更新」行的预览值是 `v1.4.6`，页脚写的是 `openGym v1.4.6`；上一刀记下的缺口还有搜索「许可」「源码」这两个中文词找不到关于页的对应行（索引只有英文关键词与已翻译的标题）。
 - 两处版本号改为 Easy Pro 自己的构建标识 `Easy Pro · <提交的前 7 位>`，与关于页一致（来自 `__BUILD_COMMIT__`）。
 - 搜索：关于页的许可行与源代码行各加一个 `tkw`（`Licence` / `Source`），26 个语言包补上译文（中文「许可」「源码」）；搜「许可」「源码」「开源」「source code」都能找到对应行。
-- 测试：`settings-pages` 里关于页预览值的断言改为 Easy Pro 构建标识；`pt-br-locale` 的继承指纹按新增的两个 pt-PT 词复核后更新（`9653a98c…`）。`check-locales`：26 个语言包 5980 键一致；`check-source-strings --strict` 通过；设置页相关 16 个测试文件 157 个用例通过。
+- 测试：`settings-pages` 里关于页预览值的断言改为 Easy Pro 构建标识；`pt-br-locale` 的继承指纹按新增的两个 pt-PT 词复核后更新（`9653a98c…`）。`check-locales`：26 个语言包 5980 键一致；`check-source-strings --strict` 通过；设置页相关 16 个测试文件 157 个用例通过；全量 `npx vitest run`：987 个文件里 985 通过、2 跳过，11194 个用例全部通过、0 失败（退出码 0）。
 - 验证：`VITE_DEMO=1 vite build` 通过；真实浏览器（390×844，演示构建，中文）7 项全部通过，无控制台错误：关于行预览与页脚都是 `Easy Pro · <提交>`、页脚不再出现 openGym；四个搜索词都找到对应行。截图 `docs/rebuild-evidence/easy-settings-root-version-390.png`。
 - 已知缺口（下一刀）：设置页其余项目仍是上游设置页，未按 Easy Pro 分类重排；二级页面正文仍是上游样式；健康读数真实来源仍是生产侧未部署的 `easy_v2_health_*`；本机多档案。
