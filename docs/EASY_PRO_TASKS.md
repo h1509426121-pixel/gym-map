@@ -476,3 +476,8 @@ videos（`views/Workout.jsx:616`、`components/SetVideo.jsx:225`）、watch（`l
 - **全量单测**：`npm test --prefix frontend` 1006 个文件通过；`components/StreakCalendar.test.jsx` 的 2 项在本机
   （时区 Asia/Shanghai、本地日期已到周一）失败，在未改动的基线 `052d8aef` 上同样失败、换成 UTC（CI 的时区）
   通过——是既有的日期相关用例，与本次改动无关，未改它。
+- **发布**：主线 `6db7597a` → CI verify 通过（publish 作业因仓库变量未开而跳过，按既定方式由执行方用
+  `scripts/ci/publish-pages.py` 把 CI 验证过的 `verified-web` 产物提升到 gh-pages 根 `df3f3db6`）。
+  公网核对：`version.json` 3.16.18、`index.html` / `sw.js` / `version.json` / `manifest.json` 与
+  `assets/EasyData-*.js`、`assets/EasyDataBody-*.js` 同 CI 产物逐字节一致；在正式站域名上按 320 / 390 / 430
+  渲染，数据首页结构与身体数据详情均正常，无横向溢出、无控制台错误。
