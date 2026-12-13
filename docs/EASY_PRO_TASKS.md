@@ -591,3 +591,9 @@ videos（`views/Workout.jsx:616`、`components/SetVideo.jsx:225`）、watch（`l
      它只在策略关闭上游服务器时被抛出，Easy Pro 里不可达，未改。
   3. 其余带 openGym 的上游字符串（自托管、通行密钥、服务器同步、教练、集成、手表、年度回顾）随对应模块或页面一起关闭，
      Easy Pro 里不可达，未改。
+- **发布与公网核对（3.16.21，2026-12-14）**：本批次经 PR #238 合入主线，主线头 `2c8c1131`。CI `easy-pro-release`
+  verify 在 PR 上与主线上都**全部通过**（单测、隔离 SQL 演练、发布/回退演练、构建、Chromium 发布闸门；publish / android
+  作业因仓库变量未开而跳过）。按既定方式由执行方用 `scripts/ci/publish-pages.py` 把 **CI 验证过的 `verified-web` 产物**
+  （286 个文件，`index.html` SHA-256 `3f3f9321daf173999dcedf991dfffeff26f67315681c356ae33b41b7df42f2f2`）提升到
+  gh-pages 根 `71ceaf15`，脚本完成公网逐字节校验；随后独立复核：公网 `version.json` 为 3.16.21，`index.html` 与 `sw.js`
+  的 SHA-256 与 CI 产物一致，`release-source.json` 记录 `source = 2c8c1131e7…`。**回滚来源**：gh-pages 上一版 `aded1f03`（3.16.20）。
