@@ -138,6 +138,8 @@ export const useDuo = create((set, get) => ({
     const next = afterSet(s, 'partner', { now, restSec })
     persist(next)
     set({ session: next, note: '' })
+    // 后台自动投递：联网时记完就送，没送出去的留在本机，联网时再补（界面只在异常时显示数量）。
+    if (globalThis.navigator?.onLine !== false) get().flush().catch(() => {})
     return rec
   },
 

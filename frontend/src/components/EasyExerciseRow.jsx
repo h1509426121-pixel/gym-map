@@ -1,29 +1,24 @@
 import Icon from './Icon.jsx'
-import EasyExerciseFigure from './EasyExerciseFigure.jsx'
-import { useStore } from '../store/useStore.js'
-import { rowName, rowNameClass, rowSub, gearLine } from '../lib/easy-exercise-list.js'
+import { rowName, rowNameClass, rowSub } from '../lib/easy-exercise-list.js'
 
 // 添加动作弹窗、器械地图与动作库共用的紧凑动作行。
 //
-// 左边是一张图形（人体轮廓点亮主要肌群，或器械图标），中间是中文名与第二行（主要肌群 · 器械 ·
-// 这台器械在地图上的位置），右边只有一个操作；没有星标、没有中英双行。
-// 点名称进已有的动作详情，点右侧按钮直接添加；已经在目标里的动作右侧变成对勾。
+// 只有两行字（中文名；主要肌群 · 器械）和右侧一个信息按钮：点整行就是主动作（添加 / 替换），
+// 不先弹配置；想看动作详情点右侧的信息按钮。没有星标、没有中英双行、没有图形。
 
-export default function EasyExerciseRow({ ex, actionIcon = 'plus', actionLabel, onOpen, onAction, added = false }) {
-  const S = useStore(s => s.S)
+export default function EasyExerciseRow({ ex, onOpen, onAction, added = false }) {
   const name = rowName(ex)
-  const gear = gearLine(S, ex.id)
   return (
     <div className="ep-ex-row" data-added={added || undefined}>
-      <EasyExerciseFigure ex={ex} />
-      <button type="button" className="ep-ex-main" onClick={() => onOpen?.(ex)}>
+      <button type="button" className="ep-ex-main" onClick={() => onAction?.(ex)}>
         <span className={'ep-ex-name ' + rowNameClass(ex)}>{name}</span>
-        <span className="ep-ex-sub">{[rowSub(ex), gear].filter(Boolean).join(' · ')}</span>
+        <span className="ep-ex-sub">{rowSub(ex)}</span>
       </button>
-      <button type="button" className="iconbtn ep-icon-btn" aria-label={added ? `已添加「${name}」` : actionLabel || `添加「${name}」`}
-        onClick={() => onAction?.(ex)}>
-        <Icon name={added ? 'check' : actionIcon} />
-      </button>
+      {onOpen && (
+        <button type="button" className="iconbtn ep-icon-btn" aria-label={`查看「${name}」的详情`} onClick={() => onOpen(ex)}>
+          <Icon name="info" />
+        </button>
+      )}
     </div>
   )
 }

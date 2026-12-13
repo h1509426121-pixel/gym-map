@@ -4,7 +4,8 @@ import { useUI } from '../store/useUI.js'
 import { allExercises, exOr } from '../lib/exercises.js'
 import { exerciseNameFor } from '../lib/i18n.js'
 import { suggestedSubstitutes, relatedSubstitutes } from '../lib/exercise-substitutes.js'
-import { exerciseHistorySheet, exercisePicker, confirmSheet } from '../sheets.jsx'
+import { exerciseHistorySheet, confirmSheet } from '../sheets.jsx'
+import { openEasyExercisePicker } from './EasyExercisePicker.jsx'
 import { recordFromMap } from '../lib/easy-quick-record.js'
 import { musclesOfItem, lastUseOfItem, planUseOfItem } from '../lib/easy-gymmap-surface.js'
 import { todayISO } from '../lib/format.js'
@@ -115,9 +116,9 @@ function GymItem({ mapId, itemId, editing: startEditing, close }) {
       ))}
     </div> : <p className="small dim">还没有关联动作。关联后可以从地图直接开始训练。</p>}
     <div className="stack" style={{ marginTop: 12 }}>
-      <Button variant="tinted" onClick={() => exercisePicker(ex => {
+      <Button variant="tinted" onClick={() => openEasyExercisePicker({ title: '关联动作', onPick: ex => {
         update(s => { const m = mapById(s, mapId); if (m) s.gymMaps = { ...s.gymMaps, [mapId]: linkExercise(m, itemId, ex.id) } })
-      }, { title: '关联动作' })}>添加关联动作</Button>
+      } })}>添加关联动作</Button>
       <Button variant="danger" onClick={remove}>删除这台器械</Button>
     </div>
   </>

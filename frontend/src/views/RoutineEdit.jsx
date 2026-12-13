@@ -10,7 +10,7 @@ import { t, exerciseNameFor, exerciseNameClass } from '../lib/i18n.js'
 import { nameIn, said } from '../lib/a11y-name.js'
 import { supersetUnits, moveRoutineEntry, cleanupSg, exLine, pickedExerciseConfig } from '../lib/history.js'
 import { Thumb } from '../components/Media.jsx'
-import { glyphPicker, exercisePicker, exConfigSheet, confirmSheet, supersetSheet, printPlanSheet } from '../sheets.jsx'
+import { glyphPicker, exConfigSheet, confirmSheet, supersetSheet, printPlanSheet } from '../sheets.jsx'
 import { supersetMeta, setSupersetMeta } from '../lib/superset-meta.js'
 import { circuitOf, setCircuit, roundsPerStation, defaultCircuit, rememberRegular, restoreRegular } from '../lib/circuit.js'
 import { circuitLine, modeName, MODE_HINT } from '../lib/circuit-copy.js'
@@ -412,32 +412,29 @@ export default function RoutineEdit() {
       cleanupSg(ex)
     })
   }
-  // Replace (#110): the picker chooses what goes into slot `i`, and the slot keeps its sets, reps,
-  // weight and the rest (lib/routines.js replaceSlotExercise). "+" on a picker row replaces at
-  // once; tapping the row opens the new exercise's settings at those numbers first, the way the
-  // add flow does. One pick and the picker closes — it is a chooser here, not a stack you keep
-  // adding from. A slot that is no longer the exercise the sheet was opened on is left alone.
+  // Replace (#110): the same picker as everywhere else chooses what goes into slot `i`, and the
+  // slot keeps its sets, reps, weight and the rest (lib/routines.js replaceSlotExercise). One pick
+  // and the picker closes — it is a chooser here, not a stack you keep adding from. A slot that is
+  // no longer the exercise the sheet was opened on is left alone.
   const replace = i => {
     const openedOn = r.ex[i]?.id
-    const commit = (ex, fn) => {
-      picker.close()
-      let done = false
-      edit(x => { if (x[i] && x[i].id === openedOn) { x[i] = fn(x[i]); done = true } })
-      if (done) toast(t('Replaced with “{0}”', exerciseNameText(ex)))
-    }
-    const picker = exercisePicker((ex, quick) => {
-      // The slot and the history as they are now, not as this render saw them: a sync can land
-      // while the picker is open, and the new exercise's weight comes from its own sessions.
-      const live = useStore.getState().S
-      const slot = live.routines.find(x => x.id === id)?.ex[i]
-      if (!slot || slot.id !== openedOn) { picker.close(); return }
-      // "+" on the exercise that is already in the slot: nothing to replace, and no toast that
-      // says something was.
-      if (quick && ex.id === openedOn) { picker.close(); return }
-      if (quick) { commit(ex, current => replaceSlotExercise(current, ex.id, live, id)); return }
-      const next = replaceSlotExercise(slot, ex.id, live, id)
-      exConfigSheet(ex, next, cfg => commit(ex, current => ({ id: ex.id, sg: current.sg, ...cfg })), null, r, null, null, t('Replace'), { backups: true })
-    }, { title: t('Replace exercise'), like: openedOn, backups: r.ex[i]?.subs })
+    const sheet = openEasyExercisePicker({
+      title: t('Replace exercise'),
+      like: openedOn,
+      onPick: ex => {
+        sheet.close()
+        // The exercise that is already in the slot: nothing to replace, and no toast that says something was.
+        if (ex.id === openedOn) return
+        // The slot and the history as they are now, not as this render saw them: a sync can land
+        // while the picker is open, and the new exercise's weight comes from its own sessions.
+        const live = useStore.getState().S
+        const slot = live.routines.find(x => x.id === id)?.ex[i]
+        if (!slot || slot.id !== openedOn) return
+        let done = false
+        edit(x => { if (x[i] && x[i].id === openedOn) { x[i] = replaceSlotExercise(x[i], ex.id, live, id); done = true } })
+        if (done) toast(t('Replaced with “{0}”', exerciseNameText(ex)))
+      },
+    })
   }
   // This routine on paper (#282): the print step (sheets.jsx printPlanSheet, "With pictures"
   // #817), then the weekly printout's page for one session through the same two print paths: the

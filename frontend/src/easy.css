@@ -94,9 +94,9 @@
 .ep-today-list > [data-complete] { opacity: 0.55; }
 .ep-today-list > [data-complete] .ep-today-name { color: var(--label-2); }
 .ep-today-rest { margin: 6px 0 0; }
-/* 动作行右侧的那一个操作：第二套的图标按钮（.iconbtn），用强调色而不是中性色；已在目标里时是绿色。 */
+/* 动作行右侧的那一个操作：第二套的图标按钮（.iconbtn），用强调色而不是中性色；已经在目标里的动作整行变淡。 */
 .ep-icon-btn { color: var(--acc-ink); }
-.ep-ex-row[data-added] .ep-icon-btn { color: var(--green-ink); }
+.ep-ex-row[data-added] .ep-ex-name { color: var(--label-2); }
 
 /* ── 记组面板：一组一行，数字输入在中间，勾选与删除在右 ── */
 .ep-set-editor { display: grid; gap: 6px; padding: 2px 0 var(--space-3); }
@@ -126,27 +126,14 @@
   .ep-set-row, .ep-set-side { gap: 4px; }
 }
 
-/* ── 添加动作：首屏三个入口、四小段、紧凑的动作行 ── */
+/* ── 添加动作：搜索框、几个页签、一份紧凑的动作行 ── */
 .ep-picker { display: grid; gap: var(--space-3); }
-.ep-picker-links { display: inline-flex; align-items: center; gap: var(--space-1); }
-.ep-picker-entries { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
-.ep-picker-entry {
-  display: grid; justify-items: center; align-content: center; gap: 6px;
-  min-height: 72px; padding: 10px 6px;
-  background: var(--surface); border: 0; border-radius: var(--r-card);
-  color: var(--label); font: inherit; font-size: var(--fs-subhead); line-height: var(--lh-body);
-  transition: transform var(--fast) var(--ease);
-}
-.ep-picker-entry svg { display: block; width: 22px; height: 22px; color: var(--acc-ink); }
-.ep-picker-entry:focus-visible { outline: 2.5px solid var(--acc-ink); outline-offset: 2px; }
-.ep-picker-entry:active { transform: scale(var(--press-scale-card)); }
-.ep-picker-sec { display: grid; gap: 2px; }
-.ep-picker-bar-title { font-size: var(--fs-body); font-weight: 600; text-align: center; }
-/* 动作行：左边一张图形，中间名称与第二行，右边一个操作；行与行之间只有一条细线，从文字那一列开始。 */
-.ep-ex-row { --ex-inset: 52px; position: relative; display: flex; align-items: center; gap: var(--space-2); min-height: 46px; }
-.sect-b .ep-ex-row { --ex-inset: 66px; padding-inline: 14px; }
+.ep-picker .chips { margin: 0; }
+/* 动作行：左边名称与第二行，右边一个信息按钮；行与行之间只有一条细线。 */
+.ep-ex-row { position: relative; display: flex; align-items: center; gap: var(--space-2); min-height: 46px; }
+.sect-b .ep-ex-row { padding-inline: 14px; }
 .ep-ex-row + .ep-ex-row::before {
-  content: ''; position: absolute; inset-inline-start: var(--ex-inset); inset-inline-end: 0; top: 0;
+  content: ''; position: absolute; inset-inline: 0; top: 0;
   height: var(--hair); background: var(--sep);
 }
 .ep-ex-main {
@@ -157,14 +144,6 @@
 .ep-ex-main:focus-visible { outline: 2.5px solid var(--acc-ink); outline-offset: 2px; border-radius: var(--r-sm); }
 .ep-ex-name { font-size: var(--fs-body); line-height: var(--lh-body); }
 .ep-ex-sub { color: var(--label-2); font-size: var(--fs-footnote); line-height: var(--lh-small); }
-/* 动作图形：人体轮廓（点亮主要肌群）或器械图标，同一套线条与配色。 */
-.ep-ex-fig {
-  flex: none; display: grid; place-items: center; width: 44px; height: 44px;
-  background: var(--surface-2); border-radius: var(--r); color: var(--label-2); overflow: hidden;
-}
-.ep-ex-fig svg { display: block; width: 34px; height: 34px; }
-.ep-ex-fig-sil { fill: var(--sep); }
-.ep-ex-fig-on { fill: var(--acc); }
 
 /* ── 器械地图：竖版示意图（默认）与平面图（改位置、换底图） ── */
 .ep-gmap-card { padding: var(--space-2); }

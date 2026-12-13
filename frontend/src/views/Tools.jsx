@@ -7,7 +7,7 @@ import { t, tn, exerciseNameFor, exerciseNameClass } from '../lib/i18n.js'
 import { fmtNum } from '../lib/format.js'
 import Icon from '../components/Icon.jsx'
 import { Segmented, Stepper, TextField } from '../components/ui.jsx'
-import { exercisePicker } from '../sheets.jsx'
+import { openEasyExercisePicker } from '../components/EasyExercisePicker.jsx'
 import { best1RM, formulaOf } from '../lib/onerm.js'
 import { lastBW, modeOf } from '../lib/history.js'
 import { dropGrid } from '../lib/plates.js'
@@ -86,7 +86,7 @@ function useLift(S, lifts) {
   const best = useMemo(() => (id ? best1RM(S, id, formulaOf(S), currentDbLoad(S, id)) : null), [S.workouts, id]) // eslint-disable-line react-hooks/exhaustive-deps
   const oneRm = typed ?? (best?.est || 100)
   const pick = next => { setId(next); setTyped(null) }
-  const other = () => { const p = exercisePicker(ex => { pick(ex.id); p.close() }, { title: t('Pick a lift') }) }
+  const other = () => openEasyExercisePicker({ title: t('Pick a lift'), onPick: ex => pick(ex.id) })
   const grid = dropGrid(S, id ? { id } : {})
   return { id, best, oneRm, setOneRm: setTyped, pick, other, grid, typed: typed != null }
 }

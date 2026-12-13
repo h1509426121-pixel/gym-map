@@ -505,13 +505,11 @@ export default function Settings({ page = null, find = null, via = null, entryKe
   }
   const on = id => isOn(S, id)
   const mode = scheduleModeOf(S)
-  const layout = ['list', 'compact', 'focus'].includes(S.workoutView) ? S.workoutView : 'cards'
-  const layoutLabel = { cards: t('Cards'), list: t('List'), compact: t('Compact') }[layout]
   const activeProfile = (S.equipProfiles || []).find(p => p.id === S.activeEquipId)
   const themeLabel = { dark: t('Dark'), light: t('Light'), system: t('System') }[S.theme || 'dark'] || t('Dark')
   // The value a root row shows, so most questions are answered without opening the page.
   const preview = {
-    workout: () => (S.restSec > 0 ? t('{0} rest', fmtRest(S.restSec)) : t('No rest timer')) + ' · ' + layoutLabel,
+    workout: () => (S.restSec > 0 ? t('{0} rest', fmtRest(S.restSec)) : t('No rest timer')),
     alerts: () => [S.sound ? t('Sound') : null, canVibrate && S.vibrate !== false ? t('Vibrate') : null, S.timerFlash ? t('Flash') : null].filter(Boolean).join(' · ') || t('Silent'),
     reminders: () => (S.reminder?.on ? (S.reminder.time || DEF.reminder?.time || '') : t('Off')),
     plan: () => (mode === 'rotation' ? t('Rotation') : t('Fixed Week')) + ' · ' + shortWeekday(weekStartOf(S)),
@@ -638,17 +636,15 @@ export default function Settings({ page = null, find = null, via = null, entryKe
         {restPauseRow}
       </Section>
       <Section title={t('Logging')}>
-        {/* Two names for the same judgement, so the column asks in the scale you already think in.
-            The (i) sits before the control: you read it on the way to the choice, not after it. */}
-        {on('effort') && <Row icon="gauge" iconTint="var(--purple)" title={t('Effort per set')}>
-          <button className="helpbtn" aria-label={t('What are RIR and RPE?')} onClick={effortHelpSheet}><Icon name="info" /></button>
-          <Segmented className="seg-inline"
-            options={[{ value: 'none', label: t('Off') }, { value: 'rir', label: t('RIR') }, { value: 'rpe', label: t('RPE') }]}
-            value={effortOf(S)} onChange={v => update(s => { s.effort = v; delete s.showRir })} />
+        {/* 一套可选的简单强度记录：关着就只记重量和次数；打开后每组旁边多一格「强度」。 */}
+        {on('effort') && <Row icon="gauge" iconTint="var(--purple)" title={t('Effort per set')}
+          subtitle={t('Optional. Rate how hard each set was, next to weight and reps.')}>
+          <Switch aria-label={t('Effort per set')} checked={effortOf(S) !== 'none'}
+            onChange={v => update(s => { s.effort = v ? 'rpe' : 'none'; delete s.showRir })} />
         </Row>}
-        {/* Off: warm-up rows lose their effort cell, in every layout and Focus (#1374). */}
+        {/* Off: warm-up rows lose their effort cell (#1374). */}
         {effortOf(S) !== 'none' && <Row icon="sunrise" iconTint="var(--orange)" title={t('Rate warm-ups too')}
-          subtitle={t('Off keeps RIR or RPE for the sets that count.')}>
+          subtitle={t('Off keeps the rating for the sets that count.')}>
           <Switch aria-label={t('Rate warm-ups too')} checked={warmupEffortOn(S)} onChange={v => update(s => { s.warmupEffort = v })} />
         </Row>}
         {/* The line under each exercise that the rows are held against (#173). Tapping the line in
@@ -685,66 +681,16 @@ export default function Settings({ page = null, find = null, via = null, entryKe
         {/* #1423: one warm-up ramp of your own instead of the built-in one (lib/warmup-ramp.js rampOf). */}
         {on('plates') && <Row icon="sunrise" iconTint="var(--orange)" title={t('Your warm-up ramp')} value={rampLine(S)} accessory="chevron"
           onClick={() => useUI.getState().openSheet(close => <WarmupRampSheet close={close} />)} />}
-        {/* One exercise at a time (cards with Prev/Next), the whole session stacked as a
-            scrollable list, or that list stripped to just names and set rows (compact). Legacy or
-            unknown values read as cards. The workout's ⋯ menu can override it for one session. */}
-        <Row icon="layout" iconTint="var(--blue)" title={t('Layout')}>
-          <Segmented className="seg-inline"
-            options={[{ value: 'cards', label: t('Cards') }, { value: 'list', label: t('List') }, { value: 'compact', label: t('Compact') }, { value: 'focus', label: t('Focus') }]}
-            value={layout} onChange={v => update(s => { s.workoutView = v })} />
-        </Row>
-        {/* The saved side of the Layout menu's "Collapse completed exercises" (#241): on here, every
+        {/* The saved side of the header menu's "Collapse completed exercises" (#241): on here, every
             session starts with it, and the menu still flips it for one session. Setting it here
             also drops a running session's own choice, so the switch does what it says right away. */}
         <Row icon="minimize" iconTint="var(--teal)" title={t('Collapse completed exercises')}
-          subtitle={t('In List and Compact, a finished exercise folds into one line.')}>
+          subtitle={t('A finished exercise folds into one line.')}>
           <Switch aria-label={t('Collapse completed exercises')} checked={!!S.collapseCompleted}
             onChange={v => update(s => { s.collapseCompleted = v; if (s.active) delete s.active.collapseCompleted })} />
         </Row>
-        {/* Its counterpart for Cards and Focus (#523): Prev, Next and the swipe jump over an
-            exercise whose every set is done. */}
-        <Row icon="skipForward" iconTint="var(--teal)" title={t('Skip completed exercises')}
-          subtitle={t('In Cards and Focus, Prev and Next hop over a finished exercise.')}>
-          <Switch aria-label={t('Skip completed exercises')} checked={S.skipCompleted === true}
-            onChange={v => update(s => { if (v) s.skipCompleted = true; else delete s.skipCompleted })} />
-        </Row>
-        {/* #1017: what a timed exercise already does (#532), for every exercise: once the rest
-            after its last set runs out, the next exercise comes up without a tap. On unless
-            switched off (#1149): lifters expect the app to move on by itself. */}
-        <Row icon="chevronRight" iconTint="var(--teal)" title={t('Next exercise when the rest ends')}
-          subtitle={t('In Cards and Focus, the next exercise comes up by itself once the rest after the last set runs out. Hands stay on the chalk.')}>
-          <Switch aria-label={t('Next exercise when the rest ends')} checked={S.autoNextExercise !== false}
-            onChange={v => update(s => { if (v) delete s.autoNextExercise; else s.autoNextExercise = false })} />
-        </Row>
       </Section>
       <Section title={t('Before and during')}>
-        {/* #930: the Start button starts today's plan in one tap (the default), or asks which
-            workout every time. A long press on it always asks. */}
-        <Row icon="play" iconTint="var(--green)" title={t('Start button')}
-          subtitle={t('A long press on Start always lets you pick.')}>
-          <Segmented className="seg-inline"
-            options={[{ value: 'today', label: t('Today’s plan') }, { value: 'ask', label: t('Let me pick') }]}
-            value={S.startPick === 'ask' ? 'ask' : 'today'} onChange={v => update(s => { if (v === 'ask') s.startPick = 'ask'; else delete s.startPick })} />
-        </Row>
-        {/* #976: a planned session opens on what it holds, with Start at its foot. */}
-        <Row icon="list" iconTint="var(--blue)" title={t('Preview before starting')}
-          subtitle={t('See the exercises and weights first, then tap Start.')}>
-          <Switch aria-label={t('Preview before starting')} checked={S.previewStart === true}
-            onChange={v => update(s => { if (v) s.previewStart = true; else delete s.previewStart })} />
-        </Row>
-        {/* The quick weigh-in that opens on Start (sheets.jsx startFlow, issue #137); off skips
-            straight to the session. Home and Stats still log weight by hand. */}
-        {on('body') && <Row icon="scale" iconTint="var(--green)" title={t('Weigh in before workouts')}
-          subtitle={t('Asks for your body weight when a workout starts. Off starts the session straight away.')}>
-          <Switch checked={S.weighIn !== false} onChange={v => update(s => { s.weighIn = v })} />
-        </Row>}
-        {/* The daily-form check-in (v1.4.5, lib/daily-form.js): asked once on its own, then this. */}
-        {on('health') && <Row icon="moon" iconTint="var(--indigo)" title={t('Daily check-in')}
-          subtitle={t('Sleep, energy, soreness and stress in four taps before you train. On a rough day it offers to go lighter.')}>
-          <Switch aria-label={t('Daily check-in')} checked={S.dailyForm === true} onChange={v => update(s => { s.dailyForm = v })} />
-        </Row>}
-        {/* #1535: a workout started on the Apple Watch or Wear OS watch asks a short check-in first.
-            On by default once the check-in is (lib/daily-form.js watchCheckinOn). */}
         {on('health') && MOBILE && S.dailyForm === true && <Row icon="watch" iconTint="var(--indigo)" title={t('Ask on the watch too')}
           subtitle={t('Starting from your wrist? Three quick taps there first, once a day.')}>
           <Switch aria-label={t('Ask on the watch too')} checked={S.dailyFormWatch !== false}
@@ -844,9 +790,6 @@ export default function Settings({ page = null, find = null, via = null, entryKe
           <Row icon="plusCircle" iconTint="var(--green)" title={t('Weight and reps buttons')} subtitle={t('Off: tap the number and type it')}>
             <Switch checked={wc.steppers} onChange={v => setWc('steppers', v)} />
           </Row>
-          <Row icon="bolt" iconTint="var(--orange)" title={t('Drop and burst shortcuts on every set')}>
-            <Switch checked={wc.setShortcuts} onChange={v => setWc('setShortcuts', v)} />
-          </Row>
           {/* Swipe actions (v1.3.11): not a button, but the same question of what a set row does. The
               one switch covers Plan's lists too; the stored key keeps its old name, swipeSets. */}
           <Row icon="swap" iconTint="var(--indigo)" title={t('Swipe actions')} subtitle={t('Sets, routines and the loop: left removes, right copies')}>
@@ -860,12 +803,6 @@ export default function Settings({ page = null, find = null, via = null, entryKe
           {/* The live session's body (#670): at the end of the chip row, or in the header without it. */}
           <Row icon="figureStrength" iconTint="var(--orange)" title={t('Muscle map at the top')} subtitle={t('A tiny body that lights up as you tick sets. Tap it for the details.')}>
             <Switch aria-label={t('Muscle map at the top')} checked={wc.muscleMap} onChange={v => setWc('muscleMap', v)} />
-          </Row>
-          <Row icon="link" iconTint="var(--blue)" title={t('Superset buttons in the exercise header')}>
-            <Switch checked={wc.pairButtons} onChange={v => setWc('pairButtons', v)} />
-          </Row>
-          <Row icon="swap" iconTint="var(--teal)" title={t('Move, swap and remove buttons below the exercise')}>
-            <Switch checked={wc.exerciseButtons} onChange={v => setWc('exerciseButtons', v)} />
           </Row>
         </Section>
       </>
@@ -1651,28 +1588,6 @@ export function RestKindSheet({ kind, close }) {
   </>
 }
 const restKindSheet = kind => useUI.getState().openSheet(close => <RestKindSheet kind={kind} close={close} />)
-
-function effortHelpSheet() {
-  useUI.getState().openSheet(close => <>
-    <h3>{t('Effort per set')}</h3>
-    <div className="muted small" style={{ lineHeight: 1.5 }}>
-      {t('How hard a set was, logged next to weight and reps. Two scales for the same judgement, counted from opposite ends.')}
-    </div>
-    <div className="efftbl">
-      <div className="r hd"><span className="n">{t('RIR')}</span><span className="n">{t('RPE')}</span><span className="f">{t('How it felt')}</span></div>
-      {EFFORT_ROWS.map(([rir, rpe, feel], i) => (
-        <div key={rir} className={'r' + (i === EFFORT_TYPICAL ? ' on' : '')}>
-          <span className="n">{rir}</span><span className="n">{rpe}</span><span className="f">{t(feel)}</span>
-        </div>
-      ))}
-    </div>
-    <div className="dim small" style={{ lineHeight: 1.5, display: 'grid', gap: 8 }}>
-      <div>{t('RIR counts the reps you left in the tank; RPE reads the same effort off a 10-point scale, so RPE ≈ 10 − RIR. Pick whichever you already think in.')}</div>
-      <div>{t('The highlighted row is where most working sets land. Sets you have already logged keep their own scale, and nothing else reads the value, so progression and estimated 1RM are unaffected.')}</div>
-    </div>
-    <div style={{ height: 8 }} />
-  </>)
-}
 
 function NotificationsCard({ S, update, toast }) {
   if (MOBILE) return <MobileReminderCard S={S} update={update} toast={toast} />

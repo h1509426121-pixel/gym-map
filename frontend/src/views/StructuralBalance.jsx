@@ -7,7 +7,8 @@ import { t, exerciseNameFor, exerciseNameClass } from '../lib/i18n.js'
 import { nameIn } from '../lib/a11y-name.js'
 import Icon from '../components/Icon.jsx'
 import { Button, Segmented } from '../components/ui.jsx'
-import { exercisePicker, bwSheet } from '../sheets.jsx'
+import { bwSheet } from '../sheets.jsx'
+import { openEasyExercisePicker } from '../components/EasyExercisePicker.jsx'
 import { computeBalance, overrideKey, withOverride } from '../lib/structuralBalance.js'
 import { balanceStatusView } from '../lib/structuralBalance-view.js'
 import { TEMPLATES, TEMPLATE_LIST, DEFAULT_TEMPLATE_ID, EVALUATION_MODES } from '../lib/structuralBalanceTemplates.js'
@@ -42,7 +43,7 @@ export default function StructuralBalance() {
   // Headed by what a pick does here, like the routine editor's Replace (#110): the picker's own
   // heading is "Add exercise".
   const changeExercise = role => {
-    const picker = exercisePicker(ex => { setOverride(role, ex.id); picker.close() }, { title: t('Change exercise') })
+    openEasyExercisePicker({ title: t('Change exercise'), onPick: ex => { setOverride(role, ex.id) } })
   }
 
   return <>

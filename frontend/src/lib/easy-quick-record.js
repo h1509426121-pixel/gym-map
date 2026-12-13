@@ -13,6 +13,7 @@ import { addExerciseToSession } from '../components/Nfc.jsx'
 import { nav } from './nav.js'
 import { requestMapPick } from './easy-map-pick.js'
 import { liveActive, todayIds } from './easy-today.js'
+import { moveActiveWorkoutUnitTo } from './active-workout-order.js'
 import {
   isWarmupRow, isSideSet, toggleSide, setSideField, markWarmupEdited, makeSideSet, WEIGHT_ORIGIN_MANUAL,
 } from './workout-model.js'
@@ -196,8 +197,16 @@ export function currentPlanIds() {
   return [...ids]
 }
 
-/** 把一个动作加进今天这堂训练；已经在里面就返回 false。 */
+/**
+ * 把一个动作加进今天这堂训练；已经在里面就返回 false。
+ * 会话只在真正添加时才建立：今天排的动作里已经有它，就只说一句，不建会话。
+ */
 function addToToday(exId) {
+  const S = store().S
+  if (!liveActive(S)) {
+    if (new Set(currentPlanIds()).has(exId)) { ui().toast('这个动作已经在今天的训练里'); return false }
+    if (!startToday(todayIds(S))) return false
+  }
   if (sessionIds().has(exId)) { ui().toast('这个动作已经在今天的训练里'); return false }
   return addExerciseToSession(exId) >= 0
 }
@@ -209,11 +218,10 @@ export function openMapPickForToday() {
   nav('/gym-map?pick=1')
 }
 
-/** 临时加一个动作进当前训练（计划外的动作也记在今天这堂里，不动周计划）。 */
+/** 临时加一个动作进当前训练（计划外的动作也记在今天这堂里，不动周计划）。打开选择器不建会话。 */
 export function pickAndAddExercise() {
   openEasyExercisePicker({
     title: '添加动作',
-    planIds: currentPlanIds(),
     onMap: openMapPickForToday,
     onPick: ex => {
       const ok = addToToday(ex.id)
@@ -223,10 +231,35 @@ export function pickAndAddExercise() {
   })
 }
 
-/** 结束并保存：走训练页同一条保存路径（生成历史记录、PR、总结）。 */
+/** 结束并保存：走训练页同一条保存路径（生成历史记录、PR），安静保存后留在训练首页。 */
 export function finishAndSave() {
   if (!liveActive(store().S)) return false
-  finishWorkoutNow()
+  finishWorkoutNow({ quiet: true })
+  return true
+}
+
+/**
+ * 训练首页上的拖动排序：把第 fromIdx 个动作（超级组整组一起）挪到第 toIdx 个动作所在的位置。
+ * 计时中的组按位置写，先等它结束。
+ */
+export function moveTodayEntry(fromIdx, toIdx) {
+  const A = liveActive(store().S)
+  if (!A) return false
+  const units = supersetUnits(A.entries)
+  const from = units.findIndex(u => u.includes(fromIdx))
+  const to = units.findIndex(u => u.includes(toIdx))
+  if (from < 0 || to < 0 || from === to) return false
+  if (ui().work) return false
+  ui().stopWork?.()
+  let moved = null
+  store().update(s => { moved = moveActiveWorkoutUnitTo(s.active, fromIdx, to) }, true)
+  if (!moved) return false
+  // 休息条指着动作下标：跟着挪（和完整训练页的拖动同一套）。
+  const rest = ui().timer
+  if (rest && rest.forIdx != null) {
+    const forIdx = moved.indices.indexOf(rest.forIdx)
+    if (forIdx >= 0) useUI.setState({ timer: { ...rest, forIdx } })
+  }
   return true
 }
 

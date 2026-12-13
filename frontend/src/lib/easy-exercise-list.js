@@ -148,52 +148,15 @@ export function gearLine(S, exId) {
   return gear.length > 1 ? `${name} 等 ${gear.length} 台` : name
 }
 
-/**
- * 选择器首屏：只给四小段，不把整个动作库铺开（产品指令 §2）。
- *   最近使用（30 天内练过）→ 常用动作（练过两次以上或收藏）→ 计划里的动作 → 少量推荐
- * 每段最多 `limit` 条，已经出现过的动作不会在后面重复；没有任何个人记录时只有「推荐」，
- * 推荐按常用度排、不随机。`planIds` 由调用方给（今天这堂或正在编辑的那一天）。
- */
-export function homeSections(S, { planIds = null, now = Date.now(), limit = 5, all = null } = {}) {
-  const base = all || allExercises(S)
-  const byId = new Map(base.map(e => [e.id, e]))
-  const last = lastUsedOf(S)
-  const count = useCountOf(S)
-  const planned = planIds ? new Set(planIds) : plannedIdsOf(S)
-  const profile = activeProfile(S)
-  const recentFrom = now - RECENT_DAYS * 864e5
-  const seen = new Set()
-  const take = ids => {
-    const out = []
-    for (const id of ids) {
-      if (out.length >= limit) break
-      if (seen.has(id)) continue
-      const e = byId.get(id)
-      if (!e) continue
-      seen.add(id)
-      out.push(e)
-    }
-    return out
-  }
-  const name = e => exerciseNamePlain(e) || e.n || e.id
-
-  const recent = take([...last.entries()].filter(([, at]) => at >= recentFrom).sort((a, b) => b[1] - a[1]).map(([id]) => id))
-  const frequent = take([
-    ...base.filter(e => isFav(S, e.id)).map(e => e.id),
-    ...[...count.entries()].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).map(([id]) => id),
-  ])
-  const plan = take([...planned])
-  const recommend = base
-    .filter(e => !seen.has(e.id) && (!profile || exAvailable(S, e)))
-    .sort((a, b) => (everydayScore(b) - everydayScore(a)) || name(a).localeCompare(name(b), 'zh-Hans-CN'))
-    .slice(0, limit)
-
-  return [
-    { key: 'recent', title: '最近使用', items: recent },
-    { key: 'frequent', title: '常用动作', items: frequent },
-    { key: 'plan', title: '计划里的动作', items: plan },
-    { key: 'recommend', title: '推荐', items: recommend },
-  ].filter(sec => sec.items.length > 0)
+/** 最近练过的动作（默认 30 天内），最近练的在前；这段时间没练过就是空，不拿别的动作冒充。 */
+export function recentExercises(S, { all = null, now = Date.now(), days = RECENT_DAYS } = {}) {
+  const byId = new Map((all || allExercises(S)).map(e => [e.id, e]))
+  const from = now - days * 864e5
+  return [...lastUsedOf(S).entries()]
+    .filter(([, at]) => at >= from)
+    .sort((a, b) => b[1] - a[1])
+    .map(([id]) => byId.get(id))
+    .filter(Boolean)
 }
 
 /** 「常用动作」入口的完整清单：练过、收藏或已经在模板里的动作，按个人使用顺序排。 */

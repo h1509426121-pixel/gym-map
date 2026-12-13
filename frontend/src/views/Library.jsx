@@ -9,7 +9,6 @@ import SpNav from '../components/SpNav.jsx'
 import { Button, SearchField } from '../components/ui.jsx'
 import EasyExerciseRow from '../components/EasyExerciseRow.jsx'
 import EasyExerciseFilters from '../components/EasyExerciseFilters.jsx'
-import { laddersSheet } from '../components/Ladders.jsx'
 import { useAutoMore } from '../lib/use-auto-more.js'
 import { EASY_EXERCISE_MEDIA } from '../lib/easy-defaults.js'
 
@@ -58,8 +57,7 @@ export default function Library() {
 
   return (
     <div className="narrow">
-      <SpNav title={t('Exercises')} backLabel="训练" backTo="/training" summary={summary}
-        actions={<Button variant="ghost" size="sm" onClick={laddersSheet}>{t('Ladders')}</Button>} />
+      <SpNav title={t('Exercises')} backLabel="训练" backTo="/training" summary={summary} />
 
       <div className="row" style={{ marginBottom: 12 }}>
         <div style={{ flex: 1, minWidth: 0 }}>

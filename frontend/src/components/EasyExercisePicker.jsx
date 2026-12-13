@@ -1,168 +1,135 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
-import { BODYPARTS, allExercises, warmSearch } from '../lib/exercises.js'
-import { exerciseList, filterOptions, homeSections, frequentExercises } from '../lib/easy-exercise-list.js'
+import { BODYPARTS, EXIDX, allExercises, warmSearch } from '../lib/exercises.js'
+import { exerciseList, filterOptions, frequentExercises, recentExercises } from '../lib/easy-exercise-list.js'
+import { sameMuscleFirst, swapMuscleOf } from '../lib/similar-exercises.js'
 import { t } from '../lib/i18n.js'
+import { MUSCLE_NAME } from '../lib/muscles.js'
 import { customExSheet, exerciseDetailSheet } from '../sheets.jsx'
 import EasyExerciseRow from './EasyExerciseRow.jsx'
 import EasyExerciseFilters from './EasyExerciseFilters.jsx'
 import { Button, SearchField } from './ui.jsx'
 import Icon from './Icon.jsx'
 
-// 添加动作 —— 今日训练、周计划、模板编辑共用的同一个选择器（产品指令 §2、§3）。
+// 添加动作 —— 全软件唯一的一个动作选择器（今日训练、周计划、模板、替换动作都用它）。
 //
-// 首屏只回答「我现在想加什么」：
-//   三个入口（常用动作 / 按肌群 / 器械地图）+ 四小段（最近使用、常用动作、计划里的动作、少量推荐）
-// 不一打开就铺几百个动作；搜索与新建动作在标题右侧，不占首屏。完整动作库通过搜索、分类和
-// 「查看全部动作」进入。排序、搜索、名称规范与动作库共用 lib/easy-exercise-list.js。
-//
-// 器械地图不是必须步骤：自由重量、自重与自定义动作都能在这里直接添加。
+// 只有一条路：搜索框 + 几个页签（常用 / 最近练过 / 全部 / 按肌群；替换动作时多一个「同肌群」；
+// 发起方给了地图入口时多一个「地图」）+ 一份清单。点动作就是直接添加，不先弹配置；动作详情在
+// 每行右侧的信息按钮里。器械与动作类型收在「筛选」面板里，没有收藏 / 已选 / 卡片列表切换。
+// 排序、搜索、名称规范与动作库共用 lib/easy-exercise-list.js。
 
 const PAGE = 30
-const VIEW_TITLE = { frequent: '常用动作', muscle: '按肌群', all: '全部动作' }
 
-export default function EasyExercisePicker({ title = '添加动作', onPick, close, actionIcon = 'plus', actionLabel, onOpen, onMap = null, planIds = null }) {
+export default function EasyExercisePicker({ title = '添加动作', onPick, close, onOpen, onMap = null, like = null }) {
   const S = useStore(s => s.S)
   const [q, setQ] = useState('')
-  const [view, setView] = useState('home')
+  const [tab, setTab] = useState(like ? 'same' : 'frequent')
   const [bp, setBp] = useState('')
   const [cats, setCats] = useState([])
   const [eqs, setEqs] = useState([])
   const [shown, setShown] = useState(PAGE)
-  const [searching, setSearching] = useState(false)
-  const searchRef = useRef(null)
   // 搜索词在第一次按键之前就准备好（lib/exercises.js warmSearch），第一次输入不卡。
   useEffect(() => { warmSearch(allExercises(useStore.getState().S)) }, [])
-  useEffect(() => { if (searching) searchRef.current?.focus() }, [searching])
 
   const qNow = q.trim()
-  const home = useMemo(() => homeSections(S, { planIds }), [S, planIds])
-  const frequent = useMemo(() => (view === 'frequent' && !qNow ? frequentExercises(S) : []), [S, view, qNow])
-  const scopedBp = view === 'muscle' ? bp : ''
+  // 替换动作：默认只列练同一块肌肉的动作（同器械的在前），「全部」页签里是所有动作。
+  const likeEx = like ? (EXIDX[like] || allExercises(S).find(e => e.id === like) || null) : null
+  const same = useMemo(() => (likeEx ? sameMuscleFirst(allExercises(S), likeEx) : []), [S, likeEx])
+  const sameTg = likeEx ? swapMuscleOf(likeEx) : ''
+  const scopedBp = tab === 'muscle' && !qNow ? bp : ''
+  const scopeAll = tab === 'same' && !qNow ? same : null
   const { list, hidden, catOn, eqOn, profile } = useMemo(
-    () => exerciseList(S, { q, bp: scopedBp, cats, eqs }),
-    [S, q, scopedBp, cats, eqs])
+    () => exerciseList(S, { q, bp: scopedBp, cats, eqs, all: scopeAll }),
+    [S, q, scopedBp, cats, eqs, scopeAll])
+  const frequent = useMemo(() => (tab === 'frequent' && !qNow ? frequentExercises(S) : []), [S, tab, qNow])
+  const recent = useMemo(() => (tab === 'recent' && !qNow ? recentExercises(S) : []), [S, tab, qNow])
   const filtersOn = catOn.length + eqOn.length
-  const filtersFor = (nextCats, nextEqs) => filterOptions(S, { q, bp: scopedBp, cats: nextCats, eqs: nextEqs })
+  const filtersFor = (nextCats, nextEqs) => filterOptions(S, { q, bp: scopedBp, cats: nextCats, eqs: nextEqs, all: scopeAll })
   const openFilters = () => useUI.getState().openSheet(c => (
     <EasyExerciseFilters close={c} cats={cats} eqs={eqs} filtersFor={filtersFor}
       onChange={(nextCats, nextEqs) => { setCats(nextCats); setEqs(nextEqs); setShown(PAGE) }} />
   ))
 
-  const go = next => { setView(next); setQ(''); setSearching(false); setShown(PAGE) }
+  const go = next => { setTab(next); setQ(''); setShown(PAGE) }
   const rows = items => (
     <div className="ep-picker-list" aria-label="动作">
       {items.map(ex => (
-        <EasyExerciseRow key={ex.id} ex={ex} actionIcon={actionIcon} actionLabel={actionLabel}
-          onOpen={onOpen || (e => exerciseDetailSheet(e))} onAction={e => onPick(e, true)} />
+        <EasyExerciseRow key={ex.id} ex={ex} onOpen={onOpen || (e => exerciseDetailSheet(e))} onAction={e => onPick(e, true)} />
       ))}
     </div>
   )
-
-  const showHome = view === 'home' && !qNow
-  const items = qNow ? list : view === 'frequent' ? frequent : view === 'home' ? [] : list
+  const plain = tab === 'frequent' || tab === 'recent'
+  const items = qNow || !plain ? list : tab === 'frequent' ? frequent : recent
+  const canFilter = qNow || !plain
+  const tabs = [
+    likeEx && { key: 'same', label: '同肌群' },
+    { key: 'frequent', label: '常用' },
+    { key: 'recent', label: '最近练过' },
+    { key: 'all', label: '全部' },
+    { key: 'muscle', label: '按肌群' },
+  ].filter(Boolean)
+  const caption = qNow ? `「${qNow}」的搜索结果`
+    : tab === 'same' ? `练同一块肌肉的动作（${t(MUSCLE_NAME[sameTg] || sameTg)}）`
+      : tab === 'muscle' ? (bp ? `${t(bp)}的动作` : '按肌群挑动作')
+        : '全部动作'
+  const empty = qNow ? '没有匹配的动作。换个词，或者放宽筛选。'
+    : tab === 'frequent' ? '还没有常用的动作。练过、收藏过或放进计划的动作会出现在这里。'
+      : tab === 'recent' ? '最近 30 天没有练过动作。'
+        : tab === 'same' ? '没有练同一块肌肉的动作，到「全部」里看看。'
+          : '没有匹配的动作。'
 
   return (
     <div className="ep-picker">
-      <div className="row between">
-        <h3 style={{ margin: 0 }}>{title}</h3>
-        <span className="row ep-picker-links" style={{ gap: 4 }}>
-          <Button variant="ghost" size="sm" aria-expanded={searching}
-            onClick={() => setSearching(v => { if (v) setQ(''); return !v })}>{searching ? '收起搜索' : '搜索'}</Button>
-          <Button variant="ghost" size="sm" onClick={() => customExSheet(null, ex => onPick(ex, true), qNow)}>新建动作</Button>
-        </span>
+      <h3 style={{ margin: 0 }}>{title}</h3>
+
+      <SearchField value={q} onChange={e => { setQ(e.target.value); setShown(PAGE) }} onClear={() => setQ('')}
+        placeholder="搜索动作" aria-label="搜索动作" inputMode="search" />
+
+      <div className="chips" role="group" aria-label="查找动作的方式">
+        {tabs.map(x => (
+          <button key={x.key} type="button" className={'chip' + (tab === x.key && !qNow ? ' on' : '')} aria-pressed={tab === x.key && !qNow}
+            onClick={() => go(x.key)}>{x.label}</button>
+        ))}
+        {onMap && (
+          <button type="button" className="chip" onClick={() => { close?.(); onMap() }}><Icon name="map" /> 地图</button>
+        )}
       </div>
 
-      {searching && (
-        <div className="row">
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <SearchField ref={searchRef} value={q} onChange={e => { setQ(e.target.value); setShown(PAGE) }} onClear={() => setQ('')}
-              placeholder="搜动作名称" aria-label="搜索动作" inputMode="search" />
-          </div>
-          {!showHome && (
-            <Button size="sm" icon="slider" aria-haspopup="dialog" onClick={openFilters}>筛选{filtersOn ? `（${filtersOn}）` : ''}</Button>
-          )}
+      {tab === 'muscle' && !qNow && (
+        <div className="chips wrap" role="group" aria-label="肌群">
+          {BODYPARTS.map(b => (
+            <button key={b} type="button" className={'chip' + (bp === b ? ' on' : '')} aria-pressed={bp === b}
+              onClick={() => { setBp(bp === b ? '' : b); setShown(PAGE) }}>{t(b)}</button>
+          ))}
         </div>
       )}
 
-      {showHome ? (
-        <>
-          <div className="ep-picker-entries" role="group" aria-label="查找动作的三种方式">
-            <button type="button" className="ep-picker-entry" onClick={() => go('frequent')}>
-              <Icon name="star" /><span>常用动作</span>
-            </button>
-            <button type="button" className="ep-picker-entry" onClick={() => go('muscle')}>
-              <Icon name="figureStrength" /><span>按肌群</span>
-            </button>
-            {onMap && (
-              <button type="button" className="ep-picker-entry" onClick={() => { close?.(); onMap() }}>
-                <Icon name="map" /><span>器械地图</span>
-              </button>
-            )}
-          </div>
-
-          {home.map(sec => (
-            <section key={sec.key} className="ep-picker-sec" aria-label={sec.title}>
-              <h4 className="sec">{sec.title}</h4>
-              {rows(sec.items)}
-            </section>
-          ))}
-
-          <Button variant="tinted" onClick={() => go('all')}>查看全部动作</Button>
-        </>
-      ) : (
-        <>
-          {qNow ? (
-            <p className="small dim">「{qNow}」的搜索结果</p>
-          ) : (
-            <div className="row between">
-              <Button variant="ghost" size="sm" icon="chevronLeft" onClick={() => go('home')}>返回</Button>
-              <span className="ep-picker-bar-title">{VIEW_TITLE[view] || '动作'}</span>
-              {view === 'all' ? (
-                <Button variant="ghost" size="sm" aria-haspopup="dialog" onClick={openFilters}>筛选{filtersOn ? `（${filtersOn}）` : ''}</Button>
-              ) : <span />}
-            </div>
-          )}
-
-          {(view === 'muscle' || view === 'all') && !qNow && (
-            <div className="chips" role="group" aria-label="部位">
-              {view === 'all' && (
-                <button type="button" className={'chip' + (!bp ? ' on' : '')} aria-pressed={!bp} onClick={() => { setBp(''); setShown(PAGE) }}>全部</button>
-              )}
-              {BODYPARTS.map(b => (
-                <button key={b} type="button" className={'chip' + (bp === b ? ' on' : '')} aria-pressed={bp === b}
-                  onClick={() => { setBp(bp === b ? '' : b); setShown(PAGE) }}>{t(b)}</button>
-              ))}
-            </div>
-          )}
-
-          {profile && <p className="small dim">只列出「{profile.name}」里有的器械。</p>}
-
-          {items.length
-            ? rows(items.slice(0, shown))
-            : (
-              <p className="small dim">
-                {qNow ? '没有匹配的动作。换个词，或者放宽筛选。'
-                  : view === 'frequent' ? '还没有常用的动作。练过、收藏过或放进模板的动作会出现在这里。'
-                    : '没有匹配的动作。'}
-              </p>
-            )}
-          {items.length > shown && <Button variant="tinted" onClick={() => setShown(n => n + PAGE)}>显示更多</Button>}
-          {hidden > 0 && <p className="small dim">还有 {hidden} 个匹配的动作不在当前场馆的器械里。</p>}
-        </>
+      {canFilter && (
+        <div className="row between">
+          <span className="small dim">{caption}</span>
+          <Button size="sm" icon="slider" aria-haspopup="dialog" onClick={openFilters}>筛选{filtersOn ? `（${filtersOn}）` : ''}</Button>
+        </div>
       )}
+
+      {items.length
+        ? rows(items.slice(0, shown))
+        : <p className="small dim">{empty}</p>}
+      {items.length > shown && <Button variant="tinted" onClick={() => setShown(n => n + PAGE)}>显示更多</Button>}
+      {canFilter && profile && <p className="small dim">只列出「{profile.name}」里有的器械。</p>}
+      {hidden > 0 && <p className="small dim">还有 {hidden} 个匹配的动作不在当前场馆的器械里。</p>}
+
+      <Button variant="ghost" icon="plus" onClick={() => customExSheet(null, ex => onPick(ex, true), qNow)}>自定义动作</Button>
     </div>
   )
 }
 
 /**
- * 打开添加动作弹窗；`onPick(ex, quick)` 只在点右侧按钮（或刚建好自定义动作）时调用。
- * `onMap` 给了才会出现「器械地图」入口；`planIds` 是首屏「计划里的动作」那一段要用的动作。
+ * 打开添加动作弹窗；`onPick(ex, quick)` 在点动作行（或刚建好自定义动作）时调用。
+ * `onMap` 给了才会出现「地图」入口；`like` 是被替换动作的 id（选择器默认只列同肌群动作）。
  */
-export function openEasyExercisePicker({ title, onPick, actionIcon, actionLabel, onOpen, onMap, planIds }) {
+export function openEasyExercisePicker({ title, onPick, onOpen, onMap, like }) {
   return useUI.getState().openSheet(close => (
-    <EasyExercisePicker title={title} onPick={onPick} close={close} actionIcon={actionIcon} actionLabel={actionLabel}
-      onOpen={onOpen} onMap={onMap} planIds={planIds} />
+    <EasyExercisePicker title={title} onPick={onPick} close={close} onOpen={onOpen} onMap={onMap} like={like} />
   ))
 }
