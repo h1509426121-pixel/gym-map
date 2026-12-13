@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { DOC_EPOCH_KEY, announceIdentityChange, createIdentityGuard, watchIdentityChanges } from './easy-account-tabs.js'
+import { DOC_EPOCH_KEY, announceIdentityChange, createIdentityGuard, identityChangedElsewhere, watchIdentityChanges } from './easy-account-tabs.js'
 
 const memoryStorage = () => {
   const m = new Map()
@@ -52,5 +52,26 @@ describe('身份切换的跨标签页保护', () => {
 
   it('没有监听能力的目标不报错', () => {
     expect(() => watchIdentityChanges(null, {})()).not.toThrow()
+  })
+
+  it('同一毫秒里的两次宣告也是两个不同的值', () => {
+    const storage = memoryStorage()
+    announceIdentityChange(storage, 1)
+    const first = storage.getItem(DOC_EPOCH_KEY)
+    announceIdentityChange(storage, 1)
+    expect(storage.getItem(DOC_EPOCH_KEY)).not.toBe(first)
+  })
+
+  it('同步读信号：没变、读不到、自己宣告的都不算，别的标签页宣告的才算', () => {
+    const storage = memoryStorage()
+    expect(identityChangedElsewhere(storage, null)).toBe(null)
+    announceIdentityChange(storage, 1)
+    const mine = storage.getItem(DOC_EPOCH_KEY)
+    expect(identityChangedElsewhere(storage, null)).toBe(null)
+    expect(identityChangedElsewhere(storage, mine)).toBe(null)
+    storage.setItem(DOC_EPOCH_KEY, '2:9:tab-other')
+    expect(identityChangedElsewhere(storage, mine)).toBe('2:9:tab-other')
+    expect(identityChangedElsewhere(storage, '2:9:tab-other')).toBe(null)
+    expect(identityChangedElsewhere({ getItem() { throw new Error('blocked') } }, null)).toBe(null)
   })
 })

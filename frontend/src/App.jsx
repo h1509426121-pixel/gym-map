@@ -137,6 +137,8 @@ const EasyMigrate = lazyView(() => import('./views/EasyMigrate.jsx'))
 // 回收站与冲突版本：数据下的二级页，被删掉或合并不下的记录在这里恢复。
 const EasyRecover = lazyView(() => import('./views/EasyRecover.jsx'))
 const EasyAccount = lazyView(() => import('./views/EasyAccount.jsx'))
+// 本机档案：训练下的二级页（同一台设备上多个人轮流记录），打开时才取。
+const EasyProfiles = lazyView(() => import('./views/EasyProfiles.jsx'))
 // The app tour's overlay (components/Tour.jsx): fetched when it opens, never before.
 const loadTour = () => import('./components/Tour.jsx')
 const Tour = lazy(loadTour)
@@ -440,6 +442,7 @@ function Shell() {
       <Route path="/migrate" element={<EasyMigrate />} />
       <Route path="/recover" element={<EasyRecover />} />
       <Route path="/account" element={<EasyAccount />} />
+      <Route path="/profiles" element={<EasyProfiles />} />
       {/* A module switched off (Settings → Modules, lib/modules.js) takes its screens with it: the
           route falls through to the catch-all redirect below. The data stays where it is. */}
       {isOn(S, 'checkin') && <Route path="/checkin" element={<CheckIn />} />}

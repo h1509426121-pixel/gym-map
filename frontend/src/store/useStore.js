@@ -15,6 +15,7 @@ import { refillIfComplete } from '../lib/rotation.js'
 import { liftLegacy } from '../lib/sync-legacy.js'
 import { mergeStates, localExtras, stampChange, highestStamp, stampRestore, stampReplace, inUnitOf, keepReset, resetIdsOf, mergeResetIds, entryKey } from '../lib/sync-merge.js'
 import { stampTrash } from '../lib/easy-recover.js'
+import { DOC_EPOCH_KEY, identityChangedElsewhere, freezeWrites } from '../lib/easy-account-tabs.js'
 import { convertStateUnit } from '../lib/units.js'
 import { pendingRefCount, settleMedia, loadPending } from '../lib/media-owed.js'
 import { keptHashes } from '../lib/media-refs.js'
@@ -746,8 +747,24 @@ export const useStore = create((set, get) => {
     if (hasData(S)) keepAside(S, t('This device, before signing in'), staleUid).catch(() => {})
     return true
   }
+  /* Another tab switched identity (a unified-account sign-in or sign-out, a local profile switch —
+     lib/easy-account-tabs.js). What this tab holds is then no copy of the new identity's, and
+     writing it would merge two identities' documents (the local one into the account, A's into
+     B's). The signal is read here, synchronously, before anything is written: the storage event
+     can queue up behind this tab's own timer, and by then the old identity's copy is already
+     saved. A tab that finds the signal changed freezes its writes and reloads. */
+  let seenEpoch = (() => { try { return localStorage.getItem(DOC_EPOCH_KEY) } catch { return null } })()
+  const identityStale = () => {
+    const cur = identityChangedElsewhere(localStorage, seenEpoch)
+    if (cur === null) return false
+    seenEpoch = cur
+    freezeWrites()
+    try { location.reload() } catch { /* no page to reload here */ }
+    return true
+  }
   const persist = (S, push = true, stamp = true) => {
     if (sandbox) { set({ S }); return }
+    if (identityStale()) return
     if (refuseStale(S)) return
     const { base, owed } = metaOf()   // the copy being replaced; the new one stands where it stood
     const joined = joinSaved(S, get()?.S)
