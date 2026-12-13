@@ -51,16 +51,6 @@ export default function EasySettingsRoot({ open, home }) {
         </button>
       </Section>
 
-// Easy Pro 的设置首页：一张个人资料卡加三组入口，不摆别的（产品指令 §4）。
-//
-//   个人资料卡  Easy Pro 账户（登录状态写在名字下面；点进去就是账户页，搭子也在里面）
-//   训练        训练场馆、训练偏好、计时提醒
-//   数据与设备  设备与健康、数据与同步
-//   其他        外观、隐私与安全、关于
-//
-// 每个功能只有一个主要管理位置：设备读数明细在「设备与健康」，同步状态、备份、导入、回收站与冲突
-// 都在「数据与同步」，详细训练参数在「训练偏好」，版本、许可证、源码与声明在「关于」。
-// 账户只有资料卡这一个入口（主线 3.16.21 去掉了与它重复的「Easy Pro 账户」行）。
       <Section title="训练">
         <Row icon="mapPin" iconTint="var(--green)" title="训练场馆" value={venue ? `${venue} · 地图` : '还没有地图'} accessory="chevron" onClick={() => to('/gym-map')} />
         <Row icon="slider" iconTint="var(--indigo)" title="训练偏好" accessory="chevron" onClick={() => to('/training-prefs')} />
