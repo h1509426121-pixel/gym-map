@@ -31,7 +31,7 @@ def main():
                 page.get_by_role("button", name="本机模式进入").click()
                 for route, title in [
                     ("recovery", "恢复"), ("training", "训练"), ("data", "数据"),
-                    ("settings/privacy", "隐私与安全"), ("settings/about", "关于与更新"),
+                    ("settings/privacy", "隐私与安全"), ("settings/about", "关于"),
                 ]:
                     page.goto(f"{url}#/{route}")
                     expect(page.get_by_role("heading", name=title, exact=True).first).to_be_visible()
