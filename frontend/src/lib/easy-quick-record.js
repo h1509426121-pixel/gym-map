@@ -196,9 +196,12 @@ export function currentPlanIds() {
   return [...ids]
 }
 
-/** 把一个动作加进今天这堂训练；已经在里面就返回 false。 */
+/** 把一个动作加进今天这堂训练；已经在里面就返回 false。没有会话时先按今天开一堂（留在本页）。 */
 function addToToday(exId) {
+  const S = store().S
   if (sessionIds().has(exId)) { ui().toast('这个动作已经在今天的训练里'); return false }
+  // 浏览、搜索、看动作都不开训练；真正加一个动作时才建立会话（startToday 在编辑历史 / 补记时拒绝并说明原因）。
+  if (!liveActive(S) && !startToday(todayIds(S))) return false
   return addExerciseToSession(exId) >= 0
 }
 
@@ -223,10 +226,10 @@ export function pickAndAddExercise() {
   })
 }
 
-/** 结束并保存：走训练页同一条保存路径（生成历史记录、PR、总结）。 */
+/** 结束并保存：走训练页同一条保存路径（生成历史记录、PR、总结）。保存后留在训练首页：不弹总结面板。 */
 export function finishAndSave() {
   if (!liveActive(store().S)) return false
-  finishWorkoutNow()
+  finishWorkoutNow({ quiet: true })
   return true
 }
 

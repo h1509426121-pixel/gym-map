@@ -150,23 +150,23 @@ it('没有计划时只有一句说明和一个新建入口；七个入口仍然�
   expect(list[1]).toContain('计划工具')
 })
 
-it('计划工具收在菜单里：导入导出、打印、扫码、入门计划、从过去的训练、周期化计划', () => {
+it('计划工具收在菜单里：导入、导出、从过去的训练；入门计划只在还没有计划时出现', () => {
   mount()
   click(entries().find(b => b.textContent.includes('计划工具')))
   const menu = menuSheet.mock.calls.at(-1)[0]
   const item = label => menu.items.find(i => i.label === label)
-  expect(menu.items.map(i => i.label)).toEqual([
-    '开始训练', '导入计划', '导出计划', '打印 / 保存为 PDF', '扫码导入', '载入入门计划', '从过去的训练生成计划', '周期化计划',
-  ])
+  // 不再从这里开始训练、打印、扫码或管理周期化计划；有了自己的计划也不再有入门计划。
+  expect(menu.items.map(i => i.label)).toEqual(['导入计划', '导出计划', '从过去的训练生成计划'])
   expect(item('导出计划').disabled).toBeFalsy()
-  expect(item('打印 / 保存为 PDF').disabled).toBeFalsy()
-  // 没有练过：没有可生成计划的训练，这一项不可用；有计划可导出时导出可用。
+  // 没有练过：没有可生成计划的训练，这一项不可用。
   expect(item('从过去的训练生成计划').disabled).toBe(true)
-  act(() => item('周期化计划').onClick())
-  expect(mocks.nav).toHaveBeenCalledWith('/plan/programmes')
+  mocks.S = state({ routines: [] })
+  mount()
+  click(entries().find(b => b.textContent.includes('计划工具')))
+  expect(menuSheet.mock.calls.at(-1)[0].items.map(i => i.label)).toContain('载入入门计划')
 })
 
-it('循环计划进行中：如实说明每天练的是循环里的下一堂，并给出管理入口', () => {
+it('循环计划进行中：如实说明每天练的是循环里的下一堂，不再给管理入口', () => {
   mocks.S = state({
     routines: [{ id: 'r1', name: '推胸', emoji: null, ex: [{ id: 'a' }] }],
     queue: { ids: ['r1'], since: Date.now(), startsOn: todayISO(), rotationId: 'x' },
@@ -174,8 +174,7 @@ it('循环计划进行中：如实说明每天练的是循环里的下一堂，�
   })
   mount()
   expect(host.textContent).toContain('循环计划进行中')
-  click([...host.querySelectorAll('button')].find(b => b.textContent === '管理循环'))
-  expect(mocks.nav).toHaveBeenCalledWith('/plan/loop')
+  expect([...host.querySelectorAll('button')].find(b => b.textContent === '管理循环')).toBeUndefined()
 })
 
 it('固定周计划时不提循环', () => {

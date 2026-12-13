@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { exOr } from '../lib/exercises.js'
 import { exerciseNameFor, exerciseNameClass } from '../lib/i18n.js'
@@ -18,6 +17,7 @@ import Icon from './Icon.jsx'
 // 训练首页只留动作清单；重量、次数、勾选完成、加组、加热身组、动作指导、上次重量参考都在这里。
 // 写的仍然是底座唯一的那份进行中会话（S.active）：勾一组、加一组、改重量与进训练页记一组结果一致，
 // 保存走训练页同一条路（lib/easy-quick-record.js）。勾选完成后休息计时由底座的休息条接手。
+// 这里是日常记录的唯一界面：不再从这里跳进完整训练页（那不再是另一种记录模式）。
 
 const list = v => (Array.isArray(v) ? v : [])
 
@@ -47,7 +47,6 @@ function NumField({ value, label, integer = false, onCommit }) {
 }
 
 export default function EasySetPanel({ exId, idx = -1, close }) {
-  const nav = useNavigate()
   const S = useStore(s => s.S)
   const A = liveActive(S)
   const entries = list(A?.entries)
@@ -143,7 +142,6 @@ export default function EasySetPanel({ exId, idx = -1, close }) {
     </div>
     <div className="row" style={{ marginTop: 6 }}>
       <Button variant="ghost" size="sm" onClick={() => exerciseDetailSheet(ex)}>动作指导</Button>
-      <Button variant="ghost" size="sm" onClick={() => { close(); nav('/workout') }}>完整训练页</Button>
     </div>
     <Button variant="primary" onClick={close} style={{ marginTop: 10 }}>完成</Button>
   </>
