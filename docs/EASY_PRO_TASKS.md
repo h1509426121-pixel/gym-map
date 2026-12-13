@@ -511,3 +511,11 @@ videos（`views/Workout.jsx:616`、`components/SetVideo.jsx:225`）、watch（`l
 
 **没有验证的**：真实账户、真实设备、真实网络；云同步服务端契约仍未部署；小米设备真实读数仍待所有者。
 **没有做任何生产数据库变更、没有清除任何本机数据、没有碰安卓签名发布。**
+
+- **发布与公网核对（3.16.19）**：主线 `f6dda1b8` → CI `easy-pro-release` verify 通过（publish / android 作业因仓库变量未开而跳过）。
+  按既定方式由执行方用 `scripts/ci/publish-pages.py` 把 **CI 验证过的 `verified-web` 产物**（与本机构建逐字节一致，
+  `index.html` SHA-256 `90832a9fbc1da74992acb340d8bd42a5e268628dbf9dd17cb0b12271433c8484`）提升到 gh-pages 根 `67a5f392`，
+  脚本完成公网逐字节校验（`index.html` / `sw.js` / `version.json` / `release-source.json`）。
+  **回滚来源**：gh-pages 上一版 `df3f3db6`（3.16.18）。
+  公网核对：`version.json` 3.16.19；打开正式站（390×844）——「数据」首页依次是 训练概览 → 近期进步 → 身体数据，
+  「训练历史」入口 1 个且点进去到达 `#/history`；无横向溢出、无控制台错误。
