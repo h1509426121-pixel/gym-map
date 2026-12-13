@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
-// The Stats redesign: half the page, nothing lost. The streak once, Challenges folded, three
-// recent workouts, the pages behind Stats as one list; one Muscles card where there were three
-// lists of sets per muscle (Completed / Planned, the target range, the plan as a tick); exercise
-// progress with a chart menu and a day a row; strength levels five at a time; effort with a calm
-// headline, harder up in words, and the RIR spread as one stacked bar.
+// The Stats redesign, after the data simplification: the streak once, Challenges folded, the pages
+// behind Stats as one list; one Muscles card where there were three lists of sets per muscle
+// (Completed / Planned, the target range, the plan as a tick); exercise progress with a chart menu
+// and a day a row. The duplicate overview, the activity calendar, the body weight chart, the
+// strength levels, the retained-strength view, the time ranking and the effort part are gone.
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -67,19 +67,23 @@ const btn = (scope, text) => [...scope.querySelectorAll('button')].find(b => b.t
 const click = el => act(() => el.click())
 
 describe('Stats redesign: Overview', () => {
-  it('shows the streak once, folds Challenges, lists three recent workouts and History has the rest', () => {
+  it('shows the streak once and folds Challenges; the overview, the calendar and the removed cards are gone', () => {
     mount(Object.assign(clone(DEF), buildDemoState()))
     const overview = card('#stats-overview')
-    const kpis = overview.querySelector('[data-tour="stats-tiles"]')
-    expect([...kpis.querySelectorAll('.tile .l')].map(l => l.textContent)).toEqual(['Workouts', 'This month', 'Weight 30d', 'Lifted in total'])
     expect(host.textContent.match(/Week streak/g)).toHaveLength(1)
     expect(host.querySelectorAll('[data-streak-card]')).toHaveLength(1)
     const fold = overview.querySelector('[data-challenge-shelf] .card-fold')
     if (fold) expect(fold.getAttribute('aria-expanded')).toBe('false')
-    expect(overview.querySelectorAll('[data-workout-row]')).toHaveLength(3)
-    const all = btn(overview, `All ${mocks.S.workouts.length}`)
-    click(all)
-    expect(mocks.nav).toHaveBeenCalledWith('/history')
+    // 训练概览只在数据首页：这里没有总量卡、没有最近训练、没有年度活动。
+    expect(host.querySelector('[data-tour="stats-tiles"]')).toBeNull()
+    expect(host.querySelectorAll('[data-workout-row]')).toHaveLength(0)
+    expect(host.textContent).not.toContain('Activity (last 12 months)')
+    // 体重图只在身体数据；力量等级、复杂力量评分、耗时排行与努力程度专页都已删除。
+    expect([...host.querySelectorAll('.card h2')].map(h => h.textContent)).not.toContain('Body weight')
+    expect(host.querySelector('[data-strength-levels]')).toBeNull()
+    expect(host.querySelector('[data-exercise-time]')).toBeNull()
+    expect(host.querySelector('.effort-card')).toBeNull()
+    expect([...muscles().querySelectorAll('.seg-range button')].map(b => b.textContent)).toEqual(['Sets', 'Fatigue'])
   })
 
   it('offers Progress photos before the first workout, so the first photo can be taken', () => {
@@ -92,7 +96,7 @@ describe('Stats redesign: Overview', () => {
     mount(Object.assign(clone(DEF), buildDemoState()))
     const list = card('#stats-body [data-stats-links]')
     const titles = [...list.querySelectorAll('.lrow-t')].map(t => t.textContent)
-    expect(titles.slice(0, 3)).toEqual(['Body measurements', 'Progress photos', 'Structural balance'])
+    expect(titles.slice(0, 3)).toEqual(['Body measurements', 'Progress photos', 'Journal'])
     expect(titles).toContain('Your year')
     // rows, not cards with a paragraph and an Open button
     expect(btn(host, 'Open')).toBeUndefined()
@@ -262,32 +266,6 @@ describe('Stats redesign: Lifts and Effort on the example profile', () => {
     expect(days.some(d => d.querySelector('.ex-eff'))).toBe(true)
     click(days[0])
     expect(mocks.history).toHaveBeenCalledTimes(1)
-  })
-
-  it('shows five strength levels, one line each, then Show more', () => {
-    mount(demo())
-    const lv = card('[data-strength-levels]')
-    if (!lv) return
-    const n = lv.querySelectorAll('.slevel-row').length
-    expect(n).toBeLessThanOrEqual(5)
-    const more = btn(lv, 'Show more')
-    if (more) { click(more); expect(lv.querySelectorAll('.slevel-row').length).toBeGreaterThan(5) }
-    expect(lv.querySelector('.slevel-bar')).toBeNull()
-  })
-
-  it('effort: the average leads in ink, harder is up in words, the spread is one stacked bar', () => {
-    mount(demo())
-    const eff = card('.effort-card')
-    expect(eff).toBeTruthy()
-    expect(eff.querySelectorAll('.stat-v')).toHaveLength(1)
-    for (const el of eff.querySelectorAll('[style]')) expect(el.getAttribute('style')).not.toMatch(/gold-ink\)?;?\s*$/)
-    const chart = mocks.charts.find(c => c.h === 140)
-    expect(chart.yHint).toEqual({ hi: 'Harder' })
-    expect(chart.tickPrefix).toMatch(/^(RIR|RPE) $/)
-    const bar = eff.querySelector('.sstack-bar')
-    expect(bar.getAttribute('role')).toBe('img')
-    expect(eff.querySelectorAll('.sstack-legend li')).toHaveLength(5)
-    expect(eff.querySelector('.mrow')).toBeNull()
   })
 })
 

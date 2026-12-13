@@ -1,6 +1,5 @@
 // @vitest-environment happy-dom
-// Everything ever lifted, a tile on Stats (Discord): imported sessions count, warm-ups only when
-// the profile counts them (#719), and a profile with nothing lifted gets no tile at all.
+// Cardio minutes a week on Stats (1.4.5): the card shows only once there is cardio or a goal.
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -36,41 +35,14 @@ function mount(settings, workouts) {
   document.body.appendChild(host)
   root = createRoot(host)
   act(() => root.render(<Stats />))
-  return host.querySelector('[data-lifetime-volume] .v')?.textContent ?? null
 }
 
 const history = () => [
   session('2026-09-01', [warm(40, 10), work(100, 5), work(100, 5)]),
   session('2026-09-08', [work(102.5, 5)]),
-  // An imported year-old session counts like any other.
-  { ...session('2025-01-05', Array.from({ length: 10 }, () => work(100, 10))), name: 'Imported', vol: 10000 },
 ]
 
-describe('Stats: lifted in total', () => {
-  it('adds up every session in the profile unit', () => {
-    expect(mount({}, history())).toBe('11,513 kg')
-  })
-
-  it('takes the warm-ups in when the profile counts them', () => {
-    expect(mount({ volumeWarmups: true }, history())).toBe('11,913 kg')
-  })
-
-  it('says lb for a pound profile', () => {
-    expect(mount({ unit: 'lb' }, [session('2026-09-01', [work(225, 5)])])).toBe('1,125 lb')
-  })
-
-  it('stays away until something was lifted', () => {
-    expect(mount({}, [])).toBeNull()
-  })
-})
-
-describe('Stats: all-time sums and cardio (1.4.5)', () => {
-  it('lists workouts, sets and hours under the total, with a size to picture', () => {
-    mount({}, history())
-    expect(host.querySelector('[data-lifetime-totals]').textContent).toBe('3 workouts · 13 sets · 3 h')
-    expect(host.querySelector('.lifetime-like').textContent).toBe('About as heavy as an elephant.')
-  })
-
+describe('Stats: cardio week (1.4.5)', () => {
   it('shows the cardio week only once there is cardio or a goal', () => {
     mount({}, history())
     expect(host.querySelector('[data-cardio-week]')).toBeNull()

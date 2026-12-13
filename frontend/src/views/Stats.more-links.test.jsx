@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
-// Stats → Body → More (owner 2026-11-24): the whole list can be hidden in Customize, or single
-// rows switched off. And the top-set chart counts a workout saved without a start time.
+// Stats → Body → More: the pages behind Stats as one list of rows, without the two that were
+// removed (the fitness calculators, the structural balance score). And the top-set chart counts a
+// workout saved without a start time.
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import Stats from './Stats.jsx'
-import { setLinkShown, setCardState, resetLayout, isCustom, groupOf, PAGES } from '../lib/page-layout.js'
 
 const mocks = vi.hoisted(() => ({ S: null, charts: [] }))
 vi.mock('../store/useStore.js', () => ({ useStore: selector => selector({ S: mocks.S }) }))
@@ -36,37 +36,19 @@ function mount(extra = {}) {
 const links = () => [...host.querySelectorAll('[data-stats-links] .lrow-t')].map(x => x.textContent)
 
 describe('Stats More list', () => {
-  it('drops a row switched off and keeps the rest', () => {
+  it('lists the pages behind Stats, and none of the removed ones', () => {
     mount()
+    expect(links()).toContain('Body measurements')
+    expect(links()).toContain('Progress photos')
     expect(links()).toContain('Journal')
-    const s = { ...mocks.S }; setLinkShown(s, 'journal', false); setLinkShown(s, 'tools', false)
-    act(() => root.unmount()); host.remove()
-    mount(s)
-    expect(links()).not.toContain('Journal')
     expect(links()).not.toContain('Tools')
-    expect(links()).toContain('Structural balance')
+    expect(links()).not.toContain('Structural balance')
   })
-  it('hides the whole list from Customize, and Body goes with it when its weight card is hidden too', () => {
-    const s = { workouts: [] }; setCardState(s, 'stats', 'links', 'hidden')
-    mount({ layout: s.layout })
-    expect(host.querySelector('[data-stats-links]')).toBeNull()
-    expect(host.querySelector('#stats-body')).toBeTruthy()
-    setCardState(s, 'stats', 'bodyweight', 'hidden')
-    act(() => root.unmount()); host.remove()
-    mount({ layout: s.layout })
-    expect(host.querySelector('#stats-body')).toBeNull()
-    expect([...host.querySelectorAll('.stats-index .seg button')].map(b => b.textContent)).not.toContain('Body')
-  })
-  it('the list moves to Lifts with the Body module off, and Customize files it there', () => {
-    const card = PAGES.stats.find(c => c.id === 'links')
-    expect(groupOf(card, {})).toBe('body')
-    expect(groupOf(card, { modules: { body: false } })).toBe('lifts')
-  })
-  it('Reset brings every row back', () => {
-    const s = {}; setLinkShown(s, 'journal', false)
-    expect(isCustom(s, 'stats')).toBe(true)
-    resetLayout(s, 'stats')
-    expect(isCustom(s, 'stats')).toBe(false)
+  it('moves to the end of Lifts with the Body module off', () => {
+    mount({ modules: { body: false } })
+    expect(host.querySelector('#stats-body')).toBeFalsy()
+    expect(host.querySelector('#stats-lifts [data-stats-links]')).toBeTruthy()
+    expect(links()).not.toContain('Body measurements')
   })
   it('the top-set chart keeps a workout that has a day but no start time', () => {
     mount()

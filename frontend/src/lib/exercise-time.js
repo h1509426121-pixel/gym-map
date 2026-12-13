@@ -41,26 +41,3 @@ export function entryTimes(w, gap = FORGOTTEN_GAP_MS) {
   }
   return out
 }
-
-/**
- * Each exercise's time over the workouts started at or after `since` (ms, 0 for all), one
- * session per workout (an exercise done twice in one workout counts once, its times added):
- * `[{ id, sessions, total, avg }]`, the longest average first.
- */
-export function exerciseTimeRows(workouts, since = 0) {
-  const by = new Map()
-  for (const w of workouts || []) {
-    if (since && !(Number(w?.start) >= since)) continue
-    const times = entryTimes(w)
-    const seen = new Set()
-    times.forEach((ms, i) => {
-      if (!(ms > 0)) return
-      const id = w.entries[i].id
-      const row = by.get(id) || by.set(id, { id, sessions: 0, total: 0 }).get(id)
-      if (!seen.has(id)) { seen.add(id); row.sessions++ }
-      row.total += ms
-    })
-  }
-  return [...by.values()].map(r => ({ ...r, avg: r.total / r.sessions }))
-    .sort((a, b) => b.avg - a.avg || String(a.id).localeCompare(String(b.id)))
-}

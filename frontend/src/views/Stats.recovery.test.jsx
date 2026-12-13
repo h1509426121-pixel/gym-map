@@ -5,7 +5,7 @@ import { Window } from 'happy-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EXIDX } from '../lib/exercises.js'
 import { MUSCLES, levelsOf } from '../lib/muscles.js'
-import { FATIGUE_STATES, STRENGTH_FLOOR, fatigueHalfLifeOf, FATIGUE_SETS_PER_UNIT, resolveSetRir } from '../lib/recovery.js'
+import { FATIGUE_STATES, fatigueHalfLifeOf, FATIGUE_SETS_PER_UNIT } from '../lib/recovery.js'
 import { fatigueStateOf } from '../lib/recovery-view.js'
 import Stats from './Stats.jsx'
 import Modals from '../components/Modals.jsx'
@@ -27,12 +27,6 @@ const mocks = vi.hoisted(() => ({
     bodyweight: [], routines: [], workouts: [],
   },
 }))
-
-// Passed through untouched; the spy only counts how often the Effort card reads a set.
-vi.mock('../lib/recovery.js', async importOriginal => {
-  const actual = await importOriginal()
-  return { ...actual, resolveSetRir: vi.fn(actual.resolveSetRir) }
-})
 
 vi.mock('../store/useStore.js', () => ({
   useStore: selector => selector({ S: mocks.S }),
@@ -122,10 +116,6 @@ function allFatiguedWorkout(now = BASE_NOW, wid = 'all-fatigued') {
   )
 }
 
-function allSubfullWorkout(now = BASE_NOW) {
-  return workout('all-subfull', now - 15 * DAY, [entry('1254', [set(true)])])
-}
-
 function exercisePickerWorkouts(now = BASE_NOW) {
   return [
     workout('bench', now, [entry('0025', [set(true, { w: 80 })])]),
@@ -191,7 +181,7 @@ async function unmountStats() {
 function muscleCard() {
   return [...container.querySelectorAll('.card')].find(card =>
     [...card.querySelectorAll('.seg button')].some(button =>
-      ['Sets', 'Fatigue', 'Strength'].includes(button.textContent.trim())))
+      ['Sets', 'Fatigue'].includes(button.textContent.trim())))
 }
 
 function buttonWithText(scope, text) {
@@ -237,7 +227,7 @@ afterEach(async () => {
 })
 
 describe('Stats muscle recovery view runtime', () => {
-  it('dispatches real clicks through Balance, Fatigue, and Strength and preserves selection', async () => {
+  it('dispatches real clicks through Sets and Fatigue and preserves selection', async () => {
     await mountStats()
     expectPressed(viewButton('Sets'))
     expectPeriod('Week')
@@ -252,11 +242,6 @@ describe('Stats muscle recovery view runtime', () => {
     expect(lastMap().thresholds).toBeTruthy()
     expect(container.textContent).toContain('Fatigue shows how recently each muscle was trained. High means rest.')
     expect(container.querySelector('[data-selected-muscle="chest"]')).toBeTruthy()
-
-    await click(viewButton('Strength'))
-    expectPressed(viewButton('Strength'))
-    expect(lastMap().thresholds.at(-1)).toEqual({ at: 1, level: 4 })
-    expect(container.textContent).toContain('Strength shows retained muscle strength. Train again to reset it.')
 
     await click(viewButton('Sets'))
     expectPeriod('30 days')
@@ -284,8 +269,6 @@ describe('Stats muscle recovery view runtime', () => {
     expect(fatigueStateOf(afterTick)).toBe(FATIGUE_STATES.RECOVERING)
     expect(container.textContent).toContain('Recovering')
 
-    await click(viewButton('Strength'))
-    expect(lastMap().load.quadriceps).toBeLessThan(1)
     await click(viewButton('Sets'))
     expect(lastMap().load.chest).toBe(6)
   })
@@ -345,7 +328,7 @@ describe('Stats muscle recovery view runtime', () => {
     expect(lastMap().thresholds).toBeTruthy()
   })
 
-  it('renders fixed absolute bands through the actual Fatigue and Strength views', async () => {
+  it('renders fixed absolute bands through the actual Fatigue view', async () => {
     // Two back-to-back full sessions: even 0.4-weighted secondary movers accumulate
     // 2 x 12 x 0.4 / 8 = 1.2 raw units, clearing the top band everywhere.
     resetFixture([allFatiguedWorkout(), allFatiguedWorkout(BASE_NOW, 'all-fatigued-2')])
@@ -355,18 +338,9 @@ describe('Stats muscle recovery view runtime', () => {
     expect(Object.keys(fatigueMap.load)).toEqual(MUSCLES)
     expect(Object.values(fatigueMap.load).every(value => value > 0.5)).toBe(true)
     expect(Object.values(levelsOf(fatigueMap.load, fatigueMap.thresholds)).every(level => level === 4)).toBe(true)
-
-    await unmountStats()
-    resetFixture([allSubfullWorkout()])
-    await mountStats()
-    await click(viewButton('Strength'))
-    const strengthMap = lastMap()
-    expect(Object.values(strengthMap.load).every(value => value < 1)).toBe(true)
-    expect(Math.min(...Object.values(strengthMap.load))).toBe(STRENGTH_FLOOR)
-    expect(strengthMap.thresholds.at(-1)).toEqual({ at: 1, level: 4 })
   })
 
-  it('keeps zero-weight snapshots out of recovery maps and last-trained recency', async () => {
+  it('keeps zero-weight snapshots out of recovery maps', async () => {
     resetFixture([workout('zero-mapped', BASE_NOW, [{
       id: 'deleted-zero-mapped',
       muscleSnapshot: { n: 'Zero mapped', muscleWeights: { chest: 1, biceps: 0 } },
@@ -379,134 +353,6 @@ describe('Stats muscle recovery view runtime', () => {
     expect(lastMap().load.chest).toBeGreaterThan(0)
     expect(lastMap().load.biceps).toBe(0)
     expect(levelsOf(lastMap().load, lastMap().thresholds).biceps).toBe(0)
-
-    await click(viewButton('Strength'))
-    expect(lastMap().load.chest).toBe(1)
-    expect(lastMap().load.biceps).toBe(STRENGTH_FLOOR)
-    const bicepsRow = [...muscleCard().querySelectorAll('.sbar-row')]
-      .find(row => row.querySelector('.sbar-n')?.textContent === 'Biceps')
-    expect(bicepsRow.querySelector('.sbar-v').textContent).toContain('not trained')
-  })
-})
-
-describe('Stats estimated effort', () => {
-  const effortHead = () => [...container.querySelectorAll('.card h2')]
-    .find(h => h.textContent.trim().startsWith('Effort'))
-
-  it('badges estimated numbers on unrated import history', async () => {
-    resetFixture([workout('unrated', BASE_NOW, [
-      entry('0025', Array.from({ length: 6 }, () => set(true, { w: 80, r: 8 }))),
-    ])])
-    await mountStats()
-    const head = effortHead()
-    expect(head, 'expected an Effort card for estimable history').toBeTruthy()
-    // Six self-anchored sets estimate RIR 0: a real average with an honest badge.
-    expect(head.textContent).toContain('estimated')
-    expect(container.textContent).toContain('0 rated')
-  })
-
-  // The summary, the weekly curve and the histogram share one reading per set.
-  it('reads each set once for the whole card', async () => {
-    resetFixture([workout('unrated', BASE_NOW, [
-      entry('0025', Array.from({ length: 6 }, () => set(true, { w: 80, r: 8 }))),
-    ])])
-    resolveSetRir.mockClear()
-    await mountStats()
-    expect(effortHead().textContent).toContain('estimated')
-    const sets = resolveSetRir.mock.calls.map(c => c[0])
-    expect(sets.length).toBeGreaterThan(0)
-    expect(new Set(sets).size).toBe(sets.length)
-  })
-
-  it('keeps the logged view badge-free on rated history', async () => {
-    resetFixture([workout('rated', BASE_NOW, [
-      entry('0025', Array.from({ length: 6 }, () => set(true, { w: 80, r: 8, rir: 2 }))),
-    ])])
-    await mountStats()
-    const head = effortHead()
-    expect(head, 'expected an Effort card for rated history').toBeTruthy()
-    expect(head.textContent).not.toContain('estimated')
-  })
-
-  it('estimates the unrated rest when the only ratings are imported failures', async () => {
-    // The v1.4.0 import case: six sets taken to failure across six sessions, every
-    // other set unrated. Averaging rated sets only would read 0 RIR / 100% hard.
-    const day = (ago, w, fw) => workout(`import-${ago}`, BASE_NOW - ago * DAY, [
-      entry('0025', [
-        set(true, { w, r: 8 }), set(true, { w, r: 8 }),
-        set(true, { w: 40, r: 5 }),
-        set(true, { w: fw, r: 9, failure: true }),
-      ]),
-    ])
-    resetFixture([
-      day(80, 60, 62.5), day(65, 60, 62.5), day(50, 62.5, 65),
-      day(35, 62.5, 65), day(15, 65, 67.5), day(5, 65, 67.5),
-    ])
-    await mountStats()
-    const card = effortHead()?.closest('.card')
-    expect(card, 'expected an Effort card for failure-marked imports').toBeTruthy()
-    expect(effortHead().textContent).toContain('estimated')
-    // Six imported failures plus estimates for the eighteen unrated sets.
-    expect(card.textContent).toContain('6 rated · 18 estimated of 24 sets')
-    // The average speaks for the whole training, not just the failures.
-    const avg = card.querySelector('.stat-v').textContent.trim()
-    expect(avg).toMatch(/RIR$/)
-    expect(parseFloat(avg)).toBeGreaterThan(0)
-    expect(card.querySelector('.effort-sub b').textContent).not.toBe('100%')
-    // The failures stay a visible share at the hard end of the stacked bar's key.
-    const zeroBin = [...card.querySelectorAll('.sstack-legend li')]
-      .find(li => li.querySelector('.slegend-l')?.textContent.trim() === 'RIR 0')
-    expect(zeroBin?.querySelector('.slegend-v').textContent).toMatch(/^6 · /)
-
-    // The resolver applies on every window, not just the default 90d.
-    await click(buttonWithText(card.querySelector('.seg'), '30 days'))
-    expect(card.textContent).toContain('2 rated · 6 estimated of 8 sets')
-  })
-})
-
-describe('Stats strength exercise rows', () => {
-  // The rows under "Exercises · <muscle>" are presented as buttons (role, tabIndex, pointer
-  // cursor) but for a year called a handler that never existed, so every tap threw
-  // "onExercise is not defined" and opened nothing (QA C13). A tap now opens the exercise's
-  // history sheet — the one place that already draws the Est. 1RM curve the row quotes.
-  it('opens the exercise history sheet when a row is tapped instead of throwing', async () => {
-    resetFixture(exercisePickerWorkouts())
-    await mountStats()
-    const thrown = []
-    dom.addEventListener('error', e => { thrown.push(e.error || e.message); e.preventDefault() })
-
-    await click(viewButton('Strength'))
-    await click(muscleCard().querySelector('[data-muscle="chest"]'))
-    expect(muscleCard().textContent).toContain('Exercises · Chest')
-    const row = [...muscleCard().querySelectorAll('.sbar-row[role="button"]')].find(el => el.textContent.includes('Est. 1RM'))
-    expect(row, 'expected a tappable exercise row for the chest').toBeTruthy()
-    expect(row.textContent).toContain('barbell bench press')
-
-    await click(row)
-    expect(thrown).toEqual([])
-    expect(mocks.exerciseHistorySheet).toHaveBeenCalledTimes(1)
-    expect(mocks.exerciseHistorySheet).toHaveBeenCalledWith('0025')
-
-    // The keyboard path of tappable() must land in the same place.
-    await act(async () => { row.dispatchEvent(new dom.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
-    expect(thrown).toEqual([])
-    expect(mocks.exerciseHistorySheet).toHaveBeenCalledTimes(2)
-  })
-
-  // The retained-strength bar used a 'to right' gradient, which fills from the left in Arabic too.
-  // A width fills from the inline start, the way the detrained rows' bars already did.
-  it('fills the retained-strength bar by width, so it follows the text direction', async () => {
-    resetFixture([workout('bench-old', BASE_NOW - 20 * DAY, [entry('0025', [set(true, { w: 80 })])])])
-    await mountStats()
-    await click(viewButton('Strength'))
-    await click(muscleCard().querySelector('[data-muscle="chest"]'))
-    const row = [...muscleCard().querySelectorAll('.sbar-row[role="button"]')].find(el => el.textContent.includes('Est. 1RM'))
-    expect(row).toBeTruthy()
-    const pct = row.querySelector('.sbar-v').textContent.match(/(\d+)%/)[1]
-    expect(Number(pct)).toBeLessThan(100)
-    const fill = row.querySelector('.sbar-f')
-    expect(fill.style.width).toBe(pct + '%')
-    expect(fill.getAttribute('style')).not.toMatch(/to right|gradient/)
   })
 })
 
