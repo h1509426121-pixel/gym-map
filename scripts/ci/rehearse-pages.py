@@ -29,6 +29,7 @@ def main():
         previous = run("git", "rev-parse", "HEAD", cwd=repo).stdout.strip()
         run("git", "remote", "add", "origin", str(remote), cwd=repo)
         run("git", "push", "origin", "HEAD:refs/heads/gh-pages", cwd=repo)
+        run("git", "push", "origin", "HEAD:refs/heads/rebuild/opengym-base", cwd=repo)
         (repo / "frontend").mkdir()
         (repo / "frontend/package.json").write_text('{"version":"3.16.9"}')
         dist = repo / "dist"

@@ -91,8 +91,8 @@ def main():
         finally:
             git("worktree", "remove", "--force", scratch)
     if os.getenv("GITHUB_ACTIONS") == "true":
-        current = git("ls-remote", "origin", "refs/heads/rebuild/opengym-base").split()[0]
-        if current != source:
+        refs = git("ls-remote", "origin", "refs/heads/rebuild/opengym-base").split()
+        if not refs or refs[0] != source:
             raise SystemExit("A newer integration commit superseded this release.")
     git("push", "origin", f"{published}:{branch}")
     try:
