@@ -512,6 +512,14 @@ videos（`views/Workout.jsx:616`、`components/SetVideo.jsx:225`）、watch（`l
 **没有验证的**：真实账户、真实设备、真实网络；云同步服务端契约仍未部署；小米设备真实读数仍待所有者。
 **没有做任何生产数据库变更、没有清除任何本机数据、没有碰安卓签名发布。**
 
+- **发布与公网核对（3.16.19）**：主线 `f6dda1b8` → CI `easy-pro-release` verify 通过（publish / android 作业因仓库变量未开而跳过）。
+  按既定方式由执行方用 `scripts/ci/publish-pages.py` 把 **CI 验证过的 `verified-web` 产物**（与本机构建逐字节一致，
+  `index.html` SHA-256 `90832a9fbc1da74992acb340d8bd42a5e268628dbf9dd17cb0b12271433c8484`）提升到 gh-pages 根 `67a5f392`，
+  脚本完成公网逐字节校验（`index.html` / `sw.js` / `version.json` / `release-source.json`）。
+  **回滚来源**：gh-pages 上一版 `df3f3db6`（3.16.18）。
+  公网核对：`version.json` 3.16.19；打开正式站（390×844）——「数据」首页依次是 训练概览 → 近期进步 → 身体数据，
+  「训练历史」入口 1 个且点进去到达 `#/history`；无横向溢出、无控制台错误。
+
 ### 2026-12-14 发布 3.16.20（移除自绘启动层；周计划改用 Easy Pro 自己的页面）
 
 - **启动黑屏 + 绿色图标**：`frontend/index.html` 里自绘的 `#boot` 启动层（深色底、绿色杠铃图标）盖在整个应用上面，
@@ -528,8 +536,8 @@ videos（`views/Workout.jsx:616`、`components/SetVideo.jsx:225`）、watch（`l
   两个低频入口：动作库、计划工具（开始训练 / 导入 / 导出 / 打印 / 扫码 / 入门计划 / 从过去的训练 / 周期化计划）。
   只改安排，不碰训练记录。
 - **上游完整计划页**留在 `/plan/loop`，只在循环计划进行中时从页面顶部的一句话进入；固定周计划时不出现。
-- **验证**：新增 `views/EasyPlan.test.jsx` 8 项；受影响文件 15 个 146 项通过；`check:native-localizations` 通过；
-  全量 `vitest run --maxWorkers=1` 1005 个文件通过、2 个跳过、1 个不通过（`components/StreakCalendar.test.jsx`
-  的 2 项：本机时区 Asia/Shanghai 下的既有日期相关用例，UTC 下通过，与本次改动无关）；构建通过；
-  真实浏览器（390×844 / 320×800）19 项全过（无控制台错误、无横向溢出），截图在
-  `docs/rebuild-evidence/boot-plan-20261214/`。
+- **验证**：新增 `views/EasyPlan.test.jsx` 8 项；合并主线后受影响文件 23 个全部通过；`check:native-localizations` 通过；
+  全量 `vitest run --maxWorkers=1`（合并前）1005 个文件通过、2 个跳过、1 个不通过（`components/StreakCalendar.test.jsx`
+  的 2 项：本机时区 Asia/Shanghai 下的既有日期相关用例，UTC 下通过，与本次改动无关）；构建通过
+  （`version.json` 3.16.20）；真实浏览器（390×844 / 320×800，合并后的构建）19 项全过（无控制台错误、无横向溢出），
+  截图在 `docs/rebuild-evidence/boot-plan-20261214/`。
