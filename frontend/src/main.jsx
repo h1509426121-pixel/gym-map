@@ -62,7 +62,10 @@ else render()
 
 // 统一账户：启动时把会话恢复回来。会话失效就回到本机模式（账户数据不会留在工作副本里）；
 // 网络失败保持现状，不清任何数据。
-getEasyAccount().restore().catch(() => {})
+getEasyAccount().restore().then(acc => {
+  // 登录着：把别人给自己代记的训练记录拉回来并入自己的历史（按游标，重复拉到不会多）。
+  if (acc) import('./store/useDuo.js').then(m => m.useDuo.getState().pullInbox()).catch(() => {})
+}).catch(() => {})
 
 // The photos and videos of custom exercises, in every build (the phone and the demo included):
 // uploads of what the server lacks, the local clean-up, and the plan's files kept offline.

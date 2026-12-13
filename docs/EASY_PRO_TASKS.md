@@ -61,7 +61,7 @@
 | 备份与恢复（整份导出 / 导入、校验） | 实际可用 | 上游备份能力 + `lib/easy-migrate-import.js`（旧版备份叠加导入、可撤销） |
 | 新数据的跨设备云同步 | **待部署** | 客户端已就绪（`lib/easy-account-doc.js`，探测不到就如实说未部署）；服务端契约 `scripts/sql/easy_v2_doc_sync.sql` **未执行**，需所有者评审 + 备份 + 演练 + 回滚 |
 | 小米手环 11 / 米家 S800 通过统一账户读取真实数据 | **待部署 + 待真机** | 客户端已接 `easy_v2_health_read`（`lib/easy-account-health.js`）；账户与健康数据集的绑定（`easy_private.health_device_access`）需所有者在服务端登记 |
-| 训练搭子（双向授权代记） | 未开始 | 旧底座有 `easy_v2_partner_*`；统一底座未实现界面与服务端校验 |
+| 训练搭子（轻量化双人协同、代记） | 代码存在（单测通过；服务端 **待部署**） | 关系复用已部署接口（`lib/easy-partner.js`）；代记记录 `lib/easy-partner-records.js`（创建时定归属、只带训练数据、幂等、离线待发箱、主人按游标拉回并入自己的历史）；双人训练会话 `lib/easy-duo.js` + `store/useDuo.js`；训练页上的双人条 `components/EasyDuoBar.jsx`（不新增一级页面、不加底部导航）；账户页的搭子卡片。服务端投递契约 `scripts/sql/easy_v2_partner_records.sql` **未执行**（授权校验、不合规单条拒绝、幂等、游标拉回）。19 个用例覆盖归属、授权、撤销、幂等、离线、去重、伪造记录。**未做**：真实页面验收（本环境无 Chromium）、我的组记完后的轮换钩子、i18n |
 
 ## 4. 迁移与验证
 

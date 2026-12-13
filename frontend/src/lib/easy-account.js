@@ -155,6 +155,10 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
 
   return Object.freeze({
     status: () => ({ signedIn: !!account, account, docSync, docRev, lastImport, lastHealth, lastError, saveFailed, sync: sync ? sync.status() : null, owner: activeOwner(storage) }),
+    /** 当前登录账户的 id（没登录就是 null）。搭子与代记记录按它归属。 */
+    ownerId: () => account?.user_id ?? null,
+    /** 带身份调用一个已部署 / staged 的 RPC（搭子关系与代记记录用）。没登录直接拒绝。 */
+    rpc: (name, params = {}) => { if (!account) throw new Error('请先登录'); return client.rpc(name, params) },
     importHistory: guard(importHistory),
     syncHealth: guard(syncHealth),
     syncDocument: guard(syncDocument),

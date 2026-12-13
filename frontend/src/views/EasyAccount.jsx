@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { getEasyAccount } from '../lib/easy-account-singleton.js'
 import { loginMessage } from '../lib/easy-account-auth.js'
 import { syncStatusText } from '../lib/easy-account-sync.js'
+import { useDuo } from '../store/useDuo.js'
 import { useStore } from '../store/useStore.js'
 import { DEMO } from '../lib/demo.js'
 import { confirmSheet } from '../sheets.jsx'
@@ -82,9 +83,15 @@ export default function EasyAccount() {
   const [busy, setBusy] = useState('')
   const [msg, setMsg] = useState(null)
   const [saveBlocked, setSaveBlocked] = useState(false)
+  const [token, setToken] = useState('')
+  const partners = useDuo(s => s.partners)
+  const invite = useDuo(s => s.invite)
+  const duoNote = useDuo(s => s.note)
+  const duo = useDuo.getState()
 
   const refresh = () => setSt(account.status())
   useEffect(() => { refresh() }, [])
+  useEffect(() => { duo.refreshPartners().catch(() => {}) }, [])
 
   const run = async (name, fn) => {
     setBusy(name); setMsg(null)
@@ -159,18 +166,55 @@ export default function EasyAccount() {
               <button type="button" className="ep-btn" onClick={() => run('import', async () => { setMsg({ tone: 'ok', text: importText(await account.importHistory()) }) })} disabled={!!busy}>
                 {busy === 'import' ? '读取中…' : '重新读取账户历史'}
               </button>
-              <button type="button" className="ep-btn" onClick={() => run('logout', async () => { await account.logout(); setSaveBlocked(false); setMsg({ tone: 'ok', text: '已退出登录，回到本机模式。' }) })} disabled={!!busy}>
+              <button type="button" className="ep-btn" onClick={() => run('logout', async () => { await duo.end().catch(() => {}); await account.logout(); setSaveBlocked(false); setMsg({ tone: 'ok', text: '已退出登录，回到本机模式。' }) })} disabled={!!busy}>
                 退出登录
               </button>
             </div>
             <p className="ep-note">退出后，这个账户在这台设备上的副本会留着，下次登录同一账户直接接着用。</p>
             {saveBlocked && (
               <div className="ep-row-actions">
-                <button type="button" className="ep-btn" onClick={() => run('logout', async () => { await account.logout({ forget: true }); setSaveBlocked(false); setMsg({ tone: 'ok', text: '已退出登录，这台设备上的账户副本已放弃。' }) })} disabled={!!busy}>
+                <button type="button" className="ep-btn" onClick={() => run('logout', async () => { await duo.end().catch(() => {}); await account.logout({ forget: true }); setSaveBlocked(false); setMsg({ tone: 'ok', text: '已退出登录，这台设备上的账户副本已放弃。' }) })} disabled={!!busy}>
                   仍要退出（放弃这台设备上没存下的账户副本）
                 </button>
               </div>
             )}
+          </section>
+
+          <section className="ep-card" aria-label="健身搭子">
+            <h2 className="ep-card-title">健身搭子</h2>
+            <p className="ep-note">轻量化双人协同：一个账户一个人。搭子只能帮你记训练记录，看不到你的身体、健康数据；代记由服务端校验授权，随时可以撤销。</p>
+            {partners.length === 0 && <p className="ep-note">还没有搭子。生成邀请码发给对方，或输入对方给你的邀请码。</p>}
+            <ul className="ep-list-reset">
+              {partners.map(p => (
+                <li key={p.id}>
+                  <div className="ep-row ep-row-static">
+                    <span className="ep-row-label ep-stack">
+                      <span>{p.name || p.id}</span>
+                      <span className="ep-row-sub">{p.allow ? '可以帮你代记训练记录' : '不能代记'}</span>
+                    </span>
+                    <button type="button" className="ep-btn" onClick={() => run('allow', () => duo.setAllow(p.id, !p.allow))} disabled={!!busy}>{p.allow ? '撤销代记' : '允许代记'}</button>
+                  </div>
+                  {p.allow && (
+                    <div className="ep-row-actions">
+                      <button type="button" className="ep-btn" onClick={() => run('duo', async () => { duo.start(p); nav('/training') })} disabled={!!busy}>开始双人训练</button>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <div className="ep-row-actions">
+              <button type="button" className="ep-btn" onClick={() => run('invite', () => duo.createInvite())} disabled={!!busy}>生成邀请码</button>
+              {invite?.token && <button type="button" className="ep-btn" onClick={() => run('cancel', () => duo.cancelInvite())} disabled={!!busy}>撤销邀请</button>}
+            </div>
+            {invite?.token && <p className="ep-note">把这串邀请码发给搭子，他在自己的账户页输入即可：<strong>{invite.token}</strong></p>}
+            <form onSubmit={e => { e.preventDefault(); run('accept', async () => { await duo.accept(token); setToken('') }) }} noValidate>
+              <label className="ep-field">
+                搭子给你的邀请码
+                <input className="ep-input" type="text" value={token} onChange={e => setToken(e.target.value)} />
+              </label>
+              <button type="submit" className="ep-btn" disabled={!!busy || !token.trim()}>确认并建立关系</button>
+            </form>
+            {duoNote && <p className="ep-error" role="status">{duoNote}</p>}
           </section>
 
           <section className="ep-card" aria-label="设备健康数据">

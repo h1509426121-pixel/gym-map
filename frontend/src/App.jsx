@@ -58,6 +58,8 @@ import { exitWorkoutEdit, startFlow, beginWorkout, bwSheet, finishWorkoutNow, co
 import { BrandMark } from './components/BrandLogo.jsx'
 import TabBar from './components/TabBar.jsx'
 import EasyTabBar from './components/EasyTabBar.jsx'
+import EasyDuoBar from './components/EasyDuoBar.jsx'
+import { useDuo } from './store/useDuo.js'
 import { startOrPreview, startPickerSheet } from './components/StartSheets.jsx'
 import ScrollTopButton from './components/ScrollTopButton.jsx'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
@@ -218,6 +220,7 @@ function Shell() {
     }).catch(() => {})
   }, [user?.admin])
   const isGuest = useStore(s => s.isGuest())
+  const duoOn = useDuo(s => !!s.session?.on)
   const needsMobileOnboarding = useStore(s => s.needsMobileOnboarding)
   const permSteps = useStore(s => s.permSteps)
   const langV = useLang()   // re-renders the whole shell when the language (pack) changes
@@ -524,6 +527,8 @@ function Shell() {
       {authed && !needsMobileOnboarding && !permSteps && <SeasonalLayer hidden={inWorkout || loc.pathname === '/workout'} />}
       {/* Your year in openGym (components/WrappedEntry.jsx): nothing loaded until it is opened. */}
       {authed && isOn(S, 'motivation') && <WrappedLayer ready={setupDone} />}
+      {/* 双人训练条：只在用户主动开启双人训练、且正在进行训练时出现（复用现有训练页面）。 */}
+      {authed && duoOn && <EasyDuoBar />}
     </>
   )
 }
