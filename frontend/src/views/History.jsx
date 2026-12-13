@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { t, tn } from '../lib/i18n.js'
@@ -12,6 +12,29 @@ import { recoverySessionsOf } from '../lib/recovery-sessions.js'
 import { recoverySheet, RecoveryRow } from '../components/RecoverySheet.jsx'
 import { activitiesOf } from '../lib/activities.js'
 import { ActivityRow } from '../components/ActivitySheet.jsx'
+import { cnDate } from '../lib/easy-date.js'
+import { useEasyLegacySets } from '../lib/use-easy-legacy-sets.js'
+
+// 旧账户记录里还没并入这台设备的那部分：按天只读列出（已并入的组按原组 id `sid` 排除）。
+// 这里不做换算、不写状态——原记录还在账户里，并入之后才能修改或删除。
+export function legacyOnlyDays(S, rows) {
+  const imported = new Set()
+  for (const w of S?.workouts || []) {
+    for (const e of w?.entries || []) {
+      for (const s of e?.sets || []) if (typeof s?.sid === 'string' && s.sid) imported.add(s.sid)
+    }
+  }
+  const byDay = new Map()
+  for (const row of rows || []) {
+    const day = typeof row?.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(row.day) ? row.day : null
+    if (!day || imported.has(String(row.id))) continue
+    if (!byDay.has(day)) byDay.set(day, { day, sets: 0, names: [] })
+    const bucket = byDay.get(day)
+    bucket.sets += 1
+    if (row.name && !bucket.names.includes(row.name)) bucket.names.push(row.name)
+  }
+  return [...byDay.values()].sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0))
+}
 
 // Newest first: every workout, and in between them the days off you left a note on (#261) and the
 // recovery sessions (sauna, ice bath, lib/recovery-sessions.js). A note on a day that has a workout
@@ -36,6 +59,8 @@ export default function History() {
   const nav = useNavigate()
   const S = useStore(s => s.S)
   const rows = historyRows(S)
+  const legacy = useEasyLegacySets()
+  const legacyDays = useMemo(() => legacyOnlyDays(S, legacy.rows), [S, legacy.rows])
   const [shown, setShown] = useState(() => Math.max(HISTORY_PAGE, grownTo))
   const end = useRef(null)
   const more = rows.length > shown
@@ -65,6 +90,27 @@ export default function History() {
         </div>
       </div>
     </header>
+    {legacyDays.length > 0 && (
+      <section className="ep-card" aria-label="旧账户记录">
+        <h2 className="ep-card-title">旧账户记录（只读）</h2>
+        <p className="ep-note" style={{ marginTop: 0 }}>这些记录读到了，但还没有并入这台设备；并入之后才能修改或删除。</p>
+        <ul className="ep-list-reset">
+          {legacyDays.map(day => (
+            <li key={day.day}>
+              <div className="ep-row ep-row-static">
+                <span className="ep-row-label ep-stack">
+                  <span>{cnDate(day.day)}</span>
+                  <span className="ep-row-sub">{day.sets} 组{day.names.length ? ` · ${day.names.slice(0, 3).join('、')}${day.names.length > 3 ? ' 等' : ''}` : ''}</span>
+                </span>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div className="ep-row-actions">
+          <button type="button" className="ep-btn" onClick={() => nav('/sync')}>去并入这些记录</button>
+        </div>
+      </section>
+    )}
     {rows.length > 0 && <Button icon="plus" data-tour="history-add" onClick={logPastWorkoutSheet} style={{ marginBottom: 12 }}>{t('Log a past workout')}</Button>}
     {rows.length ? <><div className="list">{(more ? rows.slice(0, shown) : rows).map((r, i) => r.w
       ? <WorkoutRow key={r.w.id} w={r.w} tour={i === 0 ? 'history-row' : undefined} onClick={() => workoutDetailSheet(r.w)} />

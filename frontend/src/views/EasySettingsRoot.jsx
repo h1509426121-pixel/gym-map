@@ -4,6 +4,7 @@ import { Section, Row } from '../components/ui.jsx'
 import Icon from '../components/Icon.jsx'
 import { AvatarFace } from '../components/Avatar.jsx'
 import { useEasyAccountStatus } from '../lib/easy-account-status.js'
+import { historyStatus } from '../lib/easy-account-status.js'
 import { syncStateLabel } from '../lib/easy-account-sync.js'
 import { mapsOf } from '../lib/easy-gymmap.js'
 import { xiaomiSummary } from '../lib/easy-xiaomi.js'
@@ -29,6 +30,9 @@ export default function EasySettingsRoot({ open, home }) {
   const venue = mapsOf(S)[0]?.map?.name || null
   const connected = xiaomiSummary(S).devices.length > 0
   const to = route => nav(route, { state: { from: '/settings' } })
+  // 旧记录没读到、或读到了没并入时，这一行先说这件事（和「数据与同步」页里同一口径）；平时仍写同步状态。
+  const history = historyStatus(st, { workouts: (S.workouts || []).length })
+  const syncValue = history.tone === 'warn' || history.read || history.importOld ? history.title : syncStateLabel(st.sync, st.docSync)
 
   return (
     <div className="narrow ep-settings-root">
@@ -59,7 +63,7 @@ export default function EasySettingsRoot({ open, home }) {
 
       <Section title="数据与设备">
         <Row icon="heart" iconTint="var(--red)" title="设备与健康" value={connected ? '已连接' : '未连接'} accessory="chevron" onClick={() => to('/xiaomi')} />
-        <Row icon="reset" iconTint="var(--blue)" title="数据与同步" value={syncStateLabel(st.sync, st.docSync)} accessory="chevron" onClick={() => to('/sync')} />
+        <Row icon="reset" iconTint="var(--blue)" title="数据与同步" value={syncValue} accessory="chevron" onClick={() => to('/sync')} />
         <Row icon="download" iconTint="var(--teal)" title="备份与恢复" accessory="chevron" onClick={() => to('/backup')} />
       </Section>
 
