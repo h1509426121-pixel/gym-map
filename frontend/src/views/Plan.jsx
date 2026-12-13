@@ -10,6 +10,7 @@ import {
   planHasRoutines, exportPlanFile, printWholePlan, importPlanFile,
 } from '../sheets.jsx'
 import Icon from '../components/Icon.jsx'
+import EasyTrainingSwitch from '../components/EasyTrainingSwitch.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import { SeasonDeco } from '../components/Seasonal.jsx'
 import { Button, Row, Section, Segmented } from '../components/ui.jsx'
@@ -195,6 +196,8 @@ export default function Plan() {
         </div>
       </div>
     </header>
+    {/* 训练入口的两个站点：今日训练 ↔ 每周计划（左右滑动由 lib/easy-swipe-stations.js 负责）。 */}
+    <EasyTrainingSwitch active="week" className="ep-training" />
     <input ref={fileRef} type="file" accept="application/json,.json" onChange={pickFile} hidden />
     <Segmented className="plan-views" tour="plan-views" value={view} onChange={setView}
       options={[{ value: 'schedule', label: t('Schedule') }, { value: 'routines', label: t('Routines') }]} />
