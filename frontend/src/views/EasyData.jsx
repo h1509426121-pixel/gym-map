@@ -67,7 +67,7 @@ export default function EasyData() {
   const stat = (label, part) => (
     <div className="ep-tile ep-week-stat">
       <span className="ep-metric-label">{label}</span>
-      <strong>{pending ? '—' : `${part.days} 天`}</strong>
+      <strong>{pending ? '–' : `${part.days} 天`}</strong>
       <span className="ep-metric-sub">{pending ? '正在读取账户历史…' : `${part.sets} 组`}</span>
     </div>
   )

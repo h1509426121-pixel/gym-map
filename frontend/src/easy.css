@@ -439,6 +439,7 @@
   --ep-accent: #075bcc;
   --ep-sep: #dbe4ef;
   --ep-lead-bg: #e9f2ff;
+  --ep-delta: #1a7f37;
 }
 [data-theme='dark'] :is(.ep-recovery, .ep-training, .ep-data) {
   --ep-ink: #edf3fc;
@@ -447,6 +448,7 @@
   --ep-accent: #80b6ff;
   --ep-sep: #334156;
   --ep-lead-bg: #1c2c44;
+  --ep-delta: #4cd964;
 }
 :is(.ep-recovery, .ep-training, .ep-data) .ep-page-head { margin-block: 6px 18px; }
 :is(.ep-recovery, .ep-training, .ep-data) .ep-page-title {
@@ -563,7 +565,7 @@
 }
 .ep-data-progress:last-child { border-bottom: 0; }
 .ep-data-progress-name { min-width: 0; overflow-wrap: anywhere; font-size: 16px; line-height: 22px; }
-.ep-data-progress-delta { flex: none; color: color-mix(in srgb, var(--ep-ready) 72%, var(--ep-ink)); font-variant-numeric: tabular-nums; }
+.ep-data-progress-delta { flex: none; color: var(--ep-delta); font-variant-numeric: tabular-nums; }
 .ep-data-section { margin: 0 0 12px; padding: 4px 2px 6px; border-top: 1px solid var(--ep-sep); border-bottom: 1px solid var(--ep-sep); }
 .ep-body-summary-head { display: flex; align-items: center; gap: 8px; }
 .ep-data-heading {
