@@ -51,7 +51,8 @@ function describeRecord(entry) {
 export default function EasyRecover() {
   const nav = useNavigate()
   const from = useLocation().state?.from
-  const backLabel = from === '/settings/privacy' ? '隐私与安全' : from === '/settings' ? '设置' : null
+  const backLabel = from === '/settings/privacy' ? '隐私与安全' : from === '/settings' ? '设置'
+    : from === '/sync' ? '数据与同步' : from === '/backup' ? '备份与恢复' : from === '/account' ? '账户' : null
   const S = useStore(s => s.S)
   const update = useStore(s => s.update)
   const toast = useUI(s => s.toast)

@@ -41,7 +41,7 @@ function describe(out) {
 export default function EasyXiaomi() {
   const nav = useNavigate()
   const from = useLocation().state?.from
-  const backLabel = from === '/settings/privacy' ? '隐私与安全' : from === '/settings' ? '设置' : null
+  const backLabel = from === '/settings/privacy' ? '隐私与安全' : from === '/settings' ? '设置' : from === '/account' ? '账户' : null
   const S = useStore(s => s.S)
   const update = useStore(s => s.update)
   const sum = useMemo(() => xiaomiSummary(S), [S])
@@ -151,7 +151,7 @@ export default function EasyXiaomi() {
         </div>
         <p className="ep-note">登录后可读取近 90 天已授权的数据。绑定或解除授权需要管理员操作。导入文件只添加读数，不会绑定设备。</p>
         {/* 设备读不到时，手动记录照常可用：这一行永远在。 */}
-        <button type="button" className="ep-row" onClick={() => nav('/health')}>
+        <button type="button" className="ep-row" onClick={() => nav('/health', { state: { from: '/xiaomi' } })}>
           <span className="ep-row-label ep-stack">
             <span>手动健康与营养记录</span>
             <span className="ep-row-sub">饮水 · 睡眠 · 营养 · 步数，不依赖设备</span>

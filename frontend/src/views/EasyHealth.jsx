@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { confirmSheet } from '../sheets.jsx'
@@ -79,6 +79,9 @@ function DayForm({ day, onSave }) {
 
 export default function EasyHealth() {
   const nav = useNavigate()
+  // 从小米健康页进来时，返回键回到那一页；其它情况回到数据。
+  const from = useLocation().state?.from
+  const backLabel = from === '/xiaomi' ? '小米健康' : from === '/account' ? '账户' : null
   const S = useStore(s => s.S)
   const update = useStore(s => s.update)
   const toast = useUI(s => s.toast)
@@ -108,7 +111,7 @@ export default function EasyHealth() {
   return (
     <div className="ep-page ep-health">
       <header className="ep-page-head">
-        <button type="button" className="ep-back" onClick={() => nav('/data')}>‹ 数据</button>
+        <button type="button" className="ep-back" onClick={() => backLabel ? nav(-1) : nav('/data')}>‹ {backLabel || '数据'}</button>
         <h1 className="ep-page-title">健康记录</h1>
         <p className="ep-page-summary">{line ? line : `${iso === today ? '今天' : cnDate(iso)}还没有记录`}</p>
       </header>

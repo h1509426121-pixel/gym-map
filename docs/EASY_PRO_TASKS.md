@@ -403,3 +403,12 @@ videos（`views/Workout.jsx:616`、`components/SetVideo.jsx:225`）、watch（`l
 - **主线上两笔提交在 Actions 里失败的是「pip install playwright」这一步**（同一步在之前的运行里是成功的），不是产品问题；
   浏览器闸门这一轮在本地跑过。
 - **回滚来源**：`gh-pages` 上一版（3.16.9，`a11ff6d9`）+ `rebuild/opengym-base@f37f43ba`。
+
+**与主线的合并（20:41 之后）**
+
+另一条线先把同一需求做了一版并合进主线（PR #232，`95a9f71c`），主线随后又发了 `09132123`（发布闸门与关于页标题对齐）。
+本分支已合并最新主线：重叠的页面按本分支的实现（与截图逐项对齐），主线新增的返回键修正、发布闸门与证据目录保留；
+被取代的 `views/EasyDataDetail.jsx` 与 `lib/easy-recovery-view.js` 删除，`/data/detail` 由 `/data/analysis` 取代。
+仓库里的两个验收脚本按新结构同步更新并实跑通过（`scripts/ci/ui-simple-acceptance.py` 30/30、`scripts/ci/ui-simple-states.py` 20/20）；
+发布闸门 `scripts/ci/release-browser.py` 的断言在本机构建上逐条通过（本机没有建符号链接的权限，用等价的直连脚本跑）。
+数据首页标题用「数据」（闸门按这个名字找这一页）。版本号 3.16.10 → 3.16.11（主线 3.16.10 已发布，网页产物有变化）。

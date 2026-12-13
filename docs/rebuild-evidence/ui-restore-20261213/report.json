@@ -1,5 +1,5 @@
 {
-  "total": 666,
+  "total": 684,
   "failed": 0,
   "results": [
     {
@@ -230,7 +230,7 @@
     {
       "name": "data@320 标题",
       "pass": true,
-      "detail": "身体数据"
+      "detail": "数据"
     },
     {
       "name": "data@320 无横向溢出",
@@ -531,6 +531,21 @@
       "name": "返回 /gym-map → /training",
       "pass": true,
       "detail": "#/training"
+    },
+    {
+      "name": "返回 /recover → /sync",
+      "pass": true,
+      "detail": "#/sync"
+    },
+    {
+      "name": "返回 /migrate → /backup",
+      "pass": true,
+      "detail": "#/backup"
+    },
+    {
+      "name": "返回 /recover → /backup",
+      "pass": true,
+      "detail": "#/backup"
     },
     {
       "name": "training-prefs@320 标题",
@@ -1050,7 +1065,7 @@
     {
       "name": "data@390 标题",
       "pass": true,
-      "detail": "身体数据"
+      "detail": "数据"
     },
     {
       "name": "data@390 无横向溢出",
@@ -1351,6 +1366,21 @@
       "name": "返回 /gym-map → /training",
       "pass": true,
       "detail": "#/training"
+    },
+    {
+      "name": "返回 /recover → /sync",
+      "pass": true,
+      "detail": "#/sync"
+    },
+    {
+      "name": "返回 /migrate → /backup",
+      "pass": true,
+      "detail": "#/backup"
+    },
+    {
+      "name": "返回 /recover → /backup",
+      "pass": true,
+      "detail": "#/backup"
     },
     {
       "name": "training-prefs@390 标题",
@@ -1870,7 +1900,7 @@
     {
       "name": "data@430 标题",
       "pass": true,
-      "detail": "身体数据"
+      "detail": "数据"
     },
     {
       "name": "data@430 无横向溢出",
@@ -2171,6 +2201,21 @@
       "name": "返回 /gym-map → /training",
       "pass": true,
       "detail": "#/training"
+    },
+    {
+      "name": "返回 /recover → /sync",
+      "pass": true,
+      "detail": "#/sync"
+    },
+    {
+      "name": "返回 /migrate → /backup",
+      "pass": true,
+      "detail": "#/backup"
+    },
+    {
+      "name": "返回 /recover → /backup",
+      "pass": true,
+      "detail": "#/backup"
     },
     {
       "name": "training-prefs@430 标题",
@@ -2520,7 +2565,7 @@
     {
       "name": "empty-data@320 标题",
       "pass": true,
-      "detail": "身体数据"
+      "detail": "数据"
     },
     {
       "name": "empty-data@320 无横向溢出",
@@ -2623,6 +2668,11 @@
       "detail": "内容下沿超出导航 -217px"
     },
     {
+      "name": "empty@320 本机档案返回到账户",
+      "pass": true,
+      "detail": "#/account"
+    },
+    {
       "name": "account@320 标题",
       "pass": true,
       "detail": "账户"
@@ -2701,6 +2751,16 @@
       "name": "account@320 返回到数据",
       "pass": true,
       "detail": "#/data"
+    },
+    {
+      "name": "account@320 健康记录返回到小米健康",
+      "pass": true,
+      "detail": "#/xiaomi"
+    },
+    {
+      "name": "account@320 小米健康返回到账户",
+      "pass": true,
+      "detail": "#/account"
     },
     {
       "name": "xiaomi@320 标题",
@@ -2810,7 +2870,7 @@
     {
       "name": "empty-data@390 标题",
       "pass": true,
-      "detail": "身体数据"
+      "detail": "数据"
     },
     {
       "name": "empty-data@390 无横向溢出",
@@ -2913,6 +2973,11 @@
       "detail": "内容下沿超出导航 -196px"
     },
     {
+      "name": "empty@390 本机档案返回到账户",
+      "pass": true,
+      "detail": "#/account"
+    },
+    {
       "name": "account@390 标题",
       "pass": true,
       "detail": "账户"
@@ -2991,6 +3056,16 @@
       "name": "account@390 返回到数据",
       "pass": true,
       "detail": "#/data"
+    },
+    {
+      "name": "account@390 健康记录返回到小米健康",
+      "pass": true,
+      "detail": "#/xiaomi"
+    },
+    {
+      "name": "account@390 小米健康返回到账户",
+      "pass": true,
+      "detail": "#/account"
     },
     {
       "name": "xiaomi@390 标题",
@@ -3100,7 +3175,7 @@
     {
       "name": "empty-data@430 标题",
       "pass": true,
-      "detail": "身体数据"
+      "detail": "数据"
     },
     {
       "name": "empty-data@430 无横向溢出",
@@ -3203,6 +3278,11 @@
       "detail": "内容下沿超出导航 -167px"
     },
     {
+      "name": "empty@430 本机档案返回到账户",
+      "pass": true,
+      "detail": "#/account"
+    },
+    {
       "name": "account@430 标题",
       "pass": true,
       "detail": "账户"
@@ -3281,6 +3361,16 @@
       "name": "account@430 返回到数据",
       "pass": true,
       "detail": "#/data"
+    },
+    {
+      "name": "account@430 健康记录返回到小米健康",
+      "pass": true,
+      "detail": "#/xiaomi"
+    },
+    {
+      "name": "account@430 小米健康返回到账户",
+      "pass": true,
+      "detail": "#/account"
     },
     {
       "name": "xiaomi@430 标题",
