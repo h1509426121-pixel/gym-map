@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { musclesOfItem, itemsForMuscle, musclesOfMap, lastUseOfItem, planUseOfItem } from './easy-gymmap-surface.js'
+import { itemsForMuscle, musclesOfMap, lastUseOfItem, substitutesOfItem } from './easy-gymmap-surface.js'
 
 // 2026-12-14 是周一。
 const TODAY = '2026-12-14'
@@ -23,21 +23,6 @@ const S = {
     workout('d3', '2026-12-12', [entry(BENCH, [done(60, 5)])], Date.parse('2026-12-12T10:00:00Z')),
   ],
 }
-
-describe('musclesOfItem', () => {
-  it('reads what the linked exercises train, heaviest first', () => {
-    const m = musclesOfItem(rack)
-    expect(m[0].id).toBe('chest')
-    expect(m.every(x => typeof x.name === 'string' && x.name && x.load > 0)).toBe(true)
-  })
-  it('has nothing to say for an item without exercises', () => {
-    expect(musclesOfItem(shelf)).toEqual([])
-    expect(musclesOfItem(null)).toEqual([])
-  })
-  it('honours the limit', () => {
-    expect(musclesOfItem(rack, { limit: 1 })).toHaveLength(1)
-  })
-})
 
 describe('itemsForMuscle', () => {
   it('finds the machines that train a muscle', () => {
@@ -85,33 +70,23 @@ describe('lastUseOfItem', () => {
   })
 })
 
-describe('planUseOfItem', () => {
-  const planner = {
-    unit: 'kg',
-    workouts: [],
-    routines: [{ id: 'r1', name: '推', ex: [{ id: BENCH, sets: 3 }] }],
-    week: { 1: ['r1'] },     // 周一
-    dayPlan: {},
-    queue: { ids: [] },
-  }
+describe('substitutesOfItem', () => {
+  const broken = { ...rack, off: true }
 
-  it('says which of the coming days use it', () => {
-    const p = planUseOfItem(planner, rack, { today: TODAY })
-    expect(p).toMatchObject({ known: true, used: true, today: true })
-    expect(p.days).toEqual(['2026-12-14'])
+  it('offers other exercises for a machine that is out of order', () => {
+    const out = substitutesOfItem(S, broken)
+    expect(out.length).toBeGreaterThan(0)
+    expect(out.every(x => x.forId === BENCH && x.ex.id !== BENCH)).toBe(true)
   })
 
-  it('says no when nothing planned uses it', () => {
-    expect(planUseOfItem(planner, rower, { today: TODAY })).toMatchObject({ known: true, used: false, days: [] })
+  it('leaves out what the machine already has, and says nothing for one that works', () => {
+    const ids = substitutesOfItem(S, { ...rack, off: true, exIds: [BENCH, '0289'] }).map(x => x.ex.id)
+    expect(ids).not.toContain(BENCH)
+    expect(ids).not.toContain('0289')
+    expect(substitutesOfItem(S, rack)).toEqual([])
   })
 
-  it('says it does not know when there is no planner in the state', () => {
-    expect(planUseOfItem({ workouts: [] }, rack, { today: TODAY })).toMatchObject({ known: false, used: false })
-    expect(planUseOfItem(planner, shelf, { today: TODAY })).toMatchObject({ known: false, used: false })
-  })
-
-  it('reads the week when there is no floating queue at all', () => {
-    const noQueue = { ...planner, queue: null }
-    expect(planUseOfItem(noQueue, rack, { today: TODAY })).toMatchObject({ known: true, used: true, today: true })
+  it('honours the limit', () => {
+    expect(substitutesOfItem(S, broken, { limit: 1 })).toHaveLength(1)
   })
 })
