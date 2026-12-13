@@ -33,7 +33,11 @@ beforeEach(() => {
   root = createRoot(host)
 })
 
-afterEach(() => {
+afterEach(async () => {
+  // 让还在加载的懒加载视图先落地：否则它会在用例结束后才 resolve，React 报「挂起的资源没包在 act 里」，
+  // vitest 关闭 worker 时那条控制台消息还没发完，整次运行就以 EnvironmentTeardownError 退出。
+  // 等两拍（宏任务），全量运行机器忙的时候一拍可能不够。
+  for (let i = 0; i < 2; i++) await act(async () => { await new Promise(r => setTimeout(r, 0)) })
   act(() => root.unmount())
   host.remove()
   useUI.getState().stopRest()

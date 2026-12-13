@@ -42,12 +42,10 @@
    - 账号 → 登录邮箱由已部署的 `easy-phone-auth` 解析（HMAC 映射），服务端按邮箱找对方，不把邮箱返回给任何人；
      对方确认后写入与已部署 accept 完全相同的一行授权。
    - 剩下的是所有者评审、备份、执行，以及真实账户下的页面验收（见 `docs/EASY_PRO_TASKS.md` §7 第 9 条）。
-6. **`src/App.workout-tabbar.test.jsx` 收尾时的环境性错误**（2026-12-13 全量单测里出现，与第二十九刀的改动无关：把改动 stash 掉、去掉根目录依赖后同样出现）
+6. **`src/App.workout-tabbar.test.jsx` 收尾时的环境性错误**（已修，第三十一刀）
    - 现象：3 个用例全部通过，但用例结束后 React 才报「A suspended resource finished loading inside a test, but the event was not wrapped in act(...)」，
      vitest 在关闭 worker 时正好有一条控制台消息没发完，于是整次运行以 `EnvironmentTeardownError` 退出（退出码 1）。
-   - 另一条线同一份代码的全量运行是 0 失败，所以它跟机器状态 / 时序有关，不是断言失败。
-   - 做法：在这个用例里等挂起的资源加载完再结束（`await act(...)`），或把它的控制台输出在收尾前清掉；改完用
-     `npx vitest run src/App.workout-tabbar.test.jsx` 单跑确认退出码为 0。
+   - 单跑不复现，全量运行里会出现。做法：`afterEach` 先 `await act(async () => {})` 让还在加载的懒加载视图落地，再卸载。
 7. **同步途中会话失效后的网络失败（已核对，2026-12-13 第二轮逐行复核 `easy-account.js`）**
    - 现状：`recoverSession()` 在 `client.restore()` 抛网络类错误（`NETWORK` / status 0 / 429 / 5xx）时 `stopSync()` 并
      `scheduleRestoreRetry(recoverSession)`，**不会**立刻回本机；只有恢复出的账户不匹配、一分钟内反复失效或持久化失败才
