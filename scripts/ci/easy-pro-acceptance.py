@@ -153,7 +153,7 @@ def main():
                 f"顺序不对：{order}"))
             page.locator('.ep-data .ep-row:has-text("训练历史")').click()
             page.wait_for_url("**/#/history")
-            check("1 训练历史入口可达", lambda: expect(page.get_by_role("heading", name="历史", exact=True).first).to_be_visible())
+            check("1 训练历史入口可达", lambda: expect(page.get_by_role("heading", name="训练历史", exact=True).first).to_be_visible())
             page.close()
 
             # ---- 2. 旧新训练组去重：已并入的组不再算一次 ----

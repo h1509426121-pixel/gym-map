@@ -671,6 +671,8 @@ videos（`views/Workout.jsx:616`、`components/SetVideo.jsx:225`）、watch（`l
   （`lib/i18n-core.js`，只对简体中文生效），生成数据不动，搜索仍按原名与英文名匹配。
 - **入门计划**建出的训练日名字在建成时写成中文（推日 / 拉日 / 腿日、上肢 A……）；以前用英文名建过的那一份仍然认
   （同一个名字、同一组动作），再加载一次不会多出一份。别的语言仍用英文原名。
+- **顺手修掉主线 3.16.22 的一处显示缺陷**：`views/EasySettingsRoot.jsx` 在 JSX 里多了一段 `//` 注释（与文件头的说明重复），
+  设置首页顶部会把这几行注释原样显示出来；已删除重复的那一段。
 - **保留的英文（白名单）**：计量单位（kg、g、cm、mm、ml、kcal、bpm、km、km/h、mph、lb、%）；Easy Pro；
   开源署名（openGym、Duarte Santos、AGPL-3.0-or-later、NOTICE.md、构建号）；第三方产品与格式名（Apple Health、
   Health Connect、Apple Watch、Wear OS、Garmin、Zepp、Hevy、Strong、FitNotes、Liftosaur、Fitbod、StrongLifts、JEFIT、
@@ -683,7 +685,8 @@ videos（`views/Workout.jsx:616`、`components/SetVideo.jsx:225`）、watch（`l
   - 390 与 320 宽度下复查排版：与改动前同一检查的溢出项一致（都是滑动操作区与热力图这类本来就画在画布外的元素），
     工具页 320 宽度下「最大重量（kg）」这个标签比它的盒子宽 10 像素（居中，不碰邻居）。
   - `python scripts/ci/ui-simple-acceptance.py frontend/dist` 30/30、`ui-simple-states.py` 20/20、
-    `easy-pro-acceptance.py` 17/17（旧账户记录读取与去重、账户隔离、本机模式、训练流程）。
+    `easy-pro-acceptance.py` 17/17（旧账户记录读取与去重、账户隔离、本机模式、训练流程）。其中两项的期望值与主线 3.16.22 的新界面
+    不符（训练页空状态文案、历史页标题），在不含本次改动的基线上同样不通过；已按现界面更新期望，更新后全过。
   - `npm test --prefix frontend`：1002 个文件通过、2 个跳过。不通过的 4 项里，2 项是 `components/StreakCalendar.test.jsx`
     既有的日期相关用例（UTC 下 7/7 通过，与本次改动无关）；另 2 项是按新文案更新的断言（关于页「版本 3.16.23」、
     热身休息「30 秒」），更新后重跑通过。原生本地化检查通过。
