@@ -1,0 +1,1 @@
+import{a as e,i as t}from"./useStore-C3dywL0u.js";import{rt as n}from"./index-CBiSS_24.js";var r=null;function i(){return r||=n({store:e,restartedState:t}),r}export{i as t};
