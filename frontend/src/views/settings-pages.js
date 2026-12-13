@@ -38,7 +38,8 @@ export const PAGES = {
   zepp: { title: 'Zepp OS watch', icon: 'watch', tint: 'var(--orange)', mod: 'watch' },
   privacy: { title: '隐私与安全', icon: 'shield', tint: 'var(--green)', kw: '密码 本机 账户 授权 搭子' },
   data: { title: 'Data & backup', icon: 'folder', tint: 'var(--blue)' },
-  about: { title: '关于', icon: 'info', tint: 'var(--grey)' },
+  // 关于页的标题保持「关于与更新」（t('About & updates')）：现网的真实浏览器验收按这个名字找这一页的标题。
+  about: { title: 'About & updates', icon: 'info', tint: 'var(--grey)' },
   // The phone app's own list of what it sent where this session (lib/net-log.js, views/NetworkLog.jsx).
   network: { title: 'Network log', icon: 'shield', tint: 'var(--green)', parent: 'about', kw: 'network log requests privacy internet offline connections traffic tracking telemetry data sent who what' },
   account: { title: 'Account', icon: 'personCircle', tint: 'var(--grey)' },
@@ -75,22 +76,19 @@ export const ROOT_GROUPS = [
 ]
 
 // Easy Pro 自己的设置首页分类（lib/easy-policy.js 生效时使用，替代上游的四组）。
-// 产品的设置按「账户与个人资料 / 健康设备 / 训练偏好 / 外观与显示 / 数据与备份 / 隐私与安全 /
-// 关于」排；`ids` 是 PAGES 的键（按 onRoot 过滤），`routes` 是直接跳到独立页面的入口。
-// 「本机档案」「健康设备」「回收站与冲突记录」「导入旧版数据」都是独立页面，不在 PAGES 里。
-// 账户与个人资料那一组是设置首页顶部的账户卡（views/Settings.jsx），不在这里。
+// 产品的设置只分五组：账户 / 训练 / 数据与设备 / 使用体验 / 其他；`ids` 是 PAGES 的键（按 onRoot 过滤），
+// `routes` 是直接跳到独立页面的入口。「本机档案」「健康设备」「回收站与冲突记录」「导入旧版数据」
+// 都是独立页面，不在 PAGES 里。账户那一组是设置首页顶部的账户卡（views/Settings.jsx），不在这里；
+// 搭子在账户页里，同步状态与同步详情也在账户页里。
 export const EASY_ROOT_GROUPS = [
-  { title: '健康设备', ids: ['watches'], routes: [
+  { title: '训练', ids: ['workout', 'alerts', 'plan', 'reminders', 'equipment', 'modules'] },
+  { title: '数据与设备', ids: ['watches', 'data'], routes: [
     { route: '/xiaomi', label: '小米手环与体脂秤', trail: '读取已授权的体重、体成分、睡眠、心率与步数', icon: 'heart', tint: 'var(--red)' },
-  ] },
-  { title: '训练偏好', ids: ['workout', 'alerts', 'plan', 'reminders', 'equipment', 'modules'] },
-  { title: '外观与显示', ids: ['look', 'units'] },
-  { title: '数据与备份', ids: ['data'], routes: [
     { route: '/recover', label: '回收站与冲突记录', trail: '恢复记录或查看不同版本', icon: 'trash', tint: 'var(--orange)' },
     { route: '/migrate', label: '导入旧版数据', trail: '旧版备份文件，只新增不覆盖', icon: 'download', tint: 'var(--teal)' },
   ] },
-  { title: '隐私与安全', ids: ['privacy'] },
-  { title: '关于', ids: ['about'] },
+  { title: '使用体验', ids: ['look', 'units'] },
+  { title: '其他', ids: ['privacy', 'about'] },
 ]
 
 export const WATCH_PAGES = ['watch', 'wear', 'garmin', 'zepp']

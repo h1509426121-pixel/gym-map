@@ -23,6 +23,7 @@ import { FEEDBACK_LABEL, clearRecoveryFeedback, fatigueWithFeedback, lastFeedbac
 
 const ORDER = { [EASY_STATES.REST]: 0, [EASY_STATES.RECOVERING]: 1, [EASY_STATES.READY]: 2, [EASY_STATES.UNKNOWN]: 3 }
 const pad = n => String(n).padStart(2, '0')
+const cnDate = iso => { const d = new Date(String(iso) + 'T12:00:00'); return `${d.getMonth() + 1}月${d.getDate()}日` }
 
 // The user's own last registered bodyweight, in kg: the body-mass part of a bodyweight exercise's
 // load, exactly as Stats.jsx reads it, so both screens score the same set the same way.
@@ -81,6 +82,9 @@ export default function Recovery() {
     ? [rest ? `${rest} 个需要休息` : '', recovering ? `${recovering} 个恢复中` : ''].filter(Boolean).join(' · ')
     : known ? '肌群状态平稳' : '近期训练与体感反馈'
 
+  // 重点肌群：需要休息与恢复中的排在前面，最多三个；一个都没有时这一段不出现。
+  const keyRows = rows.filter(r => r.state === EASY_STATES.REST || r.state === EASY_STATES.RECOVERING).slice(0, 3)
+
   const current = selected ? (states[selected] || states.chest) : null
   const hours = current ? hoursToReady(current) : 0
   const detailStatus = !current ? ''
@@ -97,7 +101,7 @@ export default function Recovery() {
       <header className="ep-page-head ep-page-head-row">
         <div>
           <h1 className="ep-page-title">恢复</h1>
-          <p className="ep-page-summary">{summary}</p>
+          <p className="ep-page-summary">{cnDate(today)} · {summary}</p>
         </div>
         <EasySettingsLink />
       </header>
@@ -115,7 +119,28 @@ export default function Recovery() {
           {shortSleep && '今天记录的睡眠不足 6 小时，建议降低强度或休息。'}
           恢复时间仅为训练模型估算，请以实际感受为准。
         </p>
-        {!selected && <p className="ep-note">点一个肌群，看恢复时间与酸痛反馈。</p>}
+        {/* 少量重点肌群：今天最需要留意的几个；全部肌群收在下面的折叠里。 */}
+        {keyRows.length > 0 && (
+          <ul className="ep-list-reset ep-recovery-key" aria-label="重点肌群">
+            {keyRows.map(row => (
+              <li key={row.id}>
+                <button
+                  type="button"
+                  className="ep-row"
+                  data-muscle={row.id}
+                  aria-pressed={selected === row.id}
+                  onClick={() => setSelected(row.id)}
+                >
+                  <span className="ep-row-label">
+                    <span className="ep-dot" data-state={row.state} aria-hidden="true" />
+                    {row.name}
+                  </span>
+                  <span className="ep-row-value">{EASY_STATE_LABEL[row.state]}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       {/* 肌群详情：点开才出现。 */}

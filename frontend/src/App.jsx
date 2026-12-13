@@ -89,12 +89,15 @@ import Workout from './views/Workout.jsx'
 // in the same frame, as before; only a tap within the first moments can see one empty frame.
 const views = []
 function lazyView(load) {
-  let View = null
-  const fetchIt = () => load().then(m => { View = m.default; return m })
+  const fetchIt = () => load()
   const Lazy = lazy(fetchIt)
   views.push(fetchIt)
+  // Always the same element type (`Lazy` inside one Suspense boundary): a view that rendered through
+  // `<Suspense><Lazy/></Suspense>` and then switched to a directly-held component was a different
+  // type, so the page unmounted and remounted the moment its module finished loading — taking the
+  // page's own state (an opened exercise, a half-typed field) with it.
   return function LazyView(props) {
-    return View ? <View {...props} /> : <Suspense fallback={null}><Lazy {...props} /></Suspense>
+    return <Suspense fallback={null}><Lazy {...props} /></Suspense>
   }
 }
 const Admin = lazyView(() => import('./views/Admin.jsx'))
@@ -129,6 +132,8 @@ const Recovery = lazyView(() => import('./views/Recovery.jsx'))
 // progress / body / history). Everything else they link to stays a second-level page.
 const EasyTraining = lazyView(() => import('./views/EasyTraining.jsx'))
 const EasyData = lazyView(() => import('./views/EasyData.jsx'))
+// 数据详情：数据首页下的二级页（恢复详情、训练量分析、个人最佳、肌群分析、周报），打开时才取。
+const EasyDataDetail = lazyView(() => import('./views/EasyDataDetail.jsx'))
 // The venue map: a second-level page under 训练 (器械地图), fetched when it is opened.
 const EasyGymMap = lazyView(() => import('./views/EasyGymMap.jsx'))
 // 小米健康：数据下的二级页（手环 / 体脂秤的读数与来源），同样是打开时才取。
@@ -451,6 +456,7 @@ function Shell() {
       <Route path="/training" element={<EasyTraining />} />
       <Route path="/gym-map" element={<EasyGymMap />} />
       <Route path="/data" element={<EasyData />} />
+      <Route path="/data/detail" element={<EasyDataDetail />} />
       <Route path="/xiaomi" element={<EasyXiaomi />} />
       <Route path="/health" element={<EasyHealth />} />
       <Route path="/migrate" element={<EasyMigrate />} />
