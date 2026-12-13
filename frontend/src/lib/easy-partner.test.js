@@ -1,7 +1,7 @@
 // 搭子关系与授权：按**已部署**的接口形状读（easy_v2_partners），以及按账号邀请 / 解除绑定的请求封装。
 import { describe, expect, it, vi } from 'vitest'
 import {
-  PARTNER_RPC, normalizePartners, canRecordFor,
+  PARTNER_RPC, normalizePartners, canRecordFor, invitePartner,
   normalizeLinkRequests, requestPartnerLink, listPartnerLinks, respondPartnerLink, cancelPartnerLink, unlinkPartner,
 } from './easy-partner.js'
 
@@ -31,6 +31,14 @@ describe('已部署的 easy_v2_partners', () => {
 })
 
 describe('按账号邀请与解除绑定（staged）', () => {
+  it('已部署的邀请码接口直接返回文本，客户端也认对象形状', async () => {
+    const token = 'a'.repeat(36) + '-' + 'b'.repeat(36)
+    expect(await invitePartner(async () => token)).toEqual({ token, expiresAt: null })
+    expect(await invitePartner(async () => ({ token, expires_at: '2026-12-13T00:00:00Z' }))).toEqual({ token, expiresAt: '2026-12-13T00:00:00Z' })
+    expect(await invitePartner(async () => ({ code: 'abc' }))).toEqual({ token: 'abc', expiresAt: null })
+    expect(await invitePartner(async () => null)).toEqual({ token: '', expiresAt: null })
+  })
+
   it('请求参数按服务端的契约给', async () => {
     const rpc = vi.fn(async () => ({ owner_id: 'me', request_id: 'r1' }))
     await requestPartnerLink(rpc, ' a@b.example ')

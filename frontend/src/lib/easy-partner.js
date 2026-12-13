@@ -62,7 +62,10 @@ export async function listPartners(rpc) { return normalizePartners(await rpc(PAR
 
 export async function invitePartner(rpc) {
   const r = await rpc(PARTNER_RPC.invite)
-  return { token: String(r?.token ?? r?.invite_token ?? r?.code ?? ''), expiresAt: r?.expires_at ?? null }
+  // 已部署的 easy_v2_partner_invite() 直接返回邀请码文本（PostgREST 给的是 JSON 字符串）；
+  // 也认对象形状 { token | invite_token | code }。
+  const token = typeof r === 'string' ? r : String(r?.token ?? r?.invite_token ?? r?.code ?? '')
+  return { token, expiresAt: typeof r === 'string' ? null : (r?.expires_at ?? null) }
 }
 
 export const acceptPartnerInvite = (rpc, token) => rpc(PARTNER_RPC.accept, { p_token: String(token ?? '').trim() })
