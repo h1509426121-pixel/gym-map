@@ -120,7 +120,7 @@ describe('the root', () => {
     // Easy Pro has one account (lib/easy-account.js): the card speaks for it, never for the base's server.
     expect(host.querySelector('.sp-acct .lrow-t').textContent).toBe('账户')
     expect(host.querySelector('.sp-acct .lrow-s').textContent).toBe('本机模式：数据只在这台设备上。登录后读取这个账户的全部历史。')
-    // a guest in a browser has no reminders (no push server) and no Coach page (the server's Coach)
+    // a guest in a browser has no reminders (no push server)
     // #1105: what you change each week, then what you set once, then connections (option C)
     // Easy Pro's policy: no Integrations page (the module is off, but the page carried no `mod` of
     // its own) and no assistants row (that screen is not served).
@@ -218,7 +218,6 @@ describe('the root', () => {
     mocks.user = { id: 'u1', name: 'Dana' }
     mount()
     expect(titles()).toContain('Reminders')
-    expect(titles()).not.toContain('AI Coach')
     // the base's server user is not Easy Pro's account: the card stays on 本机模式
     expect(host.querySelector('.sp-acct .lrow-t').textContent).toBe('账户')
     mocks.easyStatus = { account: { display_name: 'Dana' } }
@@ -231,7 +230,6 @@ describe('the root', () => {
     mocks.MOBILE = true
     mount()
     expect(titles()).toContain('Reminders')
-    expect(titles()).toContain('AI Coach')
     expect(host.querySelector('.sp-acct .lrow-t').textContent).toBe('账户')
   })
 
@@ -266,39 +264,17 @@ describe('the root', () => {
     expect(titles()).not.toContain('Watches')
   })
 
-  it('a row opens its page; the Coach row opens the phone Coach setup; the card opens Easy Pro\'s account page', () => {
+  it('a row opens its page; the card opens Easy Pro\'s account page', () => {
     mocks.MOBILE = true
     mount()
     act(() => rowTitled('Timer alerts').click())
-    act(() => rowTitled('AI Coach').click())
     act(() => host.querySelector('.sp-acct').click())
-    expect(mocks.navs).toEqual([['/settings/alerts'], ['/coach/setup'], ['/account', { state: { from: '/settings' } }]])
+    expect(mocks.navs).toEqual([['/settings/alerts'], ['/account', { state: { from: '/settings' } }]])
   })
 
-  it('in a hosted app, an admin gets the Coach row too, straight to the Coach card of the admin dashboard', () => {
-    mocks.config = { coach: { enabled: true } }
-    mocks.user = { id: 'u1', name: 'Dana' }
+  it('the assistants\' row is not offered in a build that does not serve that screen', () => {
     mount()
-    expect(titles()).not.toContain('AI Coach')
-    mocks.user = { id: 'u1', name: 'Dana', admin: true }
-    mount()
-    expect(rowTitled('AI Coach').textContent).toContain('Admin')
-    // in Connections; the assistants' row is not offered in a build that does not serve that screen
     expect(rowTitled('Use your subscription')).toBeUndefined()
-    act(() => rowTitled('AI Coach').click())
-    expect(mocks.navs).toEqual([['/admin', { state: { section: 'coach' } }]])
-  })
-
-  it('only while the server offers the Coach, so the row never leads to an admin page without it (#683)', () => {
-    mocks.user = { id: 'u1', name: 'Dana', admin: true }
-    mount()
-    expect(titles()).not.toContain('AI Coach')
-    mocks.config = { coach: null }
-    mount()
-    expect(titles()).not.toContain('AI Coach')
-    mocks.config = { coach: { enabled: true } }
-    mount()
-    expect(titles()).toContain('AI Coach')
   })
 
   it('searches every setting and a hit goes to its page with the row to flash', () => {
@@ -341,7 +317,7 @@ describe('the search lands on a row', () => {
       const keys = searchSettings(q, { ...guestWeb, mobile: true, spokenCues: true }, s => s).map(h => h.page + ':' + h.title)
       expect(keys.length, q).toBe(new Set(keys).size)
     }
-    // Easy Pro serves no upstream home and ships no exercise media, and its streak and seasonal
+    // Easy Pro serves no upstream home and ships no exercise media, and its streak
     // surfaces are off in every profile: the rows that only tune those are not offered at all.
     expect(titles('animation', guestWeb)).not.toContain('Exercise animations')
     expect(titles('drawings', guestWeb)).not.toContain('Exercise drawings')
@@ -369,7 +345,6 @@ describe('the search lands on a row', () => {
     const byPage = {}
     for (const e of SEARCH) if (pageVisible(PAGES[e.page].parent || e.page, ctx) && (!e.when || e.when(ctx))) (byPage[e.page] ||= []).push(e.title)
     for (const [page, want] of Object.entries(byPage)) {
-      if (page === 'coach') continue
       mount(page)
       await settle()
       const have = [...titles(), ...[...host.querySelectorAll('.btn')].map(b => b.textContent.trim())]
@@ -391,7 +366,6 @@ describe('the search lands on a row', () => {
     'integrations: Strava', 'integrations: openNutrition', // brand names, not translated: the Integrations page's own words find them
     'about: openGym', 'about: NOTICE.md', // proper nouns on Easy Pro's about page: the licence row above them is the searchable one
     'live: Effort', // reads "Effort (RIR)" once effort is on; "Effort per set" answers the word
-    'themes: Advent calendar', // a link to the December theme's own screen, not a setting
   ])
   // The other way round (#1105): every row a page shows can be found, so a new row cannot slip
   // past the search. A row that opens a page (a sub-page, or Zepp inside Watches) counts through
@@ -402,8 +376,8 @@ describe('the search lands on a row', () => {
     const missing = []
     const shown = p => pageVisible(p, ctx) && (!PAGES[p].parent || shown(PAGES[p].parent))
     for (const page of PAGE_IDS) {
-      // coach: a redirect. live-custom: per exercise type checklists, found through the page itself.
-      if (page === 'coach' || page === 'live-custom' || !shown(page)) continue
+      // live-custom: per exercise type checklists, found through the page itself.
+      if (page === 'live-custom' || !shown(page)) continue
       const known = new Set([...SEARCH.filter(e => e.page === page).map(e => e.title), ...PAGE_IDS.map(id => PAGES[id].title)])
       mount(page)
       await settle()
@@ -531,7 +505,7 @@ describe('the pages', () => {
   it('each search entry is a row on its page (guest in a browser)', () => {
     const byPage = {}
     for (const e of SEARCH) if (pageVisible(PAGES[e.page].parent || e.page, guestWeb) && (!e.when || e.when(guestWeb))) (byPage[e.page] ||= []).push(e.title)
-    expect(Object.keys(byPage).sort()).toEqual(['about', 'account', 'advanced', 'alerts', 'data', 'equipment', 'integrations', 'live', 'look', 'modules', 'plan', 'privacy', 'themes', 'units', 'voice', 'workout'])
+    expect(Object.keys(byPage).sort()).toEqual(['about', 'account', 'advanced', 'alerts', 'data', 'equipment', 'integrations', 'live', 'look', 'modules', 'plan', 'privacy', 'units', 'voice', 'workout'])
     for (const [page, want] of Object.entries(byPage)) {
       mount(page)
       // A row, or a button with the same words (the "Works with" chips on Integrations).
@@ -723,10 +697,9 @@ describe('searchSettings', () => {
     expect(searchSettings('nudge', { ...guestWeb, user: { id: 'u' }, pushOK: true }, tr)).toEqual([])   // the reminder is off
     expect(searchSettings('nudge', { ...guestWeb, user: { id: 'u' }, pushOK: true, reminderOn: true }, tr).map(h => h.title)).toEqual(['Nudge me when I skip a planned workout'])
     expect(searchSettings('nudge', { ...guestWeb, mobile: true, reminderOn: true }, tr).map(h => h.title)).toEqual(['Nudge me when I skip a planned workout'])
-    // the AI Coach module's own row on Settings → Modules is the one AI Coach hit a web guest gets
-    // (the voice style "Calm coach" is a hit of its own)
-    expect(searchSettings('coach', guestWeb, tr).filter(h => h.page !== 'modules' && h.page !== 'voice')).toEqual([])
-    expect(searchSettings('coach', { ...guestWeb, mobile: true }, tr)[0].page).toBe('coach')
+    // the voice style "Calm coach" is the only coach hit
+    expect(searchSettings('coach', guestWeb, tr).filter(h => h.page !== 'voice')).toEqual([])
+    expect(searchSettings('coach', { ...guestWeb, mobile: true }, tr)[0].page).toBe('voice')
     expect(searchSettings('vibrate silent', { ...guestWeb, mobile: true, android: true }, tr).map(h => h.title)).toEqual(['Vibrate on silent too'])
     expect(searchSettings('   ', guestWeb, tr)).toEqual([])
   })

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { api } from '../lib/api.js'
@@ -12,8 +12,6 @@ import Icon from '../components/Icon.jsx'
 import { Button } from '../components/ui.jsx'
 import { dateLocale, useLang } from '../lib/i18n.js'
 import { adminT } from '../lib/admin-i18n.js'
-import AdminCoach from './AdminCoach.jsx'
-import AdminCommunity from './AdminCommunity.jsx'
 import AdminOidc from '../components/AdminOidc.jsx'
 import '../admin.css'
 
@@ -421,15 +419,6 @@ function AuditCard({ tick, owner }) {
 export default function Admin() {
   useLang()
   const nav = useNavigate()
-  // Opened from Settings → AI Coach (the hosted app's way to the Coach, which is the server's):
-  // straight to the Coach card rather than the top of the page.
-  const toCoach = useLocation().state?.section === 'coach'
-  const coachRef = useRef(null)
-  useEffect(() => {
-    if (!toCoach) return
-    const tm = setTimeout(() => coachRef.current?.scrollIntoView({ block: 'start' }), 50)
-    return () => clearTimeout(tm)
-  }, [toCoach])
   const user = useStore(s => s.user)
   const openSheet = useUI(s => s.openSheet)
   const [users, setUsers] = useState(null)
@@ -502,17 +491,10 @@ export default function Admin() {
       </div>)}
     </div>}
 
-    {/* The Coach setup. Renders nothing at all unless the instance offers the Coach, so an admin
-        page on a box that never enabled it is byte-for-byte the page it was before. */}
-    <div ref={coachRef} className="adm-coach-anchor"><AdminCoach /></div>
-
     <InvitesCard invites={invites} reload={loadInvites} inviteOnly={inviteOnly} />
 
     {/* Sign-in with an identity provider; nothing without OIDC_ISSUER. */}
     <AdminOidc />
-
-    {/* The community library's moderation (AdminCommunity.jsx); nothing without LIBRARY=on. */}
-    <AdminCommunity tick={tick} />
 
     {trainersOn && <GymsCard users={users || []} tick={tick} />}
 

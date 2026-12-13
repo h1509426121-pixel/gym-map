@@ -40,7 +40,8 @@
  *     have, the entry set last by its own `_ts`, a clear included (mergeStampedMap), the newer
  *     copy's on a tie. For plates and dumbbells the key is the unit, so the inventory of one unit
  *     is kept whole, as last edited; for dayNotes the key is the date, so each day's note is its own
- *   - advent: of the same year, the union of the doors opened and the challenges done (mergeAdvent)
+ *   - advent: of the same year, the union of the doors opened and the challenges done (mergeAdvent;
+ *     an old calendar a profile still carries)
  *   - prizes: the union of the presents given (mergePrizes)
  *   - challenges: per month, the picks made first and the union of the ones done (mergeChallenges)
  *   - `_ts`: the later of the two; `_rev` dropped (the server sets it); `active` left to the caller
@@ -86,7 +87,6 @@ import { bestWeightForEntry } from './history.js'
 import { convertStateUnit, convertBodyWeight } from './units.js'
 import { sanitizeAccent } from './accent.js'
 import { readDayNote as readNote } from './day-notes.js'
-import { mergeAdvent } from './advent.js'
 import { mergePrizes } from './prizes.js'
 import { mergeChallenges } from './challenges.js'
 import { mergeDay, dailyModeOf, settleAll } from './weigh-ins.js'
@@ -255,25 +255,70 @@ export function stampWorkout(w, now = Date.now()) {
 const stampOf = v => (v && typeof v === 'object' ? Number(v._ts) || 0 : 0)
 const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v)
 
-// ---- The Coach's history (`coach.chat`, `coach.log`, `coach.snapshots`) -----------------------
+// ---- The Coach's history an old copy still carries (`coach.chat`, `coach.log`, `coach.snapshots`) ----
 //
-// `coach` is one setting to the stamps (`edited.coach`), so the copy that changed it last used to
+// Nothing writes to it any more; the merge stays so what a profile has is never lost. `coach` is
+// one setting to the stamps (`edited.coach`), so the copy that changed it last used to
 // win it whole: a device that had sat on the Coach screen wrote one line into its older copy, and
 // the other device's messages, log entries and Undo snapshots were gone (#779). These three lists
 // only ever grow at the end, so they are joined instead: every entry of either copy once (by `id`,
 // a snapshot by when it was taken and for which proposal), in the order they were written (`at`),
-// and the newest few kept as lib/coach.js keeps them. The rest of `coach` (consent, profile,
+// and the newest few kept as the Coach screen kept them. The rest of `coach` (consent, profile,
 // cadence) still comes from the copy that changed it last.
 //
 // An Undo takes a snapshot off the ring. Its log entry names the snapshot it used (`snap`, or for
 // an older app the proposal it put back), and a snapshot so named never comes back from the copy
 // that still holds it: that would offer the same Undo twice.
-// The bounds of lib/coach.js (SNAPSHOT_MAX, LOG_MAX, CHAT_MAX, NAMESPACE_MAX), copied rather than
-// imported: coach.js pulls in the plan code, the merge must not. sync-merge.test.js checks them.
+// The bounds the Coach screen used to keep (SNAPSHOT_MAX, LOG_MAX, CHAT_MAX, NAMESPACE_MAX), kept
+// here so an old copy's history is joined and trimmed exactly as it was; the server's
+// api/sync-stamps.js carries the same numbers (sync-merge.coach.test.js checks the two).
 export const COACH_CAPS = { chat: 40, log: 50, snapshots: 3 }
 const COACH_NAMESPACE_MAX = 256 * 1024
 export const snapshotKey = x => (isMap(x) ? (x.id != null ? String(x.id) : `${Number(x.at) || 0}|${x.proposalId ?? ''}`) : null)
 const coachKey = { chat: x => (isMap(x) && x.id != null ? String(x.id) : null), log: x => (isMap(x) && x.id != null ? String(x.id) : null), snapshots: snapshotKey }
+
+// ---- An advent calendar a profile still carries (`S.advent`) -----------------------------------
+//
+// Nothing opens a door any more; the merge stays so a calendar in an old copy is never lost:
+// { year, opened: [1..24], done, reps }. The lists only ever hold the numbers 1 to 24, once each,
+// and reps only open doors with a count below 1000, so the field stays tiny whatever a device sends.
+const ADVENT_DOORS = 24
+const ADVENT_REPS_MAX = 999
+const isAdventDay = n => Number.isInteger(n) && n >= 1 && n <= ADVENT_DOORS
+const adventDays = v => [...new Set((Array.isArray(v) ? v : []).map(Number).filter(isAdventDay))].sort((a, b) => a - b)
+function adventRepsOf(v, opened) {
+  const out = {}
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return out
+  for (const [k, n] of Object.entries(v)) {
+    const d = Number(k), c = Math.floor(Number(n))
+    if (isAdventDay(d) && opened.includes(d) && c > 0) out[d] = Math.min(c, ADVENT_REPS_MAX)
+  }
+  return out
+}
+/** The stored value made safe: { year, opened, done[, reps] }, or null for anything unusable. */
+export function cleanAdvent(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null
+  const year = Number(v.year)
+  if (!Number.isInteger(year) || year < 2000 || year > 3000) return null
+  const opened = adventDays(v.opened)
+  // A door's thing is only ever done behind a door that is open, and a done door counts no more.
+  const done = adventDays(v.done).filter(d => opened.includes(d))
+  const reps = adventRepsOf(v.reps, opened)
+  for (const d of done) delete reps[d]
+  return Object.keys(reps).length ? { year, opened, done, reps } : { year, opened, done }
+}
+/**
+ * Two copies' calendars, one: the later year wins; of the same year, every door either opened,
+ * every thing either did, and the higher count of a door. Undefined when neither has a usable one.
+ */
+export function mergeAdvent(a, b) {
+  const x = cleanAdvent(a), y = cleanAdvent(b)
+  if (!x || !y) return x || y || undefined
+  if (x.year !== y.year) return x.year > y.year ? x : y
+  const reps = { ...(x.reps || {}) }
+  for (const [d, n] of Object.entries(y.reps || {})) reps[d] = Math.max(reps[d] || 0, n)
+  return cleanAdvent({ year: x.year, opened: [...x.opened, ...y.opened], done: [...x.done, ...y.done], reps })
+}
 
 // `xs` then `ys`, each key once (first wins), in the order written: by `at`, and an entry without
 // one where it stood after its predecessor. Keyless entries stay, from `xs` only.
@@ -320,7 +365,7 @@ export function mergeCoach(win, other) {
       !byProposal.some(e => x?.proposalId === e.proposalId && (Number(x?.at) || 0) <= (Number(e.at) || 0)))
   }
   for (const [f, max] of Object.entries(COACH_CAPS)) if (Array.isArray(out[f]) && out[f].length > max) out[f] = out[f].slice(-max)
-  // The namespace's own size guard (lib/coach.js trim), the same oldest-first order.
+  // The namespace's own size guard, the same oldest-first order.
   let guard = 0
   while (JSON.stringify(out).length > COACH_NAMESPACE_MAX && guard++ < 60) {
     if (list(out.chat).length > 8) out.chat.shift()
@@ -847,7 +892,7 @@ const OWN_MERGE = new Set([
 for (const f of STAMPED_MAPS) OWN_MERGE.add(f)
 // Stamped per key instead of whole: one day of the plan, one exercise's note or bar, one programme
 // (lib/programmes.js; the running one, `programme`, is a plain setting).
-// `modules` (lib/modules.js): one switch per feature area, so Body off on the phone and Seasonal off
+// `modules` (lib/modules.js): one switch per feature area, so Body off on the phone and Watch off
 // on the laptop both hold.
 // bandEx (lib/bands.js): which exercises use bands, per exercise like exNotes.
 const PER_KEY = new Set(['week', 'dayPlan', 'exNotes', 'barWeights', 'exAliases', 'exShownName', 'programmes', 'modules', 'bandEx'])
@@ -1131,8 +1176,9 @@ export function mergeStates(a0, b0, { prefer } = {}) {
       if (isMap(other)) out.coach = mergeCoach(out.coach, other)
     }
   }
-  // The advent calendar (lib/advent.js): a door opened on either device stays open, and so does a
-  // ticked challenge, whichever copy changed the field last. A calendar of a later year wins.
+  // An advent calendar an old copy still carries (cleanAdvent, mergeAdvent above): a door opened on
+  // either device stays open, and so does a ticked challenge, whichever copy changed the field
+  // last. A calendar of a later year wins.
   const advent = mergeAdvent(n.advent, o.advent)
   if (advent) out.advent = advent
   // Presents kept for good (lib/prizes.js): one given on either device stays given.

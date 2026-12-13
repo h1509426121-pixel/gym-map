@@ -11,7 +11,7 @@ import { youtubeId, youtubeLinks } from '../lib/youtube.js'
 import { useAnimSources } from './Animations.jsx'
 import { OwnMediaFlip } from './OwnExerciseMedia.jsx'
 import { exMediaOf } from '../lib/ex-media.js'
-import { reducedMotion } from '../lib/seasonal.js'
+import { reducedMotion } from '../lib/use-swipe-row.js'
 import { EASY_EXERCISE_MEDIA } from '../lib/easy-defaults.js'
 
 // Your own photo or video on this built-in exercise (lib/ex-media.js), or null. The raw entry is

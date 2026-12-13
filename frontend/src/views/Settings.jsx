@@ -60,10 +60,7 @@ import { setRestAccent } from '../lib/rest-alert.js'
 import { CUSTOM, accentKey, adjustedIn, applyAccent, cleanHex, inkOn, isGrey } from '../lib/accent.js'
 import { layoutSheet } from '../components/PageLayout.jsx'
 import { checkForUpdate, downloadAndInstall, fetchChecksum, forgetDownloadedUpdate, RELEASES_PAGE } from '../lib/update.js'
-import { APP_ICON_VARIANTS } from '../lib/app-icon-variants.js'
-import { hasPrize } from '../lib/prizes.js'
 import { getChannel, gymReminderBuilt } from '../lib/channel.js'
-import { coachAvailable } from '../lib/coach.js'
 import { REST_MAX, REST_PAUSE_MIN, REST_PAUSE_MAX, fmtRest, fmtDuration } from '../lib/duration.js'
 import { starterPlanSheet, confirmSheet, importFromApp, importFromHevy, equipmentProfileSheet, plateInventorySheet, dumbbellInventorySheet, barDefaultsSheet, menuSheet } from '../sheets.jsx'
 import Icon from '../components/Icon.jsx'
@@ -96,7 +93,6 @@ import WearSettingsPage from './WearSettings.jsx'
 import IntegrationsPage from './Integrations.jsx'
 import ApiTokensPage from './ApiTokens.jsx'
 import MyTrainerPage from './MyTrainer.jsx'
-import { libraryOn } from '../lib/shared-api.js'
 import ZeppSettingsPage from './ZeppSettings.jsx'
 import ModulesPage from './Modules.jsx'
 import { isOn, presetOf } from '../lib/modules.js'
@@ -107,10 +103,6 @@ import { reportSheet } from '../components/ReportSheet.jsx'
 import { csvExportSheet } from '../components/CsvExportSheet.jsx'
 import GymReminderPage, { GymEditPage, GymFindPage } from './GymReminder.jsx'
 import { readGymConfig } from '../lib/gym-reminder.js'
-import { THEMES, shownThemes, inSeason, seasonChoice, activeSeason } from '../lib/seasonal.js'
-import { hasMotion, askMotion } from '../lib/shake.js'
-import { adventOf, adventOpenable } from '../lib/advent.js'
-import { openSeasonal } from '../components/Seasonal.jsx'
 import { useNfcSupported, nfcStickerSheet } from '../components/Nfc.jsx'
 import { dailyModeOf, settleAll } from '../lib/weigh-ins.js'
 import { voiceShortcutsSheet, voiceRowTitle } from '../components/VoiceShortcuts.jsx'
@@ -142,8 +134,8 @@ const BUILD_ID = typeof __BUILD_COMMIT__ === 'string' ? __BUILD_COMMIT__ : 'rebu
 // results back, while Settings opened afresh from anywhere (the gear, a tab) starts at the root.
 let lastQuery = { q: '', key: null }
 
-// The route: /settings and /settings/<page>. An unknown page, or one this device does not have
-// (the Coach page off the phone app), goes back to the root.
+// The route: /settings and /settings/<page>. An unknown page, or one this device does not have,
+// goes back to the root.
 export function SettingsRoute() {
   const { page } = useParams()
   const loc = useLocation()
@@ -156,7 +148,6 @@ export function SettingsRoute() {
   const apiTokens = useStore(s => !!s.config?.api_tokens)
   const ctx = { user: useStore(s => s.user), mobile: MOBILE, offline: offlineBuild(), demo: DEMO, trainers, apiTokens, ios: MOBILE && platformNow() !== 'android', android: MOBILE && platformNow() !== 'ios', mod: id => isOn({ modules, checkIn }, id), offPages: easyOffPages() }
   if (page && (!PAGES[page] || !pageVisible(PAGES[page].parent || page, ctx) || !pageVisible(page, ctx))) return <Navigate to="/settings" replace />
-  if (page === 'coach') return <Navigate to="/coach/setup" replace />
   return <Settings key={page || 'root'} page={page || null} find={loc.state?.find || null} via={loc.state?.via || null} entryKey={loc.key} />
 }
 
@@ -181,12 +172,9 @@ export default function Settings({ page = null, find = null, via = null, entryKe
   const S = useStore(s => s.S)
   const user = useStore(s => s.user)
   const sync = useStore(s => s.sync)
-  const coachLocal = useStore(s => s.coachLocal)
   // Name-and-password sign-in, where the instance offers it (#118).
   const config = useStore(s => s.config)
   const pwOn = passwordOn(config)
-  // The server's community library (views/Community.jsx), where it has one and the module is on.
-  const community = useStore(st => libraryOn(st.config, st.user) && isOn(st.S, 'community'))
   // This profile's passkeys and the code for another device (#95). A change to them is read back
   // here and by the password row, whose "Remove" depends on there being a passkey.
   // On a paired phone only the code for another device uses it (#551).
@@ -469,7 +457,6 @@ export default function Settings({ page = null, find = null, via = null, entryKe
     integrations: config?.integrations?.providers || [],
     trainers: !!config?.trainers?.on,
     apiTokens: !!config?.api_tokens,
-    library: libraryOn(config, user),
     rotation: scheduleModeOf(S) === 'rotation' && !externalQ,
     spokenCues: S.spokenCues === true,
     // 不支持语音的设备不摆语音相关的行（产品指令 §15），搜索也不该给出它们。
@@ -494,7 +481,6 @@ export default function Settings({ page = null, find = null, via = null, entryKe
     equipment: () => (S.equipFilterOn && activeProfile ? activeProfile.name : activeEquipment(S)?.name || t('Everything')),
     look: () => themeLabel + ' · ' + accentLabel(S),
     modules: () => { const p = presetOf(S); return p === 'custom' ? t('Custom') : presetCopy()[p][0] },
-    coach: () => (coachLocal?.mode === 'server' ? t('Your server') : coachLocal?.mode === 'byok' ? t('Your API key') : t('Off')),
     data: () => '',
     integrations: () => '',
     about: () => `版本 ${__APP_VERSION__}`,
@@ -505,7 +491,6 @@ export default function Settings({ page = null, find = null, via = null, entryKe
   }
 
   const open = id => {
-    if (id === 'coach') { nav('/coach/setup'); return }
     nav('/settings/' + id)
   }
   // Back the way you came when there is a way (the browser's back, Android's back, this button
@@ -1018,10 +1003,10 @@ export default function Settings({ page = null, find = null, via = null, entryKe
           <span className="lrow-v">{accentLabel(S)}</span>
           <AccentSwatches S={S} update={update} />
         </div>
-        {/* The little pictures in the app (the streak flame, medals, freezes, the advent calendar):
+        {/* The little pictures in the app (the streak flame, medals, freezes):
             openGym's own icons by default, which follow the accent and the theme, or the phone's
             emoji for those who like them (components/Glyph.jsx). Synced like the theme.
-            Easy Pro serves none of those surfaces (motivation and seasonal are off in every
+            Easy Pro serves none of those surfaces (motivation is off in every
             profile, lib/easy-policy.js), so the switch is gone with them. */}
         {/* Your own streak flame and freeze, over either choice above (components/StreakIconPicker.jsx). */}
         {on('motivation') && <StreakIconRows />}
@@ -1066,11 +1051,6 @@ export default function Settings({ page = null, find = null, via = null, entryKe
           />
         </Row>}
       </Section>
-      {/* Halloween and whatever comes after it (lib/seasonal.js), on a page of their own. */}
-      {on('seasonal') && <Section>
-        <Row icon="pumpkin" iconTint="var(--orange)" title={t('Seasonal themes')} subtitle={t('Little extras for the time of year.')}
-          value={activeSeasonTitle(S)} accessory="chevron" onClick={() => open('themes')} />
-      </Section>}
       {/* Easy Pro 没有上游首页（/home 不进构建，App.jsx 把它指到训练页）：首页排布、首页体重卡、
           首页恢复提示、首页每周组数这四个开关调的是一张不存在的页面，全部去掉；搜索索引同步
           （views/settings-pages.js）。这一组剩下的行与首页无关，所以不再叫「首页上」。 */}
@@ -1108,56 +1088,6 @@ export default function Settings({ page = null, find = null, via = null, entryKe
       {/* Easy Pro 的设置首页在「使用体验」里只有「外观」一行：单位与语言也收在这一页。 */}
       {ctx.easy && <Section>
         <Row icon={PAGES.units.icon} iconTint={PAGES.units.tint} title={t(PAGES.units.title)} value={preview.units?.() || null} accessory="chevron" onClick={() => open('units')} />
-      </Section>}
-    </>,
-
-    // One section per seasonal theme (lib/seasonal.js). Auto shows it in its weeks; On keeps it
-    // all year, Off never. Synced like the rest of Look; once-a-day surprises stay per device.
-    themes: () => <>
-      {/* Only the themes that exist now: Christmas is there in December only (lib/seasonal.js
-          `hidden`), and since it only exists in its own weeks it is simply on or off. */}
-      {shownThemes().map(th => {
-        const choice = seasonChoice(S, th.id)
-        const set = (k, v) => update(s => { s.seasonal = { ...(s.seasonal || {}), [k]: v } })
-        const note = choice === 'off' ? t('Off, even in season. Fair enough.')
-          : th.hidden ? t(th.during)
-          : choice === 'on' ? t('On all year round. Bold choice.')
-          : inSeason(th) ? t(th.during) : t(th.back)
-        return <Section key={th.id} footer={note}>
-          <Row icon={th.icon} iconTint={th.tint} title={t(th.title)}>
-            {th.hidden
-              ? <Switch aria-label={t(th.title)} checked={choice !== 'off'} onChange={v => set(th.id, v ? 'auto' : 'off')} />
-              : <Segmented className="seg-inline"
-                options={[{ value: 'auto', label: t('Auto') }, { value: 'on', label: t('On') }, { value: 'off', label: t('Off') }]}
-                value={choice} onChange={v => set(th.id, v)} />}
-          </Row>
-          {th.colors && <Row icon="palette" iconTint="var(--purple)" title={t(th.colorsTitle)} subtitle={t(th.colorsNote)}>
-            <Switch aria-label={t(th.colorsTitle)} checked={S.seasonal?.[th.id + 'Colors'] === true}
-              onChange={v => set(th.id + 'Colors', v)} />
-          </Row>}
-          {/* On by default while the theme shows; nothing there is ever in the way of a set. */}
-          {th.workoutTitle && <Row icon="play" iconTint="var(--green)" title={t(th.workoutTitle)} subtitle={t(th.workoutNote)}>
-            <Switch aria-label={t(th.workoutTitle)} checked={S.seasonal?.[th.id + 'Workout'] !== false}
-              onChange={v => set(th.id + 'Workout', v)} />
-          </Row>}
-          {/* The snow globe (lib/shake.js): only where there is a motion sensor to shake. iOS asks for
-              it from this tap; in the iPhone app that is granted without a prompt. */}
-          {th.shakeTitle && hasMotion() && <Row icon="snowflake" iconTint="var(--blue)" title={t(th.shakeTitle)} subtitle={t(th.shakeNote)}>
-            <Switch aria-label={t(th.shakeTitle)} checked={S.seasonal?.[th.id + 'Shake'] !== false}
-              onChange={v => { if (v) askMotion(); set(th.id + 'Shake', v) }} />
-          </Row>}
-        </Section>
-      })}
-      {/* Christmas: the advent calendar, for all of December (lib/advent.js), from the theme's chunk. */}
-      {activeSeason(S) === 'christmas' && adventOpenable() && <Section>
-        <Row icon="tree" iconTint="var(--green)" title={t('Advent calendar')}
-          subtitle={t('{0} of 24 doors open', adventOf(S).opened.length)} accessory="chevron"
-          onClick={() => openSeasonal('christmas', 'advent')} />
-      </Section>}
-      {/* While a theme with its own icon shows, a way to it in Look & Home (it is there all year). */}
-      {MOBILE && platformNow() && seasonWithIcon(S) && <Section>
-        <Row icon={seasonWithIcon(S).icon} iconTint={seasonWithIcon(S).tint} title={t(seasonWithIcon(S).appIconTitle)} accessory="chevron"
-          onClick={() => nav('/settings/look', { state: { find: 'App icon' } })} />
       </Section>}
     </>,
 
@@ -1249,7 +1179,6 @@ export default function Settings({ page = null, find = null, via = null, entryKe
           Admin and Disconnect sit in the same block; a browser's account rows follow in their own. */}
       {user && !DEMO && <ServerSyncSection>
         {MOBILE && <>
-          {community && <Row icon="globe" iconTint="var(--blue)" title={t('Community')} subtitle={t('What people on this server shared')} accessory="chevron" onClick={() => nav('/community')} />}
           {user.admin && <Row icon="crown" iconTint="var(--indigo)" title={t('Admin dashboard')} accessory="chevron" onClick={() => nav('/admin')} />}
           {pageVisible('trainer', ctx) && <Row icon="personCircle" iconTint="var(--acc)" title={t('Trainer & gym')} subtitle={t('Who sees what of your training')} accessory="chevron" onClick={() => nav('/settings/trainer')} />}
           {pageVisible('trainer', ctx) && showsDashboard(config) && <Row icon="clipboard" iconTint="var(--orange)" title={t('Trainer dashboard')} subtitle={t('The people you train, and how they are doing')} accessory="chevron" onClick={() => nav('/trainer')} />}
@@ -1277,7 +1206,6 @@ export default function Settings({ page = null, find = null, via = null, entryKe
           <Row icon="rocket" iconTint="var(--indigo)" title={t('Self-host openGym')} subtitle={t('Passkey sign-in, sync across your devices, your own data.')} accessory="chevron"
             onClick={() => window.open(REPO, '_blank', 'noopener')} />
         </> : user ? <>
-          {community && <Row icon="globe" iconTint="var(--blue)" title={t('Community')} subtitle={t('What people on this server shared')} accessory="chevron" onClick={() => nav('/community')} />}
           {user.admin && <Row icon="crown" iconTint="var(--indigo)" title={t('Admin dashboard')} accessory="chevron" onClick={() => nav('/admin')} />}
           {pageVisible('trainer', ctx) && <Row icon="personCircle" iconTint="var(--acc)" title={t('Trainer & gym')} subtitle={t('Who sees what of your training')} accessory="chevron" onClick={() => nav('/settings/trainer')} />}
           {pageVisible('trainer', ctx) && showsDashboard(config) && <Row icon="clipboard" iconTint="var(--orange)" title={t('Trainer dashboard')} subtitle={t('The people you train, and how they are doing')} accessory="chevron" onClick={() => nav('/trainer')} />}
@@ -1336,7 +1264,6 @@ export default function Settings({ page = null, find = null, via = null, entryKe
   if (ctx.easy) return <EasySettingsRoot open={open} home={() => { if ((window.history.state?.idx || 0) > 0) nav(-1); else nav('/recovery', { replace: true }) }} />
   return <SettingsRoot ctx={ctx} preview={preview} open={open} user={user} sync={sync} entryKey={entryKey}
     home={() => { if ((window.history.state?.idx || 0) > 0) nav(-1); else nav('/recovery', { replace: true }) }} go={(hit) => {
-      if (hit.page === 'coach') { nav('/coach/setup'); return }
       if (hit.route) { nav(hit.route, { state: { from: '/settings' } }); return }
       nav('/settings/' + hit.page, hit.isPage ? undefined : { state: hit.via ? { find: hit.title, via: hit.via } : { find: hit.title } })
     }} />
@@ -1369,10 +1296,6 @@ function SettingsRoot({ ctx, preview, open, user, sync, home, go, entryKey }) {
   // The face: one's own picture (components/Avatar.jsx), else the name's first letter, else the icon.
   const faceName = easyAcc ? (String(easyAcc.display_name || '').trim() || '?') : null
   const nav = useNavigate()
-  // Only while the server offers the Coach (the flag every Coach screen reads): on a box without
-  // it the admin dashboard has no Coach card to land on.
-  const config = useStore(s => s.config)
-  const adminCoach = !MOBILE && !DEMO && !!user?.admin && coachAvailable(config, user) && (!ctx.mod || ctx.mod('coach'))
   return <div className="narrow">
     <div className="sp-nav">
       <button className="sp-back" data-back="/recovery" onClick={home} aria-label={t('Back')}><Icon name="chevronLeft" /><span>{t('Back')}</span></button>
@@ -1404,11 +1327,6 @@ function SettingsRoot({ ctx, preview, open, user, sync, home, go, entryKey }) {
         <Section key={g.ids[0]} title={g.title && t(g.title)}>
           {g.ids.map(id => <Row key={id} icon={PAGES[id].icon} iconTint={PAGES[id].tint} title={t(PAGES[id].title)}
             value={preview[id]?.() || null} accessory="chevron" onClick={() => open(id)} className="sp-root-row" tour={'settings-' + id} />)}
-          {/* The phone app sets up its own Coach on the Coach page in Connections; in a hosted app the
-              Coach is the server's, set up by an admin on the admin dashboard. Its admins get the
-              same row, in the same place, straight to that card; nobody else has anything to set. */}
-          {g.title === 'Connections' && adminCoach && <Row icon={PAGES.coach.icon} iconTint={PAGES.coach.tint} title={t(PAGES.coach.title)}
-            value={t('Admin')} accessory="chevron" onClick={() => nav('/admin', { state: { section: 'coach' } })} className="sp-root-row" />}
           {/* Claude, ChatGPT or Gemini on the plan people already pay for, with openGym as their
               connector (views/Assistants.jsx). Everywhere but the offline build and the demo — and
               nowhere in a build that does not serve that screen (Easy Pro). */}
@@ -1719,22 +1637,6 @@ function PushCard({ S, update, toast }) {
 // the Library, exercise picker, and flags routine entries that need something outside it
 // (see lib/equipment.js). Purely local/synced state — no server changes needed.
 // What the chosen accent is called: a preset's colour name, or the user's own.
-// The theme showing right now, by name, for the row that opens them.
-function activeSeasonTitle(S) {
-  const id = activeSeason(S)
-  const th = id && THEMES.find(x => x.id === id)
-  return th ? t(th.title) : null
-}
-
-// The showing theme, when it has a home-screen icon of its own to suggest. An icon that is a
-// present (Christmas 2026, lib/app-icon-variants.js `prize`) only to whoever was given it.
-function seasonWithIcon(S) {
-  const th = THEMES.find(x => x.id === activeSeason(S))
-  if (!th?.appIcon) return null
-  const prize = APP_ICON_VARIANTS.find(v => v.id === th.appIcon)?.prize
-  return prize && !hasPrize(S, prize) ? null : th
-}
-
 function accentLabel(S) {
   const k = accentKey(S)
   return k === CUSTOM ? t('Your own color') : t(ACCENT_NAMES[k] || 'Green')

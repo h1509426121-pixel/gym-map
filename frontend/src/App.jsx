@@ -82,7 +82,7 @@ import EasyAnalysis from './views/EasyAnalysis.jsx'
 import EasyGymMap from './views/EasyGymMap.jsx'
 import { isStationPath } from './lib/easy-nav.js'
 
-// Screens most sessions never open (the Coach, the admin dashboard, photos, the balance check) are
+// Screens most sessions never open (the admin dashboard, photos, the balance check) are
 // their own chunks rather than part of the code every start parses. The service worker keeps every
 // chunk after the first start, so by the time one is opened it is already there.
 //
@@ -254,24 +254,6 @@ function Shell() {
   useDailyWebdav(ready && !DEMO && !offlineBuild())
   // A circuit's clock that was running before a reload carries on from where it is now.
   useEffect(() => { if (!ready) return; wireCircuit(); restoreCircuit() }, [ready])
-  // Back from "Sign in with OpenRouter" on the admin card (lib/openrouter-signin.js): the code in
-  // the address is traded for the key, which becomes the instance's OpenRouter key. Admin only,
-  // English like the rest of the admin card.
-  useEffect(() => {
-    if (!user?.admin || MOBILE) return
-    import('./lib/openrouter-signin.js').then(async m => {
-      if (!m.isWebReturn()) return
-      const { api } = await import('./lib/api.js')
-      const r = await m.finishWebSignIn({
-        save: async key => {
-          await api('/api/admin/coach/connect', { method: 'POST', body: JSON.stringify({ provider: 'openrouter', type: 'apikey', token: key, account: 'OpenRouter sign-in' }) })
-          await api('/api/admin/coach/config', { method: 'POST', body: JSON.stringify({ provider: 'openrouter' }) })
-        }
-      }).catch(e => ({ ok: false, error: e.message }))
-      useUI.getState().toast(r.ok ? 'Signed in with OpenRouter. The Coach uses it now.' : 'OpenRouter sign-in failed: ' + r.error)
-      navigate('/admin', { replace: true })
-    }).catch(() => {})
-  }, [user?.admin])
   const isGuest = useStore(s => s.isGuest())
   const duoOn = useDuo(s => !!s.session?.on)
   const needsMobileOnboarding = useStore(s => s.needsMobileOnboarding)
@@ -293,9 +275,7 @@ function Shell() {
     navigate('/workout', { replace: true })
     exitWorkoutEdit(() => navigate(destination, { replace: true }))
   }, [loc.pathname, loc.search, S.active?.editingWorkoutId, navigate])
-  // A preset key, or the user's own colour as '#rrggbb' (lib/accent.js), already checked. A
-  // seasonal theme's colours stand in for it while that theme shows, and only when chosen
-  // (Settings → Look & Home → Seasonal themes); the saved accent itself is never touched.
+  // A preset key, or the user's own colour as '#rrggbb' (lib/accent.js), already checked.
   const accent = accentValue(S)
   useEffect(() => { applyPrefs(S.theme, accent) }, [S.theme, accent])
   // Settings → Icons: openGym's own or the emoji (components/Glyph.jsx, index.css .glyph).
@@ -463,7 +443,7 @@ function Shell() {
   // Easy Pro's bar is the three first-level entries (恢复 → 训练 → 数据) and nothing else: a
   // second-level page or Settings has no bar under it, the way back is the page's own back button.
   const firstLevel = loc.pathname === '/recovery' || loc.pathname === '/training' || loc.pathname === '/plan' || loc.pathname === '/data'
-  const noTabs = inWorkout || loc.pathname === '/coach' || needsMobileOnboarding || permSteps || !firstLevel
+  const noTabs = inWorkout || needsMobileOnboarding || permSteps || !firstLevel
 
   const authed = user || isGuest
   const setupDone = authed && ready && !needsMobileOnboarding && !permSteps
@@ -525,11 +505,11 @@ function Shell() {
       <Route path="/journal" element={<Journal />} />
       {isOn(S, 'body') && <Route path="/progress-photos" element={<ProgressPhotos />} />}
       {isOn(S, 'body') && <Route path="/measurements" element={<Measurements />} />}
-      {/* The upstream screens Easy Pro does not serve — the AI Coach, the community library, the
-          instance admin dashboard, the trainer dashboard, the assistant connector and the MCP
-          consent screen (lib/easy-policy.js) — have no route and no chunk in this build: their
-          modules are no longer imported, so nothing of them is fetched, parsed or precached.
-          A link to one of them falls through to the catch-all below. */}
+      {/* The upstream screens Easy Pro does not serve — the instance admin dashboard, the trainer
+          dashboard, the assistant connector and the MCP consent screen (lib/easy-policy.js) —
+          have no route and no chunk in this build: their modules are no longer imported, so
+          nothing of them is fetched, parsed or precached. A link to one of them falls through to
+          the catch-all below. */}
       <Route path="/settings" element={<SettingsRoute />} />
       {/* Easy Pro 只有一套账户（数字账号 + 密码，lib/easy-account.js）：设置里的「账号」不再通向
           上游的「连接自托管服务器 / 通行密钥」页，任何落到那里的链接都改去统一账户页。 */}
@@ -589,8 +569,8 @@ function Shell() {
       <Modals />
       <Toast />
       <TimerFlash />
-      {/* 新手引导、季节性装饰、年度回顾：Easy Pro 的产品规则里没有这三样（lib/easy-policy.js 把
-          motivation 与 seasonal 关掉，引导从不打开），它们不再挂在这里，模块与样式也不进构建。 */}
+      {/* 新手引导、年度回顾：Easy Pro 的产品规则里没有这两样（lib/easy-policy.js 把 motivation
+          关掉，引导从不打开），它们不再挂在这里，模块与样式也不进构建。 */}
       {/* 双人训练条：只在用户主动开启双人训练、且正在进行训练时出现（复用现有训练页面）。 */}
       {authed && duoOn && <EasyDuoBar />}
     </>
