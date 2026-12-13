@@ -262,6 +262,24 @@
 /* 表单里的一行错误说明（健康记录、导入旧版数据）。 */
 .ep-error { margin: 0 0 10px; color: var(--ep-rest); font-size: 13px; line-height: 18px; }
 
+/* ── 触控热区补齐到 44px（不改任何可见尺寸）──
+   上游已经给图标按钮、开关、小按钮、分段选项和标签加了看不见的热区（index.css 的 ::before），
+   但还差一点：分段选项 28px + 上下各 6 = 40，.btn.xs 没有热区，「?」按钮宽 36。
+   这里把分段选项与 .btn.xs 的热区统一成「以控件为中心、44px 高」，「?」按钮补成 44×44：
+   可见尺寸不变；横向不外扩（只有「?」按钮横向补到 44），邻居之间不会互相抢点击。
+   标签（.chip）保持上游的做法不动：单独一个 42px，滚动标签条里 30px（条本身会裁掉纵向热区）。
+   地图与人体图上的肌群块是设计既定（放大 / 搜索 / 列表是替代路径），也不动。 */
+.seg button::before,
+.btn.xs::before {
+  top: 50%; bottom: auto; height: var(--ep-tap); transform: translateY(-50%);
+}
+.btn.xs { position: relative; }
+.btn.xs::before { content: ''; position: absolute; left: 0; right: 0; }
+.helpbtn::before {
+  top: 50%; bottom: auto; left: 50%; right: auto;
+  width: var(--ep-tap); height: var(--ep-tap); transform: translate(-50%, -50%);
+}
+
 /* Safari before 16.2 has no color-mix(): a plain stand-in for every mix above, in the form the
    minifier cannot drop (the same selector and property inside an @supports-not block). */
 @supports not (color: color-mix(in srgb, red 50%, blue)) {
