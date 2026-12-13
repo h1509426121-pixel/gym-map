@@ -13,6 +13,7 @@ import { readAccountHealth, applyAccountHealth, healthReadArgs } from './easy-ac
 import { probeDocumentSync, pullDocument, pushDocument, mergeDocuments } from './easy-account-doc.js'
 import { activeOwner, setActiveOwner, loadAccountState, saveAccountState, stashLocalState, takeLocalState, dropLocalState } from './easy-account-scope.js'
 import { applyMigratedState } from './easy-migrate-import.js'
+import { announceIdentityChange, watchIdentityChanges } from './easy-account-tabs.js'
 
 const clone = v => JSON.parse(JSON.stringify(v))
 
@@ -35,6 +36,17 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
 
   const state = () => store.getState().S
   const persistAccount = () => { if (account) saveAccountState(storage, account.user_id, state()) }
+
+  // 其它标签页切换身份时，这个标签页不能把新身份的文档合并进来：先封住自己的写入，再重新加载
+  // （原因与顺序见 easy-account-tabs.js）。只在真正的浏览器存储上监听，测试注入的存储不碰全局。
+  let realStorage = false
+  try { realStorage = storage === globalThis.localStorage } catch { /* storage is not available here */ }
+  if (realStorage && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    watchIdentityChanges(window, {
+      freeze: () => { try { Storage.prototype.setItem = function () {}; Storage.prototype.removeItem = function () {} } catch { /* nothing to freeze */ } },
+      reload: () => window.location.reload(),
+    })
+  }
 
   // 整份换掉工作副本。用 store 自己的 update 走持久化；整份替换会让「被拿掉的记录」进回收站，
   // 那不是用户删的，换完立刻把回收站与冲突版本恢复成目标副本自己的内容。
@@ -100,6 +112,7 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
     if (!hadOwner) stashLocalState(storage, state())
     account = acc
     setActiveOwner(storage, acc.user_id)
+    announceIdentityChange(storage)
     replaceState(loadAccountState(storage, acc.user_id) || freshState())
     docSync = 'unknown'; docRev = null; lastImport = null; lastHealth = null
   }
@@ -110,6 +123,7 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
     setActiveOwner(storage, null)
     dropLocalState(storage)
     account = null; docRev = null; lastImport = null; lastHealth = null
+    announceIdentityChange(storage)
     replaceState(local || restartedState(state()))
   }
 
