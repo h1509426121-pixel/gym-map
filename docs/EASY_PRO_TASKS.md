@@ -136,6 +136,8 @@
 - `docs/status-3.16.3-20261213`：`main` 的状态文档已登记「内容已被 #195 覆盖且更少，不再提 PR」。
 - `trae/agent-xm0OJ8`（24 个提交未合入 `main`，无 PR）：另一条线的工作区分支，今天仍在更新（只改 `.wt-u2` 标记）。内容是 12-08 的账户隔离 staging 基础（`staging/`、`supabase/staging/`、`tests/account-v2.test.mjs`、`tests/account-sync-v2.test.mjs`、一个 CI 工作流）。已部署的账户基础记录在 `main` 的 `tests/isolated/sql/account-foundation.sql`；这条分支里是否还有需要回收的内容**未逐行核对**，它不是本线的工作树，本轮不动。
 - 第四代分支（`dev/gen4-*`）已合入 `rebuild/opengym-base`，不进入 `main`。
+- `work/opengym-integration`（另一条线 15:03 的收尾分支）：只比主线多一个提交（训练页休息日状态句「今天是休息日」→「今天好好休息」），已由 PR #225 带进主线，没有别的可回收内容。
+- `account-privacy-v2`（今天 15:18 仍有提交，无 PR）：另一条线在旧底座上做的账户隔离工作，不是本线的工作树，本轮不动。
 
 ### 2026-12-13 本轮集成进展
 
