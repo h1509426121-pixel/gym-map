@@ -1952,38 +1952,52 @@ function CustomExForm({ existing, prefill, onDone, close }) {
     onDone && onDone(EXIDX[id])
   }
   return <>
-    <h3>{existing ? t('Edit custom exercise') : t('Create your own exercise')}</h3>
-    <div className="muted small" style={{ marginBottom: 12 }}>{t('Name it and pick a body part. It works just like any other exercise.')}</div>
-    <input ref={nameRef} className="input" data-tour="cx-name" placeholder={t('Exercise name')} maxLength={80} value={n} onFocus={onNameFocus} onChange={e => setN(e.target.value)} />
-    {aliasesOpen ? <ExerciseAliasesField value={aliases} onChange={setAliases} autoFocus />
-      : <div><ExerciseAliasesLink names={normalizeAliases(aliases)} onOpen={() => setAliasesOpen(true)} /></div>}
-    <div className="chips" data-tour="cx-bp" style={{ margin: '12px 0' }}>
-      {BODYPARTS.map(b => <button key={b} className={'chip' + (bp === b ? ' on' : '')} onClick={() => setBp(b)}>{t(b)}</button>)}
+    {/* 顶部：取消、标题、保存（产品指令 §9）。默认只显示三项必填，其余收在「更多设置」里。 */}
+    <div className="ep-form-head">
+      <button type="button" className="ep-link" onClick={close}>{t('Cancel')}</button>
+      <h3 className="ep-form-title">{existing ? t('Edit custom exercise') : t('Create your own exercise')}</h3>
+      <button type="button" className="ep-link ep-form-save" data-tour="cx-save" onClick={save}>{existing ? t('Save') : t('Create exercise')}</button>
     </div>
-    <div className="chips" data-tour="cx-eq" style={{ margin: '12px 0' }}>
-      {ALL_EQUIPMENT.map(k => (<button key={k} className={'chip' + (eq === k ? ' on' : '')} onClick={() => setEq(k)}>{t(k)}</button>))}
-      {/* An imported exercise can carry equipment the list does not have (`custom` from a CSV or
-          Hevy import). It stays a chip of its own, picked, so Save does not stop on "Pick equipment". */}
-      {storedEq && <button key={storedEq} className={'chip' + (eq === storedEq ? ' on' : '')} onClick={() => setEq(storedEq)}>{t(storedEq)}</button>}
+    <label className="ep-form-field">
+      <span className="ep-form-label">{t('Exercise name')}<em aria-hidden="true">*</em></span>
+      <input ref={nameRef} className="input" data-tour="cx-name" placeholder={t('Exercise name')} maxLength={80} value={n} onFocus={onNameFocus} onChange={e => setN(e.target.value)} />
+    </label>
+    <div className="ep-form-field">
+      <span className="ep-form-label">{t('Body part')}<em aria-hidden="true">*</em></span>
+      <div className="chips" data-tour="cx-bp">
+        {BODYPARTS.map(b => <button key={b} className={'chip' + (bp === b ? ' on' : '')} onClick={() => setBp(b)}>{t(b)}</button>)}
+      </div>
     </div>
-    <KitChips value={kit} onChange={setKit} known={knownKitList} label={t('Needs your own kit (optional)')} />
-    {bp && <>
-      {bp !== 'cardio' && <MultiSelectRow title={t('Primary muscle groups')} sheetTitle={t('Primary muscle groups')}
-        values={primaries}
-        options={chipMuscles.map(m => ({ value: m, label: t(MUSCLE_NAME[m]) }))}
-        onToggle={togglePrimary} noneLabel={t('No explicit muscle group')} doneLabel={t('Done')} />
-      }
-      <MultiSelectRow title={t('Additional muscle groups')} sheetTitle={t('Additional muscle groups')}
-        values={secondaries}
-        options={chipMuscles.filter(m => !primaries.includes(m)).map(m => ({ value: m, label: t(MUSCLE_NAME[m]) }))}
-        onToggle={toggleSecondary} noneLabel={t('No explicit muscle group')} doneLabel={t('Done')} />
-    </>}
-    {bp === 'cardio' && <div className="small dim row" style={{ marginBottom: 10, gap: 5 }}><Icon name="figureRun" style={{ fontSize: 'var(--fs-footnote)' }} />{t('Cardio exercises log time + speed instead of weight × reps.')}</div>}
-    <textarea className="input" rows={4} maxLength={1000} placeholder={t('Description (optional): setup, cues, anything you want to remember')}
-      style={{ margin: '4px 0 14px' }} value={desc} onChange={e => setDesc(e.target.value)} />
-    <div data-tour="cx-media"><CustomMediaField media={media} url={url} onChange={onMedia} /></div>
-    <div style={{ height: 14 }} />
-    <Button variant="primary" data-tour="cx-save" onClick={save}>{existing ? t('Save') : t('Create exercise')}</Button>
+    <div className="ep-form-field">
+      <span className="ep-form-label">{t('Equipment')}<em aria-hidden="true">*</em></span>
+      <div className="chips" data-tour="cx-eq">
+        {ALL_EQUIPMENT.map(k => (<button key={k} className={'chip' + (eq === k ? ' on' : '')} onClick={() => setEq(k)}>{t(k)}</button>))}
+        {/* An imported exercise can carry equipment the list does not have (`custom` from a CSV or
+            Hevy import). It stays a chip of its own, picked, so Save does not stop on "Pick equipment". */}
+        {storedEq && <button key={storedEq} className={'chip' + (eq === storedEq ? ' on' : '')} onClick={() => setEq(storedEq)}>{t(storedEq)}</button>}
+      </div>
+    </div>
+    <details className="ep-form-more">
+      <summary>{t('More settings')}<span className="ep-form-opt">{t('optional')}</span></summary>
+      {aliasesOpen ? <ExerciseAliasesField value={aliases} onChange={setAliases} autoFocus />
+        : <div><ExerciseAliasesLink names={normalizeAliases(aliases)} onOpen={() => setAliasesOpen(true)} /></div>}
+      <KitChips value={kit} onChange={setKit} known={knownKitList} label={t('Needs your own kit (optional)')} />
+      {bp && <>
+        {bp !== 'cardio' && <MultiSelectRow title={t('Primary muscle groups')} sheetTitle={t('Primary muscle groups')}
+          values={primaries}
+          options={chipMuscles.map(m => ({ value: m, label: t(MUSCLE_NAME[m]) }))}
+          onToggle={togglePrimary} noneLabel={t('No explicit muscle group')} doneLabel={t('Done')} />
+        }
+        <MultiSelectRow title={t('Additional muscle groups')} sheetTitle={t('Additional muscle groups')}
+          values={secondaries}
+          options={chipMuscles.filter(m => !primaries.includes(m)).map(m => ({ value: m, label: t(MUSCLE_NAME[m]) }))}
+          onToggle={toggleSecondary} noneLabel={t('No explicit muscle group')} doneLabel={t('Done')} />
+      </>}
+      {bp === 'cardio' && <div className="small dim row" style={{ marginBottom: 10, gap: 5 }}><Icon name="figureRun" style={{ fontSize: 'var(--fs-footnote)' }} />{t('Cardio exercises log time + speed instead of weight × reps.')}</div>}
+      <textarea className="input" rows={4} maxLength={1000} placeholder={t('Description (optional): setup, cues, anything you want to remember')}
+        style={{ margin: '4px 0 14px' }} value={desc} onChange={e => setDesc(e.target.value)} />
+      <div data-tour="cx-media"><CustomMediaField media={media} url={url} onChange={onMedia} /></div>
+    </details>
     {existing && <><div style={{ height: 8 }} /><Button variant="danger" icon="trash" onClick={() => { close(); deleteCustomEx(existing) }}>{t('Delete exercise')}</Button></>}
   </>
 }
@@ -4906,6 +4920,19 @@ function doFinishWorkout({ end: endAt, auto, kcal } = {}) {
   const A = st.active
   if (!A) return
   const past = !!A.backfill
+  // 什么都没记的会话不产生一条训练（产品指令 §6 / §11）：
+  //   · 一个动作都没有 —— 只是打开过训练页，不算练了一次；
+  //   · 自动结束（离开健身房、长时间没动）时一组都没完成 —— 没有有效内容，同样不保存。
+  // 用户自己点「结束并保存」时，只记了动作的会话照旧保存，在历史里标明是「只记了动作」。
+  const entries = A.entries || []
+  const anySet = entries.some(e => (e.sets || []).length) || (A.circuits || []).length
+  const anyDone = entries.some(e => (e.sets || []).some(x => x && (x.done === true || (x.sides && Object.values(x.sides).some(s => s && s.done)))))
+  if (!anySet || (auto && !anyDone)) {
+    update(s => { s.active = null })
+    ui().stopRest?.(); ui().stopWork?.()
+    toast('这次训练没有记录任何内容，没有保存。')
+    return
+  }
   // A workout logged into the past is held against the history before it, the way an edit of a
   // saved one is (rebuildPrHistory, below): it gains a badge it leads with, and a later session
   // it outdoes loses its own. It used to report none at all while the editor's Save awarded them

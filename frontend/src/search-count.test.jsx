@@ -1,15 +1,14 @@
 // @vitest-environment happy-dom
-// The live result count in the exercise search (idea: GitLab !31, sagnikpatra301): the Library
-// and the exercise picker show how many exercises are left once a search or a filter narrows
-// the list, and say it in words to a screen reader.
+// The live result count in the exercise search (idea: GitLab !31, sagnikpatra301): the upstream
+// exercise picker (swap / replace flows) shows how many exercises are left once a search or a
+// filter narrows the list, and says it in words to a screen reader.
+// Easy Pro's own 动作库 and 添加动作弹窗 no longer show that number (产品指令 §8), so they are not here.
 import React, { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRoot } from 'react-dom/client'
-import { MemoryRouter } from 'react-router-dom'
 import { DEF, useStore } from './store/useStore.js'
 import { useUI } from './store/useUI.js'
 import { exercisePicker } from './sheets.jsx'
-import Library from './views/Library.jsx'
 import { registerExerciseAliases } from './lib/exercise-aliases.js'
 import { EXDB, searchExercises } from './lib/exercises.js'
 
@@ -32,9 +31,8 @@ function type(el, value) {
   el.dispatchEvent(new Event('input', { bubbles: true }))
 }
 const chip = (host, text) => [...host.querySelectorAll('.chips .chip')].find(b => b.textContent.trim() === text)
-// Every body part again: the picker's "All" chip, or in the Library (one filter row since 1.4.5,
-// P7) a second tap on the chosen body part.
-const allParts = host => chip(host, 'All') || host.querySelector('.lib-filters .chip.on[aria-pressed="true"]')
+// Every body part again: the picker's "All" chip.
+const allParts = host => chip(host, 'All')
 const count = host => host.querySelector('.search .search-count')
 
 beforeEach(() => {
@@ -50,7 +48,6 @@ const matches = q => searchExercises(EXDB, q).length
 
 describe('exercise search result count', () => {
   for (const [where, open] of [
-    ['Library', () => mount(<MemoryRouter><Library /></MemoryRouter>)],
     ['exercise picker', () => { exercisePicker(vi.fn()); return renderTopSheet() }],
   ]) {
     it(`${where}: finds aliases, follows edits and clears, and keeps filters`, () => {

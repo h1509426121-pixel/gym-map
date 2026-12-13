@@ -7,6 +7,7 @@ import { todayHealth } from '../lib/easy-surface.js'
 import { xiaomiSummary } from '../lib/easy-xiaomi.js'
 import { weightTrend } from '../lib/weigh-ins.js'
 import { measurementLogSheet } from './Measurements.jsx'
+import EasySubHead from '../components/EasySubHead.jsx'
 import Icon from '../components/Icon.jsx'
 
 // 身体数据详情 —— 数据首页「身体数据」那一行点进来的二级页。
@@ -70,11 +71,7 @@ export default function EasyDataBody() {
 
   return (
     <div className="ep-page ep-data">
-      <header className="ep-page-head">
-        <button type="button" className="ep-back" onClick={() => nav('/data')}>‹ 数据</button>
-        <h1 className="ep-page-title">身体数据</h1>
-        <p className="ep-page-summary">体重趋势、睡眠、心率与设备记录。</p>
-      </header>
+      <EasySubHead title="身体数据" backLabel="数据" backTo="/data" summary="体重趋势、睡眠、心率与设备记录。" />
 
       <section className="ep-card" aria-label="体重趋势">
         <div className="ep-card-head">

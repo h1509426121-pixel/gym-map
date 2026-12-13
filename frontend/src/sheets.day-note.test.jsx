@@ -10,7 +10,8 @@ import { DEF, useStore } from './store/useStore.js'
 import { useUI } from './store/useUI.js'
 import { dayOverrideSheet, dayNoteSheet, calendarSheet } from './sheets.jsx'
 import Heatmap from './components/Heatmap.jsx'
-import History, { historyRows } from './views/History.jsx'
+import EasyHistory from './views/EasyHistory.jsx'
+import { historyDays } from './lib/easy-history.js'
 import { withDayNote, dayNoteOf } from './lib/day-notes.js'
 
 const clone = v => JSON.parse(JSON.stringify(v))
@@ -158,17 +159,20 @@ describe('where a noted day shows', () => {
     expect(onDay).toHaveBeenCalledWith('2026-09-14')
   })
 
-  it('History lists it between the workouts, newest first; a trained day keeps only its workout', () => {
+  it('训练历史按日期分组列出它，日期只出现一次；练过的那天只留训练', () => {
     const w = (id, d) => ({ id, d, start: Date.parse(d + 'T10:00:00'), end: Date.parse(d + 'T11:00:00'), name: 'Push', entries: [], prs: [] })
     install({
       workouts: [w('a', '2026-09-11'), w('b', '2026-09-15'), w('c', '2026-09-15')],
       dayNotes: { ...notes, ...withDayNote({}, '2026-09-15', { tag: 'rest' }, 6), '2026-09-12': { _ts: 7 } },
     })
-    expect(historyRows(S()).map(r => r.w ? r.w.id : 'note ' + r.d)).toEqual(['c', 'b', 'note 2026-09-14', 'a'])
-    const host = mount(<MemoryRouter><History /></MemoryRouter>)
-    const row = host.querySelector('.day-note-row')
-    expect(row.textContent).toContain('Sick')
-    expect(row.textContent).toContain('Flu')
+    expect(historyDays(S()).map(d => [d.d, d.rows.map(r => r.type)])).toEqual([
+      ['2026-09-15', ['workout', 'workout']],
+      ['2026-09-14', ['note']],
+      ['2026-09-11', ['workout']],
+    ])
+    const host = mount(<MemoryRouter><EasyHistory /></MemoryRouter>)
+    const row = [...host.querySelectorAll('.ep-row')].find(b => b.textContent.includes('Flu'))
+    expect(row).toBeTruthy()
     act(() => { row.click() })
     expect(useUI.getState().sheets).toHaveLength(1)
   })

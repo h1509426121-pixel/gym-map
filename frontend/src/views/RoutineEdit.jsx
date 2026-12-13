@@ -24,6 +24,8 @@ import { RoutineFolderRow } from '../components/RoutineFolder.jsx'
 import { workoutControls } from '../lib/workout-controls.js'
 import { copyRoutine, deleteRoutine, replaceSlotExercise } from '../lib/routines.js'
 import { markEntryUndone } from '../lib/sync-merge.js'
+import { openEasyExercisePicker } from '../components/EasyExercisePicker.jsx'
+import { requestMapPick } from '../lib/easy-map-pick.js'
 import { speedUnitOf } from '../lib/speed.js'
 import { POLICIES_FOR, POLICY_NAME, POLICY_DESC, profileRule } from '../lib/progression.js'
 import BodyMap from '../components/BodyMap.jsx'
@@ -450,14 +452,27 @@ export default function RoutineEdit() {
     cleanupSg(ex)
   })
 
-  const addExercise = () => exercisePicker((ex, quick) => {
-    if (quick) {
-      edit(x => x.push({ id: ex.id, ...pickedExerciseConfig(ex.id, undefined, useStore.getState().S) }))
-      toast(t('“{0}” added to {1}', exerciseNameText(ex), r.name))
-    } else {
-      exConfigSheet(ex, null, cfg => edit(x => { x.push({ id: ex.id, ...cfg }) }), null, r, null, null, undefined, { backups: true })
+  // 模板里加动作：和今日训练、周计划共用同一个选择器（components/EasyExercisePicker.jsx），
+  // 器械地图也是同一个入口。动作按自己的历史配置写进这个模板（pickedExerciseConfig）。
+  const addExercise = () => {
+    const push = exId => {
+      edit(x => x.push({ id: exId, ...pickedExerciseConfig(exId, undefined, useStore.getState().S) }))
+      return true
     }
-  })
+    openEasyExercisePicker({
+      title: t('Add exercise'),
+      planIds: (r.ex || []).map(e => e?.id).filter(Boolean),
+      onMap: () => {
+        requestMapPick({ title: t('Add exercise'), backTo: '/plan/r/' + id, onPick: push })
+        useUI.getState().closeAll()
+        nav('/gym-map?pick=1')
+      },
+      onPick: ex => {
+        push(ex.id)
+        toast(t('“{0}” added to {1}', exerciseNameText(ex), r.name))
+      },
+    })
+  }
 
   const units = supersetUnits(r.ex)
   // A group is a superset of two or more, or a circuit of any size (a one-exercise EMOM).

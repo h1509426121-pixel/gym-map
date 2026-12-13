@@ -1,17 +1,20 @@
 import { useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
-import { todayISO, weekOrder, weekStartOf, exCount, uid } from '../lib/format.js'
+import { useUI } from '../store/useUI.js'
+import { todayISO, weekOrder, weekStartOf, weekDayOffset, startOfWeek, isoOf, exCount, uid } from '../lib/format.js'
 import { cnDateWeek } from '../lib/easy-date.js'
 import { scheduleModeOf } from '../lib/rotation.js'
 import { routineSources } from '../lib/session-routines.js'
 import { DEFAULT_GLYPH } from '../lib/glyphs.js'
+import { oneOffFor, plannedRoutines } from '../lib/easy-plan-date.js'
 import {
-  dayAssignSheet, starterPlanSheet, menuSheet, planHasRoutines,
+  starterPlanSheet, menuSheet, planHasRoutines,
   exportPlanFile, printWholePlan, importPlanFile,
 } from '../sheets.jsx'
 import { startPickerSheet } from '../components/StartSheets.jsx'
 import { routineFromWorkoutSheet } from '../components/RoutineFromWorkout.jsx'
+import EasyPlanDaySheet from '../components/EasyPlanDaySheet.jsx'
 import EasySettingsLink from '../components/EasySettingsLink.jsx'
 import EasyTrainingSwitch from '../components/EasyTrainingSwitch.jsx'
 import Icon from '../components/Icon.jsx'
@@ -19,7 +22,11 @@ import Icon from '../components/Icon.jsx'
 // 周计划 — 训练入口的第二个站点（今日 ↔ 周计划），和训练首页同一套 .ep-page 骨架：
 // 日期、标题、设置入口、切换栏，下面是平铺的列表。
 //
-// 只回答「这一周每天练什么」：周一到周日七行，点一天就设置那天的计划（dayAssignSheet：选一个或
+// 只回答「这一周每天练什么」：周一到周日七行，点一天就设置那天的计划（components/EasyPlanDaySheet.jsx：
+// 选一个或多个计划、设为休息日，或者直接给这一天加动作——加的动作只属于这一天，不改模板、不改其它日子）。
+// 下面是「我的计划」（自定义计划：点开编辑、新建）与两个低频入口（动作库、计划工具：导入导出、打印、
+// 扫码、入门计划、从过去的训练、周期化计划）。这里只改安排，不碰训练记录；循环计划（上游的轮换）
+// 只在「管理循环」里编辑。
 // 多个计划，或者设为休息日）。下面是「我的计划」（自定义计划：点开编辑、新建）与两个低频入口
 // （动作库、计划工具：导入导出、打印、扫码、入门计划、从过去的训练、周期化计划）。
 // 这里只改安排，不碰训练记录；循环计划（上游的轮换）只在「管理循环」里编辑。
@@ -34,11 +41,17 @@ export default function EasyPlan() {
   const today = todayISO()
   const todayDow = new Date(today + 'T12:00:00').getDay()
   const order = weekOrder(weekStartOf(S))
-  const routines = Array.isArray(S?.routines) ? S.routines : []
+  const all = Array.isArray(S?.routines) ? S.routines : []
+  // 「我的计划」只列真正的模板：某一天的单独安排（lib/easy-plan-date.js）不是模板。
+  const routines = plannedRoutines(S)
   const idsOf = d => [].concat(S?.week?.[d] || [])
-  const routinesOf = d => idsOf(d).map(id => routines.find(r => r.id === id)).filter(Boolean)
+  const routinesOf = d => idsOf(d).map(id => all.find(r => r.id === id)).filter(Boolean)
   const daysOf = id => order.filter(d => idsOf(d).includes(id)).map(d => CN_DAYS[d])
   const rotation = scheduleModeOf(S) === 'rotation'
+  // 这一周里每个星期对应的日期：某一天有单独安排时，那一行显示它。
+  const weekStart = startOfWeek(today, weekStartOf(S))
+  const isoOfDay = d => { const x = new Date(weekStart); x.setDate(weekStart.getDate() + weekDayOffset(d, weekStartOf(S))); return isoOf(x) }
+  const openDay = d => useUI.getState().openSheet(close => <EasyPlanDaySheet day={d} iso={isoOfDay(d)} close={close} />)
 
   // 新建一个空计划并直接进它的编辑页（自定义计划）。和上游「新建计划」是同一条路。
   const newRoutine = () => {
@@ -85,15 +98,18 @@ export default function EasyPlan() {
 
       <ul className="ep-list-reset ep-week-days" aria-label="每周安排">
         {order.map(d => {
-          const rs = routinesOf(d)
+          const own = oneOffFor(S, isoOfDay(d))
+          const rs = own ? [own] : routinesOf(d)
           const names = rs.map(r => r.name)
           const count = rs.reduce((n, r) => n + (r.ex?.length || 0), 0)
           return (
             <li key={d}>
-              <button type="button" className="ep-row" data-day={d} onClick={() => dayAssignSheet(d)}>
+              <button type="button" className="ep-row" data-day={d} data-own={own ? 'true' : undefined} onClick={() => openDay(d)}>
                 <span className="ep-row-label ep-stack">
                   <span>{CN_DAYS[d]}{d === todayDow ? ' · 今天' : ''}</span>
-                  <span className="ep-row-sub">{names.length ? `${names.join(' + ')} · ${exCount(count)}` : '休息'}</span>
+                  <span className="ep-row-sub">
+                    {names.length ? `${names.join(' + ')} · ${exCount(count)}${own ? ' · 单独安排' : ''}` : '休息'}
+                  </span>
                 </span>
                 <span className="ep-chevron" aria-hidden="true"><Icon name="chevronRight" /></span>
               </button>

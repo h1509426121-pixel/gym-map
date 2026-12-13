@@ -93,6 +93,33 @@ export function orderRows(rows) {
     .map(x => x[0])
 }
 
+/** 这份档案里有没有排过任何训练：某一天排了、轮换里有内容，或者有别人排的队列。 */
+export function hasAnyPlan(S) {
+  if (!list(S?.routines).length) return false
+  const any = v => [].concat(v || []).length > 0
+  if (Object.values(S?.week || {}).some(any)) return true
+  if (Object.values(S?.dayPlan || {}).some(any)) return true
+  if (list(S?.rotation?.sequence).length) return true
+  return list(S?.queue?.ids).length > 0
+}
+
+/**
+ * 今天这一页属于哪种状态，页面按它换文案与入口：
+ *   live     正在练（进行中的会话）
+ *   planned  今天排了训练，还没开始
+ *   empty    今天排了训练，但那一堂里还没有动作
+ *   done     今天排的训练已经完成
+ *   rest     真正的休息日（这份档案排过训练，只是今天没有）
+ *   noplan   还没有制定计划（不能显示成休息日）
+ */
+export function todayState(S, today = todayISO()) {
+  if (liveActive(S)) return 'live'
+  const sessions = daySessionsStatus(S, today)
+  if (!sessions.length) return hasAnyPlan(S) ? 'rest' : 'noplan'
+  if (sessions.every(s => s.done)) return 'done'
+  return nextSessionIds(S, today) ? 'planned' : 'empty'
+}
+
 /** 今日训练页要用的全部数据。`rows[].idx` 是进行中会话里的下标（预览时为 -1，不能直接记组）。 */
 export function todayView(S, today = todayISO()) {
   const A = liveActive(S)

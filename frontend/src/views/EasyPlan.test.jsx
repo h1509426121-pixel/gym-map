@@ -5,7 +5,9 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import EasyPlan from './EasyPlan.jsx'
-import { dayAssignSheet, menuSheet } from '../sheets.jsx'
+import { menuSheet } from '../sheets.jsx'
+import { useUI } from '../store/useUI.js'
+import { addExerciseToDate } from '../lib/easy-plan-date.js'
 import { todayISO } from '../lib/format.js'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
@@ -87,13 +89,38 @@ it('周一到周日七行；排了计划的一天写计划名和动作数，没�
   expect(row((today + 1) % 7).textContent).not.toContain('今天')
 })
 
-it('按天设置计划：点哪一天就打开那一天的设置', () => {
+it('按天设置计划：点哪一天就打开那一天的设置（Easy Pro 自己的当天面板）', () => {
   mount()
   click(row(3))
-  expect(dayAssignSheet).toHaveBeenCalledWith(3)
+  const opened = useUI.getState().sheets.at(-1)
+  expect(opened).toBeTruthy()
   click(row(0))
-  expect(dayAssignSheet).toHaveBeenCalledWith(0)
+  expect(useUI.getState().sheets).toHaveLength(2)
   expect(mocks.nav).not.toHaveBeenCalled()
+  // 面板里是 Easy Pro 自己的当天面板：可以安排这一天的训练，也可以直接给这一天加动作。
+  const day = document.createElement('div')
+  const r = createRoot(day)
+  act(() => r.render(opened.render(vi.fn())))
+  expect(day.textContent).toContain('这一天的训练')
+  expect(day.textContent).toContain('推胸')
+  act(() => r.unmount())
+  useUI.setState({ sheets: [] })
+})
+
+it('给今天加一个动作：只影响今天，周列表显示这一天的单独安排，「我的计划」里不出现', () => {
+  const iso = todayISO()
+  mount()
+  click(row(new Date(iso + 'T12:00:00').getDay()))
+  const opened = useUI.getState().sheets.at(-1)
+  expect(opened).toBeTruthy()
+  act(() => { opened.render(vi.fn()) })
+  expect(addExerciseToDate(iso, '0293')).toBe(true)
+  mount()
+  const own = host.querySelector('.ep-week-days [data-own]')
+  expect(own).toBeTruthy()
+  expect(own.textContent).toContain('单独安排')
+  expect(host.querySelector('.ep-plan-routines').textContent).not.toContain('单独安排')
+  useUI.setState({ sheets: [] })
 })
 
 it('我的计划：点一个计划进它的编辑页；新建一个空计划并直接进编辑页', () => {

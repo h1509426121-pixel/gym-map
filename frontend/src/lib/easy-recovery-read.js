@@ -64,10 +64,10 @@ export function readRecovery(S, now = Date.now(), legacySets = []) {
   }
 }
 
-/** 首页那句状态：只说需要知道的事，不解释算法。 */
+/** 首页那句状态：只说需要知道的事，不解释算法；写成完整、自然的一句话，不写「1个恢复中」这种半截话。 */
 export function recoveryStatusLine({ rest, recovering, known }) {
-  const parts = [rest ? `${rest} 个需要休息` : '', recovering ? `${recovering} 个恢复中` : ''].filter(Boolean)
-  if (parts.length) return parts.join(' · ')
+  const parts = [rest ? `有 ${rest} 个肌群需要休息` : '', recovering ? `${recovering} 个肌群还在恢复` : ''].filter(Boolean)
+  if (parts.length) return parts.join('，')
   return known ? '今天状态不错' : '暂时没有足够记录'
 }
 

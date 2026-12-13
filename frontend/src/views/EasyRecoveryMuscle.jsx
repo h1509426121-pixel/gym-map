@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import EasySubHead from '../components/EasySubHead.jsx'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { todayISO } from '../lib/format.js'
@@ -63,11 +64,7 @@ export default function EasyRecoveryMuscle() {
 
   return (
     <div className="ep-page ep-recovery-detail-page">
-      <header className="ep-page-head">
-        <button type="button" className="ep-back" onClick={() => nav('/recovery')}>‹ 恢复</button>
-        <h1 className="ep-page-title">{muscle.name}</h1>
-        <p className="ep-page-summary">{EASY_STATE_LABEL[state]}</p>
-      </header>
+      <EasySubHead title={muscle.name} backLabel="恢复" backTo="/recovery" summary={EASY_STATE_LABEL[state]} />
 
       <section className="ep-card" aria-label="恢复估算">
         <p className="ep-recovery-status" data-state={state}>{statusText}</p>

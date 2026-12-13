@@ -138,9 +138,9 @@ describe('the root', () => {
   it('Easy Pro 的设置首页是它自己的四组入口：没有搜索框，每一行都通向一个页面', () => {
     applyEasyPolicy()
     mount()
-    // 个人资料卡（账户只有这一个入口）+ 训练 / 数据与设备 / 使用体验 / 其他
-    expect(titles()).toEqual(['本机模式', '训练场馆', '训练偏好', '设备与健康', '数据与同步', '备份与恢复', '外观', '交互反馈', '关于与更新', '隐私与安全'])
-    expect([...host.querySelectorAll('.sect-t')].map(h => h.textContent)).toEqual(['训练', '数据与设备', '使用体验', '其他'])
+    // 个人资料卡（账户只有这一个入口）+ 训练 / 数据与设备 / 其他
+    expect(titles()).toEqual(['本机模式', '训练场馆', '训练偏好', '计时提醒', '设备与健康', '数据与同步', '外观', '隐私与安全', '关于'])
+    expect([...host.querySelectorAll('.sect-t')].map(h => h.textContent)).toEqual(['训练', '数据与设备', '其他'])
     expect(host.querySelector('.sp-search')).toBeNull()
     expect(host.querySelectorAll('.sp-version')).toHaveLength(0)
     // 账户只有个人资料卡一个入口：卡片与「Easy Pro 账户」那一行原来都通向 /account。
@@ -157,13 +157,11 @@ describe('the root', () => {
     expect(mocks.navs.at(-1)).toEqual(['/xiaomi', { state: { from: '/settings' } }])
     act(() => rowTitled('数据与同步').click())
     expect(mocks.navs.at(-1)).toEqual(['/sync', { state: { from: '/settings' } }])
-    act(() => rowTitled('备份与恢复').click())
-    expect(mocks.navs.at(-1)).toEqual(['/backup', { state: { from: '/settings' } }])
     act(() => rowTitled('外观').click())
     expect(mocks.navs.at(-1)).toEqual(['/settings/look'])
-    act(() => rowTitled('交互反馈').click())
+    act(() => rowTitled('计时提醒').click())
     expect(mocks.navs.at(-1)).toEqual(['/settings/alerts'])
-    act(() => rowTitled('关于与更新').click())
+    act(() => rowTitled('关于').click())
     expect(mocks.navs.at(-1)).toEqual(['/settings/about'])
     act(() => rowTitled('隐私与安全').click())
     expect(mocks.navs.at(-1)).toEqual(['/settings/privacy'])
