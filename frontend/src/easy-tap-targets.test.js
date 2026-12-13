@@ -33,11 +33,16 @@ describe('Easy Pro 的触控热区', () => {
     expect(rule).toMatch(/transform:\s*translate\(-50%,\s*-50%\)/)
   })
 
-  it('热区不画任何东西，也不改控件的可见尺寸', () => {
+  it('热区不画任何东西；滚动标签条里的标签只补高度', () => {
     const start = css.indexOf('.seg button::before')
     const layer = css.slice(start, css.indexOf('@supports', start))
-    expect(layer).not.toMatch(/background|border|padding|font-size|box-shadow|outline/)
-    // 标签（.chip）与地图 / 人体图上的肌群块保持上游的做法，不在这一段里。
-    expect(layer).not.toMatch(/\.chip/)
+    const chipsAt = layer.indexOf('.chips .chip')
+    // 看不见的热区（分段选项、.btn.xs、「?」按钮）：不画任何东西，也不改可见尺寸。
+    expect(layer.slice(0, chipsAt === -1 ? layer.length : chipsAt)).not.toMatch(/background|border|padding|font-size|box-shadow|outline/)
+    // 标签（.chip）：上游把滚动标签条里的纵向热区裁成 0，2026-12-13 起直接做成 44px 高
+    // （可见尺寸跟着变）；这一段里只给它补高度，不画任何东西。
+    const chip = block('.chips .chip,\n.chips-row .chip')
+    expect(chip).toMatch(/min-height:\s*var\(--ep-tap\)/)
+    expect(chip).not.toMatch(/background|border|padding|font-size|box-shadow|outline/)
   })
 })
