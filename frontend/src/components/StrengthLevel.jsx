@@ -1,17 +1,15 @@
-// Strength level per lift (lib/strength-level.js): the block in an exercise's details, the Stats
-// card, and the small "About you" sheet (sex and year of birth) the levels read.
-import { useRef, useState } from 'react'
+// Strength level per lift (lib/strength-level.js): the block in an exercise's details, and the
+// small "About you" sheet (sex and year of birth) the levels read.
+import { useRef } from 'react'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { t } from '../lib/i18n.js'
-import { nameIn } from '../lib/a11y-name.js'
-import { fmtNum, fmtDate, exerciseNameText } from '../lib/format.js'
+import { fmtNum, fmtDate } from '../lib/format.js'
 import { dateLocale } from '../lib/i18n-core.js'
 
 // A bodyweight ratio to two decimals whatever the weight decimals are set to: 1.25 is not 1.3.
 const fmtRatio = r => new Intl.NumberFormat(dateLocale(), { maximumFractionDigits: 2 }).format(r)
-import { EXIDX } from '../lib/exercises.js'
-import { strengthLevel, strengthLevels, liftOf, LEVELS, LEVEL_NAME, sexOf } from '../lib/strength-level.js'
+import { strengthLevel, liftOf, LEVELS, LEVEL_NAME, sexOf } from '../lib/strength-level.js'
 import Icon from './Icon.jsx'
 import { Button, Segmented, Stepper } from './ui.jsx'
 import { isOn } from '../lib/modules.js'
@@ -56,31 +54,6 @@ export function StrengthLevelBlock({ exId }) {
     <div className="small muted">{lv.next
       ? t('{0} from an estimated 1RM of {1}', t(LEVEL_NAME[lv.next.name]), weightOf(lv, lv.next.weight, S.unit))
       : t('Top of the table. Take a bow.')}</div>
-    <SexHint S={S} />
-  </div>
-}
-
-/** Stats: every graded lift with a level, strongest first, five of them until Show more. Hidden
- *  without one. One line a lift (stats redesign): the lift, then its level and the ratio; the five
- *  segmented steps under every lift made it the tallest list on the page and a fourth bar style. */
-const LEVEL_ROWS = 5
-export function StrengthLevelsCard({ S }) {
-  const [all, setAll] = useState(false)
-  const rows = strengthLevels(S)
-  if (!rows.length) return null
-  const shown = all ? rows : rows.slice(0, LEVEL_ROWS)
-  return <div className="card" data-strength-levels>
-    <div className="row between" style={{ marginBottom: 6 }}>
-      <h2 style={{ margin: 0 }}>{t('Strength levels')}</h2>
-      <Button size="sm" icon="person" onClick={aboutYouSheet}>{t('About you')}</Button>
-    </div>
-    {shown.map(lv => <div key={lv.lift} className="slevel-row" role="group"
-      aria-label={(EXIDX[lv.id] ? exerciseNameText(EXIDX[lv.id]) : lv.id) + ': ' + t(LEVEL_NAME[lv.name]) + ', ' + t('{0} × body weight', fmtRatio(lv.ratio))}>
-      <span className="slevel-ex">{EXIDX[lv.id] ? exerciseNameText(EXIDX[lv.id]) : lv.id}</span>
-      <span className="slevel-meta" aria-hidden="true"><b>{t(LEVEL_NAME[lv.name])}</b> · {fmtRatio(lv.ratio)}×</span>
-    </div>)}
-    {rows.length > LEVEL_ROWS && <Button className="sbar-more" trailingIcon={all ? 'chevronUp' : 'chevronDown'} aria-expanded={all} aria-label={nameIn(t('Strength levels'), t(all ? 'Show less' : 'Show more'))}
-      onClick={() => setAll(v => !v)}>{t(all ? 'Show less' : 'Show more')}</Button>}
     <SexHint S={S} />
   </div>
 }

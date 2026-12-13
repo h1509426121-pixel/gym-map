@@ -22,7 +22,6 @@ import Workout from './views/Workout.jsx'
 import History from './views/EasyHistory.jsx'
 import Stats from './views/Stats.jsx'
 import Library from './views/Library.jsx'
-import StructuralBalance from './views/StructuralBalance.jsx'
 
 vi.mock('./lib/sound.js', () => ({ prepareAudio: vi.fn(), beep: vi.fn(), vibrate: vi.fn(), alertBuzz: vi.fn(), unlock: vi.fn(), restOver: vi.fn() }))
 vi.mock('./lib/api.js', async importOriginal => ({ ...(await importOriginal()), api: vi.fn(() => Promise.resolve({})), beacon: vi.fn() }))
@@ -112,7 +111,6 @@ describe('exercise ids this build does not know', () => {
     const edit = render(<Routes><Route path="/plan/r/:id" element={<RoutineEdit />} /></Routes>, '/plan/r/r1')
     expect(edit.textContent).toContain('Unknown exercise')
     render(<Library />)
-    render(<StructuralBalance />)
     expectKept(useStore.getState().S)
   })
 
