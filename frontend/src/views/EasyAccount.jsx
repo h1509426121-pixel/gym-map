@@ -96,6 +96,25 @@ export default function EasyAccount() {
     current.flush().catch(() => {})
     current.pullInbox().catch(() => {})
   }, [st.account?.user_id])
+  // 搭子关系是两个人的事：别人刚发来的邀请、刚确认的关系不会让这一页自己重绘。
+  // 回到这一页（切回应用）或展开「健身搭子」时重新读一遍，不让用户对着旧列表等。
+  const reloadDuo = () => {
+    if (!st.account?.user_id) return
+    const current = useDuo.getState()
+    current.refreshLinks().catch(() => {})
+    current.refreshPartners().catch(() => {})
+    current.pullInbox().catch(() => {})
+  }
+  useEffect(() => {
+    if (!st.account?.user_id) return
+    const onVisible = () => { if (document.visibilityState === 'visible') reloadDuo() }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('online', onVisible)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('online', onVisible)
+    }
+  }, [st.account?.user_id])
 
   const run = async (name, fn) => {
     setBusy(name); setMsg(null)
@@ -231,7 +250,7 @@ export default function EasyAccount() {
             </li>
           </ul>
 
-          <details className="ep-card ep-fold ep-account-partners">
+          <details className="ep-card ep-fold ep-account-partners" onToggle={e => { if (e.currentTarget.open) reloadDuo() }}>
             <summary>健身搭子</summary>
             <p className="ep-note">轻量化双人协同：一个账户一个人。搭子只能帮你记训练记录，看不到你的身体、健康数据；代记由服务端校验授权，随时可以撤销。想让对方帮你记：生成邀请码发给他，他在自己的账户页输入确认。</p>
             {partners.length === 0 && <p className="ep-note">还没有搭子。生成邀请码发给对方，或输入对方给你的邀请码。</p>}
