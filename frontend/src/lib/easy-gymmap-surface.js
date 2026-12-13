@@ -9,6 +9,8 @@ import { EASY_BY_ID, SLUG_TO_EASY } from './easy-muscles.js'
 import { e1rmSeries } from './onerm.js'
 import { effectiveRoutineIds, workoutDay } from './history.js'
 import { isoOf, todayISO } from './format.js'
+import { machineKindOf, KIND_BY_ID, NO_MACHINE } from './machine-kinds.js'
+import { gymsOf } from './gym-inventory.js'
 
 const list = v => (Array.isArray(v) ? v : [])
 const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -35,6 +37,30 @@ export function musclesOfItem(item, { limit = 3 } = {}) {
     .sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])))
     .slice(0, limit)
     .map(([id, v]) => ({ id, name: EASY_BY_ID[id]?.name || id, load: round1(v) }))
+}
+
+/**
+ * 这台器械是 openGym 里的哪种器械（lib/machine-kinds.js 的 kind id）。
+ * 显式记下的 `mk` 优先；否则由它关联的动作推出来：关联的动作全都需要同一种机器时就是那一种，
+ * 需要的不止一种（或都不是机器）就是 null——不猜。
+ */
+export function machineKindOfItem(item) {
+  if (item?.mk && KIND_BY_ID[item.mk]) return item.mk
+  const kinds = new Set()
+  for (const id of list(item?.exIds)) {
+    const k = machineKindOf(exOr(id))
+    if (k && k !== NO_MACHINE) kinds.add(k)
+  }
+  return kinds.size === 1 ? [...kinds][0] : null
+}
+
+/** 器械类型的显示名（走 openGym 的语言包）；不是已知类型时返回 null。 */
+export const machineKindLabel = id => (KIND_BY_ID[id] ? KIND_BY_ID[id].label() : null)
+
+/** 这张地图关联的 openGym 场馆（设备档案）：没有关联或档案已删时是 null。 */
+export function gymOfMap(S, map) {
+  const id = map?.gymId
+  return id ? gymsOf(S).find(g => g.id === id) || null : null
 }
 
 /** 这张地图上能练到某个肌群的器械（按器械列表原顺序）。 */

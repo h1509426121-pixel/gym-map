@@ -16,6 +16,7 @@ import { useDuo } from '../store/useDuo.js'
 import { beginWorkout, finishWorkoutNow, exercisePicker, startBuiltSession, workoutCompleteSheet, confirmSheet } from '../sheets.jsx'
 import { addExerciseToSession } from '../components/Nfc.jsx'
 import { nav } from './nav.js'
+import { switchGym, gymsOf } from './gym-inventory.js'
 import {
   isWarmupRow, isSideSet, toggleSide, makeSideSet, markWarmupEdited, WEIGHT_ORIGIN_MANUAL,
 } from './workout-model.js'
@@ -673,10 +674,11 @@ export function finishSessionNow() {
  * Records from the equipment map. What it joins is the current trainee + today's date + these
  * exercises: a session in progress takes them (an exercise already in it is not added twice),
  * and without one today's session is started for them, without a bodyweight question. Recording
- * itself then happens on the training home, in the same set editor as everywhere else.
+ * itself then happens on the training home, in the same set editor as everywhere else. `gymId` is
+ * the venue's openGym gym (equipment profile): a session started here is that gym's.
  */
-export function recordFromMap(ids, name, close) {
-  const S = store().S
+export function recordFromMap(ids, name, close, { gymId = null } = {}) {
+  let S = store().S
   const wanted = [].concat(ids || []).filter(Boolean)
   if (!wanted.length) return { into: 'none', added: 0 }
   const A = liveActive(S)
@@ -691,6 +693,11 @@ export function recordFromMap(ids, name, close) {
     if (close) close()
     nav('/training')
     return { into: 'active', added }
+  }
+  // 没有在练：先切到这座场馆关联的 openGym 场馆（设备档案），器械清单、哑铃与片重都按它来。
+  if (gymId && S.activeEquipId !== gymId && gymsOf(S).some(g => g.id === gymId)) {
+    store().update(s => { switchGym(s, gymId) })
+    S = store().S
   }
   const cfgs = wanted.map(id => ({ id, ...pickedExerciseConfig(id, undefined, S) })).filter(c => c.id)
   if (!cfgs.length) return { into: 'none', added: 0 }

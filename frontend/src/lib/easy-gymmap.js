@@ -1,13 +1,16 @@
 // Easy Pro 场馆器械地图 —— 纯函数层（解析、校验、清洗、增删改、检索、导出）。
 //
-// 地图存在 S.gymMaps 里（{ [mapId]: { v, name, basemap, items, _ts } }），按场馆整份参与同步
+// 地图存在 S.gymMaps 里（{ [mapId]: { v, name, basemap, items, gymId?, _ts } }），按场馆整份参与同步
 // （lib/sync-merge.js 的 STAMPED_MAPS：每个场馆一个条目，谁改得晚谁赢）。这里不碰 store、不碰
 // DOM、不依赖语言包，测试直接喂数据。
 //
-// 两件必须守住的底线：
+// 三件必须守住的底线：
 //   1. 器械 id 不可变：导入、编辑、导出都原样保留 id，不重新编号、不改写历史 id。
 //   2. 底图必须清洗：SVG 去掉脚本、事件属性与外部引用后才允许进入状态与 DOM；图片只接受
 //      data:image/* 的 base64。清洗失败就退化为「无底图」，绝不带着可疑内容渲染。
+//   3. 与原生数据的关系只增不猜：`gymId` 是 openGym 场馆（设备档案）的 id，`items[].mk` 是 openGym
+//      的器械类型 id，器械上的 `exIds` 是动作库里的动作 id。三者都是可选的：没有就照旧工作，
+//      绝不凭名称猜一个 id 写进去（lib/easy-gymmap-surface.js 负责读它们与由动作推出器械类型）。
 
 export const MAP_FORMAT = 'easy-pro-gym-map'
 export const MAP_V = 1
@@ -129,6 +132,9 @@ export function normalizeItem(raw) {
   }
   const load = cleanText(raw.load, 16)
   if (load) item.load = load
+  // openGym 的器械类型 id（lib/machine-kinds.js）；是否真的存在由读它的那一层核对。
+  const mk = cleanId(raw.mk)
+  if (mk) item.mk = mk
   return item
 }
 
@@ -154,7 +160,8 @@ export function normalizeMap(raw) {
     items.push(it)
     if (items.length >= MAX_ITEMS) break
   }
-  return { v: MAP_V, name: cleanText(src.name, MAP_NAME_MAX) || '我的场馆', basemap, items }
+  const gymId = cleanId(src.gymId)
+  return { v: MAP_V, name: cleanText(src.name, MAP_NAME_MAX) || '我的场馆', basemap, items, ...(gymId ? { gymId } : {}) }
 }
 
 /** 一张空地图（新场馆）。 */
@@ -229,7 +236,15 @@ export function parseGymMap(input, opts = {}) {
 /** 导出成新格式的 JSON 文本（字段顺序稳定，便于 diff 与人工检查）。 */
 export function exportMap(map) {
   const m = normalizeMap(map)
-  return JSON.stringify({ format: MAP_FORMAT, v: MAP_V, name: m.name, basemap: m.basemap, items: m.items }, null, 1)
+  return JSON.stringify({ format: MAP_FORMAT, v: MAP_V, name: m.name, ...(m.gymId ? { gymId: m.gymId } : {}), basemap: m.basemap, items: m.items }, null, 1)
+}
+
+/** 这座场馆对应 openGym 的哪座场馆（设备档案 id）；传 null 解除关联。 */
+export function withGym(map, gymId) {
+  const next = { ...map }
+  const id = cleanId(gymId)
+  if (id) next.gymId = id; else delete next.gymId
+  return next
 }
 
 const fold = s => String(s ?? '').toLowerCase().replace(/\s+/g, '')
