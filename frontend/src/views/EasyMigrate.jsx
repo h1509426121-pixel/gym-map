@@ -5,12 +5,13 @@ import { useUI } from '../store/useUI.js'
 import { confirmSheet } from '../sheets.jsx'
 import { migrateProfile } from '../lib/easy-migrate.js'
 import { applyMigratedState, appendImportLog, readImportLog, removeImportLog, revertMigratedImport } from '../lib/easy-migrate-import.js'
+import { findLegacyTraining, legacyBackup, legacyCounts, legacyHasRecords } from '../lib/easy-legacy-device.js'
 
-// 导入旧版数据 —— 数据下的二级页：把第三代（schema 1）的备份文件迁进这台设备。
+// 导入旧版数据 —— 数据下的二级页：把第三代（schema 1）的备份文件、或这台设备上旧版留下的本机记录迁进这台设备。
 //
 // 转换是 lib/easy-migrate.js 的纯函数（只做没有歧义的换算，读不懂的逐条进报告，绝不猜）；
-// 并入是 lib/easy-migrate-import.js 的纯函数（只增不删）。这里只负责选文件、看预览、确认、撤销。
-// 原始文件不会被修改；没迁的记录不会写进这台设备，旧版数据仍是它们的唯一来源。
+// 并入是 lib/easy-migrate-import.js 的纯函数（只增不删）。这里只负责选来源、看预览、确认、撤销。
+// 原始文件与旧版存储键都不会被修改；没迁的记录不会写进这台设备，旧版数据仍是它们的唯一来源。
 
 const pad = n => String(n).padStart(2, '0')
 const when = at => { const d = new Date(at); return `${d.getMonth() + 1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}` }
@@ -57,6 +58,18 @@ export default function EasyMigrate() {
   const [profileId, setProfileId] = useState('')
   const [done, setDone] = useState(null)
   const [log, setLog] = useState(readImportLog)
+  // 这台设备上旧版（3.16.x 那套界面）留下的本机记录：只读地找出来，导入时走和备份文件同一条路。
+  const [legacy] = useState(() => findLegacyTraining().filter(item => legacyHasRecords(item.data)))
+  const legacyLine = item => {
+    const c = legacyCounts(item.data) || {}
+    return [c.sets ? `${c.sets} 组训练` : '', c.plans ? `${c.plans} 个计划` : '', c.bodyStats ? `${c.bodyStats} 天体重` : '', c.sports ? `${c.sports} 条其它运动` : ''].filter(Boolean).join(' · ') || '没有可迁移的记录'
+  }
+  const useLegacy = item => {
+    const backup = legacyBackup(item.data)
+    if (!backup) return
+    setBackup(backup); setBackupName(item.scoped ? '这台设备上的旧账户副本' : '这台设备上的旧版数据')
+    setBackupError(''); setHealth(null); setHealthName(''); setHealthError(''); setProfileId(''); setDone(null)
+  }
 
   const profiles = list(backup?.profiles).filter(isMap)
   const preview = useMemo(() => {
@@ -107,6 +120,25 @@ export default function EasyMigrate() {
         <h1 className="ep-page-title">导入旧版数据</h1>
         <p className="ep-page-summary">把第三代的备份文件迁进这台设备；只新增，不覆盖已有记录。</p>
       </header>
+
+      {/* 升级到新版后看不到旧数据，多半是旧记录还留在这台设备上（旧版用另一套存储键）。这里只读地把它找出来。 */}
+      <section className="ep-card ep-card-strong" aria-label="这台设备上的旧版数据">
+        <h2 className="ep-card-title">这台设备上的旧版数据</h2>
+        {legacy.length ? (
+          <>
+            <p className="ep-note" style={{ marginTop: 0 }}>旧版（升级前的界面）在这台设备上留有记录，新版默认不显示它们。读出来以后先看预览，确认才会导入；旧数据本身不会被改动。</p>
+            {legacy.map(item => (
+              <div key={item.key} className="ep-row-actions">
+                <button type="button" className="ep-btn ep-btn-primary" onClick={() => useLegacy(item)}>
+                  {item.scoped ? '读取旧账户副本' : '读取旧版数据'}（{legacyLine(item)}）
+                </button>
+              </div>
+            ))}
+          </>
+        ) : (
+          <p className="ep-note" style={{ marginTop: 0 }}>这台设备上没有找到旧版留下的记录。如果你有旧版导出的备份文件，用下面的按钮导入；旧数据在账户里的话，登录后会自动读取。</p>
+        )}
+      </section>
 
       <section className="ep-card" aria-label="选择文件">
         <h2 className="ep-card-title">选择文件</h2>
