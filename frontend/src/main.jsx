@@ -125,7 +125,8 @@ if (!MOBILE && 'serviceWorker' in navigator && location.protocol === 'https:') {
   worker.register('sw.js', { updateViaCache: 'none' }).then(registration => {
     const check = () => {
       if (document.visibilityState !== 'visible') return
-      registration.update().catch(() => {})
+      // 有的环境（禁用了 service worker 的内嵌浏览器）注册成功却拿不到 registration：没有可更新的东西。
+      registration?.update?.().catch(() => {})
       applyUpdate()
     }
     document.addEventListener('visibilitychange', check)

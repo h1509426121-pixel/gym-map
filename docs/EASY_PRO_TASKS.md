@@ -713,3 +713,36 @@ videos（`views/Workout.jsx:616`、`components/SetVideo.jsx:225`）、watch（`l
 - **与图二的差别（按现在的产品不变量保留）**：底部仍是「恢复 / 训练 / 数据」三个一级入口，地图是二级页，不显示底部导航；
   右上角是「管理」而不是训练人头像（账户制：一个账户对应一个人）。
 - **验收脚本**：`scripts/ci/ui-simple-acceptance.py` 的地图一段按两种样子都能过（没有场馆时是平面图，有内置场馆时是竖版图）。
+
+### 2026-12-14 集中收尾与上线（3.16.25）：云同步、按账号邀请搭子、代记真正可用
+
+**服务端（本轮已部署，备份与演练齐全）**
+
+- 部署 `scripts/sql/easy_v2_doc_sync.sql`（账户文档同步：`easy_private.profile_documents` +
+  `easy_v2_doc_pull` / `easy_v2_doc_push`，基线不符即 40001 冲突，8 MB 上限，RLS + 仅 authenticated 可执行）。
+- 部署 `scripts/sql/easy_v2_partner_link.sql`（按数字账号邀请：`easy_v2_partner_link_request` / `_list` /
+  `_respond` / `_cancel` 与一次解除绑定的 `easy_v2_partner_unlink`；防枚举与限流在服务端）。
+- 部署 `scripts/sql/easy_v2_partner_records.sql`（搭子代记：`easy_private.partner_records` +
+  `easy_v2_partner_record_push` / `_pull`，授权校验、幂等、游标拉回）。
+- 部署前：生产数据与函数定义独立备份（仓库外的 `easy-pro-backup-20261214/`）、隔离演练
+  `node scripts/rehearse-staged-sql.mjs` 全过（含幂等、回滚、回滚后重跑）；部署后核对：九个函数只在
+  `authenticated` 下可执行，匿名调用一律 401，原有账户 4 个、旧记录 341 行、旧共享房间 339 行都没变。
+
+**前端**
+
+- 账户页的搭子关系不再等刷新：展开「健身搭子」或切回应用时自动重读邀请与搭子列表
+  （之前别人发来邀请要手动刷新才看得到）。
+- service worker 注册在个别环境拿不到 registration 时不再报错（`registration?.update?.()`）。
+
+**真实验收（生产接口 + 真实页面）**
+
+- 云同步：账号 13900000011 在设备一记录 → 设备二登录看到；设备二断网记录 → 联网后「已同步」，设备一拉到全部训练。
+- 按账号邀请：设备一邀请 13900000012 → 对方展开搭子即看到邀请 → 确认后双方出现搭子卡。
+- 代记：搭子点「开始双人训练」记录一组并保存 → 主人同步后历史多出这一次。
+- 解除绑定：服务端两个方向的授权一起删掉（`partner_grants` 清空），两边刷新后都不再有搭子。
+- 两个测试账号（13900000011 / 13900000012）是为验收新建的，里面只有测试记录。
+
+**没做**
+
+- 小米健康的写入 / 绑定接口仍未部署（只有读取 `easy_v2_health_read`），所以账户模式能读已绑定的数据，但新增绑定做不了。
+- 没有真机验收；旧 APK 覆盖升级仍需真机。
