@@ -1,0 +1,1 @@
+import{a as e,i as t}from"./useStore-_KopfrRH.js";import{tt as n}from"./index-DJdXWsst.js";var r=null;function i(){return r||=n({store:e,restartedState:t}),r}export{i as t};
