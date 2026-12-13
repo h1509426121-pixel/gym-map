@@ -99,7 +99,7 @@ describe('on a long page', () => {
     await start('#/data', { ...JSON.parse(JSON.stringify(DEF)), workouts: [{ id: 'w1', d: '2026-12-12', name: '推胸', start: 1, end: 2, entries: [{ id: '0027', sets: [{ w: 60, r: 8, done: true }] }] }] })
     await appear('#app .ep-page-title')
     await scrolledTo(3000)
-    await tap([...document.querySelectorAll('#app button')].find(b => b.textContent.trim().startsWith('训练历史')))
+    await tap([...document.querySelectorAll('#app button')].find(b => b.textContent.trim().startsWith('全部历史')))
     expect(window.location.hash).toBe('#/history')
     expect(scrolls.at(-1)).toEqual([0, 0])
     await tap(await appear('#app [data-back]'))

@@ -138,13 +138,13 @@ describe('the root', () => {
   it('Easy Pro 的设置首页是它自己的五组入口：没有搜索框，每一行都通向一个页面', () => {
     applyEasyPolicy()
     mount()
-    // 个人资料卡 + 账户 / 训练 / 数据与设备 / 使用体验 / 其他
-    expect(titles()).toEqual(['本机模式', 'Easy Pro 账户', '训练场馆', '训练偏好', '设备与健康', '数据与同步', '备份与恢复', '外观', '交互反馈', '关于与更新', '隐私与安全'])
+    // 账户只有一张卡（它就是「账户」那一组的唯一一行）+ 训练 / 数据与设备 / 使用体验 / 其他
+    expect(titles()).toEqual(['本机模式', '训练场馆', '训练偏好', '设备与健康', '数据与同步', '备份与恢复', '外观', '交互反馈', '关于与更新', '隐私与安全'])
     expect([...host.querySelectorAll('.sect-t')].map(h => h.textContent)).toEqual(['账户', '训练', '数据与设备', '使用体验', '其他'])
     expect(host.querySelector('.sp-search')).toBeNull()
     expect(host.querySelectorAll('.sp-version')).toHaveLength(0)
     // 每一行都通向一个页面：独立页面带来源，设置页走 /settings/<page>。
-    act(() => rowTitled('Easy Pro 账户').click())
+    act(() => host.querySelector('.sp-acct').click())
     expect(mocks.navs.at(-1)).toEqual(['/account', { state: { from: '/settings' } }])
     act(() => rowTitled('训练场馆').click())
     expect(mocks.navs.at(-1)).toEqual(['/gym-map', { state: { from: '/settings' } }])

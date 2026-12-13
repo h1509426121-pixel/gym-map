@@ -49,9 +49,9 @@ describe('账户页的搭子卡片', () => {
     mocks.duo.partners = [{ id: 'u2', name: '玉', account: null, allow: true, status: 'active' }]
   })
 
-  it('写明边界：只代记训练记录、看不到身体与健康数据、服务端校验授权', () => {
+  it('写明边界：只代记训练记录、看不到身体与健康数据、每一条都要经过授权', () => {
     expect(html).toContain('搭子只能帮你记训练记录')
-    expect(html).toContain('看不到你的身体、健康数据')
-    expect(html).toContain('服务端校验授权')
+    expect(html).toContain('看不到你的身体和健康数据')
+    expect(html).toContain('都要先经过你的授权')
   })
 })

@@ -36,18 +36,18 @@ function LegacyHistory({ owner, signIn }) {
       setOpen(!open)
       if (!open && !rows && !busy) read()
     }}>
-      <span className="ep-row-label">查看旧训练记录</span>
+      <span className="ep-row-label">更早的训练记录</span>
       <span className="ep-chevron" aria-hidden="true"><Icon name={open ? 'chevronDown' : 'chevronRight'} /></span>
     </button>
     {open && <div className="ep-card">
-      {busy && <p role="status">正在读取旧训练记录…</p>}
+      {busy && <p role="status">正在读取更早的训练记录…</p>}
       {error && <>
-        <p role="status">暂时读不到旧训练记录。</p>
+        <p role="status">暂时读不到更早的训练记录。</p>
         <button type="button" className="ep-btn" onClick={read} disabled={busy}>重新读取</button>
       </>}
       {rows && <>
-        <p className="ep-card-title">云端旧记录 · {rows.length} 组</p>
-        <p className="ep-note">{rows.length ? '这里显示原始记录。组别或计重不明确的组不参与恢复估算。' : '这个档案没有云端旧训练记录。'}</p>
+        <p className="ep-card-title">云端保存的更早记录 · {rows.length} 组</p>
+        <p className="ep-note">{rows.length ? '这里显示的是原始记录；信息不全的组不会参与恢复估算。' : '云端没有更早的训练记录。'}</p>
         {[...days.keys()].sort().reverse().map(day => (
           <div key={day}>
             <button type="button" className="ep-row" aria-expanded={dayOpen === day} onClick={() => setDayOpen(dayOpen === day ? null : day)}>

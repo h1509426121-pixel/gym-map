@@ -18,9 +18,9 @@ const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v)
 const list = v => (Array.isArray(v) ? v : [])
 
 const ERRORS = {
-  'not-a-backup': '这不是旧版备份文件（需要 schema 1 的备份：训练人、动作、训练组）。',
-  'unsupported-schema': '这个备份的版本不是 1，无法迁移。',
-  'profile-mismatch': '健康导出文件属于另一个训练人，和所选的训练人对不上。',
+  'not-a-backup': '这不是 Easy Pro 早先版本的备份文件。',
+  'unsupported-schema': '这份备份的版本太早或太新，暂时无法导入。',
+  'profile-mismatch': '这份健康导出文件属于备份里的另一位使用者，对不上。',
 }
 const reasonText = e => ERRORS[e?.message] || `读不了这个文件：${e?.message || '未知错误'}`
 
@@ -105,7 +105,7 @@ export default function EasyMigrate() {
       <header className="ep-page-head">
         <button type="button" className="ep-back" onClick={() => backLabel ? nav(-1) : nav('/data')}>‹ {backLabel || '数据'}</button>
         <h1 className="ep-page-title">导入旧版数据</h1>
-        <p className="ep-page-summary">把第三代的备份文件迁进这台设备；只新增，不覆盖已有记录。</p>
+        <p className="ep-page-summary">把早先版本的备份文件导入这台设备；只新增，不覆盖已有记录。</p>
       </header>
 
       <section className="ep-card" aria-label="选择文件">
@@ -136,7 +136,7 @@ export default function EasyMigrate() {
           杠铃重量（kg）
           <input className="ep-input" type="number" inputMode="decimal" min="0" step="0.5" value={bar} onChange={e => setBar(e.target.value)} />
         </label>
-        <p className="ep-note">旧版按「每侧挂片」记的动作，要靠它才能换算成总重量；不知道就留空，这些记录会留在未迁移清单里。</p>
+        <p className="ep-note">早先版本按「每侧挂片」记的动作，要靠它才能换算成总重量；不知道就留空，这些记录会留在没有导入的清单里。</p>
       </section>
 
       {preview && !preview.ok && (
@@ -149,10 +149,10 @@ export default function EasyMigrate() {
         <section className="ep-card" aria-label="预览">
           <h2 className="ep-card-title">预览</h2>
           <p className="ep-note" style={{ marginTop: 0 }}>
-            训练人「{report.profile.name || report.profile.id}」：已迁移 {report.migrated.workouts} 次训练 · {report.migrated.entries} 个动作条目 · {report.migrated.sets} 组 · {report.migrated.weighIns} 条体重 · {report.migrated.measurements} 天身体指标 · {report.migrated.plan.routines} 个计划（{report.migrated.plan.moves} 个动作）
+            备份里的训练人「{report.profile.name || report.profile.id}」：可以导入 {report.migrated.workouts} 次训练 · {report.migrated.entries} 个动作条目 · {report.migrated.sets} 组 · {report.migrated.weighIns} 条体重 · {report.migrated.measurements} 天身体指标 · {report.migrated.plan.routines} 个计划（{report.migrated.plan.moves} 个动作）
           </p>
           <p className="ep-note">
-            未迁移：{report.pending.length} 组训练 · 读不了的身体指标 {report.metricPending.length} 行 · 计划动作 {report.planPending.length} 个 · 计划版本历史 {report.notMigrated.planVersions} 份 · 其它运动 / 活动 / 更正备份 {report.notMigrated.sports + report.notMigrated.activities + report.notMigrated.correctionBackups} 条
+            没有导入：{report.pending.length} 组训练 · 读不了的身体指标 {report.metricPending.length} 行 · 计划动作 {report.planPending.length} 个 · 计划版本历史 {report.notMigrated.planVersions} 份 · 其它运动 / 活动 / 更正备份 {report.notMigrated.sports + report.notMigrated.activities + report.notMigrated.correctionBackups} 条
           </p>
           {report.health && (
             <p className="ep-note">

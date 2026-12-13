@@ -37,7 +37,8 @@ export default function EasySettingsRoot({ open, home }) {
         <button type="button" className="ep-settings-close" onClick={home} aria-label="关闭设置"><Icon name="xmark" /></button>
       </div>
 
-      <Section>
+      {/* 账户只有这一个入口：卡片本身就是「账户」那一行，不再另摆一行「Easy Pro 账户」。 */}
+      <Section title="账户">
         <button className="lrow tap sp-acct" data-tour="settings-account" onClick={() => to('/account')}>
           <AvatarFace name={faceName} />
           <span className="lrow-m">
@@ -46,10 +47,6 @@ export default function EasySettingsRoot({ open, home }) {
           </span>
           <Icon name="chevronRight" className="lrow-c" />
         </button>
-      </Section>
-
-      <Section title="账户">
-        <Row icon="personCircle" iconTint="var(--grey)" title="Easy Pro 账户" value={acc ? '已登录' : '未登录'} accessory="chevron" onClick={() => to('/account')} />
       </Section>
 
       <Section title="训练">

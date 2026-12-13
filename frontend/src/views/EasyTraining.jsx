@@ -28,7 +28,7 @@ export default function EasyTraining() {
   const view = useMemo(() => todayView(S, today), [S, today])
 
   const doneToday = !view.live && !view.pending && view.sessions.length > 0
-  const restLine = doneToday ? '今天的训练已完成' : '今日休息'
+  const restLine = doneToday ? '今天的训练已经完成，辛苦了。' : '今天好好恢复，明天继续。'
 
   // 还没有会话：直接开始今天这堂，留在这一页。正在编辑历史记录 / 补记过去的训练时 startToday 会拒绝并说明原因。
   const ensure = () => view.live || startToday(view.ids)
@@ -88,6 +88,17 @@ export default function EasyTraining() {
           <button type="button" className="ep-add-link" onClick={addExercise}><Icon name="plus" />添加动作</button>
         </div>
       )}
+
+      {/* 简单营养记录：和训练同一天的事，入口留在这里，明细在健康记录页。 */}
+      <ul className="ep-list-reset ep-entries">
+        <li>
+          <button type="button" className="ep-row" onClick={() => nav('/health', { state: { from: '/training' } })}>
+            <span className="ep-row-label">营养与健康记录</span>
+            <span className="ep-row-value">饮水 · 睡眠 · 营养</span>
+            <span className="ep-chevron" aria-hidden="true"><Icon name="chevronRight" /></span>
+          </button>
+        </li>
+      </ul>
     </div>
   )
 }

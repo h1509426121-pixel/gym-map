@@ -119,9 +119,9 @@ def main():
             page.goto(f"{url}#/training")
             expect(page.get_by_role("heading", name="训练", exact=True).first).to_be_visible()
             body = page.locator(".ep-training").inner_text()
-            record("1 没有计划、没有训练记录", "今日休息" in body and "添加动作" in body, body[:120])
+            record("1 没有计划、没有训练记录", "今天好好恢复，明天继续。" in body and "添加动作" in body, body[:120])
             page.goto(f"{url}#/data")
-            record("1 没有训练记录时数据页只留一个空状态", "还没有记录" in page.locator(".ep-data").inner_text(), "")
+            record("1 没有训练记录时数据页只留一个空状态", "还没有训练、体重或睡眠记录" in page.locator(".ep-data").inner_text(), "")
             page.close()
 
             # ---- 2. 有计划但今天未训练 ----
@@ -170,7 +170,7 @@ def main():
             page, errors = new_page(seed={"routines": [], "week": {}, "workouts": [], "active": None, "gymMaps": {},
                                           "bodyweight": [{"d": "2026-12-01", "w": 70.2, "t": 0}, {"d": "2026-12-05", "w": 69.8, "t": 0}, {"d": "2026-12-10", "w": 69.4, "t": 0}]})
             page.goto(f"{url}#/data")
-            body = page.locator('.ep-data [aria-label="体重趋势"]').inner_text()
+            body = page.locator('.ep-data [aria-label="身体数据"]').inner_text()
             record("6 已有体重和趋势", "69.4" in body and page.locator(".ep-weight-chart").count() == 1, body[:150])
             if SHOTS:
                 page.screenshot(path=str(SHOTS / "390-data-with-body.png"))
@@ -181,8 +181,8 @@ def main():
                                           "workouts": [{"id": "w-1", "d": "2026-12-10", "start": 1, "end": 2, "name": "推胸", "routineIds": [],
                                                         "entries": [{"id": "0027", "target": {"id": "0027"}, "sets": [{"w": 60, "r": 8, "done": True}]}]}]})
             page.goto(f"{url}#/data")
-            body = page.locator('.ep-data [aria-label="体重趋势"]').inner_text()
-            record("7 没有体重时只留一句说明和入口", "还没有体重记录" in body and page.locator(".ep-weight-chart").count() == 0, body[:150])
+            body = page.locator('.ep-data [aria-label="身体数据"]').inner_text()
+            record("7 没有体重时只留一句说明和入口", "还没有体重和睡眠记录" in body and page.locator(".ep-weight-chart").count() == 0, body[:150])
             page.close()
 
             # ---- 8/9/10. 账户的旧记录状态（本地替身） ----
@@ -198,7 +198,7 @@ def main():
             page.goto(f"{url}#/sync")
             page.wait_for_timeout(2000)
             status = page.locator(".ep-sync").inner_text()
-            record("9 云数据读取失败", "旧记录没有读到" in status and "重新读取" in status, status[:200])
+            record("9 云数据读取失败", "更早的记录这次没有读到" in status and "重新读取" in status, status[:200])
             if SHOTS:
                 page.screenshot(path=str(SHOTS / "390-data-read-failed.png"))
             page.close()

@@ -134,7 +134,7 @@ export default function EasyAccount() {
         <>
           <section className="ep-card" aria-label="登录">
             <h2 className="ep-card-title">{mode === 'login' ? '登录账户' : '注册新账户'}</h2>
-            <p className="ep-note">用 11 位数字账号和密码登录，不收短信验证码。登录后直接读取这个账户的全部历史数据。</p>
+            <p className="ep-note">数字账号是你自己起的登录名，不是手机号。用它和密码登录，登录后会读取这个账户的全部训练记录。</p>
             <form onSubmit={submit} noValidate>
               <label className="ep-field">
                 数字账号
@@ -193,7 +193,7 @@ export default function EasyAccount() {
             <div className="ep-row-actions">
               <button type="button" className="ep-btn ep-btn-primary" onClick={() => run('sync', async () => {
                 const r = await account.syncDocument()
-                setMsg({ tone: r.conflict || r.error || r.offline ? 'error' : 'ok', text: !r.available ? '服务器还没有部署云同步，新数据先保存在这台设备上。' : r.conflict ? '云端一直在被另一台设备修改，这次没有同步成功，稍后自动重试。' : r.offline ? '当前离线，改动保存在这台设备，联网后自动同步。' : r.error ? `同步失败：${r.error}` : `已与云端同步（修订 ${r.rev}）。` })
+                setMsg({ tone: r.conflict || r.error || r.offline ? 'error' : 'ok', text: !r.available ? '云同步还没有开通，新数据先保存在这台设备上。' : r.conflict ? '另一台设备正在修改同一份数据，这次没有同步，稍后会自动再试。' : r.offline ? '当前离线，改动保存在这台设备，联网后自动同步。' : r.error ? '这次同步没有成功，数据还在本机，稍后再试试。' : '已经同步到云端。' })
               })} disabled={!!busy}>
                 {busy === 'sync' ? '同步中…' : '立即同步'}
               </button>
@@ -211,28 +211,12 @@ export default function EasyAccount() {
             )}
           </section>
 
-          <ul className="ep-list-reset">
-            <li>
-              <button type="button" className="ep-row" onClick={() => nav('/sync', { state: { from: '/account' } })}>
-                <span className="ep-row-label ep-stack">
-                  <span>旧记录与同步</span>
-                  <span className="ep-row-sub">{history.title}</span>
-                </span>
-                {history.tone ? <span className="ep-badge" data-tone={history.tone}>{history.tone === 'warn' ? '需处理' : '已读到'}</span> : null}
-                <span className="ep-chevron" aria-hidden="true"><Icon name="chevronRight" /></span>
-              </button>
-            </li>
-            <li>
-              <button type="button" className="ep-row" onClick={() => nav('/xiaomi', { state: { from: '/account' } })}>
-                <span className="ep-row-label">设备与健康</span>
-                <span className="ep-chevron" aria-hidden="true"><Icon name="chevronRight" /></span>
-              </button>
-            </li>
-          </ul>
+          {/* 旧记录与同步、设备与健康的入口在设置首页的「数据与设备」里，这里不再重复摆一遍。 */}
+          <p className="ep-note">{history.title}{history.tone === 'warn' ? '，可以在设置 → 数据与同步里处理。' : '。'}</p>
 
           <details className="ep-card ep-fold ep-account-partners">
             <summary>健身搭子</summary>
-            <p className="ep-note">轻量化双人协同：一个账户一个人。搭子只能帮你记训练记录，看不到你的身体、健康数据；代记由服务端校验授权，随时可以撤销。想让对方帮你记：生成邀请码发给他，他在自己的账户页输入确认。</p>
+            <p className="ep-note">搭子只能帮你记训练记录，看不到你的身体和健康数据；对方记的每一条都要先经过你的授权，随时可以撤销。想让对方帮你记：生成邀请码发给他，他在自己的账户页输入确认。</p>
             {partners.length === 0 && <p className="ep-note">还没有搭子。生成邀请码发给对方，或输入对方给你的邀请码。</p>}
             <ul className="ep-list-reset">
               {partners.map(p => (

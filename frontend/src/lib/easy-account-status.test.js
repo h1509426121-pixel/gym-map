@@ -18,16 +18,16 @@ describe('旧记录状态', () => {
     expect(historyStatus(signedIn({ phase: 'idle' })).title).toMatch(/正在读取/)
   })
 
-  it('读取失败：如实说没读到，给重新读取与导入旧版数据', () => {
+  it('读取失败：如实说没读到，给重新读取与导入早先版本的数据', () => {
     const s = historyStatus(signedIn({ phase: 'failed', reason: 'import-failed', error: '网络连接失败' }))
     expect(s.tone).toBe('warn')
-    expect(s.title).toBe('旧记录没有读到')
+    expect(s.title).toBe('更早的记录这次没有读到')
     expect(s.detail).toContain('网络连接失败')
     expect(s.read).toBe(true)
     expect(s.importOld).toBe(true)
   })
 
-  it('账户里没有训练档案：是「没有记录」，不是失败', () => {
+  it('账户里没有训练记录：是「没有记录」，不是失败', () => {
     const s = historyStatus(signedIn({ phase: 'failed', reason: 'no-profile' }))
     expect(s.tone).toBeNull()
     expect(s.title).toBe('这个账户里没有训练记录')
@@ -35,19 +35,19 @@ describe('旧记录状态', () => {
     expect(s.importOld).toBe(true)
   })
 
-  it('多个档案认不出是哪一个：算没读到', () => {
+  it('不止一份记录认不出是哪一份：算没读到', () => {
     const s = historyStatus(signedIn({ phase: 'failed', reason: 'ambiguous-profile' }))
     expect(s.tone).toBe('warn')
-    expect(s.title).toBe('旧记录没有读到')
+    expect(s.title).toBe('更早的记录这次没有读到')
   })
 
-  it('读到了但一条也没并进来：不写成「已读到」', () => {
+  it('读到了但一条也没放进来：不写成「已读到」', () => {
     const s = historyStatus(signedIn({ phase: 'ok', counts: { sets: 12 }, added: { workoutIds: [] } }))
     expect(s.tone).toBe('warn')
-    expect(s.title).toContain('没能并入')
+    expect(s.title).toContain('没能放进这台设备')
   })
 
-  it('读到并并入：说清并入了几次', () => {
+  it('读到并放进来了：说清放进来几次', () => {
     const s = historyStatus(signedIn({ phase: 'ok', counts: { sets: 12 }, added: { workoutIds: ['w1', 'w2'] } }))
     expect(s.tone).toBeNull()
     expect(s.title).toBe('已读到 12 组训练记录')
@@ -56,7 +56,7 @@ describe('旧记录状态', () => {
 
   it('这台设备以前读过：不再说「正在读取」', () => {
     const s = historyStatus(signedIn({ phase: 'ok', restored: true }), { workouts: 3 })
-    expect(s.title).toBe('账户历史已在这台设备上')
+    expect(s.title).toBe('账户里的训练记录已经在这台设备上')
     expect(s.detail).toContain('3 次')
   })
 })

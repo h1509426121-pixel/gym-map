@@ -37,8 +37,8 @@ const contentOf = S => {
 
 /** 同步状态 → 一句给用户看的话（数据页与账户页共用，不各写一份）。 */
 export function syncStatusText(sync, docSync) {
-  if (docSync === 'unavailable') return { text: '服务器尚未部署云同步：新数据先保存在这台设备', tone: 'warn' }
-  if (!sync) return { text: '还没有检测云同步', tone: null }
+  if (docSync === 'unavailable') return { text: '云同步还没有开通：新数据先保存在这台设备', tone: 'warn' }
+  if (!sync) return { text: '还没有检查过云同步', tone: null }
   switch (sync.status) {
     case 'syncing': return { text: '正在与云端同步…', tone: null }
     case 'pending': return { text: '有改动等待同步', tone: null }

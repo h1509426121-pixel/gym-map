@@ -36,8 +36,8 @@ export default function Recovery() {
         <EasySettingsLink />
       </header>
 
-      <p className="ep-status">{!known && legacyLoading ? '正在读取旧训练记录…' : !known && legacyError ? '暂时读不到旧训练记录' : status}</p>
-      {legacyError && <button type="button" className="ep-link" onClick={retryLegacy}>重新读取旧记录</button>}
+      <p className="ep-status">{!known && legacyLoading ? '正在读取更早的训练记录…' : !known && legacyError ? '暂时读不到更早的训练记录' : status}</p>
+      {legacyError && <button type="button" className="ep-link" onClick={retryLegacy}>重新读取</button>}
 
       <section className="ep-card ep-recovery-map" aria-label="人体肌群恢复图">
         <div className="ep-recovery-figure">

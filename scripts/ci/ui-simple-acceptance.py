@@ -137,7 +137,7 @@ def main():
                         page.wait_for_url("**/#/data")
                     else:
                         body = page.locator(".ep-data").inner_text()
-                        assert "还没有记录" in body, f"没有数据时数据页不是空状态：{body[:120]}"
+                        assert "还没有训练、体重或睡眠记录" in body, f"没有数据时数据页不是空状态：{body[:120]}"
                     check(f"{width}：数据页首屏与训练分析页可进出", lambda: None)
 
                     # ---- 设置：五组 + 二级页可返回 ----

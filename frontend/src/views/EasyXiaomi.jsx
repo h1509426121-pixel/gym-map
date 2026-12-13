@@ -65,7 +65,7 @@ export default function EasyXiaomi() {
       if (owner !== account.status().owner) return
       setResult({ ok: true, text: r.binding === 'bound'
         ? '已读取近 90 天。' + describe(r.out)
-        : '这个账户还没有绑定设备数据。请联系管理员确认授权。' })
+        : '这个账户还没有绑定设备数据。' })
     } catch (e) {
       const offline = !navigator.onLine && owner === account.status().owner
       if (offline) setRetry(owner)
@@ -112,8 +112,8 @@ export default function EasyXiaomi() {
 
   const bound = lastHealth?.binding === 'bound'
   // 授权状态、上次更新、数据来源、失败原因：四件事各占一行，设备不可用时也看得明白。
-  const authLabel = !signedIn ? '没有登录账户' : !lastHealth ? '还没有检查' : bound ? '已授权' : '未授权'
-  const lastUpdate = sum.lastSyncAt ? when(sum.lastSyncAt) : lastHealth?.at ? `${when(lastHealth.at)}（只检查了授权）` : '还没有读到数据'
+  const authLabel = !signedIn ? '没有登录账户' : !lastHealth ? '还没有检查过' : bound ? '已授权' : '未授权'
+  const lastUpdate = sum.lastSyncAt ? when(sum.lastSyncAt) : lastHealth?.at ? `${when(lastHealth.at)}（只确认了授权）` : '还没有读到数据'
   const sources = [...new Set(sum.readings.map(r => SOURCE_LABEL[r.source] || r.source).filter(Boolean))]
   const summary = sum.readings.length
     ? `${sum.devices.length} 台设备 · ${sum.readings.length} 天读数`
