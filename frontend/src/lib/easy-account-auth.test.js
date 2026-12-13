@@ -96,6 +96,21 @@ describe('登录、注册与会话', () => {
     await expect(client.rpc('easy_v2_pull', {})).rejects.toMatchObject({ code: 'OWNER_MISMATCH' })
   })
 
+  it('搭子代记投递：返回的 owner 是记录的主人（不是调用者），照常接受', async () => {
+    const table = { ...base, 'POST /rest/v1/rpc/easy_v2_partner_record_push': { owner_id: 'user-2', accepted: ['pr-1'], rejected: [] } }
+    const client = createAccountClient({ url: 'https://example.supabase.co', key: 'k', fetch: routes(table), storage: memoryStorage() })
+    await client.login('13800138000', 'secret123')
+    const out = await client.rpc('easy_v2_partner_record_push', { p_owner: 'user-2', p_records: [{ id: 'pr-1', payload: { kind: 'set' } }] })
+    expect(out.accepted).toEqual(['pr-1'])
+  })
+
+  it('搭子代记投递：返回的 owner 不是请求里的那个主人时拒绝', async () => {
+    const table = { ...base, 'POST /rest/v1/rpc/easy_v2_partner_record_push': { owner_id: 'user-3', accepted: [], rejected: [] } }
+    const client = createAccountClient({ url: 'https://example.supabase.co', key: 'k', fetch: routes(table), storage: memoryStorage() })
+    await client.login('13800138000', 'secret123')
+    await expect(client.rpc('easy_v2_partner_record_push', { p_owner: 'user-2', p_records: [] })).rejects.toMatchObject({ code: 'OWNER_MISMATCH' })
+  })
+
   it('没部署的 RPC 如实报告 RPC_UNAVAILABLE', async () => {
     const client = createAccountClient({ url: 'https://example.supabase.co', key: 'k', fetch: routes(base), storage: memoryStorage() })
     await client.login('13800138000', 'secret123')

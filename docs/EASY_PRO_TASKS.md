@@ -59,9 +59,9 @@
 | 回收站（恢复生成新 ID、永久删除需确认、不自动过期） | 实际可用 | `lib/easy-recover.js`、`views/EasyRecover.jsx` |
 | 冲突处理：能无损合并的自动处理，否则保留双方版本 | 实际可用 | `lib/sync-merge.js` + `S.conflicts`；训练、计划、自定义动作、场馆档案、场馆卡、每天的体测与每个场馆的地图，被换下来的那个版本都留在冲突版本里（第二十七刀） |
 | 备份与恢复（整份导出 / 导入、校验） | 实际可用 | 上游备份能力 + `lib/easy-migrate-import.js`（旧版备份叠加导入、可撤销） |
-| 新数据的跨设备云同步 | **待部署**（客户端闭环已完成） | `lib/easy-account-sync.js`：改动去抖自动同步、离线挂起与联网补推、冲突拉回合并后重推（最多三次并退避）、只接收时不推、进行中的训练不上传、会话失效时尝试恢复（恢复不了就把账户副本存好回到本机模式）、启动恢复遇网络失败自动重试；`lib/easy-account-doc.js`：文档压缩上传、探测不到服务端就如实说未部署。退出 / 换身份前必须存下账户副本，存不下就拒绝。服务端契约 `scripts/sql/easy_v2_doc_sync.sql` **未执行**，需所有者评审 + 备份 + 演练 + 回滚 |
+| 新数据的跨设备云同步 | **待部署**（客户端闭环已完成；隔离演练已通过） | `lib/easy-account-sync.js`：改动去抖自动同步、离线挂起与联网补推、冲突拉回合并后重推（最多三次并退避）、只接收时不推、进行中的训练不上传、会话失效时尝试恢复（恢复不了就把账户副本存好回到本机模式）、启动恢复遇网络失败自动重试；`lib/easy-account-doc.js`：文档压缩上传、探测不到服务端就如实说未部署。退出 / 换身份前必须存下账户副本，存不下就拒绝。服务端契约 `scripts/sql/easy_v2_doc_sync.sql` **未执行**，需所有者评审 + 备份 + 执行。隔离演练 `node scripts/rehearse-staged-sql.mjs`（真实 PostgreSQL，不连生产）59 项全过：权限、归属、修订与冲突、并发、回滚、旧客户端路径不受影响，并用真实客户端模块走通压缩文档的推送 / 拉回 / 冲突（第二十九刀） |
 | 小米手环 11 / 米家 S800 通过统一账户读取真实数据 | **待部署 + 待真机** | 客户端已接 `easy_v2_health_read`（`lib/easy-account-health.js`）；账户与健康数据集的绑定（`easy_private.health_device_access`）需所有者在服务端登记 |
-| 训练搭子（轻量化双人协同、代记） | 代码存在（单测通过；服务端 **待部署**） | 关系复用已部署接口（`lib/easy-partner.js`）；代记记录 `lib/easy-partner-records.js`（创建时定归属、只带训练数据、幂等、离线待发箱、主人按游标拉回并入自己的历史）；双人训练会话 `lib/easy-duo.js` + `store/useDuo.js`；训练页上的双人条 `components/EasyDuoBar.jsx`（不新增一级页面、不加底部导航）；账户页的搭子卡片。服务端投递契约 `scripts/sql/easy_v2_partner_records.sql` **未执行**（授权校验、不合规单条拒绝、幂等、游标拉回）。19 个用例覆盖归属、授权、撤销、幂等、离线、去重、伪造记录。**未做**：真实页面验收（本环境无 Chromium）、我的组记完后的轮换钩子、i18n |
+| 训练搭子（轻量化双人协同、代记） | 代码存在（单测通过；服务端 **待部署**） | 关系复用已部署接口（`lib/easy-partner.js`）；代记记录 `lib/easy-partner-records.js`（创建时定归属、只带训练数据、幂等、离线待发箱、主人按游标拉回并入自己的历史）；双人训练会话 `lib/easy-duo.js` + `store/useDuo.js`；训练页上的双人条 `components/EasyDuoBar.jsx`（不新增一级页面、不加底部导航）；账户页的搭子卡片。服务端投递契约 `scripts/sql/easy_v2_partner_records.sql` **未执行**（授权校验、不合规单条拒绝、幂等、游标拉回）。19 个用例覆盖归属、授权、撤销、幂等、离线、去重、伪造记录。**第二十九刀**：契约原来假设的授权表结构（`owner_id / partner_id / allow`）与已部署的 `partner_grants(subject_id, recorder_id)` + `can_record` 不符，已按已部署结构改写并通过隔离演练；客户端请求封装把「结果里的 owner_id 必须是调用者本人」套在了代记投递上（返回的是主人），每一次投递都会被判成串号，已改为按请求里的主人核对。**未做**：真实页面验收、我的组记完后的轮换钩子、i18n |
 
 ## 4. 迁移与验证
 
@@ -105,13 +105,14 @@
 
 ## 7. 未解决与必须由所有者处理
 
-1. **部署文档同步契约**（`scripts/sql/easy_v2_doc_sync.sql`）：评审 → 独立备份 → 演练库演练 → 冲突测试 → 回滚演练 → 执行。未部署前，新数据只保存在本机。
+1. **部署文档同步契约**（`scripts/sql/easy_v2_doc_sync.sql`）：演练库演练、冲突测试、回滚演练已完成（`node scripts/rehearse-staged-sql.mjs`，第二十九刀）；剩下评审 → 独立备份 → 执行。未部署前，新数据只保存在本机。执行后先推一份接近上限的文档，确认网关不会在 8MB 之前拒绝；回滚会丢掉部署后写入的文档（旧客户端的 `account_items` 不受影响）。
 2. **登记账户与健康数据集的绑定**（`easy_private.health_device_access`），否则账户读不到任何设备数据。
 3. **旧共享房间与旧接口的收紧**（`gym_pull` / `gym_push` / `health_read` 的匿名授权、旧共享口令退役）：属生产库变更，需授权与回滚方案。
 4. **OPPO 真机验证**旧 APK 覆盖升级（同 origin + 清 SW + 同签名）。
 5. **动作图片 / 动画授权**：统一底座不携带；若产品必须有，需另行采购。
 6. **AGPL 义务落地**：已落地（第二十一刀）——关于页写明 AGPL-3.0-or-later 与声明原文，并给出本次构建的许可、源码与第三方声明入口。正式发布时仍需确认：发布构建的提交已推送、仓库公开可访问、发布产物与该提交一致。
 7. **决定旧底座上未合并 PR 的去留**（见 §8）与历史分支清理。
+8. **部署搭子代记契约**（`scripts/sql/easy_v2_partner_records.sql`）：已按已部署的授权结构改写并通过隔离演练；执行前同样需要评审与备份。回滚会丢掉主人还没拉走的代记记录。
 
 ## 8. 分支与 PR 处置
 
@@ -128,4 +129,5 @@
 - `fix/audit-main-20261213`：只有一个版本号提交（3.16.1），已被 3.16.6 取代，失去价值。
 - `trae/agent-7bn24l`：一份针对 **3.8.8** 的产品评审文档与截图，加两个测试 `tests/account-v2.test.mjs` / `tests/account-sync-v2.test.mjs`——它们依赖的 `staging/account-v2.mjs`、`staging/account-sync-v2.mjs` 在 `main` 已不存在，测试无法运行，失去价值。
 - `docs/status-3.16.3-20261213`：`main` 的状态文档已登记「内容已被 #195 覆盖且更少，不再提 PR」。
+- `trae/agent-xm0OJ8`（24 个提交未合入 `main`，无 PR）：另一条线的工作区分支，今天仍在更新（只改 `.wt-u2` 标记）。内容是 12-08 的账户隔离 staging 基础（`staging/`、`supabase/staging/`、`tests/account-v2.test.mjs`、`tests/account-sync-v2.test.mjs`、一个 CI 工作流）。已部署的账户基础记录在 `main` 的 `tests/isolated/sql/account-foundation.sql`；这条分支里是否还有需要回收的内容**未逐行核对**，它不是本线的工作树，本轮不动。
 - 第四代分支（`dev/gen4-*`）已合入 `rebuild/opengym-base`，不进入 `main`。
