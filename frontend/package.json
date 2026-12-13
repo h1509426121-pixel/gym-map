@@ -1,7 +1,7 @@
 {
   "name": "opengym-frontend",
   "private": true,
-  "version": "3.16.19",
+  "version": "3.16.20",
   "type": "module",
   "scripts": {
     "dev": "vite",
