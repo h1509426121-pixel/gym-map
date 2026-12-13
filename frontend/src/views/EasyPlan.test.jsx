@@ -4,7 +4,7 @@
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import EasyPlan from './EasyPlan.jsx'
+import EasyTrainingPage from './EasyTrainingPage.jsx'
 import { menuSheet } from '../sheets.jsx'
 import { useUI } from '../store/useUI.js'
 import { addExerciseToDate } from '../lib/easy-plan-date.js'
@@ -40,7 +40,7 @@ const state = over => ({
 })
 
 let host, root
-const mount = () => act(() => root.render(<EasyPlan />))
+const mount = () => act(() => root.render(<EasyTrainingPage station="week" />))
 const click = el => act(() => el.click())
 const row = d => host.querySelector(`.ep-week-days [data-day="${d}"]`)
 const rows = () => [...host.querySelectorAll('.ep-week-days [data-day]')]

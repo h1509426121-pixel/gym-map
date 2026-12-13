@@ -7,15 +7,13 @@ import { useStore, restartedState } from './store/useStore.js'
 import { startMediaSync } from './lib/media-sync.js'
 import { startNativeKeyboard } from './lib/native-keyboard.js'
 import { registerDailyFormSource } from './lib/daily-form.js'
-// The Coach's and the admin dashboard's styles stay in the main stylesheet, in the place they
-// always had (before index.css), although their screens are now loaded on demand (App.jsx).
-import './admin.css'
-import './coach.css'
+// The Coach's and the admin dashboard's stylesheets are not imported: Easy Pro serves neither
+// screen (lib/easy-policy.js), and nothing else is styled by them.
 import './index.css'
 // Easy Pro's own design system sits last so its tokens win over the upstream stylesheet.
 import './easy.css'
 import { handOverFromLaunchScreen } from './lib/boot.js'
-import { applyEasyLanguageDefault, EASY_EXERCISE_MEDIA, EASY_LANG } from './lib/easy-defaults.js'
+import { applyEasyLanguageDefault, EASY_LANG } from './lib/easy-defaults.js'
 import { setLang } from './lib/i18n.js'
 import { applyEasyPolicy } from './lib/easy-policy.js'
 import { guardFocusZoom } from './lib/viewport-zoom.js'
@@ -24,6 +22,7 @@ import { startNetLog } from './lib/net-log.js'
 import { applyDisplay } from './lib/display-prefs.js'
 import { getEasyAccount } from './lib/easy-account-singleton.js'
 import { resumeLocalProfileSwitch } from './lib/easy-local-profiles.js'
+import { useDuo } from './store/useDuo.js'
 
 // App.jsx restores per-route scroll itself; the browser's own attempt races it.
 // A script that dies before the app draws would otherwise leave the phone's launch screen up.
@@ -70,7 +69,7 @@ Promise.all([langReady, capsReady]).then(render)
 getEasyAccount().restore().then(acc => {
   if (!acc) return
   // 登录着：把别人给自己代记的训练记录拉回来并入自己的历史（按游标，重复拉到不会多）。
-  import('./store/useDuo.js').then(m => m.useDuo.getState().pullInbox()).catch(() => {})
+  useDuo.getState().pullInbox().catch(() => {})
   // 这台设备还没成功读过这个账户的历史（上次登录时读取失败、或换过设备）：读一次。
   // 等 store 读完本机副本再读，免得刚并进来的记录被启动流程盖掉。界面显示「正在读取」。
   const account = getEasyAccount()
@@ -82,10 +81,10 @@ getEasyAccount().restore().then(acc => {
 }).catch(() => {})
 
 // 上次退出时留下的双人训练：现在没有进行中的训练就直接结束，并把待发箱里的代记记录投出去。
-import('./store/useDuo.js').then(m => {
-  const duo = m.useDuo.getState()
+{
+  const duo = useDuo.getState()
   if (duo.session?.on && !useStore.getState().S?.active) duo.end().catch(() => {})
-}).catch(() => {})
+}
 
 // The photos and videos of custom exercises, in every build (the phone and the demo included):
 // uploads of what the server lacks, the local clean-up, and the plan's files kept offline.
@@ -106,10 +105,17 @@ if (!MOBILE && 'serviceWorker' in navigator && location.protocol === 'https:') {
   let controller = worker.controller
   let updatePending = false
   let reloading = false
+  // Someone in the middle of doing something is not interrupted: the new build waits until the
+  // last tap, key or field entry is a few seconds old.
+  let lastTouch = Date.now()
+  const noteTouch = () => { lastTouch = Date.now() }
+  window.addEventListener('pointerdown', noteTouch, { capture: true, passive: true })
+  window.addEventListener('keydown', noteTouch, { capture: true, passive: true })
   const applyUpdate = () => {
     if (!updatePending || reloading || document.visibilityState !== 'visible') return
     // Apply on an idle primary page. Leave editors, sign-in forms and active sessions alone.
-    if (!/^#\/(?:recovery|training|data)\/?$/.test(location.hash)) return
+    if (!/^#\/(?:recovery|training|plan|data)\/?$/.test(location.hash)) return
+    if (Date.now() - lastTouch < 3000) return
     const { ready, S } = useStore.getState()
     if (!ready || S?.active || document.querySelector('[role="dialog"]') ||
         document.activeElement?.matches('input, textarea, select, [contenteditable]')) return
@@ -134,7 +140,6 @@ if (!MOBILE && 'serviceWorker' in navigator && location.protocol === 'https:') {
     check()
   }).catch(() => {})
   // The plan's exercise media, kept by the worker for a workout opened without a network (#281).
-  // It only fetches ahead while the page runs as the installed app; a tab keeps what it has shown.
-  // Easy Pro ships no exercise media, so there is nothing to fetch ahead.
-  if (EASY_EXERCISE_MEDIA) import('./lib/media-prefetch.js').then(m => m.startMediaPrefetch(useStore)).catch(() => {})
+  // Easy Pro ships no exercise media, so there is nothing to fetch ahead and the module that did
+  // it is not imported.
 }

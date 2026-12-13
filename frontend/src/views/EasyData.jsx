@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useShallow } from 'zustand/react/shallow'
 import { useStore } from '../store/useStore.js'
 import { todayISO } from '../lib/format.js'
 import { cnDateWeek } from '../lib/easy-date.js'
@@ -29,7 +30,12 @@ import Icon from '../components/Icon.jsx'
 
 export default function EasyData() {
   const nav = useNavigate()
-  const S = useStore(s => s.S)
+  // 只订阅这一页真正读的那几项（训练记录、其它运动、体重、身体数据、单位）：记一组训练不会让
+  // 数据页把全部记录重新统计一遍。三个一级页面是并排挂着的，隐藏着的页面不应该为别人的改动买单。
+  const S = useStore(useShallow(s => ({
+    workouts: s.S.workouts, activities: s.S.activities, bodyweight: s.S.bodyweight,
+    measurements: s.S.measurements, unit: s.S.unit,
+  })))
   const today = todayISO()
   const { account, owner } = useEasyAccountStatus()
   const legacy = useEasyLegacySets()

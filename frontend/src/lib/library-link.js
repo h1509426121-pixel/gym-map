@@ -11,7 +11,11 @@
 // are never claimed by the iPhone, and on Android they can still arrive (an intent filter has no
 // "except"): those go back to the browser as .../index.html, which no filter claims, so the
 // phone cannot bounce the link straight back into the app.
-import { DEFAULT_INDEX_URL } from '../../../api/coach/core/routine-library.js'
+//
+// The default index address is written out here rather than imported from api/coach/core/
+// routine-library.js: that module carries the whole built-in routine index (about 500 kB) and
+// importing one constant from it put all of it into the code every start parses.
+const DEFAULT_INDEX_URL = 'https://opengym.ch/routines/index.json'
 import { parsePlan } from './plan-share.js'
 import { cleanFrom } from './routine-link.js'
 

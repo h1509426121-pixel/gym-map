@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom'
+import { useShallow } from 'zustand/react/shallow'
 import { useStore } from '../store/useStore.js'
 import { todayISO } from '../lib/format.js'
 import { cnDateWeek } from '../lib/easy-date.js'
@@ -23,7 +24,13 @@ const LEGEND = [EASY_STATES.REST, EASY_STATES.RECOVERING, EASY_STATES.READY, EAS
 
 export default function Recovery() {
   const nav = useNavigate()
-  const S = useStore(s => s.S)
+  // 只订阅这一页真正读的那几项（readRecovery 读的就是这些）：记一组、开关一个设置、改账户状态
+  // 都不会让恢复页重算一遍全部训练记录的疲劳模型。三个一级页面是并排挂着的，隐藏着的页面
+  // 不应该为别人的改动买单。
+  const S = useStore(useShallow(s => ({
+    body: s.S.body, workouts: s.S.workouts, unit: s.S.unit, bodyweight: s.S.bodyweight,
+    activities: s.S.activities, activityRecovery: s.S.activityRecovery, recoveryFeedback: s.S.recoveryFeedback,
+  })))
   const today = todayISO()
   const body = S.body === 'female' ? 'female' : 'male'
   const { states, rows, rest, recovering, known, legacyLoading, legacyError, retryLegacy } = useEasyRecovery(S)

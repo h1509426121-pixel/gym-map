@@ -1,4 +1,5 @@
-import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { DEMO } from './lib/demo.js'
 import { useDailyWebdav } from './lib/use-daily-webdav.js'
 import { offlineBuild } from './lib/build-caps.js'
@@ -10,7 +11,6 @@ import { bindUI } from './components/ui.jsx'
 import { setWeightDecimals, isoOf } from './lib/format.js'
 import { withWatchForm } from './lib/daily-form.js'
 import { accentValue, applyAccent } from './lib/accent.js'
-import { seasonAccent } from './lib/seasonal.js'
 import { useLang, t } from './lib/i18n.js'
 import { EASY_LANG } from './lib/easy-defaults.js'
 import { setPlayOnSilent, setVibrate, setAlarmBuzzer, setNativeBuzzer } from './lib/sound.js'
@@ -34,7 +34,6 @@ import { startWatchSync, bindWatchAppActions, patchSetIn, watchStatus, watchClai
 import { buildSessionEntry } from './lib/session-start.js'
 import { EXIDX } from './lib/exercises.js'
 import { readWatchPrefs, readWatchStatus } from './lib/watch-settings.js'
-import { startWatchRelay } from './lib/watch-relay.js'
 import { startPhoneWorkout, setSessionDeadline } from './lib/phone-workout.js'
 import { stampWorkout } from './lib/sync-merge.js'
 import { logWeighIn } from './lib/bodyweight.js'
@@ -50,68 +49,63 @@ import { useWakeLock, wantsWakeLock } from './lib/wakelock.js'
 import { useQuiet } from './lib/wakelock-quiet.js'
 import { installViewportGuard } from './lib/viewport-guard.js'
 import { installChipDrag } from './lib/hchips.js'
-import { syncPushSubscription } from './lib/push.js'
 import { MOBILE, nativePlatform } from './lib/mobile.js'
 import { isOn } from './lib/modules.js'
-import { easyRouteOff } from './lib/easy-policy.js'
-import { useTour } from './lib/tour.js'
 import { exitWorkoutEdit, startFlow, beginWorkout, bwSheet, finishWorkoutNow, confirmSheet } from './sheets.jsx'
 import { BrandMark } from './components/BrandLogo.jsx'
-import TabBar from './components/TabBar.jsx'
 import EasyTabBar from './components/EasyTabBar.jsx'
 import EasyDuoBar from './components/EasyDuoBar.jsx'
 import { useDuo } from './store/useDuo.js'
-import { startOrPreview, startPickerSheet } from './components/StartSheets.jsx'
 import ScrollTopButton from './components/ScrollTopButton.jsx'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
 import Modals from './components/Modals.jsx'
 import Toast from './components/Toast.jsx'
-import SyncBanner from './components/SyncBanner.jsx'
 import RestTimer from './components/RestTimer.jsx'
 import TimerFlash from './components/TimerFlash.jsx'
-import { SeasonalLayer } from './components/Seasonal.jsx'
-import { WrappedLayer } from './components/WrappedEntry.jsx'
-import { openDeviceLinkRedeem } from './components/Passkeys.jsx'
 import { useAnimPacksBoot, useAnimOffer } from './components/Animations.jsx'
 import { useNfcTagLinks } from './components/Nfc.jsx'
 import { useRoutineLinks } from './components/RoutineShare.jsx'
-import { upstreamServerEnabled } from './lib/api.js'
-import MobileOnboarding from './views/MobileOnboarding.jsx'
 import PermissionSteps from './views/PermissionSteps.jsx'
 import { tintCss } from './lib/streak-icons.js'
 import Workout from './views/Workout.jsx'
+// Easy Pro 的三个一级页面与第一次打开就要看到的入口页：直接在主包里，不按需加载。
+// 实测（4× CPU 降速、390×844）：按需加载时每次第一次进入都要等自己的模块，这段时间整屏是空的
+// （约 300 ms、18 帧）；这四个页面的模块加起来只有约 40 kB，直接加载换来的是第一次进入和第二次
+// 进入一样快。常用的二级页（历史、身体数据、训练分析、器械地图）同理，一共约 60 kB。
+import Recovery from './views/Recovery.jsx'
+import EasyTrainingPage from './views/EasyTrainingPage.jsx'
+import EasyData from './views/EasyData.jsx'
+import EasyEntry from './views/EasyEntry.jsx'
+import EasyHistory from './views/EasyHistory.jsx'
+import EasyDataBody from './views/EasyDataBody.jsx'
+import EasyAnalysis from './views/EasyAnalysis.jsx'
+import EasyGymMap from './views/EasyGymMap.jsx'
+import { isStationPath } from './lib/easy-nav.js'
 
-// Screens most sessions never open (the Coach, the admin dashboard, photos, measurements, the
-// balance check) are their own chunks rather than part of the code every start parses: ~200 KB
-// of the main bundle. They are fetched once the app is idle after the start (the service worker
-// and the phone build hold them locally anyway), so by the time one is opened it renders at once,
-// in the same frame, as before; only a tap within the first moments can see one empty frame.
-const views = []
+// Screens most sessions never open (the Coach, the admin dashboard, photos, the balance check) are
+// their own chunks rather than part of the code every start parses. The service worker keeps every
+// chunk after the first start, so by the time one is opened it is already there.
+//
+// The page area has ONE Suspense boundary around it (Shell), and the page is rendered from a
+// deferred copy of the location. A page whose module is still on its way therefore suspends inside
+// a boundary that is already showing a page: React keeps that page on screen until the module
+// arrives, instead of replacing it with a fallback — no blank screen on the way to a second-level
+// page. (A Suspense boundary of its own around each view did replace the page with
+// `fallback={null}`: a new boundary has nothing revealed to keep.)
 function lazyView(load) {
-  const fetchIt = () => load()
-  const Lazy = lazy(fetchIt)
-  views.push(fetchIt)
-  // Always the same element type (`Lazy` inside one Suspense boundary): a view that rendered through
-  // `<Suspense><Lazy/></Suspense>` and then switched to a directly-held component was a different
-  // type, so the page unmounted and remounted the moment its module finished loading — taking the
-  // page's own state (an opened exercise, a half-typed field) with it.
-  return function LazyView(props) {
-    return <Suspense fallback={null}><Lazy {...props} /></Suspense>
-  }
+  // One element type for good: a view that rendered through `<Suspense><Lazy/></Suspense>` and then
+  // switched to a directly-held component was a different type, so the page unmounted and remounted
+  // the moment its module finished loading — taking the page's own state (an opened exercise, a
+  // half-typed field) with it.
+  return lazy(load)
 }
-const Admin = lazyView(() => import('./views/Admin.jsx'))
-const CoachChat = lazyView(() => import('./views/CoachChat.jsx'))
-const Connect = lazyView(() => import('./views/Connect.jsx'))
-const Measurements = lazyView(() => import('./views/Measurements.jsx'))
-const CoachIntake = lazyView(() => import('./views/CoachIntake.jsx'))
-const CoachSetup = lazyView(() => import('./views/CoachSetup.jsx'))
-const Assistants = lazyView(() => import('./views/Assistants.jsx'))
+// Easy Pro's own second-level pages that open on demand (the ones a session is likely to open are
+// kept by the service worker after the first start; see lazyView).
 const StructuralBalance = lazyView(() => import('./views/StructuralBalance.jsx'))
+const Measurements = lazyView(() => import('./views/Measurements.jsx'))
 const Tools = lazyView(() => import('./views/Tools.jsx'))
 const Journal = lazyView(() => import('./views/Journal.jsx'))
 const ProgressPhotos = lazyView(() => import('./views/ProgressPhotos.jsx'))
-// The trainer dashboard (docs/TRAINERS.md): only for sessions that train someone or lead a gym.
-const Trainer = lazyView(() => import('./views/Trainer.jsx'))
 // The tabs and screens past Home (Stats, History, the Library, Settings, ...) as well: a start
 // only needs Home, and these are fetched right behind it the same way.
 const CheckIn = lazyView(() => import('./views/CheckIn.jsx'))
@@ -121,34 +115,17 @@ const Plan = lazyView(() => import('./views/Plan.jsx'))
 const Programmes = lazyView(() => import('./views/Programmes.jsx'))
 const ProgrammeEdit = lazyView(() => import('./views/Programmes.jsx').then(m => ({ default: m.ProgrammeEdit })))
 const Stats = lazyView(() => import('./views/Stats.jsx'))
-const History = lazyView(() => import('./views/EasyHistory.jsx'))
 const Library = lazyView(() => import('./views/Library.jsx'))
 const Muscles = lazyView(() => import('./views/Muscles.jsx'))
-// The community library of the server (views/Community.jsx): only with LIBRARY=on and the module on.
-const Community = lazyView(() => import('./views/Community.jsx'))
 const SettingsRoute = lazyView(() => import('./views/Settings.jsx').then(m => ({ default: m.SettingsRoute })))
-// Easy Pro's first primary destination (恢复 → 训练 → 数据).
-const Recovery = lazyView(() => import('./views/Recovery.jsx'))
 // 恢复首页的三个二级页：全部肌群、肌群详情、关于恢复估算。
 const EasyRecoveryMuscles = lazyView(() => import('./views/EasyRecoveryMuscles.jsx'))
 const EasyRecoveryMuscle = lazyView(() => import('./views/EasyRecoveryMuscle.jsx'))
 const EasyRecoveryAbout = lazyView(() => import('./views/EasyRecoveryAbout.jsx'))
-// The other two primary destinations: 训练 (today / start / plan & library) and 数据 (overview /
-// progress / body / history). Everything else they link to stays a second-level page.
-const EasyTraining = lazyView(() => import('./views/EasyTraining.jsx'))
-// 周计划站点（/plan）：和训练首页同一套 .ep-page 骨架的 Easy Pro 页面，按天设置计划。
-const EasyPlan = lazyView(() => import('./views/EasyPlan.jsx'))
-const EasyData = lazyView(() => import('./views/EasyData.jsx'))
-// 数据首页的二级页：训练分析（训练量、进步、周报、日历、力量趋势、个人最佳、肌群分布）。
-const EasyAnalysis = lazyView(() => import('./views/EasyAnalysis.jsx'))
-// 数据首页的二级页：身体数据详情（体重趋势、睡眠、心率与设备记录入口）。
-const EasyDataBody = lazyView(() => import('./views/EasyDataBody.jsx'))
 // 设置首页的三个二级页：训练偏好、数据与同步、备份与恢复。
 const EasyTrainingPrefs = lazyView(() => import('./views/EasyTrainingPrefs.jsx'))
 const EasySync = lazyView(() => import('./views/EasySync.jsx'))
 const EasyBackup = lazyView(() => import('./views/EasyBackup.jsx'))
-// The venue map: a second-level page under 训练 (器械地图), fetched when it is opened.
-const EasyGymMap = lazyView(() => import('./views/EasyGymMap.jsx'))
 // 小米健康：数据下的二级页（手环 / 体脂秤的读数与来源），同样是打开时才取。
 const EasyXiaomi = lazyView(() => import('./views/EasyXiaomi.jsx'))
 // 健康记录：数据下的二级页（饮水 / 睡眠 / 营养四项 / 步数与身体目标）。
@@ -157,21 +134,42 @@ const EasyHealth = lazyView(() => import('./views/EasyHealth.jsx'))
 const EasyMigrate = lazyView(() => import('./views/EasyMigrate.jsx'))
 // 回收站与冲突版本：数据下的二级页，被删掉或合并不下的记录在这里恢复。
 const EasyRecover = lazyView(() => import('./views/EasyRecover.jsx'))
-// Easy Pro 的入口：统一账户（数字账号 + 密码）或本机模式。上游登录页不是本产品的一部分。
-const EasyEntry = lazyView(() => import('./views/EasyEntry.jsx'))
 const EasyAccount = lazyView(() => import('./views/EasyAccount.jsx'))
 // 本机档案：训练下的二级页（同一台设备上多个人轮流记录），打开时才取。
 const EasyProfiles = lazyView(() => import('./views/EasyProfiles.jsx'))
-// The app tour's overlay (components/Tour.jsx): fetched when it opens, never before.
-const loadTour = () => import('./components/Tour.jsx')
-const Tour = lazy(loadTour)
-let viewsPrefetched = false
-const prefetchViews = () => {
-  if (viewsPrefetched) return
-  viewsPrefetched = true
-  const run = () => { for (const f of views) f().catch(() => {}) }
-  if (typeof globalThis.requestIdleCallback === 'function') globalThis.requestIdleCallback(run, { timeout: 4000 })
-  else setTimeout(run, 1500)
+// 手机首次启动的引导卡（views/MobileOnboarding.jsx）：只在手机构建的第一次启动出现，网页永远不会打开它。
+const MobileOnboarding = lazyView(() => import('./views/MobileOnboarding.jsx'))
+
+// The first-level pages are three stations of one page container: 恢复 / 训练（今日与周计划两个站点）/ 数据.
+// A station mounts the first time it is opened and stays mounted after that — switching between
+// them only shows and hides, so nothing is unmounted and mounted again, and what was open or typed
+// on one is still there when you come back.
+const STATIONS = [
+  { key: 'recovery', render: () => <Recovery /> },
+  { key: 'training', render: pathname => <EasyTrainingPage station={pathname === '/plan' ? 'week' : 'today'} /> },
+  { key: 'data', render: () => <EasyData /> },
+]
+const stationOf = pathname => (pathname === '/recovery' ? STATIONS[0] : pathname === '/data' ? STATIONS[2] : pathname === '/training' || pathname === '/plan' ? STATIONS[1] : null)
+/** The key a route's page is mounted under: the first-level pages share one, so they never remount. */
+const pageKey = pathname => (isStationPath(pathname) ? 'stations' : pathname)
+
+function Stations({ loc }) {
+  // Which stations have been opened so far. Written while rendering (the same way a lazy initial
+  // state is), so a station that has just been opened mounts in this very commit — no frame in
+  // between where the page would be empty.
+  const seen = useRef({}).current
+  const current = stationOf(loc.pathname)
+  if (current) seen[current.key] = true
+  return STATIONS.map(station => {
+    if (!seen[station.key]) return null
+    const active = station === current
+    return (
+      <div key={station.key} className="ep-station" data-station={station.key}
+        hidden={!active || undefined} aria-hidden={!active || undefined} inert={!active || undefined}>
+        <ErrorBoundary>{station.render(loc.pathname)}</ErrorBoundary>
+      </div>
+    )
+  })
 }
 
 // last known scrollY per route, so back-navigation can put the page where it was
@@ -193,11 +191,49 @@ function applyPrefs(theme, accent) {
   if (MOBILE) { setSystemBarsLight(de.dataset.theme === 'light'); setSystemAccent(accent) }
 }
 
+// Before anything is drawn (no data read yet, or a deep link straight to a page that loads on
+// demand): the brand mark in the middle of the screen. A script that dies before the app draws
+// would otherwise leave the phone's launch screen up.
+const startMark = (
+  <div id="app">
+    <div style={{ paddingTop: '44vh', display: 'flex', justifyContent: 'center' }}>
+      <BrandMark height={28} />
+    </div>
+  </div>
+)
+
 function Shell() {
   const navigate = useNavigate()
   const loc = useLocation()
   const navType = useNavigationType()
-  const { S, user, ready } = useStore()
+  // The page is rendered from a deferred copy of the route: the address bar, the tab bar and
+  // everything else follow `loc` at once, the page follows right behind. That makes every change
+  // of page a non-urgent update, so a page whose module is still loading suspends inside a
+  // boundary that is already showing a page and React keeps that page until the module is there
+  // (see lazyView). The first-level pages are in the main bundle: nothing to wait for.
+  //
+  // What is deferred is the route itself (path + query), not the location object: every sheet
+  // pushes and pops a history entry of its own (Modals.jsx) without the page changing, and that
+  // must not send the page through a render at all.
+  const route = loc.pathname + '\n' + loc.search
+  const deferredRoute = useDeferredValue(route)
+  const shownRef = useRef(loc)
+  if (shownRef.current.pathname !== loc.pathname || shownRef.current.search !== loc.search) {
+    if (deferredRoute === route) shownRef.current = loc
+  }
+  const shown = shownRef.current
+  // The shell reads these of S and nothing else (every helper below takes this same object and
+  // reads only these). A cloud sync status, an account change, a device update or any other part of
+  // the store changing no longer redraws the whole page container; only a change to one of these
+  // does. Logging a set changes `active`, which the wake lock and the workout layout do need.
+  const { user, ready, ...S } = useStore(useShallow(s => ({
+    user: s.user, ready: s.ready,
+    soundOnSilent: s.S.soundOnSilent, bands: s.S.bands, vibrate: s.S.vibrate, vibrateOnSilent: s.S.vibrateOnSilent,
+    prefs: s.S.prefs, active: s.S.active, theme: s.S.theme, icons: s.S.icons, flameIcon: s.S.flameIcon,
+    freezeIcon: s.S.freezeIcon, sounds: s.S.sounds, enParens: s.S.enParens, enOnly: s.S.enOnly, wdec: s.S.wdec,
+    wstep: s.S.wstep, unit: s.S.unit, keepAwake: s.S.keepAwake, lang: s.S.lang, langAuto: s.S.langAuto,
+    modules: s.S.modules, checkIn: s.S.checkIn, accent: s.S.accent, accentCustom: s.S.accentCustom,
+  })))
   // iOS: whether timer sounds get past the ring/silent switch (Settings → Sounds). Page-level,
   // so it is applied here on load and on change rather than at each beep.
   useEffect(() => { setPlayOnSilent(!!S.soundOnSilent) }, [S.soundOnSilent])
@@ -262,7 +298,7 @@ function Shell() {
   // A preset key, or the user's own colour as '#rrggbb' (lib/accent.js), already checked. A
   // seasonal theme's colours stand in for it while that theme shows, and only when chosen
   // (Settings → Look & Home → Seasonal themes); the saved accent itself is never touched.
-  const accent = seasonAccent(S) || accentValue(S)
+  const accent = accentValue(S)
   useEffect(() => { applyPrefs(S.theme, accent) }, [S.theme, accent])
   // Settings → Icons: openGym's own or the emoji (components/Glyph.jsx, index.css .glyph).
   useEffect(() => { document.documentElement.dataset.icons = S.icons === 'emoji' ? 'emoji' : 'opengym' }, [S.icons])
@@ -319,24 +355,9 @@ function Shell() {
     if (!el) return
     return installStationSwipe({ el, getPath: () => pathRef.current, navigate })
   }, [navigate])
-  // Once per signed-in boot, hand the server this browser's push subscription again (see
-  // lib/push.js): a subscription the instance lost is back before the next reminder is due,
-  // with nobody having to visit Settings. Web only — the APK has no service worker.
-  useEffect(() => {
-    if (MOBILE || !user || !ready) return
-    syncPushSubscription().catch(() => {})
-  }, [user?.id, ready])
-  // Opened from a device-link QR code (#95): once boot knows who is here, the sheet that redeems
-  // it opens by itself — over the sign-in screen, or over the app for a guest or a signed-in
-  // browser. Once per visit; closed, the code stays for the sign-in screen's own button.
-  const linkCode = useStore(s => s.linkCode)
-  const linkOffered = useRef(false)
-  useEffect(() => {
-    // Easy Pro has no server to pair with: a device-link code is not redeemed here.
-    if (!ready || !linkCode || linkOffered.current || !upstreamServerEnabled()) return
-    linkOffered.current = true
-    openDeviceLinkRedeem()
-  }, [ready, linkCode])
+  // Upstream's own push subscription hand-over and its device-link pairing are not here: both need
+  // the upstream server, which this build does not have (lib/easy-policy.js). The effects that
+  // used to ask for them only ever produced a rejected request on every signed-in start.
   useEffect(() => {
     const onScroll = () => {
       // Modals pins the body while a sheet is open; scrollY is 0 then, not a position.
@@ -350,6 +371,8 @@ function Shell() {
   // while the finger moves (`preview`), and says where it is going as it lets go (`returning`):
   // that page comes back where it was scrolled to.
   const [preview, setPreview] = useState(null)
+  // The page an edge-swipe preview became (see isolateMain below).
+  const [isolatedPath, setIsolatedPath] = useState(null)
   const returning = useRef(null)
   useEffect(() => {
     const on = e => {
@@ -372,16 +395,22 @@ function Shell() {
     document.addEventListener('click', onClick, true)
     return () => document.removeEventListener('click', onClick, true)
   }, [])
-  // Any navigation ends a preview: promoted (it is the page now) or not needed any more.
-  useEffect(() => { setPreview(null) }, [loc.pathname])
+  // Any navigation ends a preview: promoted (it is the page now) or not needed any more. Keyed on
+  // the page that is on screen, not on the address: the promoted page is only the page once the
+  // deferred render has landed, and the preview has to be there until then.
+  useEffect(() => { setPreview(null) }, [shown.pathname])
+  // The route each history entry showed, by the router's index for it (lib/nav.js): a back button
+  // that walks history and the edge swipe back read it. Recorded from the real location, as soon
+  // as the address changes.
+  useLayoutEffect(() => { notePath(loc.pathname, loc.key) }, [loc.pathname, loc.key])
   useLayoutEffect(() => {
     const first = pathRef.current === null
-    const samePath = pathRef.current === loc.pathname
-    pathRef.current = loc.pathname
-    notePath(loc.pathname, loc.key)
-    if (returning.current && returning.current === loc.pathname && !first) {
+    const previous = pathRef.current
+    const samePath = previous === shown.pathname
+    pathRef.current = shown.pathname
+    if (returning.current && returning.current === shown.pathname && !first) {
       returning.current = null
-      const y = scrollPositions.get(loc.pathname) || 0
+      const y = scrollPositions.get(shown.pathname) || 0
       // Promoted from the preview it is laid out already: back at y in this same frame. A page
       // mounted fresh (no preview) needs its layout pass first, as a POP does.
       if (document.querySelector('#app > .page[data-promoted]')) { window.scrollTo(0, y); return }
@@ -389,13 +418,20 @@ function Shell() {
       return () => window.cancelAnimationFrame(frame)
     }
     returning.current = null
+    // Between two stations of the first level (the tab bar, the 今日/周计划 switch, a swipe): both
+    // are still mounted in the page container, so each comes back to where it was scrolled to
+    // instead of starting over at the top.
+    if (!first && !samePath && isStationPath(shown.pathname) && isStationPath(previous)) {
+      window.scrollTo(0, scrollPositions.get(shown.pathname) || 0)
+      return
+    }
     // A fresh load arrives as a POP with nothing remembered. It goes to the top like any new
     // route — now, not a frame later: that frame landed on top of a scroll a view made on mount
     // (the superset card centring its row, views/Workout.jsx), and a smooth scroll cut off by a
     // scrollTo is simply gone.
     // Remembered as the top too. When the window is at the top already no scroll event comes, and
     // a back to this page would land where an earlier visit had left it.
-    if (navType !== 'POP' || first) { window.scrollTo(0, 0); scrollPositions.set(loc.pathname, 0); return }
+    if (navType !== 'POP' || first) { window.scrollTo(0, 0); scrollPositions.set(shown.pathname, 0); return }
     // A POP that stays on the route we are on is not a back-navigation: it is the history
     // entry a sheet pushed (Modals.jsx, #63) being unwound as the sheet closes. Nothing new
     // mounted, Modals puts the page back where it was itself, and a view that scrolled on
@@ -403,11 +439,11 @@ function Shell() {
     // ⋯ → Layout → List (#224) — must not be dragged back to a position recorded before that
     // scroll's event had even been dispatched.
     if (samePath) return
-    const y = scrollPositions.get(loc.pathname) || 0
+    const y = scrollPositions.get(shown.pathname) || 0
     // the restored view needs a layout pass before it is tall enough to scroll to y
     const frame = window.requestAnimationFrame(() => window.scrollTo(0, y))
     return () => window.cancelAnimationFrame(frame)
-  }, [loc.pathname, navType])
+  }, [shown.pathname, navType])
   // bound to the workout, not to the route — checking Stats mid-session keeps the screen on
   // ...but not for ever: a workout left quiet for 15 min lets the screen lock (lib/wakelock-quiet.js)
   const resting = useUI(u => !!(u.timer && !u.timer.ready && !u.timer.paused) || !!(u.work && !u.work.paused))
@@ -437,12 +473,6 @@ function Shell() {
   }, [firstLevel])
 
   const authed = user || isGuest
-  // The first setup is through (sign-in or "Use on this device", and the phone's permission
-  // steps): "Want a 1-minute tour?" once, on a profile with nothing logged yet, or "Finish the
-  // tour?" once after one was closed halfway (lib/tour.js). In the first idle moment after the
-  // screen settles (lib/tour-offer.js): never over a sheet, a dialog or a workout, never right
-  // after a tap, and only once the copy is the account's own.
-  const tour = useTour()
   const setupDone = authed && ready && !needsMobileOnboarding && !permSteps
   // Google Play: the one-time offer of sharper animations, once set up and not mid-workout.
   useAnimOffer(setupDone && !inWorkout)
@@ -451,32 +481,28 @@ function Shell() {
   // A friend's routine link (components/RoutineShare.jsx): the same wait for the setup.
   // Easy Pro offers no tour: no "How much app do you want?" chooser and no "Want a 1-minute
   // tour?" card over the first screen (the product rules ask for no mandatory tutorials and no
-  // feature-count prompts). The tour itself stays in the code for a build that wants it; nothing
-  // opens it here.
+  // feature-count prompts). The tour is not even subscribed to here any more.
   useRoutineLinks(setupDone)
   // The phone's own launch screen covers the start; it goes once there is something to show.
   useEffect(() => { if (ready || authed) handOverFromLaunchScreen() }, [ready, authed])
-  if (!ready && !authed) return (
-    <div id="app">
-      <div style={{ paddingTop: '44vh', display: 'flex', justifyContent: 'center' }}>
-        <BrandMark height={28} />
-      </div>
-    </div>
-  )
 
-  const view = l => (!authed ? <EasyEntry /> : needsMobileOnboarding ? <MobileOnboarding /> : permSteps ? <PermissionSteps /> : (
+  const view = useCallback(l => {
+    if (!authed) return <EasyEntry />
+    if (needsMobileOnboarding) return <MobileOnboarding />
+    if (permSteps) return <PermissionSteps />
+    // The first-level pages are stations of one container (Stations): they stay mounted beside
+    // each other instead of being unmounted and mounted again on every switch.
+    if (isStationPath(l.pathname)) return <Stations loc={l} />
+    return (
     <Routes location={l}>
       {/* The base's own home (weekly quota, check-in, its brand) is not part of Easy Pro: the three
           primary destinations are 恢复 / 训练 / 数据. Anything that still says "/home" — the
           settings back button, a stale link, a bookmark — lands on 训练. */}
       <Route path="/home" element={<Navigate to="/training" replace />} />
-      <Route path="/recovery" element={<Recovery />} />
       <Route path="/recovery/muscles" element={<EasyRecoveryMuscles />} />
       <Route path="/recovery/muscle/:id" element={<EasyRecoveryMuscle />} />
       <Route path="/recovery/about" element={<EasyRecoveryAbout />} />
-      <Route path="/training" element={<EasyTraining />} />
       <Route path="/gym-map" element={<EasyGymMap />} />
-      <Route path="/data" element={<EasyData />} />
       <Route path="/data/analysis" element={<EasyAnalysis />} />
       <Route path="/data/body" element={<EasyDataBody />} />
       <Route path="/training-prefs" element={<EasyTrainingPrefs />} />
@@ -491,51 +517,51 @@ function Shell() {
       {/* A module switched off (Settings → Modules, lib/modules.js) takes its screens with it: the
           route falls through to the catch-all redirect below. The data stays where it is. */}
       {isOn(S, 'checkin') && <Route path="/checkin" element={<CheckIn />} />}
-      {/* 周计划站点是 Easy Pro 自己的页面；上游的完整计划页只作为「管理循环」的二级页留在
-          /plan/loop（循环计划的人才需要它），不再是「今日 / 周计划」切换落到的页面。 */}
-      <Route path="/plan" element={<EasyPlan />} />
+      {/* 周计划站点（/plan）是训练页容器里的一个站点（Stations）；上游的完整计划页只作为「管理循环」的
+          二级页留在 /plan/loop（循环计划的人才需要它）。 */}
       <Route path="/plan/loop" element={<Plan />} />
       <Route path="/plan/r/:id" element={<RoutineEdit />} />
       <Route path="/plan/programmes" element={<Programmes />} />
       <Route path="/plan/prog/:id" element={<ProgrammeEdit />} />
       <Route path="/workout" element={<Workout />} />
       <Route path="/stats" element={<Stats />} />
-      <Route path="/history" element={<History />} />
+      <Route path="/history" element={<EasyHistory />} />
       <Route path="/library" element={<Library />} />
       <Route path="/muscles" element={<Muscles />} />
-      {isOn(S, 'community') && <Route path="/community" element={<Community />} />}
       <Route path="/structural-balance" element={<StructuralBalance />} />
       <Route path="/tools" element={<Tools />} />
       <Route path="/journal" element={<Journal />} />
       {isOn(S, 'body') && <Route path="/progress-photos" element={<ProgressPhotos />} />}
       {isOn(S, 'body') && <Route path="/measurements" element={<Measurements />} />}
-      {/* The MCP connector's consent screen (api/oauth.js): an assistant sent the browser here.
-          Easy Pro serves no connector, admin or trainer screens (lib/easy-policy.js): their
-          routes fall through to the catch-all below, like a module switched off. */}
-      {!easyRouteOff('/connect') && <Route path="/connect/:id" element={<Connect />} />}
-      {!easyRouteOff('/assistants') && <Route path="/assistants" element={<Assistants />} />}
+      {/* The upstream screens Easy Pro does not serve — the AI Coach, the community library, the
+          instance admin dashboard, the trainer dashboard, the assistant connector and the MCP
+          consent screen (lib/easy-policy.js) — have no route and no chunk in this build: their
+          modules are no longer imported, so nothing of them is fetched, parsed or precached.
+          A link to one of them falls through to the catch-all below. */}
       <Route path="/settings" element={<SettingsRoute />} />
       {/* Easy Pro 只有一套账户（数字账号 + 密码，lib/easy-account.js）：设置里的「账号」不再通向
           上游的「连接自托管服务器 / 通行密钥」页，任何落到那里的链接都改去统一账户页。 */}
       <Route path="/settings/account" element={<Navigate to="/account" replace />} />
       <Route path="/settings/:page" element={<SettingsRoute />} />
-      {/* The Coach screens gate themselves on the instance config; the routes exist whenever the
-          AI Coach module is on, so a deep link from a notification lands somewhere sane rather
-          than on the catch-all. With the module off, Home is the sane place. */}
-      {isOn(S, 'coach') && <Route path="/coach" element={<CoachChat />} />}
-      {isOn(S, 'coach') && <Route path="/coach/intake" element={<CoachIntake />} />}
-      {isOn(S, 'coach') && <Route path="/coach/proposal" element={<Navigate to="/coach" replace />} />}
-      {isOn(S, 'coach') && <Route path="/coach/setup" element={<CoachSetup />} />}
-      {/* Until boot has asked /api/me, the cached user may be from before an admin grant (or there is
-          none yet): a reload on /admin waits for the answer instead of bouncing to Home. */}
-      {!easyRouteOff('/admin') && <Route path="/admin" element={user?.admin ? <Admin /> : ready ? <Navigate to="/recovery" replace /> : null} />}
-      {/* The dashboard decides for itself once the config is in, so a deep link survives the boot. */}
-      {!easyRouteOff('/trainer') && user && <Route path="/trainer" element={<Trainer />} />}
-      {!easyRouteOff('/trainer') && user && <Route path="/trainer/m/:id" element={<Trainer />} />}
       <Route path="*" element={<Navigate to="/recovery" replace />} />
     </Routes>
-  ))
-  const showPreview = !!preview && preview !== loc.pathname && authed && !needsMobileOnboarding && !permSteps
+    )
+  }, [authed, needsMobileOnboarding, permSteps, S.modules, S.checkIn])
+  const showPreview = !!preview && preview !== shown.pathname && authed && !needsMobileOnboarding && !permSteps
+  // A page that was an edge-swipe preview keeps the preview's own Suspense boundary for as long as
+  // it is the page: the boundary is part of its element tree, and taking it away would remount the
+  // page's content — which is the one thing the preview is there to avoid.
+  const isolateMain = (!!preview && preview === shown.pathname) || isolatedPath === shown.pathname
+  // The page element is kept as long as nothing it is made of changes: a sheet opening or closing
+  // pushes and pops a history entry (Modals.jsx) without the page changing, and a cloud sync
+  // status or a timer tick must not send the whole page container through a render either.
+  const page = useMemo(() => (
+    <Page key={pageKey(shown.pathname)} loc={shown} render={view} motion={pageMotion(pathRef.current, shown.pathname, navType)} isolate={isolateMain} onPromote={setIsolatedPath} />
+  ), [shown, isolateMain, navType, view])
+  // Nothing is drawn yet (the data is still being read and nobody has signed in or chosen this
+  // device): the start mark. Every hook has run by now, so the order stays the same when the page
+  // appears.
+  if (!ready && !authed) return startMark
 
   return (
     <>
@@ -544,15 +570,21 @@ function Shell() {
           is under way the page it goes back to sits underneath (Page `under`), and as the swipe
           lands it simply stays: same key, same parent, so React keeps it instead of mounting
           the route again. */}
-      <div id="app">
-        <Page key={loc.pathname} loc={loc} render={view} motion={pageMotion(pathRef.current, loc.pathname, navType)} />
-        {showPreview && <Page key={preview} loc={previewLoc(preview)} render={view} under scrollY={scrollPositions.get(preview) || 0} />}
-      </div>
+      {/* One Suspense boundary around the pages (see lazyView): a page whose module is still on its
+          way keeps the page that is on screen. Its fallback is the start mark, which shows only
+          when there is no page at all yet — a deep link straight to a page that loads on demand.
+          The page an edge swipe back previews has a boundary of its own: a preview that is not
+          there yet must not take the page on top of it away. */}
+      <Suspense fallback={startMark}>
+        <div id="app">
+          {page}
+          {showPreview && <Page key={pageKey(preview)} loc={previewLoc(preview)} render={view} under isolate scrollY={scrollPositions.get(preview) || 0} />}
+        </div>
+      </Suspense>
       {/* Outside #app: the view's fade-in animates a transform, and a fixed element inside it
-          would ride along with the page for the length of it. Decides for itself when to show —
-          including on the sign-in screen, when the server has just ended the session. */}
-      {/* 上游的「本机模式 / 登录」提示条：Easy Pro 的入口只有一套（数字账号 + 密码 / 本机模式），不再显示。 */}
-      {upstreamServerEnabled() && <SyncBanner />}
+          would ride along with the page for the length of it. */}
+      {/* 上游的「本机模式 / 登录」提示条：Easy Pro 的入口只有一套（数字账号 + 密码 / 本机模式），
+          它要问的是上游服务器，这里没有，所以连组件都不进构建。 */}
       {/* Easy Pro keeps exactly three first-level entries (恢复 → 训练 → 数据); the upstream
           five-tab bar with its centre Start button is not rendered. Starting a workout lives
           inside 训练. */}
@@ -565,12 +597,8 @@ function Shell() {
       <Modals />
       <Toast />
       <TimerFlash />
-      {tour && authed && <Suspense fallback={null}><Tour /></Suspense>}
-      {/* Seasonal decoration (lib/seasonal.js): nothing, and nothing loaded, out of season. Never
-          over a running workout or the first-launch screens. */}
-      {authed && !needsMobileOnboarding && !permSteps && <SeasonalLayer hidden={inWorkout || loc.pathname === '/workout'} />}
-      {/* Your year in openGym (components/WrappedEntry.jsx): nothing loaded until it is opened. */}
-      {authed && isOn(S, 'motivation') && <WrappedLayer ready={setupDone} />}
+      {/* 新手引导、季节性装饰、年度回顾：Easy Pro 的产品规则里没有这三样（lib/easy-policy.js 把
+          motivation 与 seasonal 关掉，引导从不打开），它们不再挂在这里，模块与样式也不进构建。 */}
       {/* 双人训练条：只在用户主动开启双人训练、且正在进行训练时出现（复用现有训练页面）。 */}
       {authed && duoOn && <EasyDuoBar />}
     </>
@@ -586,7 +614,7 @@ const previewLoc = pathname => ({ pathname, search: '', hash: '', state: null, k
    only shows. When the swipe lands it becomes the page in place (same element, same state, no
    second mount, no fade): the styles the gesture painted on it go, and App puts the window back
    at that scroll position in the same frame. */
-function Page({ loc, render, under = false, scrollY = 0, motion = 'fade' }) {
+function Page({ loc, render, under = false, scrollY = 0, motion = 'fade', isolate = false, onPromote = null }) {
   const ref = useRef(null)
   const wasUnder = useRef(under)
   const arrival = useRef(motion)
@@ -595,12 +623,21 @@ function Page({ loc, render, under = false, scrollY = 0, motion = 'fade' }) {
     if (under || !wasUnder.current) return
     const el = ref.current
     if (el) { el.style.transform = ''; el.style.transition = ''; el.style.visibility = '' }
+    // The page it has become keeps the boundary it had as a preview (see isolateMain in Shell).
+    onPromote?.(loc.pathname)
   }, [under])
-  return <div ref={ref} className={'page' + (under ? ' under' : wasUnder.current ? '' : arrival.current === 'push' ? ' vpush' : arrival.current === 'pop' ? ' vpop' : ' vfade')}
+  // 'none' (lib/page-motion.js): the first-level pages, which are shown and hidden in place and
+  // have nothing to arrive from. They get no animation class at all.
+  const motionClass = arrival.current === 'push' ? ' vpush' : arrival.current === 'pop' ? ' vpop' : arrival.current === 'none' ? '' : ' vfade'
+  const body = <ErrorBoundary>{render(loc)}</ErrorBoundary>
+  return <div ref={ref} className={'page' + (under ? ' under' : wasUnder.current ? '' : motionClass)}
     data-path={loc.pathname} data-promoted={promoted ? '' : undefined}
     aria-hidden={under || undefined} inert={under || undefined}>
     <div className="page-in" style={under && scrollY ? { transform: `translateY(${-scrollY}px)` } : undefined}>
-      <ErrorBoundary>{render(loc)}</ErrorBoundary>
+      {/* The page an edge swipe back previews has a boundary of its own (`isolate`): a preview whose
+          module is not there yet must not take the page on top of it away. The page itself uses the
+          one boundary around #app, which keeps the page on screen while a new one loads. */}
+      {isolate ? <Suspense fallback={null}>{body}</Suspense> : body}
     </div>
   </div>
 }
@@ -609,7 +646,6 @@ export default function App() {
   const boot = useStore(s => s.boot)
   const ready = useStore(s => s.ready)
   useEffect(() => { boot() }, [boot])
-  useEffect(() => { prefetchViews() }, [])
   // Android system back — sheet, then page, then press-again-to-exit (see lib/back.js)
   useEffect(() => {
     let stop = null, gone = false
@@ -619,12 +655,12 @@ export default function App() {
   // iOS: swipe from the left edge for the page's own back button (lib/edge-swipe-back.js)
   useEffect(() => installEdgeSwipeBack(), [])
   // iPhone app with an Apple Watch, Android with Wear OS: the running workout goes to the watch,
-  // its ticks come back (lib/watch-sync.js). A Zepp OS watch the same way over the user's own
-  // server (lib/watch-relay.js), from the web app too. Without a paired watch, nothing is sent.
+  // its ticks come back (lib/watch-sync.js). Without a paired watch, nothing is sent. The Zepp OS
+  // relay over the user's own server (lib/watch-relay.js) is not started: it needs the upstream
+  // server, which this build does not have, and its settings page is off with it.
   useEffect(() => {
-    let stop = null, gone = false, stopRelay = null
+    let stop = null, gone = false
     if (MOBILE) startWatchSync({ useStore, useUI }).then(fn => { if (gone) fn(); else stop = fn })
-    startWatchRelay({ useStore, useUI }).then(fn => { if (gone) fn(); else stopRelay = fn }).catch(() => {})
     // A session started on the watch starts here as the phone's Start does, with the watch's id
     // and start time, and no weigh-in question (the lifter is at the watch, not here).
     const unbind = bindWatchAppActions({
@@ -659,7 +695,7 @@ export default function App() {
       // Ticks from the watch are the workout screen's to apply: it opens, and drains the queue.
       openWorkout: () => { if (!String(window.location.hash || '').startsWith('#/workout')) navToWorkout() },
     })
-    return () => { gone = true; stop?.(); stopRelay?.(); unbind() }
+    return () => { gone = true; stop?.(); unbind() }
   }, [])
   // Settings → Workout → Forgotten workouts (lib/forgotten-phone.js): "Still training?" after a
   // quiet spell, "Looks like you left the gym" from the gym reminder, and the finish nobody answered.

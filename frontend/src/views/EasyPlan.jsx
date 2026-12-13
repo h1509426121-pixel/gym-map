@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { todayISO, weekOrder, weekStartOf, weekDayOffset, startOfWeek, isoOf, exCount, uid } from '../lib/format.js'
-import { cnDateWeek } from '../lib/easy-date.js'
 import { scheduleModeOf } from '../lib/rotation.js'
 import { routineSources } from '../lib/session-routines.js'
 import { DEFAULT_GLYPH } from '../lib/glyphs.js'
@@ -15,25 +14,20 @@ import {
 import { startPickerSheet } from '../components/StartSheets.jsx'
 import { routineFromWorkoutSheet } from '../components/RoutineFromWorkout.jsx'
 import EasyPlanDaySheet from '../components/EasyPlanDaySheet.jsx'
-import EasySettingsLink from '../components/EasySettingsLink.jsx'
-import EasyTrainingSwitch from '../components/EasyTrainingSwitch.jsx'
 import Icon from '../components/Icon.jsx'
 
-// 周计划 — 训练入口的第二个站点（今日 ↔ 周计划），和训练首页同一套 .ep-page 骨架：
-// 日期、标题、设置入口、切换栏，下面是平铺的列表。
+// 周计划的正文（周计划这一站）——页头、日期与今日/周计划切换在容器 views/EasyTrainingPage.jsx 里，
+// 和今日共用一套。
 //
 // 只回答「这一周每天练什么」：周一到周日七行，点一天就设置那天的计划（components/EasyPlanDaySheet.jsx：
 // 选一个或多个计划、设为休息日，或者直接给这一天加动作——加的动作只属于这一天，不改模板、不改其它日子）。
 // 下面是「我的计划」（自定义计划：点开编辑、新建）与两个低频入口（动作库、计划工具：导入导出、打印、
 // 扫码、入门计划、从过去的训练、周期化计划）。这里只改安排，不碰训练记录；循环计划（上游的轮换）
 // 只在「管理循环」里编辑。
-// 多个计划，或者设为休息日）。下面是「我的计划」（自定义计划：点开编辑、新建）与两个低频入口
-// （动作库、计划工具：导入导出、打印、扫码、入门计划、从过去的训练、周期化计划）。
-// 这里只改安排，不碰训练记录；循环计划（上游的轮换）只在「管理循环」里编辑。
 
 const CN_DAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 
-export default function EasyPlan() {
+export function WeekBody() {
   const nav = useNavigate()
   const S = useStore(s => s.S)
   const update = useStore(s => s.update)
@@ -76,19 +70,7 @@ export default function EasyPlan() {
   })
 
   return (
-    <div className="ep-page ep-plan">
-      <header className="ep-page-head ep-page-head-row">
-        <div>
-          <p className="ep-page-date">{cnDateWeek(today)}</p>
-          <h1 className="ep-page-title">周计划</h1>
-        </div>
-        <div className="ep-head-actions">
-          <EasySettingsLink />
-        </div>
-      </header>
-
-      <EasyTrainingSwitch active="week" />
-
+    <>
       {rotation && (
         <p className="ep-note ep-plan-loop" role="status">
           循环计划进行中：每天练的是循环里的下一堂，下面是固定到某一天的训练。
@@ -162,6 +144,6 @@ export default function EasyPlan() {
       </ul>
 
       <input ref={fileRef} type="file" accept="application/json,.json" onChange={pickFile} hidden />
-    </div>
+    </>
   )
 }

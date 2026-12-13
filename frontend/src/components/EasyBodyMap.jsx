@@ -1,6 +1,9 @@
-import { useEffect, useState } from 'react'
 import { INERT } from '../lib/muscles.js'
 import { EASY_BY_ID, SLUG_TO_EASY, EASY_STATE_LABEL } from '../lib/easy-muscles.js'
+// 恢复页是打开应用的第一屏：人体图的几何直接进主包，不等一个按需模块。
+// 实测（4× CPU 降速）按需加载时，第一屏先画出没有图的卡片，约 93 ms 后图才出现，
+// 整页内容被它顶下去 281 px（CLS 0.10）。这 94 kB 换来的是第一屏一次到位。
+import GEOMETRY from '../lib/body-geometry.js'
 
 // Easy Pro's front-and-back muscle map.
 //
@@ -14,21 +17,6 @@ import { EASY_BY_ID, SLUG_TO_EASY, EASY_STATE_LABEL } from '../lib/easy-muscles.
 //   - a muscle's state is Easy Pro's 需要休息 / 恢复中 / 状态平稳 / 暂无记录
 //   - muscles Easy Pro never estimated (serratus, tibialis) are drawn as plain anatomy and are
 //     never given a state
-
-let CACHE = null
-let PENDING = null
-
-function useGeometry() {
-  const [paths, setPaths] = useState(CACHE)
-  useEffect(() => {
-    if (CACHE) return
-    let alive = true
-    PENDING = PENDING || import('../lib/body-geometry.js').then(m => (CACHE = m.default))
-    PENDING.then(p => { if (alive) setPaths(p) }).catch(() => {})
-    return () => { alive = false }
-  }, [])
-  return paths
-}
 
 function View({ view, states, selected, onSelect, label }) {
   const groups = new Map()
@@ -83,8 +71,7 @@ function View({ view, states, selected, onSelect, label }) {
  * @param {{body?: 'male'|'female', states: Record<string, {state: string}>, selected?: string, onSelect: (id: string) => void}} props
  */
 export default function EasyBodyMap({ body = 'male', states = {}, selected, onSelect }) {
-  const paths = useGeometry()
-  const g = paths && (paths[body] || paths.male)
+  const g = GEOMETRY[body] || GEOMETRY.male
   if (!g) return <div className="ep-bm-ph" aria-hidden="true" />
   return (
     <div className="ep-bm">

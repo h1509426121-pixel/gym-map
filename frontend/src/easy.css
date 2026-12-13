@@ -366,6 +366,9 @@
 }
 .ep-switch button:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; }
 
+/* 一级页面与训练页的站点：打开过一次就留在页面容器里，没显示的那几个不占位置、不接受点按。 */
+.ep-station[hidden] { display: none; }
+
 .ep-today-progress { margin: 0 0 10px; }
 .ep-today-count {
   display: flex; align-items: baseline; gap: 6px; margin: 0 0 6px;
