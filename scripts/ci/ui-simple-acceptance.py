@@ -123,22 +123,25 @@ def main():
                     page.wait_for_url("**/#/training")
                     check(f"{width}：从底部导航进入训练页", lambda: None)
 
-                    # ---- 数据页首屏 + 训练分析二级页（没有记录时只留一个空状态） ----
+                    # ---- 数据页首屏（旧版顺序）+ 训练统计与身体数据两个二级页 ----
                     page.goto(f"{url}#/data")
                     expect(page.get_by_role("heading", name="数据", exact=True).first).to_be_visible()
-                    if page.locator(".ep-data .ep-entries").count():
-                        assert page.locator('.ep-data [aria-label="最近睡眠与恢复"]').count() == 1, "数据页缺少睡眠与恢复摘要"
-                        assert page.locator('.ep-data [aria-label="体重趋势"]').count() == 1, "数据页缺少体重趋势"
-                        assert page.locator('.ep-data .ep-row:has-text("训练历史")').count() == 1, "数据页缺少训练历史入口"
-                        page.locator('.ep-data .ep-row:has-text("训练分析")').click()
-                        page.wait_for_url("**/#/data/analysis")
-                        expect(page.get_by_role("heading", name="训练分析", exact=True).first).to_be_visible()
-                        page.locator(".ep-back").first.click()
-                        page.wait_for_url("**/#/data")
-                    else:
-                        body = page.locator(".ep-data").inner_text()
-                        assert "还没有记录" in body, f"没有数据时数据页不是空状态：{body[:120]}"
-                    check(f"{width}：数据页首屏与训练分析页可进出", lambda: None)
+                    order = page.locator(".ep-data section[aria-label]").evaluate_all(
+                        "els => els.map(e => e.getAttribute('aria-label'))")
+                    wanted = [name for name in ["训练概览", "近期进步", "身体数据"] if name in order]
+                    assert order[:len(wanted)] == wanted, f"数据页顺序不是旧版顺序：{order}"
+                    assert page.locator('.ep-data .ep-row:has-text("训练历史")').count() == 1, "数据页缺少训练历史入口"
+                    page.locator('.ep-data .ep-row:has-text("训练统计")').click()
+                    page.wait_for_url("**/#/data/analysis")
+                    expect(page.get_by_role("heading", name="训练分析", exact=True).first).to_be_visible()
+                    page.locator(".ep-back").first.click()
+                    page.wait_for_url("**/#/data")
+                    page.locator('.ep-data [aria-label="身体数据"] .ep-data-heading').click()
+                    page.wait_for_url("**/#/data/body")
+                    expect(page.get_by_role("heading", name="身体数据", exact=True).first).to_be_visible()
+                    page.locator(".ep-back").first.click()
+                    page.wait_for_url("**/#/data")
+                    check(f"{width}：数据页首屏与二级页可进出", lambda: None)
 
                     # ---- 设置：五组 + 二级页可返回 ----
                     page.goto(f"{url}#/settings")

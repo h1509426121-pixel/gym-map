@@ -121,7 +121,9 @@ def main():
             body = page.locator(".ep-training").inner_text()
             record("1 没有计划、没有训练记录", "今日休息" in body and "添加动作" in body, body[:120])
             page.goto(f"{url}#/data")
-            record("1 没有训练记录时数据页只留一个空状态", "还没有记录" in page.locator(".ep-data").inner_text(), "")
+            body = page.locator(".ep-data").inner_text()
+            record("1 没有训练记录时数据页如实写 0 天 0 组、入口照常在",
+                   "0 天" in body and "训练历史" in body and "训练统计" in body, body[:160])
             page.close()
 
             # ---- 2. 有计划但今天未训练 ----
@@ -169,9 +171,9 @@ def main():
             # ---- 6. 已有体重和趋势 ----
             page, errors = new_page(seed={"routines": [], "week": {}, "workouts": [], "active": None, "gymMaps": {},
                                           "bodyweight": [{"d": "2026-12-01", "w": 70.2, "t": 0}, {"d": "2026-12-05", "w": 69.8, "t": 0}, {"d": "2026-12-10", "w": 69.4, "t": 0}]})
-            page.goto(f"{url}#/data")
-            body = page.locator('.ep-data [aria-label="体重趋势"]').inner_text()
-            record("6 已有体重和趋势", "69.4" in body and page.locator(".ep-weight-chart").count() == 1, body[:150])
+            page.goto(f"{url}#/data/body")
+            body = page.locator('[aria-label="体重趋势"]').inner_text()
+            record("6 已有体重和趋势（身体数据详情）", "69.4" in body and page.locator(".ep-weight-chart").count() == 1, body[:150])
             if SHOTS:
                 page.screenshot(path=str(SHOTS / "390-data-with-body.png"))
             page.close()
@@ -180,8 +182,8 @@ def main():
             page, errors = new_page(seed={"routines": [], "week": {}, "gymMaps": {}, "active": None, "bodyweight": [],
                                           "workouts": [{"id": "w-1", "d": "2026-12-10", "start": 1, "end": 2, "name": "推胸", "routineIds": [],
                                                         "entries": [{"id": "0027", "target": {"id": "0027"}, "sets": [{"w": 60, "r": 8, "done": True}]}]}]})
-            page.goto(f"{url}#/data")
-            body = page.locator('.ep-data [aria-label="体重趋势"]').inner_text()
+            page.goto(f"{url}#/data/body")
+            body = page.locator('[aria-label="体重趋势"]').inner_text()
             record("7 没有体重时只留一句说明和入口", "还没有体重记录" in body and page.locator(".ep-weight-chart").count() == 0, body[:150])
             page.close()
 
