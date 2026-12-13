@@ -62,6 +62,7 @@
     if(next==='device')refreshDeviceStatus();
     if(next==='sync')void renderConflicts();
     if(next==='profile')openProfilePage();
+    if(next==='account')renderMyProfile();
     window.EasyViewport.schedule();
   }
   // ---- 我的资料：头像与名字只保存在这台设备，不上传，也不改动训练档案 ----
@@ -88,9 +89,16 @@
   }
   function renderMyProfile(){
     const profile=readMyProfile(),name=displayName(profile),access=accountIdentity();
+    const sub=access?.owner
+      ? [access.phoneMask?'账号：'+access.phoneMask:'已登录',access.role?(access.role==='owner'?'所有者':'成员'):null].filter(Boolean).join(' · ')
+      : '本机使用';
     $('easy-profile-name').textContent=name;
-    $('easy-profile-sub').textContent=access?.owner?(access.phoneMask?'账号：'+access.phoneMask:'已登录'):'本机模式';
+    $('easy-profile-sub').textContent=sub;
     paintAvatar($('easy-profile-avatar'),profile.avatar,name);
+    const accountName=$('easy-account-name'),accountSub=$('easy-account-sub'),accountAvatar=$('easy-account-avatar');
+    if(accountName)accountName.textContent=name;
+    if(accountSub)accountSub.textContent=sub;
+    if(accountAvatar)paintAvatar(accountAvatar,profile.avatar,name);
   }
   // undefined keeps the stored avatar, null falls back to the initial letter.
   let pendingAvatar;

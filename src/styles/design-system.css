@@ -399,3 +399,38 @@ html[data-ep-large-type="true"] .app > .view-switch button { white-space: normal
   from { opacity: 0; }
   to { opacity: 1; }
 }
+
+/* ---------- 10. Health and account surface refinements ---------- */
+.health-toolbar{margin:0 0 12px;}
+.health-toolbar-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:28px;padding-inline:4px;}
+.health-toolbar .health-date-line{gap:2px;margin:6px 0 0;padding:3px;border-radius:var(--ep-control-radius);background:var(--bg-surface-2);}
+.health-toolbar .health-date-line button{min-width:var(--ep-tap);min-height:var(--ep-tap);padding-inline:8px;border:0;border-radius:calc(var(--ep-control-radius) - 3px);background:transparent;color:var(--accent-link);}
+.health-toolbar .health-date-line input[type=date]{flex:1;min-width:0;min-height:var(--ep-tap);padding-inline:8px;border:0;border-radius:calc(var(--ep-control-radius) - 3px);background:transparent;text-align:center;}
+#health-food-card #health-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;padding-bottom:8px;border-bottom:1px solid var(--ep-list-line);}
+#health-food-card .health-metric{padding:8px 2px;border-bottom:0;}
+#health-food-card .health-metric[data-empty=true] .health-number{color:var(--text-tertiary);}
+#health-meals .health-meal-head:first-child{border-top:0;}
+.health-card .health-add-food{margin-top:4px;padding:0;border:0;border-top:1px solid var(--ep-list-line);}
+.health-card .health-add-food>summary{justify-content:flex-start;gap:8px;min-height:var(--ep-tap);padding:4px 0;border:0;border-radius:0;background:transparent;color:var(--accent-link);}
+.health-card .health-add-food>summary::after{margin-inline-start:auto;color:var(--text-tertiary);}
+#health-water-count[data-empty=true]{color:var(--text-tertiary);font-size:var(--ep-role-meta-size);font-weight:var(--ep-weight-role-meta);line-height:var(--ep-leading-role-meta);letter-spacing:var(--ep-tracking-normal);}
+.ep-health-more{margin:0 0 16px;}
+.ep-health-more>#journal-health-insights,.ep-health-more>.ep-nutrition-settings{margin:0;padding:0;border:0;border-radius:0;background:transparent;}
+.ep-health-more>#journal-health-insights>summary,.ep-health-more>.ep-nutrition-settings>summary{min-height:52px;padding:4px 12px;}
+.ep-health-more>.ep-nutrition-settings{border-top:1px solid var(--border-subtle);}
+.ep-health-more>.ep-nutrition-settings>details{padding:0;margin:0;border:0;border-top:1px solid var(--border-subtle);border-radius:0;background:transparent;}
+.ep-health-more>.ep-nutrition-settings>details>summary{min-height:48px;padding:4px 12px;}
+.ep-profile-edit-actions{gap:4px;}
+.ep-profile-edit-actions .ep-text-action,.ep-profile-save{min-width:44px;min-height:var(--ep-tap);padding-inline:8px;border:0;border-radius:var(--ep-control-radius);background:transparent;color:var(--accent-link);font:inherit;}
+.ep-profile-edit-actions .ep-text-action:active,.ep-profile-save:active{background:var(--bg-surface-2);}
+.ep-profile-name-edit{display:flex;align-items:center;gap:6px;min-width:0;}
+.ep-profile-name-edit input{flex:1 1 auto;min-width:0;}
+.ep-profile-save{flex:none;font-size:var(--ep-role-action-size);font-weight:var(--ep-weight-role-action);line-height:var(--ep-leading-role-action);letter-spacing:var(--ep-tracking-normal);}
+#easy-account-card .ep-account-identity{min-height:80px;padding:12px;}
+.ep-account-identity .ep-profile-avatar-lg{flex:none;}
+.ep-account-identity .ep-profile-text{flex:1 1 auto;min-width:0;}
+.ep-recovery-more{margin:12px 0 0;}
+.ep-recovery-more>details{margin:0;padding:0;border:0;border-radius:0;background:transparent;}
+.ep-recovery-more>details+details{border-top:1px solid var(--border-subtle);}
+.ep-recovery-more>details>summary{min-height:52px;padding:4px 12px;color:var(--text-primary);}
+.ep-recovery-more>details[open]>summary{border-bottom:1px solid var(--border-subtle);}
