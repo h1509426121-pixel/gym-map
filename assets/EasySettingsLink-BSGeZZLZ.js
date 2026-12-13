@@ -1,1 +1,0 @@
-import{o as e}from"./chunk-OB3PAWPO-CsoVfYpX.js";import{t}from"./jsx-runtime-LKYXHABd.js";import{n}from"./Icon-BllOuMSP.js";var r=t();function i(){let t=e();return(0,r.jsx)(`button`,{type:`button`,className:`ep-gear`,onClick:()=>t(`/settings`),"aria-label":`设置`,children:(0,r.jsx)(n,{name:`gear`})})}export{i as t};
