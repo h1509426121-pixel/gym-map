@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import SpNav from '../components/SpNav.jsx'
 import { Section, Row } from '../components/ui.jsx'
 import { useStore } from '../store/useStore.js'
@@ -11,12 +11,16 @@ import { csvExportSheet } from '../components/CsvExportSheet.jsx'
 
 // 备份与恢复 —— 设置首页「备份与恢复」入口的二级页。
 //
-// 导出、导入、回收站与旧版导入都在这里；更细的备份与清理选项（WebDAV、从其它应用导入、删除训练、
-// 重置全部数据）在「全部备份与清理选项」里，也就是设置里的数据页。导入前会先问清楚是替换还是合并，
-// 不会悄悄覆盖这台设备上多出来的记录。
+// 导出、导入与旧数据导入都在这里（导入旧版数据只有这一个入口）；回收站与冲突记录在「数据与同步」。
+// 更细的备份选项（WebDAV、从其它应用导入）在「全部备份与清理选项」里，也就是设置里的数据页。
+// 导入前会先问清楚是替换还是合并，不会悄悄覆盖这台设备上多出来的记录。
 
 export default function EasyBackup() {
   const nav = useNavigate()
+  // 从设置首页进来时返回键回到设置；从「数据与同步」进来回到那一页。
+  const from = useLocation().state?.from
+  const backLabel = from === '/settings' ? '设置' : '数据与同步'
+  const backTo = from === '/settings' ? '/settings' : '/sync'
   const S = useStore(s => s.S)
   const toast = useUI(s => s.toast)
   const fileRef = useRef(null)
@@ -51,7 +55,7 @@ export default function EasyBackup() {
 
   return (
     <div className="narrow">
-      <SpNav title="备份与恢复" backLabel="数据与同步" backTo="/sync" />
+      <SpNav title="备份与恢复" backLabel={backLabel} backTo={backTo} />
 
       <Section title="导出">
         <Row icon="share" iconTint="var(--blue)" title="导出备份文件" accessory="chevron" onClick={exportJson} />
@@ -61,9 +65,12 @@ export default function EasyBackup() {
       <Section title="导入" footer="导入前会先问清楚是替换还是合并，不会悄悄覆盖这台设备上多出来的记录。">
         <Row icon="download" iconTint="var(--teal)" title="导入备份文件" value={busy ? '读取中…' : null} accessory="chevron"
           onClick={() => fileRef.current?.click()} disabled={busy} />
+        {/* 旧数据导入只在这里出现：把第三代的备份文件、或这台设备上旧版留下的记录迁进来。 */}
+        <Row icon="download" iconTint="var(--indigo)" title="导入旧版数据" subtitle="第三代的备份文件，或这台设备上旧版留下的记录" accessory="chevron"
+          onClick={() => nav('/migrate', { state: { from: '/backup' } })} />
       </Section>
 
-      {/* 回收站、冲突与旧版导入都在「数据与同步」的数据管理里，这里不重复入口。 */}
+      {/* 回收站与冲突在「数据与同步」的数据管理里，这里不重复入口。 */}
       <Section>
         <Row icon="folder" iconTint="var(--blue)" title="全部备份与清理选项" accessory="chevron" onClick={() => nav('/settings/data')} />
       </Section>

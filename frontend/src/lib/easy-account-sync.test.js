@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { createDocSync, syncStatusText } from './easy-account-sync.js'
+import { createDocSync, syncStateLabel, syncStatusText } from './easy-account-sync.js'
 
 // 云同步闭环：改动 → 自动同步；离线 → 挂起；恢复 → 补推；冲突 → 拉回合并再推。
 
@@ -158,6 +158,21 @@ describe('云同步闭环', () => {
     expect(syncStatusText({ status: 'synced', rev: 3 }, 'ready').text).toContain('3')
     expect(syncStatusText({ status: 'offline' }, 'ready').tone).toBe('warn')
     expect(syncStatusText(null, 'unknown').tone).toBe(null)
+  })
+
+  // 界面上只给三种结果：已同步 / 正在同步 / 暂时未同步。原因在同步详情里说。
+  it('界面上的同步状态只有三种结果', () => {
+    const seen = new Set()
+    for (const status of ['idle', 'synced', 'syncing', 'pending', 'offline', 'conflict', 'error', 'unavailable']) {
+      seen.add(syncStateLabel({ status }, 'ready'))
+    }
+    seen.add(syncStateLabel(null, 'ready'))
+    seen.add(syncStateLabel(null, 'unavailable'))
+    expect([...seen].sort()).toEqual(['已同步', '正在同步', '暂时未同步'].sort())
+    expect(syncStateLabel({ status: 'synced' }, 'ready')).toBe('已同步')
+    expect(syncStateLabel({ status: 'syncing' }, 'ready')).toBe('正在同步')
+    expect(syncStateLabel({ status: 'pending' }, 'ready')).toBe('正在同步')
+    expect(syncStateLabel({ status: 'error' }, 'ready')).toBe('暂时未同步')
   })
 })
 

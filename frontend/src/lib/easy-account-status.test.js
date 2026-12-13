@@ -33,6 +33,15 @@ describe('旧记录状态', () => {
     expect(s.title).toBe('这个账户里没有训练记录')
     expect(s.detail).toContain('原来的设备')
     expect(s.importOld).toBe(true)
+    // 再读一遍也不会多出记录：不给「重新读取」。
+    expect(s.read).toBe(false)
+  })
+
+  it('读成功但一条记录都没有：同样不给「重新读取」', () => {
+    const s = historyStatus(signedIn({ phase: 'ok', counts: { sets: 0 }, added: { workoutIds: [] } }))
+    expect(s.title).toBe('这个账户里没有训练记录')
+    expect(s.read).toBe(false)
+    expect(s.importOld).toBe(true)
   })
 
   it('多个档案认不出是哪一个：算没读到', () => {
@@ -45,6 +54,7 @@ describe('旧记录状态', () => {
     const s = historyStatus(signedIn({ phase: 'ok', counts: { sets: 12 }, added: { workoutIds: [] } }))
     expect(s.tone).toBe('warn')
     expect(s.title).toContain('没能并入')
+    expect(s.read).toBe(true)
   })
 
   it('读到并并入：说清并入了几次', () => {

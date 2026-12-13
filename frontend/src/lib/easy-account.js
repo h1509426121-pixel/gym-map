@@ -19,7 +19,8 @@ import { switchDocument } from './easy-doc-replace.js'
 import { noteLocalDoc } from './easy-local-profiles.js'
 
 // 账户历史（现有账户表）的读取游标：登录时只拉上次之后的新记录，没有新记录就不重读整份。
-const itemsCursorKey = owner => `easy_account_items_cursor_v1:${owner}`
+// 导出来给「同步详情 / 诊断」显示用（只读）；读写仍然只在这一份里。
+export const itemsCursorKey = owner => `easy_account_items_cursor_v1:${owner}`
 const legacyCacheKey = owner => `easy_account_legacy_sets_v1:${owner}`
 const LEGACY_FRESH_MS = 5 * 60_000
 // 缓存行的形状版本：数据首页按旧版口径统计需要 profileId / perSide / 其它运动日期，
