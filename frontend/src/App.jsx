@@ -89,12 +89,15 @@ import Workout from './views/Workout.jsx'
 // in the same frame, as before; only a tap within the first moments can see one empty frame.
 const views = []
 function lazyView(load) {
-  let View = null
-  const fetchIt = () => load().then(m => { View = m.default; return m })
+  const fetchIt = () => load()
   const Lazy = lazy(fetchIt)
   views.push(fetchIt)
+  // Always the same element type (`Lazy` inside one Suspense boundary): a view that rendered through
+  // `<Suspense><Lazy/></Suspense>` and then switched to a directly-held component was a different
+  // type, so the page unmounted and remounted the moment its module finished loading — taking the
+  // page's own state (an opened exercise, a half-typed field) with it.
   return function LazyView(props) {
-    return View ? <View {...props} /> : <Suspense fallback={null}><Lazy {...props} /></Suspense>
+    return <Suspense fallback={null}><Lazy {...props} /></Suspense>
   }
 }
 const Admin = lazyView(() => import('./views/Admin.jsx'))
