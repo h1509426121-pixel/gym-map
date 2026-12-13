@@ -1,0 +1,111 @@
+name: Easy Pro integration and web release
+on:
+  push:
+    branches: [rebuild/opengym-base]
+  pull_request:
+    branches: [rebuild/opengym-base]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: easy-pro-integration-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm ci --prefix frontend
+      - run: npm test --prefix frontend
+      - run: node scripts/rehearse-staged-sql.mjs
+      - run: python scripts/ci/rehearse-pages.py
+      - run: npm run build --prefix frontend
+      - run: |
+          python -m pip install playwright==1.58.0
+          python -m playwright install --with-deps chromium
+          python scripts/ci/release-browser.py frontend/dist
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: verified-web
+          path: frontend/dist/
+          include-hidden-files: true
+          if-no-files-found: error
+      - run: git archive --format=tar.gz --prefix=Easy-Pro/ --output=easy-pro-source.tar.gz HEAD
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: corresponding-source
+          path: easy-pro-source.tar.gz
+          if-no-files-found: error
+
+  publish:
+    needs: verify
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/rebuild/opengym-base' && vars.EASY_PRO_AUTO_PUBLISH == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          token: ${{ secrets.EASY_PRO_PAGES_TOKEN }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: verified-web
+          path: verified-web
+      - name: Promote to the original URL
+        env:
+          INITIAL_PAGES_SHA: ${{ vars.EASY_PRO_INITIAL_PAGES_SHA }}
+        run: |
+          git config user.name 'Easy Pro Release'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          python scripts/ci/publish-pages.py verified-web https://h1509426121-pixel.github.io/gym-map/ --initial-pages-sha "$INITIAL_PAGES_SHA"
+
+  android:
+    needs: verify
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/rebuild/opengym-base' && vars.EASY_PRO_BUILD_SIGNED_APK == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        with:
+          gradle-version: '8.14.3'
+      - name: Build sideload APK
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+          npm ci --prefix frontend
+          npm run build:mobile --prefix frontend
+          gradle --project-dir frontend/android :app:assembleSideloadRelease
+      - name: Sign and verify test APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          umask 077
+          test -n "$ANDROID_KEYSTORE_BASE64" && test -n "$ANDROID_KEYSTORE_PASSWORD"
+          keyfile="$(mktemp)"
+          trap 'rm -f "$keyfile"' EXIT
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keyfile"
+          unset ANDROID_KEYSTORE_BASE64
+          signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          "$signer" sign --ks "$keyfile" --ks-type PKCS12 --ks-key-alias easypro \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEYSTORE_PASSWORD \
+            --out "$RUNNER_TEMP/easy-pro.apk" frontend/android/app/build/outputs/apk/sideload/release/app-sideload-release-unsigned.apk
+          "$signer" verify "$RUNNER_TEMP/easy-pro.apk"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: signed-android-test-build
+          path: ${{ runner.temp }}/easy-pro.apk
+          if-no-files-found: error

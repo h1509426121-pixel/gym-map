@@ -80,7 +80,7 @@
 |---|---|---|
 | 沿用现有版本编号体系 | 实际可用 | `frontend/package.json` 是 Easy Pro 自己的版本号（`3.16.8-dev`，接现网 3.16.7 之后），构建内联 `__APP_VERSION__`；关于页那一行实测显示「Easy Pro v3.16.8-dev · AGPL-3.0-or-later」，设置首页的版本行也写 Easy Pro。上游版本只作为技术来源保留（`UPSTREAM.md`）。**本轮**：主线的构建此前是坏的（`views/Workout.jsx` 重复导入 `useDuo`），已修复并重新验证 |
 | 保持现有软件地址与用户入口 | 事实已核对，流程未开始 | 已核对：构建是相对路径（`base: './'`，资源引用 `./assets/…`），放在 `/gym-map/` 下可用；两套底座注册的是同一个 `sw.js` 地址，新 worker 激活时会清掉旧缓存并接管页面；旧底座的 localStorage 键与统一底座不同名，旧数据会原样留在设备上，直到用「导入旧版数据」或账户登录读回。**发布流程（构建 → 提升 → 公网逐字节校验）尚未建立；在替代能力完成前不发布** |
-| 现有 APK 免重装升级 | 方案已定、**待真机** | 同包名 + 同签名 + `versionCode` 递增 + 同 origin（`server.hostname` 设为旧 host、`androidScheme: https`）+ 首次启动清旧 Service Worker；OPPO 真机验证前不得声称可行 |
+| 现有 APK 免重装升级 | 方案已定、**待真机** | 同包名 + 同签名 + `versionCode` 递增 + 同 origin（`server.hostname` 设为旧 host、`androidScheme: https`）+ 首次启动清旧 Service Worker；兼容安卓真机验证前不得声称可行 |
 | 切换前完成数据迁移验证、账户隔离验证、核心回归与回滚准备 | 未开始 | 依赖 §3 的云同步部署与 §4 的真实账户验收 |
 | 切换后归档旧底座并停止日常开发 | 未开始 | 切换完成前旧底座只修不加 |
 
@@ -112,7 +112,7 @@
 1. **部署文档同步契约**（`scripts/sql/easy_v2_doc_sync.sql`）：演练库演练、冲突测试、回滚演练已完成（`node scripts/rehearse-staged-sql.mjs`，第二十九刀）；剩下评审 → 独立备份 → 执行。未部署前，新数据只保存在本机。执行后先推一份接近上限的文档，确认网关不会在 8MB 之前拒绝；回滚会丢掉部署后写入的文档（旧客户端的 `account_items` 不受影响）。
 2. **登记账户与健康数据集的绑定**（`easy_private.health_device_access`），否则账户读不到任何设备数据。
 3. **旧共享房间的收紧**：**已完成（2026-12-13）**。先导出 `public.gym_items`（339 行）与权限快照做备份（仓库外 `easy-pro-backup-20261213/`），再执行 `scripts/sql/easy_v2_legacy_room_lockdown.sql`，只读验证：`anon` / `authenticated` 对 `gym_pull(bigint)`、`gym_push(jsonb)` 都已不可执行，`easy_v2_legacy_upgrade(boolean)` 仍可执行，`gym_items` 仍是 339 行。回滚：重新 `grant execute … to public, anon, authenticated`。影响：只有旧客户端 / 旧 APK 的共享房间同步会报权限错误（本地记录不变，仍可导出或认领）；现网 3.16.7 的同步路径不经过这两个接口，线上实测无控制台错误。**同一天另外部署了 `easy_v2_purge`**（只新增 `easy_private.account_purge` 与 `public.easy_v2_purge`；`authenticated` 可执行、`anon` 不可执行；没有替换 `account_push`）——`easy_v2_recycle_bin.sql` 的第一部分「墓碑保留最后内容」仍未执行，它要改线上同步主链路，需要真实账户会话验证后再做。
-4. **OPPO 真机验证**旧 APK 覆盖升级（同 origin + 清 SW + 同签名）。
+4. **兼容安卓真机验证**旧 APK 覆盖升级（同 origin + 清 SW + 同签名）。
 5. **动作图片 / 动画授权**：统一底座不携带；若产品必须有，需另行采购。
 6. **AGPL 义务落地**：已落地（第二十一刀）——关于页写明 AGPL-3.0-or-later 与声明原文，并给出本次构建的许可、源码与第三方声明入口。正式发布时仍需确认：发布构建的提交已推送、仓库公开可访问、发布产物与该提交一致。
 7. **决定旧底座上未合并 PR 的去留**（见 §8）与历史分支清理。
@@ -150,7 +150,7 @@
 - 恢复及分析：增加按真实记录计算的周报与睡眠提示，仍需真实训练数据验收。
 - 地图及营养：增加地图筛选定位、历史记录展开及营养并发修改保护，仍需真实账户验收。
 - 设置：增加隐私与安全、设备及回收站入口，关闭指向上游软件的更新检查。
-- 升级：开发版本 3.16.8-dev，沿用旧包名和存储域并准备旧 Service Worker 清理。签名、OPPO 覆盖升级与回滚仍待验证，未发布。
+- 升级：开发版本 3.16.8-dev，沿用旧包名和存储域并准备旧 Service Worker 清理。签名、安卓覆盖升级与回滚仍待验证，未发布。
 - 全局交互、代码清理、历史迁移和正式发布仍有未完成事项。浏览器局部检查与自动测试不能代替真机、真实账户和设备验收。
 
 ### 2026-12-13 第二轮集成进展（接上一轮，主线 `rebuild/opengym-base`）
@@ -205,3 +205,9 @@
   也没有 Supabase 访问令牌。整集群恢复演练（`auth` / `storage` / 扩展）必须在 Supabase 隔离项目上做，未验证。
 - **旧共享房间**：所有者核实「最近 24 小时仍有调用，暂时不得关闭」，而本清单第 3 条登记「收紧已完成」。
   本轮没有动它，也没有执行任何相关脚本；请所有者确认后再决定是否回滚 `grant execute`。
+
+### 自动发布准备
+
+- 统一主线的 Easy Pro integration and web release 工作流运行前端回归、隔离 SQL、移动浏览器和发布回退演练。构建产物及对应源码按运行保存，「关于」页继续链接到构建所用提交的源码。
+- 首次启用前，核对历史数据迁移、现网备份与回滚结果，并交接旧主线的 Pages 发布权限。禁用旧主线的 PAGES_RELEASE_TOKEN 发布入口后，配置独立的 EASY_PRO_PAGES_TOKEN，以当前 gh-pages 提交设置 EASY_PRO_INITIAL_PAGES_SHA，最后设置 EASY_PRO_AUTO_PUBLISH=true。此后统一主线验证通过自动发布到原网址，公网文件校验失败则恢复上个 Pages 文件树。
+- 签名测试 APK 由 EASY_PRO_BUILD_SIGNED_APK 控制，使用原 Android 签名凭据。兼容安卓机覆盖升级和小米真实数据核验可由执行方代测，验收状态按功能记录。
