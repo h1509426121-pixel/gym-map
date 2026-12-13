@@ -66,6 +66,56 @@ function View({ view, levels, onMuscle, selected, silent, label, hide }) {
   )
 }
 
+// A grouped map: the same geometry drawn by muscle groups instead of single muscles. One <g> per
+// group is one tap target and one keyboard stop for the whole group (a shoulder with its three
+// heads, the lats with the upper back), shaded by a state the caller computed for it. A slug no
+// group claims is plain anatomy and never gets a state.
+function GroupView({ view, groups, label }) {
+  const byGroup = new Map()
+  const plain = []
+  for (const [slug, list] of Object.entries(view.p || {})) {
+    const id = groups.of(slug)
+    if (id) {
+      if (!byGroup.has(id)) byGroup.set(id, [])
+      byGroup.get(id).push(...list)
+    } else {
+      plain.push(...list.map(d => ({ slug, d })))
+    }
+  }
+  const activate = (event, id) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return
+    event.preventDefault()
+    groups.onGroup(id)
+  }
+  return (
+    <svg className="bm-v" viewBox={view.vb} role="group" aria-label={label}>
+      {plain.map((p, i) => (
+        <path key={'p' + p.slug + i} className={INERT.includes(p.slug) ? 'bm-sil' : 'bm-untracked'} d={p.d} />
+      ))}
+      {[...byGroup.entries()].map(([id, paths]) => {
+        const state = groups.stateOf(id)
+        return (
+          <g
+            key={id}
+            className="bm-g"
+            data-group={id}
+            data-state={state}
+            data-selected={String(groups.selected === id)}
+            role="button"
+            tabIndex={0}
+            aria-pressed={groups.selected === id}
+            aria-label={groups.labelOf(id, state)}
+            onClick={() => groups.onGroup(id)}
+            onKeyDown={event => activate(event, id)}
+          >
+            {paths.map((d, i) => <path key={i} d={d} />)}
+          </g>
+        )
+      })}
+    </svg>
+  )
+}
+
 /**
  * <BodyMap load={{ chest: 12, … }} body="male" />
  * `load` is effective sets per muscle (see lib/muscles.js); shading is relative to
@@ -75,8 +125,12 @@ function View({ view, levels, onMuscle, selected, silent, label, hide }) {
  * hands over ready-made steps instead (the live session map, lib/muscles.js sessionLevels).
  * `hits` is the muscle list the picture stands for, most-worked first (`rankOf(load).worked`).
  * Only a read-only map reads it out; a tappable one already names every muscle as its own button.
+ *
+ * `groups` draws the body by muscle groups instead: `{ of(slug) → group id | null, stateOf(id) →
+ * state, labelOf(id, state) → accessible name, viewLabel('front'|'back'), selected, onGroup(id) }`.
+ * The recovery pages use it to show one state per group on the same artwork.
  */
-export default function BodyMap({ load = {}, thresholds, levels: given, body = 'male', onMuscle, selected, hits, className = '' }) {
+export default function BodyMap({ load = {}, thresholds, levels: given, body = 'male', onMuscle, selected, hits, groups, className = '' }) {
   const paths = useBodyPaths()
   const levels = given || levelsOf(load, thresholds)
   const g = paths && (paths[body] || paths.male)
@@ -85,7 +139,10 @@ export default function BodyMap({ load = {}, thresholds, levels: given, body = '
   const named = onMuscle ? '' : (hits || []).filter(m => MUSCLES.includes(m)).map(m => t(MUSCLE_NAME[m])).join(', ')
   return (
     <div className={'bodymap ' + className}>
-      {g ? <>
+      {g ? groups ? <>
+        <GroupView view={g.front} groups={groups} label={groups.viewLabel?.('front')} />
+        <GroupView view={g.back} groups={groups} label={groups.viewLabel?.('back')} />
+      </> : <>
         <View view={g.front} levels={levels} onMuscle={onMuscle} selected={selected} label={named || undefined} hide={!onMuscle && !named} />
         {/* One body, not two loads: the back view adds shapes, never muscles the front lacks. */}
         <View view={g.back} levels={levels} onMuscle={onMuscle} selected={selected} silent={slug => !!g.front.p[slug]?.length} hide={!onMuscle} />

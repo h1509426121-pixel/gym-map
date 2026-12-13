@@ -77,24 +77,10 @@
 .ep-lead { margin: 0 0 8px; color: var(--ep-ink); font-size: 15px; line-height: 20px; font-weight: 600; }
 .ep-note { margin: 10px 0 0; color: var(--ep-ink-2); font-size: 12px; line-height: 16px; }
 
-/* Body map: both views side by side, each keeping its own viewBox aspect ratio. */
-.ep-bm { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; height: clamp(260px, 72vw, 340px); }
-.ep-bm-v { display: block; width: 100%; height: 100%; overflow: visible; touch-action: pan-y; }
-.ep-bm-ph { height: 100%; }
-.ep-bm-sil path, .ep-bm-sil { fill: var(--ep-bg); stroke: var(--ep-sep); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.ep-bm-untracked { fill: var(--ep-bg); stroke: var(--ep-sep); stroke-width: 1; stroke-dasharray: 2 2; vector-effect: non-scaling-stroke; }
-.ep-bm-muscle { cursor: pointer; outline: none; }
-.ep-bm-muscle path { fill: var(--ep-bg); stroke: var(--ep-card); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.ep-bm-muscle[data-state='rest'] path { fill: color-mix(in srgb, var(--ep-rest) 62%, var(--ep-card)); }
-.ep-bm-muscle[data-state='recovering'] path { fill: color-mix(in srgb, var(--ep-recovering) 48%, var(--ep-card)); }
-.ep-bm-muscle[data-state='ready'] path { fill: color-mix(in srgb, var(--ep-ready) 37%, var(--ep-card)); }
-.ep-bm-muscle[data-state='unknown'] path { fill: var(--ep-bg); }
-.ep-bm-muscle[data-selected='true'] path,
-.ep-bm-muscle:focus-visible path { stroke: var(--ep-ink); stroke-width: 2.5; }
 
-.ep-recovery-status { margin: 0; font-size: 15px; line-height: 20px; color: var(--ep-ink-2); }
-.ep-recovery-status[data-state='rest'] { color: var(--ep-rest); }
-.ep-recovery-status[data-state='recovering'] { color: var(--ep-recovering); }
+.ep-recovery-status { margin: 0 0 6px; color: var(--label-2); font-size: var(--fs-subhead); line-height: var(--lh-body); }
+.ep-recovery-status[data-state='rest'] { color: var(--red); }
+.ep-recovery-status[data-state='recovering'] { color: var(--orange); }
 
 .ep-list-reset { margin: 0; padding: 0; list-style: none; }
 .ep-row {
@@ -107,10 +93,6 @@
 .ep-row[aria-pressed='true'] { background: color-mix(in srgb, var(--ep-accent) 8%, transparent); }
 .ep-row-label { display: flex; align-items: center; gap: 8px; font-size: 15px; line-height: 20px; }
 .ep-row-value { color: var(--ep-ink-2); font-size: 13px; line-height: 18px; }
-.ep-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ep-unknown); flex: none; }
-.ep-dot[data-state='rest'] { background: var(--ep-rest); }
-.ep-dot[data-state='recovering'] { background: var(--ep-recovering); }
-.ep-dot[data-state='ready'] { background: var(--ep-ready); }
 
 /* Three primary destinations, fixed order, always reachable. The bottom inset comes from the
    shared variable (index.css: the larger of env() and what the Android app passes), never from
@@ -322,9 +304,6 @@
 /* Safari before 16.2 has no color-mix(): a plain stand-in for every mix above, in the form the
    minifier cannot drop (the same selector and property inside an @supports-not block). */
 @supports not (color: color-mix(in srgb, red 50%, blue)) {
-  .ep-bm-muscle[data-state='rest'] path { fill: var(--ep-rest); fill-opacity: 0.62; }
-  .ep-bm-muscle[data-state='recovering'] path { fill: var(--ep-recovering); fill-opacity: 0.48; }
-  .ep-bm-muscle[data-state='ready'] path { fill: var(--ep-ready); fill-opacity: 0.37; }
   .ep-row[aria-pressed='true'] { background: var(--ep-sep); }
   .ep-card-strong { border-color: var(--ep-accent); }
   .ep-badge { background: var(--ep-sep); }
@@ -349,6 +328,8 @@
 }
 .ep-progress { height: 8px; border-radius: 4px; background: var(--surface-3); overflow: hidden; }
 .ep-progress-fill { display: block; height: 100%; border-radius: 4px; background: var(--green); transition: width var(--med) var(--ease); }
+.ep-progress-fill[data-state='rest'] { background: var(--red); }
+.ep-progress-fill[data-state='recovering'] { background: var(--orange); }
 /* 动作行里「点开记组」的那一块：文字沿用底座的 .lrow-t / .lrow-s，行本身是底座的 .lrow。 */
 .ep-row-main {
   min-height: 44px; padding: 0; background: none; border: 0; color: inherit; font: inherit;
@@ -364,8 +345,6 @@
 :root.ep-duo-on #app { padding-top: calc(var(--sat) + var(--conn) + 8px + var(--ep-duo-offset, 0px)); }
 
 /* Lead sections share one quiet accent. The muscle graphic and training numbers carry the page. */
-.ep-recovery,
-.ep-training,
 .ep-data {
   --ep-ink: #172437;
   --ep-ink-2: #53647a;
@@ -375,7 +354,7 @@
   --ep-lead-bg: #e9f2ff;
   --ep-delta: #1a7f37;
 }
-[data-theme='dark'] :is(.ep-recovery, .ep-training, .ep-data) {
+[data-theme='dark'] .ep-data {
   --ep-ink: #edf3fc;
   --ep-ink-2: #a8b9d1;
   --ep-bg: #111925;
@@ -384,33 +363,20 @@
   --ep-lead-bg: #1c2c44;
   --ep-delta: #4cd964;
 }
-:is(.ep-recovery, .ep-training, .ep-data) .ep-page-head { margin-block: 6px 18px; }
-:is(.ep-recovery, .ep-training, .ep-data) .ep-page-title {
+.ep-data .ep-page-head { margin-block: 6px 18px; }
+.ep-data .ep-page-title {
   font-size: 32px;
   line-height: 1.12;
   letter-spacing: -.035em;
 }
-:is(.ep-recovery, .ep-training, .ep-data) .ep-page-summary { font-size: 14px; }
-:is(.ep-recovery, .ep-training, .ep-data) .ep-head-actions { max-width: 45%; }
-.ep-training .ep-profile-btn { min-width: 0; padding-inline: 6px; }
+.ep-data .ep-page-summary { font-size: 14px; }
+.ep-data .ep-head-actions { max-width: 45%; }
 
-.ep-feature, .ep-recovery-advice {
+.ep-feature {
   background: var(--ep-lead-bg);
   border-color: var(--ep-sep);
 }
-[data-theme='dark'] :is(.ep-recovery, .ep-training, .ep-data) .ep-btn-primary { color: #11243f; }
-.ep-recovery-advice { border-radius: 12px; padding: 12px 14px; }
-.ep-recovery-advice .ep-card-title { margin-bottom: 4px; font-size: 14px; }
-.ep-recovery-advice .ep-lead { margin-bottom: 0; line-height: 1.55; }
-.ep-recovery-figure { padding-block: 14px 0; }
-.ep-recovery-orientation {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  text-align: center;
-  color: var(--ep-ink-2);
-  font-size: 12px;
-  padding-block: 6px 0;
-}
+[data-theme='dark'] .ep-data .ep-btn-primary { color: #11243f; }
 .ep-period { color: var(--ep-ink-2); font-size: 13px; white-space: nowrap; }
 .ep-data-overview .ep-tile { background: var(--ep-card); }
 .ep-data-overview .ep-tile strong { font-variant-numeric: tabular-nums; }
@@ -438,15 +404,9 @@
 
 /* ── 简洁版一级页面（恢复 / 训练 / 数据）：日期在标题上方、一句状态、入口成列表 ── */
 .ep-page-date { margin: 0 0 2px; color: var(--ep-ink-2); font-size: 13px; line-height: 18px; }
-.ep-status { margin: 0 0 12px; color: var(--ep-ink); font-size: 17px; line-height: 24px; font-weight: 600; }
 .ep-chevron { flex: none; display: grid; place-items: center; color: var(--ep-ink-2); }
 .ep-chevron svg { display: block; width: 18px; height: 18px; }
-.ep-entries, .ep-attention { margin: 0 0 12px; }
-.ep-meter { margin-top: 10px; }
-.ep-meter-track { height: 8px; border-radius: 4px; background: var(--ep-bg); overflow: hidden; }
-.ep-meter-fill { display: block; height: 100%; border-radius: 4px; background: var(--ep-ready); }
-.ep-meter-fill[data-state='rest'] { background: var(--ep-rest); }
-.ep-meter-fill[data-state='recovering'] { background: var(--ep-recovering); }
+.ep-entries { margin: 0 0 12px; }
 
 /* 训练首页：右上角的地图入口、清单下的「添加动作」、没有训练时的一句「今日休息」。 */
 .ep-map-btn {

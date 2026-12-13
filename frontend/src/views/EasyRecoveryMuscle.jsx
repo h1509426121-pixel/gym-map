@@ -11,6 +11,8 @@ import { EASY_BY_ID, EASY_STATES, EASY_STATE_LABEL, hoursToReady } from '../lib/
 import { STIMULUS_WINDOW_DAYS } from '../lib/easy-stimulus.js'
 import { FEEDBACK_LABEL, clearRecoveryFeedback, lastFeedbackOf, setRecoveryFeedback } from '../lib/easy-recovery-feedback.js'
 import { t } from '../lib/i18n.js'
+import { Button, Row, Section } from '../components/ui.jsx'
+import Icon from '../components/Icon.jsx'
 
 // 肌群详情 —— 恢复首页点开一个肌群后的二级页。
 //
@@ -62,88 +64,72 @@ export default function EasyRecoveryMuscle() {
     : EASY_STATE_LABEL[state] + (hours ? ` · 预计约 ${hours} 小时后恢复（估算）` : '')
 
   return (
-    <div className="ep-page ep-recovery-detail-page">
-      <header className="ep-page-head">
-        <button type="button" className="ep-back" onClick={() => nav('/recovery')}>‹ 恢复</button>
-        <h1 className="ep-page-title">{muscle.name}</h1>
-        <p className="ep-page-summary">{EASY_STATE_LABEL[state]}</p>
-      </header>
+    <div className="narrow">
+      <div className="hdr">
+        <button type="button" className="iconbtn" data-back="/recovery" onClick={() => nav('/recovery')} aria-label="恢复"><Icon name="chevronLeft" /></button>
+        <div>
+          <h1>{muscle.name}</h1>
+          <div className="sub">{EASY_STATE_LABEL[state]}</div>
+        </div>
+      </div>
 
-      <section className="ep-card" aria-label="恢复估算">
+      <div className="card" aria-label="恢复估算">
         <p className="ep-recovery-status" data-state={state}>{statusText}</p>
-        {current?.legacy && <p className="ep-note">参考旧训练：{current.lastWorkout.day} · {current.lastWorkout.movementName}</p>}
+        {current?.legacy && <p className="muted small">参考旧训练：{current.lastWorkout.day} · {current.lastWorkout.movementName}</p>}
         {pct != null && (
-          <div className="ep-meter">
-            <div className="ep-meter-track" role="progressbar" aria-label="恢复估算" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
-              <span className="ep-meter-fill" data-state={state} style={{ width: `${pct}%` }} />
+          <>
+            <div
+              className="ep-progress"
+              role="progressbar"
+              aria-label="恢复估算"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={pct}
+            >
+              <span className="ep-progress-fill" data-state={state} style={{ width: `${pct}%` }} />
             </div>
-            <p className="ep-note" style={{ marginTop: 6 }}>恢复估算约 {pct}%（模型估算，不是检测）</p>
-          </div>
+            <p className="muted small">恢复估算约 {pct}%（模型估算，不是检测）</p>
+          </>
         )}
-        <p className="ep-lead" style={{ marginTop: 10 }}>{advice}</p>
-      </section>
+        <p>{advice}</p>
+      </div>
 
-      <section className="ep-card" aria-label="训练量">
-        <h2 className="ep-card-title">近 {STIMULUS_WINDOW_DAYS} 天训练量</h2>
-        {muscleSources.length > 0 ? (
-          <ul className="ep-list-reset">
-            {muscleSources.map(s => (
-              <li key={s.id}>
-                <div className="ep-row ep-row-static">
-                  <span className="ep-row-label">{s.name}</span>
-                  <span className="ep-row-value">{s.sets} 组 · {s.sessions} 次</span>
-                </div>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="ep-note" style={{ marginTop: 0 }}>近 {STIMULUS_WINDOW_DAYS} 天没有记录到这个肌群的正式组。</p>
-        )}
-      </section>
+      <Section title={`近 ${STIMULUS_WINDOW_DAYS} 天训练量`}>
+        {muscleSources.length > 0
+          ? muscleSources.map(s => <Row key={s.id} title={s.name} value={`${s.sets} 组 · ${s.sessions} 次`} />)
+          : <Row title={`近 ${STIMULUS_WINDOW_DAYS} 天没有记录到这个肌群的正式组。`} />}
+      </Section>
 
-      <section className="ep-card" aria-label="其它运动">
-        <h2 className="ep-card-title">其它运动（近 30 天）</h2>
-        {activities.length > 0 ? (
-          <ul className="ep-list-reset">
-            {activities.map((a, i) => (
-              <li key={a.d + ':' + i}>
-                <div className="ep-row ep-row-static">
-                  <span className="ep-row-label">{t(a.label)}</span>
-                  <span className="ep-row-value">{cnDate(a.d)} · {a.min} 分钟</span>
-                </div>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="ep-note" style={{ marginTop: 0 }}>近 30 天没有登记会练到这个肌群的其它运动。</p>
-        )}
-      </section>
+      <Section title="其它运动（近 30 天）">
+        {activities.length > 0
+          ? activities.map((a, i) => <Row key={a.d + ':' + i} title={t(a.label)} value={`${cnDate(a.d)} · ${a.min} 分钟`} />)
+          : <Row title="近 30 天没有登记会练到这个肌群的其它运动。" />}
+      </Section>
 
       {/* 只有真的记录了睡眠才说睡眠；没有记录就不写结论。 */}
       {sleep && (
-        <section className="ep-card" aria-label="睡眠">
-          <h2 className="ep-card-title">睡眠</h2>
-          <p className="ep-note" style={{ marginTop: 0 }}>
+        <div className="card" aria-label="睡眠">
+          <h2>睡眠</h2>
+          <p className="muted">
             {`${cnDate(sleep.d)} 睡了 ${hm(sleep.minutes)}${sleep.source === 'device' ? '（设备记录）' : '（手动记录）'}。`}
             {sleep.d === today && sleep.minutes < 360 ? '不足 6 小时，今天建议降低强度或休息。' : ''}
           </p>
-        </section>
+        </div>
       )}
 
-      <section className="ep-card" aria-label="酸痛反馈">
-        <h2 className="ep-card-title">酸痛反馈</h2>
-        <div className="ep-row-actions" style={{ paddingTop: 0 }}>
-          <button type="button" className="ep-btn" onClick={() => { update(s => { setRecoveryFeedback(s, id, 'sore') }); toast('已记录：仍有明显酸痛') }}>仍有明显酸痛</button>
-          <button type="button" className="ep-btn" onClick={() => { update(s => { setRecoveryFeedback(s, id, 'reset') }); toast('已记录：感觉已经恢复') }} disabled={!canReset}>感觉已经恢复</button>
-        </div>
+      <Section title="酸痛反馈" footer="反馈只调整恢复估算，训练记录不变。">
+        <Row title="仍有明显酸痛" subtitle="给这个肌群加一份负荷">
+          <Button size="sm" onClick={() => { update(s => { setRecoveryFeedback(s, id, 'sore') }); toast('已记录：仍有明显酸痛') }}>记录</Button>
+        </Row>
+        <Row title="感觉已经恢复" subtitle="清掉之前的负荷">
+          <Button size="sm" disabled={!canReset} onClick={() => { update(s => { setRecoveryFeedback(s, id, 'reset') }); toast('已记录：感觉已经恢复') }}>记录</Button>
+        </Row>
         {lastFeedback && (
-          <p className="ep-note" role="status">
-            上次反馈：{FEEDBACK_LABEL[lastFeedback.type]}（{when(lastFeedback.at)}）
-            <button type="button" className="ep-link" style={{ marginLeft: 4 }} onClick={() => update(s => { clearRecoveryFeedback(s, id) })}>撤销</button>
-          </p>
+          <Row title={`上次反馈：${FEEDBACK_LABEL[lastFeedback.type]}（${when(lastFeedback.at)}）`}>
+            <Button size="sm" variant="ghost" onClick={() => update(s => { clearRecoveryFeedback(s, id) })}>撤销</Button>
+          </Row>
         )}
-        <p className="ep-note">反馈只调整恢复估算，训练记录不变。</p>
-      </section>
+      </Section>
     </div>
   )
 }
