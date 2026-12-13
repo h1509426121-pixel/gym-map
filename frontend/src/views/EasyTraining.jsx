@@ -62,7 +62,7 @@ export default function EasyTraining() {
 
   const summary = running
     ? '训练进行中'
-    : pending.length ? `今日 ${pending.length} 个训练待完成` : sessions.length ? '今天的训练已完成' : '今天是休息日'
+    : pending.length ? `今日 ${pending.length} 个训练待完成` : sessions.length ? '今天的训练已完成' : '今天好好休息'
 
   return (
     <div className="ep-page ep-training">
