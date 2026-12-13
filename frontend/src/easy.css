@@ -823,3 +823,80 @@ body.ep-no-tabs .ep-page { padding-bottom: calc(var(--ep-tap) + 24px); }
 .ep-analysis-overview .ep-tile strong { font-size: 24px; line-height: 30px; font-variant-numeric: tabular-nums; }
 .ep-analysis-overview .ep-tile-long strong { font-size: 18px; line-height: 24px; }
 .ep-tile-long strong { font-size: 18px; line-height: 24px; }
+/* 器械地图的竖版示意图（旧版手机上的那张图）：器械是圆角卡片，名字写在卡片上，选中的蓝色描边。
+   颜色沿用旧版 map.css 的取值；深色下换成旧版的深色取值。 */
+.ep-gmap-card { padding: 8px; }
+.ep-gmap-scroll {
+  overflow: auto; max-height: 70vh; border-radius: 12px; background: var(--ep-card);
+  -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+}
+.ep-gmap-svg { display: block; height: auto; touch-action: pan-x pan-y; }
+.ep-gmap-floor { fill: var(--ep-map-floor, #fcfdfd); }
+.ep-gmap-stairs rect { fill: var(--ep-map-stairs-fill, #eef1f4); stroke: none; }
+.ep-gmap-stairs path { stroke: var(--ep-map-stairs-line, #c9d3db); fill: none; }
+.ep-gmap-station { cursor: pointer; outline: none; }
+.ep-gmap-foot { fill: var(--ep-map-station-fill, #e9ecef); stroke: none; }
+.ep-gmap-station[data-state='match'] .ep-gmap-foot {
+  fill: var(--ep-map-filter-fill, #edf2ff); stroke: var(--ep-accent); stroke-width: 1.5; vector-effect: non-scaling-stroke;
+}
+.ep-gmap-station[data-state='selected'] .ep-gmap-foot {
+  fill: var(--ep-map-selected-fill, #e2eafe); stroke: var(--ep-accent); stroke-width: 2; vector-effect: non-scaling-stroke;
+}
+.ep-gmap-station[data-state='muted'] { opacity: 0.48; }
+.ep-gmap-station[data-off] .ep-gmap-foot { stroke-dasharray: 4 3; }
+.ep-gmap-station:focus-visible .ep-gmap-foot { stroke: var(--ep-ink); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.ep-gmap-symbol {
+  fill: none; stroke: var(--ep-map-station-detail, #87929e); stroke-width: 1.2px; vector-effect: non-scaling-stroke;
+  stroke-linecap: round; stroke-linejoin: round; pointer-events: none;
+}
+/* 写了名字的器械不画符号（旧版：标签可见时符号隐藏）。 */
+.ep-gmap-station[data-label='true'] .ep-gmap-symbol { display: none; }
+.ep-gmap-label { fill: var(--ep-map-station-ink, #414954); font-family: var(--ep-font); pointer-events: none; user-select: none; }
+.ep-gmap-label[data-state='selected'] { fill: var(--ep-accent); }
+.ep-gmap-label[data-state='muted'] { opacity: 0.55; }
+.ep-gmap-zoom { display: flex; gap: 8px; margin-top: 8px; }
+.ep-gmap-zoom .ep-btn { flex: 1; }
+[data-theme='dark'] .ep-gmap-card {
+  --ep-map-station-fill: #293440; --ep-map-station-ink: #e9edf4; --ep-map-station-detail: #7b8996;
+  --ep-map-selected-fill: #263a62; --ep-map-filter-fill: #243247; --ep-map-floor: #1c1c1e;
+  --ep-map-stairs-fill: #26313c; --ep-map-stairs-line: #52616f;
+}
+
+/* 详情：器械名、动作指导、记录训练——旧版地图底下的那一块。 */
+.ep-gmap-sheet {
+  margin-top: 8px; padding: 14px 16px 16px; border-radius: var(--ep-radius);
+  background: var(--ep-card); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+.ep-gmap-sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.ep-gmap-sheet-head h2 { margin: 0; font-size: 22px; line-height: 28px; font-weight: 700; }
+.ep-gmap-close {
+  flex: none; width: var(--ep-tap); height: var(--ep-tap); margin: -8px -8px 0 0; border: 0; background: none;
+  color: var(--ep-ink-2); font-size: 22px; line-height: 1; cursor: pointer;
+}
+.ep-gmap-guide {
+  display: flex; align-items: center; gap: 6px; min-height: var(--ep-tap); padding: 0; border: 0; background: none;
+  color: var(--ep-accent); font-size: 16px; font-weight: 600; cursor: pointer;
+}
+.ep-gmap-record {
+  display: block; width: 100%; min-height: 52px; margin-top: 10px; border: 0; border-radius: 14px;
+  background: var(--ep-accent); color: #fff; font-size: 17px; font-weight: 600; cursor: pointer;
+}
+.ep-gmap-more {
+  display: block; margin: 10px auto 0; min-height: var(--ep-tap); border: 0; background: none;
+  color: var(--ep-ink-2); font-size: 13px; cursor: pointer;
+}
+
+/* 搜索在地图下面：搜索框加一个筛选按钮。 */
+.ep-gmap-search {
+  display: flex; align-items: center; gap: 4px; margin-top: 10px; padding: 4px 4px 4px 14px;
+  border-radius: 14px; background: var(--ep-bg);
+}
+.ep-gmap-search-input {
+  flex: 1; min-width: 0; min-height: var(--ep-tap); border: 0; background: none;
+  color: var(--ep-ink); font-size: 16px; outline: none;
+}
+.ep-gmap-filter {
+  flex: none; width: var(--ep-tap); height: var(--ep-tap); border: 0; border-radius: 10px; background: none;
+  color: var(--ep-ink-2); cursor: pointer; display: grid; place-items: center;
+}
+.ep-gmap-filters { display: grid; gap: 8px; margin-top: 8px; }

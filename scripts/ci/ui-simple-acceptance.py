@@ -110,7 +110,11 @@ def main():
 
                     # ---- 从地图返回训练页 ----
                     page.goto(f"{url}#/gym-map")
-                    expect(page.get_by_role("heading", name="器械地图", exact=True).first).to_be_visible()
+                    # 有内置场馆时是竖版示意图（标题「地图」），否则是平面图（标题「器械地图」）。
+                    if page.locator(".ep-gmap-svg").count():
+                        expect(page.get_by_role("heading", name="地图", exact=True).first).to_be_visible()
+                    else:
+                        expect(page.get_by_role("heading", name="器械地图", exact=True).first).to_be_visible()
                     if page.get_by_role("button", name="管理").count():
                         assert page.locator('.ep-gymmap button:has-text("导入")').count() == 0, "地图首屏仍有导入按钮"
                     page.locator(".ep-back").first.click()
