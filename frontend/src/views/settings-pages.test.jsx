@@ -135,16 +135,19 @@ describe('the root', () => {
     expect(rowTitled('关于').querySelector('.lrow-v').textContent).toMatch(/^v\d+\.\d+\.\d+/)
   })
 
-  it('Easy Pro 的设置首页是它自己的五组入口：没有搜索框，每一行都通向一个页面', () => {
+  it('Easy Pro 的设置首页是它自己的四组入口：没有搜索框，每一行都通向一个页面', () => {
     applyEasyPolicy()
     mount()
-    // 个人资料卡 + 账户 / 训练 / 数据与设备 / 使用体验 / 其他
-    expect(titles()).toEqual(['本机模式', 'Easy Pro 账户', '训练场馆', '训练偏好', '设备与健康', '数据与同步', '备份与恢复', '外观', '交互反馈', '关于与更新', '隐私与安全'])
-    expect([...host.querySelectorAll('.sect-t')].map(h => h.textContent)).toEqual(['账户', '训练', '数据与设备', '使用体验', '其他'])
+    // 个人资料卡（账户只有这一个入口）+ 训练 / 数据与设备 / 使用体验 / 其他
+    expect(titles()).toEqual(['本机模式', '训练场馆', '训练偏好', '设备与健康', '数据与同步', '备份与恢复', '外观', '交互反馈', '关于与更新', '隐私与安全'])
+    expect([...host.querySelectorAll('.sect-t')].map(h => h.textContent)).toEqual(['训练', '数据与设备', '使用体验', '其他'])
     expect(host.querySelector('.sp-search')).toBeNull()
     expect(host.querySelectorAll('.sp-version')).toHaveLength(0)
+    // 账户只有个人资料卡一个入口：卡片与「Easy Pro 账户」那一行原来都通向 /account。
+    expect(host.querySelectorAll('.sp-acct')).toHaveLength(1)
+    expect([...host.querySelectorAll('.lrow-t')].map(h => h.textContent)).not.toContain('Easy Pro 账户')
     // 每一行都通向一个页面：独立页面带来源，设置页走 /settings/<page>。
-    act(() => rowTitled('Easy Pro 账户').click())
+    act(() => host.querySelector('.sp-acct').click())
     expect(mocks.navs.at(-1)).toEqual(['/account', { state: { from: '/settings' } }])
     act(() => rowTitled('训练场馆').click())
     expect(mocks.navs.at(-1)).toEqual(['/gym-map', { state: { from: '/settings' } }])
