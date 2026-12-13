@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { getEasyAccount } from '../lib/easy-account-singleton.js'
 import { getLocalProfiles } from '../lib/easy-local-profiles-singleton.js'
 import { MAX_NAME } from '../lib/easy-local-profiles.js'
@@ -39,6 +39,9 @@ function when(at) {
 
 export default function EasyProfiles() {
   const nav = useNavigate()
+  // 设置首页的「账户与个人资料」里也有这一页的入口：从那里进来，返回键回到设置。
+  const from = useLocation().state?.from
+  const backLabel = from === '/settings' ? '设置' : null
   const profiles = getLocalProfiles()
   const fileRef = useRef(null)
   const S = useStore(s => s.S)
@@ -141,7 +144,7 @@ export default function EasyProfiles() {
   return (
     <div className="ep-page ep-profiles">
       <header className="ep-page-head">
-        <button type="button" className="ep-back" onClick={() => nav('/training')}>‹ 训练</button>
+        <button type="button" className="ep-back" onClick={() => backLabel ? nav(-1) : nav('/training')}>‹ {backLabel || '训练'}</button>
         <h1 className="ep-page-title">本机档案</h1>
         <p className="ep-page-summary">这台设备上的每个人各有一份档案：训练记录、计划和身体数据各归各的。</p>
       </header>
