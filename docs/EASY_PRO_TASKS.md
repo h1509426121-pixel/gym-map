@@ -519,3 +519,49 @@ videos（`views/Workout.jsx:616`、`components/SetVideo.jsx:225`）、watch（`l
   **回滚来源**：gh-pages 上一版 `df3f3db6`（3.16.18）。
   公网核对：`version.json` 3.16.19；打开正式站（390×844）——「数据」首页依次是 训练概览 → 近期进步 → 身体数据，
   「训练历史」入口 1 个且点进去到达 `#/history`；无横向溢出、无控制台错误。
+
+## 10. 原生化重构台账（2026-12-14 所有者最高优先级指令）
+
+所有者指令：不再用兼容层 / CSS 覆盖 / 适配器让 Easy Pro「看起来像」openGym；Easy Pro 的原有功能必须以 openGym 原生实现为底座重写，
+旧组件、旧页面、重复业务逻辑与独立样式可以删除。**受保护的是数据而不是旧实现**：历史训练记录、身体数据、原始记录 ID、训练计划、
+账户关系、搭子关系、器械地图、动作↔器械关联、小米健康历史、同步队列、账户缓存、回收站、冲突记录与历史格式兼容能力一律不动。
+本节是这次重构的唯一台账，逐项登记每项功能的最终实现是否真正融入底座。
+
+### 10.1 基线核对（2026-12-14，开工前）
+
+| 项 | 核对结果 |
+|---|---|
+| 唯一开发主线 | `rebuild/opengym-base` @ `78d9092a`（2026-12-14 01:44），底座是 openGym v1.4.6（`UPSTREAM.md`） |
+| 生产发布分支 | `gh-pages` @ `67a5f392`，现网 **3.16.19**；`release-source.json` 登记的源码提交是主线 `f6dda1b8`，`index.html` SHA-256 `90832a9f…c8484` |
+| 工作分支 | `refactor/native-opengym-20261214`（从主线头切出，不在 main / gh-pages 上直接改） |
+| 相关未合入 PR | #237、#236、#234、#230、#228 仍开着。基线取主线头，**本轮不合并**：#237 新增的是又一个 Easy 页面（`views/EasyPlan.jsx`），与「周计划是同一训练系统的内容视图」相反；#236 / #234 / #230 / #228 基于更早的主线状态，内容与本轮重叠 |
+| 旧底座 | `main` / `gh-pages` 是旧版代码树，冻结；本轮不碰 |
+| 环境限制 | 2 核 / 3 GB 内存；`gh` 未登录，发布只能走 `scripts/ci/publish-pages.py` 的既有授权路径 |
+
+### 10.2 判定口径（防伪重构）
+
+只改 CSS、只换名字、只把旧组件包进新组件、只隐藏重复入口、继续维护两套核心业务、只统一外观不统一底层、新功能依赖待淘汰体系、
+新旧页面操作方式不同、删旧实现导致历史数据读不到——**都不算完成**。必须保留的兼容层要写明保留原因、依赖范围与移除条件。
+
+### 10.3 台账
+
+状态：待审计 / 进行中 / 已完成（代码）/ 已验证（单测 + 真实页面）/ 阻塞。
+
+| # | 功能 | 现有 Easy Pro 实现 | 原生底座 | 决定 | 状态 |
+|---|---|---|---|---|---|
+| A1 | 训练组编辑组件 | `components/EasySetPanel.jsx`（第二套记组 UI） | `ExerciseBlock`（`views/Workout.jsx` 内，已支持 compact / dense） | 把 `ExerciseBlock` 提为原生组件 `components/ExerciseBlock.jsx`；训练首页的记组面板直接渲染它；删除 `EasySetPanel.jsx` | 进行中 |
+| A2 | 训练组编辑逻辑 | `lib/easy-quick-record.js` 的 `toggleRow / setRowField / addRow / removeRow / addWarmup` | `ActiveWorkout` 里的 `toggle / checkedToggle / setField / addSet / removeSet / addWarmup / startTimed / deleteActiveSet / copyActiveSet / removeActiveExercise` | 抽到原生模块 `lib/active-session.js`，训练页与训练首页共用同一份；删除 `easy-quick-record.js` | 进行中 |
+| A3 | 会话开始 / 结束 / 加动作 | `startToday / finishAndSave / pickAndAddExercise` | `sheets.jsx` 的 `beginWorkout(stay)` / `finishWorkoutNow` / `exercisePicker`、`Nfc.jsx addExerciseToSession` | 并入 `lib/active-session.js`，成为所有训练入口（地图、动作库、搭子、历史补记）的唯一入口 | 进行中 |
+| A4 | 训练首页 | `views/EasyTraining.jsx`（`.ep-*` 样式 + 自绘清单） | 原生 UI 组件（`components/ui.jsx`）、原生主题变量 | 用原生组件重写，保留「日期 + 标题 + 进度 + 平铺动作清单 + 点开记组」的简洁形态；记组面板换成原生 `ExerciseBlock` | 进行中 |
+| A5 | 周计划 | `views/Plan.jsx`（原生）+ `components/EasyTrainingSwitch.jsx` | `Plan.jsx` / `RoutineEdit.jsx` | 周计划保持原生实现；切换条只做导航，不另起一套计划业务 | 待审计 |
+| B | 器械地图 | `views/EasyGymMap.jsx`、`lib/easy-gymmap*.js`、`components/GymMapSheets.jsx` | `components/GymMap.jsx`、`lib/equipment.js`、`lib/gym-places.js`、`lib/gym-inventory.js`、`MachinePicker` | 待审计后登记 | 待审计 |
+| C | 肌肉恢复 | `components/EasyBodyMap.jsx`、`lib/easy-muscles.js`（16 肌群第二套库）、`lib/easy-recovery-*.js`、`views/EasyRecoveryMuscle*.jsx` | `components/BodyMap.jsx`、`lib/muscles.js`、`lib/recovery.js`、`lib/recovery-view.js`、`lib/exercise-muscle-map.json` | 待审计后登记 | 待审计 |
+| D | 健身搭子 | `lib/easy-partner*.js`、`lib/easy-duo.js`、`store/useDuo.js`、`components/EasyDuoBar.jsx` | 统一训练引擎与训练组组件 | 待审计后登记 | 待审计 |
+| E | 数据与统计 | `views/EasyData.jsx`、`EasyAnalysis.jsx`、`EasyDataBody.jsx`、`lib/easy-analytics.js`、`easy-data-stats.js`、`easy-body-summary.js`、`easy-weekly-report.js` | `views/Stats.jsx`、`History.jsx`、`Measurements.jsx`、`LineChart`、`StatBars`、`Heatmap`、`lib/measurements.js` | 待审计后登记 | 待审计 |
+| F | 账户与同步 | `lib/easy-account*.js`、`views/EasyAccount.jsx`、`EasyEntry.jsx`、`EasySync.jsx`、`EasyBackup.jsx` | 统一前端状态（`store/useStore.js`）、持久化与页面生命周期；**不恢复**上游账户服务 / 自托管 / 通行密钥 | 待审计后登记 | 待审计 |
+| G | 界面与样式 | `frontend/src/easy.css`（629 行，含重复的设计变量与通用组件样式） | `index.css` 设计变量、`components/ui.jsx`（Section / Row / Switch / Segmented / Button / TextField / SelectRow）、原生弹窗与导航 | 逐段归类：重复变量与通用样式删除；特色功能样式继承原生变量 | 待审计 |
+
+### 10.4 阶段顺序
+
+A 训练系统（底座级，先做）→ B 器械地图 → C 肌肉恢复 → D 健身搭子 → E 数据与统计 → F 账户与同步 → G 界面与 easy.css 清理 → 回归、版本、发布。
+每阶段单独提交，阶段内先跑受影响单测再跑全量。
