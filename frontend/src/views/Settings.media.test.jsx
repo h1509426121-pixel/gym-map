@@ -12,8 +12,7 @@ import { jpeg } from '../lib/media-samples.test-util.js'
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
 /* Settings → Data with photos and videos: the JSON export says it leaves them out, the zip export
-   carries them, Import takes either, and "Reset everything" takes the files too — on the server
-   once the empty state is there, and on this device except what a stash still refers to. */
+   carries them, and Import takes either. */
 const mocks = vi.hoisted(() => {
   const state = { S: null, user: null, config: null, sync: { status: 'ok' }, stashed: new Set() }
   state.replaceState = vi.fn()
@@ -205,44 +204,5 @@ describe('Settings — photos and videos', () => {
     expect(mocks.importBackup.mock.calls[1][1]).toEqual({ mergeWith: null })
   })
 
-  it('Reset, signed in: pushes, asks the server to sweep, and keeps only what a stash refers to', async () => {
-    mocks.user = { id: 'u1', name: 'Ana' }
-    mocks.config = { media: { imageMB: 2 } }
-    const other = 'c'.repeat(64)
-    await media.put(HASH, new Blob([PHOTO]), { mime: 'image/jpeg', pending: false })
-    await media.put(other, new Blob(['x']), { mime: 'image/png', pending: true })
-    mocks.stashed = new Set([other])
-    await mount()
-    act(() => { row('Reset everything').click() })
-    act(() => { mocks.confirmSheet.mock.calls[0][0].onConfirm() })
-    await until(async () => !(await media.has(HASH)))
-    expect(mocks.pushState).toHaveBeenCalled()
-    expect(mocks.api.mock.calls.map(c => c[0])).toContain('/api/media/sweep')
-    expect(await media.has(HASH)).toBe(false)
-    expect(await media.has(other)).toBe(true)
-  })
-
-  it('Reset: no sweep before the empty state is on the server, nor for a guest', async () => {
-    mocks.user = { id: 'u1', name: 'Ana' }
-    mocks.config = { media: { imageMB: 2 } }
-    mocks.sync = { status: 'offline' }
-    await mount()
-    act(() => { row('Reset everything').click() })
-    act(() => { mocks.confirmSheet.mock.calls[0][0].onConfirm() })
-    await until(() => mocks.pushState.mock.calls.length > 0)
-    await settle()
-    expect(mocks.api.mock.calls.map(c => c[0])).not.toContain('/api/media/sweep')
-    act(() => root.unmount())
-    root = createRoot(host)
-    mocks.user = null
-    mocks.sync = { status: 'ok' }
-    mocks.confirmSheet.mockClear(); mocks.api.mockClear()
-    await media.put(HASH, new Blob([PHOTO]), { mime: 'image/jpeg', pending: true })
-    await mount()
-    act(() => { row('Reset everything').click() })
-    act(() => { mocks.confirmSheet.mock.calls[0][0].onConfirm() })
-    await until(async () => !(await media.has(HASH)))
-    expect(mocks.api).not.toHaveBeenCalled()
-    expect(await media.has(HASH)).toBe(false)
-  })
+  // 「全部重置」不再提供入口（产品指令 §9）：随重置清掉照片与视频的那一步也就没有入口了。
 })
