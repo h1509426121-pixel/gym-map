@@ -81,7 +81,8 @@ export default function EasyData() {
       <header className="ep-page-head ep-page-head-row">
         <div>
           <p className="ep-page-date">{cnDateWeek(today)}</p>
-          <h1 className="ep-page-title">身体数据</h1>
+          {/* 标题用「数据」：发布闸门 scripts/ci/release-browser.py 按这个名字找这一页。 */}
+          <h1 className="ep-page-title">数据</h1>
         </div>
         <EasySettingsLink />
       </header>
