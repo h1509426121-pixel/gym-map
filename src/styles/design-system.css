@@ -43,6 +43,10 @@ body {
   font-family: var(--ep-font-family);
   font-size:var(--ep-role-body-size);
   line-height:var(--ep-leading-role-body);
+  /* Chinese line breaking: a closing bracket or a full stop never starts a line, and a last line
+     never keeps a single character. Both are inherited text rules, not per-page overrides. */
+  line-break: strict;
+  text-wrap: pretty;
   background: var(--bg-canvas);
   color: var(--text-primary);
 }
@@ -123,8 +127,10 @@ button { display: inline-block; width: auto; }
 /* ---------- 4. Page chrome ---------- */
 .app > .header { padding-top: max(10px, env(safe-area-inset-top, 0px)); }
 .easy-title-row { flex-wrap: nowrap; gap: 8px; }
-.easy-page-heading { flex: 1 1 0; min-width: 0; grid-template-rows: var(--ep-subtitle-height) auto; }
-.easy-page-subtitle { color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.easy-page-heading { flex: 1 1 0; min-width: 0; grid-template-rows: minmax(var(--ep-subtitle-height), auto) auto; }
+/* The subtitle is the page's date line: it keeps its own row and wraps instead of being cut by an
+   ellipsis when the header actions leave it a narrow column. An empty subtitle still holds the row. */
+.easy-page-subtitle { color: var(--text-secondary); white-space: normal; overflow: visible; overflow-wrap: anywhere; text-overflow: clip; }
 .easy-header-actions { flex-wrap: nowrap; gap: 4px; }
 .easy-header-actions > * { flex: none; }
 .easy-header-actions #view-map { min-width: var(--ep-tap); padding-inline: 4px; white-space: nowrap; gap: 4px; }
@@ -233,7 +239,7 @@ input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webki
 /* A settings row that owns a select keeps the row language: label left, value right, one chevron. */
 .ep-row-select { align-items: center; }
 .ep-row-select .ep-select-trigger { flex: 1 1 auto; width: auto; min-width: 0; min-height: 44px; padding: 0; border: 0; border-radius: 0; background: transparent; justify-content: flex-end; gap: 6px; }
-.ep-row-select .ep-select-text { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; color: var(--muted); font-size: var(--ep-role-meta-size); font-weight: var(--ep-weight-role-meta); line-height: var(--ep-leading-role-meta); }
+.ep-row-select .ep-select-text { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; text-align: end; color: var(--muted); font-size: var(--ep-role-meta-size); font-weight: var(--ep-weight-role-meta); line-height: var(--ep-leading-role-meta); }
 .ep-row-select .ep-select-trigger:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: 6px; }
 
 /* ---------- 6. Recovery page (single owner) ----------
@@ -293,8 +299,9 @@ input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webki
 #easy-recovery-calibration-feedback { min-height: 1.4em; margin: 6px 0 0; color: var(--muted); font-size: var(--ep-role-meta-size); }
 #easy-recovery-note { margin: 12px 0 0; color: var(--muted); }
 #easy-recovery-other, .easy-recovery-explanation { margin-top: 12px; padding: 10px 0; color: var(--muted); }
-/* The two folded sections read as rows, not as orphan headings: one tap target, one chevron on the right. */
-#easy-recovery-other > summary, .easy-recovery-explanation > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: var(--ep-tap, 44px); padding: 0 2px; color: var(--text-primary); cursor: pointer; }
+/* The two folded sections read as rows, not as orphan headings: one tap target, one chevron on the right.
+   Their inline padding belongs to the grouped list below (§10), so both rows start their text at the same x. */
+#easy-recovery-other > summary, .easy-recovery-explanation > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: var(--ep-tap, 44px); color: var(--text-primary); cursor: pointer; }
 #easy-recovery-other > summary::after, .easy-recovery-explanation > summary::after { display: none; content: none; }
 #easy-recovery-other > summary .ep-row-chevron, .easy-recovery-explanation > summary .ep-row-chevron { transition: transform var(--ep-duration-state) var(--ep-ease-standard); }
 #easy-recovery-other[open] > summary .ep-row-chevron, .easy-recovery-explanation[open] > summary .ep-row-chevron { transform: rotate(90deg); }

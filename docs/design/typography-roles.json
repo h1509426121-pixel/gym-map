@@ -24,7 +24,8 @@
     ".journal-sync>h3"
   ],
   "detail-heading": [
-    "#details-title"
+    "#details-title",
+    ".journal-entry h3"
   ],
   "list-title": [
     ".plan-move-label strong",
@@ -101,7 +102,8 @@
   ],
   "profile": [
     ".journal-person-dock .journal-profile-choices button",
-    ".easy-person-avatar"
+    ".easy-person-avatar",
+    ".journal-single-person"
   ],
   "label": [
     ".journal-field label",
@@ -144,7 +146,8 @@
   ],
   "primary-action": [
     ".journal-primary",
-    ".primary-button"
+    ".primary-button",
+    ".easy-login-submit"
   ],
   "step": [
     ".journal-quiet.journal-step"

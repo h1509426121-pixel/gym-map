@@ -9,9 +9,9 @@
 .ep-data-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: var(--ep-tap); padding: 0; border: 0; background: transparent; text-align: start; color: var(--ink); font-weight: var(--ep-weight-role-section); font-size: var(--ep-role-subheading-size); }
 .ep-data-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 6px 0; }
 .ep-data-metric { display: grid; gap: 4px; min-width: 0; }
-.ep-data-metric strong { font-size: var(--ep-role-metric-small-size); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ep-data-metric strong { font-size: var(--ep-role-metric-small-size); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ep-data-progress { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; }
-.ep-data-progress strong { color: var(--color-success); white-space: nowrap; }
+.ep-data-progress strong { color: var(--color-success); white-space: nowrap; font-variant-numeric: tabular-nums; }
 #ep-body-trend { display: block; width: 100%; height: 72px; margin: 8px 0 2px; }
 #ep-body-trend[hidden] { display: none; }
 /* The two ends of the time axis sit under the plot, never over a point. */
@@ -35,7 +35,7 @@
 /* Time and source belong to the whole batch, so they wrap on their own line instead of under every value.
  * A recorded time breaks at its own spaces, never inside 00:30 or UTC+08:00: a mid-token break is what
  * reads as garbled text on a narrow screen. overflow-wrap stays as the last resort for an over-long token. */
-.ep-data-batch-meta { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-bottom: 6px; word-break: keep-all; overflow-wrap: anywhere; }
+.ep-data-batch-meta { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 6px; word-break: keep-all; overflow-wrap: anywhere; }
 .ep-data-batch-meta > span { min-width: 0; }
 .ep-data-batch-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px; }
 /* Narrow screens: the source gets its own line, so a long recorded time never crowds it. */

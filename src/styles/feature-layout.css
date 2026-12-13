@@ -61,7 +61,7 @@
 #map-filter-count{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .ep-map-legend{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .ep-map-legend:before{content:'';width:9px;height:9px;border-radius:50%}
-.details-meta{align-items:baseline;gap:6px 10px}#details-title{margin:0}#details-id{;white-space:nowrap}
+.details-meta{align-items:baseline;gap:4px 8px}#details-title{margin:0}#details-id{;white-space:nowrap}
 #easy-page-subtitle[hidden]{display:none!important}
 @media(orientation:portrait){.map-card:has(>#details:not([hidden])){grid-template-rows:minmax(0,1fr) minmax(0,auto)}.map-card:has(#details-more[open]){grid-template-rows:minmax(0,1fr) minmax(0,1fr)}#details{max-height:45dvh}.map-panel[data-switching=true] #details{max-height:38dvh}}
 .ep-food-menu{flex:none;position:relative}.ep-food-menu>summary{list-style:none;min-width:44px;min-height:44px;display:grid;place-items:center;cursor:pointer}.ep-food-menu>summary::-webkit-details-marker{display:none}.health-meal-row .ep-food-menu{margin:0;padding:0;border:0}.ep-food-menu[open] .journal-actions{display:flex;flex-wrap:wrap;justify-content:flex-end}
@@ -97,7 +97,8 @@
 .ep-completion-slot{display:grid;place-items:center;width:20px;color:var(--color-success)}
 .plan-move-row[data-complete=true] .plan-move-label strong{color:var(--ink)}
 .plan-move-row[data-complete=true] .plan-move-count{color:var(--color-success)}
-.ep-metric-value{display:flex;align-items:baseline;flex-wrap:wrap;gap:var(--ep-gap-xs);min-width:0}
+/* A metric value is a number and its unit on one baseline: they never break onto two lines. */
+.ep-metric-value{display:flex;align-items:baseline;flex-wrap:nowrap;gap:var(--ep-gap-xs);min-width:0}
 .ep-metric-value .health-number{font-variant-numeric:tabular-nums}
 #health-reference-note{margin:0 0 var(--ep-gap-xs)}
 #health-water-card .health-water>.health-water-actions{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--ep-gap-xs)}
