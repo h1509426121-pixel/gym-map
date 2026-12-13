@@ -1,4 +1,4 @@
-// @vitest-environment happy-dom
+﻿// @vitest-environment happy-dom
 // QA C10. Since the muscles of a custom exercise are stored in the map's order (83b2a14), the
 // one-word target `tg` was silently taken from the sorted list: a hip thrust with Traps as an
 // extra primary became a "Traps" exercise in the library, the picker and the Muscles view, and
@@ -76,7 +76,7 @@ describe('custom exercise target (QA C10)', () => {
   it('is the primary tapped first, while the stored list keeps the map order', () => {
     customExSheet(null)
     const form = renderTop()
-    act(() => type(form.querySelector('input.input'), 'QA Hip Thrust Pull'))
+    act(() => type(form.querySelector('[data-tour="cx-name"]'), 'QA Hip Thrust Pull'))
     click(form, '.chip', 'upper legs')
     click(form, '.chip', 'barbell')
     pickMuscles(form, 'Primary muscle groups', ['Hamstrings', 'Glutes', 'Traps'])

@@ -10,8 +10,8 @@ import { activitySheet } from '../components/ActivitySheet.jsx'
 import { activityName } from '../lib/activities.js'
 import { RECOVERY_LABEL } from '../lib/recovery-sessions.js'
 import { t } from '../lib/i18n.js'
-import EasySubHead from '../components/EasySubHead.jsx'
-import Icon from '../components/Icon.jsx'
+import SpNav from '../components/SpNav.jsx'
+import { Section, Row, Button } from '../components/ui.jsx'
 
 // 训练历史 —— 数据下的二级页（产品指令 §11）。
 //
@@ -82,66 +82,45 @@ export default function EasyHistory() {
       open = () => dayNoteSheet(r.d)
     }
     return (
-      <li key={r.key}>
-        <button type="button" className="ep-row" onClick={open}>
-          <span className="ep-row-label ep-stack">
-            <span>{title}</span>
-            {sub && <span className="ep-row-sub">{sub}</span>}
-          </span>
-          <span className="ep-chevron" aria-hidden="true"><Icon name="chevronRight" /></span>
-        </button>
-      </li>
+      <Row key={r.key} title={title} subtitle={sub || undefined} accessory="chevron" onClick={open} />
     )
   }
 
   return (
-    <div className="ep-page ep-history">
-      <EasySubHead
+    <div className="narrow">
+      <SpNav
         title="训练历史"
         backLabel="数据"
         backTo="/data"
         summary={summary}
-        actions={<button type="button" className="ep-link" onClick={() => logPastWorkoutSheet()}>补记</button>}
+        actions={<Button variant="ghost" size="sm" onClick={() => logPastWorkoutSheet()}>补记</Button>}
       />
 
       {legacyDays.length > 0 && (
-        <section className="ep-card" aria-label="旧账户记录">
-          <h2 className="ep-card-title">旧账户记录（只读）</h2>
-          <p className="ep-note" style={{ marginTop: 0 }}>这些记录读到了，但还没有并入这台设备；并入之后才能修改或删除。</p>
-          <ul className="ep-list-reset">
+        <>
+          <Section title="旧账户记录（只读）" footer="这些记录读到了，但还没有并入这台设备；并入之后才能修改或删除。">
             {legacyDays.map(day => (
-              <li key={day.day}>
-                <div className="ep-row ep-row-static">
-                  <span className="ep-row-label ep-stack">
-                    <span>{cnDate(day.day)}</span>
-                    <span className="ep-row-sub">{day.sets} 组{day.names.length ? ` · ${day.names.slice(0, 3).join('、')}${day.names.length > 3 ? ' 等' : ''}` : ''}</span>
-                  </span>
-                </div>
-              </li>
+              <Row key={day.day} title={cnDate(day.day)}
+                subtitle={`${day.sets} 组${day.names.length ? ` · ${day.names.slice(0, 3).join('、')}${day.names.length > 3 ? ' 等' : ''}` : ''}`} />
             ))}
-          </ul>
-          <div className="ep-row-actions">
-            <button type="button" className="ep-btn" onClick={() => nav('/sync')}>去并入这些记录</button>
-          </div>
-        </section>
+          </Section>
+          <Button variant="tinted" onClick={() => nav('/sync')} style={{ marginBottom: 22 }}>去并入这些记录</Button>
+        </>
       )}
 
       {days.length ? (
         <>
           {days.slice(0, shown).map(day => (
-            <section key={day.d} aria-label={cnDateWeek(day.d)}>
-              <h2 className="ep-day-head">{cnDateWeek(day.d)}</h2>
-              <ul className="ep-list-reset ep-card ep-list-card">{day.rows.map(row)}</ul>
-            </section>
+            <Section key={day.d} title={cnDateWeek(day.d)}>{day.rows.map(row)}</Section>
           ))}
           {days.length > shown && (
-            <button type="button" className="ep-btn" onClick={() => setShown(n => n + PAGE_DAYS)}>显示更早的记录</button>
+            <Button variant="tinted" onClick={() => setShown(n => n + PAGE_DAYS)}>显示更早的记录</Button>
           )}
         </>
       ) : (
-        <section className="ep-card" aria-label="还没有记录">
-          <p className="ep-lead" style={{ marginTop: 0 }}>还没有训练记录</p>
-          <p className="ep-note" style={{ marginTop: 0 }}>练完一次，或者补记一次过去的训练，都会出现在这里。</p>
+        <section className="card" aria-label="还没有记录">
+          <p className="card-lead">还没有训练记录</p>
+          <p className="small dim">练完一次，或者补记一次过去的训练，都会出现在这里。</p>
         </section>
       )}
     </div>

@@ -9,6 +9,7 @@ import { exOr } from '../lib/exercises.js'
 import { exerciseNamePlain, exerciseNameClass } from '../lib/i18n.js'
 import { isWarmupRow } from '../lib/workout-model.js'
 import EasySetPanel from '../components/EasySetPanel.jsx'
+import { Button, Row, Section } from '../components/ui.jsx'
 import Icon from '../components/Icon.jsx'
 
 // 训练首页的正文（今日这一站）——页头、日期与今日/周计划切换在容器 views/EasyTrainingPage.jsx 里，
@@ -32,26 +33,19 @@ function WarmupSheet({ close }) {
     idx, id: e.id, ex: exOr(e.id), warm: list(e.sets).filter(isWarmupRow).length,
   }))
   return <>
-    <h3 className="ep-panel-title">热身建议</h3>
-    <p className="ep-note" style={{ marginTop: 0 }}>在正式组前面加一组轻的，重量按这个动作的梯度往上搭；自己加的热身下次会带上。</p>
+    <h3>热身建议</h3>
+    <p className="small dim" style={{ marginTop: 0 }}>在正式组前面加一组轻的，重量按这个动作的梯度往上搭；自己加的热身下次会带上。</p>
     {rows.length ? (
-      <ul className="ep-list-reset">
+      <Section>
         {rows.map(r => (
-          <li key={r.idx}>
-            <div className="ep-row ep-row-static">
-              <span className="ep-row-label ep-stack">
-                <span className={exerciseNameClass(r.ex)}>{r.ex ? exerciseNamePlain(r.ex) : r.id}</span>
-                <span className="ep-row-sub">{r.warm ? `已有 ${r.warm} 组热身` : '还没有热身'}</span>
-              </span>
-              <button type="button" className="ep-link" onClick={() => addWarmup(r.idx)}>加一组</button>
-            </div>
-          </li>
+          <Row key={r.idx} title={<span className={exerciseNameClass(r.ex)}>{r.ex ? exerciseNamePlain(r.ex) : r.id}</span>}
+            subtitle={r.warm ? `已有 ${r.warm} 组热身` : '还没有热身'}>
+            <Button variant="ghost" size="sm" onClick={() => addWarmup(r.idx)}>加一组</Button>
+          </Row>
         ))}
-      </ul>
-    ) : <p className="ep-note">这堂训练里还没有动作。先添加动作，再加热身。</p>}
-    <div className="ep-actions" style={{ marginTop: 14 }}>
-      <button type="button" className="ep-btn" onClick={close}>好了</button>
-    </div>
+      </Section>
+    ) : <p className="small dim">这堂训练里还没有动作。先添加动作，再加热身。</p>}
+    <Button variant="tinted" onClick={close} style={{ marginTop: 14 }}>好了</Button>
   </>
 }
 
@@ -103,41 +97,39 @@ export function TodayBody() {
 
       {view.rows.length > 0 ? (
         <>
-          <ul className="ep-list-reset ep-today-list" aria-label="今日训练动作">
+          <div className="sect-b ep-today-list" aria-label="今日训练动作">
             {view.rows.map(row => (
-              <li key={row.key} data-key={row.key} data-complete={row.complete || undefined}>
-                <div className="ep-row ep-row-static ep-today-row">
-                  <button type="button" className="ep-today-main" onClick={() => openRow(row)}>
-                    <span className={'ep-today-name ' + row.nameClass}>{row.name}</span>
-                    <span className="ep-today-suggest">{row.suggest}</span>
-                  </button>
-                  <span className="ep-today-side">
-                    {row.mapped && (
-                      <button
-                        type="button"
-                        className="ep-icon-btn"
-                        aria-label={`在器械地图上定位${row.name}`}
-                        onClick={() => nav('/gym-map?ex=' + encodeURIComponent(row.id))}
-                      ><Icon name="mapPin" /></button>
-                    )}
-                    <span className="ep-today-sets" aria-label={`${row.name}已完成 ${row.done} 组，共 ${row.total} 组`}>{row.done}/{row.total}</span>
-                    {row.complete && <span className="ep-today-done" aria-label={`${row.name}已完成`}><Icon name="checkCircle" /></span>}
-                  </span>
-                </div>
-              </li>
+              <div className="lrow ep-today-row" key={row.key} data-key={row.key} data-complete={row.complete || undefined}>
+                <button type="button" className="ep-today-main" onClick={() => openRow(row)}>
+                  <span className={'ep-today-name ' + row.nameClass}>{row.name}</span>
+                  <span className="ep-today-suggest">{row.suggest}</span>
+                </button>
+                <span className="ep-today-side">
+                  {row.mapped && (
+                    <button
+                      type="button"
+                      className="iconbtn ep-icon-btn"
+                      aria-label={`在器械地图上定位${row.name}`}
+                      onClick={() => nav('/gym-map?ex=' + encodeURIComponent(row.id))}
+                    ><Icon name="mapPin" /></button>
+                  )}
+                  <span className="ep-today-sets" aria-label={`${row.name}已完成 ${row.done} 组，共 ${row.total} 组`}>{row.done}/{row.total}</span>
+                  {row.complete && <span className="ep-today-done" aria-label={`${row.name}已完成`}><Icon name="checkCircle" /></span>}
+                </span>
+              </div>
             ))}
-          </ul>
-          <div className="ep-today-actions">
-            {view.live && <button type="button" className="ep-btn ep-btn-primary" onClick={() => nav('/workout')}>继续训练</button>}
-            {view.live && <button type="button" className="ep-btn" onClick={finishAndSave}>结束并保存</button>}
-            <button type="button" className="ep-add-link" onClick={addExercise}><Icon name="plus" />添加动作</button>
-            <button type="button" className="ep-link" onClick={openWarmups}>热身建议</button>
+          </div>
+          <div className="stack" style={{ margin: '12px 0' }}>
+            {view.live && <Button variant="primary" onClick={() => nav('/workout')}>继续训练</Button>}
+            {view.live && <Button variant="tinted" onClick={finishAndSave}>结束并保存</Button>}
+            <Button variant="ghost" icon="plus" onClick={addExercise}>添加动作</Button>
+            <Button variant="ghost" size="sm" onClick={openWarmups}>热身建议</Button>
           </div>
         </>
       ) : (
         <div className="ep-today-rest">
-          <p className="ep-rest-line">{restLine}</p>
-          <button type="button" className="ep-add-link" onClick={addExercise}><Icon name="plus" />添加动作</button>
+          <p className="sp-root-lead">{restLine}</p>
+          <Button variant="ghost" icon="plus" onClick={addExercise}>添加动作</Button>
         </div>
       )}
     </>

@@ -14,6 +14,7 @@ import { useEasyAccountStatus } from '../lib/easy-account-status.js'
 import { useEasyLegacySets } from '../lib/use-easy-legacy-sets.js'
 import { measurementLogSheet } from './Measurements.jsx'
 import EasySettingsLink from '../components/EasySettingsLink.jsx'
+import { Section, Row, Button } from '../components/ui.jsx'
 import { AvatarFace } from '../components/Avatar.jsx'
 import Icon from '../components/Icon.jsx'
 
@@ -71,7 +72,7 @@ export default function EasyData() {
   const deviceLegacySets = deviceLegacy || 0
 
   const stat = (label, part) => (
-    <div className="ep-tile ep-week-stat">
+    <div className="ep-tile">
       <span className="ep-metric-label">{label}</span>
       <strong>{pending ? '–' : `${part.days} 天`}</strong>
       <span className="ep-metric-sub">{pending ? '正在读取账户历史…' : `${part.sets} 组`}</span>
@@ -79,14 +80,14 @@ export default function EasyData() {
   )
 
   return (
-    <div className="ep-page ep-data">
-      <header className="ep-page-head ep-page-head-row">
+    <div className="narrow">
+      <header className="sp-root-head">
         <div>
-          <p className="ep-page-date">{cnDateWeek(today)}</p>
+          <p className="sp-root-kicker">{cnDateWeek(today)}</p>
           {/* 标题用「数据」：发布闸门 scripts/ci/release-browser.py 按这个名字找这一页。 */}
-          <h1 className="ep-page-title">数据</h1>
+          <h1 className="sp-root-title">数据</h1>
         </div>
-        <div className="ep-head-actions">
+        <div className="row" style={{ gap: 4 }}>
           <button type="button" className="ep-data-avatar" onClick={() => nav('/account')}
             aria-label={account?.display_name ? `账户：${account.display_name}` : '账户'}>
             <AvatarFace name={account?.display_name ?? null} className="ep-data-avatar-face" />
@@ -100,43 +101,32 @@ export default function EasyData() {
         {stat('累计训练', totals.all)}
       </section>
       {legacy.error && !legacy.rows && (
-        <p className="ep-note" role="status" style={{ marginTop: -4 }}>
+        <p className="small dim" role="status" style={{ margin: '-4px 4px 12px' }}>
           账户里的旧记录没有读到。
-          <button type="button" className="ep-link" onClick={legacy.retry}>重新读取</button>
+          <Button variant="ghost" size="sm" onClick={legacy.retry}>重新读取</Button>
         </p>
       )}
       {deviceLegacySets > 0 && (
-        <p className="ep-note" role="status" style={{ marginTop: -4 }}>
+        <p className="small dim" role="status" style={{ margin: '-4px 4px 12px' }}>
           这台设备上有旧版留下的记录（{deviceLegacySets} 组训练）还没并进来。
-          <button type="button" className="ep-link" onClick={() => nav('/migrate')}>导入旧版数据</button>
+          <Button variant="ghost" size="sm" onClick={() => nav('/migrate')}>导入旧版数据</Button>
         </p>
       )}
 
-      <section className="ep-card" aria-label="近期进步">
-        <h2 className="ep-card-title">近期进步 · 近 30 天</h2>
-        {pending ? (
-          <p className="ep-note" style={{ marginTop: 0 }}>正在读取账户历史…</p>
-        ) : progress.length ? (
-          <ul className="ep-list-reset">
-            {progress.map(row => (
-              <li className="ep-data-progress" key={row.key}>
-                <span className="ep-data-progress-name">{row.name || exerciseNameFor(exOr(row.movementId))}</span>
-                <strong className="ep-data-progress-delta">{row.text}</strong>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="ep-note" style={{ marginTop: 0 }}>近 30 天还没有可比较的进步记录。</p>
-        )}
-      </section>
+      <Section title="近期进步 · 近 30 天" footer={pending ? '正在读取账户历史…' : progress.length ? null : '近 30 天还没有可比较的进步记录。'}>
+        {progress.map(row => (
+          <Row key={row.key} title={row.name || exerciseNameFor(exOr(row.movementId))}
+            value={<strong className="ep-data-progress-delta">{row.text}</strong>} />
+        ))}
+      </Section>
 
-      <section className="ep-data-section" aria-label="身体数据">
-        <div className="ep-body-summary-head">
+      <section className="card" aria-label="身体数据">
+        <div className="row between" style={{ marginBottom: 10 }}>
           <button type="button" className="ep-data-heading" onClick={() => nav('/data/body')}>
             <span>身体数据</span>
-            <span className="ep-chevron" aria-hidden="true"><Icon name="chevronRight" /></span>
+            <Icon name="chevronRight" />
           </button>
-          <button type="button" className="ep-link" onClick={() => measurementLogSheet()}>＋ 记录</button>
+          <Button variant="ghost" size="sm" icon="plus" onClick={() => measurementLogSheet()}>记录</Button>
         </div>
         <div className="ep-data-metrics">
           {body.map(metric => (
@@ -148,35 +138,11 @@ export default function EasyData() {
         </div>
       </section>
 
-      <ul className="ep-list-reset ep-entries">
-        <li>
-          <button type="button" className="ep-row" onClick={() => nav('/history')}>
-            <span className="ep-row-label ep-stack">
-              <span>训练历史</span>
-              <span className="ep-row-sub">按日期查看训练日历和每组记录</span>
-            </span>
-            <span className="ep-chevron" aria-hidden="true"><Icon name="chevronRight" /></span>
-          </button>
-        </li>
-        <li>
-          <button type="button" className="ep-row" onClick={() => nav('/data/analysis')}>
-            <span className="ep-row-label ep-stack">
-              <span>训练统计</span>
-              <span className="ep-row-sub">训练量、进步与周报</span>
-            </span>
-            <span className="ep-chevron" aria-hidden="true"><Icon name="chevronRight" /></span>
-          </button>
-        </li>
-        <li>
-          <button type="button" className="ep-row" onClick={() => nav('/health')}>
-            <span className="ep-row-label ep-stack">
-              <span>营养与健康记录</span>
-              <span className="ep-row-sub">饮食、饮水、睡眠与每日营养</span>
-            </span>
-            <span className="ep-chevron" aria-hidden="true"><Icon name="chevronRight" /></span>
-          </button>
-        </li>
-      </ul>
+      <Section>
+        <Row icon="calendar" iconTint="var(--orange)" title="训练历史" subtitle="按日期查看训练日历和每组记录" accessory="chevron" onClick={() => nav('/history')} />
+        <Row icon="chartLine" iconTint="var(--blue)" title="训练统计" subtitle="训练量、进步与周报" accessory="chevron" onClick={() => nav('/data/analysis')} />
+        <Row icon="heart" iconTint="var(--red)" title="营养与健康记录" subtitle="饮食、饮水、睡眠与每日营养" accessory="chevron" onClick={() => nav('/health')} />
+      </Section>
     </div>
   )
 }

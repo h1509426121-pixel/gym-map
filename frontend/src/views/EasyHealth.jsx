@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import EasySubHead from '../components/EasySubHead.jsx'
+import SpNav from '../components/SpNav.jsx'
+import { Section, Row, Button, TextField } from '../components/ui.jsx'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { confirmSheet } from '../sheets.jsx'
@@ -47,33 +48,35 @@ function DayForm({ day, onSave }) {
   return (
     // 不用浏览器自带的气泡：范围错误用下面那一行中文说明，样式与位置和别处一致。
     <form onSubmit={submit} noValidate>
-      <div className="ep-field-row">
+      <div className="measure-form">
         {FORM_FIELDS.map(f => (
-          <label key={f.id} className="ep-field">
-            {f.name}（{f.unit}）
-            <input
-              className="ep-input" type="number" inputMode="decimal" min="0" max={f.max} step="any"
-              value={draft[f.id]?.value ?? current(f.id) ?? ''}
-              onChange={e => {
-                const { value, validity } = e.target
-                setDraft({ ...draft, [f.id]: { base: draft[f.id] ? draft[f.id].base : current(f.id), value, invalid: validity.badInput } })
-                setError('')
-              }}
-            />
+          <label key={f.id} className="measure-field">
+            <span>{f.name}（{f.unit}）</span>
+            <span className="measure-input">
+              <TextField
+                className="num" type="number" inputMode="decimal" min="0" max={f.max} step="any"
+                value={draft[f.id]?.value ?? current(f.id) ?? ''}
+                onChange={e => {
+                  const { value, validity } = e.target
+                  setDraft({ ...draft, [f.id]: { base: draft[f.id] ? draft[f.id].base : current(f.id), value, invalid: validity.badInput } })
+                  setError('')
+                }}
+              />
+            </span>
           </label>
         ))}
       </div>
       {FORM_FIELDS.filter(conflict).map(f => (
         <div key={f.id} role="alert">
-          <p className="ep-note">{f.name}有更新，最新记录为{current(f.id) == null ? '空' : current(f.id) + ' ' + f.unit}。</p>
-          <div className="ep-row-actions">
-            <button type="button" className="ep-btn" onClick={() => setDraft({ ...draft, [f.id]: undefined })}>用最新记录</button>
-            <button type="button" className="ep-btn" onClick={() => setDraft({ ...draft, [f.id]: { ...draft[f.id], base: current(f.id) } })}>保留我的输入</button>
+          <p className="small dim">{f.name}有更新，最新记录为{current(f.id) == null ? '空' : current(f.id) + ' ' + f.unit}。</p>
+          <div className="row">
+            <Button variant="tinted" onClick={() => setDraft({ ...draft, [f.id]: undefined })}>用最新记录</Button>
+            <Button variant="tinted" onClick={() => setDraft({ ...draft, [f.id]: { ...draft[f.id], base: current(f.id) } })}>保留我的输入</Button>
           </div>
         </div>
       ))}
-      {error && <p className="ep-error" role="alert">{error}</p>}
-      <button type="submit" disabled={!Object.values(draft).some(Boolean) || FORM_FIELDS.some(conflict)} className="ep-btn ep-btn-primary">保存这一天的数字</button>
+      {error && <p className="small err" role="alert">{error}</p>}
+      <Button variant="primary" type="submit" disabled={!Object.values(draft).some(Boolean) || FORM_FIELDS.some(conflict)} style={{ marginTop: 12 }}>保存这一天的数字</Button>
     </form>
   )
 }
@@ -110,55 +113,53 @@ export default function EasyHealth() {
   })
 
   return (
-    <div className="ep-page ep-health">
-      <EasySubHead title="健康记录" backLabel={backLabel || '数据'} backTo={backLabel ? undefined : '/data'} onBack={backLabel ? () => nav(-1) : undefined} summary={line ? line : `${iso === today ? '今天' : cnDate(iso)}还没有记录`} />
+    <div className="narrow">
+      <SpNav title="健康记录" backLabel={backLabel || '数据'} backTo={backLabel ? undefined : '/data'} onBack={backLabel ? () => nav(-1) : undefined} summary={line ? line : `${iso === today ? '今天' : cnDate(iso)}还没有记录`} />
 
       <div className="ep-health-date">
-        <button type="button" className="ep-btn" aria-label="前一天" onClick={() => setIso(shift(iso, -1))}>‹</button>
+        <Button size="sm" icon="chevronLeft" aria-label="前一天" onClick={() => setIso(shift(iso, -1))} />
         <div className="ep-health-day">
           <strong>{cnDate(iso)}</strong>
           <span>{WEEKDAYS[dateOf(iso).getDay()]}{iso === today ? ' · 今天' : ''}</span>
         </div>
-        <button type="button" className="ep-btn" aria-label="后一天" onClick={() => setIso(shift(iso, 1))} disabled={iso >= today}>›</button>
+        <Button size="sm" icon="chevronRight" aria-label="后一天" onClick={() => setIso(shift(iso, 1))} disabled={iso >= today} />
       </div>
       {iso !== today && (
-        <p className="ep-health-today"><button type="button" className="ep-link" onClick={() => setIso(today)}>回到今天</button></p>
+        <p className="ep-health-today"><Button variant="ghost" size="sm" onClick={() => setIso(today)}>回到今天</Button></p>
       )}
 
-      <section className="ep-card" aria-label="饮水">
-        <h2 className="ep-card-title">饮水</h2>
-        <div className="ep-health-water">
-          <div className="ep-health-water-count">
-            {water != null ? water : '未记录'}{water != null && <small>ml</small>}
-          </div>
+      <section className="card" aria-label="饮水">
+        <h2>饮水</h2>
+        <div className="ep-health-water-count">
+          {water != null ? water : '未记录'}{water != null && <small>ml</small>}
         </div>
-        <div className="ep-row-actions">
+        <div className="row" style={{ marginTop: 12 }}>
           {WATER_STEPS.map(ml => (
-            <button key={ml} type="button" className="ep-btn" onClick={() => update(s => { addWater(s, iso, ml) })}>＋{ml}</button>
+            <Button key={ml} variant="tinted" onClick={() => update(s => { addWater(s, iso, ml) })}>＋{ml}</Button>
           ))}
-          <button type="button" className="ep-btn" onClick={() => update(s => { addWater(s, iso, -WATER_STEPS[0]) })} disabled={water == null}>−{WATER_STEPS[0]}</button>
+          <Button variant="tinted" onClick={() => update(s => { addWater(s, iso, -WATER_STEPS[0]) })} disabled={water == null}>−{WATER_STEPS[0]}</Button>
         </div>
       </section>
 
-      <section className="ep-card" aria-label="睡眠与营养">
-        <h2 className="ep-card-title">睡眠与营养</h2>
+      <section className="card" aria-label="睡眠与营养">
+        <h2>睡眠与营养</h2>
         <DayForm key={iso + reset} day={day} onSave={save} />
         {sleepDetails && (
-          <p className="ep-note">
+          <p className="small dim" style={{ marginTop: 10 }}>
             入睡 {sleepDetails.bed || '未记录'} · 起床 {sleepDetails.wake || '未记录'}
             {sleepDetails.awake != null ? ` · 夜间清醒 ${sleepDetails.awake} 分钟` : ''}
           </p>
         )}
-        <p className="ep-note">只保存改过的项目。清空数字后保存可删除该项，填 0 会保留。</p>
+        <p className="small dim" style={{ marginTop: 10 }}>只保存改过的项目。清空数字后保存可删除该项，填 0 会保留。</p>
       </section>
 
-      <section className="ep-card" aria-label="身体目标">
-        <h2 className="ep-card-title">身体目标</h2>
-        <p className="ep-note" style={{ marginTop: 0 }}>{goal ? '当前：' + HEALTH_GOALS.find(g => g.id === goal.type).name : '还没有选'}</p>
-        <div className="ep-chips">
+      <section className="card" aria-label="身体目标">
+        <h2>身体目标</h2>
+        <p className="small dim">{goal ? '当前：' + HEALTH_GOALS.find(g => g.id === goal.type).name : '还没有选'}</p>
+        <div className="chips fit" role="group" aria-label="身体目标">
           {HEALTH_GOALS.map(g => (
             <button
-              key={g.id} type="button" className="ep-chip" data-on={goal?.type === g.id ? '' : undefined}
+              key={g.id} type="button" className={'chip' + (goal?.type === g.id ? ' on' : '')}
               aria-pressed={goal?.type === g.id}
               onClick={() => update(s => { setHealthGoal(s, { ...(goal || {}), type: g.id }) })}
             >{g.name}</button>
@@ -166,34 +167,18 @@ export default function EasyHealth() {
         </div>
       </section>
 
-      <section className="ep-card" aria-label="记录历史">
-        <h2 className="ep-card-title">记录历史</h2>
-        {recent.length ? (
-          <ul className="ep-list-reset">
-            {recent.map(d => (
-              <li key={d.d}>
-                <button type="button" className="ep-row" onClick={e => { setIso(d.d); e.currentTarget.closest('.ep-page')?.scrollIntoView?.({ block: 'start' }) }} aria-pressed={d.d === iso}>
-                  <span className="ep-row-label ep-stack">
-                    <span>{dayName(d.d, today)}</span>
-                    <span className="ep-row-sub">{healthLine(S, d.d)}</span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="ep-note" style={{ marginTop: 0 }}>记下的第一天会出现在这里。</p>
-        )}
-        {history.length > limit && (
-          <button type="button" className="ep-btn" onClick={() => setLimit(n => n + 14)}>查看更早的记录</button>
-        )}
-        {day && (
-          <div className="ep-row-actions" style={{ paddingTop: 10 }}>
-            <button type="button" className="ep-btn ep-btn-danger" onClick={clear}>清空这一天</button>
-          </div>
-        )}
-        <p className="ep-note">仅供个人参考，不是医疗建议。</p>
-      </section>
+      <Section title="记录历史" footer={(recent.length ? '' : '记下的第一天会出现在这里。') + '仅供个人参考，不是医疗建议。'}>
+        {recent.map(d => (
+          <Row key={d.d} title={dayName(d.d, today)} subtitle={healthLine(S, d.d)} accessory={d.d === iso ? 'check' : 'none'}
+            onClick={e => { setIso(d.d); e.currentTarget.closest('.page')?.scrollIntoView?.({ block: 'start' }) }} />
+        ))}
+      </Section>
+      {(history.length > limit || day) && (
+        <div className="row" style={{ marginBottom: 22 }}>
+          {history.length > limit && <Button variant="tinted" onClick={() => setLimit(n => n + 14)}>查看更早的记录</Button>}
+          {day && <Button variant="danger" onClick={clear}>清空这一天</Button>}
+        </div>
+      )}
     </div>
   )
 }

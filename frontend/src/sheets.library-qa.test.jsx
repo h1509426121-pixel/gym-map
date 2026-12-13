@@ -1,4 +1,4 @@
-// @vitest-environment happy-dom
+﻿// @vitest-environment happy-dom
 // QA 1.3.11, Library: an imported custom exercise named like a catalogue one could not be saved
 // unchanged, the detail sheet tagged muscles the catalogue credits with nothing (#359), and a long
 // name could push the favourite star off a 320 px screen.
@@ -76,7 +76,7 @@ describe('editing a custom exercise named like a catalogue one', () => {
     seed(own)
     customExSheet(own)
     const form = renderTop()
-    type(form.querySelector('input.input'), 'Trap Bar Deadlift')
+    type(form.querySelector('[data-tour="cx-name"]'), 'Trap Bar Deadlift')
     click(form, 'button', 'Save')
     expect(useUI.getState().toastMsg).toMatch(/already exists/)
     expect(S().customEx[0].n).toBe('My row')
@@ -84,7 +84,7 @@ describe('editing a custom exercise named like a catalogue one', () => {
 
   it('caps the name at 80 characters', () => {
     customExSheet(null)
-    expect(renderTop().querySelector('input.input').maxLength).toBe(80)
+    expect(renderTop().querySelector('[data-tour="cx-name"]').maxLength).toBe(80)
   })
 })
 

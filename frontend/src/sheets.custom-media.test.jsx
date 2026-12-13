@@ -1,4 +1,4 @@
-// @vitest-environment happy-dom
+﻿// @vitest-environment happy-dom
 // The photo, GIF or video of a custom exercise, and its link, in the create/edit form: a picked
 // file becomes a MediaRef in the draft (the ingest itself is lib/media-ingest.js, mocked here —
 // its parts have their own tests), Save writes the ref and the cleaned link, Remove takes the
@@ -95,7 +95,7 @@ describe('custom exercise photo, GIF or video, and link', () => {
   it('a picked file shows in the form, and Create saves its ref and the cleaned link — never the file name', async () => {
     customExSheet(null)
     const form = renderTop()
-    act(() => type(form.querySelector('input.input'), 'Sandbag carry'))
+    act(() => type(form.querySelector('[data-tour="cx-name"]'), 'Sandbag carry'))
     click(form, '.chip', 'back')
     click(form, '.chip', 'barbell')
     await pick(form)
@@ -150,7 +150,7 @@ describe('custom exercise photo, GIF or video, and link', () => {
     seed(custom({ media: REF, url: 'https://exrx.net/a' }))
     customExSheet(S().customEx[0])
     const form = renderTop()
-    act(() => type(form.querySelector('input.input'), 'Sandbag carry, heavy'))
+    act(() => type(form.querySelector('[data-tour="cx-name"]'), 'Sandbag carry, heavy'))
     act(() => type(form.querySelector('input[type="url"]'), ''))
     click(form, 'button', 'Save')
     expect(S().customEx[0]).toMatchObject({ n: 'Sandbag carry, heavy', media: REF })
@@ -162,7 +162,7 @@ describe('custom exercise photo, GIF or video, and link', () => {
     seed(custom({ media: future }))
     customExSheet(S().customEx[0])
     const form = renderTop()
-    act(() => type(form.querySelector('input.input'), 'Sandbag carry, renamed'))
+    act(() => type(form.querySelector('[data-tour="cx-name"]'), 'Sandbag carry, renamed'))
     click(form, 'button', 'Save')
     expect(S().customEx[0]).toMatchObject({ n: 'Sandbag carry, renamed', media: future })
   })

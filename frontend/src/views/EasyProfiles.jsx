@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import EasySubHead from '../components/EasySubHead.jsx'
+import SpNav from '../components/SpNav.jsx'
+import { Section, Row, Button, TextField } from '../components/ui.jsx'
 import { getEasyAccount } from '../lib/easy-account-singleton.js'
 import { getLocalProfiles } from '../lib/easy-local-profiles-singleton.js'
 import { MAX_NAME } from '../lib/easy-local-profiles.js'
@@ -60,7 +61,6 @@ export default function EasyProfiles() {
   const run = fn => { const r = fn(); refresh(); if (r.ok) return r; failed(r); return null }
 
   const list = st.registry?.list || []
-  const current = st.current
 
   const addProfile = e => {
     e.preventDefault()
@@ -143,97 +143,78 @@ export default function EasyProfiles() {
   }
 
   return (
-    <div className="ep-page ep-profiles">
-      <EasySubHead title="本机档案" backLabel={backLabel || '训练'} backTo={backLabel ? undefined : '/training'} onBack={backLabel ? () => nav(-1) : undefined} summary="这台设备上的每个人各有一份档案：训练记录、计划和身体数据各归各的。" />
+    <div className="narrow">
+      <SpNav title="本机档案" backLabel={backLabel || '训练'} backTo={backLabel ? undefined : '/training'} onBack={backLabel ? () => nav(-1) : undefined}
+        summary="这台设备上的每个人各有一份档案：训练记录、计划和身体数据各归各的。" />
 
-      {msg && <p className={msg.tone === 'error' ? 'ep-error' : 'ep-note'} role="status">{msg.text}</p>}
+      {msg && <p className={msg.tone === 'error' ? 'small err' : 'small dim'} role="status" style={{ marginBottom: 12 }}>{msg.text}</p>}
 
       {account.signedIn ? (
-        <section className="ep-card" aria-label="已登录账户">
-          <h2 className="ep-card-title">已登录账户</h2>
-          <p className="ep-note" style={{ marginTop: 0 }}>账户模式下只有一个人——账户本身就是这个人。要切换本机档案，先退出登录。</p>
-          <div className="ep-row-actions">
-            <button type="button" className="ep-btn" onClick={() => nav('/account')}>去账户页</button>
-          </div>
+        <section className="card" aria-label="已登录账户">
+          <h2>已登录账户</h2>
+          <p>账户模式下只有一个人——账户本身就是这个人。要切换本机档案，先退出登录。</p>
+          <Button variant="tinted" onClick={() => nav('/account')}>去账户页</Button>
         </section>
       ) : (
         <>
-          <section className="ep-card" aria-label="档案">
-            <h2 className="ep-card-title">档案</h2>
-            <ul className="ep-list-reset">
-              {list.map(p => {
-                const isCurrent = p.id === st.registry?.active
-                const editingThis = editing?.id === p.id
-                return (
-                  <li key={p.id}>
-                    {editingThis ? (
-                      <form onSubmit={saveName} noValidate>
-                        <label className="ep-field">
-                          新的名字
-                          <input className="ep-input" type="text" value={editing.name} maxLength={MAX_NAME} autoFocus onChange={e => setEditing({ id: p.id, name: e.target.value })} />
-                        </label>
-                        <div className="ep-row-actions">
-                          <button type="submit" className="ep-btn ep-btn-primary">保存</button>
-                          <button type="button" className="ep-btn" onClick={() => setEditing(null)}>取消</button>
-                        </div>
-                      </form>
-                    ) : (
-                      <>
-                        <div className="ep-row ep-row-static">
-                          <span className="ep-row-label ep-stack">
-                            {p.name}
-                            <span className="ep-row-sub">{isCurrent ? '正在使用' : `上次使用 ${when(p.lastUsedAt)}`}</span>
-                          </span>
-                          <span className="ep-row-value">{isCurrent ? <span className="ep-badge" data-tone="done">当前</span> : null}</span>
-                        </div>
-                        <div className="ep-row-actions">
-                          {!isCurrent && <button type="button" className="ep-btn ep-btn-primary" onClick={() => switchTo(p.id)}>切换到这里</button>}
-                          <button type="button" className="ep-btn" onClick={() => setEditing({ id: p.id, name: p.name })}>改名</button>
-                          {!isCurrent && <button type="button" className="ep-btn ep-btn-danger" onClick={() => remove(p)}>删除</button>}
-                        </div>
-                      </>
-                    )}
-                  </li>
-                )
-              })}
-            </ul>
-            <p className="ep-note">切换后，这台设备上打开的其它页面会跟着重新加载。</p>
-          </section>
+          {/* 一个档案一组：切换 / 改名 / 删除各一行；改名时就地换成一行输入。 */}
+          {list.map(p => {
+            const isCurrent = p.id === st.registry?.active
+            const editingThis = editing?.id === p.id
+            return (
+              <Section key={p.id} title={p.name} footer={isCurrent ? null : `上次使用 ${when(p.lastUsedAt)}`}>
+                {editingThis ? (
+                  <form className="lrow" onSubmit={saveName} noValidate>
+                    <span className="lrow-m">
+                      <span className="lrow-t">新的名字</span>
+                      <span className="measure-input"><TextField className="num" type="text" value={editing.name} maxLength={MAX_NAME} autoFocus onChange={e => setEditing({ id: p.id, name: e.target.value })} /></span>
+                    </span>
+                    <Button variant="primary" size="sm" type="submit">保存</Button>
+                    <Button variant="ghost" size="sm" type="button" onClick={() => setEditing(null)}>取消</Button>
+                  </form>
+                ) : (
+                  <>
+                    {isCurrent
+                      ? <Row title="正在使用" accessory="check" />
+                      : <Row title="切换到这里" accessory="chevron" onClick={() => switchTo(p.id)} />}
+                    <Row title="改名" accessory="chevron" onClick={() => setEditing({ id: p.id, name: p.name })} />
+                    {!isCurrent && <Row title="删除" danger accessory="chevron" onClick={() => remove(p)} />}
+                  </>
+                )}
+              </Section>
+            )
+          })}
+          {/* 这句说明原来写在档案卡片里；档案改成一人一组之后，它跟在最后一组下面。 */}
+          {list.length > 0 && <p className="small dim" style={{ margin: '-22px 4px 22px' }}>切换后，这台设备上打开的其它页面会跟着重新加载。</p>}
 
-          <section className="ep-card" aria-label="添加档案">
-            <h2 className="ep-card-title">添加档案</h2>
-            <form onSubmit={addProfile} noValidate>
-              <label className="ep-field">
-                名字
-                <input className="ep-input" type="text" value={name} maxLength={MAX_NAME} placeholder="例如：玉" onChange={e => setName(e.target.value)} />
-              </label>
-              <div className="ep-row-actions">
-                <button type="submit" className="ep-btn ep-btn-primary">添加并切换</button>
-              </div>
+          <Section title="添加档案" footer="新档案从空白开始，只沿用这台设备的语言。">
+            <form className="lrow" onSubmit={addProfile} noValidate>
+              <span className="lrow-m">
+                <span className="lrow-t">名字</span>
+                <span className="measure-input"><TextField className="num" type="text" value={name} maxLength={MAX_NAME} placeholder="例如：玉" onChange={e => setName(e.target.value)} /></span>
+              </span>
+              <Button variant="primary" size="sm" type="submit">添加并切换</Button>
             </form>
-            <p className="ep-note">新档案从空白开始，只沿用这台设备的语言。</p>
-          </section>
+          </Section>
 
           {st.undo && (
-            <section className="ep-card" aria-label="撤销">
-              <h2 className="ep-card-title">可以撤销</h2>
-              <p className="ep-note" style={{ marginTop: 0 }}>
+            <section className="card" aria-label="撤销">
+              <h2>可以撤销</h2>
+              <p>
                 {st.undo.reason === 'import'
                   ? `刚刚导入覆盖了原来的档案（${when(st.undo.at)}）。`
                   : `刚刚删除了「${st.undo.profiles.map(p => p.name).join('、')}」（${when(st.undo.at)}）。`}
               </p>
-              <div className="ep-row-actions">
-                <button type="button" className="ep-btn" onClick={undo}>撤销</button>
-              </div>
+              <Button variant="tinted" onClick={undo}>撤销</Button>
             </section>
           )}
 
-          <section className="ep-card" aria-label="备份">
-            <h2 className="ep-card-title">备份</h2>
-            <p className="ep-note" style={{ marginTop: 0 }}>设置里的「导出备份」只导出当前档案；这里导出的是这台设备上的全部本机档案。导入会替换这台设备上的全部本机档案。</p>
-            <div className="ep-row-actions">
-              <button type="button" className="ep-btn" onClick={exportAll}>导出全部档案</button>
-              <button type="button" className="ep-btn" onClick={() => fileRef.current?.click()}>导入全部档案</button>
+          <section className="card" aria-label="备份">
+            <h2>备份</h2>
+            <p>设置里的「导出备份」只导出当前档案；这里导出的是这台设备上的全部本机档案。导入会替换这台设备上的全部本机档案。</p>
+            <div className="row">
+              <Button variant="tinted" onClick={exportAll}>导出全部档案</Button>
+              <Button variant="tinted" onClick={() => fileRef.current?.click()}>导入全部档案</Button>
             </div>
             <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={importAll} />
           </section>

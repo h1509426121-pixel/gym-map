@@ -65,7 +65,7 @@ const modeButtons = () => [...host.querySelectorAll('.plan-mode .seg button')]
 const pickMode = label => click(modeButtons().find(b => b.textContent === label))
 const selectedMode = () => modeButtons().find(b => b.className.includes('on'))?.textContent
 const headings = () => [...host.querySelectorAll('h4.sec')].map(h => h.firstChild.textContent)
-const subtitle = () => host.querySelector('.ep-subhead-summary').textContent
+const subtitle = () => host.querySelector('.sp-summary').textContent
 
 describe('Plan — How you train', () => {
   it('nothing saved: Fixed Week with the weekdays, and no rotation buttons of its own', () => {

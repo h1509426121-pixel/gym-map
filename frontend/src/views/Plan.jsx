@@ -10,7 +10,7 @@ import {
   planHasRoutines, exportPlanFile, printWholePlan, importPlanFile,
 } from '../sheets.jsx'
 import Icon from '../components/Icon.jsx'
-import EasySubHead from '../components/EasySubHead.jsx'
+import SpNav from '../components/SpNav.jsx'
 import { startPickerSheet } from '../components/StartSheets.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import { SeasonDeco } from '../components/Seasonal.jsx'
@@ -185,14 +185,13 @@ export default function Plan() {
   // A running programme wrote the schedule below (lib/programmes.js); the strip says whose it is.
   const progChip = programmeChip(S)
 
-  return <div className="ep-page plan">
+  return <div className="narrow plan">
     <SeasonDeco spot="header-bats" />
-    {/* Easy Pro 里这是「周计划 → 管理循环」进来的二级页：统一的二级页头部，返回到周计划。 */}
-    <EasySubHead title={t('Plan')} backLabel="周计划" backTo="/plan"
-      summary={mode === 'rotation' ? t('Your routines in a loop') : t('Your weekly routine')}
+    {/* Easy Pro 里这是「周计划 → 管理循环」进来的二级页：统一的二级页导航，返回到周计划。 */}
+    <SpNav title={t('Plan')} backLabel="周计划" backTo="/plan" summary={mode === 'rotation' ? t('Your routines in a loop') : t('Your weekly routine')}
       actions={<>
         {showCoach && <Button size="sm" variant="tinted" icon="sparkles" onClick={() => nav('/coach')}>{t('Coach')}</Button>}
-        <button type="button" className="ep-icon-btn" data-tour="plan-menu" onClick={openMenu} aria-label={t('Plan options')} title={t('Plan options')}><Icon name="share" /></button>
+        <button className="iconbtn" data-tour="plan-menu" onClick={openMenu} aria-label={t('Plan options')} title={t('Plan options')}><Icon name="share" /></button>
       </>} />
     <input ref={fileRef} type="file" accept="application/json,.json" onChange={pickFile} hidden />
     <Segmented className="plan-views" tour="plan-views" value={view} onChange={setView}

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { getEasyAccount } from '../lib/easy-account-singleton.js'
 import { loginMessage } from '../lib/easy-account-auth.js'
+import { Section, Button, TextField } from '../components/ui.jsx'
 
 // Easy Pro 的入口：统一账户（数字账号 + 密码），或者本机模式。
 //
@@ -36,39 +37,47 @@ export default function EasyEntry() {
 
   return (
     <div className="narrow" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: '78vh' }}>
-      <h1 className="ep-brand">Easy Pro</h1>
-      <p className="ep-brand-note">基于 openGym（AGPL-3.0）构建</p>
+      <h1 className="sp-root-title">Easy Pro</h1>
+      <p className="small dim" style={{ marginBottom: 18 }}>基于 openGym（AGPL-3.0）构建</p>
 
-      <form className="ep-card" onSubmit={submit} noValidate>
-        <h2 className="ep-card-title">{mode === 'login' ? '登录账户' : '注册新账户'}</h2>
-        <p className="ep-note">用 11 位数字账号和密码登录，不收短信验证码。登录后直接读取这个账户的全部历史数据。</p>
-        <label className="ep-field">
-          数字账号
-          <input className="ep-input" type="text" inputMode="numeric" autoComplete="username" value={number} onChange={e => setNumber(e.target.value)} />
-        </label>
-        <label className="ep-field">
-          密码
-          <input className="ep-input" type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={e => setPassword(e.target.value)} />
-        </label>
-        {mode === 'register' && (
-          <label className="ep-field">
-            再输一遍密码
-            <input className="ep-input" type="password" autoComplete="new-password" value={confirm} onChange={e => setConfirm(e.target.value)} />
+      <Section title={mode === 'login' ? '登录账户' : '注册新账户'} footer="用 11 位数字账号和密码登录，不收短信验证码。登录后直接读取这个账户的全部历史数据。">
+        <form onSubmit={submit} noValidate>
+          <label className="lrow">
+            <span className="lrow-m">
+              <span className="lrow-t">数字账号</span>
+              <span className="measure-input"><TextField className="num" type="text" inputMode="numeric" autoComplete="username" value={number} onChange={e => setNumber(e.target.value)} /></span>
+            </span>
           </label>
-        )}
-        {error && <p className="ep-error" role="alert">{error}</p>}
-        <div className="ep-row-actions">
-          <button type="submit" className="ep-btn ep-btn-primary" disabled={busy}>{busy ? '处理中…' : mode === 'login' ? '登录' : '注册并登录'}</button>
-          <button type="button" className="ep-btn" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError('') }}>
-            {mode === 'login' ? '注册新账户' : '已有账户'}
-          </button>
-        </div>
-      </form>
+          <label className="lrow">
+            <span className="lrow-m">
+              <span className="lrow-t">密码</span>
+              <span className="measure-input"><TextField className="num" type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={e => setPassword(e.target.value)} /></span>
+            </span>
+          </label>
+          {mode === 'register' && (
+            <label className="lrow">
+              <span className="lrow-m">
+                <span className="lrow-t">再输一遍密码</span>
+                <span className="measure-input"><TextField className="num" type="password" autoComplete="new-password" value={confirm} onChange={e => setConfirm(e.target.value)} /></span>
+              </span>
+            </label>
+          )}
+          {error && <p className="small err" role="alert" style={{ padding: '10px 14px 0' }}>{error}</p>}
+          <div className="lrow">
+            <div className="row" style={{ width: '100%' }}>
+              <Button variant="primary" type="submit" disabled={busy}>{busy ? '处理中…' : mode === 'login' ? '登录' : '注册并登录'}</Button>
+              <Button variant="tinted" type="button" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError('') }}>
+                {mode === 'login' ? '注册新账户' : '已有账户'}
+              </Button>
+            </div>
+          </div>
+        </form>
+      </Section>
 
-      <section className="ep-card" aria-label="本机模式">
-        <h2 className="ep-card-title">先在这台设备上使用</h2>
-        <p className="ep-note">不登录也能完整使用：训练、恢复、数据都保存在这台设备上，之后随时可以在「数据 → 账户」里登录。</p>
-        <button type="button" className="ep-btn" onClick={() => setGuest(true)}>本机模式进入</button>
+      <section className="card" aria-label="本机模式">
+        <h2>先在这台设备上使用</h2>
+        <p className="small dim">不登录也能完整使用：训练、恢复、数据都保存在这台设备上，之后随时可以在「数据 → 账户」里登录。</p>
+        <Button variant="tinted" onClick={() => setGuest(true)}>本机模式进入</Button>
       </section>
     </div>
   )

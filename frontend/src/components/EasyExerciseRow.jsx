@@ -20,7 +20,7 @@ export default function EasyExerciseRow({ ex, actionIcon = 'plus', actionLabel, 
         <span className={'ep-ex-name ' + rowNameClass(ex)}>{name}</span>
         <span className="ep-ex-sub">{[rowSub(ex), gear].filter(Boolean).join(' · ')}</span>
       </button>
-      <button type="button" className="ep-icon-btn" aria-label={added ? `已添加「${name}」` : actionLabel || `添加「${name}」`}
+      <button type="button" className="iconbtn ep-icon-btn" aria-label={added ? `已添加「${name}」` : actionLabel || `添加「${name}」`}
         onClick={() => onAction?.(ex)}>
         <Icon name={added ? 'check' : actionIcon} />
       </button>

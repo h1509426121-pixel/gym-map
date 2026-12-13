@@ -810,3 +810,49 @@ videos（`views/Workout.jsx:616`、`components/SetVideo.jsx:225`）、watch（`l
   后者由设置页「重置全部数据」里的一处 `forgetCoach()` 引用。删掉它们要改上游页面，留给单独一刀。
 - 二级页面（历史、分析、身体数据详情等）仍然订阅整份状态文档。
 - 键盘弹出时的跳动、真实手机与旧 APK WebView、真机上的 Service Worker 更新都没有条件验证。
+
+### 2026-12-14 全局前端设计系统归一（3.16.28）
+
+基线是主线 `rebuild/opengym-base@c898acbc`（3.16.27）；本分支从 `ee94e10c`（3.16.24）起做，合入前两次变基
+（`0cb105e0` → `c898acbc`）并按新主线重测。`origin/main` 是已冻结的旧底座，与现网产物不对应，本轮不动它。
+合入前主线已有另一条线的「全局界面一致性」（PR #243，3.16.27）：它把 `easy.css` 的变量改成底座变量的别名、
+字号改 rem、边距统一 16px，同时把设置首页、设置二级页、统计、身体围度、管理循环、计划编辑换成了第一套的
+页面骨架（`.ep-page` + `EasySubHead`）。本轮按任务基准（第二套是最终保留的设计体系）把这些页面统一到第二套，
+并保留 #243 的功能改动：底栏只订阅「有没有进行中的训练」、管理循环页的返回目标改为周计划。
+
+**问题：两套界面设计体系并存。** 第一套在 `frontend/src/easy.css`（`--ep-*` 变量、`.ep-page`、`.ep-card`、
+`.ep-row`、`.ep-btn`、`.ep-input`、`.ep-back`、`.ep-subhead`、`.ep-chips`、`.ep-switch` …），第二套在
+`frontend/src/index.css` + `components/ui.jsx` + `views/Settings.jsx`（`.narrow`、`.sp-nav`、`.sp-back`、
+`.sp-title`、Section / Row / Switch / Segmented / Button / TextField / SearchField …）。设置 → 外观 /
+隐私与安全 / 计时提醒是第二套；恢复、训练、数据及其二级页和弹层是第一套。第一套自带一套蓝灰配色与
+px 字号，所以强调色、深色模式、文字大小在这些页面上不跟着变。
+
+**做法：以第二套为唯一基准，从源码层面删除第一套，不做 CSS 覆盖。**
+
+| 项 | 处理 |
+|---|---|
+| 二级 / 三级页面导航 | 新增 `components/SpNav.jsx`（`.sp-nav` + `.sp-back[data-back]` + `.sp-title` + `.sp-nav-actions` + `.sp-summary`），设置的二级页与全部 Easy Pro 二级页共用同一份；返回路径、直接访问、边缘滑动返回、安卓返回键行为不变 |
+| 普通列表 | `.ep-card` / `.ep-row` → `Section` + `Row` |
+| 控件 | 开关 → `Switch` / `Segmented`；按钮 → `Button`（primary / tinted / danger / ghost）；输入 → `TextField` / `SearchField`；勾选 → `Check`；标签 → `.tag` |
+| 弹层 | 自定义动作表单、动作选择器、筛选面板、热身建议、计划导入预览、记组面板、某一天面板全部改用第二套组件 |
+| 一级页面 | 恢复 / 训练 / 周计划 / 数据保留功能与布局；页头用 `.sp-root-head` / `.sp-root-kicker` / `.sp-root-title` / `.sp-root-lead`；底栏用第二套的 `#tabbar` |
+| `easy.css` | 删除全部 `--ep-*` 基础变量（颜色、字号、圆角、间距、触控高度）与第一套原语；保留的专用样式（人体图、恢复估算、动作行、记组面板、器械地图、图表、健康记录、关于页）改用 index.css 的变量 |
+| `index.css` / `ui.jsx` | 只做向后兼容的最小扩展：`Row` 接受 `disabled` 与透传属性；新增 `.sp-nav-actions`、`.sp-summary`、`.sp-root-kicker`、`.sp-root-lead`、`.sp-root-head`、`.card-lead`、`.stack`、`.err`、`.tag[data-tone]`、`.disclose`、弹层里的 `.sp-nav` |
+| 删除 | `EasySubHead.jsx`、`EasyTrainingHead.jsx`、`EasyDataStatus.jsx`（无引用） |
+
+**验证**
+
+- 单测：全量 `npx vitest run` 1010 个文件 / 11433 项通过；`check:native-localizations` 通过。
+- 渲染取证（Chromium，真实构建；同一套脚本跑改前 3.16.24 与改后）：29 条路由 + 12 个交互状态；
+  320 / 360 / 390 / 430 × 浅色 / 深色 × lime / sky / violet / orange / brand × 默认 / 较大 / 最大字号。
+  - 全部二级页：导航 `sp-nav`、标题 `sp-title` 17px/600 居中、返回键 `sp-back` 17px 强调色、内容左缘 10px
+    （页边距 16px）、行 `.lrow` 17px 无边框、卡片 `.sect-b` 白底 14px 圆角无边框无阴影 —— 与三个基准页逐项一致。
+  - 强调色、深色模式、文字大小在所有页面同步生效（最大字号下二级页标题 23.8px，与基准页相同）。
+  - 迁移页面在所有组合下无横向溢出；页面错误：无。
+
+**例外 / 没改的**
+
+- 上游页面（完整训练页、历史、统计等）本来就是第二套，未动。
+- 器械地图竖版示意图的底色、器械块、楼梯改用中性色阶（原来是旧版地图的固定蓝灰取值）；选中 / 匹配高亮改为跟随强调色。
+- 自定义动作表单里残留的英文 `More settings` / `optional`（上游没有中文译文）改为「更多设置 / 可选」。
+- 上游训练页在窄屏下的屏外标签、年度活动热力图条带的屏外月份：改前就有，不在本轮范围。

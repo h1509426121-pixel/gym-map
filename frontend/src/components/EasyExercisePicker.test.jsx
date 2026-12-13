@@ -86,7 +86,7 @@ it('搜索：点开才出现输入框，输入后列出搜索结果', async () =
   // 用首屏上显示的那个名字来搜，不依赖测试环境的语言。
   const shown = container.querySelector('.ep-ex-row .ep-ex-name').textContent
   click([...container.querySelectorAll('.ep-picker-links button')].find(b => b.textContent === '搜索'))
-  const input = container.querySelector('input[type="search"]')
+  const input = container.querySelector('.searchf input')
   expect(input).toBeTruthy()
   type(input, shown)
   expect(container.textContent).toContain('的搜索结果')
@@ -99,9 +99,9 @@ it('搜索：点开才出现输入框，输入后列出搜索结果', async () =
 
 it('「查看全部动作」进入完整动作库：带部位分类', async () => {
   await render()
-  click([...container.querySelectorAll('.ep-btn')].find(b => b.textContent === '查看全部动作'))
+  click([...container.querySelectorAll('.btn')].find(b => b.textContent === '查看全部动作'))
   expect(container.querySelector('.ep-picker-bar-title').textContent).toBe('全部动作')
-  expect(container.querySelectorAll('.ep-chip').length).toBeGreaterThan(1)
+  expect(container.querySelectorAll('.chip').length).toBeGreaterThan(1)
   expect(container.querySelectorAll('.ep-ex-row').length).toBeGreaterThan(5)
   act(() => root.unmount())
 })

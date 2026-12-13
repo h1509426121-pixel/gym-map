@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom'
-import EasySubHead from '../components/EasySubHead.jsx'
+import SpNav from '../components/SpNav.jsx'
+import { Section, Row } from '../components/ui.jsx'
 import { useStore } from '../store/useStore.js'
 import { MOBILE } from '../lib/mobile.js'
 import { DEMO } from '../lib/demo.js'
@@ -7,7 +8,6 @@ import { offlineBuild } from '../lib/build-caps.js'
 import { isOn } from '../lib/modules.js'
 import { EASY_OFF_PAGES, EASY_POLICY_OFF_PAGES, easyPolicyActive } from '../lib/easy-policy.js'
 import { pageVisible } from './settings-pages.js'
-import Icon from '../components/Icon.jsx'
 
 // 训练偏好 —— 设置首页「训练偏好」入口的二级页。
 //
@@ -34,19 +34,14 @@ export default function EasyTrainingPrefs() {
   const rows = ROWS.filter(r => pageVisible(r.id, ctx))
 
   return (
-    <div className="ep-page ep-training-prefs">
-      <EasySubHead title="训练偏好" backLabel="设置" backTo="/settings" />
+    <div className="narrow">
+      <SpNav title="训练偏好" backLabel="设置" backTo="/settings" />
 
-      <ul className="ep-list-reset">
+      <Section>
         {rows.map(r => (
-          <li key={r.id}>
-            <button type="button" className="ep-row" onClick={() => nav('/settings/' + r.id)}>
-              <span className="ep-row-label">{r.title}</span>
-              <span className="ep-chevron" aria-hidden="true"><Icon name="chevronRight" /></span>
-            </button>
-          </li>
+          <Row key={r.id} icon={r.icon} iconTint={r.tint} title={r.title} accessory="chevron" onClick={() => nav('/settings/' + r.id)} />
         ))}
-      </ul>
+      </Section>
     </div>
   )
 }

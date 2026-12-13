@@ -5,10 +5,9 @@ import { addExerciseToDate, clearDatePlan, dateExerciseIds, oneOffFor, plannedRo
 import { requestMapPick } from '../lib/easy-map-pick.js'
 import { nav } from '../lib/nav.js'
 import { withDayApart } from '../lib/day-sessions.js'
-import { Segmented } from './ui.jsx'
+import { Segmented, Row, Button } from './ui.jsx'
 import { exCount, exerciseNameText, fmtDate, todayISO } from '../lib/format.js'
 import { glyphOf } from '../lib/glyphs.js'
-import Icon from './Icon.jsx'
 
 // 周计划里点开某一天：安排这一天的训练，或者直接给这一天加动作。
 //
@@ -53,61 +52,46 @@ export default function EasyPlanDaySheet({ day, iso, close }) {
   }
 
   return (
-    <div className="ep-day-sheet">
-      <h3 className="ep-picker-title">{DOW[day]} · {fmtDate(iso)}</h3>
+    <div className="stack">
+      <h3>{DOW[day]} · {fmtDate(iso)}</h3>
 
       {editable && (
-        <button type="button" className="ep-row ep-day-add" onClick={add}>
-          <span className="ep-row-label"><Icon name="plus" />给这一天加动作</span>
-          <span className="ep-row-value">常用 · 按肌群 · 器械地图</span>
-        </button>
-      )}
-
-      {own && (
-        <section className="ep-day-own" aria-label="这一天的单独安排">
-          <p className="ep-note" style={{ marginTop: 0 }}>这一天单独安排：{own.name} · {exCount(own.ex.length)}</p>
-          <button type="button" className="ep-link" onClick={() => { clearDatePlan(iso); toast('已撤销这一天的单独安排') }}>撤销</button>
-        </section>
-      )}
-
-      <h4 className="ep-picker-fhead">这一天的训练</h4>
-      <ul className="ep-list-reset ep-day-routines">
-        {routines.map(r => {
-          const on = cur.includes(r.id)
-          return (
-            <li key={r.id}>
-              <button type="button" className="ep-row" aria-pressed={on} onClick={() => toggle(r.id)}>
-                <span className="ep-plan-ic" aria-hidden="true"><Icon name={glyphOf(r.emoji)} /></span>
-                <span className="ep-plan-name">{r.name}</span>
-                <span className="ep-plan-meta">{exCount(r.ex.length)}</span>
-                {on && <span className="ep-day-on" aria-hidden="true"><Icon name="check" /></span>}
-              </button>
-            </li>
-          )
-        })}
-        <li>
-          <button type="button" className="ep-row" aria-pressed={!cur.length} onClick={rest}>
-            <span className="ep-plan-ic rest" aria-hidden="true"><Icon name="moon" /></span>
-            <span className="ep-plan-name">休息</span>
-            {!cur.length && <span className="ep-day-on" aria-hidden="true"><Icon name="check" /></span>}
-          </button>
-        </li>
-      </ul>
-
-      {/* 同一天两个以上模板：合在一起练，还是各练各的（和上游 dayAssignSheet 同一套数据）。 */}
-      {cur.length > 1 && (
-        <div className="ep-day-apart">
-          <p className="ep-note" style={{ marginTop: 0 }}>这一天有两个以上训练</p>
-          <Segmented value={S.weekApart?.[day] === true ? 'apart' : 'together'}
-            onChange={v => update(s => { s.weekApart = withDayApart(s.weekApart, day, v === 'apart') })}
-            options={[{ value: 'together', label: '合在一起练' }, { value: 'apart', label: '各练各的' }]} />
-          <p className="ep-note">{S.weekApart?.[day] === true ? '每个训练各是一堂，各自有开始入口。' : '合成一堂，按顺序练完。'}</p>
+        <div className="sect-b">
+          <Row icon="plusCircle" iconTint="var(--green)" title="给这一天加动作" subtitle="常用 · 按肌群 · 器械地图" accessory="chevron" onClick={add} />
         </div>
       )}
 
-      <div className="ep-actions">
-        <button type="button" className="ep-btn ep-btn-primary" onClick={close}>完成</button>
+      {own && (
+        <div className="row between" aria-label="这一天的单独安排">
+          <p className="small dim">这一天单独安排：{own.name} · {exCount(own.ex.length)}</p>
+          <Button variant="ghost" size="sm" onClick={() => { clearDatePlan(iso); toast('已撤销这一天的单独安排') }}>撤销</Button>
+        </div>
+      )}
+
+      <h4 className="sec">这一天的训练</h4>
+      <div className="sect-b">
+        {routines.map(r => {
+          const on = cur.includes(r.id)
+          return (
+            <Row key={r.id} icon={glyphOf(r.emoji)} title={r.name} value={exCount(r.ex.length)}
+              accessory={on ? 'check' : 'none'} onClick={() => toggle(r.id)} />
+          )
+        })}
+        <Row icon="moon" iconTint="var(--grey)" title="休息" accessory={!cur.length ? 'check' : 'none'} onClick={rest} />
       </div>
+
+      {/* 同一天两个以上模板：合在一起练，还是各练各的（和上游 dayAssignSheet 同一套数据）。 */}
+      {cur.length > 1 && (
+        <div className="stack">
+          <p className="small dim">这一天有两个以上训练</p>
+          <Segmented value={S.weekApart?.[day] === true ? 'apart' : 'together'}
+            onChange={v => update(s => { s.weekApart = withDayApart(s.weekApart, day, v === 'apart') })}
+            options={[{ value: 'together', label: '合在一起练' }, { value: 'apart', label: '各练各的' }]} />
+          <p className="small dim">{S.weekApart?.[day] === true ? '每个训练各是一堂，各自有开始入口。' : '合成一堂，按顺序练完。'}</p>
+        </div>
+      )}
+
+      <Button variant="primary" onClick={close}>完成</Button>
     </div>
   )
 }

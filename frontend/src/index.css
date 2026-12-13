@@ -64,6 +64,10 @@
   --r-sm:8px; --r:12px; --r-lg:16px; --r-xl:22px; --r-card:14px;
   --pad:16px;
   --icon-stroke:1.7;
+  /* The tap floor every control is held to, and the spacing scale (4 / 8 / 12 / 16 / 20 / 24 / 32).
+     Both are written down here once: nothing else in the app declares a second scale. */
+  --tap:44px;
+  --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:20px; --space-6:24px; --space-7:32px;
 
   /* type scale (redesign 1.4.5, P1): the iPhone's text styles, in rem so a browser's text size
      and zoom scale the words and the layout around them together. Every text size in the sheets
@@ -300,6 +304,8 @@ button,.chip,.tile,.item,.wday,.cal-d,.swatch,.hm-c,.lrow,.seg button,.stp butto
 .muted{color:var(--label-2)} .dim{color:var(--label-dim)}
 .small{font-size:var(--fs-footnote);line-height:var(--lh-small)}
 .accent{color:var(--acc-ink)}
+/* A line that says something went wrong (a form's problem, a failed action): the readable red. */
+.err{color:var(--red-ink)}
 .capitalize{text-transform:capitalize}
 /* exercise names and body-part/equipment terms arrive lowercase from the dataset,
    so tags and chips capitalise by default. Anything that is a unit or a sentence opts
@@ -423,11 +429,6 @@ button.conn:active{filter:brightness(1.12)}
 /* the page title drops a step on phone widths (the Library's header leaves it the least room) */
 @media (max-width:420px){:root{--fs-large:1.875rem}}
 .hdr .sub{color:var(--label-2);font-size:var(--fs-subhead);letter-spacing:-.006em;margin-top:4px}
-/* Library: the count line runs under the title at full width, so the catalogue count plus your own
-   exercises stays one line in every language. The ellipsis is only the safety net (the strings are
-   kept short), and text-overflow follows the text direction, so Arabic clips on its own end. */
-.ep-page-head .lib-count{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@media (max-width:360px){.ep-page-head .lib-count{white-space:normal;overflow:visible;text-overflow:clip}}
 
 .iconbtn{
   width:36px;height:36px;border-radius:50%;flex:none;
@@ -473,6 +474,8 @@ h4.sec{
 }
 .row{display:flex;align-items:center;gap:12px}
 .row.between{justify-content:space-between}
+/* full-width buttons one under another, a card's spacing between them */
+.stack{display:grid;gap:var(--space-2)}
 /* The body-weight card header (Home and Stats): title on the left, Goal + Log on the right. In
    German the title and the two buttons ("Ziel", "+ Eintragen") outgrow a 320px card by about
    55px, so the button pair may drop to a second line — still flush right, hence the auto margin. */
@@ -510,6 +513,8 @@ h4.sec{
   padding:16px;margin-bottom:12px;
 }
 .card .big{font-size:1.875rem;font-weight:600;letter-spacing:-.026em;line-height:1.1}
+/* The one sentence a card leads with when it has one: the title weight at the body size. */
+.card-lead{font-size:var(--fs-body);font-weight:600;line-height:var(--lh-body);margin:0 0 8px}
 /* Arrange your own Home and Stats (components/PageLayout.jsx, #1119). A folded card is one line
    with its name; open, the line stays as the card's header so the same tap closes it. */
 .fold{margin-bottom:12px}
@@ -917,6 +922,10 @@ h4.sec{
   font-weight:500;text-transform:capitalize;
 }
 .tag.acc{background:var(--acc-soft);color:var(--acc-ink)}
+/* A status tag: green when things are as they should be, orange when something needs the reader.
+   The fill is a tint of the status colour; the words take its readable ink. */
+.tag[data-tone='done']{background:rgba(48,209,88,.18);background:color-mix(in srgb,var(--green) 18%,transparent);color:var(--green-ink)}
+.tag[data-tone='warn']{background:rgba(255,159,10,.2);background:color-mix(in srgb,var(--orange) 20%,transparent);color:var(--orange-ink)}
 /* Left / Right on a per-side row: one width for both (#322). The two hidden words share the
    visible one's grid cell, so the pill is as wide as the longer word. */
 .tag.sidepill{display:inline-grid;justify-items:center;flex:none}
@@ -3674,7 +3683,28 @@ button.wl-summary{width:100%;padding:0 0 10px;text-align:start;border-radius:var
 .sp-title{text-align:center;font-weight:600;font-size:var(--fs-body);line-height:1.2;margin:0;overflow:hidden;overflow-wrap:anywhere;-webkit-hyphens:auto;hyphens:auto;
   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;text-wrap:balance}
 .sp-root-title{font-size:var(--fs-large);line-height:var(--lh-tight);font-weight:700;letter-spacing:var(--ls-large);margin:2px 0 10px}
+/* A first-level page's own head (恢复 / 训练 / 周计划 / 数据): the date above the title, and the one
+   sentence that says where things stand under it. Same scale as the settings root's title. */
+.sp-root-kicker{margin:0 0 2px;font-size:var(--fs-footnote);line-height:var(--lh-small);color:var(--label-2)}
+.sp-root-lead{margin:0 0 12px;font-size:var(--fs-body);font-weight:600;line-height:var(--lh-body);color:var(--label)}
+/* The head row itself: the date and title on the left, at most one entry (settings) on the right. */
+.sp-root-head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-3);margin:2px 0 10px}
+.sp-root-head .sp-root-title{margin:0}
+/* A page-level action on the right of the nav (a second-level page that has one): the same quiet
+   text button as the back line beside it, in the third column the grid already reserves. */
+.sp-nav-actions{display:flex;align-items:center;justify-content:flex-end;gap:2px;min-width:0}
+/* The one sentence under a nav that says what the page is for: footnote size, second voice. */
+.sp-summary{margin:-4px 4px 14px;font-size:var(--fs-footnote);line-height:var(--lh-small);color:var(--label-2)}
 .sp-search{margin-bottom:18px}
+/* The same three columns inside a sheet (a form's 取消 / title / 保存): no page margins, and the
+   sheet's own h3 size gives way to the nav title's. */
+.sheet .sp-nav{margin:0 -14px 12px}
+.sheet .sp-nav h3.sp-title{font-size:var(--fs-body);margin:0}
+/* A disclosure (更多设置、更多指标): the summary is a quiet accent line with a 44px target. */
+.disclose>summary{display:flex;align-items:center;gap:var(--space-2);min-height:var(--tap);color:var(--acc-ink);font-size:var(--fs-subhead);cursor:pointer;list-style:none}
+.disclose>summary::-webkit-details-marker{display:none}
+.disclose>summary:focus-visible{outline:2.5px solid var(--acc-ink);outline-offset:2px;border-radius:var(--r-sm)}
+.disclose[open]>summary{margin-bottom:var(--space-2)}
 /* the account card on top of the root: a big round avatar, the name, one line under it */
 .lrow.sp-acct{padding-block:12px;gap:14px}
 .sp-avatar{width:56px;height:56px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:1.875rem;

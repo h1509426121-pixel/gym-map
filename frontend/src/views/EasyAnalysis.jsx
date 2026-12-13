@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
-import EasySubHead from '../components/EasySubHead.jsx'
+import SpNav from '../components/SpNav.jsx'
+import { Section, Row, Button } from '../components/ui.jsx'
 import { useStore } from '../store/useStore.js'
 import { trainingOverview } from '../lib/easy-summary.js'
 import { yearActivity, strengthTrends, personalBests, muscleVolume, muscleBalance } from '../lib/easy-analytics.js'
@@ -79,14 +80,11 @@ export default function EasyAnalysis() {
     : '上周没有训练记录'
 
   return (
-    <div className="ep-page ep-analysis">
-      <EasySubHead title="训练分析" backLabel="数据" backTo="/data" summary={summary} />
+    <div className="narrow">
+      <SpNav title="训练分析" backLabel="数据" backTo="/data" summary={summary} />
 
-      <section className="ep-card ep-analysis-overview" aria-label="训练概览">
-        <div className="ep-card-head">
-          <h2 className="ep-card-title">训练概览</h2>
-          <span className="ep-period">近 30 天</span>
-        </div>
+      <section className="card" aria-label="训练概览">
+        <h2>训练概览 · 近 30 天</h2>
         {month.sessions > 0 ? (
           <>
             <div className="ep-tiles">
@@ -97,63 +95,38 @@ export default function EasyAnalysis() {
               </div>
               <div className="ep-tile"><strong>{month.perWeek}</strong><span>平均每周次数</span></div>
             </div>
-            <p className="ep-note">
+            <p className="small dim" style={{ marginTop: 10 }}>
               {`${month.sessions} 次训练 · ${month.exercises} 个动作 · 容量 ${num(month.volume)} ${unit}`}
               {month.lastDate && month.lastFocus.length ? ` · 最近一次 ${cnDate(month.lastDate)}：${month.lastFocus.map(f => f.name).join('、')}` : ''}
             </p>
           </>
         ) : (
-          <p className="ep-note" style={{ marginTop: 0 }}>近 30 天还没有训练记录。</p>
-        )}
-        {week.hasPlan && (
-          <ul className="ep-list-reset">
-            <li>
-              <div className="ep-row ep-row-static">
-                <span className="ep-row-label ep-stack">
-                  <span>本周计划</span>
-                  <span className="ep-row-sub">{week.left ? `还差 ${week.left} 次` : '本周计划已完成'}</span>
-                </span>
-                <span className="ep-row-value">{week.done} / {week.planned} 次</span>
-              </div>
-            </li>
-          </ul>
-        )}
-        {month.sessions > 0 && <p className="ep-note">{lastWeekLine}。</p>}
-      </section>
-
-      <section className="ep-card" aria-label="最近进步">
-        <h2 className="ep-card-title">最近进步</h2>
-        {progress.length ? (
-          <ul className="ep-list-reset">
-            {progress.map(p => {
-              const ex = exOr(p.exId)
-              return (
-                <li key={p.exId}>
-                  <button type="button" className="ep-row" onClick={() => exerciseHistorySheet(p.exId)}>
-                    <span className="ep-row-label ep-stack">
-                      <span className={exerciseNameClass(ex)}>{exerciseNamePlain(ex)}</span>
-                      <span className="ep-row-sub">{p.from.w} {unit} × {p.from.r} → {p.to.w} {unit} × {p.to.r} · {cnDate(p.to.d)}</span>
-                    </span>
-                    <span className="ep-row-value">
-                      <span className="ep-badge" data-tone="done">+{p.delta} {unit}</span>
-                    </span>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        ) : (
-          <p className="ep-note" style={{ marginTop: 0 }}>同一个动作练过两次以上、并且最近一次更好，这里会列出来。</p>
+          <p className="small dim">近 30 天还没有训练记录。</p>
         )}
       </section>
+      {week.hasPlan && (
+        <Section footer={month.sessions > 0 ? `${lastWeekLine}。` : null}>
+          <Row icon="calendar" iconTint="var(--orange)" title="本周计划" subtitle={week.left ? `还差 ${week.left} 次` : '本周计划已完成'} value={`${week.done} / ${week.planned} 次`} />
+        </Section>
+      )}
+      {month.sessions > 0 && !week.hasPlan && <p className="small dim" style={{ margin: '-8px 4px 22px' }}>{lastWeekLine}。</p>}
 
-      <section className="ep-card" aria-label="训练周报">
-        <h2 className="ep-card-title">训练周报</h2>
-        <EasyWeeklyReport S={S} today={today} unit={unit} bare />
-      </section>
+      <Section title="最近进步" footer={progress.length ? null : '同一个动作练过两次以上、并且最近一次更好，这里会列出来。'}>
+        {progress.map(p => {
+          const ex = exOr(p.exId)
+          return (
+            <Row key={p.exId} title={<span className={exerciseNameClass(ex)}>{exerciseNamePlain(ex)}</span>}
+              subtitle={`${p.from.w} ${unit} × ${p.from.r} → ${p.to.w} ${unit} × ${p.to.r} · ${cnDate(p.to.d)}`}
+              value={<span className="tag" data-tone="done">+{p.delta} {unit}</span>}
+              accessory="chevron" onClick={() => exerciseHistorySheet(p.exId)} />
+          )
+        })}
+      </Section>
 
-      <section className="ep-card" aria-label="年度活动">
-        <h2 className="ep-card-title">年度活动</h2>
+      <EasyWeeklyReport S={S} today={today} unit={unit} />
+
+      <section className="card" aria-label="年度活动">
+        <h2>年度活动</h2>
         <Heatmap
           S={S}
           metric={S.heatmapMetric}
@@ -165,69 +138,47 @@ export default function EasyAnalysis() {
             else dayOverrideSheet(iso)
           }}
         />
-        <p className="ep-note">
+        <p className="small dim" style={{ marginTop: 10 }}>
           近一年 {year.sessions} 次训练 · {year.days} 个训练日 · 最长连续 {year.longest} 天
           {year.current > 0 ? ` · 当前连续 ${year.current} 天` : ''}
         </p>
       </section>
 
-      <section className="ep-card" aria-label="力量趋势">
-        <h2 className="ep-card-title">力量趋势</h2>
-        {trends.length ? (
-          <ul className="ep-list-reset">
-            {trends.map(tr => {
-              const ex = exOr(tr.exId)
-              return (
-                <li key={tr.exId}>
-                  <button type="button" className="ep-row ep-trend" onClick={() => exerciseHistorySheet(tr.exId)}>
-                    <span className="ep-row-label ep-stack">
-                      <span className={exerciseNameClass(ex)}>{exerciseNamePlain(ex)}</span>
-                      <span className="ep-row-sub">估算最大重量 {tr.last.y} {unit} · {cnDate(tr.last.d)}</span>
-                    </span>
-                    <span className="ep-trend-line">
-                      <Sparkline points={tr.points} />
-                      {tr.delta != null && (
-                        <span className="ep-badge" data-tone={tr.improved ? 'done' : 'warn'}>{signed(tr.delta)}</span>
-                      )}
-                    </span>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        ) : (
-          <p className="ep-note" style={{ marginTop: 0 }}>同一动作练过两次以上，这里会画出估算最大重量的走势。</p>
-        )}
-      </section>
+      <Section title="力量趋势" footer={trends.length ? null : '同一动作练过两次以上，这里会画出估算最大重量的走势。'}>
+        {trends.map(tr => {
+          const ex = exOr(tr.exId)
+          return (
+            <button type="button" className="lrow tap" key={tr.exId} onClick={() => exerciseHistorySheet(tr.exId)}>
+              <span className="lrow-m">
+                <span className={'lrow-t ' + exerciseNameClass(ex)}>{exerciseNamePlain(ex)}</span>
+                <span className="lrow-s">估算最大重量 {tr.last.y} {unit} · {cnDate(tr.last.d)}</span>
+              </span>
+              <span className="ep-trend-line">
+                <Sparkline points={tr.points} />
+                {tr.delta != null && (
+                  <span className="tag" data-tone={tr.improved ? 'done' : 'warn'}>{signed(tr.delta)}</span>
+                )}
+              </span>
+            </button>
+          )
+        })}
+      </Section>
 
-      <section className="ep-card" aria-label="个人最佳">
-        <h2 className="ep-card-title">个人最佳</h2>
-        {bests.length ? (
-          <ul className="ep-list-reset">
-            {bests.map(b => {
-              const ex = exOr(b.exId)
-              return (
-                <li key={b.exId}>
-                  <button type="button" className="ep-row" onClick={() => exerciseHistorySheet(b.exId)}>
-                    <span className="ep-row-label ep-stack">
-                      <span className={exerciseNameClass(ex)}>{exerciseNamePlain(ex)}</span>
-                      <span className="ep-row-sub">{b.recent ? '新纪录 · ' : ''}{b.w} {unit} × {b.r} · {cnDate(b.d)}</span>
-                    </span>
-                    <span className="ep-row-value">{b.est} {unit}</span>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        ) : (
-          <p className="ep-note" style={{ marginTop: 0 }}>完成训练后，这里会列出每个动作的历史最佳。</p>
-        )}
-      </section>
+      <Section title="个人最佳" footer={bests.length ? null : '完成训练后，这里会列出每个动作的历史最佳。'}>
+        {bests.map(b => {
+          const ex = exOr(b.exId)
+          return (
+            <Row key={b.exId} title={<span className={exerciseNameClass(ex)}>{exerciseNamePlain(ex)}</span>}
+              subtitle={`${b.recent ? '新纪录 · ' : ''}${b.w} ${unit} × ${b.r} · ${cnDate(b.d)}`}
+              value={`${b.est} ${unit}`} accessory="chevron" onClick={() => exerciseHistorySheet(b.exId)} />
+          )
+        })}
+      </Section>
 
-      <section className="ep-card" aria-label="肌群训练量">
-        <h2 className="ep-card-title">肌群训练量（近 {muscles.days} 天）</h2>
+      <section className="card" aria-label="肌群训练量">
+        <h2>肌群训练量（近 {muscles.days} 天）</h2>
         {trained.length ? (
-          <ul className="ep-list-reset ep-bars">
+          <ul className="ep-bars">
             {trained.map(r => (
               <li key={r.id} className="ep-bar-row">
                 <span className="ep-bar-label">{r.name}</span>
@@ -237,57 +188,53 @@ export default function EasyAnalysis() {
             ))}
           </ul>
         ) : (
-          <p className="ep-note" style={{ marginTop: 0 }}>近 {muscles.days} 天还没有已完成的正式组。</p>
+          <p className="small dim">近 {muscles.days} 天还没有已完成的正式组。</p>
         )}
         {muscles.neglected.length > 0 && (
-          <p className="ep-note">上个周期练过、这个周期没练：{muscles.neglected.map(muscleName).join('、')}</p>
+          <p className="small dim" style={{ marginTop: 10 }}>上个周期练过、这个周期没练：{muscles.neglected.map(muscleName).join('、')}</p>
         )}
         {(muscles.high.length > 0 || muscles.low.length > 0) && (
-          <p className="ep-note">
+          <p className="small dim" style={{ marginTop: 10 }}>
             {muscles.high.length > 0 ? `占比偏高：${muscles.high.map(muscleName).join('、')}` : ''}
             {muscles.high.length > 0 && muscles.low.length > 0 ? '；' : ''}
             {muscles.low.length > 0 ? `占比偏低：${muscles.low.map(muscleName).join('、')}` : ''}
           </p>
         )}
         {balance.kind === 'even' && (
-          <p className="ep-note">练到的 {balance.trained} 个肌群占比都在 5%–35% 之间，没有明显偏科。</p>
+          <p className="small dim" style={{ marginTop: 10 }}>练到的 {balance.trained} 个肌群占比都在 5%–35% 之间，没有明显偏科。</p>
         )}
         {balance.kind === 'thin' && trained.length > 0 && (
-          <p className="ep-note">近 {muscles.days} 天完成的组数还不够（不到 10 组），暂不判断是否均衡。</p>
+          <p className="small dim" style={{ marginTop: 10 }}>近 {muscles.days} 天完成的组数还不够（不到 10 组），暂不判断是否均衡。</p>
         )}
       </section>
 
-      <section className="ep-card" aria-label="其它运动">
-        <h2 className="ep-card-title">其它运动（近 {acts.window} 天）</h2>
+      <section className="card" aria-label="其它运动">
+        <h2>其它运动（近 {acts.window} 天）</h2>
         {acts.sessions ? (
-          <>
-            <div className="ep-tiles">
-              <div className="ep-tile"><strong>{acts.sessions}</strong><span>次数</span></div>
-              <div className="ep-tile"><strong>{acts.days}</strong><span>天数</span></div>
-              <div className={'ep-tile' + (hm(acts.minutes).length > 5 ? ' ep-tile-long' : '')}><strong>{hm(acts.minutes)}</strong><span>总时长</span></div>
-            </div>
-            <ul className="ep-list-reset">
-              {acts.rows.map(r => (
-                <li key={r.sport}>
-                  <div className="ep-row ep-row-static">
-                    <span className="ep-row-label">{t(r.label)}</span>
-                    <span className="ep-row-value">{r.sessions} 次 · {hm(r.minutes)}{r.km ? ` · ${distText(S, r.km)}` : ''}</span>
-                  </div>
-                </li>
-              ))}
-            </ul>
-            <p className="ep-note">在历史里逐天登记的其它运动；它会进入恢复估算，但不增加训练组数。{acts.lastDate ? `最近一次 ${cnDate(acts.lastDate)}：${t(acts.lastSport)}` : ''}</p>
-          </>
+          <div className="ep-tiles">
+            <div className="ep-tile"><strong>{acts.sessions}</strong><span>次数</span></div>
+            <div className="ep-tile"><strong>{acts.days}</strong><span>天数</span></div>
+            <div className={'ep-tile' + (hm(acts.minutes).length > 5 ? ' ep-tile-long' : '')}><strong>{hm(acts.minutes)}</strong><span>总时长</span></div>
+          </div>
         ) : (
-          <p className="ep-note" style={{ marginTop: 0 }}>近 {acts.window} 天还没有登记其它运动。跑步、骑行、球类、瑜伽都可以记在这里。</p>
+          <p className="small dim">近 {acts.window} 天还没有登记其它运动。跑步、骑行、球类、瑜伽都可以记在这里。</p>
         )}
-        <div className="ep-row-actions">
-          <button type="button" className="ep-btn" onClick={() => activitySheet({ day: today })}>记录其它运动</button>
-          <button type="button" className="ep-btn" onClick={() => nav('/stats')}>详细图表与趋势</button>
-        </div>
       </section>
+      {acts.sessions > 0 && (
+        <>
+          <Section footer={`在历史里逐天登记的其它运动；它会进入恢复估算，但不增加训练组数。${acts.lastDate ? `最近一次 ${cnDate(acts.lastDate)}：${t(acts.lastSport)}` : ''}`}>
+            {acts.rows.map(r => (
+              <Row key={r.sport} title={t(r.label)} value={`${r.sessions} 次 · ${hm(r.minutes)}${r.km ? ` · ${distText(S, r.km)}` : ''}`} />
+            ))}
+          </Section>
+        </>
+      )}
+      <div className="row" style={{ marginBottom: 22 }}>
+        <Button variant="tinted" onClick={() => activitySheet({ day: today })}>记录其它运动</Button>
+        <Button variant="tinted" onClick={() => nav('/stats')}>详细图表与趋势</Button>
+      </div>
 
-      <p className="ep-note">组数含热身，训练容量按正式组计算；估算最大重量由重量与次数推算，只在相同动作、相同计重方式之间比较。</p>
+      <p className="small dim">组数含热身，训练容量按正式组计算；估算最大重量由重量与次数推算，只在相同动作、相同计重方式之间比较。</p>
     </div>
   )
 }

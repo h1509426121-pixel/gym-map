@@ -8,7 +8,7 @@ import Icon from './Icon.jsx'
 export default function EasySettingsLink() {
   const nav = useNavigate()
   return (
-    <button type="button" className="ep-gear" onClick={() => nav('/settings')} aria-label="设置">
+    <button type="button" className="iconbtn" onClick={() => nav('/settings')} aria-label="设置">
       <Icon name="gear" />
     </button>
   )

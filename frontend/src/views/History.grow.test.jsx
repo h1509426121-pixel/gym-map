@@ -32,7 +32,7 @@ function mount() {
   act(() => root.render(<MemoryRouter><EasyHistory /></MemoryRouter>))
   return host
 }
-const rows = host => host.querySelectorAll('.ep-history .ep-row').length
+const rows = host => host.querySelectorAll('.lrow').length
 const more = host => [...host.querySelectorAll('button')].find(b => b.textContent.trim() === '显示更早的记录')
 
 describe('训练历史按天分页', () => {

@@ -171,7 +171,7 @@ describe('where a noted day shows', () => {
       ['2026-09-11', ['workout']],
     ])
     const host = mount(<MemoryRouter><EasyHistory /></MemoryRouter>)
-    const row = [...host.querySelectorAll('.ep-row')].find(b => b.textContent.includes('Flu'))
+    const row = [...host.querySelectorAll('.lrow')].find(b => b.textContent.includes('Flu'))
     expect(row).toBeTruthy()
     act(() => { row.click() })
     expect(useUI.getState().sheets).toHaveLength(1)

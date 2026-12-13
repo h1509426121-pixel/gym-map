@@ -6,7 +6,7 @@ import { cnDateWeek } from '../lib/easy-date.js'
 import { todayTitle } from '../lib/easy-today.js'
 import EasySettingsLink from '../components/EasySettingsLink.jsx'
 import EasyTrainingSwitch from '../components/EasyTrainingSwitch.jsx'
-import Icon from '../components/Icon.jsx'
+import { Button } from '../components/ui.jsx'
 import { TodayBody } from './EasyTraining.jsx'
 import { WeekBody } from './EasyPlan.jsx'
 
@@ -25,20 +25,17 @@ export default function EasyTrainingPage({ station = 'today' }) {
   seen[station] = true
   const isWeek = station === 'week'
   return (
-    <div className={'ep-page ep-training' + (isWeek ? ' ep-plan' : '')} data-station={station}>
-      <header className="ep-page-head ep-page-head-row">
+    <div className="narrow" data-station={station}>
+      <header className="sp-root-head">
         <div>
-          <p className="ep-page-date">{cnDateWeek(today)}</p>
-          <h1 className="ep-page-title">{isWeek ? '周计划' : '训练'}</h1>
+          <p className="sp-root-kicker">{cnDateWeek(today)}</p>
+          <h1 className="sp-root-title">{isWeek ? '周计划' : '训练'}</h1>
           {/* 没有计划时这里不写，状态在下面的休息行里。 */}
-          {title && <p className="ep-page-summary">{title}</p>}
+          {title && <p className="small dim" style={{ marginTop: 2 }}>{title}</p>}
         </div>
-        <div className="ep-head-actions">
+        <div className="row" style={{ gap: 4 }}>
           {!isWeek && (
-            <button type="button" className="ep-map-btn" onClick={() => nav('/gym-map')} aria-label="器械地图">
-              <Icon name="map" />
-              <span>地图</span>
-            </button>
+            <Button variant="ghost" size="sm" icon="map" onClick={() => nav('/gym-map')} aria-label="器械地图">地图</Button>
           )}
           <EasySettingsLink />
         </div>

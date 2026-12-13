@@ -16,7 +16,7 @@ import { circuitOf, setCircuit, roundsPerStation, defaultCircuit, rememberRegula
 import { circuitLine, modeName, MODE_HINT } from '../lib/circuit-copy.js'
 import { fmtRest } from '../lib/duration.js'
 import Icon from '../components/Icon.jsx'
-import EasySubHead from '../components/EasySubHead.jsx'
+import SpNav from '../components/SpNav.jsx'
 import { glyphOf } from '../lib/glyphs.js'
 import { Button, Row, SelectRow, Switch } from '../components/ui.jsx'
 import { shareRoutineSheet } from '../components/RoutineShare.jsx'
@@ -529,19 +529,20 @@ export default function RoutineEdit() {
   const missingCount = profile ? r.ex.filter(e => !exAvailable(S, exOr(e.id))).length : 0
   const swipe = workoutControls(S).swipeSets
 
-  return <div className="ep-page routine-edit">
-    {/* 统一的二级页头部（components/EasySubHead.jsx）：左边返回周计划，中间就是这个计划的名字
-        （直接在这里改），右边是收藏与图标。 */}
-    <EasySubHead backLabel="周计划" backTo="/plan" backTour="routine-back"
-      title={<input data-tour="routine-name" aria-label={t('Routine name')} defaultValue={r.name}
+  return <div className="narrow">
+    {/* 统一的二级页导航（components/SpNav.jsx）：左边返回周计划，中间就是这个计划的名字（直接在这里改），
+        右边是收藏与图标。 */}
+    <SpNav backLabel="周计划" backTo="/plan" tour="routine-back"
+      title={<input className="input" data-tour="routine-name" aria-label={t('Routine name')} defaultValue={r.name}
+        style={{ padding: '8px 10px', fontWeight: 600, textAlign: 'center' }}
         onChange={e => update(s => { s.routines.find(x => x.id === id).name = e.target.value.trim() || t('Routine') })} />}
       actions={<>
         {/* The star (#327, lib/routine-favs.js): a favourite leads Plan's list and the Start sheet. */}
-        <button type="button" className={'ep-icon-btn fav-btn' + (isFavRoutine(r) ? ' on' : '')} aria-pressed={isFavRoutine(r)} data-routine-fav
+        <button type="button" className={'iconbtn fav-btn' + (isFavRoutine(r) ? ' on' : '')} aria-pressed={isFavRoutine(r)} data-routine-fav
           aria-label={isFavRoutine(r) ? t('Remove from favourites') : t('Add to favourites')}
           onClick={() => { let on = false; update(s => { on = toggleFavRoutine(s, id) }); toast(on ? t('Starred. It leads your routines now.') : t('No longer a favourite.')) }}>
           <Icon name={isFavRoutine(r) ? 'starFill' : 'star'} /></button>
-        <button type="button" className="ep-icon-btn" aria-label={t('Pick an icon')} onClick={() => glyphPicker(r.emoji, g => update(s => { s.routines.find(x => x.id === id).emoji = g }))}><Icon name={glyphOf(r.emoji)} /></button>
+        <button type="button" className="iconbtn" aria-label={t('Pick an icon')} onClick={() => glyphPicker(r.emoji, g => update(s => { s.routines.find(x => x.id === id).emoji = g }))}><Icon name={glyphOf(r.emoji)} /></button>
       </>} />
 
     <div className="sect-b" style={{ marginBottom: 16 }}>

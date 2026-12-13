@@ -466,11 +466,6 @@ function Shell() {
   // second-level page or Settings has no bar under it, the way back is the page's own back button.
   const firstLevel = loc.pathname === '/recovery' || loc.pathname === '/training' || loc.pathname === '/plan' || loc.pathname === '/data'
   const noTabs = inWorkout || loc.pathname === '/coach' || needsMobileOnboarding || permSteps || !firstLevel
-  // 没有底部导航的页面不留那一截空白（easy.css：body.ep-no-tabs .ep-page）。
-  useEffect(() => {
-    document.body.classList.toggle('ep-no-tabs', !firstLevel)
-    return () => document.body.classList.remove('ep-no-tabs')
-  }, [firstLevel])
 
   const authed = user || isGuest
   const setupDone = authed && ready && !needsMobileOnboarding && !permSteps

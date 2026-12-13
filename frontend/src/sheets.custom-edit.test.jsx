@@ -1,4 +1,4 @@
-// @vitest-environment happy-dom
+﻿// @vitest-environment happy-dom
 // #378 / #358: a custom exercise stored without `custom: true` — what a plan import (a shared
 // plan file, a plan from the AI coach) wrote before 1.3.8 — showed no Edit and no Delete, in the
 // exercise sheet or in the routine's exercise settings, and its thumbnail went through the
@@ -76,7 +76,7 @@ describe('a custom exercise stored without the flag', () => {
     click(renderTop(), 'button', 'Edit')
     const form = renderTop()
     expect(form.textContent).toContain('Edit custom exercise')
-    expect(form.querySelector('input.input').value).toBe('My row')
+    expect(form.querySelector('[data-tour="cx-name"]').value).toBe('My row')
     expect(form.querySelector('.chip.on').textContent).toBe('back')
   })
 
@@ -117,7 +117,7 @@ describe('a custom exercise stored without the flag', () => {
     const form = renderTop()
     expect([...form.querySelectorAll('.chip.on')].map(c => c.textContent)).toContain('custom')
     act(() => {
-      const el = form.querySelector('input.input')
+      const el = form.querySelector('[data-tour="cx-name"]')
       Object.getOwnPropertyDescriptor(el.constructor.prototype, 'value').set.call(el, 'My cable row')
       el.dispatchEvent(new Event('input', { bubbles: true }))
     })

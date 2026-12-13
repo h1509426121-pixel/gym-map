@@ -19,12 +19,13 @@ const TABS = [
   { key: 'data', label: '数据', path: '/data', match: ['data', 'stats', 'history', 'measurements', 'structural-balance', 'tools', 'progress-photos', 'journal', 'xiaomi', 'health', 'migrate', 'recover'] },
 ]
 
-// One line-icon family: 24px box, 1.8 stroke, round caps, currentColor. The only colour a tab
-// gets is the selected state (accent) — no per-tab tints.
+// One line-icon family: 24px box, round caps, currentColor, the stroke and the size the tab bar's
+// own rules give an icon (index.css #tabbar button .icn). The only colour a tab gets is the
+// selected state (accent) — no per-tab tints.
 const ICONS = {
-  recovery: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20.5s-7.5-4.4-7.5-10.3A4.2 4.2 0 0 1 12 7.6a4.2 4.2 0 0 1 7.5 2.6c0 5.9-7.5 10.3-7.5 10.3z" /></svg>,
-  training: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M2.5 9.5v5M5.5 7v10M18.5 7v10M21.5 9.5v5M5.5 12h13" /></svg>,
-  data: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M5 20V11M12 20V5M19 20v-6" /></svg>,
+  recovery: <svg className="icn" viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.4-7.5-10.3A4.2 4.2 0 0 1 12 7.6a4.2 4.2 0 0 1 7.5 2.6c0 5.9-7.5 10.3-7.5 10.3z" /></svg>,
+  training: <svg className="icn" viewBox="0 0 24 24"><path d="M2.5 9.5v5M5.5 7v10M18.5 7v10M21.5 9.5v5M5.5 12h13" /></svg>,
+  data: <svg className="icn" viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-6" /></svg>,
 }
 
 export default function EasyTabBar() {
@@ -41,7 +42,8 @@ export default function EasyTabBar() {
   const cur = loc.pathname.split('/')[1] || 'recovery'
   const running = sessionOn && cur !== 'workout'
   return (
-    <nav className="ep-tabbar" aria-label="主导航">
+    // 底栏本身是第二套的 #tabbar（背景、细线、字号、选中色、按下反馈都在那里）；这里只决定有哪三个入口。
+    <nav id="tabbar" aria-label="主导航">
       {TABS.map(tab => {
         const active = tab.match.includes(cur)
         const resume = running && tab.key === 'training'
@@ -61,9 +63,9 @@ export default function EasyTabBar() {
               if (loc.pathname !== target) nav(target, { replace: true })
             }}
           >
-            <span className="ep-tab-ic" data-tab={tab.key} aria-hidden="true">
+            <span className="tab-ic" aria-hidden="true">
               {ICONS[tab.key]}
-              {resume && <span className="ep-tab-dot" aria-hidden="true" />}
+              {resume && <span className="tab-dot" aria-hidden="true" />}
             </span>
             <span>{tab.label}</span>
           </button>
