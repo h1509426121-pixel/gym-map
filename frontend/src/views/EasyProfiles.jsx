@@ -41,7 +41,7 @@ export default function EasyProfiles() {
   const nav = useNavigate()
   // 设置首页的「账户与个人资料」里也有这一页的入口：从那里进来，返回键回到设置。
   const from = useLocation().state?.from
-  const backLabel = from === '/settings' ? '设置' : null
+  const backLabel = from === '/settings' ? '设置' : from === '/account' ? '账户' : null
   const profiles = getLocalProfiles()
   const fileRef = useRef(null)
   const S = useStore(s => s.S)

@@ -128,12 +128,20 @@ const Community = lazyView(() => import('./views/Community.jsx'))
 const SettingsRoute = lazyView(() => import('./views/Settings.jsx').then(m => ({ default: m.SettingsRoute })))
 // Easy Pro's first primary destination (恢复 → 训练 → 数据).
 const Recovery = lazyView(() => import('./views/Recovery.jsx'))
+// 恢复首页的三个二级页：全部肌群、肌群详情、关于恢复估算。
+const EasyRecoveryMuscles = lazyView(() => import('./views/EasyRecoveryMuscles.jsx'))
+const EasyRecoveryMuscle = lazyView(() => import('./views/EasyRecoveryMuscle.jsx'))
+const EasyRecoveryAbout = lazyView(() => import('./views/EasyRecoveryAbout.jsx'))
 // The other two primary destinations: 训练 (today / start / plan & library) and 数据 (overview /
 // progress / body / history). Everything else they link to stays a second-level page.
 const EasyTraining = lazyView(() => import('./views/EasyTraining.jsx'))
 const EasyData = lazyView(() => import('./views/EasyData.jsx'))
-// 数据详情：数据首页下的二级页（恢复详情、训练量分析、个人最佳、肌群分析、周报），打开时才取。
-const EasyDataDetail = lazyView(() => import('./views/EasyDataDetail.jsx'))
+// 数据首页的二级页：训练分析（训练量、进步、周报、日历、力量趋势、个人最佳、肌群分布）。
+const EasyAnalysis = lazyView(() => import('./views/EasyAnalysis.jsx'))
+// 设置首页的三个二级页：训练偏好、数据与同步、备份与恢复。
+const EasyTrainingPrefs = lazyView(() => import('./views/EasyTrainingPrefs.jsx'))
+const EasySync = lazyView(() => import('./views/EasySync.jsx'))
+const EasyBackup = lazyView(() => import('./views/EasyBackup.jsx'))
 // The venue map: a second-level page under 训练 (器械地图), fetched when it is opened.
 const EasyGymMap = lazyView(() => import('./views/EasyGymMap.jsx'))
 // 小米健康：数据下的二级页（手环 / 体脂秤的读数与来源），同样是打开时才取。
@@ -416,7 +424,15 @@ function Shell() {
   }, [inWorkout])
   // The chat owns the bottom of the screen as well: its composer sits where the tabs would be.
   // The first-launch card has no tabs either: they changed the route behind it.
-  const noTabs = inWorkout || loc.pathname === '/coach' || needsMobileOnboarding || permSteps
+  // Easy Pro's bar is the three first-level entries (恢复 → 训练 → 数据) and nothing else: a
+  // second-level page or Settings has no bar under it, the way back is the page's own back button.
+  const firstLevel = loc.pathname === '/recovery' || loc.pathname === '/training' || loc.pathname === '/plan' || loc.pathname === '/data'
+  const noTabs = inWorkout || loc.pathname === '/coach' || needsMobileOnboarding || permSteps || !firstLevel
+  // 没有底部导航的页面不留那一截空白（easy.css：body.ep-no-tabs .ep-page）。
+  useEffect(() => {
+    document.body.classList.toggle('ep-no-tabs', !firstLevel)
+    return () => document.body.classList.remove('ep-no-tabs')
+  }, [firstLevel])
 
   const authed = user || isGuest
   // The first setup is through (sign-in or "Use on this device", and the phone's permission
@@ -453,10 +469,16 @@ function Shell() {
           settings back button, a stale link, a bookmark — lands on 训练. */}
       <Route path="/home" element={<Navigate to="/training" replace />} />
       <Route path="/recovery" element={<Recovery />} />
+      <Route path="/recovery/muscles" element={<EasyRecoveryMuscles />} />
+      <Route path="/recovery/muscle/:id" element={<EasyRecoveryMuscle />} />
+      <Route path="/recovery/about" element={<EasyRecoveryAbout />} />
       <Route path="/training" element={<EasyTraining />} />
       <Route path="/gym-map" element={<EasyGymMap />} />
       <Route path="/data" element={<EasyData />} />
-      <Route path="/data/detail" element={<EasyDataDetail />} />
+      <Route path="/data/analysis" element={<EasyAnalysis />} />
+      <Route path="/training-prefs" element={<EasyTrainingPrefs />} />
+      <Route path="/sync" element={<EasySync />} />
+      <Route path="/backup" element={<EasyBackup />} />
       <Route path="/xiaomi" element={<EasyXiaomi />} />
       <Route path="/health" element={<EasyHealth />} />
       <Route path="/migrate" element={<EasyMigrate />} />
@@ -529,7 +551,8 @@ function Shell() {
           five-tab bar with its centre Start button is not rendered. Starting a workout lives
           inside 训练. */}
       {!noTabs && <EasyTabBar />}
-      {!noTabs && authed && <ScrollTopButton off={loc.pathname === '/workout'} path={loc.pathname} />}
+      {/* 回到顶部：二级页面没有底部导航，这个按钮照旧在（训练页除外）。 */}
+      {authed && !needsMobileOnboarding && !permSteps && <ScrollTopButton off={loc.pathname === '/workout'} path={loc.pathname} />}
       <RestTimer />
       {/* A circuit's clock, the whole screen (lib/circuit.js): opened from its card in the workout. */}
       <CircuitPlayer />

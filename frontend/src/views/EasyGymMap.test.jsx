@@ -18,10 +18,10 @@ const render = () => {
   return { container, root }
 }
 
-it('locates equipment and opens the original item without changing coordinates', () => {
+it('选中器械后在地图上标出位置（坐标不变），点详情行打开原来的器械弹层', () => {
   useStore.setState({ S: { gymMaps: { venue: { name: '场馆', basemap: { kind: 'none' }, items: [item] } } } })
   const { container, root } = render()
-  act(() => container.querySelector('[aria-label="定位坐姿推胸机"]').click())
+  act(() => container.querySelector('svg [role="button"]').dispatchEvent(new MouseEvent('click', { bubbles: true })))
   expect(container.querySelector('svg [data-hit]').getAttribute('aria-label')).toBe(item.label)
   expect(container.querySelector('svg rect[aria-hidden]').getAttribute('x')).toBe('150')
   act(() => container.querySelector('.ep-gymmap-card .ep-row').click())

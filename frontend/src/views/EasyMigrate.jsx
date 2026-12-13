@@ -42,7 +42,7 @@ export default function EasyMigrate() {
   const nav = useNavigate()
   // 从设置（数据同步与备份）进来时，返回键回到设置；从数据页进来回到数据页。
   const from = useLocation().state?.from
-  const backLabel = from === '/settings' ? '设置' : null
+  const backLabel = from === '/settings' ? '设置' : from === '/sync' ? '数据与同步' : from === '/backup' ? '备份与恢复' : from === '/account' ? '账户' : null
   const update = useStore(s => s.update)
   const toast = useUI(s => s.toast)
   const backupRef = useRef(null)

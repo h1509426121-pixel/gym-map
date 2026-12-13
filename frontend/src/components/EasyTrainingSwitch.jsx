@@ -1,12 +1,12 @@
 import { useNavigate } from 'react-router-dom'
 
-// 训练入口的两个站点：今日训练 ↔ 每周计划。
+// 训练入口的两个站点：今日 ↔ 周计划。
 //
 // 点击切换走路由；左右滑动由 lib/easy-swipe-stations.js 负责（恢复 → 今日训练 → 周计划 → 数据），
 // 两边用的是同一组路径，所以点与滑永远落在同一个页面上。
 const ITEMS = [
-  { key: 'today', label: '今日训练', path: '/training' },
-  { key: 'week', label: '每周计划', path: '/plan' },
+  { key: 'today', label: '今日', path: '/training' },
+  { key: 'week', label: '周计划', path: '/plan' },
 ]
 
 export default function EasyTrainingSwitch({ active, className = '' }) {

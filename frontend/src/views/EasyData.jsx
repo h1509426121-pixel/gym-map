@@ -1,48 +1,52 @@
 import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
-import { recentWorkouts, trainingOverview } from '../lib/easy-summary.js'
-import { todayHealth } from '../lib/easy-surface.js'
-import { recoveryRows } from '../lib/easy-recovery-view.js'
-import { xiaomiSummary } from '../lib/easy-xiaomi.js'
-import EasySettingsLink from '../components/EasySettingsLink.jsx'
-import EasyDataStatus from '../components/EasyDataStatus.jsx'
 import { todayISO } from '../lib/format.js'
-import { workoutDetailSheet } from '../sheets.jsx'
+import { cnDate, cnDateWeek, cnDateTime } from '../lib/easy-date.js'
+import { recentWorkouts } from '../lib/easy-summary.js'
+import { recentSummary, todayHealth } from '../lib/easy-surface.js'
+import { xiaomiSummary } from '../lib/easy-xiaomi.js'
+import { weightTrend } from '../lib/weigh-ins.js'
+import EasySettingsLink from '../components/EasySettingsLink.jsx'
+import Icon from '../components/Icon.jsx'
 
 // 数据 — Easy Pro 三个一级入口之一。
 //
-// 首屏只留五样：睡眠与恢复摘要、身体数据摘要、简单趋势图、最近设备记录入口、训练历史入口。
-// 恢复详情、训练量分析、个人最佳、肌群分析与训练周报在「数据详情」页（/data/detail）；
-// 回收站、冲突记录、备份与旧数据导入在设置 → 数据与设备。
+// 首屏只回答三个问题：最近训练得怎么样、身体数据有什么变化、去哪里看完整历史。
+// 所以这里只有三块：最近睡眠与恢复、体重趋势、三个入口（设备记录 / 训练分析 / 训练历史）。
+// 训练量、个人最佳、力量趋势、肌群分布、训练日历与周报都在「训练分析」二级页（/data/analysis）；
+// 账户、云同步、回收站、旧版导入与备份在设置里。
 //
-// 所有数字都来自已保存的记录（lib/easy-summary.js、lib/easy-surface.js、lib/easy-recovery-view.js
-// 的纯函数）。没有读数就不出现这一格，不摆一排「暂无」。
+// 只显示真实数据：没有读数就不摆格子，没有记录就只留一句说明和一个入口。
 
-const dateOf = iso => new Date(iso + 'T12:00:00')
-const cnDate = iso => `${dateOf(iso).getMonth() + 1}月${dateOf(iso).getDate()}日`
-const num = n => Math.round(Number(n) || 0).toLocaleString('en-US')
-
-/** 分钟 → 「7 小时 20 分」。 */
+/** 分钟 → 「6 小时 10 分」。 */
 const hm = minutes => {
   const total = Math.max(0, Math.round(minutes))
   const h = Math.floor(total / 60), m = total % 60
   return h ? `${h} 小时${m ? ` ${m} 分` : ''}` : `${m} 分`
 }
 
-/** 体重走势的小折线：只表达走势，具体数字在旁边的文字里；少于两个读数时不画。 */
-function WeightSpark({ points }) {
-  if (points.length < 2) return null
-  const w = 240, h = 40, pad = 3
-  const ys = points.map(p => p.w)
+/** 体重折线：横轴按日期，标出最早与最新两个值。只画真实记录。 */
+function WeightChart({ points, unit }) {
+  const W = 320, H = 132, padX = 12, padY = 22
+  const t0 = points[0].t, t1 = points[points.length - 1].t
+  const ys = points.map(p => p.y)
   const min = Math.min(...ys), max = Math.max(...ys)
   const span = max - min || 1
-  const x = i => pad + (i / (points.length - 1)) * (w - pad * 2)
-  const y = v => h - pad - ((v - min) / span) * (h - pad * 2)
-  const d = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(p.w).toFixed(1)}`).join(' ')
+  const x = t => padX + (t1 === t0 ? 0.5 : (t - t0) / (t1 - t0)) * (W - padX * 2)
+  const y = v => H - padY - ((v - min) / span) * (H - padY * 2)
+  const d = points.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)} ${y(p.y).toFixed(1)}`).join(' ')
+  const last = points[points.length - 1]
   return (
-    <svg className="ep-spark" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" role="img" aria-label={`最近 ${points.length} 次体重走势`}>
-      <path d={d} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    <svg className="ep-weight-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`近 30 天体重趋势，最新 ${last.y} ${unit}（${cnDate(last.d)}）`}>
+      {[0.25, 0.5, 0.75].map(f => {
+        const gy = padY + f * (H - padY * 2)
+        return <line key={f} className="ep-chart-grid" x1={padX} x2={W - padX} y1={gy} y2={gy} />
+      })}
+      <path className="ep-chart-line" d={d} />
+      {points.map(p => <circle key={p.d} className="ep-chart-dot" cx={x(p.t)} cy={y(p.y)} r="2.6" />)}
+      <text className="ep-chart-label" x={padX} y={14}>{points[0].y} {unit}</text>
+      <text className="ep-chart-label" x={W - padX} y={H - 6} textAnchor="end">{last.y} {unit}</text>
     </svg>
   )
 }
@@ -51,140 +55,119 @@ export default function EasyData() {
   const nav = useNavigate()
   const S = useStore(s => s.S)
   const today = todayISO()
-  const overview = useMemo(() => trainingOverview(S, today), [S, today])
-  const workouts = useMemo(() => recentWorkouts(S, 3), [S])
-  const health = useMemo(() => todayHealth(S, { today }), [S, today])
-  const recovery = useMemo(() => recoveryRows(S), [S.workouts, S.unit, S.bodyweight, S.activities, S.activityRecovery, S.recoveryFeedback]) // eslint-disable-line react-hooks/exhaustive-deps
-  const xiaomi = useMemo(() => xiaomiSummary(S), [S])
   const unit = S.unit === 'lb' ? 'lb' : 'kg'
+  const xiaomi = useMemo(() => xiaomiSummary(S), [S])
+  const health = useMemo(() => todayHealth(S, { today }), [S, today])
+  const month = useMemo(() => recentSummary(S, { days: 30, today }), [S, today])
+  const weights = useMemo(() => weightTrend(S, 30), [S.bodyweight, S.bwDaily]) // eslint-disable-line react-hooks/exhaustive-deps
+  const last = useMemo(() => recentWorkouts(S, 1)[0] || null, [S])
   const total = (S.workouts || []).length
-  const byId = useMemo(() => new Map((S.workouts || []).map(w => [w.id, w])), [S.workouts])
 
-  // 体重：按日期排好的最近读数；只有一条时只有数字，不画趋势。
-  const weights = useMemo(() => (S.bodyweight || [])
-    .filter(b => b && Number.isFinite(Number(b.w)))
-    .slice()
-    .sort((a, b) => String(a.d).localeCompare(String(b.d))), [S.bodyweight])
-  const bw = weights.length ? weights[weights.length - 1] : null
-  const prevBw = weights.length > 1 ? weights[weights.length - 2] : null
-  const bwDelta = bw && prevBw ? bw.w - prevBw.w : null
-  const trend = weights.slice(-14)
-
-  const sleep = health.sleep
-  const recoveryLine = recovery.rest || recovery.recovering
-    ? [recovery.rest ? `${recovery.rest} 个肌群需要休息` : '', recovery.recovering ? `${recovery.recovering} 个恢复中` : ''].filter(Boolean).join(' · ')
-    : recovery.known ? '肌群状态平稳' : '还没有可识别的近期训练'
-
-  const summary = overview.total
-    ? `累计 ${overview.total} 次训练 · 最近一次 ${cnDate(overview.lastDate)}`
-    : '还没有训练记录'
+  // 最近睡眠与恢复：只摆真的有的读数；一项都没有就只留一句话。
+  const tiles = [
+    health.sleep ? { key: 'sleep', label: '睡眠时长', value: hm(health.sleep.minutes), sub: health.sleep.source === 'device' ? '设备记录' : '手动记录' } : null,
+    health.sleepScore ? { key: 'score', label: '睡眠评分', value: String(Math.round(health.sleepScore.v)), unit: '/ 100', sub: '设备记录' } : null,
+    health.restingHr ? { key: 'hr', label: '静息心率', value: String(health.restingHr.bpm), unit: 'bpm', sub: '设备记录' } : null,
+  ].filter(Boolean)
+  const sleepDate = health.sleep?.d || health.sleepScore?.d || health.restingHr?.d || null
+  const latest = weights.length ? weights[weights.length - 1] : null
+  const hasAny = tiles.length > 0 || weights.length > 0 || total > 0
+  // 最近一次数据更新时间：有设备同步时刻就用它，没有就用最新一条读数的时刻。
+  const stamp = xiaomi.lastSyncAt || xiaomi.readings[0]?.measuredAt || null
+  const updated = stamp ? cnDateTime(Date.parse(stamp)) : ''
 
   return (
     <div className="ep-page ep-data">
       <header className="ep-page-head ep-page-head-row">
         <div>
+          <p className="ep-page-date">{cnDateWeek(today)}</p>
+          {/* 标题用「数据」：发布闸门 scripts/ci/release-browser.py 按这个名字找这一页。 */}
           <h1 className="ep-page-title">数据</h1>
-          <p className="ep-page-summary">{summary}</p>
         </div>
         <EasySettingsLink />
       </header>
 
-      {/* 旧记录有没有读到、这些数据从哪来：需要处理时这里才出现按钮。 */}
-      <EasyDataStatus workouts={total} />
-
-      {/* 睡眠与恢复摘要。 */}
-      <section className="ep-card" aria-label="睡眠与恢复">
-        <h2 className="ep-card-title">睡眠与恢复</h2>
-        <ul className="ep-list-reset">
-          {sleep && (
-            <li>
-              <div className="ep-row ep-row-static">
-                <span className="ep-row-label">睡眠</span>
-                <span className="ep-row-value">{hm(sleep.minutes)} · {cnDate(sleep.d)}{sleep.source === 'device' ? ' · 设备' : ' · 手填'}</span>
-              </div>
-            </li>
-          )}
-          <li>
-            <div className="ep-row ep-row-static">
-              <span className="ep-row-label">恢复</span>
-              <span className="ep-row-value">{recoveryLine}</span>
+      {!hasAny ? (
+        <section className="ep-card" aria-label="还没有记录">
+          <p className="ep-lead" style={{ marginTop: 0 }}>还没有记录</p>
+          <p className="ep-note" style={{ marginTop: 0 }}>训练、体重和睡眠都会出现在这里。</p>
+          <div className="ep-actions" style={{ marginTop: 10 }}>
+            <button type="button" className="ep-btn ep-btn-primary" onClick={() => nav('/training')}>去训练</button>
+          </div>
+        </section>
+      ) : (
+        <>
+          <section className="ep-card" aria-label="最近睡眠与恢复">
+            <div className="ep-card-head">
+              <h2 className="ep-card-title">最近睡眠与恢复</h2>
+              {sleepDate && <span className="ep-period">{cnDate(sleepDate)}</span>}
             </div>
-          </li>
-        </ul>
-        {!sleep && <p className="ep-note" style={{ marginTop: 0 }}>还没有睡眠读数；记录或连接设备后会出现在这里。</p>}
-        <button type="button" className="ep-row" onClick={() => nav('/data/detail', { state: { from: '/data' } })}>
-          <span className="ep-row-label">数据详情</span>
-          <span className="ep-row-value">恢复详情 · 训练量 · 个人最佳 · 周报 ›</span>
-        </button>
-      </section>
+            {tiles.length > 0 ? (
+              <div className="ep-metrics">
+                {tiles.map(m => (
+                  <div className="ep-metric" key={m.key}>
+                    <span className="ep-metric-label">{m.label}</span>
+                    <strong className="ep-metric-value">{m.value}{m.unit ? <small>{m.unit}</small> : null}</strong>
+                    <span className="ep-metric-sub">{m.sub}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="ep-note" style={{ marginTop: 0 }}>
+                还没有睡眠或心率记录。
+                <button type="button" className="ep-link" onClick={() => nav('/health')}>手动记录</button>
+              </p>
+            )}
+          </section>
 
-      {/* 身体数据摘要 + 简单趋势图。 */}
-      <section className="ep-card" aria-label="身体数据">
-        <h2 className="ep-card-title">身体数据</h2>
-        <button type="button" className="ep-row" onClick={() => nav('/measurements')}>
-          <span className="ep-row-label ep-stack">
-            <span>体重</span>
-            {bw && <span className="ep-row-sub">{cnDate(bw.d)}</span>}
-          </span>
-          <span className="ep-row-value">
-            {bw ? `${bw.w} ${unit}${bwDelta ? `（${bwDelta > 0 ? '+' : ''}${Math.round(bwDelta * 10) / 10}）` : ''}` : '记录体重'}
-          </span>
-        </button>
-        {trend.length > 1 && (
-          <div className="ep-trend" aria-label="体重趋势">
-            <WeightSpark points={trend} />
-            <p className="ep-note" style={{ margin: 0 }}>最近 {trend.length} 次读数：{trend[0].w} → {trend[trend.length - 1].w} {unit}</p>
-          </div>
-        )}
-        {health.restingHr && (
-          <div className="ep-row ep-row-static">
-            <span className="ep-row-label">静息心率</span>
-            <span className="ep-row-value">{health.restingHr.bpm} · {cnDate(health.restingHr.d)}</span>
-          </div>
-        )}
-        {health.bodyFat && (
-          <div className="ep-row ep-row-static">
-            <span className="ep-row-label">体脂率</span>
-            <span className="ep-row-value">{health.bodyFat.v}% · {cnDate(health.bodyFat.d)}</span>
-          </div>
-        )}
-        {/* 最近设备记录入口：明细在健康设备页。 */}
-        <button type="button" className="ep-row" onClick={() => nav('/xiaomi')}>
-          <span className="ep-row-label ep-stack">
-            <span>最近设备记录</span>
-            <span className="ep-row-sub">小米手环与体脂秤</span>
-          </span>
-          <span className="ep-row-value">
-            {xiaomi.readings.length ? `${xiaomi.devices.length} 台设备 · 最近 ${cnDate(xiaomi.readings[0].d)}` : '还没有读数'} ›
-          </span>
-        </button>
-      </section>
+          <section className="ep-card" aria-label="体重趋势">
+            <div className="ep-card-head">
+              <h2 className="ep-card-title">体重趋势</h2>
+              <span className="ep-period">近 30 天</span>
+            </div>
+            {weights.length > 1 ? (
+              <>
+                <WeightChart points={weights} unit={unit} />
+                <p className="ep-note" style={{ marginTop: 4 }}>最近一次 {cnDate(latest.d)} · {latest.y} {unit}</p>
+              </>
+            ) : latest ? (
+              <p className="ep-note" style={{ marginTop: 0 }}>
+                最近一次 {cnDate(latest.d)} · {latest.y} {unit}
+                <button type="button" className="ep-link" onClick={() => nav('/measurements')}>再记一次</button>
+              </p>
+            ) : (
+              <p className="ep-note" style={{ marginTop: 0 }}>
+                还没有体重记录。
+                <button type="button" className="ep-link" onClick={() => nav('/measurements')}>记录体重</button>
+              </p>
+            )}
+          </section>
 
-      {/* 训练历史入口。 */}
-      <section className="ep-card" aria-label="训练历史">
-        <h2 className="ep-card-title">训练历史</h2>
-        {workouts.length ? (
-          <ul className="ep-list-reset">
-            {workouts.map(w => (
-              <li key={w.id}>
-                <button type="button" className="ep-row" onClick={() => { const full = byId.get(w.id); if (full) workoutDetailSheet(full) }}>
-                  <span className="ep-row-label ep-stack">
-                    {w.name || '训练'}
-                    <span className="ep-row-sub">{cnDate(w.d)} · {w.exercises} 个动作 · {w.sets} 组完成</span>
-                  </span>
-                  <span className="ep-row-value">{num(w.volume)} {unit}</span>
-                </button>
-              </li>
-            ))}
+          <ul className="ep-list-reset ep-entries">
+            <li>
+              <button type="button" className="ep-row" onClick={() => nav('/xiaomi')}>
+                <span className="ep-row-label">查看近期设备记录</span>
+                <span className="ep-chevron" aria-hidden="true"><Icon name="chevronRight" /></span>
+              </button>
+            </li>
+            <li>
+              <button type="button" className="ep-row" onClick={() => nav('/data/analysis')}>
+                <span className="ep-row-label">训练分析</span>
+                <span className="ep-row-value">{month.sessions ? `近 30 天 ${month.sessions} 次` : '还没有记录'}</span>
+                <span className="ep-chevron" aria-hidden="true"><Icon name="chevronRight" /></span>
+              </button>
+            </li>
+            <li>
+              <button type="button" className="ep-row" onClick={() => nav('/history')}>
+                <span className="ep-row-label">训练历史</span>
+                <span className="ep-row-value">{last ? `最近 ${cnDate(last.d)} · 共 ${total} 次` : '还没有记录'}</span>
+                <span className="ep-chevron" aria-hidden="true"><Icon name="chevronRight" /></span>
+              </button>
+            </li>
           </ul>
-        ) : (
-          <p className="ep-note" style={{ marginTop: 0 }}>保存的第一条训练会出现在这里。</p>
-        )}
-        <button type="button" className="ep-row" onClick={() => nav('/history')}>
-          <span className="ep-row-label">全部历史</span>
-          <span className="ep-row-value">按日期查看 ›</span>
-        </button>
-      </section>
+          {updated && <p className="ep-note ep-updated">{updated}</p>}
+        </>
+      )}
     </div>
   )
 }

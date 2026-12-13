@@ -337,8 +337,8 @@
   .ep-gymmap-hot[data-drag] { fill: var(--ep-accent); fill-opacity: 0.3; }
 }
 
-/* ── 训练首页：今日训练 ↔ 每周计划 切换、今日状态、平铺动作列表、动作详情里的记组 ──
-   动作列表是平铺的：每一行一条动作，用轻量分割线隔开，不堆大卡片，也不在列表里展开输入框。 */
+/* ── 训练首页：今日训练 ↔ 每周计划 切换、进度、平铺动作列表、页内记组 ──
+   动作列表是平铺的：每一行一条动作，用轻量分割线隔开，不堆大卡片。 */
 .ep-switch {
   display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
   margin: 0 0 14px; padding: 3px;
@@ -499,3 +499,88 @@
   font-weight: 650;
   letter-spacing: 0;
 }
+
+/* ── 简洁版一级页面（恢复 / 训练 / 数据）：日期在标题上方、一句状态、入口成列表 ── */
+.ep-page-date { margin: 0 0 2px; color: var(--ep-ink-2); font-size: 13px; line-height: 18px; }
+.ep-status { margin: 0 0 12px; color: var(--ep-ink); font-size: 17px; line-height: 24px; font-weight: 600; }
+.ep-chevron { flex: none; display: grid; place-items: center; color: var(--ep-ink-2); }
+.ep-chevron svg { display: block; width: 18px; height: 18px; }
+.ep-entries, .ep-attention { margin: 0 0 12px; }
+.ep-meter { margin-top: 10px; }
+.ep-meter-track { height: 8px; border-radius: 4px; background: var(--ep-bg); overflow: hidden; }
+.ep-meter-fill { display: block; height: 100%; border-radius: 4px; background: var(--ep-ready); }
+.ep-meter-fill[data-state='rest'] { background: var(--ep-rest); }
+.ep-meter-fill[data-state='recovering'] { background: var(--ep-recovering); }
+
+/* 训练首页：右上角的地图入口、清单下的「添加动作」、没有训练时的一句「今日休息」。 */
+.ep-map-btn {
+  flex: none; display: inline-flex; align-items: center; gap: 4px;
+  min-height: var(--ep-tap); margin: -6px 0 0; padding: 0 8px;
+  background: transparent; border: 0; border-radius: 12px; color: var(--ep-accent);
+  font: inherit; font-size: 15px;
+}
+.ep-map-btn svg { display: block; width: 20px; height: 20px; }
+.ep-map-btn:active { opacity: 0.6; }
+.ep-map-btn:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; }
+.ep-add-link {
+  display: inline-flex; align-items: center; gap: 6px; justify-self: start;
+  min-height: var(--ep-tap); padding: 0 4px;
+  background: transparent; border: 0; color: var(--ep-accent); font: inherit; font-size: 16px;
+}
+.ep-add-link svg { display: block; width: 18px; height: 18px; }
+.ep-add-link:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; border-radius: 8px; }
+.ep-today-rest { margin: 6px 0 0; }
+.ep-rest-line { margin: 0 0 4px; color: var(--ep-ink-2); font-size: 17px; line-height: 24px; }
+.ep-today-actions { display: grid; gap: 6px; margin: 6px 0 12px; }
+.ep-today-row { align-items: center; }
+.ep-today-list > li[data-complete] { opacity: 0.55; }
+.ep-panel-title { margin: 0 0 8px; font-size: 17px; line-height: 22px; font-weight: 600; }
+
+/* 数据首页：睡眠与恢复的少量读数卡、体重折线。 */
+.ep-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.ep-metric { display: grid; gap: 2px; padding: 12px; background: var(--ep-bg); border-radius: 12px; }
+.ep-metric-label { color: var(--ep-ink-2); font-size: 13px; line-height: 18px; }
+.ep-metric-value { font-size: 24px; line-height: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ep-metric-value small { margin-left: 4px; color: var(--ep-ink-2); font-size: 13px; font-weight: 400; }
+.ep-metric-sub { color: var(--ep-ink-2); font-size: 12px; line-height: 16px; }
+.ep-weight-chart { display: block; width: 100%; height: auto; margin-top: 8px; color: var(--ep-accent); }
+.ep-chart-grid { stroke: var(--ep-sep); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.ep-chart-line { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.ep-chart-dot { fill: currentColor; }
+.ep-chart-label { fill: var(--ep-ink-2); font-size: 11px; }
+.ep-updated { margin: 0 0 12px; }
+
+/* 设置首页：标题居中、右上角关闭。 */
+.ep-settings-head { position: relative; display: flex; align-items: center; justify-content: center; margin: 4px 0 16px; }
+.ep-settings-head .sp-root-title { margin: 0; font-size: 24px; line-height: 30px; }
+.ep-settings-close {
+  position: absolute; right: -6px; top: 50%; transform: translateY(-50%);
+  display: grid; place-items: center; width: var(--ep-tap); height: var(--ep-tap);
+  background: transparent; border: 0; border-radius: 12px; color: var(--ep-ink-2);
+}
+.ep-settings-close svg { display: block; width: 22px; height: 22px; }
+.ep-settings-close:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; }
+
+/* 账户页的健身搭子：默认收起，首屏只留账户、登录状态与同步状态。 */
+.ep-account-partners > summary { color: var(--ep-ink); font-size: 17px; line-height: 22px; font-weight: 600; list-style: none; }
+.ep-account-partners > summary::-webkit-details-marker { display: none; }
+.ep-account-partners > summary::after { content: '展开'; margin-left: auto; color: var(--ep-accent); font-size: 15px; font-weight: 400; }
+.ep-account-partners[open] > summary::after { content: '收起'; }
+.ep-account-partners > summary + * { margin-top: 10px; }
+
+/* 器械地图：多场馆时的切换、筛选出结果时的定位列表。 */
+.ep-gymmap-venues { margin: 0 0 12px; }
+.ep-gymmap-hits { margin-top: 8px; }
+
+/* 底部三个入口：选中的那一个有一块浅色底，其余只有图标和文字。 */
+.ep-tabbar button { margin: 3px 6px; border-radius: 12px; }
+.ep-tabbar button.on { background: color-mix(in srgb, var(--ep-accent) 10%, transparent); }
+@supports not (color: color-mix(in srgb, red 50%, blue)) {
+  .ep-tabbar button.on { background: var(--ep-sep); }
+}
+
+/* 二级页面与设置没有底部导航：页面底部不再为它留一截空白。 */
+body.ep-no-tabs .ep-page { padding-bottom: calc(var(--ep-tap) + 24px); }
+
+/* 动作清单的每一行保持一行高：建议与名称过长时截断，完整内容在记组面板里。 */
+.ep-today-name, .ep-today-suggest { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

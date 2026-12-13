@@ -119,9 +119,9 @@ def main():
             page.goto(f"{url}#/training")
             expect(page.get_by_role("heading", name="训练", exact=True).first).to_be_visible()
             body = page.locator(".ep-training").inner_text()
-            record("1 没有计划、没有训练记录", "还没有训练计划" in body and "添加动作" in body, body[:120])
+            record("1 没有计划、没有训练记录", "今日休息" in body and "添加动作" in body, body[:120])
             page.goto(f"{url}#/data")
-            record("1 没有训练记录时数据页不摆空卡片", "还没有训练记录" in page.locator(".ep-data").inner_text(), "")
+            record("1 没有训练记录时数据页只留一个空状态", "还没有记录" in page.locator(".ep-data").inner_text(), "")
             page.close()
 
             # ---- 2. 有计划但今天未训练 ----
@@ -129,7 +129,7 @@ def main():
             page.goto(f"{url}#/training")
             expect(page.locator(".ep-today-list .ep-today-row").first).to_be_visible()
             row_text = page.locator(".ep-today-row").first.inner_text()
-            record("2 有计划但今天未训练", "0/3" in row_text and page.locator(".ep-today-actions .ep-btn-primary").count() == 1, row_text[:120])
+            record("2 有计划但今天未训练", "0/3" in row_text and page.locator(".ep-add-link").count() == 1, row_text[:120])
             # 点开动作：直接开始今天这堂，面板里记组
             page.locator(".ep-today-main").first.click()
             expect(page.locator(".sheet .ep-set-check").first).to_be_visible()
@@ -140,7 +140,7 @@ def main():
             page, errors = new_page(seed={"routines": [routine], "week": {}, "workouts": [], "active": live, "gymMaps": {}})
             page.goto(f"{url}#/training")
             body = page.locator(".ep-training").inner_text()
-            record("3 有进行中的训练", "按自己的节奏来" in body and "结束并保存" in body, body[:120])
+            record("3 有进行中的训练", "继续训练" in body, body[:120])
             if SHOTS:
                 SHOTS.mkdir(parents=True, exist_ok=True)
                 page.screenshot(path=str(SHOTS / "390-training-in-progress.png"))
@@ -150,60 +150,63 @@ def main():
             expect(page.locator(".sheet .ep-set-check").first).to_be_visible()
             page.locator(".sheet .ep-set-check").first.click()
             page.wait_for_timeout(200)
-            page.locator(".sheet .ep-set-links .ep-link", has_text="完成").click()
+            page.get_by_role("button", name="完成", exact=True).click()
             page.wait_for_timeout(400)
             after = page.locator(".ep-today-row").first.inner_text()
             record("4 完成一组后回到训练列表", "1/3" in after, after[:120])
             if SHOTS:
                 page.screenshot(path=str(SHOTS / "390-training-one-set-done.png"))
 
-            # ---- 5. 完成训练后查看历史 ----
-            page.locator(".ep-today-actions .ep-btn-primary").click()
-            page.wait_for_timeout(1200)
-            page.goto(f"{url}#/data")
-            history = page.locator('.ep-data [aria-label="训练历史"]').inner_text()
-            record("5 完成训练后查看历史", "推胸" in history or "训练" in history, history[:150])
+            # ---- 5. 「继续训练」进完整训练页，再回来已记的那一组还在 ----
+            page.get_by_role("button", name="继续训练").click()
+            page.wait_for_url("**/#/workout")
+            page.goto(f"{url}#/training")
+            page.wait_for_timeout(400)
+            after_full = page.locator(".ep-today-row").first.inner_text()
+            record("5 进完整训练页再回来，已记的那一组还在", "1/3" in after_full, after_full[:120])
             page.close()
 
-            # ---- 6. 已有身体数据和趋势 ----
+            # ---- 6. 已有体重和趋势 ----
             page, errors = new_page(seed={"routines": [], "week": {}, "workouts": [], "active": None, "gymMaps": {},
                                           "bodyweight": [{"d": "2026-12-01", "w": 70.2, "t": 0}, {"d": "2026-12-05", "w": 69.8, "t": 0}, {"d": "2026-12-10", "w": 69.4, "t": 0}]})
             page.goto(f"{url}#/data")
-            body = page.locator('.ep-data [aria-label="身体数据"]').inner_text()
-            record("6 已有身体数据和趋势", "69.4" in body and page.locator('.ep-data [aria-label="体重趋势"]').count() == 1, body[:150])
+            body = page.locator('.ep-data [aria-label="体重趋势"]').inner_text()
+            record("6 已有体重和趋势", "69.4" in body and page.locator(".ep-weight-chart").count() == 1, body[:150])
             if SHOTS:
                 page.screenshot(path=str(SHOTS / "390-data-with-body.png"))
             page.close()
 
-            # ---- 7. 没有身体数据 ----
-            page, errors = new_page(seed={"routines": [], "week": {}, "workouts": [], "active": None, "gymMaps": {}, "bodyweight": []})
+            # ---- 7. 没有体重：只留一句说明和一个入口 ----
+            page, errors = new_page(seed={"routines": [], "week": {}, "gymMaps": {}, "active": None, "bodyweight": [],
+                                          "workouts": [{"id": "w-1", "d": "2026-12-10", "start": 1, "end": 2, "name": "推胸", "routineIds": [],
+                                                        "entries": [{"id": "0027", "target": {"id": "0027"}, "sets": [{"w": 60, "r": 8, "done": True}]}]}]})
             page.goto(f"{url}#/data")
-            body = page.locator('.ep-data [aria-label="身体数据"]').inner_text()
-            record("7 没有身体数据", "记录体重" in body and page.locator('.ep-data [aria-label="体重趋势"]').count() == 0, body[:150])
+            body = page.locator('.ep-data [aria-label="体重趋势"]').inner_text()
+            record("7 没有体重时只留一句说明和入口", "还没有体重记录" in body and page.locator(".ep-weight-chart").count() == 0, body[:150])
             page.close()
 
             # ---- 8/9/10. 账户的旧记录状态（本地替身） ----
             session = {"access_token": "tok", "refresh_token": "ref", "expires_at": 9999999999, "user": {"id": "u1", "email": ""}}
             page, errors = new_page(seed={"routines": [], "week": {}, "workouts": [], "active": None, "gymMaps": {}}, session=session, pull="hang")
-            page.goto(f"{url}#/data")
+            page.goto(f"{url}#/sync")
             page.wait_for_timeout(500)
-            status = page.locator(".ep-data").inner_text()
+            status = page.locator(".ep-sync").inner_text()
             record("8 已登录但云数据正在读取", "正在读取" in status, status[:160])
             page.close()
 
             page, errors = new_page(seed={"routines": [], "week": {}, "workouts": [], "active": None, "gymMaps": {}}, session=session, pull="fail")
-            page.goto(f"{url}#/data")
+            page.goto(f"{url}#/sync")
             page.wait_for_timeout(2000)
-            status = page.locator(".ep-data").inner_text()
+            status = page.locator(".ep-sync").inner_text()
             record("9 云数据读取失败", "旧记录没有读到" in status and "重新读取" in status, status[:200])
             if SHOTS:
                 page.screenshot(path=str(SHOTS / "390-data-read-failed.png"))
             page.close()
 
             page, errors = new_page(seed={"routines": [], "week": {}, "workouts": [], "active": None, "gymMaps": {}}, session=session, pull=[])
-            page.goto(f"{url}#/data")
+            page.goto(f"{url}#/sync")
             page.wait_for_timeout(2000)
-            status = page.locator(".ep-data").inner_text()
+            status = page.locator(".ep-sync").inner_text()
             record("10 账户确实没有历史记录", "这个账户里没有训练记录" in status, status[:200])
             page.close()
 

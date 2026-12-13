@@ -35,14 +35,15 @@ const row = text => [...document.querySelectorAll('#app button, #app [role="butt
 
 beforeEach(async () => {
   originalS = useStore.getState().S
-  useStore.setState({ S: JSON.parse(JSON.stringify(DEF)) })
+  // 一条训练记录：数据首页有了记录才会显示「训练历史」这一行（没有记录时只留一个空状态）。
+  useStore.setState({ S: { ...JSON.parse(JSON.stringify(DEF)), workouts: [{ id: 'w1', d: '2026-12-12', name: '推胸', start: 1, end: 2, entries: [{ id: '0027', sets: [{ w: 60, r: 8, done: true }] }] }] } })
   localStorage.setItem('gym_guest', '1')
   window.location.hash = '#/data'
   host = document.createElement('div'); document.body.appendChild(host); root = createRoot(host)
   scrolls = []
   window.scrollTo = vi.fn((x, y) => { scrolls.push([x, y]); Object.defineProperty(window, 'scrollY', { configurable: true, value: y }) })
   await act(async () => { root.render(<App />) })
-  await appear(() => row('全部历史'))   // the data page, with the row that opens History
+  await appear(() => row('训练历史'))   // the data page, with the row that opens History
 })
 afterEach(() => {
   act(() => root.unmount())
@@ -54,7 +55,7 @@ afterEach(() => {
 describe("a page's own back button", () => {
   it('brings the data page back where it was scrolled, not at the top', async () => {
     await scrolledTo(900)
-    await tap(row('全部历史'))
+    await tap(row('训练历史'))
     expect(window.location.hash).toBe('#/history')
     expect(scrolls.at(-1)).toEqual([0, 0])          // a page you open starts at the top
     await tap(await appear('#app [data-back]'))

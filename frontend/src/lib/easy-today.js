@@ -6,7 +6,7 @@
 // 没有记录就是没有：不补零、不放假数据。
 
 import { exOr } from './exercises.js'
-import { exerciseNameFor, exerciseNameClass } from './i18n.js'
+import { exerciseNamePlain, exerciseNameClass } from './i18n.js'
 import { isWarmupRow } from './workout-model.js'
 import { setUnits, doneUnits, setLabel, lastEntryFor } from './history.js'
 import { musclesOf } from './muscles.js'
@@ -108,7 +108,8 @@ export function todayView(S, today = todayISO()) {
       key: `${entry.id}:${idx}`,
       idx: A ? idx : -1,
       id: entry.id,
-      name: ex ? exerciseNameFor(ex) : entry.id,
+      // 清单里只写中文名；英文名留在动作详情里（lib/i18n.js exerciseNamePlain）。
+      name: ex ? exerciseNamePlain(ex) : entry.id,
       nameClass: exerciseNameClass(ex),
       suggest: suggestLine(shown, { unit: exUnitOf(S, entry.id), speedUnit }),
       last: lastLine(S, entry, { speedUnit }),

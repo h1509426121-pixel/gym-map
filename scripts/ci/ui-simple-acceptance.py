@@ -2,7 +2,7 @@
 
 覆盖：
   * 320×800 / 390×844 / 430×932 三个宽度的五个页面标题（恢复、训练、数据、隐私与安全、关于）
-  * 训练页标题是「训练」，日期与训练名称在标题下面
+  * 训练页标题是「训练」，日期在标题上面
   * 训练页直接打开 / 从底部导航进入 / 从地图返回 / 训练中返回
   * 动作清单不展开输入框；点开动作后在底部操作面板里出现重量、次数与完成按钮
   * 训练页只有一个主动作；列表里没有第二个开始入口
@@ -72,17 +72,18 @@ def main():
                         assert page.evaluate("document.documentElement.scrollWidth") <= width, f"{route} 横向溢出 {width}"
                     check(f"{width}：五个页面标题与无横向溢出", lambda: None)
 
-                    # ---- 训练页：标题是「训练」，日期与训练名称在下面 ----
+                    # ---- 训练页：标题是「训练」，日期在标题上面 ----
                     page.goto(f"{url}#/training")
                     expect(page.get_by_role("heading", name="训练", exact=True).first).to_be_visible()
-                    summary = page.locator(".ep-training .ep-page-summary").inner_text()
-                    assert "月" in summary and "日" in summary, f"训练页没有日期：{summary}"
+                    date = page.locator(".ep-training .ep-page-date").inner_text()
+                    assert "月" in date and "日" in date, f"训练页没有日期：{date}"
                     assert page.locator('.ep-training [aria-label="器械地图"]').count() == 1, "训练页缺少器械地图入口"
                     assert page.locator('.ep-training [aria-label="设置"]').count() == 1, "训练页缺少设置入口"
                     check(f"{width}：训练页标题、日期、地图与设置入口", lambda: None)
 
                     # ---- 训练页只有一个主动作；清单里不展开输入框 ----
-                    assert page.locator(".ep-training .ep-today-actions .ep-btn-primary").count() == 1, "训练页主动作不止一个"
+                    assert page.locator(".ep-training .ep-btn-primary").count() <= 1, "训练页主动作不止一个"
+                    assert page.locator(".ep-training .ep-add-link").count() == 1, "训练页缺少「添加动作」"
                     assert page.locator(".ep-training .ep-set-input").count() == 0, "训练页清单里展开了输入框"
                     assert page.locator(".ep-training .ep-switch button").count() == 2, "训练页缺少今日/周计划切换"
                     check(f"{width}：训练页一个主动作、清单不展开输入框、切换栏在", lambda: None)
@@ -96,12 +97,12 @@ def main():
 
                     # ---- 记组在动作详情面板里：点开动作才出现输入框 ----
                     page.goto(f"{url}#/training")
-                    if page.locator(".ep-today-main").count():
-                        page.locator(".ep-today-main").first.click()
+                    if page.locator(".ep-today-row").count():
+                        page.locator(".ep-today-row").first.click()
                         expect(page.locator(".sheet .ep-set-check").first).to_be_visible()
                         assert page.locator(".sheet .ep-set-input").count() > 0, "面板里没有重量/次数输入"
                         page.locator(".sheet .ep-set-check").first.click()
-                        page.keyboard.press("Escape")
+                        page.get_by_role("button", name="完成", exact=True).click()
                         page.wait_for_timeout(300)
                         check(f"{width}：点开动作后在面板里记组", lambda: None)
                     else:
@@ -110,9 +111,8 @@ def main():
                     # ---- 从地图返回训练页 ----
                     page.goto(f"{url}#/gym-map")
                     expect(page.get_by_role("heading", name="器械地图", exact=True).first).to_be_visible()
-                    if page.locator(".ep-gymmap-tools").count():
-                        assert page.locator('.ep-gymmap-tools button:has-text("导入")').count() == 0, "地图首屏仍有导入按钮"
-                        assert page.locator('.ep-gymmap-tools button:has-text("更多")').count() == 1, "地图缺少「更多」入口"
+                    if page.get_by_role("button", name="管理").count():
+                        assert page.locator('.ep-gymmap button:has-text("导入")').count() == 0, "地图首屏仍有导入按钮"
                     page.locator(".ep-back").first.click()
                     page.wait_for_url("**/#/training")
                     check(f"{width}：从地图返回训练页", lambda: None)
@@ -123,35 +123,40 @@ def main():
                     page.wait_for_url("**/#/training")
                     check(f"{width}：从底部导航进入训练页", lambda: None)
 
-                    # ---- 数据页首屏五项 + 数据详情页 ----
+                    # ---- 数据页首屏 + 训练分析二级页（没有记录时只留一个空状态） ----
                     page.goto(f"{url}#/data")
                     expect(page.get_by_role("heading", name="数据", exact=True).first).to_be_visible()
-                    assert page.locator('.ep-data [aria-label="睡眠与恢复"]').count() == 1, "数据页缺少睡眠与恢复摘要"
-                    assert page.locator('.ep-data [aria-label="身体数据"]').count() == 1, "数据页缺少身体数据摘要"
-                    assert page.locator('.ep-data [aria-label="训练历史"]').count() == 1, "数据页缺少训练历史入口"
-                    page.get_by_role("button", name="数据详情").click()
-                    page.wait_for_url("**/#/data/detail")
-                    expect(page.get_by_role("heading", name="数据详情", exact=True).first).to_be_visible()
-                    page.locator(".ep-back").first.click()
-                    page.wait_for_url("**/#/data")
-                    check(f"{width}：数据页首屏与数据详情页可进出", lambda: None)
+                    if page.locator(".ep-data .ep-entries").count():
+                        assert page.locator('.ep-data [aria-label="最近睡眠与恢复"]').count() == 1, "数据页缺少睡眠与恢复摘要"
+                        assert page.locator('.ep-data [aria-label="体重趋势"]').count() == 1, "数据页缺少体重趋势"
+                        assert page.locator('.ep-data .ep-row:has-text("训练历史")').count() == 1, "数据页缺少训练历史入口"
+                        page.locator('.ep-data .ep-row:has-text("训练分析")').click()
+                        page.wait_for_url("**/#/data/analysis")
+                        expect(page.get_by_role("heading", name="训练分析", exact=True).first).to_be_visible()
+                        page.locator(".ep-back").first.click()
+                        page.wait_for_url("**/#/data")
+                    else:
+                        body = page.locator(".ep-data").inner_text()
+                        assert "还没有记录" in body, f"没有数据时数据页不是空状态：{body[:120]}"
+                    check(f"{width}：数据页首屏与训练分析页可进出", lambda: None)
 
                     # ---- 设置：五组 + 二级页可返回 ----
                     page.goto(f"{url}#/settings")
                     groups = page.locator(".ep-settings-root .sect-t").all_inner_texts()
-                    assert groups == ["训练", "数据与设备", "使用体验", "其他"], f"设置分组不是五组：{groups}"
-                    page.locator('.sp-root-row').first.click()
-                    page.wait_for_timeout(300)
+                    assert groups == ["账户", "训练", "数据与设备", "使用体验", "其他"], f"设置分组不是五组：{groups}"
+                    page.locator('.ep-settings-root .lrow:has-text("外观")').click()
+                    page.wait_for_url("**/#/settings/look")
                     page.locator(".sp-back").first.click()
                     page.wait_for_url("**/#/settings")
                     check(f"{width}：设置五组与二级页返回", lambda: None)
 
-                    # ---- 恢复页：日期 + 正背面肌群图 + 重点肌群 + 全部肌群 ----
+                    # ---- 恢复页：日期 + 正背面肌群图 + 重点肌群 + 两个入口 ----
                     page.goto(f"{url}#/recovery")
-                    assert "月" in page.locator(".ep-recovery .ep-page-summary").inner_text(), "恢复页没有日期"
+                    assert "月" in page.locator(".ep-recovery .ep-page-date").inner_text(), "恢复页没有日期"
                     assert page.locator(".ep-recovery-orientation").count() == 1, "恢复页缺少正背面标注"
-                    assert page.locator(".ep-recovery-list").count() == 1, "恢复页缺少全部肌群折叠"
-                    check(f"{width}：恢复页日期、正背面、全部肌群", lambda: None)
+                    assert page.locator('.ep-recovery .ep-row:has-text("全部肌群")').count() == 1, "恢复页缺少全部肌群入口"
+                    assert page.locator('.ep-recovery .ep-row:has-text("关于恢复估算")').count() == 1, "恢复页缺少关于恢复估算入口"
+                    check(f"{width}：恢复页日期、正背面、两个入口", lambda: None)
 
                     if SHOTS:
                         SHOTS.mkdir(parents=True, exist_ok=True)

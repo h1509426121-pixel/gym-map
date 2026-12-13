@@ -3,11 +3,12 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { getEasyAccount } from '../lib/easy-account-singleton.js'
 import { historyStatus } from '../lib/easy-account-status.js'
 import { loginMessage } from '../lib/easy-account-auth.js'
-import { syncStatusText } from '../lib/easy-account-sync.js'
+import { syncStateLabel } from '../lib/easy-account-sync.js'
 import { useDuo } from '../store/useDuo.js'
 import { useStore } from '../store/useStore.js'
 import { DEMO } from '../lib/demo.js'
 import { confirmSheet } from '../sheets.jsx'
+import Icon from '../components/Icon.jsx'
 
 // 账户 —— 设置下的二级页：数字账号 + 密码登录、读取账户全部历史、设备健康数据、云同步状态。
 //
@@ -116,6 +117,7 @@ export default function EasyAccount() {
 
   const acc = st.account
   const history = historyStatus(st, { workouts })
+  const syncState = syncStateLabel(st.sync, st.docSync)
   return (
     <div className="ep-page ep-account">
       <header className="ep-page-head">
@@ -129,74 +131,72 @@ export default function EasyAccount() {
       {msg && <p className={msg.tone === 'error' ? 'ep-error' : 'ep-note'} role="status" style={{ whiteSpace: 'pre-line' }}>{msg.text}</p>}
 
       {!acc && (
-        <section className="ep-card" aria-label="登录">
-          <h2 className="ep-card-title">{mode === 'login' ? '登录账户' : '注册新账户'}</h2>
-          <p className="ep-note">用 11 位数字账号和密码登录，不收短信验证码。登录后直接读取这个账户的全部历史数据。</p>
-          <form onSubmit={submit} noValidate>
-            <label className="ep-field">
-              数字账号
-              <input className="ep-input" type="text" inputMode="numeric" autoComplete="username" value={number} onChange={e => setNumber(e.target.value)} />
-            </label>
-            <label className="ep-field">
-              密码
-              <input className="ep-input" type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={e => setPassword(e.target.value)} />
-            </label>
-            {mode === 'register' && (
+        <>
+          <section className="ep-card" aria-label="登录">
+            <h2 className="ep-card-title">{mode === 'login' ? '登录账户' : '注册新账户'}</h2>
+            <p className="ep-note">用 11 位数字账号和密码登录，不收短信验证码。登录后直接读取这个账户的全部历史数据。</p>
+            <form onSubmit={submit} noValidate>
               <label className="ep-field">
-                再输一遍密码
-                <input className="ep-input" type="password" autoComplete="new-password" value={confirm} onChange={e => setConfirm(e.target.value)} />
+                数字账号
+                <input className="ep-input" type="text" inputMode="numeric" autoComplete="username" value={number} onChange={e => setNumber(e.target.value)} />
               </label>
-            )}
-            <div className="ep-row-actions">
-              <button type="submit" className="ep-btn ep-btn-primary" disabled={!!busy}>{busy === mode ? '处理中…' : mode === 'login' ? '登录' : '注册并登录'}</button>
-              <button type="button" className="ep-btn" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setMsg(null) }}>
-                {mode === 'login' ? '注册新账户' : '已有账户'}
+              <label className="ep-field">
+                密码
+                <input className="ep-input" type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={e => setPassword(e.target.value)} />
+              </label>
+              {mode === 'register' && (
+                <label className="ep-field">
+                  再输一遍密码
+                  <input className="ep-input" type="password" autoComplete="new-password" value={confirm} onChange={e => setConfirm(e.target.value)} />
+                </label>
+              )}
+              <div className="ep-row-actions">
+                <button type="submit" className="ep-btn ep-btn-primary" disabled={!!busy}>{busy === mode ? '处理中…' : mode === 'login' ? '登录' : '注册并登录'}</button>
+                <button type="button" className="ep-btn" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setMsg(null) }}>
+                  {mode === 'login' ? '注册新账户' : '已有账户'}
+                </button>
+              </div>
+            </form>
+          </section>
+
+          {/* 本机档案（lib/easy-local-profiles.js）：同一台设备上多个人轮流记录。登录后一个账户就是一个人，这一行不再出现。 */}
+          <ul className="ep-list-reset">
+            <li>
+              <button type="button" className="ep-row" onClick={() => nav('/profiles', { state: { from: '/account' } })}>
+                <span className="ep-row-label ep-stack">
+                  <span>本机档案</span>
+                  <span className="ep-row-sub">同一台设备上多人轮流记录，互不混合</span>
+                </span>
+                <span className="ep-chevron" aria-hidden="true"><Icon name="chevronRight" /></span>
               </button>
-            </div>
-          </form>
-        </section>
+            </li>
+          </ul>
+        </>
       )}
 
       {acc && (
         <>
-          {/* 账户首页先回答三件事：我是谁、旧记录有没有读到、同步怎么样；需要处理的事放在最上面。 */}
+          {/* 首屏只回答三件事：当前账户、登录状态、同步状态。旧记录与冲突在「数据与同步」。 */}
           <section className="ep-card" aria-label="账户">
-            <h2 className="ep-card-title">账户状态</h2>
             <ul className="ep-list-reset">
-              <li><div className="ep-row ep-row-static"><span className="ep-row-label">身份</span><span className="ep-row-value">{acc.display_name || '未填写'}</span></div></li>
-              <li><div className="ep-row ep-row-static"><span className="ep-row-label">训练档案</span><span className="ep-row-value">{acc.legacy_profile_id || '未关联'}</span></div></li>
+              <li><div className="ep-row ep-row-static"><span className="ep-row-label">账户</span><span className="ep-row-value">{acc.display_name || '未填写'}</span></div></li>
+              <li><div className="ep-row ep-row-static"><span className="ep-row-label">登录状态</span><span className="ep-row-value">已登录</span></div></li>
               <li>
                 <div className="ep-row ep-row-static">
-                  <span className="ep-row-label ep-stack">
-                    <span>旧记录</span>
-                    <span className="ep-row-sub">{history.title} · {history.detail}</span>
-                  </span>
-                  {history.tone ? <span className="ep-badge" data-tone={history.tone}>{history.tone === 'warn' ? '需处理' : '已读到'}</span> : null}
-                </div>
-              </li>
-              <li>
-                <div className="ep-row ep-row-static">
-                  <span className="ep-row-label ep-stack">
-                    <span>云同步</span>
-                    <span className="ep-row-sub">{syncStatusText(st.sync, st.docSync).text}</span>
+                  <span className="ep-row-label">云同步</span>
+                  <span className="ep-row-value">
+                    <span className="ep-badge" data-tone={syncState === '已同步' ? 'done' : syncState === '失败待重试' ? 'warn' : undefined}>{syncState}</span>
                   </span>
                 </div>
               </li>
             </ul>
             <div className="ep-row-actions">
-              {history.read && (
-                <button type="button" className="ep-btn ep-btn-primary" onClick={() => run('import', async () => { setMsg({ tone: 'ok', text: importText(await account.importHistory()) }) })} disabled={!!busy}>
-                  {busy === 'import' ? '读取中…' : '重新读取'}
-                </button>
-              )}
-              <button type="button" className="ep-btn" onClick={() => run('sync', async () => {
+              <button type="button" className="ep-btn ep-btn-primary" onClick={() => run('sync', async () => {
                 const r = await account.syncDocument()
-                setMsg({ tone: r.conflict || r.error || r.offline ? 'error' : 'ok', text: !r.available ? '服务器还没有部署文档同步，新数据先保存在这台设备上。' : r.conflict ? '云端一直在被另一台设备修改，这次没有同步成功，稍后自动重试。' : r.offline ? '当前离线，改动保存在这台设备，联网后自动同步。' : r.error ? `同步失败：${r.error}` : `已与云端同步（修订 ${r.rev}）。` })
+                setMsg({ tone: r.conflict || r.error || r.offline ? 'error' : 'ok', text: !r.available ? '服务器还没有部署云同步，新数据先保存在这台设备上。' : r.conflict ? '云端一直在被另一台设备修改，这次没有同步成功，稍后自动重试。' : r.offline ? '当前离线，改动保存在这台设备，联网后自动同步。' : r.error ? `同步失败：${r.error}` : `已与云端同步（修订 ${r.rev}）。` })
               })} disabled={!!busy}>
                 {busy === 'sync' ? '同步中…' : '立即同步'}
               </button>
-            </div>
-            <div className="ep-row-actions">
               <button type="button" className="ep-btn" onClick={() => run('logout', async () => { await duo.end().catch(() => {}); await account.logout(); setSaveBlocked(false); setMsg({ tone: 'ok', text: '已退出登录，回到本机模式。' }) })} disabled={!!busy}>
                 退出登录
               </button>
@@ -211,8 +211,27 @@ export default function EasyAccount() {
             )}
           </section>
 
-          <section className="ep-card" aria-label="健身搭子">
-            <h2 className="ep-card-title">健身搭子</h2>
+          <ul className="ep-list-reset">
+            <li>
+              <button type="button" className="ep-row" onClick={() => nav('/sync', { state: { from: '/account' } })}>
+                <span className="ep-row-label ep-stack">
+                  <span>旧记录与同步</span>
+                  <span className="ep-row-sub">{history.title}</span>
+                </span>
+                {history.tone ? <span className="ep-badge" data-tone={history.tone}>{history.tone === 'warn' ? '需处理' : '已读到'}</span> : null}
+                <span className="ep-chevron" aria-hidden="true"><Icon name="chevronRight" /></span>
+              </button>
+            </li>
+            <li>
+              <button type="button" className="ep-row" onClick={() => nav('/xiaomi', { state: { from: '/account' } })}>
+                <span className="ep-row-label">设备与健康</span>
+                <span className="ep-chevron" aria-hidden="true"><Icon name="chevronRight" /></span>
+              </button>
+            </li>
+          </ul>
+
+          <details className="ep-card ep-fold ep-account-partners">
+            <summary>健身搭子</summary>
             <p className="ep-note">轻量化双人协同：一个账户一个人。搭子只能帮你记训练记录，看不到你的身体、健康数据；代记由服务端校验授权，随时可以撤销。想让对方帮你记：生成邀请码发给他，他在自己的账户页输入确认。</p>
             {partners.length === 0 && <p className="ep-note">还没有搭子。生成邀请码发给对方，或输入对方给你的邀请码。</p>}
             <ul className="ep-list-reset">
@@ -300,18 +319,7 @@ export default function EasyAccount() {
               <button type="submit" className="ep-btn" disabled={!!busy || !token.trim()}>确认并建立关系</button>
             </form>
             {duoNote && <p className="ep-error" role="status">{duoNote}</p>}
-          </section>
-
-          {/* 设备读数的主入口是健康设备页（授权、上次更新、来源与失败原因都在那里），这里只给入口。 */}
-          <section className="ep-card" aria-label="健康设备">
-            <button type="button" className="ep-row" onClick={() => nav('/xiaomi', { state: { from: '/account' } })}>
-              <span className="ep-row-label ep-stack">
-                <span>健康设备</span>
-                <span className="ep-row-sub">小米手环 11 与米家 S800 的授权、读数与来源</span>
-              </span>
-              <span className="ep-row-value">打开</span>
-            </button>
-          </section>
+          </details>
 
           <section className="ep-card" aria-label="密码">
             <h2 className="ep-card-title">密码</h2>

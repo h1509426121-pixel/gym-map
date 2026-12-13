@@ -25,7 +25,14 @@ vi.mock('../store/useStore.js', () => {
   useStore.getState = mocks.snapshot
   return { useStore, DEF: { reminder: { time: '17:30' } }, hasData: () => false }
 })
-vi.mock('../lib/easy-account-singleton.js', () => ({ getEasyAccount: () => ({ status: () => mocks.easyStatus }) }))
+vi.mock('../lib/easy-account-singleton.js', () => ({
+  getEasyAccount: () => ({
+    status: () => mocks.easyStatus,
+    // Easy Pro 的设置首页跟着账户状态重绘（lib/easy-account-status.js 的订阅）。
+    snapshot: () => mocks.easyStatus,
+    subscribe: () => () => {},
+  }),
+}))
 // Easy Pro's policy is a build-wide switch (lib/easy-policy.js). Here it is a flag this file
 // flips for the one test that needs it, so the other tests keep seeing the upstream product
 // and nothing global (unavailable modules, the upstream server switch) is changed for them.
@@ -128,22 +135,40 @@ describe('the root', () => {
     expect(rowTitled('关于').querySelector('.lrow-v').textContent).toMatch(/^v\d+\.\d+\.\d+/)
   })
 
-  it('groups the root by Easy Pro\'s own sections once its policy is on, and no longer repeats the version', () => {
+  it('Easy Pro 的设置首页是它自己的五组入口：没有搜索框，每一行都通向一个页面', () => {
     applyEasyPolicy()
     mount()
-    // 账户（账户卡 + 本机档案）→ 训练 → 数据与设备 → 使用体验 → 其他
-    expect(titles()).toEqual(['账户', '本机档案', 'Workout', 'Timer alerts', 'Plan & schedule', 'Equipment', 'Modules', 'Data & backup', '小米手环与体脂秤', '回收站与冲突记录', '导入旧版数据', 'Look & Home', 'Units & language', '隐私与安全', '关于'])
-    // 账户卡自己的标题就是「账户」时不重复写组名；其余四组各有一个组名。
-    expect([...host.querySelectorAll('.sect-t')].map(h => h.textContent)).toEqual(['训练', '数据与设备', '使用体验', '其他'])
-    // The version is on the About row; the footer line that repeated it is gone.
+    // 个人资料卡 + 账户 / 训练 / 数据与设备 / 使用体验 / 其他
+    expect(titles()).toEqual(['本机模式', 'Easy Pro 账户', '训练场馆', '训练偏好', '设备与健康', '数据与同步', '备份与恢复', '外观', '交互反馈', '关于与更新', '隐私与安全'])
+    expect([...host.querySelectorAll('.sect-t')].map(h => h.textContent)).toEqual(['账户', '训练', '数据与设备', '使用体验', '其他'])
+    expect(host.querySelector('.sp-search')).toBeNull()
     expect(host.querySelectorAll('.sp-version')).toHaveLength(0)
-    // 登录后一个账户就是一个人：本机档案不再出现。
+    // 每一行都通向一个页面：独立页面带来源，设置页走 /settings/<page>。
+    act(() => rowTitled('Easy Pro 账户').click())
+    expect(mocks.navs.at(-1)).toEqual(['/account', { state: { from: '/settings' } }])
+    act(() => rowTitled('训练场馆').click())
+    expect(mocks.navs.at(-1)).toEqual(['/gym-map', { state: { from: '/settings' } }])
+    act(() => rowTitled('训练偏好').click())
+    expect(mocks.navs.at(-1)).toEqual(['/training-prefs', { state: { from: '/settings' } }])
+    act(() => rowTitled('设备与健康').click())
+    expect(mocks.navs.at(-1)).toEqual(['/xiaomi', { state: { from: '/settings' } }])
+    act(() => rowTitled('数据与同步').click())
+    expect(mocks.navs.at(-1)).toEqual(['/sync', { state: { from: '/settings' } }])
+    act(() => rowTitled('备份与恢复').click())
+    expect(mocks.navs.at(-1)).toEqual(['/backup', { state: { from: '/settings' } }])
+    act(() => rowTitled('外观').click())
+    expect(mocks.navs.at(-1)).toEqual(['/settings/look'])
+    act(() => rowTitled('交互反馈').click())
+    expect(mocks.navs.at(-1)).toEqual(['/settings/alerts'])
+    act(() => rowTitled('关于与更新').click())
+    expect(mocks.navs.at(-1)).toEqual(['/settings/about'])
+    act(() => rowTitled('隐私与安全').click())
+    expect(mocks.navs.at(-1)).toEqual(['/settings/privacy'])
+    // 登录后个人资料卡写的是这个账户。
     mocks.easyStatus = { account: { user_id: 'u1', display_name: 'Dana' } }
     mount()
-    expect(titles()).not.toContain('本机档案')
-    // 回收站与冲突记录 / 导入旧版数据 / 健康设备 仍然是独立页面，不是设置页。
-    act(() => rowTitled('回收站与冲突记录').click())
-    expect(mocks.navs.at(-1)).toEqual(['/recover', { state: { from: '/settings' } }])
+    expect(host.querySelector('.sp-acct .lrow-t').textContent).toBe('Dana')
+    expect(host.querySelector('.sp-acct .lrow-s').textContent).toBe('已登录')
     // 策略生效时 Zepp 那一页不再提供：它只能通过上游服务器配对，而策略把那个服务器关掉了。
     expect(pageVisible('zepp', { user: { id: 'u' }, offPages: ['integrations', 'zepp'] })).toBe(false)
     // 搜「zepp」仍会命中「模块」页里手表那一行（它的说明里提到 Zepp），但不会再有 Zepp 设置页。
