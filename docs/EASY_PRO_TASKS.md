@@ -290,3 +290,10 @@ videos（`views/Workout.jsx:616`、`components/SetVideo.jsx:225`）、watch（`l
 - **主线上两笔提交在 Actions 里失败的是「pip install playwright」这一步**（同一步在之前的运行里是成功的），不是产品问题；
   浏览器闸门这一轮在本地跑过。
 - **回滚来源**：`gh-pages` 上一版（3.16.9，`a11ff6d9`）+ `rebuild/opengym-base@f37f43ba`。
+- **发布回执（2026-12-13）**：`gh-pages` 从 `a11ff6d9` 推进到 `8a36f77b`（Publish Easy Pro 3.16.10 (b3735957ed34)），
+  `release-source.json` 记的是 `source: b3735957…`、`version: 3.16.10`、268 个文件；发布脚本逐字节校验了公网的
+  `index.html` / `sw.js` / `version.json` / `release-source.json`（Verified Easy Pro 3.16.10 from b3735957…）。
+  另用浏览器从公网核对：入口 → 恢复 / 训练 / 数据 / 设置 / 关于 都渲染，关于页写「Easy Pro v3.16.10 · 对应版本源码 b373595」；
+  设置 → 导入旧版数据、本机档案的返回键都是「‹ 设置」并回到设置；无页面错误。
+  Actions 里 `b3735957` 的 verify 全过（publish 作业按变量开关跳过——本分支的自动发布变量没有打开，发布是用
+  `scripts/ci/publish-pages.py` 跑的）。主线随后已继续推进（`09132123`），本条发布对应的是 `b3735957`。
