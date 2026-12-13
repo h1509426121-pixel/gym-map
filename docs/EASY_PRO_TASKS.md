@@ -649,3 +649,42 @@ videos（`views/Workout.jsx:616`、`components/SetVideo.jsx:225`）、watch（`l
 - 真实浏览器（Chromium，390×844 与 320×640）：常规使用 / 没有历史记录 / 断网记组 / 登录账户有历史 四种情况都走通；
   账户登录后读到全部历史（1 次训练、2 组），断网记的组落盘，重开后进度还在；今日 ↔ 周计划左右滑动正常；
   17 个页面无控制台错误、无横向溢出。
+
+### 2026-12-14 全局简体中文与冗余英文清理（3.16.23）
+
+**目标**：打开 Easy Pro 是一款完整、统一、自然的简体中文健身记录软件。除计量单位、品牌名 Easy Pro 和无法替代的专有名称外，
+不留不必要的英文；不做中英双语重复；不改数据库、JS 内部命名、接口与同步协议、历史数据与不可变 ID、账户与登录、本机存储、
+用户自己填写的内容。
+
+- **界面语言固定为简体中文**：`main.jsx` 在第一次绘制之前加载好中文语言包（最多等 1.5 秒，包没到也照常启动），
+  动作名后面不再附英文原文；档案里存的语言、浏览器语言都不再决定显示语言。设置「单位」页里的语言选择、
+  「英文动作名」「仅英文名」两个开关，以及入口页右上角的语言按钮（`components/LanguageChip.jsx`、它的样式与测试）一并去掉。
+- **中文包里的英文术语改成中文**：RIR→余力、RPE→强度、1RM→最大重量、e1RM→预估最大重量、%1RM→最大重量百分比、
+  BMI→身体质量指数、FFMI→去脂体重指数、ATG→全幅度深蹲、PR→个人最佳、HRV→心率变异性、AMRAP→尽可能多做、
+  EMOM→每分钟一组、「你 vs. 中位数」→「你与中位数对比」、「高翻（power clean）」→「高翻」、歇息暂停组的说明、
+  输入示例 60x8→60×8、「当前 v{0}」→「当前版本 {0}」、「openGym 绿色」→「默认绿」、「在 App 中」→「应用内」等。
+  只改值，不增删键：`node frontend/scripts/check-locales.mjs` 仍是 26 locales, 6018 keys each — in sync。
+- **源码里硬编码的英文**：统计页的区间按钮（1M/3M/1Y/30d/90d → 30 天/90 天/365 天）、休息计时的 15s → 15 秒
+  （按钮、时长格式、Android 通知按钮）、工具页的 BMI/FFMI 卡片与 5K/10K、小米健康的「BMI」、回收站的「记录 id」→「记录编号」、
+  数据页的「估算 1RM」、训练页强度列与「上次」行里的 RIR/RPE、实时活动预览里的应用名与 +15 s。
+- **动作名包是生成文件**（`scripts/catalogue/build.mjs`），不手改：里面的版本记号「v. 2」和 planche、RDL 等在显示时改成中文
+  （`lib/i18n-core.js`，只对简体中文生效），生成数据不动，搜索仍按原名与英文名匹配。
+- **入门计划**建出的训练日名字在建成时写成中文（推日 / 拉日 / 腿日、上肢 A……）；以前用英文名建过的那一份仍然认
+  （同一个名字、同一组动作），再加载一次不会多出一份。别的语言仍用英文原名。
+- **保留的英文（白名单）**：计量单位（kg、g、cm、mm、ml、kcal、bpm、km、km/h、mph、lb、%）；Easy Pro；
+  开源署名（openGym、Duarte Santos、AGPL-3.0-or-later、NOTICE.md、构建号）；第三方产品与格式名（Apple Health、
+  Health Connect、Apple Watch、Wear OS、Garmin、Zepp、Hevy、Strong、FitNotes、Liftosaur、Fitbod、StrongLifts、JEFIT、
+  Nextcloud、WebDAV、YouTube、PDF、CSV、JSON、SVG、GIF、NFC、API）；力量公式与人名（Epley、Brzycki、Lombardi、Mayhew、
+  Wathan、Lander、DOTS、Wilks、IPF GL、RTS、Poliquin、Thibaudeau）；心率变异性的两个指标名（RMSSD、SDNN）。
+- **验证**：
+  - 真实浏览器逐页、逐弹层扫描（入口、恢复、训练、周计划、数据、器械地图、身体数据、趋势、营养与健康、设置各二级页、
+    弹窗与提示）：带拉丁字母的可见文字从 331 种降到 107 种，全部在白名单内；另查了强度列、休息条、入门计划与训练完成小结
+    这几个扫描没覆盖的状态，没有新的英文。
+  - 390 与 320 宽度下复查排版：与改动前同一检查的溢出项一致（都是滑动操作区与热力图这类本来就画在画布外的元素），
+    工具页 320 宽度下「最大重量（kg）」这个标签比它的盒子宽 10 像素（居中，不碰邻居）。
+  - `python scripts/ci/ui-simple-acceptance.py frontend/dist` 30/30、`ui-simple-states.py` 20/20、
+    `easy-pro-acceptance.py` 17/17（旧账户记录读取与去重、账户隔离、本机模式、训练流程）。
+  - `npm test --prefix frontend`：1002 个文件通过、2 个跳过。不通过的 4 项里，2 项是 `components/StreakCalendar.test.jsx`
+    既有的日期相关用例（UTC 下 7/7 通过，与本次改动无关）；另 2 项是按新文案更新的断言（关于页「版本 3.16.23」、
+    热身休息「30 秒」），更新后重跑通过。原生本地化检查通过。
+- **版本**：`frontend/package.json` 与 `frontend/package-lock.json` 3.16.22 → 3.16.23。
