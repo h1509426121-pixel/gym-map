@@ -273,6 +273,8 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
     syncHealth: guard(syncHealth),
     syncDocument: guard(syncDocument),
     changePassword: guard(async password => { await client.changePassword(password) }),
+    /** 按数字账号邀请搭子时用：把对方的账号解析成登录邮箱（不展示给用户，只交给服务端查找）。 */
+    resolveAccountEmail: guard(async accountNumber => client.resolveAccountEmail(accountNumber)),
     /** 启动时恢复会话（见 restoreAccount）。 */
     restore: restoreAccount,
     login: guard(async (number, password) => {

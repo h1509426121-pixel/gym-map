@@ -19,7 +19,7 @@ it('双方记组轮换，退出双人模式后仍可补发离线组', async () =
   vi.stubGlobal('localStorage', storage)
   setActiveOwner(storage, 'me')
   const duo = useDuo.getState()
-  duo.start({ id: 'friend' })
+  duo.start({ id: 'friend', allow: true })
   duo.noteMySet({ exId: '0025', now: 1000, restSec: 30 })
   expect(useDuo.getState().session.current).toBe('partner')
   const rec = duo.recordPartnerSet({ exId: '0025', set: { w: 20, r: 8 }, now: 2000, restSec: 60 })

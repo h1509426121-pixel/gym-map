@@ -86,18 +86,22 @@ export default function EasyAccount() {
   const [msg, setMsg] = useState(null)
   const [saveBlocked, setSaveBlocked] = useState(false)
   const [token, setToken] = useState('')
+  const [linkNumber, setLinkNumber] = useState('')
   const partners = useDuo(s => s.partners)
   const invite = useDuo(s => s.invite)
+  const links = useDuo(s => s.links)
+  const linksAvailable = useDuo(s => s.linksAvailable)
   const duoNote = useDuo(s => s.note)
   const duo = useDuo.getState()
 
   const refresh = () => setSt(account.status())
   useEffect(() => { refresh() }, [])
   useEffect(() => {
-    useDuo.setState({ partners: [], invite: null, note: '' })
+    useDuo.setState({ partners: [], invite: null, links: [], linksAvailable: null, note: '' })
     if (!st.account?.user_id) return
     const current = useDuo.getState()
     current.refreshPartners().catch(() => {})
+    current.refreshLinks().catch(() => {})
     current.flush().catch(() => {})
     current.pullInbox().catch(() => {})
   }, [st.account?.user_id])
@@ -215,6 +219,17 @@ export default function EasyAccount() {
                       <button type="button" className="ep-btn" onClick={() => run('duo', async () => { duo.start(p); nav('/training') })} disabled={!!busy}>开始双人训练</button>
                     </div>
                   )}
+                  {linksAvailable && (
+                    <div className="ep-row-actions">
+                      <button type="button" className="ep-btn" disabled={!!busy} onClick={() => confirmSheet({
+                        title: `和「${p.name || p.id}」解除绑定？`,
+                        message: '两个方向的代记授权都会删掉：他不能再帮你记，你也不能再帮他记。对方还没拉走的代记记录不受影响。',
+                        confirmText: '解除绑定',
+                        danger: true,
+                        onConfirm: () => run('unlink', async () => { await duo.unlink(p.id); setMsg({ tone: 'ok', text: '已解除绑定。' }) }),
+                      })}>解除绑定</button>
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
@@ -223,6 +238,42 @@ export default function EasyAccount() {
               {invite?.token && <button type="button" className="ep-btn" onClick={() => run('cancel', () => duo.cancelInvite())} disabled={!!busy}>撤销邀请</button>}
             </div>
             {invite?.token && <p className="ep-note">把这串邀请码发给搭子，他在自己的账户页输入即可：<strong>{invite.token}</strong></p>}
+            {linksAvailable === false && <p className="ep-note">服务器还没有部署「按数字账号邀请」和「解除绑定」，暂时只能用邀请码。</p>}
+            {linksAvailable && (
+              <>
+                <form onSubmit={e => { e.preventDefault(); run('link', async () => { await duo.requestLink(linkNumber); setLinkNumber(''); setMsg({ tone: 'ok', text: '邀请已发出，对方在自己的账户页确认后生效。' }) }) }} noValidate>
+                  <label className="ep-field">
+                    对方的数字账号
+                    <input className="ep-input" type="text" inputMode="numeric" autoComplete="off" value={linkNumber} onChange={e => setLinkNumber(e.target.value)} />
+                  </label>
+                  <button type="submit" className="ep-btn" disabled={!!busy || !linkNumber.trim()}>按账号发出邀请</button>
+                </form>
+                {links.length > 0 && (
+                  <ul className="ep-list-reset">
+                    {links.map(l => (
+                      <li key={l.id}>
+                        <div className="ep-row ep-row-static">
+                          <span className="ep-row-label ep-stack">
+                            <span>{l.otherName || l.otherId}</span>
+                            <span className="ep-row-sub">{l.incoming ? '邀请你做搭子：确认后你可以帮他记训练记录' : '已发出邀请，等对方确认'}</span>
+                          </span>
+                        </div>
+                        <div className="ep-row-actions">
+                          {l.incoming
+                            ? (
+                              <>
+                                <button type="button" className="ep-btn ep-btn-primary" onClick={() => run('link-accept', () => duo.respondLink(l.id, true))} disabled={!!busy}>确认</button>
+                                <button type="button" className="ep-btn" onClick={() => run('link-decline', () => duo.respondLink(l.id, false))} disabled={!!busy}>拒绝</button>
+                              </>
+                            )
+                            : <button type="button" className="ep-btn" onClick={() => run('link-cancel', () => duo.cancelLink(l.id))} disabled={!!busy}>撤回邀请</button>}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            )}
             <form onSubmit={e => { e.preventDefault(); run('accept', async () => { await duo.accept(token); setToken('') }) }} noValidate>
               <label className="ep-field">
                 搭子给你的邀请码

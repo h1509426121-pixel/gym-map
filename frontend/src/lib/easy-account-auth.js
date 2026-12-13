@@ -50,6 +50,18 @@ export function loginMessage(error) {
   if (code === 'WEAK_PASSWORD') return '密码至少 8 个字符，请更换后重试。'
   if (code === 'RPC_UNAVAILABLE' || status === 404 || /could not find the function|requested function was not found/i.test(text)) return '账户服务未部署（接口缺失），请联系管理员。'
   if (code === 'SYNC_CONFLICT') return '云端这条记录已被另一台设备修改，请先同步再试。'
+  // 搭子关系、邀请与代记：服务端用固定的英文代号报错，这里翻成一句可执行的话。
+  if (/\bACCOUNT_REQUIRED\b/.test(text)) return '请先登录。'
+  if (/\bACCOUNT_NOT_FOUND\b/.test(text)) return '没有这个账号。'
+  if (/\bALREADY_LINKED\b/.test(text)) return '你们已经是搭子了。'
+  if (/\bTOO_MANY_REQUESTS\b/.test(text)) return '待确认的邀请太多了，先撤回几条或等对方确认。'
+  if (/\bINVALID_REQUEST\b/.test(text)) return '这条邀请已经处理过或已过期。'
+  if (/\bINVALID_TARGET\b/.test(text)) return '不能邀请自己。'
+  if (/\bINVALID_PARTNER\b/.test(text)) return '不能和自己解除绑定。'
+  if (/\bPARTNER_NOT_AUTHORIZED\b/.test(text)) return '对方还没有授权你代记。'
+  if (/use partner invite/i.test(text)) return '授权要由对方确认邀请后才能生效。'
+  if (/invalid invitation/i.test(text)) return '邀请码无效或已过期。'
+  if (/not authorized/i.test(text)) return '没有权限，或登录已经失效，请重新登录。'
   if (/edge function|non-2xx/i.test(text)) return '账户服务暂时不可用，请稍后重试或联系管理员。'
   if (/fetch|network|abort|failed to fetch/i.test(text)) return '网络连接失败，本机数据未受影响，请稍后重试。'
   if (/[\u4e00-\u9fff]/.test(message)) return message
@@ -236,6 +248,16 @@ export function createAccountClient({ url = SUPABASE_URL, key = SUPABASE_PUBLISH
       validateNewPassword(password)
       const token = await accessToken()
       await raw('/auth/v1/user', { method: 'PUT', token, body: { password } })
+    },
+    /**
+     * 把数字账号解析成对方的登录邮箱（已部署的 easy-phone-auth Edge Function，HMAC 映射）。
+     * 只用于「按数字账号邀请搭子」：邮箱不展示给用户，只作为服务端查找对方的依据。
+     */
+    async resolveAccountEmail(accountNumber) {
+      const resolved = await invokeFunction('easy-phone-auth', { action: 'resolve', phone: normalizeAccountNumber(accountNumber) })
+      const email = typeof resolved?.email === 'string' ? resolved.email : ''
+      if (!email) throw Object.assign(new Error('没有这个账号。'), { code: 'ACCOUNT_NOT_FOUND' })
+      return email
     },
     async logout() {
       const s = readSession()

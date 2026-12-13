@@ -11,7 +11,7 @@ import { useStore } from './useStore.js'
 import { getEasyAccount } from '../lib/easy-account-singleton.js'
 import { newDuoSession, afterSet, switchTrainee, setAutoRotate, readDuo, writeDuo, clearDuo } from '../lib/easy-duo.js'
 import { createPartnerSet, enqueueRecord, pendingOwners, flushOutbox, readOutbox, pullPartnerRecords, mergePartnerRecords, writeCursor, rememberLastSet, lastSetFor } from '../lib/easy-partner-records.js'
-import { listPartners, invitePartner, acceptPartnerInvite, cancelPartnerInvite, setPartnerAllow } from '../lib/easy-partner.js'
+import { listPartners, invitePartner, acceptPartnerInvite, cancelPartnerInvite, setPartnerAllow, listPartnerLinks, requestPartnerLink, respondPartnerLink, cancelPartnerLink, unlinkPartner } from '../lib/easy-partner.js'
 import { activeOwner } from '../lib/easy-account-scope.js'
 import { todayISO } from '../lib/format.js'
 
@@ -27,6 +27,9 @@ export const useDuo = create((set, get) => ({
   session: initialSession(),
   partners: [],
   invite: null,
+  // 按数字账号邀请（staged）：null = 还没问过服务器；false = 服务器没部署这个接口。
+  links: [],
+  linksAvailable: null,
   note: '',
   busy: false,
 
@@ -58,10 +61,51 @@ export const useDuo = create((set, get) => ({
     await get().refreshPartners()
   },
 
+  /** 待确认的按账号邀请。服务器没部署（404）时如实记下「不可用」，不抛错。 */
+  async refreshLinks() {
+    const acc = getEasyAccount()
+    if (!acc.ownerId()) { set({ links: [], linksAvailable: null }); return [] }
+    const owner = acc.ownerId()
+    try {
+      const links = await listPartnerLinks(acc.rpc)
+      if (owner !== acc.ownerId()) return []
+      set({ links, linksAvailable: true })
+      return links
+    } catch (e) {
+      if (e?.code === 'RPC_UNAVAILABLE') { set({ links: [], linksAvailable: false }); return [] }
+      throw e
+    }
+  },
+  /** 按对方的数字账号发出邀请：账号 → 登录邮箱由已部署的 Edge Function 解析，邮箱不展示给用户。 */
+  async requestLink(accountNumber) {
+    const acc = getEasyAccount()
+    const email = await acc.resolveAccountEmail(accountNumber)
+    const r = await requestPartnerLink(acc.rpc, email)
+    await get().refreshLinks()
+    return r
+  },
+  async respondLink(requestId, accept) {
+    await respondPartnerLink(getEasyAccount().rpc, requestId, accept)
+    await get().refreshLinks()
+    await get().refreshPartners()
+  },
+  async cancelLink(requestId) {
+    await cancelPartnerLink(getEasyAccount().rpc, requestId)
+    await get().refreshLinks()
+  },
+  /** 解除绑定：两个方向的代记授权一次删掉（staged）。 */
+  async unlink(partnerId) {
+    await unlinkPartner(getEasyAccount().rpc, partnerId)
+    await get().refreshPartners()
+  },
+
   /** 开启双人训练：只有这里会建立会话（用户主动开启）。 */
   start(partner) {
     const me = getEasyAccount().status().account
     if (!me) throw new Error('请先登录')
+    // 双人训练里是我替对方记组（归属在创建时就写给对方）：对方必须已经授权我代记
+    // （已部署接口的 can_record_for，normalizePartners 读成 partner.allow）。
+    if (!partner?.allow) throw new Error('对方还没有授权你代记，暂时不能开始双人训练。')
     const s = newDuoSession({ me: { id: me.user_id, name: me.display_name || '' }, partner: { id: partner.id, name: partner.name || '' } })
     persist(s)
     set({ session: s, note: '' })

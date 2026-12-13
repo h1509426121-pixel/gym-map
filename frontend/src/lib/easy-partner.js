@@ -7,6 +7,10 @@
 //   easy_v2_partner_set     撤销对方代记（p_allow = false；已部署的接口在 p_allow = true 时直接拒绝，
 //                           授权只能走「邀请码 + 对方确认」）
 //
+// staged（scripts/sql/easy_v2_partner_link.sql，**未部署**；没部署时接口返回 404，客户端如实说明）：
+//   easy_v2_partner_link_request / _list / _respond / _cancel   按数字账号邀请
+//   easy_v2_partner_unlink                                      一次解除绑定
+//
 // 一个账户永久对应一个独立用户：这里没有共享账户、没有重复训练人档案、没有旧共享房间。
 // 代记的**服务端**授权在 scripts/sql/easy_v2_partner_records.sql（staged）；客户端的 canRecordFor
 // 只是界面提示，真正能不能投递由服务端判定。
@@ -19,6 +23,11 @@ export const PARTNER_RPC = Object.freeze({
   cancel: 'easy_v2_partner_cancel',
   accept: 'easy_v2_partner_accept',
   set: 'easy_v2_partner_set',
+  linkRequest: 'easy_v2_partner_link_request',
+  linkList: 'easy_v2_partner_link_list',
+  linkRespond: 'easy_v2_partner_link_respond',
+  linkCancel: 'easy_v2_partner_link_cancel',
+  unlink: 'easy_v2_partner_unlink',
 })
 
 /**
@@ -62,3 +71,33 @@ export const setPartnerAllow = (rpc, partnerId, allow) => rpc(PARTNER_RPC.set, {
 
 /** 界面提示用：我现在能不能帮他代记（服务端仍然会再校验一次）。 */
 export const canRecordFor = (partners, partnerId) => partners.some(p => p.id === String(partnerId) && p.allow)
+
+// ── 按数字账号邀请与解除绑定（staged；没部署时这些调用返回 404，调用方如实说明） ──────────
+
+/** 待确认的邀请：收到的（incoming，要我确认）与发出的（等对方确认）。 */
+export function normalizeLinkRequests(raw) {
+  const list = Array.isArray(raw?.requests) ? raw.requests : []
+  const out = []
+  for (const r of list) {
+    if (!isMap(r)) continue
+    const id = String(r.request_id ?? '')
+    const other = String(r.other_id ?? '')
+    if (!id || !other) continue
+    out.push({
+      id,
+      otherId: other,
+      otherName: String(r.other_name ?? ''),
+      incoming: r.direction === 'incoming',
+      createdAt: r.created_at ?? null,
+      expiresAt: r.expires_at ?? null,
+    })
+  }
+  return out
+}
+
+/** 主人按对方的登录邮箱发起邀请（邮箱由已部署的 Edge Function 从数字账号解析出来，见 easy-account-auth.js）。 */
+export const requestPartnerLink = (rpc, email) => rpc(PARTNER_RPC.linkRequest, { p_email: String(email ?? '').trim() })
+export async function listPartnerLinks(rpc) { return normalizeLinkRequests(await rpc(PARTNER_RPC.linkList)) }
+export const respondPartnerLink = (rpc, requestId, accept) => rpc(PARTNER_RPC.linkRespond, { p_request: String(requestId ?? ''), p_accept: accept === true })
+export const cancelPartnerLink = (rpc, requestId) => rpc(PARTNER_RPC.linkCancel, { p_request: String(requestId ?? '') })
+export const unlinkPartner = (rpc, partnerId) => rpc(PARTNER_RPC.unlink, { p_partner: String(partnerId ?? '') })

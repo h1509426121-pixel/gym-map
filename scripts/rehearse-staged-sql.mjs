@@ -1,17 +1,19 @@
-// 两份**待部署**契约的隔离演练（真实 PostgreSQL，绝不连接生产）：
+// 三份**待部署**契约的隔离演练（真实 PostgreSQL，绝不连接生产）：
 //   scripts/sql/easy_v2_doc_sync.sql        账户状态文档同步
 //   scripts/sql/easy_v2_partner_records.sql 搭子代记投递
+//   scripts/sql/easy_v2_partner_link.sql    搭子按数字账号邀请与解除绑定
 //
 //   node scripts/rehearse-staged-sql.mjs
 //
-// 演练库只重建「已部署的账户基础」里这两份契约真正依赖的部分（accounts / partner_grants / is_active /
-// current_session / caller_ready / can_record，列与语义照 2026-12-08 应用的版本），外加 auth 模式下的
-// uid() / jwt() / sessions，以及旧客户端路径的替身（easy_private.account_items + easy_v2_pull /
-// easy_v2_push）用来证明互不干扰。
+// 演练库只重建「已部署的账户基础」里这三份契约真正依赖的部分（accounts / partner_grants /
+// partner_invites / audit / is_active / current_session / caller_ready / can_record，以及已部署的
+// easy_v2_partners / easy_v2_partner_set / invite / accept / cancel，列与语义照 2026-12-08 应用的版本），
+// 外加 auth 模式下的 uid() / jwt() / sessions / users.email，以及旧客户端路径的替身
+// （easy_private.account_items + easy_v2_pull / easy_v2_push）用来证明互不干扰。
 //
 // 客户端一侧用的是仓库里**真实**的模块：lib/easy-account-auth.js 的请求封装（含 owner_id 守卫与错误
-// 映射）、lib/easy-account-doc.js、lib/easy-partner-records.js；只把 PostgREST 换成一个直接执行 SQL 的
-// 替身。所以这里证明的是「前端与数据库契约一致」，不是两份 SQL 自己能跑。
+// 映射）、lib/easy-account-doc.js、lib/easy-partner-records.js、lib/easy-partner.js；只把 PostgREST 换成
+// 一个直接执行 SQL 的替身。所以这里证明的是「前端与数据库契约一致」，不是三份 SQL 自己能跑。
 import EmbeddedPostgres from 'embedded-postgres'
 import { readFileSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -21,20 +23,29 @@ import { createAccountClient } from '../frontend/src/lib/easy-account-auth.js'
 import { ACCOUNT_SESSION_KEY } from '../frontend/src/lib/easy-account-config.js'
 import { encodeDocument, pushDocument, pullDocument } from '../frontend/src/lib/easy-account-doc.js'
 import { createPartnerSet, enqueueRecord, flushOutbox, pullPartnerRecords, mergePartnerRecords, writeCursor } from '../frontend/src/lib/easy-partner-records.js'
+import { listPartners, listPartnerLinks, requestPartnerLink, respondPartnerLink, cancelPartnerLink, unlinkPartner } from '../frontend/src/lib/easy-partner.js'
 
 const DOC_SQL = readFileSync(new URL('./sql/easy_v2_doc_sync.sql', import.meta.url), 'utf8')
 const PARTNER_SQL = readFileSync(new URL('./sql/easy_v2_partner_records.sql', import.meta.url), 'utf8')
+const LINK_SQL = readFileSync(new URL('./sql/easy_v2_partner_link.sql', import.meta.url), 'utf8')
 const DOC_ROLLBACK = `drop function if exists public.easy_v2_doc_push(bigint, jsonb);
 drop function if exists public.easy_v2_doc_pull();
 drop table if exists easy_private.profile_documents;`
 const PARTNER_ROLLBACK = `drop function if exists public.easy_v2_partner_record_pull(bigint, integer);
 drop function if exists public.easy_v2_partner_record_push(uuid, jsonb);
 drop table if exists easy_private.partner_records;`
+const LINK_ROLLBACK = `drop function if exists public.easy_v2_partner_unlink(uuid);
+drop function if exists public.easy_v2_partner_link_cancel(uuid);
+drop function if exists public.easy_v2_partner_link_respond(uuid, boolean);
+drop function if exists public.easy_v2_partner_link_list();
+drop function if exists public.easy_v2_partner_link_request(text);
+drop table if exists easy_private.partner_link_requests;`
 
 // 三个账户：A 是主人，B 是给 A 代记的搭子，C 是无关的人。
 const A = '11111111-1111-4111-8111-111111111111'
 const B = '22222222-2222-4222-8222-222222222222'
 const C = '33333333-3333-4333-8333-333333333333'
+const EMAIL = { [A]: 'a@rehearsal.invalid', [B]: 'b@rehearsal.invalid', [C]: 'c@rehearsal.invalid' }
 const SID = {
   [A]: 'a0000000-0000-4000-8000-000000000001',
   [B]: 'b0000000-0000-4000-8000-000000000002',
@@ -47,7 +58,7 @@ create role anon nologin;
 create role authenticated nologin;
 create role service_role nologin;
 create schema auth;
-create table auth.users(id uuid primary key);
+create table auth.users(id uuid primary key, email text);
 create table auth.sessions(id uuid primary key, user_id uuid not null references auth.users(id), not_after timestamptz);
 create or replace function auth.uid() returns uuid language sql stable as $$
   select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
@@ -75,8 +86,22 @@ create table easy_private.partner_grants (
   primary key(subject_id,recorder_id),
   check(subject_id<>recorder_id)
 );
+create table easy_private.partner_invites (
+  token_hash bytea primary key,
+  subject_id uuid not null references easy_private.accounts(user_id),
+  expires_at timestamptz not null
+);
+create table easy_private.audit (
+  id bigint generated always as identity primary key,
+  actor_id uuid not null references easy_private.accounts(user_id),
+  target_id uuid not null references easy_private.accounts(user_id),
+  action text not null check(action in ('partner_grant','partner_accept','partner_revoke','suspend','restore')),
+  happened_at timestamptz not null default now()
+);
 alter table easy_private.accounts enable row level security;
 alter table easy_private.partner_grants enable row level security;
+alter table easy_private.partner_invites enable row level security;
+alter table easy_private.audit enable row level security;
 revoke all on all tables in schema easy_private from public, anon, authenticated, service_role;
 create function easy_private.is_active(p_user uuid) returns boolean
 language sql stable security definer set search_path='' as $$
@@ -99,6 +124,86 @@ language sql stable security definer set search_path='' as $$
     where g.subject_id=p_subject and g.recorder_id=p_recorder))
 $$;
 revoke all on all functions in schema easy_private from public, anon, authenticated;
+
+-- 已部署的搭子接口（照 2026-12-08 应用的版本）：关系就是一行授权，授权只能由邀请码 + 接受建立。
+create function public.easy_v2_partners() returns jsonb
+language plpgsql stable security definer set search_path='' as $$
+begin
+  if not easy_private.caller_ready() then raise exception 'not authorized' using errcode='42501'; end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object('user_id',a.user_id,'name',a.display_name,
+    'can_record_for',exists(select 1 from easy_private.partner_grants g where g.subject_id=a.user_id and g.recorder_id=auth.uid()),
+    'can_record_for_me',exists(select 1 from easy_private.partner_grants g where g.recorder_id=a.user_id and g.subject_id=auth.uid())) order by a.display_name), '[]'::jsonb)
+    from easy_private.accounts a where a.active and not a.must_change_password and a.user_id<>auth.uid()
+    and exists(select 1 from easy_private.partner_grants g where
+      (g.subject_id=a.user_id and g.recorder_id=auth.uid()) or
+      (g.recorder_id=a.user_id and g.subject_id=auth.uid())));
+end
+$$;
+create function public.easy_v2_partner_set(p_partner uuid, p_allow boolean) returns void
+language plpgsql security definer set search_path='' as $$
+declare actor uuid:=auth.uid();
+begin
+  if not easy_private.caller_ready() or p_partner is null or actor=p_partner or p_allow is null then
+    raise exception 'not authorized' using errcode='42501';
+  end if;
+  if p_allow then raise exception 'use partner invite' using errcode='42501'; end if;
+  perform 1 from easy_private.accounts where user_id=actor for update;
+  if not easy_private.caller_ready() then raise exception 'not authorized' using errcode='42501'; end if;
+  delete from easy_private.partner_invites where subject_id=actor;
+  delete from easy_private.partner_grants where subject_id=actor and recorder_id=p_partner;
+  if not found then return; end if;
+  insert into easy_private.audit(actor_id,target_id,action) values(actor,p_partner,'partner_revoke');
+end
+$$;
+create function public.easy_v2_partner_invite() returns text
+language plpgsql security definer set search_path='' as $$
+declare actor uuid:=auth.uid();
+  token text:=gen_random_uuid()::text||gen_random_uuid()::text;
+begin
+  if not easy_private.caller_ready() then raise exception 'not authorized' using errcode='42501'; end if;
+  perform 1 from easy_private.accounts where user_id=actor for update;
+  if not easy_private.caller_ready() then raise exception 'not authorized' using errcode='42501'; end if;
+  delete from easy_private.partner_invites where subject_id=actor;
+  insert into easy_private.partner_invites values(sha256(convert_to(token,'UTF8')),actor,now()+interval '10 minutes');
+  return token;
+end
+$$;
+create function public.easy_v2_partner_accept(p_token text) returns void
+language plpgsql security definer set search_path='' as $$
+declare actor uuid:=auth.uid();
+  subject uuid;
+begin
+  if not easy_private.caller_ready() or p_token is null or length(p_token)<>72 then
+    raise exception 'invalid invitation' using errcode='42501';
+  end if;
+  select subject_id into subject from easy_private.partner_invites
+    where token_hash=sha256(convert_to(p_token,'UTF8')) and expires_at>now() and subject_id<>actor;
+  if subject is null then raise exception 'invalid invitation' using errcode='42501'; end if;
+  perform 1 from easy_private.accounts where user_id in (actor,subject) order by user_id for update;
+  if not easy_private.caller_ready() or not easy_private.is_active(subject) then
+    raise exception 'invalid invitation' using errcode='42501';
+  end if;
+  delete from easy_private.partner_invites
+    where token_hash=sha256(convert_to(p_token,'UTF8')) and expires_at>now() and subject_id=subject;
+  if not found then raise exception 'invalid invitation' using errcode='42501'; end if;
+  insert into easy_private.partner_grants(subject_id,recorder_id) values(subject,actor) on conflict do nothing;
+  insert into easy_private.audit(actor_id,target_id,action) values(actor,subject,'partner_accept');
+end
+$$;
+create function public.easy_v2_partner_cancel() returns void
+language plpgsql security definer set search_path='' as $$
+declare actor uuid:=auth.uid();
+begin
+  if not easy_private.caller_ready() then raise exception 'not authorized' using errcode='42501'; end if;
+  perform 1 from easy_private.accounts where user_id=actor for update;
+  if not easy_private.caller_ready() then raise exception 'not authorized' using errcode='42501'; end if;
+  delete from easy_private.partner_invites where subject_id=actor;
+end
+$$;
+revoke all on function public.easy_v2_partners(),public.easy_v2_partner_set(uuid,boolean),
+  public.easy_v2_partner_invite(),public.easy_v2_partner_accept(text),public.easy_v2_partner_cancel() from public, anon;
+grant execute on function public.easy_v2_partners(),public.easy_v2_partner_set(uuid,boolean),
+  public.easy_v2_partner_invite(),public.easy_v2_partner_accept(text),public.easy_v2_partner_cancel() to authenticated;
 
 -- 旧客户端路径的替身：这两份契约都不许碰它。
 create table easy_private.account_items(
@@ -123,7 +228,7 @@ language sql security definer set search_path='' as $$ select jsonb_build_object
 revoke all on function public.rehearsal_other_owner() from public, anon, authenticated, service_role;
 grant execute on function public.rehearsal_other_owner() to authenticated;
 
-insert into auth.users(id) values ('${A}'),('${B}'),('${C}');
+insert into auth.users(id, email) values ('${A}','${EMAIL[A]}'),('${B}','${EMAIL[B]}'),('${C}','${EMAIL[C]}');
 insert into auth.sessions(id,user_id) values ('${SID[A]}','${A}'),('${SID[B]}','${B}'),('${SID[C]}','${C}');
 insert into easy_private.accounts(user_id, display_name, must_change_password) values
   ('${A}','何',false),('${B}','玉',false),('${C}','路人',false);
@@ -170,6 +275,33 @@ const DOC_PULL = 'select public.easy_v2_doc_pull() as r'
 const DOC_PUSH = 'select public.easy_v2_doc_push($1::bigint, $2::jsonb) as r'
 const REC_PUSH = 'select public.easy_v2_partner_record_push($1::uuid, $2::jsonb) as r'
 const REC_PULL = 'select public.easy_v2_partner_record_pull($1::bigint, $2::integer) as r'
+const LINK_REQUEST = 'select public.easy_v2_partner_link_request($1::text) as r'
+const LINK_LIST = 'select public.easy_v2_partner_link_list() as r'
+const LINK_RESPOND = 'select public.easy_v2_partner_link_respond($1::uuid, $2::boolean) as r'
+const LINK_CANCEL = 'select public.easy_v2_partner_link_cancel($1::uuid) as r'
+const UNLINK = 'select public.easy_v2_partner_unlink($1::uuid) as r'
+const PARTNERS = 'select public.easy_v2_partners() as r'
+const LINK_PRIVS = `select
+  has_function_privilege('anon','public.easy_v2_partner_link_request(text)','EXECUTE') as anon_link_request,
+  has_function_privilege('authenticated','public.easy_v2_partner_link_request(text)','EXECUTE') as auth_link_request,
+  has_function_privilege('service_role','public.easy_v2_partner_link_request(text)','EXECUTE') as service_link_request,
+  has_function_privilege('anon','public.easy_v2_partner_link_list()','EXECUTE') as anon_link_list,
+  has_function_privilege('authenticated','public.easy_v2_partner_link_list()','EXECUTE') as auth_link_list,
+  has_function_privilege('service_role','public.easy_v2_partner_link_list()','EXECUTE') as service_link_list,
+  has_function_privilege('anon','public.easy_v2_partner_link_respond(uuid,boolean)','EXECUTE') as anon_link_respond,
+  has_function_privilege('authenticated','public.easy_v2_partner_link_respond(uuid,boolean)','EXECUTE') as auth_link_respond,
+  has_function_privilege('service_role','public.easy_v2_partner_link_respond(uuid,boolean)','EXECUTE') as service_link_respond,
+  has_function_privilege('anon','public.easy_v2_partner_link_cancel(uuid)','EXECUTE') as anon_link_cancel,
+  has_function_privilege('authenticated','public.easy_v2_partner_link_cancel(uuid)','EXECUTE') as auth_link_cancel,
+  has_function_privilege('service_role','public.easy_v2_partner_link_cancel(uuid)','EXECUTE') as service_link_cancel,
+  has_function_privilege('anon','public.easy_v2_partner_unlink(uuid)','EXECUTE') as anon_unlink,
+  has_function_privilege('authenticated','public.easy_v2_partner_unlink(uuid)','EXECUTE') as auth_unlink,
+  has_function_privilege('service_role','public.easy_v2_partner_unlink(uuid)','EXECUTE') as service_unlink,
+  has_table_privilege('anon','easy_private.partner_link_requests','SELECT') as anon_link_table,
+  has_table_privilege('authenticated','easy_private.partner_link_requests','SELECT') as auth_link_table,
+  has_table_privilege('service_role','easy_private.partner_link_requests','SELECT') as service_link_table,
+  (select relrowsecurity from pg_class where oid = 'easy_private.partner_link_requests'::regclass) as link_rls,
+  (select count(*)::int from easy_private.partner_link_requests) as link_rows`
 
 let failed = 0
 const check = (name, ok, detail = '') => { if (!ok) failed++; console.log((ok ? 'PASS  ' : 'FAIL  ') + name + (ok ? '' : ' :: ' + detail)) }
@@ -224,6 +356,12 @@ function makeFetch(pg, revoked) {
     easy_v2_doc_push: { sql: DOC_PUSH, params: p => [p.p_base_rev ?? 0, p.p_state === undefined ? null : JSON.stringify(p.p_state)] },
     easy_v2_partner_record_push: { sql: REC_PUSH, params: p => [p.p_owner, p.p_records === undefined ? null : JSON.stringify(p.p_records)] },
     easy_v2_partner_record_pull: { sql: REC_PULL, params: p => [p.p_since_seq ?? 0, p.p_limit ?? 200] },
+    easy_v2_partners: { sql: PARTNERS, params: () => [] },
+    easy_v2_partner_link_request: { sql: LINK_REQUEST, params: p => [p.p_email ?? null] },
+    easy_v2_partner_link_list: { sql: LINK_LIST, params: () => [] },
+    easy_v2_partner_link_respond: { sql: LINK_RESPOND, params: p => [p.p_request ?? null, p.p_accept === true] },
+    easy_v2_partner_link_cancel: { sql: LINK_CANCEL, params: p => [p.p_request ?? null] },
+    easy_v2_partner_unlink: { sql: UNLINK, params: p => [p.p_partner ?? null] },
     rehearsal_other_owner: { sql: 'select public.rehearsal_other_owner() as r', params: () => [] },
   }
   const reply = (status, body) => ({ ok: status >= 200 && status < 300, status, text: async () => JSON.stringify(body) })
@@ -256,7 +394,9 @@ function makeFetch(pg, revoked) {
 let DIR, db, pg, pg2
 try {
   DIR = await mkdtemp(join(tmpdir(), 'easy-pro-staged-'))
-  db = new EmbeddedPostgres({ databaseDir: DIR, user: 'postgres', password: 'postgres', port: 55331 + Math.floor(Math.random() * 500), persistent: false, onLog: () => {}, onError: () => {} })
+  // 容器里常以 root 运行，而 PostgreSQL 不允许 root 启动：让库去建一个 postgres 系统用户。
+  const asRoot = typeof process.getuid === 'function' && process.getuid() === 0
+  db = new EmbeddedPostgres({ databaseDir: DIR, user: 'postgres', password: 'postgres', port: 55331 + Math.floor(Math.random() * 500), persistent: false, onLog: () => {}, onError: () => {}, ...(asRoot ? { createPostgresUser: true } : {}) })
   await db.initialise()
   await db.start()
   pg = db.getPgClient()
@@ -287,10 +427,31 @@ try {
   check('前置校验：被拒绝时不建表也不建函数', empty.t === null && empty.f === null, JSON.stringify(empty))
   await pg.query('alter function easy_private.can_record_disabled(uuid,uuid) rename to can_record')
 
-  // ── 执行两份契约 ────────────────────────────────────────────────────────────────
+  // 按账号邀请的契约：同样先核对已部署的结构，不符就拒绝，且不建出任何东西。
+  const linkNothing = async () => (await pg.query(`select to_regclass('easy_private.partner_link_requests') as t, to_regprocedure('public.easy_v2_partner_link_request(text)') as f`)).rows[0]
+  await pg.query('alter table easy_private.partner_grants rename column recorder_id to partner_id')
+  refusal = ''
+  try { await pg.query(LINK_SQL) } catch (error) { refusal = String(error?.message ?? error); await pg.query('rollback') }
+  empty = await linkNothing()
+  check('前置校验（按账号邀请）：授权表列名不符时拒绝执行', /缺少列/.test(refusal), refusal)
+  check('前置校验（按账号邀请）：被拒绝时不建表也不建函数', empty.t === null && empty.f === null, JSON.stringify(empty))
+  await pg.query('alter table easy_private.partner_grants rename column partner_id to recorder_id')
+
+  const emails = (await pg.query('select id, email from auth.users')).rows
+  await pg.query('alter table auth.users drop column email')
+  refusal = ''
+  try { await pg.query(LINK_SQL) } catch (error) { refusal = String(error?.message ?? error); await pg.query('rollback') }
+  empty = await linkNothing()
+  check('前置校验（按账号邀请）：auth.users 没有 email 列时拒绝执行', /email/.test(refusal), refusal)
+  check('前置校验（按账号邀请）：被拒绝时不建表也不建函数', empty.t === null && empty.f === null, JSON.stringify(empty))
+  await pg.query('alter table auth.users add column email text')
+  for (const row of emails) await pg.query('update auth.users set email = $2 where id = $1', [row.id, row.email])
+
+  // ── 执行三份契约 ────────────────────────────────────────────────────────────────
   const before = (await pg.query(OLD_PATH)).rows[0]
   await pg.query(DOC_SQL)
   await pg.query(PARTNER_SQL)
+  await pg.query(LINK_SQL)
   const after = await privs()
 
   check('权限：anon 不能执行任何一个新接口', !after.anon_doc_pull && !after.anon_doc_push && !after.anon_rec_push && !after.anon_rec_pull, JSON.stringify(after))
@@ -471,27 +632,150 @@ try {
   const partnerOwn = await pullPartnerRecords({ storage: memoryStorage(), rpc: clientB.rpc, ownerId: B })
   check('服务端：无关的人与代记人自己都拉不到主人的记录', others.records.length === 0 && partnerOwn.records.length === 0, JSON.stringify({ others: others.records.length, partnerOwn: partnerOwn.records.length }))
 
+  // ── 搭子按账号邀请与解除绑定 ────────────────────────────────────────────────────
+  const linkPrivs = async () => (await pg.query(LINK_PRIVS)).rows[0]
+  const grantCount = async () => (await pg.query('select count(*)::int as n from easy_private.partner_grants')).rows[0].n
+  let lp = await linkPrivs()
+  check('按账号邀请：anon / service_role 不能执行任何一个新接口',
+    !lp.anon_link_request && !lp.anon_link_list && !lp.anon_link_respond && !lp.anon_link_cancel && !lp.anon_unlink &&
+    !lp.service_link_request && !lp.service_link_list && !lp.service_link_respond && !lp.service_link_cancel && !lp.service_unlink, JSON.stringify(lp))
+  check('按账号邀请：authenticated 可以执行五个接口',
+    lp.auth_link_request && lp.auth_link_list && lp.auth_link_respond && lp.auth_link_cancel && lp.auth_unlink, JSON.stringify(lp))
+  check('按账号邀请：新表对四个角色都没有表级权限，且已开启行级安全',
+    !lp.anon_link_table && !lp.auth_link_table && !lp.service_link_table && lp.link_rls === true, JSON.stringify(lp))
+
+  r = await callAs(pg, null, LINK_REQUEST, [EMAIL[B]])
+  check('按账号邀请：未登录被拒绝', !r.ok && r.message === 'ACCOUNT_REQUIRED' && r.code === '42501', JSON.stringify(r))
+  r = await callAs(pg, C, LINK_REQUEST, [EMAIL[B]], { role: 'anon' })
+  check('按账号邀请：anon 调用被拒绝', !r.ok && r.code === '42501', JSON.stringify(r))
+  r = await callAs(pg, C, LINK_REQUEST, ['不是邮箱'])
+  check('按账号邀请：不是邮箱的输入被拒绝', !r.ok && r.message === 'INVALID_EMAIL', JSON.stringify(r))
+  r = await callAs(pg, C, LINK_REQUEST, ['nobody@rehearsal.invalid'])
+  check('按账号邀请：账号不存在时如实拒绝，也不建请求', !r.ok && r.message === 'ACCOUNT_NOT_FOUND' && (await linkPrivs()).link_rows === 0, JSON.stringify(r))
+  r = await callAs(pg, C, LINK_REQUEST, [EMAIL[C]])
+  check('按账号邀请：邀请自己被拒绝', !r.ok && r.message === 'INVALID_TARGET', JSON.stringify(r))
+  await pg.query("update easy_private.accounts set must_change_password = true, activation_expires_at = now() + interval '1 day' where user_id = $1", [B])
+  r = await callAs(pg, C, LINK_REQUEST, [EMAIL[B]])
+  check('按账号邀请：对方账户未激活时当作不存在', !r.ok && r.message === 'ACCOUNT_NOT_FOUND', JSON.stringify(r))
+  await pg.query('update easy_private.accounts set must_change_password = false, activation_expires_at = null where user_id = $1', [B])
+
+  r = await callAs(pg, C, LINK_REQUEST, [EMAIL[B].toUpperCase()])
+  check('按账号邀请：邮箱大小写不敏感；返回对方显示名，不泄露邮箱', r.ok && r.row.r.owner_id === C && r.row.r.status === 'pending' && r.row.r.to_name === '玉' && r.row.r.reused === false && !JSON.stringify(r.row.r).includes('@'), JSON.stringify(r))
+  const rid = r.ok ? r.row.r.request_id : null
+  r = await callAs(pg, C, LINK_REQUEST, [EMAIL[B]])
+  check('按账号邀请：同一对账户重复发起返回同一条请求（幂等）', r.ok && r.row.r.request_id === rid && r.row.r.reused === true && (await linkPrivs()).link_rows === 1, JSON.stringify(r))
+
+  r = await callAs(pg, B, LINK_LIST)
+  check('按账号邀请：被邀请人看到收到的请求', r.ok && r.row.r.owner_id === B && r.row.r.requests.length === 1 && r.row.r.requests[0].direction === 'incoming' && r.row.r.requests[0].other_id === C && r.row.r.requests[0].other_name === '路人', JSON.stringify(r))
+  r = await callAs(pg, C, LINK_LIST)
+  check('按账号邀请：邀请人看到自己发出的请求', r.ok && r.row.r.requests.length === 1 && r.row.r.requests[0].direction === 'outgoing' && r.row.r.requests[0].other_id === B, JSON.stringify(r))
+  r = await callAs(pg, A, LINK_LIST)
+  check('按账号邀请：无关的人看不到别人的请求', r.ok && r.row.r.requests.length === 0, JSON.stringify(r))
+
+  r = await callAs(pg, A, LINK_REQUEST, [EMAIL[B]])
+  check('按账号邀请：已经是搭子时拒绝', !r.ok && r.message === 'ALREADY_LINKED', JSON.stringify(r))
+
+  const grantsBefore = await grantCount()
+  r = await callAs(pg, C, LINK_RESPOND, [rid, true])
+  check('按账号邀请：邀请人不能替对方确认', !r.ok && r.message === 'INVALID_REQUEST', JSON.stringify(r))
+  check('按账号邀请：对方确认之前没有任何授权', (await grantCount()) === grantsBefore)
+
+  r = await callAs(pg, B, LINK_RESPOND, [rid, true])
+  check('按账号邀请：被邀请人确认后请求变为已接受', r.ok && r.row.r.owner_id === B && r.row.r.status === 'accepted', JSON.stringify(r))
+  const grant = (await pg.query('select subject_id, recorder_id from easy_private.partner_grants where subject_id = $1 and recorder_id = $2', [C, B])).rows[0]
+  check('按账号邀请：确认后写入与已部署 accept 相同的一行授权（邀请人 = 主人，确认人 = 代记人）', !!grant && grant.subject_id === C && grant.recorder_id === B, JSON.stringify(grant))
+  const auditRow = (await pg.query('select action from easy_private.audit where actor_id = $1 and target_id = $2 order by id desc limit 1', [B, C])).rows[0]
+  check('按账号邀请：确认留下审计记录', auditRow?.action === 'partner_accept', JSON.stringify(auditRow))
+  r = await callAs(pg, B, PARTNERS)
+  check('按账号邀请：已部署的搭子列表里出现对方，方向正确', r.ok && r.row.r.some(p => p.user_id === C && p.can_record_for === true && p.can_record_for_me === false), JSON.stringify(r))
+  r = await callAs(pg, C, PARTNERS)
+  check('按账号邀请：主人一侧看到对方可以帮自己代记', r.ok && r.row.r.some(p => p.user_id === B && p.can_record_for_me === true && p.can_record_for === false), JSON.stringify(r))
+  r = await callAs(pg, B, LINK_RESPOND, [rid, true])
+  check('按账号邀请：同一条请求不能确认两次', !r.ok && r.message === 'INVALID_REQUEST', JSON.stringify(r))
+  r = await callAs(pg, B, LINK_LIST)
+  check('按账号邀请：确认后请求不再列出', r.ok && r.row.r.requests.length === 0, JSON.stringify(r))
+
+  // 走真实客户端代码：已部署的形状、请求封装与 owner_id 守卫。
+  const partnersB = await listPartners(clientB.rpc)
+  check('客户端：按已部署的形状读出搭子与两个方向', partnersB.some(p => p.id === C && p.allow === true && p.allowForMe === false) && partnersB.some(p => p.id === A && p.allow === true), JSON.stringify(partnersB))
+  const asked = await requestPartnerLink(clientC.rpc, EMAIL[A])
+  check('客户端：按账号发起邀请', asked.owner_id === C && asked.status === 'pending' && typeof asked.request_id === 'string', JSON.stringify(asked))
+  const inbox = await listPartnerLinks(clientA.rpc)
+  check('客户端：被邀请人读出收到的邀请', inbox.length === 1 && inbox[0].incoming === true && inbox[0].otherId === C && inbox[0].otherName === '路人', JSON.stringify(inbox))
+  const declined = await respondPartnerLink(clientA.rpc, inbox[0].id, false)
+  check('客户端：拒绝邀请', declined.status === 'declined' && (await grantCount()) === grantsBefore + 1, JSON.stringify(declined))
+  const askedAgain = await requestPartnerLink(clientC.rpc, EMAIL[A])
+  const cancelled = await cancelPartnerLink(clientC.rpc, askedAgain.request_id)
+  let secondCancel = null
+  try { await cancelPartnerLink(clientC.rpc, askedAgain.request_id) } catch (error) { secondCancel = String(error?.message ?? error) }
+  check('客户端：撤回邀请；同一条不能撤回两次', cancelled.status === 'cancelled' && secondCancel === 'INVALID_REQUEST', JSON.stringify({ cancelled, secondCancel }))
+
+  // 过期的请求：不再列出、不能确认，也不挡新的请求。
+  await pg.query("insert into easy_private.partner_link_requests(subject_id, recorder_id, expires_at) values ($1, $2, now() - interval '1 day')", [C, A])
+  r = await callAs(pg, A, LINK_LIST)
+  check('按账号邀请：过期的请求不再列出', r.ok && r.row.r.requests.length === 0, JSON.stringify(r))
+  r = await callAs(pg, A, LINK_REQUEST, [EMAIL[C]])
+  check('按账号邀请：过期的请求不挡新的请求', r.ok && r.row.r.reused === false, JSON.stringify(r))
+  await pg.query("update easy_private.partner_link_requests set status = 'cancelled' where subject_id = $1 and status = 'pending'", [C])
+
+  // 每个账户最多 5 条待确认的请求。
+  const EXTRA = [1, 2, 3, 4, 5].map(n => [`55555555-5555-4555-8555-55555555555${n}`, `x${n}@rehearsal.invalid`])
+  for (const [id, email] of EXTRA) {
+    await pg.query('insert into auth.users(id, email) values ($1, $2)', [id, email])
+    await pg.query('insert into easy_private.accounts(user_id, display_name, must_change_password) values ($1, $2, false)', [id, '测试' + id.slice(-1)])
+  }
+  const capped = []
+  for (const [, email] of EXTRA) capped.push((await callAs(pg, C, LINK_REQUEST, [email])).ok)
+  r = await callAs(pg, C, LINK_REQUEST, [EMAIL[A]])
+  check('按账号邀请：待确认的请求到 5 条后拒绝继续发起', capped.every(Boolean) && !r.ok && r.message === 'TOO_MANY_REQUESTS', JSON.stringify({ capped, r }))
+  await pg.query("update easy_private.partner_link_requests set status = 'cancelled' where subject_id = $1 and status = 'pending'", [C])
+
+  // 解除绑定：两个方向一次删掉。
+  await pg.query('insert into easy_private.partner_invites values (sha256(convert_to($2, \'UTF8\')), $1, now() + interval \'10 minutes\')', [B, 'tok-keep'])
+  r = await callAs(pg, B, UNLINK, [B])
+  check('解除绑定：不能和自己解除', !r.ok && r.message === 'INVALID_PARTNER', JSON.stringify(r))
+  r = await callAs(pg, C, UNLINK, [A])
+  check('解除绑定：本来就不是搭子时不删任何授权、不写审计', r.ok && r.row.r.revoked === 0 && (await grantCount()) === grantsBefore + 1, JSON.stringify(r))
+  const unlinked = await unlinkPartner(clientB.rpc, C)
+  check('解除绑定：一次删掉两个方向的授权', unlinked.owner_id === B && unlinked.partner_id === C && unlinked.revoked === 1, JSON.stringify(unlinked))
+  const left = (await pg.query('select count(*)::int as n from easy_private.partner_grants where (subject_id = $1 and recorder_id = $2) or (subject_id = $2 and recorder_id = $1)', [C, B])).rows[0].n
+  check('解除绑定：两人之间不再有任何授权', left === 0, JSON.stringify({ left }))
+  const revokeRow = (await pg.query('select action from easy_private.audit where actor_id = $1 and target_id = $2 order by id desc limit 1', [B, C])).rows[0]
+  check('解除绑定：留下撤销的审计记录', revokeRow?.action === 'partner_revoke', JSON.stringify(revokeRow))
+  r = await callAs(pg, B, PARTNERS)
+  check('解除绑定：已部署的搭子列表里不再有对方', r.ok && !r.row.r.some(p => p.user_id === C), JSON.stringify(r))
+  const invitesLeft = (await pg.query('select count(*)::int as n from easy_private.partner_invites where subject_id = $1', [B])).rows[0].n
+  check('解除绑定：自己还没被用掉的邀请码一并清掉（不能解除后又被旧码接回来）', invitesLeft === 0, JSON.stringify({ invitesLeft }))
+
   // ── 幂等重跑 ────────────────────────────────────────────────────────────────────
   const beforeRerun = await privs()
+  const linkRowsRerun = (await linkPrivs()).link_rows
   const docDigestRerun = await docDigest()
   await pg.query(DOC_SQL)
   await pg.query(PARTNER_SQL)
+  await pg.query(LINK_SQL)
   const afterRerun = await privs()
-  check('幂等：重复执行两份契约，数据与权限都不变', afterRerun.doc_rows === beforeRerun.doc_rows && afterRerun.rec_rows === beforeRerun.rec_rows && (await docDigest()) === docDigestRerun && afterRerun.auth_doc_push && afterRerun.auth_rec_push, JSON.stringify({ beforeRerun, afterRerun }))
+  check('幂等：重复执行三份契约，数据与权限都不变', afterRerun.doc_rows === beforeRerun.doc_rows && afterRerun.rec_rows === beforeRerun.rec_rows && (await docDigest()) === docDigestRerun && afterRerun.auth_doc_push && afterRerun.auth_rec_push && (await linkPrivs()).link_rows === linkRowsRerun, JSON.stringify({ beforeRerun, afterRerun }))
 
   // ── 回滚与重新执行 ──────────────────────────────────────────────────────────────
   await pg.query(DOC_ROLLBACK)
   await pg.query(PARTNER_ROLLBACK)
+  await pg.query(LINK_ROLLBACK)
   const gone = (await pg.query(`select to_regprocedure('public.easy_v2_doc_pull()') as dp, to_regprocedure('public.easy_v2_doc_push(bigint,jsonb)') as du,
     to_regprocedure('public.easy_v2_partner_record_push(uuid,jsonb)') as rp, to_regprocedure('public.easy_v2_partner_record_pull(bigint,integer)') as ru,
-    to_regclass('easy_private.profile_documents') as dt, to_regclass('easy_private.partner_records') as rt`)).rows[0]
-  check('回滚：四个函数与两张表都不在了', Object.values(gone).every(v => v === null), JSON.stringify(gone))
+    to_regprocedure('public.easy_v2_partner_link_request(text)') as lq, to_regprocedure('public.easy_v2_partner_unlink(uuid)') as ul,
+    to_regclass('easy_private.profile_documents') as dt, to_regclass('easy_private.partner_records') as rt,
+    to_regclass('easy_private.partner_link_requests') as lt`)).rows[0]
+  check('回滚：六个函数与三张表都不在了', Object.values(gone).every(v => v === null), JSON.stringify(gone))
   r = await callAs(pg, A, DOC_PULL)
   check('回滚：调用返回「函数不存在」而不是旧数据', !r.ok && r.code === '42883', JSON.stringify(r))
   const rolled = (await pg.query(OLD_PATH)).rows[0]
   check('回滚：旧客户端路径原样还在', oldSame(before, rolled), JSON.stringify(rolled))
+  r = await callAs(pg, B, PARTNERS)
+  check('回滚：已部署的搭子关系不受影响', r.ok && r.row.r.some(p => p.user_id === A), JSON.stringify(r))
   await pg.query(DOC_SQL)
   await pg.query(PARTNER_SQL)
+  await pg.query(LINK_SQL)
   r = await callAs(pg, A, DOC_PULL)
   check('回滚后重新执行：契约恢复可用（文档表是空的，rev 0）', r.ok && r.row.r.rev === 0 && r.row.r.state === null, JSON.stringify(r))
   const reapplied = await privs()
