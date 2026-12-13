@@ -1,0 +1,1 @@
+var e=JSON.parse(`{"0316":"Crucifixo com halteres no banco inclinado, com as palmas para a frente. Os braços abrem bem e quase esticados e voltam a se juntar sobre o peito, trabalhando a parte de cima do peitoral."}`);export{e as default};

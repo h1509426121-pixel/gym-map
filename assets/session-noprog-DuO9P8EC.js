@@ -1,0 +1,1 @@
+var e=e=>Array.isArray(e)?e:[],t=e=>e?.noProg===!0;function n(t,n,r=()=>!1){if(t){if(n){t.noProg=!0;for(let n of e(t.entries))n&&(n.noProg=!0)}else{delete t.noProg;for(let n of e(t.entries))n&&!r(n)&&delete n.noProg}}}function r(t,n,r){let i=e(t?.entries)[n];i&&(r?i.noProg=!0:(delete i.noProg,delete t.noProg))}var i=(e,n)=>t(e)?{...n,noProg:!0}:n;export{n as i,t as n,r,i as t};

@@ -1,0 +1,1 @@
+var e=JSON.parse(`{"0316":"Aperturas con mancuernas en banco inclinado con las palmas hacia delante. Los brazos se abren amplios y casi rectos y vuelven a juntarse sobre el pecho, trabajando la parte alta del pecho."}`);export{e as default};

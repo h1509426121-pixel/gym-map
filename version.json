@@ -1,6 +1,1 @@
-{
-  "version": "3.16.8",
-  "channel": "stable",
-  "schema": 1,
-  "sha256": "7a454636ba39b3d8761b5eee8de8115f25c2ef01fb22122575adb0c9e5c3e3cb"
-}
+{"version":"3.16.9","channel":"stable","schema":1,"sha256":"9d1b13859aa118416cda1e45ff4e1fd3baa22ed846b8ba53145ac99c0c6d6425"}
