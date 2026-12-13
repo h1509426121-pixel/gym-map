@@ -1265,14 +1265,13 @@ export default function Settings({ page = null, find = null, via = null, entryKe
     </>,
 
     privacy: () => <>
-      {/* 三行的标题走 t()：搜索命中后按「翻译后的标题」找这一行并高亮（Settings.jsx 的 flash），
-          标题不翻译的话，换了语言的界面里搜得到、却点不亮。 */}
-      <Section title="账户安全" footer="数字账号只用于登录。共用手机时，请在退出前确认记录已备份，再决定是否移除本机副本。">
-        <Row icon="key" iconTint="var(--blue)" title={t('登录与密码')} subtitle="登录后可修改密码、退出账户或移除本机副本" accessory="chevron" onClick={() => nav('/account', { state: { from: '/settings/privacy' } })} />
+      {/* 这一页的文案都走 t()（中文原文即键）：标题与三行要能被搜索按翻译后的文字找到并高亮。 */}
+      <Section title={t('账户安全')} footer={t('数字账号只用于登录。共用手机时，请在退出前确认记录已备份，再决定是否移除本机副本。')}>
+        <Row icon="key" iconTint="var(--blue)" title={t('登录与密码')} subtitle={t('登录后可修改密码、退出账户或移除本机副本')} accessory="chevron" onClick={() => nav('/account', { state: { from: '/settings/privacy' } })} />
       </Section>
-      <Section title="数据与授权" footer="搭子代记只用于训练。请勿把密码或含身体数据的备份发给搭子。">
-        <Row icon="heart" iconTint="var(--red)" title={t('小米健康授权')} subtitle="查看设备来源和最近读取情况" accessory="chevron" onClick={() => nav('/xiaomi', { state: { from: '/settings/privacy' } })} />
-        <Row icon="folder" iconTint="var(--blue)" title={t('备份个人数据')} subtitle="导出的文件请保存在私密位置" accessory="chevron" onClick={() => open('data')} />
+      <Section title={t('数据与授权')} footer={t('搭子代记只用于训练。请勿把密码或含身体数据的备份发给搭子。')}>
+        <Row icon="heart" iconTint="var(--red)" title={t('小米健康授权')} subtitle={t('查看设备来源和最近读取情况')} accessory="chevron" onClick={() => nav('/xiaomi', { state: { from: '/settings/privacy' } })} />
+        <Row icon="folder" iconTint="var(--blue)" title={t('备份个人数据')} subtitle={t('导出的文件请保存在私密位置')} accessory="chevron" onClick={() => open('data')} />
       </Section>
     </>,
     data: () => <>
@@ -1463,7 +1462,7 @@ function SettingsRoot({ ctx, preview, open, user, sync, home, go, entryKey }) {
   const easy = !!ctx.easy
   const easyRoutes = easy ? [...EASY_ROOT_GROUPS.flatMap(g => g.routes || []), PROFILE_ROW] : shortcuts
   const hits = q.trim() ? searchSettings(q, ctx).filter(h => !h.route || !easyRouteOff(h.route)) : null
-  if (hits) hits.unshift(...easyRoutes.filter(h => (h.label + h.trail).includes(q.trim())).map(h => ({ ...h, page: h.route, title: h.label })))
+  if (hits) hits.unshift(...easyRoutes.filter(h => (t(h.label) + t(h.trail)).includes(q.trim())).map(h => ({ ...h, page: h.route, title: h.label })))
   // The account card: who this is, and the one line that matters about it.
   // Easy Pro 只有一套账户（lib/easy-account.js）：这张卡通向它，而不是上游的「连接自托管服务器」页。
   // 读不到账户门面（离线启动、测试里的精简 store）就按未登录显示，不猜。
@@ -1471,8 +1470,8 @@ function SettingsRoot({ ctx, preview, open, user, sync, home, go, entryKey }) {
   try { easyStatus = getEasyAccount().status() } catch { easyStatus = null }
   const easyAcc = easyStatus?.account || null
   const acct = easyAcc
-    ? { title: `已登录${easyAcc.display_name ? ' · ' + easyAcc.display_name : ''}`, sub: '一个账户对应一个人。' }
-    : { title: '账户', sub: '本机模式：数据只在这台设备上。登录后读取这个账户的全部历史。' }
+    ? { title: t('已登录') + (easyAcc.display_name ? ' · ' + easyAcc.display_name : ''), sub: t('一个账户对应一个人。') }
+    : { title: t('账户'), sub: t('本机模式：数据只在这台设备上。登录后读取这个账户的全部历史。') }
   // The face: one's own picture (components/Avatar.jsx), else the name's first letter, else the icon.
   const faceName = easyAcc ? (String(easyAcc.display_name || '').trim() || '?') : null
   const nav = useNavigate()
@@ -1491,7 +1490,7 @@ function SettingsRoot({ ctx, preview, open, user, sync, home, go, entryKey }) {
     </div>
     {hits ? (hits.length ? <Section title={tn('{0} result', '{0} results', hits.length)}>
       {hits.slice(0, 40).map(h => (
-        <Row key={h.page + ':' + h.title} icon={h.icon} iconTint={h.tint} title={h.label} subtitle={h.trail} accessory="chevron" onClick={() => go(h)} />
+        <Row key={h.page + ':' + h.title} icon={h.icon} iconTint={h.tint} title={t(h.label)} subtitle={t(h.trail)} accessory="chevron" onClick={() => go(h)} />
       ))}
     </Section> : <div className="sp-empty">{t('No setting matches “{0}”.', q.trim())}</div>) : <>
       <Section>
@@ -1503,7 +1502,7 @@ function SettingsRoot({ ctx, preview, open, user, sync, home, go, entryKey }) {
           <Icon name="chevronRight" className="lrow-c" />
         </button>
         {/* 本机档案只在没有登录账户时出现：登录后一个账户就是一个人，不再有第二个身份。 */}
-        {easy && !easyAcc && <Row icon={PROFILE_ROW.icon} iconTint={PROFILE_ROW.tint} title={PROFILE_ROW.label} subtitle={PROFILE_ROW.trail}
+        {easy && !easyAcc && <Row icon={PROFILE_ROW.icon} iconTint={PROFILE_ROW.tint} title={t(PROFILE_ROW.label)} subtitle={t(PROFILE_ROW.trail)}
           accessory="chevron" onClick={() => nav(PROFILE_ROW.route, { state: { from: '/settings' } })} />}
       </Section>
       {easy ? EASY_ROOT_GROUPS.map(g => {
@@ -1511,11 +1510,11 @@ function SettingsRoot({ ctx, preview, open, user, sync, home, go, entryKey }) {
         const routes = g.routes || []
         if (!ids.length && !routes.length) return null
         // 一组只有一行、而且这一行的标题和组名一样（隐私与安全、关于软件）时不再重复写一遍组名。
-        const only = ids.length + routes.length === 1 ? (ids.length ? t(PAGES[ids[0]].title) : routes[0].label) : null
-        return <Section key={g.title} title={only === g.title ? undefined : g.title}>
+        const only = ids.length + routes.length === 1 ? (ids.length ? t(PAGES[ids[0]].title) : t(routes[0].label)) : null
+        return <Section key={g.title} title={only === t(g.title) ? undefined : t(g.title)}>
           {ids.map(id => <Row key={id} icon={PAGES[id].icon} iconTint={PAGES[id].tint} title={t(PAGES[id].title)}
             value={preview[id]?.() || null} accessory="chevron" onClick={() => open(id)} className="sp-root-row" tour={'settings-' + id} />)}
-          {routes.map(h => <Row key={h.route} icon={h.icon} iconTint={h.tint} title={h.label} subtitle={h.trail} accessory="chevron"
+          {routes.map(h => <Row key={h.route} icon={h.icon} iconTint={h.tint} title={t(h.label)} subtitle={t(h.trail)} accessory="chevron"
             onClick={() => nav(h.route, { state: { from: '/settings' } })} />)}
         </Section>
       }) : <>
