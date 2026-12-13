@@ -111,7 +111,7 @@
 
 1. **部署文档同步契约**（`scripts/sql/easy_v2_doc_sync.sql`）：演练库演练、冲突测试、回滚演练已完成（`node scripts/rehearse-staged-sql.mjs`，第二十九刀）；剩下评审 → 独立备份 → 执行。未部署前，新数据只保存在本机。执行后先推一份接近上限的文档，确认网关不会在 8MB 之前拒绝；回滚会丢掉部署后写入的文档（旧客户端的 `account_items` 不受影响）。
 2. **登记账户与健康数据集的绑定**（`easy_private.health_device_access`），否则账户读不到任何设备数据。
-3. **旧共享房间与旧接口的收紧**（`gym_pull` / `gym_push` / `health_read` 的匿名授权、旧共享口令退役）：属生产库变更，需授权与回滚方案。
+3. **旧共享房间的收紧**：**已完成（2026-12-13）**。先导出 `public.gym_items`（339 行）与权限快照做备份（仓库外 `easy-pro-backup-20261213/`），再执行 `scripts/sql/easy_v2_legacy_room_lockdown.sql`，只读验证：`anon` / `authenticated` 对 `gym_pull(bigint)`、`gym_push(jsonb)` 都已不可执行，`easy_v2_legacy_upgrade(boolean)` 仍可执行，`gym_items` 仍是 339 行。回滚：重新 `grant execute … to public, anon, authenticated`。影响：只有旧客户端 / 旧 APK 的共享房间同步会报权限错误（本地记录不变，仍可导出或认领）；现网 3.16.7 的同步路径不经过这两个接口，线上实测无控制台错误。**同一天另外部署了 `easy_v2_purge`**（只新增 `easy_private.account_purge` 与 `public.easy_v2_purge`；`authenticated` 可执行、`anon` 不可执行；没有替换 `account_push`）——`easy_v2_recycle_bin.sql` 的第一部分「墓碑保留最后内容」仍未执行，它要改线上同步主链路，需要真实账户会话验证后再做。
 4. **OPPO 真机验证**旧 APK 覆盖升级（同 origin + 清 SW + 同签名）。
 5. **动作图片 / 动画授权**：统一底座不携带；若产品必须有，需另行采购。
 6. **AGPL 义务落地**：已落地（第二十一刀）——关于页写明 AGPL-3.0-or-later 与声明原文，并给出本次构建的许可、源码与第三方声明入口。正式发布时仍需确认：发布构建的提交已推送、仓库公开可访问、发布产物与该提交一致。
@@ -126,6 +126,7 @@
 | `rebuild/opengym-base` | 唯一集成主线 |
 | `dev/gen4-round1-20261213` | 已整体合入主线（PR #146），远端分支已删除，不再作为并行分支 |
 | `main` / `gh-pages` | 旧底座，冻结 |
+| `dev/ui-refine-20261213`（PR #215） | 旧底座的营养页与账户卡片界面修正：已合并并发布为现网 **3.16.7**（2026-12-13，PR 回归通过、公网版本号与字节校验通过） |
 | 其余 200+ 历史远端分支 | 不再使用；清理需所有者确认（删除远端分支不可逆） |
 
 2026-12-13 复核（只读，未合并任何旧底座分支）：远端有 105 个分支未合入 `main`，其中 2026-12-12/13 的近期分支已逐个核对**源码内容**是否已在 `main`：
