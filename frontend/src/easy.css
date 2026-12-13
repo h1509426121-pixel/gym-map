@@ -1,81 +1,79 @@
-/* Easy Pro design system — first slice (恢复 page + three-tab navigation).
+/* Easy Pro design system — the pages Easy Pro adds on top of the base (恢复 / 训练 / 数据 and
+   everything under them).
    Direction: classic Apple Fitness / Apple Health. Light, calm, clear boundaries, restrained
-   shadows, no glass, no gradients. Every value below is a token so later pages reuse one system. */
+   shadows, no glass, no gradients.
+
+   One system, not two: every colour, radius and type size below is the base's own token
+   (index.css), so an Easy page and a base page never show two different greys, two different
+   accents or two different text sizes. Text is in rem for the same reason — the 文字大小 setting
+   scales both kinds of page together; tap targets stay in px so they never shrink below 44px. */
 
 :root {
-  --ep-bg: #f2f2f7;
-  --ep-card: #ffffff;
-  --ep-ink: #1c1c1e;
-  --ep-ink-2: #6e6e73;
+  --ep-bg: var(--bg);
+  --ep-card: var(--surface);
+  --ep-ink: var(--label);
+  --ep-ink-2: var(--label-2);
+  /* The hairline between rows and around cards: a touch lighter than the base's --sep, which
+     draws the dividers on its own pages. */
   --ep-sep: rgba(60, 60, 67, 0.14);
-  --ep-accent: #007aff;
-  --ep-rest: #ff3b30;
-  --ep-recovering: #ff9500;
-  --ep-ready: #34c759;
-  --ep-unknown: #aeaeb2;
-  --ep-radius: 16px;
+  /* The accent as words, icons and outlines (the base's 4.5:1 text shade), and as a fill. */
+  --ep-accent: var(--acc-ink);
+  --ep-accent-fill: var(--acc);
+  --ep-on-accent: var(--on-acc);
+  --ep-lead-bg: var(--acc-soft);
+  --ep-rest: var(--red);
+  --ep-recovering: var(--orange);
+  --ep-ready: var(--green);
+  --ep-unknown: var(--grey);
+  --ep-delta: var(--green-ink, var(--green));
+  --ep-radius: var(--r-lg);
   --ep-gutter: 16px;
   --ep-tap: 44px;
-  --ep-font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Helvetica Neue', 'Noto Sans CJK SC', system-ui, sans-serif;
+  --ep-font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Segoe UI', Roboto, system-ui, sans-serif;
 }
 
 [data-theme='dark'] {
-  --ep-bg: #000000;
-  --ep-card: #1c1c1e;
-  --ep-ink: #f5f5f7;
-  --ep-ink-2: #8e8e93;
   --ep-sep: rgba(84, 84, 88, 0.5);
-  --ep-accent: #0a84ff;
 }
 
+/* The page's own side margin is the app's (index.css #app), like every base page: an Easy page
+   and a base page sit on the same left edge. */
 .ep-page {
   min-height: 100%;
-  padding: var(--ep-gutter) var(--ep-gutter) calc(var(--ep-tap) * 2 + 24px);
+  padding: var(--ep-gutter) 0 calc(var(--ep-tap) * 2 + 24px);
   background: var(--ep-bg);
   color: var(--ep-ink);
   font-family: var(--ep-font);
   -webkit-text-size-adjust: 100%;
 }
 
-.ep-page-head { margin: 4px 0 12px; }
-/* First-level pages: the title block on the left, the one settings entry on the right. */
+/* First-level pages: the title block on the left, the page's own buttons on the right. */
+.ep-page-head { margin: 6px 0 18px; }
 .ep-page-head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-/* A second-level page's own buttons (report, menu, gear) sit beside the title block and never squeeze it. */
-.ep-head-actions { flex: none; display: flex; align-items: center; gap: 4px; }
+.ep-head-actions { flex: none; display: flex; align-items: center; gap: 4px; max-width: 45%; }
 .ep-gear {
   flex: none; display: grid; place-items: center;
-  width: var(--ep-tap); height: var(--ep-tap); margin: -6px -8px 0 0;
+  width: var(--ep-tap); height: var(--ep-tap); margin: -6px 0 0;
   background: transparent; border: 0; border-radius: 12px; color: var(--ep-ink-2);
 }
 .ep-gear svg { display: block; width: 22px; height: 22px; }
 .ep-gear:active { opacity: 0.6; }
 .ep-gear:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; }
-/* 本机档案入口（训练页头部）：当前档案名 + 人形图标，44px 触控。 */
-.ep-profile-btn {
-  flex: none; display: inline-flex; align-items: center; gap: 4px;
-  min-height: var(--ep-tap); max-width: 132px; margin: -6px 0 0; padding: 0 10px;
-  background: transparent; border: 0; border-radius: 12px; color: var(--ep-ink-2);
-  font: inherit; font-size: 13px; line-height: 18px;
-}
-.ep-profile-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ep-profile-btn svg { display: block; flex: none; width: 20px; height: 20px; }
-.ep-profile-btn:active { opacity: 0.6; }
-.ep-profile-btn:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; }
-.ep-page-title { margin: 0; font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -0.01em; }
-.ep-page-summary { margin: 4px 0 0; color: var(--ep-ink-2); font-size: 15px; line-height: 20px; }
+.ep-page-title { margin: 0; font-size: 2rem; line-height: 1.12; font-weight: 700; letter-spacing: -0.035em; }
+.ep-page-summary { margin: 4px 0 0; color: var(--ep-ink-2); font-size: 0.875rem; line-height: 1.25rem; }
 
 .ep-card {
   margin: 0 0 12px;
   padding: var(--ep-gutter);
   background: var(--ep-card);
   border: 1px solid var(--ep-sep);
-  border-radius: var(--ep-radius);
+  border-radius: var(--ep-radius-card);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
-.ep-card-title { margin: 0 0 8px; font-size: 17px; line-height: 22px; font-weight: 600; }
+.ep-card-title { margin: 0 0 8px; font-size: var(--ep-group-title); line-height: 1.5rem; font-weight: 600; }
 /* A card's one-sentence conclusion: above a note, below the title. */
-.ep-lead { margin: 0 0 8px; color: var(--ep-ink); font-size: 15px; line-height: 20px; font-weight: 600; }
-.ep-note { margin: 10px 0 0; color: var(--ep-ink-2); font-size: 12px; line-height: 16px; }
+.ep-lead { margin: 0 0 8px; color: var(--ep-ink); font-size: 0.9375rem; line-height: 1.25rem; font-weight: 600; }
+.ep-note { margin: 10px 0 0; color: var(--ep-ink-2); font-size: 0.75rem; line-height: 1rem; }
 
 /* Body map: both views side by side, each keeping its own viewBox aspect ratio. */
 .ep-bm { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; height: clamp(260px, 72vw, 340px); }
@@ -90,23 +88,24 @@
 .ep-bm-muscle[data-state='ready'] path { fill: color-mix(in srgb, var(--ep-ready) 37%, var(--ep-card)); }
 .ep-bm-muscle[data-state='unknown'] path { fill: var(--ep-bg); }
 .ep-bm-muscle[data-selected='true'] path,
-.ep-bm-muscle:focus-visible path { stroke: var(--ep-ink); stroke-width: 2.5; }
+.ep-bm-muscle:focus-visible path { stroke: var(--ep-ink); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
 
-.ep-recovery-status { margin: 0; font-size: 15px; line-height: 20px; color: var(--ep-ink-2); }
+.ep-recovery-status { margin: 0; font-size: 0.9375rem; line-height: 1.25rem; color: var(--ep-ink-2); }
 .ep-recovery-status[data-state='rest'] { color: var(--ep-rest); }
 .ep-recovery-status[data-state='recovering'] { color: var(--ep-recovering); }
 
 .ep-list-reset { margin: 0; padding: 0; list-style: none; }
 .ep-row {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  width: 100%; min-height: var(--ep-tap); padding: 8px 2px;
+  width: 100%; min-height: var(--ep-row-h); padding: 8px 2px;
   background: transparent; border: 0; border-bottom: 1px solid var(--ep-sep);
   color: inherit; font: inherit; text-align: start;
 }
 .ep-list-reset li:last-child .ep-row { border-bottom: 0; }
 .ep-row[aria-pressed='true'] { background: color-mix(in srgb, var(--ep-accent) 8%, transparent); }
-.ep-row-label { display: flex; align-items: center; gap: 8px; font-size: 15px; line-height: 20px; }
-.ep-row-value { color: var(--ep-ink-2); font-size: 13px; line-height: 18px; }
+.ep-row-label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font-size: var(--ep-body); line-height: 1.25rem; }
+.ep-row-value { color: var(--ep-ink-2); font-size: var(--ep-aux); line-height: 1.125rem; }
+.ep-row-sub { color: var(--ep-ink-2); font-size: var(--ep-aux); line-height: 1.125rem; }
 .ep-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ep-unknown); flex: none; box-sizing: border-box; }
 .ep-dot[data-state='rest'] { background: var(--ep-rest); }
 /* 形状也区分状态：实心 = 需要休息，粗环 = 恢复中，细环 = 状态平稳，虚线 = 暂无记录。 */
@@ -118,7 +117,7 @@
   display: flex; flex-wrap: wrap; gap: var(--ep-space-1) var(--ep-space-4);
   margin: var(--ep-space-3) 0 0; padding: 0; list-style: none;
 }
-.ep-legend li { display: inline-flex; align-items: center; gap: 6px; color: var(--ep-ink-2); font-size: var(--ep-aux); line-height: 18px; }
+.ep-legend li { display: inline-flex; align-items: center; gap: 6px; color: var(--ep-ink-2); font-size: var(--ep-aux); line-height: 1.125rem; }
 
 /* Three primary destinations, fixed order, always reachable. The bottom inset comes from the
    shared variable (index.css: the larger of env() and what the Android app passes), never from
@@ -133,23 +132,27 @@
 }
 .ep-tabbar button {
   display: grid; justify-items: center; gap: 2px;
-  min-height: 49px; padding: 6px 0;
+  min-height: 49px; padding: 6px 0; margin: 3px 6px; border-radius: 12px;
   background: transparent; border: 0; color: var(--ep-ink-2);
-  font: inherit; font-size: 11px; line-height: 13px;
+  font: inherit; font-size: 0.6875rem; line-height: 0.8125rem;
 }
-.ep-tabbar button.on { color: var(--ep-accent); font-weight: 600; }
+/* 选中的那一个有一块浅色底，其余只有图标和文字。 */
+.ep-tabbar button.on { color: var(--ep-accent); font-weight: 600; background: color-mix(in srgb, var(--ep-accent) 10%, transparent); }
 .ep-tab-ic { position: relative; display: grid; place-items: center; width: 24px; height: 24px; }
 .ep-tab-ic svg { display: block; width: 24px; height: 24px; }
 .ep-tab-dot { position: absolute; top: -2px; right: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--ep-rest); border: 2px solid var(--ep-card); }
 
-/* Buttons: one primary action per card, everything else secondary. 44px targets everywhere. */.ep-actions { display: grid; gap: 8px; }
+/* Buttons: one primary action per card, everything else secondary. 44px targets everywhere. */
+.ep-actions { display: grid; gap: 8px; }
 .ep-btn {
   display: inline-flex; align-items: center; justify-content: center;
   width: 100%; min-height: var(--ep-tap); padding: 10px 14px;
-  background: var(--ep-card); border: 1px solid var(--ep-sep); border-radius: 12px;
-  color: var(--ep-accent); font: inherit; font-size: 16px; font-weight: 600;
+  background: var(--ep-card); border: 1px solid var(--ep-sep); border-radius: var(--ep-radius-ctl);
+  color: var(--ep-accent); font: inherit; font-size: 1rem; font-weight: 600;
 }
-.ep-btn-primary { background: var(--ep-accent); border-color: var(--ep-accent); color: #fff; }
+.ep-btn-primary { background: var(--ep-accent-fill); border-color: var(--ep-accent-fill); color: var(--ep-on-accent); }
+.ep-btn-danger { color: var(--ep-rest); }
+.ep-btn[disabled] { opacity: 0.45; }
 .ep-btn:active { opacity: 0.75; }
 .ep-btn:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; }
 
@@ -158,57 +161,56 @@
 
 .ep-row-static { cursor: default; }
 .ep-stack { flex-direction: column; align-items: flex-start; gap: 2px; }
-.ep-row-sub { color: var(--ep-ink-2); font-size: 13px; line-height: 18px; }
 .ep-row-actions { display: flex; gap: 8px; padding: 0 2px 10px; }
 .ep-row-actions .ep-btn { flex: 1; }
 
 .ep-badge {
   display: inline-block; padding: 2px 8px; border-radius: 999px;
   background: color-mix(in srgb, var(--ep-ink-2) 14%, transparent);
-  color: var(--ep-ink-2); font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap;
+  color: var(--ep-ink-2); font-size: 0.75rem; line-height: 1rem; font-weight: 600; white-space: nowrap;
 }
 .ep-badge[data-tone='done'] { background: color-mix(in srgb, var(--ep-ready) 18%, transparent); color: color-mix(in srgb, var(--ep-ready) 70%, var(--ep-ink)); }
 .ep-badge[data-tone='warn'] { background: color-mix(in srgb, var(--ep-recovering) 20%, transparent); color: color-mix(in srgb, var(--ep-recovering) 70%, var(--ep-ink)); }
 
 .ep-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .ep-tile { display: grid; gap: 2px; padding: 10px 12px; background: var(--ep-bg); border-radius: 12px; }
-.ep-tile strong { font-size: 22px; line-height: 26px; font-weight: 700; }
-.ep-tile span { color: var(--ep-ink-2); font-size: 12px; line-height: 16px; }
+.ep-tile strong { font-size: 1.375rem; line-height: 1.625rem; font-weight: 700; }
+.ep-tile span { color: var(--ep-ink-2); font-size: 0.75rem; line-height: 1rem; }
+.ep-tile-long strong { font-size: 1.125rem; line-height: 1.5rem; }
 
 /* First screen: Easy Pro's own name, with the base it is built on stated underneath. */
-.ep-brand { margin: 0 0 4px; font-family: var(--ep-font); font-size: 30px; line-height: 36px; font-weight: 700; letter-spacing: -0.01em; color: var(--ep-ink); }
-.ep-brand-note { margin: 0 0 18px; font-family: var(--ep-font); font-size: 12px; line-height: 16px; color: var(--ep-ink-2); }
+.ep-brand { margin: 0 0 4px; font-family: var(--ep-font); font-size: 1.875rem; line-height: 2.25rem; font-weight: 700; letter-spacing: -0.01em; color: var(--ep-ink); }
+.ep-brand-note { margin: 0 0 18px; font-family: var(--ep-font); font-size: 0.75rem; line-height: 1rem; color: var(--ep-ink-2); }
 
 /* Second-level pages: one back line, then the page title. */
 .ep-back {
-  display: inline-flex; align-items: center; min-height: var(--ep-tap); padding: 0 6px 0 0;
-  background: transparent; border: 0; color: var(--ep-accent); font: inherit; font-size: 16px;
+  display: inline-flex; align-items: center; gap: 2px; min-height: var(--ep-tap); padding: 0 6px 0 0;
+  background: transparent; border: 0; color: var(--ep-accent); font: inherit; font-size: 1rem;
 }
+.ep-back svg { display: block; width: 18px; height: 18px; flex: none; }
 .ep-back:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; border-radius: 8px; }
 
 /* Inputs: 16px so a phone never zooms on focus, 44px tall like every other target. */
 .ep-input {
   width: 100%; min-height: var(--ep-tap); padding: 10px 12px;
-  background: var(--ep-bg); border: 1px solid var(--ep-sep); border-radius: 12px;
-  color: var(--ep-ink); font: inherit; font-size: 16px;
+  background: var(--ep-bg); border: 1px solid var(--ep-sep); border-radius: var(--ep-radius-ctl);
+  color: var(--ep-ink); font: inherit; font-size: 1rem;
 }
 .ep-input:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 1px; }
-.ep-field { display: grid; gap: 6px; margin: 0 0 12px; color: var(--ep-ink-2); font-size: 13px; line-height: 18px; }
+.ep-field { display: grid; gap: 6px; margin: 0 0 12px; color: var(--ep-ink-2); font-size: 0.8125rem; line-height: 1.125rem; }
 .ep-field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.ep-link { min-height: var(--ep-tap); padding: 0 8px; background: transparent; border: 0; color: var(--ep-accent); font: inherit; font-size: 15px; }
+.ep-link { min-height: var(--ep-tap); padding: 0 8px; background: transparent; border: 0; color: var(--ep-accent); font: inherit; font-size: 0.9375rem; }
 .ep-link:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; border-radius: 8px; }
 .ep-row-actions-inline { display: inline-flex; align-items: center; gap: 4px; }
-.ep-btn-danger { color: var(--ep-rest); }
-.ep-btn[disabled] { opacity: 0.45; }
 
 /* Filter chips: one row, wraps on a narrow screen, never a horizontal scroller to hunt through. */
 .ep-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .ep-chip {
   min-height: var(--ep-tap); padding: 6px 14px;
   background: var(--ep-bg); border: 1px solid var(--ep-sep); border-radius: 999px;
-  color: var(--ep-ink); font: inherit; font-size: 14px;
+  color: var(--ep-ink); font: inherit; font-size: 0.875rem;
 }
-.ep-chip[data-on] { background: var(--ep-accent); border-color: var(--ep-accent); color: #fff; font-weight: 600; }
+.ep-chip[data-on] { background: var(--ep-accent-fill); border-color: var(--ep-accent-fill); color: var(--ep-on-accent); font-weight: 600; }
 .ep-chip:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; }
 
 /* Venue map: the plan scrolls inside its card, hotspots are drawn over the basemap. */
@@ -252,38 +254,19 @@
 .ep-spark { display: block; flex: 1; width: 100%; height: 36px; color: var(--ep-accent); }
 .ep-spark path { vector-effect: non-scaling-stroke; }
 .ep-bars { display: grid; gap: 6px; }
-.ep-bar-row { display: grid; grid-template-columns: 96px 1fr 56px; align-items: center; gap: 8px; min-height: 28px; font-size: 13px; line-height: 18px; }
+.ep-bar-row { display: grid; grid-template-columns: 96px 1fr 56px; align-items: center; gap: 8px; min-height: 28px; font-size: 0.8125rem; line-height: 1.125rem; }
 .ep-bar-label { color: var(--ep-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ep-bar-track { height: 8px; border-radius: 4px; background: var(--ep-bg); overflow: hidden; }
-.ep-bar-fill { display: block; height: 100%; border-radius: 4px; background: var(--ep-accent); }
+.ep-bar-fill { display: block; height: 100%; border-radius: 4px; background: var(--ep-accent-fill); }
 .ep-bar-value { color: var(--ep-ink-2); text-align: end; font-variant-numeric: tabular-nums; }
 
-/* 小米健康：连接状态一行；读数按天一行，日期与来源在第一行，数值与出处在下面。 */
-.ep-xm-status { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; font-size: 15px; line-height: 20px; }
-.ep-xm-result { margin: 10px 0 0; color: var(--ep-ink-2); font-size: 13px; line-height: 18px; }
+/* 小米健康：读数按天一行，日期与来源在第一行，数值与出处在下面。 */
+.ep-xm-result { margin: 10px 0 0; color: var(--ep-ink-2); font-size: 0.8125rem; line-height: 1.125rem; }
 .ep-xm-result[data-tone='warn'] { color: var(--ep-rest); }
 .ep-xm-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .ep-fold { margin-top: 12px; }
-.ep-fold > summary { display: flex; align-items: center; min-height: var(--ep-tap); color: var(--ep-accent); font-size: 15px; cursor: pointer; }
+.ep-fold > summary { display: flex; align-items: center; min-height: var(--ep-tap); color: var(--ep-accent); font-size: 0.9375rem; cursor: pointer; }
 .ep-fold > summary:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; border-radius: 8px; }
-
-/* 折叠卡（详细分析、全部肌群）：收起时就是一行卡片标题，点开才是内容。 */
-.ep-details, .ep-recovery-list { margin-top: 0; }
-.ep-details > summary, .ep-recovery-list > summary {
-  color: var(--ep-ink); font-size: 17px; line-height: 22px; font-weight: 600;
-  list-style: none;
-}
-.ep-details > summary::-webkit-details-marker, .ep-recovery-list > summary::-webkit-details-marker { display: none; }
-.ep-details > summary::after, .ep-recovery-list > summary::after {
-  content: '展开'; margin-left: auto; color: var(--ep-accent); font-size: 15px; font-weight: 400;
-}
-.ep-details[open] > summary::after, .ep-recovery-list[open] > summary::after { content: '收起'; }
-.ep-details > summary + * { margin-top: 10px; }
-.ep-details .ep-card-title { margin-top: 18px; }
-
-/* 训练页：今日训练卡片里的「今天的动作」清单（与上面的会话行同属一张卡片）。 */
-.ep-today-preview { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--ep-sep); }
-.ep-today-preview .ep-card-head { margin-bottom: 2px; }
 
 /* 数据页：顶部一行「这些数据从哪来」。 */
 .ep-data-status { padding-top: 6px; padding-bottom: 6px; }
@@ -298,15 +281,15 @@
 
 /* 健康记录：日期切换一行（两个 44px 的箭头夹着日期），饮水数字在左，三个加减按钮在下面。 */
 .ep-health-date { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; }
-.ep-health-date .ep-btn { flex: none; width: var(--ep-tap); padding: 0; font-size: 22px; line-height: 1; }
+.ep-health-date .ep-btn { flex: none; width: var(--ep-tap); padding: 0; font-size: 1.375rem; line-height: 1; }
 .ep-health-day { flex: 1; display: grid; justify-items: center; gap: 2px; }
-.ep-health-day strong { font-size: 17px; line-height: 22px; font-weight: 600; }
-.ep-health-day span { color: var(--ep-ink-2); font-size: 12px; line-height: 16px; }
+.ep-health-day strong { font-size: 1.0625rem; line-height: 1.375rem; font-weight: 600; }
+.ep-health-day span { color: var(--ep-ink-2); font-size: 0.75rem; line-height: 1rem; }
 .ep-health-today { margin: 0 0 8px; text-align: center; }
-.ep-health-water-count { font-size: 28px; line-height: 34px; font-weight: 700; }
-.ep-health-water-count small { margin-left: 4px; color: var(--ep-ink-2); font-size: 13px; font-weight: 400; }
+.ep-health-water-count { font-size: 1.75rem; line-height: 2.125rem; font-weight: 700; }
+.ep-health-water-count small { margin-left: 4px; color: var(--ep-ink-2); font-size: 0.8125rem; font-weight: 400; }
 /* 表单里的一行错误说明（健康记录、导入旧版数据）。 */
-.ep-error { margin: 0 0 10px; color: var(--ep-rest); font-size: 13px; line-height: 18px; }
+.ep-error { margin: 0 0 10px; color: var(--ep-rest); font-size: 0.8125rem; line-height: 1.125rem; }
 
 /* ── 触控热区补齐到 44px（不改任何可见尺寸）──
    上游已经给图标按钮、开关、小按钮、分段选项和标签加了看不见的热区（index.css 的 ::before），
@@ -346,6 +329,7 @@
   .ep-gymmap-hot[data-hit] { fill: var(--ep-accent); fill-opacity: 0.22; }
   .ep-gymmap-hot[data-off] { fill: var(--ep-rest); fill-opacity: 0.14; }
   .ep-gymmap-hot[data-drag] { fill: var(--ep-accent); fill-opacity: 0.3; }
+  .ep-tabbar button.on { background: var(--ep-sep); }
 }
 
 /* ── 训练首页：今日训练 ↔ 每周计划 切换、进度、平铺动作列表、页内记组 ──
@@ -358,7 +342,7 @@
 .ep-switch button {
   min-height: var(--ep-tap); padding: 6px 10px;
   background: transparent; border: 0; border-radius: 10px;
-  color: var(--ep-ink-2); font: inherit; font-size: 15px;
+  color: var(--ep-ink-2); font: inherit; font-size: 0.9375rem;
 }
 .ep-switch button[aria-pressed='true'] {
   background: var(--ep-card); color: var(--ep-ink); font-weight: 600;
@@ -372,10 +356,10 @@
 .ep-today-progress { margin: 0 0 10px; }
 .ep-today-count {
   display: flex; align-items: baseline; gap: 6px; margin: 0 0 6px;
-  color: var(--ep-ink-2); font-size: 13px; line-height: 18px;
+  color: var(--ep-ink-2); font-size: 0.8125rem; line-height: 1.125rem;
 }
 .ep-today-count strong {
-  color: var(--ep-ink); font-size: 22px; line-height: 26px; font-weight: 700;
+  color: var(--ep-ink); font-size: 1.375rem; line-height: 1.625rem; font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 .ep-today-status { margin-left: auto; }
@@ -385,21 +369,25 @@
 .ep-today-list { margin: 0 0 14px; }
 .ep-today-list > li { border-bottom: 1px solid var(--ep-sep); }
 .ep-today-list > li:last-child { border-bottom: 0; }
-.ep-today-row { align-items: flex-start; padding: 8px 2px; border-bottom: 0; }
+/* 已完成的动作沉到底部并变淡（未完成的优先展示）。 */
+.ep-today-list > li[data-complete] { opacity: 0.55; }
+.ep-today-list > li[data-complete] .ep-today-name { color: var(--ep-ink-2); }
+.ep-today-row { align-items: center; padding: 8px 2px; border-bottom: 0; }
 .ep-today-main {
   flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
   min-height: var(--ep-tap); padding: 6px 0;
   background: transparent; border: 0; color: inherit; font: inherit; text-align: start;
 }
 .ep-today-main:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; border-radius: 8px; }
-.ep-today-name { font-size: 15px; line-height: 20px; }
-.ep-today-suggest { color: var(--ep-ink-2); font-size: 13px; line-height: 18px; }
+/* 动作清单的每一行保持一行高：建议与名称过长时截断，完整内容在记组面板里。 */
+.ep-today-name, .ep-today-suggest { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ep-today-name { font-size: 0.9375rem; line-height: 1.25rem; }
+.ep-today-suggest { color: var(--ep-ink-2); font-size: 0.8125rem; line-height: 1.125rem; }
 .ep-today-side { flex: none; display: inline-flex; align-items: center; gap: 6px; }
-.ep-today-sets { color: var(--ep-ink-2); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.ep-today-sets { color: var(--ep-ink-2); font-size: 0.8125rem; line-height: 1.125rem; font-variant-numeric: tabular-nums; }
 .ep-today-done { display: grid; place-items: center; color: var(--ep-ready); }
 .ep-today-done svg { display: block; width: 20px; height: 20px; }
-/* 已完成的动作沉到底部并变淡（未完成的优先展示）。 */
-.ep-today-list > li[data-complete] .ep-today-name { color: var(--ep-ink-2); }
+.ep-today-actions { display: grid; gap: 6px; margin: 6px 0 12px; }
 .ep-icon-btn {
   display: grid; place-items: center; width: var(--ep-tap); height: var(--ep-tap);
   background: transparent; border: 0; border-radius: 12px; color: var(--ep-accent);
@@ -408,25 +396,25 @@
 .ep-icon-btn:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; }
 
 .ep-set-editor { display: grid; gap: 6px; padding: 2px 0 12px; }
-.ep-set-last { margin: 0; color: var(--ep-ink-2); font-size: 12px; line-height: 16px; }
+.ep-set-last { margin: 0; color: var(--ep-ink-2); font-size: 0.75rem; line-height: 1rem; }
 .ep-set-row { display: flex; align-items: center; gap: 6px; min-height: var(--ep-tap); }
-.ep-set-n { flex: none; width: 22px; color: var(--ep-ink-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+.ep-set-n { flex: none; width: 22px; color: var(--ep-ink-2); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
 .ep-set-row[data-done] .ep-set-n { color: var(--ep-ready); }
 .ep-set-sides { flex: 1; min-width: 0; display: grid; gap: 6px; }
 .ep-set-side { display: flex; align-items: center; gap: 6px; min-height: var(--ep-tap); }
-.ep-set-side-k { flex: none; width: 16px; color: var(--ep-ink-2); font-size: 12px; }
+.ep-set-side-k { flex: none; width: 16px; color: var(--ep-ink-2); font-size: 0.75rem; }
 .ep-set-input {
   width: 62px; min-height: var(--ep-tap); padding: 6px 8px; text-align: center;
   background: var(--ep-bg); border: 1px solid var(--ep-sep); border-radius: 10px;
-  color: var(--ep-ink); font: inherit; font-size: 16px; font-variant-numeric: tabular-nums;
+  color: var(--ep-ink); font: inherit; font-size: 1rem; font-variant-numeric: tabular-nums;
 }
 .ep-set-input:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 1px; }
-.ep-set-unit { flex: none; color: var(--ep-ink-2); font-size: 12px; }
+.ep-set-unit { flex: none; color: var(--ep-ink-2); font-size: 0.75rem; }
 .ep-set-check {
   flex: none; display: grid; place-items: center; width: var(--ep-tap); height: var(--ep-tap); margin-left: auto;
   background: transparent; border: 2px solid var(--ep-sep); border-radius: 50%; color: transparent;
 }
-.ep-set-check[aria-pressed='true'] { background: var(--ep-ready); border-color: var(--ep-ready); color: #fff; }
+.ep-set-check[aria-pressed='true'] { background: var(--ep-ready); border-color: var(--ep-ready); color: var(--on-green, #fff); }
 .ep-set-check svg { display: block; width: 20px; height: 20px; }
 .ep-set-check:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; }
 .ep-set-del {
@@ -437,88 +425,35 @@
 .ep-set-del:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; }
 .ep-set-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
 .ep-set-links { display: flex; gap: 4px; }
-.ep-today-actions { margin: 0 0 12px; }
 
 /* 双人训练条固定在窗口顶部（components/EasyDuoBar.jsx）：页面内容整体让出它的高度，训练页顶部的
    「结束」等按钮才不会被盖住。高度由组件实测后写进 --ep-duo-offset。 */
 :root.ep-duo-on #app { padding-top: calc(var(--sat) + var(--conn) + 8px + var(--ep-duo-offset, 0px)); }
 
-/* Lead sections share one quiet accent. The muscle graphic and training numbers carry the page. */
-.ep-recovery,
-.ep-training,
-.ep-data {
-  --ep-ink: #172437;
-  --ep-ink-2: #53647a;
-  --ep-bg: #f2f5f9;
-  --ep-accent: #075bcc;
-  --ep-sep: #dbe4ef;
-  --ep-lead-bg: #e9f2ff;
-  --ep-delta: #1a7f37;
-}
-[data-theme='dark'] :is(.ep-recovery, .ep-training, .ep-data) {
-  --ep-ink: #edf3fc;
-  --ep-ink-2: #a8b9d1;
-  --ep-bg: #111925;
-  --ep-accent: #80b6ff;
-  --ep-sep: #334156;
-  --ep-lead-bg: #1c2c44;
-  --ep-delta: #4cd964;
-}
-:is(.ep-recovery, .ep-training, .ep-data) .ep-page-head { margin-block: 6px 18px; }
-:is(.ep-recovery, .ep-training, .ep-data) .ep-page-title {
-  font-size: 32px;
-  line-height: 1.12;
-  letter-spacing: -.035em;
-}
-:is(.ep-recovery, .ep-training, .ep-data) .ep-page-summary { font-size: 14px; }
-:is(.ep-recovery, .ep-training, .ep-data) .ep-head-actions { max-width: 45%; }
-.ep-training .ep-profile-btn { min-width: 0; padding-inline: 6px; }
-
-.ep-feature, .ep-recovery-advice {
-  background: var(--ep-lead-bg);
-  border-color: var(--ep-sep);
-}
-[data-theme='dark'] :is(.ep-recovery, .ep-training, .ep-data) .ep-btn-primary { color: #11243f; }
-.ep-recovery-advice { border-radius: 12px; padding: 12px 14px; }
-.ep-recovery-advice .ep-card-title { margin-bottom: 4px; font-size: 14px; }
-.ep-recovery-advice .ep-lead { margin-bottom: 0; line-height: 1.55; }
+/* 恢复页的人体图：图例在下面，正背面各一行小字。 */
 .ep-recovery-figure { padding-block: 14px 0; }
 .ep-recovery-orientation {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   text-align: center;
   color: var(--ep-ink-2);
-  font-size: 12px;
+  font-size: 0.75rem;
   padding-block: 6px 0;
 }
-.ep-period { color: var(--ep-ink-2); font-size: 13px; white-space: nowrap; }
+.ep-period { color: var(--ep-ink-2); font-size: 0.8125rem; white-space: nowrap; }
 .ep-data-overview .ep-tile { background: var(--ep-card); }
 .ep-data-overview .ep-tile strong { font-variant-numeric: tabular-nums; }
 .ep-data-overview .ep-btn { margin-top: 8px; }
 .ep-data-overview .ep-row-sub { max-width: 28ch; }
 
-.ep-settings-root .sp-root-title {
-  font-size: 32px;
-  letter-spacing: -.035em;
-  margin-block: 4px 16px;
-}
 /* 关于页：产品名与正式版本号在最上面，构建号在版本详情里。 */
 .ep-about { display: grid; gap: 2px; padding: 6px 2px; }
-.ep-about-name { color: var(--ep-ink); font-size: 22px; line-height: 28px; font-weight: 700; }
-.ep-about-version { color: var(--ep-ink-2); font-size: 15px; line-height: 20px; font-variant-numeric: tabular-nums; }
-.ep-settings-root .sp-search { margin-bottom: 18px; }
-.ep-settings-root .sp-acct {
-  background: var(--acc-soft);
-}
-.ep-settings-root .sect-t {
-  font-size: 13px;
-  font-weight: 650;
-  letter-spacing: 0;
-}
+.ep-about-name { color: var(--ep-ink); font-size: 1.375rem; line-height: 1.75rem; font-weight: 700; }
+.ep-about-version { color: var(--ep-ink-2); font-size: 0.9375rem; line-height: 1.25rem; font-variant-numeric: tabular-nums; }
 
 /* ── 简洁版一级页面（恢复 / 训练 / 数据）：日期在标题上方、一句状态、入口成列表 ── */
-.ep-page-date { margin: 0 0 2px; color: var(--ep-ink-2); font-size: 13px; line-height: 18px; }
-.ep-status { margin: 0 0 12px; color: var(--ep-ink); font-size: 17px; line-height: 24px; font-weight: 600; }
+.ep-page-date { margin: 0 0 2px; color: var(--ep-ink-2); font-size: 0.8125rem; line-height: 1.125rem; }
+.ep-status { margin: 0 0 12px; color: var(--ep-ink); font-size: 1.0625rem; line-height: 1.5rem; font-weight: 600; }
 .ep-chevron { flex: none; display: grid; place-items: center; color: var(--ep-ink-2); }
 .ep-chevron svg { display: block; width: 18px; height: 18px; }
 .ep-entries, .ep-attention { margin: 0 0 12px; }
@@ -533,7 +468,7 @@
   flex: none; display: inline-flex; align-items: center; gap: 4px;
   min-height: var(--ep-tap); margin: -6px 0 0; padding: 0 8px;
   background: transparent; border: 0; border-radius: 12px; color: var(--ep-accent);
-  font: inherit; font-size: 15px;
+  font: inherit; font-size: 0.9375rem;
 }
 .ep-map-btn svg { display: block; width: 20px; height: 20px; }
 .ep-map-btn:active { opacity: 0.6; }
@@ -541,23 +476,29 @@
 .ep-add-link {
   display: inline-flex; align-items: center; gap: 6px; justify-self: start;
   min-height: var(--ep-tap); padding: 0 4px;
-  background: transparent; border: 0; color: var(--ep-accent); font: inherit; font-size: 16px;
+  background: transparent; border: 0; color: var(--ep-accent); font: inherit; font-size: 1rem;
 }
 .ep-add-link svg { display: block; width: 18px; height: 18px; }
 .ep-add-link:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; border-radius: 8px; }
 .ep-today-rest { margin: 6px 0 0; }
-.ep-rest-line { margin: 0 0 4px; color: var(--ep-ink-2); font-size: 17px; line-height: 24px; }
-.ep-today-actions { display: grid; gap: 6px; margin: 6px 0 12px; }
-.ep-today-row { align-items: center; }
-.ep-today-list > li[data-complete] { opacity: 0.55; }
-.ep-panel-title { margin: 0 0 8px; font-size: 17px; line-height: 22px; font-weight: 600; }
+.ep-rest-line { margin: 0 0 4px; color: var(--ep-ink-2); font-size: 1.0625rem; line-height: 1.5rem; }
+.ep-panel-title { margin: 0 0 8px; font-size: 1.0625rem; line-height: 1.375rem; font-weight: 600; }
 
 /* 周计划：七天一行一天，下面是计划清单与两个低频入口；和训练首页同一套平铺列表。 */
 .ep-week-days { margin: 0 0 14px; }
-.ep-plan-loop { margin: 0 0 10px; }
+.ep-plan-loop { margin: 0 0 var(--ep-space-3); }
 .ep-plan-routines { margin: 0 0 12px; }
 .ep-plan-routines .ep-panel-title { margin-top: 14px; }
 .ep-plan-empty { margin: 0 0 4px; }
+/* 点开某一天后，那一天的模板行：图标、名称、动作数各占一列。 */
+.ep-plan-ic { flex: none; display: grid; place-items: center; width: 24px; height: 24px; color: var(--ep-ink); }
+.ep-plan-ic.rest { color: var(--ep-ink-2); }
+.ep-plan-ic svg { display: block; width: 20px; height: 20px; }
+.ep-plan-name {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: var(--ep-body); text-align: start;
+}
+.ep-plan-meta { flex: none; color: var(--ep-ink-2); font-size: var(--ep-aux); font-variant-numeric: tabular-nums; }
 
 /* 数据首页：本周 / 累计两格、近期进步、身体数据三项与三个入口。 */
 .ep-data-avatar {
@@ -568,67 +509,55 @@
 .ep-data-avatar:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; }
 .ep-data-avatar-face {
   width: 34px; height: 34px; border-radius: 50%; overflow: hidden; position: relative;
-  display: grid; place-items: center; font-size: 15px; font-weight: 700;
-  background: linear-gradient(160deg, var(--ep-lead-bg), var(--ep-bg)); color: var(--ep-accent);
+  display: grid; place-items: center; font-size: 0.9375rem; font-weight: 700;
+  background: var(--ep-lead-bg); color: var(--ep-accent);
 }
-.ep-data-avatar-face.on { background: var(--ep-lead-bg); color: var(--ep-accent); }
 .ep-data-avatar-face > img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ep-data-avatar-face svg { display: block; width: 20px; height: 20px; }
 .ep-data-overview { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0 0 12px; }
 .ep-data-overview .ep-tile {
   min-height: 96px; gap: 4px; padding: 14px 16px;
-  background: var(--ep-card); border: 1px solid var(--ep-sep); border-radius: var(--ep-radius);
+  background: var(--ep-card); border: 1px solid var(--ep-sep); border-radius: var(--ep-radius-card);
 }
-.ep-data-overview .ep-tile strong { font-size: 28px; line-height: 34px; font-variant-numeric: tabular-nums; }
+.ep-data-overview .ep-tile strong { font-size: 1.75rem; line-height: 2.125rem; font-variant-numeric: tabular-nums; }
 .ep-data-progress {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   min-height: 40px; border-bottom: 1px solid var(--ep-sep);
 }
 .ep-data-progress:last-child { border-bottom: 0; }
-.ep-data-progress-name { min-width: 0; overflow-wrap: anywhere; font-size: 16px; line-height: 22px; }
+.ep-data-progress-name { min-width: 0; overflow-wrap: anywhere; font-size: 1rem; line-height: 1.375rem; }
 .ep-data-progress-delta { flex: none; color: var(--ep-delta); font-variant-numeric: tabular-nums; }
 .ep-data-section { margin: 0 0 12px; padding: 4px 2px 6px; border-top: 1px solid var(--ep-sep); border-bottom: 1px solid var(--ep-sep); }
 .ep-body-summary-head { display: flex; align-items: center; gap: 8px; }
 .ep-data-heading {
   flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 4px;
   min-height: var(--ep-tap); padding: 0; background: transparent; border: 0;
-  color: inherit; font: inherit; font-size: 20px; line-height: 26px; font-weight: 700; text-align: start;
+  color: inherit; font: inherit; font-size: 1.25rem; line-height: 1.625rem; font-weight: 700; text-align: start;
 }
 .ep-data-heading:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; border-radius: 8px; }
 .ep-data-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 2px 0 6px; }
 .ep-data-metric { display: grid; gap: 2px; min-width: 0; }
-.ep-data-metric strong { font-size: 20px; line-height: 26px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ep-data-metric strong { font-size: 1.25rem; line-height: 1.625rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .ep-data-metric-empty { color: var(--ep-ink-2); }
 
 /* 数据首页：睡眠与恢复的少量读数卡、体重折线。 */
 .ep-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
 .ep-metric { display: grid; gap: 2px; padding: 12px; background: var(--ep-bg); border-radius: 12px; }
-.ep-metric-label { color: var(--ep-ink-2); font-size: 13px; line-height: 18px; }
-.ep-metric-value { font-size: 24px; line-height: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.ep-metric-value small { margin-left: 4px; color: var(--ep-ink-2); font-size: 13px; font-weight: 400; }
-.ep-metric-sub { color: var(--ep-ink-2); font-size: 12px; line-height: 16px; }
+.ep-metric-label { color: var(--ep-ink-2); font-size: 0.8125rem; line-height: 1.125rem; }
+.ep-metric-value { font-size: 1.5rem; line-height: 1.875rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ep-metric-value small { margin-left: 4px; color: var(--ep-ink-2); font-size: 0.8125rem; font-weight: 400; }
+.ep-metric-sub { color: var(--ep-ink-2); font-size: 0.75rem; line-height: 1rem; }
 .ep-weight-chart { display: block; width: 100%; height: auto; margin-top: 8px; color: var(--ep-accent); }
 .ep-chart-grid { stroke: var(--ep-sep); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .ep-chart-line { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .ep-chart-dot { fill: currentColor; }
-.ep-chart-label { fill: var(--ep-ink-2); font-size: 11px; }
+.ep-chart-label { fill: var(--ep-ink-2); font-size: 0.75rem; }
 .ep-updated { margin: 0 0 12px; }
 
-/* 设置首页：标题居中、右上角关闭。 */
-.ep-settings-head { position: relative; display: flex; align-items: center; justify-content: center; margin: 4px 0 16px; }
-.ep-settings-head .sp-root-title { margin: 0; font-size: 24px; line-height: 30px; }
-.ep-settings-close {
-  position: absolute; right: -6px; top: 50%; transform: translateY(-50%);
-  display: grid; place-items: center; width: var(--ep-tap); height: var(--ep-tap);
-  background: transparent; border: 0; border-radius: 12px; color: var(--ep-ink-2);
-}
-.ep-settings-close svg { display: block; width: 22px; height: 22px; }
-.ep-settings-close:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; }
-
 /* 账户页的健身搭子：默认收起，首屏只留账户、登录状态与同步状态。 */
-.ep-account-partners > summary { color: var(--ep-ink); font-size: 17px; line-height: 22px; font-weight: 600; list-style: none; }
+.ep-account-partners > summary { color: var(--ep-ink); font-size: 1.0625rem; line-height: 1.375rem; font-weight: 600; list-style: none; }
 .ep-account-partners > summary::-webkit-details-marker { display: none; }
-.ep-account-partners > summary::after { content: '展开'; margin-left: auto; color: var(--ep-accent); font-size: 15px; font-weight: 400; }
+.ep-account-partners > summary::after { content: '展开'; margin-left: auto; color: var(--ep-accent); font-size: 0.9375rem; font-weight: 400; }
 .ep-account-partners[open] > summary::after { content: '收起'; }
 .ep-account-partners > summary + * { margin-top: 10px; }
 
@@ -636,23 +565,14 @@
 .ep-gymmap-venues { margin: 0 0 12px; }
 .ep-gymmap-hits { margin-top: 8px; }
 
-/* 底部三个入口：选中的那一个有一块浅色底，其余只有图标和文字。 */
-.ep-tabbar button { margin: 3px 6px; border-radius: 12px; }
-.ep-tabbar button.on { background: color-mix(in srgb, var(--ep-accent) 10%, transparent); }
-@supports not (color: color-mix(in srgb, red 50%, blue)) {
-  .ep-tabbar button.on { background: var(--ep-sep); }
-}
-
 /* 二级页面与设置没有底部导航：页面底部不再为它留一截空白。 */
 body.ep-no-tabs .ep-page { padding-bottom: calc(var(--ep-tap) + 24px); }
-
-/* 动作清单的每一行保持一行高：建议与名称过长时截断，完整内容在记组面板里。 */
-.ep-today-name, .ep-today-suggest { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ── 全局规范（2026-12-13 产品减法指令 §19）：字号、间距、圆角、列表行高都走这里的变量 ──
    一级页面标题 32px；二级页面导航标题 17px；分组标题 18px；正文与主要列表标题 15px；
    辅助信息 12–13px。页面左右边距 16px；基础间距 4 / 8 / 12 / 16 / 20 / 24 / 32px；
-   卡片圆角 16px；普通列表行高 48px（触控下限 44px）。 */
+   卡片圆角 16px；普通列表行高 48px（触控下限 44px）。
+   字号取的是底座自己的字号变量（index.css），所以它们跟着「文字大小」一起缩放。 */
 :root {
   --ep-space-1: 4px;
   --ep-space-2: 8px;
@@ -661,88 +581,50 @@ body.ep-no-tabs .ep-page { padding-bottom: calc(var(--ep-tap) + 24px); }
   --ep-space-5: 20px;
   --ep-space-6: 24px;
   --ep-space-7: 32px;
-  --ep-title-1: 32px;
-  --ep-title-2: 17px;
-  --ep-group-title: 18px;
-  --ep-body: 15px;
-  --ep-aux: 13px;
+  --ep-title-1: 2rem;
+  --ep-title-2: var(--fs-body);
+  --ep-group-title: 1.125rem;
+  --ep-body: var(--fs-subhead);
+  --ep-aux: var(--fs-footnote);
   --ep-row-h: 48px;
-  --ep-radius-card: 16px;
-  --ep-radius-ctl: 12px;
+  --ep-radius-card: var(--r-lg);
+  --ep-radius-ctl: var(--r);
 }
-.ep-card { border-radius: var(--ep-radius-card); }
-.ep-card-title { font-size: var(--ep-group-title); line-height: 24px; }
-.ep-row { min-height: var(--ep-row-h); }
-.ep-row-label { font-size: var(--ep-body); }
-.ep-row-value, .ep-row-sub { font-size: var(--ep-aux); }
 
 /* 二级页面：返回键在左、17px 标题居中、操作在右；标题下面的说明另起一行居中。 */
 .ep-subhead {
   display: grid; grid-template-columns: minmax(72px, 1fr) auto minmax(72px, 1fr); align-items: center;
   gap: var(--ep-space-2); min-height: var(--ep-tap); margin: 0 0 var(--ep-space-3);
 }
-.ep-subhead .ep-back { justify-self: start; font-size: 16px; }
-.ep-subhead-title { margin: 0; font-size: var(--ep-title-2); line-height: 22px; font-weight: 600; text-align: center; }
+.ep-subhead .ep-back { justify-self: start; font-size: 1rem; }
+.ep-subhead-title { margin: 0; font-size: var(--ep-title-2); line-height: 1.375rem; font-weight: 600; text-align: center; }
 .ep-subhead-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--ep-space-1); }
-.ep-subhead-summary { grid-column: 1 / -1; margin: 0; color: var(--ep-ink-2); font-size: var(--ep-aux); line-height: 18px; text-align: center; }
+.ep-subhead-summary { grid-column: 1 / -1; margin: 0; color: var(--ep-ink-2); font-size: var(--ep-aux); line-height: 1.125rem; text-align: center; }
+/* 计划编辑页的标题就是那个计划的名字，直接在这里改。 */
+.ep-subhead-title input {
+  width: 100%; min-width: 0; min-height: var(--ep-tap); padding: 0 4px; text-align: center;
+  background: transparent; border: 0; border-radius: 8px; color: inherit; font: inherit; font-weight: 600;
+}
+.ep-subhead-title input:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 0; }
+/* 名字要占满返回键与右侧操作之间的空位，而不是被挤在中间一列里。 */
+.routine-edit .ep-subhead { grid-template-columns: auto minmax(0, 1fr) auto; }
 
 /* 二级页面里的一级列表（历史、模板、动作）：整组一张卡，行与行之间只有细线。 */
 .ep-list-card { padding: 0 var(--ep-space-4); }
 .ep-list-card .ep-row { padding: var(--ep-space-2) 0; }
+.ep-list-card > .ep-row { border-bottom: 0; }
 .ep-day-head {
   margin: var(--ep-space-4) 0 var(--ep-space-1); color: var(--ep-ink-2);
-  font-size: var(--ep-aux); line-height: 18px; font-weight: 600;
+  font-size: var(--ep-aux); line-height: 1.125rem; font-weight: 600;
 }
 .ep-day-head:first-child { margin-top: 0; }
-
-/* ── 周计划：训练方式小控件、七天列表、轮换顺序 ──
-   星期、状态图标、训练名称、右侧信息各占固定的一列，所以七行永远对齐。 */
-.ep-plan-bar { display: flex; align-items: center; gap: var(--ep-space-2); margin: 0 0 var(--ep-space-3); }
-.ep-plan-bar-label { color: var(--ep-ink-2); font-size: var(--ep-aux); }
-.ep-plan-more { margin-left: auto; }
-.ep-seg { display: inline-flex; padding: 2px; background: var(--ep-sep); border-radius: 10px; }
-.ep-seg button {
-  min-height: var(--ep-tap); padding: 4px 14px;
-  background: transparent; border: 0; border-radius: 8px;
-  color: var(--ep-ink-2); font: inherit; font-size: 14px;
-}
-.ep-seg button[aria-pressed='true'] { background: var(--ep-card); color: var(--ep-ink); font-weight: 600; }
-.ep-seg button:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; }
-.ep-plan-week, .ep-plan-seq { margin: 0 0 var(--ep-space-3); }
-.ep-plan-day { gap: var(--ep-space-2); }
-.ep-plan-dow { flex: none; width: 40px; color: var(--ep-ink-2); font-size: var(--ep-aux); }
-.ep-plan-day[data-today] .ep-plan-dow { color: var(--ep-accent); font-weight: 600; }
-.ep-plan-ic { flex: none; display: grid; place-items: center; width: 24px; height: 24px; color: var(--ep-ink); }
-.ep-plan-ic.rest { color: var(--ep-ink-2); }
-.ep-plan-ic svg { display: block; width: 20px; height: 20px; }
-.ep-plan-name {
-  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-size: var(--ep-body); text-align: start;
-}
-.ep-plan-meta { flex: none; color: var(--ep-ink-2); font-size: var(--ep-aux); font-variant-numeric: tabular-nums; }
-.ep-plan-loop { margin: 0 0 var(--ep-space-3); }
-.ep-plan-sec-h { display: flex; align-items: center; justify-content: space-between; gap: var(--ep-space-2); margin: 0 0 var(--ep-space-1); }
-.ep-plan-sec-h .ep-card-title { margin: 0; }
-.ep-plan-seq > li {
-  display: flex; align-items: center; gap: var(--ep-space-2);
-  min-height: var(--ep-row-h); padding: var(--ep-space-1) 0;
-  border-bottom: 1px solid var(--ep-sep);
-}
-.ep-plan-seq > li:last-child { border-bottom: 0; }
-.ep-plan-order {
-  flex: none; display: grid; place-items: center; width: 24px;
-  color: var(--ep-ink-2); font-size: var(--ep-aux); font-variant-numeric: tabular-nums;
-}
-.ep-plan-order[data-state='next'] { color: var(--ep-accent); font-weight: 600; }
-.ep-plan-order[data-state='done'] { color: var(--ep-ready); }
-.ep-plan-order svg { display: block; width: 16px; height: 16px; }
 
 /* ── 添加动作弹窗：标题 + 新建入口、搜索 + 筛选、常用与部位、紧凑列表 ── */
 .ep-picker { display: grid; gap: var(--ep-space-3); }
 .ep-picker-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ep-space-2); }
-.ep-picker-title { margin: 0; font-size: var(--ep-group-title); line-height: 24px; font-weight: 600; }
+.ep-picker-title { margin: 0; font-size: var(--ep-group-title); line-height: 1.5rem; font-weight: 600; }
 .ep-picker-search { display: grid; grid-template-columns: 1fr auto; gap: var(--ep-space-2); align-items: center; }
-.ep-picker-filter { width: auto; padding: 0 14px; font-size: 15px; }
+.ep-picker-filter { width: auto; padding: 0 14px; font-size: 0.9375rem; }
 .ep-picker-filter svg { display: block; width: 18px; height: 18px; margin-inline-end: 6px; }
 .ep-picker-chips { margin-top: 0; }
 .ep-picker-list > li { border-bottom: 1px solid var(--ep-sep); }
@@ -754,14 +636,14 @@ body.ep-no-tabs .ep-page { padding-bottom: calc(var(--ep-tap) + 24px); }
   background: transparent; border: 0; color: inherit; font: inherit; text-align: start;
 }
 .ep-ex-main:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; border-radius: 8px; }
-.ep-ex-name { font-size: var(--ep-body); line-height: 20px; }
-.ep-ex-sub { color: var(--ep-ink-2); font-size: var(--ep-aux); line-height: 18px; }
+.ep-ex-name { font-size: var(--ep-body); line-height: 1.25rem; }
+.ep-ex-sub { color: var(--ep-ink-2); font-size: var(--ep-aux); line-height: 1.125rem; }
 .ep-picker-filters { display: grid; gap: var(--ep-space-2); }
 .ep-picker-fhead { margin: var(--ep-space-3) 0 0; color: var(--ep-ink-2); font-size: var(--ep-aux); font-weight: 600; }
 
 /* ── 自定义动作：顶部取消 / 标题 / 保存；默认只显示三项必填，其余收在「更多设置」里 ── */
 .ep-form-head { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--ep-space-2); margin: 0 0 var(--ep-space-3); }
-.ep-form-title { margin: 0; font-size: var(--ep-group-title); line-height: 24px; font-weight: 600; text-align: center; }
+.ep-form-title { margin: 0; font-size: var(--ep-group-title); line-height: 1.5rem; font-weight: 600; text-align: center; }
 .ep-form-save { font-weight: 600; }
 .ep-form-field { display: grid; gap: var(--ep-space-2); margin: 0 0 var(--ep-space-3); }
 .ep-form-label { color: var(--ep-ink); font-size: var(--ep-aux); font-weight: 600; }
@@ -769,7 +651,7 @@ body.ep-no-tabs .ep-page { padding-bottom: calc(var(--ep-tap) + 24px); }
 .ep-form-more { margin: 0 0 var(--ep-space-3); }
 .ep-form-more > summary {
   display: flex; align-items: center; gap: var(--ep-space-2);
-  min-height: var(--ep-tap); color: var(--ep-accent); font-size: 15px; cursor: pointer; list-style: none;
+  min-height: var(--ep-tap); color: var(--ep-accent); font-size: 0.9375rem; cursor: pointer; list-style: none;
 }
 .ep-form-more > summary::-webkit-details-marker { display: none; }
 .ep-form-more > summary:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; border-radius: 8px; }
@@ -790,7 +672,7 @@ body.ep-no-tabs .ep-page { padding-bottom: calc(var(--ep-tap) + 24px); }
   display: grid; justify-items: center; align-content: center; gap: 6px;
   min-height: 72px; padding: 10px 6px;
   background: var(--ep-card); border: 1px solid var(--ep-sep); border-radius: 14px;
-  color: var(--ep-ink); font: inherit; font-size: 14px; line-height: 18px;
+  color: var(--ep-ink); font: inherit; font-size: 0.875rem; line-height: 1.125rem;
 }
 .ep-picker-entry svg { display: block; width: 22px; height: 22px; color: var(--ep-accent); }
 .ep-picker-entry:focus-visible { outline: 2px solid var(--ep-accent); outline-offset: 2px; }
@@ -808,7 +690,7 @@ body.ep-no-tabs .ep-page { padding-bottom: calc(var(--ep-tap) + 24px); }
 }
 .ep-ex-fig svg { display: block; width: 34px; height: 34px; }
 .ep-ex-fig-sil { fill: var(--ep-sep); }
-.ep-ex-fig-on { fill: var(--ep-accent); }
+.ep-ex-fig-on { fill: var(--ep-accent-fill); }
 .ep-ex-row[data-added] .ep-icon-btn { color: var(--ep-ready); }
 
 /* ── 周计划：点开某一天 ── */
@@ -819,13 +701,11 @@ body.ep-no-tabs .ep-page { padding-bottom: calc(var(--ep-tap) + 24px); }
 .ep-day-own .ep-note { margin: 0; }
 .ep-day-on { flex: none; display: grid; place-items: center; color: var(--ep-accent); }
 .ep-day-on svg { display: block; width: 18px; height: 18px; }
-.ep-plan-day[data-own] .ep-plan-meta { color: var(--ep-accent); }
 /* 训练分析里的概览卡片：整张卡片是普通卡片，只有里面的格子分两列（数据首页的 .ep-data-overview 是
    格子容器本身，两处不能共用同一个类名）。长数字（11 小时 25 分）用小一号字，不折成竖排。 */
 .ep-analysis-overview .ep-tile { min-height: 88px; gap: 4px; padding: 12px 14px; background: var(--ep-bg); border-radius: 12px; }
-.ep-analysis-overview .ep-tile strong { font-size: 24px; line-height: 30px; font-variant-numeric: tabular-nums; }
-.ep-analysis-overview .ep-tile-long strong { font-size: 18px; line-height: 24px; }
-.ep-tile-long strong { font-size: 18px; line-height: 24px; }
+.ep-analysis-overview .ep-tile strong { font-size: 1.5rem; line-height: 1.875rem; font-variant-numeric: tabular-nums; }
+.ep-analysis-overview .ep-tile-long strong { font-size: 1.125rem; line-height: 1.5rem; }
 /* 器械地图的竖版示意图（旧版手机上的那张图）：器械是圆角卡片，名字写在卡片上，选中的蓝色描边。
    颜色沿用旧版 map.css 的取值；深色下换成旧版的深色取值。 */
 .ep-gmap-card { padding: 8px; }
@@ -871,22 +751,22 @@ body.ep-no-tabs .ep-page { padding-bottom: calc(var(--ep-tap) + 24px); }
   background: var(--ep-card); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
 .ep-gmap-sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.ep-gmap-sheet-head h2 { margin: 0; font-size: 22px; line-height: 28px; font-weight: 700; }
+.ep-gmap-sheet-head h2 { margin: 0; font-size: 1.375rem; line-height: 1.75rem; font-weight: 700; }
 .ep-gmap-close {
-  flex: none; width: var(--ep-tap); height: var(--ep-tap); margin: -8px -8px 0 0; border: 0; background: none;
-  color: var(--ep-ink-2); font-size: 22px; line-height: 1; cursor: pointer;
+  flex: none; width: var(--ep-tap); height: var(--ep-tap); margin: -8px 0 0; border: 0; background: none;
+  color: var(--ep-ink-2); font-size: 1.375rem; line-height: 1; cursor: pointer;
 }
 .ep-gmap-guide {
   display: flex; align-items: center; gap: 6px; min-height: var(--ep-tap); padding: 0; border: 0; background: none;
-  color: var(--ep-accent); font-size: 16px; font-weight: 600; cursor: pointer;
+  color: var(--ep-accent); font-size: 1rem; font-weight: 600; cursor: pointer;
 }
 .ep-gmap-record {
   display: block; width: 100%; min-height: 52px; margin-top: 10px; border: 0; border-radius: 14px;
-  background: var(--ep-accent); color: #fff; font-size: 17px; font-weight: 600; cursor: pointer;
+  background: var(--ep-accent-fill); color: var(--ep-on-accent); font-size: 1.0625rem; font-weight: 600; cursor: pointer;
 }
 .ep-gmap-more {
   display: block; margin: 10px auto 0; min-height: var(--ep-tap); border: 0; background: none;
-  color: var(--ep-ink-2); font-size: 13px; cursor: pointer;
+  color: var(--ep-ink-2); font-size: 0.8125rem; cursor: pointer;
 }
 
 /* 搜索在地图下面：搜索框加一个筛选按钮。 */
@@ -896,10 +776,38 @@ body.ep-no-tabs .ep-page { padding-bottom: calc(var(--ep-tap) + 24px); }
 }
 .ep-gmap-search-input {
   flex: 1; min-width: 0; min-height: var(--ep-tap); border: 0; background: none;
-  color: var(--ep-ink); font-size: 16px; outline: none;
+  color: var(--ep-ink); font-size: 1rem; outline: none;
 }
 .ep-gmap-filter {
   flex: none; width: var(--ep-tap); height: var(--ep-tap); border: 0; border-radius: 10px; background: none;
   color: var(--ep-ink-2); cursor: pointer; display: grid; place-items: center;
 }
-.ep-gmap-filters { display: grid; gap: 8px; margin-top: 8px; }
+
+/* ── 上游的分组列表放进 Easy 页面（设置的二级页）──
+   同一个页面骨架里，分组卡片、行、图标块和 Easy 自己的卡片、行是同一套尺寸与颜色：
+   圆角 16px + 一条细边；行高 48px；标题 15px、说明 13px；图标块只有一种颜色（强调色），不再五颜六色。 */
+.ep-page .sect { margin-bottom: var(--ep-space-4); }
+.ep-page .sect-t { padding: 0 2px 6px; font-size: var(--ep-aux); font-weight: 600; letter-spacing: 0; }
+.ep-page .sect-f { padding: 6px 2px 0; font-size: var(--ep-aux); }
+.ep-page .sect-b { border: 1px solid var(--ep-sep); border-radius: var(--ep-radius-card); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04); }
+.ep-page .lrow { min-height: var(--ep-row-h); padding: var(--ep-space-2) var(--ep-space-4); }
+.ep-page .lrow + .lrow::before { inset-inline-start: var(--ep-space-4); height: 1px; background: var(--ep-sep); }
+.ep-page .lrow:has(.lrow-i) + .lrow:has(.lrow-i)::before { inset-inline-start: calc(var(--ep-space-4) + 40px); }
+.ep-page .lrow-i { width: 28px; height: 28px; border-radius: 8px; background: var(--ep-lead-bg); color: var(--ep-accent); }
+.ep-page .lrow-t { font-size: var(--ep-body); letter-spacing: 0; line-height: 1.25rem; }
+.ep-page .lrow-s { font-size: var(--ep-aux); line-height: 1.125rem; }
+.ep-page .lrow-v { font-size: var(--ep-aux); color: var(--ep-ink-2); }
+.ep-page .lrow-c { color: var(--ep-ink-2); }
+.ep-page .lrow.danger, .ep-page .lrow.danger .lrow-t { color: var(--ep-rest); }
+/* 页面里的卡片和按钮与 Easy 自己的同一种：卡片是圆角 16px + 一条细边；次要按钮是白底、细边、
+   强调色字，主操作是强调色实底。按钮的尺寸（.btn / .sm / .xs）沿用上游自己的——上游已经给它们
+   补过 44px 的热区，这里不动。 */
+.ep-page .card { border: 1px solid var(--ep-sep); border-radius: var(--ep-radius-card); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04); }
+.ep-page .btn { background: var(--ep-card); border: 1px solid var(--ep-sep); color: var(--ep-accent); }
+.ep-page .btn.primary { background: var(--ep-accent-fill); border-color: var(--ep-accent-fill); color: var(--ep-on-accent); }
+.ep-page .btn.tinted { background: var(--ep-lead-bg); border-color: transparent; color: var(--ep-accent); }
+.ep-page .btn.danger { background: color-mix(in srgb, var(--ep-rest) 15%, transparent); border-color: transparent; color: var(--ep-rest); }
+.ep-page .btn.ghost, .ep-page .btn.plain { background: none; border-color: transparent; }
+@supports not (color: color-mix(in srgb, red 50%, blue)) {
+  .ep-page .btn.danger { background: var(--ep-sep); }
+}

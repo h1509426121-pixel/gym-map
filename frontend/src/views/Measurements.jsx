@@ -17,6 +17,7 @@ import { t } from '../lib/i18n.js'
 import { nameIn } from '../lib/a11y-name.js'
 import LineChart from '../components/LineChart.jsx'
 import Icon from '../components/Icon.jsx'
+import EasySubHead from '../components/EasySubHead.jsx'
 import HealthBodyCard from '../components/HealthBodyCard.jsx'
 import { Button, NumberField, Section, Segmented, SelectRow, Switch, TextField } from '../components/ui.jsx'
 import { weightTrend } from '../lib/weigh-ins.js'
@@ -311,19 +312,9 @@ export default function Measurements() {
     onConfirm: () => { update(state => { state.measurements = state.measurements.filter(e => e.d !== entry.d) }); toast(t('Measurements deleted')) },
   })
 
-  return <div className="narrow">
-    <header className="ep-page-head">
-      <button type="button" className="ep-back" data-back="/data" onClick={() => nav('/data')}>‹ 数据</button>
-      <div className="ep-page-head-row">
-        <div>
-          <h1 className="ep-page-title">{t('Body measurements')}</h1>
-          <p className="ep-page-summary">{t('Circumference & composition')}</p>
-        </div>
-        <div className="ep-head-actions">
-          <button className="iconbtn" onClick={manageMeasurementsSheet} aria-label={t('Choose measurements')}><Icon name="gear" /></button>
-        </div>
-      </div>
-    </header>
+  return <div className="ep-page ep-measurements">
+    <EasySubHead title={t('Body measurements')} backLabel="数据" backTo="/data" summary={t('Circumference & composition')}
+      actions={<button type="button" className="ep-icon-btn" onClick={manageMeasurementsSheet} aria-label={t('Choose measurements')}><Icon name="gear" /></button>} />
 
     <div className="card">
       <div className="row between" style={{ marginBottom: 10 }}>

@@ -22,6 +22,7 @@ import WeightRate from '../components/WeightRate.jsx'
 import Heatmap from '../components/Heatmap.jsx'
 import { SeasonDeco } from '../components/Seasonal.jsx'
 import Icon from '../components/Icon.jsx'
+import EasySubHead from '../components/EasySubHead.jsx'
 import { StreakCard } from '../components/Streak.jsx'
 import { ChallengesStatsCard } from '../components/Challenges.jsx'
 import { wrappedYears } from '../lib/wrapped.js'
@@ -934,22 +935,14 @@ export default function Stats() {
     <div className="sect-b stats-links" data-stats-links>{linkRows}</div>
   </div>
 
-  return <>
+  return <div className="ep-page ep-stats">
     <SeasonDeco spot="stats-hdr" />
-    <header className="ep-page-head">
-      {/* In Easy Pro this is a second-level page under 数据, so it gets the same back line. */}
-      <button type="button" className="ep-back" data-back="/data" onClick={() => nav('/data')}>‹ 数据</button>
-      <div className="ep-page-head-row">
-        <div>
-          <h1 className="ep-page-title">{t('Stats')}</h1>
-          <p className="ep-page-summary">{t('Progress & history')}</p>
-        </div>
-        <div className="ep-head-actions">
-          <button className="iconbtn" onClick={reportSheet} aria-label={t('Performance report')} title={t('Performance report')}><Icon name="note" /></button>
-          <button className="iconbtn" data-tour="stats-history" onClick={() => nav('/history')} aria-label={t('History')}><Icon name="history" /></button>
-        </div>
-      </div>
-    </header>
+    {/* In Easy Pro this is a second-level page under 数据, so it gets the shared second-level head. */}
+    <EasySubHead title={t('Stats')} backLabel="数据" backTo="/data" summary={t('Progress & history')}
+      actions={<>
+        <button type="button" className="ep-icon-btn" onClick={reportSheet} aria-label={t('Performance report')} title={t('Performance report')}><Icon name="note" /></button>
+        <button type="button" className="ep-icon-btn" data-tour="stats-history" onClick={() => nav('/history')} aria-label={t('History')}><Icon name="history" /></button>
+      </>} />
 
     {/* The page in four parts (redesign 1.4.5, P5), each with its own heading, and a sticky index
         that jumps to them and follows the scroll. It is still one page: every card is where a
@@ -1112,5 +1105,5 @@ export default function Stats() {
     ]} />
     </section>}
     <CustomizeLink page="stats" />
-  </>
+  </div>
 }
