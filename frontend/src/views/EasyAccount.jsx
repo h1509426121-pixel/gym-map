@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { getEasyAccount } from '../lib/easy-account-singleton.js'
+import { accountHistoryState } from '../lib/easy-account-history.js'
 import { loginMessage } from '../lib/easy-account-auth.js'
 import { syncStatusText } from '../lib/easy-account-sync.js'
 import { useDuo } from '../store/useDuo.js'
@@ -126,6 +127,9 @@ export default function EasyAccount() {
   }
 
   const acc = st.account
+  // 云端历史的读取状态（读取中 / 失败 / 确实为空 / 已读到）：刚登录时那次读取的结果也在这里，
+  // 所以登录后第一次打开这一页就能看到「上次没读到」并重新读取，而不是只看到一个空账户。
+  const hist = accountHistoryState({ ...st, reading: st.reading || busy === 'import' })
   return (
     <div className="ep-page ep-account">
       <header className="ep-page-head">
@@ -177,12 +181,14 @@ export default function EasyAccount() {
             </ul>
             <div className="ep-row-actions">
               <button type="button" className="ep-btn" onClick={() => run('import', async () => { setMsg({ tone: 'ok', text: importText(await account.importHistory()) }) })} disabled={!!busy}>
-                {busy === 'import' ? '读取中…' : '重新读取账户历史'}
+                {busy === 'import' ? '读取中…' : st.lastImport ? '重新读取账户历史' : '读取账户历史'}
               </button>
               <button type="button" className="ep-btn" onClick={() => run('logout', async () => { await duo.end().catch(() => {}); await account.logout(); setSaveBlocked(false); setMsg({ tone: 'ok', text: '已退出登录，回到本机模式。' }) })} disabled={!!busy}>
                 退出登录
               </button>
             </div>
+            {/* 刚在这一页按过按钮时，上面那句结果已经写了详情；这里只在没有那句时补上「上次读到什么」。 */}
+            {!msg && hist && <p className={hist.tone === 'warn' ? 'ep-error' : 'ep-note'} role="status">{hist.text}</p>}
             <p className="ep-note">退出后，这个账户在这台设备上的副本会留着，下次登录同一账户直接接着用。</p>
             {saveBlocked && (
               <div className="ep-row-actions">

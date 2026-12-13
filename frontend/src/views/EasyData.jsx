@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { recentWorkouts, trainingOverview } from '../lib/easy-summary.js'
@@ -8,6 +8,7 @@ import { xiaomiSummary } from '../lib/easy-xiaomi.js'
 import { healthLine } from '../lib/easy-health.js'
 import { recoverableOf } from '../lib/easy-recover.js'
 import { getEasyAccount } from '../lib/easy-account-singleton.js'
+import { accountHistoryState } from '../lib/easy-account-history.js'
 import { syncStatusText } from '../lib/easy-account-sync.js'
 import EasySettingsLink from '../components/EasySettingsLink.jsx'
 import EasyWeeklyReport from '../components/EasyWeeklyReport.jsx'
@@ -60,6 +61,16 @@ export default function EasyData() {
   const S = useStore(s => s.S)
   const update = useStore(s => s.update)
   const account = getEasyAccount().status()
+  // 账户云端历史读取失败时这里也要变（没有新的训练记录写进 store），所以自己留一个刷新计数。
+  const [, setTick] = useState(0)
+  const [rereading, setRereading] = useState(false)
+  const reread = async () => {
+    setRereading(true)
+    try { await getEasyAccount().importHistory() } catch { /* 失败原因留在 lastImport 里，下面会写出来 */ }
+    setRereading(false)
+    setTick(n => n + 1)
+  }
+  const hist = accountHistoryState({ ...account, reading: account.reading || rereading })
   const today = todayISO()
   const overview = useMemo(() => trainingOverview(S, today), [S, today])
   const workouts = useMemo(() => recentWorkouts(S, 8), [S])
@@ -405,7 +416,11 @@ export default function EasyData() {
             ))}
           </ul>
         ) : (
-          <p className="ep-note">保存的第一条训练会出现在这里。</p>
+          <p className="ep-note">{hist?.kind === 'reading' ? '正在读取这个账户的云端历史…'
+            : hist?.kind === 'failed' ? '没有读到这个账户的云端历史，所以这里还没有记录。到下面「我的数据」重新读取。'
+            : hist?.kind === 'never' ? '还没有读取这个账户的云端历史，所以这里可能不完整。到下面「我的数据」读取。'
+            : hist?.kind === 'empty' ? '这个账户在云端还没有记录。保存的第一条训练会出现在这里；也可以在下面导入旧版备份。'
+            : '保存的第一条训练会出现在这里。'}</p>
         )}
         <ul className="ep-list-reset">
           <li>
@@ -431,12 +446,19 @@ export default function EasyData() {
               <span className="ep-row-label ep-stack">
                 <span>
                   账户与云同步
-                  {syncLine.tone ? <span className="ep-badge" data-tone={syncLine.tone}>{syncLine.tone === 'done' ? '已同步' : '需注意'}</span> : null}
+                  {syncLine.tone ? <span className="ep-badge" data-tone={syncLine.tone}>{syncLine.tone === 'done' ? '已同步' : '需注意'}</span>
+                    : hist?.tone === 'warn' ? <span className="ep-badge" data-tone="warn">需注意</span> : null}
                 </span>
                 <span className="ep-row-sub">{syncLine.text}</span>
+                {hist ? <span className="ep-row-sub">{hist.text}</span> : null}
               </span>
               <span className="ep-row-value">{account.signedIn ? '管理' : '登录 / 注册'}</span>
             </button>
+            {hist?.next === 'reread' && (
+              <div className="ep-row-actions">
+                <button type="button" className="ep-btn" onClick={reread} disabled={rereading}>{rereading ? '读取中…' : '重新读取账户历史'}</button>
+              </div>
+            )}
           </li>
           <li>
             <button type="button" className="ep-row" onClick={() => nav('/recover')}>

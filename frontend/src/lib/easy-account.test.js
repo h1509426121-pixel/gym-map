@@ -87,6 +87,36 @@ describe('统一账户的门面', () => {
     expect(JSON.parse(storage.getItem('easy_account_local_state_v1')).workouts.map(w => w.id)).toEqual(['local-1'])
   })
 
+  it('读取账户历史失败会留痕：lastImport 记下失败，页面据此区分「读取失败」和「确实为空」', async () => {
+    const base = fakeClient({ rows: [profileRow('p1', 1)] })
+    const failing = { ...base, async rpc(name, params) { if (name === 'easy_v2_pull') throw Object.assign(new Error('boom'), { code: 'HTTP_500', status: 500 }); return base.rpc(name, params) } }
+    const { account } = make({ client: failing })
+    const r = await account.login('13800138000', 'secret123')
+    expect(r.imported.ok).toBe(false)
+    const st = account.status()
+    expect(st.signedIn).toBe(true)
+    expect(st.reading).toBe(false)
+    expect(st.lastImport).toMatchObject({ ok: false, reason: 'import-failed' })
+    expect(st.historyRead).toBe(false)
+    // 重新读取时同样留痕；读成功之后换成读到的结果，并且这台设备记下「读过」。
+    failing.rpc = base.rpc
+    await account.importHistory()
+    expect(account.status().lastImport.ok).toBe(true)
+    expect(account.status().historyRead).toBe(true)
+  })
+
+  it('读取进行中 status().reading 为真，结束后为假', async () => {
+    let acct = null
+    let seen = null
+    const base = fakeClient({ rows: [profileRow('p1', 1)] })
+    const probe = { ...base, async rpc(name, params) { if (name === 'easy_v2_pull') seen = acct.status().reading; return base.rpc(name, params) } }
+    const made = make({ client: probe })
+    acct = made.account
+    await acct.login('13800138000', 'secret123')
+    expect(seen).toBe(true)
+    expect(acct.status().reading).toBe(false)
+  })
+
   it('云同步没部署时如实报告，不发推送', async () => {
     const { account, client } = make({ rows: [profileRow('p1', 1)] })
     await account.login('13800138000', 'secret123')

@@ -19,6 +19,8 @@ import { noteLocalDoc } from './easy-local-profiles.js'
 
 // 账户历史（现有账户表）的读取游标：登录时只拉上次之后的新记录，没有新记录就不重读整份。
 const itemsCursorKey = owner => `easy_account_items_cursor_v1:${owner}`
+// 这台设备是否成功读过这个账户的历史（游标只在读成功并存下副本之后才写）。
+const hasReadHistory = (storage, owner) => { try { return Number(storage.getItem(itemsCursorKey(owner))) > 0 } catch { return false } }
 const SAVE_FAILED = 'SAVE_FAILED'
 // 启动恢复因网络失败后的重试间隔（联网事件会立刻重试，不等这个时间）。
 const RESTORE_RETRY_MS = 30000
@@ -37,6 +39,7 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
   let docRev = null
   let lastImport = null
   let lastHealth = null
+  let reading = false         // 账户云端历史正在读取（页面据此显示「读取中」）
   let lastError = null
   let saveTimer = null
   let saveFailed = false
@@ -135,28 +138,38 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
     const expected = account
     assertOwner(expected)
     const owner = account.user_id
-    let cursor = 0
-    try { cursor = Number(storage.getItem(itemsCursorKey(owner))) || 0 } catch { cursor = 0 }
-    // 上次读过之后云端没有新记录：不重读整份（几年的记录每次登录都重拉一遍没有必要）。
-    let pulled = await pullAllItems(client.rpc, owner, { since: cursor })
-    assertOwner(expected)
-    if (!force && cursor > 0 && pulled.rows.length === 0) {
-      lastImport = { ok: true, unchanged: true, at: now() }
+    reading = true
+    try {
+      let cursor = 0
+      try { cursor = Number(storage.getItem(itemsCursorKey(owner))) || 0 } catch { cursor = 0 }
+      // 上次读过之后云端没有新记录：不重读整份（几年的记录每次登录都重拉一遍没有必要）。
+      let pulled = await pullAllItems(client.rpc, owner, { since: cursor })
+      assertOwner(expected)
+      if (!force && cursor > 0 && pulled.rows.length === 0) {
+        lastImport = { ok: true, unchanged: true, at: now() }
+        return lastImport
+      }
+      if (cursor > 0) pulled = await pullAllItems(client.rpc, owner)
+      assertOwner(expected)
+      const migrated = migrateAccountRows(pulled.rows, { profileId: account.legacy_profile_id, now: now() })
+      if (!migrated.state) {
+        lastImport = { ok: false, reason: migrated.report.reason, counts: migrated.counts, at: now() }
+        return lastImport
+      }
+      let applied = null
+      store.getState().update(S => { applied = applyMigratedState(S, migrated.state, { now: now() }); Object.assign(S, applied.patch) }, false)
+      if (!persistAccount()) throw Object.assign(new Error('历史已读取，但设备空间不足，尚未保存副本。'), { code: SAVE_FAILED })
+      try { storage.setItem(itemsCursorKey(owner), String(pulled.serverSeq)) } catch { /* 存不下游标：下次登录重读整份，不会丢数据 */ }
+      lastImport = { ok: true, counts: migrated.counts, report: migrated.report, added: applied.added, skipped: applied.skipped, at: now() }
       return lastImport
+    } catch (e) {
+      // 读取失败要留痕：页面据此区分「读取失败」和「确实为空」，并给出重新读取的下一步。
+      // 身份已经换掉时不算这个账户的失败（新身份自己的状态保持空白）。
+      if (account === expected) lastImport = { ok: false, reason: 'import-failed', error: loginMessage(e), at: now() }
+      throw e
+    } finally {
+      reading = false
     }
-    if (cursor > 0) pulled = await pullAllItems(client.rpc, owner)
-    assertOwner(expected)
-    const migrated = migrateAccountRows(pulled.rows, { profileId: account.legacy_profile_id, now: now() })
-    if (!migrated.state) {
-      lastImport = { ok: false, reason: migrated.report.reason, counts: migrated.counts }
-      return lastImport
-    }
-    let applied = null
-    store.getState().update(S => { applied = applyMigratedState(S, migrated.state, { now: now() }); Object.assign(S, applied.patch) }, false)
-    if (!persistAccount()) throw Object.assign(new Error('历史已读取，但设备空间不足，尚未保存副本。'), { code: SAVE_FAILED })
-    try { storage.setItem(itemsCursorKey(owner), String(pulled.serverSeq)) } catch { /* 存不下游标：下次登录重读整份，不会丢数据 */ }
-    lastImport = { ok: true, counts: migrated.counts, report: migrated.report, added: applied.added, skipped: applied.skipped, at: now() }
-    return lastImport
   }
 
   async function syncHealth() {
@@ -264,7 +277,7 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
   }
 
   return Object.freeze({
-    status: () => ({ signedIn: !!account, account, docSync, docRev, lastImport, lastHealth, lastError, saveFailed, sync: waitingForNetwork ? { status: 'offline', pending: true } : sync?.status() ?? null, owner: activeOwner(storage) }),
+    status: () => ({ signedIn: !!account, account, docSync, docRev, lastImport, lastHealth, lastError, reading, historyRead: !!account && hasReadHistory(storage, account.user_id), saveFailed, sync: waitingForNetwork ? { status: 'offline', pending: true } : sync?.status() ?? null, owner: activeOwner(storage) }),
     /** 当前登录账户的 id（没登录就是 null）。搭子与代记记录按它归属。 */
     ownerId: () => account?.user_id ?? null,
     /** 带身份调用一个已部署 / staged 的 RPC（搭子关系与代记记录用）。没登录直接拒绝。 */
@@ -282,7 +295,7 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
       activate(acc)
       let imported = null
       try { imported = await importHistory() }
-      catch (e) { imported = { ok: false, reason: 'import-failed', error: loginMessage(e) } }
+      catch (e) { imported = lastImport || { ok: false, reason: 'import-failed', error: loginMessage(e) } }
       return { account: acc, imported }
     }),
     register: guard(async (number, password) => {
