@@ -198,6 +198,18 @@
 - 正式账户启用、生产数据库操作、真实设备绑定、正式发布均未获授权；相关工作以代码、隔离测试与操作手册形式交付。
 - 跨版本回归与截图任务不得并行运行（资源竞争会导致升级阶段偶发失败）。
 
+## 6.1 本轮本地改动（2026-12-13，未合并、未发布）
+
+基线：`origin/main` `20789a4`（3.16.7）。分支 `fix/core-round-20261213`。
+
+1. **数据页体重趋势**（`src/measurements.js`、`src/journal.js`、`src/styles/recovery.css`）：设备序列连线 + 浅色面积填充，手动序列虚线 + 空心环，最新点放大，图下新增时间轴两端日期；图高 52 → 72 px；说明文字不变。
+2. **账户冷启动写入授权**（`src/account-scope.js`、`src/account-entry.js`、`src/account/account-service.mjs`、`src/account/boot.mjs`、`src/journal.js`、`src/journal/nutrition.js`、`src/measurements.js`）：本机保存的会话身份 + 本机缓存归属校验通过后，冷启动即可在该账号自己的命名空间读写，云端验证与同步改到后台；身份/阶段变化、退出、切换、会话被拒、缓存归属不符立即撤销；网络失败保留并明确显示状态；未授权仍锁定。
+3. **同步口径与旧体测迁移结果**（`src/journal.js`、`src/index.html`、`src/app-settings.js`、`src/measurements.js`）：状态文案覆盖全部入队类型；旧体测迁移不再在有遗留行时写入「已迁移完成」标记，设置 → 同步页分别显示已迁移 / 账户中已有 / 仍在本机 / 需要处理；设备读取失败按原因显示。
+
+验证：单元 305 通过；`ops/preflight.sh --iteration` 通过；account-e2e（含新增「未确认上传不显示已同步」与旧体测三态场景）、account-entry、account-register、sync-scenarios、conflict-review、health-provenance、nutrition-entry、local-mode、account-config、mobile-smoke、scheme-c-ui、interaction-gestures 全部通过；冷启动独立场景 14 项通过（慢验证约 110 ms 可记录、断网可写并补传、会话被拒停止写入、账号不符不串号）。
+
+阻塞：需要所有者授权才能推送 / 提 PR / 发布；生产项（关闭旧共享房间、`easy_v2_purge`、双账户实测）与真机验收仍需本人配合。
+
 ## 7. 下一步
 
 1. 完成阶段 3 视觉统一（截图逐页检查，修复确认存在的视觉问题）。

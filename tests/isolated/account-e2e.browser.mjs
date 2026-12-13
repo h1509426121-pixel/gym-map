@@ -336,6 +336,8 @@ try{
   const pending=await waitFor(async()=>{const d=await localData(A);return Object.keys(d?._syncOutbox??{}).length>0;},10000);
   check('offline record stays in the durable local outbox',pending);
   check('offline record is not uploaded',!serverSets(A).some(r=>r.payload.weight===50));
+  const unconfirmed=await page.evaluate(()=>({badge:document.getElementById('easy-sync-summary')?.textContent??'',status:document.getElementById('journal-sync-status')?.textContent??''}));
+  check('an unconfirmed upload is never shown as synced',!/已同步/.test(unconfirmed.badge)&&!/已同步/.test(unconfirmed.status),JSON.stringify(unconfirmed));
   await context.setOffline(false);
   await page.evaluate(()=>window.dispatchEvent(new Event('online')));
   const uploaded=await waitFor(()=>serverSets(A).filter(r=>r.payload.weight===50).length===1,20000);
@@ -546,6 +548,47 @@ try{
       (await newDevice.locator('#health-meals').textContent()).includes(historyMeal.name)&&
       (await newDevice.locator('#health-water-count').textContent()).includes('250'));
   }finally{await fresh.close();}
+  // ---- legacy body records: a profile mismatch stays local, is reported, and is never marked migrated
+  const legacy=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+  try{
+    await legacy.route('**/*',routeFixture);
+    const lp=await legacy.newPage();
+    lp.on('pageerror',error=>errors.push(error.message));
+    await lp.addInitScript(rows=>{localStorage.setItem('gym-map-measurements-v1',JSON.stringify(rows));},[
+      {profileId:A.legacy,day:'2026-12-02',weight:70.2,bodyFat:18.1},
+      {profileId:'fixture-unknown',day:'2026-12-03',weight:69.9},
+      {profileId:A.legacy,day:'not-a-date',weight:68},
+    ]);
+    await lp.goto(ORIGIN+'/?epaccount=1');
+    await lp.locator('#easy-login-phone').fill(A.phone);
+    await lp.locator('#easy-login-password').fill(A.password);
+    await lp.locator('#easy-login-submit').click();
+    await lp.locator('#easy-login-dialog').waitFor({state:'hidden'});
+    const legacyUploaded=await waitFor(()=>rows.get(A.id).has(`activity:body:${A.legacy}:2026-12-02`),20000);
+    check('a legacy body row of the verified profile is uploaded',legacyUploaded);
+    check('a profile-mismatched legacy row is never uploaded',!rows.get(A.id).has('activity:body:fixture-unknown:2026-12-03'));
+    const legacyState=await lp.evaluate(owner=>{
+      const scope=key=>`easy-pro-account-scope:${owner}:${key}`;
+      return {
+        result:JSON.parse(localStorage.getItem(scope('easy-pro-legacy-measurements-result-v1'))||'null'),
+        marker:localStorage.getItem(scope('gym-map-measurements-migrated-v1')),
+        legacy:JSON.parse(localStorage.getItem('gym-map-measurements-v1')||'[]'),
+        backup:JSON.parse(localStorage.getItem(scope('gym-map-measurements-legacy-backup-v2'))||'[]'),
+      };
+    },A.id.toLowerCase());
+    check('the migration result reports migrated, kept and unhandled rows',
+      legacyState.result?.migrated===1&&legacyState.result?.keptLocal===1&&legacyState.result?.needsHandling===1,JSON.stringify(legacyState.result));
+    check('an unfinished migration is not marked complete',legacyState.marker===null,String(legacyState.marker));
+    check('every legacy row is preserved on this device',legacyState.legacy.length===3&&legacyState.backup.length===3,
+      JSON.stringify({legacy:legacyState.legacy.length,backup:legacyState.backup.length}));
+    await lp.locator('#easy-open-settings').click();
+    await lp.locator('#easy-settings-dialog').waitFor({state:'visible'});
+    await lp.locator('#easy-settings-scroll [data-settings-open="sync"]').click();
+    await lp.locator('#easy-settings-page-sync').waitFor({state:'visible'});
+    const note=await lp.locator('#easy-legacy-measurements-note').textContent();
+    check('the sync page explains the migration result',
+      /已迁移 1 条/.test(note)&&/仍在本机 1 条/.test(note)&&/需要处理 1 条/.test(note),note);
+  }finally{await legacy.close();}
   check('no uncaught page errors',errors.length===0,errors.join(' | '));
 }finally{
   await browser.close();

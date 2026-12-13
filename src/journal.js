@@ -167,6 +167,9 @@
   // Identity not confirmed yet (boot, switch, sign-out in flight): no view may present a real
   // empty state. Reads may only show the account's own local cache, read-only.
   const accountPending = () => Boolean(window.EasyAccountScope?.locked);
+  // The stored identity owns this namespace and the cloud check is still running: reads and
+  // writes stay inside that account's own keys, and nothing is sent anywhere yet.
+  const provisional = () => Boolean(window.EasyAccountScope?.provisional);
   function readData(aliases) {
     if (accountLocked()) {
       // Read-only preview of the last verified identity's own cache. Writes never use this key:
@@ -597,7 +600,7 @@
       <section id="journal-data-panel" class="journal-data" aria-label="数据" hidden>
         <div id="journal-data-overview" class="easy-week-grid" aria-label="训练概览"></div>
         <section id="journal-data-progress" class="ep-data-section" aria-label="近期进步"></section>
-        <section class="ep-data-section" id="ep-body-summary"><div class="ep-body-summary-head"><button type="button" class="ep-data-heading" id="ep-body-open">身体数据<span class="ep-row-chevron">@@icon:chevron-right:detail@@</span></button><button type="button" class="journal-quiet" id="ep-body-record" aria-label="记录身体数据" aria-haspopup="dialog" hidden>@@icon:plus:detail@@ 记录</button></div><div id="ep-body-metrics" class="ep-data-metrics"></div><canvas id="ep-body-trend" role="img" aria-label="近期体重趋势" hidden></canvas><p id="ep-body-trend-note" class="journal-history-meta" hidden></p><p id="ep-body-source" class="journal-history-meta"></p><div id="ep-body-health-metrics" class="ep-data-metrics" hidden></div></section>
+        <section class="ep-data-section" id="ep-body-summary"><div class="ep-body-summary-head"><button type="button" class="ep-data-heading" id="ep-body-open">身体数据<span class="ep-row-chevron">@@icon:chevron-right:detail@@</span></button><button type="button" class="journal-quiet" id="ep-body-record" aria-label="记录身体数据" aria-haspopup="dialog" hidden>@@icon:plus:detail@@ 记录</button></div><div id="ep-body-metrics" class="ep-data-metrics"></div><canvas id="ep-body-trend" role="img" aria-label="近期体重趋势" hidden></canvas><div id="ep-body-trend-axis" class="ep-body-trend-axis" hidden><span id="ep-body-trend-from" class="journal-history-meta"></span><span id="ep-body-trend-to" class="journal-history-meta"></span></div><p id="ep-body-trend-note" class="journal-history-meta" hidden></p><p id="ep-body-source" class="journal-history-meta"></p><div id="ep-body-health-metrics" class="ep-data-metrics" hidden></div></section>
         <dialog id="measure-quick" class="ep-choice-dialog measure-quick" aria-labelledby="measure-quick-title">
           <div class="ep-dialog-head"><h2 id="measure-quick-title">记录身体数据</h2><button id="measure-quick-close" type="button" class="ep-icon-button" aria-label="关闭身体数据录入" autofocus>@@icon:x:action@@</button></div>
           <p class="journal-history-meta" id="measure-quick-person"></p>
@@ -801,7 +804,7 @@
     const person = () => data.profiles.find(profile => profile.id === profileId);
     // A locked scope may read its own cache for display, never write: a save would land in the
     // quarantine namespace and look saved while being lost.
-    const canRecord = () => Boolean(storageReadable&&!accountLocked()&&person() && !viewingArchived && activeProfiles().some(profile => profile.id === profileId));
+    const canRecord = () => Boolean(storageReadable&&(!accountLocked()||provisional())&&person() && !viewingArchived && activeProfiles().some(profile => profile.id === profileId));
     const updateDock = () => { dock.hidden = pane !== 'log' || controls.entry.hidden; };
     const personSports = () => data.sports.filter(sport => sport.profileId === profileId);
     const sportsForDate = date => personSports().filter(sport => sport.day === date);
@@ -1062,7 +1065,7 @@
         let diffOps = [];
         const write = () => {
           if (stale()) throw new JournalError('账户已切换，本次保存已取消。');
-          if (accountLocked()) throw new JournalError('请先登录账户后再记录。');
+          if (accountLocked() && !provisional()) throw new JournalError('请先登录账户后再记录。');
           const next = readData(aliases);
           const before = exactOps ? null : snapshotItems(next);
           change(next);
@@ -2240,25 +2243,29 @@
       let message;
       status.dataset.state = '';
       const badge=document.getElementById('easy-sync-summary');
-      const badgeState=(label,state)=>{if(badge){badge.textContent=label;badge.dataset.state=state;badge.dataset.quiet=String(state==='synced'||state==='syncing'||((state==='pending'||state==='offline')&&!pendingCount));badge.setAttribute('aria-label',label+'，查看训练与体测同步详情');}};
+      const badgeState=(label,state)=>{if(badge){badge.textContent=label;badge.dataset.state=state;badge.dataset.quiet=String(state==='synced'||state==='syncing'||((state==='pending'||state==='offline')&&!pendingCount));badge.setAttribute('aria-label',label+'，查看账户同步详情');}};
       if(pendingCount<0){status.textContent='同步队列读不出来 · 记录都在本机，先备份';status.dataset.state='error';badgeState('同步异常','error');return;}
       if (accountLocked()) {
-        message = window.EasyAccountScope?.boot==='unverified' ? '暂时无法确认账户数据，记录仍保存在这台设备上' : '正在确认账户数据…';
+        // A granted provisional identity records normally: say that the cloud check is still
+        // running and that the record is already safe on this device, never "cannot record".
+        message = provisional()
+          ? (pendingCount ? `云端确认中 · ${pendingCount} 项待同步` : '正在后台确认账户…')
+          : (window.EasyAccountScope?.boot==='unverified' ? '暂时无法确认账户数据，记录仍保存在这台设备上' : '正在确认账户数据…');
       } else if (localPhase()) {
         message = '本机模式 · 记录只保存在这台设备';
         badgeState('本机模式','local');
       } else if (navigator.onLine===false) {
         message = pendingCount ? `离线使用中 · ${pendingCount} 项待同步` : '离线使用中';
       } else if (syncState === 'error') {
-        message = pendingCount ? `训练与体测待上传 ${pendingCount} 项 · 已保存在此浏览器`
+        message = pendingCount ? `待上传 ${pendingCount} 项 · 已保存在此浏览器`
           : '这次没同步上，记录都在本机';
         status.dataset.state = 'error';
       } else if (syncState === 'syncing') {
-        message = pendingCount ? `训练与体测同步 ${pendingCount} 项…` : '同步中…';
+        message = pendingCount ? `正在上传 ${pendingCount} 项…` : '同步中…';
       } else if (syncState === 'synced' && !pendingCount) {
-        message = syncTimeLabel ? `训练与体测已同步 · ${syncTimeLabel}` : '训练与体测已同步';
+        message = syncTimeLabel ? `已同步 · ${syncTimeLabel}` : '已同步';
       } else {
-        message = pendingCount ? `训练与体测待同步 ${pendingCount} 项` : '正在连接云端…';
+        message = pendingCount ? `待同步 ${pendingCount} 项` : '正在连接云端…';
       }
       if (status.textContent !== message) status.textContent = message;
       // 本机模式没有云端：徽标已经写明「本机模式」，不能再显示待同步数量，同步页也不给
@@ -2601,30 +2608,50 @@
     // Only a profile that already belongs to the verified account is migrated:
     // nothing is inferred from a name, and an untouched copy stays in the
     // account scope for a later audit.
+    const legacyResultKey='easy-pro-legacy-measurements-result-v1';
+    function readLegacyResult(){
+      try{const value=JSON.parse(localStorage.getItem(scoped(legacyResultKey))||'null');return value&&typeof value==='object'?value:null;}catch{return null;}
+    }
+    function writeLegacyResult(result){
+      try{localStorage.setItem(scoped(legacyResultKey),JSON.stringify({...result,at:new Date().toISOString()}));}catch{}
+    }
+    const profileFingerprint=(source)=>(source?.profiles??[]).map(p=>p.id).sort().join('|');
     async function backfillAccountLegacyMeasurements(cache){
       if(localStorage.getItem(scoped(measurementsMigratedKey)))return;
       const raw=localStorage.getItem(measurementsKey);
-      if(raw===null){localStorage.setItem(scoped(measurementsMigratedKey),'1');return;}
+      if(raw===null){localStorage.setItem(scoped(measurementsMigratedKey),'1');writeLegacyResult({total:0,migrated:0,existing:0,keptLocal:0,needsHandling:0});return;}
       let rows;try{rows=JSON.parse(raw);}catch{throw new JournalError('旧身体记录格式异常，原数据已保留。');}
       if(!Array.isArray(rows))throw new JournalError('旧身体记录格式异常，原数据已保留。');
+      const previous=readLegacyResult();
+      // A row this device already settled is never evaluated again, so a record the user later
+      // deleted cannot come back through the migration.
+      const settled=new Map(Object.entries(previous?.settled??{}));
+      // Only a new account profile can change the outcome of a row left behind.
+      if(previous&&(previous.keptLocal||previous.needsHandling)&&previous.profiles===profileFingerprint(data))return;
       if(localStorage.getItem(scoped(legacyBackupKey))===null)localStorage.setItem(scoped(legacyBackupKey),raw);
       const state=await cache.read();
       const known=new Set(Object.values(state.rows).filter(row=>row.kind==='activity').map(row=>row.item_id));
-      let migrated=0;
+      let migrated=0,existing=0,keptLocal=0,needsHandling=0;
       await withStorageLock(cache,() => {
         if(localStorage.getItem(scoped(measurementsMigratedKey)))return;
         const next=readData(aliases),before=snapshotItems(next);
         for(const item of rows){
-          if(!item?.profileId||!/^\d{4}-\d{2}-\d{2}$/.test(item.day??''))continue;
-          if(!next.profiles.some(p=>p.id===item.profileId))continue;
+          if(!item?.profileId||!/^\d{4}-\d{2}-\d{2}$/.test(item.day??'')){needsHandling++;continue;}
+          if(!next.profiles.some(p=>p.id===item.profileId)){keptLocal++;continue;}
           const id=`body:${item.profileId}:${item.day}`;
-          if(known.has(id)||next.bodyStats.some(e=>e.profileId===item.profileId&&e.day===item.day))continue;
+          const prior=settled.get(id);
+          if(prior){if(prior==='migrated')migrated++;else existing++;continue;}
+          if(known.has(id)||next.bodyStats.some(e=>e.profileId===item.profileId&&e.day===item.day)){existing++;settled.set(id,'existing');continue;}
           const entry={entryType:'body',id,profileId:item.profileId,day:item.day,updatedAt:newId()};
           for(const k of bodyKeys)entry[k]=Number.isFinite(item[k])&&item[k]>0?item[k]:null;
-          if(bodyKeys.some(k=>entry[k]!=null)){next.bodyStats.push(entry);migrated++;}
+          if(bodyKeys.some(k=>entry[k]!=null)){next.bodyStats.push(entry);migrated++;settled.set(id,'migrated');}
+          else needsHandling++;
         }
         if(migrated){commitLocal(next,diffSnapshots(before,snapshotItems(next)));data=next;}
-        localStorage.setItem(scoped(measurementsMigratedKey),'1');
+        // A row that could not enter the account must never disappear behind a
+        // finished marker: it stays in the legacy key and stays reported.
+        if(!keptLocal&&!needsHandling)localStorage.setItem(scoped(measurementsMigratedKey),'1');
+        writeLegacyResult({total:rows.length,migrated,existing,keptLocal,needsHandling,settled:Object.fromEntries(settled),profiles:profileFingerprint(next)});
       });
       requireCurrentCache(cache);
       if(migrated){mirrorMeasurements(data,true);render();void syncNow();}

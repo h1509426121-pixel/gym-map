@@ -265,6 +265,11 @@ function start(){
     const {authenticated,account}=live();
     if(authenticated){
       const {scope}=session.requireSession();
+      // A verified identity that is not the one this device was previewing means the stored
+      // session changed underneath us. The previous account's unsynced records stay where they
+      // are: never merged into this account, never dropped.
+      const previewed=window.EasyAccountScope.previewOwner;
+      if(previewed&&previewed!==account.user_id.toLowerCase())sayCard('这台设备的登录已切换到另一个账户；原账户未同步的记录仍保留在本机。',true);
       // The cache must exist before the owner change so the business layer can
       // read and sync the new scope immediately.
       try{openCache(account.user_id.toLowerCase());}catch{closeCache();}
@@ -596,9 +601,35 @@ function start(){
       .then(()=>{sayCard('登录已失效，请重新登录。',true);openLogin('login');say('登录已失效，请重新登录。',true);});
   });
 
+  // A cloud answer that rejects the session must stop writes at once; a transport failure must
+  // not: the stored identity keeps owning its own namespace and its records stay usable.
+  const afterRestore=()=>{
+    if(session.restoreReason==='session_invalid'){
+      window.EasyAccountScope.setPreviewWritable(false);
+      sayCard('登录已失效：未同步的记录仍保存在本机，重新登录后可继续同步。',true);
+    }else if(session.restoreReason==='network'){
+      sayCard('暂时连不上云端：记录先保存在本机，联网后继续同步。');
+    }
+  };
+  // Does this device's local cache really belong to that identity? The mirror carries its own
+  // owner and the training store must be structurally sound. Anything else stays read-only.
+  const localCacheOwnedBy=id=>{
+    const owner=String(id).toLowerCase();
+    try{
+      const mirror=localStorage.getItem('easy-pro-account-v2:'+owner);
+      if(mirror!==null){const state=JSON.parse(mirror);if(!state||typeof state!=='object'||state.schema!==1||state.owner_id!==owner)return false;}
+      const training=localStorage.getItem(window.EasyAccountScope.keyFor(id,storageRegistry.training));
+      if(training!==null){
+        const data=JSON.parse(training);
+        if(!data||typeof data!=='object'||!Array.isArray(data.profiles))return false;
+        if(data._syncOutbox!==undefined&&(!data._syncOutbox||typeof data._syncOutbox!=='object'||Array.isArray(data._syncOutbox)))return false;
+      }
+      return true;
+    }catch{return false;}
+  };
   function restoreSession(){
     if(session.state===ACCOUNT_STATES.RESTORING)return;
-    void session.restore().then(()=>{render();promptLoginWhenAnonymous();}).catch(()=>{render();});
+    void session.restore().then(()=>{afterRestore();render();promptLoginWhenAnonymous();}).catch(()=>{render();});
   }
   window.addEventListener('online',()=>{
     if(session.state===ACCOUNT_STATES.UNVERIFIED&&!skipped&&!readLocalMode())restoreSession();
@@ -606,7 +637,8 @@ function start(){
   render();
   // Cold start: before the identity is confirmed, remember which identity this device's stored
   // session belongs to, so a slow or offline start can read that account's own cache instead of
-  // showing an empty app. This is read-only — writes and sync stay locked until restore() verifies.
+  // showing an empty app. Writing into that namespace is granted only when the local cache
+  // really belongs to that identity; cloud verification and sync still run in the background.
   void service.localIdentity?.().then(id=>{
     if(!id)return;
     if(session.state===ACCOUNT_STATES.AUTHENTICATED||session.state===ACCOUNT_STATES.SWITCHING||readLocalMode())return;
@@ -615,8 +647,10 @@ function start(){
     let pid=null;
     try{pid=localStorage.getItem(window.EasyAccountScope.keyFor(id,storageRegistry.selectedTrainee));}catch{}
     window.EasyAccountScope.setPreviewOwner(id,pid);
+    if(localCacheOwnedBy(id))window.EasyAccountScope.setPreviewWritable(true);
   }).catch(()=>{});
   void session.restore().then(async()=>{
+    afterRestore();
     if(upgradePilot&&session.account&&!session.account.must_change_password){
       if(await confirmUpgrade())render();
       else if(!loginDialog.open&&!readLocalMode())promptLoginWhenAnonymous();
