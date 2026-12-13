@@ -63,9 +63,12 @@ def main():
         path.relative_to(args.dist).as_posix(): digest(path.read_bytes())
         for path in sorted(args.dist.rglob("*")) if path.is_file()
     }
-    required = {"index.html", "sw.js"}
+    required = {"index.html", "sw.js", "version.json"}
     if not required <= checks.keys():
         raise SystemExit("The verified build is incomplete.")
+    manifest = json.loads((args.dist / "version.json").read_text())
+    if manifest != {"version": version, "channel": "stable", "schema": 1, "sha256": checks["index.html"]}:
+        raise SystemExit("The stable version manifest does not match the verified build.")
     previous_checks = {
         name: digest(subprocess.check_output(["git", "show", f"{previous}:{name}"]))
         for name in required

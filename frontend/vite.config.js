@@ -70,10 +70,19 @@ const swStamp = {
   apply: 'build',
   configResolved(config) { outDir = resolve(config.root, config.build.outDir) },
   generateBundle(_, bundle) { lazy = lazyAssets(bundle) },
+  transformIndexHtml() {
+    if (process.env.VITE_MOBILE === '1' || !/^\d+\.\d+\.\d+$/.test(pkgVersion)) return
+    return [{ tag: 'meta', attrs: { name: 'easy-pro-version', content: pkgVersion }, injectTo: 'head' }]
+  },
   closeBundle() {
     const html = join(outDir, 'index.html'), sw = join(outDir, 'sw.js')
     if (!existsSync(html) || !existsSync(sw)) return
-    const stamp = createHash('sha256').update(readFileSync(html)).digest('hex').slice(0, 10)
+    const sha256 = createHash('sha256').update(readFileSync(html)).digest('hex')
+    const stamp = sha256.slice(0, 10)
+    if (process.env.VITE_MOBILE !== '1' && /^\d+\.\d+\.\d+$/.test(pkgVersion)) {
+      const release = { version: pkgVersion, channel: 'stable', schema: 1, sha256 }
+      writeFileSync(join(outDir, 'version.json'), JSON.stringify(release) + '\n')
+    }
     writeFileSync(sw, stampSw(readFileSync(sw, 'utf8'), { stamp, lazy }))
   }
 }

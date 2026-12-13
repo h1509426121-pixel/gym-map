@@ -1,5 +1,7 @@
 """Exercise publication and rollback with a disposable Git remote and HTTP site."""
+import hashlib
 import http.server
+import json
 import pathlib
 import subprocess
 import sys
@@ -24,6 +26,7 @@ def main():
         run("git", "config", "user.email", "test@example.invalid", cwd=repo)
         for name in ("index.html", "sw.js"):
             (repo / name).write_text("original")
+        (repo / "version.json").write_text('{"version":"3.16.8"}')
         run("git", "add", ".", cwd=repo)
         run("git", "commit", "-m", "Previous release", cwd=repo)
         previous = run("git", "rev-parse", "HEAD", cwd=repo).stdout.strip()
@@ -51,13 +54,20 @@ def main():
             command = (sys.executable, str(publisher), str(dist),
                        f"http://127.0.0.1:{server.server_port}/gym-map/",
                        "--initial-pages-sha", previous, "--timeout", "0")
-            (dist / "index.html").write_text("healthy release")
+            def write_release(page):
+                (dist / "index.html").write_bytes(page)
+                (dist / "version.json").write_text(json.dumps({
+                    "version": "3.16.9", "channel": "stable", "schema": 1,
+                    "sha256": hashlib.sha256(page).hexdigest(),
+                }))
+
+            write_release(b"healthy release")
             (dist / "sw.js").write_text("healthy worker")
             first = run(*command, cwd=repo, check=False)
             assert first.returncode == 0, first.stderr
             print(first.stdout.strip())
             stable_tree = run("git", "rev-parse", "gh-pages^{tree}", cwd=remote).stdout
-            (dist / "index.html").write_text("broken release")
+            write_release(b"broken release")
             second = run(*command, cwd=repo, check=False)
             assert second.returncode != 0 and "Verified rollback" in second.stdout, second.stderr
             assert stable_tree == run("git", "rev-parse", "gh-pages^{tree}", cwd=remote).stdout
