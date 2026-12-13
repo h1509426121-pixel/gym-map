@@ -117,7 +117,7 @@ describe('the root', () => {
     // #1105: what you change each week, then what you set once, then connections (option C)
     // Easy Pro's policy: no Integrations page (the module is off, but the page carried no `mod` of
     // its own) and no assistants row (that screen is not served).
-    expect(titles()).toEqual(['账户', '健康设备', '回收站与冲突记录', 'Workout', 'Timer alerts', 'Plan & schedule', 'Units & language', 'Equipment', 'Look & Home', 'Modules', 'Data & backup', '隐私与安全', 'About & updates'])
+    expect(titles()).toEqual(['账户', '健康设备', '回收站与冲突记录', 'Workout', 'Timer alerts', 'Plan & schedule', 'Units & language', 'Equipment', 'Look & Home', 'Modules', 'Data & backup', '隐私与安全', '关于'])
     expect([...host.querySelectorAll('.sect-t')].map(h => h.textContent)).toEqual(['Training', 'Set once'])
     expect(rowTitled('Workout').querySelector('.lrow-v').textContent).toBe('1:30 rest · Cards')
     expect(rowTitled('Timer alerts').querySelector('.lrow-v').textContent).toBe('Sound · Vibrate')
@@ -125,14 +125,14 @@ describe('the root', () => {
     expect(rowTitled('Units & language').querySelector('.lrow-v').textContent).toBe('kg · English')
     expect(rowTitled('Equipment').querySelector('.lrow-v').textContent).toBe('Everything')
     // The About row shows Easy Pro's release version; the build id lives in 版本详情 on that page.
-    expect(rowTitled('About & updates').querySelector('.lrow-v').textContent).toMatch(/^v\d+\.\d+\.\d+/)
+    expect(rowTitled('关于').querySelector('.lrow-v').textContent).toMatch(/^v\d+\.\d+\.\d+/)
   })
 
   it('groups the root by Easy Pro\'s own sections once its policy is on, and no longer repeats the version', () => {
     applyEasyPolicy()
     mount()
     // 账户（账户卡 + 本机档案）→ 训练 → 数据与设备 → 使用体验 → 其他
-    expect(titles()).toEqual(['账户', '本机档案', 'Workout', 'Timer alerts', 'Plan & schedule', 'Equipment', 'Modules', 'Data & backup', '小米手环与体脂秤', '回收站与冲突记录', '导入旧版数据', 'Look & Home', 'Units & language', '隐私与安全', 'About & updates'])
+    expect(titles()).toEqual(['账户', '本机档案', 'Workout', 'Timer alerts', 'Plan & schedule', 'Equipment', 'Modules', 'Data & backup', '小米手环与体脂秤', '回收站与冲突记录', '导入旧版数据', 'Look & Home', 'Units & language', '隐私与安全', '关于'])
     // 账户卡自己的标题就是「账户」时不重复写组名；其余四组各有一个组名。
     expect([...host.querySelectorAll('.sect-t')].map(h => h.textContent)).toEqual(['训练', '数据与设备', '使用体验', '其他'])
     // The version is on the About row; the footer line that repeated it is gone.
