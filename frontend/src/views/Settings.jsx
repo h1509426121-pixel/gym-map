@@ -1,12 +1,9 @@
-import { showsDashboard } from '../lib/trainer-api.js'
+﻿import { showsDashboard } from '../lib/trainer-api.js'
 import { recordHintsOn } from '../lib/set-records.js'
 import { EASY_EXERCISE_MEDIA } from '../lib/easy-defaults.js'
 import { useEffect, useRef, useState, forwardRef, useSyncExternalStore } from 'react'
 import { useNavigate, useParams, useLocation, Navigate } from 'react-router-dom'
 import { useStore, DEF, hasData } from '../store/useStore.js'
-import { readWatchPrefs, writeWatchPrefs } from '../lib/watch-settings.js'
-import { healthStatus, loadHealth, enableHealth, disableHealth, openHealthConnect, onHealthChange, enableRead, disableRead, allowBirthDate } from '../lib/health-sync.js'
-import { phoneSessionSupported } from '../lib/phone-workout.js'
 import { workoutControls } from '../lib/workout-controls.js'
 import { speedUnitOf } from '../lib/speed.js'
 import { formulaOf, FORMULA_NAMES } from '../lib/onerm.js'
@@ -96,14 +93,10 @@ import { pathBefore } from '../lib/nav.js'
 import WatchSettingsPage from './WatchSettings.jsx'
 import GarminSettingsPage from './GarminSettings.jsx'
 import WearSettingsPage from './WearSettings.jsx'
-import IntegrationsPage from './Integrations.jsx'
-import ApiTokensPage from './ApiTokens.jsx'
-import MyTrainerPage from './MyTrainer.jsx'
 import { libraryOn } from '../lib/shared-api.js'
-import ZeppSettingsPage from './ZeppSettings.jsx'
 import ModulesPage from './Modules.jsx'
 import { isOn, presetOf } from '../lib/modules.js'
-import { easyPolicyActive, EASY_OFF_PAGES, EASY_POLICY_OFF_PAGES, easyRouteOff } from '../lib/easy-policy.js'
+import { easyPolicyActive } from '../lib/easy-policy.js'
 import { getEasyAccount } from '../lib/easy-account-singleton.js'
 import { presetCopy } from '../lib/modules-copy.js'
 import { reportSheet } from '../components/ReportSheet.jsx'
@@ -132,7 +125,8 @@ const EASY_REPO = 'https://github.com/h1509426121-pixel/gym-map'
 const PROFILE_ROW = { route: '/profiles', label: '本机档案', trail: '同一台设备上多人轮流记录，互不混合', icon: 'person', tint: 'var(--blue)' }
 // 设置页的「这个构建不提供哪些页」：Easy Pro 自己的清单，加上只在策略生效时才关掉的那些
 // （策略没生效的构建保持上游原样）。
-const easyOffPages = () => (easyPolicyActive ? [...EASY_OFF_PAGES, ...EASY_POLICY_OFF_PAGES] : [...EASY_OFF_PAGES])
+// Easy Pro 不提供的设置页：这些页面连同屏幕已经从构建里删除，ctx.offPages 不再需要清单。
+const easyOffPages = () => []
 const BUILD_ID = typeof __BUILD_COMMIT__ === 'string' ? __BUILD_COMMIT__ : 'rebuild/opengym-base'
 
 /* Settings (v1.3.11). The root is one screen: an account card, a row per page under four headings
@@ -605,15 +599,8 @@ export default function Settings({ page = null, find = null, via = null, entryKe
     watches: () => <Section>{WATCH_PAGES.filter(id => pageVisible(id, ctx)).map(id => <Row key={id} icon={PAGES[id].icon} iconTint={PAGES[id].tint}
       title={t(PAGES[id].title)} accessory="chevron" onClick={() => open(id)} />)}</Section>,
     watch: () => <WatchSettingsPage />,
-    integrations: () => <IntegrationsPage android={android} ios={ios} />,
-    'api-tokens': () => <ApiTokensPage />,
-    trainer: () => <MyTrainerPage />,
-    // The phone's health store (#200, #544): its switches, moved here from Data & backup in 1.4.4.
-    'apple-health': () => <HealthPage key="apple-health" S={S} toast={toast} android={false} />,
-    'health-connect': () => <HealthPage key="health-connect" S={S} toast={toast} android />,
     wear: () => <WearSettingsPage />,
     garmin: () => <GarminSettingsPage />,
-    zepp: () => <ZeppSettingsPage />,
     gym: () => <GymReminderPage />,
     network: () => <NetworkLogPage />,
     voice: () => <VoiceSettings />,
@@ -1292,8 +1279,6 @@ export default function Settings({ page = null, find = null, via = null, entryKe
         {/* Android only: the system folder picker (#161). iOS shows Documents in Files already. */}
         {MOBILE && android && S.autoBackup && <BackupFolderRow />}
       </Section>
-      {/* Apple Health / Health Connect moved to Integrations (1.4.4); the way there stays here. */}
-      {MOBILE && on('health') && <HealthLinkRow android={android} nav={nav} />}
       <Section title={t('Bring data in')}>
         <Row icon="download" iconTint="var(--teal)" title={t('Import backup')} accessory="chevron" onClick={() => fileRef.current.click()} tour="data-import" />
         <Row icon="download" iconTint="var(--teal)" title={t('Import from another app')}
@@ -1461,7 +1446,7 @@ function SettingsRoot({ ctx, preview, open, user, sync, home, go, entryKey }) {
   // 跳独立页面的入口（健康设备 / 回收站与冲突记录 / 导入旧版数据 / 本机档案）也在这里找得到。
   const easy = !!ctx.easy
   const easyRoutes = easy ? [...EASY_ROOT_GROUPS.flatMap(g => g.routes || []), PROFILE_ROW] : shortcuts
-  const hits = q.trim() ? searchSettings(q, ctx).filter(h => !h.route || !easyRouteOff(h.route)) : null
+  const hits = q.trim() ? searchSettings(q, ctx) : null
   if (hits) hits.unshift(...easyRoutes.filter(h => (t(h.label) + t(h.trail)).includes(q.trim())).map(h => ({ ...h, page: h.route, title: h.label })))
   // The account card: who this is, and the one line that matters about it.
   // Easy Pro 只有一套账户（lib/easy-account.js）：这张卡通向它，而不是上游的「连接自托管服务器」页。
@@ -1531,11 +1516,6 @@ function SettingsRoot({ ctx, preview, open, user, sync, home, go, entryKey }) {
                 same row, in the same place, straight to that card; nobody else has anything to set. */}
             {g.title === 'Connections' && adminCoach && <Row icon={PAGES.coach.icon} iconTint={PAGES.coach.tint} title={t(PAGES.coach.title)}
               value={t('Admin')} accessory="chevron" onClick={() => nav('/admin', { state: { section: 'coach' } })} className="sp-root-row" />}
-            {/* Claude, ChatGPT or Gemini on the plan people already pay for, with openGym as their
-                connector (views/Assistants.jsx). Everywhere but the offline build and the demo — and
-                nowhere in a build that does not serve that screen (Easy Pro). */}
-            {g.title === 'Connections' && !DEMO && !ctx.offline && !easyRouteOff('/assistants') && <Row icon="chat" iconTint="var(--acc)" title={t('Use your subscription')}
-              accessory="chevron" onClick={() => nav('/assistants')} className="sp-root-row" />}
           </Section>
         ))}
       </>}
@@ -2146,180 +2126,4 @@ function RegisterInline({ close, setUser, pushState, pullState, toast }) {
     </>}
     <div style={{ height: 12 }} /><Button variant="primary" onClick={go}>{t('Create passkey')}</Button>
   </>
-}
-
-// Android app: writing finished workouts and weigh-ins to Health Connect (#200), the phone's
-// own store for health data, where other apps can read them. A fact about this phone, kept in
-// its own file (lib/health-sync.js) and not in S, so it never switches on anywhere else. The card
-// stays out of the way on a phone without Health Connect, and only points to installing it on
-// Android 13 and lower, where it is an app of its own. The iPhone app's card is the same switch for
-// Apple Health, which the Apple Watch app also goes by (heart rate per set).
-const HEALTH_COPY = {
-  android: () => ({
-    section: t('Health Connect'), write: t('Write to Health Connect'), open: t('Open Health Connect'),
-    footer: t('Workouts and weigh-ins go to Health Connect when you finish or change them.'),
-    on: t('Writing to Health Connect'), denied: t('Health Connect permission not granted'), failed: t('Could not write to Health Connect'),
-    removeFailed: t('Could not remove it from Health Connect'), stop: t('Stop writing to Health Connect?'),
-    stopSub: t('What openGym already wrote can stay in Health Connect as your data, or be removed from it.'),
-  }),
-  ios: () => ({
-    section: t('Apple Health'), write: t('Write to Apple Health'), open: t('Open Apple Health'),
-    footer: t('Workouts and weigh-ins go to Apple Health when you finish or change them.'),
-    on: t('Writing to Apple Health'), denied: t('Apple Health permission not granted'), failed: t('Could not write to Apple Health'),
-    removeFailed: t('Could not remove it from Apple Health'), stop: t('Stop writing to Apple Health?'),
-    stopSub: t('What openGym already wrote can stay in Apple Health as your data, or be removed from it.'),
-  }),
-}
-
-// Settings → Integrations → Apple Health / Health Connect. On a phone without the store, a line
-// that says so instead of an empty page.
-function HealthPage({ S, toast, android }) {
-  if (!MOBILE) return <Section><Row icon="info" iconTint="var(--grey)" title={t('This lives in the openGym phone app.')} /></Section>
-  return <>
-    <HealthConnectCard S={S} toast={toast} android={android} page />
-    <p className="sect-f">{t('Your watch or scale writes here too? Garmin, COROS, Fitbit, Withings, Oura and friends reach openGym this way.')}</p>
-  </>
-}
-
-// Data & backup's way to the health page, shown where the store is.
-function HealthLinkRow({ android, nav }) {
-  const [st, setSt] = useState(null)
-  useEffect(() => { let gone = false; healthStatus().then(s => { if (!gone) setSt(s) }).catch(() => {}); return () => { gone = true } }, [])
-  if (!st || st.status === 'unsupported') return null
-  const ios = st.platform === 'ios' || (!st.platform && !android)
-  return <Section tour="data-health">
-    <Row icon="heart" iconTint="var(--red)" title={ios ? t('Apple Health') : t('Health Connect')} subtitle={t('Now in Integrations')} accessory="chevron"
-      onClick={() => nav('/settings/' + (ios ? 'apple-health' : 'health-connect'))} />
-  </Section>
-}
-
-function HealthConnectCard({ S, toast, android, page = false }) {
-  const getState = () => useStore.getState().S
-  const [st, setSt] = useState(null)
-  const [h, setH] = useState(null)
-  const [busy, setBusy] = useState(false)
-  // iOS 26+: AirPods that measure the heart rate fill each set's when no Apple Watch does (#818).
-  const [airpods, setAirpods] = useState(false)
-  const [zones, setZones] = useState(() => readWatchPrefs().show.zones)
-  useEffect(() => {
-    let gone = false
-    Promise.all([healthStatus(), loadHealth()]).then(([s, f]) => { if (!gone) { setSt(s); setH(f) } }).catch(() => {})
-    if (!android) phoneSessionSupported().then(v => { if (!gone) setAirpods(v) }).catch(() => {})
-    const off = onHealthChange(f => { if (!gone) setH(f) })
-    return () => { gone = true; off() }
-  }, [])
-  const ios = st?.platform === 'ios'
-  if (!st || !h) return null
-  if (st.status === 'unsupported' || (!android && !ios)) {
-    return page ? <Section><Row icon="info" iconTint="var(--grey)" title={t('Not on this phone')} subtitle={t('This phone has no health store openGym can use.')} /></Section> : null
-  }
-  const c = HEALTH_COPY[ios ? 'ios' : 'android']()
-
-  if (st.status !== 'available') return (
-    <Section title={t('Health Connect')}>
-      <Row icon="heart" iconTint="var(--red)" title={t('Health Connect')}
-        subtitle={st.status === 'update'
-          ? t('Update Health Connect to share workouts and weigh-ins with other apps.')
-          : t('Install Health Connect to share workouts and weigh-ins with other apps.')}
-        accessory="chevron" onClick={() => openHealthConnect().catch(() => {})} />
-    </Section>
-  )
-
-  const turnOn = async () => {
-    setBusy(true)
-    try {
-      const r = await enableHealth(S)
-      if (r.health) setH(r.health)
-      else setH(await loadHealth())
-      if (r.ok) toast(c.on)
-      else toast(r.reason === 'denied' ? c.denied : c.failed)
-    } catch { toast(c.failed) }
-    setBusy(false)
-  }
-  const turnOff = removeWritten => async () => {
-    setBusy(true)
-    try { setH(await disableHealth({ removeWritten })) }
-    catch { toast(c.removeFailed) }
-    setBusy(false)
-  }
-  // Reading back (v1.4.3): heart rate during workouts and weigh-ins from other apps, each its own
-  // switch and its own permission. Turning one off keeps what it already brought in.
-  const toggleRead = kind => async v => {
-    setBusy(true)
-    try {
-      if (v) {
-        const r = await enableRead(kind, getState)
-        setH(r.health || await loadHealth())
-        if (!r.ok) toast(r.reason === 'denied' ? c.denied : c.failed)
-      } else setH(await disableRead(kind))
-    } catch { toast(c.failed) }
-    setBusy(false)
-  }
-  const reading = h.readHr || h.readWeight || h.readBody || h.readVitals || h.readSport
-
-  // Off can mean two things for what is already there, so it asks; closing the sheet keeps it on.
-  const askOff = () => menuSheet({
-    title: c.stop,
-    subtitle: c.stopSub,
-    items: [
-      { icon: 'check', label: t('Stop, keep what it wrote'), onClick: turnOff(false) },
-      { icon: 'trash', label: t('Stop and remove what it wrote'), danger: true, onClick: turnOff(true) },
-    ],
-  })
-
-  return (
-    <Section title={c.section}
-      footer={[h.on && c.footer, h.on && ios && airpods && t('AirPods Pro 3 or Powerbeats Pro 2 in? Your iPhone measures the heart rate for every set, unless your Apple Watch is already on it.'), reading && (h.readWeight && h.wHistory ? t('openGym reads only while it is open: heart rate for workouts of the last day, weigh-ins of the last year. Older workouts stay as they are.') : t('openGym reads only while it is open: heart rate for workouts of the last day, weigh-ins of the last 30 days. Older workouts stay as they are.'))].filter(Boolean).join(' ') || null}>
-      <Row icon="heart" iconTint="var(--red)" title={c.write}
-        subtitle={t('Finished workouts and weigh-ins, from this phone only.')}>
-        <Switch checked={!!h.on} disabled={busy} onChange={v => (v ? turnOn() : askOff())} />
-      </Row>
-      {h.on && h.error === 'permission' && <Row icon="warning" iconTint="var(--orange)"
-        title={t('Permission withdrawn. Tap to allow again')} accessory="chevron" onClick={turnOn} />}
-      <Row icon="heart" iconTint="var(--red)" title={t('Heart rate from your watch')}
-        subtitle={t('After a workout, each set gets the heart rate your watch saved. Garmin, Fitbit, Galaxy Watch and friends welcome.')}>
-        <Switch checked={!!h.readHr} disabled={busy} onChange={toggleRead('hr')} />
-      </Row>
-      <Row icon="scale" iconTint="var(--teal)" title={t('Weigh-ins from other apps')}
-        subtitle={t('Your smart scale’s weigh-ins land here. One you type in yourself always wins.')}>
-        <Switch checked={!!h.readWeight} disabled={busy} onChange={toggleRead('weight')} />
-      </Row>
-      <Row icon="scale" iconTint="var(--purple)" title={t('Body composition from your scale')}
-        subtitle={ios ? t('Body fat and lean mass, as your scale saved them. Shown under Body measurements, never mixed into what you log.') : t('Body fat, lean mass, bone mass, body water and BMR, as your scale saved them. Shown under Body measurements, never mixed into what you log.')}>
-        <Switch checked={!!h.readBody} disabled={busy} onChange={toggleRead('body')} />
-      </Row>
-      {/* Vitals (v1.4.5, lib/vitals.js): what the Daily form card and the check-in use. Explained
-          before the system's own dialog, which asks for each of the four on its own. */}
-      <Row icon="moon" iconTint="var(--indigo)" title={t('Sleep, resting heart rate, HRV and steps')}
-        subtitle={t('For the Daily form card in Stats and your check-in. Read on this phone only, never sent anywhere.')}>
-        <Switch checked={!!h.readVitals} disabled={busy} onChange={v => (v
-          ? confirmSheet({ title: t('Read your vitals?'),
-            message: ios
-              ? t('openGym asks Apple Health for your sleep, resting heart rate, heart rate variability and steps. Allow the ones you like. They stay on this phone, in openGym’s own file, and never go to a server.')
-              : t('openGym asks Health Connect for your sleep, resting heart rate, heart rate variability and steps. Allow the ones you like. They stay on this phone, in openGym’s own file, and never go to a server.'),
-            confirmText: t('Continue'), onConfirm: () => toggleRead('vitals')(true) })
-          : toggleRead('vitals')(false))} />
-      </Row>
-      {/* Sport (v1.4.5, gm-hooks, lib/activities.js): runs, rides and matches other apps saved,
-          as activities in the calendar and the recovery map. openGym's own workouts stay out. */}
-      <Row icon="figureRun" iconTint="var(--blue)" title={t('Runs, rides and matches from other apps')}
-        subtitle={t('Strava, your watch, Runna and friends: their sessions show in your calendar and tire the right muscles. No sets, no volume.')}>
-        <Switch checked={!!h.readSport} disabled={busy} onChange={toggleRead('sport')} />
-      </Row>
-      {/* The Apple Watch's Zones page: max heart rate from the age, a watch setting (show.zones).
-          On asks Apple Health (the watch app shares this app's permissions), or opens it once answered. */}
-      {ios && isOn(S, 'watch') && <Row icon="heart" iconTint="var(--orange)" title={t('Birth date, for heart-rate zones')}
-        subtitle={t('Your Apple Watch works out your heart-rate zones from your age. Allow Date of Birth, or change it later in Apple Health.')}>
-        <Switch aria-label={t('Birth date, for heart-rate zones')} checked={zones} disabled={busy} onChange={v => {
-          setZones(writeWatchPrefs({ show: { zones: v } }).show.zones)
-          if (v) allowBirthDate().catch(() => {})
-        }} />
-      </Row>}
-      {reading && h.readError === 'permission' && <Row icon="warning" iconTint="var(--orange)"
-        title={t('Permission withdrawn. Tap to allow again')} accessory="chevron"
-        onClick={() => toggleRead(h.readHr ? 'hr' : h.readWeight ? 'weight' : h.readBody ? 'body' : h.readVitals ? 'vitals' : 'sport')(true)} />}
-      {(h.on || reading) && <Row icon="list" iconTint="var(--blue)" title={c.open}
-        accessory="chevron" onClick={() => openHealthConnect().catch(() => {})} />}
-    </Section>
-  )
 }

@@ -53,7 +53,6 @@ import { installChipDrag } from './lib/hchips.js'
 import { syncPushSubscription } from './lib/push.js'
 import { MOBILE, nativePlatform } from './lib/mobile.js'
 import { isOn } from './lib/modules.js'
-import { easyRouteOff } from './lib/easy-policy.js'
 import { useTour } from './lib/tour.js'
 import { exitWorkoutEdit, startFlow, beginWorkout, bwSheet, finishWorkoutNow, confirmSheet } from './sheets.jsx'
 import { BrandMark } from './components/BrandLogo.jsx'
@@ -97,19 +96,14 @@ function lazyView(load) {
     return View ? <View {...props} /> : <Suspense fallback={null}><Lazy {...props} /></Suspense>
   }
 }
-const Admin = lazyView(() => import('./views/Admin.jsx'))
 const CoachChat = lazyView(() => import('./views/CoachChat.jsx'))
-const Connect = lazyView(() => import('./views/Connect.jsx'))
 const Measurements = lazyView(() => import('./views/Measurements.jsx'))
 const CoachIntake = lazyView(() => import('./views/CoachIntake.jsx'))
 const CoachSetup = lazyView(() => import('./views/CoachSetup.jsx'))
-const Assistants = lazyView(() => import('./views/Assistants.jsx'))
 const StructuralBalance = lazyView(() => import('./views/StructuralBalance.jsx'))
 const Tools = lazyView(() => import('./views/Tools.jsx'))
 const Journal = lazyView(() => import('./views/Journal.jsx'))
 const ProgressPhotos = lazyView(() => import('./views/ProgressPhotos.jsx'))
-// The trainer dashboard (docs/TRAINERS.md): only for sessions that train someone or lead a gym.
-const Trainer = lazyView(() => import('./views/Trainer.jsx'))
 // The tabs and screens past Home (Stats, History, the Library, Settings, ...) as well: a start
 // only needs Home, and these are fetched right behind it the same way.
 const CheckIn = lazyView(() => import('./views/CheckIn.jsx'))
@@ -475,11 +469,9 @@ function Shell() {
       <Route path="/journal" element={<Journal />} />
       {isOn(S, 'body') && <Route path="/progress-photos" element={<ProgressPhotos />} />}
       {isOn(S, 'body') && <Route path="/measurements" element={<Measurements />} />}
-      {/* The MCP connector's consent screen (api/oauth.js): an assistant sent the browser here.
-          Easy Pro serves no connector, admin or trainer screens (lib/easy-policy.js): their
-          routes fall through to the catch-all below, like a module switched off. */}
-      {!easyRouteOff('/connect') && <Route path="/connect/:id" element={<Connect />} />}
-      {!easyRouteOff('/assistants') && <Route path="/assistants" element={<Assistants />} />}
+      {/* The MCP connector's consent screen, the assistant connector, the admin dashboard and the
+          trainer dashboard are not part of Easy Pro (lib/easy-policy.js): the screens and their
+          routes are gone, so a stale link or a bookmark lands on the catch-all below. */}
       <Route path="/settings" element={<SettingsRoute />} />
       {/* Easy Pro 只有一套账户（数字账号 + 密码，lib/easy-account.js）：设置里的「账号」不再通向
           上游的「连接自托管服务器 / 通行密钥」页，任何落到那里的链接都改去统一账户页。 */}
@@ -492,12 +484,6 @@ function Shell() {
       {isOn(S, 'coach') && <Route path="/coach/intake" element={<CoachIntake />} />}
       {isOn(S, 'coach') && <Route path="/coach/proposal" element={<Navigate to="/coach" replace />} />}
       {isOn(S, 'coach') && <Route path="/coach/setup" element={<CoachSetup />} />}
-      {/* Until boot has asked /api/me, the cached user may be from before an admin grant (or there is
-          none yet): a reload on /admin waits for the answer instead of bouncing to Home. */}
-      {!easyRouteOff('/admin') && <Route path="/admin" element={user?.admin ? <Admin /> : ready ? <Navigate to="/recovery" replace /> : null} />}
-      {/* The dashboard decides for itself once the config is in, so a deep link survives the boot. */}
-      {!easyRouteOff('/trainer') && user && <Route path="/trainer" element={<Trainer />} />}
-      {!easyRouteOff('/trainer') && user && <Route path="/trainer/m/:id" element={<Trainer />} />}
       <Route path="*" element={<Navigate to="/recovery" replace />} />
     </Routes>
   ))

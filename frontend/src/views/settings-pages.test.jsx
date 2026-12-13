@@ -144,10 +144,13 @@ describe('the root', () => {
     // 回收站与冲突记录 / 导入旧版数据 / 健康设备 仍然是独立页面，不是设置页。
     act(() => rowTitled('回收站与冲突记录').click())
     expect(mocks.navs.at(-1)).toEqual(['/recover', { state: { from: '/settings' } }])
-    // 策略生效时 Zepp 那一页不再提供：它只能通过上游服务器配对，而策略把那个服务器关掉了。
-    expect(pageVisible('zepp', { user: { id: 'u' }, offPages: ['integrations', 'zepp'] })).toBe(false)
-    // 搜「zepp」仍会命中「模块」页里手表那一行（它的说明里提到 Zepp），但不会再有 Zepp 设置页。
-    expect(searchSettings('zepp', { user: { id: 'u' }, offPages: ['integrations', 'zepp'] }).some(h => h.page === 'zepp')).toBe(false)
+    // Zepp / Integrations / API tokens / Trainer & gym 的页面连同屏幕已经从构建里删除：
+    // 既没有页面，搜索也命中不到它们（搜「zepp」只会命中「模块」页里手表那一行）。
+    for (const gone of ['zepp', 'integrations', 'api-tokens', 'trainer']) {
+      expect(PAGES[gone], gone).toBeUndefined()
+      expect(pageVisible(gone, { user: { id: 'u' } }), gone).toBe(false)
+      expect(searchSettings(gone, { user: { id: 'u' } }).some(h => h.page === gone), gone).toBe(false)
+    }
   })
 
   it('marks the page rows so a long preview wraps instead of losing its second half', () => {
@@ -200,14 +203,12 @@ describe('the root', () => {
     expect(host.querySelector('.sp-acct .lrow-t').textContent).toBe('账户')
   })
 
-  // #1105: one Watches row on the phones; the web has only Zepp, so its row stays on the root.
-  it('groups the watches on a phone, and keeps Zepp on the root on the web', () => {
+  // #1105: one Watches row on the phones. The web has no watch page of its own (Zepp is gone).
+  it('groups the watches on a phone, and offers none on the web', () => {
     const phone = { mobile: true, ios: true, android: false }
     expect(pageVisible('watches', phone)).toBe(true)
     expect(pageVisible('watches', { ...phone, mod: id => id !== 'watch' })).toBe(false)
     expect(pageVisible('watches', { user: { id: 'u' } })).toBe(false)
-    expect(onRoot('zepp', phone)).toBe(false)
-    expect(onRoot('zepp', { user: { id: 'u' } })).toBe(true)
     expect(pageTrail('garmin')).toBe('Watches › Garmin')
     // The Wear OS watch (1.4.5) joins the others under Watches on Android, never a row of its own.
     const android = { mobile: true, ios: false, android: true }
@@ -218,17 +219,17 @@ describe('the root', () => {
     mocks.MOBILE = true
     mount()
     expect(titles()).toContain('Watches')
-    for (const w of ['Apple Watch', 'Garmin', 'Zepp OS watch']) expect(titles()).not.toContain(w)
+    for (const w of ['Apple Watch', 'Garmin']) expect(titles()).not.toContain(w)
     mount('watches')
     // this test phone is not known to be an iPhone, so no Apple Watch (pageVisible above covers it)
-    expect(titles()).toEqual(['Garmin', 'Zepp OS watch'])
+    expect(titles()).toEqual(['Garmin'])
     act(() => rowTitled('Garmin').click())
     expect(mocks.navs).toEqual([['/settings/garmin']])
     mocks.MOBILE = false
     mocks.user = { id: 'u1', name: 'Dana' }
     mount()
-    expect(titles()).toContain('Zepp OS watch')
     expect(titles()).not.toContain('Watches')
+    expect(titles()).not.toContain('Zepp OS watch')
   })
 
   it('a row opens its page; the Coach row opens the phone Coach setup; the card opens Easy Pro\'s account page', () => {
@@ -240,30 +241,24 @@ describe('the root', () => {
     expect(mocks.navs).toEqual([['/settings/alerts'], ['/coach/setup'], ['/account', { state: { from: '/settings' } }]])
   })
 
-  it('in a hosted app, an admin gets the Coach row too, straight to the Coach card of the admin dashboard', () => {
+  it('never offers the admin dashboard or the assistants screen: neither is in this build', () => {
     mocks.config = { coach: { enabled: true } }
-    mocks.user = { id: 'u1', name: 'Dana' }
-    mount()
-    expect(titles()).not.toContain('AI Coach')
     mocks.user = { id: 'u1', name: 'Dana', admin: true }
     mount()
-    expect(rowTitled('AI Coach').textContent).toContain('Admin')
-    // in Connections; the assistants' row is not offered in a build that does not serve that screen
+    // The admin dashboard and the assistants connector are gone from the build, so no row leads there.
+    expect(rowTitled('AI Coach')).toBeUndefined()
     expect(rowTitled('Use your subscription')).toBeUndefined()
-    act(() => rowTitled('AI Coach').click())
-    expect(mocks.navs).toEqual([['/admin', { state: { section: 'coach' } }]])
+    expect(mocks.navs).toEqual([])
   })
 
-  it('only while the server offers the Coach, so the row never leads to an admin page without it (#683)', () => {
+  // The admin dashboard is not in this build, so the admin's Coach row has nowhere to lead.
+  it('never offers the admin Coach row, whatever the server says (#683)', () => {
     mocks.user = { id: 'u1', name: 'Dana', admin: true }
-    mount()
-    expect(titles()).not.toContain('AI Coach')
-    mocks.config = { coach: null }
     mount()
     expect(titles()).not.toContain('AI Coach')
     mocks.config = { coach: { enabled: true } }
     mount()
-    expect(titles()).toContain('AI Coach')
+    expect(titles()).not.toContain('AI Coach')
   })
 
   it('searches every setting and a hit goes to its page with the row to flash', () => {
@@ -288,11 +283,9 @@ describe('the root', () => {
 // the one Settings builds (views/Settings.jsx) for the same mocks; push-dependent web rows are
 // the exception the page settles on open (`via`), tested on their own below.
 describe('the search lands on a row', () => {
-  // CodeRabbit on #1129: the subscription row sits on the root now, so its hit says Settings, not Look & Home.
-  it('finds Use your subscription on the first screen', () => {
-    const hit = searchSettings('subscription', guestWeb, s => s).find(h => h.title === 'Use your subscription')
-    expect(hit.trail).toBe('Settings')
-    expect(searchSettings('look', guestWeb, s => s).map(h => h.title)).not.toContain('Use your subscription')
+  // The assistants connector is not in this build, so nothing can lead to it.
+  it('never finds Use your subscription', () => {
+    expect(searchSettings('subscription', guestWeb, s => s).map(h => h.title)).not.toContain('Use your subscription')
   })
 
   // CodeRabbit on #1120: a hit must lead to a row that is there, and say it once.
@@ -352,8 +345,6 @@ describe('the search lands on a row', () => {
     'gym: Checking…', // the page loading
     'gym-find: Current location', // a search result, not a setting
     'voice: Try it', // plays a sample
-    'zepp: Install the watch app', // a link to the install guide
-    'integrations: Strava', 'integrations: openNutrition', // brand names, not translated: the Integrations page's own words find them
     'about: openGym', 'about: NOTICE.md', // proper nouns on Easy Pro's about page: the licence row above them is the searchable one
     'live: Effort', // reads "Effort (RIR)" once effort is on; "Effort per set" answers the word
     'themes: Advent calendar', // a link to the December theme's own screen, not a setting
@@ -414,8 +405,8 @@ describe('the search lands on a row', () => {
     expect(searchSettings('test notification', web, tr).map(h => h.title)).toEqual(['Send test notification'])
     expect(searchSettings('server', web, tr).map(h => h.title)).toContain('Sync now')
     // Full QA 146: the daily WebDAV backup was a row on Data & backup that the search never found.
-    // Both homes of the WebDAV backup: the Data & backup row and the Integrations card (#1120).
-    expect(searchSettings('webdav', web, tr).map(h => h.title).sort()).toEqual(['Back up to WebDAV', 'WebDAV backup'])
+    // The Integrations card that used to be its second home is not in this build.
+    expect(searchSettings('webdav', web, tr).map(h => h.title).sort()).toEqual(['Back up to WebDAV'])
     expect(searchSettings('nextcloud', web, tr).map(h => h.title)).toContain('Back up to WebDAV')
     expect(searchSettings('webdav', { ...web, offline: true }, tr)).toEqual([])
     for (const [q, title] of [['rest before the next', 'Rest before the next exercise'], ['new exercises', 'New exercises start with'],
@@ -496,7 +487,7 @@ describe('the pages', () => {
   it('each search entry is a row on its page (guest in a browser)', () => {
     const byPage = {}
     for (const e of SEARCH) if (pageVisible(PAGES[e.page].parent || e.page, guestWeb) && (!e.when || e.when(guestWeb))) (byPage[e.page] ||= []).push(e.title)
-    expect(Object.keys(byPage).sort()).toEqual(['about', 'account', 'advanced', 'alerts', 'data', 'equipment', 'integrations', 'live', 'look', 'modules', 'plan', 'privacy', 'themes', 'units', 'voice', 'workout'])
+    expect(Object.keys(byPage).sort()).toEqual(['about', 'account', 'advanced', 'alerts', 'data', 'equipment', 'live', 'look', 'modules', 'plan', 'privacy', 'themes', 'units', 'voice', 'workout'])
     for (const [page, want] of Object.entries(byPage)) {
       mount(page)
       // A row, or a button with the same words (the "Works with" chips on Integrations).

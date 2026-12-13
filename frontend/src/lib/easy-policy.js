@@ -18,27 +18,15 @@ export const EASY_OFF_MODULES = Object.freeze(['motivation', 'coach', 'community
 
 // Screens that are not part of Easy Pro's product and have no entry anywhere in it: the instance
 // admin dashboard, the trainer dashboard (Easy Pro has 训练搭子 instead), the assistant connector
-// and the MCP consent screen. Their routes fall through to the catch-all redirect (App.jsx).
+// and the MCP consent screen. Their routes and their screens are gone from the build; a stale
+// link or a bookmark lands on the catch-all redirect (App.jsx).
 export const EASY_OFF_ROUTES = Object.freeze(['/admin', '/trainer', '/assistants', '/connect'])
 
-// Settings pages Easy Pro does not serve. `integrations` is off as a module, but its settings page
-// carries no `mod` of its own, so the module switch alone leaves it on the root and in the search:
-// it offers Apple Health / Health Connect / Garmin / webhooks / MCP — none of which Easy Pro has.
-// What is useful there (CSV export, importing from another app) is already in 数据与备份.
-export const EASY_OFF_PAGES = Object.freeze(['integrations'])
-
-// Pages that only go away with the policy itself (applyEasyPolicy), because what they need is
-// switched off there: `zepp` pairs a watch through the upstream server (lib/watch-relay.js), and
-// `setUpstreamServer(false)` below makes that server unreachable, so the page could only ever
-// tell people to connect to a server Easy Pro does not have. Easy Pro's own device page is
-// 健康设备 (/xiaomi). Without the policy the base keeps both pages, as upstream ships them.
-export const EASY_POLICY_OFF_PAGES = Object.freeze(['zepp'])
-
-/** Whether a path is one Easy Pro does not serve. */
-export const easyRouteOff = pathname => {
-  const p = String(pathname || '')
-  return EASY_OFF_ROUTES.some(route => p === route || p.startsWith(route + '/'))
-}
+// Settings pages Easy Pro does not serve, and whose screens are no longer in the build: the
+// Integrations directory (Apple Health / Health Connect / Garmin / webhooks / MCP), API tokens,
+// Trainer & gym and the Zepp watch page. What was useful there (CSV export, importing from
+// another app) is already in 数据与备份.
+export const EASY_OFF_PAGES = Object.freeze([])
 
 /** Applies the policy. Idempotent, so it is safe to call from a module scope. */
 export let easyPolicyActive = false

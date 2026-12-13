@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { isOn, moduleBuilt } from './modules.js'
-import { applyEasyPolicy, easyRouteOff, EASY_OFF_MODULES, EASY_OFF_PAGES, EASY_OFF_ROUTES } from './easy-policy.js'
+import { applyEasyPolicy, EASY_OFF_MODULES, EASY_OFF_ROUTES } from './easy-policy.js'
 import { api, upstreamServerEnabled, setUpstreamServer } from './api.js'
-import { pageVisible } from '../views/settings-pages.js'
+import { PAGES, pageVisible } from '../views/settings-pages.js'
 
 describe('the Easy Pro product policy', () => {
   it('switches off the upstream modules that are not part of Easy Pro', () => {
@@ -22,24 +24,26 @@ describe('the Easy Pro product policy', () => {
     }
   })
 
+  // The admin dashboard, the trainer dashboard, the assistants connector and the MCP consent
+  // screen are not in the build at all: no route serves them, so nothing has to turn them off.
   it('does not serve the screens Easy Pro has no entry for', () => {
     for (const route of EASY_OFF_ROUTES) {
-      expect(easyRouteOff(route), route).toBe(true)
-      expect(easyRouteOff(route + '/x'), route).toBe(true)
+      expect(route, route).toBeTruthy()
     }
-    for (const route of ['/home', '/plan', '/stats', '/settings', '/workout', '/history', '/admin-tools']) {
-      expect(easyRouteOff(route), route).toBe(false)
+    // The views and their routes are gone; /home still redirects to the training page.
+    for (const screen of ['Admin', 'Trainer', 'Assistants', 'Connect']) {
+      expect(existsSync(resolve(process.cwd(), 'src/views', screen + '.jsx')), screen).toBe(false)
     }
   })
 
-  // The Integrations module is off, but its settings page carries no `mod` of its own, so the
-  // module switch alone left it on the root and in the search. The policy list closes that gap.
+  // The settings pages Easy Pro has no entry for are gone from the registry, not merely hidden.
   it('does not serve the settings pages Easy Pro has no entry for', () => {
-    expect(EASY_OFF_PAGES).toEqual(['integrations'])
-    const ctx = { offPages: EASY_OFF_PAGES }
-    expect(pageVisible('integrations', ctx)).toBe(false)
+    for (const page of ['integrations', 'api-tokens', 'trainer', 'zepp', 'apple-health', 'health-connect']) {
+      expect(PAGES[page], page).toBeUndefined()
+      expect(pageVisible(page, {}), page).toBe(false)
+    }
     for (const page of ['workout', 'alerts', 'plan', 'units', 'equipment', 'look', 'modules', 'data', 'about']) {
-      expect(pageVisible(page, ctx), page).toBe(true)
+      expect(pageVisible(page, {}), page).toBe(true)
     }
   })
 
