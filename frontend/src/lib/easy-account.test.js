@@ -139,6 +139,20 @@ describe('统一账户的门面', () => {
     expect(gone.account.status().signedIn).toBe(false)
   })
 
+  it('退出并移除：账户在这台设备上的副本也删掉；普通退出则留着', async () => {
+    const a = make({ rows: [profileRow('p1', 1), setRow('s1', 'p1', 2)] })
+    await a.account.login('13800138000', 'secret123')
+    expect(a.storage.getItem('easy_account_state_v1:u1')).toBeTruthy()
+    expect(await a.account.logout()).toEqual({ forgot: false })
+    expect(a.storage.getItem('easy_account_state_v1:u1')).toBeTruthy()
+
+    const b = make({ storage: a.storage, initial: a.box.S, client: fakeClient({ rows: [profileRow('p1', 1)] }) })
+    await b.account.login('13800138000', 'secret123')
+    expect(await b.account.logout({ forget: true })).toEqual({ forgot: true })
+    expect(b.storage.getItem('easy_account_state_v1:u1')).toBe(null)
+    expect(b.account.status().signedIn).toBe(false)
+  })
+
   it('读取历史失败不影响登录：账户已登录，失败原因如实记在结果里', async () => {
     const client = fakeClient({ rows: [] })
     client.rpc = async name => { if (name === 'easy_v2_pull') throw new Error('boom'); throw new Error('unexpected') }
