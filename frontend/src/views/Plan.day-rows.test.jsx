@@ -109,12 +109,11 @@ describe('Plan — the menu', () => {
     expect(openMenu().items.filter(Boolean).map(i => i.label)).not.toContain('Coach')
   })
 
-  it('greys out share and print while there is nothing to share, and says why', () => {
+  it('greys out share while there is nothing to share, and says why', () => {
     mount()
     const menu = openMenu()
     const item = label => menu.items.find(i => i && i.label === label)
     expect(item('Export plan file').disabled).toBe(true)
-    expect(item('Print / Save as PDF').disabled).toBe(true)
     expect(item('Import a plan file').disabled).toBeFalsy()
     expect(menu.subtitle).toContain('Add an exercise to a routine first')
   })
