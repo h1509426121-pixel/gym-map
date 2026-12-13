@@ -28,6 +28,7 @@ import { stepPlaces } from './lib/progression.js'
 import { applyOrientation } from './lib/orientation.js'
 import { initBackButton } from './lib/back.js'
 import { installEdgeSwipeBack, BACK_PREVIEW_EVENT } from './lib/edge-swipe-back.js'
+import { installStationSwipe } from './lib/easy-swipe-stations.js'
 import { pageMotion } from './lib/page-motion.js'
 import { startWatchSync, bindWatchAppActions, patchSetIn, watchStatus, watchClaimed, onWatchClaim, markDiscarded, notePhoneOpen, ensureWatchSet } from './lib/watch-sync.js'
 import { buildSessionEntry } from './lib/session-start.js'
@@ -296,6 +297,13 @@ function Shell() {
   // Click-drag a horizontal chip strip to scroll it sideways (lib/hchips.js) — on a desktop
   // browser there's otherwise no way to reach the filters past the edge.
   useEffect(() => installChipDrag(), [])
+  // 一级页面之间的左右滑动（lib/easy-swipe-stations.js）：恢复 → 今日训练 → 周计划 → 数据。
+  // 只在这四个站点页面上生效；边缘返回、标签条、训练页的记组滑动都不受影响。
+  useEffect(() => {
+    const el = document.getElementById('app')
+    if (!el) return
+    return installStationSwipe({ el, getPath: () => pathRef.current, navigate })
+  }, [navigate])
   // Once per signed-in boot, hand the server this browser's push subscription again (see
   // lib/push.js): a subscription the instance lost is back before the next reminder is due,
   // with nobody having to visit Settings. Web only — the APK has no service worker.
