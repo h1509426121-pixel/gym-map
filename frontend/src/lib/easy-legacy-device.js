@@ -36,33 +36,18 @@ export function legacyCounts(data) {
 }
 
 /**
- * 找出这台设备上的旧版训练数据：先看本机键，再看旧账户作用域的键。
- * @returns {{key: string, data: object, scoped: boolean}[]} 能读懂的那些，按「本机优先、账户键按名字」排好。
+ * 只读取当前作用域。已登录时必须同时匹配旧账户存储键和唯一训练档案。
  */
-export function findLegacyTraining(storage = globalThis.localStorage) {
-  const found = []
-  if (!storage || typeof storage.getItem !== 'function') return found
-  const read = key => {
-    let raw = null
-    try { raw = storage.getItem(key) } catch { return null }
-    if (!raw) return null
-    try { const data = JSON.parse(raw); return isLegacyTraining(data) ? data : null } catch { return null }
-  }
-  const local = read(LEGACY_TRAINING_KEY)
-  if (local) found.push({ key: LEGACY_TRAINING_KEY, data: local, scoped: false })
-  // 旧账户作用域：`easy-pro-account-scope:<账户>:gym-map-training-v1`
-  const scopedKeys = []
+export function findLegacyTraining(storage = globalThis.localStorage, { owner = null, profileId = null, pending = false } = {}) {
+  if (pending || (owner && !profileId)) return []
+  const key = owner ? `${LEGACY_SCOPE_PREFIX}${owner}:${LEGACY_TRAINING_KEY}` : LEGACY_TRAINING_KEY
   try {
-    for (let i = 0; i < storage.length; i++) {
-      const key = storage.key(i)
-      if (typeof key === 'string' && key.startsWith(LEGACY_SCOPE_PREFIX) && key.endsWith(':' + LEGACY_TRAINING_KEY)) scopedKeys.push(key)
-    }
-  } catch { /* 存储不让列键：只按本机键找 */ }
-  for (const key of scopedKeys.sort()) {
-    const data = read(key)
-    if (data) found.push({ key, data, scoped: true })
-  }
-  return found
+    const data = JSON.parse(storage.getItem(key) || 'null')
+    if (!isLegacyTraining(data)) return []
+    if (owner && (data.profiles.length !== 1 || data.profiles[0]?.id !== profileId ||
+        ['sets', 'activities', 'sports', 'bodyStats', 'plans'].some(kind => list(data[kind]).some(row => row?.profileId !== profileId)))) return []
+    return [{ key, data, scoped: !!owner }]
+  } catch { return [] }
 }
 
 /** 旧版数据里有没有真的记过东西（空壳不算）。 */

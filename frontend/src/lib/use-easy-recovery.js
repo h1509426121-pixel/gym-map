@@ -4,11 +4,11 @@ import { useEasyAccountStatus } from './easy-account-status.js'
 import { readRecovery } from './easy-recovery-read.js'
 
 export function useEasyRecovery(S) {
-  const { account } = useEasyAccountStatus()
+  const { account, owner } = useEasyAccountStatus()
   const [result, setResult] = useState(null)
   const [attempt, setAttempt] = useState(0)
   const facade = getEasyAccount()
-  const cached = useMemo(() => account ? facade.cachedLegacySets() : null, [account, facade])
+  const cached = useMemo(() => account ? facade.cachedLegacySets() : facade.previewLegacyRecovery(), [account, facade, owner])
   useEffect(() => {
     if (!account) { setResult(null); return }
     let disposed = false
@@ -20,8 +20,10 @@ export function useEasyRecovery(S) {
     return () => { disposed = true }
   }, [account, attempt, facade])
   const current = account && result?.account === account && result?.attempt === attempt ? result : null
+  const rows = current?.rows ?? cached ?? undefined
+  const view = useMemo(() => readRecovery(S, Date.now(), rows), [S, rows])
   return {
-    ...readRecovery(S, Date.now(), current?.rows ?? cached ?? undefined),
+    ...view,
     legacyLoading: !!account && !current && !cached,
     legacyError: !!current?.error,
     retryLegacy: () => setAttempt(n => n + 1),

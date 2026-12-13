@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { todayISO } from '../lib/format.js'
@@ -10,6 +10,7 @@ import { weightTrend } from '../lib/weigh-ins.js'
 import EasySettingsLink from '../components/EasySettingsLink.jsx'
 import Icon from '../components/Icon.jsx'
 import { findLegacyTraining, legacyCounts, legacyHasRecords } from '../lib/easy-legacy-device.js'
+import { useEasyAccountStatus } from '../lib/easy-account-status.js'
 
 // 数据 — Easy Pro 三个一级入口之一。
 //
@@ -64,7 +65,10 @@ export default function EasyData() {
   const last = useMemo(() => recentWorkouts(S, 1)[0] || null, [S])
   const total = (S.workouts || []).length
   // 这台设备上旧版（升级前的界面）留下的记录：只读地找一次，页面只提示、不自动导入。
-  const [legacy] = useState(() => findLegacyTraining().filter(item => legacyHasRecords(item.data)))
+  const { account, owner } = useEasyAccountStatus()
+  const legacy = useMemo(() => findLegacyTraining(undefined, {
+    owner, profileId: account?.legacy_profile_id, pending: !!owner && account?.user_id !== owner,
+  }).filter(item => legacyHasRecords(item.data)), [account, owner])
   const legacySets = legacy.reduce((n, item) => n + (legacyCounts(item.data)?.sets || 0), 0)
 
   // 最近睡眠与恢复：只摆真的有的读数；一项都没有就只留一句话。

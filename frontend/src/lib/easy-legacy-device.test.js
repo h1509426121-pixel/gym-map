@@ -39,7 +39,7 @@ describe('旧版本机数据', () => {
     expect(isLegacyTraining({ ...legacy, _schemaVersion: 2 })).toBe(false)
   })
 
-  it('本机键与旧账户作用域的键都找得到，本机优先', () => {
+  it('只找当前本机或本人档案的缓存，等待确认时不读', () => {
     const storage = memoryStorage({
       'gym-map-training-v1': JSON.stringify(legacy),
       'easy-pro-account-scope:u1:gym-map-training-v1': JSON.stringify(legacy),
@@ -47,9 +47,12 @@ describe('旧版本机数据', () => {
       'gym_state_v1': '{"workouts":[]}',
     })
     const found = findLegacyTraining(storage)
-    expect(found.map(f => f.key)).toEqual(['gym-map-training-v1', 'easy-pro-account-scope:u1:gym-map-training-v1'])
+    expect(found.map(f => f.key)).toEqual(['gym-map-training-v1'])
     expect(found[0].scoped).toBe(false)
-    expect(found[1].scoped).toBe(true)
+    expect(findLegacyTraining(storage, { owner: 'u1', profileId: 'p1' }).map(f => f.key)).toEqual(['easy-pro-account-scope:u1:gym-map-training-v1'])
+    expect(findLegacyTraining(storage, { owner: 'u2', profileId: 'p1' })).toEqual([])
+    expect(findLegacyTraining(storage, { owner: 'u1', profileId: 'p2' })).toEqual([])
+    expect(findLegacyTraining(storage, { pending: true })).toEqual([])
   })
 
   it('坏掉的 JSON 不报错，只是不算', () => {

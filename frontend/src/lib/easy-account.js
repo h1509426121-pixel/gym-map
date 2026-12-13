@@ -66,14 +66,17 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
   }
   let legacyRequest = null
   let legacyCache = null
+  function legacySnapshot(owner) {
+    const key = legacyCacheKey(owner)
+    const hit = legacyCache?.key === key ? legacyCache : JSON.parse(storage.getItem(key) || 'null')
+    return hit?.key === key && Array.isArray(hit.rows) && Number.isFinite(hit.at) ? hit : null
+  }
   function cachedLegacy(expected) {
     if (!expected) return null
     try {
       assertOwner(expected)
-      const key = legacyCacheKey(expected.user_id)
-      const hit = legacyCache?.key === key ? legacyCache : JSON.parse(storage.getItem(key) || 'null')
-      return hit?.profileId === expected.legacy_profile_id && Array.isArray(hit.rows) && Number.isFinite(hit.at)
-        ? hit : null
+      const hit = legacySnapshot(expected.user_id)
+      return hit?.profileId === expected.legacy_profile_id ? hit : null
     } catch { return null }
   }
 
@@ -401,6 +404,16 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
     rpc: (name, params = {}) => { if (!account) throw new Error('请先登录'); return client.rpc(name, params) },
     importHistory: guard(importHistory),
     cachedLegacySets: () => cachedLegacy(account)?.rows ?? null,
+    // Preview only the device's last confirmed scope while the same local session is restoring.
+    // Record details and network operations still require the confirmed account.
+    previewLegacyRecovery() {
+      try {
+        const owner = activeOwner(storage)
+        if (account || !owner || client.localIdentity() !== owner) return null
+        return legacySnapshot(owner)?.rows.map(({ id, day, movementId, equipmentId, recordedAt, rir, note, reps, setType, name }) =>
+          ({ id, day, movementId, equipmentId, recordedAt, rir, note, reps, setType, name })) ?? null
+      } catch { return null }
+    },
     async readLegacySets({ force = false } = {}) {
       const expected = account
       if (!expected) throw new Error('请先登录')

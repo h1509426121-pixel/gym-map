@@ -6,6 +6,7 @@ import { confirmSheet } from '../sheets.jsx'
 import { migrateProfile } from '../lib/easy-migrate.js'
 import { applyMigratedState, appendImportLog, readImportLog, removeImportLog, revertMigratedImport } from '../lib/easy-migrate-import.js'
 import { findLegacyTraining, legacyBackup, legacyCounts, legacyHasRecords } from '../lib/easy-legacy-device.js'
+import { useEasyAccountStatus } from '../lib/easy-account-status.js'
 
 // 导入旧版数据 —— 数据下的二级页：把第三代（schema 1）的备份文件、或这台设备上旧版留下的本机记录迁进这台设备。
 //
@@ -40,6 +41,11 @@ function readJson(file, onOk, onBad) {
 }
 
 export default function EasyMigrate() {
+  const { account, owner } = useEasyAccountStatus()
+  return <MigrateForOwner key={account?.user_id || (owner ? 'pending' : 'local')} owner={owner} account={account} />
+}
+
+function MigrateForOwner({ owner, account }) {
   const nav = useNavigate()
   // 从设置（数据同步与备份）进来时，返回键回到设置；从数据页进来回到数据页。
   const from = useLocation().state?.from
@@ -59,7 +65,9 @@ export default function EasyMigrate() {
   const [done, setDone] = useState(null)
   const [log, setLog] = useState(readImportLog)
   // 这台设备上旧版（3.16.x 那套界面）留下的本机记录：只读地找出来，导入时走和备份文件同一条路。
-  const [legacy] = useState(() => findLegacyTraining().filter(item => legacyHasRecords(item.data)))
+  const [legacy] = useState(() => findLegacyTraining(undefined, {
+    owner, profileId: account?.legacy_profile_id, pending: !!owner && account?.user_id !== owner,
+  }).filter(item => legacyHasRecords(item.data)))
   const legacyLine = item => {
     const c = legacyCounts(item.data) || {}
     return [c.sets ? `${c.sets} 组训练` : '', c.plans ? `${c.plans} 个计划` : '', c.bodyStats ? `${c.bodyStats} 天体重` : '', c.sports ? `${c.sports} 条其它运动` : ''].filter(Boolean).join(' · ') || '没有可迁移的记录'
