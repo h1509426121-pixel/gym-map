@@ -67,6 +67,12 @@ getEasyAccount().restore().then(acc => {
   if (acc) import('./store/useDuo.js').then(m => m.useDuo.getState().pullInbox()).catch(() => {})
 }).catch(() => {})
 
+// 上次退出时留下的双人训练：现在没有进行中的训练就直接结束，并把待发箱里的代记记录投出去。
+import('./store/useDuo.js').then(m => {
+  const duo = m.useDuo.getState()
+  if (duo.session?.on && !useStore.getState().S?.active) duo.end().catch(() => {})
+}).catch(() => {})
+
 // The photos and videos of custom exercises, in every build (the phone and the demo included):
 // uploads of what the server lacks, the local clean-up, and the plan's files kept offline.
 startMediaSync(useStore)

@@ -7,6 +7,7 @@ import { useStore } from '../store/useStore.js'
 import { askLayout, shouldAskLayout } from '../components/LayoutPick.jsx'
 import { workoutControls } from '../lib/workout-controls.js'
 import { useUI } from '../store/useUI.js'
+import { useDuo } from '../store/useDuo.js'
 import { autoHoldsFor, forecastHolds, nextAutoHold } from '../lib/auto-holds.js'
 import { EXIDX, exOr, betterWeight, isAssisted } from '../lib/exercises.js'
 import { bestsFor, lastRowFor, oddValues } from '../lib/typo-check.js'
@@ -2408,6 +2409,10 @@ function ActiveWorkout() {
         if (restOnRecheck({ timerRunning: !!(rest && !rest.ready), unitDone: freshUnitDone, lastUnit: freshWorkoutDone })) startRest(restAfter, idx, { forSet: i, rest: restKindAfter({ row: fresh.entries[idx].sets[i], unitDone: freshUnitDone, superset: (freshUnit?.length || 0) > 1 }) })
         return
       }
+
+      // 双人训练（只有用户主动开启时才有会话）：我的这一组记完 → 只给我计时，并按设置轮换到搭子。
+      // 个人训练下这一句什么都不做。
+      if (fresh.entries[idx]?.sets?.[i]?.done) useDuo.getState().noteMySet({ restSec: restAfter ?? 0 })
 
       // With finished exercises folding away in the list, the one you just finished does too: the
       // marker moves on to what is left, so the open unit is the next thing to do (Discord: "view

@@ -22,12 +22,10 @@
    - 做法：演示构建，390×844 与 1280×900，开双人训练 → 记录搭子的一组 → 看轮换与两个独立的休息计时 →
      结束训练后确认自动退出双人模式；截图存 `docs/rebuild-evidence/`。
    - 验收：无控制台错误、无横向溢出、触控目标 ≥ 44px、不遮挡训练页的记组按钮。
-2. **我自己的组记完时也触发轮换与计时**
-   - 现状：只有搭子的组会走 `useDuo.getState().noteMySet()` 之外的路（搭子的组在双人条里记）；
-     我自己的组仍走现有训练流程，**还没有**接上「记完 → 给我计时 → 自动轮换」。
-   - 位置：`frontend/src/store/useDuo.js` 的 `noteMySet`；调用点应在训练页「记完一组」之后
-     （`frontend/src/views/Workout.jsx` 里组完成 / 休息开始的路径，或 store 里对应的动作）。
-   - 约束：只在双人会话开启时调用；不影响个人训练。
+2. **我自己的组记完时也触发轮换与计时**（已接上）
+   - 调用点：`frontend/src/views/Workout.jsx` 里「这一组是新进度」之后（`useDuo.getState().noteMySet({ restSec })`）。
+   - 约束：只有双人会话开启时才有作用；个人训练不受影响（`noteMySet` 内部先看会话）。
+   - 待真实页面验收：轮换与两个独立计时在真机 / 浏览器上的表现（本环境无可用 Chromium）。
 3. **搭子相关界面的多语言**
    - `frontend/src/views/EasyAccount.jsx`（搭子卡片）与 `frontend/src/components/EasyDuoBar.jsx` 目前是中文硬编码；
      要进 26 个语言包时走 `scripts/check-locales` 的同一套键。
