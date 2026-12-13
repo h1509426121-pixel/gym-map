@@ -525,7 +525,7 @@ export default function Settings({ page = null, find = null, via = null, entryKe
     coach: () => (coachLocal?.mode === 'server' ? t('Your server') : coachLocal?.mode === 'byok' ? t('Your API key') : t('Off')),
     data: () => '',
     integrations: () => '',
-    about: () => `Easy Pro · ${BUILD_ID.slice(0, 7)}`,
+    about: () => `v${__APP_VERSION__}`,
     watch: () => '',
     wear: () => '',
     garmin: () => '',
@@ -1317,29 +1317,35 @@ export default function Settings({ page = null, find = null, via = null, entryKe
     </>,
 
     about: () => <>
-      {/* Easy Pro's own about page: version, licence, the exact source of this build and the
-          notices that have to travel with it. The upstream rows that only concern openGym's own
-          distribution (its APK download, release notes, bug form, tour, donations, the install
-          tip and the attribution for media this build does not ship) are not shown. The
-          sideloaded APK's own update row stays: that build still installs its updates here. */}
-      <Section footer={MOBILE && selfUpdate ? t('Releases are checked on GitHub. The download is verified against its checksum before the installer opens.') : null}>
-        <Row icon="info" iconTint="var(--grey)" title={t('Version')} value={`Easy Pro · ${BUILD_ID.slice(0, 7)}`}
-          subtitle={`Easy Pro v${__APP_VERSION__} · AGPL-3.0-or-later`} />
+      {/* Easy Pro's own about page: the product name and its release version first; the build id
+          and everything else in 版本详情. Licence, the source of this exact build and the
+          third-party notices sit together in 开源信息, with the links and the attribution that
+          have to travel with the product. The upstream rows that only concern openGym's own
+          distribution are not shown. The sideloaded APK's own update row stays. */}
+      <Section>
+        <div className="ep-about">
+          <div className="ep-about-name">Easy Pro</div>
+          <div className="ep-about-version">v{__APP_VERSION__}</div>
+        </div>
         {MOBILE && selfUpdate && <Row icon="download" iconTint="var(--green)"
           title={updateInfo?.hasUpdate ? t('Update to openGym v{0}', updateInfo.latestVersion) : t('Check for updates')}
           subtitle={checking ? t('Checking…') : t('You have v{0}', __APP_VERSION__)}
           accessory="chevron"
           onClick={() => (updateInfo?.hasUpdate ? onUpdateRowClick() : checkNow())} />}
       </Section>
-      <Section footer={t('Easy Pro is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.')}>
-        <Row icon="shield" iconTint="var(--green)" title={t('free & open source (AGPL v3)')} value="AGPL-3.0-or-later" accessory="chevron"
+      <Section title={t('开源信息')} footer="Easy Pro 是自由软件，按 AGPL-3.0-or-later 发布。">
+        <Row icon="shield" iconTint="var(--green)" title={t('许可证')} value="AGPL-3.0-or-later" accessory="chevron"
           onClick={() => window.open(`${EASY_REPO}/blob/${BUILD_ID}/LICENSE`, '_blank', 'noopener')} />
-        <Row icon="folder" iconTint="var(--blue)" title={t('Source code')} value={BUILD_ID.slice(0, 7)} accessory="chevron"
+        <Row icon="folder" iconTint="var(--blue)" title={t('对应版本源码')} value={BUILD_ID.slice(0, 7)} accessory="chevron"
           onClick={() => window.open(`${EASY_REPO}/tree/${BUILD_ID}`, '_blank', 'noopener')} />
+        <Row icon="info" iconTint="var(--grey)" title={t('第三方声明')} subtitle="NOTICE.md" accessory="chevron"
+          onClick={() => window.open(`${EASY_REPO}/blob/${BUILD_ID}/NOTICE.md`, '_blank', 'noopener')} />
         <Row icon="info" iconTint="var(--grey)" title="openGym" subtitle="© 2026 Duarte Santos · AGPL-3.0-or-later" accessory="chevron"
           onClick={() => window.open('https://github.com/DuarteSantos8/openGym', '_blank', 'noopener')} />
-        <Row icon="info" iconTint="var(--grey)" title="NOTICE.md" accessory="chevron"
-          onClick={() => window.open(`${EASY_REPO}/blob/${BUILD_ID}/NOTICE.md`, '_blank', 'noopener')} />
+      </Section>
+      <Section title={t('版本详情')}>
+        {/* 构建号只有一行标题加完整哈希：右边不再放短哈希，免得长串把这一行挤成竖排。 */}
+        <Row icon="info" iconTint="var(--grey)" title={t('构建号')} subtitle={BUILD_ID} />
       </Section>
     </>,
 
@@ -1493,7 +1499,7 @@ function SettingsRoot({ ctx, preview, open, user, sync, home, go, entryKey }) {
         <Row key={h.page + ':' + h.title} icon={h.icon} iconTint={h.tint} title={t(h.label)} subtitle={t(h.trail)} accessory="chevron" onClick={() => go(h)} />
       ))}
     </Section> : <div className="sp-empty">{t('No setting matches “{0}”.', q.trim())}</div>) : <>
-      <Section>
+      <Section title={easy ? t('账户与个人资料') : undefined}>
         <button className="lrow tap sp-acct" data-tour="settings-account" onClick={() => nav('/account', { state: { from: '/settings' } })}>
           <AvatarFace name={faceName} />
           <span className="lrow-m"><span className="lrow-t">{acct.title}</span><span className="lrow-s">{acct.sub}</span></span>

@@ -17,13 +17,15 @@ function comparison(w, prev, unit) {
   return `比 ${range(prev)}，${changes.join('，')}。${tip}`
 }
 
-export default function EasyWeeklyReport({ S, today, unit }) {
+export default function EasyWeeklyReport({ S, today, unit, bare = false }) {
   const [current, setCurrent] = useState(false)
   const { period: w, previous } = useMemo(() => weeklyReport(S, today, current), [S, today, current])
+  // `bare`: 收在别的卡片里（数据首页的「详细分析」）时只出内容，不带自己的卡片外框。
+  const Head = bare ? 'h3' : 'h2'
   return (
-    <section className="ep-card" aria-label="训练周报">
+    <section className={bare ? 'ep-report-bare' : 'ep-card'} aria-label="训练周报">
       <div className="ep-page-head-row">
-        <h2 className="ep-card-title">训练周报 · {current ? '本周至今' : '上周'}</h2>
+        <Head className="ep-card-title">训练周报 · {current ? '本周至今' : '上周'}</Head>
         <button type="button" className="ep-link" onClick={() => setCurrent(!current)}>
           {current ? '看上周' : '看本周'}
         </button>

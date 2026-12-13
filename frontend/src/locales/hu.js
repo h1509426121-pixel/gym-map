@@ -6105,4 +6105,16 @@ export default {
   "本机档案": "Eszközön lévő profilok",
   "同一台设备上多人轮流记录，互不混合": "Többen felváltva rögzíthetnek ugyanazon az eszközön, a bejegyzések nem keverednek",
   "已登录": "Bejelentkezve",
+
+  // --- Easy Pro: 设置首页分组与关于页（账户与个人资料 / 健康设备 / 数据与备份 / 关于 / 开源信息）---
+  "账户与个人资料": "Fiók és profil",
+  "健康设备": "Egészségügyi eszközök",
+  "数据与备份": "Adatok és biztonsági mentés",
+  "关于": "Névjegy",
+  "开源信息": "Nyílt forráskód",
+  "许可证": "Licenc",
+  "对应版本源码": "A verzió forráskódja",
+  "第三方声明": "Harmadik féltől származó közlemények",
+  "构建号": "Build száma",
+  "版本详情": "Verzió részletei",
 }

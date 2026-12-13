@@ -111,9 +111,12 @@ export default function EasyXiaomi() {
   })
 
   const bound = lastHealth?.binding === 'bound'
-  const label = !signedIn ? '本机模式' : !lastHealth ? '待检查授权' : bound ? '上次读取时已绑定' : '未绑定'
+  // 授权状态、上次更新、数据来源、失败原因：四件事各占一行，设备不可用时也看得明白。
+  const authLabel = !signedIn ? '没有登录账户' : !lastHealth ? '还没有检查' : bound ? '已授权' : '未授权'
+  const lastUpdate = sum.lastSyncAt ? when(sum.lastSyncAt) : lastHealth?.at ? `${when(lastHealth.at)}（只检查了授权）` : '还没有读到数据'
+  const sources = [...new Set(sum.readings.map(r => SOURCE_LABEL[r.source] || r.source).filter(Boolean))]
   const summary = sum.readings.length
-    ? `${sum.devices.length} 台设备 · ${sum.readings.length} 天读数${sum.lastSyncAt ? ' · 上次同步 ' + when(sum.lastSyncAt) : ''}`
+    ? `${sum.devices.length} 台设备 · ${sum.readings.length} 天读数`
     : '还没有读到任何设备数据'
   const shown = showAll ? sum.readings : sum.readings.slice(0, PAGE)
 
@@ -125,19 +128,36 @@ export default function EasyXiaomi() {
         <p className="ep-page-summary">{summary}</p>
       </header>
 
-      <section className="ep-card" aria-label="数据来源">
-        <p className="ep-xm-status">
-          <span className="ep-badge" data-tone={bound ? 'done' : undefined}>{label}</span>
-          <span>{lastHealth ? '最近检查 ' + when(lastHealth.at) : '小米手环 11 · 米家 S800'}</span>
-        </p>
-        <div className="ep-actions">
+      <section className="ep-card" aria-label="授权与读取">
+        <h2 className="ep-card-title">授权与读取</h2>
+        <ul className="ep-list-reset">
+          <li>
+            <div className="ep-row ep-row-static">
+              <span className="ep-row-label">是否已授权</span>
+              <span className="ep-row-value">
+                <span className="ep-badge" data-tone={bound ? 'done' : undefined}>{authLabel}</span>
+              </span>
+            </div>
+          </li>
+          <li><div className="ep-row ep-row-static"><span className="ep-row-label">上次更新</span><span className="ep-row-value">{lastUpdate}</span></div></li>
+          <li><div className="ep-row ep-row-static"><span className="ep-row-label">数据来源</span><span className="ep-row-value">{sources.length ? sources.join(' · ') : '还没有读数'}</span></div></li>
+        </ul>
+        {result && <p className={result.ok ? 'ep-xm-result' : 'ep-error'} role="status" data-tone={result.ok ? undefined : 'warn'} style={{ marginTop: 10 }}>{result.ok ? result.text : `读取失败：${result.text}`}</p>}
+        <div className="ep-actions" style={{ marginTop: 10 }}>
           <button type="button" className="ep-btn ep-btn-primary" disabled={busy} onClick={signedIn ? read : () => nav('/account')}>
             {busy ? '读取中…' : !signedIn ? '登录账户' : result && !result.ok ? '重新读取' : '读取设备数据'}
           </button>
           <button type="button" className="ep-btn" disabled={busy} onClick={() => fileRef.current?.click()}>导入 JSON 文件</button>
         </div>
-        {result && <p className="ep-xm-result" role="status" data-tone={result.ok ? undefined : 'warn'}>{result.text}</p>}
         <p className="ep-note">登录后可读取近 90 天已授权的数据。绑定或解除授权需要管理员操作。导入文件只添加读数，不会绑定设备。</p>
+        {/* 设备读不到时，手动记录照常可用：这一行永远在。 */}
+        <button type="button" className="ep-row" onClick={() => nav('/health')}>
+          <span className="ep-row-label ep-stack">
+            <span>手动健康与营养记录</span>
+            <span className="ep-row-sub">饮水 · 睡眠 · 营养 · 步数，不依赖设备</span>
+          </span>
+          <span className="ep-row-value">打开</span>
+        </button>
       </section>
 
       <section className="ep-card" aria-label="设备">

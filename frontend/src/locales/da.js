@@ -6042,4 +6042,16 @@ export default {
   "本机档案": "Profiler på enheden",
   "同一台设备上多人轮流记录，互不混合": "Flere kan skiftes til på samme enhed, uden at posterne blandes",
   "已登录": "Logget ind",
+
+  // --- Easy Pro: 设置首页分组与关于页（账户与个人资料 / 健康设备 / 数据与备份 / 关于 / 开源信息）---
+  "账户与个人资料": "Konto og profil",
+  "健康设备": "Sundhedsenheder",
+  "数据与备份": "Data og sikkerhedskopi",
+  "关于": "Om",
+  "开源信息": "Open source",
+  "许可证": "Licens",
+  "对应版本源码": "Kildekode til denne version",
+  "第三方声明": "Tredjepartsmeddelelser",
+  "构建号": "Buildnummer",
+  "版本详情": "Versionsdetaljer",
 }

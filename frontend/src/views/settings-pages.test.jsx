@@ -117,24 +117,24 @@ describe('the root', () => {
     // #1105: what you change each week, then what you set once, then connections (option C)
     // Easy Pro's policy: no Integrations page (the module is off, but the page carried no `mod` of
     // its own) and no assistants row (that screen is not served).
-    expect(titles()).toEqual(['账户', '健康设备', '回收站与冲突记录', 'Workout', 'Timer alerts', 'Plan & schedule', 'Units & language', 'Equipment', 'Look & Home', 'Modules', 'Data & backup', '隐私与安全', 'About & updates'])
+    expect(titles()).toEqual(['账户', '健康设备', '回收站与冲突记录', 'Workout', 'Timer alerts', 'Plan & schedule', 'Units & language', 'Equipment', 'Look & Home', 'Modules', 'Data & backup', '隐私与安全', '关于'])
     expect([...host.querySelectorAll('.sect-t')].map(h => h.textContent)).toEqual(['Training', 'Set once'])
     expect(rowTitled('Workout').querySelector('.lrow-v').textContent).toBe('1:30 rest · Cards')
     expect(rowTitled('Timer alerts').querySelector('.lrow-v').textContent).toBe('Sound · Vibrate')
     expect(rowTitled('Plan & schedule').querySelector('.lrow-v').textContent).toMatch(/^Fixed Week · Mon/)
     expect(rowTitled('Units & language').querySelector('.lrow-v').textContent).toBe('kg · English')
     expect(rowTitled('Equipment').querySelector('.lrow-v').textContent).toBe('Everything')
-    // Easy Pro shows its own build, not the upstream version (knife 22).
-    expect(rowTitled('About & updates').querySelector('.lrow-v').textContent).toMatch(/^Easy Pro · ([0-9a-f]{7}|rebuild)/)
+    // The About row shows Easy Pro's release version; the build id lives in 版本详情 on that page.
+    expect(rowTitled('关于').querySelector('.lrow-v').textContent).toMatch(/^v\d+\.\d+\.\d+/)
   })
 
   it('groups the root by Easy Pro\'s own sections once its policy is on, and no longer repeats the version', () => {
     applyEasyPolicy()
     mount()
-    // 账户与个人资料（账户卡 + 本机档案）→ 健康设备管理 → 训练偏好 → 外观与显示 → 数据同步与备份 → 隐私与安全 → 关于软件
-    expect(titles()).toEqual(['账户', '本机档案', '小米手环与体脂秤', 'Workout', 'Timer alerts', 'Plan & schedule', 'Equipment', 'Modules', 'Look & Home', 'Units & language', 'Data & backup', '回收站与冲突记录', '导入旧版数据', '隐私与安全', 'About & updates'])
-    // A group of one row whose title says the same thing (隐私与安全) keeps no heading of its own.
-    expect([...host.querySelectorAll('.sect-t')].map(h => h.textContent)).toEqual(['健康设备管理', '训练偏好', '外观与显示', '数据同步与备份', '关于软件'])
+    // 账户与个人资料（账户卡 + 本机档案）→ 健康设备 → 训练偏好 → 外观与显示 → 数据与备份 → 隐私与安全 → 关于
+    expect(titles()).toEqual(['账户', '本机档案', '小米手环与体脂秤', 'Workout', 'Timer alerts', 'Plan & schedule', 'Equipment', 'Modules', 'Look & Home', 'Units & language', 'Data & backup', '回收站与冲突记录', '导入旧版数据', '隐私与安全', '关于'])
+    // A group of one row whose title says the same thing (隐私与安全、关于) keeps no heading of its own.
+    expect([...host.querySelectorAll('.sect-t')].map(h => h.textContent)).toEqual(['账户与个人资料', '健康设备', '训练偏好', '外观与显示', '数据与备份'])
     // The version is on the About row; the footer line that repeated it is gone.
     expect(host.querySelectorAll('.sp-version')).toHaveLength(0)
     // 登录后一个账户就是一个人：本机档案不再出现。

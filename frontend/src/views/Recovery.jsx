@@ -44,7 +44,8 @@ function when(at) {
 export default function Recovery() {
   const S = useStore(s => s.S)
   const update = useStore(s => s.update)
-  const [selected, setSelected] = useState('chest')
+  // 肌群详情（恢复时间、刺激来源、酸痛反馈）放在点开之后：首页只留人体图、整体状态和一条建议。
+  const [selected, setSelected] = useState(null)
   const body = S.body === 'female' ? 'female' : 'male'
 
   const { states, rows, rest, recovering, known, sources } = useMemo(() => {
@@ -80,15 +81,16 @@ export default function Recovery() {
     ? [rest ? `${rest} 个需要休息` : '', recovering ? `${recovering} 个恢复中` : ''].filter(Boolean).join(' · ')
     : known ? '肌群状态平稳' : '近期训练与体感反馈'
 
-  const current = states[selected] || states.chest
-  const hours = hoursToReady(current)
-  const detailStatus = current.state === EASY_STATES.UNKNOWN
-    ? '暂无近期可识别刺激，不代表已经恢复。'
-    : EASY_STATE_LABEL[current.state] + (hours ? ` · 预计约 ${hours} 小时后恢复（估算）` : '')
-  const muscleSources = sources[selected] || []
-  const lastFeedback = lastFeedbackOf(S, selected)
+  const current = selected ? (states[selected] || states.chest) : null
+  const hours = current ? hoursToReady(current) : 0
+  const detailStatus = !current ? ''
+    : current.state === EASY_STATES.UNKNOWN
+      ? '暂无近期可识别刺激，不代表已经恢复。'
+      : EASY_STATE_LABEL[current.state] + (hours ? ` · 预计约 ${hours} 小时后恢复（估算）` : '')
+  const muscleSources = selected ? (sources[selected] || []) : []
+  const lastFeedback = selected ? lastFeedbackOf(S, selected) : null
   // 没有可识别的刺激、也没有自己的反馈时，「感觉已经恢复」没有东西可清。
-  const canReset = current.state !== EASY_STATES.UNKNOWN || !!lastFeedback
+  const canReset = !!current && (current.state !== EASY_STATES.UNKNOWN || !!lastFeedback)
 
   return (
     <div className="ep-page ep-recovery">
@@ -113,29 +115,37 @@ export default function Recovery() {
           {shortSleep && '今天记录的睡眠不足 6 小时，建议降低强度或休息。'}
           恢复时间仅为训练模型估算，请以实际感受为准。
         </p>
+        {!selected && <p className="ep-note">点一个肌群，看恢复时间与酸痛反馈。</p>}
       </section>
 
-      <section className="ep-card ep-recovery-detail" aria-live="polite">
-        <h2 className="ep-card-title">{EASY_BY_ID[selected]?.name || '选择肌群'}</h2>
-        <p className="ep-recovery-status" data-state={current.state}>{detailStatus}</p>
-        {muscleSources.length > 0 && (
-          <p className="ep-note">近 {STIMULUS_WINDOW_DAYS} 天主要来自：{muscleSources.map(s => `${s.name} ${s.sets} 组`).join('、')}</p>
-        )}
-        <div className="ep-row-actions" style={{ paddingTop: 10 }}>
-          <button type="button" className="ep-btn" onClick={() => update(s => { setRecoveryFeedback(s, selected, 'sore') })}>仍有明显酸痛</button>
-          <button type="button" className="ep-btn" onClick={() => update(s => { setRecoveryFeedback(s, selected, 'reset') })} disabled={!canReset}>感觉已经恢复</button>
-        </div>
-        {lastFeedback && (
-          <p className="ep-note" role="status">
-            你上次反馈：{FEEDBACK_LABEL[lastFeedback.type]}（{when(lastFeedback.at)}）
-            <button type="button" className="ep-link" style={{ marginLeft: 4 }} onClick={() => update(s => { clearRecoveryFeedback(s, selected) })}>撤销</button>
-          </p>
-        )}
-        <p className="ep-note">反馈会调整恢复估算，训练记录保持不变。</p>
-      </section>
+      {/* 肌群详情：点开才出现。 */}
+      {selected && (
+        <section className="ep-card ep-recovery-detail" aria-live="polite">
+          <div className="ep-card-head">
+            <h2 className="ep-card-title">{EASY_BY_ID[selected]?.name || '选择肌群'}</h2>
+            <button type="button" className="ep-link" onClick={() => setSelected(null)}>收起</button>
+          </div>
+          <p className="ep-recovery-status" data-state={current.state}>{detailStatus}</p>
+          {muscleSources.length > 0 && (
+            <p className="ep-note">近 {STIMULUS_WINDOW_DAYS} 天主要来自：{muscleSources.map(s => `${s.name} ${s.sets} 组`).join('、')}</p>
+          )}
+          <div className="ep-row-actions" style={{ paddingTop: 10 }}>
+            <button type="button" className="ep-btn" onClick={() => update(s => { setRecoveryFeedback(s, selected, 'sore') })}>仍有明显酸痛</button>
+            <button type="button" className="ep-btn" onClick={() => update(s => { setRecoveryFeedback(s, selected, 'reset') })} disabled={!canReset}>感觉已经恢复</button>
+          </div>
+          {lastFeedback && (
+            <p className="ep-note" role="status">
+              你上次反馈：{FEEDBACK_LABEL[lastFeedback.type]}（{when(lastFeedback.at)}）
+              <button type="button" className="ep-link" style={{ marginLeft: 4 }} onClick={() => update(s => { clearRecoveryFeedback(s, selected) })}>撤销</button>
+            </p>
+          )}
+          <p className="ep-note">反馈会调整恢复估算，训练记录保持不变。</p>
+        </section>
+      )}
 
-      <section className="ep-card ep-recovery-list" aria-label="全部肌群">
-        <h2 className="ep-card-title">全部肌群</h2>
+      {/* 全部肌群：人体图之外的另一条路（放大、搜索、列表），收在折叠里。 */}
+      <details className="ep-card ep-fold ep-recovery-list">
+        <summary>全部肌群（{rows.length}）</summary>
         <ul className="ep-list-reset">
           {rows.map(row => (
             <li key={row.id}>
@@ -155,7 +165,7 @@ export default function Recovery() {
             </li>
           ))}
         </ul>
-      </section>
+      </details>
     </div>
   )
 }

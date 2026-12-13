@@ -75,7 +75,7 @@ const TOUR_ROWS = ['Show the tour again', 'Build your first plan', 'Create your 
 describe('Settings → About: no tour, no tutorials', () => {
   it('shows the Easy Pro rows only, and starts nothing', () => {
     act(() => root.render(<Settings page="about" />))
-    expect(titles()).toEqual(['Version', 'free & open source (AGPL v3)', 'Source code', 'openGym', 'NOTICE.md'])
+    expect(titles()).toEqual(['许可证', '对应版本源码', '第三方声明', 'openGym', '构建号'])
     expect(tourState()).toBe(null)
   })
 

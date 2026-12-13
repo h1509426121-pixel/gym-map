@@ -6098,4 +6098,16 @@ export default {
   "本机档案": "Šio įrenginio profiliai",
   "同一台设备上多人轮流记录，互不混合": "Keli žmonės gali paeiliui registruoti tame pačiame įrenginyje, įrašai nesimaišo",
   "已登录": "Prisijungta",
+
+  // --- Easy Pro: 设置首页分组与关于页（账户与个人资料 / 健康设备 / 数据与备份 / 关于 / 开源信息）---
+  "账户与个人资料": "Paskyra ir profilis",
+  "健康设备": "Sveikatos įrenginiai",
+  "数据与备份": "Duomenys ir atsarginės kopijos",
+  "关于": "Apie",
+  "开源信息": "Atvirasis kodas",
+  "许可证": "Licencija",
+  "对应版本源码": "Šios versijos išeities kodas",
+  "第三方声明": "Trečiųjų šalių pranešimai",
+  "构建号": "Versijos numeris",
+  "版本详情": "Versijos duomenys",
 }

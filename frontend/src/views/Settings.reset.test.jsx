@@ -157,8 +157,8 @@ describe('Settings — footer', () => {
   it('offers the source of this build and the upstream project as rows, not as the old footer link', () => {
     act(() => root.render(<Settings page="about" />))
     const row = title => [...host.querySelectorAll('.lrow')].find(r => r.querySelector('.lrow-t')?.textContent === title)
-    expect([...host.querySelectorAll('a')].some(a => a.textContent === 'Source code')).toBe(false)
-    expect(row('Source code')).toBeTruthy()
+    expect([...host.querySelectorAll('a')].some(a => a.textContent === '对应版本源码')).toBe(false)
+    expect(row('对应版本源码')).toBeTruthy()
     expect(row('openGym')).toBeTruthy()
   })
 })

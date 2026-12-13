@@ -6102,4 +6102,16 @@ export default {
   "本机档案": "Profile na tym urządzeniu",
   "同一台设备上多人轮流记录，互不混合": "Kilka osób może korzystać z jednego urządzenia na zmianę, wpisy się nie mieszają",
   "已登录": "Zalogowano",
+
+  // --- Easy Pro: 设置首页分组与关于页（账户与个人资料 / 健康设备 / 数据与备份 / 关于 / 开源信息）---
+  "账户与个人资料": "Konto i profil",
+  "健康设备": "Urządzenia zdrowotne",
+  "数据与备份": "Dane i kopia zapasowa",
+  "关于": "O aplikacji",
+  "开源信息": "Open source",
+  "许可证": "Licencja",
+  "对应版本源码": "Kod źródłowy tej wersji",
+  "第三方声明": "Informacje stron trzecich",
+  "构建号": "Numer kompilacji",
+  "版本详情": "Szczegóły wersji",
 }

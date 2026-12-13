@@ -41,6 +41,12 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
   let saveTimer = null
   let saveFailed = false
   let sync = null             // 云同步闭环（lib/easy-account-sync.js）
+  // 旧记录（现有账户表）的读取状态：界面靠它区分「正在读取 / 读取失败 / 确实没有记录」。
+  // phase: 'idle'（还没读过）| 'reading' | 'ok' | 'failed'
+  let history = { phase: 'idle' }
+  // 界面订阅：状态一变就通知（账户、读取、同步都要能立刻反映出来，不靠用户碰巧重绘）。
+  const listeners = new Set()
+  let cached = null
 
   const state = () => store.getState().S
   // 存不下就如实返回 false：调用方据此拒绝「会丢数据」的动作（退出登录、换身份）。
@@ -55,18 +61,42 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
       throw Object.assign(new Error('账户已切换，已停止原账户的操作。'), { code: 'SESSION_CHANGED' })
     }
   }
+  /** 一次账户状态的快照（界面读的就是它）。 */
+  const snapshot = () => ({
+    signedIn: !!account, account, docSync, docRev, lastImport, lastHealth, lastError, saveFailed, history,
+    sync: waitingForNetwork ? { status: 'offline', pending: true } : sync?.status() ?? null,
+    owner: activeOwner(storage),
+  })
+  /** 状态变了：换掉缓存的快照并通知订阅者。 */
+  const publish = () => {
+    cached = snapshot()
+    for (const fn of listeners) { try { fn(cached) } catch { /* a listener must not break the account */ } }
+  }
   const startSync = () => {
     const expected = account
-    sync?.stop()
-    sync = createDocSync({
+    // 先把旧引擎摘掉再停：它停的时候还会发一次「已重置」的状态，不能写到新身份上。
+    const old = sync
+    sync = null
+    old?.stop()
+    const engine = createDocSync({
       store, rpc: (name, params) => { assertOwner(expected); return client.rpc(name, params) }, ownerId: account.user_id, now,
       // 会话在同步途中失效：账户层尝试恢复（恢复不了就回本机模式），同步引擎自己不重试。
-      onChange: s => { if (s.sessionLost) recoverSession().catch(() => {}) },
+      // 引擎自己的状态（探测结果、修订号）也要跟着更新：以前只有手动「立即同步」才写回，
+      // 页面会一直停在「还没有检测云同步」。
+      onChange: s => {
+        if (sync !== engine) return
+        if (s.available === false) docSync = 'unavailable'
+        else if (s.available === true) docSync = 'ready'
+        if (s.rev != null) docRev = s.rev
+        publish()
+        if (s.sessionLost) recoverSession().catch(() => {})
+      },
       ...syncOptions,
     })
-    sync.start()
+    sync = engine
+    engine.start()
   }
-  const stopSync = () => { sync?.stop(); sync = null }
+  const stopSync = () => { const old = sync; sync = null; old?.stop() }
 
   let restoreRetry = null
   let sessionRecovering = false
@@ -108,6 +138,7 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
       }
       recoveries.push(t)
       account = acc
+      publish()
       startSync()
     } finally { sessionRecovering = false }
   }
@@ -135,28 +166,55 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
     const expected = account
     assertOwner(expected)
     const owner = account.user_id
+    history = { phase: 'reading', at: now() }
+    publish()
+    try {
+      let cursor = 0
+      try { cursor = Number(storage.getItem(itemsCursorKey(owner))) || 0 } catch { cursor = 0 }
+      // 上次读过之后云端没有新记录：不重读整份（几年的记录每次登录都重拉一遍没有必要）。
+      let pulled = await pullAllItems(client.rpc, owner, { since: cursor })
+      assertOwner(expected)
+      if (!force && cursor > 0 && pulled.rows.length === 0) {
+        lastImport = { ok: true, unchanged: true, at: now() }
+        history = { phase: 'ok', unchanged: true, at: now(), counts: lastImport.counts ?? null }
+        publish()
+        return lastImport
+      }
+      if (cursor > 0) pulled = await pullAllItems(client.rpc, owner)
+      assertOwner(expected)
+      const migrated = migrateAccountRows(pulled.rows, { profileId: account.legacy_profile_id, now: now() })
+      if (!migrated.state) {
+        lastImport = { ok: false, reason: migrated.report.reason, counts: migrated.counts }
+        // 读到了记录、但认不出是这个人的档案：这不是「没有记录」，界面必须照实说。
+        history = { phase: 'failed', reason: migrated.report.reason, counts: migrated.counts, at: now() }
+        publish()
+        return lastImport
+      }
+      let applied = null
+      store.getState().update(S => { applied = applyMigratedState(S, migrated.state, { now: now() }); Object.assign(S, applied.patch) }, false)
+      if (!persistAccount()) throw Object.assign(new Error('历史已读取，但设备空间不足，尚未保存副本。'), { code: SAVE_FAILED })
+      try { storage.setItem(itemsCursorKey(owner), String(pulled.serverSeq)) } catch { /* 存不下游标：下次登录重读整份，不会丢数据 */ }
+      lastImport = { ok: true, counts: migrated.counts, report: migrated.report, added: applied.added, skipped: applied.skipped, at: now() }
+      history = { phase: 'ok', at: now(), counts: migrated.counts, added: applied.added, skipped: applied.skipped, report: migrated.report }
+      publish()
+      return lastImport
+    } catch (e) {
+      // 读取失败：界面要显示「没读到」和原因，而不是让用户看着空历史猜。
+      if (account === expected) { history = { phase: 'failed', reason: 'import-failed', error: loginMessage(e), at: now() }; publish() }
+      throw e
+    }
+  }
+
+  /**
+   * 这台设备还没成功读过这个账户的历史（没有读取游标）时读一次。
+   * 启动恢复会话后调用：上次登录时读取失败、或换了设备登录过的人，不会一直停在空历史。
+   */
+  async function ensureHistory() {
+    if (!account || history.phase === 'reading') return null
     let cursor = 0
-    try { cursor = Number(storage.getItem(itemsCursorKey(owner))) || 0 } catch { cursor = 0 }
-    // 上次读过之后云端没有新记录：不重读整份（几年的记录每次登录都重拉一遍没有必要）。
-    let pulled = await pullAllItems(client.rpc, owner, { since: cursor })
-    assertOwner(expected)
-    if (!force && cursor > 0 && pulled.rows.length === 0) {
-      lastImport = { ok: true, unchanged: true, at: now() }
-      return lastImport
-    }
-    if (cursor > 0) pulled = await pullAllItems(client.rpc, owner)
-    assertOwner(expected)
-    const migrated = migrateAccountRows(pulled.rows, { profileId: account.legacy_profile_id, now: now() })
-    if (!migrated.state) {
-      lastImport = { ok: false, reason: migrated.report.reason, counts: migrated.counts }
-      return lastImport
-    }
-    let applied = null
-    store.getState().update(S => { applied = applyMigratedState(S, migrated.state, { now: now() }); Object.assign(S, applied.patch) }, false)
-    if (!persistAccount()) throw Object.assign(new Error('历史已读取，但设备空间不足，尚未保存副本。'), { code: SAVE_FAILED })
-    try { storage.setItem(itemsCursorKey(owner), String(pulled.serverSeq)) } catch { /* 存不下游标：下次登录重读整份，不会丢数据 */ }
-    lastImport = { ok: true, counts: migrated.counts, report: migrated.report, added: applied.added, skipped: applied.skipped, at: now() }
-    return lastImport
+    try { cursor = Number(storage.getItem(itemsCursorKey(account.user_id))) || 0 } catch { cursor = 0 }
+    if (cursor > 0) return null
+    try { return await importHistory() } catch { return null }
   }
 
   async function syncHealth() {
@@ -165,11 +223,12 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
     assertOwner(expected)
     const r = await readAccountHealth(client.rpc, healthReadArgs())
     assertOwner(expected)
-    if (r.binding !== 'bound') { lastHealth = { binding: 'unbound', at: now() }; return lastHealth }
+    if (r.binding !== 'bound') { lastHealth = { binding: 'unbound', at: now() }; publish(); return lastHealth }
     let out = null
     store.getState().update(S => { out = applyAccountHealth(S, r.payload, { now: now() }) }, false)
     persistAccount()
     lastHealth = { binding: 'bound', out, lastSyncAt: r.lastSyncAt, at: now() }
+    publish()
     return lastHealth
   }
 
@@ -188,6 +247,7 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
       const s = engine.status()
       docSync = s.available === false ? 'unavailable' : s.available === true ? 'ready' : 'unknown'
       docRev = s.rev
+      publish()
     }
     return out
   }
@@ -208,7 +268,8 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
       try { storage.removeItem(itemsCursorKey(acc.user_id)) } catch { /* 存储不可用 */ }
     }
     switchDocument(store, saved || freshState(), storage)
-    docSync = 'unknown'; docRev = null; lastImport = null; lastHealth = null
+    docSync = 'unknown'; docRev = null; lastImport = null; lastHealth = null; history = { phase: 'idle' }
+    publish()
     startSync()
   }
 
@@ -220,12 +281,13 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
     const local = takeLocalState(storage)
     setActiveOwner(storage, null)
     dropLocalState(storage)
-    account = null; docRev = null; lastImport = null; lastHealth = null
+    account = null; docRev = null; lastImport = null; lastHealth = null; history = { phase: 'idle' }
     announceIdentityChange(storage)
     switchDocument(store, local || restartedState(state()), storage)
     // 放回来的这份就是当前本机档案的文档（lib/easy-local-profiles.js）：把归属记上，
     // 免得启动恢复把它当成一次没做完的档案切换。
     noteLocalDoc(storage)
+    publish()
   }
 
   /** 启动恢复的网络重试：过一会儿或联网时再试一次；期间不清数据、不回本机。 */
@@ -248,11 +310,18 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
       clearRestoreRetry()
       if (acc?.user_id !== owner) { backToLocal(); return null }
       account = acc
+      // 这台设备以前成功读过这个账户的历史（留有游标）：旧记录已经在这份副本里。
+      // 没有游标就是还没读成功，交给 ensureHistory() 再读一次，界面显示「正在读取」。
+      let cursor = 0
+      try { cursor = Number(storage.getItem(itemsCursorKey(owner))) || 0 } catch { cursor = 0 }
+      history = cursor > 0 ? { phase: 'ok', restored: true, at: now() } : { phase: 'idle' }
+      publish()
       startSync()
       return acc
     } catch (e) {
       lastError = loginMessage(e)
       scheduleRestoreRetry()
+      publish()
       return null
     }
   }
@@ -261,15 +330,22 @@ export function createEasyAccount({ store, storage = globalThis.localStorage, cl
     lastError = null
     try { return await fn(...args) }
     catch (e) { lastError = loginMessage(e); throw e }
+    finally { publish() }
   }
 
   return Object.freeze({
-    status: () => ({ signedIn: !!account, account, docSync, docRev, lastImport, lastHealth, lastError, saveFailed, sync: waitingForNetwork ? { status: 'offline', pending: true } : sync?.status() ?? null, owner: activeOwner(storage) }),
+    /** 当前状态（每次调用都是一份新的快照；界面请用 subscribe + snapshot）。 */
+    status: snapshot,
+    /** 订阅状态变化；返回取消订阅的函数。 */
+    subscribe: fn => { listeners.add(fn); return () => { listeners.delete(fn) } },
+    /** 给 useSyncExternalStore 用的缓存快照：只有状态变了才会换对象。 */
+    snapshot: () => cached ?? (cached = snapshot()),
     /** 当前登录账户的 id（没登录就是 null）。搭子与代记记录按它归属。 */
     ownerId: () => account?.user_id ?? null,
     /** 带身份调用一个已部署 / staged 的 RPC（搭子关系与代记记录用）。没登录直接拒绝。 */
     rpc: (name, params = {}) => { if (!account) throw new Error('请先登录'); return client.rpc(name, params) },
     importHistory: guard(importHistory),
+    ensureHistory,
     syncHealth: guard(syncHealth),
     syncDocument: guard(syncDocument),
     changePassword: guard(async password => { await client.changePassword(password) }),

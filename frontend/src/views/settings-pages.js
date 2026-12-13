@@ -38,7 +38,7 @@ export const PAGES = {
   zepp: { title: 'Zepp OS watch', icon: 'watch', tint: 'var(--orange)', mod: 'watch' },
   privacy: { title: '隐私与安全', icon: 'shield', tint: 'var(--green)', kw: '密码 本机 账户 授权 搭子' },
   data: { title: 'Data & backup', icon: 'folder', tint: 'var(--blue)' },
-  about: { title: 'About & updates', icon: 'info', tint: 'var(--grey)' },
+  about: { title: '关于', icon: 'info', tint: 'var(--grey)' },
   // The phone app's own list of what it sent where this session (lib/net-log.js, views/NetworkLog.jsx).
   network: { title: 'Network log', icon: 'shield', tint: 'var(--green)', parent: 'about', kw: 'network log requests privacy internet offline connections traffic tracking telemetry data sent who what' },
   account: { title: 'Account', icon: 'personCircle', tint: 'var(--grey)' },
@@ -75,21 +75,22 @@ export const ROOT_GROUPS = [
 ]
 
 // Easy Pro 自己的设置首页分类（lib/easy-policy.js 生效时使用，替代上游的四组）。
-// 产品的设置按「账户与个人资料 / 健康设备 / 训练偏好 / 外观与显示 / 数据同步与备份 / 隐私与安全 /
-// 关于软件」排；`ids` 是 PAGES 的键（按 onRoot 过滤），`routes` 是直接跳到独立页面的入口。
+// 产品的设置按「账户与个人资料 / 健康设备 / 训练偏好 / 外观与显示 / 数据与备份 / 隐私与安全 /
+// 关于」排；`ids` 是 PAGES 的键（按 onRoot 过滤），`routes` 是直接跳到独立页面的入口。
 // 「本机档案」「健康设备」「回收站与冲突记录」「导入旧版数据」都是独立页面，不在 PAGES 里。
+// 账户与个人资料那一组是设置首页顶部的账户卡（views/Settings.jsx），不在这里。
 export const EASY_ROOT_GROUPS = [
-  { title: '健康设备管理', ids: ['watches'], routes: [
+  { title: '健康设备', ids: ['watches'], routes: [
     { route: '/xiaomi', label: '小米手环与体脂秤', trail: '读取已授权的体重、体成分、睡眠、心率与步数', icon: 'heart', tint: 'var(--red)' },
   ] },
   { title: '训练偏好', ids: ['workout', 'alerts', 'plan', 'reminders', 'equipment', 'modules'] },
   { title: '外观与显示', ids: ['look', 'units'] },
-  { title: '数据同步与备份', ids: ['data'], routes: [
+  { title: '数据与备份', ids: ['data'], routes: [
     { route: '/recover', label: '回收站与冲突记录', trail: '恢复记录或查看不同版本', icon: 'trash', tint: 'var(--orange)' },
     { route: '/migrate', label: '导入旧版数据', trail: '旧版备份文件，只新增不覆盖', icon: 'download', tint: 'var(--teal)' },
   ] },
   { title: '隐私与安全', ids: ['privacy'] },
-  { title: '关于软件', ids: ['about'] },
+  { title: '关于', ids: ['about'] },
 ]
 
 export const WATCH_PAGES = ['watch', 'wear', 'garmin', 'zepp']
@@ -358,11 +359,12 @@ export const SEARCH = [
   { page: 'privacy', title: '登录与密码', icon: 'key', tint: 'var(--blue)', kw: 'password login sign in account 密码 账号 登录 改密码 退出 账户' },
   { page: 'privacy', title: '小米健康授权', icon: 'heart', tint: 'var(--red)', kw: 'xiaomi mi band scale health device authorisation authorization 设备 授权 小米 手环 体脂秤' },
   { page: 'privacy', title: '备份个人数据', icon: 'folder', tint: 'var(--blue)', kw: 'backup export personal data 备份 导出 数据' },
-  // About & updates (Easy Pro: version, licence and the exact source of this build)
+  // 关于（Easy Pro：产品名与正式版本号在最上面，许可、源码与第三方声明在开源信息区）
   { page: 'about', title: 'Check for updates', net: true, icon: 'download', tint: 'var(--green)', kw: 'update apk android version', when: c => c.mobile && c.android && !c.easy },
-  { page: 'about', title: 'Version', icon: 'info', tint: 'var(--grey)', kw: 'version about build' },
-  { page: 'about', title: 'free & open source (AGPL v3)', icon: 'shield', tint: 'var(--green)', kw: 'licence license agpl open source free', tkw: () => t('Licence') },
-  { page: 'about', title: 'Source code', icon: 'folder', tint: 'var(--blue)', kw: 'source code repository github', tkw: () => t('Source') },
+  { page: 'about', title: '许可证', icon: 'shield', tint: 'var(--green)', kw: 'licence license agpl open source free 许可 授权' },
+  { page: 'about', title: '对应版本源码', icon: 'folder', tint: 'var(--blue)', kw: 'source code repository github 源码 源代码' },
+  { page: 'about', title: '第三方声明', icon: 'info', tint: 'var(--grey)', kw: 'notice third party 第三方 声明' },
+  { page: 'about', title: '构建号', icon: 'info', tint: 'var(--grey)', kw: 'build commit sha version 构建号 版本' },
   // Account
   { page: 'account', title: 'Sync now', net: true, icon: 'reset', tint: 'var(--acc)', kw: 'server sync upload refresh status connection', when: c => !!c.user && !c.demo && c.synced },
   { page: 'account', title: 'Cloudflare Access', net: true, icon: 'key', tint: 'var(--orange)', kw: 'cloudflare access zero trust service token header proxy', when: c => c.mobile && !!c.user && !c.demo && c.synced },

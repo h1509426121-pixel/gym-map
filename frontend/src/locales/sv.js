@@ -6149,4 +6149,16 @@ export default {
   "本机档案": "Profiler på enheten",
   "同一台设备上多人轮流记录，互不混合": "Flera kan turas om på samma enhet utan att posterna blandas",
   "已登录": "Inloggad",
+
+  // --- Easy Pro: 设置首页分组与关于页（账户与个人资料 / 健康设备 / 数据与备份 / 关于 / 开源信息）---
+  "账户与个人资料": "Konto och profil",
+  "健康设备": "Hälsoenheter",
+  "数据与备份": "Data och säkerhetskopiering",
+  "关于": "Om",
+  "开源信息": "Öppen källkod",
+  "许可证": "Licens",
+  "对应版本源码": "Källkod för denna version",
+  "第三方声明": "Tredjepartsmeddelanden",
+  "构建号": "Buildnummer",
+  "版本详情": "Versionsdetaljer",
 }

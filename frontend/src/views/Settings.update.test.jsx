@@ -180,10 +180,11 @@ describe('Settings → About: Easy Pro version, licence and source', () => {
       mocks.android = android
       mocks.channel = channel
       await mount()
-      const version = row('Version')
-      expect(version.textContent).toContain('Easy Pro')
-      expect(version.textContent).toContain('Easy Pro v')
-      expect(version.textContent).toContain('AGPL-3.0-or-later')
+      // The name and the release version lead the page; the licence is the first row under 开源信息.
+      const head = host.querySelector('.ep-about')
+      expect(head.textContent).toContain('Easy Pro')
+      expect(head.textContent).toContain('v')
+      expect(row('许可证').textContent).toContain('AGPL-3.0-or-later')
     }
   })
 
@@ -192,16 +193,18 @@ describe('Settings → About: Easy Pro version, licence and source', () => {
     try {
       await mount()
       const link = text => { act(() => { row(text).click() }); return open.mock.calls.at(-1)[0] }
-      const licence = link('free & open source (AGPL v3)')
-      const source = link('Source code')
-      const notice = link('NOTICE.md')
+      const licence = link('许可证')
+      const source = link('对应版本源码')
+      const notice = link('第三方声明')
       expect(source).toMatch(/^https:\/\/github\.com\/h1509426121-pixel\/gym-map\/tree\/[^/]+$/)
       // All three point at one and the same commit: the source of this build.
       const id = source.split('/tree/')[1]
       expect(licence).toBe(`https://github.com/h1509426121-pixel/gym-map/blob/${id}/LICENSE`)
       expect(notice).toBe(`https://github.com/h1509426121-pixel/gym-map/blob/${id}/NOTICE.md`)
       expect(link('openGym')).toBe('https://github.com/DuarteSantos8/openGym')
-      expect(host.textContent).toContain('Easy Pro is free software')
+      expect(host.textContent).toContain('AGPL-3.0-or-later')
+      // The build id is in 版本详情, not on the licence rows.
+      expect(row('构建号').textContent).toContain(id)
     } finally { open.mockRestore() }
   })
 

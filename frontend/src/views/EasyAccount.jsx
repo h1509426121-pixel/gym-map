@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { getEasyAccount } from '../lib/easy-account-singleton.js'
+import { historyStatus } from '../lib/easy-account-status.js'
 import { loginMessage } from '../lib/easy-account-auth.js'
 import { syncStatusText } from '../lib/easy-account-sync.js'
 import { useDuo } from '../store/useDuo.js'
@@ -54,27 +55,13 @@ function importText(r) {
   return lines.join('\n')
 }
 
-function healthText(r) {
-  if (!r) return ''
-  if (r.binding !== 'bound') return '这个账户还没有绑定任何设备数据，所以没有读到读数。'
-  const out = r.out || {}
-  const parts = []
-  if (out.weights) parts.push(`新增体重 ${out.weights} 条`)
-  if (out.fields) parts.push(`更新测量值 ${out.fields} 项`)
-  const skipped = out.skipped || []
-  const manual = skipped.filter(x => x.reason === 'manual-wins').length
-  const removed = skipped.filter(x => x.reason === 'removed').length
-  if (manual) parts.push(`${manual} 条体重因当天已有手填记录而没有写入`)
-  if (removed) parts.push(`${removed} 条体重已被你删除，没有恢复`)
-  return (parts.length ? parts.join('；') + '。' : '没有新的读数。') + (r.lastSyncAt ? ` 设备最近一次同步：${r.lastSyncAt}。` : '')
-}
-
 export default function EasyAccount() {
   const nav = useNavigate()
   const from = useLocation().state?.from
   const backLabel = from === '/settings/privacy' ? '隐私与安全' : from === '/settings' ? '设置' : null
   const account = getEasyAccount()
   const resetDemo = useStore(s => s.resetDemo)
+  const workouts = useStore(s => (s.S?.workouts || []).length)
   const [st, setSt] = useState(() => account.status())
   const [mode, setMode] = useState('login')
   const [number, setNumber] = useState('')
@@ -96,6 +83,8 @@ export default function EasyAccount() {
 
   const refresh = () => setSt(account.status())
   useEffect(() => { refresh() }, [])
+  // 账户状态在别处变化（启动读取旧记录、同步引擎自己更新）时，这页跟着重绘。
+  useEffect(() => account.subscribe?.(() => refresh()), [])
   useEffect(() => {
     useDuo.setState({ partners: [], invite: null, links: [], linksAvailable: null, note: '' })
     if (!st.account?.user_id) return
@@ -126,6 +115,7 @@ export default function EasyAccount() {
   }
 
   const acc = st.account
+  const history = historyStatus(st, { workouts })
   return (
     <div className="ep-page ep-account">
       <header className="ep-page-head">
@@ -169,16 +159,44 @@ export default function EasyAccount() {
 
       {acc && (
         <>
+          {/* 账户首页先回答三件事：我是谁、旧记录有没有读到、同步怎么样；需要处理的事放在最上面。 */}
           <section className="ep-card" aria-label="账户">
-            <h2 className="ep-card-title">这个账户</h2>
+            <h2 className="ep-card-title">账户状态</h2>
             <ul className="ep-list-reset">
               <li><div className="ep-row ep-row-static"><span className="ep-row-label">身份</span><span className="ep-row-value">{acc.display_name || '未填写'}</span></div></li>
               <li><div className="ep-row ep-row-static"><span className="ep-row-label">训练档案</span><span className="ep-row-value">{acc.legacy_profile_id || '未关联'}</span></div></li>
+              <li>
+                <div className="ep-row ep-row-static">
+                  <span className="ep-row-label ep-stack">
+                    <span>旧记录</span>
+                    <span className="ep-row-sub">{history.title} · {history.detail}</span>
+                  </span>
+                  {history.tone ? <span className="ep-badge" data-tone={history.tone}>{history.tone === 'warn' ? '需处理' : '已读到'}</span> : null}
+                </div>
+              </li>
+              <li>
+                <div className="ep-row ep-row-static">
+                  <span className="ep-row-label ep-stack">
+                    <span>云同步</span>
+                    <span className="ep-row-sub">{syncStatusText(st.sync, st.docSync).text}</span>
+                  </span>
+                </div>
+              </li>
             </ul>
             <div className="ep-row-actions">
-              <button type="button" className="ep-btn" onClick={() => run('import', async () => { setMsg({ tone: 'ok', text: importText(await account.importHistory()) }) })} disabled={!!busy}>
-                {busy === 'import' ? '读取中…' : '重新读取账户历史'}
+              {history.read && (
+                <button type="button" className="ep-btn ep-btn-primary" onClick={() => run('import', async () => { setMsg({ tone: 'ok', text: importText(await account.importHistory()) }) })} disabled={!!busy}>
+                  {busy === 'import' ? '读取中…' : '重新读取'}
+                </button>
+              )}
+              <button type="button" className="ep-btn" onClick={() => run('sync', async () => {
+                const r = await account.syncDocument()
+                setMsg({ tone: r.conflict || r.error || r.offline ? 'error' : 'ok', text: !r.available ? '服务器还没有部署文档同步，新数据先保存在这台设备上。' : r.conflict ? '云端一直在被另一台设备修改，这次没有同步成功，稍后自动重试。' : r.offline ? '当前离线，改动保存在这台设备，联网后自动同步。' : r.error ? `同步失败：${r.error}` : `已与云端同步（修订 ${r.rev}）。` })
+              })} disabled={!!busy}>
+                {busy === 'sync' ? '同步中…' : '立即同步'}
               </button>
+            </div>
+            <div className="ep-row-actions">
               <button type="button" className="ep-btn" onClick={() => run('logout', async () => { await duo.end().catch(() => {}); await account.logout(); setSaveBlocked(false); setMsg({ tone: 'ok', text: '已退出登录，回到本机模式。' }) })} disabled={!!busy}>
                 退出登录
               </button>
@@ -284,27 +302,15 @@ export default function EasyAccount() {
             {duoNote && <p className="ep-error" role="status">{duoNote}</p>}
           </section>
 
-          <section className="ep-card" aria-label="设备健康数据">
-            <h2 className="ep-card-title">设备健康数据</h2>
-            <p className="ep-note">小米手环 11 与米家 S800 体脂秤的读数通过这个账户读取（只读，不改云端）。</p>
-            <div className="ep-row-actions">
-              <button type="button" className="ep-btn" onClick={() => run('health', async () => { setMsg({ tone: 'ok', text: healthText(await account.syncHealth()) }) })} disabled={!!busy}>
-                {busy === 'health' ? '读取中…' : '读取设备数据'}
-              </button>
-            </div>
-          </section>
-
-          <section className="ep-card" aria-label="云同步">
-            <h2 className="ep-card-title">云同步</h2>
-            <p className="ep-note">{syncStatusText(st.sync, st.docSync).text}</p>
-            <div className="ep-row-actions">
-              <button type="button" className="ep-btn" onClick={() => run('sync', async () => {
-                const r = await account.syncDocument()
-                setMsg({ tone: r.conflict || r.error || r.offline ? 'error' : 'ok', text: !r.available ? '服务器还没有部署文档同步，新数据先保存在这台设备上。' : r.conflict ? '云端一直在被另一台设备修改，这次没有同步成功，稍后自动重试。' : r.offline ? '当前离线，改动保存在这台设备，联网后自动同步。' : r.error ? `同步失败：${r.error}` : `已与云端同步（修订 ${r.rev}）。` })
-              })} disabled={!!busy}>
-                {busy === 'sync' ? '同步中…' : '立即同步'}
-              </button>
-            </div>
+          {/* 设备读数的主入口是健康设备页（授权、上次更新、来源与失败原因都在那里），这里只给入口。 */}
+          <section className="ep-card" aria-label="健康设备">
+            <button type="button" className="ep-row" onClick={() => nav('/xiaomi', { state: { from: '/account' } })}>
+              <span className="ep-row-label ep-stack">
+                <span>健康设备</span>
+                <span className="ep-row-sub">小米手环 11 与米家 S800 的授权、读数与来源</span>
+              </span>
+              <span className="ep-row-value">打开</span>
+            </button>
           </section>
 
           <section className="ep-card" aria-label="密码">

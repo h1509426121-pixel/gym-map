@@ -64,8 +64,17 @@ else render()
 // 统一账户：启动时把会话恢复回来。会话失效就回到本机模式（账户数据不会留在工作副本里）；
 // 网络失败保持现状，不清任何数据。
 getEasyAccount().restore().then(acc => {
+  if (!acc) return
   // 登录着：把别人给自己代记的训练记录拉回来并入自己的历史（按游标，重复拉到不会多）。
-  if (acc) import('./store/useDuo.js').then(m => m.useDuo.getState().pullInbox()).catch(() => {})
+  import('./store/useDuo.js').then(m => m.useDuo.getState().pullInbox()).catch(() => {})
+  // 这台设备还没成功读过这个账户的历史（上次登录时读取失败、或换过设备）：读一次。
+  // 等 store 读完本机副本再读，免得刚并进来的记录被启动流程盖掉。界面显示「正在读取」。
+  const account = getEasyAccount()
+  const read = () => { account.ensureHistory().catch(() => {}) }
+  if (useStore.getState().ready) read()
+  else {
+    const stop = useStore.subscribe(s => { if (s.ready) { stop(); read() } })
+  }
 }).catch(() => {})
 
 // 上次退出时留下的双人训练：现在没有进行中的训练就直接结束，并把待发箱里的代记记录投出去。

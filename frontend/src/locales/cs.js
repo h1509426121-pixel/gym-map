@@ -6068,4 +6068,16 @@ export default {
   "本机档案": "Profily v zařízení",
   "同一台设备上多人轮流记录，互不混合": "Několik lidí se může na jednom zařízení střídat, záznamy se nemíchají",
   "已登录": "Přihlášeno",
+
+  // --- Easy Pro: 设置首页分组与关于页（账户与个人资料 / 健康设备 / 数据与备份 / 关于 / 开源信息）---
+  "账户与个人资料": "Účet a profil",
+  "健康设备": "Zdravotní zařízení",
+  "数据与备份": "Data a zálohy",
+  "关于": "O aplikaci",
+  "开源信息": "Open source",
+  "许可证": "Licence",
+  "对应版本源码": "Zdrojový kód této verze",
+  "第三方声明": "Upozornění třetích stran",
+  "构建号": "Číslo sestavení",
+  "版本详情": "Podrobnosti verze",
 }

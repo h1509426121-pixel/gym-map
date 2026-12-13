@@ -93,7 +93,7 @@ export default function EasyRecover() {
     <div className="ep-page ep-recover">
       <header className="ep-page-head">
         <button type="button" className="ep-back" onClick={() => backLabel ? nav(-1) : nav('/data')}>‹ {backLabel || '数据'}</button>
-        <h1 className="ep-page-title">回收站与冲突版本</h1>
+        <h1 className="ep-page-title">回收站与冲突记录</h1>
         <p className="ep-page-summary">
           {total ? `${conflicts.length} 个冲突版本 · ${trash.length} 条已删除的记录` : '没有待处理的记录'}
         </p>
