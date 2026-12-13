@@ -38,8 +38,8 @@ export const PAGES = {
   zepp: { title: 'Zepp OS watch', icon: 'watch', tint: 'var(--orange)', mod: 'watch' },
   privacy: { title: '隐私与安全', icon: 'shield', tint: 'var(--green)', kw: '密码 本机 账户 授权 搭子' },
   data: { title: 'Data & backup', icon: 'folder', tint: 'var(--blue)' },
-  // 关于页的标题保持「关于与更新」（t('About & updates')）：现网的真实浏览器验收按这个名字找这一页的标题。
-  about: { title: 'About & updates', icon: 'info', tint: 'var(--grey)' },
+  // 关于页的标题是「关于」（t('关于')）：现网 3.16.10 与发布闸门 scripts/ci/release-browser.py 都按这个名字找这一页的标题。
+  about: { title: '关于', icon: 'info', tint: 'var(--grey)' },
   // The phone app's own list of what it sent where this session (lib/net-log.js, views/NetworkLog.jsx).
   network: { title: 'Network log', icon: 'shield', tint: 'var(--green)', parent: 'about', kw: 'network log requests privacy internet offline connections traffic tracking telemetry data sent who what' },
   account: { title: 'Account', icon: 'personCircle', tint: 'var(--grey)' },
