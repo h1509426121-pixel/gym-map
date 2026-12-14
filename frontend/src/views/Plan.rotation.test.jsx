@@ -353,12 +353,12 @@ describe('Plan — Schedule extras', () => {
     expect(host.querySelector('.plan-mode')).toBeTruthy()
   })
 
-  it('one Plan menu holds 开始训练, 动作库, share, print, import, the QR scanner, the starter plans and the programmes', () => {
+  it('one Plan menu holds 开始训练, 动作库, share, print, import, the starter plans and the programmes', () => {
     mount()
     click(byLabel('Plan options'))
     const items = menuSheet.mock.calls.at(-1)[0].items.filter(Boolean)
-    // Easy Pro：训练首页只留今天这堂，「开始训练」与「动作库」放在这里。
-    expect(items.map(i => i.label)).toEqual(['开始训练', '动作库', 'Export plan file', 'Print / Save as PDF', 'Import a plan file', 'Scan a QR code', 'Load starter plan', 'Routine from a past workout', 'Programmes'])
+    // Easy Pro：训练首页只留今天这堂，「开始训练」与「动作库」放在这里；扫码导入已删除。
+    expect(items.map(i => i.label)).toEqual(['开始训练', '动作库', 'Export plan file', 'Print / Save as PDF', 'Import a plan file', 'Load starter plan', 'Routine from a past workout', 'Programmes'])
     // #1010: off until there is a workout to start from.
     expect(items.find(i => i.label === 'Routine from a past workout').disabled).toBe(!(mocks.S.workouts || []).length)
   })
