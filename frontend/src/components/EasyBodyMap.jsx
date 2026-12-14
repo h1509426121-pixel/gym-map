@@ -14,7 +14,7 @@ import GEOMETRY from '../lib/body-geometry.js'
 //   - one <g data-muscle> per Easy Pro muscle (16 ids), so a whole muscle is one tap target and
 //     one keyboard stop, instead of one button per painted path
 //   - both views are always rendered, because no single view shows every muscle
-//   - a muscle's state is Easy Pro's 需要休息 / 恢复中 / 状态平稳 / 暂无记录
+//   - a muscle's state is Easy Pro's 需要休息 / 恢复中 / 状态平稳 / 尚无法评估
 //   - muscles Easy Pro never estimated (serratus, tibialis) are drawn as plain anatomy and are
 //     never given a state
 
