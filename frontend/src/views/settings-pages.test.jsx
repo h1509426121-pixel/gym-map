@@ -665,7 +665,9 @@ describe('searchSettings', () => {
   it('pages are hits too, and a title starting with the query comes first', () => {
     const hits = searchSettings('units', guestWeb, tr)
     expect(hits[0]).toMatchObject({ title: 'Units & language', isPage: true, page: 'units' })
-    expect(searchSettings('rest', guestWeb, tr).slice(0, 2).map(h => h.title)).toEqual(['Rest timer', 'Rest-pause rest'])
+    // 「休息提醒」是设置首页的一项（标题以 rest 开头，排在最前），后面才是训练里的休息计时两行。
+    expect(searchSettings('rest', guestWeb, tr).slice(0, 2).map(h => h.title)).toEqual(['Rest alerts', 'Rest timer'])
+    expect(searchSettings('rest', guestWeb, tr).map(h => h.title)).toContain('Rest-pause rest')
   })
 
   it('names Fine-tuning under Workout, and keeps to the rows this device shows', () => {

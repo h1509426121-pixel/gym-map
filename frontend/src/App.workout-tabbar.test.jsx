@@ -47,15 +47,13 @@ afterEach(async () => {
 })
 
 // The owner, 2026-10-14: no extra bottom button to complete or finish during a workout (#563 is
-// undone). The running workout has the whole screen again; Finish lives in its header.
-// Easy Pro keeps that rule with its own three-entry bar: three tabs, no centre Start button. The
-// training state never changes what a tab does: no dot, no label, and 训练 always goes to the
-// training home — the minimised session stays exactly as it was.
-it('a running workout has no tab bar; minimized, three plain tabs and 训练 goes to the training home', async () => {
+// undone). Easy Pro goes further: a live session is not a screen of its own. The full workout page
+// is only for editing a saved workout and for backfilling, so /workout with a live session goes to
+// the training home, where the list and the set panel are the one place to record. The training
+// state never changes what a tab does: no dot, no label, and 训练 always goes to the training home.
+it('a live session is not a separate screen: /workout goes to the training home, three plain tabs, 训练 stays on it', async () => {
   await act(async () => root.render(<App />))
-  expect(host.querySelector('#tabbar')).toBeNull()
-  expect(document.body.classList.contains('no-tabbar')).toBe(true)
-  await act(async () => host.querySelector('.whdr button[aria-label="Minimize"]').click())
+  expect(window.location.hash).toContain('/training')
   const tabs = host.querySelectorAll('#tabbar button')
   expect(tabs).toHaveLength(3)
   expect([...tabs].map(b => b.dataset.tab)).toEqual(['recovery', 'training', 'data'])
