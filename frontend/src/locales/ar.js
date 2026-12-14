@@ -2240,6 +2240,7 @@ export default {
   'Planned sets per week, from your plan.': 'المجموعات المخططة في الأسبوع، من خطتك.',
   // --- Settings (v1.3.11) ---
   'Timer alerts': 'تنبيهات المؤقت',
+  'Rest alerts': 'تنبيهات الراحة',
   'Reminders': 'التذكيرات',
   'Plan & schedule': 'الخطة والجدول',
   'Units & language': 'الوحدات واللغة',

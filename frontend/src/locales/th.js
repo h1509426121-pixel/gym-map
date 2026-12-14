@@ -2196,6 +2196,7 @@ export default {
   'Planned sets per week, from your plan.': 'เซ็ตที่วางแผนต่อสัปดาห์ จากแผนของคุณ',
   // --- Settings (v1.3.11) ---
   'Timer alerts': 'การแจ้งเตือนของตัวจับเวลา',
+  'Rest alerts': 'แจ้งเตือนเวลาพัก',
   'Reminders': 'การเตือน',
   'Plan & schedule': 'แผนและตารางเวลา',
   'Units & language': 'หน่วยและภาษา',

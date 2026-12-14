@@ -2155,6 +2155,7 @@ export default {
   'Pick one routine, or more to train them together.': 'Vyber jednu sestavu, nebo víc, pokud je chceš odcvičit společně.',
   'Planned sets per week, from your plan.': 'Naplánované série za týden podle tvého plánu.',
   'Timer alerts': 'Upozornění časovače',
+  'Rest alerts': 'Upozornění na odpočinek',
   'Reminders': 'Připomínky',
   'Plan & schedule': 'Plán a rozvrh',
   'Units & language': 'Jednotky a jazyk',

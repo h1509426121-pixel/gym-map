@@ -2205,6 +2205,7 @@ export default {
   'Planned sets per week, from your plan.': 'Geplante Sätze pro Woche, aus deinem Plan.',
   // --- Settings (v1.3.11) ---
   'Timer alerts': 'Timer-Hinweise',
+  'Rest alerts': 'Pausen-Erinnerungen',
   'Reminders': 'Erinnerungen',
   'Plan & schedule': 'Plan & Zeitplan',
   'Units & language': 'Einheiten & Sprache',

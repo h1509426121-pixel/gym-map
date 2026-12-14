@@ -2188,6 +2188,7 @@ export default {
   'Planned sets per week, from your plan.': 'Tervezett sorozatok hetente, a terved alapján.',
   // --- Settings (v1.3.11) ---
   'Timer alerts': 'Időzítő jelzései',
+  'Rest alerts': 'Pihenőriasztások',
   'Reminders': 'Emlékeztetők',
   'Plan & schedule': 'Terv és beosztás',
   'Units & language': 'Mértékegységek és nyelv',

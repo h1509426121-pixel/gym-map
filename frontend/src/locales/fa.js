@@ -2183,6 +2183,7 @@ export default {
   "Pick one routine, or more to train them together.": "یک روتین یا چند روتین برای تمرین هم‌زمان انتخاب کنید.",
   "Planned sets per week, from your plan.": "ست‌های برنامه‌ریزی شده در هفته، از برنامه شما.",
   "Timer alerts": "هشدارهای تایمر",
+  "Rest alerts": "هشدارهای استراحت",
   "Reminders": "یادآوری‌ها",
   "Plan & schedule": "برنامه‌ریزی و زمان‌بندی",
   "Units & language": "واحدها و زبان",

@@ -124,15 +124,15 @@ describe('the root', () => {
     // #1105: what you change each week, then what you set once, then connections (option C)
     // Easy Pro's policy: no Integrations page (the module is off, but the page carried no `mod` of
     // its own) and no assistants row (that screen is not served).
-    expect(titles()).toEqual(['账户', '健康设备', '回收站与冲突记录', 'Workout', 'Timer alerts', 'Plan & schedule', 'Units & language', 'Equipment', 'Look & Home', 'Modules', 'Data & backup', '隐私与安全', '关于'])
+    expect(titles()).toEqual(['账户', '健康设备', '回收站与冲突记录', 'Workout settings', 'Rest alerts', 'Plan & schedule', 'Units & language', 'Equipment', 'Look & Home', 'Modules', 'Data & backup', '隐私与安全', 'About & updates'])
     expect([...host.querySelectorAll('.sect-t')].map(h => h.textContent)).toEqual(['Training', 'Set once'])
-    expect(rowTitled('Workout').querySelector('.lrow-v').textContent).toBe('1:30 rest · Cards')
-    expect(rowTitled('Timer alerts').querySelector('.lrow-v').textContent).toBe('Sound · Vibrate')
+    expect(rowTitled('Workout settings').querySelector('.lrow-v').textContent).toBe('1:30 rest')
+    expect(rowTitled('Rest alerts').querySelector('.lrow-v').textContent).toBe('Sound · Vibrate')
     expect(rowTitled('Plan & schedule').querySelector('.lrow-v').textContent).toMatch(/^Fixed Week · Mon/)
     expect(rowTitled('Units & language').querySelector('.lrow-v').textContent).toBe('kg')
     expect(rowTitled('Equipment').querySelector('.lrow-v').textContent).toBe('Everything')
     // The About row shows Easy Pro's release version; the build id lives in 版本详情 on that page.
-    expect(rowTitled('关于').querySelector('.lrow-v').textContent).toMatch(/^版本 \d+\.\d+\.\d+/)
+    expect(rowTitled('About & updates').querySelector('.lrow-v').textContent).toMatch(/^版本 \d+\.\d+\.\d+/)
   })
 
   it('Easy Pro 的设置首页是它自己的十项入口：没有搜索框，每一行都通向一个页面', () => {
@@ -187,7 +187,7 @@ describe('the root', () => {
 
   it('marks the page rows so a long preview wraps instead of losing its second half', () => {
     mount()
-    const rows = ['Workout', 'Timer alerts', 'Plan & schedule', 'Units & language', 'Look & Home'].map(rowTitled)
+    const rows = ['Workout settings', 'Rest alerts', 'Plan & schedule', 'Units & language', 'Look & Home'].map(rowTitled)
     for (const r of rows) expect(r.classList.contains('sp-root-row')).toBe(true)
     // index.css: the marked rows' value may wrap, and never shrinks below its longest word
     const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8')
@@ -208,10 +208,10 @@ describe('the root', () => {
   it('previews a rest that was never on the old list, and no timer at all', () => {
     mocks.S.restSec = 105
     mount()
-    expect(rowTitled('Workout').querySelector('.lrow-v').textContent).toBe('1:45 rest · Cards')
+    expect(rowTitled('Workout settings').querySelector('.lrow-v').textContent).toBe('1:45 rest')
     mocks.S.restSec = 0
     mount()
-    expect(rowTitled('Workout').querySelector('.lrow-v').textContent).toBe('No rest timer · Cards')
+    expect(rowTitled('Workout settings').querySelector('.lrow-v').textContent).toBe('No rest timer')
   })
 
   it('signed in to Easy Pro, the card names that account; the base\'s server user no longer speaks for it', () => {
@@ -267,7 +267,7 @@ describe('the root', () => {
   it('a row opens its page; the card opens Easy Pro\'s account page', () => {
     mocks.MOBILE = true
     mount()
-    act(() => rowTitled('Timer alerts').click())
+    act(() => rowTitled('Rest alerts').click())
     act(() => host.querySelector('.sp-acct').click())
     expect(mocks.navs).toEqual([['/settings/alerts'], ['/account', { state: { from: '/settings' } }]])
   })
@@ -287,7 +287,7 @@ describe('the root', () => {
     })
     type('haptic')
     expect(titles()).toEqual(['Vibrate'])
-    expect(host.querySelector('.lrow .lrow-s').textContent).toBe('Timer alerts')
+    expect(host.querySelector('.lrow .lrow-s').textContent).toBe('Rest alerts')
     act(() => rowTitled('Vibrate').click())
     expect(mocks.navs.at(-1)).toEqual(['/settings/alerts', { state: { find: 'Vibrate' } }])
     type('zzzz')
@@ -433,7 +433,8 @@ describe('the search lands on a row', () => {
       expect(searchSettings(q, web, tr).map(h => h.title), q).toContain(title)
     }
     expect(searchSettings('sync', web, tr).map(h => h.title)).toContain('Sync now')
-    expect(searchSettings('loop', web, tr).map(h => h.title)).toContain('How you train')
+    // 固定周 / 循环的切换不再有入口，搜索也不该再找到它。
+    expect(searchSettings('loop', web, tr).map(h => h.title)).not.toContain('How you train')
     expect(searchSettings('swipe', web, tr)[0].title).toBe('Swipe actions')
     expect(searchSettings('gesture', web, tr).map(h => h.title)).toEqual(['Swipe actions'])
     // Easy Pro's about page carries no openGym install tip, so no row answers those words.
@@ -497,7 +498,7 @@ describe('the search query', () => {
     window.history.replaceState({ key: 'root2', idx: 3 }, '')  // the gear, a tab, Android Back then the gear
     mount()
     expect(host.querySelector('.sp-search input').value).toBe('')
-    expect(titles()).toContain('Timer alerts')
+    expect(titles()).toContain('Rest alerts')
   })
 })
 
@@ -517,36 +518,15 @@ describe('the pages', () => {
   it('every old row has a home: the Workout page holds the warm-ups, rest, logging and the before/during rows', () => {
     mount('workout')
     expect([...host.querySelectorAll('.sect-t')].map(e => e.textContent)).toEqual(['Warm-ups', 'Rest', 'Logging', 'Before and during'])
-    expect(titles()).toEqual(['Automatic warm-ups', 'Rest timer', 'Rest between warm-ups', 'Rest before the next exercise', 'Rest-pause rest', 'Effort per set', 'Shown under each exercise', 'Compare sets with last time', 'Record trophies', 'Cheer on a record', 'How close to a record', 'New exercises start with', 'Your warm-up ramp', 'Layout',
-      'Collapse completed exercises', 'Skip completed exercises', 'Next exercise when the rest ends', 'Start button', 'Preview before starting', 'Weigh in before workouts', 'Daily check-in', 'Keep screen awake', 'Live widget', 'Fine-tuning'])
+    expect(titles()).toEqual(['Automatic warm-ups', 'Rest timer', 'Rest between warm-ups', 'Rest before the next exercise', 'Rest-pause rest', 'Effort per set', 'Shown under each exercise', 'Compare sets with last time', 'Record trophies', 'Cheer on a record', 'How close to a record', 'New exercises start with', 'Your warm-up ramp',
+      'Collapse completed exercises', 'Keep screen awake', 'Live widget', 'Fine-tuning'])
     // QA 10-05: the "screen stays on" line is the awake row's own subtitle, not a section footer
     // that read as if it explained the rows above it.
     expect(rowTitled('Keep screen awake').querySelector('.lrow-s').textContent).toMatch(/^The screen stays on/)
     expect([...host.querySelectorAll('.sect-f')].some(f => /screen stays on/.test(f.textContent))).toBe(false)
     mount('advanced')
-    expect(titles()).toEqual(['Default progression', 'Deload weeks', 'Suggest a deload when I need one', 'Planned sessions start from', 'Last time means', 'Keep timing after target', 'Timed holds start by themselves', 'Weight and reps buttons',
-      'Drop and burst shortcuts on every set', 'Swipe actions', 'Exercise chips at the top', 'Muscle map at the top', 'Superset buttons in the exercise header', 'Move, swap and remove buttons below the exercise'])
-  })
-
-  it('#1535: "Ask on the watch too" sits under the daily check-in on the phones, on until switched off', () => {
-    mocks.MOBILE = true
-    mount('workout')
-    expect(rowTitled('Ask on the watch too')).toBeUndefined()
-    mocks.S.dailyForm = true
-    mount('workout')
-    const t = titles()
-    expect(t[t.indexOf('Daily check-in') + 1]).toBe('Ask on the watch too')
-    const sw = rowTitled('Ask on the watch too').querySelector('[role="switch"]')
-    expect(sw.getAttribute('aria-checked')).toBe('true')
-    act(() => sw.click())
-    expect(mocks.S.dailyFormWatch).toBe(false)
-    mount('workout')
-    act(() => rowTitled('Ask on the watch too').querySelector('[role="switch"]').click())
-    expect('dailyFormWatch' in mocks.S).toBe(false)
-    // the web app has no watch to ask on
-    mocks.MOBILE = false
-    mount('workout')
-    expect(rowTitled('Ask on the watch too')).toBeUndefined()
+    expect(titles()).toEqual(['Default progression', 'Planned sessions start from', 'Last time means', 'Keep timing after target', 'Timed holds start by themselves', 'Weight and reps buttons',
+      'Swipe actions', 'Exercise chips at the top', 'Muscle map at the top'])
   })
 
   it('Default progression shows linear on an older profile and writes S.progDefault', () => {
@@ -575,8 +555,6 @@ describe('the pages', () => {
 
   it('the Fine-tuning switches write S.wc as the old Workout controls sheet did', () => {
     mount('advanced')
-    act(() => rowTitled('Superset buttons in the exercise header').querySelector('[role="switch"]').click())
-    expect(mocks.S.wc.pairButtons).toBe(true)
     // the chip row at the top of a workout (#323) is on by default; its switch turns it off
     const chips = rowTitled('Exercise chips at the top').querySelector('[role="switch"]')
     expect(chips.getAttribute('aria-checked')).toBe('true')
@@ -593,9 +571,9 @@ describe('the pages', () => {
     mount('alerts')
     expect(host.querySelector('.sp-back').textContent).toBe('Settings')
     expect(host.querySelector('.sp-back').hasAttribute('aria-label')).toBe(false)   // its name is the word it shows
-    expect(host.querySelector('.sp-title').textContent).toBe('Timer alerts')
+    expect(host.querySelector('.sp-title').textContent).toBe('Rest alerts')
     mount('advanced')
-    expect(host.querySelector('.sp-back').textContent).toBe('Workout')
+    expect(host.querySelector('.sp-back').textContent).toBe('Workout settings')
     act(() => host.querySelector('.sp-back').click())
     expect(mocks.navs.at(-1)).toEqual(['/settings/workout', { replace: true }])
   })
@@ -690,8 +668,8 @@ describe('searchSettings', () => {
   })
 
   it('names Fine-tuning under Workout, and keeps to the rows this device shows', () => {
-    expect(pageTrail('advanced', tr)).toBe('Workout › Fine-tuning')
-    expect(searchSettings('overtime', guestWeb, tr)[0].trail).toBe('Workout › Fine-tuning')
+    expect(pageTrail('advanced', tr)).toBe('Workout settings › Fine-tuning')
+    expect(searchSettings('overtime', guestWeb, tr)[0].trail).toBe('Workout settings › Fine-tuning')
     expect(searchSettings('nudge', guestWeb, tr)).toEqual([])                              // no Reminders for a web guest
     expect(searchSettings('nudge', { ...guestWeb, user: { id: 'u' } }, tr)).toEqual([])         // no push in this browser
     expect(searchSettings('nudge', { ...guestWeb, user: { id: 'u' }, pushOK: true }, tr)).toEqual([])   // the reminder is off
@@ -705,9 +683,9 @@ describe('searchSettings', () => {
   })
 
   it('searches in the app language as well', () => {
-    const de = { Vibrate: 'Vibration', 'Timer alerts': 'Timer-Hinweise', Settings: 'Einstellungen' }
+    const de = { Vibrate: 'Vibration', 'Rest alerts': 'Pausen-Hinweise', Settings: 'Einstellungen' }
     const hits = searchSettings('vibration', guestWeb, s => de[s] || s)
-    expect(hits[0]).toMatchObject({ title: 'Vibrate', label: 'Vibration', trail: 'Timer-Hinweise' })
+    expect(hits[0]).toMatchObject({ title: 'Vibrate', label: 'Vibration', trail: 'Pausen-Hinweise' })
   })
 
   it('finds the translated choices of a row, and words of its own language', async () => {
@@ -716,13 +694,9 @@ describe('searchSettings', () => {
       await setLang('de')
       const first = q => searchSettings(q, guestWeb, t)[0]?.title
       expect(first('Dunkel')).toBe('Theme')
-      expect(first('Feste Woche')).toBe('How you train')
       expect(first('Wochenstart')).toBe('Week starts on')
-      expect(first('kompakt')).toBe('Layout')
       expect(first('wischen')).toBe('Swipe actions')
       expect(first('Geste')).toBe('Swipe actions')
-      await setLang('ar')
-      expect(searchSettings('تناوب', guestWeb, t).map(h => h.title)).toContain('How you train')
     } finally { await setLang('en') }
   })
 

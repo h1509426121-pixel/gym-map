@@ -31,11 +31,9 @@ import { WebDavRow } from '../components/WebDavBackup.jsx'
 import { StreakIconRows } from '../components/StreakIconPicker.jsx'
 import { StreakRuleRow, StreakExcuseRow } from '../components/StreakRule.jsx'
 import { PinnedBadges } from '../components/Streak.jsx'
-import { DeloadRows } from '../components/DeloadCard.jsx'
 import { CheckinReminderRow } from '../components/CheckinReminder.jsx'
-import { scheduleModeOf, chooseFixedWeek, chooseRotation } from '../lib/rotation.js'
+import { scheduleModeOf } from '../lib/rotation.js'
 import { queueOf } from '../lib/queue.js'
-import { weekTargetOf } from '../lib/week-left.js'
 import { speak, speechSupported, voiceOpts } from '../lib/speech.js'
 import { STYLE_COPY, cueStyleOf } from '../lib/voice-styles.js'
 import VoiceSettings from '../components/VoiceSettings.jsx'
@@ -62,7 +60,7 @@ import { layoutSheet } from '../components/PageLayout.jsx'
 import { checkForUpdate, downloadAndInstall, fetchChecksum, forgetDownloadedUpdate, RELEASES_PAGE } from '../lib/update.js'
 import { getChannel, gymReminderBuilt } from '../lib/channel.js'
 import { REST_MAX, REST_PAUSE_MIN, REST_PAUSE_MAX, fmtRest, fmtDuration } from '../lib/duration.js'
-import { starterPlanSheet, confirmSheet, importFromApp, importFromHevy, equipmentProfileSheet, plateInventorySheet, dumbbellInventorySheet, barDefaultsSheet, menuSheet } from '../sheets.jsx'
+import { confirmSheet, importFromApp, importFromHevy, equipmentProfileSheet, plateInventorySheet, dumbbellInventorySheet, barDefaultsSheet, menuSheet } from '../sheets.jsx'
 import Icon from '../components/Icon.jsx'
 import SpNav from '../components/SpNav.jsx'
 import { durationSheet } from '../components/DurationWheel.jsx'
@@ -210,32 +208,6 @@ export default function Settings({ page = null, find = null, via = null, entryKe
         { icon: 'pencil', label: t('Keep the numbers, change the label'), onClick: () => setUnit(v, { convert: false }) },
       ],
     })
-  }
-
-  // Fixed Week or Rotation. A live queue always wins (scheduleModeOf, lib/rotation.js) — a queue
-  // written by a planner switches the app to Rotation on its own — but choosing Rotation with
-  // nothing built yet has no queue to derive from, so S.scheduleMode is what keeps it selected
-  // (and the weekday grid hidden, on both Home and Plan) until the first routine is added.
-  // Fixed Week behaves as on Plan (views/Plan.jsx setMode), with the same words: with no loop
-  // running there is nothing to lose and it switches at once; a running loop asks first.
-  const setScheduleMode = v => {
-    if (v === scheduleModeOf(S)) return
-    if (v === 'week') {
-      // A planner's own queue is never this app's to drop — this control is text-only while one
-      // is live (below), but the guard stays here too rather than trust the render alone.
-      if (!liveQ) { update(s => { chooseFixedWeek(s) }); return }
-      confirmSheet({
-        title: t('Back to a fixed week?'),
-        message: t('The loop stops. Your weekdays stay as they are, and the loop is saved for later.'),
-        confirmText: t('Use Fixed Week'),
-        onConfirm: () => update(s => { chooseFixedWeek(s) }),
-      })
-      return
-    }
-    // The same switch as Plan's "How you train" (lib/rotation.js). With nothing to start (no
-    // saved sequence, or a malformed queue Plan has to sort out) the choice holds and you stay
-    // here: the page then offers the way to Plan (below), so picking a value never leaves it.
-    update(s => { chooseRotation(s) })
   }
 
   // --- update check state ---
@@ -653,11 +625,6 @@ export default function Settings({ page = null, find = null, via = null, entryKe
         </Row>
       </Section>
       <Section title={t('Before and during')}>
-        {on('health') && MOBILE && S.dailyForm === true && <Row icon="watch" iconTint="var(--indigo)" title={t('Ask on the watch too')}
-          subtitle={t('Starting from your wrist? Three quick taps there first, once a day.')}>
-          <Switch aria-label={t('Ask on the watch too')} checked={S.dailyFormWatch !== false}
-            onChange={v => update(s => { if (v) delete s.dailyFormWatch; else s.dailyFormWatch = false })} />
-        </Row>}
         {(wakeOK || !MOBILE) && (
           <Row icon="phoneScreen" iconTint="var(--yellow)" title={t('Keep screen awake')}
             subtitle={wakeOK ? t('The screen stays on while a workout is running, so you don’t have to unlock your phone between sets.') : t('Not supported in this browser.')}>
@@ -711,8 +678,6 @@ export default function Settings({ page = null, find = null, via = null, entryKe
           <SelectRow icon="chartLine" iconTint="var(--blue)" title={t('Default progression')}
             value={profileRule(S)} onChange={v => update(s => { s.progDefault = v })}
             options={POLICIES_FOR.reps.map(p => ({ value: p, label: t(POLICY_NAME[p]), subtitle: t(POLICY_DESC[p]) }))} />
-          {/* A deload week every N weeks without a programme, and the suggestion (lib/deload-cycle.js). */}
-          <DeloadRows />
           {/* Whose reps a planned session opens with (lib/session-start.js). The plan's by default:
               the routine is what you said you would do, and history and progression decide the
               weight. The other choice is the old behaviour, reps carried over from last time, and
@@ -856,25 +821,8 @@ export default function Settings({ page = null, find = null, via = null, entryKe
 
     plan: () => <>
       <Section>
-        {/* Fixed Week (S.week) or Rotation (the live queue, lib/queue.js + lib/rotation.js).
-            Derived from the queue, never stored. */}
-        <Row icon="repeat" iconTint="var(--orange)" title={t('How you train')}>
-          {externalQ
-            ? <span className="small dim">{t('Rotation')} · {t('Externally managed')}</span>
-            : <Segmented className="seg-inline"
-                options={[{ value: 'week', label: t('Fixed Week') }, { value: 'rotation', label: t('Rotation') }]}
-                value={mode} onChange={setScheduleMode} />}
-        </Row>
-        {/* Rotation chosen with no loop running yet: the loop is built on Plan. */}
-        {mode === 'rotation' && !liveQ && <Row icon="calendar" iconTint="var(--orange)" title={t('Build your loop in Plan')}
-          accessory="chevron" onClick={() => nav('/plan')} />}
-        {/* A loop has no week of its own: this is the count Home's "2 of 4 left this week" uses
-            for it (#753, lib/week-left.js). Off says nothing. */}
-        {mode === 'rotation' && !externalQ && <SelectRow icon="target" iconTint="var(--green)" title={t('Workouts per week')}
-          value={weekTargetOf(S) || 0} onChange={v => update(s => { s.weekTarget = v || null })}
-          options={[{ value: 0, label: t('Off'), subtitle: t('No weekly countdown on Home.') },
-            ...[1, 2, 3, 4, 5, 6, 7].map(n => ({ value: n, label: String(n) }))]} />}
-        {/* Monday, Sunday or Saturday (#1216): the Plan list, the Home strip, the calendar grid and every "this
+        {/* 只有固定周：循环计划不再从这里切换（已有的循环照旧读得出，周计划页如实说明）。
+            Monday, Sunday or Saturday (#1216): the Plan list, the Home strip, the calendar grid and every "this
             week" total follow it. Stored as a getDay() index (see lib/format.js). */}
         <Row icon="calendar" iconTint="var(--orange)" title={t('Week starts on')}>
           <Segmented className="seg-inline"
@@ -885,7 +833,6 @@ export default function Settings({ page = null, find = null, via = null, entryKe
       <Section>
         {/* The target range of weekly sets for each main muscle (lib/muscle-targets.js). */}
         <Row icon="slider" iconTint="var(--teal)" title={t('Weekly sets per muscle')} subtitle={t('The range each muscle aims for')} accessory="chevron" onClick={muscleTargetsSheet} />
-        <Row icon="clipboard" iconTint="var(--green)" title={t('Load starter plan')} accessory="chevron" onClick={starterPlanSheet} />
       </Section>
     </>,
 

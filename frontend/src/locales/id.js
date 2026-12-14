@@ -2212,6 +2212,7 @@ export default {
   "Pick one routine, or more to train them together.": "Pilih satu rutinitas, atau lebih untuk melatihnya bersama.",
   "Planned sets per week, from your plan.": "Set yang direncanakan per minggu, dari rencanamu.",
   "Timer alerts": "Peringatan timer",
+  "Rest alerts": "Peringatan istirahat",
   "Reminders": "Pengingat",
   "Plan & schedule": "Rencana & jadwal",
   "Units & language": "Satuan & bahasa",

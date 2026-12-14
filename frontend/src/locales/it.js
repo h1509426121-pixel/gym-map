@@ -2189,6 +2189,7 @@ export default {
   'Planned sets per week, from your plan.': 'Serie pianificate a settimana, dal tuo piano.',
   // --- Settings (v1.3.11) ---
   'Timer alerts': 'Avvisi del timer',
+  'Rest alerts': 'Avvisi di riposo',
   'Reminders': 'Promemoria',
   'Plan & schedule': 'Piano e calendario',
   'Units & language': 'Unità e lingua',

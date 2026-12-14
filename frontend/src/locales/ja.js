@@ -1880,6 +1880,7 @@ export default {
   "Pick one routine, or more to train them together.": "ルーティンを1つ選んでください。複数選ぶと、まとめてトレーニングできます。",
   "Planned sets per week, from your plan.": "プランに基づく1週間の予定セット数。",
   "Timer alerts": "タイマーの通知",
+  "Rest alerts": "休息アラート",
   "Reminders": "リマインダー",
   "Plan & schedule": "プランとスケジュール",
   "Units & language": "単位と言語",

@@ -2185,6 +2185,7 @@ export default {
   'Planned sets per week, from your plan.': 'Planına göre haftalık planlanan setler.',
   // --- Settings (v1.3.11) ---
   'Timer alerts': 'Sayaç uyarıları',
+  'Rest alerts': 'Dinlenme uyarıları',
   'Reminders': 'Hatırlatıcılar',
   'Plan & schedule': 'Plan ve takvim',
   'Units & language': 'Birimler ve dil',

@@ -2213,6 +2213,7 @@ export default {
   "Pick one routine, or more to train them together.": "Vælg én rutine, eller flere for at træne dem sammen.",
   "Planned sets per week, from your plan.": "Planlagte sæt pr. uge, fra din plan.",
   "Timer alerts": "Timeralarmer",
+  "Rest alerts": "Hvilepåmindelser",
   "Reminders": "Påmindelser",
   "Plan & schedule": "Plan og skema",
   "Units & language": "Enheder og sprog",

@@ -2178,6 +2178,7 @@ export default {
   'Planned sets per week, from your plan.': '依你的計畫，每週計畫的組數。',
   // --- Settings (v1.3.11) ---
   'Timer alerts': '計時提醒',
+  'Rest alerts': '休息提醒',
   'Reminders': '提醒',
   'Plan & schedule': '計畫與排程',
   'Units & language': '單位與語言',

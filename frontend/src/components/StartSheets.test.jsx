@@ -1,4 +1,4 @@
-// @vitest-environment happy-dom
+﻿// @vitest-environment happy-dom
 // #930: Start can pick which workout, today's first; #976: a planned session can open on a preview
 // with Start at its foot. Neither starts anything on its own.
 import React, { act } from 'react'
@@ -12,7 +12,7 @@ import { todayISO } from '../lib/format.js'
 const started = vi.hoisted(() => [])
 const menus = vi.hoisted(() => [])
 vi.mock('../sheets.jsx', () => ({ startFlow: (ids, opts) => started.push(opts?.lead ? { ids, lead: opts.lead.ex.map(x => x.id) } : ids), menuSheet: m => menus.push(m) }))
-import { startPickerSheet, startOrPreview, previewSheet } from './StartSheets.jsx'
+import { startPickerSheet, startOrPreview } from './StartSheets.jsx'
 import TabBar, { START_HOLD_MS } from './TabBar.jsx'
 
 vi.mock('react-router-dom', () => ({ useNavigate: () => () => {}, useLocation: () => ({ pathname: '/home' }) }))
@@ -73,67 +73,19 @@ describe('the start picker (#930)', () => {
   })
 })
 
-describe('the preview (#976)', () => {
-  it('starts at once with the setting off, and previews with it on', () => {
+describe('starting has no steps in front of it', () => {
+  it('starts at once: no preview, and no question about exercises left undone last time', () => {
+    // the preview setting may be on in an old profile, and yesterday's Pull session stopped after its first exercise
+    useStore.getState().update(s => { s.previewStart = true })
+    const d = new Date(todayISO() + 'T12:00:00'); d.setDate(d.getDate() - 1)
+    useStore.setState(st => ({ S: { ...st.S,
+      routines: st.S.routines.map(r => (r.id === 'pull' ? { ...r, ex: [{ id: '0027' }, { id: '0029' }, { id: '0031' }] } : r)),
+      workouts: [{ id: 'w9', d: d.toISOString().slice(0, 10), start: 1, routineIds: ['pull'], entries: [{ id: '0027', rid: 'pull', sets: [{ w: 40, r: 10, done: true }] }] }] } }))
+
     startOrPreview(['push'])
+
     expect(started).toEqual([['push']])
-    act(() => useStore.getState().update(s => { s.previewStart = true }))
-    startOrPreview(['push'])
-    expect(started).toHaveLength(1)
-    renderTop()
-    expect(host.querySelector('h3').textContent).toBe('Push')
-    const items = [...host.querySelectorAll('.preview-list li')]
-    expect(items).toHaveLength(1)
-    expect(items[0].querySelector('.lrow-s').textContent).toMatch(/^3 sets · /)
-    click('Start Push')
-    expect(started).toEqual([['push'], ['push']])
-  })
-  it('can swap to another workout from the preview', () => {
-    previewSheet(['pull']); renderTop()
-    click('Choose a different workout')
-    renderTop()
-    expect(host.querySelector('h3').textContent).toBe('What are we training?')
-  })
-})
-
-describe('the exercises you didn’t get to (#985)', () => {
-  const yesterday = () => { const d = new Date(todayISO() + 'T12:00:00'); d.setDate(d.getDate() - 1); return d.toISOString().slice(0, 10) }
-  const leftPull = () => useStore.setState(st => ({ S: { ...st.S,
-    routines: st.S.routines.map(r => (r.id === 'pull' ? { ...r, ex: [{ id: '0027' }, { id: '0029' }, { id: '0031' }] } : r)),
-    workouts: [{ id: 'w9', d: yesterday(), start: 1, routineIds: ['pull'], entries: [{ id: '0027', rid: 'pull', sets: [{ w: 40, r: 10, done: true }] }] }] } }))
-
-  it('Start asks once: with them first, then today; the answer is remembered', () => {
-    leftPull()
-    startOrPreview(['push'])
-    expect(started).toEqual([])
-    const m = menus.at(-1)
-    expect(m.title).toBe('You didn’t get to 2 exercises last time')
-    expect(m.items[0].label).toBe('Start with the 2 exercises you didn’t get to')
-    m.items[0].onClick()
-    expect(started).toEqual([{ ids: ['push'], lead: ['0029', '0031'] }])
-    expect(useStore.getState().S.leftoverSeen).toBe('w9')
-    startOrPreview(['push'])
-    expect(started.at(-1)).toEqual(['push'])                 // no second ask
-    expect(menus).toHaveLength(1)
-  })
-
-  it('"Just today’s plan" lets them go, and today’s own routine is never offered twice', () => {
-    leftPull()
-    startOrPreview(['pull'])                                    // the same routine again: it has them anyway
     expect(menus).toHaveLength(0)
-    expect(started).toEqual([['pull']])
-    startOrPreview(['push'])
-    menus.at(-1).items[1].onClick()
-    expect(started.at(-1)).toEqual(['push'])
-    expect(useStore.getState().S.leftoverSeen).toBe('w9')
-  })
-
-  it('the picker offers them on top, then today', () => {
-    leftPull()
-    startPickerSheet(); renderTop()
-    expect(host.textContent).toContain('Start with the 2 exercises you didn’t get to')
-    expect(host.textContent).toContain('then Push')
-    click('Start with the 2 exercises you didn’t get to')
-    expect(started).toEqual([{ ids: ['push'], lead: ['0029', '0031'] }])
+    expect(useUI.getState().sheets).toHaveLength(0)
   })
 })

@@ -2206,6 +2206,7 @@ export default {
   'Planned sets per week, from your plan.': 'Planerade set per vecka, enligt din plan.',
   // --- Settings (v1.3.11) ---
   'Timer alerts': 'Timerlarm',
+  'Rest alerts': 'Vilopåminnelser',
   'Reminders': 'Påminnelser',
   'Plan & schedule': 'Plan och schema',
   'Units & language': 'Enheter och språk',

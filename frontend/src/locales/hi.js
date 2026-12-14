@@ -2185,6 +2185,7 @@ export default {
   'Planned sets per week, from your plan.': 'आपके प्लान के अनुसार प्रति सप्ताह नियोजित सेट।',
   // --- Settings (v1.3.11) ---
   'Timer alerts': 'टाइमर अलर्ट',
+  'Rest alerts': 'आराम अलर्ट',
   'Reminders': 'रिमाइंडर',
   'Plan & schedule': 'प्लान और शेड्यूल',
   'Units & language': 'इकाइयाँ और भाषा',

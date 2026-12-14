@@ -2156,6 +2156,7 @@ export default {
   "Pick one routine, or more to train them together.": "Pasirinkite vieną programą arba daugiau, kad treniruotumėte jas kartu.",
   "Planned sets per week, from your plan.": "Suplanuotos serijos per savaitę, iš jūsų plano.",
   "Timer alerts": "Laikmačio įspėjimai",
+  "Rest alerts": "Poilsio įspėjimai",
   "Reminders": "Priminimai",
   "Plan & schedule": "Planas ir grafikas",
   "Units & language": "Vienetai ir kalba",

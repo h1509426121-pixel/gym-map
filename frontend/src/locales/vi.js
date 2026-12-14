@@ -2155,6 +2155,7 @@ export default {
   'Pick one routine, or more to train them together.': 'Chọn một lịch tập, hoặc nhiều hơn để kết hợp tập cùng nhau.',
   'Planned sets per week, from your plan.': 'Số hiệp dự kiến mỗi tuần, dựa theo kế hoạch của bạn.',
   'Timer alerts': 'Âm báo bộ đếm giờ',
+  'Rest alerts': 'Cảnh báo nghỉ',
   'Reminders': 'Nhắc nhở',
   'Plan & schedule': 'Kế hoạch & Lịch tập',
   'Units & language': 'Đơn vị & Ngôn ngữ',
