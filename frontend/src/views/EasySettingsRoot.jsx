@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom'
+import { useBack } from '../components/SpNav.jsx'
 import { useStore } from '../store/useStore.js'
 import { Section, Row } from '../components/ui.jsx'
 import Icon from '../components/Icon.jsx'
@@ -20,15 +21,17 @@ import { xiaomiSummary } from '../lib/easy-xiaomi.js'
 // 都在「数据与同步」，详细训练参数在「训练偏好」，版本、许可证、源码与声明在「关于」。
 // 账户只有资料卡这一个入口（主线 3.16.21 去掉了与它重复的「Easy Pro 账户」行）。
 
-export default function EasySettingsRoot({ open, home }) {
+export default function EasySettingsRoot({ open }) {
   const nav = useNavigate()
+  // 返回键回到来时的页面；直接打开时回到恢复。
+  const back = useBack()
   const S = useStore(s => s.S)
   const st = useEasyAccountStatus()
   const acc = st.account || null
   const faceName = acc ? (String(acc.display_name || '').trim() || '?') : null
   const venue = mapsOf(S)[0]?.map?.name || null
   const connected = xiaomiSummary(S).devices.length > 0
-  const to = route => nav(route, { state: { from: '/settings' } })
+  const to = route => nav(route)
   // 旧记录没读到、或读到了没并入时，这一行先说这件事（和「数据与同步」页里同一口径）；平时仍写同步状态。
   const history = historyStatus(st, { workouts: (S.workouts || []).length })
   const syncValue = history.tone === 'warn' || history.read || history.importOld ? history.title : syncStateLabel(st.sync, st.docSync)
@@ -37,7 +40,7 @@ export default function EasySettingsRoot({ open, home }) {
     <div className="narrow">
       {/* 设置首页的返回键回到来时的页面；直接打开时回到恢复（与第二套的根页面同一形式）。 */}
       <div className="sp-nav">
-        <button type="button" className="sp-back" data-back="/recovery" onClick={home} aria-label="返回"><Icon name="chevronLeft" /><span>返回</span></button>
+        <button type="button" className="sp-back" data-back={back.to || undefined} onClick={back.go} aria-label="返回"><Icon name="chevronLeft" /><span>返回</span></button>
       </div>
       <h1 className="sp-root-title">设置</h1>
 

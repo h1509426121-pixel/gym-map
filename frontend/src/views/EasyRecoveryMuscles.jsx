@@ -17,7 +17,7 @@ export default function EasyRecoveryMuscles() {
 
   return (
     <div className="narrow">
-      <SpNav title="全部肌群" backLabel="恢复" backTo="/recovery" summary={`${rows.length} 个肌群 · 点一行看详情`} />
+      <SpNav title="全部肌群" summary={`${rows.length} 个肌群 · 点一行看详情`} />
 
       <Section>
         {rows.map(row => (

@@ -146,17 +146,17 @@ describe('the root', () => {
     // 账户只有个人资料卡一个入口：卡片与「Easy Pro 账户」那一行原来都通向 /account。
     expect(host.querySelectorAll('.sp-acct')).toHaveLength(1)
     expect([...host.querySelectorAll('.lrow-t')].map(h => h.textContent)).not.toContain('Easy Pro 账户')
-    // 每一行都通向一个页面：独立页面带来源，设置页走 /settings/<page>。
+    // 每一行都通向一个页面：独立页面直接走自己的路径（返回键靠历史回到这里），设置页走 /settings/<page>。
     act(() => host.querySelector('.sp-acct').click())
-    expect(mocks.navs.at(-1)).toEqual(['/account', { state: { from: '/settings' } }])
+    expect(mocks.navs.at(-1)).toEqual(['/account'])
     act(() => rowTitled('训练场馆').click())
-    expect(mocks.navs.at(-1)).toEqual(['/gym-map', { state: { from: '/settings' } }])
+    expect(mocks.navs.at(-1)).toEqual(['/gym-map'])
     act(() => rowTitled('训练偏好').click())
-    expect(mocks.navs.at(-1)).toEqual(['/training-prefs', { state: { from: '/settings' } }])
+    expect(mocks.navs.at(-1)).toEqual(['/training-prefs'])
     act(() => rowTitled('设备与健康').click())
-    expect(mocks.navs.at(-1)).toEqual(['/xiaomi', { state: { from: '/settings' } }])
+    expect(mocks.navs.at(-1)).toEqual(['/xiaomi'])
     act(() => rowTitled('数据与同步').click())
-    expect(mocks.navs.at(-1)).toEqual(['/sync', { state: { from: '/settings' } }])
+    expect(mocks.navs.at(-1)).toEqual(['/sync'])
     act(() => rowTitled('外观').click())
     expect(mocks.navs.at(-1)).toEqual(['/settings/look'])
     act(() => rowTitled('计时提醒').click())
@@ -263,7 +263,7 @@ describe('the root', () => {
     act(() => rowTitled('Timer alerts').click())
     act(() => rowTitled('AI Coach').click())
     act(() => host.querySelector('.sp-acct').click())
-    expect(mocks.navs).toEqual([['/settings/alerts'], ['/coach/setup'], ['/account', { state: { from: '/settings' } }]])
+    expect(mocks.navs).toEqual([['/settings/alerts'], ['/coach/setup'], ['/account']])
   })
 
   it('searches every setting and a hit goes to its page with the row to flash', () => {

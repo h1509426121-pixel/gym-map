@@ -65,7 +65,7 @@ export default function EasyRecoveryMuscle() {
 
   return (
     <div className="narrow">
-      <SpNav title={muscle.name} backLabel="恢复" backTo="/recovery" summary={EASY_STATE_LABEL[state]} />
+      <SpNav title={muscle.name} summary={EASY_STATE_LABEL[state]} />
 
       <section className="card" aria-label="恢复估算">
         <p className="ep-recovery-status" data-state={state}>{statusText}</p>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import SpNav from '../components/SpNav.jsx'
 import { Section, Row, Button, TextField } from '../components/ui.jsx'
 import { getEasyAccount } from '../lib/easy-account-singleton.js'
@@ -41,9 +41,6 @@ function when(at) {
 
 export default function EasyProfiles() {
   const nav = useNavigate()
-  // 设置首页的「账户与个人资料」里也有这一页的入口：从那里进来，返回键回到设置。
-  const from = useLocation().state?.from
-  const backLabel = from === '/settings' ? '设置' : from === '/account' ? '账户' : null
   const profiles = getLocalProfiles()
   const fileRef = useRef(null)
   const S = useStore(s => s.S)
@@ -144,7 +141,7 @@ export default function EasyProfiles() {
 
   return (
     <div className="narrow">
-      <SpNav title="本机档案" backLabel={backLabel || '训练'} backTo={backLabel ? undefined : '/training'} onBack={backLabel ? () => nav(-1) : undefined}
+      <SpNav title="本机档案"
         summary="这台设备上的每个人各有一份档案：训练记录、计划和身体数据各归各的。" />
 
       {msg && <p className={msg.tone === 'error' ? 'small err' : 'small dim'} role="status" style={{ marginBottom: 12 }}>{msg.text}</p>}

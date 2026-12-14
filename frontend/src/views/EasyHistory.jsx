@@ -90,8 +90,6 @@ export default function EasyHistory() {
     <div className="narrow">
       <SpNav
         title="训练历史"
-        backLabel="数据"
-        backTo="/data"
         summary={summary}
         actions={<Button variant="ghost" size="sm" onClick={() => logPastWorkoutSheet()}>补记</Button>}
       />

@@ -62,7 +62,7 @@ export default function EasyAnalysis() {
 
   return (
     <div className="narrow">
-      <SpNav title="训练分析" backLabel="数据" backTo="/data" summary={summary} />
+      <SpNav title="训练分析" summary={summary} />
 
       {week.hasPlan && (
         <Section>

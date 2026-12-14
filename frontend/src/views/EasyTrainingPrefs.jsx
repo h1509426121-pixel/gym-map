@@ -35,7 +35,7 @@ export default function EasyTrainingPrefs() {
 
   return (
     <div className="narrow">
-      <SpNav title="训练偏好" backLabel="设置" backTo="/settings" />
+      <SpNav title="训练偏好" />
 
       <Section>
         {rows.map(r => (

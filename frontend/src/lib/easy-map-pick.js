@@ -6,8 +6,8 @@
 let pending = null
 
 /**
- * 记下一次「从地图选动作」的请求。
- * @param {{title?: string, backTo?: string, onPick: (exId: string) => boolean|void}} req
+ * 记下一次「从地图选动作」的请求。返回键与「完成」回到发起它的那个页面（走历史，components/SpNav.jsx）。
+ * @param {{title?: string, onPick: (exId: string) => boolean|void}} req
  */
 export function requestMapPick(req) {
   pending = req && typeof req.onPick === 'function' ? { ...req, at: Date.now() } : null

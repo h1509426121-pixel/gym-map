@@ -1,5 +1,4 @@
 import { useMemo } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
 import SpNav from '../components/SpNav.jsx'
 import { Section, Row, Button } from '../components/ui.jsx'
 import { useStore } from '../store/useStore.js'
@@ -56,10 +55,6 @@ const TRASH_EMPTY = '删掉的训练和计划会留在这里，可以随时恢�
 const TRASH_NOTE = '恢复会生成新的记录编号；原来的删除记录保持不变，所以不会和别的设备上的同名记录冲突。最多保留最近 50 条。'
 
 export default function EasyRecover() {
-  const nav = useNavigate()
-  const from = useLocation().state?.from
-  const backLabel = from === '/settings/privacy' ? '隐私与安全' : from === '/settings' ? '设置'
-    : from === '/sync' ? '数据与同步' : from === '/backup' ? '备份与恢复' : from === '/account' ? '账户' : null
   const S = useStore(s => s.S)
   const update = useStore(s => s.update)
   const toast = useUI(s => s.toast)
@@ -93,9 +88,6 @@ export default function EasyRecover() {
     <div className="narrow">
       <SpNav
         title="回收站与冲突记录"
-        backLabel={backLabel || '数据'}
-        backTo={backLabel ? undefined : '/data'}
-        onBack={backLabel ? () => nav(-1) : undefined}
         summary={total ? `${conflicts.length} 个冲突版本 · ${trash.length} 条已删除的记录` : '没有待处理的记录'}
       />
 

@@ -378,7 +378,7 @@ function Shell() {
   // The route each history entry showed, by the router's index for it (lib/nav.js): a back button
   // that walks history and the edge swipe back read it. Recorded from the real location, as soon
   // as the address changes.
-  useLayoutEffect(() => { notePath(loc.pathname, loc.key) }, [loc.pathname, loc.key])
+  useLayoutEffect(() => { notePath(loc.pathname, loc.key, loc.search) }, [loc.pathname, loc.key, loc.search])
   useLayoutEffect(() => {
     const first = pathRef.current === null
     const previous = pathRef.current

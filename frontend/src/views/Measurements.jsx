@@ -313,7 +313,7 @@ export default function Measurements() {
   })
 
   return <div className="narrow">
-    <SpNav title={t('Body measurements')} backLabel="数据" backTo="/data" summary={t('Circumference & composition')}
+    <SpNav title={t('Body measurements')} summary={t('Circumference & composition')}
       actions={<button className="iconbtn" onClick={manageMeasurementsSheet} aria-label={t('Choose measurements')}><Icon name="gear" /></button>} />
 
     <div className="card">

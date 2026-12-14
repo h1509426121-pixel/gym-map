@@ -71,7 +71,7 @@ export default function EasyDataBody() {
 
   return (
     <div className="narrow">
-      <SpNav title="身体数据" backLabel="数据" backTo="/data" summary="体重趋势、睡眠、心率与设备记录。" />
+      <SpNav title="身体数据" summary="体重趋势、睡眠、心率与设备记录。" />
 
       <section className="card" aria-label="体重趋势">
         <h2>体重趋势 · 近 30 天</h2>

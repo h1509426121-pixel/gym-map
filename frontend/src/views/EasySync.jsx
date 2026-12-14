@@ -68,7 +68,7 @@ export default function EasySync() {
 
   return (
     <div className="narrow">
-      <SpNav title="数据与同步" backLabel="设置" backTo="/settings" />
+      <SpNav title="数据与同步" />
 
       {msg && <p className={msg.tone === 'error' ? 'small err' : 'small dim'} role="status" style={{ marginBottom: 12 }}>{msg.text}</p>}
 
@@ -93,15 +93,15 @@ export default function EasySync() {
         </div>
       )}
       {!st.signedIn && (
-        <Button variant="primary" onClick={() => nav('/account', { state: { from: '/sync' } })} style={{ marginBottom: 22 }}>去登录</Button>
+        <Button variant="primary" onClick={() => nav('/account')} style={{ marginBottom: 22 }}>去登录</Button>
       )}
 
       {/* 数据管理：备份、导入、回收站与冲突各一个入口，不在别的页面重复。 */}
       <Section title="数据管理">
-        <Row icon="folder" iconTint="var(--blue)" title="备份与恢复" accessory="chevron" onClick={() => nav('/backup', { state: { from: '/sync' } })} />
-        <Row icon="download" iconTint="var(--teal)" title="导入旧版数据" accessory="chevron" onClick={() => nav('/migrate', { state: { from: '/sync' } })} />
+        <Row icon="folder" iconTint="var(--blue)" title="备份与恢复" accessory="chevron" onClick={() => nav('/backup')} />
+        <Row icon="download" iconTint="var(--teal)" title="导入旧版数据" accessory="chevron" onClick={() => nav('/migrate')} />
         <Row icon="trash" iconTint="var(--orange)" title="回收站与冲突记录" value={total ? `${total} 条待处理` : '没有待处理'} accessory="chevron"
-          onClick={() => nav('/recover', { state: { from: '/sync' } })} />
+          onClick={() => nav('/recover')} />
       </Section>
     </div>
   )

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
-import SpNav from '../components/SpNav.jsx'
+import { useSearchParams } from 'react-router-dom'
+import SpNav, { useBack } from '../components/SpNav.jsx'
 import { Section, Row, Button, SearchField } from '../components/ui.jsx'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
@@ -74,8 +74,9 @@ function GymMapFilters({ close, kind, muscle, kinds, muscleRows, onChange, extra
 }
 
 export default function EasyGymMap() {
-  const nav = useNavigate()
   const [params, setParams] = useSearchParams()
+  // 「返回」与「完成」回到发起这次选择的那一页（来时的历史）。
+  const back = useBack()
   const S = useStore(s => s.S)
   const update = useStore(s => s.update)
   const toast = useUI(s => s.toast)
@@ -350,11 +351,10 @@ export default function EasyGymMap() {
     <div className="narrow">
       <SpNav
         title={req ? req.title || '选择器械' : portrait ? '地图' : '器械地图'}
-        backLabel={req ? '返回' : '训练'}
-        backTo={req ? req.backTo || '/training' : '/training'}
+        backLabel={req ? '返回' : undefined}
         summary={map ? `${map.name} · ${summary.total} 台器械${summary.off ? ` · ${summary.off} 台不可用` : ''}` : '还没有场馆地图'}
         actions={req
-          ? <Button variant="ghost" size="sm" onClick={() => nav(req.backTo || '/training')}>完成</Button>
+          ? <Button variant="ghost" size="sm" onClick={back.go}>完成</Button>
           : map ? <Button variant="ghost" size="sm" onClick={openManage}>管理</Button> : null}
       />
 
