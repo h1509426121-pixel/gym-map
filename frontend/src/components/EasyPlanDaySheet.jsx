@@ -1,22 +1,26 @@
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { openEasyExercisePicker } from './EasyExercisePicker.jsx'
-import { addExerciseToDate, clearDatePlan, dateExerciseIds, oneOffFor, plannedRoutines } from '../lib/easy-plan-date.js'
+import { addExerciseToDate, clearDateOverride, clearDatePlan, dateExerciseIds, dayArrangement, plannedRoutines, restDate } from '../lib/easy-plan-date.js'
 import { requestMapPick } from '../lib/easy-map-pick.js'
 import { nav } from '../lib/nav.js'
 import { withDayApart } from '../lib/day-sessions.js'
 import { Segmented, Row, Button } from './ui.jsx'
 import { exCount, exerciseNameText, fmtDate, todayISO, weekOrder, weekStartOf } from '../lib/format.js'
 import { glyphOf } from '../lib/glyphs.js'
-import { effectiveRoutineIds } from '../lib/history.js'
 
 // 周计划里点开某一天：安排这一天的训练，或者直接给这一天加动作。
 //
-// 「给这一天加动作」用的是和今日训练同一个动作选择器（components/EasyExercisePicker.jsx），
-// 器械地图也是同一个入口；选中的动作写进这一天的单独安排（lib/easy-plan-date.js），
-// 不会改到模板、其它日子和任何历史记录。
+// 这一天现在练什么，用的是和「今日」同一个解析（lib/easy-plan-date.js dayArrangement）：
+// 日期覆盖优先于星期模板。面板分两层写清楚：
+//   · 这一天（日期）：给这一天加动作（只属于这一天）、仅这一天休息、恢复原有安排；
+//   · 每周X的固定安排（星期模板）：选一个或多个训练、不排固定训练、复制到另一天。
+// 「仅这一天休息」只写这一天的覆盖，星期模板、其它日子和任何历史训练记录都不动。
 //
-// 「复制到另一天」：点一下目标星期，这一天的安排（哪几个训练、合在一起还是各练各的）就落到那天，
+// 「给这一天加动作」用的是和今日训练同一个动作选择器（components/EasyExercisePicker.jsx），
+// 器械地图也是同一个入口；选中的动作写进这一天的单独安排（lib/easy-plan-date.js）。
+//
+// 「复制到另一天」：点一下目标星期，这一周的固定安排（哪几个训练、合在一起还是各练各的）就落到那天，
 // 模板本身不动。目标那天原来的安排记在提示里，可以撤销。
 
 const DOW = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
@@ -27,34 +31,23 @@ export default function EasyPlanDaySheet({ day, iso, close }) {
   const toast = useUI(s => s.toast)
   const cur = [].concat(S.week?.[day] || [])
   const routines = plannedRoutines(S)
-  const own = oneOffFor(S, iso)
+  const arr = dayArrangement(S, iso)
   const editable = iso >= todayISO()
   const order = weekOrder(weekStartOf(S)).filter(d => d !== day)
-  const restOverride = S?.dayPlan?.[iso] === 'rest'
-  const effective = restOverride ? [] : effectiveRoutineIds(S, iso, todayISO())
+  const names = arr.routines.map(r => r.name).join(' + ')
+  const hasOverride = arr.override != null
 
   const toggle = id => update(s => {
     const ids = [].concat(s.week?.[day] || [])
     const next = ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id]
     if (next.length) s.week[day] = next; else delete s.week[day]
-    if (s.dayPlan?.[iso] === 'rest') {
-      const nextDay = { ...(s.dayPlan || {}) }
-      delete nextDay[iso]
-      s.dayPlan = nextDay
-    }
   })
-  const rest = () => { update(s => {
-    const nextDay = { ...(s.dayPlan || {}) }
-    nextDay[iso] = 'rest'
-    s.dayPlan = nextDay
-    const one = oneOffFor(s, iso)
-    if (one) s.routines = (s.routines || []).filter(r => r.id !== one.id)
-  }); close() }
-  const clearRest = () => update(s => {
-    const nextDay = { ...(s.dayPlan || {}) }
-    delete nextDay[iso]
-    s.dayPlan = nextDay
-  })
+  const clearTemplate = () => { update(s => { delete s.week[day] }); close() }
+  const rest = () => { restDate(iso); close() }
+  const restore = () => {
+    if (arr.own) clearDatePlan(iso); else clearDateOverride(iso)
+    toast('已恢复这一天的原有安排')
+  }
 
   const copyTo = target => {
     const was = [].concat(S.week?.[target] || [])
@@ -92,34 +85,50 @@ export default function EasyPlanDaySheet({ day, iso, close }) {
     })
   }
 
+  const summary = {
+    override: arr.own
+      ? `这一天单独安排：${arr.own.name} · ${exCount(arr.own.ex.length)} · ${arr.workSets} 组`
+      : `仅这一天练：${names} · ${exCount(arr.exercises)} · ${arr.workSets} 组`,
+    template: `按每周${DOW[day]}的固定安排：${names} · ${exCount(arr.exercises)} · ${arr.workSets} 组`,
+    queue: `循环计划进行中：这一天练循环里的下一堂${names ? `（${names}）` : ''}`,
+    rest: '这一天明确休息（只影响这一天）',
+    free: '自由安排，无固定训练',
+    broken: `引用失效：这一天的安排指向了已经不存在的计划${names ? `，现在显示 ${names}` : ''}`,
+  }[arr.source]
+
   return (
     <div className="stack">
       <h3>{DOW[day]} · {fmtDate(iso)}</h3>
 
+      <p className="small dim" role="status" data-source={arr.source} data-sets={arr.workSets}>{summary}</p>
+
+      {arr.live && (
+        <p className="small dim" role="status">
+          有训练正在进行：{arr.live.name}，已记 {arr.live.done} 组。进行中的训练和已记的组不会因为改排程而改变；这里改的是这一天的安排。
+        </p>
+      )}
+
       {editable && (
         <div className="sect-b">
           <Row icon="plusCircle" iconTint="var(--green)" title="给这一天加动作" subtitle="常用 · 按肌群 · 器械地图" accessory="chevron" onClick={add} />
+          <Row icon="moon" iconTint="var(--grey)" title="仅这一天休息" subtitle="只影响这一天，星期模板不动" accessory={arr.source === 'rest' ? 'check' : 'none'} onClick={rest} />
+          {hasOverride && (
+            <Row icon="undo" title="恢复原有安排" subtitle={arr.own ? '拿掉这一天的单独安排' : '拿掉这一天的覆盖，回到星期模板'} accessory="chevron" onClick={restore} />
+          )}
         </div>
       )}
 
-      {own && (
-        <div className="row between" aria-label="这一天的单独安排">
-          <p className="small dim">这一天单独安排：{own.name} · {exCount(own.ex.length)}</p>
-          <Button variant="ghost" size="sm" onClick={() => { clearDatePlan(iso); toast('已撤销这一天的单独安排') }}>撤销</Button>
-        </div>
-      )}
-
-      <h4 className="sec">这一天的训练</h4>
+      <h4 className="sec">每周{DOW[day]}的固定安排（星期模板）</h4>
+      {hasOverride && <p className="small dim">这一天有单独的安排，星期模板的改动在这一天不显示。</p>}
       <div className="sect-b">
         {routines.map(r => {
-          const on = effective.includes(r.id)
+          const on = cur.includes(r.id)
           return (
             <Row key={r.id} icon={glyphOf(r.emoji)} title={r.name} value={exCount(r.ex.length)}
               accessory={on ? 'check' : 'none'} onClick={() => toggle(r.id)} />
           )
         })}
-        <Row icon="moon" iconTint="var(--grey)" title="休息" accessory={restOverride ? 'check' : 'none'} onClick={rest} />
-        {restOverride && <Button variant="ghost" size="sm" onClick={clearRest}>取消当天休息</Button>}
+        <Row icon="moon" iconTint="var(--grey)" title="不排固定训练" subtitle="每周这一天自由安排" accessory={!cur.length ? 'check' : 'none'} onClick={clearTemplate} />
       </div>
 
       {/* 同一天两个以上模板：合在一起练，还是各练各的（和上游 dayAssignSheet 同一套数据）。 */}

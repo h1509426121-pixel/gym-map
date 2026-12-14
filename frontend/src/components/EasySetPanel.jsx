@@ -4,13 +4,12 @@ import { useUI } from '../store/useUI.js'
 import { useDuo } from '../store/useDuo.js'
 import { exOr } from '../lib/exercises.js'
 import { exerciseNameFor, exerciseNameClass } from '../lib/i18n.js'
-import { setLabel } from '../lib/history.js'
 import { isWarmupRow, isSideSet } from '../lib/workout-model.js'
 import { exUnitOf, viewEntry } from '../lib/ex-unit.js'
 import { speedUnitOf } from '../lib/speed.js'
 import { restSecFor } from '../lib/supersetFlow.js'
 import { traineeOf } from '../lib/easy-duo.js'
-import { liveActive, lastLine, todayIds } from '../lib/easy-today.js'
+import { liveActive, lastLine, planRowLabel, todayIds } from '../lib/easy-today.js'
 import { startToday, toggleRow } from '../lib/easy-quick-record.js'
 import { buildCombinedEntries } from '../lib/session-merge.js'
 import { todayISO } from '../lib/format.js'
@@ -22,8 +21,9 @@ import { Button, Check } from './ui.jsx'
 // 三种样子，只有一种会同时出现：
 //   · 正在练：这个动作的原生记录块（views/Workout.jsx 的 ActiveWorkout，embedded），勾组、改重量
 //     次数、加组删组、加热身组、更换同肌群动作、动作备注、历史都在这里；休息计时由底座的休息条接手。
-//   · 还没开始：只读的计划预览（今天排的几组、建议重量、上次记录）。点任意一组的勾选才建立会话，
-//     然后切到原生记录块——浏览、搜索、查看动作都不建立会话。
+//   · 还没开始：只读的计划预览（今天排的几组、每组的目标次数、上次记录）。计划没写重量就留空，
+//     上次练过多少只作参考、不替你写进记录。点任意一组的勾选才建立会话，然后切到原生记录块——
+//     浏览、搜索、查看动作都不建立会话。
 //   · 双人训练轮到搭子：记搭子这一组（他有自己的重量和次数），记完按设置自动换回我。
 //
 // 写的始终是底座唯一的那份进行中会话（S.active），保存走训练首页的「结束并保存」。
@@ -113,7 +113,7 @@ function PlannedPreview({ exId, close }) {
           <div key={key} className="ep-set-row" data-warmup={warm || undefined}>
             <span className="ep-set-n">{warm ? '热' : n}</span>
             {side && <span className="ep-set-side-k">{side === 'L' ? '左' : '右'}</span>}
-            <span className="ep-set-plan">{setLabel(exId, side ? { ...set, w: set.sides[side].w, r: set.sides[side].r } : set, entry.target, speedUnit, unit)}</span>
+            <span className="ep-set-plan">{planRowLabel(entry, set, i, { unit, speedUnit })}</span>
             <Check checked={false} onChange={() => tick(i, side)} label={`完成${name}${label}${side ? (side === 'L' ? '左' : '右') : ''}`} />
           </div>
         )

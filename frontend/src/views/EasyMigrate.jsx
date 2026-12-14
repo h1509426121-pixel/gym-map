@@ -1,11 +1,11 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import SpNav from '../components/SpNav.jsx'
 import { Section, Row, SelectRow, Button, TextField } from '../components/ui.jsx'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { confirmSheet } from '../sheets.jsx'
 import { migrateProfile } from '../lib/easy-migrate.js'
-import { applyMigratedState, appendImportLog, readImportLog, removeImportLog, revertMigratedImport } from '../lib/easy-migrate-import.js'
+import { applyMigratedState, appendImportLog, previewMigratedImport, readImportLog, removeImportLog, revertMigratedImport } from '../lib/easy-migrate-import.js'
 import { findLegacyTraining, legacyBackup, legacyCounts, legacyHasRecords } from '../lib/easy-legacy-device.js'
 import { useEasyAccountStatus } from '../lib/easy-account-status.js'
 
@@ -19,6 +19,12 @@ const pad = n => String(n).padStart(2, '0')
 const when = at => { const d = new Date(at); return `${d.getMonth() + 1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}` }
 const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v)
 const list = v => (Array.isArray(v) ? v : [])
+const DOW = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日']
+const TEMPLATE_NAME = { he: '搭子（何）', yu: '搭子（玉）', balanced: '均衡四分化', blank: '自由安排' }
+const TEMPLATE_SOURCE = { planTemplate: '训练人自己选的模板', name: '按名字认的搭子' }
+const diffText = d => (d.field === 'name' ? `名字：现有「${d.from}」· 备份「${d.to}」`
+  : d.field === 'exercise' ? (d.to ? `备份多一个动作 ${d.id}：${d.to}` : `备份少一个动作 ${d.id}：${d.from}`)
+    : `动作 ${d.id}：现有 ${d.from} · 备份 ${d.to}`)
 
 const ERRORS = {
   'not-a-backup': '这不是旧版备份文件（需要 schema 1 的备份：训练人、动作、训练组）。',
@@ -82,16 +88,22 @@ function MigrateForOwner({ owner, account }) {
     const n = Number(bar)
     const barWeights = bar.trim() !== '' && Number.isFinite(n) && n >= 0 ? { '*': n } : {}
     try {
-      const migrated = migrateProfile(backup, { profileId: profileId || null, barWeights, healthExport: health || null })
-      const merge = applyMigratedState(useStore.getState().S, migrated.state, { now: 0 })
-      return { ok: true, ...migrated, merge }
+      return { ok: true, ...migrateProfile(backup, { profileId: profileId || null, barWeights, healthExport: health || null }) }
     } catch (e) { return { ok: false, error: reasonText(e) } }
   }, [backup, profileId, bar, health])
   const report = preview?.ok ? preview.report : null
+  // 这份预览落到这台设备上会是什么：逐条给界面看（新建 / 复用 / 你改过的、每周哪几天会补上）。
+  const S = useStore(s => s.S)
+  const plan = useMemo(() => (preview?.ok ? previewMigratedImport(S, preview.state) : null), [S, preview])
+  // 换了一份备份 / 训练人 / 杠铃重量就是一次新的预览：记下它的指纹。保存前再核对一次，
+  // 档案或排程在预览之后变过（别的设备改了计划、换了训练人）就不按旧预览保存。
+  const seen = useRef(null)
+  useEffect(() => { seen.current = plan?.stamp ?? null }, [preview])
 
   const apply = () => {
     if (!preview?.ok) return
-    const out = applyMigratedState(useStore.getState().S, preview.state)
+    const out = applyMigratedState(useStore.getState().S, preview.state, { lease: seen.current })
+    if (out.stale) { seen.current = out.stamp; setDone(null); toast('档案或排程在预览之后变了，请按新的预览再核对一遍'); return }
     update(s => { Object.assign(s, out.patch) })
     setLog(appendImportLog({
       id: `imp-${out.at}-${Math.random().toString(36).slice(2, 8)}`, at: out.at, file: backupName,
@@ -117,8 +129,12 @@ function MigrateForOwner({ owner, account }) {
 
   const countsLine = c => [
     c.workouts ? `${c.workouts} 次训练` : '', c.routines ? `${c.routines} 个计划` : '', c.bodyweight ? `${c.bodyweight} 条体重` : '',
-    c.measurements ? `${c.measurements} 天身体指标` : '', c.planDays ? `排进每周 ${c.planDays} 天` : '', c.healthDays ? `${c.healthDays} 天健康记录` : '',
+    c.measurements ? `${c.measurements} 天身体指标` : '', c.planDays ? `排进每周 ${c.planDays} 天` : '', c.dates ? `指定 ${c.dates} 天` : '', c.healthDays ? `${c.healthDays} 天健康记录` : '',
   ].filter(Boolean).join(' · ')
+  const dayName = d => DOW[Number(d) === 0 ? 7 : Number(d)]
+  const weekLine = w => (w.status === 'fill' ? `${dayName(w.day)}补上` : w.status === 'same' ? `${dayName(w.day)}已经是这个安排` : `${dayName(w.day)}你已经排了别的，不动`)
+  const trainDays = preview?.ok ? [1, 2, 3, 4, 5, 6, 0].filter(d => preview.state.week?.[d]).map(dayName) : []
+  const freeDays = report?.planTemplate.confirmed ? [1, 2, 3, 4, 5, 6, 0].filter(d => !preview.state.week?.[d]).map(dayName) : []
 
   return (
     <div className="narrow">
@@ -181,19 +197,21 @@ function MigrateForOwner({ owner, account }) {
           <p className="small dim">
             未迁移：{report.pending.length} 组训练 · 读不了的身体指标 {report.metricPending.length} 行 · 计划动作 {report.planPending.length} 个 · 计划版本历史 {report.notMigrated.planVersions} 份 · 其它运动 / 活动 / 更正备份 {report.notMigrated.sports + report.notMigrated.activities + report.notMigrated.correctionBackups} 条
           </p>
-          {report.planTemplate && <p className="small dim">已识别旧版模板：{report.planTemplate}；未覆盖的日期会按模板恢复。</p>}
-          {report.planTemplatePending && <p className="small err" role="alert">没有确认旧版模板。不会猜测训练日；请先确认备份里的模板或逐日安排。</p>}
-          {preview.merge?.conflicts?.planDays?.length > 0 && (
-            <p className="small err" role="alert">
-              周计划有 {preview.merge.conflicts.planDays.length} 天冲突：已有安排不会覆盖，请确认后手动合并。
-            </p>
-          )}
           {report.health && (
             <p className="small dim">
               健康记录：{report.health.days} 天 · 已删除 {report.health.tombstones} 天 · 身体目标{report.health.goal ? '已迁' : '无'} · 读不了 {report.health.pending.length} 项 · 未迁餐食 {report.health.notMigrated.mealItems} 条
             </p>
           )}
           {report.conversions.length > 0 && <p className="small dim">计重方式不同的记录换算了 {report.conversions.length} 条。</p>}
+          <p className="small dim">
+            旧模板：{report.planTemplate.confirmed
+              ? `已确认是「${TEMPLATE_NAME[report.planTemplate.key] || report.planTemplate.key}」（${TEMPLATE_SOURCE[report.planTemplate.source] || report.planTemplate.source}），按旧版规则还原：${trainDays.length ? `${trainDays.join('、')}有训练` : '没有固定训练'}${freeDays.length ? `；${freeDays.join('、')}自由安排` : ''}。`
+              : '待确认：这个训练人用的是哪个旧模板认不出来（没有写明模板，名字也不是旧版认的搭子）。只迁显式保存过的计划日，模板排程没有补。'}
+          </p>
+          {plan && plan.week.length > 0 && <p className="small dim">每周安排：{plan.week.map(weekLine).join('；')}。</p>}
+          {plan && plan.routines.filter(r => r.status === 'modified').map(r => (
+            <p key={r.sourceId} className="small dim">「{r.name}」你已经改过：保留现有内容。{r.diff.map(diffText).join('；')}</p>
+          ))}
           <Button variant="primary" onClick={apply} style={{ marginTop: 10 }}>导入到这台设备</Button>
           <p className="small dim" style={{ marginTop: 10 }}>没迁的记录不会写入；原始文件不会被修改。</p>
         </section>

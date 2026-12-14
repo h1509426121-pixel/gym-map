@@ -292,3 +292,57 @@ describe('migrateProfile — 健康记录', () => {
     expect(() => migrateProfile(backup, { profileId: 'p1', ...base, healthExport: { ...healthExport, profileId: 'p2' } })).toThrow('profile-mismatch')
   })
 })
+
+describe('migrateProfile — 旧模板还原', () => {
+  const at = Date.parse('2026-12-14T12:00:00')
+  const only = (over = {}) => ({ _schemaVersion: 1, profiles: [{ id: 'p1', name: '何', planTemplate: 'he' }], movements: [], sets: [], ...over })
+
+  it('只有旧模板、没有显式计划项的备份：按旧版规则还原周一、二、四、五的训练，周三与周末自由', () => {
+    const { state, report } = migrateProfile(only(), { profileId: 'p1', now: at })
+    expect(state.routines.map(r => r.name)).toEqual(['下肢A：臀腿＋核心', '上肢A：胸背', '下肢B：臀腿', '上肢B：胸背肩'])
+    expect(state.week).toEqual({ 1: ['mig-p1-plan-1'], 2: ['mig-p1-plan-2'], 4: ['mig-p1-plan-4'], 5: ['mig-p1-plan-5'] })
+    expect(report.planTemplate).toEqual({ key: 'he', source: 'planTemplate', confirmed: true, days: 7, freeDays: 3 })
+    expect(report.planTemplatePending).toEqual([])
+    expect(report.migrated.plan).toEqual({ days: 7, freeDays: 3, routines: 4, moves: 17 })
+    // 周一：模板自己的下肢 A —— 常规动作 3 组，平板支撑 1 组计时。
+    expect(state.routines[0].ex).toEqual([
+      { id: '8375', sets: 3, mode: 'reps', reps: 12, repsMin: 10 },
+      { id: '0599', sets: 3, mode: 'reps', reps: 15, repsMin: 10 },
+      { id: '2146', sets: 3, mode: 'reps', reps: 15, repsMin: 10, point: 'eq-16' },
+      { id: '0605', sets: 3, mode: 'reps', reps: 15, repsMin: 12, point: 'eq-12' },
+      { id: '0463', sets: 1, mode: 'time', sec: 45, bodyweight: true },
+    ])
+    // 周二：合练周 —— 带器械点位与替代动作。
+    expect(state.routines[1].ex[0]).toEqual({ id: '0025', sets: 4, mode: 'reps', reps: 12, repsMin: 8, point: 'eq-29', subs: ['10671'] })
+    expect(state.routines[2].ex.map(e => [e.id, e.sets, e.point])).toEqual([['5516', 4, 'eq-37'], ['0599', 4, 'eq-15'], ['2146', 4, 'eq-16'], ['0597', 3, 'eq-21']])
+    expect(state.routines[3].ex.map(e => [e.id, e.sets, e.point])).toEqual([['0025', 4, 'eq-29'], ['0861', 4, 'eq-03b'], ['0584', 3, 'eq-06'], ['0602', 3, 'eq-05']])
+    expect(report.planPending).toEqual([])
+  })
+
+  it('明确设置过的覆盖与休息日照旧：周三明确休息，周六改成训练', () => {
+    const plans = [
+      { id: 'pd-3', profileId: 'p1', entryType: 'planDay', weekday: 3, dayPlan: { title: '周三自由日', category: '休息', isFreeDay: true, moves: [] } },
+      { id: 'pd-6', profileId: 'p1', entryType: 'planDay', weekday: 6, dayPlan: { title: '周六加练', category: '腿', isFreeDay: false, moves: [{ id: 'preset:leg-press', name: '倒蹬', target: '3 组 × 10–12 次' }] } },
+    ]
+    const { state, report } = migrateProfile(only({ plans }), { profileId: 'p1', now: at })
+    expect(Object.keys(state.week).sort()).toEqual(['1', '2', '4', '5', '6'])
+    expect(state.week[6]).toEqual(['mig-p1-plan-6'])
+    expect(state.routines.find(r => r.id === 'mig-p1-plan-6').name).toBe('周六加练')
+    // 周三（明确休息）与周日仍是自由日。
+    expect(report.migrated.plan.freeDays).toBe(2)
+  })
+
+  it('模板认不出来：只迁显式保存过的计划日，预览里标待确认，不替训练人补模板', () => {
+    const { state, report } = migrateProfile(only({ profiles: [{ id: 'p1', name: '我' }] }), { profileId: 'p1', now: at })
+    expect(state.routines).toEqual([])
+    expect(state.week).toEqual({})
+    expect(report.planTemplate).toEqual({ key: null, source: null, confirmed: false, days: 0, freeDays: 0 })
+    expect(report.planTemplatePending).toEqual([{ profileId: 'p1', name: '我', reason: 'template-unconfirmed' }])
+  })
+
+  it('训练记录带上是在哪台器械上做的（「上次重量」只认同一台器械）', () => {
+    const sets = [set('t1', '2026-12-01', 'preset:seated-leg-curl', 'total', 40, 12, { equipmentId: 'eq-15' })]
+    const { state } = migrateProfile(only({ sets }), { profileId: 'p1', now: at })
+    expect(state.workouts[0].entries[0]).toMatchObject({ id: '0599', target: { mode: 'reps', point: 'eq-15' } })
+  })
+})

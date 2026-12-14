@@ -131,10 +131,10 @@ it('全部完成：动作下沉变淡并出现绿色完成标记', () => {
   act(() => root.unmount())
 })
 
-it('没有今日训练：只显示「今日休息」和一个「添加动作」入口', () => {
+it('没有今日训练：只显示「自由安排，无固定训练」和一个「添加动作」入口', () => {
   useStore.setState({ S: state({ routines: [], active: null }) })
   render()
-  expect(text()).toContain('今日休息')
+  expect(text()).toContain('自由安排，无固定训练')
   expect(text()).toContain('添加动作')
   expect(container.querySelector('.ep-today-list')).toBeNull()
   expect(text()).not.toContain('结束并保存')

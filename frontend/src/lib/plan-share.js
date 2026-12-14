@@ -135,6 +135,8 @@ function cleanEx(e) {
   // What a dumbbell weight means in this slot (lib/dumbbells.js): without it "20 each" arrives
   // as a bare 20 and the other end counts half the volume.
   if (dbLoadOf(e.dbLoad)) o.dbLoad = dbLoadOf(e.dbLoad)
+  // 在哪台器械上做（场馆器械 id，如 eq-15）：「上次重量」只认同一台器械的记录，所以它跟着计划走。
+  if (typeof e.point === 'string' && e.point) o.point = e.point
   if (e.repsMin != null) o.repsMin = e.repsMin
   // Triple progression's set ceiling (progression.js tripleSetsOf), rep work only.
   if (mode === 'reps' && e.setsMax > 0) o.setsMax = Math.min(MAX_TRIPLE_SETS, Math.round(e.setsMax))
