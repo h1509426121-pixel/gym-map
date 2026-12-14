@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   readingValue, parseMeasuredAt, normalizeBodyRecord, normalizeDailyRecord, normalizeXiaomiPayload,
   applyXiaomiPayload, unbindXiaomiDevice, restoreXiaomiDevice, xiaomiSummary, ensureXiaomiFields, XIAOMI_FIELDS,
+  deviceReadingsOf,
 } from './easy-xiaomi.js'
 import { readingsOf, removeWeighIn } from './weigh-ins.js'
 
@@ -252,6 +253,30 @@ describe('devices and summary', () => {
     expect(S.xiaomiDevices[id].name).toBeTruthy()
     expect(S.xiaomiUnbound[id]).toBeUndefined()
     expect(restoreXiaomiDevice(S, id, { now: 5 })).toBe(false)
+  })
+})
+
+describe('deviceReadingsOf', () => {
+  it('lists one device\'s own readings by day, and leaves the other device\'s out', () => {
+    const S = emptyState()
+    applyXiaomiPayload(S, payload(), { now: 1 })
+    const scale = deviceReadingsOf(S, 'dev-1')
+    expect(scale).toHaveLength(1)
+    expect(scale[0]).toMatchObject({ d: '2026-12-10', kind: 'body', source: 'xiaomi_scale', weight: { w: 70.4, src: 'xiaomi_scale' }, bodyFat: 18.2, whr: 0.84 })
+    expect(scale[0].values['xm-skeletal-muscle']).toBe(31.2)
+    expect(scale[0].values['xm-sleep-min']).toBeUndefined()
+    const band = deviceReadingsOf(S, 'xiaomi_band')
+    expect(band).toHaveLength(1)
+    expect(band[0]).toMatchObject({ d: '2026-12-10', kind: 'daily', source: 'xiaomi_band', weight: null, bodyFat: null, whr: null })
+    expect(band[0].values).toEqual({ 'xm-sleep-score': 81, 'xm-sleep-min': 430, 'xm-resting-hr': 54, 'xm-steps': 8200 })
+    expect(deviceReadingsOf(S, 'nope')).toEqual([])
+    expect(deviceReadingsOf({}, 'dev-1')).toEqual([])
+  })
+
+  it('orders the days newest first', () => {
+    const S = emptyState()
+    applyXiaomiPayload(S, payload({ body: [], daily: [daily(), daily({ summary_date: '2026-12-09' })] }), { now: 1 })
+    expect(deviceReadingsOf(S, 'xiaomi_band').map(r => r.d)).toEqual(['2026-12-10', '2026-12-09'])
   })
 })
 

@@ -30,7 +30,7 @@ describe('the title beside a page back button', () => {
 // with data-back (the edge swipe presses it), a centred title and optional actions. Settings'
 // own sub-pages and the upstream pages that hang under 数据 / 训练 use the same one.
 describe('the shared second-level nav', () => {
-  const PAGES = ['EasyAnalysis', 'EasyBackup', 'EasySync', 'EasyXiaomi', 'EasyHealth', 'EasyMigrate', 'EasyRecover',
+  const PAGES = ['EasyAnalysis', 'EasyBackup', 'EasySync', 'EasyXiaomi', 'EasyXiaomiDevice', 'EasyHealth', 'EasyMigrate', 'EasyRecover',
     'EasyRecoveryMuscle', 'EasyRecoveryMuscles', 'EasyRecoveryAbout', 'EasyTrainingPrefs', 'EasyGymMap', 'EasyAccount',
     'EasyProfiles', 'EasyHistory', 'EasyDataBody', 'Library', 'Stats', 'Measurements', 'Plan', 'RoutineEdit']
   for (const name of PAGES) {

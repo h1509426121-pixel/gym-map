@@ -126,9 +126,11 @@ const EasyRecoveryAbout = lazyView(() => import('./views/EasyRecoveryAbout.jsx')
 const EasyTrainingPrefs = lazyView(() => import('./views/EasyTrainingPrefs.jsx'))
 const EasySync = lazyView(() => import('./views/EasySync.jsx'))
 const EasyBackup = lazyView(() => import('./views/EasyBackup.jsx'))
-// 小米健康：数据下的二级页（手环 / 体脂秤的读数与来源），同样是打开时才取。
+// 小米健康：数据下的二级页（授权状态、数据来源与设备列表），同样是打开时才取。
 const EasyXiaomi = lazyView(() => import('./views/EasyXiaomi.jsx'))
-// 健康记录：数据下的二级页（饮水 / 睡眠 / 营养四项 / 步数与身体目标）。
+// 设备详情：小米健康页点开一台设备，按天看它读到的原始读数与来源。
+const EasyXiaomiDevice = lazyView(() => import('./views/EasyXiaomiDevice.jsx'))
+// 健康与营养：数据下的二级页（当天的饮水与蛋白质，按需展开的其余记录，设备读数与历史）。
 const EasyHealth = lazyView(() => import('./views/EasyHealth.jsx'))
 // 导入旧版数据：数据下的二级页（第三代备份文件 → 这台设备，只增不删，可撤销）。
 const EasyMigrate = lazyView(() => import('./views/EasyMigrate.jsx'))
@@ -504,6 +506,7 @@ function Shell() {
       <Route path="/sync" element={<EasySync />} />
       <Route path="/backup" element={<EasyBackup />} />
       <Route path="/xiaomi" element={<EasyXiaomi />} />
+      <Route path="/xiaomi/device/:id" element={<EasyXiaomiDevice />} />
       <Route path="/health" element={<EasyHealth />} />
       <Route path="/migrate" element={<EasyMigrate />} />
       <Route path="/recover" element={<EasyRecover />} />
