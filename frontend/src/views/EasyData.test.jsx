@@ -60,13 +60,14 @@ describe('数据首页', () => {
     expect(text()).not.toContain('未记录')
   })
 
-  it('没有任何数据时只有一张空状态和一个入口，不摆 0 天 / 0 组与空白卡片', () => {
+  it('没有任何数据时只有一张空状态和四个入口，不摆 0 天 / 0 组与空白卡片', () => {
     render()
     const empty = host.querySelector('[aria-label="还没有数据"]')
     expect(empty).toBeTruthy()
     expect(host.querySelector('[aria-label="训练概览"]')).toBeNull()
     expect(host.querySelectorAll('.sect-t')).toHaveLength(0)
-    expect([...host.querySelectorAll('.lrow-t')].map(t => t.textContent)).toEqual(['训练历史', '训练统计', '健康与营养'])
+    // 身体数据也是入口：还没有任何记录时也要能从这里去记。
+    expect([...host.querySelectorAll('.lrow-t')].map(t => t.textContent)).toEqual(['身体数据', '训练历史', '训练统计', '健康与营养'])
     expect(text()).not.toContain('0 天')
     // 空状态里的入口只有「去训练」，按下回到训练。
     expect([...empty.querySelectorAll('button')].map(b => b.textContent.trim())).toEqual(['去训练'])

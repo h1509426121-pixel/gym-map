@@ -30,7 +30,7 @@ import { AvatarFace } from '../components/Avatar.jsx'
 // 已经迁进新版的旧组按原始训练组 id（新版 sid）去重；训练天数按日期去重，其它运动的日子也算。
 // 第一次读账户历史时显示读取状态，不把「还没读到」写成 0 天 / 0 组。
 //
-// 什么都没有时只有一张空状态和一个入口（去训练），不摆 0 天 / 0 组与「未记录」的空白卡片。
+// 什么都没有时只有一张空状态和下面那几个入口，不摆 0 天 / 0 组与「未记录」的空白卡片。
 
 export default function EasyData() {
   const nav = useNavigate()
@@ -139,14 +139,12 @@ export default function EasyData() {
                 value={<strong className="ep-data-progress-delta">{row.text}</strong>} />
             ))}
           </Section>
-
-          <Section>
-            <Row icon="scale" iconTint="var(--teal)" title="身体数据" subtitle={bodyLine} accessory="chevron" onClick={() => nav('/data/body')} />
-          </Section>
         </>
       )}
 
+      {/* 入口一直在：还没有任何记录时也要能从这里去记身体数据。 */}
       <Section>
+        <Row icon="scale" iconTint="var(--teal)" title="身体数据" subtitle={bodyLine} accessory="chevron" onClick={() => nav('/data/body')} />
         <Row icon="calendar" iconTint="var(--orange)" title="训练历史" subtitle="按日期查看训练日历和每组记录" accessory="chevron" onClick={() => nav('/history')} />
         <Row icon="chartLine" iconTint="var(--blue)" title="训练统计" subtitle="力量趋势、个人最佳、肌群训练量与周报" accessory="chevron" onClick={() => nav('/data/analysis')} />
         <Row icon="heart" iconTint="var(--red)" title="健康与营养" subtitle="饮食、饮水、睡眠与每日营养" accessory="chevron" onClick={() => nav('/health')} />
