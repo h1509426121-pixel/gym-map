@@ -51,7 +51,7 @@ it('点器械是选中：蓝色高亮并在地图下方给出轻量详情，不�
 
 it('从添加动作进来：点器械只列它能做的动作，添加后标记已添加', async () => {
   const onPick = vi.fn(() => true)
-  requestMapPick({ title: '添加到今日训练', backTo: '/training', onPick })
+  requestMapPick({ title: '添加到今日训练', onPick })
   useStore.setState({ S: { gymMaps: { venue: { name: '场馆', basemap: { kind: 'none' }, items: [
     { ...item, exIds: ['0027'] },
     { ...item, id: 'eq-3', label: '高位下拉', x: 400, y: 210, exIds: [] },
@@ -74,7 +74,7 @@ it('从添加动作进来：点器械只列它能做的动作，添加后标记�
 
 it('选动作时先选中上一次用的那台器械', async () => {
   const onPick = vi.fn(() => true)
-  requestMapPick({ title: '添加到今日训练', backTo: '/training', onPick })
+  requestMapPick({ title: '添加到今日训练', onPick })
   writeLastItem('venue', 'eq-3')
   useStore.setState({ S: { gymMaps: { venue: { name: '场馆', basemap: { kind: 'none' }, items: [item, { ...item, id: 'eq-3', label: '高位下拉', x: 400 }] } } } })
   const { container, root } = render('/gym-map?pick=1')

@@ -62,10 +62,9 @@ describe('RoutineEdit — Add exercise at the top', () => {
     const ex = EXIDX['0025']
     act(() => opts.onPick(ex))
     expect(stored().map(e => e.id)).toEqual(['0025'])
-    // 器械地图是同一个入口：记下请求后去地图页，选完回到这个模板。
+    // 器械地图是同一个入口：记下请求后去地图页，选完回到这个模板（返回键走历史）。
     act(() => opts.onMap())
     const req = peekMapPick()
-    expect(req.backTo).toBe('/plan/r/r1')
     act(() => req.onPick('0025'))
     expect(stored()).toHaveLength(2)
     takeMapPick()
