@@ -18,7 +18,7 @@ import { inventoryFor, ownsPlates } from '../lib/plates.js'
 import { BAR_TYPES, ownBarDefault } from '../lib/bar.js'
 import { dumbbellsOf, ownsNoDumbbells } from '../lib/dumbbells.js'
 import { activeProfile as activeEquipment, benchKindOf, withBench, profileEquipment, ACC_V } from '../lib/equipment.js'
-import { effortOf, warmupEffortOn } from '../lib/history.js'
+import { effortOf, effortScaleFor, warmupEffortOn } from '../lib/history.js'
 import NewExDefaultsSheet, { newExLine } from '../components/NewExDefaultsSheet.jsx'
 import WarmupRampSheet, { rampLine } from '../components/WarmupRampSheet.jsx'
 import { figureOf } from '../lib/exercises.js'
@@ -635,13 +635,14 @@ export default function Settings({ page = null, find = null, via = null, entryKe
         {restPauseRow}
       </Section>
       <Section title={t('Logging')}>
-        {/* Two names for the same judgement, so the column asks in the scale you already think in.
-            The (i) sits before the control: you read it on the way to the choice, not after it. */}
+        {/* One optional record, one switch: no scale to choose. The app picks it (effortScaleFor):
+            a profile that never rated a set asks in RIR, one whose ratings are written in the
+            other scale keeps that, so nothing it rated disappears from its rows. The (i) sits
+            before the control: you read it on the way to the choice, not after it. */}
         {on('effort') && <Row icon="gauge" iconTint="var(--purple)" title={t('Effort per set')}>
           <button className="helpbtn" aria-label={t('What are RIR and RPE?')} onClick={effortHelpSheet}><Icon name="info" /></button>
-          <Segmented className="seg-inline"
-            options={[{ value: 'none', label: t('Off') }, { value: 'rir', label: t('RIR') }, { value: 'rpe', label: t('RPE') }]}
-            value={effortOf(S)} onChange={v => update(s => { s.effort = v; delete s.showRir })} />
+          <Switch aria-label={t('Effort per set')} checked={effortOf(S) !== 'none'}
+            onChange={v => update(s => { s.effort = v ? effortScaleFor(s) : 'none'; delete s.showRir })} />
         </Row>}
         {/* Off: warm-up rows lose their effort cell, in every layout and Focus (#1374). */}
         {effortOf(S) !== 'none' && <Row icon="sunrise" iconTint="var(--orange)" title={t('Rate warm-ups too')}

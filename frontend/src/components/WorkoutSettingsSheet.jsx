@@ -1,7 +1,7 @@
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { t } from '../lib/i18n.js'
-import { effortOf } from '../lib/history.js'
+import { effortOf, effortScaleFor } from '../lib/history.js'
 import { workoutControls } from '../lib/workout-controls.js'
 import { unlock, vibrateSupported, appleTouchDevice } from '../lib/sound.js'
 import { wakeLockSupported } from '../lib/wakelock.js'
@@ -54,10 +54,12 @@ export function WorkoutSettings({ close }) {
       </Row>}
     </Section>
     <Section>
+      {/* One optional record, one switch — the same switch as Settings → Workout, no scale to pick.
+          The app picks it (effortScaleFor): a profile whose ratings are written in the other
+          scale keeps that, one that never rated a set asks in RIR. */}
       <Row icon="gauge" iconTint="var(--purple)" title={t('Effort per set')}>
-        <Segmented className="seg-inline"
-          options={[{ value: 'none', label: t('Off') }, { value: 'rir', label: t('RIR') }, { value: 'rpe', label: t('RPE') }]}
-          value={effortOf(S)} onChange={v => update(s => { s.effort = v; delete s.showRir })} />
+        <Switch aria-label={t('Effort per set')} checked={effortOf(S) !== 'none'}
+          onChange={v => update(s => { s.effort = v ? effortScaleFor(s) : 'none'; delete s.showRir; if (v && s.modules?.effort === false) s.modules = { ...s.modules, effort: true } })} />
       </Row>
       <Row icon="swap" iconTint="var(--indigo)" title={t('Swipe actions')} subtitle={t('Sets, routines and the loop: left removes, right copies')}>
         <Switch aria-label={t('Swipe actions')} checked={workoutControls(S).swipeSets}

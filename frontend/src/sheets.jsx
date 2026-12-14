@@ -46,7 +46,7 @@ import KitChips from './components/KitChips.jsx'
 import { normalizeAliases } from './lib/exercise-aliases.js'
 import ExerciseAliasesEditor, { ExerciseAliasesField, ExerciseAliasesLink } from './components/ExerciseAliases.jsx'
 import { SG_NAME_MAX } from './lib/superset-meta.js'
-import { cleanCircuit, defaultCircuit, RUNWALK, RUNWALK_WARM, applyProgramAdvances, withoutAdvances } from './lib/circuit.js'
+import { cleanCircuit, RUNWALK, RUNWALK_WARM, applyProgramAdvances, withoutAdvances } from './lib/circuit.js'
 import { modeName, MODE_HINT } from './lib/circuit-copy.js'
 import { REST_MAX, fmtRest, restWheelValue, fmtDuration } from './lib/duration.js'
 import Icon from './components/Icon.jsx'
@@ -61,7 +61,6 @@ import { glyphOf, GLYPH_GROUPS, DEFAULT_GLYPH } from './lib/glyphs.js'
 import BodyMap from './components/BodyMap.jsx'
 import MuscleExplorer from './components/MuscleExplorer.jsx'
 import GymHiddenLine from './components/GymHiddenLine.jsx'
-import ExerciseViewToggle from './components/ExerciseViewToggle.jsx'
 import { sameMuscleFirst, swapMuscleOf } from './lib/similar-exercises.js'
 import { suggestedSubstitutes, relatedSubstitutes } from './lib/exercise-substitutes.js'
 import { backupSuggestions } from './lib/backup-suggestions.js'
@@ -2078,7 +2077,7 @@ function usageMap(st) {
 }
 // The swap pickers' own scope (#473): exercises sharing the swapped exercise's target muscle.
 const SAME = '≈'
-function ExercisePicker({ onPick, title, close, like, actionIcon, backups, askCoach }) {
+function ExercisePicker({ onPick, title, like, actionIcon, backups }) {
   const st = useStore(s => s.S)
   const isSwap = !!like || title === t('Swap exercise') || title === t('Replace exercise') || title === 'Swap exercise' || title === 'Replace exercise'
   const quickIcon = actionIcon || (isSwap ? 'swap' : 'plus')
@@ -2102,11 +2101,8 @@ function ExercisePicker({ onPick, title, close, like, actionIcon, backups, askCo
   const [eq, setEq] = useState([])          // [] = any equipment, else any of the picks (Discord)
   const [cat, setCat] = useState([])        // [] = any type, likewise
   const [showAll, setShowAll] = useState(false)
-  // The gym a swap's list is filtered for (#674): null follows the active gym from Settings, ''
-  // is all equipment, else a profile's id. Picking one here only filters this list. Switching
-  // the gym for real stays in Settings, so a swap at a friend's gym never changes what your
-  // own sessions, Home and the gym reminder think you have.
-  const [gym, setGym] = useState(null)
+  // The list always follows the gym you are training in (Settings); a swap never asks for one
+  // again, so replacing an exercise at a friend's gym is the same one tap as at your own.
   const [shown, setShown] = useState(50)
   const [byMuscle, setByMuscle] = useState(false)
   const searchRef = useRef(null)
@@ -2116,9 +2112,7 @@ function ExercisePicker({ onPick, title, close, like, actionIcon, backups, askCo
   const all = allExercises(st).filter(e => e.id !== like)
   // The search words, built while the phone is idle before the first letter (review 1.4.6).
   useEffect(() => { warmSearch(all) }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  const gymS = gym == null ? st : { ...st, equipFilterOn: !!gym, activeEquipId: gym || st.activeEquipId }
-  const profile = activeProfile(gymS)
-  const profiles = st.equipProfiles || []
+  const profile = activeProfile(st)
   const inScope = e => bp === '★' ? usage[e.id] : bp === '☆' ? isFav(st, e.id) : (!bp || e.bp === bp)
   // By name, and by the machine brand you gave it at a gym (#1082, lib/brand-search.js).
   let inPart = searchWithBrands(bp === SAME ? sameMuscleFirst(all, likeEx) : all.filter(inScope), st, q)
@@ -2126,7 +2120,7 @@ function ExercisePicker({ onPick, title, close, like, actionIcon, backups, askCo
   // The Library's Type row (issue #521), with its fallback: a type the search or muscle group
   // narrowed away is ignored for this view, not forgotten.
   const { opts: catOpts, on: catOn, list: base } = byCategories(inPart, cat)
-  const eqFiltered = (profile && !showAll) ? base.filter(e => exAvailable(gymS, e)) : base
+  const eqFiltered = (profile && !showAll) ? base.filter(e => exAvailable(st, e)) : base
   // What a search found that the gym leaves out, counted under the results.
   const gymHidden = q.trim() ? base.length - eqFiltered.length : 0
   // An equipment pick the search narrowed away is dropped for this view, so you never hit a dead end.
@@ -2156,7 +2150,7 @@ function ExercisePicker({ onPick, title, close, like, actionIcon, backups, askCo
   // Worked out a beat behind the typing (useDeferredValue): the list itself never waits for it.
   const qLate = useDeferredValue(q)
   const similar = q.trim() && qLate === q && !special && f.length <= shown
-    ? similarExercises((profile && !showAll ? all.filter(e => exAvailable(gymS, e)) : all).filter(e => bp === SAME || !bp || e.bp === bp), q, f, f.length ? 12 : 30)
+    ? similarExercises((profile && !showAll ? all.filter(e => exAvailable(st, e)) : all).filter(e => bp === SAME || !bp || e.bp === bp), q, f, f.length ? 12 : 30)
     : []
   // The name opens the config sheet, stretched over the row; the quick add is its sibling (card dismiss pass).
   const pickRow = e => <div key={e.id} className="item tap-host">
@@ -2186,20 +2180,14 @@ function ExercisePicker({ onPick, title, close, like, actionIcon, backups, askCo
       <Button size="sm" variant="tinted" icon="figureStrength" onClick={() => setByMuscle(true)}>{t('By muscle')}</Button>
     </div>
     {likeEx && <p className="small dim" style={{ margin: '0 0 12px' }}>{t('Replacing {0}', exerciseNameFor(likeEx))}</p>}
-    {like && profiles.length > 0 && <div className="sect-b" style={{ marginBottom: 12 }}>
-      <SelectRow icon="house" title={t('Gym')} value={profiles.some(p => p.id === profile?.id) ? profile.id : ''}
-        options={[{ value: '', label: t('All equipment') }, ...profiles.map(p => ({ value: p.id, label: p.name }))]}
-        onChange={id => { setGym(id); setShowAll(false); setEq([]); setCat([]); setShown(50) }} />
-      <p className="small dim" style={{ margin: '6px 4px 0' }}>{t('Just for this list. Your gym in Settings stays put.')}</p>
-    </div>}
     {/* .picker-search is what index.css keys the keyboard-aware sheet layout on: the sheet
         lifts above the keys and the search stays put while the list scrolls under it. */}
     <div className="picker-search"><div className="search-row"><div className={'search' + (narrowed ? ' has-count' : '') + (q ? ' has-clear' : '')}><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
       <input ref={searchRef} className="input" placeholder={t('Search {0} exercises…', all.length)} value={q} onFocus={onSearchFocus} onChange={e => { setQ(e.target.value); setShown(50) }} />
       {narrowed && <span className="search-count" role="status" aria-label={exCount(f.length)}>{fmtNum(f.length)}</span>}
       {q && <button className="clear" onClick={() => { setQ(''); setShown(50) }} aria-label={t('Clear')}><Icon name="xmark" /></button>}</div>
-      <ExerciseViewToggle /></div></div>
-    {profile && !(like && profiles.length) && <div className="small dim row" style={{ margin: '8px 0 2px', gap: 6, alignItems: 'center' }}>
+      </div></div>
+    {profile && <div className="small dim row" style={{ margin: '8px 0 2px', gap: 6, alignItems: 'center' }}>
       <Icon name="kettlebell" style={{ fontSize: 'var(--fs-footnote)' }} />
       {showAll ? t('Showing all equipment') : t('Showing what you have in "{0}"', profile.name)}
       <button className="chip nocap" style={{ marginInlineStart: 'auto', padding: '3px 10px', fontSize: 'var(--fs-caption)' }} onClick={() => setShowAll(v => !v)}>
@@ -2225,13 +2213,10 @@ function ExercisePicker({ onPick, title, close, like, actionIcon, backups, askCo
       <button className={'chip nocap' + (!eqOn.length ? ' on' : '')} aria-pressed={!eqOn.length} onClick={() => { setEq([]); setShown(50) }}>{t('Any equipment')}</button>
       {eqOpts.map(x => <button key={x} className={'chip' + (eqOn.includes(x) ? ' on' : '')} aria-pressed={eqOn.includes(x)} onClick={() => { setEq(e => togglePick(e, x)); setShown(50) }}>{t(x)}</button>)}
     </div>}
-    {/* The Coach's pick, when one is set up (#1003): it knows the workout, the gym and the
-        history, and answers in the workout's own sheet (components/WorkoutCoachSheet.jsx). */}
-    {askCoach && !q.trim() && <Button icon="sparkles" className="picker-coach" onClick={() => { close(); askCoach() }}>{t('Ask the Coach for a swap')}</Button>}
     {/* The slot's planned substitutes, first, while nothing is typed: the plan already knows. */}
     {backupList.length > 0 && !q.trim() && <>
       <h4 className="sec">{t('Your backups')}</h4>
-      <div className={'list' + (st.exerciseView === 'cards' ? ' ex-grid' : '')}>{backupList.map(pickRow)}</div>
+      <div className="list">{backupList.map(pickRow)}</div>
       {!like && <h4 className="sec">{t('Everything else')}</h4>}
     </>}
     {showSuggestions && <section aria-label={t('Suggested substitutes')}>
@@ -2241,11 +2226,11 @@ function ExercisePicker({ onPick, title, close, like, actionIcon, backups, askCo
           : suggested.some(e => e.tg !== likeEx.tg) ? t('Related muscles and exercise type. The movement may differ.')
           : t('Same muscle and exercise type. The movement may differ.')
         : t('No suitable suggestions with these filters. Browse below or change gym.')}</p>
-      <div className={'list' + (st.exerciseView === 'cards' ? ' ex-grid' : '')}>{suggested.map(pickRow)}</div>
+      <div className="list">{suggested.map(pickRow)}</div>
     </section>}
     {like && <h4 className="sec">{q.trim() ? t('Search results') : bp === SAME ? t('Same muscle: {0}', t(MUSCLE_NAME[likeTg] || likeTg))
       : suggested.length || backupList.length ? t('All other exercises') : t('All exercises')}</h4>}
-    <div className={'list' + (st.exerciseView === 'cards' ? ' ex-grid' : '')}>
+    <div className="list">
       {!special && <div className="item ex-new" {...tappable(() => customExSheet(null, ex => onPick(ex), q.trim()))}>
         <div className="thumb thumb-x"><Icon name="plusCircle" /></div>
         <div className="grow"><div className="tt">{t('Create your own exercise')}</div><div className="ss">{t('name + body part, and a photo or video if you like')}</div></div><Icon name="plus" className="chev" />
@@ -2263,14 +2248,12 @@ function ExercisePicker({ onPick, title, close, like, actionIcon, backups, askCo
 }
 // `title` names what the pick is for when it is not an add — the routine editor's Replace (#110).
 // `like` is the exercise a swap or a replace is away from: the picker then opens on the ones that
-// train the same muscle, same equipment first (#473), with suggested substitutes on top and a gym
-// choice that filters only this list (#674).
+// train the same muscle, same equipment first (#473), with suggested substitutes on top.
 // `backups`: the slot's planned substitutes (lib/routine-backups.js), listed first in a swap.
-export const exercisePicker = (onPick, { title, like, actionIcon, backups, askCoach } = {}) => ui().openSheet(close => <ExercisePicker onPick={onPick} title={title} like={like} actionIcon={actionIcon} backups={backups} askCoach={askCoach} close={close} />)
+export const exercisePicker = (onPick, { title, like, actionIcon, backups } = {}) => ui().openSheet(() => <ExercisePicker onPick={onPick} title={title} like={like} actionIcon={actionIcon} backups={backups} />)
 
 /** Start a safe swap for one exact active-workout occurrence. */
-// `opts.askCoach`: offered at the top of the picker when the Coach can answer (#1003).
-export function swapActiveWorkoutExercise(index, { askCoach } = {}) {
+export function swapActiveWorkoutExercise(index) {
   const active = S().active
   if (!active?.entries?.[index]) return
 
@@ -2285,7 +2268,7 @@ export function swapActiveWorkoutExercise(index, { askCoach } = {}) {
       ? backupSlotConfig({ ...plannedConfigOf(cur), id: cur.id }, ex.id, S(), cur.rid, id => !!EXIDX[id])
       : null
   }
-  const picker = exercisePicker((ex, quick) => quick ? swapTo(ex, asBackup(ex) || pickedExerciseConfig(ex.id, undefined, S())) : exConfigSheet(ex, null, cfg => swapTo(ex, cfg), null, null, asBackup(ex), null, t('Use in this workout'), { freestyle: (S().routines || []).some(r => r.id === active.entries[index].rid) ? false : 'add' }), { title: t('Swap exercise'), like: active.entries[index].id, backups: active.entries[index].target?.subs, askCoach })
+  const picker = exercisePicker((ex, quick) => quick ? swapTo(ex, asBackup(ex) || pickedExerciseConfig(ex.id, undefined, S())) : exConfigSheet(ex, null, cfg => swapTo(ex, cfg), null, null, asBackup(ex), null, t('Use in this workout'), { freestyle: (S().routines || []).some(r => r.id === active.entries[index].rid) ? false : 'add' }), { title: t('Swap exercise'), like: active.entries[index].id, backups: active.entries[index].target?.subs })
   function swapTo(ex, cfg) {
     // The picker is a chooser here, not a stack you keep adding from: one swap, then back to
     // the workout. (The add flow deliberately leaves it open.)
@@ -4609,10 +4592,11 @@ export const renameWorkoutSheet = () => ui().openSheet(close => <RenameWorkout c
 // A superset's own name and rest between rounds (#292), from the routine editor.
 // A group's settings: its name, and how it is done (lib/circuit.js). A superset at your own pace,
 // or on the clock: a circuit, an AMRAP, an EMOM, intervals or the run/walk program. Each type shows
-// only what it needs, so an EMOM asks for two numbers and nothing else.
-const CIRCUIT_TYPES = ['superset', 'circuit', 'amrap', 'emom', 'intervals', 'runwalk']
+// only what it needs, so an EMOM asks for two numbers and nothing else. The type is whatever the
+// group already is: there is no picker for it any more, so nothing new can be turned into a
+// circuit, an AMRAP or an EMOM here, while a group that already is one keeps its numbers editable.
 const typeOf = c => (!c ? 'superset' : c.program === 'runwalk' ? 'runwalk' : c.mode)
-function SupersetSettings({ meta, onSave, close, single = false }) {
+function SupersetSettings({ meta, onSave, close }) {
   const inputRef = useRef(null)
   const onFocus = useSheetKeyboard(inputRef)
   const [name, setName] = useState(meta.name || '')
@@ -4621,7 +4605,6 @@ function SupersetSettings({ meta, onSave, close, single = false }) {
   const type = typeOf(circuit)
   const patch = p => setCircuitCfg(c => cleanCircuit({ ...c, ...p }))
   const save = () => { onSave({ name: name.trim().slice(0, SG_NAME_MAX), rest, circuit }); close() }
-  const pick = v => setCircuitCfg(v === 'superset' ? null : defaultCircuit(v))
   const typeName = v => (v === 'superset' ? t('Superset') : modeName(v === 'runwalk' ? { program: 'runwalk' } : { mode: v }))
   const timeRow = (icon, title, field, { min = 0, max = REST_MAX, off = null } = {}) => <Row icon={icon} iconTint="var(--orange)" title={title}
     value={fmtDuration(circuit[field], off ? { off } : {})} accessory="chevron"
@@ -4639,10 +4622,6 @@ function SupersetSettings({ meta, onSave, close, single = false }) {
       placeholder={t('Name, e.g. Arm finisher')} onFocus={onFocus} onChange={e => setName(e.target.value)}
       onKeyDown={e => { if (e.key === 'Enter') save() }} />
     <div style={{ height: 12 }} />
-    <div className="list">
-      <SelectRow icon="stopwatch" title={t('How it runs')} sheetTitle={t('How it runs')} value={type} onChange={pick}
-        options={CIRCUIT_TYPES.filter(v => !(single && v === 'superset')).map(v => ({ value: v, label: typeName(v), subtitle: t(MODE_HINT[v]) }))} />
-    </div>
     {circuit && <div className="small dim" style={{ margin: '6px 2px 0' }}>{t(MODE_HINT[type])}</div>}
     <div style={{ height: 12 }} />
     <div className="list">
@@ -4659,7 +4638,7 @@ function SupersetSettings({ meta, onSave, close, single = false }) {
     <Button variant="primary" onClick={save}>{t('Save')}</Button>
   </>
 }
-export const supersetSheet = (meta, onSave, opts = {}) => ui().openSheet(close => <SupersetSettings meta={meta} onSave={onSave} close={close} single={!!opts.single} />)
+export const supersetSheet = (meta, onSave) => ui().openSheet(close => <SupersetSettings meta={meta} onSave={onSave} close={close} />)
 
 /* Drop-set drops and rest-pause bursts are edited inline on the set row itself (Workout.jsx) —
    no sheet, no timer. A planned exercise (see the "Intensifier" config below) arrives with them

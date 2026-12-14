@@ -228,13 +228,6 @@ const click = async element => {
   await act(async () => { element.dispatchEvent(new dom.Event('click', { bubbles: true })) })
 }
 
-async function pressProgression(index = 0) {
-  const button = container.querySelectorAll('.progline')[index]
-  expect(button).toBeTruthy()
-  await act(async () => { button.dispatchEvent(new dom.Event('click', { bubbles: true })) })
-  return button
-}
-
 // Discard lives in the Finish sheet only (#751); the header's ⌄ only leaves the screen.
 async function requestDiscard() {
   const button = container.querySelector('.whdr-finish')
@@ -1130,7 +1123,9 @@ describe('progression guidance', () => {
       .toContain('Linear progression · Every rep last time. 2.5 kg more.')
   })
 
-  it('is a keyboard-accessible button that opens settings for the pressed grouped entry', async () => {
+  // The line is what the plan says, shown as plain text: an exercise's sets, reps and progression
+  // are edited in the plan editor, so nothing on the workout screen opens that sheet.
+  it('is plain text, and nothing on it opens the exercise settings', async () => {
     const plan = {
       policy: 'linear', kind: 'up', weight: 62.5,
       why: ['Every rep last time. {0} {1} more.', 2.5, 'kg'],
@@ -1140,262 +1135,16 @@ describe('progression guidance', () => {
       sg: 'group', plan, target: { mode: 'reps', reps: 8, weight: 80, bodyweight: false },
     })
     await mount([first, second])
-    const firstBefore = JSON.stringify(mocks.S.active.entries[0])
+    const before = JSON.stringify(mocks.S.active.entries)
 
-    const button = await pressProgression(1)
+    const lines = [...container.querySelectorAll('.progline')]
+    expect(lines).toHaveLength(2)
+    expect(lines.every(line => line.tagName === 'DIV')).toBe(true)
+    expect(lines[1].textContent).toContain('Linear progression · Every rep last time. 2.5 kg more.')
+    await click(lines[1])
 
-    expect(button.tagName).toBe('BUTTON')
-    expect(button.getAttribute('type')).toBe('button')
-    // In a superset the name says which exercise's settings (P4).
-    expect(button.getAttribute('aria-label')).toMatch(/^Open exercise settings, \S/)
-    expect(mocks.exConfigSheet).toHaveBeenCalledOnce()
-    // An entry with no stamped plan opens at its target.
-    expect(mocks.exConfigSheet.mock.calls[0][1]).toEqual(second.target)
-    expect(mocks.exConfigSheet.mock.calls[0][4]).toBe(mocks.S.routines[0])
-
-    mocks.exConfigSheet.mock.calls[0][2]({ ...second.target, prog: 'double', repsMin: 6 })
-    expect(JSON.stringify(mocks.S.active.entries[0])).toBe(firstBefore)
-    expect(mocks.S.active.entries[1].target.prog).toBe('double')
-    expect(mocks.S.active.cur).toBe(0)
-  })
-
-  it('does not save into a different duplicate occurrence after the entry list shifts', async () => {
-    const plan = {
-      policy: 'linear', kind: 'up', weight: 62.5,
-      why: ['Every rep last time. {0} {1} more.', 2.5, 'kg'],
-    }
-    const first = exercise('plain-bench', [false], { plan, target: { mode: 'reps', reps: 5, weight: 60, marker: 'first' } })
-    const second = exercise('plain-bench', [false], { plan, target: { mode: 'reps', reps: 8, weight: 80, marker: 'second' } })
-    const third = exercise('plain-bench', [false], { plan, target: { mode: 'reps', reps: 10, weight: 100, marker: 'third' } })
-    await mount([first, second, third], 1)
-    await pressProgression()
-    const save = mocks.exConfigSheet.mock.calls[0][2]
-
-    mocks.S.active.entries.splice(0, 1)
-    await act(async () => { save({ ...second.target, prog: 'double', repsMin: 6 }) })
-
-    expect(mocks.S.active.entries.map(entry => entry.target.marker)).toEqual(['second', 'third'])
-    expect(mocks.S.active.entries[0].target.prog).toBeUndefined()
-    expect(mocks.S.active.entries[1].target.prog).toBeUndefined()
-  })
-
-  it('does not save through a sheet left open from a replaced workout', async () => {
-    const plan = {
-      policy: 'linear', kind: 'up', weight: 62.5,
-      why: ['Every rep last time. {0} {1} more.', 2.5, 'kg'],
-    }
-    const original = exercise('plain-bench', [false], { plan })
-    await mount([original])
-    await pressProgression()
-    const save = mocks.exConfigSheet.mock.calls[0][2]
-    const replacement = exercise('plain-bench', [false], {
-      plan,
-      target: { mode: 'reps', reps: 10, weight: 100, marker: 'replacement' },
-    })
-    mocks.S.active = { ...mocks.S.active, id: 'replacement-workout', entries: [replacement] }
-
-    await act(async () => { save({ ...original.target, prog: 'double', repsMin: 6 }) })
-
-    expect(mocks.S.active.entries[0].target).toEqual(replacement.target)
-    expect(mocks.S.active.entries[0].target.prog).toBeUndefined()
-  })
-
-  it('leaves the active entry unchanged when progression settings are cancelled', async () => {
-    const entry = exercise('plain-bench', [true, false], {
-      plan: {
-        policy: 'linear', kind: 'up', weight: 62.5,
-        why: ['Every rep last time. {0} {1} more.', 2.5, 'kg'],
-      },
-    })
-    await mount([entry])
-    const before = JSON.stringify(mocks.S.active.entries[0])
-
-    await pressProgression()
-
-    expect(JSON.stringify(mocks.S.active.entries[0])).toBe(before)
-  })
-
-  it('saves the active policy, preserves completed rows, and refreshes guidance immediately', async () => {
-    const entry = exercise('plain-bench', [true, false], {
-      plan: {
-        policy: 'linear', kind: 'up', weight: 62.5,
-        why: ['Every rep last time. {0} {1} more.', 2.5, 'kg'],
-      },
-    })
-    await mount([entry])
-    mocks.S.workouts = [{
-      d: '2026-08-27',
-      entries: [{
-        id: entry.id,
-        target: { sets: 2, reps: 5, weight: 60 },
-        sets: [{ w: 60, r: 5, done: true }, { w: 60, r: 5, done: true }],
-      }],
-    }]
-    const completed = mocks.S.active.entries[0].sets[0]
-    await pressProgression()
-    const save = mocks.exConfigSheet.mock.calls[0][2]
-
-    await act(async () => {
-      save({ ...entry.target, prog: 'double', repsMin: 3 })
-      root.render(React.createElement(Workout))
-    })
-
-    const saved = mocks.S.active.entries[0]
-    expect(saved.target.prog).toBe('double')
-    expect(saved.sets[0]).toEqual(completed)
-    expect(saved.sets[0]).toEqual({ w: 60, r: 5, done: true })
-    expect(saved.sets[1]).toEqual({ w: 62.5, r: 3, done: false })
-    expect(container.querySelector('.progline')?.textContent)
-      .toContain('Double progression · Top of the rep range in every set. 2.5 kg more, back to 3 reps.')
-
-    const persisted = JSON.parse(JSON.stringify(mocks.S))
-    await unmount()
-    mocks.S = persisted
-    installDom()
-    await act(async () => { root.render(React.createElement(Workout)) })
-    expect(container.querySelector('.progline')?.textContent)
-      .toContain('Double progression · Top of the rep range in every set. 2.5 kg more, back to 3 reps.')
-  })
-})
-
-// Editing an exercise mid-session rebuilds its open rows the way the session start builds them:
-// the same reps source and the same stamped target, so saving "2 × 10" over a session carried at
-// 15 opens 10s, and the target the session is judged by says what the rows say.
-describe('progression settings rebuild the rows like a session start', () => {
-  const history = [{
-    d: '2026-08-27',
-    entries: [{ id: 'plain-bench', target: { sets: 2, reps: 15, weight: 40 }, sets: [{ w: 40, r: 15, done: true }, { w: 40, r: 15, done: true }] }],
-  }]
-  const plan = { policy: 'linear', kind: 'up', weight: 42.5, why: ['Every rep last time. {0} {1} more.', 2.5, 'kg'] }
-  const saveTen = async state => {
-    await mount([exercise('plain-bench', [false, false], { plan, target: { mode: 'reps', sets: 2, reps: 15, weight: 40 } })], 0, state)
-    await pressProgression()
-    const save = mocks.exConfigSheet.mock.calls.at(-1)[2]
-    await act(async () => { save({ mode: 'reps', sets: 2, reps: 10, weight: 40, prog: 'linear' }) })
-    return mocks.S.active.entries[0]
-  }
-
-  it('opens the plan\'s reps and stamps the prescription into the target', async () => {
-    const saved = await saveTen({ workouts: history })
-    expect(saved.sets.map(s => [s.w, s.r])).toEqual([[42.5, 10], [42.5, 10]])
-    expect(saved.target).toMatchObject({ id: 'plain-bench', sets: 2, reps: 10, weight: 42.5 })
-    expect(saved.plan.kind).toBe('up')
-    // The plan this session now follows, so the next one can tell it apart from the routine's.
-    expect(saved.planned).toEqual({ sets: 2, reps: 10, weight: 40 })
-  })
-
-  it('carries last session\'s reps when the profile starts from the last session', async () => {
-    const saved = await saveTen({ workouts: history, startFrom: 'last' })
-    expect(saved.sets.map(s => s.r)).toEqual([15, 15])
-    expect(saved.target.reps).toBe(10)
-  })
-
-  // A per-side set with only its left side ticked is logged work too: a rebuild dropped it (#636).
-  it('keeps a per-side set that has only one side done', async () => {
-    const half = { w: 20, r: 10, done: false, sides: { L: { w: 20, r: 10, done: true }, R: { w: 20, r: 10, done: false } } }
-    await mount([exercise('plain-bench', [false, false], { plan, target: { mode: 'reps', sets: 2, reps: 10, weight: 20, side: true },
-      sets: [half, { w: 20, r: 10, done: false, sides: { L: { w: 20, r: 10, done: false }, R: { w: 20, r: 10, done: false } } }] })], 0)
-    await pressProgression()
-    const save = mocks.exConfigSheet.mock.calls.at(-1)[2]
-    await act(async () => { save({ mode: 'reps', sets: 3, reps: 8, weight: 20, side: true }) })
-    const sets = mocks.S.active.entries[0].sets
-    expect(sets).toHaveLength(3)
-    expect(sets[0].sides.L).toMatchObject({ done: true, r: 10 })
-  })
-})
-
-// The settings sheet edits the plan, so it opens at the plan's sets and reps, not at today's
-// prescription. Opened at today's numbers, a save that changed nothing stamped a double
-// progression's raised session, or a bodyweight climb, as the plan: "Plan changed", the raise
-// undone within the session, the climb started again at the next one (#275).
-describe('saving progression settings unchanged', () => {
-  const BENCH = '0025'    // barbell bench press
-  const PUSHUP = '0662'   // push-up
-  const rows = entry => entry.sets.filter(s => !isWarmupRow(s)).map(s => [s.w, s.r])
-  // Start the routine for real, tick every row and log it the way finishing a workout does.
-  let day = 1
-  const trainOnce = st => {
-    const entries = buildCombinedEntries(st, ['A']).entries.map(e => ({ ...e, sets: e.sets.map(x => ({ ...x, done: true })) }))
-    const active = { id: 'w' + day, d: `2026-08-${String(day).padStart(2, '0')}`, start: day * 1000, routineIds: ['A'], name: 'A', entries }
-    day++
-    st.workouts.push(buildCompletedWorkout(active, { end: active.start + 1 }))
-  }
-  const history = (cfg, sessions) => {
-    const st = { unit: 'kg', exWeights: {}, routines: [{ id: 'A', name: 'A', ex: [cfg] }], workouts: [] }
-    for (let i = 0; i < sessions; i++) trainOnce(st)
-    return st
-  }
-  // What the sheet hands back when it is saved as it opened: its own fields, nothing else.
-  const unchanged = opened => {
-    const { sets, mode, reps, repsMin, weight, prog, repsMax } = opened
-    return JSON.parse(JSON.stringify({ sets, mode: mode || 'reps', reps, repsMin, weight, prog, repsMax }))
-  }
-  const saveUnchanged = async st => {
-    const built = buildCombinedEntries(st, ['A']).entries
-    await mount(built, 0, { routines: st.routines, workouts: st.workouts })
-    const before = structuredClone(mocks.S.active.entries[0])
-    await pressProgression()
-    const [, opened, save] = mocks.exConfigSheet.mock.calls.at(-1)
-    await act(async () => { save(unchanged(opened)) })
-    return { before, opened, after: mocks.S.active.entries[0] }
-  }
-  // Finish the session in front of you and build the next one from the same routine.
-  const next = st => {
-    const active = structuredClone(mocks.S.active)
-    active.entries.forEach(e => e.sets.forEach(x => { x.done = true }))
-    st.workouts.push(buildCompletedWorkout({ ...active, d: '2026-09-01', routineIds: ['A'] }, { end: Date.now() }))
-    return buildCombinedEntries(st, ['A']).entries[0]
-  }
-
-  it('keeps a double-progression raise in place, and the next session builds on it', async () => {
-    const st = history({ id: BENCH, sets: 3, reps: 12, repsMin: 8, weight: 40, prog: 'double' }, 1)
-    const { before, opened, after } = await saveUnchanged(st)
-    expect(before.plan.kind).toBe('up')
-    expect(opened).toMatchObject({ sets: 3, reps: 12, repsMin: 8 })
-    expect(rows(after)).toEqual([[42.5, 8], [42.5, 8], [42.5, 8]])
-    expect(after.plan.kind).toBe('up')
-    expect(after.planned).toEqual(before.planned)
-    expect(after.target).toMatchObject({ weight: 42.5, reps: 8, repsMin: 8 })
-    expect(container.querySelector('.planline')?.textContent).toBe('Plan: 3 × 8–12')
-    const following = next(st)
-    expect(following.plan.why[0]).not.toBe('Plan changed, so starting from your new target.')
-    expect(rows(following)).toEqual([[42.5, 9], [42.5, 9], [42.5, 9]])
-  })
-
-  it('keeps a bodyweight climb, and the next session climbs on from it', async () => {
-    const st = history({ id: PUSHUP, sets: 2, reps: 10, weight: 0, bodyweight: true }, 3)
-    const { before, opened, after } = await saveUnchanged(st)
-    expect(rows(before)).toEqual([[0, 13], [0, 13]])
-    expect(opened).toMatchObject({ sets: 2, reps: 10 })
-    expect(rows(after)).toEqual([[0, 13], [0, 13]])
-    expect(after.planned).toEqual(before.planned)
-    const following = next(st)
-    expect(following.plan.kind).toBe('up')
-    expect(rows(following)).toEqual([[0, 14], [0, 14]])
-  })
-
-  it('keeps a set the rep ceiling added, and the plan line still reads the plan', async () => {
-    const st = history({ id: PUSHUP, sets: 2, reps: 10, repsMax: 11, weight: 0, bodyweight: true }, 2)
-    const { before, opened, after } = await saveUnchanged(st)
-    expect(rows(before)).toEqual([[0, 10], [0, 10], [0, 10]])
-    expect(opened.sets).toBe(2)
-    expect(rows(after)).toEqual([[0, 10], [0, 10], [0, 10]])
-    expect(after.planned).toEqual(before.planned)
-    expect(container.querySelector('.planline')?.textContent).toBe('Plan: 2 × 10 · today 3 × 10')
-    expect(rows(next(st))).toEqual([[0, 11], [0, 11], [0, 11]])
-  })
-
-  it('keeps the plan\'s weight when only the reps are edited, so the restart holds what was lifted', async () => {
-    const st = history({ id: BENCH, sets: 3, reps: 12, repsMin: 8, weight: 40, prog: 'double' }, 1)
-    await mount(buildCombinedEntries(st, ['A']).entries, 0, { routines: st.routines, workouts: st.workouts })
-    await pressProgression()
-    const [, opened, save] = mocks.exConfigSheet.mock.calls.at(-1)
-    expect(opened.weight).toBe(42.5)          // today's, the one on the bar
-    await act(async () => { save({ ...unchanged(opened), reps: 10 }) })
-    const after = mocks.S.active.entries[0]
-    expect(after.planned).toEqual({ sets: 3, reps: 10, repsMin: 8, weight: 40 })
-    expect(after.plan.why[0]).toBe('Plan changed, so starting from your new target.')
-    expect(rows(after).map(r => r[0])).toEqual([40, 40, 40])
+    expect(mocks.exConfigSheet).not.toHaveBeenCalled()
+    expect(JSON.stringify(mocks.S.active.entries)).toBe(before)
   })
 })
 
@@ -3672,7 +3421,7 @@ describe('the workout screen chrome (v1.3.11)', () => {
     expect(groupsOf(lastMenu().sections)).toEqual([
       [undefined, ['Add note', 'Swap exercise', 'Add warm-up set', 'Rest timer', 'History']],
       ['More', [
-        ['Exercise', ['Exercise settings', 'How to do it']],
+        ['Exercise', ['How to do it']],
         [undefined, ['Make superset with next']],
         ['This session', ['Don’t count for progression']],
       ]],

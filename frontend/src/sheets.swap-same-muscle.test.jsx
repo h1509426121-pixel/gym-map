@@ -2,7 +2,7 @@
 // #473: a swap opens on what trains the same muscle. Mid-workout (Swap exercise) and in the
 // routine editor (Replace exercise) the picker starts on the exercises sharing the swapped one's
 // target muscle, same equipment first, and "All" is one tap back to the whole list.
-// #674: suggested substitutes lead that list, and the gym chosen in a swap filters only the list.
+// #674: suggested substitutes lead that list, filtered by the gym you are training in (Settings).
 import React, { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRoot } from 'react-dom/client'
@@ -140,7 +140,7 @@ it('shows a labelled suggestions section for Dead Hang Stretch with a gym profil
   expect([...host.querySelectorAll('h4.sec')].map(h => h.textContent)).toContain('Same muscle: Lats')
 })
 
-describe('gym selection in a swap', () => {
+describe('the gym in a swap', () => {
   function openSwap() {
     const S = structuredClone(DEF)
     S.equipProfiles = [
@@ -153,12 +153,7 @@ describe('gym selection in a swap', () => {
     return renderTop()
   }
   const suggestedNames = host => [...host.querySelectorAll('section[aria-label="Suggested substitutes"] .tt')].map(e => e.textContent)
-  function chooseGym(host, label) {
-    act(() => [...host.querySelectorAll('.lrow')].find(e => e.textContent.includes('Gym')).click())
-    const selector = renderTop()
-    act(() => [...selector.querySelectorAll('button')].find(e => e.textContent.trim() === label).click())
-  }
-  it('suggests available presses first without duplicates, and switching gym refreshes both lists', () => {
+  it('is the one from Settings: the list follows it, and there is no gym to pick here', () => {
     const host = openSwap()
     const baseline = structuredClone(useStore.getState().S)
     expect(suggestedNames(host)).toContain('dumbbell bench press')
@@ -166,24 +161,9 @@ describe('gym selection in a swap', () => {
     const names = [...host.querySelectorAll('.list .tt')].map(e => e.textContent)
     expect(names.filter(n => n === 'dumbbell bench press')).toHaveLength(1)
     expect(names).not.toContain('barbell bench press')
-    expect(host.textContent).toContain('Just for this list. Your gym in Settings stays put.')
-    chooseGym(host, 'Travel')
-    expect(suggestedNames(host)).toEqual(['push-up'])
-    expect(rows(host).every(s => s.endsWith('body weight'))).toBe(true)
-    // The list follows the gym picked here, the profile does not: Settings' gym, the filter
-    // switch and everything else are exactly as they were.
+    expect([...host.querySelectorAll('.lrow')].find(e => e.textContent.includes('Gym'))).toBeUndefined()
+    expect(host.textContent).not.toContain('Just for this list. Your gym in Settings stays put.')
     expect(useStore.getState().S).toEqual(baseline)
-    chooseGym(host, 'All equipment')
-    expect(suggestedNames(host)).toContain('band bench press')
-    expect(useStore.getState().S).toEqual(baseline)
-  })
-  it('opens the next swap on the gym from Settings again', () => {
-    const host = openSwap()
-    chooseGym(host, 'Travel')
-    act(() => useUI.setState({ sheets: [] }))
-    exercisePicker(vi.fn(), { like: '0025', title: 'Swap exercise' })
-    const again = renderTop()
-    expect([...again.querySelectorAll('.lrow')].find(e => e.textContent.includes('Gym')).textContent).toContain('Home gym')
   })
   it('searches the entire available library, not just suggested movements', () => {
     const host = openSwap()
