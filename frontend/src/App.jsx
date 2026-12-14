@@ -458,9 +458,6 @@ function Shell() {
     if (!authed) return <EasyEntry />
     if (needsMobileOnboarding) return <MobileOnboarding />
     if (permSteps) return <PermissionSteps />
-    // The first-level pages are stations of one container (Stations): they stay mounted beside
-    // each other instead of being unmounted and mounted again on every switch.
-    if (isStationPath(l.pathname)) return <Stations loc={l} />
     return (
     <Routes location={l}>
       {/* The base's own home (weekly quota, check-in, its brand) is not part of Easy Pro: the three
@@ -513,12 +510,33 @@ function Shell() {
   // it is the page: the boundary is part of its element tree, and taking it away would remount the
   // page's content — which is the one thing the preview is there to avoid.
   const isolateMain = (!!preview && preview === shown.pathname) || isolatedPath === shown.pathname
+  // The first-level pages (恢复 / 训练 / 周计划 / 数据) live in one container that stays mounted
+  // for as long as the app is set up. On a second-level page it is parked underneath (hidden,
+  // inert, fixed), so coming back shows the page exactly as it was left — an opened exercise, a
+  // half-typed field, the view one had switched to — instead of mounting it again. Only three
+  // pages are kept this way and only after they have been opened once: nothing grows with use.
+  const onStation = isStationPath(shown.pathname)
+  const stationRef = useRef(null)
+  if (onStation) stationRef.current = shown
+  const previewStation = !onStation && !!preview && isStationPath(preview)
+  // The preview's location is kept as one object for as long as the preview lasts: a new object on
+  // every render would re-render the parked container (and clear what the gesture painted on it)
+  // in the middle of the swipe.
+  const previewStationLoc = useMemo(() => (previewStation ? previewLoc(preview) : null), [previewStation, preview])
+  const stationsLoc = onStation ? shown : previewStationLoc || stationRef.current
+  const renderStations = useCallback(l => <Stations loc={l} />, [])
   // The page element is kept as long as nothing it is made of changes: a sheet opening or closing
   // pushes and pops a history entry (Modals.jsx) without the page changing, and a cloud sync
   // status or a timer tick must not send the whole page container through a render either.
   const page = useMemo(() => (
-    <Page key={pageKey(shown.pathname)} loc={shown} render={view} motion={pageMotion(pathRef.current, shown.pathname, navType)} isolate={isolateMain} onPromote={setIsolatedPath} />
-  ), [shown, isolateMain, navType, view])
+    onStation ? null
+      : <Page key={pageKey(shown.pathname)} loc={shown} render={view} motion={pageMotion(pathRef.current, shown.pathname, navType)} isolate={isolateMain} onPromote={setIsolatedPath} />
+  ), [onStation, shown, isolateMain, navType, view])
+  const stations = useMemo(() => (
+    !stationsLoc || !authed || needsMobileOnboarding || permSteps ? null
+      : <Page key="stations" loc={stationsLoc} render={renderStations} motion="none" parked={!onStation}
+        scrollY={scrollPositions.get(stationsLoc.pathname) || 0} />
+  ), [stationsLoc, authed, needsMobileOnboarding, permSteps, onStation, renderStations])
   // Nothing is drawn yet (the data is still being read and nobody has signed in or chosen this
   // device): the start mark. Every hook has run by now, so the order stays the same when the page
   // appears.
@@ -539,7 +557,10 @@ function Shell() {
       <Suspense fallback={startMark}>
         <div id="app">
           {page}
-          {showPreview && <Page key={pageKey(preview)} loc={previewLoc(preview)} render={view} under isolate scrollY={scrollPositions.get(preview) || 0} />}
+          {/* A preview of a first-level page is the parked container itself (it is already
+              mounted): no second copy of it. Every other preview is its own page underneath. */}
+          {showPreview && !previewStation && <Page key={pageKey(preview)} loc={previewLoc(preview)} render={view} under isolate scrollY={scrollPositions.get(preview) || 0} />}
+          {stations}
         </div>
       </Suspense>
       {/* Outside #app: the view's fade-in animates a transform, and a fixed element inside it
@@ -575,11 +596,15 @@ const previewLoc = pathname => ({ pathname, search: '', hash: '', state: null, k
    only shows. When the swipe lands it becomes the page in place (same element, same state, no
    second mount, no fade): the styles the gesture painted on it go, and App puts the window back
    at that scroll position in the same frame. */
-function Page({ loc, render, under = false, scrollY = 0, motion = 'fade', isolate = false, onPromote = null }) {
+function Page({ loc, render, under = false, parked = false, scrollY = 0, motion = 'fade', isolate = false, onPromote = null }) {
   const ref = useRef(null)
   const wasUnder = useRef(under)
   const arrival = useRef(motion)
   const promoted = wasUnder.current && !under
+  // `under` is the page an edge swipe back is about to return to; `parked` is a page that stays
+  // mounted while another one is on top (the first-level container behind a second-level page).
+  // Both are laid out the same way: fixed under the current page, hidden, inert.
+  const hidden = under || parked
   useLayoutEffect(() => {
     if (under || !wasUnder.current) return
     const el = ref.current
@@ -587,14 +612,26 @@ function Page({ loc, render, under = false, scrollY = 0, motion = 'fade', isolat
     // The page it has become keeps the boundary it had as a preview (see isolateMain in Shell).
     onPromote?.(loc.pathname)
   }, [under])
+  // A parked page can be the underlay of an edge swipe back (the preview of a first-level page is
+  // the parked container itself). The gesture paints inline styles on it; they go when the
+  // preview it served ends — cancelled (the location it shows changes back) or landed (it is the
+  // page now, `hidden` false). Left in place, a cancelled swipe would leave it visible behind the
+  // page on top, and a landed one would leave it displaced.
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    if (el.style.transform || el.style.transition || el.style.visibility) {
+      el.style.transform = ''; el.style.transition = ''; el.style.visibility = ''
+    }
+  }, [hidden, loc])
   // 'none' (lib/page-motion.js): the first-level pages, which are shown and hidden in place and
   // have nothing to arrive from. They get no animation class at all.
   const motionClass = arrival.current === 'push' ? ' vpush' : arrival.current === 'pop' ? ' vpop' : arrival.current === 'none' ? '' : ' vfade'
   const body = <ErrorBoundary>{render(loc)}</ErrorBoundary>
-  return <div ref={ref} className={'page' + (under ? ' under' : wasUnder.current ? '' : motionClass)}
+  return <div ref={ref} className={'page' + (hidden ? ' under' : wasUnder.current ? '' : motionClass)}
     data-path={loc.pathname} data-promoted={promoted ? '' : undefined}
-    aria-hidden={under || undefined} inert={under || undefined}>
-    <div className="page-in" style={under && scrollY ? { transform: `translateY(${-scrollY}px)` } : undefined}>
+    aria-hidden={hidden || undefined} inert={hidden || undefined}>
+    <div className="page-in" style={hidden && scrollY ? { transform: `translateY(${-scrollY}px)` } : undefined}>
       {/* The page an edge swipe back previews has a boundary of its own (`isolate`): a preview whose
           module is not there yet must not take the page on top of it away. The page itself uses the
           one boundary around #app, which keeps the page on screen while a new one loads. */}
