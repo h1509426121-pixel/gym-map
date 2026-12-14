@@ -118,8 +118,7 @@ const Stats = lazyView(() => import('./views/Stats.jsx'))
 const Library = lazyView(() => import('./views/Library.jsx'))
 const Muscles = lazyView(() => import('./views/Muscles.jsx'))
 const SettingsRoute = lazyView(() => import('./views/Settings.jsx').then(m => ({ default: m.SettingsRoute })))
-// 恢复首页的三个二级页：全部肌群、肌群详情、关于恢复估算。
-const EasyRecoveryMuscles = lazyView(() => import('./views/EasyRecoveryMuscles.jsx'))
+// 恢复首页的两个二级页：肌群详情、关于恢复估算。
 const EasyRecoveryMuscle = lazyView(() => import('./views/EasyRecoveryMuscle.jsx'))
 const EasyRecoveryAbout = lazyView(() => import('./views/EasyRecoveryAbout.jsx'))
 // 设置首页的三个二级页：训练偏好、数据与同步、备份与恢复。
@@ -494,7 +493,6 @@ function Shell() {
           primary destinations are 恢复 / 训练 / 数据. Anything that still says "/home" — the
           settings back button, a stale link, a bookmark — lands on 训练. */}
       <Route path="/home" element={<Navigate to="/training" replace />} />
-      <Route path="/recovery/muscles" element={<EasyRecoveryMuscles />} />
       <Route path="/recovery/muscle/:id" element={<EasyRecoveryMuscle />} />
       <Route path="/recovery/about" element={<EasyRecoveryAbout />} />
       <Route path="/gym-map" element={<EasyGymMap />} />

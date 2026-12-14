@@ -10,7 +10,7 @@
    没显示的那几个不占位置、不接受点按。 */
 .ep-station[hidden] { display: none; }
 
-/* ── 恢复：正背面人体图、图例、状态点、恢复估算条 ── */
+/* ── 恢复：正背面人体图、图例、状态点 ── */
 /* Body map: both views side by side, each keeping its own viewBox aspect ratio. */
 .ep-bm { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); height: clamp(260px, 72vw, 340px); }
 .ep-bm-v { display: block; width: 100%; height: 100%; overflow: visible; touch-action: pan-y; }
@@ -33,7 +33,7 @@
 .ep-recovery-status { margin: 0; font-size: var(--fs-subhead); line-height: var(--lh-body); color: var(--label-2); }
 .ep-recovery-status[data-state='rest'] { color: var(--red-ink); }
 .ep-recovery-status[data-state='recovering'] { color: var(--orange-ink); }
-/* 状态点：形状也区分状态 —— 实心 = 需要休息，粗环 = 恢复中，细环 = 状态平稳，虚线 = 暂无记录。 */
+/* 状态点：形状也区分状态 —— 实心 = 需要休息，粗环 = 恢复中，细环 = 状态平稳，虚线 = 尚无法评估。 */
 .ep-dot {
   display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 50%;
   background: var(--grey); box-sizing: border-box; vertical-align: middle;
@@ -49,11 +49,6 @@
   margin: var(--space-3) 0 0; padding: 0; list-style: none;
 }
 .ep-legend li { display: inline-flex; align-items: center; gap: 6px; color: var(--label-2); font-size: var(--fs-footnote); line-height: var(--lh-small); }
-.ep-meter { margin-top: var(--space-3); }
-.ep-meter-track { height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
-.ep-meter-fill { display: block; height: 100%; border-radius: 4px; background: var(--green); }
-.ep-meter-fill[data-state='rest'] { background: var(--red); }
-.ep-meter-fill[data-state='recovering'] { background: var(--orange); }
 
 /* ── 训练首页：今日进度、平铺的动作清单 ── */
 .ep-today-progress { margin: 0 0 10px; }
