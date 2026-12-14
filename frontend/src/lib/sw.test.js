@@ -169,6 +169,37 @@ describe('sw.js install and activate', () => {
   })
 })
 
+// A page that just got a new controller asks which shell it serves (main.jsx, lib/sw-shell.js):
+// one already running that entry needs no reload.
+describe('sw.js tells a page which shell it serves', () => {
+  const ask = async () => {
+    const sent = []
+    await fire('message', { data: 'opengym-shell', source: { postMessage: m => sent.push(m) } })
+    return sent
+  }
+
+  it('names the entry script of the shell it cached', async () => {
+    await loadSW()
+    globalThis.fetch = async u => (String(u) === 'index.html'
+      ? { ok: true, status: 200, redirected: false, text: async () => '<html><head><script type="module" crossorigin src="./assets/index-new.js"></script></head></html>' }
+      : { ok: true, status: 200, clone: () => ({}) })
+    await fire('install')
+    expect(await ask()).toEqual([{ type: 'opengym-shell', entry: './assets/index-new.js' }])
+  })
+
+  it('answers with nothing when the shell is not in its cache', async () => {
+    await loadSW()
+    expect(await ask()).toEqual([{ type: 'opengym-shell', entry: null }])
+  })
+
+  it('ignores any other message', async () => {
+    await loadSW()
+    const sent = []
+    await fire('message', { data: 'something-else', source: { postMessage: m => sent.push(m) } })
+    expect(sent).toEqual([])
+  })
+})
+
 // The push service rotates a subscription (expiry, a key change) and the worker re-registers it,
 // usually with no page open. It sent no device id, so the server's row lost it and the rest-timer
 // alert for that account went to every device until a page next booted. The page leaves the id

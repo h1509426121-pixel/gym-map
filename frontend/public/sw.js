@@ -111,6 +111,23 @@ self.addEventListener('activate', e => {
   })())
 })
 
+// The page asks which shell this worker serves (main.jsx): a page already running that entry
+// needs no reload when the worker takes over, and a start right after a deploy usually is such a
+// page — the shell is network-first, so it loaded the new build from the network while the
+// previous worker was still in charge.
+self.addEventListener('message', e => {
+  if (e.data !== 'opengym-shell' || !e.source) return
+  e.waitUntil((async () => {
+    let entry = null
+    try {
+      const shell = await (await caches.open(CACHE)).match('index.html')
+      const html = shell ? await shell.text() : ''
+      entry = /<script[^>]*\stype="module"[^>]*\ssrc="([^"]+)"/.exec(html)?.[1] || null
+    } catch { /* nothing to tell: the page keeps its reload */ }
+    try { e.source.postMessage({ type: 'opengym-shell', entry }) } catch { /* the page is gone */ }
+  })())
+})
+
 // Only a real answer is kept. A gated instance answers a lapsed session with 401, and an auth
 // proxy in front with its login page, a 200 of HTML after a redirect; stored under an image's
 // URL, that would stand in for the animation for good, since nothing sweeps this cache.

@@ -23,6 +23,7 @@ import { startNetLog } from './lib/net-log.js'
 import { applyDisplay } from './lib/display-prefs.js'
 import { getEasyAccount } from './lib/easy-account-singleton.js'
 import { resumeLocalProfileSwitch } from './lib/easy-local-profiles.js'
+import { askShell } from './lib/sw-shell.js'
 import { useDuo } from './store/useDuo.js'
 
 // App.jsx restores per-route scroll itself; the browser's own attempt races it.
@@ -114,6 +115,7 @@ if (!MOBILE && 'serviceWorker' in navigator && location.protocol === 'https:') {
   let controller = worker.controller
   let updatePending = false
   let reloading = false
+  let askingShell = false
   // Someone in the middle of doing something is not interrupted: the new build waits until the
   // last tap, key or field entry is a few seconds old.
   let lastTouch = Date.now()
@@ -121,7 +123,7 @@ if (!MOBILE && 'serviceWorker' in navigator && location.protocol === 'https:') {
   window.addEventListener('pointerdown', noteTouch, { capture: true, passive: true })
   window.addEventListener('keydown', noteTouch, { capture: true, passive: true })
   const applyUpdate = () => {
-    if (!updatePending || reloading || document.visibilityState !== 'visible') return
+    if (!updatePending || askingShell || reloading || document.visibilityState !== 'visible') return
     // Apply on an idle primary page. Leave editors, sign-in forms and active sessions alone.
     if (!/^#\/(?:recovery|training|plan|data)\/?$/.test(location.hash)) return
     if (Date.now() - lastTouch < 3000) return
@@ -131,10 +133,22 @@ if (!MOBILE && 'serviceWorker' in navigator && location.protocol === 'https:') {
     reloading = true
     location.reload()
   }
+  // The entry script this page is running, and whether the worker that just took over serves the
+  // very same one (lib/sw-shell.js). The shell is network-first, so a start right after a deploy
+  // usually loaded the new build already: reloading then drew the app twice for nothing — the
+  // flash at the moment of opening. A worker that serves another entry (this page came from the
+  // old cache) or one from before this question existed leaves the reload in place.
+  const ownEntry = document.querySelector('script[type="module"][src]')?.src || null
   worker.addEventListener('controllerchange', () => {
     if (controller && controller !== worker.controller) updatePending = true
     controller = worker.controller
-    applyUpdate()
+    if (!updatePending) return
+    askingShell = true
+    askShell(worker, ownEntry).then(same => {
+      askingShell = false
+      if (same) updatePending = false
+      applyUpdate()
+    })
   })
   window.addEventListener('hashchange', applyUpdate)
   worker.register('sw.js', { updateViaCache: 'none' }).then(registration => {
