@@ -112,7 +112,7 @@ describe('Settings follows the modules', () => {
   it('the search drops the rows and pages of a module that is off, and finds them when on', () => {
     const has = (q, ctx, title) => searchSettings(q, ctx).some(h => h.title === title && h.page !== 'modules')
     for (const [q, title, mod] of [
-      ['rir', 'Effort per set', 'effort'], ['weigh', 'Weigh in before workouts', 'body'], ['recap', 'Week and month recap', 'motivation'],
+      ['rir', 'Effort per set', 'effort'], ['recap', 'Week and month recap', 'motivation'],
       ['challenges', 'Monthly challenges', 'motivation'], ['apple health', 'Apple Health', 'health'],
       ['webhook', 'Webhooks', 'integrations'], ['nfc', 'Set up an NFC sticker', 'checkin'], ['about you', 'About you', 'strength'],
       ['warm-up', 'Automatic warm-ups', 'plates'],

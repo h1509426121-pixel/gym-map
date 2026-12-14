@@ -4,6 +4,9 @@
 import pt from './pt.js'
 
 export const PT_BR_OVERRIDES = {
+  // Easy Pro's settings entry and page title for rest alerts; same wording as pt-PT, pinned here
+  // so the inherited snapshot stays what was reviewed.
+  "Rest alerts": "Alertas de descanso",
   "Have a look": "Dar uma olhada",
   "News about it lands in #announcements on the openGym Discord. Come say hi.": "As novidades chegam no #announcements do Discord do openGym. Passa lá e dá um oi.",
   "Join the Discord": "Entrar no Discord",

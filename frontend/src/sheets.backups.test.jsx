@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client'
 import { EXDB, EXIDX } from './lib/exercises.js'
 import { useStore } from './store/useStore.js'
 import { useUI } from './store/useUI.js'
-import { exConfigSheet, exercisePicker, swapActiveWorkoutToBackup } from './sheets.jsx'
+import { exConfigSheet, swapActiveWorkoutToBackup } from './sheets.jsx'
 import { exerciseNameFor } from './lib/i18n.js'
 import { exerciseNameText } from './lib/format.js'
 
@@ -59,16 +59,15 @@ describe('the routine editor\'s exercise sheet', () => {
     expect(sheet.querySelector('h3').textContent).toBe('Backups for ' + exerciseNameText(ex))
     expect(sheet.querySelector('h3').textContent).toBe('Backups for Barbell Bench Press')
     act(() => [...sheet.querySelectorAll('button')].find(b => b.textContent === 'Add a backup').click())
+    // 同一个动作选择器：搜一下，点动作行就是添加（不先弹配置）。
     const picker = render(useUI.getState().sheets.at(-1))
-    const name = exerciseNameFor(EXIDX['0289'])
-    act(() => [...picker.querySelectorAll('.chip')].find(c => c.textContent === 'All').click())
-    const input = picker.querySelector('input.input')
+    const input = picker.querySelector('input')
     act(() => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, name)
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, EXIDX['0289'].n)
       input.dispatchEvent(new Event('input', { bubbles: true }))
     })
-    const pick = [...picker.querySelectorAll('.item')].find(el => el.querySelector('.tt')?.textContent === name)
-    act(() => pick.querySelector('.tap-main').click())
+    const pick = picker.querySelector('.ep-ex-row[data-id="0289"]')
+    act(() => pick.querySelector('.ep-ex-main').click())
     act(() => [...sheet.querySelectorAll('button')].find(b => b.getAttribute('aria-label') === 'Remove “' + exerciseNameText(EXIDX['0047']) + '”').click())
     act(() => save(host))
     expect(onSave.mock.calls[0][0].subs).toEqual(['0289'])
@@ -122,25 +121,6 @@ describe('the routine editor\'s exercise sheet', () => {
     expect(row(host, 'Backups')).toBeUndefined()
     act(() => save(host))
     expect(onSave.mock.calls[0][0].subs).toEqual(['0047'])
-  })
-})
-
-describe('the swap picker', () => {
-  it('lists the slot\'s backups first, and leaves them out while searching', () => {
-    exercisePicker(() => {}, { title: 'Swap exercise', like: '0025', backups: ['0289', 'gone'] })
-    const host = render(useUI.getState().sheets.at(-1))
-    const heads = [...host.querySelectorAll('h4.sec')].map(h => h.textContent)
-    // then the suggested substitutes (#674), which leave out what is already a backup
-    expect(heads.slice(0, 2)).toEqual(['Your backups', 'Suggested substitutes'])
-    const first = host.querySelector('h4.sec').nextElementSibling
-    expect(first.textContent).toContain(exerciseNameFor(EXIDX['0289']))
-    const suggested = host.querySelector('section[aria-label="Suggested substitutes"]')
-    expect(suggested.textContent).not.toContain(exerciseNameFor(EXIDX['0289']))
-  })
-  it('no backups, no section', () => {
-    exercisePicker(() => {}, { title: 'Swap exercise', like: '0025' })
-    const host = render(useUI.getState().sheets.at(-1))
-    expect([...host.querySelectorAll('h4.sec')].map(h => h.textContent)).not.toContain('Your backups')
   })
 })
 

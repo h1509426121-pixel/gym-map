@@ -24,7 +24,13 @@ const PAGE = 30
 export default function EasyExercisePicker({ title = '添加动作', onPick, close, onOpen, onMap = null, like = null }) {
   const S = useStore(s => s.S)
   const [q, setQ] = useState('')
-  const [tab, setTab] = useState(like ? 'same' : 'frequent')
+  // 替换动作从「同肌群」开始；没有别的动作练这块肌肉时直接从「全部」开始，替换不会开在一张空清单上。
+  const [tab, setTab] = useState(() => {
+    if (!like) return 'frequent'
+    const live = useStore.getState().S
+    const ex = EXIDX[like] || allExercises(live).find(e => e.id === like) || null
+    return ex && sameMuscleFirst(allExercises(live), ex).length ? 'same' : 'all'
+  })
   const [bp, setBp] = useState('')
   const [cats, setCats] = useState([])
   const [eqs, setEqs] = useState([])
@@ -63,7 +69,7 @@ export default function EasyExercisePicker({ title = '添加动作', onPick, clo
   const items = qNow || !plain ? list : tab === 'frequent' ? frequent : recent
   const canFilter = qNow || !plain
   const tabs = [
-    likeEx && { key: 'same', label: '同肌群' },
+    likeEx && same.length > 0 && { key: 'same', label: '同肌群' },
     { key: 'frequent', label: '常用' },
     { key: 'recent', label: '最近练过' },
     { key: 'all', label: '全部' },

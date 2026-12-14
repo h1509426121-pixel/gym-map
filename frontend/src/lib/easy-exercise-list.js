@@ -102,7 +102,8 @@ export function exerciseList(S, { q = '', bp = '', cats = [], eqs = [], onlyAvai
   const inGym = profile ? byCat.list.filter(e => exAvailable(S, e)) : byCat.list
   const hidden = String(q || '').trim() ? byCat.list.length - inGym.length : 0
   const byEq = byEquipment(inGym, eqs)
-  const ranked = String(q || '').trim() ? byEq.list : rankExercises(S, byEq.list, { now })
+  // `all` 是调用方已经排好序的一份范围（替换动作的同肌群清单：同器械的在前），没有搜索词时保持它的顺序。
+  const ranked = String(q || '').trim() || all ? byEq.list : rankExercises(S, byEq.list, { now })
   return { list: ranked, hidden, catOpts: byCat.opts, catOn: byCat.on, eqOpts: byEq.opts, eqOn: byEq.on, profile }
 }
 

@@ -12,7 +12,7 @@ import { DEF, useStore } from './store/useStore.js'
 import { useUI } from './store/useUI.js'
 import { todayISO } from './lib/format.js'
 import { RecapHomeCard } from './components/Recap.jsx'
-import { exercisePicker, workoutDetailSheet, calendarSheet } from './sheets.jsx'
+import { workoutDetailSheet, calendarSheet } from './sheets.jsx'
 import Library from './views/Library.jsx'
 import MuscleExplorer from './components/MuscleExplorer.jsx'
 import Home from './views/Home.jsx'
@@ -131,19 +131,6 @@ describe('exercise rows with a trailing button', () => {
     act(() => row.querySelector('.ep-ex-main').click())
     expect(sheets()).toBe(1)
     expect(renderTop().querySelector('.exdetail-name')).not.toBeNull()
-    expect(nestedInteractive(host)).toEqual([])
-  })
-  it('the add-exercise picker: the quick add commits, the name opens the config, never both', () => {
-    const onPick = vi.fn()
-    exercisePicker(onPick)
-    const host = renderTop()
-    const row = host.querySelector('.list .item.tap-host')
-    act(() => row.querySelector('.iconbtn.chev').click())
-    expect(onPick).toHaveBeenCalledTimes(1)
-    expect(onPick.mock.calls[0][1]).toBe(true)
-    act(() => row.querySelector('.tap-main').click())
-    expect(onPick).toHaveBeenCalledTimes(2)
-    expect(onPick.mock.calls[1][1]).toBeUndefined()
     expect(nestedInteractive(host)).toEqual([])
   })
   it('the muscle explorer: Plan plans, the name opens the details', () => {

@@ -6,6 +6,8 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import EasyExercisePicker from './EasyExercisePicker.jsx'
 import { DEF, useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
+import { EXDB } from '../lib/exercises.js'
+import { t } from '../lib/i18n.js'
 import { todayISO } from '../lib/format.js'
 
 // 添加动作的统一选择器：搜索框 + 几个页签（常用 / 最近练过 / 全部 / 按肌群，替换动作时多一个
@@ -100,11 +102,13 @@ it('按肌群：多一排肌群标签，选中后只列那个部位的动作', a
   const groups = [...container.querySelectorAll('.chips[aria-label="肌群"] .chip')]
   expect(groups.length).toBeGreaterThan(1)
   const all = ids()
-  click(groups[0])
+  // 每个部位都有几十个动作，一页放不完：看的是「换了一批、而且都是这个部位」。
+  const neck = groups.find(g => g.textContent.trim() === t('neck'))
+  click(neck)
   const some = ids()
   expect(some.length).toBeGreaterThan(0)
-  expect(some.length).toBeLessThan(all.length)
-  for (const id of some) expect(all).toContain(id)
+  expect(some).not.toEqual(all)
+  for (const id of some) expect(EXDB.find(e => e.id === id).bp).toBe('neck')
   act(() => root.unmount())
 })
 

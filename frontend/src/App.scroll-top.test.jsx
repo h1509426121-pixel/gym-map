@@ -108,10 +108,11 @@ describe('on a long page', () => {
   })
 })
 
-it('never shows inside a workout', async () => {
+it('never shows on the full workout screen', async () => {
+  // 进行中的训练不再是独立的一页（/workout 回到训练首页）；完整训练页只用于补记与修改历史。
   const S = JSON.parse(JSON.stringify(DEF))
   S.sound = false
-  S.active = { id: 'test', name: 'Test', start: Date.now(), cur: 0, entries: [
+  S.active = { id: 'test', name: 'Test', start: Date.now(), cur: 0, editingWorkoutId: 'saved', entries: [
     { id: '1001', target: { mode: 'reps' }, sets: [{ w: 10, r: 5, done: false }] },
   ] }
   await start('#/workout', S)

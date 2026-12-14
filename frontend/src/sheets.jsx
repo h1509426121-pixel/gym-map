@@ -2065,16 +2065,17 @@ export function swapActiveWorkoutExercise(index) {
 
   // 同一个动作选择器（components/EasyExercisePicker.jsx），默认只列练同一块肌肉的动作；点一下就换，
   // 不先弹配置、不重新选场馆（沿用当前场馆）。只改今天这一堂，不动计划。
-  // 换进来的动作沿用这个位置原来的组数与次数，重量用新动作自己上次练的：
-  // One of the slot's planned backups opens at its plan (its own, #978, else the slot's), the way
-  // the ⋯ menu's one-tap swap does; anything else carries the slot's own plan over.
+  // 换进来的动作按什么计划练：
+  //   · 这个位置计划里的替补：按替补自己的计划（没有就用这个位置的计划），和 ⋯ 菜单里的一键替换一样；
+  //   · 这个动作本来就在这一堂所属的计划里：按它自己的计划（组数、次数与计划一致，进阶才接得上）；
+  //   · 计划里没有它：沿用这个位置原来的组数与次数，重量用新动作自己上次练的。
   const configFor = ex => {
     const cur = S().active?.entries?.[index]
     if (!cur) return pickedExerciseConfig(ex.id, undefined, S())
     const slot = { ...plannedConfigOf(cur), id: cur.id }
-    return (cur.target?.subs || []).includes(ex.id)
-      ? backupSlotConfig(slot, ex.id, S(), cur.rid, id => !!EXIDX[id])
-      : replaceSlotExercise(slot, ex.id, S(), cur.rid)
+    if ((cur.target?.subs || []).includes(ex.id)) return backupSlotConfig(slot, ex.id, S(), cur.rid, id => !!EXIDX[id])
+    const own = cur.rid ? S().routines?.find(r => r.id === cur.rid)?.ex?.find(e => e?.id === ex.id) : null
+    return own ? { ...own } : replaceSlotExercise(slot, ex.id, S(), cur.rid)
   }
   const currentId = active.entries[index].id
   const sheet = openEasyExercisePicker({

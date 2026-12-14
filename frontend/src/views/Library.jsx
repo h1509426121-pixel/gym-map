@@ -50,9 +50,10 @@ export default function Library() {
       : t('{0} exercises with animations', EXDB.length))
     : t('{0} exercises', EXDB.length + ownCount)
 
+  // 动作库是翻动作的地方：点名称打开动作，右侧的加号把它加入计划（不会顺带打开动作）。
   const row = ex => (
-    <EasyExerciseRow key={ex.id} ex={ex} actionLabel={t('Add “{0}” to my plan', rowName(ex))}
-      onOpen={e => exerciseDetailSheet(e)} onAction={e => addToRoutineSheet(e)} />
+    <EasyExerciseRow key={ex.id} ex={ex} openIcon="plus" openLabel={t('Add “{0}” to my plan', rowName(ex))}
+      onAction={e => exerciseDetailSheet(e)} onOpen={e => addToRoutineSheet(e)} />
   )
 
   return (
