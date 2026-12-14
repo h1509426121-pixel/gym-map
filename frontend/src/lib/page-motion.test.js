@@ -36,3 +36,16 @@ it('a page that slid in keeps no background or shadow once the slide is over', a
     expect(frames, name).not.toMatch(/box-shadow|background/)
   }
 })
+
+// 屏幕闪烁的回归闸门（2026-12-14）：页面到达不能从透明开始。上一页在同一帧卸载，新页面若从
+// opacity 0 淡入，整屏会先变成背景色再淡入——实测每次打开二级页 2 帧整屏空白 + 约 10 帧半透明。
+it('a page that arrives is never see-through', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { resolve } = await import('node:path')
+  const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  for (const name of ['viewfade', 'viewpush', 'viewpop', 'viewpush-rtl', 'viewpop-rtl']) {
+    const frames = css.match(new RegExp('@keyframes ' + name + '\\{(.*?\\})\\}'))?.[1] || ''
+    expect(frames, name).toMatch(/transform/)
+    expect(frames, name).not.toMatch(/opacity/)
+  }
+})

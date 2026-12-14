@@ -14,6 +14,11 @@ import { MUSCLE_NAME } from './muscles.js'
 const list = v => (Array.isArray(v) ? v : [])
 const RECENT_DAYS = 30
 const RELEVANCE_HEAD = 10
+// 名字按中文排序用的比较器：只建一次。localeCompare 每次调用都要重新解析区域，比这个慢得多。
+const zhCollator = new Intl.Collator('zh-Hans-CN')
+const nameOf = e => exerciseNamePlain(e) || e.n || e.id
+// 排序用的名字：只在真的要比较名字时才现算（x.n 缓存）。
+const nameKey = x => (x.n ??= nameOf(x.e))
 
 /** 每个动作最近一次训练的时间（毫秒）；没练过的不在里面。 */
 export function lastUsedOf(S) {
@@ -65,13 +70,14 @@ export function rankExercises(S, items, { now = Date.now() } = {}) {
     if (!profile || exAvailable(S, e)) return 3
     return 4
   }
-  const name = e => exerciseNamePlain(e) || e.n || e.id
+  // 名字与常用度每个动作只算一次：排序要比较几万次，每次现算一遍展示名（带英文括号的那条路径）
+  // 正是打开「添加动作」卡住一秒多的原因（实测 4× CPU 降速 1530 ms）。顺序与原来完全一致。
   return items
-    .map((e, i) => ({ e, i, b: bucket(e) }))
+    .map((e, i) => ({ e, i, b: bucket(e), s: everydayScore(e), n: nameOf(e) }))
     .sort((x, y) => (x.b - y.b)
       || (x.b === 0 ? ((last.get(y.e.id) || 0) - (last.get(x.e.id) || 0)) : x.b === 1 ? ((count.get(y.e.id) || 0) - (count.get(x.e.id) || 0)) : 0)
-      || (everydayScore(y.e) - everydayScore(x.e))
-      || name(x.e).localeCompare(name(y.e), 'zh-Hans-CN')
+      || (y.s - x.s)
+      || zhCollator.compare(x.n, y.n)
       || (x.i - y.i))
     .map(x => x.e)
 }
@@ -175,18 +181,27 @@ export function homeSections(S, { planIds = null, now = Date.now(), limit = 5, a
     }
     return out
   }
-  const name = e => exerciseNamePlain(e) || e.n || e.id
-
   const recent = take([...last.entries()].filter(([, at]) => at >= recentFrom).sort((a, b) => b[1] - a[1]).map(([id]) => id))
   const frequent = take([
     ...base.filter(e => isFav(S, e.id)).map(e => e.id),
     ...[...count.entries()].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).map(([id]) => id),
   ])
   const plan = take([...planned])
-  const recommend = base
-    .filter(e => !seen.has(e.id) && (!profile || exAvailable(S, e)))
-    .sort((a, b) => (everydayScore(b) - everydayScore(a)) || name(a).localeCompare(name(b), 'zh-Hans-CN'))
-    .slice(0, limit)
+  // 推荐只要前 limit 条：整库排序要比较几万次名字，这里只维护前 limit 个位置——常用度不同就不比名字，
+  // 名字只在真的打平时才现算。顺序与「整库排序后取前 limit」完全一致（常用度、名字、原顺序）。
+  const order = (x, y) => (y.s - x.s) || zhCollator.compare(nameKey(x), nameKey(y)) || (x.i - y.i)
+  const before = (x, y) => order(x, y) < 0
+  const top = []
+  if (limit > 0) base.forEach((e, i) => {
+    if (seen.has(e.id) || (profile && !exAvailable(S, e))) return
+    const x = { e, i, s: everydayScore(e), n: null }
+    if (top.length === limit && !before(x, top[limit - 1])) return
+    let at = top.length
+    while (at > 0 && before(x, top[at - 1])) at--
+    top.splice(at, 0, x)
+    if (top.length > limit) top.pop()
+  })
+  const recommend = top.map(x => x.e)
 
   return [
     { key: 'recent', title: '最近使用', items: recent },

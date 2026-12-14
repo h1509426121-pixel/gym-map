@@ -538,9 +538,13 @@ export function warmSearch(list, { chunk = 300 } = {}) {
   const items = Array.isArray(list) ? list : []
   let at = 0
   const idle = globalThis.requestIdleCallback || (fn => setTimeout(() => fn({ timeRemaining: () => 8 }), 50))
-  const step = () => {
+  const step = deadline => {
+    // 一片只做到空闲时间用完（最多 8 ms）：固定 300 条一片在慢机上就是几十毫秒的卡顿，
+    // 打开弹窗后还在一片一片地抢主线程（实测 4× CPU 降速约 0.5 s）。
+    const budget = Math.min(8, Math.max(2, deadline?.timeRemaining?.() ?? 8))
     const end = Math.min(items.length, at + chunk)
-    for (; at < end; at++) corpusOf(items[at])
+    const t0 = performance.now()
+    while (at < end && performance.now() - t0 < budget) corpusOf(items[at++])
     if (at < items.length) idle(step)
   }
   idle(step)

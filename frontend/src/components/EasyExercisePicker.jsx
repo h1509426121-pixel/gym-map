@@ -21,6 +21,8 @@ import Icon from './Icon.jsx'
 
 const PAGE = 30
 const VIEW_TITLE = { frequent: '常用动作', muscle: '按肌群', all: '全部动作' }
+// 首屏不显示完整清单时用的空结果（同一个对象，不让页面因为新数组重绘）。
+const NO_LIST = { list: [], hidden: 0, catOn: [], eqOn: [], profile: null }
 
 export default function EasyExercisePicker({ title = '添加动作', onPick, close, actionIcon = 'plus', actionLabel, onOpen, onMap = null, planIds = null }) {
   const S = useStore(s => s.S)
@@ -37,12 +39,15 @@ export default function EasyExercisePicker({ title = '添加动作', onPick, clo
   useEffect(() => { if (searching) searchRef.current?.focus() }, [searching])
 
   const qNow = q.trim()
-  const home = useMemo(() => homeSections(S, { planIds }), [S, planIds])
+  const showHome = view === 'home' && !qNow
+  // 首屏只有四小段，不需要完整清单：算完整清单是把整个动作库（约 5600 个）排一遍序，
+  // 实测 4× CPU 降速下打开弹窗要卡 1.5 s。搜索、按肌群、全部动作、常用动作这几种视图才去算。
+  const home = useMemo(() => (showHome ? homeSections(S, { planIds }) : []), [showHome, S, planIds])
   const frequent = useMemo(() => (view === 'frequent' && !qNow ? frequentExercises(S) : []), [S, view, qNow])
   const scopedBp = view === 'muscle' ? bp : ''
   const { list, hidden, catOn, eqOn, profile } = useMemo(
-    () => exerciseList(S, { q, bp: scopedBp, cats, eqs }),
-    [S, q, scopedBp, cats, eqs])
+    () => (showHome ? NO_LIST : exerciseList(S, { q, bp: scopedBp, cats, eqs })),
+    [showHome, S, q, scopedBp, cats, eqs])
   const filtersOn = catOn.length + eqOn.length
   const filtersFor = (nextCats, nextEqs) => filterOptions(S, { q, bp: scopedBp, cats: nextCats, eqs: nextEqs })
   const openFilters = () => useUI.getState().openSheet(c => (
@@ -60,7 +65,6 @@ export default function EasyExercisePicker({ title = '添加动作', onPick, clo
     </div>
   )
 
-  const showHome = view === 'home' && !qNow
   const items = qNow ? list : view === 'frequent' ? frequent : view === 'home' ? [] : list
 
   return (

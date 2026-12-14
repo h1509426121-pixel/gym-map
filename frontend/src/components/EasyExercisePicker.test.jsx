@@ -7,6 +7,14 @@ import EasyExercisePicker from './EasyExercisePicker.jsx'
 import { DEF, useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { todayISO } from '../lib/format.js'
+import { exerciseList } from '../lib/easy-exercise-list.js'
+
+// 完整清单（整库排序）只在真正要显示它的视图里才算：首屏只有几小段，算它是把约 5600 个动作排一遍，
+// 实测 4× CPU 降速下打开弹窗要卡 1.5 s。这里包一层计数，别的用例照常走真实实现。
+vi.mock('../lib/easy-exercise-list.js', async importOriginal => {
+  const actual = await importOriginal()
+  return { ...actual, exerciseList: vi.fn(actual.exerciseList) }
+})
 
 // 添加动作的统一选择器：首屏只有三个入口和几小段，不一打开就铺开几百个动作；
 // 搜索与新建动作在标题右侧；完整动作库通过搜索、分类与「查看全部动作」进入。
@@ -113,5 +121,14 @@ it('动作行：左侧有图形（不是统一的哑铃占位），右侧一个�
   expect(row.querySelectorAll('.ep-icon-btn')).toHaveLength(1)
   click(row.querySelector('.ep-icon-btn'))
   expect(onPick).toHaveBeenCalled()
+  act(() => root.unmount())
+})
+
+it('首屏不计算完整清单，进入「查看全部动作」才计算', async () => {
+  exerciseList.mockClear()
+  await render()
+  expect(exerciseList).not.toHaveBeenCalled()
+  click([...container.querySelectorAll('.btn')].find(b => b.textContent === '查看全部动作'))
+  expect(exerciseList).toHaveBeenCalled()
   act(() => root.unmount())
 })
