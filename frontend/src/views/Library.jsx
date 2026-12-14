@@ -78,7 +78,7 @@ export default function Library() {
 
       {profile && <p className="small dim" style={{ margin: '10px 4px 0' }}>只列出「{profile.name}」里有的器械。</p>}
 
-      <div className="sect-b ep-picker-list" aria-label="动作" style={{ marginTop: 12 }}>
+      <div className="sect-b" aria-label="动作" style={{ marginTop: 12 }}>
         {list.slice(0, shown).map(row)}
       </div>
 
@@ -86,7 +86,7 @@ export default function Library() {
       {similar.length > 0 && (
         <>
           <h4 className="sec similar-label">{list.length ? t('Similar exercises') : t('No exact match. These come close:')}</h4>
-          <div className="sect-b ep-picker-list" aria-label="相近的动作">{similar.map(row)}</div>
+          <div className="sect-b" aria-label="相近的动作">{similar.map(row)}</div>
         </>
       )}
       {/* 自动加载更多靠这个按钮上的 ref（lib/use-auto-more.js），所以这里用原生按钮挂第二套的按钮样式。 */}

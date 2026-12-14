@@ -10,6 +10,7 @@
 // back can then ONLY leave the app through App.exitApp(), which is why the last step is
 // an explicit press-again-to-exit rather than a silent no-op.
 import { MOBILE } from './mobile.js'
+import { isStationPath } from './easy-nav.js'
 import { backSteps, beginBack } from './nav.js'
 import { useUI } from '../store/useUI.js'
 import { t } from './i18n.js'
@@ -22,9 +23,13 @@ export const EXIT_WINDOW = 2000
 export function decideBack({ top, pathname, canGoBack, exitArmed }) {
   if (top) return top.locked ? 'ignore' : 'sheet'   // a locked sheet swallows back on purpose
   // A root tab must not replay older tabs or abandoned detail pages before it can exit.
-  // Easy Pro's roots are its three primary destinations (恢复 / 训练 / 数据); the base's own tabs
-  // (home, plan, stats, library) are second-level pages here, so back walks history from them.
-  const atRoot = pathname === '/' || /^\/(recovery|training|data)\/?$/i.test(pathname)
+  // Easy Pro's roots are its first-level stations, asked of the one navigation model
+  // (lib/easy-nav.js: 恢复 / 训练 / 周计划 / 数据) rather than listed here a second time; every
+  // other page is second level or deeper, so back walks history from it.
+  const raw = String(pathname || '')
+  const path = raw.toLowerCase().replace(/\/+$/, '') || '/'
+  // No path at all (an older shell that did not report one) is not a root: walk history, as before.
+  const atRoot = raw !== '' && (path === '/' || isStationPath(path))
   if (canGoBack && !atRoot) return 'history'
   return exitArmed ? 'exit' : 'arm-exit'
 }

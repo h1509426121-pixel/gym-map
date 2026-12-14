@@ -12,11 +12,7 @@ import { platformNow } from '../lib/platform-now.js'
 import { tagUrl, parseTagUrl, routeTag, tagDebouncer } from '../lib/nfc-tags.js'
 import { nfcSupport, writeTag, cancelWrite, onTagLink } from '../lib/nfc.js'
 import { autoGymHere } from '../lib/gym-auto.js'
-import { freestyleConfig, pickedExerciseConfig, supersetUnits } from '../lib/history.js'
-import { insertionIndexAfterCurrentUnit } from '../lib/supersetFlow.js'
-import { buildSessionEntry, builtOutOfProgression } from '../lib/session-start.js'
-import { joinSessionNoProg } from '../lib/session-noprog.js'
-import { sessionHistory } from '../lib/backfill.js'
+import { addExerciseToSession } from '../lib/session-add.js'
 import { startFlow, confirmSheet, exerciseDetailSheet } from '../sheets.jsx'
 import { Button, Section, Row } from './ui.jsx'
 import Icon from './Icon.jsx'
@@ -109,28 +105,6 @@ function ExerciseSticker({ ex, close }) {
 export const nfcExerciseSheet = ex => ui().openSheet(close => <ExerciseSticker ex={ex} close={close} />)
 
 /* ---------------- a tapped sticker ---------------- */
-
-// Adds the machine's exercise after the current one, as the workout's own Add does with its
-// quick "+": the routine block it lands in decides its prescription, freestyle repeats last time.
-export function addExerciseToSession(id) {
-  let added = -1
-  useStore.getState().update(s => {
-    const A = s.active
-    if (!A || !Array.isArray(A.entries)) return
-    const curEntry = A.entries[A.cur]
-    const curRid = curEntry?.rid
-    const routine = curRid ? (s.routines || []).find(r => r.id === curRid) : null
-    const noProg = !!routine && builtOutOfProgression(curEntry, routine)
-    const cfg = routine ? pickedExerciseConfig(id, undefined, s) : freestyleConfig(sessionHistory(s), { id, ...pickedExerciseConfig(id, undefined, s) })
-    const built = buildSessionEntry(s, id, cfg, routine, curEntry)
-    const at = insertionIndexAfterCurrentUnit(supersetUnits(A.entries), A.cur, A.entries.length)
-    A.entries.splice(at, 0, joinSessionNoProg(A, { id, ...built, ...(curRid ? { rid: curRid, addedInSession: true } : {}), ...(noProg ? { noProg: true } : {}) }))
-    A.cur = at
-    added = at
-  })
-  if (added >= 0) ui().shiftRestOwner?.(added, 1)
-  return added
-}
 
 const toWorkout = () => { if (!String(globalThis.location?.hash || '').startsWith('#/workout')) navToWorkout() }
 const nameOf = id => exerciseNameText(EXIDX[id] || { id, n: id })

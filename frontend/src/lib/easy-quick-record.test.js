@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEF, useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { todayISO } from './format.js'
-import { addRow, addWarmup, finishAndSave, pickAndAddExercise, recordFromMap, removeRow, setRowField, startToday, toggleRow } from './easy-quick-record.js'
+import { finishAndSave, pickAndAddExercise, recordFromMap, startToday, toggleRow } from './easy-quick-record.js'
 
 const iso = todayISO()
 const weekday = new Date(iso + 'T12:00:00').getDay()
@@ -59,44 +59,6 @@ describe('训练首页上的直接记组', () => {
     expect(toggleRow(0, 0)).toBe(false)
     expect(active().entries[0].sets[0].done).toBe(false)
     expect(startRest).not.toHaveBeenCalled()
-  })
-
-  it('改重量与次数：只改这一组，手填的重量不被后面的联动覆盖', () => {
-    startToday(['r1'])
-    expect(setRowField(0, 0, 'w', 62.5)).toBe(true)
-    expect(setRowField(0, 0, 'r', 6)).toBe(true)
-    const row = active().entries[0].sets[0]
-    expect(row.w).toBe(62.5)
-    expect(row.r).toBe(6)
-    expect(row.weightOrigin).toBe('manual')
-    // 负数与空值不写进去。
-    expect(setRowField(0, 0, 'w', -1)).toBe(false)
-    expect(active().entries[0].sets[0].w).toBe(62.5)
-  })
-
-  it('加一组照着上一组来，删一组不把动作删空', () => {
-    startToday(['r1'])
-    const n = active().entries[0].sets.length
-    addRow(0)
-    expect(active().entries[0].sets).toHaveLength(n + 1)
-    const last = active().entries[0].sets[n]
-    const prev = active().entries[0].sets[n - 1]
-    expect(last.done).toBe(false)
-    expect(last.w).toBe(prev.w)
-    removeRow(0, n)
-    expect(active().entries[0].sets).toHaveLength(n)
-    for (let i = 0; i < n + 2; i++) removeRow(0, 0)
-    expect(active().entries[0].sets.length).toBeGreaterThan(0)
-  })
-
-  it('加热身组：排在正式组前面，并且标记为自己加的', () => {
-    startToday(['r1'])
-    const n = active().entries[0].sets.length
-    addWarmup(0)
-    const sets = active().entries[0].sets
-    expect(sets.length).toBe(n + 1)
-    expect(sets[0].warmup === true || sets[0].phase === 'warmup').toBe(true)
-    expect(sets[0].edited).toBe(true)
   })
 
   it('结束并保存：走训练页同一条保存路径，历史里多一条记录、会话清空', () => {

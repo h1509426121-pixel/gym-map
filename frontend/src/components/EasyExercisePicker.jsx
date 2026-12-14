@@ -59,7 +59,7 @@ export default function EasyExercisePicker({ title = '添加动作', onPick, clo
 
   const go = next => { setTab(next); setQ(''); setShown(PAGE) }
   const rows = items => (
-    <div className="ep-picker-list" aria-label="动作">
+    <div aria-label="动作">
       {items.map(ex => (
         <EasyExerciseRow key={ex.id} ex={ex} onOpen={onOpen || (e => exerciseDetailSheet(e))} onAction={e => onPick(e, true)} />
       ))}
