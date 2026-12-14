@@ -84,7 +84,7 @@ export default function EasyDataBody() {
 
   return (
     <div className="narrow">
-      <SpNav title="身体数据" backLabel="数据" backTo="/data" summary="体重、体脂率、骨骼肌量趋势，睡眠、心率与设备记录。" />
+      <SpNav title="身体数据" summary="体重、体脂率、骨骼肌量趋势，睡眠、心率与设备记录。" />
 
       {trends.length ? trends.map(trend => {
         const latest = trend.points[trend.points.length - 1]

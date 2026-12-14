@@ -130,7 +130,7 @@ describe('账户页：首屏只回答三件事', () => {
     await mount()
     expect(row('同步详情').querySelector('.lrow-s')).toBeNull()
     await click(row('同步详情'))
-    expect(mocks.navs.at(-1)).toEqual(['/sync', { state: { from: '/account' } }])
+    expect(mocks.navs.at(-1)).toEqual(['/sync'])
     mocks.account.history = { phase: 'failed', reason: 'import-failed', error: '网络连接失败' }
     await mount()
     expect(row('同步详情').querySelector('.lrow-s').textContent).toBe('旧记录没有读到')

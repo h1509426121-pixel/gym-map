@@ -241,7 +241,7 @@ it('没有地图：只给一个「导入场馆地图」入口，没有常驻提�
 
 it('从添加动作进来：点器械只列它能做的动作，添加后标记已添加', async () => {
   const onPick = vi.fn(() => true)
-  requestMapPick({ title: '添加到今日训练', backTo: '/training', onPick })
+  requestMapPick({ title: '添加到今日训练', onPick })
   setMaps({ venue: venue([
     { ...item, exIds: ['0027'] },
     { ...item, id: 'eq-3', label: '高位下拉', x: 400, exIds: [] },
@@ -265,7 +265,7 @@ it('从添加动作进来：点器械只列它能做的动作，添加后标记�
 
 it('选动作时先选中上一次用的那台器械', async () => {
   const onPick = vi.fn(() => true)
-  requestMapPick({ title: '添加到今日训练', backTo: '/training', onPick })
+  requestMapPick({ title: '添加到今日训练', onPick })
   writeLastItem('venue', 'eq-3')
   setMaps({ venue: venue([item, { ...item, id: 'eq-3', label: '高位下拉', x: 400 }]) })
   const { container, root } = render('/gym-map?pick=1')

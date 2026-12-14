@@ -40,6 +40,7 @@ let host, root
 const unmount = () => { if (root) { act(() => root.unmount()); host.remove(); root = null } }
 const render = (path = '/recovery/muscle/chest') => {
   unmount()
+  window.location.hash = '#' + path   // the page reads its route from the address (components/SpNav.jsx)
   host = document.createElement('div')
   document.body.appendChild(host)
   root = createRoot(host)

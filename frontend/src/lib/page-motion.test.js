@@ -15,6 +15,52 @@ it('keeps the fade for tabs, fresh loads, siblings and back into a deeper page',
   expect(pageMotion('/settingsx', '/settings', 'POP')).toBe('fade')
 })
 
+// Easy Pro's own pages are second-level pages whatever their path looks like (lib/easy-nav.js).
+// They used to fade in and out, because a URL prefix could not say where they sit.
+it('slides a feature page in from the right, from wherever it is opened', () => {
+  for (const [from, to] of [
+    ['/settings', '/training-prefs'], ['/settings', '/sync'], ['/settings', '/xiaomi'], ['/settings', '/account'], ['/settings', '/gym-map'],
+    ['/data', '/history'], ['/data', '/data/body'], ['/data', '/data/analysis'], ['/data', '/health'], ['/data', '/account'], ['/data', '/recover'], ['/data', '/migrate'],
+    ['/training', '/gym-map'], ['/training', '/profiles'], ['/plan', '/plan/programmes'], ['/plan', '/library'],
+    ['/recovery', '/recovery/about'], ['/recovery', '/recovery/muscle/chest'],
+    ['/recovery/about', '/recovery/muscle/chest'], ['/xiaomi', '/xiaomi/device/dev-1'], ['/plan', '/plan/r/1'],
+    ['/recovery', '/settings'], ['/training', '/settings'], ['/data', '/settings'],
+  ]) expect(pageMotion(from, to, 'PUSH'), `${from} → ${to}`).toBe('push')
+})
+
+// Back pops only when the page it returns to sits higher: a second-level page opened from another
+// second-level page is a sibling of it, and siblings fade, as they do in Settings.
+it('slides back to the page it returns to when that page sits higher', () => {
+  for (const [from, to] of [
+    ['/training-prefs', '/settings'], ['/sync', '/settings'], ['/xiaomi', '/settings'], ['/account', '/settings'], ['/gym-map', '/settings'],
+    ['/settings/about', '/settings'], ['/settings/privacy', '/settings'],
+    ['/recovery/muscle/chest', '/recovery/about'], ['/xiaomi/device/dev-1', '/xiaomi'],
+  ]) expect(pageMotion(from, to, 'POP'), `${from} → ${to}`).toBe('pop')
+})
+
+it('never animates a first-level page in: it is shown in place', () => {
+  for (const to of ['/recovery', '/training', '/plan', '/data']) {
+    expect(pageMotion('/settings', to, 'POP'), to).toBe('none')
+    expect(pageMotion('/history', to, 'POP'), to).toBe('none')
+    expect(pageMotion('/gym-map', to, 'POP'), to).toBe('none')
+    expect(pageMotion('/data', '/recovery', 'REPLACE'), to).toBe('none')
+  }
+})
+
+it('keeps the fade between pages on one level, and for a forward move to a shallower page', () => {
+  for (const [from, to, type] of [
+    ['/sync', '/backup', 'PUSH'], ['/sync', '/recover', 'PUSH'], ['/account', '/sync', 'PUSH'], ['/account', '/xiaomi', 'PUSH'], ['/data/body', '/xiaomi', 'PUSH'],
+    ['/data/body', '/health', 'PUSH'], ['/xiaomi', '/health', 'PUSH'], ['/settings/workout', '/settings/data', 'PUSH'], ['/settings/look', '/settings/privacy', 'PUSH'],
+    ['/plan/r/1', '/plan/r/2', 'PUSH'],
+    ['/sync', '/backup', 'POP'], ['/account', '/sync', 'POP'], ['/data/body', '/xiaomi', 'POP'], ['/settings/workout', '/settings/data', 'POP'],
+    ['/xiaomi', '/settings/privacy', 'POP'], ['/gym-map', '/plan/r/1', 'POP'], ['/sync', '/account', 'POP'], ['/sync', '/history', 'POP'],
+    ['/recover', '/sync', 'POP'], ['/migrate', '/sync', 'POP'], ['/xiaomi', '/data/body', 'POP'], ['/xiaomi', '/account', 'POP'], ['/health', '/xiaomi', 'POP'],
+    ['/health', '/data/body', 'POP'], ['/account', '/profiles', 'POP'], ['/profiles', '/account', 'POP'],
+    ['/settings', '/sync', 'POP'], ['/data', '/history', 'POP'], ['/plan', '/plan/r/1', 'POP'], ['/training', '/gym-map', 'POP'],
+    ['/settings/account', '/settings', 'PUSH'], ['/settings/advanced', '/settings/workout', 'POP'], ['/plan/r/1', '/gym-map', 'PUSH'],
+  ]) expect(pageMotion(from, to, type), `${from} → ${to} (${type})`).toBe('fade')
+})
+
 // Settings → Reminders on Android in the light theme (Discord, 1.4.3): the page that slid in kept
 // its slide's background and edge shadow for as long as it stayed open, a shadowed box inset by
 // #app's padding and only as tall as its rows. The page itself keeps its class (`vpush`) after

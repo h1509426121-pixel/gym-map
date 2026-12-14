@@ -168,7 +168,7 @@ export default function Plan() {
 
   return <div className="narrow plan">
     {/* Easy Pro 里这是「周计划 → 管理循环」进来的二级页：统一的二级页导航，返回到周计划。 */}
-    <SpNav title={t('Plan')} backLabel="周计划" backTo="/plan" summary={mode === 'rotation' ? t('Your routines in a loop') : t('Your weekly routine')}
+    <SpNav title={t('Plan')} summary={mode === 'rotation' ? t('Your routines in a loop') : t('Your weekly routine')}
       actions={<>
         <button className="iconbtn" data-tour="plan-menu" onClick={openMenu} aria-label={t('Plan options')} title={t('Plan options')}><Icon name="share" /></button>
       </>} />

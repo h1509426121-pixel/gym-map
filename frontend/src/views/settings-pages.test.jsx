@@ -150,19 +150,19 @@ describe('the root', () => {
     expect(host.querySelector('.sp-acct .lrow-s').textContent).toBe('本机模式')
     // 同步状态只给一个结果。
     expect(rowTitled('数据与同步').querySelector('.lrow-v').textContent).toBe('暂时未同步')
-    // 每一行都通向一个页面：独立页面带来源，设置页走 /settings/<page>。
+    // 每一行都通向一个页面：独立页面直接走自己的路径（返回键靠历史回到这里），设置页走 /settings/<page>。
     act(() => host.querySelector('.sp-acct').click())
-    expect(mocks.navs.at(-1)).toEqual(['/account', { state: { from: '/settings' } }])
+    expect(mocks.navs.at(-1)).toEqual(['/account'])
     act(() => rowTitled('训练场馆').click())
-    expect(mocks.navs.at(-1)).toEqual(['/gym-map', { state: { from: '/settings' } }])
+    expect(mocks.navs.at(-1)).toEqual(['/gym-map'])
     act(() => rowTitled('训练设置').click())
-    expect(mocks.navs.at(-1)).toEqual(['/training-prefs', { state: { from: '/settings' } }])
+    expect(mocks.navs.at(-1)).toEqual(['/training-prefs'])
     act(() => rowTitled('小米健康').click())
-    expect(mocks.navs.at(-1)).toEqual(['/xiaomi', { state: { from: '/settings' } }])
+    expect(mocks.navs.at(-1)).toEqual(['/xiaomi'])
     act(() => rowTitled('数据与同步').click())
-    expect(mocks.navs.at(-1)).toEqual(['/sync', { state: { from: '/settings' } }])
+    expect(mocks.navs.at(-1)).toEqual(['/sync'])
     act(() => rowTitled('备份与恢复').click())
-    expect(mocks.navs.at(-1)).toEqual(['/backup', { state: { from: '/settings' } }])
+    expect(mocks.navs.at(-1)).toEqual(['/backup'])
     act(() => rowTitled('外观').click())
     expect(mocks.navs.at(-1)).toEqual(['/settings/look'])
     act(() => rowTitled('休息提醒').click())
@@ -269,7 +269,7 @@ describe('the root', () => {
     mount()
     act(() => rowTitled('Rest alerts').click())
     act(() => host.querySelector('.sp-acct').click())
-    expect(mocks.navs).toEqual([['/settings/alerts'], ['/account', { state: { from: '/settings' } }]])
+    expect(mocks.navs).toEqual([['/settings/alerts'], ['/account']])
   })
 
   it('searches every setting and a hit goes to its page with the row to flash', () => {

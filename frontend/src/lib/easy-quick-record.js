@@ -213,7 +213,7 @@ function addToToday(exId) {
 
 /** 从器械地图给今天这堂训练选动作：选完回到今日训练（地图本身不是必须步骤）。 */
 export function openMapPickForToday() {
-  requestMapPick({ title: '添加到今日训练', backTo: '/training', onPick: addToToday })
+  requestMapPick({ title: '添加到今日训练', onPick: addToToday })
   ui().closeAll()
   nav('/gym-map?pick=1')
 }

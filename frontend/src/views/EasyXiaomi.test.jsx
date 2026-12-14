@@ -37,11 +37,15 @@ function topSheet() {
 const button = (host, text) => [...host.querySelectorAll('button')].find(el => el.textContent.trim() === text)
 const band = (date, over = {}) => ({ summary_date: date, source: 'mi_fitness_cloud', device: '小米手环 11', device_id: 'dev-2', updated_at: date + 'T08:00:00Z', sleep_minutes: 430, resting_hr_bpm: 54, steps: 8200, ...over })
 const scale = date => ({ measured_at: date + 'T07:30:00+08:00', source: 'mi_fitness_cloud', source_record_id: 'rec-1', device: '米家八电极体脂秤 S800', device_id: 'dev-1', time_precision: 'minute', updated_at: date + 'T07:31:00Z', weight_kg: 70.4, body_fat_pct: 18.2, skeletal_muscle_mass_kg: 31.2 })
-const device = id => (
-  <MemoryRouter initialEntries={['/xiaomi/device/' + encodeURIComponent(id)]}>
-    <Routes><Route path="/xiaomi/device/:id" element={<EasyXiaomiDevice />} /></Routes>
-  </MemoryRouter>
-)
+const device = id => {
+  // the page reads its route from the address (components/SpNav.jsx)
+  window.location.hash = '#/xiaomi/device/' + encodeURIComponent(id)
+  return (
+    <MemoryRouter initialEntries={['/xiaomi/device/' + encodeURIComponent(id)]}>
+      <Routes><Route path="/xiaomi/device/:id" element={<EasyXiaomiDevice />} /></Routes>
+    </MemoryRouter>
+  )
+}
 const install = () => {
   const S = { unit: 'kg', healthDays: {}, healthGoal: null, bodyweight: [], measurements: [], customMeasurements: [] }
   applyXiaomiPayload(S, { body: [scale(today)], daily: [band(today), band(yesterday)], last_sync_at: today + 'T08:05:00Z' }, { now: 1 })

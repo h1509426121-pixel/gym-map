@@ -71,6 +71,7 @@ beforeEach(() => {
   mocks.toasts.length = 0
   mocks.updates.length = 0
   mocks.from = null
+  window.location.hash = ''
   mocks.menuSheet.mockClear()
   mocks.confirmSheet.mockClear()
   mocks.importBackup.mockClear()
@@ -88,7 +89,7 @@ describe('备份与恢复', () => {
     expect(row('导入旧版数据')).toBeTruthy()
     expect(host.textContent).toContain('导入前会先问清楚是替换还是合并')
     await click(row('导入旧版数据'))
-    expect(mocks.navs.at(-1)).toEqual(['/migrate', { state: { from: '/backup' } }])
+    expect(mocks.navs.at(-1)).toEqual(['/migrate'])
   })
 
   it('小米健康读数文件在这里导入：只添加读数，并说出结果', async () => {
@@ -107,14 +108,12 @@ describe('备份与恢复', () => {
     expect(host.querySelector('[role="status"]').textContent).toBe('这不是 JSON 文件。')
   })
 
-  it('从设置首页进来返回键回到设置；默认回到数据与同步', async () => {
+  it('没有历史可退时，返回键回到上一级「数据与同步」', async () => {
+    window.location.hash = '#/backup'
     await mount()
     expect(host.querySelector('.sp-back').textContent).toContain('数据与同步')
-    mocks.from = '/settings'
-    await mount()
-    expect(host.querySelector('.sp-back').textContent).toContain('设置')
     await click(host.querySelector('.sp-back'))
-    expect(mocks.navs.at(-1)).toEqual(['/settings'])
+    expect(mocks.navs.at(-1)).toEqual(['/sync', { replace: true }])
   })
 
   it('导入备份：没有冲突时也要先确认，确认后才导入', async () => {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { confirmSheet, menuSheet } from '../sheets.jsx'
 import { KIND_LABEL, SOURCE_LABEL, describeXiaomiApply, restoreXiaomiDevice, unbindXiaomiDevice, when, xiaomiSummary } from '../lib/easy-xiaomi.js'
@@ -17,8 +17,6 @@ import { Section, Row, Button } from '../components/ui.jsx'
 
 export default function EasyXiaomi() {
   const nav = useNavigate()
-  const from = useLocation().state?.from
-  const backLabel = from === '/settings/privacy' ? '隐私与安全' : from === '/settings' ? '设置' : from === '/account' ? '账户' : null
   const S = useStore(s => s.S)
   const update = useStore(s => s.update)
   const sum = useMemo(() => xiaomiSummary(S), [S])
@@ -79,9 +77,6 @@ export default function EasyXiaomi() {
     <div className="narrow">
       <SpNav
         title="小米健康"
-        backLabel={backLabel || '数据'}
-        backTo={backLabel ? undefined : '/data'}
-        onBack={backLabel ? () => nav(-1) : undefined}
         actions={<Button variant="ghost" size="sm" onClick={openMore}>更多</Button>}
       />
 
@@ -110,7 +105,7 @@ export default function EasyXiaomi() {
       {/* 设备读不到时，手动记录照常可用：这一行永远在。 */}
       <Section>
         <Row icon="heart" iconTint="var(--red)" title="健康与营养" subtitle="手动记的饮水 · 睡眠 · 营养 · 步数，不依赖设备" accessory="chevron"
-          onClick={() => nav('/health', { state: { from: '/xiaomi' } })} />
+          onClick={() => nav('/health')} />
       </Section>
 
       {showSources && (

@@ -81,7 +81,6 @@ import { STEPS, profileStep, stepOverrides, applyStepToAll, fmtStepLabel } from 
 import { PAGES, ROOT_GROUPS, WATCH_PAGES, pageVisible, onRoot, searchSettings, pageTrail } from './settings-pages.js'
 import EasySettingsRoot from './EasySettingsRoot.jsx'
 import { platformNow } from '../lib/platform-now.js'
-import { pathBefore } from '../lib/nav.js'
 import WatchSettingsPage from './WatchSettings.jsx'
 import GarminSettingsPage from './GarminSettings.jsx'
 import WearSettingsPage from './WearSettings.jsx'
@@ -456,13 +455,6 @@ export default function Settings({ page = null, find = null, via = null, entryKe
 
   const open = id => {
     nav('/settings/' + id)
-  }
-  // Back the way you came when there is a way (the browser's back, Android's back, this button
-  // all do the same); a page opened from a link with nothing behind it goes up to its parent.
-  const back = () => {
-    const up = PAGES[page]?.parent ? '/settings/' + PAGES[page].parent : '/settings'
-    if ((window.history.state?.idx || 0) > 0) nav(-1)
-    else nav(up, { replace: true })
   }
 
   /* ---------------- the pages ---------------- */
@@ -1029,11 +1021,11 @@ export default function Settings({ page = null, find = null, via = null, entryKe
     privacy: () => <>
       {/* 这一页的文案都走 t()（中文原文即键）：标题与三行要能被搜索按翻译后的文字找到并高亮。 */}
       <Section title={t('账户安全')} footer={t('数字账号只用于登录。共用手机时，请在退出前确认记录已备份，再决定是否移除本机副本。')}>
-        <Row icon="key" iconTint="var(--blue)" title={t('登录与密码')} subtitle={t('登录后可修改密码、退出账户或移除本机副本')} accessory="chevron" onClick={() => nav('/account', { state: { from: '/settings/privacy' } })} />
+        <Row icon="key" iconTint="var(--blue)" title={t('登录与密码')} subtitle={t('登录后可修改密码、退出账户或移除本机副本')} accessory="chevron" onClick={() => nav('/account')} />
       </Section>
       {/* 备份不放在这一页：导出、导入、回收站与冲突统一在「数据与同步」里（产品指令 §14 / §16）。 */}
       <Section title={t('数据与授权')} footer={t('搭子代记只用于训练。请勿把密码或含身体数据的备份发给搭子。')}>
-        <Row icon="heart" iconTint="var(--red)" title={t('小米健康授权')} subtitle={t('查看设备来源和最近读取情况')} accessory="chevron" onClick={() => nav('/xiaomi', { state: { from: '/settings/privacy' } })} />
+        <Row icon="heart" iconTint="var(--red)" title={t('小米健康授权')} subtitle={t('查看设备来源和最近读取情况')} accessory="chevron" onClick={() => nav('/xiaomi')} />
       </Section>
     </>,
     data: () => <>
@@ -1182,18 +1174,17 @@ export default function Settings({ page = null, find = null, via = null, entryKe
     return <div className="narrow" ref={body}>
       {/* Named by what it says ("Settings", "Workout"), so a voice command for the visible
           word finds it; the chevron is hidden from assistive tech. */}
-      <SpNav title={t(PAGES[page].title)} backLabel={parent ? t(PAGES[parent].title) : t('Settings')} tour="sp-back"
-        backTo={((window.history.state?.idx || 0) > 0 ? pathBefore() : null) || (parent ? '/settings/' + parent : '/settings')} onBack={back} />
+      <SpNav title={t(PAGES[page].title)} backLabel={parent ? t(PAGES[parent].title) : t('Settings')} up={parent ? '/settings/' + parent : undefined} tour="sp-back" />
       {pages[page]()}
     </div>
   }
 
   /* ---------------- the root ---------------- */
   // Easy Pro 的设置首页是它自己的五组入口（views/EasySettingsRoot.jsx）；上游那套分组只在别的构建里用。
-  if (ctx.easy) return <EasySettingsRoot open={open} home={() => { if ((window.history.state?.idx || 0) > 0) nav(-1); else nav('/recovery', { replace: true }) }} />
+  if (ctx.easy) return <EasySettingsRoot open={open} />
   return <SettingsRoot ctx={ctx} preview={preview} open={open} user={user} sync={sync} entryKey={entryKey}
     home={() => { if ((window.history.state?.idx || 0) > 0) nav(-1); else nav('/recovery', { replace: true }) }} go={(hit) => {
-      if (hit.route) { nav(hit.route, { state: { from: '/settings' } }); return }
+      if (hit.route) { nav(hit.route); return }
       nav('/settings/' + hit.page, hit.isPage ? undefined : { state: hit.via ? { find: hit.title, via: hit.via } : { find: hit.title } })
     }} />
 }
@@ -1240,7 +1231,7 @@ function SettingsRoot({ ctx, preview, open, user, sync, home, go, entryKey }) {
       ))}
     </Section> : <div className="sp-empty">{t('No setting matches “{0}”.', q.trim())}</div>) : <>
       <Section>
-        <button className="lrow tap sp-acct" data-tour="settings-account" onClick={() => nav('/account', { state: { from: '/settings' } })}>
+        <button className="lrow tap sp-acct" data-tour="settings-account" onClick={() => nav('/account')}>
           <AvatarFace name={faceName} />
           <span className="lrow-m"><span className="lrow-t">{acct.title}</span><span className="lrow-s">{acct.sub}</span></span>
           {/* Badges pinned to the profile (lib/levels.js), from Stats → Week streak → Level. */}
@@ -1250,7 +1241,7 @@ function SettingsRoot({ ctx, preview, open, user, sync, home, go, entryKey }) {
       </Section>
       <Section>
         {shortcuts.map(h => <Row key={h.route} icon={h.icon} iconTint={h.tint} title={h.label} accessory="chevron"
-          onClick={() => nav(h.route, { state: { from: '/settings' } })} />)}
+          onClick={() => nav(h.route)} />)}
       </Section>
       {ROOT_GROUPS.map(g => ({ ...g, ids: g.ids.filter(id => onRoot(id, ctx)) })).filter(g => g.ids.length).map(g => (
         <Section key={g.ids[0]} title={g.title && t(g.title)}>

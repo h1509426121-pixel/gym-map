@@ -31,7 +31,7 @@ export default function EasyXiaomiDevice() {
 
   return (
     <div className="narrow">
-      <SpNav title={device?.name || '设备详情'} backLabel="小米健康" backTo="/xiaomi" summary={summary} />
+      <SpNav title={device?.name || '设备详情'} summary={summary} />
 
       {rows.length ? (
         <>

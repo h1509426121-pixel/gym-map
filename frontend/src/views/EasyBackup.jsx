@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import SpNav from '../components/SpNav.jsx'
 import { Section, Row } from '../components/ui.jsx'
 import { useStore } from '../store/useStore.js'
@@ -21,10 +21,6 @@ import { getEasyAccount } from '../lib/easy-account-singleton.js'
 
 export default function EasyBackup() {
   const nav = useNavigate()
-  // 从设置首页进来时返回键回到设置；从「数据与同步」进来回到那一页。
-  const from = useLocation().state?.from
-  const backLabel = from === '/settings' ? '设置' : '数据与同步'
-  const backTo = from === '/settings' ? '/settings' : '/sync'
   const S = useStore(s => s.S)
   const toast = useUI(s => s.toast)
   const fileRef = useRef(null)
@@ -81,7 +77,7 @@ export default function EasyBackup() {
 
   return (
     <div className="narrow">
-      <SpNav title="备份与恢复" backLabel={backLabel} backTo={backTo} />
+      <SpNav title="备份与恢复" />
 
       <Section title="导出">
         <Row icon="share" iconTint="var(--blue)" title="导出备份文件" accessory="chevron" onClick={exportJson} />
@@ -93,7 +89,7 @@ export default function EasyBackup() {
           onClick={() => fileRef.current?.click()} disabled={busy} />
         {/* 旧数据导入只在这里出现：把第三代的备份文件、或这台设备上旧版留下的记录迁进来。 */}
         <Row icon="download" iconTint="var(--indigo)" title="导入旧版数据" subtitle="第三代的备份文件，或这台设备上旧版留下的记录" accessory="chevron"
-          onClick={() => nav('/migrate', { state: { from: '/backup' } })} />
+          onClick={() => nav('/migrate')} />
         <Row icon="download" iconTint="var(--pink)" title="导入小米健康读数" subtitle="JSON 文件；只添加读数，不会绑定设备" accessory="chevron"
           onClick={() => healthRef.current?.click()} />
       </Section>

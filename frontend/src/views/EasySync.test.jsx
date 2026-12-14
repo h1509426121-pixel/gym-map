@@ -57,6 +57,7 @@ beforeEach(() => {
   mocks.account.importHistory.mockClear()
   mocks.navs.length = 0
   mocks.from = null
+  window.location.hash = ''
   localStorage.clear()
 })
 afterEach(() => { act(() => root.unmount()); host.remove() })
@@ -127,7 +128,7 @@ describe('数据与同步', () => {
     await mount()
     expect(host.querySelector('.sect-f').textContent).toContain('还没有登录账户')
     await click(button('去登录'))
-    expect(mocks.navs.at(-1)).toEqual(['/account', { state: { from: '/sync' } }])
+    expect(mocks.navs.at(-1)).toEqual(['/account'])
     mocks.st.signedIn = true
     mocks.st.account = { user_id: 'u1', display_name: '何' }
     mocks.st.sync = { status: 'synced', rev: 7 }
@@ -137,18 +138,14 @@ describe('数据与同步', () => {
     await mount()
     expect(row('回收站与冲突记录').textContent).toContain('没有待处理')
     await click(row('回收站与冲突记录'))
-    expect(mocks.navs.at(-1)).toEqual(['/recover', { state: { from: '/sync' } }])
+    expect(mocks.navs.at(-1)).toEqual(['/recover'])
   })
 
-  it('返回键回到来时的页面：从账户页的「同步详情」进来就回账户', async () => {
+  it('没有历史可退时，返回键回到上一级「设置」', async () => {
+    window.location.hash = '#/sync'
     await mount()
     expect(host.querySelector('.sp-back').textContent).toContain('设置')
     await click(host.querySelector('.sp-back'))
-    expect(mocks.navs.at(-1)).toEqual(['/settings'])
-    mocks.from = '/account'
-    await mount()
-    expect(host.querySelector('.sp-back').textContent).toContain('账户')
-    await click(host.querySelector('.sp-back'))
-    expect(mocks.navs.at(-1)).toEqual([-1])
+    expect(mocks.navs.at(-1)).toEqual(['/settings', { replace: true }])
   })
 })

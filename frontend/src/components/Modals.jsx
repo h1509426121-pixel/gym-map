@@ -3,6 +3,7 @@ import { useUI } from '../store/useUI.js'
 import { keyboardOpen } from '../lib/viewport-guard.js'
 import { dismissesOnRelease, scrolledAboveTop } from '../lib/sheet-dismiss.js'
 import { trapTab, canTakeFocusBack } from '../lib/focus-trap.js'
+import { noteSheet } from '../lib/nav.js'
 
 // Putting the page back after a sheet closes takes up to three goes (see the un-pin below): now,
 // next frame, and once the keyboard's dismiss animation is over. Anything else that wants to
@@ -202,6 +203,7 @@ export default function Modals() {
         // The page's router state (usr) rides along too, so going back onto a sheet keeps location.state.
         const { idx, usr } = history.state || {}
         history.pushState({ ...(usr !== undefined && { usr }), openGymSheet: true, ...(typeof idx === 'number' && { idx: idx + 1 }) }, '')
+        noteSheet()   // a page's back goes past this entry once the app has moved on from it (lib/nav.js)
         pushedEntries.current++
       }
     } else if (sheets.length < prev) {

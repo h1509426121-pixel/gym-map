@@ -320,7 +320,7 @@ export default function Measurements() {
   })
 
   return <div className="narrow">
-    <SpNav title={t('Body measurements')} backLabel="数据" backTo="/data" summary={t('Circumference & composition')}
+    <SpNav title={t('Body measurements')} summary={t('Circumference & composition')}
       actions={<Button variant="ghost" size="sm" onClick={openMore}>更多</Button>} />
 
     <div className="card">

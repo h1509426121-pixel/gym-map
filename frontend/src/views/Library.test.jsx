@@ -26,6 +26,7 @@ vi.mock('../lib/easy-defaults.js', () => ({ EASY_EXERCISE_MEDIA: true }))
 
 const mounted = []
 function render() {
+  window.location.hash = '#/library'   // the page reads its route from the address (components/SpNav.jsx)
   const host = document.createElement('div')
   document.body.appendChild(host)
   const root = createRoot(host)

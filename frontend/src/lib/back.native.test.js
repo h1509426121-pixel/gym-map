@@ -15,10 +15,13 @@ let back
 beforeEach(() => {
   vi.clearAllMocks()
   App.addListener.mockResolvedValue({ remove })
-  back = vi.spyOn(window.history, 'back').mockImplementation(() => {})
+  // lib/nav.js: the system back goes through history.go(-steps), past entries that would show the
+  // page already on screen.
+  back = vi.spyOn(window.history, 'go').mockImplementation(() => {})
 })
 afterEach(() => {
   back.mockRestore()
+  window.dispatchEvent(new PopStateEvent('popstate'))   // a back press that has landed
   history.replaceState(null, '', '/')
 })
 
@@ -45,7 +48,7 @@ describe('the native back listener', () => {
     const stop = await initBackButton()
     const handler = App.addListener.mock.calls[0][1]
     expect(handler({ canGoBack: true })).toBe('history')
-    expect(back).toHaveBeenCalledOnce()
+    expect(back).toHaveBeenCalledWith(-1)
     expect(ui.toast).not.toHaveBeenCalled()
     expect(App.exitApp).not.toHaveBeenCalled()
     await stop()

@@ -455,7 +455,7 @@ export default function RoutineEdit() {
       title: t('Add exercise'),
       planIds: (r.ex || []).map(e => e?.id).filter(Boolean),
       onMap: () => {
-        requestMapPick({ title: t('Add exercise'), backTo: '/plan/r/' + id, onPick: push })
+        requestMapPick({ title: t('Add exercise'), onPick: push })
         useUI.getState().closeAll()
         nav('/gym-map?pick=1')
       },
@@ -502,9 +502,9 @@ export default function RoutineEdit() {
   const swipe = workoutControls(S).swipeSets
 
   return <div className="narrow">
-    {/* 统一的二级页导航（components/SpNav.jsx）：左边返回周计划，中间就是这个计划的名字（直接在这里改），
+    {/* 统一的二级页导航（components/SpNav.jsx）：左边返回来时的那一页，中间就是这个计划的名字（直接在这里改），
         右边是常用与图标。 */}
-    <SpNav backLabel="周计划" backTo="/plan" tour="routine-back"
+    <SpNav tour="routine-back"
       title={<input className="input" data-tour="routine-name" aria-label={t('Routine name')} defaultValue={r.name}
         style={{ padding: '8px 10px', fontWeight: 600, textAlign: 'center' }}
         onChange={e => update(s => { s.routines.find(x => x.id === id).name = e.target.value.trim() || t('Routine') })} />}

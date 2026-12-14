@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { getEasyAccount } from '../lib/easy-account-singleton.js'
 import { historyStatus, useEasyAccountStatus } from '../lib/easy-account-status.js'
@@ -36,9 +36,6 @@ function describe(st, conflicts) {
 
 export default function EasySync() {
   const nav = useNavigate()
-  // 从账户页的「同步详情」进来时，返回键回到账户；其它情况回到设置。
-  const from = useLocation().state?.from
-  const fromAccount = from === '/account'
   const S = useStore(s => s.S)
   const st = useEasyAccountStatus()
   const account = getEasyAccount()
@@ -74,7 +71,7 @@ export default function EasySync() {
 
   return (
     <div className="narrow">
-      <SpNav title="数据与同步" backLabel={fromAccount ? '账户' : '设置'} backTo={fromAccount ? undefined : '/settings'} onBack={fromAccount ? () => nav(-1) : undefined} />
+      <SpNav title="数据与同步" />
 
       {msg && <p className={msg.tone === 'error' ? 'small err' : 'small dim'} role="status" style={{ marginBottom: 12 }}>{msg.text}</p>}
 
@@ -90,14 +87,14 @@ export default function EasySync() {
         </Button>
       )}
       {!st.signedIn && (
-        <Button variant="primary" onClick={() => nav('/account', { state: { from: '/sync' } })} style={{ marginBottom: 22 }}>去登录</Button>
+        <Button variant="primary" onClick={() => nav('/account')} style={{ marginBottom: 22 }}>去登录</Button>
       )}
 
       {/* 数据管理：备份与恢复、回收站与冲突各一个入口，不在别的页面重复。 */}
       <Section title="数据管理">
-        <Row icon="folder" iconTint="var(--blue)" title="备份与恢复" accessory="chevron" onClick={() => nav('/backup', { state: { from: '/sync' } })} />
+        <Row icon="folder" iconTint="var(--blue)" title="备份与恢复" accessory="chevron" onClick={() => nav('/backup')} />
         <Row icon="trash" iconTint="var(--orange)" title="回收站与冲突记录" value={total ? `${total} 条待处理` : '没有待处理'} accessory="chevron"
-          onClick={() => nav('/recover', { state: { from: '/sync' } })} />
+          onClick={() => nav('/recover')} />
       </Section>
 
       {/* 诊断：技术细节只在需要时展开。正常状态下这里什么都不用管。 */}

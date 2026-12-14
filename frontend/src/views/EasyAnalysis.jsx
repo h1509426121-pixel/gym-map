@@ -59,7 +59,7 @@ export default function EasyAnalysis() {
 
   return (
     <div className="narrow">
-      <SpNav title="训练统计" backLabel="数据" backTo="/data" />
+      <SpNav title="训练统计" />
 
       <EasyWeeklyReport S={S} today={today} unit={unit} />
 

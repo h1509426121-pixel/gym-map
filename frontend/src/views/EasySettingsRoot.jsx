@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom'
+import { useBack } from '../components/SpNav.jsx'
 import { useStore } from '../store/useStore.js'
 import { Section, Row } from '../components/ui.jsx'
 import Icon from '../components/Icon.jsx'
@@ -17,21 +18,23 @@ import { xiaomiSummary } from '../lib/easy-xiaomi.js'
 // 导出、导入与旧数据导入在「备份与恢复」，详细训练参数在「训练设置」，版本、许可证、源码与声明在「关于与更新」。
 // 登录状态只在账户页里写一次；这里不重复。
 
-export default function EasySettingsRoot({ open, home }) {
+export default function EasySettingsRoot({ open }) {
   const nav = useNavigate()
+  // 返回键回到来时的页面；直接打开时回到恢复。
+  const back = useBack()
   const S = useStore(s => s.S)
   const st = useEasyAccountStatus()
   const acc = st.account || null
   const faceName = acc ? (String(acc.display_name || '').trim() || '?') : null
   const venue = mapsOf(S)[0]?.map?.name || null
   const connected = xiaomiSummary(S).devices.length > 0
-  const to = route => nav(route, { state: { from: '/settings' } })
+  const to = route => nav(route)
 
   return (
     <div className="narrow">
       {/* 设置首页的返回键回到来时的页面；直接打开时回到恢复（与第二套的根页面同一形式）。 */}
       <div className="sp-nav">
-        <button type="button" className="sp-back" data-back="/recovery" onClick={home} aria-label="返回"><Icon name="chevronLeft" /><span>返回</span></button>
+        <button type="button" className="sp-back" data-back={back.to || undefined} onClick={back.go} aria-label="返回"><Icon name="chevronLeft" /><span>返回</span></button>
       </div>
       <h1 className="sp-root-title">设置</h1>
 

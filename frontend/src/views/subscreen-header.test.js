@@ -36,7 +36,7 @@ describe('the shared second-level nav', () => {
   for (const name of PAGES) {
     it(`${name}: uses components/SpNav.jsx`, () => {
       const src = readFileSync(fileURLToPath(new URL(`./${name}.jsx`, import.meta.url)), 'utf8')
-      expect(src).toContain("import SpNav from '../components/SpNav.jsx'")
+      expect(src).toMatch(/import SpNav(, \{[^}]*\})? from '\.\.\/components\/SpNav\.jsx'/)
       expect(src).toContain('<SpNav')
     })
   }

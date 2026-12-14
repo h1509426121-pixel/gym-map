@@ -32,13 +32,17 @@ const appear = async find => {
   return get()
 }
 const row = text => [...document.querySelectorAll('#app button, #app [role="button"]')].find(b => b.textContent.trim().startsWith(text))
+// The page is drawn from a deferred copy of the route, so it is there a render after the address is.
+const page = path => document.querySelector(`#app > .page[data-path="${path}"]`)
+const settle = () => act(async () => { await new Promise(r => setTimeout(r, 40)) })
 
 beforeEach(async () => {
   originalS = useStore.getState().S
   // 一条训练记录：数据首页有了记录才会显示「训练历史」这一行（没有记录时只留一个空状态）。
   useStore.setState({ S: { ...JSON.parse(JSON.stringify(DEF)), workouts: [{ id: 'w1', d: '2026-12-12', name: '推胸', start: 1, end: 2, entries: [{ id: '0027', sets: [{ w: 60, r: 8, done: true }] }] }] } })
   localStorage.setItem('gym_guest', '1')
-  window.location.hash = '#/data'
+  // A fresh first entry for the router (a raw hash change leaves its index unknown).
+  history.replaceState(null, '', '#/data')
   host = document.createElement('div'); document.body.appendChild(host); root = createRoot(host)
   scrolls = []
   window.scrollTo = vi.fn((x, y) => { scrolls.push([x, y]); Object.defineProperty(window, 'scrollY', { configurable: true, value: y }) })
@@ -81,5 +85,53 @@ describe("a page's own back button", () => {
     await tap(document.querySelector('#app [data-back]'))    // back the way it came
     expect(window.location.hash).toBe('#/settings/workout')
     expect(scrolls.at(-1)).toEqual([0, 0])
+  })
+
+  // The feature pages used to fade in and out, and their back button went to a fixed parent.
+  it('slides a feature page in from the right and back to the page it was opened from', async () => {
+    await tap(document.querySelector('#app [aria-label="设置"]'))
+    expect(window.location.hash).toBe('#/settings')
+    expect((await appear(() => page('/settings'))).className).toBe('page vpush')
+    await tap(await appear(() => row('回收站与冲突记录')))
+    expect(window.location.hash).toBe('#/recover')
+    expect((await appear(() => page('/recover'))).className).toBe('page vpush')
+    await tap(await appear('#app [data-back]'))
+    expect(window.location.hash).toBe('#/settings')
+    expect((await appear(() => page('/settings'))).className).toBe('page vpop')
+  })
+
+  it('fades between two second-level pages, and back', async () => {
+    await tap(row('身体数据'))
+    await tap(await appear(() => row('查看近期设备记录')))
+    expect(window.location.hash).toBe('#/xiaomi')
+    expect((await appear(() => page('/xiaomi'))).className).toBe('page vfade')   // a sibling of 身体数据
+    await tap(await appear(() => row('健康与营养')))
+    expect(window.location.hash).toBe('#/health')
+    expect((await appear(() => page('/health'))).className).toBe('page vfade')
+    await tap(await appear('#app [data-back]'))
+    expect(window.location.hash).toBe('#/xiaomi')
+    expect((await appear(() => page('/xiaomi'))).className).toBe('page vfade')
+  })
+
+  it('takes a page back to whichever page opened it, not to a fixed parent', async () => {
+    await tap(row('身体数据'))
+    expect(window.location.hash).toBe('#/data/body')
+    await tap(await appear(() => row('查看近期设备记录')))
+    expect(window.location.hash).toBe('#/xiaomi')
+    expect((await appear('#app [data-back]')).getAttribute('data-back')).toBe('/data/body')
+    await tap(await appear('#app [data-back]'))
+    expect(window.location.hash).toBe('#/data/body')
+    await tap(await appear('#app [data-back]'))
+    expect(window.location.hash).toBe('#/data')
+  })
+
+  it('a double tap on a row leaves one page to come back to', async () => {
+    const el = row('训练历史')
+    await act(async () => { el.click(); el.click() })
+    await frame()
+    expect(window.location.hash).toBe('#/history')
+    await tap(await appear('#app [data-back]'))
+    await settle()
+    expect(window.location.hash).toBe('#/data')          // not the same page again
   })
 })

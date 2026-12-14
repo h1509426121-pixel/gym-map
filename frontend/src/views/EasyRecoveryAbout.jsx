@@ -8,7 +8,7 @@ import SpNav from '../components/SpNav.jsx'
 export default function EasyRecoveryAbout() {
   return (
     <div className="narrow">
-      <SpNav title="关于恢复估算" backLabel="恢复" backTo="/recovery" />
+      <SpNav title="关于恢复估算" />
 
       <section className="card" aria-label="怎么算的">
         <h2>怎么算的</h2>

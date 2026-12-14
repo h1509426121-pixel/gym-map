@@ -10,6 +10,7 @@
 // back can then ONLY leave the app through App.exitApp(), which is why the last step is
 // an explicit press-again-to-exit rather than a silent no-op.
 import { MOBILE } from './mobile.js'
+import { backSteps, beginBack } from './nav.js'
 import { useUI } from '../store/useUI.js'
 import { t } from './i18n.js'
 import { tourBack } from './tour.js'
@@ -76,7 +77,9 @@ export async function initBackButton() {
       }),
       closeSheet: id => useUI.getState().closeSheet(id),
       toast: msg => useUI.getState().toast(msg),
-      goBack: () => window.history.back(),
+      // The page's own back button (components/SpNav.jsx) goes past entries that would show the
+      // page already on screen (lib/nav.js backSteps); the system back does the same.
+      goBack: () => { const steps = backSteps() || 1; if (beginBack()) window.history.go(-steps) },
       exit: () => App.exitApp(),
     })
     // The app tour takes a back press first: it closes (lib/tour.js).
