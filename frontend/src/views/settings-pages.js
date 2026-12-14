@@ -253,7 +253,6 @@ export const SEARCH = [
   { page: 'look', title: 'Body diagram', icon: 'figureStrength', tint: 'var(--teal)', kw: 'muscle map body male female', opts: ['Male', 'Female'] },
   { page: 'look', title: 'Exercise drawings', icon: 'figureStrength', tint: 'var(--teal)', kw: 'figure male female woman man picture', opts: ['Male', 'Female'], when: () => EASY_EXERCISE_MEDIA },
   { page: 'look', title: 'Set up an NFC sticker', icon: 'nfc', tint: 'var(--blue)', mod: 'checkin', kw: 'nfc sticker tag tap check in start workout locker machine', when: c => !!c.nfc },
-  { page: 'look', title: 'Customize', icon: 'layout', tint: 'var(--blue)', kw: 'customize customise arrange reorder order hide collapse fold cards tiles stats layout personalize move' },
   { page: 'look', title: 'Body weight in my year', icon: 'scale', tint: 'var(--acc)', mod: 'motivation', kw: 'your year wrapped body weight weigh-in leave out undo recap' },
   { page: 'look', title: 'Week and month recap', icon: 'chart', tint: 'var(--purple)', mod: 'motivation', kw: 'recap summary weekly monthly report your week your month card home share' },
   { page: 'look', title: 'Monthly challenges', icon: 'target', tint: 'var(--orange)', mod: 'motivation', kw: 'challenge challenges monthly month goal goals badge badges trophy motivation' },

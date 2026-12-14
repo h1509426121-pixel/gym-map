@@ -1,4 +1,4 @@
-// Easy Pro 数据页的读取层：把 store 里的训练记录变成「概览 / 最近训练 / 近期进步」。
+// Easy Pro 数据页的读取层：把 store 里的训练记录变成「最近训练 / 近期进步」。
 //
 // 纯函数：不碰 DOM、不改状态、不依赖语言包，测试直接喂状态。动作名称由调用方按语言包解析
 // （exerciseNameFor），这里只给出动作 id，保证同一份数据在任何语言下读法一致。
@@ -20,32 +20,6 @@ export function weekStartISO(S, today = todayISO()) {
   const d = atNoon(today)
   d.setDate(d.getDate() - weekDayOffset(d.getDay(), weekStartOf(S)))
   return isoOf(d)
-}
-
-const daysAgo = (today, n) => {
-  const d = atNoon(today)
-  d.setDate(d.getDate() - n)
-  return isoOf(d)
-}
-
-/**
- * 概览：累计次数、本周次数、近 30 天次数与训练容量、最近一次训练。
- * 容量只算完成的正式组（workoutVolume 自己排除热身与未完成的组）。
- */
-export function trainingOverview(S, today = todayISO()) {
-  const all = workoutsNewestFirst(S)
-  const inRange = from => all.filter(w => w.d >= from && w.d <= today)
-  const week = inRange(weekStartISO(S, today))
-  const month = inRange(daysAgo(today, 29))
-  const last = all[0] || null
-  return {
-    total: all.length,
-    weekSessions: week.length,
-    monthSessions: month.length,
-    monthVolume: Math.round(month.reduce((n, w) => n + workoutVolume(w), 0)),
-    lastDate: last?.d ?? null,
-    lastName: last?.name ?? null,
-  }
 }
 
 /** 最近 n 次训练，供历史列表直接渲染。 */

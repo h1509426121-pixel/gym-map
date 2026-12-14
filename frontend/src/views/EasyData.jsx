@@ -12,22 +12,25 @@ import { bodySummary, bodyMetricText } from '../lib/easy-body-summary.js'
 import { findLegacyTraining, legacyHasRecords } from '../lib/easy-legacy-device.js'
 import { useEasyAccountStatus } from '../lib/easy-account-status.js'
 import { useEasyLegacySets } from '../lib/use-easy-legacy-sets.js'
-import { measurementLogSheet } from './Measurements.jsx'
 import EasySettingsLink from '../components/EasySettingsLink.jsx'
 import { Section, Row, Button } from '../components/ui.jsx'
 import { AvatarFace } from '../components/Avatar.jsx'
-import Icon from '../components/Icon.jsx'
 
 // 数据 — Easy Pro 三个一级入口之一。
 //
-// 首屏按旧版的训练优先结构回答四件事：本周与累计练了多少、最近有什么进步、身体数据是什么、
-// 去哪里看完整历史。所以顺序是：本周训练 / 累计训练 → 近期进步 · 近 30 天 → 身体数据 →
-// 训练历史 / 训练统计 / 营养与健康记录。睡眠、心率、体重趋势与设备记录在「身体数据」详情里
-// （/data/body），不在首页占训练概览的位置。
+// 首屏只回答三件事：本周与累计练了多少、最近有什么进步、身体数据是什么；去哪里看完整内容
+// 放在最后。所以顺序是：训练概览（本周训练 / 累计训练）→ 近期进步 · 近 30 天 → 身体数据（一行摘要
+// 加入口）→ 训练历史 / 训练统计 / 健康与营养。体重、体脂率、骨骼肌量的趋势与睡眠、心率、设备记录
+// 都在「身体数据」详情里（/data/body），首页不再画图，也不再放第二个记录入口。
+//
+// 同一个指标只在这里出现一次：训练概览与近期进步只在数据首页；单动作重量趋势与每周肌群训练量在
+// 详细统计（/stats），个人最佳与训练周报在训练统计（/data/analysis）。
 //
 // 统计口径见 lib/easy-data-stats.js：读这个账户有权限查看的原始旧训练组，再合并新版记录，
 // 已经迁进新版的旧组按原始训练组 id（新版 sid）去重；训练天数按日期去重，其它运动的日子也算。
 // 第一次读账户历史时显示读取状态，不把「还没读到」写成 0 天 / 0 组。
+//
+// 什么都没有时只有一张空状态和一个入口（去训练），不摆 0 天 / 0 组与「未记录」的空白卡片。
 
 export default function EasyData() {
   const nav = useNavigate()
@@ -71,6 +74,12 @@ export default function EasyData() {
   }, [account, owner, legacy.rows])
   const deviceLegacySets = deviceLegacy || 0
 
+  // 身体数据只留一行摘要：有哪些读数写哪些，一个都没有就写一句话；趋势在详情里。
+  const readings = body.filter(metric => metric.value != null)
+  const bodyLine = readings.length ? readings.map(metric => `${metric.label} ${bodyMetricText(metric)}`).join(' · ') : '还没有记录'
+  // 账户历史还在读时不算「没有数据」：不能把「还没读到」当成什么都没有。
+  const empty = !pending && !totals.all.days && !totals.all.sets && !progress.length && !readings.length
+
   const stat = (label, part) => (
     <div className="ep-tile">
       <span className="ep-metric-label">{label}</span>
@@ -96,10 +105,6 @@ export default function EasyData() {
         </div>
       </header>
 
-      <section className="ep-data-overview" aria-label="训练概览">
-        {stat('本周训练', totals.week)}
-        {stat('累计训练', totals.all)}
-      </section>
       {legacy.error && !legacy.rows && (
         <p className="small dim" role="status" style={{ margin: '-4px 4px 12px' }}>
           账户里的旧记录没有读到。
@@ -113,35 +118,38 @@ export default function EasyData() {
         </p>
       )}
 
-      <Section title="近期进步 · 近 30 天" footer={pending ? '正在读取账户历史…' : progress.length ? null : '近 30 天还没有可比较的进步记录。'}>
-        {progress.map(row => (
-          <Row key={row.key} title={row.name || exerciseNameFor(exOr(row.movementId))}
-            value={<strong className="ep-data-progress-delta">{row.text}</strong>} />
-        ))}
-      </Section>
+      {empty ? (
+        <section className="card" aria-label="还没有数据">
+          <p className="card-lead">还没有数据</p>
+          <p className="small dim">练完一次训练，或者记一次身体数据，这里就会出现本周与累计训练、近期进步和身体数据。</p>
+          <div className="row" style={{ marginTop: 10 }}>
+            <Button variant="tinted" onClick={() => nav('/training')}>去训练</Button>
+          </div>
+        </section>
+      ) : (
+        <>
+          <section className="ep-data-overview" aria-label="训练概览">
+            {stat('本周训练', totals.week)}
+            {stat('累计训练', totals.all)}
+          </section>
 
-      <section className="card" aria-label="身体数据">
-        <div className="row between" style={{ marginBottom: 10 }}>
-          <button type="button" className="ep-data-heading" onClick={() => nav('/data/body')}>
-            <span>身体数据</span>
-            <Icon name="chevronRight" />
-          </button>
-          <Button variant="ghost" size="sm" icon="plus" onClick={() => measurementLogSheet()}>记录</Button>
-        </div>
-        <div className="ep-data-metrics">
-          {body.map(metric => (
-            <div className="ep-data-metric" key={metric.key}>
-              <span className="ep-metric-label">{metric.label}</span>
-              <strong className={metric.value == null ? 'ep-data-metric-empty' : undefined}>{bodyMetricText(metric)}</strong>
-            </div>
-          ))}
-        </div>
-      </section>
+          <Section title="近期进步 · 近 30 天" footer={pending ? '正在读取账户历史…' : progress.length ? null : '近 30 天还没有可比较的进步记录。'}>
+            {progress.map(row => (
+              <Row key={row.key} title={row.name || exerciseNameFor(exOr(row.movementId))}
+                value={<strong className="ep-data-progress-delta">{row.text}</strong>} />
+            ))}
+          </Section>
+
+          <Section>
+            <Row icon="scale" iconTint="var(--teal)" title="身体数据" subtitle={bodyLine} accessory="chevron" onClick={() => nav('/data/body')} />
+          </Section>
+        </>
+      )}
 
       <Section>
         <Row icon="calendar" iconTint="var(--orange)" title="训练历史" subtitle="按日期查看训练日历和每组记录" accessory="chevron" onClick={() => nav('/history')} />
-        <Row icon="chartLine" iconTint="var(--blue)" title="训练统计" subtitle="训练量、进步与周报" accessory="chevron" onClick={() => nav('/data/analysis')} />
-        <Row icon="heart" iconTint="var(--red)" title="营养与健康记录" subtitle="饮食、饮水、睡眠与每日营养" accessory="chevron" onClick={() => nav('/health')} />
+        <Row icon="chartLine" iconTint="var(--blue)" title="训练统计" subtitle="个人最佳、训练周报与详细图表" accessory="chevron" onClick={() => nav('/data/analysis')} />
+        <Row icon="heart" iconTint="var(--red)" title="健康与营养" subtitle="饮食、饮水、睡眠与每日营养" accessory="chevron" onClick={() => nav('/health')} />
       </Section>
     </div>
   )

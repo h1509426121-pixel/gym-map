@@ -82,7 +82,7 @@ import EasyAnalysis from './views/EasyAnalysis.jsx'
 import EasyGymMap from './views/EasyGymMap.jsx'
 import { isStationPath } from './lib/easy-nav.js'
 
-// Screens most sessions never open (the admin dashboard, photos, the balance check) are
+// Screens most sessions never open (the admin dashboard, photos) are
 // their own chunks rather than part of the code every start parses. The service worker keeps every
 // chunk after the first start, so by the time one is opened it is already there.
 //
@@ -101,9 +101,7 @@ function lazyView(load) {
 }
 // Easy Pro's own second-level pages that open on demand (the ones a session is likely to open are
 // kept by the service worker after the first start; see lazyView).
-const StructuralBalance = lazyView(() => import('./views/StructuralBalance.jsx'))
 const Measurements = lazyView(() => import('./views/Measurements.jsx'))
-const Tools = lazyView(() => import('./views/Tools.jsx'))
 const Journal = lazyView(() => import('./views/Journal.jsx'))
 const ProgressPhotos = lazyView(() => import('./views/ProgressPhotos.jsx'))
 // The tabs and screens past Home (Stats, History, the Library, Settings, ...) as well: a start
@@ -500,8 +498,6 @@ function Shell() {
       <Route path="/history" element={<EasyHistory />} />
       <Route path="/library" element={<Library />} />
       <Route path="/muscles" element={<Muscles />} />
-      <Route path="/structural-balance" element={<StructuralBalance />} />
-      <Route path="/tools" element={<Tools />} />
       <Route path="/journal" element={<Journal />} />
       {isOn(S, 'body') && <Route path="/progress-photos" element={<ProgressPhotos />} />}
       {isOn(S, 'body') && <Route path="/measurements" element={<Measurements />} />}

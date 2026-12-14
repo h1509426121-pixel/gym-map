@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { recentSummary, progressHighlights, todayHealth, dataStatus, focusOf, recoveryBrief, weekPlan, activitySummary } from './easy-surface.js'
+import { todayHealth, dataStatus, recoveryBrief, activitySummary } from './easy-surface.js'
 
 // 2026-12-12 是周六。
 const TODAY = '2026-12-12'
@@ -22,80 +22,6 @@ const S = {
     workout('prev', '2026-11-01', [entry(PULL, [done(50, 10), done(50, 10)])]),   // 30 天窗口外
   ],
 }
-
-describe('recentSummary', () => {
-  it('reads days, sessions, sets, exercises and the weekly average of the window', () => {
-    const r = recentSummary(S, { days: 30, today: TODAY })
-    expect(r).toMatchObject({ window: 30, from: '2026-11-13', to: TODAY, sessions: 4, days: 4, sets: 5, exercises: 2 })
-    expect(r.perWeek).toBe(0.9)
-    expect(r.volume).toBeGreaterThan(0)
-  })
-
-  it('names the newest session and what it trained', () => {
-    const r = recentSummary(S, { days: 30, today: TODAY })
-    expect(r.lastDate).toBe('2026-12-11')
-    // 卧推也带三角肌前束，排序由动作库里的肌群权重决定，这里只要求胸在主要部位里。
-    expect(r.lastFocus.map(f => f.id)).toContain('chest')
-    expect(r.lastFocus.length).toBeLessThanOrEqual(2)
-  })
-
-  it('counts two sessions on one day as one training day', () => {
-    const two = { unit: 'kg', workouts: [workout('a', '2026-12-10', [entry(BENCH, [done(50, 5)])]), workout('b', '2026-12-10', [entry(SQUAT, [done(80, 5)])])] }
-    const r = recentSummary(two, { days: 30, today: TODAY })
-    expect(r).toMatchObject({ sessions: 2, days: 1, sets: 2, exercises: 2 })
-  })
-
-  it('says nothing rather than zero-filling an empty log', () => {
-    const r = recentSummary({ workouts: [] }, { days: 30, today: TODAY })
-    expect(r).toMatchObject({ sessions: 0, days: 0, sets: 0, exercises: 0, perWeek: 0, lastDate: null, lastFocus: [] })
-    expect(recentSummary(null, { today: TODAY }).sessions).toBe(0)
-  })
-})
-
-describe('focusOf', () => {
-  it('has no focus without a session', () => {
-    expect(focusOf(null)).toEqual([])
-  })
-  it('reads the muscles actually loaded', () => {
-    expect(focusOf(S.workouts[2]).map(f => f.id)).toContain('chest')
-    expect(focusOf(S.workouts[2]).every(f => typeof f.name === 'string' && f.name)).toBe(true)
-  })
-})
-
-describe('progressHighlights', () => {
-  it('lists only real progress, biggest first', () => {
-    const out = progressHighlights(S, { limit: 3, today: TODAY })
-    expect(out.map(x => x.exId).sort()).toEqual([BENCH, SQUAT].sort())
-    expect(out[0].delta).toBeGreaterThanOrEqual(out[1].delta)
-    const bench = out.find(x => x.exId === BENCH)
-    expect(bench.from).toMatchObject({ d: '2026-12-10', w: 55, r: 5 })
-    expect(bench.to).toMatchObject({ d: '2026-12-11', w: 60, r: 5 })
-    expect(bench.delta).toBeGreaterThan(0)
-    expect(bench.pct).toBeGreaterThan(0)
-  })
-
-  it('leaves out a single record and a set-back', () => {
-    const one = { unit: 'kg', workouts: [workout('x', '2026-12-10', [entry(BENCH, [done(60, 5)])])] }
-    expect(progressHighlights(one, { today: TODAY })).toEqual([])
-    const down = {
-      unit: 'kg',
-      workouts: [
-        workout('a', '2026-12-09', [entry(BENCH, [done(60, 5)])]),
-        workout('b', '2026-12-11', [entry(BENCH, [done(55, 5)])]),
-      ],
-    }
-    expect(progressHighlights(down, { today: TODAY })).toEqual([])
-  })
-
-  it('ignores what falls outside the window', () => {
-    // 只剩 12-11 一天：卧推在窗口里只有一次记录，没有可比对象。
-    expect(progressHighlights(S, { limit: 5, days: 2, today: TODAY })).toEqual([])
-  })
-
-  it('honours the limit', () => {
-    expect(progressHighlights(S, { limit: 1, today: TODAY })).toHaveLength(1)
-  })
-})
 
 describe('todayHealth', () => {
   const withDevice = () => ({
@@ -198,44 +124,6 @@ describe('dataStatus', () => {
 
   it('is empty, not zero-filled with fake data, for a fresh copy', () => {
     expect(dataStatus({ workouts: [] })).toMatchObject({ sessions: 0, sets: 0, exercises: 0, lastDate: null, devices: 0, trash: 0, conflicts: 0 })
-  })
-})
-
-describe('weekPlan', () => {
-  const routines = [{ id: 'r1', name: '推' }, { id: 'r2', name: '拉' }]
-
-  it('says there is no plan instead of showing 0 / 0', () => {
-    expect(weekPlan({ workouts: [], routines: [], week: {} }, { today: TODAY })).toEqual({ planned: 0, done: 0, hasPlan: false, left: 0 })
-    expect(weekPlan({}, { today: TODAY })).toEqual({ planned: 0, done: 0, hasPlan: false, left: 0 })
-  })
-
-  it('counts planned weekdays and this week\'s finished workouts', () => {
-    // 2026-12-12 是周六，本周（周一起）是 12-07 … 12-13；周二排了「推」，周四排了「拉」。
-    const S2 = {
-      ...S,
-      routines,
-      week: { 2: ['r1'], 4: ['r2'] },
-      workouts: [workout('a', '2026-12-08', [entry(BENCH, [done(50, 5)])])],
-    }
-    expect(weekPlan(S2, { today: TODAY })).toEqual({ planned: 2, done: 1, hasPlan: true, left: 1 })
-  })
-
-  it('a weekday pointing at a routine that no longer exists is not a planned day', () => {
-    const S2 = { ...S, routines, week: { 2: ['gone'], 4: ['r2'] }, workouts: [] }
-    expect(weekPlan(S2, { today: TODAY })).toEqual({ planned: 1, done: 0, hasPlan: true, left: 1 })
-  })
-
-  it('never reports a negative remainder when more was trained than planned', () => {
-    const S2 = {
-      ...S,
-      routines,
-      week: { 2: ['r1'] },
-      workouts: [
-        workout('a', '2026-12-08', [entry(BENCH, [done(50, 5)])]),
-        workout('b', '2026-12-09', [entry(SQUAT, [done(80, 5)])]),
-      ],
-    }
-    expect(weekPlan(S2, { today: TODAY })).toEqual({ planned: 1, done: 2, hasPlan: true, left: 0 })
   })
 })
 

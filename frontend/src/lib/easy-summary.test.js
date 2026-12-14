@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { recentLifts, recentWorkouts, trainingOverview, workoutsNewestFirst, weekStartISO } from './easy-summary.js'
+import { recentLifts, recentWorkouts, workoutsNewestFirst, weekStartISO } from './easy-summary.js'
 
 // 2026-12-12 is a Saturday; with the default Monday start the week begins on 2026-12-07.
 const TODAY = '2026-12-12'
@@ -49,32 +49,6 @@ describe('weekStartISO', () => {
   it('follows the profile week start', () => {
     expect(weekStartISO({ weekStart: undefined }, TODAY)).toBe('2026-12-07')
     expect(weekStartISO({ weekStart: 0 }, TODAY)).toBe('2026-12-06')
-  })
-})
-
-describe('trainingOverview', () => {
-  const o = trainingOverview(S, TODAY)
-
-  it('counts the week, the last 30 days and everything', () => {
-    expect(o.total).toBe(5)
-    expect(o.weekSessions).toBe(3)
-    expect(o.monthSessions).toBe(4)
-  })
-
-  it('sums the volume of completed work sets only', () => {
-    // today 480 + 450, today-early 275, week 300, month 400; warm-ups and undone sets excluded.
-    expect(o.monthVolume).toBe(1905)
-  })
-
-  it('names the newest workout', () => {
-    expect(o.lastDate).toBe(TODAY)
-    expect(o.lastName).toBe('今日训练')
-  })
-
-  it('is empty, not zero-filled with dates, for a profile without workouts', () => {
-    expect(trainingOverview({ workouts: [] }, TODAY)).toEqual({
-      total: 0, weekSessions: 0, monthSessions: 0, monthVolume: 0, lastDate: null, lastName: null,
-    })
   })
 })
 

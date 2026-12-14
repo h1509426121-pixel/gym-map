@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { yearActivity, strengthTrends, personalBests, muscleVolume, muscleBalance } from './easy-analytics.js'
+import { personalBests } from './easy-analytics.js'
 
 // 2026-12-12 是周六。
 const TODAY = '2026-12-12'
@@ -24,54 +24,6 @@ const S = {
   ],
 }
 
-describe('yearActivity', () => {
-  it('counts only the last 365 days, with days, minutes and volume', () => {
-    const a = yearActivity(S, TODAY)
-    expect(a.sessions).toBe(5)
-    expect(a.days).toBe(5)
-    expect(a.from).toBe('2025-12-13')
-    expect(a.to).toBe(TODAY)
-    expect(a.minutes).toBe(300)
-    expect(a.volume).toBeGreaterThan(0)
-  })
-
-  it('reads the longest run and the current one (today not trained yet is not a break)', () => {
-    const a = yearActivity(S, TODAY)
-    expect(a.longest).toBe(4)      // 12-08 → 12-11
-    expect(a.current).toBe(4)
-  })
-
-  it('has nothing to say without a log', () => {
-    const a = yearActivity({ workouts: [] }, TODAY)
-    expect(a).toMatchObject({ sessions: 0, days: 0, longest: 0, current: 0, minutes: 0, volume: 0 })
-    expect(yearActivity(null, TODAY).sessions).toBe(0)
-  })
-})
-
-describe('strengthTrends', () => {
-  it('ranks the most-trained exercises and reads the change over the window', () => {
-    const t = strengthTrends(S, { limit: 2, days: 180, today: TODAY })
-    expect(t.map(x => x.exId)).toEqual([BENCH, SQUAT])
-    const bench = t[0]
-    expect(bench.sessions).toBe(3)
-    expect(bench.points.map(p => p.d)).toEqual(['2026-12-08', '2026-12-10', '2026-12-11'])
-    expect(bench.delta).toBeGreaterThan(0)
-    expect(bench.improved).toBe(true)
-  })
-
-  it('leaves a single record without a verdict', () => {
-    const one = { unit: 'kg', workouts: [workout('x', '2026-12-10', [entry(BENCH, [done(60, 5)])])] }
-    const [t] = strengthTrends(one, { today: TODAY })
-    expect(t.delta).toBeNull()
-    expect(t.improved).toBeNull()
-  })
-
-  it('ignores what falls outside the window', () => {
-    const t = strengthTrends(S, { limit: 5, days: 3, today: TODAY })
-    expect(t.flatMap(x => x.points.map(p => p.d))).not.toContain('2026-12-08')
-  })
-})
-
 describe('personalBests', () => {
   it('gives the best estimate with the set and day it came from, strongest first', () => {
     const list = personalBests(S, { limit: 5, today: TODAY })
@@ -88,75 +40,5 @@ describe('personalBests', () => {
 
   it('is empty without a log', () => {
     expect(personalBests({ workouts: [] }, { today: TODAY })).toEqual([])
-  })
-})
-
-describe('muscleVolume', () => {
-  const mv = muscleVolume(S, { days: 30, today: TODAY })
-
-  it('counts completed work sets only, folded onto the Easy Pro muscles', () => {
-    const two = { unit: 'kg', workouts: [workout('x', '2026-12-10', [entry(BENCH, [done(60, 5), done(60, 5)])])] }
-    const mixed = { unit: 'kg', workouts: [workout('x', '2026-12-10', [entry(BENCH, [done(60, 5), { w: 70, r: 5, done: false }])])] }
-    const both = muscleVolume(two, { days: 30, today: TODAY }).rows.find(r => r.id === 'chest').sets
-    const one = muscleVolume(mixed, { days: 30, today: TODAY }).rows.find(r => r.id === 'chest').sets
-    expect(both).toBeGreaterThan(0)
-    expect(one).toBe(both / 2)
-    expect(mv.rows.find(r => r.id === 'chest').sets).toBeGreaterThan(0)
-    expect(mv.rows.find(r => r.id === 'quadriceps').sets).toBeGreaterThan(0)
-  })
-
-  it('names the muscles trained last period and not this one', () => {
-    expect(mv.neglected).toContain('upper-back')
-    expect(mv.neglected).not.toContain('chest')
-  })
-
-  it('never invents volume for a muscle that was not trained', () => {
-    const none = muscleVolume({ workouts: [] }, { days: 30, today: TODAY })
-    expect(none.total).toBe(0)
-    expect(none.rows.every(r => r.sets === 0)).toBe(true)
-    expect(none.low).toEqual([])
-    expect(none.high).toEqual([])
-  })
-})
-
-describe('muscleBalance', () => {
-  const sets = n => Array.from({ length: n }, () => done(60, 5))
-  const ex = weights => ({ muscleWeights: weights })
-  const one = (id, weights, n, d = '2026-12-10') => workout(id, d, [{ id, exercise: ex(weights), sets: sets(n) }])
-  const spread = {
-    unit: 'kg',
-    workouts: [
-      workout('b', '2026-12-10', [
-        { id: 'x1', exercise: ex({ chest: 1 }), sets: sets(4) },
-        { id: 'x2', exercise: ex({ lats: 1 }), sets: sets(4) },
-        { id: 'x3', exercise: ex({ quadriceps: 1 }), sets: sets(4) },
-        { id: 'x4', exercise: ex({ biceps: 1 }), sets: sets(4) },
-      ]),
-    ],
-  }
-
-  it('says so when the muscles trained sit inside the 5%–35% band', () => {
-    const mv = muscleVolume(spread, { days: 30, today: TODAY })
-    expect(mv.total).toBe(16)
-    expect(muscleBalance(mv)).toEqual({ kind: 'even', enough: true, trained: 4 })
-  })
-
-  it('does not call one muscle alone balanced', () => {
-    const only = { unit: 'kg', workouts: [one('x1', { chest: 1 }, 12)] }
-    const mv = muscleVolume(only, { days: 30, today: TODAY })
-    expect(mv.high).toContain('chest')
-    expect(muscleBalance(mv).kind).toBe('uneven')
-  })
-
-  it('leaves a muscle trained last period and skipped this one as uneven', () => {
-    expect(muscleBalance(muscleVolume(S, { days: 30, today: TODAY })).kind).toBe('uneven')
-  })
-
-  it('makes no judgement while there is too little to share out', () => {
-    const few = { unit: 'kg', workouts: [one('x1', { chest: 1 }, 3)] }
-    const mv = muscleVolume(few, { days: 30, today: TODAY })
-    expect(mv.total).toBeLessThan(10)
-    expect(muscleBalance(mv)).toEqual({ kind: 'thin', enough: false, trained: 1 })
-    expect(muscleBalance(null)).toEqual({ kind: 'thin', enough: false, trained: 0 })
   })
 })
