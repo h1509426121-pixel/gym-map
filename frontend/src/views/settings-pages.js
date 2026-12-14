@@ -169,10 +169,8 @@ export const SEARCH = [
   { page: 'workout', title: 'Screen orientation', icon: 'phoneScreen', tint: 'var(--indigo)', kw: 'orientation rotate rotation portrait landscape lock auto-rotate sideways upright turn', opts: ['Follow phone', 'Portrait', 'Landscape'], when: c => c.android },
   { page: 'workout', title: 'Exercise animations', icon: 'image', tint: 'var(--teal)', kw: 'gif animation video media pictures images', opts: ['Full', 'Small', 'Hidden'], when: () => EASY_EXERCISE_MEDIA },
   { page: 'workout', title: 'Animation quality', icon: 'image', tint: 'var(--indigo)', kw: 'animation quality resolution sharp hd download pack still px', when: c => EASY_EXERCISE_MEDIA && c.mobile },
-  // Forgotten workouts (lib/forgotten-workout.js), the phone apps only.
-  { page: 'workout', title: 'Ask “Still training?”', icon: 'clock', tint: 'var(--orange)', kw: 'forgotten forgot workout left running idle still training auto finish end automatically by itself stop timeout minutes', when: c => c.mobile, tkw: () => t('forgotten workout auto finish') },
-  { page: 'workout', title: 'End by itself when I leave the gym', icon: 'mapPin', tint: 'var(--green)', kw: 'forgotten leave left gym geofence location auto finish end automatically', when: c => c.mobile },
-  { page: 'workout', title: 'Time to answer', icon: 'timer', tint: 'var(--yellow)', kw: 'forgotten grace minutes answer auto finish', when: c => c.mobile },
+  // 「还在练吗？」那一套（lib/forgotten-workout.js）不再有了：手机不为没记完的训练询问、发通知或自动结束，
+  // 这三行设置没有东西可调，搜索里也就不提供。
   { page: 'workout', title: 'Fine-tuning', icon: 'wrench', tint: 'var(--grey)', kw: 'advanced more options' },
   // Fine-tuning
   { page: 'advanced', title: 'Default progression', icon: 'chartLine', tint: 'var(--blue)', kw: 'progression rule default linear off automatic weight increase', opts: ['No automatic progression', 'Linear progression', 'Greyskull LP', 'Double progression', 'Triple progression'] },

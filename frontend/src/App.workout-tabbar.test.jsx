@@ -48,9 +48,10 @@ afterEach(async () => {
 
 // The owner, 2026-10-14: no extra bottom button to complete or finish during a workout (#563 is
 // undone). The running workout has the whole screen again; Finish lives in its header.
-// Easy Pro keeps that rule with its own three-entry bar: three tabs, no centre Start button, and
-// the 训练 tab carries a minimised session back into the workout.
-it('a running workout has no tab bar and no bottom action; minimized, three tabs and 训练 resumes it', async () => {
+// Easy Pro keeps that rule with its own three-entry bar: three tabs, no centre Start button. The
+// training state never changes what a tab does: no dot, no label, and 训练 always goes to the
+// training home — the minimised session stays exactly as it was.
+it('a running workout has no tab bar; minimized, three plain tabs and 训练 goes to the training home', async () => {
   await act(async () => root.render(<App />))
   expect(host.querySelector('#tabbar')).toBeNull()
   expect(document.body.classList.contains('no-tabbar')).toBe(true)
@@ -58,10 +59,13 @@ it('a running workout has no tab bar and no bottom action; minimized, three tabs
   const tabs = host.querySelectorAll('#tabbar button')
   expect(tabs).toHaveLength(3)
   expect([...tabs].map(b => b.dataset.tab)).toEqual(['recovery', 'training', 'data'])
+  expect(host.querySelector('#tabbar .tab-dot')).toBeNull()
   const training = host.querySelector('#tabbar button[data-tab="training"]')
-  expect(training.getAttribute('data-running')).toBe('true')
+  expect(training.hasAttribute('data-running')).toBe(false)
+  expect(training.getAttribute('aria-label')).toBeNull()
   await act(async () => training.click())
-  expect(host.querySelector('#tabbar')).toBeNull()
+  expect(window.location.hash).toContain('/training')
+  expect(host.querySelector('#tabbar')).not.toBeNull()
   expect(useStore.getState().S.active.entries[0].sets.map(s => s.done)).toEqual([false, false])
 })
 

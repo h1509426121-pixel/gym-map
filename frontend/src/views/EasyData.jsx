@@ -23,8 +23,8 @@ import { AvatarFace } from '../components/Avatar.jsx'
 // 加入口）→ 训练历史 / 训练统计 / 健康与营养。体重、体脂率、骨骼肌量的趋势与睡眠、心率、设备记录
 // 都在「身体数据」详情里（/data/body），首页不再画图，也不再放第二个记录入口。
 //
-// 同一个指标只在这里出现一次：训练概览与近期进步只在数据首页；单动作重量趋势与每周肌群训练量在
-// 详细统计（/stats），个人最佳与训练周报在训练统计（/data/analysis）。
+// 同一个指标只在这里出现一次：训练概览与近期进步只在数据首页；单动作重量趋势、个人最佳、每周肌群
+// 训练量与训练周报在训练统计（/data/analysis）。
 //
 // 统计口径见 lib/easy-data-stats.js：读这个账户有权限查看的原始旧训练组，再合并新版记录，
 // 已经迁进新版的旧组按原始训练组 id（新版 sid）去重；训练天数按日期去重，其它运动的日子也算。
@@ -148,7 +148,7 @@ export default function EasyData() {
 
       <Section>
         <Row icon="calendar" iconTint="var(--orange)" title="训练历史" subtitle="按日期查看训练日历和每组记录" accessory="chevron" onClick={() => nav('/history')} />
-        <Row icon="chartLine" iconTint="var(--blue)" title="训练统计" subtitle="个人最佳、训练周报与详细图表" accessory="chevron" onClick={() => nav('/data/analysis')} />
+        <Row icon="chartLine" iconTint="var(--blue)" title="训练统计" subtitle="力量趋势、个人最佳、肌群训练量与周报" accessory="chevron" onClick={() => nav('/data/analysis')} />
         <Row icon="heart" iconTint="var(--red)" title="健康与营养" subtitle="饮食、饮水、睡眠与每日营养" accessory="chevron" onClick={() => nav('/health')} />
       </Section>
     </div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { personalBests } from './easy-analytics.js'
+import { strengthTrends, personalBests, muscleVolume } from './easy-analytics.js'
 
 // 2026-12-12 是周六。
 const TODAY = '2026-12-12'
@@ -24,6 +24,30 @@ const S = {
   ],
 }
 
+describe('strengthTrends', () => {
+  it('ranks the most-trained exercises and reads the change over the window', () => {
+    const t = strengthTrends(S, { limit: 2, days: 180, today: TODAY })
+    expect(t.map(x => x.exId)).toEqual([BENCH, SQUAT])
+    const bench = t[0]
+    expect(bench.sessions).toBe(3)
+    expect(bench.points.map(p => p.d)).toEqual(['2026-12-08', '2026-12-10', '2026-12-11'])
+    expect(bench.delta).toBeGreaterThan(0)
+    expect(bench.improved).toBe(true)
+  })
+
+  it('leaves a single record without a verdict', () => {
+    const one = { unit: 'kg', workouts: [workout('x', '2026-12-10', [entry(BENCH, [done(60, 5)])])] }
+    const [t] = strengthTrends(one, { today: TODAY })
+    expect(t.delta).toBeNull()
+    expect(t.improved).toBeNull()
+  })
+
+  it('ignores what falls outside the window', () => {
+    const t = strengthTrends(S, { limit: 5, days: 3, today: TODAY })
+    expect(t.flatMap(x => x.points.map(p => p.d))).not.toContain('2026-12-08')
+  })
+})
+
 describe('personalBests', () => {
   it('gives the best estimate with the set and day it came from, strongest first', () => {
     const list = personalBests(S, { limit: 5, today: TODAY })
@@ -40,5 +64,32 @@ describe('personalBests', () => {
 
   it('is empty without a log', () => {
     expect(personalBests({ workouts: [] }, { today: TODAY })).toEqual([])
+  })
+})
+
+describe('muscleVolume', () => {
+  const mv = muscleVolume(S, { days: 30, today: TODAY })
+
+  it('counts completed work sets only, folded onto the Easy Pro muscles', () => {
+    const two = { unit: 'kg', workouts: [workout('x', '2026-12-10', [entry(BENCH, [done(60, 5), done(60, 5)])])] }
+    const mixed = { unit: 'kg', workouts: [workout('x', '2026-12-10', [entry(BENCH, [done(60, 5), { w: 70, r: 5, done: false }])])] }
+    const both = muscleVolume(two, { days: 30, today: TODAY }).rows.find(r => r.id === 'chest').sets
+    const one = muscleVolume(mixed, { days: 30, today: TODAY }).rows.find(r => r.id === 'chest').sets
+    expect(both).toBeGreaterThan(0)
+    expect(one).toBe(both / 2)
+    expect(mv.rows.find(r => r.id === 'chest').sets).toBeGreaterThan(0)
+    expect(mv.rows.find(r => r.id === 'quadriceps').sets).toBeGreaterThan(0)
+  })
+
+  it('names the muscles trained last period and not this one', () => {
+    expect(mv.neglected).toContain('upper-back')
+    expect(mv.neglected).not.toContain('chest')
+  })
+
+  it('never invents volume for a muscle that was not trained', () => {
+    const none = muscleVolume({ workouts: [] }, { days: 30, today: TODAY })
+    expect(none.total).toBe(0)
+    expect(none.rows.every(r => r.sets === 0)).toBe(true)
+    expect(none.neglected).toEqual([])
   })
 })

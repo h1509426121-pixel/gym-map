@@ -11,15 +11,13 @@ import { bindUI } from './components/ui.jsx'
 import { setWeightDecimals, isoOf } from './lib/format.js'
 import { withWatchForm } from './lib/daily-form.js'
 import { accentValue, applyAccent } from './lib/accent.js'
-import { useLang, t } from './lib/i18n.js'
+import { useLang } from './lib/i18n.js'
 import { EASY_LANG } from './lib/easy-defaults.js'
 import { setPlayOnSilent, setVibrate, setAlarmBuzzer, setNativeBuzzer } from './lib/sound.js'
 import { setKnownBands } from './lib/bands.js'
 import { buzzAsAlarm } from './lib/rest-alert.js'
 import { setNav, notePath, keyBefore, navToWorkout, nav } from './lib/nav.js'
-import { onGymReminderOpen, readGymConfig, readGymLeft, onGymLeft } from './lib/gym-reminder.js'
-import { startForgotten, keepGoing } from './lib/forgotten-phone.js'
-import { openForgottenPrompt } from './components/ForgottenPrompt.jsx'
+import { onGymReminderOpen } from './lib/gym-reminder.js'
 import { autoGymHere } from './lib/gym-auto.js'
 import { workoutVolume, pickedExerciseConfig } from './lib/history.js'
 import { setSystemAccent, setSystemBarsLight } from './lib/system-bars.js'
@@ -30,11 +28,11 @@ import { initBackButton } from './lib/back.js'
 import { installEdgeSwipeBack, BACK_PREVIEW_EVENT } from './lib/edge-swipe-back.js'
 import { installStationSwipe } from './lib/easy-swipe-stations.js'
 import { pageMotion } from './lib/page-motion.js'
-import { startWatchSync, bindWatchAppActions, patchSetIn, watchStatus, watchClaimed, onWatchClaim, markDiscarded, notePhoneOpen, ensureWatchSet } from './lib/watch-sync.js'
+import { startWatchSync, bindWatchAppActions, patchSetIn, watchStatus, watchClaimed, onWatchClaim, notePhoneOpen, ensureWatchSet } from './lib/watch-sync.js'
 import { buildSessionEntry } from './lib/session-start.js'
 import { EXIDX } from './lib/exercises.js'
 import { readWatchPrefs, readWatchStatus } from './lib/watch-settings.js'
-import { startPhoneWorkout, setSessionDeadline } from './lib/phone-workout.js'
+import { startPhoneWorkout } from './lib/phone-workout.js'
 import { stampWorkout } from './lib/sync-merge.js'
 import { logWeighIn } from './lib/bodyweight.js'
 import { startWidgetSync } from './lib/widgets.js'
@@ -51,7 +49,7 @@ import { installViewportGuard } from './lib/viewport-guard.js'
 import { installChipDrag } from './lib/hchips.js'
 import { MOBILE, nativePlatform } from './lib/mobile.js'
 import { isOn } from './lib/modules.js'
-import { exitWorkoutEdit, startFlow, beginWorkout, bwSheet, finishWorkoutNow, confirmSheet } from './sheets.jsx'
+import { exitWorkoutEdit, startFlow, beginWorkout, bwSheet } from './sheets.jsx'
 import { BrandMark } from './components/BrandLogo.jsx'
 import EasyTabBar from './components/EasyTabBar.jsx'
 import EasyDuoBar from './components/EasyDuoBar.jsx'
@@ -658,39 +656,16 @@ export default function App() {
       },
       // A set the watch's set menu added or took out (lib/watch-sync.js addWatchSet, removeWatchSet).
       edit: fn => { let ok = false; useStore.getState().update(s => { ok = !!fn(s) }); return ok },
-      // "Keep going" on a watch's "Still training?": the phone stops asking too (lib/forgotten-phone.js).
-      stillHere: at => keepGoing(at),
+      // "Keep going" on a watch's "Still training?": the phone counts as used in the workout, so the
+      // watches' clocks start again (lib/watch-sync.js notePhoneOpen). The phone itself never asks.
+      stillHere: at => notePhoneOpen(useStore.getState().S?.active?.id, at),
       // Ticks from the watch are the workout screen's to apply: it opens, and drains the queue.
       openWorkout: () => { if (!String(window.location.hash || '').startsWith('#/workout')) navToWorkout() },
     })
     return () => { gone = true; stop?.(); unbind() }
   }, [])
-  // Settings → Workout → Forgotten workouts (lib/forgotten-phone.js): "Still training?" after a
-  // quiet spell, "Looks like you left the gym" from the gym reminder, and the finish nobody answered.
-  useEffect(() => {
-    if (!ready) return
-    return startForgotten({
-      useStore, useUI,
-      finish: opts => finishWorkoutNow(opts),
-      // Discard from the card asks once more, as the workout screen's Discard does.
-      discard: () => confirmSheet({
-        title: t('Discard workout?'), message: t('The sets you logged in this session will be lost.'), confirmText: t('Discard'), danger: true,
-        onConfirm: () => {
-          markDiscarded(useStore.getState().S.active?.id)
-          useStore.getState().update(s => { s.active = null })
-          useUI.getState().stopRest(); useUI.getState().stopWork()
-          nav('/training')
-        },
-      }),
-      openPrompt: openForgottenPrompt(useUI),
-      gymOn: () => readGymConfig().on,
-      // Keep going here counts as the phone used in the workout: the watches' clocks start again too.
-      noteUse: (wid, at) => notePhoneOpen(wid, at),
-      readLeft: readGymLeft,
-      onLeft: onGymLeft,
-      sessionDeadline: setSessionDeadline,
-    })
-  }, [ready])
+  // 没有「还在练吗？」这一套：手机不再为没记完的训练弹卡片、发通知或自动结束（lib/forgotten-phone.js
+  // 不再启动）。没记完的训练就是训练首页上的那份清单，回来接着记；要保存时点「结束并保存」。
   // iPhone app on iOS 26+: the phone's own workout session when no Apple Watch app takes the
   // workout, so AirPods that measure the heart rate fill each set's, as the watch does (#818,
   // lib/phone-workout.js). Nothing on the web, on Android or on an older iOS.

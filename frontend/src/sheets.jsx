@@ -4742,12 +4742,12 @@ function doFinishWorkout({ end: endAt, auto, kcal, quiet = false } = {}) {
   // on Discard: its bar is app-wide and would chime over the summary, and its callback writes
   // into s.active, which is gone. What it held is not logged, like any set left unchecked.
   useUI.getState().stopWork()
+  // `quiet`（训练首页的「结束并保存」）：保存后留在训练首页，不响庆祝音、不弹总结与分享面板，只说一句已保存。
+  if (quiet) { useUI.getState().closeAll(); toast('训练已保存'); return }
   beep(snd(), 880, 0.15); beep(snd(), 1100, 0.15, 0.18); beep(snd(), 1320, 0.3, 0.36)
   // The workout is saved: a sheet still open about it (the watch's Finish lands while "That's the
   // whole workout!" shows) would ask to finish it again once the summary closes.
   useUI.getState().closeAll()
-  // 安静保存（训练首页的「结束并保存」）：留在训练页，只说一句已保存，不弹庆祝、分享或上传媒体的小结页。
-  if (quiet) { toast('训练已保存'); return }
   ui().openSheet(close => <FinishSummary w={shown} prs={prs} e1prs={e1prs} additions={additions} close={close} />, { kind: 'center', locked: true, wide: true })
 }
 

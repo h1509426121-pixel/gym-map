@@ -243,6 +243,16 @@
 .ep-metric-value { font-size: var(--fs-title2); line-height: var(--lh-title); font-weight: 600; font-variant-numeric: tabular-nums; }
 .ep-metric-value small { margin-inline-start: 4px; color: var(--label-2); font-size: var(--fs-footnote); font-weight: 400; }
 .ep-metric-sub { color: var(--label-2); font-size: var(--fs-caption); line-height: var(--lh-small); }
+/* 估算 1RM 的走势小折线，以及肌群训练量条。 */
+.ep-trend-line { flex: none; display: flex; align-items: center; gap: var(--space-2); }
+.ep-spark { display: block; width: 96px; height: 36px; color: var(--acc); }
+.ep-spark path { vector-effect: non-scaling-stroke; }
+.ep-bars { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.ep-bar-row { display: grid; grid-template-columns: 96px 1fr 56px; align-items: center; gap: var(--space-2); min-height: 28px; font-size: var(--fs-footnote); line-height: var(--lh-small); }
+.ep-bar-label { color: var(--label); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ep-bar-track { height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+.ep-bar-fill { display: block; height: 100%; border-radius: 4px; background: var(--acc); }
+.ep-bar-value { color: var(--label-2); text-align: end; font-variant-numeric: tabular-nums; }
 /* 身体数据趋势折线：横轴按日期，标出最早与最新两个值。 */
 .ep-weight-chart { display: block; width: 100%; height: auto; margin-top: var(--space-2); color: var(--acc); }
 .ep-chart-grid { stroke: var(--sep-op); stroke-width: 1; vector-effect: non-scaling-stroke; }

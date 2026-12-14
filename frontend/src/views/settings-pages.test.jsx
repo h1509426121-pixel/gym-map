@@ -397,7 +397,8 @@ describe('the search lands on a row', () => {
         expect(searchSettings(q, guestWeb, tr).map(h => h.title), `${f}: ${q}`).toContain('Text size')
       }
     }
-    expect(searchSettings('forgotten', { ...guestWeb, mobile: true }, s => s).map(h => h.title)).toContain('Ask “Still training?”')
+    // 「还在练吗？」那一套不再有了（手机不为没记完的训练询问、发通知或自动结束）：手机上也没有可调的设置。
+    expect(searchSettings('forgotten', { ...guestWeb, mobile: true }, s => s)).toEqual([])
     expect(searchSettings('forgotten', guestWeb, s => s)).toEqual([])
   })
 
