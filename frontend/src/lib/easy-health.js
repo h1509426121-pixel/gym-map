@@ -1,4 +1,4 @@
-// 轻量健康记录（饮水 / 睡眠 / 营养四项 / 步数）与身体目标，以及旧版健康数据的迁移。
+// 轻量健康记录（饮水 / 睡眠 / 营养四项 / 步数）与个人目标，以及旧版健康数据的迁移。
 //
 // 状态：
 //   S.healthDays = { [iso]: { water, sleep, energy, protein, carb, fat, steps, sleepDetails?, more?, _ts } | { gone: true, _ts } }
@@ -13,6 +13,10 @@
 // 表示已删除），导出文件是 { version: 3, profileId, profileName, profile, records, library }。
 // 两种来源都转成上面的状态：只写读得懂的数值，读不懂的逐条进报告，绝不猜；原数据一律不动。
 // 餐食与食物库不迁（第四代没有餐食记录），报告里给出条数 —— 旧版导出文件仍是它们的唯一来源。
+
+import { readingsOf } from './weigh-ins.js'
+import { measurementValue } from './measurements.js'
+import { xiaomiSummary } from './easy-xiaomi.js'
 
 // 小数位统一为 1：旧版这几个指标就是一位小数，迁移时一位都不改。
 export const HEALTH_FIELDS = Object.freeze([
@@ -125,13 +129,13 @@ export function deleteHealthDay(S, iso, { now = Date.now() } = {}) {
   return true
 }
 
-/** 身体目标（没有设置过就是 null）。 */
+/** 个人目标（没有设置过就是 null）：增肌 / 减脂 / 维持塑形三选一，一处设置。 */
 export function healthGoalOf(S) {
   const g = S?.healthGoal
   return isMap(g) && GOAL_IDS.includes(g.type) ? g : null
 }
 
-/** 设置身体目标；`goal.type` 必须是三种之一，其余已知字段读得了才留。返回存进去的目标。 */
+/** 设置个人目标；`goal.type` 必须是三种之一，其余已知字段读得了才留。返回存进去的目标。 */
 export function setHealthGoal(S, goal) {
   const clean = cleanGoal(goal)
   if (!clean.goal) return null
@@ -139,11 +143,64 @@ export function setHealthGoal(S, goal) {
   return clean.goal
 }
 
-/** 一天的一行摘要（给数据页的入口用）；这一天没有记录就是空串。 */
-export function healthLine(S, iso) {
-  const day = healthDayOf(S, iso)
+/** 一天里手填的数字排成一行；没有任何数字就是空串。 */
+export function dayLine(day) {
   if (!day) return ''
   return HEALTH_FIELDS.filter(f => day[f.id] != null).map(f => `${f.name} ${day[f.id]} ${f.unit}`).join(' · ')
+}
+
+/** 一天的一行摘要（给页面标题下的说明用）；这一天没有记录就是空串。 */
+export function healthLine(S, iso) {
+  return dayLine(healthDayOf(S, iso))
+}
+
+/**
+ * 记录历史：手动健康记录与身体数据按日期整合，按天一行（从新到旧）。
+ *   · manual  这一天手填的健康数字（没有就是 null）
+ *   · typed   这一天手填的体重 / 体脂率（没有就是 null）
+ *   · device  这一天设备读到的体重 / 体脂率 / 睡眠 / 步数 / 静息心率（没有就是 null）
+ * 没有读数的项是 null：不补零、不换算；只留至少有一项可显示的日子。设备读数与手填分开记来源，
+ * 页面按来源如实标注。`readings` 是 xiaomiSummary(S).readings，调用方已经算好时直接传进来。
+ */
+export function healthHistoryOf(S, readings = xiaomiSummary(S).readings) {
+  const rows = new Map()
+  const rowOf = d => {
+    if (!isDay(d)) return null
+    let row = rows.get(d)
+    if (!row) { row = { d, manual: null, typed: null, device: null }; rows.set(d, row) }
+    return row
+  }
+  for (const day of healthDaysOf(S)) rowOf(day.d).manual = day
+  const bodyMeta = isMap(S?.xiaomiReadings) ? S.xiaomiReadings : {}
+  const dailyMeta = isMap(S?.xiaomiDaily) ? S.xiaomiDaily : {}
+  for (const r of readings) {
+    const row = rowOf(r.d)
+    if (!row) continue
+    const meta = bodyMeta[r.d] || dailyMeta[r.d]
+    row.device = {
+      source: meta?.source || null, device: meta?.device || null,
+      bodyFat: bodyMeta[r.d] ? r.bodyFat ?? null : null,
+      sleep: r.values['xm-sleep-min'] ?? null,
+      steps: r.values['xm-steps'] ?? null,
+      restingHr: r.values['xm-resting-hr'] ?? null,
+      weight: null,
+    }
+  }
+  for (const e of list(S?.bodyweight)) {
+    if (!e?.d || !isDay(e.d)) continue
+    const rs = readingsOf(e)
+    const read = rs.find(r => r.src), typed = rs.find(r => !r.src)
+    if (read) { const row = rowOf(e.d); row.device = { ...(row.device || { source: null, device: null, bodyFat: null, sleep: null, steps: null, restingHr: null }), weight: read.w } }
+    if (typed) { const row = rowOf(e.d); row.typed = { ...(row.typed || {}), weight: typed.w } }
+  }
+  for (const e of list(S?.measurements)) {
+    if (!e?.d || !isDay(e.d) || bodyMeta[e.d]) continue
+    const fat = measurementValue(e, 'bodyFat')
+    if (fat != null) { const row = rowOf(e.d); row.typed = { ...(row.typed || {}), bodyFat: fat } }
+  }
+  const shown = row => !!row && (HEALTH_FIELDS.some(f => row.manual?.[f.id] != null) || row.typed?.weight != null || row.typed?.bodyFat != null
+    || ['weight', 'bodyFat', 'sleep', 'steps', 'restingHr'].some(k => row.device?.[k] != null))
+  return [...rows.values()].filter(shown).sort((a, b) => b.d.localeCompare(a.d))
 }
 
 /** 旧版个人目标 → 第四代的身体目标；读不了的字段逐条进 `pending`。 */

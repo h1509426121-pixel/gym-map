@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { mergeStates } from './sync-merge.js'
+import { applyXiaomiPayload } from './easy-xiaomi.js'
 import {
   HEALTH_FIELDS, HEALTH_GOALS, WATER_STEPS, readHealthInput, healthDayOf, healthDaysOf, setHealthValues,
-  addWater, deleteHealthDay, healthGoalOf, setHealthGoal, healthLine, migrateHealthExport, migrateManualHealth,
+  addWater, deleteHealthDay, healthGoalOf, setHealthGoal, healthLine, healthHistoryOf, migrateHealthExport, migrateManualHealth,
 } from './easy-health.js'
 
 const empty = () => ({ healthDays: {}, healthGoal: null })
@@ -129,6 +130,36 @@ describe('healthLine', () => {
     setHealthValues(S, '2026-12-10', { water: 1500, sleep: 7.5, steps: 8200 }, { now: 1 })
     expect(healthLine(S, '2026-12-10')).toBe('饮水 1500 ml · 睡眠 7.5 小时 · 步数 8200 步')
     expect(healthLine(S, '2026-12-11')).toBe('')
+  })
+})
+
+describe('healthHistoryOf', () => {
+  const body = { measured_at: '2026-12-12T07:30:00+08:00', source: 'mi_fitness_cloud', source_record_id: 'rec-1', device: '米家八电极体脂秤 S800', device_id: 'dev-1', time_precision: 'minute', updated_at: '2026-12-12T07:31:00Z', weight_kg: 70.4, body_fat_pct: 18.2 }
+  const daily = { summary_date: '2026-12-12', source: 'mi_fitness_cloud', device: '小米手环 11', device_id: 'dev-2', updated_at: '2026-12-12T08:00:00Z', sleep_minutes: 430, resting_hr_bpm: 54, steps: 8200 }
+  const state = () => ({ unit: 'kg', healthDays: {}, healthGoal: null, bodyweight: [], measurements: [], customMeasurements: [] })
+
+  it('puts the manual numbers and the body data of a day on one row, each with its source, newest first', () => {
+    const S = state()
+    setHealthValues(S, '2026-12-10', { water: 1500, protein: 50 }, { now: 1 })
+    S.bodyweight = [{ d: '2026-12-10', w: 69.9, t: 1 }]
+    S.measurements = [{ d: '2026-12-10', bodyFat: 20, other: [] }]
+    applyXiaomiPayload(S, { body: [body], daily: [daily], last_sync_at: '2026-12-12T08:05:00Z' }, { now: 2 })
+    const rows = healthHistoryOf(S)
+    expect(rows.map(r => r.d)).toEqual(['2026-12-12', '2026-12-10'])
+    expect(rows[0].manual).toBeNull()
+    expect(rows[0].typed).toBeNull()
+    expect(rows[0].device).toMatchObject({ weight: 70.4, bodyFat: 18.2, sleep: 430, steps: 8200, restingHr: 54, source: 'mi_fitness_cloud', device: '米家八电极体脂秤 S800' })
+    expect(rows[1].manual).toMatchObject({ water: 1500, protein: 50 })
+    expect(rows[1].typed).toEqual({ weight: 69.9, bodyFat: 20 })
+    expect(rows[1].device).toBeNull()
+  })
+
+  it('keeps nothing for a cleared day, a day without numbers, or a day that only has circumferences', () => {
+    const S = state()
+    S.healthDays = { '2026-12-11': { gone: true, _ts: 1 }, '2026-12-10': { sleepDetails: { bed: '23:30' }, _ts: 1 } }
+    S.measurements = [{ d: '2026-12-09', waist: 80, other: [] }]
+    expect(healthHistoryOf(S)).toEqual([])
+    expect(healthHistoryOf({})).toEqual([])
   })
 })
 
