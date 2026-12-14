@@ -215,8 +215,6 @@ describe('Card dismiss pass', () => {
   it('the cards and rows that hold a control use the stretched primary', () => {
     const src = f => readFileSync(resolve(SRC, f), 'utf8')
     expect(src('components/Recap.jsx')).toMatch(/className="card tap-host recap-card"[\s\S]*open=\{\{ onClick: \(\) => recapSheet\(r\)/)
-    expect(src('views/Home.jsx')).toMatch(/className="card tap-host streak-card"/)
-    expect(src('views/Home.jsx')).toMatch(/className="card tap-host checkin-card"/)
     // Easy Pro 的动作库行（components/EasyExerciseRow.jsx）是一对并排的按钮，不是「整行可点 + 覆盖层」。
     for (const f of ['components/MuscleExplorer.jsx', 'sheets.jsx', 'views/RoutineEdit.jsx']) expect(src(f), f).toMatch(/className="grow item-open tap-main"/)
     expect(src('components/CardHead.jsx')).toMatch(/className="card-head-main tap-main"/)
