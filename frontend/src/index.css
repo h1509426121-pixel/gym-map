@@ -2372,7 +2372,13 @@ body.no-tabbar #timer.countin{box-shadow:inset 0 var(--hair) 0 var(--acc),0 -10p
   position:absolute;inset:0;background:rgba(0,0,0,.4);
   -webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);
   touch-action:none;overscroll-behavior:none;
+  /* Dim in step with the panel that arrives over it (sheetup below, same duration and curve).
+     The backdrop used to be at full strength on the very first frame, while the panel was still
+     entirely below the screen: one or two frames of nothing but a dimmed page, then the panel
+     slid in. Both now start together from nothing, so the page is never dimmed on its own. */
+  animation:mbackup .34s var(--ease) both;
 }
+@keyframes mbackup{from{opacity:0}to{opacity:1}}
 .sheet{
   position:absolute;inset-inline-start:0;inset-inline-end:0;bottom:0;background:var(--bg-el);
   border-radius:var(--r-xl) var(--r-xl) 0 0;
