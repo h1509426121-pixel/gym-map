@@ -187,6 +187,38 @@ export function customDaysOf(plans, profileId) {
   return days
 }
 
+// 旧版在没有保存 planDay 时，实际仍会根据训练人的模板推导周一至周日。
+// 迁移不能把“没有显式计划项”误当成“没有计划”：只在备份明确带有模板键时还原，
+// 未知模板继续列为待确认，避免猜错训练人的课表。
+const LEGACY_TEMPLATE_DAYS = {
+  balanced: {
+    1: [['preset:leg-press', '倒蹬', 3, '10–12'], ['preset:seated-leg-curl', '坐姿腿弯举', 3, '10–15'], ['equipment:eq-16', '器械臀桥', 3, '10–15'], ['preset:core-training', '核心训练', 3, '10–15']],
+    2: [['preset:bench-press', '平板杠铃卧推', 3, '8–12'], ['preset:lat-pulldown', '高位下拉', 3, '10–12'], ['preset:chest-supported-row', '胸托划船', 3, '10–12']],
+    4: [['preset:leg-press', '倒蹬', 3, '10–12'], ['preset:seated-leg-curl', '坐姿腿弯举', 3, '10–15'], ['equipment:eq-16', '器械臀桥', 3, '10–15'], ['preset:core-training', '核心训练', 3, '10–15']],
+    5: [['preset:bench-press', '平板杠铃卧推', 3, '8–12'], ['preset:seated-cable-row', '坐姿绳索划船', 3, '10–12'], ['preset:cable-lateral-raise', '绳索侧平举', 3, '12–15'], ['preset:machine-reverse-fly', '反向飞鸟', 3, '12–15']],
+  },
+  he: {
+    1: [['preset:leg-press', '倒蹬', 2, '10–12'], ['preset:seated-leg-curl', '坐姿腿弯举', 2, '10–15'], ['equipment:eq-16', '器械臀桥', 2, '10–15'], ['equipment:eq-12', '提踵', 2, '12–15'], ['preset:plank', '平板支撑', 1, '30–45 秒']],
+    2: [['preset:bench-press', '平板杠铃卧推', 3, '8–12'], ['preset:lat-pulldown', '高位下拉', 3, '10–12'], ['preset:chest-supported-row', '胸托划船', 2, '10–12'], ['preset:pec-deck-fly', '器械夹胸', 1, '12–15']],
+    4: [['preset:leg-press', '倒蹬', 2, '10–12'], ['preset:seated-leg-curl', '坐姿腿弯举', 2, '10–15'], ['equipment:eq-16', '器械臀桥', 2, '10–15'], ['equipment:eq-12', '提踵', 1, '12–15'], ['preset:bird-dog', '鸟狗式', 2, '每侧 10 次']],
+    5: [['preset:bench-press', '平板杠铃卧推', 3, '8–12'], ['preset:seated-cable-row', '坐姿绳索划船', 2, '10–12'], ['preset:cable-lateral-raise', '绳索侧平举', 2, '12–15'], ['preset:machine-reverse-fly', '反向飞鸟', 1, '12–15'], ['preset:hammer-curl', '哑铃锤式弯举', 1, '10–12']],
+  },
+}
+const legacyTemplateKeyOf = (backup, profile) => {
+  const key = profile?.planTemplate || profile?.legacyPlanTemplate || backup?.planTemplate || backup?.legacyPlanTemplate
+  return ['balanced', 'he', 'yu'].includes(key) ? key : null
+}
+function legacyDefaultDaysOf(backup, profile) {
+  const key = legacyTemplateKeyOf(backup, profile)
+  if (!key) return { key: null, days: null }
+  const source = LEGACY_TEMPLATE_DAYS[key] || LEGACY_TEMPLATE_DAYS.he
+  const days = {}
+  for (const [weekday, moves] of Object.entries(source)) {
+    days[weekday] = { title: `${weekday === '1' || weekday === '4' ? '下肢' : '上肢'}训练`, isFreeDay: false, moves: moves.map(([id, name, sets, reps]) => ({ id, name, targetSets: sets, target: `${sets} 组 × ${reps} 次` })) }
+  }
+  return { key, days }
+}
+
 /** 组数：`targetSets` 优先，否则读目标文本开头的「N 组」；读不出就是 null。 */
 function targetSetsOf(move) {
   const n = move?.targetSets
@@ -330,7 +362,10 @@ export function migrateProfile(backup, { profileId = null, barWeights = {}, move
   const metrics = convertBodyMetrics(bodyRows)
 
   const plans = list(backup.plans).filter(isMap)
-  const customDays = customDaysOf(plans, profile.id)
+  const explicitDays = customDaysOf(plans, profile.id)
+  const legacyDefaults = legacyDefaultDaysOf(backup, profile)
+  const customDays = { ...(legacyDefaults.days || {}), ...explicitDays }
+  const hadExplicitPlan = Object.keys(explicitDays).length > 0
   const routines = [], week = {}, planPending = [], droppedAlts = []
   let planDays = 0, freeDays = 0, planMoves = 0
   for (const w of [1, 2, 3, 4, 5, 6, 7]) {
@@ -391,6 +426,8 @@ export function migrateProfile(backup, { profileId = null, barWeights = {}, move
     unmappedMovements: [...unmapped.values()],
     metricPending: metrics.invalid,
     planPending,
+    planTemplate: legacyDefaults.key,
+    planTemplatePending: !hadExplicitPlan && !legacyDefaults.key ? 'unknown-template' : null,
     planDroppedAlts: droppedAlts,
     health: health ? health.report : null,
     notMigrated: {
@@ -406,7 +443,9 @@ export function migrateProfile(backup, { profileId = null, barWeights = {}, move
       '体重记录没有时间：按当天一条写入，时间戳为 0；身体指标按当天中午写入。',
       '计时动作：旧版 reps 是秒数，写成 openGym 的 sec；Σ(重量×次数) 对计时行按 0 计。',
       '单侧动作：旧版 reps 是每侧次数，写成一条 sides 行，标量 r 是两侧之和。',
-      '计划只迁个性化日：模板默认日与计划版本历史不迁；读不出组数、映射不到动作或单侧写法有歧义的动作列在 planPending。',
+      legacyDefaults.key
+        ? `旧版模板 ${legacyDefaults.key} 已还原；显式单日/整周覆盖优先，未覆盖日沿用模板。`
+        : '未找到可确认的旧版模板；没有臆造默认训练日。',
       '健康记录只迁饮水 / 睡眠 / 营养四项 / 步数与身体目标；餐食、食物库与每天的目标快照不迁（报告里给出条数），旧版导出文件仍是它们的唯一来源。',
       '未迁移的记录原样保留在本报告里，旧版数据仍是唯一来源。',
     ],

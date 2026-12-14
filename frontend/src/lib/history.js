@@ -484,22 +484,39 @@ export const lastAcrossRoutines = S => S?.lastFrom === 'any'
  * or copied routine starts from what you actually lift rather than from nothing. With "Last time
  * means → Any workout" (lastAcrossRoutines) the routine is ignored and the newest session wins.
  */
-export function lastEntryFor(S, exId, rid) {
+export function lastEntryFor(S, exId, rid, context = null) {
   // An exercise kept per gym (#988, lib/gym-split.js) reads only this gym's (or brand's) sessions.
   S = gymSplitView(S, exId)
   if (rid && !lastAcrossRoutines(S)) {
-    const own = lastEntryIn(S, exId, rid)
+    const own = lastEntryIn(S, exId, rid, context)
     if (own) return own
   }
-  return lastEntryIn(S, exId, null)
+  return lastEntryIn(S, exId, null, context)
 }
 
-function lastEntryIn(S, exId, rid) {
+const sameHistoryContext = (w, entry, context) => {
+  if (!context || typeof context !== 'object') return true
+  const expectedMode = context.mode || context.weightMode
+  if (expectedMode && modeForEntry(entry, null) !== normalizeMode(expectedMode, expectedMode)) return false
+  const expectedEquipment = context.equipmentId ?? context.equipment ?? context.apparatusId ?? null
+  if (expectedEquipment != null) {
+    const actual = entry?.equipmentId ?? entry?.equipment ?? entry?.apparatusId ?? null
+    if (actual == null || String(actual) !== String(expectedEquipment)) return false
+  }
+  const expectedBrand = context.brand ?? null
+  if (expectedBrand != null && String(entry?.brand ?? '').trim().toLocaleLowerCase() !== String(expectedBrand).trim().toLocaleLowerCase()) return false
+  const expectedGym = context.gymId ?? context.gym ?? null
+  if (expectedGym != null && (w?.gym?.id == null || String(w.gym.id) !== String(expectedGym))) return false
+  return true
+}
+
+function lastEntryIn(S, exId, rid, context = null) {
   const workouts = S.workouts || []
   for (let i = workouts.length - 1; i >= 0; i--) {
     const w = workouts[i]
     const en = entryIn(w, exId, rid)
     if (!en) continue
+    if (!sameHistoryContext(w, en, context)) continue
     // A session that does not count — a planned deload, or a rehab block merged into a real
     // session — is not "last time" for the next regular prescription: its reps and durations
     // must not seed the rows any more than its weight seeds the progression.

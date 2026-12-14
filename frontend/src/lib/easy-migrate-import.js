@@ -26,6 +26,7 @@ export function applyMigratedState(S, migrated, { now = Date.now() } = {}) {
   const patch = {}
   const added = { workoutIds: [], routineIds: [], bodyweightDays: [], measurementDays: [], healthDays: [], weekDays: [], customMeasurements: [], healthGoal: false }
   const skipped = { workouts: 0, routines: 0, bodyweight: 0, measurements: 0, healthDays: 0, planDays: 0 }
+  const conflicts = { planDays: [] }
   const unit = S?.unit === 'lb' ? 'lb' : 'kg'
   const conv = v => convertBodyWeight(v, 'kg', unit)
 
@@ -55,18 +56,24 @@ export function applyMigratedState(S, migrated, { now = Date.now() } = {}) {
   if (newDefs.length) { patch.customMeasurements = allDefs; added.customMeasurements = newDefs.map(c => c.id) }
 
   const haveR = new Set(list(S?.routines).map(r => r?.id))
+  const usableRoutineIds = new Set(haveR)
   const routines = list(migrated?.routines).filter(isMap).filter(r => {
-    if (haveR.has(r.id)) { skipped.routines += 1; return false }
+    if (haveR.has(r.id)) { skipped.routines += 1; usableRoutineIds.add(r.id); return false }
     return true
   }).map(r => clone(r))
+  for (const r of routines) usableRoutineIds.add(r.id)
   if (routines.length) { patch.routines = [...list(S?.routines), ...routines]; added.routineIds = routines.map(r => r.id) }
 
   const week = { ...(isMap(S?.week) ? S.week : {}) }
   let weekTouched = false
   for (const [day, ids] of Object.entries(isMap(migrated?.week) ? migrated.week : {})) {
-    const mine = list(ids).filter(id => added.routineIds.includes(id))
+    const mine = list(ids).filter(id => usableRoutineIds.has(id))
     if (!mine.length) continue
-    if (list(week[day]).length) { skipped.planDays += 1; continue }
+    if (list(week[day]).length) {
+      skipped.planDays += 1
+      conflicts.planDays.push({ day, incoming: mine, existing: list(week[day]) })
+      continue
+    }
     week[day] = mine
     weekTouched = true
     added.weekDays.push({ day, ids: mine })
@@ -90,7 +97,7 @@ export function applyMigratedState(S, migrated, { now = Date.now() } = {}) {
     measurements: added.measurementDays.length, planDays: added.weekDays.length,
     healthDays: added.healthDays.filter(d => !healthDays[d]?.gone).length,
   }
-  return { patch, added, skipped, counts, at: now }
+  return { patch, added, skipped, conflicts, counts, at: now }
 }
 
 /**

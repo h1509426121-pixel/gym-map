@@ -82,7 +82,9 @@ function MigrateForOwner({ owner, account }) {
     const n = Number(bar)
     const barWeights = bar.trim() !== '' && Number.isFinite(n) && n >= 0 ? { '*': n } : {}
     try {
-      return { ok: true, ...migrateProfile(backup, { profileId: profileId || null, barWeights, healthExport: health || null }) }
+      const migrated = migrateProfile(backup, { profileId: profileId || null, barWeights, healthExport: health || null })
+      const merge = applyMigratedState(useStore.getState().S, migrated.state, { now: 0 })
+      return { ok: true, ...migrated, merge }
     } catch (e) { return { ok: false, error: reasonText(e) } }
   }, [backup, profileId, bar, health])
   const report = preview?.ok ? preview.report : null
@@ -179,6 +181,13 @@ function MigrateForOwner({ owner, account }) {
           <p className="small dim">
             未迁移：{report.pending.length} 组训练 · 读不了的身体指标 {report.metricPending.length} 行 · 计划动作 {report.planPending.length} 个 · 计划版本历史 {report.notMigrated.planVersions} 份 · 其它运动 / 活动 / 更正备份 {report.notMigrated.sports + report.notMigrated.activities + report.notMigrated.correctionBackups} 条
           </p>
+          {report.planTemplate && <p className="small dim">已识别旧版模板：{report.planTemplate}；未覆盖的日期会按模板恢复。</p>}
+          {report.planTemplatePending && <p className="small err" role="alert">没有确认旧版模板。不会猜测训练日；请先确认备份里的模板或逐日安排。</p>}
+          {preview.merge?.conflicts?.planDays?.length > 0 && (
+            <p className="small err" role="alert">
+              周计划有 {preview.merge.conflicts.planDays.length} 天冲突：已有安排不会覆盖，请确认后手动合并。
+            </p>
+          )}
           {report.health && (
             <p className="small dim">
               健康记录：{report.health.days} 天 · 已删除 {report.health.tombstones} 天 · 身体目标{report.health.goal ? '已迁' : '无'} · 读不了 {report.health.pending.length} 项 · 未迁餐食 {report.health.notMigrated.mealItems} 条

@@ -89,7 +89,7 @@ it('和训练首页同一套骨架：日期、标题、设置入口、今日 ↔
   expect(tab('周计划').getAttribute('aria-pressed')).toBe('true')
 })
 
-it('「本周计划」：周一到周日七行；排了训练的一天写训练名和动作数，休息日写「好好休息」，今天有标记', () => {
+it('「本周计划」：周一到周日七行；排了训练的一天写训练名和动作数，未安排日明确写未安排，今天有标记', () => {
   mount()
   const week = [...host.querySelectorAll('.sect')].find(s => s.querySelector('.sect-t')?.textContent === '本周计划')
   expect(week).toBeTruthy()
@@ -100,7 +100,7 @@ it('「本周计划」：周一到周日七行；排了训练的一天写训练�
   expect(row(3).textContent).toContain('推胸 + 拉背')
   expect(row(3).textContent).toContain('3')
   expect(row(2).textContent).toContain('周二')
-  expect(row(2).textContent).toContain('好好休息')
+  expect(row(2).textContent).toContain('未安排')
   const today = new Date(todayISO() + 'T12:00:00').getDay()
   expect(row(today).textContent).toContain('今天')
   expect(row((today + 1) % 7).textContent).not.toContain('今天')
@@ -120,7 +120,7 @@ it('按天设置计划：点哪一天就打开那一天的设置（Easy Pro 自�
   act(() => r.render(opened.render(vi.fn())))
   expect(day.textContent).toContain('这一天的训练')
   expect(day.textContent).toContain('推胸')
-  expect(day.textContent).toContain('好好休息')
+  expect(day.textContent).toContain('休息')
   act(() => r.unmount())
   useUI.setState({ sheets: [] })
 })
@@ -200,7 +200,7 @@ it('没有计划时：一句说明、新建入口和只在这种情况下出现�
   mocks.S = state()
   mount()
   expect(mine().textContent).toContain('还没有计划')
-  expect(rows().map(r => r.textContent).join('').match(/好好休息/g)).toHaveLength(7)
+  expect(rows().map(r => r.textContent).join('').match(/未安排/g)).toHaveLength(7)
   expect(buttons().find(b => b.textContent.includes('载入入门计划'))).toBeTruthy()
   const list = entries().map(b => b.textContent)
   expect(list).toHaveLength(2)

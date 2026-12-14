@@ -7,6 +7,7 @@ import { queueOf } from '../lib/queue.js'
 import { routineSources } from '../lib/session-routines.js'
 import { DEFAULT_GLYPH } from '../lib/glyphs.js'
 import { oneOffFor, plannedRoutines } from '../lib/easy-plan-date.js'
+import { effectiveRoutineIds } from '../lib/history.js'
 import { favRoutinesFirst, isFavRoutine } from '../lib/routine-favs.js'
 import {
   starterPlanSheet, menuSheet, planHasRoutines,
@@ -80,14 +81,17 @@ export function WeekBody() {
 
       <Section title="本周计划">
         {order.map(d => {
-          const own = oneOffFor(S, isoOfDay(d))
-          const rs = own ? [own] : routinesOf(d)
+          const iso = isoOfDay(d)
+          const own = oneOffFor(S, iso)
+          const rest = S?.dayPlan?.[iso] === 'rest'
+          const ids = effectiveRoutineIds(S, iso, today)
+          const rs = rest ? [] : (own ? [own] : ids.map(id => all.find(r => r.id === id)).filter(Boolean))
           const names = rs.map(r => r.name)
           const count = rs.reduce((n, r) => n + (r.ex?.length || 0), 0)
           return (
             <Row key={d} data-day={d} data-own={own ? 'true' : undefined} accessory="chevron" onClick={() => openDay(d)}
               title={`${CN_DAYS[d]}${d === todayDow ? ' · 今天' : ''}`}
-              subtitle={names.length ? `${names.join(' + ')} · ${exCount(count)}${own ? ' · 单独安排' : ''}` : '好好休息'} />
+              subtitle={names.length ? `${names.join(' + ')} · ${exCount(count)}${own ? ' · 单独安排' : ''}` : (rest ? '休息' : '未安排')} />
           )
         })}
       </Section>
