@@ -67,12 +67,15 @@ export function derivePack(l, pack) {
 let lang = 'en'                 // set only by _setLangState, called from i18n.js setLang
 let dict = {}                   // current locale pack (empty = English fallback)
 let instr = null                // { exId: [steps] } for the current language, null = English
+let instrPending = false        // the current language's steps are still on their way (i18n.js's deferred load)
 let exerciseNames = null        // { exId: translated name }, null = original catalogue name
 let enInstr = null              // { exId: [steps] } in English, loaded on first need (instr/en.js)
 let descs = null                // { exId: description } for the current language, when it has any
 let enDescs = null              // { exId: description } in English (exercise-desc/en.js)
-let detailsLoader = null        // registered by i18n.js; fetches the two English packs above
-let detailsAsked = false
+let instrLoader = null          // registered by i18n.js; fetches the English steps
+let descLoader = null           // registered by i18n.js; fetches the English and the language's descriptions
+let instrAsked = false
+let descAsked = false
 let enParens = true               // whether translated names show the English original in parentheses
 let enOnly = false                // whether translated names are replaced entirely by the English original
 let version = 0                 // bumped on every setLang; drives the React subscription selector
@@ -147,40 +150,66 @@ export function tnf(one, other, n, shown, ...rest) {
   return v
 }
 
-// The English steps and descriptions of 5,000+ exercises are too big to sit in the bundle every
-// screen loads, so they come in their own chunk the first time an exercise's details are shown.
-// Until it lands the readers return nothing, and the loader's notify re-renders whoever asked.
-const askDetails = () => {
-  if (detailsAsked || !detailsLoader) return
-  detailsAsked = true
-  detailsLoader()
+// The English steps and the descriptions of 5,000+ exercises are too big to sit in the bundle
+// every screen loads, so they come in their own chunks the first time an exercise's details are
+// shown. Each is asked for on its own: the English steps are only the fallback for an exercise
+// the language's own pack has no entry for, so a language whose pack covers it never loads them
+// (1.7 MB). Until a chunk lands its reader returns nothing, and the loader's notify re-renders
+// whoever asked.
+const askInstr = () => {
+  if (instrAsked || !instrLoader) return
+  instrAsked = true
+  instrLoader()
+}
+const askDesc = () => {
+  if (descAsked || !descLoader) return
+  descAsked = true
+  descLoader()
 }
 
 // A load that failed: the next reader to ask after a pause tries again, and so does the browser
 // coming back online. Not at once: every render asks, and offline every try fails at once.
 let retryTimer = null
 let onOnline = null
+let retryInstr = false
+let retryDesc = false
 function clearRetry() {
   clearTimeout(retryTimer)
   retryTimer = null
   if (onOnline && typeof globalThis.removeEventListener === 'function') globalThis.removeEventListener('online', onOnline)
   onOnline = null
 }
-export function _detailsFailed(retryMs = 20000) {
+function scheduleRetry(retryMs) {
   clearRetry()
-  retryTimer = setTimeout(() => { clearRetry(); detailsAsked = false }, retryMs)
+  retryTimer = setTimeout(() => {
+    clearRetry()
+    if (retryInstr) instrAsked = false
+    if (retryDesc) descAsked = false
+    retryInstr = retryDesc = false
+  }, retryMs)
   if (typeof globalThis.addEventListener === 'function') {
-    onOnline = () => { clearRetry(); detailsAsked = false; askDetails() }
+    onOnline = () => {
+      const againInstr = retryInstr, againDesc = retryDesc
+      clearRetry()
+      retryInstr = retryDesc = false
+      if (againInstr) { instrAsked = false; askInstr() }
+      if (againDesc) { descAsked = false; askDesc() }
+    }
     globalThis.addEventListener('online', onOnline)
   }
 }
+export function _instrFailed(retryMs = 20000) { retryInstr = true; scheduleRetry(retryMs) }
+export function _descFailed(retryMs = 20000) { retryDesc = true; scheduleRetry(retryMs) }
 
 // Instructions for an exercise in the current language (English steps as fallback). `st` on the
 // exercise itself still wins over nothing: a custom exercise or an older plan file carries its own.
 export const instrFor = ex => {
   const own = instr && instr[ex.id]
   if (own) return own
-  if (!enInstr) askDetails()
+  // The language's own steps are still loading (they load behind the first paint): wait for them
+  // rather than show the English ones, which would flip to the language's a moment later.
+  if (instrPending) return ex.st || []
+  if (!enInstr) askInstr()
   return (enInstr && enInstr[ex.id]) || ex.st || []
 }
 
@@ -193,23 +222,42 @@ export const descFor = ex => {
   if (!ex) return ''
   const own = descs && descs[ex.id]
   if (own) return own
-  if (!enDescs) askDetails()
+  if (!enDescs) askDesc()
   return (enDescs && enDescs[ex.id]) || ex.desc || ''
 }
 
-// i18n.js hands over the loader here; core itself never imports a chunk.
-export function _setDetailsLoader(fn) { detailsLoader = fn; detailsAsked = false; clearRetry() }
+// i18n.js hands over the loaders here; core itself never imports a chunk.
+export function _setInstrLoader(fn) { instrLoader = fn; instrAsked = false }
+export function _setDescLoader(fn) { descLoader = fn; descAsked = false }
 
-// Called once the English packs (and the language's descriptions, if any) have loaded. A pack
-// that did not come (offline, before the worker had it) stays missing, not empty: an empty one
-// would show no steps until the next reload. `forLang` is the language the descriptions were
-// loaded for: switched away from while they loaded, they are not this language's and are not
-// kept (the English packs are the same for every language). False then, and the caller loads
+// The current language's steps are on their way: until they land instrFor waits for them.
+export function _setInstrPending(on) { instrPending = !!on }
+
+// The language's own steps arriving after the first paint (i18n.js setLang's deferred load).
+// False, and nothing changes, when the language moved on while they were loading.
+export function _setInstr(newInstr, forLang = lang) {
+  if (forLang !== lang) return false
+  instrPending = false
+  instr = lang === 'en' || !INSTR_LANGS.includes(baseLang(lang)) ? null : (newInstr || null)
+  version++
+  return true
+}
+
+// Called once the English steps have loaded. A pack that did not come (offline, before the
+// worker had it) stays missing, not empty: an empty one would show no steps until the next
+// reload.
+export function _setEnInstr(pack) {
+  if (pack) { enInstr = pack; retryInstr = false }
+  version++
+}
+
+// Called once the English descriptions and the language's own, if it has some, have loaded. A
+// pack that did not come stays missing, not empty. `forLang` is the language the descriptions
+// were loaded for: switched away from while they loaded, they are not this language's and are
+// not kept (the English ones are the same for every language). False then, and the caller loads
 // the current language's own.
-export function _setDetails(newEnInstr, newEnDescs, newDescs, forLang = lang) {
-  enInstr = newEnInstr || enInstr
-  enDescs = newEnDescs || enDescs
-  if (enInstr && enDescs) clearRetry()
+export function _setDescs(newEnDescs, newDescs, forLang = lang) {
+  if (newEnDescs) { enDescs = newEnDescs; retryDesc = false }
   const current = forLang === lang
   if (current) descs = lang === 'en' ? null : (newDescs || null)
   version++
@@ -331,6 +379,8 @@ export function _setLangState(newLang, newDict, newInstr, newExerciseNames, show
   lang = LANGS[newLang] ? newLang : 'en'
   // The old language's descriptions are not this one's: English until its own have loaded.
   if (lang !== was) descs = null
+  // Steps still on their way belonged to the language this call replaces.
+  instrPending = false
   dict = lang === 'en' ? {} : (newDict || {})
   instr = lang === 'en' || !INSTR_LANGS.includes(baseLang(lang)) ? null : (newInstr || null)
   exerciseNames = lang === 'en' || !EXERCISE_NAME_LANGS.includes(baseLang(lang))

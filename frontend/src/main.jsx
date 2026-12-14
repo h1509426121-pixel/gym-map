@@ -67,7 +67,9 @@ const render = () => createRoot(document.getElementById('root')).render(
 )
 // Easy Pro 只有一种界面语言：简体中文，动作名后面也不附英文原文（lib/easy-defaults.js）。
 // 语言包在第一次绘制之前加载好，界面不会先闪一下英文；包没到也照常启动（最多等 1.5 秒）。
-const langReady = Promise.race([setLang(EASY_LANG, false, false).catch(() => {}), new Promise(r => setTimeout(r, 1500))])
+// 动作说明包（最大的一份，约 1.4 MB）不挡第一次绘制：首帧之后才取，取到之前动作详情里不显示
+// 说明，不会先闪一下英文（lib/i18n.js setLang 的 deferInstr）。
+const langReady = Promise.race([setLang(EASY_LANG, false, false, { deferInstr: true }).catch(() => {}), new Promise(r => setTimeout(r, 1500))])
 // The phone app first asks which build it is (lib/build-caps.js): openGym Offline must never show
 // a sync button, not even for a frame. The answer is a few milliseconds; a shell that never
 // answers still gets its app after a moment.

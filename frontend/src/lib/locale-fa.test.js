@@ -6,7 +6,7 @@ import {
   dateLocale, descFor, exerciseNameFor, exerciseNameSearchText, getLang,
   instrFor, instrTranslated, setLang, t, tn,
 } from './i18n.js'
-import { _setDetails } from './i18n-core.js'
+import { _setEnInstr, _setDescs } from './i18n-core.js'
 import { EXDB } from './exercises-data.js'
 import { printShell } from './print-doc.js'
 import fa from '../locales/fa.js'
@@ -181,7 +181,8 @@ describe('Persian exercise catalogue', () => {
 
   it('retains English instructions, descriptions, and custom names when untranslated', async () => {
     await setLang('fa')
-    _setDetails(englishSteps, englishDescriptions, null)
+    _setEnInstr(englishSteps)
+    _setDescs(englishDescriptions, null)
     const untranslated = EXDB.find(e => !steps[e.id] && englishSteps[e.id])
     expect(instrFor(untranslated)).toEqual(englishSteps[untranslated.id])
     expect(instrTranslated(untranslated)).toBe(false)
