@@ -76,7 +76,7 @@ export function entryProgress(entry) {
 
 /** 上次练这个动作练了什么，写成一行参考；没有练过就是 null（不写「上次 0」）。 */
 export function lastLine(S, entry, { speedUnit = null } = {}) {
-  const last = lastEntryFor(S, entry?.id, entry?.rid)
+  const last = lastEntryFor(S, entry?.id, entry?.rid, entry)
   const sets = list(last?.sets)
   if (!sets.length) return null
   const unit = exUnitOf(S, entry.id)

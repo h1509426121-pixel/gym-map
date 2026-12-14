@@ -8,6 +8,7 @@ import { withDayApart } from '../lib/day-sessions.js'
 import { Segmented, Row, Button } from './ui.jsx'
 import { exCount, exerciseNameText, fmtDate, todayISO, weekOrder, weekStartOf } from '../lib/format.js'
 import { glyphOf } from '../lib/glyphs.js'
+import { effectiveRoutineIds } from '../lib/history.js'
 
 // 周计划里点开某一天：安排这一天的训练，或者直接给这一天加动作。
 //
@@ -29,13 +30,31 @@ export default function EasyPlanDaySheet({ day, iso, close }) {
   const own = oneOffFor(S, iso)
   const editable = iso >= todayISO()
   const order = weekOrder(weekStartOf(S)).filter(d => d !== day)
+  const restOverride = S?.dayPlan?.[iso] === 'rest'
+  const effective = restOverride ? [] : effectiveRoutineIds(S, iso, todayISO())
 
   const toggle = id => update(s => {
     const ids = [].concat(s.week?.[day] || [])
     const next = ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id]
     if (next.length) s.week[day] = next; else delete s.week[day]
+    if (s.dayPlan?.[iso] === 'rest') {
+      const nextDay = { ...(s.dayPlan || {}) }
+      delete nextDay[iso]
+      s.dayPlan = nextDay
+    }
   })
-  const rest = () => { update(s => { delete s.week[day] }); close() }
+  const rest = () => { update(s => {
+    const nextDay = { ...(s.dayPlan || {}) }
+    nextDay[iso] = 'rest'
+    s.dayPlan = nextDay
+    const one = oneOffFor(s, iso)
+    if (one) s.routines = (s.routines || []).filter(r => r.id !== one.id)
+  }); close() }
+  const clearRest = () => update(s => {
+    const nextDay = { ...(s.dayPlan || {}) }
+    delete nextDay[iso]
+    s.dayPlan = nextDay
+  })
 
   const copyTo = target => {
     const was = [].concat(S.week?.[target] || [])
@@ -93,13 +112,14 @@ export default function EasyPlanDaySheet({ day, iso, close }) {
       <h4 className="sec">这一天的训练</h4>
       <div className="sect-b">
         {routines.map(r => {
-          const on = cur.includes(r.id)
+          const on = effective.includes(r.id)
           return (
             <Row key={r.id} icon={glyphOf(r.emoji)} title={r.name} value={exCount(r.ex.length)}
               accessory={on ? 'check' : 'none'} onClick={() => toggle(r.id)} />
           )
         })}
-        <Row icon="moon" iconTint="var(--grey)" title="好好休息" accessory={!cur.length ? 'check' : 'none'} onClick={rest} />
+        <Row icon="moon" iconTint="var(--grey)" title="休息" accessory={restOverride ? 'check' : 'none'} onClick={rest} />
+        {restOverride && <Button variant="ghost" size="sm" onClick={clearRest}>取消当天休息</Button>}
       </div>
 
       {/* 同一天两个以上模板：合在一起练，还是各练各的（和上游 dayAssignSheet 同一套数据）。 */}
