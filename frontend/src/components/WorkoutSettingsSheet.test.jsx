@@ -68,7 +68,7 @@ describe('the in-workout settings sheet', () => {
     act(() => row('Vibrate').querySelector('[role=switch]').click())
     act(() => row('Flash the screen').querySelector('[role=switch]').click())
     act(() => row('Keep screen awake').querySelector('[role=switch]').click())
-    act(() => [...row('Effort per set').querySelectorAll('button')].find(b => b.textContent === 'RIR').click())
+    act(() => row('Effort per set').querySelector('[role=switch]').click())
     act(() => [...row('Exercise animations').querySelectorAll('button')].find(b => b.textContent === 'Small').click())
     expect(S()).toMatchObject({ sound: true, vibrate: false, timerFlash: true, keepAwake: false, effort: 'rir', gifSize: 'mini' })
   })

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { nextTrainingDay, modeOf, isTimed, fmtSec, setLabel, defaultConfig, pickedExerciseConfig, lastLoggedShape, buildSets, freestyleConfig, exLine, workoutVolume, bestWeightFor, bestWeightForEntry, completedRepsOf, metricRowsForEntry, effortOf, stepEffort, capEffort, isBw, isPerSide, sideReps, repStep, cascadeWeight, insertWarmupRow, makeWarmupAt, canBeWarmup, makeWorkAt, removeRowAt, removeLastSet, setSpanAt, workSetsDone, setsDone, setsDoneActive, setUnits, doneUnits, setUnitsTotal, pairAdjacent, unpairSuperset, supersetUnits, sessionSections, applyIntensifierPlan, pinnedNoteFor, exNoteFor, effectiveRoutineIds, effectiveRoutines, effectiveRoutineId, effectiveRoutine, lastEntryFor, entryExcluded, entryRoutineId, setsRepsOf, newExDefaultsOf, NEW_EX_DEFAULTS } from './history.js'
+import { nextTrainingDay, modeOf, isTimed, fmtSec, setLabel, defaultConfig, pickedExerciseConfig, lastLoggedShape, buildSets, freestyleConfig, exLine, workoutVolume, bestWeightFor, bestWeightForEntry, completedRepsOf, metricRowsForEntry, effortOf, effortScaleFor, stepEffort, capEffort, isBw, isPerSide, sideReps, repStep, cascadeWeight, insertWarmupRow, makeWarmupAt, canBeWarmup, makeWorkAt, removeRowAt, removeLastSet, setSpanAt, workSetsDone, setsDone, setsDoneActive, setUnits, doneUnits, setUnitsTotal, pairAdjacent, unpairSuperset, supersetUnits, sessionSections, applyIntensifierPlan, pinnedNoteFor, exNoteFor, effectiveRoutineIds, effectiveRoutines, effectiveRoutineId, effectiveRoutine, lastEntryFor, entryExcluded, entryRoutineId, setsRepsOf, newExDefaultsOf, NEW_EX_DEFAULTS } from './history.js'
 import { makeSideSet, setSideField, toggleSide, WEIGHT_ORIGIN_MANUAL } from './workout-model.js'
 import { EXDB } from './exercises.js'
 import { todayISO, isoOf } from './format.js'
@@ -213,6 +213,21 @@ describe('effortOf', () => {
     expect(effortOf(undefined)).toBe('none')
     // a junk value with the old flag still set falls back rather than showing nothing
     expect(effortOf({ effort: 'nope', showRir: true })).toBe('rir')
+  })
+})
+
+describe('effortScaleFor', () => {
+  const rated = (field, n) => ({ workouts: [{ entries: [{ sets: Array.from({ length: n }, () => ({ [field]: 2, done: true })) }] }] })
+  it('is RIR for a profile that never rated a set', () => {
+    expect(effortScaleFor({})).toBe('rir')
+    expect(effortScaleFor(null)).toBe('rir')
+    expect(effortScaleFor({ workouts: [{ entries: [{ sets: [{ w: 60, r: 8, done: true }] }] }] })).toBe('rir')
+  })
+  it('keeps the scale a profile’s own ratings are written in', () => {
+    expect(effortScaleFor(rated('rpe', 3))).toBe('rpe')
+    expect(effortScaleFor(rated('rir', 3))).toBe('rir')
+    // a mixed history (an import in the other scale) goes to RIR, the scale everything is kept in
+    expect(effortScaleFor({ workouts: [...rated('rpe', 1).workouts, ...rated('rir', 2).workouts] })).toBe('rir')
   })
 })
 

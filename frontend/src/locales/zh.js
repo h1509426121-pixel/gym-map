@@ -1161,7 +1161,7 @@ export default {
   'RPE': '强度',
   'Effort per set': '每组强度',
   'What are RIR and RPE?': '余力和强度是什么？',
-  'How hard a set was, logged next to weight and reps. Two scales for the same judgement, counted from opposite ends.': '记录这一组有多吃力，就写在重量和次数旁边。同一个判断的两种标度，只是从相反的一端开始数。',
+  'How hard a set was, logged next to weight and reps. Two scales for the same judgement, counted from opposite ends.': '记录这一组有多吃力，就写在重量和次数旁边。打开后点一下感受就行，不用先选标度。',
   'How it felt': '感受',
   'Nothing left, went to failure': '一点不剩，做到力竭',
   'One more rep in the tank': '还能再做一次',
@@ -1173,7 +1173,7 @@ export default {
   'Tap how many reps you had left, or type an exact {0}.': '点选你还能再做几次，或直接输入准确的 {0}。',
   'Exact {0}': '准确的 {0}',
   'Clear rating': '清除评分',
-  'RIR counts the reps you left in the tank; RPE reads the same effort off a 10-point scale, so RPE ≈ 10 − RIR. Pick whichever you already think in.': '余力数的是你还留了几次；强度把同样的吃力程度放到 10 分制里来读，所以强度 ≈ 10 − 余力。选你习惯的那种就行。',
+  'RIR counts the reps you left in the tank; RPE reads the same effort off a 10-point scale, so RPE ≈ 10 − RIR. Pick whichever you already think in.': '平时用余力记：数的是这一组还留了几次。强度把同样的吃力程度放到 10 分制里来读，所以强度 ≈ 10 − 余力；以前按强度记的档案照旧按强度记，记过的组保留原来的数字。',
   'The highlighted row is where most working sets land. Sets you have already logged keep their own scale, and nothing else reads the value, so progression and estimated 1RM are unaffected.': '高亮那一行是大多数正式组落在的位置。已经记录的组保留原来的标度，而且别的地方不会读取这个值，所以进阶和预估最大重量都不受影响。',
   // --- effort in the stats ---
   'Effort': '强度',

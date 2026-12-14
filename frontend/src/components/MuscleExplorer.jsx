@@ -12,7 +12,6 @@ import { nameIn } from '../lib/a11y-name.js'
 import BodyMap from './BodyMap.jsx'
 import { Thumb } from './Media.jsx'
 import Icon from './Icon.jsx'
-import ExerciseViewToggle from './ExerciseViewToggle.jsx'
 import { Button, Segmented } from './ui.jsx'
 import { useAutoMore } from '../lib/use-auto-more.js'
 import { favIds, isFav, sortFavouritesFirst } from '../lib/favourites.js'
@@ -131,7 +130,7 @@ export default function MuscleExplorer({ onPick, onDetail, onPlan, onBuild, pick
         <input className="input" placeholder={t('Search…')} value={q} onChange={e => { setQ(e.target.value); setShown(40) }} />
         {narrowed && <span className="search-count" role="status" aria-label={exCount(exercises.length)}>{fmtNum(exercises.length)}</span>}
         {q && <button className="clear" onClick={() => { setQ(''); setShown(40) }} aria-label={t('Clear')}><Icon name="xmark" /></button>}
-      </div><ExerciseViewToggle /></div>
+      </div></div>
       {/* Changing body part keeps the equipment filter (issue #71, same rule as Library): the
           eqOn fallback above drops it only for this view if the new body part has nothing under
           it, without forgetting the choice. "All" clears it, since it spans every body part. */}
@@ -145,7 +144,7 @@ export default function MuscleExplorer({ onPick, onDetail, onPlan, onBuild, pick
         <button className={'chip nocap' + (!eqOn.length ? ' on' : '')} aria-pressed={!eqOn.length} onClick={() => { setEq([]); setShown(40) }}>{t('Any equipment')}</button>
         {eqOpts.map(x => <button key={x} className={'chip' + (eqOn.includes(x) ? ' on' : '')} aria-pressed={eqOn.includes(x)} onClick={() => { setEq(e => togglePick(e, x)); setShown(40) }}>{t(x)}</button>)}
       </div>}
-      <div className={'list' + (S.exerciseView === 'cards' ? ' ex-grid' : '')}>
+      <div className="list">
         {exercises.slice(0, shown).map(e => {
           const best = bestWeightFor(S, e.id)
           const w = musclesOf(e)
