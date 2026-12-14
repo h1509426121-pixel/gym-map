@@ -124,7 +124,7 @@ describe('the root', () => {
     // #1105: what you change each week, then what you set once, then connections (option C)
     // Easy Pro's policy: no Integrations page (the module is off, but the page carried no `mod` of
     // its own) and no assistants row (that screen is not served).
-    expect(titles()).toEqual(['账户', '健康设备', '回收站与冲突记录', 'Workout', 'Rest alerts', 'Plan & schedule', 'Units & language', 'Equipment', 'Look & Home', 'Modules', 'Data & backup', '隐私与安全', 'About & updates'])
+    expect(titles()).toEqual(['账户', '健康设备', '回收站与冲突记录', 'Workout', 'Rest alerts', 'Plan & schedule', 'Units & language', 'Equipment', 'Look & Home', 'Data & backup', '隐私与安全', 'About & updates'])
     expect([...host.querySelectorAll('.sect-t')].map(h => h.textContent)).toEqual(['Training', 'Set once'])
     expect(rowTitled('Workout').querySelector('.lrow-v').textContent).toBe('1:30 rest')
     expect(rowTitled('Rest alerts').querySelector('.lrow-v').textContent).toBe('Sound · Vibrate')
@@ -272,11 +272,6 @@ describe('the root', () => {
     expect(mocks.navs).toEqual([['/settings/alerts'], ['/account', { state: { from: '/settings' } }]])
   })
 
-  it('the assistants\' row is not offered in a build that does not serve that screen', () => {
-    mount()
-    expect(rowTitled('Use your subscription')).toBeUndefined()
-  })
-
   it('searches every setting and a hit goes to its page with the row to flash', () => {
     mount()
     const input = host.querySelector('.sp-search input')
@@ -299,13 +294,6 @@ describe('the root', () => {
 // the one Settings builds (views/Settings.jsx) for the same mocks; push-dependent web rows are
 // the exception the page settles on open (`via`), tested on their own below.
 describe('the search lands on a row', () => {
-  // CodeRabbit on #1129: the subscription row sits on the root now, so its hit says Settings, not Look & Home.
-  it('finds Use your subscription on the first screen', () => {
-    const hit = searchSettings('subscription', guestWeb, s => s).find(h => h.title === 'Use your subscription')
-    expect(hit.trail).toBe('Settings')
-    expect(searchSettings('look', guestWeb, s => s).map(h => h.title)).not.toContain('Use your subscription')
-  })
-
   // CodeRabbit on #1120: a hit must lead to a row that is there, and say it once.
   it('offers no row the page will not show, and no hit twice', () => {
     const titles = (q, c) => searchSettings(q, c, s => s).map(h => h.title)
@@ -507,7 +495,7 @@ describe('the pages', () => {
   it('each search entry is a row on its page (guest in a browser)', () => {
     const byPage = {}
     for (const e of SEARCH) if (pageVisible(PAGES[e.page].parent || e.page, guestWeb) && (!e.when || e.when(guestWeb))) (byPage[e.page] ||= []).push(e.title)
-    expect(Object.keys(byPage).sort()).toEqual(['about', 'account', 'advanced', 'alerts', 'data', 'equipment', 'integrations', 'live', 'look', 'modules', 'plan', 'privacy', 'units', 'voice', 'workout'])
+    expect(Object.keys(byPage).sort()).toEqual(['about', 'account', 'advanced', 'alerts', 'data', 'equipment', 'integrations', 'live', 'look', 'plan', 'privacy', 'units', 'voice', 'workout'])
     for (const [page, want] of Object.entries(byPage)) {
       mount(page)
       // A row, or a button with the same words (the "Works with" chips on Integrations).

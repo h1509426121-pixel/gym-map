@@ -14,6 +14,9 @@ import { MUSCLE_NAME } from './muscles.js'
 const list = v => (Array.isArray(v) ? v : [])
 const RECENT_DAYS = 30
 const RELEVANCE_HEAD = 10
+// 名字按中文排序用的比较器：只建一次。localeCompare 每次调用都要重新解析区域，比这个慢得多。
+const zhCollator = new Intl.Collator('zh-Hans-CN')
+const nameOf = e => exerciseNamePlain(e) || e.n || e.id
 
 /** 每个动作最近一次训练的时间（毫秒）；没练过的不在里面。 */
 export function lastUsedOf(S) {
@@ -65,13 +68,14 @@ export function rankExercises(S, items, { now = Date.now() } = {}) {
     if (!profile || exAvailable(S, e)) return 3
     return 4
   }
-  const name = e => exerciseNamePlain(e) || e.n || e.id
+  // 名字与常用度每个动作只算一次：排序要比较几万次，每次现算一遍展示名（带英文括号的那条路径）
+  // 正是打开「添加动作」卡住一秒多的原因（实测 4× CPU 降速 1530 ms）。顺序与原来完全一致。
   return items
-    .map((e, i) => ({ e, i, b: bucket(e) }))
+    .map((e, i) => ({ e, i, b: bucket(e), s: everydayScore(e), n: nameOf(e) }))
     .sort((x, y) => (x.b - y.b)
       || (x.b === 0 ? ((last.get(y.e.id) || 0) - (last.get(x.e.id) || 0)) : x.b === 1 ? ((count.get(y.e.id) || 0) - (count.get(x.e.id) || 0)) : 0)
-      || (everydayScore(y.e) - everydayScore(x.e))
-      || name(x.e).localeCompare(name(y.e), 'zh-Hans-CN')
+      || (y.s - x.s)
+      || zhCollator.compare(x.n, y.n)
       || (x.i - y.i))
     .map(x => x.e)
 }

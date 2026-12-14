@@ -38,7 +38,7 @@ describe('the Easy Pro product policy', () => {
     expect(EASY_OFF_PAGES).toEqual(['integrations'])
     const ctx = { offPages: EASY_OFF_PAGES }
     expect(pageVisible('integrations', ctx)).toBe(false)
-    for (const page of ['workout', 'alerts', 'plan', 'units', 'equipment', 'look', 'modules', 'data', 'about']) {
+    for (const page of ['workout', 'alerts', 'plan', 'units', 'equipment', 'look', 'data', 'about']) {
       expect(pageVisible(page, ctx), page).toBe(true)
     }
   })

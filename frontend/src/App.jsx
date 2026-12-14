@@ -100,11 +100,9 @@ function lazyView(load) {
 // Easy Pro's own second-level pages that open on demand (the ones a session is likely to open are
 // kept by the service worker after the first start; see lazyView).
 const Measurements = lazyView(() => import('./views/Measurements.jsx'))
-const Journal = lazyView(() => import('./views/Journal.jsx'))
 const ProgressPhotos = lazyView(() => import('./views/ProgressPhotos.jsx'))
 // The tabs and screens past Home (Stats, History, the Library, Settings, ...) as well: a start
 // only needs Home, and these are fetched right behind it the same way.
-const CheckIn = lazyView(() => import('./views/CheckIn.jsx'))
 const RoutineEdit = lazyView(() => import('./views/RoutineEdit.jsx'))
 const Programmes = lazyView(() => import('./views/Programmes.jsx'))
 const ProgrammeEdit = lazyView(() => import('./views/Programmes.jsx').then(m => ({ default: m.ProgrammeEdit })))
@@ -484,9 +482,6 @@ function Shell() {
       <Route path="/recover" element={<EasyRecover />} />
       <Route path="/account" element={<EasyAccount />} />
       <Route path="/profiles" element={<EasyProfiles />} />
-      {/* A module switched off (Settings → Modules, lib/modules.js) takes its screens with it: the
-          route falls through to the catch-all redirect below. The data stays where it is. */}
-      {isOn(S, 'checkin') && <Route path="/checkin" element={<CheckIn />} />}
       {/* 周计划站点（/plan）是训练页容器里的一个站点（Stations），也是唯一的计划页面：上游的完整计划页
           （日程 / 训练模板两套视图、循环计划编辑器）不再有路由，也不再有入口。 */}
       <Route path="/plan/r/:id" element={<RoutineEdit />} />
@@ -497,7 +492,6 @@ function Shell() {
       <Route path="/history" element={<EasyHistory />} />
       <Route path="/library" element={<Library />} />
       <Route path="/muscles" element={<Muscles />} />
-      <Route path="/journal" element={<Journal />} />
       {isOn(S, 'body') && <Route path="/progress-photos" element={<ProgressPhotos />} />}
       {isOn(S, 'body') && <Route path="/measurements" element={<Measurements />} />}
       {/* The upstream screens Easy Pro does not serve — the instance admin dashboard, the trainer

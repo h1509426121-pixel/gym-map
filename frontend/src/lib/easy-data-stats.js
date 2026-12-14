@@ -81,7 +81,7 @@ export function growthEligible(s, { timed = false } = {}) {
 
 /** 同条件分组键：档案 + 动作 + 器械 + 计重方式 + 是否单侧。 */
 export const growthKey = (s, canonical = id => id) =>
-  JSON.stringify([s.profileId, canonical(s.movementId), s.equipmentId || null, s.mode, Boolean(s.perSide)])
+  `${s.profileId}\u0001${canonical(s.movementId)}\u0001${s.equipmentId || null}\u0001${s.mode}\u0001${Boolean(s.perSide)}`
 
 /** 这条记录能比什么：计时比时长；否则「同次数比重量」与「同重量比次数」两条。 */
 export function growthDimensions(s, timed = false) {
@@ -110,7 +110,9 @@ export function growthSummary(rows, { start, end, canonical = id => id, isTimed 
     if (!s.day || s.day > end || !growthEligible(s, { timed })) continue
     const group = growthKey(s, canonical)
     for (const d of growthDimensions(s, timed)) {
-      const k = JSON.stringify([group, d.type, d.basis])
+      // 键用拼接（\u0001 分隔，各段不会含它）：原来每条记录每个维度都要 JSON.stringify 一次，
+      // 6000 条记录就是两万多次数组分配，是数据页打开时最大的一块主线程时间。
+      const k = `${group}\u0001${d.type}\u0001${d.basis}`
       let g = groups.get(k)
       if (!g) { g = { group, d, days: new Map() }; groups.set(k, g) }
       const prior = g.days.get(s.day)
@@ -119,7 +121,8 @@ export function growthSummary(rows, { start, end, canonical = id => id, isTimed 
   }
   for (const { group, d, days } of groups.values()) {
     let best = null, from = null, latest = null
-    for (const [, s] of [...days].sort((a, b) => a[0].localeCompare(b[0]))) {
+    // 日期是定宽的 ISO 串，直接比大小就是按时间先后（localeCompare 在这里只是慢）。
+    for (const [, s] of [...days].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))) {
       const v = s[d.metric]
       if (best === null) { best = v; continue }
       if (!better(d, v, best)) continue
@@ -129,7 +132,7 @@ export function growthSummary(rows, { start, end, canonical = id => id, isTimed 
     if (!latest || from === null) continue
     const result = { ...describeGrowth(d, from, latest[d.metric]), set: latest }
     if (!result.delta) continue
-    const k = JSON.stringify([group, d.type]), old = unique.get(k)
+    const k = `${group}\u0001${d.type}`, old = unique.get(k)
     if (!old || result.delta > old.delta || (result.delta === old.delta && result.set.day > old.set.day)) unique.set(k, result)
   }
   return [...unique.values()].sort((a, b) => b.set.day.localeCompare(a.set.day) || a.type.localeCompare(b.type))
@@ -176,9 +179,8 @@ function weightModeOf(exId, target) {
  * 新版一行 → 比较用的记录。证据不足就是 null（不参与力量进步）：
  * 没做完的行、有氧 / 里程行、左右不一致的单侧行、读不出次数或重量的行。
  */
-export function newRowRecord(workout, entry, row, profileId = null) {
+export function newRowRecord(workout, entry, row, profileId = null, day = workoutDay(workout)) {
   if (!isMap(row) || row.done !== true) return null
-  const day = workoutDay(workout)
   const movementId = entry?.id ?? null
   if (!day || !movementId) return null
   const target = isMap(entry.target) ? entry.target : {}
@@ -230,10 +232,12 @@ export function comparableRecords({ legacyRows = [], workouts = [], profileId = 
   const legacyIds = new Set(legacy.map(row => String(row.id)))
   const out = [...legacy]
   for (const workout of list(workouts)) {
+    // 这一堂的日期只算一次：原来每一组都重新解析一遍日期（6000 组就是 6000 次）。
+    const day = workoutDay(workout)
     for (const entry of list(workout?.entries)) {
       for (const row of list(entry?.sets)) {
         if (row?.sid != null && legacyIds.has(String(row.sid))) continue
-        const record = newRowRecord(workout, entry, row, profileId)
+        const record = newRowRecord(workout, entry, row, profileId, day)
         if (record && (!today || record.day <= today)) out.push(record)
       }
     }
@@ -263,11 +267,21 @@ export function trainingTotals({ legacyRows = [], sportDays = [], workouts = [],
   }
   const sports = list(sportDays).filter(day => isDay(day) && day <= today)
   const start = legacyWeekStart(today)
-  const daysOf = from => new Set([...setDays, ...sports].filter(day => !from || day >= from)).size
+  const daysOf = from => {
+    const seen = new Set()
+    for (const day of setDays) if (!from || day >= from) seen.add(day)
+    for (const day of sports) if (!from || day >= from) seen.add(day)
+    return seen.size
+  }
+  const setsOf = from => {
+    let n = 0
+    for (const day of setDays) if (!from || day >= from) n++
+    return n
+  }
   return {
     today,
     weekStart: start,
-    week: { days: daysOf(start), sets: setDays.filter(day => !start || day >= start).length },
+    week: { days: daysOf(start), sets: setsOf(start) },
     all: { days: daysOf(''), sets: setDays.length },
   }
 }

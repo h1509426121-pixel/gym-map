@@ -11,15 +11,15 @@ import { pageVisible } from './settings-pages.js'
 
 // 训练设置 —— 设置首页「训练设置」入口的二级页。
 //
-// 详细训练参数（热身、休息计时、记录方式、训练中的显示）在这里进；计划与日程、提醒、器械与重量、
-// 功能模块是同一组训练设置，也收在这一页，设置首页不再逐行铺开。
+// 详细训练参数（热身、休息计时、记录方式、训练中的显示）在这里进；计划与日程、提醒、器械与重量
+// 是同一组训练设置，也收在这一页，设置首页不再逐行铺开。功能模块页不再有入口：普通用户不需要
+// 管理功能模块（已有的模块开关照旧按原数据生效）。
 
 const ROWS = [
   { id: 'workout', title: '详细训练参数', icon: 'play', tint: 'var(--green)' },
   { id: 'plan', title: '计划与日程', icon: 'calendar', tint: 'var(--orange)' },
   { id: 'reminders', title: '提醒', icon: 'bell', tint: 'var(--red)' },
   { id: 'equipment', title: '器械与重量', icon: 'kettlebell', tint: 'var(--indigo)' },
-  { id: 'modules', title: '功能模块', icon: 'grid', tint: 'var(--blue)' },
 ]
 
 export default function EasyTrainingPrefs() {

@@ -8,14 +8,10 @@
 import { t } from '../lib/i18n.js'
 import { ACCENT_NAMES } from '../lib/format.js'
 import { EASY_EXERCISE_MEDIA } from '../lib/easy-defaults.js'
-import { MODULES, moduleBuilt } from '../lib/modules.js'
-import { OFFLINE_OFF_MODULES } from '../lib/build-caps.js'
 
 // `mod`: the module (lib/modules.js) a page belongs to; with it off the page and its rows are gone,
 // from the root and from the search alike (pageVisible, searchSettings).
 export const PAGES = {
-  // Settings → Modules (v1.4.4): whole feature areas on and off (views/Modules.jsx).
-  modules: { title: 'Modules', icon: 'grid', tint: 'var(--blue)', kw: 'modules features plugins extras enable disable turn on off hide simplify lean minimal clutter just training everything preset' },
   workout: { title: 'Workout', icon: 'play', tint: 'var(--green)' },
   alerts: { title: 'Rest alerts', icon: 'speaker', tint: 'var(--pink)' },
   reminders: { title: 'Reminders', icon: 'bell', tint: 'var(--red)', kw: 'reminder notification sound tone ringtone' },
@@ -45,10 +41,6 @@ export const PAGES = {
   'live-custom': { title: 'Per exercise type', icon: 'slider', tint: 'var(--grey)', parent: 'live', kw: 'live widget per exercise type strength bands holds cardio carries details buttons' },
   // How the spoken cues sound (components/VoiceSettings.jsx, v1.4.5).
   voice: { title: 'Voice', icon: 'chat', tint: 'var(--teal)', parent: 'alerts', kw: 'voice voices speak speech tts spoken cues style hype drill sergeant calm deadpan lines clip record recording microphone pitch speed speaker person accent male female' },
-  // Trainers and gyms (TRAINERS=on on the server, docs/TRAINERS.md): who sees what of your training.
-  // Settings → Integrations → API tokens (docs/API_TOKENS.md): scoped tokens for MCP and scripts.
-  'api-tokens': { title: 'API tokens', icon: 'key', tint: 'var(--purple)', parent: 'integrations', mod: 'integrations', kw: 'api token tokens key mcp claude chatgpt cursor assistant planner script access revoke' },
-  trainer: { title: 'Trainer & gym', icon: 'personCircle', tint: 'var(--acc)', parent: 'account', kw: 'trainer coach personal trainer gym studio share sharing consent privacy disconnect code qr' },
   // Phone app only (#614): the gyms that get you a nudge when you arrive, the search that adds one
   // and the editor for one of them.
   gym: { title: 'Gym reminder', icon: 'mapPin', tint: 'var(--green)', parent: 'reminders', kw: 'gym location arrive geofence remind start' },
@@ -64,7 +56,7 @@ export const PAGE_IDS = Object.keys(PAGES)
 // what openGym talks to, then housekeeping. Whether a row shows is onRoot's call.
 export const ROOT_GROUPS = [
   { title: 'Training', ids: ['workout', 'alerts', 'plan', 'reminders'] },
-  { title: 'Set once', ids: ['units', 'equipment', 'look', 'modules'] },
+  { title: 'Set once', ids: ['units', 'equipment', 'look'] },
   { title: 'Connections', ids: ['watches', 'zepp', 'integrations'] },
   { ids: ['data', 'privacy', 'about'] },
 ]
@@ -90,11 +82,7 @@ export function pageVisible(page, ctx) {
   // The phone app's network log: there only (a browser has its own developer tools for that).
   if (page === 'network') return !!ctx.mobile
   // openGym Offline (lib/build-caps.js) has no network: nothing that needs a server or a connection.
-  if (ctx.offline && (page === 'zepp' || page === 'api-tokens' || page === 'trainer')) return false
-  // Only on a server that offers trainers, signed in: there is nobody to share with otherwise.
-  if (page === 'trainer') return !!ctx.trainers && !!ctx.user && !ctx.demo
-  // Signed in to a server that offers scoped tokens (API_TOKENS, on unless switched off).
-  if (page === 'api-tokens') return !!ctx.apiTokens && !!ctx.user && !ctx.demo
+  if (ctx.offline && page === 'zepp') return false
   // The phone apps' watch pages, together: there whenever one of them is.
   if (page === 'watches') return !!ctx.mobile && WATCH_PAGES.some(p => pageVisible(p, ctx))
   // The iPhone app only: the watch app ships inside it.
@@ -126,26 +114,7 @@ const signedInWeb = c => !!c.user && !c.mobile && !c.demo
 // The reminder rows: the phone's own notifications, or web push where the browser has it.
 const remind = c => !!c.mobile || !!c.pushOK
 const PUSH = 'Push notifications'
-// The words people use for each module (its row on Settings → Modules).
-const MODULE_KW = {
-  effort: 'effort rir rpe reps in reserve rating difficulty hard',
-  plates: 'plates plate math calculator barbell load warm-up warmup ramp automatic',
-  strength: 'strength level standards beginner intermediate advanced elite',
-  videos: 'form video film record camera technique set',
-  watch: 'watch apple watch wear os zepp amazfit garmin wrist',
-  checkin: 'check in check-in qr code membership card barcode nfc sticker gym',
-  body: 'body weight weigh-in weigh in scale measurements photos progress goal',
-  health: 'health apple health healthkit health connect heart rate recovery sync',
-  motivation: 'motivation streak challenges badges trophies recap wrapped year share gamification',
-  integrations: 'integrations webhook webhooks home assistant n8n mcp automation',
-}
 export const SEARCH = [
-  // Modules
-  ...MODULES.map(m => ({ page: 'modules', moduleId: m.id, title: m.title, icon: m.icon, tint: m.tint,
-    // Not built into openGym Offline at all (lib/build-caps.js).
-    ...(OFFLINE_OFF_MODULES.includes(m.id) ? { net: true } : {}),
-    get kw() { return MODULE_KW[m.id] + ' module turn on off hide' } })),
-  { page: 'modules', title: 'Start from', icon: 'slider', tint: 'var(--blue)', kw: 'preset just training body everything custom modules' },
   // Workout
   { page: 'workout', title: 'Automatic warm-ups', icon: 'sunrise', tint: 'var(--orange)', mod: 'plates', kw: 'warm-up warmup ramp automatic generator compounds' },
   { page: 'workout', title: 'Rest timer', icon: 'timer', tint: 'var(--orange)', kw: 'rest pause break seconds minutes timer countdown' },
@@ -391,9 +360,6 @@ export function searchSettings(query, ctx, tr = t) {
   for (const e of SEARCH) {
     if (ctx.easy && e.page === 'account') continue
     if (!pageVisible(PAGES[e.page].parent || e.page, ctx)) continue
-    // A module this build lacks is not a row on the Modules page either (Easy Pro's policy, openGym
-    // Offline): the search must not offer a row the page will not show.
-    if (e.moduleId && !moduleBuilt(e.moduleId)) continue
     // A page under another that its own module hides (Watches → Apple Watch).
     if (PAGES[e.page].mod && !pageVisible(e.page, ctx)) continue
     if (e.when && !e.when(ctx)) continue
@@ -401,12 +367,6 @@ export function searchSettings(query, ctx, tr = t) {
     if (e.net && ctx.offline) continue
     if (e.mod && ctx.mod && !ctx.mod(e.mod)) continue
     consider(e, false)
-  }
-  // The root's "Use your subscription" row (Connections) opens a screen of its own (views/Assistants.jsx), not a
-  // settings page; it is found like one. Not in openGym Offline or the demo, as on the root.
-  if (!ctx.offline && !ctx.demo) {
-    consider({ page: 'look', route: '/assistants', title: 'Use your subscription', icon: 'chat', tint: 'var(--acc)',
-      kw: 'claude chatgpt gemini mcp connector assistant ai plan subscription' }, true)   // a root row: its trail is Settings
   }
   return hits.sort((a, b) => a.rank - b.rank)
 }

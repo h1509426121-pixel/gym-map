@@ -35,6 +35,18 @@ export function legacyCounts(data) {
   }
 }
 
+// 同一份原文只解析一次：数据页每次挂载、账户历史每变一次都会把旧版记录重新读一遍，
+// 几年的训练记录有 3.5 MB（两万组），每次解析在慢机上就是上百毫秒的主线程时间。
+let lastKey = null, lastRaw = null, lastData = null
+const readLegacy = (storage, key) => {
+  const raw = storage.getItem(key)
+  if (raw === lastRaw && key === lastKey) return lastData
+  let data = null
+  try { data = JSON.parse(raw || 'null') } catch { data = null }
+  lastKey = key; lastRaw = raw; lastData = data
+  return data
+}
+
 /**
  * 只读取当前作用域。已登录时必须同时匹配旧账户存储键和唯一训练档案。
  */
@@ -42,7 +54,7 @@ export function findLegacyTraining(storage = globalThis.localStorage, { owner = 
   if (pending || (owner && !profileId)) return []
   const key = owner ? `${LEGACY_SCOPE_PREFIX}${owner}:${LEGACY_TRAINING_KEY}` : LEGACY_TRAINING_KEY
   try {
-    const data = JSON.parse(storage.getItem(key) || 'null')
+    const data = readLegacy(storage, key)
     if (!isLegacyTraining(data)) return []
     if (owner && (data.profiles.length !== 1 || data.profiles[0]?.id !== profileId ||
         ['sets', 'activities', 'sports', 'bodyStats', 'plans'].some(kind => list(data[kind]).some(row => row?.profileId !== profileId)))) return []
