@@ -38,7 +38,7 @@ const button = (host, text) => [...host.querySelectorAll('button')].find(el => e
 const band = (date, over = {}) => ({ summary_date: date, source: 'mi_fitness_cloud', device: '小米手环 11', device_id: 'dev-2', updated_at: date + 'T08:00:00Z', sleep_minutes: 430, resting_hr_bpm: 54, steps: 8200, ...over })
 const scale = date => ({ measured_at: date + 'T07:30:00+08:00', source: 'mi_fitness_cloud', source_record_id: 'rec-1', device: '米家八电极体脂秤 S800', device_id: 'dev-1', time_precision: 'minute', updated_at: date + 'T07:31:00Z', weight_kg: 70.4, body_fat_pct: 18.2, skeletal_muscle_mass_kg: 31.2 })
 const device = id => (
-  <MemoryRouter initialEntries={['/xiaomi/device/' + id]}>
+  <MemoryRouter initialEntries={['/xiaomi/device/' + encodeURIComponent(id)]}>
     <Routes><Route path="/xiaomi/device/:id" element={<EasyXiaomiDevice />} /></Routes>
   </MemoryRouter>
 )
@@ -91,4 +91,13 @@ it('says so when the device is not in the list', () => {
   const host = render(device('nope'))
   expect(host.textContent).toContain('这台设备不在列表里')
   expect(host.textContent).not.toContain('原始读数')
+})
+
+it('opens a device whose key is its name, spaces and all', () => {
+  const S = { unit: 'kg', healthDays: {}, healthGoal: null, bodyweight: [], measurements: [], customMeasurements: [] }
+  applyXiaomiPayload(S, { body: [], daily: [{ summary_date: today, source: 'mi_fitness_cloud', device: '小米手环 11', updated_at: today + 'T08:00:00Z', sleep_minutes: 430 }], last_sync_at: today + 'T08:05:00Z' }, { now: 1 })
+  useStore.setState({ S, update: fn => fn(useStore.getState().S), user: null })
+  const host = render(device('小米手环 11'))
+  expect(host.textContent).toContain('小米手环 11')
+  expect(host.textContent).toContain('睡眠时长 7 小时 10 分')
 })
