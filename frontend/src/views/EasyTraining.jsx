@@ -27,7 +27,11 @@ export function TodayBody() {
   const view = useMemo(() => todayView(S, today), [S, today])
 
   const doneToday = !view.live && !view.pending && view.sessions.length > 0
-  const restLine = doneToday ? '今天的训练已完成' : '今日休息'
+  // 没有训练的一天写清楚是哪一种：明确休息（只这一天）、自由安排 / 未安排，还是引用失效。
+  const restLine = doneToday ? '今天的训练已完成'
+    : view.source === 'rest' ? '今日休息'
+      : view.source === 'broken' ? '引用失效：这一天的安排指向了已经不存在的计划'
+        : '自由安排，无固定训练'
 
   const openRow = row => {
     useUI.getState().openSheet(close => <EasySetPanel exId={row.id} idx={row.idx} close={close} />)
@@ -42,6 +46,11 @@ export function TodayBody() {
 
   return (
     <>
+      {view.differs && (
+        <p className="small dim" role="status" data-live-differs style={{ margin: '0 4px 10px' }}>
+          正在进行：{view.liveName}（已记 {view.liveDone} 组）。当天排程是「{view.schedule.names.join(' + ') || '自由安排'}」——进行中的训练和已记的组不会因为改排程而改变。
+        </p>
+      )}
       {view.rows.length > 0 && (
         <section className="ep-today-progress" aria-label="今日训练进度">
           <div className="ep-today-count">

@@ -89,7 +89,7 @@ it('和训练首页同一套骨架：日期、标题、设置入口、今日 ↔
   expect(tab('周计划').getAttribute('aria-pressed')).toBe('true')
 })
 
-it('「本周计划」：周一到周日七行；排了训练的一天写训练名和动作数，未安排日明确写未安排，今天有标记', () => {
+it('「本周计划」：周一到周日七行；排了训练的一天写训练名、动作数与组数，没有安排的一天写「自由安排」，今天有标记', () => {
   mount()
   const week = [...host.querySelectorAll('.sect')].find(s => s.querySelector('.sect-t')?.textContent === '本周计划')
   expect(week).toBeTruthy()
@@ -100,7 +100,9 @@ it('「本周计划」：周一到周日七行；排了训练的一天写训练�
   expect(row(3).textContent).toContain('推胸 + 拉背')
   expect(row(3).textContent).toContain('3')
   expect(row(2).textContent).toContain('周二')
-  expect(row(2).textContent).toContain('未安排')
+  expect(row(2).textContent).toContain('自由安排')
+  expect(row(2).dataset.source).toBe('free')
+  expect(row(1).dataset.sets).toBe('2')
   const today = new Date(todayISO() + 'T12:00:00').getDay()
   expect(row(today).textContent).toContain('今天')
   expect(row((today + 1) % 7).textContent).not.toContain('今天')
@@ -114,13 +116,14 @@ it('按天设置计划：点哪一天就打开那一天的设置（Easy Pro 自�
   click(row(0))
   expect(useUI.getState().sheets).toHaveLength(2)
   expect(mocks.nav).not.toHaveBeenCalled()
-  // 面板里是 Easy Pro 自己的当天面板：可以安排这一天的训练，也可以直接给这一天加动作。
+  // 面板里是 Easy Pro 自己的当天面板：这一天的安排（仅这一天休息、给这一天加动作）与每周的固定安排分开写。
   const day = document.createElement('div')
   const r = createRoot(day)
   act(() => r.render(opened.render(vi.fn())))
-  expect(day.textContent).toContain('这一天的训练')
+  expect(day.textContent).toContain('按每周周三的固定安排')
+  expect(day.textContent).toContain('仅这一天休息')
   expect(day.textContent).toContain('推胸')
-  expect(day.textContent).toContain('休息')
+  expect(day.textContent).toContain('不排固定训练')
   act(() => r.unmount())
   useUI.setState({ sheets: [] })
 })
@@ -200,7 +203,7 @@ it('没有计划时：一句说明、新建入口和只在这种情况下出现�
   mocks.S = state()
   mount()
   expect(mine().textContent).toContain('还没有计划')
-  expect(rows().map(r => r.textContent).join('').match(/未安排/g)).toHaveLength(7)
+  expect(rows().map(r => r.textContent).join('').match(/自由安排/g)).toHaveLength(7)
   expect(buttons().find(b => b.textContent.includes('载入入门计划'))).toBeTruthy()
   const list = entries().map(b => b.textContent)
   expect(list).toHaveLength(2)

@@ -31,8 +31,26 @@ import { exView, inEntryUnit } from './ex-unit.js'
 import { beep, vibrate } from './sound.js'
 import { exerciseNameText } from './format.js'
 
+const list = v => (Array.isArray(v) ? v : [])
 const store = () => useStore.getState()
 const ui = () => useUI.getState()
+
+/**
+ * 训练首页开的一堂：计划没写重量的组，重量留空。历史里练过多少只是参考
+ * （lib/easy-today.js lastLine：同器械、同计重方式才显示），不替你写进记录。
+ * 计划自己写了重量的动作照计划来；临时加进来的动作（没有计划出处）沿用底座的做法。
+ * 纯函数：直接改传入的会话条目。
+ */
+export function blankPlannedWeights(entries) {
+  for (const e of list(entries)) {
+    if (!e?.planned || Number(e.planned.weight) > 0) continue
+    for (const row of list(e.sets)) {
+      if (!row || row.done) continue
+      if (isSideSet(row)) row.sides = { ...row.sides, L: { ...row.sides.L, w: null }, R: { ...row.sides.R, w: null } }
+      else row.w = null
+    }
+  }
+}
 
 /**
  * 开始今天这堂训练并留在训练首页：不跳进完整训练页，也不问体重（记录效率优先）。
@@ -45,6 +63,7 @@ export function startToday(ids) {
     return false
   }
   beginWorkout([].concat(ids || []), null, { stay: true })
+  store().update(s => { blankPlannedWeights(s.active?.entries) })
   return true
 }
 

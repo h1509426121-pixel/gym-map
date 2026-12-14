@@ -68,6 +68,8 @@ import { aliasMatches, choiceOpts, combineNames, rememberPicks } from './lib/imp
 import ImportChoices, { freshChoices, choicesChanged } from './components/ImportChoices.jsx'
 import { buildPlanBundle, buildProgrammeBundle, parsePlan, mergePlan } from './lib/plan-share.js'
 import { planPreview, replacePlan, restorePlanBackup } from './lib/easy-plan-import.js'
+import { isDatedPlan, parseDatedPlan } from './lib/easy-dated-plan.js'
+import EasyDatedPlanSheet from './components/EasyDatedPlanSheet.jsx'
 import { printWorkout } from './lib/report-print.js'
 import { estimate1RM, best1RM, is1RMRecord, REP_CAP, formulaOf, FORMULA_NAMES } from './lib/onerm.js'
 import { setTrendOn, setTrendsFor, lastTimeBefore, trendGlyph, trendLabel } from './lib/set-trend.js'
@@ -3214,7 +3216,13 @@ export function importPlanFile(f, onRead) {
   if (!f) return
   const rd = new FileReader()
   rd.onload = () => {
-    try { const bundle = parsePlan(rd.result, S().unit || 'kg'); onRead?.(); planImportSheet(bundle) }
+    try {
+      // 单周计划（只属于某几天的安排）走它自己的预览：逐日确认，不改每周循环模板。
+      let raw = null
+      try { raw = JSON.parse(String(rd.result || '')) } catch { /* 不是 JSON：交给 parsePlan 按普通计划文件处理 */ }
+      if (isDatedPlan(raw)) { onRead?.(); datedPlanImportSheet(parseDatedPlan(raw)); return }
+      const bundle = parsePlan(rd.result, S().unit || 'kg'); onRead?.(); planImportSheet(bundle)
+    }
     // parsePlan's own refusal is written for people; anything else is not shown raw.
     catch (e) { toast(e?.code === 'not-plan' ? t('Import failed: {0}', e.message) : t('Couldn’t read that file.')) }
   }
@@ -3222,6 +3230,7 @@ export function importPlanFile(f, onRead) {
 }
 
 export const planImportSheet = bundle => ui().openSheet(close => <PlanImport bundle={bundle} close={close} />)
+export const datedPlanImportSheet = file => ui().openSheet(close => <EasyDatedPlanSheet file={file} close={close} />)
 
 // 导入训练计划（Easy Pro）：先看完整清单，再二选一 —— 新增到我的计划（上游 mergePlan，不动现有
 // 计划）或替换现有计划（lib/easy-plan-import.js replacePlan：先存快照、可撤销、同名计划沿用原编号）。

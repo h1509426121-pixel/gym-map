@@ -6,8 +6,7 @@ import { todayISO, weekOrder, weekStartOf, weekDayOffset, startOfWeek, isoOf, ex
 import { queueOf } from '../lib/queue.js'
 import { routineSources } from '../lib/session-routines.js'
 import { DEFAULT_GLYPH } from '../lib/glyphs.js'
-import { oneOffFor, plannedRoutines } from '../lib/easy-plan-date.js'
-import { effectiveRoutineIds } from '../lib/history.js'
+import { plannedRoutines, dayArrangement } from '../lib/easy-plan-date.js'
 import { favRoutinesFirst, isFavRoutine } from '../lib/routine-favs.js'
 import {
   starterPlanSheet, menuSheet, planHasRoutines,
@@ -21,8 +20,9 @@ import { Section, Row, Button } from '../components/ui.jsx'
 // 周计划的正文（周计划这一站）——页头、日期与今日/周计划切换在容器 views/EasyTrainingPage.jsx 里，
 // 和今日共用一套。
 //
-// 只有这一个计划页面：周一到周日七行（「本周计划」），排了训练写训练名与动作数，休息日写「好好休息」，
-// 点一天就编辑那一天的训练（components/EasyPlanDaySheet.jsx：选一个或多个训练、设为休息日、
+// 只有这一个计划页面：周一到周日七行（「本周计划」），排了训练写训练名、动作数与工作组数，
+// 明确休息的那一天写「好好休息」，没有安排的一天写「自由安排」，指向已不存在计划的写「引用失效」；
+// 点一天就编辑那一天的训练（components/EasyPlanDaySheet.jsx：选一个或多个训练、仅这一天休息、
 // 复制到另一天，或者直接给这一天加动作——加的动作只属于这一天，不改模板、不改其它日子）。
 // 下面是「我的计划」（常用模板排在最前面；点开编辑、新建）和两个低频入口（动作库、更多：导入、导出、
 // 从过去的训练生成计划）。这里只改安排，不碰训练记录，也不从这里开始训练——今天练什么在训练首页。
@@ -40,11 +40,9 @@ export function WeekBody() {
   const today = todayISO()
   const todayDow = new Date(today + 'T12:00:00').getDay()
   const order = weekOrder(weekStartOf(S))
-  const all = Array.isArray(S?.routines) ? S.routines : []
   // 「我的计划」只列真正的模板：某一天的单独安排（lib/easy-plan-date.js）不是模板。
   const routines = favRoutinesFirst(plannedRoutines(S))
   const idsOf = d => [].concat(S?.week?.[d] || [])
-  const routinesOf = d => idsOf(d).map(id => all.find(r => r.id === id)).filter(Boolean)
   const daysOf = id => order.filter(d => idsOf(d).includes(id)).map(d => CN_DAYS[d])
   // 只有真的有一轮循环在跑（lib/queue.js 认得出来的队列）才说明；只是选过循环、还没排任何东西的
   // 旧状态并没有改变每天练什么，这里不写。
@@ -53,6 +51,18 @@ export function WeekBody() {
   const weekStart = startOfWeek(today, weekStartOf(S))
   const isoOfDay = d => { const x = new Date(weekStart); x.setDate(weekStart.getDate() + weekDayOffset(d, weekStartOf(S))); return isoOf(x) }
   const openDay = d => useUI.getState().openSheet(close => <EasyPlanDaySheet day={d} iso={isoOfDay(d)} close={close} />)
+  // 七天各自的有效安排：和「今日」用同一个解析（lib/easy-plan-date.js dayArrangement），
+  // 日期覆盖优先于星期模板；明确休息只影响那一天，没有安排的一天是自由安排。
+  const days = order.map(d => dayArrangement(S, isoOfDay(d), today))
+  const weekSets = days.reduce((n, day) => n + day.workSets, 0)
+  const subtitleOf = day => {
+    const names = day.routines.map(r => r.name).join(' + ')
+    if (day.source === 'rest') return '好好休息'
+    if (day.source === 'broken') return names ? `引用失效 · 现在显示 ${names}` : '引用失效'
+    if (!day.routines.length) return '自由安排'
+    const tag = day.source === 'override' ? (day.own ? ' · 单独安排' : ' · 仅这一天') : ''
+    return `${names} · ${exCount(day.exercises)} · ${day.workSets} 组${tag}`
+  }
 
   // 新建一个空计划并直接进它的编辑页（自定义计划）。和上游「新建计划」是同一条路。
   const newRoutine = () => {
@@ -79,19 +89,13 @@ export function WeekBody() {
         </p>
       )}
 
-      <Section title="本周计划">
-        {order.map(d => {
-          const iso = isoOfDay(d)
-          const own = oneOffFor(S, iso)
-          const rest = S?.dayPlan?.[iso] === 'rest'
-          const ids = effectiveRoutineIds(S, iso, today)
-          const rs = rest ? [] : (own ? [own] : ids.map(id => all.find(r => r.id === id)).filter(Boolean))
-          const names = rs.map(r => r.name)
-          const count = rs.reduce((n, r) => n + (r.ex?.length || 0), 0)
+      <Section title="本周计划" footer={weekSets ? `本周合计 ${weekSets} 组（热身组不计）` : null}>
+        {order.map((d, i) => {
+          const day = days[i]
           return (
-            <Row key={d} data-day={d} data-own={own ? 'true' : undefined} accessory="chevron" onClick={() => openDay(d)}
+            <Row key={d} data-day={d} data-source={day.source} data-sets={day.workSets} data-own={day.own ? 'true' : undefined} accessory="chevron" onClick={() => openDay(d)}
               title={`${CN_DAYS[d]}${d === todayDow ? ' · 今天' : ''}`}
-              subtitle={names.length ? `${names.join(' + ')} · ${exCount(count)}${own ? ' · 单独安排' : ''}` : (rest ? '休息' : '未安排')} />
+              subtitle={subtitleOf(day)} />
           )
         })}
       </Section>

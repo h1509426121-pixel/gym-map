@@ -119,7 +119,7 @@ def main():
             page.goto(f"{url}#/training")
             expect(page.get_by_role("heading", name="训练", exact=True).first).to_be_visible()
             body = page.locator(".ep-training").inner_text()
-            record("1 没有计划、没有训练记录", "今日休息" in body and "添加动作" in body, body[:120])
+            record("1 没有计划、没有训练记录", "自由安排" in body and "添加动作" in body, body[:120])
             page.goto(f"{url}#/data")
             body = page.locator(".ep-data").inner_text()
             record("1 没有训练记录时数据页如实写 0 天 0 组、入口照常在",

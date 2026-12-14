@@ -75,3 +75,31 @@ export function clearDatePlan(iso) {
   })
   return ok
 }
+
+/** 这一天明确休息（只影响这一天）：星期模板与训练历史都不动。 */
+export function restDate(iso) {
+  if (!iso) return false
+  let ok = false
+  useStore.getState().update(s => {
+    s.dayPlan = { ...(s.dayPlan || {}), [iso]: 'rest' }
+    ok = true
+  })
+  return ok
+}
+
+/** 拿掉这一天的覆盖（明确休息或指定某个计划），回到星期模板；只属于这一天的安排原样留着。 */
+export function clearDateOverride(iso) {
+  if (!iso) return false
+  let ok = false
+  useStore.getState().update(s => {
+    if (!s.dayPlan || s.dayPlan[iso] === undefined) return
+    const next = { ...s.dayPlan }
+    delete next[iso]
+    s.dayPlan = next
+    ok = true
+  })
+  return ok
+}
+
+// 某一天的有效安排（纯函数）在 lib/day-arrangement.js；这里原样再导出，界面照旧从这里拿。
+export { dayArrangement, plannedUnits } from './day-arrangement.js'

@@ -12,8 +12,10 @@
 //     「既计时又单侧」在 openGym 里是另一种排法（每组左右各一行），不迁。
 //   · 身体指标（体脂 / 骨骼肌 / 胸围 / 腰围 / 臀围）→ openGym 测量记录；骨骼肌量不在内置字段里，
 //     写成自定义测量 `xm-skeletal-muscle`（与小米健康读到的同一个量共用同一个字段）。
-//   · 个性化计划日 → openGym 的 routines + week（周一=1 … 周六=6、周日=0）。组数取 `targetSets`
-//     或目标文本开头的「N 组」；读不出、映射不到动作、或单侧写法有歧义的条目进 `planPending`。
+//   · 旧版周计划 → openGym 的 routines + week（周一=1 … 周六=6、周日=0）。旧版不把模板写进备份，
+//     有效的一周是按训练人的模板现算的（lib/easy-legacy-plan.js）：模板能确认就按旧版规则还原，
+//     认不出来只用显式保存过的个人覆盖，并在报告里标待确认。组数取 `targetSets` 或目标文本开头的
+//     「N 组」；读不出、映射不到动作、或单侧写法有歧义的条目进 `planPending`。
 //   · 健康记录（账户模式在 `backup._manualHealth`，本机模式是另给的一份导出文件 `healthExport`）
 //     → `healthDays` / `healthGoal`（lib/easy-health.js）：只迁饮水 / 睡眠 / 营养四项 / 步数与身体目标，
 //     餐食与食物库不迁、只计数。
@@ -27,6 +29,7 @@
 import { EXIDX, isAssisted, isBodyweightEq } from './exercises.js'
 import { LEGACY_MOVE_EXIDS } from './easy-gymmap-venue.js'
 import { legacyMovement } from './easy-legacy-moves.js'
+import { legacyWeekPlan } from './easy-legacy-plan.js'
 import { migrateHealthExport, migrateManualHealth } from './easy-health.js'
 import { normalizeMeasurementEntry } from './measurements.js'
 import { syncSideAggregate } from './workout-model.js'
@@ -44,6 +47,9 @@ const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v)
 const list = v => (Array.isArray(v) ? v : [])
 const num = v => (v == null || v === '' ? null : Number(v))
 const isDay = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
+const localDay = at => { const d = new Date(at); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-') }
+/** 旧版这条记录 / 计划动作是在哪台器械上做的（场馆器械 id；没有指定器械就是空）。 */
+const pointOf = (row, id) => String(row?.pointId ?? row?.equipmentId ?? (String(id ?? '').startsWith('equipment:') ? String(id).slice('equipment:'.length) : ''))
 
 /** 32 位 FNV-1a：只用来比对两份清单是否一致，不是安全哈希。 */
 export function checksum(ids) {
@@ -187,38 +193,6 @@ export function customDaysOf(plans, profileId) {
   return days
 }
 
-// 旧版在没有保存 planDay 时，实际仍会根据训练人的模板推导周一至周日。
-// 迁移不能把“没有显式计划项”误当成“没有计划”：只在备份明确带有模板键时还原，
-// 未知模板继续列为待确认，避免猜错训练人的课表。
-const LEGACY_TEMPLATE_DAYS = {
-  balanced: {
-    1: [['preset:leg-press', '倒蹬', 3, '10–12'], ['preset:seated-leg-curl', '坐姿腿弯举', 3, '10–15'], ['equipment:eq-16', '器械臀桥', 3, '10–15'], ['preset:core-training', '核心训练', 3, '10–15']],
-    2: [['preset:bench-press', '平板杠铃卧推', 3, '8–12'], ['preset:lat-pulldown', '高位下拉', 3, '10–12'], ['preset:chest-supported-row', '胸托划船', 3, '10–12']],
-    4: [['preset:leg-press', '倒蹬', 3, '10–12'], ['preset:seated-leg-curl', '坐姿腿弯举', 3, '10–15'], ['equipment:eq-16', '器械臀桥', 3, '10–15'], ['preset:core-training', '核心训练', 3, '10–15']],
-    5: [['preset:bench-press', '平板杠铃卧推', 3, '8–12'], ['preset:seated-cable-row', '坐姿绳索划船', 3, '10–12'], ['preset:cable-lateral-raise', '绳索侧平举', 3, '12–15'], ['preset:machine-reverse-fly', '反向飞鸟', 3, '12–15']],
-  },
-  he: {
-    1: [['preset:leg-press', '倒蹬', 2, '10–12'], ['preset:seated-leg-curl', '坐姿腿弯举', 2, '10–15'], ['equipment:eq-16', '器械臀桥', 2, '10–15'], ['equipment:eq-12', '提踵', 2, '12–15'], ['preset:plank', '平板支撑', 1, '30–45 秒']],
-    2: [['preset:bench-press', '平板杠铃卧推', 3, '8–12'], ['preset:lat-pulldown', '高位下拉', 3, '10–12'], ['preset:chest-supported-row', '胸托划船', 2, '10–12'], ['preset:pec-deck-fly', '器械夹胸', 1, '12–15']],
-    4: [['preset:leg-press', '倒蹬', 2, '10–12'], ['preset:seated-leg-curl', '坐姿腿弯举', 2, '10–15'], ['equipment:eq-16', '器械臀桥', 2, '10–15'], ['equipment:eq-12', '提踵', 1, '12–15'], ['preset:bird-dog', '鸟狗式', 2, '每侧 10 次']],
-    5: [['preset:bench-press', '平板杠铃卧推', 3, '8–12'], ['preset:seated-cable-row', '坐姿绳索划船', 2, '10–12'], ['preset:cable-lateral-raise', '绳索侧平举', 2, '12–15'], ['preset:machine-reverse-fly', '反向飞鸟', 1, '12–15'], ['preset:hammer-curl', '哑铃锤式弯举', 1, '10–12']],
-  },
-}
-const legacyTemplateKeyOf = (backup, profile) => {
-  const key = profile?.planTemplate || profile?.legacyPlanTemplate || backup?.planTemplate || backup?.legacyPlanTemplate
-  return ['balanced', 'he', 'yu'].includes(key) ? key : null
-}
-function legacyDefaultDaysOf(backup, profile) {
-  const key = legacyTemplateKeyOf(backup, profile)
-  if (!key) return { key: null, days: null }
-  const source = LEGACY_TEMPLATE_DAYS[key] || LEGACY_TEMPLATE_DAYS.he
-  const days = {}
-  for (const [weekday, moves] of Object.entries(source)) {
-    days[weekday] = { title: `${weekday === '1' || weekday === '4' ? '下肢' : '上肢'}训练`, isFreeDay: false, moves: moves.map(([id, name, sets, reps]) => ({ id, name, targetSets: sets, target: `${sets} 组 × ${reps} 次` })) }
-  }
-  return { key, days }
-}
-
 /** 组数：`targetSets` 优先，否则读目标文本开头的「N 组」；读不出就是 null。 */
 function targetSetsOf(move) {
   const n = move?.targetSets
@@ -264,6 +238,9 @@ function convertPlanMove(move, movement, moveExIds) {
   }
   if (movement?.mode === 'body') ex.bodyweight = true
   if (movement?.mode === 'dumbbell') ex.dbLoad = 'each'
+  // 在哪台器械上做（场馆器械 id）：「上次重量」只认同一台器械、同一种计重方式的记录。
+  const point = pointOf(move, move.id)
+  if (point) ex.point = point
   const alt = move.altId ? resolveExercise({ id: move.altId, name: move.altName }, moveExIds) : null
   if (alt && alt !== exId) ex.subs = [alt]
   return { ex, droppedAlt: move.altId && !alt ? String(move.altId) : null }
@@ -345,7 +322,8 @@ export function migrateProfile(backup, { profileId = null, barWeights = {}, move
     if (!byDay.has(set.day)) byDay.set(set.day, { order: [], entries: new Map() })
     const bucket = byDay.get(set.day)
     if (!bucket.entries.has(exId)) {
-      bucket.entries.set(exId, { id: exId, target: { mode: out.mode, ...out.target }, sets: [] })
+      const point = pointOf(set, set.movementId)
+      bucket.entries.set(exId, { id: exId, target: { mode: out.mode, ...out.target, ...(point ? { point } : {}) }, sets: [] })
       bucket.order.push(exId)
     }
     bucket.entries.get(exId).sets.push(out.row)
@@ -362,14 +340,17 @@ export function migrateProfile(backup, { profileId = null, barWeights = {}, move
   const metrics = convertBodyMetrics(bodyRows)
 
   const plans = list(backup.plans).filter(isMap)
-  const explicitDays = customDaysOf(plans, profile.id)
-  const legacyDefaults = legacyDefaultDaysOf(backup, profile)
-  const customDays = { ...(legacyDefaults.days || {}), ...explicitDays }
-  const hadExplicitPlan = Object.keys(explicitDays).length > 0
+  const customDays = customDaysOf(plans, profile.id)
+  // 旧版不把模板写进备份：有效的一周是按训练人的模板现算的，再让已保存的个人覆盖盖上去
+  // （lib/easy-legacy-plan.js）。模板能确认就按旧版规则还原；认不出来只用显式保存过的覆盖，预览里标待确认。
+  // 备份里任何一处写明的模板键都算训练人自己的选择（旧版与后来导出的备份写法）。
+  const explicitKey = profile.planTemplate ?? profile.legacyPlanTemplate ?? backup.planTemplate ?? backup.legacyPlanTemplate
+  const template = legacyWeekPlan(explicitKey ? { ...profile, planTemplate: explicitKey } : profile, customDays, { date: localDay(now) })
+  const effectiveDays = template.confirmed ? template.days : customDays
   const routines = [], week = {}, planPending = [], droppedAlts = []
   let planDays = 0, freeDays = 0, planMoves = 0
   for (const w of [1, 2, 3, 4, 5, 6, 7]) {
-    const dayPlan = customDays[String(w)]
+    const dayPlan = effectiveDays[String(w)]
     if (!isMap(dayPlan)) continue
     planDays += 1
     if (dayPlan.isFreeDay) { freeDays += 1; continue }
@@ -426,9 +407,10 @@ export function migrateProfile(backup, { profileId = null, barWeights = {}, move
     unmappedMovements: [...unmapped.values()],
     metricPending: metrics.invalid,
     planPending,
-    planTemplate: legacyDefaults.key,
-    planTemplatePending: !hadExplicitPlan && !legacyDefaults.key ? 'unknown-template' : null,
     planDroppedAlts: droppedAlts,
+    // 旧模板：确认了的按旧版规则还原（模板 + 已保存的个人覆盖）；认不出来的只迁显式保存过的覆盖，这里标待确认。
+    planTemplate: { key: template.key, source: template.source, confirmed: template.confirmed, days: planDays, freeDays },
+    planTemplatePending: template.confirmed ? [] : [{ profileId: profile.id, name: profile.name || '', reason: 'template-unconfirmed' }],
     health: health ? health.report : null,
     notMigrated: {
       bodyMetricRows: metrics.invalid.length,
@@ -443,9 +425,7 @@ export function migrateProfile(backup, { profileId = null, barWeights = {}, move
       '体重记录没有时间：按当天一条写入，时间戳为 0；身体指标按当天中午写入。',
       '计时动作：旧版 reps 是秒数，写成 openGym 的 sec；Σ(重量×次数) 对计时行按 0 计。',
       '单侧动作：旧版 reps 是每侧次数，写成一条 sides 行，标量 r 是两侧之和。',
-      legacyDefaults.key
-        ? `旧版模板 ${legacyDefaults.key} 已还原；显式单日/整周覆盖优先，未覆盖日沿用模板。`
-        : '未找到可确认的旧版模板；没有臆造默认训练日。',
+      '计划：模板能确认时按旧版规则还原有效的一周（模板 + 已保存的个人覆盖），否则只迁显式保存过的个性化日并在预览里标待确认；计划版本历史不迁。读不出组数、映射不到动作或单侧写法有歧义的动作列在 planPending。',
       '健康记录只迁饮水 / 睡眠 / 营养四项 / 步数与身体目标；餐食、食物库与每天的目标快照不迁（报告里给出条数），旧版导出文件仍是它们的唯一来源。',
       '未迁移的记录原样保留在本报告里，旧版数据仍是唯一来源。',
     ],

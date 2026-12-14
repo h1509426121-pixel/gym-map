@@ -11,7 +11,7 @@ import { isCardio, isHold, isDistanceEx, isOneLimb, isBodyweightEq, isAssisted, 
 import { barWeightFor } from './bar.js'
 import { phaseForSet, modeForSet, modeForEntry, isWarmupRow, isFailureSet, isDropSet, isRestPauseSet, normalizeMode, completedVolumeOf, hasCompletedWork, nextDropWeight, splitBurstReps, splitClusterReps, makeSideSet, isSideSet, syncSideAggregate, WEIGHT_ORIGIN_MANUAL, dropsOf, clustersOf } from './workout-model.js'
 import { backoffAt, backoffStepOf, backoffWeights } from './backoff.js'
-import { dbLoadOf, bellsIn, volumeFactor, historyAs, ownedFloor } from './dumbbells.js'
+import { dbLoadOf, dbLoadFor, entryDbLoad, bellsIn, volumeFactor, historyAs, ownedFloor } from './dumbbells.js'
 import { isRungRow, rungWeight } from './warmup-snap.js'
 import { bodyLoadOf, bodyweightFor, countsBodyweight } from './bw-load.js'
 const objectOf = value => value && typeof value === 'object' && !Array.isArray(value) ? value : {}
@@ -476,6 +476,29 @@ const entryIn = (w, exId, rid) => (w.entries || []).find(e => e && e.id === exId
 export const lastAcrossRoutines = S => S?.lastFrom === 'any'
 
 /**
+ * 这条历史记录能不能当这次计划的「上次」：动作相同之外，**器械与计重方式也要相同**
+ * （旧版 comparable 的口径：同一器械点位、同一计重方式、同样是否单侧）。
+ *
+ * `cfg` 是这次计划里的这条动作（`{ id, mode, bodyweight, dbLoad, side, point }`）：
+ *   · 计重方式：记录方式（次数 / 计时 / 距离 / 有氧）、是否自重、哑铃重量是每只还是合计（「按输入」也是一种）；
+ *   · 器械：`point` 是场馆器械 id（如 `eq-15`），没有指定器械时两边都是空字符串。
+ * 任何一项对不上，这条记录就只是历史，不做「上次重量」的参考。
+ */
+export function sameLoadShape(S, cfg, en) {
+  if (!cfg || !en) return true
+  const id = cfg.id ?? en.id
+  const was = { ...(en.target || {}), id }
+  if (modeOf(cfg) !== modeOf(was)) return false
+  if (isBw(cfg) !== isBw(was)) return false
+  const mine = dbLoadFor(S, cfg)
+  const theirs = entryDbLoad(en)
+  if (mine !== theirs) return false
+  if (isPerSide(cfg) !== isPerSide(was)) return false
+  if (String(cfg.point ?? '') !== String(was.point ?? '')) return false
+  return true
+}
+
+/**
  * The last counting session of an exercise: `{ d, sets, target, rid?, planned? }`, or null.
  *
  * Given a routine id, the routine's own last session of it (issue #216): the same bench press in
@@ -483,40 +506,29 @@ export const lastAcrossRoutines = S => S?.lastFrom === 'any'
  * routine that has never trained the exercise falls back to its last session anywhere, so a new
  * or copied routine starts from what you actually lift rather than from nothing. With "Last time
  * means → Any workout" (lastAcrossRoutines) the routine is ignored and the newest session wins.
+ *
+ * With `cfg` (the planned exercise), only sessions logged the same way count — same equipment and
+ * same load mode (sameLoadShape). Without it nothing is filtered, as it always was.
  */
-export function lastEntryFor(S, exId, rid, context = null) {
+export function lastEntryFor(S, exId, rid, cfg) {
   // An exercise kept per gym (#988, lib/gym-split.js) reads only this gym's (or brand's) sessions.
   S = gymSplitView(S, exId)
+  const ok = cfg ? en => sameLoadShape(S, cfg, en) : null
   if (rid && !lastAcrossRoutines(S)) {
-    const own = lastEntryIn(S, exId, rid, context)
+    const own = lastEntryIn(S, exId, rid, ok)
     if (own) return own
   }
-  return lastEntryIn(S, exId, null, context)
+  return lastEntryIn(S, exId, null, ok)
 }
 
-const sameHistoryContext = (w, entry, context) => {
-  if (!context || typeof context !== 'object') return true
-  const expectedMode = context.mode || context.weightMode
-  if (expectedMode && modeForEntry(entry, null) !== normalizeMode(expectedMode, expectedMode)) return false
-  const expectedEquipment = context.equipmentId ?? context.equipment ?? context.apparatusId ?? null
-  if (expectedEquipment != null) {
-    const actual = entry?.equipmentId ?? entry?.equipment ?? entry?.apparatusId ?? null
-    if (actual == null || String(actual) !== String(expectedEquipment)) return false
-  }
-  const expectedBrand = context.brand ?? null
-  if (expectedBrand != null && String(entry?.brand ?? '').trim().toLocaleLowerCase() !== String(expectedBrand).trim().toLocaleLowerCase()) return false
-  const expectedGym = context.gymId ?? context.gym ?? null
-  if (expectedGym != null && (w?.gym?.id == null || String(w.gym.id) !== String(expectedGym))) return false
-  return true
-}
-
-function lastEntryIn(S, exId, rid, context = null) {
+function lastEntryIn(S, exId, rid, ok = null) {
   const workouts = S.workouts || []
   for (let i = workouts.length - 1; i >= 0; i--) {
     const w = workouts[i]
     const en = entryIn(w, exId, rid)
     if (!en) continue
-    if (!sameHistoryContext(w, en, context)) continue
+    // A record logged on another piece of equipment, or with another load mode, is history only.
+    if (ok && !ok(en)) continue
     // A session that does not count — a planned deload, or a rehab block merged into a real
     // session — is not "last time" for the next regular prescription: its reps and durations
     // must not seed the rows any more than its weight seeds the progression.
