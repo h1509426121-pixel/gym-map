@@ -298,7 +298,7 @@ def main():
             for width, height in [(320, 800), (390, 844), (430, 932)]:
                 page, errors = new_page(width=width, height=height, seed={**empty, "routines": [routine], "bodyweight": [{"d": "2026-12-10", "w": 70, "t": 0}]})
                 for route_path, title in [("recovery", "恢复"), ("training", "训练"), ("data", "数据"),
-                                         ("settings/privacy", "隐私与安全"), ("settings/about", "关于")]:
+                                         ("settings/privacy", "隐私与安全"), ("settings/about", "关于与更新")]:
                     page.goto(f"{url}#/{route_path}")
                     expect(page.get_by_role("heading", name=title, exact=True).first).to_be_visible()
                     assert page.evaluate("document.documentElement.scrollWidth") <= width, f"{route_path} 横向溢出 {width}"
