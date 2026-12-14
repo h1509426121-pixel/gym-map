@@ -1,0 +1,57 @@
+{
+  "easy_pro_dated_plan": 1,
+  "name": "2026-12-14 至 2026-12-20 单周计划",
+  "unit": "kg",
+  "routines": [
+    {
+      "id": "easy-week-2026-12-14-lower-a",
+      "name": "下肢 A",
+      "ex": [
+        { "id": "8375", "shown": "倒蹬", "mode": "reps", "sets": 4, "reps": 12, "repsMin": 10 },
+        { "id": "0599", "shown": "坐姿腿弯举", "mode": "reps", "sets": 3, "reps": 15, "repsMin": 10, "point": "eq-15" },
+        { "id": "2146", "shown": "器械臀桥", "mode": "reps", "sets": 3, "reps": 15, "repsMin": 10, "point": "eq-16" },
+        { "id": "0605", "shown": "提踵", "mode": "reps", "sets": 4, "reps": 15, "repsMin": 12, "point": "eq-12" },
+        { "id": "0598", "shown": "坐姿器械髋内收", "mode": "reps", "sets": 1, "reps": 15, "repsMin": 12, "point": "eq-21" }
+      ]
+    },
+    {
+      "id": "easy-week-2026-12-14-upper-a",
+      "name": "上肢 A",
+      "ex": [
+        { "id": "0025", "shown": "平板杠铃卧推", "mode": "reps", "sets": 4, "reps": 12, "repsMin": 8, "point": "eq-29" },
+        { "id": "0150", "shown": "高位下拉", "mode": "reps", "sets": 4, "reps": 12, "repsMin": 10, "point": "eq-03a-2" },
+        { "id": "6513", "shown": "胸托划船", "mode": "reps", "sets": 4, "reps": 12, "repsMin": 10, "point": "eq-42" },
+        { "id": "0596", "shown": "器械夹胸", "mode": "reps", "sets": 3, "reps": 15, "repsMin": 12, "point": "eq-05" }
+      ]
+    },
+    {
+      "id": "easy-week-2026-12-14-lower-b",
+      "name": "下肢 B",
+      "ex": [
+        { "id": "5516", "shown": "哈克深蹲", "mode": "reps", "sets": 4, "reps": 12, "repsMin": 8, "point": "eq-37" },
+        { "id": "0599", "shown": "坐姿腿弯举", "mode": "reps", "sets": 4, "reps": 12, "repsMin": 10, "point": "eq-15" },
+        { "id": "2146", "shown": "器械臀桥", "mode": "reps", "sets": 4, "reps": 12, "repsMin": 10, "point": "eq-16" },
+        { "id": "0597", "shown": "坐姿髋外展", "mode": "reps", "sets": 3, "reps": 15, "repsMin": 12, "point": "eq-21" }
+      ]
+    },
+    {
+      "id": "easy-week-2026-12-14-upper-b",
+      "name": "上肢 B",
+      "ex": [
+        { "id": "0025", "shown": "平板杠铃卧推", "mode": "reps", "sets": 4, "reps": 12, "repsMin": 8, "point": "eq-29" },
+        { "id": "0861", "shown": "坐姿绳索划船", "mode": "reps", "sets": 4, "reps": 12, "repsMin": 10, "point": "eq-03b" },
+        { "id": "0584", "shown": "器械侧平举", "mode": "reps", "sets": 3, "reps": 15, "repsMin": 12, "point": "eq-06" },
+        { "id": "0602", "shown": "反向飞鸟", "mode": "reps", "sets": 4, "reps": 15, "repsMin": 12, "point": "eq-05" }
+      ]
+    }
+  ],
+  "days": [
+    { "date": "2026-12-14", "routines": ["easy-week-2026-12-14-lower-a"] },
+    { "date": "2026-12-15", "routines": ["easy-week-2026-12-14-upper-a"] },
+    { "date": "2026-12-16", "free": true },
+    { "date": "2026-12-17", "routines": ["easy-week-2026-12-14-lower-b"] },
+    { "date": "2026-12-18", "routines": ["easy-week-2026-12-14-upper-b"] },
+    { "date": "2026-12-19", "free": true },
+    { "date": "2026-12-20", "free": true }
+  ]
+}
