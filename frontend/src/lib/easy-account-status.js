@@ -18,7 +18,8 @@ export function useEasyAccountStatus() {
  * @param {object} st 账户状态快照（lib/easy-account.js 的 snapshot）
  * @param {{workouts?: number}} [opts] 这台设备上现在的训练次数（用来区分「读到了」和「读到 0 条」）
  * @returns {{tone: 'done'|'warn'|null, title: string, detail: string, read: boolean, importOld: boolean}}
- *   read / importOld：这一行要不要给「重新读取」「导入旧版数据」入口。
+ *   read：重新读取一次有可能读到东西（读取失败，或读到了没能并入）——只有这时才给「重新读取」；
+ *   importOld：旧记录可能在别处（原来的设备或旧版备份文件），给「导入旧版数据」入口。
  */
 export function historyStatus(st, { workouts = 0 } = {}) {
   if (!st?.signedIn) {
@@ -31,7 +32,8 @@ export function historyStatus(st, { workouts = 0 } = {}) {
     }
   }
   const h = st.history || { phase: 'idle' }
-  // 读到了、但这个账户里没有训练档案：这不是失败，是「确实没有记录」。
+  // 读到了、但这个账户里没有训练档案：这不是失败，是「确实没有记录」。再读一遍也不会多出记录，
+  // 所以不给「重新读取」；旧记录如果存在别处，走「导入旧版数据」。
   if (h.phase === 'failed' && h.reason === 'no-profile') {
     return {
       tone: null,
@@ -39,7 +41,7 @@ export function historyStatus(st, { workouts = 0 } = {}) {
       detail: workouts > 0
         ? `旧记录可能还在原来的设备上，或在旧版备份文件里。这台设备上有 ${workouts} 条本机记录。`
         : '旧记录可能还在原来的设备上，或在旧版备份文件里。',
-      read: true,
+      read: false,
       importOld: true,
     }
   }
@@ -73,7 +75,7 @@ export function historyStatus(st, { workouts = 0 } = {}) {
       tone: null,
       title: '这个账户里没有训练记录',
       detail: '旧记录可能还在原来的设备上，或在旧版备份文件里。',
-      read: true,
+      read: false,
       importOld: true,
     }
   }

@@ -24,10 +24,37 @@
 
 import { readingsOf, addWeighIn } from './weigh-ins.js'
 import { emptyMeasurement, normalizeMeasurementEntry, measurementValue } from './measurements.js'
+import { cnDate } from './easy-date.js'
 
 // 真实采集端写入的行标的是 mi_fitness_cloud；xiaomi_scale / xiaomi_band 是旧契约的设备标签。
 export const XIAOMI_SOURCES = Object.freeze(['xiaomi_scale', 'xiaomi_band', 'mi_fitness_cloud'])
 const LB_PER_KG = 2.2046226218
+
+/** 来源与设备种类在页面上的名字（设备页与设备详情页共用一份）。 */
+export const SOURCE_LABEL = Object.freeze({ xiaomi_scale: '小米体脂秤', xiaomi_band: '小米手环', mi_fitness_cloud: '小米运动健康' })
+export const KIND_LABEL = Object.freeze({ scale: '体脂秤', band: '手环', cloud: '云端同步' })
+
+const pad = n => String(n).padStart(2, '0')
+/** 一个时刻：'M月D日 HH:mm'；只有日期时只显示日期；读不出来就原样显示。 */
+export function when(value) {
+  if (!value) return ''
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(value))) return cnDate(value)
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return String(value)
+  return `${d.getMonth() + 1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+/** 分钟 → 「6 小时 10 分」。 */
+export const hm = minutes => {
+  const total = Math.max(0, Math.round(minutes))
+  const h = Math.floor(total / 60), m = total % 60
+  return h ? `${h} 小时${m ? ` ${m} 分` : ''}` : `${m} 分`
+}
+/** 一个指标的显示文字：数值 + 单位；没有单位或单位是 none 的按指标自己补。 */
+export const fieldText = (f, v) => {
+  if (f.id === 'xm-sleep-min') return `${hm(v)}`
+  const unit = f.unit === 'none' ? { 'xm-resting-hr': ' 次/分', 'xm-steps': ' 步', 'xm-basal': ' 千卡' }[f.id] || '' : f.unit === '%' ? '%' : ' ' + f.unit
+  return `${v}${unit}`
+}
 
 // 小米专有字段 → 自定义测量。unit 只用 openGym 认识的值：kg / % / none。
 // 腰臀比**不**做成自定义测量：openGym 把无单位测量四舍五入到一位小数（0.84 会变成 0.8），
@@ -275,6 +302,18 @@ export function applyXiaomiPayload(S, payload, { now = Date.now() } = {}) {
   return { weights, fields, skipped, devices: Object.keys(devices).length, lastSyncAt }
 }
 
+/** 落库结果（applyXiaomiPayload 的返回值）→ 一句给用户看的话。读取与导入文件共用。 */
+export function describeXiaomiApply(out) {
+  const parts = []
+  if (out.weights) parts.push(`新增体重 ${out.weights} 条`)
+  if (out.fields) parts.push(`更新测量值 ${out.fields} 项`)
+  const manual = out.skipped.filter(x => x.reason === 'manual-wins').length
+  const removed = out.skipped.filter(x => x.reason === 'removed').length
+  if (manual) parts.push(`${manual} 条体重因当天已有手填记录而没有写入`)
+  if (removed) parts.push(`${removed} 条体重已被你删除，没有恢复`)
+  return parts.length ? parts.join('；') + '。' : '没有新的读数。'
+}
+
 /**
  * 把一台设备从本机列表里拿掉：设备快照留在已解绑记录里（可以放回），历史读数与来源标记一律保留。
  * 服务端的绑定没有变 —— 这里只是这台设备上的显示。
@@ -330,4 +369,45 @@ export function xiaomiSummary(S) {
     }
   }).sort((a, b) => String(b.d).localeCompare(String(a.d)))
   return { devices, unbound, readings, fields: ALL_FIELDS, lastSyncAt: S.xiaomiLastSync || null }
+}
+
+/** 一天的来源标记属于哪台设备（与 applyXiaomiPayload 的 deviceKeyOf 同一口径）。 */
+const keyOfMeta = meta => meta.deviceId || meta.device || meta.source
+
+/**
+ * 一台设备的原始读数：按天一行（从新到旧），只列这台设备读到的项 —— 体重、体脂率与身体成分来自
+ * 体脂秤那条，睡眠 / 心率 / 步数来自手环那条；同一天两台设备各有一条，各自一行、各自标来源。
+ * 没有读到的项是 null：不补零、不换算。
+ */
+export function deviceReadingsOf(S, deviceId) {
+  const bodyMeta = isMap(S?.xiaomiReadings) ? S.xiaomiReadings : {}
+  const dailyMeta = isMap(S?.xiaomiDaily) ? S.xiaomiDaily : {}
+  const byDay = new Map(list(S?.measurements).map(e => [e.d, e]))
+  const weightOf = d => {
+    const day = list(S?.bodyweight).find(e => e && e.d === d)
+    const r = day ? readingsOf(day).find(x => XIAOMI_SOURCES.includes(x.src)) : null
+    return r ? { w: r.w, at: r.at, src: r.src } : null
+  }
+  const out = []
+  for (const d of new Set([...Object.keys(bodyMeta), ...Object.keys(dailyMeta)])) {
+    const body = bodyMeta[d] && keyOfMeta(bodyMeta[d]) === deviceId ? bodyMeta[d] : null
+    const daily = dailyMeta[d] && keyOfMeta(dailyMeta[d]) === deviceId ? dailyMeta[d] : null
+    if (!body && !daily) continue
+    const entry = byDay.get(d)
+    const values = {}
+    for (const f of [...(body ? XIAOMI_FIELDS : []), ...(daily ? XIAOMI_DAILY_FIELDS : [])]) {
+      const v = entry ? measurementValue(entry, 'other:' + f.id) : null
+      if (v != null) values[f.id] = v
+    }
+    const meta = body || daily
+    out.push({
+      d, kind: body ? 'body' : 'daily', source: meta.source, device: meta.device || null,
+      measuredAt: (body ? body.measuredAt : daily.updatedAt) || null,
+      weight: body ? weightOf(d) : null,
+      bodyFat: body && entry ? entry.bodyFat : null,
+      whr: body ? body.whr ?? null : null,
+      values,
+    })
+  }
+  return out.sort((a, b) => String(b.d).localeCompare(String(a.d)) || (a.kind === 'body' ? -1 : 1))
 }

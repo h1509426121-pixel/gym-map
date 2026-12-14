@@ -47,7 +47,7 @@ export const EASY_STATE_LABEL = Object.freeze({
   rest: '需要休息',
   recovering: '恢复中',
   ready: '状态平稳',
-  unknown: '暂无记录',
+  unknown: '尚无法评估',
 })
 
 /** openGym's fatigued / recovering / ready → Easy Pro's 需要休息 / 恢复中 / 状态平稳. */
@@ -63,11 +63,11 @@ export function easyStateOf(value) {
  * recovered shoulder. The slug that carries the maximum also owns the recovery estimate, because
  * the half-life is per slug (lib/recovery.js).
  *
- * A muscle reads 暂无记录 when openGym has no retained strength for it (strengthOf's floor): that
+ * A muscle reads 尚无法评估 when openGym has no retained strength for it (strengthOf's floor): that
  * is "no identifiable training to read", which is what the old engine showed as 暂无记录. A
  * muscle that was trained and has since recovered keeps its estimate and reads 状态平稳.
  * `alsoKnown` names muscles the person reported themselves (lib/easy-recovery-feedback.js: a
- * muscle with nothing to read but still sore is not 暂无记录).
+ * muscle with nothing to read but still sore is not 尚无法评估).
  *
  * @param {Record<string, number>} fatigue fatigueOf() output, keyed by drawable slug.
  * @param {Record<string, number>} strength strengthOf() output, keyed by drawable slug.

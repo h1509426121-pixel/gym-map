@@ -56,19 +56,10 @@ describe('WorkoutDetail — repeat today', () => {
     expect(active.entries.map(e => e.id)).toEqual([A, B])
     expect(active.entries[0].sets.map(s => [s.w, s.r, s.done])).toEqual([[45, 8, false], [45, 7, false]])
     expect(active.entries.some(e => 'rid' in e)).toBe(false)
-    expect(navigated).toBe('/workout')
+    // 重复训练直接开始并留在训练首页：完整训练页只留给补记与修改历史。
+    expect(navigated).toBe('/training')
     expect(useStore.getState().S.workouts[0]).toEqual(saved)
     expect(useUI.getState().toastMsg).toMatch(/1 exercise no longer exists/)
-  })
-
-  it('asks for the weigh-in first when that is on', () => {
-    const saved = workout()
-    useStore.setState(s => ({ S: { ...s.S, workouts: [saved], weighIn: true } }))
-    const host = (workoutDetailSheet(saved), renderTop())
-    act(() => { button(host, 'Repeat today').click() })
-    expect(useStore.getState().S.active).toBeNull()
-    expect(useUI.getState().sheets.length).toBe(1)
-    expect(navigated).toBeNull()
   })
 
   it('is disabled while a workout is running', () => {

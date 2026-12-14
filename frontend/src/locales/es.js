@@ -2185,6 +2185,7 @@ export default {
   'Planned sets per week, from your plan.': 'Series planificadas por semana, según tu plan.',
   // --- Settings (v1.3.11) ---
   'Timer alerts': 'Avisos del temporizador',
+  'Rest alerts': 'Avisos de descanso',
   'Reminders': 'Recordatorios',
   'Plan & schedule': 'Plan y horario',
   'Units & language': 'Unidades e idioma',

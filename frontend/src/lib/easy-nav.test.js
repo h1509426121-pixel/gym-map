@@ -12,11 +12,12 @@ it('the first-level pages are the four stations, and nothing else is one', () =>
 
 it('a path says nothing about its level: the feature pages are second-level pages', () => {
   for (const p of ['/xiaomi', '/training-prefs', '/sync', '/backup', '/recover', '/migrate', '/account', '/profiles', '/gym-map', '/history', '/health',
-    '/data/body', '/data/analysis', '/recovery/muscles', '/recovery/about', '/settings/about', '/settings/privacy', '/settings/account', '/stats', '/workout']) {
+    '/data/body', '/data/analysis', '/recovery/about', '/settings/about', '/settings/privacy', '/settings/account', '/stats', '/workout']) {
     expect(levelOf(p), p).toBe(2)
   }
   expect(levelOf('/settings')).toBe(1)
   expect(levelOf('/recovery/muscle/chest')).toBe(3)
+  expect(levelOf('/xiaomi/device/dev-1')).toBe(3)
   expect(levelOf('/plan/r/abc')).toBe(3)
   expect(levelOf('/plan/prog/abc')).toBe(3)
   // Not a page: a redirect, an unknown path.
@@ -40,7 +41,7 @@ it('the model is exactly the pages App.jsx serves', () => {
 
 it('up is another page of the model, never one below the page itself', () => {
   for (const p of ['/settings', '/xiaomi', '/sync', '/backup', '/recover', '/account', '/profiles', '/gym-map', '/history', '/health', '/migrate', '/training-prefs',
-    '/data/body', '/data/analysis', '/recovery/muscles', '/recovery/about', '/settings/look', '/recovery/muscle/chest', '/plan/r/1', '/plan/prog/1']) {
+    '/data/body', '/data/analysis', '/recovery/about', '/settings/look', '/recovery/muscle/chest', '/xiaomi/device/dev-1', '/plan/r/1', '/plan/prog/1']) {
     const up = upOf(p)
     expect(routeOf(up), `${p} → ${up}`).not.toBeNull()
     expect(up, p).not.toBe(p)

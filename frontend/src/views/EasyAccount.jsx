@@ -1,19 +1,26 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import SpNav from '../components/SpNav.jsx'
+import EasyAccountForm from '../components/EasyAccountForm.jsx'
 import { Section, Row, Button, TextField } from '../components/ui.jsx'
+import { AvatarFace, AvatarSection } from '../components/Avatar.jsx'
+import { deleteWorkoutsSheet } from '../components/DeleteWorkouts.jsx'
 import { getEasyAccount } from '../lib/easy-account-singleton.js'
 import { historyStatus } from '../lib/easy-account-status.js'
 import { loginMessage } from '../lib/easy-account-auth.js'
 import { syncStateLabel } from '../lib/easy-account-sync.js'
 import { useDuo } from '../store/useDuo.js'
 import { useStore } from '../store/useStore.js'
-import { DEMO } from '../lib/demo.js'
+import { useUI } from '../store/useUI.js'
+import { MOBILE, shareExport } from '../lib/mobile.js'
+import { todayISO } from '../lib/format.js'
 import { confirmSheet } from '../sheets.jsx'
 import Icon from '../components/Icon.jsx'
 
-// 账户 —— 设置下的二级页：数字账号 + 密码登录、读取账户全部历史、设备健康数据、云同步状态。
+// 账户 —— 设置下的二级页：我是谁（头像 + 名字）、登录状态、同步状态。
 //
+// 首屏只回答这三件事。立即同步、手动读取旧记录、服务器修订版本这些技术操作在「同步详情」
+// （views/EasySync.jsx），正常状态下不在这里出现；设置头像也并在这一页，不再另开一个入口。
 // 一个账户只对应一个本人身份；本机模式照旧保留（不登录也能完整使用）。
 // 这里不放假数据：没读到就是没读到，云同步没部署就写没部署。
 
@@ -61,20 +68,17 @@ function importText(r) {
 export default function EasyAccount() {
   const nav = useNavigate()
   const account = getEasyAccount()
-  const resetDemo = useStore(s => s.resetDemo)
   const workouts = useStore(s => (s.S?.workouts || []).length)
   const [st, setSt] = useState(() => account.status())
-  const [mode, setMode] = useState('login')
-  const [number, setNumber] = useState('')
-  const [password, setPassword] = useState('')
-  const [confirm, setConfirm] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [showChange, setShowChange] = useState(false)
   const [busy, setBusy] = useState('')
   const [msg, setMsg] = useState(null)
   const [saveBlocked, setSaveBlocked] = useState(false)
-  // 健身搭子默认收起：首屏只留账户、登录状态与同步状态。
+  // 健身搭子默认收起：首屏只留「我是谁、登录状态、同步状态」。
   const [partnersOpen, setPartnersOpen] = useState(false)
+  // 邀请码是兼容方式（老用户已经用它绑过关系；服务器没部署「按账号邀请」时也只能用它）：默认收起。
+  const [codeOpen, setCodeOpen] = useState(false)
   const [token, setToken] = useState('')
   const [linkNumber, setLinkNumber] = useState('')
   const partners = useDuo(s => s.partners)
@@ -126,62 +130,39 @@ export default function EasyAccount() {
     } finally { setBusy(''); refresh() }
   }
 
-  const submit = e => {
-    e.preventDefault()
-    if (mode === 'register' && password !== confirm) { setMsg({ tone: 'error', text: '两次输入的密码不一致。' }); return }
-    run(mode, async () => {
-      const r = mode === 'login' ? await account.login(number, password) : await account.register(number, password)
-      setNumber(''); setPassword(''); setConfirm('')
-      setMsg({ tone: 'ok', text: mode === 'login' ? (r.imported ? importText(r.imported) : '登录成功。') : '注册成功，已登录。' })
-    })
-  }
-
   const acc = st.account
   const history = historyStatus(st, { workouts })
   const syncState = syncStateLabel(st.sync, st.docSync)
+  const faceName = acc ? (String(acc.display_name || '').trim() || '?') : null
+  // 头像与名字并在这一页：点头像那一行就能换，不需要另开一个「账户」入口。
+  const openAvatar = () => useUI.getState().openSheet(close => (
+    <>
+      <AvatarSection name={acc?.display_name || null} signedIn={!!acc} />
+      <div style={{ height: 8 }} />
+      <Button variant="tinted" onClick={close}>完成</Button>
+    </>
+  ))
+  // 删除训练记录前的「先备份」：导出当前数据的备份文件。
+  const exportBackup = async () => {
+    const json = JSON.stringify(useStore.getState().S, null, 2)
+    const name = `easy-pro-backup-${todayISO()}.json`
+    if (MOBILE) { await shareExport(json, name); return }
+    const blob = new Blob([json], { type: 'application/json' })
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob); a.download = name; a.click(); URL.revokeObjectURL(a.href)
+  }
   return (
     <div className="narrow">
       <SpNav
         title="账户"
-        summary={acc ? `已登录${acc.display_name ? ' · ' + acc.display_name : ''}。一个账户对应一个人。` : '当前是本机模式：数据只在这台设备上，不登录也能完整使用。'}
+        summary={acc ? '一个账户对应一个人。' : '当前是本机模式：数据只在这台设备上，不登录也能完整使用。'}
       />
 
       {msg && <p className={msg.tone === 'error' ? 'small err' : 'small dim'} role="status" style={{ whiteSpace: 'pre-line', marginBottom: 12 }}>{msg.text}</p>}
 
       {!acc && (
         <>
-          <Section title={mode === 'login' ? '登录账户' : '注册新账户'} footer="用 11 位数字账号和密码登录，不收短信验证码。登录后直接读取这个账户的全部历史数据。">
-            <form onSubmit={submit} noValidate>
-              <label className="lrow">
-                <span className="lrow-m">
-                  <span className="lrow-t">数字账号</span>
-                  <span className="measure-input"><TextField className="num" type="text" inputMode="numeric" autoComplete="username" value={number} onChange={e => setNumber(e.target.value)} /></span>
-                </span>
-              </label>
-              <label className="lrow">
-                <span className="lrow-m">
-                  <span className="lrow-t">密码</span>
-                  <span className="measure-input"><TextField className="num" type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={e => setPassword(e.target.value)} /></span>
-                </span>
-              </label>
-              {mode === 'register' && (
-                <label className="lrow">
-                  <span className="lrow-m">
-                    <span className="lrow-t">再输一遍密码</span>
-                    <span className="measure-input"><TextField className="num" type="password" autoComplete="new-password" value={confirm} onChange={e => setConfirm(e.target.value)} /></span>
-                  </span>
-                </label>
-              )}
-              <div className="lrow">
-                <div className="row" style={{ width: '100%' }}>
-                  <Button variant="primary" type="submit" disabled={!!busy}>{busy === mode ? '处理中…' : mode === 'login' ? '登录' : '注册并登录'}</Button>
-                  <Button type="button" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setMsg(null) }}>
-                    {mode === 'login' ? '注册新账户' : '已有账户'}
-                  </Button>
-                </div>
-              </div>
-            </form>
-          </Section>
+          <EasyAccountForm onSignedIn={({ mode, imported }) => setMsg({ tone: 'ok', text: mode === 'login' ? (imported ? importText(imported) : '登录成功。') : '注册成功，已登录。' })} />
 
           {/* 本机档案（lib/easy-local-profiles.js）：同一台设备上多个人轮流记录。登录后一个账户就是一个人，这一行不再出现。 */}
           <Section>
@@ -193,20 +174,21 @@ export default function EasyAccount() {
 
       {acc && (
         <>
-          {/* 首屏只回答三件事：当前账户、登录状态、同步状态。旧记录与冲突在「数据与同步」。 */}
+          {/* 首屏只回答三件事：我是谁（头像 + 名字）、登录状态、同步状态。旧记录、修订版本与立即同步在「同步详情」。 */}
           <Section footer="退出后，这个账户在这台设备上的副本会留着，下次登录同一账户直接接着用。">
-            <Row icon="personCircle" iconTint="var(--grey)" title="账户" value={acc.display_name || '未填写'} />
+            <button type="button" className="lrow tap sp-acct" onClick={openAvatar}>
+              <AvatarFace name={faceName} />
+              <span className="lrow-m">
+                <span className="lrow-t">{acc.display_name || '未填写'}</span>
+                <span className="lrow-s">更换头像</span>
+              </span>
+              <Icon name="chevronRight" className="lrow-c" />
+            </button>
             <Row icon="lock" iconTint="var(--green)" title="登录状态" value="已登录" />
             <Row icon="reset" iconTint="var(--acc)" title="云同步"
-              value={<span className="tag" data-tone={syncState === '已同步' ? 'done' : syncState === '失败待重试' ? 'warn' : undefined}>{syncState}</span>} />
+              value={<span className="tag" data-tone={syncState === '已同步' ? 'done' : syncState === '暂时未同步' ? 'warn' : undefined}>{syncState}</span>} />
           </Section>
           <div className="row" style={{ marginBottom: 22 }}>
-            <Button variant="primary" onClick={() => run('sync', async () => {
-              const r = await account.syncDocument()
-              setMsg({ tone: r.conflict || r.error || r.offline ? 'error' : 'ok', text: !r.available ? '服务器还没有部署云同步，新数据先保存在这台设备上。' : r.conflict ? '云端一直在被另一台设备修改，这次没有同步成功，稍后自动重试。' : r.offline ? '当前离线，改动保存在这台设备，联网后自动同步。' : r.error ? `同步失败：${r.error}` : `已与云端同步（修订 ${r.rev}）。` })
-            })} disabled={!!busy}>
-              {busy === 'sync' ? '同步中…' : '立即同步'}
-            </Button>
             <Button variant="tinted" onClick={() => run('logout', async () => { await duo.end().catch(() => {}); await account.logout(); setSaveBlocked(false); setMsg({ tone: 'ok', text: '已退出登录，回到本机模式。' }) })} disabled={!!busy}>
               退出登录
             </Button>
@@ -218,12 +200,14 @@ export default function EasyAccount() {
             </Button>
           )}
 
+          {/* 同步详情：立即同步、手动读取旧记录、修订版本都在那一页的「诊断」里；这里只在旧记录需要处理时提一句。 */}
           <Section>
-            <Row icon="reset" iconTint="var(--blue)" title="旧记录与同步" subtitle={history.title} accessory="chevron"
-              value={history.tone ? <span className="tag" data-tone={history.tone}>{history.tone === 'warn' ? '需处理' : '已读到'}</span> : null}
+            <Row icon="reset" iconTint="var(--blue)" title="同步详情" subtitle={history.tone === 'warn' ? history.title : undefined} accessory="chevron"
               onClick={() => nav('/sync')} />
-            <Row icon="heart" iconTint="var(--red)" title="设备与健康" accessory="chevron" onClick={() => nav('/xiaomi')} />
           </Section>
+
+          {/* 代记队列只在有异常（待发 / 未通过校验）时说明一句；正常时不显示。 */}
+          {duoNote && <p className="small err" role="status" style={{ margin: '0 4px 12px' }}>{duoNote}</p>}
 
           {/* 健身搭子默认收起：首屏只留账户、登录状态与同步状态。展开时重新读一遍搭子关系。 */}
           <div className={'fold' + (partnersOpen ? ' open' : '')}>
@@ -232,8 +216,8 @@ export default function EasyAccount() {
               <span>健身搭子</span><Icon name={partnersOpen ? 'chevronUp' : 'chevronDown'} />
             </button>
             <div className="fold-b" hidden={!partnersOpen}>
-              <p className="small dim">轻量化双人协同：一个账户一个人。搭子只能帮你记训练记录，看不到你的身体、健康数据；代记由服务端校验授权，随时可以撤销。想让对方帮你记：生成邀请码发给他，他在自己的账户页输入确认。</p>
-              <Section footer={partners.length ? null : '还没有搭子。生成邀请码发给对方，或输入对方给你的邀请码。'}>
+              <p className="small dim">轻量化双人协同：一个账户一个人。搭子只能帮你记训练记录，看不到你的身体、健康数据；代记由服务端校验授权，随时可以撤销。想让对方帮你记：输入他的数字账号发出邀请，他在自己的账户页确认。</p>
+              <Section footer={partners.length ? null : '还没有搭子。输入对方的数字账号发出邀请，对方确认后生效。'}>
                 {partners.map(p => (
                   <div key={p.id}>
                     <Row icon="person" iconTint="var(--indigo)" title={p.name || p.id}
@@ -268,12 +252,6 @@ export default function EasyAccount() {
                   </div>
                 ))}
               </Section>
-              <div className="row" style={{ marginBottom: 22 }}>
-                <Button variant="tinted" onClick={() => run('invite', () => duo.createInvite())} disabled={!!busy}>生成邀请码</Button>
-                {invite?.token && <Button variant="tinted" onClick={() => run('cancel', () => duo.cancelInvite())} disabled={!!busy}>撤销邀请</Button>}
-              </div>
-              {invite?.token && <p className="small dim" style={{ marginBottom: 22 }}>把这串邀请码发给搭子，他在自己的账户页输入即可：<strong>{invite.token}</strong></p>}
-              {linksAvailable === false && <p className="small dim" style={{ marginBottom: 22 }}>服务器还没有部署「按数字账号邀请」和「解除绑定」，暂时只能用邀请码。</p>}
               {linksAvailable && (
                 <>
                   <Section title="按账号邀请">
@@ -313,20 +291,33 @@ export default function EasyAccount() {
                   )}
                 </>
               )}
-              <Section title="用邀请码建立关系">
-                <form onSubmit={e => { e.preventDefault(); run('accept', async () => { await duo.accept(token); setToken('') }) }} noValidate>
-                  <label className="lrow">
-                    <span className="lrow-m">
-                      <span className="lrow-t">搭子给你的邀请码</span>
-                      <span className="measure-input"><TextField className="num" type="text" value={token} onChange={e => setToken(e.target.value)} /></span>
-                    </span>
-                  </label>
-                  <div className="lrow">
-                    <Button variant="tinted" type="submit" disabled={!!busy || !token.trim()}>确认并建立关系</Button>
+              {/* 兼容：老用户用邀请码建立的关系照常能读、能用；服务器还没部署「按账号邀请」时，这里是唯一的办法。 */}
+              <div className={'fold' + (codeOpen ? ' open' : '')}>
+                <button type="button" className="fold-h" aria-expanded={codeOpen} onClick={() => setCodeOpen(o => !o)}>
+                  <span>用邀请码（兼容旧方式）</span><Icon name={codeOpen ? 'chevronUp' : 'chevronDown'} />
+                </button>
+                <div className="fold-b" hidden={!codeOpen}>
+                  {linksAvailable === false && <p className="small dim" style={{ marginBottom: 22 }}>服务器还没有部署「按数字账号邀请」和「解除绑定」，暂时只能用邀请码。</p>}
+                  <div className="row" style={{ marginBottom: 22 }}>
+                    <Button variant="tinted" onClick={() => run('invite', () => duo.createInvite())} disabled={!!busy}>生成邀请码</Button>
+                    {invite?.token && <Button variant="tinted" onClick={() => run('cancel', () => duo.cancelInvite())} disabled={!!busy}>撤销邀请</Button>}
                   </div>
-                </form>
-              </Section>
-              {duoNote && <p className="small err" role="status">{duoNote}</p>}
+                  {invite?.token && <p className="small dim" style={{ marginBottom: 22 }}>把这串邀请码发给搭子，他在自己的账户页输入即可：<strong>{invite.token}</strong></p>}
+                  <Section title="输入邀请码">
+                    <form onSubmit={e => { e.preventDefault(); run('accept', async () => { await duo.accept(token); setToken('') }) }} noValidate>
+                      <label className="lrow">
+                        <span className="lrow-m">
+                          <span className="lrow-t">搭子给你的邀请码</span>
+                          <span className="measure-input"><TextField className="num" type="text" value={token} onChange={e => setToken(e.target.value)} /></span>
+                        </span>
+                      </label>
+                      <div className="lrow">
+                        <Button variant="tinted" type="submit" disabled={!!busy || !token.trim()}>确认并建立关系</Button>
+                      </div>
+                    </form>
+                  </Section>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -355,29 +346,25 @@ export default function EasyAccount() {
             <Row icon="shield" iconTint="var(--green)" title="这个账户的数据" subtitle="训练、身体、健康与营养记录属于这个账户，别的账户读不到。" />
             <Row icon="person" iconTint="var(--indigo)" title="本机档案" subtitle="留在本机，登录不会把它们带到账户里。" />
           </Section>
-          <Button variant="danger" disabled={!!busy} onClick={() => confirmSheet({
-            title: '移除这个账户在这台设备上的数据？',
-            message: '会退出登录，并删掉这个账户在这台设备上的副本。这台设备上还没同步到云端的数据会一起消失，无法恢复。',
-            confirmText: '移除并退出',
-            danger: true,
-            onConfirm: () => run('forget', async () => { await account.logout({ forget: true }); setMsg({ tone: 'ok', text: '已退出登录，并移除了这个账户在这台设备上的数据。' }) }),
-          })}>从这台设备上移除这个账户的数据</Button>
         </>
       )}
 
-      {/* 演示构建里「重置演示数据」原本在上游账号页；那一页现在改去统一账户页，入口跟着搬到这里。 */}
-      {DEMO && (
-        <section className="card" aria-label="演示数据">
-          <h2>演示数据</h2>
-          <p className="small dim">示例计划、训练与体重只保存在这个浏览器里，可以随时放回初始状态。</p>
-          <Button variant="tinted" onClick={() => confirmSheet({
-            title: '重置演示数据？',
-            message: '把示例计划、训练与体重放回初始状态。',
-            confirmText: '重置',
-            onConfirm: async () => { await resetDemo(); nav('/training') },
-          })}>重置演示数据</Button>
-        </section>
-      )}
+      {/* 危险操作：平时不进这里，删的也只是记录与这台设备上的副本，不会动云端的账户。 */}
+      <Section title="危险操作" footer="这些操作不能撤销。动手前先在「备份与恢复」里导出一份备份。">
+        <Row icon="trash" iconTint="var(--red)" title="删除全部训练记录" subtitle="只清空训练记录；计划、设置和身体数据保留" danger accessory="chevron"
+          onClick={() => deleteWorkoutsSheet({ onBackup: exportBackup, signedIn: !!acc })} />
+        {acc && (
+          <div className="lrow">
+            <Button variant="danger" disabled={!!busy} onClick={() => confirmSheet({
+              title: '移除这个账户在这台设备上的数据？',
+              message: '会退出登录，并删掉这个账户在这台设备上的副本。这台设备上还没同步到云端的数据会一起消失，无法恢复。',
+              confirmText: '移除并退出',
+              danger: true,
+              onConfirm: () => run('forget', async () => { await account.logout({ forget: true }); setMsg({ tone: 'ok', text: '已退出登录，并移除了这个账户在这台设备上的数据。' }) }),
+            })}>从这台设备上移除这个账户的数据</Button>
+          </div>
+        )}
+      </Section>
     </div>
   )
 }

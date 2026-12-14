@@ -252,12 +252,12 @@ def scenario_feature_pages(browser, url, errors):
     try:
         # 设置下的二级页
         s.settings()
-        s.open("训练偏好", "/training-prefs", "vpush")
-        s.open("详细训练参数", "/settings/workout", "vfade")      # a settings page, a sibling of 训练偏好
+        s.open("训练设置", "/training-prefs", "vpush")
+        s.open("详细训练参数", "/settings/workout", "vfade")      # a settings page, a sibling of 训练设置
         s.tap_back("/training-prefs", "vfade")
         s.tap_back("/settings", "vpop")
-        s.open("设备与健康", "/xiaomi", "vpush")
-        s.open("手动健康与营养记录", "/health", "vfade")
+        s.open("小米健康", "/xiaomi", "vpush")
+        s.open("健康与营养", "/health", "vfade")
         s.tap_back("/xiaomi", "vfade")
         s.tap_back("/settings", "vpop")
         s.open("数据与同步", "/sync", "vpush")
@@ -280,7 +280,7 @@ def scenario_feature_pages(browser, url, errors):
         s.tap_back("/data", None)
         s.open("训练统计", "/data/analysis", "vpush")
         s.tap_back("/data", None)
-        s.open("营养与健康记录", "/health", "vpush")
+        s.open("健康与营养", "/health", "vpush")
         s.tap_back("/data", None)
         s.open("身体数据", "/data/body", "vpush")
         s.open("查看近期设备记录", "/xiaomi", "vfade")
@@ -308,15 +308,17 @@ def scenario_feature_pages(browser, url, errors):
         s.open("新建计划", "/plan/r/", "vpush")
         s.tap_back("/plan", None)
 
-        # 恢复下
+        # 恢复下：全部肌群是人体图的补充视图（同一个切换里的另一格），肌群详情与说明页照旧。
         s.tab("recovery", "/recovery")
-        s.open("全部肌群", "/recovery/muscles", "vpush")
+        s.page.locator(f'{TOP} button:has-text("全部肌群"):visible').first.click()
+        s.settle(300)
         s.mark_now()
         s.page.locator(f'{TOP} .lrow:visible').first.click()
         s.arrive("/recovery/muscle/", "vpush", "点一个肌群")
-        s.tap_back("/recovery/muscles", "vpop")
         s.tap_back("/recovery", None)
-        s.open("关于恢复估算", "/recovery/about", "vpush")
+        s.mark_now()
+        s.page.locator(f'{TOP} [aria-label="关于恢复估算"]:visible').first.click()
+        s.arrive("/recovery/about", "vpush", "点信息图标")
         s.tap_back("/recovery", None)
     finally:
         s.close()
@@ -335,7 +337,7 @@ def scenario_same_page_other_entry(browser, url, errors):
         s.tap_back("/data", None)
 
         s.settings()
-        s.open("设备与健康", "/xiaomi", "vpush")
+        s.open("小米健康", "/xiaomi", "vpush")
         assert s.back().get_attribute("data-back") == "/settings"
         assert s.back().inner_text().strip() == "设置"
         s.tap_back("/settings", "vpop")
@@ -364,7 +366,7 @@ def scenario_scroll_and_state(browser, url, errors):
     try:
         # 二级页 → 另一页 → 返回：回到原来的滚动位置
         s.settings()
-        s.open("训练偏好", "/training-prefs", "vpush")
+        s.open("训练设置", "/training-prefs", "vpush")
         s.open("详细训练参数", "/settings/workout", "vfade")
         # Near the bottom, so that the row tapped next is on screen and the position is not moved.
         y = s.page.evaluate("document.documentElement.scrollHeight - innerHeight - 20")
@@ -410,7 +412,7 @@ def scenario_scroll_and_state(browser, url, errors):
         assert not s.segment(), "弹层开合让页面重新挂载了"
         s.row("添加动作").click()
         s.page.wait_for_selector("#modal-root.open", timeout=5000)
-        s.page.locator('#modal-root button:has-text("器械地图")').first.click()
+        s.page.locator('#modal-root .chips button:has-text("地图")').first.click()
         s.arrive("/gym-map", "vfade", "从计划编辑打开地图")     # one level up from the editor: a fade, as a forward move to a shallower page is
         s.tap_back("/plan/r/", "vfade", "从地图回到计划编辑")
         assert s.page.locator(f'{TOP} input[data-tour="routine-name"]').first.input_value() == "回归测试计划", "从地图回来后名字丢了"
@@ -524,7 +526,7 @@ def scenario_map_pick(browser, url, errors):
             s.row("添加动作").click()
             s.page.wait_for_selector("#modal-root.open", timeout=5000)
             s.mark_now()
-            s.page.locator('#modal-root button:has-text("器械地图")').first.click()
+            s.page.locator('#modal-root .chips button:has-text("地图")').first.click()
             s.arrive("/gym-map", "vpush", "从弹层打开地图")
             assert s.back().inner_text().strip() == "返回"
             s.mark_now()
@@ -585,7 +587,8 @@ def scenario_core(browser, url, errors):
         s.tab("training", "/training")
         s.row("添加动作").click()
         s.page.wait_for_selector("#modal-root.open", timeout=5000)
-        s.page.locator("#modal-root .ep-icon-btn").first.click()      # 加一个动作进今天这堂
+        s.page.locator('#modal-root .chips button:has-text("全部")').first.click()   # 新用户没有常用动作：到「全部」里挑
+        s.page.locator("#modal-root .ep-ex-main").first.click()      # 点动作行：加一个动作进今天这堂
         s.page.wait_for_timeout(500)
         if s.page.locator("#modal-root.open").count():
             s.page.go_back()
@@ -597,7 +600,7 @@ def scenario_core(browser, url, errors):
         s.page.wait_for_timeout(400)
         s.tab("data", "/data")
         assert s.row("训练历史").count() == 1
-        s.open("营养与健康记录", "/health", "vpush")
+        s.open("健康与营养", "/health", "vpush")
         s.page.get_by_role("button", name="＋250", exact=True).click()
         s.page.reload()
         s.page.wait_for_selector(".ep-health-water-count", timeout=10000)

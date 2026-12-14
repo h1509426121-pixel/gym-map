@@ -6,7 +6,7 @@ import { requestMapPick } from '../lib/easy-map-pick.js'
 import { nav } from '../lib/nav.js'
 import { withDayApart } from '../lib/day-sessions.js'
 import { Segmented, Row, Button } from './ui.jsx'
-import { exCount, exerciseNameText, fmtDate, todayISO } from '../lib/format.js'
+import { exCount, exerciseNameText, fmtDate, todayISO, weekOrder, weekStartOf } from '../lib/format.js'
 import { glyphOf } from '../lib/glyphs.js'
 
 // 周计划里点开某一天：安排这一天的训练，或者直接给这一天加动作。
@@ -14,6 +14,9 @@ import { glyphOf } from '../lib/glyphs.js'
 // 「给这一天加动作」用的是和今日训练同一个动作选择器（components/EasyExercisePicker.jsx），
 // 器械地图也是同一个入口；选中的动作写进这一天的单独安排（lib/easy-plan-date.js），
 // 不会改到模板、其它日子和任何历史记录。
+//
+// 「复制到另一天」：点一下目标星期，这一天的安排（哪几个训练、合在一起还是各练各的）就落到那天，
+// 模板本身不动。目标那天原来的安排记在提示里，可以撤销。
 
 const DOW = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 
@@ -25,6 +28,7 @@ export default function EasyPlanDaySheet({ day, iso, close }) {
   const routines = plannedRoutines(S)
   const own = oneOffFor(S, iso)
   const editable = iso >= todayISO()
+  const order = weekOrder(weekStartOf(S)).filter(d => d !== day)
 
   const toggle = id => update(s => {
     const ids = [].concat(s.week?.[day] || [])
@@ -32,6 +36,24 @@ export default function EasyPlanDaySheet({ day, iso, close }) {
     if (next.length) s.week[day] = next; else delete s.week[day]
   })
   const rest = () => { update(s => { delete s.week[day] }); close() }
+
+  const copyTo = target => {
+    const was = [].concat(S.week?.[target] || [])
+    const apart = S.weekApart?.[day] === true
+    const wasApart = S.weekApart?.[target] === true
+    if (was.join() === cur.join() && wasApart === apart) {
+      toast(`${DOW[target]}已经是同样的安排`)
+      return
+    }
+    update(s => {
+      s.week[target] = [...cur]
+      s.weekApart = withDayApart(s.weekApart, target, apart)
+    })
+    toast(`已复制到${DOW[target]}`, { action: '撤销', onAction: () => update(s => {
+      if (was.length) s.week[target] = was; else delete s.week[target]
+      s.weekApart = withDayApart(s.weekApart, target, wasApart)
+    }) })
+  }
 
   const add = () => {
     const title = `添加到 ${fmtDate(iso)}`
@@ -77,7 +99,7 @@ export default function EasyPlanDaySheet({ day, iso, close }) {
               accessory={on ? 'check' : 'none'} onClick={() => toggle(r.id)} />
           )
         })}
-        <Row icon="moon" iconTint="var(--grey)" title="休息" accessory={!cur.length ? 'check' : 'none'} onClick={rest} />
+        <Row icon="moon" iconTint="var(--grey)" title="好好休息" accessory={!cur.length ? 'check' : 'none'} onClick={rest} />
       </div>
 
       {/* 同一天两个以上模板：合在一起练，还是各练各的（和上游 dayAssignSheet 同一套数据）。 */}
@@ -89,6 +111,15 @@ export default function EasyPlanDaySheet({ day, iso, close }) {
             options={[{ value: 'together', label: '合在一起练' }, { value: 'apart', label: '各练各的' }]} />
           <p className="small dim">{S.weekApart?.[day] === true ? '每个训练各是一堂，各自有开始入口。' : '合成一堂，按顺序练完。'}</p>
         </div>
+      )}
+
+      {cur.length > 0 && (
+        <>
+          <h4 className="sec">复制到另一天</h4>
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            {order.map(d => <Button key={d} size="sm" data-copy-to={d} onClick={() => copyTo(d)}>{DOW[d]}</Button>)}
+          </div>
+        </>
       )}
 
       <Button variant="primary" onClick={close}>完成</Button>

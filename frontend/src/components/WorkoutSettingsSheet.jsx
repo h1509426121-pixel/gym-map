@@ -54,9 +54,8 @@ export function WorkoutSettings({ close }) {
       </Row>}
     </Section>
     <Section>
-      {/* One optional record, one switch — the same switch as Settings → Workout, no scale to pick.
-          The app picks it (effortScaleFor): a profile whose ratings are written in the other
-          scale keeps that, one that never rated a set asks in RIR. */}
+      {/* 一套可选的强度记录、一个开关：和「设置 → 训练」里是同一个开关，不选刻度。
+          用哪套刻度由软件决定（effortScaleFor）：档案里按哪种刻度记过就沿用哪种，没记过就用余力。 */}
       <Row icon="gauge" iconTint="var(--purple)" title={t('Effort per set')}>
         <Switch aria-label={t('Effort per set')} checked={effortOf(S) !== 'none'}
           onChange={v => update(s => { s.effort = v ? effortScaleFor(s) : 'none'; delete s.showRir; if (v && s.modules?.effort === false) s.modules = { ...s.modules, effort: true } })} />

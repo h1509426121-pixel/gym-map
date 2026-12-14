@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
-// Settings → Modules on Stats: Body, Effort, Motivation and Strength levels each take their parts
-// (and their place in the index) with them when off, and bring them back when on.
+// Settings → Modules on Stats: Body takes its part (and its place in the index) with it when off,
+// and brings it back when on. Effort has no part of its own any more; its module still decides
+// whether the day rows under the exercise chart carry an effort tag.
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -32,36 +33,34 @@ function mount(modules) {
   act(() => root.render(<Stats />))
 }
 const parts = () => [...host.querySelectorAll('.stats-index .seg button')].map(b => b.textContent)
-const kpis = () => [...host.querySelectorAll('.kpis .tile .l')].map(e => e.textContent)
 const links = () => [...host.querySelectorAll('[data-stats-links] .lrow-t')].map(e => e.textContent)
 
 describe('Stats follows the modules', () => {
-  it('Everything: Body and Effort in the index, the weight tile, the streak, the links under Body', () => {
+  it('Everything: Body in the index, the links under Body, no totals and no Effort part', () => {
     mount(undefined)
-    expect(parts()).toEqual(['Overview', 'Body', 'Lifts', 'Effort'])
-    expect(kpis()).toContain('Weight 30d')
+    expect(parts()).toEqual(['Overview', 'Body', 'Lifts'])
     expect(host.querySelector('#stats-body [data-stats-links]')).toBeTruthy()
     expect(links()).toContain('Body measurements')
-    expect(host.querySelector('.kpis.two')).toBeFalsy()
+    expect(host.querySelector('.kpis')).toBeNull()
+    expect(host.querySelector('#stats-effort')).toBeNull()
   })
 
-  it('Just training: no Body, no Effort, no streak; Structural balance moves to the end of Lifts', () => {
+  it('Just training: no Body, no streak; the links move to the end of Lifts', () => {
     mount(presetModules('training'))
-    // Effort stays in "Just training": the part is there
-    expect(parts()).toEqual(['Overview', 'Lifts', 'Effort'])
+    expect(parts()).toEqual(['Overview', 'Lifts'])
     expect(host.querySelector('#stats-body')).toBeFalsy()
-    expect(kpis()).not.toContain('Weight 30d')
-    expect(host.querySelector('.kpis.two')).toBeTruthy()
+    expect(host.querySelector('[data-streak-card]')).toBeNull()
     expect(host.querySelector('#stats-lifts [data-stats-links]')).toBeTruthy()
-    expect(links()).toEqual(['Structural balance', 'Journal', 'Tools'])
+    expect(links()).not.toContain('Body measurements')
   })
 
-  it('Effort off takes its part and the effort chart away; on brings them back', () => {
+  it('Effort never has a part of its own; off, the day rows carry no effort tag', () => {
     mount({ effort: false })
     expect(parts()).not.toContain('Effort')
     expect(host.querySelector('#stats-effort')).toBeFalsy()
-    expect(host.textContent).not.toMatch(/RIR \d/)
+    expect(host.querySelectorAll('.ex-eff')).toHaveLength(0)
     mount({ effort: true })
-    expect(parts()).toContain('Effort')
+    expect(parts()).not.toContain('Effort')
+    expect(host.querySelectorAll('.ex-eff').length).toBeGreaterThan(0)
   })
 })

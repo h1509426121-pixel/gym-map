@@ -21,9 +21,9 @@ it('slides a feature page in from the right, from wherever it is opened', () => 
   for (const [from, to] of [
     ['/settings', '/training-prefs'], ['/settings', '/sync'], ['/settings', '/xiaomi'], ['/settings', '/account'], ['/settings', '/gym-map'],
     ['/data', '/history'], ['/data', '/data/body'], ['/data', '/data/analysis'], ['/data', '/health'], ['/data', '/account'], ['/data', '/recover'], ['/data', '/migrate'],
-    ['/training', '/gym-map'], ['/training', '/profiles'], ['/plan', '/plan/loop'], ['/plan', '/library'],
-    ['/recovery', '/recovery/muscles'], ['/recovery', '/recovery/about'], ['/recovery', '/recovery/muscle/chest'],
-    ['/recovery/muscles', '/recovery/muscle/chest'], ['/plan', '/plan/r/1'],
+    ['/training', '/gym-map'], ['/training', '/profiles'], ['/plan', '/plan/programmes'], ['/plan', '/library'],
+    ['/recovery', '/recovery/about'], ['/recovery', '/recovery/muscle/chest'],
+    ['/recovery/about', '/recovery/muscle/chest'], ['/xiaomi', '/xiaomi/device/dev-1'], ['/plan', '/plan/r/1'],
     ['/recovery', '/settings'], ['/training', '/settings'], ['/data', '/settings'],
   ]) expect(pageMotion(from, to, 'PUSH'), `${from} → ${to}`).toBe('push')
 })
@@ -34,7 +34,7 @@ it('slides back to the page it returns to when that page sits higher', () => {
   for (const [from, to] of [
     ['/training-prefs', '/settings'], ['/sync', '/settings'], ['/xiaomi', '/settings'], ['/account', '/settings'], ['/gym-map', '/settings'],
     ['/settings/about', '/settings'], ['/settings/privacy', '/settings'],
-    ['/recovery/muscle/chest', '/recovery/muscles'],
+    ['/recovery/muscle/chest', '/recovery/about'], ['/xiaomi/device/dev-1', '/xiaomi'],
   ]) expect(pageMotion(from, to, 'POP'), `${from} → ${to}`).toBe('pop')
 })
 
@@ -51,7 +51,7 @@ it('keeps the fade between pages on one level, and for a forward move to a shall
   for (const [from, to, type] of [
     ['/sync', '/backup', 'PUSH'], ['/sync', '/recover', 'PUSH'], ['/account', '/sync', 'PUSH'], ['/account', '/xiaomi', 'PUSH'], ['/data/body', '/xiaomi', 'PUSH'],
     ['/data/body', '/health', 'PUSH'], ['/xiaomi', '/health', 'PUSH'], ['/settings/workout', '/settings/data', 'PUSH'], ['/settings/look', '/settings/privacy', 'PUSH'],
-    ['/recovery/muscles', '/recovery/about', 'PUSH'], ['/plan/r/1', '/plan/r/2', 'PUSH'],
+    ['/plan/r/1', '/plan/r/2', 'PUSH'],
     ['/sync', '/backup', 'POP'], ['/account', '/sync', 'POP'], ['/data/body', '/xiaomi', 'POP'], ['/settings/workout', '/settings/data', 'POP'],
     ['/xiaomi', '/settings/privacy', 'POP'], ['/gym-map', '/plan/r/1', 'POP'], ['/sync', '/account', 'POP'], ['/sync', '/history', 'POP'],
     ['/recover', '/sync', 'POP'], ['/migrate', '/sync', 'POP'], ['/xiaomi', '/data/body', 'POP'], ['/xiaomi', '/account', 'POP'], ['/health', '/xiaomi', 'POP'],

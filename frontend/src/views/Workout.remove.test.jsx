@@ -3,7 +3,7 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import Workout, { removeActiveExercise } from './Workout.jsx'
+import { ActiveWorkout as Workout, removeActiveExercise  } from './Workout.jsx'
 import { DEF, useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { LANGS, DERIVED_LOCALES } from '../lib/i18n-core.js'
@@ -42,19 +42,16 @@ function renderWorkout(entries) {
   act(() => root.render(<MemoryRouter><Workout /></MemoryRouter>))
 }
 
-// Removing an exercise lives in that exercise's ⋯ menu, the only place it is offered.
-function moreButton(exIdx) {
-  const scope = exIdx == null ? container : container.querySelector(`.ss-ex[data-exidx="${exIdx}"]`) || container
-  return [...scope.querySelectorAll('button')].find(button => /^More(, |$)/.test(button.getAttribute('aria-label') || ''))
-}
-function openMore(exIdx) {
-  const more = moreButton(exIdx)
-  expect(more).toBeTruthy()
+// 「移除动作」在动作的 ⋯ 菜单里（不再有按钮行）：打开第 k 个动作块的菜单，返回那一项。
+// 菜单项直接从打开的弹层描述里取（不依赖弹层的 DOM）。
+function removeItem(k = 0) {
+  const more = [...container.querySelectorAll('.exhd button[title="More"]')][k]
+  if (!more) return undefined
   act(() => more.click())
-  return renderTopSheet()
-}
-function removeItem(menu) {
-  return [...menu.querySelectorAll('.menu-item')].find(item => item.querySelector('.tt')?.textContent === 'Remove exercise')
+  const sheet = useUI.getState().sheets.at(-1)
+  const sections = sheet?.render(() => {})?.props?.sections || []
+  const items = sections.flatMap(g => g.items || (g.more || []).flatMap(x => x.items || [])).filter(Boolean)
+  return items.find(it => it.label === 'Remove exercise')
 }
 
 function renderTopSheet() {
@@ -94,15 +91,6 @@ afterEach(() => {
 })
 
 describe('active-session exercise removal', () => {
-  it('disables removal for the whole duration of a timed hold', () => {
-    renderWorkout([entry('1001')])
-    expect(removeItem(openMore()).getAttribute('aria-disabled')).toBeNull()
-
-    act(() => useUI.getState().startWork(30, 'Hold', vi.fn()))
-
-    expect(removeItem(openMore()).getAttribute('aria-disabled')).toBe('true')
-  })
-
   it('cancels a pending timed callback before indexes shift and cleans a one-member group', () => {
     setActive([entry('1001', 'sg-1'), entry('1002', 'sg-1'), entry('1003')], 1)
     expect(useStore.getState().S.active.cur).toBe(1)
@@ -161,8 +149,7 @@ describe('active-session exercise removal', () => {
   it('does not mutate before confirmation, leaves state unchanged on Cancel, and removes on Confirm', () => {
     renderWorkout([entry('1001'), entry('1002')])
 
-    let menu = openMore(0)
-    act(() => removeItem(menu).click())
+    act(() => removeItem(0).onClick())
     expect(useStore.getState().S.active.entries.map(e => e.id)).toEqual(['1001', '1002'])
 
     let dialog = renderTopSheet()
@@ -170,23 +157,22 @@ describe('active-session exercise removal', () => {
     act(() => cancel.click())
     expect(useStore.getState().S.active.entries.map(e => e.id)).toEqual(['1001', '1002'])
 
-    menu = openMore(0)
-    act(() => removeItem(menu).click())
+    act(() => removeItem(0).onClick())
     dialog = renderTopSheet()
     const confirm = [...dialog.querySelectorAll('button')].find(button => button.textContent === 'Remove')
     act(() => confirm.click())
     expect(useStore.getState().S.active.entries.map(e => e.id)).toEqual(['1002'])
   })
 
-  it('uses the superset member whose ⋯ menu was opened rather than its exercise id', () => {
+  it('removes the occurrence whose ⋯ menu was opened, not another one of the same exercise', () => {
     renderWorkout([entry('1001', 'pair'), entry('1001', 'pair'), entry('1002')])
     useStore.getState().update(s => {
       s.active.entries[0].target.marker = 'keep-first'
       s.active.entries[1].target.marker = 'remove-second'
     }, false)
 
-    const menu = openMore(1)
-    act(() => removeItem(menu).click())
+    act(() => removeItem(1).onClick())
+
     const dialog = renderTopSheet()
     const confirm = [...dialog.querySelectorAll('button')].find(button => button.textContent === 'Remove')
     act(() => confirm.click())
@@ -197,9 +183,9 @@ describe('active-session exercise removal', () => {
     expect(active.entries[0].sg).toBeUndefined()
   })
 
-  it('hides the remove control for an empty freestyle session', () => {
+  it('has no remove control for an empty freestyle session', () => {
     renderWorkout([])
-    expect(moreButton()).toBeUndefined()
+    expect(removeItem(0)).toBeUndefined()
   })
 })
 

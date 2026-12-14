@@ -30,12 +30,9 @@ import { WebDavRow } from '../components/WebDavBackup.jsx'
 import { StreakIconRows } from '../components/StreakIconPicker.jsx'
 import { StreakRuleRow, StreakExcuseRow } from '../components/StreakRule.jsx'
 import { PinnedBadges } from '../components/Streak.jsx'
-import { DeloadRows } from '../components/DeloadCard.jsx'
-import { deleteWorkoutsSheet } from '../components/DeleteWorkouts.jsx'
 import { CheckinReminderRow } from '../components/CheckinReminder.jsx'
-import { scheduleModeOf, chooseFixedWeek, chooseRotation } from '../lib/rotation.js'
+import { scheduleModeOf } from '../lib/rotation.js'
 import { queueOf } from '../lib/queue.js'
-import { weekTargetOf } from '../lib/week-left.js'
 import { speak, speechSupported, voiceOpts } from '../lib/speech.js'
 import { STYLE_COPY, cueStyleOf } from '../lib/voice-styles.js'
 import VoiceSettings from '../components/VoiceSettings.jsx'
@@ -53,20 +50,15 @@ import { DEMO, REPO } from '../lib/demo.js'
 import { MOBILE, isAndroid, shareExport, shareExportBlob, syncReminder } from '../lib/mobile.js'
 import { NUDGE_COPY, NUDGE_TONES, toneOf } from '../lib/nudge.js'
 import { referencedFiles } from '../lib/media-refs.js'
-import { mediaStore } from '../lib/media-store.js'
 import { syncMedia, fetchToStore } from '../lib/media-sync.js'
 import { getMediaStatus, subscribeMediaStatus, pendingRefCount, localOnlyRefCount } from '../lib/media-owed.js'
 import { limitsFrom, fmtMB, MB } from '../lib/media-limits.js'
 import { setRestAccent } from '../lib/rest-alert.js'
 import { CUSTOM, accentKey, adjustedIn, applyAccent, cleanHex, inkOn, isGrey } from '../lib/accent.js'
-import { layoutSheet } from '../components/PageLayout.jsx'
 import { checkForUpdate, downloadAndInstall, fetchChecksum, forgetDownloadedUpdate, RELEASES_PAGE } from '../lib/update.js'
-import { APP_ICON_VARIANTS } from '../lib/app-icon-variants.js'
-import { hasPrize } from '../lib/prizes.js'
 import { getChannel, gymReminderBuilt } from '../lib/channel.js'
-import { forgetCoach } from '../lib/coach-api.js'
 import { REST_MAX, REST_PAUSE_MIN, REST_PAUSE_MAX, fmtRest, fmtDuration } from '../lib/duration.js'
-import { starterPlanSheet, confirmSheet, importFromApp, importFromHevy, equipmentProfileSheet, plateInventorySheet, dumbbellInventorySheet, barDefaultsSheet, menuSheet } from '../sheets.jsx'
+import { confirmSheet, importFromApp, importFromHevy, equipmentProfileSheet, plateInventorySheet, dumbbellInventorySheet, barDefaultsSheet, menuSheet } from '../sheets.jsx'
 import Icon from '../components/Icon.jsx'
 import SpNav from '../components/SpNav.jsx'
 import { durationSheet } from '../components/DurationWheel.jsx'
@@ -101,10 +93,6 @@ import { reportSheet } from '../components/ReportSheet.jsx'
 import { csvExportSheet } from '../components/CsvExportSheet.jsx'
 import GymReminderPage, { GymEditPage, GymFindPage } from './GymReminder.jsx'
 import { readGymConfig } from '../lib/gym-reminder.js'
-import { THEMES, shownThemes, inSeason, seasonChoice, activeSeason } from '../lib/seasonal.js'
-import { hasMotion, askMotion } from '../lib/shake.js'
-import { adventOf, adventOpenable } from '../lib/advent.js'
-import { openSeasonal } from '../components/Seasonal.jsx'
 import { useNfcSupported, nfcStickerSheet } from '../components/Nfc.jsx'
 import { dailyModeOf, settleAll } from '../lib/weigh-ins.js'
 import { voiceShortcutsSheet, voiceRowTitle } from '../components/VoiceShortcuts.jsx'
@@ -136,8 +124,8 @@ const BUILD_ID = typeof __BUILD_COMMIT__ === 'string' ? __BUILD_COMMIT__ : 'rebu
 // results back, while Settings opened afresh from anywhere (the gear, a tab) starts at the root.
 let lastQuery = { q: '', key: null }
 
-// The route: /settings and /settings/<page>. An unknown page, or one this device does not have
-// (the Coach page off the phone app), goes back to the root.
+// The route: /settings and /settings/<page>. An unknown page, or one this device does not have,
+// goes back to the root.
 export function SettingsRoute() {
   const { page } = useParams()
   const loc = useLocation()
@@ -150,7 +138,6 @@ export function SettingsRoute() {
   const apiTokens = useStore(s => !!s.config?.api_tokens)
   const ctx = { user: useStore(s => s.user), mobile: MOBILE, offline: offlineBuild(), demo: DEMO, trainers, apiTokens, ios: MOBILE && platformNow() !== 'android', android: MOBILE && platformNow() !== 'ios', mod: id => isOn({ modules, checkIn }, id), offPages: easyOffPages() }
   if (page && (!PAGES[page] || !pageVisible(PAGES[page].parent || page, ctx) || !pageVisible(page, ctx))) return <Navigate to="/settings" replace />
-  if (page === 'coach') return <Navigate to="/coach/setup" replace />
   return <Settings key={page || 'root'} page={page || null} find={loc.state?.find || null} via={loc.state?.via || null} entryKey={loc.key} />
 }
 
@@ -175,7 +162,6 @@ export default function Settings({ page = null, find = null, via = null, entryKe
   const S = useStore(s => s.S)
   const user = useStore(s => s.user)
   const sync = useStore(s => s.sync)
-  const coachLocal = useStore(s => s.coachLocal)
   // Name-and-password sign-in, where the instance offers it (#118).
   const config = useStore(s => s.config)
   const pwOn = passwordOn(config)
@@ -185,7 +171,7 @@ export default function Settings({ page = null, find = null, via = null, entryKe
   const passkeys = usePasskeys(!!user && !DEMO && (page === 'account'))
   const [credsV, setCredsV] = useState(0)
   const credsChanged = () => { passkeys.load(); setCredsV(v => v + 1) }
-  const { update, importConflict, importBackup, setUnit, resetEverything: resetAll, setUser, pullState, pushState, resetDemo } = useStore()
+  const { update, importConflict, importBackup, setUnit, setUser, pullState, pushState, resetDemo } = useStore()
   const toast = useUI(s => s.toast)
   const fileRef = useRef(null)
   const importRef = useRef(null)
@@ -214,32 +200,6 @@ export default function Settings({ page = null, find = null, via = null, entryKe
         { icon: 'pencil', label: t('Keep the numbers, change the label'), onClick: () => setUnit(v, { convert: false }) },
       ],
     })
-  }
-
-  // Fixed Week or Rotation. A live queue always wins (scheduleModeOf, lib/rotation.js) — a queue
-  // written by a planner switches the app to Rotation on its own — but choosing Rotation with
-  // nothing built yet has no queue to derive from, so S.scheduleMode is what keeps it selected
-  // (and the weekday grid hidden, on both Home and Plan) until the first routine is added.
-  // Fixed Week behaves as on Plan (views/Plan.jsx setMode), with the same words: with no loop
-  // running there is nothing to lose and it switches at once; a running loop asks first.
-  const setScheduleMode = v => {
-    if (v === scheduleModeOf(S)) return
-    if (v === 'week') {
-      // A planner's own queue is never this app's to drop — this control is text-only while one
-      // is live (below), but the guard stays here too rather than trust the render alone.
-      if (!liveQ) { update(s => { chooseFixedWeek(s) }); return }
-      confirmSheet({
-        title: t('Back to a fixed week?'),
-        message: t('The loop stops. Your weekdays stay as they are, and the loop is saved for later.'),
-        confirmText: t('Use Fixed Week'),
-        onConfirm: () => update(s => { chooseFixedWeek(s) }),
-      })
-      return
-    }
-    // The same switch as Plan's "How you train" (lib/rotation.js). With nothing to start (no
-    // saved sequence, or a malformed queue Plan has to sort out) the choice holds and you stay
-    // here: the page then offers the way to Plan (below), so picking a value never leaves it.
-    update(s => { chooseRotation(s) })
   }
 
   // --- update check state ---
@@ -446,26 +406,6 @@ export default function Settings({ page = null, find = null, via = null, entryKe
     confirmText: t('Sign out everywhere'), danger: true,
     onConfirm: () => leave('everywhere', t('Signed out on all devices')),
   })
-  // Signed in, the empty state is pushed to the profile like any other change, so the wipe
-  // reaches the server and every device that syncs with it — the dialog has to say so. The Coach
-  // keeps its data outside S in two homes that can both be in use on one phone: a file per
-  // profile on the server, and — when it runs with the phone's own key — a file on the device.
-  // Each is cleared on its own; forgetCoach() alone would pick one by mode. A failed call must
-  // not stop the reset.
-  const resetEverything = () => confirmSheet({
-    title: t('Reset everything?'),
-    message: user
-      ? t('Deletes your plan, workouts, body weight, photos and videos from your profile on this server and on every signed-in device. This cannot be undone.')
-      : t('Deletes your plan, workouts, body weight, photos and videos on this device. This cannot be undone.'),
-    confirmText: t('Delete everything'), danger: true,
-    onConfirm: () => {
-      if (user) api('/api/coach/forget', { method: 'POST', body: '{}' }).catch(() => {})
-      if (coachLocal?.mode === 'byok') forgetCoach().catch(() => {})
-      resetAll()
-      nav('/home'); toast(t('All data reset'))
-      clearMediaAfterReset(!!user).catch(() => {})
-    },
-  })
 
   /* ---------------- what the pages and the search need to know about this device ---------------- */
   const nfcOK = useNfcSupported()
@@ -504,7 +444,6 @@ export default function Settings({ page = null, find = null, via = null, entryKe
     units: () => S.unit || 'kg',
     equipment: () => (S.equipFilterOn && activeProfile ? activeProfile.name : activeEquipment(S)?.name || t('Everything')),
     look: () => themeLabel + ' · ' + accentLabel(S),
-    coach: () => (coachLocal?.mode === 'server' ? t('Your server') : coachLocal?.mode === 'byok' ? t('Your API key') : t('Off')),
     data: () => '',
     integrations: () => '',
     about: () => `版本 ${__APP_VERSION__}`,
@@ -515,7 +454,6 @@ export default function Settings({ page = null, find = null, via = null, entryKe
   }
 
   const open = id => {
-    if (id === 'coach') { nav('/coach/setup'); return }
     nav('/settings/' + id)
   }
 
@@ -613,18 +551,17 @@ export default function Settings({ page = null, find = null, via = null, entryKe
         {restPauseRow}
       </Section>
       <Section title={t('Logging')}>
-        {/* One optional record, one switch: no scale to choose. The app picks it (effortScaleFor):
-            a profile that never rated a set asks in RIR, one whose ratings are written in the
-            other scale keeps that, so nothing it rated disappears from its rows. The (i) sits
-            before the control: you read it on the way to the choice, not after it. */}
-        {on('effort') && <Row icon="gauge" iconTint="var(--purple)" title={t('Effort per set')}>
-          <button className="helpbtn" aria-label={t('What are RIR and RPE?')} onClick={effortHelpSheet}><Icon name="info" /></button>
+        {/* 一套可选的简单强度记录：关着就只记重量和次数；打开后每组旁边多一格「强度」。
+            用哪套刻度由软件决定（effortScaleFor）：档案里按哪种刻度记过就沿用哪种，没记过就用余力，
+            所以不用选，也不会让已经记过的组凭空少掉数字。 */}
+        {on('effort') && <Row icon="gauge" iconTint="var(--purple)" title={t('Effort per set')}
+          subtitle={t('Optional. Rate how hard each set was, next to weight and reps.')}>
           <Switch aria-label={t('Effort per set')} checked={effortOf(S) !== 'none'}
             onChange={v => update(s => { s.effort = v ? effortScaleFor(s) : 'none'; delete s.showRir })} />
         </Row>}
-        {/* Off: warm-up rows lose their effort cell, in every layout and Focus (#1374). */}
+        {/* Off: warm-up rows lose their effort cell (#1374). */}
         {effortOf(S) !== 'none' && <Row icon="sunrise" iconTint="var(--orange)" title={t('Rate warm-ups too')}
-          subtitle={t('Off keeps RIR or RPE for the sets that count.')}>
+          subtitle={t('Off keeps the rating for the sets that count.')}>
           <Switch aria-label={t('Rate warm-ups too')} checked={warmupEffortOn(S)} onChange={v => update(s => { s.warmupEffort = v })} />
         </Row>}
         {/* The line under each exercise that the rows are held against (#173). Tapping the line in
@@ -661,54 +598,15 @@ export default function Settings({ page = null, find = null, via = null, entryKe
         {/* #1423: one warm-up ramp of your own instead of the built-in one (lib/warmup-ramp.js rampOf). */}
         {on('plates') && <Row icon="sunrise" iconTint="var(--orange)" title={t('Your warm-up ramp')} value={rampLine(S)} accessory="chevron"
           onClick={() => useUI.getState().openSheet(close => <WarmupRampSheet close={close} />)} />}
-        {/* The whole session is one page (#241): a finished exercise can fold into one line. */}
+        {/* 整堂训练只有一种布局（#241）：做完的动作可以折叠成一行。只有这一个开关，
+            训练页的菜单里没有第二个入口；在这里切换也会丢掉进行中那堂自己的选择。 */}
         <Row icon="minimize" iconTint="var(--teal)" title={t('Collapse completed exercises')}
-          subtitle={t('In List and Compact, a finished exercise folds into one line.')}>
+          subtitle={t('A finished exercise folds into one line.')}>
           <Switch aria-label={t('Collapse completed exercises')} checked={!!S.collapseCompleted}
             onChange={v => update(s => { s.collapseCompleted = v; if (s.active) delete s.active.collapseCompleted })} />
         </Row>
-        {/* #1017: what a timed exercise already does (#532), for every exercise: once the rest
-            after its last set runs out, the next exercise comes up without a tap. On unless
-            switched off (#1149): lifters expect the app to move on by itself. */}
-        <Row icon="chevronRight" iconTint="var(--teal)" title={t('Next exercise when the rest ends')}
-          subtitle={t('In Cards and Focus, the next exercise comes up by itself once the rest after the last set runs out. Hands stay on the chalk.')}>
-          <Switch aria-label={t('Next exercise when the rest ends')} checked={S.autoNextExercise !== false}
-            onChange={v => update(s => { if (v) delete s.autoNextExercise; else s.autoNextExercise = false })} />
-        </Row>
       </Section>
       <Section title={t('Before and during')}>
-        {/* #930: the Start button starts today's plan in one tap (the default), or asks which
-            workout every time. A long press on it always asks. */}
-        <Row icon="play" iconTint="var(--green)" title={t('Start button')}
-          subtitle={t('A long press on Start always lets you pick.')}>
-          <Segmented className="seg-inline"
-            options={[{ value: 'today', label: t('Today’s plan') }, { value: 'ask', label: t('Let me pick') }]}
-            value={S.startPick === 'ask' ? 'ask' : 'today'} onChange={v => update(s => { if (v === 'ask') s.startPick = 'ask'; else delete s.startPick })} />
-        </Row>
-        {/* #976: a planned session opens on what it holds, with Start at its foot. */}
-        <Row icon="list" iconTint="var(--blue)" title={t('Preview before starting')}
-          subtitle={t('See the exercises and weights first, then tap Start.')}>
-          <Switch aria-label={t('Preview before starting')} checked={S.previewStart === true}
-            onChange={v => update(s => { if (v) s.previewStart = true; else delete s.previewStart })} />
-        </Row>
-        {/* The quick weigh-in that opens on Start (sheets.jsx startFlow, issue #137); off skips
-            straight to the session. Home and Stats still log weight by hand. */}
-        {on('body') && <Row icon="scale" iconTint="var(--green)" title={t('Weigh in before workouts')}
-          subtitle={t('Asks for your body weight when a workout starts. Off starts the session straight away.')}>
-          <Switch checked={S.weighIn !== false} onChange={v => update(s => { s.weighIn = v })} />
-        </Row>}
-        {/* The daily-form check-in (v1.4.5, lib/daily-form.js): asked once on its own, then this. */}
-        {on('health') && <Row icon="moon" iconTint="var(--indigo)" title={t('Daily check-in')}
-          subtitle={t('Sleep, energy, soreness and stress in four taps before you train. On a rough day it offers to go lighter.')}>
-          <Switch aria-label={t('Daily check-in')} checked={S.dailyForm === true} onChange={v => update(s => { s.dailyForm = v })} />
-        </Row>}
-        {/* #1535: a workout started on the Apple Watch or Wear OS watch asks a short check-in first.
-            On by default once the check-in is (lib/daily-form.js watchCheckinOn). */}
-        {on('health') && MOBILE && S.dailyForm === true && <Row icon="watch" iconTint="var(--indigo)" title={t('Ask on the watch too')}
-          subtitle={t('Starting from your wrist? Three quick taps there first, once a day.')}>
-          <Switch aria-label={t('Ask on the watch too')} checked={S.dailyFormWatch !== false}
-            onChange={v => update(s => { if (v) delete s.dailyFormWatch; else s.dailyFormWatch = false })} />
-        </Row>}
         {(wakeOK || !MOBILE) && (
           <Row icon="phoneScreen" iconTint="var(--yellow)" title={t('Keep screen awake')}
             subtitle={wakeOK ? t('The screen stays on while a workout is running, so you don’t have to unlock your phone between sets.') : t('Not supported in this browser.')}>
@@ -762,8 +660,6 @@ export default function Settings({ page = null, find = null, via = null, entryKe
           <SelectRow icon="chartLine" iconTint="var(--blue)" title={t('Default progression')}
             value={profileRule(S)} onChange={v => update(s => { s.progDefault = v })}
             options={POLICIES_FOR.reps.map(p => ({ value: p, label: t(POLICY_NAME[p]), subtitle: t(POLICY_DESC[p]) }))} />
-          {/* A deload week every N weeks without a programme, and the suggestion (lib/deload-cycle.js). */}
-          <DeloadRows />
           {/* Whose reps a planned session opens with (lib/session-start.js). The plan's by default:
               the routine is what you said you would do, and history and progression decide the
               weight. The other choice is the old behaviour, reps carried over from last time, and
@@ -816,9 +712,6 @@ export default function Settings({ page = null, find = null, via = null, entryKe
           {/* The live session's body (#670): at the end of the chip row, or in the header without it. */}
           <Row icon="figureStrength" iconTint="var(--orange)" title={t('Muscle map at the top')} subtitle={t('A tiny body that lights up as you tick sets. Tap it for the details.')}>
             <Switch aria-label={t('Muscle map at the top')} checked={wc.muscleMap} onChange={v => setWc('muscleMap', v)} />
-          </Row>
-          <Row icon="link" iconTint="var(--blue)" title={t('Superset buttons in the exercise header')}>
-            <Switch checked={wc.pairButtons} onChange={v => setWc('pairButtons', v)} />
           </Row>
         </Section>
       </>
@@ -910,25 +803,8 @@ export default function Settings({ page = null, find = null, via = null, entryKe
 
     plan: () => <>
       <Section>
-        {/* Fixed Week (S.week) or Rotation (the live queue, lib/queue.js + lib/rotation.js).
-            Derived from the queue, never stored. */}
-        <Row icon="repeat" iconTint="var(--orange)" title={t('How you train')}>
-          {externalQ
-            ? <span className="small dim">{t('Rotation')} · {t('Externally managed')}</span>
-            : <Segmented className="seg-inline"
-                options={[{ value: 'week', label: t('Fixed Week') }, { value: 'rotation', label: t('Rotation') }]}
-                value={mode} onChange={setScheduleMode} />}
-        </Row>
-        {/* Rotation chosen with no loop running yet: the loop is built on Plan. */}
-        {mode === 'rotation' && !liveQ && <Row icon="calendar" iconTint="var(--orange)" title={t('Build your loop in Plan')}
-          accessory="chevron" onClick={() => nav('/plan')} />}
-        {/* A loop has no week of its own: this is the count Home's "2 of 4 left this week" uses
-            for it (#753, lib/week-left.js). Off says nothing. */}
-        {mode === 'rotation' && !externalQ && <SelectRow icon="target" iconTint="var(--green)" title={t('Workouts per week')}
-          value={weekTargetOf(S) || 0} onChange={v => update(s => { s.weekTarget = v || null })}
-          options={[{ value: 0, label: t('Off'), subtitle: t('No weekly countdown on Home.') },
-            ...[1, 2, 3, 4, 5, 6, 7].map(n => ({ value: n, label: String(n) }))]} />}
-        {/* Monday, Sunday or Saturday (#1216): the Plan list, the Home strip, the calendar grid and every "this
+        {/* 只有固定周：循环计划不再从这里切换（已有的循环照旧读得出，周计划页如实说明）。
+            Monday, Sunday or Saturday (#1216): the Plan list, the Home strip, the calendar grid and every "this
             week" total follow it. Stored as a getDay() index (see lib/format.js). */}
         <Row icon="calendar" iconTint="var(--orange)" title={t('Week starts on')}>
           <Segmented className="seg-inline"
@@ -939,7 +815,6 @@ export default function Settings({ page = null, find = null, via = null, entryKe
       <Section>
         {/* The target range of weekly sets for each main muscle (lib/muscle-targets.js). */}
         <Row icon="slider" iconTint="var(--teal)" title={t('Weekly sets per muscle')} subtitle={t('The range each muscle aims for')} accessory="chevron" onClick={muscleTargetsSheet} />
-        <Row icon="clipboard" iconTint="var(--green)" title={t('Load starter plan')} accessory="chevron" onClick={starterPlanSheet} />
       </Section>
     </>,
 
@@ -1057,10 +932,10 @@ export default function Settings({ page = null, find = null, via = null, entryKe
           <span className="lrow-v">{accentLabel(S)}</span>
           <AccentSwatches S={S} update={update} />
         </div>
-        {/* The little pictures in the app (the streak flame, medals, freezes, the advent calendar):
+        {/* The little pictures in the app (the streak flame, medals, freezes):
             openGym's own icons by default, which follow the accent and the theme, or the phone's
             emoji for those who like them (components/Glyph.jsx). Synced like the theme.
-            Easy Pro serves none of those surfaces (motivation and seasonal are off in every
+            Easy Pro serves none of those surfaces (motivation is off in every
             profile, lib/easy-policy.js), so the switch is gone with them. */}
         {/* Your own streak flame and freeze, over either choice above (components/StreakIconPicker.jsx). */}
         {on('motivation') && <StreakIconRows />}
@@ -1105,11 +980,6 @@ export default function Settings({ page = null, find = null, via = null, entryKe
           />
         </Row>}
       </Section>
-      {/* Halloween and whatever comes after it (lib/seasonal.js), on a page of their own. */}
-      {on('seasonal') && <Section>
-        <Row icon="pumpkin" iconTint="var(--orange)" title={t('Seasonal themes')} subtitle={t('Little extras for the time of year.')}
-          value={activeSeasonTitle(S)} accessory="chevron" onClick={() => open('themes')} />
-      </Section>}
       {/* Easy Pro 没有上游首页（/home 不进构建，App.jsx 把它指到训练页）：首页排布、首页体重卡、
           首页恢复提示、首页每周组数这四个开关调的是一张不存在的页面，全部去掉；搜索索引同步
           （views/settings-pages.js）。这一组剩下的行与首页无关，所以不再叫「首页上」。 */}
@@ -1121,8 +991,6 @@ export default function Settings({ page = null, find = null, via = null, entryKe
         {/* Siri & Shortcuts / Assistant (components/VoiceShortcuts.jsx): the phone app only. */}
         {MOBILE && platformNow() && <Row icon="chat" iconTint="var(--purple)" title={voiceRowTitle()}
           subtitle={platformNow() === 'android' ? t('Start a workout or log your weight from the app icon.') : t('Start a workout or log your weight by voice.')} accessory="chevron" onClick={voiceShortcutsSheet} />}
-        {/* Which cards Stats shows, folded or in which order (components/PageLayout.jsx, #1119). */}
-        <Row icon="layout" iconTint="var(--blue)" title={t('Customize')} value={t('Stats')} accessory="chevron" onClick={() => layoutSheet('stats')} />
         {/* Three goals a month on Home, sized to how you train (lib/challenges.js). Off: no card,
             no Stats progress; badges already earned stay on the shelf. */}
         {/* Monday's Your week and the 1st's Your month (lib/recap.js). On unless switched off. */}
@@ -1147,56 +1015,6 @@ export default function Settings({ page = null, find = null, via = null, entryKe
       {/* Easy Pro 的设置首页在「使用体验」里只有「外观」一行：单位与语言也收在这一页。 */}
       {ctx.easy && <Section>
         <Row icon={PAGES.units.icon} iconTint={PAGES.units.tint} title={t(PAGES.units.title)} value={preview.units?.() || null} accessory="chevron" onClick={() => open('units')} />
-      </Section>}
-    </>,
-
-    // One section per seasonal theme (lib/seasonal.js). Auto shows it in its weeks; On keeps it
-    // all year, Off never. Synced like the rest of Look; once-a-day surprises stay per device.
-    themes: () => <>
-      {/* Only the themes that exist now: Christmas is there in December only (lib/seasonal.js
-          `hidden`), and since it only exists in its own weeks it is simply on or off. */}
-      {shownThemes().map(th => {
-        const choice = seasonChoice(S, th.id)
-        const set = (k, v) => update(s => { s.seasonal = { ...(s.seasonal || {}), [k]: v } })
-        const note = choice === 'off' ? t('Off, even in season. Fair enough.')
-          : th.hidden ? t(th.during)
-          : choice === 'on' ? t('On all year round. Bold choice.')
-          : inSeason(th) ? t(th.during) : t(th.back)
-        return <Section key={th.id} footer={note}>
-          <Row icon={th.icon} iconTint={th.tint} title={t(th.title)}>
-            {th.hidden
-              ? <Switch aria-label={t(th.title)} checked={choice !== 'off'} onChange={v => set(th.id, v ? 'auto' : 'off')} />
-              : <Segmented className="seg-inline"
-                options={[{ value: 'auto', label: t('Auto') }, { value: 'on', label: t('On') }, { value: 'off', label: t('Off') }]}
-                value={choice} onChange={v => set(th.id, v)} />}
-          </Row>
-          {th.colors && <Row icon="palette" iconTint="var(--purple)" title={t(th.colorsTitle)} subtitle={t(th.colorsNote)}>
-            <Switch aria-label={t(th.colorsTitle)} checked={S.seasonal?.[th.id + 'Colors'] === true}
-              onChange={v => set(th.id + 'Colors', v)} />
-          </Row>}
-          {/* On by default while the theme shows; nothing there is ever in the way of a set. */}
-          {th.workoutTitle && <Row icon="play" iconTint="var(--green)" title={t(th.workoutTitle)} subtitle={t(th.workoutNote)}>
-            <Switch aria-label={t(th.workoutTitle)} checked={S.seasonal?.[th.id + 'Workout'] !== false}
-              onChange={v => set(th.id + 'Workout', v)} />
-          </Row>}
-          {/* The snow globe (lib/shake.js): only where there is a motion sensor to shake. iOS asks for
-              it from this tap; in the iPhone app that is granted without a prompt. */}
-          {th.shakeTitle && hasMotion() && <Row icon="snowflake" iconTint="var(--blue)" title={t(th.shakeTitle)} subtitle={t(th.shakeNote)}>
-            <Switch aria-label={t(th.shakeTitle)} checked={S.seasonal?.[th.id + 'Shake'] !== false}
-              onChange={v => { if (v) askMotion(); set(th.id + 'Shake', v) }} />
-          </Row>}
-        </Section>
-      })}
-      {/* Christmas: the advent calendar, for all of December (lib/advent.js), from the theme's chunk. */}
-      {activeSeason(S) === 'christmas' && adventOpenable() && <Section>
-        <Row icon="tree" iconTint="var(--green)" title={t('Advent calendar')}
-          subtitle={t('{0} of 24 doors open', adventOf(S).opened.length)} accessory="chevron"
-          onClick={() => openSeasonal('christmas', 'advent')} />
-      </Section>}
-      {/* While a theme with its own icon shows, a way to it in Look & Home (it is there all year). */}
-      {MOBILE && platformNow() && seasonWithIcon(S) && <Section>
-        <Row icon={seasonWithIcon(S).icon} iconTint={seasonWithIcon(S).tint} title={t(seasonWithIcon(S).appIconTitle)} accessory="chevron"
-          onClick={() => nav('/settings/look', { state: { find: 'App icon' } })} />
       </Section>}
     </>,
 
@@ -1240,12 +1058,7 @@ export default function Settings({ page = null, find = null, via = null, entryKe
           accessory="chevron" onClick={importFromHevy} />}
       </Section>
       {hasMedia && <Section><MediaRow /></Section>}
-      <Section>
-        {/* The log only (components/DeleteWorkouts.jsx): routines, settings and body data stay. */}
-        <Row icon="trash" iconTint="var(--orange)" title={t('Delete workouts only')} subtitle={t('Routines, settings and body data stay.')}
-          accessory="chevron" onClick={() => deleteWorkoutsSheet({ onBackup: doExport, signedIn: !!user })} />
-        <Row icon="trash" iconTint="var(--red)" title={t('Reset everything')} danger onClick={resetEverything} />
-      </Section>
+      {/* 删除全部训练记录在账户页的「危险操作」里；全部重置不再提供入口（产品指令 §9）。 */}
       <input ref={fileRef} type="file" accept=".json,.zip,application/json,application/zip" style={{ display: 'none' }} onChange={doImport} />
       {/* Reset after reading so picking the same file twice still fires onChange. */}
       <input ref={importRef} type="file" accept=".csv,.xml,.json,text/csv,text/xml,application/json" style={{ display: 'none' }}
@@ -1371,7 +1184,6 @@ export default function Settings({ page = null, find = null, via = null, entryKe
   if (ctx.easy) return <EasySettingsRoot open={open} />
   return <SettingsRoot ctx={ctx} preview={preview} open={open} user={user} sync={sync} entryKey={entryKey}
     home={() => { if ((window.history.state?.idx || 0) > 0) nav(-1); else nav('/recovery', { replace: true }) }} go={(hit) => {
-      if (hit.page === 'coach') { nav('/coach/setup'); return }
       if (hit.route) { nav(hit.route); return }
       nav('/settings/' + hit.page, hit.isPage ? undefined : { state: hit.via ? { find: hit.title, via: hit.via } : { find: hit.title } })
     }} />
@@ -1404,7 +1216,6 @@ function SettingsRoot({ ctx, preview, open, user, sync, home, go, entryKey }) {
   // The face: one's own picture (components/Avatar.jsx), else the name's first letter, else the icon.
   const faceName = easyAcc ? (String(easyAcc.display_name || '').trim() || '?') : null
   const nav = useNavigate()
-  const config = useStore(s => s.config)
   return <div className="narrow">
     <div className="sp-nav">
       <button className="sp-back" data-back="/recovery" onClick={home} aria-label={t('Back')}><Icon name="chevronLeft" /><span>{t('Back')}</span></button>
@@ -1583,28 +1394,6 @@ export function RestKindSheet({ kind, close }) {
 }
 const restKindSheet = kind => useUI.getState().openSheet(close => <RestKindSheet kind={kind} close={close} />)
 
-function effortHelpSheet() {
-  useUI.getState().openSheet(close => <>
-    <h3>{t('Effort per set')}</h3>
-    <div className="muted small" style={{ lineHeight: 1.5 }}>
-      {t('How hard a set was, logged next to weight and reps. Two scales for the same judgement, counted from opposite ends.')}
-    </div>
-    <div className="efftbl">
-      <div className="r hd"><span className="n">{t('RIR')}</span><span className="n">{t('RPE')}</span><span className="f">{t('How it felt')}</span></div>
-      {EFFORT_ROWS.map(([rir, rpe, feel], i) => (
-        <div key={rir} className={'r' + (i === EFFORT_TYPICAL ? ' on' : '')}>
-          <span className="n">{rir}</span><span className="n">{rpe}</span><span className="f">{t(feel)}</span>
-        </div>
-      ))}
-    </div>
-    <div className="dim small" style={{ lineHeight: 1.5, display: 'grid', gap: 8 }}>
-      <div>{t('RIR counts the reps you left in the tank; RPE reads the same effort off a 10-point scale, so RPE ≈ 10 − RIR. Pick whichever you already think in.')}</div>
-      <div>{t('The highlighted row is where most working sets land. Sets you have already logged keep their own scale, and nothing else reads the value, so progression and estimated 1RM are unaffected.')}</div>
-    </div>
-    <div style={{ height: 8 }} />
-  </>)
-}
-
 function NotificationsCard({ S, update, toast }) {
   if (MOBILE) return <MobileReminderCard S={S} update={update} toast={toast} />
   return <PushCard S={S} update={update} toast={toast} />
@@ -1763,22 +1552,6 @@ function PushCard({ S, update, toast }) {
 // the Library, exercise picker, and flags routine entries that need something outside it
 // (see lib/equipment.js). Purely local/synced state — no server changes needed.
 // What the chosen accent is called: a preset's colour name, or the user's own.
-// The theme showing right now, by name, for the row that opens them.
-function activeSeasonTitle(S) {
-  const id = activeSeason(S)
-  const th = id && THEMES.find(x => x.id === id)
-  return th ? t(th.title) : null
-}
-
-// The showing theme, when it has a home-screen icon of its own to suggest. An icon that is a
-// present (Christmas 2026, lib/app-icon-variants.js `prize`) only to whoever was given it.
-function seasonWithIcon(S) {
-  const th = THEMES.find(x => x.id === activeSeason(S))
-  if (!th?.appIcon) return null
-  const prize = APP_ICON_VARIANTS.find(v => v.id === th.appIcon)?.prize
-  return prize && !hasPrize(S, prize) ? null : th
-}
-
 function accentLabel(S) {
   const k = accentKey(S)
   return k === CUSTOM ? t('Your own color') : t(ACCENT_NAMES[k] || 'Green')
@@ -1962,22 +1735,6 @@ function EquipmentCard({ S, update }) {
 // display names are free text and need not be unique. copyText also reaches the clipboard on a
 // plain-http LAN address, where the Clipboard API is missing and password sign-in (#118) is the
 // usual way in; where no copy works at all the id is still on screen to read out.
-/* After "Reset everything": the photos and videos go too. Signed in, the empty state is pushed
-   first and, once the server holds it, the server is asked to drop every file that state no
-   longer refers to (POST /api/media/sweep) — asked before the push landed, it would still see the
-   old state and keep everything, which is the safe side. Then this device keeps only the files a
-   stash refers to: another account's changes kept here are not this reset's to delete. */
-async function clearMediaAfterReset(signedIn) {
-  const st = useStore.getState()
-  if (signedIn && typeof st.pushState === 'function') {
-    await st.pushState()
-    const now = useStore.getState()
-    if (now.sync?.status === 'ok' && now.config?.media) await api('/api/media/sweep', { method: 'POST', body: '{}' }).catch(() => {})
-  }
-  const keep = typeof st.stashedMediaHashes === 'function' ? await st.stashedMediaHashes() : new Set()
-  await mediaStore.retainOnly(keep)
-}
-
 /* Settings → Data → "Photos & videos": how much of the server's space they take and what is still
    waiting to go up; a tap sends what is waiting now, offers again what the server refused, and
    lets a device that showed a file as missing ask for it again. On a device without a server that

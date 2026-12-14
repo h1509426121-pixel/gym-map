@@ -80,7 +80,7 @@ import EasyAnalysis from './views/EasyAnalysis.jsx'
 import EasyGymMap from './views/EasyGymMap.jsx'
 import { isStationPath } from './lib/easy-nav.js'
 
-// Screens most sessions never open (the Coach, the admin dashboard, photos, the balance check) are
+// Screens most sessions never open (the admin dashboard, photos) are
 // their own chunks rather than part of the code every start parses. The service worker keeps every
 // chunk after the first start, so by the time one is opened it is already there.
 //
@@ -104,25 +104,24 @@ const ProgressPhotos = lazyView(() => import('./views/ProgressPhotos.jsx'))
 // The tabs and screens past Home (Stats, History, the Library, Settings, ...) as well: a start
 // only needs Home, and these are fetched right behind it the same way.
 const RoutineEdit = lazyView(() => import('./views/RoutineEdit.jsx'))
-// 上游的完整计划页只作为「管理循环」的二级页留在 /plan/loop（循环计划的人才需要它）。
-const Plan = lazyView(() => import('./views/Plan.jsx'))
 const Programmes = lazyView(() => import('./views/Programmes.jsx'))
 const ProgrammeEdit = lazyView(() => import('./views/Programmes.jsx').then(m => ({ default: m.ProgrammeEdit })))
 const Stats = lazyView(() => import('./views/Stats.jsx'))
 const Library = lazyView(() => import('./views/Library.jsx'))
 const Muscles = lazyView(() => import('./views/Muscles.jsx'))
 const SettingsRoute = lazyView(() => import('./views/Settings.jsx').then(m => ({ default: m.SettingsRoute })))
-// 恢复首页的三个二级页：全部肌群、肌群详情、关于恢复估算。
-const EasyRecoveryMuscles = lazyView(() => import('./views/EasyRecoveryMuscles.jsx'))
+// 恢复首页的两个二级页：肌群详情、关于恢复估算。
 const EasyRecoveryMuscle = lazyView(() => import('./views/EasyRecoveryMuscle.jsx'))
 const EasyRecoveryAbout = lazyView(() => import('./views/EasyRecoveryAbout.jsx'))
 // 设置首页的三个二级页：训练偏好、数据与同步、备份与恢复。
 const EasyTrainingPrefs = lazyView(() => import('./views/EasyTrainingPrefs.jsx'))
 const EasySync = lazyView(() => import('./views/EasySync.jsx'))
 const EasyBackup = lazyView(() => import('./views/EasyBackup.jsx'))
-// 小米健康：数据下的二级页（手环 / 体脂秤的读数与来源），同样是打开时才取。
+// 小米健康：数据下的二级页（授权状态、数据来源与设备列表），同样是打开时才取。
 const EasyXiaomi = lazyView(() => import('./views/EasyXiaomi.jsx'))
-// 健康记录：数据下的二级页（饮水 / 睡眠 / 营养四项 / 步数与身体目标）。
+// 设备详情：小米健康页点开一台设备，按天看它读到的原始读数与来源。
+const EasyXiaomiDevice = lazyView(() => import('./views/EasyXiaomiDevice.jsx'))
+// 健康与营养：数据下的二级页（当天的饮水与蛋白质，按需展开的其余记录，设备读数与历史）。
 const EasyHealth = lazyView(() => import('./views/EasyHealth.jsx'))
 // 导入旧版数据：数据下的二级页（第三代备份文件 → 这台设备，只增不删，可撤销）。
 const EasyMigrate = lazyView(() => import('./views/EasyMigrate.jsx'))
@@ -271,9 +270,7 @@ function Shell() {
     navigate('/workout', { replace: true })
     exitWorkoutEdit(() => navigate(destination, { replace: true }))
   }, [loc.pathname, loc.search, S.active?.editingWorkoutId, navigate])
-  // A preset key, or the user's own colour as '#rrggbb' (lib/accent.js), already checked. A
-  // seasonal theme's colours stand in for it while that theme shows, and only when chosen
-  // (Settings → Look & Home → Seasonal themes); the saved accent itself is never touched.
+  // A preset key, or the user's own colour as '#rrggbb' (lib/accent.js), already checked.
   const accent = accentValue(S)
   useEffect(() => { applyPrefs(S.theme, accent) }, [S.theme, accent])
   // Settings → Icons: openGym's own or the emoji (components/Glyph.jsx, index.css .glyph).
@@ -441,7 +438,7 @@ function Shell() {
   // Easy Pro's bar is the three first-level entries (恢复 → 训练 → 数据) and nothing else: a
   // second-level page or Settings has no bar under it, the way back is the page's own back button.
   const firstLevel = loc.pathname === '/recovery' || loc.pathname === '/training' || loc.pathname === '/plan' || loc.pathname === '/data'
-  const noTabs = inWorkout || loc.pathname === '/coach' || needsMobileOnboarding || permSteps || !firstLevel
+  const noTabs = inWorkout || needsMobileOnboarding || permSteps || !firstLevel
 
   const authed = user || isGuest
   const setupDone = authed && ready && !needsMobileOnboarding && !permSteps
@@ -470,7 +467,6 @@ function Shell() {
           primary destinations are 恢复 / 训练 / 数据. Anything that still says "/home" — the
           settings back button, a stale link, a bookmark — lands on 训练. */}
       <Route path="/home" element={<Navigate to="/training" replace />} />
-      <Route path="/recovery/muscles" element={<EasyRecoveryMuscles />} />
       <Route path="/recovery/muscle/:id" element={<EasyRecoveryMuscle />} />
       <Route path="/recovery/about" element={<EasyRecoveryAbout />} />
       <Route path="/gym-map" element={<EasyGymMap />} />
@@ -480,14 +476,14 @@ function Shell() {
       <Route path="/sync" element={<EasySync />} />
       <Route path="/backup" element={<EasyBackup />} />
       <Route path="/xiaomi" element={<EasyXiaomi />} />
+      <Route path="/xiaomi/device/:id" element={<EasyXiaomiDevice />} />
       <Route path="/health" element={<EasyHealth />} />
       <Route path="/migrate" element={<EasyMigrate />} />
       <Route path="/recover" element={<EasyRecover />} />
       <Route path="/account" element={<EasyAccount />} />
       <Route path="/profiles" element={<EasyProfiles />} />
-      {/* 周计划站点（/plan）是训练页容器里的一个站点（Stations）；上游的完整计划页只作为「管理循环」的
-          二级页留在 /plan/loop（循环计划的人才需要它）。 */}
-      <Route path="/plan/loop" element={<Plan />} />
+      {/* 周计划站点（/plan）是训练页容器里的一个站点（Stations），也是唯一的计划页面：上游的完整计划页
+          （日程 / 训练模板两套视图、循环计划编辑器）不再有路由，也不再有入口。 */}
       <Route path="/plan/r/:id" element={<RoutineEdit />} />
       <Route path="/plan/programmes" element={<Programmes />} />
       <Route path="/plan/prog/:id" element={<ProgrammeEdit />} />
@@ -498,11 +494,11 @@ function Shell() {
       <Route path="/muscles" element={<Muscles />} />
       {isOn(S, 'body') && <Route path="/progress-photos" element={<ProgressPhotos />} />}
       {isOn(S, 'body') && <Route path="/measurements" element={<Measurements />} />}
-      {/* The upstream screens Easy Pro does not serve — the AI Coach, the community library, the
-          instance admin dashboard, the trainer dashboard, the assistant connector and the MCP
-          consent screen (lib/easy-policy.js) — have no route and no chunk in this build: their
-          modules are no longer imported, so nothing of them is fetched, parsed or precached.
-          A link to one of them falls through to the catch-all below. */}
+      {/* The upstream screens Easy Pro does not serve — the instance admin dashboard, the trainer
+          dashboard, the assistant connector and the MCP consent screen (lib/easy-policy.js) —
+          have no route and no chunk in this build: their modules are no longer imported, so
+          nothing of them is fetched, parsed or precached. A link to one of them falls through to
+          the catch-all below. */}
       <Route path="/settings" element={<SettingsRoute />} />
       {/* Easy Pro 只有一套账户（数字账号 + 密码，lib/easy-account.js）：设置里的「账号」不再通向
           上游的「连接自托管服务器 / 通行密钥」页，任何落到那里的链接都改去统一账户页。 */}
@@ -562,8 +558,8 @@ function Shell() {
       <Modals />
       <Toast />
       <TimerFlash />
-      {/* 新手引导、季节性装饰、年度回顾：Easy Pro 的产品规则里没有这三样（lib/easy-policy.js 把
-          motivation 与 seasonal 关掉，引导从不打开），它们不再挂在这里，模块与样式也不进构建。 */}
+      {/* 新手引导、年度回顾：Easy Pro 的产品规则里没有这两样（lib/easy-policy.js 把 motivation
+          关掉，引导从不打开），它们不再挂在这里，模块与样式也不进构建。 */}
       {/* 双人训练条：只在用户主动开启双人训练、且正在进行训练时出现（复用现有训练页面）。 */}
       {authed && duoOn && <EasyDuoBar />}
     </>

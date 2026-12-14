@@ -2189,6 +2189,7 @@ export default {
   'Planned sets per week, from your plan.': 'Запланированные подходы в неделю по вашему плану.',
   // --- Settings (v1.3.11) ---
   'Timer alerts': 'Сигналы таймера',
+  'Rest alerts': 'Оповещения об отдыхе',
   'Reminders': 'Напоминания',
   'Plan & schedule': 'План и расписание',
   'Units & language': 'Единицы и язык',

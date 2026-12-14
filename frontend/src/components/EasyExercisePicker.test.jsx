@@ -6,23 +6,18 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import EasyExercisePicker from './EasyExercisePicker.jsx'
 import { DEF, useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
+import { EXDB } from '../lib/exercises.js'
+import { t } from '../lib/i18n.js'
 import { todayISO } from '../lib/format.js'
-import { exerciseList } from '../lib/easy-exercise-list.js'
 
-// 完整清单（整库排序）只在真正要显示它的视图里才算：首屏只有几小段，算它是把约 5600 个动作排一遍，
-// 实测 4× CPU 降速下打开弹窗要卡 1.5 s。这里包一层计数，别的用例照常走真实实现。
-vi.mock('../lib/easy-exercise-list.js', async importOriginal => {
-  const actual = await importOriginal()
-  return { ...actual, exerciseList: vi.fn(actual.exerciseList) }
-})
-
-// 添加动作的统一选择器：首屏只有三个入口和几小段，不一打开就铺开几百个动作；
-// 搜索与新建动作在标题右侧；完整动作库通过搜索、分类与「查看全部动作」进入。
+// 添加动作的统一选择器：搜索框 + 几个页签（常用 / 最近练过 / 全部 / 按肌群，替换动作时多一个
+// 「同肌群」，发起方给了地图入口时多一个「地图」）+ 一份清单。点动作行就是直接添加。
+// 用例不依赖界面语言：动作按 id 认（行上的 data-id）。
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
-const BENCH = '0027' // 杠铃卧推
-const ROW = '0293'   // 哑铃俯身划船
+const BENCH = '0027'
+const ROW = '0293'
 const iso = todayISO()
 const state = over => ({
   ...DEF, sound: false, routines: [], week: {}, dayPlan: {}, queue: null, active: null, gymMaps: {},
@@ -38,8 +33,6 @@ const render = async (props = {}) => {
   await act(async () => {
     root.render(<MemoryRouter><EasyExercisePicker onPick={onPick} onMap={onMap} close={close} {...props} /></MemoryRouter>)
   })
-  // 人体轮廓的几何是按需加载的：等它落地，避免用例结束后还有一次渲染。
-  for (let i = 0; i < 3; i++) await act(async () => { await new Promise(r => setTimeout(r, 0)) })
 }
 const click = el => act(() => el.click())
 const type = (input, value) => act(() => {
@@ -47,6 +40,11 @@ const type = (input, value) => act(() => {
   setter.call(input, value)
   input.dispatchEvent(new Event('input', { bubbles: true }))
 })
+const tabs = () => [...container.querySelectorAll('.chips[aria-label="查找动作的方式"] .chip')]
+const rows = () => [...container.querySelectorAll('.ep-ex-row')]
+const ids = () => rows().map(r => r.dataset.id)
+const pickRow = id => click(container.querySelector(`.ep-ex-row[data-id="${id}"] .ep-ex-main`))
+const tab = label => click(tabs().find(b => b.textContent.trim() === label))
 
 beforeEach(() => {
   onPick = vi.fn()
@@ -56,79 +54,88 @@ beforeEach(() => {
   useStore.setState({ ready: true, S: state({}) })
 })
 
-it('首屏：三个入口 + 几小段，搜索与新建动作不占首屏', async () => {
-  await render({ planIds: [ROW] })
-  const entries = [...container.querySelectorAll('.ep-picker-entry')].map(b => b.textContent)
-  expect(entries).toEqual(['常用动作', '按肌群', '器械地图'])
-  const sections = [...container.querySelectorAll('.ep-picker-sec')].map(s => s.getAttribute('aria-label'))
-  expect(sections).toContain('最近使用')
-  expect(sections).toContain('计划里的动作')
-  // 每一段最多五条，不会把整个动作库铺开。
-  for (const sec of container.querySelectorAll('.ep-picker-sec')) {
-    expect(sec.querySelectorAll('.ep-ex-row').length).toBeLessThanOrEqual(5)
-  }
-  // 首屏没有搜索框，搜索与新建动作在标题右侧。
-  expect(container.querySelector('input[type="search"]')).toBeNull()
-  expect(container.querySelector('.ep-picker-links').textContent).toContain('搜索')
-  expect(container.querySelector('.ep-picker-links').textContent).toContain('新建动作')
-  expect(container.textContent).toContain('查看全部动作')
-  act(() => root.unmount())
-})
-
-it('点「器械地图」：先关掉弹窗，再交给发起方', async () => {
+it('首屏：搜索框 + 五个页签；没有收藏、已选、卡片切换、动作阶梯', async () => {
   await render()
-  click([...container.querySelectorAll('.ep-picker-entry')].find(b => b.textContent === '器械地图'))
-  expect(close).toHaveBeenCalled()
-  expect(onMap).toHaveBeenCalled()
+  expect(container.querySelector('.searchf input')).toBeTruthy()
+  expect(tabs().map(b => b.textContent.trim())).toEqual(['常用', '最近练过', '全部', '按肌群', '地图'])
+  // 练过的动作出现在「常用」里，而且只有它。
+  expect(ids()).toEqual([BENCH])
+  for (const gone of ['收藏', '已选', '卡片', '阶梯', '推荐']) expect(container.textContent).not.toContain(gone)
+  expect(container.textContent).toContain('自定义动作')
   act(() => root.unmount())
 })
 
-it('没有地图入口时只给两个入口', async () => {
-  await render({ onMap: null })
-  expect([...container.querySelectorAll('.ep-picker-entry')].map(b => b.textContent)).toEqual(['常用动作', '按肌群'])
-  act(() => root.unmount())
-})
-
-it('搜索：点开才出现输入框，输入后列出搜索结果', async () => {
+it('点动作行直接添加；右侧的信息按钮看详情，不添加', async () => {
   await render()
-  // 用首屏上显示的那个名字来搜，不依赖测试环境的语言。
-  const shown = container.querySelector('.ep-ex-row .ep-ex-name').textContent
-  click([...container.querySelectorAll('.ep-picker-links button')].find(b => b.textContent === '搜索'))
-  const input = container.querySelector('.searchf input')
-  expect(input).toBeTruthy()
-  type(input, shown)
-  expect(container.textContent).toContain('的搜索结果')
-  const rows = container.querySelectorAll('.ep-ex-row')
-  expect(rows.length).toBeGreaterThan(0)
-  click(rows[0].querySelector('.ep-icon-btn'))
-  expect(onPick).toHaveBeenCalled()
-  act(() => root.unmount())
-})
-
-it('「查看全部动作」进入完整动作库：带部位分类', async () => {
-  await render()
-  click([...container.querySelectorAll('.btn')].find(b => b.textContent === '查看全部动作'))
-  expect(container.querySelector('.ep-picker-bar-title').textContent).toBe('全部动作')
-  expect(container.querySelectorAll('.chip').length).toBeGreaterThan(1)
-  expect(container.querySelectorAll('.ep-ex-row').length).toBeGreaterThan(5)
-  act(() => root.unmount())
-})
-
-it('动作行：左侧有图形（不是统一的哑铃占位），右侧一个添加按钮', async () => {
-  await render()
-  const row = container.querySelector('.ep-ex-row')
-  expect(row.querySelector('.ep-ex-fig')).toBeTruthy()
+  const row = rows()[0]
   expect(row.querySelectorAll('.ep-icon-btn')).toHaveLength(1)
   click(row.querySelector('.ep-icon-btn'))
-  expect(onPick).toHaveBeenCalled()
+  expect(onPick).not.toHaveBeenCalled()
+  expect(useUI.getState().openSheet).toHaveBeenCalled()
+  click(row.querySelector('.ep-ex-main'))
+  expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ id: BENCH }), true)
   act(() => root.unmount())
 })
 
-it('首屏不计算完整清单，进入「查看全部动作」才计算', async () => {
-  exerciseList.mockClear()
+it('搜索：输入后列出结果，点结果直接添加', async () => {
   await render()
-  expect(exerciseList).not.toHaveBeenCalled()
-  click([...container.querySelectorAll('.btn')].find(b => b.textContent === '查看全部动作'))
-  expect(exerciseList).toHaveBeenCalled()
+  tab('全部')
+  const name = container.querySelector(`.ep-ex-row[data-id="${ROW}"] .ep-ex-name`).textContent
+  type(container.querySelector('.searchf input'), name)
+  expect(container.textContent).toContain('的搜索结果')
+  expect(ids()).toContain(ROW)
+  pickRow(ROW)
+  expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ id: ROW }), true)
+  act(() => root.unmount())
+})
+
+it('最近练过：只列最近 30 天练过的动作', async () => {
+  await render()
+  tab('最近练过')
+  expect(ids()).toEqual([BENCH])
+  act(() => root.unmount())
+})
+
+it('按肌群：多一排肌群标签，选中后只列那个部位的动作', async () => {
+  await render()
+  tab('按肌群')
+  const groups = [...container.querySelectorAll('.chips[aria-label="肌群"] .chip')]
+  expect(groups.length).toBeGreaterThan(1)
+  const all = ids()
+  // 每个部位都有几十个动作，一页放不完：看的是「换了一批、而且都是这个部位」。
+  const neck = groups.find(g => g.textContent.trim() === t('neck'))
+  click(neck)
+  const some = ids()
+  expect(some.length).toBeGreaterThan(0)
+  expect(some).not.toEqual(all)
+  for (const id of some) expect(EXDB.find(e => e.id === id).bp).toBe('neck')
+  act(() => root.unmount())
+})
+
+it('全部动作：带筛选入口（器械与动作类型收在这里）', async () => {
+  await render()
+  tab('全部')
+  expect(rows().length).toBeGreaterThan(5)
+  expect([...container.querySelectorAll('button')].some(b => b.textContent.startsWith('筛选'))).toBe(true)
+  act(() => root.unmount())
+})
+
+it('替换动作：默认只列练同一块肌肉的动作，多一个「同肌群」页签，不列被替换的那个', async () => {
+  await render({ like: BENCH })
+  expect(tabs()[0].textContent.trim()).toBe('同肌群')
+  expect(container.textContent).toContain('练同一块肌肉的动作')
+  expect(rows().length).toBeGreaterThan(0)
+  expect(ids()).not.toContain(BENCH)
+  act(() => root.unmount())
+})
+
+it('没有地图入口时只有四个页签；点「地图」先关掉弹窗再交给发起方', async () => {
+  await render({ onMap: null })
+  expect(tabs().map(b => b.textContent.trim())).toEqual(['常用', '最近练过', '全部', '按肌群'])
+  act(() => root.unmount())
+  await render()
+  click(tabs().find(b => b.textContent.includes('地图')))
+  expect(close).toHaveBeenCalled()
+  expect(onMap).toHaveBeenCalled()
   act(() => root.unmount())
 })

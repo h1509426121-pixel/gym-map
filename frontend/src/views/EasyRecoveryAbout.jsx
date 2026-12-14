@@ -1,8 +1,8 @@
 import SpNav from '../components/SpNav.jsx'
 
-// 关于恢复估算 —— 恢复首页「关于恢复估算」入口的二级页。
+// 关于恢复估算 —— 恢复首页右上角信息入口的二级页。
 //
-// 只说清楚三件事：这个数字怎么来的、你的反馈会怎么改它、它不是什么。
+// 只说清楚三件事：这个估算怎么来的、你的反馈会怎么改它、它不是什么。
 // 不写医学结论，也不堆算法细节。
 
 export default function EasyRecoveryAbout() {
@@ -24,8 +24,8 @@ export default function EasyRecoveryAbout() {
 
       <section className="card" aria-label="它不是什么">
         <h2>它不是检测</h2>
-        <p>这是估算，不是生理检测。数字只帮你安排今天练哪里，身体的真实感受优先。</p>
-        <p className="small dim">没有训练记录、也没有反馈的肌群显示「暂无记录」，不会给出百分比。</p>
+        <p>这是估算，不是生理检测。图上的颜色只表示估算出的三种状态，不代表身体真实的恢复程度，也不是受伤风险。数字只帮你安排今天练哪里，身体的真实感受优先。</p>
+        <p className="small dim">没有可识别的训练、也没有反馈的肌群显示「尚无法评估」，不给恢复时间。</p>
       </section>
     </div>
   )

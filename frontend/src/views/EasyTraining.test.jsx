@@ -10,8 +10,16 @@ import { todayISO } from '../lib/format.js'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
+// 记组弹层里的原生记录块按需加载（views/Workout.jsx）。这里只验证弹层把「embedded + 第几个动作」
+// 交给它；原生块自己的行为由它自己的用例覆盖。
+vi.mock('../views/Workout.jsx', () => ({
+  ActiveWorkout: ({ embedded, only }) => <div data-native={embedded ? '1' : undefined} data-only={only}>原生记录块</div>,
+  default: () => null,
+}))
+
 const iso = todayISO()
 const BENCH = '0027' // 杠铃卧推
+const ROW = '0293'   // 哑铃俯身划船
 const routine = { id: 'r1', name: '推胸', emoji: 'arm', ex: [{ id: BENCH, sets: 3, reps: 8, weight: 60 }] }
 const live = () => ({
   id: 'a1', d: iso, start: Date.now(), routineIds: ['r1'], name: '推胸', cur: 0,
@@ -25,6 +33,7 @@ const state = over => ({
   ...DEF, sound: false, routines: [routine], week: {}, dayPlan: {}, queue: null,
   workouts: [], active: null, gymMaps: {}, ...over,
 })
+const weekday = new Date(iso + 'T12:00:00').getDay()
 
 let container, root
 const render = () => {
@@ -35,7 +44,8 @@ const render = () => {
 }
 const click = el => act(() => el.click())
 const text = () => container.textContent
-/** 记组面板是底部操作面板：把首页打开的那一层渲染出来，才好点里面的控件。 */
+const buttonNamed = name => [...container.querySelectorAll('button')].find(b => b.textContent.trim() === name)
+/** 底部操作面板：把首页打开的那一层渲染出来，才好点里面的控件。 */
 const openPanel = () => {
   const make = useUI.getState().openSheet.mock.calls.at(-1)[0]
   const host = document.createElement('div')
@@ -44,67 +54,71 @@ const openPanel = () => {
   act(() => r.render(<MemoryRouter>{make(vi.fn())}</MemoryRouter>))
   return { host, root: r }
 }
+/** 等按需加载的原生记录块落地。 */
+const settle = async () => { for (let i = 0; i < 3; i++) await act(async () => { await new Promise(r => setTimeout(r, 0)) }) }
 
 beforeEach(() => {
-  useUI.setState({ startRest: vi.fn(), openSheet: vi.fn() })
+  useUI.setState({ startRest: vi.fn(), openSheet: vi.fn(), toast: vi.fn(), closeAll: vi.fn() })
   useStore.setState({ S: state({ active: live() }) })
 })
 
 it('训练首页：日期、标题、地图与设置入口、今日/周计划切换、简洁的动作清单', () => {
   render()
-  // 左上角日期与可识别的页面标题
   expect(container.querySelector('.sp-root-kicker').textContent).toMatch(/月.*日 · 周/)
   expect(container.querySelector('.sp-root-title').textContent).toBe('训练')
-  // 右上角器械地图与设置
   expect(container.querySelector('[aria-label="器械地图"]')).toBeTruthy()
   expect(container.querySelector('[aria-label="设置"]')).toBeTruthy()
-  // 今日 ↔ 周计划 切换栏
   const sw = container.querySelector('.seg')
   const tab = label => [...sw.querySelectorAll('button')].find(b => b.textContent === label)
   expect(tab('今日').getAttribute('aria-pressed')).toBe('true')
   expect(tab('周计划').getAttribute('aria-pressed')).toBe('false')
-  // 动作行：名称、建议重量次数、右侧完成组数；首页不铺输入框
   const row = container.querySelector('.ep-today-row')
   expect(row.querySelector('.ep-today-name').textContent.length).toBeGreaterThan(0)
   expect(row.querySelector('.ep-today-suggest').textContent).toMatch(/^3 组 · /)
   expect(row.querySelector('.ep-today-sets').textContent).toBe('1/3')
   expect(container.querySelector('.ep-set-input')).toBeNull()
-  // 今日完成组数与总组数 + 横向进度条；训练标题写在标题下面
   const progress = container.querySelector('.ep-today-progress')
   expect(progress.querySelector('.ep-today-count strong').textContent).toBe('1')
   expect(progress.querySelector('.ep-today-count').textContent).toContain('/ 3 组')
   expect(progress.querySelector('.ep-progress').getAttribute('aria-valuenow')).toBe('1')
   expect(container.querySelector('.sp-root-head .small.dim').textContent).toBe('推胸')
-  // 没有「继续训练」这种入口：有没有没记完的训练，这一页都只有清单、记录和保存；热身组在记组面板里
-  expect(text()).not.toContain('继续训练')
-  expect(text()).not.toContain('热身建议')
+  // 只有两个出口：结束并保存、添加动作。没有开始训练、继续训练、热身建议、完整训练页。
   expect(text()).toContain('结束并保存')
+  expect(text()).toContain('添加动作')
+  for (const gone of ['继续训练', '开始训练', '热身建议', '完整训练页']) expect(text()).not.toContain(gone)
   act(() => root.unmount())
 })
 
-it('点动作打开记组面板：勾一组、改重量都写进同一份会话，首页的组数跟着变', () => {
+it('点动作打开单动作记录弹层：正在练时是原生记录块', async () => {
   render()
   click(container.querySelector('.ep-today-main'))
   const panel = openPanel()
+  await settle()
+  const native = panel.host.querySelector('[data-native="1"]')
+  expect(native).toBeTruthy()
+  expect(native.dataset.only).toBe('0')
+  expect(panel.host.textContent).toContain('完成')
+  act(() => panel.root.unmount())
+  act(() => root.unmount())
+})
+
+it('还没有会话时点动作：只打开计划预览，不建立会话；点预览里的勾才建立会话并记下这一组', () => {
+  useStore.setState({ S: state({ active: null, week: { [weekday]: ['r1'] } }) })
+  render()
+  expect(useStore.getState().S.active).toBeNull()
+  click(container.querySelector('.ep-today-main'))
+  // 浏览、查看动作不建立会话
+  expect(useStore.getState().S.active).toBeNull()
+  const panel = openPanel()
+  expect(panel.host.textContent).toContain('点一组后面的勾，开始记录。')
   const checks = panel.host.querySelectorAll('.chk')
   expect(checks).toHaveLength(3)
-  expect(checks[0].getAttribute('aria-checked')).toBe('true')
-  click(checks[1])
-  expect(useStore.getState().S.active.entries[0].sets[1].done).toBe(true)
-  expect(container.querySelector('.ep-today-sets').textContent).toBe('2/3')
-  // 改重量：写进同一份会话
-  const inputs = panel.host.querySelectorAll('.ep-set-input')
-  act(() => {
-    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
-    setter.call(inputs[2], '65')
-    inputs[2].dispatchEvent(new Event('input', { bubbles: true }))
-  })
-  expect(useStore.getState().S.active.entries[0].sets[1].w).toBe(65)
-  // 面板里有加组、加热身组与动作指导；不再从这里跳进完整训练页（那不再是另一种记录模式）
-  expect(panel.host.textContent).toContain('加一组')
-  expect(panel.host.textContent).toContain('加热身组')
-  expect(panel.host.textContent).toContain('动作指导')
-  expect(panel.host.textContent).not.toContain('完整训练页')
+  expect(checks[0].getAttribute('aria-checked')).toBe('false')
+  click(checks[0])
+  const A = useStore.getState().S.active
+  expect(A).toBeTruthy()
+  expect(A.entries[0].id).toBe(BENCH)
+  expect(A.entries[0].sets[0].done).toBe(true)
   act(() => panel.root.unmount())
   act(() => root.unmount())
 })
@@ -123,19 +137,29 @@ it('没有今日训练：只显示「今日休息」和一个「添加动作」�
   expect(text()).toContain('今日休息')
   expect(text()).toContain('添加动作')
   expect(container.querySelector('.ep-today-list')).toBeNull()
-  expect(text()).not.toContain('继续训练')
+  expect(text()).not.toContain('结束并保存')
   act(() => root.unmount())
 })
 
-it('还没有会话时点动作：直接开始今天这堂并留在本页，再打开记组面板', () => {
-  const weekday = new Date(iso + 'T12:00:00').getDay()
+it('打开动作选择器不建立会话；选中计划外的动作才建立会话并加进去', () => {
   useStore.setState({ S: state({ active: null, week: { [weekday]: ['r1'] } }) })
   render()
+  click(buttonNamed('添加动作'))
   expect(useStore.getState().S.active).toBeNull()
-  click(container.querySelector('.ep-today-main'))
-  expect(useStore.getState().S.active).toBeTruthy()
   const panel = openPanel()
-  expect(panel.host.querySelectorAll('.chk').length).toBeGreaterThan(0)
+  // 全部动作里点今天已经排好的那个：只说一句，不建会话。
+  click([...panel.host.querySelectorAll('.chip')].find(b => b.textContent === '全部'))
+  const rows = [...panel.host.querySelectorAll('.ep-ex-row')]
+  const planned = rows.find(r => r.dataset.id === BENCH)
+  click(planned.querySelector('.ep-ex-main'))
+  expect(useStore.getState().S.active).toBeNull()
+  expect(useUI.getState().toast).toHaveBeenCalledWith('这个动作已经在今天的训练里')
+  // 点一个计划外的动作：现在才建立会话，并把它加进去。
+  const other = rows.find(r => r.dataset.id === ROW)
+  click(other.querySelector('.ep-ex-main'))
+  const A = useStore.getState().S.active
+  expect(A).toBeTruthy()
+  expect(A.entries.map(e => e.id)).toContain(ROW)
   act(() => panel.root.unmount())
   act(() => root.unmount())
 })

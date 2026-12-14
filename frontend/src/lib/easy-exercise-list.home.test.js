@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { frequentExercises, gearLine, gearOf, homeSections } from './easy-exercise-list.js'
-import { allExercises, everydayScore } from './exercises.js'
-import { exerciseNamePlain } from './i18n.js'
+import { frequentExercises, recentExercises, gearLine, gearOf } from './easy-exercise-list.js'
 
-// 选择器首屏与「常用动作」入口的读法：只给几小段、不铺开整个动作库；
+// 动作选择器几个页签的读法：常用（练过、收藏或已在模板里）、最近练过（30 天内）；
 // 动作对应的器械来自器械地图本身（不改地图、不猜）。
 
 const EX = [
@@ -19,76 +17,31 @@ const daysAgo = n => new Date(now - n * 864e5).toISOString().slice(0, 10)
 const S = over => ({ workouts: [], routines: [], favEx: [], gymMaps: {}, ...over })
 const workout = (d, ids) => ({ id: 'w' + d + ids.join(''), d, entries: ids.map(id => ({ id, sets: [{ w: 1, r: 1, done: true }] })) })
 
-describe('选择器首屏', () => {
-  it('没有任何记录时只有「推荐」，不铺开整个动作库', () => {
-    const secs = homeSections(S({}), { all: EX, now })
-    expect(secs.map(s => s.key)).toEqual(['recommend'])
-    expect(secs[0].items.length).toBeLessThanOrEqual(5)
-  })
-
-  it('最近使用、常用动作、计划里的动作各自成段，同一个动作不会重复出现', () => {
+describe('「常用」页签', () => {
+  it('只列练过、收藏过或已经在模板里的动作，最近练的在前', () => {
     const st = S({
-      workouts: [workout(daysAgo(2), ['a']), workout(daysAgo(40), ['b']), workout(daysAgo(41), ['b'])],
-      routines: [{ id: 'r1', name: '推', ex: [{ id: 'c' }] }],
-    })
-    const secs = homeSections(st, { all: EX, now, planIds: ['c'] })
-    expect(secs.map(s => s.key)).toEqual(['recent', 'frequent', 'plan', 'recommend'])
-    expect(secs[0].items.map(e => e.id)).toEqual(['a'])
-    expect(secs[1].items.map(e => e.id)).toEqual(['b'])
-    expect(secs[2].items.map(e => e.id)).toEqual(['c'])
-    const ids = secs.flatMap(s => s.items.map(e => e.id))
-    expect(new Set(ids).size).toBe(ids.length)
-  })
-
-  it('每一段最多 limit 条', () => {
-    const st = S({ workouts: ['a', 'b', 'c', 'd', 'e'].map((id, i) => workout(daysAgo(i + 1), [id])) })
-    for (const sec of homeSections(st, { all: EX, now, limit: 2 })) expect(sec.items.length).toBeLessThanOrEqual(2)
-  })
-
-  it('计划那一段用调用方给的那一天的动作（没有给才退回全部模板）', () => {
-    const st = S({ routines: [{ id: 'r1', name: '推', ex: [{ id: 'a' }, { id: 'b' }] }] })
-    expect(homeSections(st, { all: EX, now, planIds: ['b'] }).find(s => s.key === 'plan').items.map(e => e.id)).toEqual(['b'])
-    expect(homeSections(st, { all: EX, now }).find(s => s.key === 'plan').items.map(e => e.id).sort()).toEqual(['a', 'b'])
-  })
-
-  // 推荐段为了不在打开弹窗时排一遍整库，只维护前 limit 个位置；这里对着「整库排序后取前 limit」
-  // 逐项核对：常用度打平、名字也打平（300 个动作只有四个名字）时，顺序必须完全一致。
-  it('推荐段的顺序与「整库排序后取前 limit」逐项一致（常用度与名字都打平）', () => {
-    const names = ['卧推', '深蹲', '划船', '硬拉']
-    const many = Array.from({ length: 300 }, (_, i) => ({ id: 'x' + i, n: names[i % 4], bp: 'chest', tg: 'chest', eq: 'barbell', cat: 'strength' }))
-    const nameOf = e => exerciseNamePlain(e) || e.n || e.id
-    const expected = [...many]
-      .sort((a, b) => (everydayScore(b) - everydayScore(a)) || nameOf(a).localeCompare(nameOf(b), 'zh-Hans-CN'))
-      .slice(0, 5)
-    const secs = homeSections(S({}), { all: many, now, limit: 5 })
-    expect(secs.map(s => s.key)).toEqual(['recommend'])
-    expect(secs[0].items.map(e => e.id)).toEqual(expected.map(e => e.id))
-  })
-
-  it('真实动作库上，推荐段的顺序同样与整库排序一致', () => {
-    const all = allExercises({})
-    const nameOf = e => exerciseNamePlain(e) || e.n || e.id
-    const expected = [...all]
-      .sort((a, b) => (everydayScore(b) - everydayScore(a)) || nameOf(a).localeCompare(nameOf(b), 'zh-Hans-CN'))
-      .slice(0, 5)
-    const secs = homeSections(S({}), { all, now, limit: 5 })
-    expect(secs.map(s => s.key)).toEqual(['recommend'])
-    expect(secs[0].items.map(e => e.id)).toEqual(expected.map(e => e.id))
-  })
-})
-
-describe('「常用动作」入口', () => {
-  it('只列练过、收藏过或已经在模板里的动作', () => {
-    const st = S({
-      workouts: [workout(daysAgo(3), ['a'])],
+      workouts: [workout(daysAgo(3), ['a']), workout(daysAgo(40), ['b']), workout(daysAgo(41), ['b'])],
       favEx: ['d'],
       routines: [{ id: 'r1', name: '推', ex: [{ id: 'c' }] }],
     })
-    expect(frequentExercises(st, { all: EX, now }).map(e => e.id).sort()).toEqual(['a', 'c', 'd'])
+    const got = frequentExercises(st, { all: EX, now }).map(e => e.id)
+    expect(got.slice(0, 2)).toEqual(['a', 'b'])
+    expect(got.slice(2).sort()).toEqual(['c', 'd'])
   })
 
   it('没有任何记录时是空的，不拿推荐冒充常用', () => {
     expect(frequentExercises(S({}), { all: EX, now })).toEqual([])
+  })
+})
+
+describe('「最近练过」页签', () => {
+  it('只列 30 天内练过的动作，最近练的在前', () => {
+    const st = S({ workouts: [workout(daysAgo(2), ['a']), workout(daysAgo(9), ['b']), workout(daysAgo(40), ['c'])] })
+    expect(recentExercises(st, { all: EX, now }).map(e => e.id)).toEqual(['a', 'b'])
+  })
+
+  it('最近 30 天没练过就是空的', () => {
+    expect(recentExercises(S({ workouts: [workout(daysAgo(40), ['a'])] }), { all: EX, now })).toEqual([])
   })
 })
 

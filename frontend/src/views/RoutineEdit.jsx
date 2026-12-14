@@ -1,3 +1,4 @@
+import { isFavRoutine, toggleFavRoutine } from '../lib/routine-favs.js'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useStore } from '../store/useStore.js'
@@ -9,7 +10,7 @@ import { t, exerciseNameFor, exerciseNameClass } from '../lib/i18n.js'
 import { nameIn, said } from '../lib/a11y-name.js'
 import { supersetUnits, moveRoutineEntry, cleanupSg, exLine, pickedExerciseConfig } from '../lib/history.js'
 import { Thumb } from '../components/Media.jsx'
-import { glyphPicker, exercisePicker, exConfigSheet, confirmSheet, supersetSheet } from '../sheets.jsx'
+import { glyphPicker, exConfigSheet, confirmSheet, supersetSheet } from '../sheets.jsx'
 import { supersetMeta, setSupersetMeta } from '../lib/superset-meta.js'
 import { circuitOf, setCircuit, roundsPerStation } from '../lib/circuit.js'
 import { circuitLine } from '../lib/circuit-copy.js'
@@ -17,7 +18,7 @@ import { fmtRest } from '../lib/duration.js'
 import Icon from '../components/Icon.jsx'
 import SpNav from '../components/SpNav.jsx'
 import { glyphOf } from '../lib/glyphs.js'
-import { Button, Row, SelectRow } from '../components/ui.jsx'
+import { Button, Row, Section, SelectRow } from '../components/ui.jsx'
 import { shareRoutineSheet } from '../components/RoutineShare.jsx'
 import SwipeRow from '../components/SwipeRow.jsx'
 import { workoutControls } from '../lib/workout-controls.js'
@@ -385,8 +386,8 @@ export default function RoutineEdit() {
   const S = useStore(s => s.S)
   const update = useStore(s => s.update)
   const toast = useUI(s => s.toast)
-  // 「高级」默认收起：进阶策略是偶尔才改的东西，不该挡在动作列表前面。
-  const [adv, setAdv] = useState(false)
+  // 进阶策略这类低频专业参数收在「高级配置」里，默认不展开。
+  const [advanced, setAdvanced] = useState(false)
   const r = S.routines.find(x => x.id === id)
   useEffect(() => { if (!r) nav('/plan') }, [!!r])
   // Editing here has no explicit "save" — every field change persists immediately. A single
@@ -410,32 +411,30 @@ export default function RoutineEdit() {
       cleanupSg(ex)
     })
   }
-  // Replace (#110): the picker chooses what goes into slot `i`, and the slot keeps its sets, reps,
-  // weight and the rest (lib/routines.js replaceSlotExercise). "+" on a picker row replaces at
-  // once; tapping the row opens the new exercise's settings at those numbers first, the way the
-  // add flow does. One pick and the picker closes — it is a chooser here, not a stack you keep
-  // adding from. A slot that is no longer the exercise the sheet was opened on is left alone.
+  // Replace (#110): the shared picker (components/EasyExercisePicker.jsx) chooses what goes into
+  // slot `i`, and the slot keeps its sets, reps, weight and the rest (lib/routines.js
+  // replaceSlotExercise). One pick replaces at once and closes the picker — it is a chooser here,
+  // not a stack you keep adding from, and no settings sheet opens first. A slot that is no longer
+  // the exercise the picker was opened on is left alone.
   const replace = i => {
     const openedOn = r.ex[i]?.id
-    const commit = (ex, fn) => {
-      picker.close()
-      let done = false
-      edit(x => { if (x[i] && x[i].id === openedOn) { x[i] = fn(x[i]); done = true } })
-      if (done) toast(t('Replaced with “{0}”', exerciseNameText(ex)))
-    }
-    const picker = exercisePicker((ex, quick) => {
+    let picker = null
+    const pick = ex => {
+      picker?.close()
+      // The exercise already in the slot: nothing to replace, and no toast that says something was.
+      if (ex.id === openedOn) return
       // The slot and the history as they are now, not as this render saw them: a sync can land
       // while the picker is open, and the new exercise's weight comes from its own sessions.
       const live = useStore.getState().S
       const slot = live.routines.find(x => x.id === id)?.ex[i]
-      if (!slot || slot.id !== openedOn) { picker.close(); return }
-      // "+" on the exercise that is already in the slot: nothing to replace, and no toast that
-      // says something was.
-      if (quick && ex.id === openedOn) { picker.close(); return }
-      if (quick) { commit(ex, current => replaceSlotExercise(current, ex.id, live, id)); return }
-      const next = replaceSlotExercise(slot, ex.id, live, id)
-      exConfigSheet(ex, next, cfg => commit(ex, current => ({ id: ex.id, sg: current.sg, ...cfg })), null, r, null, null, t('Replace'), { backups: true })
-    }, { title: t('Replace exercise'), like: openedOn, backups: r.ex[i]?.subs })
+      if (!slot || slot.id !== openedOn) return
+      let done = false
+      edit(x => { if (x[i] && x[i].id === openedOn) { x[i] = replaceSlotExercise(x[i], ex.id, live, id); done = true } })
+      if (done) toast(t('Replaced with “{0}”', exerciseNameText(ex)))
+    }
+    // `like`: the picker opens on the same muscle as the exercise being replaced. The row's info
+    // button still opens the details (the picker's own default); it never replaces.
+    picker = openEasyExercisePicker({ title: t('Replace exercise'), like: openedOn, onPick: pick })
   }
   const toggleLink = i => edit(ex => {
     if (i < 1) return
@@ -504,26 +503,30 @@ export default function RoutineEdit() {
 
   return <div className="narrow">
     {/* 统一的二级页导航（components/SpNav.jsx）：左边返回来时的那一页，中间就是这个计划的名字（直接在这里改），
-        右边是图标。 */}
+        右边是常用与图标。 */}
     <SpNav tour="routine-back"
       title={<input className="input" data-tour="routine-name" aria-label={t('Routine name')} defaultValue={r.name}
         style={{ padding: '8px 10px', fontWeight: 600, textAlign: 'center' }}
         onChange={e => update(s => { s.routines.find(x => x.id === id).name = e.target.value.trim() || t('Routine') })} />}
-      actions={<button type="button" className="iconbtn" aria-label={t('Pick an icon')} onClick={() => glyphPicker(r.emoji, g => update(s => { s.routines.find(x => x.id === id).emoji = g }))}><Icon name={glyphOf(r.emoji)} /></button>} />
+      actions={<>
+        {/* 常用模板（lib/routine-favs.js）：星标只决定它在「我的计划」和开始训练里排在哪里。 */}
+        <button type="button" className={'iconbtn fav-btn' + (isFavRoutine(r) ? ' on' : '')} aria-pressed={isFavRoutine(r)} data-routine-fav
+          aria-label={isFavRoutine(r) ? '取消常用模板' : '设为常用模板'}
+          onClick={() => { let on = false; update(s => { on = toggleFavRoutine(s, id) }); toast(on ? '已设为常用模板，排在「我的计划」最前面。' : '已取消常用模板。') }}>
+          <Icon name={isFavRoutine(r) ? 'starFill' : 'star'} /></button>
+        <button type="button" className="iconbtn" aria-label={t('Pick an icon')} onClick={() => glyphPicker(r.emoji, g => update(s => { s.routines.find(x => x.id === id).emoji = g }))}><Icon name={glyphOf(r.emoji)} /></button>
+      </>} />
 
-    {/* 平时只需要改名字和动作。进阶策略、模板文件夹、专项模式（AMRAP / EMOM 等）与减量周都不再有日常入口：
-        进阶策略收在「高级」里；已有的文件夹、专项模式与减量计划照旧按原数据运行（文件夹在循环计划页显示，
-        专项模式与减量计划在训练里照常进行），只是不能再新建。 */}
-    <div className="sect-b" style={{ marginBottom: 16 }}>
-      <Row icon="slider" title={t('Advanced')} subtitle={t(POLICY_NAME[r.prog || profileRule(S)])} aria-expanded={adv}
-        onClick={() => setAdv(v => !v)}>
-        <Icon name={adv ? 'chevronUp' : 'chevronDown'} className="lrow-c" />
-      </Row>
-      {adv && <SelectRow icon="chartLine" title={t('Progression')} sheetTitle={t('Progression')}
+    {/* 高级配置：自动进阶策略。文件夹、专项模式（AMRAP / EMOM 等）与减量训练日不再有新增入口；
+        旧计划里已经有的设置照旧生效，所以这里仍然如实说明。 */}
+    <Section>
+      <Row icon="slider" title="高级配置" subtitle="自动进阶策略" accessory="chevron" aria-expanded={advanced}
+        onClick={() => setAdvanced(v => !v)} />
+      {advanced && <SelectRow icon="chartLine" title={t('Progression')} sheetTitle={t('Progression')}
         value={r.prog || profileRule(S)} onChange={v => update(s => { s.routines.find(x => x.id === id).prog = v })}
         options={POLICIES_FOR.reps.map(p => ({ value: p, label: t(POLICY_NAME[p]), subtitle: t(POLICY_DESC[p]) }))} />}
-    </div>
-    {(adv || r.excludeFromProgression) && <div className="small dim" style={{ margin: '-10px 2px 16px' }}>
+    </Section>
+    {advanced && <div className="small dim" style={{ margin: '-12px 2px 16px' }}>
       {r.excludeFromProgression
         ? t('A deload routine opens at the numbers set here, so the progression above does not apply to it.') + ' ' + t('The next regular target continues from the last included workout.')
         : t(POLICY_DESC[r.prog || profileRule(S)] || POLICY_DESC.linear) + ' ' + t('Applies to every exercise in this routine that does not set its own rule.')}
@@ -616,8 +619,8 @@ export default function RoutineEdit() {
     })}</div> : <div className="empty"><div className="ico"><Icon name="dumbbell" /></div>{t('No exercises yet. Add your first one!')}</div>}
 
     <div className="small dim row" style={{ margin: '10px 2px', gap: 5 }}><Icon name="link" style={{ fontSize: 'var(--fs-footnote)' }} />{t('Tap the link button on an exercise to superset it with the one above. You’ll do them back-to-back.')}</div>
-    {/* The routine's own actions (P4): one grouped list instead of three stacked buttons, and
-        Delete on its own below it, a red row that says what it removes. */}
+    {/* The routine's own actions (P4): one grouped list, and Delete on its own below it, a red row
+        that says what it removes. */}
     <div className="sect-b re-acts">
       <button type="button" className="lrow tap" onClick={() => {
         const copy = copyRoutine(r, t('Copy'))

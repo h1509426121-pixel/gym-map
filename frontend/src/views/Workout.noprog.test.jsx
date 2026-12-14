@@ -6,7 +6,7 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import Workout from './Workout.jsx'
+import { ActiveWorkout as Workout } from './Workout.jsx'
 import { DEF, useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { buildCompletedWorkout } from '../lib/finish-workout.js'
@@ -65,8 +65,7 @@ function renderTopSheet() {
 // The rarely used rows sit folded under More (MenuSheet's `more`, v1.4.4): open it like a user would.
 const unfold = c => { const m = c.querySelector('.menu-more'); if (m) act(() => m.click()); return c }
 const openMenu = () => {
-  // The whole session is on one page, so every exercise's ⋯ button names its exercise too.
-  const more = container.querySelector('button[aria-label^="More"]')
+  const more = container.querySelector('button[title="More"]')
   expect(more).toBeTruthy()
   act(() => more.click())
   return unfold(renderTopSheet())
@@ -182,9 +181,8 @@ describe('don’t count this session for progression', () => {
       start()
       swapActiveWorkoutExercise(0)
       const picker = useUI.getState().sheets.at(-1)
-      act(() => picker.render(picker.close).props.onPick(EXDB.find(e => e.id === ROW)))
-      const config = useUI.getState().sheets.at(-1)
-      act(() => config.render(config.close).props.onSave({ ...planned[0].ex[1] }))
+      // 点一下就换：不先弹配置。
+      act(() => picker.render(picker.close).props.onPick(EXDB.find(e => e.id === ROW), true))
 
       const [row] = active().entries
       expect(row.id).toBe(ROW)

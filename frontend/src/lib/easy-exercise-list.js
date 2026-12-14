@@ -17,8 +17,6 @@ const RELEVANCE_HEAD = 10
 // 名字按中文排序用的比较器：只建一次。localeCompare 每次调用都要重新解析区域，比这个慢得多。
 const zhCollator = new Intl.Collator('zh-Hans-CN')
 const nameOf = e => exerciseNamePlain(e) || e.n || e.id
-// 排序用的名字：只在真的要比较名字时才现算（x.n 缓存）。
-const nameKey = x => (x.n ??= nameOf(x.e))
 
 /** 每个动作最近一次训练的时间（毫秒）；没练过的不在里面。 */
 export function lastUsedOf(S) {
@@ -108,7 +106,8 @@ export function exerciseList(S, { q = '', bp = '', cats = [], eqs = [], onlyAvai
   const inGym = profile ? byCat.list.filter(e => exAvailable(S, e)) : byCat.list
   const hidden = String(q || '').trim() ? byCat.list.length - inGym.length : 0
   const byEq = byEquipment(inGym, eqs)
-  const ranked = String(q || '').trim() ? byEq.list : rankExercises(S, byEq.list, { now })
+  // `all` 是调用方已经排好序的一份范围（替换动作的同肌群清单：同器械的在前），没有搜索词时保持它的顺序。
+  const ranked = String(q || '').trim() || all ? byEq.list : rankExercises(S, byEq.list, { now })
   return { list: ranked, hidden, catOpts: byCat.opts, catOn: byCat.on, eqOpts: byEq.opts, eqOn: byEq.on, profile }
 }
 
@@ -154,61 +153,15 @@ export function gearLine(S, exId) {
   return gear.length > 1 ? `${name} 等 ${gear.length} 台` : name
 }
 
-/**
- * 选择器首屏：只给四小段，不把整个动作库铺开（产品指令 §2）。
- *   最近使用（30 天内练过）→ 常用动作（练过两次以上或收藏）→ 计划里的动作 → 少量推荐
- * 每段最多 `limit` 条，已经出现过的动作不会在后面重复；没有任何个人记录时只有「推荐」，
- * 推荐按常用度排、不随机。`planIds` 由调用方给（今天这堂或正在编辑的那一天）。
- */
-export function homeSections(S, { planIds = null, now = Date.now(), limit = 5, all = null } = {}) {
-  const base = all || allExercises(S)
-  const byId = new Map(base.map(e => [e.id, e]))
-  const last = lastUsedOf(S)
-  const count = useCountOf(S)
-  const planned = planIds ? new Set(planIds) : plannedIdsOf(S)
-  const profile = activeProfile(S)
-  const recentFrom = now - RECENT_DAYS * 864e5
-  const seen = new Set()
-  const take = ids => {
-    const out = []
-    for (const id of ids) {
-      if (out.length >= limit) break
-      if (seen.has(id)) continue
-      const e = byId.get(id)
-      if (!e) continue
-      seen.add(id)
-      out.push(e)
-    }
-    return out
-  }
-  const recent = take([...last.entries()].filter(([, at]) => at >= recentFrom).sort((a, b) => b[1] - a[1]).map(([id]) => id))
-  const frequent = take([
-    ...base.filter(e => isFav(S, e.id)).map(e => e.id),
-    ...[...count.entries()].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).map(([id]) => id),
-  ])
-  const plan = take([...planned])
-  // 推荐只要前 limit 条：整库排序要比较几万次名字，这里只维护前 limit 个位置——常用度不同就不比名字，
-  // 名字只在真的打平时才现算。顺序与「整库排序后取前 limit」完全一致（常用度、名字、原顺序）。
-  const order = (x, y) => (y.s - x.s) || zhCollator.compare(nameKey(x), nameKey(y)) || (x.i - y.i)
-  const before = (x, y) => order(x, y) < 0
-  const top = []
-  if (limit > 0) base.forEach((e, i) => {
-    if (seen.has(e.id) || (profile && !exAvailable(S, e))) return
-    const x = { e, i, s: everydayScore(e), n: null }
-    if (top.length === limit && !before(x, top[limit - 1])) return
-    let at = top.length
-    while (at > 0 && before(x, top[at - 1])) at--
-    top.splice(at, 0, x)
-    if (top.length > limit) top.pop()
-  })
-  const recommend = top.map(x => x.e)
-
-  return [
-    { key: 'recent', title: '最近使用', items: recent },
-    { key: 'frequent', title: '常用动作', items: frequent },
-    { key: 'plan', title: '计划里的动作', items: plan },
-    { key: 'recommend', title: '推荐', items: recommend },
-  ].filter(sec => sec.items.length > 0)
+/** 最近练过的动作（默认 30 天内），最近练的在前；这段时间没练过就是空，不拿别的动作冒充。 */
+export function recentExercises(S, { all = null, now = Date.now(), days = RECENT_DAYS } = {}) {
+  const byId = new Map((all || allExercises(S)).map(e => [e.id, e]))
+  const from = now - days * 864e5
+  return [...lastUsedOf(S).entries()]
+    .filter(([, at]) => at >= from)
+    .sort((a, b) => b[1] - a[1])
+    .map(([id]) => byId.get(id))
+    .filter(Boolean)
 }
 
 /** 「常用动作」入口的完整清单：练过、收藏或已经在模板里的动作，按个人使用顺序排。 */

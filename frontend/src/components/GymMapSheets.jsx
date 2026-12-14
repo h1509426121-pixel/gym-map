@@ -1,89 +1,64 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
-import { allExercises, exOr } from '../lib/exercises.js'
+import { exOr } from '../lib/exercises.js'
 import { exerciseNameFor } from '../lib/i18n.js'
-import { suggestedSubstitutes, relatedSubstitutes } from '../lib/exercise-substitutes.js'
-import { exerciseHistorySheet, exercisePicker, confirmSheet } from '../sheets.jsx'
-import { recordFromMap } from '../lib/easy-quick-record.js'
-import { musclesOfItem, lastUseOfItem, planUseOfItem } from '../lib/easy-gymmap-surface.js'
-import { todayISO } from '../lib/format.js'
-import { Button, Row, SelectRow, TextField } from './ui.jsx'
+import { confirmSheet } from '../sheets.jsx'
+import { openEasyExercisePicker } from './EasyExercisePicker.jsx'
+import { Button, Row, SelectRow, Switch, TextField } from './ui.jsx'
 import {
   mapById, withItemPatch, withoutItem, linkExercise, unlinkExercise, normalizeItem,
   KIND_LABEL, ITEM_KINDS, ITEM_LABEL_MAX, ITEM_CODE_MAX, ITEM_ZONE_MAX, ITEM_NOTE_MAX, MAP_NAME_MAX, cleanText,
 } from '../lib/easy-gymmap.js'
 
-// 场馆地图的弹层：器械详情（看关联动作、开始训练、标记不可用、编辑）、导入预览、场馆新建/改名。
+// 场馆地图的弹层：器械编辑（地图编辑模式里点一台器械）、导入预览、场馆新建/改名。
 //
 // 所有写入都走 store 的 update，并在同一份地图上做纯函数修改（lib/easy-gymmap.js），所以器械 id
 // 永远不变，撤销/同步也按整份地图处理。
 
 const ui = () => useUI.getState()
-export const gymItemSheet = ({ mapId, itemId, editing = false }) =>
-  ui().openSheet(close => <GymItem mapId={mapId} itemId={itemId} editing={editing} close={close} />)
+/** 器械编辑：资料、是否可用、关联动作、删除。 */
+export const gymItemSheet = ({ mapId, itemId }) =>
+  ui().openSheet(close => <GymItem mapId={mapId} itemId={itemId} close={close} />)
 export const gymImportSheet = ({ parsed, currentId = null, onDone }) =>
   ui().openSheet(close => <GymImport parsed={parsed} currentId={currentId} onDone={onDone} close={close} />)
 export const gymVenueSheet = ({ mode = 'new', mapId = null, onDone }) =>
   ui().openSheet(close => <GymVenue mode={mode} mapId={mapId} onDone={onDone} close={close} />)
 
-const exName = id => exerciseNameFor(exOr(id))
-const cnDate = iso => { const d = new Date(iso + 'T12:00:00'); return `${d.getMonth() + 1}月${d.getDate()}日` }
-
-function GymItem({ mapId, itemId, editing: startEditing, close }) {
+function GymItem({ mapId, itemId, close }) {
   const S = useStore(s => s.S)
   const update = useStore(s => s.update)
   const toast = useUI(s => s.toast)
   const map = mapById(S, mapId)
   const item = map?.items?.find(i => i.id === itemId) || null
-  const [editing, setEditing] = useState(startEditing)
   const [label, setLabel] = useState(item?.label || '')
   const [code, setCode] = useState(item?.code || '')
   const [zone, setZone] = useState(item?.zone || '')
   const [kind, setKind] = useState(item?.kind || 'machine')
   const [note, setNote] = useState(item?.note || '')
-
-  const all = useMemo(() => allExercises(S), [S])
-  const linked = useMemo(() => (item?.exIds || []).map(id => exOr(id)).filter(Boolean), [item])
-  const today = todayISO()
-  // 这台器械练什么、上次怎么练的、接下来几天用不用得上：都从已有数据读，读不到就不写。
-  const muscles = useMemo(() => musclesOfItem(item), [item])
-  const lastUse = useMemo(() => (item ? lastUseOfItem(S, item, { today }) : null), [S, item, today])
-  const planUse = useMemo(() => (item ? planUseOfItem(S, item, { today }) : { known: false }), [S, item, today])
-  // 器械不可用时的替代动作：先用同族动作，没有再用同类型同肌群的近似动作。
-  const substitutes = useMemo(() => {
-    if (!item?.off) return []
-    const seen = new Set(item.exIds || [])
-    const out = []
-    for (const ex of linked) {
-      for (const cand of [...suggestedSubstitutes(all, ex), ...relatedSubstitutes(all, ex)]) {
-        if (!cand || seen.has(cand.id)) continue
-        seen.add(cand.id)
-        out.push({ forId: ex.id, ex: cand })
-      }
-    }
-    return out.slice(0, 6)
-  }, [all, item, linked])
+  const [off, setOff] = useState(item?.off === true)
 
   if (!map || !item) return <><h3>器械不存在</h3><p className="small dim">这张地图里已经没有这台器械。</p></>
 
-  const patch = p => update(s => { const m = mapById(s, mapId); if (m) s.gymMaps = { ...s.gymMaps, [mapId]: withItemPatch(m, itemId, p) } })
-  // 从器械开始训练：已经在练就加进那一堂，没有才按今天开一堂（lib/easy-quick-record.js）。
-  const start = ids => recordFromMap(ids, item.label, close)
-  const saveFields = () => {
-    const next = normalizeItem({ ...item, label: cleanText(label, ITEM_LABEL_MAX), code: cleanText(code, ITEM_CODE_MAX), zone: cleanText(zone, ITEM_ZONE_MAX), kind, note: cleanText(note, ITEM_NOTE_MAX) })
+  const linked = (item.exIds || []).map(id => exOr(id)).filter(Boolean)
+  const write = fn => update(s => { const m = mapById(s, mapId); if (m) s.gymMaps = { ...s.gymMaps, [mapId]: fn(m) } })
+  const save = () => {
+    const next = normalizeItem({
+      ...item, label: cleanText(label, ITEM_LABEL_MAX), code: cleanText(code, ITEM_CODE_MAX),
+      zone: cleanText(zone, ITEM_ZONE_MAX), kind, note: cleanText(note, ITEM_NOTE_MAX), off,
+    })
     if (!next) { toast('名称不能为空'); return }
-    update(s => { const m = mapById(s, mapId); if (m) s.gymMaps = { ...s.gymMaps, [mapId]: withItemPatch(m, itemId, next) } })
-    setEditing(false)
+    write(m => withItemPatch(m, itemId, next))
+    close()
   }
   const remove = () => confirmSheet({
     title: '删除这台器械？',
     message: '只从这张地图上移除，训练记录不受影响。',
     confirmText: '删除', danger: true,
-    onConfirm: () => { update(s => { const m = mapById(s, mapId); if (m) s.gymMaps = { ...s.gymMaps, [mapId]: withoutItem(m, itemId) } }); close() },
+    onConfirm: () => { write(m => withoutItem(m, itemId)); close() },
   })
 
-  if (editing) return <>
+  return <>
     <h3>编辑器械</h3>
     <div className="stack">
       <label className="measure-field"><span>名称</span>
@@ -99,81 +74,25 @@ function GymItem({ mapId, itemId, editing: startEditing, close }) {
       </div>
       <div className="sect-b">
         <SelectRow title="分类" value={kind} options={ITEM_KINDS.map(k => ({ value: k, label: KIND_LABEL[k] }))} onChange={setKind} />
+        <Row title="不可用" subtitle="不可用时，地图上会给出替代动作"><Switch checked={off} onChange={setOff} /></Row>
       </div>
       <label className="measure-field"><span>备注</span>
         <span className="measure-input"><TextField className="num" value={note} maxLength={ITEM_NOTE_MAX} placeholder="例如：座椅 4 档、插销 7" onChange={e => setNote(e.target.value)} /></span>
       </label>
-      <Button variant="primary" onClick={saveFields}>保存</Button>
-      <Button variant="tinted" onClick={() => setEditing(false)}>取消</Button>
+      <Button variant="primary" onClick={save}>保存</Button>
+      <Button variant="tinted" onClick={close}>取消</Button>
     </div>
     <h3 style={{ marginTop: 18 }}>关联动作</h3>
     {linked.length ? <div className="sect-b">
       {linked.map(ex => (
         <Row key={ex.id} title={exerciseNameFor(ex)}>
-          <Button variant="ghost" size="sm" onClick={() => { update(s => { const m = mapById(s, mapId); if (m) s.gymMaps = { ...s.gymMaps, [mapId]: unlinkExercise(m, itemId, ex.id) } }) }}>移除</Button>
+          <Button variant="ghost" size="sm" onClick={() => write(m => unlinkExercise(m, itemId, ex.id))}>移除</Button>
         </Row>
       ))}
     </div> : <p className="small dim">还没有关联动作。关联后可以从地图直接开始训练。</p>}
     <div className="stack" style={{ marginTop: 12 }}>
-      <Button variant="tinted" onClick={() => exercisePicker(ex => {
-        update(s => { const m = mapById(s, mapId); if (m) s.gymMaps = { ...s.gymMaps, [mapId]: linkExercise(m, itemId, ex.id) } })
-      }, { title: '关联动作' })}>添加关联动作</Button>
+      <Button variant="tinted" onClick={() => openEasyExercisePicker({ title: '关联动作', onPick: ex => write(m => linkExercise(m, itemId, ex.id)) })}>添加关联动作</Button>
       <Button variant="danger" onClick={remove}>删除这台器械</Button>
-    </div>
-  </>
-
-  return <>
-    <h3>{item.code ? `${item.code} · ` : ''}{item.label}</h3>
-    <p className="small dim" style={{ marginTop: -8 }}>
-      {[item.zone ? `${item.zone} 区` : '', KIND_LABEL[item.kind] || '', item.off ? '不可用' : ''].filter(Boolean).join(' · ')}
-    </p>
-    {item.note && <p className="small dim">{item.note}</p>}
-
-    {muscles.length > 0 && <p className="small dim">主要训练：{muscles.map(m => m.name).join('、')}</p>}
-    {lastUse && (
-      <p className="small dim">
-        上次使用：{exName(lastUse.exId)} · {lastUse.w != null ? `${lastUse.w} ${S.unit === 'lb' ? 'lb' : 'kg'} × ${lastUse.r}` : '练过'} · {cnDate(lastUse.d)}
-        <Button variant="ghost" size="sm" onClick={() => exerciseHistorySheet(lastUse.exId)}>看记录</Button>
-      </p>
-    )}
-    {planUse.known && (
-      <p className="small dim">
-        {planUse.used
-          ? `未来 7 天的计划里用到：${planUse.days.map(d => (d === today ? '今天' : cnDate(d))).join('、')}`
-          : '未来 7 天的计划里没有这台器械上的动作。'}
-      </p>
-    )}
-
-    <h3 style={{ marginTop: 14 }}>关联动作</h3>
-    {linked.length ? <>
-      <div className="sect-b">
-        {linked.map(ex => (
-          <Row key={ex.id} title={exerciseNameFor(ex)}>
-            <span className="row" style={{ gap: 4 }}>
-              <Button variant="ghost" size="sm" onClick={() => exerciseHistorySheet(ex.id)}>记录</Button>
-              {/* 器械不可用时，这台器械上的动作只给看记录；要练就点下面的替代动作。 */}
-              {!item.off && <Button variant="ghost" size="sm" onClick={() => start([ex.id])}>开始</Button>}
-            </span>
-          </Row>
-        ))}
-      </div>
-      {!item.off && <Button variant="primary" onClick={() => start(linked.map(e => e.id))} style={{ marginTop: 12 }}>开始训练（{linked.length} 个动作）</Button>}
-    </> : <p className="small dim">还没有关联动作。点「编辑」可以把这台器械和动作连起来。</p>}
-
-    {item.off && <>
-      <h3 style={{ marginTop: 14 }}>这台器械不可用，替代动作</h3>
-      {substitutes.length ? <div className="sect-b">
-        {substitutes.map(({ forId, ex }) => (
-          <Row key={forId + ':' + ex.id} title={exerciseNameFor(ex)} subtitle={`替代：${exName(forId)}`}>
-            <Button variant="ghost" size="sm" onClick={() => start([ex.id])}>开始</Button>
-          </Row>
-        ))}
-      </div> : <p className="small dim">动作库里没有找到同类的替代动作，可以在动作库中手动挑选。</p>}
-    </>}
-
-    <div className="row" style={{ marginTop: 14 }}>
-      <Button variant="tinted" onClick={() => patch({ off: !item.off })}>{item.off ? '恢复为可用' : '标记为不可用'}</Button>
-      <Button variant="tinted" onClick={() => setEditing(true)}>编辑</Button>
     </div>
   </>
 }

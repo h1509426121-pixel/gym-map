@@ -40,7 +40,7 @@ function mount(workouts) {
   root = createRoot(host)
   act(() => root.render(<Stats />))
 }
-// The exercise card's chart (150 tall) is the last one drawn; Body weight's is 160 and Effort's 140.
+// The exercise card's chart (150 tall) is the last one drawn.
 const exChart = () => mocks.charts.filter(c => c.h === 150).at(-1)
 const exCard = () => [...host.querySelectorAll('.card')].find(c => c.querySelector('h2')?.textContent === 'Exercise progress')
 const press = (scope, label) => act(() => [...scope.querySelectorAll('.seg button')].find(b => b.textContent === label).click())
@@ -83,12 +83,5 @@ describe('Stats: exercise progress date range', () => {
     press(card, '365 days')
     expect(card.textContent).not.toContain('Fewer than two workouts')
     expect(exChart().points.map(p => p.y)).toEqual([90, 80])
-  })
-
-  it('leaves the body weight range alone', () => {
-    mount([session(400, 100), session(200, 90), session(5, 80)])
-    const bwCard = [...host.querySelectorAll('.card')].find(c => c.querySelector('h2')?.textContent === 'Body weight')
-    press(exCard(), '30 days')
-    expect([...bwCard.querySelectorAll('.seg button.on')].map(b => b.textContent)).toEqual(['90 days'])
   })
 })

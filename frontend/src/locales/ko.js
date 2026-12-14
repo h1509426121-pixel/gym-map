@@ -2185,6 +2185,7 @@ export default {
   'Planned sets per week, from your plan.': '플랜에 따른 주간 계획 세트 수.',
   // --- Settings (v1.3.11) ---
   'Timer alerts': '타이머 알림',
+  'Rest alerts': '휴식 알림',
   'Reminders': '리마인더',
   'Plan & schedule': '플랜과 일정',
   'Units & language': '단위와 언어',

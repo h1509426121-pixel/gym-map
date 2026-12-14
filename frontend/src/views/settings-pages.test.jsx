@@ -120,56 +120,65 @@ describe('the root', () => {
     // Easy Pro has one account (lib/easy-account.js): the card speaks for it, never for the base's server.
     expect(host.querySelector('.sp-acct .lrow-t').textContent).toBe('账户')
     expect(host.querySelector('.sp-acct .lrow-s').textContent).toBe('本机模式：数据只在这台设备上。登录后读取这个账户的全部历史。')
-    // a guest in a browser has no reminders (no push server) and no Coach page (the server's Coach)
+    // a guest in a browser has no reminders (no push server)
     // #1105: what you change each week, then what you set once, then connections (option C)
     // Easy Pro's policy: no Integrations page (the module is off, but the page carried no `mod` of
     // its own) and no assistants row (that screen is not served).
-    expect(titles()).toEqual(['账户', '健康设备', '回收站与冲突记录', 'Workout', 'Timer alerts', 'Plan & schedule', 'Units & language', 'Equipment', 'Look & Home', 'Data & backup', '隐私与安全', '关于'])
+    expect(titles()).toEqual(['账户', '健康设备', '回收站与冲突记录', 'Workout', 'Rest alerts', 'Plan & schedule', 'Units & language', 'Equipment', 'Look & Home', 'Data & backup', '隐私与安全', 'About & updates'])
     expect([...host.querySelectorAll('.sect-t')].map(h => h.textContent)).toEqual(['Training', 'Set once'])
     expect(rowTitled('Workout').querySelector('.lrow-v').textContent).toBe('1:30 rest')
-    expect(rowTitled('Timer alerts').querySelector('.lrow-v').textContent).toBe('Sound · Vibrate')
+    expect(rowTitled('Rest alerts').querySelector('.lrow-v').textContent).toBe('Sound · Vibrate')
     expect(rowTitled('Plan & schedule').querySelector('.lrow-v').textContent).toMatch(/^Fixed Week · Mon/)
     expect(rowTitled('Units & language').querySelector('.lrow-v').textContent).toBe('kg')
     expect(rowTitled('Equipment').querySelector('.lrow-v').textContent).toBe('Everything')
     // The About row shows Easy Pro's release version; the build id lives in 版本详情 on that page.
-    expect(rowTitled('关于').querySelector('.lrow-v').textContent).toMatch(/^版本 \d+\.\d+\.\d+/)
+    expect(rowTitled('About & updates').querySelector('.lrow-v').textContent).toMatch(/^版本 \d+\.\d+\.\d+/)
   })
 
-  it('Easy Pro 的设置首页是它自己的四组入口：没有搜索框，每一行都通向一个页面', () => {
+  it('Easy Pro 的设置首页是它自己的十项入口：没有搜索框，每一行都通向一个页面', () => {
     applyEasyPolicy()
     mount()
-    // 个人资料卡（账户只有这一个入口）+ 训练 / 数据与设备 / 其他
-    expect(titles()).toEqual(['本机模式', '训练场馆', '训练偏好', '计时提醒', '设备与健康', '数据与同步', '外观', '隐私与安全', '关于'])
-    expect([...host.querySelectorAll('.sect-t')].map(h => h.textContent)).toEqual(['训练', '数据与设备', '其他'])
+    // 我的账户（卡片）+ 九行入口；备份与恢复有了自己的入口，账户只有卡片这一个入口。
+    expect(titles()).toEqual(['我的账户', '训练场馆', '训练设置', '休息提醒', '小米健康', '数据与同步', '备份与恢复', '外观', '隐私与安全', '关于与更新'])
+    expect([...host.querySelectorAll('.sect-t')].map(h => h.textContent)).toEqual([])
     expect(host.querySelector('.sp-search')).toBeNull()
     expect(host.querySelectorAll('.sp-version')).toHaveLength(0)
     // 账户只有个人资料卡一个入口：卡片与「Easy Pro 账户」那一行原来都通向 /account。
     expect(host.querySelectorAll('.sp-acct')).toHaveLength(1)
     expect([...host.querySelectorAll('.lrow-t')].map(h => h.textContent)).not.toContain('Easy Pro 账户')
+    // 登录状态只在账户页里写一次：首页不重复「已登录」。
+    expect(host.querySelector('.sp-acct .lrow-s').textContent).toBe('本机模式')
+    // 同步状态只给一个结果。
+    expect(rowTitled('数据与同步').querySelector('.lrow-v').textContent).toBe('暂时未同步')
     // 每一行都通向一个页面：独立页面直接走自己的路径（返回键靠历史回到这里），设置页走 /settings/<page>。
     act(() => host.querySelector('.sp-acct').click())
     expect(mocks.navs.at(-1)).toEqual(['/account'])
     act(() => rowTitled('训练场馆').click())
     expect(mocks.navs.at(-1)).toEqual(['/gym-map'])
-    act(() => rowTitled('训练偏好').click())
+    act(() => rowTitled('训练设置').click())
     expect(mocks.navs.at(-1)).toEqual(['/training-prefs'])
-    act(() => rowTitled('设备与健康').click())
+    act(() => rowTitled('小米健康').click())
     expect(mocks.navs.at(-1)).toEqual(['/xiaomi'])
     act(() => rowTitled('数据与同步').click())
     expect(mocks.navs.at(-1)).toEqual(['/sync'])
+    act(() => rowTitled('备份与恢复').click())
+    expect(mocks.navs.at(-1)).toEqual(['/backup'])
     act(() => rowTitled('外观').click())
     expect(mocks.navs.at(-1)).toEqual(['/settings/look'])
-    act(() => rowTitled('计时提醒').click())
+    act(() => rowTitled('休息提醒').click())
     expect(mocks.navs.at(-1)).toEqual(['/settings/alerts'])
-    act(() => rowTitled('关于').click())
+    act(() => rowTitled('关于与更新').click())
     expect(mocks.navs.at(-1)).toEqual(['/settings/about'])
     act(() => rowTitled('隐私与安全').click())
     expect(mocks.navs.at(-1)).toEqual(['/settings/privacy'])
-    // 登录后个人资料卡写的是这个账户。
-    mocks.easyStatus = { account: { user_id: 'u1', display_name: 'Dana' } }
+    // 登录后个人资料卡写的是这个账户的名字，仍然不重复登录状态。
+    mocks.easyStatus = { account: { user_id: 'u1', display_name: 'Dana' }, sync: { status: 'synced' }, docSync: 'ready' }
     mount()
-    expect(host.querySelector('.sp-acct .lrow-t').textContent).toBe('Dana')
-    expect(host.querySelector('.sp-acct .lrow-s').textContent).toBe('已登录')
+    expect(host.querySelector('.sp-acct .lrow-t').textContent).toBe('我的账户')
+    expect(host.querySelector('.sp-acct .lrow-s').textContent).toBe('Dana')
+    expect(host.textContent).not.toContain('已登录')
+    expect(rowTitled('数据与同步').querySelector('.lrow-v').textContent).toBe('已同步')
+    mocks.easyStatus = { account: null }
     // 策略生效时 Zepp 那一页不再提供：它只能通过上游服务器配对，而策略把那个服务器关掉了。
     expect(pageVisible('zepp', { user: { id: 'u' }, offPages: ['integrations', 'zepp'] })).toBe(false)
     // 搜「zepp」仍会命中「模块」页里手表那一行（它的说明里提到 Zepp），但不会再有 Zepp 设置页。
@@ -178,7 +187,7 @@ describe('the root', () => {
 
   it('marks the page rows so a long preview wraps instead of losing its second half', () => {
     mount()
-    const rows = ['Workout', 'Timer alerts', 'Plan & schedule', 'Units & language', 'Look & Home'].map(rowTitled)
+    const rows = ['Workout', 'Rest alerts', 'Plan & schedule', 'Units & language', 'Look & Home'].map(rowTitled)
     for (const r of rows) expect(r.classList.contains('sp-root-row')).toBe(true)
     // index.css: the marked rows' value may wrap, and never shrinks below its longest word
     const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8')
@@ -209,7 +218,6 @@ describe('the root', () => {
     mocks.user = { id: 'u1', name: 'Dana' }
     mount()
     expect(titles()).toContain('Reminders')
-    expect(titles()).not.toContain('AI Coach')
     // the base's server user is not Easy Pro's account: the card stays on 本机模式
     expect(host.querySelector('.sp-acct .lrow-t').textContent).toBe('账户')
     mocks.easyStatus = { account: { display_name: 'Dana' } }
@@ -222,7 +230,6 @@ describe('the root', () => {
     mocks.MOBILE = true
     mount()
     expect(titles()).toContain('Reminders')
-    expect(titles()).toContain('AI Coach')
     expect(host.querySelector('.sp-acct .lrow-t').textContent).toBe('账户')
   })
 
@@ -257,13 +264,12 @@ describe('the root', () => {
     expect(titles()).not.toContain('Watches')
   })
 
-  it('a row opens its page; the Coach row opens the phone Coach setup; the card opens Easy Pro\'s account page', () => {
+  it('a row opens its page; the card opens Easy Pro\'s account page', () => {
     mocks.MOBILE = true
     mount()
-    act(() => rowTitled('Timer alerts').click())
-    act(() => rowTitled('AI Coach').click())
+    act(() => rowTitled('Rest alerts').click())
     act(() => host.querySelector('.sp-acct').click())
-    expect(mocks.navs).toEqual([['/settings/alerts'], ['/coach/setup'], ['/account']])
+    expect(mocks.navs).toEqual([['/settings/alerts'], ['/account']])
   })
 
   it('searches every setting and a hit goes to its page with the row to flash', () => {
@@ -276,7 +282,7 @@ describe('the root', () => {
     })
     type('haptic')
     expect(titles()).toEqual(['Vibrate'])
-    expect(host.querySelector('.lrow .lrow-s').textContent).toBe('Timer alerts')
+    expect(host.querySelector('.lrow .lrow-s').textContent).toBe('Rest alerts')
     act(() => rowTitled('Vibrate').click())
     expect(mocks.navs.at(-1)).toEqual(['/settings/alerts', { state: { find: 'Vibrate' } }])
     type('zzzz')
@@ -299,7 +305,7 @@ describe('the search lands on a row', () => {
       const keys = searchSettings(q, { ...guestWeb, mobile: true, spokenCues: true }, s => s).map(h => h.page + ':' + h.title)
       expect(keys.length, q).toBe(new Set(keys).size)
     }
-    // Easy Pro serves no upstream home and ships no exercise media, and its streak and seasonal
+    // Easy Pro serves no upstream home and ships no exercise media, and its streak
     // surfaces are off in every profile: the rows that only tune those are not offered at all.
     expect(titles('animation', guestWeb)).not.toContain('Exercise animations')
     expect(titles('drawings', guestWeb)).not.toContain('Exercise drawings')
@@ -327,7 +333,6 @@ describe('the search lands on a row', () => {
     const byPage = {}
     for (const e of SEARCH) if (pageVisible(PAGES[e.page].parent || e.page, ctx) && (!e.when || e.when(ctx))) (byPage[e.page] ||= []).push(e.title)
     for (const [page, want] of Object.entries(byPage)) {
-      if (page === 'coach') continue
       mount(page)
       await settle()
       const have = [...titles(), ...[...host.querySelectorAll('.btn')].map(b => b.textContent.trim())]
@@ -349,7 +354,6 @@ describe('the search lands on a row', () => {
     'integrations: Strava', 'integrations: openNutrition', // brand names, not translated: the Integrations page's own words find them
     'about: openGym', 'about: NOTICE.md', // proper nouns on Easy Pro's about page: the licence row above them is the searchable one
     'live: Effort', // reads "Effort (RIR)" once effort is on; "Effort per set" answers the word
-    'themes: Advent calendar', // a link to the December theme's own screen, not a setting
   ])
   // The other way round (#1105): every row a page shows can be found, so a new row cannot slip
   // past the search. A row that opens a page (a sub-page, or Zepp inside Watches) counts through
@@ -360,8 +364,8 @@ describe('the search lands on a row', () => {
     const missing = []
     const shown = p => pageVisible(p, ctx) && (!PAGES[p].parent || shown(PAGES[p].parent))
     for (const page of PAGE_IDS) {
-      // coach: a redirect. live-custom: per exercise type checklists, found through the page itself.
-      if (page === 'coach' || page === 'live-custom' || !shown(page)) continue
+      // live-custom: per exercise type checklists, found through the page itself.
+      if (page === 'live-custom' || !shown(page)) continue
       const known = new Set([...SEARCH.filter(e => e.page === page).map(e => e.title), ...PAGE_IDS.map(id => PAGES[id].title)])
       mount(page)
       await settle()
@@ -418,7 +422,8 @@ describe('the search lands on a row', () => {
       expect(searchSettings(q, web, tr).map(h => h.title), q).toContain(title)
     }
     expect(searchSettings('sync', web, tr).map(h => h.title)).toContain('Sync now')
-    expect(searchSettings('loop', web, tr).map(h => h.title)).toContain('How you train')
+    // 固定周 / 循环的切换不再有入口，搜索也不该再找到它。
+    expect(searchSettings('loop', web, tr).map(h => h.title)).not.toContain('How you train')
     expect(searchSettings('swipe', web, tr)[0].title).toBe('Swipe actions')
     expect(searchSettings('gesture', web, tr).map(h => h.title)).toEqual(['Swipe actions'])
     // Easy Pro's about page carries no openGym install tip, so no row answers those words.
@@ -482,7 +487,7 @@ describe('the search query', () => {
     window.history.replaceState({ key: 'root2', idx: 3 }, '')  // the gear, a tab, Android Back then the gear
     mount()
     expect(host.querySelector('.sp-search input').value).toBe('')
-    expect(titles()).toContain('Timer alerts')
+    expect(titles()).toContain('Rest alerts')
   })
 })
 
@@ -490,7 +495,7 @@ describe('the pages', () => {
   it('each search entry is a row on its page (guest in a browser)', () => {
     const byPage = {}
     for (const e of SEARCH) if (pageVisible(PAGES[e.page].parent || e.page, guestWeb) && (!e.when || e.when(guestWeb))) (byPage[e.page] ||= []).push(e.title)
-    expect(Object.keys(byPage).sort()).toEqual(['about', 'account', 'advanced', 'alerts', 'data', 'equipment', 'integrations', 'live', 'look', 'plan', 'privacy', 'themes', 'units', 'voice', 'workout'])
+    expect(Object.keys(byPage).sort()).toEqual(['about', 'account', 'advanced', 'alerts', 'data', 'equipment', 'integrations', 'live', 'look', 'plan', 'privacy', 'units', 'voice', 'workout'])
     for (const [page, want] of Object.entries(byPage)) {
       mount(page)
       // A row, or a button with the same words (the "Works with" chips on Integrations).
@@ -503,35 +508,14 @@ describe('the pages', () => {
     mount('workout')
     expect([...host.querySelectorAll('.sect-t')].map(e => e.textContent)).toEqual(['Warm-ups', 'Rest', 'Logging', 'Before and during'])
     expect(titles()).toEqual(['Automatic warm-ups', 'Rest timer', 'Rest between warm-ups', 'Rest before the next exercise', 'Rest-pause rest', 'Effort per set', 'Shown under each exercise', 'Compare sets with last time', 'Record trophies', 'Cheer on a record', 'How close to a record', 'New exercises start with', 'Your warm-up ramp',
-      'Collapse completed exercises', 'Next exercise when the rest ends', 'Start button', 'Preview before starting', 'Weigh in before workouts', 'Daily check-in', 'Keep screen awake', 'Live widget', 'Fine-tuning'])
+      'Collapse completed exercises', 'Keep screen awake', 'Live widget', 'Fine-tuning'])
     // QA 10-05: the "screen stays on" line is the awake row's own subtitle, not a section footer
     // that read as if it explained the rows above it.
     expect(rowTitled('Keep screen awake').querySelector('.lrow-s').textContent).toMatch(/^The screen stays on/)
     expect([...host.querySelectorAll('.sect-f')].some(f => /screen stays on/.test(f.textContent))).toBe(false)
     mount('advanced')
-    expect(titles()).toEqual(['Default progression', 'Deload weeks', 'Suggest a deload when I need one', 'Planned sessions start from', 'Last time means', 'Keep timing after target', 'Timed holds start by themselves', 'Weight and reps buttons',
-      'Swipe actions', 'Exercise chips at the top', 'Muscle map at the top', 'Superset buttons in the exercise header'])
-  })
-
-  it('#1535: "Ask on the watch too" sits under the daily check-in on the phones, on until switched off', () => {
-    mocks.MOBILE = true
-    mount('workout')
-    expect(rowTitled('Ask on the watch too')).toBeUndefined()
-    mocks.S.dailyForm = true
-    mount('workout')
-    const t = titles()
-    expect(t[t.indexOf('Daily check-in') + 1]).toBe('Ask on the watch too')
-    const sw = rowTitled('Ask on the watch too').querySelector('[role="switch"]')
-    expect(sw.getAttribute('aria-checked')).toBe('true')
-    act(() => sw.click())
-    expect(mocks.S.dailyFormWatch).toBe(false)
-    mount('workout')
-    act(() => rowTitled('Ask on the watch too').querySelector('[role="switch"]').click())
-    expect('dailyFormWatch' in mocks.S).toBe(false)
-    // the web app has no watch to ask on
-    mocks.MOBILE = false
-    mount('workout')
-    expect(rowTitled('Ask on the watch too')).toBeUndefined()
+    expect(titles()).toEqual(['Default progression', 'Planned sessions start from', 'Last time means', 'Keep timing after target', 'Timed holds start by themselves', 'Weight and reps buttons',
+      'Swipe actions', 'Exercise chips at the top', 'Muscle map at the top'])
   })
 
   it('Default progression shows linear on an older profile and writes S.progDefault', () => {
@@ -560,8 +544,6 @@ describe('the pages', () => {
 
   it('the Fine-tuning switches write S.wc as the old Workout controls sheet did', () => {
     mount('advanced')
-    act(() => rowTitled('Superset buttons in the exercise header').querySelector('[role="switch"]').click())
-    expect(mocks.S.wc.pairButtons).toBe(true)
     // the chip row at the top of a workout (#323) is on by default; its switch turns it off
     const chips = rowTitled('Exercise chips at the top').querySelector('[role="switch"]')
     expect(chips.getAttribute('aria-checked')).toBe('true')
@@ -578,7 +560,7 @@ describe('the pages', () => {
     mount('alerts')
     expect(host.querySelector('.sp-back').textContent).toBe('Settings')
     expect(host.querySelector('.sp-back').hasAttribute('aria-label')).toBe(false)   // its name is the word it shows
-    expect(host.querySelector('.sp-title').textContent).toBe('Timer alerts')
+    expect(host.querySelector('.sp-title').textContent).toBe('Rest alerts')
     mount('advanced')
     expect(host.querySelector('.sp-back').textContent).toBe('Workout')
     act(() => host.querySelector('.sp-back').click())
@@ -671,7 +653,9 @@ describe('searchSettings', () => {
   it('pages are hits too, and a title starting with the query comes first', () => {
     const hits = searchSettings('units', guestWeb, tr)
     expect(hits[0]).toMatchObject({ title: 'Units & language', isPage: true, page: 'units' })
-    expect(searchSettings('rest', guestWeb, tr).slice(0, 2).map(h => h.title)).toEqual(['Rest timer', 'Rest-pause rest'])
+    // 「休息提醒」是设置首页的一项（标题以 rest 开头，排在最前），后面才是训练里的休息计时两行。
+    expect(searchSettings('rest', guestWeb, tr).slice(0, 2).map(h => h.title)).toEqual(['Rest alerts', 'Rest timer'])
+    expect(searchSettings('rest', guestWeb, tr).map(h => h.title)).toContain('Rest-pause rest')
   })
 
   it('names Fine-tuning under Workout, and keeps to the rows this device shows', () => {
@@ -682,18 +666,17 @@ describe('searchSettings', () => {
     expect(searchSettings('nudge', { ...guestWeb, user: { id: 'u' }, pushOK: true }, tr)).toEqual([])   // the reminder is off
     expect(searchSettings('nudge', { ...guestWeb, user: { id: 'u' }, pushOK: true, reminderOn: true }, tr).map(h => h.title)).toEqual(['Nudge me when I skip a planned workout'])
     expect(searchSettings('nudge', { ...guestWeb, mobile: true, reminderOn: true }, tr).map(h => h.title)).toEqual(['Nudge me when I skip a planned workout'])
-    // the AI Coach module's own row on Settings → Modules is the one AI Coach hit a web guest gets
-    // (the voice style "Calm coach" is a hit of its own)
-    expect(searchSettings('coach', guestWeb, tr).filter(h => h.page !== 'modules' && h.page !== 'voice')).toEqual([])
-    expect(searchSettings('coach', { ...guestWeb, mobile: true }, tr)[0].page).toBe('coach')
+    // the voice style "Calm coach" is the only coach hit
+    expect(searchSettings('coach', guestWeb, tr).filter(h => h.page !== 'voice')).toEqual([])
+    expect(searchSettings('coach', { ...guestWeb, mobile: true }, tr)[0].page).toBe('voice')
     expect(searchSettings('vibrate silent', { ...guestWeb, mobile: true, android: true }, tr).map(h => h.title)).toEqual(['Vibrate on silent too'])
     expect(searchSettings('   ', guestWeb, tr)).toEqual([])
   })
 
   it('searches in the app language as well', () => {
-    const de = { Vibrate: 'Vibration', 'Timer alerts': 'Timer-Hinweise', Settings: 'Einstellungen' }
+    const de = { Vibrate: 'Vibration', 'Rest alerts': 'Pausen-Hinweise', Settings: 'Einstellungen' }
     const hits = searchSettings('vibration', guestWeb, s => de[s] || s)
-    expect(hits[0]).toMatchObject({ title: 'Vibrate', label: 'Vibration', trail: 'Timer-Hinweise' })
+    expect(hits[0]).toMatchObject({ title: 'Vibrate', label: 'Vibration', trail: 'Pausen-Hinweise' })
   })
 
   it('finds the translated choices of a row, and words of its own language', async () => {
@@ -702,12 +685,9 @@ describe('searchSettings', () => {
       await setLang('de')
       const first = q => searchSettings(q, guestWeb, t)[0]?.title
       expect(first('Dunkel')).toBe('Theme')
-      expect(first('Feste Woche')).toBe('How you train')
       expect(first('Wochenstart')).toBe('Week starts on')
       expect(first('wischen')).toBe('Swipe actions')
       expect(first('Geste')).toBe('Swipe actions')
-      await setLang('ar')
-      expect(searchSettings('تناوب', guestWeb, t).map(h => h.title)).toContain('How you train')
     } finally { await setLang('en') }
   })
 

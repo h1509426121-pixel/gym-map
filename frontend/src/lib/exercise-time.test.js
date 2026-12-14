@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { entryTimes, exerciseTimeRows } from './exercise-time.js'
+import { entryTimes } from './exercise-time.js'
 
 const MIN = 60000
 const T0 = Date.UTC(2026, 9, 20, 17)
@@ -31,21 +31,5 @@ describe('exercise time', () => {
   it('a pause past the forgotten-session gap is a break, not the next exercise’s', () => {
     const w = wo([{ id: 'a', sets: [tick(5)] }, { id: 'b', sets: [tick(40), tick(42)] }], { end: T0 + 50 * MIN })
     expect(entryTimes(w)).toEqual([5 * MIN, 2 * MIN])
-  })
-
-  it('averages each exercise over its sessions, one per workout, from a start time on', () => {
-    const day = (start, entries) => ({ id: 'w' + start, start, end: start + 60 * MIN, entries })
-    const T1 = T0 + 7 * 86400000
-    const ws = [
-      day(T0, [{ id: 'a', sets: [{ w: 50, r: 8, done: true, at: T0 + 4 * MIN }] }, { id: 'b', sets: [{ w: 9, r: 8, done: true, at: T0 + 6 * MIN }] }, { id: 'a', sets: [{ w: 50, r: 8, done: true, at: T0 + 8 * MIN }] }]),
-      day(T1, [{ id: 'a', sets: [{ w: 50, r: 8, done: true, at: T1 + 2 * MIN }] }]),
-      { id: 'imported', start: T1, entries: [{ id: 'b', sets: [{ w: 9, r: 8, done: true }] }] },
-    ]
-    expect(exerciseTimeRows(ws)).toEqual([
-      { id: 'a', sessions: 2, total: 8 * MIN, avg: 4 * MIN },
-      { id: 'b', sessions: 1, total: 2 * MIN, avg: 2 * MIN },
-    ])
-    expect(exerciseTimeRows(ws, T1)).toEqual([{ id: 'a', sessions: 1, total: 2 * MIN, avg: 2 * MIN }])
-    expect(exerciseTimeRows([])).toEqual([])
   })
 })

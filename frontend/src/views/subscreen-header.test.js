@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-const PAGES = ['CoachSetup', 'Muscles', 'ProgressPhotos']
+const PAGES = ['Muscles', 'ProgressPhotos']
 
 const titleAfterBack = name => {
   const src = readFileSync(fileURLToPath(new URL(`./${name}.jsx`, import.meta.url)), 'utf8')
@@ -30,8 +30,8 @@ describe('the title beside a page back button', () => {
 // with data-back (the edge swipe presses it), a centred title and optional actions. Settings'
 // own sub-pages and the upstream pages that hang under 数据 / 训练 use the same one.
 describe('the shared second-level nav', () => {
-  const PAGES = ['EasyAnalysis', 'EasyBackup', 'EasySync', 'EasyXiaomi', 'EasyHealth', 'EasyMigrate', 'EasyRecover',
-    'EasyRecoveryMuscle', 'EasyRecoveryMuscles', 'EasyRecoveryAbout', 'EasyTrainingPrefs', 'EasyGymMap', 'EasyAccount',
+  const PAGES = ['EasyAnalysis', 'EasyBackup', 'EasySync', 'EasyXiaomi', 'EasyXiaomiDevice', 'EasyHealth', 'EasyMigrate', 'EasyRecover',
+    'EasyRecoveryMuscle', 'EasyRecoveryAbout', 'EasyTrainingPrefs', 'EasyGymMap', 'EasyAccount',
     'EasyProfiles', 'EasyHistory', 'EasyDataBody', 'Library', 'Stats', 'Measurements', 'Plan', 'RoutineEdit']
   for (const name of PAGES) {
     it(`${name}: uses components/SpNav.jsx`, () => {

@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   user: null, config: null, MOBILE: false, health: null, sheets: [], navs: [], toast: null, calls: [], answers: {}, confirm: null, menu: null,
 }))
 vi.mock('../store/useStore.js', () => {
-  const snap = () => ({ S: {}, user: mocks.user, config: mocks.config, coachLocal: null })
+  const snap = () => ({ S: {}, user: mocks.user, config: mocks.config })
   const useStore = selector => (selector ? selector(snap()) : snap())
   useStore.getState = snap
   return { useStore }
@@ -92,7 +92,6 @@ describe('the cards', () => {
     expect(action('apple-health')).toBeNull()
     expect(pill('webhook')).toBe('Needs your server')
     expect(action('webhook')).toBeNull()
-    expect(card('coach')).toBeNull()
     // Works with: names only, each a way to the explanation, none a Connect button.
     const chips = [...host.querySelectorAll('.intg-chip')].map(b => b.textContent)
     expect(chips).toEqual(['Garmin', 'COROS', 'Polar', 'Fitbit', 'Samsung Health', 'Oura', 'Withings', 'Renpho'])

@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
-import { LANGS, DERIVED_LOCALES } from './lib/i18n-core.js'
+// 训练中换动作（swapActiveWorkoutExercise）：打开的是全软件唯一的那个动作选择器，点一下就换，
+// 不先弹配置、不重新选场馆。这里验证替换本身：计时回调作废、只换选中的那一个、休息计时跟着走、
+// 计划里排除进阶的位置换完仍然排除、已记的组先问一句。
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,6 +9,7 @@ import { swapActiveWorkoutExercise } from './sheets.jsx'
 import { EXDB } from './lib/exercises.js'
 import { DEF, useStore } from './store/useStore.js'
 import { useUI } from './store/useUI.js'
+import { LANGS, DERIVED_LOCALES } from './lib/i18n-core.js'
 
 const clone = value => JSON.parse(JSON.stringify(value))
 const ids = EXDB.slice(0, 3).map(exercise => exercise.id)
@@ -40,14 +43,22 @@ function installActive() {
   useStore.setState({ S, user: null })
 }
 
-function submitSwap(index, exercise, config) {
+// 打开替换用的选择器，搜一下这个动作，点一下就换。
+function type(el, value) {
+  Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(el, value)
+  el.dispatchEvent(new Event('input', { bubbles: true }))
+}
+function pickIn(host, exercise) {
+  act(() => type(host.querySelector('.searchf input'), exercise.n))
+  act(() => host.querySelector(`.ep-ex-row[data-id="${exercise.id}"] .ep-ex-main`).click())
+}
+function submitSwap(index, exercise) {
   swapActiveWorkoutExercise(index)
-  const picker = useUI.getState().sheets.at(-1)
-  const pickerView = picker.render(picker.close)
-  act(() => pickerView.props.onPick(exercise))
-  const configSheet = useUI.getState().sheets.at(-1)
-  const configView = configSheet.render(configSheet.close)
-  act(() => configView.props.onSave(config))
+  pickIn(renderTop(), exercise)
+}
+const confirmSwap = () => {
+  const confirm = useUI.getState().sheets.at(-1)
+  act(() => confirm.render(confirm.close).props.onConfirm())
 }
 
 beforeEach(() => {
@@ -69,14 +80,15 @@ describe('active exercise swap sheet flow', () => {
     const callback = vi.fn()
     useUI.getState().startWork(5, 'Hold', callback)
 
-    submitSwap(1, EXDB[2], { mode: 'reps', sets: 2, reps: 8, weight: 30, note: 'New target' })
+    submitSwap(1, EXDB[2])
     vi.advanceTimersByTime(10_000)
 
     const active = useStore.getState().S.active
     expect(useUI.getState().work).toBeNull()
     expect(callback).not.toHaveBeenCalled()
     expect(active.entries.map(value => value.id)).toEqual([ids[0], ids[2], ids[1]])
-    expect(active.entries[1].target).toMatchObject({ mode: 'reps', sets: 2, reps: 8, weight: 30, note: 'New target' })
+    // 自由训练里没有计划可依：换进来的动作沿用这个位置原来的组数与次数。
+    expect(active.entries[1].target).toMatchObject({ mode: 'reps', sets: 1, reps: 5 })
     expect(active.entries[0].sets).toEqual([{ w: 40, r: 5, done: false }])
     expect(active.entries[2].sets).toEqual([{ w: 40, r: 5, done: false }])
     expect(active.cur).toBe(1)
@@ -88,7 +100,7 @@ describe('active exercise swap sheet flow', () => {
 describe('a rest running through a swap', () => {
   it('keeps running when the next exercise is replaced in place', () => {
     useUI.getState().startRest(90, 0, { forSet: 0 })
-    submitSwap(1, EXDB[2], { mode: 'reps', sets: 2, reps: 8, weight: 30 })
+    submitSwap(1, EXDB[2])
     const rest = useUI.getState().timer
     expect(rest).not.toBeNull()
     expect(rest.ready).toBeFalsy()
@@ -100,9 +112,8 @@ describe('a rest running through a swap', () => {
     const S = useStore.getState().S
     useStore.setState({ S: { ...S, active: { ...S.active, entries: [entry(ids[0], true), entry(ids[1], true), entry(ids[2])] } } })
     useUI.getState().startRest(90, 1, { forSet: 0 })
-    submitSwap(0, EXDB[2], { mode: 'reps', sets: 1, reps: 8, weight: 30 })
-    const confirm = useUI.getState().sheets.at(-1)
-    act(() => confirm.render(confirm.close).props.onConfirm())
+    submitSwap(0, EXDB[2])
+    confirmSwap()
     expect(useStore.getState().S.active.entries.map(e => e.id)).toEqual([ids[0], ids[2], ids[1], ids[2]])
     const rest = useUI.getState().timer
     expect(rest).not.toBeNull()
@@ -126,7 +137,7 @@ describe('swapping an exercise kept out of progression', () => {
 
   it('keeps it out when the replacement takes the slot', () => {
     install(false)
-    submitSwap(0, EXDB[2], { mode: 'reps', sets: 1, reps: 12, weight: 10 })
+    submitSwap(0, EXDB[2])
     const [swapped] = useStore.getState().S.active.entries
     expect(swapped).toMatchObject({ id: ids[2], rid: 'rehab', noProg: true })
     expect(swapped.plan.kind).toBe('off')
@@ -134,9 +145,8 @@ describe('swapping an exercise kept out of progression', () => {
 
   it('keeps it out when the replacement goes in after logged sets', () => {
     install(true)
-    submitSwap(0, EXDB[2], { mode: 'reps', sets: 1, reps: 12, weight: 10 })
-    const confirm = useUI.getState().sheets.at(-1)
-    act(() => confirm.render(confirm.close).props.onConfirm())
+    submitSwap(0, EXDB[2])
+    confirmSwap()
     const entries = useStore.getState().S.active.entries
     expect(entries.map(e => e.id)).toEqual([ids[0], ids[2]])
     expect(entries[1]).toMatchObject({ rid: 'rehab', noProg: true })
@@ -169,22 +179,19 @@ describe('active exercise swap locale coverage', () => {
 // QA 1.3.9: the swap borrowed the routine editor's words — "Add exercise" over the picker and
 // "Add to routine" on the confirm — while it changes only today's session.
 describe('swap wording', () => {
-  it('titles the picker as a swap and confirms into this workout', () => {
-    swapActiveWorkoutExercise(1)
-    const picker = useUI.getState().sheets.at(-1)
-    const pickerView = picker.render(picker.close)
-    expect(pickerView.props.title).toBe('Swap exercise')
-    act(() => pickerView.props.onPick(EXDB[2]))
-    const configSheet = useUI.getState().sheets.at(-1)
-    const configView = configSheet.render(configSheet.close)
-    expect(configView.props.saveLabel).toBe('Use in this workout')
-  })
-
-  it('renders the swap icon on exercise card action buttons (#561)', () => {
-    swapActiveWorkoutExercise(1)
+  it('titles the picker as a swap, and a logged slot asks before inserting the replacement after it', () => {
+    const S = useStore.getState().S
+    useStore.setState({ S: { ...S, active: { ...S.active, entries: [entry(ids[0], true), entry(ids[1])] } } })
+    swapActiveWorkoutExercise(0)
     const host = renderTop()
-    const icon = host.querySelector('.list .item .iconbtn.chev svg')
-    expect(icon).not.toBeNull()
-    expect(icon?.getAttribute('data-icon')).toBe('swap')
+    expect(host.querySelector('h3').textContent).toBe('Swap exercise')
+    pickIn(host, EXDB[2])
+    const confirm = useUI.getState().sheets.at(-1)
+    const view = confirm.render(confirm.close)
+    expect(view.props.title).toBe('Swap exercise?')
+    expect(view.props.message).toBe('Logged sets stay with the original exercise. The replacement will be inserted afterward.')
+    expect(view.props.confirmText).toBe('Continue')
+    act(() => view.props.onConfirm())
+    expect(useStore.getState().S.active.entries.map(e => e.id)).toEqual([ids[0], ids[2], ids[1]])
   })
 })

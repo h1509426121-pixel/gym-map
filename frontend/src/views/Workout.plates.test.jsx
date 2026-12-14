@@ -5,7 +5,7 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import Workout from './Workout.jsx'
+import { ActiveWorkout as Workout } from './Workout.jsx'
 import { DEF, useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { EXIDX } from '../lib/exercises.js'
@@ -150,15 +150,6 @@ describe('plate line under set rows', () => {
   it('a single stack the inventory cannot make says how much is short', () => {
     mount([entry(COCOONS, [work(30)], { w: 30 })], { plates: { lb: { 25: 1 } } })
     expect(lines()).toEqual([{ text: 'Load 25 · 5 lb short', moves: null }])
-  })
-
-  it('the compact view keeps the stacks and drops the strip/add moves', () => {
-    mount([entry(SQUAT, [warm(70), warm(100), work(145)], { w: 145 })], { workoutView: 'compact' })
-    expect(lines()).toEqual([
-      { text: '10 + 2.5 per side on a 45 lb bar', moves: null },
-      { text: '25 + 2.5 per side', moves: null },
-      { text: '45 + 5 per side', moves: null },
-    ])
   })
 
   // The plate breakdown shows on the row by itself; the ⋯ menu has no calculator to open.

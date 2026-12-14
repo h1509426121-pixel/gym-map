@@ -17,7 +17,7 @@ import { todayISO } from './lib/format.js'
 import { beginWorkout, exerciseDetailSheet, exerciseHistorySheet, workoutDetailSheet, finishWorkout } from './sheets.jsx'
 import Plan from './views/Plan.jsx'
 import RoutineEdit from './views/RoutineEdit.jsx'
-import Workout from './views/Workout.jsx'
+import Workout, { ActiveWorkout } from './views/Workout.jsx'
 import History from './views/EasyHistory.jsx'
 import Stats from './views/Stats.jsx'
 import Library from './views/Library.jsx'
@@ -122,14 +122,13 @@ describe('exercise ids this build does not know', () => {
     expectKept(useStore.getState().S)
   })
 
-  for (const view of ['cards', 'list', 'compact', 'focus']) {
-    it(`the running workout draws it in the ${view} view`, () => {
-      seed(view)
-      const host = render(<Workout />)
-      expect(host.textContent).toContain('Unknown exercise')
-      expectKept(useStore.getState().S)
-    })
-  }
+  // 只剩一种布局（列表）；完整训练页只用于补记与修改历史，进行中的训练直接渲染它的记组块。
+  it('the running workout draws it in its one list layout', () => {
+    seed('list')
+    const host = render(<ActiveWorkout />)
+    expect(host.textContent).toContain('Unknown exercise')
+    expectKept(useStore.getState().S)
+  })
 
   it('History, a past workout, its exercise history and detail draw it', () => {
     seed()

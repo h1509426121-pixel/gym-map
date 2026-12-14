@@ -7,7 +7,7 @@ import { createRoot } from 'react-dom/client'
 import { EXIDX } from './lib/exercises.js'
 import { useStore } from './store/useStore.js'
 import { useUI } from './store/useUI.js'
-import { exConfigSheet, exercisePicker } from './sheets.jsx'
+import { exConfigSheet } from './sheets.jsx'
 
 const mounted = []
 function renderTop() {
@@ -55,24 +55,5 @@ describe('Replace exercise', () => {
   it('is not offered where there is no slot to replace', () => {
     exConfigSheet(EXIDX['0025'], null, vi.fn(), null, null)
     expect(button(renderTop(), 'Replace exercise')).toBeUndefined()
-  })
-
-  it('titles the picker for what the pick is for', () => {
-    exercisePicker(vi.fn(), { title: 'Replace exercise' })
-    expect(renderTop().querySelector('h3').textContent).toBe('Replace exercise')
-    exercisePicker(vi.fn())
-    expect(renderTop().querySelector('h3').textContent).toBe('Add exercise')
-  })
-
-  it('renders the swap icon when replacing and the plus icon when adding (#561)', () => {
-    exercisePicker(vi.fn(), { title: 'Replace exercise', like: '0025' })
-    const hostReplace = renderTop()
-    const replaceIcon = hostReplace.querySelector('.list .item .iconbtn.chev svg')
-    expect(replaceIcon?.getAttribute('data-icon')).toBe('swap')
-
-    exercisePicker(vi.fn())
-    const hostAdd = renderTop()
-    const addIcon = hostAdd.querySelector('.list .item .iconbtn.chev svg')
-    expect(addIcon?.getAttribute('data-icon')).toBe('plus')
   })
 })

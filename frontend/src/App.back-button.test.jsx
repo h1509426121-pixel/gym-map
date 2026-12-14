@@ -105,7 +105,7 @@ describe("a page's own back button", () => {
     await tap(await appear(() => row('查看近期设备记录')))
     expect(window.location.hash).toBe('#/xiaomi')
     expect((await appear(() => page('/xiaomi'))).className).toBe('page vfade')   // a sibling of 身体数据
-    await tap(await appear(() => row('手动健康与营养记录')))
+    await tap(await appear(() => row('健康与营养')))
     expect(window.location.hash).toBe('#/health')
     expect((await appear(() => page('/health'))).className).toBe('page vfade')
     await tap(await appear('#app [data-back]'))

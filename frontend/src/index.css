@@ -560,8 +560,8 @@ h4.sec{
 .lay-sub+.lay-sub{box-shadow:inset 0 .5px 0 var(--separator)}
 @media (hover:hover) and (pointer:fine){.lay-subs{margin-inline-start:38px}}
 .lay-move{display:contents}
-/* A whole card that opens something (check-in, the streak's calendar, the advent card) answers the
-   press the way a button does. A scale, not a fill: the seasonal cards bring their own ground. */
+/* A whole card that opens something (check-in, the streak's calendar) answers the
+   press the way a button does. A scale, not a fill. */
 .card.tappable{transition:transform var(--fast) var(--ease)}
 .card.tappable:active{transform:scale(var(--press-scale-card))}
 
@@ -2412,9 +2412,6 @@ body.no-tabbar #timer.countin{box-shadow:inset 0 var(--hair) 0 var(--acc),0 -10p
   background:var(--bg-el);
 }
 :root[data-theme="light"] .picker-search{background:var(--bg)}
-/* The swap picker's way to the Coach (#1003): full width above the lists, the accent on its icon. */
-.picker-coach{width:100%;margin:0 0 10px}
-.picker-coach .icn{color:var(--acc-ink)}
 /* Per gym (#988): the brand field under its label, full width inside the grouped row. */
 .gym-brand-row .lrow-m{gap:6px}
 .gym-brand-row .field{width:100%;background:var(--surface-3)}
@@ -2740,8 +2737,7 @@ body.no-tabbar #timer.countin{box-shadow:inset 0 var(--hair) 0 var(--acc),0 -10p
 .mrow .bar i{display:block;height:100%;background:var(--acc);border-radius:3px}
 .mrow .v{font-size:var(--fs-caption);color:var(--label-2);min-width:52px;text-align: end;flex:none}
 /* The Week view's "done/planned · %" (#573): wider than a set count, and as wide on every row, so
-   the bars line up the way they do in 30d, 90d and All. coach.css has a `.cmp` of its own (the
-   Coach's comparison rows) with a rule line and padding, loaded on every page: reset both here. */
+   the bars line up the way they do in 30d, 90d and All. No rule line, no padding. */
 .mrow .v.cmp{min-width:92px;font-variant-numeric:tabular-nums;white-space:nowrap;border-top:none;padding:0}
 /* Selected-muscle fatigue detail: the legend's three bands as one bar, the value above
    its marker, the 0–100% endpoints under it and each zone named beneath itself. Ready is
@@ -4535,15 +4531,6 @@ button.wl-summary{width:100%;padding:0 0 10px;text-align:start;border-radius:var
 .ladder-next b{font-weight:600;font-size:var(--fs-callout);overflow-wrap:anywhere}
 .ladder-next-i{flex:none;color:var(--acc-ink);font-size:var(--fs-title3)}
 .ladder-next-ok{flex:none;color:var(--green)}
-/* The session builder (components/SessionBuilder.jsx): a duration switch, the picks as a plain
-   list with why each is there, the total, then Start and the two quieter actions. */
-.mx-build{margin-top:12px}
-.sb-note{display:flex;align-items:flex-start;gap:8px;margin-top:12px;padding:10px 12px;border-radius:var(--r);background:var(--surface);color:var(--label-2);line-height:var(--lh-small);text-wrap:pretty}
-.sb-note .icon,.sb-note svg{flex:none;margin-top:1px}
-.sb-item .ss{white-space:normal}
-.sb-total{margin:10px 2px 0}
-.sb-actions{display:grid;gap:8px;margin-top:16px}
-.sb-actions-2{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:stretch}
 /* Skill ladders (components/Ladders.jsx): each chain a card, its rungs a vertical track with a dot
    per rung, filled once reached, the next one ringed in the accent. Shapes as well as colour. */
 .ladder-card h3{font-size:var(--fs-title3)}
@@ -4602,14 +4589,6 @@ button.wl-summary{width:100%;padding:0 0 10px;text-align:start;border-radius:var
 .auto-ended-t{font-size:var(--fs-subhead);font-weight:600}
 .auto-ended-s{font-size:var(--fs-footnote);color:var(--label-2);margin-top:2px}
 .auto-ended .btn{flex:none;margin-inline-start:auto}
-
-/* "Still training?" / "Looks like you left the gym" (components/ForgottenPrompt.jsx). */
-.fgt{text-align:center;padding:6px 2px 2px}
-.fgt-i{display:grid;place-items:center;width:52px;height:52px;margin:0 auto 10px;border-radius:99px;background:var(--acc-soft);color:var(--acc-ink);font-size:var(--fs-title2)}
-.fgt h3{margin:0 0 6px}
-.fgt-s{color:var(--label-2);font-size:var(--fs-subhead);line-height:1.35;margin:0 auto 16px;max-width:30rem}
-.fgt-b{display:flex;flex-direction:column;gap:8px}
-.fgt-b .btn{width:100%}
 
 /* Resistance bands (components/Bands.jsx): each chip wears its band's own colour, a dot at rest
    and a tinted fill with a ring of that colour once picked, so the colour is the meaning. */

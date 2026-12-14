@@ -2185,6 +2185,7 @@ export default {
   'Planned sets per week, from your plan.': '按你的计划，每周计划的组数。',
   // --- Settings (v1.3.11) ---
   'Timer alerts': '计时提醒',
+  'Rest alerts': '休息提醒',
   'Reminders': '提醒',
   'Plan & schedule': '计划与安排',
   'Units & language': '单位',

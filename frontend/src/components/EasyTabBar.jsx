@@ -9,8 +9,8 @@ import { retapTab } from '../lib/scroll-top.js'
 // 动作选择与记录; 数据: 训练概览 / 近期进步 / 身体数据 / 训练历史), so there is one
 // navigation system, not two.
 //
-// 三个入口的目标永远不变，不看训练状态：有没有没记完的训练，点「训练」都回到训练首页。
-// 训练状态不接管导航，底栏上也不为它做任何标记。
+// 训练这一页就是记组的地方：没有进行中的训练时它显示今天的动作清单，有进行中的训练时它显示
+// 同一份清单的进度。所以底栏不需要「回到训练」的特殊状态，也没有红点。
 
 const TABS = [
   { key: 'recovery', label: '恢复', path: '/recovery', match: ['recovery'] },

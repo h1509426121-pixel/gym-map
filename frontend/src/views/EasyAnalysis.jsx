@@ -3,7 +3,7 @@ import SpNav from '../components/SpNav.jsx'
 import { Section, Row, Button } from '../components/ui.jsx'
 import { useStore } from '../store/useStore.js'
 import { strengthTrends, personalBests, muscleVolume } from '../lib/easy-analytics.js'
-import { weekPlan, activitySummary } from '../lib/easy-surface.js'
+import { activitySummary } from '../lib/easy-surface.js'
 import EasyWeeklyReport from '../components/EasyWeeklyReport.jsx'
 import { exOr } from '../lib/exercises.js'
 import { exerciseNameClass, exerciseNamePlain, t } from '../lib/i18n.js'
@@ -12,12 +12,12 @@ import { cnDate } from '../lib/easy-date.js'
 import { exerciseHistorySheet } from '../sheets.jsx'
 import { distText, activitySheet } from '../components/ActivitySheet.jsx'
 
-// 训练分析 —— 数据首页「训练统计」入口的二级页。
+// 训练统计 —— 数据首页「训练统计」入口的二级页。
 //
-// 只留能判断有没有进步的东西：本周计划完成情况、训练周报、单动作重量趋势、个人最佳、每周肌群训练量、
-// 其它运动。训练概览与累计在数据首页，近期进步也在数据首页，年度活动大日历与结构平衡评分不再摆这里；
-// 底座那套详细统计（力量等级、耗时排行、努力程度、布局自定义、计算器）不再从这里进入。
-// 所有数字都来自已保存的记录（lib/easy-analytics.js、lib/easy-surface.js、lib/easy-weekly-report.js
+// 只留能判断有没有进步的东西：训练周报、单动作重量趋势、个人最佳、每周肌群训练量、其它运动。
+// 训练概览与累计、近期进步只在数据首页；本周计划在周计划页，这里不重复。年度活动大日历、结构平衡评分、
+// 力量等级、耗时排行、努力程度、布局自定义、计算器都不再有入口；底座那套详细统计（/stats）也不再从这里
+// 进入。所有数字都来自已保存的记录（lib/easy-analytics.js、lib/easy-surface.js、lib/easy-weekly-report.js
 // 的纯函数）。没有记录就是没有：没有数据的卡片只留一句话，没有读数的格子不出现。
 
 const signed = n => `${n > 0 ? '+' : ''}${Math.round(n * 10) / 10}`
@@ -49,7 +49,6 @@ export default function EasyAnalysis() {
   const S = useStore(s => s.S)
   const today = todayISO()
   const unit = S.unit === 'lb' ? 'lb' : 'kg'
-  const week = useMemo(() => weekPlan(S, { today }), [S, today])
   const acts = useMemo(() => activitySummary(S, { days: 30, today }), [S, today])
   const trends = useMemo(() => strengthTrends(S, { limit: 3, today }), [S, today])
   const bests = useMemo(() => personalBests(S, { limit: 5, today }), [S, today])
@@ -58,17 +57,9 @@ export default function EasyAnalysis() {
   const trained = muscles.rows.filter(r => r.sets > 0)
   const muscleName = id => muscles.rows.find(r => r.id === id)?.name
 
-  const summary = '力量趋势、个人最佳、肌群训练量与训练周报'
-
   return (
     <div className="narrow">
-      <SpNav title="训练分析" summary={summary} />
-
-      {week.hasPlan && (
-        <Section>
-          <Row icon="calendar" iconTint="var(--orange)" title="本周计划" subtitle={week.left ? `还差 ${week.left} 次` : '本周计划已完成'} value={`${week.done} / ${week.planned} 次`} />
-        </Section>
-      )}
+      <SpNav title="训练统计" />
 
       <EasyWeeklyReport S={S} today={today} unit={unit} />
 

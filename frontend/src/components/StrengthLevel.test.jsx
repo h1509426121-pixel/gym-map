@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
-// Strength level per lift: the exercise-details block, the Stats card, hidden without a weigh-in,
-// and the About you sheet that the levels read.
+// Strength level per lift: the exercise-details block, hidden without a weigh-in, and the About you
+// sheet that the levels read.
 import React, { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createRoot } from 'react-dom/client'
 import { DEF, useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
-import { StrengthLevelBlock, StrengthLevelsCard, aboutYouSheet } from './StrengthLevel.jsx'
+import { StrengthLevelBlock, aboutYouSheet } from './StrengthLevel.jsx'
 
 const BENCH = '0025'
 const mounted = []
@@ -34,12 +34,10 @@ describe('strength level per lift', () => {
   it('is hidden without a weigh-in, and for a lift with no standard', () => {
     seed({ bodyweight: [] })
     expect(render(<StrengthLevelBlock exId={BENCH} />).textContent).toBe('')
-    expect(render(<StrengthLevelsCard S={useStore.getState().S} />).textContent).toBe('')
     seed()
     expect(render(<StrengthLevelBlock exId="0001" />).textContent).toBe('')
   })
-  it('the Stats card lists the lifts; About you sets the sex the levels read', () => {
-    expect(render(<StrengthLevelsCard S={useStore.getState().S} />).querySelectorAll('.slevel-row')).toHaveLength(1)
+  it('About you sets the sex the levels read', () => {
     aboutYouSheet()
     const sheet = useUI.getState().sheets.at(-1)
     const host = render(sheet.render(() => {}))
@@ -48,13 +46,6 @@ describe('strength level per lift', () => {
     expect(render(<StrengthLevelBlock exId={BENCH} />).querySelector('.slevel-name').textContent).toBe('Advanced lifter')
   })
 
-  it('the Stats card names the lift in full and in title case, the level and ratio on the same line', () => {
-    const row = render(<StrengthLevelsCard S={useStore.getState().S} />).querySelector('.slevel-row')
-    expect(row.querySelector('.slevel-ex').textContent).toBe('Barbell Bench Press')
-    expect(row.querySelector('.slevel-meta').textContent).toBe('Intermediate lifter · 1.25×')
-    // the whole line in words for a screen reader, the ratio said as a ratio of body weight
-    expect(row.getAttribute('aria-label')).toBe('Barbell Bench Press: Intermediate lifter, 1.25 × body weight')
-  })
   it('About you: the unset year reads as a suggestion, its hint on one line, the sex choice named', () => {
     aboutYouSheet()
     const host = render(useUI.getState().sheets.at(-1).render(() => {}))
