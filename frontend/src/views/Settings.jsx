@@ -504,13 +504,11 @@ export default function Settings({ page = null, find = null, via = null, entryKe
   }
   const on = id => isOn(S, id)
   const mode = scheduleModeOf(S)
-  const layout = ['list', 'compact', 'focus'].includes(S.workoutView) ? S.workoutView : 'cards'
-  const layoutLabel = { cards: t('Cards'), list: t('List'), compact: t('Compact') }[layout]
   const activeProfile = (S.equipProfiles || []).find(p => p.id === S.activeEquipId)
   const themeLabel = { dark: t('Dark'), light: t('Light'), system: t('System') }[S.theme || 'dark'] || t('Dark')
   // The value a root row shows, so most questions are answered without opening the page.
   const preview = {
-    workout: () => (S.restSec > 0 ? t('{0} rest', fmtRest(S.restSec)) : t('No rest timer')) + ' · ' + layoutLabel,
+    workout: () => (S.restSec > 0 ? t('{0} rest', fmtRest(S.restSec)) : t('No rest timer')),
     alerts: () => [S.sound ? t('Sound') : null, canVibrate && S.vibrate !== false ? t('Vibrate') : null, S.timerFlash ? t('Flash') : null].filter(Boolean).join(' · ') || t('Silent'),
     reminders: () => (S.reminder?.on ? (S.reminder.time || DEF.reminder?.time || '') : t('Off')),
     plan: () => (mode === 'rotation' ? t('Rotation') : t('Fixed Week')) + ' · ' + shortWeekday(weekStartOf(S)),
@@ -684,28 +682,11 @@ export default function Settings({ page = null, find = null, via = null, entryKe
         {/* #1423: one warm-up ramp of your own instead of the built-in one (lib/warmup-ramp.js rampOf). */}
         {on('plates') && <Row icon="sunrise" iconTint="var(--orange)" title={t('Your warm-up ramp')} value={rampLine(S)} accessory="chevron"
           onClick={() => useUI.getState().openSheet(close => <WarmupRampSheet close={close} />)} />}
-        {/* One exercise at a time (cards with Prev/Next), the whole session stacked as a
-            scrollable list, or that list stripped to just names and set rows (compact). Legacy or
-            unknown values read as cards. The workout's ⋯ menu can override it for one session. */}
-        <Row icon="layout" iconTint="var(--blue)" title={t('Layout')}>
-          <Segmented className="seg-inline"
-            options={[{ value: 'cards', label: t('Cards') }, { value: 'list', label: t('List') }, { value: 'compact', label: t('Compact') }, { value: 'focus', label: t('Focus') }]}
-            value={layout} onChange={v => update(s => { s.workoutView = v })} />
-        </Row>
-        {/* The saved side of the Layout menu's "Collapse completed exercises" (#241): on here, every
-            session starts with it, and the menu still flips it for one session. Setting it here
-            also drops a running session's own choice, so the switch does what it says right away. */}
+        {/* The whole session is one page (#241): a finished exercise can fold into one line. */}
         <Row icon="minimize" iconTint="var(--teal)" title={t('Collapse completed exercises')}
           subtitle={t('In List and Compact, a finished exercise folds into one line.')}>
           <Switch aria-label={t('Collapse completed exercises')} checked={!!S.collapseCompleted}
             onChange={v => update(s => { s.collapseCompleted = v; if (s.active) delete s.active.collapseCompleted })} />
-        </Row>
-        {/* Its counterpart for Cards and Focus (#523): Prev, Next and the swipe jump over an
-            exercise whose every set is done. */}
-        <Row icon="skipForward" iconTint="var(--teal)" title={t('Skip completed exercises')}
-          subtitle={t('In Cards and Focus, Prev and Next hop over a finished exercise.')}>
-          <Switch aria-label={t('Skip completed exercises')} checked={S.skipCompleted === true}
-            onChange={v => update(s => { if (v) s.skipCompleted = true; else delete s.skipCompleted })} />
         </Row>
         {/* #1017: what a timed exercise already does (#532), for every exercise: once the rest
             after its last set runs out, the next exercise comes up without a tap. On unless
@@ -843,9 +824,6 @@ export default function Settings({ page = null, find = null, via = null, entryKe
           <Row icon="plusCircle" iconTint="var(--green)" title={t('Weight and reps buttons')} subtitle={t('Off: tap the number and type it')}>
             <Switch checked={wc.steppers} onChange={v => setWc('steppers', v)} />
           </Row>
-          <Row icon="bolt" iconTint="var(--orange)" title={t('Drop and burst shortcuts on every set')}>
-            <Switch checked={wc.setShortcuts} onChange={v => setWc('setShortcuts', v)} />
-          </Row>
           {/* Swipe actions (v1.3.11): not a button, but the same question of what a set row does. The
               one switch covers Plan's lists too; the stored key keeps its old name, swipeSets. */}
           <Row icon="swap" iconTint="var(--indigo)" title={t('Swipe actions')} subtitle={t('Sets, routines and the loop: left removes, right copies')}>
@@ -862,9 +840,6 @@ export default function Settings({ page = null, find = null, via = null, entryKe
           </Row>
           <Row icon="link" iconTint="var(--blue)" title={t('Superset buttons in the exercise header')}>
             <Switch checked={wc.pairButtons} onChange={v => setWc('pairButtons', v)} />
-          </Row>
-          <Row icon="swap" iconTint="var(--teal)" title={t('Move, swap and remove buttons below the exercise')}>
-            <Switch checked={wc.exerciseButtons} onChange={v => setWc('exerciseButtons', v)} />
           </Row>
         </Section>
       </>

@@ -51,6 +51,9 @@ beforeEach(() => {
   // Bench and squat as one superset card, then a row press on its own.
   S.active = {
     id: 'a', name: 'Test', start: Date.now(), cur: 0,
+    // A session started before 3.16.31 in the card layout: this is the card's own scroll, kept
+    // for the sessions that still run in it.
+    workoutView: 'cards',
     entries: [entry('0025', 'g'), entry('0043', 'g'), entry('0001')],
   }
   useStore.setState({ S, user: null })

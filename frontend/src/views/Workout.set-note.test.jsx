@@ -51,6 +51,8 @@ describe('a note on one set', () => {
     expect(container.querySelector('.setnote-line')).toBeNull()
     act(() => container.querySelectorAll('.setrow .n')[1].click())
     const menu = renderTop()
+    // A set's own note sits under More with the rarer things.
+    act(() => menu.querySelector('.menu-more').click())
     const item = [...menu.querySelectorAll('button, [role="button"], .menu-item')].find(el => el.textContent.includes('A word about this set'))
     act(() => item.click())
     const sheet = renderTop()

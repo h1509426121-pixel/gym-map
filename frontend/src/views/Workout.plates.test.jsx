@@ -161,41 +161,28 @@ describe('plate line under set rows', () => {
     ])
   })
 
-  it('the ⋯ menu offers Plate loading with the bar as its summary', () => {
+  // The plate breakdown shows on the row by itself; the ⋯ menu has no calculator to open.
+  it('the ⋯ menu has no plate calculator: the line under the row is the whole of it', () => {
     mount([entry(SQUAT, [work(145)], { w: 145 })])
+    expect(lines()).toEqual([{ text: '45 + 5 per side on a 45 lb bar', moves: null }])
     const more = [...container.querySelectorAll('button')].find(b => /^More(, |$)/.test(b.getAttribute('aria-label') || b.title || '') && !b.classList.contains('n'))
     expect(more).toBeTruthy()
-    act(() => more.click())
-    const sheet = useUI.getState().sheets.at(-1)
-    expect(sheet).toBeTruthy()
-    const sc = document.createElement('div')
-    document.body.appendChild(sc)
-    const sr = createRoot(sc)
-    act(() => sr.render(sheet.render(() => {})))
-    unfold(sc)
-    const item = [...sc.querySelectorAll('.menu-item')].find(b => b.textContent.includes('Plate loading'))
-    expect(item).toBeTruthy()
-    expect(item.textContent).toContain('Bar 45 lb')
-    act(() => sr.unmount()); sc.remove()
-  })
-
-  it('the ⋯ menu names a bar only for a bar: a machine loaded per side with its own weight reads Per side', () => {
-    const MACHINE = Object.values(EXIDX).find(e => e.eq === 'leverage machine').id
-    mount([entry(MACHINE, [work(145)], { w: 145 })], {
-      loadKind: { [MACHINE]: { kind: 'pairs', _ts: 1 } }, barWeights: { [MACHINE]: 50 },
-    })
-    expect(lines()).toEqual([{ text: '45 + 2.5 per side', moves: null }])
-    const more = [...container.querySelectorAll('button')].find(b => /^More(, |$)/.test(b.getAttribute('aria-label') || b.title || '') && !b.classList.contains('n'))
     act(() => more.click())
     const sc = document.createElement('div')
     document.body.appendChild(sc)
     const sr = createRoot(sc)
     act(() => sr.render(useUI.getState().sheets.at(-1).render(() => {})))
     unfold(sc)
-    const item = [...sc.querySelectorAll('.menu-item')].find(b => b.textContent.includes('Plate loading'))
-    expect(item.textContent).toContain('Per side')
-    expect(item.textContent).not.toContain('Bar')
+    expect(sc.textContent).not.toContain('Plate loading')
     act(() => sr.unmount()); sc.remove()
+  })
+
+  it('names a bar only for a bar: a machine loaded per side with its own weight reads Per side', () => {
+    const MACHINE = Object.values(EXIDX).find(e => e.eq === 'leverage machine').id
+    mount([entry(MACHINE, [work(145)], { w: 145 })], {
+      loadKind: { [MACHINE]: { kind: 'pairs', _ts: 1 } }, barWeights: { [MACHINE]: 50 },
+    })
+    expect(lines()).toEqual([{ text: '45 + 2.5 per side', moves: null }])
   })
 
   it('a saved workout being corrected (#203) has no plate line and no Plate loading in its menu', () => {
