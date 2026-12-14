@@ -31,6 +31,7 @@ jobs:
           python -m pip install playwright==1.58.0
           python -m playwright install --with-deps chromium
           python scripts/ci/release-browser.py frontend/dist
+          python scripts/ci/nav-motion-regression.py frontend/dist
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: verified-web
