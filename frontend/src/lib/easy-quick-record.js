@@ -3,31 +3,26 @@
 // 休息秒数、完成后要不要计时、单侧动作的换边暂停、动作自己的重量单位，都用训练页同一套纯函数
 // （lib/supersetFlow.js、lib/pyramid.js、lib/ex-unit.js），所以在这里记一组和进训练页记一组结果一致；
 // 保存走的也是训练页那条路（sheets.jsx finishWorkoutNow），不会出现第二条写历史的路径。
+// 正在练时的记组界面就是原生记录块（views/Workout.jsx 的 ActiveWorkout，嵌在记组弹层里），这里只留
+// 「从计划预览点下第一组」「开始今天这堂」「加动作 / 排序 / 结束并保存」这几件训练首页自己的事。
 
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { useDuo } from '../store/useDuo.js'
 import { beginWorkout, finishWorkoutNow, startBuiltSession } from '../sheets.jsx'
 import { openEasyExercisePicker } from '../components/EasyExercisePicker.jsx'
-import { addExerciseToSession } from '../components/Nfc.jsx'
+import { addExerciseToSession } from './session-add.js'
 import { nav } from './nav.js'
 import { requestMapPick } from './easy-map-pick.js'
 import { liveActive, todayIds } from './easy-today.js'
 import { moveActiveWorkoutUnitTo } from './active-workout-order.js'
-import {
-  isWarmupRow, isSideSet, toggleSide, setSideField, markWarmupEdited, makeSideSet, WEIGHT_ORIGIN_MANUAL,
-} from './workout-model.js'
-import {
-  supersetUnits, unitOf, setSpanAt, removeRowAt, insertWarmupRow, barFloor, modeOf, isPerSide, bestWeightForEntry,
-  pickedExerciseConfig,
-} from './history.js'
+import { isSideSet, toggleSide } from './workout-model.js'
+import { supersetUnits, unitOf, setSpanAt, bestWeightForEntry, pickedExerciseConfig } from './history.js'
 import {
   nextUnfinishedUnit, restSecFor, warmupRestSecFor, ownSetRest, sideRestFor, transitionRestFor, restKindAfter,
 } from './supersetFlow.js'
 import { pyramidRestFor } from './pyramid.js'
-import { defaultIncrement } from './exercises.js'
-import { ownedWeightsFor } from './dumbbells.js'
-import { exView, inEntryUnit } from './ex-unit.js'
+import { inEntryUnit } from './ex-unit.js'
 import { beep, vibrate } from './sound.js'
 import { exerciseNameText } from './format.js'
 
@@ -123,80 +118,6 @@ export function toggleRow(idx, i, side) {
   useDuo.getState().noteMySet({ exId: entries[idx].id, restSec: restAfter ?? 0 })
   ui().startRest(restAfter, idx, { forSet: i, rest: restKindAfter({ row: rows[i], unitDone, superset: unit.length > 1 }) })
   return true
-}
-
-/** 改一组的重量 / 次数 / 秒数 / 分钟；单侧动作传 side。数值按动作自己的单位写进去。 */
-export function setRowField(idx, i, field, value, side) {
-  const n = Number(value)
-  if (!Number.isFinite(n) || n < 0) return false
-  store().update(s => {
-    inEntryUnit(s, idx, e => {
-      const row = e.sets[i]
-      if (!row) return
-      if (side && isSideSet(row)) {
-        let next = setSideField(row, side, field, n)
-        // 手填的重量以后不被「改前面的组」带着走（和训练页一样）。
-        if (field === 'w') next = setSideField(next, side, 'weightOrigin', WEIGHT_ORIGIN_MANUAL)
-        e.sets[i] = markWarmupEdited(next, field)
-        return
-      }
-      row[field] = n
-      if (field === 'w') row.weightOrigin = WEIGHT_ORIGIN_MANUAL
-      e.sets[i] = markWarmupEdited(row, field)
-    })
-  })
-  return true
-}
-
-/** 加一组：照着上一组的数字来（和训练页的「加一组」同一套规则，单侧动作仍然加一对）。 */
-export function addRow(idx) {
-  store().update(s => {
-    inEntryUnit(s, idx, e => {
-      const l = e.sets[e.sets.length - 1]
-      const cfg = { ...(e.target || {}), id: e.id }
-      const m = modeOf(cfg)
-      if (m === 'cardio') {
-        e.sets.push({ min: l ? l.min : (e.target.min || 20), speed: l ? l.speed : (e.target.speed || 8), done: false })
-      } else if (m === 'time') {
-        const sec = l ? l.sec : (e.target.sec || 45)
-        const w = l ? (l.w || 0) : (e.target.weight || 0)
-        // 计时单侧动作一组是一对（左右各一次），不是落单的一行。
-        if (isPerSide(cfg)) e.sets.push({ sec, w, done: false, side: 'L' }, { sec, w, done: false, side: 'R' })
-        else e.sets.push({ sec, w, done: false })
-      } else {
-        const row = { w: l ? l.w : 0, r: l ? l.r : e.target.reps, done: false, ...(l && l.max ? { max: true } : {}) }
-        e.sets.push(isPerSide(cfg)
-          ? (l && isSideSet(l) ? makeSideSet({ w: l.sides.L.w, r: (l.sides.L.r || 0) * 2 }) : makeSideSet(row))
-          : row)
-      }
-    })
-  })
-}
-
-/** 删掉第 i 组（单侧计时的一对一起删），不会把动作删空。 */
-export function removeRow(idx, i) {
-  store().update(s => {
-    inEntryUnit(s, idx, e => { e.sets = removeRowAt(e.sets, i) })
-  })
-}
-
-/** 在这条动作前面加一组热身（和训练页的「加热身」同一套：按动作的重量梯度往上搭）。 */
-export function addWarmup(idx) {
-  store().update(s => {
-    const stored = s.active?.entries?.[idx]
-    if (!stored) return
-    const V = exView(s, stored.id)
-    inEntryUnit(s, idx, e => {
-      const cfg = { ...(e.target || {}), id: e.id }
-      const m = modeOf(cfg)
-      const ramp = (m === 'reps' && ownedWeightsFor(V, cfg)) || defaultIncrement(e.id, V.unit)
-      const at = e.sets.findIndex(x => !isWarmupRow(x))
-      e.sets = insertWarmupRow(e.sets, m, cfg, ramp, barFloor(V, e.id))
-      // 手加的热身是你的设置，下次「从上次开始」会带上它。
-      const added = at === -1 ? e.sets.length - 1 : at
-      e.sets[added] = markWarmupEdited(e.sets[added])
-    })
-  })
 }
 
 /** 今天这堂训练里已经有的动作 id（重复添加时用它说明，而不是悄悄加两遍）。 */

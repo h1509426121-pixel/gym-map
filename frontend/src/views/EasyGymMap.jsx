@@ -99,7 +99,7 @@ function GymItemDetail({ item, linked, lastUse, substitutes, unit, req, added, o
         item.off ? (
           <p className="small dim">这台器械现在不可用。换一台，或者回到列表里直接加动作。</p>
         ) : linked.length ? (
-          <div className="ep-picker-list" aria-label="这台器械能做的动作">
+          <div aria-label="这台器械能做的动作">
             {linked.map(ex => (
               <EasyExerciseRow key={ex.id} ex={ex} added={added.has(ex.id)} actionLabel={`添加「${exerciseNamePlain(ex)}」`}
                 onOpen={e => exerciseDetailSheet(e)} onAction={onPick} />
@@ -111,7 +111,7 @@ function GymItemDetail({ item, linked, lastUse, substitutes, unit, req, added, o
       ) : (
         <>
           {linked.length ? (
-            <div className="ep-picker-list" aria-label="关联动作">
+            <div aria-label="关联动作">
               {linked.map(ex => (
                 <EasyExerciseRow key={ex.id} ex={ex} actionIcon={item.off ? 'history' : 'plus'}
                   actionLabel={item.off ? `看「${exerciseNamePlain(ex)}」的记录` : `记录「${exerciseNamePlain(ex)}」`}
@@ -124,7 +124,7 @@ function GymItemDetail({ item, linked, lastUse, substitutes, unit, req, added, o
           {item.off && (substitutes.length ? (
             <>
               <p className="small dim" style={{ marginTop: 10 }}>这台器械现在不可用，可以换成这些动作：</p>
-              <div className="ep-picker-list" aria-label="替代动作">
+              <div aria-label="替代动作">
                 {substitutes.map(({ ex }) => (
                   <EasyExerciseRow key={ex.id} ex={ex} actionLabel={`记录「${exerciseNamePlain(ex)}」`}
                     onOpen={e => exerciseDetailSheet(e)} onAction={onRecord} />

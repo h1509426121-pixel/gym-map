@@ -38,7 +38,8 @@ vi.mock('../sheets.jsx', () => ({
   startFlow: vi.fn(), confirmSheet: vi.fn(), exerciseDetailSheet: vi.fn(),
 }))
 
-import { nfcStickerSheet, nfcExerciseSheet, handleTagLink, useNfcTagLinks, addExerciseToSession, _resetNfcRunForTests } from './Nfc.jsx'
+import { nfcStickerSheet, nfcExerciseSheet, handleTagLink, useNfcTagLinks, _resetNfcRunForTests } from './Nfc.jsx'
+import { addExerciseToSession } from '../lib/session-add.js'
 import { startFlow, confirmSheet, exerciseDetailSheet } from '../sheets.jsx'
 import { writeTag } from '../lib/nfc.js'
 import { EXIDX } from '../lib/exercises.js'

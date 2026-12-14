@@ -128,16 +128,16 @@ describe('makeBackHandler', () => {
 
 // Tab history is not a parent page: Android must be able to leave from any root tab,
 // even after earlier navigation has left entries below it in the WebView.
-// Easy Pro's roots are 恢复 / 训练 / 数据; the base's own tabs (plan, stats, library) are
-// second-level pages here, so back walks history from them.
+// Easy Pro's roots are the first-level stations of the one navigation model (lib/easy-nav.js):
+// 恢复 / 训练 / 周计划 / 数据. Every other page is second level or deeper, so back walks history from it.
 describe('back from a root tab', () => {
-  it.each(['/recovery', '/training', '/data', '/data/', '/TRAINING', '/'])(
+  it.each(['/recovery', '/training', '/plan', '/data', '/data/', '/TRAINING', '/'])(
     'arms exit on %s even when the WebView can go back', pathname => {
       expect(decideBack({ pathname, canGoBack: true, exitArmed: false })).toBe('arm-exit')
       expect(decideBack({ pathname, canGoBack: true, exitArmed: true })).toBe('exit')
     })
 
-  it.each(['/plan', '/stats', '/library', '/gym-map', '/trash', '/plan/r/one', '/settings', '/settings/workout', '/history', '/workout'])(
+  it.each(['/stats', '/library', '/gym-map', '/trash', '/plan/r/one', '/settings', '/settings/workout', '/history', '/workout'])(
     'still goes back from the child or workout page %s', pathname => {
       expect(decideBack({ pathname, canGoBack: true, exitArmed: false })).toBe('history')
     })

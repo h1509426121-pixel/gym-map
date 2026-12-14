@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { useDuo } from '../store/useDuo.js'
@@ -14,7 +14,7 @@ import { startToday, toggleRow } from '../lib/easy-quick-record.js'
 import { buildCombinedEntries } from '../lib/session-merge.js'
 import { todayISO } from '../lib/format.js'
 import { ActiveWorkout } from '../views/Workout.jsx'
-import { Button, Check } from './ui.jsx'
+import { Button, Check, NumberField } from './ui.jsx'
 
 // 单动作记录弹层 —— 训练首页点开一个动作后出现的底部面板，也是今天训练唯一的记组界面。
 //
@@ -30,31 +30,6 @@ import { Button, Check } from './ui.jsx'
 
 const list = v => (Array.isArray(v) ? v : [])
 const store = () => useStore.getState()
-
-/** 一个数字输入：显示当前值，敲进去就写；清空时不写（失焦后回到原值）。 */
-function NumField({ value, label, integer = false, onCommit }) {
-  const shown = value == null || Number.isNaN(Number(value)) ? '' : String(value)
-  const [text, setText] = useState(shown)
-  const [focused, setFocused] = useState(false)
-  useEffect(() => { if (!focused) setText(shown) }, [shown, focused])
-  return (
-    <input
-      className="ep-set-input"
-      type="text"
-      inputMode={integer ? 'numeric' : 'decimal'}
-      aria-label={label}
-      value={text}
-      onFocus={() => setFocused(true)}
-      onBlur={() => { setFocused(false); setText(shown) }}
-      onChange={e => {
-        const raw = e.target.value
-        setText(raw)
-        const n = Number(raw)
-        if (raw.trim() !== '' && Number.isFinite(n) && n >= 0) onCommit(integer ? Math.round(n) : n)
-      }}
-    />
-  )
-}
 
 function LiveBlock({ idx, close }) {
   return <>
@@ -138,15 +113,14 @@ function PartnerTurn({ exId, close }) {
   const who = partner.name || '搭子'
   const unit = exUnitOf(S, exId)
   const last = lastFor(exId)
-  const [w, setW] = useState(last?.w != null ? String(last.w) : '')
-  const [r, setR] = useState(last?.r != null ? String(last.r) : '')
+  // 原生 NumberField：值是数字或 null（清空就是「没填」），小数点本地化、粘贴与选中覆盖都由它负责。
+  const [w, setW] = useState(last?.w ?? null)
+  const [r, setR] = useState(last?.r ?? null)
   const entry = liveActive(S)?.entries.find(e => e?.id === exId)
-  const weight = Number(w)
-  const reps = Number(r)
-  const valid = w.trim() !== '' && Number.isFinite(weight) && weight >= 0 && Number.isSafeInteger(reps) && reps > 0
+  const valid = w != null && Number.isFinite(w) && w >= 0 && Number.isSafeInteger(r) && r > 0
   const save = () => {
     if (!valid) return
-    const rec = record({ exId, set: { w: weight, r: reps }, restSec: entry ? restSecFor([entry], [0], S.restSec) : S.restSec })
+    const rec = record({ exId, set: { w, r }, restSec: entry ? restSecFor([entry], [0], S.restSec) : S.restSec })
     if (rec) useUI.getState().toast(`已记下${who}的这一组`)
   }
   return <>
@@ -155,9 +129,9 @@ function PartnerTurn({ exId, close }) {
     <div className="ep-set-editor">
       <div className="ep-set-row">
         <span className="ep-set-n">1</span>
-        <NumField value={w} label={`${who}的重量`} onCommit={v => setW(String(v))} />
+        <NumberField nullable value={w} aria-label={`${who}的重量`} className="ep-set-input" onChange={setW} />
         <span className="ep-set-unit">{unit}</span>
-        <NumField value={r} integer label={`${who}的次数`} onCommit={v => setR(String(v))} />
+        <NumberField nullable decimal={false} value={r} aria-label={`${who}的次数`} className="ep-set-input" onChange={setR} />
         <span className="ep-set-unit">次</span>
         <Check checked={false} onChange={save} label={`完成${who}的这一组`} />
       </div>
