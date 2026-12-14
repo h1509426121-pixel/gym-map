@@ -8,10 +8,10 @@ const app = readFileSync(new URL('./App.jsx', import.meta.url), 'utf8')
 
 describe('the tab bar', () => {
   it('stays away from the first-launch onboarding', () => {
-    const cond = app.match(/const noTabs = ([^\n]+)/)?.[1] || ''
+    const cond = app.match(/const tabsFor = ([^\n]+)/)?.[1] || ''
     expect(cond).toContain('needsMobileOnboarding')
     // Easy Pro renders its own three-entry bar (恢复 → 训练 → 数据) instead of the upstream
     // five-tab TabBar; the "no tabs" condition it must respect is unchanged.
-    expect(app).toMatch(/\{!noTabs && <EasyTabBar \/>\}/)
+    expect(app).toMatch(/\{showTabs && <EasyTabBar \/>\}/)
   })
 })
