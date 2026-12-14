@@ -4,16 +4,27 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script>
-  // Set direction before first paint so an RTL profile never flashes as LTR.
-  // The app re-applies this on every language change (lib/i18n.js setLang).
+  // Set direction and the saved theme before the first paint, so a profile that is not the default
+  // never flashes as one: light, dark, or following the system.
+  // The app re-applies both on every change (lib/i18n.js setLang, App.jsx applyPrefs).
   // i18n-core RTL_LANGS is the runtime source of truth — keep this list in sync.
-  try {
-    var s = JSON.parse(localStorage.getItem('gym_state_v1') || '{}');
+  (function () {
+    var de = document.documentElement;
+    var saved = null, s = {}, read = false;
+    try { saved = localStorage.getItem('gym_state_v1'); if (saved) { s = JSON.parse(saved) || {}; read = true; } } catch (e) {}
     var browserLang = (navigator.language || '').slice(0, 2).toLowerCase();
     var l = s.lang || (browserLang === 'ar' || browserLang === 'fa' ? browserLang : 'en');
-    document.documentElement.lang = l;
-    document.documentElement.dir = l === 'ar' || l === 'fa' ? 'rtl' : 'ltr';
-  } catch (e) {}
+    de.lang = l;
+    de.dir = l === 'ar' || l === 'fa' ? 'rtl' : 'ltr';
+    // store/useStore.js loadState: a copy this app made starts light (freshState) — and so does a
+    // device whose copy cannot be read; a copy saved before themes existed is dark (DEF), and
+    // 'system' follows the OS.
+    var theme = read ? (s.theme || 'dark') : 'light';
+    var dark = theme === 'dark' || (theme !== 'light' && !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches));
+    de.setAttribute('data-theme', dark ? 'dark' : 'light');
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = dark ? '#000000' : '#f2f2f7';
+  })();
 </script>
 <title>Easy Pro</title>
 <meta name="description" content="Easy Pro — 记录每一次训练">

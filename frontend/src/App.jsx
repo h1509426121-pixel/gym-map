@@ -78,7 +78,7 @@ import EasyHistory from './views/EasyHistory.jsx'
 import EasyDataBody from './views/EasyDataBody.jsx'
 import EasyAnalysis from './views/EasyAnalysis.jsx'
 import EasyGymMap from './views/EasyGymMap.jsx'
-import { isStationPath } from './lib/easy-nav.js'
+import { isStationPath, redirectOf } from './lib/easy-nav.js'
 
 // Screens most sessions never open (the Coach, the admin dashboard, photos, the balance check) are
 // their own chunks rather than part of the code every start parses. The service worker keeps every
@@ -228,6 +228,14 @@ function Shell() {
     wstep: s.S.wstep, unit: s.S.unit, keepAwake: s.S.keepAwake, lang: s.S.lang, langAuto: s.S.langAuto,
     modules: s.S.modules, checkIn: s.S.checkIn, accent: s.S.accent, accentCustom: s.S.accentCustom,
   })))
+  // A path that is not a page (a stale link, an address that names nothing, the entry screen's
+  // "/") renders the page it leads to straight away, and the address bar catches up behind it. The
+  // router's own <Navigate> draws nothing while it works out where to go, so every such link used
+  // to commit a page with no content in it for a few frames before the real one arrived — and so
+  // did the first 本机模式, which is taken on the entry screen at "/".
+  const redirect = redirectOf(shown.pathname, { body: isOn(S, 'body') })
+  const pageLoc = useMemo(() => (redirect ? { ...shown, pathname: redirect } : shown), [shown, redirect])
+  useEffect(() => { if (redirect) navigate(redirect, { replace: true }) }, [redirect, navigate])
   // iOS: whether timer sounds get past the ring/silent switch (Settings → Sounds). Page-level,
   // so it is applied here on load and on change rather than at each beep.
   useEffect(() => { setPlayOnSilent(!!S.soundOnSilent) }, [S.soundOnSilent])
@@ -262,7 +270,7 @@ function Shell() {
   const tabsFor = p => !(p === '/coach' || needsMobileOnboarding || permSteps || !firstLevelOf(p) || (p === '/workout' && !!S.active))
   // The page that is on screen: the one that last mounted, which is not always the route — a page
   // whose module is still on its way keeps the one before it on screen.
-  const [onScreen, setOnScreen] = useState(shown.pathname)
+  const [onScreen, setOnScreen] = useState(pageLoc.pathname)
   // The screen a push is arriving over — { loc, tabs } of the page it replaces — or null.
   const [leaving, setLeaving] = useState(null)
   const before = useRef(null)      // the page that was on screen until the current one arrived
@@ -289,6 +297,12 @@ function Shell() {
     document.body.classList.toggle('nav-leaving', !!leaving)
     return () => document.body.classList.remove('nav-leaving')
   }, [!!leaving])
+  // The phone's own launch screen covers the start; it goes once the first real screen has been
+  // drawn (Page `onPainted`: two frames after the first page has mounted), not when the data is
+  // ready or the route has changed — both can be long before there is anything on screen. main.jsx
+  // still drops it if a script dies before the app draws.
+  const painted = useRef(false)
+  const onPainted = useCallback(() => { if (painted.current) return; painted.current = true; handOverFromLaunchScreen() }, [])
   useEffect(() => { setNav(navigate) }, [navigate])
   // Android: Settings → Screen orientation (#821), this device's own choice.
   useEffect(() => { if (MOBILE) applyOrientation() }, [])
@@ -416,11 +430,11 @@ function Shell() {
   useLayoutEffect(() => {
     const first = pathRef.current === null
     const previous = pathRef.current
-    const samePath = previous === shown.pathname
-    pathRef.current = shown.pathname
-    if (returning.current && returning.current === shown.pathname && !first) {
+    const samePath = previous === pageLoc.pathname
+    pathRef.current = pageLoc.pathname
+    if (returning.current && returning.current === pageLoc.pathname && !first) {
       returning.current = null
-      const y = scrollPositions.get(shown.pathname) || 0
+      const y = scrollPositions.get(pageLoc.pathname) || 0
       // Promoted from the preview it is laid out already: back at y in this same frame. A page
       // mounted fresh (no preview) needs its layout pass first, as a POP does.
       if (document.querySelector('#app > .page[data-promoted]')) { window.scrollTo(0, y); return }
@@ -431,8 +445,8 @@ function Shell() {
     // Between two stations of the first level (the tab bar, the 今日/周计划 switch, a swipe): both
     // are still mounted in the page container, so each comes back to where it was scrolled to
     // instead of starting over at the top.
-    if (!first && !samePath && isStationPath(shown.pathname) && isStationPath(previous)) {
-      window.scrollTo(0, scrollPositions.get(shown.pathname) || 0)
+    if (!first && !samePath && isStationPath(pageLoc.pathname) && isStationPath(previous)) {
+      window.scrollTo(0, scrollPositions.get(pageLoc.pathname) || 0)
       return
     }
     // A fresh load arrives as a POP with nothing remembered. It goes to the top like any new
@@ -441,7 +455,7 @@ function Shell() {
     // scrollTo is simply gone.
     // Remembered as the top too. When the window is at the top already no scroll event comes, and
     // a back to this page would land where an earlier visit had left it.
-    if (navType !== 'POP' || first) { window.scrollTo(0, 0); scrollPositions.set(shown.pathname, 0); return }
+    if (navType !== 'POP' || first) { window.scrollTo(0, 0); scrollPositions.set(pageLoc.pathname, 0); return }
     // A POP that stays on the route we are on is not a back-navigation: it is the history
     // entry a sheet pushed (Modals.jsx, #63) being unwound as the sheet closes. Nothing new
     // mounted, Modals puts the page back where it was itself, and a view that scrolled on
@@ -449,11 +463,11 @@ function Shell() {
     // ⋯ → Layout → List (#224) — must not be dragged back to a position recorded before that
     // scroll's event had even been dispatched.
     if (samePath) return
-    const y = scrollPositions.get(shown.pathname) || 0
+    const y = scrollPositions.get(pageLoc.pathname) || 0
     // the restored view needs a layout pass before it is tall enough to scroll to y
     const frame = window.requestAnimationFrame(() => window.scrollTo(0, y))
     return () => window.cancelAnimationFrame(frame)
-  }, [shown.pathname, navType])
+  }, [pageLoc.pathname, navType])
   // bound to the workout, not to the route — checking Stats mid-session keeps the screen on
   // ...but not for ever: a workout left quiet for 15 min lets the screen lock (lib/wakelock-quiet.js)
   const resting = useUI(u => !!(u.timer && !u.timer.ready && !u.timer.paused) || !!(u.work && !u.work.paused))
@@ -489,8 +503,6 @@ function Shell() {
   // tour?" card over the first screen (the product rules ask for no mandatory tutorials and no
   // feature-count prompts). The tour is not even subscribed to here any more.
   useRoutineLinks(setupDone)
-  // The phone's own launch screen covers the start; it goes once there is something to show.
-  useEffect(() => { if (ready || authed) handOverFromLaunchScreen() }, [ready, authed])
 
   const view = useCallback(l => {
     if (!authed) return <EasyEntry />
@@ -556,8 +568,8 @@ function Shell() {
   // pushes and pops a history entry (Modals.jsx) without the page changing, and a cloud sync
   // status or a timer tick must not send the whole page container through a render either.
   const page = useMemo(() => (
-    <Page key={pageKey(shown.pathname)} loc={shown} render={view} motion={pageMotion(pathRef.current, shown.pathname, navType)} isolate={isolateMain} onPromote={setIsolatedPath} onShown={onShown} onSettled={onSettled} />
-  ), [shown, isolateMain, navType, view, onShown, onSettled])
+    <Page key={pageKey(pageLoc.pathname)} loc={pageLoc} render={view} motion={pageMotion(pathRef.current, pageLoc.pathname, navType)} isolate={isolateMain} onPromote={setIsolatedPath} onShown={onShown} onSettled={onSettled} onPainted={onPainted} />
+  ), [pageLoc, isolateMain, navType, view, onShown, onSettled, onPainted])
   // Nothing is drawn yet (the data is still being read and nobody has signed in or chosen this
   // device): the start mark. Every hook has run by now, so the order stays the same when the page
   // appears.
@@ -585,7 +597,7 @@ function Shell() {
               moment ago — same key, same parent, so React keeps it mounted — now underneath the
               page sliding in, until that page has covered it. Not while that page is the one on
               screen again (a back press in the middle of the slide): two children, one key. */}
-          {leaving && pageKey(leaving.loc.pathname) !== pageKey(shown.pathname) && <Page key={pageKey(leaving.loc.pathname)} loc={leaving.loc} render={view} leaving scrollY={scrollPositions.get(leaving.loc.pathname) || 0} />}
+          {leaving && pageKey(leaving.loc.pathname) !== pageKey(pageLoc.pathname) && <Page key={pageKey(leaving.loc.pathname)} loc={leaving.loc} render={view} leaving scrollY={scrollPositions.get(leaving.loc.pathname) || 0} />}
           {showPreview && <Page key={pageKey(preview)} loc={previewLoc(preview)} render={view} under isolate scrollY={scrollPositions.get(preview) || 0} />}
         </div>
       </Suspense>
@@ -623,7 +635,7 @@ const previewLoc = pathname => ({ pathname, search: '', hash: '', state: null, k
    second mount, no fade): the styles the gesture painted on it go, and App puts the window back
    at that scroll position in the same frame. `leaving`: the same thing for the other end of a
    push — the page that was on screen until the one sliding in over it has covered it. */
-function Page({ loc, render, under = false, leaving = false, scrollY = 0, motion = 'fade', isolate = false, onPromote = null, onShown = null, onSettled = null }) {
+function Page({ loc, render, under = false, leaving = false, scrollY = 0, motion = 'fade', isolate = false, onPromote = null, onShown = null, onSettled = null, onPainted = null }) {
   const ref = useRef(null)
   const wasUnder = useRef(under)
   const wasLeaving = useRef(leaving)
@@ -664,6 +676,14 @@ function Page({ loc, render, under = false, leaving = false, scrollY = 0, motion
     // screen by now either way.
     const timer = window.setTimeout(finish, 1200)
     return () => window.clearTimeout(timer)
+  }, [])
+  // The first screen that is really drawn (App.jsx: the phone's launch screen goes after it).
+  // Two frames after the page mounted: the browser has painted it by then.
+  useLayoutEffect(() => {
+    if (under || leaving || !onPainted) return
+    let second = 0
+    const first = window.requestAnimationFrame(() => { second = window.requestAnimationFrame(() => onPainted()) })
+    return () => { window.cancelAnimationFrame(first); window.cancelAnimationFrame(second) }
   }, [])
   // 'none' (lib/page-motion.js): the first-level pages, which are shown and hidden in place and
   // have nothing to arrive from. They get no animation class at all. A page that was only kept

@@ -81,3 +81,23 @@ export const upOf = p => routeOf(p)?.up ?? null
 
 /** What a back button that returns to this page calls it. */
 export const nameOf = p => routeOf(p)?.name ?? null
+
+// The paths App.jsx answers with a redirect instead of a page (its <Navigate> routes).
+const REDIRECTS = { '/home': '/training', '/settings/account': '/account' }
+
+/**
+ * The page a path leads to when it is not a page itself: a stale link, an address that names
+ * nothing, or one of the screens that only exists while its module is on. null for a real page.
+ *
+ * App.jsx renders the destination straight away and lets the address bar catch up behind it. The
+ * router's own <Navigate> draws nothing while it works out where to go, so every such link — and
+ * the entry screen at "/", the first time 本机模式 is chosen — used to commit a page with no
+ * content in it for a few frames before the real one arrived.
+ */
+export const redirectOf = (p, { body = true } = {}) => {
+  const path = String(p || '')
+  if (REDIRECTS[path]) return REDIRECTS[path]
+  if (!routeOf(path)) return '/recovery'
+  if (!body && (path === '/progress-photos' || path === '/measurements')) return '/recovery'
+  return null
+}
