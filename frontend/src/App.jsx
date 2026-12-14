@@ -255,6 +255,40 @@ function Shell() {
   const needsMobileOnboarding = useStore(s => s.needsMobileOnboarding)
   const permSteps = useStore(s => s.permSteps)
   const langV = useLang()   // re-renders the whole shell when the language (pack) changes
+  // The bar belongs to the page that is on screen, not to the address bar: it goes when the page
+  // it belongs to has been replaced on screen. The screen a push arrives over keeps its bar until
+  // the page sliding in has covered it (see `leaving`).
+  const firstLevelOf = p => p === '/recovery' || p === '/training' || p === '/plan' || p === '/data'
+  const tabsFor = p => !(p === '/coach' || needsMobileOnboarding || permSteps || !firstLevelOf(p) || (p === '/workout' && !!S.active))
+  // The page that is on screen: the one that last mounted, which is not always the route — a page
+  // whose module is still on its way keeps the one before it on screen.
+  const [onScreen, setOnScreen] = useState(shown.pathname)
+  // The screen a push is arriving over — { loc, tabs } of the page it replaces — or null.
+  const [leaving, setLeaving] = useState(null)
+  const before = useRef(null)      // the page that was on screen until the current one arrived
+  const tabsUp = useRef(false)     // whether the bar was drawn in the last committed render
+  const showTabs = tabsFor(onScreen) || !!leaving?.tabs
+  useLayoutEffect(() => { tabsUp.current = showTabs })
+  // A page says so the moment it has mounted, before the browser paints it (Page `onShown`): the
+  // screen it replaces is kept underneath while it slides in, and comes away once it has landed
+  // (Page `onSettled`). Without that the old page and its bar were gone on the first frame of the
+  // push, while the new page was still off to the right — the whole screen was bare background
+  // for the length of the slide.
+  const onShown = useCallback((loc, motion) => {
+    const prev = before.current
+    before.current = loc
+    setOnScreen(loc.pathname)
+    if (!prev || prev.pathname === loc.pathname) return
+    if (pageKey(prev.pathname) === pageKey(loc.pathname)) return
+    // Nothing slides when motion is reduced: the page is simply there, and so is nothing to keep.
+    const keep = motion === 'push' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    setLeaving(keep ? { loc: prev, tabs: tabsUp.current } : null)   // a screen kept from an earlier hand-over goes with it
+  }, [])
+  const onSettled = useCallback(() => setLeaving(null), [])
+  useLayoutEffect(() => {
+    document.body.classList.toggle('nav-leaving', !!leaving)
+    return () => document.body.classList.remove('nav-leaving')
+  }, [!!leaving])
   useEffect(() => { setNav(navigate) }, [navigate])
   // Android: Settings → Screen orientation (#821), this device's own choice.
   useEffect(() => { if (MOBILE) applyOrientation() }, [])
@@ -432,16 +466,17 @@ function Shell() {
   // brings it back. Finishing stays in the workout's own header and list, not in a bottom button
   // (owner, 2026-10-14: the bottom Complete / Finish button of #563 is gone again).
   const inWorkout = loc.pathname === '/workout' && !!S.active
+  // The page's own bottom reserve (index.css body.no-tabbar) follows the page that is on screen
+  // as well, so that the address bar never moves the layout of a page that is still drawn.
+  const inWorkoutShown = onScreen === '/workout' && !!S.active
   useEffect(() => {
-    document.body.classList.toggle('no-tabbar', inWorkout)
+    document.body.classList.toggle('no-tabbar', inWorkoutShown)
     return () => document.body.classList.remove('no-tabbar')
-  }, [inWorkout])
+  }, [inWorkoutShown])
   // The chat owns the bottom of the screen as well: its composer sits where the tabs would be.
   // The first-launch card has no tabs either: they changed the route behind it.
   // Easy Pro's bar is the three first-level entries (恢复 → 训练 → 数据) and nothing else: a
   // second-level page or Settings has no bar under it, the way back is the page's own back button.
-  const firstLevel = loc.pathname === '/recovery' || loc.pathname === '/training' || loc.pathname === '/plan' || loc.pathname === '/data'
-  const noTabs = inWorkout || loc.pathname === '/coach' || needsMobileOnboarding || permSteps || !firstLevel
 
   const authed = user || isGuest
   const setupDone = authed && ready && !needsMobileOnboarding && !permSteps
@@ -521,12 +556,15 @@ function Shell() {
   // pushes and pops a history entry (Modals.jsx) without the page changing, and a cloud sync
   // status or a timer tick must not send the whole page container through a render either.
   const page = useMemo(() => (
-    <Page key={pageKey(shown.pathname)} loc={shown} render={view} motion={pageMotion(pathRef.current, shown.pathname, navType)} isolate={isolateMain} onPromote={setIsolatedPath} />
-  ), [shown, isolateMain, navType, view])
+    <Page key={pageKey(shown.pathname)} loc={shown} render={view} motion={pageMotion(pathRef.current, shown.pathname, navType)} isolate={isolateMain} onPromote={setIsolatedPath} onShown={onShown} onSettled={onSettled} />
+  ), [shown, isolateMain, navType, view, onShown, onSettled])
   // Nothing is drawn yet (the data is still being read and nobody has signed in or chosen this
   // device): the start mark. Every hook has run by now, so the order stays the same when the page
   // appears.
-  if (!ready && !authed) return startMark
+  const atStart = !ready && !authed
+  // A screen kept underneath belongs to a page that is on screen; nothing is, here.
+  useEffect(() => { if (atStart) setLeaving(null) }, [atStart])
+  if (atStart) return startMark
 
   return (
     <>
@@ -543,6 +581,11 @@ function Shell() {
       <Suspense fallback={startMark}>
         <div id="app">
           {page}
+          {/* The screen a push is arriving over (see `leaving`): the same page element it was a
+              moment ago — same key, same parent, so React keeps it mounted — now underneath the
+              page sliding in, until that page has covered it. Not while that page is the one on
+              screen again (a back press in the middle of the slide): two children, one key. */}
+          {leaving && pageKey(leaving.loc.pathname) !== pageKey(shown.pathname) && <Page key={pageKey(leaving.loc.pathname)} loc={leaving.loc} render={view} leaving scrollY={scrollPositions.get(leaving.loc.pathname) || 0} />}
           {showPreview && <Page key={pageKey(preview)} loc={previewLoc(preview)} render={view} under isolate scrollY={scrollPositions.get(preview) || 0} />}
         </div>
       </Suspense>
@@ -553,7 +596,7 @@ function Shell() {
       {/* Easy Pro keeps exactly three first-level entries (恢复 → 训练 → 数据); the upstream
           five-tab bar with its centre Start button is not rendered. Starting a workout lives
           inside 训练. */}
-      {!noTabs && <EasyTabBar />}
+      {showTabs && <EasyTabBar />}
       {/* 回到顶部：二级页面没有底部导航，这个按钮照旧在（训练页除外）。 */}
       {authed && !needsMobileOnboarding && !permSteps && <ScrollTopButton off={loc.pathname === '/workout'} path={loc.pathname} />}
       <RestTimer />
@@ -578,12 +621,20 @@ const previewLoc = pathname => ({ pathname, search: '', hash: '', state: null, k
    and hidden from assistive tech, so nothing in it can be tapped, focused or read out while it
    only shows. When the swipe lands it becomes the page in place (same element, same state, no
    second mount, no fade): the styles the gesture painted on it go, and App puts the window back
-   at that scroll position in the same frame. */
-function Page({ loc, render, under = false, scrollY = 0, motion = 'fade', isolate = false, onPromote = null }) {
+   at that scroll position in the same frame. `leaving`: the same thing for the other end of a
+   push — the page that was on screen until the one sliding in over it has covered it. */
+function Page({ loc, render, under = false, leaving = false, scrollY = 0, motion = 'fade', isolate = false, onPromote = null, onShown = null, onSettled = null }) {
   const ref = useRef(null)
   const wasUnder = useRef(under)
+  const wasLeaving = useRef(leaving)
   const arrival = useRef(motion)
   const promoted = wasUnder.current && !under
+  useLayoutEffect(() => {
+    // A page that was only kept underneath is told how it arrives when it becomes the page again
+    // (a back press in the middle of a slide), and keeps it from then on.
+    if (wasLeaving.current && !leaving) arrival.current = motion
+    wasLeaving.current = leaving
+  })
   useLayoutEffect(() => {
     if (under || !wasUnder.current) return
     const el = ref.current
@@ -591,14 +642,41 @@ function Page({ loc, render, under = false, scrollY = 0, motion = 'fade', isolat
     // The page it has become keeps the boundary it had as a preview (see isolateMain in Shell).
     onPromote?.(loc.pathname)
   }, [under])
+  // The page says so the moment it is on screen, before the browser paints it: App keeps the
+  // screen it replaces underneath while this one slides in over it. Only a page that really
+  // mounted says it — a page whose module is still on its way has not got here yet, and the page
+  // before it is still the one on screen.
+  useLayoutEffect(() => {
+    if (under || leaving) return
+    onShown?.(loc, arrival.current)
+  }, [loc])
+  // …and when it has landed: the screen underneath comes away once the slide is over, while the
+  // arriving page still covers the whole screen (index.css arrive-panel).
+  useEffect(() => {
+    if (under || leaving || !onSettled) return
+    const el = ref.current
+    const push = el?.getAnimations().find(a => String(a.animationName || '').startsWith('viewpush'))
+    if (!push) { onSettled(); return }
+    let done = false
+    const finish = () => { if (!done) { done = true; onSettled() } }
+    push.finished.then(finish, finish)
+    // An animation that never reports its end (cancelled, or the tab was hidden): the page is on
+    // screen by now either way.
+    const timer = window.setTimeout(finish, 1200)
+    return () => window.clearTimeout(timer)
+  }, [])
   // 'none' (lib/page-motion.js): the first-level pages, which are shown and hidden in place and
-  // have nothing to arrive from. They get no animation class at all.
-  const motionClass = arrival.current === 'push' ? ' vpush' : arrival.current === 'pop' ? ' vpop' : arrival.current === 'none' ? '' : ' vfade'
+  // have nothing to arrive from. They get no animation class at all. A page that was only kept
+  // underneath (`leaving`) is told how it arrives when it becomes the page again — a back press
+  // in the middle of a slide — rather than keeping the class it was given while it was leaving.
+  const how = wasLeaving.current && !leaving ? motion : arrival.current
+  const motionClass = how === 'push' ? ' vpush' : how === 'pop' ? ' vpop' : how === 'none' ? '' : ' vfade'
   const body = <ErrorBoundary>{render(loc)}</ErrorBoundary>
-  return <div ref={ref} className={'page' + (under ? ' under' : wasUnder.current ? '' : motionClass)}
+  const aside = under || leaving
+  return <div ref={ref} className={'page' + (under ? ' under' : leaving ? ' leaving' : wasUnder.current ? '' : motionClass)}
     data-path={loc.pathname} data-promoted={promoted ? '' : undefined}
-    aria-hidden={under || undefined} inert={under || undefined}>
-    <div className="page-in" style={under && scrollY ? { transform: `translateY(${-scrollY}px)` } : undefined}>
+    aria-hidden={aside || undefined} inert={aside || undefined}>
+    <div className="page-in" style={aside && scrollY ? { transform: `translateY(${-scrollY}px)` } : undefined}>
       {/* The page an edge swipe back previews has a boundary of its own (`isolate`): a preview whose
           module is not there yet must not take the page on top of it away. The page itself uses the
           one boundary around #app, which keeps the page on screen while a new one loads. */}

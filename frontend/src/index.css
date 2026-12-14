@@ -234,7 +234,9 @@ html{
   -webkit-text-size-adjust:100%;
 }
 body{
-  background:var(--bg);color:var(--label);
+  /* No background of its own: html's is the canvas, and a body background would paint over
+     anything at a negative z-index (the screen a push arrives over, index.css .page.leaving). */
+  color:var(--label);
   font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','SF Pro Display','Segoe UI',Roboto,system-ui,sans-serif;
   font-size:var(--fs-body);line-height:var(--lh-body);letter-spacing:var(--ls-body);
   min-height:100vh;min-height:100dvh;overscroll-behavior-y:none;overflow-x:clip;
@@ -354,13 +356,36 @@ body.no-tabbar.resting #app{padding-bottom:calc(96px + var(--sab))}
    box: for as long as the page was open in 1.4.3, and for the length of the slide in build 45. */
 @keyframes viewpush{from{transform:translateX(100%)}to{transform:none}}
 @keyframes viewpop{from{transform:translateX(-28%)}to{transform:none}}
-#app > .page.vpush{animation:viewpush .38s cubic-bezier(.32,.72,0,1)}
+/* A page sliding in from the right is a whole screen while it travels: its own ground, the full
+   width and the full height of the screen. The screen it replaces stays underneath for the length
+   of the slide (App.jsx `leaving`), so without this the old page showed through the gaps beside
+   and below the arriving one, and both screens had to disappear at the same moment. The
+   properties are held for the slide and a little longer — the page underneath is taken away while
+   they still hold — and are then dropped: the ground is the page's own, so nothing changes on
+   screen when they are. `backwards` keeps them off a page that never slides (reduced motion
+   switches every animation off). */
+@keyframes arrive-panel{
+  from{min-height:100dvh;margin-inline:calc(var(--pad) * -1);padding-inline:var(--pad);background:var(--bg)}
+}
+#app > .page.vpush{animation:viewpush .38s cubic-bezier(.32,.72,0,1),arrive-panel .7s steps(1,end) backwards}
 #app > .page.vpop{animation:viewpop .34s cubic-bezier(.32,.72,0,1)}
-[dir="rtl"] #app > .page.vpush{animation-name:viewpush-rtl}
+[dir="rtl"] #app > .page.vpush{animation-name:viewpush-rtl,arrive-panel}
 [dir="rtl"] #app > .page.vpop{animation-name:viewpop-rtl}
 @keyframes viewpush-rtl{from{transform:translateX(-100%)}to{transform:none}}
 @keyframes viewpop-rtl{from{transform:translateX(28%)}to{transform:none}}
 #app:has(> .page.vpush),#app:has(> .page.vpop){overflow-x:clip}
+/* The screen a push arrives over (App.jsx `leaving`): the page that was on screen a moment ago,
+   kept where it was — fixed, at the scroll position it was left at (.page-in is moved up by it),
+   under the page sliding in — until that page has covered it. It takes no taps and says nothing
+   to assistive tech. */
+#app > .page.leaving{
+  position:fixed;top:0;left:0;right:0;bottom:0;z-index:-1;overflow:hidden;
+  padding:inherit;max-width:inherit;margin:0 auto;
+  pointer-events:none;
+}
+/* For that length of time the bar belongs to the screen that is leaving: it is drawn above that
+   screen and under the arriving page, which covers it as it comes. */
+body.nav-leaving #tabbar{z-index:-1}
 /* The page an edge swipe back returns to (App.jsx Page `under`, lib/edge-swipe-back.js): laid
    out where #app lays out a page, fixed under the current one, at the scroll position it was
    left at (.page-in is moved up by it), hidden until the finger has committed to the swipe. */
