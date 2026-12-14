@@ -27,7 +27,8 @@ const save = host => [...host.querySelectorAll('button')].find(b => b.textConten
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   useUI.setState({ sheets: [] })
-  useStore.setState(s => ({ S: { ...s.S, unit: 'kg', restSec: 120 } }))
+  // 替补也是从可用动作清单里挑：当前场馆的一台器械关联了用例要加的那个动作。
+  useStore.setState(s => ({ S: { ...s.S, unit: 'kg', restSec: 120, gymMaps: { v1: { v: 1, name: '二楼', basemap: { kind: 'none', w: 1000, h: 1400 }, items: [{ id: 'eq-1', label: '哑铃凳', exIds: ['0289'] }] } } } }))
   document.body.innerHTML = ''
 })
 afterEach(() => { act(() => { mounted.splice(0).forEach(([root, host]) => { root.unmount(); host.remove() }) }) })

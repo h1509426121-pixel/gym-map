@@ -1,12 +1,7 @@
-// Your own form video of one set (lib/set-videos.js): filming it, playing it beside the set, and
-// "Your form videos" of an exercise with two dates side by side.
+// Your own form video of one set (lib/set-videos.js): playing it beside the set, and "Your form
+// videos" of an exercise with two dates side by side.
 //
-// Filming is the file input every phone already knows: capture="environment" opens the camera
-// straight into video (the WebView hands it to the system camera on Android and iOS), the other
-// button the phone's videos. A picked file goes through the same ingest as a workout's photo
-// (useMediaPicker: sniffed by its bytes, metadata scrubbed, held to the size and length caps,
-// a poster made) and lands in the local store as pending. Nothing is transcoded: the camera's own
-// file is kept as it is, so the caps are the only bound (docs/MEDIA.md says why).
+// 不再有拍摄或上传新视频的入口：已有的组视频照旧播放、对比与移除（导出走「连同照片和视频导出」）。
 //
 // Playback follows a form check: muted, looping, inline, with the browser's controls, a 0.5x
 // switch to see the bottom of a squat, and full screen on a tap. Files show from the local store
@@ -17,22 +12,19 @@ import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { t } from '../lib/i18n.js'
 import { fmtClip } from '../lib/media-refs.js'
-import { limitsFrom } from '../lib/media-limits.js'
 import { setLabel } from '../lib/history.js'
 import { speedUnitOf } from '../lib/speed.js'
 import { exOr } from '../lib/exercises.js'
 import { fmtDate, exerciseNameText } from '../lib/format.js'
 import {
-  attachSetVideo, detachSetVideo, removeSavedSetVideo, filmsLocally, filmSecCap, formVideosFor,
-  defaultComparePair, toggleCompare, WORKOUT_SET_VIDEOS_MAX
+  detachSetVideo, removeSavedSetVideo, formVideosFor,
+  defaultComparePair, toggleCompare,
 } from '../lib/set-videos.js'
-import { useMediaPicker } from './CustomMediaField.jsx'
 import { useMediaUrl, CustomThumb } from './CustomMedia.jsx'
-import { Button, Row, Switch } from './ui.jsx'
+import { Button } from './ui.jsx'
 import Icon from './Icon.jsx'
 import { isOn } from '../lib/modules.js'
 
-const toast = m => useUI.getState().toast(m)
 const openSheet = (render, opts) => useUI.getState().openSheet(render, opts)
 
 // iOS plays a video inline and unasked only when it is muted from the start, and React writes
@@ -42,72 +34,6 @@ const mute = el => {
   el.muted = true
   el.defaultMuted = true
   el.setAttribute('muted', '')
-}
-
-/* ------------------------------------------------------------------ filming ------------- */
-
-/**
- * The sheet "Film this set" opens: record or pick a video for set `at` ({ entry, set }) of the
- * session in progress. The one place that says where the videos go and that they stay private.
- */
-export function filmSetSheet(at, title) {
-  openSheet(close => <FilmSetSheet at={at} title={title} close={close} />)
-}
-
-function FilmSetSheet({ at, title, close }) {
-  const S = useStore(s => s.S)
-  const user = useStore(s => s.user)
-  const config = useStore(s => s.config)
-  const update = useStore(s => s.update)
-  const { pick, busy, busyLabel, warning, note, storable } = useMediaPicker()
-  const cam = useRef(null)
-  const lib = useRef(null)
-  const sec = filmSecCap(limitsFrom(config))
-  const local = filmsLocally(S, user, config)
-  // The switch only means something where the videos would otherwise go up.
-  const serverKeeps = !!user && !!config?.media?.sets
-  const serverLacks = !!user && !!config && !config.media?.sets
-  // A set video is kept here even where the server takes none (filmsLocally marks it), so only
-  // a browser that cannot keep a file at all stops it.
-  const canAdd = storable && !busy
-
-  const onFile = async ev => {
-    const file = ev.target.files && ev.target.files[0]
-    ev.target.value = ''   // picking the same file again still fires onChange
-    if (!file) return
-    const got = await pick(file)
-    if (!got) return
-    if (got.kind !== 'video') { toast(t('That’s a photo. Pick a video for a set.')); return }
-    let res
-    update(s => { res = attachSetVideo(s, at, got, { local: filmsLocally(s, user, config) }) })
-    if (res === 'added' || res === 'replaced') { toast(t('Video saved with this set')); close() }
-    else if (res === 'full') toast(t('Up to {0} set videos per workout.', WORKOUT_SET_VIDEOS_MAX))
-    else { toast(t('That set is gone.')); close() }
-  }
-
-  return <div className="fv-sheet">
-    <h3 style={{ marginBottom: 4 }}>{title}</h3>
-    <div className="muted small" style={{ marginBottom: 12 }}>{t('Film from the side with your whole body in the frame. Up to {0} seconds.', sec)}</div>
-    <div className="fv-film">
-      <Button variant="primary" icon={busy ? undefined : 'camera'} disabled={!canAdd} onClick={() => cam.current?.click()}>
-        {busy ? busyLabel : t('Record a video')}
-      </Button>
-      <Button icon="image" disabled={!canAdd} onClick={() => lib.current?.click()}>{t('Choose from your videos')}</Button>
-    </div>
-    <input ref={cam} type="file" accept="video/*" capture="environment" hidden onChange={onFile} />
-    <input ref={lib} type="file" accept="video/*" hidden onChange={onFile} />
-    {serverKeeps && <div className="card" style={{ padding: 0, margin: '12px 0 0' }}>
-      <Row icon="phoneScreen" iconTint="var(--teal)" title={t('Keep videos on this phone only')}
-        subtitle={local ? t('New set videos are not uploaded to your server.') : t('Set videos go to your server like your photos.')}>
-        <Switch aria-label={t('Keep videos on this phone only')} checked={local}
-          onChange={v => update(s => { if (v) s.formVideoLocal = true; else delete s.formVideoLocal })} />
-      </Row>
-    </div>}
-    {serverLacks && <div className="small dim fv-note">{t('Your server doesn’t keep set videos, so this one stays on this phone.')}</div>}
-    {warning && <div className="small dim fv-note">{warning}</div>}
-    {note && !serverLacks && <div className="small dim fv-note">{note}</div>}
-    <div className="small dim fv-note fv-private"><Icon name="lock" /><span>{t('Only for you. Your videos never go to the Coach, MCP, share cards, Wrapped or PDFs.')}</span></div>
-  </div>
 }
 
 /* ------------------------------------------------------------------ playback ------------ */
@@ -122,9 +48,9 @@ const stageShape = m => {
 
 /**
  * One form video, playing: muted, looping, inline, with controls, 0.5x and full screen. `onRemove`
- * adds a Remove (asked once more), `onRefilm` a Film again. A video kept on another phone says so.
+ * adds a Remove (asked once more). A video kept on another phone says so.
  */
-export function FormVideoPlayer({ m, label = '', onRemove, onRefilm, compact = false }) {
+export function FormVideoPlayer({ m, label = '', onRemove, compact = false }) {
   const elsewhere = m.local === true
   const main = useMediaUrl(m, { auto: !elsewhere })
   const poster = useMediaUrl(m.poster || null, { auto: !elsewhere })
@@ -156,7 +82,6 @@ export function FormVideoPlayer({ m, label = '', onRemove, onRefilm, compact = f
       </div>
       {m.dur != null && <span className="small dim" dir="ltr">{fmtClip(m.dur)}</span>}
       <span style={{ flex: 1 }} />
-      {onRefilm && <button type="button" className="iconbtn" aria-label={t('Film again')} title={t('Film again')} onClick={onRefilm}><Icon name="camera" /></button>}
       {onRemove && <button type="button" className="iconbtn" aria-label={t('Remove video')} title={t('Remove video')} onClick={() => setAsking(a => !a)}><Icon name="trash" /></button>}
       <button type="button" className="iconbtn" aria-label={t('Full screen')} title={t('Full screen')} disabled={!main.url} onClick={full}><Icon name="expand" /></button>
     </div>

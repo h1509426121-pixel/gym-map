@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-// 动作库与「添加动作」弹窗共用一套搜索、筛选、排序与列表（lib/easy-exercise-list.js）。
+// 动作库（管理入口）与「添加动作」弹窗共用一套搜索、筛选、排序与列表（lib/easy-exercise-list.js）；
+// 完整动作库只在这里出现，用来给可用动作清单补充动作（关联到器材、设为手动保留）。
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -20,7 +21,8 @@ vi.mock('../store/useStore.js', () => {
   return { useStore }
 })
 vi.mock('react-router-dom', () => ({ useNavigate: () => () => {} }))
-vi.mock('../sheets.jsx', () => ({ exerciseDetailSheet: vi.fn(), addToRoutineSheet: vi.fn(), customExSheet: vi.fn() }))
+vi.mock('../sheets.jsx', () => ({ exerciseDetailSheet: vi.fn(), addToRoutineSheet: vi.fn(), customExSheet: vi.fn(), menuSheet: vi.fn() }))
+vi.mock('../components/GymMapSheets.jsx', () => ({ exerciseGearSheet: vi.fn() }))
 // 页头只在带动作媒体的构建里说「带动画」；Easy Pro 的构建不带（lib/easy-defaults.js，见 Library.easy.test.jsx）。
 vi.mock('../lib/easy-defaults.js', () => ({ EASY_EXERCISE_MEDIA: true }))
 
@@ -42,7 +44,7 @@ const search = (host, text) => {
 }
 
 beforeEach(() => {
-  mocks.S = { unit: 'kg', lang: 'en', routines: [], workouts: [], customEx: [], exWeights: {}, equipProfiles: [], activeEquipId: null, equipFilterOn: false }
+  mocks.S = { unit: 'kg', lang: 'en', routines: [], workouts: [], customEx: [], exWeights: {}, equipProfiles: [], activeEquipId: null, equipFilterOn: false, favEx: [], gymMaps: {}, exKeep: {} }
   document.body.innerHTML = ''
 })
 afterEach(() => { act(() => { mounted.splice(0).forEach(root => root.unmount()) }) })
@@ -104,7 +106,8 @@ describe('动作库的头部与筛选', () => {
     expect(chip('dumbbell').getAttribute('aria-pressed')).toBe('true')
     expect(chip('cable').getAttribute('aria-pressed')).toBe('true')
     expect(host.querySelector('.row > .btn').textContent).toContain('2')
-    const eqs = new Set([...host.querySelectorAll('.ep-ex-sub')].map(x => x.textContent.split(' · ').at(-1)))
+    // 第二行是「主要肌群 · 器械 · 在不在可用清单」，器械是第二段。
+    const eqs = new Set([...host.querySelectorAll('.ep-ex-sub')].map(x => x.textContent.split(' · ')[1]))
     expect([...eqs].sort()).toEqual(['cable', 'dumbbell'])
   })
 })
@@ -178,26 +181,74 @@ describe('相近的动作', () => {
   })
 })
 
-describe('场馆筛选', () => {
+describe('完整动作库不按器械类型过滤', () => {
   const homeOnlyDumbbells = () => {
     mocks.S.equipProfiles = [{ id: 'home', name: 'Home', equipment: ['dumbbell'], accV: 1 }]
     mocks.S.activeEquipId = 'home'
     mocks.S.equipFilterOn = true
   }
-  const note = host => [...host.querySelectorAll('p.small.dim')].map(el => el.textContent).join(' | ')
 
-  it('搜索时说明有多少匹配的动作不在当前场馆', () => {
+  it('管理入口列的是完整动作库：器械类型不匹配的动作也在，也不再提示「不在当前场馆」', () => {
     homeOnlyDumbbells()
     const host = render()
     search(host, 'bench press')
-    expect(note(host)).toMatch(/不在当前场馆/)
+    const subs = [...host.querySelectorAll('.ep-ex-sub')].map(x => x.textContent)
+    expect(subs.some(s => /barbell/.test(s))).toBe(true)
+    expect([...host.querySelectorAll('p.small.dim')].map(el => el.textContent).join(' | ')).not.toMatch(/不在当前场馆/)
+  })
+})
+
+describe('管理入口：给可用动作清单补充动作', () => {
+  const LINKED = EXDB[0].id
+  const FREE = EXDB[1].id
+  const nameOf = id => EXDB.find(e => e.id === id).n
+  const venue = { v1: { v: 1, name: '二楼', basemap: { kind: 'none', w: 1000, h: 1400 }, items: [{ id: 'eq-1', label: '卧推架', exIds: [LINKED] }] } }
+  const open = over => {
+    mocks.S = { unit: 'kg', lang: 'en', routines: [], workouts: [], customEx: [], exWeights: {}, equipProfiles: [], activeEquipId: null, equipFilterOn: false, favEx: [], gymMaps: venue, exKeep: {}, ...over }
+    return render()
+  }
+  const rowOf = (host, id) => host.querySelector(`.ep-ex-row[data-id="${id}"]`)
+  const manage = (host, id) => act(() => rowOf(host, id).querySelector('.ep-icon-btn').click())
+
+  it('列完整动作库，并标出每个动作在不在可用清单里', () => {
+    const host = open()
+    search(host, nameOf(LINKED))
+    expect(rowOf(host, LINKED).textContent).toContain('已关联器材')
+    search(host, nameOf(FREE))
+    expect(rowOf(host, FREE).textContent).toContain('不在可用清单')
+    // 第一个标签是「全部」，没有「常用」。
+    const chips = [...render().querySelectorAll('.chips .chip')].map(b => b.textContent.trim())
+    expect(chips[0]).toBe('全部')
+    expect(chips).not.toContain('常用')
   })
 
-  it('只是浏览时不说', () => {
-    homeOnlyDumbbells()
-    const host = render()
-    expect(note(host)).not.toMatch(/不在当前场馆/)
-    search(host, 'dumbbell curl')
-    expect(names(host).length).toBeGreaterThan(0)
+  it('手动保留：菜单里设为保留，再点一次取消', async () => {
+    const { menuSheet } = await import('../sheets.jsx')
+    let host = open()
+    search(host, nameOf(FREE))
+    manage(host, FREE)
+    let items = menuSheet.mock.calls.at(-1)[0].items
+    expect(items.map(i => i.label)).toEqual(['关联到器材…', '设为手动保留', expect.stringContaining('Add'), '查看详情'])
+    act(() => items[1].onClick())
+    expect(mocks.S.exKeep[FREE]).toBe(true)
+    act(() => { mounted.splice(0).forEach(root => root.unmount()) })
+    host = open({ exKeep: { [FREE]: true } })
+    search(host, nameOf(FREE))
+    expect(rowOf(host, FREE).textContent).toContain('已手动保留')
+    manage(host, FREE)
+    items = menuSheet.mock.calls.at(-1)[0].items
+    expect(items[1].label).toBe('取消手动保留')
+    act(() => items[1].onClick())
+    expect(mocks.S.exKeep[FREE]).toBeUndefined()
+  })
+
+  it('关联到器材：打开当前场馆的器材列表', async () => {
+    const { menuSheet } = await import('../sheets.jsx')
+    const { exerciseGearSheet } = await import('../components/GymMapSheets.jsx')
+    const host = open()
+    search(host, nameOf(LINKED))
+    manage(host, LINKED)
+    act(() => menuSheet.mock.calls.at(-1)[0].items[0].onClick())
+    expect(exerciseGearSheet).toHaveBeenCalledWith({ exId: LINKED })
   })
 })

@@ -6,8 +6,8 @@ import { parseWidgetLink, runWidgetLink } from './widget-links.js'
 describe('parseWidgetLink', () => {
   it('reads the four links', () => {
     expect(parseWidgetLink('opengym://home')).toEqual({ to: '/' })
-    expect(parseWidgetLink('opengym://stats')).toEqual({ to: '/stats' })
-    expect(parseWidgetLink('opengym://stats/')).toEqual({ to: '/stats' })
+    expect(parseWidgetLink('opengym://stats')).toEqual({ to: '/data/analysis' })
+    expect(parseWidgetLink('opengym://stats/')).toEqual({ to: '/data/analysis' })
     expect(parseWidgetLink('opengym://weigh-in')).toEqual({ action: 'weigh-in' })
     expect(parseWidgetLink('opengym://start?r=r1,r2')).toEqual({ action: 'start', ids: ['r1', 'r2'] })
     expect(parseWidgetLink('opengym://start')).toEqual({ action: 'start', ids: [] })
@@ -44,8 +44,8 @@ describe('runWidgetLink', () => {
 
   it('opens a screen', () => {
     const d = deps()
-    expect(runWidgetLink({ to: '/stats' }, d)).toBe(true)
-    expect(d.nav).toHaveBeenCalledWith('/stats')
+    expect(runWidgetLink({ to: '/data/analysis' }, d)).toBe(true)
+    expect(d.nav).toHaveBeenCalledWith('/data/analysis')
   })
 
   it('opens the weigh-in on Home', () => {

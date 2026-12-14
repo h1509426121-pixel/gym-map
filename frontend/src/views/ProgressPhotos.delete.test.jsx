@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { useStore, DEF } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
-import { PhotoView, progressPhotosOf, AddPhotosSheet } from './ProgressPhotos.jsx'
+import { PhotoView, progressPhotosOf } from './ProgressPhotos.jsx'
 import { todayISO } from '../lib/format.js'
 import { pickDate } from '../components/DateField.test-util.js'
 
@@ -74,41 +74,6 @@ describe('photos filed under a day (#557)', () => {
     act(() => useUI.getState().runToastAction())
     expect(useStore.getState().S.dayPhotos[ref(7).hash]).toMatchObject({ d: '2026-10-03', m: ref(7) })
     expect(useStore.getState().S.workouts.map(w => w.media.length)).toEqual([3, 1])
-  })
-})
-
-describe('adding photos, each with its own day (#940)', () => {
-  const item = (d, source = d ? 'photo' : null) => ({ file: new Blob(['x']), d, source })
-  it('one photo: the day it was taken, changeable, never a day to come', async () => {
-    const save = vi.fn(async () => {})
-    act(() => root.render(<AddPhotosSheet items={[item('2026-09-14')]} close={() => {}} save={save} />))
-    expect(host.querySelector('h3').textContent).toBe('Add 1 photo')
-    expect(host.querySelector('[data-datefield]').value).toBe('2026-09-14')
-    expect(host.textContent).toContain('Date from the photo itself.')
-    expect(host.querySelector('.pp-step')).toBeNull()
-    const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1)
-    expect(pickDate(host.querySelector('[data-datefield]'), tomorrow.getFullYear() + '-' + String(tomorrow.getMonth() + 1).padStart(2, '0') + '-' + String(tomorrow.getDate()).padStart(2, '0'))).toBe(false)
-    await act(async () => { button('Add').click() })
-    expect(save).toHaveBeenCalledWith([expect.objectContaining({ d: '2026-09-14' })])
-  })
-  it('several: one at a time, each its own day, and a photo without a day is shown instead of saving', async () => {
-    const save = vi.fn(async () => {})
-    act(() => root.render(<AddPhotosSheet items={[item('2026-09-14'), item(null), item('2026-08-01', 'file')]} close={() => {}} save={save} />))
-    expect(host.textContent).toContain('1 of 3')
-    act(() => button('Next').click())
-    expect(host.textContent).toContain('2 of 3')
-    expect(host.textContent).toContain('No date found. Which day was it?')
-    expect(host.querySelector('[data-datefield]').value).toBe('')   // "Pick a day", not a silent today
-    act(() => button('Next').click())
-    expect(host.textContent).toContain('A guess from the file date. Worth a look.')
-    expect(host.querySelector('[data-datefield]').value).toBe('2026-08-01')
-    await act(async () => { button('Add').click() })
-    expect(save).not.toHaveBeenCalled()
-    expect(host.textContent).toContain('2 of 3')                 // jumped to the one without a day
-    expect(pickDate(host.querySelector('[data-datefield]'), '2026-09-01')).toBe(true)
-    expect(host.textContent).toContain('Your pick.')
-    await act(async () => { button('Add').click() })
-    expect(save.mock.calls[0][0].map(x => x.d)).toEqual(['2026-09-14', '2026-09-01', '2026-08-01'])
   })
 })
 

@@ -19,7 +19,7 @@ import Plan from './views/Plan.jsx'
 import RoutineEdit from './views/RoutineEdit.jsx'
 import Workout, { ActiveWorkout } from './views/Workout.jsx'
 import History from './views/EasyHistory.jsx'
-import Stats from './views/Stats.jsx'
+import Analysis from './views/EasyAnalysis.jsx'
 import Library from './views/Library.jsx'
 
 vi.mock('./lib/sound.js', () => ({ prepareAudio: vi.fn(), beep: vi.fn(), vibrate: vi.fn(), alertBuzz: vi.fn(), unlock: vi.fn(), restOver: vi.fn() }))
@@ -142,12 +142,10 @@ describe('exercise ids this build does not know', () => {
     expectKept(useStore.getState().S)
   })
 
-  it('Stats draws it, and its exercise picker leaves out the id it has no name for', () => {
+  it('the training stats page draws it, and nothing drops the id it has no name for', () => {
     seed()
-    const host = render(<Stats />)
-    // Exercise progress opens on the known lift: an id with no name to show is left out of
-    // the picker (Stats.jsx exHist), not charted as a bare number.
-    expect(host.textContent).toContain('Barbell Full Squat · 100 kg')
+    const host = render(<Analysis />)
+    expect(host.textContent).toContain('训练统计')
     expectKept(useStore.getState().S)
   })
 

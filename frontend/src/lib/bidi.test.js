@@ -7,7 +7,6 @@ import fa from '../locales/fa.js'
 import { LRI, FSI, PDI, isoRun, ltrRun, isoDir, balanceIso, stripBidi, rtlLang } from './bidi.js'
 import { setLabel, setsRepsOf, exLine } from './history.js'
 import { fmtVol, fmtWeight } from './format.js'
-import { bestSetLabel, shareCardModel } from './share-card.js'
 import { wrapText, drawText } from './workout-card.js'
 
 const lri = s => LRI + s + PDI
@@ -24,7 +23,6 @@ describe('left to right: nothing changes', () => {
     expect(fmtWeight(78.6, 'kg')).toBe('78.6 kg')
     expect(setsRepsOf({ sets: 3, reps: 10 })).toBe('3 × 10')
     expect(exLine({ sets: 3, reps: 10, weight: 60 }, 'kg')).toBe('3 × 10 · 60 kg')
-    expect(bestSetLabel({ ...press, sets: [{ w: 25, r: 10, done: true }] })).toBe('25 kg × 10')
     expect(isoRun('25 kg × 10')).toBe('25 kg × 10')
     expect(ltrRun('25×10')).toBe('25×10')
   })
@@ -47,8 +45,6 @@ describe.each([['ar', ar], ['fa', fa]])('right to left (%s)', (lang, pack) => {
     expect(fmtWeight(78.6, 'kg')).toBe(lri('78.6 kg'))
     expect(stripBidi(setsRepsOf({ sets: 3, reps: 10 }))).toBe('3 × 10')
     expect(setsRepsOf({ sets: 3, reps: 10 })).toBe(lri('3 × 10'))
-    // the share cards' best set: "25 kg × 10", not "kg × 10 25"
-    expect(bestSetLabel({ ...press, sets: [{ w: 25, r: 10, done: true }] })).toBe(lri('25 kg × 10'))
   })
 
   it('keeps a set with words of the page in its own direction, its numbers still in order', () => {
@@ -64,13 +60,6 @@ describe.each([['ar', ar], ['fa', fa]])('right to left (%s)', (lang, pack) => {
     expect(isoDir('60×8')).toBe('ltr')
   })
 
-  it('puts the lifts list of a share card in order', () => {
-    _setLangState(lang, pack, null, null)
-    const w = { d: '2026-11-09', start: 0, end: 48 * 60000, entries: [{ ...press, sets: [{ w: 25, r: 10, done: true }] }] }
-    const model = shareCardModel(w, { unit: 'kg', nameOf: () => 'Single-Arm Landmine Press' })
-    expect(model.lifts[0].best).toBe(lri('25 kg × 10'))
-    expect(model.stats.find(s => s.id === 'volume').value).toBe(lri('250 kg'))
-  })
 })
 
 describe('canvas lines', () => {

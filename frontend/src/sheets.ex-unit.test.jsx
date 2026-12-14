@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRoot } from 'react-dom/client'
 import { useStore, DEF } from './store/useStore.js'
 import { useUI } from './store/useUI.js'
-import { exConfigSheet, barWeightSheet, dumbbellInventorySheet } from './sheets.jsx'
+import { exConfigSheet, exerciseSettingsSheet, dumbbellInventorySheet } from './sheets.jsx'
 import { withExUnit } from './lib/ex-unit.js'
 import { bindUI } from './components/ui.jsx'
 import { EXIDX } from './lib/exercises.js'
@@ -79,13 +79,16 @@ describe('the exercise’s weight unit', () => {
     const host = mountTopSheet()
     // Stored to four places, shown clean in the profile's own unit.
     expect(valueOf(host, 'Weight (kg)')).toBe('20.41')
-    pickUnit(host, 'lb')
+    // The unit now lives in the Exercise settings sheet, opened from the slot's own sheet.
+    act(() => [...host.querySelectorAll('.lrow')].find(r => r.querySelector('.lrow-t')?.textContent === 'Exercise settings').click())
+    const settings = mountTopSheet()
+    pickUnit(settings, 'lb')
     expect(S().exUnit[BENCH]).toEqual({ unit: 'lb', _ts: expect.any(Number) })
     expect(valueOf(host, 'Weight (lb)')).toBe('45')
     // Back to the profile and to lb again: the same number, no drift.
-    pickUnit(host, 'Profile default (kg)')
+    pickUnit(settings, 'Profile default (kg)')
     expect(S().exUnit[BENCH].unit).toBe(null)
-    pickUnit(host, 'lb')
+    pickUnit(settings, 'lb')
     expect(valueOf(host, 'Weight (lb)')).toBe('45')
     act(() => button(host, 'Save').click())
     expect(onSave.mock.calls[0][0].weight).toBe(20.4117)
@@ -93,7 +96,7 @@ describe('the exercise’s weight unit', () => {
 
   it('the bar of a pinned barbell is the 45 lb one, and one of its own is stored in kg', () => {
     useStore.setState({ S: { ...S(), exUnit: withExUnit({}, BENCH, 'lb', 1) } })
-    act(() => barWeightSheet(BENCH, { id: BENCH }))
+    act(() => exerciseSettingsSheet(BENCH, { cfg: { id: BENCH } }))
     const host = mountTopSheet()
     expect(valueOf(host, 'Bar (lb)')).toBe('45')
     act(() => button(host, '35 lb').click())

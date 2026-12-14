@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-// Plan → Programmes (#159): the list, a starter added, a programme started and ended, the week sheet.
+// Plan → Programmes (#159): the list (no way to make a new one any more), a programme started and
+// ended, the week sheet.
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -53,24 +54,23 @@ const button = text => [...host.querySelectorAll('button')].find(b => b.textCont
 const click = el => act(() => el.click())
 
 describe('the programme list', () => {
-  it('adds a starter programme with its own routines and opens it', () => {
+  it('offers no way to make a new programme, and says so when there is none', () => {
     render(<Programmes />)
-    expect(host.textContent).toContain('No programmes yet.')
-    click(button('Strength block, 4 weeks'))
-    const [p] = Object.values(mocks.S.programmes)
-    expect(p).toMatchObject({ src: 'strength-4', name: 'Strength block, 4 weeks' })
-    expect(p.weeks).toHaveLength(4)
-    expect(mocks.S.routines).toHaveLength(4)
-    expect(mocks.S.week).toEqual({ 1: ['r1'] })
-    expect(mocks.navs.at(-1)).toBe('/plan/prog/' + p.id)
+    expect(host.textContent).toContain('还没有训练周期。')
+    expect(button('New programme')).toBeUndefined()
+    expect(host.textContent).not.toContain('Starter programmes')
+    expect(Object.values(mocks.S.programmes)).toHaveLength(0)
+    expect(mocks.navs).toEqual([])
   })
 
-  it('makes a new one from the plan you have', () => {
+  it('lists the programmes that already exist, and opens one', () => {
+    mocks.S.programmes = { p1: { id: 'p1', name: 'My block', weeks: [{}, {}, {}], days: { 1: ['r1'] } } }
     render(<Programmes />)
-    click(button('New programme'))
-    const [p] = Object.values(mocks.S.programmes)
-    expect(p.days).toEqual({ 1: ['r1'] })
-    expect(p.weeks).toHaveLength(4)
+    expect(host.textContent).toContain('My block')
+    expect(host.textContent).toContain('3 weeks')
+    expect(button('New programme')).toBeUndefined()
+    click([...host.querySelectorAll('.lrow')].find(r => r.textContent.includes('My block')))
+    expect(mocks.navs.at(-1)).toBe('/plan/prog/p1')
   })
 })
 

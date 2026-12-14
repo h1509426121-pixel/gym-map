@@ -10,8 +10,8 @@ import { isoOf } from '../lib/format.js'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
-/* #949/#950: the gallery's line on top, the chart, the month grid with a date on every photo, and
-   picking up to nine for a comparison. */
+/* #949/#950: the chart, the month grid with a date on every photo, and picking up to nine for a
+   comparison. There is no entry for shooting or adding new photos any more. */
 const ref = n => ({ kind: 'image', hash: String(n).padStart(64, '0'), mime: 'image/jpeg', size: 10, width: 3, height: 4, at: 1 })
 const ago = n => { const d = new Date(); d.setDate(d.getDate() - n); return isoOf(d) }
 
@@ -28,14 +28,14 @@ afterEach(() => { act(() => root.unmount()); host.remove(); useUI.getState().clo
 const btn = label => [...host.querySelectorAll('button')].find(b => b.textContent === label || b.getAttribute('aria-label') === label)
 
 describe('progress-photo gallery', () => {
-  it('says how long since the last photo, draws the chart, and cuts the grid into months', () => {
-    expect(host.querySelector('.pp-nudge').textContent).toContain('Last photo: 12 days ago.')
+  it('draws the chart and cuts the grid into months; offers no way to shoot or add new photos', () => {
     expect(host.textContent).toContain('Photo days (last 12 months)')
     expect(host.querySelectorAll('.pp-tile')).toHaveLength(11)
     expect(host.querySelectorAll('.pp-tile .pp-tile-date')).toHaveLength(11)
     expect(host.querySelectorAll('.pp-month').length).toBeGreaterThanOrEqual(3)
-    expect(btn('Take photo')).toBeTruthy()
-    expect(btn('Add photos')).toBeTruthy()
+    expect(btn('Take photo')).toBeFalsy()
+    expect(btn('Add photos')).toBeFalsy()
+    expect(host.querySelector('input[type="file"]')).toBeNull()
   })
   it('picks up to nine to compare, numbered in tap order', () => {
     act(() => btn('Compare').click())
@@ -50,7 +50,7 @@ describe('progress-photo gallery', () => {
     expect(useUI.getState().sheets.at(-1).kind).toBe('viewer')
   })
 
-  it('Compare sits under Take photo and Add photos, and picking keeps its row pinned (#1315)', () => {
+  it('Compare is the only action, and picking keeps its row pinned (#1315)', () => {
     expect(host.querySelector('.hdr').textContent).not.toContain('Compare')
     expect(host.querySelector('.pp-actions').contains(btn('Compare'))).toBe(true)
     act(() => btn('Compare').click())
@@ -59,6 +59,6 @@ describe('progress-photo gallery', () => {
     expect(bar.contains(btn('Cancel'))).toBe(true)
     act(() => btn('Cancel').click())
     expect(host.querySelector('.pp-stick')).toBeNull()
-    expect(btn('Take photo')).toBeTruthy()
+    expect(btn('Compare')).toBeTruthy()
   })
 })

@@ -142,13 +142,13 @@ it('没有今日训练：只显示「今日休息」和一个「添加动作」�
 })
 
 it('打开动作选择器不建立会话；选中计划外的动作才建立会话并加进去', () => {
-  useStore.setState({ S: state({ active: null, week: { [weekday]: ['r1'] } }) })
+  const venue = { v1: { v: 1, name: '二楼', basemap: { kind: 'none', w: 1000, h: 1400 }, items: [{ id: 'eq-1', label: '卧推架', exIds: [BENCH, ROW] }] } }
+  useStore.setState({ S: state({ active: null, week: { [weekday]: ['r1'] }, gymMaps: venue }) })
   render()
   click(buttonNamed('添加动作'))
   expect(useStore.getState().S.active).toBeNull()
   const panel = openPanel()
-  // 全部动作里点今天已经排好的那个：只说一句，不建会话。
-  click([...panel.host.querySelectorAll('.chip')].find(b => b.textContent === '全部'))
+  // 可用动作里点今天已经排好的那个：只说一句，不建会话。
   const rows = [...panel.host.querySelectorAll('.ep-ex-row')]
   const planned = rows.find(r => r.dataset.id === BENCH)
   click(planned.querySelector('.ep-ex-main'))

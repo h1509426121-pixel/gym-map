@@ -35,6 +35,8 @@ function entry(id, done = false) {
 
 function installActive() {
   const S = clone(DEF)
+  // 可用动作清单来自当前场馆已启用器材关联的动作：把用例用到的三个动作都关联上。
+  S.gymMaps = { v1: { v: 1, name: '二楼', basemap: { kind: 'none', w: 1000, h: 1400 }, items: [{ id: 'eq-1', label: '综合架', exIds: ids }] } }
   S.active = {
     id: 'swap-test', d: '2026-08-27', start: Date.now(), routineId: null,
     name: 'Swap test', bw: null, cur: 1,
@@ -127,6 +129,7 @@ describe('a rest running through a swap', () => {
 describe('swapping an exercise kept out of progression', () => {
   const install = done => {
     const S = clone(DEF)
+    S.gymMaps = { v1: { v: 1, name: '二楼', basemap: { kind: 'none', w: 1000, h: 1400 }, items: [{ id: 'eq-1', label: '综合架', exIds: ids }] } }
     S.routines = [{ id: 'rehab', name: 'Rehab', excludeFromProgression: true, ex: [] }]
     S.active = {
       id: 'swap-noprog', d: '2026-08-27', start: Date.now(), routineIds: ['rehab'], name: 'Rehab', bw: null, cur: 0,

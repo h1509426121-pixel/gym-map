@@ -62,7 +62,7 @@ beforeAll(async () => {
   H = await import('./lib/history.js')
   views = {
     History: (await import('./views/EasyHistory.jsx')).default,
-    Stats: (await import('./views/Stats.jsx')).default,
+    Analysis: (await import('./views/EasyAnalysis.jsx')).default,
     Plan: (await import('./views/Plan.jsx')).default,
   }
 }, 120000)
@@ -99,12 +99,12 @@ describe('a phone that has kept its v1.0.0 data updates to this build', { shuffl
     expect(ids('2026-07-16')).toEqual([])       // the day set to rest
   })
 
-  it('draws History, Stats and the plan without throwing, with the old workouts in them', () => {
-    const { History, Stats, Plan } = views
+  it('draws History, the training stats and the plan without throwing, with the old workouts in them', () => {
+    const { History, Analysis, Plan } = views
     const host = render(<History />)
     expect(host.textContent).toContain('Push day')
     expect(host.textContent).toContain('Legs')
-    expect(render(<Stats />).textContent.length).toBeGreaterThan(0)
+    expect(render(<Analysis />).textContent.length).toBeGreaterThan(0)
     expect(render(<Plan />).textContent).toContain('Push day')
   })
 

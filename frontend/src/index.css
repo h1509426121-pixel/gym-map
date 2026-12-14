@@ -2412,6 +2412,9 @@ body.no-tabbar #timer.countin{box-shadow:inset 0 var(--hair) 0 var(--acc),0 -10p
   background:var(--bg-el);
 }
 :root[data-theme="light"] .picker-search{background:var(--bg)}
+/* 动作选择器（components/EasyExercisePicker.jsx）：弹层自己不滚，搜索区固定，结果列表滚动。 */
+.sheet:has(.ep-picker){display:flex;flex-direction:column;overflow:hidden}
+.sheet:has(.ep-picker)>.grab{flex:none}
 /* Per gym (#988): the brand field under its label, full width inside the grouped row. */
 .gym-brand-row .lrow-m{gap:6px}
 .gym-brand-row .field{width:100%;background:var(--surface-3)}

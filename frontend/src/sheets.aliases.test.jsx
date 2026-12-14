@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+// Other names an exercise is found by. 动作详情里不再有「添加别名」的入口：已有的别名照旧显示、
+// 照旧参与搜索，也照旧可以选择用哪个名字显示；自建动作的编辑表单里仍可填写。
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it } from 'vitest'
@@ -30,33 +32,45 @@ const click = text => act(() => [...host.querySelectorAll('button')].find(b => b
 
 const link = () => host.querySelector('.exalias-link')
 const openNames = () => act(() => link().click())
+const withAliases = (ex, names) => {
+  useStore.setState(s => ({ S: { ...s.S, exAliases: { [ex.id]: names } } }))
+  registerExerciseAliases({ [ex.id]: names })
+}
 
-it('stays one quiet line until asked: no field on the detail sheet, "Add another name" opens it (#624)', () => {
+it('the detail sheet offers no way to add a name; existing aliases show and still answer a search', () => {
+  const ex = CATALOGUE.find(e => e.id === '1162')
+  withAliases(ex, ['OHP', 'Military press'])
+  exerciseDetailSheet(ex); render()
+  expect(field()).toBeNull()
+  expect(link()).toBeNull()
+  expect(host.textContent).not.toContain('Add another name')
+  expect(host.textContent).toContain('Also called OHP, Military press')
+  // 已有别名继续参与搜索。
+  expect(searchExercises([ex], 'Military press')).toEqual([ex])
+})
+
+it('a detail sheet without aliases says nothing about names', () => {
   exerciseDetailSheet(CATALOGUE.find(e => e.id === '1162')); render()
   expect(field()).toBeNull()
-  expect(link().textContent.trim()).toBe('Add another name')
-  openNames()
-  expect(host.querySelector('label[for="' + field().id + '"]').textContent).toBe('Other names')
-  expect(document.activeElement).toBe(field())
+  expect(link()).toBeNull()
+  expect(host.textContent).not.toContain('Add another name')
+  expect(host.querySelector('[aria-label="Shown as"]')).toBeNull()
 })
-it('saves, reopens and clears built-in aliases without creating a custom exercise or touching history', () => {
+
+it('picks which name the exercise is shown by, and back to its own (#903)', () => {
   const ex = CATALOGUE.find(e => e.id === '1162')
-  const before = structuredClone(useStore.getState().S)
+  withAliases(ex, ['OHP', 'Military press'])
   exerciseDetailSheet(ex); render()
-  openNames()
-  type(field(), ' OHP, Military press, ohp '); click('Save names')
-  expect(useStore.getState().S.exAliases[ex.id]).toEqual(['OHP', 'Military press'])
-  expect(useStore.getState().S.customEx).toEqual([])
-  expect(useStore.getState().S.workouts).toEqual(before.workouts)
-  // Saved, it folds back into one line that says what it is called.
-  expect(field()).toBeNull()
-  expect(link().textContent.trim()).toBe('Also called OHP, Military press')
-  exerciseDetailSheet(ex); render()
-  openNames()
-  expect(field().value).toBe('OHP, Military press')
-  type(field(), ''); click('Save names')
-  expect(useStore.getState().S.exAliases[ex.id]).toEqual([])
+  const chips = () => [...host.querySelectorAll('[aria-label="Shown as"] button')]
+  expect(chips().map(b => b.textContent)).toEqual([ex.n, 'OHP', 'Military press'])
+  expect(chips()[0].getAttribute('aria-pressed')).toBe('true')
+  click('OHP')
+  expect(useStore.getState().S.exShownName[ex.id]).toBe('OHP')
+  expect(chips()[1].getAttribute('aria-pressed')).toBe('true')
+  click(ex.n)
+  expect(useStore.getState().S.exShownName[ex.id]).toBeNull()
 })
+
 it('edits custom aliases and preserves its media, name and identity', () => {
   const ex = { id: 'c1', n: 'My press', bp: 'shoulders', eq: 'barbell', custom: true, aliases: ['Old name'], url: 'https://example.com/demo' }
   useStore.setState(s => ({ S: { ...s.S, customEx: [ex] } })); registerCustom([ex])
@@ -70,31 +84,11 @@ it('edits custom aliases and preserves its media, name and identity', () => {
   expect(saved).toMatchObject({ id: ex.id, n: ex.n, url: ex.url, aliases: ['Viking lift'] })
   expect(searchExercises([saved], 'Viking lift')).toEqual([saved])
 })
+
 it('a custom exercise saved without opening the field keeps the names it had', () => {
   const ex = { id: 'c1', n: 'My press', bp: 'shoulders', eq: 'barbell', custom: true, aliases: ['Old name'] }
   useStore.setState(s => ({ S: { ...s.S, customEx: [ex] } })); registerCustom([ex])
   customExSheet(ex); render()
   click('Save')
   expect(useStore.getState().S.customEx[0].aliases).toEqual(['Old name'])
-})
-it('leaves unsaved edits out of state', () => {
-  exerciseDetailSheet(CATALOGUE.find(e => e.id === '1162')); render()
-  openNames()
-  type(field(), 'Unsaved name')
-  expect(useStore.getState().S.exAliases).toEqual({})
-})
-it('picks which name the exercise is shown by, and back to its own (#903)', () => {
-  const ex = CATALOGUE.find(e => e.id === '1162')
-  exerciseDetailSheet(ex); render()
-  expect(host.querySelector('[aria-label="Shown as"]')).toBeNull()   // nothing to pick from yet
-  openNames()
-  type(field(), 'OHP, Military press'); click('Save names')
-  const chips = () => [...host.querySelectorAll('[aria-label="Shown as"] button')]
-  expect(chips().map(b => b.textContent)).toEqual([ex.n, 'OHP', 'Military press'])
-  expect(chips()[0].getAttribute('aria-pressed')).toBe('true')
-  click('OHP')
-  expect(useStore.getState().S.exShownName[ex.id]).toBe('OHP')
-  expect(chips()[1].getAttribute('aria-pressed')).toBe('true')
-  click(ex.n)
-  expect(useStore.getState().S.exShownName[ex.id]).toBeNull()
 })

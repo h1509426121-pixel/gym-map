@@ -1620,6 +1620,28 @@
 - 发布状态：未开始
 - 未完成原因：—
 
+## 二十二、本批记录（2026-12-14 · 统一精简：动作库 / 动作选择器与多余功能）
+
+> 分支 `dev/unified-simplify-20261214`，基线 `rebuild/opengym-base` 41ec3ba（3.16.37）。**未合入、未发布**：版本号未改，本节各项的发布状态一律是「本分支待发布」，不计入上面的汇总表；合入时再逐项回填 S04 / S07 / S08 / S09 / S12 等条目。
+> 证据：全量单测 883 个文件 / 9765 项通过（`npx vitest run`）、`npm run check:native-localizations`、`node scripts/check-locales.mjs`（26 个语言包 6019 键一致）、`vite build`、本机无头 Chromium 验收 39 项（合成数据、屏蔽生产云请求；脚本与截图在仓库外，未提交）。
+> 未做：真实账号数据验收、真机键盘验收、Android / iOS 原生构建（只删除了 NFC 插件及其注册，未编译）。
+
+### 一、动作库与动作选择器
+- 可用动作清单（新增 `lib/easy-available-exercises.js`、`lib/easy-venue-active.js`）：只含当前场馆地图里已启用器材明确关联的动作（`items[].exIds` 且 `off !== true`）与手动保留的动作（`S.exKeep`，按动作逐条盖章同步）；按动作 id 去重；切换场馆或停用器材后现算。器材类型相同、练过一次、收藏过、放进计划都不会自动进清单。
+- 普通添加、替换、搜索、按肌群筛选、「最近练过」共用这一份清单（`components/EasyExercisePicker.jsx`、`lib/easy-exercise-list.js` 的 `available`）；「常用」页签与「全部」页签删除；地图入口与自定义动作保留。
+- 完整动作库只在管理入口（动作库 `views/Library.jsx`）：可把动作关联到当前场馆的器材（`components/GymMapSheets.jsx` 的 `exerciseGearSheet`）或设为手动保留；地图关联动作、合并动作、导入映射三个管理流程用 `scope="library"` 的同一个选择器。
+- 兼容：历史记录、已有计划、进行中的训练按动作 id 解析（`exOr`），不受清单影响；原动作 id 与关联数据不动。
+- 搜索框裁切：搜索区固定在弹层顶部、结果列表自己滚动（`easy.css`、`index.css` 的 `.sheet:has(.ep-picker)`），沿用 `lib/use-sheet-keyboard.js` 与 `.sheet:has(.picker-search)` 的键盘 / 可视视口逻辑；无头浏览器在 320 / 390 / 430 宽、视口缩小与仅可视视口缩小两种键盘模型下核对。
+
+### 二、统一移除多余功能
+- NFC 写贴纸、设置入口、贴纸唤起流程全部移除：`components/Nfc.jsx`、`lib/nfc.js`、`lib/nfc-tags.js` 及其测试，App 的 `useNfcTagLinks`、动作详情的贴纸按钮、设置里的贴纸行、设置搜索索引里的贴纸条目、`nfc` 图标；原生侧删除 `NfcTagsPlugin`（Java / Swift）、注册行、Android 清单的 NDEF 过滤器与 NFC 权限、iOS 的 NFC 权限与用途说明。会员码（`/checkin`）保留；模块说明改为只讲会员码。
+- 动作详情、训练组、训练记录、身体进度照不再有拍摄或上传新照片 / 视频的入口：`OwnExerciseMedia`、`CustomMediaField`、`WorkoutMedia`、`ProgressPhotos` 的新增入口与文件选择框删除，`SetVideo` 的拍摄弹层删除；`PhotoCamera`、`camera-capture`、`video-shrink`、`photo-date` 随之删除。已有媒体照旧查看、对比、移除与导出。
+- 动作详情移除「添加别名」「建议修正此动作」、力量等级、1RM 计算器：已有别名照旧显示、照旧参与搜索并可选择显示名；`StrengthLevel` 与 `lib/strength-level.js` 删除，「关于你」并入 `components/AboutYou.jsx`；训练统计的力量趋势与个人最佳不变。
+- 单次训练分享只留「复制为文本」：图片分享（`ShareWorkout`、`lib/share-card.js`）、分享给朋友、保存为 PDF、导出 .fit 从训练选项与结束总结移除；独立的备份与恢复（`/backup`）保留。
+- 单动作重量单位、配片、配重块、哑铃计重方式收进同一个「动作设置」（`sheets.jsx` 的 `exerciseSettingsSheet`）：动作详情与计划里的动作配置都从它进；已有配置继续生效。
+- 旧统计入口归并：`views/Stats.jsx` 及其测试、只属于它的 `CardioWeek`、`Challenges`、`DailyFormCard`、`StatBars`、`counted-log`、`per-set` 删除；`/stats` 重定向到 `/data/analysis`；进度照片改挂在身体数据下。旧页独有的连续打卡、挑战、每日表单、每周有氧分钟、年度 / 月份回顾随之不再有入口（未搬进训练统计页）。
+- 多周课程的新建入口（空白课程与入门课程）移除；已有课程、正在运行的循环计划、已结束课程的再跑一轮照旧可用。
+
 ## 汇总
 
 | 类别 | 任务数 | 已发布 | 本批待发布 | 部分完成 | 保留 / 持续 | 受阻 | 未开始 |

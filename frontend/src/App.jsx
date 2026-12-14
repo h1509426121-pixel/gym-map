@@ -61,7 +61,6 @@ import Toast from './components/Toast.jsx'
 import RestTimer from './components/RestTimer.jsx'
 import TimerFlash from './components/TimerFlash.jsx'
 import { useAnimPacksBoot, useAnimOffer } from './components/Animations.jsx'
-import { useNfcTagLinks } from './components/Nfc.jsx'
 import { useRoutineLinks } from './components/RoutineShare.jsx'
 import PermissionSteps from './views/PermissionSteps.jsx'
 import { tintCss } from './lib/streak-icons.js'
@@ -106,7 +105,6 @@ const ProgressPhotos = lazyView(() => import('./views/ProgressPhotos.jsx'))
 const RoutineEdit = lazyView(() => import('./views/RoutineEdit.jsx'))
 const Programmes = lazyView(() => import('./views/Programmes.jsx'))
 const ProgrammeEdit = lazyView(() => import('./views/Programmes.jsx').then(m => ({ default: m.ProgrammeEdit })))
-const Stats = lazyView(() => import('./views/Stats.jsx'))
 const Library = lazyView(() => import('./views/Library.jsx'))
 const Muscles = lazyView(() => import('./views/Muscles.jsx'))
 const SettingsRoute = lazyView(() => import('./views/Settings.jsx').then(m => ({ default: m.SettingsRoute })))
@@ -444,8 +442,6 @@ function Shell() {
   const setupDone = authed && ready && !needsMobileOnboarding && !permSteps
   // Google Play: the one-time offer of sharper animations, once set up and not mid-workout.
   useAnimOffer(setupDone && !inWorkout)
-  // A tapped NFC sticker (components/Nfc.jsx): one that opened the app waits for the setup.
-  useNfcTagLinks(setupDone)
   // A friend's routine link (components/RoutineShare.jsx): the same wait for the setup.
   // Easy Pro offers no tour: no "How much app do you want?" chooser and no "Want a 1-minute
   // tour?" card over the first screen (the product rules ask for no mandatory tutorials and no
@@ -485,7 +481,8 @@ function Shell() {
       <Route path="/plan/programmes" element={<Programmes />} />
       <Route path="/plan/prog/:id" element={<ProgrammeEdit />} />
       <Route path="/workout" element={<Workout />} />
-      <Route path="/stats" element={<Stats />} />
+      {/* 旧版的详细统计页已归并进训练统计：旧链接、书签与小部件链接都落到 /data/analysis。 */}
+      <Route path="/stats" element={<Navigate to="/data/analysis" replace />} />
       <Route path="/history" element={<EasyHistory />} />
       <Route path="/library" element={<Library />} />
       <Route path="/muscles" element={<Muscles />} />

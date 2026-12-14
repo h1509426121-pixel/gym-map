@@ -1,4 +1,4 @@
-// The links that open the phone apps instead of opengym.ch (lib/routine-link.js, lib/nfc-tags.js,
+// The links that open the phone apps instead of opengym.ch (lib/routine-link.js,
 // lib/library-link.js): what the Android intent filters and the iPhone's apple-app-site-association
 // claim, matched the way the phones match them, against the paths the app can actually handle.
 import { describe, it, expect } from 'vitest'
@@ -112,9 +112,8 @@ describe.skipIf(!aasa)('app links', () => {
     }
   })
 
-  it('still opens the shared-routine and sticker links', () => {
+  it('still opens the shared-routine links', () => {
     expect(androidClaims('/r')).toBe(true)
     expect(iosClaims('/r')).toBe(true)
-    expect(iosClaims('/nfc')).toBe(true)
   })
 })

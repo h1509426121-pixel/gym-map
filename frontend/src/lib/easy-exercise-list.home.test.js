@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { frequentExercises, recentExercises, gearLine, gearOf } from './easy-exercise-list.js'
+import { recentExercises, gearLine, gearOf } from './easy-exercise-list.js'
 
-// 动作选择器几个页签的读法：常用（练过、收藏或已在模板里）、最近练过（30 天内）；
-// 动作对应的器械来自器械地图本身（不改地图、不猜）。
+// 动作选择器的「最近练过」页签（30 天内，调用方给哪份清单就只从哪份里列）与动作对应的器械
+// （来自器械地图本身，不改地图、不猜）。
 
 const EX = [
   { id: 'a', n: '卧推', bp: 'chest', tg: 'chest', eq: 'barbell', cat: 'strength' },
@@ -16,23 +16,6 @@ const now = Date.parse('2026-12-14T12:00:00')
 const daysAgo = n => new Date(now - n * 864e5).toISOString().slice(0, 10)
 const S = over => ({ workouts: [], routines: [], favEx: [], gymMaps: {}, ...over })
 const workout = (d, ids) => ({ id: 'w' + d + ids.join(''), d, entries: ids.map(id => ({ id, sets: [{ w: 1, r: 1, done: true }] })) })
-
-describe('「常用」页签', () => {
-  it('只列练过、收藏过或已经在模板里的动作，最近练的在前', () => {
-    const st = S({
-      workouts: [workout(daysAgo(3), ['a']), workout(daysAgo(40), ['b']), workout(daysAgo(41), ['b'])],
-      favEx: ['d'],
-      routines: [{ id: 'r1', name: '推', ex: [{ id: 'c' }] }],
-    })
-    const got = frequentExercises(st, { all: EX, now }).map(e => e.id)
-    expect(got.slice(0, 2)).toEqual(['a', 'b'])
-    expect(got.slice(2).sort()).toEqual(['c', 'd'])
-  })
-
-  it('没有任何记录时是空的，不拿推荐冒充常用', () => {
-    expect(frequentExercises(S({}), { all: EX, now })).toEqual([])
-  })
-})
 
 describe('「最近练过」页签', () => {
   it('只列 30 天内练过的动作，最近练的在前', () => {

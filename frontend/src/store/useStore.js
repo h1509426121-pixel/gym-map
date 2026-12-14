@@ -264,11 +264,9 @@ export const DEF = {
   // stuck sync then shows as a dot on Home instead. Defaults on; an older profile without the
   // key reads as on (`!== false`).
   connStatus: true,
-  // Whether "Share as image" puts this session's muscle map on the card (components/
-  // ShareWorkout.jsx, #453). On by default; absent reads as on (`!== false`).
+  // 旧版「分享为图片」卡片留下的两个开关（S.shareMap / S.shareHide）：入口已移除，字段原样保留，
+  // 旧数据照旧保存、不被改写。缺省读作「全开 / 不隐藏」。
   shareMap: true,
-  // The other parts of the share card switched off (lib/share-card.js SHARE_ELEMENTS: 'title',
-  // 'hr', 'logo'...). Empty shows them all; absent reads as empty.
   shareHide: [],
   // The quiet line a device with no server shows ("On this phone only…", "Guest mode…", #454).
   // That is a choice, not a fault, so its × hides it for good; a real problem still shows the bar.

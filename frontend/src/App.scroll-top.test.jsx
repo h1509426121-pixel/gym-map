@@ -59,8 +59,8 @@ afterEach(() => {
 
 describe('on a long page', () => {
   it('the button comes in far down, and a tap glides to the top', async () => {
-    await start('#/stats')
-    await appear('#app button[aria-label="History"]')
+    await start('#/data/analysis')
+    await appear('#app .sp-title')
     expect(document.querySelector('#totop.on')).toBeNull()
     await scrolledTo(2400)
     expect(document.querySelector('#totop.on')).toBeTruthy()
@@ -73,8 +73,8 @@ describe('on a long page', () => {
   // room away with the button shortened the page under the glide, and WebKit dropped it.
   it('keeps the bottom room while the page glides up, and lets it go near the top', async () => {
     window.scrollTo = vi.fn(x => { scrolls.push(x) })   // a glide: nothing moves yet
-    await start('#/stats')
-    await appear('#app button[aria-label="History"]')
+    await start('#/data/analysis')
+    await appear('#app .sp-title')
     await scrolledTo(2400)
     expect(document.body.classList.contains('totop-on')).toBe(true)
     await tap(document.querySelector('#totop'))

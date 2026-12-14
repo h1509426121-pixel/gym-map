@@ -44,13 +44,12 @@ import { cleanBackups, cleanBackupConfigs, withBackups, MAX_BACKUPS, backupSlotC
 import { replaceSlotExercise } from './lib/routines.js'
 import KitChips from './components/KitChips.jsx'
 import { normalizeAliases } from './lib/exercise-aliases.js'
-import ExerciseAliasesEditor, { ExerciseAliasesField, ExerciseAliasesLink } from './components/ExerciseAliases.jsx'
+import { ExerciseAliasesField, ExerciseAliasesLink, ExerciseAliasesSummary } from './components/ExerciseAliases.jsx'
 import { SG_NAME_MAX } from './lib/superset-meta.js'
 import { cleanCircuit, RUNWALK, RUNWALK_WARM, applyProgramAdvances, withoutAdvances } from './lib/circuit.js'
 import { modeName, MODE_HINT } from './lib/circuit-copy.js'
 import { REST_MAX, fmtRest, restWheelValue, fmtDuration } from './lib/duration.js'
 import Icon from './components/Icon.jsx'
-import { useNfcSupported, nfcExerciseSheet } from './components/Nfc.jsx'
 import { usesBands, withBandEx, setBandsOf, toggleSetBand, bandText } from './lib/bands.js'
 import { BandChips } from './components/Bands.jsx'
 import { Button, Slider, Switch, Segmented, SelectRow, Row, Section, TextField, NumberField, MultiSelectRow } from './components/ui.jsx'
@@ -68,13 +67,11 @@ import { aliasMatches, choiceOpts, combineNames, rememberPicks } from './lib/imp
 import ImportChoices, { freshChoices, choicesChanged } from './components/ImportChoices.jsx'
 import { buildPlanBundle, buildProgrammeBundle, parsePlan, mergePlan } from './lib/plan-share.js'
 import { planPreview, replacePlan, restorePlanBackup } from './lib/easy-plan-import.js'
-import { printWorkout } from './lib/report-print.js'
-import { estimate1RM, best1RM, is1RMRecord, REP_CAP, formulaOf, FORMULA_NAMES } from './lib/onerm.js'
+import { is1RMRecord, formulaOf } from './lib/onerm.js'
 import { setTrendOn, setTrendsFor, lastTimeBefore, trendGlyph, trendLabel } from './lib/set-trend.js'
 import { mergeExercise, undoMerge, mergePreview, mergeBlocked } from './lib/exercise-merge.js'
 import { setNoteOf, withSetNote, SET_NOTE_MAX } from './lib/set-notes.js'
 import { setTagOf, setTagName } from './lib/set-tags.js'
-import { StrengthLevelBlock } from './components/StrengthLevel.jsx'
 import { exerciseHistory } from './lib/exercise-history.js'
 import { relativeSeries } from './lib/relative-strength.js'
 import { isBellEx, dbLoadOf, dbLoadFor, withDbLoad, entryDbLoad, currentDbLoad, isOneArm, dumbbellsOf, ownsDumbbells, withDumbbells, ownsNoDumbbells, withNoDumbbells, presetWeights, cleanWeights, canHaveStack, stackOf, withStack, stackFromStep, stackCountTo, parseWeightList } from './lib/dumbbells.js'
@@ -83,7 +80,7 @@ import { policyFor, profileRule, defaultIncrement, POLICIES_FOR, POLICY_NAME, PO
 import { normalizeRepRange } from './lib/rep-range.js'
 import { isBackoff, backoffWeights } from './lib/backoff.js'
 import { isPyramid, normalizePyramid, normalizePyramidRest, normalizePyramidWeight, pyramidFromFlat, flatFromPyramid, pyramidLabel, PYRAMID_MAX, MAX_PYRAMID_SETS, PYRAMID_PRESETS } from './lib/pyramid.js'
-import { MOBILE, shareExport, shareExportBlob } from './lib/mobile.js'
+import { MOBILE, shareExport } from './lib/mobile.js'
 import { speedUnitOf, toSpeed, fromSpeed } from './lib/speed.js'
 import { clampIncline, inclineFits, INCLINE_MAX, INCLINE_STEP, clampLevel, levelFits, LEVEL_MAX } from './lib/incline.js'
 import { savedEntryRecords, repRecordTable, liveRecordsOn } from './lib/set-records.js'
@@ -94,8 +91,7 @@ import { refillAfter, restartOnRedo } from './lib/rotation.js'
 import { isWarmupRow, hasCompletedWork, isSideSet } from './lib/workout-model.js'
 import { ownExerciseRest } from './lib/supersetFlow.js'
 import { entryTimes } from './lib/exercise-time.js'
-import { saveSessionAsRoutine, routineFromSession, routineAdditions, addToRoutine } from './lib/session-routines.js'
-import { shareRoutineSheet } from './components/RoutineShare.jsx'
+import { saveSessionAsRoutine, routineAdditions, addToRoutine } from './lib/session-routines.js'
 import { repeatSessionEntries } from './lib/session-repeat.js'
 import { swapActiveExercise } from './lib/active-exercise-swap.js'
 import WarmupConfig from './components/WarmupConfig.jsx'
@@ -104,7 +100,6 @@ import { useSheetKeyboard, tappable } from './lib/use-sheet-keyboard.js'
 import { isFav, toggleFav } from './lib/favourites.js'
 import { buildSessionEntries, buildPlannedEntry, buildSessionEntry, plannedConfigOf } from './lib/session-start.js'
 import { finishCompare, finishCardio } from './lib/finish-compare.js'
-import { workoutFit, fitFileName } from './lib/fit-export.js'
 import { joinSessionNoProg } from './lib/session-noprog.js'
 import { buildCombinedEntries, deriveSessionName } from './lib/session-merge.js'
 import { leadEntries } from './lib/leftovers.js'
@@ -115,7 +110,6 @@ import { stampWorkout } from './lib/sync-merge.js'
 import { hrLabel } from './lib/heart-rate.js'
 import { weeklyWeights } from './lib/bodyweight.js'
 import { workoutText } from './lib/workout-text.js'
-import ShareWorkout from './components/ShareWorkout.jsx'
 import { streakInfo } from './lib/streak.js'
 import { streakWeeks } from './lib/streak-explain.js'
 import { gymNoteText, withGymNote } from './lib/journal.js'
@@ -716,7 +710,7 @@ function ImportChoicesFor({ parsed, plans, bounds, choices, setChoices, st, extr
     bounds={{ from: bounds?.from || '', to: bounds?.to || '' }}
     notesSeen={parsed.notesSeen || 0} effortSeen={parsed.effortSeen || 0}
     onMenu={menuSheet}
-    onLibrary={cb => openEasyExercisePicker({ title: t('Pick from the library'), onPick: ex => cb(ex) })} />
+    onLibrary={cb => openEasyExercisePicker({ title: t('Pick from the library'), scope: 'library', onPick: ex => cb(ex) })} />
 }
 
 /** Read a CSV/XML/JSON export, then show what it would do. */
@@ -1253,18 +1247,42 @@ function StackEditor({ ex }) {
   </>
 }
 
-// Mid-workout sheet behind the ⋯ menu's "Plate loading" — same values, same editor.
-function BarWeightSheet({ exId, cfg, close }) {
-  const ex = exOr(exId)
+/* ============================ exercise settings ============================ */
+// 一个动作自己的计重设置，只在这一处：重量单位、配片、配重块、哑铃计重方式。动作详情与计划里
+// 某个动作的配置都从这里进；编辑器写的是同一份状态，所以已有配置继续生效。
+// `cfg` / `onCfg` 是计划里那个位置自己的草稿：给了才多一段「只对这个计划里的位置」的计重方式，
+// `bw` 是那个位置按自重记（不显示配重块与计划里的计重方式），`onUnitChange` 是切换单位时把
+// 草稿里的数字换算过去。
+function ExerciseSettings({ ex, cfg = null, onCfg = null, onUnitChange = null, bw = false, close }) {
+  const st = exView(useStore(s => s.S), ex.id)
+  const mode = modeOf({ ...(cfg || {}), id: ex.id })
+  const cardio = mode === 'cardio'
   return <>
-    <h3>{t('Plate loading')}</h3>
+    <h3>{t('Exercise settings')}</h3>
     <div className={`muted small ${exerciseNameClass(ex)}`} style={{ marginBottom: 12 }}>{exerciseNameFor(ex)}</div>
-    <BarWeightEditor ex={ex} cfg={cfg} extra={t('Applies to this exercise everywhere, not just this plan.')} />
-    {canHaveStack(ex) && <><h4 className="sec">{t('Weight stack')}</h4><StackEditor ex={ex} /></>}
+    {!cardio && <>
+      <h4 className="sec">{t('Weight unit')}</h4>
+      <ExUnitRow ex={ex} onChange={onUnitChange || undefined} />
+    </>}
+    {mode === 'reps' && <>
+      <h4 className="sec">{t('Plate loading')}</h4>
+      <BarWeightEditor ex={ex} cfg={cfg || undefined} extra={t('You still log the total weight. This only feeds the plate line under each set.')} />
+      {canHaveStack(ex) && !bw && <><h4 className="sec">{t('Weight stack')}</h4><StackEditor ex={ex} /></>}
+    </>}
+    {isBellEx(ex) && <>
+      <h4 className="sec">{t('Weight means')}</h4>
+      <DbLoadPicker ex={ex} value={dbLoadFor(st, ex.id)} onChange={v => update(s => { s.dbLoad = withDbLoad(s.dbLoad, ex.id, v) })} />
+      {cfg && onCfg && !bw && !cardio && <>
+        <h4 className="sec">{t('Weight means')} · 这个计划里</h4>
+        <DbLoadPicker ex={ex} cfg={cfg} value={dbLoadFor(st, { ...cfg, id: ex.id })}
+          onChange={v => onCfg(x => ({ ...x, dbLoad: v === dbLoadFor(st, ex.id) ? undefined : v }))} />
+        <p className="small dim" style={{ margin: '8px 0 18px' }}>只对这个计划里的这个动作生效；与动作的默认相同时跟随默认。</p>
+      </>}
+    </>}
     <Button variant="primary" onClick={close}>{t('Done')}</Button>
   </>
 }
-export const barWeightSheet = (exId, cfg) => ui().openSheet(close => <BarWeightSheet exId={exId} cfg={cfg} close={close} />)
+export const exerciseSettingsSheet = (exId, opts = {}) => ui().openSheet(close => <ExerciseSettings ex={exOr(exId)} {...opts} close={close} />)
 
 // Plates, dumbbells and bars are kept per unit. With an exercise in the other unit (#657, lib/ex-unit.js)
 // that unit's list is the one its rows load from, so the editor offers both: `[st, unit, switcher]`,
@@ -1446,36 +1464,6 @@ function BarDefaultsSheet({ close }) {
 export const barDefaultsSheet = () => ui().openSheet(close => <BarDefaultsSheet close={close} />)
 
 /* ============================ exercise detail ============================ */
-// Estimated 1RM for one exercise (issue #18): what the log already implies, plus a calculator
-// for a set you have not done — so the number is reachable before there is any history.
-function OneRM({ ex }) {
-  const st = exView(useStore(s => s.S), ex.id)
-  const best = best1RM(st, ex.id)
-  const [w, setW] = useState(best ? best.w : (st.exWeights[ex.id] || {}).w || 20)
-  const [r, setR] = useState(best ? best.r : 5)
-  const est = estimate1RM(w, r, formulaOf(st))
-  return <>
-    <h4 className="sec">{t('Estimated 1RM')}</h4>
-    {best && <div className="small" style={{ marginBottom: 8 }}>
-      {t('From your log:')} <b className="accent">{fmtNum(best.est)} {st.unit}</b>
-      <span className="dim"> · {t('{0} × {1} on {2}', fmtWeight(best.w, st.unit), best.r, fmtDate(best.d, true))}</span>
-    </div>}
-    <div className="row cfgrow" style={{ marginBottom: 10 }}>
-      <Stepper label={t('Weight ({0})', st.unit)} of={t('Estimated 1RM')} value={w} step={2.5} onChange={setW} />
-      <Stepper label={t('Reps')} of={t('Estimated 1RM')} value={r} step={1} decimal={false} onChange={setR} />
-    </div>
-    <div className="row between" style={{ marginBottom: 4 }}>
-      <span className="muted small">{t('Estimate')}</span>
-      <b className="accent" style={{ fontSize: 'var(--fs-title3)' }}>{est === null ? '–' : fmtNum(est) + ' ' + st.unit}</b>
-    </div>
-    <div className="small dim">{est === null
-      ? t('Enter a weight and 1–{0} reps. Beyond that it’s basically guesswork.', REP_CAP)
-      : formulaOf(st) === 'weighted'
-        ? t('A blend of seven formulas: calculated from one set, not a tested max.')
-        : t('{0} formula: calculated from one set, not a tested max.', FORMULA_NAMES[formulaOf(st)])}</div>
-  </>
-}
-
 // A muscle the catalogue credits with nothing (a bench press's biceps, #359) is not one it trains,
 // so it is not shown as a tag either; "By muscle" already leaves the exercise out.
 const trainedBy = ex => {
@@ -1568,7 +1556,6 @@ function ExerciseDetail({ ex, close }) {
   const st = exView(useStore(s => s.S), ex.id)
   const last = lastEntryFor(st, ex.id)
   const best = bestWeightFor(st, ex.id, currentDbLoad(st, ex.id))
-  const nfcOK = useNfcSupported()
   // Merge into… is offered for your own exercise, or a catalogue one with something logged or
   // planned to move.
   const canMerge = !ex.missing && (isCustomEx(ex) || (() => { const p = mergePreview(st, ex.id, null); return p.workouts + p.routines > 0 })())
@@ -1593,7 +1580,7 @@ function ExerciseDetail({ ex, close }) {
         return <span key={tg.key} className={'tag' + (tg.acc ? ' acc' : '')}>{tg.icon && <Icon name={tg.icon} />}{tg.label}</span>
       })}
     </div>
-    <ExerciseAliasesEditor key={ex.id} ex={ex} />
+    <ExerciseAliasesSummary key={ex.id} ex={ex} />
     {/* Your own photo or video on a built-in exercise (#259, #534): shown instead of the animation
         or beside it, private to your account (components/OwnExerciseMedia.jsx). */}
     <OwnExerciseMedia ex={ex} />
@@ -1604,40 +1591,14 @@ function ExerciseDetail({ ex, close }) {
     <Button variant="primary" icon="plus" style={{ margin: '10px 0 4px' }} onClick={() => addToRoutineSheet(ex)}>{t('Add to my plan')}</Button>
     {last && <Button icon="history" style={{ marginTop: 4 }} onClick={() => exerciseHistorySheet(ex.id)}>{t('History')}</Button>}
     <FormVideosSection exId={ex.id} />
-    {/* A sticker on the machine that jumps to this exercise in a workout (components/Nfc.jsx). */}
-    {nfcOK && !ex.missing && <Button icon="nfc" style={{ marginTop: 4 }} onClick={() => nfcExerciseSheet(ex)}>{t('Write NFC sticker for this exercise')}</Button>}
     {/* Edit is an ordinary button with the others; Delete waits at the very end, apart (P6). */}
     {isCustomEx(ex) && <Button icon="pencil" style={{ marginTop: 8 }} onClick={() => { close(); customExSheet(ex) }}>{t('Edit')}</Button>}
-    {modeOf({ id: ex.id }) === 'reps' && <>
-      <div data-tour="ex-unit"><h4 className="sec">{t('Weight unit')}</h4>
-      <ExUnitRow ex={ex} /></div>
-      <GymSplitRow ex={ex} />
-      <h4 className="sec">{t('Plate loading')}</h4>
-      <BarWeightEditor ex={ex} extra={t('You still log the total weight. This only feeds the plate line under each set.')} />
-      {canHaveStack(ex) && <><h4 className="sec">{t('Weight stack')}</h4><StackEditor ex={ex} /></>}
-    </>}
-    {/* The exercise's own default meaning of its weight (S.dbLoad), stamped like the loading
-        above. A routine can still pick its own on the exercise's settings. */}
-    {isBellEx(ex) && <>
-      <h4 className="sec">{t('Weight means')}</h4>
-      <DbLoadPicker ex={ex} value={dbLoadFor(st, ex.id)}
-        onChange={v => update(s => { s.dbLoad = withDbLoad(s.dbLoad, ex.id, v) })} />
-    </>}
-    {/* Beginner to Elite for the main lifts, from the best estimated 1RM against body weight
-        (lib/strength-level.js). Hidden without a weigh-in. */}
-    <StrengthLevelBlock exId={ex.id} />
-    {/* No one-rep max on an assistance machine: the load is the help you were given, so the
-        calculator would answer "your 1RM is 23 kg" about a number that gets smaller as you get
-        stronger (issue #232). Cardio has none for the same kind of reason. */}
-    {!isCardio(ex) && !isAssisted(ex) && <OneRM ex={ex} />}
+    {modeOf({ id: ex.id }) === 'reps' && <GymSplitRow ex={ex} />}
+    {/* 重量单位、配片、配重块与哑铃计重方式都收在「动作设置」里（exerciseSettingsSheet）。 */}
+    {modeOf({ id: ex.id }) !== 'cardio' && (
+      <Button icon="slider" style={{ marginTop: 4 }} onClick={() => exerciseSettingsSheet(ex.id)}>{t('Exercise settings')}</Button>
+    )}
     {instrFor(ex).length > 0 &&<><h4 className="sec">{t('How to')}{getLang() !== 'en' && !instrTranslated(ex) && <span className="dim" style={{ textTransform: 'none', letterSpacing: 0 }}> · {t('instructions in English')}</span>}</h4><ol className="steps-list">{instrFor(ex).map((s, i) => <li key={i}>{s}</li>)}</ol></>}
-    {/* The catalogue came from openGym (UPSTREAM.md): a wrong muscle, a clumsy step or a missing
-        translation is one tap from an issue on Easy Pro's own repository, which names the
-        exercise. Easy Pro's repository has no exercise template yet, so the issue opens blank
-        with the exercise in the title. */}
-    {!isCustomEx(ex) && !ex.missing && <a className="small dim exfix-link" target="_blank" rel="noopener"
-      href={'https://github.com/h1509426121-pixel/gym-map/issues/new?title=' + encodeURIComponent('Exercise: ' + ex.id + ', ' + ex.n)}>
-      <Icon name="pencil" /> {t('Suggest a fix for this exercise')}</a>}
     {/* The end of the sheet: what makes this exercise go away. Merge into… (#656,
         lib/exercise-merge.js) moves its history and plans onto another and then deletes or hides
         it, so it sits here with Delete, above it, rather than between History and the settings
@@ -2022,6 +1983,7 @@ export function mergeExerciseFlow(ex, afterMerge) {
   const sheet = openEasyExercisePicker({
     title: t('Merge into…'),
     like: ex.id,
+    scope: 'library',
     onPick: target => {
     sheet.close()
     const live = S()
@@ -3042,25 +3004,18 @@ function ExConfig({ ex, existing, onSave, onDelete, onReplace, close, routine, i
           : t('Every set becomes rest-pause: {0} reps to start, then {1} more split into short bursts, {2}s rest before each, roughly halving each time.', c.reps || 0, c.intensifier.totalReps, c.intensifier.restSec)}
       </div>}
     </>}
-    {/* What a dumbbell weight means, for this routine's slot (cfg.dbLoad). Picking what the
-        exercise already means drops the key, so the slot follows the exercise's default again. */}
-    {isBellEx(ex) && !bw && mode !== 'cardio' && <>
-      <h4 className="sec">{t('Weight means')}</h4>
-      <DbLoadPicker ex={ex} cfg={c} value={dbLoadFor(st, { ...c, id: ex.id })}
-        onChange={v => setC(x => ({ ...x, dbLoad: v === dbLoadFor(st, ex.id) ? undefined : v }))} />
-    </>}
-    {/* How the weight is plate-loaded and what the bar weighs — per exercise, not per plan, so
-        it sits apart from the config fields above and writes straight to S.barWeights/S.loadKind. */}
-    {/* What is typed above is held in the unit on screen; a switch converts it with the unit. */}
+    {/* 重量单位、配片、配重块与哑铃计重方式都收在「动作设置」里（exerciseSettingsSheet）：这个
+        位置自己的计重方式（cfg.dbLoad）也在那里，选成与动作默认相同就跟随默认。 */}
     {!cardio && <>
-      <h4 className="sec">{t('Weight unit')}</h4>
-      <ExUnitRow ex={ex} onChange={(before, after) => setC(x => viewTarget(after, ex.id, storedTarget(before, ex.id, x, seedStored)))} />
       <GymSplitRow ex={ex} />
-    </>}
-    {mode === 'reps' && <>
-      <h4 className="sec">{t('Plate loading')}</h4>
-      <BarWeightEditor ex={ex} cfg={c} extra={t('Applies to this exercise everywhere, not just this plan.')} />
-      {canHaveStack(ex) && !bw && <><h4 className="sec">{t('Weight stack')}</h4><StackEditor ex={ex} /></>}
+      <div className="sect-b" style={{ marginBottom: 18 }}>
+        <Row icon="slider" title={t('Exercise settings')} accessory="chevron"
+          subtitle="重量单位、配片、配重块与哑铃计重方式"
+          onClick={() => exerciseSettingsSheet(ex.id, {
+            cfg: c, onCfg: setC, bw,
+            onUnitChange: (before, after) => setC(x => viewTarget(after, ex.id, storedTarget(before, ex.id, x, seedStored))),
+          })} />
+      </div>
     </>}
     {pyramid
       ? <div className="small dim" style={{ marginBottom: 18 }}>{t('Weight is up to you: pyramid sets are not progressed automatically.')}</div>
@@ -3631,20 +3586,6 @@ function WorkoutDetail({ w, close, again }) {
     const rec = { ...(st.workouts.find(x => sameWorkout(x, w)) || w), note: note.trim() }
     toast(await copyText(workoutText(rec, { unit: st.unit, nameOf, speedUnit: speedUnitOf(st), warmups: countsWarmups(st), state: st })) ? t('Copied') : t('Could not copy'))
   }
-  // A Garmin .fit activity (#447) of the saved record, for Garmin Connect's Import Data.
-  const exportFit = () => {
-    const rec = st.workouts.find(x => sameWorkout(x, w)) || w
-    let bytes
-    try { bytes = workoutFit(rec, { unit: st.unit, version: __APP_VERSION__ }) }
-    catch (e) { toast(t('Could not create the file')); return }
-    saveFitFile(new Blob([bytes], { type: 'application/vnd.ant.fit' }), fitFileName(rec))
-  }
-  const saveAsPdf = () => {
-    saveNote()
-    const rec = { ...(st.workouts.find(x => sameWorkout(x, w)) || w), note: note.trim() }
-    printWorkout(st, rec, { owner: useStore.getState().user?.name || '' })
-  }
-  const shareAsImage = () => shareWorkoutSheet(st.workouts.find(x => sameWorkout(x, w)) || w)
   // A combined session's entries carry a `rid`; group them into per-routine sections in merge
   // order, with each section's supersets paired inside it (sessionSections, which "Copy as text"
   // reads the workout through too). A legacy single-routine workout (one routineIds, or no rid
@@ -3668,19 +3609,11 @@ function WorkoutDetail({ w, close, again }) {
       nav('/plan/r/' + id)
     }
   })
-  // "Do the workout I just did": the session as a routine (the one Save as routine makes, never
-  // saved here) behind a link (components/RoutineShare.jsx).
-  const shareWithFriend = () => {
-    let routine
-    try { routine = routineFromSession(w, w.name, st.routines) } catch { toast(t('Nothing to share in this one.')); return }
-    shareRoutineSheet(routine)
-  }
   // Matched the way the edits above are, not by id: a workout from before ids has none, and
   // filtering on `x.id !== undefined` took every other one of them with it.
   const deleteWorkout = () => confirmSheet({ title: t('Delete workout?'), message: t('This moves it to the recycle bin, where you can restore it.') + mediaGoesToo(S().workouts.find(x => sameWorkout(x, w))), confirmText: t('Delete'), danger: true, onConfirm: () => { update(s => { s.workouts = s.workouts.filter(x => !sameWorkout(x, w)) }); close(); toast(t('Workout deleted')) } })
   // The once-in-a-while things, in one menu over this sheet: when it happened, keeping it as a
-  // routine, getting it out of the app (on paper: the browser's print dialog or the phone's
-  // print sheet; .fit for Garmin Connect), and Delete on its own at the end.
+  // routine, the one way to share it (copy as text), and Delete on its own at the end.
   const openOptions = () => {
     flushNote()
     menuSheet({
@@ -3693,13 +3626,10 @@ function WorkoutDetail({ w, close, again }) {
           // 只在这条训练确实留过更正版时出现（原始记录保护）。
           correctionsOf(workoutKey(w)).length > 0 && { icon: 'history', label: t('Earlier versions of this workout'), onClick: () => correctionSheet({ w }) },
         ] },
+        // 单次训练分享只留「复制文本」；图片分享、分享给朋友、保存为 PDF 与导出 .fit 都不再提供
+        // （数据仍可从设置里的备份与恢复、以及数据导出带走）。
         { title: t('Share'), items: [
-          { icon: 'person', label: t('Share with a friend'), sub: t('As a routine they can do too'), onClick: shareWithFriend },
-          // The share card is part of Motivation (Settings → Modules).
-          isOn(st, 'motivation') && { icon: 'share', label: t('Share as image'), onClick: shareAsImage },
           { icon: 'copy', label: t('Copy as text'), onClick: copyAsText },
-          { icon: 'note', label: t('Save as PDF'), onClick: saveAsPdf },
-          { icon: 'download', label: t('Export as .fit file'), onClick: exportFit },
         ] },
         { items: [
           { icon: 'trash', label: t('Delete workout'), danger: true, onClick: deleteWorkout },
@@ -3773,17 +3703,6 @@ function WorkoutDetail({ w, close, again }) {
       </div>
     </div>
   </>
-}
-// The workout as a picture (#453, redone in 1.4.5): "Share" on the finish summary and "Share as
-// image" in a past workout's options open components/ShareWorkout.jsx: four templates, your own
-// photo, a switch per element, story, 4:5 or square.
-export const shareWorkoutSheet = w => ui().openSheet(close => <ShareWorkout w={w} close={close} />)
-// The .fit file goes out the way a backup does: the share sheet in the phone app (Files, Drive,
-// Garmin Connect itself), a download in the browser.
-async function saveFitFile(blob, name) {
-  if (MOBILE) { try { await shareExportBlob(blob, name) } catch (e) { /* share sheet dismissed */ } return }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); URL.revokeObjectURL(a.href)
-  toast(t('Saved. Garmin Connect can take it from here.'))
 }
 // The sentence a workout's Delete adds when its photos and videos go with it — every file the
 // record lists, shown or not. Empty when it has none.
@@ -4601,13 +4520,10 @@ function FinishSummary({ w, prs, e1prs = [], additions = [], close }) {
       {e1prs.map(p => <div key={p.id} className="small accent row" style={{ gap: 6, alignItems: 'flex-start' }}><Icon name="chartLine" style={{ fontSize: 'var(--fs-footnote)', marginTop: 2, flex: 'none' }} /><span>{t('Best estimated 1RM:')} <span className={exerciseNameClass(EXIDX[p.id])}>{EXIDX[p.id] ? exerciseNameFor(EXIDX[p.id]) : p.id}</span> · {fmtNum(p.est)} {st.unit}</span></div>)}
     </div>}
     <CircuitResults w={w} />
-    {/* Done is one tap away right under the numbers: the body map, what's next and the photo
-        corner sit below it for whoever wants them, nobody has to scroll to leave (Discord). */}
+    {/* Done is one tap away right under the numbers: the body map and what's next sit below it for
+        whoever wants them, nobody has to scroll to leave (Discord). */}
     <div className="fin-actions">
       <Button variant="primary" onClick={() => closeThenNav(close, '/training')}>{t('Nice!')}</Button>
-      {/* The workout as a picture for a Story or a chat (components/ShareCard.jsx), the same
-          card History's Share as image makes. */}
-      {isOn(st, 'motivation') && <Button variant="tinted" icon="share" data-fin-share onClick={() => shareWorkoutSheet(S().workouts.find(x => x.id === w.id) || w)}>{t('Share')}</Button>}
     </div>
     <div style={{ height: 14 }} />
     <h4 className="sec" style={{ textAlign: 'start' }}>{t('What you just trained')}</h4>
@@ -4616,9 +4532,6 @@ function FinishSummary({ w, prs, e1prs = [], additions = [], close }) {
     <LastAndNext st={st} w={w} />
     <CardioDone st={st} w={w} />
     <KeepInRoutine additions={additions} />
-    {/* The moment for a progress photo or the clip of a set: the workout is already saved, so
-        what is added here goes straight onto its record. */}
-    <div style={{ textAlign: 'start' }}><WorkoutMediaSection w={w} hint /></div>
   </div>
 }
 export function finishWorkout() {

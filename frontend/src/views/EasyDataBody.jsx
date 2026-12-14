@@ -8,6 +8,7 @@ import { xiaomiSummary } from '../lib/easy-xiaomi.js'
 import { weightTrend } from '../lib/weigh-ins.js'
 import { measurementSeries } from '../lib/measurements.js'
 import { SKELETAL_MUSCLE_KEY } from '../lib/easy-body-summary.js'
+import { isOn } from '../lib/modules.js'
 import { measurementLogSheet } from './Measurements.jsx'
 import SpNav from '../components/SpNav.jsx'
 import { Section, Row, Button } from '../components/ui.jsx'
@@ -131,6 +132,7 @@ export default function EasyDataBody() {
       <Section>
         <Row icon="watch" iconTint="var(--grey)" title="查看近期设备记录" accessory="chevron" onClick={() => nav('/xiaomi')} />
         <Row icon="ruler" iconTint="var(--teal)" title="测量历史与全部指标" accessory="chevron" onClick={() => nav('/measurements')} />
+        {isOn(S, 'body') && <Row icon="image" iconTint="var(--blue)" title="进度照片" subtitle="已有的进度照在这里查看、对比与导出" accessory="chevron" onClick={() => nav('/progress-photos')} />}
         <Row icon="plusCircle" iconTint="var(--green)" title="记录身体数据" accessory="chevron" onClick={() => measurementLogSheet()} />
       </Section>
       {updated && <p className="small dim" style={{ margin: '-8px 4px 22px' }}>{updated}</p>}

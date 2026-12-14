@@ -1,10 +1,13 @@
 // Plan → Programmes (#159): the list, a programme's weeks, and the running one's controls. The
 // model is lib/programmes.js; this screen only ever writes through it.
+//
+// 不再有新建多周课程的入口（空白课程与入门课程都不再提供）：已有的课程照旧查看、编辑、开始、暂停、
+// 结束，正在运行的循环计划照旧可用。
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
-import { t, tn, getLang } from '../lib/i18n.js'
+import { t, tn } from '../lib/i18n.js'
 import { DAYS, exerciseNameText, fmtNum, todayISO, weekOrder, weekStartOf } from '../lib/format.js'
 import { confirmSheet, exportProgrammeFile } from '../sheets.jsx'
 import Icon from '../components/Icon.jsx'
@@ -14,20 +17,12 @@ import { effortOf, modeOf, isBw } from '../lib/history.js'
 import { exOr } from '../lib/exercises.js'
 import { weightIncrement } from '../lib/progression.js'
 import { REST } from '../lib/rotation.js'
-import { starterProgrammeOptions, buildStarterProgramme, STARTER_ROUTINE_NAMES } from '../lib/starter.js'
 import { exView, viewTarget, exUnitOf } from '../lib/ex-unit.js'
 import {
-  programmesOf, programmeById, programmeStatus, newProgramme, saveProgramme, deleteProgramme, resizeWeeks,
+  programmesOf, programmeById, programmeStatus, saveProgramme, deleteProgramme, resizeWeeks,
   stepWeek, cleanWeek, currentSchedule, startProgramme, pauseProgramme, resumeProgramme, endProgramme,
   repeatProgramme, programmeRoutineIds, pctWeight, rpeAs, cleanPct, programmeChip, MAX_WEEKS, REPEAT_BUMP,
 } from '../lib/programmes.js'
-
-// Names and blurbs as t() literals, for check-source-strings.mjs (see lib/starter.js).
-const STARTER_COPY = {
-  'strength-4': () => ({ name: t('Strength block, 4 weeks'), about: t('Three days on the 5×5 routines, a little heavier every week, then a light week to bounce back.') }),
-  'hypertrophy-6': () => ({ name: t('Upper / lower by effort, 6 weeks'), about: t('Four days. Your progression picks the weights, the effort climbs to RPE 9, then a deload.') }),
-  'linear-12': () => ({ name: t('Linear 5×5 style, 12 weeks'), about: t('Three days of plain linear progression, with a deload every fourth week.') }),
-}
 
 const RPES = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10]
 const rpeText = (rpe, S) => { const r = rpeAs(rpe, effortOf(S)); return `${t(r.k)} ${fmtNum(r.v)}` }
@@ -106,25 +101,8 @@ function RunningCard({ S, nav }) {
 export default function Programmes() {
   const nav = useNavigate()
   const S = useStore(s => s.S)
-  const update = useStore(s => s.update)
   const list = programmesOf(S)
   const runningId = programmeStatus(S)?.programme.id
-
-  const create = () => {
-    const p = newProgramme(S, t('My programme'), 4)
-    update(s => { saveProgramme(s, p) })
-    nav('/plan/prog/' + p.id)
-  }
-  const addStarter = id => {
-    const built = buildStarterProgramme(id, STARTER_COPY[id]().name)
-    if (!built) return
-    update(s => {
-      s.routines = [...(s.routines || []), ...built.routines.map(r => (getLang() === 'zh' ? { ...r, name: STARTER_ROUTINE_NAMES[r.name] || r.name } : r))]
-      saveProgramme(s, built.programme)
-    })
-    useUI.getState().toast(tn('Added with {0} new routine.', 'Added with {0} new routines.', built.routines.length))
-    nav('/plan/prog/' + built.programme.id)
-  }
 
   return <div className="narrow">
     <div className="hdr">
@@ -137,17 +115,7 @@ export default function Programmes() {
       {list.length ? list.map(p => <Row key={p.id} icon="calendar" title={p.name || t('Programme')} accessory="chevron"
         subtitle={tn('{0} week', '{0} weeks', p.weeks.length) + (p.id === runningId ? ' · ' + t('running') : '')}
         onClick={() => nav('/plan/prog/' + p.id)} />)
-        : <EmptyState className="in-sect" text={t('No programmes yet. Make one from your plan, or grab a starter below.')}>
-          <Button variant="tinted" icon="plus" onClick={create}>{t('New programme')}</Button>
-        </EmptyState>}
-    </Section>
-    {list.length > 0 && <Button variant="tinted" icon="plus" onClick={create}>{t('New programme')}</Button>}
-    <Section title={t('Starter programmes')} footer={t('Each adds its own routines, so your plan stays as it is until you start it.')}>
-      {starterProgrammeOptions().map(o => {
-        const c = STARTER_COPY[o.id]()
-        return <Row key={o.id} icon="clipboard" title={c.name} accessory="chevron"
-          subtitle={c.about + ' ' + tn('{0} day a week', '{0} days a week', o.days)} onClick={() => addStarter(o.id)} />
-      })}
+        : <EmptyState className="in-sect" text="还没有训练周期。" />}
     </Section>
   </div>
 }

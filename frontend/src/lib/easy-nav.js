@@ -44,13 +44,12 @@ export const PAGE_ROUTES = [
   { path: '/data/analysis', level: 2, up: '/data', name: '训练统计' },
   { path: '/recovery/about', level: 2, up: '/recovery', name: '关于恢复估算' },
   // 上游页面在 Easy Pro 里同样是二级页（只有直链能到的也在表里，层级与返回才有统一答案）。
-  { path: '/stats', level: 2, up: '/data', name: '统计' },
   { path: '/library', level: 2, up: '/training', name: '动作库' },
   { path: '/measurements', level: 2, up: '/data', name: '身体围度' },
   { path: '/plan/programmes', level: 2, up: '/plan', name: '训练周期' },
   { path: '/workout', level: 2, up: '/training', name: '训练' },
   { path: '/muscles', level: 2, up: '/library', name: '肌群' },
-  { path: '/progress-photos', level: 2, up: '/stats', name: '进度照片' },
+  { path: '/progress-photos', level: 2, up: '/data/body', name: '进度照片' },
 
   // 三级页：二级页下面的详情。
   { path: '/recovery/muscle/:id', level: 3, up: '/recovery', name: '恢复' },

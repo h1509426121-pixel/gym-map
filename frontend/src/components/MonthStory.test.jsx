@@ -7,7 +7,6 @@ import { DEF, useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { useWrappedUI, openMonthStory } from '../lib/wrapped-ui.js'
 import Wrapped from './Wrapped.jsx'
-import DailyFormCard from './DailyFormCard.jsx'
 
 vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn(), useLocation: () => ({ pathname: '/home', search: '' }) }))
 
@@ -48,38 +47,5 @@ describe('the month as stories', () => {
   it('ignores a month that is not one', () => {
     act(() => openMonthStory('october'))
     expect(useWrappedUI.getState().month).toBeNull()
-  })
-})
-
-describe('Stats: the Daily form card', () => {
-  const Card = () => <DailyFormCard S={useStore(s => s.S)} />
-  it('asks once whether to switch the check-in on, and remembers the answer', () => {
-    seed({ workouts: ['2026-10-02', '2026-10-09', '2026-10-16'].map(d => W(d)) })
-    render(<Card />)
-    expect(host.textContent).toContain('Check in before workouts?')
-    act(() => button('Not for me').click())
-    expect(S().dailyForm).toBe(false)
-    render(<Card key="2" />)
-    expect(host.querySelector('[data-daily-form]')).toBeNull()
-  })
-  it('shows a pattern with both counts once there is enough data, and how sure it is', () => {
-    const days = []
-    for (let i = 0; i < 20; i++) { const d = new Date(2026, 8, 1 + i * 2, 12); days.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`) }
-    seed({
-      dailyForm: true,
-      workouts: days.map((d, i) => W(d, i % 2 ? 90 : 100)),
-      dayForm: Object.fromEntries(days.map((d, i) => [d, { energy: i % 2 ? 2 : 5, _ts: 1 }])),
-    })
-    render(<Card />)
-    const ins = host.querySelector('[data-insights]')
-    expect(ins).not.toBeNull()
-    expect(ins.textContent).toContain('When your energy is 4 or 5')
-    expect(ins.textContent).toMatch(/\d+ vs \d+ workouts/)
-    expect(host.textContent).toContain('Patterns, not proof.')
-  })
-  it('says how far it is from the first insight', () => {
-    seed({ dailyForm: true, workouts: [W('2026-10-02')], dayForm: { '2026-10-02': { energy: 4, _ts: 1 } } })
-    render(<Card />)
-    expect(host.textContent).toMatch(/Insights show up once there is enough to compare/)
   })
 })

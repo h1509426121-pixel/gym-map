@@ -12,7 +12,7 @@ it('the first-level pages are the four stations, and nothing else is one', () =>
 
 it('a path says nothing about its level: the feature pages are second-level pages', () => {
   for (const p of ['/xiaomi', '/training-prefs', '/sync', '/backup', '/recover', '/migrate', '/account', '/profiles', '/gym-map', '/history', '/health',
-    '/data/body', '/data/analysis', '/recovery/about', '/settings/about', '/settings/privacy', '/settings/account', '/stats', '/workout']) {
+    '/data/body', '/data/analysis', '/recovery/about', '/settings/about', '/settings/privacy', '/settings/account', '/workout']) {
     expect(levelOf(p), p).toBe(2)
   }
   expect(levelOf('/settings')).toBe(1)

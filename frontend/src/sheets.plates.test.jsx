@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// The plate-loading editor (barWeightSheet) and the plate inventory sheet write S.loadKind,
+// The plate-loading editor (the Exercise settings sheet) and the plate inventory sheet write S.loadKind,
 // S.barWeights and S.plates the way lib/plates.js reads them: a load kind and a unit's plate list
 // are stamped with the time they were set, the way back to the default included, so the last
 // change wins a sync (lib/sync-merge.js).
@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createRoot } from 'react-dom/client'
 import { useStore, DEF } from './store/useStore.js'
 import { useUI } from './store/useUI.js'
-import { barWeightSheet, plateInventorySheet, barDefaultsSheet } from './sheets.jsx'
+import { exerciseSettingsSheet, plateInventorySheet, barDefaultsSheet } from './sheets.jsx'
 import { EXIDX } from './lib/exercises.js'
 import { loadKindFor, baseWeightFor } from './lib/plates.js'
 import { barWeightFor } from './lib/bar.js'
@@ -57,14 +57,14 @@ describe('plate loading editor', () => {
   it('the editor derives its default from the same config the workout rows use', () => {
     // A body-weight exercise a routine runs as a weighted lift (bodyweight: false): the rows
     // show no line, so the editor must show Off — and picking Single stack must stick.
-    act(() => barWeightSheet(COCOONS, { id: COCOONS, bodyweight: false }))
+    act(() => exerciseSettingsSheet(COCOONS, { cfg: { id: COCOONS, bodyweight: false } }))
     const host = mountTopSheet()
     expect(segButton(host, 'Off').classList.contains('on')).toBe(true)
     act(() => segButton(host, 'Single stack').click())
     expect(S().loadKind[COCOONS]).toEqual(stamped('single'))
     // Without a config the equipment decides: body weight → single stack by default.
     useStore.setState(s => ({ S: { ...s.S, loadKind: {} } }))
-    act(() => barWeightSheet(COCOONS))
+    act(() => exerciseSettingsSheet(COCOONS))
     const host2 = mountTopSheet()
     expect(segButton(host2, 'Single stack').classList.contains('on')).toBe(true)
   })
@@ -75,7 +75,7 @@ describe('plate loading editor', () => {
     // readings of the bodyweight flag disagree. The segment shows the body-weight default, and
     // tapping it used to match the cfg-less default and delete the key: the pick stored nothing
     // and the rows of a bodyweight:false routine went on showing no plate line at all.
-    act(() => barWeightSheet(COCOONS))
+    act(() => exerciseSettingsSheet(COCOONS))
     const host = mountTopSheet()
     expect(segButton(host, 'Single stack').classList.contains('on')).toBe(true)
     act(() => segButton(host, 'Single stack').click())
@@ -93,7 +93,7 @@ describe('plate loading editor', () => {
     // restating it. Storing it would freeze 'none' onto the exercise everywhere and override the
     // 'single' an entry with bodyweight: true derives, with no way left to take it off: the pick
     // puts the exercise back on its equipment's (a stamped null) instead.
-    act(() => barWeightSheet(DUMBBELL))
+    act(() => exerciseSettingsSheet(DUMBBELL))
     const host = mountTopSheet()
     expect(segButton(host, 'Off').classList.contains('on')).toBe(true)
     act(() => segButton(host, 'Off').click())
@@ -102,9 +102,9 @@ describe('plate loading editor', () => {
   })
 
   it('a barbell defaults to per side and stores nothing until you pick something else', () => {
-    act(() => barWeightSheet(SQUAT))
+    act(() => exerciseSettingsSheet(SQUAT))
     const host = mountTopSheet()
-    expect(host.querySelector('h3').textContent).toBe('Plate loading')
+    expect(host.querySelector('h3').textContent).toBe('Exercise settings')
     expect(segButton(host, 'Per side').classList.contains('on')).toBe(true)
     expect(S().loadKind).toEqual({})
     act(() => segButton(host, 'Single stack').click())
@@ -120,7 +120,7 @@ describe('plate loading editor', () => {
   })
 
   it('"No bar" is an explicit 0 in barWeights; off again deletes it', () => {
-    act(() => barWeightSheet(SQUAT))
+    act(() => exerciseSettingsSheet(SQUAT))
     const host = mountTopSheet()
     const sw = host.querySelector('.switch, [role="switch"], input[type="checkbox"]')
     expect(sw).toBeTruthy()
@@ -133,7 +133,7 @@ describe('plate loading editor', () => {
   })
 
   it('the bar stepper writes the override; stepping to 0 falls back to the default', () => {
-    act(() => barWeightSheet(SQUAT))
+    act(() => exerciseSettingsSheet(SQUAT))
     const host = mountTopSheet()
     const st = stepperOf(host, 'Bar (lb)')
     expect(st).toBeTruthy()
@@ -147,7 +147,7 @@ describe('plate loading editor', () => {
   })
 
   it('a machine can be made a single stack with its own base weight', () => {
-    act(() => barWeightSheet(LEG_PRESS))
+    act(() => exerciseSettingsSheet(LEG_PRESS))
     const host = mountTopSheet()
     expect(segButton(host, 'Off').classList.contains('on')).toBe(true)
     act(() => segButton(host, 'Single stack').click())
@@ -245,7 +245,7 @@ describe('your bars', () => {
   afterEach(() => { act(() => { mounted.splice(0).forEach(root => root.unmount()) }) })
 
   it('the editor has quick picks; the type\'s own weight takes the override off again', () => {
-    act(() => barWeightSheet(SQUAT))
+    act(() => exerciseSettingsSheet(SQUAT))
     const host = mountTopSheet()
     expect(['45 lb', '35 lb', '25 lb', '15 lb'].every(t => chip(host, t))).toBe(true)
     expect(chip(host, '45 lb').classList.contains('on')).toBe(true)
@@ -257,7 +257,7 @@ describe('your bars', () => {
   })
 
   it('the editor opens Your bars', () => {
-    act(() => barWeightSheet(SQUAT))
+    act(() => exerciseSettingsSheet(SQUAT))
     const host = mountTopSheet()
     const row = [...host.querySelectorAll('.lrow')].find(r => r.textContent.includes('Your bars'))
     expect(row).toBeTruthy()
@@ -278,7 +278,7 @@ describe('your bars', () => {
     expect(barWeightFor(S(), SQUAT)).toBe(20)          // a plain "barbell" is its own type
     expect(valueOf(stepperOf(host, 'Olympic barbell (kg)'))).toBe('15')
 
-    act(() => barWeightSheet(OLY))
+    act(() => exerciseSettingsSheet(OLY))
     const ed = mountTopSheet()
     expect(valueOf(stepperOf(ed, 'Bar (kg)'))).toBe('15')
     expect(chip(ed, '15 kg').classList.contains('on')).toBe(true)

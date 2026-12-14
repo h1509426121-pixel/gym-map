@@ -9,7 +9,6 @@ import { fileURLToPath } from 'node:url'
 import { registerCustom, EXIDX, isCustomEx } from './lib/exercises.js'
 import { exerciseNameClass, exerciseNameFor } from './lib/i18n-core.js'
 import { exerciseNameText } from './lib/format.js'
-import { shareCardModel } from './lib/share-card.js'
 import { workoutText } from './lib/workout-text.js'
 
 const read = f => readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf8')
@@ -42,8 +41,6 @@ describe('own exercise names are shown as typed', () => {
       entries: [{ id: 'c-turm', target: { mode: 'reps', sets: 2, reps: 10, weight: 40 }, sets }, { id: BENCH.id, target: { mode: 'reps', sets: 2, reps: 10, weight: 40 }, sets }] }
     const S = { unit: 'kg', workouts: [w], routines: [], customEx: [EXIDX['c-turm']] }
     const nameOf = e => exerciseNameFor(EXIDX[e.id])
-    const card = shareCardModel(w, { state: S, unit: 'kg', nameOf })
-    expect(card.lifts.map(l => l.name)).toEqual(['am Turm', 'Barbell Bench Press'])
     const text = workoutText(w, { state: S, unit: 'kg', nameOf })
     expect(text).toContain('am Turm')
     expect(text).not.toContain('Am Turm')

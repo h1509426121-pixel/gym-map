@@ -2,10 +2,13 @@
 //
 // 两处不再各写各的：名称默认只显示中文（英文原名与别名在动作详情里），搜索同时认中文、英文与别名
 // （lib/exercises.js 的语料），筛选合并成「部位 / 动作类型 / 器械」一组，没有搜索词时的顺序是确定的。
+// 普通入口（添加、替换、搜索、按肌群、最近练过）传 `available`，底就是可用动作清单
+// （lib/easy-available-exercises.js）；动作库这个管理入口不传，列完整动作库。
 
 import { allExercises, searchExercises, everydayScore, byCategories, byEquipment } from './exercises.js'
 import { searchWithBrands } from './brand-search.js'
 import { activeProfile, exAvailable } from './equipment.js'
+import { availableExercises } from './easy-available-exercises.js'
 import { isFav } from './favourites.js'
 import { mapsOf } from './easy-gymmap.js'
 import { exerciseNamePlain, exerciseNameClass, t } from './i18n.js'
@@ -96,15 +99,17 @@ export function searchOrder(S, items, q) {
 /**
  * 一份动作清单：`q` 搜索、`bp` 部位、`cats` 动作类型、`eqs` 器械，`onlyAvailable` 只留当前场馆有的器械。
  * 返回 `{ list, hidden, catOpts, eqOpts, catOn, eqOn }`：`hidden` 是搜索找到但场馆没有的数量。
+ * `available` 用可用动作清单（lib/easy-available-exercises.js）作底：只有当前场馆已启用器材关联的
+ * 动作与手动保留的动作，不再按器械类型过滤。
  */
-export function exerciseList(S, { q = '', bp = '', cats = [], eqs = [], onlyAvailable = true, all = null, now } = {}) {
-  const base = all || allExercises(S)
+export function exerciseList(S, { q = '', bp = '', cats = [], eqs = [], onlyAvailable = true, all = null, available = false, now } = {}) {
+  const base = all || (available ? availableExercises(S) : allExercises(S))
   const scoped = bp ? base.filter(e => e.bp === bp) : base
   const searched = String(q || '').trim() ? searchOrder(S, scoped, q) : scoped
   const byCat = byCategories(searched, cats)
-  const profile = onlyAvailable ? activeProfile(S) : null
+  const profile = onlyAvailable && !available ? activeProfile(S) : null
   const inGym = profile ? byCat.list.filter(e => exAvailable(S, e)) : byCat.list
-  const hidden = String(q || '').trim() ? byCat.list.length - inGym.length : 0
+  const hidden = profile && String(q || '').trim() ? byCat.list.length - inGym.length : 0
   const byEq = byEquipment(inGym, eqs)
   // `all` 是调用方已经排好序的一份范围（替换动作的同肌群清单：同器械的在前），没有搜索词时保持它的顺序。
   const ranked = String(q || '').trim() || all ? byEq.list : rankExercises(S, byEq.list, { now })
@@ -112,8 +117,8 @@ export function exerciseList(S, { q = '', bp = '', cats = [], eqs = [], onlyAvai
 }
 
 /** 筛选面板的选项：按「如果选了这些」算一遍，所以面板里出现的每一项都有结果。 */
-export function filterOptions(S, { q = '', bp = '', cats = [], eqs = [], onlyAvailable = true, all = null } = {}) {
-  const base = all || allExercises(S)
+export function filterOptions(S, { q = '', bp = '', cats = [], eqs = [], onlyAvailable = true, all = null, available = false } = {}) {
+  const base = all || (available ? availableExercises(S) : allExercises(S))
   const scoped = bp ? base.filter(e => e.bp === bp) : base
   const searched = String(q || '').trim() ? searchOrder(S, scoped, q) : scoped
   const byCat = byCategories(searched, cats)
@@ -162,16 +167,6 @@ export function recentExercises(S, { all = null, now = Date.now(), days = RECENT
     .sort((a, b) => b[1] - a[1])
     .map(([id]) => byId.get(id))
     .filter(Boolean)
-}
-
-/** 「常用动作」入口的完整清单：练过、收藏或已经在模板里的动作，按个人使用顺序排。 */
-export function frequentExercises(S, { all = null, now = Date.now() } = {}) {
-  const base = all || allExercises(S)
-  const last = lastUsedOf(S)
-  const count = useCountOf(S)
-  const planned = plannedIdsOf(S)
-  const mine = base.filter(e => last.has(e.id) || (count.get(e.id) || 0) >= 1 || isFav(S, e.id) || planned.has(e.id))
-  return rankExercises(S, mine, { now })
 }
 
 export { searchExercises }

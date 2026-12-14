@@ -1,14 +1,12 @@
 // @vitest-environment happy-dom
-// Strength level per lift: the exercise-details block, hidden without a weigh-in, and the About you
-// sheet that the levels read.
+// The About you sheet (Settings → Units & language): sex and year of birth, kept on this device.
 import React, { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createRoot } from 'react-dom/client'
 import { DEF, useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
-import { StrengthLevelBlock, aboutYouSheet } from './StrengthLevel.jsx'
+import { aboutYouSheet } from './AboutYou.jsx'
 
-const BENCH = '0025'
 const mounted = []
 const render = el => {
   const host = document.createElement('div')
@@ -18,35 +16,18 @@ const render = el => {
   act(() => root.render(el))
   return host
 }
-const seed = extra => useStore.setState({ S: { ...structuredClone(DEF), bodyweight: [{ d: '2026-10-01', w: 80 }], workouts: [{ id: 'w', d: '2026-10-02', start: 1, entries: [{ id: BENCH, target: { mode: 'reps' }, sets: [{ w: 100, r: 1, done: true }] }] }], ...extra }, user: null })
-beforeEach(() => { globalThis.IS_REACT_ACT_ENVIRONMENT = true; useUI.setState({ sheets: [] }); seed() })
+beforeEach(() => { globalThis.IS_REACT_ACT_ENVIRONMENT = true; useUI.setState({ sheets: [] }); useStore.setState({ S: structuredClone(DEF), user: null }) })
 afterEach(() => { act(() => { mounted.splice(0).forEach(r => r.unmount()) }) })
 
-describe('strength level per lift', () => {
-  it('shows the level, the ratio and the next step, with the men’s-table hint until sex is set', () => {
-    const host = render(<StrengthLevelBlock exId={BENCH} />)
-    expect(host.querySelector('.slevel-name').textContent).toBe('Intermediate lifter')
-    expect(host.textContent).toContain('1.25 × body weight')
-    expect(host.textContent).toContain('Advanced lifter from an estimated 1RM of 120 kg')
-    expect(host.querySelectorAll('.slevel-bar .on')).toHaveLength(3)
-    expect(host.textContent).toContain('Using the men’s table')
-  })
-  it('is hidden without a weigh-in, and for a lift with no standard', () => {
-    seed({ bodyweight: [] })
-    expect(render(<StrengthLevelBlock exId={BENCH} />).textContent).toBe('')
-    seed()
-    expect(render(<StrengthLevelBlock exId="0001" />).textContent).toBe('')
-  })
-  it('About you sets the sex the levels read', () => {
+describe('About you', () => {
+  it('sets the sex and the year of birth', () => {
     aboutYouSheet()
-    const sheet = useUI.getState().sheets.at(-1)
-    const host = render(sheet.render(() => {}))
+    const host = render(useUI.getState().sheets.at(-1).render(() => {}))
     act(() => [...host.querySelectorAll('button')].find(b => b.textContent.trim() === 'Female').click())
     expect(useStore.getState().S.sex).toBe('female')
-    expect(render(<StrengthLevelBlock exId={BENCH} />).querySelector('.slevel-name').textContent).toBe('Advanced lifter')
   })
 
-  it('About you: the unset year reads as a suggestion, its hint on one line, the sex choice named', () => {
+  it('the unset year reads as a suggestion, its hint on one line, the sex choice named', () => {
     aboutYouSheet()
     const host = render(useUI.getState().sheets.at(-1).render(() => {}))
     expect(host.querySelector('.stp.unset')).not.toBeNull()
@@ -55,7 +36,8 @@ describe('strength level per lift', () => {
     expect(seg.getAttribute('role')).toBe('group')
     expect(host.querySelector('#' + seg.getAttribute('aria-labelledby')).textContent).toBe('Sex')
   })
-  it('lifts the About you sheet when the keyboard reduces the visual viewport', () => {
+
+  it('lifts the sheet when the keyboard reduces the visual viewport', () => {
     const viewport = new EventTarget()
     Object.assign(viewport, { height: 400, offsetTop: 0 })
     const original = Object.getOwnPropertyDescriptor(window, 'visualViewport')

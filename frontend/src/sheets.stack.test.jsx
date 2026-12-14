@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
-// A machine's own weight stack (issue #688): the editor under Plate loading writes the weights a
+// A machine's own weight stack (issue #688): the editor under Exercise settings writes the weights a
 // machine really has for that exercise, stamped, the way lib/dumbbells.js stackOf reads them.
 import React, { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createRoot } from 'react-dom/client'
 import { useStore, DEF } from './store/useStore.js'
 import { useUI } from './store/useUI.js'
-import { barWeightSheet } from './sheets.jsx'
+import { exerciseSettingsSheet } from './sheets.jsx'
 
 const FLY = '0596'      // lever seated fly
 const SQUAT = '0043'    // barbell
@@ -41,7 +41,7 @@ describe('weight stack editor', () => {
   afterEach(() => { act(() => { mounted.splice(0).forEach(root => root.unmount()) }) })
 
   it('fills an even stack, takes the odd weight added, and a tap takes one off', () => {
-    act(() => barWeightSheet(FLY, { id: FLY }))
+    act(() => exerciseSettingsSheet(FLY, { cfg: { id: FLY } }))
     const host = mountTopSheet()
     expect(host.textContent).toContain('Weight stack')
     expect(host.textContent).toContain('No list yet')
@@ -60,7 +60,7 @@ describe('weight stack editor', () => {
   })
 
   it('takes a pasted list, and the quick fill adds a second run once there is a list (#926)', () => {
-    act(() => barWeightSheet(FLY, { id: FLY }))
+    act(() => exerciseSettingsSheet(FLY, { cfg: { id: FLY } }))
     const host = mountTopSheet()
     act(() => button(host, 'Add several at once').click())
     const area = host.querySelector('textarea[aria-label="Weights (kg)"]')
@@ -83,9 +83,9 @@ describe('weight stack editor', () => {
   })
 
   it('is not offered on a barbell or an assistance machine', () => {
-    act(() => barWeightSheet(SQUAT, { id: SQUAT }))
+    act(() => exerciseSettingsSheet(SQUAT, { cfg: { id: SQUAT } }))
     expect(mountTopSheet().textContent).not.toContain('Weight stack')
-    act(() => barWeightSheet(DIP, { id: DIP }))
+    act(() => exerciseSettingsSheet(DIP, { cfg: { id: DIP } }))
     expect(mountTopSheet().textContent).not.toContain('Weight stack')
   })
 })

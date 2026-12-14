@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
-// What a dumbbell weight means (issue #474), where it is picked: the exercise's own default on its
-// detail sheet (S.dbLoad, stamped), a routine slot's own choice on the exercise settings
-// (cfg.dbLoad, written only when it differs from the exercise's default).
+// What a dumbbell weight means (issue #474), where it is picked: the exercise's own default and a
+// routine slot's own choice both live in the Exercise settings sheet — the detail sheet and the
+// slot's config sheet open it (S.dbLoad, stamped; cfg.dbLoad, written only when it differs from
+// the exercise's default).
 import React, { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRoot } from 'react-dom/client'
@@ -25,6 +26,14 @@ function render(sheet) {
 const S = () => useStore.getState().S
 const segButton = (host, text) => [...host.querySelectorAll('.seg button')].find(b => b.textContent.trim() === text)
 const button = (host, text) => [...host.querySelectorAll('button')].find(b => b.textContent.trim() === text)
+// The Exercise settings sheet, opened from the sheet in `host`.
+const openSettings = host => {
+  const row = [...host.querySelectorAll('.lrow, button')].find(r => (r.querySelector('.lrow-t')?.textContent || r.textContent).trim() === 'Exercise settings')
+  act(() => row.click())
+  return render(useUI.getState().sheets.at(-1))
+}
+// The slot's own picker is the last segmented control of the settings sheet.
+const slotSeg = host => [...host.querySelectorAll('.seg')].at(-1)
 
 describe('weight means', () => {
   beforeEach(() => {
@@ -35,9 +44,9 @@ describe('weight means', () => {
   })
   afterEach(() => { act(() => { mounted.splice(0).forEach(([root, host]) => { root.unmount(); host.remove() }) }) })
 
-  it('the detail sheet sets the exercise default, stamped, and shows As entered until then', () => {
+  it('the settings sheet sets the exercise default, stamped, and shows As entered until then', () => {
     exerciseDetailSheet(BENCH)
-    const host = render(useUI.getState().sheets.at(-1))
+    const host = openSettings(render(useUI.getState().sheets.at(-1)))
     expect(host.textContent).toContain('Weight means')
     expect(segButton(host, 'As entered').classList.contains('on')).toBe(true)
     expect(host.textContent).toContain('Counted as you type it, the way it always was.')
@@ -50,7 +59,7 @@ describe('weight means', () => {
 
   it('is not offered for a barbell', () => {
     exerciseDetailSheet(SQUAT)
-    const host = render(useUI.getState().sheets.at(-1))
+    const host = openSettings(render(useUI.getState().sheets.at(-1)))
     expect(host.textContent).not.toContain('Weight means')
   })
 
@@ -63,7 +72,8 @@ describe('weight means', () => {
 
     exConfigSheet(BENCH, { sets: 3, reps: 10, weight: 20, mode: 'reps' }, onSave)
     host = render(useUI.getState().sheets.at(-1))
-    act(() => segButton(host, 'Both').click())
+    const settings = openSettings(host)
+    act(() => segButton(slotSeg(settings), 'Both').click())
     act(() => button(host, 'Save').click())
     expect(onSave.mock.calls[1][0].dbLoad).toBe('total')
   })
@@ -74,13 +84,15 @@ describe('weight means', () => {
     // A session target stamped with the exercise's own meaning is not the slot's choice.
     exConfigSheet(BENCH, { sets: 3, reps: 10, weight: 20, mode: 'reps', dbLoad: 'each' }, onSave)
     let host = render(useUI.getState().sheets.at(-1))
-    expect(segButton(host, 'Each').classList.contains('on')).toBe(true)
+    let settings = openSettings(host)
+    expect(segButton(slotSeg(settings), 'Each').classList.contains('on')).toBe(true)
     act(() => button(host, 'Save').click())
     expect(onSave.mock.calls[0][0]).not.toHaveProperty('dbLoad')
 
     exConfigSheet(BENCH, { sets: 3, reps: 10, weight: 20, mode: 'reps' }, onSave)
     host = render(useUI.getState().sheets.at(-1))
-    act(() => segButton(host, 'As entered').click())
+    settings = openSettings(host)
+    act(() => segButton(slotSeg(settings), 'As entered').click())
     act(() => button(host, 'Save').click())
     expect(onSave.mock.calls[1][0].dbLoad).toBe('as')
   })

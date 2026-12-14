@@ -32,7 +32,7 @@ describe('the title beside a page back button', () => {
 describe('the shared second-level nav', () => {
   const PAGES = ['EasyAnalysis', 'EasyBackup', 'EasySync', 'EasyXiaomi', 'EasyXiaomiDevice', 'EasyHealth', 'EasyMigrate', 'EasyRecover',
     'EasyRecoveryMuscle', 'EasyRecoveryAbout', 'EasyTrainingPrefs', 'EasyGymMap', 'EasyAccount',
-    'EasyProfiles', 'EasyHistory', 'EasyDataBody', 'Library', 'Stats', 'Measurements', 'Plan', 'RoutineEdit']
+    'EasyProfiles', 'EasyHistory', 'EasyDataBody', 'Library', 'Measurements', 'Plan', 'RoutineEdit']
   for (const name of PAGES) {
     it(`${name}: uses components/SpNav.jsx`, () => {
       const src = readFileSync(fileURLToPath(new URL(`./${name}.jsx`, import.meta.url)), 'utf8')

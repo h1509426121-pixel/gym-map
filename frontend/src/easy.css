@@ -121,9 +121,17 @@
   .ep-set-row, .ep-set-side { gap: 4px; }
 }
 
-/* ── 添加动作：搜索框、几个页签、一份紧凑的动作行 ── */
-.ep-picker { display: grid; gap: var(--space-3); }
+/* ── 添加动作：搜索区固定在弹层顶部，结果列表自己纵向滚动 ── */
+/* 弹层本身不滚（index.css 的 .sheet:has(.ep-picker)）：标题与搜索区不被列表顶走，键盘弹出时
+   弹层按可视视口封顶（.sheet:has(.picker-search)），剩下的高度全给列表。 */
+.ep-picker { display: flex; flex-direction: column; gap: var(--space-3); min-height: 0; }
 .ep-picker .chips { margin: 0; }
+.ep-picker-head { flex: none; display: grid; gap: var(--space-3); }
+.ep-picker-scroll {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch; display: grid; gap: var(--space-3); align-content: start;
+}
+.ep-picker-foot { display: grid; gap: var(--space-2); }
 /* 动作行：左边名称与第二行，右边一个信息按钮；行与行之间只有一条细线。 */
 .ep-ex-row { position: relative; display: flex; align-items: center; gap: var(--space-2); min-height: 46px; }
 .sect-b .ep-ex-row { padding-inline: 14px; }

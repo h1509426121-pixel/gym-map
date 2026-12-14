@@ -5,13 +5,15 @@ import { exOr } from '../lib/exercises.js'
 import { exerciseNameFor } from '../lib/i18n.js'
 import { confirmSheet } from '../sheets.jsx'
 import { openEasyExercisePicker } from './EasyExercisePicker.jsx'
+import { activeMapIdOf } from '../lib/easy-venue-active.js'
 import { Button, Row, SelectRow, Switch, TextField } from './ui.jsx'
 import {
   mapById, withItemPatch, withoutItem, linkExercise, unlinkExercise, normalizeItem,
-  KIND_LABEL, ITEM_KINDS, ITEM_LABEL_MAX, ITEM_CODE_MAX, ITEM_ZONE_MAX, ITEM_NOTE_MAX, MAP_NAME_MAX, cleanText,
+  KIND_LABEL, ITEM_KINDS, ITEM_LABEL_MAX, ITEM_CODE_MAX, ITEM_ZONE_MAX, ITEM_NOTE_MAX, MAP_NAME_MAX, MAX_EXIDS, cleanText,
 } from '../lib/easy-gymmap.js'
 
-// 场馆地图的弹层：器械编辑（地图编辑模式里点一台器械）、导入预览、场馆新建/改名。
+// 场馆地图的弹层：器械编辑（地图编辑模式里点一台器械）、导入预览、场馆新建/改名，以及动作库
+// 里「把一个动作关联到器材」的弹层。
 //
 // 所有写入都走 store 的 update，并在同一份地图上做纯函数修改（lib/easy-gymmap.js），所以器械 id
 // 永远不变，撤销/同步也按整份地图处理。
@@ -24,6 +26,50 @@ export const gymImportSheet = ({ parsed, currentId = null, onDone }) =>
   ui().openSheet(close => <GymImport parsed={parsed} currentId={currentId} onDone={onDone} close={close} />)
 export const gymVenueSheet = ({ mode = 'new', mapId = null, onDone }) =>
   ui().openSheet(close => <GymVenue mode={mode} mapId={mapId} onDone={onDone} close={close} />)
+/** 动作库（管理入口）里：把这个动作关联到当前场馆的哪几台器材。 */
+export const exerciseGearSheet = ({ exId }) =>
+  ui().openSheet(close => <ExerciseGear exId={exId} close={close} />)
+
+function ExerciseGear({ exId, close }) {
+  const S = useStore(s => s.S)
+  const update = useStore(s => s.update)
+  const toast = useUI(s => s.toast)
+  const mapId = activeMapIdOf(S)
+  const map = mapId ? mapById(S, mapId) : null
+  const items = Array.isArray(map?.items) ? map.items : []
+  const ex = exOr(exId)
+  // 整份地图按条目盖章同步（lib/sync-merge.js）：改了就盖上时间，另一台设备才知道这是新的。
+  const write = fn => update(s => {
+    const m = mapById(s, mapId)
+    if (m) s.gymMaps = { ...(s.gymMaps || {}), [mapId]: { ...fn(m), _ts: Date.now() } }
+  })
+  const linkedTo = item => (item.exIds || []).includes(exId)
+  const toggle = item => {
+    if (linkedTo(item)) { write(m => unlinkExercise(m, item.id, exId)); return }
+    if ((item.exIds || []).length >= MAX_EXIDS) { toast(`一台器材最多关联 ${MAX_EXIDS} 个动作`); return }
+    write(m => linkExercise(m, item.id, exId))
+  }
+  return <>
+    <h3>关联到器材</h3>
+    <p className="small dim" style={{ marginTop: -8 }}>{exerciseNameFor(ex)}</p>
+    {!map ? (
+      <p className="small dim">还没有场馆地图。先到器械地图里导入或新建一个场馆，再把动作关联到器材。</p>
+    ) : !items.length ? (
+      <p className="small dim">「{map.name}」里还没有器材。</p>
+    ) : (
+      <div className="sect-b">
+        {items.map(item => (
+          <Row key={item.id} title={[item.code, item.label].filter(Boolean).join(' ')}
+            subtitle={item.off ? '这台器械不可用：关联了也不会进可用清单' : undefined}>
+            <Switch checked={linkedTo(item)} onChange={() => toggle(item)} aria-label={`把「${exerciseNameFor(ex)}」关联到 ${item.label}`} />
+          </Row>
+        ))}
+      </div>
+    )}
+    <p className="small dim" style={{ margin: '12px 4px' }}>关联到已启用的器材后，这个动作才会出现在添加动作的可用清单里（当前场馆：{map ? map.name : '无'}）。</p>
+    <Button variant="primary" onClick={close}>完成</Button>
+  </>
+}
 
 function GymItem({ mapId, itemId, close }) {
   const S = useStore(s => s.S)
@@ -91,7 +137,7 @@ function GymItem({ mapId, itemId, close }) {
       ))}
     </div> : <p className="small dim">还没有关联动作。关联后可以从地图直接开始训练。</p>}
     <div className="stack" style={{ marginTop: 12 }}>
-      <Button variant="tinted" onClick={() => openEasyExercisePicker({ title: '关联动作', onPick: ex => write(m => linkExercise(m, itemId, ex.id)) })}>添加关联动作</Button>
+      <Button variant="tinted" onClick={() => openEasyExercisePicker({ title: '关联动作', scope: 'library', onPick: ex => write(m => linkExercise(m, itemId, ex.id)) })}>添加关联动作</Button>
       <Button variant="danger" onClick={remove}>删除这台器械</Button>
     </div>
   </>

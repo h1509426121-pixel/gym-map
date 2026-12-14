@@ -285,8 +285,9 @@ describe('every LineChart call site names its chart', () => {
   const files = jsx('').filter(f => readFileSync(resolve(process.cwd(), 'src', f), 'utf8').includes('<LineChart'))
 
   it('finds the charts, so an empty run is not a pass', () => {
-    // 上游首页与 AI 教练页都已退出产品范围：现在只有 sheets.jsx、Measurements、Stats 三处调用。
-    expect(files.length).toBeGreaterThanOrEqual(3)
+    // 上游首页与 AI 教练页都已退出产品范围，旧统计页也已归并删除：现在只有 sheets.jsx 与
+    // Measurements 两处调用。
+    expect(files.length).toBeGreaterThanOrEqual(2)
   })
 
   for (const f of files) {

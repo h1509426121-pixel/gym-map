@@ -1,13 +1,12 @@
-import { useId, useState } from 'react'
+import { useId } from 'react'
 import { useStore } from '../store/useStore.js'
-import { exerciseAliases, normalizeAliases, shownNameOf } from '../lib/exercise-aliases.js'
+import { exerciseAliases, shownNameOf } from '../lib/exercise-aliases.js'
 import { isCustomEx } from '../lib/exercises.js'
 import { t, exerciseOwnName, exerciseOwnNameClass } from '../lib/i18n.js'
-import { Button } from './ui.jsx'
 import Icon from './Icon.jsx'
 
-// Other names an exercise is found by (#624). A power feature, so it stays one quiet line until
-// someone asks for it: "Add another name", or the names already given, and only a tap opens the field.
+// Other names an exercise is found by (#624). 动作详情里不再有「添加别名」的入口：已有的别名照旧
+// 显示、照旧参与搜索，也照旧可以选择用哪个名字显示；自建动作的编辑表单里仍可填写（ExerciseAliasesField）。
 export function ExerciseAliasesField({ value, onChange, autoFocus }) {
   const id = useId()
   return <div style={{ marginTop: 12 }}>
@@ -25,31 +24,20 @@ export function ExerciseAliasesLink({ names, onOpen }) {
   </button>
 }
 
-export default function ExerciseAliasesEditor({ ex }) {
+/**
+ * 动作详情里的只读一行：已有的别名照旧显示，并可选择用哪个名字显示；没有别名就什么都不显示。
+ * 这里不能再添加别名。
+ */
+export function ExerciseAliasesSummary({ ex }) {
   const st = useStore(s => s.S)
   const update = useStore(s => s.update)
   const current = isCustomEx(ex) ? st.customEx?.find(c => c.id === ex.id) || ex : ex
   const saved = exerciseAliases(current, st.exAliases)
-  const [open, setOpen] = useState(false)
-  const [value, setValue] = useState('')
-  const aliases = normalizeAliases(value)
-  if (!open) return <>
-    <ExerciseAliasesLink names={saved} onOpen={() => { setValue(saved.join(', ')); setOpen(true) }} />
-    {saved.length > 0 && <ShownAs ex={current} names={saved} picked={shownNameOf(current, st.exShownName, st.exAliases)}
-      onPick={name => update(s => { s.exShownName = { ...(s.exShownName || {}), [ex.id]: name || null } })} />}
-  </>
-  const save = () => {
-    update(s => {
-      if (isCustomEx(ex)) {
-        const c = s.customEx?.find(c => c.id === ex.id)
-        if (c) c.aliases = aliases
-      } else s.exAliases = { ...s.exAliases, [ex.id]: aliases }
-    })
-    setOpen(false)
-  }
+  if (!saved.length) return null
   return <>
-    <ExerciseAliasesField value={value} onChange={setValue} autoFocus />
-    <Button onClick={save} disabled={JSON.stringify(aliases) === JSON.stringify(saved)} style={{ marginTop: 8 }}>{t('Save names')}</Button>
+    <div className="small dim">{t('Also called {0}', saved.join(', '))}</div>
+    <ShownAs ex={current} names={saved} picked={shownNameOf(current, st.exShownName, st.exAliases)}
+      onPick={name => update(s => { s.exShownName = { ...(s.exShownName || {}), [ex.id]: name || null } })} />
   </>
 }
 

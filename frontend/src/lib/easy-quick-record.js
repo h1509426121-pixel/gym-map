@@ -9,7 +9,6 @@ import { useUI } from '../store/useUI.js'
 import { useDuo } from '../store/useDuo.js'
 import { beginWorkout, finishWorkoutNow, startBuiltSession } from '../sheets.jsx'
 import { openEasyExercisePicker } from '../components/EasyExercisePicker.jsx'
-import { addExerciseToSession } from '../components/Nfc.jsx'
 import { nav } from './nav.js'
 import { requestMapPick } from './easy-map-pick.js'
 import { liveActive, todayIds } from './easy-today.js'
@@ -19,10 +18,11 @@ import {
 } from './workout-model.js'
 import {
   supersetUnits, unitOf, setSpanAt, removeRowAt, insertWarmupRow, barFloor, modeOf, isPerSide, bestWeightForEntry,
-  pickedExerciseConfig,
+  pickedExerciseConfig, freestyleConfig,
 } from './history.js'
 import {
   nextUnfinishedUnit, restSecFor, warmupRestSecFor, ownSetRest, sideRestFor, transitionRestFor, restKindAfter,
+  insertionIndexAfterCurrentUnit,
 } from './supersetFlow.js'
 import { pyramidRestFor } from './pyramid.js'
 import { defaultIncrement } from './exercises.js'
@@ -30,9 +30,36 @@ import { ownedWeightsFor } from './dumbbells.js'
 import { exView, inEntryUnit } from './ex-unit.js'
 import { beep, vibrate } from './sound.js'
 import { exerciseNameText } from './format.js'
+import { buildSessionEntry, builtOutOfProgression } from './session-start.js'
+import { joinSessionNoProg } from './session-noprog.js'
+import { sessionHistory } from './backfill.js'
 
 const store = () => useStore.getState()
 const ui = () => useUI.getState()
+
+/**
+ * 把一个动作加进进行中的这一堂，排在当前动作之后——和训练页自己的「添加」一样：它落在哪个计划块里
+ * 就按那个计划的处方，自由训练则重复上次。返回新动作的位置；没有进行中的会话时返回 -1。
+ */
+export function addExerciseToSession(id) {
+  let added = -1
+  store().update(s => {
+    const A = s.active
+    if (!A || !Array.isArray(A.entries)) return
+    const curEntry = A.entries[A.cur]
+    const curRid = curEntry?.rid
+    const routine = curRid ? (s.routines || []).find(r => r.id === curRid) : null
+    const noProg = !!routine && builtOutOfProgression(curEntry, routine)
+    const cfg = routine ? pickedExerciseConfig(id, undefined, s) : freestyleConfig(sessionHistory(s), { id, ...pickedExerciseConfig(id, undefined, s) })
+    const built = buildSessionEntry(s, id, cfg, routine, curEntry)
+    const at = insertionIndexAfterCurrentUnit(supersetUnits(A.entries), A.cur, A.entries.length)
+    A.entries.splice(at, 0, joinSessionNoProg(A, { id, ...built, ...(curRid ? { rid: curRid, addedInSession: true } : {}), ...(noProg ? { noProg: true } : {}) }))
+    A.cur = at
+    added = at
+  })
+  if (added >= 0) ui().shiftRestOwner?.(added, 1)
+  return added
+}
 
 /**
  * 开始今天这堂训练并留在训练首页：不跳进完整训练页，也不问体重（记录效率优先）。
