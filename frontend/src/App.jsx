@@ -297,9 +297,13 @@ function Shell() {
   // seasonal theme's colours stand in for it while that theme shows, and only when chosen
   // (Settings → Look & Home → Seasonal themes); the saved accent itself is never touched.
   const accent = accentValue(S)
-  useEffect(() => { applyPrefs(S.theme, accent) }, [S.theme, accent])
+  // Layout effects, not effects: these run before the browser paints the frame, so the first
+  // frame is already in the profile's theme and icon set. As an effect the stylesheet's default
+  // (dark) showed for a frame under a light profile — index.html sets the same theme on the blank
+  // page before the app loads, this covers the frame React draws and every later change.
+  useLayoutEffect(() => { applyPrefs(S.theme, accent) }, [S.theme, accent])
   // Settings → Icons: openGym's own or the emoji (components/Glyph.jsx, index.css .glyph).
-  useEffect(() => { document.documentElement.dataset.icons = S.icons === 'emoji' ? 'emoji' : 'opengym' }, [S.icons])
+  useLayoutEffect(() => { document.documentElement.dataset.icons = S.icons === 'emoji' ? 'emoji' : 'opengym' }, [S.icons])
   // Settings → Icons → your own streak flame and freeze: the tints around them come from their
   // colour (lib/streak-icons.js tintCss), one <style> per page, emptied on Reset to default.
   const ownTints = tintCss({ flameIcon: S.flameIcon, freezeIcon: S.freezeIcon })
@@ -476,8 +480,15 @@ function Shell() {
   // tour?" card over the first screen (the product rules ask for no mandatory tutorials and no
   // feature-count prompts). The tour is not even subscribed to here any more.
   useRoutineLinks(setupDone)
-  // The phone's own launch screen covers the start; it goes once there is something to show.
-  useEffect(() => { if (ready || authed) handOverFromLaunchScreen() }, [ready, authed])
+  // The phone's own launch screen covers the start; it goes once there is something to show —
+  // and once the frame that shows it has been painted. Handing over in the same commit could
+  // uncover a WebView that has not drawn yet, which reads as a flash of its bare background.
+  useEffect(() => {
+    if (!(ready || authed)) return
+    let first = 0, second = 0
+    first = requestAnimationFrame(() => { second = requestAnimationFrame(handOverFromLaunchScreen) })
+    return () => { cancelAnimationFrame(first); cancelAnimationFrame(second) }
+  }, [ready, authed])
 
   const view = useCallback(l => {
     if (!authed) return <EasyEntry />

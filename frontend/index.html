@@ -3,21 +3,37 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!-- Declared before the script below, which sets it to the profile's theme before the first paint. -->
+<meta name="theme-color" content="#0c0e12">
 <script>
-  // Set direction before first paint so an RTL profile never flashes as LTR.
-  // The app re-applies this on every language change (lib/i18n.js setLang).
-  // i18n-core RTL_LANGS is the runtime source of truth — keep this list in sync.
+  // Before the first paint, so nothing flashes:
+  //  · direction — an RTL profile never shows as LTR (the app re-applies it on every language
+  //    change, lib/i18n.js setLang; i18n-core RTL_LANGS is the runtime source of truth, keep this
+  //    list in sync);
+  //  · theme — the stylesheet's default is dark while Easy Pro's own default is light
+  //    (store/useStore.js freshState), and App.jsx applies the profile's choice only once React
+  //    has drawn. Without this the blank page, and the first frame of a light profile, are dark.
   try {
-    var s = JSON.parse(localStorage.getItem('gym_state_v1') || '{}');
+    var raw = null, s = {};
+    try { raw = localStorage.getItem('gym_state_v1'); s = JSON.parse(raw || '{}') || {}; } catch (e) { raw = null; s = {}; }
     var browserLang = (navigator.language || '').slice(0, 2).toLowerCase();
     var l = s.lang || (browserLang === 'ar' || browserLang === 'fa' ? browserLang : 'en');
-    document.documentElement.lang = l;
-    document.documentElement.dir = l === 'ar' || l === 'fa' ? 'rtl' : 'ltr';
+    var de = document.documentElement;
+    de.lang = l;
+    de.dir = l === 'ar' || l === 'fa' ? 'rtl' : 'ltr';
+    // A saved copy that says nothing about its theme is an older profile: the store's default
+    // (dark) stands. No saved copy, or one that cannot be read, is a device starting from
+    // nothing: freshState's light.
+    var t = s.theme === 'light' || s.theme === 'dark' ? s.theme
+      : s.theme === 'system' ? (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+      : raw ? 'dark' : 'light';
+    de.dataset.theme = t;
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = t === 'light' ? '#f2f2f7' : '#000000';
   } catch (e) {}
 </script>
 <title>Easy Pro</title>
 <meta name="description" content="Easy Pro — 记录每一次训练">
-<meta name="theme-color" content="#0c0e12">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">

@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.jsx'
+import ErrorBoundary from './components/ErrorBoundary.jsx'
 import { MOBILE, isAndroid } from './lib/mobile.js'
 import { retireLegacyWorker } from './lib/easy-upgrade.js'
 import { useStore, restartedState } from './store/useStore.js'
@@ -47,13 +48,21 @@ applyEasyLanguageDefault()
 
 // 本机多档案：上一次切换档案如果没做完（App 被杀在中间），按名单重做一遍，
 // 不让这一份文档顶着另一个档案的名字继续用。在第一次绘制之前做完。
-resumeLocalProfileSwitch({ store: useStore, storage: localStorage, restartedState })
+// 存储整个不可用（被禁用、被沙箱拦住）时没有名单可恢复：照常启动，不让这里把启动带垮。
+{
+  let storage = null
+  try { storage = window.localStorage } catch { /* 存储不可用 */ }
+  if (storage) resumeLocalProfileSwitch({ store: useStore, storage, restartedState })
+}
 
 // Settings → About → Network log (lib/net-log.js): from the very first request on.
 if (MOBILE) startNetLog()
 
+// The boundary around the whole app: a screen that throws is contained by its own boundary
+// (App.jsx), but the shell around the screens had none — one bad render there left a blank page
+// with no way back, which is what a start after a corrupt profile looked like.
 const render = () => createRoot(document.getElementById('root')).render(
-  <StrictMode><App /></StrictMode>
+  <StrictMode><ErrorBoundary><App /></ErrorBoundary></StrictMode>
 )
 // Easy Pro 只有一种界面语言：简体中文，动作名后面也不附英文原文（lib/easy-defaults.js）。
 // 语言包在第一次绘制之前加载好，界面不会先闪一下英文；包没到也照常启动（最多等 1.5 秒）。
