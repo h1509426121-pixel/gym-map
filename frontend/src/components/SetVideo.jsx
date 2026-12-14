@@ -179,12 +179,12 @@ export function SetVideoBadge({ m, open, onToggle }) {
   </button>
 }
 
-/** The player under a set of the session in progress, with Film again and Remove. */
-export function ActiveSetVideo({ m, at, label, refilmTitle }) {
+/** The player under a set of the session in progress, with Remove. Nothing here films a new
+ *  video: a set's own video is kept and watched, not shot again from the workout screen. */
+export function ActiveSetVideo({ m, at, label }) {
   const update = useStore(s => s.update)
   return <div className="fv-inline">
     <FormVideoPlayer m={m} label={label} compact
-      onRefilm={() => filmSetSheet(at, refilmTitle)}
       onRemove={() => update(s => { detachSetVideo(s, at, m.hash) })} />
   </div>
 }

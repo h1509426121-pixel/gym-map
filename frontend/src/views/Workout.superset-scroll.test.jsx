@@ -34,6 +34,7 @@ const mocks = vi.hoisted(() => {
     timer: state.timer, work: state.work,
     startRest: state.startRest, stopRest: state.stopRest, stopWork: state.stopWork,
     shiftRestOwner: vi.fn(), startWork: state.startWork, toast: state.toast,
+    sheets: [],
   })
   return state
 })
@@ -90,7 +91,9 @@ async function mount(entries, cur = 0, active = {}, prep = null) {
   mocks.S = {
     unit: 'kg', restSec: 90, sound: false, effort: 'none', gifSize: 'full',
     workouts: [], exWeights: {}, routines: [],
-    active: { id: 'active', name: 'Test workout', start: Date.now(), cur, entries, ...active },
+    // Cards is the layout a session started before 3.16.31 can still be in, and the one this
+    // file's scroll rule belongs to; a test that wants the list passes its own.
+    active: { id: 'active', name: 'Test workout', start: Date.now(), cur, entries, workoutView: 'cards', ...active },
   }
   installDom()
   prep?.()   // anything the first render must already find on the DOM: the screen's geometry
@@ -253,25 +256,19 @@ describe('the superset card after a rating', () => {
     expect(mocks.S.active.cur).toBe(1)
     expect(seen).toEqual([partnerFirstRow()])
   })
-  // Exercise ⋯ → Move up: the unit changes place and the marker's index follows it. Not a move,
-  // so an on-screen row stays where it is.
-  it('moving the marker\'s unit up or down does not scroll', async () => {
-    await mount([lifted('0001'), lifted('0025', 'g'), lifted('0043', 'g')], 1, {}, () => rowsAt(400))
+  // Dragging the marker's unit to a new place changes its index without moving the marker
+  // itself. Not a move, so an on-screen row stays where it is.
+  it('dragging the marker\'s unit does not scroll', async () => {
+    await mount([lifted('0001'), lifted('0025', 'g'), lifted('0043', 'g')], 1, { workoutView: 'list' }, () => rowsAt(400))
     const seen = watchScrolls()
-    // Through the exercise's own ⋯ menu, as a thumb does it: the move records the marker's new
-    // index itself, which is what tells it apart from a real move.
-    await press(container.querySelector('button[aria-label^="More, "]'))
-    const items = menuItemsOf(mocks.menuSheet.mock.calls.at(-1)[0])
-    await act(async () => { items.find(i => i.label === 'Move up').onClick() })
+    const grip = [...container.querySelectorAll('.wl-unit [data-reorder-handle]')][1]
+    const e = new dom.Event('keydown', { bubbles: true })
+    Object.defineProperty(e, 'key', { value: 'ArrowUp' })
+    await act(async () => { grip.dispatchEvent(e) })
     await rerender()
     expect(mocks.S.active.entries[0].id).toBe('0025')
     expect(mocks.S.active.cur).toBe(0)
     expect(seen).toEqual([])
-    // …while the tick that moves the marker to the partner still centres its row.
-    await press(container.querySelector('[role="checkbox"]'))
-    await rerender()
-    expect(mocks.S.active.cur).toBe(1)
-    expect(seen).toEqual([container.querySelectorAll('.setrow')[3]])
   })
   // Two rows of the same exercise in one superset: the tick from one to the other is a move all
   // the same (judged by index), so rating the first still centres the second, through the wait,

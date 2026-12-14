@@ -65,7 +65,8 @@ function renderTopSheet() {
 // The rarely used rows sit folded under More (MenuSheet's `more`, v1.4.4): open it like a user would.
 const unfold = c => { const m = c.querySelector('.menu-more'); if (m) act(() => m.click()); return c }
 const openMenu = () => {
-  const more = container.querySelector('button[aria-label="More"]')
+  // The whole session is on one page, so every exercise's ⋯ button names its exercise too.
+  const more = container.querySelector('button[aria-label^="More"]')
   expect(more).toBeTruthy()
   act(() => more.click())
   return unfold(renderTopSheet())

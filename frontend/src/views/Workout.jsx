@@ -5,7 +5,6 @@ import SwipeRow from '../components/SwipeRow.jsx'
 import { useNavigate } from 'react-router-dom'
 import { useDuo } from '../store/useDuo.js'
 import { useStore } from '../store/useStore.js'
-import { askLayout, shouldAskLayout } from '../components/LayoutPick.jsx'
 import { workoutControls } from '../lib/workout-controls.js'
 import { useUI } from '../store/useUI.js'
 import { autoHoldsFor, forecastHolds, nextAutoHold } from '../lib/auto-holds.js'
@@ -14,7 +13,7 @@ import { bestsFor, lastRowFor, oddValues } from '../lib/typo-check.js'
 import { usesBar } from '../lib/bar.js'
 import { loadKindFor, baseWeightFor, inventoryFor, rowLoad, sameLoad, plateDelta, dropGrid } from '../lib/plates.js'
 import { plateText } from '../lib/plate-text.js'
-import { effectiveRoutines, effectiveRoutineIds, lastEntryFor, bestWeightFor, bestWeightForEntry, freestyleConfig, pickedExerciseConfig, setsDoneActive, setUnitsTotal, supersetUnits, unitOf, setLabel, modeOf, isBw, isPerSide, repStep, EFFORT, effortOf, warmupEffortOn, stepEffort, capEffort, cascadeWeight, liveReramp, insertWarmupRow, barFloor, makeWarmupAt, canBeWarmup, makeWorkAt, removeRowAt, removeLastSet, setSpanAt, copyRowAt, copySpanAt, insertRowAt, pairAdjacent, unpairSuperset, cleanupSg, applyIntensifierPlan, pinnedNoteFor, exNoteFor, setsRepsOf, sessionVolume } from '../lib/history.js'
+import { effectiveRoutines, effectiveRoutineIds, lastEntryFor, bestWeightFor, bestWeightForEntry, freestyleConfig, pickedExerciseConfig, setsDoneActive, setUnitsTotal, supersetUnits, unitOf, setLabel, modeOf, isBw, isPerSide, repStep, EFFORT, effortOf, warmupEffortOn, stepEffort, capEffort, cascadeWeight, liveReramp, insertWarmupRow, barFloor, makeWarmupAt, canBeWarmup, makeWorkAt, removeRowAt, setSpanAt, copyRowAt, copySpanAt, insertRowAt, pairAdjacent, unpairSuperset, cleanupSg, applyIntensifierPlan, pinnedNoteFor, exNoteFor, setsRepsOf, sessionVolume } from '../lib/history.js'
 import { cleanNum, fmtNum, fmtPlate, fmtVol, fmtWeight, exerciseNameText, fmtDate, fmtDaysAgo, todayISO, exCount, DAYN } from '../lib/format.js'
 import { speedUnitOf, toSpeed, fromSpeed } from '../lib/speed.js'
 import { byDistance, withCardioBy, distUnitOf, distLabel, toDist, fromDist, distanceKmOf, settleSpeed } from '../lib/distance.js'
@@ -29,8 +28,8 @@ import { insertionIndexAfterCurrentUnit, nextUnfinishedUnit, setProgressHighWate
 import Media from '../components/Media.jsx'
 import WorkoutScrollAnchor from '../components/WorkoutScrollAnchor.jsx'
 import WorkoutChips from '../components/WorkoutChips.jsx'
-import { filmSetSheet, SetVideoBadge, ActiveSetVideo } from '../components/SetVideo.jsx'
-import { setVideoOf, filmTarget } from '../lib/set-videos.js'
+import { SetVideoBadge, ActiveSetVideo } from '../components/SetVideo.jsx'
+import { setVideoOf } from '../lib/set-videos.js'
 import { fmtClip } from '../lib/media-refs.js'
 import { supersetMeta } from '../lib/superset-meta.js'
 import { circuitOf } from '../lib/circuit.js'
@@ -42,9 +41,8 @@ import { workoutSettingsSheet } from '../components/WorkoutSettingsSheet.jsx'
 import { SessionMapButton } from '../components/SessionMuscles.jsx'
 import { durationSheet } from '../components/DurationWheel.jsx'
 import { REST_MAX, fmtRest, restWheelValue } from '../lib/duration.js'
-import { youtubeSearchUrl } from '../lib/youtube.js'
-import { openExternal } from '../components/CustomMedia.jsx'
-import { startFlow, exercisePicker, exConfigSheet, exerciseDetailSheet, finishWorkout, exitWorkoutEdit, workoutCompleteSheet, confirmSheet, exerciseNoteSheet, sessionNoteSheet, renameWorkoutSheet, swapActiveWorkoutExercise, barWeightSheet, menuSheet, effortPickerSheet, exerciseHistorySheet, addRoutineToSessionSheet, finishWorkoutSheet, finishWorkoutNow, swapActiveWorkoutToBackup, setNoteSheet } from '../sheets.jsx'
+import { startFlow, exConfigSheet, exerciseDetailSheet, finishWorkout, exitWorkoutEdit, workoutCompleteSheet, confirmSheet, exerciseNoteSheet, sessionNoteSheet, renameWorkoutSheet, swapActiveWorkoutExercise, menuSheet, effortPickerSheet, exerciseHistorySheet, addRoutineToSessionSheet, finishWorkoutSheet, finishWorkoutNow, swapActiveWorkoutToBackup, setNoteSheet } from '../sheets.jsx'
+import { openEasyExercisePicker } from '../components/EasyExercisePicker.jsx'
 import { afterScrollRestore, scrollRestorePending } from '../components/Modals.jsx'
 import { effortColor } from '../lib/effort.js'
 import Elapsed from '../components/Elapsed.jsx'
@@ -59,12 +57,7 @@ import { rpeAs } from '../lib/programmes.js'
 import { buildPlannedEntry, buildSessionEntry, plannedConfigOf, builtOutOfProgression } from '../lib/session-start.js'
 import { routineChangesFromEntry, updateRoutineFromEntry, routineSlotIndex, ownWarmupsChange, keepOwnWarmups, replaceSlotExercise } from '../lib/routines.js'
 import { ownRowsLine } from '../lib/warmup-ramp.js'
-import { useCoachGate } from '../lib/use-coach-gate.js'
-// Opened in the same tick as the menu closes, like every other sheet from that menu: a sheet that
-// opened a moment later (after a dynamic import) took the menu's history entry with it on close.
-import { workoutCoachSheet } from '../components/WorkoutCoachSheet.jsx'
 import { splitLabel } from '../lib/gym-split.js'
-import { hasConsent } from '../lib/coach.js'
 import { sessionNoProg, setSessionNoProg, setEntryNoProg, joinSessionNoProg } from '../lib/session-noprog.js'
 import { glyphOf } from '../lib/glyphs.js'
 import { markAllSetsDone, sessionHistory } from '../lib/backfill.js'
@@ -72,8 +65,8 @@ import { bindWatchActions, markDiscarded, watchTickRest, applyRestStep, restAtFo
 import { bestSetFor } from '../lib/exercise-history.js'
 import { bindLiveActions } from '../lib/live-activity.js'
 import { bindWidgetActions } from '../lib/widget-logger.js'
-import { isWarmupRow, isFailureSet, toggleFailure, isDropSet, isRestPauseSet, isClusterSet, dropsOf, clustersOf, addDrop, addCluster, removeDropAt, removeClusterAt, setDropAt, setClusterAt, nextDropWeight, nextBurstReps, isSideSet, makeSideSet, setSideField, toggleSide, addSideDrop, removeSideDropAt, setSideDropAt, addSideCluster, removeSideClusterAt, setSideClusterAt, WEIGHT_ORIGIN_MANUAL, markWarmupEdited } from '../lib/workout-model.js'
-import { canMoveActiveWorkoutUnit, moveActiveWorkoutUnit, canMoveActiveWorkoutEntry, moveActiveWorkoutEntry, moveActiveWorkoutUnitTo } from '../lib/active-workout-order.js'
+import { isWarmupRow, isFailureSet, toggleFailure, isDropSet, isRestPauseSet, isClusterSet, dropsOf, clustersOf, addDrop, removeDropAt, removeClusterAt, setDropAt, setClusterAt, nextDropWeight, isSideSet, makeSideSet, setSideField, toggleSide, addSideDrop, removeSideDropAt, setSideDropAt, removeSideClusterAt, setSideClusterAt, WEIGHT_ORIGIN_MANUAL, markWarmupEdited } from '../lib/workout-model.js'
+import { moveActiveWorkoutUnitTo } from '../lib/active-workout-order.js'
 import { useListReorder } from '../lib/use-list-reorder.js'
 import { nextOpenSet, workoutKeyAction } from '../lib/workout-keys.js'
 import { MUSCLE_NAME } from '../lib/muscles.js'
@@ -91,11 +84,11 @@ import { cues } from '../lib/spoken-cues.js'
 import { recordBaseline, entryRecords, recordHint, liveRecordsOn, recordHintsOn, recordSoundOn } from '../lib/set-records.js'
 import { RecordMark, RecordHintLine } from '../components/SetRecord.jsx'
 import { setNoteOf } from '../lib/set-notes.js'
-import { SET_TAGS, setTagOf, setTagName, withSetTag } from '../lib/set-tags.js'
+import { setTagOf, setTagName } from '../lib/set-tags.js'
 import { isOn } from '../lib/modules.js'
 import CardioEffortChip from '../components/CardioEffortChip.jsx'
-import { tempoSheet, tempoGuideSheet, TempoTag } from '../components/Tempo.jsx'
-import { tempoOf, normalizeTempo, guideReps } from '../lib/tempo.js'
+import { tempoGuideSheet, TempoTag } from '../components/Tempo.jsx'
+import { tempoOf, guideReps } from '../lib/tempo.js'
 import { usesBands, setBandsOf, toggleSetBand } from '../lib/bands.js'
 import { BandChips } from '../components/Bands.jsx'
 import { isoDir } from '../lib/bidi.js'
@@ -214,7 +207,7 @@ function LadderNext ({ entry, next }) {
   </div>
 }
 
-function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, onToggleSide, onField, onAddSet, onRemoveSet, onAddWarmup, onKeepWarmups, onAskCoach, onRemoveSetAt, onCopySetAt, onStartTimed, onPairPrev, onPairNext, onSetRowRef, onProgressionSettings, onRest, onNoProg, routineUpdate, onSwap, onSwapBackup, onMoveUp, onMoveDown, canMoveUp, canMoveDown, onRemoveExercise, busy }) {
+function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, onToggleSide, onField, onAddSet, onAddWarmup, onKeepWarmups, onRemoveSetAt, onCopySetAt, onStartTimed, onPairPrev, onPairNext, onSetRowRef, onProgressionSettings, onRest, onNoProg, routineUpdate, onSwap, onSwapBackup, onRemoveExercise, busy }) {
   // The block reads the state as its exercise sees it (lib/ex-unit.js): in the exercise's own
   // weight unit when it has one (#657), so its rows, steppers, plates, owned weights, "last time"
   // and records all speak that unit. Every change goes through inEntryUnit or the parent's
@@ -250,36 +243,6 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
     const on = !isFailureSet(e.sets[i])
     for (let j = start; j < start + count; j++) if (isFailureSet(e.sets[j]) !== on) e.sets[j] = toggleFailure(e.sets[j])
   }, true)
-  // One set's own rest for this session (#609): null takes it away, 0 is "No timer". It sits on
-  // the set's first row, the one the rest flow reads (ownSetRest). The wheel may outlive the
-  // set it was opened for, so a Done after the rows moved or the workout changed does nothing.
-  const setRestAt = (i, sec) => {
-    const at = useStore.getState().S.active
-    const ref = { id: at?.id, entryId: at?.entries?.[entryIdx]?.id, rows: at?.entries?.[entryIdx]?.sets?.length }
-    return () => update(s => {
-      const e = s.active?.entries?.[entryIdx]
-      if (!e || s.active.id !== ref.id || e.id !== ref.entryId || e.sets.length !== ref.rows) return
-      const row = e.sets[setSpanAt(e.sets, i)[0]]
-      if (!row) return
-      if (sec == null) delete row.restSec
-      else row.restSec = Math.max(0, Math.min(REST_MAX, Math.round(sec)))
-    }, true)
-  }
-  // One set's own tempo for this session (#572): null goes back to the exercise's. On the set's
-  // first row, like its rest, with the same guard against a sheet that outlived its rows.
-  const setTempoAt = (i, tempo) => {
-    const at = useStore.getState().S.active
-    const ref = { id: at?.id, entryId: at?.entries?.[entryIdx]?.id, rows: at?.entries?.[entryIdx]?.sets?.length }
-    update(s => {
-      const e = s.active?.entries?.[entryIdx]
-      if (!e || s.active.id !== ref.id || e.id !== ref.entryId || e.sets.length !== ref.rows) return
-      const row = e.sets[setSpanAt(e.sets, i)[0]]
-      if (!row) return
-      const v = normalizeTempo(tempo)
-      if (!v || v === normalizeTempo(e.target?.tempo)) delete row.tempo
-      else row.tempo = v
-    }, true)
-  }
   const addDropRow = i => mutSet(i, row => {
     // A unilateral set drops per side (issue #60): addSideDrop seeds each side from its own weight.
     if (isSideSet(row)) {
@@ -291,19 +254,6 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
     const pct = entry.target?.intensifier?.type === 'dropset' ? entry.target.intensifier.pct : undefined
     // On a weight you can load: the plates you own, else the exercise's step (lib/plates.js).
     return addDrop(row, { w: nextDropWeight(base, pct, dropGrid(S, { ...entry.target, id: entry.id })), r: row.r })
-  })
-  // A rest-pause row's own reps are always the total across every burst (see
-  // applyIntensifierPlan/history.js) — clusters are the breakdown of that total, not extra on
-  // top of it — so adding, removing or editing one keeps `r` in step by the same delta.
-  const addBurstRow = i => mutSet(i, row => {
-    const kind = entry.target?.intensifier?.type
-    const restSec = kind === 'restpause' || kind === 'cluster' ? entry.target.intensifier.restSec : (S.restPauseSec || 15)
-    if (isSideSet(row)) return addSideCluster(row, restSec)   // per side, each keeps its own r in step
-    const clusters = clustersOf(row)
-    const base = clusters.length ? clusters[clusters.length - 1].r : (row.r || 0)
-    // One more mini-set of a cluster set is another chunk of the same size; a burst halves.
-    const added = isClusterSet(row) ? (entry.target?.intensifier?.size || base || 1) : nextBurstReps(base)
-    return { ...addCluster(row, { r: added, restSec }), r: (row.r || 0) + added }
   })
   // Per-side weight/reps/effort edits (issue #60): patch one side of a unilateral row, keeping
   // the row's aggregate (r/w/done/effort) in step via the model helper so every other reader
@@ -572,12 +522,6 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
     })
     return out
   })()
-  // Only a bar is named as one: a plate-loaded machine set to per side with its own weight is
-  // not a "Bar 50 lb".
-  const loadSummary = loadKind === 'none' ? t('Off')
-    : loadKind === 'single' ? t('Single stack')
-      : !usesBar(ex) ? t('Per side')
-        : base > 0 ? t('Bar {0}', fmtNum(base) + ' ' + S.unit) : t('No bar')
   // The line under a set row (or a drop sub-row): shown on the first loaded row and whenever the
   // stack changes from the loaded row before it, so a run of equal weights shows its plates once.
   // What to strip and what to add rides along, except in the compact view.
@@ -602,27 +546,19 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
     </div>
   }
   // Everything about this exercise that is not a set you are logging right now lives behind one
-  // button. What used to be a row of buttons in the header, a chip under the bar, a strip of
-  // three under the sets and four more below the card is a single list you open once a session.
-  // Since v1.4.4 it leads with the handful you reach for at the gym (note, swap, warm-up, rest,
-  // history) and folds the rest under one More row (MenuSheet's `more`): the exercise's
-  // settings, the how-to, the order of the session and the progression toggle. Remove stays
-  // last, on its own.
+  // button: the handful you reach for at the gym (note, swap, warm-up, rest, history) first, the
+  // rarer rest under one More row (MenuSheet's `more`), Remove last on its own. The order of the
+  // session is changed by dragging the exercise, not from this menu.
   // The exercise's own rest, or the default it falls back to (lib/supersetFlow.js restSecFor).
   const ownRest = ownExerciseRest(entry.target)
   const restSub = ownRest === 0 ? t('No timer') : ownRest ? fmtRest(ownRest) : t('Default ({0})', fmtRest(S.restSec))
   const backups = (entry.target?.subs || []).map(id => EXIDX[id]).filter(b => b && b.id !== entry.id)
-  // Form videos are a module (Settings → Modules): off, nothing offers to film; filmed ones stay.
+  // Form videos are a module (Settings → Modules): filmed ones stay and can be watched; nothing
+  // here offers to film a new one.
   const videosOn = isOn(S, 'videos')
   // Settings → Modules → Effort off: no cardio chip either (the set menu keeps its row).
   const effortOn = isOn(S, 'effort')
-  const filmAt = videosOn ? filmTarget(entry) : -1
   const setTitle = (s, i) => isWarmupRow(s) ? t('Warm-up') : sideTagOf(s) ? t('Set {0} ({1})', setNumOf(s, i), sideTagOf(s)) : t('Set {0}', setNumOf(s, i))
-  // A timed per-side hold is one set over two rows; its video sits on the first of them.
-  const filmSet = i => {
-    const at = setSpanAt(entry.sets, i)[0]
-    filmSetSheet({ entry: entryIdx, set: at }, t('Film {0}', setTitle(entry.sets[at], at)))
-  }
   const openMore = () => menuSheet({
     title: exerciseNameFor(ex),
     titleClass: exerciseNameClass(ex),
@@ -637,27 +573,18 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
         onKeepWarmups && { icon: 'sunrise', label: t('Keep these warm-ups'), sub: t('Saved in the routine, scaled to your work weight'), onClick: onKeepWarmups },
         onRest && { icon: 'timer', label: t('Rest timer'), sub: restSub, onClick: onRest },
         { icon: 'history', label: t('History'), sub: last ? t('Last time') + ' ' + fmtDate(last.d) : undefined, onClick: () => exerciseHistorySheet(entry.id) },
-        // The Coach on this exercise, for the rest of this workout (components/WorkoutCoachSheet.jsx).
-        onAskCoach && { icon: 'sparkles', label: t('Ask the Coach'), sub: t('It hurts, it’s taken, no time, feeling great'), onClick: onAskCoach },
       ] },
       { more: [
         { title: t('Exercise'), items: [
           onProgressionSettings && { icon: 'slider', label: t('Exercise settings'), sub: guidance ? t(guidance.policyLabel) : t('Sets, reps, rest, progression'), onClick: onProgressionSettings },
-          plateLoading && { icon: 'plate', label: t('Plate loading'), sub: loadSummary, onClick: () => barWeightSheet(entry.id, cfg) },
           { icon: 'info', label: t('How to do it'), onClick: () => exerciseDetailSheet(ex) },
-          youtubeSearchUrl(ex) && { icon: 'play', label: t('Watch on YouTube'), sub: t('Opens a search for good form'), onClick: () => openExternal(youtubeSearchUrl(ex)) },
           routineUpdate && { icon: 'clipboard', label: t('Update routine'), sub: routineUpdate.sub, onClick: routineUpdate.run },
         ] },
-        { title: t('Order and supersets'), items: [
+        { items: [
           onPairPrev && { icon: 'link', label: t('Make superset with previous'), onClick: onPairPrev },
           onPairNext && { icon: 'link', label: t('Make superset with next'), onClick: onPairNext },
-          onMoveUp && { icon: 'chevronUp', label: t('Move up'), onClick: onMoveUp, disabled: busy || !canMoveUp },
-          onMoveDown && { icon: 'chevronDown', label: t('Move down'), onClick: onMoveDown, disabled: busy || !canMoveDown },
         ] },
         { title: t('This session'), items: [
-          // Your own form video of the set about to be done (lib/set-videos.js filmTarget). Under
-          // More here: the set's own menu has it on show, one tap from the set number.
-          filmAt >= 0 && { icon: 'camera', label: t('Film a set'), sub: setTitle(entry.sets[filmAt], filmAt), onClick: () => filmSet(filmAt) },
           onNoProg && { icon: 'chartLineSlash', label: t('Don’t count for progression'), sub: t('This exercise, this session only'), on: entry.noProg === true, onClick: () => onNoProg(entry.noProg !== true) },
         ] },
       ] },
@@ -666,8 +593,7 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
       ] },
     ],
   })
-  // The set number is the set's own menu: drop / burst / remove — three things that used to
-  // sit as chips and an X on every single row.
+  // The set number is the set's own menu: what used to sit as chips and an X on every row.
   // A timed per-side exercise plans in L/R pairs (buildWorkSets, addSet below), so the two
   // halves of a pair read as one set number — "Set 1 — Left" then "Set 1 — Right" — rather than
   // counting every row and making the second half look like an extra set.
@@ -697,55 +623,19 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
     const tag = side ? (side === 'L' ? t('Left') : t('Right')) : sideTagOf(s)
     return inEx(tag ? t('Set {0} ({1}) done', setNumOf(s, i), tag) : t('Set {0} done', setNumOf(s, i)))
   }
-  // What a set rests without a rest of its own, as the flow works it out (restSecFor,
-  // warmupRestSecFor), so the set menu can name it.
-  const setRestDefault = i => {
-    const all = S.active?.entries || []
-    const unit = supersetUnits(all).find(u => u.includes(entryIdx)) || [entryIdx]
-    const work = restSecFor(all, unit, S.restSec, { idx: entryIdx, sec: pyramidRestFor(entry.target, entry.sets, i) })
-    return warmupRestSecFor(entry, i, work, S.warmupRestSec)
-  }
-  const openSetRest = i => {
-    const start = setSpanAt(entry.sets, i)[0]
-    const own = ownSetRest(entry.sets[start])
-    const dflt = t('Default ({0})', fmtRest(setRestDefault(start)))
-    menuSheet({
-      title: t('Rest after this set'),
-      items: [
-        { icon: 'timer', label: dflt, on: own == null, onClick: setRestAt(start, null) },
-        { icon: 'pause', label: t('No timer'), on: own === 0, onClick: setRestAt(start, 0) },
-        { icon: 'clock', label: t('Pick a time'), on: own > 0, onClick: () => {
-          const save = sec => setRestAt(start, sec > 0 ? sec : 0)()
-          durationSheet({ title: t('Rest after this set'), value: own > 0 ? own : setRestDefault(start), max: REST_MAX, off: t('No timer'), onDone: save })
-        } },
-      ],
-    })
-  }
-  // The colour tags to pick from: each with its shape and name, the one on the set ticked.
-  const tagSheet = (i, title) => {
-    const cur = setTagOf(entry.sets[i])?.id || null
-    menuSheet({
-      title: t('Colour tag'), subtitle: title,
-      sections: [{ items: [
-        ...SET_TAGS.map(tag => ({ lead: <span className="settag big" style={{ '--tag': tag.color }}>{tag.shape}</span>, label: setTagName(tag.id), on: cur === tag.id, onClick: () => mutSet(i, row => withSetTag(row, tag.id)) })),
-        cur && { icon: 'xmark', label: t('No tag'), onClick: () => mutSet(i, row => withSetTag(row, null)) },
-      ].filter(Boolean) }],
-    })
-  }
+  // The set number is the set's own menu: what you do to a set mid-workout (failure, a copy, your
+  // own video) first, the rarer rest under More (its phase, a drop set, a note), Remove last.
+  // Nothing here gives one set a rest, a tempo, a colour or a video of its own: a set is weight,
+  // reps and a tick. Rows that already carry those (older workouts) still show and play them.
   const openSetMenu = (s, i) => {
     const warm = isWarmupRow(s)
     const sideTag = sideTagOf(s)
-    const ownRestHere = ownSetRest(entry.sets[setSpanAt(entry.sets, i)[0]])
     const spanStart = setSpanAt(entry.sets, i)[0]
     const video = setVideoOf(entry.sets[spanStart])
     const noteHere = setNoteOf(entry.sets[spanStart])
-    const tagHere = setTagOf(entry.sets[spanStart])
-    const tagItem = { icon: 'palette', label: t('Colour tag'), sub: tagHere ? `${tagHere.shape} ${setTagName(tagHere.id)}` : t('Your own code for this set'), onClick: () => tagSheet(spanStart, warm ? t('Warm-up') : t('Set {0}', setNumOf(s, i))) }
     menuSheet({
       title: warm ? t('Warm-up') : sideTag ? t('Set {0} ({1})', setNumOf(s, i), sideTag) : t('Set {0}', setNumOf(s, i)),
       subtitle: setLabel(entry.id, s, entry.target, speedUnit),
-      // What you do to a set mid-workout comes first (failure, a drop or a burst on top, a copy);
-      // the phase and the set's own rest are rarer and fold under More (v1.4.4). Remove stays last.
       sections: [
         { items: [
           // Taken to failure: a toggle with its check, like the menu's other on/off rows. It counts
@@ -756,21 +646,9 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
           // whatever the profile logs, since reps in reserve mean nothing on a treadmill. Stored as
           // `rpe` on the set, which the fatigue model already reads (recovery.js via rirOf).
           !warm && cardio && { icon: 'gauge', label: t('How hard it felt'), sub: s.rpe != null ? t(EFFORT.rpe.hd) + ' ' + fmtNum(s.rpe) : t('Not rated yet'), onClick: () => effortPickerSheet('rpe', s.rpe ?? null, nv => onField(i, 'rpe', nv), { cardio: true }) },
-          !warm && mode === 'reps' && !isRestPauseSet(s) && { icon: 'arrowDown', label: t('Drop set'), sub: t('+ Drop'), onClick: () => addDropRow(i) },
-          !warm && mode === 'reps' && !isDropSet(s) && (isClusterSet(s)
-            ? { icon: 'bolt', label: t('One more mini-set'), sub: t('+ Mini-set'), onClick: () => addBurstRow(i) }
-            : { icon: 'bolt', label: t('Rest-pause burst'), sub: t('+ Burst'), onClick: () => addBurstRow(i) }),
           onCopySetAt && { icon: 'copy', label: t('Copy this set'), onClick: () => onCopySetAt(i) },
-          // Your own form video (v1.4.4). Up here rather than under More: it is filmed while the
-          // set happens, one tap from the number; once there is one, the same row plays it.
-          !videosOn ? null : video
-            ? { icon: 'play', label: t('Watch your video'), sub: video.dur != null ? fmtClip(video.dur) : undefined, onClick: () => setVideoAt(spanStart) }
-            : { icon: 'camera', label: t('Film this set'), sub: t('Check your form later'), onClick: () => filmSet(i) },
-          // A word about this one set (lib/set-notes.js), kept with the workout.
-          { icon: 'note', label: noteHere ? t('Edit note') : t('Note'), sub: noteHere || t('A word about this set'), onClick: () => setNoteSheet(entryIdx, spanStart, warm ? t('Warm-up') : t('Set {0}', setNumOf(s, i))) },
-          // A colour of your own for this set (lib/set-tags.js): up here once the set has one, under
-          // More until then, so the menu stays as it was for everyone who never uses it.
-          tagHere && tagItem,
+          // A video filmed earlier still plays from here; nothing in this menu films a new one.
+          videosOn && video && { icon: 'play', label: t('Watch your video'), sub: video.dur != null ? fmtClip(video.dur) : undefined, onClick: () => setVideoAt(spanStart) },
         ] },
         { more: [{ items: [
           // A warm-up logged as a work set (or the other way round) changes phase here. Reps sets
@@ -778,15 +656,9 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
           // its two sides either way (#575), so it goes back and forth like any other.
           !warm && mode === 'reps' && canBeWarmup(s) && entry.sets.some((x, j) => j !== i && !isWarmupRow(x)) && { icon: 'sunrise', label: t('Make it a warm-up set'), onClick: () => setPhaseAt(i, true) },
           warm && mode === 'reps' && { icon: 'dumbbell', label: t('Count it as a working set'), onClick: () => setPhaseAt(i, false) },
-          // Just this set's tempo, this session (#572): a slow first set, a paused one at the end.
-          !warm && mode === 'reps' && { icon: 'stopwatch', label: t('Tempo'), sub: tempoOf(entry.target, entry.sets[spanStart]) || t('None'), onClick: () => tempoSheet({
-            title: t('Tempo for this set'), value: tempoOf(entry.target, entry.sets[spanStart]),
-            clearLabel: normalizeTempo(entry.target?.tempo) ? t('Like the exercise ({0})', normalizeTempo(entry.target.tempo)) : t('No tempo'),
-            onDone: v => setTempoAt(spanStart, v),
-          }) },
-          // Just this set's rest, this session (#609): a long one before the top set, none after a light one.
-          !editing && { icon: 'timer', label: t('Rest after this set'), sub: ownRestHere == null ? t('Default ({0})', fmtRest(setRestDefault(i))) : ownRestHere === 0 ? t('No timer') : fmtRest(ownRestHere), onClick: () => openSetRest(i) },
-          !tagHere && tagItem,
+          !warm && mode === 'reps' && !isRestPauseSet(s) && { icon: 'arrowDown', label: t('Drop set'), sub: t('+ Drop'), onClick: () => addDropRow(i) },
+          // A word about this one set (lib/set-notes.js), kept with the workout.
+          { icon: 'note', label: noteHere ? t('Edit note') : t('Note'), sub: noteHere || t('A word about this set'), onClick: () => setNoteSheet(entryIdx, spanStart, warm ? t('Warm-up') : t('Set {0}', setNumOf(s, i))) },
         ] }] },
         { items: [
           { icon: 'trash', label: t('Remove this set'), danger: true, disabled: !editing && entry.sets.length <= setSpanAt(entry.sets, i)[1], onClick: () => onRemoveSetAt(i) },
@@ -1108,7 +980,7 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
           {/* The set's own form video: a badge, and the player right under the row on a tap. */}
           {!pairTail && setVideoOf(s) && <>
             {videosOn && <SetVideoBadge m={setVideoOf(s)} open={videoAt === i} onToggle={() => setVideoAt(videoAt === i ? null : i)} />}
-            {videosOn && videoAt === i && <ActiveSetVideo m={setVideoOf(s)} at={{ entry: entryIdx, set: i }} label={setTitle(s, i)} refilmTitle={t('Film {0}', setTitle(s, i))} />}
+            {videosOn && videoAt === i && <ActiveSetVideo m={setVideoOf(s)} at={{ entry: entryIdx, set: i }} label={setTitle(s, i)} />}
           </>}
           {/* Drop-sets and rest-pause bursts extend this same row — no long rest, no new set.
               A planned exercise arrives with these already filled in (applyIntensifierPlan);
@@ -1130,19 +1002,13 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
                 <button className="iconbtn" aria-label={subSay(s, i, isClusterSet(s) ? t('Mini-set {0}', ci + 1) : t('Burst {0}', ci + 1), t('Remove'))} onClick={() => removeCluster(i, ci)}><Icon name="xmark" /></button>
               </div>
             ))}
-            {wc.setShortcuts && <div className="setextra">
-              {!isRestPauseSet(s) && <button className="chip add" aria-label={inSet(s, i, t('+ Drop'))} onClick={() => addDropRow(i)}><Icon name="arrowDown" />{t('+ Drop')}</button>}
-              {!isDropSet(s) && <button className="chip add" aria-label={inSet(s, i, isClusterSet(s) ? t('+ Mini-set') : t('+ Burst'))} onClick={() => addBurstRow(i)}><Icon name="bolt" />{isClusterSet(s) ? t('+ Mini-set') : t('+ Burst')}</button>}
-            </div>}
           </>}
         </div>
       })}
       <div style={{ height: 8 }} />
-      {wc.setShortcuts ? <div className="row" style={{ flexWrap: 'wrap' }}>
-        <Button className="wk-add" size="sm" icon="sunrise" aria-label={several ? inEx(t('Add warm-up set')) : undefined} onClick={onAddWarmup}>{t('Add warm-up set')}</Button>
-        <Button className="wk-add" size="sm" icon="minus" aria-label={several ? inEx(t('Remove set')) : undefined} disabled={entry.sets.length <= setSpanAt(entry.sets, entry.sets.length - 1)[1]} onClick={onRemoveSet}>{t('Remove set')}</Button>
-        <Button className="wk-add" size="sm" icon="plus" aria-label={several ? inEx(t('Add set')) : undefined} onClick={onAddSet}>{t('Add set')}</Button>
-      </div> : <Button className="wk-add" size="sm" icon="plus" aria-label={several ? inEx(t('Add set')) : undefined} onClick={onAddSet}>{t('Add set')}</Button>}
+      {/* One button under the rows. A warm-up set is added from the exercise's ⋯ menu and a set
+          removed from its own number's menu, so neither needs a second button here. */}
+      <Button className="wk-add" size="sm" icon="plus" aria-label={several ? inEx(t('Add set')) : undefined} onClick={onAddSet}>{t('Add set')}</Button>
     </div>
   </>
 }
@@ -1300,8 +1166,6 @@ function ActiveWorkout() {
   const S = useStore(s => s.S)
   const tourSandbox = useStore(s => s.tourSandbox)
   const update = useStore(s => s.update)
-  // Whether "Ask the Coach" is on the exercise menu (lib/use-coach-gate.js).
-  const coachGate = useCoachGate()
   // Only what this screen shows of the two timers: the whole UI store here re-rendered every card
   // of the workout once a second while a rest or a hold counted down (`left` changes each tick).
   const liveRest = useUI(s => s.startRest)
@@ -1337,16 +1201,14 @@ function ActiveWorkout() {
   const unit = A.entries.length ? unitOf(units, cur) : []
   const unitIdx = units.findIndex(u => u === unit)
   const isSuperset = unit.length > 1
-  // Cards show one unit at a time with Prev/Next + swipe; list and compact stack every unit so
-  // the whole session is visible and scrollable (Settings → During a workout → Workout view,
-  // seeded onto s.active and overridable for this session from the header ⋮). compact is list
-  // with the per-exercise media, tag chips, note lines, "last time" and progression line
-  // stripped — just names, the one-line plan and set rows. Every set handler below is already entry-index
-  // parameterised, so these only change what is rendered — completion, rest, top-weight and
-  // auto-advance share one path. Unknown/absent values read as cards, keeping every
-  // pre-existing profile (and a session started before this field) as it was.
-  const requestedView = A.workoutView || S.workoutView
-  const workoutView = ['list', 'compact', 'focus'].includes(requestedView) ? requestedView : 'cards'
+  // One layout: the whole session on one page, every unit visible and scrollable. There is no
+  // layout to pick any more (no menu, no setting, no first-run question); new sessions are
+  // always the list. A session that was already running in another layout when this shipped
+  // keeps its own (s.active.workoutView) so nothing jumps under the person mid-workout — every
+  // set handler below is entry-index parameterised, so those layouts only change what is
+  // rendered; completion, rest, top-weight and auto-advance share one path.
+  const requestedView = A.workoutView || 'list'
+  const workoutView = ['cards', 'list', 'compact', 'focus'].includes(requestedView) ? requestedView : 'list'
   const listMode = workoutView === 'list' || workoutView === 'compact'
   const focusMode = workoutView === 'focus'
   const dense = workoutView === 'compact'
@@ -1362,8 +1224,7 @@ function ActiveWorkout() {
   // Collapse finished exercises in the list (#241). The current unit stays open, superset
   // members included, until you move on (ticking its last set does that, see toggle); an empty
   // exercise or a half-done warm-up or side stays open too.
-  // The session's own choice (the Layout menu) wins over the saved one (Settings → Workout), the
-  // way the layout itself does, so someone who always wants it switches it on once.
+  // One switch in Settings (折叠已完成的动作) decides it for every session.
   const collapseOn = listMode && !!(A.collapseCompleted ?? S.collapseCompleted)
   // Cards and Focus: Prev, Next and the swipe jump over finished exercises (#523).
   const skipDone = !listMode && S.skipCompleted === true
@@ -1512,15 +1373,15 @@ function ActiveWorkout() {
   // The marker's index when the effect below last ran. The effect also runs on mount, when two
   // exercises are paired, on List → Cards and when a unit is moved up or down. Each of those used
   // to ask for the same scroll, and a sheet closing in the same tap (the weigh-in sheet a session
-  // starts through, the exercise ⋯ menu, the Layout menu) undid it on the spot. Once the scroll
+  // starts through, the exercise ⋯ menu) undid it on the spot. Once the scroll
   // waits for that restore they would land, and a session started through the weigh-in sheet
   // would open with its header off screen. So a run the marker did not cause scrolls only a row
   // that is off screen, and never while a sheet is still putting the page back. Coming back to
   // the session with the row below the fold still brings it back, as it always did.
   const lastCur = useRef(null)
   useEffect(() => {
-    // Judged by index alone. A unit moved up or down carries the marker's index with it, and
-    // moveUnitAt records the new index here itself before this runs, so that reads as no move;
+    // Judged by index alone. A unit dragged to a new place carries the marker's index with it, and
+    // the move records the new index here itself before this runs, so that reads as no move;
     // a superset of two rows of the same exercise still reads the tick from one to the other as
     // a move.
     const was = lastCur.current
@@ -1580,7 +1441,7 @@ function ActiveWorkout() {
   //
   // The scroll waits for the next frame rather than running in the effect itself. App.jsx
   // restores the route's remembered position in a frame it asked for during the same commit
-  // (a back navigation), and a sheet closing (⋯ → Layout → List) puts the page back
+  // (a back navigation), and a sheet closing (the exercise ⋯ menu) puts the page back
   // where it was before the sheet opened, in an effect cleanup that runs before this one —
   // both would win over a scroll made right here. A frame asked for now runs after theirs.
   const listRef = useRef(null)
@@ -1685,7 +1546,6 @@ function ActiveWorkout() {
         : row)
     }
   })
-  const removeSet = idx => mutEntry(idx, e => { e.sets = removeLastSet(e.sets) })
   const addWarmup = idx => mutEntry(idx, e => {
     const m = modeOf({ ...(e.target || {}), id: e.id })
     const V = exView(S, e.id)
@@ -1709,20 +1569,6 @@ function ActiveWorkout() {
   })
   const onPairPrev = !isSuperset && cur > 0 ? () => pairAt(cur - 1, cur) : null
   const onPairNext = !isSuperset && cur < A.entries.length - 1 ? () => pairAt(cur, cur + 1) : null
-  // `member`: the exercise ⋯ menu's move, which reorders a superset member inside its superset
-  // (lib/active-workout-order.js moveActiveWorkoutEntry). The buttons below the exercise move the
-  // whole unit. Both return the same index permutation, so everything below remaps the same way.
-  const moveUnitAt = (at, direction, member = false) => {
-    const ui = useUI.getState()
-    const active = useStore.getState().S.active
-    const canMove = member ? canMoveActiveWorkoutEntry : canMoveActiveWorkoutUnit
-    if (ui.work || !canMove(active, at, direction)) return
-    // Invalidate an old timed callback before indexes shift. A running rest is not cancelled:
-    // it belongs to an exercise (timer.forIdx), and that exercise only changes position.
-    ui.stopWork()
-    focusPointerEpoch.current++
-    update(s => { remapMoved(s, (member ? moveActiveWorkoutEntry : moveActiveWorkoutUnit)(s.active, at, direction)) }, true)
-  }
   // What every move does after the entries changed places: per-index state follows its entry.
   const remapMoved = (s, moved) => {
     if (!moved) return
@@ -1735,10 +1581,10 @@ function ActiveWorkout() {
       if (forIdx >= 0) useUI.setState({ timer: { ...rest, forIdx } })
     }
   }
-  // The list layout's hold-to-move (lib/use-list-reorder.js, the same gesture as Plan, the
-  // rotation and Customize): hold an exercise's header line, or press its grip, and drag the
-  // whole exercise or superset to its new place (Discord 2026-11-21). `to` is the unit's index
-  // after the move. Not while a timed set runs: it writes by index.
+  // The one way to change the order of the session: hold an exercise's header line, or press its
+  // grip, and drag the whole exercise or superset to its new place (lib/use-list-reorder.js, the
+  // same gesture as Plan, the rotation and Customize). `to` is the unit's index after the move.
+  // Not while a timed set runs: it writes by index.
   const moveUnitTo = (fromUnit, toUnit) => {
     const ui = useUI.getState()
     const at = units[fromUnit]?.[0]
@@ -1748,8 +1594,6 @@ function ActiveWorkout() {
     update(s => { remapMoved(s, moveActiveWorkoutUnitTo(s.active, at, toUnit)) }, true)
   }
   const unitReorder = useListReorder(units.length, moveUnitTo)
-
-  const moveCurrentUnit = direction => moveUnitAt(cur, direction)
 
   // "Don't count for progression" from an exercise's ⋯ menu (Discord, asierlama: an injury day).
   // It stamps the entry's `noProg`, the flag a deload routine freezes onto its entries: the saved
@@ -1831,14 +1675,11 @@ function ActiveWorkout() {
   }
 
   // One prop object per entry so the card and list layouts share the exact same wiring. The
-  // exercise-level actions (swap, move, remove) address the entry itself, so the "more" menu of
+  // exercise-level actions (swap, remove) address the entry itself, so the "more" menu of
   // a superset member acts on that member, not on whatever the marker happens to point at.
   const swapExercise = idx => {
     if (focusMode) focusPointerEpoch.current++
-    // The Coach, for a machine that's taken (#1003): the same door as the ⋯ menu's Ask the Coach.
-    const coachOk = coachGate.ok && hasConsent(S) && !editing && (A.entries[idx]?.sets || []).some(x => !isWarmupRow(x) && !x.done)
-    if (coachOk) swapActiveWorkoutExercise(idx, { askCoach: () => workoutCoachSheet(idx, 'busy') })
-    else swapActiveWorkoutExercise(idx)
+    swapActiveWorkoutExercise(idx)
   }
   const blockProps = idx => ({
     editing,
@@ -1847,10 +1688,6 @@ function ActiveWorkout() {
       if (focusMode) focusPointerEpoch.current++
       swapActiveWorkoutToBackup(idx, id)
     },
-    onMoveUp: () => moveUnitAt(idx, -1, true),
-    onMoveDown: () => moveUnitAt(idx, 1, true),
-    canMoveUp: canMoveActiveWorkoutEntry(A, idx, -1),
-    canMoveDown: canMoveActiveWorkoutEntry(A, idx, 1),
     onRemoveExercise: () => confirmRemoveExercise(idx),
     busy: working,
     onToggle: (i, onFocusProgress) => checkedToggle(idx, i, undefined, { onFocusProgress }),
@@ -1858,12 +1695,8 @@ function ActiveWorkout() {
     onField: (i, f, v) => setField(idx, i, f, v),
     onMutateSet: (i, fn) => mutEntry(idx, entry => { entry.sets[i] = fn(entry.sets[i]) }),
     onAddSet: () => addSet(idx),
-    onRemoveSet: () => removeSet(idx),
     onAddWarmup: () => addWarmup(idx),
     onKeepWarmups: keepWarmupsFor(idx),
-    // Only with the Coach set up and agreed to, live (not a past workout), and something left to do.
-    onAskCoach: coachGate.ok && hasConsent(S) && !editing && (A.entries[idx]?.sets || []).some(x => !isWarmupRow(x) && !x.done)
-      ? () => workoutCoachSheet(idx) : null,
     onRemoveSetAt: i => removeSetAt(idx, i),
     onCopySetAt: i => copyActiveSet(idx, i),
     onStartTimed: (i, onFocusProgress) => startTimed(idx, i, onFocusProgress),
@@ -1904,31 +1737,10 @@ function ActiveWorkout() {
     if (!s.active) return
     s.active.cur = firstIdx
   })
-  // The header ⋮ re-lays-out the running session without touching the saved default
-  // (Settings → During a workout → Workout view). It writes s.active.workoutView, which the
-  // render above prefers over S.workoutView.
-  const setWorkoutView = v => update(s => { if (s.active) s.active.workoutView = v })
-  const LAYOUT_LABEL = {
-    cards: t('Cards'),
-    list: t('List'),
-    compact: t('Compact'),
-    focus: t('Focus'),
-  }
-  const openLayoutMenu = () => menuSheet({
-    title: t('Layout'),
-    items: [
-      { icon: 'layout', label: t('Cards'), on: workoutView === 'cards', onClick: () => setWorkoutView('cards') },
-      { icon: 'list', label: t('List'), on: workoutView === 'list', onClick: () => setWorkoutView('list') },
-      { icon: 'compact', label: t('Compact'), on: workoutView === 'compact', onClick: () => setWorkoutView('compact') },
-      { icon: 'target', label: t('Focus'), on: workoutView === 'focus', onClick: () => setWorkoutView('focus') },
-      listMode && { icon: 'minimize', label: t('Collapse completed exercises'),
-        sub: t('Keep the current exercise open'), on: collapseOn,
-        onClick: () => update(s => { if (s.active) s.active.collapseCompleted = !collapseOn }) },
-    ],
-  })
   // Logging a past workout (#284): the sets were done days ago, so one tap ticks them all and
   // offers the finish, the same sheet the last set of a live session opens. What went
-  // differently is still edited on the rows before finishing.
+  // differently is still edited on the rows before finishing. Only when logging into the past:
+  // a live session is ticked set by set, so a stray tap can never tick a whole workout.
   const markAllDone = () => {
     update(s => { if (s.active) s.active.entries = markAllSetsDone(s.active.entries) }, true)
     const fresh = useStore.getState().S.active
@@ -1937,46 +1749,32 @@ function ActiveWorkout() {
     if (fresh) progressHighWater.current = fresh.entries.map(e => e.sets.filter(s => s.done).length)
     workoutCompleteSheet()
   }
-  // The same tick in a live session, for whoever logs after training (Discord "Tick a whole
-  // day's training in one go"). It asks first, since one stray tap would otherwise tick a whole
-  // workout, and the toast can put the sets back the way they were. No rest timer starts: the
-  // sets are ticked in the state, not one by one through the row's tick.
-  const setsLeft = A.entries.reduce((n, e) => n + (e.sets || []).filter(s => !s.done).length, 0)
-  const askMarkAllDone = () => confirmSheet({
-    title: t('Tick every set?'),
-    message: t('The {0} sets still open get ticked as planned. No rest timers start.', setsLeft),
-    confirmText: t('Tick them all'),
-    onConfirm: () => {
-      const before = useStore.getState().S.active
-      const id = before?.id
-      const entries = before?.entries
-      markAllDone()
-      useUI.getState().toast(t('Every set ticked'), { action: t('Undo'), onAction: () => {
-        update(s => { if (s.active && s.active.id === id) s.active.entries = entries })
-        progressHighWater.current = entries.map(e => e.sets.filter(x => x.done).length)
-      } })
-    },
-  })
   // Adds an exercise after the current unit: the button under the session and the ⋯ menu's Add.
-  const addExercise = () => exercisePicker((ex, quick) => {
-    // A freehand add inherits the current unit's routine (its `rid`) so it lands in that
-    // routine's block in a combined session and gets a real prescription; a routine-less
-    // freestyle session has no `rid` to inherit. It inherits the block's `noProg` too: an
-    // exercise added to a rehab or deload routine's block is kept out of progression like the
-    // rest of it, the way a swap or an edit there is — it takes the routine's own numbers and
-    // never becomes the baseline the regular sessions progress from. An exercise kept out by
-    // hand (its ⋯ menu) is that exercise's own choice for today and is not passed on; a session
-    // kept out as a whole (the header ⋮) takes the new one with it (joinSessionNoProg).
-    const curEntry = A.entries[A.cur]
-    const curRid = curEntry?.rid
-    const routine = curRid ? S.routines.find(r => r.id === curRid) : null
-    const freestyle = !routine
-    const noProg = !freestyle && builtOutOfProgression(curEntry, routine)
-    // Freestyle has no routine prescription to apply: show the last target in the config
-    // sheet and carry its completed rows forward. A planned session uses its configured
-    // target when progression is off, while progression-enabled sessions keep their path.
-    const seed = freestyle ? freestyleConfig(sessionHistory(S), { id: ex.id, ...pickedExerciseConfig(ex.id, undefined, S) }) : null
-    const commit = cfg => {
+  // The same picker as today's training, and one tap adds the exercise with the numbers it should
+  // have — nothing to configure in between.
+  const addExercise = () => openEasyExercisePicker({
+    title: t('Add exercise'),
+    planIds: A.entries.map(e => e?.id).filter(Boolean),
+    onPick: ex => {
+      // A freehand add inherits the current unit's routine (its `rid`) so it lands in that
+      // routine's block in a combined session and gets a real prescription; a routine-less
+      // freestyle session has no `rid` to inherit. It inherits the block's `noProg` too: an
+      // exercise added to a rehab or deload routine's block is kept out of progression like the
+      // rest of it, the way a swap or an edit there is — it takes the routine's own numbers and
+      // never becomes the baseline the regular sessions progress from. An exercise kept out by
+      // hand (its ⋯ menu) is that exercise's own choice for today and is not passed on; a session
+      // kept out as a whole (the header ⋮) takes the new one with it (joinSessionNoProg).
+      const curEntry = A.entries[A.cur]
+      const curRid = curEntry?.rid
+      const routine = curRid ? S.routines.find(r => r.id === curRid) : null
+      const freestyle = !routine
+      const noProg = !freestyle && builtOutOfProgression(curEntry, routine)
+      // Freestyle has no routine prescription to apply: it carries the last session's rows
+      // forward. A planned session uses its configured target when progression is off, while
+      // progression-enabled sessions keep their path.
+      const cfg = freestyle
+        ? freestyleConfig(sessionHistory(S), { id: ex.id, ...pickedExerciseConfig(ex.id, undefined, S) }) || pickedExerciseConfig(ex.id, undefined, S)
+        : pickedExerciseConfig(ex.id, undefined, S)
       if (focusMode) focusPointerEpoch.current++
       update(s => {
         // A planned session builds the exercise the way its routine would (prescription, reps
@@ -1988,15 +1786,8 @@ function ActiveWorkout() {
         s.active.cur = insertAt
         useUI.getState().shiftRestOwner(insertAt, 1)
       })
-    }
-    // The "+" on a picker row reads as "add this now" — routed through the same detail
-    // sheet before, so it added nothing until you'd scrolled past it and found the real
-    // button. Quick-add commits with the same default (or, freestyle, last-session) config
-    // the sheet would have opened with; tapping the row still opens that sheet for anyone
-    // who wants to set sets/reps first.
-    if (quick) { commit(seed || pickedExerciseConfig(ex.id, undefined, S)); useUI.getState().toast(t('“{0}” added to {1}', exerciseNameText(ex), routine ? routine.name : t('Freestyle'))) }
-    // The confirm names what it changes: this workout, never the routine behind it.
-    else exConfigSheet(ex, null, commit, null, routine, seed, null, t('Add to this workout'), { freestyle: freestyle ? 'add' : false })
+      useUI.getState().toast(t('“{0}” added to {1}', exerciseNameText(ex), routine ? routine.name : t('Freestyle')))
+    },
   })
   // Ending the session without saving it, from the Finish sheet only. It used to end the header ⋯
   // as a red trash too, right where the exercise ⋯ keeps Remove exercise, and after a hard session
@@ -2034,11 +1825,9 @@ function ActiveWorkout() {
   })
   // The header ⋯, in groups: the settings you change at the gym first (their own sheet, the same
   // values as Settings), then what you do to this workout most: add an exercise, write the
-  // session note, switch the layout. Adding a whole routine, renaming and keeping the session out
+  // session note. Adding a whole routine, renaming and keeping the session out
   // of progression are once-in-a-while and fold under More (v1.4.4). Nothing in it throws the
   // session away: that is the Finish sheet's (#751).
-  // Layout here stays this session's own (s.active.workoutView); the settings sheet's Layout is
-  // the saved one.
   // Pause (#976, lib/workout-pause.js): the workout clock stops, and so do the rest, a hold and its
   // count-in with their alerts. Resume picks them all up where they stood.
   const togglePause = () => {
@@ -2064,12 +1853,10 @@ function ActiveWorkout() {
         A.backfill && A.entries.length > 0 && { icon: 'checkCircle', label: t('Mark all sets done'), onClick: markAllDone },
         { icon: 'plusCircle', label: t('Add exercise'), onClick: addExercise },
         { icon: 'note', label: A.note ? t('Edit session note') : t('Add session note'), onClick: sessionNoteSheet },
-        { icon: 'layout', label: t('Layout'), sub: LAYOUT_LABEL[workoutView] || LAYOUT_LABEL.cards, onClick: openLayoutMenu },
       ] },
       { more: [{ items: [
         !editing && { icon: 'clipboard', label: t('Add routine'), sub: t('Bring another routine into this session'), onClick: addRoutineToSessionSheet },
         { icon: 'pencil', label: t('Rename workout'), onClick: renameWorkoutSheet },
-        !A.backfill && !editing && setsLeft > 0 && { icon: 'checkCircle', label: t('Mark all sets done'), sub: t('Logging after training? Ticks the rest in one go'), onClick: askMarkAllDone },
         gymSwitchable && { icon: 'house', label: t('Gym'), sub: gymNow ? gymLabel(gymNow) : t('Pick a gym'), onClick: openGymMenu },
         noProgSwitchable && { icon: 'chartLineSlash', label: t('Don’t count for progression'), sub: t('Every exercise in this workout'), on: sessionNoProg(A), onClick: toggleSessionNoProg },
       ] }] },
@@ -2166,8 +1953,7 @@ function ActiveWorkout() {
     }, null, routine, null, null, undefined, { freestyle: routine ? false : 'edit', keepOnClose: true })
   }
 
-  // Remove a whole exercise from the session. The confirmation always asks first; in a
-  // superset it asks WHICH exercise of the group to remove.
+  // Remove a whole exercise from the session. The confirmation always asks first.
   const removeExercise = idx => { focusPointerEpoch.current++; removeActiveExercise(idx) }
   const confirmRemoveExercise = idx => {
     const e = A.entries[idx]
@@ -2180,22 +1966,6 @@ function ActiveWorkout() {
         : t('This removes the exercise from your current session.'),
       confirmText: t('Remove'), danger: true, onConfirm: () => removeExercise(idx)
     })
-  }
-  const removeExerciseSheet = () => {
-    if (unit.length > 1) {
-      useUI.getState().openSheet(close => (
-        <div>
-          <h3>{t('Remove exercise')}</h3>
-          <div className="muted small" style={{ marginBottom: 12 }}>{t('Which exercise in this superset do you want to remove?')}</div>
-          <div className="list">
-            {unit.map(idx => <div key={idx} className="item" onClick={() => { close(); confirmRemoveExercise(idx) }}>
-              <div className="grow"><div className={`tt ${exerciseNameClass(exOr(A.entries[idx]?.id))}`}>{exerciseNameFor(exOr(A.entries[idx]?.id))}</div></div>
-              <Icon name="chevronRight" />
-            </div>)}
-          </div>
-        </div>
-      ))
-    } else confirmRemoveExercise(cur)
   }
 
   // A timed set is held, not typed. The work timer records what was actually held — an early
@@ -2750,12 +2520,6 @@ function ActiveWorkout() {
     }
   }, [])
 
-  // A new profile's first workout asks once: one exercise per page, or the whole list.
-  useEffect(() => {
-    const st = useStore.getState()
-    if (shouldAskLayout(st.S, { sandbox: !!st.tourSandbox, editing: !!editing })) askLayout()
-  }, [])
-
   // Live-presence heartbeat so the admin dashboard can show who's training now. Signed-in only —
   // guests have no server session. Reads fresh state each tick so progress stays current.
   useEffect(() => {
@@ -2988,11 +2752,11 @@ function ActiveWorkout() {
       <Button trailingIcon="chevronRight" disabled={unitIdx < 0 || unitIdx >= units.length - 1} onClick={() => navigateUnit(1)}>{t('Next')}</Button>
     </div>}
     {!listMode && <div style={{ height: 10 }} />}
-    {wc.exerciseButtons && listMode && A.entries.length > 0 && <div className="muted small" style={{ marginBottom: 6 }}>{t('Move, swap and remove below act on the exercise marked {0}.', t('Current'))}</div>}
     {/* The end of the workout (redesign 1.4.5, P3): adding an exercise and the session's note are
         one inset list of two rows, not two centred text buttons 40px apart, so the finish button
         under them is the one thing that stands out. Wrapping up is when you know how the session
-        went, so the note sits here with the finish rather than in the header. */}
+        went, so the note sits here with the finish rather than in the header. Swap, remove and
+        the order of the exercises live in each exercise's own ⋯ menu and its drag handle. */}
     <div className="sect-b wk-end">
       <button type="button" className="lrow tap wk-end-row acc" onClick={addExercise}>
         <Icon name="plusCircle" className="wk-end-i" />
@@ -3007,24 +2771,6 @@ function ActiveWorkout() {
         <Icon name="chevronRight" className="lrow-c" />
       </button>
     </div>
-    {wc.exerciseButtons && A.entries.length > 0 && <>
-      <div style={{ height: 6 }} />
-      <div className="row">
-        <Button size="sm" icon="chevronUp" aria-label={t('Move up')}
-          disabled={working || !canMoveActiveWorkoutUnit(A, cur, -1)} onClick={() => moveCurrentUnit(-1)}>{t('Move up')}</Button>
-        <Button size="sm" trailingIcon="chevronDown" aria-label={t('Move down')}
-          disabled={working || !canMoveActiveWorkoutUnit(A, cur, 1)} onClick={() => moveCurrentUnit(1)}>{t('Move down')}</Button>
-      </div>
-      <div style={{ height: 6 }} />
-      <div style={{ display: 'flex', justifyContent: 'center' }}>
-        <Button size="sm" icon="swap" aria-label={t('Swap exercise')} disabled={working}
-          onClick={() => swapExercise(cur)}>{t('Swap exercise')}</Button>
-      </div>
-      <div style={{ height: 6 }} />
-      <div style={{ display: 'flex', justifyContent: 'center' }}>
-        <Button size="sm" icon="minus" style={{ color: 'var(--red)' }} disabled={working} onClick={removeExerciseSheet}>{t('Remove exercise')}</Button>
-      </div>
-    </>}
     <div style={{ height: 16 }} />
     {/* Finish is a full-width primary button once every set is done; before that it is the quiet
         "Finish workout early" line, since the header's Finish already covers the early way out. */}

@@ -27,7 +27,6 @@ let sheetContainer
 
 function setActive(entries, cur = 0) {
   const S = clone(DEF)
-  S.wc = { ...S.wc, exerciseButtons: true }   // the removal button is opt-in now; the menu path is covered in Workout.test.jsx
   S.active = {
     id: 'remove-test', d: '2026-08-11', start: Date.now(), routineId: null,
     name: 'Remove test', bw: null, cur, entries
@@ -43,8 +42,19 @@ function renderWorkout(entries) {
   act(() => root.render(<MemoryRouter><Workout /></MemoryRouter>))
 }
 
-function removeButton() {
-  return [...container.querySelectorAll('button')].find(button => button.textContent.includes('Remove exercise'))
+// Removing an exercise lives in that exercise's ⋯ menu, the only place it is offered.
+function moreButton(exIdx) {
+  const scope = exIdx == null ? container : container.querySelector(`.ss-ex[data-exidx="${exIdx}"]`) || container
+  return [...scope.querySelectorAll('button')].find(button => /^More(, |$)/.test(button.getAttribute('aria-label') || ''))
+}
+function openMore(exIdx) {
+  const more = moreButton(exIdx)
+  expect(more).toBeTruthy()
+  act(() => more.click())
+  return renderTopSheet()
+}
+function removeItem(menu) {
+  return [...menu.querySelectorAll('.menu-item')].find(item => item.querySelector('.tt')?.textContent === 'Remove exercise')
 }
 
 function renderTopSheet() {
@@ -86,12 +96,11 @@ afterEach(() => {
 describe('active-session exercise removal', () => {
   it('disables removal for the whole duration of a timed hold', () => {
     renderWorkout([entry('1001')])
-    expect(removeButton()).toBeTruthy()
-    expect(removeButton().disabled).toBe(false)
+    expect(removeItem(openMore()).getAttribute('aria-disabled')).toBeNull()
 
     act(() => useUI.getState().startWork(30, 'Hold', vi.fn()))
 
-    expect(removeButton().disabled).toBe(true)
+    expect(removeItem(openMore()).getAttribute('aria-disabled')).toBe('true')
   })
 
   it('cancels a pending timed callback before indexes shift and cleans a one-member group', () => {
@@ -152,7 +161,8 @@ describe('active-session exercise removal', () => {
   it('does not mutate before confirmation, leaves state unchanged on Cancel, and removes on Confirm', () => {
     renderWorkout([entry('1001'), entry('1002')])
 
-    act(() => removeButton().click())
+    let menu = openMore(0)
+    act(() => removeItem(menu).click())
     expect(useStore.getState().S.active.entries.map(e => e.id)).toEqual(['1001', '1002'])
 
     let dialog = renderTopSheet()
@@ -160,26 +170,23 @@ describe('active-session exercise removal', () => {
     act(() => cancel.click())
     expect(useStore.getState().S.active.entries.map(e => e.id)).toEqual(['1001', '1002'])
 
-    act(() => removeButton().click())
+    menu = openMore(0)
+    act(() => removeItem(menu).click())
     dialog = renderTopSheet()
     const confirm = [...dialog.querySelectorAll('button')].find(button => button.textContent === 'Remove')
     act(() => confirm.click())
     expect(useStore.getState().S.active.entries.map(e => e.id)).toEqual(['1002'])
   })
 
-  it('uses the selected superset member occurrence rather than its exercise id', () => {
+  it('uses the superset member whose ⋯ menu was opened rather than its exercise id', () => {
     renderWorkout([entry('1001', 'pair'), entry('1001', 'pair'), entry('1002')])
     useStore.getState().update(s => {
       s.active.entries[0].target.marker = 'keep-first'
       s.active.entries[1].target.marker = 'remove-second'
     }, false)
 
-    act(() => removeButton().click())
-    const chooser = renderTopSheet()
-    const choices = [...chooser.querySelectorAll('.item')]
-    expect(choices).toHaveLength(2)
-    act(() => choices[1].click())
-
+    const menu = openMore(1)
+    act(() => removeItem(menu).click())
     const dialog = renderTopSheet()
     const confirm = [...dialog.querySelectorAll('button')].find(button => button.textContent === 'Remove')
     act(() => confirm.click())
@@ -192,7 +199,7 @@ describe('active-session exercise removal', () => {
 
   it('hides the remove control for an empty freestyle session', () => {
     renderWorkout([])
-    expect(removeButton()).toBeUndefined()
+    expect(moreButton()).toBeUndefined()
   })
 })
 

@@ -67,23 +67,9 @@ const mount = () => act(() => root.render(<Settings page="workout" />))
 const segButton = label => [...host.querySelectorAll('.seg button')].find(b => b.textContent === label)
 
 describe('Settings — workout view', () => {
-  it('offers Cards / List / Compact / Focus and writes workoutView to the store', () => {
+  it('has no layout to pick: the whole session is one page', () => {
     mount()
-    expect(['Cards', 'List', 'Compact', 'Focus'].every(label => segButton(label))).toBe(true)
-    expect(segButton('Cards').getAttribute('aria-pressed')).toBe('true')
-
-    for (const [label, value] of [['List', 'list'], ['Compact', 'compact'], ['Focus', 'focus'], ['Cards', 'cards']]) {
-      act(() => { segButton(label).click() })
-      expect(mocks.S.workoutView).toBe(value)
-      mount()
-      expect(segButton(label).getAttribute('aria-pressed')).toBe('true')
-    }
-  })
-
-  it('shows a legacy/absent value as Cards', () => {
-    mocks.S.workoutView = 'grid'
-    mount()
-    expect(segButton('Cards').getAttribute('aria-pressed')).toBe('true')
-    expect(segButton('Focus').getAttribute('aria-pressed')).toBe('false')
+    for (const label of ['Cards', 'List', 'Compact', 'Focus']) expect(segButton(label)).toBeUndefined()
+    expect([...host.querySelectorAll('.lrow-t')].map(e => e.textContent)).not.toContain('Layout')
   })
 })

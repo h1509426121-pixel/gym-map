@@ -5,9 +5,7 @@
 // references it.
 export const WC_DEFAULT = Object.freeze({
   steppers: true,         // +/- buttons on every weight/reps/effort field
-  setShortcuts: false,    // "+ Drop" / "+ Burst" chips on every set and the warm-up/remove/add row
   pairButtons: false,     // "Make superset with previous/next" in the exercise header
-  exerciseButtons: false, // Move up/down, Swap, Remove exercise below the exercise
   exerciseChips: true,    // the numbered chip per exercise at the top of the workout (#323); one row
                           // of fixed height that replaces the "Exercise 2 / 5" line in Cards and Focus
   muscleMap: true,        // the tiny body in the workout header that fills in as sets are ticked (#670);
