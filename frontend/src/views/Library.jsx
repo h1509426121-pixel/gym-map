@@ -57,7 +57,7 @@ export default function Library() {
 
   return (
     <div className="narrow">
-      <SpNav title={t('Exercises')} backLabel="训练" backTo="/training" summary={summary} />
+      <SpNav title={t('Exercises')} summary={summary} />
 
       <div className="row" style={{ marginBottom: 12 }}>
         <div style={{ flex: 1, minWidth: 0 }}>

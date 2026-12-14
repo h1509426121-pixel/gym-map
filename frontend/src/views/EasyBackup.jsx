@@ -51,7 +51,7 @@ export default function EasyBackup() {
 
   return (
     <div className="narrow">
-      <SpNav title="备份与恢复" backLabel="数据与同步" backTo="/sync" />
+      <SpNav title="备份与恢复" />
 
       <Section title="导出">
         <Row icon="share" iconTint="var(--blue)" title="导出备份文件" accessory="chevron" onClick={exportJson} />

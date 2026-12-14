@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import SpNav from '../components/SpNav.jsx'
 import { Section, Row, Button, TextField } from '../components/ui.jsx'
 import { getEasyAccount } from '../lib/easy-account-singleton.js'
@@ -60,8 +60,6 @@ function importText(r) {
 
 export default function EasyAccount() {
   const nav = useNavigate()
-  const from = useLocation().state?.from
-  const backLabel = from === '/settings/privacy' ? '隐私与安全' : from === '/settings' ? '设置' : null
   const account = getEasyAccount()
   const resetDemo = useStore(s => s.resetDemo)
   const workouts = useStore(s => (s.S?.workouts || []).length)
@@ -145,9 +143,6 @@ export default function EasyAccount() {
     <div className="narrow">
       <SpNav
         title="账户"
-        backLabel={backLabel || '数据'}
-        backTo={backLabel ? undefined : '/data'}
-        onBack={backLabel ? () => nav(-1) : undefined}
         summary={acc ? `已登录${acc.display_name ? ' · ' + acc.display_name : ''}。一个账户对应一个人。` : '当前是本机模式：数据只在这台设备上，不登录也能完整使用。'}
       />
 
@@ -191,7 +186,7 @@ export default function EasyAccount() {
           {/* 本机档案（lib/easy-local-profiles.js）：同一台设备上多个人轮流记录。登录后一个账户就是一个人，这一行不再出现。 */}
           <Section>
             <Row icon="person" iconTint="var(--indigo)" title="本机档案" subtitle="同一台设备上多人轮流记录，互不混合" accessory="chevron"
-              onClick={() => nav('/profiles', { state: { from: '/account' } })} />
+              onClick={() => nav('/profiles')} />
           </Section>
         </>
       )}
@@ -226,8 +221,8 @@ export default function EasyAccount() {
           <Section>
             <Row icon="reset" iconTint="var(--blue)" title="旧记录与同步" subtitle={history.title} accessory="chevron"
               value={history.tone ? <span className="tag" data-tone={history.tone}>{history.tone === 'warn' ? '需处理' : '已读到'}</span> : null}
-              onClick={() => nav('/sync', { state: { from: '/account' } })} />
-            <Row icon="heart" iconTint="var(--red)" title="设备与健康" accessory="chevron" onClick={() => nav('/xiaomi', { state: { from: '/account' } })} />
+              onClick={() => nav('/sync')} />
+            <Row icon="heart" iconTint="var(--red)" title="设备与健康" accessory="chevron" onClick={() => nav('/xiaomi')} />
           </Section>
 
           {/* 健身搭子默认收起：首屏只留账户、登录状态与同步状态。展开时重新读一遍搭子关系。 */}

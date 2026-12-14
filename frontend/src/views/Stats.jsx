@@ -938,7 +938,7 @@ export default function Stats() {
   return <>
     <SeasonDeco spot="stats-hdr" />
     {/* In Easy Pro this is a second-level page under 数据, so it gets the shared second-level nav. */}
-    <SpNav title={t('Stats')} backLabel="数据" backTo="/data" summary={t('Progress & history')}
+    <SpNav title={t('Stats')} summary={t('Progress & history')}
       actions={<>
         <button className="iconbtn" onClick={reportSheet} aria-label={t('Performance report')} title={t('Performance report')}><Icon name="note" /></button>
         <button className="iconbtn" data-tour="stats-history" onClick={() => nav('/history')} aria-label={t('History')}><Icon name="history" /></button>

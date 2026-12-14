@@ -45,12 +45,13 @@ export function offsetOf({ index, dx, width, count }) {
   return base + (edge ? dx * 0.3 : dx)
 }
 
-/** The station a path belongs to; an unknown one lands on today's training. */
+/** The station a path belongs to; an unknown one lands on today's training. `name` is what another
+ *  page's back button calls it (lib/easy-nav.js). */
 export const STATIONS = Object.freeze([
-  Object.freeze({ key: 'recovery', path: '/recovery' }),
-  Object.freeze({ key: 'today', path: '/training' }),
-  Object.freeze({ key: 'week', path: '/plan' }),
-  Object.freeze({ key: 'data', path: '/data' }),
+  Object.freeze({ key: 'recovery', path: '/recovery', name: '恢复' }),
+  Object.freeze({ key: 'today', path: '/training', name: '训练' }),
+  Object.freeze({ key: 'week', path: '/plan', name: '周计划' }),
+  Object.freeze({ key: 'data', path: '/data', name: '数据' }),
 ])
 
 export const stationOf = pathname => {

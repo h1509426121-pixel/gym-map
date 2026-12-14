@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
 import SpNav from '../components/SpNav.jsx'
 import { Section, Row, Button, TextField } from '../components/ui.jsx'
 import { useStore } from '../store/useStore.js'
@@ -82,10 +81,6 @@ function DayForm({ day, onSave }) {
 }
 
 export default function EasyHealth() {
-  const nav = useNavigate()
-  // 从小米健康页进来时，返回键回到那一页；其它情况回到数据。
-  const from = useLocation().state?.from
-  const backLabel = from === '/xiaomi' ? '小米健康' : from === '/account' ? '账户' : null
   const S = useStore(s => s.S)
   const update = useStore(s => s.update)
   const toast = useUI(s => s.toast)
@@ -114,7 +109,7 @@ export default function EasyHealth() {
 
   return (
     <div className="narrow">
-      <SpNav title="健康记录" backLabel={backLabel || '数据'} backTo={backLabel ? undefined : '/data'} onBack={backLabel ? () => nav(-1) : undefined} summary={line ? line : `${iso === today ? '今天' : cnDate(iso)}还没有记录`} />
+      <SpNav title="健康记录" summary={line ? line : `${iso === today ? '今天' : cnDate(iso)}还没有记录`} />
 
       <div className="ep-health-date">
         <Button size="sm" icon="chevronLeft" aria-label="前一天" onClick={() => setIso(shift(iso, -1))} />

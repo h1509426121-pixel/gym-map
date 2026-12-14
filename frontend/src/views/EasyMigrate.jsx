@@ -1,5 +1,4 @@
 import { useMemo, useRef, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
 import SpNav from '../components/SpNav.jsx'
 import { Section, Row, SelectRow, Button, TextField } from '../components/ui.jsx'
 import { useStore } from '../store/useStore.js'
@@ -48,10 +47,6 @@ export default function EasyMigrate() {
 }
 
 function MigrateForOwner({ owner, account }) {
-  const nav = useNavigate()
-  // 从设置（数据同步与备份）进来时，返回键回到设置；从数据页进来回到数据页。
-  const from = useLocation().state?.from
-  const backLabel = from === '/settings' ? '设置' : from === '/sync' ? '数据与同步' : from === '/backup' ? '备份与恢复' : from === '/account' ? '账户' : null
   const update = useStore(s => s.update)
   const toast = useUI(s => s.toast)
   const backupRef = useRef(null)
@@ -125,7 +120,7 @@ function MigrateForOwner({ owner, account }) {
 
   return (
     <div className="narrow">
-      <SpNav title="导入旧版数据" backLabel={backLabel || '数据'} backTo={backLabel ? undefined : '/data'} onBack={backLabel ? () => nav(-1) : undefined}
+      <SpNav title="导入旧版数据"
         summary="把第三代的备份文件迁进这台设备；只新增，不覆盖已有记录。" />
 
       {/* 升级到新版后看不到旧数据，多半是旧记录还留在这台设备上（旧版用另一套存储键）。这里只读地把它找出来。 */}

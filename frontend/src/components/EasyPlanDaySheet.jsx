@@ -39,7 +39,7 @@ export default function EasyPlanDaySheet({ day, iso, close }) {
       title,
       planIds: dateExerciseIds(useStore.getState().S, iso),
       onMap: () => {
-        requestMapPick({ title, backTo: '/plan', onPick: id => addExerciseToDate(iso, id) })
+        requestMapPick({ title, onPick: id => addExerciseToDate(iso, id) })
         useUI.getState().closeAll()
         nav('/gym-map?pick=1')
       },
