@@ -13,7 +13,6 @@ import { POLICY_DESC } from '../lib/progression.js'
 vi.mock('../lib/api.js', () => ({ api: vi.fn(() => Promise.resolve({})) }))
 vi.mock('../sheets.jsx', () => ({ glyphPicker: vi.fn(), exConfigSheet: vi.fn(), confirmSheet: vi.fn() }))
 vi.mock('../components/Media.jsx', () => ({ Thumb: () => null }))
-vi.mock('../components/BodyMap.jsx', () => ({ default: () => null }))
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 const clone = value => JSON.parse(JSON.stringify(value))
@@ -51,6 +50,9 @@ describe('routine progression behind 高级配置', () => {
   it('is out of the way until asked for', () => {
     renderRoutine({})
     expect(rowTitled('Progression')).toBeUndefined()
+    // 文件夹与计划类型（AMRAP / EMOM 等）也不再有入口：已有的照旧运行，只是不能新建。
+    expect(rowTitled('Folder')).toBeUndefined()
+    expect(rowTitled('Routine type')).toBeUndefined()
     expect(note()).toBeNull()
     const row = rowTitled('高级配置')
     expect(row).toBeTruthy()
@@ -71,7 +73,7 @@ describe('routine progression behind 高级配置', () => {
     expect(note().startsWith(POLICY_DESC.linear)).toBe(true)
   })
 
-  it('once it is a deload routine, says the progression choice does not apply to it', () => {
+  it('a routine that already is a deload says so, and keeps its flag', () => {
     renderRoutine({ excludeFromProgression: true })
     openAdvanced()
     expect(note()).toBe('A deload routine opens at the numbers set here, so the progression above does not apply to it. The next regular target continues from the last included workout.')

@@ -1,7 +1,7 @@
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { t } from '../lib/i18n.js'
-import { effortOf } from '../lib/history.js'
+import { effortOf, effortScaleFor } from '../lib/history.js'
 import { workoutControls } from '../lib/workout-controls.js'
 import { unlock, vibrateSupported, appleTouchDevice } from '../lib/sound.js'
 import { wakeLockSupported } from '../lib/wakelock.js'
@@ -15,9 +15,7 @@ import { EASY_EXERCISE_MEDIA } from '../lib/easy-defaults.js'
 // The settings people touch at the gym, without leaving the workout (v1.3.11, opened from the
 // workout's ⋯ → Workout settings). Every row writes the same S.* field as Settings → Workout and
 // Settings → Timer alerts, so a change here sticks for the next session too; nothing in it is
-// for this session only. The one exception to "same as Settings" is Layout: the running session
-// may carry its own layout from the ⋯ menu (S.active.workoutView), and choosing one here clears
-// that, or the saved choice would not show until the next workout.
+// for this session only.
 export function WorkoutSettings({ close }) {
   const S = useStore(s => s.S)
   const update = useStore(s => s.update)
@@ -56,9 +54,11 @@ export function WorkoutSettings({ close }) {
       </Row>}
     </Section>
     <Section>
+      {/* 一套可选的强度记录、一个开关：和「设置 → 训练」里是同一个开关，不选刻度。
+          用哪套刻度由软件决定（effortScaleFor）：档案里按哪种刻度记过就沿用哪种，没记过就用余力。 */}
       <Row icon="gauge" iconTint="var(--purple)" title={t('Effort per set')}>
         <Switch aria-label={t('Effort per set')} checked={effortOf(S) !== 'none'}
-          onChange={v => update(s => { s.effort = v ? 'rpe' : 'none'; delete s.showRir })} />
+          onChange={v => update(s => { s.effort = v ? effortScaleFor(s) : 'none'; delete s.showRir; if (v && s.modules?.effort === false) s.modules = { ...s.modules, effort: true } })} />
       </Row>
       <Row icon="swap" iconTint="var(--indigo)" title={t('Swipe actions')} subtitle={t('Sets, routines and the loop: left removes, right copies')}>
         <Switch aria-label={t('Swipe actions')} checked={workoutControls(S).swipeSets}

@@ -145,6 +145,18 @@ export const effortOf = S => {
   const e = S && S.effort
   return e === 'none' || EFFORT[e] ? e : (S && S.showRir ? 'rir' : 'none')
 }
+// The scale the one effort switch turns on. There is no scale to pick any more, so this is the
+// app's decision: the scale the profile's own ratings are written in — a profile that logged RPE
+// keeps RPE, so nothing it rated disappears from its rows — and RIR, the scale everything is kept
+// in, for a profile that never rated a set.
+export function effortScaleFor(S) {
+  let rir = 0, rpe = 0
+  ;(S?.workouts || []).forEach(w => (w.entries || []).forEach(e => (e.sets || []).forEach(s => {
+    if (s.rir != null) rir++
+    else if (s.rpe != null) rpe++
+  })))
+  return rpe > rir ? 'rpe' : 'rir'
+}
 // Settings → Workout → Rate warm-ups too (#1374). On unless switched off: off leaves warm-up rows
 // without an effort cell, so the column asks only about the sets that count.
 export const warmupEffortOn = S => S?.warmupEffort !== false

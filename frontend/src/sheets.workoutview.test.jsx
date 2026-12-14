@@ -8,8 +8,8 @@ import { beginWorkout, logPastWorkoutSheet } from './sheets.jsx'
 import { todayISO } from './lib/format.js'
 import { pickDate } from './components/DateField.test-util.js'
 
-// beginWorkout / beginBackfill snapshot S.workoutView onto s.active so the header ⋮ can
-// re-lay-out the running session without touching the saved default.
+// Every new session is the one layout (the whole session on one page). A session that was already
+// running in another layout when this shipped keeps its own (views/Workout.jsx).
 
 const mounted = []
 function type(el, value) {
@@ -27,7 +27,7 @@ function mountTopSheet() {
 }
 const button = (host, text) => [...host.querySelectorAll('button')].find(b => b.textContent.trim() === text)
 
-describe('workout view is snapshot onto the active session', () => {
+describe('every new session is the list', () => {
   beforeEach(() => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true
     useUI.setState({ sheets: [], toasts: [] })
@@ -36,31 +36,31 @@ describe('workout view is snapshot onto the active session', () => {
   })
   afterEach(() => { act(() => { mounted.splice(0).forEach(root => root.unmount()) }) })
 
-  it('beginWorkout copies the current default onto s.active', () => {
+  it('beginWorkout starts the list, whatever the profile still says', () => {
     useStore.setState(s => ({ S: { ...s.S, workoutView: 'focus' } }))
     act(() => beginWorkout(null, null))
-    expect(useStore.getState().S.active.workoutView).toBe('focus')
+    expect(useStore.getState().S.active.workoutView).toBe('list')
   })
 
-  it('beginWorkout falls back to cards when the default is unset', () => {
+  it('beginWorkout starts the list when the profile says nothing', () => {
     useStore.setState(s => { const S = { ...s.S }; delete S.workoutView; return { S } })
     act(() => beginWorkout(null, null))
-    expect(useStore.getState().S.active.workoutView).toBe('cards')
+    expect(useStore.getState().S.active.workoutView).toBe('list')
   })
 
-  it('later changes to the default leave the running session alone', () => {
+  it('later changes to the profile leave the running session alone', () => {
     act(() => beginWorkout(null, null))
-    expect(useStore.getState().S.active.workoutView).toBe('cards')
-    useStore.setState(s => ({ S: { ...s.S, workoutView: 'list' } }))
-    expect(useStore.getState().S.active.workoutView).toBe('cards')
+    expect(useStore.getState().S.active.workoutView).toBe('list')
+    useStore.setState(s => ({ S: { ...s.S, workoutView: 'focus' } }))
+    expect(useStore.getState().S.active.workoutView).toBe('list')
   })
 
-  it('a backfilled session snapshots it too', () => {
+  it('a backfilled session is the list too', () => {
     useStore.setState(s => ({ S: { ...s.S, workoutView: 'focus' } }))
     logPastWorkoutSheet()
     const host = mountTopSheet()
     pickDate(host.querySelector('[data-datefield]'), '2020-01-02')
     act(() => { button(host, 'Continue').click() })
-    expect(useStore.getState().S.active.workoutView).toBe('focus')
+    expect(useStore.getState().S.active.workoutView).toBe('list')
   })
 })

@@ -67,4 +67,14 @@ describe('tempo in the workout', () => {
     mount([{ w: 80, r: 8, done: false }], { mode: 'reps', sets: 1, reps: 8 })
     expect(container.querySelector('.tempo-tag')).toBeNull()
   })
+  // A set no longer gets a tempo of its own from its menu; one that already carries one (an older
+  // workout) still has the tag follow it.
+  it('a set that already carries its own tempo has the tag follow it, and nothing offers a new one', () => {
+    mount([{ w: 80, r: 8, done: true }, { w: 80, r: 8, done: false, tempo: '5-0-X-0' }])
+    expect(container.querySelector('.tempo-tag').textContent).toContain('5-0-X-0')
+    act(() => container.querySelectorAll('.setrow .n')[1].click())
+    const menu = renderTop()
+    act(() => menu.querySelector('.menu-more').click())
+    expect([...menu.querySelectorAll('.menu-item')].map(el => el.querySelector('.tt')?.textContent)).not.toContain('Tempo')
   })
+})

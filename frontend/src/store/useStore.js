@@ -147,10 +147,6 @@ export const DEF = {
   // List and Compact fold a finished exercise into one line (Settings → Workout; #241). The
   // workout's Layout menu can flip it for the running session (s.active.collapseCompleted).
   collapseCompleted: false,
-  // How the Library, the exercise picker and the muscle explorer show exercises — 'list' (rows
-  // with a small thumbnail) or 'cards' (a grid of pictures with the name underneath). Switched
-  // by the button in those headers (ExerciseViewToggle); older profiles overlay onto the list.
-  exerciseView: 'list',
   // Which controls the workout screen shows besides the sets themselves. The default is the
   // lean layout: one "more" button per exercise and a menu on each set number. Every switch
   // brings one of the old always-visible button groups back (Settings → During a workout).
@@ -374,10 +370,10 @@ export function freshState() {
   // The streak's freeze rule is asked once on Home (components/StreakRule.jsx). Only the ask is
   // set here, not a rule: a profile without S.streakRule counts as it always did (lib/streak-rule.js).
   s.streakRuleAsk = true
-  // The first workout asks once how it should look, one exercise per page or the whole list
-  // (components/LayoutPick.jsx). DEF has no mark: a profile from before never gets asked.
-  // Easy Pro keeps the whole session on one page (the old app's 今日训练 shape) and never asks:
-  // the choice stays available under ⋯ → Layout and in Settings → Workout.
+  // The layout is not a choice any more (3.16.31): the whole session is one page, and nothing
+  // asks or offers another. Both fields stay for copies saved before that — `layoutAsk` is never
+  // read now, and a session carries its own layout (s.active.workoutView) so one already running
+  // in another layout is left as it was.
   s.layoutAsk = false
   s.workoutView = 'list'
   // The brand's green (1.4.5). DEF stays on the old green, so only a copy made here gets this.

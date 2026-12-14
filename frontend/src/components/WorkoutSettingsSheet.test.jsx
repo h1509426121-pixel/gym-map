@@ -68,10 +68,11 @@ describe('the in-workout settings sheet', () => {
     act(() => row('Vibrate').querySelector('[role=switch]').click())
     act(() => row('Flash the screen').querySelector('[role=switch]').click())
     act(() => row('Keep screen awake').querySelector('[role=switch]').click())
-    // 强度记录是一个开关：打开就是那唯一的一套（不再在 RIR / RPE 之间选）。
+    // 强度记录是一个开关：打开后用哪套刻度由软件按档案里已记的评分决定（effortScaleFor），
+    // 不在 RIR / RPE 之间选；这个档案没记过评分，所以用余力。
     act(() => row('Effort per set').querySelector('[role=switch]').click())
     act(() => [...row('Exercise animations').querySelectorAll('button')].find(b => b.textContent === 'Small').click())
-    expect(S()).toMatchObject({ sound: true, vibrate: false, timerFlash: true, keepAwake: false, effort: 'rpe', gifSize: 'mini' })
+    expect(S()).toMatchObject({ sound: true, vibrate: false, timerFlash: true, keepAwake: false, effort: 'rir', gifSize: 'mini' })
   })
 
   it('sets the rest timer on the wheel, 0:00 being off', () => {

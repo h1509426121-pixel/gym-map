@@ -152,7 +152,31 @@ describe('plate line under set rows', () => {
     expect(lines()).toEqual([{ text: 'Load 25 · 5 lb short', moves: null }])
   })
 
-        it('a saved workout being corrected (#203) has no plate line and no Plate loading in its menu', () => {
+  // The plate breakdown shows on the row by itself; the ⋯ menu has no calculator to open.
+  it('the ⋯ menu has no plate calculator: the line under the row is the whole of it', () => {
+    mount([entry(SQUAT, [work(145)], { w: 145 })])
+    expect(lines()).toEqual([{ text: '45 + 5 per side on a 45 lb bar', moves: null }])
+    const more = [...container.querySelectorAll('button')].find(b => /^More(, |$)/.test(b.getAttribute('aria-label') || b.title || '') && !b.classList.contains('n'))
+    expect(more).toBeTruthy()
+    act(() => more.click())
+    const sc = document.createElement('div')
+    document.body.appendChild(sc)
+    const sr = createRoot(sc)
+    act(() => sr.render(useUI.getState().sheets.at(-1).render(() => {})))
+    unfold(sc)
+    expect(sc.textContent).not.toContain('Plate loading')
+    act(() => sr.unmount()); sc.remove()
+  })
+
+  it('names a bar only for a bar: a machine loaded per side with its own weight reads Per side', () => {
+    const MACHINE = Object.values(EXIDX).find(e => e.eq === 'leverage machine').id
+    mount([entry(MACHINE, [work(145)], { w: 145 })], {
+      loadKind: { [MACHINE]: { kind: 'pairs', _ts: 1 } }, barWeights: { [MACHINE]: 50 },
+    })
+    expect(lines()).toEqual([{ text: '45 + 2.5 per side', moves: null }])
+  })
+
+  it('a saved workout being corrected (#203) has no plate line and no Plate loading in its menu', () => {
     mount([entry(SQUAT, [warm(95), work(145)], { w: 145 })])
     expect(lines().length).toBe(2)
     act(() => useStore.setState(s => ({ S: { ...s.S, active: { ...s.S.active, editingWorkoutId: 'saved' } } })))

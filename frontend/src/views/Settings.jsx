@@ -18,7 +18,7 @@ import { inventoryFor, ownsPlates } from '../lib/plates.js'
 import { BAR_TYPES, ownBarDefault } from '../lib/bar.js'
 import { dumbbellsOf, ownsNoDumbbells } from '../lib/dumbbells.js'
 import { activeProfile as activeEquipment, benchKindOf, withBench, profileEquipment, ACC_V } from '../lib/equipment.js'
-import { effortOf, warmupEffortOn } from '../lib/history.js'
+import { effortOf, effortScaleFor, warmupEffortOn } from '../lib/history.js'
 import NewExDefaultsSheet, { newExLine } from '../components/NewExDefaultsSheet.jsx'
 import WarmupRampSheet, { rampLine } from '../components/WarmupRampSheet.jsx'
 import { figureOf } from '../lib/exercises.js'
@@ -568,11 +568,13 @@ export default function Settings({ page = null, find = null, via = null, entryKe
         {restPauseRow}
       </Section>
       <Section title={t('Logging')}>
-        {/* 一套可选的简单强度记录：关着就只记重量和次数；打开后每组旁边多一格「强度」。 */}
+        {/* 一套可选的简单强度记录：关着就只记重量和次数；打开后每组旁边多一格「强度」。
+            用哪套刻度由软件决定（effortScaleFor）：档案里按哪种刻度记过就沿用哪种，没记过就用余力，
+            所以不用选，也不会让已经记过的组凭空少掉数字。 */}
         {on('effort') && <Row icon="gauge" iconTint="var(--purple)" title={t('Effort per set')}
           subtitle={t('Optional. Rate how hard each set was, next to weight and reps.')}>
           <Switch aria-label={t('Effort per set')} checked={effortOf(S) !== 'none'}
-            onChange={v => update(s => { s.effort = v ? 'rpe' : 'none'; delete s.showRir })} />
+            onChange={v => update(s => { s.effort = v ? effortScaleFor(s) : 'none'; delete s.showRir })} />
         </Row>}
         {/* Off: warm-up rows lose their effort cell (#1374). */}
         {effortOf(S) !== 'none' && <Row icon="sunrise" iconTint="var(--orange)" title={t('Rate warm-ups too')}
@@ -613,9 +615,8 @@ export default function Settings({ page = null, find = null, via = null, entryKe
         {/* #1423: one warm-up ramp of your own instead of the built-in one (lib/warmup-ramp.js rampOf). */}
         {on('plates') && <Row icon="sunrise" iconTint="var(--orange)" title={t('Your warm-up ramp')} value={rampLine(S)} accessory="chevron"
           onClick={() => useUI.getState().openSheet(close => <WarmupRampSheet close={close} />)} />}
-        {/* The saved side of the header menu's "Collapse completed exercises" (#241): on here, every
-            session starts with it, and the menu still flips it for one session. Setting it here
-            also drops a running session's own choice, so the switch does what it says right away. */}
+        {/* 整堂训练只有一种布局（#241）：做完的动作可以折叠成一行。只有这一个开关，
+            训练页的菜单里没有第二个入口；在这里切换也会丢掉进行中那堂自己的选择。 */}
         <Row icon="minimize" iconTint="var(--teal)" title={t('Collapse completed exercises')}
           subtitle={t('A finished exercise folds into one line.')}>
           <Switch aria-label={t('Collapse completed exercises')} checked={!!S.collapseCompleted}

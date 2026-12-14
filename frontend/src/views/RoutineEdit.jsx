@@ -28,8 +28,6 @@ import { openEasyExercisePicker } from '../components/EasyExercisePicker.jsx'
 import { requestMapPick } from '../lib/easy-map-pick.js'
 import { speedUnitOf } from '../lib/speed.js'
 import { POLICIES_FOR, POLICY_NAME, POLICY_DESC, profileRule } from '../lib/progression.js'
-import BodyMap from '../components/BodyMap.jsx'
-import { loadOfRoutine, rankOf, MUSCLE_NAME } from '../lib/muscles.js'
 import { viewTarget, exUnitOf } from '../lib/ex-unit.js'
 import { HOLD_MS, SLOP, FLIP_MS, SLIDE_MS, EASE } from '../lib/use-list-reorder.js'
 import { vibrate } from '../lib/sound.js'
@@ -619,20 +617,6 @@ export default function RoutineEdit() {
           : item}
       </div>
     })}</div> : <div className="empty"><div className="ico"><Icon name="dumbbell" /></div>{t('No exercises yet. Add your first one!')}</div>}
-
-    {/* Coverage of the routine as planned, so a gap shows up while you're building it
-        rather than after a month of training around it. */}
-    {r.ex.length > 0 && (() => {
-      const load = loadOfRoutine(r)
-      const { worked } = rankOf(load)
-      return <div className="card" style={{ marginTop: 12 }}>
-        <h2>{t('What this session hits')}</h2>
-        <BodyMap load={load} body={S.body} hits={worked} />
-        <div className="mchips">
-          {worked.slice(0, 6).map(m => <span key={m} className="mchip">{t(MUSCLE_NAME[m])}</span>)}
-        </div>
-      </div>
-    })()}
 
     <div className="small dim row" style={{ margin: '10px 2px', gap: 5 }}><Icon name="link" style={{ fontSize: 'var(--fs-footnote)' }} />{t('Tap the link button on an exercise to superset it with the one above. You’ll do them back-to-back.')}</div>
     {/* The routine's own actions (P4): one grouped list, and Delete on its own below it, a red row

@@ -161,7 +161,11 @@ function workout(entries, cur = 0, overrides = {}) {
   return {
     unit: 'kg', restSec: 90, sound: false, effort: 'none', gifSize: 'full',
     workouts: [], exWeights: {}, routines: [],
-    active: { id: 'active', name: 'Test workout', start: Date.now(), cur, entries, ...activeOverrides },
+    // A session started before 3.16.31 can still be in another layout, and the shared behaviour
+    // (completion, rest, naming) is exercised through cards, the strictest of them: one exercise
+    // on screen. Tests that care about the layout pass their own; a session that carries none is
+    // the list (the "workout layout" describe).
+    active: { id: 'active', name: 'Test workout', start: Date.now(), cur, entries, workoutView: stateOverrides.workoutView || 'cards', ...activeOverrides },
     ...stateOverrides,
   }
 }
@@ -222,13 +226,6 @@ const buttonNamed = name => container.querySelector(`button[aria-label="${name}"
 const click = async element => {
   expect(element).toBeTruthy()
   await act(async () => { element.dispatchEvent(new dom.Event('click', { bubbles: true })) })
-}
-
-async function pressProgression(index = 0) {
-  const button = container.querySelectorAll('.progline')[index]
-  expect(button).toBeTruthy()
-  await act(async () => { button.dispatchEvent(new dom.Event('click', { bubbles: true })) })
-  return button
 }
 
 // Discard lives in the Finish sheet only (#751); the header's ⌄ only leaves the screen.
@@ -648,7 +645,7 @@ describe('adding an exercise to a block kept out of progression', () => {
     const added = mocks.S.active.entries[1]
     expect(added).toMatchObject({ id: BENCH, rid: 'rehab', noProg: true })
     expect(added.plan.kind).toBe('off')
-    expect(added.sets.length).toBeGreaterThan(0)
+    expect(added.sets.map(s => [s.w, s.r])).toEqual([[100, 10], [100, 10], [100, 10]])
   })
 
   it('still progresses when the block is a regular routine\'s', async () => {
@@ -657,7 +654,7 @@ describe('adding an exercise to a block kept out of progression', () => {
     const added = mocks.S.active.entries[1]
     expect(added.noProg).toBeUndefined()
     expect(added.plan.kind).toBe('up')
-    expect(added.sets.every(s => s.w === 102.5)).toBe(true)
+    expect(added.sets.map(s => s.w)).toEqual([102.5, 102.5, 102.5])
   })
 
   // #284 review: an exercise added to a workout logged into the past is built from what came
@@ -670,7 +667,7 @@ describe('adding an exercise to a block kept out of progression', () => {
     const past = { d: '2026-08-29', start: Date.parse('2026-08-29T18:00:00'), backfill: { durationMin: 60, replaceId: null } }
     await mount([exercise('row', [false], { rid: 'main' })], 0, { routines, workouts: later, active: past })
     await addExerciseThroughSheets({ id: BENCH })
-    expect(mocks.S.active.entries[1].sets.every(s => s.w === 102.5)).toBe(true)
+    expect(mocks.S.active.entries[1].sets.map(s => s.w)).toEqual([102.5, 102.5, 102.5])
   })
 
   it('does not pass on an exercise kept out by hand for today (its ⋯ menu)', async () => {
@@ -679,7 +676,7 @@ describe('adding an exercise to a block kept out of progression', () => {
     const added = mocks.S.active.entries[1]
     expect(added.noProg).toBeUndefined()
     expect(added.plan.kind).toBe('up')
-    expect(added.sets.every(s => s.w === 102.5)).toBe(true)
+    expect(added.sets.map(s => s.w)).toEqual([102.5, 102.5, 102.5])
   })
 })
 
@@ -1086,30 +1083,31 @@ describe('progression guidance', () => {
       .toContain('Linear progression · Every rep last time. 2.5 kg more.')
   })
 
-        it('leaves the active entry unchanged when progression settings are cancelled', async () => {
-    const entry = exercise('plain-bench', [true, false], {
-      plan: {
-        policy: 'linear', kind: 'up', weight: 62.5,
-        why: ['Every rep last time. {0} {1} more.', 2.5, 'kg'],
-      },
+  // The line is what the plan says, shown as plain text: an exercise's sets, reps and progression
+  // are edited in the plan editor, so nothing on the workout screen opens that sheet.
+  it('is plain text, and nothing on it opens the exercise settings', async () => {
+    const plan = {
+      policy: 'linear', kind: 'up', weight: 62.5,
+      why: ['Every rep last time. {0} {1} more.', 2.5, 'kg'],
+    }
+    const first = exercise('plain-bench', [false], { sg: 'group', plan })
+    const second = exercise('plain-bench', [false], {
+      sg: 'group', plan, target: { mode: 'reps', reps: 8, weight: 80, bodyweight: false },
     })
-    await mount([entry])
-    const before = JSON.stringify(mocks.S.active.entries[0])
+    await mount([first, second])
+    const before = JSON.stringify(mocks.S.active.entries)
 
-    await pressProgression()
+    const lines = [...container.querySelectorAll('.progline')]
+    expect(lines).toHaveLength(2)
+    expect(lines.every(line => line.tagName === 'DIV')).toBe(true)
+    expect(lines[1].textContent).toContain('Linear progression · Every rep last time. 2.5 kg more.')
+    await click(lines[1])
 
-    expect(JSON.stringify(mocks.S.active.entries[0])).toBe(before)
+    expect(mocks.exConfigSheet).not.toHaveBeenCalled()
+    expect(JSON.stringify(mocks.S.active.entries)).toBe(before)
   })
+})
 
-  })
-
-// Editing an exercise mid-session rebuilds its open rows the way the session start builds them:
-// the same reps source and the same stamped target, so saving "2 × 10" over a session carried at
-// 15 opens 10s, and the target the session is judged by says what the rows say.
-// The settings sheet edits the plan, so it opens at the plan's sets and reps, not at today's
-// prescription. Opened at today's numbers, a save that changed nothing stamped a double
-// progression's raised session, or a bodyweight climb, as the plan: "Plan changed", the raise
-// undone within the session, the climb started again at the next one (#275).
 // Settings → Workout → Rate warm-ups too (#1374, thanks @lodepav for the idea in #1374).
 describe('rate warm-ups too, switched off', () => {
   const ramped = () => exercise('plain-bench', [false, false], {
@@ -1384,9 +1382,9 @@ describe('workout list view', () => {
     await act(async () => { focusButton(units()[1]).dispatchEvent(new dom.Event('click', { bubbles: true })) })
     expect(mocks.S.active.cur).toBe(1)
 
-    // The list is the saved default here, so the tap only moves the mark and the list stays.
+    // The tap only moves the mark; the layout is not something a tap can change.
     await rerender()
-    expect(mocks.S.active.workoutView).toBeUndefined()
+    expect(mocks.S.active.workoutView).toBe('list')
     expect(units()[0].textContent).not.toContain('Current')
     expect(units()[1].textContent).toContain('Current')
     expect(focusButton(units()[0])).toBeTruthy()
@@ -1620,37 +1618,31 @@ describe('workout view header menu', () => {
     expect(menu.sections.map(g => g.more ? 'more' : g.items.filter(Boolean).map(it => it.label))).toEqual([
       ['Workout settings'], ['Pause workout', 'Add exercise', 'Add session note'], 'more',
     ])
-    expect(menuItemsOf({ sections: menu.sections[2].more }).map(it => it.label)).toEqual(['Add routine', 'Rename workout', 'Collapse completed exercises', 'Don’t count for progression'])
+    expect(menuItemsOf({ sections: menu.sections[2].more }).map(it => it.label)).toEqual(['Add routine', 'Rename workout', 'Don’t count for progression'])
     // No Discard here: it ended this menu as a red trash, right where the exercise ⋯ keeps
     // Remove exercise, and got hit by mistake (#751). The Finish sheet has it.
     expect(menuItemsOf(menu).map(it => it.label)).toEqual([
-      'Workout settings', 'Pause workout', 'Add exercise', 'Add session note', 'Add routine', 'Rename workout', 'Collapse completed exercises', 'Don’t count for progression',
+      'Workout settings', 'Pause workout', 'Add exercise', 'Add session note', 'Add routine', 'Rename workout', 'Don’t count for progression',
     ])
     expect(menuItemsOf(menu).some(it => it.danger)).toBe(false)
     expect(item(menu, 'Workout settings').sub).toBe('1:30 rest · Silent')
     expect(item(menu, 'Don’t count for progression')).toMatchObject({ sub: 'Every exercise in this workout', on: false })
+    // One layout: nothing here switches it.
+    expect(item(menu, 'Layout')).toBeUndefined()
 
     await act(async () => { item(menu, 'Rename workout').onClick() })
     expect(mocks.renameWorkoutSheet).toHaveBeenCalled()
   })
 
-  it('toggles completed exercises for the running list session and can show them again', async () => {
-    await mount([exercise('bench', [true]), exercise('row', [false])], 1, { active: { workoutView: 'list' } })
-    let menu = await openMenu()
-    expect(item(menu, 'Collapse completed exercises').on).toBe(false)
-    await act(async () => { item(menu, 'Collapse completed exercises').onClick() })
-    await rerender()
+  it('folds finished exercises while the setting is on, and shows them again when it is off', async () => {
+    await mount([exercise('bench', [true]), exercise('row', [false])], 1, { active: { workoutView: 'list' }, collapseCompleted: true })
     expect(container.querySelectorAll('.wl-summary').length).toBe(1)
-    expect(mocks.S.collapseCompleted).toBeUndefined()
-    menu = await openMenu()
-    expect(item(menu, 'Collapse completed exercises').on).toBe(true)
-    await act(async () => { item(menu, 'Collapse completed exercises').onClick() })
+    mocks.S.collapseCompleted = false
     await rerender()
     expect(container.querySelector('.wl-summary')).toBeNull()
     expect(container.querySelectorAll('[role="checkbox"]').length).toBe(2)
   })
-
-  })
+})
 
 describe('collapsing completed workout exercises', () => {
   const units = () => [...container.querySelectorAll('.wl-unit')]
@@ -1838,16 +1830,11 @@ describe('list layout: only what is left to do (Discord request, #241)', () => {
     expect(mocks.scrollCalls).toEqual([])
   })
 
-  it('is one switch in Settings for every session, and the workout menu still flips it for this one', async () => {
+  it('is one switch in Settings for every session', async () => {
     await mount([exercise('bench', [true]), exercise('row', [false])], 1, { collapseCompleted: true, active: { workoutView: 'list' } })
     expect(container.querySelectorAll('.wl-summary').length).toBe(1)
-    await click(container.querySelector('button[aria-label="Workout options"]'))
-    const toggleItem = menuItemsOf(mocks.menuSheet.mock.calls.at(-1)[0]).find(it => it.label === 'Collapse completed exercises')
-    expect(toggleItem.on).toBe(true)
-    await act(async () => { toggleItem.onClick() })
+    mocks.S.collapseCompleted = false
     await rerender()
-    expect(mocks.S.active.collapseCompleted).toBe(false)
-    expect(mocks.S.collapseCompleted).toBe(true)
     expect(container.querySelector('.wl-summary')).toBeNull()
   })
 
@@ -2068,6 +2055,24 @@ describe('workout controls: the more menu and the set menu', () => {
     await mount([exercise('plain-bench', [false])])
     await act(async () => { setButtons()[0].dispatchEvent(new dom.Event('click', { bubbles: true })) })
     expect(item('How hard it felt')).toBeUndefined()
+  })
+
+  // A set no longer gets a rest of its own from its menu; one that already carries one (an older
+  // workout, a plan's intensifier) still rests what it says, and the menu does not offer to change it.
+  it('rests what a set already carries, and the exercise rest for one that carries none', async () => {
+    await mount([exercise('ramped-squat', [false, false, false, false], {
+      target: { mode: 'reps', reps: 6, weight: 125, bodyweight: false, restSec: 150 },
+      sets: [{ w: 125, r: 6, done: false, restSec: 0 }, { w: 125, r: 6, done: false, restSec: 240 }, { w: 125, r: 6, done: false }, { w: 125, r: 6, done: false }],
+    })])
+    await toggleSet(0)
+    expect(mocks.startRest).toHaveBeenLastCalledWith(0, 0, expect.objectContaining({ forSet: 0 }))
+    await toggleSet(1)
+    expect(mocks.startRest).toHaveBeenLastCalledWith(240, 0, expect.objectContaining({ forSet: 1 }))
+    await toggleSet(2)
+    expect(mocks.startRest).toHaveBeenLastCalledWith(150, 0, expect.objectContaining({ forSet: 2 }))
+
+    await act(async () => { setButtons()[1].dispatchEvent(new dom.Event('click', { bubbles: true })) })
+    expect(item('Rest after this set')).toBeUndefined()
   })
 
   it('marks a set as taken to failure from its menu, with an F on its number, and back', async () => {
@@ -2525,7 +2530,13 @@ describe('mark all sets done while logging a past workout', () => {
     expect(mocks.workoutCompleteSheet).toHaveBeenCalledTimes(1)
   })
 
-    it('is not offered once every set is ticked', async () => {
+  it('is not offered in a live workout, where a stray tap would tick a whole session', async () => {
+    await mount([exercise('plain-bench', [false, true]), exercise('plain-row', [false])], 0, { active: { routineIds: [] } })
+    const menu = await openMenu()
+    expect(menuItemsOf(menu).map(it => it.label)).not.toContain('Mark all sets done')
+  })
+
+  it('is not offered once every set is ticked', async () => {
     await mount([exercise('plain-bench', [true])], 0, { active: { routineIds: [] } })
     expect(labels(await openMenu())).not.toContain('Mark all sets done')
   })
@@ -2591,7 +2602,7 @@ describe('the workout screen chrome (v1.3.11)', () => {
       [undefined, ['Add note', 'Swap exercise', 'Add warm-up set', 'Rest timer', 'History']],
       ['More', [
         ['Exercise', ['How to do it']],
-        ['Order and supersets', ['Make superset with next']],
+        [undefined, ['Make superset with next']],
         ['This session', ['Don’t count for progression']],
       ]],
       [undefined, ['Remove exercise']],
@@ -2727,7 +2738,16 @@ describe('a set\'s own form video (v1.4.4)', () => {
   const ref = { kind: 'video', hash: HASH, mime: 'video/mp4', size: 3000000, width: 720, height: 1280, dur: 7.2, at: 1 }
   afterEach(() => { filmMocks.filmSetSheet.mockClear() })
 
-      it('a filmed set wears a badge that opens its player right there, and its menu plays it', async () => {
+  it('nothing in the workout offers to film a set', async () => {
+    await mount([exercise('plain-bench', [true, false])])
+    await click(container.querySelectorAll('.setrow .n')[1])
+    expect(label('Film this set')).toBeUndefined()
+    await click(container.querySelector('.exhd button[title="More"]'))
+    expect(label('Film a set')).toBeUndefined()
+    expect(filmMocks.filmSetSheet).not.toHaveBeenCalled()
+  })
+
+  it('a filmed set wears a badge that opens its player right there, and its menu plays it', async () => {
     const bench = exercise('plain-bench', [true, false])
     bench.sets[0].media = [ref]
     await mount([bench])

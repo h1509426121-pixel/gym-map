@@ -3955,9 +3955,9 @@ export function beginWorkout(routineIds, bw, { id = null, start = null, lead = n
       routineIds: rids,
       name: routines.length ? deriveSessionName(routines.map(r => r.name)) : first.length ? deriveSessionName(lead.routines.map(r => r.name)) : t('Freestyle'),
       bw: bw || null, cur: 0, entries,
-      // Snapshot the layout at start so the header ⋮ can change it for this session only —
-      // changing the saved default (Settings → Workout view) mid-session leaves it alone.
-      workoutView: st.workoutView || 'cards',
+      // One layout: the whole session on one page. A session carries it so that one already
+      // running in another layout when this shipped keeps what it had (views/Workout.jsx).
+      workoutView: 'list',
     }
   })
   // "Go lighter" from the check-in (lib/daily-form.js): today's numbers only, said so.
@@ -3987,7 +3987,7 @@ export function repeatWorkout(w, close) {
     s.active = {
       id: uid(), d: todayISO(), start: Date.now(), routineIds: [],
       name: w.name || t('Freestyle'), bw: null, cur: 0, entries,
-      workoutView: s.workoutView || 'cards',
+      workoutView: 'list',
     }
   })
   useUI.getState().stopRest()
@@ -4009,7 +4009,7 @@ export function startBuiltSession(cfgs, name, close, { to = '/training' } = {}) 
     s.active = {
       id: uid(), d: todayISO(), start: Date.now(), routineIds: [],
       name: name || t('Freestyle'), bw: null, cur: 0, entries,
-      workoutView: s.workoutView || 'cards',
+      workoutView: 'list',
     }
   })
   useUI.getState().stopRest()
@@ -4123,8 +4123,8 @@ function beginBackfill({ iso, time, durationMin, routineIds, replaceId }) {
       name: routines.length ? deriveSessionName(routines.map(r => r.name)) : t('Freestyle'),
       bw: null, cur: 0, entries,
       backfill: { durationMin, replaceId: replaceId || null },
-      // Same layout snapshot as a live session (see beginWorkout).
-      workoutView: st.workoutView || 'cards',
+      // Same layout as a live session (see beginWorkout).
+      workoutView: 'list',
     }
   })
   useUI.getState().stopRest()
