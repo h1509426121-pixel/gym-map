@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { useDuo } from '../store/useDuo.js'
@@ -14,6 +14,7 @@ import { liveActive, lastLine, todayIds } from '../lib/easy-today.js'
 import { startToday, toggleRow } from '../lib/easy-quick-record.js'
 import { buildCombinedEntries } from '../lib/session-merge.js'
 import { todayISO } from '../lib/format.js'
+import { ActiveWorkout } from '../views/Workout.jsx'
 import { Button, Check } from './ui.jsx'
 
 // 单动作记录弹层 —— 训练首页点开一个动作后出现的底部面板，也是今天训练唯一的记组界面。
@@ -29,9 +30,6 @@ import { Button, Check } from './ui.jsx'
 
 const list = v => (Array.isArray(v) ? v : [])
 const store = () => useStore.getState()
-
-// 原生记录块按需加载：只有真正记组时才需要它，训练首页本身不背着它。
-const NativeBlock = lazy(() => import('../views/Workout.jsx').then(m => ({ default: m.ActiveWorkout })))
 
 /** 一个数字输入：显示当前值，敲进去就写；清空时不写（失焦后回到原值）。 */
 function NumField({ value, label, integer = false, onCommit }) {
@@ -60,9 +58,7 @@ function NumField({ value, label, integer = false, onCommit }) {
 
 function LiveBlock({ idx, close }) {
   return <>
-    <Suspense fallback={<p className="small dim">正在打开…</p>}>
-      <NativeBlock embedded only={idx} />
-    </Suspense>
+    <ActiveWorkout embedded only={idx} />
     <Button variant="primary" onClick={close} style={{ marginTop: 10 }}>完成</Button>
   </>
 }
