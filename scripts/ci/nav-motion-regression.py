@@ -147,9 +147,11 @@ class Session:
 
         `path` ending in '/' matches by prefix (a routine or a muscle has an id). `keep`: the page
         before it may stay on screen while its module is on its way (first entry, slow network).
+        Only the page on screen counts: a first-level page opened before stays mounted underneath
+        a second-level one (App.jsx parks it hidden), so `#app` can hold more than one `.page`.
         """
         self.page.wait_for_function("""path => {
-          const pages = [...document.querySelectorAll('#app > .page')];
+          const pages = [...document.querySelectorAll('#app > .page:not(.under)')];
           return pages.length === 1 && pages[0].dataset.path.startsWith(path);
         }""", arg=path, timeout=10000)
         self.page.wait_for_timeout(650)          # the longest animation is .38s: let it finish, then read the frames
@@ -400,7 +402,7 @@ def scenario_scroll_and_state(browser, url, errors):
         s.open("新建计划", "/plan/r/", "vpush")
         name = s.page.locator(f'{TOP} input[data-tour="routine-name"]').first
         name.fill("回归测试计划")
-        s.page.evaluate("el => { el.__kept = true }", s.page.locator("#app > .page").element_handle())
+        s.page.evaluate("el => { el.__kept = true }", s.page.locator("#app > .page:not(.under)").element_handle())
         s.row("添加动作").click()
         s.page.wait_for_selector("#modal-root.open", timeout=5000)
         s.mark_now()
@@ -408,7 +410,7 @@ def scenario_scroll_and_state(browser, url, errors):
         s.page.wait_for_function("() => !document.querySelector('#modal-root.open')", timeout=5000)
         s.settle(400)
         assert name.input_value() == "回归测试计划", "弹层关闭后名字丢了"
-        assert s.page.evaluate("!!document.querySelector('#app > .page').__kept"), "弹层开合让页面重新挂载了"
+        assert s.page.evaluate("!!document.querySelector('#app > .page:not(.under)').__kept"), "弹层开合让页面重新挂载了"
         assert not s.segment(), "弹层开合让页面重新挂载了"
         s.row("添加动作").click()
         s.page.wait_for_selector("#modal-root.open", timeout=5000)
@@ -459,8 +461,12 @@ def scenario_edge_swipe(browser, url, errors):
         s.release(s.touch([(6, 420), (40, 422), (66, 424), (67, 424, 250)]))
         s.settle(500)
         assert s.hash() == "#/library", "取消的侧滑不该换页"
-        assert s.page.evaluate("document.querySelectorAll('#app > .page').length") == 1, "取消的侧滑应把预览撤掉"
-        assert s.page.evaluate("getComputedStyle(document.querySelector('#app > .page')).transform") in ("none", "matrix(1, 0, 0, 1, 0, 0)"), "取消后页面应回到原位"
+        # 预览撤掉之后，屏幕上仍只有这一页；一级页面容器停在下面（App.jsx 把它停靠隐藏），
+        # 所以这里数的是「可见的页」，并确认停在下面的那一页确实看不见。
+        assert s.page.evaluate("document.querySelectorAll('#app > .page:not(.under)').length") == 1, "取消的侧滑应把预览撤掉"
+        assert s.page.evaluate("""() => [...document.querySelectorAll('#app > .page.under')]
+          .every(p => getComputedStyle(p).visibility === 'hidden')"""), "取消后垫在下面的页面应恢复隐藏"
+        assert s.page.evaluate("getComputedStyle(document.querySelector('#app > .page:not(.under)')).transform") in ("none", "matrix(1, 0, 0, 1, 0, 0)"), "取消后页面应回到原位"
         # 完成：滑过三分之一
         cdp = s.touch([(6, 420), (60, 422), (130, 424), (220, 424)])
         assert s.page.evaluate("!!document.querySelector('#app > .page.under')"), "滑动时上一页应垫在下面"
@@ -469,8 +475,8 @@ def scenario_edge_swipe(browser, url, errors):
         s.release(cdp)
         s.page.wait_for_function("() => location.hash === '#/plan' && document.querySelectorAll('#app > .page').length === 1", timeout=5000)
         s.settle(300)
-        assert s.page.evaluate("!!document.querySelector('#app > .page').__kept"), "侧滑落地后应是预览的那个页面元素，没有重新挂载"
-        assert s.page.evaluate("document.querySelector('#app > .page').className") == "page", "侧滑落地不该再播进场动画"
+        assert s.page.evaluate("!!document.querySelector('#app > .page:not(.under)').__kept"), "侧滑落地后应是预览的那个页面元素，没有重新挂载"
+        assert s.page.evaluate("document.querySelector('#app > .page:not(.under)').className") == "page", "侧滑落地不该再播进场动画"
         assert abs(s.scroll_y() - y) <= 2, f"侧滑返回后滚动位置是 {s.scroll_y()}，应为 {y}"
     finally:
         s.close()
@@ -484,7 +490,7 @@ def scenario_edge_swipe(browser, url, errors):
         s.page.wait_for_function("() => location.hash === '#/data'", timeout=5000)
         s.settle(400)
         assert not any(x["anims"] for x in s.segment()), "减少动态效果时不该有动画"
-        assert s.page.evaluate("getComputedStyle(document.querySelector('#app > .page')).animationName") == "none"
+        assert s.page.evaluate("getComputedStyle(document.querySelector('#app > .page:not(.under)')).animationName") == "none"
     finally:
         s.close()
 
@@ -547,11 +553,11 @@ def scenario_stations(browser, url, errors):
     """一级页面：底栏与左右滑动只显示 / 隐藏，不重挂、不动画；今日与周计划可来回；纵向拖动不换站。"""
     s = Session(browser, url, errors)
     try:
-        s.page.evaluate("el => { el.__kept = true }", s.page.locator("#app > .page").element_handle())
+        s.page.evaluate("el => { el.__kept = true }", s.page.locator("#app > .page:not(.under)").element_handle())
         s.tab("training", "/training")
         s.tab("data", "/data")
         s.tab("recovery", "/recovery")
-        assert s.page.evaluate("!!document.querySelector('#app > .page').__kept"), "一级页面之间切换不应重新挂载页面容器"
+        assert s.page.evaluate("!!document.querySelector('#app > .page:not(.under)').__kept"), "一级页面之间切换不应重新挂载页面容器"
         s.release(s.touch([(300, 500), (220, 502), (120, 504)]))
         s.arrive("/training", None, "左滑到训练")
         s.release(s.touch([(300, 500), (295, 560), (290, 640)]))
@@ -574,7 +580,7 @@ def scenario_reduced_motion(browser, url, errors):
     try:
         s.settings()
         s.open("关于", "/settings/about", "vpush")
-        assert s.page.evaluate("getComputedStyle(document.querySelector('#app > .page')).animationName") == "none"
+        assert s.page.evaluate("getComputedStyle(document.querySelector('#app > .page:not(.under)')).animationName") == "none"
         s.tap_back("/settings", "vpop")
     finally:
         s.close()

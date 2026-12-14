@@ -55,7 +55,7 @@ describe('the worker keeps the on-demand code too', () => {
     expect(asked).toEqual(['index.html', './assets/index-new.js'])
   })
 
-  it('the build lists code and styles, not the language packs (but the English steps)', () => {
+  it('the build lists code and styles, and only the language packs this build loads (Chinese)', () => {
     const chunk = (...moduleIds) => ({ type: 'chunk', moduleIds })
     const bundle = {
       'assets/index-a.js': chunk('/app/frontend/src/main.jsx'),
@@ -65,12 +65,15 @@ describe('the worker keeps the on-demand code too', () => {
       'assets/ru-e.js': chunk('/app/frontend/src/exercise-names/ru.js'),
       'assets/index-f.css': { type: 'asset' },
       'icon-512.png': { type: 'asset' },
-      // the English steps and descriptions every language falls back to: offline as well
-      'assets/en-g.js': chunk('/app/frontend/src/instr/en.js'),
-      'assets/en-h.js': chunk('/app/frontend/src/exercise-desc/en.js'),
-      'assets/de-i.js': chunk('/app/frontend/src/exercise-desc/de.js'),
+      // Easy Pro 的界面语言固定为简体中文：只有中文的步骤与说明会在离线时用到。
+      'assets/zh-g.js': chunk('/app/frontend/src/instr/zh.js'),
+      'assets/zh-h.js': chunk('/app/frontend/src/exercise-desc/zh.js'),
+      // 英文回退包与其它语言：用到时现取，不在第一次访问时下载。
+      'assets/en-i.js': chunk('/app/frontend/src/instr/en.js'),
+      'assets/en-j.js': chunk('/app/frontend/src/exercise-desc/en.js'),
+      'assets/de-k.js': chunk('/app/frontend/src/exercise-desc/de.js'),
     }
-    expect(lazyAssets(bundle)).toEqual(['./assets/de-i.js', './assets/en-g.js', './assets/en-h.js', './assets/index-a.js', './assets/index-f.css', './assets/media-ingest-b.js'])
+    expect(lazyAssets(bundle)).toEqual(['./assets/index-a.js', './assets/index-f.css', './assets/media-ingest-b.js', './assets/zh-g.js', './assets/zh-h.js'])
   })
 
   it('the build stamps the worker with both', () => {
