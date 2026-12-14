@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { isStationPath, levelOf, nameOf, routeOf, upOf } from './easy-nav.js'
+import { isStationPath, levelOf, nameOf, routeOf, upOf, PAGE_ROUTES } from './easy-nav.js'
 import { STATIONS } from './easy-pager.js'
 
 it('the first-level pages are the four stations, and nothing else is one', () => {
@@ -27,13 +27,15 @@ it('a path says nothing about its level: the feature pages are second-level page
 })
 
 // A route added to App.jsx without a place in the model would fade in from everywhere and have
-// nowhere to go back to, so the table is checked against the routes themselves.
-it('every page App.jsx serves is in the model', () => {
+// nowhere to go back to, so the table is checked against the routes themselves. And the other way
+// round: a page that is no longer served leaves the table with it.
+it('the model is exactly the pages App.jsx serves', () => {
   const src = readFileSync(fileURLToPath(new URL('../App.jsx', import.meta.url)), 'utf8')
   const routes = [...src.matchAll(/<Route path="([^"]+)"/g)].map(m => m[1])
   const pages = routes.filter(p => p !== '*' && !src.includes(`<Route path="${p}" element={<Navigate`))
   expect(pages.length).toBeGreaterThan(25)
   for (const p of pages) expect(routeOf(p.replace(/:[^/]+/g, 'x')), p).not.toBeNull()
+  for (const r of PAGE_ROUTES) expect(pages, r.path).toContain(r.path)
 })
 
 it('up is another page of the model, never one below the page itself', () => {

@@ -21,7 +21,8 @@ import { STATIONS } from './easy-pager.js'
 /** 是不是一级页面的路径（四个站点）。 */
 export const isStationPath = p => STATIONS.some(s => s.path === String(p || ''))
 
-const PAGES = [
+/** Every page route of the app, with its place in the hierarchy (App.jsx serves exactly these). */
+export const PAGE_ROUTES = [
   // 设置：独立全屏页。
   { path: '/settings', level: 1, up: '/recovery', name: '设置' },
 
@@ -50,11 +51,7 @@ const PAGES = [
   { path: '/plan/loop', level: 2, up: '/plan', name: '计划' },
   { path: '/plan/programmes', level: 2, up: '/plan', name: '训练周期' },
   { path: '/workout', level: 2, up: '/training', name: '训练' },
-  { path: '/checkin', level: 2, up: '/training', name: '签到' },
   { path: '/muscles', level: 2, up: '/library', name: '肌群' },
-  { path: '/structural-balance', level: 2, up: '/stats', name: '肌群平衡' },
-  { path: '/tools', level: 2, up: '/stats', name: '工具' },
-  { path: '/journal', level: 2, up: '/stats', name: '训练笔记' },
   { path: '/progress-photos', level: 2, up: '/stats', name: '进度照片' },
 
   // 三级页：二级页下面的详情。
@@ -73,7 +70,7 @@ export const routeOf = p => {
   const path = String(p || '')
   const station = STATIONS.find(s => s.path === path)
   if (station) return { path, level: 0, up: null, name: station.name }
-  return PAGES.find(r => r.path === path) || PAGES.find(r => r.path.includes(':') && sameShape(r.path, path)) || null
+  return PAGE_ROUTES.find(r => r.path === path) || PAGE_ROUTES.find(r => r.path.includes(':') && sameShape(r.path, path)) || null
 }
 
 /** How deep a page sits (0 = a first-level page); null for a path that is no page. */
