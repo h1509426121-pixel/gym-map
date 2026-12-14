@@ -16,7 +16,7 @@ import { OFFLINE_OFF_MODULES } from '../lib/build-caps.js'
 export const PAGES = {
   // Settings → Modules (v1.4.4): whole feature areas on and off (views/Modules.jsx).
   modules: { title: 'Modules', icon: 'grid', tint: 'var(--blue)', kw: 'modules features plugins extras enable disable turn on off hide simplify lean minimal clutter just training everything preset' },
-  workout: { title: 'Workout settings', icon: 'play', tint: 'var(--green)' },
+  workout: { title: 'Workout', icon: 'play', tint: 'var(--green)' },
   alerts: { title: 'Rest alerts', icon: 'speaker', tint: 'var(--pink)' },
   reminders: { title: 'Reminders', icon: 'bell', tint: 'var(--red)', kw: 'reminder notification sound tone ringtone' },
   plan: { title: 'Plan & schedule', icon: 'calendar', tint: 'var(--orange)' },

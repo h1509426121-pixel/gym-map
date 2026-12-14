@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import SpNav from '../components/SpNav.jsx'
 import { Button, SearchField } from '../components/ui.jsx'
 import { useStore } from '../store/useStore.js'
@@ -142,6 +142,9 @@ function GymItemDetail({ item, linked, lastUse, substitutes, unit, req, added, o
 
 export default function EasyGymMap() {
   const nav = useNavigate()
+  const loc = useLocation()
+  // 从设置首页的「训练场馆」进来，返回就回设置；其它时候回训练。
+  const home = loc.state?.from === '/settings' ? { label: '设置', to: '/settings' } : { label: '训练', to: '/training' }
   const [params, setParams] = useSearchParams()
   const S = useStore(s => s.S)
   const update = useStore(s => s.update)
@@ -444,8 +447,8 @@ export default function EasyGymMap() {
     <div className="narrow">
       <SpNav
         title={req ? req.title || '选择器械' : portrait ? '地图' : '器械地图'}
-        backLabel={req ? '返回' : '训练'}
-        backTo={req ? req.backTo || '/training' : '/training'}
+        backLabel={req ? '返回' : home.label}
+        backTo={req ? req.backTo || '/training' : home.to}
         summary={map ? `${map.name} · ${summary.total} 台器械${summary.off ? ` · ${summary.off} 台不可用` : ''}` : '还没有场馆地图'}
         actions={req
           ? <Button variant="ghost" size="sm" onClick={() => nav(req.backTo || '/training')}>完成</Button>

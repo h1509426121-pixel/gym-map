@@ -124,9 +124,9 @@ describe('the root', () => {
     // #1105: what you change each week, then what you set once, then connections (option C)
     // Easy Pro's policy: no Integrations page (the module is off, but the page carried no `mod` of
     // its own) and no assistants row (that screen is not served).
-    expect(titles()).toEqual(['账户', '健康设备', '回收站与冲突记录', 'Workout settings', 'Rest alerts', 'Plan & schedule', 'Units & language', 'Equipment', 'Look & Home', 'Modules', 'Data & backup', '隐私与安全', 'About & updates'])
+    expect(titles()).toEqual(['账户', '健康设备', '回收站与冲突记录', 'Workout', 'Rest alerts', 'Plan & schedule', 'Units & language', 'Equipment', 'Look & Home', 'Modules', 'Data & backup', '隐私与安全', 'About & updates'])
     expect([...host.querySelectorAll('.sect-t')].map(h => h.textContent)).toEqual(['Training', 'Set once'])
-    expect(rowTitled('Workout settings').querySelector('.lrow-v').textContent).toBe('1:30 rest')
+    expect(rowTitled('Workout').querySelector('.lrow-v').textContent).toBe('1:30 rest')
     expect(rowTitled('Rest alerts').querySelector('.lrow-v').textContent).toBe('Sound · Vibrate')
     expect(rowTitled('Plan & schedule').querySelector('.lrow-v').textContent).toMatch(/^Fixed Week · Mon/)
     expect(rowTitled('Units & language').querySelector('.lrow-v').textContent).toBe('kg')
@@ -187,7 +187,7 @@ describe('the root', () => {
 
   it('marks the page rows so a long preview wraps instead of losing its second half', () => {
     mount()
-    const rows = ['Workout settings', 'Rest alerts', 'Plan & schedule', 'Units & language', 'Look & Home'].map(rowTitled)
+    const rows = ['Workout', 'Rest alerts', 'Plan & schedule', 'Units & language', 'Look & Home'].map(rowTitled)
     for (const r of rows) expect(r.classList.contains('sp-root-row')).toBe(true)
     // index.css: the marked rows' value may wrap, and never shrinks below its longest word
     const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8')
@@ -208,10 +208,10 @@ describe('the root', () => {
   it('previews a rest that was never on the old list, and no timer at all', () => {
     mocks.S.restSec = 105
     mount()
-    expect(rowTitled('Workout settings').querySelector('.lrow-v').textContent).toBe('1:45 rest')
+    expect(rowTitled('Workout').querySelector('.lrow-v').textContent).toBe('1:45 rest')
     mocks.S.restSec = 0
     mount()
-    expect(rowTitled('Workout settings').querySelector('.lrow-v').textContent).toBe('No rest timer')
+    expect(rowTitled('Workout').querySelector('.lrow-v').textContent).toBe('No rest timer')
   })
 
   it('signed in to Easy Pro, the card names that account; the base\'s server user no longer speaks for it', () => {
@@ -573,7 +573,7 @@ describe('the pages', () => {
     expect(host.querySelector('.sp-back').hasAttribute('aria-label')).toBe(false)   // its name is the word it shows
     expect(host.querySelector('.sp-title').textContent).toBe('Rest alerts')
     mount('advanced')
-    expect(host.querySelector('.sp-back').textContent).toBe('Workout settings')
+    expect(host.querySelector('.sp-back').textContent).toBe('Workout')
     act(() => host.querySelector('.sp-back').click())
     expect(mocks.navs.at(-1)).toEqual(['/settings/workout', { replace: true }])
   })
@@ -668,8 +668,8 @@ describe('searchSettings', () => {
   })
 
   it('names Fine-tuning under Workout, and keeps to the rows this device shows', () => {
-    expect(pageTrail('advanced', tr)).toBe('Workout settings › Fine-tuning')
-    expect(searchSettings('overtime', guestWeb, tr)[0].trail).toBe('Workout settings › Fine-tuning')
+    expect(pageTrail('advanced', tr)).toBe('Workout › Fine-tuning')
+    expect(searchSettings('overtime', guestWeb, tr)[0].trail).toBe('Workout › Fine-tuning')
     expect(searchSettings('nudge', guestWeb, tr)).toEqual([])                              // no Reminders for a web guest
     expect(searchSettings('nudge', { ...guestWeb, user: { id: 'u' } }, tr)).toEqual([])         // no push in this browser
     expect(searchSettings('nudge', { ...guestWeb, user: { id: 'u' }, pushOK: true }, tr)).toEqual([])   // the reminder is off

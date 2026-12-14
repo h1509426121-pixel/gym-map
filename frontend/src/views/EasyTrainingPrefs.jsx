@@ -9,7 +9,7 @@ import { isOn } from '../lib/modules.js'
 import { EASY_OFF_PAGES, EASY_POLICY_OFF_PAGES, easyPolicyActive } from '../lib/easy-policy.js'
 import { pageVisible } from './settings-pages.js'
 
-// 训练偏好 —— 设置首页「训练偏好」入口的二级页。
+// 训练设置 —— 设置首页「训练设置」入口的二级页。
 //
 // 详细训练参数（热身、休息计时、记录方式、训练中的显示）在这里进；计划与日程、提醒、器械与重量、
 // 功能模块是同一组训练设置，也收在这一页，设置首页不再逐行铺开。
@@ -35,7 +35,7 @@ export default function EasyTrainingPrefs() {
 
   return (
     <div className="narrow">
-      <SpNav title="训练偏好" backLabel="设置" backTo="/settings" />
+      <SpNav title="训练设置" backLabel="设置" backTo="/settings" />
 
       <Section>
         {rows.map(r => (
