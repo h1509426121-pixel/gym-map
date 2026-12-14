@@ -186,7 +186,7 @@ export default function EasyHealth() {
 
   return (
     <div className="narrow">
-      <SpNav title="健康记录" backLabel={backLabel || '数据'} backTo={backLabel ? undefined : '/data'} onBack={backLabel ? () => nav(-1) : undefined}
+      <SpNav title="健康与营养" backLabel={backLabel || '数据'} backTo={backLabel ? undefined : '/data'} onBack={backLabel ? () => nav(-1) : undefined}
         summary={line ? line : `${iso === today ? '今天' : cnDate(iso)}还没有手填记录`}
         actions={<Button variant="ghost" size="sm" onClick={openMore}>更多</Button>} />
 

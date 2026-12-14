@@ -302,6 +302,18 @@ export function applyXiaomiPayload(S, payload, { now = Date.now() } = {}) {
   return { weights, fields, skipped, devices: Object.keys(devices).length, lastSyncAt }
 }
 
+/** 落库结果（applyXiaomiPayload 的返回值）→ 一句给用户看的话。读取与导入文件共用。 */
+export function describeXiaomiApply(out) {
+  const parts = []
+  if (out.weights) parts.push(`新增体重 ${out.weights} 条`)
+  if (out.fields) parts.push(`更新测量值 ${out.fields} 项`)
+  const manual = out.skipped.filter(x => x.reason === 'manual-wins').length
+  const removed = out.skipped.filter(x => x.reason === 'removed').length
+  if (manual) parts.push(`${manual} 条体重因当天已有手填记录而没有写入`)
+  if (removed) parts.push(`${removed} 条体重已被你删除，没有恢复`)
+  return parts.length ? parts.join('；') + '。' : '没有新的读数。'
+}
+
 /**
  * 把一台设备从本机列表里拿掉：设备快照留在已解绑记录里（可以放回），历史读数与来源标记一律保留。
  * 服务端的绑定没有变 —— 这里只是这台设备上的显示。

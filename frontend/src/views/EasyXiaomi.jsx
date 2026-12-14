@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { confirmSheet, menuSheet } from '../sheets.jsx'
-import { KIND_LABEL, SOURCE_LABEL, restoreXiaomiDevice, unbindXiaomiDevice, when, xiaomiSummary } from '../lib/easy-xiaomi.js'
+import { KIND_LABEL, SOURCE_LABEL, describeXiaomiApply, restoreXiaomiDevice, unbindXiaomiDevice, when, xiaomiSummary } from '../lib/easy-xiaomi.js'
 import { getEasyAccount } from '../lib/easy-account-singleton.js'
 import { loginMessage } from '../lib/easy-account-auth.js'
 import SpNav from '../components/SpNav.jsx'
@@ -14,18 +14,6 @@ import { Section, Row, Button } from '../components/ui.jsx'
 // 原始读数不在这里铺开：点开一台设备，在设备详情页（/xiaomi/device/:id）按天看它读到的数值与来源。
 // 导入 JSON 文件属于备份与导入，不在这一页；隐藏与恢复来源这些低频操作收在「更多」里；隐藏只是从
 // 这台设备的列表里去掉，不叫「解除授权」——授权、解绑、读取与同步显示的都是真实状态。
-
-/** 落库结果 → 一句给用户看的话。 */
-function describe(out) {
-  const parts = []
-  if (out.weights) parts.push(`新增体重 ${out.weights} 条`)
-  if (out.fields) parts.push(`更新测量值 ${out.fields} 项`)
-  const manual = out.skipped.filter(x => x.reason === 'manual-wins').length
-  const removed = out.skipped.filter(x => x.reason === 'removed').length
-  if (manual) parts.push(`${manual} 条体重因当天已有手填记录而没有写入`)
-  if (removed) parts.push(`${removed} 条体重已被你删除，没有恢复`)
-  return parts.length ? parts.join('；') + '。' : '没有新的读数。'
-}
 
 export default function EasyXiaomi() {
   const nav = useNavigate()
@@ -51,7 +39,7 @@ export default function EasyXiaomi() {
       const r = await account.syncHealth()
       if (owner !== account.status().owner) return
       setResult({ ok: true, text: r.binding === 'bound'
-        ? '已读取近 90 天。' + describe(r.out)
+        ? '已读取近 90 天。' + describeXiaomiApply(r.out)
         : '这个账户还没有绑定设备数据。请联系管理员确认授权。' })
     } catch (e) {
       const offline = !navigator.onLine && owner === account.status().owner
@@ -121,7 +109,7 @@ export default function EasyXiaomi() {
 
       {/* 设备读不到时，手动记录照常可用：这一行永远在。 */}
       <Section>
-        <Row icon="heart" iconTint="var(--red)" title="手动健康与营养记录" subtitle="饮水 · 睡眠 · 营养 · 步数，不依赖设备" accessory="chevron"
+        <Row icon="heart" iconTint="var(--red)" title="健康与营养" subtitle="手动记的饮水 · 睡眠 · 营养 · 步数，不依赖设备" accessory="chevron"
           onClick={() => nav('/health', { state: { from: '/xiaomi' } })} />
       </Section>
 

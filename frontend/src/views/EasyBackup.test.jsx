@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// 备份与恢复：导出、导入、旧数据导入都在这里；导入前「替换还是合并」的确认照旧。
+// 备份与恢复：导出、导入、旧数据导入与小米健康读数文件都在这里；导入前「替换还是合并」的确认照旧。
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -10,13 +10,17 @@ const mocks = vi.hoisted(() => ({
   navs: [], toasts: [], from: null,
   menuSheet: vi.fn(), confirmSheet: vi.fn(),
   importConflict: vi.fn(async () => null), importBackup: vi.fn(),
+  updates: [], applyXiaomiPayload: vi.fn(() => ({ weights: 1, fields: 2, skipped: [] })),
 }))
 vi.mock('react-router-dom', () => ({
   useLocation: () => ({ state: mocks.from ? { from: mocks.from } : null }),
   useNavigate: () => (...a) => mocks.navs.push(a),
 }))
 vi.mock('../store/useStore.js', () => {
-  const snap = () => ({ S: { workouts: [] }, importConflict: mocks.importConflict, importBackup: mocks.importBackup })
+  const snap = () => ({
+    S: { workouts: [] }, importConflict: mocks.importConflict, importBackup: mocks.importBackup,
+    update: fn => { mocks.updates.push(fn); fn({ workouts: [] }) },
+  })
   const useStore = selector => selector(snap())
   useStore.getState = snap
   return { useStore }
@@ -35,6 +39,14 @@ vi.mock('../lib/backup-media.js', () => ({
 }))
 vi.mock('../components/CsvExportSheet.jsx', () => ({ csvExportSheet: vi.fn() }))
 vi.mock('../lib/mobile.js', () => ({ MOBILE: false, shareExport: vi.fn() }))
+vi.mock('../lib/easy-account-singleton.js', () => ({ getEasyAccount: () => ({ status: () => ({ owner: 'u1' }) }) }))
+vi.mock('../lib/easy-xiaomi.js', () => ({
+  applyXiaomiPayload: (...a) => mocks.applyXiaomiPayload(...a),
+  describeXiaomiApply: () => '读数已写入。',
+}))
+vi.mock('../lib/easy-xiaomi-client.js', () => ({
+  parseHealthFile: text => (text.trim().startsWith('{') ? { ok: true, payload: { body: [] } } : { ok: false, error: '这不是 JSON 文件。' }),
+}))
 
 let host, root
 const mount = async () => {
@@ -46,19 +58,23 @@ const mount = async () => {
 }
 const row = title => [...host.querySelectorAll('.lrow')].find(r => r.querySelector('.lrow-t')?.textContent === title)
 const click = async el => { await act(async () => { el.click() }) }
-const pick = async name => {
-  const input = host.querySelector('input[type="file"]')
-  Object.defineProperty(input, 'files', { value: [new File(['{}'], name, { type: 'application/json' })], configurable: true })
+const pick = async (name, nth = 0, text = '{}') => {
+  const input = host.querySelectorAll('input[type="file"]')[nth]
+  Object.defineProperty(input, 'files', { value: [new File([text], name, { type: 'application/json' })], configurable: true })
   await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })) })
+  // 读文件是异步的：等两拍，让结果落到页面上。
+  for (let i = 0; i < 2; i++) await act(async () => { await new Promise(r => setTimeout(r, 0)) })
 }
 
 beforeEach(() => {
   mocks.navs.length = 0
   mocks.toasts.length = 0
+  mocks.updates.length = 0
   mocks.from = null
   mocks.menuSheet.mockClear()
   mocks.confirmSheet.mockClear()
   mocks.importBackup.mockClear()
+  mocks.applyXiaomiPayload.mockClear()
   mocks.importConflict.mockReset().mockResolvedValue(null)
 })
 afterEach(() => { act(() => root.unmount()); host.remove() })
@@ -73,6 +89,22 @@ describe('备份与恢复', () => {
     expect(host.textContent).toContain('导入前会先问清楚是替换还是合并')
     await click(row('导入旧版数据'))
     expect(mocks.navs.at(-1)).toEqual(['/migrate', { state: { from: '/backup' } }])
+  })
+
+  it('小米健康读数文件在这里导入：只添加读数，并说出结果', async () => {
+    await mount()
+    expect(row('导入小米健康读数')).toBeTruthy()
+    await pick('xiaomi.json', 1, '{"body":[]}')
+    expect(mocks.applyXiaomiPayload).toHaveBeenCalledTimes(1)
+    expect(host.querySelector('[role="status"]').textContent).toBe('已导入：读数已写入。')
+  })
+
+  it('读不了的文件只说一句原因，不写任何数据', async () => {
+    await mount()
+    await pick('notes.txt', 1, 'not json')
+    expect(mocks.applyXiaomiPayload).not.toHaveBeenCalled()
+    expect(mocks.updates).toHaveLength(0)
+    expect(host.querySelector('[role="status"]').textContent).toBe('这不是 JSON 文件。')
   })
 
   it('从设置首页进来返回键回到设置；默认回到数据与同步', async () => {
