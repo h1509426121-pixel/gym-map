@@ -1,50 +1,19 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { confirmSheet, menuSheet } from '../sheets.jsx'
-import { applyXiaomiPayload, restoreXiaomiDevice, unbindXiaomiDevice, xiaomiSummary } from '../lib/easy-xiaomi.js'
-import { parseHealthFile } from '../lib/easy-xiaomi-client.js'
+import { KIND_LABEL, SOURCE_LABEL, restoreXiaomiDevice, unbindXiaomiDevice, when, xiaomiSummary } from '../lib/easy-xiaomi.js'
 import { getEasyAccount } from '../lib/easy-account-singleton.js'
 import { loginMessage } from '../lib/easy-account-auth.js'
 import SpNav from '../components/SpNav.jsx'
 import { Section, Row, Button } from '../components/ui.jsx'
 
-// 小米健康 —— 数据下的二级页（产品指令 §13）。
+// 小米健康（设备与健康）—— 数据与设置下的二级页（产品指令 §13）。
 //
-// 首页只回答五件事：授权状态、最近一次成功更新时间、数据来源、更新数据的入口、健康记录摘要。
-// 健康记录按日期分组，默认先看常用指标（体重、体脂率、睡眠时长、静息心率），其余指标点开再看；
-// 睡眠写成小时和分钟；没有读到的指标不显示，也不换算。
-// 导入文件、隐藏与恢复来源这些低频操作收在「更多」里；隐藏只是从这台设备的列表里去掉，
-// 不叫「解除授权」——授权、解绑、读取与同步显示的都是真实状态。
-
-const SOURCE_LABEL = { xiaomi_scale: '小米体脂秤', xiaomi_band: '小米手环', mi_fitness_cloud: '小米运动健康' }
-const KIND_LABEL = { scale: '体脂秤', band: '手环', cloud: '云端同步' }
-const PAGE = 10
-/** 每天先看的指标；其余在「更多指标」里。 */
-const COMMON = ['xm-sleep-min', 'xm-resting-hr']
-
-const pad = n => String(n).padStart(2, '0')
-const cnDate = iso => { const d = new Date(String(iso) + 'T12:00:00'); return `${d.getMonth() + 1}月${d.getDate()}日` }
-/** 一个时刻：'M月D日 HH:mm'；只有日期时只显示日期；读不出来就原样显示。 */
-function when(value) {
-  if (!value) return ''
-  if (/^\d{4}-\d{2}-\d{2}$/.test(String(value))) return cnDate(value)
-  const d = new Date(value)
-  if (Number.isNaN(d.getTime())) return String(value)
-  return `${d.getMonth() + 1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}`
-}
-/** 分钟 → 「6 小时 10 分」。 */
-const hm = minutes => {
-  const total = Math.max(0, Math.round(minutes))
-  const h = Math.floor(total / 60), m = total % 60
-  return h ? `${h} 小时${m ? ` ${m} 分` : ''}` : `${m} 分`
-}
-/** 一个指标的显示文字：数值 + 单位；没有单位或单位是 none 的按指标自己补。 */
-const fieldText = (f, v) => {
-  if (f.id === 'xm-sleep-min') return `${hm(v)}`
-  const unit = f.unit === 'none' ? { 'xm-resting-hr': ' 次/分', 'xm-steps': ' 步', 'xm-basal': ' 千卡' }[f.id] || '' : f.unit === '%' ? '%' : ' ' + f.unit
-  return `${v}${unit}`
-}
+// 首页只回答四件事：授权状态、最近一次成功更新时间、数据来源、更新数据的入口，以及读到了哪些设备。
+// 原始读数不在这里铺开：点开一台设备，在设备详情页（/xiaomi/device/:id）按天看它读到的数值与来源。
+// 导入 JSON 文件属于备份与导入，不在这一页；隐藏与恢复来源这些低频操作收在「更多」里；隐藏只是从
+// 这台设备的列表里去掉，不叫「解除授权」——授权、解绑、读取与同步显示的都是真实状态。
 
 /** 落库结果 → 一句给用户看的话。 */
 function describe(out) {
@@ -65,11 +34,8 @@ export default function EasyXiaomi() {
   const S = useStore(s => s.S)
   const update = useStore(s => s.update)
   const sum = useMemo(() => xiaomiSummary(S), [S])
-  const unit = S.unit === 'lb' ? 'lb' : 'kg'
   const [result, setResult] = useState(null)
-  const [showAll, setShowAll] = useState(false)
   const [showSources, setShowSources] = useState(false)
-  const fileRef = useRef(null)
 
   const account = getEasyAccount()
   const { signedIn, lastHealth, owner } = account.status()
@@ -102,28 +68,6 @@ export default function EasyXiaomi() {
     return () => window.removeEventListener('online', read)
   }, [retry, owner, busy])
 
-  const apply = payload => {
-    let out = null
-    update(s => { out = applyXiaomiPayload(s, payload) })
-    return out
-  }
-
-  const onImport = file => {
-    if (!file) return
-    const rd = new FileReader()
-    rd.onerror = () => setResult({ ok: false, text: '无法打开文件，请重新选择。' })
-    rd.onload = () => {
-      if (owner !== account.status().owner) {
-        setResult({ ok: false, text: '账户已切换，请重新选择文件。' })
-        return
-      }
-      const parsed = parseHealthFile(String(rd.result || ''))
-      if (!parsed.ok) { setResult({ ok: false, text: parsed.error }); return }
-      setResult({ ok: true, text: '已导入：' + describe(apply(parsed.payload)) })
-    }
-    rd.readAsText(file)
-  }
-
   // 隐藏的是这台设备上的列表项，不是解除授权：历史读数与来源标记保留，服务端的绑定没有变。
   const hideSource = d => confirmSheet({
     title: `把「${d.name}」从这台设备的列表里隐藏？`,
@@ -134,7 +78,6 @@ export default function EasyXiaomi() {
   const openMore = () => menuSheet({
     title: '更多',
     items: [
-      { icon: 'download', label: '导入 JSON 文件', sub: '只添加读数，不会绑定设备', onClick: () => fileRef.current?.click() },
       { icon: 'list', label: showSources ? '收起数据来源' : '管理数据来源', sub: '在这台设备上隐藏或放回某个来源', onClick: () => setShowSources(v => !v) },
     ],
   })
@@ -143,8 +86,6 @@ export default function EasyXiaomi() {
   const authLabel = !signedIn ? '没有登录账户' : !lastHealth ? '还没有检查' : bound ? '已授权' : '未授权'
   const lastUpdate = sum.lastSyncAt ? when(sum.lastSyncAt) : lastHealth?.at ? `${when(lastHealth.at)}（只检查了授权）` : '还没有读到数据'
   const sources = [...new Set(sum.readings.map(r => SOURCE_LABEL[r.source] || r.source).filter(Boolean))]
-  const shown = showAll ? sum.readings : sum.readings.slice(0, PAGE)
-  const fieldOf = id => sum.fields.find(f => f.id === id)
 
   return (
     <div className="narrow">
@@ -170,45 +111,19 @@ export default function EasyXiaomi() {
         {busy ? '读取中…' : !signedIn ? '登录账户' : result && !result.ok ? '重新读取' : '更新健康数据'}
       </Button>
 
+      <Section title="设备" footer={sum.devices.length ? '点开一台设备，按天看它读到的原始读数与来源。' : '更新之后，读到数据的设备会出现在这里。'}>
+        {sum.devices.map(d => (
+          <Row key={d.id} icon="watch" iconTint="var(--grey)" title={d.name} accessory="chevron"
+            subtitle={`${KIND_LABEL[d.kind] || ''}${d.lastSeenAt ? ' · 最近 ' + when(d.lastSeenAt) : ''}`}
+            onClick={() => nav('/xiaomi/device/' + encodeURIComponent(d.id))} />
+        ))}
+      </Section>
+
       {/* 设备读不到时，手动记录照常可用：这一行永远在。 */}
       <Section>
         <Row icon="heart" iconTint="var(--red)" title="手动健康与营养记录" subtitle="饮水 · 睡眠 · 营养 · 步数，不依赖设备" accessory="chevron"
           onClick={() => nav('/health', { state: { from: '/xiaomi' } })} />
       </Section>
-
-      <Section title={sum.readings.length > 0 ? `健康记录 · ${sum.readings.length} 天` : '健康记录'}
-        footer={(shown.length ? '' : '更新之后，这里会按天列出体重、体脂率、睡眠与其它测量值，并标明来源。') + '设备读数不会覆盖你手填的体重；设备没有提供的值不显示，也不换算。'}>
-        {shown.map(r => {
-          const common = COMMON.map(id => { const f = fieldOf(id), v = r.values[id]; return f && v != null ? `${f.name} ${fieldText(f, v)}` : null }).filter(Boolean)
-          const parts = []
-          if (r.weight) parts.push(`体重 ${r.weight.w} ${unit}${r.weight.src ? '' : ' · 手填'}`)
-          if (r.bodyFat != null) parts.push(`体脂率 ${r.bodyFat}%`)
-          parts.push(...common)
-          const rest = sum.fields.filter(f => !COMMON.includes(f.id) && r.values[f.id] != null)
-            .map(f => `${f.name} ${fieldText(f, r.values[f.id])}`)
-          if (r.whr != null) rest.push(`腰臀比 ${r.whr}`)
-          return (
-            <div className="lrow" key={r.d}>
-              <span className="lrow-m">
-                <span className="lrow-t ep-xm-head">
-                  {cnDate(r.d)}
-                  <span className="tag" data-tone={r.kind === 'body' ? 'done' : undefined}>{SOURCE_LABEL[r.source] || r.source}</span>
-                </span>
-                <span className="lrow-s">{parts.length ? parts.join(' · ') : '这一天没有可显示的数值'}</span>
-                {rest.length > 0 && (
-                  <details className="disclose">
-                    <summary>更多指标（{rest.length}）</summary>
-                    <span className="lrow-s">{rest.join(' · ')}</span>
-                  </details>
-                )}
-              </span>
-            </div>
-          )
-        })}
-      </Section>
-      {sum.readings.length > PAGE && (
-        <Button variant="tinted" onClick={() => setShowAll(v => !v)} style={{ marginBottom: 22 }}>{showAll ? `只看最近 ${PAGE} 天` : `显示全部 ${sum.readings.length} 天`}</Button>
-      )}
 
       {showSources && (
         <>
@@ -233,8 +148,6 @@ export default function EasyXiaomi() {
           <p className="small dim" style={{ margin: '-8px 4px 22px' }}>隐藏的只是这台设备上的列表；授权没有变，同步不会把它带回来，直到你把它放回。</p>
         </>
       )}
-
-      <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={e => { onImport(e.target.files?.[0]); e.target.value = '' }} />
     </div>
   )
 }

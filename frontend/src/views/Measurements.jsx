@@ -21,7 +21,7 @@ import SpNav from '../components/SpNav.jsx'
 import HealthBodyCard from '../components/HealthBodyCard.jsx'
 import { Button, NumberField, Section, Segmented, SelectRow, Switch, TextField } from '../components/ui.jsx'
 import { weightTrend } from '../lib/weigh-ins.js'
-import { bwSheet, weighInsSheet, confirmSheet } from '../sheets.jsx'
+import { bwSheet, weighInsSheet, confirmSheet, menuSheet } from '../sheets.jsx'
 
 // Every write leaves the list in its one-entry-per-day shape (normalizeMeasurementsState).
 const update = (fn, ...rest) => useStore.getState().update(s => { fn(s); normalizeMeasurementsState(s) }, ...rest)
@@ -311,10 +311,17 @@ export default function Measurements() {
     confirmText: t('Delete'), danger: true,
     onConfirm: () => { update(state => { state.measurements = state.measurements.filter(e => e.d !== entry.d) }); toast(t('Measurements deleted')) },
   })
+  // 指标与单位的管理是低频操作：不在页面上摆入口，收在「更多」里。已有的自定义指标与历史读数照常显示。
+  const openMore = () => menuSheet({
+    title: '更多',
+    items: [
+      { icon: 'slider', label: '管理测量指标与单位', sub: '选择要记录的指标，自定义指标与单位', onClick: () => manageMeasurementsSheet() },
+    ],
+  })
 
   return <div className="narrow">
     <SpNav title={t('Body measurements')} backLabel="数据" backTo="/data" summary={t('Circumference & composition')}
-      actions={<button className="iconbtn" onClick={manageMeasurementsSheet} aria-label={t('Choose measurements')}><Icon name="gear" /></button>} />
+      actions={<Button variant="ghost" size="sm" onClick={openMore}>更多</Button>} />
 
     <div className="card">
       <div className="row between" style={{ marginBottom: 10 }}>
@@ -352,15 +359,7 @@ export default function Measurements() {
     {/* Check-in reminders (components/CheckinReminder.jsx): how often, bundled into one notification. */}
     {S.checkinShortcut !== false && <div className="sect-b" style={{ marginBottom: 14 }}><CheckinReminderRow page /></div>}
 
-    {available.length === 1 && <div className="card">
-      <div className="muted small">{t('Choose the measurements you want to track, then log your first check-in.')}</div>
-      <div style={{ height: 10 }} /><Button onClick={manageMeasurementsSheet}>{t('Choose measurements')}</Button>
-    </div>}
-
-    <div className="row between" style={{ margin: '18px 2px 10px' }}>
-      <h4 className="sec" style={{ margin: 0 }}>{t('Measurement history')}</h4>
-      <Button size="sm" variant="ghost" icon="gear" onClick={manageMeasurementsSheet}>{t('Fields')}</Button>
-    </div>
+    <h4 className="sec" style={{ margin: '18px 2px 10px' }}>{t('Measurement history')}</h4>
     {recent.length ? <div className="list">{recent.map(entry => {
       // Blood pressure is one reading, though two numbers (#313).
       const count = MEASUREMENT_KEYS.filter(k => k !== 'bpDia' && entry[k] != null).length + (entry.other || []).filter(o => o.value != null).length
