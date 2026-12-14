@@ -940,3 +940,31 @@ px 字号，所以强调色、深色模式、文字大小在这些页面上不�
 - 计划里点动作打开的单动作配置面板，其中的进阶策略这一批没有动；自动生成训练与随机打乱在 Easy Pro 里本来就没有入口（只在上游的按肌群页），这一批没有动。
 
 **验证**：全量单测 1009 个文件（1007 通过、2 跳过）/ 11432 项（11398 通过、34 跳过）；390×800 真实浏览器：第三批 16 项、第二批回归 14 项、第一批回归 10 项、地图选动作 4 项、八种场景 19 项全过，无页面错误；发布闸门通过。
+### 2026-12-14 启动闪烁与首屏延迟专项（3.16.33）
+
+基线是主线 `rebuild/opengym-base@85ed3b09`（3.16.32，现网 3.16.32 的源码）；分支 `perf/startup-flicker-20261214`。
+`origin/main` 是已冻结的旧底座，本轮不动它。
+
+**排查结论（按实际调用位置逐项定性）**
+
+| 项 | 实际位置 | 结论 |
+|---|---|---|
+| 打开时先暗后亮 | `frontend/index.html` 内联脚本只设 `lang` / `dir`；`App.jsx` 的 `applyPrefs` 在 `useEffect` 里 | 样式表默认是深色（`index.css :root`），Easy Pro 新档案默认浅色（`useStore.js freshState`），主题要等 React 画完第一帧才生效：空白页和第一帧都是深色，然后整屏翻成浅色，状态栏颜色跟着变。改：内联脚本在第一次绘制之前按 `gym_state_v1` 设 `data-theme` 与 `theme-color`（旧档案没有主题字段仍是深色，没有存档的设备是浅色）；`applyPrefs` 与图标集改 `useLayoutEffect` |
+| 发布后第一次打开整页重载一次 | `main.jsx` `controllerchange` → `location.reload()` | 外壳是网络优先，发布后的第一次打开通常已经从网络拿到新版本，旧 worker 接管后重载，等于把同一个版本画两遍。改：新 worker 接管时先问它服务的是不是本页正在运行的入口脚本（`public/sw.js` 回答，`lib/sw-shell.js` 提问），是就不重载；不是（页面来自旧缓存）或旧 worker 不回答，维持原样 |
+| 首屏等动作说明包 | `main.jsx` → `lib/i18n.js setLang` 一次等三份语言包 | 说明包最大（zh 构建产物 1380.8 kB），首屏没有任何页面读它。改：`deferInstr`：首屏只等词条与动作名，说明包在首帧之后取；取到之前动作详情里不显示说明，不会先闪英文。首帧前要解析的大块从 4725.7 kB 降到 3344.9 kB（主包 864.6 + 动作库 1294.2 + sheets 569.5 + 词条 435.6 + 动作名 181.0） |
+| 第一次打开动作详情多解析 2.3 MB | `lib/i18n-core.js askDetails` | 英文说明（1740.7 kB）只是中文包没有该动作时的兜底，以前和英文描述一起加载。改：说明与描述各自按需询问；中文包覆盖到的动作不取英文说明。每次启动后第一次打开动作详情要解析的块从 2840.2 kB 降到 1099.5 kB |
+| 原生启动画面交接 | `App.jsx handOverFromLaunchScreen` | 改为等画出应用的那一帧上屏之后再交接（两次 `requestAnimationFrame`），不露出还没绘制的 WebView |
+| 外壳渲染出错整页空白 | `main.jsx` | 页面各有错误边界，外壳没有。改：根级 `ErrorBoundary`；存储整个不可用时启动路径不再直接取 `localStorage` |
+
+**没有改的**
+
+- 原生启动画面本身是深色（`capacitor.config.json`、`android/app/src/main/res/values/styles.xml` 的 `#0c0e12`）：浅色档案从启动画面到应用仍有一次由暗到亮的过渡。要消除得改原生启动画面并重新出 APK。
+- 动作库（1294.2 kB）与 `sheets.jsx`（569.5 kB）仍在首屏路径上：首屏直接引用，改按需加载要动调用方。
+- 本轮环境没有浏览器与真机：没有做 `scripts/ci/perf-measure.py` 的前后实测，也没有真机验收。
+
+**验证**
+
+- 全量单测 1011 个文件（1009 通过、2 跳过）/ 11448 项（11414 通过、34 跳过）；`check:native-localizations` 通过。
+- 构建 `npm run build` 通过（`version.json` 3.16.33）。
+- 新增用例：首帧前的主题（`boot-lang.test.js` 5 项）、worker 外壳问答（`sw.test.js` 3 项、`sw-shell.test.js` 6 项）、说明包延后与英文兜底（`i18n-defer-instr.test.js` 3 项）。
+- 发布闸门（`release-browser.py`）与发布演练由 CI 在 PR 上跑；本机没有 Chromium，没有跑。
